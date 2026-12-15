@@ -10,13 +10,14 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { CAR_LINK_WORDS as W } from "@/lib/car-link/words"
 import { CarBluetooth } from "@/components/settings/car-bluetooth"
 
-const asked = vi.hoisted(() => ({ granted: false }))
+const asked = vi.hoisted(() => ({ granted: false, on: false }))
 
 vi.mock("@/lib/phone-permissions", () => ({
   askPhone: (): Promise<unknown> =>
     asked.granted
       ? Promise.resolve({ kind: "ok", value: "granted" })
       : new Promise(() => undefined),
+  isOnPhone: (): Promise<boolean> => Promise.resolve(asked.on),
 }))
 
 vi.mock("@/lib/car-link/index", () => ({
@@ -63,4 +64,27 @@ describe("My car's Bluetooth", () => {
       )
     }
   )
+
+  it("lists once back at the front with Nearby devices turned on meanwhile", async () => {
+    asked.granted = false
+    asked.on = false
+    render(<CarBluetooth />)
+    const choose = await screen.findByRole("button", { name: W.choose })
+    await vi.waitFor(() => {
+      expect(choose).toHaveProperty("disabled", false)
+    })
+    await act(async () => {
+      fireEvent.click(choose)
+      for (let i = 0; i < 5; i++) await Promise.resolve()
+    })
+    expect(screen.getByRole("status").textContent).toContain(W.asking)
+
+    asked.on = true
+    await act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"))
+      for (let i = 0; i < 5; i++) await Promise.resolve()
+    })
+    expect(screen.getByRole("status").textContent).toContain(W.listing)
+    fireEvent.click(screen.getByRole("button", { name: W.cancel }))
+  })
 })

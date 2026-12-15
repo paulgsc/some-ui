@@ -65,6 +65,12 @@ export const askPhone = (
   signal?: AbortSignal
 ): Promise<PortResult<AskAnswer>> => lazyNative.ask(ask, signal)
 
+/** Whether one permission is on now: a read, which never puts Android's question up. */
+export async function isOnPhone(ask: PhoneAsk): Promise<boolean> {
+  const read = await lazyNative.read([{ by: "ask", ask }])
+  return read.kind === "ok" && read.value.readings[0] === "on"
+}
+
 let shared: PermissionsRuntime | null = null
 
 /** The one runtime the page reads, made on first use. */

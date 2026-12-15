@@ -10,7 +10,7 @@ import { assertNever, createListeners } from "@some-ui/core-utils"
 import type { ForeignOutcome } from "@some-ui/intent-kit"
 
 import { keepCarSoFar, rereadCar } from "@/lib/clock/sensed-car"
-import { askPhone } from "@/lib/phone-permissions"
+import { askPhone, isOnPhone } from "@/lib/phone-permissions"
 
 import type { Choice, ChoiceEvent } from "./choice"
 import { CHOICE_START, stepChoice } from "./choice"
@@ -70,20 +70,24 @@ export function readCarChoice(): void {
 export function pickCar(): void {
   if (choice.at !== "shown") return
   dispatch({ type: "pick" })
-  ask()
-}
-
-/** Asks anew, letting go of any ask before it. */
-function ask(): void {
-  picking?.abort()
   picking = new AbortController()
   void listAfterAsking(picking.signal)
 }
 
+/** Back at the front while asking: lists at once if "Nearby devices" is on now, else keeps waiting on the ask. */
+async function lookAgain(): Promise<void> {
+  const before = picking
+  if (!(await isOnPhone("nearby"))) return
+  if (picking !== before || choice.at !== "asking") return
+  before?.abort()
+  picking = new AbortController()
+  await listAllowed(picking.signal)
+}
+
 /**
- * While the section shows: back at the front while still asking (the owner
- * may have turned "Nearby devices" on in Android's settings meanwhile), it
- * asks again rather than wait on the ask before. Returns what stops it.
+ * While the section shows: back at the front while still asking, the owner
+ * may have turned "Nearby devices" on in Android's settings meanwhile, so it
+ * reads whether it is on, which never asks again. Returns what stops it.
  */
 export function watchCarChoice(
   doc: Pick<
@@ -92,7 +96,8 @@ export function watchCarChoice(
   > = document
 ): () => void {
   const back = (): void => {
-    if (doc.visibilityState === "visible" && choice.at === "asking") ask()
+    if (doc.visibilityState === "visible" && choice.at === "asking")
+      void lookAgain()
   }
   doc.addEventListener("visibilitychange", back)
   return (): void => {
@@ -109,12 +114,7 @@ async function listAfterAsking(signal: AbortSignal): Promise<void> {
   }
   switch (asked.value) {
     case "granted": {
-      dispatch({ type: "allowed" })
-      await answer(
-        pairedDevices(signal),
-        (devices) => ({ type: "listed", devices }),
-        signal
-      )
+      await listAllowed(signal)
       return
     }
     case "denied": {
@@ -130,6 +130,15 @@ async function listAfterAsking(signal: AbortSignal): Promise<void> {
       assertNever(asked.value)
     }
   }
+}
+
+async function listAllowed(signal: AbortSignal): Promise<void> {
+  dispatch({ type: "allowed" })
+  await answer(
+    pairedDevices(signal),
+    (devices) => ({ type: "listed", devices }),
+    signal
+  )
 }
 
 /** Keeps `device` as the car's, or with null, stops sensing the car. */

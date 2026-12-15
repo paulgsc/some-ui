@@ -30,9 +30,18 @@ type Ports = {
   readonly asks: Array<Pending<PortResult<AskAnswer>>>
   readonly lists: Array<Pending<ForeignOutcome<ReadonlyArray<CarDevice>>>>
   chosen: CarDevice | null
+  /** Whether "Nearby devices" reads as on, and how many reads. */
+  on: boolean
+  reads: number
 }
 
-const ports: Ports = vi.hoisted(() => ({ asks: [], lists: [], chosen: null }))
+const ports: Ports = vi.hoisted(() => ({
+  asks: [],
+  lists: [],
+  chosen: null,
+  on: false,
+  reads: 0,
+}))
 
 function deferred<T>(
   into: Array<Pending<T>>,
@@ -48,6 +57,10 @@ vi.mock("@/lib/phone-permissions", () => ({
     _ask: string,
     signal?: AbortSignal
   ): Promise<PortResult<AskAnswer>> => deferred(ports.asks, signal),
+  isOnPhone: (): Promise<boolean> => {
+    ports.reads += 1
+    return Promise.resolve(ports.on)
+  },
 }))
 
 vi.mock("@/lib/car-link/index", () => ({
@@ -77,6 +90,8 @@ type Runtime = typeof RuntimeModule
 beforeEach(() => {
   ports.asks.length = 0
   ports.lists.length = 0
+  ports.on = false
+  ports.reads = 0
   vi.resetModules()
 })
 
@@ -233,36 +248,55 @@ describe("CBT1: a pick always comes back, said", () => {
     })
   })
 
-  it("asks again on coming back to the front while still asking, and only then", async () => {
+  it("on coming back to the front while asking, lists if it is on now, and never asks again", async () => {
     const runtime = await shownWith(null)
     const target = new EventTarget()
-    const visibilityState: DocumentVisibilityState = "visible"
-    const doc = Object.assign(target, { visibilityState })
-    const back = (): boolean =>
+    const seen: { visibilityState: DocumentVisibilityState } = {
+      visibilityState: "visible",
+    }
+    const doc = Object.assign(target, seen)
+    const show = (state: DocumentVisibilityState): void => {
+      doc.visibilityState = state
       target.dispatchEvent(new Event("visibilitychange"))
+    }
     const stop = runtime.watchCarChoice(doc)
-
-    back()
-    expect(ports.asks).toHaveLength(0)
 
     runtime.pickCar()
     await flush()
     const first = last(ports.asks)
-    // The owner turned it on in Android's settings and came back.
-    back()
+
+    // Away and back with it still off: the ask goes on.
+    show("hidden")
+    show("visible")
     await flush()
-    expect(first.signal?.aborted).toBe(true)
-    expect(ports.asks).toHaveLength(2)
+    expect(ports.reads).toBe(1)
+    expect(first.signal?.aborted).toBe(false)
     expect(runtime.carChoice().at).toBe("asking")
 
+    // Turned on in Android's settings meanwhile: listed, without asking again.
+    ports.on = true
+    show("hidden")
+    await flush()
+    expect(ports.reads).toBe(1)
+    show("visible")
+    await flush()
+    expect(ports.reads).toBe(2)
+    expect(first.signal?.aborted).toBe(true)
+    expect(ports.asks).toHaveLength(1)
+    expect(runtime.carChoice().at).toBe("listing")
+
     first.resolve({ kind: "ok", value: "denied" })
-    endAsk(runtime, { by: "answer", answer: "granted" })
     await flush()
     expect(runtime.carChoice().at).toBe("listing")
 
-    back()
-    expect(ports.asks).toHaveLength(2)
     stop()
+    endList(runtime, { by: "not now" })
+    runtime.pickCar()
+    await flush()
+    show("visible")
+    await flush()
+    expect(ports.reads).toBe(2)
+    expect(runtime.carChoice().at).toBe("asking")
   })
 
   it("steps nothing on a late list answer to a pick let go of, a newer pick's included", async () => {
