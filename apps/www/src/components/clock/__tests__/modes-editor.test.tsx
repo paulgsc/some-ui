@@ -169,6 +169,21 @@ describe("CME4: undone inside a mode it added, the screen goes back to a ring it
   })
 })
 
+describe("CME5: a draft that changes nothing keeps nothing", () => {
+  it("renames Cleaning and back, presses Save, and keeps nothing", async () => {
+    await mount()
+    fireEvent.click(button(W.open("Home")))
+    fireEvent.click(button(W.change("Cleaning")))
+    const name = within(sheet()).getByLabelText(W.name)
+    fireEvent.change(name, { target: { value: "Tidying" } })
+    fireEvent.change(name, { target: { value: "Cleaning" } })
+    fireEvent.click(within(sheet()).getByRole("button", { name: W.done }))
+    fireEvent.click(button(W.save))
+    expect(M.clockRecords()).toEqual([])
+    expect(screen.queryByText(W.saved)).toBeNull()
+  })
+})
+
 describe("CME6: nothing is saved over a version that can't be read here", () => {
   it("says so, and keeps nothing", async () => {
     // Saved without Cleaning: the seed's path is gone, so it stays unread.

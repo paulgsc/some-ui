@@ -101,8 +101,13 @@ export function clockRecordsAfresh(): ReadonlyArray<ClockRecord> {
   const was = snapshot
   snapshot = null
   const now = clockRecords()
-  // The list only grows, so a change is a longer one.
-  if (was !== null && was.length !== now.length) listeners.notify()
+  // Another tab may have replaced records as well as added them: a change
+  // shows in the count or the newest, without reading every record twice.
+  if (
+    was !== null &&
+    (was.length !== now.length || was.at(-1)?.id !== now.at(-1)?.id)
+  )
+    listeners.notify()
   return now
 }
 
