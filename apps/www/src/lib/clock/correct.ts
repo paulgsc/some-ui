@@ -198,6 +198,13 @@ export function editSpan(
 }
 
 /**
+ * Whether `a` and `b` are one saying: by where it was said (CLE1's `SaidAt`),
+ * never by reference, since a save reads a fresh fold of the records.
+ */
+const sameSaying = (a: CheckIn, b: CheckIn | null): boolean =>
+  b !== null && a.recordedAt === b.recordedAt && a.seq === b.seq
+
+/**
  * Whether an edit of `editing` that left its end alone keeps it going: it
  * was going, and from the answer's start it would still run through now,
  * by the same rule that ends anything going (a later start, a session the
@@ -221,7 +228,7 @@ function staysGoing(
     ...world,
     happened: {
       ...world.happened,
-      checkIns: world.happened.checkIns.filter((c) => c !== editing),
+      checkIns: world.happened.checkIns.filter((c) => !sameSaying(c, editing)),
     },
   }
   return checkInEnd(candidate, without) >= world.now
@@ -326,7 +333,7 @@ export function changesOf(
         practice: o.recorded.practice,
         from: o.recorded.from,
       })
-    else if (o.src === "said" && o.checkIn !== editing) {
+    else if (o.src === "said" && !sameSaying(o.checkIn, editing)) {
       if (m < (walked.get(o.checkIn) ?? m)) continue
       // Walk the affected run, not the guessed end of an open report.
       let until = m + 1

@@ -632,6 +632,32 @@ describe("CLE1: an edit of something said replaces it, counted once (#3932)", ()
     })
   })
 
+  it("moved earlier and saved through a fresh fold, as keepAnswer reads it, it stays going", () => {
+    // The sheet's saying and the save's world come from two folds, so the
+    // saying edited is found by where it was said, not by reference.
+    const { view } = topik([dialled])
+    const ask = askOf(blockAt(view, at(MON, 19, 32)), view)
+    const said = ask?.k === "past" ? ask.said : null
+    const { w: fresh } = topik([dialled])
+    expect(fresh.happened.checkIns).not.toContain(said)
+    const a: Answer = {
+      since: at(MON, 19, 20),
+      until: now,
+      kind: "practice",
+      practice: "topik",
+      note: "",
+      via: "tap",
+      going: true,
+    }
+    const outcome = outcomeOf(a, kept, fresh, null, said)
+    expect(outcome).toMatchObject({ k: "said", going: true })
+    const after = [dialled, ...recordsOf(outcome, a, [dialled], stamp(now))]
+    expect(sessions(after)).toEqual([
+      { from: at(MON, 19, 20), practice: "topik" },
+    ])
+    expect(observed(now - 1, topik(after).w)).toMatchObject({ src: "said" })
+  })
+
   it("moved before a later start, it is not said to stay going", () => {
     const leisure = modeRecord(
       "home/leisure",
