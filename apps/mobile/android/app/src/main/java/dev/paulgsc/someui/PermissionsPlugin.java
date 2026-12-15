@@ -230,9 +230,36 @@ public class PermissionsPlugin extends Plugin {
         }
     }
 
+    /**
+     * The permission, and what Android says of it to this app as it runs
+     * now, for the failure log's parenthesis (#3959): which Android user and
+     * which display the app runs as (Android 14+ keeps a permission per
+     * device, and a second copy of the app in another profile has its own),
+     * and whether Android counts it held. Settings can show it allowed for
+     * one of these while the app runs as another.
+     */
+    private String where(String alias) {
+        String permission = MANIFEST_NAMES.get(alias);
+        Context context = getContext();
+        StringBuilder said = new StringBuilder(String.valueOf(alias));
+        try {
+            said.append("; user ").append(Process.myUid() / 100000);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                said.append(", device ").append(context.getDeviceId());
+            }
+            if (permission != null) {
+                boolean held = context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED;
+                said.append(", held ").append(held ? "yes" : "no");
+            }
+        } catch (RuntimeException e) {
+            said.append("; unreadable");
+        }
+        return said.toString();
+    }
+
     /** Rejects `call`, which no longer waits, with a line in the app's native log. */
-    private static void fail(PluginCall call, String code, String message, Exception cause) {
-        String said = message + " (" + call.getString("ask") + ")";
+    private void fail(PluginCall call, String code, String message, Exception cause) {
+        String said = message + " (" + where(call.getString("ask")) + ")";
         Log.e(NativeLogPlugin.TAG, "permission ask: " + code + " " + said, cause);
         call.reject(said, code, cause);
     }

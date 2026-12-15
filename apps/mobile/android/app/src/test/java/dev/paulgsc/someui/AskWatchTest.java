@@ -42,7 +42,7 @@ public class AskWatchTest {
                     break;
                 }
                 case 'A':
-                    if (watch.answered() != null) settled++;
+                    if (watch.heard() != null) settled++;
                     break;
                 case 'Q':
                     if (questionDue && watch.unshown(ASK)) {
@@ -130,6 +130,7 @@ public class AskWatchTest {
         watch.begin("thrown");
         watch.launching();
         watch.unlaunched();
+        assertEquals("a throw leaves the ask for the plugin to settle", "thrown", watch.waiting());
         watch.launched();
         assertTrue(watch.mayLaunch());
     }
