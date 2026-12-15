@@ -412,7 +412,7 @@ const Item = ({
             )}
           </span>
         )}
-        {item.refused === null || item.refused.why === null ? null : (
+        {item.refused?.why == null ? null : (
           <span className="text-muted-foreground block text-xs">
             {refusedBecause(item.refused)}
           </span>
@@ -436,7 +436,7 @@ const Item = ({
           aria-label={MY_DATA.kind.tryAgainName(name)}
           onClick={() => onRetry(item.id)}
         >
-          {MY_DATA.kind.tryAgain}
+          {DELETING.tryAgain}
         </Button>
       ) : null}
       {remove.kind === "offer" ? (

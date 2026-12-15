@@ -33,6 +33,7 @@ const runs: Array<KeptState> = [
       { kind: "failed", why: "full" },
       { kind: "failed", why: "refused" },
       { kind: "failed", why: "fault" },
+      // An earlier build's run end for want of room (before VO3, #3975).
       { kind: "failed", why: "room" },
       { kind: "failed", why: "an entry: home answered 500" },
     ] satisfies Array<KeptRun>

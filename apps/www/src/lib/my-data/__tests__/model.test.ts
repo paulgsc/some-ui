@@ -277,6 +277,23 @@ describe("how it grows on home", () => {
 })
 
 describe("a kind's list", () => {
+  it("says why home didn't take a recording only on one it refused (#3975)", () => {
+    const refused = { why: "it's longer than home keeps.", retry: false }
+    const view = kindOf(
+      "game",
+      "game",
+      { kind: "unreachable" },
+      [
+        note({ id: "r", of: "game", place: "refused", refused }),
+        note({ id: "g", of: "game", place: "going", refused }),
+      ],
+      NOW
+    )
+    expect(
+      Object.fromEntries(view.items.map((item) => [item.id, item.refused]))
+    ).toEqual({ r: refused, g: null })
+  })
+
   const listed: HomeReading = {
     kind: "read",
     kept: {

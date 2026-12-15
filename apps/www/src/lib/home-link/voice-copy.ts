@@ -11,8 +11,6 @@
  * (`copyPasses`), so Settings never counts as waiting a note this phone
  * cannot send (LA14).
  */
-import { reportFailure, toIntentError } from "@some-ui/intent-kit"
-
 import { phoneVoiceHome } from "@/lib/voice-home"
 import type { CopyPass, Unsendable } from "@/lib/voice-home/model"
 import { NO_PASS, passWith } from "@/lib/voice-home/model"
@@ -22,7 +20,7 @@ import { pairing } from "./index"
 import type { Candidate } from "./voice-candidates"
 import { candidates, readStores } from "./voice-candidates"
 import { oweMarks, settleMarks } from "./voice-marks-owed"
-import { reported } from "./voice-report"
+import { reported, reportedUnkept } from "./voice-report"
 
 /** What this phone can't send home, from the last copy pass. */
 export function unsendable(
@@ -99,28 +97,13 @@ async function copyAll(): Promise<CopyPass> {
   }
   home.goStraight(straight)
   // Said once while it stays the same, not at every pass.
-  if (unkeptCount > 0 && unkeptCount !== lastUnkept) unkept(unkeptCount)
+  if (unkeptCount > 0 && unkeptCount !== lastUnkept) reportedUnkept(unkeptCount)
   lastUnkept = unkeptCount
   return { ...pass, gone }
 }
 
 /** How many copies the last pass found storage would not note. */
 let lastUnkept = 0
-
-/**
- * Copies whose record storage would not keep, said to the native log once
- * a pass (#3975): each stays on this phone, tried again every pass, and
- * only the log says which step it is stuck at.
- */
-function unkept(count: number): void {
-  reportFailure({
-    port: "voice notes (copy for home)",
-    error: {
-      ...toIntentError(new Error("storage would not keep the copies' record")),
-      summary: `${count} recording${count === 1 ? "" : "s"} couldn't be noted as going home: this phone's storage refused the note.`,
-    },
-  })
-}
 
 let copying: Promise<void> | null = null
 let again = false

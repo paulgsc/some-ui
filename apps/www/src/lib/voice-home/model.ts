@@ -86,7 +86,12 @@
  *   not sent, and no refusal is kept for it; and until a copy pass has
  *   listed its store in this launch, a note with no room reads as going
  *   home but is not sent (Studio's and the soundbites' notes wait for their
- *   pages to hand their stores in).
+ *   pages to hand their stores in); and a Try again a pass sets back while
+ *   the note is going straight drops home's held answer to that send, so
+ *   its row says home didn't take it, though home holds it, until the next
+ *   Try again, which home answers as held. Home's held word settles only a
+ *   note sent to it again, never a refusal alone (a delete's receipt sends
+ *   that word too).
  *
  * A note the owner let go where it was recorded (D3, epic #2368) owes home
  * its set-aside mark (`aside`, MIC2 #2372): owed at Let go, before the
@@ -391,6 +396,13 @@ export type AsidePort = {
   readonly due: () => ReadonlyArray<AsideMark>
   readonly answered: (kind: "marked" | "unmarkable", id: string) => void
 }
+
+/**
+ * Whether Try again could change a refusal (GWB23): any but one longer
+ * than home keeps, which would be refused again.
+ */
+export const retryable = (refusal: VoiceRefusal): boolean =>
+  refusal.because !== "too-long"
 
 /** `id` is copied, held or refused: nothing more to do for it here. */
 export function settled(state: VoiceHomeState, id: string): boolean {

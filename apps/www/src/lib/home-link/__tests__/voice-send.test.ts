@@ -28,12 +28,17 @@ import { beforeAll, describe, expect, it, vi } from "vitest"
 
 import type { Pairing } from "@/lib/home-link/model"
 import { readSent, rememberSent } from "@/lib/home-link/sent"
-import { useUnsendable, voiceLane } from "@/lib/home-link/voice"
+import { retryVoiceNote, useUnsendable, voiceLane } from "@/lib/home-link/voice"
 import { storesRead } from "@/lib/home-link/voice-candidates"
-import { voiceKept, whenPlacesKnown } from "@/lib/home-link/voice-held"
+import {
+  voiceKept,
+  voiceRefusal,
+  whenPlacesKnown,
+} from "@/lib/home-link/voice-held"
 import { letGoDeleted } from "@/lib/home-link/voice-let-go"
 import { sendVoice } from "@/lib/home-link/voice-run"
 import { watchVoiceNotes } from "@/lib/home-link/voice-watch"
+import { REFUSED } from "@/lib/home-link/words"
 import { keepIdeas } from "@/lib/idea-keeping"
 import type { JobEvent, JobsState } from "@/lib/jobs/model"
 import { EMPTY } from "@/lib/jobs/model"
@@ -66,6 +71,8 @@ const fakes = vi.hoisted(
     paired: Pairing["kind"]
     /** Who listens to the link, to hear the pairing become known. */
     linkListeners: Set<() => void>
+    /** The lanes asked for a run. */
+    asked: Array<string>
   } => ({
     jobs: null,
     audio: new Map(),
@@ -78,6 +85,7 @@ const fakes = vi.hoisted(
     deleteFails: false,
     paired: "paired",
     linkListeners: new Set(),
+    asked: [],
   })
 )
 
@@ -155,6 +163,9 @@ vi.mock("@/lib/voice-home", () => ({
 }))
 vi.mock("@/lib/home-link/lanes", () => ({
   useLaneHome: (): unknown => null,
+  askLane: (lane: { readonly id: string }): void => {
+    fakes.asked.push(lane.id)
+  },
 }))
 vi.mock("@/lib/home-link", () => ({
   // Read as paired: the voice record follows its pairing (HP1).
@@ -427,6 +438,18 @@ describe("the voice lane's run, after its copy pass (LA14)", () => {
       { id: "v1", because: "fields", note: { id: "v1", of: "jobs" } },
     ])
     expect(keptSaid(TAKE_WORDS, voiceKept("v1"))).toBe(TAKE_WORDS.place.refused)
+    // What My data says of it, and its Try again (#3975).
+    expect(voiceRefusal("v1")).toEqual({
+      why: REFUSED.because.fields,
+      retry: true,
+    })
+    expect(voiceRefusal("v9")).toBeUndefined()
+    retryVoiceNote("v1")
+    expect(fakes.asked).toContain("voice")
+    expect(voiceKept("v1")).toEqual({ place: "going" })
+    expect(fakes.home?.getSnapshot().refused).toMatchObject([
+      { id: "v1", retrying: true },
+    ])
   })
 
   it("VO2: keeps a refused note listed while its store lists it not, and Try again sends it as its store offers it, or leaves it refused with no recording", async () => {

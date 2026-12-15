@@ -147,8 +147,7 @@ export const MY_DATA = {
     missed: "Couldn't play that recording just now. Try again in a moment.",
     newest: (shown: number, total: number): string =>
       `Showing the newest ${shown} of ${total}.`,
-    /** Offered on a recording home didn't take, where trying again could change that (GWB23). */
-    tryAgain: "Try again",
+    /** Try again's name on a recording home didn't take (GWB23). */
     tryAgainName: (when: string): string =>
       `Send the recording of ${when} to home again`,
   },

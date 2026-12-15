@@ -172,7 +172,7 @@ describe("the record of voice notes on their way home", () => {
         pairing: PAIRING,
       })
     ).toBe(setBack)
-    // A record an earlier head wrote, both refused and without room, reads refused.
+    // A record an earlier build wrote, both refused and without room, reads refused.
     expect(keptIn({ ...setBack, roomless: ["n1"] })("n1")).toEqual({
       place: "refused",
     })

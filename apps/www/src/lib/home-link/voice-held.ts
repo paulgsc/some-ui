@@ -22,7 +22,7 @@ import { sceneNotesKept } from "@/lib/scene-voice"
 import { soundbiteKeeping } from "@/lib/soundbite-keeping"
 import { phoneVoiceHome } from "@/lib/voice-home"
 import type { VoiceHomeState } from "@/lib/voice-home/model"
-import { keptIn } from "@/lib/voice-home/model"
+import { keptIn, retryable } from "@/lib/voice-home/model"
 
 import { homeLink, pairing } from "./index"
 import { lensEntriesHeld } from "./lens-record"
@@ -86,7 +86,7 @@ export function voiceRefusal(
   return {
     // An earlier build's refusal says no more than the row already does.
     why: refusal.because === undefined ? null : refusedWhy(refusal),
-    retry: refusal.because !== "too-long",
+    retry: retryable(refusal),
   }
 }
 
