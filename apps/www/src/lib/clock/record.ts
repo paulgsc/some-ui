@@ -26,7 +26,7 @@ import type {
   Span,
   Tune,
 } from "@/lib/clock/types"
-import { DAY, PRACTICES, STEPS } from "@/lib/clock/types"
+import { DAY, KINDS, PRACTICES, STEPS } from "@/lib/clock/types"
 
 /** A run of equal cells: how a kept plan is written, about a dozen to a day. */
 type Run = readonly [count: number, cell: Cell]
@@ -160,6 +160,31 @@ type OfferBody = {
   readonly because: OfferBecause
 }
 
+/**
+ * One node of a version of the owner's tree of modes, as kept (#3965): its
+ * glyph, hue, kind and practice as words, since which of them a tree may use
+ * is the basket's, read when the version is folded (`./mode-schema`), never
+ * here (a record kept stays readable, C1753).
+ */
+type KeptNode = {
+  readonly id: string
+  readonly name: string
+  readonly glyph: string
+  readonly hue: string
+  readonly kind?: string
+  readonly practice?: string
+  readonly routine?: true
+  readonly hidden?: true
+  readonly cycle?: ReadonlyArray<KeptNode>
+}
+
+/** One version of the owner's tree of modes, as kept: `TreeBody`'s shape, its words unread. */
+export type ModesBody = {
+  readonly v: 1
+  readonly places: ReadonlyArray<KeptNode>
+  readonly was: Readonly<Partial<Record<string, string>>>
+}
+
 /** Each kind of record and what it carries. */
 type Bodies = {
   /** Said on a sheet (`checkInRecord`); a task dialled is a `mode` record. */
@@ -203,6 +228,11 @@ type Bodies = {
    * record's own: which practice, its window as instants, and why it fit.
    */
   readonly offer: OfferBody
+  /**
+   * One version of the owner's tree of modes, as saved in Settings (#3965,
+   * C2398): the newest one the schema takes holds (`fold`).
+   */
+  readonly modes: ModesBody
 }
 
 type RecordKind = keyof Bodies
@@ -244,24 +274,14 @@ const sameCell = (a: Cell, b: Cell): boolean =>
   canonicalJson(a) === canonicalJson(b)
 
 /** A guard for one closed set of words. */
-function oneOf<T extends string>(
+export function oneOf<T extends string>(
   values: ReadonlyArray<T>
 ): (v: unknown) => v is T {
   const set: ReadonlySet<string> = new Set(values)
   return (v): v is T => typeof v === "string" && set.has(v)
 }
 
-const isKind = oneOf<Kind>([
-  "sleep",
-  "work",
-  "drive",
-  "leisure",
-  "rest",
-  "appointment",
-  "practice",
-  "other",
-  "unknown",
-])
+export const isKind = oneOf<Kind>(KINDS)
 const isPractice = oneOf<PracticeId>(PRACTICES)
 const isPredictor = oneOf<PredictorId>(["sleep", "windDown", "around", "shows"])
 const isVia = oneOf(["tap", "text", "voice"])
@@ -322,7 +342,7 @@ const BODY: {
   mode: (v) =>
     str(v.path) &&
     v.path.length > 0 &&
-    v.path.length <= 64 &&
+    v.path.length <= WORD_MAX &&
     int(v.from) &&
     (v.via === "dial"
       ? (v.until === undefined || (int(v.until) && v.until > v.from)) &&
@@ -339,7 +359,7 @@ const BODY: {
   step: (v) =>
     str(v.path) &&
     v.path.length > 0 &&
-    v.path.length <= 64 &&
+    v.path.length <= WORD_MAX &&
     int(v.routine) &&
     (v.mark === "done" || v.mark === "skipped") &&
     (v.why === undefined || str(v.why)) &&
@@ -394,6 +414,14 @@ const BODY: {
     word(v.phone) &&
     int(v.recordedAt) &&
     int(v.seq),
+  // Exactly its three fields; `v` is 1 as a number home reads as one (an
+  // `1.0` the phone never writes reads the same here, and is refused there).
+  modes: (v) =>
+    Object.keys(v).length === 3 &&
+    v.v === 1 &&
+    isRing(v.places, 0) &&
+    isRecord(v.was) &&
+    Object.entries(v.was).every(([from, to]) => word(from) && word(to)),
   offer: (v) =>
     Object.keys(v).length === 4 &&
     isPractice(v.practice) &&
@@ -410,9 +438,86 @@ const BODY: {
     isAnswered(v),
 }
 
-/** A word: as a mode's path is, 1 to 64 UTF-16 units. */
+/**
+ * The most UTF-16 units a word holds, as home counts them (paulgsc/server
+ * `MAX_WORD_UNITS`): a record's id, a mode's path, and each word of a tree
+ * of modes (a name, glyph and hue).
+ */
+export const WORD_MAX = 64
+
+/** Home's cap on one record, in UTF-8 bytes (paulgsc/server `clock_record`). */
+export const HOME_RECORD_BYTES = 64 * 1024
+
+/** How many bytes `record` is as home measures it against `HOME_RECORD_BYTES`. */
+export const bytesOf = (record: ClockRecord): number =>
+  new TextEncoder().encode(canonicalJson(record)).length
+
+/** A word: as a mode's path is, 1 to `WORD_MAX` UTF-16 units. */
 const word = (v: unknown): v is string =>
-  str(v) && v.length > 0 && v.length <= 64
+  str(v) && v.length > 0 && v.length <= WORD_MAX
+
+/** The fields a node of a tree of modes carries, and no other. */
+const NODE_FIELDS: ReadonlySet<string> = new Set([
+  "id",
+  "name",
+  "glyph",
+  "hue",
+  "kind",
+  "practice",
+  "routine",
+  "hidden",
+  "cycle",
+])
+
+/**
+ * Whether `v` is a ring of a tree of modes under a path `prefix` UTF-16
+ * units long, its `/` included (0 for the places), as home holds it
+ * (paulgsc/server `clock_repo::ring_is`): at least one node, each a node,
+ * no two with one id.
+ */
+function isRing(v: unknown, prefix: number): v is ReadonlyArray<KeptNode> {
+  if (!Array.isArray(v) || v.length === 0) return false
+  const ids = new Set<unknown>()
+  return v.every((node: unknown) => {
+    if (!isNode(node, prefix) || ids.has(node.id)) return false
+    ids.add(node.id)
+    return true
+  })
+}
+
+/**
+ * Whether `v` is a node under a path `prefix` units long, as home holds it
+ * (`node_is`): only its own fields; an id with no `/` whose path is at most
+ * 64 units; a name, glyph and hue, each a word; `routine` and `hidden`
+ * absent or true; and either a `kind` (a leaf, maybe with a `practice`) or
+ * a ring under it (maybe a routine), never both. A path is checked before
+ * the ring under it is read, so a tree is at most 32 levels deep.
+ */
+function isNode(v: unknown, prefix: number): v is KeptNode {
+  if (!isRecord(v) || !Object.keys(v).every((k) => NODE_FIELDS.has(k)))
+    return false
+  const { id } = v
+  if (!str(id) || id === "" || id.includes("/")) return false
+  const path = prefix + id.length
+  const maybe = (f: unknown): boolean => f === undefined || word(f)
+  const yes = (f: unknown): boolean => f === undefined || f === true
+  if (!(
+    path <= WORD_MAX &&
+    word(v.name) &&
+    word(v.glyph) &&
+    word(v.hue) &&
+    maybe(v.kind) &&
+    maybe(v.practice) &&
+    yes(v.routine) &&
+    yes(v.hidden)
+  ))
+    return false
+  return v.cycle === undefined
+    ? v.kind !== undefined && v.routine === undefined
+    : v.kind === undefined &&
+        v.practice === undefined &&
+        isRing(v.cycle, path + 1)
+}
 
 /** The most apps a stretch of phone use names, as home holds it. */
 const MAX_APPS = 24
@@ -463,6 +568,10 @@ const isInstant = (v: unknown): v is string =>
 const isRecordKind = (v: unknown): v is RecordKind =>
   typeof v === "string" && Object.hasOwn(BODY, v)
 
+/** Whether `v` is a version of a tree of modes as kept, the shape home holds (`modes_is`). */
+export const isModesBody = (v: unknown): v is ModesBody =>
+  isRecord(v) && BODY.modes(v)
+
 /**
  * Whether `value` is a record Clock keeps, read back from storage or home.
  * Never make it stricter: a record kept under it that a stricter one refuses
@@ -474,7 +583,7 @@ export function isClockRecord(value: unknown): value is ClockRecord {
     isRecord(value) &&
     str(value.id) &&
     value.id.length > 0 &&
-    value.id.length <= 64 &&
+    value.id.length <= WORD_MAX &&
     isRecordKind(value.kind) &&
     // An offer's id is what a way in into its practice names (RD3b), so it
     // is an id home takes there too.

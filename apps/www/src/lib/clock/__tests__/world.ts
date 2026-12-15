@@ -1,4 +1,8 @@
 /** A sample week: shifts 09:00–17:00 on weekdays, the weekend off, a Niners game on Sunday at 13:25. */
+import type { TreeBody, TreeNode } from "@/lib/clock/mode-basket"
+import { SEED } from "@/lib/clock/mode-seed"
+import type { ModeTree } from "@/lib/clock/modes"
+import { treeOf } from "@/lib/clock/modes"
 import type { World } from "@/lib/clock/observed"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import type {
@@ -79,3 +83,42 @@ export function orderings<T>(xs: ReadonlyArray<T>): Array<Array<T>> {
     ])
   )
 }
+
+/** `body` with the node at `path` changed by `edit` (null: taken away); a path the tree lacks throws. */
+export function edited(
+  body: TreeBody,
+  path: string,
+  edit: (n: TreeNode) => TreeNode | null
+): TreeBody {
+  const hit = { found: false }
+  const [head, ...rest] = path.split("/")
+  const walk = (
+    ring: ReadonlyArray<TreeNode>,
+    id: string | undefined,
+    below: ReadonlyArray<string>
+  ): ReadonlyArray<TreeNode> =>
+    ring.flatMap((n) => {
+      if (n.id !== id) return [n]
+      if (below.length === 0) {
+        hit.found = true
+        const out = edit(n)
+        return out === null ? [] : [out]
+      }
+      const [next, ...more] = below
+      return n.cycle === undefined
+        ? [n]
+        : [{ ...n, cycle: walk(n.cycle, next, more) }]
+    })
+  const places = walk(body.places, head, rest)
+  if (!hit.found) throw new Error(`no node at ${path}`)
+  return { ...body, places }
+}
+
+/** The seed, read, with the node at each of `paths` hidden. */
+export const hide = (...paths: ReadonlyArray<string>): ModeTree =>
+  treeOf(
+    paths.reduce(
+      (body, path) => edited(body, path, (n) => ({ ...n, hidden: true })),
+      SEED
+    )
+  )
