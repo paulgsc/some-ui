@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest"
 
-import { liveNow, observed, spanEnd, vouchedUntil } from "@/lib/clock/observed"
+import {
+  checkInEnd,
+  liveNow,
+  observed,
+  spanEnd,
+  vouchedUntil,
+} from "@/lib/clock/observed"
 import type { CheckIn, Recorded } from "@/lib/clock/types"
 
 import { at, orderings, said, SUNDAY, world } from "./world"
@@ -299,5 +305,21 @@ describe("CLO4: Now is never a span said afterwards", () => {
     expect(liveNow(world(at(MON, 19, 20), { recorded: [session] }))).toEqual({
       src: "none",
     })
+  })
+})
+
+describe("a live end is kept per world, never shared with another", () => {
+  it("reads the same end twice in one world, and a world with a later start ends it there", () => {
+    const rest = said({ kind: "rest", from: at(SUNDAY, 8) })
+    const w = world(at(SUNDAY, 20), { checkIns: [rest] })
+    const own = checkInEnd(rest, w)
+    expect(checkInEnd(rest, w)).toBe(own)
+    // A preview builds a new world over the same check-in: its end is its own.
+    const after = world(at(SUNDAY, 20), {
+      checkIns: [rest, said({ kind: "leisure", from: at(SUNDAY, 9) })],
+    })
+    expect(checkInEnd(rest, after)).toBe(at(SUNDAY, 9))
+    expect(own).not.toBe(at(SUNDAY, 9))
+    expect(checkInEnd(rest, w)).toBe(own)
   })
 })

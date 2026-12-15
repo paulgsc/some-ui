@@ -12,7 +12,9 @@
  *    (C1769);
  * 5. nothing: not said.
  *
- * Pure. `World` carries the time "now"; nothing reads a clock.
+ * Pure. `World` carries the time "now"; nothing reads a clock. A live
+ * report's end is worked out once per world and kept with it (`liveEnds`),
+ * as a world is never changed in place.
  */
 import { assertNever } from "@some-ui/core-utils"
 
