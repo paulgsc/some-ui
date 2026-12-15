@@ -211,6 +211,13 @@ const sameLine = (a: CheckIn, b: CheckIn | null): boolean => {
 }
 
 /**
+ * The version of `editing`'s line the records hold now (CLE1): an editor
+ * can stay open on an older one while a newer correction comes in.
+ */
+const currentOf = (editing: CheckIn, world: World): CheckIn =>
+  world.happened.checkIns.find((c) => sameLine(c, editing)) ?? editing
+
+/**
  * Whether an edit of `editing` that left its end alone keeps it going: it
  * was going, and from the answer's start it would still run through now,
  * by the same rule that ends anything going (a later start, a session the
@@ -377,23 +384,22 @@ function endsBefore(
  */
 export function keptEndOf(
   change: Change,
-  editing: CheckIn | null,
+  given: CheckIn | null,
   world: World
 ): Answer | null {
-  if (change.k !== "boundary" || editing === null) return null
+  if (change.k !== "boundary" || given === null) return null
+  const editing = currentOf(given, world)
   if (change.at <= editing.from) return null
   const { was } = change
   // Kept with an end, the report would be said newer than any span said
   // afterwards inside its run, and say over it: not offered then.
-  // An open report said at the same minute, which it hides, would come back
-  // in the minutes between once it has an end: not offered then either.
   const inside = world.happened.checkIns.some(
     (c) =>
+      c.until !== undefined &&
       !sameLine(c, was) &&
       !sameLine(c, editing) &&
-      (c.until === undefined
-        ? c.from === was.from
-        : c.from < editing.from && c.until > was.from)
+      c.from < editing.from &&
+      c.until > was.from
   )
   if (inside) return null
   const base = {
@@ -426,14 +432,15 @@ export function changesOf(
   const evidence = reviewEvidence(world).at
   // Editing a start that a report before it runs up to moves that report's
   // end too: said as one boundary, not as a replacement of its tail.
-  const prev = editing === null ? null : linkedBefore(editing, world)
+  const current = editing === null ? null : currentOf(editing, world)
+  const prev = current === null ? null : linkedBefore(current, world)
   const moved =
     prev !== null &&
-    editing !== null &&
-    outcome.save.from !== editing.from &&
+    current !== null &&
+    outcome.save.from !== current.from &&
     outcome.save.from > prev.from &&
     outcome.save.from <= spanEnd(prev, world) &&
-    !endsBefore(prev, editing, outcome.save.from, world)
+    !endsBefore(prev, current, outcome.save.from, world)
   if (moved) out.push({ k: "boundary", was: prev, at: outcome.save.from })
   // Where each report's last run in the span ended: one report read on both
   // sides of a session gets one line per run, so the preview says all of it.

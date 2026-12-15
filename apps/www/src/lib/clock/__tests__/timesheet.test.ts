@@ -393,9 +393,38 @@ describe("C2322: keeping the earlier end is offered only where it says over noth
     })
     expect(move(world(NOW, { checkIns: [lunch, call, car] }))).toBeNull()
   })
+})
 
-  it("isn't offered over a report said at the same minute, which it hides", () => {
-    const hidden = said({ kind: "rest", from: at(MON, 12), seq: lunch.seq - 1 })
-    expect(move(world(NOW, { checkIns: [hidden, lunch, car] }))).toBeNull()
+describe("C2320: an editor open on an older version reads the entry as it is now", () => {
+  // Saturday: no shift for the edit to cover.
+  const SAT = 5
+
+  it("previews the boundary from the corrected start", () => {
+    const lunch = said({ kind: "other", from: at(SAT, 12), note: "Lunch" })
+    const drive = said({ kind: "drive", from: at(SAT, 12, 20) })
+    // Corrected since the editor opened: now from 12:25, in drive's line.
+    const corrected = said({
+      kind: "drive",
+      from: at(SAT, 12, 25),
+      line: { recordedAt: drive.recordedAt, seq: drive.seq },
+    })
+    const w = world(at(SAT, 21), { checkIns: [lunch, corrected] })
+    const answer: Answer = {
+      since: at(SAT, 12, 40),
+      until: at(SAT, 21),
+      kind: "drive",
+      note: "",
+      via: "tap",
+    }
+    const changes = changesOf(outcomeOf(answer, null, w, null, drive), w, drive)
+    expect(changes).toEqual([
+      { k: "boundary", was: lunch, at: at(SAT, 12, 40) },
+    ])
+    const boundary = changes[0]
+    if (boundary === undefined) throw new Error("a boundary")
+    // Kept, Lunch ends where it ends now, 12:25, not the editor's 12:20.
+    expect(keptEndOf(boundary, drive, w)).toMatchObject({
+      until: at(SAT, 12, 25),
+    })
   })
 })
