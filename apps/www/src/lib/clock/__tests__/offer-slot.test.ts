@@ -182,8 +182,12 @@ describe("OFS1: watchSlot holds the slot's visit to the page", () => {
     turn("hidden")
     turn("visible")
     stop()
-    // Stopped: the page's turns reach the slot no more.
+    // Stopped: the page's turns reach the slot no more, so coming back
+    // offers nothing.
     turn("hidden")
+    turn("visible")
+    // As every test of the page should: the document's own state again.
+    Reflect.deleteProperty(document, "visibilityState")
     expect(kinds(events)).toEqual([
       "offered",
       "passed-over:left-the-app",
