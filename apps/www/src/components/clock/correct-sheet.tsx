@@ -34,7 +34,6 @@ import { changesOf, lastStep, leavesGap, outcomeOf } from "@/lib/clock/correct"
 import type { DayView } from "@/lib/clock/day"
 import type { Kept } from "@/lib/clock/keeping"
 import { keepAnswer, keepSkip, keepUndo } from "@/lib/clock/keeping"
-import { startIn } from "@/lib/clock/reckon"
 import { CLOCK_NOTE_MAX } from "@/lib/clock/records"
 import { timeOf } from "@/lib/clock/time"
 import type { Kind, Minute, PracticeId } from "@/lib/clock/types"
@@ -74,8 +73,6 @@ function answerOf(d: Draft): Answer {
 const isAnswered = (kind: Kind): kind is Answered =>
   CLOCK_WORDS.answers.some((k) => k === kind)
 
-/** The last whole five minutes before `now`. */
-
 /**
  * What "What happened here?" opens with: the block's times, and what was said
  * there, its note kept. Over a shift it opens with the whole shift as Clock
@@ -99,23 +96,13 @@ function draftOf(
     }
   const said = ask.said
   const kind = said?.kind ?? block.kind ?? "other"
-  // A gap ends where the next saying starts, on any minute, so Save is not
-  // held from the start by a report the grid's last step reaches into. Only
-  // that step is read, as `gaps` reads it: a short session hidden inside
-  // the block does not end the draft far before the tap.
-  const exact =
-    block.source === "not-said"
-      ? startIn(
-          Math.max(block.from, block.until - STEP),
-          block.until,
-          view.world
-        )
-      : block.until
+  // A gap's block ends where the next saying starts, on any minute
+  // (`blocksOf` cuts there), so it opens at that minute, up to now.
   return {
     from: block.from,
     until:
-      exact < block.until
-        ? Math.max(block.from + 1, Math.min(exact, now))
+      block.source === "not-said"
+        ? Math.max(block.from + 1, Math.min(block.until, now))
         : Math.max(block.from + STEP, Math.min(block.until, lastStep(now))),
     kind: isAnswered(kind) ? kind : "other",
     practice: said?.practice ?? ask.planned?.practice ?? "topik",
@@ -505,14 +492,18 @@ const Body = ({
                 : W.correct.title}
             </SheetTitle>
             <p className="text-muted-foreground text-sm">
-              {W.correct.showing(
-                block.label,
-                block.endUnconfirmed === true
-                  ? W.timeline.openReport
-                  : block.source === "free"
-                    ? ""
-                    : W.source(block.source)
-              )}
+              {block.source === "not-said"
+                ? W.correct.gapAbout(
+                    block.label === W.source("not-said") ? null : block.label
+                  )
+                : W.correct.showing(
+                    block.label,
+                    block.endUnconfirmed === true
+                      ? W.timeline.openReport
+                      : block.source === "free"
+                        ? ""
+                        : W.source(block.source)
+                  )}
             </p>
           </SheetHeader>
           <AnswerBody

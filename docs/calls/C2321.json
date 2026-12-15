@@ -1,0 +1,19 @@
+{
+  "id": "C2321",
+  "made": "2026-12-15",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/clock/timesheet.ts",
+    "some-ui:apps/www/src/lib/clock/blocks.ts",
+    "some-ui:apps/www/src/components/clock/index.tsx"
+  ],
+  "chose": "Today lists before now only what was said, recorded or kept as a fact; a stretch with none of those reads \"Not said · No activity reported\" as one line, with no guess's name on it. Each place the phone sensed is its own dashed line among them (\"In your car · Sensed place ... Not an activity\"), and Clock's guesses for time not said sit in their own list, Unconfirmed time, one line per guess, each with Review opening the existing gap review on just that line's time. Blocks now end at the day's own boundaries (a report's or a session's start or end, on any minute), not only on the five-minute grid. This follows the approved reference's Today; the gap review stays the one correction sheet.",
+  "options": [
+    "record, place lines and guesses apart, guesses in their own list (taken)",
+    "keep the guess's name on the not-said block, as before (\"Sleep · Not said\")",
+    "show the guess as a second line under each not-said block"
+  ],
+  "gray": "How the day's sources sit on the screen is a design choice; the owner approved the reference, and this is the port's reading of it onto Clock's blocks.",
+  "undo": "Render blocksOf directly in index.tsx again and drop lib/clock/timesheet.ts, by a call that moves this one.",
+  "refs": ["#3939", "#3937", "#3932", "#3935"]
+}

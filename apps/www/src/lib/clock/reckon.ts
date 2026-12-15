@@ -34,13 +34,35 @@ export const droppedAt = (world: World, m: Minute): boolean =>
  * `until`. They start on any minute: a stretch read on the plan's grid ends
  * where one starts, not at the end of the step it starts in (10:47, not 10:50).
  */
-export function startIn(from: Minute, until: Minute, world: World): Minute {
+function startIn(from: Minute, until: Minute, world: World): Minute {
   let first = until
   for (const c of world.happened.checkIns)
     if (c.from > from && c.from < first) first = c.from
   for (const r of world.happened.recorded)
     if (r.from > from && r.from < first) first = r.from
   return first
+}
+
+/**
+ * Where a saying or a recorded session starts or ends inside `span`, in
+ * order: the day's own boundaries, which fall on any minute, so a reading on
+ * the plan's grid can cut there too (#3935). The timeline and the
+ * correction's preview read them.
+ */
+export function edgesIn(span: Span, world: World): ReadonlyArray<Minute> {
+  const out = new Set<Minute>()
+  const add = (m: Minute | undefined): void => {
+    if (m !== undefined && m > span.from && m < span.until) out.add(m)
+  }
+  for (const c of world.happened.checkIns) {
+    add(c.from)
+    add(c.until)
+  }
+  for (const r of world.happened.recorded) {
+    add(r.from)
+    add(r.from + r.minutes)
+  }
+  return [...out].sort((a, b) => a - b)
 }
 
 /** Stretches of a day before now that nothing answers: not said, not a fact, not a skipped hour. */

@@ -13,9 +13,10 @@ import { checkInRecord, modeRecord } from "@/lib/clock/day"
 import { shiftRecord } from "@/lib/clock/facts"
 import { KIND_OF, practiceOf } from "@/lib/clock/modes"
 import type { World } from "@/lib/clock/observed"
+import { checkInEnd, spanEnd } from "@/lib/clock/observed"
 import { cellOf } from "@/lib/clock/plan"
 import type { Around, Beside } from "@/lib/clock/reckon"
-import { around, droppedAt, gaps } from "@/lib/clock/reckon"
+import { around, droppedAt, edgesIn, gaps } from "@/lib/clock/reckon"
 import type { ClockRecord } from "@/lib/clock/record"
 import { reviewEvidence } from "@/lib/clock/reporting"
 import type {
@@ -213,6 +214,12 @@ export type Change =
     }
   /** Something said before over part of the span, which this replaces there. */
   | { readonly k: "replaces"; readonly was: CheckIn; readonly overlap: Span }
+  /**
+   * The report before the one edited, which ran up to its start with no end
+   * of its own (C2320): it now ends where the edit starts. One boundary
+   * moves; nothing is added between them.
+   */
+  | { readonly k: "boundary"; readonly was: CheckIn; readonly at: Minute }
   /** A fact the span covers for these times. */
   | { readonly k: "covers"; readonly fact: Extract<Cell, { k: "fact" }> }
   | { readonly k: "drops"; readonly guess: Beside }
@@ -221,19 +228,33 @@ export type Change =
 /**
  * The minutes of `span` to read what it says over: every step from its
  * start, its last minute, and where each saying or session inside it starts
- * or ends, so a run off the grid (a report at 10:47, or back at 10:17 after
- * a session) is never stepped over. In order.
+ * or ends (`edgesIn`), so a run off the grid (a report at 10:47, or back at
+ * 10:17 after a session) is never stepped over. In order.
  */
 function minutesIn(span: Span, world: World): ReadonlyArray<Minute> {
-  const inside = (m: Minute): boolean => m >= span.from && m < span.until
-  const out = new Set<Minute>([span.until - 1])
+  const out = new Set<Minute>([
+    span.from,
+    span.until - 1,
+    ...edgesIn(span, world),
+  ])
   for (let m = span.from; m < span.until; m += STEP) out.add(m)
-  for (const c of world.happened.checkIns)
-    for (const m of [c.from, c.until])
-      if (m !== undefined && inside(m)) out.add(m)
-  for (const r of world.happened.recorded)
-    for (const m of [r.from, r.from + r.minutes]) if (inside(m)) out.add(m)
   return [...out].sort((a, b) => a - b)
+}
+
+/**
+ * The report said before `editing` that runs up to its start with no end of
+ * its own, so moving `editing`'s start moves that report's end with it
+ * (C2320): the known boundary an edit previews from both sides. Null when
+ * none does: a report with its own end, or one capped before it.
+ */
+function linkedBefore(editing: CheckIn, world: World): CheckIn | null {
+  if (editing.until !== undefined && editing.until <= editing.from) return null
+  const o = reviewEvidence(world).at(editing.from - 1)
+  if (o?.src !== "said" || o.checkIn === editing) return null
+  const prev = o.checkIn
+  return prev.until === undefined && checkInEnd(prev, world) === editing.from
+    ? prev
+    : null
 }
 
 /** What saving `outcome` changes, in order: each thing once, a report once per run; `editing` is the check-in being edited, not replaced. */
@@ -252,6 +273,16 @@ export function changesOf(
     out.push(change)
   }
   const evidence = reviewEvidence(world).at
+  // Editing a start that a report before it runs up to moves that report's
+  // end too: said as one boundary, not as a replacement of its tail.
+  const prev = editing === null ? null : linkedBefore(editing, world)
+  const moved =
+    prev !== null &&
+    editing !== null &&
+    outcome.save.from !== editing.from &&
+    outcome.save.from > prev.from &&
+    outcome.save.from <= spanEnd(prev, world)
+  if (moved) out.push({ k: "boundary", was: prev, at: outcome.save.from })
   // Where each report's last run in the span ended: one report read on both
   // sides of a session gets one line per run, so the preview says all of it.
   const walked = new Map<CheckIn, Minute>()
@@ -264,7 +295,11 @@ export function changesOf(
         practice: o.recorded.practice,
         from: o.recorded.from,
       })
-    else if (o.src === "said" && o.checkIn !== editing) {
+    else if (
+      o.src === "said" &&
+      o.checkIn !== editing &&
+      !(moved && o.checkIn === prev)
+    ) {
       if (m < (walked.get(o.checkIn) ?? m)) continue
       // Walk the affected run, not the guessed end of an open report.
       let until = m + 1
