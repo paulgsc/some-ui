@@ -22,6 +22,7 @@ export type {
   KeepOutcome,
   UndoOutcome,
   OutboxPort,
+  StuckPort,
   OutboxView,
   Unread,
   PrefsPort,

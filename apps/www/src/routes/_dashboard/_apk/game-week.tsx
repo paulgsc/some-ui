@@ -13,7 +13,7 @@ import { createFileRoute, Link } from "@tanstack/react-router"
 
 import { phoneBitePorts } from "@/lib/game-bites"
 import { gameDayFeed } from "@/lib/home-link/live"
-import { gameOutbox } from "@/lib/home-link/voice"
+import { gameOutbox, gameStuck } from "@/lib/home-link/voice"
 import { GAME_TEAMS_SWITCH } from "@/lib/home-web"
 import { browserLocalStorage } from "@/lib/tenant/storage"
 
@@ -29,6 +29,7 @@ import { browserLocalStorage } from "@/lib/tenant/storage"
 function gameWeekPorts(): GameWeekPorts {
   return {
     ...phoneBitePorts(),
+    stuck: gameStuck,
     feed: import.meta.env.DEV
       ? fixtureFeed()
       : gameDayFeed({ read: readHome, hello: helloText, ping: pingText }),

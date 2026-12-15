@@ -124,6 +124,16 @@ export type OutboxView = {
   readonly sending: boolean | null
 }
 
+/**
+ * The bites that won't go home as they are (#2264): home said it can't take
+ * them, or their recording is gone from this phone. They don't count
+ * against the bites' limit (`./room`), since waiting frees none of it.
+ */
+export type StuckPort = {
+  getSnapshot: () => ReadonlySet<string>
+  subscribe: (listener: () => void) => () => void
+}
+
 export type OutboxPort = {
   getSnapshot: () => OutboxView
   subscribe: (listener: () => void) => () => void

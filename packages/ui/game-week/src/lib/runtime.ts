@@ -32,7 +32,7 @@ import type {
   GameWeekState,
 } from "./machine"
 import { homeChoice, initialState, step } from "./machine"
-import type { BiteStore, PrefsPort } from "./ports"
+import type { BiteStore, PrefsPort, StuckPort } from "./ports"
 
 /** How often a bite's clock and level are read while it records. */
 const TAKE_TICK_MS = 100
@@ -43,6 +43,8 @@ const PAGE_TICK_MS = 500
 export type GameWeekPorts = {
   startRecording: StartRecording
   store: BiteStore
+  /** The bites that won't go home as they are (GWR1); none without it. */
+  stuck?: StuckPort | undefined
   feed: FeedPort
   prefs: PrefsPort
   /** Milliseconds since the epoch. */
@@ -238,6 +240,14 @@ export function createGameWeek(ports: GameWeekPorts): GameWeekRuntime {
       tellHome()
       const unwatchStore = ports.store.subscribe(reconcile)
       reconcile()
+      const { stuck } = ports
+      const tellStuck = (): void => {
+        if (stuck === undefined) return
+        const ids = stuck.getSnapshot()
+        if (ids !== state.stuck) dispatch({ type: "stuck", ids })
+      }
+      const unwatchStuck = stuck?.subscribe(tellStuck)
+      tellStuck()
       const ticking = setInterval(
         () => dispatch({ type: "clock", ...clock() }),
         PAGE_TICK_MS
@@ -245,6 +255,7 @@ export function createGameWeek(ports: GameWeekPorts): GameWeekRuntime {
       return () => {
         clearInterval(ticking)
         unwatchStore()
+        unwatchStuck?.()
         told = null
         unwatchFeed()
         unwatchPage()

@@ -18,6 +18,7 @@ import type {
   OutboxPort,
   OutboxView,
   StoredBite,
+  StuckPort,
   Unread,
 } from "@some-ui/game-week"
 
@@ -303,6 +304,53 @@ export const gameOutbox: OutboxPort = {
       phoneGameBites().subscribe(listener),
       phoneVoiceHome().subscribe(listener),
       homeLink().subscribe(listener),
+    ]
+    return (): void => {
+      for (const stop of stops) stop()
+    }
+  },
+}
+
+/** The ids `stuckOf` last made, and what they were made from. */
+let stuckFrom: {
+  readonly refused: VoiceHomeState["refused"]
+  readonly gone: ReadonlySet<string>
+  readonly ids: ReadonlySet<string>
+} | null = null
+
+/** The notes that won't go home as they are: refused (not tried again), or gone. */
+function stuckOf(
+  refused: VoiceHomeState["refused"],
+  gone: ReadonlySet<string>
+): ReadonlySet<string> {
+  if (stuckFrom?.refused === refused && stuckFrom.gone === gone)
+    return stuckFrom.ids
+  const ids = new Set([
+    ...refused
+      .filter((refusal) => refusal.retrying !== true)
+      .map(({ id }) => id),
+    ...gone,
+  ])
+  stuckFrom = { refused, gone, ids }
+  return ids
+}
+
+/**
+ * The game bites that won't go home as they are, for the bites' limit
+ * (`@some-ui/game-week`'s GWR1, #2264): home refused them, or the last copy
+ * pass found their recording gone. Waiting frees none of their room, so
+ * they don't hold back a new bite.
+ */
+export const gameStuck: StuckPort = {
+  getSnapshot: () =>
+    stuckOf(
+      phoneVoiceHome().getSnapshot().refused,
+      copyPasses.getSnapshot().gone
+    ),
+  subscribe(listener): () => void {
+    const stops = [
+      phoneVoiceHome().subscribe(listener),
+      copyPasses.subscribe(listener),
     ]
     return (): void => {
       for (const stop of stops) stop()

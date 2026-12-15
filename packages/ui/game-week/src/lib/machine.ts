@@ -190,6 +190,8 @@ export type GameWeekState = {
    * couldn't throw them away.
    */
   readonly undoing: ReadonlyArray<string>
+  /** The bites that won't go home as they are, as the port last said (GWR1). */
+  readonly stuck: ReadonlySet<string>
   /**
    * Bites handed to the store and not yet kept, each with the hold the
    * store has for it (an answer given meanwhile moves it): Undo's end.
@@ -269,6 +271,8 @@ type GameWeekSignal =
     }
   /** What the store keeps now, after a change. */
   | { readonly type: "stored"; readonly bites: ReadonlyArray<StoredBite> }
+  /** The bites that won't go home as they are, after a change (GWR1). */
+  | { readonly type: "stuck"; readonly ids: ReadonlySet<string> }
   | Extract<TakePatternEvent, { type: "loaded" | "played" }>
 
 export type GameWeekEvent = GameWeekIntent | GameWeekSignal
@@ -312,6 +316,7 @@ export function initialState(
     lastTaken: null,
     shelf: [],
     undoing: [],
+    stuck: new Set(),
     keeping: [],
     undo: null,
     blocked: null,
@@ -620,6 +625,13 @@ function start(state: GameWeekState, told: Said): Step {
   }
 }
 
+/** The limit's notice put away once there is room again (GWR1). */
+function roomBack(state: GameWeekState): GameWeekState {
+  return state.notice === NOTICES.full && !waitingFull(state.shelf, state.stuck)
+    ? { ...state, notice: "" }
+    : state
+}
+
 /** Stops a bite recording and keeps it; nothing for one still opening. */
 function finish(state: GameWeekState): Step {
   if (takeOf(state).kind !== "recording") return stay(state)
@@ -731,7 +743,7 @@ export function step(state: GameWeekState, event: GameWeekEvent): Step {
       if (activity.kind !== "idle" || takeOf(state).kind !== "idle")
         return stay(state)
       // Past the bites' limit, none is started; none kept is let go (#2264).
-      if (waitingFull(state.shelf))
+      if (waitingFull(state.shelf, state.stuck))
         return stay({ ...state, notice: NOTICES.full })
       return start(state, event.said)
     }
@@ -977,11 +989,17 @@ export function step(state: GameWeekState, event: GameWeekEvent): Step {
     case "stored": {
       // A bite the store no longer keeps needs hiding no longer.
       const kept = new Set(event.bites.map(({ id }) => id))
-      return stay({
-        ...state,
-        shelf: event.bites,
-        undoing: state.undoing.filter((id) => kept.has(id)),
-      })
+      return stay(
+        roomBack({
+          ...state,
+          shelf: event.bites,
+          undoing: state.undoing.filter((id) => kept.has(id)),
+        })
+      )
+    }
+
+    case "stuck": {
+      return stay(roomBack({ ...state, stuck: event.ids }))
     }
 
     case "undoFailed": {

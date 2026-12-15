@@ -560,11 +560,17 @@ export const GameWeek = ({
   const view = offerView(state)
   const noGame = noGameWhy(state)
   const asking = activity.kind === "asking"
-  const say = (said: Said): void => dispatch({ type: "say", said })
+  // A tap says again whatever the screen says of it, though it said the
+  // same before and that was put away (the bites' limit, GWR1).
+  const say = (said: Said): void => {
+    setHeard("")
+    dispatch({ type: "say", said })
+  }
   const pickFromLegend = (scenario: ScenarioId): void => {
     setPanel("none")
     const said = everyScenario(scenario)
-    dispatch(asking ? { type: "answer", said } : { type: "say", said })
+    if (asking) dispatch({ type: "answer", said })
+    else say(said)
   }
   const outboxWords = outboxLine(waiting)
   // A line put away stays away until the screen says another; Undo stays.

@@ -2,6 +2,7 @@ import type { FeedPort } from "@game-week/lib/feed"
 import { fixtureFeed } from "@game-week/lib/fixture-feed"
 import type { OutboxPort, StoredBite } from "@game-week/lib/ports"
 import { storedPrefs } from "@game-week/lib/ports"
+import { WAITING_MAX_MS } from "@game-week/lib/room"
 import type { GameWeekPorts } from "@game-week/lib/runtime"
 import {
   noGamesLine,
@@ -182,6 +183,34 @@ describe("GameWeek", () => {
       `0:03 · ${TAKE_WORDS.place.going}`
     )
     expect(screen.getByRole("button", { name: WORDS.undo })).toBeTruthy()
+  })
+
+  it("GWR1: past the bites' limit, a tap says why each time, though the notice was put away, and starts nothing", () => {
+    const full = phone()
+    full.store.bites = [
+      {
+        id: "old",
+        gameId: "g0",
+        at: new Date(NOW - 86_400_000).toISOString(),
+        contentType: "audio/webm",
+        durationMs: WAITING_MAX_MS,
+        fields: { how: "offered" },
+        holdUntil: NOW - 86_400_000,
+      },
+    ]
+    render(<GameWeek ports={full.ports} outbox={outbox} />)
+    const card = (): HTMLElement =>
+      screen.getByText("3rd & 9 at the SEA 38", { selector: "span" })
+    fireEvent.click(card())
+    expect(screen.getByText(NOTICES.full)).toBeTruthy()
+    expect(
+      screen.queryByRole("button", { name: TAKE_WORDS.buttonLabel.recording })
+    ).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }))
+    expect(screen.queryByText(NOTICES.full)).toBeNull()
+    fireEvent.click(card())
+    expect(screen.getByText(NOTICES.full)).toBeTruthy()
+    expect(full.store.bites.map(({ id }) => id)).toEqual(["old"])
   })
 
   it("plays the kept bite back from its row", async () => {

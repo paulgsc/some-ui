@@ -17,12 +17,16 @@
  *   more (`waitingFull` over `state.shelf`), says why (`NOTICES.full`), and
  *   changes no kept bite; once home holds enough of them, a tap starts one.
  * - _Family:_ the audio waiting (under the limit by a minute, at it, past
- *   it) × bites home holds, which don't count × home coming to hold one.
- * - _Proof:_ `__tests__/machine.test.ts` "#2264".
+ *   it) × bites home holds, or won't take as they are, which don't count ×
+ *   home coming to hold one × the notice dismissed and the tap made again.
+ * - _Proof:_ `__tests__/machine.test.ts` "GWR1" and
+ *   `components/game-week/index.test.tsx` "GWR1".
  * - _Tolerance:_ the limit is checked when a bite starts, so one recording
  *   as it is reached is kept and may pass it by its own length; a bite
- *   handed to the store and not yet kept isn't counted until it is; bites
- *   home refused stay on the phone and count until they leave it.
+ *   handed to the store and not yet kept, saved aside for a later try, or
+ *   in a record this build can't read isn't counted until it is kept; bites
+ *   home refused, or whose recording is gone, don't count (`stuck`), since
+ *   waiting never sends them, though home's refused ones still take room.
  *
  * `WAITING_MAX_MS` is policy, not a guard: a story that outgrows it moves it
  * (CLAUDE.md, "Policy limits move with the story").
@@ -32,18 +36,32 @@ import type { StoredBite } from "./ports"
 /**
  * Forty minutes of bites waiting for home: forty takes of the soundbites'
  * longest, about 9.6 MB at their 32 kbps, near two fifths of the phone's
- * 25 MiB budget, as Jobs notes and LeetType answers each have.
+ * 25 MiB budget, the bytes Jobs notes and LeetType answers each may keep.
+ * It counts how long the bites run, not their bytes, so a recording's
+ * container can take somewhat more than that estimate.
  */
 export const WAITING_MAX_MS = 40 * 60_000
 
-/** How long the bites home doesn't hold yet run, together. */
-export function waitingMs(bites: ReadonlyArray<StoredBite>): number {
+const NONE: ReadonlySet<string> = new Set()
+
+/**
+ * How long the bites waiting for home run, together: those home doesn't
+ * hold yet, but for those `stuck` names (home refused them, or their
+ * recording is gone), which waiting never sends.
+ */
+export function waitingMs(
+  bites: ReadonlyArray<StoredBite>,
+  stuck: ReadonlySet<string> = NONE
+): number {
   return bites
-    .filter((bite) => bite.homeSince === undefined)
+    .filter((bite) => bite.homeSince === undefined && !stuck.has(bite.id))
     .reduce((sum, bite) => sum + Math.max(0, bite.durationMs), 0)
 }
 
 /** Whether a new bite would go past the limit: none is started then. */
-export function waitingFull(bites: ReadonlyArray<StoredBite>): boolean {
-  return waitingMs(bites) >= WAITING_MAX_MS
+export function waitingFull(
+  bites: ReadonlyArray<StoredBite>,
+  stuck: ReadonlySet<string> = NONE
+): boolean {
+  return waitingMs(bites, stuck) >= WAITING_MAX_MS
 }

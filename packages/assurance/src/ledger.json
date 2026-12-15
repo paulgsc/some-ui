@@ -2373,7 +2373,7 @@
           "claim": "Everything I keep grows by a stated model, and none of it is given up for space without my say.",
           "requirement": "Every table and store is listed with its class, growth and horizon (the ledger's stores); every place that discards or rewrites what is kept carries the owner's ruling (docs/discard-sites.md); and no one store can take the phone's room from the others.",
           "verdict": "broken",
-          "conclusion": "Every table and store is listed with how it grows, but some places still drop old takes, stops and practice days with no ruling from me, recordings from a game have no cap, and the other caps do not keep one store from taking most of the phone's room: voice-home's alone is about 91% of it.",
+          "conclusion": "Every table and store is listed with how it grows, but some places still drop old takes, stops and practice days with no ruling from me, and the caps do not keep one store from taking most of the phone's room: voice-home's alone is about 91% of it.",
           "evidence": [
             {
               "class": "structural",
@@ -2382,8 +2382,8 @@
             },
             {
               "class": "structural",
-              "says": "The audio store of recordings from a game has no cap (maxBytes is Infinity). Since #2080 a recording's audio leaves the phone once home holds it, but recordings home does not hold yet (away from home, or voice notes not kept there) can still fill the 25 MiB pool, after which every other save is refused (some-ui#2264).",
-              "ref": "some-ui:apps/www/src/lib/game-bites"
+              "says": "Recordings from a game have a limit of their own: past forty minutes of audio home doesn't hold yet (about 9.6 MB, near two fifths of the 25 MiB pool), a new one isn't started, and none kept is given up for it (GWR1, packages/ui/game-week/src/lib/room.ts, held by its machine and component tests; some-ui#2264). Bites home refused, or whose recording is gone, don't count against it, and those home refused still take room.",
+              "ref": "some-ui:packages/ui/game-week/src/lib/room.ts"
             },
             {
               "class": "structural",
@@ -5116,7 +5116,7 @@
     {
       "store": "phone:game-bites",
       "class": "record",
-      "growth": "Per game bite (up to a minute at 32 kbps, ~240 KB) until home holds it, then its audio leaves the phone and a small record stays (letGo, #2080); no cap of its own (maxBytes = +Infinity), so bites home does not hold yet grow until the 25 MiB pool refuses.",
+      "growth": "Per game bite (up to a minute at 32 kbps, ~240 KB) until home holds it, then its audio leaves the phone and a small record stays (letGo, #2080); bounded by its own limit: no new bite starts past forty minutes of audio home doesn't hold yet (GWR1, #2264), the shelf itself uncapped so a bite already said is never refused at its keep.",
       "family": "what-is-kept"
     },
     {

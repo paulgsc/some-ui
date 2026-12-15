@@ -51,7 +51,7 @@ describe("a tap", () => {
     expect(next.effects).toContainEqual({ type: "openMic" })
   })
 
-  it("#2264: starts no bite past the bites' limit of audio waiting for home, and lets none go", () => {
+  it("GWR1 (#2264): starts no bite past the bites' limit of audio waiting for home, and lets none go", () => {
     const bite = (
       id: string,
       durationMs: number,
@@ -84,12 +84,26 @@ describe("a tap", () => {
     expect(refused.state.notice).toBe(NOTICES.full)
     // Every bite kept stays kept.
     expect(refused.state.shelf).toBe(full.shelf)
-    // Once home holds one, a bite starts again.
-    const freed = step(full, {
+    // Past it, the same.
+    const past = stored([bite("a", WAITING_MAX_MS), bite("c", 60_000)])
+    expect(phaseOf(step(past, { type: "say", said: THIRD }).state)).toBe("idle")
+    // Once home holds one, the notice goes, and a bite starts again.
+    const freed = step(refused.state, {
       type: "stored",
       bites: [bite("a", WAITING_MAX_MS - 60_000, T0), bite("c", 60_000)],
     }).state
+    expect(freed.notice).toBe("")
     expect(phaseOf(step(freed, { type: "say", said: THIRD }).state)).toBe(
+      "opening"
+    )
+    // A bite home won't take as it is doesn't count, since waiting never
+    // sends it.
+    const unstuck = step(refused.state, {
+      type: "stuck",
+      ids: new Set(["c"]),
+    }).state
+    expect(unstuck.notice).toBe("")
+    expect(phaseOf(step(unstuck, { type: "say", said: THIRD }).state)).toBe(
       "opening"
     )
   })
