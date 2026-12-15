@@ -605,13 +605,15 @@ export const NowView = ({
           night={night}
           open
           current={
-            reported === null ? (live?.label ?? "") : W.what(reported.checkIn)
+            reported === null
+              ? (face.live?.label ?? "")
+              : W.what(reported.checkIn)
           }
-          currentTask={live?.task ?? null}
+          currentTask={face.live?.task ?? null}
           place={
-            live?.task == null
+            face.live?.task == null
               ? (placeNow ?? placeOf(proposal.task))
-              : placeOf(live.task)
+              : placeOf(face.live.task)
           }
           placeNow={placeNow}
           onChoose={(task) => {
