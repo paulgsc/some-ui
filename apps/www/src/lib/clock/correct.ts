@@ -13,7 +13,7 @@ import { checkInRecord, modeRecord } from "@/lib/clock/day"
 import { shiftRecord } from "@/lib/clock/facts"
 import { KIND_OF, practiceOf } from "@/lib/clock/modes"
 import type { World } from "@/lib/clock/observed"
-import { checkInEnd, endOf, observed, spanEnd } from "@/lib/clock/observed"
+import { checkInEnd, endOf, observed } from "@/lib/clock/observed"
 import { cellOf } from "@/lib/clock/plan"
 import type { Around, Beside } from "@/lib/clock/reckon"
 import { around, droppedAt, edgesIn, gaps } from "@/lib/clock/reckon"
@@ -395,33 +395,13 @@ function linkedBefore(editing: CheckIn, world: World): CheckIn | null {
 }
 
 /**
- * Whether something other than `editing` ends `prev` before `at`: another
- * report started live after it (as `nextLiveStart` counts them), or a session the app recorded. Then moving
- * `editing` to `at` moves no boundary of `prev`'s.
- */
-function endsBefore(
-  prev: CheckIn,
-  editing: CheckIn,
-  at: Minute,
-  world: World
-): boolean {
-  return (
-    world.happened.checkIns.some((c) => {
-      if (sameLine(c, editing) || sameLine(c, prev)) return false
-      const end = endOf(c, prev)
-      return end !== null && end < at
-    }) ||
-    world.happened.recorded.some((r) => r.from >= prev.from && r.from < at)
-  )
-}
-
-/**
  * The edit that keeps the report before at its old end, when `change` moves
  * a linked start later (C2322): the owner's explicit choice to leave the
  * minutes between unsaid, so that report gets the end it had, in its place
  * (CLE1). Null when `change` moves no boundary later, or when a span said
  * afterwards lies inside that report's run, which keeping its end would
- * say over.
+ * say over, or when Today already cuts it short (C2262), which an end kept
+ * would undo.
  */
 export function keptEndOf(
   change: Change,
@@ -443,6 +423,8 @@ export function keptEndOf(
       c.until > was.from
   )
   if (inside) return null
+  // Today already shows it cut short: an end kept would show it longer.
+  if (reviewEvidence(world).cutoff(was) !== null) return null
   const base = {
     since: was.from,
     until: editing.from,
@@ -475,17 +457,22 @@ export function changesOf(
   // end too: said as one boundary, not as a replacement of its tail.
   const current = editing === null ? null : currentOf(editing, world)
   const prev = current === null ? null : linkedBefore(current, world)
+  // One rule for the boundary: read the record as it is after the save. The
+  // report before is linked there only if it still runs up to the new start
+  // (nothing else ends it first, no span said afterwards covers it, its cap
+  // reaches); then Today's review of it says where it is shown to (C2262).
+  const after =
+    prev === null || current === null || outcome.save.from === current.from
+      ? null
+      : afterSave(world, current, outcome.save, outcome.going)
+  const before = after === null ? null : observed(outcome.save.from - 1, after)
   const moved =
     prev !== null &&
-    current !== null &&
-    outcome.save.from !== current.from &&
+    after !== null &&
     outcome.save.from > prev.from &&
-    outcome.save.from <= spanEnd(prev, world) &&
-    !endsBefore(prev, current, outcome.save.from, world)
+    before?.src === "said" &&
+    sameLine(before.checkIn, prev)
   if (moved) {
-    // Where Today will stop showing it, by #3934's own review rule, read
-    // after the save: a report run past its grace is cut there (C2262).
-    const after = afterSave(world, current, outcome.save, outcome.going)
     const end = reviewEvidence(after).cutoff(prev)
     out.push({
       k: "boundary",

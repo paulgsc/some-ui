@@ -563,6 +563,70 @@ describe("C2320 × C2262: a boundary preview says where Today will cut the repor
     ])
   })
 
+  it("links no boundary through a span said afterwards before the new start", () => {
+    const late = said({
+      kind: "work",
+      mode: "work/working",
+      from: at(SAT, 9, 35),
+    })
+    const call = said({
+      kind: "other",
+      from: at(SAT, 8, 50),
+      until: at(SAT, 9),
+      note: "Call",
+    })
+    const w3 = world(NOW_SAT, { checkIns: [driving, call, late] })
+    const changes = changesOf(
+      outcomeOf(
+        {
+          since: at(SAT, 8, 55),
+          until: NOW_SAT,
+          kind: "work",
+          note: "",
+          via: "tap",
+          going: true,
+        },
+        null,
+        w3,
+        null,
+        late
+      ),
+      w3,
+      late
+    )
+    expect(changes.some((c) => c.k === "boundary")).toBe(false)
+  })
+
+  it("offers no kept end for a report Today already cuts short", () => {
+    const late = said({
+      kind: "work",
+      mode: "work/working",
+      from: at(SAT, 9, 35),
+    })
+    const w4 = world(NOW_SAT, { checkIns: [driving, late] })
+    const change = changesOf(
+      outcomeOf(
+        {
+          since: at(SAT, 9, 50),
+          until: NOW_SAT,
+          kind: "work",
+          note: "",
+          via: "tap",
+          going: true,
+        },
+        null,
+        w4,
+        null,
+        late
+      ),
+      w4,
+      late
+    ).find((c) => c.k === "boundary")
+    if (change === undefined) throw new Error("a boundary")
+    expect(change).toMatchObject({ cut: expected })
+    expect(keptEndOf(change, late, w4)).toBeNull()
+  })
+
   it("names no 'not said' where a fact follows the cut (a weekday's shift)", () => {
     const k = said({ kind: "work", mode: "work/working", from: at(MON, 8, 35) })
     const wd = world(at(MON, 12), {
