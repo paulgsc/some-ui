@@ -126,6 +126,43 @@ const PATHS: ReadonlyArray<{
     },
   },
   {
+    // Interview said and gone quiet: its ring wraps on to TOPIK, so what
+    // follows it is TOPIK unless TOPIK is done. Three earlier interviews of
+    // 20 minutes; today's said at 18:00, quiet by 18:20.
+    name: "after a practice gone quiet",
+    now: at(WED, 18, 40),
+    happened: {
+      checkIns: [
+        ...[1, 2, 3].map((back) =>
+          dial(
+            "home/study/interview",
+            at(WED - back, 18),
+            at(WED - back, 18, 20)
+          )
+        ),
+        dial("home/study/interview", at(WED, 18)),
+      ],
+    },
+  },
+  {
+    // The same inside TOPIK's hour: said at 19:12, after any practice in
+    // the hour, quiet by 19:32.
+    name: "after a practice gone quiet, inside the hour",
+    now: at(WED, 19, 40),
+    happened: {
+      checkIns: [
+        ...[1, 2, 3].map((back) =>
+          dial(
+            "home/study/interview",
+            at(WED - back, 18),
+            at(WED - back, 18, 20)
+          )
+        ),
+        dial("home/study/interview", at(WED, 19, 12)),
+      ],
+    },
+  },
+  {
     name: "something under way, inside the hour",
     now: at(WED, 19, 20),
     happened: { checkIns: [dial("home/leisure", at(WED, 19, 12))] },
