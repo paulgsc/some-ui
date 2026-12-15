@@ -100,6 +100,52 @@ describe("OFS1: the slot's offer is the practice-offer affordance's visit", () =
     ])
   })
 
+  it("back in the same minute, what was shown is offered again at once", () => {
+    const events: Array<EngagementEvent> = []
+    const visit = createVisit(undefined, (e) => events.push(e))
+    const slot = createOfferSlot(visit, () => 100)
+    slot.showing(offer("i"))
+    slot.away()
+    slot.back()
+    expect(kinds(events)).toEqual([
+      "offered",
+      "passed-over:left-the-app",
+      "offered",
+    ])
+  })
+
+  it("back a minute later, an offer that ran out meanwhile is never offered", () => {
+    let m = 100
+    const events: Array<EngagementEvent> = []
+    const visit = createVisit(undefined, (e) => events.push(e))
+    const slot = createOfferSlot(visit, () => m)
+    slot.showing(offer("j"))
+    slot.away()
+    m = 140
+    slot.back()
+    // Now draws afresh: the offer is gone.
+    slot.showing(null)
+    expect(kinds(events)).toEqual(["offered", "passed-over:left-the-app"])
+  })
+
+  it("back a minute later, what Now draws afresh is offered once", () => {
+    let m = 100
+    const events: Array<EngagementEvent> = []
+    const visit = createVisit(undefined, (e) => events.push(e))
+    const slot = createOfferSlot(visit, () => m)
+    slot.showing(offer("k"))
+    slot.away()
+    m = 101
+    slot.back()
+    expect(kinds(events)).toEqual(["offered", "passed-over:left-the-app"])
+    slot.showing(offer("k"))
+    expect(kinds(events)).toEqual([
+      "offered",
+      "passed-over:left-the-app",
+      "offered",
+    ])
+  })
+
   it("an offer that comes and goes unseen sends nothing", () => {
     const { events, slot } = harness(true)
     slot.showing(offer("f"))

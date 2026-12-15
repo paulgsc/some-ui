@@ -14,13 +14,14 @@
  *   its window gone or moved. An offer already taken or put away sends
  *   nothing more.
  * - Leaving the screen or the app ends the visit as every visit ends
- *   (`watchVisit`: `moved-on`, `left-the-app`).
+ *   (`moved-on`, `left-the-app`). Coming back offers again only what is
+ *   still on screen once Now has read the time again (`watchSlot`).
  *
  * The set aside offers are this runtime's one state: kept for as long as the
  * app runs, and kept nowhere else.
  */
 import { createListeners } from "@some-ui/core-utils"
-import type { Offer, Visit } from "@some-ui/engagement"
+import type { Offer, Visit, VisitPage } from "@some-ui/engagement"
 
 import type { PracticeOffer } from "@/lib/clock/offer"
 
@@ -58,8 +59,26 @@ export type OfferSlot = {
   readonly notNow: (offer: PracticeOffer) => void
 }
 
-export function createOfferSlot(visit: Visit): OfferSlot {
+/** Whole minutes since the epoch: what Now's minute clock re-reads as the app comes back. */
+const minuteNow = (): number => Math.floor(Date.now() / 60_000)
+
+export function createOfferSlot(
+  visit: Visit,
+  minute: () => number = minuteNow
+): OfferSlot & {
+  /** The app went to the back: the visit ends, and what is shown waits. */
+  readonly away: () => void
+  /**
+   * The app came back. In the same minute nothing has moved, so what was
+   * shown is offered again at once; a minute later Now draws afresh, and
+   * only what that draw shows is offered (an offer that ran out while the
+   * app was away was never seen, so it is never counted).
+   */
+  readonly back: () => void
+} {
   let shown: string | null = null
+  let drawnAt: number | null = null
+  let waiting = false
   return {
     showing: (offer): void => {
       const id = offer?.id ?? null
@@ -68,9 +87,14 @@ export function createOfferSlot(visit: Visit): OfferSlot {
         visit.end("offer-changed")
       }
       shown = id
+      drawnAt = minute()
       // Shown again on every draw: a visit offers an offer once, and a new
       // visit (the app back at the front, a remount) offers it again.
-      if (offer !== null) visit.show(SHELF, [asOffer(offer)])
+      visit.show(SHELF, offer === null ? null : [asOffer(offer)])
+      if (waiting) {
+        waiting = false
+        visit.appear()
+      }
     },
     open: (offer): void => visit.take(asOffer(offer)),
     notNow: (offer): void => {
@@ -80,5 +104,34 @@ export function createOfferSlot(visit: Visit): OfferSlot {
       aside = new Set([...aside, offer.id])
       listeners.notify()
     },
+    away: (): void => {
+      waiting = false
+      visit.leave()
+    },
+    back: (): void => {
+      if (drawnAt === minute()) visit.appear()
+      else waiting = true
+    },
+  }
+}
+
+/**
+ * Holds the slot's visit to the page: away and back with the app, and ended
+ * as Now closes. In place of `watchVisit`, whose coming back offers at once
+ * what was last shown.
+ */
+export function watchSlot(
+  slot: ReturnType<typeof createOfferSlot>,
+  visit: Visit,
+  page: VisitPage
+): () => void {
+  const seen = (): void => {
+    if (page.visibilityState === "hidden") slot.away()
+    else slot.back()
+  }
+  page.addEventListener("visibilitychange", seen)
+  return (): void => {
+    page.removeEventListener("visibilitychange", seen)
+    visit.end("moved-on")
   }
 }

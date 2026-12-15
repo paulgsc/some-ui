@@ -9,11 +9,11 @@
  */
 import type { JSX } from "react"
 import { useEffect, useState } from "react"
-import { pageVisit, watchVisit } from "@some-ui/engagement"
+import { pageVisit } from "@some-ui/engagement"
 import { Button } from "@some-ui/shared"
 
 import type { OfferRead } from "@/lib/clock/offer"
-import { createOfferSlot } from "@/lib/clock/offer-slot"
+import { createOfferSlot, watchSlot } from "@/lib/clock/offer-slot"
 import { OFFER_WORDS as W } from "@/lib/clock/offer-words"
 import type { Minute, PracticeId } from "@/lib/clock/types"
 
@@ -33,8 +33,8 @@ export const PracticeOffer = ({
   // A visit of the slot's own (ENGAGE, `pageVisit`): it ends as Now closes
   // or the app goes to the back.
   const [visit] = useState(() => pageVisit(document))
-  useEffect(() => watchVisit(visit, document), [visit])
   const [slot] = useState(() => createOfferSlot(visit))
+  useEffect(() => watchSlot(slot, visit, document), [slot, visit])
   const offer = read.k === "offer" ? read.offer : null
   // On screen once painted; a different offer withdraws the last.
   useEffect(() => slot.showing(offer), [slot, offer])
