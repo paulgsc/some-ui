@@ -114,7 +114,6 @@ export function capEnd(c: CheckIn, world: World): Minute {
 export function vouchedUntil(c: CheckIn, world: World): Minute | null {
   const { facts, policy } = world
   const at = c.from
-  // The shifts around it, read only for the kinds a shift vouches for (#3958).
   const shifts = (): ReadonlyArray<Shift> => {
     const day = dayOf(at)
     return [day - 1, day, day + 1].flatMap((d) => {
@@ -282,24 +281,17 @@ export function saidUntil(c: CheckIn, world: World): Minute {
  */
 export function checkInEnd(c: CheckIn, world: World): Minute {
   if (c.until !== undefined) return c.until
-  let known = liveEnds.get(world)
-  if (known === undefined) {
-    known = new Map()
-    liveEnds.set(world, known)
-  }
+  const known = liveEnds.get(world) ?? new Map<CheckIn, Minute>()
   const cached = known.get(c)
   if (cached !== undefined) return cached
   let cut = saidUntil(c, world)
   for (const r of world.happened.recorded)
     if (r.from >= c.from) cut = Math.min(cut, r.from)
-  known.set(c, cut)
+  liveEnds.set(world, known.set(c, cut))
   return cut
 }
 
-/**
- * Each world's live ends, worked out once: a world is never changed in
- * place, and Today reads one for every minute a live report runs (#3958).
- */
+/** Each world's live ends, worked out once: a world is never changed in place. */
 const liveEnds = new WeakMap<World, Map<CheckIn, Minute>>()
 
 /** The live check-in running at `m`, if one is: never a span said afterwards. */

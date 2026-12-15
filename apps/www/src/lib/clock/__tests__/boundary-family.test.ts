@@ -17,10 +17,8 @@
  * through the code's own comparison.
  *
  * Its budget (#3958): every test here stays well inside vitest's default
- * 5 s on a CI runner, so the grids are sliced, each slice at most 153 cases
- * and under 0.25 s on one core here (under 0.75 s with four workers sharing
- * that core, as a loaded runner does). A slice that grows past it splits
- * again, every case kept; the limit is never raised.
+ * 5 s on a CI runner, so the grids are sliced. A slice that grows past it
+ * splits again, every case kept; the limit is never raised.
  */
 import { describe, expect, it } from "vitest"
 
@@ -466,7 +464,7 @@ const STARTS = [
   -1500, -1000, 0, 15, 30, 45, 50, 60, 70, 95, 100, 110, 130, 160, 200, 230,
   260,
 ] as const
-/** The one more thing in the edited entry's way, in four slices: nothing or a live start the same minute, then each kind before, at and after the old start. */
+/** The one more thing in the edited entry's way, in four slices: nothing or a live start the same minute as the old one, then each kind from 50, 85 and 150. */
 const EXTRAS: ReadonlyArray<ReadonlyArray<Extra>> = [
   [{ k: "none" }, { k: "same" }],
   ...[50, 85, 150].map((x): ReadonlyArray<Extra> => [
