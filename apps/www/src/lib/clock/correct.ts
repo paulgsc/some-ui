@@ -139,6 +139,19 @@ export type Outcome =
     }
 
 /**
+ * Whether a gap review's answer reaches past the gap into something it would
+ * say over (CLRG1): a report, a session the app recorded, or a fact such as
+ * the day's shift. Saving it would change more than the gap, so it is held.
+ * A guess or a plan beside the gap is the owner's to say over.
+ */
+export function leavesGap(changes: ReadonlyArray<Change>): boolean {
+  return changes.some(
+    (change) =>
+      change.k === "replaces" || change.k === "stays" || change.k === "covers"
+  )
+}
+
+/**
  * What saving `answer` does. Work saved over a shift (`shiftDay`) corrects
  * that day's shift; anything else is said over the span, up to now, beside
  * the guesses of the day's kept plan (`around`), if one was kept.

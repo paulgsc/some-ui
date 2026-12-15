@@ -30,7 +30,7 @@ import {
 
 import type { Block } from "@/lib/clock/blocks"
 import type { Answer, Ask, Planned } from "@/lib/clock/correct"
-import { changesOf, outcomeOf } from "@/lib/clock/correct"
+import { changesOf, leavesGap, outcomeOf } from "@/lib/clock/correct"
 import type { DayView } from "@/lib/clock/day"
 import type { Kept } from "@/lib/clock/keeping"
 import { keepAnswer, keepSkip, keepUndo } from "@/lib/clock/keeping"
@@ -152,9 +152,7 @@ const AnswerBody = ({
     ask.shiftDay
   )
   const changes = changesOf(outcome, world, ask.said)
-  const outsideGap =
-    reviewingGap &&
-    changes.some((change) => change.k === "replaces" || change.k === "stays")
+  const outsideGap = reviewingGap && leavesGap(changes)
   const dayEnd = (day + 1) * DAY
   // A shift can end the next morning, so its end reaches half a day past midnight.
   const upTo =

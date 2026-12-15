@@ -51,12 +51,14 @@ export function reviewEvidence(
         next <= world.now &&
         checkInEnd(report, world) === next
       ) {
-        const expected = expectedEndOf(report, world, factAt)
-        if (expected !== null) {
-          const boundary = Math.max(
-            expected,
-            vouchedUntil(report, world) ?? expected
-          )
+        // A target, a usual length or a shift that vouches for it: any one
+        // is an expectation, and the latest of them is the boundary.
+        const ends = [
+          expectedEndOf(report, world, factAt),
+          vouchedUntil(report, world),
+        ].filter((m): m is Minute => m !== null)
+        if (ends.length > 0) {
+          const boundary = Math.max(...ends)
           if (next > boundary + world.policy.reviewGraceMinutes) end = boundary
         }
       }

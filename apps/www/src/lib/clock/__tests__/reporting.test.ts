@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest"
 
 import { blocksOf } from "@/lib/clock/blocks"
-import { askOf, changesOf, outcomeOf, recordsOf } from "@/lib/clock/correct"
+import {
+  askOf,
+  changesOf,
+  leavesGap,
+  outcomeOf,
+  recordsOf,
+} from "@/lib/clock/correct"
 import type { Stamp } from "@/lib/clock/day"
 import { dayView, modeRecord } from "@/lib/clock/day"
 import { fold } from "@/lib/clock/fold"
@@ -125,6 +131,47 @@ describe("CLRG1: a guessed continuation does not turn into a report or block rev
     expect(live).toMatchObject({ source: "said", until: w.now })
     expect(live?.endUnconfirmed).toBeUndefined()
     expect(liveNow(w)).toMatchObject({ src: "said", checkIn: washing })
+  })
+
+  it("lets a shift that vouches for work set its expectation with no learned usual", () => {
+    const work = said({ kind: "work", mode: "work/working", from: at(MON, 15) })
+    const shiftOn = (
+      d: number
+    ): ReturnType<ReturnType<typeof world>["facts"]["shiftOn"]> =>
+      d === MON
+        ? { from: at(MON, 9), until: at(MON, 17), source: "timesheet" }
+        : null
+    for (const [next, cut] of [
+      [at(MON, 18), null],
+      [at(MON, 18, 30), at(MON, 17)],
+    ] as const) {
+      const w = world(
+        at(MON, 19),
+        { checkIns: [work, said({ kind: "other", from: next })] },
+        { shiftOn }
+      )
+      expect(reviewEvidence(w).cutoff(work), String(next)).toBe(cut)
+    }
+  })
+
+  it("holds a gap review that reaches into the shift beside it, not one inside the gap", () => {
+    const w = world(at(MON, 19))
+    const changesFor = (
+      since: number,
+      until: number
+    ): ReturnType<typeof changesOf> =>
+      changesOf(
+        outcomeOf(
+          { kind: "rest", since, until, via: "tap", note: "" },
+          null,
+          w,
+          null
+        ),
+        w,
+        null
+      )
+    expect(leavesGap(changesFor(at(MON, 17, 30), at(MON, 18)))).toBe(false)
+    expect(leavesGap(changesFor(at(MON, 16, 30), at(MON, 18)))).toBe(true)
   })
 
   it("does not cut a live report or treat a saved future or bounded report as a successor", () => {
