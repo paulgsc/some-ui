@@ -778,7 +778,39 @@ describe("C2320: moving a start later says how far the report before now runs", 
   })
 })
 
-describe("C2322: keeping an end is offered only for an edit of something going", () => {
+describe("C2322: keeping an end is offered only for an edit of something that began live", () => {
+  it("is offered for an ended correction of a report said live", () => {
+    const SAT = 5
+    const other = said({ kind: "other", from: at(SAT, 8, 40) })
+    const rest = said({ kind: "rest", from: at(SAT, 9) })
+    // Rest corrected since to 9:00-9:30: ended, its live start kept.
+    const ended = said({
+      kind: "rest",
+      from: at(SAT, 9),
+      until: at(SAT, 9, 30),
+      line: { recordedAt: rest.recordedAt, seq: rest.seq },
+      startedLive: { from: rest.from, seq: rest.seq },
+    })
+    const w = world(at(SAT, 15), { checkIns: [other, ended] })
+    const answer: Answer = {
+      since: at(SAT, 9, 15),
+      until: at(SAT, 9, 25),
+      kind: "rest",
+      note: "",
+      via: "tap",
+    }
+    const outcome = outcomeOf(answer, null, w, null, ended)
+    const boundary = changesOf(outcome, w, ended).find(
+      (c) => c.k === "boundary"
+    )
+    if (boundary === undefined) throw new Error("a boundary")
+    expect(keptEndOf(boundary, ended, w, outcome)).toMatchObject({
+      since: at(SAT, 8, 40),
+      until: at(SAT, 9),
+      kind: "other",
+    })
+  })
+
   it("isn't offered for an edit of a span said afterwards (#3946)", () => {
     const SAT = 5
     const other = said({ kind: "other", from: at(SAT, 8, 40) })
