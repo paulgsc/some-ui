@@ -51,6 +51,8 @@ export type TakeWords = {
   readonly place: {
     readonly phone: string
     readonly going: string
+    /** On this phone: home didn't take it. Settings says why, and offers Try again. */
+    readonly refused: string
     /** On this phone, while whether it goes home isn't known yet. */
     readonly unknown: string
     /** On home, when this phone didn't note since when. */
@@ -120,6 +122,7 @@ export const TAKE_WORDS: TakeWords = {
   place: {
     phone: "Kept on this phone",
     going: "On this phone, going home",
+    refused: "On this phone. Home didn't take it",
     unknown: "On this phone",
     home: "On home",
     homeSince: (when) => `On home since ${when}`,
@@ -146,6 +149,7 @@ export const TAKE_WORDS: TakeWords = {
   setAside: {
     phone: "Set aside. It stays on this phone.",
     going: "Set aside. It stays on this phone until home has it.",
+    refused: "Set aside. It stays on this phone: home didn't take it.",
     home: "Set aside. Home keeps it.",
     unknown: "Set aside. It's on this phone.",
   },
@@ -197,6 +201,7 @@ export function keptSaid(words: TakeWords, kept: TakeKept): string {
   switch (kept.place) {
     case "phone":
     case "going":
+    case "refused":
     case "unknown": {
       return words.place[kept.place]
     }

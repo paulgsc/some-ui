@@ -160,10 +160,23 @@ export type PhoneNote = {
   /**
    * Where it is kept, as every screen's row says it (MIC3): `home` once
    * home has said it holds it, and so is counted on home's side; `going`
-   * while its copy waits to go home on a paired phone; `unknown` while the
+   * while it waits to go home on a paired phone; `refused` once home said
+   * it won't take it, until it is tried again; `unknown` while the
    * pairing record is read (#3152), so not yet counted as either.
    */
   readonly place: TakePlace
+  /** Why home didn't take it, for one whose place is `refused` (#3975). */
+  readonly refused?: Refused
+}
+
+/**
+ * Why home didn't take a recording, in the person's terms, as Settings'
+ * list says it (GWB23, `lib/home-link/words`' `REFUSED`); and whether Try
+ * again could change it (one longer than home keeps would be refused again).
+ */
+export type Refused = {
+  readonly why: string
+  readonly retry: boolean
 }
 
 /**
@@ -177,12 +190,13 @@ export type PhoneRead = {
 }
 
 /** Where a recording is kept, as the page says it. */
-export type Where = "home" | "aside" | "going" | "phone" | "unknown"
+export type Where = "home" | "aside" | "going" | "refused" | "phone" | "unknown"
 
 /** The order the parts of "where" are drawn and listed: furthest from home first. */
 export const WHERE_ORDER: ReadonlyArray<Where> = [
   "unknown",
   "phone",
+  "refused",
   "going",
   "home",
   "aside",
@@ -324,6 +338,7 @@ export function overviewOf(
       home: onHome - aside,
       aside,
       going: count("going"),
+      refused: count("refused"),
       phone: count("phone"),
       unknown: count("unknown"),
     },
@@ -373,6 +388,8 @@ export type KindItem = {
    * holds it, and for one only on this phone. Its words stay on home.
    */
   readonly wentAt: string | null
+  /** Why home didn't take it, for one only on this phone it refused; else null. */
+  readonly refused: Refused | null
 }
 
 export type KindView = {
@@ -438,6 +455,7 @@ export function kindOf(
           heard: heardOf(note),
           deletable: note.deletable,
           wentAt: note.recordingLetGoAt,
+          refused: null,
         }))
       : []
   const fromPhone: ReadonlyArray<KindItem> = mine
@@ -454,6 +472,7 @@ export function kindOf(
       // is a draft, deleted where it was made.
       deletable: false,
       wentAt: null,
+      refused: note.place === "refused" ? (note.refused ?? null) : null,
     }))
   return {
     of,

@@ -48,6 +48,27 @@
  *   while home hasn't said it serves this build) is set back at the next
  *   send, to be tried once it is.
  *
+ * **VO3 (promise): a phone too full for a copy still sends home (#3975).**
+ * - _Claim:_ a note the copy pass could not copy for want of room
+ *   (`roomless`), whichever store lists it, is sent home in the same run
+ *   straight from that store (`./runtime`'s `goStraight`), reads as going
+ *   home on a paired phone, and leaves `roomless` only for `held` (then its
+ *   store lets it go, LG1), `refused` (its row says home didn't take it,
+ *   and why, with Try again), or a copy once there is room; never failing
+ *   the run for room, since room is what sending it frees.
+ * - _Family:_ the room for a copy (none, some, enough) × each store the
+ *   lane lists (every `VoiceOf`) × home's answer to the note sent straight
+ *   (held, refused, failing, unreachable) × the pairing changing under the
+ *   run × its store's audio gone before the send.
+ * - _Proof:_ `lib/home-link/__tests__/voice-send.test.ts` "VO3" (a full
+ *   phone's run holds every note; home failing leaves it going; home
+ *   refusing it says so on its row) and `__tests__/model.test.ts` "VO3"
+ *   (home's word settles a note sent straight; where each reads).
+ * - _Tolerance:_ a note sent straight is read from its store at the send,
+ *   so one its store no longer has then is refused as gone, its row saying
+ *   so (it had no copy here either: there was no room for one); and until
+ *   a copy pass has run in this launch, nothing goes straight.
+ *
  * A note the owner let go where it was recorded (D3, epic #2368) owes home
  * its set-aside mark (`aside`, MIC2 #2372): owed at Let go, before the
  * standing is written (`lib/voice-marks`), with when, and kept even after
@@ -276,6 +297,8 @@ export type NoteAnswered =
       readonly id: string
       readonly why: string
       readonly because: RefusalKind
+      /** The note as it was sent: one sent straight from its store has no copy waiting to name it (VO3). */
+      readonly note?: VoiceOut
     }
 
 export type VoiceHomeEvent =
@@ -298,6 +321,7 @@ export type VoiceHomeEvent =
       readonly id: string
       readonly why: string
       readonly because: RefusalKind
+      readonly note?: VoiceOut
     }
   /**
    * The owner asks to try a refused note again (GWB23): its store offers it
@@ -358,15 +382,27 @@ export function settled(state: VoiceHomeState, id: string): boolean {
 /**
  * Where each note is kept, by what home has told this phone (MIC3): on home
  * once home said it holds it, since when this phone heard so; going home
- * while its copy waits; on this phone alone otherwise, which is also where
- * a note home refused stays. Made once per record, for a screen's rows.
+ * while its copy waits, or while it goes straight from its own store for
+ * want of room for a copy (VO3); on this phone, home having refused it,
+ * until it is tried again; on this phone alone otherwise. Made once per
+ * record, for a screen's rows.
  */
 export function keptIn(state: VoiceHomeState): (id: string) => TakeKept {
   const held = new Set(state.held)
-  const waiting = new Set(state.waiting.map((note) => note.id))
+  // A note with no room for a copy goes straight from its own store (VO3),
+  // and one tried again goes with the next send.
+  const going = new Set([
+    ...state.waiting.map((note) => note.id),
+    ...state.roomless,
+    ...state.refused
+      .filter((refusal) => refusal.retrying === true)
+      .map(({ id }) => id),
+  ])
+  const refused = new Set(state.refused.map(({ id }) => id))
   return (id): TakeKept => {
     if (held.has(id)) return { place: "home", since: state.heldAt[id] ?? null }
-    return waiting.has(id) ? { place: "going" } : { place: "phone" }
+    if (going.has(id)) return { place: "going" }
+    return refused.has(id) ? { place: "refused" } : { place: "phone" }
   }
 }
 
@@ -472,17 +508,22 @@ export function stepVoiceHome(
     }
     case "held":
     case "refused": {
-      if (!state.waiting.some((note) => note.id === event.id)) return state
+      const copied = state.waiting.find((note) => note.id === event.id)
+      // Sent straight from its own store, for want of room for a copy (VO3).
+      const straight = state.roomless.includes(event.id)
+      if (copied === undefined && !straight) return state
       // A word heard after the pairing changed is another home's: the copy
       // waits, and goes to this one (HP1).
       if (event.kind === "held" && event.pairing !== state.pairing) {
         return state
       }
       const waiting = state.waiting.filter((note) => note.id !== event.id)
+      const roomless = without(state.roomless, event.id)
       return event.kind === "held"
         ? {
             ...state,
             waiting,
+            roomless,
             ...merged(
               { held: state.held, heldAt: state.heldAt },
               { held: [event.id], heldAt: { [event.id]: event.at } }
@@ -491,13 +532,14 @@ export function stepVoiceHome(
         : {
             ...state,
             waiting,
+            roomless,
             refused: [
               ...state.refused,
               {
                 id: event.id,
                 why: event.why,
                 because: event.because,
-                note: state.waiting.find((note) => note.id === event.id),
+                note: copied ?? event.note,
               },
             ],
             // A note home will never hold can never take its mark.
@@ -602,8 +644,8 @@ export function stepVoiceHome(
 
 /**
  * How copying one note for home ended (`./runtime`'s `copy`): copied (or
- * already), no room on the copies' shelf, or storage that would not keep
- * the record naming it.
+ * already), no room on the copies' shelf, so it goes straight from its own
+ * store (VO3), or storage that would not keep the record naming it.
  */
 export type CopyEnd = "copied" | "roomless" | "unkept"
 
@@ -611,8 +653,6 @@ export type CopyEnd = "copied" | "roomless" | "unkept"
 export type CopyPass = {
   /** Notes whose audio is gone from this phone: they can never go home. */
   readonly gone: ReadonlySet<string>
-  /** Notes the copies' shelf had no room for. */
-  readonly roomless: number
   /** Notes this phone failed to copy: storage that would not keep, or an error. */
   readonly faults: number
 }
@@ -623,16 +663,15 @@ export type Unsendable = {
   readonly gone: number
 }
 
-export const NO_PASS: CopyPass = { gone: new Set(), roomless: 0, faults: 0 }
+export const NO_PASS: CopyPass = { gone: new Set(), faults: 0 }
 
 /** `pass` with one note's end counted. */
 export function passWith(pass: CopyPass, end: CopyEnd | "fault"): CopyPass {
   switch (end) {
-    case "copied": {
-      return pass
-    }
+    // One with no room for a copy goes straight from its own store (VO3).
+    case "copied":
     case "roomless": {
-      return { ...pass, roomless: pass.roomless + 1 }
+      return pass
     }
     case "unkept":
     case "fault": {
@@ -644,15 +683,12 @@ export function passWith(pass: CopyPass, end: CopyEnd | "fault"): CopyPass {
   }
 }
 
-/** Why a run fails when the phone had no room to copy a note (`lib/home-link/words`). */
-export const NO_ROOM = "room"
-
 /**
  * How the voice lane's run ends: as its exchange did, unless that sent all
- * it had and the pass before it left notes it could still copy uncopied.
- * Then the run fails, saying why: this phone's fault before its lack of
- * room. A note whose audio is gone fails nothing, since no run could send
- * it; Settings names it instead.
+ * it had and the pass before it left notes it could still copy uncopied:
+ * then the run fails as this phone's fault. One with no room for a copy
+ * went straight from its own store (VO3), and one whose audio is gone fails
+ * nothing, since no run could send it; Settings names it instead.
  */
 export function runEnd(
   pass: CopyPass,
@@ -660,7 +696,6 @@ export function runEnd(
 ): HomeExchanged {
   if (exchanged.kind !== "synced") return exchanged
   if (pass.faults > 0) return { kind: "failed", why: "fault" }
-  if (pass.roomless > 0) return { kind: "failed", why: NO_ROOM }
   return exchanged
 }
 

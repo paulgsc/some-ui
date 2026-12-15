@@ -197,14 +197,16 @@ export function useRefusals(): {
 } {
   const home = phoneVoiceHome()
   const { refused } = useSyncExternalStore(home.subscribe, home.getSnapshot)
-  return {
-    refused,
-    // Tried again, it goes with the next send: ask for one now.
-    retry: (id): void => {
-      home.retry(id)
-      askLane(voiceLane)
-    },
-  }
+  return { refused, retry: retryVoiceNote }
+}
+
+/**
+ * Tries again a voice note home didn't take (GWB23): it goes with the next
+ * send, which this asks for now. Settings' list and My data's rows offer it.
+ */
+export function retryVoiceNote(id: string): void {
+  phoneVoiceHome().retry(id)
+  askLane(voiceLane)
 }
 
 /**

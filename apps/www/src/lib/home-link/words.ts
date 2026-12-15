@@ -16,7 +16,6 @@ import { whenSaid } from "@/lib/journey"
 import { OFFLINE_SET_WORDS } from "@/lib/session-reflection/policy"
 import type { How, Where } from "@/lib/sharing-marks"
 import type { Unsendable, VoiceRefusal } from "@/lib/voice-home/model"
-import { NO_ROOM } from "@/lib/voice-home/model"
 
 import type { ClearEnd } from "./clear"
 import type { KeptState } from "./kept-model"
@@ -292,6 +291,13 @@ export const REFUSED = {
     "Each stays listed here. To remove a recording for good, delete it where you recorded it.",
 } as const
 
+/** Why home didn't take a note, in the person's terms. */
+export function refusedWhy(refusal: VoiceRefusal): string {
+  return refusal.because === undefined
+    ? REFUSED.unknownBecause
+    : REFUSED.because[refusal.because]
+}
+
 /** One refused note's line: what it is, when it was recorded, and why. */
 export function refusedLine(refusal: VoiceRefusal): string {
   const what =
@@ -300,11 +306,7 @@ export function refusedLine(refusal: VoiceRefusal): string {
       : REFUSED.kinds[refusal.note.of]
   const at = Date.parse(refusal.note?.at ?? "")
   const when = Number.isNaN(at) ? "" : ` recorded ${dayAndTime(at)}`
-  const why =
-    refusal.because === undefined
-      ? REFUSED.unknownBecause
-      : REFUSED.because[refusal.because]
-  return `${what}${when}: ${why}`
+  return `${what}${when}: ${refusedWhy(refusal)}`
 }
 
 /** Settings' Home server block, once paired: what goes, and when. */
@@ -695,14 +697,6 @@ export function laneView(words: LaneWords, facts: LaneFacts): LaneView {
         "full",
         "Shelf full",
         "Home's shelf is full, so some kept items didn't fit."
-      )
-    }
-    if (last.why === NO_ROOM) {
-      return show(
-        "kept",
-        "no-room",
-        "No room",
-        `This phone has no room left for copies home doesn't have yet.${later}`
       )
     }
     if (last.why === "refused") {

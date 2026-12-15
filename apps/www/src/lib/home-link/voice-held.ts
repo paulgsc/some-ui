@@ -30,6 +30,7 @@ import type { Pairing } from "./model"
 import { notesHeld } from "./notes"
 import { askAudio } from "./voice-audio"
 import { reported } from "./voice-report"
+import { refusedWhy } from "./words"
 
 /** Home's held notes as a set, made again only when the list changes. */
 let heldFrom: ReadonlyArray<string> | null = null
@@ -67,6 +68,25 @@ export function voiceKept(id: string): TakeKept {
   // Going home only on a paired phone; on this phone, saying nothing of
   // home, while the pairing record is read (PO1, #3157).
   return GOING_UNDER[pairing().kind]
+}
+
+/**
+ * Why home didn't take note `id` (GWB23, #3975), in the person's terms as
+ * Settings' list says it (`refusedWhy`), and whether Try again could change
+ * it, since one longer than home keeps would be refused again. Undefined
+ * for a note home didn't refuse.
+ */
+export function voiceRefusal(
+  id: string
+): { readonly why: string; readonly retry: boolean } | undefined {
+  const refusal = phoneVoiceHome()
+    .getSnapshot()
+    .refused.find((each) => each.id === id)
+  if (refusal === undefined) return undefined
+  return {
+    why: refusedWhy(refusal),
+    retry: refusal.because !== "too-long",
+  }
 }
 
 /**

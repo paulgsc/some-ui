@@ -77,6 +77,14 @@ export type VoiceHome = {
    */
   copy: (note: VoiceOut, audio: Blob) => Promise<CopyEnd>
   /**
+   * The notes the last copy pass had no room to copy, each with a read of
+   * its audio from the store it was recorded in: the exchange sends them
+   * straight from there (VO3), so a phone too full for a second copy still
+   * sends home what would free its room. Replaces what the pass before it
+   * said; a note copied, held or refused since is passed over.
+   */
+  goStraight: (notes: ReadonlyArray<StraightNote>) => void
+  /**
    * Tries a refused note again, at the owner's ask (GWB23): its store offers
    * it again on the next pass, and it waits once copied.
    */
@@ -119,6 +127,12 @@ export type VoiceHome = {
    * (`lib/home-link/voice-run`, `lib/home-link/voice-watch`).
    */
   follow: (pairing: PairingPort) => void
+}
+
+/** A note with no room for a copy, and its audio where it was recorded (VO3). */
+export type StraightNote = {
+  readonly note: VoiceOut
+  readonly audio: () => Promise<Blob | null>
 }
 
 /** `record` owes `id`'s mark, has it answered, or needs none (refused). */
@@ -172,6 +186,13 @@ export function createVoiceHome(ports: VoiceHomePorts): VoiceHome {
   }
 
   const copying = new Set<string>()
+  /** The notes going straight from their own store (VO3), by id. */
+  let straight: ReadonlyMap<string, StraightNote> = new Map()
+  /** Those still to send: no room for a copy yet, and not settled since. */
+  const goingStraight = (): ReadonlyArray<StraightNote> =>
+    [...straight.values()].filter(
+      ({ note }) => state.roomless.includes(note.id) && !settled(state, note.id)
+    )
 
   let followed: { port: PairingPort; stop: () => void } | null = null
 
@@ -221,6 +242,9 @@ export function createVoiceHome(ports: VoiceHomePorts): VoiceHome {
         copying.delete(note.id)
       }
     },
+    goStraight(notes): void {
+      straight = new Map(notes.map((each) => [each.note.id, each]))
+    },
     retry(id): void {
       apply({ kind: "retried", id })
     },
@@ -229,8 +253,24 @@ export function createVoiceHome(ports: VoiceHomePorts): VoiceHome {
     },
     deletedHeldBack: new Map(),
     keeping: {
-      state: () => state,
-      audio: (id) => shelf.get(id),
+      // Each copy waiting, then each note going straight from its store.
+      state: (): VoiceHomeState => {
+        const extra = goingStraight()
+        return extra.length === 0
+          ? state
+          : {
+              ...state,
+              waiting: [...state.waiting, ...extra.map(({ note }) => note)],
+            }
+      },
+      async audio(id): Promise<Blob | null> {
+        const copy = await shelf.get(id)
+        if (copy !== null) return copy
+        const from = straight.get(id)
+        return from === undefined || !state.roomless.includes(id)
+          ? null
+          : from.audio()
+      },
       encode: ports.encode,
       answered(answer): void {
         apply(

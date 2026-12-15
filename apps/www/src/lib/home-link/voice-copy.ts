@@ -11,9 +11,12 @@
  * (`copyPasses`), so Settings never counts as waiting a note this phone
  * cannot send (LA14).
  */
+import { reportFailure, toIntentError } from "@some-ui/intent-kit"
+
 import { phoneVoiceHome } from "@/lib/voice-home"
 import type { CopyPass, Unsendable } from "@/lib/voice-home/model"
 import { NO_PASS, passWith } from "@/lib/voice-home/model"
+import type { StraightNote } from "@/lib/voice-home/runtime"
 
 import { pairing } from "./index"
 import type { Candidate } from "./voice-candidates"
@@ -57,6 +60,9 @@ async function copyAll(): Promise<CopyPass> {
   const home = phoneVoiceHome()
   let pass = NO_PASS
   const gone = new Set<string>()
+  // Those with no room for a copy, sent straight from their store (VO3).
+  const straight: Array<StraightNote> = []
+  let unkeptCount = 0
   let failed = false
   const listed = await readStores()
   if (!listed) pass = passWith(pass, "fault")
@@ -78,14 +84,34 @@ async function copyAll(): Promise<CopyPass> {
       }
       // An unpairing can land while the audio is read.
       if (pairing().kind !== "paired") break
-      pass = passWith(pass, await home.copy(note, blob))
+      const end = await home.copy(note, blob)
+      if (end === "roomless") straight.push({ note, audio })
+      if (end === "unkept") unkeptCount += 1
+      pass = passWith(pass, end)
     } catch (error) {
       if (!failed) reported(error)
       failed = true
       pass = passWith(pass, "fault")
     }
   }
+  home.goStraight(straight)
+  if (unkeptCount > 0) unkept(unkeptCount)
   return { ...pass, gone }
+}
+
+/**
+ * Copies whose record storage would not keep, said to the native log once
+ * a pass (#3975): each stays on this phone, tried again every pass, and
+ * only the log says which step it is stuck at.
+ */
+function unkept(count: number): void {
+  reportFailure({
+    port: "voice notes (copy for home)",
+    error: {
+      ...toIntentError(new Error("storage would not keep the copies' record")),
+      summary: `${count} recording${count === 1 ? "" : "s"} couldn't be noted as going home: this phone's storage refused the note.`,
+    },
+  })
 }
 
 let copying: Promise<void> | null = null
@@ -116,7 +142,7 @@ export function copySoon(): void {
     .catch((error: unknown): CopyPass => {
       reported(error)
       // What the last pass found gone stays gone.
-      return { ...lastPass, roomless: 0, faults: 1 }
+      return { ...lastPass, faults: 1 }
     })
     .then((pass) => {
       lastPass = pass
