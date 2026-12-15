@@ -49,9 +49,7 @@ export type CarRead = {
   readonly lookAgainMs?: number | null
 }
 
-/** Listing the paired devices may put up Android's permission prompt: a person answers it. */
-const ASK_DEADLINE_MS = 60_000
-/** Everything else answers from the phone's own state. */
+/** Every call answers from the phone's own state: none waits on a person. */
 const READ_DEADLINE_MS = 10_000
 
 function classify(error: unknown): ForeignVerdict {
@@ -77,24 +75,37 @@ const PORT: ForeignPort = {
 
 function ask<T>(
   deadlineMs: number,
-  start: (module: typeof NativeModule) => PromiseLike<T>
+  start: (module: typeof NativeModule) => PromiseLike<T>,
+  signal?: AbortSignal
 ): Promise<ForeignOutcome<T>> {
   return callForeign<T>({
     port: PORT,
     deadlineMs,
-    start: async () => start(await native()),
+    start: async (stopped) => {
+      const module = await native()
+      // Let go while the plugin loaded: the phone is never asked.
+      if (stopped.aborted) throw new Error("let go before the plugin loaded")
+      return start(module)
+    },
+    signal,
   }).outcome
 }
 
-/** The devices this phone is paired with, asking for the permission first if needed. */
-export const pairedDevices = (): Promise<
-  ForeignOutcome<ReadonlyArray<CarDevice>>
-> =>
-  ask(ASK_DEADLINE_MS, async (m) =>
-    (await m.paired()).devices.map(({ id, name }) => ({
-      id,
-      name: name === "" ? W.unnamed : name,
-    }))
+/**
+ * The devices this phone is paired with. "Nearby devices" is asked for first
+ * (`@/lib/phone-permissions`' `askPhone`); without it this fails.
+ */
+export const pairedDevices = (
+  signal?: AbortSignal
+): Promise<ForeignOutcome<ReadonlyArray<CarDevice>>> =>
+  ask(
+    READ_DEADLINE_MS,
+    async (m) =>
+      (await m.paired()).devices.map(({ id, name }) => ({
+        id,
+        name: name === "" ? W.unnamed : name,
+      })),
+    signal
   )
 
 /** The device chosen, or null. */

@@ -27,6 +27,12 @@ export const CAR_LINK_WORDS = {
   noBluetooth: "This phone has no Bluetooth.",
   bluetoothOff: "Bluetooth is off. Turn it on, then choose again.",
   late: "The phone didn’t answer. Try again.",
+  asking: "Asking Android for “Nearby devices”…",
+  listing: "Looking for the Bluetooth devices this phone is paired with…",
+  saving: "Keeping your choice…",
+  cantAsk: "This version of the app can’t choose your car’s Bluetooth.",
+  unasked:
+    "Android didn’t answer about “Nearby devices”. Choose again, or turn it on in Settings › Permissions.",
   failed: "That didn’t work. Try again.",
   unnamed: "A device with no name",
 } as const

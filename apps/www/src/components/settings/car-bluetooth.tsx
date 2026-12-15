@@ -11,6 +11,7 @@ import type { JSX } from "react"
 import { useEffect, useSyncExternalStore } from "react"
 import { Button, Notice } from "@some-ui/shared"
 
+import { waitOf } from "@/lib/car-link/choice"
 import {
   cancelCarPick,
   carChoice,
@@ -18,6 +19,7 @@ import {
   pickCar,
   readCarChoice,
   subscribeCarChoice,
+  watchCarChoice,
 } from "@/lib/car-link/choice-runtime"
 import { CAR_LINK_WORDS as W } from "@/lib/car-link/words"
 import { SettingsBlock } from "@/components/settings/settings-page"
@@ -25,8 +27,10 @@ import { SettingsBlock } from "@/components/settings/settings-page"
 export const CarBluetooth = (): JSX.Element => {
   const choice = useSyncExternalStore(subscribeCarChoice, carChoice)
   useEffect(readCarChoice, [])
+  useEffect(watchCarChoice, [])
   const chosen = choice.at === "reading" ? null : choice.chosen
   const busy = choice.at !== "shown"
+  const wait = waitOf(choice)
   return (
     <SettingsBlock title={W.title}>
       <p className="text-muted-foreground text-sm">{W.about}</p>
@@ -76,6 +80,19 @@ export const CarBluetooth = (): JSX.Element => {
             </Button>
           )}
         </div>
+      )}
+      {wait === null ? null : (
+        <Notice
+          key={wait}
+          role="status"
+          action={
+            wait === "saving"
+              ? undefined
+              : { label: W.cancel, onClick: cancelCarPick }
+          }
+        >
+          {W[wait]}
+        </Notice>
       )}
       {choice.at === "shown" && choice.problem !== null ? (
         <Notice key={choice.problem} role="alert" tone="warning" dismissible>

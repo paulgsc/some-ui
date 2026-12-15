@@ -17,7 +17,7 @@ export type NativeDevice = { id: string; name: string }
 export type NativeStretch = { from: number; until: number; unknown: boolean }
 
 type CarLinkPlugin = {
-  /** Asks for Bluetooth's "nearby devices" permission first, when it isn't granted. */
+  /** Asks nothing: rejects `DENIED` until "Nearby devices" is on. */
   paired: () => Promise<{ devices: Array<NativeDevice> }>
   chosen: () => Promise<{ device: NativeDevice | null }>
   /** Chooses `device`, or with none, stops: the queue and what it knew go. */

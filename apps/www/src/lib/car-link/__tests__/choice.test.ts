@@ -21,6 +21,7 @@ describe("choosing the car's Bluetooth", () => {
       run([
         { type: "read", chosen: null },
         { type: "pick" },
+        { type: "allowed" },
         { type: "listed", devices: [RADIO, BUDS] },
         { type: "choose", device: RADIO },
         { type: "saved" },
@@ -53,6 +54,7 @@ describe("choosing the car's Bluetooth", () => {
       run([
         { type: "read", chosen: RADIO },
         { type: "pick" },
+        { type: "allowed" },
         { type: "listed", devices: [RADIO, BUDS] },
         { type: "choose", device: BUDS },
         { type: "failed", problem: "failed" },
@@ -65,6 +67,7 @@ describe("choosing the car's Bluetooth", () => {
       run([
         { type: "read", chosen: RADIO },
         { type: "pick" },
+        { type: "allowed" },
         { type: "listed", devices: [BUDS] },
         { type: "cancel" },
       ])
@@ -73,6 +76,7 @@ describe("choosing the car's Bluetooth", () => {
 
   it("a late answer for a step already left changes nothing", () => {
     const shown = run([{ type: "read", chosen: RADIO }])
+    expect(stepChoice(shown, { type: "allowed" })).toBe(shown)
     expect(stepChoice(shown, { type: "listed", devices: [BUDS] })).toBe(shown)
     expect(stepChoice(shown, { type: "saved" })).toBe(shown)
     expect(stepChoice(shown, { type: "choose", device: BUDS })).toBe(shown)

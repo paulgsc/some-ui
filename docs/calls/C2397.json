@@ -1,0 +1,20 @@
+{
+  "id": "C2397",
+  "made": "2026-12-15",
+  "by": "claude",
+  "paths": [
+    "apps/www/src/lib/clock/policy.ts",
+    "apps/www/src/lib/clock/offer.ts"
+  ],
+  "chose": "Now offers no practice while My projects is under way: it is not added to the policy's offer stops (eating, a break at work). While any task is held, Now offers a practice only inside a stop with an expected end; projects is work the owner chose to do, and a practice offered in the middle of it would interrupt it. Dialling a stop then offers a practice that fits the stop; the planned practice hour's own offer opens only once nothing is held.",
+  "options": [
+    "no offer during projects (not a stop)",
+    "add home/projects to offer.stops, so a practice is offered inside it when its usual length leaves room"
+  ],
+  "gray": "Whether a practice should be offered during the owner's own work is a preference the owner would notice on Now.",
+  "undo": "Add \"home/projects\" to CLOCK_POLICY.offer.stops.",
+  "refs": [
+    "#3962",
+    "#3937"
+  ]
+}

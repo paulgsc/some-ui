@@ -844,6 +844,20 @@ describe("CLF3: what was said and runs into a fact of another kind is the owner'
     expect(f.doubt).toBeNull()
   })
 
+  it("asks of My projects said before the shift once the drive begins: no shift vouches for it (C2396)", () => {
+    const projects = said({
+      from: at(MON, 7),
+      kind: "work",
+      via: "dial",
+      mode: "home/projects",
+    })
+    const f = nowFace(
+      today(world(at(MON, 8, 40), { checkIns: [projects] })),
+      null
+    )
+    expect(f.doubt).toMatchObject({ since: at(MON, 8, 30) })
+  })
+
   it("asks of an appointment inside the shift work runs into: another fact", () => {
     const work = said({
       from: at(MON, 7, 30),
