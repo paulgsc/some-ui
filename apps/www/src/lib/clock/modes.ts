@@ -78,6 +78,12 @@ export type ModeTree = {
   readonly isRoutine: (mode: Mode) => boolean
   /** The routine a task is a step of, or null. */
   readonly routineOf: (task: Task) => Mode | null
+  /**
+   * Every step of `routine` in the order they are done, hidden ones too: a
+   * run of it is read by these (what is in it, what left it, where a step
+   * sits), and only those on the dial are put forward.
+   */
+  readonly stepsOf: (routine: Mode) => ReadonlyArray<Task>
   /** The `Kind` the plan, the guesses and Held up read a task as. */
   readonly kindOf: (task: Task) => Kind
   readonly glyphOf: (mode: Mode) => Glyph
@@ -137,6 +143,10 @@ export function treeOf(body: TreeBody): ModeTree {
     onDial,
     isTask,
     isRoutine,
+    stepsOf: (routine): ReadonlyArray<Task> =>
+      (nodeOf(routine).cycle ?? [])
+        .map((n) => `${routine}/${n.id}`)
+        .filter(isTask),
     routineOf: (task): Mode | null => {
       const up = parentOf(task)
       return up !== null && isRoutine(up) ? up : null

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest"
 
 import { fold } from "@/lib/clock/fold"
+import { SEED } from "@/lib/clock/mode-seed"
 import type { Task } from "@/lib/clock/modes"
+import { treeOf } from "@/lib/clock/modes"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import { remindOf, runsOf } from "@/lib/clock/remind"
 import { policyOf } from "@/lib/clock/tune"
@@ -57,6 +59,45 @@ describe("CLR5: a routine's past runs are its steps dialled one after another, a
       true,
       false,
     ])
+  })
+
+  it("reads a step hidden since as in its run, never as leaving it (review on #3968)", () => {
+    const hidden = treeOf({
+      ...SEED,
+      places: SEED.places.map((p) =>
+        p.id === "home"
+          ? {
+              ...p,
+              cycle: (p.cycle ?? []).map((n) =>
+                n.id === "sleep"
+                  ? {
+                      ...n,
+                      cycle: (n.cycle ?? []).map((c) =>
+                        c.id === "prepare"
+                          ? {
+                              ...c,
+                              cycle: (c.cycle ?? []).map((s) =>
+                                s.id === "bathe"
+                                  ? { ...s, hidden: true as const }
+                                  : s
+                              ),
+                            }
+                          : c
+                      ),
+                    }
+                  : n
+              ),
+            }
+          : p
+      ),
+    })
+    const w = world(NOW, { checkIns: NIGHTS })
+    const runs = runsOf(PREPARE, {
+      ...w,
+      policy: { ...w.policy, modes: hidden },
+    })
+    expect(runs).toHaveLength(6)
+    expect(runs.every((r) => r.done.has(BATHE))).toBe(true)
   })
 
   it("counts a step marked done with no time in its run", () => {
