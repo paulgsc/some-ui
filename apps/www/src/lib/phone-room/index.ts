@@ -1,16 +1,14 @@
 /**
  * What fills this phone, on the phone (#3976): `./runtime` over the phone's
- * room (`device-backend/storage`), My data's read of its recordings
- * (`readPhone`) and LG1's let-go (`letGoHeld`). Phone-only, like My data.
+ * room (`device-backend/storage`) and My data's read of its recordings
+ * (`readPhone`). Phone-only, like My data.
  */
-import { letGoHeld } from "@/lib/home-link/voice-let-go"
 import { readPhone } from "@/lib/my-data"
 
 import type { PhoneRoom } from "./runtime"
 import { createPhoneRoom } from "./runtime"
 
 export type { Breakdown, KindRoom } from "./model"
-export { offersLetGo } from "./model"
 export type { PhoneRoom } from "./runtime"
 
 let room: PhoneRoom | null = null
@@ -26,12 +24,7 @@ export function phoneRoom(): PhoneRoom {
       const { context } = await deviceBackend()
       return storageUse(context.db, context.budget)
     },
-    notes: async () => (await readPhone()).notes,
-    letGoHeld,
-    wait: (ms) =>
-      new Promise((resolve) => {
-        setTimeout(resolve, ms)
-      }),
+    notes: readPhone,
   })
   return room
 }

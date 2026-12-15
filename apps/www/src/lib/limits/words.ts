@@ -85,6 +85,8 @@ const MAKES_ROOM =
  * something kept and can't take you there says so.
  */
 export const NO_PAGE = {
+  /** In a build without the phone's pages. */
+  notHere: "Its page is in the app on the phone.",
   lensRecord:
     "No page lists these yet: each answer shows in its grammar lens session.",
   practiceDays:

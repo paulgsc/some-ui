@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest"
 
 import type { PhoneNote } from "@/lib/my-data/model"
-import { breakdownOf, offersLetGo } from "@/lib/phone-room/model"
+import { breakdownOf } from "@/lib/phone-room/model"
 
 const note = (
   id: string,
@@ -26,7 +26,7 @@ describe("breakdownOf", () => {
     ])
     expect(b.total).toBe(13_000)
     const kinds = b.kinds.reduce(
-      (sum, k) => sum + k.homeToo.bytes + k.onlyHere.bytes,
+      (sum, k) => sum + k.homeToo.bytes + k.onlyHere.bytes + k.notKnown.bytes,
       0
     )
     expect(b.databaseBytes + kinds + b.otherBytes).toBe(b.total)
@@ -36,6 +36,7 @@ describe("breakdownOf", () => {
       of: "lens",
       homeToo: { bytes: 1000, count: 1 },
       onlyHere: { bytes: 2000, count: 1 },
+      notKnown: { bytes: 0, count: 0 },
     })
   })
 
@@ -51,13 +52,17 @@ describe("breakdownOf", () => {
   })
 })
 
-describe("offersLetGo", () => {
-  it("offers LG1's let-go only for a kind whose store lets go, with copies home has", () => {
-    const [game, lens] = breakdownOf(PARTS, [
-      note("a", "game", 10, "home"),
-      note("b", "lens", 5, "home"),
-    ]).kinds
-    expect(game !== undefined && offersLetGo(game)).toBe(true)
-    expect(lens !== undefined && offersLetGo(lens)).toBe(false)
+it("keeps what this phone can't place yet apart, and names stores not counted", () => {
+  const b = breakdownOf(
+    PARTS,
+    [note("a", "lens", 300, "unknown"), note("b", "lens", 200, "going")],
+    ["studio"]
+  )
+  expect(b.kinds[0]).toEqual({
+    of: "lens",
+    homeToo: { bytes: 0, count: 0 },
+    onlyHere: { bytes: 200, count: 1 },
+    notKnown: { bytes: 300, count: 1 },
   })
+  expect(b.uncounted).toEqual(["studio"])
 })

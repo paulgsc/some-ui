@@ -16,6 +16,7 @@ import type { TopikKeptCounts } from "@some-ui/topik"
 import type { BlobShelf } from "@some-ui/voice-capture"
 
 import type { FileRoutesByTo } from "@/routeTree.gen"
+import { hasAudience } from "@/lib/build-profile"
 import type { JobsState } from "@/lib/jobs/model"
 import type { Of } from "@/lib/my-data/model"
 
@@ -104,9 +105,13 @@ async function jobsKept(): Promise<JobsState | null> {
   return opened.kind === "kept" ? opened.state : null
 }
 
-const page = (to: Page): LimitOpens => ({ kind: "page", to })
-const recordings = (of: Of): LimitOpens => ({ kind: "recordings", of })
 const none = (why: string): LimitOpens => ({ kind: "none", why })
+/** The phone's pages, in a build that has them (A3); elsewhere, none. */
+const PAGES = hasAudience("apk")
+const page = (to: Page): LimitOpens =>
+  PAGES ? { kind: "page", to } : none(NO_PAGE.notHere)
+const recordings = (of: Of): LimitOpens =>
+  PAGES ? { kind: "recordings", of } : none(NO_PAGE.notHere)
 
 const WWW = "apps/www/src/lib"
 const TOPIK = "packages/ui/topik/src/lib/topik"

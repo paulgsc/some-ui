@@ -4,29 +4,23 @@ import { describe, expect, it } from "vitest"
 import { MACHINERY } from "@/lib/home-link/__tests__/machinery"
 import { PHONE_ROOM } from "@/lib/phone-room/words"
 
+/** Every line the table can say, a function's said at sample values. */
+function lines(value: unknown): Array<string> {
+  if (typeof value === "string") return [value]
+  if (typeof value === "function") {
+    const said: unknown = Reflect.apply(value, undefined, [3, "1 MB"])
+    return lines(said)
+  }
+  if (typeof value === "object" && value !== null) {
+    return Object.values(value).flatMap(lines)
+  }
+  return []
+}
+
 describe("PHONE_ROOM", () => {
-  it("names no machinery", () => {
-    const lines = [
-      PHONE_ROOM.title,
-      PHONE_ROOM.lead("25 MB"),
-      PHONE_ROOM.using("23.5 MB", "25 MB"),
-      PHONE_ROOM.adds,
-      PHONE_ROOM.reading,
-      PHONE_ROOM.unread,
-      PHONE_ROOM.database.name,
-      PHONE_ROOM.database.line,
-      PHONE_ROOM.database.open,
-      PHONE_ROOM.homeToo(3, "1 MB"),
-      PHONE_ROOM.onlyHere(4, "2 MB"),
-      PHONE_ROOM.open,
-      PHONE_ROOM.letGo,
-      PHONE_ROOM.lettingGo,
-      PHONE_ROOM.keeps,
-      PHONE_ROOM.other.name,
-      PHONE_ROOM.other.line,
-      PHONE_ROOM.row,
-      PHONE_ROOM.rowLine,
-    ]
-    expect(lines.filter((line) => MACHINERY.test(line))).toEqual([])
+  it("names no machinery, in any line it can say", () => {
+    const said = lines(PHONE_ROOM)
+    expect(said.length).toBeGreaterThan(15)
+    expect(said.filter((line) => MACHINERY.test(line))).toEqual([])
   })
 })

@@ -15,6 +15,11 @@ import type { LimitRow } from "@/lib/limits"
 import { PHONE_LIMITS, WHAT_HAPPENS } from "@/lib/limits/words"
 import { DeviceLimits } from "@/components/settings/device-limits"
 
+vi.mock("@/lib/build-profile", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  hasAudience: (audience: string): boolean => audience === "apk",
+}))
+
 vi.mock(
   "@tanstack/react-router",
   async (importOriginal): Promise<typeof ReactRouterModule> => {

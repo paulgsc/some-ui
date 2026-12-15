@@ -7,10 +7,6 @@
  *   together; an answer that lands after a newer read began is dropped. It
  *   never rejects: a read that fails says so in the snapshot. `check` is the
  *   same read for a pull, rejecting when it couldn't.
- * - `letGoHeld` runs LG1's let-go now (copies home holds leave this phone,
- *   for the kinds whose stores let go), then reads again, and once more
- *   after `SETTLE_MS`: LG1 starts each store's let-go without waiting on it
- *   (`letGoHeld`), so the first read can land before a store's deletes.
  */
 import { createListeners } from "@some-ui/core-utils"
 
@@ -19,16 +15,13 @@ import type { PhoneNote } from "@/lib/my-data/model"
 import type { Breakdown, RoomParts } from "./model"
 import { breakdownOf } from "./model"
 
-/** How long after a let-go the room is read again, for the stores' deletes. */
-export const SETTLE_MS = 1500
-
 export type RoomPorts = {
   readonly parts: () => Promise<RoomParts>
-  readonly notes: () => Promise<ReadonlyArray<PhoneNote>>
-  /** LG1's let-go, as `lib/home-link/voice-let-go` runs it. */
-  readonly letGoHeld: () => void
-  /** Waits `ms`: the settle before reading again. */
-  readonly wait: (ms: number) => Promise<void>
+  /** My data's read: each recording, and the stores not open yet. */
+  readonly notes: () => Promise<{
+    readonly notes: ReadonlyArray<PhoneNote>
+    readonly unread: ReadonlyArray<"studio" | "soundbite">
+  }>
 }
 
 type RoomReading =
@@ -36,11 +29,7 @@ type RoomReading =
   | { readonly kind: "read"; readonly breakdown: Breakdown }
   | { readonly kind: "unread" }
 
-export type RoomSnapshot = {
-  readonly reading: RoomReading
-  /** A let-go asked for and not read again since. */
-  readonly lettingGo: boolean
-}
+export type RoomSnapshot = { readonly reading: RoomReading }
 
 export type PhoneRoom = {
   subscribe: (listener: () => void) => () => void
@@ -49,16 +38,11 @@ export type PhoneRoom = {
   refresh: () => Promise<void>
   /** Reads again for a pull; rejects when it couldn't. */
   check: () => Promise<void>
-  /** Lets go of copies home holds now (LG1), then reads again. */
-  letGoHeld: () => Promise<void>
 }
 
 export function createPhoneRoom(ports: RoomPorts): PhoneRoom {
   const listeners = createListeners()
-  let snapshot: RoomSnapshot = {
-    reading: { kind: "reading" },
-    lettingGo: false,
-  }
+  let snapshot: RoomSnapshot = { reading: { kind: "reading" } }
   let latest = 0
 
   const set = (next: Partial<RoomSnapshot>): void => {
@@ -71,8 +55,11 @@ export function createPhoneRoom(ports: RoomPorts): PhoneRoom {
     const mine = ++latest
     let next: RoomReading
     try {
-      const [parts, notes] = await Promise.all([ports.parts(), ports.notes()])
-      next = { kind: "read", breakdown: breakdownOf(parts, notes) }
+      const [parts, phone] = await Promise.all([ports.parts(), ports.notes()])
+      next = {
+        kind: "read",
+        breakdown: breakdownOf(parts, phone.notes, phone.unread),
+      }
     } catch {
       next = { kind: "unread" }
     }
@@ -91,16 +78,6 @@ export function createPhoneRoom(ports: RoomPorts): PhoneRoom {
       if ((await read()).kind === "unread") {
         throw new Error("what fills this phone could not be read")
       }
-    },
-    letGoHeld: async (): Promise<void> => {
-      // One at a time: a second tap while one settles asks nothing new.
-      if (snapshot.lettingGo) return
-      set({ lettingGo: true })
-      ports.letGoHeld()
-      await read()
-      await ports.wait(SETTLE_MS)
-      await read()
-      set({ lettingGo: false })
     },
   }
 }

@@ -4,8 +4,8 @@
  * it (`lib/phone-room`). Each row keeps its edges (#3981): a kind of
  * recording opens its own My data page, where each can be played or deleted
  * through My data's delete and its receipt; what is only on this phone opens
- * Settings, Home, where it is sent; and copies home holds of a kind whose
- * store lets them go can be let go here (LG1). Nothing else deletes.
+ * Settings, Home, where it is sent; and copies home has too are said, with
+ * how they leave. Nothing here deletes or lets go.
  *
  * Device build only, like `lib/phone-room` (`build.paths.ts`): render it
  * behind an inline `import.meta.env.VITE_DEVICE_BACKEND === "true"`.
@@ -13,12 +13,13 @@
 import type { JSX } from "react"
 import { useEffect, useSyncExternalStore } from "react"
 import { formatSize } from "@some-ui/core-utils"
-import { Button, Reading, RoomPageLink } from "@some-ui/shared"
+import { Reading, RoomPageLink } from "@some-ui/shared"
 import { Link } from "@tanstack/react-router"
 
+import { hasAudience } from "@/lib/build-profile"
 import { KIND_NAMES } from "@/lib/my-data/words"
 import type { Breakdown, KindRoom, PhoneRoom } from "@/lib/phone-room"
-import { offersLetGo, phoneRoom } from "@/lib/phone-room"
+import { phoneRoom } from "@/lib/phone-room"
 import { PHONE_ROOM as W } from "@/lib/phone-room/words"
 import { screenRefreshers } from "@/lib/pull-refresh/refreshers"
 import { MyDataHeading } from "@/components/settings/device-my-data"
@@ -41,19 +42,11 @@ const Head = ({
   </div>
 )
 
-const KindRow = ({
-  kind,
-  lettingGo,
-  onLetGo,
-}: {
-  kind: KindRoom
-  lettingGo: boolean
-  onLetGo: () => void
-}): JSX.Element => (
+const KindRow = ({ kind }: { kind: KindRoom }): JSX.Element => (
   <li className={ROW}>
     <Head
       name={KIND_NAMES[kind.of]}
-      bytes={kind.homeToo.bytes + kind.onlyHere.bytes}
+      bytes={kind.homeToo.bytes + kind.onlyHere.bytes + kind.notKnown.bytes}
     />
     {kind.onlyHere.count > 0 && (
       <p className="text-muted-foreground text-xs">
@@ -65,41 +58,31 @@ const KindRow = ({
         {W.homeToo(kind.homeToo.count, formatSize(kind.homeToo.bytes))}
       </p>
     )}
-    {kind.homeToo.count > 0 && !offersLetGo(kind) && (
+    {kind.notKnown.count > 0 && (
+      <p className="text-muted-foreground text-xs">
+        {W.notKnown(kind.notKnown.count, formatSize(kind.notKnown.bytes))}
+      </p>
+    )}
+    {kind.homeToo.count > 0 && (
       <p className="text-muted-foreground text-xs">{W.keeps}</p>
     )}
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-      <Link
-        to="/settings/data/$kind"
-        params={{ kind: kind.of }}
-        className="inline-flex min-h-11 items-center underline underline-offset-2"
-      >
-        {W.open}
-      </Link>
-      {kind.onlyHere.count > 0 && <RoomPageLink page="sendHome" />}
-      {offersLetGo(kind) && (
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={lettingGo}
-          onClick={onLetGo}
+      {/* My data's pages, in a build that carries them (A3). */}
+      {hasAudience("apk") ? (
+        <Link
+          to="/settings/data/$kind"
+          params={{ kind: kind.of }}
+          className="inline-flex min-h-11 items-center underline underline-offset-2"
         >
-          {lettingGo ? W.lettingGo : W.letGo}
-        </Button>
-      )}
+          {W.open}
+        </Link>
+      ) : null}
+      {kind.onlyHere.count > 0 && <RoomPageLink page="sendHome" />}
     </div>
   </li>
 )
 
-const Table = ({
-  breakdown,
-  lettingGo,
-  room,
-}: {
-  breakdown: Breakdown
-  lettingGo: boolean
-  room: PhoneRoom
-}): JSX.Element => (
+const Table = ({ breakdown }: { breakdown: Breakdown }): JSX.Element => (
   <>
     <p className="text-muted-foreground text-sm">
       {W.lead(formatSize(breakdown.quotaBytes))}
@@ -120,16 +103,18 @@ const Table = ({
         </Link>
       </li>
       {breakdown.kinds.map((kind) => (
-        <KindRow
-          key={kind.of}
-          kind={kind}
-          lettingGo={lettingGo}
-          onLetGo={() => void room.letGoHeld()}
-        />
+        <KindRow key={kind.of} kind={kind} />
       ))}
       <li className={ROW}>
         <Head name={W.other.name} bytes={breakdown.otherBytes} />
         <p className="text-muted-foreground text-xs">{W.other.line}</p>
+        {breakdown.uncounted.length > 0 && (
+          <p className="text-muted-foreground text-xs">
+            {W.other.uncounted(
+              breakdown.uncounted.map((of) => KIND_NAMES[of]).join(" and ")
+            )}
+          </p>
+        )}
       </li>
     </ul>
   </>
@@ -140,10 +125,7 @@ export const DevicePhoneRoom = ({
 }: {
   room?: PhoneRoom
 }): JSX.Element => {
-  const { reading, lettingGo } = useSyncExternalStore(
-    room.subscribe,
-    room.getSnapshot
-  )
+  const { reading } = useSyncExternalStore(room.subscribe, room.getSnapshot)
   useEffect(() => {
     void room.refresh()
     return screenRefreshers.register({ what: W.pull, checkAgain: room.check })
@@ -156,11 +138,7 @@ export const DevicePhoneRoom = ({
       ) : reading.kind === "unread" ? (
         <p className="text-muted-foreground text-sm">{W.unread}</p>
       ) : (
-        <Table
-          breakdown={reading.breakdown}
-          lettingGo={lettingGo}
-          room={room}
-        />
+        <Table breakdown={reading.breakdown} />
       )}
     </div>
   )

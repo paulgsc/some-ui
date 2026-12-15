@@ -14,30 +14,33 @@ export const PHONE_ROOM = {
     `Android backs this app up to your Google account, up to ${limit} for one app, and past that stops backing it up without saying so. So the app keeps everything on this phone under ${limit}. This is what holds that room.`,
   using: (used: string, limit: string): string => `Using ${used} of ${limit}`,
   /** That the parts add up to the figure, and why only nearly. */
-  adds: "The parts below add up to it. The phone rounds what its browser holds, so the last part is close, not exact.",
+  adds: "The parts below add up to it. The phone rounds part of this figure, so the last row is close, not exact.",
   reading: "Reading what this phone holds…",
   unread: "Couldn't read what this phone holds just now.",
   /** What a pull reads again. */
   pull: "what fills this phone",
   database: {
     name: "Sessions and records",
-    line: "Your study sessions, lessons and the other records the app keeps for itself. A finished session leaves this phone from your study list once home has it.",
+    line: "Your study sessions, lessons and the other records the app keeps for itself. A finished session leaves this phone when you let it go from your study list, once home has it.",
     open: "Open your sessions",
   },
   homeToo: (count: number, size: string): string =>
     `${String(count)} home has too: ${size}`,
   onlyHere: (count: number, size: string): string =>
     `${String(count)} only on this phone: ${size}`,
+  notKnown: (count: number, size: string): string =>
+    `${String(count)} not placed yet, while this phone reads where they are: ${size}`,
   /** A kind's own page in My data, where each can be played or deleted. */
   open: "See them",
-  letGo: "Let go of the copies home has",
-  lettingGo: "Letting go…",
-  /** A kind whose copies stay after home has them, until its own room fills. */
+  /** Copies home has too, which stay here a while. */
   keeps:
-    "This phone keeps its copies after home has them, until its own room for them is full. Then the oldest home has makes room.",
+    "This phone keeps a copy of those home has until it lets them go on its own, or its room for them fills and the oldest makes room.",
   other: {
     name: "Everything else",
     line: "Lists, notes, and copies on their way home. The phone rounds this part.",
+    /** Stores not open since the app started, counted here until they are. */
+    uncounted: (names: string): string =>
+      `${names} aren't counted on their own until you open them once since the app started, so they are in this part.`,
   },
   /** My data's way to this page. */
   row: "What fills this phone",

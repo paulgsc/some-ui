@@ -12,6 +12,7 @@ import type { RoomPage } from "@some-ui/shared"
 import { RoomPageLink } from "@some-ui/shared"
 import { Link } from "@tanstack/react-router"
 
+import { hasAudience } from "@/lib/build-profile"
 import type { LimitConcern, LimitReading, LimitRow } from "@/lib/limits"
 import { limits, rowsOf, standingOf } from "@/lib/limits"
 import { LIMITS_WORDS, WHAT_HAPPENS } from "@/lib/limits/words"
@@ -59,6 +60,14 @@ const KeyAtLimit = ({
 }): JSX.Element | null => {
   const { key } = row.words
   if (key === undefined || !atLimit(row, reading)) return null
+  // A why the row already says under its name (it opens no page) once.
+  if (
+    key.kind === "none" &&
+    row.opens.kind === "none" &&
+    key.why === row.opens.why
+  ) {
+    return null
+  }
   // Its key is this page (Send now is right here): nothing more to open.
   if (key.kind === "open" && PAGE_OF[row.concern] === key.page) return null
   return key.kind === "open" ? (
@@ -70,6 +79,13 @@ const KeyAtLimit = ({
 
 const LINK = "text-sm font-medium underline underline-offset-2"
 
+/** The page each concern's limits are drawn on. */
+const CONCERN_PAGE: Readonly<Record<LimitConcern, string>> = {
+  phone: "/settings/phone",
+  home: "/settings/home",
+  status: "/settings/status",
+}
+
 /**
  * A row's name, opening what it counts (#3976, the open edge of #3981): its
  * page, or its kind's page in My data; a row with none says why below it.
@@ -78,6 +94,10 @@ const RowName = ({ row }: { row: LimitRow }): JSX.Element => {
   const { opens } = row
   switch (opens.kind) {
     case "page": {
+      // The page this row is on: nothing more to open.
+      if (opens.to === CONCERN_PAGE[row.concern]) {
+        return <span className="text-sm font-medium">{row.words.what}</span>
+      }
       return (
         <Link to={opens.to} className={LINK}>
           {row.words.what}
@@ -85,6 +105,10 @@ const RowName = ({ row }: { row: LimitRow }): JSX.Element => {
       )
     }
     case "recordings": {
+      // Drawn only in a build with My data's pages (A3), as `opens` is.
+      if (!hasAudience("apk")) {
+        return <span className="text-sm font-medium">{row.words.what}</span>
+      }
       return (
         <Link
           to="/settings/data/$kind"

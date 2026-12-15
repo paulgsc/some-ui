@@ -3,8 +3,7 @@
  *
  * What fills this phone (#3976) as the phone draws it: the figure and its
  * parts, each kind with what home has too and what is only here, and each
- * row's ways on: its My data page, Settings, Home for what is only here, and
- * LG1's let-go where its store lets go.
+ * row's ways on: its My data page, and Settings, Home for what is only here.
  */
 import { RoomPagesProvider, ROOM_PAGE_WORDS } from "@some-ui/shared"
 import type * as ReactRouterModule from "@tanstack/react-router"
@@ -16,6 +15,11 @@ import { breakdownOf } from "@/lib/phone-room/model"
 import type { PhoneRoom, RoomSnapshot } from "@/lib/phone-room/runtime"
 import { PHONE_ROOM } from "@/lib/phone-room/words"
 import { DevicePhoneRoom } from "@/components/settings/device-phone-room"
+
+vi.mock("@/lib/build-profile", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  hasAudience: (audience: string): boolean => audience === "apk",
+}))
 
 vi.mock(
   "@tanstack/react-router",
@@ -29,20 +33,14 @@ afterEach(cleanup)
 
 const AT = "2026-12-15T09:00:00.000Z"
 
-const fakeRoom = (
-  snapshot: RoomSnapshot
-): PhoneRoom & {
-  letGoHeld: ReturnType<typeof vi.fn>
-} => ({
+const fakeRoom = (snapshot: RoomSnapshot): PhoneRoom => ({
   subscribe: () => () => undefined,
   getSnapshot: () => snapshot,
   refresh: () => Promise.resolve(),
   check: () => Promise.resolve(),
-  letGoHeld: vi.fn(() => Promise.resolve()),
 })
 
 const READ: RoomSnapshot = {
-  lettingGo: false,
   reading: {
     kind: "read",
     breakdown: breakdownOf(
@@ -50,7 +48,8 @@ const READ: RoomSnapshot = {
       [
         { id: "g", of: "game", at: AT, bytes: 4096, place: "home" },
         { id: "l", of: "lens", at: AT, bytes: 1024, place: "phone" },
-      ]
+      ],
+      ["studio"]
     ),
   },
 }
@@ -75,16 +74,16 @@ it("breaks the figure down, each kind with its ways on", () => {
   )
   expect(open).toHaveBeenCalledWith("sendHome")
 
-  // Game bites let go through LG1; lens takes stay until their own room fills.
-  fireEvent.click(screen.getByRole("button", { name: PHONE_ROOM.letGo }))
-  expect(room.letGoHeld).toHaveBeenCalledOnce()
+  // Copies home has too are said, with how they leave; nothing here lets go.
+  expect(screen.getByText(PHONE_ROOM.keeps)).toBeTruthy()
+  expect(screen.queryByRole("button", { name: /let go/i })).toBeNull()
+  // A store not open yet is said to be in the last row.
+  expect(
+    screen.getByText(PHONE_ROOM.other.uncounted(KIND_NAMES.studio))
+  ).toBeTruthy()
 })
 
 it("says a read that failed", () => {
-  render(
-    <DevicePhoneRoom
-      room={fakeRoom({ lettingGo: false, reading: { kind: "unread" } })}
-    />
-  )
+  render(<DevicePhoneRoom room={fakeRoom({ reading: { kind: "unread" } })} />)
   expect(screen.getByText(PHONE_ROOM.unread)).toBeTruthy()
 })

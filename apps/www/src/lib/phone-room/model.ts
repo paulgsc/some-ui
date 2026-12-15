@@ -10,7 +10,8 @@
  * - **the database**: sessions, curriculum and the other records the app's
  *   own store keeps, measured exactly;
  * - **each kind of recording**, from My data's read of this phone's copies
- *   (`PhoneNote`), split into what home has too and what is only here;
+ *   (`PhoneNote`), split into what home has too, what is only here, and what
+ *   this phone can't place yet (the pairing record still being read);
  * - **everything else in the WebView**: the rest of what the browser counts
  *   (lists, notes, copies on their way home), what is left of its estimate
  *   once the recordings are taken out, never below nothing.
@@ -33,8 +34,10 @@ export type KindRoom = {
   readonly of: Of
   /** Bytes of copies home holds too, and how many. */
   readonly homeToo: { readonly bytes: number; readonly count: number }
-  /** Bytes only on this phone (not on home yet, or not known), and how many. */
+  /** Bytes only on this phone (not on home yet), and how many. */
   readonly onlyHere: { readonly bytes: number; readonly count: number }
+  /** Bytes whose place this phone doesn't know yet, and how many. */
+  readonly notKnown: { readonly bytes: number; readonly count: number }
 }
 
 export type Breakdown = {
@@ -46,6 +49,8 @@ export type Breakdown = {
   readonly kinds: ReadonlyArray<KindRoom>
   /** The rest of the WebView's estimate, past what the recordings hold. */
   readonly otherBytes: number
+  /** Stores not open yet, whose recordings are in `otherBytes` (My data's `unread`). */
+  readonly uncounted: ReadonlyArray<"studio" | "soundbite">
 }
 
 const sumOf = (notes: ReadonlyArray<PhoneNote>): number =>
@@ -54,23 +59,29 @@ const sumOf = (notes: ReadonlyArray<PhoneNote>): number =>
 /** `parts` broken down by `notes`, My data's read of this phone's copies. */
 export function breakdownOf(
   parts: RoomParts,
-  notes: ReadonlyArray<PhoneNote>
+  notes: ReadonlyArray<PhoneNote>,
+  uncounted: ReadonlyArray<"studio" | "soundbite"> = []
 ): Breakdown {
   const found = KINDS.flatMap((of): ReadonlyArray<KindRoom> => {
     const mine = notes.filter((note) => note.of === of)
     if (mine.length === 0) return []
-    const home = mine.filter((note) => note.place === "home")
-    const here = mine.filter((note) => note.place !== "home")
+    const part = (
+      keep: (place: PhoneNote["place"]) => boolean
+    ): KindRoom["homeToo"] => {
+      const these = mine.filter((note) => keep(note.place))
+      return { bytes: sumOf(these), count: these.length }
+    }
     return [
       {
         of,
-        homeToo: { bytes: sumOf(home), count: home.length },
-        onlyHere: { bytes: sumOf(here), count: here.length },
+        homeToo: part((place) => place === "home"),
+        onlyHere: part((place) => place !== "home" && place !== "unknown"),
+        notKnown: part((place) => place === "unknown"),
       },
     ]
   })
   const size = (kind: KindRoom): number =>
-    kind.homeToo.bytes + kind.onlyHere.bytes
+    kind.homeToo.bytes + kind.onlyHere.bytes + kind.notKnown.bytes
   const kinds = [...found].sort((a, b) => size(b) - size(a))
   return {
     total: parts.databaseBytes + parts.webViewBytes,
@@ -78,23 +89,6 @@ export function breakdownOf(
     databaseBytes: parts.databaseBytes,
     kinds,
     otherBytes: Math.max(0, parts.webViewBytes - sumOf(notes)),
+    uncounted,
   }
 }
-
-/**
- * The kinds whose copies home holds leave this phone through LG1's let-go
- * (`letGoHeld`, `lib/home-link/voice-let-go`): game bites, Jobs notes, scene
- * notes, Rust Rounds' notes and Studio's takes, as the owner chose for
- * Studio. Every other kind keeps its copy until its own cap makes room.
- */
-const LETS_GO_HELD: ReadonlySet<Of> = new Set<Of>([
-  "game",
-  "jobs",
-  "scene",
-  "rust-round",
-  "studio",
-])
-
-/** Whether the page offers to let go of what home holds of `kind` now. */
-export const offersLetGo = (kind: KindRoom): boolean =>
-  kind.homeToo.count > 0 && LETS_GO_HELD.has(kind.of)
