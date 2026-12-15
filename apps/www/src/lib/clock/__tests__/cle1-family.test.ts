@@ -6,7 +6,7 @@ import type { Stamp } from "@/lib/clock/day"
 import { checkInRecord } from "@/lib/clock/day"
 import { fold } from "@/lib/clock/fold"
 import type { Observed, World } from "@/lib/clock/observed"
-import { observed } from "@/lib/clock/observed"
+import { checkInEnd, observed } from "@/lib/clock/observed"
 import type { ClockRecord } from "@/lib/clock/record"
 import type { CheckIn, Kind, Minute } from "@/lib/clock/types"
 
@@ -18,7 +18,9 @@ import { at, orderings, world } from "./world"
  * and an optional third open report. (a) nothing runs after the edit at a
  * minute it didn't run at before, but a report said going before the root
  * standing in for the root up to F; (b) the correction reads as said over
- * [F, U).
+ * [F, U); (c) each report ends exactly where it did without the root, or
+ * where the root's live start was ending it: at F if F is after its start,
+ * else at that start (C2264).
  */
 const SAT = 5
 const STEP = 10
@@ -85,6 +87,27 @@ function check(
   const beforeRoot = (c: CheckIn): boolean =>
     c.from < r || (c.from === r && c.seq < root.seq)
   const bad: Array<string> = []
+  // (c) every report ends exactly where C2264 says: where it ended with no
+  // root, or, if the root's live start was ending it, at F when F is after
+  // the report's start, else at that live start.
+  const noRoot: World = world(
+    NOW,
+    fold(
+      records.filter((x) => !(x.kind === "check-in" && x.body.kind === "rest"))
+    ).happened
+  )
+  for (const c of w2.happened.checkIns) {
+    if (c.kind === "rest") continue
+    const alone = noRoot.happened.checkIns.find((x) => x.kind === c.kind)
+    if (alone === undefined) throw new Error("no report")
+    const byRoot = beforeRoot(c) ? (F > c.from ? F : r) : Infinity
+    const want = Math.min(checkInEnd(alone, noRoot), byRoot)
+    const got = checkInEnd(c, w2)
+    if (got !== want)
+      bad.push(
+        `(c) ${describeRun(c)} ends at ${String(got - BASE)}, not ${String(want - BASE)}`
+      )
+  }
   for (const m of MINUTES) {
     const was = runner(observed(m, w1))
     const now = runner(observed(m, w2))
@@ -308,7 +331,8 @@ describe("CLE1 along a chain of corrections", () => {
  * version of the entry after every save; a stale save reads as the fresh one
  * (the same runs and starts when one comes out going and the other ended);
  * an ended third save reads as one edit, with the same answer, of the entry
- * as last said going (C2264): its newest going version, or the live entry;
+ * as last said going (C2264): a rest said at its newest version saved going,
+ * or, when no correction was saved going, the entry as first said;
  * and so a chain of ended edits reads as one edit of the live entry. Property
  * (a) against the version just before is not one of them: moving a start
  * later lets what came before run to it (C2264).
