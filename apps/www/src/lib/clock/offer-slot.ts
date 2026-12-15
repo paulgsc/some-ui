@@ -63,12 +63,13 @@ export function createOfferSlot(visit: Visit): OfferSlot {
   return {
     showing: (offer): void => {
       const id = offer?.id ?? null
-      if (id === shown) return
-      if (shown !== null) {
+      if (shown !== null && id !== shown) {
         visit.show(SHELF, null)
         visit.end("offer-changed")
       }
       shown = id
+      // Shown again on every draw: a visit offers an offer once, and a new
+      // visit (the app back at the front, a remount) offers it again.
       if (offer !== null) visit.show(SHELF, [asOffer(offer)])
     },
     open: (offer): void => visit.take(asOffer(offer)),

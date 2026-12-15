@@ -24,7 +24,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { Stamp } from "@/lib/clock/day"
-import { modeRecord } from "@/lib/clock/day"
+import { modeRecord, planRecord } from "@/lib/clock/day"
 import { deckShown } from "@/lib/clock/deck-shown"
 import { fold } from "@/lib/clock/fold"
 import type { Mode, Task } from "@/lib/clock/modes"
@@ -32,6 +32,7 @@ import { layersOf } from "@/lib/clock/now-say"
 import { clockDay } from "@/lib/clock/nudge"
 import { observed } from "@/lib/clock/observed"
 import { OFFER_WORDS } from "@/lib/clock/offer-words"
+import { freeze } from "@/lib/clock/plan-version"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import { clockRecords, keepClockRecord } from "@/lib/clock/records"
 import type { SensedPlace } from "@/lib/clock/sensors"
@@ -366,6 +367,9 @@ describe("ACC-A7, A8: a stop said, a practice that fits it, and Not now", () => 
     )
 
     // A practice that fits the break, with room before its expected end.
+    // Only this step's events: the noon screen closes first.
+    cleanup()
+    sent.length = 0
     show(at(12, 10))
     expect(slot().getByRole("button", { name: OPEN })).toBeTruthy()
     expect(
@@ -445,7 +449,15 @@ describe("ACC-D: an open is an open, and only the practice records practice", ()
   })
 
   it("Bluetooth alone, driving said, and a stop run out surface nothing to open", () => {
-    // An hour planned for practice today, nothing said over it.
+    // Today's plan kept at 6 AM, as Clock keeps it when it first opens
+    // (C1755), and an hour it plans for practice, nothing said over it.
+    keepClockRecord(
+      planRecord(
+        freeze(DAY0, fold([]).facts, CLOCK_POLICY, at(6)),
+        CLOCK_POLICY,
+        stamp("plan", at(6))
+      )
+    )
     const day = clockDay(fold(clockRecords()), at(6), CLOCK_POLICY)
     const hour = day.planned.find(
       (p) => dayOf(minuteOf(p.at)) === DAY0 && !p.done

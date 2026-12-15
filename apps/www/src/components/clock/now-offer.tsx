@@ -4,7 +4,8 @@
  * practice and nothing more; the practice records whatever is practised
  * (`lib/clock/offer`). Shown, opened and let go are the offer's visit
  * (`lib/clock/offer-slot`), which this component holds for as long as it is
- * on screen. Always drawn, so Now holds still as offers come and go.
+ * on screen. Always drawn, at the foot of Now, so an offer coming or going
+ * moves nothing above it.
  */
 import type { JSX } from "react"
 import { useEffect, useState } from "react"

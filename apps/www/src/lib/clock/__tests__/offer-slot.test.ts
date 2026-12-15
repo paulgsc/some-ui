@@ -37,7 +37,7 @@ const kinds = (events: ReadonlyArray<EngagementEvent>): Array<string> =>
     e.kind === "passed-over" ? `passed-over:${e.ending}` : e.kind
   )
 
-describe("OS1: the slot's offer is the practice-offer affordance's visit", () => {
+describe("OFS1: the slot's offer is the practice-offer affordance's visit", () => {
   it("shown is offered once, on the CLOCK pipeline's practice-offer", () => {
     const { events, slot } = harness()
     slot.showing(offer("a"))

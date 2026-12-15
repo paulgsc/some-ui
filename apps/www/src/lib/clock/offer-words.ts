@@ -17,11 +17,14 @@ const left = (offer: PracticeOffer, now: Minute): string =>
 /** Why nothing is offered, one line each. */
 const NONE: Readonly<Record<NoOffer, string>> = {
   driving: "Nothing while you're driving.",
+  "drive-unended":
+    "Your drive has no end yet. Practice waits until you report what's next.",
   "in-the-car":
     "Your phone is in the car. Practice waits until you report a stop.",
   "under-way": "Practice comes up in a break, or in an hour planned for it.",
   "no-expected-end":
     "Clock doesn't know yet when this ends, so nothing comes up.",
+  "no-hour-now": "No practice is planned for now.",
   "nothing-planned": "Nothing planned for today is left to practise.",
   "too-short": "Not enough time left for what's planned today.",
   "set-aside": "Set aside for now.",
