@@ -203,14 +203,23 @@ function verify(
         bad.push(`${tag}: ${name} unchanged, but shows again`)
       continue
     }
-    const was = endOf(s1, report.from)
+    // A span said anew replaces what it says over outright; the rest of
+    // what moves reads as an edit's does.
+    const over =
+      edited === null
+        ? s1.filter((m) => m >= outcome.save.from && m < outcome.save.until)
+        : []
+    const r1 = s1.filter((m) => !over.includes(m))
+    const was = endOf(r1, report.from)
     const end = endOf(s2, report.from)
     let limit = Number.POSITIVE_INFINITY
-    if (s2.length === 0) {
+    if (r1.join() === s2.join()) {
+      if (said.length > 0) bad.push(`${tag}: boundary for ${name}, said over`)
+    } else if (s2.length === 0) {
       // Said over in full: replaced, run by run, never a boundary.
       if (said.length > 0) bad.push(`${tag}: boundary for ${name}, said over`)
-    } else if (edited !== null && s1.length > 0 && was !== end) {
-      // An edit moves where Today shows it ending: one boundary.
+    } else if (r1.length > 0 && was !== end) {
+      // Today shows it ending somewhere else: one boundary.
       limit = Math.min(was, end)
       const line = said.at(0)
       if (said.length !== 1 || line === undefined)
@@ -232,8 +241,10 @@ function verify(
       bad.push(`${tag}: boundary for ${name}, its end unchanged`)
     // Past the nearer end the boundary says it; before it, every minute
     // lost is replaced and every minute gained shows again.
-    const lost = s1.filter((m) => m < limit && !s2.includes(m)).join()
-    const gained = s2.filter((m) => m < limit && !s1.includes(m)).join()
+    const lost = [...over, ...r1.filter((m) => m < limit && !s2.includes(m))]
+      .sort((x, y) => x - y)
+      .join()
+    const gained = s2.filter((m) => m < limit && !r1.includes(m)).join()
     if (minutesOf("replaces", report) !== lost)
       bad.push(
         `${tag}: ${name} loses ${lost}, replaces ${minutesOf("replaces", report)}`
@@ -775,5 +786,67 @@ describe("RDB1 when an edit changes the kind of a day a case reads", () => {
       )
     ).toEqual([])
     expect(seen).toContain("boundary")
+  })
+
+  it("names it for a sleep said anew too, before the report or on its own day", () => {
+    const policy: ClockPolicy = {
+      ...CLOCK_POLICY,
+      cases: [
+        {
+          task: "home/study/topik",
+          context: "late-night",
+          as: "expectation",
+          minutes: 30,
+        },
+      ],
+    }
+    const recorded: Array<Recorded> = [
+      ...[9, 10, 11].map((d) => ({
+        from: at(d, 18),
+        minutes: 30,
+        practice: "topik" as const,
+        reached: "finished" as const,
+      })),
+      ...[8, 11, 14, 17].map((h) => ({
+        from: at(12, h),
+        minutes: 120,
+        practice: "topik" as const,
+        reached: "finished" as const,
+      })),
+    ]
+    const records: Array<ClockRecord> = []
+    records.push(
+      modeRecord(
+        "home/study/topik",
+        { from: at(14, 10) },
+        records,
+        stamp(at(14, 10))
+      )
+    )
+    records.push(say("other", at(14, 12, 30), records))
+    for (const day of [12, 14]) {
+      const answer: Answer = {
+        since: at(day, 1),
+        until: at(day, 5),
+        kind: "sleep",
+        note: "",
+        via: "tap",
+      }
+      const seen: Seen = new Set()
+      expect(
+        verify(
+          records,
+          recorded,
+          null,
+          answer,
+          at(15, 12),
+          `new sleep on ${String(day)}`,
+          seen,
+          undefined,
+          policy
+        )
+      ).toEqual([])
+      expect(seen).toContain("boundary")
+    }
   })
 })

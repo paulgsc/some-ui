@@ -318,7 +318,8 @@ const afterCache = new WeakMap<
  * whole run of each open task dialled from that start on, for as long as a
  * usual length reads those days (`usualOf`, `policy.usual.days`), whose cut
  * or end moves: a run changed there, or the kind of a day there, moves
- * where Today cuts it. A span said anew changes only itself.
+ * where Today cuts it. A span said anew ends nothing, but can make a day a
+ * late night, so it is read the same way.
  */
 function spansOf(
   current: CheckIn | null,
@@ -326,11 +327,14 @@ function spansOf(
   world: World,
   compared: ReadonlyArray<World>
 ): ReadonlyArray<Span> {
-  if (current === null)
-    return [{ from: saved.from, until: saved.until ?? world.now }]
-  const end = current.until ?? checkInEnd(current, world)
+  const from =
+    current === null ? saved.from : Math.min(current.from, saved.from)
+  const end =
+    current === null
+      ? saved.from
+      : (current.until ?? checkInEnd(current, world))
   const near = {
-    from: Math.min(current.from, saved.from) - DAY,
+    from: from - DAY,
     until: Math.max(end, saved.until ?? world.now) + DAY,
   }
   const reach = near.until + world.policy.usual.days * DAY
@@ -589,15 +593,23 @@ function movedBy(
   const edited = lineOf(saved)
   const cutoff = reviewEvidence(after).cutoff
   const out: Array<Change> = []
+  // A span said anew says over what it covers outright: those minutes are
+  // replaced. Anything else that moves (a cut, through the kind of a day it
+  // makes) is read as an edit's is.
+  const said: ReadonlyArray<Span> = current === null ? [save] : []
   for (const key of new Set([...was.keys(), ...now.keys()])) {
     if (key === edited) continue
     const b = was.get(key)
     const a = now.get(key)
-    const before = b?.runs ?? []
+    const shownBefore = b?.runs ?? []
     const shown = a?.runs ?? []
-    if (sameRuns(before, shown)) continue
+    if (sameRuns(shownBefore, shown)) continue
     const report = b?.report ?? a?.report
     if (report === undefined) continue
+    const before = minus(shownBefore, said, Number.POSITIVE_INFINITY)
+    for (const overlap of minus(shownBefore, before, Number.POSITIVE_INFINITY))
+      out.push({ k: "replaces", was: report, overlap })
+    if (sameRuns(before, shown)) continue
     if (shown.length === 0) {
       for (const overlap of before)
         out.push({ k: "replaces", was: report, overlap })
@@ -606,12 +618,7 @@ function movedBy(
     const oldEnd = endOf(before)
     const newEnd = endOf(shown)
     let limit = Number.POSITIVE_INFINITY
-    if (
-      current !== null &&
-      oldEnd !== null &&
-      newEnd !== null &&
-      oldEnd !== newEnd
-    ) {
+    if (oldEnd !== null && newEnd !== null && oldEnd !== newEnd) {
       // Past the nearer end, the boundary says it.
       limit = Math.min(oldEnd, newEnd)
       const end = cutoff(a?.report ?? report)
