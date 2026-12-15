@@ -60,8 +60,10 @@ import org.json.JSONObject;
  * (AskWatch, as ListenPlugin keeps `asking`) and answers that one. If Android puts no
  * question up (the app never goes behind it within QUESTION_MS), or the
  * question closes and no answer follows within ANSWER_MS, the ask is
- * rejected with NO_QUESTION or NO_ANSWER rather than left waiting; a
- * failure reading the answer is rejected too, never only printed. Each step
+ * rejected with NO_QUESTION or NO_ANSWER rather than left waiting; if
+ * Android refuses it at once because an earlier question is still out, it
+ * is rejected with STILL_ASKING; a failure reading the answer is rejected
+ * too, never only printed. Each step
  * is one line under NativeLogPlugin's tag: adb logcat -s SomeUI.
  */
 @CapacitorPlugin(
@@ -197,10 +199,12 @@ public class PermissionsPlugin extends Plugin {
     private void answered(PluginCall saved) {
         // An answer inside the launch itself is Android refusing a second
         // question while an earlier one is still out ("only one set at a
-        // time"), with nothing answered: that earlier question's answer, or
-        // the timers, settle the ask instead.
+        // time"), with nothing answered. That earlier question may be about
+        // another permission, and its answer is not this ask's: say at once
+        // that Android is still asking (C2402).
         if (launching == Thread.currentThread()) {
-            Log.i(NativeLogPlugin.TAG, "permission ask: Android still holds an earlier question");
+            PluginCall refused = watch.answered();
+            if (refused != null) fail(refused, "STILL_ASKING", "Android is still asking an earlier question", null);
             return;
         }
         PluginCall call = watch.answered();

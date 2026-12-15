@@ -17,8 +17,12 @@ import org.junit.Test;
 public class AskWatchTest {
 
     private static final String ASK = "ask";
-    /** Pause, Resume, Answer, the Question timer, the Timer due after a resume. */
-    private static final char[] EVENTS = { 'P', 'R', 'A', 'Q', 'T' };
+    /**
+     * Pause, Resume, Answer, the Question timer, the Timer due after a
+     * resume, and a refusal inside the launcH (an earlier question still
+     * out), which the plugin settles at once as it does an answer.
+     */
+    private static final char[] EVENTS = { 'P', 'R', 'A', 'Q', 'T', 'H' };
 
     /** Runs `events` after an ask begins, then every timer still due: how many times it settled, and whether the app ends covered. */
     private static int[] run(String events) {
@@ -42,6 +46,7 @@ public class AskWatchTest {
                     break;
                 }
                 case 'A':
+                case 'H':
                     if (watch.answered() != null) settled++;
                     break;
                 case 'Q':

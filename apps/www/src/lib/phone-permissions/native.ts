@@ -45,6 +45,10 @@ const NATIVE_GIVE_UPS: ReadonlyMap<string, string> = new Map([
   ],
   ["ANSWER_FAILED", "Reading Android's answer about a permission didn't work."],
   ["ASK_FAILED", "Asking Android about a permission didn't work."],
+  [
+    "STILL_ASKING",
+    "Android was still asking an earlier question about a permission.",
+  ],
 ])
 
 const codeOf = (error: unknown): string | undefined =>
