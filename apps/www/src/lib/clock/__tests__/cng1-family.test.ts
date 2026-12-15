@@ -95,6 +95,24 @@ const PATHS: ReadonlyArray<{
     },
   },
   {
+    // The same, with the meal begun inside TOPIK's hour and gone quiet.
+    name: "after a meal gone quiet, inside the hour",
+    now: at(WED, 19, 50),
+    happened: {
+      checkIns: [
+        ...[1, 2, 3].map((back) =>
+          dial("home/eat", at(WED - back, 18), at(WED - back, 18, 30))
+        ),
+        dial("home/eat", at(WED, 19, 12)),
+      ],
+    },
+  },
+  {
+    name: "something under way, inside the hour",
+    now: at(WED, 19, 20),
+    happened: { checkIns: [dial("home/leisure", at(WED, 19, 12))] },
+  },
+  {
     name: "something under way",
     now: at(WED, 18, 40),
     happened: { checkIns: [dial("home/leisure", at(WED, 18, 30))] },
