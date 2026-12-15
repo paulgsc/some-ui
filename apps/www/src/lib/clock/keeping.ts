@@ -11,7 +11,7 @@
  * or the refusal that stopped it; a refusal leaves the records kept before
  * it, as each is a whole record.
  */
-import { assertNever } from "@some-ui/core-utils"
+import { assertNever, canonicalJson } from "@some-ui/core-utils"
 
 import type { Answer, Planned } from "@/lib/clock/correct"
 import {
@@ -49,11 +49,16 @@ import { offerBody, offerRecord } from "@/lib/clock/offer"
 import type { Proposal } from "@/lib/clock/propose"
 import { tuneRecord } from "@/lib/clock/propose"
 import type { ClockRecord } from "@/lib/clock/record"
-import { clockRecords, keepClockRecord } from "@/lib/clock/records"
+import {
+  clockRecords,
+  clockRecordsAfresh,
+  keepClockRecord,
+} from "@/lib/clock/records"
 import { seasonGames } from "@/lib/clock/season-home"
 import { heardSignals } from "@/lib/clock/signals-home"
 import { recordedPractice } from "@/lib/clock/sittings-home"
 import { stampNow } from "@/lib/clock/stamp"
+import { minuteOf } from "@/lib/clock/time"
 import { policyOf } from "@/lib/clock/tune"
 import type {
   CheckIn,
@@ -153,11 +158,13 @@ export const keepShift = (day: Day, said: ShiftSaid): Kept =>
 /**
  * Keeps `next` as the owner's tree of modes after `prev`, the tree they see
  * (`policy.modes.body`), or says why it can't be (#3965): one whole version,
- * which the fold holds from then on. Nothing while a version kept before is
- * unread (`unread`, C2400), as every version after it is held to it. Saved
- * no earlier than the newest version kept, since the fold reads them in the
- * order saved: a phone clock behind never puts an edit before the one it
- * was made from.
+ * which the fold holds from then on. Read afresh, as another tab may have
+ * saved one since: nothing while a version kept before is unread (`unread`,
+ * C2400), as every version after it is held to it, and nothing made from a
+ * tree that is no longer the one read (`moved`), so each version is read
+ * after the one it was made from. Saved no earlier than the newest version
+ * kept, since the fold reads them in the order saved: a phone clock behind
+ * never puts an edit before the one it was made from.
  */
 export function keepModes(
   prev: TreeBody,
@@ -165,10 +172,14 @@ export function keepModes(
 ):
   | Kept
   | { readonly refused: ReadonlyArray<Refusal> }
-  | { readonly unread: Unread } {
-  const records = clockRecords()
-  const unread = fold(records).unread.at(0)
+  | { readonly unread: Unread }
+  | { readonly moved: true } {
+  const records = clockRecordsAfresh()
+  const known = fold(records)
+  const unread = known.unread.at(0)
   if (unread !== undefined) return { unread }
+  if (canonicalJson(known.modes.body) !== canonicalJson(prev))
+    return { moved: true }
   const stamp = stampNow()
   const newest = Math.max(
     Number.NEGATIVE_INFINITY,
@@ -176,11 +187,15 @@ export function keepModes(
       .filter((r) => r.kind === "modes")
       .map((r) => Date.parse(r.recordedAt))
   )
-  const at =
-    Date.parse(stamp.at) > newest
-      ? stamp.at
-      : new Date(newest + 1).toISOString()
-  const made = versionRecord(prev, next, { ...stamp, at })
+  // The latest instant a date holds: a record kept at it is followed there.
+  const floor = Math.min(newest + 1, 8.64e15)
+  const at = new Date(Math.max(Date.parse(stamp.at), floor))
+  // Its day the instant's, as home orders records by day first.
+  const made = versionRecord(prev, next, {
+    id: stamp.id,
+    at: at.toISOString(),
+    now: minuteOf(at),
+  })
   return made.k === "refused"
     ? { refused: made.refusals }
     : keepClockRecord(made.record)

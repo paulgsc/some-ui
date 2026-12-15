@@ -116,6 +116,9 @@ export const MODE_WORDS = {
     firstTask: "Its first task",
     save: "Save",
     discard: "Undo my changes",
+    /** Why nothing is saved when the modes changed since the screen showed them. */
+    moved:
+      "Your modes changed while you were editing them, maybe in another tab. Look them over, then save again.",
     /** Why nothing is saved while a version kept before is unread (C2400). */
     unread: (newer: boolean): string =>
       newer

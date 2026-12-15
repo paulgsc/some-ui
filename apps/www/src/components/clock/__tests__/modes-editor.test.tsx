@@ -261,3 +261,30 @@ describe("CME8: a save is never read as older than the version it was made from"
     expect(modes.nameOf("home/eat")).toBe("Meals")
   })
 })
+
+describe("CME9: a save made over a tree another tab changed since is refused, and the screen shows what is kept", () => {
+  it("keeps nothing over Meals, saved in another tab, and shows it", async () => {
+    await mount()
+    fireEvent.click(button(W.open("Home")))
+    fireEvent.click(button(W.change("Cleaning")))
+    fireEvent.change(within(sheet()).getByLabelText(W.name), {
+      target: { value: "Tidying" },
+    })
+    fireEvent.click(within(sheet()).getByRole("button", { name: W.done }))
+    // Another tab: its own read of the page's storage, kept behind this one's.
+    vi.resetModules()
+    const other = await import("@/lib/clock/records")
+    expect(
+      other.keepClockRecord(version("tab", renamed("home", "eat", "Meals"), 0))
+    ).toBe("kept")
+    fireEvent.click(button(W.save))
+    expect(screen.getByText(W.moved)).toBeTruthy()
+    expect(M.clockRecords().map((r) => r.id)).toEqual(["tab"])
+    expect(button(W.row("Meals", false))).toBeTruthy()
+    // Saved again over what is kept now, the rename holds beside Meals.
+    fireEvent.click(button(W.save))
+    const modes = fold(M.clockRecords()).modes
+    expect(modes.nameOf("home/eat")).toBe("Meals")
+    expect(modes.nameOf("home/clean")).toBe("Tidying")
+  })
+})

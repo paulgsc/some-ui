@@ -78,7 +78,10 @@ export const ClockModes = (): JSX.Element => {
   const save = (): void => {
     if (!changes) return
     const kept = keepModes(seen, body)
-    if (typeof kept === "object" && "unread" in kept) {
+    if (typeof kept === "object" && "moved" in kept) {
+      // Read afresh: the screen now shows the tree kept, the edits over it.
+      setSaid({ line: W.moved, refused: true })
+    } else if (typeof kept === "object" && "unread" in kept) {
       const newer = kept.unread.refusals.some((r) => r.k === "basket")
       setSaid({ line: W.unread(newer), refused: true })
     } else if (typeof kept === "object") {
