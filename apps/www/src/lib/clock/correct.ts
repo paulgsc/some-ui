@@ -198,11 +198,17 @@ export function editSpan(
 }
 
 /**
- * Whether `a` and `b` are one saying: by where it was said (CLE1's `SaidAt`),
- * never by reference, since a save reads a fresh fold of the records.
+ * Whether `a` and `b` are versions of one entry: the same line of
+ * corrections (CLE1), matched by where its first saying was said, never by
+ * reference, since a save reads a fresh fold and an editor may have opened on
+ * an older version.
  */
-const sameSaying = (a: CheckIn, b: CheckIn | null): boolean =>
-  b !== null && a.recordedAt === b.recordedAt && a.seq === b.seq
+const sameLine = (a: CheckIn, b: CheckIn | null): boolean => {
+  if (b === null) return false
+  const x = a.line ?? a
+  const y = b.line ?? b
+  return x.recordedAt === y.recordedAt && x.seq === y.seq
+}
 
 /**
  * Whether an edit of `editing` that left its end alone keeps it going: it
@@ -228,7 +234,7 @@ function staysGoing(
     ...world,
     happened: {
       ...world.happened,
-      checkIns: world.happened.checkIns.filter((c) => !sameSaying(c, editing)),
+      checkIns: world.happened.checkIns.filter((c) => !sameLine(c, editing)),
     },
   }
   return checkInEnd(candidate, without) > world.now
@@ -321,7 +327,7 @@ function minutesIn(span: Span, world: World): ReadonlyArray<Minute> {
 function linkedBefore(editing: CheckIn, world: World): CheckIn | null {
   if (editing.until !== undefined && editing.until <= editing.from) return null
   const o = reviewEvidence(world).at(editing.from - 1)
-  if (o?.src !== "said" || sameSaying(o.checkIn, editing)) return null
+  if (o?.src !== "said" || sameLine(o.checkIn, editing)) return null
   const prev = o.checkIn
   return prev.until === undefined && checkInEnd(prev, world) === editing.from
     ? prev
@@ -339,16 +345,25 @@ function endsBefore(
   at: Minute,
   world: World
 ): boolean {
-  const between = (m: Minute): boolean => m > prev.from && m < at
+  // Where `c` ends `prev`, by observed.ts's rule: an open report at its
+  // start; an ended correction of a live one where its first live start did.
+  const endOf = (c: CheckIn): Minute | null => {
+    if (c.until === undefined) return c.from > prev.from ? c.from : null
+    const first = c.startedLive
+    if (first === undefined) return null
+    const before =
+      prev.from < first.from ||
+      (prev.from === first.from && prev.seq < first.seq)
+    if (!before) return null
+    return c.from > prev.from ? c.from : first.from
+  }
   return (
-    world.happened.checkIns.some(
-      (c) =>
-        (c.until === undefined ||
-          (c.startedLive !== undefined && prev.from < c.startedLive)) &&
-        !sameSaying(c, editing) &&
-        !sameSaying(c, prev) &&
-        between(c.from)
-    ) || world.happened.recorded.some((r) => r.from >= prev.from && r.from < at)
+    world.happened.checkIns.some((c) => {
+      if (sameLine(c, editing) || sameLine(c, prev)) return false
+      const end = endOf(c)
+      return end !== null && end < at
+    }) ||
+    world.happened.recorded.some((r) => r.from >= prev.from && r.from < at)
   )
 }
 
@@ -370,13 +385,15 @@ export function keptEndOf(
   const { was } = change
   // Kept with an end, the report would be said newer than any span said
   // afterwards inside its run, and say over it: not offered then.
+  // An open report said at the same minute, which it hides, would come back
+  // in the minutes between once it has an end: not offered then either.
   const inside = world.happened.checkIns.some(
     (c) =>
-      c.until !== undefined &&
-      !sameSaying(c, was) &&
-      !sameSaying(c, editing) &&
-      c.from < editing.from &&
-      c.until > was.from
+      !sameLine(c, was) &&
+      !sameLine(c, editing) &&
+      (c.until === undefined
+        ? c.from === was.from
+        : c.from < editing.from && c.until > was.from)
   )
   if (inside) return null
   const base = {
@@ -432,8 +449,8 @@ export function changesOf(
       })
     else if (
       o.src === "said" &&
-      !sameSaying(o.checkIn, editing) &&
-      !(moved && sameSaying(o.checkIn, prev))
+      !sameLine(o.checkIn, editing) &&
+      !(moved && sameLine(o.checkIn, prev))
     ) {
       if (m < (walked.get(o.checkIn) ?? m)) continue
       // Walk the affected run, not the guessed end of an open report.

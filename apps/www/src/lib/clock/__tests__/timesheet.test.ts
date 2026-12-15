@@ -310,7 +310,7 @@ describe("C2320: a boundary is previewed only where saving puts it", () => {
       kind: "rest",
       from: at(MON, 18, 20),
       until: at(MON, 19, 30),
-      startedLive: at(MON, 18, 35),
+      startedLive: { from: at(MON, 18, 35), seq: edited.seq },
     })
     const after = world(NOW, { checkIns: [before, saved] })
     expect(checkInEnd(before, after)).toBe(at(MON, 18, 20))
@@ -392,5 +392,10 @@ describe("C2322: keeping the earlier end is offered only where it says over noth
       note: "Call",
     })
     expect(move(world(NOW, { checkIns: [lunch, call, car] }))).toBeNull()
+  })
+
+  it("isn't offered over a report said at the same minute, which it hides", () => {
+    const hidden = said({ kind: "rest", from: at(MON, 12), seq: lunch.seq - 1 })
+    expect(move(world(NOW, { checkIns: [hidden, lunch, car] }))).toBeNull()
   })
 })

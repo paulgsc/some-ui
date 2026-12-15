@@ -114,12 +114,20 @@ export type CheckIn = {
   /** The saying this one corrects (#3932, CLE1): it no longer holds, and this one does in its place. */
   readonly replaces?: SaidAt
   /**
-   * Set by the fold, never kept: on an ended correction of something said as
-   * it happened, where that saying first started. The correction still began
-   * live, so it ends, at its own start, what that first start was ending:
-   * anything said going before it (CLE1).
+   * Set by the fold, never kept: on a correction, the first saying of its
+   * line of corrections. Two editors of one entry edit the same line, however
+   * many times it was corrected between them (CLE1).
    */
-  readonly startedLive?: Minute
+  readonly line?: SaidAt
+  /**
+   * Set by the fold, never kept: on an ended correction of something said as
+   * it happened, the start and order of its entry's newest version saved
+   * before it that was still going, on any branch of its line. It still began live, so it ends exactly the
+   * reports that start was ending (each said going before it): at its own
+   * start when that comes after the report's, else where that start was. A
+   * correction never revives what a live start ended (CLE1).
+   */
+  readonly startedLive?: { readonly from: Minute; readonly seq: number }
 }
 
 /**

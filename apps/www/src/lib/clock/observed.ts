@@ -234,16 +234,31 @@ const sessionAt = (world: World, m: Minute): Recorded | undefined =>
     )
   })
 
-/** An ended correction of a live saying ends only what that saying's first start was ending (CLE1). */
-const startedBefore = (o: CheckIn, c: CheckIn): boolean =>
-  o.startedLive !== undefined && c.from < o.startedLive
+/**
+ * Where `o` ends `c`, if it does. An open report ends every report said going
+ * before its start, at its start. An ended correction of a live saying ends
+ * exactly what that saying's last live start was ending (said before it, by
+ * start and then order): at its own start when that is after `c`'s, else
+ * where that start was, so a correction never revives what a live start
+ * ended (CLE1).
+ */
+function endOf(o: CheckIn, c: CheckIn): Minute | null {
+  if (o.until === undefined) return o.from > c.from ? o.from : null
+  const first = o.startedLive
+  if (first === undefined) return null
+  const before =
+    c.from < first.from || (c.from === first.from && c.seq < first.seq)
+  if (!before) return null
+  return o.from > c.from ? o.from : first.from
+}
 
-/** The next live start after `c`, regardless of when it was entered: an open report, or a correction of one (CLE1). */
+/** Where the next live start after `c` ends it, regardless of when it was entered. */
 function nextLiveStart(c: CheckIn, world: World): Minute | null {
   let next: Minute | null = null
-  for (const o of world.happened.checkIns)
-    if (o.from > c.from && (o.until === undefined || startedBefore(o, c)))
-      next = next === null ? o.from : Math.min(next, o.from)
+  for (const o of world.happened.checkIns) {
+    const end = endOf(o, c)
+    if (end !== null) next = next === null ? end : Math.min(next, end)
+  }
   return next
 }
 

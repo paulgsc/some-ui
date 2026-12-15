@@ -210,8 +210,9 @@ const AnswerBody = ({
     // new start (C2320), the default, and nothing of it is said over.
     if (keeping && later !== undefined) {
       const end = keepAnswer(keptEnd, day, null, "span-only", later.was)
+      // The edit is kept, so the sheet closes either way, saying so.
       if (end !== "kept") {
-        setRefused(W.notKept(end))
+        onSaved(W.correct.endNotKept(W.notKept(end)))
         return
       }
     }

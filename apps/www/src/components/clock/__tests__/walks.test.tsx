@@ -78,7 +78,7 @@ function seed(records: ReadonlyArray<ClockRecord>, now: Minute): void {
 
 /**
  * `day` as the phone's records show it at `now`: its plan as kept there, if
- * one was (so a save reads the plan its preview did), else made at 06:00.
+ * one was, else made at 06:00.
  */
 function dayAt(now: Minute, day = MON): DayView {
   const known = fold(M.clockRecords())
@@ -197,7 +197,7 @@ describe("Walk B: a known shared boundary", () => {
   const WAIT = at(SAT, 12, 23)
   const MOVED = at(SAT, 12, 25)
   const records = (): ReadonlyArray<ClockRecord> => {
-    // The day's plan kept as the app keeps it, so each save reads it too.
+    // The day's plan kept as the app keeps it (it guesses nothing at noon).
     const plan = planToKeep([], CLOCK_POLICY, stamp(at(SAT, 6), "plan"))
     if (plan === null) throw new Error("a plan to keep")
     const lunch = checkInRecord(
@@ -230,7 +230,7 @@ describe("Walk B: a known shared boundary", () => {
       )
     ).toBeTruthy()
     fireEvent.click(button(W.correct.save))
-    // One record: the edit in Waiting's place, and no guess dropped beside it.
+    // One record: the edit in Waiting's place.
     expect(
       M.clockRecords()
         .slice(before)
