@@ -22,7 +22,7 @@ import { LocalNotifications } from "@capacitor/local-notifications"
 import { localStorageOrNull } from "@some-ui/core-utils"
 
 import { hasAudience } from "@/lib/build-profile"
-import type { PracticeId } from "@/lib/clock/types"
+import { PRACTICE_HOME } from "@/lib/wings"
 
 import { setClockDaySource } from "./clock-source"
 import type { NudgeDecision, NudgeFor } from "./index"
@@ -176,14 +176,7 @@ export async function showNativeTestNudge(
 /** Where a tapped nudge opens. */
 export function nudgeUrl(target: NudgeFor): string {
   if (target.k === "session") return `/sessions/${target.sessionId}`
-  return PRACTICE_URL[target.practice]
-}
-
-/** Where each practice Clock plans is done on the phone. */
-const PRACTICE_URL: Readonly<Record<PracticeId, string>> = {
-  topik: "/practice",
-  "rust-rounds": "/rust-rounds",
-  interview: "/jobs/interview",
+  return PRACTICE_HOME[target.practice]
 }
 
 /** Where a tap on a nudge, or on its "Not today" button, goes. */

@@ -61,7 +61,6 @@ import { keepStart, keepStartEdit, keepStepMarks } from "@/lib/clock/keeping"
 import type { Mode, Task } from "@/lib/clock/modes"
 import { placeOf } from "@/lib/clock/modes"
 import type { NowFace } from "@/lib/clock/now-face"
-import { nowFace } from "@/lib/clock/now-face"
 import type { Intent, Proposal, Reported } from "@/lib/clock/now-say"
 import {
   changeLayer,
@@ -69,8 +68,7 @@ import {
   expectedOf,
   layersOfProposal,
   leavingOf,
-  proposalOf,
-  reportedOf,
+  nowOf,
   saidLayers,
   senseNow,
 } from "@/lib/clock/now-say"
@@ -249,9 +247,12 @@ export const NowView = ({
   const view = dayView(today, known, now, policy)
   const { world } = view
   const factAt = liveFacts(world)
-  const face = nowFace(view, placeNow)
-  const reported = reportedOf(world, face, factAt)
-  const clocks = proposalOf(face, world, reported, placeNow, factAt)
+  const {
+    face,
+    reported,
+    proposal: clocks,
+    holding: live,
+  } = nowOf(view, placeNow)
   // The owner's changes to Clock's proposal, kept while Clock still proposes
   // the same: once its guess moves on, so does the draft.
   const [draft, setDraft] = useState<{
@@ -362,10 +363,6 @@ export const NowView = ({
     )
   }
 
-  // Something holds now and the guess hasn't moved on from it: said in
-  // time, an app's own record, or a fact such as a shift.
-  const live = face.live
-  const holding = live !== null && !(reported?.stale ?? false)
   const next = face.next
   const themed = sessionThemeProps(night)
   const layers = layersOfProposal(proposal)
@@ -398,7 +395,7 @@ export const NowView = ({
             <Sparkles aria-hidden className="size-5" />
           </Icon>
         </header>
-        {holding ? (
+        {live !== null ? (
           <section aria-label={W.recorded} className="flex flex-col gap-4">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-xl font-semibold">{W.recorded}</h2>
@@ -608,13 +605,15 @@ export const NowView = ({
           night={night}
           open
           current={
-            reported === null ? (live?.label ?? "") : W.what(reported.checkIn)
+            reported === null
+              ? (face.live?.label ?? "")
+              : W.what(reported.checkIn)
           }
-          currentTask={live?.task ?? null}
+          currentTask={face.live?.task ?? null}
           place={
-            live?.task == null
+            face.live?.task == null
               ? (placeNow ?? placeOf(proposal.task))
-              : placeOf(live.task)
+              : placeOf(face.live.task)
           }
           placeNow={placeNow}
           onChoose={(task) => {
