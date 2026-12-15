@@ -1,0 +1,20 @@
+{
+  "id": "C2341",
+  "made": "2026-12-15",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/clock/correct.ts",
+    "some-ui:apps/www/src/lib/clock/shown.ts",
+    "some-ui:apps/www/src/lib/clock/words.ts"
+  ],
+  "chose": "An edit's preview reads Today twice over the edit's window, before the save and after it, once per world on the day's cut points, and compares every report beside the edited one, open or closed (RDB1, #3946). Shown nowhere after: each run it showed is replaced. Shown to another end: one boundary, as C2320 words it, now for a span said afterwards too (\"Leisure now ends at 6:20 PM, where this starts.\") and with no cap or start-unchanged gate. Any other minute lost is replaced; any minute gained is a new line, \"Something else shows again from 9:00 to 9:15, as you said it.\" A span said anew, which ends nothing, only replaces what it says over.",
+  "options": [
+    "one comparison of Today before and after, with a boundary, replaced runs and a new 'shows again' line (taken)",
+    "keep C2320's gates (open reports only, a moved start only) and say nothing where Today changes outside them, as main did",
+    "describe a closed report's moved end as 'This replaces' its tail, as C2320 did"
+  ],
+  "gray": "How the preview words a closed report whose shown end moves, and how it names a report the save no longer hides, is a choice about the screen the owner reads; no check or earlier call settles it.",
+  "undo": "Move this call by one that narrows `movedBy` in correct.ts back to open reports and drops the `shows-again` member of `Change`.",
+  "refs": ["#3946", "#3937", "#3941"],
+  "moves": "C2320"
+}

@@ -16,9 +16,10 @@ import type { World } from "@/lib/clock/observed"
 import { checkInEnd } from "@/lib/clock/observed"
 import { cellOf } from "@/lib/clock/plan"
 import type { Around, Beside } from "@/lib/clock/reckon"
-import { around, droppedAt, edgesIn, gaps } from "@/lib/clock/reckon"
+import { around, cutsIn, droppedAt, edgesIn, gaps } from "@/lib/clock/reckon"
 import type { ClockRecord } from "@/lib/clock/record"
 import { reviewEvidence } from "@/lib/clock/reporting"
+import { endOf, lineOf, minus, readingOf, sameRuns } from "@/lib/clock/shown"
 import type {
   Cell,
   CheckIn,
@@ -227,16 +228,37 @@ const withoutLine = (world: World, editing: CheckIn): World => ({
 })
 
 /**
- * `world` as it reads once `current` is saved again over `save` (CLE1): its
- * line's new version in place of the old, still going or ended, carrying
- * where its live start was, so it ends what that start ended.
+ * `world` as it reads once `save` is saved (CLE1): as a new version of
+ * `current`'s line in place of the old, still going or ended, carrying where
+ * its live start was, so it ends what that start ended; or, with no
+ * `current`, as a new span said afterwards, which ends nothing.
  */
 function afterSave(
   world: World,
-  current: CheckIn,
+  current: CheckIn | null,
   save: Span,
   going: boolean
-): World {
+): { readonly world: World; readonly saved: CheckIn } {
+  if (current === null) {
+    const said: CheckIn = {
+      kind: "other",
+      from: save.from,
+      until: save.until,
+      via: "tap",
+      recordedAt: world.now,
+      seq: Number.MAX_SAFE_INTEGER,
+    }
+    return {
+      saved: said,
+      world: {
+        ...world,
+        happened: {
+          ...world.happened,
+          checkIns: [...world.happened.checkIns, said],
+        },
+      },
+    }
+  }
   const { until: _until, ...rest } = current
   const saved: CheckIn = {
     ...rest,
@@ -251,11 +273,29 @@ function afterSave(
   }
   const without = withoutLine(world, current)
   return {
-    ...without,
-    happened: {
-      ...without.happened,
-      checkIns: [...without.happened.checkIns, saved],
+    saved,
+    world: {
+      ...without,
+      happened: {
+        ...without.happened,
+        checkIns: [...without.happened.checkIns, saved],
+      },
     },
+  }
+}
+
+/**
+ * Where saving `save` over `current` can change what Today shows (#3946):
+ * from a day before the earlier start, which an open report can reach back
+ * no further than, to a day past the later end, which a report it regrows
+ * or stops can run on no further than. A span said anew changes only itself.
+ */
+function windowOf(current: CheckIn | null, save: Span, world: World): Span {
+  if (current === null) return save
+  const end = current.until ?? checkInEnd(current, world)
+  return {
+    from: Math.min(current.from, save.from) - DAY,
+    until: Math.max(end, save.until) + DAY,
   }
 }
 
@@ -335,9 +375,14 @@ export type Change =
   /** Something said before over part of the span, which this replaces there. */
   | { readonly k: "replaces"; readonly was: CheckIn; readonly overlap: Span }
   /**
-   * The report before the one edited, which ran up to its start with no end
-   * of its own (C2320): moving the start moves where Today shows it ending.
-   * One boundary moves; nothing is added between them.
+   * A report Today shows again where it didn't before the save (#3946): the
+   * span said over it moved off it, or the edit no longer ends it there.
+   */
+  | { readonly k: "shows-again"; readonly was: CheckIn; readonly run: Span }
+  /**
+   * A report whose shown run ends somewhere else once an edit is saved
+   * (C2320, #3946): one it ran up to or one said over its tail. One boundary
+   * moves; nothing is added between them.
    */
   | {
       readonly k: "boundary"
@@ -374,35 +419,13 @@ function minutesIn(span: Span, world: World): ReadonlyArray<Minute> {
 }
 
 /**
- * How Today shows `report` in `world`, up to `limit`: the minute after the
- * last one it shows it, and how many minutes it shows it. A span said
- * afterwards can show over part of its run; its run after that still counts.
- */
-function shownOf(
-  report: CheckIn,
-  world: World,
-  limit: Minute
-): { readonly until: Minute; readonly minutes: number } {
-  const at = reviewEvidence(world).at
-  let until = report.from
-  let minutes = 0
-  for (let m = report.from; m < Math.min(limit, world.now); m++) {
-    const o = at(m)
-    if (o?.src === "said" && sameLine(o.checkIn, report)) {
-      until = m + 1
-      minutes++
-    }
-  }
-  return { until, minutes }
-}
-
-/**
  * The edit that keeps the report before at its old end, when an edit moves
  * a linked start later (C2322): the owner's explicit choice to leave the
  * minutes between unsaid, so that report gets the end it had, in its place
- * (CLE1). Decided by the same reading as the boundary: offered only where
- * Today showed it to that end before, and, on the world after both saves,
- * still shows it there with nothing said from there to the edit's new start.
+ * (CLE1). Decided by Today's readings (#3946): offered only where Today
+ * showed it to that end before and, after both saves, shows it over exactly
+ * the minutes it did, nothing else moves with the second save, and nothing
+ * is said from there to the edit's new start.
  */
 export function keptEndOf(
   change: Change,
@@ -414,13 +437,6 @@ export function keptEndOf(
     return null
   const editing = currentOf(given, world)
   const { save, going } = outcome
-  // The premise (C2322): the edited report began live (going, or an ended
-  // correction of one, `startedLive`), so its live start is what ended the
-  // report before. For an edit of a span said afterwards, keeping an end can
-  // leave minutes past the save unsaid too; it waits on #3946, which checks
-  // every minute a kept end changes.
-  if (editing.until !== undefined && editing.startedLive === undefined)
-    return null
   if (save.from <= editing.from) return null
   const { was } = change
   const base = {
@@ -434,29 +450,112 @@ export function keptEndOf(
     was.kind === "practice"
       ? { ...base, kind: "practice", practice: was.practice ?? "topik" }
       : { ...base, kind: was.kind }
-  // Today shows it the same up to its old end, before and after both saves
-  // (to that end, and over the same minutes: nothing said inside it lost),
-  // and nothing is said from there to the edit's new start.
-  const before = shownOf(was, world, editing.from)
-  if (before.until !== editing.from) return null
+  const span = windowOf(editing, save, world)
+  const once = afterSave(world, editing, save, going).world
   const both = afterSave(
-    afterSave(world, editing, save, going),
+    once,
     was,
     { from: was.from, until: editing.from },
     false
-  )
-  const kept = shownOf(was, both, editing.from)
-  if (kept.until !== before.until || kept.minutes !== before.minutes)
+  ).world
+  const key = lineOf(was)
+  const before = readingOf(span, world).get(key)?.runs ?? []
+  if (endOf(before) !== editing.from) return null
+  const saved = readingOf(span, once)
+  const kept = readingOf(span, both)
+  const keptRuns = kept.get(key)?.runs ?? []
+  if (!sameRuns(keptRuns, before)) return null
+  // Every minute the second save changes (#3946): it only takes the report
+  // off minutes between its old end and the edit's new start, and moves
+  // nothing else.
+  const between = { from: editing.from, until: save.from }
+  const afterEdit = saved.get(key)?.runs ?? []
+  if (minus(keptRuns, afterEdit, Number.POSITIVE_INFINITY).length > 0)
     return null
-  const at = reviewEvidence(both).at
-  for (let m = editing.from; m < save.from; m++) {
-    const o = at(m)
+  if (
+    minus(afterEdit, keptRuns, Number.POSITIVE_INFINITY).some(
+      (r) => r.from < between.from || r.until > between.until
+    )
+  )
+    return null
+  for (const k of new Set([...saved.keys(), ...kept.keys()]))
+    if (
+      k !== key &&
+      !sameRuns(saved.get(k)?.runs ?? [], kept.get(k)?.runs ?? [])
+    )
+      return null
+  const evidence = reviewEvidence(both)
+  for (const m of cutsIn(between, both, evidence.cutoff)) {
+    const o = evidence.at(m)
     if (o?.src === "said" || o?.src === "practice") return null
   }
   return answer
 }
 
-/** What saving `outcome` changes, in order: each thing once, a report once per run; `editing` is the check-in being edited, not replaced. */
+/**
+ * What a save changes in how Today shows the reports beside it (RDB1,
+ * #3946): Today read over the edit's window before the save and after it,
+ * compared report by report, the edited one aside. Gone: each run it showed
+ * is replaced. Shown to another end, by an edit: one boundary. Any other
+ * minutes lost are replaced, and any gained show again.
+ */
+function movedBy(
+  outcome: Extract<Outcome, { k: "said" }>,
+  world: World,
+  current: CheckIn | null
+): ReadonlyArray<Change> {
+  const { save, going } = outcome
+  const { world: after, saved } = afterSave(world, current, save, going)
+  const span = windowOf(current, save, world)
+  const was = readingOf(span, world)
+  const now = readingOf(span, after)
+  const edited = lineOf(saved)
+  const cutoff = reviewEvidence(after).cutoff
+  const out: Array<Change> = []
+  for (const key of new Set([...was.keys(), ...now.keys()])) {
+    if (key === edited) continue
+    const b = was.get(key)
+    const a = now.get(key)
+    const before = b?.runs ?? []
+    const shown = a?.runs ?? []
+    if (sameRuns(before, shown)) continue
+    const report = b?.report ?? a?.report
+    if (report === undefined) continue
+    if (shown.length === 0) {
+      for (const overlap of before)
+        out.push({ k: "replaces", was: report, overlap })
+      continue
+    }
+    const oldEnd = endOf(before)
+    const newEnd = endOf(shown)
+    let limit = Number.POSITIVE_INFINITY
+    if (
+      current !== null &&
+      oldEnd !== null &&
+      newEnd !== null &&
+      oldEnd !== newEnd
+    ) {
+      // Past the nearer end, the boundary says it.
+      limit = Math.min(oldEnd, newEnd)
+      const end = cutoff(a?.report ?? report)
+      out.push({
+        k: "boundary",
+        was: report,
+        at: newEnd,
+        meets: newEnd === save.from,
+        // Today's cut, when it is what ends it there (C2262).
+        cut: end === newEnd ? end : null,
+      })
+    }
+    for (const overlap of minus(before, shown, limit))
+      out.push({ k: "replaces", was: report, overlap })
+    for (const run of minus(shown, before, limit))
+      out.push({ k: "shows-again", was: report, run })
+  }
+  return out
+}
+
+/** What saving `outcome` changes, in order: each boundary, then what it replaces, shows again or leaves, by time, then the guesses; `editing` is the check-in being edited, not replaced. */
 export function changesOf(
   outcome: Outcome,
   world: World,
@@ -464,95 +563,48 @@ export function changesOf(
 ): ReadonlyArray<Change> {
   if (outcome.k === "empty") return [{ k: "empty" }]
   if (outcome.k === "shift") return [{ k: "shift", span: outcome.span }]
-  const out: Array<Change> = []
-  const seen = new Set<unknown>()
-  const once = (key: unknown, change: Change): void => {
-    if (seen.has(key)) return
-    seen.add(key)
-    out.push(change)
-  }
-  const evidence = reviewEvidence(world).at
-  // Editing a start that a report before it runs up to moves that report's
-  // end too: said as one boundary, not as a replacement of its tail.
   const current = editing === null ? null : currentOf(editing, world)
-  // One rule for the boundary: where Today shows each report going on
-  // before the edited one ending, before the save and after it
-  // (`afterSave`), by Today's own reading (`reviewEvidence`, its cut
-  // included, C2262). Moving a start moves the end of what it ends, and of
-  // what it now ends instead; whatever else ends one (another start, a
-  // session, a span said afterwards, its cap), a change is said.
-  const after =
-    current === null || outcome.save.from === current.from
-      ? null
-      : afterSave(world, current, outcome.save, outcome.going)
-  const bounded: Array<CheckIn> = []
-  if (current !== null && after !== null) {
-    const reach = Math.max(current.from, outcome.save.from)
-    for (const c of world.happened.checkIns) {
-      if (c.until !== undefined || sameLine(c, current)) continue
-      if (c.from >= reach || c.from < reach - DAY) continue
-      // Only one whose end in the record moves, or that the edit saved with
-      // an end says over, can be shown differently.
-      const endBefore = checkInEnd(c, world)
-      const endAfter = checkInEnd(c, after)
-      const overlaps =
-        !outcome.going &&
-        outcome.save.from < endBefore &&
-        outcome.save.until > c.from
-      if (endBefore === endAfter && !overlaps) continue
-      const limit = Math.max(endBefore, endAfter)
-      const was = shownOf(c, world, limit).until
-      const now = shownOf(c, after, limit).until
-      // Shown nowhere after, the edit says over all of it: the walk below
-      // says it replaces it.
-      if (now === was || now <= c.from) continue
-      bounded.push(c)
-      // Today's cut, when it is what ends it there (C2262).
-      const end = reviewEvidence(after).cutoff(c)
-      out.push({
-        k: "boundary",
-        was: c,
-        at: now,
-        meets: now === outcome.save.from,
-        cut: end === now ? end : null,
-      })
-    }
-  }
-  // Where each report's last run in the span ended: one report read on both
-  // sides of a session gets one line per run, so the preview says all of it.
-  const walked = new Map<CheckIn, Minute>()
+  const moved = movedBy(outcome, world, current)
+  const timed: Array<{ readonly at: Minute; readonly change: Change }> = []
+  for (const change of moved)
+    if (change.k === "replaces") timed.push({ at: change.overlap.from, change })
+    else if (change.k === "shows-again")
+      timed.push({ at: change.run.from, change })
+  // What the span says over that is no report: sessions the app recorded,
+  // which stay, and facts, which it covers. Each once.
+  const seen = new Set<unknown>()
+  const evidence = reviewEvidence(world).at
   for (const m of minutesIn(outcome.save, world)) {
     const o = evidence(m)
     if (o === null) break
-    if (o.src === "practice")
-      once(o.recorded, {
-        k: "stays",
-        practice: o.recorded.practice,
-        from: o.recorded.from,
+    if (o.src === "practice" && !seen.has(o.recorded)) {
+      seen.add(o.recorded)
+      timed.push({
+        at: m,
+        change: {
+          k: "stays",
+          practice: o.recorded.practice,
+          from: o.recorded.from,
+        },
       })
-    else if (
-      o.src === "said" &&
-      !sameLine(o.checkIn, editing) &&
-      !bounded.some((c) => sameLine(o.checkIn, c))
-    ) {
-      if (m < (walked.get(o.checkIn) ?? m)) continue
-      // Walk the affected run, not the guessed end of an open report.
-      let until = m + 1
-      while (until < outcome.save.until) {
-        const next = evidence(until)
-        if (next?.src !== "said" || next.checkIn !== o.checkIn) break
-        until++
-      }
-      walked.set(o.checkIn, until)
-      out.push({ k: "replaces", was: o.checkIn, overlap: { from: m, until } })
-    } else if (o.src === "fact")
-      once(o.cell.label, { k: "covers", fact: o.cell })
+    } else if (o.src === "fact" && !seen.has(o.cell.label)) {
+      seen.add(o.cell.label)
+      timed.push({ at: m, change: { k: "covers", fact: o.cell } })
+    }
   }
-  for (const guess of outcome.beside?.takenIn ?? [])
-    out.push({ k: "takes-in", guess })
-  for (const guess of outcome.beside?.drop ?? [])
-    out.push({ k: "drops", guess })
-  return out
+  timed.sort((x, y) => x.at - y.at)
+  return [
+    ...moved.filter((c) => c.k === "boundary"),
+    ...timed.map((t) => t.change),
+    ...(outcome.beside?.takenIn ?? []).map((guess): Change => ({
+      k: "takes-in",
+      guess,
+    })),
+    ...(outcome.beside?.drop ?? []).map((guess): Change => ({
+      k: "drops",
+      guess,
+    })),
+  ]
 }
 
 /** The id of the `i`th record one save makes: the stamp's own, then numbered. */

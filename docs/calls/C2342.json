@@ -1,0 +1,18 @@
+{
+  "id": "C2342",
+  "made": "2026-12-15",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/clock/correct.ts",
+    "some-ui:apps/www/src/components/clock/correct-sheet.tsx"
+  ],
+  "chose": "Keeping the earlier end (C2322's toggle) is offered for any edit that moves a boundary later, a span said afterwards included, wherever keeping it changes nothing but the minutes between the report's old end and the edit's new start: Today shows the report over exactly the minutes it did before, every other report as the edit alone would, and nothing is said or recorded in between. It replaces C2322's premise that the edited entry began live. Where keeping the end would also unsay minutes past the new start (a report the moved span had hidden showing again further on), it isn't offered.",
+  "options": [
+    "offer it wherever the second save changes only the minutes between (taken)",
+    "keep offering it only for an edit of something that began live, as #3941 did"
+  ],
+  "gray": "Where a hole the owner opts into may appear is how they correct their day; the owner endorsed no silent hole, and no check decides when an explicit one is safe to offer.",
+  "undo": "Restore the `startedLive` premise in keptEndOf (correct.ts) by a call that moves this one.",
+  "refs": ["#3946", "#3937", "#3941"],
+  "moves": "C2322"
+}

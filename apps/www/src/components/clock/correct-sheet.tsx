@@ -202,8 +202,9 @@ const AnswerBody = ({
   const { world, day } = view
   const reviewingGap = gap !== null
   const plan = reviewingGap ? null : view.kept
-  // The preview reads Today minute by minute (`changesOf`, `keptEndOf`): read
-  // once per draft's times and kind, not again for each letter of the note.
+  // The preview reads Today over the edit's window, before and after the
+  // save (`changesOf`, `keptEndOf`): read once per draft's times and kind,
+  // not again for each letter of the note.
   const { from, until, kind, practice, going } = draft
   const { outcome, changes, later, keptEnd } = useMemo(
     () =>

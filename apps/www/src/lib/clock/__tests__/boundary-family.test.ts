@@ -1,18 +1,20 @@
 /**
- * C2320 and C2322, over their family: an edit of a report's start, beside
- * the report before it, previews exactly what Today shows after the save.
- * Each case goes through the real pipeline, as the sheet saves it: records,
- * `fold`, `changesOf`, `recordsOf`, `fold` again, then Today's reading
- * (`reviewEvidence`) minute by minute.
+ * RDB1 (#3946; C2320, C2322), over its family: an edit's preview names every
+ * report whose shown run on Today the save changes, and agrees with Today
+ * after the save, minute for minute. Each case goes through the real
+ * pipeline, as the sheet saves it: records, `fold`, `changesOf`,
+ * `recordsOf`, `fold` again, then Today's reading (`reviewEvidence`) minute
+ * by minute.
  *
  * The family's dimensions: the report before (a drive, with its expected
- * end, or something else); the edited report's old start; one more thing
- * in its way (nothing, another live start, a span said afterwards, a
- * session the app recorded, each before, at or after the old start); the
- * edit's new start (before, at, inside and after the old run, past the
- * grace); and its end (ended, or still going). The oracle reads the report
- * before directly, not through the code's own gate for it.
- * Bounded to run in seconds.
+ * end, or something else); the edited entry (a live report, or a span said
+ * afterwards) and its old start; one more thing in its way (nothing,
+ * another live start, a span said afterwards, a session the app recorded,
+ * each before, at or after the old start, or a live start the same minute
+ * as it); the edit's new start (more than a day before, before, at, inside
+ * and after the old run, past the grace); and its end (ended, or still
+ * going). The oracle reads every report, open or closed, directly, not
+ * through the code's own comparison. Bounded to run in seconds.
  */
 import { describe, expect, it } from "vitest"
 
@@ -78,6 +80,7 @@ const endOf = (minutes: ReadonlyArray<Minute>, from: Minute): Minute =>
 
 type Extra =
   | { readonly k: "none" }
+  | { readonly k: "same" }
   | { readonly k: "live"; readonly x: number }
   | { readonly k: "span"; readonly x: number }
   | { readonly k: "session"; readonly x: number }
@@ -90,6 +93,7 @@ const worldOf = (
 /** What is wrong with the preview of one case, if anything. */
 function check(
   before: Exclude<Kind, "practice">,
+  edit: "live" | "span",
   old: number,
   extra: Extra,
   from: number,
@@ -97,7 +101,15 @@ function check(
 ): ReadonlyArray<string> | null {
   const records: Array<ClockRecord> = []
   records.push(say(before, BASE + 40, records))
-  records.push(say("rest", BASE + old, records))
+  records.push(
+    say(
+      "rest",
+      BASE + old,
+      records,
+      edit === "span" ? BASE + old + 45 : undefined
+    )
+  )
+  if (extra.k === "same") records.push(say("other", BASE + old, records))
   if (extra.k === "live") records.push(say("other", BASE + extra.x, records))
   if (extra.k === "span")
     records.push(
@@ -143,12 +155,38 @@ function check(
   const saved = [...records, ...recordsOf(outcome, answer, records, stamp(NOW))]
   const w2 = worldOf(saved, recorded)
   const editedAfter = w2.happened.checkIns.find((c) => same(c, edited))
-  const tag = `${before} old=${String(old)} ${JSON.stringify(extra)} from=${String(from)} until=${String(until)}`
+  const tag = `${before} ${edit} old=${String(old)} ${JSON.stringify(extra)} from=${String(from)} until=${String(until)}`
   const bad: Array<string> = []
-  // Every report going on beside the edited one, read directly: the oracle
-  // shares no gate with the code, so a change it misses shows here.
+  // Every report beside the edited one, open or closed, read directly: the
+  // oracle shares nothing with the code's comparison, so a change it
+  // misses shows here.
+  const lines = (report: CheckIn, k: Change["k"]): ReadonlyArray<Change> =>
+    changes.filter(
+      (c) =>
+        c.k === k &&
+        (c.k === "boundary" || c.k === "replaces" || c.k === "shows-again") &&
+        same(c.was, report)
+    )
+  const minutesOf = (k: "replaces" | "shows-again", report: CheckIn): string =>
+    lines(report, k)
+      .flatMap((c) => {
+        const r =
+          c.k === "replaces" ? c.overlap : c.k === "shows-again" ? c.run : null
+        if (r === null) return []
+        return Array.from({ length: r.until - r.from }, (_, i) => r.from + i)
+      })
+      .sort((x, y) => x - y)
+      .join()
+  if (
+    changes.some(
+      (c) =>
+        (c.k === "boundary" || c.k === "replaces" || c.k === "shows-again") &&
+        same(c.was, edited)
+    )
+  )
+    bad.push(`${tag}: a line names the edited entry`)
   for (const report of w1.happened.checkIns) {
-    if (report.until !== undefined || same(report, edited)) continue
+    if (same(report, edited)) continue
     const after = w2.happened.checkIns.find((c) => same(c, report))
     if (after === undefined) {
       bad.push(`${tag}: ${report.kind} is gone from the record`)
@@ -156,36 +194,53 @@ function check(
     }
     const s1 = shown(w1, report)
     const s2 = shown(w2, after)
+    const name = `${report.kind}${report.until === undefined ? "" : " span"}`
+    const said = boundaries.filter((c) => same(c.was, report))
+    if (s1.join() === s2.join()) {
+      if (said.length > 0 || minutesOf("replaces", report) !== "")
+        bad.push(`${tag}: ${name} unchanged, but a line names it`)
+      if (minutesOf("shows-again", report) !== "")
+        bad.push(`${tag}: ${name} unchanged, but shows again`)
+      continue
+    }
     const was = endOf(s1, report.from)
     const now = endOf(s2, report.from)
-    const line = boundaries.find((c) => same(c.was, report))
+    let limit = Number.POSITIVE_INFINITY
     if (s2.length === 0) {
-      // Said over in full: a replacement, never a boundary.
-      if (line !== undefined)
-        bad.push(`${tag}: boundary for ${report.kind}, said over`)
-      if (
-        s1.length > 0 &&
-        !changes.some((c) => c.k === "replaces" && same(c.was, report))
-      )
-        bad.push(`${tag}: ${report.kind} said over with no replaces line`)
-    } else if (was !== now) {
-      if (line === undefined)
+      // Said over in full: replaced, run by run, never a boundary.
+      if (said.length > 0) bad.push(`${tag}: boundary for ${name}, said over`)
+    } else if (s1.length > 0 && was !== now) {
+      limit = Math.min(was, now)
+      const line = said.at(0)
+      if (said.length !== 1 || line === undefined)
         bad.push(
-          `${tag}: ${report.kind} Today ${String(was)}->${String(now)}, no boundary`
+          `${tag}: ${name} Today ${String(was)}->${String(now)}, ${String(said.length)} boundaries`
         )
       else {
         if (line.at !== now)
           bad.push(
-            `${tag}: ${report.kind} at ${String(line.at)}, Today ${String(now)}`
+            `${tag}: ${name} at ${String(line.at)}, Today ${String(now)}`
           )
         if (line.meets !== (now === editedAfter?.from))
-          bad.push(`${tag}: ${report.kind} meets ${String(line.meets)}`)
+          bad.push(`${tag}: ${name} meets ${String(line.meets)}`)
         const cut = reviewEvidence(w2).cutoff(after)
         if ((line.cut !== null) !== (cut === now))
-          bad.push(`${tag}: ${report.kind} cut ${String(line.cut)}`)
+          bad.push(`${tag}: ${name} cut ${String(line.cut)}`)
       }
-    } else if (line !== undefined)
-      bad.push(`${tag}: boundary for ${report.kind}, Today unchanged`)
+    } else if (said.length > 0)
+      bad.push(`${tag}: boundary for ${name}, its end unchanged`)
+    // Past the nearer end the boundary says it; before it, every minute
+    // lost is replaced and every minute gained shows again.
+    const lost = s1.filter((m) => m < limit && !s2.includes(m)).join()
+    const gained = s2.filter((m) => m < limit && !s1.includes(m)).join()
+    if (minutesOf("replaces", report) !== lost)
+      bad.push(
+        `${tag}: ${name} loses ${lost}, replaces ${minutesOf("replaces", report)}`
+      )
+    if (minutesOf("shows-again", report) !== gained)
+      bad.push(
+        `${tag}: ${name} gains ${gained}, shows again ${minutesOf("shows-again", report)}`
+      )
   }
   for (const boundary of boundaries) {
     // Keeping its earlier end: after both saves, Today shows it as before
@@ -204,8 +259,29 @@ function check(
       continue
     }
     const s1 = shown(w1, prev)
-    if (shown(w3, prev3).join() !== s1.filter((m) => m < edited.from).join())
+    if (shown(w3, prev3).join() !== s1.join())
       bad.push(`${tag}: kept end shows the report differently`)
+    // Nothing else moves with the second save (#3946).
+    for (const other of w2.happened.checkIns) {
+      if (same(other, prev)) continue
+      const other3 = w3.happened.checkIns.find((c) => same(c, other))
+      if (
+        other3 === undefined ||
+        shown(w2, other).join() !== shown(w3, other3).join()
+      )
+        bad.push(`${tag}: kept end moves ${other.kind} too`)
+    }
+    // The kept report loses only minutes between its old end and the new start.
+    const s2 = shown(
+      w2,
+      w2.happened.checkIns.find((c) => same(c, prev)) ?? prev
+    )
+    if (
+      s2.some(
+        (m) => !s1.includes(m) && (m < edited.from || m >= outcome.save.from)
+      )
+    )
+      bad.push(`${tag}: kept end unsays minutes past the new start`)
     const read = reviewEvidence(w3).at
     for (let m = edited.from; m < outcome.save.from; m++) {
       const x = read(m)
@@ -220,37 +296,47 @@ function check(
   return bad
 }
 
-describe("C2320, C2322: the boundary preview is what Today shows after the save, over the family", () => {
-  it("holds in every case", () => {
-    // Including each old start (60, 100): an edit of its end alone.
-    const starts = [
-      0, 15, 30, 45, 50, 60, 70, 95, 100, 110, 130, 160, 200, 230, 260,
-    ]
-    const extras: ReadonlyArray<Extra> = [
-      { k: "none" },
-      ...[50, 85, 150].flatMap((x): ReadonlyArray<Extra> => [
-        { k: "live", x },
-        { k: "span", x },
-        { k: "session", x },
-      ]),
-    ]
-    const bad: Array<string> = []
-    let cases = 0
-    let checked = 0
-    for (const before of ["drive", "other"] as const)
+describe("RDB1 (C2320, C2322): an edit's preview is what Today shows after the save, over the family", () => {
+  // One test per report before and edited entry, so each slice runs in
+  // about a second.
+  it.each([
+    ["drive", "live"],
+    ["drive", "span"],
+    ["other", "live"],
+    ["other", "span"],
+  ] as const)(
+    "holds in every case, before %s, editing a %s entry",
+    (before, edit) => {
+      const starts = [
+        -1500, -1000, 0, 15, 30, 45, 50, 60, 70, 95, 100, 110, 130, 160, 200,
+        230, 260,
+      ]
+      const extras: ReadonlyArray<Extra> = [
+        { k: "none" },
+        { k: "same" },
+        ...[50, 85, 150].flatMap((x): ReadonlyArray<Extra> => [
+          { k: "live", x },
+          { k: "span", x },
+          { k: "session", x },
+        ]),
+      ]
+      const bad: Array<string> = []
+      let cases = 0
+      let checked = 0
       for (const old of [60, 100])
         for (const extra of extras)
           for (const from of starts)
             for (const until of [from + 15, from + 60, "going" as const]) {
               cases++
-              const found = check(before, old, extra, from, until)
+              const found = check(before, edit, old, extra, from, until)
               if (found === null) continue
               checked++
               bad.push(...found)
             }
-    expect(cases).toBeGreaterThan(1500)
-    // Every case with an outcome to save is checked: none passes vacuously.
-    expect(checked).toBeGreaterThan(cases * 0.9)
-    expect(bad).toEqual([])
-  })
+      expect(cases).toBeGreaterThan(1100)
+      // Every case with an outcome to save is checked: none passes vacuously.
+      expect(checked).toBeGreaterThan(cases * 0.9)
+      expect(bad).toEqual([])
+    }
+  )
 })

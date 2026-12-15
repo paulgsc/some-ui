@@ -132,6 +132,9 @@ function change(c: Change, timeOf: (m: Minute) => string): string {
     case "replaces": {
       return `This replaces ${reportName(c.was)} from ${timeOf(c.overlap.from)} to ${timeOf(c.overlap.until)}.`
     }
+    case "shows-again": {
+      return `${reportName(c.was)} shows again from ${timeOf(c.run.from)} to ${timeOf(c.run.until)}, as you said it.`
+    }
     case "boundary": {
       const name = reportName(c.was)
       if (c.cut !== null)
