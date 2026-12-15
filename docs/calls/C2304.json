@@ -1,0 +1,23 @@
+{
+  "id": "C2304",
+  "made": "2026-12-15",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/components/clock/now.tsx",
+    "some-ui:apps/www/src/lib/clock/now-face.ts"
+  ],
+  "chose": "What comes next is still the first block of today's plan ahead that is something else, or the routine's next step, never set by hand. With something under way it is a card, 'Clock's guess next', its name, when, and 'Not recorded', with Review guess, which opens When did it start? for it: nothing is kept until the owner saves.",
+  "options": [
+    "A card with Review guess, which only opens the start sheet (chosen)",
+    "A dashed track on a ring, as before",
+    "A one-tap 'Start it' on the card"
+  ],
+  "gray": "How a forecast is offered without being taken for the owner is the redesign's call (#3937 rule 1); no check decides the form.",
+  "undo": "Record a call that moves this one, and change the card in now.tsx.",
+  "refs": [
+    "#3938",
+    "#3937",
+    "#3932"
+  ],
+  "moves": "C2177"
+}

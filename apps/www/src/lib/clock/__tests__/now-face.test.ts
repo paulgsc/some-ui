@@ -226,21 +226,6 @@ describe("CLL3: what comes next is the plan's first block ahead that is somethin
     expect(f.next?.at).toBe(at(WED, 19, 40))
     expect(f.next?.task).toMatch(/^home\/study\//)
   })
-
-  it("holds now, and what comes next within reach, on the ring", () => {
-    for (const v of [
-      today(world(at(WED, 12))),
-      at1940({ checkIns: [cleaningSince(at(WED, 19, 15))] }),
-      today(world(at(WED, 21, 30))),
-    ]) {
-      const f = nowFace(v, "home")
-      const end = f.face.from + f.face.minutes
-      expect(f.face.from).toBeLessThanOrEqual(f.now)
-      expect(end).toBeGreaterThan(f.now)
-      if (f.next !== null && f.next.at - f.now < 120)
-        expect(end).toBeGreaterThan(f.next.at)
-    }
-  })
 })
 
 const step = (task: Task, from: Minute, until?: Minute): CheckIn =>
@@ -434,14 +419,6 @@ describe("CLL6: a routine's steps are on the ring, measured against their target
       "home"
     )
     expect(g.routine?.steps[0]?.state).toBe("ahead")
-  })
-
-  it("holds every step of the run on the ring", () => {
-    const end = f.face.from + f.face.minutes
-    for (const st of f.routine?.steps ?? []) {
-      expect(st.from).toBeGreaterThanOrEqual(f.face.from)
-      expect(st.until).toBeLessThanOrEqual(end)
-    }
   })
 })
 

@@ -1,12 +1,7 @@
 /**
- * What the dial's time face reads of what is already kept (#3845, C2137):
- * the windows since yesterday began, each what `observed` says held there (a
- * session an app recorded, or what was said or dialled), and how a new window
- * meets them. A new window takes the overlap (the newest said wins over the
- * overlap only, `observed` rule 2, and the older record stays as it was), or
- * starts after it (`startAfter`). An app's own record always outranks a
- * window said (rule 1), so it is listed as staying, never offered to take.
- * Pure.
+ * What is already kept, as stretches (#3845, C2137): each what `observed`
+ * says held there, a session an app recorded or what was said or dialled.
+ * The gap deck's time face draws them. Pure.
  */
 import type { Observed, World } from "@/lib/clock/observed"
 import { liveFacts, observed } from "@/lib/clock/observed"
@@ -39,47 +34,4 @@ export function keptSince(world: World, from: Minute): ReadonlyArray<Kept> {
     else out.push({ from: m, until: end, held })
   }
   return out
-}
-
-/**
- * Where the last kept window ends, or null with nothing kept: where a new one
- * starts by default. A window said with an end, or a session an app
- * recorded, ends where it really ended, not at the five-minute step the
- * stretch was read in.
- */
-export function lastEnd(kept: ReadonlyArray<Kept>): Minute | null {
-  const last = kept.at(-1)
-  if (last === undefined) return null
-  const real =
-    last.held.src === "said"
-      ? last.held.checkIn.until
-      : last.held.recorded.from + last.held.recorded.minutes
-  return real !== undefined && real <= last.until ? real : last.until
-}
-
-/** The kept stretches a window from `from` to `until` would meet. */
-export function meets(
-  kept: ReadonlyArray<Kept>,
-  from: Minute,
-  until: Minute
-): ReadonlyArray<Kept> {
-  return kept.filter((k) => k.from < until && k.until > from)
-}
-
-/** Whether a window may take a stretch's overlap. */
-export const mayTake = (k: Kept): boolean => k.held.src === "said"
-
-/**
- * The first minute at or after `from` that nothing kept covers, or null when
- * it reaches `until`: "Start this one after it" moves the start there.
- */
-export function startAfter(
-  kept: ReadonlyArray<Kept>,
-  from: Minute,
-  until: Minute
-): Minute | null {
-  let at = from
-  for (const k of [...kept].sort((a, b) => a.from - b.from))
-    if (k.from <= at && k.until > at) at = k.until
-  return at < until ? at : null
 }

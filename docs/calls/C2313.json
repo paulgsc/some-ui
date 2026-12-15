@@ -1,0 +1,22 @@
+{
+  "id": "C2313",
+  "made": "2026-12-15",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/components/clock/now.tsx",
+    "some-ui:apps/www/src/lib/clock/reporting.ts"
+  ],
+  "chose": "Now shows the expected duration as an estimate it reads (a routine step's target, the learned usual length, or the drive's policy minutes: expectedMinutes, the one Today's review reads), with no Change. A per-entry expected length the owner sets would be a new field on what is said, a contract with home (crates/db/clock) that lands there first (#3937 rule 5).",
+  "options": [
+    "Read-only estimate from what Clock already knows (chosen)",
+    "A Change that keeps an expected length on the entry (a new field, home first)",
+    "A Change that tunes the routine target or usual"
+  ],
+  "gray": "The reference lets the owner change the estimate; whether that is worth a new field on home is the owner's, and no evidence yet shows the read estimate is wrong.",
+  "undo": "Record a call that moves this one, land the field on home, and add Change beside the estimate.",
+  "refs": [
+    "#3938",
+    "#3937",
+    "#3932"
+  ]
+}

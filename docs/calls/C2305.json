@@ -1,0 +1,23 @@
+{
+  "id": "C2305",
+  "made": "2026-12-15",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/routes/_dashboard/_apk/clock/index.tsx",
+    "some-ui:apps/www/src/components/clock/now.tsx"
+  ],
+  "chose": "/clock is Now, prediction-first (#3938), and the Timesheet stays behind it unchanged: /clock?sheet=true, opened by the Timesheet button that names itself in Now's header (#3932 found the unlabelled grid icon by guessing). The route's search no longer carries `dial`.",
+  "options": [
+    "Now with a labelled Timesheet button in its header (chosen)",
+    "An icon-only Timesheet, as before",
+    "A tab for the Timesheet inside Now"
+  ],
+  "gray": "#3932 found the Timesheet's icon unreadable; which label and where is a layout choice.",
+  "undo": "Record a call that moves this one, and change the header in now.tsx.",
+  "refs": [
+    "#3938",
+    "#3937",
+    "#3932"
+  ],
+  "moves": "C2178"
+}

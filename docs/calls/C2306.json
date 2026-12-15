@@ -1,0 +1,21 @@
+{
+  "id": "C2306",
+  "made": "2026-12-15",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/components/clock/now.tsx"
+  ],
+  "chose": "Now's header has the Timesheet, labelled, and two icons: Say your day and Clock learned. Where the owner is is no longer the header's: it is the Place tile, sensed or guessed, and it opens a sheet of places, never a dial. Now and its sheets are drawn in the theme's night (C2139).",
+  "options": [
+    "Place as a tile with its source, header for the ways out (chosen)",
+    "The place in the header, as before, opening the layer sheet"
+  ],
+  "gray": "#3932 saw 'Where are you?' truncated and doubling as the way to log; the redesign puts the place among the layers.",
+  "undo": "Record a call that moves this one, and put the place back in the header.",
+  "refs": [
+    "#3938",
+    "#3937",
+    "#3932"
+  ],
+  "moves": "C2179"
+}

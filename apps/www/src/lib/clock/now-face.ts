@@ -1,14 +1,14 @@
 /**
- * The Now face (#3845, CLOCK-LIVE): Today as one ring, the task under way
- * drawn on it from when it started, how long it usually runs, and the task
- * Clock predicts comes next. A reader, not a record: what is under way is
+ * What Now reads of today (#3845, CLOCK-LIVE; #3938): the task under way,
+ * from when it started, how long it usually runs, the routine's run when it
+ * is a step of one, and the task Clock predicts comes next. Now's proposal
+ * (`now-say`) is made from it. A reader, not a record: what is under way is
  * `liveNow`'s, what comes next is the first block of the day's plan ahead
  * (`blocksOf`) that is something else, and the usual length is learned from
  * what was said and recorded (`policy.usual`).
  *
- * With nothing under way, the face shows what today's kept plan guesses for
- * now, Clock's guess or a planned practice, for the owner to confirm with one
- * tap, kept from now (C2206).
+ * With nothing under way, it reads what today's kept plan guesses for now,
+ * Clock's guess or a planned practice (C2206).
  *
  * An overrun says what it costs (`costOf`, C2202): the planned slot today
  * it pushes back, or the week it squeezes; with no cost, it stays calm
@@ -82,7 +82,7 @@ type Live = {
 }
 
 /** What Clock predicts comes next: never set by hand (C2177). */
-export type Next = {
+type Next = {
   readonly task: Task | null
   readonly label: string
   readonly at: Minute
@@ -118,8 +118,6 @@ export type NowFace = {
   readonly next: Next | null
   /** The routine under way, when what is under way is one of its steps. */
   readonly routine: Run | null
-  /** The stretch the ring shows, clockwise from the top. */
-  readonly face: { readonly from: Minute; readonly minutes: number }
   /** With nothing under way: what today's plan guesses for now, the owner's to confirm (C2206). */
   readonly guess: Guess | null
   /**
@@ -147,18 +145,6 @@ type Guess = {
   readonly until: Minute
   readonly source: "guess" | "planned"
 }
-
-/** How far past what the ring must hold it reaches, so the hand never sits on its end. */
-const ROOM = 1.12
-/** The ring's steps, and its least span. */
-const QUARTER = 15
-const LEAST_FACE = 60
-/** A next further off than this past the ring's end stays off the ring. */
-const NEXT_REACH = 180
-/** The most of what comes next the ring shows. */
-const NEXT_SHOWN = 60
-/** With nothing under way, the ring starts this long before now. */
-const NOTHING_BACK = 60
 
 function pillOf(
   target: number | null,
@@ -478,32 +464,6 @@ function nextOf(
   return null
 }
 
-/** The stretch the ring shows: from the start of what is under way to past what it must hold. */
-function faceOf(
-  live: Live | null,
-  next: Next | null,
-  run: Run | null,
-  now: Minute
-): NowFace["face"] {
-  const from = Math.min(
-    live === null ? now - NOTHING_BACK : live.from,
-    ...(run?.steps.filter((st) => st.state === "done").map((st) => st.from) ??
-      [])
-  )
-  let end = now
-  const measure = live?.target ?? live?.usual
-  if (live != null && measure != null) end = Math.max(end, live.from + measure)
-  for (const st of run?.steps ?? []) end = Math.max(end, st.until)
-  if (live?.until != null)
-    end = Math.max(end, Math.min(live.until, now + NEXT_REACH))
-  if (next !== null && next.at - end < NEXT_REACH)
-    end = Math.max(end, next.at + Math.min(next.until - next.at, NEXT_SHOWN))
-  const span = Math.ceil(((end - from) * ROOM) / QUARTER) * QUARTER
-  const minutes = Math.min(DAY, Math.max(LEAST_FACE, span))
-  // Under way for longer than a day's ring holds: the ring ends past now, as ever.
-  return { from: Math.max(from, end - minutes / ROOM), minutes }
-}
-
 /** `live` with what going on costs, once it is past its measure. */
 function costed(live: Live | null, view: DayView): Live | null {
   if (live?.pill.case !== "calm") return live
@@ -632,7 +592,6 @@ export function nowFace(view: DayView, placeNow: SensedPlace | null): NowFace {
     live,
     next,
     routine,
-    face: faceOf(live, next, routine, world.now),
     guess,
     doubt,
   }

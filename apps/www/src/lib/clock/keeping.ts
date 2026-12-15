@@ -13,6 +13,7 @@ import { assertNever } from "@some-ui/core-utils"
 
 import type { Answer, Planned } from "@/lib/clock/correct"
 import {
+  editRecord,
   outcomeOf,
   recordsOf,
   skipRecords,
@@ -35,7 +36,8 @@ import {
 } from "@/lib/clock/facts"
 import { fold } from "@/lib/clock/fold"
 import type { Ready } from "@/lib/clock/heard-day"
-import type { Task } from "@/lib/clock/modes"
+import type { Mode, Task } from "@/lib/clock/modes"
+import { routineOf } from "@/lib/clock/modes"
 import type { Proposal } from "@/lib/clock/propose"
 import { tuneRecord } from "@/lib/clock/propose"
 import type { ClockRecord } from "@/lib/clock/record"
@@ -230,15 +232,95 @@ export function keepStepMarks(
   return "kept"
 }
 
+/** A routine's run under way, as leaving it finishes it (C2188): its start, and the steps still to do. */
+export type Leaving = {
+  readonly routine: Mode
+  readonly start: Minute
+  readonly undone: ReadonlyArray<Task>
+}
+
+/** What a start said on Now kept: the task, and the routine it finished, if it left one. */
+export type Started = {
+  readonly kept: Kept
+  /** The routine left, and how many of its steps were left undone, now skipped. */
+  readonly finished: {
+    readonly routine: Mode
+    readonly skipped: number
+    readonly kept: Kept
+  } | null
+}
+
 /**
- * Keeps a task the owner confirmed on the Now face as what they are doing,
- * dialled from this minute on: Clock's guess for now (C2206), or a saying
- * still running though it ran into a fact of another kind (#3900). The
- * stretch before stays as it was, for the gap deck to ask about.
+ * Keeps a task said on Now (#3938), from `from` and still going: Clock's
+ * guess confirmed, or a switch. What ran before it ends there in the
+ * timeline, never by a record written for it. Saying a task outside a
+ * routine whose run is under way finishes that run (C2188), its steps still
+ * to do marked skipped.
  */
-export const keepFromNow = (task: Task): Kept => {
-  const stamp = stampNow()
-  return keepClockRecord(
-    modeRecord(task, { from: stamp.now }, clockRecords(), stamp)
+export function keepStart(
+  task: Task,
+  from: Minute,
+  leaving: Leaving | null
+): Started {
+  const kept = keepClockRecord(
+    modeRecord(task, { from }, clockRecords(), stampNow())
   )
+  if (
+    kept !== "kept" ||
+    leaving === null ||
+    routineOf(task) === leaving.routine
+  )
+    return { kept, finished: null }
+  return {
+    kept,
+    finished: {
+      routine: leaving.routine,
+      skipped: leaving.undone.length,
+      kept: keepStepMarks(
+        leaving.undone.map((t) => ({ task: t, mark: "skipped" as const })),
+        leaving.start
+      ),
+    },
+  }
+}
+
+/** Keeps `checkIn` edited in its place (CLE1) to `span`, as the correction sheet's edit keeps one (`editRecord`). */
+function keepEdit(
+  checkIn: CheckIn,
+  span: { readonly from: Minute; readonly until?: Minute }
+): Kept {
+  const said = {
+    since: span.from,
+    ...(span.until === undefined ? {} : { until: span.until }),
+    note: checkIn.note ?? "",
+    via: checkIn.via === "dial" ? ("tap" as const) : checkIn.via,
+  }
+  const saying: Saying =
+    checkIn.kind === "practice" && checkIn.practice !== undefined
+      ? { kind: "practice", practice: checkIn.practice, ...said }
+      : { kind: checkIn.kind === "practice" ? "other" : checkIn.kind, ...said }
+  // A task dialled stays that task.
+  return keepClockRecord(
+    editRecord(saying, checkIn, clockRecords(), stampNow())
+  )
+}
+
+/**
+ * Keeps a new start for something said (#3938), in its place (CLE1): the
+ * same task, or the same saying, from `from`, its end as it was. Counted
+ * once, and what was still going stays so. With `keepEndOf`, the open
+ * report before it, which ran up to its old start, keeps that end: the
+ * owner leaves the time between unsaid on purpose, said as its own edit.
+ */
+export function keepStartEdit(
+  checkIn: CheckIn,
+  from: Minute,
+  keepEndOf: CheckIn | null = null
+): Kept {
+  const kept = keepEdit(checkIn, {
+    from,
+    ...(checkIn.until === undefined ? {} : { until: checkIn.until }),
+  })
+  if (kept !== "kept" || keepEndOf === null) return kept
+  return keepEdit(keepEndOf, { from: keepEndOf.from, until: checkIn.from })
 }

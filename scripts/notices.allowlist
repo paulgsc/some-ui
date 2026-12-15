@@ -34,6 +34,11 @@
 # that saving is held, and it changes as the person moves the times.
 1 apps/www/src/components/clock/correct-sheet.tsx
 
+# Content: When did it start?'s preview of what saving does, in its form under
+# the time: what ends there, what starts, or what it would write over (and so
+# Save stays off); it changes as the person moves the time (#3938).
+1 apps/www/src/components/clock/now-start-sheet.tsx
+
 # Content: Jobs' count of the picks done today, read from the record as the
 # screen opens; it changes only when a pick is finished on its own screen.
 1 apps/www/src/components/jobs/today.tsx

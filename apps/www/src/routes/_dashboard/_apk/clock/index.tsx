@@ -5,20 +5,19 @@ import { dayOffsetOf } from "@/lib/clock/reach"
 import { ClockTimesheet } from "@/components/clock"
 import { ClockNow } from "@/components/clock/now"
 
-/** Which day, whether the Timesheet shows, whether it was opened from Now, and whether Now is the dial. */
+/** Which day, whether the Timesheet shows, and whether it was opened from Now. */
 type ClockSearch = {
   day: number
   sheet: boolean
   fromNow: boolean
-  dial: boolean
 }
 
 /**
- * The Clock wing's Home: the Now face (#3845), and behind it the Timesheet
+ * The Clock wing's Home: Now (#3938), and behind it the Timesheet
  * (CLK3), today first and the days around it.
  */
 const PhoneClock = (): JSX.Element => {
-  const { day, sheet, fromNow, dial } = Route.useSearch()
+  const { day, sheet, fromNow } = Route.useSearch()
   const navigate = useNavigate({ from: "/clock" })
   const { history } = useRouter()
   const show = (to: ClockSearch, replace = false): void =>
@@ -26,30 +25,18 @@ const PhoneClock = (): JSX.Element => {
   return sheet ? (
     <ClockTimesheet
       offset={day}
-      onOffset={(next) =>
-        show({ day: next, sheet: true, fromNow, dial: false }, true)
-      }
+      onOffset={(next) => show({ day: next, sheet: true, fromNow }, true)}
       // Opened from Now, the Timesheet is one entry on top of it: going back
       // pops it, so back from Now still leaves Clock. Opened another way
       // (the Week tab), or with nothing under it, Now takes its place.
       onNow={() => {
         if (fromNow && history.canGoBack()) history.back()
-        else show({ day: 0, sheet: false, fromNow: false, dial: false }, true)
+        else show({ day: 0, sheet: false, fromNow: false }, true)
       }}
     />
   ) : (
     <ClockNow
-      // The dial is one entry on top of Now (C2209): back, `‹ Now` and a
-      // keep all pop it, so back from Now still leaves Clock.
-      dialing={dial}
-      onDialing={(open) => {
-        if (open) show({ day: 0, sheet: false, fromNow: false, dial: true })
-        else if (history.canGoBack()) history.back()
-        else show({ day: 0, sheet: false, fromNow: false, dial: false }, true)
-      }}
-      onTimesheet={() =>
-        show({ day: 0, sheet: true, fromNow: true, dial: false })
-      }
+      onTimesheet={() => show({ day: 0, sheet: true, fromNow: true })}
       onLearned={() => void navigate({ to: "/clock-facts" })}
     />
   )
@@ -68,6 +55,5 @@ export const Route = createFileRoute("/_dashboard/_apk/clock/")({
     day: dayOffsetOf(search.day),
     sheet: search.sheet === true || search.sheet === "true",
     fromNow: search.fromNow === true || search.fromNow === "true",
-    dial: search.dial === true || search.dial === "true",
   }),
 })

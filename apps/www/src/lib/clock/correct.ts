@@ -202,7 +202,7 @@ export function editSpan(
  * reference, since a save reads a fresh fold and an editor may have opened on
  * an older version.
  */
-const sameLine = (a: CheckIn, b: CheckIn | null): boolean => {
+export const sameLine = (a: CheckIn, b: CheckIn | null): boolean => {
   if (b === null) return false
   const x = a.line ?? a
   const y = b.line ?? b
@@ -371,7 +371,7 @@ const idOf = (stamp: Stamp, i: number): string =>
  * (CLE1): a task dialled stays the same task when the answer keeps its kind
  * and practice, so Now still names it; anything else is a check-in.
  */
-function editRecord(
+export function editRecord(
   saying: Saying,
   replaces: CheckIn | null,
   records: ReadonlyArray<ClockRecord>,

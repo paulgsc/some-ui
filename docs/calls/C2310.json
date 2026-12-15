@@ -1,0 +1,22 @@
+{
+  "id": "C2310",
+  "made": "2026-12-15",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/components/clock/now.tsx",
+    "some-ui:apps/www/src/components/clock/now-tiles.tsx"
+  ],
+  "chose": "A tap on a tile never keeps anything: it opens the layer sheet, which offers only the ring under the layers kept before it (a place away from the one sensed is off), and every layer after it is guessed again. Only Save start time, a start sheet's Save, or a step's Doing it now keeps a task.",
+  "options": [
+    "Tiles change, buttons save (chosen)",
+    "A tap on a choice saves it from now, as a glyph did"
+  ],
+  "gray": "#3937 rule 3: correct the first wrong layer and keep the prefix; saving on the same tap would keep a half-corrected guess.",
+  "undo": "Record a call that moves this one, and save on a layer pick.",
+  "refs": [
+    "#3938",
+    "#3937",
+    "#3932"
+  ],
+  "moves": "C2208"
+}

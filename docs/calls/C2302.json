@@ -1,0 +1,24 @@
+{
+  "id": "C2302",
+  "made": "2026-12-15",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/clock/now-say.ts",
+    "some-ui:apps/www/src/lib/clock/dial-kept.ts",
+    "some-ui:apps/www/src/components/clock/now-start-sheet.tsx"
+  ],
+  "chose": "A start said on Now never writes over another entry. checkStart names each stretch said or recorded it would overlap, with the minutes it overlaps, says nothing will change, and keeps Save off; there is no 'takes the overlap' and no 'start after it'. The report under way is not an overlap: a start said now ends it there in the timeline, said as '<it> ends · <t> / <this> starts · <t>', or, past its expected end and Today's grace (C2262), '<it> ends at a time you didn't say'. An edit (CLE1) may move its start only after the open report before it began, and names both sides of that boundary. A start may reach back to yesterday's midnight, never past now. The time face's three window cases stay only for the gap deck's faces.",
+  "options": [
+    "Refuse an overlap and name it (chosen)",
+    "Let the newer start take the overlap, the older record kept, as the dial did",
+    "Offer both: take it, or start after it"
+  ],
+  "gray": "#3932 found the overlap warning named 'Something else' and could change what it did not show; the redesign's rule is that a correction cannot invent a boundary or duplicate an entry. Which of refuse or take is right for the owner is a preference.",
+  "undo": "Record a call that moves this one, and let checkStart return the overlaps as something saving takes over.",
+  "refs": [
+    "#3938",
+    "#3937",
+    "#3932"
+  ],
+  "moves": "C2137"
+}

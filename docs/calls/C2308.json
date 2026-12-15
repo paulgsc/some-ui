@@ -1,0 +1,23 @@
+{
+  "id": "C2308",
+  "made": "2026-12-15",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/components/clock/now.tsx",
+    "some-ui:apps/www/src/components/clock/now-steps.tsx"
+  ],
+  "chose": "When what is under way is a step of a routine, Now lists the routine's steps under it: each done, under way, to do, or marked with no time, a step Clock points out (C2205) said so. A step to do or marked opens three answers in place: Doing it now (said from now), Done, no time, or Skipped (C2187). Saying a task outside the routine from when the step under way began finishes the run, its steps to do skipped (C2188), from a quick start, a switch or a reviewed guess alike.",
+  "options": [
+    "A list of steps with three answers each (chosen)",
+    "Drop untimed marks with the dial",
+    "Step tiles in the proposal's layers"
+  ],
+  "gray": "The ring that drew the run and the dial that ticked it are gone; how the owner's untimed marks (C2187) and finishing (C2188) stay reachable is a layout choice.",
+  "undo": "Record a call that moves this one, and change now-steps.tsx.",
+  "refs": [
+    "#3938",
+    "#3937",
+    "#3932"
+  ],
+  "moves": "C2186"
+}

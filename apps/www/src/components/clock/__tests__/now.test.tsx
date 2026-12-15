@@ -1,12 +1,16 @@
 /**
  * @vitest-environment jsdom
  *
- * Today opens on the Now face alone: the place in the header turns the face
- * into the dial at its places, in place (C2209), and the header's icons go to the Timesheet and to what
- * Clock learned. Opening it keeps today's plan, as the Timesheet does.
+ * Now, prediction-first (#3938): Clock proposes what is going on as tiles
+ * down the modes tree, the owner fixes the first wrong piece and saves when
+ * it started. Each of the reference's Now paths: a right guess takes one
+ * tap; a wrong lower layer is corrected alone; switching keeps the place; a
+ * stale report sits under Last reported with no end invented; an edit
+ * replaces the entry (CLE1); a start never writes over another entry. And
+ * what Now kept from before: the gap deck over it, a routine's steps
+ * (C2186–C2188), the cost of an overrun (C2202), a report run into a shift
+ * (#3900), and today's plan kept on opening.
  */
-import type { ComponentProps, JSX } from "react"
-import { useState } from "react"
 import { ThemeProvider } from "@/providers/theme"
 import {
   act,
@@ -23,42 +27,27 @@ import { slotsOf } from "@/lib/clock/cost"
 import type { Stamp } from "@/lib/clock/day"
 import { modeRecord, planRecord } from "@/lib/clock/day"
 import { deckNext, deckShown } from "@/lib/clock/deck-shown"
+import type { Known } from "@/lib/clock/fold"
 import { fold } from "@/lib/clock/fold"
+import type { Task } from "@/lib/clock/modes"
 import { freeze } from "@/lib/clock/plan-version"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import type { ClockRecord } from "@/lib/clock/record"
-import { clockRecords } from "@/lib/clock/records"
-import { minuteOf } from "@/lib/clock/time"
+import { clockRecords, keepClockRecord } from "@/lib/clock/records"
+import type { SensedPlace } from "@/lib/clock/sensors"
+import { minuteOf, timeOf } from "@/lib/clock/time"
 import { DAY } from "@/lib/clock/types"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 import { ClockNow, NowView } from "@/components/clock/now"
-import { spreadMarks } from "@/components/clock/now-face"
 
 const W = CLOCK_WORDS
+const N = CLOCK_WORDS.now
 
-/** Today with the dial held here, as the route holds it in its history (C2209). */
-const Here = (
-  props: Omit<ComponentProps<typeof NowView>, "dialing" | "onDialing">
-): JSX.Element => {
-  const [dialing, setDialing] = useState(false)
-  return <NowView {...props} dialing={dialing} onDialing={setDialing} />
-}
-
-/** ClockNow, its dial held here as the route holds it. */
-const ClockHere = (
-  props: Omit<ComponentProps<typeof ClockNow>, "dialing" | "onDialing">
-): JSX.Element => {
-  const [dialing, setDialing] = useState(false)
-  return <ClockNow {...props} dialing={dialing} onDialing={setDialing} />
-}
-
-/** Whether a screen reader reaches `el`: not inside an image's label, not hidden. */
-const readable = (el: HTMLElement): boolean =>
-  el.closest('[role="img"], [aria-hidden="true"]') === null
+const Here = NowView
 
 beforeEach(() => {
   localStorage.clear()
-  // The deck has just been put away: the face is what these tests read.
+  // The deck has just been put away: Now is what these tests read.
   deckShown(minuteOf(new Date()), CLOCK_POLICY, 0)
 })
 afterEach(() => {
@@ -74,43 +63,83 @@ const mount = async (): Promise<{
   const learned = vi.fn()
   render(
     <ThemeProvider>
-      <ClockHere onTimesheet={timesheet} onLearned={learned} />
+      <ClockNow onTimesheet={timesheet} onLearned={learned} />
     </ThemeProvider>
   )
   await act(() => Promise.resolve())
   return { timesheet, learned }
 }
 
-describe("CLL4: Today is the Now face, and the place opens the dial", () => {
-  it("draws the face, with no timeline", async () => {
-    // At an hour the plan leaves free, so the hub says nothing is said
-    // rather than Clock's guess (C2206), whenever the test runs.
-    vi.useFakeTimers({ toFake: ["Date"] })
-    vi.setSystemTime(new Date(2026, 11, 9, 23, 30))
-    await mount()
-    expect(screen.getByRole("region", { name: W.now.face })).toBeTruthy()
-    expect(screen.queryByLabelText(W.timeline.label)).toBeNull()
-    // The hub is read as words, not hidden inside an image or from a reader.
-    const hub = within(screen.getByRole("region", { name: W.now.face }))
-    expect(readable(hub.getByText(W.now.nothing))).toBe(true)
-  })
+/** 21:07 on a Thursday. */
+const NOW = 1045 * DAY + 21 * 60 + 7
+const stamp = (id: string, now: number): Stamp => ({
+  id,
+  at: "2026-12-11T20:00:00.000Z",
+  now,
+})
 
-  it("turns the face itself into the dial at the places, with no sheet, and back (C2209)", async () => {
-    await mount()
-    fireEvent.click(screen.getByRole("button", { name: W.now.change }))
-    expect(screen.getByRole("region", { name: W.dial.title })).toBeTruthy()
-    expect(screen.getByText(W.dial.places)).toBeTruthy()
-    expect(screen.queryByRole("dialog")).toBeNull()
-    expect(screen.queryByRole("region", { name: W.now.face })).toBeNull()
-    fireEvent.click(screen.getByRole("button", { name: `‹ ${W.now.back}` }))
-    expect(screen.getByRole("region", { name: W.now.face })).toBeTruthy()
-    expect(screen.queryByRole("region", { name: W.dial.title })).toBeNull()
-  })
+/** Keeps each window as dialled, in order, and the records as they stand. */
+function dialled(
+  windows: ReadonlyArray<{ task: Task; from: number; until?: number }>
+): ReadonlyArray<ClockRecord> {
+  for (const [i, w] of windows.entries())
+    keepClockRecord(
+      modeRecord(
+        w.task,
+        w,
+        clockRecords(),
+        stamp(`w${String(i)}`, w.until ?? w.from)
+      )
+    )
+  return clockRecords()
+}
 
-  it("goes to the Timesheet and to what Clock learned", async () => {
+/** Now at `now` over `known`. */
+const show = (
+  known: Known,
+  now: number = NOW,
+  placeNow: SensedPlace | null = "home"
+): void => {
+  render(
+    <ThemeProvider>
+      <Here
+        now={now}
+        known={known}
+        policy={CLOCK_POLICY}
+        placeNow={placeNow}
+        deckIsDue={false}
+        onDeckShown={vi.fn()}
+        onTimesheet={vi.fn()}
+        onLearned={vi.fn()}
+      />
+    </ThemeProvider>
+  )
+}
+
+/** Today's plan, kept at 6 AM, and its first planned practice. */
+function planned(): {
+  known: Known
+  slot: NonNullable<ReturnType<typeof slotsOf>[number]>
+} {
+  const day = 1045
+  const kept = freeze(day, fold([]).facts, CLOCK_POLICY, day * DAY + 6 * 60)
+  const slot = slotsOf(kept.cells, day).at(0)
+  if (slot === undefined) throw new Error("the plan has practice")
+  const plan = planRecord(kept, CLOCK_POLICY, stamp("p1", day * DAY + 6 * 60))
+  keepClockRecord(plan)
+  return { known: fold([plan]), slot }
+}
+
+const tile = (role: string): HTMLElement =>
+  screen.getByRole("button", { name: new RegExp(`^${role}:`) })
+
+describe("RD1: Now opens on Clock's proposal, with the Timesheet a tap away", () => {
+  it("shows what Clock suggests, not saved, and goes to the Timesheet and to what Clock learned", async () => {
     const { timesheet, learned } = await mount()
-    fireEvent.click(screen.getByRole("button", { name: W.now.timesheet }))
-    fireEvent.click(screen.getByRole("button", { name: W.now.learned }))
+    expect(screen.getByRole("region", { name: N.title })).toBeTruthy()
+    expect(screen.getByText(N.notSaved)).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: N.timesheet }))
+    fireEvent.click(screen.getByRole("button", { name: N.learned }))
     expect(timesheet).toHaveBeenCalledOnce()
     expect(learned).toHaveBeenCalledOnce()
   })
@@ -121,41 +150,376 @@ describe("CLL4: Today is the Now face, and the place opens the dial", () => {
   })
 })
 
-describe("CLL5: a screen reader hears what is under way, its name once", () => {
-  it("reads the task, the time so far and the usual as words", () => {
-    const now = 1045 * DAY + 21 * 60 + 7
-    const known = fold([
-      modeRecord("home/clean", { from: now - 27 }, [], {
-        id: "c",
-        at: "2026-12-11T20:40:00.000Z",
-        now: now - 27,
-      }),
-    ])
-    render(
-      <ThemeProvider>
-        <Here
-          now={now}
-          known={known}
-          policy={CLOCK_POLICY}
-          placeNow="home"
-          deckIsDue={false}
-          onDeckShown={vi.fn()}
-          onTimesheet={vi.fn()}
-          onLearned={vi.fn()}
-        />
-      </ThemeProvider>
+describe("RD2: a right guess takes one start-time tap (C2206)", () => {
+  it("keeps the guessed task from now, still going, and says so", () => {
+    const { known, slot } = planned()
+    const now = slot.from + 10
+    show(known, now)
+    const label = W.dial.mode(`home/study/${slot.practice}`)
+    // The place is sensed; the rest is Clock's guess.
+    expect(tile(N.role.place).getAttribute("aria-label")).toBe(
+      N.tile(N.role.place, W.dial.mode("home"), N.source.sensed)
     )
-    const hub = within(screen.getByRole("region", { name: W.now.face }))
-    const name = W.dial.mode("home/clean")
-    expect(readable(hub.getByText(name))).toBe(true)
-    expect(readable(hub.getByText(W.length(27)))).toBe(true)
-    expect(readable(hub.getByText(W.now.noUsual))).toBe(true)
-    // The glyph beside the name is not read as a second "Cleaning".
-    expect(hub.queryAllByRole("img", { name })).toHaveLength(0)
+    expect(tile(N.role.activity).getAttribute("aria-label")).toBe(
+      N.tile(N.role.activity, label, N.source.guessed)
+    )
+    const before = clockRecords().length
+    fireEvent.click(
+      screen.getByRole("button", { name: N.quickAt(N.startNow, timeOf(now)) })
+    )
+    expect(clockRecords()).toHaveLength(before + 1)
+    const last = clockRecords().at(-1)
+    expect(last).toMatchObject({
+      kind: "mode",
+      body: { via: "dial", path: `home/study/${slot.practice}`, from: now },
+    })
+    expect(last?.body).not.toHaveProperty("until")
+    expect(screen.getByText(N.saved(label, timeOf(now)))).toBeTruthy()
+  })
+
+  it("says why it guessed, and that it is a guess until saved", () => {
+    const { known, slot } = planned()
+    show(known, slot.from + 10)
+    fireEvent.click(screen.getByText(N.why))
+    expect(screen.getByText(new RegExp(N.guessOnly))).toBeTruthy()
   })
 })
 
-describe("CLD5: the gap deck comes up over the face when its moment has come", () => {
+describe("RD3: a wrong lower layer is corrected alone", () => {
+  it("offers only what is under the pieces kept, and keeps them", () => {
+    const { known, slot } = planned()
+    const now = slot.from + 10
+    show(known, now)
+    fireEvent.click(tile(N.role.activity))
+    const sheet = within(screen.getByRole("dialog"))
+    // The ring under Home › Study, and nothing at another place.
+    const offered = sheet.getAllByRole("button", { pressed: undefined })
+    expect(
+      sheet.queryByRole("button", { name: new RegExp(W.dial.mode("car")) })
+    ).toBeNull()
+    expect(offered.map((b) => b.textContent)).toEqual(
+      expect.arrayContaining([
+        W.dial.mode("home/study/topik"),
+        W.dial.mode("home/study/rust-rounds"),
+        W.dial.mode("home/study/interview"),
+      ])
+    )
+    const other =
+      slot.practice === "interview"
+        ? "home/study/topik"
+        : "home/study/interview"
+    fireEvent.click(sheet.getByRole("button", { name: W.dial.mode(other) }))
+    expect(tile(N.role.place).getAttribute("aria-label")).toBe(
+      N.tile(N.role.place, W.dial.mode("home"), N.source.sensed)
+    )
+    expect(tile(N.role.kind).getAttribute("aria-label")).toBe(
+      N.tile(N.role.kind, W.dial.mode("home/study"), N.source.guessed)
+    )
+    expect(tile(N.role.activity).getAttribute("aria-label")).toBe(
+      N.tile(N.role.activity, W.dial.mode(other), N.source.changed)
+    )
+    fireEvent.click(
+      screen.getByRole("button", { name: N.quickAt(N.ago(5), timeOf(now - 5)) })
+    )
+    expect(clockRecords().at(-1)).toMatchObject({
+      kind: "mode",
+      body: { path: other, from: now - 5 },
+    })
+  })
+
+  it("guesses every piece after a changed place again, and keeps a place away from the one sensed off", () => {
+    show(fold([]), NOW, "home")
+    fireEvent.click(tile(N.role.place))
+    const sheet = within(screen.getByRole("dialog"))
+    expect(
+      sheet
+        .getByRole("button", { name: new RegExp(N.layer("car", "place")) })
+        .hasAttribute("disabled")
+    ).toBe(true)
+    cleanup()
+    show(fold([]), NOW, null)
+    fireEvent.click(tile(N.role.place))
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: new RegExp(N.layer("car", "place")),
+      })
+    )
+    // In the car is a place; driving is a guess of what is done there.
+    expect(tile(N.role.place).getAttribute("aria-label")).toBe(
+      N.tile(N.role.place, N.layer("car", "place"), N.source.changed)
+    )
+    expect(tile(N.role.activity).getAttribute("aria-label")).toBe(
+      N.tile(N.role.activity, W.dial.mode("car"), N.source.guessed)
+    )
+  })
+})
+
+describe("RD4: switching keeps the place, and says what ends", () => {
+  it("offers what is at the place, the task under way off, and keeps the switch from its start", () => {
+    const records = dialled([{ task: "home/clean", from: NOW - 27 }])
+    show(fold(records))
+    expect(screen.getByRole("region", { name: N.recorded })).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: N.switchActivity }))
+    const sheet = within(screen.getByRole("dialog"))
+    expect(sheet.getByText(N.placeIs(N.layer("home", "place")))).toBeTruthy()
+    expect(
+      sheet
+        .getByRole("button", { name: W.dial.mode("home/clean") })
+        .hasAttribute("disabled")
+    ).toBe(true)
+    expect(
+      sheet.queryByRole("button", { name: W.dial.mode("work/working") })
+    ).toBeNull()
+    fireEvent.click(
+      sheet.getByRole("button", { name: W.dial.mode("home/eat") })
+    )
+    const start = within(screen.getByRole("dialog"))
+    const at = timeOf(NOW)
+    expect(
+      start.getByText(
+        `${N.preview.ends(W.dial.mode("home/clean"), at)} / ${N.preview.starts(W.dial.mode("home/eat"), at)}`
+      )
+    ).toBeTruthy()
+    fireEvent.click(start.getByRole("button", { name: N.saveFrom }))
+    expect(clockRecords().at(-1)).toMatchObject({
+      kind: "mode",
+      body: { path: "home/eat", from: NOW },
+    })
+    // Nothing was written for the cleaning: it ends where the eating starts.
+    expect(clockRecords().filter((r) => r.kind === "mode")).toHaveLength(2)
+  })
+
+  it("writes nothing on Cancel", () => {
+    const records = dialled([{ task: "home/clean", from: NOW - 27 }])
+    show(fold(records))
+    fireEvent.click(screen.getByRole("button", { name: N.switchActivity }))
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: N.cancel })
+    )
+    expect(clockRecords()).toHaveLength(records.length)
+  })
+})
+
+describe("RD5: a stale report sits under Last reported, its end never invented", () => {
+  it("moves the guess on and keeps the drive as said, its end unconfirmed", () => {
+    // A drive said 45 minutes ago: past the policy's half hour.
+    const records = dialled([{ task: "car", from: NOW - 45 }])
+    const before = clockRecords().length
+    show(fold(records), NOW, null)
+    expect(screen.getByRole("region", { name: N.title })).toBeTruthy()
+    const last = within(screen.getByRole("region", { name: N.lastReported }))
+    expect(last.getByText(W.dial.mode("car"))).toBeTruthy()
+    expect(
+      last.getByText(`${N.startedAt(timeOf(NOW - 45))} · ${N.endUnconfirmed}`)
+    ).toBeTruthy()
+    expect(clockRecords()).toHaveLength(before)
+    expect(clockRecords().at(-1)?.body).not.toHaveProperty("until")
+  })
+})
+
+describe("RD6: Edit start replaces the entry, counted once (CLE1)", () => {
+  it("names the same entry, keeps it going, and leaves one saying", () => {
+    const records = dialled([{ task: "home/clean", from: NOW - 27 }])
+    show(fold(records))
+    fireEvent.click(screen.getByRole("button", { name: N.editStart }))
+    const sheet = within(screen.getByRole("dialog"))
+    fireEvent.change(sheet.getByLabelText(N.started), {
+      target: { value: "20:45" },
+    })
+    expect(
+      sheet.getByText(N.preview.same(timeOf(NOW - 27), timeOf(NOW - 22)))
+    ).toBeTruthy()
+    fireEvent.click(sheet.getByRole("button", { name: N.saveCorrection }))
+    expect(
+      screen.getByText(N.updated(W.dial.mode("home/clean"), timeOf(NOW - 22)))
+    ).toBeTruthy()
+    const said = fold(clockRecords()).happened.checkIns
+    expect(said).toHaveLength(1)
+    expect(said[0]).toMatchObject({ mode: "home/clean", from: NOW - 22 })
+    expect(said[0]).not.toHaveProperty("until")
+  })
+
+  it("names both sides of the boundary with the report before it", () => {
+    const records = dialled([
+      { task: "home/eat", from: NOW - 60 },
+      { task: "home/clean", from: NOW - 27 },
+    ])
+    show(fold(records))
+    fireEvent.click(screen.getByRole("button", { name: N.editStart }))
+    const sheet = within(screen.getByRole("dialog"))
+    fireEvent.change(sheet.getByLabelText(N.started), {
+      target: { value: "20:35" },
+    })
+    const at = timeOf(NOW - 32)
+    expect(
+      sheet.getByText(
+        `${N.preview.ends(W.dial.mode("home/eat"), at)} / ${N.preview.starts(W.dial.mode("home/clean"), at)}. ${N.preview.noNew}`
+      )
+    ).toBeTruthy()
+  })
+})
+
+describe("RD7: a start never writes over another entry", () => {
+  it("names what it would overlap, and keeps Save off", () => {
+    const records = dialled([
+      { task: "home/eat", from: NOW - 37, until: NOW - 17 },
+    ])
+    show(fold(records))
+    fireEvent.click(screen.getByRole("button", { name: N.otherTime }))
+    const sheet = within(screen.getByRole("dialog"))
+    fireEvent.change(sheet.getByLabelText(N.started), {
+      target: { value: "20:40" },
+    })
+    expect(
+      sheet.getByText(
+        N.preview.overlaps([
+          `${W.dial.mode("home/eat")} ${timeOf(NOW - 27)}–${timeOf(NOW - 17)}`,
+        ])
+      )
+    ).toBeTruthy()
+    expect(
+      sheet.getByRole("button", { name: N.saveFrom }).hasAttribute("disabled")
+    ).toBe(true)
+  })
+})
+
+describe("RD8: a routine's steps on Now (C2186, C2187), and leaving it finishes it (C2188)", () => {
+  const bedtime = (): ReadonlyArray<ClockRecord> =>
+    dialled([
+      { task: "home/sleep/prepare/teeth", from: NOW - 17, until: NOW - 11 },
+      { task: "home/sleep/prepare/bathe", from: NOW - 11 },
+    ])
+
+  it("marks a step still to do as done, with no time", () => {
+    show(fold(bedtime()))
+    const steps = within(
+      screen.getByRole("region", {
+        name: N.steps(W.dial.mode("home/sleep/prepare")),
+      })
+    )
+    fireEvent.click(
+      steps.getByRole("button", {
+        name: new RegExp(W.dial.mode("home/sleep/prepare/clothes")),
+      })
+    )
+    fireEvent.click(steps.getByRole("button", { name: N.doneNoTime }))
+    expect(clockRecords().at(-1)).toMatchObject({
+      kind: "step",
+      body: {
+        path: "home/sleep/prepare/clothes",
+        mark: "done",
+        routine: NOW - 17,
+      },
+    })
+  })
+
+  it("keeps the task left for, and marks each step still to do as skipped", () => {
+    show(fold(bedtime()), NOW, null)
+    fireEvent.click(screen.getByRole("button", { name: N.switchActivity }))
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: N.changePlace,
+      })
+    )
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: new RegExp(N.layer("car", "place")),
+      })
+    )
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: W.dial.mode("car"),
+      })
+    )
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: N.saveFrom,
+      })
+    )
+    const steps = clockRecords().filter((r) => r.kind === "step")
+    expect(steps.map((r) => r.body)).toEqual([
+      expect.objectContaining({
+        path: "home/sleep/prepare/clothes",
+        mark: "skipped",
+        routine: NOW - 17,
+      }),
+      expect.objectContaining({
+        path: "home/sleep/prepare/bed",
+        mark: "skipped",
+        routine: NOW - 17,
+      }),
+    ])
+    expect(
+      clockRecords().find((r) => r.kind === "mode" && r.body.path === "car")
+    ).toMatchObject({ body: { from: NOW } })
+  })
+})
+
+describe("RD9: an overrun says what it costs, and offers nothing (C2202)", () => {
+  it("says which practice it pushes back, under Last reported", () => {
+    const { slot } = planned()
+    const now = slot.from - 20
+    const records = [1, 2, 3].reduce<Array<ClockRecord>>(
+      (out, back) => [
+        ...out,
+        modeRecord(
+          "home/clean",
+          { from: now - back * DAY, until: now - back * DAY + 30 },
+          out,
+          stamp(`c${String(back)}`, now - back * DAY)
+        ),
+      ],
+      [...clockRecords()]
+    )
+    const known = fold([
+      ...records,
+      modeRecord("home/clean", { from: now - 40 }, records, stamp("c0", now)),
+    ])
+    const before = clockRecords().length
+    show(known, now, null)
+    expect(
+      screen.getByText(N.costly("usual", { k: "slot", slot }))
+    ).toBeTruthy()
+    expect(screen.queryByRole("button", { name: /^(Move|Split) / })).toBeNull()
+    expect(clockRecords()).toHaveLength(before)
+  })
+})
+
+describe("RD10: a report run into a fact of another kind gives way to it, never ended for the owner (#3900)", () => {
+  it("proposes the shift, says why, and keeps the drive as said", () => {
+    const MON = 28
+    const at = (h: number, m = 0): number => MON * DAY + h * 60 + m
+    const drive = modeRecord(
+      "car",
+      { from: at(8, 35) },
+      [],
+      stamp("d1", at(8, 35))
+    )
+    keepClockRecord(drive)
+    show({ ...fold([drive]), facts: facts() }, at(8, 50), null)
+    cleanup()
+    show({ ...fold([drive]), facts: facts() }, at(9, 20), null)
+    expect(
+      within(screen.getByRole("region", { name: N.lastReported })).getByText(
+        N.ranInto("Work", "9:00 AM")
+      )
+    ).toBeTruthy()
+    expect(tile(N.role.activity).getAttribute("aria-label")).toBe(
+      N.tile(N.role.activity, W.dial.mode("work/working"), N.source.guessed)
+    )
+    fireEvent.click(screen.getByText(N.why))
+    expect(screen.getByText(new RegExp("Work began at 9:00 AM"))).toBeTruthy()
+    fireEvent.click(
+      screen.getByRole("button", { name: N.quickAt(N.startNow, "9:20 AM") })
+    )
+    expect(clockRecords().at(-1)).toMatchObject({
+      kind: "mode",
+      body: { path: "work/working", from: at(9, 20) },
+    })
+  })
+})
+
+describe("CLD5: the gap deck comes up over Now when its moment has come", () => {
   it("asks about what is not said, and waits again once put away", () => {
     const now = 1045 * DAY + 21 * 60 + 7
     const shown = vi.fn()
@@ -228,238 +592,7 @@ describe("CLD5: the gap deck comes up over the face when its moment has come", (
   })
 })
 
-describe("CLL7: a routine's step is ticked on the dial's time face, from its mark", () => {
-  it("opens the dial on that step, ready to say when", () => {
-    const now = 1045 * DAY + 21 * 60 + 7
-    const records = [
-      {
-        task: "home/sleep/prepare/teeth" as const,
-        from: now - 17,
-        until: now - 11,
-      },
-      { task: "home/sleep/prepare/bathe" as const, from: now - 11 },
-    ].reduce<Array<ClockRecord>>(
-      (out, w, i) => [
-        ...out,
-        modeRecord(w.task, w, out, {
-          id: `b${String(i)}`,
-          at: "2026-12-11T20:56:00.000Z",
-          now: w.from,
-        }),
-      ],
-      []
-    )
-    render(
-      <ThemeProvider>
-        <Here
-          now={now}
-          known={fold(records)}
-          policy={CLOCK_POLICY}
-          placeNow="home"
-          deckIsDue={false}
-          onDeckShown={vi.fn()}
-          onTimesheet={vi.fn()}
-          onLearned={vi.fn()}
-        />
-      </ThemeProvider>
-    )
-    const clothes = W.dial.mode("home/sleep/prepare/clothes")
-    fireEvent.click(screen.getByRole("button", { name: W.now.tick(clothes) }))
-    expect(screen.getByRole("region", { name: W.dial.title })).toBeTruthy()
-    expect(screen.getByRole("button", { name: W.dial.hubUp })).toBeTruthy()
-    expect(screen.getAllByText(clothes).length).toBeGreaterThan(0)
-  })
-})
-
-describe("CLL8: a routine's marks never sit closer than a mark's width", () => {
-  it("moves a mark too close to the one before it on, and leaves the rest where they are", () => {
-    expect(spreadMarks([0, 0.1, 1, 1.05, 3], 0.4)).toEqual([0, 0.4, 1, 1.4, 3])
-    expect(spreadMarks([2, 0, 0], 0.5)).toEqual([2, 0, 0.5])
-  })
-
-  it("never passes the top onto the first marks: what overflows is pulled back", () => {
-    const top = 2 * Math.PI
-    const out = spreadMarks([0, 5.6, 5.62, 5.64, 5.66], 0.42)
-    for (const a of out) expect(a).toBeLessThanOrEqual(top - 0.42 + 1e-9)
-    const sorted = [...out].sort((a, b) => a - b)
-    for (let i = 1; i < sorted.length; i++)
-      expect((sorted[i] ?? 0) - (sorted[i - 1] ?? 0)).toBeGreaterThanOrEqual(
-        0.42 - 1e-9
-      )
-  })
-
-  it("ticks only a step still to do: the one under way and those done are not buttons", () => {
-    const now = 1045 * DAY + 21 * 60 + 7
-    const records = [
-      {
-        task: "home/sleep/prepare/teeth" as const,
-        from: now - 17,
-        until: now - 11,
-      },
-      { task: "home/sleep/prepare/bathe" as const, from: now - 11 },
-    ].reduce<Array<ClockRecord>>(
-      (out, w, i) => [
-        ...out,
-        modeRecord(w.task, w, out, {
-          id: `m${String(i)}`,
-          at: "2026-12-11T20:56:00.000Z",
-          now: w.from,
-        }),
-      ],
-      []
-    )
-    render(
-      <ThemeProvider>
-        <Here
-          now={now}
-          known={fold(records)}
-          policy={CLOCK_POLICY}
-          placeNow="home"
-          deckIsDue={false}
-          onDeckShown={vi.fn()}
-          onTimesheet={vi.fn()}
-          onLearned={vi.fn()}
-        />
-      </ThemeProvider>
-    )
-    const name = (t: Parameters<typeof W.dial.mode>[0]): string =>
-      W.dial.mode(t)
-    expect(
-      screen.queryByRole("button", {
-        name: W.now.tick(name("home/sleep/prepare/bathe")),
-      })
-    ).toBeNull()
-    expect(
-      screen.queryByRole("button", {
-        name: W.now.tick(name("home/sleep/prepare/teeth")),
-      })
-    ).toBeNull()
-    expect(
-      screen.getByRole("img", {
-        name: W.now.ticked(name("home/sleep/prepare/teeth")),
-      })
-    ).toBeTruthy()
-    expect(
-      screen.getByRole("button", {
-        name: W.now.tick(name("home/sleep/prepare/bed")),
-      })
-    ).toBeTruthy()
-  })
-})
-
-describe("CLL10: leaving a routine through the dial finishes it, what is left undone skipped (C2188)", () => {
-  it("keeps the task left for, and marks each step still to do as skipped", () => {
-    const now = 1045 * DAY + 21 * 60 + 7
-    const records = [
-      {
-        task: "home/sleep/prepare/teeth" as const,
-        from: now - 17,
-        until: now - 11,
-      },
-      { task: "home/sleep/prepare/bathe" as const, from: now - 11 },
-    ].reduce<Array<ClockRecord>>(
-      (out, w, i) => [
-        ...out,
-        modeRecord(w.task, w, out, {
-          id: `l${String(i)}`,
-          at: "2026-12-11T20:56:00.000Z",
-          now: w.from,
-        }),
-      ],
-      []
-    )
-    render(
-      <ThemeProvider>
-        <Here
-          now={now}
-          known={fold(records)}
-          policy={CLOCK_POLICY}
-          placeNow={null}
-          deckIsDue={false}
-          onDeckShown={vi.fn()}
-          onTimesheet={vi.fn()}
-          onLearned={vi.fn()}
-        />
-      </ThemeProvider>
-    )
-    fireEvent.click(screen.getByRole("button", { name: W.now.change }))
-    // A tap on the car's glyph keeps it, from now (C2208).
-    fireEvent.click(screen.getByRole("img", { name: W.dial.mode("car") }))
-    const drive = clockRecords().at(-3)
-    expect(drive).toMatchObject({
-      kind: "mode",
-      body: { path: "car", from: now },
-    })
-    expect(drive?.body).not.toHaveProperty("until")
-    const steps = clockRecords().filter((r) => r.kind === "step")
-    expect(steps.map((r) => r.body)).toEqual([
-      expect.objectContaining({
-        path: "home/sleep/prepare/clothes",
-        mark: "skipped",
-        routine: now - 17,
-      }),
-      expect.objectContaining({
-        path: "home/sleep/prepare/bed",
-        mark: "skipped",
-        routine: now - 17,
-      }),
-    ])
-  })
-})
-
-describe("CLL16: an overrun says what it costs on the face, and offers nothing (C2202)", () => {
-  it("says which practice it pushes back, with no proposal to answer", () => {
-    const day = 1045
-    const stamp = (id: string, now: number): Stamp => ({
-      id,
-      at: "2026-12-11T20:56:00.000Z",
-      now,
-    })
-    const kept = freeze(day, fold([]).facts, CLOCK_POLICY, day * DAY + 6 * 60)
-    const slot = slotsOf(kept.cells, day).at(0)
-    if (slot === undefined) throw new Error("the plan has practice")
-    const now = slot.from - 20
-    const records = [1, 2, 3].reduce<Array<ClockRecord>>(
-      (out, back) => [
-        ...out,
-        modeRecord(
-          "home/clean",
-          { from: now - back * DAY, until: now - back * DAY + 30 },
-          out,
-          stamp(`c${String(back)}`, now - back * DAY)
-        ),
-      ],
-      [planRecord(kept, CLOCK_POLICY, stamp("p1", day * DAY + 6 * 60))]
-    )
-    const known = fold([
-      ...records,
-      modeRecord("home/clean", { from: now - 40 }, records, stamp("c0", now)),
-    ])
-    const before = clockRecords().length
-    render(
-      <ThemeProvider>
-        <Here
-          now={now}
-          known={known}
-          policy={CLOCK_POLICY}
-          placeNow={null}
-          deckIsDue={false}
-          onDeckShown={vi.fn()}
-          onTimesheet={vi.fn()}
-          onLearned={vi.fn()}
-        />
-      </ThemeProvider>
-    )
-    expect(
-      screen.getByText(W.now.costly("usual", { k: "slot", slot }))
-    ).toBeTruthy()
-    // It says why; it is no planner (C2202).
-    expect(screen.queryByRole("button", { name: /^(Move|Split) / })).toBeNull()
-    expect(clockRecords()).toHaveLength(before)
-  })
-})
-
-describe("LT2: opening Clock shows the face, never the deck, though its moment has come (C2204)", () => {
+describe("LT2: opening Clock shows Now, never the deck, though its moment has come (C2204)", () => {
   it("leaves the face uncovered, and the deck due once the face has settled", async () => {
     // The deck's moment came an hour ago; every stretch of today is unsaid.
     const now = minuteOf(new Date())
@@ -467,7 +600,7 @@ describe("LT2: opening Clock shows the face, never the deck, though its moment h
     expect(deckNext()).toBe(now - 60)
     await mount()
     expect(screen.queryByText(W.deck.title)).toBeNull()
-    expect(screen.getByRole("region", { name: W.now.face })).toBeTruthy()
+    expect(screen.getByRole("region", { name: W.now.title })).toBeTruthy()
     const next = deckNext() ?? 0
     expect(next - now).toBeGreaterThanOrEqual(CLOCK_POLICY.deck.settleMinutes)
     expect(next - now).toBeLessThanOrEqual(CLOCK_POLICY.deck.settleMinutes + 1)
@@ -519,80 +652,5 @@ describe("LT2: opening Clock shows the face, never the deck, though its moment h
     })
     expect(deckNext()).toBe(now - 60)
     visibility.mockRestore()
-  })
-})
-
-describe("CLG2: Clock's guess for now is confirmed with one tap, kept from now (C2206)", () => {
-  it("keeps the guessed task as dialled from this minute, and says so", () => {
-    const day = 1045
-    const kept = freeze(day, fold([]).facts, CLOCK_POLICY, day * DAY + 6 * 60)
-    const slot = slotsOf(kept.cells, day).at(0)
-    if (slot === undefined) throw new Error("the plan has practice")
-    render(
-      <ThemeProvider>
-        <Here
-          now={slot.from + 10}
-          known={fold([
-            planRecord(kept, CLOCK_POLICY, {
-              id: "p1",
-              at: "2026-12-11T06:00:00.000Z",
-              now: day * DAY + 6 * 60,
-            }),
-          ])}
-          policy={CLOCK_POLICY}
-          placeNow="home"
-          deckIsDue={false}
-          onDeckShown={vi.fn()}
-          onTimesheet={vi.fn()}
-          onLearned={vi.fn()}
-        />
-      </ThemeProvider>
-    )
-    const label = W.practice(slot.practice)
-    fireEvent.click(screen.getByRole("button", { name: W.now.yesThat }))
-    expect(screen.getByText(W.now.fromNow(label))).toBeTruthy()
-    const last = clockRecords().at(-1)
-    expect(last).toMatchObject({
-      kind: "mode",
-      body: { via: "dial", path: `home/study/${slot.practice}` },
-    })
-    expect(last?.body).not.toHaveProperty("until")
-  })
-})
-
-describe("CLF3: a saying run into a fact of another kind is asked about on the face, kept from now on Yes (#3900)", () => {
-  it("asks Still Drive? once the shift began, and keeps the drive again from now", () => {
-    const MON = 28
-    const at = (h: number, m = 0): number => MON * DAY + h * 60 + m
-    const drive = modeRecord("car", { from: at(8, 35) }, [], {
-      id: "d1",
-      at: "2026-12-11T08:35:00.000Z",
-      now: at(8, 35),
-    })
-    render(
-      <ThemeProvider>
-        <Here
-          now={at(9, 20)}
-          known={{ ...fold([drive]), facts: facts() }}
-          policy={CLOCK_POLICY}
-          placeNow={null}
-          deckIsDue={false}
-          onDeckShown={vi.fn()}
-          onTimesheet={vi.fn()}
-          onLearned={vi.fn()}
-        />
-      </ThemeProvider>
-    )
-    const label = W.dial.mode("car")
-    expect(screen.getByText(W.now.still(label))).toBeTruthy()
-    expect(screen.getByText(W.now.ranInto("Work", "9:00 AM"))).toBeTruthy()
-    fireEvent.click(screen.getByRole("button", { name: W.now.yes }))
-    expect(screen.getByText(W.now.fromNow(label))).toBeTruthy()
-    const last = clockRecords().at(-1)
-    expect(last).toMatchObject({
-      kind: "mode",
-      body: { via: "dial", path: "car" },
-    })
-    expect(last?.body).not.toHaveProperty("until")
   })
 })
