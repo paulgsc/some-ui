@@ -36,6 +36,7 @@ import {
   KIND_OF,
   parentOf,
   placeOf,
+  practiceOf,
   ringOf,
   routineOf,
   taskOfPractice,
@@ -59,7 +60,7 @@ import {
 } from "@/lib/clock/reporting"
 import type { SensedPlace } from "@/lib/clock/sensors"
 import { elsewhere } from "@/lib/clock/sensors"
-import type { CheckIn, Minute } from "@/lib/clock/types"
+import type { CheckIn, Minute, PracticeId } from "@/lib/clock/types"
 
 /** Where a layer of a proposal came from. */
 export type LayerSource = "sensed" | "guessed" | "changed"
@@ -297,6 +298,21 @@ function lastOpen(world: World): CheckIn | null {
   return last
 }
 
+/**
+ * What usually follows `task`: the first task of the next on its ring,
+ * passing over a practice done today, which is never put forward again
+ * (CNG1). With every one passed over, `task` itself.
+ */
+function afterOf(task: Task, done: ReadonlySet<PracticeId>): Task {
+  const ring = ringOf(parentOf(task))
+  for (let by = 1; by < ring.length; by++) {
+    const next = firstTaskUnder(around(ring, task, by))
+    const practice = practiceOf(next)
+    if (practice === null || !done.has(practice)) return next
+  }
+  return task
+}
+
 /** The fact under way now as a task, when it is one: what a doubted report gave way to. */
 function factTask(world: World, factAt: (m: Minute) => Observed): Task | null {
   const o = factAt(world.now)
@@ -342,9 +358,7 @@ export function proposalOf(
               }
             : reported?.task != null
               ? {
-                  task: firstTaskUnder(
-                    around(ringOf(parentOf(reported.task)), reported.task, 1)
-                  ),
+                  task: afterOf(reported.task, face.done),
                   basis: { k: "after", task: reported.task },
                 }
               : null

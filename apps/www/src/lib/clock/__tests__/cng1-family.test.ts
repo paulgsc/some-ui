@@ -5,8 +5,8 @@
  *
  * Family, by the dimensions that generate it:
  * - how Now reaches the plan: nothing said (its guess), past a report gone
- *   quiet (its proposal through what comes next), or with something under
- *   way (Clock's guess next);
+ *   quiet (its proposal through what comes next, or through what usually
+ *   follows that report), or with something under way (Clock's guess next);
  * - how the practice was done: a session an app recorded, or practice said;
  * - when: before the planned hour, or inside it before now;
  * - a skipped hour at either end of a run.
@@ -82,6 +82,19 @@ const PATHS: ReadonlyArray<{
     happened: { checkIns: [...BREAKS, dial("work/break", at(WED, 18))] },
   },
   {
+    // Eating, whose ring leads on to study: what usually follows it.
+    name: "after a meal gone quiet",
+    now: at(WED, 18, 50),
+    happened: {
+      checkIns: [
+        ...[1, 2, 3].map((back) =>
+          dial("home/eat", at(WED - back, 18), at(WED - back, 18, 30))
+        ),
+        dial("home/eat", at(WED, 18)),
+      ],
+    },
+  },
+  {
     name: "something under way",
     now: at(WED, 18, 40),
     happened: { checkIns: [dial("home/leisure", at(WED, 18, 30))] },
@@ -118,6 +131,22 @@ const DONE: ReadonlyArray<{
         }),
       ],
     }),
+  },
+  {
+    name: "practice said, inside the hour before now",
+    happened: (now) =>
+      now < at(WED, 19, 10)
+        ? {}
+        : {
+            checkIns: [
+              said({
+                from: at(WED, 19),
+                until: at(WED, 19, 10),
+                kind: "practice",
+                practice: "topik",
+              }),
+            ],
+          },
   },
   {
     name: "a session an app recorded, inside the hour before now",
