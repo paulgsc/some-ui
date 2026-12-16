@@ -83,6 +83,7 @@ describe("findsInFrame: the checklist read off a frame (LSR1, #3969)", () => {
     ["code 48.29.13 here", "phone-number"],
     ["code 12-06-13 here", "phone-number"],
     ["code 04.11.27 here", "phone-number"],
+    ["code 2013-07 here", "phone-number"],
   ])("%s is a %s find, boxed on its own words", (text, kind) => {
     const finds = findsInFrame([line(text, 60, 300)], REGIONS, OWN)
     const find = finds.find((f) => f.kind === kind)
@@ -134,7 +135,6 @@ describe("findsInFrame: the checklist read off a frame (LSR1, #3969)", () => {
 
   it("a date, a clock and a version are no phone number", () => {
     expect(kinds([line("due 15.12.2026 and 12/15/2026", 60, 60)])).toEqual([])
-    expect(kinds([line("from 2026-12 to 2027.01", 60, 60)])).toEqual([])
     expect(
       kinds([line("on 2026-12-15 at 12:30:45 with v1.2.3", 60, 60)])
     ).toEqual([])

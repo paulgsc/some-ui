@@ -104,10 +104,10 @@ const DENY_PATTERNS: Readonly<Record<PatternKind, RegExp>> = {
 
 /**
  * Whether a run is a date: year, month and day (2026-12-15) or day, month
- * and year either way round (15.12.2026, 12-15-2026), or a year and a month
- * (2026-12), with one date separator between them and a month and day that
- * exist. A two-digit year is never a date ("12-06-13" may be a sign-in
- * code), and a grouping alone ("12 34 5678", "482 913") is a number.
+ * and year either way round (15.12.2026, 12-15-2026), with one date
+ * separator between them and a month and day that exist: eight digits. A
+ * shorter date ("12-06-13", "2013-07") may be a sign-in code, and a grouping
+ * alone ("12 34 5678", "482 913") is a number.
  */
 function dateShaped(run: string): boolean {
   const t = run.trim()
@@ -121,9 +121,7 @@ function dateShaped(run: string): boolean {
     const b = Number(dmy[3])
     return (month(a) && day(b)) || (day(a) && month(b))
   }
-  const ym = /^(\d{4})[-.](\d{2})$/u.exec(t)
-  const year = Number(ym?.[1])
-  return ym !== null && year >= 1900 && year <= 2099 && month(Number(ym[2]))
+  return false
 }
 
 /**

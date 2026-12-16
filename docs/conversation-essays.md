@@ -218,7 +218,7 @@ Two promises are held by a test, and the `describe` names carry their IDs.
     find:
     - an email, a token or key (a private key's header, any long hex run, a card number), a
       URL with an id, any address with a non-web scheme, localhost, an IP (IPv6 with `::`, and
-      an IPv4 with a digit misread as a letter), and any run of 7 or more digits but a date,
+      an IPv4 with a digit misread as a letter), and any run of 6 or more digits but a date,
       whole however it splits (two numbers side by side, a number dialled from abroad);
     - a line that prints an environment variable or a credential;
     - any of the owner's private terms, however spaces split them;
@@ -239,7 +239,7 @@ Two promises are held by a test, and the `describe` names carry their IDs.
   - _Tolerance:_ words Whisper mishears in both its hearings (two different models, LSR3), and
     anything no pattern names, fall to LSR4. Covering every run of 6 or more digits (`digitsLeast`,
     so a sign-in code "482 913" is one) blurs some harmless figures (a table, a timestamp), and
-    a date with a two-digit year ("12-06-13") is blurred as one could be a code.
+    a date shorter than eight digits ("12-06-13", "2013-07") is blurred as one could be a code.
 - **Promise LSR2, a cut is cleared only when every sampled moment of it was read.**
   - _Claim:_ `redact` (`packages/video-render/src/stream-redaction.ts`) clears a span only when
     its samples leave no stretch wider than `sampleEveryMs` unread, edges included
