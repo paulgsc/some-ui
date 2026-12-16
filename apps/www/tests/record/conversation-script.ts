@@ -147,8 +147,15 @@ const ScriptCardSchema = z.discriminatedUnion("kind", [
     left: Value,
     right: Value,
   }),
-  /** A still drawn for this episode, by its path from the script. */
-  z.strictObject({ kind: z.literal("still"), source: z.string().min(1) }),
+  /**
+   * A still drawn for this episode, by its path from the script, and how far
+   * it slowly pushes in over its turn (0.1 is 10%), where a term is defined.
+   */
+  z.strictObject({
+    kind: z.literal("still"),
+    source: z.string().min(1),
+    push: z.number().gt(0).max(1).optional(),
+  }),
   /** A still of the backgrounds, by name. */
   z.strictObject({ kind: z.literal("pic"), name: z.string().min(1) }),
   /** A clip of the backgrounds, by name, that plays on while it is held. */
@@ -720,6 +727,22 @@ function castOf(
   }))
 }
 
+/**
+ * A still's slow push-in, on the turn whose script names it only: a turn
+ * that holds the picture on starts it whole again.
+ */
+function pushOf(shot: Shot, turn: Turn): Partial<Pick<Shot, "overrides">> {
+  const c = turn.card
+  if (c?.kind !== "still" || c.push === undefined) return {}
+  if (shot.picture.kind !== "still") return {}
+  return {
+    overrides: {
+      ...shot.overrides,
+      motion: { kind: "push-in" as const, amount: c.push },
+    },
+  }
+}
+
 async function video(
   episode: Episode,
   turns: ReadonlyArray<Turn>,
@@ -847,6 +870,7 @@ async function video(
         ? shot
         : {
             ...shot,
+            ...pushOf(shot, turn),
             burnIns: [
               ...shot.burnIns,
               ...castOf(root, shot, turn, asking, framings[i]),

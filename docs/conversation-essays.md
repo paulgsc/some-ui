@@ -40,6 +40,23 @@ In v2 the owner had 14 turns (5.7 to 33.8 s, about 19 s on average), the moderat
 18.6 s, most under 6 s) and the agent 15 (16 to 27 s). The longest stretch of one voice was
 one turn.
 
+**A thesis essay** is the other kind (the owner, 2026-12-16, C2432): the owner opines and gives
+a general thesis that shows their mental model. It is an opinion, not research. In the owner's
+words, close paraphrase: "I surface the intuition, then nudge an LLM to give it better grammar,
+making it precise, verifiable and falsifiable, and then to engage it." So its voices keep the
+same three seats with other jobs:
+
+- **Mochi** says the intuition in plain words, and the thesis is theirs. On screen and in the
+  description it is framed as the owner's opinion, never as an authoritative lesson.
+- **Tin Bird** turns each intuition into a claim to test ("So the claim: pride survives any
+  outcome. What would show it wrong?"), and still never answers.
+- **Tin Sparrow** states the intuition precisely (the algebra, a definition), says what would
+  falsify it, and engages it, including where it breaks: a counterexample or a limit, said as
+  a general, well-known pattern rather than as research, with no invented numbers. It is held
+  to precision and a falsification test rather than to measured facts only.
+
+Every term is still introduced before it is used, and Sparrow is the voice that defines one.
+
 ## Slicing the owner's takes
 
 The owner records notes once, freely, and they run long (v2 had 11.6 minutes of notes; it
@@ -119,6 +136,9 @@ quotes.
   `packages/video-render/src/backgrounds.ts`) says what each clip shows and that it was
   screened for personal data, and a script names one by its file's name, `promo("constellation")`.
   Never use footage that was not screened.
+- **A still can push in slowly over the turn that defines a term,** by the script naming how far
+  (`push` on a `still` card in `record:conversation-script`, 0.1 is 10%). A turn that holds the
+  picture on starts it whole again.
 - **Charts, code and treemaps get the screen to themselves,** with no footage behind them.
   Show real code at its commit, never a simulated terminal.
 - **A picture stays up while people reply to it,** the owner's turns included, until the next
