@@ -51,7 +51,14 @@ import {
   type Sample,
   type StreamEvidence,
 } from "./stream-redaction"
-import { findsInFrame, findsInWords, mostlyInside, union } from "./stream-scan"
+import {
+  findsInFrame,
+  findsInWords,
+  mostlyInside,
+  overlaps,
+  sameWord,
+  type Box,
+} from "./stream-scan"
 import {
   cutThrough,
   framesAt,
@@ -379,27 +386,43 @@ async function cut(file: string): Promise<void> {
       const lines = readFrame(png)
       if (lines === null)
         return [`the cut's frame at ${clock(atMs)} could not be read`]
-      // A doubtful word is forgiven only where something already judged
-      // lies: mostly inside a blur (the blurred pixels' noise), or mostly
-      // inside a line the first read saw at the samples either side and
-      // found clear (that line reread badly beside a blur). Anywhere else,
-      // even right beside a blur, it is something the first read never saw.
+      // A doubtful word is forgiven only where it was already judged:
+      // mostly inside a blur (the blurred pixels' noise), or the same word,
+      // in any case, that the first read saw where it lies a sample either
+      // side (a clear word reread badly beside a blur, "mail" as "Mail").
+      // Anything else, text changed in place or a line scrolled in, is
+      // something the first read never saw.
       const blurred = r.blurs
         .filter((b) => b.fromMs <= atMs && atMs <= b.toMs)
         .map((b) => b.box)
-      const seenClear = samples
+      const seenWords = samples
         .filter((x) => Math.abs(x.atMs - fromMs - atMs) <= sampleEveryMs)
         .flatMap((x) => (x.read ? x.lines : []))
-        .flatMap((l) => {
-          const box = union(l.words.map((w) => w.box))
-          return box === null ? [] : [box]
-        })
-      const judged = [...blurred, ...seenClear]
-      return findsInFrame(lines, setup.regions, own)
+        .flatMap((l) => l.words)
+      const seenHere = (f: { readonly box: Box }, text: string): boolean =>
+        seenWords.some((w) => sameWord(w.text, text) && overlaps(w.box, f.box))
+      return lines
+        .flatMap((l) =>
+          findsInFrame([l], setup.regions, own).map((f) => ({
+            ...f,
+            // A doubtful find is one word's: its own box.
+            text:
+              l.words.find(
+                (w) =>
+                  w.box.x === f.box.x &&
+                  w.box.y === f.box.y &&
+                  w.box.width === f.box.width &&
+                  w.box.height === f.box.height
+              )?.text ?? "",
+          }))
+        )
         .filter(
           (f) =>
             f.kind !== "doubtful" ||
-            !judged.some((box) => mostlyInside(f.box, box))
+            !(
+              blurred.some((box) => mostlyInside(f.box, box)) ||
+              seenHere(f, f.text)
+            )
         )
         .map((f) => `at ${clock(atMs)} a ${f.kind} can still be read`)
     })
@@ -445,7 +468,8 @@ async function cut(file: string): Promise<void> {
  * no `finally` runs: they hold raw frames and sound.
  */
 const working = new Set<string>()
-for (const signal of ["SIGINT", "SIGTERM"] as const)
+// Ctrl-C, a kill, a closed terminal, and Windows' Ctrl-Break.
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"] as const)
   process.on(signal, () => {
     for (const dir of working) rmSync(dir, { recursive: true, force: true })
     process.exit(130)

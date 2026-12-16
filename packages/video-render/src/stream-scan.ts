@@ -113,57 +113,24 @@ const dateShaped = (groups: ReadonlyArray<string>): boolean =>
 
 /**
  * The phone numbers in one run of digits and separators, by character span
- * within it. Its groups of digits are taken from the left, as many as make
- * 9 to 15 digits and no more than 15 (any country's number, its prefix
- * included); a run too long for one is read as
- * several, so two numbers side by side are both found. A single group of 7
- * or more digits (a number said digit by digit, a card), and a 3-4 local
- * number, are found as they are.
+ * within it, failing closed: a run of 9 or more digits that isn't a date is
+ * blurred whole, however its groups split it into numbers (two side by
+ * side, one dialled from abroad), so no number's tail is ever left over;
+ * a shorter run is a number only as a 3-4 local one, or a single group of
+ * 7 or more digits (said digit by digit).
  */
 function phoneSpans(run: string): ReadonlyArray<{
   readonly from: number
   readonly to: number
 }> {
-  const groups = [...run.matchAll(/\d+/gu)].map((m) => ({
-    digits: m[0],
-    from: m.index,
-    to: m.index + m[0].length,
-  }))
-  const out: Array<{ from: number; to: number }> = []
-  for (let i = 0; i < groups.length;) {
-    const first = groups[i]
-    if (first === undefined) break
-    if (first.digits.length >= 7) {
-      out.push({ from: first.from, to: first.to })
-      i += 1
-      continue
-    }
-    let count = 0
-    let end = -1
-    for (let j = i; j < groups.length; j++) {
-      count += groups[j]?.digits.length ?? 0
-      if (count > 15) break
-      const taken = groups.slice(i, j + 1).map((g) => g.digits)
-      // Past 9 digits, the window takes every group it still can within
-      // 15, so a number's last group is never left over on its own.
-      if (count >= 9 && !dateShaped(taken)) end = j
-      if (
-        j === i + 1 &&
-        taken.length === 2 &&
-        taken[0]?.length === 3 &&
-        taken[1]?.length === 4
-      )
-        end = j
-    }
-    const last = groups[end]
-    if (end < 0 || last === undefined) {
-      i += 1
-      continue
-    }
-    out.push({ from: i === 0 ? 0 : first.from, to: last.to })
-    i = end + 1
-  }
-  return out
+  const groups = [...run.matchAll(/\d+/gu)].map((m) => m[0])
+  const digits = groups.join("").length
+  const whole = [{ from: 0, to: run.length }]
+  if (digits >= 9) return dateShaped(groups) ? [] : whole
+  const local =
+    groups.length === 2 && groups[0]?.length === 3 && groups[1]?.length === 4
+  const said = groups.length === 1 && digits >= 7
+  return local || said ? whole : []
 }
 
 /** Whether an IPv4-shaped match is an address: four parts and at least four real digits. */
@@ -229,7 +196,7 @@ const right = (b: Box): number => b.x + b.width
 const bottom = (b: Box): number => b.y + b.height
 
 /** The smallest box holding every box. */
-export function union(boxes: ReadonlyArray<Box>): Box | null {
+function union(boxes: ReadonlyArray<Box>): Box | null {
   const [first, ...rest] = boxes
   if (first === undefined) return null
   let x0 = first.x
@@ -256,6 +223,14 @@ const inside = (b: Box, region: Box): boolean => {
     cy <= bottom(region)
   )
 }
+
+/** Whether two boxes share any area. */
+export const overlaps = (a: Box, b: Box): boolean =>
+  a.x < right(b) && b.x < right(a) && a.y < bottom(b) && b.y < bottom(a)
+
+/** Whether two words read as one, in any case and whatever marks OCR added. */
+export const sameWord = (a: string, b: string): boolean =>
+  normalized(a) !== "" && normalized(a) === normalized(b)
 
 /** Whether at least half of `a`'s area lies inside `b`. */
 export const mostlyInside = (a: Box, b: Box): boolean => {

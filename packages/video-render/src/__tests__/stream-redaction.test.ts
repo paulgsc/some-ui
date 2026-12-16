@@ -80,13 +80,19 @@ describe("findsInFrame: the checklist read off a frame (LSR1, #3969)", () => {
     }
   })
 
-  it("two phone numbers side by side are both found", () => {
-    const finds = findsInFrame(
-      [line("555-123-4567 555-987-6543", 60, 300)],
-      REGIONS,
-      OWN
-    ).filter((f) => f.kind === "phone-number")
-    expect(finds).toHaveLength(2)
+  it("numbers side by side are blurred whole, so no tail is left over", () => {
+    for (const text of [
+      "555-123-4567 555-987-6543",
+      "555 123 4567 44 20 7946 0958",
+    ]) {
+      const l = line(text, 0, 300)
+      const finds = findsInFrame([l], REGIONS, OWN).filter(
+        (f) => f.kind === "phone-number"
+      )
+      const last = l.words.at(-1)?.box
+      const reach = Math.max(...finds.map((f) => f.box.x + f.box.width))
+      expect(reach).toBeGreaterThanOrEqual((last?.x ?? 0) + (last?.width ?? 0))
+    }
   })
 
   it("a banner read joined with the desktop beside it still blurs the whole phone", () => {

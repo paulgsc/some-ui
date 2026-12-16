@@ -207,7 +207,8 @@ Two promises are held by a test, and the `describe` names carry their IDs.
     find:
     - an email, a token or key (a private key's header, and any long hex run), a URL with an
       id, any address with a non-web scheme, localhost, an IP (IPv6 with `::`, and an IPv4 with
-      a digit misread as a letter), and a phone number in any country's format;
+      a digit misread as a letter), and a phone number in any country's format (a run of 9 or
+      more digits blurred whole, however it splits);
     - a line that prints an environment variable or a credential;
     - any of the owner's private terms, however spaces split them;
     - on the phone, a notification or call screen's words, which blur the whole phone;
@@ -241,8 +242,8 @@ Two promises are held by a test, and the `describe` names carry their IDs.
 >     `evidence.json` as not cleared, before it reads the recording;
 >   - cuts to a partial file in its work folder only after `cleared` holds;
 >   - reads that file again at frames halfway between the first read's, and hears it again
->     (a doubtful word counts there unless it lies mostly inside a blur, or inside a line the
->     first read saw and found clear a sample either side), and refuses any stretch of the cut
+>     (a doubtful word counts there unless it lies mostly inside a blur, or is the same word the
+>     first read saw where it lies a sample either side), and refuses any stretch of the cut
 >     left unread;
 >   - renames it to `cut.mp4` only when that second read and hearing find nothing;
 >   - works in a fresh folder of its own (`mkdtemp`), and removes it (frames, sound, partial
