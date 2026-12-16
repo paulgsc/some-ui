@@ -34,11 +34,11 @@ export type Probed = {
 /** The recording's length, frame and sound, refusing one without a picture or sound. */
 export async function probe(file: string): Promise<Probed> {
   const facts = await nodePorts(process.cwd()).probe(file)
-  if (facts === null) return fail([`${file}: it can't be read`])
+  if (facts === null) return fail(["the recording can't be read"])
   if (facts.width === 0 || facts.height === 0)
-    return fail([`${file}: it has no picture`])
+    return fail(["the recording has no picture"])
   const tracks = facts.audioTracks ?? 0
-  if (tracks === 0) return fail([`${file}: it has no sound`])
+  if (tracks === 0) return fail(["the recording has no sound"])
   return {
     durationMs: facts.durationMs,
     frame: { width: facts.width, height: facts.height },
@@ -46,10 +46,10 @@ export async function probe(file: string): Promise<Probed> {
   }
 }
 
-/** A file's SHA-256, read as a stream: a recording is gigabytes. */
+/** The recording's SHA-256, read as a stream: a recording is gigabytes. */
 export async function sha256(file: string): Promise<string> {
   const sum = await nodePorts(process.cwd()).sha256(file)
-  return sum ?? fail([`${file}: it can't be read`])
+  return sum ?? fail(["the recording can't be read"])
 }
 
 /** Refuses a Tesseract older than `tesseractLeast`, which would skip the Sauvola read without a word. */

@@ -19,6 +19,7 @@ import {
   findsInFrame,
   coveredShare,
   findsInWords,
+  webcamRefusal,
   mostlyInside,
   redactedLines,
   joinMarked,
@@ -359,6 +360,21 @@ describe("stream-read: the tools' outputs", () => {
       { startMs: 0, endMs: 12_000 },
       { startMs: 12_000, endMs: 24_000 },
     ])
+  })
+})
+
+describe("webcamRefusal: a webcam box never switches change scoring off (LSR2)", () => {
+  it("takes a small box clear of the phone and records, and refuses the rest", () => {
+    const cam = { x: 0, y: 840, width: 320, height: 240 }
+    expect(webcamRefusal({ ...REGIONS, webcam: cam }, FRAME)).toBeNull()
+    expect(webcamRefusal(REGIONS, FRAME)).toBeNull()
+    for (const webcam of [
+      { x: 0, y: 0, width: 1920, height: 1080 },
+      { x: 1700, y: 900, width: 320, height: 240 },
+      { x: 1300, y: 840, width: 320, height: 240 },
+      { x: -10, y: 840, width: 320, height: 240 },
+    ])
+      expect(webcamRefusal({ ...REGIONS, webcam }, FRAME)).not.toBeNull()
   })
 })
 
@@ -987,6 +1003,10 @@ describe("the recheck's last limits (C2423)", () => {
     expect(recheckFinds([under], 2000, panel, samples, REGIONS, OWN)).toEqual(
       []
     )
+    // Mostly inside the phone with no cover there: refused.
+    expect(
+      recheckFinds([phone], 2000, r, samples, REGIONS, OWN).map((f) => f.kind)
+    ).not.toEqual([])
     // Two covers on one stretch hide it once: a quarter, refused.
     const twice = {
       ...r,

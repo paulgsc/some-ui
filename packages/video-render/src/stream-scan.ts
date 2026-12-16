@@ -188,6 +188,39 @@ export type Regions = {
   readonly records?: ReadonlyArray<Box>
 }
 
+/**
+ * Why a setup's webcam box can't be used on a `frame` of that size, or null
+ * when it can: it must lie inside the frame, take at most `webcamMostShare`
+ * of it, and touch neither the phone nor a records region, since what it
+ * covers is never scored for changes.
+ */
+export function webcamRefusal(
+  regions: Regions,
+  frame: { readonly width: number; readonly height: number }
+): string | null {
+  const cam = regions.webcam
+  if (cam === undefined) return null
+  if (
+    cam.x < 0 ||
+    cam.y < 0 ||
+    right(cam) > frame.width ||
+    bottom(cam) > frame.height
+  )
+    return "the setup's webcam box lies outside the frame"
+  if (
+    cam.width * cam.height >
+    STREAM_POLICY.webcamMostShare * frame.width * frame.height
+  )
+    return "the setup's webcam box takes too much of the frame"
+  if (
+    [regions.phone, ...(regions.records ?? [])].some(
+      (r) => r !== undefined && overlaps(cam, r)
+    )
+  )
+    return "the setup's webcam box overlaps the phone or a records region"
+  return null
+}
+
 /** What the owner lists in their own private file, on their computer only. */
 export type PrivateTerms = {
   /** Home's hostnames, the Wi-Fi's name, other people's names: matched in any case. */

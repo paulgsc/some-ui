@@ -37,6 +37,8 @@ export const STREAM_POLICY = {
   sceneChange: { threshold: 0.002, mostPerSecond: 3 },
   /** A word OCR reads taller than this share of the frame is a picture region (a blurred phone), never legible text; only the recheck may forgive one, below glyph confidence and mostly inside the phone or under the covers (C2423). */
   tallestWordShare: 0.5,
+  /** The most of the frame a setup's webcam box may take: painted out of scene scoring, a bigger one would switch it off. */
+  webcamMostShare: 0.25,
   /** The share of a box that must lie inside another for it to count as mostly inside. */
   mostlyShare: 0.5,
   /** Below this confidence a record or doubtful word wholly under a cover is the cover's pixels read as glyphs (C2423). */

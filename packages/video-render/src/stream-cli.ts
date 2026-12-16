@@ -68,6 +68,7 @@ import {
   mostlyInside,
   redactedLines,
   redactedWords,
+  webcamRefusal,
 } from "./stream-scan"
 import {
   checkTesseract,
@@ -253,6 +254,8 @@ async function index(file: string): Promise<void> {
   await rm(join(out, "index.json"), { force: true })
   step = "probing the recording"
   const facts = await probe(file)
+  const camera = webcamRefusal(setup.regions, facts.frame)
+  if (camera !== null) return fail([camera])
   const own = { terms: setup.terms, chrome: setup.chrome }
   await inWork(raw, async (work) => {
     step = "hearing the recording"
@@ -330,7 +333,7 @@ async function index(file: string): Promise<void> {
       join(out, "index.md"),
       `# Recording ${sum.slice(0, 12)}\n\n${events.map((e) => `- ${stamp(e.atMs)} ${e.line}`).join("\n")}\n`
     )
-    say(`wrote ${join(out, "index.md")}`)
+    say("wrote index.md in the output folder")
   })
 }
 
@@ -379,6 +382,8 @@ async function cut(file: string): Promise<void> {
   await checkTesseract()
   step = "probing the recording"
   const facts = await probe(file)
+  const camera = webcamRefusal(setup.regions, facts.frame)
+  if (camera !== null) return fail([camera])
   if (toMs > facts.durationMs)
     return fail([`the recording ends at ${stamp(facts.durationMs)}`])
   step = "reading the index"
@@ -563,7 +568,7 @@ async function cut(file: string): Promise<void> {
       working.delete(landing)
     }
     await writeFile(evidenceFile, evidenceText(evidence(recheck, true)))
-    say(`cleared: ${video}`)
+    say("cleared: cut.mp4 in the output folder")
   })
 }
 

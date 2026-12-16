@@ -192,7 +192,8 @@ later step, not built yet.
 The owner's `setup.json`, beside the recording and never in the repo, names:
 
 - their layout's regions: the phone mirror, the webcam (left out of where the picture
-  changes), and where app screens show records;
+  changes, so it may take at most a quarter of the frame, `webcamMostShare`, and must keep
+  clear of the phone and the records), and where app screens show records;
 - their private terms: home's hostnames, the Wi-Fi's name, other people's names;
 - the app chrome that is never a record.
 
@@ -289,8 +290,8 @@ Two promises are held by a test, and the `describe` names carry their IDs.
 >
 >   `index.md` and `evidence.json` hold what was read and heard only with every find replaced by
 >   its kind (`redactedLines`, `redactedWords`), and name the recording by its `sha256`, never
->   its file's name. What either command prints is a refusal's own
->   words or the name of the step that failed, never a file's contents. No command writes the
+>   its file's name. What either command prints is its progress, a refusal's own words or
+>   the name of the step that failed, never a file's contents, name or path. No command writes the
 >   recording, its frames, its words, the known lines or `index.json` outside the `--raw`
 >   folder, nor anything but `index.md`, `evidence.json` and `cut.mp4` into `--out`, which
 >   may not hold the recording, the setup or the known lines; and none sends anything over a
@@ -302,6 +303,7 @@ Two promises are held by a test, and the `describe` names carry their IDs.
 >     a fetch, a remote transcriber);
 >   - loosens what the second read or hearing forgives or misses: `glyphConfidence`,
 >     `alikeShare`, `mostlyShare`, `tallestWordShare`, `secondHearing`, `sceneChange`,
+>     `webcamMostShare` (or `webcamRefusal`),
 >     `sampleEveryMs`, `minConfidence`, `digitsLeast` or `padPx` in `stream-policy.ts`, or `tall`,
 >     `mostlyInside`, `overlapArea`, `coveredShare`, `wholly`, `likeness`, `changeTimes`, `changeFilter` or
 >     `findsInFrame`;
@@ -312,8 +314,8 @@ Two promises are held by a test, and the `describe` names carry their IDs.
 >   - lets the recording's metadata or chapter marks into `cut.mp4`;
 >   - checks the second hearing by anything coarser than `unheardStretches`' windows, or counts
 >     words it heard inside a mute;
->   - prints anything but a `Refused` message or a step's name, an error's own message
->     included;
+>   - prints anything but its progress, a `Refused` message or a step's name, an error's own message
+>     included, or a file's name or path in what it prints;
 >   - writes `cut.mp4` other than by the rename after an empty recheck;
 >   - narrows or removes the second read, the second hearing, the index check, the Tesseract
 >     check or the not-cleared first evidence, or makes the second read alike to the first;
