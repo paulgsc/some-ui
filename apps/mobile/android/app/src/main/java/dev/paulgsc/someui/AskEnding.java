@@ -1,5 +1,7 @@
 package dev.paulgsc.someui;
 
+import java.util.function.BooleanSupplier;
+
 /**
  * How a permission ask that ended without Android's answer settles (CBT2,
  * #4014): "granted" when Android holds the permission by the time it ends,
@@ -28,8 +30,12 @@ final class AskEnding {
 
     private AskEnding() {}
 
-    /** Whether an ask that ended with `ending` is answered "granted" after all: when Android holds the permission. */
-    static boolean grants(Ending ending, boolean held) {
+    /**
+     * Whether an ask that ended with `ending` is answered "granted" after
+     * all: when Android holds the permission, as `held` reads it now. A
+     * reading that throws is no grant: the ask ends with its failure.
+     */
+    static boolean grants(Ending ending, BooleanSupplier held) {
         switch (ending) {
             case NO_QUESTION:
             case NO_ANSWER:
@@ -37,7 +43,11 @@ final class AskEnding {
             case CLOSED:
             case ASK_FAILED:
             case ANSWER_FAILED:
-                return held;
+                try {
+                    return held.getAsBoolean();
+                } catch (RuntimeException e) {
+                    return false;
+                }
             default:
                 throw new IllegalArgumentException("Unknown ending " + ending);
         }

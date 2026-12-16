@@ -283,14 +283,10 @@ public class PermissionsPlugin extends Plugin {
     private void fail(PluginCall call, AskEnding.Ending ending, String message, Exception cause) {
         String alias = call.getString("ask");
         String said = message + " (" + where(alias) + ")";
-        boolean held;
-        try {
-            held = MANIFEST_NAMES.containsKey(alias) && isOn(alias);
-        } catch (RuntimeException e) {
-            held = false;
-        }
-        if (AskEnding.grants(ending, held)) {
-            Log.i(NativeLogPlugin.TAG, "permission ask: " + ending + " but held, granted " + said);
+        if (AskEnding.grants(ending, () -> MANIFEST_NAMES.containsKey(alias) && isOn(alias))) {
+            // A warning, not news: the ask still ended without Android's
+            // answer, and a launch whose answer never came stays out.
+            Log.w(NativeLogPlugin.TAG, "permission ask: " + ending + " but held, granted " + said);
             answer(call, "granted");
             return;
         }
