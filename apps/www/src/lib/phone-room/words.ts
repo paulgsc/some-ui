@@ -3,7 +3,7 @@
  * test can hold every line to `CLAUDE.md`'s "State in the person's terms".
  * Sizes and counts arrive formatted.
  */
-import type { Of } from "@/lib/my-data/model"
+import type { Of, PhoneRead } from "@/lib/my-data/model"
 
 /** Kept until its own room fills, when the oldest home has makes room. */
 const CAP =
@@ -35,12 +35,13 @@ export const LEAVES: Readonly<Record<Of, string>> = {
 }
 
 /** A store not open since the app started, counted in the last row until it is. */
-export const UNCOUNTED: Readonly<Record<"studio" | "soundbite", string>> = {
-  studio:
-    "Studio's project takes home doesn't have yet are counted here until you open Studio once since the app started.",
-  soundbite:
-    "Soundbites are counted here until you open Soundbites once since the app started.",
-}
+export const UNCOUNTED: Readonly<Record<PhoneRead["unread"][number], string>> =
+  {
+    studio:
+      "Studio's project takes home doesn't have yet are counted here until you open Studio once since the app started.",
+    soundbite:
+      "Soundbites are counted here until you open Soundbites once since the app started.",
+  }
 
 export const PHONE_ROOM = {
   title: "What fills this phone",
@@ -50,7 +51,6 @@ export const PHONE_ROOM = {
    */
   lead: (limit: string): string =>
     `Android backs this app up to your Google account, up to ${limit} for one app, and past that stops backing it up without saying so. So the app keeps everything on this phone under ${limit}. This is what holds that room.`,
-  using: (used: string, limit: string): string => `Using ${used} of ${limit}`,
   /** That the parts add up to the figure, and why only nearly. */
   adds: "The parts below add up to it. The phone rounds part of this figure, so the last row is close, not exact.",
   reading: "Reading what this phone holds…",
@@ -72,7 +72,7 @@ export const PHONE_ROOM = {
   open: "See them",
   other: {
     name: "Everything else",
-    line: "Lists, notes, copies on their way home, and Studio's project takes home has, which leave as you chose in Studio. The phone rounds this part.",
+    line: "Lists, notes and copies on their way home, and recordings My data doesn't list: takes not sent yet (a week's, an interview's, a new idea's), a reflection still being saved, and Studio's project takes home has, which leave as you chose in Studio.",
   },
   /** My data's way to this page. */
   row: "What fills this phone",

@@ -45,11 +45,13 @@ const READ: RoomSnapshot = {
     kind: "read",
     breakdown: breakdownOf(
       { databaseBytes: 2048, webViewBytes: 8192, quotaBytes: 25 * 1024 * 1024 },
-      [
-        { id: "g", of: "game", at: AT, bytes: 4096, place: "home" },
-        { id: "l", of: "lens", at: AT, bytes: 1024, place: "phone" },
-      ],
-      ["studio"]
+      {
+        notes: [
+          { id: "g", of: "game", at: AT, bytes: 4096, place: "home" },
+          { id: "l", of: "lens", at: AT, bytes: 1024, place: "phone" },
+        ],
+        unread: ["studio"],
+      }
     ),
   },
 }
@@ -74,9 +76,8 @@ it("breaks the figure down, each kind with its ways on", () => {
   )
   expect(open).toHaveBeenCalledWith("sendHome")
 
-  // Copies home has too are said, with how they leave; nothing here lets go.
+  // Copies home has too are said, with how that kind's leave.
   expect(screen.getByText(LEAVES.game)).toBeTruthy()
-  expect(screen.queryByRole("button", { name: /let go/i })).toBeNull()
   // A store not open yet is said to be in the last row.
   expect(screen.getByText(UNCOUNTED.studio)).toBeTruthy()
 })

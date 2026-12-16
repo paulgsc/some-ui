@@ -20,14 +20,8 @@ import { hasAudience } from "@/lib/build-profile"
 import type { JobsState } from "@/lib/jobs/model"
 import type { Of } from "@/lib/my-data/model"
 
-import type { LimitWords } from "./words"
-import {
-  HOME_LIMITS,
-  LIMITS_WORDS,
-  NO_PAGE,
-  PHONE_LIMITS,
-  STATUS_LIMITS,
-} from "./words"
+import type { LimitWords, NO_PAGE } from "./words"
+import { HOME_LIMITS, LIMITS_WORDS, PHONE_LIMITS, STATUS_LIMITS } from "./words"
 
 /** The Settings concerns that show limits (`lib/front-desk`'s ids). */
 export type LimitConcern = "phone" | "home" | "status"
@@ -46,7 +40,7 @@ export type LimitCount = {
 /**
  * A page with no part to fill in its path: what a row can open as it stands.
  */
-type Page = Exclude<keyof FileRoutesByTo, `${string}$${string}`>
+export type Page = Exclude<keyof FileRoutesByTo, `${string}$${string}`>
 
 /**
  * Where a row opens (#3976, the open edge of #3981): the page that shows
@@ -56,7 +50,7 @@ type Page = Exclude<keyof FileRoutesByTo, `${string}$${string}`>
 export type LimitOpens =
   | { readonly kind: "page"; readonly to: Page }
   | { readonly kind: "recordings"; readonly of: Of }
-  | { readonly kind: "none"; readonly why: string }
+  | { readonly kind: "none"; readonly why: keyof typeof NO_PAGE }
 
 export type LimitRow = {
   readonly id: string
@@ -105,13 +99,16 @@ async function jobsKept(): Promise<JobsState | null> {
   return opened.kind === "kept" ? opened.state : null
 }
 
-const none = (why: string): LimitOpens => ({ kind: "none", why })
+const none = (why: keyof typeof NO_PAGE): LimitOpens => ({
+  kind: "none",
+  why,
+})
 /** The phone's pages, in a build that has them (A3); elsewhere, none. */
 const PAGES = hasAudience("apk")
 const page = (to: Page): LimitOpens =>
-  PAGES ? { kind: "page", to } : none(NO_PAGE.notHere)
+  PAGES ? { kind: "page", to } : none("notHere")
 const recordings = (of: Of): LimitOpens =>
-  PAGES ? { kind: "recordings", of } : none(NO_PAGE.notHere)
+  PAGES ? { kind: "recordings", of } : none("notHere")
 
 const WWW = "apps/www/src/lib"
 const TOPIK = "packages/ui/topik/src/lib/topik"
@@ -283,7 +280,7 @@ export const LIMIT_ROWS: ReadonlyArray<LimitRow> = [
     concern: "phone",
     words: PHONE_LIMITS.lensRecord,
     unit: "count",
-    opens: none(NO_PAGE.lensRecord),
+    opens: none("lensRecord"),
     sources: [`${TOPIK}/adapter/lens-record-store/index.ts#LENS_RECORD_MAX`],
     read: async () => (await topik()).lensRecord,
   },
@@ -412,7 +409,7 @@ export const LIMIT_ROWS: ReadonlyArray<LimitRow> = [
     concern: "phone",
     words: PHONE_LIMITS.practiceDays,
     unit: "count",
-    opens: none(NO_PAGE.practiceDays),
+    opens: none("practiceDays"),
     sources: [`${TOPIK}/read-aloud/records/index.ts#RECORD_DAYS`],
     read: async () => (await topik()).practiceDays,
   },
@@ -421,7 +418,7 @@ export const LIMIT_ROWS: ReadonlyArray<LimitRow> = [
     concern: "phone",
     words: PHONE_LIMITS.lastDrama,
     unit: "days",
-    opens: none(NO_PAGE.lastDrama),
+    opens: none("lastDrama"),
     sources: [`${TOPIK}/adapter/last-drama-store/index.ts#LAST_DRAMA_TTL_MS`],
     read: async (): Promise<LimitCount> => {
       const { ageMs, keptMs } = (await topik()).lastDrama
@@ -436,7 +433,7 @@ export const LIMIT_ROWS: ReadonlyArray<LimitRow> = [
     concern: "phone",
     words: PHONE_LIMITS.shelfKorean,
     unit: "count",
-    opens: none(NO_PAGE.shelfKorean),
+    opens: none("shelfKorean"),
     sources: [`${WWW}/device-backend/handlers/shelf/index.ts#SHELF_CAP`],
     read: () => shelfCount("topik"),
   },

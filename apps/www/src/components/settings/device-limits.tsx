@@ -8,15 +8,15 @@
 import type { JSX } from "react"
 import { useEffect, useSyncExternalStore } from "react"
 import { assertNever } from "@some-ui/core-utils"
-import type { RoomPage } from "@some-ui/shared"
 import { RoomPageLink } from "@some-ui/shared"
 import { Link } from "@tanstack/react-router"
 
 import { hasAudience } from "@/lib/build-profile"
-import type { LimitConcern, LimitReading, LimitRow } from "@/lib/limits"
+import type { LimitConcern, LimitReading, LimitRow, Page } from "@/lib/limits"
 import { limits, rowsOf, standingOf } from "@/lib/limits"
-import { LIMITS_WORDS, WHAT_HAPPENS } from "@/lib/limits/words"
+import { LIMITS_WORDS, NO_PAGE, WHAT_HAPPENS } from "@/lib/limits/words"
 import { screenRefreshers } from "@/lib/pull-refresh/refreshers"
+import { ROOM_PAGE_ROUTES } from "@/lib/room-pages"
 import { SettingsBlock } from "@/components/settings/settings-page"
 
 const standing = (row: LimitRow, reading: LimitReading | undefined): string => {
@@ -42,9 +42,14 @@ const atLimit = (row: LimitRow, reading: LimitReading | undefined): boolean => {
   return row.unit === "bytes" ? kept >= limit * NEAR_BYTES : kept >= limit
 }
 
-/** The page each concern's limits are on: a key to it would open this page. */
-const PAGE_OF: Readonly<Partial<Record<LimitConcern, RoomPage>>> = {
-  home: "sendHome",
+/**
+ * The page each concern's limits are drawn on: a row or a key that would
+ * open it opens nothing more.
+ */
+const CONCERN_PAGE: Readonly<Record<LimitConcern, Page>> = {
+  phone: "/settings/phone",
+  home: "/settings/home",
+  status: "/settings/status",
 }
 
 /**
@@ -64,12 +69,17 @@ const KeyAtLimit = ({
   if (
     key.kind === "none" &&
     row.opens.kind === "none" &&
-    key.why === row.opens.why
+    key.why === NO_PAGE[row.opens.why]
   ) {
     return null
   }
   // Its key is this page (Send now is right here): nothing more to open.
-  if (key.kind === "open" && PAGE_OF[row.concern] === key.page) return null
+  if (
+    key.kind === "open" &&
+    ROOM_PAGE_ROUTES[key.page] === CONCERN_PAGE[row.concern]
+  ) {
+    return null
+  }
   return key.kind === "open" ? (
     <RoomPageLink page={key.page} className="text-sm" />
   ) : (
@@ -78,13 +88,6 @@ const KeyAtLimit = ({
 }
 
 const LINK = "text-sm font-medium underline underline-offset-2"
-
-/** The page each concern's limits are drawn on. */
-const CONCERN_PAGE: Readonly<Record<LimitConcern, string>> = {
-  phone: "/settings/phone",
-  home: "/settings/home",
-  status: "/settings/status",
-}
 
 /**
  * A row's name, opening what it counts (#3976, the open edge of #3981): its
@@ -156,7 +159,9 @@ export const DeviceLimits = ({
             <p className="text-sm">{standing(row, snapshot[row.id])}</p>
             <p className="text-muted-foreground text-xs">{row.words.then}</p>
             {row.opens.kind === "none" ? (
-              <p className="text-muted-foreground text-xs">{row.opens.why}</p>
+              <p className="text-muted-foreground text-xs">
+                {NO_PAGE[row.opens.why]}
+              </p>
             ) : null}
             <KeyAtLimit row={row} reading={snapshot[row.id]} />
           </li>

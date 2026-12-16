@@ -17,6 +17,7 @@ import { Reading, RoomPageLink } from "@some-ui/shared"
 import { Link } from "@tanstack/react-router"
 
 import { hasAudience } from "@/lib/build-profile"
+import { using } from "@/lib/limits/words"
 import { KIND_NAMES } from "@/lib/my-data/words"
 import type { Breakdown, KindRoom, PhoneRoom } from "@/lib/phone-room"
 import { phoneRoom } from "@/lib/phone-room"
@@ -44,10 +45,7 @@ const Head = ({
 
 const KindRow = ({ kind }: { kind: KindRoom }): JSX.Element => (
   <li className={ROW}>
-    <Head
-      name={KIND_NAMES[kind.of]}
-      bytes={kind.homeToo.bytes + kind.onlyHere.bytes + kind.notKnown.bytes}
-    />
+    <Head name={KIND_NAMES[kind.of]} bytes={kind.bytes} />
     {kind.onlyHere.count > 0 && (
       <p className="text-muted-foreground text-xs">
         {W.onlyHere(kind.onlyHere.count, formatSize(kind.onlyHere.bytes))}
@@ -88,7 +86,7 @@ const Table = ({ breakdown }: { breakdown: Breakdown }): JSX.Element => (
       {W.lead(formatSize(breakdown.quotaBytes))}
     </p>
     <p className="text-lg font-semibold">
-      {W.using(formatSize(breakdown.total), formatSize(breakdown.quotaBytes))}
+      {using(formatSize(breakdown.total), formatSize(breakdown.quotaBytes))}
     </p>
     <p className="text-muted-foreground text-xs">{W.adds}</p>
     <ul className="bg-card divide-y rounded-xl border">
@@ -129,7 +127,7 @@ export const DevicePhoneRoom = ({
     return screenRefreshers.register({ what: W.pull, checkAgain: room.check })
   }, [room])
   return (
-    <div className="max-w-xl space-y-4">
+    <>
       <MyDataHeading title={W.title} />
       {reading.kind === "reading" ? (
         <Reading>{W.reading}</Reading>
@@ -138,6 +136,6 @@ export const DevicePhoneRoom = ({
       ) : (
         <Table breakdown={reading.breakdown} />
       )}
-    </div>
+    </>
   )
 }

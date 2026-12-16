@@ -73,7 +73,8 @@ export const WHAT_HAPPENS: Readonly<Record<AtLimit, string>> = {
 
 const kept = (count: string, limit: string): string =>
   `${count} of ${limit} kept`
-const using = (count: string, limit: string): string =>
+/** Where a size stands: what is used of its limit. */
+export const using = (count: string, limit: string): string =>
   `Using ${count} of ${limit}`
 
 /** What a recording kept until home has it does at its limit. */

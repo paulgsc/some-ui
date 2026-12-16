@@ -5,7 +5,7 @@ import { DevicePhoneRoom } from "@/components/settings/device-phone-room"
 
 /**
  * My data's What fills this phone (#3976): "Everything on this phone" as a
- * table of what holds it, each row with its way to send, let go or delete.
+ * table of what holds it, each kind opening its own page.
  */
 const PhoneRoomPage = (): JSX.Element => (
   <div className="max-w-xl space-y-4">

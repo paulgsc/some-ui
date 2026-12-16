@@ -35,11 +35,8 @@ vi.mock(
 
 vi.mock("@/lib/limits", async (actual): Promise<typeof LimitsModule> => {
   const real = await actual<typeof LimitsModule>()
-  const {
-    PHONE_LIMITS: words,
-    HOME_LIMITS: homeWords,
-    NO_PAGE: noPage,
-  } = await import("@/lib/limits/words")
+  const { PHONE_LIMITS: words, HOME_LIMITS: homeWords } =
+    await import("@/lib/limits/words")
   const rows: ReadonlyArray<LimitRow> = [
     {
       id: "wordSets",
@@ -53,7 +50,7 @@ vi.mock("@/lib/limits", async (actual): Promise<typeof LimitsModule> => {
     {
       id: "stops",
       concern: "phone",
-      opens: { kind: "none", why: "No page lists these." },
+      opens: { kind: "none", why: "practiceDays" },
       words: words.stops,
       unit: "count",
       sources: [],
@@ -89,7 +86,7 @@ vi.mock("@/lib/limits", async (actual): Promise<typeof LimitsModule> => {
     {
       id: "shelfKorean",
       concern: "phone",
-      opens: { kind: "none", why: noPage.shelfKorean },
+      opens: { kind: "none", why: "shelfKorean" },
       words: words.shelfKorean,
       unit: "count",
       sources: [],
@@ -136,7 +133,7 @@ it("opens what each row counts, or says why it opens nothing (#3976)", async () 
   expect(to(PHONE_LIMITS.wordSets.what)).toBe("/settings/data/word-sets")
   expect(to(PHONE_LIMITS.lensTakes.what)).toBe("/settings/data/$kind")
   expect(to(PHONE_LIMITS.stops.what)).toBeUndefined()
-  expect(screen.getByText("No page lists these.")).toBeTruthy()
+  expect(screen.getByText(NO_PAGE.practiceDays)).toBeTruthy()
   // A row on the page it would open doesn't link to itself.
   expect(to(HOME_LIMITS.voiceWaiting.what)).toBeUndefined()
   // A row with no page says why once, even at its limit with the same why.

@@ -157,6 +157,12 @@ export async function deletableStudioTakes(): Promise<ReadonlySet<string>> {
   )
 }
 
+/**
+ * Calls `listener` once the pairing record has been read (#3152): My data's
+ * wait, for a page that reads `readPhone` too (`lib/phone-room`).
+ */
+export const placesKnown = whenPlacesKnown
+
 let myData: MyData | null = null
 
 /** Made on first use, so importing this module reads nothing. */

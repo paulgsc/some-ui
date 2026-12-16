@@ -10,34 +10,43 @@
  * - **the database**: sessions, curriculum and the other records the app's
  *   own store keeps, measured exactly;
  * - **each kind of recording**, from My data's read of this phone's copies
- *   (`PhoneNote`), split into what home has too, what is only here, and what
- *   this phone can't place yet (the pairing record still being read);
- * - **everything else in the WebView**: the rest of what the browser counts
- *   (lists, notes, copies on their way home), what is left of its estimate
- *   once the recordings are taken out, never below nothing.
+ *   (`PhoneRead`), split by where each is kept (`PART_OF`);
+ * - **everything else in the WebView**: the rest of what the browser counts,
+ *   what is left of its estimate once the recordings are taken out, never
+ *   below nothing.
  *
- * Nothing here sends, lets go or deletes: each row names its way to do so
- * (its edges, #3981), and the page holds them.
+ * Nothing here sends, lets go or deletes: each row names its way on (its
+ * edges, #3981), and the page holds them.
  */
-import type { Of, PhoneNote } from "@/lib/my-data/model"
+import type { TakePlace } from "@some-ui/voice-capture"
+
+import type { StorageUse } from "@/lib/device-backend/storage"
+import type { Of, PhoneNote, PhoneRead } from "@/lib/my-data/model"
 import { KINDS } from "@/lib/my-data/model"
 
-/** The parts the figure is made of, as `device-backend/storage` reads them. */
-export type RoomParts = {
-  readonly databaseBytes: number
-  readonly webViewBytes: number
-  readonly quotaBytes: number
+/** A share of a kind's copies: their bytes, and how many. */
+type Part = { readonly bytes: number; readonly count: number }
+
+/** The parts a kind's copies split into, by where each is kept. */
+type PartName = "homeToo" | "onlyHere" | "notKnown"
+
+/**
+ * Where each place puts a copy: home has it too; only on this phone (here,
+ * or on its way home); or not placed yet, while the pairing record is read.
+ * Exhaustive, so a new place is placed here before it compiles.
+ */
+const PART_OF: Readonly<Record<TakePlace, PartName>> = {
+  home: "homeToo",
+  phone: "onlyHere",
+  going: "onlyHere",
+  unknown: "notKnown",
 }
 
 /** One kind of recording on this phone. */
-export type KindRoom = {
+export type KindRoom = Readonly<Record<PartName, Part>> & {
   readonly of: Of
-  /** Bytes of copies home holds too, and how many. */
-  readonly homeToo: { readonly bytes: number; readonly count: number }
-  /** Bytes only on this phone (not on home yet), and how many. */
-  readonly onlyHere: { readonly bytes: number; readonly count: number }
-  /** Bytes whose place this phone doesn't know yet, and how many. */
-  readonly notKnown: { readonly bytes: number; readonly count: number }
+  /** Its parts together. */
+  readonly bytes: number
 }
 
 export type Breakdown = {
@@ -49,46 +58,38 @@ export type Breakdown = {
   readonly kinds: ReadonlyArray<KindRoom>
   /** The rest of the WebView's estimate, past what the recordings hold. */
   readonly otherBytes: number
-  /** Stores not open yet, whose recordings are in `otherBytes` (My data's `unread`). */
-  readonly uncounted: ReadonlyArray<"studio" | "soundbite">
+  /** Stores not open yet, whose recordings are in `otherBytes`. */
+  readonly uncounted: PhoneRead["unread"]
 }
 
 const sumOf = (notes: ReadonlyArray<PhoneNote>): number =>
   notes.reduce((sum, note) => sum + note.bytes, 0)
 
-/** `parts` broken down by `notes`, My data's read of this phone's copies. */
-export function breakdownOf(
-  parts: RoomParts,
-  notes: ReadonlyArray<PhoneNote>,
-  uncounted: ReadonlyArray<"studio" | "soundbite"> = []
-): Breakdown {
+/** `use` broken down by `phone`, My data's read of this phone's copies. */
+export function breakdownOf(use: StorageUse, phone: PhoneRead): Breakdown {
   const found = KINDS.flatMap((of): ReadonlyArray<KindRoom> => {
-    const mine = notes.filter((note) => note.of === of)
+    const mine = phone.notes.filter((note) => note.of === of)
     if (mine.length === 0) return []
-    const part = (
-      keep: (place: PhoneNote["place"]) => boolean
-    ): KindRoom["homeToo"] => {
-      const these = mine.filter((note) => keep(note.place))
+    const part = (name: PartName): Part => {
+      const these = mine.filter((note) => PART_OF[note.place] === name)
       return { bytes: sumOf(these), count: these.length }
     }
     return [
       {
         of,
-        homeToo: part((place) => place === "home"),
-        onlyHere: part((place) => place !== "home" && place !== "unknown"),
-        notKnown: part((place) => place === "unknown"),
+        homeToo: part("homeToo"),
+        onlyHere: part("onlyHere"),
+        notKnown: part("notKnown"),
+        bytes: sumOf(mine),
       },
     ]
   })
-  const size = (kind: KindRoom): number =>
-    kind.homeToo.bytes + kind.onlyHere.bytes + kind.notKnown.bytes
-  const kinds = [...found].sort((a, b) => size(b) - size(a))
   return {
-    total: parts.databaseBytes + parts.webViewBytes,
-    quotaBytes: parts.quotaBytes,
-    databaseBytes: parts.databaseBytes,
-    kinds,
-    otherBytes: Math.max(0, parts.webViewBytes - sumOf(notes)),
-    uncounted,
+    total: use.databaseBytes + use.webViewBytes,
+    quotaBytes: use.quotaBytes,
+    databaseBytes: use.databaseBytes,
+    kinds: [...found].sort((a, b) => b.bytes - a.bytes),
+    otherBytes: Math.max(0, use.webViewBytes - sumOf(phone.notes)),
+    uncounted: phone.unread,
   }
 }

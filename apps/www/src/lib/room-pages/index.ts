@@ -17,8 +17,8 @@ export const ROOM_PAGE_ROUTES: Readonly<
   Record<RoomPage, keyof FileRoutesByTo>
 > = {
   wordSets: "/settings/data/word-sets",
-  // What fills this phone (#3976): its room, by what holds it, each row
-  // with its way to send, let go or delete.
+  // What fills this phone (#3976): its room, by what holds it, each kind
+  // opening its page in My data, where its recordings can be deleted.
   phoneStorage: "/settings/data/phone",
   sendHome: "/settings/home",
   reflections: "/sessions",

@@ -1,9 +1,11 @@
 /**
  * What fills this phone, on the phone (#3976): `./runtime` over the phone's
- * room (`device-backend/storage`) and My data's read of its recordings
- * (`readPhone`). Phone-only, like My data.
+ * room as the app's storage view reads it (`device-backend/storage-view`)
+ * and My data's read of its recordings, read again once their places are
+ * known. Phone-only, like My data.
  */
-import { readPhone } from "@/lib/my-data"
+import { deviceStorage } from "@/lib/device-backend/storage-view"
+import { placesKnown, readPhone } from "@/lib/my-data"
 
 import type { PhoneRoom } from "./runtime"
 import { createPhoneRoom } from "./runtime"
@@ -16,15 +18,14 @@ let room: PhoneRoom | null = null
 /** Made on first use, so importing this module reads nothing. */
 export function phoneRoom(): PhoneRoom {
   room ??= createPhoneRoom({
-    parts: async () => {
-      const [{ deviceBackend }, { storageUse }] = await Promise.all([
-        import("@/lib/device-backend/boot"),
-        import("@/lib/device-backend/storage"),
-      ])
-      const { context } = await deviceBackend()
-      return storageUse(context.db, context.budget)
+    use: async () => {
+      await deviceStorage.check()
+      const view = deviceStorage.getSnapshot()
+      if (view === null) throw new Error("this phone's room isn't read")
+      return view.use
     },
-    notes: readPhone,
+    phone: readPhone,
+    placesKnown,
   })
   return room
 }
