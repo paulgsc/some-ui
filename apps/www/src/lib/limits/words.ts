@@ -5,6 +5,9 @@
  * `CLAUDE.md`'s "State in the person's terms"; `./index` pairs each row with
  * the store it counts and the bound in code it shows.
  */
+import type { RoomPage, WayOut } from "@some-ui/shared"
+
+import { CLOCK_FULL } from "@/lib/clock/words"
 
 /**
  * What happens when one more comes at the limit: it isn't kept; the oldest
@@ -18,17 +21,44 @@ export type AtLimit =
   | "waits"
   | "forgotten"
 
-export type LimitWords = {
+/**
+ * What happens at a limit where something can be turned away: it is
+ * refused, makes room only with what home holds, or waits.
+ */
+type TurnsAway = Extract<AtLimit, "refused" | "makes-room" | "waits">
+
+/**
+ * The key a limit that can turn something away carries (KEY1, #3977): the
+ * page where room is made, or why nothing makes it.
+ */
+export type LimitKey = Extract<WayOut, { readonly kind: "open" | "none" }>
+
+type LimitLines = {
   /** What is kept, as the person knows it. */
   readonly what: string
   /** Where it stands: the count kept now, and the limit, each already formatted. */
   readonly standing: (kept: string, limit: string) => string
   /** Where it stands when nothing is kept, for a limit with no count of its own. */
   readonly nothing?: (limit: string) => string
-  readonly atLimit: AtLimit
   /** What happens at the limit, said in full. */
   readonly then: string
 }
+
+/**
+ * A limit's words. One that can turn something away carries its `key`, so a
+ * new one doesn't compile without the step that makes room (KEY1).
+ */
+export type LimitWords = LimitLines &
+  (
+    | { readonly atLimit: TurnsAway; readonly key: LimitKey }
+    | {
+        readonly atLimit: Exclude<AtLimit, TurnsAway>
+        readonly key?: never
+      }
+  )
+
+const page = (to: RoomPage): LimitKey => ({ kind: "open", page: to })
+const SEND_HOME = page("sendHome")
 
 /** The short label beside each limit, by what happens at it. */
 export const WHAT_HAPPENS: Readonly<Record<AtLimit, string>> = {
@@ -54,6 +84,7 @@ export const PHONE_LIMITS = {
     what: "Everything on this phone",
     standing: using,
     atLimit: "refused",
+    key: page("phoneStorage"),
     then: "A save past it isn't kept, and the app offers to move the oldest finished session off this phone. A paired phone sends it home first.",
   },
   reflections: {
@@ -61,18 +92,21 @@ export const PHONE_LIMITS = {
     standing: (count, limit) =>
       `${count} kept. Your newest ${limit} always stay`,
     atLimit: "makes-room",
+    key: page("reflections"),
     then: "Your newest are always kept, and an older one stays until home has it. A new one is never turned away for lack of room.",
   },
   clock: {
     what: "What you told Clock, and its plans",
     standing: kept,
     atLimit: "refused",
+    key: CLOCK_FULL.wayOut,
     then: "Past it, a new entry isn't kept, and nothing already kept goes. A paired phone sends each one home, which keeps it for good.",
   },
   reflectionVoice: {
     what: "Room for voice reflections",
     standing: using,
     atLimit: "refused",
+    key: page("reflections"),
     then: "A voice reflection past it isn't kept.",
   },
   sharedMarks: {
@@ -85,85 +119,99 @@ export const PHONE_LIMITS = {
     what: "Scene notes said aloud",
     standing: kept,
     atLimit: "makes-room",
+    key: SEND_HOME,
     then: "A new note replaces the oldest that home already has and the next scene no longer holds. While there is none, the new one isn't kept, and the screen you record on says so. The next scene holds up to five.",
   },
   lensTakes: {
     what: "Grammar lens takes",
     standing: kept,
     atLimit: "makes-room",
+    key: SEND_HOME,
     then: MAKES_ROOM,
   },
   hunchTakes: {
     what: "Things you said to the shop",
     standing: kept,
     atLimit: "makes-room",
+    key: SEND_HOME,
     then: MAKES_ROOM,
   },
   dayTakes: {
     what: "Days you said for Clock",
     standing: kept,
     atLimit: "makes-room",
+    key: SEND_HOME,
     then: MAKES_ROOM,
   },
   lensRecord: {
     what: "Grammar lens answers, line by line",
     standing: kept,
     atLimit: "makes-room",
+    key: SEND_HOME,
     then: "A new answer replaces the oldest that home already has. While home has none of them, the new one isn't kept.",
   },
   leetypeTakes: {
     what: "LeetType spoken answers",
     standing: kept,
     atLimit: "makes-room",
+    key: SEND_HOME,
     then: MAKES_ROOM,
   },
   leetypeNotes: {
     what: "What each LeetType answer answered",
     standing: kept,
     atLimit: "makes-room",
+    key: SEND_HOME,
     then: "A new note replaces the oldest that home already has. While home has none of them, the new one isn't kept.",
   },
   ideaTakes: {
     what: "Answers to questions about an idea",
     standing: kept,
     atLimit: "makes-room",
+    key: SEND_HOME,
     then: MAKES_ROOM,
   },
   ideaBundleTakes: {
     what: "A new idea's answers",
     standing: kept,
     atLimit: "makes-room",
+    key: SEND_HOME,
     then: `${MAKES_ROOM} Answers waiting to be sent stay on this phone until you send the idea.`,
   },
   ideaRedoTakes: {
     what: "An idea's answers said again",
     standing: kept,
     atLimit: "makes-room",
+    key: SEND_HOME,
     then: MAKES_ROOM,
   },
   libraryTakes: {
     what: "Takes with no scene yet",
     standing: kept,
     atLimit: "makes-room",
+    key: SEND_HOME,
     then: MAKES_ROOM,
   },
   videoNotes: {
     what: "Notes on the video you're watching",
     standing: kept,
     atLimit: "refused",
+    key: page("videoNotes"),
     then: "Another note isn't kept, and the video's screen says so. Loading another video starts over.",
   },
   videoNoteTakes: {
     what: "What you said on the video you're watching",
     standing: kept,
     atLimit: "refused",
+    key: page("videoNotes"),
     then: "Another take isn't kept, and the video's screen says so. Loading another video starts over.",
   },
   wordSets: {
     what: "Word sets for reading aloud",
     standing: kept,
     atLimit: "makes-room",
-    then: "A new one makes room by letting the oldest one home has a copy of leave this phone. Home has a copy of it, and your counts and the pace of its words stay on this phone. While home has a copy of too few, a new one isn't added.",
+    key: SEND_HOME,
+    then: "A new one makes room by letting the oldest one home has the latest copy of leave this phone. Home has a copy of it, and your counts and the pace of its words stay on this phone. While home has the latest copy of too few, a new one isn't added.",
   },
   practiceDays: {
     what: "Reading-aloud days, day by day",
@@ -183,6 +231,10 @@ export const PHONE_LIMITS = {
     what: "Korean kept to replay",
     standing: kept,
     atLimit: "refused",
+    key: {
+      kind: "none",
+      why: "No page lists it: keeping one more in a Korean lesson opens what you kept there, with Remove on each.",
+    },
     then: "Another isn't kept until you remove one. Keeping the same one again replaces it.",
   },
   stops: {
@@ -214,6 +266,7 @@ export const PHONE_LIMITS = {
     what: "Jobs voice notes",
     standing: using,
     atLimit: "refused",
+    key: SEND_HOME,
     then: "A note past it isn't kept. Each one leaves this phone once home has it, which makes room.",
   },
 } as const satisfies Readonly<Record<string, LimitWords>>
@@ -224,6 +277,7 @@ export const HOME_LIMITS = {
     what: "Voice notes on their way home",
     standing: using,
     atLimit: "waits",
+    key: SEND_HOME,
     then: "Past it, a note stays on the screen it was recorded on until there is room for it here.",
   },
 } as const satisfies Readonly<Record<string, LimitWords>>
@@ -240,6 +294,7 @@ export const STATUS_LIMITS = {
     what: "How things went, waiting to tell home",
     standing: (count, limit) => `${count} of ${limit} waiting`,
     atLimit: "refused",
+    key: SEND_HOME,
     then: "Past it, a new one isn't kept until home has some of those waiting. None waiting goes before home has it.",
   },
 } as const satisfies Readonly<Record<string, LimitWords>>

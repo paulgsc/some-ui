@@ -18,8 +18,8 @@
  *
  * A set is content, not the record (#3983, call C2415, which moves C232): the
  * phone keeps at most its cap (`CONTENT_CACHES.wordSets`), first in, first
- * out, and the oldest leaves to make room for a new one once home's Korean record holds it as it
- * is (`setsLeaving`, over core-utils' `contentRoomFor`). What the owner made
+ * out, and the oldest leaves to make room for a new one once home's Korean
+ * record holds it as it is (`setsLeaving`, over core-utils' `contentRoomFor`). What the owner made
  * of it stays: each word's pace, each sentence's tally row, the lens record
  * and the practice record are kept on the phone as they are, and home keeps
  * the set. Its words stay too (`wordsKeptAfter`), each id still its own, so

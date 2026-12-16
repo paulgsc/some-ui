@@ -39,7 +39,7 @@ import {
 import { assertNever, cn, dayOf, CONTENT_CACHES } from "@some-ui/core-utils"
 import type { PlaceOf } from "@some-ui/engagement"
 import { pageVisit, watchVisit } from "@some-ui/engagement"
-import { Button, KeepOnShelf, KeptShelf } from "@some-ui/shared"
+import { Button, KeepOnShelf, KeptShelf, toPage } from "@some-ui/shared"
 import { AskScene } from "@topik/components/topik/handheld/ask-scene"
 import { CastSheet } from "@topik/components/topik/handheld/cast-sheet"
 import { DramaLesson } from "@topik/components/topik/handheld/drama-lesson"
@@ -301,8 +301,12 @@ export const HandheldLesson = ({
     )
     if (leaving === null) {
       say({
-        tone: "problem",
-        text: SET_WORDS.noRoom(CONTENT_CACHES.wordSets.cap),
+        // The way out is home's copy: Settings › Home, pairing or Send now.
+        tone: "full",
+        refusal: toPage(
+          SET_WORDS.noRoom(CONTENT_CACHES.wordSets.cap),
+          "sendHome"
+        ),
       })
       return null
     }

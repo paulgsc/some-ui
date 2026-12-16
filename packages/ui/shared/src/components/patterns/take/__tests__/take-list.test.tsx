@@ -33,6 +33,7 @@ import {
 import { act, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { ROOM_PAGE_WORDS, toPage } from "../../../../lib/refusal"
 import { TakeList } from "../take-list"
 import { TakeRow } from "../take-row"
 
@@ -91,6 +92,7 @@ const Screen = ({
   const takes = useSyncExternalStore(store.subscribe, store.getSnapshot)
   return (
     <TakeList
+      fullPage="phoneStorage"
       pattern={pattern}
       answers={answers}
       takes={takes}
@@ -112,7 +114,13 @@ const ExtraScreen = ({
 }): JSX.Element => {
   const takes = useSyncExternalStore(store.subscribe, store.getSnapshot)
   return (
-    <TakeList pattern={pattern} answers="card-1" takes={takes} extra={mine} />
+    <TakeList
+      fullPage="phoneStorage"
+      pattern={pattern}
+      answers="card-1"
+      takes={takes}
+      extra={mine}
+    />
   )
 }
 
@@ -392,14 +400,19 @@ describe("the take button, row and list", () => {
     )
     render(
       <TakeList
+        fullPage="phoneStorage"
         pattern={pattern}
         answers="card-1"
         takes={store.getSnapshot()}
-        full="Full until home has some."
+        full={toPage("Full until home has some.", "sendHome")}
       />
     )
+    // What is full, and its key (KEY1): with no host to open pages, where it is.
     expect(screen.getByRole("status")).toHaveTextContent(
       "Full until home has some."
+    )
+    expect(screen.getByRole("status")).toHaveTextContent(
+      ROOM_PAGE_WORDS.sendHome.where
     )
     expect(screen.getByRole("button", { name: /talk|record/i })).toBeDisabled()
     expect(

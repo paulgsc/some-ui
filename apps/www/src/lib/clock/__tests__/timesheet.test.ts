@@ -42,6 +42,8 @@ function on(happened: Partial<Happened> = {}): {
     planOn: (day) => (day === MON ? kept : null),
     tunes: fold([]).tunes,
     answers: [],
+    modes: SEED_TREE,
+    unread: [],
   }
   return { world: w, view: dayView(MON, known, NOW, CLOCK_POLICY) }
 }
@@ -364,6 +366,8 @@ describe("#3935: the record and its gaps cut at the same minutes", () => {
       planOn: () => null,
       tunes: fold([]).tunes,
       answers: [],
+      modes: SEED_TREE,
+      unread: [],
     }
     const view = dayView(SAT, known, now, CLOCK_POLICY)
     const report = blocksOf(view).find((b) => b.source === "said")

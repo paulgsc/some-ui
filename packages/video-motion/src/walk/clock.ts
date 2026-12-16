@@ -10,7 +10,9 @@
  * `apps/www/tests/walk/clock-morning.ts` makes and explains.
  *
  * Its selectors are Clock's own words (`apps/www/src/lib/clock/words.ts`,
- * `offer-words.ts`): the sections Now labels and the tiles' names.
+ * `offer-words.ts`) and the modes' names as the seed has them
+ * (`mode-seed.ts`, #3965): the sections Now labels and the tiles' names.
+ * Read as source, not imported: this package doesn't depend on the app.
  */
 
 import { z } from "zod"

@@ -48,7 +48,8 @@ export function runsOf(
   world: World,
   factAt: (m: Minute) => Observed = liveFacts(world)
 ): ReadonlyArray<PastRun> {
-  const ring = world.policy.modes.ringOf(routine)
+  // Hidden steps too: one said is still in the run, never what left it.
+  const ring = world.policy.modes.stepsOf(routine)
   const today = dayOf(world.now) * DAY
   const since = today - world.policy.usual.days * DAY
   const said = world.happened.checkIns

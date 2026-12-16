@@ -1,0 +1,221 @@
+{
+  "v": 1,
+  "places": [
+    {
+      "id": "home",
+      "name": "Home",
+      "glyph": "house",
+      "hue": "orange",
+      "cycle": [
+        {
+          "id": "wake",
+          "name": "Getting up",
+          "glyph": "sunrise",
+          "hue": "yellow",
+          "routine": true,
+          "cycle": [
+            {
+              "id": "in-bed",
+              "name": "Awake in bed",
+              "glyph": "alarm",
+              "hue": "violet",
+              "kind": "other"
+            },
+            {
+              "id": "wash",
+              "name": "Washing up",
+              "glyph": "drops",
+              "hue": "teal",
+              "kind": "other"
+            },
+            {
+              "id": "dress",
+              "name": "Getting dressed",
+              "glyph": "shirt",
+              "hue": "orange",
+              "kind": "other"
+            }
+          ]
+        },
+        {
+          "id": "eat",
+          "name": "Eating",
+          "glyph": "meal",
+          "hue": "orange",
+          "kind": "other"
+        },
+        {
+          "id": "study",
+          "name": "Studying",
+          "glyph": "book",
+          "hue": "blue",
+          "cycle": [
+            {
+              "id": "topik",
+              "name": "TOPIK",
+              "glyph": "hangul",
+              "hue": "red",
+              "kind": "practice"
+            },
+            {
+              "id": "rust-rounds",
+              "name": "Rust Rounds",
+              "glyph": "code",
+              "hue": "orange",
+              "kind": "practice"
+            },
+            {
+              "id": "interview",
+              "name": "Interview prep",
+              "glyph": "talk",
+              "hue": "teal",
+              "kind": "practice"
+            }
+          ]
+        },
+        {
+          "id": "projects",
+          "name": "My projects",
+          "glyph": "repo",
+          "hue": "yellow",
+          "kind": "work"
+        },
+        {
+          "id": "leisure",
+          "name": "Leisure",
+          "glyph": "screen",
+          "hue": "violet",
+          "kind": "leisure"
+        },
+        {
+          "id": "clean",
+          "name": "Cleaning",
+          "glyph": "broom",
+          "hue": "teal",
+          "kind": "other"
+        },
+        {
+          "id": "wind-down",
+          "name": "Winding down",
+          "glyph": "sunset",
+          "hue": "green",
+          "kind": "leisure"
+        },
+        {
+          "id": "sleep",
+          "name": "Sleep",
+          "glyph": "bed",
+          "hue": "red",
+          "cycle": [
+            {
+              "id": "prepare",
+              "name": "Getting ready for bed",
+              "glyph": "moon",
+              "hue": "blue",
+              "routine": true,
+              "cycle": [
+                {
+                  "id": "teeth",
+                  "name": "Brushing teeth",
+                  "glyph": "smile",
+                  "hue": "teal",
+                  "kind": "other"
+                },
+                {
+                  "id": "bathe",
+                  "name": "Bathing",
+                  "glyph": "bath",
+                  "hue": "blue",
+                  "kind": "other"
+                },
+                {
+                  "id": "clothes",
+                  "name": "Setting out clothes",
+                  "glyph": "shirt",
+                  "hue": "orange",
+                  "kind": "other"
+                },
+                {
+                  "id": "bed",
+                  "name": "Making the bed",
+                  "glyph": "bed-made",
+                  "hue": "violet",
+                  "kind": "other"
+                }
+              ]
+            },
+            {
+              "id": "asleep",
+              "name": "Asleep",
+              "glyph": "bed",
+              "hue": "red",
+              "kind": "sleep"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "car",
+      "name": "Driving",
+      "glyph": "car",
+      "hue": "red",
+      "kind": "drive"
+    },
+    {
+      "id": "work",
+      "name": "Work",
+      "glyph": "briefcase",
+      "hue": "blue",
+      "cycle": [
+        {
+          "id": "working",
+          "name": "Working",
+          "glyph": "tools",
+          "hue": "blue",
+          "kind": "work"
+        },
+        {
+          "id": "break",
+          "name": "A break",
+          "glyph": "cup",
+          "hue": "yellow",
+          "kind": "rest"
+        }
+      ]
+    },
+    {
+      "id": "out",
+      "name": "Out",
+      "glyph": "pin",
+      "hue": "green",
+      "cycle": [
+        {
+          "id": "appointment",
+          "name": "An appointment",
+          "glyph": "calendar",
+          "hue": "teal",
+          "kind": "appointment"
+        },
+        {
+          "id": "errand",
+          "name": "An errand",
+          "glyph": "bag",
+          "hue": "green",
+          "kind": "other"
+        },
+        {
+          "id": "leisure",
+          "name": "Out for fun",
+          "glyph": "ticket",
+          "hue": "violet",
+          "kind": "leisure"
+        }
+      ]
+    }
+  ],
+  "was": {
+    "home/wake": "home/wake/in-bed",
+    "home/sleep": "home/sleep/asleep"
+  }
+}

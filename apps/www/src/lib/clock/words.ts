@@ -5,6 +5,7 @@
  * as the model's names for it.
  */
 import { assertNever, counted, timeOfDay } from "@some-ui/core-utils"
+import type { Refusal as KeyedRefusal } from "@some-ui/shared"
 
 import type { Change } from "@/lib/clock/correct"
 import type { Cost, Owed } from "@/lib/clock/cost"
@@ -80,8 +81,20 @@ const SOURCES: Readonly<Record<Source, string>> = {
 /** Why the phone didn't keep a record (`keepClockRecord`). */
 export type Refusal = "full" | "unwritable" | "too-long" | "malformed" | "taken"
 
+/**
+ * Clock full: what is said, and why no step makes room (KEY1), the one
+ * source for both Clock's notice (`ClockNotice`) and its Limits row's key.
+ */
+export const CLOCK_FULL = {
+  said: "This phone keeps no more of what you tell Clock. What you typed is still here.",
+  wayOut: {
+    kind: "none",
+    why: "Nothing Clock keeps goes to make room: each entry is kept for good.",
+  },
+} as const satisfies Readonly<KeyedRefusal>
+
 const REFUSED: Readonly<Record<Refusal, string>> = {
-  full: "This phone keeps no more of what you tell Clock. What you typed is still here.",
+  full: CLOCK_FULL.said,
   unwritable:
     "This phone couldn't save it just now. What you typed is still here: try Save again.",
   "too-long":

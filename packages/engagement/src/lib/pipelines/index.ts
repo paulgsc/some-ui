@@ -35,6 +35,10 @@ export const UNMEASURED: ReadonlyArray<Unmeasured> = [
   },
   { route: "/aph/settings", why: "What aph measures against: a setting." },
   {
+    route: "/clock-modes",
+    why: "The owner's modes, as Clock's dial shows them (#3965): a setting, not an offer.",
+  },
+  {
     route: "/home-switches",
     why: "What home does while it runs (Rust Rounds recording): a switch, not an offer.",
   },

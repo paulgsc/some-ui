@@ -107,6 +107,7 @@ export const TakePatternFixture = (): JSX.Element => {
       }}
     >
       <TakeList
+        fullPage="phoneStorage"
         pattern={one}
         answers="card"
         takes={takes}
@@ -117,6 +118,7 @@ export const TakePatternFixture = (): JSX.Element => {
         }
       />
       <TakeList
+        fullPage="phoneStorage"
         pattern={many}
         answers="line"
         takes={takes}

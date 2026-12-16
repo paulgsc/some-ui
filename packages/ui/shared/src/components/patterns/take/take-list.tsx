@@ -23,6 +23,7 @@ export type TakeListProps = {
   | "words"
   | "extra"
   | "full"
+  | "fullPage"
   | "size"
   | "className"
   | "onDelete"

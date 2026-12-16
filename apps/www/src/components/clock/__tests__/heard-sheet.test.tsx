@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { DayHearing } from "@/lib/clock/day-hearing"
 import type { Offer } from "@/lib/clock/heard-day"
 import { DAY } from "@/lib/clock/types"
-import { CLOCK_WORDS } from "@/lib/clock/words"
+import { CLOCK_FULL, CLOCK_WORDS } from "@/lib/clock/words"
 import { HeardSheet } from "@/components/clock/heard-sheet"
 
 const keeping: {
@@ -158,8 +158,9 @@ describe("CLK9: home's rows, offered back", () => {
     save()
     expect(saved).not.toHaveBeenCalled()
     expect(keeping.marked).toEqual([])
+    // Clock full, with why nothing makes room (KEY1).
     expect(screen.getByRole("alert").textContent).toBe(
-      CLOCK_WORDS.notKept("full")
+      `${CLOCK_WORDS.notKept("full")}${CLOCK_FULL.wayOut.why}`
     )
     expect(tick(1).checked).toBe(true)
   })

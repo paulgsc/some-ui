@@ -10,7 +10,7 @@
 import type { JSX, SyntheticEvent } from "react"
 import { useEffect, useState, useSyncExternalStore } from "react"
 import { assertNever, cn } from "@some-ui/core-utils"
-import { Button, Input, Notice } from "@some-ui/shared"
+import { Button, Input, Notice, RoomPageLink } from "@some-ui/shared"
 import { TAKE_ENDING_WORDS, takeEndingSaid } from "@some-ui/voice-capture"
 import { PHRASES, type PhraseId } from "@topik/lib/topik/phrases/shelf"
 import type { ShopState } from "@topik/lib/topik/shop"
@@ -88,7 +88,11 @@ const SayIt = ({
   const [since] = useState(() => takes.pattern.getSnapshot().ended?.seq ?? 0)
   const recording = pattern.take.kind === "recording"
   if (full && !recording)
-    return <p className="text-muted-foreground mx-1 text-sm">{W.full}</p>
+    return (
+      <p className="text-muted-foreground mx-1 text-sm">
+        {W.full} <RoomPageLink page="sendHome" />
+      </p>
+    )
   // Why the last take this visit wasn't the hunch, in the kit's own words;
   // a take kept is the hunch, so it says nothing.
   const { ended } = pattern

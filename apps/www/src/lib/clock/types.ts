@@ -29,16 +29,19 @@ export const dayOf = (m: Minute): Day => Math.floor(m / DAY)
 export const weekday = (day: Day): number => ((day % 7) + 7) % 7
 
 /** What the owner can say they were doing: a closed set of buckets, with free text only in a note. */
-export type Kind =
-  | "sleep"
-  | "work"
-  | "drive"
-  | "leisure"
-  | "rest"
-  | "appointment"
-  | "practice"
-  | "other"
-  | "unknown"
+export const KINDS = [
+  "sleep",
+  "work",
+  "drive",
+  "leisure",
+  "rest",
+  "appointment",
+  "practice",
+  "other",
+  "unknown",
+] as const
+
+export type Kind = (typeof KINDS)[number]
 
 /** The practice Clock plans. */
 /** Every practice Clock plans, in the order it names them. */
