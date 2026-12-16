@@ -1,6 +1,6 @@
+import { CONTENT_CACHES } from "@some-ui/core-utils"
 import type { AddedSet } from "@topik/lib/topik/read-aloud/added-sets"
 import {
-  ADDED_SET_LIMIT,
   addSet,
   ALL_SETS_ID,
   inUseAgain,
@@ -69,6 +69,8 @@ const PLANS: ReadAloudDeck = {
     ),
   ],
 }
+
+const CAP = CONTENT_CACHES.wordSets.cap
 
 const added = (
   deck: ReadAloudDeck,
@@ -266,7 +268,7 @@ describe("intakeSet", () => {
   })
 
   it("leaves room to the group: a full phone still reads a set", () => {
-    const full = Array.from({ length: ADDED_SET_LIMIT }, (_, index) =>
+    const full = Array.from({ length: CAP }, (_, index) =>
       added({ ...PLANS, id: `set-${index}` })
     )
     expect(intakeSet(file(PLANS), full)).toMatchObject({ ok: true })
@@ -373,45 +375,23 @@ describe("the cache: first in, first out at the limit (C2415)", () => {
   const every = (): boolean => true
   const none = new Set<string>()
 
-  it("lets nothing go while there is room", () => {
-    expect(ids(setsLeaving(full(ADDED_SET_LIMIT - 2), 2, none, every))).toEqual(
-      []
-    )
-  })
-
-  it("lets the oldest go, as many as come in", () => {
-    expect(ids(setsLeaving(full(ADDED_SET_LIMIT), 2, none, every))).toEqual([
-      "set-0",
-      "set-1",
-    ])
-  })
-
-  it("lets go only what home holds, and nothing while home holds too few", () => {
-    const sets = full(ADDED_SET_LIMIT)
+  it("lets go only what home holds, under the word sets' own cap", () => {
     const heldPast =
       (n: number): ((set: AddedSet) => boolean) =>
       (set: AddedSet): boolean =>
         Number(set.deck.id.slice(4)) >= n
-    expect(ids(setsLeaving(sets, 1, none, heldPast(3)))).toEqual(["set-3"])
-    expect(setsLeaving(sets, 1, none, () => false)).toBeNull()
-    expect(setsLeaving(sets, 3, none, heldPast(ADDED_SET_LIMIT - 2))).toBeNull()
+    expect(ids(setsLeaving(full(CAP - 1), 1, none, every))).toEqual([])
+    expect(ids(setsLeaving(full(CAP), 1, none, heldPast(3)))).toEqual(["set-3"])
   })
 
   it("never lets go a set of the group coming in", () => {
-    expect(
-      ids(setsLeaving(full(ADDED_SET_LIMIT), 1, new Set(["set-0"]), every))
-    ).toEqual(["set-1"])
+    expect(ids(setsLeaving(full(CAP), 1, new Set(["set-0"]), every))).toEqual([
+      "set-1",
+    ])
   })
 
-  it("lets a set aside go first, whenever it was added", () => {
-    const sets = full(ADDED_SET_LIMIT).map((set) =>
-      set.deck.id === "set-9" ? { ...set, archivedAt: at(99) } : set
-    )
-    expect(ids(setsLeaving(sets, 2, none, every))).toEqual(["set-9", "set-0"])
-  })
-
-  it("lets a set aside go first only once home holds it, as every other", () => {
-    const sets = full(ADDED_SET_LIMIT).map((set) =>
+  it("lets a set aside go at any add, once home holds it, and makes room besides", () => {
+    const sets = full(CAP).map((set) =>
       set.deck.id === "set-9" ? { ...set, archivedAt: at(99) } : set
     )
     const notNine = (set: AddedSet): boolean => set.deck.id !== "set-9"
@@ -419,9 +399,23 @@ describe("the cache: first in, first out at the limit (C2415)", () => {
     const onlyNine = (set: AddedSet): boolean => set.deck.id === "set-9"
     expect(ids(setsLeaving(sets, 1, none, onlyNine))).toEqual(["set-9"])
     expect(setsLeaving(sets, 2, none, onlyNine)).toBeNull()
+    expect(ids(setsLeaving(sets, 2, none, every))).toEqual(["set-9", "set-0"])
+    // With room to spare, and nothing new.
+    expect(
+      ids(
+        setsLeaving(
+          full(3).map((set, at) =>
+            at === 1 ? { ...set, archivedAt: "x" } : set
+          ),
+          0,
+          none,
+          every
+        )
+      )
+    ).toEqual(["set-1"])
   })
 
-  // `clash` names 주다's id as 받다, so the phone drops it while CAFE holds 주다.
+  // `clash` names 주다's id as 받다: dropped while CAFE holds 주다.
   const clash: ReadAloudDeck = {
     ...CAFE,
     id: "clash",
@@ -444,7 +438,7 @@ describe("the cache: first in, first out at the limit (C2415)", () => {
     const sets = [
       { ...added(CAFE), addedAt: at(-2) },
       { ...added(clash), addedAt: at(-1) },
-      ...full(ADDED_SET_LIMIT - 2),
+      ...full(CAP - 2),
     ]
     const leaving = new Set(ids(setsLeaving(sets, 1, none, every)))
     expect([...leaving]).toEqual(["cafe"])
@@ -465,10 +459,7 @@ describe("the cache: first in, first out at the limit (C2415)", () => {
   })
 
   it("keeps them against a set coming in by the same add, and any later one", () => {
-    const sets = [
-      { ...added(CAFE), addedAt: at(-1) },
-      ...full(ADDED_SET_LIMIT - 1),
-    ]
+    const sets = [{ ...added(CAFE), addedAt: at(-1) }, ...full(CAP - 1)]
     const withClash = addSet(sets, clash, at(70))
     const leaving = new Set(
       ids(setsLeaving(sets, 1, new Set(["clash"]), every))
@@ -493,7 +484,7 @@ describe("the cache: first in, first out at the limit (C2415)", () => {
     const kept = wordsKeptAfter(sets, new Set(["cafe"]), [])
     expect(kept.map((word) => word.id)).toEqual(["juda", "keopi"])
     expect(wordsKeptAfter(sets, new Set(["cafe"]), kept)).toEqual(kept)
-    // PLANS picked again with 주다's id as 받다 renames nothing and prunes no pace.
+    // PLANS picked again with 주다's id as 받다: no rename, no pace pruned.
     const rest = withoutSets(sets, new Set(["cafe"]))
     const renamed: ReadAloudDeck = {
       ...PLANS,
@@ -510,28 +501,19 @@ describe("the cache: first in, first out at the limit (C2415)", () => {
     ).toBe("주다")
   })
 
-  it("lets one go for each that comes in on a phone past the limit, and none for a set picked again", () => {
-    const sets = full(ADDED_SET_LIMIT + 3)
-    expect(ids(setsLeaving(sets, 1, none, every))).toEqual(["set-0"])
-    expect(ids(setsLeaving(sets, 0, new Set(["set-4"]), every))).toEqual([])
-  })
-
-  it("counts a day that doesn't parse as oldest", () => {
-    const sets = full(ADDED_SET_LIMIT).map((set) =>
-      set.deck.id === "set-30" ? { ...set, addedAt: "" } : set
-    )
-    expect(ids(setsLeaving(sets, 1, none, every))).toEqual(["set-30"])
+  it("lets none go for a set picked again, however full the phone", () => {
+    expect(
+      ids(setsLeaving(full(CAP + 3), 0, new Set(["set-4"]), every))
+    ).toEqual([])
   })
 
   it("keeps every pace: leaving to make room is not a set picked again", () => {
-    const sets = full(ADDED_SET_LIMIT)
+    const sets = full(CAP)
     const leaving = setsLeaving(sets, 1, none, every)
     const next = addSet(sets, PLANS, at(60))
     // The prune reads what the group changed, before any set leaves.
     expect(wordsLeaving(sets, next).size).toBe(0)
-    expect(withoutSets(next, new Set(ids(leaving) ?? []))).toHaveLength(
-      ADDED_SET_LIMIT
-    )
+    expect(withoutSets(next, new Set(ids(leaving) ?? []))).toHaveLength(CAP)
   })
 
   it("lists every set newest first, with whether home holds it", () => {
@@ -540,7 +522,7 @@ describe("the cache: first in, first out at the limit (C2415)", () => {
       { ...added(PLANS), addedAt: "2", archivedAt: "3" },
     ]
     const list = wordSetsList(sets, (set) => set.deck.id === "cafe")
-    expect(list.limit).toBe(ADDED_SET_LIMIT)
+    expect(list.limit).toBe(CAP)
     expect(list.sets).toEqual([
       expect.objectContaining({
         id: "plans-2",

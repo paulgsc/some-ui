@@ -641,8 +641,8 @@ export const CALL_DELETING = {
  * My data's Korean word sets page (MD7, #2496): each read-aloud word set
  * kept on this phone, from a routine scene or a picked file. A set is a
  * cache, first in, first out at the cap (C2415, which moves C232): the
- * oldest home has a copy of leaves when a new one comes in, and the owner's
- * counts and pace on it stay.
+ * oldest home has a copy of leaves when a new one comes in (C2416), and the
+ * owner's counts and the pace of its words stay.
  */
 export const WORD_SETS = {
   /** The overview's way in. */
@@ -650,7 +650,7 @@ export const WORD_SETS = {
   rowLine: "The sets for reading aloud, newest first",
   title: "Korean word sets",
   lead: (limit: number): string =>
-    `Each word set on this phone for reading aloud, from the routine's scenes or a file you picked. This phone keeps ${String(limit)}. When a new one comes in past that, the oldest one home has a copy of leaves this phone. Home keeps the set, and your counts on its sentences and each word's pace stay on this phone.`,
+    `Each word set on this phone for reading aloud, from the routine's scenes or a file you picked. This phone keeps ${String(limit)}. When a new one comes in past that, the oldest one home has a copy of leaves this phone. Home has a copy of it, and your counts on its sentences and the pace of its words stay on this phone.`,
   /** What a drag down reads again. */
   pullWhat: "this phone's word sets",
   reading: "Reading this phone's word sets…",
@@ -664,7 +664,11 @@ export const WORD_SETS = {
     at === null ? "Not opened yet" : `First opened ${onDay(at)}`,
   sentences: (n: number): string => counted(n, "sentence"),
   /** A set an older build archived: out of Read aloud until its scene opens it. */
-  setAside: "Set aside, out of Read aloud. It leaves first.",
-  /** A set home has no copy of yet: it stays until home has one. */
-  notHome: "Home doesn't have a copy yet, so it stays on this phone.",
+  setAside:
+    "Set aside, out of Read aloud. It leaves this phone the next time a set is added, once home has a copy.",
+  /**
+   * A set home doesn't hold as it is now: never sent, or opened since it
+   * was. It stays until home has it as it is.
+   */
+  notHome: "Home doesn't have its latest copy yet, so it stays on this phone.",
 } as const

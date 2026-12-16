@@ -61,4 +61,10 @@ describe("My data's Korean word sets page", () => {
     expect(screen.getAllByText(WORD_SETS.notHome)).toHaveLength(2)
     expect(screen.queryByRole("button")).toBeNull()
   })
+
+  it("says there are none yet when the phone keeps none", async () => {
+    render(<DeviceMyDataWordSets />)
+    expect(await screen.findByText(WORD_SETS.none)).toBeTruthy()
+    expect(screen.queryByRole("listitem")).toBeNull()
+  })
 })

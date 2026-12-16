@@ -12,9 +12,8 @@
  * **Exercise content is a cache, not the record.** Content the app is given
  * to practise on (a routine's word set) is first in, first out at its kind's
  * cap; the record is what the owner makes of it (sessions, recordings,
- * reflections, counts, pace, telemetry), and none of that goes with it. The
- * owner, #3983: "a particular word set has no unique value in itself …
- * The value is in the data I generate." Every kind of it the phone keeps is
+ * reflections, counts, pace, telemetry), and none of that goes with it
+ * (C2415, the owner's; C2416). Every kind of it the phone keeps is
  * a member of `ContentKind`, and the compiler holds each to a cap in
  * `CONTENT_CACHES`: a store reads its cap only through its kind, so a new
  * kind is a new member here, never a constant of its own.

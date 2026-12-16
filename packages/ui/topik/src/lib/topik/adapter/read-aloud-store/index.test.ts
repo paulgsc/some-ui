@@ -1,3 +1,4 @@
+import { CONTENT_CACHES } from "@some-ui/core-utils"
 import type { KeyedStorage } from "@some-ui/core-utils"
 import { memoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
 import {
@@ -9,11 +10,7 @@ import {
   readAloudForHome,
   wordSetsHeldByHome,
 } from "@topik/lib/topik/adapter/read-aloud-store"
-import {
-  ADDED_SET_LIMIT,
-  homeSet,
-  storedSet,
-} from "@topik/lib/topik/read-aloud/added-sets"
+import { homeSet, storedSet } from "@topik/lib/topik/read-aloud/added-sets"
 import { emptyRecord } from "@topik/lib/topik/read-aloud/records"
 import type { SetProgress } from "@topik/lib/topik/read-aloud/set-machine"
 import { noteRead, noteShown } from "@topik/lib/topik/read-aloud/tally"
@@ -180,7 +177,7 @@ describe("the read-aloud store", () => {
       expect(store.heldByHome()(SET)).toBe(true)
       expect(store.heldByHome()({ ...SET, openedAt: "later" })).toBe(false)
       expect(phoneWordSets(storage).list()).toMatchObject({
-        limit: ADDED_SET_LIMIT,
+        limit: CONTENT_CACHES.wordSets.cap,
         sets: [{ id: SET.deck.id, homeHasIt: true }],
       })
     } finally {

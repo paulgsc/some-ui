@@ -6,7 +6,7 @@
  */
 
 import type { KeyedStorage } from "@some-ui/core-utils"
-import { localStorageOrNull } from "@some-ui/core-utils"
+import { localStorageOrNull, CONTENT_CACHES } from "@some-ui/core-utils"
 import {
   createLastDramaStore,
   LAST_DRAMA_TTL_MS,
@@ -16,7 +16,6 @@ import {
   lensRecordKept,
 } from "@topik/lib/topik/adapter/lens-record-store"
 import { createReadAloudStore } from "@topik/lib/topik/adapter/read-aloud-store"
-import { ADDED_SET_LIMIT } from "@topik/lib/topik/read-aloud/added-sets"
 import { RECORD_DAYS } from "@topik/lib/topik/read-aloud/records"
 
 type Bounded = { readonly kept: number; readonly limit: number }
@@ -51,7 +50,10 @@ export function topikKeptCounts(
   const readAloud = createReadAloudStore(storage)
   const last = createLastDramaStore(storage, now).get()
   return {
-    wordSets: { kept: readAloud.sets().length, limit: ADDED_SET_LIMIT },
+    wordSets: {
+      kept: readAloud.sets().length,
+      limit: CONTENT_CACHES.wordSets.cap,
+    },
     practiceDays: {
       kept: readAloud.record().days.length,
       limit: RECORD_DAYS,

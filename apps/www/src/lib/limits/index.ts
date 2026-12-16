@@ -80,6 +80,8 @@ async function jobsKept(): Promise<JobsState | null> {
 
 const WWW = "apps/www/src/lib"
 const TOPIK = "packages/ui/topik/src/lib/topik"
+/** Where every content cache names its cap (`ContentKind`, #3983). */
+const CONTENT_CACHE = "packages/core-utils/src/lib/content-cache.ts"
 
 /** A desk of takes: how many it keeps now, against its cap. */
 const deskCount = (
@@ -347,7 +349,7 @@ export const LIMIT_ROWS: ReadonlyArray<LimitRow> = [
     concern: "phone",
     words: PHONE_LIMITS.wordSets,
     unit: "count",
-    sources: [`${TOPIK}/read-aloud/added-sets/index.ts#ADDED_SET_LIMIT`],
+    sources: [`${CONTENT_CACHE}#CONTENT_CACHES.wordSets`],
     read: async (): Promise<LimitCount> => {
       const { kept, limit } = (await topik()).wordSets
       return { kept, limit }

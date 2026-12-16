@@ -96,8 +96,9 @@ What follows from them:
   value in itself … The value is in the data I generate: the exercise itself, the
   voice recordings, the reflections, the telemetry", so content a wing is given to
   practise on is a cache, first in, first out at its kind's cap (`ContentKind` in
-  `@some-ui/core-utils`), and leaves the phone only once home holds it, never
-  taking with it what the owner made of it. The tool can go, never the
+  `@some-ui/core-utils`). It leaves the phone only once home holds it, never
+  taking with it what the owner made of it (C2416, Claude's call). The tool
+  can go, never the
   work, and every delete of a record home keeps leaves a receipt there, never deleted but
   with the account. Each kind has its own
   switch on home, and only Studio's recordings (takes and idea answers) are on (owner,

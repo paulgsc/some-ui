@@ -213,7 +213,6 @@ export function makesRoom<T extends { readonly id: string }>(
   held: (id: string) => boolean,
   at: (item: T) => number
 ): T | null {
-  if (items.length < max) return null
   return makesRoomFor(items, max, 1, (item) => held(item.id), at)?.[0] ?? null
 }
 

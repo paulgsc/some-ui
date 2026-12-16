@@ -104,23 +104,23 @@ const GOING_UNDER: Readonly<Record<Pairing["kind"], TakeKept>> = {
  * Whether the grammar-lens record and the word sets have been told how to
  * read what home holds.
  */
-let lensRecordTold = false
+let koreanTold = false
 
 /**
- * Tells the grammar-lens record and the word sets (C2415), once, how to read
+ * Tells Korean's grammar-lens record and word sets (C2416), once, how to read
  * what home holds of them. Each reading follows the pairing on its own, so
  * once is enough, and a phone never paired loads none of topik for it.
  */
-function holdLensRecord(): void {
-  if (lensRecordTold || pairing().kind !== "paired") return
-  lensRecordTold = true
+function holdKorean(): void {
+  if (koreanTold || pairing().kind !== "paired") return
+  koreanTold = true
   import("@some-ui/topik")
     .then(({ lensRecordHeldByHome, wordSetsHeldByHome }) => {
       lensRecordHeldByHome(lensEntriesHeld)
       wordSetsHeldByHome(koreanEntriesHeld)
     })
     .catch((error: unknown) => {
-      lensRecordTold = false
+      koreanTold = false
       reported(error)
     })
 }
@@ -166,5 +166,5 @@ export function holdOffline(): void {
   sceneNotesKept(voiceKept)
   reflectionNotesKept(voiceKept)
   holdNotes()
-  holdLensRecord()
+  holdKorean()
 }

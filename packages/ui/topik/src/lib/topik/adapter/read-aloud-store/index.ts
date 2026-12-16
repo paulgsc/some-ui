@@ -6,10 +6,10 @@
  * (adaptive-learning canon Cor. 4.6 (iii), Def. 6.6, Rem. 4.10, Rem. 7.5).
  *
  * The added sets are content, kept so the learner need not pick them again;
- * losing them costs the picking. They are a cache (C2415): at
- * `ADDED_SET_LIMIT` the oldest home's Korean record holds as it is leaves to
- * make room (`setsLeaving`), as home hears it through `wordSetsHeldByHome`. The others sit outside the belief
- * envelope. The pace book is pacing and nothing more; the record is a count
+ * losing them costs the picking. They are a cache (C2415): at their cap
+ * (`CONTENT_CACHES.wordSets`) the oldest home's Korean record holds as it is
+ * leaves to make room (`setsLeaving`), as home hears it through
+ * `wordSetsHeldByHome`. The others sit outside the belief envelope. The pace book is pacing and nothing more; the record is a count
  * shown to the learner; the unfinished set is a place in content, like the
  * handheld lesson's resume point; the tally is a row per sentence, which the
  * mark on a sentence reads. Losing

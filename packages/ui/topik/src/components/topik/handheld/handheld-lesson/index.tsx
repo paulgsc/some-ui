@@ -36,7 +36,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react"
-import { assertNever, cn, dayOf } from "@some-ui/core-utils"
+import { assertNever, cn, dayOf, CONTENT_CACHES } from "@some-ui/core-utils"
 import type { PlaceOf } from "@some-ui/engagement"
 import { pageVisit, watchVisit } from "@some-ui/engagement"
 import { Button, KeepOnShelf, KeptShelf } from "@some-ui/shared"
@@ -120,7 +120,6 @@ import { routineView } from "@topik/lib/topik/core/routine-status"
 import { TOPIK_LEVELS } from "@topik/lib/topik/generation"
 import { intakeTree } from "@topik/lib/topik/generation/tree-intake"
 import {
-  ADDED_SET_LIMIT,
   addSet,
   inUseAgain,
   intakeSet,
@@ -136,6 +135,7 @@ import {
 } from "@topik/lib/topik/read-aloud/added-sets"
 import type { SetPractice } from "@topik/lib/topik/read-aloud/content"
 import { own } from "@topik/lib/topik/read-aloud/records"
+import { SET_WORDS } from "@topik/lib/topik/read-aloud/set-words"
 import type { Tally } from "@topik/lib/topik/read-aloud/tally"
 import { ChevronLeft, Loader2, Music, Users } from "lucide-react"
 
@@ -275,10 +275,8 @@ export const HandheldLesson = ({
     setAdded(next)
   }
   // Each text through the intake in turn, onto what the phone holds: all of
-  // them are added, or none and `say` says why. At `ADDED_SET_LIMIT` the
-  // oldest sets home holds leave to make room (C2415), never one of `keep`
-  // (the rest of the scene being opened), and their words stay, each id
-  // still its own, so no pace goes with them or to another word (C2416).
+  // them are added, or none and `say` says why. `keep` is the rest of the
+  // scene being opened (`setsLeaving`).
   const addSetTexts = (
     texts: ReadonlyArray<string>,
     say: (note: StorageNote) => void,
@@ -304,7 +302,7 @@ export const HandheldLesson = ({
     if (leaving === null) {
       say({
         tone: "problem",
-        text: `This phone keeps ${ADDED_SET_LIMIT} word sets, and home doesn't have a copy yet of enough of the ones you aren't opening now to let some go, so nothing was added. Once home has copies of more of them, adding sets lets the oldest of those leave to make room.`,
+        text: SET_WORDS.noRoom(CONTENT_CACHES.wordSets.cap),
       })
       return null
     }
@@ -318,7 +316,7 @@ export const HandheldLesson = ({
         return null
       }
       next = addSet(next, intake.deck, now().toISOString())
-      titles.push(`"${intake.deck.title}"`)
+      titles.push(intake.deck.title)
       dropped += intake.dropped
     }
     // Only a set picked again drops words, and their paces with them, once
@@ -333,7 +331,7 @@ export const HandheldLesson = ({
       if (!readAloud.saveSetsKeepingWords(next, words)) {
         say({
           tone: "problem",
-          text: "This phone couldn't keep that just now, so nothing was added.",
+          text: SET_WORDS.notKept,
         })
         return null
       }
@@ -347,39 +345,19 @@ export const HandheldLesson = ({
         Object.keys(readAloud.paces()).filter((id) => !gone.has(id))
       )
     }
-    const what = titles.join(" and ")
-    const unread =
-      dropped > 0
-        ? ` ${dropped} line${dropped === 1 ? "" : "s"} couldn't be read.`
-        : ""
-    const { room, setAside } = leaving
-    const madeRoom =
-      room.length === 0
-        ? ""
-        : room.length === 1
-          ? ` To make room, "${room[0]?.deck.title ?? ""}" left this phone.`
-          : ` To make room, ${room.length} older word sets left this phone.`
-    const archived =
-      setAside.length === 0
-        ? ""
-        : setAside.length === 1
-          ? ` "${setAside[0]?.deck.title ?? ""}", which you'd archived, left this phone.`
-          : ` ${setAside.length} word sets you'd archived left this phone.`
-    const one = leavingAll.length === 1
-    const left =
-      leavingAll.length === 0
-        ? ""
-        : `${madeRoom}${archived} Home has a copy of ${one ? "it" : "each"}, and your counts and the pace of ${one ? "its" : "their"} words stay on this phone.`
     // A set picked again that drops a word, or names its id as another
     // word, takes that word's pace, when it had one.
-    const paced = [...gone].filter((id) => own(pacesBefore, id) !== undefined)
-    const paceGone =
-      paced.length === 0
-        ? ""
-        : paced.length === 1
-          ? " The set you picked again dropped or changed one word you'd read, so its pace is gone."
-          : ` The set you picked again dropped or changed ${paced.length} words you'd read, so their pace is gone.`
-    say({ tone: "done", text: `Added ${what}.${unread}${left}${paceGone}` })
+    say({
+      tone: "done",
+      text: SET_WORDS.added({
+        titles,
+        unread: dropped,
+        room: leaving.room.map((set) => set.deck.title),
+        setAside: leaving.setAside.map((set) => set.deck.title),
+        pacesGone: [...gone].filter((id) => own(pacesBefore, id) !== undefined)
+          .length,
+      }),
+    })
     return next
   }
   const openSetText = (text: string): void => {

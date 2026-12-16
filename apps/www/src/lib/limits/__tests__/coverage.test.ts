@@ -11,7 +11,9 @@
  * - the `maxBytes` an audio shelf (`savingShelf`, `blobShelf`) is given,
  *   unless it is uncapped (`Number.POSITIVE_INFINITY`);
  * - a constant named as a bound: `MAX_…`, or ending `_LIMIT`, `_KEPT`,
- *   `_CAP`, `_BUDGET`, `_DAYS`, `_TTL_MS`, `_MAX` or `_MAX_BYTES`.
+ *   `_CAP`, `_BUDGET`, `_DAYS`, `_TTL_MS`, `_MAX` or `_MAX_BYTES`;
+ * - each content kind's cap in core-utils' `CONTENT_CACHES` (#3983), read
+ *   from the table itself, so a new kind needs a row.
  *
  * What it cannot see: a bound written as a bare number, or under a name of
  * another shape, in a store that keeps its own list. No test can tell a
@@ -23,7 +25,12 @@ import { dirname, join, relative } from "node:path"
 import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "vitest"
 
+import { CONTENT_CACHES } from "@some-ui/core-utils"
+
 import { LIMIT_ROWS } from "@/lib/limits"
+
+/** Where every content cache names its cap (`ContentKind`, #3983). */
+const CONTENT_CACHE = "packages/core-utils/src/lib/content-cache.ts"
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../../../../..")
 
@@ -177,9 +184,15 @@ function scannedDirs(): Array<string> {
   ]
 }
 
+/** Each content kind's cap, as `<path>#CONTENT_CACHES.<kind>`. */
+const contentCaps = (): Array<string> =>
+  Object.keys(CONTENT_CACHES).map(
+    (kind) => `${CONTENT_CACHE}#CONTENT_CACHES.${kind}`
+  )
+
 /** Every bound the scan finds, as `<path>#<name>`. */
 function boundsInCode(): Set<string> {
-  const found = new Set<string>()
+  const found = new Set<string>(contentCaps())
   for (const file of scannedDirs().flatMap(sourceFiles)) {
     const text = readFileSync(file, "utf8")
     const path = relative(ROOT, file)
@@ -216,6 +229,10 @@ describe("every limit in code has a row", () => {
       (key) => !found.has(key)
     )
     expect(gone).toEqual([])
+  })
+
+  it("shows every content kind's cap on a row of its own", () => {
+    for (const cap of contentCaps()) expect(shown).toContain(cap)
   })
 
   it("lists a bound once: shown or not", () => {

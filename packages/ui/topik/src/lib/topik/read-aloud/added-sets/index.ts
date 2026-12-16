@@ -17,8 +17,8 @@
  * store`), and the handheld lesson offers the newest unopened ones first.
  *
  * A set is content, not the record (#3983, call C2415, which moves C232): the
- * phone keeps at most `ADDED_SET_LIMIT`, first in, first out, and the oldest
- * leaves to make room for a new one once home's Korean record holds it as it
+ * phone keeps at most its cap (`CONTENT_CACHES.wordSets`), first in, first
+ * out, and the oldest leaves to make room for a new one once home's Korean record holds it as it
  * is (`setsLeaving`, over core-utils' `contentRoomFor`). What the owner made
  * of it stays: each word's pace, each sentence's tally row, the lens record
  * and the practice record are kept on the phone as they are, and home keeps
@@ -46,12 +46,6 @@ import { z } from "zod"
 
 /** "Read aloud": every set as one deck. Not kebab-case, so no set's id. */
 export const ALL_SETS_ID = ":all"
-
-/**
- * How many sets the phone keeps, a set aside one too: the owner's 50, so the
- * phone still has cards away from home (#3983). Its home is `CONTENT_CACHES`.
- */
-export const ADDED_SET_LIMIT = CONTENT_CACHES.wordSets.cap
 
 export type AddedSet = {
   /** As parsed when it was added: the set's own ids, unfiled. */
@@ -213,7 +207,7 @@ export function intakeSet(
     return { ok: false, error: "That word set can't be read." }
   }
   const { deck } = parsed
-  // Room under `ADDED_SET_LIMIT` is the group's to make (`setsLeaving`).
+  // Room under the cap is the group's to make (`setsLeaving`).
   const after = resolveSets(addSet(added, deck, ""), keptWords).sets
   const kept = after.get(deck.id)
   if (kept === undefined || kept.lines.length === 0) {
@@ -299,8 +293,8 @@ const leavesFirst = (set: AddedSet): number => Date.parse(set.addedAt)
 
 /**
  * The sets that leave the phone as `incoming` new ones come in (C2416):
- * every set aside that home holds as it is, and, under `ADDED_SET_LIMIT`,
- * the oldest home holds, one for each that comes in; never one of `keep`
+ * every set aside that home holds as it is, and, under the word sets' cap
+ * (`CONTENT_CACHES.wordSets`), the oldest home holds, one for each that comes in; never one of `keep`
  * (the group coming in). Null when home holds too few to make the room, so
  * nothing comes in.
  */
@@ -393,7 +387,7 @@ export function wordSetsList(
         homeHasIt: held(set),
       }))
       .sort((a, b) => b.addedAt.localeCompare(a.addedAt)),
-    limit: ADDED_SET_LIMIT,
+    limit: CONTENT_CACHES.wordSets.cap,
   }
 }
 
