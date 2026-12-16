@@ -29,6 +29,7 @@
  */
 
 import { NUMERAL, tokenized } from "./heard"
+import { STREAM_POLICY } from "./stream-policy"
 
 /** A box in the source frame, in pixels. */
 export type Box = {
@@ -95,19 +96,29 @@ const DENY_PATTERNS: Readonly<Record<PatternKind, RegExp>> = {
   // An IPv4 address (a digit OCR may read as l, I or O), an IPv6 one in
   // full or with `::`.
   ip: /\b(?:[\dlIoO]{1,3}\.){3}[\dlIoO]{1,3}(?::\d+)?\b|\b(?:[0-9a-f]{1,4}:){3,7}[0-9a-f]{1,4}\b|\b(?:[0-9a-f]{1,4}:){1,6}:(?:[0-9a-f]{1,4})?\b|::(?:[0-9a-f]{1,4}:){0,5}[0-9a-f]{1,4}\b/giu,
-  // A run of digits with separators that holds 9 to 15 digits: any
-  // country's number. Read into numbers by `phoneSpans`.
+  // A run of digits with separators: any country's number, read by
+  // `phoneSpans`.
   "phone-number": /[+(]?\d[\d\s().\-\u2013\u2014]*\d/gu,
   env: /\b[A-Z][A-Z0-9_]{2,}=\S+|\b(?:export|set)\s+[A-Z][A-Z0-9_]{2,}\b|\$\{?[A-Z][A-Z0-9_]{2,}\}?|\b(?:password|passwd|secret|api[_-]?key|token)\s*[:=]\s*\S+/giu,
 }
 
+/** Whether a run's digit groups are a date (2026-12-15, 15.12.2026), not a number. */
+const dateShaped = (groups: ReadonlyArray<string>): boolean =>
+  groups.length === 3 &&
+  ((groups[0]?.length === 4 &&
+    groups[1]?.length === 2 &&
+    groups[2]?.length === 2) ||
+    (groups[0]?.length === 2 &&
+      groups[1]?.length === 2 &&
+      groups[2]?.length === 4))
+
 /**
- * The phone numbers in one run of digits and separators, by character span
- * within it, failing closed: a run of 9 or more digits (a date has 8, a
- * clock's colons end a run) is blurred whole, however its groups split it into numbers (two side by
- * side, one dialled from abroad), so no number's tail is ever left over;
- * a shorter run is a number only as a 3-4 local one, or a single group of
- * 7 or more digits (said digit by digit).
+ * The numbers in one run of digits and separators, by character span within
+ * it, failing closed: a run of `digitsLeast` digits or more is blurred whole,
+ * however its groups split it (two numbers side by side, one dialled from
+ * abroad, "9123 4567", a number said digit by digit), so no number's tail is
+ * ever left over. A date is the one run left alone; a clock's colons end a
+ * run.
  */
 function phoneSpans(run: string): ReadonlyArray<{
   readonly from: number
@@ -115,12 +126,9 @@ function phoneSpans(run: string): ReadonlyArray<{
 }> {
   const groups = [...run.matchAll(/\d+/gu)].map((m) => m[0])
   const digits = groups.join("").length
-  const whole = [{ from: 0, to: run.length }]
-  if (digits >= 9) return whole
-  const local =
-    groups.length === 2 && groups[0]?.length === 3 && groups[1]?.length === 4
-  const said = groups.length === 1 && digits >= 7
-  return local || said ? whole : []
+  return digits >= STREAM_POLICY.digitsLeast && !dateShaped(groups)
+    ? [{ from: 0, to: run.length }]
+    : []
 }
 
 /** Whether an IPv4-shaped match is an address: four parts and at least four real digits. */
@@ -182,11 +190,11 @@ export type HeardFind = {
   readonly endMs: number
 }
 
-const right = (b: Box): number => b.x + b.width
-const bottom = (b: Box): number => b.y + b.height
+export const right = (b: Box): number => b.x + b.width
+export const bottom = (b: Box): number => b.y + b.height
 
 /** The smallest box holding every box. */
-function union(boxes: ReadonlyArray<Box>): Box | null {
+export function union(boxes: ReadonlyArray<Box>): Box | null {
   const [first, ...rest] = boxes
   if (first === undefined) return null
   let x0 = first.x
@@ -313,12 +321,6 @@ function privateIn(
   })
 }
 
-/**
- * Below this confidence (0 to 100) a word OCR read is doubtful: it may be
- * anything misread, so it is blurred. Policy, moved with the story (C771).
- */
-const MIN_CONFIDENCE = 60
-
 const normalized = (w: string): string =>
   w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "")
 
@@ -372,7 +374,10 @@ export function findsInFrame(
     const records = union(owners.map((w) => w.box))
     if (records !== null) finds.push({ kind: "record", box: records })
     for (const w of line.words)
-      if (w.conf < MIN_CONFIDENCE && normalized(w.text).length >= 2)
+      if (
+        w.conf < STREAM_POLICY.minConfidence &&
+        normalized(w.text).length >= STREAM_POLICY.doubtfulLetters
+      )
         finds.push({ kind: "doubtful", box: w.box })
     return finds
   })
@@ -400,7 +405,7 @@ const REPEATS: Readonly<Record<string, number>> = { double: 2, triple: 3 }
  * Heard words as the text a pattern reads: "at" and "dot" between words said
  * as `@` and `.`, numbers said as words as digits, and the words around an
  * `@` or a `.`, and runs of digits, joined without a space, so an address or
- * a number split into tokens (`paul` `@example.com`) reads whole. Each
+ * a number split into tokens (`robin` `@example.com`) reads whole. Each
  * word's start in the text, by index.
  */
 function spokenText(raw: ReadonlyArray<string>): {
@@ -506,4 +511,48 @@ export function findsInWords(
       return s === null ? [] : [{ kind: "private" as const, ...s }]
     }),
   ]
+}
+
+/** Runs of the same mark joined, so a find over several words reads once. */
+const marked = (parts: ReadonlyArray<string>): string =>
+  parts.filter((p, i) => !(p.startsWith("[") && p === parts[i - 1])).join(" ")
+
+/**
+ * A frame's lines as text with every word a find covers replaced by its
+ * kind, `[email]`: what a session may read of a frame (LSR3), never the words
+ * themselves. The finds are the whole frame's, so a banner's cover over the
+ * phone takes its preview line too.
+ */
+export function redactedLines(
+  lines: ReadonlyArray<OcrLine>,
+  regions: Regions,
+  own: PrivateTerms
+): ReadonlyArray<string> {
+  const finds = findsInFrame(lines, regions, own)
+  return lines.map((line) =>
+    marked(
+      line.words.map((w) => {
+        const f = finds.find((x) => mostlyInside(w.box, x.box))
+        return f === undefined ? w.text : `[${f.kind}]`
+      })
+    )
+  )
+}
+
+/** Heard words as text with every word a find covers replaced by its kind, as `redactedLines`. */
+export function redactedWords(
+  words: ReadonlyArray<{
+    readonly text: string
+    readonly startMs: number
+    readonly endMs: number
+  }>,
+  own: PrivateTerms
+): string {
+  const finds = findsInWords(words, own)
+  return marked(
+    words.map((w) => {
+      const f = finds.find((x) => w.startMs < x.endMs && w.endMs > x.startMs)
+      return f === undefined ? w.text : `[${f.kind}]`
+    })
+  )
 }

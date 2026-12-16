@@ -127,9 +127,9 @@ export type ConversationCuts = {
  * the two as words are compared (`tokenized`: `9%` and `nine percent`
  * alike), so a word home heard differently costs only its own place.
  */
-function aligned(
+export function aligned(
   said: ReadonlyArray<string>,
-  heard: ReadonlyArray<TimedWord>
+  heard: ReadonlyArray<Pick<TimedWord, "text">>
 ): ReadonlyMap<number, number> {
   const placed = new Map<number, number>()
   const steps = lcsAlignment(

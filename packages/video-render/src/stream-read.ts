@@ -1,21 +1,31 @@
 /**
  * Reading what the livestream's tools wrote (#3969): Tesseract's TSV of a
- * sampled frame, a local Whisper's JSON of a track (`whisper-ctranslate2
+ * sampled frame, a local Whisper's JSON of the recording's sound (`whisper-ctranslate2
  * --word_timestamps True --output_format json`), and PySceneDetect's scene
  * list CSV. It is pure; `./stream-cli` runs the tools on the owner's
  * computer and hands their output here.
  */
 
-import type { OcrLine, OcrWord } from "./stream-scan"
+import type { HeardWord } from "./heard"
+import { STREAM_POLICY } from "./stream-policy"
+import { bottom, right, union } from "./stream-scan"
+import type { Box, OcrLine, OcrWord } from "./stream-scan"
 
 /**
  * The lines of a Tesseract TSV (`tesseract <png> stdout tsv`): its words
  * (level 5) with text, grouped by page, block, paragraph and line, in
- * reading order. A word read below `minConf` is kept: the scan fails
- * closed, so a doubtful word still counts.
+ * reading order; null when it isn't a TSV. A doubtful word is kept: the
+ * scan fails closed on it.
  */
-export function ocrLines(tsv: string): ReadonlyArray<OcrLine> {
-  const table = tsv.split(/\r?\n/u).slice(1)
+/** The header row Tesseract's TSV opens with. */
+const TSV_HEADER =
+  "level page_num block_num par_num line_num word_num left top width height conf text"
+
+export function ocrLines(tsv: string): ReadonlyArray<OcrLine> | null {
+  const [head, ...table] = tsv.split(/\r?\n/u)
+  // A Tesseract without its tsv config prints plain text, which would read
+  // as a frame with nothing on it: no header, no read.
+  if (head?.split("\t").join(" ") !== TSV_HEADER) return null
   const lines = new Map<string, Array<OcrWord>>()
   for (const row of table) {
     const c = row.split("\t")
@@ -40,26 +50,19 @@ export function ocrLines(tsv: string): ReadonlyArray<OcrLine> {
   return rows([...lines.values()]).map((words) => ({ words }))
 }
 
-/** How far apart, in heights of its text, two of OCR's lines on one row may be and still be one line. */
-const ROW_GAP_HEIGHTS = 4
-
-const top = (ws: ReadonlyArray<OcrWord>): number =>
-  Math.min(...ws.map((w) => w.box.y))
-const bottom = (ws: ReadonlyArray<OcrWord>): number =>
-  Math.max(...ws.map((w) => w.box.y + w.box.height))
-const left = (ws: ReadonlyArray<OcrWord>): number =>
-  Math.min(...ws.map((w) => w.box.x))
-const right = (ws: ReadonlyArray<OcrWord>): number =>
-  Math.max(...ws.map((w) => w.box.x + w.box.width))
+/** The box around a line's words. */
+const around = (ws: ReadonlyArray<OcrWord>): Box =>
+  union(ws.map((w) => w.box)) ?? { x: 0, y: 0, width: 0, height: 0 }
 
 /** Whether two of OCR's lines are one line of text it split: on one row, close beside each other. */
 function oneRow(a: ReadonlyArray<OcrWord>, b: ReadonlyArray<OcrWord>): boolean {
-  const overlap = Math.min(bottom(a), bottom(b)) - Math.max(top(a), top(b))
-  const height = Math.min(bottom(a) - top(a), bottom(b) - top(b))
-  const gap = Math.max(left(a), left(b)) - Math.min(right(a), right(b))
+  const p = around(a)
+  const q = around(b)
+  const overlap = Math.min(bottom(p), bottom(q)) - Math.max(p.y, q.y)
+  const gap = Math.max(p.x, q.x) - Math.min(right(p), right(q))
   return (
-    overlap >= height / 2 &&
-    gap <= ROW_GAP_HEIGHTS * Math.max(bottom(a) - top(a), bottom(b) - top(b))
+    overlap >= Math.min(p.height, q.height) / 2 &&
+    gap <= STREAM_POLICY.rowGapHeights * Math.max(p.height, q.height)
   )
 }
 
@@ -86,16 +89,12 @@ function rows(
   return out.map((ws) => [...ws].sort((a, b) => a.box.x - b.box.x))
 }
 
-/** A word heard, on the recording's clock, and the track it was heard on. */
-export type StreamWord = {
-  readonly text: string
-  readonly startMs: number
-  readonly endMs: number
-  readonly track: number
-}
+/** A word heard, on the recording's clock. */
+export type StreamWord = Pick<HeardWord, "text" | "startMs" | "endMs">
 
 type WhisperJson = {
   readonly segments?: ReadonlyArray<{
+    readonly text?: unknown
     readonly words?: ReadonlyArray<{
       readonly word?: unknown
       readonly start?: unknown
@@ -108,18 +107,15 @@ const isWhisper = (raw: unknown): raw is WhisperJson =>
   typeof raw === "object" && raw !== null && "segments" in raw
 
 /**
- * The words of one track's Whisper JSON, each shifted by `offsetMs` (where
- * the transcribed audio starts on the recording's clock); null when the
- * JSON isn't Whisper's.
+ * The words of a Whisper JSON, on its audio's clock; null when the JSON
+ * isn't Whisper's, or a segment says something and gives no words for it,
+ * since what it said would then go unread.
  */
-export function heardWords(
-  raw: unknown,
-  track: number,
-  offsetMs: number
-): ReadonlyArray<StreamWord> | null {
+export function heardWords(raw: unknown): ReadonlyArray<StreamWord> | null {
   if (!isWhisper(raw)) return null
-  return (raw.segments ?? []).flatMap((s) =>
-    (s.words ?? []).flatMap((w) =>
+  const out: Array<StreamWord> = []
+  for (const s of raw.segments ?? []) {
+    const words = (s.words ?? []).flatMap((w) =>
       typeof w.word === "string" &&
       typeof w.start === "number" &&
       typeof w.end === "number" &&
@@ -127,14 +123,17 @@ export function heardWords(
         ? [
             {
               text: w.word.trim(),
-              startMs: Math.round(w.start * 1000) + offsetMs,
-              endMs: Math.round(w.end * 1000) + offsetMs,
-              track,
+              startMs: Math.round(w.start * 1000),
+              endMs: Math.round(w.end * 1000),
             },
           ]
         : []
     )
-  )
+    const said = typeof s.text === "string" && /[\p{L}\p{N}]/u.test(s.text)
+    if (said && words.length === 0) return null
+    out.push(...words)
+  }
+  return out
 }
 
 /** A scene of the recording, from one cut to the next, in ms. */

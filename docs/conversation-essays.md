@@ -162,23 +162,30 @@ framed as above, and only trivial inserts (charts, code drawn by code) are gener
 The raw recording never leaves the owner's computer (the owner, #3969, decision 1). Every step
 that reads it runs there, through the folder the owner shares over Remote Control. The runner
 is one file, `stream.mjs` (`pnpm --filter @some-ui/video-render stream:bundle`), which needs
-only Node, ffmpeg, Tesseract, PySceneDetect and `whisper-ctranslate2` there, and no install of
-this repo. It has two commands:
+only Node, ffmpeg, Tesseract 5.3 or newer, PySceneDetect and `whisper-ctranslate2` there, and no
+install of this repo. Its bounds are one typed policy (`stream-policy.ts`). It has two
+commands:
 
 - `stream.mjs index` hears the recording with a local Whisper and places the known lines over
-  what it heard (below). It also finds scene cuts and reads a frame every few seconds.
-- `stream.mjs cut` redacts one span of up to ten minutes.
+  what it heard (below). It also finds scene cuts and reads a frame every few seconds. It writes
+  `index.json`, raw, which only `cut` reads, and `index.md`, with every find replaced by its
+  kind (`[email]`, `[record]`).
+- `stream.mjs cut` redacts one span of up to ten minutes into `cut.mp4`, beside
+  `evidence.json` (`stream.redaction/1`), which holds what was read with every find replaced by
+  its kind.
 
-The index, the transcript, the known lines and each cut's evidence (`stream.redaction/1`) stay
-beside the recording. Only `cut.mp4` leaves.
+A session reads only `index.md`, `evidence.json` and `cut.mp4`, and only `cut.mp4` leaves the
+owner's computer. The recording, `index.json`, the known lines and the work folders stay there
+unread by any session.
 
 **Known lines.** The agent's replies on the stream were played aloud from the coordinating
 session's transcript, and the owner's typed prompts are mostly dictation of what they said. So
 what was said is largely known word for word, each line with the time it was written.
 
 A `stream.known-lines/1` file of `{at, who, text}` lines is placed over the Whisper words near
-each line's time (`packages/video-render/src/stream-known.ts`), before any free hearing is
-trusted. A word no line covers is `unknown`, left to the voice that said it.
+each line's time, by the essays' own alignment (`aligned`), before any free hearing is
+trusted. A word no line covers is `unknown`. Telling the voices of `unknown` speech apart is a
+later step, not built yet.
 
 The owner's `setup.json`, beside the recording and never in the repo, names:
 
@@ -196,8 +203,9 @@ The redaction checklist is the owner's (#3969). It covers:
 - terminal output that prints credentials;
 - the owner's own records on any app screen (decision 2).
 
-It fails closed: what is not cleared is blurred, muted or cut, and a word OCR read with low
-confidence is blurred.
+It fails closed: what is not cleared is covered, muted or cut. What a pattern names (an
+address, a key, a number, a private term) is covered by an opaque fill, which no filter can
+undo; a screen, a record or a doubtful word by a heavy blur.
 
 Two promises are held by a test, and the `describe` names carry their IDs.
 `packages/video-render/src/__tests__/stream-redaction.test.ts` holds both:
@@ -205,84 +213,96 @@ Two promises are held by a test, and the `describe` names carry their IDs.
 - **Promise LSR1, every checklist item a pattern can name is found.**
   - _Claim:_ `findsInFrame` and `findsInWords` (`packages/video-render/src/stream-scan.ts`)
     find:
-    - an email, a token or key (a private key's header, and any long hex run), a URL with an
-      id, any address with a non-web scheme, localhost, an IP (IPv6 with `::`, and an IPv4 with
-      a digit misread as a letter), and a phone number in any country's format (a run of 9 or
-      more digits blurred whole, however it splits);
+    - an email, a token or key (a private key's header, any long hex run, a card number), a
+      URL with an id, any address with a non-web scheme, localhost, an IP (IPv6 with `::`, and
+      an IPv4 with a digit misread as a letter), and any run of 7 or more digits but a date,
+      whole however it splits (two numbers side by side, a number dialled from abroad);
     - a line that prints an environment variable or a credential;
     - any of the owner's private terms, however spaces split them;
-    - on the phone, a notification or call screen's words, which blur the whole phone;
+    - on the phone, a notification or call screen's words (the shade's `• 5m`, `Reply`), which
+      cover the whole phone, whatever desktop text OCR joined to the line;
     - in a records region, every word that is not app chrome;
     - any word OCR read with low confidence.
 
-    Heard, an address or a number said as words, or split into tokens, is found too. OCR's
-    lines are joined where a sparse read split one line of text.
+    Heard, an address or a number said as words ("double oh nine", "twelve thirty four"), or
+    split into tokens, is found too. OCR's lines are joined where a sparse read split one line
+    of text.
 
   - _Family:_ each find kind (`FIND_KINDS`), on the desktop and on the phone, seen and heard.
-  - _Tolerance:_ words Whisper mishears in both its hearings (the index's, and the cut's,
-    LSR3), and anything no pattern names, fall to LSR4.
+  - _Tolerance:_ words Whisper mishears in both its hearings (two different models, LSR3), and
+    anything no pattern names, fall to LSR4. Covering every run of 7 or more digits blurs some
+    harmless figures (a table, a timestamp).
 - **Promise LSR2, a cut is cleared only when every moment of it was read.**
   - _Claim:_ `redact` (`packages/video-render/src/stream-redaction.ts`) clears a span only when
-    all of these hold:
-    - its samples leave no stretch wider than `sampleEveryMs` unread, edges included;
-    - every sample was read;
-    - its words were heard.
+    its samples leave no stretch wider than `sampleEveryMs` unread, edges included
+    (`unreadStretches`), and every sample was read. Each sample is the frame on screen at its
+    own time, sought on its own (`sampleTimes`, `seekArgs`). Each find is covered from the
+    sample before the first that shows it to the sample after the last, where a neighbouring
+    sample that reads a word of the find's line on its box still shows it. The words heard
+    `contextMs` either side of the span are read with it, so a number its edge splits is muted
+    where it is said inside.
+  - _Family:_ unread samples, gaps inside the span and at each edge, finds at one sample and
+    at several, a neighbour that misreads a find, words across the span's edges.
 
-    Each find is blurred from the sample before it to the sample after. A sample is the frame
-    shown at its own time: each is sought on its own (`framesAt`).
-
-  - _Family:_ unread samples, gaps inside the span and at each edge, no hearing, and finds at
-    each sample.
-
-> **LSR3: only a cleared, rechecked cut is kept, and nothing raw is left beside it.**
+> **LSR3: only a cleared, rechecked cut is kept, and a session reads nothing raw.**
 >
 > - _Claim:_ in `packages/video-render/src/stream-cli.ts`, `cut` does all of the following:
->   - refuses an index whose `sha256` is not the recording's, or that heard nothing;
 >   - once its arguments name the folders, removes any earlier `cut.mp4` and writes
 >     `evidence.json` as not cleared, before it reads the recording;
->   - cuts to a partial file in its work folder only after `cleared` holds;
->   - reads that file again at frames halfway between the first read's, and hears it again
->     (a doubtful word counts there unless it lies mostly inside a blur, or is the same word the
->     first read saw where it lies a sample either side), and refuses any stretch of the cut
->     left unread;
+>   - refuses an index whose `sha256` is not the recording's, or that heard nothing, and a
+>     Tesseract older than 5.3;
+>   - cuts to a partial file in a fresh work folder of its own (`mkdtemp`) only after
+>     `cleared` holds;
+>   - reads that file again unlike the first read (upscaled, other page modes, frames halfway
+>     between the first read's) and hears it again with another Whisper model, refusing what
+>     `recheckFinds` finds, any stretch left unread, and silence where unmuted words were said;
 >   - renames it to `cut.mp4` only when that second read and hearing find nothing;
->   - works in a fresh folder of its own (`mkdtemp`), and removes it (frames, sound, partial
->     file, filter graph) on every path, so no folder of the owner's is ever removed.
+>   - removes its work folder on every path, a stop by signal included.
 >
->   No command writes the recording, its frames, its words, the known lines or the evidence
->   outside the `--out` folder, and none sends anything over a network. `stream-tools.ts`
->   passes every argument as a list, never through a shell.
+>   `index.md` and `evidence.json` hold what was read and heard only with every find replaced by
+>   its kind (`redactedLines`, `redactedWords`). What either command prints is a refusal's own
+>   words or the name of the step that failed, never a file's contents. No command writes the
+>   recording, its frames, its words, the known lines or `index.json` outside the `--out`
+>   folder, and none sends anything over a network. `stream-tools.ts` runs every tool through
+>   `runTool` (`node.ts`), its arguments a list, never a shell.
 >
-> - _Falsified by_ a hunk in `stream-cli.ts` or `stream-tools.ts` that does any of these:
+> - _Falsified by_ a hunk in `stream-cli.ts`, `stream-tools.ts` or `stream-redaction.ts` that
+>   does any of these:
 >   - writes or copies a file outside `--out`, or adds a network call (an upload, a fetch, a
 >     remote transcriber);
+>   - writes raw read or heard text into `index.md` or `evidence.json`, or anywhere a session
+>     reads;
+>   - prints anything but a `Refused` message or a step's name, an error's own message
+>     included;
 >   - writes `cut.mp4` other than by the rename after an empty recheck;
->   - narrows or removes the second read, the second hearing, the index check or the
->     not-cleared first evidence;
->   - moves the work folder's removal out of its `finally`, or makes it a folder that is not
->     its own;
->   - runs a tool through a shell;
->   - samples frames other than one seek per time (`framesAt`), or labels a frame with a time
+>   - narrows or removes the second read, the second hearing, the index check, the Tesseract
+>     check or the not-cleared first evidence, or makes the second read alike to the first;
+>   - widens what `recheckFinds` forgives;
+>   - moves the work folder's removal out of its `finally` and signal handlers, or makes it a
+>     folder that is not its own;
+>   - runs a tool other than through `runTool`, or through a shell;
+>   - samples frames other than one seek per time (`seekArgs`), or labels a frame with a time
 >     other than its own;
 >   - renames, moves or deletes `cleared`, `redact` or the recheck, so that the cut no longer
 >     passes through them.
-> - _Scope:_ `packages/video-render/src/stream-cli.ts` and
->   `packages/video-render/src/stream-tools.ts`.
+> - _Scope:_ `packages/video-render/src/stream-cli.ts`, `packages/video-render/src/stream-tools.ts`
+>   and `packages/video-render/src/stream-redaction.ts`.
 > - _Why not enforced:_
->   - Lint sees a call, not where its path points.
+>   - Lint sees a call, not where its path points, nor what a string printed holds.
 >   - A type cannot say that a file stays on one computer.
 >   - A test of the commands needs ffmpeg, Tesseract and Whisper, which CI does not carry. The
->     synthetic sample's run is recorded on #3969's PR instead.
+>     synthetic sample's run is recorded on #3969's PR instead; the pure parts (`recheckFinds`,
+>     `redactedLines`, `seekArgs`) are tested.
 >
 > **LSR4 (not reviewable): what no pattern reads is the owner's review.** No scan can find
 > faces, other people spoken aloud, a record drawn as a picture, or a banner OCR misses. For
-> every cut, the session renders a frame sheet (one frame a second) and reads it and the
-> transcript before handing the cut over. The owner reviews it before upload (C1536). Tracked:
-> #3969.
+> every cut, the session renders a frame sheet (one frame a second) from `cut.mp4` and reads it
+> and the redacted `index.md` before handing the cut over. The owner reviews it before upload
+> (C1536). Tracked: #3969.
 >
-> **LSR5 (not reviewable): the known lines stay on the owner's computer.** The known-lines
-> file is raw transcript: personal records, repo talk, possibly secrets. The session attached
-> to the owner's folder builds it there, from the coordinating session's transcript, and reads
-> it only from there. It is never committed, uploaded, or written to a session's own container.
-> The repo holds only the code that reads it and synthetic fixtures. No diff can show where a
-> session writes a file at run time, so it is held by the session's own conduct. Tracked: #3969.
+> **LSR5 (not reviewable): nothing raw reaches a session.** The known-lines file is raw
+> transcript: personal records, repo talk, possibly secrets. It is an export the coordinating
+> session writes of its own transcript into the owner's folder, and the session attached to
+> that folder never reads it; it never reads `index.json`, a frame or the recording either. The
+> repo holds only the code that reads them and synthetic fixtures. No diff can show which file
+> a session opens at run time, so it is held by the session's own conduct. Tracked: #3969.

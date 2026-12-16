@@ -1,17 +1,22 @@
+import { STREAM_POLICY } from "@video-render/stream-policy"
 import { ocrLines, heardWords, sceneList } from "@video-render/stream-read"
 import {
   cleared,
   redact,
+  recheckFinds,
   redactionFilter,
-  STREAM_REDACTION_POLICY,
+  sampleTimes,
   type Sample,
 } from "@video-render/stream-redaction"
 import {
   findsInFrame,
   findsInWords,
   mostlyInside,
+  redactedLines,
+  redactedWords,
   type OcrLine,
 } from "@video-render/stream-scan"
+import { seekArgs } from "@video-render/stream-tools"
 import { describe, expect, it } from "vitest"
 
 const FRAME = { width: 1920, height: 1080 }
@@ -39,7 +44,7 @@ describe("findsInFrame: the checklist read off a frame (LSR1, #3969)", () => {
   it.each([
     ["mail me at alex.doe@example.com", "email"],
     ["export GITHUB_TOKEN=ghp_A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6", "token"],
-    ["see https://claude.ai/code/session_01LDpdUK81361", "url-id"],
+    ["see https://example.test/code/session_0000TEST9999", "url-id"],
     ["home is at 192.168.1.20:8080", "ip"],
     ["call me on +1 555 123 4567", "phone-number"],
     ["then API_KEY=abc", "env"],
@@ -59,6 +64,8 @@ describe("findsInFrame: the checklist read off a frame (LSR1, #3969)", () => {
     ["card 4111 1111 1111 1111 here", "token"],
     ["call 555-1234 now", "phone-number"],
     ["call 555\u2013123\u20134567 now", "phone-number"],
+    ["dial 9123 4567 now", "phone-number"],
+    ["dial 12 34 56 78 now", "phone-number"],
   ])("%s is a %s find, boxed on its own words", (text, kind) => {
     const finds = findsInFrame([line(text, 60, 300)], REGIONS, OWN)
     const find = finds.find((f) => f.kind === kind)
@@ -182,9 +189,9 @@ describe("findsInWords: the checklist heard (LSR1)", () => {
         })),
         OWN
       ).map((f) => f.kind)
-    expect(heard("mail paul at example dot com today")).toContain("email")
-    expect(heard("mail paul@ example.com today")).toContain("email")
-    expect(heard("mail paul @example.com today")).toContain("email")
+    expect(heard("mail robin at example dot com today")).toContain("email")
+    expect(heard("mail robin@ example.com today")).toContain("email")
+    expect(heard("mail robin @example.com today")).toContain("email")
     expect(
       heard("call five five five one two three four five six seven now")
     ).toContain("phone-number")
@@ -235,7 +242,7 @@ const read = (atMs: number, lines: ReadonlyArray<OcrLine> = []): Sample => ({
   lines,
 })
 const span = { fromMs: 10_000, toMs: 14_000 }
-const every = STREAM_REDACTION_POLICY.sampleEveryMs
+const every = STREAM_POLICY.sampleEveryMs
 const covering = (): Array<Sample> =>
   Array.from({ length: 5 }, (_, i) => read(span.fromMs + i * every))
 
@@ -256,7 +263,7 @@ describe("redact: a cut is cleared only when every moment was read (LSR2)", () =
     ])
   })
 
-  it("an unread sample, a gap wider than a sample, or no hearing blocks it", () => {
+  it("an unread sample or a gap wider than a sample blocks it", () => {
     const unread = covering()
     unread[1] = { atMs: 11_000, read: false }
     expect(redact(span, unread, [], REGIONS, OWN, FRAME).blocked).toEqual([
@@ -266,9 +273,6 @@ describe("redact: a cut is cleared only when every moment was read (LSR2)", () =
     expect(redact(span, gapped, [], REGIONS, OWN, FRAME).blocked).toEqual([
       { why: "gap", fromMs: 11_000, toMs: 13_000 },
     ])
-    expect(redact(span, covering(), null, REGIONS, OWN, FRAME).blocked).toEqual(
-      [{ why: "no-hearing" }]
-    )
     expect(redact(span, [], [], REGIONS, OWN, FRAME).blocked).toEqual([
       { why: "gap", fromMs: 10_000, toMs: 14_000 },
     ])
@@ -300,8 +304,10 @@ describe("stream-read: the tools' outputs", () => {
       "5\t1\t2\t1\t1\t1\t1423\t401\t105\t23\t96.4\tKorean",
     ].join("\n")
     expect(
-      ocrLines(tsv).map((l) => l.words.map((w) => w.text).join(" "))
+      ocrLines(tsv)?.map((l) => l.words.map((w) => w.text).join(" "))
     ).toEqual(["Claude Code", "Korean"])
+    // A Tesseract without its tsv config prints plain text: no read.
+    expect(ocrLines("Claude Code\nKorean\n")).toBeNull()
   })
 
   it("reads a Whisper JSON's words onto the recording's clock", () => {
@@ -315,10 +321,12 @@ describe("stream-read: the tools' outputs", () => {
         },
       ],
     }
-    expect(heardWords(raw, 1, 5000)).toEqual([
-      { text: "Today", startMs: 5000, endMs: 5520, track: 1 },
-    ])
-    expect(heardWords("nope", 0, 0)).toBeNull()
+    expect(heardWords(raw)).toEqual([{ text: "Today", startMs: 0, endMs: 520 }])
+    expect(heardWords("nope")).toBeNull()
+    // A segment that said something and gave no words for it: no hearing.
+    expect(
+      heardWords({ segments: [{ text: " my key is", words: [] }] })
+    ).toBeNull()
   })
 
   it("reads PySceneDetect's scene list by its header", () => {
@@ -346,6 +354,140 @@ describe("mostlyInside: what the recheck forgives as a blur's own noise", () => 
     )
     expect(mostlyInside({ x: 280, y: 105, width: 60, height: 20 }, blur)).toBe(
       false
+    )
+  })
+})
+
+describe("redact carries a find and reads past the cut's edge (LSR2)", () => {
+  it("a neighbour that misreads the find still shows it, so the cover reaches past it", () => {
+    const samples = covering()
+    samples[2] = read(12_000, [
+      line("mail me at alex.doe@example.com", 60, 300),
+    ])
+    samples[3] = read(13_000, [line("mail me at alex.doe@exarnple", 60, 300)])
+    const r = redact(span, samples, [], REGIONS, OWN, FRAME)
+    expect(r.blurs.map((b) => [b.why, b.fromMs, b.toMs])).toEqual([
+      ["email", 1000, 4000],
+    ])
+  })
+
+  it("a number the cut's edge splits is muted where it is said inside", () => {
+    const words = [
+      "call",
+      "five",
+      "five",
+      "five",
+      "one",
+      "two",
+      "three",
+      "four",
+    ].map((text, i) => ({
+      text,
+      startMs: 8000 + i * 500,
+      endMs: 8000 + i * 500 + 400,
+    }))
+    const r = redact(span, covering(), words, REGIONS, OWN, FRAME)
+    expect(r.mutes.map((m) => [m.why, m.fromMs])).toEqual([["phone-number", 0]])
+  })
+
+  it("a pattern find is filled opaque; a record is blurred", () => {
+    const samples = covering()
+    samples[2] = read(12_000, [
+      line("alex.doe@example.com", 60, 300),
+      line("Korean 34 min", 1420, 400),
+    ])
+    const graph = redactionFilter(
+      redact(span, samples, [], REGIONS, OWN, FRAME)
+    )
+    expect(graph).toMatch(/drawbox=x=\d+:y=\d+:w=\d+:h=\d+:color=black:t=fill/u)
+    expect(graph).toContain("boxblur")
+  })
+})
+
+describe("recheckFinds: what the second read of a cut refuses it for (LSR3)", () => {
+  const doubtful = (text: string, x: number, y: number): OcrLine => ({
+    words: [{ text, box: { x, y, width: 80, height: 30 }, conf: 30 }],
+  })
+  const samples = covering()
+  samples[2] = read(12_000, [line("mail me at alex.doe@example.com", 60, 300)])
+  const r = redact(span, samples, [], REGIONS, OWN, FRAME)
+
+  it("forgives a doubtful word inside a cover, or the same word seen there", () => {
+    const inCover = r.blurs[0]?.box
+    if (inCover === undefined) throw new Error("no cover")
+    expect(
+      recheckFinds(
+        [doubtful("xq9", inCover.x + 10, inCover.y + 5)],
+        2000,
+        r,
+        samples,
+        REGIONS,
+        OWN
+      )
+    ).toEqual([])
+    expect(
+      recheckFinds([doubtful("Mail", 55, 298)], 2000, r, samples, REGIONS, OWN)
+    ).toEqual([])
+  })
+
+  it("refuses a doubtful word the first read never saw there, even beside a cover", () => {
+    expect(
+      recheckFinds(
+        [doubtful("s3cr3t", 60, 340)],
+        2000,
+        r,
+        samples,
+        REGIONS,
+        OWN
+      ).map((f) => f.kind)
+    ).toEqual(["doubtful"])
+  })
+})
+
+describe("redacted text: what a session may read of a frame or a hearing (LSR3)", () => {
+  it("every find is replaced by its kind", () => {
+    expect(
+      redactedLines(
+        [
+          line("mail me at alex.doe@example.com", 60, 300),
+          line("Korean 34 min", 1420, 400),
+          // A banner's preview has no screen word of its own; the banner's
+          // cover over the phone takes it.
+          line("Messages * now", 1400, 100),
+          line("Alex: see you at six", 1400, 150),
+        ],
+        REGIONS,
+        OWN
+      )
+    ).toEqual([
+      "mail me at [email]",
+      "[record]",
+      "[notification]",
+      "[notification]",
+    ])
+    const words = ["the", "oak", "box", "answered"].map((text, i) => ({
+      text,
+      startMs: i * 500,
+      endMs: i * 500 + 400,
+    }))
+    expect(redactedWords(words, OWN)).toBe("the [private] answered")
+  })
+})
+
+describe("sampling: each frame sought on its own, at its own time (LSR2)", () => {
+  it("samples every second and the moment before the end", () => {
+    expect(sampleTimes(0, 3000, 1000)).toEqual([0, 1000, 2000, 2950])
+    expect(sampleTimes(0, 2000, 1000, 500)).toEqual([500, 1500, 1950])
+  })
+
+  it("seeks before the input and writes one frame, per time", () => {
+    const args = seekArgs("My Videos/a b.mkv", 12_000, "f.png", "first")
+    expect(args.indexOf("-ss")).toBeLessThan(args.indexOf("-i"))
+    expect(args[args.indexOf("-ss") + 1]).toBe("12.000")
+    expect(args[args.indexOf("-i") + 1]).toBe("My Videos/a b.mkv")
+    expect(args.slice(-3)).toEqual(["-frames:v", "1", "f.png"])
+    expect(seekArgs("a.mkv", 0, "f.png", "second")).toContain(
+      "scale=iw*2:ih*2:flags=lanczos"
     )
   })
 })

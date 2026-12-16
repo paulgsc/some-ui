@@ -1,47 +1,35 @@
 /**
- * A livestream cut's redaction, failing closed (#3969; LSR1–LSR4 in
+ * A livestream cut's redaction, failing closed (#3969; LSR1–LSR5 in
  * `docs/conversation-essays.md`, "A livestream as a source"). From what the
  * scan found on each sampled frame and in the words heard (`./stream-scan`),
- * it plans the blurs and mutes, checks that the samples cover the whole cut,
- * and gives the cut's verdict: `cleared` only when every moment was read and
- * every find is covered. Anything it could not read blocks the cut.
+ * it plans the covers and mutes, checks that the samples cover the whole
+ * cut, and gives the cut's verdict: `cleared` only when every moment was
+ * read and every find is covered. It also decides what the second read of
+ * the written cut may forgive (`recheckFinds`).
  *
- * The evidence it keeps (`stream.redaction/1`) holds what OCR read, so it
- * stays on the owner's computer beside the raw recording; only the cut leaves.
- *
- * It is pure; `./stream-cli` samples, reads and cuts.
+ * It is pure; `./stream-cli` samples, reads and cuts. Its bounds are
+ * `STREAM_POLICY`'s.
  */
 
 import { assertNever } from "@some-ui/core-utils"
 import { z } from "zod"
 
+import { STREAM_POLICY } from "./stream-policy"
+import type { StreamWord } from "./stream-read"
 import {
   FIND_KINDS,
   findsInFrame,
   findsInWords,
+  mostlyInside,
+  overlaps,
+  sameWord,
   type Box,
   type FindKind,
+  type FrameFind,
   type OcrLine,
   type PrivateTerms,
   type Regions,
 } from "./stream-scan"
-
-/**
- * How densely a cut is sampled and how wide its covers are. Policy, moved
- * with the story (C771); `sampleEveryMs` bounds how long a thing can show
- * unseen, so a find's blur reaches back to the sample before it and on to
- * the one after.
- */
-export const STREAM_REDACTION_POLICY = {
-  /** The longest gap between two read samples. */
-  sampleEveryMs: 1000,
-  /** Grown around a find's box on every side, in pixels. */
-  padPx: 12,
-  /** Heard around a muted word, before and after: Whisper's word times drift. */
-  mutePadMs: 400,
-  /** The longest cut that leaves, as the owner set an essay's length (#3969). */
-  mostCutMs: 600_000,
-} as const
 
 /** One sampled frame: when, and what OCR read; `read: false` when it could not. */
 export type Sample =
@@ -52,7 +40,22 @@ export type Sample =
     }
   | { readonly atMs: number; readonly read: false }
 
-/** A blur over a box of the frame, from `fromMs` to `toMs` of the cut. */
+/**
+ * How a find is covered: what a pattern names (an address, a key, a number,
+ * a private term) by an opaque fill, which no filter can undo; a screen or a
+ * record, whose shape is part of the essay, by a heavy blur.
+ */
+const FILLED: ReadonlySet<FindKind> = new Set<FindKind>([
+  "email",
+  "token",
+  "url-id",
+  "ip",
+  "phone-number",
+  "env",
+  "private",
+])
+
+/** A cover over a box of the frame, from `fromMs` to `toMs` of the cut. */
 type Blur = {
   readonly fromMs: number
   readonly toMs: number
@@ -67,14 +70,16 @@ type Mute = {
   readonly why: FindKind
 }
 
+/** A stretch of time, in ms. */
+type Stretch = { readonly fromMs: number; readonly toMs: number }
+
 /** Why a cut can't be cleared. */
 export type Blocked =
   | { readonly why: "unread"; readonly atMs: number }
-  | { readonly why: "gap"; readonly fromMs: number; readonly toMs: number }
-  | { readonly why: "no-hearing" }
+  | ({ readonly why: "gap" } & Stretch)
 
 /** The cut to redact: a span of the recording, on its clock. */
-export type CutSpan = { readonly fromMs: number; readonly toMs: number }
+export type CutSpan = Stretch
 
 export type Redaction = {
   readonly span: CutSpan
@@ -83,11 +88,8 @@ export type Redaction = {
   readonly blocked: ReadonlyArray<Blocked>
 }
 
-export type HeardWord = {
-  readonly text: string
-  readonly startMs: number
-  readonly endMs: number
-}
+/** The source frame's size, in pixels. */
+export type Frame = { readonly width: number; readonly height: number }
 
 const grown = (b: Box, pad: number, frame: Frame): Box => {
   const x = Math.max(0, Math.floor(b.x - pad))
@@ -99,9 +101,6 @@ const grown = (b: Box, pad: number, frame: Frame): Box => {
     height: Math.min(frame.height, Math.ceil(b.y + b.height + pad)) - y,
   }
 }
-
-/** The source frame's size, in pixels. */
-export type Frame = { readonly width: number; readonly height: number }
 
 const sameBox = (a: Box, b: Box): boolean =>
   a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height
@@ -122,22 +121,71 @@ function joined(blurs: ReadonlyArray<Blur>): ReadonlyArray<Blur> {
 }
 
 /**
+ * Each stretch of `span` that samples at `times` leave wider than `everyMs`
+ * unread, its edges included: the one rule both reads of a cut are held to.
+ */
+export function unreadStretches(
+  times: ReadonlyArray<number>,
+  span: Stretch,
+  everyMs: number
+): ReadonlyArray<Stretch> {
+  const inside = times.filter((t) => t >= span.fromMs && t <= span.toMs)
+  const edges = [span.fromMs, ...[...inside].sort((a, b) => a - b), span.toMs]
+  return edges.flatMap((t, i) => {
+    const next = edges[i + 1]
+    return next !== undefined && next - t > everyMs
+      ? [{ fromMs: t, toMs: next }]
+      : []
+  })
+}
+
+/**
+ * When a span is sampled (LSR2): every `everyMs` from `fromMs` up to `toMs`, offset by `phaseMs`, and the moment before `toMs`,
+ * each sought on its own (`seekArgs`, `./stream-tools`).
+ */
+export function sampleTimes(
+  fromMs: number,
+  toMs: number,
+  everyMs: number,
+  phaseMs = 0
+): ReadonlyArray<number> {
+  const out: Array<number> = []
+  for (let t = fromMs + phaseMs; t < toMs; t += everyMs) out.push(t)
+  out.push(Math.max(fromMs, toMs - 50))
+  return out
+}
+
+/**
+ * The words of a sample's lines that reach `box`: a find's own words and the
+ * rest of its line, so a neighbour that misreads the find itself ("example"
+ * as "exarnple") still matches it by the words around it.
+ */
+const wordsOn = (s: Sample, box: Box): ReadonlyArray<string> =>
+  s.read
+    ? s.lines
+        .filter((l) => l.words.some((w) => overlaps(w.box, box)))
+        .flatMap((l) => l.words.map((w) => w.text))
+    : []
+
+/**
  * The redaction of a cut (LSR2): every sample in it checked, each find
- * blurred from the sample before it to the sample after (or the cut's
- * edge), each heard find muted, and every reason it can't be cleared. The
- * samples may leave no stretch of the cut wider than `sampleEveryMs`
- * unread, its edges included; an unread sample, a gap or a missing hearing
- * blocks it.
+ * covered from the sample before the first that shows it to the sample after
+ * the last, where a neighbouring sample that reads one of the same words on
+ * the find's box still shows it (a neighbour may misread the rest), and each
+ * heard find muted, the words heard `contextMs` either side read with the
+ * cut's so a number its edge splits is found whole. The samples may leave
+ * no stretch of the cut wider than `sampleEveryMs` unread, its edges
+ * included; an unread sample or a gap blocks it.
  */
 export function redact(
   span: CutSpan,
   samples: ReadonlyArray<Sample>,
-  heard: ReadonlyArray<HeardWord> | null,
+  heard: ReadonlyArray<StreamWord>,
   regions: Regions,
   own: PrivateTerms,
   frame: Frame
 ): Redaction {
-  const { sampleEveryMs, padPx, mutePadMs } = STREAM_REDACTION_POLICY
+  const { sampleEveryMs, padPx, mutePadMs, contextMs } = STREAM_POLICY
   const sorted = [...samples].sort((a, b) => a.atMs - b.atMs)
   const within = sorted.filter(
     (s, i) =>
@@ -147,49 +195,50 @@ export function redact(
         (sorted[i + 1]?.atMs ?? Infinity) > span.fromMs) ||
       (s.atMs > span.toMs && (sorted[i - 1]?.atMs ?? -Infinity) < span.toMs)
   )
-  const blocked: Array<Blocked> = []
-  const first = within[0]
-  const last = within.at(-1)
-  if (first === undefined || last === undefined)
-    blocked.push({ why: "gap", fromMs: span.fromMs, toMs: span.toMs })
-  else {
-    if (first.atMs - span.fromMs > sampleEveryMs)
-      blocked.push({ why: "gap", fromMs: span.fromMs, toMs: first.atMs })
-    if (span.toMs - last.atMs > sampleEveryMs)
-      blocked.push({ why: "gap", fromMs: last.atMs, toMs: span.toMs })
-    for (let i = 1; i < within.length; i++) {
-      const a = within[i - 1]
-      const b = within[i]
-      if (a !== undefined && b !== undefined && b.atMs - a.atMs > sampleEveryMs)
-        blocked.push({ why: "gap", fromMs: a.atMs, toMs: b.atMs })
-    }
-  }
+  const blocked: Array<Blocked> = unreadStretches(
+    within.map((s) => s.atMs),
+    span,
+    sampleEveryMs
+  ).map((g) => ({ why: "gap", ...g }))
   const clip = (ms: number): number =>
     Math.min(span.toMs, Math.max(span.fromMs, ms)) - span.fromMs
+  const still = (
+    k: number,
+    box: Box,
+    words: ReadonlyArray<string>
+  ): boolean => {
+    const s = within[k]
+    return (
+      s !== undefined &&
+      wordsOn(s, box).some((w) => words.some((x) => sameWord(w, x)))
+    )
+  }
   const blurs: Array<Blur> = []
   within.forEach((s, i) => {
     if (!s.read) {
       blocked.push({ why: "unread", atMs: s.atMs })
       return
     }
-    const before = within[i - 1]?.atMs ?? span.fromMs
-    const after = within[i + 1]?.atMs ?? span.toMs
-    for (const f of findsInFrame(s.lines, regions, own))
+    for (const f of findsInFrame(s.lines, regions, own)) {
+      const words = wordsOn(s, f.box)
+      let first = i
+      while (still(first - 1, f.box, words)) first -= 1
+      let last = i
+      while (still(last + 1, f.box, words)) last += 1
       blurs.push({
-        fromMs: clip(before),
-        toMs: clip(after),
+        fromMs: clip(within[first - 1]?.atMs ?? span.fromMs),
+        toMs: clip(within[last + 1]?.atMs ?? span.toMs),
         box: grown(f.box, padPx, frame),
         why: f.kind,
       })
+    }
   })
-  if (heard === null) blocked.push({ why: "no-hearing" })
-  const mutes = (
-    heard === null
-      ? []
-      : findsInWords(
-          heard.filter((w) => w.endMs >= span.fromMs && w.startMs <= span.toMs),
-          own
-        )
+  const mutes = findsInWords(
+    heard.filter(
+      (w) =>
+        w.endMs >= span.fromMs - contextMs && w.startMs <= span.toMs + contextMs
+    ),
+    own
   ).map((f) => ({
     fromMs: clip(f.startMs - mutePadMs),
     toMs: clip(f.endMs + mutePadMs),
@@ -206,14 +255,56 @@ export function redact(
 /** Whether a redaction clears its cut to leave the owner's computer (LSR2). */
 export const cleared = (r: Redaction): boolean => r.blocked.length === 0
 
-const seconds = (ms: number): string => (ms / 1000).toFixed(3)
+/**
+ * What the second read of a written cut finds on one of its frames that
+ * refuses the cut (LSR3). Every find counts but a doubtful word forgiven
+ * where it was already judged: mostly inside a cover lying there at `atMs`
+ * (the covered pixels' noise), or the same word, in any case, that the first
+ * read saw on that spot within a sample either side (a clear word reread
+ * badly beside a cover). Text changed in place, or a line scrolled in, is
+ * something the first read never saw. `atMs` and the covers are on the
+ * cut's clock; the first read's samples on the recording's, the cut starting
+ * at `fromMs`.
+ */
+export function recheckFinds(
+  lines: ReadonlyArray<OcrLine>,
+  atMs: number,
+  r: Redaction,
+  first: ReadonlyArray<Sample>,
+  regions: Regions,
+  own: PrivateTerms
+): ReadonlyArray<FrameFind> {
+  const covers = r.blurs
+    .filter((b) => b.fromMs <= atMs && atMs <= b.toMs)
+    .map((b) => b.box)
+  const seen = first
+    .filter(
+      (s) =>
+        Math.abs(s.atMs - r.span.fromMs - atMs) <= STREAM_POLICY.sampleEveryMs
+    )
+    .flatMap((s) => (s.read ? s.lines.flatMap((l) => l.words) : []))
+  return lines.flatMap((line) =>
+    findsInFrame([line], regions, own).filter((f) => {
+      if (f.kind !== "doubtful") return true
+      // A doubtful find is one word's, on that word's own box.
+      const text = line.words.find((w) => sameBox(w.box, f.box))?.text ?? ""
+      return !(
+        covers.some((box) => mostlyInside(f.box, box)) ||
+        seen.some((w) => sameWord(w.text, text) && overlaps(w.box, f.box))
+      )
+    })
+  )
+}
+
+/** Milliseconds as ffmpeg's seconds. */
+export const seconds = (ms: number): string => (ms / 1000).toFixed(3)
 
 /**
  * The ffmpeg filter graph that applies a redaction to the cut's own clock
- * (its input trimmed to the span): each blur a crop of the frame, blurred
- * and laid back over its box while it lasts, each mute the sound silenced.
- * Its sound is read from `audio` (a stream, or a label a mix wrote); its
- * video comes out as `[v]`, its sound as `[a]`.
+ * (its input trimmed to the span): each cover, while it lasts, an opaque
+ * fill or a crop blurred and laid back (`FILLED`), each mute the sound
+ * silenced. Its sound is read from `audio` (a stream, or a label a mix
+ * wrote); its video comes out as `[v]`, its sound as `[a]`.
  */
 export function redactionFilter(r: Redaction, audio = "0:a"): string {
   const parts: Array<string> = []
@@ -221,12 +312,17 @@ export function redactionFilter(r: Redaction, audio = "0:a"): string {
   r.blurs.forEach((b, i) => {
     const { x, y, width, height } = b.box
     const on = `between(t,${seconds(b.fromMs)},${seconds(b.toMs)})`
-    parts.push(
-      `[${v}]split=2[base${i}][src${i}]`,
-      `[src${i}]crop=${width}:${height}:${x}:${y},boxblur=luma_radius=min(w\\,h)/4:luma_power=3[blur${i}]`,
-      `[base${i}][blur${i}]overlay=${x}:${y}:enable='${on}'[v${i}]`
-    )
-    v = `v${i}`
+    if (FILLED.has(b.why))
+      parts.push(
+        `[${v}]drawbox=x=${String(x)}:y=${String(y)}:w=${String(width)}:h=${String(height)}:color=black:t=fill:enable='${on}'[v${String(i)}]`
+      )
+    else
+      parts.push(
+        `[${v}]split=2[base${String(i)}][src${String(i)}]`,
+        `[src${String(i)}]crop=${String(width)}:${String(height)}:${String(x)}:${String(y)},boxblur=luma_radius=min(w\\,h)/4:luma_power=3[blur${String(i)}]`,
+        `[base${String(i)}][blur${String(i)}]overlay=${String(x)}:${String(y)}:enable='${on}'[v${String(i)}]`
+      )
+    v = `v${String(i)}`
   })
   parts.push(`[${v}]null[v]`)
   const silenced = r.mutes.map(
@@ -239,14 +335,15 @@ export function redactionFilter(r: Redaction, audio = "0:a"): string {
   return parts.join(";\n")
 }
 
-const BoxSchema = z.strictObject({
+/** A box in a file the owner writes or the runner keeps. */
+export const BoxSchema = z.strictObject({
   x: z.number().int().nonnegative(),
   y: z.number().int().nonnegative(),
   width: z.number().int().positive(),
   height: z.number().int().positive(),
 })
 
-/** The evidence an essay keeps of one cut (#3969): on the owner's computer only. */
+/** The evidence an essay keeps of one cut (#3969). */
 export const STREAM_EVIDENCE_SCHEMA = "stream.redaction/1"
 
 const StreamEvidenceSchema = z.strictObject({
@@ -256,7 +353,10 @@ const StreamEvidenceSchema = z.strictObject({
     fromMs: z.number().int().nonnegative(),
     toMs: z.number().int().positive(),
   }),
-  /** Each sample's time and the text OCR read off it, line by line. */
+  /**
+   * Each sample's time and what OCR read off it, line by line, with every
+   * find replaced by its kind (`redactedLines`): a session may read it (LSR3).
+   */
   samples: z.array(
     z.strictObject({
       atMs: z.number().int().nonnegative(),
@@ -287,6 +387,10 @@ const StreamEvidenceSchema = z.strictObject({
 
 export type StreamEvidence = z.infer<typeof StreamEvidenceSchema>
 
+/** The evidence as the text written beside the cut, checked against its schema first. */
+export const evidenceText = (e: StreamEvidence): string =>
+  `${JSON.stringify(StreamEvidenceSchema.parse(e), null, 2)}\n`
+
 /** A blocked reason in plain words, for the evidence and the owner's log. */
 export function blockedText(b: Blocked): string {
   switch (b.why) {
@@ -295,9 +399,6 @@ export function blockedText(b: Blocked): string {
     }
     case "gap": {
       return `nothing was read from ${seconds(b.fromMs)} s to ${seconds(b.toMs)} s`
-    }
-    case "no-hearing": {
-      return "the cut's words were not heard, so nothing said could be checked"
     }
     default: {
       return assertNever(b)

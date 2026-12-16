@@ -12,7 +12,6 @@ const heardFrom = (atMs: number, text: string): Array<StreamWord> =>
     text: t,
     startMs: atMs + i * 400,
     endMs: atMs + i * 400 + 300,
-    track: 0,
   }))
 
 const KNOWN: KnownLines = {

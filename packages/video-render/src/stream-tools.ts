@@ -1,22 +1,18 @@
 /**
  * The tools the livestream source runs on the owner's computer (#3969):
  * ffmpeg and ffprobe, Tesseract, PySceneDetect and a local Whisper
- * (`whisper-ctranslate2`). Each is called with its arguments as a list,
- * never through a shell, so a path with spaces or backslashes (a Windows
- * `My Videos` folder) reaches it whole. What they write is read by
- * `./stream-read`; `./stream-cli` decides what to run.
+ * (`whisper-ctranslate2`), each through `runTool` (`./node`): its arguments
+ * a list, never a shell, and a missing tool named. What they write is read
+ * by `./stream-read`; `./stream-cli` decides what to run.
  */
 
-import { execFileSync } from "node:child_process"
-import { createHash } from "node:crypto"
-import { createReadStream, existsSync } from "node:fs"
+import { existsSync } from "node:fs"
 import { mkdir, readFile, rm } from "node:fs/promises"
 import { join } from "node:path"
-import { pipeline } from "node:stream/promises"
 
-import { z } from "zod"
-
-import type { Parsed } from "./cut-list"
+import { nodePorts, runTool } from "./node"
+import { fail } from "./refused"
+import { STREAM_POLICY } from "./stream-policy"
 import {
   heardWords,
   ocrLines,
@@ -24,165 +20,196 @@ import {
   type StreamScene,
   type StreamWord,
 } from "./stream-read"
-import type { Frame } from "./stream-redaction"
+import { seconds, type Frame } from "./stream-redaction"
 import type { OcrLine } from "./stream-scan"
 
-const run = (cmd: string, args: ReadonlyArray<string>): string =>
-  execFileSync(cmd, args, {
-    encoding: "utf8",
-    maxBuffer: 1 << 28,
-    stdio: ["ignore", "pipe", "pipe"],
-  })
-
-const seconds = (ms: number): string => (ms / 1000).toFixed(3)
-
-/** What ffprobe says of a recording: its length, frame and audio tracks. */
+/** What a recording is: its length, frame and sound streams. */
 export type Probed = {
   readonly durationMs: number
   readonly frame: Frame
   readonly tracks: number
 }
 
-const ProbeSchema = z.object({
-  format: z.object({ duration: z.coerce.number() }),
-  streams: z.array(
-    z.object({
-      codec_type: z.string(),
-      width: z.number().optional(),
-      height: z.number().optional(),
-    })
-  ),
-})
-
-/** The recording's length, frame and audio tracks, or why it has none. */
-export function probe(file: string): Parsed<Probed> {
-  const parsed = ProbeSchema.safeParse(
-    JSON.parse(
-      run("ffprobe", [
-        "-v",
-        "error",
-        "-show_entries",
-        "format=duration:stream=codec_type,width,height",
-        "-of",
-        "json",
-        file,
-      ])
-    )
-  )
-  if (!parsed.success) return { ok: false, problems: [`${file}: unreadable`] }
-  const video = parsed.data.streams.find((s) => s.codec_type === "video")
-  const tracks = parsed.data.streams.filter((s) => s.codec_type === "audio")
-  if (video?.width === undefined || video.height === undefined)
-    return { ok: false, problems: [`${file}: it has no picture`] }
-  if (tracks.length === 0)
-    return { ok: false, problems: [`${file}: it has no sound`] }
+/** The recording's length, frame and sound, refusing one without a picture or sound. */
+export async function probe(file: string): Promise<Probed> {
+  const facts = await nodePorts(process.cwd()).probe(file)
+  if (facts === null) return fail([`${file}: it can't be read`])
+  if (facts.width === 0 || facts.height === 0)
+    return fail([`${file}: it has no picture`])
+  const tracks = facts.audioTracks ?? 0
+  if (tracks === 0) return fail([`${file}: it has no sound`])
   return {
-    ok: true,
-    value: {
-      durationMs: Math.round(parsed.data.format.duration * 1000),
-      frame: { width: video.width, height: video.height },
-      tracks: tracks.length,
-    },
+    durationMs: facts.durationMs,
+    frame: { width: facts.width, height: facts.height },
+    tracks,
   }
 }
 
+/** A file's SHA-256, read as a stream: a recording is gigabytes. */
+export async function sha256(file: string): Promise<string> {
+  const sum = await nodePorts(process.cwd()).sha256(file)
+  return sum ?? fail([`${file}: it can't be read`])
+}
+
+/** Refuses a Tesseract older than `tesseractLeast`, which would skip the Sauvola read without a word. */
+export async function checkTesseract(): Promise<void> {
+  const ran = await runTool("tesseract", ["--version"], process.cwd())
+  const said = `${ran.stdout.toString("utf8")}\n${ran.stderr}`
+  const [major, minor] = (/tesseract\s+v?(\d+)\.(\d+)/iu.exec(said) ?? [])
+    .slice(1)
+    .map(Number)
+  const [leastMajor, leastMinor] = STREAM_POLICY.tesseractLeast
+  if (
+    major === undefined ||
+    minor === undefined ||
+    major < leastMajor ||
+    (major === leastMajor && minor < leastMinor)
+  )
+    return fail([
+      `Tesseract ${String(leastMajor)}.${String(leastMinor)} or newer is needed`,
+    ])
+}
+
+/** How a frame is read: the first read's way, and the second's, unlike it so the two don't share a blind spot. */
+export type Reading = "first" | "second"
+
+/** The ffmpeg arguments that write the one frame on screen at `atMs` of `file` to `png`, upscaled for the second reading. */
+export const seekArgs = (
+  file: string,
+  atMs: number,
+  png: string,
+  reading: Reading
+): ReadonlyArray<string> => [
+  "-hide_banner",
+  "-loglevel",
+  "error",
+  "-y",
+  // Before the input, so the seek lands on the frame on screen at that time.
+  "-ss",
+  seconds(atMs),
+  "-i",
+  file,
+  ...(reading === "second" ? ["-vf", "scale=iw*2:ih*2:flags=lanczos"] : []),
+  "-frames:v",
+  "1",
+  png,
+]
+
 /**
  * The frame shown at each of `times` (ms) of `file`, as PNGs in `dir`: each
- * sought on its own, so the frame is the one on screen at that time and the
- * time it is labelled with is its own. A time no frame was written for is
- * left out, which the redaction reads as a gap.
+ * sought on its own (`seekArgs`), so the time it is labelled with is its
+ * own. A time no frame was written for is left out, which the redaction
+ * reads as a gap.
  */
 export async function framesAt(
   file: string,
   times: ReadonlyArray<number>,
-  dir: string
+  dir: string,
+  reading: Reading
 ): Promise<ReadonlyArray<{ readonly atMs: number; readonly png: string }>> {
   await rm(dir, { recursive: true, force: true })
   await mkdir(dir, { recursive: true })
-  return times.flatMap((atMs, i) => {
+  const out: Array<{ atMs: number; png: string }> = []
+  for (const [i, atMs] of times.entries()) {
     const png = join(dir, `${String(i).padStart(7, "0")}.png`)
-    try {
-      run("ffmpeg", [
-        "-hide_banner",
-        "-loglevel",
-        "error",
-        "-y",
-        "-ss",
-        seconds(atMs),
-        "-i",
-        file,
-        "-frames:v",
-        "1",
-        png,
-      ])
-      // Past the last frame ffmpeg writes nothing: no sample, a gap.
-      return existsSync(png) ? [{ atMs, png }] : []
-    } catch {
-      return []
-    }
-  })
-}
-
-/**
- * What Tesseract reads off a PNG, by its default threshold and by Sauvola's
- * (which reads dark text on a mid-gray banner the default loses), every
- * line of both, since a find in either counts; null when a pass fails.
- */
-export function readFrame(png: string): ReadonlyArray<OcrLine> | null {
-  try {
-    return [0, 2].flatMap((method) =>
-      ocrLines(
-        run("tesseract", [
-          png,
-          "stdout",
-          "--psm",
-          "11",
-          "-c",
-          `thresholding_method=${String(method)}`,
-          "tsv",
-        ])
-      )
-    )
-  } catch {
-    return null
+    await runTool("ffmpeg", seekArgs(file, atMs, png, reading), dir)
+    if (existsSync(png)) out.push({ atMs, png })
   }
+  return out
+}
+
+/** A line's boxes divided back from an upscaled frame to the recording's pixels. */
+const scaledDown = (line: OcrLine, by: number): OcrLine => ({
+  words: line.words.map((w) => ({
+    ...w,
+    box: {
+      x: Math.floor(w.box.x / by),
+      y: Math.floor(w.box.y / by),
+      width: Math.ceil(w.box.width / by),
+      height: Math.ceil(w.box.height / by),
+    },
+  })),
+})
+
+/**
+ * What Tesseract reads off a PNG, every line of each pass, since a find in
+ * either counts; null when a pass fails or prints no TSV. The first reading
+ * passes its default threshold and Sauvola's over sparse text (which reads
+ * dark text on a mid-gray banner the default loses); the second, over an
+ * upscaled frame, reads it as one block and as sparse text, so it does not
+ * share the first's blind spot.
+ */
+export async function readFrame(
+  png: string,
+  reading: Reading
+): Promise<ReadonlyArray<OcrLine> | null> {
+  const passes =
+    reading === "first"
+      ? [
+          ["--psm", "11", "-c", "thresholding_method=0"],
+          ["--psm", "11", "-c", "thresholding_method=2"],
+        ]
+      : [
+          ["--psm", "6", "-c", "thresholding_method=2"],
+          ["--psm", "11", "-c", "thresholding_method=0"],
+        ]
+  const scale = reading === "second" ? 2 : 1
+  const out: Array<OcrLine> = []
+  for (const pass of passes) {
+    const ran = await runTool(
+      "tesseract",
+      [png, "stdout", ...pass, "tsv"],
+      process.cwd()
+    )
+    const lines = ran.ok ? ocrLines(ran.stdout.toString("utf8")) : null
+    if (lines === null) return null
+    out.push(...lines.map((l) => scaledDown(l, scale)))
+  }
+  return out
 }
 
 /**
- * Each audio track's words, heard by a local Whisper, on the recording's
- * clock; `span` hears only that part. Null when Whisper wrote nothing it
- * could read for a track, which the redaction reads as no hearing.
+ * Every sound stream of `file` mixed and heard by a local Whisper `model`,
+ * on the file's clock; null when Whisper wrote nothing readable, or a
+ * segment it heard gave no words.
  */
 export async function hear(
   file: string,
   tracks: number,
   model: string,
-  work: string,
-  span: { readonly fromMs: number; readonly toMs: number } | null
+  work: string
 ): Promise<ReadonlyArray<StreamWord> | null> {
   await mkdir(work, { recursive: true })
-  const all: Array<StreamWord> = []
-  for (let k = 0; k < tracks; k++) {
-    const wav = join(work, `track-${String(k)}.wav`)
-    run("ffmpeg", [
+  const wav = join(work, "sound.wav")
+  const mixed = await runTool(
+    "ffmpeg",
+    [
       "-hide_banner",
       "-loglevel",
       "error",
       "-y",
-      ...(span === null
-        ? []
-        : ["-ss", seconds(span.fromMs), "-to", seconds(span.toMs)]),
       "-i",
       file,
-      "-map",
-      `0:a:${String(k)}`,
+      ...(tracks > 1
+        ? [
+            "-filter_complex",
+            `${Array.from({ length: tracks }, (_, k) => `[0:a:${String(k)}]`).join("")}amix=inputs=${String(tracks)}:normalize=0[a]`,
+            "-map",
+            "[a]",
+          ]
+        : ["-map", "0:a:0"]),
       "-ac",
       "1",
       "-ar",
       "16000",
       wav,
-    ])
-    run("whisper-ctranslate2", [
+    ],
+    work
+  )
+  if (!mixed.ok) return null
+  const ran = await runTool(
+    "whisper-ctranslate2",
+    [
       wav,
       "--model",
       model,
@@ -192,50 +219,49 @@ export async function hear(
       "json",
       "--output_dir",
       work,
-    ])
-    const raw: unknown = JSON.parse(
-      await readFile(join(work, `track-${String(k)}.json`), "utf8")
-    )
-    const words = heardWords(raw, k, span?.fromMs ?? 0)
-    if (words === null) return null
-    all.push(...words)
-  }
-  return all.sort((a, b) => a.startMs - b.startMs)
+    ],
+    work
+  )
+  if (!ran.ok) return null
+  const raw: unknown = JSON.parse(
+    await readFile(join(work, "sound.json"), "utf8")
+  )
+  return heardWords(raw)
 }
 
-/** The recording's scenes, by PySceneDetect's adaptive detector. */
+/** The recording's scenes, by PySceneDetect's adaptive detector; null when it failed. */
 export async function scenes(
   file: string,
   work: string
-): Promise<ReadonlyArray<StreamScene>> {
-  run("scenedetect", [
-    "-i",
-    file,
-    "-o",
-    work,
-    "-q",
-    "detect-adaptive",
-    "list-scenes",
-    "-f",
-    "scenes.csv",
-  ])
-  return sceneList(await readFile(join(work, "scenes.csv"), "utf8"))
+): Promise<ReadonlyArray<StreamScene> | null> {
+  const ran = await runTool(
+    "scenedetect",
+    [
+      "-i",
+      file,
+      "-o",
+      work,
+      "-q",
+      "detect-adaptive",
+      "list-scenes",
+      "-f",
+      "scenes.csv",
+    ],
+    work
+  )
+  return ran.ok
+    ? sceneList(await readFile(join(work, "scenes.csv"), "utf8"))
+    : null
 }
 
-/** A file's SHA-256, read as a stream: a recording is gigabytes. */
-export async function sha256(file: string): Promise<string> {
-  const hash = createHash("sha256")
-  await pipeline(createReadStream(file), hash)
-  return hash.digest("hex")
-}
-
-/** Cuts `span` of `file` to `out` through the filter graph in `graph` (its video `[v]`, its sound `[a]`). */
-export function cutThrough(
+/** Cuts `span` of `file` to `out` through the filter graph in `graph` (its video `[v]`, its sound `[a]`); whether it was written. */
+export async function cutThrough(
   file: string,
   span: { readonly fromMs: number; readonly toMs: number },
   graph: string,
-  out: string
-): void {
+  out: string,
+  work: string
+): Promise<boolean> {
   const args = (graphArgs: ReadonlyArray<string>): ReadonlyArray<string> => [
     "-hide_banner",
     "-loglevel",
@@ -269,14 +295,15 @@ export function cutThrough(
     out,
   ]
   // ffmpeg 7 reads a graph from a file as `-/filter_complex`, and deprecates
-  // `-filter_complex_script`, which an older one (6) alone knows.
-  try {
-    run("ffmpeg", args(["-/filter_complex", graph]))
-  } catch (e) {
-    // Only an ffmpeg that doesn't know the option is tried the old way; any
-    // other failure (a full disk) is the cut's.
-    const told = e instanceof Error && "stderr" in e ? String(e.stderr) : ""
-    if (!/unrecognized option|option not found/iu.test(told)) throw e
-    run("ffmpeg", args(["-filter_complex_script", graph]))
-  }
+  // `-filter_complex_script`, which an older one (6) alone knows; only an
+  // ffmpeg that doesn't know the option is tried the old way.
+  const ran = await runTool("ffmpeg", args(["-/filter_complex", graph]), work)
+  if (ran.ok) return true
+  if (!/unrecognized option|option not found/iu.test(ran.stderr)) return false
+  const old = await runTool(
+    "ffmpeg",
+    args(["-filter_complex_script", graph]),
+    work
+  )
+  return old.ok
 }
