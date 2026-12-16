@@ -594,14 +594,16 @@ describe("Clock's whole day (C2428)", () => {
       if (st.action.kind !== "resume") return
       const next = walk.steps[i + 1]
       const at = times[i] ?? ""
+      // The arrival's minute, or the next, where an earlier-aimed tick lands.
       expect(next?.until, st.label).toBe(
-        `time:has-text("${faceTime(hhmm(at))}")`
+        `time:has-text("${faceTime(hhmm(at))}"), time:has-text("${faceTime(hhmm(at), 1)}")`
       )
       expect(next?.waitMs ?? 0, st.label).toBeGreaterThan(60_000)
     })
     expect(faceTime("07:50")).toBe("7:50 AM")
     expect(faceTime("12:20")).toBe("12:20 PM")
     expect(faceTime("23:10")).toBe("11:10 PM")
+    expect(faceTime("11:59", 1)).toBe("12:00 PM")
   })
 
   it("has the words for every screen, each saying what it rests on that is mocked, and each jump", () => {

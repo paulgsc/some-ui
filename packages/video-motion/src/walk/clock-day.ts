@@ -83,10 +83,10 @@ const hhmmOf = (iso: string): string => iso.slice(11, 16)
 const before = (iso: string, minutes: number): string =>
   hhmmOf(new Date(Date.parse(iso) - minutes * 60_000).toISOString())
 
-/** "HH:MM" as Clock's face writes it, by its own `timeOfDay`: "7:50 AM". */
-export function faceTime(hhmm: string): string {
+/** "HH:MM", `later` minutes on, as Clock's face writes it, by its own `timeOfDay`: "7:50 AM". */
+export function faceTime(hhmm: string, later = 0): string {
   const [h = 0, m = 0] = hhmm.split(":").map(Number)
-  return timeOfDay(h * 60 + m)
+  return timeOfDay(h * 60 + m + later)
 }
 
 /** How long an arrival waits for Clock's face to show its time: a minute's tick, and room past it. */
@@ -158,7 +158,9 @@ function dayOf(sample: Sample): ReadonlyArray<Step> {
         // the face says the time it is: past one tick, and its settle.
         label: `${hhmm}, ${what}: the face catches up`,
         action: { kind: "dwell", ms: 500 },
-        until: `time:has-text("${faceTime(hhmm)}")`,
+        // That minute or the next: a tick aimed before the app went away can
+        // land a minute on, past the arrival's.
+        until: `time:has-text("${faceTime(hhmm)}"), time:has-text("${faceTime(hhmm, 1)}")`,
         waitMs: CATCH_UP_MS,
         holdMs: 2000,
       },

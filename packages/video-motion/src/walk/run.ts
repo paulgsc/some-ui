@@ -115,7 +115,7 @@ export type Step = {
   /** What the step's screen rests on that the walk made up (the car, the home network), said in `evidence.json`. */
   readonly mocked?: ReadonlyArray<string>
   /**
-   * How long the step may wait for `until`, past `UNTIL_MS`: for a screen
+   * How long the step may wait for `until`, in place of `UNTIL_MS`: for a screen
    * that moves only on the app's own timer (Clock's minute tick, WALK14),
    * at most `WAIT_MAX_MS`.
    */
