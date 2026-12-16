@@ -38,6 +38,7 @@ import { z } from "zod"
 
 import { CAR_MOCKED_KEY } from "./car"
 import {
+  closeNotice,
   GUESS,
   putOffDeck,
   RECORDED,
@@ -204,6 +205,7 @@ function dayOf(sample: Sample): ReadonlyArray<Step> {
     })
   }
   const timesheet = (label: string): void => {
+    add(...closeNotice(`Timesheet at ${hhmmOf(at)}`))
     add({
       label,
       action: { kind: "tap", target: TIMESHEET_BUTTON },

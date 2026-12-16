@@ -39,3 +39,29 @@ export function putOffDeck(
     ...more,
   }
 }
+
+/** The close of a notice on the plane over the screen (`@some-ui/shared`'s `Notice`). */
+export const NOTICE_CLOSE = '[data-notice-plane] button[aria-label="Dismiss"]'
+
+/**
+ * WALK16: Clock's "Saved…" notice, closed by its own × as a person closes
+ * it, before a tap on what it lies over. It stays up after a save (#4011),
+ * fixed over the top of Now, and takes the tap of Timesheet's button
+ * beneath it (#4020; run 49745338707). Its first step photographs the
+ * covered screen; the close is optional, so a notice already gone is no
+ * failure, and evidence.json says whether it was there.
+ */
+export function closeNotice(over: string): ReadonlyArray<Step> {
+  return [
+    {
+      label: `The Saved notice over ${over}`,
+      action: { kind: "dwell", ms: 500 },
+      holdMs: 2000,
+    },
+    {
+      label: `The Saved notice, closed for ${over}`,
+      action: { kind: "tap", target: NOTICE_CLOSE, optional: true },
+      holdMs: 1000,
+    },
+  ]
+}
