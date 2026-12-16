@@ -7,13 +7,16 @@
     "some-ui:packages/video-render/src/stream-policy.ts",
     "some-ui:docs/conversation-essays.md"
   ],
-  "chose": "The second read of a written cut forgives two kinds of noise, each judged against what was already judged, and nothing else. First, a find of any kind whose every word OCR read with low confidence, lying mostly inside a cover there: on the synthetic sample Tesseract read a blurred phone as one huge glyph, at confidence 0 to 17, which counted as a record and refused an ordinary cut. Second, a doubtful word that reads alike (3 of every 5 letters in order, `alikeShare`) a word the first read saw on that spot within a sample either side: a clear word beside a fill reread garbled (\"mail\" as \"Mai1\"). Anything read with confidence under a cover, a line scrolled in, or text changed in place still refuses the cut. This widens what LSR3 lets the recheck forgive, so it is a call rather than a fix.",
+  "chose": "The second read of a written cut forgives two kinds of noise, each judged against what was already judged, and nothing else. First, a record or doubtful find whose every word lies mostly inside a cover there and was read below glyph confidence (30): on the synthetic sample Tesseract read a blurred phone as one huge glyph, at confidence 0 to 17, which counted as a record and refused an ordinary cut. A pattern's find (an address, a key, a number), a private term's or a phone screen's is never forgiven, at any confidence: read through a cover at all, the cover failed. Second, a doubtful word that reads alike (3 of every 5 letters in order, `alikeShare`) a word the first read saw on that spot within a sample either side: a clear word beside a fill reread garbled (\"mail\" as \"Mai1\"). A word half outside a cover, text read with confidence under one, a line scrolled in, or text changed in place still refuses the cut. This widens what LSR3 lets the recheck forgive, so it is a call rather than a fix.",
   "options": [
-    "forgive low-confidence finds mostly inside a cover, and doubtful words alike a word seen there (taken)",
+    "forgive record and doubtful finds read as glyphs wholly under covers, and doubtful words alike a word seen there (taken)",
     "forgive nothing more, and let such cuts be refused (fails closed, but refuses ordinary cuts on the sample)",
     "forgive any find mostly inside a cover, confident or not (not taken: text read with confidence under a cover would be a cover that failed)"
   ],
   "gray": "How much noise a second read may forgive is a trade between refusing ordinary cuts and missing a leak; the owner would notice it as cuts refused or, at worst, a leak.",
   "undo": "A call that moves this one: drop the two forgiveness clauses in recheckFinds (or set alikeShare to 1); the recheck then refuses on any find but a doubtful word that is the same word.",
-  "refs": ["#3969", "#3998"]
+  "refs": [
+    "#3969",
+    "#3998"
+  ]
 }

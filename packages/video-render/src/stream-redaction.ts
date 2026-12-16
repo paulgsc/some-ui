@@ -255,6 +255,12 @@ export function redact(
 /** Whether a redaction clears its cut to leave the owner's computer (LSR2). */
 export const cleared = (r: Redaction): boolean => r.blocked.length === 0
 
+/** The finds the recheck may forgive as a cover's noise: never a pattern's, a private term's or a phone screen's. */
+const NOISE_KINDS: ReadonlySet<FindKind> = new Set<FindKind>([
+  "record",
+  "doubtful",
+])
+
 /** How alike two words read: the share of the longer's letters they have in order. */
 function likeness(a: string, b: string): number {
   const x = [...a.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "")]
@@ -270,8 +276,11 @@ function likeness(a: string, b: string): number {
  * refuses the cut (LSR3). Every find counts but two kinds of noise, each
  * judged against what was already judged (C2422):
  *
- * - a find whose every word OCR read with low confidence, mostly inside a
- *   cover lying there at `atMs`: the covered pixels read as glyphs;
+ * - a record or doubtful find whose every word lies mostly inside a cover
+ *   there at `atMs` and was read below `glyphConfidence`: the covered pixels
+ *   read as glyphs. A pattern's find (an address, a key, a number, a private
+ *   term) or a phone screen's is never forgiven: read through a cover at
+ *   all, the cover failed;
  * - a doubtful word that reads alike (`alikeShare`) a word the first read
  *   saw on that spot within a sample either side: a clear word reread badly
  *   beside a cover.
@@ -289,7 +298,7 @@ export function recheckFinds(
   regions: Regions,
   own: PrivateTerms
 ): ReadonlyArray<FrameFind> {
-  const { sampleEveryMs, minConfidence, alikeShare } = STREAM_POLICY
+  const { sampleEveryMs, glyphConfidence, alikeShare } = STREAM_POLICY
   const covers = r.blurs
     .filter((b) => b.fromMs <= atMs && atMs <= b.toMs)
     .map((b) => b.box)
@@ -299,11 +308,15 @@ export function recheckFinds(
   return lines.flatMap((line) =>
     findsInFrame([line], regions, own).filter((f) => {
       const words = line.words.filter((w) => mostlyInside(w.box, f.box))
-      const covered =
+      const glyphs =
+        NOISE_KINDS.has(f.kind) &&
         words.length > 0 &&
-        words.every((w) => w.conf < minConfidence) &&
-        covers.some((box) => mostlyInside(f.box, box))
-      if (covered) return false
+        words.every(
+          (w) =>
+            w.conf < glyphConfidence &&
+            covers.some((box) => mostlyInside(w.box, box))
+        )
+      if (glyphs) return false
       if (f.kind !== "doubtful") return true
       // A doubtful find is one word's, on that word's own box.
       const text = line.words.find((w) => sameBox(w.box, f.box))?.text ?? ""

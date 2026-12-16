@@ -255,8 +255,9 @@ Two promises are held by a test, and the `describe` names carry their IDs.
 >     `cleared` holds;
 >   - reads that file again unlike the first read (upscaled, other page modes, frames halfway
 >     between the first read's) and hears it again with another Whisper model, refusing what
->     `recheckFinds` finds (it forgives only covered pixels read as glyphs and a clear word
->     reread alike beside a cover, C2422), any stretch left unread, and a hearing of less than
+>     `recheckFinds` finds (it forgives only a record or doubtful find read as glyphs wholly under
+>     covers, never a pattern's or a phone screen's, and a clear word reread alike beside a
+>     cover, C2422), any stretch left unread, and a hearing of less than
 >     half the words the first heard unmuted;
 >   - renames it to `cut.mp4` only when that second read and hearing find nothing;
 >   - removes its work folder on every path, a stop by signal included.

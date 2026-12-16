@@ -410,7 +410,7 @@ describe("redact carries a find and reads past the cut's edge (LSR2)", () => {
 
 describe("recheckFinds: what the second read of a cut refuses it for (LSR3)", () => {
   const doubtful = (text: string, x: number, y: number): OcrLine => ({
-    words: [{ text, box: { x, y, width: 80, height: 30 }, conf: 30 }],
+    words: [{ text, box: { x, y, width: 80, height: 30 }, conf: 20 }],
   })
   const samples = covering()
   samples[2] = read(12_000, [line("mail me at alex.doe@example.com", 60, 300)])
@@ -450,6 +450,41 @@ describe("recheckFinds: what the second read of a cut refuses it for (LSR3)", ()
     expect(
       recheckFinds([doubtful("Mai1", 64, 300)], 2000, r, samples, REGIONS, OWN)
     ).toEqual([])
+  })
+
+  it("never forgives a pattern or a screen under a cover, or a word half outside it", () => {
+    const cover = r.blurs[0]?.box
+    if (cover === undefined) throw new Error("no cover")
+    const read = (
+      text: string,
+      x: number,
+      width: number,
+      conf: number
+    ): OcrLine => ({
+      words: [{ text, box: { x, y: cover.y + 5, width, height: 20 }, conf }],
+    })
+    // An address read faintly through the cover: the cover failed.
+    expect(
+      recheckFinds(
+        [read("robin@example.com", cover.x + 5, 120, 20)],
+        2000,
+        r,
+        samples,
+        REGIONS,
+        OWN
+      ).map((f) => f.kind)
+    ).toContain("email")
+    // A faint glyph half outside the cover is new text beside it.
+    expect(
+      recheckFinds(
+        [read("xq9zz", cover.x + cover.width - 20, 80, 10)],
+        2000,
+        r,
+        samples,
+        REGIONS,
+        OWN
+      ).map((f) => f.kind)
+    ).toEqual(["doubtful"])
   })
 
   it("refuses text read with confidence under a cover", () => {
