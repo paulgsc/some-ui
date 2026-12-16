@@ -237,11 +237,14 @@ Two promises are held by a test, and the `describe` names carry their IDs.
 >
 > - _Claim:_ in `packages/video-render/src/stream-cli.ts`, `cut` does all of the following:
 >   - refuses an index whose `sha256` is not the recording's, or that heard nothing;
->   - writes `evidence.json` as not cleared before anything else;
+>   - once its arguments name the folders, removes any earlier `cut.mp4` and writes
+>     `evidence.json` as not cleared, before it reads the recording;
 >   - cuts to a partial file in its work folder only after `cleared` holds;
->   - reads that file again at frames halfway between the first read's, and hears it again;
+>   - reads that file again at frames halfway between the first read's, and hears it again
+>     (a doubtful word counts there unless a blur already covers it);
 >   - renames it to `cut.mp4` only when that second read and hearing find nothing;
->   - removes its work folder (frames, sound, partial file, filter graph) on every path.
+>   - works in a fresh folder of its own (`mkdtemp`), and removes it (frames, sound, partial
+>     file, filter graph) on every path, so no folder of the owner's is ever removed.
 >
 >   No command writes the recording, its frames, its words, the known lines or the evidence
 >   outside the `--out` folder, and none sends anything over a network. `stream-tools.ts`
@@ -253,7 +256,8 @@ Two promises are held by a test, and the `describe` names carry their IDs.
 >   - writes `cut.mp4` other than by the rename after an empty recheck;
 >   - narrows or removes the second read, the second hearing, the index check or the
 >     not-cleared first evidence;
->   - moves the work folder's removal out of its `finally`;
+>   - moves the work folder's removal out of its `finally`, or makes it a folder that is not
+>     its own;
 >   - runs a tool through a shell;
 >   - samples frames other than one seek per time (`framesAt`), or labels a frame with a time
 >     other than its own;

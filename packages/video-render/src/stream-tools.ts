@@ -9,7 +9,7 @@
 
 import { execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { createReadStream } from "node:fs"
+import { createReadStream, existsSync } from "node:fs"
 import { mkdir, readFile, rm } from "node:fs/promises"
 import { join } from "node:path"
 import { pipeline } from "node:stream/promises"
@@ -115,7 +115,8 @@ export async function framesAt(
         "1",
         png,
       ])
-      return [{ atMs, png }]
+      // Past the last frame ffmpeg writes nothing: no sample, a gap.
+      return existsSync(png) ? [{ atMs, png }] : []
     } catch {
       return []
     }
@@ -235,7 +236,7 @@ export function cutThrough(
   graph: string,
   out: string
 ): void {
-  run("ffmpeg", [
+  const args = (graphArgs: ReadonlyArray<string>): ReadonlyArray<string> => [
     "-hide_banner",
     "-loglevel",
     "error",
@@ -246,8 +247,7 @@ export function cutThrough(
     seconds(span.toMs),
     "-i",
     file,
-    "-filter_complex_script",
-    graph,
+    ...graphArgs,
     "-map",
     "[v]",
     "-map",
@@ -267,5 +267,12 @@ export function cutThrough(
     "-f",
     "mp4",
     out,
-  ])
+  ]
+  // ffmpeg 7 reads a graph from a file as `-/filter_complex`, and deprecates
+  // `-filter_complex_script`, which an older one (6) alone knows.
+  try {
+    run("ffmpeg", args(["-/filter_complex", graph]))
+  } catch {
+    run("ffmpeg", args(["-filter_complex_script", graph]))
+  }
 }

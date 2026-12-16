@@ -70,6 +70,8 @@ const KNOWN_LINES_POLICY = {
   beforeMs: 120_000,
   afterMs: 240_000,
   heardShare: 0.6,
+  /** A shorter line ("Yes.") could be anyone's word near its anchor: it is not placed. */
+  fewestWords: 3,
 } as const
 
 /** Who said a heard word: a known line's voice, or `unknown` where none covers it. */
@@ -91,16 +93,17 @@ const ms = (iso: string): number => Date.parse(iso)
 
 /**
  * Each heard word with who said it, by the known lines placed over it. A
- * line is placed when at least `heardShare` of its words align with heard
- * words inside its window, and it covers the heard words from its first
- * aligned word to its last. Words a placed line already covers are not
+ * line of at least `fewestWords` is placed when at least `heardShare` of
+ * its words align with heard words inside its window, and it covers the
+ * heard words from its first aligned word to its last, and as many past
+ * each as it has unaligned words there. Words a placed line already covers are not
  * placed again, so lines are taken in time order.
  */
 export function placeKnownLines(
   known: KnownLines,
   heard: ReadonlyArray<StreamWord>
 ): Placed {
-  const { beforeMs, afterMs, heardShare } = KNOWN_LINES_POLICY
+  const { beforeMs, afterMs, heardShare, fewestWords } = KNOWN_LINES_POLICY
   const start = ms(known.startedAt)
   const who: Array<{ who: Voice; line?: number }> = heard.map(() => ({
     who: "unknown",
@@ -118,7 +121,8 @@ export function placeKnownLines(
         ? [k]
         : []
     )
-    const said = tokenized(line.text.split(/\s+/u))
+    const lineWords = line.text.split(/\s+/u).filter((w) => w !== "")
+    const said = tokenized(lineWords)
     const got = tokenized(near.map((k) => heard[k]?.text ?? ""))
     const matched = lcsAlignment(
       said,
@@ -130,6 +134,7 @@ export function placeKnownLines(
     if (
       head === undefined ||
       tail === undefined ||
+      said.length < fewestWords ||
       matched.length / said.length < heardShare
     ) {
       unplaced.push(i)
@@ -138,8 +143,8 @@ export function placeKnownLines(
     // A word misheard at either end ("waits" heard as "weights") is still
     // the line's: the cover reaches as many heard words past the aligned
     // ones as the line has unaligned words there.
-    const lead = said.indexOf(head.a)
-    const trail = said.length - 1 - said.indexOf(tail.a)
+    const lead = head.a.first
+    const trail = lineWords.length - 1 - tail.a.last
     const first = near[Math.max(0, head.b.first - lead)]
     const last = near[Math.min(near.length - 1, tail.b.last + trail)]
     if (first === undefined || last === undefined) {

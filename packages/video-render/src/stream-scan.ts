@@ -28,6 +28,8 @@
  *   above read badly (a 720p download's small text): blurred, failing closed.
  */
 
+import { NUMERAL, tokenized } from "./heard"
+
 /** A box in the source frame, in pixels. */
 export type Box = {
   readonly x: number
@@ -83,7 +85,7 @@ const DENY_PATTERNS: Readonly<Record<PatternKind, RegExp>> = {
   // key-like characters with both letters and digits, and any run of 32 hex
   // digits or more (a commit's id is blurred too: fail closed).
   token:
-    /\b(?:gh[pousr]_\w{16,}|github_pat_\w{20,}|sk-[\w-]{16,}|xox[abposr]-[\w-]{10,}|AKIA[0-9A-Z]{16}|AIza[\w-]{30,}|eyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}|(?=[\w-]*\d)(?=[\w-]*[A-Za-z])[\w-]{24,}|[0-9a-f]{32,})\b|-{3,}\s*BEGIN[A-Z ]*PRIVATE KEY|\bPRIVATE KEY\b/giu,
+    /\b(?:gh[pousr]_\w{16,}|github_pat_\w{20,}|sk-[\w-]{16,}|xox[abposr]-[\w-]{10,}|AKIA[0-9A-Z]{16}|AIza[\w-]{30,}|eyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}|(?=[\w-]*\d)(?=[\w-]*[A-Za-z])[\w-]{24,}|[0-9a-f]{32,}|\d{4}(?:[ -]?\d{4}){3})\b|-{3,}\s*BEGIN[A-Z ]*PRIVATE KEY|\bPRIVATE KEY\b/giu,
   // A web address whose path or query carries an id (a segment with a digit
   // and six or more characters, or any query), any address with a scheme
   // other than the web's (a database's, with its credentials), and any
@@ -94,18 +96,74 @@ const DENY_PATTERNS: Readonly<Record<PatternKind, RegExp>> = {
   // full or with `::`.
   ip: /\b(?:[\dlIoO]{1,3}\.){3}[\dlIoO]{1,3}(?::\d+)?\b|\b(?:[0-9a-f]{1,4}:){3,7}[0-9a-f]{1,4}\b|\b(?:[0-9a-f]{1,4}:){1,6}:(?:[0-9a-f]{1,4})?\b|::(?:[0-9a-f]{1,4}:){0,5}[0-9a-f]{1,4}\b/giu,
   // A run of digits with separators that holds 9 to 15 digits: any
-  // country's number. Kept narrow by `phoneShaped`.
-  "phone-number": /[+(]?\d[\d\s().-]{6,}\d/gu,
+  // country's number. Read into numbers by `phoneSpans`.
+  "phone-number": /[+(]?\d[\d\s().\-\u2013\u2014]*\d/gu,
   env: /\b[A-Z][A-Z0-9_]{2,}=\S+|\b(?:export|set)\s+[A-Z][A-Z0-9_]{2,}\b|\$\{?[A-Z][A-Z0-9_]{2,}\}?|\b(?:password|passwd|secret|api[_-]?key|token)\s*[:=]\s*\S+/giu,
 }
 
+/** Whether a run of digit groups is a date (2026-12-15, 15/12/2026), not a number to call. */
+const dateShaped = (groups: ReadonlyArray<string>): boolean =>
+  groups.length === 3 &&
+  ((groups[0]?.length === 4 &&
+    groups[1]?.length === 2 &&
+    groups[2]?.length === 2) ||
+    (groups[0]?.length === 2 &&
+      groups[1]?.length === 2 &&
+      groups[2]?.length === 4))
+
 /**
- * Whether a phone pattern's match is a number someone could call: 9 to 15
- * digits, not a date (2026-12-15) and not a clock (12:30:45).
+ * The phone numbers in one run of digits and separators, by character span
+ * within it. Its groups of digits are taken from the left, as many as make
+ * 9 to 15 digits (any country's number); a run too long for one is read as
+ * several, so two numbers side by side are both found. A single group of 7
+ * or more digits (a number said digit by digit, a card), and a 3-4 local
+ * number, are found as they are.
  */
-const phoneShaped = (m: string): boolean => {
-  const digits = m.replace(/\D/gu, "").length
-  return digits >= 9 && digits <= 15 && !/^\d{4}-\d{2}-\d{2}/u.test(m.trim())
+function phoneSpans(run: string): ReadonlyArray<{
+  readonly from: number
+  readonly to: number
+}> {
+  const groups = [...run.matchAll(/\d+/gu)].map((m) => ({
+    digits: m[0],
+    from: m.index,
+    to: m.index + m[0].length,
+  }))
+  const out: Array<{ from: number; to: number }> = []
+  for (let i = 0; i < groups.length;) {
+    const first = groups[i]
+    if (first === undefined) break
+    if (first.digits.length >= 7) {
+      out.push({ from: first.from, to: first.to })
+      i += 1
+      continue
+    }
+    let count = 0
+    let end = -1
+    for (let j = i; j < groups.length; j++) {
+      count += groups[j]?.digits.length ?? 0
+      if (count > 15) break
+      const taken = groups.slice(i, j + 1).map((g) => g.digits)
+      if (count >= 9 && !dateShaped(taken)) {
+        end = j
+        break
+      }
+      if (
+        j === i + 1 &&
+        taken.length === 2 &&
+        taken[0]?.length === 3 &&
+        taken[1]?.length === 4
+      )
+        end = j
+    }
+    const last = groups[end]
+    if (end < 0 || last === undefined) {
+      i += 1
+      continue
+    }
+    out.push({ from: i === 0 ? 0 : first.from, to: last.to })
+    i = end + 1
+  }
+  return out
 }
 
 /** Whether an IPv4-shaped match is an address: four parts and at least four real digits. */
@@ -121,6 +179,9 @@ const SCREEN_WORDS: Readonly<
 > = {
   notification: [
     /[•*·]\s*now\b/iu,
+    /[•*·]\s*\d+\s*[smhdw]\b/iu,
+    /[•*·]\s*yesterday\b/iu,
+    /\breply\b/iu,
     /\bmark as read\b/iu,
     /\bclear all\b/iu,
     /\bnotifications?\b/iu,
@@ -196,6 +257,13 @@ const inside = (b: Box, region: Box): boolean => {
   )
 }
 
+/** Whether two boxes overlap or lie within `pad` pixels of each other. */
+export const touches = (a: Box, b: Box, pad: number): boolean =>
+  a.x <= right(b) + pad &&
+  b.x <= right(a) + pad &&
+  a.y <= bottom(b) + pad &&
+  b.y <= bottom(a) + pad
+
 /** A line's text, and where each word's characters start in it. */
 function textOf(line: OcrLine): {
   readonly text: string
@@ -224,23 +292,25 @@ function wordsAt(
   })
 }
 
-const always = (): boolean => true
-
 /** Each match of each deny pattern in `text`, by kind and character span. */
 function denied(text: string): ReadonlyArray<{
   readonly kind: PatternKind
   readonly from: number
   readonly to: number
 }> {
-  const keeps: Partial<Record<PatternKind, (m: string) => boolean>> = {
-    "phone-number": phoneShaped,
-    ip: ipShaped,
-  }
   return PATTERN_KINDS.flatMap((kind) =>
-    [...text.matchAll(DENY_PATTERNS[kind])].flatMap((m) =>
-      (keeps[kind] ?? always)(m[0])
-        ? [{ kind, from: m.index, to: m.index + m[0].length }]
-        : []
+    [...text.matchAll(DENY_PATTERNS[kind])].flatMap(
+      (m): ReadonlyArray<{ kind: PatternKind; from: number; to: number }> => {
+        if (kind === "phone-number")
+          return phoneSpans(m[0]).map((p) => ({
+            kind,
+            from: m.index + p.from,
+            to: m.index + p.to,
+          }))
+        return kind !== "ip" || ipShaped(m[0])
+          ? [{ kind, from: m.index, to: m.index + m[0].length }]
+          : []
+      }
     )
   )
 }
@@ -318,8 +388,13 @@ export function findsInFrame(
       if (SCREEN_WORDS[kind].some((re) => re.test(text)))
         finds.push({
           kind,
+          // Any word of the line on the phone blurs the whole phone: a
+          // banner's line may be read joined with the desktop beside it.
           box:
-            regions.phone !== undefined && inside(whole, regions.phone)
+            regions.phone !== undefined &&
+            line.words.some(
+              (w) => regions.phone !== undefined && inside(w.box, regions.phone)
+            )
               ? regions.phone
               : whole,
         })
@@ -338,24 +413,9 @@ export function findsInFrame(
   })
 }
 
-/** Digits said as words. */
-const SPOKEN_DIGITS: Readonly<Record<string, string>> = {
-  zero: "0",
-  oh: "0",
-  one: "1",
-  two: "2",
-  three: "3",
-  four: "4",
-  five: "5",
-  six: "6",
-  seven: "7",
-  eight: "8",
-  nine: "9",
-}
-
 /**
  * Heard words as the text a pattern reads: "at" and "dot" between words said
- * as `@` and `.`, digits said as words as digits, and the words around an
+ * as `@` and `.`, numbers said as words as digits, and the words around an
  * `@` or a `.`, and runs of digits, joined without a space, so an address or
  * a number split into tokens (`paul` `@example.com`) reads whole. Each
  * word's start in the text, by index.
@@ -364,13 +424,29 @@ function spokenText(raw: ReadonlyArray<string>): {
   readonly text: string
   readonly starts: ReadonlyArray<number>
   readonly said: ReadonlyArray<string>
+  /** Each word's last word of the number it begins, else itself. */
+  readonly reach: ReadonlyArray<number>
 } {
+  // A number said in words (`one ninety two`, `twelve thirty four`, `oh`)
+  // as its digits on its first word, the rest of its words empty: the
+  // essays' own reading of spoken numbers (`tokenized`).
+  const numbers = new Map<number, string>()
+  const reach = raw.map((_, i) => i)
+  for (const t of tokenized(raw.map((w) => w.replace(/^oh$/iu, "zero"))))
+    if (
+      NUMERAL.test(t.word) &&
+      raw.slice(t.first, t.last + 1).some((w) => !/\d/u.test(w))
+    )
+      for (let k = t.first; k <= t.last; k++) {
+        numbers.set(k, k === t.first ? t.word : "")
+        if (k === t.first) reach[k] = t.last
+      }
   const said = raw.map((w, i) => {
     const bare = w.toLowerCase().replace(/[^a-z]/gu, "")
     const between = i > 0 && i < raw.length - 1
     if (between && bare === "at") return "@"
     if (between && bare === "dot") return "."
-    return SPOKEN_DIGITS[bare] ?? w.replace(/[,!?]+$/u, "")
+    return numbers.get(i) ?? w.replace(/[,!?]+$/u, "")
   })
   const glues = (a: string, b: string): boolean =>
     /[@.]$/u.test(a) ||
@@ -378,13 +454,16 @@ function spokenText(raw: ReadonlyArray<string>): {
     (/^\d+$/u.test(a) && /^\d+$/u.test(b))
   const starts: Array<number> = []
   let text = ""
-  said.forEach((w, i) => {
-    const before = said[i - 1]
-    if (i > 0 && before !== undefined && !glues(before, w)) text += " "
+  let before: string | undefined
+  for (const w of said) {
+    if (w !== "") {
+      if (before !== undefined && !glues(before, w)) text += " "
+      before = w
+    }
     starts.push(text.length)
     text += w
-  })
-  return { text, starts, said }
+  }
+  return { text, starts, said, reach }
 }
 
 /**
@@ -399,14 +478,18 @@ export function findsInWords(
   }>,
   own: PrivateTerms
 ): ReadonlyArray<HeardFind> {
-  const { text, starts, said } = spokenText(words.map((w) => w.text))
+  const { text, starts, said, reach } = spokenText(words.map((w) => w.text))
   const line: OcrLine = {
     words: words.map((w, i) => ({
       text: said[i] ?? w.text,
       box: {
         x: w.startMs,
         y: 0,
-        width: Math.max(1, w.endMs - w.startMs),
+        // A number said over several words spans them all.
+        width: Math.max(
+          1,
+          (words[reach[i] ?? i]?.endMs ?? w.endMs) - w.startMs
+        ),
         height: 1,
       },
       conf: 100,

@@ -82,6 +82,17 @@ describe("placeKnownLines: who said each heard word, by the known lines (#3969)"
     expect(new Set(far.words.map((w) => w.who))).toEqual(new Set(["unknown"]))
   })
 
+  it("a line too short to tell apart is not placed", () => {
+    const short = placeKnownLines(
+      {
+        ...KNOWN,
+        lines: [{ at: "2026-01-01T10:00:20Z", who: "agent", text: "Yes." }],
+      },
+      [...HEARD, ...heardFrom(19_000, "yes")]
+    )
+    expect(short.unplaced).toEqual([0])
+  })
+
   it("refuses a file that isn't known lines", () => {
     expect(
       parseKnownLines({

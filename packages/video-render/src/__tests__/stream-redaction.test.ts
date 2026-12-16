@@ -55,11 +55,36 @@ describe("findsInFrame: the checklist read off a frame (LSR1, #3969)", () => {
     ["$ echo $API_KEY", "env"],
     ["key deadbeefdeadbeefdeadbeefdeadbeef here", "token"],
     ["the -----BEGIN RSA PRIVATE KEY----- block", "token"],
+    ["card 4111 1111 1111 1111 here", "token"],
+    ["call 555-1234 now", "phone-number"],
+    ["call 555\u2013123\u20134567 now", "phone-number"],
   ])("%s is a %s find, boxed on its own words", (text, kind) => {
     const finds = findsInFrame([line(text, 60, 300)], REGIONS, OWN)
     const find = finds.find((f) => f.kind === kind)
     expect(find).toBeDefined()
     expect(find?.box.x).toBeGreaterThan(60)
+  })
+
+  it("two phone numbers side by side are both found", () => {
+    const finds = findsInFrame(
+      [line("555-123-4567 555-987-6543", 60, 300)],
+      REGIONS,
+      OWN
+    ).filter((f) => f.kind === "phone-number")
+    expect(finds).toHaveLength(2)
+  })
+
+  it("a banner read joined with the desktop beside it still blurs the whole phone", () => {
+    const joined: OcrLine = {
+      words: [
+        ...line("Gmail * 5m", 1400, 100).words,
+        ...line("README.md", 1100, 100).words,
+      ],
+    }
+    expect(findsInFrame([joined], REGIONS, OWN)).toContainEqual({
+      kind: "notification",
+      box: PHONE,
+    })
   })
 
   it("a date, a clock and a version are no phone number", () => {
@@ -142,6 +167,30 @@ describe("findsInWords: the checklist heard (LSR1)", () => {
     expect(
       heard("call five five five one two three four five six seven now")
     ).toContain("phone-number")
+    expect(heard("call five five five twelve thirty four now")).toContain(
+      "phone-number"
+    )
+    expect(
+      heard("at one ninety two dot one sixty eight dot one dot ten now")
+    ).toContain("ip")
+  })
+
+  it("a number said over several words is muted over all of them", () => {
+    const words = [
+      "call",
+      "five",
+      "five",
+      "five",
+      "twelve",
+      "thirty",
+      "four",
+      "ok",
+    ].map((text, i) => ({ text, startMs: i * 500, endMs: i * 500 + 400 }))
+    expect(findsInWords(words, OWN)).toContainEqual({
+      kind: "phone-number",
+      startMs: 500,
+      endMs: 3400,
+    })
   })
 
   it("a private term or an address said aloud is muted by its words' span", () => {

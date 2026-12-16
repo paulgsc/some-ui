@@ -23,7 +23,14 @@
  */
 
 import { existsSync } from "node:fs"
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises"
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  rename,
+  rm,
+  writeFile,
+} from "node:fs/promises"
 import { basename, join, resolve } from "node:path"
 import { parseArgs } from "node:util"
 
@@ -44,7 +51,7 @@ import {
   type Sample,
   type StreamEvidence,
 } from "./stream-redaction"
-import { findsInFrame, findsInWords } from "./stream-scan"
+import { findsInFrame, findsInWords, touches } from "./stream-scan"
 import {
   cutThrough,
   framesAt,
@@ -152,10 +159,12 @@ async function index(file: string): Promise<void> {
   })
   if (values.out === undefined) return fail(["index takes --out"])
   const out = resolve(values.out)
-  const work = join(out, "work")
+  await mkdir(out, { recursive: true })
   const probed = probe(file)
   if (!probed.ok) return fail(probed.problems)
   const facts = probed.value
+  // A folder of its own, so no folder of the owner's is ever removed.
+  const work = await mkdtemp(join(out, ".stream-work-"))
   try {
     const known =
       values.known === undefined
@@ -231,17 +240,27 @@ async function cut(file: string): Promise<void> {
       model: { type: "string", default: "small.en" },
     },
   })
-  const fromMs = clockMs(values.from ?? "")
-  const toMs = clockMs(values.to ?? "")
   if (
     values.setup === undefined ||
     values.out === undefined ||
     values.index === undefined
   )
     return fail(["cut takes --setup, --index and --out"])
+  const out = resolve(values.out)
+  await mkdir(out, { recursive: true })
+  const video = join(out, "cut.mp4")
+  const evidenceFile = join(out, "evidence.json")
+  // Before anything is read, no earlier run's cut or clearance is left.
+  await rm(video, { force: true })
+  await writeFile(
+    evidenceFile,
+    `${JSON.stringify({ schema: STREAM_EVIDENCE_SCHEMA, cleared: false, blocked: ["not yet run"] })}\n`
+  )
+  const fromMs = clockMs(values.from ?? "")
+  const toMs = clockMs(values.to ?? "")
   if (fromMs === null || toMs === null || toMs <= fromMs)
     return fail(["cut takes --from and --to, the end after the start"])
-  const { sampleEveryMs, mostCutMs } = STREAM_REDACTION_POLICY
+  const { sampleEveryMs, mostCutMs, padPx } = STREAM_REDACTION_POLICY
   if (toMs - fromMs > mostCutMs)
     return fail([`a cut runs at most ${clock(mostCutMs)}`])
   const setup = SetupSchema.parse(
@@ -260,14 +279,10 @@ async function cut(file: string): Promise<void> {
     return fail([`${values.index}: its index is of another recording`])
   if (indexed.words.length === 0)
     return fail([`${values.index}: its index heard nothing of the recording`])
-  const out = resolve(values.out)
-  const work = join(out, "work")
-  await mkdir(work, { recursive: true })
+  const work = await mkdtemp(join(out, ".stream-work-"))
   const span = { fromMs, toMs }
   const own = { terms: setup.terms, chrome: setup.chrome }
-  const video = join(out, "cut.mp4")
   const partial = join(work, "cut.partial.mp4")
-  await rm(video, { force: true })
   try {
     say("reading the span's frames…")
     const edge = {
@@ -348,8 +363,16 @@ async function cut(file: string): Promise<void> {
       const lines = readFrame(png)
       if (lines === null)
         return [`the cut's frame at ${clock(atMs)} could not be read`]
+      // A doubtful word on or against a blur is the blur's own noise (its
+      // neighbour reread badly beside it); anywhere else it is something the
+      // first read never saw.
+      const blurred = r.blurs.filter((b) => b.fromMs <= atMs && atMs <= b.toMs)
       return findsInFrame(lines, setup.regions, own)
-        .filter((f) => f.kind !== "doubtful")
+        .filter(
+          (f) =>
+            f.kind !== "doubtful" ||
+            !blurred.some((b) => touches(f.box, b.box, padPx))
+        )
         .map((f) => `at ${clock(atMs)} a ${f.kind} can still be read`)
     })
     const heardAgain = await hear(
