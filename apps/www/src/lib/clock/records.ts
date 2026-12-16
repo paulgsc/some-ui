@@ -93,6 +93,25 @@ export function clockRecords(): ReadonlyArray<ClockRecord> {
 export const subscribeClockRecords = listeners.add
 
 /**
+ * Every record as the page's storage holds them now, not as this page last
+ * read them: another tab may have written since. Readers are told when they
+ * changed, so a screen open on them shows what is kept.
+ */
+export function clockRecordsAfresh(): ReadonlyArray<ClockRecord> {
+  const was = snapshot
+  snapshot = null
+  const now = clockRecords()
+  // Another tab may have replaced records as well as added them: a change
+  // shows in the count or the newest, without reading every record twice.
+  if (
+    was !== null &&
+    (was.length !== now.length || was.at(-1)?.id !== now.at(-1)?.id)
+  )
+    listeners.notify()
+  return now
+}
+
+/**
  * Keeps `record`, its text made well formed first. An id already kept is kept
  * already: it is not added twice, and a different record under it is refused
  * (`taken`). One that would not read back as a record (`isClockRecord`) is

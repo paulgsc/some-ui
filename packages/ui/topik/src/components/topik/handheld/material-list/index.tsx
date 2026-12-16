@@ -3,7 +3,15 @@ import { useId, useMemo, useState } from "react"
 import { cn } from "@some-ui/core-utils"
 import type { Visit } from "@some-ui/engagement"
 import { useShelf } from "@some-ui/react-hooks"
-import { Button, CardLink, CardLinkBody, Input, Notice } from "@some-ui/shared"
+import type { Refusal } from "@some-ui/shared"
+import {
+  Button,
+  CardLink,
+  CardLinkBody,
+  Input,
+  Notice,
+  RefusalNotice,
+} from "@some-ui/shared"
 import { FeedThumb, FeedTile } from "@topik/components/topik/handheld/feed-tile"
 import { PortionMark } from "@topik/components/topik/handheld/portion-menu"
 import type { TopikMetadata } from "@topik/lib/topik"
@@ -131,8 +139,37 @@ const setLineOf = (card: ReadyCard): string =>
     .filter(Boolean)
     .join(" · ")
 
-/** A pick's outcome, shown on its card in place of what the card offers. */
-export type StorageNote = { tone: "done" | "problem"; text: string }
+/**
+ * A pick's outcome, shown on its card in place of what the card offers: done,
+ * a problem, or a refusal because the phone is full, with its key (KEY1).
+ */
+export type StorageNote =
+  | { tone: "done" | "problem"; text: string }
+  | { tone: "full"; refusal: Refusal }
+
+/** A note over the screen: a refusal for room says its key (KEY1). */
+const NoteNotice = ({
+  note,
+  slot,
+}: {
+  note: StorageNote
+  slot?: string
+}): JSX.Element =>
+  note.tone === "full" ? (
+    <RefusalNotice
+      tone="danger"
+      refusal={note.refusal}
+      saidProps={{ "data-slot": slot }}
+    />
+  ) : (
+    <Notice
+      key={note.text}
+      tone={note.tone === "problem" ? "danger" : "neutral"}
+      dismissible
+    >
+      <span data-slot={slot}>{note.text}</span>
+    </Notice>
+  )
 
 const Heading = ({ children }: { children: string }): JSX.Element => (
   <h2 className="text-muted-foreground px-1 pt-2 text-xs font-medium tracking-wider uppercase">
@@ -246,15 +283,7 @@ const OpenFromStorage = ({
             </span>
           </Notice>
         )}
-        {told !== null && (
-          <Notice
-            key={told.text}
-            tone={told.tone === "problem" ? "danger" : "neutral"}
-            dismissible
-          >
-            {told.text}
-          </Notice>
-        )}
+        {told !== null && <NoteNotice note={told} />}
         <input
           type="file"
           // Named by the title alone; the hint describes where to look.
@@ -412,15 +441,7 @@ const FromRoutine = ({
       >
         {status}
       </p>
-      {note !== null && (
-        <Notice
-          key={note.text}
-          tone={note.tone === "problem" ? "danger" : "neutral"}
-          dismissible
-        >
-          <span data-slot="routine-note">{note.text}</span>
-        </Notice>
-      )}
+      {note !== null && <NoteNotice note={note} slot="routine-note" />}
     </section>
   )
 }

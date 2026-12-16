@@ -7,7 +7,7 @@ import type {
 } from "@leetype/lib/leetype/session-file-pick"
 import { SessionFilePickRuntime } from "@leetype/lib/leetype/session-file-pick"
 import { assertNever, cn } from "@some-ui/core-utils"
-import { Button, Notice } from "@some-ui/shared"
+import { Button, Notice, RefusalNotice } from "@some-ui/shared"
 import { FolderOpen } from "lucide-react"
 
 type SessionFilePickerProps = {
@@ -41,6 +41,10 @@ function statusOf(pick: PickState): string | null {
     }
     case "refused": {
       return pick.reason
+    }
+    case "full": {
+      // Said by its own notice, with its key.
+      return null
     }
     case "kept": {
       return pick.already
@@ -85,7 +89,8 @@ export const SessionFilePicker: FC<SessionFilePickerProps> = ({
   }
   const status = statusOf(pick)
   // A refusal or a file kept stays until put away; progress goes by itself.
-  const settled = pick.kind === "refused" || pick.kind === "kept"
+  const settled =
+    pick.kind === "refused" || pick.kind === "full" || pick.kind === "kept"
   const card =
     // scroll-intent: reading-page: the held list and a file's findings can
     // outgrow a phone held sideways; the card scrolls inside the box it is
@@ -144,6 +149,9 @@ export const SessionFilePicker: FC<SessionFilePickerProps> = ({
             </li>
           ))}
         </ul>
+      )}
+      {pick.kind === "full" && (
+        <RefusalNotice tone="danger" refusal={pick.refusal} />
       )}
       {status !== null && (
         <Notice

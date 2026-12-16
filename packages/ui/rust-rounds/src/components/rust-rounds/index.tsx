@@ -38,9 +38,11 @@ import {
   Button,
   CodeCard,
   Notice,
+  RefusalNotice,
   SameWidth,
   TakeItem,
   Textarea,
+  toPage,
 } from "@some-ui/shared"
 import type { PatternTake } from "@some-ui/voice-capture"
 import { Pin } from "lucide-react"
@@ -51,6 +53,9 @@ export type RustRoundsProps = {
 }
 
 type Dispatch = (intent: PlayIntent) => void
+
+/** No room for a note until home holds the ones here, and its key (KEY1). */
+const NO_ROOM = toPage(WORDS.noRoom, "sendHome")
 
 const NO_RUN_WORDS: Readonly<Record<NoRun, string>> = {
   waits: WORDS.noRun,
@@ -104,6 +109,7 @@ const VoiceNote = ({
   return (
     <>
       <TakeItem
+        fullPage="sendHome"
         view={item}
         label={WORDS.voiceNote}
         onTap={() => dispatch({ type: "tapNote" })}
@@ -353,11 +359,7 @@ const MenuScreen = ({
           ? WORDS.start
           : WORDS.continueAt(place.title.concept, place.title.number)}
       </Button>
-      {state.noRoom && (
-        <Notice tone="warning" dismissible>
-          {WORDS.noRoom}
-        </Notice>
-      )}
+      {state.noRoom && <RefusalNotice refusal={NO_ROOM} />}
       {(fresh.length > 0 || refines > 0) && (
         <ul className="flex flex-col gap-1 text-sm">
           {fresh.map((round) => (
@@ -434,6 +436,7 @@ const DeskScreen = ({
         <p className="text-muted-foreground text-sm">{WORDS.noMicrophone}</p>
       ) : (
         <TakeItem
+          fullPage="sendHome"
           view={deskNote(state, desk, notes.takes, notes.port.pattern.options)}
           label={WORDS.voiceNote}
           onTap={() => dispatch({ type: "deskTapNote" })}

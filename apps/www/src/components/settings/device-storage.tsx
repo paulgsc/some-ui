@@ -14,7 +14,7 @@ import type { JSX, ReactNode } from "react"
 import { useEffect, useSyncExternalStore } from "react"
 import type { Intent } from "@some-ui/intent-kit"
 import { matchIntent } from "@some-ui/intent-kit"
-import { Button, Notice } from "@some-ui/shared"
+import { Button, Notice, RefusalNotice, toPage } from "@some-ui/shared"
 import { HardDrive } from "lucide-react"
 
 import type { RemovableSession } from "@/lib/device-backend/handlers/sessions"
@@ -50,6 +50,11 @@ function useDeviceStorage(): DeviceStorageView | null {
   }, [])
   return view
 }
+
+const PHONE_FULL = toPage(
+  `${LET_GO.room.full} ${LET_GO.room.make}`,
+  "phoneStorage"
+)
 
 const finishedOn = (stamp: string): string =>
   new Date(stamp).toLocaleDateString()
@@ -165,26 +170,29 @@ export const StoragePrompt = ({
   const { full, notice } = view
   return (
     <>
-      {full === null ? null : (
-        <Notice
+      {full === null ? null : full.removable === null ? (
+        // No session to offer: the key is the page of what fills the phone (KEY1).
+        <RefusalNotice
           role="alert"
-          tone="warning"
-          action={
-            full.removable === null
-              ? { label: "OK", onClick: onSettle }
-              : undefined
-          }
+          refusal={PHONE_FULL}
+          onDismiss={onSettle}
+          // Its page opens, and the prompt goes rather than cover it.
+          onKey={onSettle}
         >
+          <span className="flex items-center gap-2 font-medium">
+            <HardDrive aria-hidden className="size-4 shrink-0" />
+            {LET_GO.room.full}
+          </span>
+          <span className="block">{LET_GO.room.make}</span>
+        </RefusalNotice>
+      ) : (
+        <Notice role="alert" tone="warning">
           <div className="space-y-2">
             <p className="flex items-center gap-2 font-medium">
               <HardDrive aria-hidden className="size-4 shrink-0" />
-              Phone full. Not saved.
+              {LET_GO.room.full}
             </p>
-            {full.removable === null ? (
-              <p>Delete a session you don&apos;t need, then try again.</p>
-            ) : (
-              renderOffer(full.removable)
-            )}
+            {renderOffer(full.removable)}
           </div>
         </Notice>
       )}

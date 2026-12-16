@@ -14,7 +14,12 @@ import { useState, useSyncExternalStore } from "react"
 import type { Intent } from "@some-ui/intent-kit"
 import { failed, idle, succeeded, working } from "@some-ui/intent-kit"
 import type { ShelfPort } from "@some-ui/shared"
-import { Button, KeepOnShelf, TakeList } from "@some-ui/shared"
+import {
+  Button,
+  KeepOnShelf,
+  RoomPagesProvider,
+  TakeList,
+} from "@some-ui/shared"
 import type { PatternTake } from "@some-ui/voice-capture"
 import { simulatedPattern } from "@some-ui/voice-capture/testing"
 
@@ -110,13 +115,17 @@ const StorageFixture = (): JSX.Element => {
       onSettle={settle}
     />
   )
+  // The shell's way to the page that makes room (KEY1, `RoomPages`):
+  // here it opens nothing, and the prompt goes as it does in the app.
   return (
-    <StoragePrompt
-      view={view}
-      renderOffer={offer}
-      onSettle={settle}
-      onDismiss={() => setView((now) => now && { ...now, notice: null })}
-    />
+    <RoomPagesProvider open={() => undefined}>
+      <StoragePrompt
+        view={view}
+        renderOffer={offer}
+        onSettle={settle}
+        onDismiss={() => setView((now) => now && { ...now, notice: null })}
+      />
+    </RoomPagesProvider>
   )
 }
 
@@ -157,6 +166,7 @@ const TakeFullFixture = (): JSX.Element => {
   return (
     <div style={column}>
       <TakeList
+        fullPage="phoneStorage"
         pattern={pattern}
         answers="card"
         takes={takes}

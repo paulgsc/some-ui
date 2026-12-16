@@ -32,6 +32,7 @@ export const SceneVoiceNotes = ({
   return (
     <div data-slot="topik-scene-voice" className="flex flex-col gap-2">
       <TakeList
+        fullPage="sendHome"
         pattern={pattern}
         answers={answers}
         takes={snapshot.takes}

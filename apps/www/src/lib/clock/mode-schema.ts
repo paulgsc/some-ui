@@ -96,7 +96,8 @@ const ON_READ: ReadonlySet<Refusal["k"]> = new Set([
 
 /**
  * What an id the owner adds holds, and no seed id does (`modes.test.ts`):
- * the editor makes each from a few letters of its own and this mark.
+ * the editor makes each from a few letters of its own and this mark
+ * (`ownedId` in `./mode-edit`).
  */
 export const OWNERS_MARK = "."
 

@@ -116,7 +116,7 @@ export type Known = {
 }
 
 /** A version of the owner's tree kept and not read, and why. */
-type Unread = {
+export type Unread = {
   readonly id: string
   readonly recordedAt: string
   readonly refusals: ReadonlyArray<Refusal>

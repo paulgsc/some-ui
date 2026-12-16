@@ -460,6 +460,7 @@ const SpokenPartPageBody = ({
         <OwnPart text={part.text} />
       )}
       <TakeList
+        fullPage="sendHome"
         pattern={runtime.pattern}
         answers={line}
         takes={[]}

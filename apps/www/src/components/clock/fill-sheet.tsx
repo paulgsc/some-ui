@@ -15,7 +15,6 @@ import {
   Button,
   Input,
   Label,
-  Notice,
   Sheet,
   SheetContent,
   SheetHeader,
@@ -32,6 +31,7 @@ import type { Kind, Minute, PracticeId } from "@/lib/clock/types"
 import { DAY, STEP } from "@/lib/clock/types"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 
+import { ClockNotice } from "@/components/clock/clock-notice"
 import { EVENING, TimeSelect } from "./time-select"
 
 const W = CLOCK_WORDS
@@ -211,9 +211,7 @@ const Lines = ({
   return (
     <>
       {refused !== null && (
-        <Notice tone="danger" onDismiss={() => setRefused(null)}>
-          {refused}
-        </Notice>
+        <ClockNotice line={refused} onDismiss={() => setRefused(null)} />
       )}
       <p className="text-muted-foreground text-sm">
         {rows.length === 0 ? W.fill.none : W.fill.hint}

@@ -5,6 +5,8 @@ import { SessionFileSchema } from "@leetype/types/session-file"
 import { assertNever } from "@some-ui/core-utils"
 import type { PickedFileState } from "@some-ui/intent-kit"
 import { PickedFileRuntime } from "@some-ui/intent-kit"
+import type { Refusal } from "@some-ui/shared"
+import { toPage } from "@some-ui/shared"
 
 /**
  * Pulling a session file onto the phone (canon v1.2, Rem. 11.7): an agent
@@ -125,6 +127,8 @@ export type PickState =
   | { readonly kind: "keeping"; readonly name: string }
   | { readonly kind: "opening"; readonly name: string }
   | { readonly kind: "refused"; readonly reason: string }
+  /** No room on this phone for the file, and the key to making some (KEY1). */
+  | { readonly kind: "full"; readonly refusal: Refusal }
   | {
       readonly kind: "kept"
       readonly name: string
@@ -159,17 +163,38 @@ function nextRevision(name: string): string {
     : `${name}-r2`
 }
 
-function refusalOf(outcome: KeepOutcome, name: string): string | null {
+/** A file this phone has no room for: its key is what fills the phone. */
+const FULL = toPage(
+  "This phone is full: free some space, then pick the file again.",
+  "phoneStorage"
+)
+
+/** What the card shows once a keep of `file`, picked as `name`, came to. */
+function pickOf(
+  outcome: KeepOutcome,
+  name: string,
+  title: string,
+  findings: ReadonlyArray<SessionFileFinding>
+): PickState {
   switch (outcome) {
     case "name-taken": {
-      return `This phone already holds a different file named ${name}. A fix goes up under a new name, such as ${nextRevision(name)}.`
+      return {
+        kind: "refused",
+        reason: `This phone already holds a different file named ${name}. A fix goes up under a new name, such as ${nextRevision(name)}.`,
+      }
     }
     case "full": {
-      return "This phone is full: free some space, then pick the file again."
+      return { kind: "full", refusal: FULL }
     }
     case "kept":
     case "already-held": {
-      return null
+      return {
+        kind: "kept",
+        name,
+        title,
+        already: outcome === "already-held",
+        findings,
+      }
     }
     default: {
       return assertNever(outcome)
@@ -293,19 +318,7 @@ export class SessionFilePickRuntime {
         (outcome) => {
           if (outcome === "kept" && !this.stopped) this.start()
           if (turn !== this.turn) return
-          const reason = refusalOf(outcome, name)
-          this.set({
-            pick:
-              reason === null
-                ? {
-                    kind: "kept",
-                    name,
-                    title: file.title,
-                    already: outcome === "already-held",
-                    findings,
-                  }
-                : { kind: "refused", reason },
-          })
+          this.set({ pick: pickOf(outcome, name, file.title, findings) })
         },
         () => {
           if (turn === this.turn) {
