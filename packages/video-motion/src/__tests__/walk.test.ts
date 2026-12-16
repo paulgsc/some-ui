@@ -31,6 +31,8 @@ import {
   apkDevice,
   lookCommand,
   placeWhenLaidOut,
+  RESUMED_COMMAND,
+  resumedIs,
   screenPlace,
   toyboxDate,
   versionOf,
@@ -269,21 +271,30 @@ describe("Clock's time-jump probe (C2425, C2426)", () => {
 })
 
 describe("the APK stage's device (C2426)", () => {
-  /** A device whose clock `date -u` sets, `drift` seconds off what was asked, and whose page goes hidden on Home if `homeTakes`. */
+  const PKG = "dev.paulgsc.someui"
+  /** What the device says is resumed: the app, or the launcher once Home took. */
+  const resumedLine = (pkg: string): string =>
+    `  topResumedActivity=ActivityRecord{1a2b u0 ${pkg}/.MainActivity t12}\n  mResumedActivity: ActivityRecord{1a2b u0 ${pkg}/.MainActivity t12}\n`
+  /**
+   * A device whose clock `date -u` sets, `drift` seconds off what was asked,
+   * and whose launcher is resumed `leavesAfter` asks after Home (never, at
+   * Infinity); the page is seen again only once the app is brought back.
+   */
   const fake = (
     start: number,
     drift = 0,
-    homeTakes = true
+    leavesAfter = 2
   ): {
     device: ReturnType<typeof apkDevice>
     said: Array<string>
-    seen: Array<string>
+    waits: Array<string>
   } => {
     const said: Array<string> = []
-    const seen: Array<string> = []
+    const waits: Array<string> = []
     let clock = start
-    let hidden = false
-    const device = apkDevice("dev.paulgsc.someui", {
+    let homeAt: number | null = null
+    let front = true
+    const device = apkDevice(PKG, {
       shell: (command) => {
         said.push(command)
         if (command === "date +%s") return Promise.resolve(`${String(clock)}\n`)
@@ -293,19 +304,29 @@ describe("the APK stage's device (C2426)", () => {
           const [, mo, d, h, mi, y, sec] = set.map(Number)
           clock = Date.UTC(y ?? 0, (mo ?? 1) - 1, d, h, mi, sec) / 1000 + drift
         }
-        if (command === "input keyevent KEYCODE_HOME" && homeTakes)
-          hidden = true
-        if (command.startsWith("monkey ")) hidden = false
+        if (command === "input keyevent KEYCODE_HOME") homeAt = said.length
+        if (command === RESUMED_COMMAND) {
+          const asks = said.filter((c) => c === RESUMED_COMMAND).length
+          if (homeAt !== null && asks >= leavesAfter) front = false
+          return Promise.resolve(
+            resumedLine(front ? PKG : "com.android.launcher3")
+          )
+        }
+        if (command.startsWith("monkey ")) front = true
         return Promise.resolve("")
       },
-      waitSeen: (state) => {
-        seen.push(state)
-        return (state === "hidden") === hidden
+      waitVisible: () => {
+        waits.push("visible")
+        return front
           ? Promise.resolve()
-          : Promise.reject(new Error(`never ${state}`))
+          : Promise.reject(new Error("never seen"))
+      },
+      sleep: (ms) => {
+        waits.push(`sleep ${String(ms)}`)
+        return Promise.resolve()
       },
     })
-    return { device, said, seen }
+    return { device, said, waits }
   }
   const nine30 = Date.UTC(2026, 10, 2, 9, 30, 0) / 1000
 
@@ -322,25 +343,48 @@ describe("the APK stage's device (C2426)", () => {
     )
     const unreadable = apkDevice("p", {
       shell: () => Promise.resolve("date: not found"),
-      waitSeen: () => Promise.resolve(),
+      waitVisible: () => Promise.resolve(),
+      sleep: () => Promise.resolve(),
     })
     await expect(unreadable.jump(1)).rejects.toThrow(/clock read as/)
   })
 
-  it("resumes by Home, the page hidden, then the launcher's intent, the page seen again", async () => {
-    const { device, said, seen } = fake(nine30)
+  it("reads which activity is resumed, on older and newer images, by its package", () => {
+    expect(resumedIs(resumedLine(PKG), PKG)).toBe(true)
+    expect(resumedIs(resumedLine("com.android.launcher3"), PKG)).toBe(false)
+    expect(
+      resumedIs(
+        `  mResumedActivity: ActivityRecord{9 u0 ${PKG}/.MainActivity t3}`,
+        PKG
+      )
+    ).toBe(true)
+    // Another package whose name starts with ours is not ours.
+    expect(resumedIs(resumedLine(`${PKG}.other`), PKG)).toBe(false)
+    expect(resumedIs("", PKG)).toBe(false)
+  })
+
+  it("resumes by Home, asking the device until the launcher is on top, then the launcher's intent, the page seen again", async () => {
+    const { device, said, waits } = fake(nine30)
     await device.resume()
     expect(said).toEqual([
       "input keyevent KEYCODE_HOME",
-      "monkey -p dev.paulgsc.someui -c android.intent.category.LAUNCHER 1",
+      RESUMED_COMMAND,
+      RESUMED_COMMAND,
+      `monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`,
     ])
-    expect(seen).toEqual(["hidden", "visible"])
+    // One pause between the asks, and the page-side wait only after the relaunch.
+    expect(waits).toEqual(["sleep 250", "visible"])
   })
 
-  it("fails a resume whose Home did not take, before bringing anything back", async () => {
-    const { device, said } = fake(nine30, 0, false)
-    await expect(device.resume()).rejects.toThrow("never hidden")
-    expect(said).toEqual(["input keyevent KEYCODE_HOME"])
+  it("fails a resume whose Home never took, within its bound, before bringing anything back", async () => {
+    const { device, said, waits } = fake(nine30, 0, Infinity)
+    await expect(device.resume()).rejects.toThrow(
+      "the app was still the resumed activity 15 s after Home"
+    )
+    expect(said.some((c) => c.startsWith("monkey "))).toBe(false)
+    expect(waits).not.toContain("visible")
+    // 15 s at a quarter second: bounded, never a page-side wait.
+    expect(said.filter((c) => c === RESUMED_COMMAND)).toHaveLength(61)
   })
 })
 

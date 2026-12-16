@@ -291,12 +291,39 @@ const JUMP_SLACK_MS = 5_000
 /** How long a page may take to say it is seen again, once its app is brought back. */
 const RESUME_MS = 15_000
 
-/** What the device's control needs: a shell on the device, and a wait for the page to be seen or hidden. */
+/** What the device's control needs: a shell on the device, a wait for the page to be seen again, and a pause. */
 export type DevicePorts = {
   /** Runs `command` on the device; what it printed. */
   readonly shell: (command: string) => Promise<string>
-  /** Waits until the page's `document.visibilityState` is `state`; refused past `ms`. */
-  readonly waitSeen: (state: "visible" | "hidden", ms: number) => Promise<void>
+  /**
+   * Waits until the page says it is seen (`document.visibilityState`);
+   * refused past `ms`. Only for coming back: a page going away runs no
+   * frames to answer with, so leaving is read on the device.
+   */
+  readonly waitVisible: (ms: number) => Promise<void>
+  readonly sleep: (ms: number) => Promise<void>
+}
+
+/** How often `resume` asks the device which activity is resumed. */
+const LEFT_EVERY_MS = 250
+
+/** The device's question: which activity is resumed now. */
+export const RESUMED_COMMAND =
+  "dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity'"
+
+/**
+ * Whether `pkg` is the resumed activity in `dump` (`RESUMED_COMMAND`'s
+ * lines): `mResumedActivity` on older images, `topResumedActivity` on newer,
+ * each naming the component as `<pkg>/<activity>`.
+ */
+export function resumedIs(dump: string, pkg: string): boolean {
+  return dump
+    .split("\n")
+    .some(
+      (line) =>
+        /\b(mResumedActivity|topResumedActivity)\b/.test(line) &&
+        line.includes(` ${pkg}/`)
+    )
 }
 
 /**
@@ -304,10 +331,10 @@ export type DevicePorts = {
  * adbd so, as walk-apk.sh's own setting of the clock needs), `jump` moves
  * the kernel's wall clock and reads it back: the page's timers run on the
  * monotonic clock and never see it, only its wall clock. `resume` presses
- * Home, waits for the page to be hidden, so a Home that did not take
- * fails, then sends the launcher's own intent, which brings the task that
- * was left back to the front rather than starting anew, and waits for the
- * page to be seen again.
+ * Home, waits until the device no longer has the app resumed, so a Home
+ * that did not take fails, then sends the launcher's own intent, which
+ * brings the task that was left back to the front rather than starting
+ * anew, and waits for the page to be seen again.
  */
 export function apkDevice(pkg: string, ports: DevicePorts): StageDevice {
   const wallClock = async (): Promise<number> => {
@@ -331,11 +358,23 @@ export function apkDevice(pkg: string, ports: DevicePorts): StageDevice {
     },
     resume: async (): Promise<void> => {
       await ports.shell("input keyevent KEYCODE_HOME")
-      await ports.waitSeen("hidden", RESUME_MS)
+      let left = false
+      for (let waited = 0; waited <= RESUME_MS; waited += LEFT_EVERY_MS) {
+        if (!resumedIs(await ports.shell(RESUMED_COMMAND), pkg)) {
+          left = true
+          break
+        }
+        await ports.sleep(LEFT_EVERY_MS)
+      }
+      if (!left) {
+        throw new Error(
+          `the app was still the resumed activity ${String(RESUME_MS / 1000)} s after Home`
+        )
+      }
       await ports.shell(
         `monkey -p ${pkg} -c android.intent.category.LAUNCHER 1`
       )
-      await ports.waitSeen("visible", RESUME_MS)
+      await ports.waitVisible(RESUME_MS)
     },
   }
 }
@@ -450,13 +489,14 @@ export async function openApkStage(
       device: apkDevice(spec.pkg, {
         shell: async (command) =>
           (await device.shell(command)).toString("utf8"),
-        waitSeen: async (state, ms) => {
+        waitVisible: async (ms) => {
           await page.waitForFunction(
-            `document.visibilityState === ${JSON.stringify(state)}`,
+            "document.visibilityState === 'visible'",
             undefined,
             { timeout: ms }
           )
         },
+        sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
       }),
       close: () => device.close(),
     }
