@@ -72,7 +72,7 @@ export const PHONE_ROOM = {
   open: "See them",
   other: {
     name: "Everything else",
-    line: "Lists and notes, and recordings My data doesn't list, such as takes not sent yet (a week's, an interview's, a new idea's), a reflection still being saved, and Studio's project takes home has, which leave as you chose in Studio.",
+    line: "Lists, notes and records on their way home, and recordings My data doesn't list, such as takes not sent yet (a week's, an interview's, a new idea's), a reflection still being saved, and Studio's project takes home has, which leave as you chose in Studio.",
   },
   /** My data's way to this page. */
   row: "What fills this phone",

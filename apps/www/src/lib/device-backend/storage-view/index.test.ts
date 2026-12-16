@@ -54,6 +54,17 @@ describe("a pull's read of the phone's room", () => {
     expect(deviceStorage.getSnapshot()?.use.quotaBytes).toBe(3)
   })
 
+  it("measures for one asker what its own read found, a newer read in flight or not", async () => {
+    const measured = deviceStorage.measure()
+    const newer = deviceStorage.refresh()
+    await answer(1, 9)
+    await newer
+    await answer(0, 4)
+    // The shared view shows the newer read; the asker gets its own.
+    await expect(measured).resolves.toMatchObject({ quotaBytes: 4 })
+    expect(deviceStorage.getSnapshot()?.use.quotaBytes).toBe(9)
+  })
+
   it("says it could not read it", async () => {
     phone.fails = true
     await expect(deviceStorage.check()).rejects.toThrow()
