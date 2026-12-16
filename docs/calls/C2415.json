@@ -1,0 +1,14 @@
+{
+  "id": "C2415",
+  "made": "2026-12-15",
+  "by": "owner",
+  "paths": [
+    "some-ui:packages/core-utils/src/lib/content-cache.ts",
+    "some-ui:packages/ui/topik/src/lib/topik/read-aloud/added-sets/index.ts",
+    "some-ui:apps/www/src/lib/my-data/words.ts"
+  ],
+  "chose": "The owner (2026-12-15, walkthrough on Settings › My data › Korean word sets, close paraphrase on #3983): \"We study on a fixed topology, and a particular word set has no unique value in itself; we're happy to generate new ones. The value is in the data I generate: the exercise itself, the voice recordings, the reflections, the telemetry, any side-effect data of doing it. The sets we just keep, up to 50, so we aren't tied to home: away from the home network I still have cards. My model was fast in, fast out: they get flushed. Why would we archive instead of delete? It should be deleted.\" And for every fixed-topology wing (TOPIK, Rust Rounds): \"the exercise content isn't a record worth keeping. It's a by-product, a cache, with a cap.\" So Korean word sets are a cache, first in, first out at 50, and Archive goes; the record is the exercise data, never the set.",
+  "refs": ["#3983"],
+  "undo": "Record a call that moves this one, set ADDED_SET_LIMIT's cap in CONTENT_CACHES back to a count of sets in use, and give My data's word sets page its Archive again.",
+  "moves": "C232"
+}

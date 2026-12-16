@@ -29,7 +29,6 @@ import type { Edge } from "../edges"
 
 /** The pages that make room, as the host opens them. */
 export type RoomPage =
-  | "wordSets"
   | "phoneStorage"
   | "sendHome"
   | "reflections"
@@ -56,10 +55,6 @@ export type Refusal = {
 export const ROOM_PAGE_WORDS: Readonly<
   Record<RoomPage, { readonly label: string; readonly where: string }>
 > = {
-  wordSets: {
-    label: "Open Korean word sets",
-    where: "Settings, My data, Korean word sets",
-  },
   phoneStorage: {
     label: "Open My data",
     where: "Settings, My data",

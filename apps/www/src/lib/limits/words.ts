@@ -40,8 +40,6 @@ type LimitLines = {
   readonly standing: (kept: string, limit: string) => string
   /** Where it stands when nothing is kept, for a limit with no count of its own. */
   readonly nothing?: (limit: string) => string
-  /** Those kept out of the count, already formatted (archived word sets). */
-  readonly aside?: (n: string) => string
   /** What happens at the limit, said in full. */
   readonly then: string
 }
@@ -209,12 +207,11 @@ export const PHONE_LIMITS = {
     then: "Another take isn't kept, and the video's screen says so. Loading another video starts over.",
   },
   wordSets: {
-    what: "Word sets for reading aloud, in use",
+    what: "Word sets for reading aloud",
     standing: kept,
-    aside: (n) => `${n} archived`,
-    atLimit: "refused",
-    key: page("wordSets"),
-    then: "Adding another isn't kept until you archive one in My data. An archived set stays on this phone and doesn't count.",
+    atLimit: "makes-room",
+    key: SEND_HOME,
+    then: "A new one makes room by letting the oldest one home has the latest copy of leave this phone. Home has a copy of it, and your counts and the pace of its words stay on this phone. While home has the latest copy of too few, a new one isn't added.",
   },
   practiceDays: {
     what: "Reading-aloud days, day by day",

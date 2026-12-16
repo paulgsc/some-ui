@@ -1,25 +1,27 @@
+import { CONTENT_CACHES } from "@some-ui/core-utils"
 import type { AddedSet } from "@topik/lib/topik/read-aloud/added-sets"
 import {
-  ADDED_SET_LIMIT,
   addSet,
   ALL_SETS_ID,
-  archiveSet,
-  bringBack,
+  inUseAgain,
   intakeSet,
-  notOpenedInAWhile,
   openSet,
   readAddedSets,
   readySets,
   resolveSets,
   setLevel,
   setsInUse,
+  setsLeaving,
   storedSet,
+  withoutSets,
+  wordsKeptAfter,
   wordSetsList,
   wordsLeaving,
 } from "@topik/lib/topik/read-aloud/added-sets"
 import type {
   ReadAloudDeck,
   ReadAloudLine,
+  ReadAloudWord,
 } from "@topik/lib/topik/read-aloud/content"
 import { describe, expect, it } from "vitest"
 
@@ -67,6 +69,8 @@ const PLANS: ReadAloudDeck = {
     ),
   ],
 }
+
+const CAP = CONTENT_CACHES.wordSets.cap
 
 const added = (
   deck: ReadAloudDeck,
@@ -263,14 +267,11 @@ describe("intakeSet", () => {
     expect(intakeSet(file(CAFE), kept)).toMatchObject({ ok: true })
   })
 
-  it("keeps at most the limit, but a set picked again replaces its copy", () => {
-    const full = Array.from({ length: ADDED_SET_LIMIT }, (_, index) =>
+  it("leaves room to the group: a full phone still reads a set", () => {
+    const full = Array.from({ length: CAP }, (_, index) =>
       added({ ...PLANS, id: `set-${index}` })
     )
-    expect(intakeSet(file(PLANS), full)).toMatchObject({ ok: false })
-    expect(intakeSet(file({ ...PLANS, id: "set-0" }), full)).toMatchObject({
-      ok: true,
-    })
+    expect(intakeSet(file(PLANS), full)).toMatchObject({ ok: true })
   })
 })
 
@@ -302,110 +303,36 @@ describe("the kept list", () => {
   })
 })
 
-describe("archiving a set (MD7, C232)", () => {
+describe("a set aside by an older build's archive (MD7, retired by C2415)", () => {
   const lineIds = (deck: ReadAloudDeck): Array<string> =>
     deck.lines.map((one) => one.id)
+  const aside = (set: AddedSet, at = "2026-11-13T00:00:00.000Z"): AddedSet => ({
+    ...set,
+    archivedAt: at,
+  })
 
-  it("takes it out of Read aloud and Ready for you, and keeps its deck and words", () => {
-    const before = [added(CAFE), added(PLANS)]
-    const after = archiveSet(before, "plans-2", "2026-11-13T00:00:00.000Z")
-    const resolved = resolveSets(after)
+  it("stays out of Read aloud and Ready for you, with its deck and words", () => {
+    const sets = [added(CAFE), aside(added(PLANS))]
+    const resolved = resolveSets(sets)
     expect(lineIds(resolved.all)).toEqual(["cafe.coffee"])
     expect(resolved.sets.get("plans-2")?.lines.map((one) => one.id)).toEqual([
       "plans-2.line-1",
     ])
     expect(resolved.all.words.map((word) => word.id)).toContain("yaksok")
-    expect(wordsLeaving(before, after).size).toBe(0)
-    expect(readySets(after).map((set) => set.deck.id)).toEqual(["cafe"])
-    expect(setsInUse(after).map((set) => set.deck.id)).toEqual(["cafe"])
+    expect(readySets(sets).map((set) => set.deck.id)).toEqual(["cafe"])
+    expect(setsInUse(sets).map((set) => set.deck.id)).toEqual(["cafe"])
   })
 
-  it("keeps the day it was first archived", () => {
-    const once = archiveSet([added(PLANS)], "plans-2", "a")
-    expect(archiveSet(once, "plans-2", "b")[0]?.archivedAt).toBe("a")
-  })
-
-  type Step = "archive" | "bring back" | "add again" | "open"
-  const STEPS: ReadonlyArray<Step> = [
-    "archive",
-    "bring back",
-    "add again",
-    "open",
-  ]
-  const orderings = (left: ReadonlyArray<Step>): Array<Array<Step>> =>
-    left.length === 0
-      ? [[]]
-      : left.flatMap((step, at) =>
-          orderings([...left.slice(0, at), ...left.slice(at + 1)]).map(
-            (rest) => [step, ...rest]
-          )
-        )
-
-  it.each(orderings(STEPS).map((order) => [order.join(", "), order] as const))(
-    "holds the record through %s",
-    (_, order) => {
-      let sets = [added(CAFE, "o"), added(PLANS)]
-      let archived = false
-      let opened = false
-      for (const [index, step] of order.entries()) {
-        const at = `t${index}`
-        if (step === "archive") {
-          sets = archiveSet(sets, "plans-2", at)
-          archived = true
-        } else if (step === "bring back") {
-          sets = bringBack(sets, "plans-2")
-          archived = false
-        } else if (step === "add again") {
-          // Back from archive, a set keeps its first open; in use, it reads as new.
-          if (!archived) opened = false
-          sets = addSet(sets, PLANS, at)
-          archived = false
-        } else {
-          sets = openSet(sets, "plans-2", at)
-          opened = true
-        }
-        const plans = sets.find((set) => set.deck.id === "plans-2")
-        const resolved = resolveSets(sets)
-        // Nothing is ever removed, and the deck always resolves.
-        expect(sets.map((set) => set.deck.id)).toEqual(["cafe", "plans-2"])
-        expect(resolved.sets.get("plans-2")?.lines).toHaveLength(1)
-        expect(resolved.all.words.map((word) => word.id)).toContain("yaksok")
-        expect(plans?.archivedAt !== null).toBe(archived)
-        expect(plans?.openedAt !== null).toBe(opened)
-        expect(lineIds(resolved.all).includes("plans-2.line-1")).toBe(!archived)
-        expect(readySets(sets).some((set) => set.deck.id === "plans-2")).toBe(
-          !archived && !opened
-        )
-      }
-    }
-  )
-
-  const full = (n: number): Array<AddedSet> =>
-    Array.from({ length: n }, (_, index) =>
-      added({ ...PLANS, id: `set-${index}` })
-    )
-
-  it("frees its place under the limit, and counts it again when it is added back", () => {
-    const sets = archiveSet(full(ADDED_SET_LIMIT), "set-0", "a")
-    expect(intakeSet(file({ ...PLANS, id: "new" }), sets)).toMatchObject({
-      ok: true,
+  it("comes back in use when its scene opens it, its first open kept", () => {
+    const sets = [aside(added(PLANS, "o"))]
+    expect(inUseAgain(sets, "plans-2")).toEqual([added(PLANS, "o")])
+    expect(addSet(sets, PLANS, "b")[0]).toMatchObject({
+      archivedAt: null,
+      openedAt: "o",
     })
-    const refilled = addSet(sets, { ...PLANS, id: "new" }, "b")
-    // Picked again, the archived set would come back over the limit.
-    expect(intakeSet(file({ ...PLANS, id: "set-0" }), refilled)).toMatchObject({
-      ok: false,
-    })
-    // Brought back over the limit, nothing changes.
-    expect(bringBack(refilled, "set-0")).toEqual(refilled)
-    expect(wordSetsList(refilled, new Date()).room).toBe(false)
-    expect(
-      bringBack(archiveSet(refilled, "new", "c"), "set-0").find(
-        (set) => set.deck.id === "set-0"
-      )?.archivedAt
-    ).toBeNull()
   })
 
-  it("loads a store written before archiving, whole and in use", () => {
+  it("loads a store written before archiving, whole and in use, and one after", () => {
     const old = [
       { deck: { schemaVersion: 1, ...PLANS }, addedAt: "a", openedAt: null },
     ]
@@ -413,32 +340,198 @@ describe("archiving a set (MD7, C232)", () => {
       value: [{ deck: PLANS, addedAt: "a", openedAt: null, archivedAt: null }],
       whole: true,
     })
-    const kept = archiveSet([added(PLANS)], "plans-2", "z")
+    const kept = [aside(added(PLANS), "z")]
     expect(readAddedSets(kept.map(storedSet))?.value).toEqual(kept)
   })
+})
 
-  it("hints at a set first opened 30 or more days ago, and at no other", () => {
-    const now = new Date("2026-11-13T00:00:00.000Z")
-    expect(notOpenedInAWhile(added(PLANS), now)).toBe(false)
-    expect(
-      notOpenedInAWhile(added(PLANS, "2026-10-15T00:00:00.000Z"), now)
-    ).toBe(false)
-    expect(
-      notOpenedInAWhile(added(PLANS, "2026-10-14T00:00:00.000Z"), now)
-    ).toBe(true)
+describe("the cache: first in, first out at the limit (C2415)", () => {
+  const at = (index: number): string =>
+    new Date(Date.UTC(2026, 0, 1) + index * 60_000).toISOString()
+  /** `n` sets with no word in common, the first added first. */
+  const full = (n: number): Array<AddedSet> =>
+    Array.from({ length: n }, (_, index) => ({
+      ...added({
+        ...CAFE,
+        id: `set-${index}`,
+        words: [{ id: `w-${index}`, lemma: `낱말${index}`, gloss: "a" }],
+        lines: [
+          line("l", `낱말${index}.`, [
+            { wordId: `w-${index}`, surface: `낱말${index}`, stemEnd: 1 },
+          ]),
+        ],
+      }),
+      addedAt: at(index),
+    }))
+  const ids = (
+    leaving: {
+      setAside: ReadonlyArray<AddedSet>
+      room: ReadonlyArray<AddedSet>
+    } | null
+  ): Array<string> | null =>
+    leaving === null
+      ? null
+      : [...leaving.setAside, ...leaving.room].map((set) => set.deck.id)
+  const every = (): boolean => true
+  const none = new Set<string>()
+
+  it("lets go only what home holds, under the word sets' own cap", () => {
+    const heldPast =
+      (n: number): ((set: AddedSet) => boolean) =>
+      (set: AddedSet): boolean =>
+        Number(set.deck.id.slice(4)) >= n
+    expect(ids(setsLeaving(full(CAP - 1), 1, none, every))).toEqual([])
+    expect(ids(setsLeaving(full(CAP), 1, none, heldPast(3)))).toEqual(["set-3"])
   })
 
-  it("lists sets in use newest first, then archived ones last archived first", () => {
-    let sets = [
-      { ...added(CAFE), addedAt: "1" },
-      { ...added(PLANS), addedAt: "2" },
-      { ...added({ ...PLANS, id: "c" }), addedAt: "3" },
+  it("never lets go a set of the group coming in", () => {
+    expect(ids(setsLeaving(full(CAP), 1, new Set(["set-0"]), every))).toEqual([
+      "set-1",
+    ])
+  })
+
+  it("lets a set aside go at any add, once home holds it, and makes room besides", () => {
+    const sets = full(CAP).map((set) =>
+      set.deck.id === "set-9" ? { ...set, archivedAt: at(99) } : set
+    )
+    const notNine = (set: AddedSet): boolean => set.deck.id !== "set-9"
+    expect(ids(setsLeaving(sets, 1, none, notNine))).toEqual(["set-0"])
+    const onlyNine = (set: AddedSet): boolean => set.deck.id === "set-9"
+    expect(ids(setsLeaving(sets, 1, none, onlyNine))).toEqual(["set-9"])
+    expect(setsLeaving(sets, 2, none, onlyNine)).toBeNull()
+    expect(ids(setsLeaving(sets, 2, none, every))).toEqual(["set-9", "set-0"])
+    // With room to spare, and nothing new.
+    expect(
+      ids(
+        setsLeaving(
+          full(3).map((set, at) =>
+            at === 1 ? { ...set, archivedAt: "x" } : set
+          ),
+          0,
+          none,
+          every
+        )
+      )
+    ).toEqual(["set-1"])
+  })
+
+  // `clash` names 주다's id as 받다: dropped while CAFE holds 주다.
+  const clash: ReadAloudDeck = {
+    ...CAFE,
+    id: "clash",
+    words: [
+      { id: "juda", lemma: "받다", gloss: "receive" },
+      { id: "yaksok", lemma: "약속", gloss: "plans" },
+    ],
+    lines: [
+      line("l", "받아요.", [{ wordId: "juda", surface: "받아요", stemEnd: 1 }]),
+      line("m", "약속.", [{ wordId: "yaksok", surface: "약속", stemEnd: 2 }]),
+    ],
+  }
+  const lemmaOf = (
+    sets: ReadonlyArray<AddedSet>,
+    kept: ReadonlyArray<ReadAloudWord>
+  ): string | undefined =>
+    resolveSets(sets, kept).all.words.find((word) => word.id === "juda")?.lemma
+
+  it("keeps the words of a set that leaves, so a set already on the phone can't take their ids", () => {
+    const sets = [
+      { ...added(CAFE), addedAt: at(-2) },
+      { ...added(clash), addedAt: at(-1) },
+      ...full(CAP - 2),
     ]
-    sets = archiveSet(archiveSet(sets, "cafe", "x"), "plans-2", "y")
-    const list = wordSetsList(sets, new Date())
-    expect(list.inUse.map((row) => row.id)).toEqual(["c"])
-    expect(list.archived.map((row) => row.id)).toEqual(["plans-2", "cafe"])
-    expect(list.archived[0]).toMatchObject({ title: "Plans", lines: 1 })
-    expect(list.room).toBe(true)
+    const leaving = new Set(ids(setsLeaving(sets, 1, none, every)))
+    expect([...leaving]).toEqual(["cafe"])
+    const kept = wordsKeptAfter(sets, leaving, [])
+    expect(kept.map((word) => [word.id, word.lemma])).toEqual([
+      ["juda", "주다"],
+      ["keopi", "커피"],
+    ])
+    const rest = withoutSets(sets, leaving)
+    expect(lemmaOf(rest, kept)).toBe("주다")
+    expect(
+      resolveSets(rest, kept)
+        .sets.get("clash")
+        ?.lines.map((one) => one.id)
+    ).toEqual(["clash.m"])
+    // Without the kept words the pace would pass to 받다.
+    expect(lemmaOf(rest, [])).toBe("받다")
+  })
+
+  it("keeps them against a set coming in by the same add, and any later one", () => {
+    const sets = [{ ...added(CAFE), addedAt: at(-1) }, ...full(CAP - 1)]
+    const withClash = addSet(sets, clash, at(70))
+    const leaving = new Set(
+      ids(setsLeaving(sets, 1, new Set(["clash"]), every))
+    )
+    expect([...leaving]).toEqual(["cafe"])
+    const kept = wordsKeptAfter(withClash, leaving, [])
+    expect(lemmaOf(withoutSets(withClash, leaving), kept)).toBe("주다")
+    const later = withoutSets(sets, leaving)
+    expect(intakeSet(file(clash), later, kept)).toMatchObject({
+      ok: true,
+      dropped: 1,
+    })
+    expect(lemmaOf(addSet(later, clash, at(80)), kept)).toBe("주다")
+  })
+
+  it("keeps every word a leaving set names, once, so a set left behind can't rename one later", () => {
+    const sets = [
+      { ...added(CAFE), addedAt: at(-2) },
+      { ...added(PLANS), addedAt: at(-1) },
+    ]
+    // PLANS still names 주다, and 주다 is kept all the same.
+    const kept = wordsKeptAfter(sets, new Set(["cafe"]), [])
+    expect(kept.map((word) => word.id)).toEqual(["juda", "keopi"])
+    expect(wordsKeptAfter(sets, new Set(["cafe"]), kept)).toEqual(kept)
+    // PLANS picked again with 주다's id as 받다: no rename, no pace pruned.
+    const rest = withoutSets(sets, new Set(["cafe"]))
+    const renamed: ReadAloudDeck = {
+      ...PLANS,
+      words: [
+        { id: "yaksok", lemma: "약속", gloss: "plans" },
+        { id: "juda", lemma: "받다", gloss: "receive" },
+      ],
+    }
+    const after = addSet(rest, renamed, at(9))
+    expect(wordsLeaving(rest, after, kept).size).toBe(0)
+    expect(
+      resolveSets(after, kept).all.words.find((word) => word.id === "juda")
+        ?.lemma
+    ).toBe("주다")
+  })
+
+  it("lets none go for a set picked again, however full the phone", () => {
+    expect(
+      ids(setsLeaving(full(CAP + 3), 0, new Set(["set-4"]), every))
+    ).toEqual([])
+  })
+
+  it("keeps every pace: leaving to make room is not a set picked again", () => {
+    const sets = full(CAP)
+    const leaving = setsLeaving(sets, 1, none, every)
+    const next = addSet(sets, PLANS, at(60))
+    // The prune reads what the group changed, before any set leaves.
+    expect(wordsLeaving(sets, next).size).toBe(0)
+    expect(withoutSets(next, new Set(ids(leaving) ?? []))).toHaveLength(CAP)
+  })
+
+  it("lists every set newest first, with whether home holds it", () => {
+    const sets = [
+      { ...added(CAFE), addedAt: "1" },
+      { ...added(PLANS), addedAt: "2", archivedAt: "3" },
+    ]
+    const list = wordSetsList(sets, (set) => set.deck.id === "cafe")
+    expect(list.limit).toBe(CAP)
+    expect(list.sets).toEqual([
+      expect.objectContaining({
+        id: "plans-2",
+        title: "Plans",
+        lines: 1,
+        setAside: true,
+        homeHasIt: false,
+      }),
+      expect.objectContaining({ id: "cafe", setAside: false, homeHasIt: true }),
+    ])
   })
 })
