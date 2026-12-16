@@ -12,20 +12,21 @@ import { CLOCK_FULL } from "@/lib/clock/words"
 /**
  * What happens when one more comes at the limit: it isn't kept; the oldest
  * goes; the oldest home already holds goes to make room (and while home holds
- * none, the new one isn't kept); it waits; or it is forgotten after a time.
+ * none, the new one isn't kept); it goes home straight from where it was
+ * made, kept nowhere else on the way; or it is forgotten after a time.
  */
 export type AtLimit =
   | "refused"
   | "oldest-goes"
   | "makes-room"
-  | "waits"
+  | "goes-straight"
   | "forgotten"
 
 /**
  * What happens at a limit where something can be turned away: it is
- * refused, makes room only with what home holds, or waits.
+ * refused, or makes room only with what home holds.
  */
-type TurnsAway = Extract<AtLimit, "refused" | "makes-room" | "waits">
+type TurnsAway = Extract<AtLimit, "refused" | "makes-room">
 
 /**
  * The key a limit that can turn something away carries (KEY1, #3977): the
@@ -40,8 +41,6 @@ type LimitLines = {
   readonly standing: (kept: string, limit: string) => string
   /** Where it stands when nothing is kept, for a limit with no count of its own. */
   readonly nothing?: (limit: string) => string
-  /** Those kept out of the count, already formatted (archived word sets). */
-  readonly aside?: (n: string) => string
   /** What happens at the limit, said in full. */
   readonly then: string
 }
@@ -67,7 +66,7 @@ export const WHAT_HAPPENS: Readonly<Record<AtLimit, string>> = {
   refused: "Then refused",
   "oldest-goes": "Then the oldest goes",
   "makes-room": "Then the oldest home has makes room",
-  waits: "Then it waits",
+  "goes-straight": "Then it goes home straight",
   forgotten: "Then forgotten",
 }
 
@@ -227,12 +226,11 @@ export const PHONE_LIMITS = {
     then: "Another take isn't kept, and the video's screen says so. Loading another video starts over.",
   },
   wordSets: {
-    what: "Word sets for reading aloud, in use",
+    what: "Word sets for reading aloud",
     standing: kept,
-    aside: (n) => `${n} archived`,
-    atLimit: "refused",
-    key: page("wordSets"),
-    then: "Adding another isn't kept until you archive one in My data. An archived set stays on this phone and doesn't count.",
+    atLimit: "makes-room",
+    key: SEND_HOME,
+    then: "A new one makes room by letting the oldest one home has the latest copy of leave this phone. Home has a copy of it, and your counts and the pace of its words stay on this phone. While home has the latest copy of too few, a new one isn't added.",
   },
   practiceDays: {
     what: "Reading-aloud days, day by day",
@@ -294,9 +292,9 @@ export const HOME_LIMITS = {
   voiceWaiting: {
     what: "Voice notes on their way home",
     standing: using,
-    atLimit: "waits",
-    key: SEND_HOME,
-    then: "Past it, a note stays on the screen it was recorded on until there is room for it here.",
+    // Nothing is turned away past it (#3980), so no key: nothing to lift.
+    atLimit: "goes-straight",
+    then: "Past it, a note isn't copied here: it goes home straight from the screen it was recorded on, and is kept there as before.",
   },
 } as const satisfies Readonly<Record<string, LimitWords>>
 

@@ -20,6 +20,7 @@
  *   is not the next item's last. `kept` names every take kept, for the
  *   record to count on the item it was started on.
  */
+import { makesRoomFor } from "@some-ui/core-utils"
 import { SOUNDBITE_MIN_MS } from "@some-ui/soundbites/contract"
 import type {
   BlobShelf,
@@ -189,7 +190,8 @@ export function homeHolds(kept: TakeKept): boolean {
 /**
  * The item a new one makes room by letting go at `max`: the oldest by `at`
  * of those home holds (`held`), or null while there is room or home holds
- * none. The takes' and LeetType's answer notes' (`lib/leetype-takes`).
+ * none. The takes' and LeetType's answer notes' (`lib/leetype-takes`), over
+ * core-utils' `makesRoomFor`, the one rule word sets make room by too.
  *
  * **RM1: making room never drops what home lacks.**
  * - _Claim:_ at a store's cap, a new take or note is kept only once the
@@ -211,14 +213,7 @@ export function makesRoom<T extends { readonly id: string }>(
   held: (id: string) => boolean,
   at: (item: T) => number
 ): T | null {
-  if (items.length < max) return null
-  let oldest: T | null = null
-  for (const item of items) {
-    if (held(item.id) && (oldest === null || at(item) < at(oldest))) {
-      oldest = item
-    }
-  }
-  return oldest
+  return makesRoomFor(items, max, 1, (item) => held(item.id), at)?.[0] ?? null
 }
 
 const takenAt = (take: Take): number => take.takenAt

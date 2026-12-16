@@ -24,9 +24,14 @@ import { feedVideos } from "@/lib/call-videos"
 import { deleteCallStep, deleteNotes } from "@/lib/home-link/delete-note"
 import { askDeleted } from "@/lib/home-link/deleted-read"
 import { askKept } from "@/lib/home-link/kept-read"
+import { retryVoiceNote } from "@/lib/home-link/voice"
 import { askAudio } from "@/lib/home-link/voice-audio"
 import { recordingsOnPhone } from "@/lib/home-link/voice-candidates"
-import { voiceKept, whenPlacesKnown } from "@/lib/home-link/voice-held"
+import {
+  voiceKept,
+  voiceRefusal,
+  whenPlacesKnown,
+} from "@/lib/home-link/voice-held"
 import { letGoDeleted } from "@/lib/home-link/voice-let-go"
 import { askWhileBusy } from "@/lib/home-link/while-busy"
 import { soundbiteKeeping } from "@/lib/soundbite-keeping"
@@ -56,7 +61,6 @@ export type { Deleting } from "./deleting-runtime"
 export type { Receipts, ReceiptsState } from "./receipts"
 export type { MyData } from "./runtime"
 export type { MyDataState } from "./state"
-export type { WordSetsSaid } from "./word-sets"
 export type { WordSetsPage } from "./word-sets-runtime"
 
 async function askHome(
@@ -76,6 +80,15 @@ async function askHome(
 async function askReceipts(): Promise<ReceiptsReading> {
   const asked = await askWhileBusy(askDeleted)
   return asked.kind === "answered" ? readReceipts(asked.answer) : asked
+}
+
+/**
+ * Tries again a recording home didn't take (GWB23, #3975): it goes with the
+ * next send, and this page reads this phone again.
+ */
+export function retryRefused(id: string): void {
+  retryVoiceNote(id)
+  phoneMyData().refreshShown()
 }
 
 /**
@@ -110,6 +123,7 @@ export async function readPhone(): Promise<PhoneRead> {
       // the pairing record is read, which the runtime reads again after
       // (#3152).
       const { place } = voiceKept(id)
+      const refused = voiceRefusal(id)
       return {
         id,
         of,
@@ -118,6 +132,7 @@ export async function readPhone(): Promise<PhoneRead> {
         // bytes being read.
         bytes: blob.size,
         place,
+        ...(refused === undefined ? {} : { refused }),
       }
     })
   )
@@ -254,7 +269,6 @@ let wordSets: WordSetsPage | null = null
 export function phoneWordSetsPage(): WordSetsPage {
   wordSets ??= createWordSetsPage({
     open: async () => (await import("@some-ui/topik")).phoneWordSets(),
-    now: () => new Date(),
     failed: (error) => {
       reportFailure({
         port: "my data: this phone's word sets",

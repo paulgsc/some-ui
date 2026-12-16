@@ -49,6 +49,7 @@ const ITEM: KindItem = {
   heard: { kind: "notYet" },
   deletable: true,
   wentAt: null,
+  refused: null,
 }
 
 describe("what home's answer to a delete says", () => {

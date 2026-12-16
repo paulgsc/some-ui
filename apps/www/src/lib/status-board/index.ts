@@ -107,7 +107,6 @@ const LANE_NEEDS: Readonly<Record<How, Need>> = {
   forgotten: "you",
   unpaired: "you",
   full: "you",
-  "no-room": "you",
   refused: "you",
   fault: "you",
   failed: "you",

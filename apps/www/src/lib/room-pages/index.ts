@@ -16,7 +16,6 @@ export const HAS_ROOM_PAGES = hasAudience("apk")
 export const ROOM_PAGE_ROUTES: Readonly<
   Record<RoomPage, keyof FileRoutesByTo>
 > = {
-  wordSets: "/settings/data/word-sets",
   // What fills this phone (#3976): its room, by what holds it, each kind
   // opening its page in My data, where its recordings can be deleted.
   phoneStorage: "/settings/data/phone",

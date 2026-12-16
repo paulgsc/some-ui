@@ -10,15 +10,20 @@
  * under `<kind>/<key>`, and a changed entry goes again.
  *
  * Phone to home only, and nothing here lets anything go: the phone reads
- * Korean from its own stores until it reads from home (KH4, #2104).
+ * Korean from its own stores until it reads from home (KH4, #2104). What
+ * home holds, as it is, may leave the phone to make room: a word set at its
+ * cap (topik's `wordSetsHeldByHome`, which `./voice-held` hands
+ * `koreanEntriesHeld`; C2415).
  */
 import type { HomeCall } from "@some-ui/core-utils"
+import { localStorageOrNull } from "@some-ui/core-utils"
 import type { KoreanEntry } from "@some-ui/topik"
 
+import { pairing } from "./index"
 import type { EachSent, LogReport } from "./leetype-log"
 import { entryCarries, sendEach } from "./leetype-log"
 import type { Sent } from "./sent"
-import { fingerprintOf } from "./sent"
+import { fingerprintOf, sentUnder } from "./sent"
 
 /** An entry's key in `sent.korean`: its kind and its key on home. */
 export const koreanKey = ({ kind, key }: KoreanEntry): string =>
@@ -53,4 +58,14 @@ export async function sendKorean(
   held: (key: string, digest: string) => void
 ): Promise<void> {
   await sendEach(going, KOREAN_SENT, send, report, held)
+}
+
+/**
+ * Whether the paired home holds each Korean entry as it is now, as this
+ * phone last heard: none while unpaired. One reading, made once per look.
+ */
+export function koreanEntriesHeld(): (entry: KoreanEntry) => boolean {
+  const sent = sentUnder(localStorageOrNull(), pairing())
+  if (sent === null) return () => false
+  return (entry) => sent.korean[koreanKey(entry)] === koreanDigest(entry)
 }

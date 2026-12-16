@@ -6,8 +6,10 @@
  * (adaptive-learning canon Cor. 4.6 (iii), Def. 6.6, Rem. 4.10, Rem. 7.5).
  *
  * The added sets are content, kept so the learner need not pick them again;
- * losing them costs the picking. The others sit outside the belief
- * envelope. The pace book is pacing and nothing more; the record is a count
+ * losing them costs the picking. They are a cache (C2415): at their cap
+ * (`CONTENT_CACHES.wordSets`) the oldest home's Korean record holds as it is
+ * leaves to make room (`setsLeaving`), as home hears it through
+ * `wordSetsHeldByHome`. The others sit outside the belief envelope. The pace book is pacing and nothing more; the record is a count
  * shown to the learner; the unfinished set is a place in content, like the
  * handheld lesson's resume point; the tally is a row per sentence, which the
  * mark on a sentence reads. Losing
@@ -33,14 +35,16 @@ import type {
   WordSetsList,
 } from "@topik/lib/topik/read-aloud/added-sets"
 import {
-  archiveSet,
-  bringBack,
   homeSet,
   readAddedSets,
   storedSet,
   wordSetsList,
 } from "@topik/lib/topik/read-aloud/added-sets"
-import type { ReadAloudLevel } from "@topik/lib/topik/read-aloud/content"
+import type {
+  ReadAloudLevel,
+  ReadAloudWord,
+} from "@topik/lib/topik/read-aloud/content"
+import { WordSchema } from "@topik/lib/topik/read-aloud/content"
 import type { ReadAloudFeedback } from "@topik/lib/topik/read-aloud/feedback"
 import {
   readFeedback,
@@ -75,6 +79,7 @@ export const READ_ALOUD_STORAGE_KEYS = {
   sets: "topik:read-aloud-sets",
   feedback: "topik:read-aloud-feedback",
   tally: "topik:read-aloud-tally",
+  keptWords: "topik:read-aloud-kept-words",
 } as const
 
 /** A counted rep or a finished set, as the drill reports it. */
@@ -102,17 +107,24 @@ export type ReadAloudStore = {
   sets: () => Array<AddedSet>
   saveSets: (sets: ReadonlyArray<AddedSet>) => void
   /**
-   * Archives the set `id` at `at` (MD7, the owner's own act from My data):
-   * it leaves Read aloud and "Ready for you" and is kept whole. Whether the
-   * phone kept the change.
+   * Whether home's Korean record holds each set as it is now, as this phone
+   * last heard (`wordSetsHeldByHome`): only those may leave to make room.
+   * One reading per call.
    */
-  archive: (id: string, at: string) => boolean
+  heldByHome: () => (set: AddedSet) => boolean
   /**
-   * Brings the archived set `id` back in use, when there is room under
-   * `ADDED_SET_LIMIT`. Whether the phone kept the change: false when there
-   * was no room.
+   * The words of sets that left the phone (C2416): each keeps its id, so a
+   * later set can't take its pace by naming the id as another word.
    */
-  bringBack: (id: string) => boolean
+  keptWords: () => Array<ReadAloudWord>
+  /**
+   * Keeps `words`, then `sets`: whether the phone kept both. A set leaves
+   * only once its words are kept, so a failed write leaves every set.
+   */
+  saveSetsKeepingWords: (
+    sets: ReadonlyArray<AddedSet>,
+    words: ReadonlyArray<ReadAloudWord>
+  ) => boolean
   /** What the learner said at the end of a sitting, or null if nothing. */
   feedback: () => ReadAloudFeedback | null
   /** Whether the phone kept it: the learner is told when it did not. */
@@ -179,7 +191,18 @@ function readProgress(raw: unknown): Salvaged<ProgressDocument | null> | null {
 /** A reader of a stored document, on its text. */
 type Reader<T> = (raw: string) => Salvaged<T> | null
 
+/** The kept words as stored: a word that doesn't parse is left out alone. */
+function readKeptWords(raw: unknown): Salvaged<Array<ReadAloudWord>> | null {
+  if (!Array.isArray(raw)) return null
+  const words = raw.flatMap((entry): Array<ReadAloudWord> => {
+    const parsed = WordSchema.safeParse(entry)
+    return parsed.success ? [parsed.data] : []
+  })
+  return { value: words, whole: words.length === raw.length }
+}
+
 const READERS = {
+  keptWords: onJson(readKeptWords),
   paces: onJson(readPaceBook),
   record: onJson(readPracticeRecord),
   progress: onJson(readProgress),
@@ -187,6 +210,27 @@ const READERS = {
   feedback: onJson(readFeedback),
   tally: onJson(readTally),
 }
+
+/** Whether home holds a Korean entry as it is: none until the home link says. */
+let koreanHeldNow: () => (entry: KoreanEntry) => boolean = () => () => false
+
+/**
+ * What home's Korean record holds, as it is, read back (www's home link):
+ * only a set it holds may leave the phone to make room (C2415). `next` is
+ * asked once per look, for a reading of what home holds then.
+ */
+export function wordSetsHeldByHome(
+  next: () => (entry: KoreanEntry) => boolean
+): void {
+  koreanHeldNow = next
+}
+
+/** A word set as an entry of home's Korean record (KH3). */
+const setEntry = (set: AddedSet): KoreanEntry => ({
+  kind: "set",
+  key: plainKey(set.deck.id),
+  body: homeSet(set),
+})
 
 /** Those told of each write read aloud keeps (www's drain, to send it). */
 const written = new Set<() => void>()
@@ -231,17 +275,6 @@ export function createReadAloudStore(
     read(READ_ALOUD_STORAGE_KEYS.sets, READERS.sets, [])
   const saveSets = (next: ReadonlyArray<AddedSet>): boolean =>
     write(READ_ALOUD_STORAGE_KEYS.sets, READERS.sets, next.map(storedSet))
-  /**
-   * Keeps what `edit` makes of the sets when it changed one: false when
-   * nothing changed (an unknown id, no room) or the phone didn't keep it.
-   */
-  const change = (
-    edit: (before: Array<AddedSet>) => Array<AddedSet>
-  ): boolean => {
-    const before = sets()
-    const next = edit(before)
-    return next.some((set, at) => set !== before[at]) && saveSets(next)
-  }
 
   return {
     paces,
@@ -290,9 +323,15 @@ export function createReadAloudStore(
     saveSets: (next): void => {
       saveSets(next)
     },
-    archive: (id, at): boolean =>
-      change((before) => archiveSet(before, id, at)),
-    bringBack: (id): boolean => change((before) => bringBack(before, id)),
+    keptWords: (): Array<ReadAloudWord> =>
+      read(READ_ALOUD_STORAGE_KEYS.keptWords, READERS.keptWords, []),
+    saveSetsKeepingWords: (next, words): boolean =>
+      write(READ_ALOUD_STORAGE_KEYS.keptWords, READERS.keptWords, words) &&
+      saveSets(next),
+    heldByHome: (): ((set: AddedSet) => boolean) => {
+      const held = koreanHeldNow()
+      return (set) => held(setEntry(set))
+    },
     feedback: (): ReadAloudFeedback | null =>
       read(READ_ALOUD_STORAGE_KEYS.feedback, READERS.feedback, null),
     saveFeedback: (feedback): boolean =>
@@ -308,14 +347,10 @@ export function createReadAloudStore(
   }
 }
 
-/** The word sets on this phone, as My data reads and archives them (MD7). */
+/** The word sets on this phone, as My data reads them (MD7). */
 export type PhoneWordSets = {
-  /** Every set kept, judged at `now`. */
-  readonly list: (now: Date) => WordSetsList
-  /** Whether the phone kept the archive. */
-  readonly archive: (id: string, at: string) => boolean
-  /** Whether the phone kept it; false too when there is no room. */
-  readonly bringBack: (id: string) => boolean
+  /** Every set kept, with what home holds of each. */
+  readonly list: () => WordSetsList
 }
 
 /** This phone's word sets, through the read-aloud store. */
@@ -324,9 +359,8 @@ export function phoneWordSets(
 ): PhoneWordSets {
   const store = createReadAloudStore(storage)
   return {
-    list: (now) => wordSetsList(store.sets(), now),
-    archive: (id, at) => store.archive(id, at),
-    bringBack: (id) => store.bringBack(id),
+    list: () =>
+      wordSetsList(store.sets(), store.heldByHome(), store.keptWords()),
   }
 }
 
@@ -423,11 +457,7 @@ export function readAloudForHome(
   const feedback = storedFeedback(store.feedback())
   const record = store.record()
   return [
-    ...store.sets().map((set): KoreanEntry => ({
-      kind: "set",
-      key: plainKey(set.deck.id),
-      body: homeSet(set),
-    })),
+    ...store.sets().map(setEntry),
     ...Object.entries(store.paces()).map(([wordId, pace]): KoreanEntry => ({
       kind: "pace",
       key: plainKey(wordId),

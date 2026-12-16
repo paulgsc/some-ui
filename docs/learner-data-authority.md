@@ -27,6 +27,21 @@ Remark 7.7, #2174). The frame the HOME-FIRST stories move the code toward:
   routine needs goes there, by the carrier that keeps the least for the
   shortest time.
 - **Nothing is let go because a third party has a copy.**
+- **Exercise content is a cache; what the owner makes of it is the record**
+  (the owner, 2026-12-15, #3983, C2415, which moves C232). The owner, close
+  paraphrase: "We study on a fixed topology, and a particular word set has
+  no unique value in itself; we're happy to generate new ones. The value is
+  in the data I generate: the exercise itself, the voice recordings, the
+  reflections, the telemetry, any side-effect data of doing it." And: "the
+  exercise content isn't a record worth keeping. It's a by-product, a cache,
+  with a cap." So content the app is given to practise on (a word set, a
+  scene, a round) is kept first in, first out at its kind's cap
+  (`ContentKind` and `CONTENT_CACHES` in `@some-ui/core-utils`), and leaves
+  the phone only once home holds it, so home keeps the content every
+  session, recording, reflection, count, pace and telemetry row names, and
+  the words a leaving word set named stay on the phone, each id still its
+  own, so no pace passes to another word (C2416). Word sets are the first kind; each other wing's
+  content joins once its record is checked the same way.
 - **Drive stays only where nothing else reaches:** refreshing a digest, word
   set or drama away from home, Build Journal audio, and makjang's loop
   through a learner's own drive, which serves other learners.
@@ -220,7 +235,7 @@ Which authority a build starts in depends on what it can reach (`Backend`):
 | Asks for the next scene (the phone's)                                                  | on the phone, never sent          | on a paired phone, each ask sent to home by the drain and kept there, which hands its prompt to the Jobs mailbox for the routine; the scene notes it names go as voice notes; the phone keeps each until home holds it, and the newest after (LA18)                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Voice notes (the phone's)                                                              | on the phone, never sent          | on a paired phone, each spoken reflection, Jobs voice note an event names, game bite, Studio take, Studio idea answer's take (a new idea's once it is sent, ST26), scene note, soundbite, grammar-lens take and LeetType take copied and sent to the paired home while the app is open, the copy kept until home holds it (LA13, LA15); one let go on the phone marked set aside on home once home holds it (MIC2); home's words for an idea answer's take read back while the idea screen shows it (LA8); one home marks deletable deleted for good only by My data's "Delete for good", the phone letting go of its copy on home's receipt, or on home refusing it as deleted for good (MD3, LA8) |
 | Soundbites' records, LeetType's answer notes and the grammar-lens record (the phone's) | on the phone, never sent          | on a paired phone, each sent to the paired home by the drain and counted as held only when home names or carries back its bytes; the phone keeps six soundbites, forty notes and a thousand lens entries, making room only with what home holds (LA15)                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| Read aloud's word sets, paces, sentence tally and practice documents (the phone's)     | on the phone, never sent          | on a paired phone, each sent to the paired home by the drain as an entry of its Korean record, counted as held only when home carries back its bytes; nothing let go, the phone reading them from itself until it reads them from home (KH3, KH4; LA15)                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Read aloud's word sets, paces, sentence tally and practice documents (the phone's)     | on the phone, never sent          | on a paired phone, each sent to the paired home by the drain as an entry of its Korean record, counted as held only when home carries back its bytes; nothing let go but a word set, which leaves at its cap of 50 once home holds it as it is (C2415), the phone reading them from itself until it reads them from home (KH3, KH4; LA15)                                                                                                                                                                                                                                                                                                                                                           |
 | Shelf                                                                                  | never                             | the account's, on the person's own taps                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | aph (the phone's)                                                                      | on the phone, never sent          | on a paired phone, on the paired home from the first run, synced while aph is open; the phone keeps only what home has not confirmed (LA15)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | Jobs record (the phone's)                                                              | on the phone, never sent          | on a paired phone, a copy on the paired home, synced while the app is open; its decisions and scouts files, each naming its voice notes by id, filed with home, which hands them to the Jobs mailbox on Cloudflare; the phone keeps its whole log (LA15)                                                                                                                                                                                                                                                                                                                                                                                                                                            |
@@ -1215,9 +1230,11 @@ only from the lane's hook and the scene notes read for home only there
   `apps/www/src/lib/library-takes/index.ts`.
 - _Tolerance:_ a note let go before the watch copies it (the app closed in
   between, or a long pass had not reached it) is not copied; one the copies'
-  shelf has no room for (`VOICE_HOME_MAX_BYTES`, a hundred minutes), or whose
-  record storage will not keep, waits until a copy fits and is lost if it is
-  let go meanwhile; a note on
+  shelf has no room for (`VOICE_HOME_MAX_BYTES`, a hundred minutes, or the
+  phone's own budget) goes straight from its own store instead (VO3 in
+  `lib/voice-home/model.ts`, #3975), so it is lost only if its store lets it
+  go before home holds it; one whose record storage will not keep waits
+  until it does, and is lost if it is let go meanwhile; a note on
   Android 7, whose native request sends no body, waits and is never sent,
   and Settings says sending went wrong. A reflection that leaves the bounded
   list before it is copied is not copied either. A Jobs note let go once its
@@ -1276,7 +1293,10 @@ was silent, so the run ended as if all had gone.
   phone, as the Jobs notes let go before LG1 are; and each note home refused
   is listed with why, VO2 in `lib/voice-home/model.ts`, GWB23), and a run whose copy pass left a
   note it could copy uncopied ends failed with why (`runEnd`: this phone's
-  fault, `fault`, before its lack of room, `room`), which `laneView` words.
+  fault, `fault`), which `laneView` words. A note with no room for a copy is
+  not uncopied: it goes straight from its store in the same run (VO3, #3975,
+  which retired the run's "No room" end, since room only came once home held
+  what the run could not send).
 - _Family:_ every source state of a note: still on the phone; a Jobs note a
   Drive share carried, copied before or not; its audio gone; its
   copy refused by the shelf (no room), by storage that won't keep the record,
@@ -1288,7 +1308,8 @@ was silent, so the run ended as if all had gone.
   share carried is a candidate like any other; a gone note is counted until
   settled); `lib/home-link/__tests__/voice-send.test.ts`
   (`sendVoice` and the lane's count over fake stores: a gone note fails no
-  run and stops waiting, no room fails the run and waits until it fits, a
+  run and stops waiting, a note with no room for a copy goes straight and
+  fails nothing ("VO3"), a
   read that throws or storage that won't keep the record fails it as the
   phone's fault and the pass goes on, and a Jobs note whose audio is gone is
   named gone; each before any run and after one; and "VO2": a refused note

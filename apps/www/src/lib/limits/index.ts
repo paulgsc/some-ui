@@ -33,8 +33,6 @@ type Unit = "count" | "bytes" | "days"
 export type LimitCount = {
   readonly kept: number | null
   readonly limit: number
-  /** How many are kept out of the count (archived word sets), when any are. */
-  readonly aside?: number
 }
 
 /**
@@ -112,6 +110,8 @@ const recordings = (of: Of): LimitOpens =>
 
 const WWW = "apps/www/src/lib"
 const TOPIK = "packages/ui/topik/src/lib/topik"
+/** Where every content cache names its cap (`ContentKind`, #3983). */
+const CONTENT_CACHE = "packages/core-utils/src/lib/content-cache.ts"
 
 /** A desk of takes: how many it keeps now, against its cap. */
 const deskCount = (
@@ -398,10 +398,10 @@ export const LIMIT_ROWS: ReadonlyArray<LimitRow> = [
     words: PHONE_LIMITS.wordSets,
     unit: "count",
     opens: page("/settings/data/word-sets"),
-    sources: [`${TOPIK}/read-aloud/added-sets/index.ts#ADDED_SET_LIMIT`],
+    sources: [`${CONTENT_CACHE}#CONTENT_CACHES.wordSets`],
     read: async (): Promise<LimitCount> => {
-      const { kept, limit, archived } = (await topik()).wordSets
-      return { kept, limit, aside: archived }
+      const { kept, limit } = (await topik()).wordSets
+      return { kept, limit }
     },
   },
   {
@@ -567,12 +567,7 @@ export function standingOf(
   if (count.kept === null) {
     return row.words.nothing?.(limit) ?? row.words.standing("0", limit)
   }
-  const standing = row.words.standing(amount(row.unit, count.kept), limit)
-  const aside =
-    count.aside !== undefined && count.aside > 0
-      ? row.words.aside?.(String(count.aside))
-      : undefined
-  return aside === undefined ? standing : `${standing} · ${aside}`
+  return row.words.standing(amount(row.unit, count.kept), limit)
 }
 
 export type LimitReading =

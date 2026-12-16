@@ -13,14 +13,18 @@ describe("RefusalNotice", () => {
     const open = vi.fn()
     render(
       <RoomPagesProvider open={open}>
-        <RefusalNotice refusal={toPage("Fifty sets in use.", "wordSets")} />
+        <RefusalNotice
+          refusal={toPage("Twenty reflections kept.", "reflections")}
+        />
       </RoomPagesProvider>
     )
-    expect(screen.getByRole("status")).toHaveTextContent("Fifty sets in use.")
-    fireEvent.click(
-      screen.getByRole("button", { name: ROOM_PAGE_WORDS.wordSets.label })
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Twenty reflections kept."
     )
-    expect(open).toHaveBeenCalledWith("wordSets")
+    fireEvent.click(
+      screen.getByRole("button", { name: ROOM_PAGE_WORDS.reflections.label })
+    )
+    expect(open).toHaveBeenCalledWith("reflections")
   })
 
   it("names where the page is under a host that opens none", () => {

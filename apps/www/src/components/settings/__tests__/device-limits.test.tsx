@@ -4,7 +4,7 @@
  * A concern's limits on its page: each one's name, where it stands once
  * counted, and what happens at it; a count that failed says so.
  */
-import { elsewhere, ROOM_PAGE_WORDS } from "@some-ui/shared"
+import { elsewhere } from "@some-ui/shared"
 import { cleanup, render, screen } from "@testing-library/react"
 import { afterEach, expect, it, vi } from "vitest"
 
@@ -107,7 +107,8 @@ it("shows each limit, where it stands, and what happens at it", async () => {
   expect(await screen.findByText("12 of 50 kept")).toBeTruthy()
   expect(screen.getByText(PHONE_LIMITS.wordSets.what)).toBeTruthy()
   expect(screen.getByText(PHONE_LIMITS.wordSets.then)).toBeTruthy()
-  expect(screen.getAllByText(WHAT_HAPPENS.refused)).toHaveLength(3)
+  expect(screen.getAllByText(WHAT_HAPPENS["makes-room"])).toHaveLength(2)
+  expect(screen.getAllByText(WHAT_HAPPENS.refused)).toHaveLength(1)
   expect(screen.getByText("Couldn't count this just now.")).toBeTruthy()
 })
 
@@ -118,10 +119,9 @@ it("gives a limit that turns things away its key once it is reached (KEY1)", asy
   expect(screen.getByText(elsewhere("sendHome"))).toBeTruthy()
   // A size refuses before it is reached: near it, its key shows.
   expect(screen.getByText(elsewhere("reflections"))).toBeTruthy()
-  // Word sets at 12 of 50 offer no key yet.
-  expect(
-    screen.queryByText(ROOM_PAGE_WORDS.wordSets.label, { exact: false })
-  ).toBeNull()
+  // Word sets at 12 of 50 carry the same key, which doesn't show below the
+  // limit: only the grammar lens takes' does.
+  expect(screen.getAllByText(elsewhere("sendHome"))).toHaveLength(1)
 })
 
 it("opens what each row counts, or says why it opens nothing (#3976)", async () => {
