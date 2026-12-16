@@ -31,6 +31,8 @@ export type SourceFacts = {
   readonly width: number
   readonly height: number
   readonly durationMs: number
+  /** How many sound streams it carries, where the probe counted them. */
+  readonly audioTracks?: number
 }
 
 export type Facts = ReadonlyMap<string, SourceFacts>

@@ -40,14 +40,27 @@ import {
   withCachedFfmpeg,
 } from "./step-cache"
 
-type Ran = {
+export type Ran = {
   readonly ok: boolean
   readonly stdout: Buffer
   readonly stderr: string
 }
 
-function run(
-  cmd: "ffmpeg" | "ffprobe",
+/** The tools the renderer and the livestream runner (`./stream-tools`) call. */
+export type Tool =
+  | "ffmpeg"
+  | "ffprobe"
+  | "tesseract"
+  | "scenedetect"
+  | "whisper-ctranslate2"
+
+/**
+ * Runs one tool with its arguments as a list, never through a shell, so a
+ * path with spaces reaches it whole; a tool that isn't installed fails
+ * saying so.
+ */
+export function runTool(
+  cmd: Tool,
   args: ReadonlyArray<string>,
   cwd: string
 ): Promise<Ran> {
@@ -58,7 +71,7 @@ function run(
       { cwd, encoding: "buffer", maxBuffer: 256 * 1024 * 1024 },
       (error, stdout, stderr) => {
         if (error && "code" in error && error.code === "ENOENT") {
-          fail(new Error(`${cmd} isn't installed, or isn't on PATH`))
+          fail(new Refused(`${cmd} isn't installed, or isn't on PATH`))
           return
         }
         done({ ok: !error, stdout, stderr: stderr.toString("utf8") })
@@ -109,7 +122,7 @@ async function decodedMs(
   cwd: string
 ): Promise<number | null> {
   if (hasAudio) {
-    const ran = await run(
+    const ran = await runTool(
       "ffmpeg",
       [
         "-v",
@@ -129,7 +142,7 @@ async function decodedMs(
     )
     return ran.ok ? Math.round(ran.stdout.length / 16) : null
   }
-  const ran = await run(
+  const ran = await runTool(
     "ffprobe",
     [
       "-v",
@@ -161,11 +174,11 @@ export function nodePorts(
   const at = (file: string): string => resolvePath(root, file)
   return {
     ffmpeg: async (call): Promise<{ ok: boolean; stderr: string }> => {
-      const ran = await run("ffmpeg", call.args, root)
+      const ran = await runTool("ffmpeg", call.args, root)
       return { ok: ran.ok, stderr: ran.stderr }
     },
     probe: async (file): Promise<SourceFacts | null> => {
-      const ran = await run(
+      const ran = await runTool(
         "ffprobe",
         [
           "-v",
@@ -181,7 +194,8 @@ export function nodePorts(
       const info = ran.ok ? json(ProbeSchema, ran.stdout) : null
       if (!info) return null
       const video = info.streams.find((s) => s.codec_type === "video")
-      const audio = info.streams.some((s) => s.codec_type === "audio")
+      const tracks = info.streams.filter((s) => s.codec_type === "audio").length
+      const audio = tracks > 0
       const seconds = info.format.duration
       const durationMs =
         seconds === undefined
@@ -192,6 +206,7 @@ export function nodePorts(
         width: video?.width ?? 0,
         height: video?.height ?? 0,
         durationMs,
+        audioTracks: tracks,
       }
     },
     sha256: (file) =>
@@ -232,7 +247,7 @@ export type { StepCache } from "./step-cache"
 
 /** ffmpeg's version line, the part of a step's key that names the tool. */
 export async function ffmpegVersion(cwd: string): Promise<string> {
-  const ran = await run("ffmpeg", ["-version"], cwd)
+  const ran = await runTool("ffmpeg", ["-version"], cwd)
   return ran.stdout.toString("utf8").split("\n")[0] ?? ""
 }
 
