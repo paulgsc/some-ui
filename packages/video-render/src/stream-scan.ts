@@ -101,20 +101,10 @@ const DENY_PATTERNS: Readonly<Record<PatternKind, RegExp>> = {
   env: /\b[A-Z][A-Z0-9_]{2,}=\S+|\b(?:export|set)\s+[A-Z][A-Z0-9_]{2,}\b|\$\{?[A-Z][A-Z0-9_]{2,}\}?|\b(?:password|passwd|secret|api[_-]?key|token)\s*[:=]\s*\S+/giu,
 }
 
-/** Whether a run of digit groups is a date (2026-12-15, 15/12/2026), not a number to call. */
-const dateShaped = (groups: ReadonlyArray<string>): boolean =>
-  groups.length === 3 &&
-  ((groups[0]?.length === 4 &&
-    groups[1]?.length === 2 &&
-    groups[2]?.length === 2) ||
-    (groups[0]?.length === 2 &&
-      groups[1]?.length === 2 &&
-      groups[2]?.length === 4))
-
 /**
  * The phone numbers in one run of digits and separators, by character span
- * within it, failing closed: a run of 9 or more digits that isn't a date is
- * blurred whole, however its groups split it into numbers (two side by
+ * within it, failing closed: a run of 9 or more digits (a date has 8, a
+ * clock's colons end a run) is blurred whole, however its groups split it into numbers (two side by
  * side, one dialled from abroad), so no number's tail is ever left over;
  * a shorter run is a number only as a 3-4 local one, or a single group of
  * 7 or more digits (said digit by digit).
@@ -126,7 +116,7 @@ function phoneSpans(run: string): ReadonlyArray<{
   const groups = [...run.matchAll(/\d+/gu)].map((m) => m[0])
   const digits = groups.join("").length
   const whole = [{ from: 0, to: run.length }]
-  if (digits >= 9) return dateShaped(groups) ? [] : whole
+  if (digits >= 9) return whole
   const local =
     groups.length === 2 && groups[0]?.length === 3 && groups[1]?.length === 4
   const said = groups.length === 1 && digits >= 7
