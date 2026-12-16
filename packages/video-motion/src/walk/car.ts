@@ -68,10 +68,6 @@ export function carScript(stretches: ReadonlyArray<CarStretch>): string {
       drainedThrough = Math.max(drainedThrough, options.through)
       return undefined
     }
-    if (method === "removeListener") {
-      edges.delete(options.callbackId)
-      return undefined
-    }
     return undefined
   }
   // Where each stretch stands by the wall clock: ahead, open or ended.
@@ -118,6 +114,8 @@ export function carScript(stretches: ReadonlyArray<CarStretch>): string {
           edges.set(id, cb)
           return id
         }
+        // Capacitor sends removeListener this way too (RETURN_NONE on Android).
+        if (method === "removeListener" && options) edges.delete(options.callbackId)
         return "walk-car-" + method
       },
       set: (fn) => { callback = fn },

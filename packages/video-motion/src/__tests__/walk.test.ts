@@ -815,10 +815,13 @@ describe("the car's stand-in (C2427)", () => {
     vi.setSystemTime(new Date("2026-11-02T08:20:00.000Z"))
     await vi.advanceTimersByTimeAsync(EDGE_LOOK_MS)
     expect(heard).toEqual(["07:50", "08:20"])
-    await cap.nativePromise("CarLink", "removeListener", {
-      eventName: "edge",
-      callbackId: id,
-    })
+    // As Capacitor's remove() calls it on Android: a callback, like addListener.
+    cap.nativeCallback(
+      "CarLink",
+      "removeListener",
+      { eventName: "edge", callbackId: id },
+      () => undefined
+    )
     vi.setSystemTime(new Date("2026-11-02T12:20:00.000Z"))
     await vi.advanceTimersByTimeAsync(EDGE_LOOK_MS)
     expect(heard).toEqual(["07:50", "08:20"])
