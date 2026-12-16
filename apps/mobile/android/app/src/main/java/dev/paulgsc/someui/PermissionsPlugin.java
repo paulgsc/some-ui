@@ -67,9 +67,10 @@ import org.json.JSONObject;
  * is one line under NativeLogPlugin's tag: adb logcat -s SomeUI.
  *
  * An ask that ends without an answer while Android holds the permission is
- * answered "granted" (CBT2, #4014; AskEnding), and whether a permission is
- * on is Android's own reading (checkSelfPermission), for read and ask
- * alike.
+ * answered "granted" (CBT2, #4014; AskEnding). Whether a permission is on
+ * is Capacitor's getPermissionState, which for these is Android's own
+ * checkSelfPermission (Bridge.getPermissionStates); the failure log names
+ * both beside each other.
  */
 @CapacitorPlugin(
     name = "Permissions",
@@ -283,15 +284,26 @@ public class PermissionsPlugin extends Plugin {
     private void fail(PluginCall call, AskEnding.Ending ending, String message, Exception cause) {
         String alias = call.getString("ask");
         String said = message + " (" + where(alias) + ")";
-        if (AskEnding.grants(ending, () -> MANIFEST_NAMES.containsKey(alias) && isOn(alias))) {
-            // A warning, not news: the ask still ended without Android's
-            // answer, and a launch whose answer never came stays out.
-            Log.w(NativeLogPlugin.TAG, "permission ask: " + ending + " but held, granted " + said);
-            answer(call, "granted");
-            return;
-        }
-        Log.e(NativeLogPlugin.TAG, "permission ask: " + ending + " " + said, cause);
-        call.reject(said, ending.name(), cause);
+        AskEnding.settle(
+            ending,
+            () -> isOn(alias),
+            new AskEnding.Outcome() {
+                @Override
+                public void granted() {
+                    // A warning, not news: the ask still ended without
+                    // Android's answer, and a launch whose answer never came
+                    // stays out.
+                    Log.w(NativeLogPlugin.TAG, "permission ask: " + ending + " but held, granted " + said);
+                    answer(call, "granted");
+                }
+
+                @Override
+                public void rejected(String code) {
+                    Log.e(NativeLogPlugin.TAG, "permission ask: " + code + " " + said, cause);
+                    call.reject(said, code, cause);
+                }
+            }
+        );
     }
 
     @PluginMethod
@@ -344,11 +356,7 @@ public class PermissionsPlugin extends Plugin {
         if (NEARBY.equals(alias) && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
             return true;
         }
-        // Android's own reading, the one the failure log's "held" is (#4014),
-        // never a reading cached beside it.
-        String permission = MANIFEST_NAMES.get(alias);
-        return permission != null
-            && getContext().checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED;
+        return getPermissionState(alias) == PermissionState.GRANTED;
     }
 
     /**
