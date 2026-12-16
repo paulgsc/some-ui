@@ -83,7 +83,11 @@ type Action =
    */
   | { readonly kind: "jump"; readonly minutes: number }
   /** Send the app to the background and bring it back, as a person leaving and coming back does. */
-  | { readonly kind: "resume" }
+  | {
+      readonly kind: "resume"
+      /** Minutes the device's clock moves on while the app is away (C2428), a jump marked as one. */
+      readonly afterMinutes?: number
+    }
   /** Pick an option of a native select by its words, as a person picks from the list (C2428). */
   | { readonly kind: "select"; readonly target: string; readonly label: string }
   /**
@@ -153,7 +157,7 @@ export type StageDevice = {
   /** Moves the wall clock forward by `minutes`; refused unless the device then says so. */
   readonly jump: (minutes: number) => Promise<void>
   /** Sends the app to the background and brings it back, once its page says it is seen again. */
-  readonly resume: () => Promise<void>
+  readonly resume: (awayMinutes?: number) => Promise<void>
   /** Turns the stand-in home's answers on (`home`) or off (`away`). */
   readonly network: (at: "home" | "away") => Promise<void>
 }
@@ -245,6 +249,16 @@ export function stepProblems(
       !(Number.isInteger(step.action.minutes) && step.action.minutes > 0)
     ) {
       problems.push(`${step.label}: it jumps a whole number of minutes ahead`)
+    }
+    if (
+      step.action.kind === "resume" &&
+      step.action.afterMinutes !== undefined &&
+      !(
+        Number.isInteger(step.action.afterMinutes) &&
+        step.action.afterMinutes > 0
+      )
+    ) {
+      problems.push(`${step.label}: it is away a whole number of minutes`)
     }
     if (step.reads?.some((key) => key.trim() === "") === true) {
       problems.push(`${step.label}: it reads a key with no name`)
@@ -377,7 +391,7 @@ async function act(
       return null
     }
     case "resume": {
-      await deviceOf(stage, label).resume()
+      await deviceOf(stage, label).resume(action.afterMinutes)
       return null
     }
     case "select": {
@@ -438,7 +452,9 @@ async function evidenceOf(
     page,
     ...(step.action.kind === "jump"
       ? { jumpedMinutes: step.action.minutes }
-      : {}),
+      : step.action.kind === "resume" && step.action.afterMinutes !== undefined
+        ? { jumpedMinutes: step.action.afterMinutes }
+        : {}),
     ...(step.action.kind === "resume" ? { resumed: true as const } : {}),
     ...(step.action.kind === "network" ? { network: step.action.at } : {}),
     ...(step.mocked === undefined ? {} : { mocked: step.mocked }),

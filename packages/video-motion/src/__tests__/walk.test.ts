@@ -433,6 +433,20 @@ describe("the APK stage's device (C2426)", () => {
     }
   )
 
+  it("moves the clock while the app is away, between Home and the icon (C2428)", async () => {
+    const { device, said } = fake(nine30)
+    await device.resume(120)
+    expect(said).toEqual([
+      "input keyevent KEYCODE_HOME",
+      RESUMED_COMMAND,
+      RESUMED_COMMAND,
+      "date +%s",
+      "date -u 110211302026.00",
+      "date +%s",
+      launcherCommand(PKG),
+    ])
+  })
+
   it("takes the phone off the home network and back by the stand-in home's controls (C2428)", async () => {
     const { device, said } = fake(nine30)
     await device.network("away")
@@ -466,8 +480,12 @@ describe("Clock's whole day (C2428)", () => {
     expect(walk.car).toEqual(sample.car)
     expect(walk.storage).toEqual(sample.storage)
     expect(wantsEvidence(walk.steps)).toBe(true)
+    // Each move of the clock is made while the app is away, as a phone put down.
+    expect(walk.steps.some((s) => s.action.kind === "jump")).toBe(false)
     const jumps = walk.steps.flatMap((s) =>
-      s.action.kind === "jump" ? [s.action.minutes] : []
+      s.action.kind === "resume" && s.action.afterMinutes !== undefined
+        ? [s.action.afterMinutes]
+        : []
     )
     // From 06:30 to past 23:00, never back.
     expect(jumps.reduce((a, b) => a + b, 0)).toBeGreaterThan(16 * 60)
@@ -526,7 +544,8 @@ describe("Clock's whole day (C2428)", () => {
     // Every jump says it is one, and every car step says the car is mocked.
     walk.steps.forEach((st, i) => {
       const caption = words.fill.captions[i] ?? ""
-      if (st.action.kind === "jump") expect(caption, st.label).toMatch(/^Jump/)
+      if (st.action.kind === "resume")
+        expect(caption, st.label).toMatch(/jumped\)$/)
     })
   })
 

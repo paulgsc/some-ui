@@ -5,10 +5,10 @@
  * morning's work, lunch parked in the car, back to work, the drive home, an
  * evening's leisure and study, getting ready for bed, and sleep.
  *
- * Time is the device's clock, moved forward between stretches (`jump`, each
- * one marked in `evidence.json` and said as a jump in the captions), and
- * the app brought back from the background after each, as a phone picked up
- * again is. Clock's gap deck, when it comes, is photographed and put off
+ * Time is the device's clock, moved forward between stretches while the
+ * app is in the background (`resume` with `afterMinutes`, each move marked
+ * in `evidence.json` and said as a jump in the captions), as a phone put
+ * away and picked up again is. Clock's gap deck, when it comes, is photographed and put off
  * with Later (#4008).
  *
  * Two things are made up, and every step that rests on them says so
@@ -63,7 +63,11 @@ const TIMESHEET = 'section[aria-label="The day, hour by hour"]'
 const NOW = `${SAVE_START} button >> nth=0`
 const FIVE_AGO = `${SAVE_START} button >> nth=1`
 
-/** Moves the clock on, comes back to the app, and puts off the gap deck if it came. */
+/**
+ * The phone put away for `minutes` and picked up again: the app goes to the
+ * background, the clock moves on while it is there (a jump, marked as one),
+ * and it comes back; then the gap deck is put off, if it came.
+ */
 function arrive(
   label: string,
   minutes: number,
@@ -72,15 +76,9 @@ function arrive(
   const said = mocked === undefined ? {} : { mocked }
   return [
     {
-      label: `${label}: the clock jumps`,
-      action: { kind: "jump", minutes },
-      holdMs: 1200,
-      ...said,
-    },
-    {
-      label: `${label}: back to the phone`,
-      action: { kind: "resume" },
-      holdMs: 2200,
+      label: `${label}: picked up again`,
+      action: { kind: "resume", afterMinutes: minutes },
+      holdMs: 2500,
       reads: READS,
       ...said,
     },

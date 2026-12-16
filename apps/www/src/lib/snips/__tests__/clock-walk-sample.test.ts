@@ -14,6 +14,7 @@ import sample from "@tests/walk/clock-morning.json"
 import jumpSample from "@tests/walk/clock-projects.json"
 import { describe, expect, it } from "vitest"
 
+import { fillLines } from "@/lib/clock/correct"
 import { dayView, modeRecord } from "@/lib/clock/day"
 import { fold } from "@/lib/clock/fold"
 import type { Task } from "@/lib/clock/modes"
@@ -110,6 +111,16 @@ describe("the whole-day walk's sample (C2428)", () => {
   it("is the generator's output, every record one Clock reads", () => {
     expect(daySample).toEqual(clockDaySample())
     expect(clockDayRecords().every(isClockRecord)).toBe(true)
+  })
+
+  it("gives Fill in, back at work, the lunch as its last line: the line the walk ticks", () => {
+    const now = t(12, 57)
+    const said = saidBy(now)
+    const known = fold(said)
+    const lines = fillLines(dayView(day, known, now, policyOf(known)))
+    const last = lines.at(-1)
+    expect(last?.from).toBeLessThanOrEqual(t(12, 30))
+    expect(last?.until).toBe(t(12, 56))
   })
 
   it("lands every arrival on Clock's guess, never on something it still holds, so the walk's tiles are there", () => {

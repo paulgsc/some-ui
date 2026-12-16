@@ -355,7 +355,8 @@ export function resumedIs(dump: string, pkg: string): boolean {
  * the kernel's wall clock and reads it back: the page's timers run on the
  * monotonic clock and never see it, only its wall clock. `resume` presses
  * Home, waits until the device no longer has the app resumed, so a Home
- * that did not take fails, then starts the app's plain icon
+ * that did not take fails, moves the clock on by `awayMinutes` if given
+ * (time passing while the phone is put away), then starts the app's plain icon
  * (`launcherCommand`), which on a running app resumes where it was
  * (MainActivity's onNewIntent), and waits for the page to be seen again on
  * the address it left: a return that lands elsewhere fails.
@@ -371,7 +372,7 @@ export function apkDevice(pkg: string, ports: DevicePorts): StageDevice {
     }
     return Number(said) * 1000
   }
-  return {
+  const device: StageDevice = {
     wallClock,
     // `/calm` also ends a /busy or /slow, which no walk sets.
     network: (at): Promise<void> =>
@@ -386,7 +387,7 @@ export function apkDevice(pkg: string, ports: DevicePorts): StageDevice {
         )
       }
     },
-    resume: async (): Promise<void> => {
+    resume: async (awayMinutes): Promise<void> => {
       const leftAt = pathOf(await ports.where())
       await ports.shell("input keyevent KEYCODE_HOME")
       let left = false
@@ -402,6 +403,8 @@ export function apkDevice(pkg: string, ports: DevicePorts): StageDevice {
           `the app was still the resumed activity ${String(RESUME_MS / 1000)} s after Home`
         )
       }
+      // Time passes while the phone is put away, as it does for a person.
+      if (awayMinutes !== undefined) await device.jump(awayMinutes)
       // `am start` says a refusal on its output and still exits 0; on a
       // running app its success reads "Warning: Activity not started, its
       // current task has been brought to the front", which is no refusal.
@@ -421,6 +424,7 @@ export function apkDevice(pkg: string, ports: DevicePorts): StageDevice {
       }
     },
   }
+  return device
 }
 
 /** The PNG's size, read from its header. */

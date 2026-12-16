@@ -129,7 +129,7 @@ walk_table=(
   # Clock's time-jump probe: the same morning with an hour's My projects habit.
   "clock-jump apps/www/tests/walk/clock-projects.json probe"
   # Clock's whole day for the promo (C2428), from 06:30 that Monday (its
-  # sample's `start`, held equal by clock-walk-sample.test.ts).
+  # sample's `start`, held equal by packages/video-motion's walk.test.ts).
   "clock-day apps/www/tests/walk/clock-day.json probe 110206302026.00"
 )
 
