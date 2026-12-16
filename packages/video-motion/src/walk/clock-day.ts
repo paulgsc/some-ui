@@ -33,6 +33,7 @@
  * depend on the app.
  */
 
+import { timeOfDay } from "@some-ui/core-utils"
 import { z } from "zod"
 
 import { CAR_MOCKED_KEY } from "./car"
@@ -81,6 +82,15 @@ const hhmmOf = (iso: string): string => iso.slice(11, 16)
 /** "HH:MM", `minutes` before an instant's. */
 const before = (iso: string, minutes: number): string =>
   hhmmOf(new Date(Date.parse(iso) - minutes * 60_000).toISOString())
+
+/** "HH:MM", `later` minutes on, as Clock's face writes it, by its own `timeOfDay`: "7:50 AM". */
+export function faceTime(hhmm: string, later = 0): string {
+  const [h = 0, m = 0] = hhmm.split(":").map(Number)
+  return timeOfDay(h * 60 + m + later)
+}
+
+/** How long an arrival waits for Clock's face to show its time: a minute's tick, and room past it. */
+const CATCH_UP_MS = 75_000
 
 /** A time of the sample's day, "HH:MM", as an instant. */
 const instantOf = (sample: Sample, hhmm: string): string =>
@@ -140,6 +150,19 @@ function dayOf(sample: Sample): ReadonlyArray<Step> {
         action: { kind: "resume", at },
         holdMs: 2500,
         reads: READS,
+      },
+      {
+        // WALK14: Clock's face moves on its own minute tick, not when the
+        // app comes back (#4017), so the screen it came back to (kept
+        // above) can still say the old time. Nothing reads the guess until
+        // the face says the time it is: past one tick, and its settle.
+        label: `${hhmm}, ${what}: the face catches up`,
+        action: { kind: "dwell", ms: 500 },
+        // That minute or the next: a tick aimed before the app went away can
+        // land a minute on, past the arrival's.
+        until: `time:has-text("${faceTime(hhmm)}"), time:has-text("${faceTime(hhmm, 1)}")`,
+        waitMs: CATCH_UP_MS,
+        holdMs: 2000,
       },
       putOffDeck(`${hhmm}, ${what}: the gap deck, put off if it came`, {
         until: GUESS,

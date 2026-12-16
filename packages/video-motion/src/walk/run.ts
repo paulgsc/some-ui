@@ -114,6 +114,12 @@ export type Step = {
   readonly reads?: ReadonlyArray<string>
   /** What the step's screen rests on that the walk made up (the car, the home network), said in `evidence.json`. */
   readonly mocked?: ReadonlyArray<string>
+  /**
+   * How long the step may wait for `until`, in place of `UNTIL_MS`: for a screen
+   * that moves only on the app's own timer (Clock's minute tick, WALK14),
+   * at most `WAIT_MAX_MS`.
+   */
+  readonly waitMs?: number
 }
 
 /** Where the walk is played: a closed union, one case per stage. */
@@ -248,6 +254,13 @@ const ABSENT = "absent"
 /** How long a step may wait for what it is waiting for. */
 const UNTIL_MS = 20_000
 
+/** The longest a step may say it waits for what it waits for (`Step.waitMs`). */
+export const WAIT_MAX_MS = 120_000
+
+/** How long `step` waits for its `until`. */
+export const untilMsOf = (step: Pick<Step, "waitMs">): number =>
+  step.waitMs ?? UNTIL_MS
+
 /** A made-up origin a visit's path is resolved against, to see it stays there. */
 const ANY_STAGE = "http://stage.invalid"
 
@@ -298,6 +311,21 @@ export function stepProblems(
       !Number.isFinite(Date.parse(step.action.at))
     ) {
       problems.push(`${step.label}: it comes back at a time that is no time`)
+    }
+    if (
+      step.waitMs !== undefined &&
+      !(
+        Number.isInteger(step.waitMs) &&
+        step.waitMs > 0 &&
+        step.waitMs <= WAIT_MAX_MS
+      )
+    ) {
+      problems.push(
+        `${step.label}: it waits a whole number of ms, up to ${String(WAIT_MAX_MS)}`
+      )
+    }
+    if (step.waitMs !== undefined && step.until === undefined) {
+      problems.push(`${step.label}: it waits for nothing`)
     }
     if (step.reads?.some((key) => key.trim() === "") === true) {
       problems.push(`${step.label}: it reads a key with no name`)
@@ -613,7 +641,7 @@ export async function runWalk(
           await stage.page
             .locator(step.until)
             .first()
-            .waitFor({ state: "visible", timeout: UNTIL_MS })
+            .waitFor({ state: "visible", timeout: untilMsOf(step) })
         }
         await stage.settle()
         const problems = stage.problems()
