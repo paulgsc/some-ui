@@ -382,13 +382,32 @@ describe("the APK stage's device (C2426)", () => {
       "am start -n dev.paulgsc.someui/.MainActivity -a android.intent.action.MAIN -c android.intent.category.LAUNCHER",
     ])
     // One pause between the asks, and the page-side wait only after the relaunch.
-    expect(waits).toEqual(["sleep 250", "visible"])
+    expect(waits).toEqual(["sleep 250", "visible", "sleep 1000"])
   })
 
   it("WALK12: fails a resume that comes back on another page, as a wing's icon would land", async () => {
     const { device } = fake(nine30, 0, 2, "https://localhost/cast")
     await expect(device.resume()).rejects.toThrow(
       "the app came back on https://localhost/cast, not https://localhost/clock"
+    )
+  })
+
+  it("WALK12: names an icon that did not start the app, before waiting for it", async () => {
+    const device = apkDevice(PKG, {
+      shell: (command) =>
+        Promise.resolve(
+          command === RESUMED_COMMAND
+            ? ""
+            : command === launcherCommand(PKG)
+              ? "Starting: Intent { ... }\nError: Activity class {dev.paulgsc.someui/dev.paulgsc.someui.MainActivity} does not exist.\n"
+              : ""
+        ),
+      waitVisible: () => Promise.reject(new Error("waited")),
+      sleep: () => Promise.resolve(),
+      where: () => Promise.resolve("https://localhost/clock"),
+    })
+    await expect(device.resume()).rejects.toThrow(
+      /the app's icon did not start it: Starting/
     )
   })
 

@@ -316,6 +316,9 @@ export function launcherCommand(pkg: string): string {
   return `am start -n ${pkg}/.MainActivity -a android.intent.action.MAIN -c android.intent.category.LAUNCHER`
 }
 
+/** How long `resume` lets the page settle once it is seen again, before reading where it is. */
+const SETTLE_BACK_MS = 1_000
+
 /** How often `resume` asks the device which activity is resumed. */
 const LEFT_EVERY_MS = 250
 
@@ -388,8 +391,15 @@ export function apkDevice(pkg: string, ports: DevicePorts): StageDevice {
           `the app was still the resumed activity ${String(RESUME_MS / 1000)} s after Home`
         )
       }
-      await ports.shell(launcherCommand(pkg))
+      // `am start` says a refusal on its output and still exits 0.
+      const started = await ports.shell(launcherCommand(pkg))
+      if (/^Error/m.test(started)) {
+        throw new Error(`the app's icon did not start it: ${started.trim()}`)
+      }
       await ports.waitVisible(RESUME_MS)
+      // A wing's return navigates after the page is seen again (MainActivity's
+      // someui:wing event); a breath lets such a move land before the check.
+      await ports.sleep(SETTLE_BACK_MS)
       const back = await ports.where()
       if (back !== leftAt) {
         throw new Error(`the app came back on ${back}, not ${leftAt}`)
