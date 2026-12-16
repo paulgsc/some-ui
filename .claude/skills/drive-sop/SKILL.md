@@ -1,6 +1,6 @@
 ---
 name: drive-sop
-description: Where files go in the owner's Google Drive, and what an agent may do there. Read before any Google Drive connector call that writes, moves or trashes a file, or that looks for something in Drive (Build Journal primers or takes, a study-context export, LeetType sessions, a copy of a jobs digest, word set or drama, vlog clips, or an old reflection, drama prompt, decisions or scouts file shared there before it went home). Points at the Drive's own SOP doc, which is the rule.
+description: Where files go in the owner's Google Drive, and what an agent may do there. Read before any Google Drive connector call that writes, moves or trashes a file, or that looks for something in Drive (Build Journal primers or takes, a study-context export, LeetType sessions, a copy of a jobs digest, word set or drama, vlog clips, or an old reflection, drama prompt, decisions or scouts file shared there before it went home), and before putting any file over about 7 MB in Drive, a rendered video above all. Points at the Drive's own SOP doc, which is the rule.
 ---
 
 # drive-sop
@@ -72,3 +72,29 @@ folders, so deleting it and its install removes it whole. Keep the two in step:
 Don't change the tree on your own. A new kind of data goes home first; one the mailbox can't
 carry gets a section in the SOP doc first, and only then a folder. That edit is the owner's
 or the change's author's to make, so name it in the PR.
+
+## A file too big for the connector
+
+The connector refuses an upload over about 7 MB, which every rendered video passes. Such a file
+goes to Drive whole, through the Drive service account (`DRIVE_SA_KEY_B64`), and nowhere else:
+
+1. **Create it with the connector**, so the owner owns it: `create_file` with its real name,
+   its folder (the SOP's home for it), its `contentMimeType`, conversion off, and a few
+   placeholder bytes.
+2. **Write its bytes with the service account:** a resumable upload (`PATCH
+   https://www.googleapis.com/upload/drive/v3/files/<id>?uploadType=resumable`) under a token
+   for the `drive` scope, the same `service_account.Credentials` code as
+   `packages/ui/leetype/REVIEW-ROUTINE.md` uses to read a take.
+3. **Check it:** Drive's `md5Checksum` and `size` against the local file. If they differ, say
+   so, and leave the file for the owner to see.
+
+Check `[ -n "$DRIVE_SA_KEY_B64" ]` first, and never print the key. A session in another
+container has its own environment: it makes the upload itself, or hands the bytes over
+through Drive for one that can. With no key, say what is blocked rather than routing around
+it.
+
+**Never put video or other media in GitHub**, in any form: no commit, no release (a draft
+included), no Actions artifact kept for it. Never split a file into parts for the owner to join
+either. Home and the owner's devices keep the files (`CLAUDE.md`, "YouTube is by hand"), and
+Drive carries what reaches the owner. The owner, 2026-12-16, after a session tried a draft
+release for a promo's mp4 and then split it into four Drive parts: "this is not allowed".
