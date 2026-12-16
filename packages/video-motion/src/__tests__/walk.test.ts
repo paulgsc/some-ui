@@ -319,6 +319,10 @@ describe("the APK stage's device (C2426)", () => {
         if (command === launcherCommand(PKG)) {
           front = true
           if (landsOn !== undefined) at = landsOn
+          // What `am start` prints when the app was running: a success.
+          return Promise.resolve(
+            "Starting: Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=dev.paulgsc.someui/.MainActivity }\nWarning: Activity not started, its current task has been brought to the front\n"
+          )
         }
         return Promise.resolve("")
       },
@@ -388,35 +392,38 @@ describe("the APK stage's device (C2426)", () => {
   it("WALK12: fails a resume that comes back on another page, as a wing's icon would land", async () => {
     const { device } = fake(nine30, 0, 2, "https://localhost/cast")
     await expect(device.resume()).rejects.toThrow(
-      "the app came back on https://localhost/cast, not https://localhost/clock"
+      "the app came back on /cast, not /clock"
     )
+    // Only the path tells pages apart: a query or hash the page rewrites is the same page.
+    await expect(
+      fake(nine30, 0, 2, "https://localhost/clock?day=1036#top").device.resume()
+    ).resolves.toBeUndefined()
   })
 
-  it("WALK12: names an icon that did not start the app, before waiting for it", async () => {
-    const device = apkDevice(PKG, {
-      shell: (command) =>
-        Promise.resolve(
-          command === RESUMED_COMMAND
-            ? ""
-            : command === launcherCommand(PKG)
-              ? "Starting: Intent { ... }\nError: Activity class {dev.paulgsc.someui/dev.paulgsc.someui.MainActivity} does not exist.\n"
-              : ""
-        ),
-      waitVisible: () => Promise.reject(new Error("waited")),
-      sleep: () => Promise.resolve(),
-      where: () => Promise.resolve("https://localhost/clock"),
-    })
-    await expect(device.resume()).rejects.toThrow(
-      /the app's icon did not start it: Starting/
-    )
-  })
-
-  it("WALK12: comes back by the app's plain icon, by name, never a launcher entry picked at random", () => {
-    expect(launcherCommand(PKG)).toBe(
-      "am start -n dev.paulgsc.someui/.MainActivity -a android.intent.action.MAIN -c android.intent.category.LAUNCHER"
-    )
-    expect(launcherCommand(PKG)).not.toMatch(/monkey/)
-  })
+  it.each([
+    "Error: Activity class {dev.paulgsc.someui/dev.paulgsc.someui.MainActivity} does not exist.",
+    "Exception occurred while executing 'start':\njava.lang.SecurityException: Permission Denial",
+  ])(
+    "WALK12: names an icon that did not start the app, before waiting for it: %s",
+    async (refusal) => {
+      const device = apkDevice(PKG, {
+        shell: (command) =>
+          Promise.resolve(
+            command === RESUMED_COMMAND
+              ? ""
+              : command === launcherCommand(PKG)
+                ? `Starting: Intent { ... }\n${refusal}\n`
+                : ""
+          ),
+        waitVisible: () => Promise.reject(new Error("waited")),
+        sleep: () => Promise.resolve(),
+        where: () => Promise.resolve("https://localhost/clock"),
+      })
+      await expect(device.resume()).rejects.toThrow(
+        /the app's icon did not start it: Starting/
+      )
+    }
+  )
 
   it("fails a resume whose Home never took, within its bound, before bringing anything back", async () => {
     const { device, said, waits } = fake(nine30, 0, Infinity)

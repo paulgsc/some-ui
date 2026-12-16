@@ -316,6 +316,9 @@ export function launcherCommand(pkg: string): string {
   return `am start -n ${pkg}/.MainActivity -a android.intent.action.MAIN -c android.intent.category.LAUNCHER`
 }
 
+/** The path of a page's address. */
+const pathOf = (url: string): string => new URL(url).pathname
+
 /** How long `resume` lets the page settle once it is seen again, before reading where it is. */
 const SETTLE_BACK_MS = 1_000
 
@@ -376,7 +379,7 @@ export function apkDevice(pkg: string, ports: DevicePorts): StageDevice {
       }
     },
     resume: async (): Promise<void> => {
-      const leftAt = await ports.where()
+      const leftAt = pathOf(await ports.where())
       await ports.shell("input keyevent KEYCODE_HOME")
       let left = false
       for (let waited = 0; waited <= RESUME_MS; waited += LEFT_EVERY_MS) {
@@ -391,16 +394,20 @@ export function apkDevice(pkg: string, ports: DevicePorts): StageDevice {
           `the app was still the resumed activity ${String(RESUME_MS / 1000)} s after Home`
         )
       }
-      // `am start` says a refusal on its output and still exits 0.
+      // `am start` says a refusal on its output and still exits 0; on a
+      // running app its success reads "Warning: Activity not started, its
+      // current task has been brought to the front", which is no refusal.
       const started = await ports.shell(launcherCommand(pkg))
-      if (/^Error/m.test(started)) {
+      if (/^Error|Exception occurred while executing/m.test(started)) {
         throw new Error(`the app's icon did not start it: ${started.trim()}`)
       }
       await ports.waitVisible(RESUME_MS)
       // A wing's return navigates after the page is seen again (MainActivity's
       // someui:wing event); a breath lets such a move land before the check.
       await ports.sleep(SETTLE_BACK_MS)
-      const back = await ports.where()
+      // The path is what tells one wing from another; a query or hash the
+      // page rewrites on its own is no other page.
+      const back = pathOf(await ports.where())
       if (back !== leftAt) {
         throw new Error(`the app came back on ${back}, not ${leftAt}`)
       }
