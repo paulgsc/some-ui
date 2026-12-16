@@ -40,6 +40,8 @@ kept only for what the mailbox can't carry or the phone can't reach:
   One named for a day before 2026-11-04 goes home through the Jobs run's backfill, and the
   mailbox refuses a later one (`stands` lists it as `later`). The owner's phone has
   had HF2 since 2026-10-31 and files every Jobs file home, so no new one is expected (#2393).
+- **Rendered episodes for the owner** in `podcast/<episode>/`: a video too big for the
+  connector goes there as below ("A file too big for the connector").
 - **The rest of the tree:** `Inbox/`, `Vlog/playoff-delta/week-NN` and `published`,
   `some-ui jobs/Recommended resume`, `Archive/`, and the `Publish ledger` sheet. The doc
   carries each folder's id.
@@ -91,8 +93,9 @@ Its folder is the SOP's home for its kind (a rendered episode: `podcast/<episode
 3. **Write its bytes with the service account**, as a resumable upload: `PATCH
    https://www.googleapis.com/upload/drive/v3/files/<id>?uploadType=resumable` with
    `X-Upload-Content-Type` and `X-Upload-Content-Length` and an empty JSON body opens the
-   session; then `PUT` the whole file to the `Location` it returns. A `308` means part landed:
-   resume from the `Range` it gives.
+   session; then `PUT` the whole file to the `Location` it returns. If that breaks off, ask
+   where it stands with a `PUT` carrying `Content-Range: bytes */<total>`: a `308` names the
+   `Range` received, and the rest goes with `Content-Range: bytes <next>-<last>/<total>`.
 4. **Check it:** Drive's `md5Checksum` and `size` against the local file. If they differ, say
    so, and leave the file for the owner to see.
 
