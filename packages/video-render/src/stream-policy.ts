@@ -35,8 +35,8 @@ export const STREAM_POLICY = {
    * flash between the once-a-second samples).
    */
   sceneChange: { threshold: 0.002, mostPerSecond: 3 },
-  /** A word OCR reads taller than this share of the frame is a picture region, not text, and is dropped. */
-  tallestWordShare: 0.2,
+  /** A word OCR reads taller than this share of the frame is a picture region (a blurred phone), never legible text; only the recheck may forgive one, over a cover and below glyph confidence (C2423). */
+  tallestWordShare: 0.5,
   /** The share of a box that must lie inside another for it to count as mostly inside. */
   mostlyShare: 0.5,
   /** Below this confidence a record or doubtful word wholly under a cover is the cover's pixels read as glyphs (C2423). */

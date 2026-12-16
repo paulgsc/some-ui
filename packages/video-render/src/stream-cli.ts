@@ -353,6 +353,8 @@ async function cut(file: string): Promise<void> {
     file,
     values.setup,
   ])
+  // An output folder from before the raw folder was apart may hold an index.
+  await rm(join(out, "index.json"), { force: true })
   const video = join(out, "cut.mp4")
   const evidenceFile = join(out, "evidence.json")
   // Before anything is read, no earlier run's cut or clearance is left.
@@ -543,8 +545,11 @@ async function cut(file: string): Promise<void> {
     // is the evidence written as cleared.
     step = "keeping the cut"
     const landing = join(out, ".cut.partial.mp4")
+    // Removed if the run is stopped mid-copy, as the work folder is.
+    working.add(landing)
     await copyFile(partial, landing)
     await rename(landing, video)
+    working.delete(landing)
     await writeFile(evidenceFile, evidenceText(evidence(recheck, true)))
     say(`cleared: ${video}`)
   })

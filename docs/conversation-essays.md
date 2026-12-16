@@ -226,7 +226,7 @@ Two promises are held by a test, and the `describe` names carry their IDs.
     - in a records region, every word that is not app chrome;
     - any word OCR read with low confidence.
 
-    Every word OCR reads is scanned, however tall: a word taller than a fifth of the frame
+    Every word OCR reads is scanned, however tall: a word taller than half the frame
     (`tall`) may be a picture region taken for a glyph, which only the second read may forgive
     (LSR3).
 
@@ -279,8 +279,10 @@ Two promises are held by a test, and the `describe` names carry their IDs.
 >   `index.md` and `evidence.json` hold what was read and heard only with every find replaced by
 >   its kind (`redactedLines`, `redactedWords`). What either command prints is a refusal's own
 >   words or the name of the step that failed, never a file's contents. No command writes the
->   recording, its frames, its words, the known lines or `index.json` outside the `--out`
->   folder, and none sends anything over a network. `stream-tools.ts` runs every tool through
+>   recording, its frames, its words, the known lines or `index.json` outside the `--raw`
+>   folder, nor anything but `index.md`, `evidence.json` and `cut.mp4` into `--out`, which
+>   may not hold the recording, the setup or the known lines; and none sends anything over a
+>   network. `stream-tools.ts` runs every tool through
 >   `runTool` (`node.ts`), its arguments a list, never a shell.
 >
 > - _Falsified by_ a hunk in `stream-cli.ts`, `stream-tools.ts` or `stream-redaction.ts` that
@@ -288,9 +290,9 @@ Two promises are held by a test, and the `describe` names carry their IDs.
 >   - writes or copies a file outside `--out` and `--raw`, or adds a network call (an upload,
 >     a fetch, a remote transcriber);
 >   - loosens what the second read or hearing forgives or misses: `glyphConfidence`,
->     `alikeShare`, `mostlyShare`, `tallestWordShare`, `secondHearing`, `sceneChange` or
->     `sampleEveryMs` in `stream-policy.ts`, or `tall`, `mostlyInside`, `wholly`, `likeness`
->     or `changeTimes`;
+>     `alikeShare`, `mostlyShare`, `tallestWordShare`, `secondHearing`, `sceneChange`,
+>     `sampleEveryMs`, `minConfidence` or `padPx` in `stream-policy.ts`, or `tall`,
+>     `mostlyInside`, `wholly`, `likeness`, `changeTimes` or `findsInFrame`;
 >   - writes raw read or heard text into `index.md` or `evidence.json`, or anything raw
 >     (`index.json`, a work folder) into `--out`, or lets `--out` and `--raw` be one folder or
 >     one inside the other;

@@ -396,7 +396,7 @@ export function recheckFinds(
         beside &&
         clear.some(
           (c) =>
-            normalized(text).length <= normalized(c).length + 1 &&
+            normalized(text).length <= normalized(c).length &&
             likeness(c, text) >= alikeShare
         )
       return !(same || alike)

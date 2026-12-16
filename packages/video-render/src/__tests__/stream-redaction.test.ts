@@ -893,3 +893,40 @@ describe("this round's limits on the recheck and the scan (C2423, LSR1)", () => 
     )
   })
 })
+
+describe("the recheck's last limits (C2423)", () => {
+  const samples = covering()
+  samples[2] = read(12_000, [line("Reach me at robin@example.com", 60, 300)])
+  const r = redact(span, samples, [], REGIONS, OWN, FRAME)
+  const fill = r.blurs.find((b) => b.why === "email")?.box
+  it("never forgives legible large text read faintly beside a cover", () => {
+    if (fill === undefined) throw new Error("no fill")
+    const big: OcrLine = {
+      words: [
+        {
+          text: "bin",
+          box: { x: fill.x - 200, y: 200, width: 300, height: 250 },
+          conf: 10,
+        },
+      ],
+    }
+    expect(
+      recheckFinds([big], 2000, r, samples, REGIONS, OWN).map((f) => f.kind)
+    ).toContain("doubtful")
+  })
+  it("never forgives one letter more than the clear words, past a fill's edge", () => {
+    if (fill === undefined) throw new Error("no fill")
+    const more: OcrLine = {
+      words: [
+        {
+          text: "atr",
+          box: { x: fill.x - 40, y: fill.y, width: 60, height: 30 },
+          conf: 45,
+        },
+      ],
+    }
+    expect(
+      recheckFinds([more], 2000, r, samples, REGIONS, OWN).map((f) => f.kind)
+    ).toEqual(["doubtful"])
+  })
+})

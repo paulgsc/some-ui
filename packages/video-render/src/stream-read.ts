@@ -201,7 +201,7 @@ export function changeTimes(
 }
 
 /**
- * Whether a word OCR read is taller than `tallestWordShare` of a frame
+ * Whether a word OCR read is taller than `tallestWordShare` (half) of a frame
  * `frameHeight` tall: a picture region it may have taken for a glyph (a
  * blurred phone, a panel). Only the recheck may forgive one, and only read
  * at glyph confidence (C2423); a tall word is never dropped from a read.
