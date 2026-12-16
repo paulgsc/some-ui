@@ -1,5 +1,9 @@
+import daySample from "@tests/walk/clock-day.json"
 /** The Clock walks' sample files are their generator's output (`tests/walk/clock-morning.ts`). */
 import {
+  CLOCK_DAY_START,
+  clockDayRecords,
+  clockDaySample,
   clockJumpSample,
   clockMorning,
   clockProjectsMorning,
@@ -12,6 +16,7 @@ import { describe, expect, it } from "vitest"
 
 import { dayView, modeRecord } from "@/lib/clock/day"
 import { fold } from "@/lib/clock/fold"
+import type { Task } from "@/lib/clock/modes"
 import type { NowRead } from "@/lib/clock/now-say"
 import { nowOf } from "@/lib/clock/now-say"
 import type { ClockRecord } from "@/lib/clock/record"
@@ -67,5 +72,62 @@ describe("the time-jump probe's sample (C2425)", () => {
     expect(past.reported?.stale).toBe(true)
     // Clock guesses something else there, so the walk can change it back.
     expect(past.proposal.task).not.toBe("home/projects")
+  })
+})
+
+describe("the whole-day walk's sample (C2428)", () => {
+  const day = dayOf(CLOCK_DAY_START)
+  const t = (hh: number, mm: number): number => day * 1440 + hh * 60 + mm
+  /** The day as the walk says it: each start kept as Now's Save start keeps one. */
+  const saidBy = (upTo: number): ReadonlyArray<ClockRecord> => {
+    // What is said, from when, and when the walk says it: some are said
+    // a few minutes after they began, by "5 min ago".
+    const starts: ReadonlyArray<[Task, number, number]> = [
+      ["home/wake/in-bed", t(6, 30), t(6, 30)],
+      ["car", t(7, 46), t(7, 51)],
+      ["work/working", t(8, 16), t(8, 21)],
+      ["work/working", t(12, 56), t(12, 56)],
+      ["car", t(17, 1), t(17, 6)],
+      ["home/leisure", t(17, 36), t(17, 41)],
+      ["home/study/topik", t(19, 46), t(19, 46)],
+      ["home/sleep/prepare/teeth", t(22, 26), t(22, 26)],
+    ]
+    return starts
+      .filter(([, , saidAt]) => saidAt <= upTo)
+      .reduce<Array<ClockRecord>>(
+        (out, [task, from], i) => [
+          ...out,
+          modeRecord(task, { from }, out, {
+            id: `said-${String(i)}`,
+            at: utcInstantOf(from),
+            now: from,
+          }),
+        ],
+        [...clockDayRecords()]
+      )
+  }
+
+  it("is the generator's output, every record one Clock reads", () => {
+    expect(daySample).toEqual(clockDaySample())
+    expect(clockDayRecords().every(isClockRecord)).toBe(true)
+  })
+
+  it("lands every arrival on Clock's guess, never on something it still holds, so the walk's tiles are there", () => {
+    // Each arrival as the walk jumps to it, a minute or so on from the label.
+    const arrivals = [
+      t(6, 30),
+      t(8, 21),
+      t(12, 21),
+      t(12, 56),
+      t(17, 6),
+      t(17, 41),
+      t(19, 46),
+      t(22, 26),
+      t(23, 11),
+    ]
+    for (const now of arrivals) {
+      const read = nowAt(saidBy(now - 1), now)
+      expect(read.holding, `at ${String(now - day * 1440)}`).toBeNull()
+    }
   })
 })

@@ -6,7 +6,9 @@ name: APK Walk Probe
 # jump (clock-jump, packages/video-motion/src/walk/clock-jump.ts): My
 # projects started, the device's clock moved two hours on mid-session, Now
 # and Timesheet photographed, the kept records read before and after, then
-# the "still doing that" repair tried. Each walk leaves its snips and an
+# the "still doing that" repair tried. And Clock's whole day for the
+# promo (clock-day, C2428), its car and home network played by stand-ins.
+# Each walk leaves its snips and an
 # evidence.json of each step's device and page clocks and storage.
 #
 # Dispatch only, by the owner. No push, pull request or schedule trigger:
@@ -27,6 +29,7 @@ on:
         type: choice
         options:
           - clock-jump
+          - clock-day
         default: clock-jump
 
 permissions:

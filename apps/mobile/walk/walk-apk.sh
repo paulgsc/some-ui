@@ -47,11 +47,13 @@ trap 'kill $stub_pid "$logcat_pid" 2>/dev/null || true' EXIT
 # shellcheck source=apps/mobile/compat/pair-ui.sh
 source "$here/pair-ui.sh"
 
-# walk <app> <sample> [<into> <app theme>]: the stand-in home on that
-# sample, a clean install paired with it, then the walk, into <walks-dir>/<app>
-# or, given, <into>/<app> with the app in that theme.
+# walk <app> <sample> [<into> <app theme> <start>]: the stand-in home on
+# that sample, a clean install paired with it, then the walk, into
+# <walks-dir>/<app> or, given, <into>/<app> with the app in that theme, the
+# device's clock set to <start> (toybox `date`'s MMDDhhmmCCYY.ss, UTC;
+# FROZEN_AT when not given).
 walk() {
-  local app=$1 sample=$2 into=${3:-$walks} theme=${4:-}
+  local app=$1 sample=$2 into=${3:-$walks} theme=${4:-} start=${5:-110209302026.00}
   # Its logs' name: the app, and the theme when it has one.
   local tag=$app${theme:+-$theme}
   node "$here/stub-home.mjs" --port 8787 --control 8788 \
@@ -88,7 +90,7 @@ walk() {
     # ready-device.sh set it before the snips, so the walk's screens say the
     # same day and time whatever the snips took. The page's own clock runs
     # on from there: a take needs time to pass.
-    if ! adb shell date 110209302026.00 > /dev/null; then
+    if ! adb shell date "$start" > /dev/null; then
       echo "::error title=Walks::the device's clock could not be set for $app"
       ok=no
     elif ! (cd "$repo" && pnpm --filter @some-ui/video-motion motion walk "$app" \
@@ -110,8 +112,9 @@ walk() {
 adb shell wm size 1080x1920
 adb shell wm density 420
 
-# Every walk this script can make: its app, its sample, and whether Snips
-# Capture walks it. A probe (clock-jump, C2425) moves the device's clock
+# Every walk this script can make: its app, its sample, whether Snips
+# Capture walks it, and, for a walk whose day starts elsewhere, the
+# device's clock to start it at. A probe (clock-jump, C2425) moves the device's clock
 # mid-walk and photographs no film, so it is walked only when named.
 walk_table=(
   "jobs apps/www/tests/walk/jobs-week.json captured"
@@ -125,6 +128,9 @@ walk_table=(
   "clock apps/www/tests/walk/clock-morning.json captured"
   # Clock's time-jump probe: the same morning with an hour's My projects habit.
   "clock-jump apps/www/tests/walk/clock-projects.json probe"
+  # Clock's whole day for the promo (C2428), from 06:30 that Monday (its
+  # sample's `start`, held equal by clock-walk-sample.test.ts).
+  "clock-day apps/www/tests/walk/clock-day.json probe 110206302026.00"
 )
 
 # wanted <app> <use>: whether this run walks it.
@@ -153,9 +159,9 @@ done
 
 failed=0
 for row in "${walk_table[@]}"; do
-  read -r app sample use <<< "$row"
+  read -r app sample use start <<< "$row"
   if wanted "$app" "$use"; then
-    walk "$app" "$repo/$sample" || failed=1
+    walk "$app" "$repo/$sample" "$walks" "" "${start:-}" || failed=1
   fi
 done
 if [ -n "$dark_walks" ]; then

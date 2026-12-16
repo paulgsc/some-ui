@@ -27,6 +27,8 @@ import type { WalkFile } from "@some-ui/video-render"
 import type { Page } from "playwright-core"
 import { errors } from "playwright-core"
 
+import type { CarStretch } from "./car"
+import { carScript } from "./car"
 import type { StepEvidence, WalkEvidence } from "./evidence"
 import {
   PAGE_CLOCK,
@@ -82,6 +84,14 @@ type Action =
   | { readonly kind: "jump"; readonly minutes: number }
   /** Send the app to the background and bring it back, as a person leaving and coming back does. */
   | { readonly kind: "resume" }
+  /** Pick an option of a native select by its words, as a person picks from the list (C2428). */
+  | { readonly kind: "select"; readonly target: string; readonly label: string }
+  /**
+   * The stand-in home answers again (`home`) or stops answering (`away`), as
+   * a phone on and off the home network finds it (C2428). Only a stage with
+   * a device can.
+   */
+  | { readonly kind: "network"; readonly at: "home" | "away" }
 
 /** One step: its action, then the screen it leaves, held `holdMs` on the walk's timeline. */
 export type Step = {
@@ -94,6 +104,8 @@ export type Step = {
   readonly holdMs: number
   /** Page storage keys read once the screen is taken, into `evidence.json` (C2426). */
   readonly reads?: ReadonlyArray<string>
+  /** What the step's screen rests on that the walk made up (the car, the home network), said in `evidence.json`. */
+  readonly mocked?: ReadonlyArray<string>
 }
 
 /** Where the walk is played: a closed union, one case per stage. */
@@ -110,6 +122,8 @@ export type Walk = {
    * what the page has kept since, so a walk's own taps stay kept.
    */
   readonly storage?: Readonly<Record<string, string>>
+  /** The car's Bluetooth, played to the page by a stand-in for the phone's car link (`./car`, C2427). */
+  readonly car?: ReadonlyArray<CarStretch>
   readonly steps: ReadonlyArray<Step>
 }
 
@@ -140,6 +154,8 @@ export type StageDevice = {
   readonly jump: (minutes: number) => Promise<void>
   /** Sends the app to the background and brings it back, once its page says it is seen again. */
   readonly resume: () => Promise<void>
+  /** Turns the stand-in home's answers on (`home`) or off (`away`). */
+  readonly network: (at: "home" | "away") => Promise<void>
 }
 
 /**
@@ -364,6 +380,18 @@ async function act(
       await deviceOf(stage, label).resume()
       return null
     }
+    case "select": {
+      const at = await centreOf(stage, label, action.target)
+      await page
+        .locator(action.target)
+        .first()
+        .selectOption({ label: action.label })
+      return at
+    }
+    case "network": {
+      await deviceOf(stage, label).network(action.at)
+      return null
+    }
     default: {
       return assertNever(action)
     }
@@ -412,6 +440,8 @@ async function evidenceOf(
       ? { jumpedMinutes: step.action.minutes }
       : {}),
     ...(step.action.kind === "resume" ? { resumed: true as const } : {}),
+    ...(step.action.kind === "network" ? { network: step.action.at } : {}),
+    ...(step.mocked === undefined ? {} : { mocked: step.mocked }),
     ...(absent ? { absent: true as const } : {}),
     ...(reads.length === 0
       ? {}
@@ -488,6 +518,7 @@ export async function runWalk(
           ? []
           : [microphoneScript(walk.microphone)]),
         ...(walk.storage === undefined ? [] : [storageScript(walk.storage)]),
+        ...(walk.car === undefined ? [] : [carScript(walk.car)]),
       ])
       await stage.settle()
     } catch (e) {

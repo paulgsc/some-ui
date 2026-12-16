@@ -60,6 +60,14 @@ pnpm --filter @some-ui/video-motion motion video <video folder> [--series <folde
     `apps/www/tests/walk/clock-projects.json`). Probes are named in walk-apk.sh's table
     but walked only by APK Walk Probe (`.github/workflows/apk-walk-probe.yml`,
     dispatch only), never by Snips Capture.
+  - **Clock's whole day** (`src/walk/clock-day.ts`, C2428), the promo's walk, is walked the
+    same way, from 06:30 on `apps/www/tests/walk/clock-day.json`. Two things are made up
+    and named on every step that rests on them: the car's Bluetooth, played by a stand-in
+    for the phone's car link under the app's own `lib/car-link/native.ts` (`src/walk/car.ts`,
+    `Walk.car`, C2427), and the home network (`network`, the stand-in home's `/away`). A
+    step can pick a native select's option by its words (`select`). Its words are
+    `apps/www/tests/walk/clock-day-walkthrough.json`, fitted to the run's frames before a
+    render.
   - **In an app theme** (C1925, C1927): `motion walk`, `motion promo` and
     `motion walkthrough` take `--theme <app theme>`. A promo or walkthrough is then drawn
     in that theme's own palette (`src/theme-palette.ts`: ground, ink, accent and accent

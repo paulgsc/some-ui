@@ -1,0 +1,24 @@
+{
+  "id": "C2428",
+  "made": "2026-12-16",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/video-motion/src/walk/clock-day.ts",
+    "some-ui:apps/www/tests/walk/clock-morning.ts",
+    "some-ui:apps/www/tests/walk/clock-day.json",
+    "some-ui:apps/www/tests/walk/clock-day-walkthrough.json",
+    "some-ui:apps/mobile/compat/stub-home.mjs",
+    "some-ui:apps/mobile/walk/walk-apk.sh",
+    "some-ui:.github/workflows/apk-walk-probe.yml"
+  ],
+  "chose": "Clock's whole day for the promo is one APK walk, clock-day, on a generated sample: four weeks of the same made-up working weekday, then a Monday walked from 06:30, with the device's clock moved forward between stretches.\n\n- Each stretch is said through Now's own controls: the place tile, the activity tile, then Now or 5 min ago. After each jump the app is brought back from the background, and the gap deck is photographed and put off with Later.\n- The home network is mocked by a new stand-in home control, /away, which drops every connection until /calm. While the phone is away it is not sensed at home, because Clock refuses every place but the sensed one.\n- Lunch, parked in the car, is left unsaid on purpose: while the car is sensed only the car can be said. It is filled in afterwards from Timesheet's Fill in, as Rest, the nearest kind Fill in offers.\n- walk-apk.sh's table takes a start time per walk. The walk runs only in APK Walk Probe, never Snips Capture.\n- The walkthrough words caption each step as the walk means it, with jumps and mocks named. They are a draft until the run's frames show what the app did, and are corrected to the frames before any render.",
+  "options": [
+    "One walk of the whole day through Now's controls, lunch repaired from Fill in (chosen)",
+    "Several shorter walks, one per stretch",
+    "Say every stretch, with no unconfirmed transition",
+    "Say lunch by turning the car off first"
+  ],
+  "gray": "Which day, which controls stand for each transition, and how the parked lunch is said decide what the promo shows of Clock. The owner named the stretches but not the taps.",
+  "undo": "Delete clock-day.ts, its sample and words, clockDayRecords and clockDaySample, the clock-day table row and workflow choice, and the /away control.",
+  "refs": ["#4003", "#3937", "#4006", "#4007", "#4008"]
+}

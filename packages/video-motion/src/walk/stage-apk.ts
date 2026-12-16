@@ -43,6 +43,8 @@ export type ApkStageSpec = {
   readonly path: string
   /** The stand-in home, as the emulator reaches it. */
   readonly home: string
+  /** The stand-in home's controls, as the runner reaches them (`stub-home.mjs`'s `--control`). */
+  readonly control: string
 }
 
 /**
@@ -56,6 +58,7 @@ export function apkStage(path: string): ApkStageSpec {
     pkg: "dev.paulgsc.someui",
     path,
     home: "https://10.0.2.2:8787",
+    control: "http://127.0.0.1:8788",
   }
 }
 
@@ -295,6 +298,8 @@ const RESUME_MS = 15_000
 export type DevicePorts = {
   /** Runs `command` on the device; what it printed. */
   readonly shell: (command: string) => Promise<string>
+  /** Posts to the stand-in home's control `path` (`/away`, `/calm`); refused unless it answers. */
+  readonly control: (path: string) => Promise<void>
   /**
    * Waits until the page says it is seen (`document.visibilityState`);
    * refused past `ms`. Only for coming back: a page going away runs no
@@ -368,6 +373,9 @@ export function apkDevice(pkg: string, ports: DevicePorts): StageDevice {
   }
   return {
     wallClock,
+    // `/calm` also ends a /busy or /slow, which no walk sets.
+    network: (at): Promise<void> =>
+      ports.control(at === "away" ? "/away" : "/calm"),
     jump: async (minutes): Promise<void> => {
       const to = (await wallClock()) + minutes * 60_000
       await ports.shell(`date -u ${toyboxDate(to)}`)
@@ -534,6 +542,14 @@ export async function openApkStage(
         },
         sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
         where: () => Promise.resolve(page.url()),
+        control: async (path) => {
+          const said = await fetch(`${spec.control}${path}`, { method: "POST" })
+          if (!said.ok) {
+            throw new Error(
+              `the stand-in home's ${path} answered ${String(said.status)}`
+            )
+          }
+        },
       }),
       close: () => device.close(),
     }
