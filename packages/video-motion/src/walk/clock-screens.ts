@@ -18,6 +18,8 @@ export const RECORDED = 'section[aria-label="Recorded"]'
 export const LAST_REPORTED = 'section[aria-label="Last reported"]'
 /** Timesheet's day, which only Timesheet shows. */
 export const TIMESHEET = 'section[aria-label="The day, hour by hour"]'
+/** Now's Timesheet button, and Timesheet's own way back is "‹ Now". */
+export const TIMESHEET_BUTTON = 'button:has-text("Timesheet")'
 /** Practice that fits now, Now's offer. */
 export const PRACTICE_NOW = 'section[aria-label="Practice that fits now"]'
 

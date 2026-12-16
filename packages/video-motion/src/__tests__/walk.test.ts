@@ -577,6 +577,10 @@ describe("Clock's whole day (C2428)", () => {
       expect(caption.includes("home net"), st.label).toBe(
         said.includes(MOCKED.home)
       )
+      // A start said "from" a time names it as the caption writes it.
+      const from = /, from (\d\d:\d\d)/.exec(st.label)?.[1]
+      if (from !== undefined)
+        expect(caption, st.label).toContain(from.replace(/^0/, ""))
       if (st.action.kind === "resume") {
         // The time it lands on, as the caption writes it, and that it jumped.
         const shown = hhmm(times[i] ?? "").replace(/^0/, "")

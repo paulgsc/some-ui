@@ -33,6 +33,7 @@ import {
   RECORDED,
   SAVE_START,
   TIMESHEET,
+  TIMESHEET_BUTTON,
 } from "./clock-screens"
 import type { Walk } from "./run"
 import { apkStage } from "./stage-apk"
@@ -106,7 +107,7 @@ function walk(sample: Parameters<typeof clock.walk>[0]): Walk {
       putOffDeck("The gap deck, put off if it came", { reads: RECORDS }),
       {
         label: "Timesheet after the jump",
-        action: { kind: "tap", target: 'button:has-text("Timesheet")' },
+        action: { kind: "tap", target: TIMESHEET_BUTTON },
         until: TIMESHEET,
         holdMs: 3000,
         reads: RECORDS,
@@ -161,7 +162,7 @@ function walk(sample: Parameters<typeof clock.walk>[0]): Walk {
       },
       {
         label: "Timesheet after the repair",
-        action: { kind: "tap", target: 'button:has-text("Timesheet")' },
+        action: { kind: "tap", target: TIMESHEET_BUTTON },
         until: TIMESHEET,
         holdMs: 3000,
         reads: RECORDS,

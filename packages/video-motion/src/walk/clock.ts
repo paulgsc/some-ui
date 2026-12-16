@@ -17,7 +17,12 @@
 
 import { z } from "zod"
 
-import { PRACTICE_NOW, RECORDED, SAVE_START } from "./clock-screens"
+import {
+  PRACTICE_NOW,
+  RECORDED,
+  SAVE_START,
+  TIMESHEET_BUTTON,
+} from "./clock-screens"
 import type { Walk } from "./run"
 import { apkStage } from "./stage-apk"
 
@@ -67,7 +72,7 @@ function walk(sample: z.infer<typeof SampleSchema>): Walk {
       },
       {
         label: "Today, said and guessed",
-        action: { kind: "tap", target: 'button:has-text("Timesheet")' },
+        action: { kind: "tap", target: TIMESHEET_BUTTON },
         until: "text=Unconfirmed time",
         holdMs: 3000,
       },

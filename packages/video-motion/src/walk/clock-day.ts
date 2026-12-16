@@ -42,6 +42,7 @@ import {
   RECORDED,
   SAVE_START,
   TIMESHEET,
+  TIMESHEET_BUTTON,
 } from "./clock-screens"
 import type { Step, Walk } from "./run"
 import { apkStage } from "./stage-apk"
@@ -74,6 +75,13 @@ const pick = (name: string): string =>
 const NOW = `${SAVE_START} button >> nth=0`
 const FIVE_AGO = `${SAVE_START} button >> nth=1`
 
+/** An instant's time of day, "HH:MM", as labels write it. */
+const hhmmOf = (iso: string): string => iso.slice(11, 16)
+
+/** "HH:MM", `minutes` before an instant's. */
+const before = (iso: string, minutes: number): string =>
+  hhmmOf(new Date(Date.parse(iso) - minutes * 60_000).toISOString())
+
 /** A time of the sample's day, "HH:MM", as an instant. */
 const instantOf = (sample: Sample, hhmm: string): string =>
   `${sample.start.slice(0, 10)}T${hhmm}:00.000Z`
@@ -102,6 +110,13 @@ function mockedAt(
 
 /** Builds the day's steps in order, knowing the time and what is mocked at each. */
 function dayOf(sample: Sample): ReadonlyArray<Step> {
+  /** The car's stretches, by order: in, lunch, home (the sample's). */
+  const stretch = (i: number): { from: string; until: string } => {
+    const s = sample.car[i]
+    if (s === undefined)
+      throw new Error(`the sample has no car stretch ${String(i)}`)
+    return { from: hhmmOf(s.from), until: hhmmOf(s.until) }
+  }
   const steps: Array<Step> = []
   let at = sample.start
   let away = false
@@ -162,7 +177,7 @@ function dayOf(sample: Sample): ReadonlyArray<Step> {
   const timesheet = (label: string): void => {
     add({
       label,
-      action: { kind: "tap", target: 'button:has-text("Timesheet")' },
+      action: { kind: "tap", target: TIMESHEET_BUTTON },
       until: TIMESHEET,
       holdMs: 3000,
       reads: READS,
@@ -188,12 +203,12 @@ function dayOf(sample: Sample): ReadonlyArray<Step> {
   })
   // In the car on the way to work, from 07:45.
   arrive("07:50", "in the car")
-  save("The drive, from 07:45", FIVE_AGO)
+  save(`The drive, from ${stretch(0).from}`, FIVE_AGO)
   // At work; the car ended at 08:15.
   arrive("08:20", "at work")
   change("At work", PLACE_TILE, "Work")
   change("At work", SECOND_TILE, "Working")
-  save("Working, from 08:15", FIVE_AGO)
+  save(`Working, from ${stretch(0).until}`, FIVE_AGO)
   // Lunch, parked in the car from 12:00. Left unsaid on purpose.
   arrive("12:20", "parked for lunch")
   add(
@@ -218,7 +233,7 @@ function dayOf(sample: Sample): ReadonlyArray<Step> {
   save("Working again", NOW)
   // Lunch, filled in from Timesheet: the last gap (held by
   // clock-walk-sample.test.ts against Clock's own fill lines).
-  timesheet("Timesheet at 12:55")
+  timesheet(`Timesheet at ${hhmmOf(at)}`)
   add(
     {
       label: "Fill in the gaps",
@@ -259,7 +274,7 @@ function dayOf(sample: Sample): ReadonlyArray<Step> {
   )
   // In the car on the way home, from 17:00.
   arrive("17:05", "in the car")
-  save("The drive home, from 17:00", FIVE_AGO)
+  save(`The drive home, from ${stretch(2).from}`, FIVE_AGO)
   // Home: the stand-in home answers again; this step is still the
   // made-up network.
   add({
@@ -272,7 +287,7 @@ function dayOf(sample: Sample): ReadonlyArray<Step> {
   arrive("17:40", "home")
   change("Home", PLACE_TILE, "Home")
   change("Home", SECOND_TILE, "Leisure")
-  save("Leisure, from 17:35", FIVE_AGO)
+  save(`Leisure, from ${before(at, 5)}`, FIVE_AGO)
   // An evening's study.
   arrive("19:45", "study")
   change("Study", SECOND_TILE, "Studying")

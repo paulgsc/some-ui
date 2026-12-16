@@ -280,6 +280,11 @@ describe("the stand-in home's network switch (C2428)", () => {
     expect(await answers(port)).toBe(true)
     expect(await post("/away")).toEqual({ away: true })
     expect(await answers(port)).toBe(false)
+    // Logged, so a run's stand-in log says what was asked while away.
+    const all = (await (
+      await fetch(`http://127.0.0.1:${String(control)}/all`)
+    ).json()) satisfies unknown
+    expect(JSON.stringify(all)).toContain('"status":"away"')
     expect(await post("/calm")).toEqual({
       busySeconds: 0,
       slowMs: 0,

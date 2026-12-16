@@ -160,7 +160,11 @@ export type StageDevice = {
   readonly wallClock: () => Promise<number>
   /** Moves the wall clock forward by `minutes`; refused unless the device then says so. */
   readonly jump: (minutes: number) => Promise<void>
-  /** Sends the app to the background and brings it back, once its page says it is seen again. */
+  /**
+   * Sends the app to the background and brings it back, once its page says
+   * it is seen again; with `awayTo` (ms since the epoch), the wall clock is
+   * set to it while the app is away, forward only.
+   */
   readonly resume: (awayTo?: number) => Promise<void>
   /** Turns the stand-in home's answers on (`home`) or off (`away`). */
   readonly network: (at: "home" | "away") => Promise<void>
