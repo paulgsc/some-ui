@@ -127,9 +127,9 @@ export type ConversationCuts = {
  * the two as words are compared (`tokenized`: `9%` and `nine percent`
  * alike), so a word home heard differently costs only its own place.
  */
-function aligned(
+export function alignedIndices(
   said: ReadonlyArray<string>,
-  heard: ReadonlyArray<TimedWord>
+  heard: ReadonlyArray<Pick<TimedWord, "text">>
 ): ReadonlyMap<number, number> {
   const placed = new Map<number, number>()
   const steps = lcsAlignment(
@@ -146,7 +146,7 @@ function aligned(
 
 /**
  * The heard words with the notes' feelings on them, each noted word of the
- * record on the heard word it aligns with (`aligned`). A note with feelings
+ * record on the heard word it aligns with (`alignedIndices`). A note with feelings
  * whose word aligns with none is returned in `unplaced`, by its index. A
  * note's stress alone is not carried: a caption is tinted by feeling only.
  */
@@ -158,7 +158,7 @@ export function placeNotes(
   readonly words: ReadonlyArray<TimedWord>
   readonly unplaced: ReadonlyArray<number>
 } {
-  const placed = aligned(said, heard)
+  const placed = alignedIndices(said, heard)
   // Several words of the record may be one heard word ("well known" heard
   // as "well-known"): it carries each feeling once, at its strongest.
   const tints = new Map<number, Map<EmotionName, number>>()

@@ -104,6 +104,7 @@ import { Route as DashboardApkSettingsDataIndexRouteImport } from './routes/_das
 import { Route as DashboardApkSettingsDataKindRouteImport } from './routes/_dashboard/_apk/settings/data/$kind'
 import { Route as DashboardApkSettingsDataCallsRouteImport } from './routes/_dashboard/_apk/settings/data/calls'
 import { Route as DashboardApkSettingsDataDeletedRouteImport } from './routes/_dashboard/_apk/settings/data/deleted'
+import { Route as DashboardApkSettingsDataPhoneRouteImport } from './routes/_dashboard/_apk/settings/data/phone'
 import { Route as DashboardApkSettingsDataWordSetsRouteImport } from './routes/_dashboard/_apk/settings/data/word-sets'
 import { Route as DashboardApkJobsInterviewReadsIndexRouteImport } from './routes/_dashboard/_apk/jobs/interview/reads/index'
 import { Route as DashboardApkJobsInterviewReadsCardRouteImport } from './routes/_dashboard/_apk/jobs/interview/reads/$card'
@@ -638,6 +639,12 @@ const DashboardApkSettingsDataDeletedRoute =
     path: '/settings/data/deleted',
     getParentRoute: () => DashboardApkRoute,
   } as any)
+const DashboardApkSettingsDataPhoneRoute =
+  DashboardApkSettingsDataPhoneRouteImport.update({
+    id: '/settings/data/phone',
+    path: '/settings/data/phone',
+    getParentRoute: () => DashboardApkRoute,
+  } as any)
 const DashboardApkSettingsDataWordSetsRoute =
   DashboardApkSettingsDataWordSetsRouteImport.update({
     id: '/settings/data/word-sets',
@@ -795,6 +802,7 @@ export interface FileRoutesByFullPath {
   '/settings/data/$kind': typeof DashboardApkSettingsDataKindRoute
   '/settings/data/calls': typeof DashboardApkSettingsDataCallsRoute
   '/settings/data/deleted': typeof DashboardApkSettingsDataDeletedRoute
+  '/settings/data/phone': typeof DashboardApkSettingsDataPhoneRoute
   '/settings/data/word-sets': typeof DashboardApkSettingsDataWordSetsRoute
   '/jobs/interview/': typeof DashboardApkJobsInterviewIndexRoute
   '/journal/clips/': typeof DashboardApkJournalClipsIndexRoute
@@ -896,6 +904,7 @@ export interface FileRoutesByTo {
   '/settings/data/$kind': typeof DashboardApkSettingsDataKindRoute
   '/settings/data/calls': typeof DashboardApkSettingsDataCallsRoute
   '/settings/data/deleted': typeof DashboardApkSettingsDataDeletedRoute
+  '/settings/data/phone': typeof DashboardApkSettingsDataPhoneRoute
   '/settings/data/word-sets': typeof DashboardApkSettingsDataWordSetsRoute
   '/jobs/interview': typeof DashboardApkJobsInterviewIndexRoute
   '/journal/clips': typeof DashboardApkJournalClipsIndexRoute
@@ -1006,6 +1015,7 @@ export interface FileRoutesById {
   '/_dashboard/_apk/settings/data/$kind': typeof DashboardApkSettingsDataKindRoute
   '/_dashboard/_apk/settings/data/calls': typeof DashboardApkSettingsDataCallsRoute
   '/_dashboard/_apk/settings/data/deleted': typeof DashboardApkSettingsDataDeletedRoute
+  '/_dashboard/_apk/settings/data/phone': typeof DashboardApkSettingsDataPhoneRoute
   '/_dashboard/_apk/settings/data/word-sets': typeof DashboardApkSettingsDataWordSetsRoute
   '/_dashboard/_apk/jobs/interview/': typeof DashboardApkJobsInterviewIndexRoute
   '/_dashboard/_apk/journal/clips/': typeof DashboardApkJournalClipsIndexRoute
@@ -1114,6 +1124,7 @@ export interface FileRouteTypes {
     | '/settings/data/$kind'
     | '/settings/data/calls'
     | '/settings/data/deleted'
+    | '/settings/data/phone'
     | '/settings/data/word-sets'
     | '/jobs/interview/'
     | '/journal/clips/'
@@ -1215,6 +1226,7 @@ export interface FileRouteTypes {
     | '/settings/data/$kind'
     | '/settings/data/calls'
     | '/settings/data/deleted'
+    | '/settings/data/phone'
     | '/settings/data/word-sets'
     | '/jobs/interview'
     | '/journal/clips'
@@ -1324,6 +1336,7 @@ export interface FileRouteTypes {
     | '/_dashboard/_apk/settings/data/$kind'
     | '/_dashboard/_apk/settings/data/calls'
     | '/_dashboard/_apk/settings/data/deleted'
+    | '/_dashboard/_apk/settings/data/phone'
     | '/_dashboard/_apk/settings/data/word-sets'
     | '/_dashboard/_apk/jobs/interview/'
     | '/_dashboard/_apk/journal/clips/'
@@ -2030,6 +2043,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardApkSettingsDataDeletedRouteImport
       parentRoute: typeof DashboardApkRoute
     }
+    '/_dashboard/_apk/settings/data/phone': {
+      id: '/_dashboard/_apk/settings/data/phone'
+      path: '/settings/data/phone'
+      fullPath: '/settings/data/phone'
+      preLoaderRoute: typeof DashboardApkSettingsDataPhoneRouteImport
+      parentRoute: typeof DashboardApkRoute
+    }
     '/_dashboard/_apk/settings/data/word-sets': {
       id: '/_dashboard/_apk/settings/data/word-sets'
       path: '/settings/data/word-sets'
@@ -2294,6 +2314,7 @@ interface DashboardApkRouteChildren {
   DashboardApkSettingsDataKindRoute: typeof DashboardApkSettingsDataKindRoute
   DashboardApkSettingsDataCallsRoute: typeof DashboardApkSettingsDataCallsRoute
   DashboardApkSettingsDataDeletedRoute: typeof DashboardApkSettingsDataDeletedRoute
+  DashboardApkSettingsDataPhoneRoute: typeof DashboardApkSettingsDataPhoneRoute
   DashboardApkSettingsDataWordSetsRoute: typeof DashboardApkSettingsDataWordSetsRoute
   DashboardApkSettingsDataIndexRoute: typeof DashboardApkSettingsDataIndexRoute
 }
@@ -2321,6 +2342,7 @@ const DashboardApkRouteChildren: DashboardApkRouteChildren = {
   DashboardApkSettingsDataKindRoute: DashboardApkSettingsDataKindRoute,
   DashboardApkSettingsDataCallsRoute: DashboardApkSettingsDataCallsRoute,
   DashboardApkSettingsDataDeletedRoute: DashboardApkSettingsDataDeletedRoute,
+  DashboardApkSettingsDataPhoneRoute: DashboardApkSettingsDataPhoneRoute,
   DashboardApkSettingsDataWordSetsRoute: DashboardApkSettingsDataWordSetsRoute,
   DashboardApkSettingsDataIndexRoute: DashboardApkSettingsDataIndexRoute,
 }
