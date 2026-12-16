@@ -81,17 +81,18 @@ describe("the whole-day walk's sample (C2428)", () => {
   const t = (hh: number, mm: number): number => day * 1440 + hh * 60 + mm
   /** The day as the walk says it: each start kept as Now's Save start keeps one. */
   const saidBy = (upTo: number): ReadonlyArray<ClockRecord> => {
-    // What is said, from when, and when the walk says it: some are said
-    // a few minutes after they began, by "5 min ago".
+    // What is said, from when, and when the walk says it, at the times
+    // clock-day.ts sets the device's clock to: some are said five minutes
+    // after they began, by "5 min ago".
     const starts: ReadonlyArray<[Task, number, number]> = [
       ["home/wake/in-bed", t(6, 30), t(6, 30)],
-      ["car", t(7, 46), t(7, 51)],
-      ["work/working", t(8, 16), t(8, 21)],
-      ["work/working", t(12, 56), t(12, 56)],
-      ["car", t(17, 1), t(17, 6)],
-      ["home/leisure", t(17, 36), t(17, 41)],
-      ["home/study/topik", t(19, 46), t(19, 46)],
-      ["home/sleep/prepare/teeth", t(22, 26), t(22, 26)],
+      ["car", t(7, 45), t(7, 50)],
+      ["work/working", t(8, 15), t(8, 20)],
+      ["work/working", t(12, 55), t(12, 55)],
+      ["car", t(17, 0), t(17, 5)],
+      ["home/leisure", t(17, 35), t(17, 40)],
+      ["home/study/topik", t(19, 45), t(19, 45)],
+      ["home/sleep/prepare/teeth", t(22, 25), t(22, 25)],
     ]
     return starts
       .filter(([, , saidAt]) => saidAt <= upTo)
@@ -114,27 +115,27 @@ describe("the whole-day walk's sample (C2428)", () => {
   })
 
   it("gives Fill in, back at work, the lunch as its last line: the line the walk ticks", () => {
-    const now = t(12, 57)
+    const now = t(12, 56)
     const said = saidBy(now)
     const known = fold(said)
     const lines = fillLines(dayView(day, known, now, policyOf(known)))
     const last = lines.at(-1)
     expect(last?.from).toBeLessThanOrEqual(t(12, 30))
-    expect(last?.until).toBe(t(12, 56))
+    expect(last?.until).toBe(t(12, 55))
   })
 
   it("lands every arrival on Clock's guess, never on something it still holds, so the walk's tiles are there", () => {
-    // Each arrival as the walk jumps to it, a minute or so on from the label.
+    // Each arrival as the walk sets the device's clock to it.
     const arrivals = [
       t(6, 30),
-      t(8, 21),
-      t(12, 21),
-      t(12, 56),
-      t(17, 6),
-      t(17, 41),
-      t(19, 46),
-      t(22, 26),
-      t(23, 11),
+      t(8, 20),
+      t(12, 20),
+      t(12, 55),
+      t(17, 5),
+      t(17, 40),
+      t(19, 45),
+      t(22, 25),
+      t(23, 10),
     ]
     for (const now of arrivals) {
       const read = nowAt(saidBy(now - 1), now)

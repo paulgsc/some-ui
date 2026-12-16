@@ -355,8 +355,8 @@ export function resumedIs(dump: string, pkg: string): boolean {
  * the kernel's wall clock and reads it back: the page's timers run on the
  * monotonic clock and never see it, only its wall clock. `resume` presses
  * Home, waits until the device no longer has the app resumed, so a Home
- * that did not take fails, moves the clock on by `awayMinutes` if given
- * (time passing while the phone is put away), then starts the app's plain icon
+ * that did not take fails, sets the clock to `awayTo` if given (time
+ * passing while the phone is put away; never back), then starts the app's plain icon
  * (`launcherCommand`), which on a running app resumes where it was
  * (MainActivity's onNewIntent), and waits for the page to be seen again on
  * the address it left: a return that lands elsewhere fails.
@@ -372,22 +372,32 @@ export function apkDevice(pkg: string, ports: DevicePorts): StageDevice {
     }
     return Number(said) * 1000
   }
+  /** Sets the clock to `to`, forward only from `from` (read now when not given), and reads it back. */
+  const setClock = async (to: number, read?: number): Promise<void> => {
+    const from = read ?? (await wallClock())
+    if (!(to > from)) {
+      throw new Error(
+        `the device's clock would go back, from ${new Date(from).toISOString()} to ${new Date(to).toISOString()}`
+      )
+    }
+    await ports.shell(`date -u ${toyboxDate(to)}`)
+    const after = await wallClock()
+    if (!(Math.abs(after - to) <= JUMP_SLACK_MS)) {
+      throw new Error(
+        `the device's clock reads ${new Date(after).toISOString()}, not the ${new Date(to).toISOString()} it was set to`
+      )
+    }
+  }
   const device: StageDevice = {
     wallClock,
     // `/calm` also ends a /busy or /slow, which no walk sets.
     network: (at): Promise<void> =>
       ports.control(at === "away" ? "/away" : "/calm"),
     jump: async (minutes): Promise<void> => {
-      const to = (await wallClock()) + minutes * 60_000
-      await ports.shell(`date -u ${toyboxDate(to)}`)
-      const read = await wallClock()
-      if (!(Math.abs(read - to) <= JUMP_SLACK_MS)) {
-        throw new Error(
-          `the device's clock reads ${new Date(read).toISOString()}, not the ${new Date(to).toISOString()} it was set to`
-        )
-      }
+      const from = await wallClock()
+      await setClock(from + minutes * 60_000, from)
     },
-    resume: async (awayMinutes): Promise<void> => {
+    resume: async (awayTo): Promise<void> => {
       const leftAt = pathOf(await ports.where())
       await ports.shell("input keyevent KEYCODE_HOME")
       let left = false
@@ -404,7 +414,7 @@ export function apkDevice(pkg: string, ports: DevicePorts): StageDevice {
         )
       }
       // Time passes while the phone is put away, as it does for a person.
-      if (awayMinutes !== undefined) await device.jump(awayMinutes)
+      if (awayTo !== undefined) await setClock(awayTo)
       // `am start` says a refusal on its output and still exits 0; on a
       // running app its success reads "Warning: Activity not started, its
       // current task has been brought to the front", which is no refusal.

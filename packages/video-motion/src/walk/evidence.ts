@@ -26,6 +26,8 @@ export type StepEvidence = {
   readonly page: { readonly now: string; readonly zone: string }
   /** Minutes the step moved the device's clock forward: a jump, never time that passed. */
   readonly jumpedMinutes?: number
+  /** The instant the step set the device's clock to while the app was away: a jump. */
+  readonly jumpedTo?: string
   /** The step sent the app to the background and brought it back. */
   readonly resumed?: true
   /** The step turned the stand-in home's answers on or off. */

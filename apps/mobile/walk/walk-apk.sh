@@ -86,7 +86,8 @@ walk() {
     # The walk's microphone is the page's own (WALK3); granted so Android
     # never asks in front of a picture.
     adb shell pm grant "$pkg" android.permission.RECORD_AUDIO || true
-    # The device's clock back at FROZEN_AT (apps/www/src/lib/snips), as
+    # The device's clock set to the walk's $start: FROZEN_AT
+    # (apps/www/src/lib/snips) unless its row names another, as
     # ready-device.sh set it before the snips, so the walk's screens say the
     # same day and time whatever the snips took. The page's own clock runs
     # on from there: a take needs time to pass.

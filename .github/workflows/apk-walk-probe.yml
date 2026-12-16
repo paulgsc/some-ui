@@ -1,15 +1,16 @@
 name: APK Walk Probe
 
-# A probe walk on the debug APK (C2425): one test of how the app holds up,
-# on a throwaway emulator paired with the stand-in home on sample data, read
-# by a person and published nowhere. Today it has one probe, Clock's time
-# jump (clock-jump, packages/video-motion/src/walk/clock-jump.ts): My
-# projects started, the device's clock moved two hours on mid-session, Now
-# and Timesheet photographed, the kept records read before and after, then
-# the "still doing that" repair tried. And Clock's whole day for the
-# promo (clock-day, C2428), its car and home network played by stand-ins.
-# Each walk leaves its snips and an
-# evidence.json of each step's device and page clocks and storage.
+# A walk on the debug APK that only a person reads (C2425, C2428), on a
+# throwaway emulator paired with the stand-in home on sample data. It has
+# two:
+# - clock-jump, a probe of how Clock holds up when the device's clock moves
+#   mid-session (packages/video-motion/src/walk/clock-jump.ts);
+# - clock-day, Clock's whole day for the promo, its car and home network
+#   played by stand-ins (clock-day.ts). Its snips and walk.json are what
+#   `motion walkthrough` renders, once the owner has seen them; nothing
+#   here publishes them.
+# Each walk leaves its snips and an evidence.json of each step's device and
+# page clocks, what it rests on that is mocked, and storage.
 #
 # Dispatch only, by the owner. No push, pull request or schedule trigger:
 # emulators are slow, and nothing waits on this. It is not in pr.yml and CI

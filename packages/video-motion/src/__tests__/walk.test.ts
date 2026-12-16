@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs"
 import { DASHBOARD_WALKS } from "@some-ui/video-render"
 import { CAR_MOCKED_KEY, carScript } from "@video-motion/walk/car"
 import { clock } from "@video-motion/walk/clock"
-import { clockDay } from "@video-motion/walk/clock-day"
+import { clockDay, MOCKED } from "@video-motion/walk/clock-day"
 import { clockJump } from "@video-motion/walk/clock-jump"
 import { wantsEvidence } from "@video-motion/walk/evidence"
 import * as dashboards from "@video-motion/walk/home-dashboards"
@@ -433,9 +433,9 @@ describe("the APK stage's device (C2426)", () => {
     }
   )
 
-  it("moves the clock while the app is away, between Home and the icon (C2428)", async () => {
+  it("sets the clock while the app is away, between Home and the icon, forward only (C2428)", async () => {
     const { device, said } = fake(nine30)
-    await device.resume(120)
+    await device.resume(Date.UTC(2026, 10, 2, 11, 30, 0))
     expect(said).toEqual([
       "input keyevent KEYCODE_HOME",
       RESUMED_COMMAND,
@@ -445,6 +445,11 @@ describe("the APK stage's device (C2426)", () => {
       "date +%s",
       launcherCommand(PKG),
     ])
+    const back = fake(nine30)
+    await expect(
+      back.device.resume(Date.UTC(2026, 10, 2, 9, 0, 0))
+    ).rejects.toThrow(/would go back/)
+    expect(back.said).not.toContain(launcherCommand(PKG))
   })
 
   it("takes the phone off the home network and back by the stand-in home's controls (C2428)", async () => {
@@ -474,47 +479,70 @@ describe("Clock's whole day (C2428)", () => {
   const words = WalkthroughSchema.parse(
     JSON.parse(repoFile("apps/www/tests/walk/clock-day-walkthrough.json"))
   )
+  /** Each step's time on the device: the sample's start, then each arrival's. */
+  const times = walk.steps.reduce<Array<string>>((out, st) => {
+    const at =
+      st.action.kind === "resume" && st.action.at !== undefined
+        ? st.action.at
+        : (out.at(-1) ?? sample.start)
+    return [...out, at]
+  }, [])
+  const hhmm = (iso: string): string => iso.slice(11, 16)
 
-  it("walks the day forward, plays the sample's car, and keeps evidence", () => {
+  it("walks the day forward to the times it names, never adding real time, and plays the sample's car", () => {
     expect(stepProblems(walk.steps)).toEqual([])
     expect(walk.car).toEqual(sample.car)
     expect(walk.storage).toEqual(sample.storage)
     expect(wantsEvidence(walk.steps)).toBe(true)
-    // Each move of the clock is made while the app is away, as a phone put down.
-    expect(walk.steps.some((s) => s.action.kind === "jump")).toBe(false)
-    const jumps = walk.steps.flatMap((s) =>
-      s.action.kind === "resume" && s.action.afterMinutes !== undefined
-        ? [s.action.afterMinutes]
-        : []
+    // Every move of the clock is to a set time while the app is away.
+    expect(walk.steps.some((st) => st.action.kind === "jump")).toBe(false)
+    const arrivals = walk.steps.flatMap((st, i) =>
+      st.action.kind === "resume" ? [{ st, at: times[i] ?? "" }] : []
     )
-    // From 06:30 to past 23:00, never back.
-    expect(jumps.reduce((a, b) => a + b, 0)).toBeGreaterThan(16 * 60)
+    expect(
+      arrivals.every(
+        ({ st }) => st.action.kind === "resume" && st.action.at !== undefined
+      )
+    ).toBe(true)
+    // Each later than the last, on the sample's day, to past 23:00.
+    arrivals.forEach(({ at }, i) => {
+      expect(at.slice(0, 10)).toBe(sample.start.slice(0, 10))
+      expect(Date.parse(at)).toBeGreaterThan(
+        Date.parse(arrivals[i - 1]?.at ?? sample.start)
+      )
+    })
+    expect(hhmm(arrivals.at(-1)?.at ?? "")).toBe("23:10")
+    // Each arrival's label names the time it sets.
+    for (const { st, at } of arrivals)
+      expect(st.label.startsWith(`${hhmm(at)},`), st.label).toBe(true)
   })
 
-  it("says the car and the home network are mocked on every step that rests on them", () => {
-    const network = walk.steps.filter((s) => s.action.kind === "network")
-    expect(network.map((s) => s.action)).toEqual([
-      { kind: "network", at: "away" },
-      { kind: "network", at: "home" },
-    ])
-    const away = walk.steps.findIndex(
-      (s) => s.action.kind === "network" && s.action.at === "away"
-    )
-    const back = walk.steps.findIndex(
-      (s) => s.action.kind === "network" && s.action.at === "home"
-    )
-    walk.steps.forEach((s, i) => {
-      const said = s.mocked ?? []
-      expect(
-        said.some((m) => m.startsWith("home network")),
-        s.label
-      ).toBe(i >= away && i < back)
+  it("says the car is mocked on every step in a car stretch and on the arrival that reads one ended, and the home network from leaving to coming home", () => {
+    const inCar = (at: string): boolean =>
+      sample.car.some(
+        (c) =>
+          Date.parse(c.from) <= Date.parse(at) &&
+          Date.parse(at) < Date.parse(c.until)
+      )
+    let away = false
+    let lastArrival = sample.start
+    let endedRead = false
+    walk.steps.forEach((st, i) => {
+      const at = times[i] ?? ""
+      if (st.action.kind === "network" && st.action.at === "away") away = true
+      if (st.action.kind === "resume") {
+        endedRead = sample.car.some(
+          (c) =>
+            Date.parse(c.until) > Date.parse(lastArrival) &&
+            Date.parse(c.until) <= Date.parse(at)
+        )
+        lastArrival = at
+      } else if (!st.label.includes("gap deck")) endedRead = false
+      const said = st.mocked ?? []
+      expect(said.includes(MOCKED.car), st.label).toBe(inCar(at) || endedRead)
+      expect(said.includes(MOCKED.home), st.label).toBe(away)
+      if (st.action.kind === "network" && st.action.at === "home") away = false
     })
-    for (const s of walk.steps.filter((x) => x.label.includes("in the car")))
-      expect(
-        s.mocked?.some((m) => m.startsWith("car")),
-        s.label
-      ).toBe(true)
   })
 
   it("looks only for words Clock's screens say", () => {
@@ -526,7 +554,7 @@ describe("Clock's whole day (C2428)", () => {
       expect(literals, text).toContain(text)
   })
 
-  it("has the words for every screen, its chapters in order", () => {
+  it("has the words for every screen, each saying what it rests on that is mocked, and each jump", () => {
     const made = {
       schema: "some-ui.walk/1" as const,
       app: "clock-day",
@@ -541,11 +569,20 @@ describe("Clock's whole day (C2428)", () => {
       lengthMs: walk.steps.length * 1000,
     }
     expect(walkthroughProblems(words, made)).toEqual([])
-    // Every jump says it is one, and every car step says the car is mocked.
     walk.steps.forEach((st, i) => {
       const caption = words.fill.captions[i] ?? ""
-      if (st.action.kind === "resume")
-        expect(caption, st.label).toMatch(/jumped\)$/)
+      const said = st.mocked ?? []
+      expect(caption.includes("mocked"), st.label).toBe(said.length > 0)
+      expect(caption.includes("car"), st.label).toBe(said.includes(MOCKED.car))
+      expect(caption.includes("home net"), st.label).toBe(
+        said.includes(MOCKED.home)
+      )
+      if (st.action.kind === "resume") {
+        // The time it lands on, as the caption writes it, and that it jumped.
+        const shown = hhmm(times[i] ?? "").replace(/^0/, "")
+        expect(caption, st.label).toContain(shown)
+        expect(caption, st.label).toContain("jumped")
+      }
     })
   })
 
