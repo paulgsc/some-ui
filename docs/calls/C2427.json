@@ -1,0 +1,20 @@
+{
+  "id": "C2427",
+  "made": "2026-12-16",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/video-motion/src/walk/car.ts",
+    "some-ui:packages/video-motion/src/walk/run.ts",
+    "some-ui:packages/video-motion/src/walk/clock-day.ts"
+  ],
+  "chose": "On the emulator, the car's Bluetooth is played to the page by a stand-in for the phone's CarLink plugin. It is an init script that wraps Capacitor's nativePromise and nativeCallback for the CarLink plugin alone, so it answers under the app's own lib/car-link/native.ts, and native.ts, lib/car-link and Clock's car sensing run unchanged. Every other plugin's call goes on to the phone. What it says is the walk sample's stretches by the device's wall clock: in the car, never driving or parked, which is all the real link can say. Each call it answers is logged to page storage (walk:car-mocked), and every step that rests on it says 'car (Bluetooth stand-in)' in evidence.json and in its caption. The real path cannot run there: CarLinkReceiver is disabled until a paired device is chosen in Settings, the emulator has no Bluetooth and no paired device, and an ACL_CONNECTED broadcast needs a BluetoothDevice parcelable that am broadcast cannot build.",
+  "options": [
+    "A stand-in at Capacitor's bridge, under native.ts, for CarLink only (chosen)",
+    "A root am broadcast of ACL_CONNECTED to CarLinkReceiver",
+    "Seed the car's stretches as kept records instead of sensing them",
+    "Leave the car out of the day"
+  ],
+  "gray": "How a walk mocks an external input decides how much of the app's real path the promo shows. The owner asked for a Bluetooth fixture that means in the car, and no earlier call names how.",
+  "undo": "Delete walk/car.ts, Walk.car and its init script in run.ts, and the car field and steps of the clock-day walk and its sample.",
+  "refs": ["#4003", "#3907"]
+}

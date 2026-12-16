@@ -26,17 +26,20 @@
  */
 
 import { clock } from "./clock"
+import {
+  GUESS,
+  LAST_REPORTED,
+  putOffDeck,
+  RECORDED,
+  SAVE_START,
+  TIMESHEET,
+  TIMESHEET_BUTTON,
+} from "./clock-screens"
 import type { Walk } from "./run"
 import { apkStage } from "./stage-apk"
 
 /** Clock's kept records (`CLOCK_RECORDS_KEY`, `apps/www/src/lib/clock/records.ts`). */
 const RECORDS = ["some-ui:clock-records"] as const
-
-const SAVE_START = 'section[aria-label="Save start time"]'
-const GUESS = 'section[aria-label="What are you doing?"]'
-const LAST_REPORTED = 'section[aria-label="Last reported"]'
-/** Timesheet's day, which only Timesheet shows. */
-const TIMESHEET = 'section[aria-label="The day, hour by hour"]'
 
 /**
  * How far the clock jumps: from about 9:31, two hours, well past My
@@ -75,7 +78,7 @@ function walk(sample: Parameters<typeof clock.walk>[0]): Walk {
       {
         label: "My projects started now",
         action: { kind: "tap", target: `${SAVE_START} button >> nth=0` },
-        until: 'section[aria-label="Recorded"]',
+        until: RECORDED,
         holdMs: 2500,
         reads: RECORDS,
       },
@@ -97,23 +100,14 @@ function walk(sample: Parameters<typeof clock.walk>[0]): Walk {
         holdMs: 2500,
         reads: RECORDS,
       },
-      {
-        // Clock's gap deck comes at its own moment (two minutes after Clock
-        // first opened), which the jump has passed: if it came, it is in the
-        // pictures above, and Later puts it away so the walk can go on. Its
-        // coming is a finding; evidence.json says whether it did.
-        label: "The gap deck, put off if it came",
-        action: {
-          kind: "tap",
-          target: 'button:has-text("Later")',
-          optional: true,
-        },
-        holdMs: 2000,
-        reads: RECORDS,
-      },
+      // Clock's gap deck comes at its own moment (two minutes after Clock
+      // first opened), which the jump has passed: if it came, it is in the
+      // pictures above, and Later puts it away so the walk can go on. Its
+      // coming is a finding; evidence.json says whether it did.
+      putOffDeck("The gap deck, put off if it came", { reads: RECORDS }),
       {
         label: "Timesheet after the jump",
-        action: { kind: "tap", target: 'button:has-text("Timesheet")' },
+        action: { kind: "tap", target: TIMESHEET_BUTTON },
         until: TIMESHEET,
         holdMs: 3000,
         reads: RECORDS,
@@ -168,7 +162,7 @@ function walk(sample: Parameters<typeof clock.walk>[0]): Walk {
       },
       {
         label: "Timesheet after the repair",
-        action: { kind: "tap", target: 'button:has-text("Timesheet")' },
+        action: { kind: "tap", target: TIMESHEET_BUTTON },
         until: TIMESHEET,
         holdMs: 3000,
         reads: RECORDS,

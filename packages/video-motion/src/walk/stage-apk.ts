@@ -43,6 +43,8 @@ export type ApkStageSpec = {
   readonly path: string
   /** The stand-in home, as the emulator reaches it. */
   readonly home: string
+  /** The stand-in home's controls, as the runner reaches them (`stub-home.mjs`'s `--control`). */
+  readonly control: string
 }
 
 /**
@@ -56,6 +58,7 @@ export function apkStage(path: string): ApkStageSpec {
     pkg: "dev.paulgsc.someui",
     path,
     home: "https://10.0.2.2:8787",
+    control: "http://127.0.0.1:8788",
   }
 }
 
@@ -295,6 +298,8 @@ const RESUME_MS = 15_000
 export type DevicePorts = {
   /** Runs `command` on the device; what it printed. */
   readonly shell: (command: string) => Promise<string>
+  /** Posts to the stand-in home's control `path` (`/away`, `/calm`); refused unless it answers. */
+  readonly control: (path: string) => Promise<void>
   /**
    * Waits until the page says it is seen (`document.visibilityState`);
    * refused past `ms`. Only for coming back: a page going away runs no
@@ -350,7 +355,8 @@ export function resumedIs(dump: string, pkg: string): boolean {
  * the kernel's wall clock and reads it back: the page's timers run on the
  * monotonic clock and never see it, only its wall clock. `resume` presses
  * Home, waits until the device no longer has the app resumed, so a Home
- * that did not take fails, then starts the app's plain icon
+ * that did not take fails, sets the clock to `awayTo` if given (time
+ * passing while the phone is put away; never back), then starts the app's plain icon
  * (`launcherCommand`), which on a running app resumes where it was
  * (MainActivity's onNewIntent), and waits for the page to be seen again on
  * the address it left: a return that lands elsewhere fails.
@@ -366,19 +372,32 @@ export function apkDevice(pkg: string, ports: DevicePorts): StageDevice {
     }
     return Number(said) * 1000
   }
-  return {
+  /** Sets the clock to `to`, forward only from `from` (read now when not given), and reads it back. */
+  const setClock = async (to: number, read?: number): Promise<void> => {
+    const from = read ?? (await wallClock())
+    if (!(to > from)) {
+      throw new Error(
+        `the device's clock would go back, from ${new Date(from).toISOString()} to ${new Date(to).toISOString()}`
+      )
+    }
+    await ports.shell(`date -u ${toyboxDate(to)}`)
+    const after = await wallClock()
+    if (!(Math.abs(after - to) <= JUMP_SLACK_MS)) {
+      throw new Error(
+        `the device's clock reads ${new Date(after).toISOString()}, not the ${new Date(to).toISOString()} it was set to`
+      )
+    }
+  }
+  const device: StageDevice = {
     wallClock,
+    // `/calm` also ends a /busy or /slow, which no walk sets.
+    network: (at): Promise<void> =>
+      ports.control(at === "away" ? "/away" : "/calm"),
     jump: async (minutes): Promise<void> => {
-      const to = (await wallClock()) + minutes * 60_000
-      await ports.shell(`date -u ${toyboxDate(to)}`)
-      const read = await wallClock()
-      if (!(Math.abs(read - to) <= JUMP_SLACK_MS)) {
-        throw new Error(
-          `the device's clock reads ${new Date(read).toISOString()}, not the ${new Date(to).toISOString()} it was set to`
-        )
-      }
+      const from = await wallClock()
+      await setClock(from + minutes * 60_000, from)
     },
-    resume: async (): Promise<void> => {
+    resume: async (awayTo): Promise<void> => {
       const leftAt = pathOf(await ports.where())
       await ports.shell("input keyevent KEYCODE_HOME")
       let left = false
@@ -394,6 +413,8 @@ export function apkDevice(pkg: string, ports: DevicePorts): StageDevice {
           `the app was still the resumed activity ${String(RESUME_MS / 1000)} s after Home`
         )
       }
+      // Time passes while the phone is put away, as it does for a person.
+      if (awayTo !== undefined) await setClock(awayTo)
       // `am start` says a refusal on its output and still exits 0; on a
       // running app its success reads "Warning: Activity not started, its
       // current task has been brought to the front", which is no refusal.
@@ -413,6 +434,7 @@ export function apkDevice(pkg: string, ports: DevicePorts): StageDevice {
       }
     },
   }
+  return device
 }
 
 /** The PNG's size, read from its header. */
@@ -534,6 +556,14 @@ export async function openApkStage(
         },
         sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
         where: () => Promise.resolve(page.url()),
+        control: async (path) => {
+          const said = await fetch(`${spec.control}${path}`, { method: "POST" })
+          if (!said.ok) {
+            throw new Error(
+              `the stand-in home's ${path} answered ${String(said.status)}`
+            )
+          }
+        },
       }),
       close: () => device.close(),
     }

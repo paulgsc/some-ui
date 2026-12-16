@@ -6,7 +6,7 @@
  * record a person reads to say what the app did, so nothing in it is
  * smoothed: the real waits are kept, and each jump is marked as one.
  *
- * Written only for a walk that jumps, resumes or reads (`wantsEvidence`), so
+ * Written only for a walk that jumps, resumes, moves the network, mocks or reads (`wantsEvidence`), so
  * the walks Snips Capture publishes leave what they always did.
  */
 
@@ -26,8 +26,14 @@ export type StepEvidence = {
   readonly page: { readonly now: string; readonly zone: string }
   /** Minutes the step moved the device's clock forward: a jump, never time that passed. */
   readonly jumpedMinutes?: number
+  /** The instant the step set the device's clock to while the app was away: a jump. */
+  readonly jumpedTo?: string
   /** The step sent the app to the background and brought it back. */
   readonly resumed?: true
+  /** The step turned the stand-in home's answers on or off. */
+  readonly network?: "home" | "away"
+  /** What the step's screen rests on that the walk made up. */
+  readonly mocked?: ReadonlyArray<string>
   /** The step's optional control was not on screen, so nothing was tapped. */
   readonly absent?: true
   /** The page storage the step read, by key; null for a key the page did not hold. */
@@ -47,6 +53,8 @@ export function wantsEvidence(steps: ReadonlyArray<Step>): boolean {
     (s) =>
       s.action.kind === "jump" ||
       s.action.kind === "resume" ||
+      s.action.kind === "network" ||
+      s.mocked !== undefined ||
       (s.reads?.length ?? 0) > 0
   )
 }

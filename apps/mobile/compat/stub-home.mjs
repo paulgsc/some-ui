@@ -28,6 +28,10 @@
 //     POST /busy?seconds=N answer 429 + Retry-After: N until /calm
 //     POST /slow?ms=N      hold every answer N ms until /calm, so a pull is
 //                          still under way when the next one starts
+//     POST /away           answer nothing: every request's connection is
+//                          dropped, as a phone off the home network finds
+//                          home's name unanswered, until /calm (a walk's
+//                          day away from home, C2428)
 //     POST /calm           answer normally again
 //
 // Sample data only: the routes file is fixed fixtures, and nothing here
@@ -75,6 +79,8 @@ const requests = []
 const everything = []
 let busySeconds = 0
 let slowMs = 0
+/** Off the home network: nothing is answered (POST /away). */
+let away = false
 /** The longest /slow may hold an answer. */
 const MAX_SLOW_MS = 30_000
 /** What home's limiter covers (file_host's versioned modules). */
@@ -88,6 +94,12 @@ const tls =
 const answerHome = (req, res) => {
   const path = new URL(req.url ?? "/", "http://stub").pathname
   const key = `${req.method} ${path}`
+  if (away) {
+    // Logged, never answered: an answer would say the phone is home.
+    everything.push({ at: Date.now(), key, status: "away" })
+    req.socket.destroy()
+    return
+  }
   // The wait as it stood when the request came, which its answer carries.
   const wait = busySeconds
   const busy = wait > 0 && path.startsWith(LIMITED)
@@ -159,10 +171,14 @@ const control = createServer((req, res) => {
     const ms = Number(url.searchParams.get("ms")) || 0
     slowMs = ms > MAX_SLOW_MS ? MAX_SLOW_MS : ms > 0 ? ms : 0
     reply({ slowMs })
+  } else if (req.method === "POST" && url.pathname === "/away") {
+    away = true
+    reply({ away })
   } else if (req.method === "POST" && url.pathname === "/calm") {
     busySeconds = 0
     slowMs = 0
-    reply({ busySeconds, slowMs })
+    away = false
+    reply({ busySeconds, slowMs, away })
   } else {
     res.writeHead(404)
     res.end()
