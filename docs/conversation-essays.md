@@ -26,7 +26,7 @@ Episode data stays on Drive, never in the repo (the Drive SOP's `podcast/` secti
 
 A conversation essay has three voices, each with one job. A turn that does another voice's
 job is what turns the essay into a monologue. In an evidence essay, the kind the rules below
-describe first, the agent answers the owner's question with what it measured:
+describe first, the agent answers the owner's question with what it measured.
 
 - **The owner (Mochi)** raises the issue, in their own words: the motivation, the doubt, the
   question. Their turns set up what the essay answers. They never carry the answer.
