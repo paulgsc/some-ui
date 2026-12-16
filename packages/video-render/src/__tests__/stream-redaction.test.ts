@@ -379,6 +379,13 @@ describe("webcamRefusal: a webcam box never switches change scoring off (LSR2)",
     expect(refusal({ x: 1000, y: 0, width: 921, height: 60 })).toBe(
       "the setup's webcam box lies outside the frame"
     )
+    for (const webcam of [
+      { x: -1, y: 840, width: 320, height: 240 },
+      { x: 0, y: -1, width: 320, height: 240 },
+    ])
+      expect(refusal(webcam)).toBe(
+        "the setup's webcam box lies outside the frame"
+      )
   })
   it("takes exactly a quarter of the frame, and refuses a pixel column more", () => {
     expect(refusal({ x: 0, y: 540, width: 960, height: 540 })).toBeNull()
