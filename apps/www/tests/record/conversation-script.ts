@@ -33,6 +33,7 @@ import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises"
 import { basename, dirname, join, resolve } from "node:path"
 import { parseArgs } from "node:util"
 import { assertNever } from "@some-ui/core-utils"
+import type { HostCharacter } from "@some-ui/styles/brand/host"
 import {
   aligned,
   backgroundOf,
@@ -43,6 +44,7 @@ import {
   CUTS,
   DEFAULT_CONDITIONING,
   framedBeats,
+  framedScene,
   heardTurnTakes,
   laidPodcast,
   parseBackgrounds,
@@ -62,7 +64,6 @@ import type {
   CastFraming,
   ConversationTurn,
   CutList,
-  FramedScene,
   MadeTurn,
   PodcastVersion,
   Shot,
@@ -657,41 +658,27 @@ const MOCHI_EMOTIONS: ReadonlySet<string> = new Set([
   "hesitation",
 ])
 
-/** Whether a line is a question. */
-const asked = (said: string): boolean => said.trim().endsWith("?")
+/** Who in the cast says each kind of turn: the sparrow is neither. */
+const CAST_OF = {
+  mo: "mochi",
+  tb: "tin-owlet",
+  sp: null,
+} as const satisfies Record<Turn["who"], HostCharacter | null>
 
-/** Whether a scene shows a card or a picture, which the cast yields to (HOST17). */
-const shows = (shot: Shot): boolean =>
-  shot.picture.kind !== "card" || shot.burnIns.length > 0
-
-/** One scene as `castFraming` reads it. */
-const framedScene = (shot: Shot, turn: Turn | undefined): FramedScene =>
-  shows(shot)
-    ? { kind: "shows" }
-    : {
-        kind: "talk",
-        speaker:
-          turn?.who === "mo"
-            ? "mochi"
-            : turn?.who === "tb"
-              ? "tin-owlet"
-              : null,
-        asks: turn !== undefined && turn.who !== "mo" && asked(turn.said),
-        durationMs: shot.durationMs,
-      }
+/** Whether an agent's line is a question (an owner's span shows no text to tell). */
+const asks = (turn: Turn): boolean =>
+  turn.who !== "mo" && turn.said.trim().endsWith("?")
 
 /**
  * The cast over one scene (#3683's sideline: Mochi left, Tin Bird right):
- * who speaks mouths its words, the other hears them, each framed as the
- * scene asks (`castFraming`, #3994) and each framing carrying its own words
- * (`framedBeats`): over a card or a picture both yield to corner bubbles
- * (C1485), so whoever speaks stays seen (the owner, 2026-12-10); in talk,
- * who speaks is closer than who listens.
+ * who speaks mouths its words, the other hears them, framed as `castFraming`
+ * chose (C2420), each framing carrying its own words (`framedBeats`).
  */
 function castOf(
   said: string,
   shot: Shot,
   turn: Turn,
+  asking: boolean,
   framing: CastFraming
 ): Array<BurnIn> {
   const voiceInMs = shot.voiceInMs
@@ -711,15 +698,14 @@ function castOf(
   }))
   const hears = words.map(({ startMs, endMs }) => ({ startMs, endMs }))
   const heard = hears.length > 0 ? { hears } : {}
-  const asks = turn.who !== "mo" && asked(turn.said)
   const mochi = owner
     ? { speaking: true, emotion: "neutral", words, cover: "tackling-dummy" }
-    : { speaking: false, emotion: asks ? "question" : "curious", ...heard }
+    : { speaking: false, emotion: asking ? "question" : "curious", ...heard }
   const tin = owner
     ? { speaking: false, emotion: "curious", ...heard }
     : turn.who === "sp"
       ? { speaking: false, emotion: "taciturn", ...heard }
-      : { speaking: true, emotion: asks ? "curious" : "neutral", words }
+      : { speaking: true, emotion: asking ? "curious" : "neutral", words }
   const seed = Number(shot.id.slice(1))
   return [
     { character: "mochi" as const, ...mochi },
@@ -845,23 +831,28 @@ async function video(
   await writeFile(join(root, "chapters.json"), `${JSON.stringify(chapters)}\n`)
   const turnOf = new Map(turns.map((t) => [id(t.n), t]))
   const list = cuts.value.cuts[cut]
+  const scenes = list.shots.map((shot) => {
+    const turn = turnOf.get(shot.id)
+    return { shot, turn, asking: turn !== undefined && asks(turn) }
+  })
   const framings = castFraming(
-    list.shots.map((shot) => framedScene(shot, turnOf.get(shot.id)))
+    scenes.map(({ shot, turn, asking }) =>
+      framedScene(shot, turn === undefined ? null : CAST_OF[turn.who], asking)
+    )
   )
   const cast: CutList = {
     ...list,
-    shots: list.shots.map((shot, i) => {
-      const turn = turnOf.get(shot.id)
-      return turn === undefined
+    shots: scenes.map(({ shot, turn, asking }, i) =>
+      turn === undefined
         ? shot
         : {
             ...shot,
             burnIns: [
               ...shot.burnIns,
-              ...castOf(root, shot, turn, framings[i]),
+              ...castOf(root, shot, turn, asking, framings[i]),
             ],
           }
-    }),
+    ),
   }
   await renderConversationCuts({
     root,

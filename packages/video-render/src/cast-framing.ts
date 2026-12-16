@@ -1,33 +1,13 @@
 /**
- * How the cast is framed in each scene of a conversation essay (#3994): its
- * shot (close-up, medium or long) and its place, by what the scene asks for.
- * The rig draws every member of the closed unions (HOST1, HOST5); this module
- * is what chooses among them, so the cast punches in, pulls back and yields
- * rather than holding one corner shot for a whole essay.
+ * How the cast is framed in each scene of a conversation essay (#3994): the
+ * shot and place of each character, chosen per scene from the rig's closed
+ * unions (HOST1, HOST5). The rules are C2420's, and
+ * `docs/conversation-essays.md` ("What is on screen") says them in words.
  *
- * A scene is one of a closed family (`FramedScene`):
- *
- * - **shows**: a card or a picture takes the frame, and the cast yields to it
- *   (HOST17, #3569): both in long shot in their corners, in bubbles (C1548);
- * - **talk**: the cast is the picture. Who speaks is larger than who
- *   listens. The first talk scene of the essay, and the first after a shown
- *   one, opens wide (a long shot) and steps in to a medium on a long turn; a
- *   question holds at a medium, so the listener's reaction stays in view;
- *   any other line starts at a medium and punches in to a close-up once it
- *   has run `punchInMs`. The listener stays wide, and steps aside (fades
- *   out) only while the speaker holds that close-up, which centers over the
- *   area the two share in the cards layout (C1547). A line neither cast
- *   member says (the agent's sparrow's) holds both wide.
- *
- * `framedBeats` lays one character's beat over its framings, each step
- * carrying only the words said and heard in its own window (HN1's split).
- *
- * It is pure: the same scenes give the same framing. Its promise is HFR1:
- * every scene's framing is a function of its kind, an essay of talk and
- * shown scenes uses every shot in `SHOTS`, and a beat laid over its
- * framings puts each word in one window, a window with none of its own
- * borrowing its nearest (`__tests__/cast-framing.test.ts`). That
- * a recorder lays its cast through these two is review's.
+ * Promise HFR1 (`__tests__/cast-framing.test.ts`): a scene's framing is a
+ * function of its kind; an essay of talk and shown scenes uses every shot in
+ * `SHOTS`; and `framedBeats` puts each word in one framing's window, a
+ * window with none of its own repeating its nearest.
  */
 
 import { assertNever } from "@some-ui/core-utils"
@@ -37,6 +17,9 @@ import type {
   Placement,
   Shot,
 } from "@some-ui/styles/brand/host"
+
+import { CUT_LAYOUTS } from "./conversation-cut"
+import type { Shot as CutShot } from "./cut-list"
 
 /** One scene, as far as its framing is concerned. */
 export type FramedScene =
@@ -48,6 +31,8 @@ export type FramedScene =
       /** Whether the line is a question. */
       readonly asks: boolean
       readonly durationMs: number
+      /** Whether the two are drawn in one area (the cards layout), where a close-up covers the other. */
+      readonly shared: boolean
     }
 
 /** One character's framing from `atMs` into the scene, until the next. */
@@ -114,7 +99,7 @@ function framingOf(scene: FramedScene, opening: Opening): CastFraming {
       return each((who) => [{ ...at(who, 0, "long"), frame: "circle" }])
     }
     case "talk": {
-      const { speaker, asks, durationMs } = scene
+      const { speaker, asks, durationMs, shared } = scene
       if (speaker === null) return each((who) => [at(who, 0, "long")])
       const [first, closer]: readonly [Shot, Shot | null] =
         opening === "wide"
@@ -123,12 +108,10 @@ function framingOf(scene: FramedScene, opening: Opening): CastFraming {
             ? ["medium", null]
             : ["medium", "close-up"]
       const spoken = speakerFraming(speaker, first, closer, durationMs)
-      // The listener stays wide, and steps aside while the speaker holds a
-      // close-up, which takes the area they share in the cards layout.
       const heard = (who: HostCharacter): ReadonlyArray<Framing> =>
         spoken.map((s) => ({
           ...at(who, s.atMs, "long"),
-          ...(s.shot === "close-up" ? { opacity: 0 as const } : {}),
+          ...(shared && s.shot === "close-up" ? { opacity: 0 as const } : {}),
         }))
       return each((who) => (who === speaker ? spoken : heard(who)))
     }
@@ -136,6 +119,28 @@ function framingOf(scene: FramedScene, opening: Opening): CastFraming {
       return assertNever(scene)
     }
   }
+}
+
+/**
+ * A cut list's scene as `castFraming` reads it: a card or a picture shows;
+ * anything else is talk, by `speaker` (null for a voice neither cast member
+ * is) and whether it `asks`, sharing one area unless its layout is the
+ * sideline's (`CUT_LAYOUTS`), where each character has its own.
+ */
+export function framedScene(
+  shot: CutShot,
+  speaker: HostCharacter | null,
+  asks: boolean
+): FramedScene {
+  return shot.picture.kind !== "card" || shot.burnIns.length > 0
+    ? { kind: "shows" }
+    : {
+        kind: "talk",
+        speaker,
+        asks,
+        durationMs: shot.durationMs,
+        shared: shot.layout !== CUT_LAYOUTS.landscape.talk,
+      }
 }
 
 /**
