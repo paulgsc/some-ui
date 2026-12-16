@@ -75,7 +75,7 @@ describe("castFraming: the cast's shot follows the scene (HFR1, #3994)", () => {
       for (const asks of [false, true])
         for (const durationMs of [SHORT, LONG])
           for (const shared of [true, false])
-            it(`talk by ${String(speaker)}, ${asks ? "asking" : "telling"}, ${String(durationMs)} ms, ${opening}`, () => {
+            it(`talk by ${String(speaker)}, ${asks ? "asking" : "telling"}, ${String(durationMs)} ms, ${opening}, ${shared ? "shared" : "own stages"}`, () => {
               const scene = talk(speaker, durationMs, asks, shared)
               const f = castFraming([...before, scene]).at(-1)
               if (f === undefined) throw new Error("no framing")
@@ -193,5 +193,15 @@ describe("framedScene: a cut list's scene as castFraming reads it", () => {
     expect(
       framedScene({ ...shot, layout: "sideline-talk" }, null, false)
     ).toEqual(talk(null, 9000, false, false))
+    expect(framedScene(shot, "tin-owlet", false)).toEqual(
+      talk("tin-owlet", 9000, false, false)
+    )
+    expect(
+      framedScene(
+        { ...shot, picture: { kind: "still", source: "a.png" } },
+        "mochi",
+        false
+      ).kind
+    ).toBe("shows")
   })
 })
