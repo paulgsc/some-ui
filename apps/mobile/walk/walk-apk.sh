@@ -75,11 +75,18 @@ walk() {
     return 1
   fi
   local ok=yes
-  # A walk whose row names its own start has the clock there before its app
-  # is installed (WALK13): set back hours under a running WebView, its
-  # frames stall and its page reads 0 px wide (run 49729695656, clock-day
-  # from 06:30 after pairing at 09:30), so only the seconds pairing takes
-  # are ever set back below, as every other walk's are.
+  # WALK13 (#4016): a walk whose row names its own start has the clock set
+  # there before its app is installed, so the set after pairing moves it
+  # back only the seconds the install and pairing took.
+  # - Claim: under a running app, walk() never sets the clock of a walk
+  #   with its own start back more than its install and pairing took.
+  # - Family: rows naming a start, at any distance before the time the walk
+  #   runs. A row with no start is set to FROZEN_AT after pairing, back by
+  #   whatever ran since the last set (minutes after the snips), as before.
+  # - Proof: walk.test.ts's WALK13 test holds the order of the two sets
+  #   around the install; the stall itself is read from run 49729695656's
+  #   logcat (clock-day set from 09:31 to 06:30 under a running WebView:
+  #   frames 6.8 s apart, the page 0 px wide), not from a test.
   if [ -n "$start" ] && ! adb shell date "$start" > /dev/null; then
     echo "::error title=Walks::the device's clock could not be set for $app before its install"
     kill "$stub_pid" 2>/dev/null || true
