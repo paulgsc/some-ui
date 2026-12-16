@@ -91,7 +91,11 @@ export function retryRefused(id: string): void {
   phoneMyData().refreshShown()
 }
 
-async function readPhone(): Promise<PhoneRead> {
+/**
+ * This phone's recordings, each with its size and where it is kept: My
+ * data's read, which What fills this phone (`lib/phone-room`) reads too.
+ */
+export async function readPhone(): Promise<PhoneRead> {
   const { notes, unread } = await recordingsOnPhone().catch(
     (error: unknown) => {
       reportFailure({
@@ -167,6 +171,12 @@ export async function deletableStudioTakes(): Promise<ReadonlySet<string>> {
       .map((note) => note.id)
   )
 }
+
+/**
+ * Calls `listener` once the pairing record has been read (#3152): My data's
+ * wait, for a page that reads `readPhone` too (`lib/phone-room`).
+ */
+export const placesKnown = whenPlacesKnown
 
 let myData: MyData | null = null
 

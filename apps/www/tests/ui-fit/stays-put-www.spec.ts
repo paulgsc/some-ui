@@ -37,7 +37,7 @@ const STORAGE: ReadonlyArray<Tap> = [
   happens("refuse", "a save is refused again, nothing to offer"),
   // ROOM_PAGE_WORDS.phoneStorage.label (@some-ui/shared, which this
   // Node-side spec can't load whole).
-  button("Open My data", "taps its key, and it goes"),
+  button("Open what fills this phone", "taps its key, and it goes"),
   happens("refuseOffering", "a save is refused, a session offered"),
   button("Not now", "taps Not now"),
   happens("refuseOffering", "a save is refused again"),
