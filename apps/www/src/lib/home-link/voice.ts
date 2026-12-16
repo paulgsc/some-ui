@@ -239,9 +239,11 @@ export function outboxView(
   unread: Unread,
   bites: ReadonlyArray<StoredBite>,
   home: VoiceHomeState,
+  gone: ReadonlySet<string>,
   sending: boolean | null
 ): OutboxView {
-  const done = doneWaiting(home)
+  // What the bites' limit counts as waiting is what waits here (GWR1).
+  const done = doneWaitingOf(home, gone)
   const homeHolds = new Set(home.held)
   const since = bites.flatMap(({ homeSince }) =>
     homeSince === undefined ? [] : [homeSince]
@@ -255,9 +257,11 @@ export function outboxView(
     waiting: bites.filter(
       ({ id, homeSince }) => homeSince === undefined && !done.has(id)
     ).length,
-    // One tried again waits again.
-    refused: bites.filter(({ id }) => done.has(id) && !homeHolds.has(id))
-      .length,
+    // One tried again waits again; one whose recording is gone was never
+    // home's to refuse.
+    refused: bites.filter(
+      ({ id }) => done.has(id) && !homeHolds.has(id) && !gone.has(id)
+    ).length,
     sending,
     onHome:
       since.length === 0
@@ -295,6 +299,7 @@ export const gameOutbox: OutboxPort = {
       bites.unread(),
       bites.getSnapshot(),
       phoneVoiceHome().getSnapshot(),
+      copyPasses.getSnapshot().gone,
       sendsHome(pairing())
     )
     // The same view while nothing changed, as `useSyncExternalStore` asks.
@@ -306,6 +311,7 @@ export const gameOutbox: OutboxPort = {
       phoneGameBites().subscribe(listener),
       phoneVoiceHome().subscribe(listener),
       homeLink().subscribe(listener),
+      copyPasses.subscribe(listener),
     ]
     return (): void => {
       for (const stop of stops) stop()

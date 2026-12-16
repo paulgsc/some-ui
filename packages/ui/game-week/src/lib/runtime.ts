@@ -44,8 +44,9 @@ export type GameWeekPorts = {
   startRecording: StartRecording
   store: BiteStore
   /**
-   * The bites that won't go home as they are (GWR1). Required, so no screen
-   * counts refused bites against the limit for want of it.
+   * The bites that wait for home no more (GWR1): home holds them, refused
+   * them, or their recording is gone. Required, so no screen counts them
+   * against the limit for want of it.
    */
   doneWaiting: DoneWaitingPort
   feed: FeedPort

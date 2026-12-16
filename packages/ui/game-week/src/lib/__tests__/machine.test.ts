@@ -98,15 +98,19 @@ describe("a tap", () => {
     expect(phaseOf(step(freed, { type: "say", said: THIRD }).state)).toBe(
       "opening"
     )
-    // A bite home won't take as it is doesn't count, since waiting never
-    // sends it.
-    const unstuck = step(refused.state, {
+    // A bite that waits for home no more doesn't count.
+    const doneNow = step(refused.state, {
       type: "doneWaiting",
       ids: new Set(["c"]),
     }).state
-    expect(unstuck.notice).toBe("")
-    expect(phaseOf(step(unstuck, { type: "say", said: THIRD }).state)).toBe(
+    expect(doneNow.notice).toBe("")
+    expect(phaseOf(step(doneNow, { type: "say", said: THIRD }).state)).toBe(
       "opening"
+    )
+    // The limit is the state's, not the constant's, and its words follow it.
+    const owners = { ...stored([bite("a", 60_000)]), waitingMaxMs: 60_000 }
+    expect(step(owners, { type: "say", said: THIRD }).state.notice).toBe(
+      atLimitLine(60_000)
     )
   })
 

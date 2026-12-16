@@ -43,7 +43,7 @@ export function phoneGameBites(): GameBites {
 
 /**
  * The recorder's ports this phone provides; home's feed, the choices and
- * which bites home won't take (the home link's `gameDoneWaiting`) are the page's.
+ * which bites wait for home no more (the home link's `gameDoneWaiting`) are the page's.
  */
 export function phoneBitePorts(): Omit<
   GameWeekPorts,

@@ -126,7 +126,7 @@ afterEach(() => {
 })
 
 describe("createGameWeek", () => {
-  it("GWR1: hears which bites won't go home while attached, and not after", () => {
+  it("GWR1: hears which bites wait for home no more while attached, and not after", () => {
     const listeners = new Set<() => void>()
     let ids: ReadonlySet<string> = new Set(["a"])
     const doneWaiting: DoneWaitingPort = {
