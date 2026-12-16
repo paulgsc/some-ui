@@ -66,9 +66,9 @@ export const PHONE_ROOM = {
     `${String(count)} home has too: ${size}`,
   onlyHere: (count: number, size: string): string =>
     `${String(count)} only on this phone: ${size}`,
-  /** Ones home wouldn't take: their own page says why, and what can be done. */
+  /** Ones home wouldn't take: their own page lists them, and tries again where it can. */
   notTaken: (count: number, size: string): string =>
-    `${String(count)} home wouldn't take: ${size}. Their page says why, and what can be done.`,
+    `${String(count)} home wouldn't take: ${size}. Their page lists them, with Try again where it can help.`,
   notKnown: (count: number, size: string): string =>
     `${String(count)} not placed yet, while this phone reads where they are: ${size}`,
   /** A kind's own page in My data, where each can be played or deleted. */
