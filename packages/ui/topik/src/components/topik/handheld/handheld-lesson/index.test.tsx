@@ -1,6 +1,7 @@
 import type { JSX } from "react"
 import type { EngagementEvent } from "@some-ui/engagement"
 import { setEngagementSink } from "@some-ui/engagement"
+import { elsewhere } from "@some-ui/shared"
 import type { Speaker } from "@some-ui/speech"
 import { memoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
@@ -27,7 +28,10 @@ import {
 import type { PortionOrderStore } from "@topik/lib/topik/adapter/portion-order"
 import { createPortionOrderStore } from "@topik/lib/topik/adapter/portion-order"
 import type { ReadAloudStore } from "@topik/lib/topik/adapter/read-aloud-store"
-import { createReadAloudStore } from "@topik/lib/topik/adapter/read-aloud-store"
+import {
+  createReadAloudStore,
+  wordSetsHeldByHome,
+} from "@topik/lib/topik/adapter/read-aloud-store"
 import type {
   OpenedStore,
   RoutineFeed,
@@ -601,7 +605,7 @@ describe("HandheldLesson", () => {
     ])
   })
 
-  it("brings no archived set of a scene back past the limit, and says so", async () => {
+  it("adds nothing past the limit while home has a copy of none of the oldest, and says so", async () => {
     const store = createReadAloudStore(memoryStorage())
     const decks = [
       routineDeck("plans-2", "Plans"),
@@ -632,11 +636,83 @@ describe("HandheldLesson", () => {
     )
     expect(
       await screen.findByText(
-        "This phone keeps 50 word sets in use and has 49, so this scene's sets weren't brought back. Archiving some makes room."
+        "This phone keeps 50 word sets, and home doesn't have the latest copy yet of enough of the ones you aren't opening now to let some go, so nothing was added. Once home has the latest copies of more of them, adding sets lets the oldest of those leave to make room."
       )
     ).toBeTruthy()
+    // Its key: where home gets the copies (KEY1).
+    expect(screen.getByText(elsewhere("sendHome"))).toBeTruthy()
     expect(document.querySelector('[data-slot="read-aloud-level"]')).toBeNull()
     expect(store.sets()).toEqual(before)
+  })
+
+  it("says a set you'd archived left, not that it made room, when home holds it", async () => {
+    const store = createReadAloudStore(memoryStorage())
+    store.saveSets([
+      { deck: STARTER_SET, addedAt: "a", openedAt: "a", archivedAt: "b" },
+    ])
+    wordSetsHeldByHome(() => (): boolean => true)
+    try {
+      renderLesson({
+        speaker: voice(() => Promise.resolve({ kind: "heard" })),
+        readAloudStore: store,
+      })
+      await pickFile(NEW_WORDS, () =>
+        Promise.resolve(JSON.stringify({ schemaVersion: 1, ...LEVEL_ONE_SET }))
+      )
+      const said = await screen.findByText(
+        /which you'd archived, left this phone\./
+      )
+      expect(said.textContent).not.toContain("To make room")
+      expect(store.sets().map((set) => set.deck.id)).toEqual([LEVEL_ONE_SET.id])
+    } finally {
+      wordSetsHeldByHome(() => (): boolean => false)
+    }
+  })
+
+  it("lets the oldest set home has a copy of leave to make room, and keeps every pace (C2415)", async () => {
+    const store = createReadAloudStore(memoryStorage())
+    store.saveSets(
+      Array.from({ length: 50 }, (_, index) => ({
+        deck: {
+          ...STARTER_SET,
+          id: `filler-${index}`,
+          title: `Filler ${index}`,
+        },
+        addedAt: new Date(Date.UTC(2026, 0, 1, 0, index)).toISOString(),
+        openedAt: "a",
+        archivedAt: null,
+      }))
+    )
+    for (const word of STARTER_SET.words) {
+      store.savePace(word.id, { factor: 1, seen: 3 })
+    }
+    const paces = store.paces()
+    // filler-0 is the oldest, and home has no copy of it.
+    wordSetsHeldByHome(
+      () =>
+        (entry): boolean =>
+          entry.key !== "filler-0"
+    )
+    try {
+      renderLesson({
+        speaker: voice(() => Promise.resolve({ kind: "heard" })),
+        readAloudStore: store,
+      })
+      await pickFile(NEW_WORDS, () =>
+        Promise.resolve(JSON.stringify({ schemaVersion: 1, ...LEVEL_ONE_SET }))
+      )
+      expect(
+        await screen.findByText(/To make room, "Filler 1" left this phone\./)
+      ).toBeTruthy()
+      const ids = store.sets().map((set) => set.deck.id)
+      expect(ids).toHaveLength(50)
+      expect(ids).toContain("filler-0")
+      expect(ids).not.toContain("filler-1")
+      expect(ids).toContain(LEVEL_ONE_SET.id)
+      expect(store.paces()).toEqual(paces)
+    } finally {
+      wordSetsHeldByHome(() => (): boolean => false)
+    }
   })
 
   it("opens a scene on its grammar lens set from the lens's own button", async () => {
@@ -776,8 +852,9 @@ describe("HandheldLesson", () => {
     expect(
       document.querySelector('[data-slot="routine-note"]')?.textContent
     ).toBe(
-      "This phone keeps 50 word sets in use and has 49, so these 2 weren't added. Archiving some makes room."
+      "This phone keeps 50 word sets, and home doesn't have the latest copy yet of enough of the ones you aren't opening now to let some go, so nothing was added. Once home has the latest copies of more of them, adding sets lets the oldest of those leave to make room."
     )
+    expect(screen.getByText(elsewhere("sendHome"))).toBeTruthy()
     expect(store.sets()).toHaveLength(49)
   })
 
@@ -1021,6 +1098,34 @@ describe("HandheldLesson", () => {
     expect(document.querySelector('[data-slot="lens-card"]')).not.toBeNull()
   })
 
+  it("says no pace went when a set picked again drops a word never read", async () => {
+    const store = createReadAloudStore(memoryStorage())
+    const unread = STARTER_SET.words[0]?.id ?? ""
+    renderLesson({
+      speaker: voice(() => Promise.resolve({ kind: "heard" })),
+      readAloudStore: store,
+    })
+    const pick = (deck: object): Promise<void> =>
+      pickFile(NEW_WORDS, () =>
+        Promise.resolve(JSON.stringify({ schemaVersion: 1, ...deck }))
+      )
+    await pick(STARTER_SET)
+    await screen.findByText(/^Added /)
+    await pick({
+      ...STARTER_SET,
+      words: STARTER_SET.words.filter(({ id }) => id !== unread),
+      lines: STARTER_SET.lines.filter((line) =>
+        line.words.every(({ wordId }) => wordId !== unread)
+      ),
+    })
+    await vi.waitFor(() =>
+      expect(store.sets()[0]?.deck.words.some(({ id }) => id === unread)).toBe(
+        false
+      )
+    )
+    expect(screen.queryByText(/pace is gone/)).toBeNull()
+  })
+
   it("keeps the paces of words no set names yet, and lets go only what a set picked again drops", async () => {
     const store = createReadAloudStore(memoryStorage())
     // One starter word, and one level-one word the starter set does not name.
@@ -1061,6 +1166,11 @@ describe("HandheldLesson", () => {
     await vi.waitFor(() =>
       expect(Object.keys(store.paces())).toEqual([levelOneWord])
     )
+    expect(
+      await screen.findByText(
+        /The set you picked again dropped or changed one word you'd read, so its pace is gone\./
+      )
+    ).toBeTruthy()
   })
 
   it("offers only the levels the list holds, shows one alone, and holds it", async () => {

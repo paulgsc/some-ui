@@ -653,47 +653,36 @@ export const CALL_DELETING = {
 
 /**
  * My data's Korean word sets page (MD7, #2496): each read-aloud word set
- * kept on this phone, from a routine scene or a picked file, and Archive or
- * Bring back. An
- * archived set is kept whole; only the owner archives one (C232).
+ * kept on this phone, from a routine scene or a picked file. A set is a
+ * cache, first in, first out at the cap (C2415, which moves C232): the
+ * oldest home has a copy of leaves when a new one comes in (C2416), and the
+ * owner's counts and the pace of its words stay.
  */
 export const WORD_SETS = {
   /** The overview's way in. */
   row: "Korean word sets",
-  rowLine: "Archive the sets you're done reading aloud",
+  rowLine: "The sets for reading aloud, newest first",
   title: "Korean word sets",
-  lead: "Each word set on this phone for reading aloud, from the routine's scenes or a file you picked. Archiving one takes it out of Read aloud and Ready for you and frees its place. It stays on this phone, and so do your counts on its sentences and each word's pace. Bring it back any time.",
+  lead: (limit: number): string =>
+    `Each word set on this phone for reading aloud, from the routine's scenes or a file you picked. This phone keeps ${String(limit)}. When a new one comes in past that, the oldest one home has the latest copy of leaves this phone. Home has a copy of it, and your counts on its sentences and the pace of its words stay on this phone.`,
   /** What a drag down reads again. */
   pullWhat: "this phone's word sets",
   reading: "Reading this phone's word sets…",
   unread:
     "This phone's word sets couldn't be read just now. Drag down to try again.",
   none: "No word sets on this phone yet. Opening a scene from the routine, or picking a word set file, adds one.",
-  inUse: (n: number, limit: number): string =>
-    `In use · ${String(n)} of ${String(limit)}`,
-  noneInUse: "None in use. Bring one back to read it aloud again.",
-  archivedTitle: "Archived",
+  kept: (n: number, limit: number): string =>
+    `On this phone · ${String(n)} of ${String(limit)}`,
   added: (at: string): string => `Added ${onDay(at)}`,
   opened: (at: string | null): string =>
     at === null ? "Not opened yet" : `First opened ${onDay(at)}`,
-  archivedOn: (at: string): string => `Archived ${onDay(at)}`,
   sentences: (n: number): string => counted(n, "sentence"),
-  /** The hint on a set first opened 30 or more days ago; the phone keeps only the first open. */
-  longAgo:
-    "First opened a month or more ago. Archive it if you're done with it.",
-  archive: "Archive",
-  archiveName: (title: string): string => `Archive ${title}`,
-  bringBack: "Bring back",
-  bringBackName: (title: string): string => `Bring back ${title}`,
-  /** Under "Archived" when every place in use is taken. */
-  full: (limit: number): string =>
-    `All ${String(limit)} places are in use. Archive a set to bring one back.`,
-  said: {
-    archived: (title: string): string =>
-      `Archived "${title}". It's kept on this phone, out of Read aloud.`,
-    broughtBack: (title: string): string => `"${title}" is back in Read aloud.`,
-    notKept: "This phone couldn't keep that just now, so nothing changed.",
-    noRoom: (limit: number): string =>
-      `All ${String(limit)} places are in use, so it stays archived. Archive another set first.`,
-  },
+  /** A set an older build archived: out of Read aloud until its scene opens it. */
+  setAside:
+    "Set aside, out of Read aloud. It leaves this phone the next time a set is added, once home has its latest copy.",
+  /**
+   * A set home doesn't hold as it is now: never sent, or opened since it
+   * was. It stays until home has it as it is.
+   */
+  notHome: "Home doesn't have its latest copy yet, so it stays on this phone.",
 } as const

@@ -6,7 +6,7 @@
  */
 
 import type { KeyedStorage } from "@some-ui/core-utils"
-import { localStorageOrNull } from "@some-ui/core-utils"
+import { localStorageOrNull, CONTENT_CACHES } from "@some-ui/core-utils"
 import {
   createLastDramaStore,
   LAST_DRAMA_TTL_MS,
@@ -16,20 +16,16 @@ import {
   lensRecordKept,
 } from "@topik/lib/topik/adapter/lens-record-store"
 import { createReadAloudStore } from "@topik/lib/topik/adapter/read-aloud-store"
-import {
-  ADDED_SET_LIMIT,
-  setsInUse,
-} from "@topik/lib/topik/read-aloud/added-sets"
 import { RECORD_DAYS } from "@topik/lib/topik/read-aloud/records"
 
 type Bounded = { readonly kept: number; readonly limit: number }
 
 export type TopikKeptCounts = {
   /**
-   * Word sets in use, against the most kept in use: one past it is refused.
-   * `archived` counts those archived, kept and out of the count (MD7).
+   * Word sets kept, against the most kept: past it the oldest home holds
+   * leaves to make room (C2415).
    */
-  readonly wordSets: Bounded & { readonly archived: number }
+  readonly wordSets: Bounded
   /** Days of the practice record kept day by day; the totals keep every day. */
   readonly practiceDays: Bounded
   /**
@@ -52,14 +48,11 @@ export function topikKeptCounts(
   now: () => number = Date.now
 ): TopikKeptCounts {
   const readAloud = createReadAloudStore(storage)
-  const sets = readAloud.sets()
-  const inUse = setsInUse(sets).length
   const last = createLastDramaStore(storage, now).get()
   return {
     wordSets: {
-      kept: inUse,
-      limit: ADDED_SET_LIMIT,
-      archived: sets.length - inUse,
+      kept: readAloud.sets().length,
+      limit: CONTENT_CACHES.wordSets.cap,
     },
     practiceDays: {
       kept: readAloud.record().days.length,

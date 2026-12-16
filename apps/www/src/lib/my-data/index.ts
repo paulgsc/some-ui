@@ -61,7 +61,6 @@ export type { Deleting } from "./deleting-runtime"
 export type { Receipts, ReceiptsState } from "./receipts"
 export type { MyData } from "./runtime"
 export type { MyDataState } from "./state"
-export type { WordSetsSaid } from "./word-sets"
 export type { WordSetsPage } from "./word-sets-runtime"
 
 async function askHome(
@@ -260,7 +259,6 @@ let wordSets: WordSetsPage | null = null
 export function phoneWordSetsPage(): WordSetsPage {
   wordSets ??= createWordSetsPage({
     open: async () => (await import("@some-ui/topik")).phoneWordSets(),
-    now: () => new Date(),
     failed: (error) => {
       reportFailure({
         port: "my data: this phone's word sets",
