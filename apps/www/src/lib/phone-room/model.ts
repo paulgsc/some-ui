@@ -32,13 +32,16 @@ type PartName = "homeToo" | "onlyHere" | "notKnown"
 
 /**
  * Where each place puts a copy: home has it too; only on this phone (here,
- * or on its way home); or not placed yet, while the pairing record is read.
+ * on its way home, or one home wouldn't take); or not placed yet, while the
+ * pairing record is read.
  * Exhaustive, so a new place is placed here before it compiles.
  */
 const PART_OF: Readonly<Record<TakePlace, PartName>> = {
   home: "homeToo",
   phone: "onlyHere",
   going: "onlyHere",
+  // Home wouldn't take it (#3975): only here, until it is tried again.
+  refused: "onlyHere",
   unknown: "notKnown",
 }
 
