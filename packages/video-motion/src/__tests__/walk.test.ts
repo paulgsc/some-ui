@@ -4,6 +4,10 @@ import { CAR_MOCKED_KEY, carScript, EDGE_LOOK_MS } from "@video-motion/walk/car"
 import { clock } from "@video-motion/walk/clock"
 import { clockDay, faceTime, MOCKED } from "@video-motion/walk/clock-day"
 import { clockJump } from "@video-motion/walk/clock-jump"
+import {
+  NOTICE_CLOSE,
+  TIMESHEET_BUTTON,
+} from "@video-motion/walk/clock-screens"
 import { wantsEvidence } from "@video-motion/walk/evidence"
 import * as dashboards from "@video-motion/walk/home-dashboards"
 import {
@@ -231,8 +235,9 @@ describe("Clock's time-jump probe (C2425, C2426)", () => {
       (s) => s.action.kind === "tap" && s.action.optional === true
     )
     expect(deck?.label).toBe("The gap deck, put off if it came")
+    // Then the Saved notice over Timesheet, closed (WALK16).
     expect(labels.indexOf("The gap deck, put off if it came")).toBe(
-      labels.indexOf("Timesheet after the jump") - 1
+      labels.indexOf("Timesheet after the jump") - 3
     )
   })
 
@@ -240,6 +245,8 @@ describe("Clock's time-jump probe (C2425, C2426)", () => {
     const literals = literalsOf([
       "apps/www/src/lib/clock/words.ts",
       "apps/www/src/lib/clock/mode-seed.ts",
+      // The notice's own close (WALK16).
+      "packages/ui/shared/src/components/ui/notice/index.tsx",
     ])
     for (const text of selectorTexts(walk))
       expect(literals, text).toContain(text)
@@ -581,6 +588,8 @@ describe("Clock's whole day (C2428)", () => {
     const literals = literalsOf([
       "apps/www/src/lib/clock/words.ts",
       "apps/www/src/lib/clock/mode-seed.ts",
+      // The notice's own close (WALK16).
+      "packages/ui/shared/src/components/ui/notice/index.tsx",
     ])
     // Times of day are Clock's timeOfDay, not a word of its table: Now
     // writes them after its own "Now · ".
@@ -589,6 +598,54 @@ describe("Clock's whole day (C2428)", () => {
       expect(literals, text).toContain(text)
     expect(selectorTexts(walk).some((t) => nowAt.test(t))).toBe(true)
     expect(literals).toContain("Now · ${at}")
+  })
+
+  it("WALK16: closes the Saved notice, after photographing what it covers, before the first tap after every save and before every tap on Timesheet's button", () => {
+    const jump = clockJump.walk(
+      clockJump.sample.parse(
+        JSON.parse(repoFile("apps/www/tests/walk/clock-projects.json"))
+      )
+    )
+    /** Whether the steps just before `i` photograph the notice, then close it. */
+    const closedBefore = (steps: ReadonlyArray<Step>, i: number): void => {
+      expect(steps[i - 1]?.action, steps[i]?.label).toEqual({
+        kind: "tap",
+        target: NOTICE_CLOSE,
+        optional: true,
+      })
+      expect(steps[i - 2]?.action.kind, steps[i]?.label).toBe("dwell")
+      expect(steps[i - 2]?.label, steps[i]?.label).toContain("Saved notice")
+    }
+    /** A step whose tap saves, and so leaves Clock's notice up. */
+    const saves = (st: Step): boolean =>
+      st.action.kind === "tap" && /saved$|^Save |started now$/.test(st.label)
+    for (const steps of [walk.steps, jump.steps]) {
+      const saved = steps.flatMap((st, i) => (saves(st) ? [i] : []))
+      expect(saved.length).toBeGreaterThan(1)
+      // The first tap after a save, before the phone is put away, is the close.
+      for (const i of saved) {
+        const rest = steps.slice(i + 1)
+        const away = rest.findIndex((st) => st.action.kind === "resume")
+        const tap = rest
+          .slice(0, away === -1 ? undefined : away)
+          .findIndex((st) => st.action.kind === "tap")
+        // The close stands just before the tap it clears.
+        if (tap !== -1) closedBefore(steps, i + 1 + tap + 1)
+      }
+      const taps = steps.flatMap((st, i) =>
+        st.action.kind === "tap" && st.action.target === TIMESHEET_BUTTON
+          ? [i]
+          : []
+      )
+      expect(taps.length).toBeGreaterThan(0)
+      for (const i of taps) closedBefore(steps, i)
+    }
+    // The close's selector is the Notice's own markup.
+    const notice = repoFile(
+      "packages/ui/shared/src/components/ui/notice/index.tsx"
+    )
+    expect(notice).toContain("data-notice-plane")
+    expect(notice).toContain('aria-label="Dismiss"')
   })
 
   it("WALK14: waits after every arrival, past a minute's tick, for Clock's face to say the time it came back to, before anything reads the guess", () => {

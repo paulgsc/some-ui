@@ -38,6 +38,7 @@ import { z } from "zod"
 
 import { CAR_MOCKED_KEY } from "./car"
 import {
+  closeNotice,
   GUESS,
   putOffDeck,
   RECORDED,
@@ -204,6 +205,7 @@ function dayOf(sample: Sample): ReadonlyArray<Step> {
     })
   }
   const timesheet = (label: string): void => {
+    add(...closeNotice(`Timesheet at ${hhmmOf(at)}`))
     add({
       label,
       action: { kind: "tap", target: TIMESHEET_BUTTON },
@@ -293,14 +295,16 @@ function dayOf(sample: Sample): ReadonlyArray<Step> {
       until: TIMESHEET,
       holdMs: 3000,
       reads: READS,
-    },
-    {
-      label: "Back to Now",
-      action: { kind: "tap", target: 'button:has-text("Now") >> nth=0' },
-      until: RECORDED,
-      holdMs: 1500,
     }
   )
+  // Fill in's "Saved 1 line" lies over Timesheet's "‹ Now" (WALK16).
+  add(...closeNotice("Now"))
+  add({
+    label: "Back to Now",
+    action: { kind: "tap", target: 'button:has-text("Now") >> nth=0' },
+    until: RECORDED,
+    holdMs: 1500,
+  })
   // In the car on the way home, from 17:00.
   arrive("17:05", "in the car")
   save(`The drive home, from ${stretch(2).from}`, FIVE_AGO)

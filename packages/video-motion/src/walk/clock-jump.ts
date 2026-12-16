@@ -27,6 +27,7 @@
 
 import { clock } from "./clock"
 import {
+  closeNotice,
   GUESS,
   LAST_REPORTED,
   putOffDeck,
@@ -105,6 +106,8 @@ function walk(sample: Parameters<typeof clock.walk>[0]): Walk {
       // pictures above, and Later puts it away so the walk can go on. Its
       // coming is a finding; evidence.json says whether it did.
       putOffDeck("The gap deck, put off if it came", { reads: RECORDS }),
+      // Still up after the jump (#4011).
+      ...closeNotice("Timesheet"),
       {
         label: "Timesheet after the jump",
         action: { kind: "tap", target: TIMESHEET_BUTTON },
@@ -160,6 +163,7 @@ function walk(sample: Parameters<typeof clock.walk>[0]): Walk {
         holdMs: 3000,
         reads: RECORDS,
       },
+      ...closeNotice("Timesheet"),
       {
         label: "Timesheet after the repair",
         action: { kind: "tap", target: TIMESHEET_BUTTON },

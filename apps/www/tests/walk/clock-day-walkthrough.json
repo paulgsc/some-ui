@@ -36,11 +36,15 @@
       "Then the activity|(home net mocked)",
       "Working|(home net mocked)",
       "Working, from now|(home net mocked)",
+      "Notice over Timesheet|(home net mocked)",
+      "Closed by its ×|(home net mocked)",
       "Timesheet at 12:55|(home net mocked)",
       "Fill in the gaps|(home net mocked)",
       "Tick the lunch gap|(home net mocked)",
       "No Eating: Rest, nearest|(home net mocked)",
       "Lunch kept as Rest|(home net mocked)",
+      "Notice over ‹ Now|(home net mocked)",
+      "Closed by its ×|(home net mocked)",
       "Back to Now|(home net mocked)",
       "Picked up 17:05, jumped|(car, home net mocked)",
       "Face catches up, 17:05|(car, home net mocked)",
@@ -77,6 +81,8 @@
       "Then the next piece",
       "Asleep",
       "Asleep, from now",
+      "Notice over Timesheet",
+      "Closed by its ×",
       "The whole day|in Timesheet"
     ],
     "chapters": [
@@ -122,14 +128,14 @@
       },
       {
         "title": "The drive|home",
-        "from": 36,
+        "from": 40,
         "narration": [
           "The drive home is said from when the car says it began, five minutes back."
         ]
       },
       {
         "title": "The evening",
-        "from": 40,
+        "from": 44,
         "narration": [
           "Home answers again, so Clock knows I'm home, and only home can be said.",
           "The evening is leisure, then some study."
@@ -137,7 +143,7 @@
       },
       {
         "title": "Bedtime",
-        "from": 55,
+        "from": 59,
         "narration": [
           "Getting ready for bed is a routine with its own steps, so it takes one more tap to reach it.",
           "Then sleep, from now."
@@ -145,7 +151,7 @@
       },
       {
         "title": "The day,|kept",
-        "from": 71,
+        "from": 77,
         "narration": [
           "The Timesheet holds the day as it was said, gaps and guesses kept apart.",
           "What went wrong along the way is in the issues, as it happened. I built this for my own days, and it's published as it is."
