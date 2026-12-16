@@ -65,6 +65,11 @@ import org.json.JSONObject;
  * is rejected with STILL_ASKING; a failure reading the answer is rejected
  * too, never only printed. Each step
  * is one line under NativeLogPlugin's tag: adb logcat -s SomeUI.
+ *
+ * An ask that ends without an answer while Android holds the permission is
+ * answered "granted" (CBT2, #4014; AskEnding), and whether a permission is
+ * on is Android's own reading (checkSelfPermission), for read and ask
+ * alike.
  */
 @CapacitorPlugin(
     name = "Permissions",
@@ -157,7 +162,7 @@ public class PermissionsPlugin extends Plugin {
         // An earlier question's answer is still due (its ask was given up
         // on, or let go of): a new launch now could be handed that answer.
         if (!watch.mayLaunch()) {
-            fail(call, "STILL_ASKING", "An earlier question's answer is still due", null);
+            fail(call, AskEnding.Ending.STILL_ASKING, "An earlier question's answer is still due", null);
             return;
         }
         watch.begin(call);
@@ -167,13 +172,13 @@ public class PermissionsPlugin extends Plugin {
             requestPermissionForAlias(alias, call, "answered");
         } catch (RuntimeException e) {
             watch.unlaunched();
-            if (watch.drop(call)) fail(call, "ASK_FAILED", "Asking Android failed", e);
+            if (watch.drop(call)) fail(call, AskEnding.Ending.ASK_FAILED, "Asking Android failed", e);
             return;
         } finally {
             watch.launched();
         }
         main.postDelayed(() -> {
-            if (watch.unshown(call)) fail(call, "NO_QUESTION", "Android put no question up", null);
+            if (watch.unshown(call)) fail(call, AskEnding.Ending.NO_QUESTION, "Android put no question up", null);
         }, QUESTION_MS);
     }
 
@@ -185,7 +190,7 @@ public class PermissionsPlugin extends Plugin {
     protected void handleOnDestroy() {
         main.removeCallbacksAndMessages(null);
         PluginCall call = watch.closed();
-        if (call != null) fail(call, "CLOSED", "The app closed while Android was asking", null);
+        if (call != null) fail(call, AskEnding.Ending.CLOSED, "The app closed while Android was asking", null);
     }
 
     @Override
@@ -200,7 +205,7 @@ public class PermissionsPlugin extends Plugin {
         int mark = watch.resumed();
         if (call == null || mark < 0) return;
         main.postDelayed(() -> {
-            if (watch.unanswered(call, mark)) fail(call, "NO_ANSWER", "Android closed its question with no answer", null);
+            if (watch.unanswered(call, mark)) fail(call, AskEnding.Ending.NO_ANSWER, "Android closed its question with no answer", null);
         }, ANSWER_MS);
     }
 
@@ -220,7 +225,7 @@ public class PermissionsPlugin extends Plugin {
         // another permission, and its answer is not this ask's: say at once
         // that Android is still asking (C2402).
         if (refusal) {
-            fail(call, "STILL_ASKING", "Android is still asking an earlier question", null);
+            fail(call, AskEnding.Ending.STILL_ASKING, "Android is still asking an earlier question", null);
             return;
         }
         try {
@@ -233,7 +238,7 @@ public class PermissionsPlugin extends Plugin {
             Log.i(NativeLogPlugin.TAG, "permission ask: " + alias + (asksAgain ? " denied" : " blocked"));
             answer(call, asksAgain ? "denied" : "blocked");
         } catch (RuntimeException e) {
-            fail(call, "ANSWER_FAILED", "Reading Android's answer failed", e);
+            fail(call, AskEnding.Ending.ANSWER_FAILED, "Reading Android's answer failed", e);
         }
     }
 
@@ -257,6 +262,10 @@ public class PermissionsPlugin extends Plugin {
             if (permission != null) {
                 boolean held = context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED;
                 said.append(", held ").append(held ? "yes" : "no");
+                // Capacitor's own reading beside Android's (#4014), so a log
+                // shows whether the two ever disagree.
+                PermissionState state = getPermissionState(alias);
+                said.append(", state ").append(state == null ? "none" : state.toString());
             }
         } catch (RuntimeException e) {
             said.append("; unreadable");
@@ -264,11 +273,29 @@ public class PermissionsPlugin extends Plugin {
         return said.toString();
     }
 
-    /** Rejects `call`, which no longer waits, with a line in the app's native log. */
-    private void fail(PluginCall call, String code, String message, Exception cause) {
-        String said = message + " (" + where(call.getString("ask")) + ")";
-        Log.e(NativeLogPlugin.TAG, "permission ask: " + code + " " + said, cause);
-        call.reject(said, code, cause);
+    /**
+     * Ends `call`, which no longer waits, without Android's answer: "granted"
+     * when Android holds the permission by now (CBT2, #4014: Android puts up
+     * no question for a permission it already holds, so an ask for one can
+     * end this way), and otherwise rejected with `ending`'s code; either way
+     * with a line in the app's native log.
+     */
+    private void fail(PluginCall call, AskEnding.Ending ending, String message, Exception cause) {
+        String alias = call.getString("ask");
+        String said = message + " (" + where(alias) + ")";
+        boolean held;
+        try {
+            held = MANIFEST_NAMES.containsKey(alias) && isOn(alias);
+        } catch (RuntimeException e) {
+            held = false;
+        }
+        if (AskEnding.grants(ending, held)) {
+            Log.i(NativeLogPlugin.TAG, "permission ask: " + ending + " but held, granted " + said);
+            answer(call, "granted");
+            return;
+        }
+        Log.e(NativeLogPlugin.TAG, "permission ask: " + ending + " " + said, cause);
+        call.reject(said, ending.name(), cause);
     }
 
     @PluginMethod
@@ -321,7 +348,11 @@ public class PermissionsPlugin extends Plugin {
         if (NEARBY.equals(alias) && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
             return true;
         }
-        return getPermissionState(alias) == PermissionState.GRANTED;
+        // Android's own reading, the one the failure log's "held" is (#4014),
+        // never a reading cached beside it.
+        String permission = MANIFEST_NAMES.get(alias);
+        return permission != null
+            && getContext().checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED;
     }
 
     /**
