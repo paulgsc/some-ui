@@ -61,7 +61,7 @@ export const SET_WORDS = {
   },
   /** Nothing came in: home holds too few of the sets that could leave. */
   noRoom: (limit: number): string =>
-    `This phone keeps ${String(limit)} word sets, and home doesn't have a copy yet of enough of the ones you aren't opening now to let some go, so nothing was added. Once home has copies of more of them, adding sets lets the oldest of those leave to make room.`,
+    `This phone keeps ${String(limit)} word sets, and home doesn't have the latest copy yet of enough of the ones you aren't opening now to let some go, so nothing was added. Once home has the latest copies of more of them, adding sets lets the oldest of those leave to make room.`,
   /** Nothing came in: the phone couldn't keep the change. */
   notKept: "This phone couldn't keep that just now, so nothing was added.",
 } as const

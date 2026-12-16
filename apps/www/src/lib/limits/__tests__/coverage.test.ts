@@ -231,7 +231,7 @@ describe("every limit in code has a row", () => {
     expect(gone).toEqual([])
   })
 
-  it("shows every content kind's cap on a row of its own", () => {
+  it("shows every content kind's cap on a row", () => {
     for (const cap of contentCaps()) expect(shown).toContain(cap)
   })
 

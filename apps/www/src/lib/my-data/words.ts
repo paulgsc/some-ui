@@ -665,7 +665,7 @@ export const WORD_SETS = {
   sentences: (n: number): string => counted(n, "sentence"),
   /** A set an older build archived: out of Read aloud until its scene opens it. */
   setAside:
-    "Set aside, out of Read aloud. It leaves this phone the next time a set is added, once home has a copy.",
+    "Set aside, out of Read aloud. It leaves this phone the next time a set is added, once home has its latest copy.",
   /**
    * A set home doesn't hold as it is now: never sent, or opened since it
    * was. It stays until home has it as it is.

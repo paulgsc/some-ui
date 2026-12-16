@@ -635,7 +635,7 @@ describe("HandheldLesson", () => {
     )
     expect(
       await screen.findByText(
-        "This phone keeps 50 word sets, and home doesn't have a copy yet of enough of the ones you aren't opening now to let some go, so nothing was added. Once home has copies of more of them, adding sets lets the oldest of those leave to make room."
+        "This phone keeps 50 word sets, and home doesn't have the latest copy yet of enough of the ones you aren't opening now to let some go, so nothing was added. Once home has the latest copies of more of them, adding sets lets the oldest of those leave to make room."
       )
     ).toBeTruthy()
     expect(document.querySelector('[data-slot="read-aloud-level"]')).toBeNull()
@@ -849,7 +849,7 @@ describe("HandheldLesson", () => {
     expect(
       document.querySelector('[data-slot="routine-note"]')?.textContent
     ).toBe(
-      "This phone keeps 50 word sets, and home doesn't have a copy yet of enough of the ones you aren't opening now to let some go, so nothing was added. Once home has copies of more of them, adding sets lets the oldest of those leave to make room."
+      "This phone keeps 50 word sets, and home doesn't have the latest copy yet of enough of the ones you aren't opening now to let some go, so nothing was added. Once home has the latest copies of more of them, adding sets lets the oldest of those leave to make room."
     )
     expect(store.sets()).toHaveLength(49)
   })

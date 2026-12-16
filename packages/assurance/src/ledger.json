@@ -5397,7 +5397,7 @@
     {
       "store": "phone:read-aloud-word-sets",
       "class": "cache",
-      "growth": "bounded: ADDED_SET_LIMIT = 50 sets (CONTENT_CACHES.wordSets); past it the oldest home's Korean record holds as it is leaves, one for each that comes in, and while home holds too few a new one is refused (C2415, C2416).",
+      "growth": "bounded: 50 sets (CONTENT_CACHES.wordSets); past it the oldest home's Korean record holds as it is leaves, one for each that comes in, and while home holds too few a new one is refused (C2415, C2416).",
       "horizon": "a set leaves only once home holds it; a set an older build archived goes at the next add once home holds it",
       "family": "what-is-kept"
     },
