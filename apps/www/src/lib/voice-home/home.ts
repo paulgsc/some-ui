@@ -137,6 +137,7 @@ export async function exchangeVoice(
       port.answered({
         kind: "refused",
         id: note.id,
+        note,
         why: "its recording is gone from this phone",
         because: "gone",
       })
@@ -146,6 +147,7 @@ export async function exchangeVoice(
       port.answered({
         kind: "refused",
         id: note.id,
+        note,
         why: "longer than home keeps",
         because: "too-long",
       })
@@ -171,6 +173,7 @@ export async function exchangeVoice(
       port.answered({
         kind: "refused",
         id: note.id,
+        note,
         why: "home holds another recording under its name",
         because: "other-recording",
       })
@@ -182,6 +185,7 @@ export async function exchangeVoice(
       port.answered({
         kind: "refused",
         id: note.id,
+        note,
         why: refusalOf(answer.body),
         because: "fields",
       })

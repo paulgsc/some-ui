@@ -34,6 +34,7 @@ import type {
   VoiceOut,
 } from "./model"
 import {
+  goingStraight,
   INITIAL_VOICE_HOME,
   marksDue,
   parseVoiceHome,
@@ -77,6 +78,17 @@ export type VoiceHome = {
    */
   copy: (note: VoiceOut, audio: Blob) => Promise<CopyEnd>
   /**
+   * The notes the last copy pass had no room to copy, each with a read of
+   * its audio from the store it was recorded in: the exchange sends them
+   * straight from there (VO3), so a phone too full for a second copy still
+   * sends home what would free its room. Added to what earlier passes
+   * said, for as long as each has no room; one copied, held or refused
+   * since is passed over.
+   */
+  goStraight: (notes: ReadonlyArray<StraightNote>) => void
+  /** A note with no room for a copy whose store has no recording of it now (VO3). */
+  unsendable: (id: string) => void
+  /**
    * Tries a refused note again, at the owner's ask (GWB23): its store offers
    * it again on the next pass, and it waits once copied.
    */
@@ -119,6 +131,12 @@ export type VoiceHome = {
    * (`lib/home-link/voice-run`, `lib/home-link/voice-watch`).
    */
   follow: (pairing: PairingPort) => void
+}
+
+/** A note with no room for a copy, and its audio where it was recorded (VO3). */
+export type StraightNote = {
+  readonly note: VoiceOut
+  readonly audio: () => Promise<Blob | null>
 }
 
 /** `record` owes `id`'s mark, has it answered, or needs none (refused). */
@@ -172,6 +190,14 @@ export function createVoiceHome(ports: VoiceHomePorts): VoiceHome {
   }
 
   const copying = new Set<string>()
+  /** The notes going straight from their own store (VO3), by id. */
+  let straight: ReadonlyMap<string, StraightNote> = new Map()
+  /** Those still to send (`goingStraight`), each with its store's audio. */
+  const straightNow = (): ReadonlyArray<StraightNote> =>
+    goingStraight(state).flatMap((id) => {
+      const each = straight.get(id)
+      return each === undefined ? [] : [each]
+    })
 
   let followed: { port: PairingPort; stop: () => void } | null = null
 
@@ -221,6 +247,18 @@ export function createVoiceHome(ports: VoiceHomePorts): VoiceHome {
         copying.delete(note.id)
       }
     },
+    goStraight(notes): void {
+      // Merged, never replaced: a later pass that didn't reach a note (an
+      // unpairing, a store not read) leaves the run sending it its audio.
+      const next = new Map(
+        [...straight].filter(([id]) => state.roomless.includes(id))
+      )
+      for (const each of notes) next.set(each.note.id, each)
+      straight = next
+    },
+    unsendable(id): void {
+      apply({ kind: "unsendable", id })
+    },
     retry(id): void {
       apply({ kind: "retried", id })
     },
@@ -229,8 +267,32 @@ export function createVoiceHome(ports: VoiceHomePorts): VoiceHome {
     },
     deletedHeldBack: new Map(),
     keeping: {
-      state: () => state,
-      audio: (id) => shelf.get(id),
+      // Each copy waiting, then each note going straight from its store.
+      state: (): VoiceHomeState => {
+        const extra = straightNow()
+        return extra.length === 0
+          ? state
+          : {
+              ...state,
+              waiting: [...state.waiting, ...extra.map(({ note }) => note)],
+            }
+      },
+      async audio(id): Promise<Blob | null> {
+        const copy = await shelf.get(id)
+        if (copy !== null) return copy
+        const from = straight.get(id)
+        if (from === undefined || !state.roomless.includes(id)) return null
+        const audio = await from.audio()
+        // Gone from its store (deleted where it was recorded): nothing to
+        // send, and no refusal home never gave (VO3).
+        if (audio === null) {
+          straight = new Map([...straight].filter(([each]) => each !== id))
+          apply({ kind: "unsendable", id })
+          // One tried again stays refused, its Try again offered again (VO2).
+          apply({ kind: "unretried", id })
+        }
+        return audio
+      },
       encode: ports.encode,
       answered(answer): void {
         apply(

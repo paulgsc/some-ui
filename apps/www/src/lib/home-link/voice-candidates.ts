@@ -29,6 +29,7 @@ import { reflections } from "@/lib/session-reflection"
 import { soundbiteKeeping } from "@/lib/soundbite-keeping"
 import { studioKeeping } from "@/lib/studio-keeping"
 import type { VoiceOut } from "@/lib/voice-home/model"
+import type { StraightNote } from "@/lib/voice-home/runtime"
 
 import { servesNow } from "./serves-now"
 import {
@@ -52,9 +53,7 @@ import {
  * One note on this phone that could go home, where its audio is, and, for
  * one set aside, when (`asideAt`).
  */
-export type Candidate = {
-  readonly note: VoiceOut
-  readonly audio: () => Promise<Blob | null>
+export type Candidate = StraightNote & {
   readonly aside?: string | null | undefined
 }
 

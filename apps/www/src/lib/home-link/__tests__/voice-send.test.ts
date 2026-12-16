@@ -28,12 +28,17 @@ import { beforeAll, describe, expect, it, vi } from "vitest"
 
 import type { Pairing } from "@/lib/home-link/model"
 import { readSent, rememberSent } from "@/lib/home-link/sent"
-import { useUnsendable, voiceLane } from "@/lib/home-link/voice"
+import { retryVoiceNote, useUnsendable, voiceLane } from "@/lib/home-link/voice"
 import { storesRead } from "@/lib/home-link/voice-candidates"
-import { voiceKept, whenPlacesKnown } from "@/lib/home-link/voice-held"
+import {
+  voiceKept,
+  voiceRefusal,
+  whenPlacesKnown,
+} from "@/lib/home-link/voice-held"
 import { letGoDeleted } from "@/lib/home-link/voice-let-go"
 import { sendVoice } from "@/lib/home-link/voice-run"
 import { watchVoiceNotes } from "@/lib/home-link/voice-watch"
+import { REFUSED } from "@/lib/home-link/words"
 import { keepIdeas } from "@/lib/idea-keeping"
 import type { JobEvent, JobsState } from "@/lib/jobs/model"
 import { EMPTY } from "@/lib/jobs/model"
@@ -66,6 +71,8 @@ const fakes = vi.hoisted(
     paired: Pairing["kind"]
     /** Who listens to the link, to hear the pairing become known. */
     linkListeners: Set<() => void>
+    /** The lanes asked for a run. */
+    asked: Array<string>
   } => ({
     jobs: null,
     audio: new Map(),
@@ -78,6 +85,7 @@ const fakes = vi.hoisted(
     deleteFails: false,
     paired: "paired",
     linkListeners: new Set(),
+    asked: [],
   })
 )
 
@@ -155,6 +163,9 @@ vi.mock("@/lib/voice-home", () => ({
 }))
 vi.mock("@/lib/home-link/lanes", () => ({
   useLaneHome: (): unknown => null,
+  askLane: (lane: { readonly id: string }): void => {
+    fakes.asked.push(lane.id)
+  },
 }))
 vi.mock("@/lib/home-link", () => ({
   // Read as paired: the voice record follows its pairing (HP1).
@@ -186,12 +197,18 @@ vi.mock("@some-ui/intent-kit", async (actual) => ({
   reportFailure: vi.fn(),
 }))
 
+/** Whether every shelf is full, whatever its room (VO3). */
+const shelfRoom = { full: false }
+
 /** A shelf with room for `room` copies. */
 function shelf(room: number): BlobShelf {
   const held = new Map<string, Blob>()
+  // Each set-up starts with the room it names.
+  shelfRoom.full = false
   return {
     put: (id, blob): Promise<void> => {
-      if (held.size >= room) return Promise.reject(new ShelfFullError())
+      if (shelfRoom.full || held.size >= room)
+        return Promise.reject(new ShelfFullError())
       held.set(id, blob)
       return Promise.resolve()
     },
@@ -317,20 +334,119 @@ describe("the voice lane's run, after its copy pass (LA14)", () => {
     expect(await letGoDeleted("studio", ["t9"])).toBe(false)
   })
 
-  it("fails for no room, counts no note whose audio is gone, and sends the rest once there is room", async () => {
-    setUp(1, { v1: new Blob(["a"]), gone: null, v3: new Blob(["c"]) })
-    expect(await sendVoice(send, AT_PAIRING)).toEqual({
-      kind: "failed",
-      why: "room",
+  it("VO3 (#3975): sends a note with no room for a copy straight from its store, so a full phone still sends home what frees it, and counts no note whose audio is gone", async () => {
+    // No room for a single copy: the phone is full.
+    setUp(0, { v1: new Blob(["a"]), gone: null, v3: new Blob(["c"]) })
+    const sent: Array<string> = []
+    const sending: HomeCall = (method, path, body) => {
+      sent.push(decodeURIComponent(path.split("/")[2]?.split("?")[0] ?? ""))
+      return send(method, path, body)
+    }
+    expect(voiceKept("v1")).toEqual(ON_PHONE)
+    expect(await sendVoice(sending, AT_PAIRING)).toEqual({ kind: "synced" })
+    expect(sent).toEqual(["v1", "v3"])
+    expect(fakes.home?.getSnapshot()).toMatchObject({
+      held: ["v1", "v3"],
+      roomless: [],
+      waiting: [],
     })
-    expect(fakes.home?.getSnapshot().held).toEqual(["v1"])
-    // v3 had no room and waits; the note with no audio does not.
-    expect(waiting()).toBe(1)
-
-    await Promise.resolve()
-    expect(await sendVoice(send, AT_PAIRING)).toEqual({ kind: "synced" })
-    expect(fakes.home?.getSnapshot().held).toEqual(["v1", "v3"])
+    expect(voiceKept("v3")).toMatchObject({ place: "home" })
+    // The note with no audio does not wait.
     expect(waiting()).toBe(0)
+  })
+
+  it("VO3: with room for some copies, copies those and sends the rest straight, and a refusal tried again on a full phone goes straight and is held", async () => {
+    setUp(1, { v1: new Blob(["a"]), v2: new Blob(["b"]), v3: new Blob(["c"]) })
+    const refuseV3: HomeCall = (method, path, body) =>
+      path.includes("/v3?")
+        ? Promise.resolve({
+            status: 422,
+            body: JSON.stringify({ error: { details: { how: "unknown" } } }),
+          })
+        : send(method, path, body)
+    expect(await sendVoice(refuseV3, AT_PAIRING)).toEqual({ kind: "synced" })
+    const home = fakes.home
+    if (home === null) throw new Error("no home")
+    expect(home.getSnapshot().held).toEqual(["v1", "v2"])
+    expect(voiceKept("v3")).toEqual({ place: "refused" })
+    // The phone fills again: Try again sends it straight from its store.
+    // The phone full again: no room for any copy.
+    shelfRoom.full = true
+    home.retry("v3")
+    expect(voiceKept("v3")).toEqual({ place: "going" })
+    expect(await sendVoice(send, AT_PAIRING)).toEqual({ kind: "synced" })
+    expect(home.getSnapshot()).toMatchObject({
+      held: ["v1", "v2", "v3"],
+      refused: [],
+      roomless: [],
+    })
+  })
+
+  it("VO3: a later pass that doesn't reach a note leaves the run its audio, and one whose store lost it stops reading as going", async () => {
+    setUp(0, { v1: new Blob(["a"]), v2: new Blob(["b"]) })
+    const unreachable: HomeCall = () => Promise.reject(new Error("offline"))
+    await sendVoice(unreachable, AT_PAIRING).catch(() => undefined)
+    const home = fakes.home
+    if (home === null) throw new Error("no home")
+    expect(voiceKept("v1")).toEqual({ place: "going" })
+    // Going straight is something to send, as a copy waiting is: the lane
+    // asks for a run when it moves.
+    expect(voiceLane.revision()).toBe(2)
+    // A pass that reached only v2 (an unpairing, a store not read).
+    home.goStraight([])
+    expect(await home.keeping.audio("v1")).not.toBeNull()
+    // v2's store lists it with no recording now: nothing to send straight.
+    fakes.audio.delete("v2")
+    expect(await sendVoice(send, AT_PAIRING)).toEqual({ kind: "synced" })
+    expect(home.getSnapshot().held).toEqual(["v1"])
+    expect(voiceKept("v2")).toEqual(ON_PHONE)
+  })
+
+  it("VO3: a note going straight that its store deleted meanwhile is not sent, and no refusal is kept for it", async () => {
+    setUp(0, { v1: new Blob(["a"]), v2: new Blob(["b"]) })
+    const unreachable: HomeCall = () => Promise.reject(new Error("offline"))
+    await sendVoice(unreachable, AT_PAIRING).catch(() => undefined)
+    const home = fakes.home
+    if (home === null) throw new Error("no home")
+    // v2 deleted where it was recorded: no store lists it, nor has it.
+    fakes.jobs = record(["v1"])
+    fakes.audio.delete("v2")
+    expect(await sendVoice(send, AT_PAIRING)).toEqual({ kind: "synced" })
+    expect(home.getSnapshot()).toMatchObject({
+      held: ["v1"],
+      refused: [],
+      roomless: [],
+    })
+  })
+
+  it("VO3: while home can't be reached, a note with no room for a copy reads as going home, and home's refusal of it says so on its row", async () => {
+    setUp(0, { v1: new Blob(["a"]) })
+    const busy: HomeCall = () => Promise.resolve({ status: 503, body: "" })
+    expect((await sendVoice(busy, AT_PAIRING)).kind).toBe("failed")
+    expect(voiceKept("v1")).toEqual({ place: "going" })
+    const refuse: HomeCall = () =>
+      Promise.resolve({
+        status: 422,
+        body: JSON.stringify({ error: { details: { how: "unknown" } } }),
+      })
+    await sendVoice(refuse, AT_PAIRING)
+    expect(voiceKept("v1")).toEqual({ place: "refused" })
+    expect(fakes.home?.getSnapshot().refused).toMatchObject([
+      { id: "v1", because: "fields", note: { id: "v1", of: "jobs" } },
+    ])
+    expect(keptSaid(TAKE_WORDS, voiceKept("v1"))).toBe(TAKE_WORDS.place.refused)
+    // What My data says of it, and its Try again (#3975).
+    expect(voiceRefusal("v1")).toEqual({
+      why: REFUSED.because.fields,
+      retry: true,
+    })
+    expect(voiceRefusal("v9")).toBeUndefined()
+    retryVoiceNote("v1")
+    expect(fakes.asked).toContain("voice")
+    expect(voiceKept("v1")).toEqual({ place: "going" })
+    expect(fakes.home?.getSnapshot().refused).toMatchObject([
+      { id: "v1", retrying: true },
+    ])
   })
 
   it("VO2: keeps a refused note listed while its store lists it not, and Try again sends it as its store offers it, or leaves it refused with no recording", async () => {

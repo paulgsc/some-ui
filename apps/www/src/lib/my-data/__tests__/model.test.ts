@@ -158,16 +158,18 @@ describe("the overview", () => {
         note({ id: "held", place: "home", bytes: 999 }),
         note({ id: "going", bytes: 300 }),
         note({ id: "only", place: "phone", of: "lens", bytes: 50 }),
+        note({ id: "refused", place: "refused", of: "lens", bytes: 10 }),
       ],
       NOW
     )
     expect(view.homeBytes).toBe(11_000)
-    expect(view.phoneBytes).toBe(350)
-    expect(view.recordings).toBe(7)
+    expect(view.phoneBytes).toBe(360)
+    expect(view.recordings).toBe(8)
     expect(view.where).toEqual({
       home: 4,
       aside: 1,
       going: 1,
+      refused: 1,
       phone: 1,
       unknown: 0,
     })
@@ -176,7 +178,7 @@ describe("the overview", () => {
     ).toEqual([
       ["studio", 4, 9_300, false],
       ["reflection", 2, 2_000, false],
-      ["lens", 1, 50, true],
+      ["lens", 2, 60, true],
     ])
   })
 
@@ -209,6 +211,7 @@ describe("the overview", () => {
         home: 0,
         aside: 0,
         going: 0,
+        refused: 0,
         phone: 1,
         unknown: 0,
       })
@@ -274,6 +277,23 @@ describe("how it grows on home", () => {
 })
 
 describe("a kind's list", () => {
+  it("says why home didn't take a recording only on one it refused (#3975)", () => {
+    const refused = { why: "it's longer than home keeps.", retry: false }
+    const view = kindOf(
+      "game",
+      "game",
+      { kind: "unreachable" },
+      [
+        note({ id: "r", of: "game", place: "refused", refused }),
+        note({ id: "g", of: "game", place: "going", refused }),
+      ],
+      NOW
+    )
+    expect(
+      Object.fromEntries(view.items.map((item) => [item.id, item.refused]))
+    ).toEqual({ r: refused, g: null })
+  })
+
   const listed: HomeReading = {
     kind: "read",
     kept: {
@@ -345,6 +365,7 @@ describe("a kind's list", () => {
         heard: { kind: "notYet" },
         deletable: false,
         wentAt: null,
+        refused: null,
       },
       {
         id: "on-home",
@@ -356,6 +377,7 @@ describe("a kind's list", () => {
         heard: { kind: "words", text: "first words", cut: true },
         deletable: true,
         wentAt: null,
+        refused: null,
       },
       {
         id: "let-go",
@@ -367,6 +389,7 @@ describe("a kind's list", () => {
         heard: { kind: "silent" },
         deletable: false,
         wentAt: null,
+        refused: null,
       },
       {
         id: "aside",
@@ -378,6 +401,7 @@ describe("a kind's list", () => {
         heard: { kind: "notYet" },
         deletable: false,
         wentAt: null,
+        refused: null,
       },
     ])
     expect(view.notes).toBe(4)

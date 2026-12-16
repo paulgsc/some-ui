@@ -278,7 +278,7 @@ export const HOME_LIMITS = {
     standing: using,
     atLimit: "waits",
     key: SEND_HOME,
-    then: "Past it, a note stays on the screen it was recorded on until there is room for it here.",
+    then: "Past it, a note isn't copied here: it goes home straight from the screen it was recorded on, and is kept there as before.",
   },
 } as const satisfies Readonly<Record<string, LimitWords>>
 

@@ -10,7 +10,7 @@ import { FEED_WORDS } from "@/lib/call-videos/words"
 import { lengthOf } from "@/lib/format"
 
 import type { DeletableKind, Receipt, ReceiptsReading } from "./deleting"
-import type { Heard, HomeReading, Of, Where } from "./model"
+import type { Heard, HomeReading, Of, Refused, Where } from "./model"
 import { isKind } from "./model"
 import type { RecordHeld, RecordKind, RecordReading } from "./record"
 
@@ -35,6 +35,7 @@ export const WHERE_WORDS: Readonly<Record<Where, string>> = {
   home: "On home",
   aside: "Set aside, on home",
   going: "Going home",
+  refused: "Home didn't take it",
   phone: "Only on this phone",
   unknown: "Not known yet",
 }
@@ -146,8 +147,21 @@ export const MY_DATA = {
     missed: "Couldn't play that recording just now. Try again in a moment.",
     newest: (shown: number, total: number): string =>
       `Showing the newest ${shown} of ${total}.`,
+    /** Sends a recording home didn't take again, where that could change it (GWB23). */
+    tryAgain: "Try again",
+    tryAgainName: (when: string): string =>
+      `Send the recording of ${when} to home again`,
   },
 } as const
+
+/**
+ * Why home didn't take a recording still on this phone (#3975), in the
+ * person's terms (`Refused`'s `why`, as Settings' list says it), under its
+ * row's "Home didn't take it".
+ */
+export function refusedBecause({ why }: Refused): string | null {
+  return why === null ? null : `Because ${why}`
+}
 
 /** A kind's line: `214 · since 12 Sep 2026`, and where it is when not home. */
 export function kindLine(

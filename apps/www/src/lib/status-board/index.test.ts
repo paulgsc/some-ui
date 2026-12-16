@@ -53,7 +53,6 @@ describe("what each mark asks of its person", () => {
       forgotten: "you",
       unpaired: "you",
       full: "you",
-      "no-room": "you",
       refused: "you",
       fault: "you",
       failed: "you",

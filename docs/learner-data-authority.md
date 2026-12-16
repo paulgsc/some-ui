@@ -1230,9 +1230,11 @@ only from the lane's hook and the scene notes read for home only there
   `apps/www/src/lib/library-takes/index.ts`.
 - _Tolerance:_ a note let go before the watch copies it (the app closed in
   between, or a long pass had not reached it) is not copied; one the copies'
-  shelf has no room for (`VOICE_HOME_MAX_BYTES`, a hundred minutes), or whose
-  record storage will not keep, waits until a copy fits and is lost if it is
-  let go meanwhile; a note on
+  shelf has no room for (`VOICE_HOME_MAX_BYTES`, a hundred minutes, or the
+  phone's own budget) goes straight from its own store instead (VO3 in
+  `lib/voice-home/model.ts`, #3975), so it is lost only if its store lets it
+  go before home holds it; one whose record storage will not keep waits
+  until it does, and is lost if it is let go meanwhile; a note on
   Android 7, whose native request sends no body, waits and is never sent,
   and Settings says sending went wrong. A reflection that leaves the bounded
   list before it is copied is not copied either. A Jobs note let go once its
@@ -1291,7 +1293,10 @@ was silent, so the run ended as if all had gone.
   phone, as the Jobs notes let go before LG1 are; and each note home refused
   is listed with why, VO2 in `lib/voice-home/model.ts`, GWB23), and a run whose copy pass left a
   note it could copy uncopied ends failed with why (`runEnd`: this phone's
-  fault, `fault`, before its lack of room, `room`), which `laneView` words.
+  fault, `fault`), which `laneView` words. A note with no room for a copy is
+  not uncopied: it goes straight from its store in the same run (VO3, #3975,
+  which retired the run's "No room" end, since room only came once home held
+  what the run could not send).
 - _Family:_ every source state of a note: still on the phone; a Jobs note a
   Drive share carried, copied before or not; its audio gone; its
   copy refused by the shelf (no room), by storage that won't keep the record,
@@ -1303,7 +1308,8 @@ was silent, so the run ended as if all had gone.
   share carried is a candidate like any other; a gone note is counted until
   settled); `lib/home-link/__tests__/voice-send.test.ts`
   (`sendVoice` and the lane's count over fake stores: a gone note fails no
-  run and stops waiting, no room fails the run and waits until it fits, a
+  run and stops waiting, a note with no room for a copy goes straight and
+  fails nothing ("VO3"), a
   read that throws or storage that won't keep the record fails it as the
   phone's fault and the pass goes on, and a Jobs note whose audio is gone is
   named gone; each before any run and after one; and "VO2": a refused note

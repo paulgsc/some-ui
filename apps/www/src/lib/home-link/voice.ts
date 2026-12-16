@@ -35,6 +35,7 @@ import { libraryTakesDesk } from "@/lib/library-takes"
 import { rustWeekDesk } from "@/lib/rust-rounds"
 import { reflections } from "@/lib/session-reflection"
 import { phoneVoiceHome } from "@/lib/voice-home"
+import { goingStraight } from "@/lib/voice-home/model"
 import type {
   Unsendable,
   VoiceHomeState,
@@ -70,11 +71,14 @@ export const voiceLane: Lane = {
   exchange: sendVoice,
   // A mark owed for a note set aside (MIC2), a Studio idea sent whole
   // (ST26), a note on an episode (SFEED6) and a video kept for home to make
-  // (ST33) are something to send too.
+  // (ST33) are something to send too, and so is a note going straight
+  // from its store for want of room for a copy (VO3).
   revision: () => {
-    const { waiting, aside } = phoneVoiceHome().getSnapshot()
+    const state = phoneVoiceHome().getSnapshot()
+    const { waiting, aside } = state
     return (
       waiting.length +
+      goingStraight(state).length +
       aside.owed.length +
       ideasNow().waiting +
       episodeNotesNow().waiting +
@@ -197,14 +201,16 @@ export function useRefusals(): {
 } {
   const home = phoneVoiceHome()
   const { refused } = useSyncExternalStore(home.subscribe, home.getSnapshot)
-  return {
-    refused,
-    // Tried again, it goes with the next send: ask for one now.
-    retry: (id): void => {
-      home.retry(id)
-      askLane(voiceLane)
-    },
-  }
+  return { refused, retry: retryVoiceNote }
+}
+
+/**
+ * Tries again a voice note home didn't take (GWB23): it goes with the next
+ * send, which this asks for now. Settings' list and My data's rows offer it.
+ */
+export function retryVoiceNote(id: string): void {
+  phoneVoiceHome().retry(id)
+  askLane(voiceLane)
 }
 
 /**

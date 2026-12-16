@@ -172,6 +172,7 @@ describe("where a new idea goes (ST26 b)", () => {
     expect(reachOf(unpaired, { kind: "unreachable", at: 1 })).toBe("unpaired")
     expect(reachOf(paired, { kind: "unreachable", at: 1 })).toBe("away")
     expect(reachOf(paired, { kind: "synced", at: 2 })).toBe("near")
+    // An earlier build's run end for want of room (before VO3, #3975).
     expect(reachOf(paired, { kind: "failed", why: "room" })).toBe("near")
     expect(reachOf(paired, null)).toBe("near")
     // A paired phone never says it isn't while its record is read (ST34).
