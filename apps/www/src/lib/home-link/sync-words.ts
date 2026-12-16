@@ -25,6 +25,10 @@ export type SyncEnd =
    */
   | { readonly kind: "other" }
 
+/** How many a sync left out because this phone is full. */
+export const skippedOf = ({ lessons, trees }: SyncReport): number =>
+  lessons.skipped + trees.skipped
+
 function describe(report: SyncReport): string {
   const { lessons, trees, failed } = report
   const parts = [
@@ -33,7 +37,7 @@ function describe(report: SyncReport): string {
   ]
   const removed = lessons.removed + trees.removed
   if (removed > 0) parts.push(`${removed} home no longer lists removed`)
-  const skipped = lessons.skipped + trees.skipped
+  const skipped = skippedOf(report)
   if (skipped > 0) parts.push(`${skipped} not added: this phone is full`)
   if (failed.length > 0) parts.push(`${failed.length} could not be fetched`)
   return parts.join(" · ")

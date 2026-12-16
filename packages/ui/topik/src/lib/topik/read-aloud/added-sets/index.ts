@@ -23,6 +23,8 @@
  * every tally, lens and progress row on it still reads and every word keeps
  * its pace. Bringing it back undoes exactly that. Nothing here deletes a set.
  */
+import type { Refusal } from "@some-ui/shared"
+import { toPage } from "@some-ui/shared"
 
 import { isRecord, jsonValues, type Salvaged } from "@some-ui/core-utils"
 import type {
@@ -67,6 +69,15 @@ export const setsInUse = (added: ReadonlyArray<AddedSet>): Array<AddedSet> =>
 export type SetIntake =
   | { ok: true; deck: ReadAloudDeck; dropped: number }
   | { ok: false; error: string }
+  /** Every place in use: what is full, and its key (KEY1). */
+  | { ok: false; full: Refusal }
+
+/**
+ * The sets in use are at `ADDED_SET_LIMIT`: `said`, and the key that makes
+ * room, archiving one in My data (KEY1, #3977). An interim key: #3983 makes
+ * word sets first in, first out, which replaces this refusal and its key.
+ */
+export const setsFull = (said: string): Refusal => toPage(said, "wordSets")
 
 /** Every line's level, the highest: what the set was written for. */
 export const setLevel = (deck: ReadAloudDeck): ReadAloudLevel =>
@@ -197,7 +208,9 @@ export function intakeSet(
   if (!replacing && inUseNow.length >= ADDED_SET_LIMIT) {
     return {
       ok: false,
-      error: `This phone keeps ${ADDED_SET_LIMIT} word sets in use, and has ${inUseNow.length}. Archiving one makes room.`,
+      full: setsFull(
+        `This phone keeps ${ADDED_SET_LIMIT} word sets in use, and has ${inUseNow.length}. Archiving one makes room.`
+      ),
     }
   }
   const after = resolveSets(addSet(added, deck, "")).sets

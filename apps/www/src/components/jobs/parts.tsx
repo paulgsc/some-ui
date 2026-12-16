@@ -90,6 +90,7 @@ export const VoiceNotes = ({
   return (
     <div className="flex flex-col gap-2 rounded-xl border border-dashed p-3">
       <TakeList
+        fullPage="sendHome"
         pattern={voice}
         answers={owner}
         takes={formTakes(state, owner)}

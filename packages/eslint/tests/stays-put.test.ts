@@ -27,12 +27,13 @@ describe("staysPutSites", () => {
     ).toBe(3)
   })
 
-  it("does not count a Notice, another role, or a line with none", () => {
+  it("does not count a Notice or RefusalNotice, another role, or a line with none", () => {
     expect(
       sites(`
         export const A = ({ a }) => (
           <div>
             {a && <Notice role="alert">Not saved</Notice>}
+            {a && <RefusalNotice role="alert" refusal={full} />}
             <div role="group">z</div>
             <p>no role</p>
           </div>

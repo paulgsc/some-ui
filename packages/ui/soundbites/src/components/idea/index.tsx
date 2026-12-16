@@ -8,7 +8,7 @@
 import type { JSX, ReactNode } from "react"
 import { useEffect, useId, useState, useSyncExternalStore } from "react"
 import { assertNever } from "@some-ui/core-utils"
-import { Button, Notice, Reading } from "@some-ui/shared"
+import { Button, Notice, Reading, RefusalNotice, toPage } from "@some-ui/shared"
 import type { TurnPhase } from "@some-ui/voice-capture"
 import { TURN_WORDS, turnNoticeSaid } from "@some-ui/voice-capture"
 import type { IdeaIntent, IdeaState } from "@soundbites/lib/idea/machine"
@@ -207,7 +207,15 @@ const Ask = ({
           </span>
         </Notice>
       )}
-      {notice !== null && <Notice>{turnNoticeSaid(notice)}</Notice>}
+      {notice === "takeFull" ? (
+        // No room for a take until home has the ones before it: its key (KEY1).
+        <RefusalNotice
+          tone="neutral"
+          refusal={toPage(turnNoticeSaid(notice), "sendHome")}
+        />
+      ) : notice !== null ? (
+        <Notice>{turnNoticeSaid(notice)}</Notice>
+      ) : null}
       {voice === "unavailable" && phase.kind === "typing" && (
         <Notice>{WORDS.noVoice}</Notice>
       )}

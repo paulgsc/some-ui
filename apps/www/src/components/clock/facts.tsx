@@ -24,7 +24,6 @@ import {
   Chip,
   Input,
   Label,
-  Notice,
   Sheet,
   SheetContent,
   SheetHeader,
@@ -66,6 +65,7 @@ import { splitOf } from "@/lib/clock/usual"
 import { weekStart } from "@/lib/clock/week"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 
+import { ClockNotice } from "@/components/clock/clock-notice"
 import { SHIFT_BACK, TimeSelect } from "./time-select"
 import { useClockKnown } from "./use-known"
 
@@ -158,9 +158,7 @@ const ShiftBody = ({
         <SheetTitle className="text-xl">{W.shiftSheet.title(name)}</SheetTitle>
       </SheetHeader>
       {refused !== null && (
-        <Notice tone="danger" onDismiss={() => setRefused(null)}>
-          {refused}
-        </Notice>
+        <ClockNotice line={refused} onDismiss={() => setRefused(null)} />
       )}
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-1">
@@ -266,9 +264,7 @@ const EventBody = ({
         <SheetTitle className="text-xl">{W.eventSheet.title}</SheetTitle>
       </SheetHeader>
       {refused !== null && (
-        <Notice tone="danger" onDismiss={() => setRefused(null)}>
-          {refused}
-        </Notice>
+        <ClockNotice line={refused} onDismiss={() => setRefused(null)} />
       )}
       <div className="flex flex-wrap gap-2">
         {(["appointment", "errand"] as const).map((k) => (
@@ -576,7 +572,8 @@ export const ClockFacts = (): JSX.Element => {
   return (
     <div className="mx-auto flex w-full max-w-md flex-col gap-4 pb-6">
       {said !== null && (
-        <Notice
+        <ClockNotice
+          line={said.line}
           tone={said.refused ? "danger" : "neutral"}
           onDismiss={() => setSaid(null)}
           action={
@@ -589,9 +586,7 @@ export const ClockFacts = (): JSX.Element => {
                   },
                 }
           }
-        >
-          {said.line}
-        </Notice>
+        />
       )}
       <header>
         <h1 className="text-xl font-bold tracking-tight">{W.facts.title}</h1>

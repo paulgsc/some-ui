@@ -6,6 +6,7 @@
 
 import type { JSX } from "react"
 import { useSyncExternalStore } from "react"
+import { RoomPageLink } from "@some-ui/shared"
 import type { TakePatternSnapshot } from "@some-ui/voice-capture"
 import { takeItemView } from "@some-ui/voice-capture"
 import { StepLayout } from "@topik/components/topik/handheld/step-layout"
@@ -76,7 +77,7 @@ const SummaryDetail = ({
       {full && (
         <p className="text-warning text-sm">
           The record is full and keeps no new answers until a home this phone is
-          paired with has the ones on it.
+          paired with has the ones on it. <RoomPageLink page="sendHome" />
         </p>
       )}
     </div>

@@ -53,6 +53,8 @@ export const FEEDBACK_WORDS = {
     unwritable:
       "The phone couldn't keep this note. Your picks are still here; try again.",
     full: "The phone already keeps a thousand notes, so it can't keep another. Your picks are still here.",
+    /** Why nothing makes room (KEY1): the record is append-only (SFEED6). */
+    fullWhy: "Every note is kept for good, so none goes to make room.",
   },
   keptHere: "Note kept on this phone.",
   /** The episode page's count of its notes. */
