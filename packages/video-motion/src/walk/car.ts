@@ -13,6 +13,14 @@
  * driving or parked: that is all the link can say. Each call it answers is
  * logged to page storage under `CAR_MOCKED_KEY`, so a step that reads it
  * shows the car was mocked (`evidence.json`).
+ *
+ * WALK15: it sends the plugin's "edge" to every listener whenever a stretch
+ * opens or ends by that clock, as the phone's receiver does while the app
+ * runs. Clock reads the car on that edge, at its start, and when the page
+ * comes to the front; on the APK the last never comes (#4017), so without
+ * the edge a walk's car was read once, at its start, and never sensed
+ * (run 49739774143). It looks each `EDGE_LOOK_MS`, so a clock moved while
+ * the app was away is heard as soon as the page's timers run again.
  */
 
 /** A stretch the car's Bluetooth was connected, as ISO instants. */
@@ -24,12 +32,17 @@ export const CAR_MOCKED_KEY = "walk:car-mocked"
 /** How many of its calls the log keeps, the newest last. */
 const LOG_MAX = 40
 
+/** How often it looks whether a stretch opened or ended, in ms. */
+export const EDGE_LOOK_MS = 1000
+
 /** The script that stands in for the car link, run before the page's own scripts. */
 export function carScript(stretches: ReadonlyArray<CarStretch>): string {
   return `(() => {
   const stretches = ${JSON.stringify(stretches)}.map((s) => ({ from: Date.parse(s.from), until: Date.parse(s.until) }))
   const device = { id: "00:00:00:00:CA:12", name: "Car (walk stand-in)" }
   let drainedThrough = -Infinity
+  const edges = new Map()
+  let listened = 0
   const log = (method) => {
     try {
       const kept = JSON.parse(window.localStorage.getItem(${JSON.stringify(CAR_MOCKED_KEY)}) || "[]")
@@ -55,8 +68,29 @@ export function carScript(stretches: ReadonlyArray<CarStretch>): string {
       drainedThrough = Math.max(drainedThrough, options.through)
       return undefined
     }
+    if (method === "removeListener") {
+      edges.delete(options.callbackId)
+      return undefined
+    }
     return undefined
   }
+  // Where each stretch stands by the wall clock: ahead, open or ended.
+  const phase = () => {
+    const now = Date.now()
+    return stretches.map((s) => (now < s.from ? "a" : now < s.until ? "o" : "e")).join("")
+  }
+  let seen = phase()
+  // Lifetime: the page's; the walk's page ends with its walk.
+  setInterval(() => {
+    const at = phase()
+    if (at === seen) return
+    seen = at
+    if (edges.size === 0) return
+    log("edge")
+    edges.forEach((cb) => {
+      try { cb({}) } catch (e) {}
+    })
+  }, ${String(EDGE_LOOK_MS)})
   const hook = (cap) => {
     if (!cap || cap.__walkCar) return cap
     Object.defineProperty(cap, "__walkCar", { value: true })
@@ -78,6 +112,12 @@ export function carScript(stretches: ReadonlyArray<CarStretch>): string {
       get: () => (plugin, method, options, cb) => {
         if (plugin !== "CarLink") return callback(plugin, method, options, cb)
         log(method)
+        if (method === "addListener" && options && options.eventName === "edge") {
+          listened += 1
+          const id = "walk-car-edge-" + String(listened)
+          edges.set(id, cb)
+          return id
+        }
         return "walk-car-" + method
       },
       set: (fn) => { callback = fn },

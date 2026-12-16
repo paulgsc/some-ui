@@ -22,6 +22,7 @@ import type { NowRead } from "@/lib/clock/now-say"
 import { nowOf } from "@/lib/clock/now-say"
 import type { ClockRecord } from "@/lib/clock/record"
 import { isClockRecord } from "@/lib/clock/record"
+import type { SensedPlace } from "@/lib/clock/sensors"
 import { utcInstantOf } from "@/lib/clock/time"
 import { policyOf } from "@/lib/clock/tune"
 import { dayOf } from "@/lib/clock/types"
@@ -34,9 +35,13 @@ describe("the Clock walk's story sample", () => {
 })
 
 /** What Now reads over `records` at `now`, as the screen does. */
-const nowAt = (records: ReadonlyArray<ClockRecord>, now: number): NowRead => {
+const nowAt = (
+  records: ReadonlyArray<ClockRecord>,
+  now: number,
+  placeNow: SensedPlace | null = null
+): NowRead => {
   const known = fold(records)
-  return nowOf(dayView(dayOf(now), known, now, policyOf(known)), null)
+  return nowOf(dayView(dayOf(now), known, now, policyOf(known)), placeNow)
 }
 
 describe("the time-jump probe's sample (C2425)", () => {
@@ -140,6 +145,16 @@ describe("the whole-day walk's sample (C2428)", () => {
     for (const now of arrivals) {
       const read = nowAt(saidBy(now - 1), now)
       expect(read.holding, `at ${String(now - day * 1440)}`).toBeNull()
+    }
+  })
+
+  it("guesses the car while the stand-in has it sensed, so the walk saves each drive as Clock guesses it (WALK15)", () => {
+    // In the car at 07:50 and 17:05, sensed as the car's edge tells Clock
+    // (car.ts): the walk changes no tile there before saving.
+    for (const now of [t(7, 50), t(17, 5)]) {
+      const read = nowAt(saidBy(now - 1), now, "car")
+      expect(read.holding, `at ${String(now - day * 1440)}`).toBeNull()
+      expect(read.proposal.task, `at ${String(now - day * 1440)}`).toBe("car")
     }
   })
 })

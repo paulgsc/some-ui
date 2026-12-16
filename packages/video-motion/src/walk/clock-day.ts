@@ -89,6 +89,12 @@ export function faceTime(hhmm: string, later = 0): string {
   return timeOfDay(h * 60 + m + later)
 }
 
+/**
+ * Now's own time, "Now · 7:50 AM" (Clock's `nowAt`), whole: a bare "1:10 PM"
+ * is found inside "11:10 PM" too.
+ */
+const nowAt = (time: string): string => `time:has-text("Now · ${time}")`
+
 /** How long an arrival waits for Clock's face to show its time: a minute's tick, and room past it. */
 const CATCH_UP_MS = 75_000
 
@@ -160,7 +166,7 @@ function dayOf(sample: Sample): ReadonlyArray<Step> {
         action: { kind: "dwell", ms: 500 },
         // That minute or the next: a tick aimed before the app went away can
         // land a minute on, past the arrival's.
-        until: `time:has-text("${faceTime(hhmm)}"), time:has-text("${faceTime(hhmm, 1)}")`,
+        until: `${nowAt(faceTime(hhmm))}, ${nowAt(faceTime(hhmm, 1))}`,
         waitMs: CATCH_UP_MS,
         holdMs: 2000,
       },
