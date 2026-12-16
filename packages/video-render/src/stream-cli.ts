@@ -22,7 +22,7 @@
  * their layout, their private terms and app chrome (`./stream-scan`).
  */
 
-import { existsSync } from "node:fs"
+import { existsSync, rmSync } from "node:fs"
 import {
   mkdir,
   mkdtemp,
@@ -51,7 +51,7 @@ import {
   type Sample,
   type StreamEvidence,
 } from "./stream-redaction"
-import { findsInFrame, findsInWords, touches } from "./stream-scan"
+import { findsInFrame, findsInWords, mostlyInside, union } from "./stream-scan"
 import {
   cutThrough,
   framesAt,
@@ -131,6 +131,19 @@ const times = (
   return out
 }
 
+/** Each stretch of a `length` ms cut that `read` times leave wider than `everyMs` unread, its edges included. */
+function unreadStretches(
+  read: ReadonlyArray<number>,
+  length: number,
+  everyMs: number
+): ReadonlyArray<readonly [number, number]> {
+  const edges = [0, ...[...read].sort((a, b) => a - b), length]
+  return edges.flatMap((t, i) => {
+    const next = edges[i + 1]
+    return next !== undefined && next - t > everyMs ? [[t, next] as const] : []
+  })
+}
+
 /** Heard words as runs by one voice: a line each for `index.md`. */
 function said(
   words: ReadonlyArray<PlacedWord>
@@ -165,6 +178,7 @@ async function index(file: string): Promise<void> {
   const facts = probed.value
   // A folder of its own, so no folder of the owner's is ever removed.
   const work = await mkdtemp(join(out, ".stream-work-"))
+  working.add(work)
   try {
     const known =
       values.known === undefined
@@ -225,6 +239,7 @@ async function index(file: string): Promise<void> {
     say(`wrote ${join(out, "index.md")}`)
   } finally {
     await rm(work, { recursive: true, force: true })
+    working.delete(work)
   }
 }
 
@@ -260,7 +275,7 @@ async function cut(file: string): Promise<void> {
   const toMs = clockMs(values.to ?? "")
   if (fromMs === null || toMs === null || toMs <= fromMs)
     return fail(["cut takes --from and --to, the end after the start"])
-  const { sampleEveryMs, mostCutMs, padPx } = STREAM_REDACTION_POLICY
+  const { sampleEveryMs, mostCutMs } = STREAM_REDACTION_POLICY
   if (toMs - fromMs > mostCutMs)
     return fail([`a cut runs at most ${clock(mostCutMs)}`])
   const setup = SetupSchema.parse(
@@ -280,6 +295,7 @@ async function cut(file: string): Promise<void> {
   if (indexed.words.length === 0)
     return fail([`${values.index}: its index heard nothing of the recording`])
   const work = await mkdtemp(join(out, ".stream-work-"))
+  working.add(work)
   const span = { fromMs, toMs }
   const own = { terms: setup.terms, chrome: setup.chrome }
   const partial = join(work, "cut.partial.mp4")
@@ -363,15 +379,27 @@ async function cut(file: string): Promise<void> {
       const lines = readFrame(png)
       if (lines === null)
         return [`the cut's frame at ${clock(atMs)} could not be read`]
-      // A doubtful word on or against a blur is the blur's own noise (its
-      // neighbour reread badly beside it); anywhere else it is something the
-      // first read never saw.
-      const blurred = r.blurs.filter((b) => b.fromMs <= atMs && atMs <= b.toMs)
+      // A doubtful word is forgiven only where something already judged
+      // lies: mostly inside a blur (the blurred pixels' noise), or mostly
+      // inside a line the first read saw at the samples either side and
+      // found clear (that line reread badly beside a blur). Anywhere else,
+      // even right beside a blur, it is something the first read never saw.
+      const blurred = r.blurs
+        .filter((b) => b.fromMs <= atMs && atMs <= b.toMs)
+        .map((b) => b.box)
+      const seenClear = samples
+        .filter((x) => Math.abs(x.atMs - fromMs - atMs) <= sampleEveryMs)
+        .flatMap((x) => (x.read ? x.lines : []))
+        .flatMap((l) => {
+          const box = union(l.words.map((w) => w.box))
+          return box === null ? [] : [box]
+        })
+      const judged = [...blurred, ...seenClear]
       return findsInFrame(lines, setup.regions, own)
         .filter(
           (f) =>
             f.kind !== "doubtful" ||
-            !blurred.some((b) => touches(f.box, b.box, padPx))
+            !judged.some((box) => mostlyInside(f.box, box))
         )
         .map((f) => `at ${clock(atMs)} a ${f.kind} can still be read`)
     })
@@ -383,9 +411,14 @@ async function cut(file: string): Promise<void> {
       null
     )
     const recheck = [
-      ...(again.length === 0
-        ? ["the cut's frames could not be read again"]
-        : []),
+      // Every stretch of the cut is read again, as the first read was.
+      ...unreadStretches(
+        again.map((f) => f.atMs),
+        length,
+        sampleEveryMs
+      ).map(
+        ([a, b]) => `the cut was not read again from ${clock(a)} to ${clock(b)}`
+      ),
       ...seenAgain,
       ...(heardAgain === null
         ? ["the cut could not be heard again"]
@@ -403,8 +436,20 @@ async function cut(file: string): Promise<void> {
     say(`cleared: ${video}`)
   } finally {
     await rm(work, { recursive: true, force: true })
+    working.delete(work)
   }
 }
+
+/**
+ * The work folders now in use, removed if the run is stopped (Ctrl-C), when
+ * no `finally` runs: they hold raw frames and sound.
+ */
+const working = new Set<string>()
+for (const signal of ["SIGINT", "SIGTERM"] as const)
+  process.on(signal, () => {
+    for (const dir of working) rmSync(dir, { recursive: true, force: true })
+    process.exit(130)
+  })
 
 async function main(): Promise<void> {
   const [command, file] = process.argv.slice(2)

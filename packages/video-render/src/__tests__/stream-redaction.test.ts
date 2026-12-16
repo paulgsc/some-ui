@@ -9,6 +9,7 @@ import {
 import {
   findsInFrame,
   findsInWords,
+  mostlyInside,
   type OcrLine,
 } from "@video-render/stream-scan"
 import { describe, expect, it } from "vitest"
@@ -63,6 +64,20 @@ describe("findsInFrame: the checklist read off a frame (LSR1, #3969)", () => {
     const find = finds.find((f) => f.kind === kind)
     expect(find).toBeDefined()
     expect(find?.box.x).toBeGreaterThan(60)
+  })
+
+  it("a number dialled from abroad is blurred to its last group", () => {
+    for (const text of ["001 555 123 4567", "011 44 20 7946 0958"]) {
+      const l = line(text, 0, 300)
+      const find = findsInFrame([l], REGIONS, OWN).find(
+        (f) => f.kind === "phone-number"
+      )
+      const last = l.words.at(-1)?.box
+      expect(find).toBeDefined()
+      expect(
+        (find?.box.x ?? 0) + (find?.box.width ?? 0)
+      ).toBeGreaterThanOrEqual((last?.x ?? 0) + (last?.width ?? 0))
+    }
   })
 
   it("two phone numbers side by side are both found", () => {
@@ -170,6 +185,9 @@ describe("findsInWords: the checklist heard (LSR1)", () => {
     expect(heard("call five five five twelve thirty four now")).toContain(
       "phone-number"
     )
+    expect(
+      heard("ring oh seven seven double oh nine double one two three now")
+    ).toContain("phone-number")
     expect(
       heard("at one ninety two dot one sixty eight dot one dot ten now")
     ).toContain("ip")
@@ -308,5 +326,20 @@ describe("stream-read: the tools' outputs", () => {
       { startMs: 0, endMs: 12_000 },
       { startMs: 12_000, endMs: 24_000 },
     ])
+  })
+})
+
+describe("mostlyInside: what the recheck forgives as a blur's own noise", () => {
+  const blur = { x: 100, y: 100, width: 200, height: 40 }
+  it("a word mostly in the blur is its noise; one just beside it is not", () => {
+    expect(mostlyInside({ x: 120, y: 105, width: 60, height: 20 }, blur)).toBe(
+      true
+    )
+    expect(mostlyInside({ x: 120, y: 145, width: 60, height: 18 }, blur)).toBe(
+      false
+    )
+    expect(mostlyInside({ x: 280, y: 105, width: 60, height: 20 }, blur)).toBe(
+      false
+    )
   })
 })

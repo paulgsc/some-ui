@@ -241,7 +241,9 @@ Two promises are held by a test, and the `describe` names carry their IDs.
 >     `evidence.json` as not cleared, before it reads the recording;
 >   - cuts to a partial file in its work folder only after `cleared` holds;
 >   - reads that file again at frames halfway between the first read's, and hears it again
->     (a doubtful word counts there unless a blur already covers it);
+>     (a doubtful word counts there unless it lies mostly inside a blur, or inside a line the
+>     first read saw and found clear a sample either side), and refuses any stretch of the cut
+>     left unread;
 >   - renames it to `cut.mp4` only when that second read and hearing find nothing;
 >   - works in a fresh folder of its own (`mkdtemp`), and removes it (frames, sound, partial
 >     file, filter graph) on every path, so no folder of the owner's is ever removed.

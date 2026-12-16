@@ -272,7 +272,11 @@ export function cutThrough(
   // `-filter_complex_script`, which an older one (6) alone knows.
   try {
     run("ffmpeg", args(["-/filter_complex", graph]))
-  } catch {
+  } catch (e) {
+    // Only an ffmpeg that doesn't know the option is tried the old way; any
+    // other failure (a full disk) is the cut's.
+    const told = e instanceof Error && "stderr" in e ? String(e.stderr) : ""
+    if (!/unrecognized option|option not found/iu.test(told)) throw e
     run("ffmpeg", args(["-filter_complex_script", graph]))
   }
 }

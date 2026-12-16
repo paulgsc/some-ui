@@ -114,7 +114,8 @@ const dateShaped = (groups: ReadonlyArray<string>): boolean =>
 /**
  * The phone numbers in one run of digits and separators, by character span
  * within it. Its groups of digits are taken from the left, as many as make
- * 9 to 15 digits (any country's number); a run too long for one is read as
+ * 9 to 15 digits and no more than 15 (any country's number, its prefix
+ * included); a run too long for one is read as
  * several, so two numbers side by side are both found. A single group of 7
  * or more digits (a number said digit by digit, a card), and a 3-4 local
  * number, are found as they are.
@@ -143,10 +144,9 @@ function phoneSpans(run: string): ReadonlyArray<{
       count += groups[j]?.digits.length ?? 0
       if (count > 15) break
       const taken = groups.slice(i, j + 1).map((g) => g.digits)
-      if (count >= 9 && !dateShaped(taken)) {
-        end = j
-        break
-      }
+      // Past 9 digits, the window takes every group it still can within
+      // 15, so a number's last group is never left over on its own.
+      if (count >= 9 && !dateShaped(taken)) end = j
       if (
         j === i + 1 &&
         taken.length === 2 &&
@@ -229,7 +229,7 @@ const right = (b: Box): number => b.x + b.width
 const bottom = (b: Box): number => b.y + b.height
 
 /** The smallest box holding every box. */
-function union(boxes: ReadonlyArray<Box>): Box | null {
+export function union(boxes: ReadonlyArray<Box>): Box | null {
   const [first, ...rest] = boxes
   if (first === undefined) return null
   let x0 = first.x
@@ -257,12 +257,12 @@ const inside = (b: Box, region: Box): boolean => {
   )
 }
 
-/** Whether two boxes overlap or lie within `pad` pixels of each other. */
-export const touches = (a: Box, b: Box, pad: number): boolean =>
-  a.x <= right(b) + pad &&
-  b.x <= right(a) + pad &&
-  a.y <= bottom(b) + pad &&
-  b.y <= bottom(a) + pad
+/** Whether at least half of `a`'s area lies inside `b`. */
+export const mostlyInside = (a: Box, b: Box): boolean => {
+  const w = Math.min(right(a), right(b)) - Math.max(a.x, b.x)
+  const h = Math.min(bottom(a), bottom(b)) - Math.max(a.y, b.y)
+  return w > 0 && h > 0 && w * h * 2 >= a.width * a.height
+}
 
 /** A line's text, and where each word's characters start in it. */
 function textOf(line: OcrLine): {
@@ -413,6 +413,24 @@ export function findsInFrame(
   })
 }
 
+/** A digit said as a word, for "double nine". */
+const DIGIT_WORDS: Readonly<Record<string, string>> = {
+  zero: "0",
+  oh: "0",
+  one: "1",
+  two: "2",
+  three: "3",
+  four: "4",
+  five: "5",
+  six: "6",
+  seven: "7",
+  eight: "8",
+  nine: "9",
+}
+
+/** How many times "double" and "triple" say the digit after them. */
+const REPEATS: Readonly<Record<string, number>> = { double: 2, triple: 3 }
+
 /**
  * Heard words as the text a pattern reads: "at" and "dot" between words said
  * as `@` and `.`, numbers said as words as digits, and the words around an
@@ -441,6 +459,17 @@ function spokenText(raw: ReadonlyArray<string>): {
         numbers.set(k, k === t.first ? t.word : "")
         if (k === t.first) reach[k] = t.last
       }
+  // "double nine", "triple oh": the digit said that many times.
+  raw.forEach((w, i) => {
+    const times = REPEATS[w.toLowerCase()]
+    const next =
+      DIGIT_WORDS[raw[i + 1]?.toLowerCase().replace(/[^a-z]/gu, "") ?? ""]
+    if (times !== undefined && next !== undefined) {
+      numbers.set(i, next.repeat(times))
+      numbers.set(i + 1, "")
+      reach[i] = i + 1
+    }
+  })
   const said = raw.map((w, i) => {
     const bare = w.toLowerCase().replace(/[^a-z]/gu, "")
     const between = i > 0 && i < raw.length - 1
