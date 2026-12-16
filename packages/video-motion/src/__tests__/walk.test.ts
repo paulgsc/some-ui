@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs"
 import { DASHBOARD_WALKS } from "@some-ui/video-render"
-import { CAR_MOCKED_KEY, carScript } from "@video-motion/walk/car"
+import { CAR_MOCKED_KEY, carScript, EDGE_LOOK_MS } from "@video-motion/walk/car"
 import { clock } from "@video-motion/walk/clock"
 import { clockDay, faceTime, MOCKED } from "@video-motion/walk/clock-day"
 import { clockJump } from "@video-motion/walk/clock-jump"
@@ -582,11 +582,13 @@ describe("Clock's whole day (C2428)", () => {
       "apps/www/src/lib/clock/words.ts",
       "apps/www/src/lib/clock/mode-seed.ts",
     ])
-    // Times of day are Clock's timeOfDay, not a word of its table.
-    for (const text of selectorTexts(walk).filter(
-      (t) => !/^\d{1,2}:\d\d [AP]M$/.test(t)
-    ))
+    // Times of day are Clock's timeOfDay, not a word of its table: Now
+    // writes them after its own "Now · ".
+    const nowAt = /^Now · \d{1,2}:\d\d [AP]M$/
+    for (const text of selectorTexts(walk).filter((t) => !nowAt.test(t)))
       expect(literals, text).toContain(text)
+    expect(selectorTexts(walk).some((t) => nowAt.test(t))).toBe(true)
+    expect(literals).toContain("Now · ${at}")
   })
 
   it("WALK14: waits after every arrival, past a minute's tick, for Clock's face to say the time it came back to, before anything reads the guess", () => {
@@ -596,7 +598,7 @@ describe("Clock's whole day (C2428)", () => {
       const at = times[i] ?? ""
       // The arrival's minute, or the next, where an earlier-aimed tick lands.
       expect(next?.until, st.label).toBe(
-        `time:has-text("${faceTime(hhmm(at))}"), time:has-text("${faceTime(hhmm(at), 1)}")`
+        `time:has-text("Now · ${faceTime(hhmm(at))}"), time:has-text("Now · ${faceTime(hhmm(at), 1)}")`
       )
       expect(next?.waitMs ?? 0, st.label).toBeGreaterThan(60_000)
     })
@@ -697,7 +699,12 @@ describe("the car's stand-in (C2427)", () => {
       method: string,
       options?: unknown
     ) => Promise<unknown>
-    nativeCallback?: (plugin: string, method: string) => string
+    nativeCallback?: (
+      plugin: string,
+      method: string,
+      options?: unknown,
+      cb?: (data: unknown) => void
+    ) => string
   }
   const stretches = [
     { from: "2026-11-02T07:45:00.000Z", until: "2026-11-02T08:15:00.000Z" },
@@ -777,6 +784,57 @@ describe("the car's stand-in (C2427)", () => {
       "read",
       "addListener",
     ])
+  })
+  it("WALK15: tells its edge listeners each time a stretch opens or ends by the wall clock, and no one it let go", async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date("2026-11-02T06:30:00.000Z"))
+    const { window, kept } = page()
+    new Function("window", carScript(stretches))(window)
+    const cap: Bridge = {}
+    window["Capacitor"] = cap
+    cap.nativePromise = (): Promise<unknown> => Promise.resolve("phone")
+    cap.nativeCallback = (): string => "phone-callback"
+    const heard: Array<string> = []
+    // As Capacitor's addListener calls it on Android.
+    const id = cap.nativeCallback(
+      "CarLink",
+      "addListener",
+      { eventName: "edge" },
+      () => {
+        heard.push(new Date().toISOString().slice(11, 16))
+      }
+    )
+    await vi.advanceTimersByTimeAsync(EDGE_LOOK_MS * 3)
+    expect(heard).toEqual([])
+    // The app put away, the clock moved on, the page's timers run again.
+    vi.setSystemTime(new Date("2026-11-02T07:50:00.000Z"))
+    await vi.advanceTimersByTimeAsync(EDGE_LOOK_MS)
+    expect(heard).toEqual(["07:50"])
+    await vi.advanceTimersByTimeAsync(EDGE_LOOK_MS * 3)
+    expect(heard).toEqual(["07:50"])
+    vi.setSystemTime(new Date("2026-11-02T08:20:00.000Z"))
+    await vi.advanceTimersByTimeAsync(EDGE_LOOK_MS)
+    expect(heard).toEqual(["07:50", "08:20"])
+    // As Capacitor's remove() calls it on Android: a callback, like addListener.
+    cap.nativeCallback(
+      "CarLink",
+      "removeListener",
+      { eventName: "edge", callbackId: id },
+      () => undefined
+    )
+    vi.setSystemTime(new Date("2026-11-02T12:20:00.000Z"))
+    await vi.advanceTimersByTimeAsync(EDGE_LOOK_MS)
+    expect(heard).toEqual(["07:50", "08:20"])
+    const log = z
+      .array(z.object({ method: z.string() }))
+      .parse(JSON.parse(kept.get(CAR_MOCKED_KEY) ?? "[]"))
+    expect(log.map((l) => l.method)).toEqual([
+      "addListener",
+      "edge",
+      "edge",
+      "removeListener",
+    ])
+    vi.useRealTimers()
   })
 })
 

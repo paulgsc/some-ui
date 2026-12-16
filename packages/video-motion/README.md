@@ -64,7 +64,9 @@ pnpm --filter @some-ui/video-motion motion video <video folder> [--series <folde
     same way, from 06:30 on `apps/www/tests/walk/clock-day.json`. Two things are made up
     and named on every step that rests on them: the car's Bluetooth, played by a stand-in
     for the phone's car link under the app's own `lib/car-link/native.ts` (`src/walk/car.ts`,
-    `Walk.car`, C2427), and the home network (`network`, the stand-in home's `/away`). A
+    `Walk.car`, C2427), which sends the plugin's "edge" each time a stretch opens or ends,
+    as the phone's receiver does (WALK15), and the home network (`network`, the stand-in
+    home's `/away`). A
     step can pick a native select's option by its words (`select`). Its words are
     `apps/www/tests/walk/clock-day-walkthrough.json`, fitted to the run's frames before a
     render.
