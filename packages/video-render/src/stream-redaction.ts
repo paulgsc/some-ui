@@ -15,7 +15,7 @@ import { assertNever, lcsAlignment } from "@some-ui/core-utils"
 import { z } from "zod"
 
 import { STREAM_POLICY } from "./stream-policy"
-import type { StreamWord } from "./stream-read"
+import { tall, type StreamWord } from "./stream-read"
 import {
   FIND_KINDS,
   findsInFrame,
@@ -23,7 +23,6 @@ import {
   mostlyInside,
   normalized,
   overlaps,
-  sameWord,
   union,
   wholly,
   type Box,
@@ -86,6 +85,8 @@ export type CutSpan = Stretch
 
 export type Redaction = {
   readonly span: CutSpan
+  /** The recording's frame, which the covers' boxes are in. */
+  readonly frame: Frame
   readonly blurs: ReadonlyArray<Blur>
   readonly mutes: ReadonlyArray<Mute>
   readonly blocked: ReadonlyArray<Blocked>
@@ -202,8 +203,8 @@ export function redact(
   const clip = (ms: number): number =>
     Math.min(span.toMs, Math.max(span.fromMs, ms)) - span.fromMs
   // A neighbour still shows a find when it reads, where the find's line
-  // was, one of that line's words: the find itself may be misread there
-  // ("example" as "exarnple"), the words around it not. Only the find's own
+  // was, a word alike one of that line's: the find itself misread there
+  // ("example" as "exarnple") or the words around it. Only the find's own
   // line counts, so a cover over the whole phone does not ride on the app's
   // unchanging chrome.
   const still = (
@@ -214,7 +215,9 @@ export function redact(
     const s = within[k]
     return (
       s !== undefined &&
-      wordsOn(s, box).some((w) => words.some((x) => sameWord(w, x)))
+      wordsOn(s, box).some((w) =>
+        words.some((x) => likeness(w, x) >= STREAM_POLICY.alikeShare)
+      )
     )
   }
   const blurs: Array<Blur> = []
@@ -254,6 +257,7 @@ export function redact(
   }))
   return {
     span,
+    frame,
     blurs: joined(blurs).filter((b) => b.toMs > b.fromMs),
     mutes: mutes.filter((m) => m.toMs > m.fromMs),
     blocked,
@@ -289,12 +293,13 @@ function likeness(a: string, b: string): number {
  *   read as glyphs. A pattern's find (an address, a key, a number, a private
  *   term) or a phone screen's is never forgiven: read through a cover at
  *   all, the cover failed;
- * - a doubtful word, lying beside a cover or stretched over an opaque fill
- *   (under which nothing can be read) but not mostly under a blur, that
- *   reads alike (`alikeShare`) a clear word the first read saw on that spot
- *   within a sample either side, or those words in order: words it read
- *   with confidence and that no find of its own sample covered. A reread of
- *   a find itself is never forgiven.
+ * - a doubtful word, not mostly under the blurs, that is the very letters
+ *   of a clear word the first read saw on that spot within a sample either
+ *   side, or of those words in order ("mail me" reread as "mailme"); or,
+ *   lying against a cover or stretched over an opaque fill (under which
+ *   nothing can be read), that reads alike them (`alikeShare`) with no more
+ *   letters. Clear words are read with confidence and touch no find of their
+ *   own sample, so a reread of a find itself is never forgiven.
  *
  * Text changed in place, a line scrolled in, or anything read with
  * confidence under a cover is something the first read never saw. `atMs`
@@ -309,13 +314,19 @@ export function recheckFinds(
   regions: Regions,
   own: PrivateTerms
 ): ReadonlyArray<FrameFind> {
-  const { sampleEveryMs, glyphConfidence, alikeShare, minConfidence } =
-    STREAM_POLICY
+  const {
+    sampleEveryMs,
+    glyphConfidence,
+    alikeShare,
+    minConfidence,
+    mostlyShare,
+    padPx,
+  } = STREAM_POLICY
   const lying = r.blurs.filter((b) => b.fromMs <= atMs && atMs <= b.toMs)
   const covers = lying.map((b) => b.box)
   const blurred = lying.filter((b) => !FILLED.has(b.why)).map((b) => b.box)
-  // The clear words the first read saw nearby: read with confidence, and in
-  // no find of their own sample.
+  // The clear words the first read saw nearby: read with confidence, and
+  // touching no find of their own sample.
   const seen = first
     .filter((s) => Math.abs(s.atMs - r.span.fromMs - atMs) <= sampleEveryMs)
     .flatMap((s) => {
@@ -326,9 +337,13 @@ export function recheckFinds(
         .filter(
           (w) =>
             w.conf >= minConfidence &&
-            !finds.some((box) => mostlyInside(w.box, box))
+            !finds.some((box) => overlaps(w.box, box))
         )
     })
+  // How much of a box lies under the blurs, together.
+  const underBlurs = (box: Box): number =>
+    blurred.reduce((sum, b) => sum + overlapArea(box, b), 0) /
+    Math.max(1, box.width * box.height)
   return lines.flatMap((line) =>
     findsInFrame([line], regions, own).filter((f) => {
       const words = line.words.filter((w) => mostlyInside(w.box, f.box))
@@ -337,19 +352,28 @@ export function recheckFinds(
         words.length > 0 &&
         words.every(
           (w) =>
-            w.conf < glyphConfidence && covers.some((box) => wholly(w.box, box))
+            w.conf < glyphConfidence &&
+            (covers.some((box) => wholly(w.box, box)) ||
+              (tall(w, r.frame.height) &&
+                covers.some((box) => overlaps(w.box, box))))
         )
       if (glyphs) return false
       if (f.kind !== "doubtful") return true
-      // Under a blur a word may be what the blur failed to hide; under an
-      // opaque fill nothing can be read, so a word stretched over one is read
-      // from its visible part.
-      if (blurred.some((box) => mostlyInside(f.box, box))) return true
+      // Under the blurs a word may be what they failed to hide; under an
+      // opaque fill nothing can be read, so a word stretched over one is
+      // read from its visible part.
+      if (underBlurs(f.box) >= mostlyShare) return true
+      const beside = covers.some((box) =>
+        overlaps(f.box, {
+          x: box.x - padPx,
+          y: box.y - padPx,
+          width: box.width + 2 * padPx,
+          height: box.height + 2 * padPx,
+        })
+      )
       // A doubtful find is one word's, on that word's own box.
       const text = line.words.find((w) => sameBox(w.box, f.box))?.text ?? ""
-      // Alike one clear word seen there, or the clear words seen there read
-      // in order ("mail me at" reread as one block).
-      // Each word once: two passes and two samples read the same words.
+      // Each clear word once: two passes and two samples read the same.
       const there = seen
         .filter((w) => overlaps(w.box, f.box))
         .sort((a, b) => a.box.x - b.box.x)
@@ -358,14 +382,32 @@ export function recheckFinds(
             all.findIndex((x) => normalized(x.text) === normalized(w.text)) ===
             i
         )
-      return !(
-        there.some((w) => likeness(w.text, text) >= alikeShare) ||
-        (there.length > 1 &&
-          likeness(there.map((w) => w.text).join(""), text) >= alikeShare)
+      const clear = [
+        ...there.map((w) => w.text),
+        ...(there.length > 1 ? [there.map((w) => w.text).join("")] : []),
+      ]
+      // The very letters of clear words seen there ("mail me" reread as
+      // "mailme") show nothing new, anywhere; beside a cover, a reread alike
+      // them, with no more letters (a letter more came from somewhere).
+      const same = clear.some(
+        (c) => normalized(c) !== "" && normalized(c) === normalized(text)
       )
+      const alike =
+        beside &&
+        clear.some(
+          (c) =>
+            normalized(text).length <= normalized(c).length + 1 &&
+            likeness(c, text) >= alikeShare
+        )
+      return !(same || alike)
     })
   )
 }
+
+/** The area two boxes share, in pixels. */
+const overlapArea = (a: Box, b: Box): number =>
+  Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) *
+  Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y))
 
 /**
  * Each window of a cut, `windowMs` long, where the first hearing heard

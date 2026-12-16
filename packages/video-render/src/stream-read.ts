@@ -162,40 +162,51 @@ export function sceneList(csv: string): ReadonlyArray<StreamScene> {
 
 /**
  * The times, in ms on the recording's clock, where ffmpeg's scene filter saw
- * the picture change (`select='gt(scene,x)',showinfo` printing `pts_time:`
- * to stderr), its clock starting at `offsetMs`; at most `mostPerSecond` in
- * any one second, the first of them kept.
+ * the picture change (`select='gt(scene,x)',metadata=print` printing each
+ * frame's `pts_time:` and its `lavfi.scene_score=` to stderr), its clock
+ * starting at `offsetMs`: in any one second, the `mostPerSecond` that changed
+ * most, so a webcam's steady noise does not crowd out a flash.
  */
 export function changeTimes(
   stderr: string,
   offsetMs: number,
   mostPerSecond: number
 ): ReadonlyArray<number> {
-  const perSecond = new Map<number, number>()
-  const out: Array<number> = []
-  for (const m of stderr.matchAll(/pts_time:\s*([\d.]+)/gu)) {
-    const at = Math.round(Number(m[1]) * 1000) + offsetMs
-    if (!Number.isFinite(at)) continue
-    const second = Math.floor(at / 1000)
-    const n = perSecond.get(second) ?? 0
-    if (n >= mostPerSecond) continue
-    perSecond.set(second, n + 1)
-    out.push(at)
+  const frames: Array<{ at: number; score: number }> = []
+  for (const line of stderr.split(/\r?\n/u)) {
+    const time = /pts_time:\s*([\d.]+)/u.exec(line)
+    if (time !== null) {
+      frames.push({
+        at: Math.round(Number(time[1]) * 1000) + offsetMs,
+        score: 0,
+      })
+      continue
+    }
+    const score = /lavfi\.scene_score=([\d.]+)/u.exec(line)
+    const last = frames.at(-1)
+    if (score !== null && last !== undefined) last.score = Number(score[1])
   }
-  return out
+  const bySecond = new Map<number, Array<{ at: number; score: number }>>()
+  for (const f of frames) {
+    if (!Number.isFinite(f.at)) continue
+    const second = Math.floor(f.at / 1000)
+    bySecond.set(second, [...(bySecond.get(second) ?? []), f])
+  }
+  return [...bySecond.values()]
+    .flatMap((fs) =>
+      [...fs].sort((a, b) => b.score - a.score).slice(0, mostPerSecond)
+    )
+    .map((f) => f.at)
+    .sort((a, b) => a - b)
 }
 
 /**
- * Lines without the "words" taller than `tallestWordShare` of a frame
- * `frameHeight` tall: picture regions OCR took for glyphs (a blurred phone,
- * a panel), never text a viewer reads.
+ * Whether a word OCR read is taller than `tallestWordShare` of a frame
+ * `frameHeight` tall: a picture region it may have taken for a glyph (a
+ * blurred phone, a panel). Only the recheck may forgive one, and only read
+ * at glyph confidence (C2423); a tall word is never dropped from a read.
  */
-export function textOnly(
-  lines: ReadonlyArray<OcrLine>,
+export const tall = (
+  word: { readonly box: { readonly height: number } },
   frameHeight: number
-): ReadonlyArray<OcrLine> {
-  const tallest = frameHeight * STREAM_POLICY.tallestWordShare
-  return lines
-    .map((l) => ({ words: l.words.filter((w) => w.box.height <= tallest) }))
-    .filter((l) => l.words.length > 0)
-}
+): boolean => word.box.height > frameHeight * STREAM_POLICY.tallestWordShare

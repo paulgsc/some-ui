@@ -226,8 +226,9 @@ Two promises are held by a test, and the `describe` names carry their IDs.
     - in a records region, every word that is not app chrome;
     - any word OCR read with low confidence.
 
-    A "word" taller than a fifth of the frame (`tallestWordShare`, `textOnly`) is a picture
-    region OCR took for a glyph, and is dropped before the scan.
+    Every word OCR reads is scanned, however tall: a word taller than a fifth of the frame
+    (`tall`) may be a picture region taken for a glyph, which only the second read may forgive
+    (LSR3).
 
     Heard, an address or a number said as words ("double oh nine", "twelve thirty four"), or
     split into tokens, is found too. OCR's lines are joined where a sparse read split one line
@@ -251,8 +252,8 @@ Two promises are held by a test, and the `describe` names carry their IDs.
     at several, a neighbour that misreads a find, a change between samples, words across the
     span's edges.
   - _Tolerance:_ a change the scene score puts below `sceneChange.threshold` (a few characters
-    on a still screen), or more changes in a second than `mostPerSecond`, shown and gone between
-    two samples, is not read. The second read samples at other times, halfway between and at
+    on a still screen), or a change in a second that changed less than its `mostPerSecond`
+    biggest changes, shown and gone between two samples, is not read. The second read samples at other times, halfway between and at
     the cut's own changes (LSR3), which narrows this; LSR4's frame sheet is the last look.
 
 > **LSR3: only a cleared, rechecked cut is kept, and a session reads nothing raw.**
@@ -269,8 +270,8 @@ Two promises are held by a test, and the `describe` names carry their IDs.
 >     between the first read's and where the cut's picture changes) and hears it again with
 >     another Whisper model, refusing what
 >     `recheckFinds` finds (it forgives only a record or doubtful find read as glyphs wholly under
->     covers, never a pattern's or a phone screen's, and a clear word reread alike beside a
->     cover or over an opaque fill, never under a blur, C2423), any stretch left unread, and any window the second hearing
+>     covers, never a pattern's or a phone screen's, and a clear word reread to the letter, or
+>     alike against a cover or over an opaque fill, never under the blurs, C2423), any stretch left unread, and any window the second hearing
 >     heard less than half of (`unheardStretches`);
 >   - renames it to `cut.mp4` only when that second read and hearing find nothing;
 >   - removes its work folder on every path, a stop by signal included.
@@ -284,8 +285,12 @@ Two promises are held by a test, and the `describe` names carry their IDs.
 >
 > - _Falsified by_ a hunk in `stream-cli.ts`, `stream-tools.ts` or `stream-redaction.ts` that
 >   does any of these:
->   - writes or copies a file outside `--out`, or adds a network call (an upload, a fetch, a
->     remote transcriber);
+>   - writes or copies a file outside `--out` and `--raw`, or adds a network call (an upload,
+>     a fetch, a remote transcriber);
+>   - loosens what the second read or hearing forgives or misses: `glyphConfidence`,
+>     `alikeShare`, `mostlyShare`, `tallestWordShare`, `secondHearing`, `sceneChange` or
+>     `sampleEveryMs` in `stream-policy.ts`, or `tall`, `mostlyInside`, `wholly`, `likeness`
+>     or `changeTimes`;
 >   - writes raw read or heard text into `index.md` or `evidence.json`, or anything raw
 >     (`index.json`, a work folder) into `--out`, or lets `--out` and `--raw` be one folder or
 >     one inside the other;
@@ -305,8 +310,8 @@ Two promises are held by a test, and the `describe` names carry their IDs.
 >     other than its own;
 >   - renames, moves or deletes `cleared`, `redact` or the recheck, so that the cut no longer
 >     passes through them.
-> - _Scope:_ `packages/video-render/src/stream-cli.ts`, `packages/video-render/src/stream-tools.ts`
->   and `packages/video-render/src/stream-redaction.ts`.
+> - _Scope:_ `packages/video-render/src/stream-cli.ts`, `stream-tools.ts`, `stream-redaction.ts`,
+>   `stream-policy.ts`, `stream-read.ts` and `stream-scan.ts`, under `packages/video-render/src/`.
 > - _Why not enforced:_
 >   - Lint sees a call, not where its path points, nor what a string printed holds.
 >   - A type cannot say that a file stays on one computer.

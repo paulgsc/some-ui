@@ -233,10 +233,6 @@ const inside = (b: Box, region: Box): boolean => {
 export const overlaps = (a: Box, b: Box): boolean =>
   a.x < right(b) && b.x < right(a) && a.y < bottom(b) && b.y < bottom(a)
 
-/** Whether two words read as one, in any case and whatever marks OCR added. */
-export const sameWord = (a: string, b: string): boolean =>
-  normalized(a) !== "" && normalized(a) === normalized(b)
-
 /** Whether at least `mostlyShare` of `a`'s area lies inside `b`. */
 export const mostlyInside = (a: Box, b: Box): boolean => {
   const w = Math.min(right(a), right(b)) - Math.max(a.x, b.x)
@@ -260,6 +256,11 @@ const JOINED_KINDS: ReadonlySet<FindKind> = new Set<FindKind>([
 /** A token OCR may have split a key into: six or more key characters with a digit. */
 const keyish = (w: string): boolean => /^(?=.*\d)[\w-]{6,}$/u.test(w)
 
+/** A key's opening fragment: a known key prefix, or four or more capitals and digits. */
+const keyStart = (w: string): boolean =>
+  /^(?:AKIA|ASIA|gh[pousr]_|github_pat_|sk-|xox[abposr]-|AIza|eyJ)/u.test(w) ||
+  /^[A-Z0-9]{4,}$/u.test(w)
+
 /**
  * A line's words with no space where OCR split one thing: between two
  * key-like tokens ("deadbeef00112233 44556677aabbccdd"), and around an `@`,
@@ -277,7 +278,9 @@ function joinedOf(line: OcrLine): {
     const before = line.words[i - 1]?.text
     const glue =
       before !== undefined &&
-      ((keyish(before) && keyish(w.text)) ||
+      (((keyish(before) || keyStart(before)) && keyish(w.text)) ||
+        // An address split after its @, before its domain's dot.
+        /@[^.\s]*$/u.test(before) ||
         /[@./]$/u.test(before) ||
         /^[@./]/u.test(w.text))
     if (i > 0 && !glue) text += " "

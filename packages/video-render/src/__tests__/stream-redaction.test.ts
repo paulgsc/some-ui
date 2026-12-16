@@ -4,7 +4,7 @@ import {
   heardWords,
   ocrLines,
   sceneList,
-  textOnly,
+  tall,
 } from "@video-render/stream-read"
 import {
   cleared,
@@ -437,7 +437,7 @@ describe("recheckFinds: what the second read of a cut refuses it for (LSR3)", ()
       )
     ).toEqual([])
     expect(
-      recheckFinds([doubtful("Mail", 55, 298)], 2000, r, samples, REGIONS, OWN)
+      recheckFinds([doubtful("At.", 237, 298)], 2000, r, samples, REGIONS, OWN)
     ).toEqual([])
   })
 
@@ -455,7 +455,7 @@ describe("recheckFinds: what the second read of a cut refuses it for (LSR3)", ()
     }
     expect(recheckFinds([glyph], 2000, r, samples, REGIONS, OWN)).toEqual([])
     expect(
-      recheckFinds([doubtful("Mai1", 64, 300)], 2000, r, samples, REGIONS, OWN)
+      recheckFinds([doubtful("at", 240, 300)], 2000, r, samples, REGIONS, OWN)
     ).toEqual([])
   })
 
@@ -698,17 +698,18 @@ describe("unheardStretches: the second hearing, window by window (LSR3)", () => 
 })
 
 describe("changeTimes: where the picture changes, read too (LSR2)", () => {
-  it("reads ffmpeg's showinfo times onto the recording's clock, a few a second at most", () => {
+  it("keeps the changes that changed most in each second, on the recording's clock", () => {
+    const frame = (t: number, score: number): string =>
+      `[Parsed_metadata_1 @ 0x1] frame:0 pts:1 pts_time:${String(t)}\n[Parsed_metadata_1 @ 0x1] lavfi.scene_score=${String(score)}`
     const stderr = [
-      "[Parsed_showinfo_1 @ 0x1] n:   0 pts:  91 pts_time:3.046 duration:1",
-      "[Parsed_showinfo_1 @ 0x1] n:   1 pts:  92 pts_time:3.1 duration:1",
-      "[Parsed_showinfo_1 @ 0x1] n:   2 pts:  93 pts_time:3.2 duration:1",
-      "[Parsed_showinfo_1 @ 0x1] n:   3 pts:  94 pts_time:3.3 duration:1",
-      "[Parsed_showinfo_1 @ 0x1] n:   4 pts: 212 pts_time:7.079 duration:1",
+      frame(3.0, 0.003),
+      frame(3.033, 0.003),
+      frame(3.067, 0.003),
+      frame(3.5, 0.05),
+      frame(7.079, 0.04),
     ].join("\n")
-    expect(changeTimes(stderr, 10_000, 3)).toEqual([
-      13_046, 13_100, 13_200, 17_079,
-    ])
+    // Webcam noise at the start of second 3 does not crowd out the flash.
+    expect(changeTimes(stderr, 10_000, 2)).toEqual([13_000, 13_500, 17_079])
   })
 })
 
@@ -768,22 +769,9 @@ describe("the carry and the recheck read a find's own line (LSR2, C2423)", () =>
     expect(recheckFinds([block], 2000, r, samples, REGIONS, OWN)).toEqual([])
   })
 
-  it("drops a word taller than a fifth of the frame: a picture, not text", () => {
-    const lines: ReadonlyArray<OcrLine> = [
-      {
-        words: [
-          {
-            text: "x",
-            box: { x: 1361, y: 53, width: 476, height: 966 },
-            conf: 18,
-          },
-        ],
-      },
-      line("Start", 1420, 900),
-    ]
-    expect(
-      textOnly(lines, 1080).map((l) => l.words.map((w) => w.text))
-    ).toEqual([["Start"]])
+  it("a word taller than a fifth of the frame is a picture region, kept in every read", () => {
+    expect(tall({ box: { height: 966 } }, 1080)).toBe(true)
+    expect(tall({ box: { height: 120 } }, 1080)).toBe(false)
   })
 })
 
@@ -823,5 +811,85 @@ describe("a clear word stretched over a fill is that word (C2423)", () => {
         (f) => f.kind
       )
     ).toContain("doubtful")
+  })
+})
+
+describe("this round's limits on the recheck and the scan (C2423, LSR1)", () => {
+  const samples = covering()
+  samples[2] = read(12_000, [line("Reach me at robin@example.com", 60, 300)])
+  const r = redact(span, samples, [], REGIONS, OWN, FRAME)
+  const fill = r.blurs.find((b) => b.why === "email")?.box
+  it("never forgives a word with more letters than the clear words seen there", () => {
+    if (fill === undefined) throw new Error("no fill")
+    const leaked: OcrLine = {
+      words: [
+        {
+          text: "Reachmeatrobin",
+          box: { x: 60, y: fill.y, width: fill.x - 60 + 40, height: 30 },
+          conf: 45,
+        },
+      ],
+    }
+    expect(
+      recheckFinds([leaked], 2000, r, samples, REGIONS, OWN).map((f) => f.kind)
+    ).toContain("doubtful")
+  })
+  it("forgives the very letters of clear words anywhere; alike ones only against a cover", () => {
+    const merged: OcrLine = {
+      words: [
+        {
+          text: "Reachme",
+          box: { x: 60, y: 300, width: 140, height: 30 },
+          conf: 45,
+        },
+      ],
+    }
+    expect(recheckFinds([merged], 2000, r, samples, REGIONS, OWN)).toEqual([])
+    const garbled: OcrLine = {
+      words: [
+        {
+          text: "Reachrne",
+          box: { x: 60, y: 300, width: 140, height: 30 },
+          conf: 45,
+        },
+      ],
+    }
+    expect(
+      recheckFinds([garbled], 2000, r, samples, REGIONS, OWN).map((f) => f.kind)
+    ).toEqual(["doubtful"])
+  })
+
+  it("never forgives a word that lies against no cover", () => {
+    const apart: OcrLine = {
+      words: [
+        {
+          text: "Reach",
+          box: { x: 60, y: 600, width: 100, height: 30 },
+          conf: 45,
+        },
+      ],
+    }
+    expect(
+      recheckFinds([apart], 2000, r, samples, REGIONS, OWN).map((f) => f.kind)
+    ).toEqual(["doubtful"])
+  })
+  it("carries a find through neighbours that misread it alike", () => {
+    const s = covering()
+    s[1] = read(11_000, [line("robin@example.com", 60, 300)])
+    s[2] = read(12_000, [line("robin@exarnple,corn", 60, 300)])
+    s[3] = read(13_000, [line("robin@exarnple,corn", 60, 300)])
+    s[4] = read(14_000, [line("robin@example.com", 60, 300)])
+    const covered = redact(span, s, [], REGIONS, OWN, FRAME).blurs.filter(
+      (b) => b.why === "email"
+    )
+    expect(covered.map((b) => [b.fromMs, b.toMs])).toEqual([[0, 4000]])
+  })
+  it("reads a key split after its prefix, and an address split before its dot", () => {
+    expect(kinds([line("key AKIA IOSFODNN7EXAMPLE end", 60, 60)])).toContain(
+      "token"
+    )
+    expect(kinds([line("mail robin@exa mple.com now", 60, 60)])).toContain(
+      "email"
+    )
   })
 })

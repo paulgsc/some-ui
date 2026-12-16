@@ -18,7 +18,6 @@ import {
   heardWords,
   ocrLines,
   sceneList,
-  textOnly,
   type StreamScene,
   type StreamWord,
 } from "./stream-read"
@@ -139,13 +138,11 @@ const scaledDown = (line: OcrLine, by: number): OcrLine => ({
  * passes its default threshold and Sauvola's over sparse text (which reads
  * dark text on a mid-gray banner the default loses); the second, over an
  * upscaled frame, reads it as one block and as sparse text, so it does not
- * share the first's blind spot. Boxes are the frame's own pixels, its
- * height `frameHeight`.
+ * share the first's blind spot. Boxes are the frame's own pixels.
  */
 export async function readFrame(
   png: string,
-  reading: Reading,
-  frameHeight: number
+  reading: Reading
 ): Promise<ReadonlyArray<OcrLine> | null> {
   const passes =
     reading === "first"
@@ -167,12 +164,7 @@ export async function readFrame(
     )
     const lines = ran.ok ? ocrLines(ran.stdout.toString("utf8")) : null
     if (lines === null) return null
-    out.push(
-      ...textOnly(
-        lines.map((l) => scaledDown(l, scale)),
-        frameHeight
-      )
-    )
+    out.push(...lines.map((l) => scaledDown(l, scale)))
   }
   return out
 }
@@ -264,7 +256,7 @@ export async function pictureChanges(
       file,
       "-an",
       "-vf",
-      `select='gt(scene\\,${String(threshold)})',showinfo`,
+      `select='gt(scene\\,${String(threshold)})',metadata=print:key=lavfi.scene_score`,
       "-f",
       "null",
       "-",

@@ -28,8 +28,9 @@
  * failed: never a file's contents, which an error could quote.
  */
 
-import { existsSync, rmSync } from "node:fs"
+import { existsSync, realpathSync, rmSync } from "node:fs"
 import {
+  copyFile,
   mkdir,
   mkdtemp,
   readFile,
@@ -37,7 +38,7 @@ import {
   rm,
   writeFile,
 } from "node:fs/promises"
-import { basename, join, resolve, sep } from "node:path"
+import { basename, dirname, join, resolve, sep } from "node:path"
 import { parseArgs } from "node:util"
 
 import { z } from "zod"
@@ -172,17 +173,31 @@ async function inWork(
  */
 async function folders(
   outArg: string,
-  rawArg: string
+  rawArg: string,
+  own: ReadonlyArray<string>
 ): Promise<{ readonly out: string; readonly raw: string }> {
-  const out = resolve(outArg)
-  const raw = resolve(rawArg)
+  await mkdir(resolve(outArg), { recursive: true })
+  await mkdir(resolve(rawArg), { recursive: true })
+  // Compared as the file system names them (links, short names, a drive's
+  // other spellings resolved), and in any case on Windows.
+  const real = (p: string): string => {
+    const at = realpathSync.native(resolve(p))
+    return process.platform === "win32" ? at.toLowerCase() : at
+  }
+  const out = real(outArg)
+  const raw = real(rawArg)
   const holds = (a: string, b: string): boolean =>
     b === a || b.startsWith(a.endsWith(sep) ? a : a + sep)
   if (holds(out, raw) || holds(raw, out))
     return fail(["--out and --raw are two folders, neither inside the other"])
-  await mkdir(out, { recursive: true })
-  await mkdir(raw, { recursive: true })
-  return { out, raw }
+  // The output folder holds only what a session may read: not the
+  // recording, the setup or the known lines.
+  for (const file of own)
+    if (holds(out, real(dirname(file))))
+      return fail([
+        "--out may not hold the recording, the setup or the known lines",
+      ])
+  return { out: resolve(outArg), raw: resolve(rawArg) }
 }
 
 /** Sample times with the picture's changes added, in order, each once. */
@@ -228,7 +243,13 @@ async function index(file: string): Promise<void> {
     return fail(["the known lines aren't stream.known-lines/1"])
   step = "checking Tesseract"
   await checkTesseract()
-  const { out, raw } = await folders(values.out, values.raw)
+  const { out, raw } = await folders(values.out, values.raw, [
+    file,
+    values.setup,
+    ...(values.known === undefined ? [] : [values.known]),
+  ])
+  // An output folder from before the raw folder was apart may hold an index.
+  await rm(join(out, "index.json"), { force: true })
   step = "probing the recording"
   const facts = await probe(file)
   const own = { terms: setup.terms, chrome: setup.chrome }
@@ -264,7 +285,7 @@ async function index(file: string): Promise<void> {
       seen.push({
         atMs,
         lines: await (async (): Promise<ReadonlyArray<string>> => {
-          const read = await readFrame(png, "first", facts.frame.height)
+          const read = await readFrame(png, "first")
           return read === null
             ? ["[unread]"]
             : redactedLines(read, setup.regions, own)
@@ -328,7 +349,10 @@ async function cut(file: string): Promise<void> {
     values.raw === undefined
   )
     return fail(["cut takes --setup, --raw and --out"])
-  const { out, raw } = await folders(values.out, values.raw)
+  const { out, raw } = await folders(values.out, values.raw, [
+    file,
+    values.setup,
+  ])
   const video = join(out, "cut.mp4")
   const evidenceFile = join(out, "evidence.json")
   // Before anything is read, no earlier run's cut or clearance is left.
@@ -384,7 +408,7 @@ async function cut(file: string): Promise<void> {
     )
     const samples: Array<Sample> = []
     for (const { atMs, png } of shots) {
-      const lines = await readFrame(png, "first", facts.frame.height)
+      const lines = await readFrame(png, "first")
       samples.push(
         lines === null ? { atMs, read: false } : { atMs, read: true, lines }
       )
@@ -451,7 +475,7 @@ async function cut(file: string): Promise<void> {
     )
     const seenAgain: Array<string> = []
     for (const { atMs, png } of again) {
-      const lines = await readFrame(png, "second", facts.frame.height)
+      const lines = await readFrame(png, "second")
       if (lines === null)
         seenAgain.push(`the cut's frame at ${stamp(atMs)} could not be read`)
       else
@@ -508,13 +532,20 @@ async function cut(file: string): Promise<void> {
             ),
           ]),
     ]
-    await writeFile(evidenceFile, evidenceText(evidence(recheck, true)))
-    if (recheck.length > 0)
+    if (recheck.length > 0) {
+      await writeFile(evidenceFile, evidenceText(evidence(recheck, false)))
       return fail([
         "The cut still shows or says what it mustn't, so it was not kept:",
         ...recheck,
       ])
-    await rename(partial, video)
+    }
+    // Into the output folder, across drives if they differ, and only then
+    // is the evidence written as cleared.
+    step = "keeping the cut"
+    const landing = join(out, ".cut.partial.mp4")
+    await copyFile(partial, landing)
+    await rename(landing, video)
+    await writeFile(evidenceFile, evidenceText(evidence(recheck, true)))
     say(`cleared: ${video}`)
   })
 }
