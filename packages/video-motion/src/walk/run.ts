@@ -27,6 +27,8 @@ import type { WalkFile } from "@some-ui/video-render"
 import type { Page } from "playwright-core"
 import { errors } from "playwright-core"
 
+import type { CarStretch } from "./car"
+import { carScript } from "./car"
 import type { StepEvidence, WalkEvidence } from "./evidence"
 import {
   PAGE_CLOCK,
@@ -81,7 +83,23 @@ type Action =
    */
   | { readonly kind: "jump"; readonly minutes: number }
   /** Send the app to the background and bring it back, as a person leaving and coming back does. */
-  | { readonly kind: "resume" }
+  | {
+      readonly kind: "resume"
+      /**
+       * The instant the device's clock is set to while the app is away
+       * (C2428): a jump, marked as one, to a time the walk names, so real
+       * time spent in the steps before it never adds up.
+       */
+      readonly at?: string
+    }
+  /** Pick an option of a native select by its words, as a person picks from the list (C2428). */
+  | { readonly kind: "select"; readonly target: string; readonly label: string }
+  /**
+   * The stand-in home answers again (`home`) or stops answering (`away`), as
+   * a phone on and off the home network finds it (C2428). Only a stage with
+   * a device can.
+   */
+  | { readonly kind: "network"; readonly at: "home" | "away" }
 
 /** One step: its action, then the screen it leaves, held `holdMs` on the walk's timeline. */
 export type Step = {
@@ -94,6 +112,8 @@ export type Step = {
   readonly holdMs: number
   /** Page storage keys read once the screen is taken, into `evidence.json` (C2426). */
   readonly reads?: ReadonlyArray<string>
+  /** What the step's screen rests on that the walk made up (the car, the home network), said in `evidence.json`. */
+  readonly mocked?: ReadonlyArray<string>
 }
 
 /** Where the walk is played: a closed union, one case per stage. */
@@ -110,6 +130,8 @@ export type Walk = {
    * what the page has kept since, so a walk's own taps stay kept.
    */
   readonly storage?: Readonly<Record<string, string>>
+  /** The car's Bluetooth, played to the page by a stand-in for the phone's car link (`./car`, C2427). */
+  readonly car?: ReadonlyArray<CarStretch>
   readonly steps: ReadonlyArray<Step>
 }
 
@@ -138,8 +160,14 @@ export type StageDevice = {
   readonly wallClock: () => Promise<number>
   /** Moves the wall clock forward by `minutes`; refused unless the device then says so. */
   readonly jump: (minutes: number) => Promise<void>
-  /** Sends the app to the background and brings it back, once its page says it is seen again. */
-  readonly resume: () => Promise<void>
+  /**
+   * Sends the app to the background and brings it back, once its page says
+   * it is seen again; with `awayTo` (ms since the epoch), the wall clock is
+   * set to it while the app is away, forward only.
+   */
+  readonly resume: (awayTo?: number) => Promise<void>
+  /** Turns the stand-in home's answers on (`home`) or off (`away`). */
+  readonly network: (at: "home" | "away") => Promise<void>
 }
 
 /**
@@ -168,6 +196,40 @@ export type Stage = {
   /** The device the stage drives, if it has one: only then can a walk jump or resume. */
   readonly device?: StageDevice
   readonly close: () => Promise<void>
+}
+
+/** A part of the page an action finds: a narrow view of Playwright's Locator. */
+type ActingLocator = {
+  first(): ActingLocator
+  boundingBox(): Promise<{
+    x: number
+    y: number
+    width: number
+    height: number
+  } | null>
+  click(): Promise<void>
+  fill(text: string): Promise<void>
+  pressSequentially(text: string): Promise<void>
+  selectOption(option: { label: string }): Promise<unknown>
+  scrollIntoViewIfNeeded(options: { timeout: number }): Promise<void>
+  waitFor(options: { state: "visible"; timeout: number }): Promise<void>
+}
+
+/**
+ * What a step's action and its evidence ask of a stage: a narrow view of
+ * `Stage`, which every stage is, so a test can stand one in.
+ */
+export type ActingStage = {
+  readonly page: {
+    locator(selector: string): ActingLocator
+    reload(): Promise<unknown>
+    goto(url: string): Promise<unknown>
+    waitForTimeout(ms: number): Promise<void>
+    evaluate(expression: string): Promise<unknown>
+  }
+  readonly place: Stage["place"]
+  readonly origin: string
+  readonly device?: StageDevice
 }
 
 /** What a walk leaves beside its snips, as `walk.json`: `@some-ui/video-render`'s, which a cards essay plays too. */
@@ -230,6 +292,13 @@ export function stepProblems(
     ) {
       problems.push(`${step.label}: it jumps a whole number of minutes ahead`)
     }
+    if (
+      step.action.kind === "resume" &&
+      step.action.at !== undefined &&
+      !Number.isFinite(Date.parse(step.action.at))
+    ) {
+      problems.push(`${step.label}: it comes back at a time that is no time`)
+    }
     if (step.reads?.some((key) => key.trim() === "") === true) {
       problems.push(`${step.label}: it reads a key with no name`)
     }
@@ -270,7 +339,7 @@ function openStage(
 
 /** Where the centre of `target` is on the snip, or a refusal naming the step. */
 async function centreOf(
-  stage: Stage,
+  stage: ActingStage,
   label: string,
   target: string
 ): Promise<{ x: number; y: number }> {
@@ -281,7 +350,7 @@ async function centreOf(
 }
 
 /** The stage's device, or a refusal naming the step that needed one. */
-function deviceOf(stage: Stage, label: string): StageDevice {
+function deviceOf(stage: ActingStage, label: string): StageDevice {
   if (stage.device === undefined) {
     throw new Error(`${label}: this stage has no device to move or resume`)
   }
@@ -289,8 +358,8 @@ function deviceOf(stage: Stage, label: string): StageDevice {
 }
 
 /** Does `action` on the stage's page; the tap it shows, if any. */
-async function act(
-  stage: Stage,
+export async function act(
+  stage: ActingStage,
   label: string,
   action: Action
 ): Promise<{ x: number; y: number } | typeof ABSENT | null> {
@@ -361,7 +430,21 @@ async function act(
       return null
     }
     case "resume": {
-      await deviceOf(stage, label).resume()
+      await deviceOf(stage, label).resume(
+        action.at === undefined ? undefined : Date.parse(action.at)
+      )
+      return null
+    }
+    case "select": {
+      const at = await centreOf(stage, label, action.target)
+      await page
+        .locator(action.target)
+        .first()
+        .selectOption({ label: action.label })
+      return at
+    }
+    case "network": {
+      await deviceOf(stage, label).network(action.at)
       return null
     }
     default: {
@@ -389,8 +472,8 @@ async function leftAt(stage: Stage, out: string, label: string): Promise<void> {
 }
 
 /** What `step` left, read once its screen `file` was taken, `elapsedMs` into the walk. */
-async function evidenceOf(
-  stage: Stage,
+export async function evidenceOf(
+  stage: ActingStage,
   step: Step,
   file: string,
   elapsedMs: number,
@@ -411,7 +494,12 @@ async function evidenceOf(
     ...(step.action.kind === "jump"
       ? { jumpedMinutes: step.action.minutes }
       : {}),
+    ...(step.action.kind === "resume" && step.action.at !== undefined
+      ? { jumpedTo: step.action.at }
+      : {}),
     ...(step.action.kind === "resume" ? { resumed: true as const } : {}),
+    ...(step.action.kind === "network" ? { network: step.action.at } : {}),
+    ...(step.mocked === undefined ? {} : { mocked: step.mocked }),
     ...(absent ? { absent: true as const } : {}),
     ...(reads.length === 0
       ? {}
@@ -488,6 +576,7 @@ export async function runWalk(
           ? []
           : [microphoneScript(walk.microphone)]),
         ...(walk.storage === undefined ? [] : [storageScript(walk.storage)]),
+        ...(walk.car === undefined ? [] : [carScript(walk.car)]),
       ])
       await stage.settle()
     } catch (e) {

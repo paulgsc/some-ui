@@ -37,6 +37,7 @@ import { promoCutList, releaseProblems, ReleaseSchema } from "./promo"
 import { renderComposition } from "./render"
 import { themePalette, walkLook } from "./theme-palette"
 import { clock } from "./walk/clock"
+import { clockDay } from "./walk/clock-day"
 import { clockJump } from "./walk/clock-jump"
 import { openMetrics, WEEK } from "./walk/dashboard-telemetry"
 import {
@@ -94,7 +95,8 @@ const entry =
  * `home-pipelines` and `home-pressure` for an essay, #3476). Suspender Ledger walks in the sandbox; Jobs,
  * Rust Rounds, Studio's Renders, TOPIK and Clock on the APK, inside a booted emulator
  * (`apps/mobile/walk/walk-apk.sh`). `clock-jump` is a probe, not a film
- * (C2425): walked only by APK Walk Probe, never by Snips Capture.
+ * (C2425), and `clock-day` Clock's whole day for the promo (C2428): both
+ * walked only by APK Walk Probe, never by Snips Capture.
  */
 const WALKS: ReadonlyMap<string, (sample: unknown) => Walk> = new Map([
   ["suspender-ledger", entry(suspenderLedger)],
@@ -104,6 +106,7 @@ const WALKS: ReadonlyMap<string, (sample: unknown) => Walk> = new Map([
   ["hangul-topik", entry(hangulTopik)],
   ["clock", entry(clock)],
   ["clock-jump", entry(clockJump)],
+  ["clock-day", entry(clockDay)],
   ["home-portfolio", entry(homePortfolio)],
   ["home-server", entry(homeServer)],
   ["home-server-rows", entry(homeServerRows)],

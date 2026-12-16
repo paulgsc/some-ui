@@ -1,0 +1,149 @@
+{
+  "schema": "some-ui.walkthrough/1",
+  "app": "clock-day",
+  "platform": "Android",
+  "stage": "On made-up data",
+  "fill": {
+    "title": "Clock",
+    "captions": [
+      "6:30, Clock's guess|on waking",
+      "Wrong piece?|Tap just that one",
+      "Getting up",
+      "Saved: getting up|from 6:30",
+      "Leaving home|(home net mocked)",
+      "Picked up 7:50, jumped|(car, home net mocked)",
+      "Gap deck, if it came|(car, home net mocked)",
+      "Driving, from 7:45|(car, home net mocked)",
+      "Picked up 8:20, jumped|(car, home net mocked)",
+      "Gap deck, if it came|(car, home net mocked)",
+      "Place is wrong: tap it|(home net mocked)",
+      "Work|(home net mocked)",
+      "Then the activity|(home net mocked)",
+      "Working|(home net mocked)",
+      "Working, from 8:15|(home net mocked)",
+      "Picked up 12:20, jumped|(car, home net mocked)",
+      "Gap deck, if it came|(car, home net mocked)",
+      "Only the car can be said|(car, home net mocked)",
+      "Lunch left unsaid|(car, home net mocked)",
+      "Picked up 12:55, jumped|(car, home net mocked)",
+      "Gap deck, if it came|(car, home net mocked)",
+      "Place: Work again|(home net mocked)",
+      "Work|(home net mocked)",
+      "Then the activity|(home net mocked)",
+      "Working|(home net mocked)",
+      "Working, from now|(home net mocked)",
+      "Timesheet at 12:55|(home net mocked)",
+      "Fill in the gaps|(home net mocked)",
+      "Tick the lunch gap|(home net mocked)",
+      "No Eating: Rest, nearest|(home net mocked)",
+      "Lunch kept as Rest|(home net mocked)",
+      "Back to Now|(home net mocked)",
+      "Picked up 17:05, jumped|(car, home net mocked)",
+      "Gap deck, if it came|(car, home net mocked)",
+      "Driving, from 17:00|(car, home net mocked)",
+      "Home network back|(car, home net mocked)",
+      "Picked up 17:40, jumped|(car mocked)",
+      "Gap deck, if it came|(car mocked)",
+      "Place first",
+      "Home",
+      "Then the activity",
+      "Leisure",
+      "Leisure, from 17:35|(5 min ago)",
+      "Picked up 19:45, jumped",
+      "Gap deck, if it came:|Later",
+      "Change the activity",
+      "Studying",
+      "Studying, from now",
+      "Picked up 22:25, jumped",
+      "Gap deck, if it came:|Later",
+      "Change the activity",
+      "Sleep",
+      "Then the next piece",
+      "Getting ready for bed",
+      "Getting ready,|from now",
+      "Picked up 23:10, jumped",
+      "Gap deck, if it came:|Later",
+      "Change the activity",
+      "Sleep",
+      "Then the next piece",
+      "Asleep",
+      "Asleep, from now",
+      "The whole day|in Timesheet"
+    ],
+    "chapters": [
+      {
+        "title": "Waking up",
+        "from": 0,
+        "narration": [
+          "Clock guesses what I'm doing from what I usually do, and I fix only the piece that's wrong.",
+          "This is one made-up working day on the real app, on a test phone with no account of mine on it. The clock is moved forward between stretches, so a day takes minutes."
+        ]
+      },
+      {
+        "title": "The drive in",
+        "from": 4,
+        "narration": [
+          "The test phone has no car, so a stand-in tells the app when it's in the car. That's all the car can say: in the car, not driving or parked.",
+          "The home network is made up the same way: home answers while I'm home and stays quiet while I'm away."
+        ]
+      },
+      {
+        "title": "At work",
+        "from": 8,
+        "narration": [
+          "After each jump the phone is picked up again. If Clock's gap cards are waiting, they come first, over the screen I came to check, and I put them off.",
+          "Work is said the same way: the place, then what I'm doing, and when it started."
+        ]
+      },
+      {
+        "title": "Parked|lunch",
+        "from": 15,
+        "narration": [
+          "Lunch is in the parked car. While the car is sensed, every other place is turned off, so the only thing Clock lets me say is the car.",
+          "So I leave lunch unsaid for now."
+        ]
+      },
+      {
+        "title": "Back to work",
+        "from": 19,
+        "narration": [
+          "Back at work, I say it again, then fill the gap from the Timesheet.",
+          "Fill in offers kinds of time, not my own activities, so lunch is kept as Rest, the nearest there is."
+        ]
+      },
+      {
+        "title": "The drive|home",
+        "from": 32,
+        "narration": [
+          "The drive home is said from when the car says it began, five minutes back."
+        ]
+      },
+      {
+        "title": "The evening",
+        "from": 35,
+        "narration": [
+          "Home answers again, so Clock knows I'm home, and only home can be said.",
+          "The evening is leisure, then some study."
+        ]
+      },
+      {
+        "title": "Bedtime",
+        "from": 48,
+        "narration": [
+          "Getting ready for bed is a routine with its own steps, so it takes one more tap to reach it.",
+          "Then sleep, from now."
+        ]
+      },
+      {
+        "title": "The day,|kept",
+        "from": 62,
+        "narration": [
+          "The Timesheet holds the day as it was said, gaps and guesses kept apart.",
+          "What went wrong along the way is in the issues, as it happened. I built this for my own days, and it's published as it is."
+        ]
+      }
+    ],
+    "cta": "Some UI|for Android",
+    "badges": ["Open source", "Data stays home"]
+  }
+}

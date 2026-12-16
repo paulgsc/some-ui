@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs"
 import { DASHBOARD_WALKS } from "@some-ui/video-render"
+import { CAR_MOCKED_KEY, carScript } from "@video-motion/walk/car"
 import { clock } from "@video-motion/walk/clock"
+import { clockDay, MOCKED } from "@video-motion/walk/clock-day"
 import { clockJump } from "@video-motion/walk/clock-jump"
 import { wantsEvidence } from "@video-motion/walk/evidence"
 import * as dashboards from "@video-motion/walk/home-dashboards"
@@ -45,7 +47,7 @@ import {
   walkthroughProblems,
   WalkthroughSchema,
 } from "@video-motion/walkthrough"
-import { describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import { z } from "zod"
 
 /** Jobs' story sample (WALK2), which the stand-in home answers and the walk reads. */
@@ -337,6 +339,10 @@ describe("the APK stage's device (C2426)", () => {
         return Promise.resolve()
       },
       where: () => Promise.resolve(at),
+      control: (path) => {
+        said.push(`control ${path}`)
+        return Promise.resolve()
+      },
     })
     return { device, said, waits }
   }
@@ -358,6 +364,7 @@ describe("the APK stage's device (C2426)", () => {
       waitVisible: () => Promise.resolve(),
       sleep: () => Promise.resolve(),
       where: () => Promise.resolve("/"),
+      control: () => Promise.resolve(),
     })
     await expect(unreadable.jump(1)).rejects.toThrow(/clock read as/)
   })
@@ -418,12 +425,39 @@ describe("the APK stage's device (C2426)", () => {
         waitVisible: () => Promise.reject(new Error("waited")),
         sleep: () => Promise.resolve(),
         where: () => Promise.resolve("https://localhost/clock"),
+        control: () => Promise.resolve(),
       })
       await expect(device.resume()).rejects.toThrow(
         /the app's icon did not start it: Starting/
       )
     }
   )
+
+  it("sets the clock while the app is away, between Home and the icon, forward only (C2428)", async () => {
+    const { device, said } = fake(nine30)
+    await device.resume(Date.UTC(2026, 10, 2, 11, 30, 0))
+    expect(said).toEqual([
+      "input keyevent KEYCODE_HOME",
+      RESUMED_COMMAND,
+      RESUMED_COMMAND,
+      "date +%s",
+      "date -u 110211302026.00",
+      "date +%s",
+      launcherCommand(PKG),
+    ])
+    const back = fake(nine30)
+    await expect(
+      back.device.resume(Date.UTC(2026, 10, 2, 9, 0, 0))
+    ).rejects.toThrow(/would go back/)
+    expect(back.said).not.toContain(launcherCommand(PKG))
+  })
+
+  it("takes the phone off the home network and back by the stand-in home's controls (C2428)", async () => {
+    const { device, said } = fake(nine30)
+    await device.network("away")
+    await device.network("home")
+    expect(said).toEqual(["control /away", "control /calm"])
+  })
 
   it("fails a resume whose Home never took, within its bound, before bringing anything back", async () => {
     const { device, said, waits } = fake(nine30, 0, Infinity)
@@ -434,6 +468,247 @@ describe("the APK stage's device (C2426)", () => {
     expect(waits).not.toContain("visible")
     // 15 s at a quarter second: bounded, never a page-side wait.
     expect(said.filter((c) => c === RESUMED_COMMAND)).toHaveLength(61)
+  })
+})
+
+describe("Clock's whole day (C2428)", () => {
+  const sample = clockDay.sample.parse(
+    JSON.parse(repoFile("apps/www/tests/walk/clock-day.json"))
+  )
+  const walk = clockDay.walk(sample)
+  const words = WalkthroughSchema.parse(
+    JSON.parse(repoFile("apps/www/tests/walk/clock-day-walkthrough.json"))
+  )
+  /** Each step's time on the device: the sample's start, then each arrival's. */
+  const times = walk.steps.reduce<Array<string>>((out, st) => {
+    const at =
+      st.action.kind === "resume" && st.action.at !== undefined
+        ? st.action.at
+        : (out.at(-1) ?? sample.start)
+    return [...out, at]
+  }, [])
+  const hhmm = (iso: string): string => iso.slice(11, 16)
+
+  it("walks the day forward to the times it names, never adding real time, and plays the sample's car", () => {
+    expect(stepProblems(walk.steps)).toEqual([])
+    expect(walk.car).toEqual(sample.car)
+    expect(walk.storage).toEqual(sample.storage)
+    expect(wantsEvidence(walk.steps)).toBe(true)
+    // Every move of the clock is to a set time while the app is away.
+    expect(walk.steps.some((st) => st.action.kind === "jump")).toBe(false)
+    const arrivals = walk.steps.flatMap((st, i) =>
+      st.action.kind === "resume" ? [{ st, at: times[i] ?? "" }] : []
+    )
+    expect(
+      arrivals.every(
+        ({ st }) => st.action.kind === "resume" && st.action.at !== undefined
+      )
+    ).toBe(true)
+    // Each later than the last, on the sample's day, to past 23:00.
+    arrivals.forEach(({ at }, i) => {
+      expect(at.slice(0, 10)).toBe(sample.start.slice(0, 10))
+      expect(Date.parse(at)).toBeGreaterThan(
+        Date.parse(arrivals[i - 1]?.at ?? sample.start)
+      )
+    })
+    expect(hhmm(arrivals.at(-1)?.at ?? "")).toBe("23:10")
+    // Each arrival's label names the time it sets.
+    for (const { st, at } of arrivals)
+      expect(st.label.startsWith(`${hhmm(at)},`), st.label).toBe(true)
+  })
+
+  it("says the car is mocked on every step in a car stretch and on the arrival that reads one ended, and the home network from leaving to coming home", () => {
+    const inCar = (at: string): boolean =>
+      sample.car.some(
+        (c) =>
+          Date.parse(c.from) <= Date.parse(at) &&
+          Date.parse(at) < Date.parse(c.until)
+      )
+    let away = false
+    let lastArrival = sample.start
+    let endedRead = false
+    walk.steps.forEach((st, i) => {
+      const at = times[i] ?? ""
+      if (st.action.kind === "network" && st.action.at === "away") away = true
+      if (st.action.kind === "resume") {
+        endedRead = sample.car.some(
+          (c) =>
+            Date.parse(c.until) > Date.parse(lastArrival) &&
+            Date.parse(c.until) <= Date.parse(at)
+        )
+        lastArrival = at
+      } else if (!st.label.includes("gap deck")) endedRead = false
+      const said = st.mocked ?? []
+      expect(said.includes(MOCKED.car), st.label).toBe(inCar(at) || endedRead)
+      expect(said.includes(MOCKED.home), st.label).toBe(away)
+      if (st.action.kind === "network" && st.action.at === "home") away = false
+    })
+  })
+
+  it("looks only for words Clock's screens say", () => {
+    const literals = literalsOf([
+      "apps/www/src/lib/clock/words.ts",
+      "apps/www/src/lib/clock/mode-seed.ts",
+    ])
+    for (const text of selectorTexts(walk))
+      expect(literals, text).toContain(text)
+  })
+
+  it("has the words for every screen, each saying what it rests on that is mocked, and each jump", () => {
+    const made = {
+      schema: "some-ui.walk/1" as const,
+      app: "clock-day",
+      version: "0.0.0",
+      viewport: { width: 411, height: 731, scale: 2.625 },
+      snips: walk.steps.map((st, i) => ({
+        file: `snips/${String(i + 1).padStart(2, "0")}.png`,
+        label: st.label,
+        atMs: i * 1000,
+      })),
+      taps: [],
+      lengthMs: walk.steps.length * 1000,
+    }
+    expect(walkthroughProblems(words, made)).toEqual([])
+    walk.steps.forEach((st, i) => {
+      const caption = words.fill.captions[i] ?? ""
+      const said = st.mocked ?? []
+      expect(caption.includes("mocked"), st.label).toBe(said.length > 0)
+      expect(caption.includes("car"), st.label).toBe(said.includes(MOCKED.car))
+      expect(caption.includes("home net"), st.label).toBe(
+        said.includes(MOCKED.home)
+      )
+      // A start said "from" a time names it as the caption writes it.
+      const from = /, from (\d\d:\d\d)/.exec(st.label)?.[1]
+      if (from !== undefined)
+        expect(caption, st.label).toContain(from.replace(/^0/, ""))
+      if (st.action.kind === "resume") {
+        // The time it lands on, as the caption writes it, and that it jumped.
+        const shown = hhmm(times[i] ?? "").replace(/^0/, "")
+        expect(caption, st.label).toContain(shown)
+        expect(caption, st.label).toContain("jumped")
+      }
+    })
+  })
+
+  it("starts the device's clock where its sample's day starts (walk-apk.sh's table)", () => {
+    const row = repoFile("apps/mobile/walk/walk-apk.sh")
+      .split("\n")
+      .find((line) => line.trim().startsWith('"clock-day '))
+    expect(row?.trim().replace(/"/g, "").split(" ")[3]).toBe(
+      toyboxDate(Date.parse(sample.start))
+    )
+  })
+})
+
+describe("the car's stand-in (C2427)", () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  /** A page whose Capacitor arrives after the script, as the bridge sets it. */
+  const page = (): {
+    window: Record<string, unknown>
+    kept: Map<string, string>
+    passed: Array<string>
+  } => {
+    const kept = new Map<string, string>()
+    const window: Record<string, unknown> = {
+      localStorage: {
+        getItem: (k: string): string | null => kept.get(k) ?? null,
+        setItem: (k: string, v: string): void => {
+          kept.set(k, v)
+        },
+      },
+    }
+    return { window, kept, passed: [] }
+  }
+  /** Capacitor's bridge, as the stand-in sees it. */
+  type Bridge = {
+    nativePromise?: (
+      plugin: string,
+      method: string,
+      options?: unknown
+    ) => Promise<unknown>
+    nativeCallback?: (plugin: string, method: string) => string
+  }
+  const stretches = [
+    { from: "2026-11-02T07:45:00.000Z", until: "2026-11-02T08:15:00.000Z" },
+    { from: "2026-11-02T12:00:00.000Z", until: "2026-11-02T12:50:00.000Z" },
+  ]
+
+  it("answers CarLink under native.ts from the stretches by the wall clock, and passes every other plugin on", async () => {
+    vi.useFakeTimers()
+    const { window, kept, passed } = page()
+    new Function("window", carScript(stretches))(window)
+    // The bridge arrives after, and sets its native calls after that.
+    const cap: Bridge = {}
+    window["Capacitor"] = cap
+    cap.nativePromise = (plugin: string, method: string): Promise<unknown> => {
+      passed.push(`${plugin}.${method}`)
+      return Promise.resolve("phone")
+    }
+    cap.nativeCallback = (): string => "phone-callback"
+    const call = (
+      plugin: string,
+      method: string,
+      options?: unknown
+    ): Promise<unknown> => {
+      if (cap.nativePromise === undefined) throw new Error("no bridge")
+      return cap.nativePromise(plugin, method, options)
+    }
+
+    vi.setSystemTime(new Date("2026-11-02T07:50:00.000Z"))
+    expect(await call("CarLink", "read")).toEqual({
+      ended: [],
+      open: Date.parse("2026-11-02T07:45:00.000Z"),
+      lookAgainMs: null,
+    })
+    vi.setSystemTime(new Date("2026-11-02T12:20:00.000Z"))
+    expect(await call("CarLink", "read")).toEqual({
+      ended: [
+        {
+          from: Date.parse("2026-11-02T07:45:00.000Z"),
+          until: Date.parse("2026-11-02T08:15:00.000Z"),
+          unknown: false,
+        },
+      ],
+      open: Date.parse("2026-11-02T12:00:00.000Z"),
+      lookAgainMs: null,
+    })
+    await call("CarLink", "drained", {
+      through: Date.parse("2026-11-02T08:15:00.000Z"),
+    })
+    vi.setSystemTime(new Date("2026-11-02T13:00:00.000Z"))
+    expect(await call("CarLink", "read")).toEqual({
+      ended: [
+        {
+          from: Date.parse("2026-11-02T12:00:00.000Z"),
+          until: Date.parse("2026-11-02T12:50:00.000Z"),
+          unknown: false,
+        },
+      ],
+      open: null,
+      lookAgainMs: null,
+    })
+    const callback = (plugin: string, method: string): string => {
+      if (cap.nativeCallback === undefined) throw new Error("no bridge")
+      return cap.nativeCallback(plugin, method)
+    }
+    expect(callback("CarLink", "addListener")).toBe("walk-car-addListener")
+    expect(callback("Other", "addListener")).toBe("phone-callback")
+    expect(await call("SQLite", "open")).toBe("phone")
+    expect(passed).toEqual(["SQLite.open"])
+    // Each CarLink call it answered, logged for evidence.json.
+    const log = z
+      .array(z.object({ method: z.string() }))
+      .parse(JSON.parse(kept.get(CAR_MOCKED_KEY) ?? "[]"))
+    expect(log.map((l) => l.method)).toEqual([
+      "read",
+      "read",
+      "drained",
+      "read",
+      "addListener",
+    ])
   })
 })
 

@@ -17,6 +17,12 @@
 
 import { z } from "zod"
 
+import {
+  PRACTICE_NOW,
+  RECORDED,
+  SAVE_START,
+  TIMESHEET_BUTTON,
+} from "./clock-screens"
 import type { Walk } from "./run"
 import { apkStage } from "./stage-apk"
 
@@ -24,8 +30,6 @@ const SampleSchema = z.object({
   schema: z.literal("some-ui.walk-sample/clock/1"),
   storage: z.record(z.string(), z.string()),
 })
-
-const SAVE_START = 'section[aria-label="Save start time"]'
 
 function walk(sample: z.infer<typeof SampleSchema>): Walk {
   return {
@@ -54,21 +58,21 @@ function walk(sample: z.infer<typeof SampleSchema>): Walk {
       {
         label: "Breakfast saved",
         action: { kind: "tap", target: `${SAVE_START} button >> nth=0` },
-        until: 'section[aria-label="Recorded"]',
+        until: RECORDED,
         holdMs: 2500,
       },
       {
         label: "Practice that fits now",
         action: {
           kind: "scroll",
-          target: 'section[aria-label="Practice that fits now"]',
+          target: PRACTICE_NOW,
         },
         until: 'button:has-text("Not now")',
         holdMs: 3000,
       },
       {
         label: "Today, said and guessed",
-        action: { kind: "tap", target: 'button:has-text("Timesheet")' },
+        action: { kind: "tap", target: TIMESHEET_BUTTON },
         until: "text=Unconfirmed time",
         holdMs: 3000,
       },
