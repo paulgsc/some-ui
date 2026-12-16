@@ -53,7 +53,7 @@ source "$here/pair-ui.sh"
 # device's clock set to <start> (toybox `date`'s MMDDhhmmCCYY.ss, UTC;
 # FROZEN_AT when not given).
 walk() {
-  local app=$1 sample=$2 into=${3:-$walks} theme=${4:-} start=${5:-110209302026.00}
+  local app=$1 sample=$2 into=${3:-$walks} theme=${4:-} start=${5:-}
   # Its logs' name: the app, and the theme when it has one.
   local tag=$app${theme:+-$theme}
   node "$here/stub-home.mjs" --port 8787 --control 8788 \
@@ -75,6 +75,17 @@ walk() {
     return 1
   fi
   local ok=yes
+  # A walk whose row names its own start has the clock there before its app
+  # is installed (WALK13): set back hours under a running WebView, its
+  # frames stall and its page reads 0 px wide (run 49729695656, clock-day
+  # from 06:30 after pairing at 09:30), so only the seconds pairing takes
+  # are ever set back below, as every other walk's are.
+  if [ -n "$start" ] && ! adb shell date "$start" > /dev/null; then
+    echo "::error title=Walks::the device's clock could not be set for $app before its install"
+    kill "$stub_pid" 2>/dev/null || true
+    stub_pid=
+    return 1
+  fi
   # paired: a clean install paired through its own screen, tried twice, since
   # one pairing can land on a form scrolled past its first field.
   paired() { install "$debug_apk" && pair_by_ui; }
@@ -91,7 +102,7 @@ walk() {
     # ready-device.sh set it before the snips, so the walk's screens say the
     # same day and time whatever the snips took. The page's own clock runs
     # on from there: a take needs time to pass.
-    if ! adb shell date "$start" > /dev/null; then
+    if ! adb shell date "${start:-110209302026.00}" > /dev/null; then
       echo "::error title=Walks::the device's clock could not be set for $app"
       ok=no
     elif ! (cd "$repo" && pnpm --filter @some-ui/video-motion motion walk "$app" \
