@@ -1,0 +1,23 @@
+{
+  "id": "C2423",
+  "made": "2026-12-16",
+  "by": "claude",
+  "moves": "C2422",
+  "paths": [
+    "some-ui:packages/video-render/src/stream-redaction.ts",
+    "some-ui:packages/video-render/src/stream-policy.ts",
+    "some-ui:docs/conversation-essays.md"
+  ],
+  "chose": "Moves C2422, narrowing both of its forgiveness rules after the coordinator's second line pass on #3998. Rule 1 forgives a record or doubtful find only when every one of its words lies wholly inside a cover (not mostly) and was read below glyph confidence (30); a pattern's, a private term's or a phone screen's find is never forgiven. Rule 2 forgives a doubtful word only when it lies beside a cover, or stretched over an opaque fill (under which nothing can be read, so the word is read from its visible part: on the synthetic sample Tesseract's block mode stretched \"at\" over the email's fill), and never mostly under a blur, and reads alike (3 of every 5 letters in order) a clear word the first read saw on that spot a sample either side, or those clear words read in order (\"mail me at\" reread as one block): words it read at confidence 60 or more and that no find of its own sample covered. So a reread of a find itself (an address misread beside its own fill) is never forgiven. Everything else the second read finds refuses the cut.",
+  "options": [
+    "forgive only glyphs wholly under covers, and alike rereads of clear words beside covers (taken)",
+    "keep C2422 as it was (not taken: it forgave a misread address 73% outside its cover, and a glyph half under one)",
+    "forgive nothing, refusing ordinary cuts (not taken: the synthetic sample's blurred phone and the word beside the email fill refused every cut)"
+  ],
+  "gray": "How much noise a second read may forgive trades refused cuts against a leak; the owner would notice it as cuts refused or, at worst, a leak.",
+  "undo": "A call that moves this one: drop either clause in recheckFinds, or set glyphConfidence to 0 and alikeShare to 1 in STREAM_POLICY.",
+  "refs": [
+    "#3969",
+    "#3998"
+  ]
+}

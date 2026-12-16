@@ -6,8 +6,13 @@
  * (`pnpm --filter @some-ui/video-render stream:bundle`), it needs only Node
  * and the tools (`./stream-tools`) there, no install of this repo:
  *
- *   node stream.mjs index <recording> --out <dir> --setup <setup.json> [--known <known-lines.json>] [--every <seconds>]
- *   node stream.mjs cut <recording> --setup <setup.json> --index <dir> --from <h:mm:ss> --to <h:mm:ss> --out <dir>
+ *   node stream.mjs index <recording> --setup <setup.json> --raw <dir> --out <dir> [--known <known-lines.json>] [--every <seconds>]
+ *   node stream.mjs cut <recording> --setup <setup.json> --raw <dir> --from <h:mm:ss> --to <h:mm:ss> --out <dir>
+ *
+ * `--raw` is the folder for what is raw (the index's words, the work
+ * folders' frames and sound), which no session reads; `--out` holds only
+ * what a session may read: `index.md`, `evidence.json` and `cut.mp4`. The
+ * two are apart, neither inside the other.
  *
  * `index` hears the recording, places the known lines over what it heard
  * (`./stream-known`), finds the scene cuts and reads a frame every few
@@ -32,7 +37,7 @@ import {
   rm,
   writeFile,
 } from "node:fs/promises"
-import { basename, join, resolve } from "node:path"
+import { basename, join, resolve, sep } from "node:path"
 import { parseArgs } from "node:util"
 
 import { z } from "zod"
@@ -51,6 +56,7 @@ import {
   redactionFilter,
   sampleTimes,
   STREAM_EVIDENCE_SCHEMA,
+  unheardStretches,
   unreadStretches,
   type Sample,
   type StreamEvidence,
@@ -58,6 +64,7 @@ import {
 import {
   findsInWords,
   joinMarked,
+  mostlyInside,
   redactedLines,
   redactedWords,
 } from "./stream-scan"
@@ -66,6 +73,7 @@ import {
   cutThrough,
   framesAt,
   hear,
+  pictureChanges,
   probe,
   readFrame,
   scenes,
@@ -143,12 +151,12 @@ for (const signal of ["SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"] as const)
     process.exit(130)
   })
 
-/** A fresh work folder under `out`, its own, removed after `run` however it ends. */
+/** A fresh work folder under the raw folder, its own, removed after `run` however it ends. */
 async function inWork(
-  out: string,
+  raw: string,
   run: (work: string) => Promise<void>
 ): Promise<void> {
-  const work = await mkdtemp(join(out, ".stream-work-"))
+  const work = await mkdtemp(join(raw, ".stream-work-"))
   working.add(work)
   try {
     await run(work)
@@ -158,11 +166,38 @@ async function inWork(
   }
 }
 
+/**
+ * The output and raw folders, made, refused when they are one or one holds
+ * the other: what a session reads and what it never reads stay apart.
+ */
+async function folders(
+  outArg: string,
+  rawArg: string
+): Promise<{ readonly out: string; readonly raw: string }> {
+  const out = resolve(outArg)
+  const raw = resolve(rawArg)
+  const holds = (a: string, b: string): boolean =>
+    b === a || b.startsWith(a.endsWith(sep) ? a : a + sep)
+  if (holds(out, raw) || holds(raw, out))
+    return fail(["--out and --raw are two folders, neither inside the other"])
+  await mkdir(out, { recursive: true })
+  await mkdir(raw, { recursive: true })
+  return { out, raw }
+}
+
+/** Sample times with the picture's changes added, in order, each once. */
+const withChanges = (
+  times: ReadonlyArray<number>,
+  changes: ReadonlyArray<number>
+): ReadonlyArray<number> =>
+  [...new Set([...times, ...changes])].sort((a, b) => a - b)
+
 async function index(file: string): Promise<void> {
   const { values } = parseArgs({
     args: process.argv.slice(4),
     options: {
       out: { type: "string" },
+      raw: { type: "string" },
       setup: { type: "string" },
       known: { type: "string" },
       every: {
@@ -171,8 +206,12 @@ async function index(file: string): Promise<void> {
       },
     },
   })
-  if (values.out === undefined || values.setup === undefined)
-    return fail(["index takes --out and --setup"])
+  if (
+    values.out === undefined ||
+    values.raw === undefined ||
+    values.setup === undefined
+  )
+    return fail(["index takes --setup, --raw and --out"])
   const every = Number(values.every)
   if (!Number.isFinite(every) || every < STREAM_POLICY.indexEverySeconds.least)
     return fail([
@@ -189,12 +228,11 @@ async function index(file: string): Promise<void> {
     return fail(["the known lines aren't stream.known-lines/1"])
   step = "checking Tesseract"
   await checkTesseract()
-  const out = resolve(values.out)
-  await mkdir(out, { recursive: true })
+  const { out, raw } = await folders(values.out, values.raw)
   step = "probing the recording"
   const facts = await probe(file)
   const own = { terms: setup.terms, chrome: setup.chrome }
-  await inWork(out, async (work) => {
+  await inWork(raw, async (work) => {
     step = "hearing the recording"
     say(`${step}…`)
     const heard = await hear(
@@ -226,7 +264,7 @@ async function index(file: string): Promise<void> {
       seen.push({
         atMs,
         lines: await (async (): Promise<ReadonlyArray<string>> => {
-          const read = await readFrame(png, "first")
+          const read = await readFrame(png, "first", facts.frame.height)
           return read === null
             ? ["[unread]"]
             : redactedLines(read, setup.regions, own)
@@ -234,7 +272,7 @@ async function index(file: string): Promise<void> {
       })
     step = "writing the index"
     await writeFile(
-      join(out, "index.json"),
+      join(raw, "index.json"),
       `${JSON.stringify({
         schema: INDEX_SCHEMA,
         recording: basename(file),
@@ -278,7 +316,7 @@ async function cut(file: string): Promise<void> {
     args: process.argv.slice(4),
     options: {
       setup: { type: "string" },
-      index: { type: "string" },
+      raw: { type: "string" },
       from: { type: "string" },
       to: { type: "string" },
       out: { type: "string" },
@@ -287,11 +325,10 @@ async function cut(file: string): Promise<void> {
   if (
     values.setup === undefined ||
     values.out === undefined ||
-    values.index === undefined
+    values.raw === undefined
   )
-    return fail(["cut takes --setup, --index and --out"])
-  const out = resolve(values.out)
-  await mkdir(out, { recursive: true })
+    return fail(["cut takes --setup, --raw and --out"])
+  const { out, raw } = await folders(values.out, values.raw)
   const video = join(out, "cut.mp4")
   const evidenceFile = join(out, "evidence.json")
   // Before anything is read, no earlier run's cut or clearance is left.
@@ -318,7 +355,7 @@ async function cut(file: string): Promise<void> {
     return fail([`the recording ends at ${stamp(facts.durationMs)}`])
   step = "reading the index"
   const indexed = await readOwn(
-    join(values.index, "index.json"),
+    join(raw, "index.json"),
     IndexSchema,
     "the index"
   )
@@ -328,22 +365,26 @@ async function cut(file: string): Promise<void> {
     return fail(["the index heard nothing of the recording"])
   const span = { fromMs, toMs }
   const own = { terms: setup.terms, chrome: setup.chrome }
-  await inWork(out, async (work) => {
+  await inWork(raw, async (work) => {
+    step = "finding where the picture changes"
+    const edge = {
+      fromMs: Math.max(0, fromMs - sampleEveryMs),
+      toMs: Math.min(facts.durationMs, toMs + sampleEveryMs),
+    }
+    const changes =
+      (await pictureChanges(file, edge.fromMs, edge.toMs, work)) ??
+      fail(["where the picture changes can't be found"])
     step = "reading the span's frames"
     say(`${step}…`)
     const shots = await framesAt(
       file,
-      sampleTimes(
-        Math.max(0, fromMs - sampleEveryMs),
-        Math.min(facts.durationMs, toMs + sampleEveryMs),
-        sampleEveryMs
-      ),
+      withChanges(sampleTimes(edge.fromMs, edge.toMs, sampleEveryMs), changes),
       join(work, "frames"),
       "first"
     )
     const samples: Array<Sample> = []
     for (const { atMs, png } of shots) {
-      const lines = await readFrame(png, "first")
+      const lines = await readFrame(png, "first", facts.frame.height)
       samples.push(
         lines === null ? { atMs, read: false } : { atMs, read: true, lines }
       )
@@ -396,15 +437,21 @@ async function cut(file: string): Promise<void> {
     step = "reading the cut again"
     say(`${step}, unlike the first read, and hearing it…`)
     const length = toMs - fromMs
+    const changedAgain =
+      (await pictureChanges(partial, 0, length, work)) ??
+      fail(["where the cut's picture changes can't be found"])
     const again = await framesAt(
       partial,
-      sampleTimes(0, length, sampleEveryMs, sampleEveryMs * recheckPhase),
+      withChanges(
+        sampleTimes(0, length, sampleEveryMs, sampleEveryMs * recheckPhase),
+        changedAgain
+      ),
       join(work, "recheck"),
       "second"
     )
     const seenAgain: Array<string> = []
     for (const { atMs, png } of again) {
-      const lines = await readFrame(png, "second")
+      const lines = await readFrame(png, "second", facts.frame.height)
       if (lines === null)
         seenAgain.push(`the cut's frame at ${stamp(atMs)} could not be read`)
       else
@@ -416,7 +463,10 @@ async function cut(file: string): Promise<void> {
           setup.regions,
           own
         ))
-          seenAgain.push(`at ${stamp(atMs)} a ${f.kind} can still be read`)
+          // Where, and how sure OCR was: numbers, never the text it read.
+          seenAgain.push(
+            `at ${stamp(atMs)} a ${f.kind} can still be read at ${String(f.box.x)},${String(f.box.y)} ${String(f.box.width)}x${String(f.box.height)}, read at ${String(Math.round(Math.min(...lines.flatMap((l) => l.words.filter((w) => mostlyInside(w.box, f.box)).map((w) => w.conf)), 100)))}`
+          )
     }
     const heardAgain = await hear(
       partial,
@@ -424,16 +474,18 @@ async function cut(file: string): Promise<void> {
       models.second,
       join(work, "rehear")
     )
-    // The first hearing's words in the cut no mute covers: the second must
-    // hear something where they were said.
-    const unmuted = indexed.words.filter(
-      (w) =>
-        w.startMs >= fromMs &&
-        w.endMs <= toMs &&
-        !r.mutes.some(
-          (m) => w.startMs - fromMs < m.toMs && w.endMs - fromMs > m.fromMs
-        )
-    )
+    // The first hearing's words in the cut no mute covers, on the cut's
+    // clock: the second must hear them, window by window.
+    const unmuted = indexed.words
+      .filter((w) => w.startMs >= fromMs && w.endMs <= toMs)
+      .map((w) => ({
+        text: w.text,
+        startMs: w.startMs - fromMs,
+        endMs: w.endMs - fromMs,
+      }))
+      .filter(
+        (w) => !r.mutes.some((m) => w.startMs < m.toMs && w.endMs > m.fromMs)
+      )
     const recheck = [
       ...unreadStretches(
         again.map((f) => f.atMs),
@@ -446,13 +498,15 @@ async function cut(file: string): Promise<void> {
       ...seenAgain,
       ...(heardAgain === null
         ? ["the cut could not be heard again"]
-        : heardAgain.length < unmuted.length * STREAM_POLICY.secondHeardShare
-          ? [
-              "the cut was heard again as far quieter than the recording, where words were said",
-            ]
-          : findsInWords(heardAgain, own).map(
+        : [
+            ...unheardStretches(unmuted, heardAgain, r.mutes, length).map(
+              (g) =>
+                `the cut was not heard again from ${stamp(g.fromMs)} to ${stamp(g.toMs)}`
+            ),
+            ...findsInWords(heardAgain, own).map(
               (f) => `at ${stamp(f.startMs)} a ${f.kind} can still be heard`
-            )),
+            ),
+          ]),
     ]
     await writeFile(evidenceFile, evidenceText(evidence(recheck, true)))
     if (recheck.length > 0)

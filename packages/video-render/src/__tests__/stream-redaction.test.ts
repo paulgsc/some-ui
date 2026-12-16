@@ -1,10 +1,17 @@
 import { STREAM_POLICY } from "@video-render/stream-policy"
-import { ocrLines, heardWords, sceneList } from "@video-render/stream-read"
+import {
+  changeTimes,
+  heardWords,
+  ocrLines,
+  sceneList,
+  textOnly,
+} from "@video-render/stream-read"
 import {
   cleared,
   redact,
   recheckFinds,
   redactionFilter,
+  unheardStretches,
   sampleTimes,
   type Sample,
 } from "@video-render/stream-redaction"
@@ -487,6 +494,61 @@ describe("recheckFinds: what the second read of a cut refuses it for (LSR3)", ()
     ).toEqual(["doubtful"])
   })
 
+  it("never forgives a reread of the find itself, or a doubtful word under a cover read above glyphs (C2423)", () => {
+    const cover = r.blurs[0]?.box
+    if (cover === undefined) throw new Error("no cover")
+    // The address misread beside its own cover: the first read's address
+    // was a find, so it is no clear word to be alike.
+    const misread: OcrLine = {
+      words: [
+        {
+          text: "alex.doe@exarnple",
+          box: {
+            x: cover.x + cover.width - 60,
+            y: cover.y + 5,
+            width: 220,
+            height: 20,
+          },
+          conf: 45,
+        },
+      ],
+    }
+    expect(
+      recheckFinds([misread], 2000, r, samples, REGIONS, OWN).map((f) => f.kind)
+    ).toEqual(["doubtful"])
+    // Under the cover but read at 45, above glyph confidence: the cover failed.
+    const faint: OcrLine = {
+      words: [
+        {
+          text: "xq9zz",
+          box: { x: cover.x + 10, y: cover.y + 5, width: 60, height: 20 },
+          conf: 45,
+        },
+      ],
+    }
+    expect(
+      recheckFinds([faint], 2000, r, samples, REGIONS, OWN).map((f) => f.kind)
+    ).toEqual(["doubtful"])
+    // A glyph half under the cover is not wholly under it.
+    const half: OcrLine = {
+      words: [
+        {
+          text: "xq9zz",
+          box: {
+            x: cover.x + cover.width - 40,
+            y: cover.y + 5,
+            width: 80,
+            height: 20,
+          },
+          conf: 10,
+        },
+      ],
+    }
+    expect(
+      recheckFinds([half], 2000, r, samples, REGIONS, OWN).map((f) => f.kind)
+    ).toEqual(["doubtful"])
+  })
+
   it("refuses text read with confidence under a cover", () => {
     const cover = r.blurs[0]?.box
     if (cover === undefined) throw new Error("no cover")
@@ -589,5 +651,177 @@ describe("sampling: each frame sought on its own, at its own time (LSR2)", () =>
     expect(seekArgs("a.mkv", 0, "f.png", "second")).toContain(
       "scale=iw*2:ih*2:flags=lanczos"
     )
+  })
+})
+
+describe("unheardStretches: the second hearing, window by window (LSR3)", () => {
+  const w = (
+    startMs: number,
+    text = "word"
+  ): { text: string; startMs: number; endMs: number } => ({
+    text,
+    startMs,
+    endMs: startMs + 300,
+  })
+  const first = Array.from({ length: 20 }, (_, k) => w(k * 1000))
+  it("a hearing that hears each window clears", () => {
+    expect(unheardStretches(first, first, [], 20_000)).toEqual([])
+  })
+  it("a window the second hearing missed is refused, though the total is half", () => {
+    const halfAgain = first.filter((x) => x.startMs < 10_000)
+    expect(unheardStretches(first, halfAgain, [], 20_000)).toEqual([
+      { fromMs: 10_000, toMs: 20_000 },
+    ])
+  })
+  it("words invented in a muted silence make up for nothing", () => {
+    const invented = Array.from({ length: 30 }, (_, k) =>
+      w(15_000 + k * 100, "thanks")
+    )
+    const mutes = [{ fromMs: 14_000, toMs: 19_000 }]
+    expect(
+      unheardStretches(
+        first.filter((x) => x.startMs < 10_000),
+        [...first.filter((x) => x.startMs < 10_000), ...invented],
+        mutes,
+        20_000
+      )
+    ).toEqual([])
+    expect(
+      unheardStretches(
+        first,
+        [...first.filter((x) => x.startMs < 10_000), ...invented],
+        mutes,
+        20_000
+      )
+    ).toEqual([{ fromMs: 10_000, toMs: 20_000 }])
+  })
+})
+
+describe("changeTimes: where the picture changes, read too (LSR2)", () => {
+  it("reads ffmpeg's showinfo times onto the recording's clock, a few a second at most", () => {
+    const stderr = [
+      "[Parsed_showinfo_1 @ 0x1] n:   0 pts:  91 pts_time:3.046 duration:1",
+      "[Parsed_showinfo_1 @ 0x1] n:   1 pts:  92 pts_time:3.1 duration:1",
+      "[Parsed_showinfo_1 @ 0x1] n:   2 pts:  93 pts_time:3.2 duration:1",
+      "[Parsed_showinfo_1 @ 0x1] n:   3 pts:  94 pts_time:3.3 duration:1",
+      "[Parsed_showinfo_1 @ 0x1] n:   4 pts: 212 pts_time:7.079 duration:1",
+    ].join("\n")
+    expect(changeTimes(stderr, 10_000, 3)).toEqual([
+      13_046, 13_100, 13_200, 17_079,
+    ])
+  })
+})
+
+describe("split keys and addresses are read joined (LSR1)", () => {
+  it("a key OCR split in two, or an address split at its @, is found; ordinary words are not run together", () => {
+    expect(
+      kinds([line("key deadbeef00112233 44556677aabbccdd end", 60, 60)])
+    ).toContain("token")
+    expect(kinds([line("mail robin@ example.com now", 60, 60)])).toContain(
+      "email"
+    )
+    expect(
+      kinds([
+        line(
+          "Today 3 commits landed on the branch for the Bluetooth button fix",
+          60,
+          60
+        ),
+      ])
+    ).toEqual([])
+  })
+})
+
+describe("the carry and the recheck read a find's own line (LSR2, C2423)", () => {
+  it("a cover over the whole phone does not ride on the app's unchanging chrome", () => {
+    const samples = covering().map((x) =>
+      read(x.atMs, [line("Clock", 1420, 140), line("Start", 1420, 900)])
+    )
+    samples[1] = read(11_000, [
+      line("Clock", 1420, 140),
+      line("Messages * now", 1400, 100),
+      line("Start", 1420, 900),
+    ])
+    const r = redact(span, samples, [], REGIONS, OWN, FRAME)
+    const phone = r.blurs.find((b) => b.why === "notification")
+    expect([phone?.fromMs, phone?.toMs]).toEqual([0, 2000])
+  })
+
+  it("forgives clear words reread as one block beside a cover", () => {
+    const samples = covering()
+    // Two passes and two samples read the same line.
+    samples[2] = read(12_000, [
+      line("mail me at alex.doe@example.com", 60, 300),
+      line("mail me at alex.doe@example.com", 60, 300),
+    ])
+    samples[3] = read(13_000, [line("mail me at", 60, 300)])
+    const r = redact(span, samples, [], REGIONS, OWN, FRAME)
+    const block: OcrLine = {
+      words: [
+        {
+          text: "mailmeat",
+          box: { x: 56, y: 290, width: 210, height: 40 },
+          conf: 45,
+        },
+      ],
+    }
+    expect(recheckFinds([block], 2000, r, samples, REGIONS, OWN)).toEqual([])
+  })
+
+  it("drops a word taller than a fifth of the frame: a picture, not text", () => {
+    const lines: ReadonlyArray<OcrLine> = [
+      {
+        words: [
+          {
+            text: "x",
+            box: { x: 1361, y: 53, width: 476, height: 966 },
+            conf: 18,
+          },
+        ],
+      },
+      line("Start", 1420, 900),
+    ]
+    expect(
+      textOnly(lines, 1080).map((l) => l.words.map((w) => w.text))
+    ).toEqual([["Start"]])
+  })
+})
+
+describe("a clear word stretched over a fill is that word (C2423)", () => {
+  it("forgives it over a fill, never over a blur", () => {
+    const samples = covering()
+    samples[2] = read(12_000, [
+      line("mail me at alex.doe@example.com", 60, 300),
+      line("note Korean 34 min", 1360, 400),
+    ])
+    const r = redact(span, samples, [], REGIONS, OWN, FRAME)
+    const fill = r.blurs.find((b) => b.why === "email")?.box
+    const blur = r.blurs.find((b) => b.why === "record")?.box
+    if (fill === undefined || blur === undefined) throw new Error("no covers")
+    const over = (
+      box: { x: number; y: number; width: number; height: number },
+      text: string
+    ): OcrLine => ({
+      words: [
+        {
+          text,
+          box: {
+            x: box.x - 20,
+            y: box.y,
+            width: box.width + 20,
+            height: box.height,
+          },
+          conf: 50,
+        },
+      ],
+    })
+    expect(
+      recheckFinds([over(fill, "at")], 2000, r, samples, REGIONS, OWN)
+    ).toEqual([])
+    expect(
+      recheckFinds([over(blur, "note")], 2000, r, samples, REGIONS, OWN).map(
+        (f) => f.kind
+      )
+    ).toContain("doubtful")
   })
 })

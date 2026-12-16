@@ -11,16 +11,16 @@ import { STREAM_POLICY } from "./stream-policy"
 import { bottom, right, union } from "./stream-scan"
 import type { Box, OcrLine, OcrWord } from "./stream-scan"
 
+/** The header row Tesseract's TSV opens with. */
+const TSV_HEADER =
+  "level page_num block_num par_num line_num word_num left top width height conf text"
+
 /**
  * The lines of a Tesseract TSV (`tesseract <png> stdout tsv`): its words
  * (level 5) with text, grouped by page, block, paragraph and line, in
  * reading order; null when it isn't a TSV. A doubtful word is kept: the
  * scan fails closed on it.
  */
-/** The header row Tesseract's TSV opens with. */
-const TSV_HEADER =
-  "level page_num block_num par_num line_num word_num left top width height conf text"
-
 export function ocrLines(tsv: string): ReadonlyArray<OcrLine> | null {
   const [head, ...table] = tsv.split(/\r?\n/u)
   // A Tesseract without its tsv config prints plain text, which would read
@@ -158,4 +158,44 @@ export function sceneList(csv: string): ReadonlyArray<StreamScene> {
       ? [{ startMs: Math.round(s * 1000), endMs: Math.round(e * 1000) }]
       : []
   })
+}
+
+/**
+ * The times, in ms on the recording's clock, where ffmpeg's scene filter saw
+ * the picture change (`select='gt(scene,x)',showinfo` printing `pts_time:`
+ * to stderr), its clock starting at `offsetMs`; at most `mostPerSecond` in
+ * any one second, the first of them kept.
+ */
+export function changeTimes(
+  stderr: string,
+  offsetMs: number,
+  mostPerSecond: number
+): ReadonlyArray<number> {
+  const perSecond = new Map<number, number>()
+  const out: Array<number> = []
+  for (const m of stderr.matchAll(/pts_time:\s*([\d.]+)/gu)) {
+    const at = Math.round(Number(m[1]) * 1000) + offsetMs
+    if (!Number.isFinite(at)) continue
+    const second = Math.floor(at / 1000)
+    const n = perSecond.get(second) ?? 0
+    if (n >= mostPerSecond) continue
+    perSecond.set(second, n + 1)
+    out.push(at)
+  }
+  return out
+}
+
+/**
+ * Lines without the "words" taller than `tallestWordShare` of a frame
+ * `frameHeight` tall: picture regions OCR took for glyphs (a blurred phone,
+ * a panel), never text a viewer reads.
+ */
+export function textOnly(
+  lines: ReadonlyArray<OcrLine>,
+  frameHeight: number
+): ReadonlyArray<OcrLine> {
+  const tallest = frameHeight * STREAM_POLICY.tallestWordShare
+  return lines
+    .map((l) => ({ words: l.words.filter((w) => w.box.height <= tallest) }))
+    .filter((l) => l.words.length > 0)
 }

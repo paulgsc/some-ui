@@ -22,6 +22,7 @@ import { z } from "zod"
 
 import { alignedIndices } from "./conversation-cut"
 import type { Parsed } from "./cut-list"
+import { STREAM_POLICY } from "./stream-policy"
 import type { StreamWord } from "./stream-read"
 
 const KNOWN_LINES_SCHEMA = "stream.known-lines/1"
@@ -60,19 +61,6 @@ export function parseKnownLines(raw: unknown): Parsed<KnownLines> {
       }
 }
 
-/**
- * Where a line is looked for, around its anchor: a reply is played after it
- * is written, a dictated prompt is said before it is sent. And how much of a
- * line must be heard for it to be placed. Policy, moved with the story (C771).
- */
-const KNOWN_LINES_POLICY = {
-  beforeMs: 120_000,
-  afterMs: 240_000,
-  heardShare: 0.6,
-  /** A shorter line ("Yes.") could be anyone's word near its anchor: it is not placed. */
-  fewestWords: 3,
-} as const
-
 /** Who said a heard word: a known line's voice, or `unknown` where none covers it. */
 type Voice = KnownVoice | "unknown"
 
@@ -102,7 +90,8 @@ export function placeKnownLines(
   known: KnownLines,
   heard: ReadonlyArray<StreamWord>
 ): Placed {
-  const { beforeMs, afterMs, heardShare, fewestWords } = KNOWN_LINES_POLICY
+  const { beforeMs, afterMs, heardShare, fewestWords } =
+    STREAM_POLICY.knownLines
   const start = ms(known.startedAt)
   const who: Array<{ who: Voice; line?: number }> = heard.map(() => ({
     who: "unknown",

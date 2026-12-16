@@ -237,11 +237,54 @@ export const overlaps = (a: Box, b: Box): boolean =>
 export const sameWord = (a: string, b: string): boolean =>
   normalized(a) !== "" && normalized(a) === normalized(b)
 
-/** Whether at least half of `a`'s area lies inside `b`. */
+/** Whether at least `mostlyShare` of `a`'s area lies inside `b`. */
 export const mostlyInside = (a: Box, b: Box): boolean => {
   const w = Math.min(right(a), right(b)) - Math.max(a.x, b.x)
   const h = Math.min(bottom(a), bottom(b)) - Math.max(a.y, b.y)
-  return w > 0 && h > 0 && w * h * 2 >= a.width * a.height
+  return (
+    w > 0 && h > 0 && w * h >= STREAM_POLICY.mostlyShare * a.width * a.height
+  )
+}
+
+/** Whether all of `a` lies inside `b`. */
+export const wholly = (a: Box, b: Box): boolean =>
+  a.x >= b.x && a.y >= b.y && right(a) <= right(b) && bottom(a) <= bottom(b)
+
+/** The kinds a split into tokens hides: what has no space inside it. */
+const JOINED_KINDS: ReadonlySet<FindKind> = new Set<FindKind>([
+  "token",
+  "email",
+  "url-id",
+])
+
+/** A token OCR may have split a key into: six or more key characters with a digit. */
+const keyish = (w: string): boolean => /^(?=.*\d)[\w-]{6,}$/u.test(w)
+
+/**
+ * A line's words with no space where OCR split one thing: between two
+ * key-like tokens ("deadbeef00112233 44556677aabbccdd"), and around an `@`,
+ * a `.` or a `/` ("robin@ example.com"). Elsewhere a space stays, so
+ * ordinary words are not run together into a long token. Where each word
+ * starts in the text.
+ */
+function joinedOf(line: OcrLine): {
+  readonly text: string
+  readonly starts: ReadonlyArray<number>
+} {
+  const starts: Array<number> = []
+  let text = ""
+  line.words.forEach((w, i) => {
+    const before = line.words[i - 1]?.text
+    const glue =
+      before !== undefined &&
+      ((keyish(before) && keyish(w.text)) ||
+        /[@./]$/u.test(before) ||
+        /^[@./]/u.test(w.text))
+    if (i > 0 && !glue) text += " "
+    starts.push(text.length)
+    text += w.text
+  })
+  return { text, starts }
 }
 
 /** A line's text, and where each word's characters start in it. */
@@ -328,7 +371,7 @@ function privateIn(
   })
 }
 
-const normalized = (w: string): string =>
+export const normalized = (w: string): string =>
   w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "")
 
 /**
@@ -354,6 +397,25 @@ export function findsInFrame(
       const box = at(d.from, d.to)
       if (box !== null) finds.push({ kind: d.kind, box })
     }
+    // A key or address OCR split into tokens ("deadbeef… deadbeef…") is read
+    // again with the line's words joined, for the kinds a space ends.
+    const joined = joinedOf(line)
+    for (const d of denied(joined.text))
+      if (JOINED_KINDS.has(d.kind)) {
+        const box = union(
+          wordsAt(line, joined.starts, d.from, d.to).map((w) => w.box)
+        )
+        const again = finds.some(
+          (f) =>
+            f.kind === d.kind &&
+            box !== null &&
+            f.box.x === box.x &&
+            f.box.y === box.y &&
+            f.box.width === box.width &&
+            f.box.height === box.height
+        )
+        if (box !== null && !again) finds.push({ kind: d.kind, box })
+      }
     for (const p of privateIn(text, own.terms)) {
       const box = at(p.from, p.to)
       if (box !== null) finds.push({ kind: "private", box })

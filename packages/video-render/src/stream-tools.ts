@@ -14,9 +14,11 @@ import { nodePorts, runTool } from "./node"
 import { fail } from "./refused"
 import { STREAM_POLICY } from "./stream-policy"
 import {
+  changeTimes,
   heardWords,
   ocrLines,
   sceneList,
+  textOnly,
   type StreamScene,
   type StreamWord,
 } from "./stream-read"
@@ -137,11 +139,13 @@ const scaledDown = (line: OcrLine, by: number): OcrLine => ({
  * passes its default threshold and Sauvola's over sparse text (which reads
  * dark text on a mid-gray banner the default loses); the second, over an
  * upscaled frame, reads it as one block and as sparse text, so it does not
- * share the first's blind spot.
+ * share the first's blind spot. Boxes are the frame's own pixels, its
+ * height `frameHeight`.
  */
 export async function readFrame(
   png: string,
-  reading: Reading
+  reading: Reading,
+  frameHeight: number
 ): Promise<ReadonlyArray<OcrLine> | null> {
   const passes =
     reading === "first"
@@ -163,7 +167,12 @@ export async function readFrame(
     )
     const lines = ran.ok ? ocrLines(ran.stdout.toString("utf8")) : null
     if (lines === null) return null
-    out.push(...lines.map((l) => scaledDown(l, scale)))
+    out.push(
+      ...textOnly(
+        lines.map((l) => scaledDown(l, scale)),
+        frameHeight
+      )
+    )
   }
   return out
 }
@@ -229,6 +238,42 @@ export async function hear(
   return heardWords(raw)
 }
 
+/**
+ * Where the picture of `file` changes between `fromMs` and `toMs`, by
+ * ffmpeg's scene score (`sceneChange`): extra times to read a frame at, so
+ * a flash or a scroll between the once-a-second samples is read too; null
+ * when ffmpeg failed.
+ */
+export async function pictureChanges(
+  file: string,
+  fromMs: number,
+  toMs: number,
+  work: string
+): Promise<ReadonlyArray<number> | null> {
+  const { threshold, mostPerSecond } = STREAM_POLICY.sceneChange
+  const ran = await runTool(
+    "ffmpeg",
+    [
+      "-hide_banner",
+      "-nostats",
+      "-ss",
+      seconds(fromMs),
+      "-to",
+      seconds(toMs),
+      "-i",
+      file,
+      "-an",
+      "-vf",
+      `select='gt(scene\\,${String(threshold)})',showinfo`,
+      "-f",
+      "null",
+      "-",
+    ],
+    work
+  )
+  return ran.ok ? changeTimes(ran.stderr, fromMs, mostPerSecond) : null
+}
+
 /** The recording's scenes, by PySceneDetect's adaptive detector; null when it failed. */
 export async function scenes(
   file: string,
@@ -274,6 +319,11 @@ export async function cutThrough(
     "-i",
     file,
     ...graphArgs,
+    // Nothing of the recording's own: no title, no OBS chapter markers.
+    "-map_metadata",
+    "-1",
+    "-map_chapters",
+    "-1",
     "-map",
     "[v]",
     "-map",

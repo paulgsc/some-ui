@@ -168,15 +168,17 @@ commands:
 
 - `stream.mjs index` hears the recording with a local Whisper and places the known lines over
   what it heard (below). It also finds scene cuts and reads a frame every few seconds. It writes
-  `index.json`, raw, which only `cut` reads, and `index.md`, with every find replaced by its
-  kind (`[email]`, `[record]`).
+  `index.json`, raw, into the raw folder (`--raw`), which only `cut` reads, and `index.md`, with
+  every find replaced by its kind (`[email]`, `[record]`), into the output folder (`--out`).
 - `stream.mjs cut` redacts one span of up to ten minutes into `cut.mp4`, beside
   `evidence.json` (`stream.redaction/1`), which holds what was read with every find replaced by
   its kind.
 
-A session reads only `index.md`, `evidence.json` and `cut.mp4`, and only `cut.mp4` leaves the
-owner's computer. The recording, `index.json`, the known lines and the work folders stay there
-unread by any session.
+The output folder holds only `index.md`, `evidence.json` and `cut.mp4`: all a session reads,
+and only `cut.mp4` leaves the owner's computer, stripped of the recording's own metadata and
+chapter marks. The raw folder (`index.json`, the work folders' frames and sound), the recording,
+`setup.json` and the known lines stay there unread by any session; the two folders are apart,
+neither inside the other.
 
 **Known lines.** The agent's replies on the stream were played aloud from the coordinating
 session's transcript, and the owner's typed prompts are mostly dictation of what they said. So
@@ -224,6 +226,9 @@ Two promises are held by a test, and the `describe` names carry their IDs.
     - in a records region, every word that is not app chrome;
     - any word OCR read with low confidence.
 
+    A "word" taller than a fifth of the frame (`tallestWordShare`, `textOnly`) is a picture
+    region OCR took for a glyph, and is dropped before the scan.
+
     Heard, an address or a number said as words ("double oh nine", "twelve thirty four"), or
     split into tokens, is found too. OCR's lines are joined where a sparse read split one line
     of text.
@@ -232,17 +237,23 @@ Two promises are held by a test, and the `describe` names carry their IDs.
   - _Tolerance:_ words Whisper mishears in both its hearings (two different models, LSR3), and
     anything no pattern names, fall to LSR4. Covering every run of 7 or more digits blurs some
     harmless figures (a table, a timestamp).
-- **Promise LSR2, a cut is cleared only when every moment of it was read.**
+- **Promise LSR2, a cut is cleared only when every sampled moment of it was read.**
   - _Claim:_ `redact` (`packages/video-render/src/stream-redaction.ts`) clears a span only when
     its samples leave no stretch wider than `sampleEveryMs` unread, edges included
-    (`unreadStretches`), and every sample was read. Each sample is the frame on screen at its
+    (`unreadStretches`), and every sample was read. A sample is taken every `sampleEveryMs` and
+    wherever the picture changes (`sceneChange`, `changeTimes`), each the frame on screen at its
     own time, sought on its own (`sampleTimes`, `seekArgs`). Each find is covered from the
     sample before the first that shows it to the sample after the last, where a neighbouring
     sample that reads a word of the find's line on its box still shows it. The words heard
     `contextMs` either side of the span are read with it, so a number its edge splits is muted
     where it is said inside.
   - _Family:_ unread samples, gaps inside the span and at each edge, finds at one sample and
-    at several, a neighbour that misreads a find, words across the span's edges.
+    at several, a neighbour that misreads a find, a change between samples, words across the
+    span's edges.
+  - _Tolerance:_ a change the scene score puts below `sceneChange.threshold` (a few characters
+    on a still screen), or more changes in a second than `mostPerSecond`, shown and gone between
+    two samples, is not read. The second read samples at other times, halfway between and at
+    the cut's own changes (LSR3), which narrows this; LSR4's frame sheet is the last look.
 
 > **LSR3: only a cleared, rechecked cut is kept, and a session reads nothing raw.**
 >
@@ -251,14 +262,16 @@ Two promises are held by a test, and the `describe` names carry their IDs.
 >     `evidence.json` as not cleared, before it reads the recording;
 >   - refuses an index whose `sha256` is not the recording's, or that heard nothing, and a
 >     Tesseract older than 5.3;
->   - cuts to a partial file in a fresh work folder of its own (`mkdtemp`) only after
->     `cleared` holds;
+>   - cuts to a partial file in a fresh work folder of its own (`mkdtemp`, inside the raw
+>     folder) only after `cleared` holds, with none of the recording's metadata or chapter
+>     marks;
 >   - reads that file again unlike the first read (upscaled, other page modes, frames halfway
->     between the first read's) and hears it again with another Whisper model, refusing what
+>     between the first read's and where the cut's picture changes) and hears it again with
+>     another Whisper model, refusing what
 >     `recheckFinds` finds (it forgives only a record or doubtful find read as glyphs wholly under
 >     covers, never a pattern's or a phone screen's, and a clear word reread alike beside a
->     cover, C2422), any stretch left unread, and a hearing of less than
->     half the words the first heard unmuted;
+>     cover or over an opaque fill, never under a blur, C2423), any stretch left unread, and any window the second hearing
+>     heard less than half of (`unheardStretches`);
 >   - renames it to `cut.mp4` only when that second read and hearing find nothing;
 >   - removes its work folder on every path, a stop by signal included.
 >
@@ -273,8 +286,12 @@ Two promises are held by a test, and the `describe` names carry their IDs.
 >   does any of these:
 >   - writes or copies a file outside `--out`, or adds a network call (an upload, a fetch, a
 >     remote transcriber);
->   - writes raw read or heard text into `index.md` or `evidence.json`, or anywhere a session
->     reads;
+>   - writes raw read or heard text into `index.md` or `evidence.json`, or anything raw
+>     (`index.json`, a work folder) into `--out`, or lets `--out` and `--raw` be one folder or
+>     one inside the other;
+>   - lets the recording's metadata or chapter marks into `cut.mp4`;
+>   - checks the second hearing by anything coarser than `unheardStretches`' windows, or counts
+>     words it heard inside a mute;
 >   - prints anything but a `Refused` message or a step's name, an error's own message
 >     included;
 >   - writes `cut.mp4` other than by the rename after an empty recheck;
@@ -303,7 +320,9 @@ Two promises are held by a test, and the `describe` names carry their IDs.
 > and the redacted `index.md` before handing the cut over. The owner reviews it before upload
 > (C1536). Tracked: #3969.
 >
-> **LSR5 (not reviewable): nothing raw reaches a session.** The known-lines file is raw
+> **LSR5 (not reviewable): nothing raw reaches a session.** `setup.json` holds the owner's
+> private terms in plain text, and the raw folder (`--raw`) holds `index.json` and the work
+> folders' frames and sound: the session attached to the owner's folder never reads either. The known-lines file is raw
 > transcript: personal records, repo talk, possibly secrets. It is an export the coordinating
 > session writes of its own transcript into the owner's folder, and the session attached to
 > that folder never reads it; it never reads `index.json`, a frame or the recording either. The
