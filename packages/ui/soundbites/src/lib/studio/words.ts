@@ -858,6 +858,7 @@ export const STUDIO_WORDS = {
     full: {
       title: "This phone holds as many takes as it can until home has them.",
       line: "Nothing was kept. Type this one, or come back to it once home has the takes on this phone.",
+      page: "sendHome",
     },
     /**
      * A take kept that held no voice (the take kit's `unheard`): the take

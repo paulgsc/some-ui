@@ -18,7 +18,7 @@ import { hostOf } from "./address"
 import { homeLink } from "./index"
 import { remember, remembered } from "./remembered"
 import type { SyncEnd } from "./sync-words"
-import { syncLine } from "./sync-words"
+import { skippedOf, syncLine } from "./sync-words"
 
 const LAST_SYNC_KEY = "some-ui.device.last-sync.v1"
 
@@ -30,6 +30,8 @@ export function lastSync(): string {
 export type SyncResult = {
   readonly ok: boolean
   readonly line: string
+  /** Some weren't added because this phone is full: the line's key is room (KEY1). */
+  readonly full?: true
 }
 
 /**
@@ -60,7 +62,9 @@ export async function syncLessonsFrom(
       LAST_SYNC_KEY,
       `${new Date().toLocaleString()} · ${host} · ${line}`
     )
-    return { ok: true, line }
+    return skippedOf(outcome.value) > 0
+      ? { ok: true, line, full: true }
+      : { ok: true, line }
   } catch (error) {
     const end = endOf(error)
     const line = syncLine(end)

@@ -16,20 +16,23 @@ import { interviewDesk } from "@/lib/interview-week"
 import { leetypeNotesHeldByHome, leetypeTakesDesk } from "@/lib/leetype-takes"
 import { lensTakesDesk } from "@/lib/lens-takes"
 import { libraryTakesDesk } from "@/lib/library-takes"
+import type { Refused } from "@/lib/my-data/model"
 import { reflectionNotesKept } from "@/lib/reflection-voice"
 import { rustRoundsDesk, rustWeekDesk } from "@/lib/rust-rounds"
 import { sceneNotesKept } from "@/lib/scene-voice"
 import { soundbiteKeeping } from "@/lib/soundbite-keeping"
 import { phoneVoiceHome } from "@/lib/voice-home"
 import type { VoiceHomeState } from "@/lib/voice-home/model"
-import { keptIn } from "@/lib/voice-home/model"
+import { keptIn, retryable } from "@/lib/voice-home/model"
 
 import { homeLink, pairing } from "./index"
+import { koreanEntriesHeld } from "./korean-record"
 import { lensEntriesHeld } from "./lens-record"
 import type { Pairing } from "./model"
 import { notesHeld } from "./notes"
 import { askAudio } from "./voice-audio"
 import { reported } from "./voice-report"
+import { refusedWhy } from "./words"
 
 /** Home's held notes as a set, made again only when the list changes. */
 let heldFrom: ReadonlyArray<string> | null = null
@@ -70,6 +73,24 @@ export function voiceKept(id: string): TakeKept {
 }
 
 /**
+ * Why home didn't take note `id` (GWB23, #3975), in the person's terms as
+ * Settings' list says it (`refusedWhy`), and whether Try again could change
+ * it, since one longer than home keeps would be refused again. Undefined
+ * for a note home didn't refuse.
+ */
+export function voiceRefusal(id: string): Refused | undefined {
+  const refusal = phoneVoiceHome()
+    .getSnapshot()
+    .refused.find((each) => each.id === id)
+  if (refusal === undefined) return undefined
+  return {
+    // An earlier build's refusal says no more than the row already does.
+    why: refusal.because === undefined ? null : refusedWhy(refusal),
+    retry: retryable(refusal),
+  }
+}
+
+/**
  * Calls `listener` once the pairing record has been read, at once if it
  * has: from then on `voiceKept` says no take's place is `unknown` (#3152).
  * My data reads this phone's side again then, by itself. Returns the
@@ -99,23 +120,27 @@ const GOING_UNDER: Readonly<Record<Pairing["kind"], TakeKept>> = {
   reading: { place: "unknown" },
 }
 
-/** Whether the grammar-lens record has been told how to read what home holds. */
-let lensRecordTold = false
+/**
+ * Whether the grammar-lens record and the word sets have been told how to
+ * read what home holds.
+ */
+let koreanTold = false
 
 /**
- * Tells the grammar-lens record, once, how to read what home holds of it.
- * Its reading follows the pairing on its own, so once is enough, and a
- * phone never paired loads none of topik for it.
+ * Tells Korean's grammar-lens record and word sets (C2416), once, how to read
+ * what home holds of them. Each reading follows the pairing on its own, so
+ * once is enough, and a phone never paired loads none of topik for it.
  */
-function holdLensRecord(): void {
-  if (lensRecordTold || pairing().kind !== "paired") return
-  lensRecordTold = true
+function holdKorean(): void {
+  if (koreanTold || pairing().kind !== "paired") return
+  koreanTold = true
   import("@some-ui/topik")
-    .then(({ lensRecordHeldByHome }) => {
+    .then(({ lensRecordHeldByHome, wordSetsHeldByHome }) => {
       lensRecordHeldByHome(lensEntriesHeld)
+      wordSetsHeldByHome(koreanEntriesHeld)
     })
     .catch((error: unknown) => {
-      lensRecordTold = false
+      koreanTold = false
       reported(error)
     })
 }
@@ -161,5 +186,5 @@ export function holdOffline(): void {
   sceneNotesKept(voiceKept)
   reflectionNotesKept(voiceKept)
   holdNotes()
-  holdLensRecord()
+  holdKorean()
 }

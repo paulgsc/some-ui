@@ -36,10 +36,10 @@ import {
   useState,
   useSyncExternalStore,
 } from "react"
-import { assertNever, cn, dayOf } from "@some-ui/core-utils"
+import { assertNever, cn, dayOf, CONTENT_CACHES } from "@some-ui/core-utils"
 import type { PlaceOf } from "@some-ui/engagement"
 import { pageVisit, watchVisit } from "@some-ui/engagement"
-import { Button, KeepOnShelf, KeptShelf } from "@some-ui/shared"
+import { Button, KeepOnShelf, KeptShelf, toPage } from "@some-ui/shared"
 import { AskScene } from "@topik/components/topik/handheld/ask-scene"
 import { CastSheet } from "@topik/components/topik/handheld/cast-sheet"
 import { DramaLesson } from "@topik/components/topik/handheld/drama-lesson"
@@ -120,18 +120,22 @@ import { routineView } from "@topik/lib/topik/core/routine-status"
 import { TOPIK_LEVELS } from "@topik/lib/topik/generation"
 import { intakeTree } from "@topik/lib/topik/generation/tree-intake"
 import {
-  ADDED_SET_LIMIT,
   addSet,
-  bringBack,
+  inUseAgain,
   intakeSet,
   openSet,
   readySets,
   resolveSets,
   setLevel,
   setsInUse,
+  setsLeaving,
+  withoutSets,
+  wordsKeptAfter,
   wordsLeaving,
 } from "@topik/lib/topik/read-aloud/added-sets"
 import type { SetPractice } from "@topik/lib/topik/read-aloud/content"
+import { own } from "@topik/lib/topik/read-aloud/records"
+import { SET_WORDS } from "@topik/lib/topik/read-aloud/set-words"
 import type { Tally } from "@topik/lib/topik/read-aloud/tally"
 import { ChevronLeft, Loader2, Music, Users } from "lucide-react"
 
@@ -257,8 +261,13 @@ export const HandheldLesson = ({
   // Made once; whether it is kept is the host's call, at each render.
   const [lensRecord] = useState(createLensRecordStore)
   const [added, setAdded] = useState(() => readAloud.sets())
-  const resolved = useMemo(() => resolveSets(added), [added])
-  // The sets not archived (MD7): what Read aloud, the menu and the count read.
+  // The words of sets that left the phone, each id still its own (C2416).
+  const [keptWords, setKeptWords] = useState(() => readAloud.keptWords())
+  const resolved = useMemo(
+    () => resolveSets(added, keptWords),
+    [added, keptWords]
+  )
+  // The sets not set aside (MD7): what Read aloud, the menu and the count read.
   const inUse = useMemo(() => setsInUse(added), [added])
   const [setNote, setSetNote] = useState<StorageNote | null>(null)
   const keepSets = (next: typeof added): void => {
@@ -266,28 +275,38 @@ export const HandheldLesson = ({
     setAdded(next)
   }
   // Each text through the intake in turn, onto what the phone holds: all of
-  // them are added, or none and `say` says why.
+  // them are added, or none and `say` says why. `keep` is the rest of the
+  // scene being opened (`setsLeaving`).
   const addSetTexts = (
     texts: ReadonlyArray<string>,
-    say: (note: StorageNote) => void
+    say: (note: StorageNote) => void,
+    keep: ReadonlyArray<string> = []
   ): typeof added | null => {
     // Judged together first, so a group that doesn't fit says what the phone
     // holds now, not after its first set.
-    const fresh = new Set(
+    const incoming = new Set(
       texts.flatMap((text) => {
-        const intake = intakeSet(text, added)
-        return intake.ok && !inUse.some((set) => set.deck.id === intake.deck.id)
-          ? [intake.deck.id]
-          : []
+        const intake = intakeSet(text, added, keptWords)
+        return intake.ok ? [intake.deck.id] : []
       })
-    ).size
-    if (
-      inUse.length < ADDED_SET_LIMIT &&
-      inUse.length + fresh > ADDED_SET_LIMIT
-    ) {
+    )
+    const fresh = [...incoming].filter(
+      (id) => !added.some((set) => set.deck.id === id)
+    ).length
+    const leaving = setsLeaving(
+      added,
+      fresh,
+      new Set([...incoming, ...keep]),
+      readAloud.heldByHome()
+    )
+    if (leaving === null) {
       say({
-        tone: "problem",
-        text: `This phone keeps ${ADDED_SET_LIMIT} word sets in use and has ${inUse.length}, so these ${fresh} weren't added. Archiving some makes room.`,
+        // The way out is home's copy: Settings › Home, pairing or Send now.
+        tone: "full",
+        refusal: toPage(
+          SET_WORDS.noRoom(CONTENT_CACHES.wordSets.cap),
+          "sendHome"
+        ),
       })
       return null
     }
@@ -295,29 +314,53 @@ export const HandheldLesson = ({
     const titles: Array<string> = []
     let dropped = 0
     for (const text of texts) {
-      const intake = intakeSet(text, next)
+      const intake = intakeSet(text, next, keptWords)
       if (!intake.ok) {
         say({ tone: "problem", text: intake.error })
         return null
       }
       next = addSet(next, intake.deck, now().toISOString())
-      titles.push(`"${intake.deck.title}"`)
+      titles.push(intake.deck.title)
       dropped += intake.dropped
     }
-    const leaving = wordsLeaving(added, next)
-    if (leaving.size > 0) {
+    // Only a set picked again drops words, and their paces with them, once
+    // the sets are kept; a set leaving to make room keeps its words (C2416).
+    const gone = wordsLeaving(added, next, keptWords)
+    const pacesBefore = readAloud.paces()
+    const leavingAll = [...leaving.setAside, ...leaving.room]
+    if (leavingAll.length > 0) {
+      const ids = new Set(leavingAll.map((set) => set.deck.id))
+      const words = wordsKeptAfter(next, ids, keptWords)
+      next = withoutSets(next, ids)
+      if (!readAloud.saveSetsKeepingWords(next, words)) {
+        say({
+          tone: "problem",
+          text: SET_WORDS.notKept,
+        })
+        return null
+      }
+      setKeptWords(words)
+      setAdded(next)
+    } else {
+      keepSets(next)
+    }
+    if (gone.size > 0) {
       readAloud.prunePaces(
-        Object.keys(readAloud.paces()).filter((id) => !leaving.has(id))
+        Object.keys(readAloud.paces()).filter((id) => !gone.has(id))
       )
     }
-    keepSets(next)
-    const what = titles.join(" and ")
+    // A set picked again that drops a word, or names its id as another
+    // word, takes that word's pace, when it had one.
     say({
       tone: "done",
-      text:
-        dropped > 0
-          ? `Added ${what}. ${dropped} line${dropped === 1 ? "" : "s"} couldn't be read.`
-          : `Added ${what}.`,
+      text: SET_WORDS.added({
+        titles,
+        unread: dropped,
+        room: leaving.room.map((set) => set.deck.title),
+        setAside: leaving.setAside.map((set) => set.deck.title),
+        pacesGone: [...gone].filter((id) => own(pacesBefore, id) !== undefined)
+          .length,
+      }),
     })
     return next
   }
@@ -370,34 +413,22 @@ export const HandheldLesson = ({
   ): boolean => {
     const texts = decks.map((deck) => JSON.stringify(deck))
     const ids = texts.map((text) => {
-      const intake = intakeSet(text, added)
+      const intake = intakeSet(text, added, keptWords)
       return intake.ok ? intake.deck.id : null
     })
     const missing = texts.filter(
       (_, at) => !added.some((set) => set.deck.id === ids[at])
     )
-    // Opening its scene again is reading it again: an archived set of the
-    // pair comes back in use, record and all, when there is room for it.
-    const archived = added.filter(
-      (set) => set.archivedAt !== null && ids.includes(set.deck.id)
-    )
-    if (
-      archived.length > 0 &&
-      inUse.length + archived.length + missing.length > ADDED_SET_LIMIT
-    ) {
-      setRoutineNote({
-        tone: "problem",
-        text: `This phone keeps ${ADDED_SET_LIMIT} word sets in use and has ${inUse.length}, so this scene's sets weren't brought back. Archiving some makes room.`,
-      })
-      return false
-    }
+    // Opening its scene again is reading it again: a set aside of the pair
+    // comes back in use, record and all.
+    const kept = ids.flatMap((id) => (id === null ? [] : [id]))
     let held = added
     if (missing.length > 0) {
-      const next = addSetTexts(missing, setRoutineNote)
+      const next = addSetTexts(missing, setRoutineNote, kept)
       if (next === null) return false
       held = next
     }
-    held = archived.reduce((sets, set) => bringBack(sets, set.deck.id), held)
+    held = kept.reduce(inUseAgain, held)
     const chosen = session?.id ?? ids[0]
     if (chosen == null) return false
     keepSets(openSet(held, chosen, now().toISOString()))

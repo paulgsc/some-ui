@@ -3,14 +3,15 @@
  * its undo, a shift or a day off, an appointment or errand and its removal,
  * the answer to a proposed move of a guess (CLK11), a row of a day said
  * aloud, once ticked (CLK9), a gap deck card's answer, a routine's
- * steps marked with no time of their own (#3845), and a practice offer
- * (`keepOffer`, RD3b).
+ * steps marked with no time of their own (#3845), a practice offer
+ * (`keepOffer`, RD3b), and a version of the owner's tree of modes
+ * (`keepModes`, #3965).
  * Each reads the records as they stand, makes its records with this phone's
  * clock (`correct.ts`, `facts.ts`) and keeps each in turn. It answers "kept",
  * or the refusal that stopped it; a refusal leaves the records kept before
  * it, as each is a whole record.
  */
-import { assertNever } from "@some-ui/core-utils"
+import { assertNever, canonicalJson } from "@some-ui/core-utils"
 
 import type { Answer, Planned } from "@/lib/clock/correct"
 import {
@@ -35,8 +36,12 @@ import {
   restoreRecord,
   shiftRecord,
 } from "@/lib/clock/facts"
+import type { Unread } from "@/lib/clock/fold"
 import { fold } from "@/lib/clock/fold"
 import type { Ready } from "@/lib/clock/heard-day"
+import type { TreeBody } from "@/lib/clock/mode-basket"
+import type { Refusal } from "@/lib/clock/mode-schema"
+import { versionRecord } from "@/lib/clock/mode-schema"
 import type { Mode, Task } from "@/lib/clock/modes"
 import { parentOf } from "@/lib/clock/modes"
 import type { PracticeOffer } from "@/lib/clock/offer"
@@ -44,11 +49,16 @@ import { offerBody, offerRecord } from "@/lib/clock/offer"
 import type { Proposal } from "@/lib/clock/propose"
 import { tuneRecord } from "@/lib/clock/propose"
 import type { ClockRecord } from "@/lib/clock/record"
-import { clockRecords, keepClockRecord } from "@/lib/clock/records"
+import {
+  clockRecords,
+  clockRecordsAfresh,
+  keepClockRecord,
+} from "@/lib/clock/records"
 import { seasonGames } from "@/lib/clock/season-home"
 import { heardSignals } from "@/lib/clock/signals-home"
 import { recordedPractice } from "@/lib/clock/sittings-home"
 import { stampNow } from "@/lib/clock/stamp"
+import { minuteOf } from "@/lib/clock/time"
 import { policyOf } from "@/lib/clock/tune"
 import type {
   CheckIn,
@@ -144,6 +154,51 @@ export function keepOffer(offer: PracticeOffer): Kept {
 /** Keeps `day`'s shift as the owner gives it, or the day as off (CLK5, CLK12). */
 export const keepShift = (day: Day, said: ShiftSaid): Kept =>
   keepAll([shiftRecord(day, said, stampNow())])
+
+/**
+ * Keeps `next` as the owner's tree of modes after `prev`, the tree they see
+ * (`policy.modes.body`), or says why it can't be (#3965): one whole version,
+ * which the fold holds from then on. Read afresh, as another tab may have
+ * saved one since: nothing while a version kept before is unread (`unread`,
+ * C2400), as every version after it is held to it, and nothing made from a
+ * tree that is no longer the one read (`moved`), so each version is read
+ * after the one it was made from. Saved no earlier than the newest version
+ * kept, since the fold reads them in the order saved: a phone clock behind
+ * never puts an edit before the one it was made from.
+ */
+export function keepModes(
+  prev: TreeBody,
+  next: TreeBody
+):
+  | Kept
+  | { readonly refused: ReadonlyArray<Refusal> }
+  | { readonly unread: Unread }
+  | { readonly moved: true } {
+  const records = clockRecordsAfresh()
+  const known = fold(records)
+  const unread = known.unread.at(0)
+  if (unread !== undefined) return { unread }
+  if (canonicalJson(known.modes.body) !== canonicalJson(prev))
+    return { moved: true }
+  const stamp = stampNow()
+  const newest = Math.max(
+    ...records
+      .filter((r) => r.kind === "modes")
+      .map((r) => Date.parse(r.recordedAt))
+  )
+  // The latest instant a date holds: past it, a save ties the newest kept.
+  const floor = Math.min(newest + 1, 8.64e15)
+  const at = new Date(Math.max(Date.parse(stamp.at), floor))
+  // Its day the instant's, as home orders records by day first.
+  const made = versionRecord(prev, next, {
+    id: stamp.id,
+    at: at.toISOString(),
+    now: minuteOf(at),
+  })
+  return made.k === "refused"
+    ? { refused: made.refusals }
+    : keepClockRecord(made.record)
+}
 
 /** Keeps a new appointment or errand. */
 export const keepEvent = (draft: EventDraft): Kept =>

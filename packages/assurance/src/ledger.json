@@ -5248,7 +5248,7 @@
     {
       "store": "phone:clock-records",
       "class": "record",
-      "growth": "Per thing told to Clock, per plan it makes, per change of the phone's next alarm it reads, per stretch of phone use it reads once usage access is on (CLK2, some-ui#3705; C2256: about 10 to 20 stretches a day) and per practice offer the first time it is on screen (RD3b, some-ui#3948, C2394: a few a day), about forty to sixty a day: an append-only list on the phone (localStorage some-ui:clock-records), each sent to home's clock_record. Capped at 10,000; once full a new record is refused and nothing kept is let go (C1752).",
+      "growth": "Per thing told to Clock, per plan it makes, per change of the phone's next alarm it reads, per stretch of phone use it reads once usage access is on (CLK2, some-ui#3705; C2256: about 10 to 20 stretches a day), per practice offer the first time it is on screen (RD3b, some-ui#3948, C2394: a few a day) and per tree of modes version saved in Settings (some-ui#3965, C2398: a handful a month, a few KB each), about forty to sixty a day: an append-only list on the phone (localStorage some-ui:clock-records), each sent to home's clock_record. Capped at 10,000; once full a new record is refused and nothing kept is let go (C1752).",
       "family": "what-is-kept"
     },
     {
@@ -5388,9 +5388,17 @@
       "family": "what-is-kept"
     },
     {
-      "store": "phone:read-aloud-word-sets",
+      "store": "phone:read-aloud-kept-words",
       "class": "record",
-      "growth": "bounded: ADDED_SET_LIMIT = 50 sets; a 51st is refused, not evicted.",
+      "growth": "Per word a word set named when it left the phone: its id, dictionary form and meaning, so the id and its pace stay the owner's (C2416); grows with the vocabulary the phone has been given, not with reps; no cap (`topik:read-aloud-kept-words`).",
+      "horizon": "never: a word kept here keeps its id from any later set",
+      "family": "what-is-kept"
+    },
+    {
+      "store": "phone:read-aloud-word-sets",
+      "class": "cache",
+      "growth": "bounded: 50 sets (CONTENT_CACHES.wordSets); past it the oldest home's Korean record holds as it is leaves, one for each that comes in, and while home holds too few a new one is refused (C2415, C2416).",
+      "horizon": "a set leaves only once home holds it; a set an older build archived goes at the next add once home holds it",
       "family": "what-is-kept"
     },
     {

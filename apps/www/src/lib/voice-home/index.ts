@@ -16,8 +16,8 @@ import { createVoiceHome } from "./runtime"
 
 /**
  * Room for the copies home doesn't hold yet: a minute each, up to a hundred,
- * days of notes while the phone is away from home. Past it, a note waits on
- * its own screen's shelf until a copy fits.
+ * days of notes while the phone is away from home. Past it, a note goes home
+ * straight from its own screen's store (VO3, `./model`).
  */
 export const VOICE_HOME_MAX_BYTES = 100 * SOUNDBITE_TAKE_MAX_BYTES
 

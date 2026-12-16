@@ -38,6 +38,7 @@ import { withQueryClient } from "@/test-support/query-client"
 import { sessionRecord } from "@/test-support/session-record"
 import { signInForTests } from "@/test-support/sign-in"
 import type { HomeCall } from "@some-ui/core-utils"
+import { ROOM_PAGE_WORDS, RoomPagesProvider } from "@some-ui/shared"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { toast } from "sonner"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -364,6 +365,26 @@ describe("the phone-full offer", () => {
     expect(letGo.ids).toEqual([])
     expect(storage.settled).toBe(1)
     expect(screen.queryByText("Phone full. Not saved.")).toBeNull()
+  })
+
+  it("KEY1: with no session to offer, opens the page that makes room and goes", () => {
+    if (storage.view !== null) storage.view.full = { removable: null }
+    const open = vi.fn()
+    render(
+      withQueryClient(
+        <RoomPagesProvider open={open}>
+          <DeviceStoragePrompt />
+        </RoomPagesProvider>
+      )
+    )
+
+    fireEvent.click(
+      screen.getByRole("button", { name: ROOM_PAGE_WORDS.phoneStorage.label })
+    )
+
+    expect(open).toHaveBeenCalledWith("phoneStorage")
+    expect(storage.settled).toBe(1)
+    expect(deletes).toEqual([])
   })
 
   it("lets nothing go when the offer is declined", () => {

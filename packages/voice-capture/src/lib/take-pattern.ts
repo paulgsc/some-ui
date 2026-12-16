@@ -159,7 +159,7 @@ export const ONE_TAKE: TakePatternOptions = {
  * phone while the phone hasn't yet read whether it is paired, so whether it
  * goes home isn't known (`unknown`, PO1, #3157).
  */
-export type TakePlace = "phone" | "going" | "home" | "unknown"
+export type TakePlace = "phone" | "going" | "refused" | "home" | "unknown"
 
 /**
  * Where a take is kept, and since when (MIC3), as its screen's store reads
@@ -169,8 +169,10 @@ export type TakePlace = "phone" | "going" | "home" | "unknown"
 export type TakeKept =
   /** On this phone alone. */
   | { readonly place: "phone" }
-  /** On this phone, its copy waiting to go home. */
+  /** On this phone, waiting to go home: its copy, or itself where there is no room for one. */
   | { readonly place: "going" }
+  /** On this phone, home having said it won't take it, until it is tried again. */
+  | { readonly place: "refused" }
   /** On this phone, whether it goes home not known yet. */
   | { readonly place: "unknown" }
   | {

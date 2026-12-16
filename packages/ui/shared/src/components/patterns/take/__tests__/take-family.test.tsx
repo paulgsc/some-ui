@@ -41,7 +41,14 @@ const Screen = ({
   answers: string
 }): JSX.Element => {
   const takes = useSyncExternalStore(store.subscribe, store.getSnapshot)
-  return <TakeList pattern={pattern} answers={answers} takes={takes} />
+  return (
+    <TakeList
+      fullPage="phoneStorage"
+      pattern={pattern}
+      answers={answers}
+      takes={takes}
+    />
+  )
 }
 
 const UNDERWAY = new Set(["opening", "recording", "keeping"])

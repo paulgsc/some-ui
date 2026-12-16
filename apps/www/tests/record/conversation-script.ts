@@ -11,9 +11,10 @@
  *   the episode, and the backgrounds `--backgrounds` holds, `pic` and
  *   `promo` by name (`podcast/backgrounds` on Drive and its `index.json`,
  *   `@some-ui/video-render`'s `backgroundOf`);
- * - the cast stands in every scene, floating as corner bubbles over a card
- *   or a picture (C1485), and the owner's words are tinted by the words
- *   that name a feeling.
+ * - the cast stands in every scene, framed as the scene asks
+ *   (`castFraming`, #3994), floating as corner bubbles over a card or a
+ *   picture (C1485), and the owner's words are tinted by the words that
+ *   name a feeling.
  *
  * The record it cuts is made from the script: the owner's green light and
  * tint approval stand in for the owner's own, given before it is run.
@@ -32,14 +33,18 @@ import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises"
 import { basename, dirname, join, resolve } from "node:path"
 import { parseArgs } from "node:util"
 import { assertNever } from "@some-ui/core-utils"
+import type { HostCharacter } from "@some-ui/styles/brand/host"
 import {
   aligned,
   backgroundOf,
   conditionTake,
   conversationCutLists,
   ConversationEventSchema,
+  castFraming,
   CUTS,
   DEFAULT_CONDITIONING,
+  framedBeats,
+  framedScene,
   heardTurnTakes,
   laidPodcast,
   parseBackgrounds,
@@ -56,6 +61,7 @@ import {
 import type {
   Backgrounds,
   BurnIn,
+  CastFraming,
   ConversationTurn,
   CutList,
   MadeTurn,
@@ -652,15 +658,29 @@ const MOCHI_EMOTIONS: ReadonlySet<string> = new Set([
   "hesitation",
 ])
 
+/** Who in the cast says each kind of turn: the sparrow is neither. */
+const CAST_OF = {
+  mo: "mochi",
+  tb: "tin-owlet",
+  sp: null,
+} as const satisfies Record<Turn["who"], HostCharacter | null>
+
+/** Whether an agent's line is a question (an owner's span shows no text to tell). */
+const asks = (turn: Turn): boolean =>
+  turn.who !== "mo" && turn.said.trim().endsWith("?")
+
 /**
  * The cast over one scene (#3683's sideline: Mochi left, Tin Bird right):
- * who speaks mouths its words, the other hears them. Over a card or a
- * picture it floats as corner bubbles (C1485), so whoever speaks stays seen
- * (the owner, 2026-12-10).
+ * who speaks mouths its words, the other hears them, framed as `castFraming`
+ * chose (C2420), each framing carrying its own words (`framedBeats`).
  */
-function castOf(said: string, shot: Shot, turn: Turn): Array<BurnIn> {
-  const float = shot.picture.kind !== "card" || shot.burnIns.length > 0
-  const size = float ? { shot: "long", frame: "circle" } : { shot: "medium" }
+function castOf(
+  said: string,
+  shot: Shot,
+  turn: Turn,
+  asking: boolean,
+  framing: CastFraming
+): Array<BurnIn> {
   const voiceInMs = shot.voiceInMs
   const ws = shot.take?.words ?? []
   const owner = turn.who === "mo"
@@ -678,23 +698,25 @@ function castOf(said: string, shot: Shot, turn: Turn): Array<BurnIn> {
   }))
   const hears = words.map(({ startMs, endMs }) => ({ startMs, endMs }))
   const heard = hears.length > 0 ? { hears } : {}
-  const asks = turn.who !== "mo" && turn.said.trim().endsWith("?")
   const mochi = owner
     ? { speaking: true, emotion: "neutral", words, cover: "tackling-dummy" }
-    : { speaking: false, emotion: asks ? "question" : "curious", ...heard }
+    : { speaking: false, emotion: asking ? "question" : "curious", ...heard }
   const tin = owner
     ? { speaking: false, emotion: "curious", ...heard }
     : turn.who === "sp"
       ? { speaking: false, emotion: "taciturn", ...heard }
-      : { speaking: true, emotion: asks ? "curious" : "neutral", words }
+      : { speaking: true, emotion: asking ? "curious" : "neutral", words }
   const seed = Number(shot.id.slice(1))
   return [
-    { character: "mochi", placement: "bottom-left", ...mochi },
-    { character: "tin-owlet", placement: "bottom-right", ...tin },
+    { character: "mochi" as const, ...mochi },
+    { character: "tin-owlet" as const, ...tin },
   ].map((beat, k) => ({
     kind: "host",
     design: "cast-v1",
-    params: { seed: seed * 2 + k, beats: [{ atMs: 0, ...size, ...beat }] },
+    params: {
+      seed: seed * 2 + k,
+      beats: framedBeats(framing[beat.character], beat),
+    },
   }))
 }
 
@@ -809,14 +831,28 @@ async function video(
   await writeFile(join(root, "chapters.json"), `${JSON.stringify(chapters)}\n`)
   const turnOf = new Map(turns.map((t) => [id(t.n), t]))
   const list = cuts.value.cuts[cut]
+  const scenes = list.shots.map((shot) => {
+    const turn = turnOf.get(shot.id)
+    return { shot, turn, asking: turn !== undefined && asks(turn) }
+  })
+  const framings = castFraming(
+    scenes.map(({ shot, turn, asking }) =>
+      framedScene(shot, turn === undefined ? null : CAST_OF[turn.who], asking)
+    )
+  )
   const cast: CutList = {
     ...list,
-    shots: list.shots.map((shot) => {
-      const turn = turnOf.get(shot.id)
-      return turn === undefined
+    shots: scenes.map(({ shot, turn, asking }, i) =>
+      turn === undefined
         ? shot
-        : { ...shot, burnIns: [...shot.burnIns, ...castOf(root, shot, turn)] }
-    }),
+        : {
+            ...shot,
+            burnIns: [
+              ...shot.burnIns,
+              ...castOf(root, shot, turn, asking, framings[i]),
+            ],
+          }
+    ),
   }
   await renderConversationCuts({
     root,

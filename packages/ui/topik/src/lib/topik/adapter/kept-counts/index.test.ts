@@ -1,3 +1,4 @@
+import { CONTENT_CACHES } from "@some-ui/core-utils"
 import { memoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
 import {
   createLastDramaStore,
@@ -5,7 +6,6 @@ import {
 } from "@topik/lib/topik/adapter/last-drama-store"
 import { LENS_RECORD_MAX } from "@topik/lib/topik/adapter/lens-record-store"
 import { createReadAloudStore } from "@topik/lib/topik/adapter/read-aloud-store"
-import { ADDED_SET_LIMIT } from "@topik/lib/topik/read-aloud/added-sets"
 import { RECORD_DAYS } from "@topik/lib/topik/read-aloud/records"
 import { describe, expect, it } from "vitest"
 
@@ -16,7 +16,7 @@ const DAY = 24 * 60 * 60 * 1000
 describe("topikKeptCounts", () => {
   it("counts nothing kept against each bound", () => {
     expect(topikKeptCounts(memoryStorage(), () => 0)).toEqual({
-      wordSets: { kept: 0, limit: ADDED_SET_LIMIT, archived: 0 },
+      wordSets: { kept: 0, limit: CONTENT_CACHES.wordSets.cap },
       practiceDays: { kept: 0, limit: RECORD_DAYS },
       lensRecord: { kept: 0, limit: LENS_RECORD_MAX },
       lastDrama: { ageMs: null, keptMs: LAST_DRAMA_TTL_MS },
@@ -60,13 +60,11 @@ describe("topikKeptCounts", () => {
         archivedAt: null,
       }))
     )
-    readAloud.archive("b", "y")
 
     const counts = topikKeptCounts(storage, () => 13 * DAY)
     expect(counts.wordSets).toEqual({
-      kept: 2,
-      limit: ADDED_SET_LIMIT,
-      archived: 1,
+      kept: 3,
+      limit: CONTENT_CACHES.wordSets.cap,
     })
     expect(counts.practiceDays.kept).toBe(2)
     expect(counts.lastDrama.ageMs).toBe(3 * DAY)

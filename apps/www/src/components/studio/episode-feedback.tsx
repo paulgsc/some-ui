@@ -10,7 +10,13 @@
 import type { JSX, RefObject } from "react"
 import { useEffect, useReducer, useState, useSyncExternalStore } from "react"
 import { dayOf, listed } from "@some-ui/core-utils"
-import { Button, Notice, TakeList, useTakePattern } from "@some-ui/shared"
+import {
+  Button,
+  Notice,
+  RefusalNotice,
+  TakeList,
+  useTakePattern,
+} from "@some-ui/shared"
 import type { LibraryPhone } from "@some-ui/soundbites"
 import { useQuery } from "@tanstack/react-query"
 
@@ -117,11 +123,12 @@ const SpokenPart = ({
   return (
     <div className="flex flex-col gap-2">
       <TakeList
+        fullPage="sendHome"
         pattern={phone.pattern}
         answers={line}
         takes={takes}
         label={WORDS.say}
-        full={full ? <p className="text-sm">{WORDS.sayFull}</p> : undefined}
+        full={full ? WORDS.sayFull : undefined}
       />
       <p className="text-muted-foreground text-xs">{WORDS.sayLine}</p>
     </div>
@@ -198,11 +205,20 @@ export const EpisodeNote = ({
             onToggle={(category) => dispatch({ type: "toggled", category })}
           />
           <SpokenPart id={draft.id} phone={phone} />
-          {draft.refused !== null && (
+          {draft.refused === "full" ? (
+            <RefusalNotice
+              tone="danger"
+              dismissible={false}
+              refusal={{
+                said: WORDS.refused.full,
+                wayOut: { kind: "none", why: WORDS.refused.fullWhy },
+              }}
+            />
+          ) : draft.refused !== null ? (
             <Notice key={draft.refused} tone="danger">
               {WORDS.refused[draft.refused]}
             </Notice>
-          )}
+          ) : null}
           <div className="flex gap-2">
             <Button
               size="sm"

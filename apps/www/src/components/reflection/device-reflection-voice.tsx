@@ -39,6 +39,8 @@ export const ReflectionTakeList = ({
         // would say it was kept; a refused Let go the pattern unsays itself.
         view={refused === null ? view : { ...view, said: null }}
         words={REFLECTION_TAKE_WORDS}
+        // Its words name Reflections, where letting some go makes room (KEY1).
+        fullPage="reflections"
         label="Spoken reflections"
         onTap={() => voice.tap(atMs, view.supersedes)}
         onPlay={pattern.play}

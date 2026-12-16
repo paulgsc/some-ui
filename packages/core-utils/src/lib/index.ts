@@ -65,3 +65,5 @@ export {
   taskDueDay,
   taskState,
 } from "./owed-task"
+export type { ContentCache, ContentKind } from "./content-cache"
+export { CONTENT_CACHES, contentRoomFor, makesRoomFor } from "./content-cache"

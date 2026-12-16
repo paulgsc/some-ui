@@ -20,10 +20,10 @@ import {
   marksDue,
   NO_ASIDE,
   NO_PASS,
-  NO_ROOM,
   parseVoiceHome,
   passWith,
   REFUSAL_KINDS,
+  retryable,
   runEnd,
   settled,
   stepVoiceHome,
@@ -67,6 +67,116 @@ describe("the record of voice notes on their way home", () => {
     expect(copied(one, { ...NOTE, ref: "other" })).toBe(one)
     expect(copied(one, OTHER).waiting).toEqual([NOTE, OTHER])
     expect(stepVoiceHome(one, { kind: "roomless", id: "n1" })).toBe(one)
+  })
+
+  it("VO3: a note with no room for a copy reads as going, and home's word on it, sent straight from its store, settles it", () => {
+    const roomless = stepVoiceHome(
+      { ...PAIRED, refused: [{ id: "r1", why: "x", because: "fields" }] },
+      { kind: "roomless", id: "n1" }
+    )
+    expect(keptIn(roomless)("n1")).toEqual({ place: "going" })
+    // Home didn't take r1: its row says so, until it is tried again.
+    expect(keptIn(roomless)("r1")).toEqual({ place: "refused" })
+    expect(
+      keptIn(stepVoiceHome(roomless, { kind: "retried", id: "r1" }))("r1")
+    ).toEqual({ place: "going" })
+    const held = stepVoiceHome(roomless, {
+      kind: "held",
+      id: "n1",
+      at: HEARD,
+      pairing: PAIRING,
+    })
+    expect(held).toMatchObject({ roomless: [], held: ["n1"], waiting: [] })
+    expect(keptIn(held)("n1")).toEqual({ place: "home", since: HEARD })
+    const refused = stepVoiceHome(roomless, {
+      kind: "refused",
+      id: "n1",
+      why: "x",
+      because: "fields",
+      note: NOTE,
+    })
+    expect(refused.roomless).toEqual([])
+    expect(refused.refused.at(-1)).toEqual({
+      id: "n1",
+      why: "x",
+      because: "fields",
+      note: NOTE,
+    })
+    expect(keptIn(refused)("n1")).toEqual({ place: "refused" })
+    // A word from another pairing's home leaves it to go to this one (HP1).
+    expect(
+      stepVoiceHome(roomless, {
+        kind: "held",
+        id: "n1",
+        at: HEARD,
+        pairing: ANOTHER,
+      })
+    ).toBe(roomless)
+    // Its store has no recording of it now: it no longer reads as going.
+    const unsendable = stepVoiceHome(roomless, { kind: "unsendable", id: "n1" })
+    expect(unsendable.roomless).toEqual([])
+    expect(keptIn(unsendable)("n1")).toEqual({ place: "phone" })
+    // A word on a note neither waiting nor without room changes nothing.
+    expect(
+      stepVoiceHome(PAIRED, {
+        kind: "held",
+        id: "n9",
+        at: HEARD,
+        pairing: PAIRING,
+      })
+    ).toBe(PAIRED)
+  })
+
+  it("VO2, VO3: a refusal tried again on a phone with no room goes straight, and home's new word replaces it, once", () => {
+    const retried = stepVoiceHome(
+      stepVoiceHome(
+        {
+          ...PAIRED,
+          refused: [{ id: "n1", why: "x", because: "fields", note: NOTE }],
+        },
+        { kind: "retried", id: "n1" }
+      ),
+      { kind: "roomless", id: "n1" }
+    )
+    expect(keptIn(retried)("n1")).toEqual({ place: "going" })
+    const held = stepVoiceHome(retried, {
+      kind: "held",
+      id: "n1",
+      at: HEARD,
+      pairing: PAIRING,
+    })
+    expect(held).toMatchObject({ held: ["n1"], refused: [], roomless: [] })
+    const again = stepVoiceHome(retried, {
+      kind: "refused",
+      id: "n1",
+      why: "y",
+      because: "fields",
+      note: NOTE,
+    })
+    expect(again.refused).toEqual([
+      { id: "n1", why: "y", because: "fields", note: NOTE },
+    ])
+    expect(keptIn(again)("n1")).toEqual({ place: "refused" })
+    expect(settled(again, "n1")).toBe(true)
+    // Set back before it went (its store not read yet): refused, as before.
+    const setBack = stepVoiceHome(retried, { kind: "unretried", id: "n1" })
+    expect(setBack.roomless).toEqual([])
+    expect(keptIn(setBack)("n1")).toEqual({ place: "refused" })
+    // Home's word landing once it was set back changes nothing here: a held
+    // word on a refusal nobody sent again (a delete's receipt) never lets its
+    // copy go. Try again sends it again, and home's answer settles it.
+    expect(
+      stepVoiceHome(setBack, {
+        kind: "held",
+        id: "n1",
+        at: HEARD,
+        pairing: PAIRING,
+      })
+    ).toBe(setBack)
+    // A record an earlier build wrote, both refused and without room, reads refused.
+    expect(keptIn({ ...setBack, roomless: ["n1"] })("n1")).toEqual({
+      place: "refused",
+    })
   })
 
   it("moves a waiting note to held or refused, once, and never copies it again", () => {
@@ -342,7 +452,7 @@ describe("how a run ends after a copy pass (LA14)", () => {
   const passOf = (ends: ReadonlyArray<CopyEnd | "fault">): CopyPass =>
     ends.reduce(passWith, NO_PASS)
 
-  it("fails a run that sent everything only for a note it could still copy, the phone's fault first, and never for one gone", () => {
+  it("fails a run that sent everything only for a note it could still copy, never for one with no room, which went straight (VO3), nor one gone", () => {
     for (const a of ENDS) {
       for (const b of ENDS) {
         for (const gone of [new Set<string>(), new Set(["g1"])]) {
@@ -352,9 +462,7 @@ describe("how a run ends after a copy pass (LA14)", () => {
             (end) => end === "unkept" || end === "fault"
           )
             ? { kind: "failed", why: "fault" }
-            : ends.includes("roomless")
-              ? { kind: "failed", why: NO_ROOM }
-              : { kind: "synced" }
+            : { kind: "synced" }
           expect(runEnd(pass, { kind: "synced" })).toEqual(expected)
           // What home said wins over what the phone could not copy.
           for (const exchanged of EXCHANGED.slice(1)) {
@@ -520,6 +628,9 @@ describe("a refusal tried again (GWB23)", () => {
         { id: NOTE.id, why: "x", because, note: NOTE },
       ])
       expect(settled(refused, NOTE.id)).toBe(true)
+      expect(retryable(refused.refused[0] ?? { id: "", why: "" })).toBe(
+        because !== "too-long"
+      )
       const retried = stepVoiceHome(refused, { kind: "retried", id: NOTE.id })
       if (because === "too-long") {
         expect(retried).toBe(refused)

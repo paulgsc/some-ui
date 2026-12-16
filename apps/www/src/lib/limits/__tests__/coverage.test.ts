@@ -11,7 +11,9 @@
  * - the `maxBytes` an audio shelf (`savingShelf`, `blobShelf`) is given,
  *   unless it is uncapped (`Number.POSITIVE_INFINITY`);
  * - a constant named as a bound: `MAX_…`, or ending `_LIMIT`, `_KEPT`,
- *   `_CAP`, `_BUDGET`, `_DAYS`, `_TTL_MS`, `_MAX` or `_MAX_BYTES`.
+ *   `_CAP`, `_BUDGET`, `_DAYS`, `_TTL_MS`, `_MAX` or `_MAX_BYTES`;
+ * - each content kind's cap in core-utils' `CONTENT_CACHES` (#3983), read
+ *   from the table itself, so a new kind needs a row.
  *
  * What it cannot see: a bound written as a bare number, or under a name of
  * another shape, in a store that keeps its own list. No test can tell a
@@ -23,7 +25,12 @@ import { dirname, join, relative } from "node:path"
 import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "vitest"
 
+import { CONTENT_CACHES } from "@some-ui/core-utils"
+
 import { LIMIT_ROWS } from "@/lib/limits"
+
+/** Where every content cache names its cap (`ContentKind`, #3983). */
+const CONTENT_CACHE = "packages/core-utils/src/lib/content-cache.ts"
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../../../../..")
 
@@ -40,7 +47,9 @@ const NOT_SHOWN: Readonly<Record<string, string>> = {
   "apps/www/src/lib/clock/record.ts#MAX_APPS":
     "A bound on one stretch of phone use (C2256): a stretch naming more than 24 apps doesn't read, as home holds none, and the phone names at most the 24 it used most (UsageSignal.MAX_APPS). Not a bound on how many stretches are kept.",
   "apps/www/src/lib/clock/usage.ts#USAGE_DAYS": TIME,
-  "apps/www/src/lib/clock/modes.ts#RING_MAX":
+  "apps/www/src/lib/clock/record.ts#WORD_MAX":
+    "Home's own bound on one word of a Clock record (paulgsc/server MAX_WORD_UNITS): an id, a mode's path, and a mode's name, said by the refusal that meets it (MODE_WORDS, long-name). A bound on one word, not on how much is kept.",
+  "apps/www/src/lib/clock/mode-basket.ts#RING_MAX":
     "How many modes a ring of Clock's dial holds: the shape of the tree in code, not a bound on what is kept.",
   "apps/www/src/lib/takes-desk/index.ts#max": DESK,
   "apps/www/src/lib/takes-desk/index.ts#maxBytes(options.limits)": DESK,
@@ -60,8 +69,6 @@ const NOT_SHOWN: Readonly<Record<string, string>> = {
     "Soundbites' room for audio: six full minutes, which its count of six shows on its own screen.",
   "packages/ui/soundbites/src/lib/policy.ts#JOURNAL_TAKES_MAX_BYTES":
     "Studio's takes: its own screen shows the time used against its budget.",
-  "packages/ui/topik/src/lib/topik/read-aloud/added-sets/index.ts#NOT_OPENED_IN_A_WHILE_DAYS":
-    "Not a bound: the age past which My data's Korean word sets page hints that a set could be archived. Nothing is refused or dropped at it (C232).",
   "apps/www/src/lib/voice-home/model.ts#ASIDE_ANSWERED_MAX":
     "Which set-aside notes home has answered: forgetting one costs one more ask of home, never a mark.",
   "apps/www/src/lib/voice-home/model.ts#ASIDE_OWED_MAX":
@@ -181,9 +188,15 @@ function scannedDirs(): Array<string> {
   ]
 }
 
+/** Each content kind's cap, as `<path>#CONTENT_CACHES.<kind>`. */
+const contentCaps = (): Array<string> =>
+  Object.keys(CONTENT_CACHES).map(
+    (kind) => `${CONTENT_CACHE}#CONTENT_CACHES.${kind}`
+  )
+
 /** Every bound the scan finds, as `<path>#<name>`. */
 function boundsInCode(): Set<string> {
-  const found = new Set<string>()
+  const found = new Set<string>(contentCaps())
   for (const file of scannedDirs().flatMap(sourceFiles)) {
     const text = readFileSync(file, "utf8")
     const path = relative(ROOT, file)
@@ -220,6 +233,10 @@ describe("every limit in code has a row", () => {
       (key) => !found.has(key)
     )
     expect(gone).toEqual([])
+  })
+
+  it("shows every content kind's cap on a row", () => {
+    for (const cap of contentCaps()) expect(shown).toContain(cap)
   })
 
   it("lists a bound once: shown or not", () => {

@@ -25,11 +25,14 @@ import type {
 import { takeItemView } from "@some-ui/voice-capture"
 import { Keyboard, MicOff } from "lucide-react"
 
+import type { RoomPage } from "../../../lib/refusal"
+import { toPage } from "../../../lib/refusal"
 import { cn } from "../../../lib/utils"
 import { Button } from "../../ui/button"
 import type { ConfirmRequest } from "../../ui/confirm-sheet"
 import { Notice } from "../../ui/notice"
 import { usePager } from "../../ui/pager"
+import { RefusalNotice } from "../../ui/refusal-notice"
 import { TakeItem, TakeRows } from "../take"
 
 /** A bundle's words: one table per surface, in the person's terms. */
@@ -57,8 +60,15 @@ export type BundleWords = {
     readonly later: string
     readonly type: string
   }
-  /** No room for another take until home has the ones on this phone. */
-  readonly full: { readonly title: string; readonly line: string }
+  /**
+   * No room for another take until home has the ones on this phone, and the
+   * page that makes room (KEY1).
+   */
+  readonly full: {
+    readonly title: string
+    readonly line: string
+    readonly page: RoomPage
+  }
   readonly unheard: { readonly type: string }
   readonly typing: {
     readonly mark: string
@@ -136,6 +146,23 @@ export const BundleNoticeLine = ({
     </Notice>
   )
 
+/** Why nothing was kept for a card: its title, then its line. */
+const Said = ({
+  title,
+  line,
+}: {
+  title: string
+  line: string
+}): JSX.Element => (
+  <span className="flex gap-2">
+    <MicOff className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+    <span className="space-y-1">
+      <span className="block font-bold">{title}</span>
+      <span className="text-muted-foreground block">{line}</span>
+    </span>
+  </span>
+)
+
 /**
  * Nothing was kept for a card. Voice didn't come through, so it can be said
  * again; or (`full`) the phone has no room for another take until home has
@@ -158,21 +185,23 @@ const Failed = <K extends BundleKind>({
   words: BundleWords
 }): JSX.Element => (
   <div className="flex flex-col gap-3">
-    {active && (
-      <Notice tone="danger">
-        <span className="flex gap-2">
-          <MicOff className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          <span className="space-y-1">
-            <span className="block font-bold">
-              {full ? words.full.title : words.failed.title}
-            </span>
-            <span className="text-muted-foreground block">
-              {full ? words.full.line : words.failed.line}
-            </span>
-          </span>
-        </span>
-      </Notice>
-    )}
+    {active &&
+      (full ? (
+        <RefusalNotice
+          tone="danger"
+          dismissible={false}
+          refusal={toPage(
+            `${words.full.title} ${words.full.line}`,
+            words.full.page
+          )}
+        >
+          <Said title={words.full.title} line={words.full.line} />
+        </RefusalNotice>
+      ) : (
+        <Notice tone="danger">
+          <Said title={words.failed.title} line={words.failed.line} />
+        </Notice>
+      ))}
     {!full && (
       <Button size="lg" onClick={() => dispatch({ type: "tap", item })}>
         {words.failed.again}
@@ -361,6 +390,7 @@ const CardBody = <K extends BundleKind>({
       {(card.kind === "take" || card.kind === "unheard") && (
         <>
           <TakeItem
+            fullPage={words.full.page}
             view={view}
             size="large"
             buttonWords={takeWords}

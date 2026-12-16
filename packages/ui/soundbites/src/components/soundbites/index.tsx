@@ -214,7 +214,7 @@ export const Soundbites = ({
             size="large"
             onTap={() => pattern.tap(SOUNDBITE_ITEM, view.supersedes)}
           />
-          <TakeNotices view={view} />
+          <TakeNotices fullPage="sendHome" view={view} />
           {notice !== "" && (
             <Notice
               key={notice}

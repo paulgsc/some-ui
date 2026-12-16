@@ -144,7 +144,8 @@ export const WINGS: ReadonlyArray<Wing> = [
     name: CLOCK_WORDS.wing.name,
     job: CLOCK_WORDS.wing.job,
     home: "/clock",
-    settings: null,
+    // The owner's tree of modes (#3965): the wing's gear.
+    settings: "/clock-modes",
     web: null,
   },
   {
@@ -230,6 +231,8 @@ export const ROOMS: ReadonlyArray<Room> = [
     roots: ["/clock-over-time"],
     tab: CLOCK_WORDS.tabs.overTime,
   },
+  // The wing's settings (#3965): opened by its gear, no tab of its own.
+  { id: "clock-modes", wing: "clock", roots: ["/clock-modes"] },
   { id: "lessons", wing: "operate", roots: ["/lessons"], nav: "Lessons" },
   // Administration (#2357): offered from the home network's launcher and
   // front page (`lib/site-map`), not a sidebar, since Operate's web side is

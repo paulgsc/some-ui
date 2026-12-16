@@ -33,6 +33,7 @@ const runs: Array<KeptState> = [
       { kind: "failed", why: "full" },
       { kind: "failed", why: "refused" },
       { kind: "failed", why: "fault" },
+      // An earlier build's run end for want of room (before VO3, #3975).
       { kind: "failed", why: "room" },
       { kind: "failed", why: "an entry: home answered 500" },
     ] satisfies Array<KeptRun>
@@ -215,19 +216,13 @@ describe("each lane's sharing words", () => {
     )
   })
 
-  it("says a voice note this phone had no room or failed to copy as the phone's, with what waits (LA14)", () => {
+  it("says a voice note this phone failed to copy as the phone's, with what waits (LA14)", () => {
     const ran = (why: string, waiting: number): LaneFacts =>
       facts({
         paired: true,
         waiting,
         run: { ...INITIAL_KEPT, last: { kind: "failed", why } },
       })
-    expect(laneView(WORDS.voice, ran("room", 2))).toMatchObject({
-      where: "kept",
-      how: "no-room",
-      word: "No room",
-      line: "This phone has no room left for copies home doesn't have yet. 2 voice notes, ideas, episode notes and videos wait on this phone and go next time.",
-    })
     expect(laneView(WORDS.voice, ran("fault", 1)).line).toBe(
       "Something on this phone went wrong. 1 voice note, idea, episode note or video waits on this phone and goes next time."
     )
@@ -447,7 +442,6 @@ describe("the routine's files in Korean", () => {
       kept(last({ kind: "unpaired" })),
       kept(last({ kind: "failed", why: "busy" })),
       kept(last({ kind: "failed", why: "full" })),
-      kept(last({ kind: "failed", why: "room" })),
       kept(last({ kind: "failed", why: "refused" })),
       kept(last({ kind: "failed", why: "fault" })),
       facts({
