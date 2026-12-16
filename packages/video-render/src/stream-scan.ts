@@ -21,9 +21,11 @@
  *   phone mirror when one is named, since the rest of a banner is unread;
  * - `env`: a terminal line that prints an environment variable or a
  *   credential (item 6);
- * - `record`: any line inside a region the owner's app screens show their
- *   records in, unless every word is the app's own chrome (item 7, decision
- *   2): unknown text there is the owner's, so it is blurred.
+ * - `record`: any word inside a region the owner's app screens show their
+ *   records in that isn't the app's own chrome (item 7, decision 2):
+ *   unknown text there is the owner's, so it is blurred;
+ * - `doubtful`: a word OCR read with low confidence, which may be any of the
+ *   above read badly (a 720p download's small text): blurred, failing closed.
  */
 
 /** A box in the source frame, in pixels. */
@@ -56,6 +58,7 @@ export const FIND_KINDS = [
   "call",
   "env",
   "record",
+  "doubtful",
 ] as const
 export type FindKind = (typeof FIND_KINDS)[number]
 
@@ -76,19 +79,38 @@ type PatternKind = (typeof PATTERN_KINDS)[number]
  */
 const DENY_PATTERNS: Readonly<Record<PatternKind, RegExp>> = {
   email: /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/gu,
-  // Known key shapes, a JWT, and any long run of key-like characters with
-  // both letters and digits.
+  // Known key shapes, a JWT, a private key's header, any long run of
+  // key-like characters with both letters and digits, and any run of 32 hex
+  // digits or more (a commit's id is blurred too: fail closed).
   token:
-    /\b(?:gh[pousr]_\w{16,}|github_pat_\w{20,}|sk-[\w-]{16,}|xox[abposr]-[\w-]{10,}|AKIA[0-9A-Z]{16}|AIza[\w-]{30,}|eyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}|(?=[\w-]*\d)(?=[\w-]*[A-Za-z])[\w-]{24,})\b/gu,
-  // A web address whose path or query carries an id: a segment with a run
-  // of six or more digits or hex, or any query string.
+    /\b(?:gh[pousr]_\w{16,}|github_pat_\w{20,}|sk-[\w-]{16,}|xox[abposr]-[\w-]{10,}|AKIA[0-9A-Z]{16}|AIza[\w-]{30,}|eyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}|(?=[\w-]*\d)(?=[\w-]*[A-Za-z])[\w-]{24,}|[0-9a-f]{32,})\b|-{3,}\s*BEGIN[A-Z ]*PRIVATE KEY|\bPRIVATE KEY\b/giu,
+  // A web address whose path or query carries an id (a segment with a digit
+  // and six or more characters, or any query), any address with a scheme
+  // other than the web's (a database's, with its credentials), and any
+  // address on localhost.
   "url-id":
-    /\b(?:https?:\/\/|www\.)?[\w-]+(?:\.[\w-]+)+(?:\/[\w.~%-]*)*(?:\/(?=[\w-]*\d)[\w-]{6,}|\?[^\s]+)[^\s]*/gu,
-  ip: /\b(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?\b|\b(?:[0-9a-f]{1,4}:){3,7}[0-9a-f]{1,4}\b/giu,
-  "phone-number":
-    /(?:\+\d{1,3}[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/gu,
-  env: /\b[A-Z][A-Z0-9_]{2,}=\S+|\b(?:export|set)\s+[A-Z][A-Z0-9_]{2,}\b|\b(?:password|passwd|secret|api[_-]?key|token)\s*[:=]\s*\S+/giu,
+    /\b(?:https?:\/\/|www\.)?[\w-]+(?:\.[\w-]+)+(?:\/[\w.~%-]*)*(?:\/(?=[\w-]*\d)[\w-]{6,}|\?\S+)\S*|\b(?!https?:)[a-z][\w+.-]*:\/\/\S+|\blocalhost(?::\d+)?\S*/giu,
+  // An IPv4 address (a digit OCR may read as l, I or O), an IPv6 one in
+  // full or with `::`.
+  ip: /\b(?:[\dlIoO]{1,3}\.){3}[\dlIoO]{1,3}(?::\d+)?\b|\b(?:[0-9a-f]{1,4}:){3,7}[0-9a-f]{1,4}\b|\b(?:[0-9a-f]{1,4}:){1,6}:(?:[0-9a-f]{1,4})?\b|::(?:[0-9a-f]{1,4}:){0,5}[0-9a-f]{1,4}\b/giu,
+  // A run of digits with separators that holds 9 to 15 digits: any
+  // country's number. Kept narrow by `phoneShaped`.
+  "phone-number": /[+(]?\d[\d\s().-]{6,}\d/gu,
+  env: /\b[A-Z][A-Z0-9_]{2,}=\S+|\b(?:export|set)\s+[A-Z][A-Z0-9_]{2,}\b|\$\{?[A-Z][A-Z0-9_]{2,}\}?|\b(?:password|passwd|secret|api[_-]?key|token)\s*[:=]\s*\S+/giu,
 }
+
+/**
+ * Whether a phone pattern's match is a number someone could call: 9 to 15
+ * digits, not a date (2026-12-15) and not a clock (12:30:45).
+ */
+const phoneShaped = (m: string): boolean => {
+  const digits = m.replace(/\D/gu, "").length
+  return digits >= 9 && digits <= 15 && !/^\d{4}-\d{2}-\d{2}/u.test(m.trim())
+}
+
+/** Whether an IPv4-shaped match is an address: four parts and at least four real digits. */
+const ipShaped = (m: string): boolean =>
+  m.includes(":") || m.replace(/\D/gu, "").length >= 4
 
 /**
  * Words only a phone's notification banner or shade shows (Android's), and
@@ -202,41 +224,65 @@ function wordsAt(
   })
 }
 
+const always = (): boolean => true
+
 /** Each match of each deny pattern in `text`, by kind and character span. */
 function denied(text: string): ReadonlyArray<{
   readonly kind: PatternKind
   readonly from: number
   readonly to: number
 }> {
+  const keeps: Partial<Record<PatternKind, (m: string) => boolean>> = {
+    "phone-number": phoneShaped,
+    ip: ipShaped,
+  }
   return PATTERN_KINDS.flatMap((kind) =>
-    [...text.matchAll(DENY_PATTERNS[kind])].map((m) => ({
-      kind,
-      from: m.index,
-      to: m.index + m[0].length,
-    }))
+    [...text.matchAll(DENY_PATTERNS[kind])].flatMap((m) =>
+      (keeps[kind] ?? always)(m[0])
+        ? [{ kind, from: m.index, to: m.index + m[0].length }]
+        : []
+    )
   )
 }
 
-/** Each private term in `text`, by character span, in any case. */
+/**
+ * Each private term in `text`, by character span, in any case and whatever
+ * spaces or marks split it ("oak box", "oak-box", "oakbox" alike).
+ */
 function privateIn(
   text: string,
   terms: ReadonlyArray<string>
 ): ReadonlyArray<{ readonly from: number; readonly to: number }> {
-  const lower = text.toLowerCase()
-  return terms
-    .filter((t) => t.trim().length > 0)
-    .flatMap((t) => {
-      const needle = t.toLowerCase()
-      const at: Array<{ from: number; to: number }> = []
-      for (
-        let i = lower.indexOf(needle);
-        i >= 0;
-        i = lower.indexOf(needle, i + 1)
-      )
-        at.push({ from: i, to: i + needle.length })
-      return at
-    })
+  const at: Array<number> = []
+  let compact = ""
+  for (const [i, ch] of [...text].entries())
+    if (/[\p{L}\p{N}]/u.test(ch)) {
+      compact += ch.toLowerCase()
+      at.push(i)
+    }
+  return terms.flatMap((t) => {
+    const needle = normalized(t)
+    if (needle.length === 0) return []
+    const found: Array<{ from: number; to: number }> = []
+    for (
+      let i = compact.indexOf(needle);
+      i >= 0;
+      i = compact.indexOf(needle, i + 1)
+    ) {
+      const from = at[i]
+      const last = at[i + needle.length - 1]
+      if (from !== undefined && last !== undefined)
+        found.push({ from, to: last + 1 })
+    }
+    return found
+  })
 }
+
+/**
+ * Below this confidence (0 to 100) a word OCR read is doubtful: it may be
+ * anything misread, so it is blurred. Policy, moved with the story (C771).
+ */
+const MIN_CONFIDENCE = 60
 
 const normalized = (w: string): string =>
   w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "")
@@ -277,13 +323,68 @@ export function findsInFrame(
               ? regions.phone
               : whole,
         })
-    const inRecords = (regions.records ?? []).some((r) => inside(whole, r))
-    const allChrome = line.words.every(
-      (w) => normalized(w.text) === "" || chrome.has(normalized(w.text))
+    const owners = line.words.filter(
+      (w) =>
+        normalized(w.text) !== "" &&
+        !chrome.has(normalized(w.text)) &&
+        (regions.records ?? []).some((r) => inside(w.box, r))
     )
-    if (inRecords && !allChrome) finds.push({ kind: "record", box: whole })
+    const records = union(owners.map((w) => w.box))
+    if (records !== null) finds.push({ kind: "record", box: records })
+    for (const w of line.words)
+      if (w.conf < MIN_CONFIDENCE && normalized(w.text).length >= 2)
+        finds.push({ kind: "doubtful", box: w.box })
     return finds
   })
+}
+
+/** Digits said as words. */
+const SPOKEN_DIGITS: Readonly<Record<string, string>> = {
+  zero: "0",
+  oh: "0",
+  one: "1",
+  two: "2",
+  three: "3",
+  four: "4",
+  five: "5",
+  six: "6",
+  seven: "7",
+  eight: "8",
+  nine: "9",
+}
+
+/**
+ * Heard words as the text a pattern reads: "at" and "dot" between words said
+ * as `@` and `.`, digits said as words as digits, and the words around an
+ * `@` or a `.`, and runs of digits, joined without a space, so an address or
+ * a number split into tokens (`paul` `@example.com`) reads whole. Each
+ * word's start in the text, by index.
+ */
+function spokenText(raw: ReadonlyArray<string>): {
+  readonly text: string
+  readonly starts: ReadonlyArray<number>
+  readonly said: ReadonlyArray<string>
+} {
+  const said = raw.map((w, i) => {
+    const bare = w.toLowerCase().replace(/[^a-z]/gu, "")
+    const between = i > 0 && i < raw.length - 1
+    if (between && bare === "at") return "@"
+    if (between && bare === "dot") return "."
+    return SPOKEN_DIGITS[bare] ?? w.replace(/[,!?]+$/u, "")
+  })
+  const glues = (a: string, b: string): boolean =>
+    /[@.]$/u.test(a) ||
+    /^[@.]/u.test(b) ||
+    (/^\d+$/u.test(a) && /^\d+$/u.test(b))
+  const starts: Array<number> = []
+  let text = ""
+  said.forEach((w, i) => {
+    const before = said[i - 1]
+    if (i > 0 && before !== undefined && !glues(before, w)) text += " "
+    starts.push(text.length)
+    text += w
+  })
+  return { text, starts, said }
 }
 
 /**
@@ -298,9 +399,10 @@ export function findsInWords(
   }>,
   own: PrivateTerms
 ): ReadonlyArray<HeardFind> {
+  const { text, starts, said } = spokenText(words.map((w) => w.text))
   const line: OcrLine = {
-    words: words.map((w) => ({
-      text: w.text,
+    words: words.map((w, i) => ({
+      text: said[i] ?? w.text,
       box: {
         x: w.startMs,
         y: 0,
@@ -310,7 +412,6 @@ export function findsInWords(
       conf: 100,
     })),
   }
-  const { text, starts } = textOf(line)
   const spanOf = (
     from: number,
     to: number

@@ -37,8 +37,10 @@ export const STREAM_REDACTION_POLICY = {
   sampleEveryMs: 1000,
   /** Grown around a find's box on every side, in pixels. */
   padPx: 12,
-  /** Heard around a muted word, before and after. */
-  mutePadMs: 150,
+  /** Heard around a muted word, before and after: Whisper's word times drift. */
+  mutePadMs: 400,
+  /** The longest cut that leaves, as the owner set an essay's length (#3969). */
+  mostCutMs: 600_000,
 } as const
 
 /** One sampled frame: when, and what OCR read; `read: false` when it could not. */

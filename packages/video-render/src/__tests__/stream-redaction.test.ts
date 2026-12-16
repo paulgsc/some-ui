@@ -43,11 +43,42 @@ describe("findsInFrame: the checklist read off a frame (LSR1, #3969)", () => {
     ["call me on +1 555 123 4567", "phone-number"],
     ["then API_KEY=abc", "env"],
     ["the Oak Box answered", "private"],
+    ["the oakbox answered", "private"],
+    ["call 010-1234-5678 now", "phone-number"],
+    ["call +82 10 1234 5678 now", "phone-number"],
+    ["ring 07700 900123 today", "phone-number"],
+    ["at fe80::1 today", "ip"],
+    ["at 2001:db8::1 today", "ip"],
+    ["read 192.168.l.10 here", "ip"],
+    ["open localhost:8080/admin now", "url-id"],
+    ["use postgres://user:pa55@db/x now", "url-id"],
+    ["$ echo $API_KEY", "env"],
+    ["key deadbeefdeadbeefdeadbeefdeadbeef here", "token"],
+    ["the -----BEGIN RSA PRIVATE KEY----- block", "token"],
   ])("%s is a %s find, boxed on its own words", (text, kind) => {
     const finds = findsInFrame([line(text, 60, 300)], REGIONS, OWN)
     const find = finds.find((f) => f.kind === kind)
     expect(find).toBeDefined()
     expect(find?.box.x).toBeGreaterThan(60)
+  })
+
+  it("a date, a clock and a version are no phone number", () => {
+    expect(
+      kinds([line("on 2026-12-15 at 12:30:45 with v1.2.3", 60, 60)])
+    ).toEqual([])
+  })
+
+  it("a low-confidence word is doubtful, and blurred", () => {
+    const doubtful: OcrLine = {
+      words: [
+        {
+          text: "pa5sw0rd",
+          box: { x: 60, y: 60, width: 100, height: 30 },
+          conf: 41,
+        },
+      ],
+    }
+    expect(kinds([doubtful])).toEqual(["doubtful"])
   })
 
   it("plain desktop text is no find", () => {
@@ -68,6 +99,23 @@ describe("findsInFrame: the checklist read off a frame (LSR1, #3969)", () => {
     }
   })
 
+  it("a records line read with the desktop beside it still blurs its own words", () => {
+    const finds = findsInFrame(
+      [
+        {
+          words: [
+            ...line("git status", 600, 400).words,
+            ...line("Korean 34 min", 1420, 400).words,
+          ],
+        },
+      ],
+      REGIONS,
+      OWN
+    )
+    const record = finds.find((f) => f.kind === "record")
+    expect(record?.box.x).toBeGreaterThanOrEqual(1420)
+  })
+
   it("unknown text in a records region is the owner's; the app's chrome is not", () => {
     expect(kinds([line("Korean 34 min Tuesday", 1420, 400)])).toEqual([
       "record",
@@ -78,6 +126,24 @@ describe("findsInFrame: the checklist read off a frame (LSR1, #3969)", () => {
 })
 
 describe("findsInWords: the checklist heard (LSR1)", () => {
+  it("an address or a number said aloud, or split into tokens, is found", () => {
+    const heard = (text: string): ReadonlyArray<string> =>
+      findsInWords(
+        text.split(" ").map((t, i) => ({
+          text: t,
+          startMs: i * 300,
+          endMs: i * 300 + 250,
+        })),
+        OWN
+      ).map((f) => f.kind)
+    expect(heard("mail paul at example dot com today")).toContain("email")
+    expect(heard("mail paul@ example.com today")).toContain("email")
+    expect(heard("mail paul @example.com today")).toContain("email")
+    expect(
+      heard("call five five five one two three four five six seven now")
+    ).toContain("phone-number")
+  })
+
   it("a private term or an address said aloud is muted by its words' span", () => {
     const words = ["my", "server", "is", "oak", "box", "ok"].map((text, i) => ({
       text,
@@ -147,7 +213,7 @@ describe("redact: a cut is cleared only when every moment was read (LSR2)", () =
       "mix"
     )
     expect(graph).toContain("enable='between(t,1.000,3.000)'")
-    expect(graph).toContain("[mix]volume=0:enable='between(t,1.850,2.650)'[a]")
+    expect(graph).toContain("[mix]volume=0:enable='between(t,1.600,2.900)'[a]")
   })
 })
 
