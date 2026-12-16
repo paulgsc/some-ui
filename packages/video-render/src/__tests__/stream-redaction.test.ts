@@ -13,6 +13,7 @@ import {
   findsInWords,
   mostlyInside,
   redactedLines,
+  joinMarked,
   redactedWords,
   type OcrLine,
 } from "@video-render/stream-scan"
@@ -66,6 +67,8 @@ describe("findsInFrame: the checklist read off a frame (LSR1, #3969)", () => {
     ["call 555\u2013123\u20134567 now", "phone-number"],
     ["dial 9123 4567 now", "phone-number"],
     ["dial 12 34 56 78 now", "phone-number"],
+    ["tel 12 34 5678 now", "phone-number"],
+    ["tel 2026 12 15 now", "phone-number"],
   ])("%s is a %s find, boxed on its own words", (text, kind) => {
     const finds = findsInFrame([line(text, 60, 300)], REGIONS, OWN)
     const find = finds.find((f) => f.kind === kind)
@@ -116,6 +119,7 @@ describe("findsInFrame: the checklist read off a frame (LSR1, #3969)", () => {
   })
 
   it("a date, a clock and a version are no phone number", () => {
+    expect(kinds([line("due 15.12.2026 and 12/15/2026", 60, 60)])).toEqual([])
     expect(
       kinds([line("on 2026-12-15 at 12:30:45 with v1.2.3", 60, 60)])
     ).toEqual([])
@@ -430,6 +434,41 @@ describe("recheckFinds: what the second read of a cut refuses it for (LSR3)", ()
     ).toEqual([])
   })
 
+  it("forgives covered pixels read as glyphs, and a clear word reread garbled (C2422)", () => {
+    const cover = r.blurs[0]?.box
+    if (cover === undefined) throw new Error("no cover")
+    const glyph: OcrLine = {
+      words: [
+        {
+          text: "Korean34min",
+          box: { x: cover.x + 5, y: cover.y + 5, width: 60, height: 20 },
+          conf: 12,
+        },
+      ],
+    }
+    expect(recheckFinds([glyph], 2000, r, samples, REGIONS, OWN)).toEqual([])
+    expect(
+      recheckFinds([doubtful("Mai1", 64, 300)], 2000, r, samples, REGIONS, OWN)
+    ).toEqual([])
+  })
+
+  it("refuses text read with confidence under a cover", () => {
+    const cover = r.blurs[0]?.box
+    if (cover === undefined) throw new Error("no cover")
+    const clear: OcrLine = {
+      words: [
+        {
+          text: "robin@example.com",
+          box: { x: cover.x + 5, y: cover.y + 5, width: 120, height: 20 },
+          conf: 95,
+        },
+      ],
+    }
+    expect(
+      recheckFinds([clear], 2000, r, samples, REGIONS, OWN).map((f) => f.kind)
+    ).toEqual(["email"])
+  })
+
   it("refuses a doubtful word the first read never saw there, even beside a cover", () => {
     expect(
       recheckFinds(
@@ -470,7 +509,33 @@ describe("redacted text: what a session may read of a frame or a hearing (LSR3)"
       startMs: i * 500,
       endMs: i * 500 + 400,
     }))
-    expect(redactedWords(words, OWN)).toBe("the [private] answered")
+    expect(joinMarked(redactedWords(words, OWN))).toBe("the [private] answered")
+    // A word heard with no length, first of its find, is still covered.
+    expect(
+      redactedWords(
+        [
+          { text: "mail", startMs: 0, endMs: 300 },
+          { text: "robin@example.com", startMs: 400, endMs: 400 },
+          { text: "now", startMs: 500, endMs: 700 },
+        ],
+        OWN
+      )
+    ).toEqual(["mail", "[email]", "now"])
+    // Read over every word at once, a number said across two speakers' runs
+    // is covered in both.
+    const said = ["my", "number", "is", "555", "1234", "ok"].map((text, i) => ({
+      text,
+      startMs: i * 500,
+      endMs: i * 500 + 400,
+    }))
+    expect(redactedWords(said, OWN)).toEqual([
+      "my",
+      "number",
+      "is",
+      "[phone-number]",
+      "[phone-number]",
+      "ok",
+    ])
   })
 })
 

@@ -71,7 +71,7 @@ export function runTool(
       { cwd, encoding: "buffer", maxBuffer: 256 * 1024 * 1024 },
       (error, stdout, stderr) => {
         if (error && "code" in error && error.code === "ENOENT") {
-          fail(new Error(`${cmd} isn't installed, or isn't on PATH`))
+          fail(new Refused(`${cmd} isn't installed, or isn't on PATH`))
           return
         }
         done({ ok: !error, stdout, stderr: stderr.toString("utf8") })

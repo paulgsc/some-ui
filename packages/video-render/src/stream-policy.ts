@@ -23,6 +23,10 @@ export const STREAM_POLICY = {
   indexEverySeconds: { default: 10, least: 1 },
   /** The Whisper models: the first hearing's, and the second's, a different one so the two don't share a blind spot. */
   models: { first: "small.en", second: "base.en" },
+  /** The least share of the first hearing's unmuted words the second must hear of a cut: fewer is a deaf hearing. */
+  secondHeardShare: 0.5,
+  /** How alike (a share of letters in order) a doubtful reread word must be to a word the first read saw there to be forgiven (C2422). */
+  alikeShare: 0.6,
   /** The oldest Tesseract whose `thresholding_method=2` (Sauvola) runs; an older one ignores it. */
   tesseractLeast: [5, 3],
   /** Below this confidence (0 to 100) a word OCR read is doubtful, and blurred. */

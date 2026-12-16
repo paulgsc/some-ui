@@ -11,7 +11,7 @@
  * `STREAM_POLICY`'s.
  */
 
-import { assertNever } from "@some-ui/core-utils"
+import { assertNever, lcsAlignment } from "@some-ui/core-utils"
 import { z } from "zod"
 
 import { STREAM_POLICY } from "./stream-policy"
@@ -255,16 +255,31 @@ export function redact(
 /** Whether a redaction clears its cut to leave the owner's computer (LSR2). */
 export const cleared = (r: Redaction): boolean => r.blocked.length === 0
 
+/** How alike two words read: the share of the longer's letters they have in order. */
+function likeness(a: string, b: string): number {
+  const x = [...a.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "")]
+  const y = [...b.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "")]
+  const longest = Math.max(x.length, y.length)
+  if (longest === 0) return 0
+  const both = lcsAlignment(x, y).filter((step) => step.kind === "both")
+  return both.length / longest
+}
+
 /**
  * What the second read of a written cut finds on one of its frames that
- * refuses the cut (LSR3). Every find counts but a doubtful word forgiven
- * where it was already judged: mostly inside a cover lying there at `atMs`
- * (the covered pixels' noise), or the same word, in any case, that the first
- * read saw on that spot within a sample either side (a clear word reread
- * badly beside a cover). Text changed in place, or a line scrolled in, is
- * something the first read never saw. `atMs` and the covers are on the
- * cut's clock; the first read's samples on the recording's, the cut starting
- * at `fromMs`.
+ * refuses the cut (LSR3). Every find counts but two kinds of noise, each
+ * judged against what was already judged (C2422):
+ *
+ * - a find whose every word OCR read with low confidence, mostly inside a
+ *   cover lying there at `atMs`: the covered pixels read as glyphs;
+ * - a doubtful word that reads alike (`alikeShare`) a word the first read
+ *   saw on that spot within a sample either side: a clear word reread badly
+ *   beside a cover.
+ *
+ * Text changed in place, a line scrolled in, or anything read with
+ * confidence under a cover is something the first read never saw. `atMs`
+ * and the covers are on the cut's clock; the first read's samples on the
+ * recording's, the cut starting at `fromMs`.
  */
 export function recheckFinds(
   lines: ReadonlyArray<OcrLine>,
@@ -274,23 +289,26 @@ export function recheckFinds(
   regions: Regions,
   own: PrivateTerms
 ): ReadonlyArray<FrameFind> {
+  const { sampleEveryMs, minConfidence, alikeShare } = STREAM_POLICY
   const covers = r.blurs
     .filter((b) => b.fromMs <= atMs && atMs <= b.toMs)
     .map((b) => b.box)
   const seen = first
-    .filter(
-      (s) =>
-        Math.abs(s.atMs - r.span.fromMs - atMs) <= STREAM_POLICY.sampleEveryMs
-    )
+    .filter((s) => Math.abs(s.atMs - r.span.fromMs - atMs) <= sampleEveryMs)
     .flatMap((s) => (s.read ? s.lines.flatMap((l) => l.words) : []))
   return lines.flatMap((line) =>
     findsInFrame([line], regions, own).filter((f) => {
+      const words = line.words.filter((w) => mostlyInside(w.box, f.box))
+      const covered =
+        words.length > 0 &&
+        words.every((w) => w.conf < minConfidence) &&
+        covers.some((box) => mostlyInside(f.box, box))
+      if (covered) return false
       if (f.kind !== "doubtful") return true
       // A doubtful find is one word's, on that word's own box.
       const text = line.words.find((w) => sameBox(w.box, f.box))?.text ?? ""
-      return !(
-        covers.some((box) => mostlyInside(f.box, box)) ||
-        seen.some((w) => sameWord(w.text, text) && overlaps(w.box, f.box))
+      return !seen.some(
+        (w) => overlaps(w.box, f.box) && likeness(w.text, text) >= alikeShare
       )
     })
   )

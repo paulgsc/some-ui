@@ -7,7 +7,7 @@
  *
  * Placing them comes before any free hearing is trusted: each line is
  * aligned to the words a local Whisper heard of the one mixed track, near
- * its anchor, by the essays' own alignment (`aligned`,
+ * its anchor, by the essays' own alignment (`alignedIndices`,
  * `./conversation-cut`), and the
  * heard words it covers are that line's speaker's. What no line covers is
  * `unknown`, left to the voice that said it.
@@ -20,7 +20,7 @@
 
 import { z } from "zod"
 
-import { aligned } from "./conversation-cut"
+import { alignedIndices } from "./conversation-cut"
 import type { Parsed } from "./cut-list"
 import type { StreamWord } from "./stream-read"
 
@@ -122,8 +122,8 @@ export function placeKnownLines(
     )
     const lineWords = line.text.split(/\s+/u).filter((w) => w !== "")
     // The essays' own alignment of what was said to what was heard
-    // (`aligned`, `./conversation-cut`): each line word to its heard word.
-    const placed = aligned(
+    // (`alignedIndices`, `./conversation-cut`): each line word to its heard word.
+    const placed = alignedIndices(
       lineWords,
       near.map((k) => heard[k] ?? { text: "" })
     )

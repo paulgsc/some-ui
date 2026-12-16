@@ -102,15 +102,23 @@ const DENY_PATTERNS: Readonly<Record<PatternKind, RegExp>> = {
   env: /\b[A-Z][A-Z0-9_]{2,}=\S+|\b(?:export|set)\s+[A-Z][A-Z0-9_]{2,}\b|\$\{?[A-Z][A-Z0-9_]{2,}\}?|\b(?:password|passwd|secret|api[_-]?key|token)\s*[:=]\s*\S+/giu,
 }
 
-/** Whether a run's digit groups are a date (2026-12-15, 15.12.2026), not a number. */
-const dateShaped = (groups: ReadonlyArray<string>): boolean =>
-  groups.length === 3 &&
-  ((groups[0]?.length === 4 &&
-    groups[1]?.length === 2 &&
-    groups[2]?.length === 2) ||
-    (groups[0]?.length === 2 &&
-      groups[1]?.length === 2 &&
-      groups[2]?.length === 4))
+/**
+ * Whether a run is a date: year, month and day (2026-12-15) or day, month
+ * and year either way round (15.12.2026, 12/15/2026), with one date
+ * separator between them and a month and day that exist. A grouping alone
+ * ("12 34 5678") is a number.
+ */
+function dateShaped(run: string): boolean {
+  const ymd = /^(\d{4})([-/.])(\d{2})\2(\d{2})$/u.exec(run.trim())
+  const dmy = /^(\d{2})([-/.])(\d{2})\2(\d{4})$/u.exec(run.trim())
+  const month = (n: number): boolean => n >= 1 && n <= 12
+  const day = (n: number): boolean => n >= 1 && n <= 31
+  if (ymd !== null) return month(Number(ymd[3])) && day(Number(ymd[4]))
+  if (dmy === null) return false
+  const a = Number(dmy[1])
+  const b = Number(dmy[3])
+  return (month(a) && day(b)) || (day(a) && month(b))
+}
 
 /**
  * The numbers in one run of digits and separators, by character span within
@@ -124,9 +132,8 @@ function phoneSpans(run: string): ReadonlyArray<{
   readonly from: number
   readonly to: number
 }> {
-  const groups = [...run.matchAll(/\d+/gu)].map((m) => m[0])
-  const digits = groups.join("").length
-  return digits >= STREAM_POLICY.digitsLeast && !dateShaped(groups)
+  const digits = run.replace(/\D/gu, "").length
+  return digits >= STREAM_POLICY.digitsLeast && !dateShaped(run)
     ? [{ from: 0, to: run.length }]
     : []
 }
@@ -513,8 +520,8 @@ export function findsInWords(
   ]
 }
 
-/** Runs of the same mark joined, so a find over several words reads once. */
-const marked = (parts: ReadonlyArray<string>): string =>
+/** Words, or the marks put in their place, joined: runs of one mark read once. */
+export const joinMarked = (parts: ReadonlyArray<string>): string =>
   parts.filter((p, i) => !(p.startsWith("[") && p === parts[i - 1])).join(" ")
 
 /**
@@ -530,7 +537,7 @@ export function redactedLines(
 ): ReadonlyArray<string> {
   const finds = findsInFrame(lines, regions, own)
   return lines.map((line) =>
-    marked(
+    joinMarked(
       line.words.map((w) => {
         const f = finds.find((x) => mostlyInside(w.box, x.box))
         return f === undefined ? w.text : `[${f.kind}]`
@@ -539,7 +546,12 @@ export function redactedLines(
   )
 }
 
-/** Heard words as text with every word a find covers replaced by its kind, as `redactedLines`. */
+/**
+ * Each heard word, or the kind of the find that covers it, `[phone-number]`,
+ * as `redactedLines`. The finds are read over all the words given, so a
+ * number said across two speakers' runs is found whole; a word covers a find
+ * when their times meet at all, a word heard with no length included.
+ */
 export function redactedWords(
   words: ReadonlyArray<{
     readonly text: string
@@ -547,12 +559,10 @@ export function redactedWords(
     readonly endMs: number
   }>,
   own: PrivateTerms
-): string {
+): ReadonlyArray<string> {
   const finds = findsInWords(words, own)
-  return marked(
-    words.map((w) => {
-      const f = finds.find((x) => w.startMs < x.endMs && w.endMs > x.startMs)
-      return f === undefined ? w.text : `[${f.kind}]`
-    })
-  )
+  return words.map((w) => {
+    const f = finds.find((x) => w.startMs <= x.endMs && w.endMs >= x.startMs)
+    return f === undefined ? w.text : `[${f.kind}]`
+  })
 }

@@ -55,7 +55,12 @@ import {
   type Sample,
   type StreamEvidence,
 } from "./stream-redaction"
-import { findsInWords, redactedLines, redactedWords } from "./stream-scan"
+import {
+  findsInWords,
+  joinMarked,
+  redactedLines,
+  redactedWords,
+} from "./stream-scan"
 import {
   checkTesseract,
   cutThrough,
@@ -182,6 +187,7 @@ async function index(file: string): Promise<void> {
   const lines = known === null ? null : parseKnownLines(known)
   if (lines !== null && !lines.ok)
     return fail(["the known lines aren't stream.known-lines/1"])
+  step = "checking Tesseract"
   await checkTesseract()
   const out = resolve(values.out)
   await mkdir(out, { recursive: true })
@@ -219,11 +225,12 @@ async function index(file: string): Promise<void> {
     for (const { atMs, png } of shot)
       seen.push({
         atMs,
-        lines: redactedLines(
-          (await readFrame(png, "first")) ?? [],
-          setup.regions,
-          own
-        ),
+        lines: await (async (): Promise<ReadonlyArray<string>> => {
+          const read = await readFrame(png, "first")
+          return read === null
+            ? ["[unread]"]
+            : redactedLines(read, setup.regions, own)
+        })(),
       })
     step = "writing the index"
     await writeFile(
@@ -237,22 +244,21 @@ async function index(file: string): Promise<void> {
       })}\n`
     )
     // What a session reads: who spoke, in runs, and the screens, every find
-    // replaced by its kind.
-    const runs: Array<{
-      atMs: number
-      who: string
-      words: Array<(typeof placed)[number]>
-    }> = []
-    for (const w of placed) {
+    // replaced by its kind, read over all the words at once so a number
+    // said across two runs is found whole.
+    const marks = redactedWords(placed, own)
+    const runs: Array<{ atMs: number; who: string; words: Array<string> }> = []
+    placed.forEach((w, k) => {
+      const said = marks[k] ?? `[unread]`
       const last = runs.at(-1)
-      if (last?.who === w.who) last.words.push(w)
-      else runs.push({ atMs: w.startMs, who: w.who, words: [w] })
-    }
+      if (last?.who === w.who) last.words.push(said)
+      else runs.push({ atMs: w.startMs, who: w.who, words: [said] })
+    })
     const events = [
       ...cuts.map((s) => ({ atMs: s.startMs, line: "— scene —" })),
       ...runs.map((r) => ({
         atMs: r.atMs,
-        line: `${r.who}: ${redactedWords(r.words, own)}`,
+        line: `${r.who}: ${joinMarked(r.words)}`,
       })),
       ...seen.map((f) => ({
         atMs: f.atMs,
@@ -304,6 +310,7 @@ async function cut(file: string): Promise<void> {
     return fail([`a cut runs at most ${stamp(mostCutMs)}`])
   step = "reading the setup"
   const setup = await readOwn(values.setup, SetupSchema, "the setup")
+  step = "checking Tesseract"
   await checkTesseract()
   step = "probing the recording"
   const facts = await probe(file)
@@ -439,8 +446,10 @@ async function cut(file: string): Promise<void> {
       ...seenAgain,
       ...(heardAgain === null
         ? ["the cut could not be heard again"]
-        : heardAgain.length === 0 && unmuted.length > 0
-          ? ["the cut was heard again as silent, where words were said"]
+        : heardAgain.length < unmuted.length * STREAM_POLICY.secondHeardShare
+          ? [
+              "the cut was heard again as far quieter than the recording, where words were said",
+            ]
           : findsInWords(heardAgain, own).map(
               (f) => `at ${stamp(f.startMs)} a ${f.kind} can still be heard`
             )),

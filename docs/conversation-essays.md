@@ -183,7 +183,7 @@ session's transcript, and the owner's typed prompts are mostly dictation of what
 what was said is largely known word for word, each line with the time it was written.
 
 A `stream.known-lines/1` file of `{at, who, text}` lines is placed over the Whisper words near
-each line's time, by the essays' own alignment (`aligned`), before any free hearing is
+each line's time, by the essays' own alignment (`alignedIndices`), before any free hearing is
 trusted. A word no line covers is `unknown`. Telling the voices of `unknown` speech apart is a
 later step, not built yet.
 
@@ -255,7 +255,9 @@ Two promises are held by a test, and the `describe` names carry their IDs.
 >     `cleared` holds;
 >   - reads that file again unlike the first read (upscaled, other page modes, frames halfway
 >     between the first read's) and hears it again with another Whisper model, refusing what
->     `recheckFinds` finds, any stretch left unread, and silence where unmuted words were said;
+>     `recheckFinds` finds (it forgives only covered pixels read as glyphs and a clear word
+>     reread alike beside a cover, C2422), any stretch left unread, and a hearing of less than
+>     half the words the first heard unmuted;
 >   - renames it to `cut.mp4` only when that second read and hearing find nothing;
 >   - removes its work folder on every path, a stop by signal included.
 >
