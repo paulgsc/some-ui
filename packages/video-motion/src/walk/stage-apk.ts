@@ -302,6 +302,18 @@ export type DevicePorts = {
    */
   readonly waitVisible: (ms: number) => Promise<void>
   readonly sleep: (ms: number) => Promise<void>
+  /** The page's address now. */
+  readonly where: () => Promise<string>
+}
+
+/**
+ * The app's plain icon, as a person taps it to come back: MainActivity by
+ * name. Not any launcher entry of the package (`monkey -p`, which picks
+ * one at random): each wing's icon is a launcher alias too, and a wing's
+ * icon switches to that wing (run 49716010042 came back on Cast).
+ */
+export function launcherCommand(pkg: string): string {
+  return `am start -n ${pkg}/.MainActivity -a android.intent.action.MAIN -c android.intent.category.LAUNCHER`
 }
 
 /** How often `resume` asks the device which activity is resumed. */
@@ -332,9 +344,13 @@ export function resumedIs(dump: string, pkg: string): boolean {
  * the kernel's wall clock and reads it back: the page's timers run on the
  * monotonic clock and never see it, only its wall clock. `resume` presses
  * Home, waits until the device no longer has the app resumed, so a Home
- * that did not take fails, then sends the launcher's own intent, which
- * brings the task that was left back to the front rather than starting
- * anew, and waits for the page to be seen again.
+ * that did not take fails, then starts the app's plain icon
+ * (`launcherCommand`), which on a running app resumes where it was
+ * (MainActivity's onNewIntent), and waits for the page to be seen again on
+ * the address it left: a return that lands elsewhere fails.
+ *
+ * WALK12: `resume` brings the app back on the page it left, whichever of
+ * the package's launcher entries exist; the tests named for it hold it.
  */
 export function apkDevice(pkg: string, ports: DevicePorts): StageDevice {
   const wallClock = async (): Promise<number> => {
@@ -357,6 +373,7 @@ export function apkDevice(pkg: string, ports: DevicePorts): StageDevice {
       }
     },
     resume: async (): Promise<void> => {
+      const leftAt = await ports.where()
       await ports.shell("input keyevent KEYCODE_HOME")
       let left = false
       for (let waited = 0; waited <= RESUME_MS; waited += LEFT_EVERY_MS) {
@@ -371,10 +388,12 @@ export function apkDevice(pkg: string, ports: DevicePorts): StageDevice {
           `the app was still the resumed activity ${String(RESUME_MS / 1000)} s after Home`
         )
       }
-      await ports.shell(
-        `monkey -p ${pkg} -c android.intent.category.LAUNCHER 1`
-      )
+      await ports.shell(launcherCommand(pkg))
       await ports.waitVisible(RESUME_MS)
+      const back = await ports.where()
+      if (back !== leftAt) {
+        throw new Error(`the app came back on ${back}, not ${leftAt}`)
+      }
     },
   }
 }
@@ -497,6 +516,7 @@ export async function openApkStage(
           )
         },
         sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+        where: () => Promise.resolve(page.url()),
       }),
       close: () => device.close(),
     }
