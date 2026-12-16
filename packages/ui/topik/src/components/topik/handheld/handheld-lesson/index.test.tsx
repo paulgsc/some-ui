@@ -1,6 +1,7 @@
 import type { JSX } from "react"
 import type { EngagementEvent } from "@some-ui/engagement"
 import { setEngagementSink } from "@some-ui/engagement"
+import { elsewhere } from "@some-ui/shared"
 import type { Speaker } from "@some-ui/speech"
 import { memoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
@@ -638,6 +639,8 @@ describe("HandheldLesson", () => {
         "This phone keeps 50 word sets, and home doesn't have the latest copy yet of enough of the ones you aren't opening now to let some go, so nothing was added. Once home has the latest copies of more of them, adding sets lets the oldest of those leave to make room."
       )
     ).toBeTruthy()
+    // Its key: where home gets the copies (KEY1).
+    expect(screen.getByText(elsewhere("sendHome"))).toBeTruthy()
     expect(document.querySelector('[data-slot="read-aloud-level"]')).toBeNull()
     expect(store.sets()).toEqual(before)
   })
@@ -851,6 +854,7 @@ describe("HandheldLesson", () => {
     ).toBe(
       "This phone keeps 50 word sets, and home doesn't have the latest copy yet of enough of the ones you aren't opening now to let some go, so nothing was added. Once home has the latest copies of more of them, adding sets lets the oldest of those leave to make room."
     )
+    expect(screen.getByText(elsewhere("sendHome"))).toBeTruthy()
     expect(store.sets()).toHaveLength(49)
   })
 

@@ -4,7 +4,7 @@
  * A concern's limits on its page: each one's name, where it stands once
  * counted, and what happens at it; a count that failed says so.
  */
-import { elsewhere, ROOM_PAGE_WORDS } from "@some-ui/shared"
+import { elsewhere } from "@some-ui/shared"
 import { cleanup, render, screen } from "@testing-library/react"
 import { afterEach, expect, it, vi } from "vitest"
 
@@ -76,10 +76,9 @@ it("gives a limit that turns things away its key once it is reached (KEY1)", asy
   expect(screen.getByText(elsewhere("sendHome"))).toBeTruthy()
   // A size refuses before it is reached: near it, its key shows.
   expect(screen.getByText(elsewhere("reflections"))).toBeTruthy()
-  // Word sets at 12 of 50 offer no key: they make room with home's copies.
-  expect(
-    screen.queryByText(ROOM_PAGE_WORDS.wordSets.label, { exact: false })
-  ).toBeNull()
+  // Word sets at 12 of 50 carry the same key, which doesn't show below the
+  // limit: only the grammar lens takes' does.
+  expect(screen.getAllByText(elsewhere("sendHome"))).toHaveLength(1)
 })
 
 it("counts again on a pull while it shows, and says when one couldn't be counted (PULL4)", async () => {

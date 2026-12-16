@@ -650,7 +650,7 @@ export const WORD_SETS = {
   rowLine: "The sets for reading aloud, newest first",
   title: "Korean word sets",
   lead: (limit: number): string =>
-    `Each word set on this phone for reading aloud, from the routine's scenes or a file you picked. This phone keeps ${String(limit)}. When a new one comes in past that, the oldest one home has a copy of leaves this phone. Home has a copy of it, and your counts on its sentences and the pace of its words stay on this phone.`,
+    `Each word set on this phone for reading aloud, from the routine's scenes or a file you picked. This phone keeps ${String(limit)}. When a new one comes in past that, the oldest one home has the latest copy of leaves this phone. Home has a copy of it, and your counts on its sentences and the pace of its words stay on this phone.`,
   /** What a drag down reads again. */
   pullWhat: "this phone's word sets",
   reading: "Reading this phone's word sets…",
