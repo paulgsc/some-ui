@@ -37,6 +37,7 @@ import { promoCutList, releaseProblems, ReleaseSchema } from "./promo"
 import { renderComposition } from "./render"
 import { themePalette, walkLook } from "./theme-palette"
 import { clock } from "./walk/clock"
+import { clockJump } from "./walk/clock-jump"
 import { openMetrics, WEEK } from "./walk/dashboard-telemetry"
 import {
   homeCall,
@@ -92,7 +93,8 @@ const entry =
  * Grafana over sample telemetry (`home-server`, `home-cores`; `home-call`,
  * `home-pipelines` and `home-pressure` for an essay, #3476). Suspender Ledger walks in the sandbox; Jobs,
  * Rust Rounds, Studio's Renders, TOPIK and Clock on the APK, inside a booted emulator
- * (`apps/mobile/walk/walk-apk.sh`).
+ * (`apps/mobile/walk/walk-apk.sh`). `clock-jump` is a probe, not a film
+ * (C2425): walked only by APK Walk Probe, never by Snips Capture.
  */
 const WALKS: ReadonlyMap<string, (sample: unknown) => Walk> = new Map([
   ["suspender-ledger", entry(suspenderLedger)],
@@ -101,6 +103,7 @@ const WALKS: ReadonlyMap<string, (sample: unknown) => Walk> = new Map([
   ["renders", entry(renders)],
   ["hangul-topik", entry(hangulTopik)],
   ["clock", entry(clock)],
+  ["clock-jump", entry(clockJump)],
   ["home-portfolio", entry(homePortfolio)],
   ["home-server", entry(homeServer)],
   ["home-server-rows", entry(homeServerRows)],

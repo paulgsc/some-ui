@@ -52,6 +52,14 @@ pnpm --filter @some-ui/video-motion motion video <video folder> [--series <folde
     morning) that the walk seeds before the page's own scripts first read it
     (`Walk.storage`), never over what the page has kept since. All are run by
     `apps/mobile/walk/walk-apk.sh` inside Snips Capture's emulator.
+  - **A probe** (C2425, C2426): a walk that tests the app rather than films it. It may
+    move the device's clock forward (`jump`), send the app to the background and back
+    (`resume`), and read page storage after a step (`Step.reads`); it then leaves
+    `evidence.json` beside its snips, each step's real elapsed time, device and page
+    clocks, and what it read. Clock's time jump is one (`src/walk/clock-jump.ts`, on
+    `apps/www/tests/walk/clock-projects.json`). Probes are named in walk-apk.sh's table
+    but walked only by APK Walk Probe (`.github/workflows/apk-walk-probe.yml`,
+    dispatch only), never by Snips Capture.
   - **In an app theme** (C1925, C1927): `motion walk`, `motion promo` and
     `motion walkthrough` take `--theme <app theme>`. A promo or walkthrough is then drawn
     in that theme's own palette (`src/theme-palette.ts`: ground, ink, accent and accent

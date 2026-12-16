@@ -8,6 +8,11 @@
 #
 #   bash apps/mobile/walk/walk-apk.sh <debug-apk> <walks-dir> <certs-dir> [<dark-walks-dir> <app theme>]
 #
+# APK_WALKS, when set, names the walks to make, by app, space-separated,
+# in place of the ones Snips Capture makes (`captured` below): APK Walk
+# Probe's (walk-probe.sh) names a probe such as clock-jump (C2425), which
+# Snips Capture never walks.
+#
 # With <dark-walks-dir>, the Jobs walk is made again with the app in <app
 # theme> (`motion walk --theme`), into that folder: the landing's dark
 # variant of its Android faces (C1925, #3792).
@@ -104,16 +109,54 @@ walk() {
 adb shell wm size 1080x1920
 adb shell wm density 420
 
+# Every walk this script can make: its app, its sample, and whether Snips
+# Capture walks it. A probe (clock-jump, C2425) moves the device's clock
+# mid-walk and photographs no film, so it is walked only when named.
+walk_table=(
+  "jobs apps/www/tests/walk/jobs-week.json captured"
+  # Rust Rounds walks the Monday the snips show (the snips' sample, #3476).
+  "rust-rounds apps/mobile/snips/sample-routes.json captured"
+  # Studio's Renders, the same Monday: an essay waiting for an oven, one in
+  # line, down to Coming below the fold, then Run it again (#3476).
+  "renders apps/mobile/snips/sample-routes.json captured"
+  "hangul-topik apps/mobile/snips/sample-routes.json captured"
+  # Clock's sample is page storage the walk seeds (#3937), with no routes.
+  "clock apps/www/tests/walk/clock-morning.json captured"
+  # Clock's time-jump probe: the same morning with an hour's My projects habit.
+  "clock-jump apps/www/tests/walk/clock-projects.json probe"
+)
+
+# wanted <app> <use>: whether this run walks it.
+wanted() {
+  if [ -z "${APK_WALKS:-}" ]; then
+    [ "$2" = captured ]
+    return
+  fi
+  case " $APK_WALKS " in
+    *" $1 "*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+# A name in APK_WALKS no row has is a typo, not a walk to skip in silence.
+for name in ${APK_WALKS:-}; do
+  known=no
+  for row in "${walk_table[@]}"; do
+    if [ "${row%% *}" = "$name" ]; then known=yes; fi
+  done
+  if [ "$known" != yes ]; then
+    echo "::error title=Walks::there is no APK walk named $name"
+    exit 1
+  fi
+done
+
 failed=0
-walk jobs "$repo/apps/www/tests/walk/jobs-week.json" || failed=1
-# Rust Rounds walks the Monday the snips show (the snips' sample, #3476).
-walk rust-rounds "$repo/apps/mobile/snips/sample-routes.json" || failed=1
-# Studio's Renders, the same Monday: an essay waiting for an oven, one in
-# line, down to Coming below the fold, then Run it again (#3476).
-walk renders "$repo/apps/mobile/snips/sample-routes.json" || failed=1
-walk hangul-topik "$repo/apps/mobile/snips/sample-routes.json" || failed=1
-# Clock's sample is page storage the walk seeds (#3937), with no routes.
-walk clock "$repo/apps/www/tests/walk/clock-morning.json" || failed=1
+for row in "${walk_table[@]}"; do
+  read -r app sample use <<< "$row"
+  if wanted "$app" "$use"; then
+    walk "$app" "$repo/$sample" || failed=1
+  fi
+done
 if [ -n "$dark_walks" ]; then
   mkdir -p "$dark_walks"
   PORTFOLIO_RECORD_WALKS=0 walk jobs "$repo/apps/www/tests/walk/jobs-week.json" "$dark_walks" "$dark_theme" || failed=1

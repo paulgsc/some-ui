@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs"
 import { DASHBOARD_WALKS } from "@some-ui/video-render"
 import { clock } from "@video-motion/walk/clock"
+import { clockJump } from "@video-motion/walk/clock-jump"
+import { wantsEvidence } from "@video-motion/walk/evidence"
 import * as dashboards from "@video-motion/walk/home-dashboards"
 import {
   homeCall,
@@ -29,6 +31,7 @@ import {
   lookCommand,
   placeWhenLaidOut,
   screenPlace,
+  toyboxDate,
   versionOf,
   webviewBounds,
   WebViewNotLaidOut,
@@ -187,6 +190,70 @@ describe("Clock's walk (#3937)", () => {
       kept: "the page's own",
       fresh: "seed",
     })
+  })
+})
+
+describe("Clock's time-jump probe (C2425, C2426)", () => {
+  const jumpSample: unknown = JSON.parse(
+    repoFile("apps/www/tests/walk/clock-projects.json")
+  )
+  const walk = clockJump.walk(clockJump.sample.parse(jumpSample))
+
+  it("seeds its sample, jumps once past My projects' hour, comes back, and tries the repair", () => {
+    expect(stepProblems(walk.steps)).toEqual([])
+    const kinds = walk.steps.map((s) => s.action.kind)
+    expect(kinds.filter((k) => k === "jump")).toHaveLength(1)
+    expect(kinds.indexOf("jump")).toBeLessThan(kinds.indexOf("dwell"))
+    expect(kinds.indexOf("dwell")).toBeLessThan(kinds.indexOf("resume"))
+    // Over an hour, the usual length the sample gives My projects.
+    const jump = walk.steps.find((s) => s.action.kind === "jump")
+    expect(jump?.action).toEqual({ kind: "jump", minutes: 120 })
+    // The record read before the jump and after the repair.
+    const reads = walk.steps.filter((s) => (s.reads?.length ?? 0) > 0)
+    expect(reads.at(0)?.label).toBe("Clock's guess at 9:30")
+    expect(reads.at(-1)?.label).toBe("Timesheet after the repair")
+    expect(wantsEvidence(walk.steps)).toBe(true)
+  })
+
+  it("looks only for words Clock's screens say", () => {
+    const literals = literalsOf([
+      "apps/www/src/lib/clock/words.ts",
+      "apps/www/src/lib/clock/mode-seed.ts",
+    ])
+    for (const text of selectorTexts(walk))
+      expect(literals, text).toContain(text)
+  })
+
+  it("leaves the walks Snips Capture publishes as they were: no evidence asked of them", () => {
+    const morning = clock.walk(
+      clock.sample.parse(
+        JSON.parse(repoFile("apps/www/tests/walk/clock-morning.json"))
+      )
+    )
+    expect(wantsEvidence(morning.steps)).toBe(false)
+    expect(wantsEvidence(jobs.walk(sample).steps)).toBe(false)
+  })
+
+  it("refuses a jump of no time, or of part of a minute, and a read of no key", () => {
+    const jump = (minutes: number): Step => ({
+      label: "Jumps",
+      action: { kind: "jump", minutes },
+      holdMs: 1000,
+    })
+    expect(stepProblems([open, jump(0)])).toEqual([
+      "Jumps: it jumps a whole number of minutes ahead",
+    ])
+    expect(stepProblems([open, jump(1.5)])).toEqual([
+      "Jumps: it jumps a whole number of minutes ahead",
+    ])
+    expect(stepProblems([{ ...open, reads: [" "] }])).toEqual([
+      "Opens: it reads a key with no name",
+    ])
+  })
+
+  it("sets the device's clock as toybox date takes it, in UTC", () => {
+    expect(toyboxDate(Date.UTC(2026, 10, 2, 9, 30, 0))).toBe("110209302026.00")
+    expect(toyboxDate(Date.UTC(2026, 10, 2, 11, 31, 7))).toBe("110211312026.07")
   })
 })
 

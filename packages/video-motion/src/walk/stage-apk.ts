@@ -275,6 +275,22 @@ export function versionOf(dumpsys: string): string {
   return name
 }
 
+/**
+ * `ms` (since the epoch) as toybox `date -u` sets it: `MMDDhhmmCCYY.ss` in
+ * UTC, as walk-apk.sh sets FROZEN_AT.
+ */
+export function toyboxDate(ms: number): string {
+  const d = new Date(ms)
+  const two = (n: number): string => String(n).padStart(2, "0")
+  return `${two(d.getUTCMonth() + 1)}${two(d.getUTCDate())}${two(d.getUTCHours())}${two(d.getUTCMinutes())}${String(d.getUTCFullYear())}.${two(d.getUTCSeconds())}`
+}
+
+/** How far the device's clock may sit from where a jump set it, read straight after: the call's own time. */
+const JUMP_SLACK_MS = 5_000
+
+/** How long a page may take to say it is seen again, once its app is brought back. */
+const RESUME_MS = 15_000
+
 /** The PNG's size, read from its header. */
 function pngSize(png: Buffer): { width: number; height: number } {
   return { width: png.readUInt32BE(16), height: png.readUInt32BE(20) }
@@ -382,6 +398,43 @@ export async function openApkStage(
         }
       },
       problems: (): ReadonlyArray<string> => errors,
+      device: {
+        wallClock: async (): Promise<number> =>
+          Number((await device.shell("date +%s")).toString("utf8").trim()) *
+          1000,
+        // As root (trust-ca.sh left adbd so, as walk-apk.sh's own setting
+        // of the clock needs), the kernel's clock moved: the page's timers
+        // run on the monotonic clock and never see it, only its wall clock.
+        jump: async (minutes): Promise<void> => {
+          const from =
+            Number((await device.shell("date +%s")).toString("utf8").trim()) *
+            1000
+          const to = from + minutes * 60_000
+          await device.shell(`date -u ${toyboxDate(to)}`)
+          const read =
+            Number((await device.shell("date +%s")).toString("utf8").trim()) *
+            1000
+          if (!(Math.abs(read - to) <= JUMP_SLACK_MS)) {
+            throw new Error(
+              `the device's clock reads ${new Date(read).toISOString()}, not the ${new Date(to).toISOString()} it was set to`
+            )
+          }
+        },
+        // Home, a breath, then the launcher's own intent, which brings the
+        // task that was left back to the front rather than starting anew.
+        resume: async (): Promise<void> => {
+          await device.shell("input keyevent KEYCODE_HOME")
+          await new Promise((resolve) => setTimeout(resolve, 2_000))
+          await device.shell(
+            `monkey -p ${spec.pkg} -c android.intent.category.LAUNCHER 1`
+          )
+          await page.waitForFunction(
+            "document.visibilityState === 'visible'",
+            undefined,
+            { timeout: RESUME_MS }
+          )
+        },
+      },
       close: () => device.close(),
     }
   } catch (e) {
