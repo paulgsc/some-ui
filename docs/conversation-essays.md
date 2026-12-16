@@ -105,8 +105,14 @@ quotes.
 
 ## What is on screen
 
-- **The cast is always visible.** Over a picture or a card the two speakers float in the bottom
-  corners, in circles (C1548).
+- **The cast is always visible, and framed as the scene asks** (`castFraming`,
+  `packages/video-render/src/cast-framing.ts`, C2420, #3994). Over a picture or a card the two
+  speakers yield to it and float in the bottom corners, in circles (C1548). In talk, who speaks
+  is closer than who listens: the essay's first talk scene, and the first after a picture or
+  card, opens on a long shot; a question holds at a medium, so the listener's reaction stays in
+  view; any other line starts at a medium and punches in to a close-up on a long turn; where the
+  two share one area (the cards layout), the listener steps aside for that close-up alone. Never pin one shot for every scene: that was
+  #3994.
 - **The owner's app footage plays behind motivating moments only:** the opening, the owner's
   turns about why the app matters, and the part about the app as a whole. Footage comes from
   `podcast/backgrounds` on Drive: its `index.json` (schema `podcast.backgrounds/1`,
