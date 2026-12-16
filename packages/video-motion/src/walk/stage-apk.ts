@@ -302,7 +302,25 @@ export type DevicePorts = {
    */
   readonly waitVisible: (ms: number) => Promise<void>
   readonly sleep: (ms: number) => Promise<void>
+  /** The page's address now. */
+  readonly where: () => Promise<string>
 }
+
+/**
+ * The app's plain icon, as a person taps it to come back: MainActivity by
+ * name. Not any launcher entry of the package (`monkey -p`, which picks
+ * one at random): each wing's icon is a launcher alias too, and a wing's
+ * icon switches to that wing (run 49716010042 came back on Cast).
+ */
+export function launcherCommand(pkg: string): string {
+  return `am start -n ${pkg}/.MainActivity -a android.intent.action.MAIN -c android.intent.category.LAUNCHER`
+}
+
+/** The path of a page's address. */
+const pathOf = (url: string): string => new URL(url).pathname
+
+/** How long `resume` lets the page settle once it is seen again, before reading where it is. */
+const SETTLE_BACK_MS = 1_000
 
 /** How often `resume` asks the device which activity is resumed. */
 const LEFT_EVERY_MS = 250
@@ -332,9 +350,13 @@ export function resumedIs(dump: string, pkg: string): boolean {
  * the kernel's wall clock and reads it back: the page's timers run on the
  * monotonic clock and never see it, only its wall clock. `resume` presses
  * Home, waits until the device no longer has the app resumed, so a Home
- * that did not take fails, then sends the launcher's own intent, which
- * brings the task that was left back to the front rather than starting
- * anew, and waits for the page to be seen again.
+ * that did not take fails, then starts the app's plain icon
+ * (`launcherCommand`), which on a running app resumes where it was
+ * (MainActivity's onNewIntent), and waits for the page to be seen again on
+ * the address it left: a return that lands elsewhere fails.
+ *
+ * WALK12: `resume` brings the app back on the page it left, whichever of
+ * the package's launcher entries exist; the tests named for it hold it.
  */
 export function apkDevice(pkg: string, ports: DevicePorts): StageDevice {
   const wallClock = async (): Promise<number> => {
@@ -357,6 +379,7 @@ export function apkDevice(pkg: string, ports: DevicePorts): StageDevice {
       }
     },
     resume: async (): Promise<void> => {
+      const leftAt = pathOf(await ports.where())
       await ports.shell("input keyevent KEYCODE_HOME")
       let left = false
       for (let waited = 0; waited <= RESUME_MS; waited += LEFT_EVERY_MS) {
@@ -371,10 +394,23 @@ export function apkDevice(pkg: string, ports: DevicePorts): StageDevice {
           `the app was still the resumed activity ${String(RESUME_MS / 1000)} s after Home`
         )
       }
-      await ports.shell(
-        `monkey -p ${pkg} -c android.intent.category.LAUNCHER 1`
-      )
+      // `am start` says a refusal on its output and still exits 0; on a
+      // running app its success reads "Warning: Activity not started, its
+      // current task has been brought to the front", which is no refusal.
+      const started = await ports.shell(launcherCommand(pkg))
+      if (/^Error|Exception occurred while executing/m.test(started)) {
+        throw new Error(`the app's icon did not start it: ${started.trim()}`)
+      }
       await ports.waitVisible(RESUME_MS)
+      // A wing's return navigates after the page is seen again (MainActivity's
+      // someui:wing event); a breath lets such a move land before the check.
+      await ports.sleep(SETTLE_BACK_MS)
+      // The path is what tells one wing from another; a query or hash the
+      // page rewrites on its own is no other page.
+      const back = pathOf(await ports.where())
+      if (back !== leftAt) {
+        throw new Error(`the app came back on ${back}, not ${leftAt}`)
+      }
     },
   }
 }
@@ -497,6 +533,7 @@ export async function openApkStage(
           )
         },
         sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+        where: () => Promise.resolve(page.url()),
       }),
       close: () => device.close(),
     }

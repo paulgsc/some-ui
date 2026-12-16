@@ -29,6 +29,7 @@ import { rustRounds } from "@video-motion/walk/rust-rounds"
 import type { PlaceRead } from "@video-motion/walk/stage-apk"
 import {
   apkDevice,
+  launcherCommand,
   lookCommand,
   placeWhenLaidOut,
   RESUMED_COMMAND,
@@ -283,7 +284,9 @@ describe("the APK stage's device (C2426)", () => {
   const fake = (
     start: number,
     drift = 0,
-    leavesAfter = 2
+    leavesAfter = 2,
+    /** Where the page is once the app is brought back; where it was, by default. */
+    landsOn?: string
   ): {
     device: ReturnType<typeof apkDevice>
     said: Array<string>
@@ -294,6 +297,7 @@ describe("the APK stage's device (C2426)", () => {
     let clock = start
     let homeAt: number | null = null
     let front = true
+    let at = "https://localhost/clock"
     const device = apkDevice(PKG, {
       shell: (command) => {
         said.push(command)
@@ -312,7 +316,14 @@ describe("the APK stage's device (C2426)", () => {
             resumedLine(front ? PKG : "com.android.launcher3")
           )
         }
-        if (command.startsWith("monkey ")) front = true
+        if (command === launcherCommand(PKG)) {
+          front = true
+          if (landsOn !== undefined) at = landsOn
+          // What `am start` prints when the app was running: a success.
+          return Promise.resolve(
+            "Starting: Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=dev.paulgsc.someui/.MainActivity }\nWarning: Activity not started, its current task has been brought to the front\n"
+          )
+        }
         return Promise.resolve("")
       },
       waitVisible: () => {
@@ -325,6 +336,7 @@ describe("the APK stage's device (C2426)", () => {
         waits.push(`sleep ${String(ms)}`)
         return Promise.resolve()
       },
+      where: () => Promise.resolve(at),
     })
     return { device, said, waits }
   }
@@ -345,6 +357,7 @@ describe("the APK stage's device (C2426)", () => {
       shell: () => Promise.resolve("date: not found"),
       waitVisible: () => Promise.resolve(),
       sleep: () => Promise.resolve(),
+      where: () => Promise.resolve("/"),
     })
     await expect(unreadable.jump(1)).rejects.toThrow(/clock read as/)
   })
@@ -370,18 +383,54 @@ describe("the APK stage's device (C2426)", () => {
       "input keyevent KEYCODE_HOME",
       RESUMED_COMMAND,
       RESUMED_COMMAND,
-      `monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`,
+      "am start -n dev.paulgsc.someui/.MainActivity -a android.intent.action.MAIN -c android.intent.category.LAUNCHER",
     ])
     // One pause between the asks, and the page-side wait only after the relaunch.
-    expect(waits).toEqual(["sleep 250", "visible"])
+    expect(waits).toEqual(["sleep 250", "visible", "sleep 1000"])
   })
+
+  it("WALK12: fails a resume that comes back on another page, as a wing's icon would land", async () => {
+    const { device } = fake(nine30, 0, 2, "https://localhost/cast")
+    await expect(device.resume()).rejects.toThrow(
+      "the app came back on /cast, not /clock"
+    )
+    // Only the path tells pages apart: a query or hash the page rewrites is the same page.
+    await expect(
+      fake(nine30, 0, 2, "https://localhost/clock?day=1036#top").device.resume()
+    ).resolves.toBeUndefined()
+  })
+
+  it.each([
+    "Error: Activity class {dev.paulgsc.someui/dev.paulgsc.someui.MainActivity} does not exist.",
+    "Exception occurred while executing 'start':\njava.lang.SecurityException: Permission Denial",
+  ])(
+    "WALK12: names an icon that did not start the app, before waiting for it: %s",
+    async (refusal) => {
+      const device = apkDevice(PKG, {
+        shell: (command) =>
+          Promise.resolve(
+            command === RESUMED_COMMAND
+              ? ""
+              : command === launcherCommand(PKG)
+                ? `Starting: Intent { ... }\n${refusal}\n`
+                : ""
+          ),
+        waitVisible: () => Promise.reject(new Error("waited")),
+        sleep: () => Promise.resolve(),
+        where: () => Promise.resolve("https://localhost/clock"),
+      })
+      await expect(device.resume()).rejects.toThrow(
+        /the app's icon did not start it: Starting/
+      )
+    }
+  )
 
   it("fails a resume whose Home never took, within its bound, before bringing anything back", async () => {
     const { device, said, waits } = fake(nine30, 0, Infinity)
     await expect(device.resume()).rejects.toThrow(
       "the app was still the resumed activity 15 s after Home"
     )
-    expect(said.some((c) => c.startsWith("monkey "))).toBe(false)
+    expect(said).not.toContain(launcherCommand(PKG))
     expect(waits).not.toContain("visible")
     // 15 s at a quarter second: bounded, never a page-side wait.
     expect(said.filter((c) => c === RESUMED_COMMAND)).toHaveLength(61)
