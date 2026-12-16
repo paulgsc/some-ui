@@ -48,7 +48,17 @@ type Action =
   /** The first step: the screen the walk opens on. */
   | { readonly kind: "open" }
   /** Tap a control, a Playwright selector; `reopen` loads the page again after, as reopening a popup does. */
-  | { readonly kind: "tap"; readonly target: string; readonly reopen?: true }
+  | {
+      readonly kind: "tap"
+      readonly target: string
+      readonly reopen?: true
+      /**
+       * A control the app shows at its own moment (a sheet that comes when it
+       * is due): tapped if it is on screen within `OPTIONAL_MS`, else nothing
+       * is tapped, and a probe's `evidence.json` says it was absent.
+       */
+      readonly optional?: true
+    }
   /** Type into a field, which is tapped first, as a person would. */
   | { readonly kind: "type"; readonly target: string; readonly text: string }
   | { readonly kind: "fill"; readonly target: string; readonly text: string }
@@ -164,6 +174,12 @@ export type { WalkFile } from "@some-ui/video-render"
 /** How long before a step's screen its tap lands, so the ring is seen first. */
 const TAP_LEAD_MS = 400
 
+/** How long an optional tap waits for its control to come. */
+const OPTIONAL_MS = 3_000
+
+/** A step's action left nothing to tap: an optional control the app did not show. */
+const ABSENT = "absent"
+
 /** How long a step may wait for what it is waiting for. */
 const UNTIL_MS = 20_000
 
@@ -274,13 +290,24 @@ async function act(
   stage: Stage,
   label: string,
   action: Action
-): Promise<{ x: number; y: number } | null> {
+): Promise<{ x: number; y: number } | typeof ABSENT | null> {
   const { page } = stage
   switch (action.kind) {
     case "open": {
       return null
     }
     case "tap": {
+      if (action.optional) {
+        const shown = await page
+          .locator(action.target)
+          .first()
+          .waitFor({ state: "visible", timeout: OPTIONAL_MS })
+          .then(
+            () => true,
+            () => false
+          )
+        if (!shown) return ABSENT
+      }
       const at = await centreOf(stage, label, action.target)
       await page.locator(action.target).first().click()
       if (action.reopen) await page.reload()
@@ -359,7 +386,8 @@ async function evidenceOf(
   stage: Stage,
   step: Step,
   file: string,
-  elapsedMs: number
+  elapsedMs: number,
+  absent: boolean
 ): Promise<StepEvidence> {
   const device =
     stage.device === undefined
@@ -377,6 +405,7 @@ async function evidenceOf(
       ? { jumpedMinutes: step.action.minutes }
       : {}),
     ...(step.action.kind === "resume" ? { resumed: true as const } : {}),
+    ...(absent ? { absent: true as const } : {}),
     ...(reads.length === 0
       ? {}
       : {
@@ -478,7 +507,9 @@ export async function runWalk(
     for (const [i, step] of walk.steps.entries()) {
       const startMs = performance.now() - recordingStarted
       try {
-        const tapped = await act(stage, step.label, step.action)
+        const acted = await act(stage, step.label, step.action)
+        const absent = acted === ABSENT
+        const tapped = absent ? null : acted
         if (tapped) {
           taps.push({ label: step.label, atMs: atMs - TAP_LEAD_MS, ...tapped })
         }
@@ -500,7 +531,13 @@ export async function runWalk(
         snips.push({ file, label: step.label, atMs })
         if (keepEvidence) {
           evidence.push(
-            await evidenceOf(stage, step, file, performance.now() - walkStarted)
+            await evidenceOf(
+              stage,
+              step,
+              file,
+              performance.now() - walkStarted,
+              absent
+            )
           )
           await writeEvidence(out, walk.app, stage.version, evidence)
         }

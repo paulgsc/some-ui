@@ -15,7 +15,9 @@
  * Every step reads Clock's kept records (`some-ui:clock-records`) into the
  * walk's `evidence.json`, beside each step's device and page clocks, so the
  * record before and after the jump, and after each repair, can be compared.
- * Nothing is asserted beyond each step's screen: a repair the app refuses,
+ * Clock's gap deck may come up over Now once the jump passes its moment: a
+ * step puts it off with Later if it did (an optional tap), so the
+ * repair can still be tried. Nothing is asserted beyond each step's screen: a repair the app refuses,
  * or one that makes a second entry, is the finding, never a failure to hide.
  *
  * Its selectors are Clock's own words (`apps/www/src/lib/clock/words.ts`)
@@ -93,6 +95,20 @@ function walk(sample: Parameters<typeof clock.walk>[0]): Walk {
         label: "Back from the background",
         action: { kind: "resume" },
         holdMs: 2500,
+        reads: RECORDS,
+      },
+      {
+        // Clock's gap deck comes at its own moment (two minutes after Clock
+        // first opened), which the jump has passed: if it came, it is in the
+        // pictures above, and Later puts it away so the walk can go on. Its
+        // coming is a finding; evidence.json says whether it did.
+        label: "The gap deck, put off if it came",
+        action: {
+          kind: "tap",
+          target: 'button:has-text("Later")',
+          optional: true,
+        },
+        holdMs: 2000,
         reads: RECORDS,
       },
       {

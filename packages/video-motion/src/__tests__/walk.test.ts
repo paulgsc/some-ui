@@ -213,6 +213,16 @@ describe("Clock's time-jump probe (C2425, C2426)", () => {
     expect(reads.at(0)?.label).toBe("Clock's guess at 9:30")
     expect(reads.at(-1)?.label).toBe("Timesheet after the repair")
     expect(wantsEvidence(walk.steps)).toBe(true)
+    // Clock's gap deck, due once the jump passes its moment, is put off
+    // before the Timesheet tap it would cover, and only if it came.
+    const labels = walk.steps.map((s) => s.label)
+    const deck = walk.steps.find(
+      (s) => s.action.kind === "tap" && s.action.optional === true
+    )
+    expect(deck?.label).toBe("The gap deck, put off if it came")
+    expect(labels.indexOf("The gap deck, put off if it came")).toBe(
+      labels.indexOf("Timesheet after the jump") - 1
+    )
   })
 
   it("looks only for words Clock's screens say", () => {

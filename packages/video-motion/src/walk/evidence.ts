@@ -28,6 +28,8 @@ export type StepEvidence = {
   readonly jumpedMinutes?: number
   /** The step sent the app to the background and brought it back. */
   readonly resumed?: true
+  /** The step's optional control was not on screen, so nothing was tapped. */
+  readonly absent?: true
   /** The page storage the step read, by key; null for a key the page did not hold. */
   readonly storage?: Readonly<Record<string, string | null>>
 }
