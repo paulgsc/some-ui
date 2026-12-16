@@ -118,12 +118,17 @@ public class AskEndingTest {
         // It settles through AskEnding, reading whether the asked permission is held.
         int settle = fail.indexOf("AskEnding.settle(");
         assertTrue("fail settles through AskEnding", settle >= 0);
-        assertTrue("on the asked permission", fail.indexOf("() -> isOn(alias)") > settle);
+        assertTrue("on the asked permission, and nothing else", fail.indexOf("() -> isOn(alias),") > settle);
         // Its only reject is the outcome's, under the code settle gives.
         int rejected = fail.indexOf("public void rejected(String code)");
         assertTrue("the outcome rejects", rejected > settle);
         assertEquals(1, count(fail, "\\.reject\\("));
         assertTrue(fail.indexOf("call.reject(said, code, cause)") > rejected);
-        assertTrue(fail.indexOf("answer(call, \"granted\")") > settle);
+        // And it grants only from the outcome's granted, before its rejected.
+        int granted = fail.indexOf("public void granted()");
+        int grants = fail.indexOf("answer(call, \"granted\")");
+        assertTrue("the outcome grants", granted > settle);
+        assertTrue(grants > granted && grants < rejected);
+        assertEquals(1, count(fail, "answer\\(call, \"granted\"\\)"));
     }
 }

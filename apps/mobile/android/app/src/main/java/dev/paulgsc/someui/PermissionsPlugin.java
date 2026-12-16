@@ -68,9 +68,10 @@ import org.json.JSONObject;
  *
  * An ask that ends without an answer while Android holds the permission is
  * answered "granted" (CBT2, #4014; AskEnding). Whether a permission is on
- * is Capacitor's getPermissionState, which for these is Android's own
- * checkSelfPermission (Bridge.getPermissionStates); the failure log names
- * both beside each other.
+ * is `isOn`: notifications by whether they are enabled, Nearby devices
+ * before Android 12 always (no question there), and the rest by Capacitor's
+ * getPermissionState, which is Android's own checkSelfPermission
+ * (Bridge.getPermissionStates); the failure log names both readings.
  */
 @CapacitorPlugin(
     name = "Permissions",
