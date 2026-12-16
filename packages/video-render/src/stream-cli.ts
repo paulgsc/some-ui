@@ -154,8 +154,8 @@ for (const signal of ["SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"] as const)
       try {
         rmSync(dir, { recursive: true, force: true })
       } catch {
-        // A file a tool still holds (Windows): say nothing, its path
-        // included; the folder is under --raw, which stays home.
+        // Ignored: a file a tool still holds (Windows) keeps the folder
+        // under --raw, which stays home; printing would show its path.
       }
     process.exit(130)
   })
