@@ -12,20 +12,21 @@ import { CLOCK_FULL } from "@/lib/clock/words"
 /**
  * What happens when one more comes at the limit: it isn't kept; the oldest
  * goes; the oldest home already holds goes to make room (and while home holds
- * none, the new one isn't kept); it waits; or it is forgotten after a time.
+ * none, the new one isn't kept); it goes home straight from where it was
+ * made, kept nowhere else on the way; or it is forgotten after a time.
  */
 export type AtLimit =
   | "refused"
   | "oldest-goes"
   | "makes-room"
-  | "waits"
+  | "goes-straight"
   | "forgotten"
 
 /**
  * What happens at a limit where something can be turned away: it is
- * refused, makes room only with what home holds, or waits.
+ * refused, or makes room only with what home holds.
  */
-type TurnsAway = Extract<AtLimit, "refused" | "makes-room" | "waits">
+type TurnsAway = Extract<AtLimit, "refused" | "makes-room">
 
 /**
  * The key a limit that can turn something away carries (KEY1, #3977): the
@@ -65,18 +66,36 @@ export const WHAT_HAPPENS: Readonly<Record<AtLimit, string>> = {
   refused: "Then refused",
   "oldest-goes": "Then the oldest goes",
   "makes-room": "Then the oldest home has makes room",
-  waits: "Then it waits",
+  "goes-straight": "Then it goes home straight",
   forgotten: "Then forgotten",
 }
 
 const kept = (count: string, limit: string): string =>
   `${count} of ${limit} kept`
-const using = (count: string, limit: string): string =>
+/** Where a size stands: what is used of its limit. */
+export const using = (count: string, limit: string): string =>
   `Using ${count} of ${limit}`
 
 /** What a recording kept until home has it does at its limit. */
 const MAKES_ROOM =
   "A new one replaces the oldest that home already has. While home has none of them, the new one isn't kept, and the screen you record on says so."
+
+/**
+ * Why a row opens no page (#3976): said under it, so a row that names
+ * something kept and can't take you there says so.
+ */
+export const NO_PAGE = {
+  /** In a build without the phone's pages. */
+  notHere: "Its page is in the app on the phone.",
+  lensRecord:
+    "No page lists these yet: each answer shows in its grammar lens session.",
+  practiceDays:
+    "No page lists these yet: your reading-aloud totals count every day.",
+  lastDrama:
+    "No page shows it: the next drama prompt reads it, until it is forgotten.",
+  shelfKorean:
+    "No page lists it: keeping one more in a Korean lesson opens what you kept there, with Remove on each.",
+} as const
 
 /** This phone: what it keeps itself (Settings → This phone). */
 export const PHONE_LIMITS = {
@@ -231,10 +250,7 @@ export const PHONE_LIMITS = {
     what: "Korean kept to replay",
     standing: kept,
     atLimit: "refused",
-    key: {
-      kind: "none",
-      why: "No page lists it: keeping one more in a Korean lesson opens what you kept there, with Remove on each.",
-    },
+    key: { kind: "none", why: NO_PAGE.shelfKorean },
     then: "Another isn't kept until you remove one. Keeping the same one again replaces it.",
   },
   stops: {
@@ -276,9 +292,9 @@ export const HOME_LIMITS = {
   voiceWaiting: {
     what: "Voice notes on their way home",
     standing: using,
-    atLimit: "waits",
-    key: SEND_HOME,
-    then: "Past it, a note stays on the screen it was recorded on until there is room for it here.",
+    // Nothing is turned away past it (#3980), so no key: nothing to lift.
+    atLimit: "goes-straight",
+    then: "Past it, a note isn't copied here: it goes home straight from the screen it was recorded on, and is kept there as before.",
   },
 } as const satisfies Readonly<Record<string, LimitWords>>
 

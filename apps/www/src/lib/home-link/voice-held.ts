@@ -16,13 +16,14 @@ import { interviewDesk } from "@/lib/interview-week"
 import { leetypeNotesHeldByHome, leetypeTakesDesk } from "@/lib/leetype-takes"
 import { lensTakesDesk } from "@/lib/lens-takes"
 import { libraryTakesDesk } from "@/lib/library-takes"
+import type { Refused } from "@/lib/my-data/model"
 import { reflectionNotesKept } from "@/lib/reflection-voice"
 import { rustRoundsDesk, rustWeekDesk } from "@/lib/rust-rounds"
 import { sceneNotesKept } from "@/lib/scene-voice"
 import { soundbiteKeeping } from "@/lib/soundbite-keeping"
 import { phoneVoiceHome } from "@/lib/voice-home"
 import type { VoiceHomeState } from "@/lib/voice-home/model"
-import { keptIn } from "@/lib/voice-home/model"
+import { keptIn, retryable } from "@/lib/voice-home/model"
 
 import { homeLink, pairing } from "./index"
 import { koreanEntriesHeld } from "./korean-record"
@@ -31,6 +32,7 @@ import type { Pairing } from "./model"
 import { notesHeld } from "./notes"
 import { askAudio } from "./voice-audio"
 import { reported } from "./voice-report"
+import { refusedWhy } from "./words"
 
 /** Home's held notes as a set, made again only when the list changes. */
 let heldFrom: ReadonlyArray<string> | null = null
@@ -68,6 +70,24 @@ export function voiceKept(id: string): TakeKept {
   // Going home only on a paired phone; on this phone, saying nothing of
   // home, while the pairing record is read (PO1, #3157).
   return GOING_UNDER[pairing().kind]
+}
+
+/**
+ * Why home didn't take note `id` (GWB23, #3975), in the person's terms as
+ * Settings' list says it (`refusedWhy`), and whether Try again could change
+ * it, since one longer than home keeps would be refused again. Undefined
+ * for a note home didn't refuse.
+ */
+export function voiceRefusal(id: string): Refused | undefined {
+  const refusal = phoneVoiceHome()
+    .getSnapshot()
+    .refused.find((each) => each.id === id)
+  if (refusal === undefined) return undefined
+  return {
+    // An earlier build's refusal says no more than the row already does.
+    why: refusal.because === undefined ? null : refusedWhy(refusal),
+    retry: retryable(refusal),
+  }
 }
 
 /**

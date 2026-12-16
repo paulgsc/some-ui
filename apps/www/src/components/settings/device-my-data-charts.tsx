@@ -42,6 +42,8 @@ const MARK = {
 export const WHERE_FILL: Readonly<Record<Where, string>> = {
   unknown: "bg-blue-200 dark:bg-blue-900",
   phone: "bg-blue-400 dark:bg-blue-700",
+  // Home didn't take it: the one part that asks the person to look (#3975).
+  refused: "bg-destructive",
   going: "bg-blue-600 dark:bg-blue-500",
   home: "bg-blue-800 dark:bg-blue-300",
   aside: "bg-blue-950 dark:bg-blue-100",

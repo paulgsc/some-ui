@@ -54,6 +54,7 @@ import {
   overviewOf,
   phoneMyData,
   phoneReceipts,
+  retryRefused,
 } from "@/lib/my-data"
 import type {
   KindLine as KindLineOf,
@@ -82,10 +83,12 @@ import {
   receiptParts,
   RECEIPTS,
   receiptsLine,
+  refusedBecause,
   unreadLine,
   wentAtClose,
   WORD_SETS,
 } from "@/lib/my-data/words"
+import { PHONE_ROOM } from "@/lib/phone-room/words"
 import { screenRefreshers } from "@/lib/pull-refresh/refreshers"
 import type { TakeUse, TakeUses, UseSource } from "@/lib/take-uses"
 import { phoneTakeUses, unreadOf, usesOfTake } from "@/lib/take-uses"
@@ -280,6 +283,11 @@ export const MyDataOverview = ({
       </Section>
       <KeptForGood record={record} />
       <PageRow
+        to="/settings/data/phone"
+        title={PHONE_ROOM.row}
+        line={PHONE_ROOM.rowLine}
+      />
+      <PageRow
         to="/settings/data/calls"
         title={CALL_DELETING.row}
         line={CALL_DELETING.rowLine}
@@ -317,6 +325,7 @@ const Item = ({
   remove = { kind: "none" },
   uses = [],
   unread = [],
+  onRetry,
 }: {
   item: KindItem
   /** What uses it, as this phone read it last (INUSE). */
@@ -329,6 +338,8 @@ const Item = ({
   onPlay: (id: string) => void
   onStop: () => void
   remove?: RowDelete
+  /** Tries again a recording home didn't take (GWB23), where that could change it. */
+  onRetry?: ((id: string) => void) | undefined
 }): JSX.Element => {
   const name = itemName(item.at)
   const heard = heardLine(item.heard, item.where)
@@ -407,6 +418,11 @@ const Item = ({
             )}
           </span>
         )}
+        {item.refused?.why == null ? null : (
+          <span className="text-muted-foreground block text-xs">
+            {refusedBecause(item.refused)}
+          </span>
+        )}
         {item.plays === "none" &&
         item.wentAt === null &&
         remove.kind !== "select" ? (
@@ -417,6 +433,17 @@ const Item = ({
       </span>
       {item.wentAt === null ? (
         <UseMark uses={uses} unread={unread} what={DELETING.markOf(name)} />
+      ) : null}
+      {item.refused?.retry === true && onRetry !== undefined ? (
+        <Button
+          variant="outline"
+          size="sm"
+          className="min-h-11 shrink-0"
+          aria-label={MY_DATA.kind.tryAgainName(name)}
+          onClick={() => onRetry(item.id)}
+        >
+          {MY_DATA.kind.tryAgain}
+        </Button>
       ) : null}
       {remove.kind === "offer" ? (
         <Button
@@ -442,6 +469,7 @@ export const MyDataKind = ({
   onStop,
   unread,
   onDelete,
+  onRetry,
   uses = null,
 }: {
   view: KindView
@@ -462,6 +490,8 @@ export const MyDataKind = ({
   unread: PhoneRead["unread"] | null
   /** Opens the delete sheet on `ids`; without it, nothing offers Delete…. */
   onDelete?: (of: DeletableKind, ids: ReadonlyArray<string>) => void
+  /** Tries again a recording home didn't take (GWB23). */
+  onRetry?: ((id: string) => void) | undefined
 }): JSX.Element => {
   const [selecting, setSelecting] = useState(false)
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
@@ -558,6 +588,7 @@ export const MyDataKind = ({
               remove={removeOf(item)}
               uses={uses === null ? [] : usesOfTake(uses, item.id)}
               unread={uses === null ? [] : unreadOf(uses, [item.id])}
+              onRetry={onRetry}
             />
           ))}
         </ul>
@@ -608,6 +639,7 @@ const PageRow = ({
   line,
 }: {
   to:
+    | "/settings/data/phone"
     | "/settings/data/calls"
     | "/settings/data/deleted"
     | "/settings/data/word-sets"
@@ -688,6 +720,7 @@ const KindList = ({
         onPlay={data.play}
         onStop={data.stop}
         onDelete={deleting.ask}
+        onRetry={retryRefused}
         uses={uses}
       />
       <DeleteSheetView

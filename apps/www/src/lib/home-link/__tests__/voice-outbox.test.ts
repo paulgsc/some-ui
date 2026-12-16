@@ -7,7 +7,7 @@
 import type { StoredBite } from "@some-ui/game-week"
 import { describe, expect, it } from "vitest"
 
-import { outboxView } from "@/lib/home-link/voice"
+import { doneWaitingOf, outboxView } from "@/lib/home-link/voice"
 import { INITIAL_VOICE_HOME } from "@/lib/voice-home/model"
 
 const bite = (id: string, homeSince?: number): StoredBite => ({
@@ -21,6 +21,8 @@ const bite = (id: string, homeSince?: number): StoredBite => ({
   ...(homeSince === undefined ? {} : { homeSince }),
 })
 
+const NONE: ReadonlySet<string> = new Set()
+
 describe("outboxView", () => {
   it("never counts a bite home holds as waiting, even when home's answers here were lost", () => {
     expect(
@@ -29,6 +31,7 @@ describe("outboxView", () => {
         { bites: 0, whole: 0 },
         [bite("b1", 300)],
         INITIAL_VOICE_HOME,
+        NONE,
         true
       )
     ).toMatchObject({ waiting: 0, onHome: { count: 1, since: 300 } })
@@ -48,6 +51,7 @@ describe("outboxView", () => {
         { bites: 2, whole: 1 },
         [bite("b1", 300), bite("b2"), bite("b3"), bite("b4")],
         home,
+        NONE,
         true
       )
     ).toEqual({
@@ -65,6 +69,7 @@ describe("outboxView", () => {
         { bites: 0, whole: 0 },
         [],
         INITIAL_VOICE_HOME,
+        NONE,
         false
       )
     ).toEqual({
@@ -76,5 +81,46 @@ describe("outboxView", () => {
       sending: false,
       onHome: null,
     })
+  })
+})
+
+describe("the game bites that wait for home no more (GWR1, #2264)", () => {
+  it("names those home holds, a refusal not tried again and a recording gone, never one tried again, and keeps the set while nothing moved", () => {
+    const home = {
+      held: ["h1"],
+      refused: [
+        { id: "r1", why: "x", because: "fields" as const },
+        {
+          id: "r2",
+          why: "x",
+          because: "fields" as const,
+          retrying: true as const,
+        },
+      ],
+    }
+    const gone: ReadonlySet<string> = new Set(["g1"])
+    const ids = doneWaitingOf(home, gone)
+    expect([...ids].sort()).toEqual(["g1", "h1", "r1"])
+    expect(doneWaitingOf(home, gone)).toBe(ids)
+    expect(doneWaitingOf({ ...home, held: [...home.held] }, gone)).not.toBe(ids)
+  })
+
+  it("counts in the outbox the same bites as waiting that the limit counts: a refusal tried again among them, a recording gone not", () => {
+    const view = outboxView(
+      { notKept: 0, saved: 0 },
+      { bites: 0, whole: 0 },
+      [bite("w"), bite("h"), bite("r"), bite("t"), bite("g")],
+      {
+        ...INITIAL_VOICE_HOME,
+        held: ["h"],
+        refused: [
+          { id: "r", why: "x", because: "fields" },
+          { id: "t", why: "x", because: "fields", retrying: true },
+        ],
+      },
+      new Set(["g"]),
+      true
+    )
+    expect(view).toMatchObject({ waiting: 2, refused: 1 })
   })
 })

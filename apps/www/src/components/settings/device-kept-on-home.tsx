@@ -51,6 +51,7 @@ import { NOTICE_KINDS } from "@/lib/jobs/notice"
 import { NOTICE_WORDS, noticeSaid } from "@/lib/jobs/words"
 import type { BoardPage, BoardRow } from "@/lib/status-board"
 import { BOARD_WORDS } from "@/lib/status-board/words"
+import { retryable } from "@/lib/voice-home/model"
 import { useJobs } from "@/components/jobs/parts"
 import { LaneMarks } from "@/components/sharing-marks"
 
@@ -251,7 +252,7 @@ const RefusedNotes = (): JSX.Element | null => {
             className="text-muted-foreground flex items-center justify-between gap-2 text-xs"
           >
             <span>{refusedLine(refusal)}</span>
-            {refusal.because === "too-long" ? null : refusal.retrying ? (
+            {!retryable(refusal) ? null : refusal.retrying ? (
               <span>{REFUSED.retrying}</span>
             ) : (
               <Button

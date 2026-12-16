@@ -32,6 +32,7 @@ import {
   receiptParts,
   RECEIPTS,
   receiptsLine,
+  refusedBecause,
   unreadLine,
   wentAtClose,
   WHERE_WORDS,
@@ -83,6 +84,11 @@ describe("My data's words", () => {
       MY_DATA.kind.stop(itemName(AT)),
       MY_DATA.kind.fetching(itemName(AT)),
       MY_DATA.kind.newest(5, 8),
+      MY_DATA.kind.tryAgainName(itemName(AT)),
+      refusedBecause({
+        why: "home couldn't read what it's about.",
+        retry: true,
+      }) ?? "",
       ...[unreadLine(["studio"]), unreadLine(["studio", "soundbite"])].filter(
         (line): line is string => line !== null
       ),
@@ -274,5 +280,12 @@ describe("a receipt's kind (HEARD4)", () => {
   it("names every kind home can delete, and says Recording for one it doesn't know", () => {
     expect(receiptKind("reflection")).toBe("Spoken reflection")
     expect(receiptKind("a newer kind")).toBe("Recording")
+  })
+
+  it("says why home didn't take a recording, and nothing for an earlier build's refusal (#3975)", () => {
+    expect(
+      refusedBecause({ why: "it's longer than home keeps.", retry: false })
+    ).toBe("Because it's longer than home keeps.")
+    expect(refusedBecause({ why: null, retry: true })).toBeNull()
   })
 })

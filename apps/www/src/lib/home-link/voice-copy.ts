@@ -14,12 +14,13 @@
 import { phoneVoiceHome } from "@/lib/voice-home"
 import type { CopyPass, Unsendable } from "@/lib/voice-home/model"
 import { NO_PASS, passWith } from "@/lib/voice-home/model"
+import type { StraightNote } from "@/lib/voice-home/runtime"
 
 import { pairing } from "./index"
 import type { Candidate } from "./voice-candidates"
 import { candidates, readStores } from "./voice-candidates"
 import { oweMarks, settleMarks } from "./voice-marks-owed"
-import { reported } from "./voice-report"
+import { reported, reportedUnkept } from "./voice-report"
 
 /** What this phone can't send home, from the last copy pass. */
 export function unsendable(
@@ -49,7 +50,8 @@ function settleRetries(listed: ReadonlyArray<Candidate>): void {
 /**
  * Copies each note not yet copied, held or refused, while the phone is
  * paired, and says what it could not copy and why: a note whose
- * audio is gone, one with no room, one this phone failed to copy or list. A
+ * audio is gone, one this phone failed to copy or list. One with no room
+ * for a copy goes straight from its store (VO3). A
  * failure goes on to the next note, and a store that can't be listed to the
  * next store.
  */
@@ -57,6 +59,9 @@ async function copyAll(): Promise<CopyPass> {
   const home = phoneVoiceHome()
   let pass = NO_PASS
   const gone = new Set<string>()
+  // Those with no room for a copy, sent straight from their store (VO3).
+  const straight: Array<StraightNote> = []
+  let unkeptCount = 0
   let failed = false
   const listed = await readStores()
   if (!listed) pass = passWith(pass, "fault")
@@ -72,21 +77,32 @@ async function copyAll(): Promise<CopyPass> {
       if (blob === null) {
         gone.add(note.id)
         // A refused note tried again with no recording to copy stays
-        // refused, its Try again offered again (VO2).
+        // refused, its Try again offered again (VO2); one with no room for
+        // a copy has nothing to send straight (VO3).
         home.unretry(note.id)
+        home.unsendable(note.id)
         continue
       }
       // An unpairing can land while the audio is read.
       if (pairing().kind !== "paired") break
-      pass = passWith(pass, await home.copy(note, blob))
+      const end = await home.copy(note, blob)
+      if (end === "roomless") straight.push({ note, audio })
+      if (end === "unkept") unkeptCount += 1
+      pass = passWith(pass, end)
     } catch (error) {
       if (!failed) reported(error)
       failed = true
       pass = passWith(pass, "fault")
     }
   }
+  home.goStraight(straight)
+  if (unkeptCount > 0 && unkeptCount !== lastUnkept) reportedUnkept(unkeptCount)
+  lastUnkept = unkeptCount
   return { ...pass, gone }
 }
+
+/** How many copies the last pass found storage would not note. */
+let lastUnkept = 0
 
 let copying: Promise<void> | null = null
 let again = false
@@ -116,7 +132,7 @@ export function copySoon(): void {
     .catch((error: unknown): CopyPass => {
       reported(error)
       // What the last pass found gone stays gone.
-      return { ...lastPass, roomless: 0, faults: 1 }
+      return { ...lastPass, faults: 1 }
     })
     .then((pass) => {
       lastPass = pass

@@ -56,8 +56,8 @@ export const ROOM_PAGE_WORDS: Readonly<
   Record<RoomPage, { readonly label: string; readonly where: string }>
 > = {
   phoneStorage: {
-    label: "Open My data",
-    where: "Settings, My data",
+    label: "Open what fills this phone",
+    where: "Settings, My data, What fills this phone",
   },
   sendHome: {
     label: "Open Settings, Home",

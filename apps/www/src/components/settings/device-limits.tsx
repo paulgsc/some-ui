@@ -7,13 +7,16 @@
  */
 import type { JSX } from "react"
 import { useEffect, useSyncExternalStore } from "react"
-import type { RoomPage } from "@some-ui/shared"
+import { assertNever } from "@some-ui/core-utils"
 import { RoomPageLink } from "@some-ui/shared"
+import { Link } from "@tanstack/react-router"
 
-import type { LimitConcern, LimitReading, LimitRow } from "@/lib/limits"
+import { hasAudience } from "@/lib/build-profile"
+import type { LimitConcern, LimitReading, LimitRow, Page } from "@/lib/limits"
 import { limits, rowsOf, standingOf } from "@/lib/limits"
-import { LIMITS_WORDS, WHAT_HAPPENS } from "@/lib/limits/words"
+import { LIMITS_WORDS, NO_PAGE, WHAT_HAPPENS } from "@/lib/limits/words"
 import { screenRefreshers } from "@/lib/pull-refresh/refreshers"
+import { ROOM_PAGE_ROUTES } from "@/lib/room-pages"
 import { SettingsBlock } from "@/components/settings/settings-page"
 
 const standing = (row: LimitRow, reading: LimitReading | undefined): string => {
@@ -39,9 +42,14 @@ const atLimit = (row: LimitRow, reading: LimitReading | undefined): boolean => {
   return row.unit === "bytes" ? kept >= limit * NEAR_BYTES : kept >= limit
 }
 
-/** The page each concern's limits are on: a key to it would open this page. */
-const PAGE_OF: Readonly<Partial<Record<LimitConcern, RoomPage>>> = {
-  home: "sendHome",
+/**
+ * The page each concern's limits are drawn on: a row or a key that would
+ * open it opens nothing more.
+ */
+const CONCERN_PAGE: Readonly<Record<LimitConcern, Page>> = {
+  phone: "/settings/phone",
+  home: "/settings/home",
+  status: "/settings/status",
 }
 
 /**
@@ -57,13 +65,70 @@ const KeyAtLimit = ({
 }): JSX.Element | null => {
   const { key } = row.words
   if (key === undefined || !atLimit(row, reading)) return null
+  // A why the row already says under its name (it opens no page) once.
+  if (
+    key.kind === "none" &&
+    row.opens.kind === "none" &&
+    key.why === NO_PAGE[row.opens.why]
+  ) {
+    return null
+  }
   // Its key is this page (Send now is right here): nothing more to open.
-  if (key.kind === "open" && PAGE_OF[row.concern] === key.page) return null
+  if (
+    key.kind === "open" &&
+    ROOM_PAGE_ROUTES[key.page] === CONCERN_PAGE[row.concern]
+  ) {
+    return null
+  }
   return key.kind === "open" ? (
     <RoomPageLink page={key.page} className="text-sm" />
   ) : (
     <p className="text-muted-foreground text-xs">{key.why}</p>
   )
+}
+
+const LINK = "text-sm font-medium underline underline-offset-2"
+
+/**
+ * A row's name, opening what it counts (#3976, the open edge of #3981): its
+ * page, or its kind's page in My data; a row with none says why below it.
+ */
+const RowName = ({ row }: { row: LimitRow }): JSX.Element => {
+  const { opens } = row
+  switch (opens.kind) {
+    case "page": {
+      // The page this row is on: nothing more to open.
+      if (opens.to === CONCERN_PAGE[row.concern]) {
+        return <span className="text-sm font-medium">{row.words.what}</span>
+      }
+      return (
+        <Link to={opens.to} className={LINK}>
+          {row.words.what}
+        </Link>
+      )
+    }
+    case "recordings": {
+      // Drawn only in a build with My data's pages (A3), as `opens` is.
+      if (!hasAudience("apk")) {
+        return <span className="text-sm font-medium">{row.words.what}</span>
+      }
+      return (
+        <Link
+          to="/settings/data/$kind"
+          params={{ kind: opens.of }}
+          className={LINK}
+        >
+          {row.words.what}
+        </Link>
+      )
+    }
+    case "none": {
+      return <span className="text-sm font-medium">{row.words.what}</span>
+    }
+    default: {
+      return assertNever(opens)
+    }
+  }
 }
 
 export const DeviceLimits = ({
@@ -86,13 +151,18 @@ export const DeviceLimits = ({
         {rowsOf(concern).map((row) => (
           <li key={row.id} className="space-y-0.5">
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-sm font-medium">{row.words.what}</span>
+              <RowName row={row} />
               <span className="text-muted-foreground shrink-0 text-xs">
                 {WHAT_HAPPENS[row.words.atLimit]}
               </span>
             </div>
             <p className="text-sm">{standing(row, snapshot[row.id])}</p>
             <p className="text-muted-foreground text-xs">{row.words.then}</p>
+            {row.opens.kind === "none" ? (
+              <p className="text-muted-foreground text-xs">
+                {NO_PAGE[row.opens.why]}
+              </p>
+            ) : null}
             <KeyAtLimit row={row} reading={snapshot[row.id]} />
           </li>
         ))}

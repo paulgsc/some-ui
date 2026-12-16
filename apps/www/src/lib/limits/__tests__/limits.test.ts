@@ -18,6 +18,7 @@ const row = (
   concern,
   words: PHONE_LIMITS.wordSets,
   unit: "count",
+  opens: { kind: "page", to: "/settings/data/word-sets" },
   sources: [],
   read,
 })

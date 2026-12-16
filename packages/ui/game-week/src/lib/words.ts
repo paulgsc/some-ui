@@ -81,6 +81,11 @@ export const NOTICES = {
   early: TAKE_ENDING_WORDS.early,
 } as const
 
+/** Said when a tap starts no bite, past the bites' limit of `limitMs` (GWR1). */
+export function atLimitLine(limitMs: number): string {
+  return `Your bites waiting for home are at their limit, ${counted(Math.round(limitMs / 60_000), "minute")}, so this one wasn't started. They go home on their own while this phone is paired with home (Settings) and the app is open, and each leaves this phone once home has it. Then you can say more.`
+}
+
 /** A game as the picker names it: "SEA at SF". */
 export function gameLabel(home: string, away: string): string {
   return `${away} at ${home}`
