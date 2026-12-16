@@ -17,7 +17,7 @@ import { join } from "node:path"
 import { _android as android } from "playwright-core"
 
 import { heldStill } from "./held-still"
-import type { Stage, WalkViewport } from "./run"
+import type { Stage, StageDevice, WalkViewport } from "./run"
 import { settlePage } from "./stage-sandbox"
 
 /** Where Capacitor serves the app (`apps/mobile/capacitor.config.ts`). */
@@ -291,6 +291,55 @@ const JUMP_SLACK_MS = 5_000
 /** How long a page may take to say it is seen again, once its app is brought back. */
 const RESUME_MS = 15_000
 
+/** What the device's control needs: a shell on the device, and a wait for the page to be seen or hidden. */
+export type DevicePorts = {
+  /** Runs `command` on the device; what it printed. */
+  readonly shell: (command: string) => Promise<string>
+  /** Waits until the page's `document.visibilityState` is `state`; refused past `ms`. */
+  readonly waitSeen: (state: "visible" | "hidden", ms: number) => Promise<void>
+}
+
+/**
+ * The APK stage's device (C2426), over `ports`. As root (trust-ca.sh left
+ * adbd so, as walk-apk.sh's own setting of the clock needs), `jump` moves
+ * the kernel's wall clock and reads it back: the page's timers run on the
+ * monotonic clock and never see it, only its wall clock. `resume` presses
+ * Home, waits for the page to be hidden, so a Home that did not take
+ * fails, then sends the launcher's own intent, which brings the task that
+ * was left back to the front rather than starting anew, and waits for the
+ * page to be seen again.
+ */
+export function apkDevice(pkg: string, ports: DevicePorts): StageDevice {
+  const wallClock = async (): Promise<number> => {
+    const said = (await ports.shell("date +%s")).trim()
+    if (!/^\d+$/.test(said)) {
+      throw new Error(`the device's clock read as "${said}"`)
+    }
+    return Number(said) * 1000
+  }
+  return {
+    wallClock,
+    jump: async (minutes): Promise<void> => {
+      const to = (await wallClock()) + minutes * 60_000
+      await ports.shell(`date -u ${toyboxDate(to)}`)
+      const read = await wallClock()
+      if (!(Math.abs(read - to) <= JUMP_SLACK_MS)) {
+        throw new Error(
+          `the device's clock reads ${new Date(read).toISOString()}, not the ${new Date(to).toISOString()} it was set to`
+        )
+      }
+    },
+    resume: async (): Promise<void> => {
+      await ports.shell("input keyevent KEYCODE_HOME")
+      await ports.waitSeen("hidden", RESUME_MS)
+      await ports.shell(
+        `monkey -p ${pkg} -c android.intent.category.LAUNCHER 1`
+      )
+      await ports.waitSeen("visible", RESUME_MS)
+    },
+  }
+}
+
 /** The PNG's size, read from its header. */
 function pngSize(png: Buffer): { width: number; height: number } {
   return { width: png.readUInt32BE(16), height: png.readUInt32BE(20) }
@@ -398,43 +447,17 @@ export async function openApkStage(
         }
       },
       problems: (): ReadonlyArray<string> => errors,
-      device: {
-        wallClock: async (): Promise<number> =>
-          Number((await device.shell("date +%s")).toString("utf8").trim()) *
-          1000,
-        // As root (trust-ca.sh left adbd so, as walk-apk.sh's own setting
-        // of the clock needs), the kernel's clock moved: the page's timers
-        // run on the monotonic clock and never see it, only its wall clock.
-        jump: async (minutes): Promise<void> => {
-          const from =
-            Number((await device.shell("date +%s")).toString("utf8").trim()) *
-            1000
-          const to = from + minutes * 60_000
-          await device.shell(`date -u ${toyboxDate(to)}`)
-          const read =
-            Number((await device.shell("date +%s")).toString("utf8").trim()) *
-            1000
-          if (!(Math.abs(read - to) <= JUMP_SLACK_MS)) {
-            throw new Error(
-              `the device's clock reads ${new Date(read).toISOString()}, not the ${new Date(to).toISOString()} it was set to`
-            )
-          }
-        },
-        // Home, a breath, then the launcher's own intent, which brings the
-        // task that was left back to the front rather than starting anew.
-        resume: async (): Promise<void> => {
-          await device.shell("input keyevent KEYCODE_HOME")
-          await new Promise((resolve) => setTimeout(resolve, 2_000))
-          await device.shell(
-            `monkey -p ${spec.pkg} -c android.intent.category.LAUNCHER 1`
-          )
+      device: apkDevice(spec.pkg, {
+        shell: async (command) =>
+          (await device.shell(command)).toString("utf8"),
+        waitSeen: async (state, ms) => {
           await page.waitForFunction(
-            "document.visibilityState === 'visible'",
+            `document.visibilityState === ${JSON.stringify(state)}`,
             undefined,
-            { timeout: RESUME_MS }
+            { timeout: ms }
           )
         },
-      },
+      }),
       close: () => device.close(),
     }
   } catch (e) {

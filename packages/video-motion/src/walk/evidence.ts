@@ -18,11 +18,11 @@ import type { Step } from "./run"
 export type StepEvidence = {
   readonly step: string
   readonly snip: string
-  /** Real time since the walk's first screen, in ms: the waits as they were. */
+  /** Real time from the walk's first step to just after this step's screen was taken, in ms: the waits as they were. */
   readonly elapsedMs: number
-  /** The device's wall clock when the screen was taken, or null on a stage with no device. */
+  /** The device's wall clock read just after the screen was taken (`shoot`), or null on a stage with no device. */
   readonly device: string | null
-  /** The page's own `Date.now()` and time zone at that moment. */
+  /** The page's own `Date.now()` and time zone, read just after the device's clock. */
   readonly page: { readonly now: string; readonly zone: string }
   /** Minutes the step moved the device's clock forward: a jump, never time that passed. */
   readonly jumpedMinutes?: number

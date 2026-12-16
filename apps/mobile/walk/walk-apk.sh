@@ -2,9 +2,10 @@
 # The APK's walks (WALK1, #3282): each app's scripted journey on the debug
 # APK, against the stand-in home answering that walk's story sample, written
 # by `motion walk` as snips and a walk.json (packages/video-motion/src/walk).
-# Run by apps/mobile/snips/capture-apk.sh inside the booted emulator, once
-# its snips are taken, on the screen it readied (demo-mode status bar, the
-# clock at FROZEN_AT, animations off).
+# Run inside the booted emulator on a screen ready-device.sh readied (the
+# clock at FROZEN_AT, animations off): by apps/mobile/snips/capture-apk.sh
+# once its snips are taken (demo-mode status bar), and by walk-probe.sh for
+# APK Walk Probe (the status bar's own clock).
 #
 #   bash apps/mobile/walk/walk-apk.sh <debug-apk> <walks-dir> <certs-dir> [<dark-walks-dir> <app theme>]
 #
@@ -84,7 +85,7 @@ walk() {
     # never asks in front of a picture.
     adb shell pm grant "$pkg" android.permission.RECORD_AUDIO || true
     # The device's clock back at FROZEN_AT (apps/www/src/lib/snips), as
-    # capture-apk.sh set it before the snips, so the walk's screens say the
+    # ready-device.sh set it before the snips, so the walk's screens say the
     # same day and time whatever the snips took. The page's own clock runs
     # on from there: a take needs time to pass.
     if ! adb shell date 110209302026.00 > /dev/null; then

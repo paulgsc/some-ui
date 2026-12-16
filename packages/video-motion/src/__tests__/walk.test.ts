@@ -28,6 +28,7 @@ import { stepProblems, storageScript } from "@video-motion/walk/run"
 import { rustRounds } from "@video-motion/walk/rust-rounds"
 import type { PlaceRead } from "@video-motion/walk/stage-apk"
 import {
+  apkDevice,
   lookCommand,
   placeWhenLaidOut,
   screenPlace,
@@ -264,6 +265,82 @@ describe("Clock's time-jump probe (C2425, C2426)", () => {
   it("sets the device's clock as toybox date takes it, in UTC", () => {
     expect(toyboxDate(Date.UTC(2026, 10, 2, 9, 30, 0))).toBe("110209302026.00")
     expect(toyboxDate(Date.UTC(2026, 10, 2, 11, 31, 7))).toBe("110211312026.07")
+  })
+})
+
+describe("the APK stage's device (C2426)", () => {
+  /** A device whose clock `date -u` sets, `drift` seconds off what was asked, and whose page goes hidden on Home if `homeTakes`. */
+  const fake = (
+    start: number,
+    drift = 0,
+    homeTakes = true
+  ): {
+    device: ReturnType<typeof apkDevice>
+    said: Array<string>
+    seen: Array<string>
+  } => {
+    const said: Array<string> = []
+    const seen: Array<string> = []
+    let clock = start
+    let hidden = false
+    const device = apkDevice("dev.paulgsc.someui", {
+      shell: (command) => {
+        said.push(command)
+        if (command === "date +%s") return Promise.resolve(`${String(clock)}\n`)
+        const set =
+          /^date -u (\d{2})(\d{2})(\d{2})(\d{2})(\d{4})\.(\d{2})$/.exec(command)
+        if (set) {
+          const [, mo, d, h, mi, y, sec] = set.map(Number)
+          clock = Date.UTC(y ?? 0, (mo ?? 1) - 1, d, h, mi, sec) / 1000 + drift
+        }
+        if (command === "input keyevent KEYCODE_HOME" && homeTakes)
+          hidden = true
+        if (command.startsWith("monkey ")) hidden = false
+        return Promise.resolve("")
+      },
+      waitSeen: (state) => {
+        seen.push(state)
+        return (state === "hidden") === hidden
+          ? Promise.resolve()
+          : Promise.reject(new Error(`never ${state}`))
+      },
+    })
+    return { device, said, seen }
+  }
+  const nine30 = Date.UTC(2026, 10, 2, 9, 30, 0) / 1000
+
+  it("jumps by reading the clock, setting it in UTC as toybox takes it, and reading it back", async () => {
+    const { device, said } = fake(nine30)
+    await device.jump(120)
+    expect(said).toEqual(["date +%s", "date -u 110211302026.00", "date +%s"])
+    expect(await device.wallClock()).toBe(Date.UTC(2026, 10, 2, 11, 30, 0))
+  })
+
+  it("refuses a jump the device's clock does not show, and a clock it can't read", async () => {
+    await expect(fake(nine30, 600).device.jump(120)).rejects.toThrow(
+      /not the 2026-11-02T11:30:00.000Z it was set to/
+    )
+    const unreadable = apkDevice("p", {
+      shell: () => Promise.resolve("date: not found"),
+      waitSeen: () => Promise.resolve(),
+    })
+    await expect(unreadable.jump(1)).rejects.toThrow(/clock read as/)
+  })
+
+  it("resumes by Home, the page hidden, then the launcher's intent, the page seen again", async () => {
+    const { device, said, seen } = fake(nine30)
+    await device.resume()
+    expect(said).toEqual([
+      "input keyevent KEYCODE_HOME",
+      "monkey -p dev.paulgsc.someui -c android.intent.category.LAUNCHER 1",
+    ])
+    expect(seen).toEqual(["hidden", "visible"])
+  })
+
+  it("fails a resume whose Home did not take, before bringing anything back", async () => {
+    const { device, said } = fake(nine30, 0, false)
+    await expect(device.resume()).rejects.toThrow("never hidden")
+    expect(said).toEqual(["input keyevent KEYCODE_HOME"])
   })
 })
 

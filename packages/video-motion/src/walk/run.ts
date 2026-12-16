@@ -25,6 +25,7 @@ import { join } from "node:path"
 import { assertNever } from "@some-ui/core-utils"
 import type { WalkFile } from "@some-ui/video-render"
 import type { Page } from "playwright-core"
+import { errors } from "playwright-core"
 
 import type { StepEvidence, WalkEvidence } from "./evidence"
 import {
@@ -74,7 +75,9 @@ type Action =
   /**
    * Move the device's wall clock forward by `minutes` (C2426), as a test's
    * jump: no time passes on the page's timers, only on its wall clock. The
-   * screen is taken right after, before any tick could follow it.
+   * screen is taken once the page settles and holds still (`settle`,
+   * `shoot`), which can take seconds, so a minute's tick may already have
+   * followed it: `evidence.json` says when it was taken.
    */
   | { readonly kind: "jump"; readonly minutes: number }
   /** Send the app to the background and bring it back, as a person leaving and coming back does. */
@@ -130,7 +133,7 @@ export type WalkViewport = {
 }
 
 /** A stage's device, where it has one (the APK's emulator): its own clock and its app's lifecycle. */
-type StageDevice = {
+export type StageDevice = {
   /** The device's wall clock, ms since the epoch. */
   readonly wallClock: () => Promise<number>
   /** Moves the wall clock forward by `minutes`; refused unless the device then says so. */
@@ -304,7 +307,11 @@ async function act(
           .waitFor({ state: "visible", timeout: OPTIONAL_MS })
           .then(
             () => true,
-            () => false
+            (e: unknown) => {
+              // Only a wait that ran out means absent; any other failure is the step's.
+              if (e instanceof errors.TimeoutError) return false
+              throw e
+            }
           )
         if (!shown) return ABSENT
       }

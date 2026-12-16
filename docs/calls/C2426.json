@@ -7,13 +7,16 @@
     "some-ui:packages/video-motion/src/walk/evidence.ts",
     "some-ui:packages/video-motion/src/walk/stage-apk.ts"
   ],
-  "chose": "A walk can move the device's wall clock forward (a jump action) and send the app to the background and back (a resume action), each a case of the runner's closed Action union that only a stage with a device, the APK's, can do; and a step can read page storage keys. A walk that jumps, resumes or reads leaves evidence.json beside its snips: for each step its real elapsed time, the device's and the page's clocks and the page's time zone, the jump it made, and the storage it read, written after every step so a failed walk keeps the steps before. The jump is adb's date as root, read back to confirm, never a test-only time provider: the page's timers run on the monotonic clock, so it tests the app's own minute tick and visibility handling. Walks without these leave exactly what they did.",
+  "chose": "A walk can move the device's wall clock forward (a jump action) and send the app to the background and back (a resume action), each a case of the runner's closed Action union that only a stage with a device, the APK's, can do; a tap can be optional (tapped only if the app shows its control within three seconds, as Clock's gap deck comes at its own moment, and marked absent in the evidence otherwise), and a step can read page storage keys. A walk that jumps, resumes or reads leaves evidence.json beside its snips: for each step its real elapsed time, the device's and the page's clocks and the page's time zone, the jump it made, and the storage it read, written after every step so a failed walk keeps the steps before. The jump is adb's date as root, read back to confirm, never a test-only time provider: the page's timers run on the monotonic clock, so it tests the app's own minute tick and visibility handling. Walks without these leave exactly what they did.",
   "options": [
     "Jump and resume as walk actions, evidence.json for walks that use them (chosen)",
     "Read storage and clocks only in the probe's own script, outside the runner",
     "Write evidence for every walk"
   ],
   "gray": "Whether the walk family grows test actions and an evidence record, or a probe stays outside it, is a shape choice no check settles.",
-  "undo": "Remove the jump and resume cases, Step.reads, Stage.device, evidence.ts and toyboxDate.",
-  "refs": ["#3282", "#3937"]
+  "undo": "Remove the jump and resume cases, the optional tap, Step.reads, Stage.device, apkDevice, evidence.ts and toyboxDate.",
+  "refs": [
+    "#3282",
+    "#3937"
+  ]
 }
