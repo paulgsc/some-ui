@@ -18,8 +18,10 @@ import {
   UNDO_MS,
 } from "@game-week/lib/machine"
 import { MODE_RULES } from "@game-week/lib/modes"
+import type { StoredBite } from "@game-week/lib/ports"
 import { INITIAL_PREFS } from "@game-week/lib/ports"
-import { NOTICES } from "@game-week/lib/words"
+import { BITES_WAITING_MS_MAX } from "@game-week/lib/room"
+import { atLimitLine, NOTICES } from "@game-week/lib/words"
 import { describe, expect, it } from "vitest"
 
 import { FEED, here, KICKOFF, run, T0, take } from "./fixture"
@@ -47,6 +49,69 @@ describe("a tap", () => {
     const next = step(here(), { type: "say", said: THIRD })
     expect(phaseOf(next.state)).toBe("opening")
     expect(next.effects).toContainEqual({ type: "openMic" })
+  })
+
+  it("GWR1 (#2264): starts no bite past the bites' limit of audio waiting for home, and lets none go", () => {
+    const bite = (
+      id: string,
+      durationMs: number,
+      homeSince?: number
+    ): StoredBite => ({
+      id,
+      gameId: "g1",
+      at: new Date(T0).toISOString(),
+      contentType: "audio/webm",
+      durationMs,
+      fields: { how: "offered" },
+      holdUntil: T0,
+      ...(homeSince === undefined ? {} : { homeSince }),
+    })
+    const stored = (bites: ReadonlyArray<StoredBite>): GameWeekState =>
+      step(here(), { type: "stored", bites }).state
+    // A minute under the limit, and a bite home holds that doesn't count.
+    const under = stored([
+      bite("a", BITES_WAITING_MS_MAX - 60_000),
+      bite("b", 10 * 60_000, T0),
+    ])
+    expect(phaseOf(step(under, { type: "say", said: THIRD }).state)).toBe(
+      "opening"
+    )
+    const full = stored([
+      bite("a", BITES_WAITING_MS_MAX - 60_000),
+      bite("c", 60_000),
+    ])
+    const refused = step(full, { type: "say", said: THIRD })
+    expect(phaseOf(refused.state)).toBe("idle")
+    expect(refused.effects).toEqual([])
+    expect(refused.state.notice).toBe(atLimitLine(BITES_WAITING_MS_MAX))
+    // Every bite kept stays kept.
+    expect(refused.state.shelf).toBe(full.shelf)
+    // Past it, the same.
+    const past = stored([bite("a", BITES_WAITING_MS_MAX), bite("c", 60_000)])
+    expect(phaseOf(step(past, { type: "say", said: THIRD }).state)).toBe("idle")
+    // Once home holds one, the notice goes, and a bite starts again.
+    const freed = step(refused.state, {
+      type: "stored",
+      bites: [bite("a", BITES_WAITING_MS_MAX - 60_000, T0), bite("c", 60_000)],
+    }).state
+    expect(freed.notice).toBe("")
+    expect(phaseOf(step(freed, { type: "say", said: THIRD }).state)).toBe(
+      "opening"
+    )
+    // A bite that waits for home no more doesn't count.
+    const doneNow = step(refused.state, {
+      type: "doneWaiting",
+      ids: new Set(["c"]),
+    }).state
+    expect(doneNow.notice).toBe("")
+    expect(phaseOf(step(doneNow, { type: "say", said: THIRD }).state)).toBe(
+      "opening"
+    )
+    // The limit is the state's, not the constant's, and its words follow it.
+    const owners = { ...stored([bite("a", 60_000)]), waitingMaxMs: 60_000 }
+    expect(step(owners, { type: "say", said: THIRD }).state.notice).toBe(
+      atLimitLine(60_000)
+    )
   })
 
   it("lets a bite go when tapped again while the microphone opens", () => {

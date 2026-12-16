@@ -398,6 +398,22 @@ export type AsidePort = {
 }
 
 /**
+ * The notes that wait for home no more, though their store may keep them
+ * (the game bites' outbox and limit, GWR1): home holds them, or refused them
+ * and nobody asked to try again. One tried again waits again.
+ */
+export function doneWaiting(
+  state: Pick<VoiceHomeState, "held" | "refused">
+): ReadonlySet<string> {
+  return new Set([
+    ...state.held,
+    ...state.refused
+      .filter((refusal) => refusal.retrying !== true)
+      .map(({ id }) => id),
+  ])
+}
+
+/**
  * Whether Try again could change a refusal (GWB23): any but one longer
  * than home keeps, which would be refused again.
  */

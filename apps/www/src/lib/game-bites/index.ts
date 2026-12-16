@@ -26,8 +26,10 @@ let bites: GameBites | null = null
 export function phoneGameBites(): GameBites {
   bites ??= createGameBites({
     storage: browserLocalStorage,
-    // No cap of the bites' own: every bite stays until home holds it,
-    // and only the phone's room refuses one (GW3).
+    // No byte cap on the shelf: a keep it refused would hold the bite in
+    // memory only. The bites' own limit refuses a new bite before it is
+    // said (`@some-ui/game-week`'s GWR1, #2264); every bite kept stays until
+    // home holds it (GW3).
     shelf: blobShelf({
       dbName: "some-ui.game-bites",
       maxBytes: Number.POSITIVE_INFINITY,
@@ -39,8 +41,14 @@ export function phoneGameBites(): GameBites {
   return bites
 }
 
-/** The recorder's ports this phone provides; home's feed and the choices are the page's. */
-export function phoneBitePorts(): Omit<GameWeekPorts, "feed" | "prefs"> {
+/**
+ * The recorder's ports this phone provides; home's feed, the choices and
+ * which bites wait for home no more (the home link's `gameDoneWaiting`) are the page's.
+ */
+export function phoneBitePorts(): Omit<
+  GameWeekPorts,
+  "feed" | "prefs" | "doneWaiting"
+> {
   return {
     startRecording: micRecorder({ bitsPerSecond: SOUNDBITE_BITS_PER_SECOND }),
     store: phoneGameBites(),

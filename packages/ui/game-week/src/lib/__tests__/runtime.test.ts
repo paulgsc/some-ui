@@ -2,8 +2,13 @@ import type { KeptBite } from "@game-week/lib/bite"
 import type { FeedChoice } from "@game-week/lib/feed"
 import { fixtureFeed } from "@game-week/lib/fixture-feed"
 import { ASK_HOLD_MS, phaseOf } from "@game-week/lib/machine"
-import type { BiteStore } from "@game-week/lib/ports"
-import { INITIAL_PREFS, parsePrefs, storedPrefs } from "@game-week/lib/ports"
+import type { BiteStore, DoneWaitingPort } from "@game-week/lib/ports"
+import {
+  INITIAL_PREFS,
+  NONE_DONE_WAITING,
+  parsePrefs,
+  storedPrefs,
+} from "@game-week/lib/ports"
 import type { GameWeekPorts } from "@game-week/lib/runtime"
 import { createGameWeek } from "@game-week/lib/runtime"
 import { NOTICES } from "@game-week/lib/words"
@@ -103,6 +108,7 @@ function ports(
     owner: microphoneOwner(),
     player: simulatedPlayer(),
     store,
+    doneWaiting: NONE_DONE_WAITING,
     feed: fixtureFeed(() => T0),
     prefs: storedPrefs(null),
     now: () => page.now,
@@ -120,6 +126,29 @@ afterEach(() => {
 })
 
 describe("createGameWeek", () => {
+  it("GWR1: hears which bites wait for home no more while attached, and not after", () => {
+    const listeners = new Set<() => void>()
+    let ids: ReadonlySet<string> = new Set(["a"])
+    const doneWaiting: DoneWaitingPort = {
+      getSnapshot: () => ids,
+      subscribe: (listener) => {
+        listeners.add(listener)
+        return (): void => {
+          listeners.delete(listener)
+        }
+      },
+    }
+    const runtime = createGameWeek({ ...ports(memoryStore()), doneWaiting })
+    expect(runtime.getSnapshot().doneWaiting.size).toBe(0)
+    const detach = runtime.attach()
+    expect(runtime.getSnapshot().doneWaiting).toBe(ids)
+    ids = new Set(["a", "b"])
+    for (const listener of listeners) listener()
+    expect(runtime.getSnapshot().doneWaiting).toBe(ids)
+    detach()
+    expect(listeners.size).toBe(0)
+  })
+
   it("tells home what it is on, once per change, only while the page is attached", () => {
     const chosen: Array<FeedChoice> = []
     const feed = fixtureFeed(() => T0)

@@ -77,11 +77,13 @@ import type {
 import type { ModeId } from "./modes"
 import { BITE_LIMITS, MODE_RULES, pregameFrom } from "./modes"
 import type { Prefs, StoredBite } from "./ports"
+import { NO_BITES } from "./ports"
 import type { Quiet } from "./quiet"
 import { hear, NOT_HEARD, quietEnough } from "./quiet"
 import type { RankedEntry } from "./ranked"
 import { nextUnit, otherSide, rankedList, unitOf } from "./ranked"
-import { keptLine, NOTICES } from "./words"
+import { BITES_WAITING_MS_MAX, waitingFull } from "./room"
+import { atLimitLine, keptLine, NOTICES } from "./words"
 
 /** Whether `notice` says a bite isn't kept yet, which news of it being kept replaces. */
 const notYetKept = (notice: string | null): boolean =>
@@ -189,6 +191,10 @@ export type GameWeekState = {
    * couldn't throw them away.
    */
   readonly undoing: ReadonlyArray<string>
+  /** The bites that wait for home no more, as the port last said (GWR1). */
+  readonly doneWaiting: ReadonlySet<string>
+  /** How long the bites waiting for home may run before no new one starts (GWR1). */
+  readonly waitingMaxMs: number
   /**
    * Bites handed to the store and not yet kept, each with the hold the
    * store has for it (an answer given meanwhile moves it): Undo's end.
@@ -268,6 +274,8 @@ type GameWeekSignal =
     }
   /** What the store keeps now, after a change. */
   | { readonly type: "stored"; readonly bites: ReadonlyArray<StoredBite> }
+  /** The bites that wait for home no more, after a change (GWR1). */
+  | { readonly type: "doneWaiting"; readonly ids: ReadonlySet<string> }
   | Extract<TakePatternEvent, { type: "loaded" | "played" }>
 
 export type GameWeekEvent = GameWeekIntent | GameWeekSignal
@@ -311,6 +319,8 @@ export function initialState(
     lastTaken: null,
     shelf: [],
     undoing: [],
+    doneWaiting: NO_BITES,
+    waitingMaxMs: BITES_WAITING_MS_MAX,
     keeping: [],
     undo: null,
     blocked: null,
@@ -619,6 +629,14 @@ function start(state: GameWeekState, told: Said): Step {
   }
 }
 
+/** The limit's notice put away once there is room again (GWR1). */
+function roomBack(state: GameWeekState): GameWeekState {
+  return state.notice === atLimitLine(state.waitingMaxMs) &&
+    !waitingFull(state.shelf, state.doneWaiting, state.waitingMaxMs)
+    ? { ...state, notice: "" }
+    : state
+}
+
 /** Stops a bite recording and keeps it; nothing for one still opening. */
 function finish(state: GameWeekState): Step {
   if (takeOf(state).kind !== "recording") return stay(state)
@@ -729,6 +747,9 @@ export function step(state: GameWeekState, event: GameWeekEvent): Step {
     case "say": {
       if (activity.kind !== "idle" || takeOf(state).kind !== "idle")
         return stay(state)
+      // GWR1
+      if (waitingFull(state.shelf, state.doneWaiting, state.waitingMaxMs))
+        return stay({ ...state, notice: atLimitLine(state.waitingMaxMs) })
       return start(state, event.said)
     }
 
@@ -973,11 +994,17 @@ export function step(state: GameWeekState, event: GameWeekEvent): Step {
     case "stored": {
       // A bite the store no longer keeps needs hiding no longer.
       const kept = new Set(event.bites.map(({ id }) => id))
-      return stay({
-        ...state,
-        shelf: event.bites,
-        undoing: state.undoing.filter((id) => kept.has(id)),
-      })
+      return stay(
+        roomBack({
+          ...state,
+          shelf: event.bites,
+          undoing: state.undoing.filter((id) => kept.has(id)),
+        })
+      )
+    }
+
+    case "doneWaiting": {
+      return stay(roomBack({ ...state, doneWaiting: event.ids }))
     }
 
     case "undoFailed": {
