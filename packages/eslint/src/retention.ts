@@ -143,6 +143,16 @@ export const ARTIFACT_FAMILIES: ReadonlyArray<ArtifactFamily> = [
     keep: 0,
     ttlDays: 1,
   },
+  // apk-walk-probe.yml (C2425): a probe walk's snips and evidence.json, read
+  // by a person right after the run; nothing Pages or home reads, nothing
+  // kept across runs.
+  {
+    kind: "artifact",
+    name: "apk-walk-probe-${{ github.run_id }}",
+    workflows: ["APK Walk Probe"],
+    keep: 0,
+    ttlDays: 1,
+  },
   // The bundle home picks up after the run (SNIPS2): the newest is kept for
   // its day, an older one superseded once a newer capture succeeds. A missed
   // one is a re-run away, the capture being deterministic.

@@ -1,0 +1,24 @@
+{
+  "id": "C2425",
+  "made": "2026-12-16",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/video-motion/src/walk/clock-jump.ts",
+    "some-ui:apps/www/tests/walk/clock-morning.ts",
+    "some-ui:apps/www/tests/walk/clock-projects.json",
+    "some-ui:apps/mobile/walk/walk-apk.sh",
+    "some-ui:apps/mobile/walk/walk-probe.sh",
+    "some-ui:apps/mobile/walk/ready-device.sh",
+    "some-ui:.github/workflows/apk-walk-probe.yml"
+  ],
+  "chose": "The owner's one-jump test is a probe walk in the walk family (clock-jump), run only by a new dispatch-only workflow, APK Walk Probe, whose one artifact is its own one-day family that nothing publishes. Snips Capture is not run for it, since Pages and home read its walks. walk-apk.sh walks a table, the captured walks by default and named ones under APK_WALKS, and the device readying moved out of capture-apk.sh into ready-device.sh, which both use; the probe shows the status bar's real clock. Its sample is Clock's walk morning with My projects said 10:00-11:00 on every habit day, so My projects, which is an actual activity in the seed, has a usual hour and Now an expected end to run past; Clock's own logic, in a test, holds that at 9:30 it still guesses a Getting up step and that two hours on the report is stale with Clock guessing something else. The walk starts My projects at 9:30 through the real taps, jumps the device clock two hours, photographs at once, after a minute untouched, and after a return from the background, then Timesheet. For 'I was still doing that until now' it tries what the app offers: Edit on Last reported (start only, cancelled), then changing Clock's guess back to My projects and opening Other time to see the preview before saving from now. What the app does there, a second entry included, is the finding.",
+  "options": [
+    "A probe walk in the walk family, its own dispatch-only workflow and artifact family (chosen)",
+    "Add the probe to Snips Capture's walks",
+    "A one-off adb script outside the walk family",
+    "A test-only time provider in the app instead of moving the device clock"
+  ],
+  "gray": "How the probe enters the harness, which sample it runs on, and which of the app's controls stand for 'I was still doing that' are choices no check or earlier call settles, and the owner will read the result.",
+  "undo": "Delete apk-walk-probe.yml and its retention family, walk-probe.sh, clock-jump.ts and its cli entry, clock-projects.json and clockProjectsMorning; walk-apk.sh's table can stay or go back to its list.",
+  "refs": ["#3282", "#3937"]
+}

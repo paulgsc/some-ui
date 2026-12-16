@@ -12,6 +12,12 @@
  * Grafana (`./stage-grafana`). A new stage is a new case of `StageSpec`
  * and of `openStage`'s switch, never a second runner. What a step does is a
  * closed union too (`Action`), each case handled once here.
+ *
+ * A probe walk (C2426) also moves the device's clock (`jump`), sends the
+ * app to the background and back (`resume`) and reads page storage after a
+ * step (`Step.reads`); it then leaves `evidence.json` beside its snips
+ * (`./evidence`). Only a stage with a device (`Stage.device`, the APK's)
+ * can jump or resume.
  */
 
 import { mkdir, writeFile } from "node:fs/promises"
@@ -19,7 +25,16 @@ import { join } from "node:path"
 import { assertNever } from "@some-ui/core-utils"
 import type { WalkFile } from "@some-ui/video-render"
 import type { Page } from "playwright-core"
+import { errors } from "playwright-core"
 
+import type { StepEvidence, WalkEvidence } from "./evidence"
+import {
+  PAGE_CLOCK,
+  PageClockSchema,
+  readsScript,
+  ReadsSchema,
+  wantsEvidence,
+} from "./evidence"
 import type { Microphone } from "./microphone"
 import { microphoneScript } from "./microphone"
 import type { ApkStageSpec } from "./stage-apk"
@@ -34,7 +49,17 @@ type Action =
   /** The first step: the screen the walk opens on. */
   | { readonly kind: "open" }
   /** Tap a control, a Playwright selector; `reopen` loads the page again after, as reopening a popup does. */
-  | { readonly kind: "tap"; readonly target: string; readonly reopen?: true }
+  | {
+      readonly kind: "tap"
+      readonly target: string
+      readonly reopen?: true
+      /**
+       * A control the app shows at its own moment (a sheet that comes when it
+       * is due): tapped if it is on screen within `OPTIONAL_MS`, else nothing
+       * is tapped, and a probe's `evidence.json` says it was absent.
+       */
+      readonly optional?: true
+    }
   /** Type into a field, which is tapped first, as a person would. */
   | { readonly kind: "type"; readonly target: string; readonly text: string }
   | { readonly kind: "fill"; readonly target: string; readonly text: string }
@@ -47,6 +72,16 @@ type Action =
    * (a list's last part on a phone), as a person's swipe would; no tap is shown.
    */
   | { readonly kind: "scroll"; readonly target: string }
+  /**
+   * Move the device's wall clock forward by `minutes` (C2426), as a test's
+   * jump: no time passes on the page's timers, only on its wall clock. The
+   * screen is taken once the page settles and holds still (`settle`,
+   * `shoot`), which can take seconds, so a minute's tick may already have
+   * followed it: `evidence.json` says when it was taken.
+   */
+  | { readonly kind: "jump"; readonly minutes: number }
+  /** Send the app to the background and bring it back, as a person leaving and coming back does. */
+  | { readonly kind: "resume" }
 
 /** One step: its action, then the screen it leaves, held `holdMs` on the walk's timeline. */
 export type Step = {
@@ -57,6 +92,8 @@ export type Step = {
   /** The screen moves by nature (a take recording, a level ring): take it as it is, without waiting for it to hold still. */
   readonly moving?: true
   readonly holdMs: number
+  /** Page storage keys read once the screen is taken, into `evidence.json` (C2426). */
+  readonly reads?: ReadonlyArray<string>
 }
 
 /** Where the walk is played: a closed union, one case per stage. */
@@ -95,6 +132,16 @@ export type WalkViewport = {
   readonly scale: number
 }
 
+/** A stage's device, where it has one (the APK's emulator): its own clock and its app's lifecycle. */
+export type StageDevice = {
+  /** The device's wall clock, ms since the epoch. */
+  readonly wallClock: () => Promise<number>
+  /** Moves the wall clock forward by `minutes`; refused unless the device then says so. */
+  readonly jump: (minutes: number) => Promise<void>
+  /** Sends the app to the background and brings it back, once its page says it is seen again. */
+  readonly resume: () => Promise<void>
+}
+
 /**
  * A stage, open: the page the steps drive, and how its screen is taken.
  * Opened by `openStage`, closed by the runner.
@@ -118,6 +165,8 @@ export type Stage = {
   /** Why the screen is not the app's, if it is not (a script error, a request refused). */
   readonly problems: () => ReadonlyArray<string>
   readonly record?: (path: string) => Promise<() => Promise<void>>
+  /** The device the stage drives, if it has one: only then can a walk jump or resume. */
+  readonly device?: StageDevice
   readonly close: () => Promise<void>
 }
 
@@ -127,6 +176,12 @@ export type { WalkFile } from "@some-ui/video-render"
 
 /** How long before a step's screen its tap lands, so the ring is seen first. */
 const TAP_LEAD_MS = 400
+
+/** How long an optional tap waits for its control to come. */
+const OPTIONAL_MS = 3_000
+
+/** A step's action left nothing to tap: an optional control the app did not show. */
+const ABSENT = "absent"
 
 /** How long a step may wait for what it is waiting for. */
 const UNTIL_MS = 20_000
@@ -168,6 +223,15 @@ export function stepProblems(
     }
     if (step.action.kind === "visit" && !onStage(step.action.path)) {
       problems.push(`${step.label}: it visits a path of the stage, from /`)
+    }
+    if (
+      step.action.kind === "jump" &&
+      !(Number.isInteger(step.action.minutes) && step.action.minutes > 0)
+    ) {
+      problems.push(`${step.label}: it jumps a whole number of minutes ahead`)
+    }
+    if (step.reads?.some((key) => key.trim() === "") === true) {
+      problems.push(`${step.label}: it reads a key with no name`)
     }
   })
   return problems
@@ -216,18 +280,41 @@ async function centreOf(
   return { x: Math.round(at.x), y: Math.round(at.y) }
 }
 
+/** The stage's device, or a refusal naming the step that needed one. */
+function deviceOf(stage: Stage, label: string): StageDevice {
+  if (stage.device === undefined) {
+    throw new Error(`${label}: this stage has no device to move or resume`)
+  }
+  return stage.device
+}
+
 /** Does `action` on the stage's page; the tap it shows, if any. */
 async function act(
   stage: Stage,
   label: string,
   action: Action
-): Promise<{ x: number; y: number } | null> {
+): Promise<{ x: number; y: number } | typeof ABSENT | null> {
   const { page } = stage
   switch (action.kind) {
     case "open": {
       return null
     }
     case "tap": {
+      if (action.optional) {
+        const shown = await page
+          .locator(action.target)
+          .first()
+          .waitFor({ state: "visible", timeout: OPTIONAL_MS })
+          .then(
+            () => true,
+            (e: unknown) => {
+              // Only a wait that ran out means absent; any other failure is the step's.
+              if (e instanceof errors.TimeoutError) return false
+              throw e
+            }
+          )
+        if (!shown) return ABSENT
+      }
       const at = await centreOf(stage, label, action.target)
       await page.locator(action.target).first().click()
       if (action.reopen) await page.reload()
@@ -269,6 +356,14 @@ async function act(
       await page.goto(to.toString())
       return null
     }
+    case "jump": {
+      await deviceOf(stage, label).jump(action.minutes)
+      return null
+    }
+    case "resume": {
+      await deviceOf(stage, label).resume()
+      return null
+    }
     default: {
       return assertNever(action)
     }
@@ -291,6 +386,63 @@ async function leftAt(stage: Stage, out: string, label: string): Promise<void> {
     // Ignored: what was on screen is extra; the step's own error, which the
     // walk throws next, is the failure.
   }
+}
+
+/** What `step` left, read once its screen `file` was taken, `elapsedMs` into the walk. */
+async function evidenceOf(
+  stage: Stage,
+  step: Step,
+  file: string,
+  elapsedMs: number,
+  absent: boolean
+): Promise<StepEvidence> {
+  const device =
+    stage.device === undefined
+      ? null
+      : new Date(await stage.device.wallClock()).toISOString()
+  const page = PageClockSchema.parse(await stage.page.evaluate(PAGE_CLOCK))
+  const reads = step.reads ?? []
+  return {
+    step: step.label,
+    snip: file,
+    elapsedMs: Math.round(elapsedMs),
+    device,
+    page,
+    ...(step.action.kind === "jump"
+      ? { jumpedMinutes: step.action.minutes }
+      : {}),
+    ...(step.action.kind === "resume" ? { resumed: true as const } : {}),
+    ...(absent ? { absent: true as const } : {}),
+    ...(reads.length === 0
+      ? {}
+      : {
+          storage: ReadsSchema.parse(
+            await stage.page.evaluate(readsScript(reads))
+          ),
+        }),
+  }
+}
+
+/**
+ * `evidence.json`, written after every step, so a walk that fails part way
+ * still leaves the record of each step before it.
+ */
+async function writeEvidence(
+  out: string,
+  app: string,
+  version: string,
+  steps: ReadonlyArray<StepEvidence>
+): Promise<void> {
+  const made: WalkEvidence = {
+    schema: "some-ui.walk-evidence/1",
+    app,
+    version,
+    steps,
+  }
+  await writeFile(
+    join(out, "evidence.json"),
+    `${JSON.stringify(made, null, 1)}\n`
+  )
 }
 
 /** How a walk's stage shows a theme (theme-palette.ts, `walkLook`). */
@@ -355,11 +507,16 @@ export async function runWalk(
       []
     const snips: Array<WalkFile["snips"][number]> = []
     const taps: Array<WalkFile["taps"][number]> = []
+    const evidence: Array<StepEvidence> = []
+    const keepEvidence = wantsEvidence(walk.steps)
+    const walkStarted = performance.now()
     let atMs = 0
     for (const [i, step] of walk.steps.entries()) {
       const startMs = performance.now() - recordingStarted
       try {
-        const tapped = await act(stage, step.label, step.action)
+        const acted = await act(stage, step.label, step.action)
+        const absent = acted === ABSENT
+        const tapped = absent ? null : acted
         if (tapped) {
           taps.push({ label: step.label, atMs: atMs - TAP_LEAD_MS, ...tapped })
         }
@@ -379,6 +536,18 @@ export async function runWalk(
         const file = `snips/${String(i + 1).padStart(2, "0")}.png`
         await stage.shoot(join(out, file), step.moving === true)
         snips.push({ file, label: step.label, atMs })
+        if (keepEvidence) {
+          evidence.push(
+            await evidenceOf(
+              stage,
+              step,
+              file,
+              performance.now() - walkStarted,
+              absent
+            )
+          )
+          await writeEvidence(out, walk.app, stage.version, evidence)
+        }
         if (stopRecording !== undefined)
           recorded.push({
             label: step.label,

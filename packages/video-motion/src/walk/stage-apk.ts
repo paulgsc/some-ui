@@ -17,7 +17,7 @@ import { join } from "node:path"
 import { _android as android } from "playwright-core"
 
 import { heldStill } from "./held-still"
-import type { Stage, WalkViewport } from "./run"
+import type { Stage, StageDevice, WalkViewport } from "./run"
 import { settlePage } from "./stage-sandbox"
 
 /** Where Capacitor serves the app (`apps/mobile/capacitor.config.ts`). */
@@ -275,6 +275,110 @@ export function versionOf(dumpsys: string): string {
   return name
 }
 
+/**
+ * `ms` (since the epoch) as toybox `date -u` sets it: `MMDDhhmmCCYY.ss` in
+ * UTC, as walk-apk.sh sets FROZEN_AT.
+ */
+export function toyboxDate(ms: number): string {
+  const d = new Date(ms)
+  const two = (n: number): string => String(n).padStart(2, "0")
+  return `${two(d.getUTCMonth() + 1)}${two(d.getUTCDate())}${two(d.getUTCHours())}${two(d.getUTCMinutes())}${String(d.getUTCFullYear())}.${two(d.getUTCSeconds())}`
+}
+
+/** How far the device's clock may sit from where a jump set it, read straight after: the call's own time. */
+const JUMP_SLACK_MS = 5_000
+
+/** How long a page may take to say it is seen again, once its app is brought back. */
+const RESUME_MS = 15_000
+
+/** What the device's control needs: a shell on the device, a wait for the page to be seen again, and a pause. */
+export type DevicePorts = {
+  /** Runs `command` on the device; what it printed. */
+  readonly shell: (command: string) => Promise<string>
+  /**
+   * Waits until the page says it is seen (`document.visibilityState`);
+   * refused past `ms`. Only for coming back: a page going away runs no
+   * frames to answer with, so leaving is read on the device.
+   */
+  readonly waitVisible: (ms: number) => Promise<void>
+  readonly sleep: (ms: number) => Promise<void>
+}
+
+/** How often `resume` asks the device which activity is resumed. */
+const LEFT_EVERY_MS = 250
+
+/** The device's question: which activity is resumed now. */
+export const RESUMED_COMMAND =
+  "dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity'"
+
+/**
+ * Whether `pkg` is the resumed activity in `dump` (`RESUMED_COMMAND`'s
+ * lines): `mResumedActivity` on older images, `topResumedActivity` on newer,
+ * each naming the component as `<pkg>/<activity>`.
+ */
+export function resumedIs(dump: string, pkg: string): boolean {
+  return dump
+    .split("\n")
+    .some(
+      (line) =>
+        /\b(mResumedActivity|topResumedActivity)\b/.test(line) &&
+        line.includes(` ${pkg}/`)
+    )
+}
+
+/**
+ * The APK stage's device (C2426), over `ports`. As root (trust-ca.sh left
+ * adbd so, as walk-apk.sh's own setting of the clock needs), `jump` moves
+ * the kernel's wall clock and reads it back: the page's timers run on the
+ * monotonic clock and never see it, only its wall clock. `resume` presses
+ * Home, waits until the device no longer has the app resumed, so a Home
+ * that did not take fails, then sends the launcher's own intent, which
+ * brings the task that was left back to the front rather than starting
+ * anew, and waits for the page to be seen again.
+ */
+export function apkDevice(pkg: string, ports: DevicePorts): StageDevice {
+  const wallClock = async (): Promise<number> => {
+    const said = (await ports.shell("date +%s")).trim()
+    if (!/^\d+$/.test(said)) {
+      throw new Error(`the device's clock read as "${said}"`)
+    }
+    return Number(said) * 1000
+  }
+  return {
+    wallClock,
+    jump: async (minutes): Promise<void> => {
+      const to = (await wallClock()) + minutes * 60_000
+      await ports.shell(`date -u ${toyboxDate(to)}`)
+      const read = await wallClock()
+      if (!(Math.abs(read - to) <= JUMP_SLACK_MS)) {
+        throw new Error(
+          `the device's clock reads ${new Date(read).toISOString()}, not the ${new Date(to).toISOString()} it was set to`
+        )
+      }
+    },
+    resume: async (): Promise<void> => {
+      await ports.shell("input keyevent KEYCODE_HOME")
+      let left = false
+      for (let waited = 0; waited <= RESUME_MS; waited += LEFT_EVERY_MS) {
+        if (!resumedIs(await ports.shell(RESUMED_COMMAND), pkg)) {
+          left = true
+          break
+        }
+        await ports.sleep(LEFT_EVERY_MS)
+      }
+      if (!left) {
+        throw new Error(
+          `the app was still the resumed activity ${String(RESUME_MS / 1000)} s after Home`
+        )
+      }
+      await ports.shell(
+        `monkey -p ${pkg} -c android.intent.category.LAUNCHER 1`
+      )
+      await ports.waitVisible(RESUME_MS)
+    },
+  }
+}
+
 /** The PNG's size, read from its header. */
 function pngSize(png: Buffer): { width: number; height: number } {
   return { width: png.readUInt32BE(16), height: png.readUInt32BE(20) }
@@ -382,6 +486,18 @@ export async function openApkStage(
         }
       },
       problems: (): ReadonlyArray<string> => errors,
+      device: apkDevice(spec.pkg, {
+        shell: async (command) =>
+          (await device.shell(command)).toString("utf8"),
+        waitVisible: async (ms) => {
+          await page.waitForFunction(
+            "document.visibilityState === 'visible'",
+            undefined,
+            { timeout: ms }
+          )
+        },
+        sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+      }),
       close: () => device.close(),
     }
   } catch (e) {

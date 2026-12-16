@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs"
 import { DASHBOARD_WALKS } from "@some-ui/video-render"
 import { clock } from "@video-motion/walk/clock"
+import { clockJump } from "@video-motion/walk/clock-jump"
+import { wantsEvidence } from "@video-motion/walk/evidence"
 import * as dashboards from "@video-motion/walk/home-dashboards"
 import {
   homeCall,
@@ -26,9 +28,13 @@ import { stepProblems, storageScript } from "@video-motion/walk/run"
 import { rustRounds } from "@video-motion/walk/rust-rounds"
 import type { PlaceRead } from "@video-motion/walk/stage-apk"
 import {
+  apkDevice,
   lookCommand,
   placeWhenLaidOut,
+  RESUMED_COMMAND,
+  resumedIs,
   screenPlace,
+  toyboxDate,
   versionOf,
   webviewBounds,
   WebViewNotLaidOut,
@@ -187,6 +193,198 @@ describe("Clock's walk (#3937)", () => {
       kept: "the page's own",
       fresh: "seed",
     })
+  })
+})
+
+describe("Clock's time-jump probe (C2425, C2426)", () => {
+  const jumpSample: unknown = JSON.parse(
+    repoFile("apps/www/tests/walk/clock-projects.json")
+  )
+  const walk = clockJump.walk(clockJump.sample.parse(jumpSample))
+
+  it("seeds its sample, jumps once past My projects' hour, comes back, and tries the repair", () => {
+    expect(stepProblems(walk.steps)).toEqual([])
+    const kinds = walk.steps.map((s) => s.action.kind)
+    expect(kinds.filter((k) => k === "jump")).toHaveLength(1)
+    expect(kinds.indexOf("jump")).toBeLessThan(kinds.indexOf("dwell"))
+    expect(kinds.indexOf("dwell")).toBeLessThan(kinds.indexOf("resume"))
+    // Over an hour, the usual length the sample gives My projects.
+    const jump = walk.steps.find((s) => s.action.kind === "jump")
+    expect(jump?.action).toEqual({ kind: "jump", minutes: 120 })
+    // The record read before the jump and after the repair.
+    const reads = walk.steps.filter((s) => (s.reads?.length ?? 0) > 0)
+    expect(reads.at(0)?.label).toBe("Clock's guess at 9:30")
+    expect(reads.at(-1)?.label).toBe("Timesheet after the repair")
+    expect(wantsEvidence(walk.steps)).toBe(true)
+    // Clock's gap deck, due once the jump passes its moment, is put off
+    // before the Timesheet tap it would cover, and only if it came.
+    const labels = walk.steps.map((s) => s.label)
+    const deck = walk.steps.find(
+      (s) => s.action.kind === "tap" && s.action.optional === true
+    )
+    expect(deck?.label).toBe("The gap deck, put off if it came")
+    expect(labels.indexOf("The gap deck, put off if it came")).toBe(
+      labels.indexOf("Timesheet after the jump") - 1
+    )
+  })
+
+  it("looks only for words Clock's screens say", () => {
+    const literals = literalsOf([
+      "apps/www/src/lib/clock/words.ts",
+      "apps/www/src/lib/clock/mode-seed.ts",
+    ])
+    for (const text of selectorTexts(walk))
+      expect(literals, text).toContain(text)
+  })
+
+  it("leaves the walks Snips Capture publishes as they were: no evidence asked of them", () => {
+    const morning = clock.walk(
+      clock.sample.parse(
+        JSON.parse(repoFile("apps/www/tests/walk/clock-morning.json"))
+      )
+    )
+    expect(wantsEvidence(morning.steps)).toBe(false)
+    expect(wantsEvidence(jobs.walk(sample).steps)).toBe(false)
+  })
+
+  it("refuses a jump of no time, or of part of a minute, and a read of no key", () => {
+    const jump = (minutes: number): Step => ({
+      label: "Jumps",
+      action: { kind: "jump", minutes },
+      holdMs: 1000,
+    })
+    expect(stepProblems([open, jump(0)])).toEqual([
+      "Jumps: it jumps a whole number of minutes ahead",
+    ])
+    expect(stepProblems([open, jump(1.5)])).toEqual([
+      "Jumps: it jumps a whole number of minutes ahead",
+    ])
+    expect(stepProblems([{ ...open, reads: [" "] }])).toEqual([
+      "Opens: it reads a key with no name",
+    ])
+  })
+
+  it("sets the device's clock as toybox date takes it, in UTC", () => {
+    expect(toyboxDate(Date.UTC(2026, 10, 2, 9, 30, 0))).toBe("110209302026.00")
+    expect(toyboxDate(Date.UTC(2026, 10, 2, 11, 31, 7))).toBe("110211312026.07")
+  })
+})
+
+describe("the APK stage's device (C2426)", () => {
+  const PKG = "dev.paulgsc.someui"
+  /** What the device says is resumed: the app, or the launcher once Home took. */
+  const resumedLine = (pkg: string): string =>
+    `  topResumedActivity=ActivityRecord{1a2b u0 ${pkg}/.MainActivity t12}\n  mResumedActivity: ActivityRecord{1a2b u0 ${pkg}/.MainActivity t12}\n`
+  /**
+   * A device whose clock `date -u` sets, `drift` seconds off what was asked,
+   * and whose launcher is resumed `leavesAfter` asks after Home (never, at
+   * Infinity); the page is seen again only once the app is brought back.
+   */
+  const fake = (
+    start: number,
+    drift = 0,
+    leavesAfter = 2
+  ): {
+    device: ReturnType<typeof apkDevice>
+    said: Array<string>
+    waits: Array<string>
+  } => {
+    const said: Array<string> = []
+    const waits: Array<string> = []
+    let clock = start
+    let homeAt: number | null = null
+    let front = true
+    const device = apkDevice(PKG, {
+      shell: (command) => {
+        said.push(command)
+        if (command === "date +%s") return Promise.resolve(`${String(clock)}\n`)
+        const set =
+          /^date -u (\d{2})(\d{2})(\d{2})(\d{2})(\d{4})\.(\d{2})$/.exec(command)
+        if (set) {
+          const [, mo, d, h, mi, y, sec] = set.map(Number)
+          clock = Date.UTC(y ?? 0, (mo ?? 1) - 1, d, h, mi, sec) / 1000 + drift
+        }
+        if (command === "input keyevent KEYCODE_HOME") homeAt = said.length
+        if (command === RESUMED_COMMAND) {
+          const asks = said.filter((c) => c === RESUMED_COMMAND).length
+          if (homeAt !== null && asks >= leavesAfter) front = false
+          return Promise.resolve(
+            resumedLine(front ? PKG : "com.android.launcher3")
+          )
+        }
+        if (command.startsWith("monkey ")) front = true
+        return Promise.resolve("")
+      },
+      waitVisible: () => {
+        waits.push("visible")
+        return front
+          ? Promise.resolve()
+          : Promise.reject(new Error("never seen"))
+      },
+      sleep: (ms) => {
+        waits.push(`sleep ${String(ms)}`)
+        return Promise.resolve()
+      },
+    })
+    return { device, said, waits }
+  }
+  const nine30 = Date.UTC(2026, 10, 2, 9, 30, 0) / 1000
+
+  it("jumps by reading the clock, setting it in UTC as toybox takes it, and reading it back", async () => {
+    const { device, said } = fake(nine30)
+    await device.jump(120)
+    expect(said).toEqual(["date +%s", "date -u 110211302026.00", "date +%s"])
+    expect(await device.wallClock()).toBe(Date.UTC(2026, 10, 2, 11, 30, 0))
+  })
+
+  it("refuses a jump the device's clock does not show, and a clock it can't read", async () => {
+    await expect(fake(nine30, 600).device.jump(120)).rejects.toThrow(
+      /not the 2026-11-02T11:30:00.000Z it was set to/
+    )
+    const unreadable = apkDevice("p", {
+      shell: () => Promise.resolve("date: not found"),
+      waitVisible: () => Promise.resolve(),
+      sleep: () => Promise.resolve(),
+    })
+    await expect(unreadable.jump(1)).rejects.toThrow(/clock read as/)
+  })
+
+  it("reads which activity is resumed, on older and newer images, by its package", () => {
+    expect(resumedIs(resumedLine(PKG), PKG)).toBe(true)
+    expect(resumedIs(resumedLine("com.android.launcher3"), PKG)).toBe(false)
+    expect(
+      resumedIs(
+        `  mResumedActivity: ActivityRecord{9 u0 ${PKG}/.MainActivity t3}`,
+        PKG
+      )
+    ).toBe(true)
+    // Another package whose name starts with ours is not ours.
+    expect(resumedIs(resumedLine(`${PKG}.other`), PKG)).toBe(false)
+    expect(resumedIs("", PKG)).toBe(false)
+  })
+
+  it("resumes by Home, asking the device until the launcher is on top, then the launcher's intent, the page seen again", async () => {
+    const { device, said, waits } = fake(nine30)
+    await device.resume()
+    expect(said).toEqual([
+      "input keyevent KEYCODE_HOME",
+      RESUMED_COMMAND,
+      RESUMED_COMMAND,
+      `monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`,
+    ])
+    // One pause between the asks, and the page-side wait only after the relaunch.
+    expect(waits).toEqual(["sleep 250", "visible"])
+  })
+
+  it("fails a resume whose Home never took, within its bound, before bringing anything back", async () => {
+    const { device, said, waits } = fake(nine30, 0, Infinity)
+    await expect(device.resume()).rejects.toThrow(
+      "the app was still the resumed activity 15 s after Home"
+    )
+    expect(said.some((c) => c.startsWith("monkey "))).toBe(false)
+    expect(waits).not.toContain("visible")
+    // 15 s at a quarter second: bounded, never a page-side wait.
+    expect(said.filter((c) => c === RESUMED_COMMAND)).toHaveLength(61)
   })
 })
 
