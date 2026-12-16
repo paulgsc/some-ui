@@ -156,8 +156,12 @@ const ScriptCardSchema = z.discriminatedUnion("kind", [
     source: z.string().min(1),
     push: z.number().gt(0).max(1).optional(),
   }),
-  /** A still of the backgrounds, by name. */
-  z.strictObject({ kind: z.literal("pic"), name: z.string().min(1) }),
+  /** A still of the backgrounds, by name, and its push-in, as a still's. */
+  z.strictObject({
+    kind: z.literal("pic"),
+    name: z.string().min(1),
+    push: z.number().gt(0).max(1).optional(),
+  }),
   /** A clip of the backgrounds, by name, that plays on while it is held. */
   z.strictObject({ kind: z.literal("promo"), name: z.string().min(1) }),
 ])
@@ -728,12 +732,14 @@ function castOf(
 }
 
 /**
- * A still's slow push-in, on the turn whose script names it only: a turn
- * that holds the picture on starts it whole again.
+ * A still's slow push-in (a drawn `still` or a backgrounds `pic`), on the
+ * turn whose script names it only: a turn that holds the picture on starts
+ * it whole again.
  */
 function pushOf(shot: Shot, turn: Turn): Partial<Pick<Shot, "overrides">> {
   const c = turn.card
-  if (c?.kind !== "still" || c.push === undefined) return {}
+  if ((c?.kind !== "still" && c?.kind !== "pic") || c.push === undefined)
+    return {}
   if (shot.picture.kind !== "still") return {}
   return {
     overrides: {

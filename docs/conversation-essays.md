@@ -25,7 +25,8 @@ Episode data stays on Drive, never in the repo (the Drive SOP's `podcast/` secti
 ## The voices and their jobs
 
 A conversation essay has three voices, each with one job. A turn that does another voice's
-job is what turns the essay into a monologue.
+job is what turns the essay into a monologue. In an evidence essay, the kind the rules below
+describe first, the agent answers the owner's question with what it measured:
 
 - **The owner (Mochi)** raises the issue, in their own words: the motivation, the doubt, the
   question. Their turns set up what the essay answers. They never carry the answer.
@@ -137,7 +138,7 @@ quotes.
   screened for personal data, and a script names one by its file's name, `promo("constellation")`.
   Never use footage that was not screened.
 - **A still can push in slowly over the turn that defines a term,** by the script naming how far
-  (`push` on a `still` card in `record:conversation-script`, 0.1 is 10%). A turn that holds the
+  (`push` on a `still` or `pic` card in `record:conversation-script`, 0.1 is 10%). A turn that holds the
   picture on starts it whole again.
 - **Charts, code and treemaps get the screen to themselves,** with no footage behind them.
   Show real code at its commit, never a simulated terminal.
