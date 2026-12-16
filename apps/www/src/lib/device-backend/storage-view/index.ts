@@ -26,10 +26,13 @@ const listeners = new Set<() => void>()
 /** The newest read started: an older one that lands after it is stale. */
 let latest = 0
 
-/** Reads the phone's storage again: whether it could. */
-async function read(): Promise<boolean> {
+/**
+ * Reads the phone's storage again: the room this read measured, or `null`
+ * when it couldn't (whether or not a newer read's answer is the one shown).
+ */
+async function read(): Promise<StorageUse | null> {
   const mine = ++latest
-  let read = false
+  let read: StorageUse | null = null
   try {
     const { context } = await deviceBackend()
     const use = await storageUse(context.db, context.budget)
@@ -37,7 +40,7 @@ async function read(): Promise<boolean> {
     // A read started since saw the room after this one did (a notice
     // dismissed, say), so this answer is left out.
     if (mine === latest) snapshot = { use, notice, full }
-    read = true
+    read = use
   } catch {
     // Ignored: not shown this time; the next refresh tries again.
   }
@@ -46,8 +49,9 @@ async function read(): Promise<boolean> {
 }
 
 /** Rejects when `read` could not, as a pull's refresher says it. */
-const orThrow = (ok: boolean): void => {
-  if (!ok) throw new Error("this phone's storage could not be read")
+const orThrow = (use: StorageUse | null): StorageUse => {
+  if (use === null) throw new Error("this phone's storage could not be read")
+  return use
 }
 
 onSaveRefused((spare) => {
@@ -77,6 +81,15 @@ export const deviceStorage = {
   },
   /** A pull's read (`lib/pull-refresh/refreshers`): rejects when it could not read. */
   check(): Promise<void> {
+    return read()
+      .then(orThrow)
+      .then(() => undefined)
+  },
+  /**
+   * The room as this read measured it, whatever else reads at once (What
+   * fills this phone, `lib/phone-room`); rejects when it could not read.
+   */
+  measure(): Promise<StorageUse> {
     return read().then(orThrow)
   },
   /** Room was made, or the person declined: stop asking until the next refusal. */

@@ -76,7 +76,11 @@ export function createPhoneRoom(ports: RoomPorts): PhoneRoom {
     try {
       const [use, phone] = await Promise.all([ports.use(), ports.phone()])
       next = { kind: "read", breakdown: breakdownOf(use, phone) }
-      if (phone.notes.some((note) => note.place === "unknown")) {
+      // Only the newest read waits for places: an overtaken one is moot.
+      if (
+        mine === latest &&
+        phone.notes.some((note) => note.place === "unknown")
+      ) {
         readOncePlaced()
       }
     } catch {

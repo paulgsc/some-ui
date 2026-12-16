@@ -18,12 +18,7 @@ let room: PhoneRoom | null = null
 /** Made on first use, so importing this module reads nothing. */
 export function phoneRoom(): PhoneRoom {
   room ??= createPhoneRoom({
-    use: async () => {
-      await deviceStorage.check()
-      const view = deviceStorage.getSnapshot()
-      if (view === null) throw new Error("this phone's room isn't read")
-      return view.use
-    },
+    use: () => deviceStorage.measure(),
     phone: readPhone,
     placesKnown,
   })
