@@ -368,6 +368,15 @@ describe("webcamRefusal: a webcam box never switches change scoring off (LSR2)",
     const cam = { x: 0, y: 840, width: 320, height: 240 }
     expect(webcamRefusal({ ...REGIONS, webcam: cam }, FRAME)).toBeNull()
     expect(webcamRefusal(REGIONS, FRAME)).toBeNull()
+    // A quarter of the frame, flush with its corner, is the most it takes.
+    const quarter = { x: 0, y: 540, width: 960, height: 540 }
+    expect(webcamRefusal({ ...REGIONS, webcam: quarter }, FRAME)).toBeNull()
+    expect(
+      webcamRefusal(
+        { ...REGIONS, webcam: { x: 0, y: 480, width: 1000, height: 600 } },
+        FRAME
+      )
+    ).toBe("the setup's webcam box takes too much of the frame")
     for (const webcam of [
       { x: 0, y: 0, width: 1920, height: 1080 },
       { x: 1700, y: 900, width: 320, height: 240 },

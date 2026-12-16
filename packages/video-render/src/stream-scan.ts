@@ -191,7 +191,7 @@ export type Regions = {
 /**
  * Why a setup's webcam box can't be used on a `frame` of that size, or null
  * when it can: it must lie inside the frame, take at most `webcamMostShare`
- * of it, and touch neither the phone nor a records region, since what it
+ * of it, and overlap neither the phone nor a records region, since what it
  * covers is never scored for changes.
  */
 export function webcamRefusal(

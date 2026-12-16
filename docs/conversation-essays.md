@@ -192,8 +192,8 @@ later step, not built yet.
 The owner's `setup.json`, beside the recording and never in the repo, names:
 
 - their layout's regions: the phone mirror, the webcam (left out of where the picture
-  changes, so it may take at most a quarter of the frame, `webcamMostShare`, and must keep
-  clear of the phone and the records), and where app screens show records;
+  changes, so it must lie inside the frame, take at most a quarter of it,
+  `webcamMostShare`, and keep clear of the phone and the records: `webcamRefusal`), and where app screens show records;
 - their private terms: home's hostnames, the Wi-Fi's name, other people's names;
 - the app chrome that is never a record.
 
@@ -259,8 +259,9 @@ Two promises are held by a test, and the `describe` names carry their IDs.
     on a still screen), or, shown and gone between two samples, a change in a second whose
     `mostPerSecond` biggest changes were elsewhere outside the webcam (a scroll and a flash in
     the same second, or motion a setup names no `webcam` box for), or a change inside the
-    `webcam` box, which is never scored, is not read: the setup's webcam box must stay clear of
-    where notifications land. The second
+    `webcam` box, which is never scored, is not read. `webcamRefusal` refuses a box over the
+    phone or the records, or over more than a quarter of the frame; keeping it clear of where
+    the desktop's notifications land is the owner's. The second
     read samples at other times, halfway between and at
     the cut's own changes (LSR3), which narrows this; LSR4's frame sheet is the last look.
 
