@@ -12,22 +12,26 @@
       "Saved: getting up|from 6:30",
       "Leaving home|(home net mocked)",
       "Picked up 7:50, jumped|(car, home net mocked)",
+      "Face catches up, 7:50|(car, home net mocked)",
       "Gap deck, if it came|(car, home net mocked)",
       "Driving, from 7:45|(car, home net mocked)",
       "Picked up 8:20, jumped|(car, home net mocked)",
+      "Face catches up, 8:20|(car, home net mocked)",
       "Gap deck, if it came|(car, home net mocked)",
-      "Place is wrong: tap it|(home net mocked)",
+      "Then the activity|(home net mocked)",
       "Work|(home net mocked)",
       "Then the activity|(home net mocked)",
       "Working|(home net mocked)",
       "Working, from 8:15|(home net mocked)",
       "Picked up 12:20, jumped|(car, home net mocked)",
+      "Face catches up, 12:20|(car, home net mocked)",
       "Gap deck, if it came|(car, home net mocked)",
       "Only the car can be said|(car, home net mocked)",
       "Lunch left unsaid|(car, home net mocked)",
       "Picked up 12:55, jumped|(car, home net mocked)",
+      "Face catches up, 12:55|(car, home net mocked)",
       "Gap deck, if it came|(car, home net mocked)",
-      "Place: Work again|(home net mocked)",
+      "Then the activity|(home net mocked)",
       "Work|(home net mocked)",
       "Then the activity|(home net mocked)",
       "Working|(home net mocked)",
@@ -39,31 +43,36 @@
       "Lunch kept as Rest|(home net mocked)",
       "Back to Now|(home net mocked)",
       "Picked up 17:05, jumped|(car, home net mocked)",
+      "Face catches up, 17:05|(car, home net mocked)",
       "Gap deck, if it came|(car, home net mocked)",
       "Driving, from 17:00|(car, home net mocked)",
       "Home network back|(car, home net mocked)",
       "Picked up 17:40, jumped|(car mocked)",
+      "Face catches up, 17:40|(car mocked)",
       "Gap deck, if it came|(car mocked)",
-      "Place first",
+      "Then the activity",
       "Home",
       "Then the activity",
       "Leisure",
       "Leisure, from 17:35|(5 min ago)",
       "Picked up 19:45, jumped",
+      "Face catches up, 19:45|on its minute tick",
       "Gap deck, if it came:|Later",
       "Change the activity",
       "Studying",
       "Studying, from now",
       "Picked up 22:25, jumped",
+      "Face catches up, 22:25|on its minute tick",
       "Gap deck, if it came:|Later",
-      "Change the activity",
+      "Then the next piece",
       "Sleep",
       "Then the next piece",
       "Getting ready for bed",
       "Getting ready,|from now",
       "Picked up 23:10, jumped",
+      "Face catches up, 23:10|on its minute tick",
       "Gap deck, if it came:|Later",
-      "Change the activity",
+      "Then the next piece",
       "Sleep",
       "Then the next piece",
       "Asleep",
@@ -89,7 +98,7 @@
       },
       {
         "title": "At work",
-        "from": 8,
+        "from": 9,
         "narration": [
           "After each jump the phone is picked up again. If Clock's gap cards are waiting, they come first, over the screen I came to check, and I put them off.",
           "Work is said the same way: the place, then what I'm doing, and when it started."
@@ -97,7 +106,7 @@
       },
       {
         "title": "Parked|lunch",
-        "from": 15,
+        "from": 17,
         "narration": [
           "Lunch is in the parked car. While the car is sensed, every other place is turned off, so the only thing Clock lets me say is the car.",
           "So I leave lunch unsaid for now."
@@ -105,7 +114,7 @@
       },
       {
         "title": "Back to work",
-        "from": 19,
+        "from": 22,
         "narration": [
           "Back at work, I say it again, then fill the gap from the Timesheet.",
           "Fill in offers kinds of time, not my own activities, so lunch is kept as Rest, the nearest there is."
@@ -113,14 +122,14 @@
       },
       {
         "title": "The drive|home",
-        "from": 32,
+        "from": 36,
         "narration": [
           "The drive home is said from when the car says it began, five minutes back."
         ]
       },
       {
         "title": "The evening",
-        "from": 35,
+        "from": 40,
         "narration": [
           "Home answers again, so Clock knows I'm home, and only home can be said.",
           "The evening is leisure, then some study."
@@ -128,7 +137,7 @@
       },
       {
         "title": "Bedtime",
-        "from": 48,
+        "from": 55,
         "narration": [
           "Getting ready for bed is a routine with its own steps, so it takes one more tap to reach it.",
           "Then sleep, from now."
@@ -136,7 +145,7 @@
       },
       {
         "title": "The day,|kept",
-        "from": 62,
+        "from": 71,
         "narration": [
           "The Timesheet holds the day as it was said, gaps and guesses kept apart.",
           "What went wrong along the way is in the issues, as it happened. I built this for my own days, and it's published as it is."

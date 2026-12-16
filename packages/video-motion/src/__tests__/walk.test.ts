@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs"
 import { DASHBOARD_WALKS } from "@some-ui/video-render"
 import { CAR_MOCKED_KEY, carScript } from "@video-motion/walk/car"
 import { clock } from "@video-motion/walk/clock"
-import { clockDay, MOCKED } from "@video-motion/walk/clock-day"
+import { clockDay, faceTime, MOCKED } from "@video-motion/walk/clock-day"
 import { clockJump } from "@video-motion/walk/clock-jump"
 import { wantsEvidence } from "@video-motion/walk/evidence"
 import * as dashboards from "@video-motion/walk/home-dashboards"
@@ -26,7 +26,12 @@ import {
 } from "@video-motion/walk/microphone"
 import { renders } from "@video-motion/walk/renders"
 import type { Step, Walk } from "@video-motion/walk/run"
-import { stepProblems, storageScript } from "@video-motion/walk/run"
+import {
+  stepProblems,
+  storageScript,
+  untilMsOf,
+  WAIT_MAX_MS,
+} from "@video-motion/walk/run"
 import { rustRounds } from "@video-motion/walk/rust-rounds"
 import type { PlaceRead } from "@video-motion/walk/stage-apk"
 import {
@@ -248,6 +253,28 @@ describe("Clock's time-jump probe (C2425, C2426)", () => {
     )
     expect(wantsEvidence(morning.steps)).toBe(false)
     expect(wantsEvidence(jobs.walk(sample).steps)).toBe(false)
+  })
+
+  it("lets a step wait longer for what it waits for, up to its bound, and only for something (WALK14)", () => {
+    const waits = (waitMs: number, until?: string): Step => ({
+      label: "Waits",
+      action: { kind: "dwell", ms: 1 },
+      holdMs: 1000,
+      waitMs,
+      ...(until === undefined ? {} : { until }),
+    })
+    expect(stepProblems([open, waits(75_000, "time")])).toEqual([])
+    expect(untilMsOf(waits(75_000, "time"))).toBe(75_000)
+    expect(untilMsOf(open)).toBe(20_000)
+    expect(stepProblems([open, waits(WAIT_MAX_MS + 1, "time")])).toEqual([
+      "Waits: it waits a whole number of ms, up to 120000",
+    ])
+    expect(stepProblems([open, waits(0, "time")])).toEqual([
+      "Waits: it waits a whole number of ms, up to 120000",
+    ])
+    expect(stepProblems([open, waits(5_000)])).toEqual([
+      "Waits: it waits for nothing",
+    ])
   })
 
   it("refuses a jump of no time, or of part of a minute, and a read of no key", () => {
@@ -537,7 +564,12 @@ describe("Clock's whole day (C2428)", () => {
             Date.parse(c.until) <= Date.parse(at)
         )
         lastArrival = at
-      } else if (!st.label.includes("gap deck")) endedRead = false
+      } else if (
+        // The arrival's own steps rest on its read: the face catching up, the deck.
+        !st.label.includes("gap deck") &&
+        !st.label.includes("the face catches up")
+      )
+        endedRead = false
       const said = st.mocked ?? []
       expect(said.includes(MOCKED.car), st.label).toBe(inCar(at) || endedRead)
       expect(said.includes(MOCKED.home), st.label).toBe(away)
@@ -550,8 +582,26 @@ describe("Clock's whole day (C2428)", () => {
       "apps/www/src/lib/clock/words.ts",
       "apps/www/src/lib/clock/mode-seed.ts",
     ])
-    for (const text of selectorTexts(walk))
+    // Times of day are Clock's timeOfDay, not a word of its table.
+    for (const text of selectorTexts(walk).filter(
+      (t) => !/^\d{1,2}:\d\d [AP]M$/.test(t)
+    ))
       expect(literals, text).toContain(text)
+  })
+
+  it("WALK14: waits after every arrival, past a minute's tick, for Clock's face to say the time it came back to, before anything reads the guess", () => {
+    walk.steps.forEach((st, i) => {
+      if (st.action.kind !== "resume") return
+      const next = walk.steps[i + 1]
+      const at = times[i] ?? ""
+      expect(next?.until, st.label).toBe(
+        `time:has-text("${faceTime(hhmm(at))}")`
+      )
+      expect(next?.waitMs ?? 0, st.label).toBeGreaterThan(60_000)
+    })
+    expect(faceTime("07:50")).toBe("7:50 AM")
+    expect(faceTime("12:20")).toBe("12:20 PM")
+    expect(faceTime("23:10")).toBe("11:10 PM")
   })
 
   it("has the words for every screen, each saying what it rests on that is mocked, and each jump", () => {
