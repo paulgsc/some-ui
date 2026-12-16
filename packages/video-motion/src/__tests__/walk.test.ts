@@ -160,9 +160,11 @@ describe("Clock's walk (#3937)", () => {
   })
 
   it("looks only for words Clock's screens say", () => {
+    // The modes' names are the seed's (`mode-seed.ts`, #3965), not words'.
     const literals = literalsOf([
       "apps/www/src/lib/clock/words.ts",
       "apps/www/src/lib/clock/offer-words.ts",
+      "apps/www/src/lib/clock/mode-seed.ts",
     ])
     const said = selectorTexts(clock.walk(clock.sample.parse(sample)))
     expect(said).toContain("Practice that fits now")

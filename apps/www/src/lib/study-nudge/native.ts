@@ -57,14 +57,6 @@ export async function refreshNativePermission(): Promise<NotificationPermission>
   return permission
 }
 
-/** From the settings toggle, which is the gesture Android's prompt wants. */
-export async function requestNativePermission(): Promise<NotificationPermission> {
-  const { display } = await LocalNotifications.requestPermissions()
-  const permission = toWebPermission(display)
-  setNativeNudgePermission(permission)
-  return permission
-}
-
 function readScheduledAt(): string | null {
   try {
     return localStorageOrNull()?.getItem(SCHEDULED_KEY) ?? null

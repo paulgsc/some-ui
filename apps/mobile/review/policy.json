@@ -30,7 +30,7 @@
       "dataSafety": "None: it routes the microphone on the phone, and nothing it touches leaves the phone."
     },
     "android.permission.POST_NOTIFICATIONS": {
-      "reason": "Study nudges are local notifications (@capacitor/local-notifications); asked for from Settings -> Study reminders.",
+      "reason": "Study nudges are local notifications (@capacitor/local-notifications), and Jobs notices; asked for from Settings -> Study reminders and Settings -> Permissions. The app's manifest declares it itself.",
       "dataSafety": "None: it shows notices on the phone."
     },
     "android.permission.RECEIVE_BOOT_COMPLETED": {

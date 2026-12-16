@@ -11,6 +11,7 @@ import { fakeQueryResult, withQueryClient } from "@/test-support/query-client"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { PERMISSIONS_WORDS, waitWords } from "@/lib/phone-permissions/words"
 import type { NudgePreferences } from "@/lib/study-nudge"
 import {
   DEFAULT_NUDGE_PREFERENCES,
@@ -18,13 +19,16 @@ import {
 } from "@/lib/study-nudge"
 import type * as NudgeRecordModule from "@/lib/study-nudge/nudge-record"
 import type * as PermissionModule from "@/lib/study-nudge/permission"
+import type { NudgeAsk } from "@/lib/study-nudge/permission"
 import type * as TenantModule from "@/lib/tenant"
 import type { SessionRecord } from "@/lib/tenant"
 
 const NO_SESSIONS: Array<SessionRecord> = []
 
 const toastSpy = vi.fn()
-const requestNudgePermission = vi.fn<() => Promise<NotificationPermission>>()
+const requestNudgePermission = vi.fn<() => Promise<NudgeAsk>>()
+const asking = vi.hoisted(() => ({ now: false }))
+const letGoOfNudgeAsk = vi.fn<() => void>()
 const showTestNudge = vi.fn<() => Promise<boolean>>()
 
 vi.mock("sonner", () => ({
@@ -44,6 +48,9 @@ vi.mock(
 vi.mock("@/lib/study-nudge/permission", (): typeof PermissionModule => ({
   requestNudgePermission: () => requestNudgePermission(),
   showTestNudge: () => showTestNudge(),
+  nudgeAsking: () => asking.now,
+  subscribeNudgeAsking: () => (): void => undefined,
+  letGoOfNudgeAsk: () => letGoOfNudgeAsk(),
 }))
 
 vi.mock(
@@ -98,6 +105,8 @@ beforeEach(() => {
   toastSpy.mockClear()
   requestNudgePermission.mockReset().mockResolvedValue("granted")
   showTestNudge.mockReset().mockResolvedValue(true)
+  asking.now = false
+  letGoOfNudgeAsk.mockClear()
 })
 
 afterEach(() => {
@@ -145,6 +154,41 @@ describe("study-nudge-section: enabling reminders", () => {
 
     expect(requestNudgePermission.mock.calls).toHaveLength(1)
     expect(onChange.mock.calls).toHaveLength(1)
+  })
+})
+
+describe("study-nudge-section: waiting on Android (CBT1)", () => {
+  it("says what it waits on while asking, and Not now lets go", async () => {
+    asking.now = true
+    renderSection(false)
+    expect(screen.getByRole("status").textContent).toContain(
+      waitWords({ id: "notifications", on: "ask" })
+    )
+    await clickAndSettle(
+      screen.getByRole("button", { name: PERMISSIONS_WORDS.notNow })
+    )
+    expect(letGoOfNudgeAsk).toHaveBeenCalledTimes(1)
+  })
+
+  it("a let-go ask changes nothing and says nothing", async () => {
+    requestNudgePermission.mockResolvedValue("let-go")
+    const { onChange } = renderSection(false)
+    await clickAndSettle(toggle())
+    expect(onChange).not.toHaveBeenCalled()
+    expect(toastSpy).not.toHaveBeenCalled()
+  })
+
+  it("a failed ask says so", async () => {
+    requestNudgePermission.mockResolvedValue("failed")
+    const { onChange } = renderSection(false)
+    await clickAndSettle(toggle())
+    expect(onChange).not.toHaveBeenCalled()
+    expect(toastSpy).toHaveBeenCalledWith(
+      "Reminders need notification permission",
+      expect.objectContaining({
+        description: expect.stringContaining("Couldn't turn on notifications"),
+      })
+    )
   })
 })
 

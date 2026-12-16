@@ -23,7 +23,7 @@ import { CLOCK_POLICY } from "@/lib/clock/policy"
 import type { CheckIn, Happened } from "@/lib/clock/types"
 import { DAY, dayOf } from "@/lib/clock/types"
 
-import { at, said, world } from "./world"
+import { at, hide, said, world } from "./world"
 
 /** A Wednesday: a 09:00–17:00 shift. */
 const WED = 2 + 7 * 4
@@ -191,6 +191,59 @@ describe("NS3: Clock proposes from what it knows, and the place sensed wins over
     )
     expect(bare.basis).toEqual({ k: "after", task: "car" })
     expect(bare.task).toBe(firstTaskUnder("work", SEED_TREE))
+  })
+
+  it("after a task hidden since, puts forward what follows where it sat on its ring (#3965)", () => {
+    const { w, face, reported } = now(at(WED, 11, 0), {
+      checkIns: [dial("out/errand", at(WED, 9, 0))],
+    })
+    const hidden = hide("out/errand")
+    const bare = proposalOf(
+      { ...face, next: null, guess: null },
+      { ...w, policy: { ...w.policy, modes: hidden } },
+      reported,
+      null
+    )
+    expect(hidden.onDial("out/errand")).toBe(false)
+    expect(bare.basis).toEqual({ k: "after", task: "out/errand" })
+    expect(bare.task).toBe("out/leisure")
+  })
+
+  it("after a routine step hidden since, puts forward the step after it, not the routine's first", () => {
+    const hidden = hide("home/sleep/prepare/bathe")
+    expect(hidden.onDial("home/sleep/prepare/bathe")).toBe(false)
+    const { w, face, reported } = now(at(WED, 22, 15), {
+      checkIns: [
+        dial("home/sleep/prepare/teeth", at(WED, 22, 0), at(WED, 22, 5)),
+        dial("home/sleep/prepare/bathe", at(WED, 22, 5)),
+      ],
+    })
+    const bare = proposalOf(
+      { ...face, next: null, guess: null },
+      { ...w, policy: { ...w.policy, modes: hidden } },
+      reported,
+      null
+    )
+    expect(bare.basis).toEqual({
+      k: "after",
+      task: "home/sleep/prepare/bathe",
+    })
+    expect(bare.task).toBe("home/sleep/prepare/clothes")
+  })
+
+  it("after a task whose routine was hidden since, puts forward nothing under it (Codex on #3968)", () => {
+    const { w, face, reported } = now(at(WED, 21, 0), {
+      checkIns: [dial("home/sleep/prepare/teeth", at(WED, 20, 0))],
+    })
+    const hidden = hide("home/sleep/prepare")
+    const bare = proposalOf(
+      { ...face, next: null, guess: null },
+      { ...w, policy: { ...w.policy, modes: hidden } },
+      reported,
+      null
+    )
+    expect(bare.task).toBe("home/sleep/asleep")
+    expect(hidden.tasks).toContain(bare.task)
   })
 
   it("gives a guess at another place than the one sensed way to the place", () => {

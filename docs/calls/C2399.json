@@ -1,0 +1,23 @@
+{
+  "id": "C2399",
+  "made": "2026-12-15",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/clock/modes.ts",
+    "some-ui:apps/www/src/lib/clock/fold.ts",
+    "some-ui:apps/www/src/lib/clock/words.ts"
+  ],
+  "chose": "Clock names and draws a past record by the owner's tree as it is now, not as it was when the record was kept: a rename re-words past days in Today and the Timesheet, and a new icon redraws them. What #3965 asks of past records, that each 'stays readable with its name, glyph and Kind as they were', is read as: every path a record names stays readable with a name, a glyph and its Kind, hidden or not, since no version drops an earlier path or changes a task's kind (C2398). Every version the owner saves stays in the record, so a later story can show a name as it was at a time without anything lost. Since readers name and count a past record by the tree as it is now, a task's Kind changing would re-read history, so a Kind is a guard on the record, not only policy: it moves that part of C2398 too, which called a Kind change a policy limit a later story may move.",
+  "options": [
+    "The current tree's name and glyph for every record, past or present (chosen)",
+    "The name and glyph of the version in force when each record was kept: every reader that names a past record would take that record's time, as C2398 first said"
+  ],
+  "gray": "#3965 says past records keep their names 'as they were'; whether that means readable (every path kept) or worded as on the day is the owner's to notice in Today and the Timesheet after a rename. The coordinator agreed the proposal on 2026-12-15. It moves the part of C2398 (and the coordinator's note 3 on it) that said past names and glyphs come from the version in force at the record's time, and the part that called a Kind change policy.",
+  "undo": "Give ModeTree a reader of the version in force at an instant (each version is kept) and pass each past record's time to the words that name it.",
+  "moves": "C2398",
+  "refs": [
+    "#3965",
+    "#3937",
+    "#3968"
+  ]
+}

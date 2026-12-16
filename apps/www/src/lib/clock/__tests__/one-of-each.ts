@@ -1,4 +1,5 @@
 /** One record of each kind Clock keeps, about days 0 and 1 (CLK2). */
+import { SEED } from "@/lib/clock/mode-seed"
 import { freeze } from "@/lib/clock/plan-version"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import type { ClockRecord } from "@/lib/clock/record"
@@ -177,4 +178,5 @@ export const ONE_OF_EACH: ReadonlyArray<ClockRecord> = [
       because: "planned-hour",
     },
   },
+  { id: "md1", kind: "modes", day: 1, recordedAt: AT, body: SEED },
 ]

@@ -2,7 +2,9 @@
  * Settings › Permissions on the phone (#3908): every permission the app can
  * hold, what each is for, whether it is on, and one tap to turn it on. The
  * runtime (`lib/phone-permissions`) reads them, and reads again whenever the
- * app comes back to the front; this only shows its snapshot.
+ * app comes back to the front; this only shows its snapshot. While a tap
+ * waits on Android, a Notice says what it waits on and offers "Not now"
+ * (CBT1, #3959).
  */
 import type { JSX } from "react"
 import { useEffect, useSyncExternalStore } from "react"
@@ -27,6 +29,7 @@ import {
   phoneWords,
   readingWords,
   ROW_WORDS,
+  waitWords,
 } from "@/lib/phone-permissions/words"
 import { SettingsBlock } from "@/components/settings/settings-page"
 
@@ -68,7 +71,7 @@ const Asks = ({
             disabled={state.busy !== null}
             onClick={() => onTurnOn(id)}
           >
-            {state.busy === id
+            {state.busy?.id === id
               ? PERMISSIONS_WORDS.turningOn
               : PERMISSIONS_WORDS.turnOn}
           </Button>
@@ -151,6 +154,16 @@ export const PhonePermissions = (): JSX.Element => {
           ))}
         </ul>
       </SettingsBlock>
+      {state.busy === null ? null : (
+        <Notice
+          action={{
+            label: PERMISSIONS_WORDS.notNow,
+            onClick: () => runtime.dispatch({ type: "let-go" }),
+          }}
+        >
+          {waitWords(state.busy)}
+        </Notice>
+      )}
       {state.note === null ? null : (
         <Notice
           tone={state.note.kind === "failed" ? "warning" : "neutral"}

@@ -6,7 +6,7 @@
  */
 import { assertNever } from "@some-ui/core-utils"
 
-import type { Note, Reading, SpecialId, SwitchableId } from "./model"
+import type { Busy, Note, Reading, SpecialId, SwitchableId } from "./model"
 import { isSpecial } from "./model"
 import type { PhonePermissionId } from "./table"
 
@@ -112,6 +112,28 @@ export function noteWords(note: Note): string {
   }
 }
 
+/**
+ * What a tap waits on, said at once over the screen while it waits (CBT1),
+ * on every surface that asks through this path: Settings › Permissions and
+ * the car's Bluetooth.
+ */
+export function waitWords(busy: Busy): string {
+  const { name } = ROW_WORDS[busy.id]
+  switch (busy.on) {
+    case "ask": {
+      return `Asking Android for “${name}”…`
+    }
+    case "open": {
+      return isSpecial(busy.id)
+        ? `Opening Android's ${name.toLowerCase()} list…`
+        : "Opening Android's settings for this app…"
+    }
+    default: {
+      return assertNever(busy.on)
+    }
+  }
+}
+
 /** Which phone the page is reading: what is on differs from phone to phone. */
 export const phoneWords = (phone: string): string => `On this phone: ${phone}`
 
@@ -125,6 +147,7 @@ export const PERMISSIONS_WORDS = {
   always: "Always on",
   turnOn: "Turn on",
   turningOn: "Asking…",
+  notNow: "Not now",
   unavailable:
     "This version of the app can't check its permissions. Android's settings for this app still show them.",
   ok: "OK",

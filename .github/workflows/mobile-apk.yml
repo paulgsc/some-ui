@@ -323,6 +323,7 @@ jobs:
             adb install -r launch-apk/tests.apk
             adb shell am instrument -w -r -e class dev.paulgsc.someui.SQLiteLifecycleTest dev.paulgsc.someui.test/androidx.test.runner.AndroidJUnitRunner | tee launch-out/lifecycle-test.txt
             grep -q 'OK (1 test)' launch-out/lifecycle-test.txt
+            bash apps/mobile/launch/permission-ask.sh launch-out
       - name: Upload what the emulator showed
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
