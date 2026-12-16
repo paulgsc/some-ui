@@ -17,6 +17,7 @@ import { z } from "zod"
 import { STREAM_POLICY } from "./stream-policy"
 import { tall, type StreamWord } from "./stream-read"
 import {
+  coveredShare,
   FIND_KINDS,
   findsInFrame,
   findsInWords,
@@ -342,9 +343,10 @@ export function recheckFinds(
             !finds.some((box) => overlaps(w.box, box))
         )
     })
-  // How much of a box lies under some boxes, together.
-  const under = (box: Box, boxes: ReadonlyArray<Box>): number =>
-    boxes.reduce((sum, b) => sum + overlapArea(box, b), 0) /
+  // How much of a box the blurs overlap, each counted: a refusal, so a
+  // blur over a blur only refuses sooner.
+  const underBlurs = (box: Box): number =>
+    blurred.reduce((sum, b) => sum + overlapArea(box, b), 0) /
     Math.max(1, box.width * box.height)
   // A picture region read as one tall glyph (a blurred phone): forgiven
   // over a cover only where a cover could make it, mostly inside the phone
@@ -353,7 +355,7 @@ export function recheckFinds(
     tall(w, r.frame.height) &&
     covers.some((box) => overlaps(w.box, box)) &&
     ((regions.phone !== undefined && mostlyInside(w.box, regions.phone)) ||
-      under(w.box, covers) >= mostlyShare)
+      coveredShare(w.box, covers) >= mostlyShare)
   return lines.flatMap((line) =>
     findsInFrame([line], regions, own).filter((f) => {
       const words = line.words.filter((w) => mostlyInside(w.box, f.box))
@@ -370,7 +372,7 @@ export function recheckFinds(
       // Under the blurs a word may be what they failed to hide; under an
       // opaque fill nothing can be read, so a word stretched over one is
       // read from its visible part.
-      if (under(f.box, blurred) >= mostlyShare) return true
+      if (underBlurs(f.box) >= mostlyShare) return true
       const beside = covers.some((box) =>
         overlaps(f.box, {
           x: box.x - padPx,

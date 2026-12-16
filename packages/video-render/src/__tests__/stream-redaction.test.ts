@@ -17,6 +17,7 @@ import {
 } from "@video-render/stream-redaction"
 import {
   findsInFrame,
+  coveredShare,
   findsInWords,
   mostlyInside,
   redactedLines,
@@ -80,6 +81,8 @@ describe("findsInFrame: the checklist read off a frame (LSR1, #3969)", () => {
     ["code 482 913 here", "phone-number"],
     ["code 482-913 here", "phone-number"],
     ["code 48.29.13 here", "phone-number"],
+    ["code 12-06-13 here", "phone-number"],
+    ["code 04.11.27 here", "phone-number"],
   ])("%s is a %s find, boxed on its own words", (text, kind) => {
     const finds = findsInFrame([line(text, 60, 300)], REGIONS, OWN)
     const find = finds.find((f) => f.kind === kind)
@@ -131,9 +134,7 @@ describe("findsInFrame: the checklist read off a frame (LSR1, #3969)", () => {
 
   it("a date, a clock and a version are no phone number", () => {
     expect(kinds([line("due 15.12.2026 and 12/15/2026", 60, 60)])).toEqual([])
-    expect(
-      kinds([line("on 15.12.26, 26-12-15, 2026-12 and 12.2026", 60, 60)])
-    ).toEqual([])
+    expect(kinds([line("from 2026-12 to 2027.01", 60, 60)])).toEqual([])
     expect(
       kinds([line("on 2026-12-15 at 12:30:45 with v1.2.3", 60, 60)])
     ).toEqual([])
@@ -362,6 +363,16 @@ describe("stream-read: the tools' outputs", () => {
 })
 
 describe("mostlyInside: what the recheck forgives as a blur's own noise", () => {
+  it("counts the area covers share once", () => {
+    const box = { x: 0, y: 0, width: 100, height: 100 }
+    const half = { x: 0, y: 0, width: 100, height: 50 }
+    expect(coveredShare(box, [half, half])).toBe(0.5)
+    expect(
+      coveredShare(box, [half, { x: 0, y: 25, width: 50, height: 75 }])
+    ).toBe(0.75)
+    expect(coveredShare(box, [{ x: 200, y: 0, width: 9, height: 9 }])).toBe(0)
+  })
+
   const blur = { x: 100, y: 100, width: 200, height: 40 }
   it("a word mostly in the blur is its noise; one just beside it is not", () => {
     expect(mostlyInside({ x: 120, y: 105, width: 60, height: 20 }, blur)).toBe(
@@ -976,6 +987,24 @@ describe("the recheck's last limits (C2423)", () => {
     expect(recheckFinds([under], 2000, panel, samples, REGIONS, OWN)).toEqual(
       []
     )
+    // Two covers on one stretch hide it once: a quarter, refused.
+    const twice = {
+      ...r,
+      blurs: [
+        ...r.blurs,
+        ...(["record", "doubtful"] as const).map((why) => ({
+          why,
+          box: { x: 500, y: 10, width: 500, height: 180 },
+          fromMs: 0,
+          toMs: 60_000,
+        })),
+      ],
+    }
+    expect(
+      recheckFinds([under], 2000, twice, samples, REGIONS, OWN).map(
+        (f) => f.kind
+      )
+    ).toEqual(["doubtful"])
     // Touching a records blur from outside, or a fill by 10 px: refused.
     const beside = tallAt("bin", { x: 970, y: 100, width: 420, height: 600 })
     expect(

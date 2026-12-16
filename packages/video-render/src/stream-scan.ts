@@ -103,35 +103,27 @@ const DENY_PATTERNS: Readonly<Record<PatternKind, RegExp>> = {
 }
 
 /**
- * Whether a run is a date: year, month and day (2026-12-15, 26-12-15) or
- * day, month and year either way round (15.12.2026, 12/15/26), or a year
- * and a month (2026-12, 12/2026), with one date separator between them and
- * a month and day that exist. A grouping alone ("12 34 5678", "482 913") is
- * a number.
+ * Whether a run is a date: year, month and day (2026-12-15) or day, month
+ * and year either way round (15.12.2026, 12-15-2026), or a year and a month
+ * (2026-12), with one date separator between them and a month and day that
+ * exist. A two-digit year is never a date ("12-06-13" may be a sign-in
+ * code), and a grouping alone ("12 34 5678", "482 913") is a number.
  */
 function dateShaped(run: string): boolean {
   const t = run.trim()
   const month = (n: number): boolean => n >= 1 && n <= 12
   const day = (n: number): boolean => n >= 1 && n <= 31
-  const year = (n: number): boolean => n >= 1900 && n <= 2099
-  const ymd = /^(\d{4})([-/.])(\d{2})\2(\d{2})$/u.exec(t)
+  const ymd = /^(\d{4})([-.])(\d{2})\2(\d{2})$/u.exec(t)
   if (ymd !== null) return month(Number(ymd[3])) && day(Number(ymd[4]))
-  const dmy = /^(\d{2})([-/.])(\d{2})\2(\d{4}|\d{2})$/u.exec(t)
+  const dmy = /^(\d{2})([-.])(\d{2})\2(\d{4})$/u.exec(t)
   if (dmy !== null) {
     const a = Number(dmy[1])
     const b = Number(dmy[3])
-    const c = Number(dmy[4])
-    const short = dmy[4]?.length === 2
-    return (
-      (month(a) && day(b)) ||
-      (day(a) && month(b)) ||
-      (short && month(b) && day(c))
-    )
+    return (month(a) && day(b)) || (day(a) && month(b))
   }
-  const ym = /^(\d{4})[-/.](\d{2})$/u.exec(t)
-  if (ym !== null) return year(Number(ym[1])) && month(Number(ym[2]))
-  const my = /^(\d{2})[-/.](\d{4})$/u.exec(t)
-  return my !== null && month(Number(my[1])) && year(Number(my[2]))
+  const ym = /^(\d{4})[-.](\d{2})$/u.exec(t)
+  const year = Number(ym?.[1])
+  return ym !== null && year >= 1900 && year <= 2099 && month(Number(ym[2]))
 }
 
 /**
@@ -259,6 +251,42 @@ export const overlapArea = (a: Box, b: Box): number =>
 export const mostlyInside = (a: Box, b: Box): boolean => {
   const shared = overlapArea(a, b)
   return shared > 0 && shared >= STREAM_POLICY.mostlyShare * a.width * a.height
+}
+
+/**
+ * The share of `box` that the union of `covers` hides: where covers overlap
+ * each other, their shared area counts once.
+ */
+export function coveredShare(box: Box, covers: ReadonlyArray<Box>): number {
+  const clipped = covers
+    .map((c) => ({
+      x0: Math.max(box.x, c.x),
+      x1: Math.min(right(box), right(c)),
+      y0: Math.max(box.y, c.y),
+      y1: Math.min(bottom(box), bottom(c)),
+    }))
+    .filter((c) => c.x0 < c.x1 && c.y0 < c.y1)
+  const xs = [...new Set(clipped.flatMap((c) => [c.x0, c.x1]))].sort(
+    (a, b) => a - b
+  )
+  let area = 0
+  for (let i = 0; i + 1 < xs.length; i += 1) {
+    const x0 = xs[i] ?? 0
+    const x1 = xs[i + 1] ?? 0
+    const ys = clipped
+      .filter((c) => c.x0 <= x0 && c.x1 >= x1)
+      .map((c) => [c.y0, c.y1] as const)
+      .sort((a, b) => a[0] - b[0])
+    let tall = 0
+    let reach = -Infinity
+    for (const [y0, y1] of ys) {
+      const from = Math.max(y0, reach)
+      if (y1 > from) tall += y1 - from
+      reach = Math.max(reach, y1)
+    }
+    area += (x1 - x0) * tall
+  }
+  return area / Math.max(1, box.width * box.height)
 }
 
 /** Whether two boxes are the same box. */

@@ -238,7 +238,8 @@ Two promises are held by a test, and the `describe` names carry their IDs.
   - _Family:_ each find kind (`FIND_KINDS`), on the desktop and on the phone, seen and heard.
   - _Tolerance:_ words Whisper mishears in both its hearings (two different models, LSR3), and
     anything no pattern names, fall to LSR4. Covering every run of 6 or more digits (`digitsLeast`,
-    so a sign-in code "482 913" is one) blurs some harmless figures (a table, a timestamp).
+    so a sign-in code "482 913" is one) blurs some harmless figures (a table, a timestamp), and
+    a date with a two-digit year ("12-06-13") is blurred as one could be a code.
 - **Promise LSR2, a cut is cleared only when every sampled moment of it was read.**
   - _Claim:_ `redact` (`packages/video-render/src/stream-redaction.ts`) clears a span only when
     its samples leave no stretch wider than `sampleEveryMs` unread, edges included
@@ -256,7 +257,9 @@ Two promises are held by a test, and the `describe` names carry their IDs.
   - _Tolerance:_ a change the scene score puts below `sceneChange.threshold` (a few characters
     on a still screen), or, shown and gone between two samples, a change in a second whose
     `mostPerSecond` biggest changes were elsewhere outside the webcam (a scroll and a flash in
-    the same second, or motion a setup names no `webcam` box for), is not read. The second
+    the same second, or motion a setup names no `webcam` box for), or a change inside the
+    `webcam` box, which is never scored, is not read: the setup's webcam box must stay clear of
+    where notifications land. The second
     read samples at other times, halfway between and at
     the cut's own changes (LSR3), which narrows this; LSR4's frame sheet is the last look.
 
@@ -300,7 +303,7 @@ Two promises are held by a test, and the `describe` names carry their IDs.
 >   - loosens what the second read or hearing forgives or misses: `glyphConfidence`,
 >     `alikeShare`, `mostlyShare`, `tallestWordShare`, `secondHearing`, `sceneChange`,
 >     `sampleEveryMs`, `minConfidence`, `digitsLeast` or `padPx` in `stream-policy.ts`, or `tall`,
->     `mostlyInside`, `overlapArea`, `wholly`, `likeness`, `changeTimes`, `changeFilter` or
+>     `mostlyInside`, `overlapArea`, `coveredShare`, `wholly`, `likeness`, `changeTimes`, `changeFilter` or
 >     `findsInFrame`;
 >   - writes raw read or heard text into `index.md` or `evidence.json`, or anything raw
 >     (`index.json`, a work folder, a landing file left on any path) into `--out`, or a file's name
