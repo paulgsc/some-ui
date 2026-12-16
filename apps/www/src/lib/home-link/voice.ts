@@ -18,6 +18,7 @@ import type {
   OutboxPort,
   OutboxView,
   StoredBite,
+  DoneWaitingPort,
   Unread,
 } from "@some-ui/game-week"
 
@@ -35,7 +36,7 @@ import { libraryTakesDesk } from "@/lib/library-takes"
 import { rustWeekDesk } from "@/lib/rust-rounds"
 import { reflections } from "@/lib/session-reflection"
 import { phoneVoiceHome } from "@/lib/voice-home"
-import { goingStraight } from "@/lib/voice-home/model"
+import { doneWaiting, goingStraight } from "@/lib/voice-home/model"
 import type {
   Unsendable,
   VoiceHomeState,
@@ -243,10 +244,12 @@ export function outboxView(
   unread: Unread,
   bites: ReadonlyArray<StoredBite>,
   home: VoiceHomeState,
+  gone: ReadonlySet<string>,
   sending: boolean | null
 ): OutboxView {
+  // What the bites' limit counts as waiting is what waits here (GWR1).
+  const done = doneWaitingOf(home, gone)
   const homeHolds = new Set(home.held)
-  const refused = new Set(home.refused.map(({ id }) => id))
   const since = bites.flatMap(({ homeSince }) =>
     homeSince === undefined ? [] : [homeSince]
   )
@@ -257,10 +260,13 @@ export function outboxView(
     // A bite the record says home holds never waits, even if home's
     // answers here were lost.
     waiting: bites.filter(
-      ({ id, homeSince }) =>
-        homeSince === undefined && !homeHolds.has(id) && !refused.has(id)
+      ({ id, homeSince }) => homeSince === undefined && !done.has(id)
     ).length,
-    refused: bites.filter(({ id }) => refused.has(id)).length,
+    // One tried again waits again; one whose recording is gone was never
+    // home's to refuse.
+    refused: bites.filter(
+      ({ id }) => done.has(id) && !homeHolds.has(id) && !gone.has(id)
+    ).length,
     sending,
     onHome:
       since.length === 0
@@ -298,6 +304,7 @@ export const gameOutbox: OutboxPort = {
       bites.unread(),
       bites.getSnapshot(),
       phoneVoiceHome().getSnapshot(),
+      copyPasses.getSnapshot().gone,
       sendsHome(pairing())
     )
     // The same view while nothing changed, as `useSyncExternalStore` asks.
@@ -309,6 +316,57 @@ export const gameOutbox: OutboxPort = {
       phoneGameBites().subscribe(listener),
       phoneVoiceHome().subscribe(listener),
       homeLink().subscribe(listener),
+      copyPasses.subscribe(listener),
+    ]
+    return (): void => {
+      for (const stop of stops) stop()
+    }
+  },
+}
+
+/** The ids `doneWaitingOf` last made, and what they were made from. */
+let doneWaitingFrom: {
+  readonly held: VoiceHomeState["held"]
+  readonly refused: VoiceHomeState["refused"]
+  readonly gone: ReadonlySet<string>
+  readonly ids: ReadonlySet<string>
+} | null = null
+
+/**
+ * The notes that wait for home no more (GWR1): `doneWaiting`'s, and those
+ * the last copy pass found gone; the same set while no input moved.
+ */
+export function doneWaitingOf(
+  home: Pick<VoiceHomeState, "held" | "refused">,
+  gone: ReadonlySet<string>
+): ReadonlySet<string> {
+  const { held, refused } = home
+  if (
+    doneWaitingFrom?.held === held &&
+    doneWaitingFrom.refused === refused &&
+    doneWaitingFrom.gone === gone
+  )
+    return doneWaitingFrom.ids
+  const ids = new Set([...doneWaiting(home), ...gone])
+  doneWaitingFrom = { held, refused, gone, ids }
+  return ids
+}
+
+/**
+ * The game bites that wait for home no more, for the bites' limit
+ * (`@some-ui/game-week`'s GWR1, #2264): home holds them, refused them, or
+ * the last copy pass found their recording gone.
+ */
+export const gameDoneWaiting: DoneWaitingPort = {
+  getSnapshot: () =>
+    doneWaitingOf(
+      phoneVoiceHome().getSnapshot(),
+      copyPasses.getSnapshot().gone
+    ),
+  subscribe(listener): () => void {
+    const stops = [
+      phoneVoiceHome().subscribe(listener),
+      copyPasses.subscribe(listener),
     ]
     return (): void => {
       for (const stop of stops) stop()

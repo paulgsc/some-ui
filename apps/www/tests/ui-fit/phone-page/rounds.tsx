@@ -10,7 +10,12 @@
 import type { JSX } from "react"
 import { useState } from "react"
 import type { GameWeekPorts, OutboxPort, StoredBite } from "@some-ui/game-week"
-import { fixtureFeed, GameWeek, storedPrefs } from "@some-ui/game-week"
+import {
+  fixtureFeed,
+  GameWeek,
+  NONE_DONE_WAITING,
+  storedPrefs,
+} from "@some-ui/game-week"
 import type { SpokenTakes, SpokenTakeSnapshot } from "@some-ui/leetype"
 import type { RefineCard, RustRoundsPorts } from "@some-ui/rust-rounds"
 import { INDEXING_01, keptRounds, RustRounds } from "@some-ui/rust-rounds"
@@ -185,6 +190,7 @@ function gameWeekPorts(): { ports: GameWeekPorts; actions: FitActions } {
     startRecording: mic.startRecording,
     owner: microphoneOwner(),
     player: simulatedPlayer(),
+    doneWaiting: NONE_DONE_WAITING,
     store: {
       audio: () => Promise.resolve(new Blob(["said"])),
       keep: (bite) => keepNow([...kept, bite]).then(() => "kept" as const),

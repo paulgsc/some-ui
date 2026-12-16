@@ -32,7 +32,7 @@ import type {
   GameWeekState,
 } from "./machine"
 import { homeChoice, initialState, step } from "./machine"
-import type { BiteStore, PrefsPort } from "./ports"
+import type { BiteStore, PrefsPort, DoneWaitingPort } from "./ports"
 
 /** How often a bite's clock and level are read while it records. */
 const TAKE_TICK_MS = 100
@@ -43,6 +43,12 @@ const PAGE_TICK_MS = 500
 export type GameWeekPorts = {
   startRecording: StartRecording
   store: BiteStore
+  /**
+   * The bites that wait for home no more (GWR1): home holds them, refused
+   * them, or their recording is gone. Required, so no screen counts them
+   * against the limit for want of it.
+   */
+  doneWaiting: DoneWaitingPort
   feed: FeedPort
   prefs: PrefsPort
   /** Milliseconds since the epoch. */
@@ -238,6 +244,12 @@ export function createGameWeek(ports: GameWeekPorts): GameWeekRuntime {
       tellHome()
       const unwatchStore = ports.store.subscribe(reconcile)
       reconcile()
+      const tellDoneWaiting = (): void => {
+        const ids = ports.doneWaiting.getSnapshot()
+        if (ids !== state.doneWaiting) dispatch({ type: "doneWaiting", ids })
+      }
+      const unwatchDoneWaiting = ports.doneWaiting.subscribe(tellDoneWaiting)
+      tellDoneWaiting()
       const ticking = setInterval(
         () => dispatch({ type: "clock", ...clock() }),
         PAGE_TICK_MS
@@ -245,6 +257,7 @@ export function createGameWeek(ports: GameWeekPorts): GameWeekRuntime {
       return () => {
         clearInterval(ticking)
         unwatchStore()
+        unwatchDoneWaiting()
         told = null
         unwatchFeed()
         unwatchPage()

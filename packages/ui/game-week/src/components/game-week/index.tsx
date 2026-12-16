@@ -50,6 +50,7 @@ import {
   MODE_WORDS,
   noGamesLine,
   noOfferLine,
+  atLimitLine,
   outboxLine,
   TIER_TITLES,
   unitLine,
@@ -560,17 +561,23 @@ export const GameWeek = ({
   const view = offerView(state)
   const noGame = noGameWhy(state)
   const asking = activity.kind === "asking"
-  const say = (said: Said): void => dispatch({ type: "say", said })
-  const pickFromLegend = (scenario: ScenarioId): void => {
-    setPanel("none")
-    const said = everyScenario(scenario)
-    dispatch(asking ? { type: "answer", said } : { type: "say", said })
-  }
   const outboxWords = outboxLine(waiting)
   // A line put away stays away until the screen says another; Undo stays.
   const [heard, setHeard] = useState("")
   if (state.notice === "" && heard !== "") setHeard("")
   const said = state.notice === heard ? "" : state.notice
+  // A tap past the bites' limit says so again, though that notice was put
+  // away (GWR1); any other notice put away stays away.
+  const say = (what: Said): void => {
+    if (heard === atLimitLine(state.waitingMaxMs)) setHeard("")
+    dispatch({ type: "say", said: what })
+  }
+  const pickFromLegend = (scenario: ScenarioId): void => {
+    setPanel("none")
+    const said = everyScenario(scenario)
+    if (asking) dispatch({ type: "answer", said })
+    else say(said)
+  }
   // Whichever bite Undo is open on: a keep can answer after the next bite
   // is taken.
   const undoOffered = state.undo !== null && !asking
