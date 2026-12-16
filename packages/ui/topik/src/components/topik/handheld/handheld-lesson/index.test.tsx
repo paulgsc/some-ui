@@ -1094,6 +1094,34 @@ describe("HandheldLesson", () => {
     expect(document.querySelector('[data-slot="lens-card"]')).not.toBeNull()
   })
 
+  it("says no pace went when a set picked again drops a word never read", async () => {
+    const store = createReadAloudStore(memoryStorage())
+    const unread = STARTER_SET.words[0]?.id ?? ""
+    renderLesson({
+      speaker: voice(() => Promise.resolve({ kind: "heard" })),
+      readAloudStore: store,
+    })
+    const pick = (deck: object): Promise<void> =>
+      pickFile(NEW_WORDS, () =>
+        Promise.resolve(JSON.stringify({ schemaVersion: 1, ...deck }))
+      )
+    await pick(STARTER_SET)
+    await screen.findByText(/^Added /)
+    await pick({
+      ...STARTER_SET,
+      words: STARTER_SET.words.filter(({ id }) => id !== unread),
+      lines: STARTER_SET.lines.filter((line) =>
+        line.words.every(({ wordId }) => wordId !== unread)
+      ),
+    })
+    await vi.waitFor(() =>
+      expect(store.sets()[0]?.deck.words.some(({ id }) => id === unread)).toBe(
+        false
+      )
+    )
+    expect(screen.queryByText(/pace is gone/)).toBeNull()
+  })
+
   it("keeps the paces of words no set names yet, and lets go only what a set picked again drops", async () => {
     const store = createReadAloudStore(memoryStorage())
     // One starter word, and one level-one word the starter set does not name.
