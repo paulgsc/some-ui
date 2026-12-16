@@ -124,9 +124,9 @@ function framingOf(scene: FramedScene, opening: Opening): CastFraming {
 /**
  * A cut list's scene as `castFraming` reads it: a card or a picture shows;
  * anything else is talk, by `speaker` (null for a voice neither cast member
- * is) and whether it `asks`, sharing one area only when its layout is the
- * cards layout (`CUT_LAYOUTS`); every other layout, and none, gives each
- * character its own stage (`drawHost`).
+ * is) and whether it `asks`, sharing one area only in the cards layout
+ * (`CUT_LAYOUTS`), which a scene naming none takes from its series' default;
+ * every other layout gives each character its own stage (`drawHost`).
  */
 export function framedScene(
   shot: CutShot,
@@ -140,7 +140,9 @@ export function framedScene(
         speaker,
         asks,
         durationMs: shot.durationMs,
-        shared: shot.layout === CUT_LAYOUTS.portrait.talk,
+        shared:
+          (shot.layout ?? CUT_LAYOUTS.portrait.talk) ===
+          CUT_LAYOUTS.portrait.talk,
       }
 }
 

@@ -179,7 +179,7 @@ describe("framedScene: a cut list's scene as castFraming reads it", () => {
     burnIns: [],
     idea: { origin: "agent" },
   }
-  it("a picture or a card shows; talk shares one area unless on the sideline", () => {
+  it("a picture or a card shows; talk shares one area only in the cards layout", () => {
     expect(
       framedScene(
         { ...shot, burnIns: [{ kind: "chart", params: {} }] },
@@ -193,8 +193,9 @@ describe("framedScene: a cut list's scene as castFraming reads it", () => {
     expect(
       framedScene({ ...shot, layout: "sideline-talk" }, null, false)
     ).toEqual(talk(null, 9000, false, false))
+    // A scene naming no layout is drawn in its series' default, the cards.
     expect(framedScene(shot, "tin-owlet", false)).toEqual(
-      talk("tin-owlet", 9000, false, false)
+      talk("tin-owlet", 9000, false, true)
     )
     expect(
       framedScene(
