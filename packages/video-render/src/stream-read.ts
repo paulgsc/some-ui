@@ -165,7 +165,8 @@ export function sceneList(csv: string): ReadonlyArray<StreamScene> {
  * the picture change (`select='gt(scene,x)',metadata=print` printing each
  * frame's `pts_time:` and its `lavfi.scene_score=` to stderr), its clock
  * starting at `offsetMs`: in any one second, the `mostPerSecond` that changed
- * most, so a webcam's steady noise does not crowd out a flash.
+ * most. A whole-frame score: motion anywhere outranks a small change, which
+ * is why the webcam is painted out before ffmpeg scores (`pictureChanges`).
  */
 export function changeTimes(
   stderr: string,

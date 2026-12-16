@@ -191,7 +191,8 @@ later step, not built yet.
 
 The owner's `setup.json`, beside the recording and never in the repo, names:
 
-- their layout's regions: the phone mirror, and where app screens show records;
+- their layout's regions: the phone mirror, the webcam (left out of where the picture
+  changes), and where app screens show records;
 - their private terms: home's hostnames, the Wi-Fi's name, other people's names;
 - the app chrome that is never a record.
 
@@ -236,24 +237,27 @@ Two promises are held by a test, and the `describe` names carry their IDs.
 
   - _Family:_ each find kind (`FIND_KINDS`), on the desktop and on the phone, seen and heard.
   - _Tolerance:_ words Whisper mishears in both its hearings (two different models, LSR3), and
-    anything no pattern names, fall to LSR4. Covering every run of 7 or more digits blurs some
-    harmless figures (a table, a timestamp).
+    anything no pattern names, fall to LSR4. Covering every run of 6 or more digits (`digitsLeast`,
+    so a sign-in code "482 913" is one) blurs some harmless figures (a table, a timestamp).
 - **Promise LSR2, a cut is cleared only when every sampled moment of it was read.**
   - _Claim:_ `redact` (`packages/video-render/src/stream-redaction.ts`) clears a span only when
     its samples leave no stretch wider than `sampleEveryMs` unread, edges included
     (`unreadStretches`), and every sample was read. A sample is taken every `sampleEveryMs` and
-    wherever the picture changes (`sceneChange`, `changeTimes`), each the frame on screen at its
+    wherever the picture changes (`sceneChange`, `changeTimes`, scored with the setup's
+    `webcam` box painted out, `changeFilter`), each the frame on screen at its
     own time, sought on its own (`sampleTimes`, `seekArgs`). Each find is covered from the
     sample before the first that shows it to the sample after the last, where a neighbouring
     sample that reads a word of the find's line on its box still shows it. The words heard
     `contextMs` either side of the span are read with it, so a number its edge splits is muted
     where it is said inside.
   - _Family:_ unread samples, gaps inside the span and at each edge, finds at one sample and
-    at several, a neighbour that misreads a find, a change between samples, words across the
-    span's edges.
+    at several, a neighbour that misreads a find, a change between samples beside a moving
+    webcam, words across the span's edges.
   - _Tolerance:_ a change the scene score puts below `sceneChange.threshold` (a few characters
-    on a still screen), or a change in a second that changed less than its `mostPerSecond`
-    biggest changes, shown and gone between two samples, is not read. The second read samples at other times, halfway between and at
+    on a still screen), or, shown and gone between two samples, a change in a second whose
+    `mostPerSecond` biggest changes were elsewhere outside the webcam (a scroll and a flash in
+    the same second, or motion a setup names no `webcam` box for), is not read. The second
+    read samples at other times, halfway between and at
     the cut's own changes (LSR3), which narrows this; LSR4's frame sheet is the last look.
 
 > **LSR3: only a cleared, rechecked cut is kept, and a session reads nothing raw.**
@@ -269,15 +273,20 @@ Two promises are held by a test, and the `describe` names carry their IDs.
 >   - reads that file again unlike the first read (upscaled, other page modes, frames halfway
 >     between the first read's and where the cut's picture changes) and hears it again with
 >     another Whisper model, refusing what
->     `recheckFinds` finds (it forgives only a record or doubtful find read as glyphs wholly under
->     covers, never a pattern's or a phone screen's, and a clear word reread to the letter, or
->     alike against a cover or over an opaque fill, never under the blurs, C2423), any stretch left unread, and any window the second hearing
+>     `recheckFinds` finds (it forgives only a record or doubtful find whose every word was read
+>     below `glyphConfidence` and lies wholly under a cover, or is taller than half the frame
+>     (`tall`), touches a cover and lies mostly inside the phone or mostly under the covers
+>     together; never a pattern's or a phone screen's find; and a clear word reread to the
+>     letter, or alike against a cover or over an opaque fill, never mostly under the blurs,
+>     C2423), any stretch left unread, and any window the second hearing
 >     heard less than half of (`unheardStretches`);
->   - renames it to `cut.mp4` only when that second read and hearing find nothing;
+>   - renames it to `cut.mp4` only when that second read and hearing find nothing, through a
+>     landing file in `--out` it removes in a `finally`;
 >   - removes its work folder on every path, a stop by signal included.
 >
 >   `index.md` and `evidence.json` hold what was read and heard only with every find replaced by
->   its kind (`redactedLines`, `redactedWords`). What either command prints is a refusal's own
+>   its kind (`redactedLines`, `redactedWords`), and name the recording by its `sha256`, never
+>   its file's name. What either command prints is a refusal's own
 >   words or the name of the step that failed, never a file's contents. No command writes the
 >   recording, its frames, its words, the known lines or `index.json` outside the `--raw`
 >   folder, nor anything but `index.md`, `evidence.json` and `cut.mp4` into `--out`, which
@@ -285,16 +294,17 @@ Two promises are held by a test, and the `describe` names carry their IDs.
 >   network. `stream-tools.ts` runs every tool through
 >   `runTool` (`node.ts`), its arguments a list, never a shell.
 >
-> - _Falsified by_ a hunk in `stream-cli.ts`, `stream-tools.ts` or `stream-redaction.ts` that
->   does any of these:
+> - _Falsified by_ a hunk in any file of the Scope that does any of these:
 >   - writes or copies a file outside `--out` and `--raw`, or adds a network call (an upload,
 >     a fetch, a remote transcriber);
 >   - loosens what the second read or hearing forgives or misses: `glyphConfidence`,
 >     `alikeShare`, `mostlyShare`, `tallestWordShare`, `secondHearing`, `sceneChange`,
->     `sampleEveryMs`, `minConfidence` or `padPx` in `stream-policy.ts`, or `tall`,
->     `mostlyInside`, `wholly`, `likeness`, `changeTimes` or `findsInFrame`;
+>     `sampleEveryMs`, `minConfidence`, `digitsLeast` or `padPx` in `stream-policy.ts`, or `tall`,
+>     `mostlyInside`, `overlapArea`, `wholly`, `likeness`, `changeTimes`, `changeFilter` or
+>     `findsInFrame`;
 >   - writes raw read or heard text into `index.md` or `evidence.json`, or anything raw
->     (`index.json`, a work folder) into `--out`, or lets `--out` and `--raw` be one folder or
+>     (`index.json`, a work folder, a landing file left on any path) into `--out`, or a file's name
+>     into `index.md` or `evidence.json`, or lets `--out` and `--raw` be one folder or
 >     one inside the other;
 >   - lets the recording's metadata or chapter marks into `cut.mp4`;
 >   - checks the second hearing by anything coarser than `unheardStretches`' windows, or counts

@@ -24,7 +24,7 @@ import {
   redactedWords,
   type OcrLine,
 } from "@video-render/stream-scan"
-import { seekArgs } from "@video-render/stream-tools"
+import { changeFilter, seekArgs } from "@video-render/stream-tools"
 import { describe, expect, it } from "vitest"
 
 const FRAME = { width: 1920, height: 1080 }
@@ -76,6 +76,10 @@ describe("findsInFrame: the checklist read off a frame (LSR1, #3969)", () => {
     ["dial 12 34 56 78 now", "phone-number"],
     ["tel 12 34 5678 now", "phone-number"],
     ["tel 2026 12 15 now", "phone-number"],
+    ["code 482913 here", "phone-number"],
+    ["code 482 913 here", "phone-number"],
+    ["code 482-913 here", "phone-number"],
+    ["code 48.29.13 here", "phone-number"],
   ])("%s is a %s find, boxed on its own words", (text, kind) => {
     const finds = findsInFrame([line(text, 60, 300)], REGIONS, OWN)
     const find = finds.find((f) => f.kind === kind)
@@ -127,6 +131,9 @@ describe("findsInFrame: the checklist read off a frame (LSR1, #3969)", () => {
 
   it("a date, a clock and a version are no phone number", () => {
     expect(kinds([line("due 15.12.2026 and 12/15/2026", 60, 60)])).toEqual([])
+    expect(
+      kinds([line("on 15.12.26, 26-12-15, 2026-12 and 12.2026", 60, 60)])
+    ).toEqual([])
     expect(
       kinds([line("on 2026-12-15 at 12:30:45 with v1.2.3", 60, 60)])
     ).toEqual([])
@@ -642,6 +649,13 @@ describe("sampling: each frame sought on its own, at its own time (LSR2)", () =>
     expect(sampleTimes(0, 2000, 1000, 500)).toEqual([500, 1500, 1950])
   })
 
+  it("paints the webcam out before scoring where the picture changes", () => {
+    expect(changeFilter(undefined)).toMatch(/^select=/u)
+    expect(changeFilter({ x: 10, y: 20, width: 320, height: 240 })).toMatch(
+      /^drawbox=x=10:y=20:w=320:h=240:color=black:t=fill,select=/u
+    )
+  })
+
   it("seeks before the input and writes one frame, per time", () => {
     const args = seekArgs("My Videos/a b.mkv", 12_000, "f.png", "first")
     expect(args.indexOf("-ss")).toBeLessThan(args.indexOf("-i"))
@@ -769,7 +783,7 @@ describe("the carry and the recheck read a find's own line (LSR2, C2423)", () =>
     expect(recheckFinds([block], 2000, r, samples, REGIONS, OWN)).toEqual([])
   })
 
-  it("a word taller than a fifth of the frame is a picture region, kept in every read", () => {
+  it("a word taller than half the frame is a picture region, kept in every read", () => {
     expect(tall({ box: { height: 966 } }, 1080)).toBe(true)
     expect(tall({ box: { height: 120 } }, 1080)).toBe(false)
   })
@@ -913,6 +927,102 @@ describe("the recheck's last limits (C2423)", () => {
     expect(
       recheckFinds([big], 2000, r, samples, REGIONS, OWN).map((f) => f.kind)
     ).toContain("doubtful")
+  })
+  it("forgives a tall glyph over a cover only mostly inside the phone or under the covers", () => {
+    if (fill === undefined) throw new Error("no fill")
+    const records = {
+      ...r,
+      blurs: [
+        ...r.blurs,
+        { why: "record" as const, box: RECORDS, fromMs: 0, toMs: 60_000 },
+      ],
+    }
+    const tallAt = (
+      text: string,
+      box: { x: number; y: number; width: number; height: number }
+    ): OcrLine => ({ words: [{ text, box, conf: 20 }] })
+    // The blurred phone, read as one glyph: mostly inside the phone, over a
+    // small blur on it.
+    const onPhone = {
+      ...r,
+      blurs: [
+        ...r.blurs,
+        {
+          why: "record" as const,
+          box: { x: 1400, y: 400, width: 100, height: 100 },
+          fromMs: 0,
+          toMs: 60_000,
+        },
+      ],
+    }
+    const phone = tallAt("bin", { x: 1390, y: 90, width: 420, height: 900 })
+    expect(recheckFinds([phone], 2000, onPhone, samples, REGIONS, OWN)).toEqual(
+      []
+    )
+    // Mostly under the covers together, the phone aside.
+    const panel = {
+      ...r,
+      blurs: [
+        ...r.blurs,
+        {
+          why: "record" as const,
+          box: { x: 0, y: 0, width: 800, height: 1000 },
+          fromMs: 0,
+          toMs: 60_000,
+        },
+      ],
+    }
+    const under = tallAt("bin", { x: 500, y: 10, width: 500, height: 700 })
+    expect(recheckFinds([under], 2000, panel, samples, REGIONS, OWN)).toEqual(
+      []
+    )
+    // Touching a records blur from outside, or a fill by 10 px: refused.
+    const beside = tallAt("bin", { x: 970, y: 100, width: 420, height: 600 })
+    expect(
+      recheckFinds([beside], 2000, records, samples, REGIONS, OWN).map(
+        (f) => f.kind
+      )
+    ).toEqual(["doubtful"])
+    const code = tallAt("482913", {
+      x: fill.x - 390,
+      y: 100,
+      width: 400,
+      height: 600,
+    })
+    expect(
+      recheckFinds([code], 2000, r, samples, REGIONS, OWN).map((f) => f.kind)
+    ).not.toEqual([])
+    const word = tallAt("bin", {
+      x: fill.x - 390,
+      y: 100,
+      width: 400,
+      height: 600,
+    })
+    expect(
+      recheckFinds([word], 2000, r, samples, REGIONS, OWN).map((f) => f.kind)
+    ).toEqual(["doubtful"])
+  })
+  it("refuses a clear word's reread when it lies mostly under the blurs", () => {
+    const at = { x: 240, y: 300, width: 40, height: 30 }
+    const reread: OcrLine = { words: [{ text: "at", box: at, conf: 45 }] }
+    expect(recheckFinds([reread], 2000, r, samples, REGIONS, OWN)).toEqual([])
+    const blurred = {
+      ...r,
+      blurs: [
+        ...r.blurs,
+        {
+          why: "record" as const,
+          box: { x: 230, y: 290, width: 60, height: 50 },
+          fromMs: 0,
+          toMs: 60_000,
+        },
+      ],
+    }
+    expect(
+      recheckFinds([reread], 2000, blurred, samples, REGIONS, OWN).map(
+        (f) => f.kind
+      )
+    ).toEqual(["doubtful"])
   })
   it("never forgives one letter more than the clear words, past a fill's edge", () => {
     if (fill === undefined) throw new Error("no fill")

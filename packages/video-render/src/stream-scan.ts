@@ -103,28 +103,43 @@ const DENY_PATTERNS: Readonly<Record<PatternKind, RegExp>> = {
 }
 
 /**
- * Whether a run is a date: year, month and day (2026-12-15) or day, month
- * and year either way round (15.12.2026, 12/15/2026), with one date
- * separator between them and a month and day that exist. A grouping alone
- * ("12 34 5678") is a number.
+ * Whether a run is a date: year, month and day (2026-12-15, 26-12-15) or
+ * day, month and year either way round (15.12.2026, 12/15/26), or a year
+ * and a month (2026-12, 12/2026), with one date separator between them and
+ * a month and day that exist. A grouping alone ("12 34 5678", "482 913") is
+ * a number.
  */
 function dateShaped(run: string): boolean {
-  const ymd = /^(\d{4})([-/.])(\d{2})\2(\d{2})$/u.exec(run.trim())
-  const dmy = /^(\d{2})([-/.])(\d{2})\2(\d{4})$/u.exec(run.trim())
+  const t = run.trim()
   const month = (n: number): boolean => n >= 1 && n <= 12
   const day = (n: number): boolean => n >= 1 && n <= 31
+  const year = (n: number): boolean => n >= 1900 && n <= 2099
+  const ymd = /^(\d{4})([-/.])(\d{2})\2(\d{2})$/u.exec(t)
   if (ymd !== null) return month(Number(ymd[3])) && day(Number(ymd[4]))
-  if (dmy === null) return false
-  const a = Number(dmy[1])
-  const b = Number(dmy[3])
-  return (month(a) && day(b)) || (day(a) && month(b))
+  const dmy = /^(\d{2})([-/.])(\d{2})\2(\d{4}|\d{2})$/u.exec(t)
+  if (dmy !== null) {
+    const a = Number(dmy[1])
+    const b = Number(dmy[3])
+    const c = Number(dmy[4])
+    const short = dmy[4]?.length === 2
+    return (
+      (month(a) && day(b)) ||
+      (day(a) && month(b)) ||
+      (short && month(b) && day(c))
+    )
+  }
+  const ym = /^(\d{4})[-/.](\d{2})$/u.exec(t)
+  if (ym !== null) return year(Number(ym[1])) && month(Number(ym[2]))
+  const my = /^(\d{2})[-/.](\d{4})$/u.exec(t)
+  return my !== null && month(Number(my[1])) && year(Number(my[2]))
 }
 
 /**
  * The numbers in one run of digits and separators, by character span within
  * it, failing closed: a run of `digitsLeast` digits or more is blurred whole,
  * however its groups split it (two numbers side by side, one dialled from
- * abroad, "9123 4567", a number said digit by digit), so no number's tail is
+ * abroad, "9123 4567", a sign-in code "482 913", a number said digit by
+ * digit), so no number's tail is
  * ever left over. A date is the one run left alone; a clock's colons end a
  * run.
  */
@@ -177,6 +192,8 @@ const SCREEN_WORDS: Readonly<
 export type Regions = {
   /** The mirrored phone, blurred whole on a notification or a call. */
   readonly phone?: Box
+  /** The owner's webcam, left out of where the picture changes: its motion is never text. */
+  readonly webcam?: Box
   /** Where the owner's app screens show records; unknown text there is blurred. */
   readonly records?: ReadonlyArray<Box>
 }
@@ -233,14 +250,20 @@ const inside = (b: Box, region: Box): boolean => {
 export const overlaps = (a: Box, b: Box): boolean =>
   a.x < right(b) && b.x < right(a) && a.y < bottom(b) && b.y < bottom(a)
 
+/** The area two boxes share, in pixels. */
+export const overlapArea = (a: Box, b: Box): number =>
+  Math.max(0, Math.min(right(a), right(b)) - Math.max(a.x, b.x)) *
+  Math.max(0, Math.min(bottom(a), bottom(b)) - Math.max(a.y, b.y))
+
 /** Whether at least `mostlyShare` of `a`'s area lies inside `b`. */
 export const mostlyInside = (a: Box, b: Box): boolean => {
-  const w = Math.min(right(a), right(b)) - Math.max(a.x, b.x)
-  const h = Math.min(bottom(a), bottom(b)) - Math.max(a.y, b.y)
-  return (
-    w > 0 && h > 0 && w * h >= STREAM_POLICY.mostlyShare * a.width * a.height
-  )
+  const shared = overlapArea(a, b)
+  return shared > 0 && shared >= STREAM_POLICY.mostlyShare * a.width * a.height
 }
+
+/** Whether two boxes are the same box. */
+export const sameBox = (a: Box, b: Box): boolean =>
+  a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height
 
 /** Whether all of `a` lies inside `b`. */
 export const wholly = (a: Box, b: Box): boolean =>
@@ -409,13 +432,7 @@ export function findsInFrame(
           wordsAt(line, joined.starts, d.from, d.to).map((w) => w.box)
         )
         const again = finds.some(
-          (f) =>
-            f.kind === d.kind &&
-            box !== null &&
-            f.box.x === box.x &&
-            f.box.y === box.y &&
-            f.box.width === box.width &&
-            f.box.height === box.height
+          (f) => f.kind === d.kind && box !== null && sameBox(f.box, box)
         )
         if (box !== null && !again) finds.push({ kind: d.kind, box })
       }

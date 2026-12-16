@@ -35,7 +35,7 @@ export const STREAM_POLICY = {
    * flash between the once-a-second samples).
    */
   sceneChange: { threshold: 0.002, mostPerSecond: 3 },
-  /** A word OCR reads taller than this share of the frame is a picture region (a blurred phone), never legible text; only the recheck may forgive one, over a cover and below glyph confidence (C2423). */
+  /** A word OCR reads taller than this share of the frame is a picture region (a blurred phone), never legible text; only the recheck may forgive one, below glyph confidence and mostly inside the phone or under the covers (C2423). */
   tallestWordShare: 0.5,
   /** The share of a box that must lie inside another for it to count as mostly inside. */
   mostlyShare: 0.5,
@@ -49,8 +49,11 @@ export const STREAM_POLICY = {
   minConfidence: 60,
   /** A doubtful word needs this many letters or digits to count: a lone mark is noise. */
   doubtfulLetters: 2,
-  /** A run of this many digits or more is a number to blur whole, unless it is a date. */
-  digitsLeast: 7,
+  /**
+   * A run of this many digits or more, spaced or not, is a number to blur
+   * whole, unless it is a date: six, so a sign-in code ("482 913") is one.
+   */
+  digitsLeast: 6,
   /** How far apart, in heights of its text, two of OCR's lines on one row may be and still be one line. */
   rowGapHeights: 4,
   /**

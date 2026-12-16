@@ -22,7 +22,7 @@ import {
   type StreamWord,
 } from "./stream-read"
 import { seconds, type Frame } from "./stream-redaction"
-import type { OcrLine } from "./stream-scan"
+import type { Box, OcrLine } from "./stream-scan"
 
 /** What a recording is: its length, frame and sound streams. */
 export type Probed = {
@@ -231,6 +231,19 @@ export async function hear(
 }
 
 /**
+ * The filter that scores where the picture changes: the `webcam` box painted
+ * black first, so the owner moving on camera never scores as a change.
+ */
+export function changeFilter(webcam: Box | undefined): string {
+  const { threshold } = STREAM_POLICY.sceneChange
+  const still =
+    webcam === undefined
+      ? ""
+      : `drawbox=x=${String(webcam.x)}:y=${String(webcam.y)}:w=${String(webcam.width)}:h=${String(webcam.height)}:color=black:t=fill,`
+  return `${still}select='gt(scene\\,${String(threshold)})',metadata=print:key=lavfi.scene_score`
+}
+
+/**
  * Where the picture of `file` changes between `fromMs` and `toMs`, by
  * ffmpeg's scene score (`sceneChange`): extra times to read a frame at, so
  * a flash or a scroll between the once-a-second samples is read too; null
@@ -240,9 +253,10 @@ export async function pictureChanges(
   file: string,
   fromMs: number,
   toMs: number,
+  webcam: Box | undefined,
   work: string
 ): Promise<ReadonlyArray<number> | null> {
-  const { threshold, mostPerSecond } = STREAM_POLICY.sceneChange
+  const { mostPerSecond } = STREAM_POLICY.sceneChange
   const ran = await runTool(
     "ffmpeg",
     [
@@ -256,7 +270,7 @@ export async function pictureChanges(
       file,
       "-an",
       "-vf",
-      `select='gt(scene\\,${String(threshold)})',metadata=print:key=lavfi.scene_score`,
+      changeFilter(webcam),
       "-f",
       "null",
       "-",

@@ -85,6 +85,7 @@ import {
 const SetupSchema = z.strictObject({
   regions: z.strictObject({
     phone: BoxSchema.optional(),
+    webcam: BoxSchema.optional(),
     records: z.array(BoxSchema).optional(),
   }),
   terms: z.array(z.string()),
@@ -248,7 +249,7 @@ async function index(file: string): Promise<void> {
     values.setup,
     ...(values.known === undefined ? [] : [values.known]),
   ])
-  // An output folder from before the raw folder was apart may hold an index.
+  // `--out` holds no index.
   await rm(join(out, "index.json"), { force: true })
   step = "probing the recording"
   const facts = await probe(file)
@@ -292,12 +293,13 @@ async function index(file: string): Promise<void> {
         })(),
       })
     step = "writing the index"
+    const sum = await sha256(file)
     await writeFile(
       join(raw, "index.json"),
       `${JSON.stringify({
         schema: INDEX_SCHEMA,
         recording: basename(file),
-        sha256: await sha256(file),
+        sha256: sum,
         durationMs: facts.durationMs,
         words: placed,
       })}\n`
@@ -326,7 +328,7 @@ async function index(file: string): Promise<void> {
     ].sort((a, b) => a.atMs - b.atMs)
     await writeFile(
       join(out, "index.md"),
-      `# ${basename(file)}\n\n${events.map((e) => `- ${stamp(e.atMs)} ${e.line}`).join("\n")}\n`
+      `# Recording ${sum.slice(0, 12)}\n\n${events.map((e) => `- ${stamp(e.atMs)} ${e.line}`).join("\n")}\n`
     )
     say(`wrote ${join(out, "index.md")}`)
   })
@@ -353,7 +355,7 @@ async function cut(file: string): Promise<void> {
     file,
     values.setup,
   ])
-  // An output folder from before the raw folder was apart may hold an index.
+  // `--out` holds no index.
   await rm(join(out, "index.json"), { force: true })
   const video = join(out, "cut.mp4")
   const evidenceFile = join(out, "evidence.json")
@@ -398,8 +400,13 @@ async function cut(file: string): Promise<void> {
       toMs: Math.min(facts.durationMs, toMs + sampleEveryMs),
     }
     const changes =
-      (await pictureChanges(file, edge.fromMs, edge.toMs, work)) ??
-      fail(["where the picture changes can't be found"])
+      (await pictureChanges(
+        file,
+        edge.fromMs,
+        edge.toMs,
+        setup.regions.webcam,
+        work
+      )) ?? fail(["where the picture changes can't be found"])
     step = "reading the span's frames"
     say(`${step}…`)
     const shots = await framesAt(
@@ -428,7 +435,7 @@ async function cut(file: string): Promise<void> {
       done: boolean
     ): StreamEvidence => ({
       schema: STREAM_EVIDENCE_SCHEMA,
-      recording: { file: basename(file), sha256: sum },
+      recording: { sha256: sum },
       span,
       samples: samples.map((s) => ({
         atMs: s.atMs,
@@ -464,7 +471,7 @@ async function cut(file: string): Promise<void> {
     say(`${step}, unlike the first read, and hearing it…`)
     const length = toMs - fromMs
     const changedAgain =
-      (await pictureChanges(partial, 0, length, work)) ??
+      (await pictureChanges(partial, 0, length, setup.regions.webcam, work)) ??
       fail(["where the cut's picture changes can't be found"])
     const again = await framesAt(
       partial,
@@ -545,20 +552,28 @@ async function cut(file: string): Promise<void> {
     // is the evidence written as cleared.
     step = "keeping the cut"
     const landing = join(out, ".cut.partial.mp4")
-    // Removed if the run is stopped mid-copy, as the work folder is.
+    // Removed if the run is stopped or the copy fails: `--out` keeps only
+    // its three files.
     working.add(landing)
-    await copyFile(partial, landing)
-    await rename(landing, video)
-    working.delete(landing)
+    try {
+      await copyFile(partial, landing)
+      await rename(landing, video)
+    } finally {
+      await rm(landing, { force: true })
+      working.delete(landing)
+    }
     await writeFile(evidenceFile, evidenceText(evidence(recheck, true)))
     say(`cleared: ${video}`)
   })
 }
 
 async function main(): Promise<void> {
-  const [command, file] = process.argv.slice(2)
-  if (file === undefined || !existsSync(file))
+  const [command, given] = process.argv.slice(2)
+  if (given === undefined || !existsSync(given))
     return fail(["usage: stream <index|cut> <recording> …"])
+  // Every tool runs in a work folder of its own, so the recording is named
+  // by its whole path.
+  const file = resolve(given)
   if (command === "index") return index(file)
   if (command === "cut") return cut(file)
   return fail([`${String(command)}: the commands are index and cut`])

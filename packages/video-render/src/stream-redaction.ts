@@ -22,13 +22,16 @@ import {
   findsInWords,
   mostlyInside,
   normalized,
+  overlapArea,
   overlaps,
+  sameBox,
   union,
   wholly,
   type Box,
   type FindKind,
   type FrameFind,
   type OcrLine,
+  type OcrWord,
   type PrivateTerms,
   type Regions,
 } from "./stream-scan"
@@ -105,9 +108,6 @@ const grown = (b: Box, pad: number, frame: Frame): Box => {
     height: Math.min(frame.height, Math.ceil(b.y + b.height + pad)) - y,
   }
 }
-
-const sameBox = (a: Box, b: Box): boolean =>
-  a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height
 
 /** Blurs of one box and kind that meet or overlap in time, joined. */
 function joined(blurs: ReadonlyArray<Blur>): ReadonlyArray<Blur> {
@@ -288,9 +288,11 @@ function likeness(a: string, b: string): number {
  * refuses the cut (LSR3). Every find counts but two kinds of noise, each
  * judged against what was already judged (C2423, moving C2422):
  *
- * - a record or doubtful find whose every word lies wholly inside a cover
- *   there at `atMs` and was read below `glyphConfidence`: the covered pixels
- *   read as glyphs. A pattern's find (an address, a key, a number, a private
+ * - a record or doubtful find whose every word was read below
+ *   `glyphConfidence` and lies wholly inside a cover there at `atMs`, or is
+ *   taller than `tallestWordShare` of the frame, touches a cover, and lies
+ *   mostly inside the phone or mostly under the covers together: the
+ *   covered pixels read as glyphs. A pattern's find (an address, a key, a number, a private
  *   term) or a phone screen's is never forgiven: read through a cover at
  *   all, the cover failed;
  * - a doubtful word, not mostly under the blurs, that is the very letters
@@ -340,10 +342,18 @@ export function recheckFinds(
             !finds.some((box) => overlaps(w.box, box))
         )
     })
-  // How much of a box lies under the blurs, together.
-  const underBlurs = (box: Box): number =>
-    blurred.reduce((sum, b) => sum + overlapArea(box, b), 0) /
+  // How much of a box lies under some boxes, together.
+  const under = (box: Box, boxes: ReadonlyArray<Box>): number =>
+    boxes.reduce((sum, b) => sum + overlapArea(box, b), 0) /
     Math.max(1, box.width * box.height)
+  // A picture region read as one tall glyph (a blurred phone): forgiven
+  // over a cover only where a cover could make it, mostly inside the phone
+  // or mostly under the covers.
+  const tallGlyph = (w: OcrWord): boolean =>
+    tall(w, r.frame.height) &&
+    covers.some((box) => overlaps(w.box, box)) &&
+    ((regions.phone !== undefined && mostlyInside(w.box, regions.phone)) ||
+      under(w.box, covers) >= mostlyShare)
   return lines.flatMap((line) =>
     findsInFrame([line], regions, own).filter((f) => {
       const words = line.words.filter((w) => mostlyInside(w.box, f.box))
@@ -353,16 +363,14 @@ export function recheckFinds(
         words.every(
           (w) =>
             w.conf < glyphConfidence &&
-            (covers.some((box) => wholly(w.box, box)) ||
-              (tall(w, r.frame.height) &&
-                covers.some((box) => overlaps(w.box, box))))
+            (covers.some((box) => wholly(w.box, box)) || tallGlyph(w))
         )
       if (glyphs) return false
       if (f.kind !== "doubtful") return true
       // Under the blurs a word may be what they failed to hide; under an
       // opaque fill nothing can be read, so a word stretched over one is
       // read from its visible part.
-      if (underBlurs(f.box) >= mostlyShare) return true
+      if (under(f.box, blurred) >= mostlyShare) return true
       const beside = covers.some((box) =>
         overlaps(f.box, {
           x: box.x - padPx,
@@ -403,11 +411,6 @@ export function recheckFinds(
     })
   )
 }
-
-/** The area two boxes share, in pixels. */
-const overlapArea = (a: Box, b: Box): number =>
-  Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) *
-  Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y))
 
 /**
  * Each window of a cut, `windowMs` long, where the first hearing heard
@@ -490,7 +493,8 @@ export const STREAM_EVIDENCE_SCHEMA = "stream.redaction/1"
 
 const StreamEvidenceSchema = z.strictObject({
   schema: z.literal(STREAM_EVIDENCE_SCHEMA),
-  recording: z.strictObject({ file: z.string().min(1), sha256: z.string() }),
+  // By its sha256 alone: a file's name can carry a name or a date.
+  recording: z.strictObject({ sha256: z.string() }),
   span: z.strictObject({
     fromMs: z.number().int().nonnegative(),
     toMs: z.number().int().positive(),
