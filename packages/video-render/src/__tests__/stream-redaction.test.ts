@@ -364,26 +364,38 @@ describe("stream-read: the tools' outputs", () => {
 })
 
 describe("webcamRefusal: a webcam box never switches change scoring off (LSR2)", () => {
-  it("takes a small box clear of the phone and records, and refuses the rest", () => {
-    const cam = { x: 0, y: 840, width: 320, height: 240 }
-    expect(webcamRefusal({ ...REGIONS, webcam: cam }, FRAME)).toBeNull()
+  const refusal = (
+    webcam: { x: number; y: number; width: number; height: number },
+    regions = REGIONS
+  ): string | null => webcamRefusal({ ...regions, webcam }, FRAME)
+  it("takes a small box clear of the phone and records, inside the frame", () => {
+    expect(refusal({ x: 0, y: 840, width: 320, height: 240 })).toBeNull()
     expect(webcamRefusal(REGIONS, FRAME)).toBeNull()
-    // A quarter of the frame, flush with its corner, is the most it takes.
-    const quarter = { x: 0, y: 540, width: 960, height: 540 }
-    expect(webcamRefusal({ ...REGIONS, webcam: quarter }, FRAME)).toBeNull()
-    expect(
-      webcamRefusal(
-        { ...REGIONS, webcam: { x: 0, y: 480, width: 1000, height: 600 } },
-        FRAME
-      )
-    ).toBe("the setup's webcam box takes too much of the frame")
-    for (const webcam of [
-      { x: 0, y: 0, width: 1920, height: 1080 },
-      { x: 1700, y: 900, width: 320, height: 240 },
-      { x: 1300, y: 840, width: 320, height: 240 },
-      { x: -10, y: 840, width: 320, height: 240 },
-    ])
-      expect(webcamRefusal({ ...REGIONS, webcam }, FRAME)).not.toBeNull()
+  })
+  it("refuses a box past the frame's edge, clear of the phone and records", () => {
+    expect(refusal({ x: 0, y: 900, width: 320, height: 240 })).toBe(
+      "the setup's webcam box lies outside the frame"
+    )
+    expect(refusal({ x: 1000, y: 0, width: 921, height: 60 })).toBe(
+      "the setup's webcam box lies outside the frame"
+    )
+  })
+  it("takes exactly a quarter of the frame, and refuses a pixel column more", () => {
+    expect(refusal({ x: 0, y: 540, width: 960, height: 540 })).toBeNull()
+    expect(refusal({ x: 0, y: 540, width: 961, height: 540 })).toBe(
+      "the setup's webcam box takes too much of the frame"
+    )
+  })
+  it("refuses a box over the phone, or over a records region outside it", () => {
+    expect(refusal({ x: 1300, y: 840, width: 320, height: 240 })).toBe(
+      "the setup's webcam box overlaps the phone or a records region"
+    )
+    const desk = { x: 100, y: 100, width: 300, height: 200 }
+    const regions = { ...REGIONS, records: [RECORDS, desk] }
+    expect(refusal({ x: 200, y: 250, width: 320, height: 240 }, regions)).toBe(
+      "the setup's webcam box overlaps the phone or a records region"
+    )
+    expect(refusal({ x: 200, y: 250, width: 320, height: 240 })).toBeNull()
   })
 })
 

@@ -150,7 +150,13 @@ export function clockMs(text: string): number | null {
 const working = new Set<string>()
 for (const signal of ["SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"] as const)
   process.on(signal, () => {
-    for (const dir of working) rmSync(dir, { recursive: true, force: true })
+    for (const dir of working)
+      try {
+        rmSync(dir, { recursive: true, force: true })
+      } catch {
+        // A file a tool still holds (Windows): say nothing, its path
+        // included; the folder is under --raw, which stays home.
+      }
     process.exit(130)
   })
 
@@ -581,7 +587,7 @@ async function main(): Promise<void> {
   const file = resolve(given)
   if (command === "index") return index(file)
   if (command === "cut") return cut(file)
-  return fail([`${String(command)}: the commands are index and cut`])
+  return fail(["the commands are index and cut"])
 }
 
 await main().catch((e: unknown) => {
