@@ -53,7 +53,7 @@ source "$here/pair-ui.sh"
 # device's clock set to <start> (toybox `date`'s MMDDhhmmCCYY.ss, UTC;
 # FROZEN_AT when not given).
 walk() {
-  local app=$1 sample=$2 into=${3:-$walks} theme=${4:-} start=${5:-110209302026.00}
+  local app=$1 sample=$2 into=${3:-$walks} theme=${4:-} start=${5:-}
   # Its logs' name: the app, and the theme when it has one.
   local tag=$app${theme:+-$theme}
   node "$here/stub-home.mjs" --port 8787 --control 8788 \
@@ -75,6 +75,24 @@ walk() {
     return 1
   fi
   local ok=yes
+  # WALK13 (#4016): a walk whose row names its own start has the clock set
+  # there before its app is installed, so the set after pairing moves it
+  # back only the seconds the install and pairing took.
+  # - Claim: under a running app, walk() never sets the clock of a walk
+  #   with its own start back more than its install and pairing took.
+  # - Family: rows naming a start, at any distance before the time the walk
+  #   runs. A row with no start is set to FROZEN_AT after pairing, back by
+  #   whatever ran since the last set (minutes after the snips), as before.
+  # - Proof: walk.test.ts's WALK13 test holds the order of the two sets
+  #   around the install; the stall itself is read from run 49729695656's
+  #   logcat (clock-day set from 09:31 to 06:30 under a running WebView:
+  #   frames 6.8 s apart, the page 0 px wide), not from a test.
+  if [ -n "$start" ] && ! adb shell date "$start" > /dev/null; then
+    echo "::error title=Walks::the device's clock could not be set for $app before its install"
+    kill "$stub_pid" 2>/dev/null || true
+    stub_pid=
+    return 1
+  fi
   # paired: a clean install paired through its own screen, tried twice, since
   # one pairing can land on a form scrolled past its first field.
   paired() { install "$debug_apk" && pair_by_ui; }
@@ -91,7 +109,7 @@ walk() {
     # ready-device.sh set it before the snips, so the walk's screens say the
     # same day and time whatever the snips took. The page's own clock runs
     # on from there: a take needs time to pass.
-    if ! adb shell date "$start" > /dev/null; then
+    if ! adb shell date "${start:-110209302026.00}" > /dev/null; then
       echo "::error title=Walks::the device's clock could not be set for $app"
       ok=no
     elif ! (cd "$repo" && pnpm --filter @some-ui/video-motion motion walk "$app" \

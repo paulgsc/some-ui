@@ -590,6 +590,22 @@ describe("Clock's whole day (C2428)", () => {
     })
   })
 
+  it("WALK13: sets a walk's own start before its app is installed, never hours back under a running page", () => {
+    const script = repoFile("apps/mobile/walk/walk-apk.sh")
+    const body = script.slice(script.indexOf("walk() {"))
+    const before = body.indexOf(
+      'if [ -n "$start" ] && ! adb shell date "$start"'
+    )
+    const install = body.indexOf("paired() { install")
+    const after = body.indexOf('adb shell date "${start:-110209302026.00}"')
+    expect(before).toBeGreaterThan(-1)
+    expect(install).toBeGreaterThan(before)
+    // And again once paired, back only the seconds pairing took.
+    expect(after).toBeGreaterThan(install)
+    // A walk with no start of its own (Snips Capture's) sets nothing before.
+    expect(body).toContain("start=${5:-}")
+  })
+
   it("starts the device's clock where its sample's day starts (walk-apk.sh's table)", () => {
     const row = repoFile("apps/mobile/walk/walk-apk.sh")
       .split("\n")
