@@ -57,11 +57,12 @@ export const DaySaid = ({
       <h2 className="text-sm font-medium">{S.title}</h2>
       <p className="text-muted-foreground text-xs">{S.hint}</p>
       <TakeList
+        fullPage="sendHome"
         pattern={desk.pattern}
         answers={line}
         takes={takes}
         label={S.say}
-        full={full ? <p className="text-sm">{S.full}</p> : undefined}
+        full={full ? S.full : undefined}
       />
       {said.map((t) => (
         <Button

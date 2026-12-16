@@ -11,7 +11,15 @@ import type { SpokenTakeView } from "@leetype/lib/leetype/spoken-take"
 import type { SessionScreen } from "@leetype/types/session-file"
 import { rubricText } from "@leetype/types/session-file"
 import { assertNever } from "@some-ui/core-utils"
-import { Button, Label, Notice, TakeItem, Textarea } from "@some-ui/shared"
+import type { RoomPage } from "@some-ui/shared"
+import {
+  Button,
+  Label,
+  RefusalNotice,
+  TakeItem,
+  Textarea,
+  toPage,
+} from "@some-ui/shared"
 import type { TakePlace } from "@some-ui/voice-capture"
 
 type RecordScreen = Extract<SessionScreen, { type: "record" }>
@@ -109,6 +117,9 @@ const TickedRubric: FC<{
   )
 }
 
+/** The answers make room once home holds them: the key to a full phone (KEY1). */
+const FULL_PAGE: RoomPage = "sendHome"
+
 /**
  * A spoken answer (canon v1.2, Def. 9.5): the prompt, then tap to record,
  * type instead, or pass. The take is the take pattern's parts (`TakeItem`):
@@ -158,6 +169,7 @@ export const RecordScreenView: FC<RecordScreenProps> = ({
   const takeItem = (fullSaid?: string): JSX.Element | null =>
     take === null ? null : (
       <TakeItem
+        fullPage={FULL_PAGE}
         view={take.item}
         onTap={onTap}
         onPlay={onPlay}
@@ -246,9 +258,7 @@ export const RecordScreenView: FC<RecordScreenProps> = ({
         Pass
       </Button>
       {typing && fullWords !== null && (
-        <Notice tone="warning" dismissible>
-          {fullWords}
-        </Notice>
+        <RefusalNotice refusal={toPage(fullWords, FULL_PAGE)} />
       )}
     </article>
   )

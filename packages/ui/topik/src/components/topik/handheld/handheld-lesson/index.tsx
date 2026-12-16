@@ -128,6 +128,7 @@ import {
   readySets,
   resolveSets,
   setLevel,
+  setsFull,
   setsInUse,
   wordsLeaving,
 } from "@topik/lib/topik/read-aloud/added-sets"
@@ -286,8 +287,10 @@ export const HandheldLesson = ({
       inUse.length + fresh > ADDED_SET_LIMIT
     ) {
       say({
-        tone: "problem",
-        text: `This phone keeps ${ADDED_SET_LIMIT} word sets in use and has ${inUse.length}, so these ${fresh} weren't added. Archiving some makes room.`,
+        tone: "full",
+        refusal: setsFull(
+          `This phone keeps ${ADDED_SET_LIMIT} word sets in use and has ${inUse.length}, so these ${fresh} weren't added. Archiving some makes room.`
+        ),
       })
       return null
     }
@@ -297,7 +300,11 @@ export const HandheldLesson = ({
     for (const text of texts) {
       const intake = intakeSet(text, next)
       if (!intake.ok) {
-        say({ tone: "problem", text: intake.error })
+        say(
+          "full" in intake
+            ? { tone: "full", refusal: intake.full }
+            : { tone: "problem", text: intake.error }
+        )
         return null
       }
       next = addSet(next, intake.deck, now().toISOString())
@@ -386,8 +393,10 @@ export const HandheldLesson = ({
       inUse.length + archived.length + missing.length > ADDED_SET_LIMIT
     ) {
       setRoutineNote({
-        tone: "problem",
-        text: `This phone keeps ${ADDED_SET_LIMIT} word sets in use and has ${inUse.length}, so this scene's sets weren't brought back. Archiving some makes room.`,
+        tone: "full",
+        refusal: setsFull(
+          `This phone keeps ${ADDED_SET_LIMIT} word sets in use and has ${inUse.length}, so this scene's sets weren't brought back. Archiving some makes room.`
+        ),
       })
       return false
     }

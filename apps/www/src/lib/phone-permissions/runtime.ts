@@ -3,6 +3,8 @@
  * `PermissionsPort` and re-reads every time the app comes back to the front
  * (the person may have just turned one on in Android's settings). The page
  * reads `snapshot` and dispatches taps; it holds nothing itself.
+ * Each wait on Android hangs on its own `AbortController`, which the model's
+ * `abandon` aborts; an answer to an aborted wait is never stepped (CBT1).
  */
 import { assertNever, createListeners } from "@some-ui/core-utils"
 
@@ -39,7 +41,10 @@ export type PermissionsPort = {
     ask: PhoneAsk,
     signal?: AbortSignal
   ) => Promise<PortResult<AskAnswer>>
-  readonly open: (screen: PhoneScreen) => Promise<PortResult<null>>
+  readonly open: (
+    screen: PhoneScreen,
+    signal?: AbortSignal
+  ) => Promise<PortResult<null>>
 }
 
 export type PermissionsRuntime = {
@@ -59,6 +64,15 @@ export function createPermissionsRuntime(
 ): PermissionsRuntime {
   let state = INITIAL
   const listeners = createListeners()
+  /** The wait on Android under way, if any. */
+  let waiting: AbortController | null = null
+
+  /** A fresh wait, letting go of any before it. */
+  const begin = (): AbortSignal => {
+    waiting?.abort()
+    waiting = new AbortController()
+    return waiting.signal
+  }
 
   // Answers that land after the page closed still settle the shared state,
   // so a row asked for just before leaving is never left busy.
@@ -96,7 +110,9 @@ export function createPermissionsRuntime(
         return
       }
       case "ask": {
-        const result = await port.ask(effect.ask)
+        const signal = begin()
+        const result = await port.ask(effect.ask, signal)
+        if (signal.aborted) return
         if (result.kind === "unavailable") dispatch({ type: "unavailable" })
         else if (result.kind === "failed") {
           dispatch({ type: "turn-on-failed", id: effect.id })
@@ -106,11 +122,18 @@ export function createPermissionsRuntime(
         return
       }
       case "open": {
-        const result = await port.open(effect.screen)
+        const signal = begin()
+        const result = await port.open(effect.screen, signal)
+        if (signal.aborted) return
         if (result.kind === "unavailable") dispatch({ type: "unavailable" })
         else if (result.kind === "failed") {
           dispatch({ type: "turn-on-failed", id: effect.id })
         } else dispatch({ type: "opened", id: effect.id })
+        return
+      }
+      case "abandon": {
+        waiting?.abort()
+        waiting = null
         return
       }
       default: {

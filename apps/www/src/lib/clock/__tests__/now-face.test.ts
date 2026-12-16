@@ -16,7 +16,7 @@ import type {
 import { dayOf } from "@/lib/clock/types"
 import { usualOf } from "@/lib/clock/usual"
 
-import { at, said, world } from "./world"
+import { at, hide, said, world } from "./world"
 
 /** A Wednesday: a 09:00–17:00 shift. */
 const WED: Day = 2 + 7 * 4
@@ -255,6 +255,93 @@ describe("CLL6: a routine's steps are on the ring, measured against their target
       target: 20,
       pill: { case: "left", minutes: 11, of: "target" },
     })
+  })
+
+  it("holds no run of a routine hidden since: no steps, no next step from it (Codex on #3968)", () => {
+    const w = world(at(WED, 22, 15), {
+      checkIns: [
+        step("home/sleep/prepare/teeth", at(WED, 22)),
+        step("home/sleep/prepare/bathe", at(WED, 22, 6)),
+      ],
+    })
+    const hidden = hide("home/sleep/prepare")
+    const g = nowFace(
+      today({ ...w, policy: { ...w.policy, modes: hidden } }),
+      "home"
+    )
+    expect(g.routine).toBeNull()
+    expect(g.next?.source).not.toBe("routine")
+  })
+
+  it("holds the run of a step under way though it was hidden since, the next step counted from where it sits (Codex on #3968)", () => {
+    const w = world(at(WED, 22, 15), {
+      checkIns: [
+        step("home/sleep/prepare/teeth", at(WED, 22)),
+        step("home/sleep/prepare/bathe", at(WED, 22, 6)),
+      ],
+    })
+    const hidden = hide("home/sleep/prepare/bathe")
+    const g = nowFace(
+      today({ ...w, policy: { ...w.policy, modes: hidden } }),
+      "home"
+    )
+    expect(g.routine?.steps.map((st) => [st.task, st.state])).toEqual([
+      ["home/sleep/prepare/teeth", "done"],
+      ["home/sleep/prepare/bathe", "live"],
+      ["home/sleep/prepare/clothes", "ahead"],
+      ["home/sleep/prepare/bed", "ahead"],
+    ])
+    expect(g.next).toMatchObject({
+      task: "home/sleep/prepare/clothes",
+      source: "routine",
+    })
+  })
+
+  it("reads a hidden step said between two as in the run, and draws it not (review on #3968)", () => {
+    // Teeth, then bathing (hidden since), then clothes now: one run.
+    const w = world(at(WED, 22, 15), {
+      checkIns: [
+        step("home/sleep/prepare/teeth", at(WED, 22)),
+        step("home/sleep/prepare/bathe", at(WED, 22, 6)),
+        step("home/sleep/prepare/clothes", at(WED, 22, 12)),
+      ],
+    })
+    const g = nowFace(
+      today({
+        ...w,
+        policy: { ...w.policy, modes: hide("home/sleep/prepare/bathe") },
+      }),
+      "home"
+    )
+    expect(g.routine?.start).toBe(at(WED, 22))
+    expect(g.routine?.steps.map((st) => [st.task, st.state])).toEqual([
+      ["home/sleep/prepare/teeth", "done"],
+      ["home/sleep/prepare/clothes", "live"],
+      ["home/sleep/prepare/bed", "ahead"],
+    ])
+  })
+
+  it("gives a hidden step ahead no time on the ring (review on #3968)", () => {
+    const w = world(at(WED, 22, 5), {
+      checkIns: [step("home/sleep/prepare/teeth", at(WED, 22))],
+    })
+    const g = nowFace(
+      today({
+        ...w,
+        policy: { ...w.policy, modes: hide("home/sleep/prepare/clothes") },
+      }),
+      "home"
+    )
+    const of = (task: string): { from: number; until: number } | undefined =>
+      g.routine?.steps.find((st) => st.task === task)
+    expect(g.routine?.steps.map((st) => [st.task, st.state])).toEqual([
+      ["home/sleep/prepare/teeth", "live"],
+      ["home/sleep/prepare/bathe", "ahead"],
+      ["home/sleep/prepare/bed", "ahead"],
+    ])
+    expect(of("home/sleep/prepare/bed")?.from).toBe(
+      of("home/sleep/prepare/bathe")?.until
+    )
   })
 
   it("holds the run: the step done, the one under way, the rest ahead in order", () => {

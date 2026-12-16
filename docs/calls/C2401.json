@@ -1,0 +1,19 @@
+{
+  "id": "C2401",
+  "made": "2026-12-15",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/PermissionsPlugin.java",
+    "some-ui:apps/mobile/android/app/src/main/java/dev/paulgsc/someui/AskWatch.java"
+  ],
+  "chose": "A permission ask the app sends Android gives up on its own, rather than wait out the five-minute deadline, in two cases: Android never covered the app with its question within 5 seconds (NO_QUESTION), or its question closed and no answer came within 3 seconds of the app being back in front (NO_ANSWER). While the question covers the app, the ask waits as long as the person does. Either give-up is told in the failure log and logcat (SomeUI), and the screen says it in its own words: Settings › Permissions says it couldn't turn the row on from here, car Bluetooth that Android didn't answer about Nearby devices.",
+  "options": [
+    "Keep only the 300 s deadline in www; rejected: the owner waited five minutes twice on 2026-12-15 (#3959) with no sign of why",
+    "Shorten the www deadline for every ask; rejected: a person may leave Android's question up for longer, and a shorter deadline would give up on them",
+    "Give up natively when the app was never covered, or was uncovered with no answer, after 5 s and 3 s (chosen)",
+    "Bypass Capacitor's permission launcher and call ActivityCompat.requestPermissions with MainActivity forwarding results; rejected for now as more native plumbing than the evidence supports"
+  ],
+  "gray": "How long to wait before calling a question lost is a guess about how fast Android shows and answers it on this phone; too short reads a slow phone as a failure, too long is the hang the owner saw. No check or earlier decision settles it, and the owner meets it on the screen.",
+  "undo": "Raise QUESTION_MS and ANSWER_MS in PermissionsPlugin.java, or drop the two postDelayed checks to wait on the www deadline alone.",
+  "refs": ["#3959", "#3961", "#3937"]
+}

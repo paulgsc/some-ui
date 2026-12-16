@@ -21,7 +21,6 @@ import {
   Chip,
   Input,
   Label,
-  Notice,
   Sheet,
   SheetContent,
   SheetHeader,
@@ -48,6 +47,7 @@ import type { PlanVersion, Kind, Minute, PracticeId } from "@/lib/clock/types"
 import { DAY, STEP } from "@/lib/clock/types"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 
+import { ClockNotice } from "@/components/clock/clock-notice"
 import { EVENING, SHIFT_BACK, TimeSelect } from "./time-select"
 
 const W = CLOCK_WORDS
@@ -174,11 +174,7 @@ const Refused = ({
   why: string | null
   onDismiss: () => void
 }): JSX.Element | null =>
-  why === null ? null : (
-    <Notice tone="danger" onDismiss={onDismiss}>
-      {why}
-    </Notice>
-  )
+  why === null ? null : <ClockNotice line={why} onDismiss={onDismiss} />
 
 const AnswerBody = ({
   initialDraft,

@@ -427,6 +427,10 @@ export const LET_GO = {
       : `"${name}" leaves this phone, and can't be brought back.`,
   /** The phone-full offer of the oldest finished session. */
   room: {
+    /** The save that didn't fit, said first. */
+    full: "Phone full. Not saved.",
+    /** With no session to offer: its key is the page that makes room (KEY1). */
+    make: "Make room on this phone, then try again.",
     /**
      * Its ask, given the session's name and the day it was finished. The
      * host never opens a sentence: it may be the word "home".

@@ -11,7 +11,14 @@
 
 import type { JSX } from "react"
 import { useState } from "react"
-import { Button, Input, Label, Notice } from "@some-ui/shared"
+import {
+  Button,
+  Input,
+  Label,
+  Notice,
+  ROOM_PAGE_WORDS,
+  useRoomPage,
+} from "@some-ui/shared"
 import { useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 
@@ -69,11 +76,18 @@ const CookingLink = ({ base }: { base: string }): JSX.Element | null => {
   )
 }
 
-/** A sync's or send's end, said once. */
-const say = (result: SyncResult): void => {
+/**
+ * A sync's or send's end, said once; one that left some out for want of
+ * room carries its key, the page of what fills this phone (KEY1).
+ */
+const say = (result: SyncResult, room: (() => void) | null): void => {
   if (result.line === "") return
-  if (result.ok) toast.success(result.line)
-  else toast.error(result.line)
+  const action =
+    result.full === true && room !== null
+      ? { action: { label: ROOM_PAGE_WORDS.phoneStorage.label, onClick: room } }
+      : undefined
+  if (result.ok) toast.success(result.line, action)
+  else toast.error(result.line, action)
 }
 
 const StopButton = ({ stopping }: { stopping: boolean }): JSX.Element => (
@@ -211,7 +225,10 @@ export const DeviceSection = (): JSX.Element => {
       syncLessonsFrom(from, () => queryClient.invalidateQueries()),
     { presentation: "interactive" }
   )
-  useIntentEffect(sync, say)
+  const openRoom = useRoomPage()
+  useIntentEffect(sync, (result) => {
+    say(result, openRoom === null ? null : (): void => openRoom("phoneStorage"))
+  })
   const synced = lastSync()
   const unpair = useAsyncIntent((_: undefined) => homeLink().unpair(), {
     presentation: "interactive",

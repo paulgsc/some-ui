@@ -86,10 +86,13 @@ export function fits(param: TunedParam, value: number): boolean {
 
 /** The policy Clock guesses with now: `base`, with each accepted tune applied. */
 export function policyOf(
-  known: Pick<Known, "tunes" | "answers">,
+  known: Pick<Known, "tunes" | "answers" | "modes">,
   base: ClockPolicy = CLOCK_POLICY
 ): ClockPolicy {
-  let policy = base
+  // The owner's tree (#3965): the seed's own when they saved none, so a
+  // policy nothing moved is the base itself.
+  let policy =
+    known.modes === base.modes ? base : { ...base, modes: known.modes }
   for (const [param, tune] of known.tunes.accepted)
     if (isTunedParam(param) && fits(param, tune.to))
       policy = TUNED[param].write(policy, tune.to)

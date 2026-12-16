@@ -6,20 +6,29 @@
  */
 
 import type { ChangeEvent, JSX } from "react"
+import { useSyncExternalStore } from "react"
 import type { Intent } from "@some-ui/intent-kit"
 import { matchIntent } from "@some-ui/intent-kit"
-import { Input, Label, Separator, Switch } from "@some-ui/shared"
+import { Input, Label, Notice, Separator, Switch } from "@some-ui/shared"
 import { toast } from "sonner"
 
 import { useAsyncIntent } from "@/lib/intent"
 import { IntentButton, IntentFailure } from "@/lib/intent/render"
+import {
+  noteWords,
+  PERMISSIONS_WORDS,
+  waitWords,
+} from "@/lib/phone-permissions/words"
 import type { NudgePreferences } from "@/lib/study-nudge"
 import { decideNudge, SILENT_REASON_LABEL } from "@/lib/study-nudge"
 import { clockDayAt } from "@/lib/study-nudge/clock-source"
 import { nativeNudgePermission } from "@/lib/study-nudge/nudge-record"
 import {
+  letGoOfNudgeAsk,
+  nudgeAsking,
   requestNudgePermission,
   showTestNudge,
+  subscribeNudgeAsking,
 } from "@/lib/study-nudge/permission"
 import { useSessions } from "@/lib/tenant"
 
@@ -82,6 +91,7 @@ export const StudyNudgeSection = ({
   onChange: (next: NudgePreferences) => void
 }): JSX.Element => {
   const permission = nativeNudgePermission()
+  const asking = useSyncExternalStore(subscribeNudgeAsking, nudgeAsking)
 
   // Enabling is the user gesture that earns the permission prompt. A refusal
   // leaves the switch off.
@@ -92,12 +102,20 @@ export const StudyNudgeSection = ({
     }
 
     const granted = await requestNudgePermission()
+    // Not now: the person let go, and the switch stays as it was.
+    if (granted === "let-go") return
+    if (granted === "failed") {
+      toast("Reminders need notification permission", {
+        description: noteWords({ kind: "failed", id: "notifications" }),
+      })
+      return
+    }
     if (granted !== "granted") {
       toast("Reminders need notification permission", {
         description:
           granted === "denied"
             ? "Notifications are blocked for this app. Allow them in Android's app settings, then try again."
-            : "The permission prompt was dismissed.",
+            : "Notifications stay off. Turn reminders on again whenever you want them.",
       })
       return
     }
@@ -147,6 +165,14 @@ export const StudyNudgeSection = ({
       </div>
 
       {toggleFailure(toggleIntent.state)}
+
+      {asking ? (
+        <Notice
+          action={{ label: PERMISSIONS_WORDS.notNow, onClick: letGoOfNudgeAsk }}
+        >
+          {waitWords({ id: "notifications", on: "ask" })}
+        </Notice>
+      ) : null}
 
       {preferences.enabled ? (
         <>

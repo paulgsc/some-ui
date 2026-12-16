@@ -36,7 +36,46 @@ const QUICK_MS = 10_000
 /** Android's question waits on a person, who may leave it up a while. */
 const ASK_MS = 300_000
 
-function classify(error: unknown): ForeignVerdict {
+/**
+ * Why the plugin gave up on an ask it could not see through
+ * (`PermissionsPlugin.java`), said for the app's failure log, which is
+ * where the owner reads it; the native message, naming the permission,
+ * follows in its parenthesis.
+ */
+const NATIVE_GIVE_UPS: ReadonlyMap<string, string> = new Map([
+  [
+    "NO_QUESTION",
+    "Android didn't show its question about a permission, so nothing was asked.",
+  ],
+  [
+    "NO_ANSWER",
+    "Android's question about a permission closed, and its answer never reached the app.",
+  ],
+  [
+    "STILL_ASKING",
+    "Android hadn't finished with an earlier question, so it didn't ask this one.",
+  ],
+  [
+    "ANSWER_FAILED",
+    "Android answered about a permission, and the app couldn't read the answer.",
+  ],
+  ["ASK_FAILED", "The app couldn't ask Android about a permission."],
+])
+
+const codeOf = (error: unknown): string | undefined =>
+  typeof error === "object" &&
+  error !== null &&
+  "code" in error &&
+  typeof error.code === "string"
+    ? error.code
+    : undefined
+
+/** What a failure of the plugin means here; exported for its test. */
+export function classify(error: unknown): ForeignVerdict {
+  const gaveUp = NATIVE_GIVE_UPS.get(codeOf(error) ?? "")
+  if (gaveUp !== undefined) {
+    return { kind: "unreachable", retryable: true, summary: gaveUp }
+  }
   if (error instanceof ForeignDeadlineError) {
     return {
       kind: "unreachable",
@@ -99,10 +138,11 @@ export const nativePermissions: PermissionsPort = {
       ({ answer }): AskAnswer => answer,
       signal
     ),
-  open: (screen) =>
+  open: (screen, signal) =>
     through(
       QUICK_MS,
       () => Permissions.open({ screen }),
-      (): null => null
+      (): null => null,
+      signal
     ),
 }

@@ -4,7 +4,9 @@
  * - Family: every tap and every answer each walk below takes, at each of
  *   `PHONE_VIEWPORTS` (the phone held sideways among them): the phone-full
  *   prompt brought up by a refused save, with nothing to offer and with a
- *   session offered, dismissed by OK and by Not now, its Remove it working,
+ *   session offered; with nothing to offer, closed and its key to the page
+ *   that makes room pressed (KEY1, the prompt goes); with a session, put by
+ *   with Not now, its Remove it working,
  *   answered by a session that stays and by a failure, and a notice of
  *   rounds let go dismissed by Got it; a take item recorded and stopped (its
  *   clock running, its ending said), whose take reaches home, and whose
@@ -31,7 +33,11 @@ import { happens, tap, walkEachPhone } from "./harness"
 /** The phone-full prompt: nothing to offer, then a session offered. */
 const STORAGE: ReadonlyArray<Tap> = [
   happens("refuse", "a save is refused, nothing to offer"),
-  button("OK", "taps OK"),
+  button("Dismiss", "closes it"),
+  happens("refuse", "a save is refused again, nothing to offer"),
+  // ROOM_PAGE_WORDS.phoneStorage.label (@some-ui/shared, which this
+  // Node-side spec can't load whole).
+  button("Open My data", "taps its key, and it goes"),
   happens("refuseOffering", "a save is refused, a session offered"),
   button("Not now", "taps Not now"),
   happens("refuseOffering", "a save is refused again"),

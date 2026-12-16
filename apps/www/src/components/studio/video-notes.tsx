@@ -17,7 +17,14 @@ import {
   useSyncExternalStore,
 } from "react"
 import { assertNever, cn, formatTimecode, listed } from "@some-ui/core-utils"
-import { Button, Notice, TakeList, useTakePattern } from "@some-ui/shared"
+import type { Refusal } from "@some-ui/shared"
+import {
+  Button,
+  Notice,
+  RefusalNotice,
+  TakeList,
+  useTakePattern,
+} from "@some-ui/shared"
 
 import type { Category, Draft } from "@/lib/episode-feedback"
 import {
@@ -159,6 +166,16 @@ const PickButton = ({
   )
 }
 
+/** A video's notes full: its key is their download, which comes first (KEY1). */
+const refusedFor = (said: string, notes: VideoNotes): Refusal => ({
+  said,
+  wayOut: {
+    kind: "act",
+    label: WORDS.refused.download,
+    run: notes.download,
+  },
+})
+
 /** The pause's note: what was said, its tags, and keeping it. */
 const PauseNote = ({
   draft,
@@ -189,15 +206,12 @@ const PauseNote = ({
     <div className="flex flex-col gap-3">
       <p className="text-sm font-medium">{WORDS.at(draft.atMs)}</p>
       <TakeList
+        fullPage="phoneStorage"
         pattern={desk.pattern}
         answers={line}
         takes={takes}
         label={WORDS.speak}
-        full={
-          full ? (
-            <p className="text-sm">{WORDS.refused.takesFull}</p>
-          ) : undefined
-        }
+        full={full ? refusedFor(WORDS.refused.takesFull, notes) : undefined}
       />
       <fieldset className="flex flex-col gap-2">
         <legend className="text-sm">{WORDS.tags}</legend>
@@ -221,11 +235,17 @@ const PauseNote = ({
           </Button>
         </div>
       </fieldset>
-      {draft.refused !== null && (
+      {draft.refused === "full" ? (
+        <RefusalNotice
+          tone="danger"
+          dismissible={false}
+          refusal={refusedFor(WORDS.refused.full, notes)}
+        />
+      ) : draft.refused !== null ? (
         <Notice key={draft.refused} tone="danger">
           {WORDS.refused[draft.refused]}
         </Notice>
-      )}
+      ) : null}
       <div className="flex gap-2">
         <Button
           size="sm"

@@ -11,6 +11,7 @@ import {
   PERMISSIONS_WORDS,
   phoneWords,
   ROW_WORDS,
+  waitWords,
 } from "@/lib/phone-permissions/words"
 
 /** Android's own vocabulary, which the page never shows. */
@@ -26,6 +27,9 @@ describe("Settings › Permissions' words", () => {
       (["opened-screen", "offer-screen", "declined", "failed"] as const).map(
         (kind) => noteWords({ kind, id })
       )
+    ),
+    ...SWITCHABLE.flatMap((id) =>
+      (["ask", "open"] as const).map((on) => waitWords({ id, on }))
     ),
   ]
 

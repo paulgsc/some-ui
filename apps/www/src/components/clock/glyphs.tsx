@@ -39,7 +39,8 @@ import {
   Wrench,
 } from "lucide-react"
 
-import type { Glyph, Hue, Mode, ModeTree } from "@/lib/clock/modes"
+import type { Glyph, Hue } from "@/lib/clock/mode-basket"
+import type { Mode, ModeTree } from "@/lib/clock/modes"
 import { parentOf, placeOf } from "@/lib/clock/modes"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 
@@ -82,6 +83,20 @@ export const HUE_TEXT: Readonly<Record<Hue, string>> = {
   teal: "text-mode-teal",
   blue: "text-mode-blue",
   violet: "text-mode-violet",
+}
+
+/** A glyph in a hue, as the basket offers it: the editor's pickers and rows, which a tree doesn't name yet. */
+export const BasketGlyph = ({
+  glyph,
+  hue,
+  className,
+}: {
+  glyph: Glyph
+  hue: Hue
+  className?: string
+}): JSX.Element => {
+  const Drawn = DRAWN[glyph]
+  return <Drawn aria-hidden className={cn(HUE_TEXT[hue], className)} />
 }
 
 export const ModeGlyph = ({

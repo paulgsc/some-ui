@@ -5,6 +5,7 @@ import { plannedIn } from "@/lib/clock/correct"
 import { dayView } from "@/lib/clock/day"
 import type { Known } from "@/lib/clock/fold"
 import { fold } from "@/lib/clock/fold"
+import { SEED_TREE } from "@/lib/clock/modes"
 import { freeze } from "@/lib/clock/plan-version"
 import { CLOCK_POLICY } from "@/lib/clock/policy"
 import type { Happened, Minute } from "@/lib/clock/types"
@@ -27,6 +28,8 @@ function known(happened: Partial<Happened> = {}): Known {
       day <= WED ? freeze(day, facts(), CLOCK_POLICY, at(day, 6)) : null,
     tunes: fold([]).tunes,
     answers: [],
+    modes: SEED_TREE,
+    unread: [],
   }
 }
 
