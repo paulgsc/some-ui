@@ -28,20 +28,20 @@ import { KINDS } from "@/lib/my-data/model"
 type Part = { readonly bytes: number; readonly count: number }
 
 /** The parts a kind's copies split into, by where each is kept. */
-type PartName = "homeToo" | "onlyHere" | "notKnown"
+type PartName = "homeToo" | "onlyHere" | "notTaken" | "notKnown"
 
 /**
- * Where each place puts a copy: home has it too; only on this phone (here,
- * on its way home, or one home wouldn't take); or not placed yet, while the
- * pairing record is read.
+ * Where each place puts a copy: home has it too; only on this phone, here
+ * or on its way home; one home wouldn't take (#3975), whose own page says
+ * why and what can be done; or not placed yet, while the pairing record is
+ * read.
  * Exhaustive, so a new place is placed here before it compiles.
  */
 const PART_OF: Readonly<Record<TakePlace, PartName>> = {
   home: "homeToo",
   phone: "onlyHere",
   going: "onlyHere",
-  // Home wouldn't take it (#3975): only here, until it is tried again.
-  refused: "onlyHere",
+  refused: "notTaken",
   unknown: "notKnown",
 }
 
@@ -82,6 +82,7 @@ export function breakdownOf(use: StorageUse, phone: PhoneRead): Breakdown {
         of,
         homeToo: part("homeToo"),
         onlyHere: part("onlyHere"),
+        notTaken: part("notTaken"),
         notKnown: part("notKnown"),
         bytes: sumOf(mine),
       },

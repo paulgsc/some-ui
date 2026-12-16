@@ -3,9 +3,10 @@
  * "Everything on this phone", as a table of what holds it that adds up to
  * it (`lib/phone-room`). Each row keeps its edges (#3981): a kind of
  * recording opens its own My data page, where each can be played or deleted
- * through My data's delete and its receipt; what is only on this phone opens
- * Settings, Home, where it is sent; and copies home has too are said, with
- * how that kind's leave (`LEAVES`). Nothing here deletes or lets go.
+ * through My data's delete and its receipt, or one home wouldn't take tried
+ * again; what is only on this phone opens Settings, Home, where it is sent;
+ * and copies home has too are said, with how that kind's leave (`LEAVES`).
+ * Nothing here deletes or lets go.
  *
  * Device build only, like `lib/phone-room` (`build.paths.ts`): render it
  * behind an inline `import.meta.env.VITE_DEVICE_BACKEND === "true"`.
@@ -54,6 +55,11 @@ const KindRow = ({ kind }: { kind: KindRoom }): JSX.Element => (
     {kind.homeToo.count > 0 && (
       <p className="text-muted-foreground text-xs">
         {W.homeToo(kind.homeToo.count, formatSize(kind.homeToo.bytes))}
+      </p>
+    )}
+    {kind.notTaken.count > 0 && (
+      <p className="text-muted-foreground text-xs">
+        {W.notTaken(kind.notTaken.count, formatSize(kind.notTaken.bytes))}
       </p>
     )}
     {kind.notKnown.count > 0 && (

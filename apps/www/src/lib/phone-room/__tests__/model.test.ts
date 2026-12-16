@@ -41,6 +41,7 @@ describe("breakdownOf", () => {
       of: "lens",
       homeToo: { bytes: 1000, count: 1 },
       onlyHere: { bytes: 2000, count: 1 },
+      notTaken: { bytes: 0, count: 0 },
       notKnown: { bytes: 0, count: 0 },
       bytes: 3000,
     })
@@ -63,7 +64,11 @@ it("keeps what this phone can't place yet apart, and names stores not counted", 
   const b = breakdownOf(
     USE,
     read(
-      [note("a", "lens", 300, "unknown"), note("b", "lens", 200, "going")],
+      [
+        note("a", "lens", 300, "unknown"),
+        note("b", "lens", 200, "going"),
+        note("c", "lens", 50, "refused"),
+      ],
       ["studio"]
     )
   )
@@ -71,8 +76,10 @@ it("keeps what this phone can't place yet apart, and names stores not counted", 
     of: "lens",
     homeToo: { bytes: 0, count: 0 },
     onlyHere: { bytes: 200, count: 1 },
+    // One home wouldn't take is its own count, not "only here" (#3975).
+    notTaken: { bytes: 50, count: 1 },
     notKnown: { bytes: 300, count: 1 },
-    bytes: 500,
+    bytes: 550,
   })
   expect(b.uncounted).toEqual(["studio"])
 })
