@@ -93,8 +93,7 @@ every Residual Ledger `first_step` in those three parts, in that order (#2814, N
   (the drive-sop skill), never GitHub in any form, and never in parts for the owner to join
   (the owner, Dec 16, #4023).
 - The owner dictates by voice, and the transcript slips: "Claude" or "Click" for Clock,
-  "Damien" for the daemon. Pass their words verbatim, and give your reading of a slip beside
-  them, marked as yours (#4026).
+  "Damien" for the daemon. A slip's reading is yours, marked as such, as above (Dec 17).
 
 ### Review before CI (the owner, 2026-12-08)
 
@@ -225,13 +224,14 @@ several branches share one (owner, Nov 21, agreeing to C1021).
   stand-down waits on a human merger).
 - Before marking a PR ready, run your own line-justification pass on its head: a background
   subagent reads every changed line against the code and `CLAUDE.md`. A commit pushed after
-  the last fresh-context review gets a delta review, which can be you reading it. A pass can be
+  the last fresh-context review still gets its own fresh-context review (above, "Buckets"):
+  your pass is not one. A pass can be
   wrong as well (on #4025 one reported a missing `moves` that was there), so check a finding
   against the file before relaying it (#4024, #4025).
 - A call recorded `by: owner` holds only the owner's words. Anything the agent read into them
   is marked "Claude's reading", or moves to a `by: claude` call. Check this before the merge:
-  a call's file can't change once it is on `main`, and two runs on Dec 17 had folded the
-  agent's rules into the owner's call (#4024, #4025).
+  a call's file can't change once it is on `main`, and two PRs on Dec 17 had folded the
+  agent's reading into the owner's call (#4024, #4025).
 - When you promise the owner a look before a long job (a two-hour render), tell the worker to
   hold, and check it acknowledged the hold. A worker polling its own job reads no messages
   until its turn ends: on Dec 17 one started a held render and missed two messages for two
@@ -317,12 +317,12 @@ several branches share one (owner, Nov 21, agreeing to C1021).
   `git rev-parse <commit>^{tree}` against the commit it should equal. A three-dot compare
   diffs from the merge base, so it cannot show whether the tree changed (#3924, #3922).
 - `workflow_dispatch` reaches only a workflow whose file is on the default branch, so a
-  dispatch-only workflow lands in its own PR before its first run (#4003, #4013).
+  dispatch-only workflow is on `main` before its first run (#4003, #4013).
 - Deploying home goes through the mailbox relay: the "Home deploy ask" scheduled task writes
   the ask, and home's relay deploys. Never ask the owner to run `make home-deploy` (#4026).
-- A cloud session can't message a session the owner runs locally in the desktop app, and
-  Remote Control isn't available for a Windows computer. Work for the owner's PC goes through
-  a prompt the owner pastes there (#4026).
+- A cloud session can't message a session the owner runs locally on their own computer, so
+  work there goes through a prompt the owner pastes into it, and its results come back
+  through the owner or Drive (#4026).
 - When a force-push is refused and a branch carries a commit message that a later commit
   reversed, the squash keeps both messages. Say in the PR body which one stands (#4025).
 - A cloud session can't create, edit or delete a GitHub release ("not permitted for this
