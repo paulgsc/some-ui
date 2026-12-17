@@ -26,7 +26,7 @@ export function parsedIn(at, folder, parse) {
 export function requiredIn(at, folder, parse) {
   if (!existsSync(join(at, folder))) {
     throw new Error(
-      `${join(at, folder)} is missing: copy that folder's files there first`
+      `${join(at, folder)} is missing: create it, empty when there are none of its files`
     )
   }
   return parsedIn(at, folder, parse)

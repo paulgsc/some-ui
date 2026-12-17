@@ -611,7 +611,10 @@ summary or any PR, but for a ready reply's address, subject and body
    folder of step 7's own, `<scratch>/finish/` (empty it first if it
    exists), copy the `outcome` items step 2 fetched, and no file put today
    (today's failures wait for tomorrow), into `outcome/` and the decisions
-   files step 2 read into `decisions/`, each under its own name, and run
+   files step 2 read into `decisions/`, each under its own name (create
+   both folders, an empty one when step 2 fetched none of its kind:
+   `finish` stops on a missing folder, so a misnamed one never reads as
+   empty), and run
 
    ```sh
    pnpm --filter @some-ui/job-desk finish <scratch>/finish
