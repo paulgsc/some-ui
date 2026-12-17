@@ -5,8 +5,8 @@
   "paths": [
     "docs/conversation-essays.md"
   ],
-  "chose": "A thesis essay is a kind of conversation essay: the owner opines and gives a general thesis that shows their mental model, an opinion and not research. Its three voices keep their seats with other jobs: Mochi says the intuition in plain words; Tin Bird turns each intuition into a claim to test and never answers; Tin Sparrow states the intuition precisely, says what would falsify it and engages it, a counterexample or a limit included, held to precision and a falsification test rather than to measured facts only. The owner, 2026-12-16, choosing the three-voice shape for The Algebra of Rigged Referees & Closed Clans v2, as relayed by the coordinating session: \"I surface the intuition, then nudge an LLM to (a) give it better grammar, making the intuition precise, verifiable and falsifiable, and then (b) engage the intuition, with an algebraic structure.\"",
-  "undo": "Remove the thesis essay paragraph from docs/conversation-essays.md's voices section; a thesis then follows the evidence essay's voices.",
+  "chose": "A thesis essay is a kind of conversation essay: an opinion and a thesis, not research, where the owner gives the intuition in plain words and the agent makes it precise, verifiable and falsifiable. It has three voices, a black stage with one diagram, and an ending that states the motif and then tests it. The owner, 2026-12-16, choosing the shape of The Algebra of Rigged Referees & Closed Clans v2, as relayed by the coordinating session: \"I surface the intuition, then nudge an LLM to (a) give it better grammar, making the intuition precise, verifiable and falsifiable, and then (b) engage the intuition, with an algebraic structure.\"",
+  "undo": "Remove the thesis essay paragraphs from docs/conversation-essays.md's voices section; a thesis then follows the evidence essay's voices.",
   "refs": [
     "#3521"
   ]

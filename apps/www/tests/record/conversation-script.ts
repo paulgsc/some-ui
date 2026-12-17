@@ -109,6 +109,8 @@ const EpisodeSchema = z.strictObject({
 type Episode = z.infer<typeof EpisodeSchema>
 
 const kicker = z.string().optional()
+/** How far a still pushes in over its turn: 0.1 is 10%. */
+const push = z.number().gt(0).max(1).optional()
 const Value = z.strictObject({ value: z.string(), label: z.string() })
 
 /** What a turn of the script shows: a data card in the script's shorthand, or a picture. */
@@ -154,13 +156,13 @@ const ScriptCardSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("still"),
     source: z.string().min(1),
-    push: z.number().gt(0).max(1).optional(),
+    push,
   }),
   /** A still of the backgrounds, by name, and its push-in, as a still's. */
   z.strictObject({
     kind: z.literal("pic"),
     name: z.string().min(1),
-    push: z.number().gt(0).max(1).optional(),
+    push,
   }),
   /** A clip of the backgrounds, by name, that plays on while it is held. */
   z.strictObject({ kind: z.literal("promo"), name: z.string().min(1) }),
@@ -740,11 +742,10 @@ function pushOf(shot: Shot, turn: Turn): Partial<Pick<Shot, "overrides">> {
   const c = turn.card
   if ((c?.kind !== "still" && c?.kind !== "pic") || c.push === undefined)
     return {}
-  if (shot.picture.kind !== "still") return {}
   return {
     overrides: {
       ...shot.overrides,
-      motion: { kind: "push-in" as const, amount: c.push },
+      motion: { kind: "push-in", amount: c.push },
     },
   }
 }
