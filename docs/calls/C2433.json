@@ -1,0 +1,15 @@
+{
+  "id": "C2433",
+  "made": "2026-12-17",
+  "by": "owner",
+  "paths": [
+    "some-ui:packages/job-desk/MAIL.md",
+    "some-ui:docs/learner-data-authority.md",
+    "some-ui:packages/job-desk/README.md"
+  ],
+  "chose": "The owner (2026-12-16, relayed by the coordinator): \"if you get rejection email … the routine … deletes and updates mailbox … if it's like some follow-up email, then that should be there in my job mobile app. So basically, the only reason an email would still be there is if I need to read it directly, because the follow-up requires me to read it. Otherwise, it shouldn't be there.\" Claude's reading: a job email stays in the inbox only when the owner must read the email itself to act on it.",
+  "undo": "Record a call of the owner's that moves this one, and restore in MAIL.md what C2434 and C2435 trash. Messages trashed in the last 30 days can be brought back from Gmail's Trash.",
+  "refs": [
+    "#3789"
+  ]
+}

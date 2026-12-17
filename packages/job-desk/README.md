@@ -32,7 +32,7 @@ database), beside Drive. `ROUTINE.md` §0.4 says how the routine uses it, and
 - `MAIL.md` is the mail pass's instructions, a routine of its own on its own
   scheduled task: it reads my email for the jobs I applied to, records each
   reply it is sure of as that job's outcome (`some-ui.job-outcome/1`,
-  `src/outcome.ts`), and trashes promotions, rejections and confirmations of applications it holds. What it reads from mail
+  `src/outcome.ts`), and trashes promotions, rejections, viewed notes, the message notices it recorded as replies from the boards `BOARD_NOTICE_NOTES` lists (which kept files' messages it finishes trashing is code: `pnpm --filter @some-ui/job-desk finish <run>`, `src/finish.ts`) and confirmations of applications it holds: a job email stays only when I must read it to act (C2433). What it reads from mail
   is one family, `MailEventSchema` (`src/mail.ts`, C1940): a reply, an application a
   board's confirmation records (`src/application.ts`), and a reply that waits on me
   but answers no application it can name (`src/waiting.ts`), each one file per
