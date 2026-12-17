@@ -1,0 +1,13 @@
+{
+  "id": "C2432",
+  "made": "2026-12-16",
+  "by": "owner",
+  "paths": [
+    "docs/conversation-essays.md"
+  ],
+  "chose": "A thesis essay is a kind of conversation essay: an opinion and a thesis, not research, where the owner gives the intuition in plain words and the agent makes it precise, verifiable and falsifiable. It has three voices, a black stage with one diagram, and an ending that states the motif and then tests it. The owner, 2026-12-16, choosing the shape of The Algebra of Rigged Referees & Closed Clans v2, as relayed by the coordinating session: \"I surface the intuition, then nudge an LLM to (a) give it better grammar, making the intuition precise, verifiable and falsifiable, and then (b) engage the intuition, with an algebraic structure.\"",
+  "undo": "Remove the thesis essay paragraphs from docs/conversation-essays.md's voices section; a thesis then follows the evidence essay's voices.",
+  "refs": [
+    "#3521"
+  ]
+}
