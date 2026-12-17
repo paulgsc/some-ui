@@ -93,7 +93,8 @@ every Residual Ledger `first_step` in those three parts, in that order (#2814, N
   (the drive-sop skill), never GitHub in any form, and never in parts for the owner to join
   (the owner, Dec 16, #4023).
 - The owner dictates by voice, and the transcript slips: "Claude" or "Click" for Clock,
-  "Damien" for the daemon. A slip's reading is yours, marked as such, as above (Dec 17).
+  "Damien" for the daemon. Give your reading of a slip after their words, marked as yours
+  (above; #4026).
 
 ### Review before CI (the owner, 2026-12-08)
 
@@ -225,7 +226,7 @@ several branches share one (owner, Nov 21, agreeing to C1021).
 - Before marking a PR ready, run your own line-justification pass on its head: a background
   subagent reads every changed line against the code and `CLAUDE.md`. A commit pushed after
   the last fresh-context review still gets its own fresh-context review (above, "Buckets"):
-  your pass is not one. A pass can be
+  the pass only asks whether each line should exist, so it is not one. A pass can be
   wrong as well (on #4025 one reported a missing `moves` that was there), so check a finding
   against the file before relaying it (#4024, #4025).
 - A call recorded `by: owner` holds only the owner's words. Anything the agent read into them
@@ -320,9 +321,9 @@ several branches share one (owner, Nov 21, agreeing to C1021).
   dispatch-only workflow is on `main` before its first run (#4003, #4013).
 - Deploying home goes through the mailbox relay: the "Home deploy ask" scheduled task writes
   the ask, and home's relay deploys. Never ask the owner to run `make home-deploy` (#4026).
-- A cloud session can't message a session the owner runs locally on their own computer, so
-  work there goes through a prompt the owner pastes into it, and its results come back
-  through the owner or Drive (#4026).
+- A cloud session can't message a session the owner runs in the desktop app on their own
+  computer, and Remote Control can't serve a folder from every Windows computer. Work for
+  such a session goes through a prompt the owner pastes into it (#4026).
 - When a force-push is refused and a branch carries a commit message that a later commit
   reversed, the squash keeps both messages. Say in the PR body which one stands (#4025).
 - A cloud session can't create, edit or delete a GitHub release ("not permitted for this
