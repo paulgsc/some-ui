@@ -53,11 +53,13 @@ email, that should be in my Jobs app on the phone. The only reason an email
 should still be in Gmail is that I need to read it directly, because the
 follow-up needs me to read it. Otherwise it shouldn't be there." So a job
 email stays in my inbox only when I must read the email itself to act: a
-reply a person wrote, an interview invitation or a scheduling message
+reply a person wrote to me in the email itself, an interview invitation or a scheduling message
 (steps 4 and 9 read those too), anything that asks me something, a reply
 that waits but names no job the pass can match (the phone tells me it is in
-my inbox), and anything I starred. Once the pass has recorded the rest on
-home, or holds it already, it trashes it.
+my inbox), and anything I starred. A board's notice that a company wrote
+to me there is not one of those: its words are on the board, where I
+answer it. Once the pass has recorded the rest on
+home, or holds it already, it trashes it as the steps below say.
 
 And (the owner, 2026-12-09, close paraphrase): many of my applications go
 through Indeed, which nothing can crawl, so they never reach home, and I
@@ -85,7 +87,8 @@ the mailbox nothing is trashed at all. Build the package first:
 pnpm --filter @some-ui/job-desk build
 ```
 
-**What it may do, and nothing else.** Search and read messages in my inbox;
+**What it may do, and nothing else.** Search and read messages in my inbox,
+and, in step 7 and step 9, ask for one message's labels by its id;
 trash a message as steps 1, 3, 6, 7 and 9 say; and, for step 8 only, search the
 web and read public pages over HTTPS, and read this repo's résumé evidence
 (`ROUTINE.md` §1). It never replies, sends, forwards,
@@ -259,13 +262,16 @@ summary or any PR, but for a ready reply's address, subject and body
      application, and the phone shows one application per fingerprint, so a
      second role-less one would hide the first. Read the confirmations that
      name a role before those that don't, so one that does is kept first
-     (C2230). When the records at that company within 30 days of it either
-     way are all one application (as step 2 joins them, a role-less item
-     being one of its own), it is that application's confirmation, known
-     already: when it meets every other condition here and is not starred,
-     its message is trashed, as a known one's is below (C2434). When they
-     are two applications or more, it could confirm either, and it is left
-     untouched;
+     (C2230). When there is at least one record at that company within
+     30 days of it either way, and all of those records are exactly one
+     application (as step 2 joins them, a role-less item being one of its
+     own) that is on step 2's list or that step 3 kept today, it is that
+     application's confirmation, known already: when it meets every other
+     condition here and is not starred, its message is trashed, as a known
+     one's is below (C2434). Otherwise (no record within 30 days, two
+     applications or more, or one whose only records step 2's list leaves
+     out, such as a pick not debriefed yet) it is left untouched, and a
+     later run within the 60 days reads it again;
    - it is not one application (as step 2 reads it) with an application
      in step 2's list, nor with one step 3 kept today: that application is
      known already. When it meets every other condition here and is not
@@ -499,11 +505,8 @@ summary or any PR, but for a ready reply's address, subject and body
    (by then I have seen it on the board), or one sent within 7 days after
    a `reply` of that application kept by an earlier pass or read as
    `reply` earlier in this one, whatever its put then answers: what waits is on the phone already. A left notice
-   is not read again as a reply that waits, today or on a later day. Of
-   those left, one sent within 7 days after a `reply` of its application
-   that the mailbox keeps (an earlier pass's, or one put today and answered
-   `201` or `200`) is trashed in step 6, as a kept notice is (C2435): the
-   reply it reminds me of is on the phone, and the board holds the words. A
+   is not read again as a reply that waits, today or on a later day, and
+   stays in the inbox: it may be a new message from the employer. A
    notice that names no role, or a role no application on the list
    matches, is read as before, since a board sends the same notice for an
    employer's first approach. A hiring system's own
@@ -565,8 +568,8 @@ summary or any PR, but for a ready reply's address, subject and body
    `201` (added) and `200` (unchanged: this exact file is already kept, on
    the mailbox or already on home) mean it is kept. Only then, and only for
    an outcome `rejected` or `viewed`, or a board's message notice matched as its
-   application's `reply` (step 5, its note a line of `BOARD_NOTICE_NOTES`;
-   C2435), trash that one message: a viewed asks nothing, and a notice's words are behind the
+   application's `reply` and written with its board's line in
+   `BOARD_NOTICE_NOTES` (step 5; C2435), trash that one message: a viewed asks nothing, and a notice's words are behind the
    board's login, where I answer it, so neither email holds anything I need. `409` means an earlier pass read the
    message otherwise: the first reading stands, so trash nothing, and say in
    the summary that a reply was read two ways. Anything else (or no
@@ -575,12 +578,10 @@ summary or any PR, but for a ready reply's address, subject and body
    trash that fails, or a starred message that can't be trashed, is
    neither retried nor counted here: step 7 finishes it on a later day
    (a starred one once I unstar it).
-   A notice step 5 left for following such a kept `reply` within 7 days is
-   trashed here too, unless starred; it has no file, so step 7 never
-   finishes it, and one whose trash fails is read and trashed again on a
-   later day.
    Every other outcome's message, and every reply that waits (a board's
-   notice step 4 kept as one included), stays in the inbox: I must read it
+   notice step 4 kept as one included), and a notice from a board
+   `BOARD_NOTICE_NOTES` doesn't list (written with the usual note, which
+   step 7 can't tell from a person's reply), stays in the inbox: I must read it
    to act on it (C2433), and the message is there when I go to answer it. A reply that
    waits is never trashed.
 
@@ -660,8 +661,11 @@ summary or any PR, but for a ready reply's address, subject and body
    one. For each:
 
    1. **The step.** Read the message by the id its `outcomeId` carries
-      (never its thread's other messages, never its `Date:` header), from
-      Trash for a notice step 6 or 7 trashed: Gmail reads it there by its id. Its
+      (never its thread's other messages, never its `Date:` header). For a
+      board's message notice (its note a line of `BOARD_NOTICE_NOTES`),
+      read nothing: steps 6 and 7 may have trashed it, and its words are
+      on the board anyway. Its step is the kind `reply`, `by` and `minutes`
+      null, done on the board's messages page as below. Its
       kind is one of `NEXT_STEP_KINDS` that the outcome allows
       (`KINDS_OF`): a `screen` is `phone-screen` (a first call to book or
       take) or `assessment` (a test or take-home to complete); an
@@ -847,19 +851,21 @@ record, not the pass's.
   behind the board's login, when step 4 matched the notice to an
   application on step 2's list by the company and title it names, unless it
   was sent more than 14 days ago or within 7 days after a `reply` of that
-  application kept before or read earlier in the same run; and, only once
-  the mailbox keeps that outcome (`201` or `200`), trashes that one message,
-  never its thread and never while it is starred, in step 6 or, on a later
-  run, in step 7, which finds a kept notice by its note (`noticeBoardOf`).
+  application kept before or read earlier in the same run; and, when the
+  board has a line in `BOARD_NOTICE_NOTES`, only once the mailbox keeps
+  that outcome (`201` or `200`) and while no decisions file's `withdrawals`
+  names it, trashes that one message, never its thread and never while it
+  is starred, in step 6 or, on a later run, in step 7, which finds a kept
+  notice by its note (`noticeBoardOf`).
 - _Family:_ each job board that carries messages (Indeed, LinkedIn,
   ZipRecruiter) × the notice's shape (a subject naming the company
   and the role, a body that is only a link, or the role named only in the
   body) × the application's record (a pick, or an `applied-…` item,
   including one step 3 recorded the same run) × its notices' order (the
   first, a reminder within 7 days of a kept reply, one after that, several
-  in one run) × its trash (the same run, a later run after a failed trash
-  or a stop, a notice kept before the trash was written, a starred one, one
-  whose outcome I took back).
+  in one run) × its trash, for a board the table lists (the same run, a
+  later run after a failed trash or a stop, a notice kept before the trash
+  was written, a starred one, one whose outcome I took back).
 - _Falsified by_ a hunk of this file that removes, narrows or rewords step
   5's "A board's message notice" paragraph or its `reply` bullet so a
   matched notice the Claim covers (sent in the last 14 days, and not within
@@ -872,8 +878,10 @@ record, not the pass's.
   rewrites step 6's writing, checking or putting of an outcome or a
   waiting file so a matched notice's could go unwritten or unput; that
   removes or narrows step 6's or step 7's trash of a kept notice, or lets
-  either trash one before its outcome is kept, a starred one, a thread, or
-  a notice step 4 kept as a reply that waits. Also a
+  either trash one before its outcome is kept, one a `withdrawals` names, a
+  starred one, a thread, a notice step 4 kept as a reply that waits, or one
+  step 5 left; or that stops steps 5 and 6 writing a listed board's line as
+  a matched notice's note. Also a
   hunk of
   `src/outcome.ts` that removes `reply` from what an outcome may be or its
   note, or narrows `noteFindings` or `BOARD_NOTICE_NOTES` so a line step 6
@@ -897,4 +905,7 @@ record, not the pass's.
   rejection sent through the board's messages is recorded as a `reply` that
   waits on me (C2233): the notice can't tell them apart, and only opening
   the message on the board does. A notice whose trash fails stays until a
-  later run's step 7 trashes it, and a starred one until I unstar it.
+  later run's step 7 trashes it, and a starred one until I unstar it. A
+  notice from a board `BOARD_NOTICE_NOTES` doesn't list (ZipRecruiter
+  today) is recorded but stays in the inbox, and so does a notice step 5
+  left.
