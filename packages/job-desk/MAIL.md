@@ -926,7 +926,7 @@ record, not the pass's.
   value of `OUTCOME_NOTES`; of `src/finish.ts` that has `finishWork` return
   a `reply` without a board's note, a waiting file or one a withdrawal
   names, or leave out a kept notice, or that moves or renames it; of
-  `scripts/finish.mjs`, the `finish` script in `package.json` or
+  `scripts/finish.mjs`, `parsedIn` in `scripts/run-dir.mjs`, the `finish` script in `package.json` or
   `src/index.ts`'s export that stops `finish` passing it every `.json`
   file of the folder's `outcome/` and `decisions/`, or runs anything else; of
   `src/__tests__/finish.test.ts` or `src/__tests__/outcome.test.ts` that
@@ -937,8 +937,9 @@ record, not the pass's.
 - _Scope:_ `packages/job-desk/MAIL.md`, and `reply` as an outcome and its
   notes (`noteFindings`, `BOARD_NOTICE_NOTES`, `noticeBoardOf`) in `src/outcome.ts`,
   `src/waiting.ts` and `src/decisions.ts`; `finishWork` in
-  `src/finish.ts`, its export in `src/index.ts`, `scripts/finish.mjs` and
-  the `finish` script in `package.json`; `BOARD_MESSAGES` in `src/application.ts`; and those
+  `src/finish.ts`, its export in `src/index.ts`, `scripts/finish.mjs`,
+  `parsedIn` in `scripts/run-dir.mjs` and the `finish` script in
+  `package.json`; `BOARD_MESSAGES` in `src/application.ts`; and those
   checks in `src/__tests__/finish.test.ts` and `src/__tests__/outcome.test.ts`.
 - _Why not enforced:_ the pass is a session following these words while
   it reads mail. No code classifies a message, so no lint, type or test
