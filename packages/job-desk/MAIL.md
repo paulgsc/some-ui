@@ -7,7 +7,8 @@ tells of, each reply it is sure of as that job's outcome, and each reply
 that waits on me but names no job it can match, on home, through the
 mailbox's `outcome` folder, and trashes promotions, the confirmations it recorded or
 already holds, the rejections, the notes that my application was viewed
-and the board's message notices it matched to an application, and the replies I let pass on the phone. It is its own job, with its own connector and its own ways to
+and the board's message notices it matched to an application from a board
+`BOARD_NOTICE_NOTES` lists, and the replies I let pass on the phone. It is its own job, with its own connector and its own ways to
 fail, so it runs on its own (C1897, CLAUDE.md "One job per file, one job
 per process").
 
@@ -47,20 +48,32 @@ records a rejection and then trashes it; anything else about one of my
 applications (an interview, a screen, something waiting on me) it records as
 that job's status. I see the status on the phone, never in the email.
 
-And (the owner, 2026-12-16, close paraphrase; C2433): "If I get a rejection
-email, the routine deletes it and updates the mailbox. If it's a follow-up
-email, that should be in my Jobs app on the phone. The only reason an email
-should still be in Gmail is that I need to read it directly, because the
-follow-up needs me to read it. Otherwise it shouldn't be there." So a job
-email stays in my inbox only when I must read the email itself to act: a
-reply a person wrote to me in the email itself, an interview invitation or a scheduling message
-(steps 4 and 9 read those too), anything that asks me something, a reply
-that waits but names no job the pass can match (the phone tells me it is in
-my inbox), and anything I starred. A board's notice that a company wrote
-to me there, recorded as its application's `reply`, from a board
-`BOARD_NOTICE_NOTES` lists, is not one of those: its words are on the board, where I
-answer it. Once the pass has recorded the rest on
-home, or holds it already, it trashes it as the steps below say.
+And (the owner, 2026-12-16, C2433): "if you get rejection email … the
+routine … deletes and updates mailbox … if it's like some follow-up email,
+then that should be there in my job mobile app. So basically, the only
+reason an email would still be there is if I need to read it directly,
+because the follow-up requires me to read it. Otherwise, it shouldn't be
+there." Claude's reading: a job email stays in my inbox only when I must
+read the email itself to act. So what I recorded on home, or the pass holds
+already, goes as the steps below say (C2434, C2435), and these stay:
+
+- a reply a person wrote to me in the email itself, an interview invitation
+  or a scheduling message (steps 4 and 9 read those too), and anything that
+  asks me something;
+- a reply that waits but names no job the pass can match: the phone tells
+  me it is in my inbox;
+- a board's notice step 5 leaves (sent more than 14 days ago, or within 7
+  days after a reply of its application), which may be a new message from
+  the employer, and any notice from a board `BOARD_NOTICE_NOTES` doesn't
+  list;
+- a confirmation that names no role beside two or more of my applications
+  at that company, or beside another that names no role: the pass can't
+  tell which it confirms;
+- anything I starred.
+
+A board's notice that a company wrote to me there, which the pass matched
+to an application from a board `BOARD_NOTICE_NOTES` lists, is not one that
+stays: its words are on the board, where I answer it.
 
 And (the owner, 2026-12-09, close paraphrase): many of my applications go
 through Indeed, which nothing can crawl, so they never reach home, and I
@@ -266,12 +279,15 @@ summary or any PR, but for a ready reply's address, subject and body
      (C2230). When there is at least one record at that company within
      30 days of it either way, and all of those records are exactly one
      application (as step 2 joins them, a role-less item being one of its
-     own) that is on step 2's list or that step 3 kept today, it is that
+     own) that names a role and is on step 2's list or that step 3 kept
+     today, it is that
      application's confirmation, known already: when it meets every other
      condition here and is not starred, its message is trashed, as a known
      one's is below (C2434). When those records are two applications or
-     more, or one whose only records step 2's list leaves out (such as a
-     pick not debriefed yet), it is left untouched, and a
+     more, or one that is itself a role-less `applied-…` item (two roles
+     through one hiring system read alike), or one whose only records step
+     2's list leaves out (such as a pick not debriefed yet), it is left
+     untouched, and a
      later run within the 60 days reads it again;
    - it is not one application (as step 2 reads it) with an application
      in step 2's list, nor with one step 3 kept today: that application is
@@ -590,15 +606,22 @@ summary or any PR, but for a ready reply's address, subject and body
    kept, or a confirmation whose application is kept, but whose message an
    earlier pass couldn't trash (its trash failed, or it stopped in
    between) is finished here, whatever the application's standing now and
-   however old it is. Step 2 read every decisions file, so every
-   withdrawal is known: for each `outcome-…` item that no file's
-   `withdrawals` names whose outcome is `rejected` or `viewed`, or is `reply` with a
-   note `noticeBoardOf` (`src/outcome.ts`) reads as a board's (a notice,
-   C2435; those recorded before this trash go this way, as viewed ones do), and each `applied-…`
-   item (a confirmation step 3 recorded, C2231; an application can't be
-   taken back on the phone), that step 2 listed in the `outcome` folder
-   (not one put today: today's failures wait for tomorrow), ask Gmail for that one
-   message's labels by the id its name carries, never its text. If it is
+   however old it is. Code decides which (`src/finish.ts`): copy the
+   `outcome` items step 2 fetched (not one put today: today's failures
+   wait for tomorrow) into `<scratch>/outcome/` and the decisions files it
+   read into `<scratch>/decisions/`, each under its own name, and run
+
+   ```sh
+   pnpm --filter @some-ui/job-desk finish <scratch>
+   ```
+
+   It prints the ids to finish: each kept outcome `rejected` or `viewed`,
+   or `reply` with a board's note (a notice, C2435; those recorded before
+   this trash go this way, as viewed ones do), that no decisions file's
+   `withdrawals` names, and each `applied-…` item (a confirmation step 3
+   recorded, C2231; an application can't be taken back on the phone).
+   Never add to it or skip one. For each, ask Gmail for that one
+   message's labels by the id, never its text. If it is
    still in the inbox and not starred, trash it; if it is in Trash or
    gone, there is nothing to do. Nothing else is read or put, and nothing
    here is counted: a failure is tried again the next day.
@@ -856,8 +879,8 @@ record, not the pass's.
   board has a line in `BOARD_NOTICE_NOTES`, only once the mailbox keeps
   that outcome (`201` or `200`) and while no decisions file's `withdrawals`
   names it, trashes that one message, never its thread and never while it
-  is starred, in step 6 or, on a later run, in step 7, which finds a kept
-  notice by its note (`noticeBoardOf`); and in steps 6 and 7 trashes no
+  is starred, in step 6 or, on a later run, in step 7, whose list
+  `finishWork` (`src/finish.ts`) decides; and in steps 6 and 7 trashes no
   other `reply`, nor a notice from a board the table doesn't list (step 9
   trashes a reply I let pass, C2044, under its own rule).
 - _Family:_ each job board that carries messages (Indeed, LinkedIn,
@@ -886,7 +909,11 @@ record, not the pass's.
   step 5 left; or that stops steps 5 and 6 writing a listed board's line as
   a matched notice's note; or that lets step 6 or step 7 trash a `reply`
   whose note is not a line of `BOARD_NOTICE_NOTES` (a person's reply, or an
-  unlisted board's notice). Also a
+  unlisted board's notice), or that has step 7 trash anything but the ids
+  `finish` prints; or that widens what step 5 reads as a board's message
+  notice (a sender that is not the board's domain or its relay, or a
+  hiring system's own portal, which step 5 reads as any reply), so a
+  person's reply could be written with a board's line. Also a
   hunk of
   `src/outcome.ts` that removes `reply` from what an outcome may be or its
   note, or narrows `noteFindings` or `BOARD_NOTICE_NOTES` so a line step 6
@@ -894,15 +921,25 @@ record, not the pass's.
   `BOARD_NOTICE_NOTES` (a notice kept with the old words would no longer
   read as one), changes `noticeBoardOf` so a kept notice's note reads as
   no board's or another note reads as a board's, or adds a line equal to a
-  value of `OUTCOME_NOTES`, or of `src/decisions.ts` that
-  removes it from `OUTCOMES`.
+  value of `OUTCOME_NOTES`; of `src/finish.ts` or
+  `src/__tests__/finish.test.ts` that has `finishWork` return a `reply`
+  without a board's note, a waiting file or one a withdrawal names, or
+  leave out a kept notice; of `src/application.ts` that removes a page of
+  `BOARD_MESSAGES` for a board `BOARD_NOTICE_NOTES` lists (its deck would
+  have nowhere to answer); or of `src/decisions.ts` that
+  removes `reply` from `OUTCOMES`.
 - _Scope:_ `packages/job-desk/MAIL.md`, and `reply` as an outcome and its
   notes (`noteFindings`, `BOARD_NOTICE_NOTES`, `noticeBoardOf`) in `src/outcome.ts`,
-  `src/waiting.ts` and `src/decisions.ts`.
+  `src/waiting.ts` and `src/decisions.ts`; `finishWork` in
+  `src/finish.ts`; `BOARD_MESSAGES` in `src/application.ts`.
 - _Why not enforced:_ the pass is a session following these words while
   it reads mail. No code classifies a message, so no lint, type or test
-  can see the choice; a test could only re-read the schema, which already
-  holds `reply`. A person checks the hunk.
+  can see whether a message is a notice, nor that step 6 trashes it; a
+  test could only re-read the schema, which already holds `reply`. A person
+  checks the hunk. What code can decide is held by tests: which kept files
+  step 7 finishes (`finishWork`, `finish.test.ts`), that no board's line is
+  an outcome's own note, and that every board with a line has a messages
+  page (`outcome.test.ts`).
 - _Tolerance:_ a notice for an application the pass doesn't know (applied
   elsewhere, or more than 120 days before) or naming no role is left, as
   an employer's first approach looks the same. A second message from the

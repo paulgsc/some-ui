@@ -2,14 +2,13 @@
   "id": "C2433",
   "made": "2026-12-17",
   "by": "owner",
-  "moves": "C2231",
   "paths": [
     "some-ui:packages/job-desk/MAIL.md",
     "some-ui:docs/learner-data-authority.md",
     "some-ui:packages/job-desk/README.md"
   ],
-  "chose": "A job email stays in the owner's inbox only when they must read the email itself to act; once the mail pass has recorded the rest on home, or holds it already, it trashes it. The owner (2026-12-16, close paraphrase, relayed by the coordinator): \"If I get a rejection email, the routine deletes it and updates the mailbox. If it's a follow-up email, that should be in my Jobs app on the phone. The only reason an email should still be in Gmail is that I need to read it directly, because the follow-up needs me to read it. Otherwise it shouldn't be there.\" It came from two job emails of 2026-12-11 still in the inbox: an Indeed message notice the pass had recorded as its application's reply, and a role-less Greenhouse confirmation beside an application the owner had recorded on the phone the day before. This moves C2231, whose trash of a confirmation of an application already held reached only one matched by its title.",
-  "undo": "Record a call of the owner's that moves this one, and restore in MAIL.md the cases C2434 and C2435 trash. Messages trashed in the last 30 days can be brought back from Gmail's Trash.",
+  "chose": "The owner (2026-12-16, relayed by the coordinator): \"if you get rejection email … the routine … deletes and updates mailbox … if it's like some follow-up email, then that should be there in my job mobile app. So basically, the only reason an email would still be there is if I need to read it directly, because the follow-up requires me to read it. Otherwise, it shouldn't be there.\" Claude's reading: a job email stays in the inbox only when the owner must read the email itself to act on it.",
+  "undo": "Record a call of the owner's that moves this one, and restore in MAIL.md what C2434 and C2435 trash. Messages trashed in the last 30 days can be brought back from Gmail's Trash.",
   "refs": [
     "#3789"
   ]

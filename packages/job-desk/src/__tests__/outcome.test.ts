@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs"
+import { BOARD_MESSAGES, BOARDS } from "@job-desk/application"
 import type { JobOutcome } from "@job-desk/outcome"
 import {
   BOARD_NOTICE_NOTES,
@@ -142,7 +143,11 @@ describe("a board's message notice (JM1, C2235)", () => {
     expect(noticeBoardOf("A message on LinkedIn that waits on you")).toBe(
       "linkedin"
     )
-    expect(noticeBoardOf(OUTCOME_NOTES.reply)).toBeUndefined()
+    // A board's line equal to an outcome's own note would make the mail
+    // pass's step 7 trash a person's reply (JM1).
+    for (const note of Object.values(OUTCOME_NOTES)) {
+      expect(noticeBoardOf(note)).toBeUndefined()
+    }
     expect(
       noticeBoardOf("a message on indeed that waits on you")
     ).toBeUndefined()
@@ -159,5 +164,12 @@ describe("BOARD_NOTICE_NOTES", () => {
     const lines = Object.entries(BOARD_NOTICE_NOTES)
     expect(new Set(lines.map(([, line]) => line)).size).toBe(lines.length)
     for (const [board, line] of lines) expect(noticeBoardOf(line)).toBe(board)
+  })
+
+  it("gives every board with a line a messages page, where its deck sends me (JM1)", () => {
+    for (const board of BOARDS) {
+      if (BOARD_NOTICE_NOTES[board] === undefined) continue
+      expect(BOARD_MESSAGES[board]).toMatch(/^https:\/\//)
+    }
   })
 })

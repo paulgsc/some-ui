@@ -2,18 +2,20 @@
   "id": "C2434",
   "made": "2026-12-17",
   "by": "claude",
-  "moves": "C2230",
+  "moves": "C2231",
   "paths": [
-    "some-ui:packages/job-desk/MAIL.md"
+    "some-ui:packages/job-desk/MAIL.md",
+    "some-ui:docs/learner-data-authority.md",
+    "some-ui:packages/job-desk/README.md"
   ],
-  "chose": "A confirmation that names the company and no role, which C2230 declines to record because a record at that company falls within 30 days of it, is that application's confirmation when every such record is exactly one application as step 2 joins them (a role-less item being one of its own) and that application is on step 2's list or was kept by step 3 that run: step 3 trashes its message, unless starred, as C2231 trashes a confirmation of an application it holds by title, and records nothing. When those records are two applications or more, or one whose only records the list leaves out (a pick not debriefed yet), it stays in the inbox untouched, and a later run within its 60 days reads it again, so a debrief given since then lets it go. A starred one, or one whose trash fails, has no file, so step 3 reads it again on a later run within its 60 days.",
+  "chose": "Under the owner's rule (C2433), what the pass has recorded on home, or holds already, goes from the inbox. So a confirmation that names the company and no role, which C2230 declines to record because a record at that company falls within 30 days of it, is that application's confirmation when every such record is exactly one application as step 2 joins them, that application names a role, and it is on step 2's list or was kept by step 3 that run: step 3 trashes its message, unless starred, and records nothing. This widens C2231, which trashed a confirmation of an application already held only when it matched by title. It stays in the inbox untouched, as C2230 left it, when those records are two applications or more, when the one application is itself a role-less `applied-…` item, or when its only records step 2's list leaves out (a pick not debriefed yet); a later run within its 60 days reads it again, so a debrief given since lets it go. A starred one, or one whose trash fails, has no file, so step 3 reads it again on a later run within its 60 days. It came from Greenhouse's \"Thank you for applying to Topstep\" of 2026-12-11, the day after the owner recorded a Topstep application on the phone, which fell between C2230 and C2231 and stayed in the inbox.",
   "options": [
-    "trash it when the records within 30 days are exactly one application, else leave it (chosen)",
+    "trash it when the records within 30 days are exactly one titled application step 2 holds, else leave it (chosen)",
     "trash it whenever any record at that company falls within 30 days",
     "leave it, as C2230 did"
   ],
-  "gray": "Nothing in the message says which application it confirms; the pass infers it from there being only one at that company near its day. One the owner made by hand outside the record (applied without taking a pick) would be read as confirming the one recorded, and its confirmation trashed unrecorded, recoverable from Gmail's Trash for 30 days. Trashing beside two or more applications would lose nothing the record lacks either, but which it confirms is then a guess, so it is left, which keeps that case in the inbox against the owner's rule (C2433).",
-  "undo": "Drop the sentence C2434 adds to MAIL.md step 3's role-less condition; a role-less confirmation beside a record is then left, as C2230 had it.",
+  "gray": "Nothing in the message says which application it confirms; the pass infers it from there being only one at that company near its day. One the owner sent by hand outside the record (applied without taking a pick) would be read as confirming the one recorded, and its confirmation trashed unrecorded, recoverable from Gmail's Trash for 30 days. Beside two or more applications, or beside another role-less item (two roles applied through one hiring system, each confirmed without its role), which it confirms is a guess, and trashing could lose a second application's only evidence, so it is left, which keeps those cases in the inbox against the owner's rule.",
+  "undo": "Drop the sentence C2434 adds to MAIL.md step 3's role-less condition; a role-less confirmation beside a record is then left, as C2230 had it. Messages trashed in the last 30 days can be brought back from Gmail's Trash.",
   "refs": [
     "#3789"
   ]
