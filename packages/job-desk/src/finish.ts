@@ -47,3 +47,13 @@ export function finishWork(
     })
     .sort()
 }
+
+/**
+ * What `finish` stops with when one of its folders isn't there
+ * (`requiredIn`, scripts/run-dir.mjs). It names the copy before the empty
+ * folder: a `decisions/` made empty in place of step 2's files drops my
+ * withdrawals, and step 7 would trash what I took back (JM1).
+ */
+export function missingFolderProblem(path: string): string {
+  return `${path} is missing: copy into it the files step 2 fetched for it (MAIL.md step 7), and create it empty only when step 2 fetched none`
+}

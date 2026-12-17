@@ -611,10 +611,12 @@ summary or any PR, but for a ready reply's address, subject and body
    folder of step 7's own, `<scratch>/finish/` (empty it first if it
    exists), copy the `outcome` items step 2 fetched, and no file put today
    (today's failures wait for tomorrow), into `outcome/` and the decisions
-   files step 2 read into `decisions/`, each under its own name (create
-   both folders, an empty one when step 2 fetched none of its kind:
-   `finish` stops on a missing folder, so a misnamed one never reads as
-   empty), and run
+   files step 2 read into `decisions/`, each under its own name. Create
+   both folders, and leave one empty only when step 2 fetched none of its
+   kind: `finish` stops on a missing folder, so a misnamed one never reads
+   as empty, and an empty `decisions/` would have step 7 trash outcomes I
+   took back.
+   Then run
 
    ```sh
    pnpm --filter @some-ui/job-desk finish <scratch>/finish
@@ -896,7 +898,8 @@ record, not the pass's.
   first, a reminder within 7 days of a kept reply, one after that, several
   in one run) × its trash, for a board the table lists (the same run, a
   later run after a failed trash or a stop, a notice kept before the trash
-  was written, a starred one, one whose outcome I took back).
+  was written, a starred one, one whose outcome I took back, including
+  a `decisions/` step 7 makes empty in place of step 2's files).
 - _Falsified by_ a hunk of this file that removes, narrows or rewords step
   5's "A board's message notice" paragraph or its `reply` bullet so a
   matched notice the Claim covers (sent in the last 14 days, and not within
@@ -928,11 +931,16 @@ record, not the pass's.
   no board's or another note reads as a board's, or adds a line equal to a
   value of `OUTCOME_NOTES`; of `src/finish.ts` that has `finishWork` return
   a `reply` without a board's note, a waiting file or one a withdrawal
-  names, or leave out a kept notice, or that moves or renames it; of
+  names, or leave out a kept notice, or that moves or renames it, or that removes, renames,
+  moves or rewords `missingFolderProblem` so a missing folder's message no
+  longer puts copying step 2's files before making it empty, or drops it
+  from `src/index.ts`'s export; of
   `scripts/finish.mjs`, `runDir`, `parsedIn` or `requiredIn` in `scripts/run-dir.mjs`, `withdrawnIn` in
   `src/step-work.ts`, the `finish` script in `package.json` or
   `src/index.ts`'s export that stops `finish` passing it every `.json`
-  file of the folder's `outcome/` and `decisions/`, or runs anything else; of
+  file of the folder's `outcome/` and `decisions/`, or runs anything else,
+  or that stops `requiredIn` throwing `missingFolderProblem`'s message for
+  a missing folder; of
   `src/__tests__/finish.test.ts` or `src/__tests__/outcome.test.ts` that
   weakens or deletes a check "Why not enforced" names below; of `src/application.ts` that removes a page of
   `BOARD_MESSAGES` for a board `BOARD_NOTICE_NOTES` lists (its deck would
@@ -940,8 +948,8 @@ record, not the pass's.
   removes `reply` from `OUTCOMES`.
 - _Scope:_ `packages/job-desk/MAIL.md`, and `reply` as an outcome and its
   notes (`noteFindings`, `BOARD_NOTICE_NOTES`, `noticeBoardOf`) in `src/outcome.ts`,
-  `src/waiting.ts` and `src/decisions.ts`; `finishWork` in
-  `src/finish.ts`, its export in `src/index.ts`, `scripts/finish.mjs`,
+  `src/waiting.ts` and `src/decisions.ts`; `finishWork` and
+  `missingFolderProblem` in `src/finish.ts`, their export in `src/index.ts`, `scripts/finish.mjs`,
   `runDir`, `parsedIn` and `requiredIn` in `scripts/run-dir.mjs`,
   `withdrawnIn` in `src/step-work.ts`, and the `finish` script in
   `package.json`; `BOARD_MESSAGES` in `src/application.ts`; and those
@@ -951,7 +959,8 @@ record, not the pass's.
   can see whether a message is a notice, nor that step 6 trashes it; a
   test could only re-read the schema, which already holds `reply`. A person
   checks the hunk. What code can decide is held by tests: which kept files
-  step 7 finishes (`finishWork`, `finish.test.ts`), that no board's line is
+  step 7 finishes (`finishWork`, `finish.test.ts`), the words `finish`
+  stops with on a missing folder (`missingFolderProblem`, the same file), that no board's line is
   an outcome's own note, and that every board with a line has a messages
   page (`outcome.test.ts`).
 - _Tolerance:_ a notice for an application the pass doesn't know (applied

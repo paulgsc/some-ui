@@ -1,5 +1,5 @@
 import type { Decisions } from "@job-desk/decisions"
-import { finishWork } from "@job-desk/finish"
+import { finishWork, missingFolderProblem } from "@job-desk/finish"
 import type { MailEvent } from "@job-desk/mail"
 import { BOARD_NOTICE_NOTES, OUTCOME_NOTES } from "@job-desk/outcome"
 import { describe, expect, it } from "vitest"
@@ -110,5 +110,14 @@ describe("finishWork", () => {
     expect(
       finishWork({ mail: [applied], decisions: [withdrawn("mail-a")] })
     ).toEqual(["mail-a"])
+  })
+})
+
+// JM1: an empty decisions/ in place of step 2's files drops my withdrawals.
+describe("missingFolderProblem", () => {
+  it("says to copy the folder's files before making it empty", () => {
+    expect(missingFolderProblem("/run/finish/decisions")).toBe(
+      "/run/finish/decisions is missing: copy into it the files step 2 fetched for it (MAIL.md step 7), and create it empty only when step 2 fetched none"
+    )
   })
 })
