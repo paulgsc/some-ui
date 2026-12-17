@@ -57,7 +57,8 @@ reply a person wrote to me in the email itself, an interview invitation or a sch
 (steps 4 and 9 read those too), anything that asks me something, a reply
 that waits but names no job the pass can match (the phone tells me it is in
 my inbox), and anything I starred. A board's notice that a company wrote
-to me there is not one of those: its words are on the board, where I
+to me there, matched to an application, from a board `BOARD_NOTICE_NOTES`
+lists, is not one of those: its words are on the board, where I
 answer it. Once the pass has recorded the rest on
 home, or holds it already, it trashes it as the steps below say.
 
@@ -268,9 +269,9 @@ summary or any PR, but for a ready reply's address, subject and body
      own) that is on step 2's list or that step 3 kept today, it is that
      application's confirmation, known already: when it meets every other
      condition here and is not starred, its message is trashed, as a known
-     one's is below (C2434). Otherwise (no record within 30 days, two
-     applications or more, or one whose only records step 2's list leaves
-     out, such as a pick not debriefed yet) it is left untouched, and a
+     one's is below (C2434). When those records are two applications or
+     more, or one whose only records step 2's list leaves out (such as a
+     pick not debriefed yet), it is left untouched, and a
      later run within the 60 days reads it again;
    - it is not one application (as step 2 reads it) with an application
      in step 2's list, nor with one step 3 kept today: that application is
@@ -856,7 +857,8 @@ record, not the pass's.
   that outcome (`201` or `200`) and while no decisions file's `withdrawals`
   names it, trashes that one message, never its thread and never while it
   is starred, in step 6 or, on a later run, in step 7, which finds a kept
-  notice by its note (`noticeBoardOf`).
+  notice by its note (`noticeBoardOf`); and trashes no other `reply`, nor a
+  notice from a board the table doesn't list.
 - _Family:_ each job board that carries messages (Indeed, LinkedIn,
   ZipRecruiter) × the notice's shape (a subject naming the company
   and the role, a body that is only a link, or the role named only in the
@@ -881,14 +883,17 @@ record, not the pass's.
   either trash one before its outcome is kept, one a `withdrawals` names, a
   starred one, a thread, a notice step 4 kept as a reply that waits, or one
   step 5 left; or that stops steps 5 and 6 writing a listed board's line as
-  a matched notice's note. Also a
+  a matched notice's note; or that lets step 6 or step 7 trash a `reply`
+  whose note is not a line of `BOARD_NOTICE_NOTES` (a person's reply, or an
+  unlisted board's notice). Also a
   hunk of
   `src/outcome.ts` that removes `reply` from what an outcome may be or its
   note, or narrows `noteFindings` or `BOARD_NOTICE_NOTES` so a line step 6
   writes for a matched notice fails the check, rewords or removes a line of
   `BOARD_NOTICE_NOTES` (a notice kept with the old words would no longer
-  read as one), or changes `noticeBoardOf` so a kept notice's note reads as
-  no board's, or of `src/decisions.ts` that
+  read as one), changes `noticeBoardOf` so a kept notice's note reads as
+  no board's or another note reads as a board's, or adds a line equal to a
+  value of `OUTCOME_NOTES`, or of `src/decisions.ts` that
   removes it from `OUTCOMES`.
 - _Scope:_ `packages/job-desk/MAIL.md`, and `reply` as an outcome and its
   notes (`noteFindings`, `BOARD_NOTICE_NOTES`, `noticeBoardOf`) in `src/outcome.ts`,

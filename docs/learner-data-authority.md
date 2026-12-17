@@ -155,7 +155,8 @@ and only while that file's switch reads `on`.
   that application, or when step 2 already holds it (C2231), and a hiring
   system's role-less one beside exactly one application at that company
   that step 2 holds (C2434). And, once the mailbox took its outcome, a job
-  board's notice that a company wrote there, matched to an application, and
+  board's notice that a company wrote there, matched to an application,
+  from a board with its own note (Indeed and LinkedIn today), and
   a reply that only says an application was viewed (C2435): a notice's
   words are on the board, and a viewed asks nothing. And a reply the owner
   said "not this one" to on the phone (C2044). A job email stays
