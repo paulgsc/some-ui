@@ -68,7 +68,8 @@ already, goes as the steps below say (C2434, C2435), and these stay:
   list;
 - a confirmation that names no role beside two or more of my applications
   at that company, or beside another that names no role: the pass can't
-  tell which it confirms;
+  tell which it confirms; and one beside a pick I haven't debriefed yet,
+  until I debrief it;
 - anything I starred.
 
 A board's notice that a company wrote to me there, which the pass matched
@@ -606,13 +607,14 @@ summary or any PR, but for a ready reply's address, subject and body
    kept, or a confirmation whose application is kept, but whose message an
    earlier pass couldn't trash (its trash failed, or it stopped in
    between) is finished here, whatever the application's standing now and
-   however old it is. Code decides which (`src/finish.ts`): copy the
-   `outcome` items step 2 fetched (not one put today: today's failures
-   wait for tomorrow) into `<scratch>/outcome/` and the decisions files it
-   read into `<scratch>/decisions/`, each under its own name, and run
+   however old it is. Code decides which (`src/finish.ts`): into a
+   folder of step 7's own, `<scratch>/finish/` (empty it first if it
+   exists), copy the `outcome` items step 2 fetched, and no file put today
+   (today's failures wait for tomorrow), into `outcome/` and the decisions
+   files step 2 read into `decisions/`, each under its own name, and run
 
    ```sh
-   pnpm --filter @some-ui/job-desk finish <scratch>
+   pnpm --filter @some-ui/job-desk finish <scratch>/finish
    ```
 
    It prints the ids to finish: each kept outcome `rejected` or `viewed`,
@@ -621,7 +623,7 @@ summary or any PR, but for a ready reply's address, subject and body
    `withdrawals` names, and each `applied-…` item (a confirmation step 3
    recorded, C2231; an application can't be taken back on the phone).
    Never add to it or skip one. For each, ask Gmail for that one
-   message's labels by the id, never its text. If it is
+   message's labels by the Gmail id after `mail-`, never its text. If it is
    still in the inbox and not starred, trash it; if it is in Trash or
    gone, there is nothing to do. Nothing else is read or put, and nothing
    here is counted: a failure is tried again the next day.
@@ -921,17 +923,23 @@ record, not the pass's.
   `BOARD_NOTICE_NOTES` (a notice kept with the old words would no longer
   read as one), changes `noticeBoardOf` so a kept notice's note reads as
   no board's or another note reads as a board's, or adds a line equal to a
-  value of `OUTCOME_NOTES`; of `src/finish.ts` or
-  `src/__tests__/finish.test.ts` that has `finishWork` return a `reply`
-  without a board's note, a waiting file or one a withdrawal names, or
-  leave out a kept notice; of `src/application.ts` that removes a page of
+  value of `OUTCOME_NOTES`; of `src/finish.ts` that has `finishWork` return
+  a `reply` without a board's note, a waiting file or one a withdrawal
+  names, or leave out a kept notice, or that moves or renames it; of
+  `scripts/finish.mjs`, the `finish` script in `package.json` or
+  `src/index.ts`'s export that stops `finish` passing it every file of
+  the folder's `outcome/` and `decisions/`, or runs anything else; of
+  `src/__tests__/finish.test.ts` or `src/__tests__/outcome.test.ts` that
+  weakens or deletes a check "Why not enforced" names below; of `src/application.ts` that removes a page of
   `BOARD_MESSAGES` for a board `BOARD_NOTICE_NOTES` lists (its deck would
   have nowhere to answer); or of `src/decisions.ts` that
   removes `reply` from `OUTCOMES`.
 - _Scope:_ `packages/job-desk/MAIL.md`, and `reply` as an outcome and its
   notes (`noteFindings`, `BOARD_NOTICE_NOTES`, `noticeBoardOf`) in `src/outcome.ts`,
   `src/waiting.ts` and `src/decisions.ts`; `finishWork` in
-  `src/finish.ts`; `BOARD_MESSAGES` in `src/application.ts`.
+  `src/finish.ts`, `scripts/finish.mjs` and the `finish` script in
+  `package.json`; `BOARD_MESSAGES` in `src/application.ts`; and those
+  checks in `src/__tests__/finish.test.ts` and `src/__tests__/outcome.test.ts`.
 - _Why not enforced:_ the pass is a session following these words while
   it reads mail. No code classifies a message, so no lint, type or test
   can see whether a message is a notice, nor that step 6 trashes it; a

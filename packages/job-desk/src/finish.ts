@@ -1,8 +1,8 @@
 import { assertNever } from "@some-ui/core-utils"
 
-import type { Decisions } from "./decisions"
-import type { MailEvent } from "./mail"
+import type { OwedInput } from "./brief-owed"
 import { noticeBoardOf } from "./outcome"
+import { withdrawnIn } from "./step-work"
 
 /**
  * Step 7 of the mail pass (MAIL.md), decided by code so the model only asks
@@ -19,13 +19,10 @@ import { noticeBoardOf } from "./outcome"
  * An outcome any decisions file's `withdrawals` names is left: I took it
  * back. A reply that waits and a step's settlement are never here.
  */
-export function finishWork(input: {
-  readonly mail: ReadonlyArray<MailEvent>
-  readonly decisions: ReadonlyArray<Pick<Decisions, "withdrawals">>
-}): ReadonlyArray<string> {
-  const withdrawn = new Set(
-    input.decisions.flatMap((d) => d.withdrawals.map((w) => w.outcome))
-  )
+export function finishWork(
+  input: Pick<OwedInput, "mail" | "decisions">
+): ReadonlyArray<string> {
+  const withdrawn = withdrawnIn(input)
   return input.mail
     .flatMap((e) => {
       switch (e.schema) {

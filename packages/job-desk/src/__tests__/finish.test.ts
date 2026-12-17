@@ -22,10 +22,17 @@ const outcome = (
   note,
 })
 
-const withdrawn = (
-  ...ids: ReadonlyArray<string>
-): Pick<Decisions, "withdrawals"> => ({
+const withdrawn = (...ids: ReadonlyArray<string>): Decisions => ({
+  schema: "some-ui.job-decisions/1",
+  day: ON,
+  digestDay: ON,
+  sharedAt: SENT,
+  picks: [],
+  notes: {},
+  disagreements: [],
+  outcomes: [],
   withdrawals: ids.map((outcome) => ({ id: `w-${outcome}`, outcome })),
+  nextSteps: [],
 })
 
 // MAIL.md step 7, JM1, C2231, C2435.
