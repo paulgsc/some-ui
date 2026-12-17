@@ -3,6 +3,8 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { join, resolve } from "node:path"
 
+import { missingFolderProblem } from "@some-ui/job-desk"
+
 /** `dir` as typed: `pnpm --filter` runs a script from the package, and INIT_CWD is where it was typed. */
 export function runDir(dir) {
   return resolve(process.env.INIT_CWD ?? process.cwd(), dir)
@@ -25,9 +27,7 @@ export function parsedIn(at, folder, parse) {
 /** As `parsedIn`, but a folder that isn't there stops the run: a misnamed folder never reads as an empty one. */
 export function requiredIn(at, folder, parse) {
   if (!existsSync(join(at, folder))) {
-    throw new Error(
-      `${join(at, folder)} is missing: create it, empty when there are none of its files`
-    )
+    throw new Error(missingFolderProblem(join(at, folder)))
   }
   return parsedIn(at, folder, parse)
 }
