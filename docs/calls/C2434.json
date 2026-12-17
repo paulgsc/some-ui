@@ -1,0 +1,20 @@
+{
+  "id": "C2434",
+  "made": "2026-12-17",
+  "by": "claude",
+  "moves": "C2230",
+  "paths": [
+    "some-ui:packages/job-desk/MAIL.md"
+  ],
+  "chose": "A confirmation that names the company and no role, which C2230 declines to record because a record at that company falls within 30 days of it, is that application's confirmation when every such record is one application as step 2 joins them (a role-less item being one of its own): step 3 trashes its message, unless starred, as C2231 trashes a confirmation of an application it holds by title, and records nothing. When those records are two applications or more it could confirm either, and it stays in the inbox, untouched, as before. A starred one, or one whose trash fails, has no file, so step 3 reads it again on a later run within its 60 days.",
+  "options": [
+    "trash it when the records within 30 days are exactly one application, else leave it (chosen)",
+    "trash it whenever any record at that company falls within 30 days",
+    "leave it, as C2230 did"
+  ],
+  "gray": "Nothing in the message says which application it confirms; the pass infers it from there being only one at that company near its day. One the owner made by hand outside the record (applied without taking a pick) would be read as confirming the one recorded, and its confirmation trashed unrecorded, recoverable from Gmail's Trash for 30 days. Trashing beside two or more applications would lose nothing the record lacks either, but which it confirms is then a guess, so it is left, which keeps that case in the inbox against the owner's rule (C2433).",
+  "undo": "Drop the sentence C2434 adds to MAIL.md step 3's role-less condition; a role-less confirmation beside a record is then left, as C2230 had it.",
+  "refs": [
+    "#3789"
+  ]
+}

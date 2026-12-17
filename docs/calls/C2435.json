@@ -1,0 +1,20 @@
+{
+  "id": "C2435",
+  "made": "2026-12-17",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/job-desk/MAIL.md",
+    "some-ui:packages/job-desk/src/outcome.ts"
+  ],
+  "chose": "A board's message notice the pass matched to an application and kept as its `reply` (JM1) is trashed once the mailbox keeps that outcome, never its thread and never a starred one: in step 6, as a rejection is, or on a later run in step 7, which finds a kept notice by its note, a line of BOARD_NOTICE_NOTES that noticeBoardOf reads as a board's, so notices kept before this change (the Printglobe one of 2026-12-11) go on the next run. A reply read as `viewed` (it says my application was seen, and asks nothing) is trashed the same way, step 6 or step 7. A notice step 5 leaves for following a kept reply within 7 days is trashed in step 6 too. A board's notice that matched no application and was kept as a reply that waits stays in the inbox, because the phone tells the owner that reply's email is in their inbox (inboxWaitsWhy in apps/www/src/lib/jobs/words.ts).",
+  "options": [
+    "trash matched notices, their reminders and viewed replies once kept, found later by outcome and note; unmatched notices stay (chosen)",
+    "trash every board notice the pass keeps, the unmatched ones too, and reword the phone's line for them",
+    "a typed board field in a /2 outcome schema to find a notice by, across the Worker, home and the phone"
+  ],
+  "gray": "Step 7 finds a notice by the words of its note, a string that carries meaning (C2235's smell); the defence is C2235's: the table is closed, matched exactly, and the note is the one field the Worker, home and the phone already keep. It also means a line of BOARD_NOTICE_NOTES can never be reworded without leaving earlier notices unfound. A notice recorded as a reply may hide a rejection (C2233); trashing it loses nothing, since its words are on the board. Leaving unmatched notices keeps some board email in the inbox that the owner's rule (C2433) would trash, until the phone's words for them change.",
+  "undo": "Make step 6 trash only a rejection again, drop the notice and `viewed` from step 7 and from JM1's claim, and drop step 5's reminder trash. Messages trashed in the last 30 days can be brought back from Gmail's Trash.",
+  "refs": [
+    "#3789"
+  ]
+}

@@ -152,6 +152,8 @@ describe("a board's message notice (JM1, C2235)", () => {
 
 // noticeBoardOf picks the first board whose line matches: each board's line
 // must be its own, or one board's replies would wear another's badge (C2235).
+// The lines are pinned word for word above: notices already kept carry them,
+// and the pass's step 7 finds those to trash by them (C2435, JM1).
 describe("BOARD_NOTICE_NOTES", () => {
   it("gives every board a line of its own, and finds each by its line", () => {
     const lines = Object.entries(BOARD_NOTICE_NOTES)

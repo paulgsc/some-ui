@@ -82,7 +82,9 @@ export const OUTCOME_NOTES: Readonly<
  * board's login (MAIL.md step 5, JM1): which board, so the phone can badge
  * the reply with it (C2235). A closed table, matched exactly, that the pass
  * writes from and the phone reads by (`noticeBoardOf`); a board missing
- * here writes the usual note.
+ * here writes the usual note. Step 7 finds a kept notice to trash by the
+ * same match (C2435), so a line is never reworded: a notice kept with the
+ * old words would read as no board's (JM1).
  */
 export const BOARD_NOTICE_NOTES: Readonly<Partial<Record<Board, string>>> = {
   indeed: "A message on Indeed that waits on you",
