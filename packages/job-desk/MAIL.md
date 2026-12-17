@@ -57,8 +57,8 @@ reply a person wrote to me in the email itself, an interview invitation or a sch
 (steps 4 and 9 read those too), anything that asks me something, a reply
 that waits but names no job the pass can match (the phone tells me it is in
 my inbox), and anything I starred. A board's notice that a company wrote
-to me there, matched to an application, from a board `BOARD_NOTICE_NOTES`
-lists, is not one of those: its words are on the board, where I
+to me there, recorded as its application's `reply`, from a board
+`BOARD_NOTICE_NOTES` lists, is not one of those: its words are on the board, where I
 answer it. Once the pass has recorded the rest on
 home, or holds it already, it trashes it as the steps below say.
 
@@ -857,8 +857,9 @@ record, not the pass's.
   that outcome (`201` or `200`) and while no decisions file's `withdrawals`
   names it, trashes that one message, never its thread and never while it
   is starred, in step 6 or, on a later run, in step 7, which finds a kept
-  notice by its note (`noticeBoardOf`); and trashes no other `reply`, nor a
-  notice from a board the table doesn't list.
+  notice by its note (`noticeBoardOf`); and in steps 6 and 7 trashes no
+  other `reply`, nor a notice from a board the table doesn't list (step 9
+  trashes a reply I let pass, C2044, under its own rule).
 - _Family:_ each job board that carries messages (Indeed, LinkedIn,
   ZipRecruiter) × the notice's shape (a subject naming the company
   and the role, a body that is only a link, or the role named only in the
