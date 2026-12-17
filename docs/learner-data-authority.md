@@ -154,7 +154,8 @@ and only while that file's switch reads `on`.
   And a board's confirmation of an application, once the mailbox has kept
   that application, or when step 2 already holds it (C2231), and a hiring
   system's role-less one beside exactly one application at that company
-  that step 2 holds (C2434). And, once the mailbox took its outcome, a job
+  that names a role and that step 2 holds or step 3 kept that run, never
+  one beside a role-less application, which stays (C2434). And, once the mailbox took its outcome, a job
   board's notice that a company wrote there, matched to an application,
   from a board with its own note (Indeed and LinkedIn today), and
   a reply that only says an application was viewed (C2435): a notice's

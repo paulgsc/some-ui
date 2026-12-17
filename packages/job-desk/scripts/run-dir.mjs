@@ -22,6 +22,16 @@ export function parsedIn(at, folder, parse) {
     })
 }
 
+/** As `parsedIn`, but a folder that isn't there stops the run: a misnamed folder never reads as an empty one. */
+export function requiredIn(at, folder, parse) {
+  if (!existsSync(join(at, folder))) {
+    throw new Error(
+      `${join(at, folder)} is missing: copy that folder's files there first`
+    )
+  }
+  return parsedIn(at, folder, parse)
+}
+
 /** The `brief.json` name list in `at`: every name the `brief` folder lists. */
 export function heldIn(at) {
   const held = JSON.parse(readFileSync(join(at, "brief.json"), "utf8"))

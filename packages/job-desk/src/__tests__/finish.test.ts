@@ -68,7 +68,9 @@ describe("finishWork", () => {
       outcome("mail-screen", "screen"),
       outcome("mail-interview", "interview"),
       outcome("mail-offer", "offer"),
+      outcome("mail-30d", "no-reply-30d"),
       outcome("mail-r", "rejected"),
+      outcome("mail-v", "viewed"),
       outcome("mail-n", "reply", BOARD_NOTICE_NOTES.indeed ?? ""),
       {
         schema: "some-ui.job-waiting/1",
@@ -88,7 +90,25 @@ describe("finishWork", () => {
       },
     ]
     expect(
-      finishWork({ mail, decisions: [withdrawn("mail-r", "mail-n")] })
+      finishWork({ mail, decisions: [withdrawn("mail-r", "mail-v", "mail-n")] })
     ).toEqual([])
+  })
+
+  it("finishes a confirmation even when a withdrawal names it: an application can't be taken back", () => {
+    const applied: MailEvent = {
+      schema: "some-ui.job-application/1",
+      id: "mail-a",
+      fingerprint: FP,
+      company: "Acme",
+      title: "Data Analyst",
+      location: "Remote",
+      board: "greenhouse",
+      on: ON,
+      sent: SENT,
+      note: "Applied, by email",
+    }
+    expect(
+      finishWork({ mail: [applied], decisions: [withdrawn("mail-a")] })
+    ).toEqual(["mail-a"])
   })
 })

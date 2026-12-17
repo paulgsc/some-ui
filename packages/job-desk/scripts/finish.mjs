@@ -5,7 +5,7 @@
 // pass finishes trashing (MAIL.md step 7), as a JSON array.
 import { finishWork, parseDecisions, parseMailEvent } from "@some-ui/job-desk"
 
-import { parsedIn, runDir } from "./run-dir.mjs"
+import { requiredIn, runDir } from "./run-dir.mjs"
 
 const [dir, ...rest] = process.argv.slice(2)
 if (dir === undefined || rest.length > 0) {
@@ -14,7 +14,7 @@ if (dir === undefined || rest.length > 0) {
 const at = runDir(dir)
 
 const ids = finishWork({
-  mail: parsedIn(at, "outcome", parseMailEvent).map((f) => f.file),
-  decisions: parsedIn(at, "decisions", parseDecisions).map((f) => f.file),
+  mail: requiredIn(at, "outcome", parseMailEvent).map((f) => f.file),
+  decisions: requiredIn(at, "decisions", parseDecisions).map((f) => f.file),
 })
 process.stdout.write(`${JSON.stringify(ids, null, 2)}\n`)
