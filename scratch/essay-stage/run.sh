@@ -12,6 +12,8 @@ mkdir -p build final
 AGENTS=$($PY -c "import json;print(' '.join(json.load(open('essay.json'))['take']['agents']))")
 PHONES=$($PY -c "import json;print(' '.join(json.load(open('essay.json')).get('phone', {})))")
 grep -q '"demo"' essay.json && $PY "$HERE/demo.py" essay.json
+# pull-quote cards, from essay.json "quotes", drawn into the essay's folder (never into git)
+grep -q '"quotes"' essay.json && $PY "$HERE/quotes.py" essay.json quotes
 $PY "$HERE/cut.py" essay.json build/cut.json
 rm -rf build/p && $PY "$HERE/audio.py" essay.json build/cut.json "$RNNOISE" build
 # Each voice to -16 LUFS: the owner's take and each phone clip through a gentle compressor, the agents
@@ -28,6 +30,8 @@ ffmpeg -v error -y $IN -filter_complex "amix=inputs=$#:normalize=0,alimiter=limi
 cd ..
 node "$HERE/stagedata.js" "$LAB" essay.json build build/stage.json
 $PY "$HERE/cuts.py" essay.json build/cut.json build/cuts.json
+# No monologue (C2453): one voice with an unchanged screen, or one speaker's long run, fails the build here.
+$PY "$HERE/monologue.py" build/cut.json build/cuts.json
 $PY "$HERE/mkstage.py" "$LAB/out/index.html" essay.json build/stage.json build/cuts.json build/essay.html
 [ -n "$STOP_BEFORE_RENDER" ] && exit 0
 N=$($PY -c "import json,math;print(math.ceil(json.load(open('build/stage.json'))['dur']*25))")

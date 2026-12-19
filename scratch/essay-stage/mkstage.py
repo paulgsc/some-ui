@@ -198,6 +198,14 @@ function essay(t, W, Ht){
       g.strokeStyle = "#a8f0dc"; g.lineWidth = 2; g.stroke(); g.fillStyle = "#dffaf2"; g.fillText(txt, x + 20, y + 35); g.globalAlpha = 1;
     }
   }
+  // a section's chapter card: a small title over the beat that opens the section (C2453)
+  for (const [a, b, title] of D.cards || []) if (t >= a && t < b){
+    const u = Math.min(1, (t - a)/0.3, (b - t)/0.4);
+    g.globalAlpha = u; g.font = "600 44px Fredoka, sans-serif"; g.textAlign = "center";
+    const w = g.measureText(title).width + 90, x = 960 - w/2, y = 420;
+    g.fillStyle = "rgba(7,10,28,.88)"; g.beginPath(); g.roundRect(x, y, w, 96, 48); g.fill();
+    g.strokeStyle = "#f5b75b"; g.lineWidth = 3; g.stroke(); g.fillStyle = "#fff1cf"; g.fillText(title, 960, y + 64); g.globalAlpha = 1;
+  }
   captions(t, W, Ht);
   card(t, D.title, () => {
     const T = CARDS.title;

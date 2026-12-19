@@ -249,6 +249,7 @@ fs.writeFileSync(
     dur: C.dur,
     tick: TICK,
     title: C.title,
+    cards: C.cards || [],
     end: C.end,
     F: T.F,
     pops: T.pops,

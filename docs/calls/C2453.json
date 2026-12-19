@@ -1,0 +1,14 @@
+{
+  "id": "C2453",
+  "made": "2026-12-19",
+  "by": "owner",
+  "paths": [
+    "some-ui:scratch/essay-stage/monologue.py",
+    "some-ui:scratch/essay-stage/run.sh"
+  ],
+  "chose": "The owner (2026-12-19, relayed by the coordinator, on the kickers essay's v1): \"it needs to be voice prompt, me and the agent\u2026 almost a panel / conversation, and the agent exists to kind of moderate and offer clarifying moments and ensure it's not a monologue pattern. And the monologue pattern just means that we have scenes and long durations where only one person is speaking\u2026 No visual cues, no visual aid, no meaningful kind of pauses\u2026 you cannot allow a monologue.\"",
+  "undo": "Record a call that moves this one, and take monologue.py out of run.sh.",
+  "refs": [
+    "#4026"
+  ]
+}

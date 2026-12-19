@@ -21,6 +21,8 @@ GAP_KEEP_S = 0.3  # what's kept of it (source seconds)
 TURN_GAP_S = 0.3  # silence between turns (essay seconds)
 TITLE_S = 0.0  # the title card after the opener: none (the owner asked for none in the life-engine essay)
 END_S = 6.0  # the end card
+BEAT_S = 0.8  # a meaningful pause at each section change (C2453), with its chapter card
+CARD_S = 2.4  # how long a chapter card shows, from the start of its beat
 
 cfg_path, out_path = sys.argv[1:3]
 os.chdir(os.path.dirname(os.path.abspath(cfg_path)))
@@ -108,6 +110,8 @@ DEMO = json.load(open(E["demo"]["plan"])) if "demo" in E else None
 EDGE = {(i, j): (a, b) for i, j, a, b in E.get("edges", [])}
 
 turns, t = [], 0.0
+CARDS = []  # [[from, to, title]]: each section's chapter card, from essay.json "chapters" (segment n: title)
+CHAPTERS = {str(k): v for k, v in E.get("chapters", {}).items()}
 
 
 def put(turn, ps, f):
@@ -124,12 +128,13 @@ def phone(n, name):
     put({"n": n, "who": "ow", "src": name, "pieces": []}, pieces_of(ws, -1, ws[-1][2] + 0.6), SPEED["ow"])
 
 
-def aside(after):
-    """The synthetic line, or lines in order, that follow segment `after`: "t002" or ["t002", "t003"]."""
+def aside(after, when="after"):
+    """The synthetic line, or lines in order, that follow segment `after` (or, with when="before", come
+    just before it, after its chapter beat): "t002" or ["t002", "t003"]."""
     global t
-    if not A or str(after) not in A["after"]:
+    if not A or str(after) not in A.get(when, {}):
         return
-    ids = A["after"][str(after)]
+    ids = A[when][str(after)]
     for k, tid in enumerate([ids] if isinstance(ids, str) else ids):
         f = f"{A['dir']}/lines/{tid}.wav"
         d = sf.info(f).duration
@@ -143,7 +148,17 @@ if E.get("opener"):
 title = [round(t + 0.6, 3), round(t + 0.6 + TITLE_S, 3)]
 t = title[1]
 aside(0)
+def beat(n):
+    """A section change: a pause, its chapter card, then the line that opens the section."""
+    global t
+    if n > 1 and str(n) in CHAPTERS:
+        CARDS.append([round(t, 3), round(t + CARD_S, 3), CHAPTERS[str(n)]])
+        t += BEAT_S
+    aside(n, "before")
+
+
 for n, seg in enumerate(E["segments"], 1):
+    beat(n)
     if seg[0] == "phone":
         phone(n, seg[1])
         t += TURN_GAP_S
@@ -174,6 +189,6 @@ for n, seg in enumerate(E["segments"], 1):
     t += TURN_GAP_S
     aside(n)
 end = [round(t + 0.5, 3), round(t + 0.5 + END_S, 3)]
-json.dump({"speed": SPEED, "title": title, "end": end, "dur": end[1], "turns": turns}, open(out_path, "w"), indent=0)
+json.dump({"speed": SPEED, "title": title, "end": end, "dur": end[1], "turns": turns, "cards": CARDS}, open(out_path, "w"), indent=0)
 src = sum(p["b"] - p["a"] for tt in turns for p in tt["pieces"])
 print("turns", len(turns), "source kept %.1f s" % src, "essay %d:%02d" % (end[1] // 60, end[1] % 60))

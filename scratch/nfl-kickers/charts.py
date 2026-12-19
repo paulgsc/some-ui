@@ -34,11 +34,11 @@ plt.rcParams.update({
 })
 
 
-def frame(title, subtitle, source, note=None):
+def frame(title, subtitle, source, note=None, badge="REAL DATA · nflverse"):
     fig = plt.figure(figsize=(19.2, 10.8), dpi=100)
     fig.text(0.05, 0.925, title, fontsize=46, weight="semibold", color=INK, va="baseline")
     fig.text(0.05, 0.875, subtitle, fontsize=24, color=INK2, va="baseline")
-    fig.text(0.95, 0.032, "REAL DATA · nflverse", fontsize=16, weight="bold", color=SURF, ha="right",
+    fig.text(0.95, 0.032, badge, fontsize=16, weight="bold", color=SURF, ha="right",
              va="baseline", bbox=dict(boxstyle="round,pad=0.4", fc=INK2, ec="none"))
     fig.text(0.05, 0.045 if note else 0.035, source, fontsize=16, color=INK2)
     if note:
