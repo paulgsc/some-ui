@@ -528,6 +528,54 @@ describe("HandheldLesson", () => {
     expect(store.sets()).toEqual([])
   })
 
+  it("leaves a scene it can't take in yet unmarked, so a later open brings it (KH6)", async () => {
+    const store = createReadAloudStore(memoryStorage())
+    const arrived = createArrivedStore(memoryStorage())
+    const named = (decks: ReadonlyArray<unknown>): RoutineFeed => ({
+      list: () =>
+        Promise.resolve([
+          {
+            kind: "scene",
+            name: "scene-a.json",
+            title: "TOPIK 2 · 일상 · 약속",
+            decks,
+          } satisfies RoutineFile,
+        ]),
+    })
+    renderLesson({
+      homeSets: PAIRED,
+      speaker: voice(() => Promise.resolve({ kind: "heard" })),
+      readAloudStore: store,
+      routineArrived: arrived,
+      // One of its sets this build can't read: the scene can't come in whole.
+      routineFeed: named([routineDeck("a", "a"), { schemaVersion: 1 }]),
+    })
+    await screen.findByRole("region", { name: "From the routine" })
+    expect(store.sets()).toEqual([])
+    expect(arrived.arrived().size).toBe(0)
+    cleanup()
+
+    renderLesson({
+      homeSets: PAIRED,
+      speaker: voice(() => Promise.resolve({ kind: "heard" })),
+      readAloudStore: store,
+      routineArrived: arrived,
+      routineFeed: named([
+        routineDeck("a", "a"),
+        routineDeck("a-lens", "a, lens"),
+      ]),
+    })
+    await waitFor(() => {
+      expect(
+        store
+          .sets()
+          .map((set) => set.deck.id)
+          .sort()
+      ).toEqual(["a", "a-lens"])
+    })
+    expect([...arrived.arrived()]).toEqual(["scene/scene-a.json"])
+  })
+
   it("brings nothing in where no home is paired (KH6)", async () => {
     const store = createReadAloudStore(memoryStorage())
     renderLesson({
