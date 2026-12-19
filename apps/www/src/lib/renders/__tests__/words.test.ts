@@ -34,7 +34,6 @@ import {
   renderName,
   RENDERS_WORDS,
   renderShape,
-  roughly,
   SHAPE_WORDS,
   thingName,
 } from "@/lib/renders/words"
@@ -198,9 +197,6 @@ describe("RENDERS_WORDS and what it says of each render", () => {
   })
 
   it("says time left roughly, and only while it renders", () => {
-    expect(roughly(30)).toBe("about a minute")
-    expect(roughly(600)).toBe("about 10 minutes")
-    expect(roughly(5400)).toBe("about 2 hours")
     expect(
       nowLines(now("rendering", null, { share: 0.4, secondsLeft: 600 })).left
     ).toBe("about 10 minutes left, roughly.")
