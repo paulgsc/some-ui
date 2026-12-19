@@ -115,35 +115,41 @@ function git(args: Array<string>): string | null {
   }
 }
 
-/** Whether `path` (a file or directory) is in any of the commit's trees. */
+/**
+ * Whether `path` (a file or directory) is in any of the commit's trees. The
+ * index holds files only, so a directory there is one with a file under it.
+ */
 function existsAt(hash: string | null, path: string): boolean {
-  return treesOf(hash).some(
-    (tree) => git(["cat-file", "-e", `${tree}${path}`]) !== null
+  return treesOf(hash).some((tree) =>
+    tree === ":"
+      ? (git(["ls-files", "--cached", "--", path]) ?? "") !== ""
+      : git(["cat-file", "-e", `${tree}${path}`]) !== null
   )
 }
 
-/** The root package.json's scripts in the commit's trees; null if none parses. */
+/**
+ * The root package.json's scripts in the commit's own tree (the index, for
+ * the message being written), never its parent's: a check the commit removes
+ * no longer holds the family. Null when it doesn't parse.
+ */
 function scriptsAt(hash: string | null): Set<string> | null {
-  const names = new Set<string>()
-  let read = false
-  for (const tree of treesOf(hash)) {
-    const text = git(["show", `${tree}package.json`])
-    if (text === null) continue
-    try {
-      const manifest: unknown = JSON.parse(text)
-      const scripts: unknown =
-        typeof manifest === "object" && manifest !== null
-          ? Reflect.get(manifest, "scripts")
-          : null
-      if (typeof scripts === "object" && scripts !== null)
-        for (const name of Object.keys(scripts)) names.add(name)
-      read = true
-    } catch {
-      // Ignored: a manifest that doesn't parse names no scripts; if none
-      // parses, the caller says so.
-    }
+  const text = git(["show", `${treesOf(hash)[0] ?? ":"}package.json`])
+  if (text === null) return null
+  try {
+    const manifest: unknown = JSON.parse(text)
+    const scripts: unknown =
+      typeof manifest === "object" && manifest !== null
+        ? Reflect.get(manifest, "scripts")
+        : null
+    return new Set(
+      typeof scripts === "object" && scripts !== null
+        ? Object.keys(scripts)
+        : []
+    )
+  } catch {
+    // Ignored: the caller says the manifest doesn't parse.
+    return null
   }
-  return read ? names : null
 }
 
 let failed = 0
