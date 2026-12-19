@@ -148,8 +148,10 @@ import {
 } from "@topik/lib/topik/read-aloud/added-sets"
 import type {
   ReadAloudDeck,
+  ReadAloudWord,
   SetPractice,
 } from "@topik/lib/topik/read-aloud/content"
+import { parseReadAloudDeck } from "@topik/lib/topik/read-aloud/content"
 import { own } from "@topik/lib/topik/read-aloud/records"
 import { SET_WORDS } from "@topik/lib/topik/read-aloud/set-words"
 import type { Tally } from "@topik/lib/topik/read-aloud/tally"
@@ -185,6 +187,44 @@ type HandheldLessonProps = {
    * hungry for?". Read once, on mount.
    */
   initialOpen?: LessonOpening
+}
+
+/**
+ * The scenes among `files` that may come onto the phone as home's answer
+ * brings them (C2509), newest first, each as its sets' texts: none of whose
+ * sets home's Korean record holds (`onHome`), since one that did came in
+ * before and left to make room.
+ */
+function scenesArriving(
+  files: ReadonlyArray<RoutineFile>,
+  onHome: ReadonlySet<string>
+): Array<Array<string>> {
+  return files.flatMap((file) => {
+    if (file.kind !== "scene") return []
+    const ids = file.decks.flatMap((deck) => {
+      const parsed = parseReadAloudDeck(deck)
+      return parsed.ok ? [parsed.deck.id] : []
+    })
+    if (ids.some((id) => onHome.has(id))) return []
+    return [file.decks.map((deck) => JSON.stringify(deck))]
+  })
+}
+
+/**
+ * The texts of a scene's sets not on the phone yet, or null when one of them
+ * can't come in: a scene comes in whole or not at all, as opening it would.
+ */
+function missingOf(
+  texts: ReadonlyArray<string>,
+  added: ReadonlyArray<AddedSet>,
+  keptWords: ReadonlyArray<ReadAloudWord>
+): Array<string> | null {
+  const ids = texts.flatMap((text) => {
+    const intake = intakeSet(text, added, keptWords)
+    return intake.ok ? [intake.deck.id] : []
+  })
+  if (ids.length !== texts.length) return null
+  return texts.filter((_, at) => !added.some((set) => set.deck.id === ids[at]))
 }
 
 /** Each set as a card on the list, read as the drill reads it (`decks`). */
@@ -341,6 +381,10 @@ export const HandheldLesson = ({
     // its card until it is opened.
     arriving = false
   ): typeof added | null => {
+    // What the phone holds now, not this render's copy: home's answer and an
+    // open asked for may land in one pass, and each writes after the other.
+    const added = readAloud.sets()
+    const keptWords = readAloud.keptWords()
     // Judged together first, so a group that doesn't fit says what the phone
     // holds now, not after its first set.
     const incoming = new Set(
@@ -475,37 +519,35 @@ export const HandheldLesson = ({
     [routine.data, openedKeys, added]
   )
   // A scene home's answer brings joins the phone's 50 at once (KH6, C2509),
-  // so what the routine brought is on the phone away from home: once per
-  // scene while the lesson is open, making room as a pick does, and said
-  // only when a set leaves for it.
+  // so what the routine brought is on the phone away from home. Only a scene
+  // not opened yet, none of whose sets home's Korean record holds (one that
+  // came in before and left to make room waits on its card), once per scene
+  // while the lesson is open, newest first and each whole or not at all,
+  // making room as a pick does and said only when a set leaves for it.
   const arrived = useRef(new Set<string>())
-  const takeArrivals = useEffectEvent(
-    (files: ReadonlyArray<RoutineFile>): void => {
-      const scenes = files.filter(
-        (file) => file.kind === "scene" && !arrived.current.has(openedKey(file))
-      )
-      for (const scene of scenes) arrived.current.add(openedKey(scene))
-      // A scene comes in whole or not at all, as opening it would: one with
-      // a set this phone can't read waits on its card.
-      const missing = scenes.flatMap((scene) => {
-        if (scene.kind !== "scene") return []
-        const texts = scene.decks.map((deck) => JSON.stringify(deck))
-        const intakes = texts.map((text) => intakeSet(text, added, keptWords))
-        if (!intakes.every((intake) => intake.ok)) return []
-        return texts.filter((_, at) => {
-          const intake = intakes[at]
-          return (
-            intake?.ok === true &&
-            !added.some((set) => set.deck.id === intake.deck.id)
-          )
-        })
-      })
-      if (missing.length > 0) addSetTexts(missing, setRoutineNote, [], true)
-    }
-  )
+  const homeHeard = homeSets === undefined || fromHome.isFetched
+  const takeArrivals = useEffectEvent((): void => {
+    const onHome = new Set(
+      [...(fromHome.data ?? []), ...leftHere].map((set) => set.deck.id)
+    )
+    const fresh = (routine.data ?? []).filter((file) => {
+      const key = openedKey(file)
+      if (arrived.current.has(key) || openedKeys.has(key)) return false
+      arrived.current.add(key)
+      return true
+    })
+    // Each scene judged against what the phone holds once the one before it
+    // came in, so they come in one whole scene at a time.
+    scenesArriving(fresh, onHome).forEach((texts) => {
+      const missing = missingOf(texts, readAloud.sets(), readAloud.keptWords())
+      if (missing !== null && missing.length > 0) {
+        addSetTexts(missing, setRoutineNote, [], true)
+      }
+    })
+  })
   useEffect(() => {
-    if (routine.data !== undefined) takeArrivals(routine.data)
-  }, [routine.data])
+    if (routine.data !== undefined && homeHeard) takeArrivals()
+  }, [routine.data, homeHeard])
   // "Ready for you": the sets added and not opened, but for a routine
   // scene's, which are on its card under "From the routine".
   const readyOnList = useMemo(
@@ -527,6 +569,9 @@ export const HandheldLesson = ({
     decks: ReadonlyArray<unknown>,
     session: LessonSession | undefined
   ): boolean => {
+    // What the phone holds now (`addSetTexts` says why).
+    const added = readAloud.sets()
+    const keptWords = readAloud.keptWords()
     const texts = decks.map((deck) => JSON.stringify(deck))
     const ids = texts.map((text) => {
       const intake = intakeSet(text, added, keptWords)
@@ -594,7 +639,7 @@ export const HandheldLesson = ({
    */
   const openAddedSet = (id: string, fromList = true): void => {
     if (fromList) visit.take(offerOfSet(routineItems, id))
-    keepSets(openSet(added, id, now().toISOString()))
+    keepSets(openSet(readAloud.sets(), id, now().toISOString()))
     setReading({ set: id, begin: true, places: placesOfSet(routineItems, id) })
   }
   /** Brings a set back from home onto the phone, and opens it. */
@@ -958,7 +1003,7 @@ export const HandheldLesson = ({
         routineNote={routineNote}
         onOpenRoutine={openRoutine}
         visit={visit}
-        {...(heldRuns === null
+        {...(heldRuns === null || heldRuns.lookedAt === null
           ? {}
           : {
               routineStatus: (

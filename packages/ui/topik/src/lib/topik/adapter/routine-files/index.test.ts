@@ -2,7 +2,6 @@ import { memoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
 import {
   createOpenedStore,
   createRoutineFeed,
-  forgetRoutineCopies,
   openedKey,
   parseRoutineFiles,
   ROUTINE_OPENED_KEY,
@@ -109,17 +108,6 @@ describe("parseRoutineFiles", () => {
     await expect(before.list()).resolves.toEqual([])
     expect(before.key).toBeUndefined()
     expect(runs.held("").lookedAt).toBeNull()
-  })
-
-  it("lets go of the copies of home's answers a build before KH6 kept, and nothing else", () => {
-    const storage = memoryStorage()
-    storage.setItem("topik:routine-answers", "{}")
-    storage.setItem("topik:routine-runs", "{}")
-    storage.setItem(ROUTINE_OPENED_KEY, "[]")
-    forgetRoutineCopies(storage)
-    expect(storage.getItem("topik:routine-answers")).toBeNull()
-    expect(storage.getItem("topik:routine-runs")).toBeNull()
-    expect(storage.getItem(ROUTINE_OPENED_KEY)).toBe("[]")
   })
 
   it("carries the port's key, which the handheld's list is keyed on", () => {

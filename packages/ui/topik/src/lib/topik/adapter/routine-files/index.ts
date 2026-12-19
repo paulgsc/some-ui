@@ -17,11 +17,11 @@
  * the phone's 50 as home's answer brings them, so what the routine brought
  * is on the phone away from home. Before KH6 the phone kept a copy of the
  * answer (`topik:routine-answers`) and of the runs (`topik:routine-runs`);
- * both were copies of what home keeps, and `forgetRoutineCopies` lets them
- * go.
+ * both were copies of what home keeps, and nothing reads or writes them now.
+ * Clearing what a phone still holds under them waits on the owner's word,
+ * since the assurance ledger declares both stores.
  */
 
-import type { KeyedStorage } from "@some-ui/core-utils"
 import { localStorageOrNull } from "@some-ui/core-utils"
 import type { RunLog } from "@topik/lib/topik/adapter/routine-runs"
 import {
@@ -135,7 +135,6 @@ export function createRoutineFeed(
   port: RoutineFilesPort,
   runs: RunLog = sharedRunLog()
 ): RoutineFeed {
-  forgetRoutineCopies()
   const key = port.key ?? ""
   return {
     ...(port.key === undefined ? {} : { key: port.key }),
@@ -149,28 +148,6 @@ export function createRoutineFeed(
     },
     ...(port.opened ? { tellOpened: port.opened } : {}),
     runs,
-  }
-}
-
-/** The copies of home's answer and runs a build before KH6 kept. */
-const ROUTINE_COPIES = ["topik:routine-answers", "topik:routine-runs"] as const
-
-/**
- * Lets go of what a build before KH6 kept of home's answers (#2106): each
- * was a copy of what home keeps, its files and every run in its mailbox
- * copy, which only grows, so nothing of the learner's goes with them.
- */
-export function forgetRoutineCopies(
-  storage: KeyedStorage | null = localStorageOrNull()
-): void {
-  if (storage === null) return
-  for (const key of ROUTINE_COPIES) {
-    try {
-      storage.removeItem(key)
-    } catch {
-      // Ignored: a storage that throws keeps the copy, which nothing reads
-      // now; it is home's already, so nothing is lost either way.
-    }
   }
 }
 
