@@ -33,7 +33,7 @@ import {
   siblingsOf,
 } from "../packages/eslint/src/commit-trailers.ts"
 // oxlint-disable-next-line no-restricted-imports
-import { repoRoot } from "../packages/eslint/src/git-tree.ts"
+import { gitOrNull, repoRoot } from "../packages/eslint/src/git-tree.ts"
 
 // `hash` is null for the message being written, whose record is the tree's.
 type Commit = { label: string; message: string; hash: string | null }
@@ -102,19 +102,6 @@ function treesOf(hash: string | null): Array<string> {
   return hash === null ? [":", "HEAD:"] : [`${hash}:`, `${hash}^:`]
 }
 
-function git(args: Array<string>): string | null {
-  try {
-    return execFileSync("git", args, {
-      cwd: root,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    })
-  } catch {
-    // Ignored: git exits non-zero exactly when the object is absent there.
-    return null
-  }
-}
-
 /**
  * Whether `path` (a file or directory) is in any of the commit's trees. The
  * index holds files only, so a directory there is one with a file under it;
@@ -123,9 +110,14 @@ function git(args: Array<string>): string | null {
 function existsAt(hash: string | null, path: string): boolean {
   return treesOf(hash).some((tree) =>
     tree === ":"
-      ? (git(["--literal-pathspecs", "ls-files", "--cached", "--", path]) ??
-          "") !== ""
-      : git(["cat-file", "-e", `${tree}${path}`]) !== null
+      ? (gitOrNull(root, [
+          "--literal-pathspecs",
+          "ls-files",
+          "--cached",
+          "--",
+          path,
+        ]) ?? "") !== ""
+      : gitOrNull(root, ["cat-file", "-e", `${tree}${path}`]) !== null
   )
 }
 
@@ -135,7 +127,10 @@ function existsAt(hash: string | null, path: string): boolean {
  * no longer holds the family. Null when it doesn't parse.
  */
 function scriptsAt(hash: string | null): Set<string> | null {
-  const text = git(["show", `${treesOf(hash)[0] ?? ":"}package.json`])
+  const text = gitOrNull(root, [
+    "show",
+    `${treesOf(hash)[0] ?? ":"}package.json`,
+  ])
   if (text === null) return null
   try {
     const manifest: unknown = JSON.parse(text)
