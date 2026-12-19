@@ -764,6 +764,22 @@ describe("TP1: two phones on one home (#4048)", () => {
     await exchangeJobs(a, send)
     expect(decisionOf(a.current, D.day, SW.id)).toBe("passed")
     expect(decisionOf(b.current, D.day, SW.id)).toBe("passed")
+    // Each phone's decisions file names the same event as the one that
+    // decided it, with its reasons.
+    const pickIn = (state: JobsState): unknown => {
+      const file = decisionsFile(state, D.day, "2026-10-19T12:00:00.000Z")
+      if (file === null || !("json" in file)) return null
+      const parsed: unknown = JSON.parse(file.json)
+      return typeof parsed === "object" && parsed !== null && "picks" in parsed
+        ? parsed.picks
+        : null
+    }
+    expect(pickIn(a.current)).toEqual(pickIn(b.current))
+    expect(pickIn(a.current)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: "b-passed", decision: "passed" }),
+      ])
+    )
   })
 
   it("brings a reset phone both phones' events, home's copy before its own", async () => {

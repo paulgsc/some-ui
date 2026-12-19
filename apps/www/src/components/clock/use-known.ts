@@ -10,13 +10,12 @@ import { useEffect, useMemo, useSyncExternalStore } from "react"
 
 import { useMinuteClock } from "@/lib/clock"
 import type { Known } from "@/lib/clock/fold"
-import { fold } from "@/lib/clock/fold"
+import { fold, withHome } from "@/lib/clock/fold"
 import {
   homeRecords,
   onFront,
   refreshHomeRecords,
   subscribeHomeRecords,
-  withHome,
 } from "@/lib/clock/home-records"
 import type { ClockPolicy } from "@/lib/clock/policy"
 import type { ClockRecord } from "@/lib/clock/record"

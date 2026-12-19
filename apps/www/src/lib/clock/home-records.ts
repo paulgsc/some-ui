@@ -148,20 +148,6 @@ export function clockCopy(
   })
 }
 
-/**
- * This phone's records and home's it lacks, by id, oldest of each first:
- * every record Clock knows, for what reads them whole (Over time's first
- * plan, the headline's nudge).
- */
-export function withHome(
-  own: ReadonlyArray<ClockRecord>,
-  fromHome: ReadonlyArray<ClockRecord>
-): ReadonlyArray<ClockRecord> {
-  if (fromHome.length === 0) return own
-  const ids = new Set(own.map((r) => r.id))
-  return [...own, ...fromHome.filter((r) => !ids.has(r.id))]
-}
-
 /** Clock's records in a copy that this build reads; the rest wait there for a build that does. */
 export const clockRecordsIn = (
   held: ReadonlyArray<Held>

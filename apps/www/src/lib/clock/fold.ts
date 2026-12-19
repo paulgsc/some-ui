@@ -326,6 +326,20 @@ function modesOf(records: ReadonlyArray<ClockRecord>): {
 }
 
 /**
+ * This phone's records and home's it lacks, by id, oldest of each first:
+ * every record Clock knows, for what reads them whole (Over time's first
+ * plan, the headline's nudge).
+ */
+export function withHome(
+  own: ReadonlyArray<ClockRecord>,
+  fromHome: ReadonlyArray<ClockRecord>
+): ReadonlyArray<ClockRecord> {
+  if (fromHome.length === 0) return own
+  const ids = new Set(own.map((r) => r.id))
+  return [...own, ...fromHome.filter((r) => !ids.has(r.id))]
+}
+
+/**
  * What `records` hold, with `games`, the season as home last gave it
  * (`season-home`), and `recorded`, the practice the apps recorded
  * (`recordedOf`, CLK15).
@@ -337,10 +351,7 @@ export function fold(
   /** Every record home holds from every phone (`./home-records`, TP1); this phone's own come back among them. */
   fromHome: ReadonlyArray<ClockRecord> = []
 ): Known {
-  // This phone's own, then what home holds that it lacks, by id: the same
-  // id is the same record, never edited.
-  const own = new Set(kept.map((r) => r.id))
-  const records = [...kept, ...fromHome.filter((r) => !own.has(r.id))]
+  const records = withHome(kept, fromHome)
   const { modes, unread } = modesOf(records)
   const alarms = alarmReadings(records)
   // What the owner said, less each saying a correction replaced (CLE1).

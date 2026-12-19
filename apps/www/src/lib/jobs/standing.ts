@@ -19,24 +19,33 @@ export const DECIDED: ReadonlySet<string> = new Set([
 ])
 
 /**
- * A pick's steps in the order they were recorded (`at`): the same on every
- * phone (TP1, #4048), whichever order each phone's log took them in, since
- * a read lays another phone's events after its own. The log itself stays
- * as it was kept.
+/**
+ * `events` in the order they were recorded (`at`, as instants), the same on
+ * every phone (TP1, #4048), whichever order each phone's log took them in,
+ * since a read lays another phone's events after its own. A new array: the
+ * log stays as it was kept. Stable, so two recorded in one instant keep the
+ * log's order (on two phones, a tie to the millisecond may read in either
+ * order); and a phone whose clock stepped back reads a later step as the
+ * earlier, as home orders them (`at`, then arrival).
  */
-function pickEvents(
+export function byRecorded<E extends { readonly at: string }>(
+  events: ReadonlyArray<E>
+): Array<E> {
+  return [...events].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+}
+
+/** A pick's steps in the order they were recorded (`byRecorded`). */
+export function pickEvents(
   log: ReadonlyArray<JobEvent>,
   day: string,
   pickId: string
 ): ReadonlyArray<JobEvent & PickRef> {
-  // `filter` makes a new array, so sorting it leaves the log as it was.
-  // Stable: two steps recorded in one instant keep the log's order.
-  return log
-    .filter(
+  return byRecorded(
+    log.filter(
       (e): e is JobEvent & PickRef =>
         "pickId" in e && e.day === day && e.pickId === pickId
     )
-    .sort((a, b) => (a.at === b.at ? 0 : a.at < b.at ? -1 : 1))
+  )
 }
 
 /**
@@ -179,8 +188,8 @@ export function fitNotesOf(
   day: string,
   pickId: string
 ): ReadonlyArray<JobEvent & { type: "fit-note" }> {
-  return state.log.flatMap((e) =>
-    e.type === "fit-note" && e.day === day && e.pickId === pickId ? [e] : []
+  return pickEvents(state.log, day, pickId).flatMap((e) =>
+    e.type === "fit-note" ? [e] : []
   )
 }
 
