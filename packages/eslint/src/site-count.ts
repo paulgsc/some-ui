@@ -431,7 +431,7 @@ export function runCountedCheck(
   } else {
     const held =
       base.text === null
-        ? `; Grandfathered not compared, no ${check.allowlistFile} at ${base.ref}`
+        ? `; ${(check.ratchets ?? RATCHETS).join(" and ")} not compared, no ${check.allowlistFile} at ${base.ref}`
         : `; ${(check.ratchets ?? RATCHETS).join(" and ")} no larger than at ${base.ref}`
     out(
       `[${check.tag}] ok (${actual.size} ${check.counted}, all listed${held})`

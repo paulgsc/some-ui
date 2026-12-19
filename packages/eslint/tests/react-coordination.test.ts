@@ -366,6 +366,23 @@ describe("findGrandfatherGrowth (R1 and F1: the Grandfathered group only shrinks
     ])
   })
 
+  it("fails a refill of a Grandfathered group the base has emptied", () => {
+    expect(
+      findGrandfatherGrowth(
+        "# Grandfathered: x\n1 packages/new.tsx",
+        "# Coordination: y\n1 packages/b.tsx",
+        REASON
+      )
+    ).toEqual([
+      {
+        kind: "joinedGrandfathered",
+        path: "packages/new.tsx",
+        line: 2,
+        group: "Grandfathered",
+      },
+    ])
+  })
+
   it("reads a second Grandfathered group as the same debt", () => {
     expect(
       grow(
