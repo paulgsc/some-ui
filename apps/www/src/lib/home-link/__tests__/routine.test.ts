@@ -427,14 +427,13 @@ describe("Korean's look at the word sets home keeps (KH4)", () => {
     expect(moved.sent).toEqual([])
   })
 
-  it("leaves the routine's files to the next look, as before", async () => {
+  it("leaves the routine's files to the next look, answering at once, as before", async () => {
     vi.useFakeTimers()
-    const home = homeOf()
-    const reading = readsOf(home, undefined, "routine-files")
-    home.busy = true
-    const listed = reading.list()
-    await vi.advanceTimersByTimeAsync(5_000)
-    await expect(listed).resolves.toEqual(NO_FILES)
+    const home = homeOf({ busy: true })
+    await expect(
+      readsOf(home, undefined, "routine-files").list()
+    ).resolves.toEqual(NO_FILES)
+    expect(vi.getTimerCount()).toBe(0)
     expect(home.sent).toEqual([])
   })
 })

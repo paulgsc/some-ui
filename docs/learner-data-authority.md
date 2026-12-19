@@ -1362,7 +1362,7 @@ go" and the phone-full offer's "Remove it" (what goes on its own once home holds
 aph's changes and the written reflections past the offline set do, is each
 record's own invariant: LA16 for reflections, LA18 for asks). Korean's look at the routine's files
 (`routine.ts`) is read the same way, by the lesson's own query, and so is
-its look at the word sets home's Korean record keeps (`KOREAN_SETS`, KH4),
+its look at the word sets home's Korean record keeps (`"korean-sets"`, KH4),
 listed as "Kept on home" when they left this phone.
 
 What each lane sends, and what the phone may let go of, is enforced by
@@ -1466,7 +1466,7 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   coming back to the front, while Korean is open; never on an interval, a
   reconnect or a retry), and tells home which lessons it opened only from
   that open (`tellOpened`). Its look at the word sets home keeps
-  (`routineReads(KOREAN_SETS).list()`, KH4) is held the same way, through
+  (`routineReads("korean-sets").list()`, KH4) is held the same way, through
   `useHomeWordSets`, handed to topik's `homeSets` alone and read only in the
   handheld lesson's `useHomeSets` query; a look of it the link turns away
   for another send asks again through `askWhileBusy` (`./while-busy`), only

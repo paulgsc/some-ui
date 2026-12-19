@@ -195,12 +195,14 @@ export function createRoutineReads(
 
   const readUnder = async (under: Under): Promise<unknown> => {
     // The first ask is the look's; another only where its list asks while
-    // busy, and only while the pairing holds and the app is in front.
+    // busy, and only while the pairing holds and the app is in front. A
+    // list that doesn't asks once, and a turn-away answers at once.
     let asks = 0
     const wanted = (): boolean =>
-      asks++ === 0 ||
-      (list.whileBusy && under === ports.pairing() && ports.visible())
-    const ran = await askWhileBusy(runOnce, wanted)
+      asks++ === 0 || (under === ports.pairing() && ports.visible())
+    const ran = list.whileBusy
+      ? await askWhileBusy(runOnce, wanted)
+      : await runOnce()
     if (ran.kind !== "answered") {
       // Turned away throughout, or no longer wanted: as a refusal, below.
       dispatch({ type: "dropped" })
