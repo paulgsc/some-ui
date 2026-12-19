@@ -303,7 +303,18 @@ export const HandheldLesson = ({
   const [keptWords, setKeptWords] = useState(() => readAloud.keptWords())
   // The sets that left this phone to make room while the lesson is open
   // (KH4): home held each as it left.
-  const [leftHere, setLeftHere] = useState<ReadonlyArray<AddedSet>>([])
+  // Kept with the pairing they left under: a new pairing's home may hold
+  // none of them, so they show only while it is the one this phone holds.
+  const [leftUnder, setLeftUnder] = useState<{
+    key: string
+    sets: ReadonlyArray<AddedSet>
+  } | null>(null)
+  const homeKey = homeSets?.key ?? null
+  const leftHere = useMemo(
+    () =>
+      leftUnder !== null && leftUnder.key === homeKey ? leftUnder.sets : [],
+    [leftUnder, homeKey]
+  )
   const resolved = useMemo(
     () => resolveSets(added, keptWords),
     [added, keptWords]
@@ -384,7 +395,15 @@ export const HandheldLesson = ({
       setAdded(next)
       // Home held each as it left: "Kept on home" lists it before home's
       // next answer does.
-      setLeftHere((before) => withLeft(before, leavingAll))
+      if (homeKey !== null) {
+        setLeftUnder((before) => ({
+          key: homeKey,
+          sets: withLeft(
+            before !== null && before.key === homeKey ? before.sets : [],
+            leavingAll
+          ),
+        }))
+      }
     } else {
       keepSets(next)
     }

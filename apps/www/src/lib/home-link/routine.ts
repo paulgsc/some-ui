@@ -220,9 +220,9 @@ export function createRoutineReads(
     }
     const { outcome } = ran
     if (outcome.kind === "refused") {
-      // Turned away: this phone's link was doing something else (a record
-      // draining), or the phone is no longer paired, which `settle` clears.
-      // Neither is home's to answer for, so nothing is said; the next look
+      // The phone is no longer paired, or its pairing is gone (a turn-away
+      // for another send is `runOnce`'s `busy`, above), which `settle`
+      // clears. Not home's to answer for, so nothing is said; the next look
       // asks again.
       dispatch({ type: "dropped" })
       settle()

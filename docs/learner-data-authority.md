@@ -1670,7 +1670,8 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   `routine.ts` that asks a list again on anything but the link's turning it
   away, other than through `askWhileBusy`, with the app in the background
   or once the pairing changed, or has the routine's files ask while busy,
-  or that exports a list or takes one from outside the module; a hunk to
+  or that exports a list's path (`HomeList`, `LISTS`) or takes a path from
+  outside the module; a hunk to
   `routine.ts` that
   lets `list` start a read without `mayRead`'s checks or while one under
   the same pairing is on its way, lets it reject, asks home again after its answer,
