@@ -11,7 +11,8 @@
  * Pairing waits on home and on the phone's keeping of it, so it has a way
  * out (WT1, C2456): "Stop pairing", or Cancel, lets it go. Let go while the
  * phone is keeping it, the form says it is checking what the phone kept
- * until the link reads it back.
+ * until the link reads it back. Cancel closes the form only once nothing
+ * waits, so how a pairing it let go ended is seen first.
  */
 import type { JSX } from "react"
 import { useState } from "react"
@@ -152,8 +153,10 @@ export const PairForm = ({
             // stays until it ends, so its words are seen.
             disabled={checking}
             onClick={() => {
-              pair.letGo()
-              onCancel()
+              // A pairing under way is let go first, and the form stays to
+              // say how it ended; a second Cancel closes it.
+              if (pairing || pair.state.status === "working") pair.letGo()
+              else onCancel()
             }}
           >
             {PAIR_FORM.cancel}

@@ -241,6 +241,29 @@ describe("letting go of a pairing", () => {
     signOut.resolve({ status: 204, body: "" })
   })
 
+  it("the phone couldn't keep it: ends at once, not waiting on home to hear the sign out (Codex on #4042)", async () => {
+    const signOut = held<HomeAnswer>()
+    const it = phone({
+      write: () => Promise.reject(new Error("keystore")),
+      answer: (call) =>
+        call.url === SIGN_OUT ? signOut.promise : Promise.resolve(TOKEN_ANSWER),
+    })
+    await it.link.load()
+    await it.link.pair(
+      HOME,
+      "K7QF2M9X",
+      undefined,
+      new AbortController().signal
+    )
+    expect(it.link.getSnapshot().activity.kind).toBe("idle")
+    expect(failureOf(it.link)).toBe("not-kept")
+    expect(it.sent.at(-1)).toMatchObject({
+      url: SIGN_OUT,
+      token: "phone-token",
+    })
+    signOut.resolve({ status: 204, body: "" })
+  })
+
   it("a second pairing while a let go's read-back is under way is refused, and the first ends as the phone holds", async () => {
     const write = held<undefined>()
     let record: string | null = null

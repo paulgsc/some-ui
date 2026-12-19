@@ -601,14 +601,11 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
     const kept = letGo ? await holds(id, wrote) : wrote
     if (!kept) {
       // Home made a session this phone cannot keep: end it, in the same
-      // tap, rather than leave it to expire. Let go, the screen's wait is
-      // only the phone's read-back, so home's answer is not waited on.
-      if (letGo) {
-        void signOutUnkept(base, token)
-        return "stopped"
-      }
-      await signOutUnkept(base, token)
-      return "not-kept"
+      // tap, rather than leave it to expire. Its answer is not waited on:
+      // the pairing has ended either way, and a wait on home here would
+      // keep the form gray with nothing left to let go of.
+      void signOutUnkept(base, token)
+      return letGo ? "stopped" : "not-kept"
     }
     // Outside the credential's try: the pairing is kept whatever the note does.
     ports.noteScope?.(id, scopeOf(base, account))

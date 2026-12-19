@@ -316,8 +316,13 @@ describe("DeviceSection's Home server block", () => {
     await press(/^pair with home\.example$/i)
     expect(screen.getByRole("status").textContent).toContain("Pairing...")
     await press(/^cancel$/i)
-    // Cancel lets the pairing go as it closes the form: nothing waits, so
-    // Pair opens it again.
+    // Cancel lets the pairing go first, and the form stays to say so.
+    expect(screen.getByText(/you stopped pairing/i)).toBeTruthy()
+    expect(screen.queryByRole("status")?.textContent ?? "").not.toContain(
+      "Pairing..."
+    )
+    // Nothing waits now: Cancel closes it, and Pair opens it again.
+    await press(/^cancel$/i)
     expect(screen.queryByLabelText("Home's address")).toBeNull()
     await press(/^pair\.\.\.$/i)
     expect(home.record).toBeNull()
@@ -361,6 +366,36 @@ describe("DeviceSection's Home server block", () => {
       ).toBeTruthy()
     )
     expect(screen.queryByText(/^checking whether/i)).toBeNull()
+  })
+
+  it("Cancel while the phone keeps a pairing says it is checking, and the form stays until it ends (Codex on #4042)", async () => {
+    await open()
+    const typed = document.querySelector("#home-server")
+    if (typed === null) throw new Error("no Home server field")
+    fireEvent.change(typed, { target: { value: "home.example" } })
+    let kept: () => void = () => undefined
+    home.keeping = new Promise((resolve) => {
+      kept = resolve
+    })
+    await press(/^pair\.\.\.$/i)
+    fireEvent.change(screen.getByLabelText(/code from your computer/i), {
+      target: { value: "K7QF 2M9X" },
+    })
+    await press(/^pair with home\.example$/i)
+    await press(/^cancel$/i)
+    expect(screen.getByLabelText("Home's address")).toBeTruthy()
+    expect(screen.getByRole("status").textContent).toContain(
+      "Checking whether this phone kept the pairing..."
+    )
+    await act(async () => {
+      kept()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    await waitFor(() =>
+      expect(
+        screen.getByText(/^signed in to home at home\.example/i)
+      ).toBeTruthy()
+    )
   })
 
   it("pairs again in place once home has forgotten the phone, from the old pairing's address (SIGNIN3)", async () => {
