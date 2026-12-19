@@ -1,5 +1,6 @@
 // The phone's sources, for the checks that hold a rule only where the phone
-// shows it (GES5 in `./gestures.ts`, HS2 in `./stays-put.ts`): `apps/www/src`
+// shows it (GES5 in `./gestures.ts`, HS2 in `./stays-put.ts`, WT1 in
+// `./waits.ts`): `apps/www/src`
 // and every workspace under `packages/`, except a workspace whose
 // `someUi.audience` is `web` or `lan` (neither is in the Android app's build),
 // www's `lan` gate and `web` door, this kit, tests, and the desktop-only files
@@ -16,6 +17,10 @@ const DESKTOP_ONLY: ReadonlyMap<string, string> = new Map([
   [
     "packages/ui/leetype/src/components/typing-game/prompt-panel/index.tsx",
     "the typing game's prompt, shown only above 768px (`useIsMobile` in Leetype): a physical keyboard's",
+  ],
+  [
+    "packages/ui/leetype/src/components/exercise-picker/desktop.tsx",
+    "the exercise picker, shown only on Leetype's typing surface above 768px: a phone plays rounds instead (`exercise-picker/index.tsx`)",
   ],
 ])
 

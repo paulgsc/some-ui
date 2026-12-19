@@ -58,6 +58,8 @@ describe("SET_WORDS", () => {
       SET_WORDS.added({ ...ADDED, room: ["C"], pacesGone: 1 }),
       SET_WORDS.noRoom(50),
       SET_WORDS.notKept,
+      SET_WORDS.keptOnHome,
+      SET_WORDS.keptOnHomeDetail,
     ]
     for (const said of words) expect(said.match(MACHINERY)).toBeNull()
   })

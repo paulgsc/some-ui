@@ -44,7 +44,10 @@ import { AskScene } from "@topik/components/topik/handheld/ask-scene"
 import { CastSheet } from "@topik/components/topik/handheld/cast-sheet"
 import { DramaLesson } from "@topik/components/topik/handheld/drama-lesson"
 import { GenerateLesson } from "@topik/components/topik/handheld/generate-lesson"
-import type { StorageNote } from "@topik/components/topik/handheld/material-list"
+import type {
+  ReadyCard,
+  StorageNote,
+} from "@topik/components/topik/handheld/material-list"
 import { MaterialList } from "@topik/components/topik/handheld/material-list"
 import { PortionMenu } from "@topik/components/topik/handheld/portion-menu"
 import {
@@ -53,6 +56,11 @@ import {
 } from "@topik/components/topik/handheld/routine-status"
 import { ReadAloudScreen } from "@topik/components/topik/read-aloud/read-aloud-screen"
 import { useSessionConfig } from "@topik/lib/topik/adapter/context/session-config-context"
+import {
+  homeSetText,
+  onHomeOnly,
+  withLeft,
+} from "@topik/lib/topik/adapter/home-sets"
 import { useLessonPrompt } from "@topik/lib/topik/adapter/hooks/use-lesson-prompt"
 import { usePastedTree } from "@topik/lib/topik/adapter/hooks/use-pasted-tree"
 import { useSceneVoice } from "@topik/lib/topik/adapter/hooks/use-scene-voice"
@@ -74,6 +82,7 @@ import {
   createOpenedStore,
   openedKey,
 } from "@topik/lib/topik/adapter/routine-files"
+import { useHomeSets } from "@topik/lib/topik/adapter/server/home-sets-queries"
 import { useRoutineFiles } from "@topik/lib/topik/adapter/server/routine-files-queries"
 import { useTopikManifest } from "@topik/lib/topik/adapter/server/topik-metadata-queries"
 import {
@@ -119,6 +128,7 @@ import {
 import { routineView } from "@topik/lib/topik/core/routine-status"
 import { TOPIK_LEVELS } from "@topik/lib/topik/generation"
 import { intakeTree } from "@topik/lib/topik/generation/tree-intake"
+import type { AddedSet } from "@topik/lib/topik/read-aloud/added-sets"
 import {
   addSet,
   inUseAgain,
@@ -133,7 +143,10 @@ import {
   wordsKeptAfter,
   wordsLeaving,
 } from "@topik/lib/topik/read-aloud/added-sets"
-import type { SetPractice } from "@topik/lib/topik/read-aloud/content"
+import type {
+  ReadAloudDeck,
+  SetPractice,
+} from "@topik/lib/topik/read-aloud/content"
 import { own } from "@topik/lib/topik/read-aloud/records"
 import { SET_WORDS } from "@topik/lib/topik/read-aloud/set-words"
 import type { Tally } from "@topik/lib/topik/read-aloud/tally"
@@ -171,6 +184,30 @@ type HandheldLessonProps = {
   initialOpen?: LessonOpening
 }
 
+/** Each set as a card on the list, read as the drill reads it (`decks`). */
+function setCardsOf(
+  sets: ReadonlyArray<AddedSet>,
+  decks: ReadonlyMap<string, ReadAloudDeck>
+): Array<ReadyCard> {
+  return sets.flatMap(({ deck }) => {
+    const own = decks.get(deck.id)
+    return own
+      ? [
+          {
+            id: deck.id,
+            title: deck.title,
+            words: own.words.length,
+            lines: own.lines.length,
+            level: setLevel(own),
+            ...(deck.from === undefined ? {} : { from: deck.from }),
+            ...(deck.practice === undefined ? {} : { practice: deck.practice }),
+            ...(deck.context === undefined ? {} : { context: deck.context }),
+          },
+        ]
+      : []
+  })
+}
+
 /** Where the handheld lesson opens (`HandheldLesson`'s `initialOpen`). */
 export type LessonOpening = "next" | "menu"
 
@@ -203,6 +240,7 @@ export const HandheldLesson = ({
     shelf,
     treeFeed,
     routineFeed,
+    homeSets,
     metadataRepository,
     sceneAsk,
     shopHome,
@@ -263,6 +301,20 @@ export const HandheldLesson = ({
   const [added, setAdded] = useState(() => readAloud.sets())
   // The words of sets that left the phone, each id still its own (C2416).
   const [keptWords, setKeptWords] = useState(() => readAloud.keptWords())
+  // The sets that left this phone to make room while the lesson is open
+  // (KH4): home held each as it left.
+  // Kept with the pairing they left under: a new pairing's home may hold
+  // none of them, so they show only while it is the one this phone holds.
+  const [leftUnder, setLeftUnder] = useState<{
+    key: string
+    sets: ReadonlyArray<AddedSet>
+  } | null>(null)
+  const homeKey = homeSets?.key ?? null
+  const leftHere = useMemo(
+    () =>
+      leftUnder !== null && leftUnder.key === homeKey ? leftUnder.sets : [],
+    [leftUnder, homeKey]
+  )
   const resolved = useMemo(
     () => resolveSets(added, keptWords),
     [added, keptWords]
@@ -341,6 +393,17 @@ export const HandheldLesson = ({
       }
       setKeptWords(words)
       setAdded(next)
+      // Home held each as it left: "Kept on home" lists it before home's
+      // next answer does.
+      if (homeKey !== null) {
+        setLeftUnder((before) => ({
+          key: homeKey,
+          sets: withLeft(
+            before !== null && before.key === homeKey ? before.sets : [],
+            leavingAll
+          ),
+        }))
+      }
     } else {
       keepSets(next)
     }
@@ -386,6 +449,18 @@ export const HandheldLesson = ({
   const [openedKeys, setOpenedKeys] = useState(opened.opened)
   const heldRuns = useHeldRuns(routineFeed?.runs, routineFeed?.key ?? "")
   const [routineNote, setRoutineNote] = useState<StorageNote | null>(null)
+  // What home's Korean record holds that left this phone (KH4): "Kept on
+  // home", each brought back as a set picked from storage comes in.
+  const fromHome = useHomeSets(homeSets)
+  const homeOnly = useMemo(
+    () => onHomeOnly([...leftHere, ...(fromHome.data ?? [])], added),
+    [leftHere, fromHome.data, added]
+  )
+  const homeDecks = useMemo(
+    () => resolveSets([...added, ...homeOnly], keptWords).sets,
+    [added, homeOnly, keptWords]
+  )
+  const [homeNote, setHomeNote] = useState<StorageNote | null>(null)
   const routineItems = useMemo(
     () => lessonItems(routine.data ?? [], openedKeys, added),
     [routine.data, openedKeys, added]
@@ -479,6 +554,16 @@ export const HandheldLesson = ({
   const openAddedSet = (id: string, fromList = true): void => {
     if (fromList) visit.take(offerOfSet(routineItems, id))
     keepSets(openSet(added, id, now().toISOString()))
+    setReading({ set: id, begin: true, places: placesOfSet(routineItems, id) })
+  }
+  /** Brings a set back from home onto the phone, and opens it. */
+  const openHomeSet = (id: string): void => {
+    const set = homeOnly.find((candidate) => candidate.deck.id === id)
+    if (set === undefined) return
+    setHomeNote(null)
+    const next = addSetTexts([homeSetText(set)], setHomeNote, [id])
+    if (next === null) return
+    keepSets(openSet(next, id, now().toISOString()))
     setReading({ set: id, begin: true, places: placesOfSet(routineItems, id) })
   }
   /** Opens the next lesson; false when there is none to open. */
@@ -813,27 +898,14 @@ export const HandheldLesson = ({
           canRead ? (): void => setReading({ set: null }) : undefined
         }
         addedSets={inUse.length}
-        readySets={readyOnList.flatMap(({ deck }) => {
-          const own = resolved.sets.get(deck.id)
-          return own
-            ? [
-                {
-                  id: deck.id,
-                  title: deck.title,
-                  words: own.words.length,
-                  lines: own.lines.length,
-                  level: setLevel(own),
-                  ...(deck.from === undefined ? {} : { from: deck.from }),
-                  ...(deck.practice === undefined
-                    ? {}
-                    : { practice: deck.practice }),
-                  ...(deck.context === undefined
-                    ? {}
-                    : { context: deck.context }),
-                },
-              ]
-            : []
-        })}
+        readySets={setCardsOf(readyOnList, resolved.sets)}
+        {...(homeSets
+          ? {
+              keptOnHome: setCardsOf(homeOnly, homeDecks),
+              onOpenFromHome: openHomeSet,
+              homeNote,
+            }
+          : {})}
         onOpenSet={(id) => {
           openAddedSet(id)
         }}

@@ -330,6 +330,14 @@ its layout; the layout changes only for content the person asked for. `pnpm chec
 
 Held by: `pnpm check:stays-put`
 
+**A card that opens something is a `CardLink`** (CDL1, #3234). On the phone, a card you can tap to
+open a page, a sheet or a screen is drawn by `CardLink` (`@some-ui/shared`), never a card's outline
+and corners copied onto a link or a button. `pnpm check:card-links` (`scripts/check-card-links.ts`,
+rule in `packages/eslint/src/card-links.ts`; also in root `pnpm lint`) fails such an element in a
+phone source that `scripts/card-links.allowlist` does not list.
+
+Held by: `pnpm check:card-links`
+
 ## Vestiges
 
 A workspace earns its place only while something live points to it: an app, a shipped
@@ -588,6 +596,13 @@ A port to anything we do not own (a native plugin, `navigator`, `Notification`) 
 withdraw the control. `pnpm check:foreign-boundary` counts bare waits as R1 does (F1).
 
 Held by: `pnpm check:foreign-boundary`
+
+The screen's half of that wait: a phone control that goes gray while a tap waits says the wait
+with `<WaitingNotice>` (`@some-ui/shared`), built from a `Waiting` (`@some-ui/intent-kit`) whose
+way out only `briefWait`, for 10 s or less, may leave off; `pnpm check:waits` counts every other
+`disabled` on the phone (WT1, `docs/monorepo-boundaries.md`, "A tap that waits says so").
+
+Held by: `pnpm check:waits`
 
 The runtime's snapshot tells its readers through `createListeners` (`@some-ui/core-utils`), never
 a hand-written `new Set<() => void>()`; `pnpm check:listener-sets` counts the ones left (SN1).

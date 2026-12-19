@@ -452,3 +452,21 @@ describe("CBT1: a pick always comes back, said", () => {
     })
   })
 })
+
+describe("WT1: what the screen says while a tap waits", () => {
+  it("says asking and listing with a way out, and nothing else", async () => {
+    const { cancelCarPick, carWaiting } =
+      await import("@/lib/car-link/choice-runtime")
+    const asking = carWaiting({ at: "asking", chosen: null })
+    expect(asking?.said).toBe(W.asking)
+    expect(asking?.letGo).toBe(cancelCarPick)
+    expect(carWaiting({ at: "listing", chosen: null })?.said).toBe(W.listing)
+    const quiet: ReadonlyArray<Choice> = [
+      { at: "reading" },
+      { at: "shown", chosen: null, problem: null },
+      { at: "picking", chosen: null, devices: [RADIO] },
+      { at: "saving", chosen: null, to: RADIO },
+    ]
+    for (const c of quiet) expect(carWaiting(c)).toBeNull()
+  })
+})

@@ -33,7 +33,7 @@ import {
 } from "@/lib/topik-content"
 import { WEB_PANEL_KEYS } from "@/lib/web-surface"
 
-import { useHomeRoutineFiles } from "./device-routine-files"
+import { useHomeRoutineFiles, useHomeWordSets } from "./device-routine-files"
 import { defineSceneProps, withSceneProps } from "./scene-props"
 import { useLiveLayoutEditor } from "./use-live-layout-editor"
 import { withWebOnlyNotes } from "./web-only-note"
@@ -71,6 +71,12 @@ const VIEWER_SESSION_FILES =
 const useRoutineFromHome =
   import.meta.env.VITE_DEVICE_BACKEND === "true"
     ? useHomeRoutineFiles
+    : (): undefined => undefined
+
+/** The word sets the paired home keeps (KH4), as `useRoutineFromHome` is. */
+const useWordSetsFromHome =
+  import.meta.env.VITE_DEVICE_BACKEND === "true"
+    ? useHomeWordSets
     : (): undefined => undefined
 
 /** What the player renders: the bound panels, and a note for a web one. */
@@ -144,6 +150,7 @@ export const SessionViewport = ({
   )
   const routineFromHome = useRoutineFromHome()
   const routineFiles = shelves?.routineFiles ?? routineFromHome
+  const homeSets = useWordSetsFromHome()
 
   const paused = useIsPaused()
 
@@ -169,6 +176,8 @@ export const SessionViewport = ({
           // What the reflections routine left on home: the account's, as
           // `shelf` is, or, in the app, through its paired home.
           routineFiles,
+          // The word sets home keeps that left this phone (KH4).
+          homeSets,
           sceneAsk: PHONE_SCENE_ASK,
           sceneVoice: PHONE_SCENE_VOICE,
           shopHome: SHOP_HOME,
@@ -196,7 +205,7 @@ export const SessionViewport = ({
                 },
         },
       }),
-    [shelves, routineFiles, paused, opening]
+    [shelves, routineFiles, homeSets, paused, opening]
   )
 
   const renderedLifetimes = useMemo(

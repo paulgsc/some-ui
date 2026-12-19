@@ -1,7 +1,7 @@
 // The machinery the counted repo checks share: R1 (`react-coordination.ts`),
 // F1 (`foreign-boundary.ts`) and SN1 (`listener-sets.ts`), in
-// docs/monorepo-boundaries.md, and HS3
-// (`stays-put.ts`), in docs/ui-fit/README.md. Each
+// docs/monorepo-boundaries.md, HS3 (`stays-put.ts`), in
+// docs/ui-fit/README.md, and WT1 (`waits.ts`). Each
 // counts sites of one syntactic shape per source file and compares the
 // counts, exactly and in both directions, with an allowlist whose entries are
 // reasoned by a comment line. What a site is, and which reasons an entry may
