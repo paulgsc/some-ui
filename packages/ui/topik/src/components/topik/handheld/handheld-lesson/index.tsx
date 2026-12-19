@@ -131,6 +131,7 @@ import { intakeTree } from "@topik/lib/topik/generation/tree-intake"
 import type { AddedSet } from "@topik/lib/topik/read-aloud/added-sets"
 import {
   addSet,
+  countedUnderCap,
   inUseAgain,
   intakeSet,
   openSet,
@@ -898,7 +899,8 @@ export const HandheldLesson = ({
           canRead ? (): void => setReading({ set: null }) : undefined
         }
         addedSets={inUse.length}
-        onPhoneSets={added.length}
+        // What the cap counts, so the readout never says more than 50 of 50.
+        onPhoneSets={countedUnderCap(added, readAloud.heldByHome()).rest.length}
         readySets={setCardsOf(readyOnList, resolved.sets)}
         {...(homeSets
           ? {

@@ -705,7 +705,26 @@ describe("HandheldLesson", () => {
     }
   })
 
-  it("leaves an archived set out of Read aloud and Ready for you, and counts it again once picked again", async () => {
+  it("counts toward the 50 just what the cap counts: an archived set home holds leaves at the next add, so it isn't counted (KH5)", async () => {
+    const store = createReadAloudStore(memoryStorage())
+    store.saveSets([
+      { deck: STARTER_SET, addedAt: "a", openedAt: "a", archivedAt: null },
+      { deck: LEVEL_ONE_SET, addedAt: "b", openedAt: null, archivedAt: "c" },
+    ])
+    wordSetsHeldByHome(() => (): boolean => true)
+    try {
+      renderLesson({
+        speaker: voice(() => Promise.resolve({ kind: "heard" })),
+        readAloudStore: store,
+      })
+      const card = await screen.findByRole("button", { name: /Read aloud/ })
+      expect(card.textContent).toContain("1 of 50 word sets on this phone")
+    } finally {
+      wordSetsHeldByHome(() => (): boolean => false)
+    }
+  })
+
+  it("leaves an archived set out of Read aloud and Ready for you, counting it on the phone while home has no copy, and in use again once picked again", async () => {
     const store = createReadAloudStore(memoryStorage())
     store.saveSets([
       { deck: STARTER_SET, addedAt: "a", openedAt: "a", archivedAt: null },
