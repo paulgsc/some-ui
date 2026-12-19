@@ -550,10 +550,12 @@ describe("HandheldLesson", () => {
       archivedAt: null,
     }))
     store.saveSets(before)
+    const arrived = createArrivedStore(memoryStorage())
     renderLesson({
       homeSets: PAIRED,
       speaker: voice(() => Promise.resolve({ kind: "heard" })),
       readAloudStore: store,
+      routineArrived: arrived,
       routineFeed: {
         list: () =>
           Promise.resolve([
@@ -569,6 +571,29 @@ describe("HandheldLesson", () => {
       before.map((set) => set.deck.id)
     )
     expect(document.querySelector('[data-slot="routine-note"]')).toBeNull()
+    // Not marked as come in: once there is room, the next open brings it.
+    expect(arrived.arrived().size).toBe(0)
+    cleanup()
+    store.saveSets(before.slice(0, 48))
+    renderLesson({
+      homeSets: PAIRED,
+      speaker: voice(() => Promise.resolve({ kind: "heard" })),
+      readAloudStore: store,
+      routineArrived: arrived,
+      routineFeed: {
+        list: () =>
+          Promise.resolve([
+            routineScene([
+              routineDeck("plans-2", "Plans"),
+              routineDeck("plans-2-lens", "Plans, lens"),
+            ]),
+          ]),
+      },
+    })
+    await waitFor(() => {
+      expect(store.sets().map((set) => set.deck.id)).toContain("plans-2")
+    })
+    expect(arrived.arrived().size).toBe(1)
   })
 
   it("lists what the routine left as cards: a scene's read-aloud press adds the pair and reads, a drama plays, and both are marked opened", async () => {

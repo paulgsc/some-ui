@@ -528,8 +528,11 @@ export const HandheldLesson = ({
     // Each judged against what the phone holds once the one before came in.
     fresh.forEach(({ key, texts }) => {
       const scene = missingOf(texts, readAloud.sets(), readAloud.keptWords())
-      // One this build can't read, or wholly here already, is done with.
-      if (scene === null || scene.missing.length === 0) {
+      // One that can't come in now (a set this build can't read, or one
+      // whose words clash with what the phone holds) is tried again the next
+      // time the lesson opens; one wholly here already is done with.
+      if (scene === null) return
+      if (scene.missing.length === 0) {
         arrivedStore.markArrived([key])
         return
       }
