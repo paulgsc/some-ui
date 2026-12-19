@@ -3,6 +3,7 @@ import {
   homeSetText,
   onHomeOnly,
   parseHomeSets,
+  withLeft,
 } from "@topik/lib/topik/adapter/home-sets"
 import type { AddedSet } from "@topik/lib/topik/read-aloud/added-sets"
 import { homeSet, intakeSet } from "@topik/lib/topik/read-aloud/added-sets"
@@ -76,6 +77,18 @@ describe("the word sets home keeps (KH4)", () => {
       "b",
       "c",
     ])
+  })
+
+  it("keeps only the newest version of a set that left again", () => {
+    const old = setOf("a", "2026-12-01T00:00:00Z")
+    const fixed = { ...setOf("a", "2026-12-05T00:00:00Z"), openedAt: "x" }
+    const b = setOf("b", "2026-12-02T00:00:00Z")
+    const left = withLeft(withLeft([], [old, b]), [fixed])
+    expect(left).toEqual([fixed, b])
+    expect(onHomeOnly([...left, old], [])[1]).toEqual(b)
+    expect(
+      onHomeOnly([...left, old], []).filter((s) => s.deck.id === "a")
+    ).toEqual([fixed])
   })
 
   it("brings a set back as the very deck the phone added", () => {

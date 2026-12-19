@@ -56,7 +56,11 @@ import {
 } from "@topik/components/topik/handheld/routine-status"
 import { ReadAloudScreen } from "@topik/components/topik/read-aloud/read-aloud-screen"
 import { useSessionConfig } from "@topik/lib/topik/adapter/context/session-config-context"
-import { homeSetText, onHomeOnly } from "@topik/lib/topik/adapter/home-sets"
+import {
+  homeSetText,
+  onHomeOnly,
+  withLeft,
+} from "@topik/lib/topik/adapter/home-sets"
 import { useLessonPrompt } from "@topik/lib/topik/adapter/hooks/use-lesson-prompt"
 import { usePastedTree } from "@topik/lib/topik/adapter/hooks/use-pasted-tree"
 import { useSceneVoice } from "@topik/lib/topik/adapter/hooks/use-scene-voice"
@@ -380,7 +384,7 @@ export const HandheldLesson = ({
       setAdded(next)
       // Home held each as it left: "Kept on home" lists it before home's
       // next answer does.
-      setLeftHere((before) => [...before, ...leavingAll])
+      setLeftHere((before) => withLeft(before, leavingAll))
     } else {
       keepSets(next)
     }

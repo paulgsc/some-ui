@@ -76,6 +76,19 @@ export function onHomeOnly(
     .sort((a, b) => b.addedAt.localeCompare(a.addedAt))
 }
 
+/**
+ * The sets that left this phone while the lesson is open, with `leaving`:
+ * a set that leaves again replaces what left of it before, so the version
+ * listed is the one home holds now.
+ */
+export function withLeft(
+  before: ReadonlyArray<AddedSet>,
+  leaving: ReadonlyArray<AddedSet>
+): Array<AddedSet> {
+  const ids = new Set(leaving.map((set) => set.deck.id))
+  return [...leaving, ...before.filter((set) => !ids.has(set.deck.id))]
+}
+
 /** A set's deck as the text a set picked from storage comes in. */
 export const homeSetText = (set: AddedSet): string =>
   JSON.stringify(deckFileOf(set.deck))
