@@ -7,7 +7,8 @@
  * aborts (CBT1, #3959).
  */
 import { assertNever, createListeners } from "@some-ui/core-utils"
-import type { ForeignOutcome } from "@some-ui/intent-kit"
+import type { ForeignOutcome, Waiting } from "@some-ui/intent-kit"
+import { waiting } from "@some-ui/intent-kit"
 
 import { keepCarSoFar, rereadCar } from "@/lib/clock/sensed-car"
 import { askPhone, isOnPhone } from "@/lib/phone-permissions"
@@ -172,4 +173,29 @@ export function cancelCarPick(): void {
   picking?.abort()
   picking = null
   dispatch({ type: "cancel" })
+}
+
+/**
+ * What the screen says while Choose or Change waits on Android (WT1): asking
+ * for nearby devices and listing the paired ones, either of which the person
+ * can let go. Keeping a choice is not one of them yet: it chains up to three
+ * calls of `READ_DEADLINE_MS` each, so it is no brief wait, and it has no way
+ * out (#3972's row 3); the screen says it on its own.
+ */
+export function carWaiting(c: Choice): Waiting | null {
+  switch (c.at) {
+    case "asking":
+    case "listing": {
+      return waiting(W[c.at], cancelCarPick)
+    }
+    case "reading":
+    case "shown":
+    case "picking":
+    case "saving": {
+      return null
+    }
+    default: {
+      return assertNever(c)
+    }
+  }
 }

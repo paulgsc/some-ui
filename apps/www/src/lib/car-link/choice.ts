@@ -98,24 +98,3 @@ export function stepChoice(c: Choice, e: ChoiceEvent): Choice {
     }
   }
 }
-
-/** What a tap waits on the phone for, which the screen says; null when it doesn't wait. */
-export type ChoiceWait = Extract<Choice["at"], "asking" | "listing" | "saving">
-
-export function waitOf(c: Choice): ChoiceWait | null {
-  switch (c.at) {
-    case "reading":
-    case "shown":
-    case "picking": {
-      return null
-    }
-    case "asking":
-    case "listing":
-    case "saving": {
-      return c.at
-    }
-    default: {
-      return assertNever(c)
-    }
-  }
-}
