@@ -485,7 +485,9 @@ also has a way out.
 >   site dropped (an `<IntentButton>` with no `wait` among them), the
 >   `<WaitingNotice>` exemption widened (an `<IntentButton>` exempts its
 >   file's plain `disabled` only with `wait`, and never another
->   `<IntentButton>`), a label added to the groups that only shrink, a phone source
+>   `<IntentButton>`), a label added to the groups that only shrink, a
+>   label treated as landing anew while the base carries its `#` line (or
+>   that line deleted from `scripts/waits.allowlist`), a phone source
 >   dropped from the scope (a desktop-only or gated path, an audience, a
 >   test pattern), a path excluded, a step removed, the `--base` comparison dropped, a file deleted
 >   or renamed.

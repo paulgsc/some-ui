@@ -144,6 +144,20 @@ describe("the Unsaid group (C2458)", () => {
     ).toEqual([])
   })
 
+  it("stays landed once emptied, and Grandfathered never lands anew (review of C2458)", () => {
+    // Every Unsaid entry paid off, its line kept: a new one joins.
+    expect(
+      grow(
+        "# Unsaid: z\n1 apps/new.tsx",
+        `${GRANDFATHERED}\n# Unsaid: all paid\n`
+      )
+    ).toEqual(["joinedGrandfathered apps/new.tsx"])
+    // A base with no Grandfathered entries, nor its line: still a join.
+    expect(
+      grow("# Grandfathered: debt\n9 apps/new.tsx", "# Input: x\n1 apps/b.tsx")
+    ).toEqual(["joinedGrandfathered apps/new.tsx"])
+  })
+
   it("only shrinks once landed, and is held apart from Grandfathered", () => {
     const base = `${GRANDFATHERED}\n# Unsaid: before C2458\n3 apps/b.tsx\n`
     expect(

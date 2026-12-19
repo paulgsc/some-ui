@@ -222,9 +222,10 @@ export function findCountViolations(
  * it goes under a reason of its own.
  *
  * A check may name more labels that only shrink (`ratchets`), each held
- * apart: an entry may not join one from another. A label the base has no
- * group of is landing for the first time, at whatever counts it lands with,
- * and only shrinks from then on.
+ * apart: an entry may not join one from another. A label whose `#` line the
+ * base doesn't carry at all is landing for the first time, at whatever counts
+ * it lands with, and only shrinks from then on; `Grandfathered` has always
+ * landed. A group emptied, with its line kept, stays landed and empty.
  */
 export function findGrandfatherGrowth(
   allowlist: string,
@@ -233,10 +234,13 @@ export function findGrandfatherGrowth(
   ratchets: ReadonlyArray<string> = RATCHETS
 ): Array<CountViolation> {
   const before = new Map<string, number>()
-  const landed = new Set<string>()
+  const landed = new Set<string>(RATCHETS)
+  for (const line of base.split("\n")) {
+    const label = ratchetOf(line.trim(), ratchets)
+    if (label !== null) landed.add(label)
+  }
   for (const entry of parseCountAllowlist(base, reason, ratchets).entries) {
     if (entry.ratchet === null) continue
-    landed.add(entry.ratchet)
     before.set(`${entry.ratchet}\0${entry.path}`, entry.sites)
   }
   const violations: Array<CountViolation> = []
@@ -428,7 +432,7 @@ export function runCountedCheck(
     const held =
       base.text === null
         ? `; Grandfathered not compared, no ${check.allowlistFile} at ${base.ref}`
-        : `; Grandfathered no larger than at ${base.ref}`
+        : `; ${(check.ratchets ?? RATCHETS).join(" and ")} no larger than at ${base.ref}`
     out(
       `[${check.tag}] ok (${actual.size} ${check.counted}, all listed${held})`
     )
