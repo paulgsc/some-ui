@@ -51,8 +51,6 @@
 2 apps/www/src/components/settings/device-my-data-calls.tsx
 2 apps/www/src/components/settings/device-my-data-delete.tsx
 1 apps/www/src/components/settings/device-my-data.tsx
-1 apps/www/src/components/settings/device-pair-form.tsx
-7 apps/www/src/components/settings/device-section.tsx
 1 apps/www/src/components/settings/device-voice-field.tsx
 2 apps/www/src/components/settings/study-nudge-section.tsx
 1 apps/www/src/components/settings/study-settings.tsx
@@ -65,7 +63,6 @@
 1 apps/www/src/components/studio/take-conveyor.tsx
 1 apps/www/src/components/studio/template-preview.tsx
 2 apps/www/src/components/studio/video-notes.tsx
-1 apps/www/src/lib/intent/render/intent-button/index.tsx
 1 apps/www/src/routes/_dashboard/_apk/soundbites.tsx
 1 apps/www/src/routes/_dashboard/profile.tsx
 4 apps/www/src/routes/_dashboard/sessions/index.tsx

@@ -7,10 +7,16 @@
  * (LA15), and this page says what is kept where and what waits
  * (`./device-kept-on-home`, `./device-routine-reads`). `lib/home-link` owns
  * the work, and this component only shows it.
+ *
+ * Sign out tells home before the phone forgets its key, and home can take
+ * a while to answer, so its question stays up while it waits, with "Don't
+ * wait for home" (WT1, C2456): the phone forgets its key anyway, and says
+ * home may not have heard. The forgetting itself is brief.
  */
 
 import type { JSX } from "react"
 import { useState } from "react"
+import { briefWait } from "@some-ui/intent-kit"
 import {
   Button,
   Input,
@@ -18,6 +24,7 @@ import {
   Notice,
   ROOM_PAGE_WORDS,
   useRoomPage,
+  WaitingNotice,
 } from "@some-ui/shared"
 import { useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
@@ -28,6 +35,7 @@ import { homeLink, hostOf, useHomeLink } from "@/lib/home-link"
 import { addressOf, homeWebPage } from "@/lib/home-link/address"
 import type { ClearEnd } from "@/lib/home-link/clear"
 import { clearHeld, finishedOnPhone } from "@/lib/home-link/clear"
+import { CREDENTIAL_DEADLINE_MS } from "@/lib/home-link/contract"
 import { rememberSeen } from "@/lib/home-link/first-run"
 import {
   HOME_ADDRESS_KEY,
@@ -230,9 +238,14 @@ export const DeviceSection = (): JSX.Element => {
     say(result, openRoom === null ? null : (): void => openRoom("phoneStorage"))
   })
   const synced = lastSync()
-  const unpair = useAsyncIntent((_: undefined) => homeLink().unpair(), {
-    presentation: "interactive",
-  })
+  const unpair = useAsyncIntent(
+    (_: undefined, signal: AbortSignal) => homeLink().unpair(signal),
+    { presentation: "interactive" }
+  )
+  const waitingOnHome = unpair.state.status === "working"
+  // Home let go of, the phone still forgets its key: the read and the
+  // forgetting, each at most the Keystore's deadline.
+  const forgetting = activity.kind === "unpairing" && !waitingOnHome
 
   return (
     <section className="space-y-4" aria-labelledby="home-heading">
@@ -272,7 +285,7 @@ export const DeviceSection = (): JSX.Element => {
                 </Button>
               </div>
             </div>
-            {confirmingUnpair ? (
+            {confirmingUnpair || waitingOnHome ? (
               <div className="space-y-2">
                 <p className="text-sm">{SIGN_OUT.ask(host ?? "")}</p>
                 <ul className="list-disc space-y-1 pl-5 text-sm">
@@ -294,11 +307,16 @@ export const DeviceSection = (): JSX.Element => {
                     size="sm"
                     idleLabel={SIGN_OUT.yes}
                     workingLabel={SIGN_OUT.signingOut}
+                    wait={{
+                      letGo: unpair.letGo,
+                      letGoLabel: SIGN_OUT.dontWait,
+                    }}
                   />
                   <Button
                     type="button"
                     variant="ghost"
                     size="sm"
+                    disabled={waitingOnHome}
                     onClick={() => setConfirmingUnpair(false)}
                   >
                     {SIGN_OUT.stay}
@@ -318,6 +336,13 @@ export const DeviceSection = (): JSX.Element => {
                 />
               </div>
             ) : null}
+            <WaitingNotice
+              waiting={
+                forgetting
+                  ? briefWait(SIGN_OUT.signingOut, 2 * CREDENTIAL_DEADLINE_MS)
+                  : null
+              }
+            />
             {paired.notForgotten ? (
               <Notice tone="danger" dismissible>
                 {SIGN_OUT.notForgotten}

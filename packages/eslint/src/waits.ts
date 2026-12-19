@@ -9,12 +9,16 @@
 //
 // A site, in a `.tsx`/`.jsx` phone source (`./phone-sources.ts`), is a JSX
 // `disabled` attribute, on any element, in a file that renders no
-// `<WaitingNotice>`. A file that renders one has no sites.
+// `<WaitingNotice>`. A file that renders one has no sites, and so has one
+// whose `<IntentButton>` passes `wait` (C2456): the button renders the
+// notice itself while it works.
 //
 // Known blind spots, each the reviewer's (WT1's falsifier): whether a
 // disabled control in a file that renders `<WaitingNotice>` is disabled for
 // that wait; whether that notice ever says one (`waiting={null}`), or is
 // shared's at all (matched by JSX name, so a local or aliased one counts);
+// an `<IntentButton>` with no `wait`, whose own disabled while working is
+// in its file, which says the wait for the call sites that pass one;
 // a `disabled` set by a spread or by a `NoticeAction`; a wait shown in
 // another file than its control; and whether a handler's tap reaches a
 // `callForeign` at all, which is a call graph across packages.
@@ -32,6 +36,27 @@ const REASON = /^#\s*(?:Input|Grandfathered):\s*\S/
 const JSX_SOURCE = /\.[jt]sx$/
 
 const SAYS_THE_WAIT = "WaitingNotice"
+
+/** The intent's button, which says its wait when given `wait`. */
+const SAYS_WITH_WAIT = "IntentButton"
+
+function has(opening: JSXOpeningElement, name: string): boolean {
+  return opening.attributes.some(
+    (property) =>
+      property.type === "JSXAttribute" &&
+      property.name.type === "JSXIdentifier" &&
+      property.name.name === name
+  )
+}
+
+/** Whether `opening` renders a wait said: a notice, or a button told to. */
+function saysTheWait(opening: JSXOpeningElement): boolean {
+  if (opening.name.type !== "JSXIdentifier") return false
+  const { name } = opening.name
+  return (
+    name === SAYS_THE_WAIT || (name === SAYS_WITH_WAIT && has(opening, "wait"))
+  )
+}
 
 function disables(opening: JSXOpeningElement): number {
   let found = 0
@@ -51,11 +76,7 @@ export function waitSites(path: string, source: string): number | null {
   const found = { sites: 0, says: false }
   const visit = (node: Node): void => {
     if (node.type === "JSXOpeningElement") {
-      if (
-        node.name.type === "JSXIdentifier" &&
-        node.name.name === SAYS_THE_WAIT
-      )
-        found.says = true
+      if (saysTheWait(node)) found.says = true
       found.sites += disables(node)
     }
     forEachChild(node, visit)

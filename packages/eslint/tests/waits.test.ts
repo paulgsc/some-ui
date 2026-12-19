@@ -39,6 +39,29 @@ describe("waitSites", () => {
     ).toBe(0)
   })
 
+  it("counts none in a file whose IntentButton says its wait, and does count one without wait (C2456)", () => {
+    expect(
+      sites(`
+        export const A = ({ pair, busy }) => (
+          <>
+            <IntentButton state={pair.state} disabled={busy} wait={{ letGo: pair.letGo }} />
+            <Button disabled={busy}>Cancel</Button>
+          </>
+        )
+      `)
+    ).toBe(0)
+    expect(
+      sites(`
+        export const A = ({ pair, busy }) => (
+          <>
+            <IntentButton state={pair.state} disabled={busy} />
+            <Notice waiting={pair.letGo} />
+          </>
+        )
+      `)
+    ).toBe(1)
+  })
+
   it("does not count a Notice, or a disabled that is not a JSX attribute", () => {
     expect(
       sites(`

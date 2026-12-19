@@ -393,9 +393,19 @@ also has a way out.
   `Notice` over the screen with "Not now" (or the surface's own label)
   whenever the wait has a way out. It is the Notice family's member for a
   wait, so a surface never hand-rolls one.
+- **The Intent family's way out** (C2456): `useAsyncIntent`
+  (`apps/www/src/lib/intent/use-async-intent.ts`) hands its call an
+  `AbortSignal` and offers `letGo`, which aborts it and returns to idle; a
+  result that lands after, a failure included, is never shown or reported.
+  `IntentButton` takes `wait`: `{ letGo }` for a call that can run long, or
+  `{ briefMs }` for one held to 10 s or less, and while working renders the
+  `<WaitingNotice>` saying its working words. A call site without `wait`
+  renders as it did. What the abandoned call had already done is the
+  callee's to settle and say, as the home link's pairing reads back what the
+  phone kept.
 - **The count** is `pnpm check:waits` (`packages/eslint/src/waits.ts`): in a
   phone source, every JSX `disabled` in a file that renders no
-  `<WaitingNotice>` is listed in `scripts/waits.allowlist`, under `Input:`
+  `<WaitingNotice>`, and no `<IntentButton>` with `wait`, is listed in `scripts/waits.allowlist`, under `Input:`
   (the control waits on what the person enters) or `Grandfathered:` (#3972's
   worklist, which only shrinks).
 
@@ -413,7 +423,18 @@ also has a way out.
 >   every Turn on and Open Android's settings) and Settings › This phone ›
 >   My car's Bluetooth (`apps/www/src/components/settings/car-bluetooth.tsx`,
 >   Choose and Change while asking and listing, through `carWaiting` in
->   `apps/www/src/lib/car-link/choice-runtime.ts`). Not yet covered there:
+>   `apps/www/src/lib/car-link/choice-runtime.ts`); Settings › Home's sign
+>   out (`apps/www/src/components/settings/device-section.tsx`, Yes, sign out
+>   with "Don't wait for home" while home is told, then a brief wait while
+>   the phone forgets its key); and the pairing form
+>   (`apps/www/src/components/settings/device-pair-form.tsx`, Pair with
+>   "Stop pairing", and Cancel, which lets go too, then a brief wait while a
+>   let go reads back what the phone kept), both through `homeLink()`'s
+>   `pair` and `unpair` signal (`apps/www/src/lib/home-link/runtime.ts`).
+>   In those surfaces, a result that lands after a let go is never shown
+>   as the intent's (`useAsyncIntent`), and a pairing let go ends in what
+>   the phone holds: paired if it kept the pairing, otherwise "You stopped
+>   pairing" with home's late session signed out. Not yet covered there:
 >   the car's "Keeping your choice…", which chains up to three 10 s calls with
 >   no way out (#3972's row 3). Its file renders `<WaitingNotice>`, so its
 >   two disabled controls are no longer counted: that row is tracked here
@@ -432,9 +453,21 @@ also has a way out.
 >   that stays null), or one that is not `@some-ui/shared`'s (a local
 >   component of that name, or another component imported under it), or
 >   that adds a `disabled` in a file that renders `<WaitingNotice>`, on a
->   wait that notice never says; or by a hunk to
+>   wait that notice never says; by a hunk that passes `wait` to an
+>   `<IntentButton>` whose intent is not the wait its `letGo` abandons, or
+>   that is not `apps/www/src/lib/intent/render/intent-button`'s; by a hunk
+>   to `use-async-intent.ts` that lets a result settled after `letGo` reach
+>   the state or the failure report, or that drops the signal; by a hunk to
+>   `IntentButton` that stops rendering `<WaitingNotice>` for `wait` while
+>   working, or renders one without `wait`; by a hunk to the home link's
+>   `pair` or `unpair` that, after a let go, ends a pairing as paired or not
+>   without reading back what the phone holds once its keeping began, keeps
+>   a token or leaves home's late session unsigned-out, or reads or sends
+>   under the key after a sign out was let go; or by a hunk to
 >   `packages/intent-kit/src/waiting.ts`, `packages/intent-kit/src/index.ts`,
 >   `packages/ui/shared/src/components/ui/waiting-notice/index.tsx`,
+>   `apps/www/src/lib/intent/render/intent-button/index.tsx`,
+>   `apps/www/src/lib/home-link/unless-let-go.ts`,
 >   `packages/eslint/src/waits.ts`, `packages/eslint/src/phone-sources.ts`,
 >   `packages/eslint/src/site-count.ts`, `packages/eslint/src/syntax.ts`,
 >   `packages/eslint/src/vestiges.ts` (which finds a file's workspace), a
@@ -444,11 +477,12 @@ also has a way out.
 >   pr.yml's `guards` job that narrows what is counted or stops it running:
 >   `BRIEF_WAIT_MS` raised, the brand made writable outside `waiting.ts`,
 >   `WaitingNotice` no longer saying `said` or offering `letGo`, a kind of
->   site dropped, the `<WaitingNotice>` exemption widened, a phone source
+>   site dropped, the `<WaitingNotice>` exemption widened (an `<IntentButton>`
+>   exempts its file only with `wait`), a phone source
 >   dropped from the scope (a desktop-only or gated path, an audience, a
 >   test pattern), a path excluded, a step removed, the `--base` comparison dropped, a file deleted
 >   or renamed.
-> - _Scope:_ the two surfaces named in the claim, `scripts/waits.allowlist`
+> - _Scope:_ the surfaces named in the claim, `use-async-intent.ts`, `scripts/waits.allowlist`
 >   and the files named in the falsifier. Widened as #3972's rows move.
 > - _Why not enforced:_ the count is: `pnpm check:waits` fails any file
 >   whose count differs from its entry, in either direction, and a `Waiting`
@@ -457,11 +491,20 @@ also has a way out.
 >   through a runtime to a `callForeign`, across packages, which no per-file
 >   lint or source scan sees; and a file that renders `<WaitingNotice>` is
 >   exempt as a whole, so whether each of its disabled controls is the one
->   it says is review's. What the check cannot see is in `waits.ts`'s header.
+>   it says is review's, as is whether an `<IntentButton>` with no `wait`
+>   waits on a call at all (its own disabled while working sits in its file,
+>   which renders the notice for the call sites that pass `wait`). What the
+>   check cannot see is in `waits.ts`'s header. That a let go leaves no
+>   half-done write looking done or undone is held by tests over each
+>   ordering (`apps/www/src/lib/home-link/__tests__/let-go.test.ts`); that a
+>   new runtime does the same is review's.
 >
 > True when declared: both surfaces render `<WaitingNotice>` and their tests
 > pass; 111 files (218 sites) are in the `Grandfathered:` group and one
-> (the pager's 2) is `Input:`, and the check passes.
+> (the pager's 2) is `Input:`, and the check passes. Amended with C2456:
+> sign out and pairing render it and their tests pass, IntentButton's file
+> left the group with them, 108 files (209 sites) remain in it, and the
+> check passes.
 
 ## One translation per fact: every module receives it
 
