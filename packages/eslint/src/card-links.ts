@@ -29,7 +29,12 @@ import type { JSXAttribute, JSXOpeningElement, Node } from "oxc-parser"
 import { phoneSources } from "./phone-sources.ts"
 import type { CountedCheck, CountViolation } from "./site-count.ts"
 import { findCountViolations } from "./site-count.ts"
-import { forEachChild, parseSource, stringText, unwrap } from "./syntax.ts"
+import {
+  forEachChild,
+  jsxAttributeText,
+  parseSource,
+  stringText,
+} from "./syntax.ts"
 
 const ALLOWLIST_FILE = "scripts/card-links.allowlist"
 
@@ -76,19 +81,6 @@ function stringsUnder(node: Node, out: Array<string>): void {
   forEachChild(node, (child) => stringsUnder(child, out))
 }
 
-/** A `role` written as a string, bare or in braces; else null. */
-function roleOf(attribute: JSXAttribute | undefined): string | null {
-  const value = attribute?.value
-  if (value === null || value === undefined) return null
-  if (value.type === "Literal") return stringText(value)
-  if (
-    value.type === "JSXExpressionContainer" &&
-    value.expression.type !== "JSXEmptyExpression"
-  )
-    return stringText(unwrap(value.expression))
-  return null
-}
-
 function tagOf(opening: JSXOpeningElement): string | null {
   return opening.name.type === "JSXIdentifier" ? opening.name.name : null
 }
@@ -103,7 +95,7 @@ function isCardStyledTap(opening: JSXOpeningElement): boolean {
     [...TAPPABLE_ATTRIBUTES].some((name) => attributes.has(name))
   if (!tappable) return false
   if ([...CHOICE_ATTRIBUTES].some((name) => attributes.has(name))) return false
-  const role = roleOf(attributes.get("role"))
+  const role = jsxAttributeText(opening.attributes, "role")
   if (role !== null && CHOICE_ROLES.has(role)) return false
   const className = attributes.get("className")?.value
   if (className === null || className === undefined) return false

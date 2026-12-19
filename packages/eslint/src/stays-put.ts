@@ -14,12 +14,12 @@
 // Known blind spots, each the reviewer's and the walk's: a line with no role
 // (give it one, or say it with `Notice`); a role set by a spread or a
 // variable; text that changes length inside an element that stays.
-import type { JSXAttributeItem, JSXOpeningElement, Node } from "oxc-parser"
+import type { JSXOpeningElement, Node } from "oxc-parser"
 
 import { phoneSources } from "./phone-sources.ts"
 import type { CountedCheck, CountViolation } from "./site-count.ts"
 import { findCountViolations } from "./site-count.ts"
-import { forEachChild, parseSource, stringText, unwrap } from "./syntax.ts"
+import { forEachChild, jsxAttributeText, parseSource } from "./syntax.ts"
 
 const ALLOWLIST_FILE = "scripts/notices.allowlist"
 
@@ -28,35 +28,13 @@ const REASON = /^#\s*(?:Content|Grandfathered):\s*\S/
 const JSX_SOURCE = /\.[jt]sx$/
 const MESSAGE_ROLES: ReadonlySet<string> = new Set(["alert", "status"])
 
-function roleOf(attributes: ReadonlyArray<JSXAttributeItem>): string | null {
-  for (const property of attributes) {
-    if (
-      property.type !== "JSXAttribute" ||
-      property.name.type !== "JSXIdentifier" ||
-      property.name.name !== "role"
-    )
-      continue
-    const value = property.value
-    if (value === null) return null
-    if (value.type === "Literal") return value.value
-    const inner =
-      value.type === "JSXExpressionContainer" &&
-      value.expression.type !== "JSXEmptyExpression"
-        ? unwrap(value.expression)
-        : null
-    const text = inner === null ? null : stringText(inner)
-    if (text !== null) return text
-  }
-  return null
-}
-
 /** An opening tag that draws an error or status line in the layout. */
 function isLineInLayout(opening: JSXOpeningElement): boolean {
   if (opening.name.type !== "JSXIdentifier") return false
   const tag = opening.name.name
   if (tag === "Notice" || tag === "RefusalNotice") return false
   if (tag === "Alert") return true
-  const role = roleOf(opening.attributes)
+  const role = jsxAttributeText(opening.attributes, "role")
   return role !== null && MESSAGE_ROLES.has(role)
 }
 
