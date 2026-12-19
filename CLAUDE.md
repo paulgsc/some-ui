@@ -330,6 +330,14 @@ its layout; the layout changes only for content the person asked for. `pnpm chec
 
 Held by: `pnpm check:stays-put`
 
+**A card that opens something is a `CardLink`** (CDL1, #3234). On the phone, a card you can tap to
+open a page, a sheet or a screen is drawn by `CardLink` (`@some-ui/shared`), never a card's outline
+and corners copied onto a link or a button. `pnpm check:card-links` (`scripts/check-card-links.ts`,
+rule in `packages/eslint/src/card-links.ts`; also in root `pnpm lint`) fails such an element in a
+phone source that `scripts/card-links.allowlist` does not list.
+
+Held by: `pnpm check:card-links`
+
 ## Vestiges
 
 A workspace earns its place only while something live points to it: an app, a shipped
