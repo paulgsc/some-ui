@@ -156,7 +156,10 @@ describe("letting go of a pairing", () => {
     expect(it.record()).toBeNull()
   })
 
-  it("let go after home answers, before the phone starts keeping it: nothing is kept, and the session is signed out", async () => {
+  /** A pairing let go `depth` promise turns after home's answer. */
+  async function letGoAfterAnswer(
+    depth: number
+  ): Promise<{ writes: number; it: Phone }> {
     const controller = new AbortController()
     let writes = 0
     const it = phone({
@@ -164,9 +167,8 @@ describe("letting go of a pairing", () => {
         if (call.url !== FINISH)
           return Promise.resolve({ status: 204, body: "" })
         const answered = Promise.resolve(TOKEN_ANSWER)
-        // The let go lands just after home's answer is in hand.
         let chain: Promise<unknown> = answered
-        for (let turn = 0; turn < DEPTH; turn += 1)
+        for (let turn = 0; turn < depth; turn += 1)
           chain = chain.then(() => undefined)
         void chain.then(() => {
           controller.abort()
@@ -181,6 +183,11 @@ describe("letting go of a pairing", () => {
     await it.link.load()
     await it.link.pair(HOME, "K7QF2M9X", undefined, controller.signal)
     await settled()
+    return { writes, it }
+  }
+
+  it("let go after home answers, before the phone starts keeping it: nothing is kept, and the session is signed out", async () => {
+    const { writes, it } = await letGoAfterAnswer(DEPTH)
     expect(writes).toBe(0)
     expect(failureOf(it.link)).toBe("stopped")
     expect(it.link.getSnapshot().link.kind).toBe("unpaired")
@@ -188,6 +195,15 @@ describe("letting go of a pairing", () => {
       url: SIGN_OUT,
       token: "phone-token",
     })
+  })
+
+  it("canary for DEPTH: one turn later, the phone has begun keeping it", async () => {
+    // If this fails, the runtime's chain moved and DEPTH no longer lands in
+    // the gap the test above names: find the depth again (see DEPTH).
+    const { writes, it } = await letGoAfterAnswer(DEPTH + 1)
+    expect(writes).toBe(1)
+    // This stub's keeping holds nothing, so the read-back says so.
+    expect(failureOf(it.link)).toBe("stopped")
   })
 
   it("let go while pairing again waits for the drain's run under the forgotten key to end: nothing is sent, and the drain ends as it would", async () => {

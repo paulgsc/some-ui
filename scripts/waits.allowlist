@@ -141,7 +141,7 @@
 # and says nothing over the screen. A file whose count didn't rise stayed in
 # Grandfathered at it. Landed at these counts with C2458, and only shrinks:
 # passing `wait` (IntentButton says the wait itself) lowers the count. An
-# entry never joins this group from another, nor Grandfathered from this one.
+# entry joins neither group from the other from now on.
 1 apps/www/src/components/copy-button.tsx
 1 apps/www/src/components/player/completion-summary.tsx
 1 apps/www/src/components/practice/next-lesson.tsx

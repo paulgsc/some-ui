@@ -3,7 +3,7 @@
   "made": "2026-12-19",
   "by": "claude",
   "paths": [
-    "some-ui:apps/www/src/components/settings/device-section.tsx",
+    "some-ui:apps/www/src/components/settings/device-sign-out.tsx",
     "some-ui:apps/www/src/lib/home-link/runtime.ts",
     "some-ui:apps/www/src/lib/home-link/sign-in-words.ts"
   ],
@@ -14,7 +14,7 @@
     "treat sign out as a brief wait with no way out"
   ],
   "gray": "Staying signed in would leave a half-done sign out (home may have ended the key) looking undone; a brief wait would be false, since home can take up to 21 s. The owner sees the label and the words that end it.",
-  "undo": "Drop `signal` from homeLink().unpair and `wait` from Yes, sign out in device-section.tsx, and restore the unpaired-offline words in sign-in-words.ts.",
+  "undo": "Drop `signal` from homeLink().unpair and `wait` from Yes, sign out in device-sign-out.tsx, and restore the unpaired-offline words in sign-in-words.ts.",
   "refs": [
     "#3972",
     "#3973"

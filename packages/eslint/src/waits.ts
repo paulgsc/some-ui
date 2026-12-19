@@ -36,8 +36,9 @@ const REASON = /^#\s*(?:Input|Grandfathered|Unsaid):\s*\S/
 
 /**
  * The groups that only shrink: `Grandfathered`, and `Unsaid` (C2458), the
- * files that render an `<IntentButton>` with no `wait`, each landed at its
- * count and held apart, so neither takes the other's entries.
+ * files whose count rose above main's Grandfathered one when each
+ * `<IntentButton>` with no `wait` began to count, each held apart, so
+ * neither takes the other's entries.
  */
 const RATCHETS: ReadonlyArray<string> = ["Grandfathered", "Unsaid"]
 
