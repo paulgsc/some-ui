@@ -452,7 +452,8 @@ also has a way out.
 >   each hunk 2j names that routes around such an entry is.
 > - _Scope:_ the two surfaces named in the claim, `scripts/waits.allowlist`,
 >   the files named in the falsifier, and each file a `DESKTOP_ONLY` reason
->   names. Widened as #3972's rows move.
+>   names, and every phone source a hunk touches (a bypass route, 2j).
+>   Widened as #3972's rows move.
 > - _Why not enforced:_ the count is: `pnpm check:waits` fails any file
 >   whose count differs from its entry, in either direction, and a `Waiting`
 >   with no way out for a long deadline cannot be constructed. Whether a

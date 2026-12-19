@@ -510,7 +510,10 @@ layout instead of said with `Notice`.
 >   defines a justified entry for CDL1 (2k) and WT1 too.
 > - _Scope:_ `scripts/notices.allowlist` and the files it names;
 >   `packages/eslint/src/stays-put.ts`, `phone-sources.ts` and `syntax.ts`;
->   each file a `DESKTOP_ONLY` reason names.
+>   each file a `DESKTOP_ONLY` reason names; and every phone source
+>   (`phoneSources`) a hunk touches, since one that renders a component a
+>   `DESKTOP_ONLY` reason names, or passes the split's override, routes
+>   around the entry.
 > - _Why not enforced:_ that each line is listed at its count is enforced
 >   (`pnpm check:stays-put`, in root `pnpm lint` and pr.yml). Whether a line
 >   is content or news is a reading no AST can make; the walks in 2i measure
@@ -572,7 +575,8 @@ link or a button instead is a count of that shape in the source.
 >   root `package.json`'s `lint`, or out of `.github/workflows/pr.yml`'s
 >   guards, conditions that step, or drops its `--base`.
 > - _Scope:_ `scripts/card-links.allowlist` and the files it names; each
->   file a `DESKTOP_ONLY` reason names;
+>   file a `DESKTOP_ONLY` reason names, and every phone source a hunk
+>   touches (a bypass route, 2j);
 >   `scripts/check-card-links.ts`; `packages/eslint/src/card-links.ts`,
 >   `phone-sources.ts`, `site-count.ts` and `syntax.ts`; the root
 >   `package.json` and `.github/workflows/pr.yml`.
