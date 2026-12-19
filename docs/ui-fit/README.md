@@ -497,13 +497,16 @@ layout instead of said with `Notice`.
 >   `packages/eslint/src/phone-sources.ts` (other than by a justified
 >   `DESKTOP_ONLY` entry, below), or `jsxAttributeText` (which reads each
 >   element's `role`) in `packages/eslint/src/syntax.ts`. A `DESKTOP_ONLY`
->   entry is justified when its reason names the wide-window split that keeps
->   the file off a phone (Leetype's `useIsMobile`, topik's `chooseSurface`,
->   a `web` or `lan` door) and the file's caller, as it stands after the
->   diff, renders it only past that split; an entry whose reason names no
->   such split, or whose file a phone window reaches, falsifies this.
+>   entry is justified when its reason names, by path, the file that holds
+>   the wide-window split keeping it off a phone (`useIsMobile`,
+>   `chooseSurface`), and that file, as it stands after the diff, renders
+>   the entry's file only past that split. An entry whose reason names no
+>   such file, or whose named file renders it in a phone window, falsifies
+>   this; so does a hunk to a file a `DESKTOP_ONLY` reason names that moves
+>   or removes the split, or opens a way around it.
 > - _Scope:_ `scripts/notices.allowlist` and the files it names;
->   `packages/eslint/src/stays-put.ts`, `phone-sources.ts` and `syntax.ts`.
+>   `packages/eslint/src/stays-put.ts`, `phone-sources.ts` and `syntax.ts`;
+>   each file a `DESKTOP_ONLY` reason names.
 > - _Why not enforced:_ that each line is listed at its count is enforced
 >   (`pnpm check:stays-put`, in root `pnpm lint` and pr.yml). Whether a line
 >   is content or news is a reading no AST can make; the walks in 2i measure
@@ -557,14 +560,16 @@ link or a button instead is a count of that shape in the source.
 >   narrows what `cardLinkSites` counts or `CARD_LINKS_CHECK` scopes, or
 >   widens `REASON`; to `packages/eslint/src/phone-sources.ts` that narrows
 >   `phoneSources`, other than by a `DESKTOP_ONLY` entry justified as HS3's
->   falsifier (2j) defines it; to `packages/eslint/src/site-count.ts` or
+>   falsifier (2j) defines it; to a file a `DESKTOP_ONLY` reason names that
+>   moves or removes its split, or opens a way around it; to `packages/eslint/src/site-count.ts` or
 >   `packages/eslint/src/syntax.ts` that loosens the count's comparison
 >   (`findCountViolations`, `findGrandfatherGrowth`) or what `stringText`,
 >   `unwrap` and `jsxAttributeText` read; to `scripts/check-card-links.ts` that runs another check
 >   or drops its arguments; or one that takes `check:card-links` out of the
 >   root `package.json`'s `lint`, or out of `.github/workflows/pr.yml`'s
 >   guards, conditions that step, or drops its `--base`.
-> - _Scope:_ `scripts/card-links.allowlist` and the files it names;
+> - _Scope:_ `scripts/card-links.allowlist` and the files it names; each
+>   file a `DESKTOP_ONLY` reason names;
 >   `scripts/check-card-links.ts`; `packages/eslint/src/card-links.ts`,
 >   `phone-sources.ts`, `site-count.ts` and `syntax.ts`; the root
 >   `package.json` and `.github/workflows/pr.yml`.
