@@ -898,6 +898,7 @@ export const HandheldLesson = ({
           canRead ? (): void => setReading({ set: null }) : undefined
         }
         addedSets={inUse.length}
+        onPhoneSets={added.length}
         readySets={setCardsOf(readyOnList, resolved.sets)}
         {...(homeSets
           ? {

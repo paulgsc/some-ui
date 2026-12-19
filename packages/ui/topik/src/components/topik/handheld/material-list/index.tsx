@@ -105,10 +105,12 @@ type MaterialListProps = {
   /** What came of the last set brought back from home. */
   homeNote?: StorageNote | null
   /**
-   * Away from home (KH5): the list is the word sets on this phone, and says
-   * so; "Kept on home" waits for home.
+   * Away from home (KH5): said over the list, which stays as it is (HS1,
+   * C2507); every set on it opens from what this phone holds.
    */
   away?: boolean
+  /** How many word sets this phone keeps, as the cap counts them (KH5). */
+  onPhoneSets?: number
   /** A word set file's text, picked from storage; absent, not offered. */
   onSetText?: (text: string) => void
   /** Shown under the word set picker; absent, nothing. */
@@ -653,6 +655,7 @@ export const MaterialList = ({
   onOpenFromHome,
   homeNote = null,
   away = false,
+  onPhoneSets = addedSets,
   onSetText,
   setFileHint,
   setNote,
@@ -670,7 +673,7 @@ export const MaterialList = ({
   const held = levelsHeld([
     ...(onOpenRoutine ? fromRoutine.map((item) => item.level) : []),
     ...(onReadAloud && onOpenSet ? readySets.map((card) => card.level) : []),
-    ...(onReadAloud && onOpenFromHome && !away
+    ...(onReadAloud && onOpenFromHome
       ? keptOnHome.map((card) => card.level)
       : []),
     ...dramaCards.map((card) => card.level),
@@ -760,16 +763,17 @@ export const MaterialList = ({
       )}
 
       {onReadAloud && away && (
-        <p
-          data-slot="read-aloud-away"
-          className="text-muted-foreground flex items-start gap-2 px-1 text-sm"
-        >
-          <Smartphone className="mt-0.5 size-4 shrink-0" aria-hidden />
-          {SET_WORDS.away}
-        </p>
+        // Said over the list, never in it (HS1): home going quiet is not
+        // something the person asked for, so nothing below it moves.
+        <Notice dismissible>
+          <span data-slot="read-aloud-away" className="flex items-start gap-2">
+            <Smartphone className="mt-0.5 size-4 shrink-0" aria-hidden />
+            {SET_WORDS.away}
+          </span>
+        </Notice>
       )}
 
-      {onReadAloud && onOpenFromHome && !away && homeShown.length > 0 && (
+      {onReadAloud && onOpenFromHome && homeShown.length > 0 && (
         <section
           aria-label={SET_WORDS.keptOnHome}
           className="flex flex-col gap-2"
@@ -853,7 +857,7 @@ export const MaterialList = ({
                 {level > readAloudLevelFor(level)
                   ? `TOPIK ${readAloudLevelFor(level)}, the highest it reads`
                   : `TOPIK ${level}`}
-                {` · ${SET_WORDS.onPhone(addedSets, CONTENT_CACHES.wordSets.cap)}`}
+                {` · ${SET_WORDS.onPhone(onPhoneSets, CONTENT_CACHES.wordSets.cap)}`}
               </span>
             </CardLinkBody>
           </button>

@@ -57,9 +57,9 @@ export type LessonItem = {
   /** A scene's sets, read-aloud first; none for a drama, which plays. */
   sessions: ReadonlyArray<LessonSession>
   /**
-   * Every set of the scene is on this phone, so it opens away from home
-   * (KH5, C2506). Absent for a drama, and for a scene with a set home holds
-   * alone.
+   * Every set of the scene is on this phone as a word set (KH5, C2506), so
+   * it counts toward the phone's 50. Absent for a drama, and for a scene
+   * with a set not added here yet.
    */
   onPhone?: true
 }

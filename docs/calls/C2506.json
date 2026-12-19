@@ -8,7 +8,13 @@
     "some-ui:packages/ui/topik/src/lib/topik/adapter/home-sets/index.ts",
     "some-ui:packages/ui/topik/src/lib/topik/read-aloud/set-words/index.ts"
   ],
-  "chose": "The owner (2026-12-19, asked through the coordinator whether KH5's hand-curated offline set and its switch still stand under C2415): \"yes, the offline set is just the phone's 50 sets\". So KO-HOME's KH5 (#2105) shrinks to a mark on each card whose sets are on this phone, the readout \"n of 50 word sets on this phone\", and away from home a list of the phone's sets that says so; no set curated by hand beside the cache, and no switch in Settings. Keeping one set from leaving stays #3999's question.",
+  "chose": "The owner (2026-12-19, asked through the coordinator whether KH5's hand-curated offline set and its switch still stand under C2415): \"yes, the offline set is just the phone's 50 sets\". So KO-HOME's KH5 (#2105) shrinks to a mark on each card whose sets are on this phone, a readout of how near the 50 the phone is, and the screen saying so when it is away from home; no set curated by hand beside the cache, and no switch in Settings. Keeping one set from leaving stays #3999's question.",
   "undo": "Record a call that moves this one, and build KH5 as #2105 first wrote it: a hand-curated, capped offline set, added to and cleared by hand, with a switch in Settings › This phone.",
-  "refs": ["#2105", "#2100", "#2098", "#3983", "#3999"]
+  "refs": [
+    "#2105",
+    "#2100",
+    "#2098",
+    "#3983",
+    "#3999"
+  ]
 }

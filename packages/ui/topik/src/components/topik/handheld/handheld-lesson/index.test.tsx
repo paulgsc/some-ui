@@ -596,7 +596,7 @@ describe("HandheldLesson", () => {
     ).not.toBeNull()
   })
 
-  it("marks what is on this phone, says how near the 50 it is, and away from home lists the phone's sets alone (KH5)", async () => {
+  it("marks what is on this phone, says how near the 50 it is, and says over the list that it is away from home (KH5)", async () => {
     const store = createReadAloudStore(memoryStorage())
     store.saveSets([
       {
@@ -604,6 +604,13 @@ describe("HandheldLesson", () => {
         addedAt: "2026-10-01T00:00:00.000Z",
         openedAt: null,
         archivedAt: null,
+      },
+      // An older build's archived set is on the phone, and counts to the 50.
+      {
+        deck: LEVEL_ONE_LENS_SET,
+        addedAt: "2026-09-15T00:00:00.000Z",
+        openedAt: "2026-09-15T00:00:00.000Z",
+        archivedAt: "2026-09-20T00:00:00.000Z",
       },
     ])
     const gone = {
@@ -625,19 +632,22 @@ describe("HandheldLesson", () => {
     expect(ready.textContent).toContain("On this phone")
     expect(
       document.querySelector('[data-slot="read-aloud-card-level"]')?.textContent
-    ).toContain("1 of 50 word sets on this phone")
+    ).toContain("2 of 50 word sets on this phone")
     const kept = await screen.findByRole("region", { name: "Kept on home" })
     expect(kept.textContent).not.toContain("On this phone")
     expect(kept.textContent).not.toContain("New")
-    expect(screen.queryByText(/^Away from home:/)).toBeNull()
+    expect(screen.queryByText(/^Away from home\./)).toBeNull()
 
     homeSetsWith({
       key: "pairing-1",
       list: () => Promise.resolve([gone]),
       away: true,
     })
-    await screen.findByText(/^Away from home:/)
-    expect(screen.queryByRole("region", { name: "Kept on home" })).toBeNull()
+    await screen.findByText(/^Away from home\./)
+    // Nothing moves for it (HS1): the sets home keeps stay where they were.
+    expect(
+      screen.getByRole("region", { name: "Kept on home" }).textContent
+    ).toContain(LEVEL_ONE_SET.title)
     expect(
       screen.getByRole("region", { name: "Ready for you" }).textContent
     ).toContain("On this phone")
@@ -693,7 +703,7 @@ describe("HandheldLesson", () => {
       readAloudStore: store,
     })
     const card = await screen.findByRole("button", { name: /Read aloud/ })
-    expect(card.textContent).toContain("1 of 50 word sets on this phone")
+    expect(card.textContent).toContain("2 of 50 word sets on this phone")
     expect(screen.queryByRole("region", { name: "Ready for you" })).toBeNull()
 
     await pickFile(NEW_WORDS, () =>
