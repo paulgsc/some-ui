@@ -193,4 +193,94 @@ describe("IntentButton", () => {
       screen.getByRole("button", { name: "Save" }).hasAttribute("disabled")
     ).toBe(true)
   })
+
+  describe("wait (WT1, C2456)", () => {
+    it("says nothing over the screen without wait, as before", () => {
+      render(
+        <IntentButton
+          state={working()}
+          onPress={vi.fn()}
+          idleLabel="Pair"
+          workingLabel="Pairing..."
+        />
+      )
+      expect(screen.queryByRole("status")).toBeNull()
+    })
+
+    it("says the working words while working, with Not now that lets go", () => {
+      const letGo = vi.fn()
+      render(
+        <IntentButton
+          state={working()}
+          onPress={vi.fn()}
+          idleLabel="Pair"
+          workingLabel="Pairing..."
+          wait={{ letGo }}
+        />
+      )
+      expect(screen.getByRole("status").textContent).toContain("Pairing...")
+      fireEvent.click(screen.getByRole("button", { name: "Not now" }))
+      expect(letGo).toHaveBeenCalledTimes(1)
+    })
+
+    it("names the way out in the call site's words", () => {
+      render(
+        <IntentButton
+          state={working()}
+          onPress={vi.fn()}
+          idleLabel="Sign out"
+          workingLabel="Signing out..."
+          wait={{ letGo: vi.fn(), letGoLabel: "Don't wait for home" }}
+        />
+      )
+      expect(
+        screen.getByRole("button", { name: "Don't wait for home" })
+      ).toBeTruthy()
+    })
+
+    it("says a brief wait with no way out", () => {
+      render(
+        <IntentButton
+          state={working()}
+          onPress={vi.fn()}
+          idleLabel="Copy"
+          workingLabel="Copying..."
+          wait={{ briefMs: 5_000 }}
+        />
+      )
+      expect(screen.getByRole("status").textContent).toContain("Copying...")
+      expect(screen.queryByRole("button", { name: "Not now" })).toBeNull()
+    })
+
+    it("refuses a brief wait longer than BRIEF_WAIT_MS", () => {
+      vi.spyOn(console, "error").mockImplementation(() => undefined)
+      expect(() =>
+        render(
+          <IntentButton
+            state={working()}
+            onPress={vi.fn()}
+            idleLabel="Pair"
+            workingLabel="Pairing..."
+            wait={{ briefMs: 21_000 }}
+          />
+        )
+      ).toThrow(RangeError)
+    })
+
+    it("says nothing once the wait ends", () => {
+      for (const state of [idle(), succeeded(null)]) {
+        render(
+          <IntentButton
+            state={state}
+            onPress={vi.fn()}
+            idleLabel="Pair"
+            workingLabel="Pairing..."
+            wait={{ letGo: vi.fn() }}
+          />
+        )
+        expect(screen.queryByRole("status")).toBeNull()
+        cleanup()
+      }
+    })
+  })
 })

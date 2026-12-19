@@ -11,6 +11,7 @@ import { callForeign, reportFailure } from "@some-ui/intent-kit"
 import { foreignValue, isMissingPlugin } from "@/lib/intent/foreign"
 
 import type { CredentialPort } from "./contract"
+import { CREDENTIAL_DEADLINE_MS } from "./contract"
 
 type HomeCredentialPlugin = {
   read: () => Promise<{ record: string | null; lost: boolean }>
@@ -21,7 +22,7 @@ type HomeCredentialPlugin = {
 const HomeCredential = registerPlugin<HomeCredentialPlugin>("HomeCredential")
 
 /** The Keystore answers in milliseconds; this is for a stuck bridge. */
-const DEADLINE_MS = 5_000
+const DEADLINE_MS = CREDENTIAL_DEADLINE_MS
 
 function classify(error: unknown): ForeignVerdict {
   return isMissingPlugin(error)
