@@ -35,7 +35,7 @@ export const WaitingNotice = ({
         letGo === null ? undefined : { label: letGoLabel, onClick: letGo }
       }
     >
-      <span data-waiting="">{said}</span>
+      {said}
     </Notice>
   )
 }

@@ -11,6 +11,10 @@
  * refuses a deadline over `BRIEF_WAIT_MS`. `<WaitingNotice>`
  * (`@some-ui/shared`) is the one surface that says it.
  *
+ * `Intent`'s `working` arm (`./intent.ts`) says that an effect is under way;
+ * a `Waiting` is what the screen says during it, and how to stop. A surface
+ * whose intent is `working` on a foreign call renders one for that arm.
+ *
  * - WT1: a phone control disabled while a tap waits sits in a file that
  *   renders `<WaitingNotice>`; held as a count by `pnpm check:waits`, over
  *   the surfaces the declaration names.

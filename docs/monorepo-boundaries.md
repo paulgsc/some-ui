@@ -415,7 +415,9 @@ also has a way out.
 >   Choose and Change while asking and listing, through `carWaiting` in
 >   `apps/www/src/lib/car-link/choice-runtime.ts`). Not yet covered there:
 >   the car's "Keeping your choice…", which chains up to three 10 s calls with
->   no way out (#3972's row 3).
+>   no way out (#3972's row 3). Its file renders `<WaitingNotice>`, so its
+>   two disabled controls are no longer counted: that row is tracked here
+>   and in #3972, not in the allowlist.
 > - _Falsified by_ a hunk to a named surface that disables a control on a
 >   wait whose state no longer reaches its `<WaitingNotice>` (said in a plain
 >   `Notice`, or not at all), that passes a `briefWait` for a wait that can
@@ -425,14 +427,22 @@ also has a way out.
 >   group, or that adds an entry under an `Input:` line naming no input the
 >   person gives ("it is disabled" is not one; "Save stays gray until a name
 >   is typed" is), or that rewords an `Input:` line, or splits a group, so an
->   entry loses its reason; or by a hunk to
->   `packages/intent-kit/src/waiting.ts`, `packages/eslint/src/waits.ts`,
->   `packages/eslint/src/site-count.ts`, `scripts/check-waits.ts`, the root
+>   entry loses its reason; by a hunk that takes an entry off the allowlist,
+>   or lowers its count, because its file now renders a `<WaitingNotice>`
+>   that never says that file's wait (a `waiting={null}` that stays null, a
+>   local component of the same name); or by a hunk to
+>   `packages/intent-kit/src/waiting.ts`, `packages/intent-kit/src/index.ts`,
+>   `packages/ui/shared/src/components/ui/waiting-notice/index.tsx`,
+>   `packages/eslint/src/waits.ts`, `packages/eslint/src/phone-sources.ts`,
+>   `packages/eslint/src/site-count.ts`, `packages/eslint/src/syntax.ts`,
+>   a workspace's `someUi.audience`, `scripts/check-waits.ts`, the root
 >   `lint` script or the "Check that a tap that waits says so" step of
 >   pr.yml's `guards` job that narrows what is counted or stops it running:
->   `BRIEF_WAIT_MS` raised, the brand made writable outside `waiting.ts`, a
->   kind of site dropped, the `<WaitingNotice>` exemption widened, a path
->   excluded, a step removed, the `--base` comparison dropped, a file deleted
+>   `BRIEF_WAIT_MS` raised, the brand made writable outside `waiting.ts`,
+>   `WaitingNotice` no longer saying `said` or offering `letGo`, a kind of
+>   site dropped, the `<WaitingNotice>` exemption widened, a phone source
+>   dropped from the scope (a desktop-only or gated path, an audience, a
+>   test pattern), a path excluded, a step removed, the `--base` comparison dropped, a file deleted
 >   or renamed.
 > - _Scope:_ the two surfaces named in the claim, `scripts/waits.allowlist`
 >   and the files named in the falsifier. Widened as #3972's rows move.

@@ -1,9 +1,9 @@
-import { briefWait, waiting } from "@some-ui/intent-kit"
 /**
  * What `WaitingNotice` owns: it says the wait on the plane as a status, offers
  * the way out when the wait has one and only then, and says nothing for no
  * wait.
  */
+import { briefWait, waiting } from "@some-ui/intent-kit"
 import { fireEvent, render, screen } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 
