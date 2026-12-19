@@ -445,7 +445,10 @@ also has a way out.
 >   In those two, a result that lands after a let go is never shown as the
 >   intent's (`useAsyncIntent`), and a pairing let go ends in what the phone
 >   holds: paired if it kept the pairing, otherwise "You stopped pairing"
->   with home's late session signed out.
+>   with home's late session signed out. Also: Settings' Jobs notices
+>   (`apps/www/src/components/settings/device-jobs-notice.tsx`), whose
+>   "Asking Android…" has "Not now", which turns the switch back off and
+>   lets the ask go (`wantNotice` in `apps/www/src/lib/jobs/runtime.ts`).
 > - _Falsified by_ a hunk to a named surface that disables a control on a
 >   wait whose state no longer reaches its `<WaitingNotice>` (said in a plain
 >   `Notice`, or not at all), that passes a `briefWait` for a wait that can
@@ -523,7 +526,9 @@ also has a way out.
 > files whose count rose above `main`'s landed in the `Unsaid:` group (18
 > sites), Settings › Home stays `Grandfathered:` at its 7, and with the wake
 > alarm gone from it, 106 files (209 sites) are `Grandfathered:`; the check
-> passes.
+> passes. Amended with #3972's row 5: the Jobs notices say their ask in a file of
+> their own, so Settings' readout keeps its Send now counted, and 106 files
+> (208 sites) are `Grandfathered:`; the check passes.
 
 ## One translation per fact: every module receives it
 

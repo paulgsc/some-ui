@@ -51,7 +51,7 @@
 2 apps/www/src/components/pagination-controls.tsx
 1 apps/www/src/components/reflection/reflect-panel.tsx
 6 apps/www/src/components/settings/account-phones.tsx
-2 apps/www/src/components/settings/device-kept-on-home.tsx
+1 apps/www/src/components/settings/device-kept-on-home.tsx
 2 apps/www/src/components/settings/device-my-data-calls.tsx
 2 apps/www/src/components/settings/device-my-data-delete.tsx
 1 apps/www/src/components/settings/device-my-data.tsx
