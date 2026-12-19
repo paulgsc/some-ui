@@ -29,6 +29,31 @@ function summarize<T>(state: Intent<T>): string {
   })
 }
 
+/** A call held open until the test settles it, and the signal it got. */
+function held(): {
+  fn: (input: string, signal: AbortSignal) => Promise<string>
+  signals: Array<AbortSignal>
+  settle: Array<{
+    ok: (value: string) => void
+    fail: (error: unknown) => void
+  }>
+} {
+  const signals: Array<AbortSignal> = []
+  const settle: Array<{
+    ok: (value: string) => void
+    fail: (error: unknown) => void
+  }> = []
+  return {
+    signals,
+    settle,
+    fn: (_input, signal) =>
+      new Promise<string>((ok, fail) => {
+        signals.push(signal)
+        settle.push({ ok, fail })
+      }),
+  }
+}
+
 describe("useAsyncIntent", () => {
   it("starts idle, and the sequence idle -> working -> succeeded matches the wrapped promise", async () => {
     let resolveFn: ((value: string) => void) | undefined
@@ -249,31 +274,6 @@ describe("useAsyncIntent", () => {
   })
 
   describe("letGo (C2456)", () => {
-    /** A call held open until the test settles it, and the signal it got. */
-    function held(): {
-      fn: (input: string, signal: AbortSignal) => Promise<string>
-      signals: Array<AbortSignal>
-      settle: Array<{
-        ok: (value: string) => void
-        fail: (error: unknown) => void
-      }>
-    } {
-      const signals: Array<AbortSignal> = []
-      const settle: Array<{
-        ok: (value: string) => void
-        fail: (error: unknown) => void
-      }> = []
-      return {
-        signals,
-        settle,
-        fn: (_input, signal) =>
-          new Promise<string>((ok, fail) => {
-            signals.push(signal)
-            settle.push({ ok, fail })
-          }),
-      }
-    }
-
     it("aborts the call's signal and returns to idle at once", () => {
       const call = held()
       const { result } = renderHook(() =>
@@ -384,31 +384,6 @@ describe("useAsyncIntent", () => {
   })
 
   describe("reset (IR2, #4041)", () => {
-    /** A call held open until the test settles it, and the signal it got. */
-    function held(): {
-      fn: (input: string, signal: AbortSignal) => Promise<string>
-      signals: Array<AbortSignal>
-      settle: Array<{
-        ok: (value: string) => void
-        fail: (error: unknown) => void
-      }>
-    } {
-      const signals: Array<AbortSignal> = []
-      const settle: Array<{
-        ok: (value: string) => void
-        fail: (error: unknown) => void
-      }> = []
-      return {
-        signals,
-        settle,
-        fn: (_input, signal) =>
-          new Promise<string>((ok, fail) => {
-            signals.push(signal)
-            settle.push({ ok, fail })
-          }),
-      }
-    }
-
     it("mid-call: back to idle, the call's signal aborted, and its late success dropped", async () => {
       const call = held()
       const { result } = renderHook(() =>
