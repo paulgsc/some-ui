@@ -69,4 +69,11 @@ export const SET_WORDS = {
   /** Under it. */
   keptOnHomeDetail:
     "Word sets that left this phone to make room. Opening one brings it back here.",
+  /** The mark on a card whose sets are on this phone (KH5). */
+  onThisPhone: "On this phone",
+  /** The readout of how near the phone is to keeping no more (KH5). */
+  onPhone: (n: number, limit: number): string =>
+    `${String(n)} of ${String(limit)} word sets on this phone`,
+  /** Away from home, over the list (KH5). */
+  away: "Away from home: you're reading the word sets on this phone. The ones home keeps come back when you're home.",
 } as const

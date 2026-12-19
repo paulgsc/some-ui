@@ -904,6 +904,7 @@ export const HandheldLesson = ({
               keptOnHome: setCardsOf(homeOnly, homeDecks),
               onOpenFromHome: openHomeSet,
               homeNote,
+              away: homeSets.away,
             }
           : {})}
         onOpenSet={(id) => {
