@@ -1,23 +1,22 @@
 /**
- * TP1 (#4048), Clock's half: two phones, each with its own storage, its own
- * link and its own records, against one home. What one phone said reaches
- * the other's fold at the other's next read, whichever order the writes and
- * reads come in, a phone offline then back, two reads in flight and a reset
- * phone included; and neither phone's own records are let go for it.
+ * TP1 (#4048, HOME-STATE HS1), Clock's half: two phones, each with its own
+ * storage, its own link and its own records, against one home. What one
+ * phone said reaches the other's fold at the other's next read, whichever
+ * order the writes and reads come in, a phone offline then back, two reads
+ * asked at once and a reset phone included; neither phone's own records are
+ * kept twice or let go; and a stretch one phone sensed stays with it.
  */
 import type { HomeCall } from "@some-ui/core-utils"
 import { inMemoryStorage } from "@some-ui/core-utils"
 import { describe, expect, it } from "vitest"
 
 import { fold } from "@/lib/clock/fold"
-import type { HomeRecords } from "@/lib/clock/home-records"
 import {
   CLOCK_BEGAN,
-  homeRecordsKept,
-  NO_HOME_RECORDS,
-  pagesOf,
+  clockCopy,
+  clockRecordsIn,
   DAYS_A_PAGE,
-  withPage,
+  pagesOf,
 } from "@/lib/clock/home-records"
 import type { ClockRecord } from "@/lib/clock/record"
 import { isClockRecord } from "@/lib/clock/record"
@@ -33,24 +32,37 @@ const TODAY: Day = 1083
 /** One home: every phone's records, kept once each, read by the days they're about. */
 function oneHome(): {
   send: HomeCall
-  ask: (from: Day, until: Day) => Promise<Asked>
+  ask: (page: readonly [Day, Day]) => Promise<Asked>
   asked: Array<readonly [Day, Day]>
+  hold: (record: unknown) => void
 } {
-  const held = new Map<string, ClockRecord>()
+  const held = new Map<string, { readonly id: string; readonly day: number }>()
   const asked: Array<readonly [Day, Day]> = []
+  const hold = (record: unknown): void => {
+    if (
+      typeof record === "object" &&
+      record !== null &&
+      "id" in record &&
+      "day" in record &&
+      typeof record.id === "string" &&
+      typeof record.day === "number" &&
+      !held.has(record.id)
+    )
+      held.set(record.id, { ...record, id: record.id, day: record.day })
+  }
   const send: HomeCall = (method, _path, body) => {
     if (method !== "PUT" || typeof body !== "string")
       return Promise.resolve({ status: 405, body: "" })
     const record: unknown = JSON.parse(body)
     if (!isClockRecord(record))
       return Promise.resolve({ status: 422, body: "" })
-    if (!held.has(record.id)) held.set(record.id, record)
+    hold(record)
     return Promise.resolve({
       status: 200,
       body: JSON.stringify({ record: held.get(record.id), change: "added" }),
     })
   }
-  const ask = (from: Day, until: Day): Promise<Asked> => {
+  const ask = ([from, until]: readonly [Day, Day]): Promise<Asked> => {
     asked.push([from, until])
     const records = [...held.values()].filter(
       (r) => r.day >= from && r.day < until
@@ -60,7 +72,7 @@ function oneHome(): {
       answer: { status: 200, body: JSON.stringify({ records }) },
     })
   }
-  return { send, ask, asked }
+  return { send, ask, asked, hold }
 }
 
 /** A check-in said on a phone: what the owner is doing now, on `day`. */
@@ -72,7 +84,23 @@ const saidOn = (id: string, day: Day, hour = 19): ClockRecord => ({
   body: said({ from: at(day, hour), kind: "practice", practice: "topik" }),
 })
 
-/** A phone: its own records, sent home under its own pairing, and what it last read of home. */
+/** A stretch a phone sensed it was at home. */
+const sensedOn = (id: string, day: Day): ClockRecord => ({
+  id,
+  kind: "mode",
+  day,
+  recordedAt: utcInstantOf(at(day, 8)),
+  body: {
+    path: "home",
+    from: at(day, 7),
+    until: at(day, 8),
+    via: "link",
+    recordedAt: at(day, 8),
+    seq: 1,
+  },
+})
+
+/** A phone: its own records, sent home under its own pairing, and its copy of home's. */
 function phone(
   name: string,
   home: ReturnType<typeof oneHome>,
@@ -82,41 +110,49 @@ function phone(
   say: (record: ClockRecord) => void
   send: () => Promise<unknown>
   read: () => Promise<void>
+  copied: () => ReadonlyArray<string>
   sees: () => ReadonlyArray<string>
+  storage: ReturnType<typeof inMemoryStorage>
 } {
   const storage = inMemoryStorage()
-  const fromHome = homeRecordsKept(`${name}:home`, {
+  const own: Array<ClockRecord> = []
+  const copy = clockCopy({
+    key: `${name}:home-copy`,
     storage: () => storage,
     ask: home.ask,
+    own: () => new Set(own.map((r) => r.id)),
     today: () => today.day,
   })
-  const own: Array<ClockRecord> = []
   return {
     own,
+    storage,
     say: (record) => own.push(record),
     send: () => sendClockRecords(home.send, own, storage, name),
-    read: fromHome.refresh,
+    read: copy.refresh,
+    copied: () => copy.held().map((r) => r.id),
     sees: () =>
-      fold(own, [], [], fromHome.value().records)
-        .happened.checkIns.map((c) => `${String(c.from)}`)
+      fold(own, [], [], clockRecordsIn(copy.held()))
+        .happened.checkIns.map((c) => String(c.from))
         .sort(),
   }
 }
 
 describe("TP1: a record one phone sends home reaches the other's screens", () => {
-  it("shows phone A's check-in on phone B at B's next read, and B's own beside it", async () => {
+  it("shows phone A's check-in on phone B at B's next read, beside B's own, and keeps none of B's twice", async () => {
     const home = oneHome()
     const a = phone("a", home)
     const b = phone("b", home)
     a.say(saidOn("a1", TODAY, 9))
     b.say(saidOn("b1", TODAY, 11))
     await a.send()
+    await b.send()
     expect(b.sees()).toEqual([String(at(TODAY, 11))])
     await b.read()
     expect(b.sees()).toEqual([String(at(TODAY, 9)), String(at(TODAY, 11))])
+    expect(b.copied()).toEqual(["a1"])
   })
 
-  it("holds in every order of A's write and send, B's read, and B's second read", async () => {
+  it("holds in every order of A's write and send and B's read", async () => {
     type Step = "a-says" | "a-sends" | "b-reads"
     for (const order of orderings<Step>(["a-says", "a-sends", "b-reads"])) {
       const home = oneHome()
@@ -163,36 +199,42 @@ describe("TP1: a record one phone sends home reaches the other's screens", () =>
     expect(fresh.sees()).toHaveLength(2)
   })
 
-  it("never lets go of what was kept for a later answer that lacks it, nor of the phone's own unsent", async () => {
-    const page = [saidOn("a1", TODAY)]
-    const once = withPage(NO_HOME_RECORDS, page, TODAY + 2)
-    const again = withPage(once, [], TODAY + 2)
-    expect(again).toBe(once)
-    const b = phone("b", oneHome())
-    b.say(saidOn("b1", TODAY))
+  it("leaves a stretch another phone sensed with that phone", async () => {
+    const home = oneHome()
+    const a = phone("a", home)
+    const b = phone("b", home)
+    a.say(sensedOn("a-home", TODAY))
+    a.say(saidOn("a1", TODAY))
+    await a.send()
     await b.read()
-    expect(b.sees()).toEqual([String(at(TODAY, 19))])
+    expect(b.copied()).toEqual(["a1"])
   })
 
-  it("keeps both answers of two reads in flight, whichever lands first", () => {
-    const x = [saidOn("x", TODAY)]
-    const y = [saidOn("y", TODAY - 1)]
-    const ids = (k: HomeRecords): ReadonlyArray<string> =>
-      k.records.map((r) => r.id).sort()
-    const xy = withPage(withPage(NO_HOME_RECORDS, x, TODAY + 2), y, TODAY + 1)
-    const yx = withPage(withPage(NO_HOME_RECORDS, y, TODAY + 1), x, TODAY + 2)
-    expect(ids(xy)).toEqual(["x", "y"])
-    expect(ids(yx)).toEqual(["x", "y"])
-    expect(xy.until).toBe(yx.until)
+  it("asks home once for two reads asked at once, and then once more", async () => {
+    const home = oneHome()
+    const b = phone("b", home)
+    await Promise.all([b.read(), b.read(), b.read()])
+    // The first read, a page from Clock's beginning, and one read again after it.
+    const first = pagesOf(null, TODAY)
+    expect(home.asked.slice(0, first.length)).toEqual(first)
+    expect(home.asked).toHaveLength(first.length + 1)
+  })
+
+  it("keeps a record of a kind this build doesn't know, for a build that does", async () => {
+    const home = oneHome()
+    home.hold({ id: "n1", kind: "newer", day: TODAY, body: {} })
+    const b = phone("b", home)
+    await b.read()
+    expect(b.copied()).toEqual(["n1"])
+    expect(b.sees()).toEqual([])
   })
 
   it("reads from Clock's beginning a page at a time, then from a week before the last day read", () => {
-    const first = pagesOf(NO_HOME_RECORDS, CLOCK_BEGAN + 100)
+    const first = pagesOf(null, CLOCK_BEGAN + 100)
     expect(first[0]?.[0]).toBe(CLOCK_BEGAN)
     expect(first.at(-1)?.[1]).toBe(CLOCK_BEGAN + 102)
     for (const [from, until] of first)
       expect(until - from).toBeLessThanOrEqual(DAYS_A_PAGE)
-    const later = pagesOf({ records: [], until: TODAY + 2 }, TODAY)
-    expect(later).toEqual([[TODAY - 7, TODAY + 2]])
+    expect(pagesOf(TODAY + 2, TODAY)).toEqual([[TODAY - 7, TODAY + 2]])
   })
 })

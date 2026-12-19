@@ -1578,9 +1578,16 @@ describe("LA19 (MD5): only My data deletes a record on home", () => {
   })
 
   it("names a DELETE beside a voice-notes, call videos or feeds path nowhere but delete-note", () => {
-    expect(sources.filter((f) => namesRecordDelete(f, read(f)))).toEqual([
-      DELETE_SEND,
-    ])
+    // The home-owned kinds' table (HS1, #4050) names every route home
+    // serves, these among them, as data: it imports types alone and sends
+    // nothing.
+    const table = "lib/home-link/kinds.ts"
+    expect(read(table)).not.toMatch(/^import (?!type )/m)
+    expect(
+      sources
+        .filter((f) => f !== table)
+        .filter((f) => namesRecordDelete(f, read(f)))
+    ).toEqual([DELETE_SEND])
   })
 
   it("is imported by My data alone, which hands each delete runtime its one port", () => {

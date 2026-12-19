@@ -424,18 +424,19 @@ export type JobsAction =
       refused: ReadonlyArray<HomeRefusal>
     }
   /**
-   * Events home holds, read back: each one the log lacks, by id, is taken
-   * in (after the log, or before it for home's whole copy) and counts as held, so it is never sent back. On a phone
-   * whose log is empty that is home's whole copy; on any other, what home
-   * recorded itself, such as an outcome the mail pass read from mail (#3789).
+   * Events home holds, read back (`./home`, every exchange): each one the
+   * log lacks, by id, is taken in and counts as held, so it is never sent
+   * back: what another phone recorded (TP1, #4048), and an outcome the mail
+   * pass read from mail (#3789). A share among them was another phone's,
+   * counted by place in its log, so it vouches for nothing here.
    */
   | {
       type: "home-record"
       events: ReadonlyArray<JobEvent>
       /**
-       * Home's whole record, read for a log that was empty: its events go
-       * before any the phone recorded while the read was out, where the
-       * shares it holds count them from.
+       * The first read since the record began (`recordRead`, JR1): what it
+       * lacks goes before the log, where the shares home holds count it
+       * from; every later read lays it after.
        */
       whole: boolean
     }
@@ -871,13 +872,18 @@ export function step(state: JobsState, action: JobsAction): JobsState {
       const recordRead = state.home.recordRead || action.whole
       // Shares made before home's copy goes in front of them stop vouching
       // for what they covered (JR1, #3830).
+      // So does every share home's copy brings (TP1, #4048): another phone's
+      // counts events by their place in its own log, and home holds both
+      // phones' in the order they reached it, which is neither's.
       const unvouched =
-        action.whole && lacking.length > 0
-          ? [
+        lacking.length === 0
+          ? state.home.unvouched
+          : [
               ...state.home.unvouched,
-              ...state.log.flatMap((e) => (e.type === "shared" ? [e.id] : [])),
+              ...(action.whole ? [...state.log, ...lacking] : lacking).flatMap(
+                (e) => (e.type === "shared" ? [e.id] : [])
+              ),
             ]
-          : state.home.unvouched
       if (lacking.length === 0) {
         return recordRead === state.home.recordRead
           ? state

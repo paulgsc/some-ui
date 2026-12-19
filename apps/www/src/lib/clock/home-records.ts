@@ -1,23 +1,21 @@
 /**
- * Every Clock record home holds, from every phone paired to it (TP1, #4048):
+ * Clock's records as home holds them from every phone paired to it, the
+ * first member of the home-owned kinds read back as a copy (HOME-STATE HS1,
+ * #4050; `lib/home-link/kinds`' `clock`, over `lib/home-link/home-copy`):
  * the mode marked on one phone, its check-ins, plans, tunes and signals,
  * read on the other, so what Clock shows is home's record and not one
  * phone's. Asked of home each time a Clock screen opens, the day turns, the
  * time zone changes or the app comes back to the front
- * (`refreshHomeRecords`), and kept on the phone, so a screen opened away
- * from home shows what home last gave.
+ * (`refreshHomeRecords`), one read at a time, and kept on the phone, so a
+ * screen opened away from home shows what home last gave.
  *
- * What home gives is added to what was kept, by record id, and nothing kept
- * is let go for a later answer that lacks it: a record is never edited
- * (`./record`), so the same id is the same record, and union is the same
- * whichever answer lands first. The first read reaches back to the day
- * Clock began (`CLOCK_BEGAN`), a page of days at a time; each later one
+ * The copy holds only what this phone lacks: never its own records, nor a
+ * stretch another phone sensed (its link to home, its car), which stays
+ * with that phone (`kinds`' `stays`). The first read reaches back to the
+ * day Clock began (`CLOCK_BEGAN`), a page of days at a time; each later one
  * from a week before the last day read through tomorrow, so what a phone
- * kept while it was away reaches the other once it sends it. An answer home
- * doesn't give (not paired, away, busy, a refusal) or one that doesn't read
- * ends the read there, and the next one starts where it ended. They are
- * home's copies: the phone's own list (`./records`) is the record, and
- * `fold` lays these beside it by id.
+ * kept while it was away reaches the other once it sends it. `fold` lays
+ * the copy beside the phone's own records (`homeRecords`).
  *
  * TP1 (promise, Change-Kind: defect, #4048):
  * - Claim: a Clock record another phone sent home reaches this phone's
@@ -25,42 +23,40 @@
  *   the front with home answering, and a Jobs event another phone sent home
  *   reaches this phone's record in the next exchange with home
  *   (`lib/jobs/home`), which runs at the same moments; neither phone's own
- *   records are let go for it.
+ *   records are let go or rewritten for it, and what only means something
+ *   on the phone that made it (a stretch it sensed; a Jobs share, counted
+ *   by place in its own log) never counts as this phone's.
  * - Family: which phone wrote it (this one, another, both, one reset) ×
  *   which phone reads × the order of writes and reads (written before or
- *   after the reader's last read, read twice, two reads in flight) × a
+ *   after the reader's last read, read twice, two reads asked at once) × a
  *   phone offline then back (its records sent later, about days the reader
- *   already read).
- * - Tolerance: a record about a day more than a week before the reader's
- *   last read, sent home only after that read, reaches it on a phone
- *   that reads from the start again (a reset one), not on this one. Past
- *   `HOME_RECORDS_MAX`, the records about the oldest days are let go from
- *   this copy; home and the phone that made them still hold them.
+ *   already read) × what the record is (one either phone takes as its own;
+ *   one that stays with its phone: a sensed stretch, a Jobs share and its
+ *   arrival).
+ * - Tolerance: a Clock record about a day more than a week before the
+ *   reader's last read, sent home only after that read, reaches it on a
+ *   phone that reads from the start again (a reset one), not on this one.
+ *   Past `HOME_COPY_MAX_BYTES`, the records about the oldest days go from
+ *   this copy; home and the phone that made them still hold them. A reset
+ *   phone's own sensed stretches stay on home, as another phone's would.
  * - Proof: `__tests__/two-phones.test.ts`: two phones, each its own
  *   storage and its own link, against one home, in each order of writes and
- *   reads, one offline then back, two reads in flight and a reset one; and
- *   `lib/jobs/__tests__/home.test.ts`, "TP1: two phones on one home", in
- *   each order of A's record and exchange and B's exchange, and a reset one.
+ *   reads, one offline then back, two reads asked at once, a sensed stretch,
+ *   and a reset phone; and `lib/jobs/__tests__/home.test.ts`, "TP1: two
+ *   phones on one home", in each order of A's record and exchange and B's
+ *   exchange, A's share crossing to B, and a reset phone.
  */
-import type { KeyedStorage, Salvaged } from "@some-ui/core-utils"
-import {
-  createListeners,
-  isRecord,
-  jsonOf,
-  localStorageOrNull,
-  onJson,
-  openKept,
-  writeKept,
-} from "@some-ui/core-utils"
+import { isRecord, localStorageOrNull } from "@some-ui/core-utils"
 
 import type { ClockRecord } from "@/lib/clock/record"
 import { isClockRecord } from "@/lib/clock/record"
-import { CLOCK_RECORDS_MAX } from "@/lib/clock/records"
+import { clockRecords } from "@/lib/clock/records"
 import { minuteOf } from "@/lib/clock/time"
 import type { Day } from "@/lib/clock/types"
 import { dayOf } from "@/lib/clock/types"
 import { askClockRecords } from "@/lib/home-link/clock-read"
-import type { Asked } from "@/lib/home-link/while-busy"
+import type { CopySpec, Held, HomeCopy } from "@/lib/home-link/home-copy"
+import { homeCopy, isHeld } from "@/lib/home-link/home-copy"
 
 /** 2026-11-01, before Clock's first record (#3705): where a first read starts. */
 export const CLOCK_BEGAN: Day = 1035
@@ -71,136 +67,94 @@ export const DAYS_A_PAGE = 62
 /** How far before the last day read a later read starts again: a week, and tomorrow. */
 const READ_AGAIN = 9
 
-/** The most kept here: two phones' worth of each one's own cap. */
-const HOME_RECORDS_MAX = 2 * CLOCK_RECORDS_MAX
+/**
+ * The most this copy keeps, as JSON: about four thousand records, a few
+ * months of another phone's. It shares the page's storage with Clock's own
+ * record, which it must never crowd out.
+ */
+const HOME_COPY_MAX_BYTES = 1024 * 1024
 
-/** What home last gave: its records, and the day after the last one read (null before a read). */
-export type HomeRecords = {
-  readonly records: ReadonlyArray<ClockRecord>
-  readonly until: Day | null
-}
+/** A page of days to ask: `from` to `until`, exclusive. */
+type Page = readonly [from: Day, until: Day]
 
-export const NO_HOME_RECORDS: HomeRecords = { records: [], until: null }
-
-/** The pages of days to ask, oldest first: from where the last read leaves off to the day after tomorrow. */
-export function pagesOf(
-  kept: HomeRecords,
-  today: Day
-): ReadonlyArray<readonly [from: Day, until: Day]> {
+/** The pages to ask, oldest first: from where the last read left off to the day after tomorrow. */
+export function pagesOf(through: Day | null, today: Day): ReadonlyArray<Page> {
   const until = today + 2
   const from =
-    kept.until === null
+    through === null
       ? CLOCK_BEGAN
-      : Math.max(CLOCK_BEGAN, Math.min(kept.until, until) - READ_AGAIN)
-  const pages: Array<readonly [Day, Day]> = []
+      : Math.max(CLOCK_BEGAN, Math.min(through, until) - READ_AGAIN)
+  const pages: Array<Page> = []
   for (let at = Math.min(from, until - 1); at < until; at += DAYS_A_PAGE)
     pages.push([at, Math.min(at + DAYS_A_PAGE, until)])
   return pages
 }
 
-/**
- * `kept` with `page`'s records it lacks added by id, read through `until`.
- * The oldest days go past `HOME_RECORDS_MAX`. The same `kept` when nothing
- * moved.
- */
-export function withPage(
-  kept: HomeRecords,
-  page: ReadonlyArray<ClockRecord>,
-  until: Day
-): HomeRecords {
-  const ids = new Set(kept.records.map((r) => r.id))
-  const lacking = page.filter((r) => {
-    if (ids.has(r.id)) return false
-    ids.add(r.id)
-    return true
-  })
-  const read = Math.max(kept.until ?? until, until)
-  if (lacking.length === 0 && read === kept.until) return kept
-  const all = [...kept.records, ...lacking]
-  const records =
-    all.length <= HOME_RECORDS_MAX
-      ? all
-      : [...all]
-          .sort((a, b) => b.day - a.day)
-          .slice(0, HOME_RECORDS_MAX)
-          .sort((a, b) => all.indexOf(a) - all.indexOf(b))
-  return { records, until: read }
-}
+/** Whether another phone's copy takes `record` as Clock's: not a stretch that phone sensed. */
+const takenAcross = (record: Held): boolean =>
+  !(
+    isClockRecord(record) &&
+    record.kind === "mode" &&
+    record.body.via !== "dial"
+  )
 
-/** Home's answer as records, those this build reads; null when it isn't one. */
-function recordsOf(body: unknown): ReadonlyArray<ClockRecord> | null {
-  return isRecord(body) && Array.isArray(body.records)
-    ? body.records.filter(isClockRecord)
+/** Home's answer as what it holds, each kept as home gave it; null when it isn't one. */
+const parse = (body: unknown): ReadonlyArray<Held> | null =>
+  isRecord(body) && Array.isArray(body.records)
+    ? body.records.filter(isHeld)
     : null
-}
 
-/** The kept value read back, salvaging what reads. */
-const read = onJson((value): Salvaged<HomeRecords> | null => {
-  if (!isRecord(value) || !Array.isArray(value.records)) return null
-  const records = value.records.filter(isClockRecord)
-  const until = typeof value.until === "number" ? value.until : null
-  return {
-    value: { records, until },
-    whole: records.length === value.records.length,
+/** Clock's copy over `ports`: what the app uses, and what a test hands in. */
+export function clockCopy(
+  ports: Pick<CopySpec<Page, Day>, "key" | "ask" | "own" | "storage"> & {
+    readonly today: () => Day
   }
-})
-
-export type HomeRecordsPorts = {
-  readonly storage: () => KeyedStorage | null
-  readonly ask: (from: Day, until: Day) => Promise<Asked>
-  readonly today: () => Day
+): HomeCopy {
+  return homeCopy<Page, Day>({
+    ...ports,
+    pages: (through) => pagesOf(through, ports.today()),
+    through: ([, until], was) => Math.max(was ?? until, until),
+    parse,
+    takes: takenAcross,
+    order: (r) => (typeof r.day === "number" ? r.day : 0),
+    maxBytes: HOME_COPY_MAX_BYTES,
+    readThrough: (v) => (typeof v === "number" ? v : null),
+  })
 }
 
-export type HomeRecordsKept = {
-  /** What home last gave, or none before a read. */
-  readonly value: () => HomeRecords
-  readonly subscribe: (listener: () => void) => () => void
-  /** Asks home for each page from where the last read left off, as above. */
-  readonly refresh: () => Promise<void>
-}
+/** Clock's records in a copy that this build reads; the rest wait there for a build that does. */
+export const clockRecordsIn = (
+  held: ReadonlyArray<Held>
+): ReadonlyArray<ClockRecord> => held.filter(isClockRecord)
 
-/** Home's records kept under `key`, over `ports`. */
-export function homeRecordsKept(
-  key: string,
-  ports: HomeRecordsPorts
-): HomeRecordsKept {
-  const listeners = createListeners()
-  let kept: HomeRecords | null = null
-  const value = (): HomeRecords => {
-    kept ??= openKept(ports.storage(), key, read, NO_HOME_RECORDS).value
-    return kept
-  }
-  const refresh = async (): Promise<void> => {
-    for (const [from, until] of pagesOf(value(), ports.today())) {
-      const asked = await ports.ask(from, until)
-      if (asked.kind !== "answered" || asked.answer.status !== 200) return
-      const page = recordsOf(jsonOf(asked.answer.body))
-      if (page === null) return
-      // Read again now: another ask may have added since this one went.
-      const was = value()
-      const next = withPage(was, page, until)
-      if (next === was) continue
-      writeKept(ports.storage(), key, next, read)
-      kept = next
-      listeners.notify()
-    }
-  }
-  return { value, subscribe: listeners.add, refresh }
-}
+/** What a build before HS1 kept of home's signals alone: this copy holds them now. */
+const RETIRED_KEY = "some-ui:clock-signals-heard"
+localStorageOrNull()?.removeItem(RETIRED_KEY)
 
-const home = homeRecordsKept("some-ui:clock-home-records", {
+const home = clockCopy({
+  key: "some-ui:clock-home-copy",
   storage: localStorageOrNull,
-  ask: askClockRecords,
+  ask: ([from, until]) => askClockRecords(from, until),
+  own: () => new Set(clockRecords().map((r) => r.id)),
   today: () => dayOf(minuteOf(new Date())),
 })
 
-/** Every record home last gave, from every phone, this one's among them. */
-export const homeRecords = (): ReadonlyArray<ClockRecord> =>
-  home.value().records
+let seen: ReadonlyArray<Held> | null = null
+let records: ReadonlyArray<ClockRecord> = []
+
+/** Every record home last gave that this phone lacks and reads, from every phone. */
+export function homeRecords(): ReadonlyArray<ClockRecord> {
+  const held = home.held()
+  if (held !== seen) {
+    seen = held
+    records = clockRecordsIn(held)
+  }
+  return records
+}
 
 export const subscribeHomeRecords = home.subscribe
 
-/** Asks home for what it holds since the last read and keeps it (TP1). */
+/** Asks home for what it holds since the last read and keeps what this phone lacks (TP1). */
 export const refreshHomeRecords = home.refresh
 
 /**

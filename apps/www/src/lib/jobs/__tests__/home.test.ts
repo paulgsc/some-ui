@@ -388,7 +388,7 @@ describe("exchangeJobs", () => {
       expect(owed.map((e) => e.id)).toContain(id)
   })
 
-  it("falls back to home's own last share, and vouches for a share made after the read (JR1)", async () => {
+  it("vouches for no share home's copy brings, and for a share made after the read (JR1, TP1)", async () => {
     const hShare: JobEvent = {
       id: "h-share",
       at: "2026-10-18T17:00:00.000Z",
@@ -437,13 +437,14 @@ describe("exchangeJobs", () => {
       ...withLog.log.slice(2),
     ]
     await exchangeJobs(reset, home(holding(homeLog)).send)
-    expect(reset.current.home.unvouched).toEqual(["s-before"])
+    // Home's share may be another phone's, counted by its own log (TP1).
+    expect(reset.current.home.unvouched).toEqual(["s-before", "h-share"])
     const owedIds = (): ReadonlyArray<string> =>
       reset.current.log
         .slice(deliveredThrough(reset.current, "decisions"))
         .map((e) => e.id)
-    // Home's own share covered e1 and e2: the rest is owed, this phone's own too.
-    expect(owedIds().slice(0, 3)).toEqual(["h-share", "h-arrived", "e3"])
+    // No share vouches: all of it is owed, this phone's own too.
+    expect(owedIds().slice(0, 3)).toEqual(["e1", "e2", "h-share"])
     expect(owedIds()).toContain("mine")
     // A share made after the read vouches for what it covers.
     const n = reset.current.log.length
@@ -458,6 +459,7 @@ describe("exchangeJobs", () => {
     const kept = openStored(storage)
     expect(kept.kind === "kept" && kept.state.home.unvouched).toEqual([
       "s-before",
+      "h-share",
     ])
   })
 
@@ -660,6 +662,50 @@ describe("TP1: two phones on one home (#4048)", () => {
       // Taken in as held, never sent back as B's own.
       expect(homeOutbox(b.current), order.join(" ")).toEqual([])
     }
+  })
+
+  it("never counts phone A's share as phone B's: B's own events stay owed to its next file", async () => {
+    const send = oneHome()
+    const read = { ...opened, home: { ...opened.home, recordRead: true } }
+    const a = keeping(read)
+    const b = keeping(read)
+    record(b, "b1", AD)
+    record(b, "b2")
+    record(a, "a1")
+    // A filed a decisions share covering its first event, and it arrived.
+    a.current = step(a.current, {
+      type: "record-all",
+      events: [
+        {
+          event: {
+            type: "shared",
+            kind: "decisions",
+            day: "2026-10-19",
+            file: "decisions-2026-10-19.json",
+            through: 1,
+            voice: [],
+          },
+          stamp: { id: "a-share", at: "2026-10-19T11:00:00.000Z" },
+        },
+        {
+          event: { type: "arrived", shareId: "a-share" },
+          stamp: { id: "a-arrived", at: "2026-10-19T11:01:00.000Z" },
+        },
+      ],
+    })
+    await exchangeJobs(a, send)
+    await exchangeJobs(b, send)
+    expect(b.current.log.map((e) => e.id)).toEqual([
+      "b1",
+      "b2",
+      "a1",
+      "a-share",
+      "a-arrived",
+    ])
+    expect(b.current.home.unvouched).toContain("a-share")
+    expect(deliveredThrough(b.current, "decisions")).toBe(0)
+    // A's own share still vouches on A.
+    expect(deliveredThrough(a.current, "decisions")).toBe(1)
   })
 
   it("brings a reset phone both phones' events, home's copy before its own", async () => {

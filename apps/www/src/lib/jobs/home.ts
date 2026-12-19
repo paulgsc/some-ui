@@ -15,28 +15,32 @@
  *   file, whatever its log holds. Home's copy goes before the log, so a
  *   share the record made before the read no longer covers by place what it
  *   carried: it vouches for nothing (`home.unvouched`), and the next file
- *   restates what came back and what the record holds since home's own last
- *   share. Restating is never loss: a decisions file may repeat what an
- *   earlier one said, and the same event id is the same answer.
+ *   restates what came back and what the record holds. Nor does a share
+ *   home's copy brings: home holds every phone's shares in the order they
+ *   reached it, and each counts by place in the log of the phone that made
+ *   it (TP1, #4048). Restating is never loss: a decisions file may repeat
+ *   what an earlier one said, and the same event id is the same answer.
+ *   Every later exchange reads the whole copy too, and lays what the log
+ *   lacks after it: another phone on the same home records there as well.
  * - Family: the log at that exchange (empty; events recorded since the
  *   record began; a record set aside as unreadable and begun again; a
- *   record kept before JR1) × whether home's copy holds anything it lacks.
+ *   record kept before JR1) × whether home's copy holds anything it lacks
+ *   × who made what it lacks (this record before it began again; another
+ *   phone, its shares and their arrivals included).
  * - Tolerance: an exchange that fails before step 2 files nothing either,
  *   and reads the whole copy next time. A share made before the read
  *   carried nothing the journey can place (JB2's "a restored log"): until
- *   the next file arrives, what came back and the record's own events since
- *   home's last share read as not yet sent. A whole read passes over an
+ *   the next file arrives, what came back and the record's own events read
+ *   as not yet sent. A whole read passes over an
  *   event of a kind this build doesn't know, and every later read is
  *   whole too (TP1, `lib/clock/home-records`), so a build that knows the
  *   kind takes it in at its next exchange.
- * - Widened by TP1 (#4048): every exchange after that one reads the whole
- *   copy too, and lays what the log lacks after it, since another phone on
- *   the same home records there as well.
  * - Proof: `__tests__/home.test.ts`: an empty phone, a reset phone with an
- *   event of its own (home's copy first), a reset phone
- *   with a share filed (the next file owes home's events and its own), the
- *   note kept
- *   and read once on a record kept before.
+ *   event of its own (home's copy first), a reset phone with a share filed
+ *   (the next file owes home's events and its own), the note kept and read
+ *   once on a record kept before; and "TP1: two phones on one home", in
+ *   every order of the other phone's record and exchange, its share
+ *   crossing over, and a reset phone.
  *
  * In order:
  *
@@ -45,7 +49,7 @@
  *    under that id) or a `422` (an event it won't take, with why) is a
  *    refusal, kept on the phone and not sent again;
  * 2. what home holds that the log lacks, merged in by event id, from home's
- *    whole record (`GET /jobs`) every exchange (TP2, #4048): what another
+ *    whole record (`GET /jobs`) every exchange (TP1, #4048): what another
  *    phone recorded, and the outcomes the mail pass read from mail (#3789),
  *    come in after the log; the first read since the record began
  *    (`recordRead`, JR1 above) goes before it, so a reinstalled or reset
@@ -155,7 +159,7 @@ const EventAnswer = z.object({ event: z.object({ id: z.string() }) })
  * Each event's kind is read first (JOBMAIL-ACT, C2046): one of a kind a
  * newer home or phone records and this build doesn't know is passed over
  * and reported, never the whole record with it. Every read is of the whole
- * record (TP2), so a phone updated later takes them in.
+ * record (TP1), so a phone updated later takes them in.
  */
 const HeldSchema = z.object({ events: z.array(z.unknown()) })
 const KnownEvents = z.array(EventSchema)
@@ -212,7 +216,7 @@ async function sendEvents(
 
 /**
  * Step 2: what home holds that the log lacks, merged in by event id, before
- * anything is filed. Home's whole copy every time (TP2, #4048): another
+ * anything is filed. Home's whole copy every time (TP1, #4048): another
  * phone on the same home records there too, so what home holds did not all
  * come from this one. The first read since the record began (`recordRead`,
  * #3830) lays home's copy before the log; every later one adds what is new
@@ -253,7 +257,7 @@ async function readRecord(
   const inLog = new Set(keeping.state().log.map((e) => e.id))
   const lacking = events.some((e) => !inLog.has(e.id))
   // A whole read is merged even when nothing is lacking, so the record
-  // notes it read home's copy (`recordRead`) and reads only mail's after.
+  // notes it read home's copy (`recordRead`) and lays the next after the log.
   if (!lacking && !whole) return null
   const kept = keeping.merged(events, whole)
   if (lacking && !kept) {
