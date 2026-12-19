@@ -14,8 +14,16 @@
  * idle at once, and whatever the abandoned call settles with later, a
  * failure included, is stale: it is never shown or reported. What the call
  * had already done is the callee's to settle and say (`home-link`'s pairing
- * reads back what the phone kept). Only `letGo` makes a result stale, so a
- * call site that never offers it behaves as before.
+ * reads back what the phone kept). `reset` while a call is under way ends it
+ * the same way (#4041): back to idle, and its late result stale.
+ *
+ * Promise IR2.
+ * - Claim: once `letGo` or `reset` has run while a call is under way, that
+ *   call's signal is aborted and its result, a failure included, never
+ *   reaches the state or the failure report.
+ * - Family: the orderings of a start, a `letGo` or `reset`, the call's
+ *   settle (succeeded or failed), and a new start, before or after it.
+ * - Proof: `__tests__/use-async-intent.test.tsx`, "letGo" and "reset".
  */
 
 import { useCallback, useEffect, useRef, useState } from "react"
@@ -45,6 +53,10 @@ export type UseAsyncIntentResult<TVariables, TData> = {
   readonly state: Intent<TData>
   readonly presentation: IntentPresentation
   readonly start: (variables: TVariables) => void
+  /**
+   * Back to idle. A call under way is ended as `letGo` ends it: its signal
+   * aborts and its late result is dropped (IR2).
+   */
   readonly reset: () => void
   /**
    * Stops waiting on the call under way: aborts its signal and returns to
@@ -125,9 +137,15 @@ export function useAsyncIntent<TVariables, TData>(
     run(local.variables)
   }, [local, run])
 
+  // Ends the call under way as `letGo` does, so its result never lands over
+  // the idle it returns to (IR2, #4041); with none, it only returns to idle.
   const reset = useCallback((): void => {
+    const controller = abortRef.current
+    abortRef.current = null
+    if (controller !== null) generationRef.current += 1
     dispatchingRef.current = false
     setLocal({ status: "idle" })
+    controller?.abort()
   }, [])
 
   useReportShownFailure(

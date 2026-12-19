@@ -382,4 +382,133 @@ describe("useAsyncIntent", () => {
       expect(summarize(result.current.state)).toBe('succeeded:"a"')
     })
   })
+
+  describe("reset (IR2, #4041)", () => {
+    /** A call held open until the test settles it, and the signal it got. */
+    function held(): {
+      fn: (input: string, signal: AbortSignal) => Promise<string>
+      signals: Array<AbortSignal>
+      settle: Array<{
+        ok: (value: string) => void
+        fail: (error: unknown) => void
+      }>
+    } {
+      const signals: Array<AbortSignal> = []
+      const settle: Array<{
+        ok: (value: string) => void
+        fail: (error: unknown) => void
+      }> = []
+      return {
+        signals,
+        settle,
+        fn: (_input, signal) =>
+          new Promise<string>((ok, fail) => {
+            signals.push(signal)
+            settle.push({ ok, fail })
+          }),
+      }
+    }
+
+    it("mid-call: back to idle, the call's signal aborted, and its late success dropped", async () => {
+      const call = held()
+      const { result } = renderHook(() =>
+        useAsyncIntent(call.fn, { presentation: "interactive" })
+      )
+      act(() => {
+        result.current.start("a")
+      })
+      act(() => {
+        result.current.reset()
+      })
+      expect(summarize(result.current.state)).toBe("idle")
+      expect(call.signals[0]?.aborted).toBe(true)
+      await act(async () => {
+        call.settle[0]?.ok("late")
+        await Promise.resolve()
+      })
+      expect(summarize(result.current.state)).toBe("idle")
+    })
+
+    it("mid-call: a late failure is never shown or reported", async () => {
+      vi.mocked(useReportShownFailure).mockClear()
+      const call = held()
+      const { result } = renderHook(() =>
+        useAsyncIntent(call.fn, { presentation: "interactive" })
+      )
+      act(() => {
+        result.current.start("a")
+      })
+      act(() => {
+        result.current.reset()
+      })
+      await act(async () => {
+        call.settle[0]?.fail(new Error("late"))
+        await Promise.resolve()
+      })
+      expect(summarize(result.current.state)).toBe("idle")
+      expect(
+        vi
+          .mocked(useReportShownFailure)
+          .mock.calls.some(([failure]) => failure !== null)
+      ).toBe(false)
+    })
+
+    it("mid-call, then a new start: the old result never lands over the new call, nor frees its guard", async () => {
+      const call = held()
+      const { result } = renderHook(() =>
+        useAsyncIntent(call.fn, { presentation: "interactive" })
+      )
+      act(() => {
+        result.current.start("a")
+      })
+      act(() => {
+        result.current.reset()
+      })
+      act(() => {
+        result.current.start("b")
+      })
+      await act(async () => {
+        call.settle[0]?.ok("old")
+        await Promise.resolve()
+      })
+      expect(summarize(result.current.state)).toBe("working")
+      // The guard still holds the new call: a second tap starts nothing.
+      act(() => {
+        result.current.start("c")
+      })
+      expect(call.settle).toHaveLength(2)
+      await act(async () => {
+        call.settle[1]?.ok("b")
+        await Promise.resolve()
+      })
+      expect(summarize(result.current.state)).toBe('succeeded:"b"')
+    })
+
+    it("after the call settled: only back to idle, and a later call is untouched", async () => {
+      const call = held()
+      const { result } = renderHook(() =>
+        useAsyncIntent(call.fn, { presentation: "interactive" })
+      )
+      act(() => {
+        result.current.start("a")
+      })
+      await act(async () => {
+        call.settle[0]?.ok("a")
+        await Promise.resolve()
+      })
+      act(() => {
+        result.current.reset()
+      })
+      expect(summarize(result.current.state)).toBe("idle")
+      expect(call.signals[0]?.aborted).toBe(false)
+      act(() => {
+        result.current.start("b")
+      })
+      await act(async () => {
+        call.settle[1]?.ok("b")
+        await Promise.resolve()
+      })
+      expect(summarize(result.current.state)).toBe('succeeded:"b"')
+    })
+  })
 })
