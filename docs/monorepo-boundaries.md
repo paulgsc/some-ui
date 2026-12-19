@@ -428,23 +428,24 @@ also has a way out.
 >   Settings › Permissions (`apps/www/src/components/settings/phone-permissions.tsx`,
 >   every Turn on and Open Android's settings) and Settings › This phone ›
 >   My car's Bluetooth (`apps/www/src/components/settings/car-bluetooth.tsx`,
->   Choose and Change while asking and listing, through `carWaiting` in
->   `apps/www/src/lib/car-link/choice-runtime.ts`); Settings › Home's sign
->   out (`apps/www/src/components/settings/device-sign-out.tsx`, Yes, sign out
+>   reading the choice, Choose and Change while asking and listing, and a
+>   device or Stop sensing my car while the choice is kept, through
+>   `carWaiting` in `apps/www/src/lib/car-link/choice-runtime.ts`);
+>   Settings › This phone › My wake alarm
+>   (`apps/www/src/components/settings/wake-alarm.tsx`, reading the switch and
+>   turning it, through `alarmWaiting` in `apps/www/src/lib/clock/alarm-phone.ts`);
+>   Settings › Home's sign out
+>   (`apps/www/src/components/settings/device-sign-out.tsx`, Yes, sign out
 >   with "Don't wait for home" while home is told, then a brief wait while
 >   the phone forgets its key); and the pairing form
 >   (`apps/www/src/components/settings/device-pair-form.tsx`, Pair with
 >   "Stop pairing", and Cancel, which lets go too, then a brief wait while a
 >   let go reads back what the phone kept), both through `homeLink()`'s
 >   `pair` and `unpair` signal (`apps/www/src/lib/home-link/runtime.ts`).
->   In those surfaces, a result that lands after a let go is never shown
->   as the intent's (`useAsyncIntent`), and a pairing let go ends in what
->   the phone holds: paired if it kept the pairing, otherwise "You stopped
->   pairing" with home's late session signed out. Not yet covered there:
->   the car's "Keeping your choice…", which chains up to three 10 s calls with
->   no way out (#3972's row 3). Its file renders `<WaitingNotice>`, so its
->   two disabled controls are no longer counted: that row is tracked here
->   and in #3972, not in the allowlist.
+>   In those two, a result that lands after a let go is never shown as the
+>   intent's (`useAsyncIntent`), and a pairing let go ends in what the phone
+>   holds: paired if it kept the pairing, otherwise "You stopped pairing"
+>   with home's late session signed out.
 > - _Falsified by_ a hunk to a named surface that disables a control on a
 >   wait whose state no longer reaches its `<WaitingNotice>` (said in a plain
 >   `Notice`, or not at all), that passes a `briefWait` for a wait that can
@@ -512,15 +513,17 @@ also has a way out.
 >   ordering (`apps/www/src/lib/home-link/__tests__/let-go.test.ts`); that a
 >   new runtime does the same is review's.
 >
-> True when declared: both surfaces render `<WaitingNotice>` and their tests
-> pass; 111 files (218 sites) are in the `Grandfathered:` group and one
+> True when declared: every surface named renders `<WaitingNotice>` and their tests
+> pass (the car's read and keep joined in #3972's row 3, with a way out of
+> the keep, and the wake alarm in row 4, which left the grandfathered group); 110 files (217 sites) are in the `Grandfathered:` group and one
 > (the pager's 2) is `Input:`, and the check passes. Amended with C2456:
 > sign out and pairing render it and their tests pass, IntentButton's file
 > left the group with them, and the check passes. Amended with C2458: each
 > `<IntentButton>` with no `wait` is one site where it is rendered; the 9
 > files whose count rose above `main`'s landed in the `Unsaid:` group (18
-> sites), 107 files (210 sites) are `Grandfathered:`, Settings › Home among
-> them at its 7, and the check passes.
+> sites), Settings › Home stays `Grandfathered:` at its 7, and with the wake
+> alarm gone from it, 106 files (209 sites) are `Grandfathered:`; the check
+> passes.
 
 ## One translation per fact: every module receives it
 

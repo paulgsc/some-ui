@@ -5,7 +5,14 @@
  * copied aside under `<key>:unreadable:` before anything is written over it,
  * and the items it could read stay. Where nothing can be read or copied
  * aside (no storage, or a full one), every write is refused and said so
- * (`false`): a store built on it decides whether that matters.
+ * (`false`, or `unwritable` from a `put`): a store built on it decides
+ * whether that matters.
+ *
+ * A `put` at the limit makes room by dropping the oldest, so it answers
+ * `at-limit` (`Put`) from the write that fills the list on. The aim is that
+ * each caller says so before the first one goes, or says why it never
+ * reaches the limit (paulgsc/some-ui#2122, SM3); session stops, path counts
+ * and shared marks don't yet. `limit` is at least 1.
  */
 import type { Kept } from "@some-ui/core-utils"
 import {
@@ -16,6 +23,15 @@ import {
   writeKept,
 } from "@some-ui/core-utils"
 
+/**
+ * What a `put` came to: `kept` with room for more; `at-limit`, kept, with the
+ * list at its limit, so the next new item replaces the oldest (and one new
+ * while it already was at its limit just did); `unwritable`, not kept (full or
+ * missing storage). Not `appendList`'s `full`, which refuses the item: the
+ * two words differ so neither answer reads as the other.
+ */
+type Put = "kept" | "at-limit" | "unwritable"
+
 export function boundedList<T>(
   key: string,
   limit: number,
@@ -24,14 +40,9 @@ export function boundedList<T>(
   read: () => Array<T>
   /**
    * Puts `item` first, replacing the one `same` matches, and rewrites the
-   * others with `others` in the same write. Says whether the device stored
-   * it (false: full or missing storage).
+   * others with `others` in the same write, dropping the oldest past `limit`.
    */
-  put: (
-    item: T,
-    same: (other: T) => boolean,
-    others?: (other: T) => T
-  ) => boolean
+  put: (item: T, same: (other: T) => boolean, others?: (other: T) => T) => Put
   remove: (same: (other: T) => boolean) => boolean
   /** Rewrites each item in place, keeping the order. Says whether it stored. */
   update: (change: (item: T) => T) => boolean
@@ -47,8 +58,16 @@ export function boundedList<T>(
     write(next(open().value))
   return {
     read: () => open().value,
-    put: (item, same, others = (other): T => other) =>
-      change((kept) => [item, ...kept.filter((x) => !same(x)).map(others)]),
+    put: (item, same, others = (other): T => other): Put => {
+      const next = [
+        item,
+        ...open()
+          .value.filter((x) => !same(x))
+          .map(others),
+      ]
+      if (!write(next)) return "unwritable"
+      return next.length >= limit ? "at-limit" : "kept"
+    },
     remove: (same) => change((kept) => kept.filter((x) => !same(x))),
     update: (each) => change((kept) => kept.map(each)),
   }

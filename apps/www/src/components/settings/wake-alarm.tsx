@@ -6,13 +6,14 @@
  * app closed, so the owner can tell that it does. The phone's alone, so only
  * the phone's settings render this (device build). It reads
  * `lib/clock/alarm-phone`'s snapshot and dispatches; the calls are the
- * runtime's.
+ * runtime's, and while one waits, `WaitingNotice` says so (WT1).
  */
 import type { JSX } from "react"
 import { useEffect, useSyncExternalStore } from "react"
-import { Button, Notice } from "@some-ui/shared"
+import { Button, Notice, WaitingNotice } from "@some-ui/shared"
 
 import {
+  alarmWaiting,
   readWakeAlarm,
   subscribeWakeAlarm,
   turnWakeAlarm,
@@ -29,6 +30,7 @@ export const WakeAlarm = (): JSX.Element => {
   return (
     <SettingsBlock title={W.title}>
       <p className="text-muted-foreground text-sm">{W.about}</p>
+      <WaitingNotice waiting={alarmWaiting(at)} />
       {at.at === "reading" ? null : at.at === "unread" ? (
         <p className="text-sm">{at.problem}</p>
       ) : (
