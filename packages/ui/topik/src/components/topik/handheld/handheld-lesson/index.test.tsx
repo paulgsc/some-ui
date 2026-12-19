@@ -277,7 +277,7 @@ describe("HandheldLesson", () => {
       lastDrama: holding(),
     })
     const card = await screen.findByRole("button", { name: /Read aloud/ })
-    expect(card.textContent).toContain("2 word sets")
+    expect(card.textContent).toContain("2 of 50 word sets on this phone")
     expect(card.textContent).toContain("TOPIK 3, the highest it reads")
     fireEvent.click(card)
     expect(
@@ -347,7 +347,7 @@ describe("HandheldLesson", () => {
 
     click("Stop reading aloud")
     const card = await screen.findByRole("button", { name: /Read aloud/ })
-    expect(card.textContent).toContain("1 word set")
+    expect(card.textContent).toContain("1 of 50 word sets on this phone")
     expect(screen.queryByRole("button", { name: /^2 words New/ })).toBeNull()
   })
 
@@ -570,7 +570,11 @@ describe("HandheldLesson", () => {
     renderLesson({
       speaker: voice(() => Promise.resolve({ kind: "heard" })),
       readAloudStore: store,
-      homeSets: { key: "pairing-1", list: () => Promise.resolve([here, gone]) },
+      homeSets: {
+        key: "pairing-1",
+        list: () => Promise.resolve([here, gone]),
+        away: false,
+      },
     })
     const kept = await screen.findByRole("region", { name: "Kept on home" })
     const [card, ...more] = within(kept).getAllByRole("button")
@@ -592,6 +596,76 @@ describe("HandheldLesson", () => {
     ).not.toBeNull()
   })
 
+  it("marks what is on this phone, says how near the 50 it is, and says over the list that it is away from home (KH5)", async () => {
+    const store = createReadAloudStore(memoryStorage())
+    store.saveSets([
+      {
+        deck: STARTER_SET,
+        addedAt: "2026-10-01T00:00:00.000Z",
+        openedAt: null,
+        archivedAt: null,
+      },
+      // An older build's archived set is on the phone, and counts to the 50.
+      {
+        deck: LEVEL_ONE_LENS_SET,
+        addedAt: "2026-09-15T00:00:00.000Z",
+        openedAt: "2026-09-15T00:00:00.000Z",
+        archivedAt: "2026-09-20T00:00:00.000Z",
+      },
+    ])
+    const gone = {
+      deck: LEVEL_ONE_SET,
+      addedAt: "2026-09-01T00:00:00.000Z",
+      openedAt: "2026-09-02T00:00:00.000Z",
+      archivedAt: null,
+    }
+    const { homeSetsWith } = renderLesson({
+      speaker: voice(() => Promise.resolve({ kind: "heard" })),
+      readAloudStore: store,
+      homeSets: {
+        key: "pairing-1",
+        list: () => Promise.resolve([gone]),
+        away: false,
+      },
+    })
+    const ready = await screen.findByRole("region", { name: "Ready for you" })
+    expect(ready.textContent).toContain("On this phone")
+    expect(
+      document.querySelector('[data-slot="read-aloud-card-level"]')?.textContent
+    ).toContain("2 of 50 word sets on this phone")
+    const kept = await screen.findByRole("region", { name: "Kept on home" })
+    expect(kept.textContent).not.toContain("On this phone")
+    expect(kept.textContent).not.toContain("New")
+    expect(screen.queryByText(/^Away from home\./)).toBeNull()
+
+    // Home doesn't answer now: what the list shows is what it already read.
+    homeSetsWith({
+      key: "pairing-1",
+      list: () => Promise.reject(new Error("no answer")),
+      away: true,
+    })
+    await screen.findByText(/^Away from home\./)
+    // Nothing moves for it (HS1): the sets home keeps stay where they were.
+    expect(
+      screen.getByRole("region", { name: "Kept on home" }).textContent
+    ).toContain(LEVEL_ONE_SET.title)
+    expect(
+      screen.getByRole("region", { name: "Ready for you" }).textContent
+    ).toContain("On this phone")
+
+    // Each opens from what this phone holds of home's answer.
+    const [card] = within(
+      screen.getByRole("region", { name: "Kept on home" })
+    ).getAllByRole("button")
+    if (card) fireEvent.click(card)
+    expect(
+      document.querySelector('[data-slot="read-aloud-level"]')
+    ).not.toBeNull()
+    expect(store.sets().some((set) => set.deck.id === LEVEL_ONE_SET.id)).toBe(
+      true
+    )
+  })
+
   it("lists a set that leaves while the lesson is open under its pairing alone (KH4)", async () => {
     const store = createReadAloudStore(memoryStorage())
     store.saveSets([
@@ -602,7 +676,11 @@ describe("HandheldLesson", () => {
       const { homeSetsWith } = renderLesson({
         speaker: voice(() => Promise.resolve({ kind: "heard" })),
         readAloudStore: store,
-        homeSets: { key: "pairing-1", list: () => Promise.resolve([]) },
+        homeSets: {
+          key: "pairing-1",
+          list: () => Promise.resolve([]),
+          away: false,
+        },
       })
       await pickFile(NEW_WORDS, () =>
         Promise.resolve(JSON.stringify({ schemaVersion: 1, ...LEVEL_ONE_SET }))
@@ -612,7 +690,11 @@ describe("HandheldLesson", () => {
         STARTER_SET.title
       )
 
-      homeSetsWith({ key: "pairing-2", list: () => Promise.resolve([]) })
+      homeSetsWith({
+        key: "pairing-2",
+        list: () => Promise.resolve([]),
+        away: false,
+      })
       await waitFor(() => {
         expect(
           screen.queryByRole("region", { name: "Kept on home" })
@@ -634,7 +716,7 @@ describe("HandheldLesson", () => {
       readAloudStore: store,
     })
     const card = await screen.findByRole("button", { name: /Read aloud/ })
-    expect(card.textContent).toContain("1 word set")
+    expect(card.textContent).toContain("2 of 50 word sets on this phone")
     expect(screen.queryByRole("region", { name: "Ready for you" })).toBeNull()
 
     await pickFile(NEW_WORDS, () =>
@@ -642,7 +724,7 @@ describe("HandheldLesson", () => {
     )
     expect(
       (await screen.findByRole("button", { name: /Read aloud/ })).textContent
-    ).toContain("2 word sets")
+    ).toContain("2 of 50 word sets on this phone")
     expect(store.sets().every((set) => set.archivedAt === null)).toBe(true)
   })
 
