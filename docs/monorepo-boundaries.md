@@ -459,9 +459,9 @@ also has a way out.
 >   exempt as a whole, so whether each of its disabled controls is the one
 >   it says is review's. What the check cannot see is in `waits.ts`'s header.
 >
-> True when declared: both surfaces render `<WaitingNotice>` and their tests
+> True when declared: every surface named renders `<WaitingNotice>` and their tests
 > pass (the car's read and keep joined in #3972's row 3, with a way out of
-> the keep, and the wake alarm in row 4, which left the grandfathered group); 111 files (218 sites) are in the `Grandfathered:` group and one
+> the keep, and the wake alarm in row 4, which left the grandfathered group); 110 files (217 sites) are in the `Grandfathered:` group and one
 > (the pager's 2) is `Input:`, and the check passes.
 
 ## One translation per fact: every module receives it

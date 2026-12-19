@@ -94,7 +94,15 @@ describe("choosing the car's Bluetooth", () => {
       { type: "listed", devices: [BUDS] },
     ])
     expect(stepChoice(picking, { type: "let-go" })).toBe(picking)
-    expect(stepChoice(picking, { type: "reread", chosen: null })).toBe(picking)
+    expect(stepChoice(picking, { type: "reread", chosen: null })).toEqual({
+      ...picking,
+      chosen: null,
+    })
+    const saving = run([
+      { type: "read", chosen: RADIO },
+      { type: "choose", device: null },
+    ])
+    expect(stepChoice(saving, { type: "reread", chosen: BUDS })).toBe(saving)
   })
 
   it("a late answer for a step already left changes nothing", () => {

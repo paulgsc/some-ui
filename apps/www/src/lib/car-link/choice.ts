@@ -52,7 +52,7 @@ export type ChoiceEvent =
    * choice as it was, while the phone may still keep the new one.
    */
   | { readonly type: "let-go" }
-  /** What is chosen, read again after a let-go keep ended. */
+  /** What is chosen, read again once a keep let go has ended. */
   | { readonly type: "reread"; readonly chosen: CarDevice | null }
 
 export const CHOICE_START: Choice = { at: "reading" }
@@ -104,7 +104,9 @@ export function stepChoice(c: Choice, e: ChoiceEvent): Choice {
       return c.at === "saving" ? shown(c.chosen, null) : c
     }
     case "reread": {
-      return c.at === "shown" ? shown(e.chosen, c.problem) : c
+      return c.at === "reading" || c.at === "saving"
+        ? c
+        : { ...c, chosen: e.chosen }
     }
     default: {
       return assertNever(e)

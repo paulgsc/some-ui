@@ -38,6 +38,8 @@ type Ports = {
   chooses: Array<Pending<ForeignOutcome<void>>> | null
   /** When set, each read of what is chosen waits here until the test answers it. */
   chosenReads: Array<Pending<ForeignOutcome<CarDevice | null>>> | null
+  /** Whether reading the car before keeping a choice works. */
+  rereadOk: boolean
 }
 
 const ports: Ports = vi.hoisted(() => ({
@@ -49,6 +51,7 @@ const ports: Ports = vi.hoisted(() => ({
   held: null,
   chooses: null,
   chosenReads: null,
+  rereadOk: true,
 }))
 
 function deferred<T>(
@@ -90,7 +93,7 @@ vi.mock("@/lib/car-link/index", () => ({
 }))
 
 vi.mock("@/lib/clock/sensed-car", () => ({
-  rereadCar: (): Promise<boolean> => Promise.resolve(true),
+  rereadCar: (): Promise<boolean> => Promise.resolve(ports.rereadOk),
   keepCarSoFar: (): boolean => true,
 }))
 
@@ -110,6 +113,7 @@ beforeEach(() => {
   ports.held = null
   ports.chooses = null
   ports.chosenReads = null
+  ports.rereadOk = true
   vi.resetModules()
 })
 
@@ -593,5 +597,63 @@ describe("WT1: what the screen says while a tap waits", () => {
     })
     await flush()
     expect(runtime.carChoice().at).toBe("asking")
+  })
+
+  it("a keep let go is read back even when a newer keep fails before it sends", async () => {
+    const runtime = await shownWith(RADIO)
+    ports.chooses = []
+    runtime.chooseCar(null)
+    await flush()
+    runtime.letGoOfKeeping()
+    ports.rereadOk = false
+    runtime.chooseCar(null)
+    await flush()
+    expect(runtime.carChoice()).toEqual({
+      at: "shown",
+      chosen: RADIO,
+      problem: W.failed,
+    })
+    ports.chosen = null
+    last(ports.chooses).resolve({ status: "succeeded", value: undefined })
+    await flush()
+    expect(runtime.carChoice()).toEqual({
+      at: "shown",
+      chosen: null,
+      problem: W.failed,
+    })
+  })
+
+  it("a keep let go is read back into a pick under way, so Not now shows it", async () => {
+    const runtime = await shownWith(RADIO)
+    ports.chooses = []
+    runtime.chooseCar(null)
+    await flush()
+    runtime.letGoOfKeeping()
+    runtime.pickCar()
+    await flush()
+    ports.chosen = null
+    last(ports.chooses).resolve({ status: "succeeded", value: undefined })
+    await flush()
+    expect(runtime.carChoice()).toEqual({ at: "asking", chosen: null })
+    runtime.cancelCarPick()
+    expect(runtime.carChoice()).toEqual({
+      at: "shown",
+      chosen: null,
+      problem: null,
+    })
+  })
+
+  it("let go before the choice is sent, sends none", async () => {
+    const runtime = await shownWith(RADIO)
+    ports.chooses = []
+    runtime.chooseCar(null)
+    runtime.letGoOfKeeping()
+    await flush()
+    expect(ports.chooses).toHaveLength(0)
+    expect(runtime.carChoice()).toEqual({
+      at: "shown",
+      chosen: RADIO,
+      problem: null,
+    })
   })
 })
