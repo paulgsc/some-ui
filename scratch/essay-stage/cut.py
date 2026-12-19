@@ -47,6 +47,14 @@ for ph in E.get("panelCuts", []):
     hits = [i for i in range(len(_tok)) if _tok[i : i + len(toks)] == toks]
     assert len(hits) == 1, f"a panel cut must match the take's words exactly once ({len(hits)} found)"
     DROP.update(range(_at[hits[0]], _at[hits[0] + len(toks) - 1] + 1))
+# Protected words (essay.json "protected": phrases), such as the turn-taking lines that keep an essay a
+# conversation (C2453): no panel cut may touch them.
+for ph in E.get("protected", []):
+    toks = [x for x in (_n(t) for t in ph.split()) if x]
+    hits = [i for i in range(len(_tok)) if _tok[i : i + len(toks)] == toks]
+    assert len(hits) == 1, f"a protected phrase must match the take's words exactly once ({len(hits)} found)"
+    span = set(range(_at[hits[0]], _at[hits[0] + len(toks) - 1] + 1))
+    assert not span & DROP, f"a panel cut touches a protected line: {ph}"
 
 
 def pieces_of(words, prev_end, next_start, drop=()):
