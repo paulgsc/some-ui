@@ -86,13 +86,15 @@ export function progressLine(at: ProgressAt, event: ProgressEvent): string {
     }
     case "working": {
       return parts(
-        `${name}:`,
-        `still working, ${clockTime(at.stepMs)} on this step, ${elapsed}`,
+        name === "" ? "" : `${name}:`,
+        at.step === null
+          ? `still working, ${elapsed}`
+          : `still working, ${clockTime(at.stepMs)} on this step, ${elapsed}`,
         left && `· ${left}`
       )
     }
     case "waiting": {
-      return parts(`${name}:`, `waiting, ${event.why}`)
+      return parts(name === "" ? "" : `${name}:`, `waiting, ${event.why}`)
     }
     case "finished": {
       return parts(`done in ${clockTime(at.elapsedMs)}`)
@@ -143,7 +145,7 @@ export const systemClock: ProgressClock = {
 export const HEARTBEAT_MS = 15_000
 
 /**
- * Says each step as it begins and, while it lasts, a line at least every
+ * Says each step as it begins and, from the start, a line at least every
  * `heartbeatMs`: never a spinner, one line at a time, so a log stays
  * readable. `finish` says the total and stops the clock; `stop` stops it
  * without a line, for work that ended in a refusal.
@@ -170,6 +172,8 @@ export function startProgress(
     cancel()
     if (!done) cancel = clock.after(heartbeatMs, () => say({ kind: "working" }))
   }
+  // Armed from the start, so the work is never silent before its first step.
+  cancel = clock.after(heartbeatMs, () => say({ kind: "working" }))
   return {
     step: (next): void => {
       step = next

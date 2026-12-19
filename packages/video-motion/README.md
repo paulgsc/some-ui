@@ -28,9 +28,11 @@ pnpm --filter @some-ui/video-motion motion video <video folder> [--series <folde
 - While `prove`, `video`, `promo` and `walkthrough` work, they say where they are on stderr
   (#2793): each step as it begins (`video.mp4 run 2 of 2`, `walking suspender-ledger`), the
   time so far, a rough time left once an earlier run gives one (said as an estimate), and a
-  line at least every 15 s on a long step. Nothing of it reaches stdout or a file, so what
-  a command makes stays the same bytes. The lines come from `startProgress` in
-  `@some-ui/core-utils`, shared by any command that runs long.
+  line at least every 15 s from the moment it starts. Nothing of it reaches stdout or a
+  file, so what a command makes stays the same bytes. The lines come from `startProgress`
+  in `@some-ui/core-utils`, shared by any command that runs long. A time left exists only
+  for a later run of the same command (`prove`, or `--prove`), since nothing keeps a
+  run's time between commands yet; a wait's reason and `--quiet` are #2793's next slices.
 
 - `--brand` names home's brand folder (`/brand` in the render service): the series' music bed
   and sound kit are copied into the video's folder from it first (`placeBrandFiles` in

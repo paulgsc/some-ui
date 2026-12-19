@@ -172,9 +172,14 @@ const say = (line: string): void => {
 /**
  * Where a long command is, as it goes (#2793): to stderr, so what it makes
  * and what it prints on stdout stay the same. Begun by `main` for the
- * commands that render, finished however they end.
+ * commands that render, finished however they end; silent for the rest.
  */
-let progress: Progress = startProgress("motion", systemClock, () => undefined)
+let progress: Progress = {
+  step: () => undefined,
+  waiting: () => undefined,
+  finish: () => undefined,
+  stop: () => undefined,
+}
 
 /** `sameBytes` with this command's ports. */
 const sameBytes = (
@@ -621,6 +626,7 @@ async function walkthrough(file: string): Promise<void> {
     values.speaker === undefined ? values.takes : join(out, "takes")
   let takes = new Map<string, StillTake>()
   if (values.speaker !== undefined) {
+    progress.step({ name: `saying ${String(lines.length)} lines` })
     const said = await sayLines({
       root: join(out, "takes"),
       ports: nodePorts(join(out, "takes")),
@@ -638,13 +644,14 @@ async function walkthrough(file: string): Promise<void> {
     takes = new Map(await takesIn(here(values.takes), lines))
   }
   const voiced = voicedWalkthrough(words, walked.data, friction, takes)
-  const cut =
-    saidInto === undefined
-      ? voiced.cut
-      : boundedByLaid(
-          voiced.cut,
-          await layTakes(out, here(saidInto), voiced.laid)
-        )
+  let cut = voiced.cut
+  if (saidInto !== undefined) {
+    progress.step({ name: "laying the takes" })
+    cut = boundedByLaid(
+      voiced.cut,
+      await layTakes(out, here(saidInto), voiced.laid)
+    )
+  }
   await writeFile(
     join(out, "cut-list.json"),
     `${JSON.stringify(cut, null, 1)}\n`

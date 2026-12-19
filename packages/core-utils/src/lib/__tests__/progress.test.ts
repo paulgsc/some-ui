@@ -83,6 +83,8 @@ describe("startProgress", () => {
     const progress = startProgress("motion prove", clock, (line) =>
       said.push({ at: clock.now(), line })
     )
+    // Reading and walking before the first step is work too.
+    advance(40_000)
     progress.step({ name: "run", of: { index: 1, total: 2 } })
     advance(332_000)
     progress.step({
@@ -92,9 +94,13 @@ describe("startProgress", () => {
     })
     advance(340_000)
     progress.finish()
-    const gaps = said.slice(1).map((s, i) => s.at - (said[i]?.at ?? 0))
+    // Measured from the start, so a quiet stretch before the first step fails too.
+    const gaps = said.map(
+      (s, i) => s.at - (i === 0 ? 0 : (said[i - 1]?.at ?? 0))
+    )
     expect(Math.max(...gaps)).toBeLessThanOrEqual(HEARTBEAT_MS)
-    expect(said.at(-1)?.line).toBe("[motion prove] done in 11:12")
+    expect(said[0]?.line).toBe("[motion prove] still working, 0:15 so far")
+    expect(said.at(-1)?.line).toBe("[motion prove] done in 11:52")
     expect(said.some((s) => s.line.includes("an estimate"))).toBe(true)
   })
 
