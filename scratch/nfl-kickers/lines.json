@@ -42,5 +42,17 @@
       "text": "Through week seven, seventy misses, the most in six seasons. But they kicked from further. Given the distances, that's five fewer misses than expected."
     }
   ],
-  "closing": "Kickers got better faster than almost anything on the field. The part that got worse is how much a miss costs the kicker, not how often it happens."
+  "closing": "Kickers got better faster than almost anything on the field. The part that got worse is how much a miss costs the kicker, not how often it happens.",
+  "call_order": [
+    "01-accuracy-curve.png",
+    "03-fifty-plus-attempts.png",
+    "02-fg-by-distance.png",
+    "04-xp-rule-change.png",
+    "09-replaced-kickers.png",
+    "10-misses-through-week-7.png",
+    "08-specialist-ages.png",
+    "07-lost-game-kick-distances.png",
+    "05-dashboard-ranking.png",
+    "06-distance-from-automatic.png"
+  ]
 }
