@@ -122,6 +122,7 @@ function phone(
     ask: home.ask,
     own: () => new Set(own.map((r) => r.id)),
     today: () => today.day,
+    inFront: () => true,
   })
   return {
     own,

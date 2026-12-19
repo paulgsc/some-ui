@@ -4,6 +4,7 @@
  */
 import { inMemoryStorage } from "@some-ui/core-utils"
 import { describe, expect, it } from "vitest"
+import { z } from "zod"
 
 import type { Copy, Held, HomeCopy } from "@/lib/home-link/home-copy"
 import {
@@ -77,6 +78,8 @@ describe("withPage", () => {
 })
 
 describe("homeCopy", () => {
+  /** Whether the app is in front, as the copy asks it. */
+  const front = { now: true }
   /** A home answering each page from `pages`, held until `release`. */
   function slowHome(pages: ReadonlyArray<ReadonlyArray<Held>>): {
     ask: (page: number) => Promise<Asked>
@@ -118,13 +121,10 @@ describe("homeCopy", () => {
       pages: (through) => (through === null ? [0, 1] : [1]),
       ask: home.ask,
       through: (page) => page,
-      parse: (body) =>
-        typeof body === "object" &&
-        body !== null &&
-        "records" in body &&
-        Array.isArray(body.records)
-          ? body.records.filter(isHeld)
-          : null,
+      answer: z
+        .object({ records: z.array(z.unknown()) })
+        .transform((b): ReadonlyArray<Held> => b.records.filter(isHeld)),
+      inFront: () => front.now,
       readThrough: (v) => (typeof v === "number" ? v : null),
     })
 
@@ -141,6 +141,23 @@ describe("homeCopy", () => {
     await done
     expect(home.asked).toEqual([0, 1, 1])
     expect(copy.held().map((r) => r.id)).toEqual(["a", "b"])
+  })
+
+  it("asks nothing with the app in the background, and stops a read before its next ask once the app goes there", async () => {
+    const home = slowHome([[rec("a")], [rec("b")]])
+    const copy = copyOver(home)
+    front.now = false
+    await copy.refresh()
+    expect(home.asked).toEqual([])
+    front.now = true
+    const read = copy.refresh()
+    await Promise.resolve()
+    front.now = false
+    home.release()
+    await read
+    expect(home.asked).toEqual([0])
+    expect(copy.held().map((r) => r.id)).toEqual(["a"])
+    front.now = true
   })
 
   it("keeps what it read for the next start", async () => {

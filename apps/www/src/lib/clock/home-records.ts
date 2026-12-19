@@ -46,7 +46,8 @@
  *   phones on one home", in each order of A's record and exchange and B's
  *   exchange, A's share crossing to B, and a reset phone.
  */
-import { isRecord, localStorageOrNull } from "@some-ui/core-utils"
+import { localStorageOrNull } from "@some-ui/core-utils"
+import { z } from "zod"
 
 import type { ClockRecord } from "@/lib/clock/record"
 import { isClockRecord } from "@/lib/clock/record"
@@ -98,15 +99,17 @@ const takenAcross = (record: Held): boolean =>
     record.body.via !== "dial"
   )
 
-/** Home's answer as what it holds, each kept as home gave it; null when it isn't one. */
-const parse = (body: unknown): ReadonlyArray<Held> | null =>
-  isRecord(body) && Array.isArray(body.records)
-    ? body.records.filter(isHeld)
-    : null
+/** Home's answer as what it holds, each kept as home gave it. */
+const ANSWER = z
+  .object({ records: z.array(z.unknown()) })
+  .transform((body): ReadonlyArray<Held> => body.records.filter(isHeld))
 
 /** Clock's copy over `ports`: what the app uses, and what a test hands in. */
 export function clockCopy(
-  ports: Pick<CopySpec<Page, Day>, "key" | "ask" | "own" | "storage"> & {
+  ports: Pick<
+    CopySpec<Page, Day>,
+    "key" | "ask" | "own" | "storage" | "inFront"
+  > & {
     readonly today: () => Day
   }
 ): HomeCopy {
@@ -114,7 +117,7 @@ export function clockCopy(
     ...ports,
     pages: (through) => pagesOf(through, ports.today()),
     through: ([, until], was) => Math.max(was ?? until, until),
-    parse,
+    answer: ANSWER,
     takes: takenAcross,
     order: (r) => (typeof r.day === "number" ? r.day : 0),
     maxBytes: HOME_COPY_MAX_BYTES,
@@ -137,6 +140,8 @@ const home = clockCopy({
   ask: ([from, until]) => askClockRecords(from, until),
   own: () => new Set(clockRecords().map((r) => r.id)),
   today: () => dayOf(minuteOf(new Date())),
+  inFront: () =>
+    typeof document === "undefined" || document.visibilityState === "visible",
 })
 
 let seen: ReadonlyArray<Held> | null = null

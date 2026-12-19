@@ -7921,6 +7921,50 @@
         }
       ],
       "checks": []
+    },
+    {
+      "id": "home-state",
+      "name": "The phone reads home's copy of what it sent",
+      "why": "Home is the store of every record the phone sends (HOME-STATE, some-ui#4050): each kind is declared once with how its copy comes back (apps/www/src/lib/home-link/kinds.ts), and a kind kept as a copy is read by one runtime, so what one phone told home shows on the other (TP1, some-ui#4048).",
+      "serves": [],
+      "witnesses": [],
+      "segments": [
+        {
+          "id": "kinds",
+          "name": "The table of every kind sent home, its read back and what stays with its phone, held to home's routes by check:home-kinds. Ours.",
+          "owner": "ours",
+          "on": "phone",
+          "paths": [
+            "some-ui:apps/www/src/lib/home-link/kinds.ts",
+            "some-ui:packages/eslint/src/home-kinds.ts"
+          ]
+        },
+        {
+          "id": "copy",
+          "name": "A kind's copy of home's: what this phone lacks, a page at a time from where the last read left off, one read at a time and only in front, within its bytes. Ours.",
+          "owner": "ours",
+          "on": "phone",
+          "paths": [
+            "some-ui:apps/www/src/lib/home-link/home-copy.ts",
+            "some-ui:apps/www/src/lib/clock/home-records.ts"
+          ]
+        },
+        {
+          "id": "read",
+          "name": "Each kind's ask of home (a GET), through the link's pace and readHome, the one policy for a read of home. Ours.",
+          "owner": "ours",
+          "on": "phone",
+          "paths": ["some-ui:apps/www/src/lib/home-link/home-read.ts"]
+        }
+      ],
+      "signals": [
+        {
+          "says": "A read home doesn't answer leaves the last copy, and the next screen open or return to the front reads again; nothing is said, since the copy is home's and the screen still shows the phone's own.",
+          "status": "live",
+          "ref": "some-ui:apps/www/src/lib/home-link/home-copy.ts"
+        }
+      ],
+      "checks": []
     }
   ],
   "crosscutting": [

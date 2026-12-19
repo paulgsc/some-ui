@@ -18,8 +18,23 @@
  * as a reader exists. A kind read back by no reader yet says which story of
  * #4050 reads it (`later`); its list is the family's debt.
  *
+ * The contract every kind keeps (C2532):
+ *
+ * - **A log is never deleted from.** A record of a log is kept for good on
+ *   home and on the phone, so the copies merge as a grow-only set by id. A
+ *   kind whose records can be deleted, let go or moved on home (My data's
+ *   delete, Let go, Takes' stations) is a doc: home's answer is its state,
+ *   and a record home no longer holds is gone from the view, never brought
+ *   back from another phone's copy or outbox. The check fails a log with a
+ *   `DELETE` route.
+ * - **An outbox never lets go of what it hasn't sent.** The phone's own
+ *   store of a kind is its outbox: at a cap it refuses a new record and
+ *   says so (as Clock's does, C1752), and never evicts one home doesn't
+ *   hold yet. A cache beside it (home's copy, a digest, a window of reads)
+ *   may let go of what home holds.
+ *
  * Pure data: the check reads it with Node's type stripping, so it imports
- * types alone.
+ * nothing.
  */
 
 /** A route as home's route table names it: a method and a path. */
@@ -46,7 +61,7 @@ type HomeRead =
     }
 
 export type HomeKind = {
-  /** A log is a grow-only set by id; a doc is home's version with what waits laid over it. */
+  /** A log is a grow-only set by id, never deleted from; a doc is home's version with what waits laid over it. */
   readonly shape: "log" | "doc"
   readonly writes: ReadonlyArray<HomeRoute>
   readonly read: HomeRead

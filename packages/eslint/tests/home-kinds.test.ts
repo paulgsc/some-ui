@@ -11,10 +11,12 @@ const SERVED = [
   "PUT /clock/records/:id",
   "POST /auth/sign-out",
   "PUT /routine/reflections/:id",
+  "DELETE /clock/records/:id",
 ]
 
 const CLOCK: KindRow = {
   id: "clock",
+  shape: "log",
   writes: ["PUT /clock/records/:id"],
   read: {
     route: "GET /clock/records",
@@ -23,10 +25,14 @@ const CLOCK: KindRow = {
 }
 const REFLECTIONS: KindRow = {
   id: "reflections",
+  shape: "log",
   writes: ["PUT /routine/reflections/:id"],
   read: { route: null, at: null },
 }
-const NOT = { "POST /auth/sign-out": "Signing out." }
+const NOT = {
+  "POST /auth/sign-out": "Signing out.",
+  "DELETE /clock/records/:id": "Not a phone's.",
+}
 
 const drift = (
   over: Partial<Parameters<typeof findHomeKindDrift>[0]> = {}
@@ -83,6 +89,21 @@ describe("findHomeKindDrift", () => {
     ])
   })
 
+  it("fails a log that deletes, and passes a doc that does (C2532)", () => {
+    const deletes = (shape: "log" | "doc"): KindRow => ({
+      ...CLOCK,
+      shape,
+      writes: [...CLOCK.writes, "DELETE /clock/records/:id"],
+    })
+    const notKinds = { "POST /auth/sign-out": "Signing out." }
+    expect(drift({ kinds: [deletes("log"), REFLECTIONS], notKinds })).toEqual([
+      "clock is a log, which is never deleted from, but deletes by DELETE /clock/records/:id: make it a doc, whose state is home's answer (C2532).",
+    ])
+    expect(drift({ kinds: [deletes("doc"), REFLECTIONS], notKinds })).toEqual(
+      []
+    )
+  })
+
   it("fails a write named by a GET, and a NOT_KINDS entry without why", () => {
     const reads: KindRow = {
       ...CLOCK,
@@ -91,8 +112,10 @@ describe("findHomeKindDrift", () => {
     expect(drift({ kinds: [reads, REFLECTIONS] })).toContain(
       "clock writes by GET /clock/records, which is not a write."
     )
-    expect(drift({ notKinds: { "POST /auth/sign-out": " " } })).toEqual([
-      "NOT_KINDS names POST /auth/sign-out without why.",
-    ])
+    expect(
+      drift({
+        notKinds: { ...NOT, "POST /auth/sign-out": " " },
+      })
+    ).toEqual(["NOT_KINDS names POST /auth/sign-out without why."])
   })
 })

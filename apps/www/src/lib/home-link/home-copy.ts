@@ -14,24 +14,32 @@
  * - **Records this build can't read are kept as home gave them**, so a
  *   later build reads them without asking home again. The view is the
  *   kind's to read (`./kinds`' reader).
- * - **One read at a time.** Asked while a read runs, the copy reads once
- *   more after it, however many asked: every screen that shows the kind can
- *   ask as it opens.
- * - **A page at a time.** `pages` says what to ask from where the last read
- *   left off; an answer home doesn't give (not paired, away, busy, a
- *   refusal) or one `parse` can't read ends the read there, and the next
- *   one starts where it ended.
+ * - **One read at a time, and only in front.** Asked while a read runs,
+ *   the copy reads once more after it, however many asked: every screen
+ *   that shows the kind can ask as it opens, and a pull, the app coming
+ *   back and a screen opening at once are one read. Each ask goes through
+ *   the link's pace (`./pace`, HERD1). With the app in the background a
+ *   read doesn't start, and one under way stops before its next ask.
+ * - **A page at a time, read as every screen read of home is.** `pages`
+ *   says what to ask from where the last read left off; each answer is
+ *   read by `readHome` (`./home-read`), the one policy for a read of home,
+ *   so this copy classifies no answer itself. Anything but a page `answer`
+ *   reads (not paired, away, busy, older, unreadable) ends the read there,
+ *   and the next one starts where it ended.
+ * - **Any storage the page has.** In the capture build that is the page's
+ *   in-memory storage (`lib/demo/viewer-storage`), and nothing is kept.
  */
 import type { KeyedStorage, Salvaged } from "@some-ui/core-utils"
 import {
   createListeners,
   isRecord,
-  jsonOf,
   onJson,
   openKept,
   writeKept,
 } from "@some-ui/core-utils"
+import type { z } from "zod"
 
+import { readHome } from "./home-read"
 import type { Asked } from "./while-busy"
 
 /** A record as the copy keeps it: an id, whatever else home gave. */
@@ -58,8 +66,10 @@ export type CopySpec<P, C> = {
   readonly ask: (page: P) => Promise<Asked>
   /** Where a read of `page` leaves off. */
   readonly through: (page: P, was: C | null) => C
-  /** Home's answer as records, or null when it isn't one. */
-  readonly parse: (body: unknown) => ReadonlyArray<Held> | null
+  /** Home's answer to a page, read as records. */
+  readonly answer: z.ZodType<ReadonlyArray<Held>>
+  /** Whether the app is in front: a read starts and goes on only then. */
+  readonly inFront: () => boolean
   /** Whether another phone's copy takes `record` (the kind's `stays`). */
   readonly takes: (record: Held) => boolean
   /** The ids of the records this phone holds itself. */
@@ -146,12 +156,20 @@ export function homeCopy<P, C>(spec: CopySpec<P, C>): HomeCopy {
   }
   const readPages = async (): Promise<void> => {
     for (const page of spec.pages(current().through)) {
-      const asked = await spec.ask(page)
-      if (asked.kind !== "answered" || asked.answer.status !== 200) return
-      const records = spec.parse(jsonOf(asked.answer.body))
-      if (records === null) return
+      if (!spec.inFront()) return
+      const got = await readHome(
+        () => spec.ask(page),
+        spec.answer,
+        spec.inFront
+      )
+      if (got.kind !== "read") return
       const was = current()
-      const next = withPage(was, records, spec.through(page, was.through), spec)
+      const next = withPage(
+        was,
+        got.value,
+        spec.through(page, was.through),
+        spec
+      )
       if (next === was) continue
       // Kept in memory even when the page's storage won't take it: the
       // copy is home's, and the next start reads it again.
@@ -165,6 +183,7 @@ export function homeCopy<P, C>(spec: CopySpec<P, C>): HomeCopy {
   // runs, the copy reads once more after it.
   let asked = 0
   const refresh = (): Promise<void> => {
+    if (!spec.inFront()) return running ?? Promise.resolve()
     asked += 1
     if (running !== null) return running
     const run = async (): Promise<void> => {

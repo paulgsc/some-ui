@@ -24,6 +24,7 @@ const root = repoRoot()
 
 const asRow = (id: string, kind: HomeKind): KindRow => ({
   id,
+  shape: kind.shape,
   writes: kind.writes,
   read:
     kind.read.by === "later"
