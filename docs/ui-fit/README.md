@@ -494,8 +494,14 @@ layout instead of said with `Notice`.
 >   warning, progress). Or a hunk that rewords a `Content:` line so it no
 >   longer says what content the line is. Or a hunk that narrows
 >   `staysPutSites` in `packages/eslint/src/stays-put.ts`, `phoneSources` in
->   `packages/eslint/src/phone-sources.ts`, or `jsxAttributeText` (which
->   reads each element's `role`) in `packages/eslint/src/syntax.ts`.
+>   `packages/eslint/src/phone-sources.ts` (other than by a justified
+>   `DESKTOP_ONLY` entry, below), or `jsxAttributeText` (which reads each
+>   element's `role`) in `packages/eslint/src/syntax.ts`. A `DESKTOP_ONLY`
+>   entry is justified when its reason names the wide-window split that keeps
+>   the file off a phone (Leetype's `useIsMobile`, topik's `chooseSurface`,
+>   a `web` or `lan` door) and the file's caller, as it stands after the
+>   diff, renders it only past that split; an entry whose reason names no
+>   such split, or whose file a phone window reaches, falsifies this.
 > - _Scope:_ `scripts/notices.allowlist` and the files it names;
 >   `packages/eslint/src/stays-put.ts`, `phone-sources.ts` and `syntax.ts`.
 > - _Why not enforced:_ that each line is listed at its count is enforced
@@ -550,7 +556,8 @@ link or a button instead is a count of that shape in the source.
 >   another that does. Or a hunk to `packages/eslint/src/card-links.ts` that
 >   narrows what `cardLinkSites` counts or `CARD_LINKS_CHECK` scopes, or
 >   widens `REASON`; to `packages/eslint/src/phone-sources.ts` that narrows
->   `phoneSources`; to `packages/eslint/src/site-count.ts` or
+>   `phoneSources`, other than by a `DESKTOP_ONLY` entry justified as HS3's
+>   falsifier (2j) defines it; to `packages/eslint/src/site-count.ts` or
 >   `packages/eslint/src/syntax.ts` that loosens the count's comparison
 >   (`findCountViolations`, `findGrandfatherGrowth`) or what `stringText`,
 >   `unwrap` and `jsxAttributeText` read; to `scripts/check-card-links.ts` that runs another check
