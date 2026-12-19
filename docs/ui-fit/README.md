@@ -550,13 +550,16 @@ link or a button instead is a count of that shape in the source.
 >   narrows what `cardLinkSites` counts or `CARD_LINKS_CHECK` scopes, or
 >   widens `REASON`; to `packages/eslint/src/phone-sources.ts` that narrows
 >   `phoneSources`; to `packages/eslint/src/site-count.ts` or
->   `packages/eslint/src/syntax.ts` that loosens the count's comparison or
->   what `stringText` and `unwrap` read; or one that takes
->   `check:card-links` out of the root `package.json`'s `lint` or out of
->   `.github/workflows/pr.yml`.
+>   `packages/eslint/src/syntax.ts` that loosens the count's comparison
+>   (`findCountViolations`, `findGrandfatherGrowth`) or what `stringText` and
+>   `unwrap` read; to `scripts/check-card-links.ts` that runs another check
+>   or drops its arguments; or one that takes `check:card-links` out of the
+>   root `package.json`'s `lint`, or out of `.github/workflows/pr.yml`'s
+>   guards, conditions that step, or drops its `--base`.
 > - _Scope:_ `scripts/card-links.allowlist` and the files it names;
->   `packages/eslint/src/card-links.ts`, `phone-sources.ts`, `site-count.ts`
->   and `syntax.ts`; the root `package.json` and `.github/workflows/pr.yml`.
+>   `scripts/check-card-links.ts`; `packages/eslint/src/card-links.ts`,
+>   `phone-sources.ts`, `site-count.ts` and `syntax.ts`; the root
+>   `package.json` and `.github/workflows/pr.yml`.
 > - _Why not enforced:_ that each site is listed at its count is enforced
 >   (`pnpm check:card-links`, in root `pnpm lint` and pr.yml). Whether an
 >   element opens something or acts in place is a reading of its handler no
