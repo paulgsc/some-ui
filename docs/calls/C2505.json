@@ -1,0 +1,25 @@
+{
+  "id": "C2505",
+  "made": "2026-12-19",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/topik/src/lib/topik/adapter/home-sets/index.ts",
+    "some-ui:packages/ui/topik/src/components/topik/handheld/handheld-lesson/index.tsx",
+    "some-ui:apps/www/src/lib/home-link/routine.ts",
+    "some-ui:apps/www/src/lib/home-link/korean-record.ts"
+  ],
+  "chose": "KO-HOME's plan of 2026-10-26 (#2098, #2100) for KH3's move half and what KH4 reads, read again under C2415 and C2416. (1) KH3's move half no longer lets the phone's records go once home confirms them: home holds the durable copy and the phone keeps its working copy, which offline practice reads and which C2416 already keeps; the outbox mark, showing what waits to go home, stays to be built. (2) So on the LAN, KH4 reads back only home's word sets (GET /korean/set) and lists those no longer on this phone under \"Kept on home\"; opening one brings it back as a set picked from storage comes in, making room the same way. Paces, tally rows, lens entries, the practice record, the unfinished set and the last answers are not read back. (3) A set leaving the phone is never removed from home, since the phone's records read through it; KH4's precondition to send removals of keyed entries narrows to whatever later reads a kind back.",
+  "options": [
+    "Home holds the durable copy and the phone its working copy; KH4 reads back home's sets alone (chosen)",
+    "Read every kind from home on the LAN and let the phone's records go once home holds them, as the October plan wrote it"
+  ],
+  "gray": "The owner's October words ('the phone keeps only the offline set and an outbox') and December's ('the value is in the data I generate', and C2416 keeping each record on the phone) pull two ways, and no check or later ruling says whether the record leaves the phone once home holds it.",
+  "undo": "Record a call that moves this one; build KH3's let-go as #2103 first wrote it, and read each kind back from home in KH4, sending removals of keyed entries first.",
+  "refs": [
+    "#2100",
+    "#2103",
+    "#2104",
+    "#2098",
+    "#3983"
+  ]
+}

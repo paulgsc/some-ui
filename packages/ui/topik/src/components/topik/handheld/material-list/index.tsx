@@ -38,6 +38,7 @@ import {
   readAloudLevelFor,
   setGenreKo,
 } from "@topik/lib/topik/read-aloud/content"
+import { SET_WORDS } from "@topik/lib/topik/read-aloud/set-words"
 import {
   BookOpenText,
   FolderOpen,
@@ -92,6 +93,16 @@ type MaterialListProps = {
    */
   readySets?: Array<ReadyCard>
   onOpenSet?: (id: string) => void
+  /**
+   * The word sets home's Korean record holds that are not on this phone,
+   * newest first: "Kept on home" (KH4). Offered with read-aloud only, and
+   * absent where the host reaches no home.
+   */
+  keptOnHome?: Array<ReadyCard>
+  /** Brings a set back from home onto the phone, and opens it. */
+  onOpenFromHome?: (id: string) => void
+  /** What came of the last set brought back from home. */
+  homeNote?: StorageNote | null
   /** A word set file's text, picked from storage; absent, not offered. */
   onSetText?: (text: string) => void
   /** Shown under the word set picker; absent, nothing. */
@@ -120,7 +131,7 @@ type MaterialListProps = {
 }
 
 /** An added word set, as its card shows it. */
-type ReadyCard = Pick<ReadAloudDeck, "from" | "practice" | "context"> & {
+export type ReadyCard = Pick<ReadAloudDeck, "from" | "practice" | "context"> & {
   id: string
   title: string
   words: number
@@ -613,6 +624,9 @@ export const MaterialList = ({
   addedSets = 0,
   readySets = [],
   onOpenSet,
+  keptOnHome = [],
+  onOpenFromHome,
+  homeNote = null,
   onSetText,
   setFileHint,
   setNote,
@@ -630,6 +644,9 @@ export const MaterialList = ({
   const held = levelsHeld([
     ...(onOpenRoutine ? fromRoutine.map((item) => item.level) : []),
     ...(onReadAloud && onOpenSet ? readySets.map((card) => card.level) : []),
+    ...(onReadAloud && onOpenFromHome
+      ? keptOnHome.map((card) => card.level)
+      : []),
     ...dramaCards.map((card) => card.level),
   ])
   // A level picked, then gone from the list (a new home's answer), shows all.
@@ -641,6 +658,7 @@ export const MaterialList = ({
     showing === null || at === showing
   const routineShown = fromRoutine.filter((item) => atLevel(item.level))
   const readyShown = readySets.filter((card) => atLevel(card.level))
+  const homeShown = keptOnHome.filter((card) => atLevel(card.level))
   const dramasShown = dramaCards.filter((card) => atLevel(card.level))
   const readyOffers = useMemo(
     () =>
@@ -707,6 +725,28 @@ export const MaterialList = ({
               <ReadyCardButton key={card.id} card={card} onOpen={onOpenSet} />
             ))}
           </ul>
+        </section>
+      )}
+
+      {onReadAloud && onOpenFromHome && homeShown.length > 0 && (
+        <section
+          aria-label={SET_WORDS.keptOnHome}
+          className="flex flex-col gap-2"
+        >
+          <Heading>{SET_WORDS.keptOnHome}</Heading>
+          <p className="text-muted-foreground px-1 text-sm">
+            {SET_WORDS.keptOnHomeDetail}
+          </p>
+          <ul className="flex flex-col gap-2">
+            {homeShown.map((card) => (
+              <ReadyCardButton
+                key={card.id}
+                card={card}
+                onOpen={onOpenFromHome}
+              />
+            ))}
+          </ul>
+          {homeNote !== null && <NoteNotice note={homeNote} slot="home-note" />}
         </section>
       )}
 
