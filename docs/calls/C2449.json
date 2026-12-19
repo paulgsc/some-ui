@@ -1,0 +1,21 @@
+{
+  "id": "C2449",
+  "made": "2026-12-19",
+  "by": "claude",
+  "paths": [
+    "some-ui:scratch/nfl-kickers/analyze.py"
+  ],
+  "chose": "A game counts as lost to a missed kick when the loser of a decided regular-season game missed (or had blocked) at least one kick whose points (FG 3, XP 1) are at least the final margin. Two other lenses are reported beside it: the loser's missed points in total are at least the margin, and the loser's misses together swung at least 50 win-probability points (swing = -wpa / p_make).",
+  "options": [
+    "single kick worth at least the margin",
+    "total missed points at least the margin",
+    "win-probability swing of the loser's misses at least 0.5",
+    "expected wins lost: sum of every miss's WP swing"
+  ],
+  "gray": "Any attribution of a loss to one play is counterfactual; the rule decides a headline number in the video.",
+  "undo": "Change q4 in scratch/nfl-kickers/analyze.py and the chart 07 subtitle.",
+  "refs": [
+    "#3729",
+    "#4026"
+  ]
+}

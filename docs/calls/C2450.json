@@ -1,0 +1,20 @@
+{
+  "id": "C2450",
+  "made": "2026-12-19",
+  "by": "claude",
+  "paths": [
+    "some-ui:scratch/nfl-kickers/analyze.py"
+  ],
+  "chose": "A measure's season-to-season noise is the SD of its first differences over sqrt(2), over 2001-2025; improvement is (2023-25 mean - 2001-03 mean) in those units, signed so better is positive. XP% starts at 2015-17 because the 2015 rule change is a step, not a skill change; FG% is also shown at a fixed pooled distance mix.",
+  "options": [
+    "SD of first differences / sqrt(2)",
+    "SD of residuals from a linear trend",
+    "plain SD of season values (counts the trend as noise)"
+  ],
+  "gray": "The dashboard ranking, the owner's sharpest point, depends on the noise definition.",
+  "undo": "Change noise_sd in scratch/nfl-kickers/analyze.py.",
+  "refs": [
+    "#3729",
+    "#4026"
+  ]
+}

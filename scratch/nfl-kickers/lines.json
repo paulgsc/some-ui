@@ -1,0 +1,46 @@
+{
+  "voice": "the data analyst",
+  "lines": [
+    {
+      "still": "01-accuracy-curve.png",
+      "text": "In 1999 a field goal went in 78% of the time. Now it's about 85%, and that's with kicks four and a half yards longer. Hold the distances fixed and the miss rate has halved."
+    },
+    {
+      "still": "02-fg-by-distance.png",
+      "text": "Short kicks were already near certain. The gain came from 40 yards and out. From 50, kickers went from a coin flip to about seven in ten."
+    },
+    {
+      "still": "03-fifty-plus-attempts.png",
+      "text": "So coaches send them out from further. Under two and a half tries from 50 a team in 2001, more than eight now."
+    },
+    {
+      "still": "04-xp-rule-change.png",
+      "text": "In 2015 the league moved the extra point back. It went from about twelve misses a season to about sixty-eight. That step is the rule, not the kickers."
+    },
+    {
+      "still": "05-dashboard-ranking.png",
+      "text": "Measure each stat against its own year-to-year noise, and kicking is second only to turnovers in how much it improved."
+    },
+    {
+      "still": "06-distance-from-automatic.png",
+      "text": "It still fails more than the things we call mistakes. One field goal in seven misses. One pass in forty-five is intercepted."
+    },
+    {
+      "still": "07-lost-game-kick-distances.png",
+      "text": "About one game in eleven, the loser missed a kick worth the margin. That share hasn't moved in twenty-seven years. The misses that cost games are long ones: median, 47 yards."
+    },
+    {
+      "still": "08-specialist-ages.png",
+      "text": "Kickers aren't unusually old right now: twenty-nine and a half, mid-range. Age doesn't predict misses. The old ones are the snappers."
+    },
+    {
+      "still": "09-replaced-kickers.png",
+      "text": "What did move is patience. A kicker teams moved on from used to be fifteen makes per hundred below expected. Now it's eight and a half. Lately they replace kickers hitting league average."
+    },
+    {
+      "still": "10-misses-through-week-7.png",
+      "text": "Through week seven, seventy misses, the most in six seasons. But they kicked from further. Given the distances, that's five fewer misses than expected."
+    }
+  ],
+  "closing": "Kickers got better faster than almost anything on the field. The part that got worse is how much a miss costs the kicker, not how often it happens."
+}

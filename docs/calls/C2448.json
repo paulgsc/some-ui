@@ -1,0 +1,21 @@
+{
+  "id": "C2448",
+  "made": "2026-12-19",
+  "by": "claude",
+  "paths": [
+    "some-ui:scratch/nfl-kickers",
+    "some-ui:scratch/nfl-kickers/fetch.py"
+  ],
+  "chose": "Reach for the NFL kickers analysis: rung 1, use as is. nflverse-data's public GitHub release files (nflfastR play-by-play 1999-2026, rosters, players, schedules) are read by three Python scripts in scratch/nfl-kickers; no pipeline, no data in git. Pre-1999 figures come from cited published sources or are marked unverifiable.",
+  "options": [
+    "use nflverse release files as is (rung 1)",
+    "scrape Pro-Football-Reference (its terms forbid it)",
+    "build an ingest pipeline on home (rung 2/3, no evidence of a pain point)"
+  ],
+  "gray": "The repo holds nothing NFL; the analysis is a one-off for a video essay, so whether it earns a workspace or stays a scratch folder is a judgment the owner would notice.",
+  "undo": "Delete scratch/nfl-kickers; nothing else depends on it.",
+  "refs": [
+    "#3729",
+    "#4026"
+  ]
+}

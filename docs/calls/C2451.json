@@ -1,0 +1,20 @@
+{
+  "id": "C2451",
+  "made": "2026-12-19",
+  "by": "claude",
+  "paths": [
+    "some-ui:scratch/nfl-kickers/analyze.py"
+  ],
+  "chose": "Each team-season's main kicker is the player with the most FG+XP attempts, its main punter the most punts, and its long snapper the LS on its roster for the most weeks (rosters list LS from 2005); age is taken on Sept 1 of the season from nflverse birth dates.",
+  "options": [
+    "most attempts / most roster weeks",
+    "every player who kicked at all",
+    "week-1 starter"
+  ],
+  "gray": "The aging-cohort verdict depends on whose age counts.",
+  "undo": "Change q3 in scratch/nfl-kickers/analyze.py.",
+  "refs": [
+    "#3729",
+    "#4026"
+  ]
+}
