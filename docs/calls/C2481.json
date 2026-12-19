@@ -1,0 +1,15 @@
+{
+  "id": "C2481",
+  "made": "2026-12-19",
+  "by": "claude",
+  "paths": ["apps/www/src/components/jobs/scout.tsx"],
+  "chose": "A scout's posted day is kept exactly as I gave it, a day after today included: the form neither clamps it to today nor refuses it. Home's half (paulgsc/server#1548) keeps the day as sent and checks only that it is a real calendar day, so nothing is refused on the way; a page dated tomorrow in another time zone is real; and changing the day silently would misstate what the page showed. Made under the owner's \"go with recommendations\", on the coordinator's ruling.",
+  "options": [
+    "clamp a day after today to today",
+    "refuse a day after today, with a Notice",
+    "keep the day as given"
+  ],
+  "gray": "A day after today is most likely a typo, but it can be a real page in a time zone ahead of the owner's; no check or earlier decision says whether the form should second-guess it, and either choice shows on the form.",
+  "undo": "In scout.tsx's posted-date onChange, compare the value with pacificDay(new Date()) and clamp it, or keep it out of the draft and show a Notice.",
+  "refs": ["#2058", "#4039"]
+}
