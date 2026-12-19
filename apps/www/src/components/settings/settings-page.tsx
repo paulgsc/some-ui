@@ -3,12 +3,13 @@ import type { JSX, ReactNode } from "react"
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
+  CardLink,
+  CardLinkBody,
   CardTitle,
 } from "@some-ui/shared"
 import { Link } from "@tanstack/react-router"
-import { ChevronLeft, ChevronRight } from "lucide-react"
+import { ChevronLeft } from "lucide-react"
 
 import type { Concern, ConcernId } from "@/lib/front-desk"
 import { concern, deskBar, FRONT_DESK_WORDS, pageOf } from "@/lib/front-desk"
@@ -27,23 +28,14 @@ export const PageHeading = ({
 )
 
 export const ConcernCard = ({ item }: { item: Concern }): JSX.Element => (
-  <Link
-    to={pageOf(item.id)}
-    className="hover:bg-accent focus-visible:ring-ring block rounded-xl focus-visible:ring-2 focus-visible:outline-none"
-  >
-    <Card>
-      <CardHeader className="flex-row items-center gap-3">
-        <div className="min-w-0 flex-1 space-y-1">
-          <CardTitle>{item.title}</CardTitle>
-          <CardDescription>{item.lead}</CardDescription>
-        </div>
-        <ChevronRight
-          className="text-muted-foreground size-5 shrink-0"
-          aria-hidden
-        />
-      </CardHeader>
-    </Card>
-  </Link>
+  <CardLink asChild className="px-4 py-3">
+    <Link to={pageOf(item.id)}>
+      <CardLinkBody>
+        <span className="font-semibold">{item.title}</span>
+        <span className="text-muted-foreground text-sm">{item.lead}</span>
+      </CardLinkBody>
+    </Link>
+  </CardLink>
 )
 
 /** A concern's page, with a link back to the desk's cards where it has them (`deskBar`). */

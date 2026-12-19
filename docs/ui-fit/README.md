@@ -543,17 +543,20 @@ link or a button instead is a count of that shape in the source.
 >   `Not a card link:` line that the file it names, as it stands after the
 >   diff, contradicts: the element opens a page, a sheet or a screen. Or a
 >   hunk that rewords a `Not a card link:` line so it no longer says what the
->   element does in place. Or a hunk that narrows `cardLinkSites` in
->   `packages/eslint/src/card-links.ts` or `phoneSources` in
->   `packages/eslint/src/phone-sources.ts`.
+>   element does in place. Or a hunk to a file listed under a
+>   `Not a card link:` line that makes a counted element open a page, a sheet
+>   or a screen, its count unchanged. Or a hunk to
+>   `packages/eslint/src/card-links.ts` that narrows `cardLinkSites` or widens
+>   `REASON`, or to `packages/eslint/src/phone-sources.ts` that narrows
+>   `phoneSources`.
 > - _Scope:_ `scripts/card-links.allowlist` and the files it names;
 >   `packages/eslint/src/card-links.ts` and `phone-sources.ts`.
 > - _Why not enforced:_ that each site is listed at its count is enforced
 >   (`pnpm check:card-links`, in root `pnpm lint` and pr.yml). Whether an
 >   element opens something or acts in place is a reading of its handler no
 >   AST can make; nor can a card look with no outline (a shadow or a tint
->   alone) or classes reached through a variable be counted, which stay
->   review's.
+>   alone), one drawn by a child of the link (a `Link` around a `<Card>`), or
+>   classes reached through a variable be counted, which stay review's.
 
 ### 3. CI
 

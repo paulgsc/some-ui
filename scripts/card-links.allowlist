@@ -15,19 +15,20 @@
 # This file is where CL1 is reviewed. The check counts; it does not judge.
 
 # Grandfathered: these were card-styled before CL1 landed, and each opens
-# something (a page, a sheet, an entry, a step) or may. Debt, not a judgment
-# that each is fine: a count here may only fall (lower it in the same
-# change), and an entry leaves when its file draws the card with CardLink.
+# something: a page, a sheet, an entry, or the next screen of a flow. Debt,
+# not a judgment that each is fine: a count here may only fall (lower it in
+# the same change), and an entry leaves when its file draws the card with
+# CardLink.
+1 apps/www/src/components/clock/now-switch-sheet.tsx
 1 apps/www/src/components/site-launcher/index.tsx
 1 packages/ui/aph/src/components/aph-history/index.tsx
 1 packages/ui/leetype/src/components/exercise-picker/desktop.tsx
 1 packages/ui/rust-rounds/src/components/rust-week/flow.tsx
 1 packages/ui/topik/src/components/topik/change-material/topik-book-card/index.tsx
 
-# Not a card link: each picks or unfolds one of several in place (a task to
-# switch to, a scene item, what a note is about, a message, a quiz answer);
-# the choice stays on the screen, and nothing opens.
-1 apps/www/src/components/clock/now-switch-sheet.tsx
+# Not a card link: each picks or unfolds one of several where it is (a
+# scene item, what a note is about, a message, a quiz answer), and opens no
+# page, sheet or screen.
 1 apps/www/src/components/composer/scene-editor/scene-selector-tab.tsx
 1 packages/ui/soundbites/src/components/studio/watch.tsx
 1 packages/ui/topik/src/components/topik/chat-panel/index.tsx

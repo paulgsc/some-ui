@@ -37,6 +37,7 @@ describe("cardLinkSites", () => {
             <button aria-pressed={a} className="rounded-xl border">pick</button>
             <button role="radio" aria-checked={a} className="rounded-xl border">pick</button>
             <button role="tab" className="rounded-xl border">tab</button>
+            <button role={"option"} className="rounded-xl border">option</button>
             <button aria-expanded={a} className="rounded-xl border">more</button>
             <button className="rounded-full border">chip</button>
             <button className="rounded-xl border-primary/40">tinted</button>

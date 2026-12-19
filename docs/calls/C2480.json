@@ -3,7 +3,7 @@
   "made": "2026-12-19",
   "by": "claude",
   "paths": ["apps/www/src/components/mobile-shell/index.tsx"],
-  "chose": "The phone's More sheet keeps its rows as a menu (a row per wing, its name and lead, a press tint) and drops the chevron at each row's end, the last chevron on a phone surface that opens something. A sheet titled More is already the cue that each row goes somewhere; C642 retired the arrow glyph from everything that opens on the phone.",
+  "chose": "The phone's More sheet keeps its rows as a menu (a row per wing, its name and lead, a press tint) and drops the chevron at each row's end. A sheet titled More is already the cue that each row goes somewhere, and C642 retired the arrow glyph from card links; a menu row with the arrow the cards lost would be the one place it stayed.",
   "options": [
     "drop the chevron, keep the rows as a menu",
     "make each row a CardLink, a stack of cards in the sheet",
