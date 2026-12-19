@@ -73,7 +73,7 @@ export const SiteLauncher = (): JSX.Element | null => {
                   >
                     <CardLink
                       asChild
-                      className="h-full flex-col items-stretch gap-2"
+                      className="hover:bg-muted h-full flex-col items-stretch gap-2"
                     >
                       <Link to={d.to} onClick={() => setOpen(false)}>
                         {/* Read in DOM order: name, blurb, then the passkey
