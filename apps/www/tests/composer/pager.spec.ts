@@ -182,6 +182,7 @@ for (const viewport of VIEWPORTS) {
 
       // Toward the start on the first page: there is no card there.
       await swipeCatalogue(page, 200)
+      await page.waitForTimeout(300)
       expect((await readPager(page))?.page).toBe(1)
 
       // A finger moving left brings in the next card, as Next does.
