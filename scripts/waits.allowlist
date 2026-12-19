@@ -1,0 +1,137 @@
+# WT1 (docs/monorepo-boundaries.md, "A tap that waits says so"). Every phone
+# surface that disables a control and renders no <WaitingNotice>, with exactly
+# how many `disabled` attributes it writes. `pnpm check:waits` fails on any
+# file missing here, and on any count that no longer matches, in either
+# direction.
+#
+# One entry per line: `<sites> <path>`. A blank line ends a group, and each
+# group's `#` lines must include one starting `Input:` (the control waits on
+# what the person enters or chooses, never on a call) or `Grandfathered:`. A
+# new entry, or a raised count, goes in its own group under `Input:`; it never
+# joins or raises the grandfathered group. The way out for a control that goes
+# gray while a tap waits is <WaitingNotice waiting={…}> (@some-ui/shared) in
+# the same file, with a Waiting from @some-ui/intent-kit; a file that renders
+# one has no sites.
+#
+# This file is where WT1 is reviewed. The check counts; it does not judge.
+
+# Grandfathered: these disabled controls before WT1 landed, unread for it.
+# Debt, not a judgment that each waits: some are input (an empty field), some
+# are the worklist in #3972. A count here may only fall (lower it in the same
+# change), and an entry leaves when its file says its wait with WaitingNotice,
+# or moves to an `Input:` group once read as input.
+1 apps/www/src/components/asks/index.tsx
+2 apps/www/src/components/audio/audio-indicator.tsx
+1 apps/www/src/components/call-videos.tsx
+1 apps/www/src/components/chips.tsx
+1 apps/www/src/components/clock/correct-sheet.tsx
+2 apps/www/src/components/clock/facts.tsx
+2 apps/www/src/components/clock/modes-editor.tsx
+1 apps/www/src/components/clock/now-start-sheet.tsx
+2 apps/www/src/components/clock/now-switch-sheet.tsx
+1 apps/www/src/components/clock/now-tiles.tsx
+1 apps/www/src/components/clock/week.tsx
+2 apps/www/src/components/composer/scene-editor/edit-scene-dialog.tsx
+1 apps/www/src/components/composer/scene-editor/scene-selector-tab.tsx
+5 apps/www/src/components/composer/session-composer.tsx
+5 apps/www/src/components/cooking/index.tsx
+1 apps/www/src/components/device-home-glyph.tsx
+2 apps/www/src/components/episode-files.tsx
+1 apps/www/src/components/jobs/applications.tsx
+1 apps/www/src/components/jobs/brief.tsx
+1 apps/www/src/components/jobs/interview/week.tsx
+5 apps/www/src/components/jobs/pick.tsx
+1 apps/www/src/components/jobs/scout.tsx
+1 apps/www/src/components/jobs/today.tsx
+2 apps/www/src/components/pagination-controls.tsx
+1 apps/www/src/components/reflection/reflect-panel.tsx
+6 apps/www/src/components/settings/account-phones.tsx
+2 apps/www/src/components/settings/account-section.tsx
+2 apps/www/src/components/settings/device-kept-on-home.tsx
+2 apps/www/src/components/settings/device-my-data-calls.tsx
+2 apps/www/src/components/settings/device-my-data-delete.tsx
+1 apps/www/src/components/settings/device-my-data.tsx
+1 apps/www/src/components/settings/device-pair-form.tsx
+7 apps/www/src/components/settings/device-section.tsx
+1 apps/www/src/components/settings/device-voice-field.tsx
+2 apps/www/src/components/settings/study-nudge-section.tsx
+1 apps/www/src/components/settings/study-settings.tsx
+1 apps/www/src/components/settings/wake-alarm.tsx
+1 apps/www/src/components/studio/episode-feedback.tsx
+3 apps/www/src/components/studio/preview-pick.tsx
+1 apps/www/src/components/studio/run-again.tsx
+1 apps/www/src/components/studio/send-issue.tsx
+1 apps/www/src/components/studio/spoken.tsx
+1 apps/www/src/components/studio/take-conveyor.tsx
+1 apps/www/src/components/studio/template-preview.tsx
+2 apps/www/src/components/studio/video-notes.tsx
+1 apps/www/src/lib/intent/render/intent-button/index.tsx
+1 apps/www/src/routes/_dashboard/_apk/soundbites.tsx
+1 apps/www/src/routes/_dashboard/profile.tsx
+4 apps/www/src/routes/_dashboard/sessions/index.tsx
+1 packages/ui/aph/src/components/aph-history/index.tsx
+3 packages/ui/aph/src/components/aph-log/index.tsx
+2 packages/ui/aph/src/components/entry-sheet/index.tsx
+1 packages/ui/auth/src/components/auth-field/index.tsx
+2 packages/ui/auth/src/components/auth-flow/index.tsx
+1 packages/ui/auth/src/components/checkbox-field/index.tsx
+1 packages/ui/auth/src/components/code-input/index.tsx
+1 packages/ui/auth/src/components/oauth-buttons/index.tsx
+1 packages/ui/auth/src/components/passkey-button/index.tsx
+2 packages/ui/auth/src/components/passkey-enrollment/index.tsx
+1 packages/ui/auth/src/components/password-field/index.tsx
+2 packages/ui/auth/src/components/request-password-reset-form/index.tsx
+2 packages/ui/auth/src/components/reset-password-form/index.tsx
+6 packages/ui/auth/src/components/sign-in-form/index.tsx
+5 packages/ui/auth/src/components/sign-up-form/index.tsx
+1 packages/ui/auth/src/components/submit-button/index.tsx
+3 packages/ui/auth/src/components/verify-code-form/index.tsx
+2 packages/ui/leetype/src/components/incident/incident-session/index.tsx
+2 packages/ui/leetype/src/components/incident/record-screen/index.tsx
+2 packages/ui/leetype/src/components/incident/round-screen/index.tsx
+1 packages/ui/leetype/src/components/typing-game/exercise-card/index.tsx
+1 packages/ui/leetype/src/components/typing-game/typing-session/index.tsx
+1 packages/ui/rust-rounds/src/components/rust-rounds/index.tsx
+1 packages/ui/rust-rounds/src/components/rust-week/flow.tsx
+3 packages/ui/rust-rounds/src/components/rust-week/index.tsx
+2 packages/ui/rust-rounds/src/components/work-tracker/index.tsx
+5 packages/ui/shared/src/components/patterns/bundle/index.tsx
+1 packages/ui/shared/src/components/patterns/take/take-button.tsx
+4 packages/ui/shared/src/components/patterns/take/take-row.tsx
+2 packages/ui/shared/src/components/patterns/teleprompter/index.tsx
+1 packages/ui/shared/src/components/ui/bottom-tab-bar/index.tsx
+2 packages/ui/shared/src/components/ui/decision-pick/index.tsx
+1 packages/ui/shared/src/components/ui/notice/index.tsx
+3 packages/ui/shared/src/components/ui/shelf/index.tsx
+1 packages/ui/soundbites/src/components/file-pick/index.tsx
+1 packages/ui/soundbites/src/components/hear-again/index.tsx
+1 packages/ui/soundbites/src/components/idea-bundle/index.tsx
+1 packages/ui/soundbites/src/components/idea-shelf/index.tsx
+4 packages/ui/soundbites/src/components/idea/index.tsx
+6 packages/ui/soundbites/src/components/ideas-on-home/index.tsx
+1 packages/ui/soundbites/src/components/studio/done.tsx
+2 packages/ui/soundbites/src/components/studio/finish.tsx
+3 packages/ui/soundbites/src/components/studio/record.tsx
+1 packages/ui/soundbites/src/components/studio/start.tsx
+7 packages/ui/soundbites/src/components/studio/watch.tsx
+3 packages/ui/soundbites/src/components/take-library/index.tsx
+1 packages/ui/soundbites/src/components/take-library/parts.tsx
+3 packages/ui/soundbites/src/components/take-reconcile/index.tsx
+2 packages/ui/topik/src/components/topik/change-material/bookshelf-grid/index.tsx
+2 packages/ui/topik/src/components/topik/change-material/change-material-dialog/index.tsx
+1 packages/ui/topik/src/components/topik/change-material/omni-search-input/index.tsx
+3 packages/ui/topik/src/components/topik/chat-panel/index.tsx
+1 packages/ui/topik/src/components/topik/handheld/ask-scene/index.tsx
+1 packages/ui/topik/src/components/topik/handheld/drama-lesson/index.tsx
+1 packages/ui/topik/src/components/topik/handheld/generate-lesson/index.tsx
+2 packages/ui/topik/src/components/topik/handheld/ladder-dock/index.tsx
+1 packages/ui/topik/src/components/topik/handheld/scene-voice/index.tsx
+1 packages/ui/topik/src/components/topik/handheld/shop/index.tsx
+2 packages/ui/topik/src/components/topik/quiz-states/quiz-active/index.tsx
+3 packages/ui/topik/src/components/topik/read-aloud/lens-card/index.tsx
+2 packages/ui/topik/src/components/topik/read-aloud/rep-card/index.tsx
+2 packages/ui/wireframes/src/components/live-edit-overlay/index.tsx
+
+# Input: the pager's back and forward, gray on the first and last page: where
+# the person is in a list already held, never a call.
+2 packages/ui/shared/src/components/ui/page-controls/index.tsx

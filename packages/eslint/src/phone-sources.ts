@@ -1,5 +1,6 @@
 // The phone's sources, for the checks that hold a rule only where the phone
-// shows it (GES5 in `./gestures.ts`, HS2 in `./stays-put.ts`): `apps/www/src`
+// shows it (GES5 in `./gestures.ts`, HS2 in `./stays-put.ts`, WT1 in
+// `./waits.ts`): `apps/www/src`
 // and every workspace under `packages/`, except a workspace whose
 // `someUi.audience` is `web` or `lan` (neither is in the Android app's build),
 // www's `lan` gate and `web` door, this kit, tests, and the desktop-only files
