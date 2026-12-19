@@ -1,0 +1,15 @@
+{
+  "id": "C2480",
+  "made": "2026-12-19",
+  "by": "claude",
+  "paths": ["apps/www/src/components/mobile-shell/index.tsx"],
+  "chose": "The phone's More sheet keeps its rows as a menu (a row per wing, its name and lead, a press tint) and drops the chevron at each row's end. A sheet titled More is already the cue that each row goes somewhere, and C642 retired the arrow glyph from card links; a menu row with the arrow the cards lost would be the one place it stayed.",
+  "options": [
+    "drop the chevron, keep the rows as a menu",
+    "make each row a CardLink, a stack of cards in the sheet",
+    "keep the chevron, since a menu row is not a card"
+  ],
+  "gray": "The sheet's rows are a menu, not cards, so neither C642 (no glyph on a card link) nor C647 (linked rows become card links) settles them; #3234 left the chevron as its one remainder without saying which way.",
+  "undo": "Restore the ChevronRight import and the <ChevronRight aria-hidden className=\"text-muted-foreground size-5 shrink-0\" /> after each More row's words in mobile-shell/index.tsx.",
+  "refs": ["#3234"]
+}

@@ -56,6 +56,12 @@ export type LessonItem = {
   opened: boolean
   /** A scene's sets, read-aloud first; none for a drama, which plays. */
   sessions: ReadonlyArray<LessonSession>
+  /**
+   * Every set of the scene is on this phone as a word set (KH5, C2506), so
+   * it counts toward the phone's 50. Absent for a drama, and for a scene
+   * with a set not added here yet.
+   */
+  onPhone?: true
 }
 
 /** How many the list shows before a search. */
@@ -142,6 +148,7 @@ export function lessonItemOf(
   }
   const { level, genre, name } = partsOf(file.title)
   const decks = file.decks.map((raw) => parseReadAloudDeck(raw))
+  const sessions = sessionsOf(decks, added)
   const context = decks
     .flatMap((parsed) =>
       parsed.ok && parsed.deck.context ? [parsed.deck.context] : []
@@ -155,7 +162,11 @@ export function lessonItemOf(
     genre: genre ?? context?.genre,
     premise: context?.premise,
     opened,
-    sessions: sessionsOf(decks, added),
+    sessions,
+    ...(sessions.length > 0 &&
+    sessions.every((session) => added.some((set) => set.deck.id === session.id))
+      ? { onPhone: true as const }
+      : {}),
   }
 }
 

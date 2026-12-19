@@ -3,6 +3,7 @@ import type { AddedSet } from "@topik/lib/topik/read-aloud/added-sets"
 import {
   addSet,
   ALL_SETS_ID,
+  countedUnderCap,
   inUseAgain,
   intakeSet,
   openSet,
@@ -533,5 +534,24 @@ describe("the cache: first in, first out at the limit (C2415)", () => {
       }),
       expect.objectContaining({ id: "cafe", setAside: false, homeHasIt: true }),
     ])
+  })
+})
+
+describe("countedUnderCap (KH5)", () => {
+  const one = (id: string, archivedAt: string | null): AddedSet => ({
+    deck: { ...CAFE, id },
+    addedAt: "a",
+    openedAt: null,
+    archivedAt,
+  })
+
+  it("counts every set but the archived ones that may leave", () => {
+    const added = [one("a", null), one("b", "x"), one("c", "x")]
+    const { setAside, rest } = countedUnderCap(
+      added,
+      (set) => set.deck.id !== "c"
+    )
+    expect(setAside.map((set) => set.deck.id)).toEqual(["b"])
+    expect(rest.map((set) => set.deck.id)).toEqual(["a", "c"])
   })
 })

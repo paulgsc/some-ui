@@ -32,6 +32,7 @@ export const CAR_LINK_WORDS = {
   late: "The phone didn’t answer. Try again.",
   asking: waitWords({ id: "nearby", on: "ask" }),
   listing: "Looking for the Bluetooth devices this phone is paired with…",
+  reading: "Looking at which Bluetooth is your car’s…",
   saving: "Keeping your choice…",
   cantAsk: "This version of the app can’t choose your car’s Bluetooth.",
   unasked:

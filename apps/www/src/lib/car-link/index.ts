@@ -50,7 +50,7 @@ export type CarRead = {
 }
 
 /** Every call answers from the phone's own state: none waits on a person. */
-const READ_DEADLINE_MS = 10_000
+export const READ_DEADLINE_MS = 10_000
 
 function classify(error: unknown): ForeignVerdict {
   if (error instanceof ForeignDeadlineError)
