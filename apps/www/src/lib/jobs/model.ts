@@ -309,9 +309,9 @@ type JobsHome = {
    */
   unvouched: ReadonlyArray<string>
   /**
-   * The events a later read took in from home, by id (TP1, #4048): another
-   * phone's, or home's own from mail. Held, so never sent back, but none is
-   * one this phone sent (`heldSent`).
+   * The events a read took in from home, by id (TP1, #4048): another
+   * phone's, home's own from mail, or this record's before it began again.
+   * Held, so never sent back, but none is one this record sent (`heldSent`).
    */
   received: ReadonlyArray<string>
   /** File names home holds another phone's file under (TP1): the next is named past them (`./files`). */
@@ -922,9 +922,7 @@ export function step(state: JobsState, action: JobsAction): JobsState {
           ...state.home,
           recordRead,
           unvouched,
-          received: action.whole
-            ? state.home.received
-            : [...state.home.received, ...lacking.map((e) => e.id)],
+          received: [...state.home.received, ...lacking.map((e) => e.id)],
           held: [
             ...state.home.held,
             ...lacking.flatMap((e) => (held.has(e.id) ? [] : [e.id])),

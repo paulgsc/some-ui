@@ -21,8 +21,8 @@
  *   later exchange reads the whole copy too, and lays what the log lacks
  *   after it (TP1, #4048): another phone on the same home records there as
  *   well. A share a later read brings is that phone's, counted by place in
- *   its own log, so it vouches for nothing here, and none of what a later
- *   read brings counts as sent by this phone (`home.received`).
+ *   its own log, so it vouches for nothing here, and none of what any
+ *   read brings counts as sent by this record (`home.received`).
  * - Family: the log at that exchange (empty; events recorded since the
  *   record began; a record set aside as unreadable and begun again; a
  *   record kept before JR1) × whether home's copy holds anything it lacks
@@ -36,8 +36,9 @@
  *   home's last share on that first read may be the other phone's, its
  *   places counted in its own log: what it covers of home's copy may be
  *   more or less than it carried. What this record holds itself comes
- *   after home's copy, so it is always owed; only events already on home,
- *   which their own phone files, can be passed over or restated. A whole read passes over an
+ *   after home's copy, so it is always owed; only events already on home
+ *   can be passed over or restated, and one passed over reaches the
+ *   mailbox once a phone whose shares don't vouch for it files again. A whole read passes over an
  *   event this build can't read (a kind it doesn't know, or a value a newer
  *   phone recorded), and every later read is whole too (TP1), so a build
  *   that reads it takes it in at its next exchange; a field of a known
@@ -67,8 +68,10 @@
  *    them to the mailbox for the morning run. A file names its voice notes
  *    by id and carries no audio; each note goes home by the voice lane
  *    (LA13), and the run reads what home heard in it (paulgsc/server#596).
- *    A `200` records the file shared and arrived; a `409` or `422` is a
- *    refusal, kept by name and the file never filed again;
+ *    A `200` records the file shared and arrived; a `422` is a refusal,
+ *    kept by name and the file never filed again; a `409` is a name home
+ *    holds another file under, another phone's (TP1), noted as taken, and
+ *    the next exchange files under the day's next name;
  * 2¾. whether home should tell this phone of each kind of notice, the
  *    morning run in and a reply that waits on me (`PUT` or `DELETE
  *    /jobs/notice`, `./notice`'s `noticeFiling`): at most, for each kind,

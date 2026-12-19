@@ -231,6 +231,26 @@ describe("exchangeJobs", () => {
     expect(ids).not.toContain("x-1")
   })
 
+  it("says once that home holds events this build can't read, not every exchange", async () => {
+    const failures: Array<ForeignFailure> = []
+    const stop = addFailureSink((failure) => failures.push(failure))
+    const k = keeping(withLog)
+    const odd = { id: "odd-1", at: "2026-12-13T10:00:00Z", type: "odd" }
+    await exchangeJobs(k, home(holding([odd])).send)
+    await exchangeJobs(k, home(holding([odd])).send)
+    const odder = { ...odd, id: "odd-2" }
+    await exchangeJobs(k, home(holding([odd, odder])).send)
+    stop()
+    expect(
+      failures
+        .map((f) => f.error.summary)
+        .filter((m) => m.includes("couldn't be read on this phone"))
+    ).toEqual([
+      "1 of home's events couldn't be read on this phone.",
+      "2 of home's events couldn't be read on this phone.",
+    ])
+  })
+
   it("passes over an event of a known kind this build can't read, and goes on (TP1)", async () => {
     // Another phone's newer build may record a value this one doesn't know:
     // its exchange goes on, and a build that reads it takes it in then.
@@ -711,6 +731,8 @@ describe("TP1: two phones on one home (#4048)", () => {
     ])
     expect(b.current.home.unvouched).toContain("a-share")
     expect(deliveredThrough(b.current, "decisions")).toBe(0)
+    // What B sent, home holds: its own two, never A's.
+    expect(heldSent(b.current)).toBe(2)
     // A's own share still vouches on A.
     expect(deliveredThrough(a.current, "decisions")).toBe(1)
   })
