@@ -18,9 +18,10 @@
  *   rejection, and LA8 allows no retry, so every way a read ends resolves:
  *   a refusal, home's silence or a fault on this phone is said in `last`,
  *   and the answer is the last one read under the same pairing. Only a look
- *   this phone's own link turned away for another send asks again, up to
- *   its list's `askAgain` times a second apart (the Korean sets, opened
- *   beside the routine's look; the routine's files: none).
+ *   this phone's own link turned away for another send asks again, through
+ *   `./while-busy`'s `askWhileBusy`, where its list asks while busy (the
+ *   Korean sets, opened beside the routine's look; not the routine's
+ *   files), and only while the pairing holds and the app is in front.
  * - **Nothing outlives its pairing.** An answer that lands once the pairing
  *   is gone is dropped; an unpairing or a new pairing clears what was held.
  *   Home's files are held in memory only.
@@ -40,41 +41,60 @@ import { ForeignCallError } from "@/lib/intent/foreign"
 
 import type { HomeLink } from "./contract"
 import { homeLink } from "./index"
+import type { Refusal, Run } from "./model"
 import type { ReadEvent, ReadState, Under } from "./routine-model"
 import { heldFor, INITIAL_READ, mayRead, stepRead } from "./routine-model"
 import { blockedOf, unanswered } from "./settle"
+import type { NotAnswered } from "./while-busy"
+import { askWhileBusy } from "./while-busy"
+
+/** One run of the link that ended other than turned away for another send. */
+type Ran =
+  | { readonly kind: "answered"; readonly outcome: Run<HomeAnswer> }
+  | { readonly kind: "answered"; readonly error: unknown }
+
+/** The lists Korean reads from home: closed, so no caller names a path. */
+export type HomeListName = "routine-files" | "korean-sets"
 
 /** A list home holds, as a look reads it. */
-export type HomeList = {
+type HomeList = {
   readonly path: string
   /** What `list` answers when nothing was read under the pairing held now. */
   readonly none: unknown
   /** The port a fault on this phone is reported under. */
   readonly port: string
   /**
-   * How many times a look the link turns away for another send asks again,
-   * a second apart, while the pairing holds: none is the next look's to ask.
+   * A look the link turns away for another send asks again while it is
+   * busy (`askWhileBusy`); false, the next look asks.
    */
-  readonly askAgain: number
+  readonly whileBusy: boolean
 }
 
-/** What the reflections routine left. */
-const ROUTINE_FILES: HomeList = {
-  path: "/routine/files",
-  none: { files: [] },
-  port: "home server (routine)",
-  askAgain: 0,
-}
+const LISTS = {
+  /** What the reflections routine left. */
+  "routine-files": {
+    path: "/routine/files",
+    none: { files: [] },
+    port: "home server (routine)",
+    whileBusy: false,
+  },
+  /** The word sets home's Korean record keeps (KH4). */
+  "korean-sets": {
+    path: "/korean/set",
+    none: { entries: [] },
+    port: "home server (Korean)",
+    // Asked as the lesson opens, beside the routine's look, so the link is
+    // often busy with that look or a record draining.
+    whileBusy: true,
+  },
+} as const satisfies Record<HomeListName, HomeList>
 
-/** The word sets home's Korean record keeps (KH4). */
-export const KOREAN_SETS: HomeList = {
-  path: "/korean/set",
-  none: { entries: [] },
-  port: "home server (Korean)",
-  // Asked as the lesson opens, as the routine's files are, so the link is
-  // often busy with that look or a record draining (`./while-busy`'s rule).
-  askAgain: 10,
-}
+/** How the link turns a run away for another send: asked again while busy. */
+const TURNED_AWAY: ReadonlySet<Refusal> = new Set([
+  "busy",
+  "pairing",
+  "preempted",
+])
 
 export type RoutinePorts = {
   keep: HomeLink["keep"]
@@ -85,11 +105,7 @@ export type RoutinePorts = {
   now: () => number
   /** Calls `listener` when the link changes (an unpairing, a new pairing). */
   onLink: (listener: () => void) => () => void
-  /** Resolves after `ms`: between a look turned away and its next ask. */
-  wait?: (ms: number) => Promise<void>
 }
-
-const ASK_AGAIN_MS = 1_000
 
 export type RoutineReads = {
   getSnapshot: () => ReadState
@@ -129,8 +145,9 @@ function reportFault(port: string, error: unknown): void {
 
 export function createRoutineReads(
   ports: RoutinePorts,
-  list: HomeList = ROUTINE_FILES
+  name: HomeListName = "routine-files"
 ): RoutineReads {
+  const list: HomeList = LISTS[name]
   let state: ReadState = INITIAL_READ
   const listeners = new Set<() => void>()
   const dispatch = (event: ReadEvent): void => {
@@ -164,14 +181,34 @@ export function createRoutineReads(
     return heldNow()
   }
 
-  const readUnder = async (
-    under: Under,
-    asksLeft = list.askAgain
-  ): Promise<unknown> => {
-    let outcome: Awaited<ReturnType<typeof ports.keep<HomeAnswer>>>
+  /** One run of the link: turned away for another send is `busy`. */
+  const runOnce = async (): Promise<Ran | NotAnswered> => {
     try {
-      outcome = await ports.keep((send) => send("GET", list.path))
+      const outcome = await ports.keep((send) => send("GET", list.path))
+      return outcome.kind === "refused" && TURNED_AWAY.has(outcome.why)
+        ? { kind: "busy" }
+        : { kind: "answered", outcome }
     } catch (error) {
+      return { kind: "answered", error }
+    }
+  }
+
+  const readUnder = async (under: Under): Promise<unknown> => {
+    // The first ask is the look's; another only where its list asks while
+    // busy, and only while the pairing holds and the app is in front.
+    let asks = 0
+    const wanted = (): boolean =>
+      asks++ === 0 ||
+      (list.whileBusy && under === ports.pairing() && ports.visible())
+    const ran = await askWhileBusy(runOnce, wanted)
+    if (ran.kind !== "answered") {
+      // Turned away throughout, or no longer wanted: as a refusal, below.
+      dispatch({ type: "dropped" })
+      settle()
+      return heldNow()
+    }
+    if ("error" in ran) {
+      const { error } = ran
       // Home not reached, for no reason on this phone (AW1, NA1).
       if (unanswered(error) || blockedOf(error) !== null) {
         return end(under, "unreachable")
@@ -179,15 +216,7 @@ export function createRoutineReads(
       reportFault(list.port, error)
       return end(under, "failed")
     }
-    if (
-      outcome.kind === "refused" &&
-      asksLeft > 0 &&
-      ports.wait !== undefined &&
-      under === ports.pairing()
-    ) {
-      await ports.wait(ASK_AGAIN_MS)
-      if (under === ports.pairing()) return readUnder(under, asksLeft - 1)
-    }
+    const { outcome } = ran
     if (outcome.kind === "refused") {
       // Turned away: this phone's link was doing something else (a record
       // draining), or the phone is no longer paired, which `settle` clears.
@@ -303,13 +332,15 @@ export function createRoutineReads(
   }
 }
 
-const reads = new Map<HomeList, RoutineReads>()
+const reads = new Map<HomeListName, RoutineReads>()
 
 /**
  * One runtime per list per page load, over the link; reads only this
  * phone's pairing.
  */
-export function routineReads(list: HomeList = ROUTINE_FILES): RoutineReads {
+export function routineReads(
+  list: HomeListName = "routine-files"
+): RoutineReads {
   const held = reads.get(list)
   if (held !== undefined) return held
   const made = createRoutineReads(
@@ -323,7 +354,6 @@ export function routineReads(list: HomeList = ROUTINE_FILES): RoutineReads {
       visible: () => document.visibilityState === "visible",
       now: Date.now,
       onLink: (listener) => homeLink().subscribe(listener),
-      wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     },
     list
   )

@@ -71,6 +71,11 @@ describe("the word sets home keeps (KH4)", () => {
       "b",
       "c",
     ])
+    // A set that left this phone and is in home's answer too is listed once.
+    expect(onHomeOnly([c, a, b, c], [a]).map((set) => set.deck.id)).toEqual([
+      "b",
+      "c",
+    ])
   })
 
   it("brings a set back as the very deck the phone added", () => {

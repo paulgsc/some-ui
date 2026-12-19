@@ -15,11 +15,11 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { SyncStoppedError } from "@/lib/device-backend/home-sync"
 import type { HomeLink } from "@/lib/home-link/contract"
 import type {
-  HomeList,
+  HomeListName,
   RoutinePorts,
   RoutineReads,
 } from "@/lib/home-link/routine"
-import { createRoutineReads, KOREAN_SETS } from "@/lib/home-link/routine"
+import { createRoutineReads } from "@/lib/home-link/routine"
 
 const FILES = { files: [{ folder: "drama", name: "d.json", file: {} }] }
 const NO_FILES = { files: [] }
@@ -75,11 +75,9 @@ function keepOf(home: Home): HomeLink["keep"] {
 function readsOf(
   home: Home,
   now = (): number => 10,
-  list?: HomeList,
-  wait?: (ms: number) => Promise<void>
+  list?: HomeListName
 ): RoutineReads {
   const ports: RoutinePorts = {
-    ...(wait ? { wait } : {}),
     keep: keepOf(home),
     pairing: () => home.pairing,
     visible: () => home.visible,
@@ -356,9 +354,36 @@ describe("Korean's look at the routine's files", () => {
 describe("Korean's look at the word sets home keeps (KH4)", () => {
   const SETS = { entries: [{ key: "s", revision: 1, body: {} }] }
 
+  /** The link busy for the first `n` runs, then free. */
+  function busyFor(home: Home, n: number): HomeLink["keep"] {
+    const keep = keepOf(home)
+    let runs = 0
+    return (run) => {
+      runs += 1
+      home.busy = runs <= n
+      return keep(run)
+    }
+  }
+
+  function koreanReads(home: Home, keep = keepOf(home)): RoutineReads {
+    return createRoutineReads(
+      {
+        keep,
+        pairing: () => home.pairing,
+        visible: () => home.visible,
+        now: () => 10,
+        onLink: (listener) => {
+          home.linkListeners.add(listener)
+          return () => home.linkListeners.delete(listener)
+        },
+      },
+      "korean-sets"
+    )
+  }
+
   it("reads GET /korean/set, and answers no entries unpaired", async () => {
     const home = homeOf({ pairing: null, answer: () => ok(SETS) })
-    const reads = readsOf(home, undefined, KOREAN_SETS, () => Promise.resolve())
+    const reads = koreanReads(home)
     await expect(reads.list()).resolves.toEqual({ entries: [] })
     relink(home, "pairing-1")
     await expect(reads.list()).resolves.toEqual(SETS)
@@ -366,46 +391,50 @@ describe("Korean's look at the word sets home keeps (KH4)", () => {
   })
 
   it("asks again, a second apart, while the link is busy with another send", async () => {
-    const home = homeOf({ busy: true, answer: () => ok(SETS) })
-    const waits: Array<number> = []
-    const reads = readsOf(home, undefined, KOREAN_SETS, (ms) => {
-      waits.push(ms)
-      if (waits.length === 2) home.busy = false
-      return Promise.resolve()
-    })
-    await expect(reads.list()).resolves.toEqual(SETS)
-    expect(waits).toEqual([1000, 1000])
+    vi.useFakeTimers()
+    const home = homeOf({ answer: () => ok(SETS) })
+    const reading = koreanReads(home, busyFor(home, 2)).list()
+    await vi.advanceTimersByTimeAsync(999)
+    expect(home.sent).toEqual([])
+    await vi.advanceTimersByTimeAsync(1001)
+    await expect(reading).resolves.toEqual(SETS)
     expect(home.sent).toEqual(["GET /korean/set"])
   })
 
-  it("stops asking once its tries are spent, or the pairing changed", async () => {
+  it("stops asking once the link stayed busy ten times", async () => {
+    vi.useFakeTimers()
     const home = homeOf({ busy: true, answer: () => ok(SETS) })
-    let waited = 0
-    const reads = readsOf(home, undefined, KOREAN_SETS, () => {
-      waited += 1
-      return Promise.resolve()
-    })
-    await expect(reads.list()).resolves.toEqual({ entries: [] })
-    expect(waited).toBe(KOREAN_SETS.askAgain)
+    const reading = koreanReads(home, busyFor(home, 100)).list()
+    await vi.advanceTimersByTimeAsync(60_000)
+    await expect(reading).resolves.toEqual({ entries: [] })
     expect(home.sent).toEqual([])
+  })
 
-    const moved = homeOf({ busy: true, answer: () => ok(SETS) })
-    const movedReads = readsOf(moved, undefined, KOREAN_SETS, () => {
-      relink(moved, "pairing-2")
-      return Promise.resolve()
-    })
-    await movedReads.list()
+  it("asks no more once the app went to the background or the pairing changed", async () => {
+    vi.useFakeTimers()
+    const hidden = homeOf({ answer: () => ok(SETS) })
+    const hiding = koreanReads(hidden, busyFor(hidden, 1)).list()
+    hidden.visible = false
+    await vi.advanceTimersByTimeAsync(5_000)
+    await expect(hiding).resolves.toEqual({ entries: [] })
+    expect(hidden.sent).toEqual([])
+
+    const moved = homeOf({ answer: () => ok(SETS) })
+    const moving = koreanReads(moved, busyFor(moved, 1)).list()
+    relink(moved, "pairing-2")
+    await vi.advanceTimersByTimeAsync(5_000)
+    await moving
     expect(moved.sent).toEqual([])
   })
 
   it("leaves the routine's files to the next look, as before", async () => {
-    const home = homeOf({ busy: true })
-    let waited = 0
-    const reads = readsOf(home, undefined, undefined, () => {
-      waited += 1
-      return Promise.resolve()
-    })
-    await expect(reads.list()).resolves.toEqual(NO_FILES)
-    expect(waited).toBe(0)
+    vi.useFakeTimers()
+    const home = homeOf()
+    const reading = readsOf(home, undefined, "routine-files")
+    home.busy = true
+    const listed = reading.list()
+    await vi.advanceTimersByTimeAsync(5_000)
+    await expect(listed).resolves.toEqual(NO_FILES)
+    expect(home.sent).toEqual([])
   })
 })

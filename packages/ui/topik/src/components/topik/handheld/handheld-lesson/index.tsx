@@ -297,6 +297,9 @@ export const HandheldLesson = ({
   const [added, setAdded] = useState(() => readAloud.sets())
   // The words of sets that left the phone, each id still its own (C2416).
   const [keptWords, setKeptWords] = useState(() => readAloud.keptWords())
+  // The sets that left this phone to make room while the lesson is open
+  // (KH4): home held each as it left.
+  const [leftHere, setLeftHere] = useState<ReadonlyArray<AddedSet>>([])
   const resolved = useMemo(
     () => resolveSets(added, keptWords),
     [added, keptWords]
@@ -375,6 +378,9 @@ export const HandheldLesson = ({
       }
       setKeptWords(words)
       setAdded(next)
+      // Home held each as it left: "Kept on home" lists it before home's
+      // next answer does.
+      setLeftHere((before) => [...before, ...leavingAll])
     } else {
       keepSets(next)
     }
@@ -424,8 +430,8 @@ export const HandheldLesson = ({
   // home", each brought back as a set picked from storage comes in.
   const fromHome = useHomeSets(homeSets)
   const homeOnly = useMemo(
-    () => onHomeOnly(fromHome.data ?? [], added),
-    [fromHome.data, added]
+    () => onHomeOnly([...leftHere, ...(fromHome.data ?? [])], added),
+    [leftHere, fromHome.data, added]
   )
   const homeDecks = useMemo(
     () => resolveSets([...added, ...homeOnly], keptWords).sets,

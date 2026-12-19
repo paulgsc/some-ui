@@ -1468,10 +1468,12 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   that open (`tellOpened`). Its look at the word sets home keeps
   (`routineReads(KOREAN_SETS).list()`, KH4) is held the same way, through
   `useHomeWordSets`, handed to topik's `homeSets` alone and read only in the
-  handheld lesson's `useHomeSets` query; a look the link turns away for
-  another send asks again at most `askAgain` times, a second apart, while
-  the pairing holds (the routine's files: none), and home's own answer,
-  whatever it is, is never asked again.
+  handheld lesson's `useHomeSets` query; a look of it the link turns away
+  for another send asks again through `askWhileBusy` (`./while-busy`), only
+  while the pairing holds and the app is in front (the routine's files ask
+  no more), and home's own answer, whatever it is, is never asked again.
+  The lists are a closed set (`HomeListName`), so only `routine.ts` names a
+  path.
 - _Falsified by:_ a hunk to `lib/home-link/kept-watch.ts` that reaches
   `askKept` from anything but `watchKept`'s record subscription, its link
   subscription, its `visibilitychange` and `online` listeners and its first
@@ -1666,12 +1668,13 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   `useWordSetsFromHome`'s `VITE_DEVICE_BACKEND` branch, or hands their
   ports anywhere but topik's `routineFiles` and `homeSets`; a hunk to
   `routine.ts` that asks a list again on anything but the link's turning it
-  away while the pairing holds, more than its `askAgain` times or less than
-  a second apart, or gives the routine's files an `askAgain` above none; a
-  hunk to `routine.ts` that
+  away, other than through `askWhileBusy`, with the app in the background
+  or once the pairing changed, or has the routine's files ask while busy,
+  or that exports a list or takes one from outside the module; a hunk to
+  `routine.ts` that
   lets `list` start a read without `mayRead`'s checks or while one under
-  the same pairing is on its way, lets it reject, retries a read, starts
-  one from a timer or from the `onLink` listener (which only settles),
+  the same pairing is on its way, lets it reject, asks home again after its answer,
+  starts a look from a timer or from the `onLink` listener (which only settles),
   sends anything but one `GET` of a list's `path` (`/routine/files`,
   `/korean/set`) and, from `tellOpened` alone,
   one `PUT /routine/opened` of `{ opened }` names, lets `tellOpened` send

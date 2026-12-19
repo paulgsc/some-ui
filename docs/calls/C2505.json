@@ -8,13 +8,18 @@
     "some-ui:apps/www/src/lib/home-link/routine.ts",
     "some-ui:apps/www/src/lib/home-link/korean-record.ts"
   ],
-  "chose": "KO-HOME's plan of 2026-10-26 (#2098, #2100), read again under C2415 and C2416. (1) KH4: the phone's word sets are the offline set, the newest 50 under the cache, and home keeps every set, so on the LAN Korean reads home's sets (GET /korean/set) and lists those no longer on this phone under \"Kept on home\"; opening one brings it back as a set picked from storage comes in, making room the same way. Records (paces, tally rows, lens entries, the practice record, the unfinished set, the last answers) are not read back from home: the phone keeps them, and offline practice reads them. (2) A set leaving the phone is never removed from home, since the phone's records read through it; KH4's precondition to send removals of keyed entries narrows to whatever later reads a kind back. (3) KH3's move half no longer lets the phone's records go once home confirms them: home holds the record and the phone keeps its working copy, which the owner's 'never lose the record' and C2416 both want; the outbox mark, showing what waits to go home, stays to be built. (4) KH5's offline set is the cache: a mark on each set also on this phone and a readout of how near the 50 it is, the list away from home being the phone's own, said so; no hand-curated set beside it and no switch to turn it off, since C2415 keeps 50 so 'we aren't tied to home'. Keeping one set from leaving is #3999's, with the owner.",
+  "chose": "KO-HOME's plan of 2026-10-26 (#2098, #2100) for KH3's move half and what KH4 reads, read again under C2415 and C2416. (1) KH3's move half no longer lets the phone's records go once home confirms them: home holds the durable copy and the phone keeps its working copy, which offline practice reads and which C2416 already keeps; the outbox mark, showing what waits to go home, stays to be built. (2) So on the LAN, KH4 reads back only home's word sets (GET /korean/set) and lists those no longer on this phone under \"Kept on home\"; opening one brings it back as a set picked from storage comes in, making room the same way. Paces, tally rows, lens entries, the practice record, the unfinished set and the last answers are not read back. (3) A set leaving the phone is never removed from home, since the phone's records read through it; KH4's precondition to send removals of keyed entries narrows to whatever later reads a kind back.",
   "options": [
-    "Read home's sets on the LAN for the ones that left; keep records on the phone; the offline set is the cache (chosen)",
-    "Read every kind from home on the LAN and let the phone's records go once home holds them, as the October plan wrote it",
-    "Keep KH5's hand-curated, capped offline set and its switch beside the 50-set cache"
+    "Home holds the durable copy and the phone its working copy; KH4 reads back home's sets alone (chosen)",
+    "Read every kind from home on the LAN and let the phone's records go once home holds them, as the October plan wrote it"
   ],
-  "gray": "The owner's October words ('the phone keeps only the offline set and an outbox', 'a capped set that is purposeful, with an obvious UI affordance that you can turn on and off') and December's ('the sets we just keep, up to 50, so we aren't tied to home'; 'the value is in the data I generate') pull two ways, and no check or later ruling says whether the record leaves the phone or whether a second, curated set should sit beside the cache.",
-  "undo": "Record a call that moves this one; for (1) drop homeSets from the handheld and the device build's session viewport; for (3) and (4), build KH3's let-go and KH5's curated set as #2103 and #2105 first wrote them.",
-  "refs": ["#2100", "#2103", "#2104", "#2105", "#2098", "#3983", "#3999"]
+  "gray": "The owner's October words ('the phone keeps only the offline set and an outbox') and December's ('the value is in the data I generate', and C2416 keeping each record on the phone) pull two ways, and no check or later ruling says whether the record leaves the phone once home holds it.",
+  "undo": "Record a call that moves this one; build KH3's let-go as #2103 first wrote it, and read each kind back from home in KH4, sending removals of keyed entries first.",
+  "refs": [
+    "#2100",
+    "#2103",
+    "#2104",
+    "#2098",
+    "#3983"
+  ]
 }

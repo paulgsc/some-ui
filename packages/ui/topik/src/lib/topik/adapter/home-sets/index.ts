@@ -58,16 +58,21 @@ export function createHomeSetsFeed(port: HomeSetsPort): HomeSetsFeed {
 }
 
 /**
- * Home's sets that are not on this phone, most recently added first: one
- * the phone holds, by its deck, is the phone's to show.
+ * Home's sets that are not on this phone, each once (the first named, by
+ * its deck), most recently added first: one the phone holds is the
+ * phone's to show.
  */
 export function onHomeOnly(
   home: ReadonlyArray<AddedSet>,
   added: ReadonlyArray<AddedSet>
 ): Array<AddedSet> {
-  const here = new Set(added.map((set) => set.deck.id))
+  const seen = new Set(added.map((set) => set.deck.id))
   return home
-    .filter((set) => !here.has(set.deck.id))
+    .filter((set) => {
+      if (seen.has(set.deck.id)) return false
+      seen.add(set.deck.id)
+      return true
+    })
     .sort((a, b) => b.addedAt.localeCompare(a.addedAt))
 }
 

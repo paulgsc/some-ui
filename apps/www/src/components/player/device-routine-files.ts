@@ -8,7 +8,7 @@
 import { useMemo } from "react"
 
 import { useHomeLink } from "@/lib/home-link"
-import { KOREAN_SETS, routineReads } from "@/lib/home-link/routine"
+import { routineReads } from "@/lib/home-link/routine"
 
 /** As `@some-ui/topik`'s `RoutineFilesPort`, which this is handed as. */
 type RoutineFilesPort = {
@@ -51,7 +51,7 @@ type HomeSetsPort = {
  */
 export function useHomeWordSets(): HomeSetsPort | undefined {
   const { link } = useHomeLink()
-  const reads = routineReads(KOREAN_SETS)
+  const reads = routineReads("korean-sets")
   const key = link.kind === "paired" ? link.id : null
   return useMemo(
     () => (key === null ? undefined : { key, list: () => reads.list() }),
