@@ -11,8 +11,10 @@
 // `disabled` attribute, on any element, in a file that renders no
 // `<WaitingNotice>`. A file that renders one has no sites.
 //
-// Known blind spots, each the reviewer's: whether a disabled control in a
-// file that renders `<WaitingNotice>` is disabled for that wait; a `disabled`
+// Known blind spots, each the reviewer's (WT1's falsifier): whether a
+// disabled control in a file that renders `<WaitingNotice>` is disabled for
+// that wait; whether that notice ever says one (`waiting={null}`), or is
+// shared's at all (matched by JSX name, so a local or aliased one counts); a `disabled`
 // set by a spread or by a `NoticeAction`; a wait shown in another file than
 // its control; and whether a handler's tap reaches a `callForeign` at all,
 // which is a call graph across packages.
