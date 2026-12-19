@@ -1,0 +1,19 @@
+{
+  "id": "C2446",
+  "made": "2026-12-19",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/voice-capture/src/lib/recorder.ts"
+  ],
+  "chose": "Every take asks the microphone for no echo cancellation (VC5, #4030), on every screen that records, not only Studio's video notes. On Android, Chromium answers echo cancellation with the phone's own canceller and switches the whole phone to call mode while the microphone is open, which lowers media and gives any sound started meanwhile the call's volume: the resumed video in video notes played quieter for a while. Nothing of ours plays while a take records (the take kit never overlaps playing and recording, and video notes keep the video paused during a take), so the canceller had nothing to cancel. Noise suppression and automatic gain control stay on, done by Chromium in software, and are asked for by name, since Chromium defaults both to the echo cancellation's value.",
+  "options": [
+    "no echo cancellation for every take (chosen)",
+    "no echo cancellation for video notes only, through an option on the recorder",
+    "keep echo cancellation and wait after a take before the video resumes"
+  ],
+  "gray": "A take recorded without the phone's canceller may sound different (Android's call-mode capture also shaped the voice), which the owner would hear on every screen that records. Outside call mode a Bluetooth headset's microphone may not be the one that records. An option for video notes alone would keep that sound elsewhere but leave every other screen ducking media after a take, and a wait only hides the race.",
+  "undo": "Set `echoCancellation: true` in TAKE_AUDIO in packages/voice-capture/src/lib/recorder.ts and retire VC5.",
+  "refs": [
+    "#4030"
+  ]
+}
