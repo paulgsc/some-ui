@@ -445,7 +445,19 @@ also has a way out.
 >   In those two, a result that lands after a let go is never shown as the
 >   intent's (`useAsyncIntent`), and a pairing let go ends in what the phone
 >   holds: paired if it kept the pairing, otherwise "You stopped pairing"
->   with home's late session signed out.
+>   with home's late session signed out. Also: every Copy button
+>   (`apps/www/src/components/copy-button.tsx`, a brief wait held to the
+>   clipboard's 5 s); the shares through Android's share sheet, Studio's
+>   Share with Claude, an idea's Share and Soundbites' Share with an agent
+>   (`useShareIntent`, `apps/www/src/lib/share-intent/index.tsx`, over
+>   `apps/www/src/lib/share-files/index.ts`), whose "Not now" opens no sheet
+>   and, once a sheet had opened, says the files may have gone, never
+>   marking anything shared (C2459); and Let it go, in the study list's row
+>   (`apps/www/src/components/sessions/device-let-go.tsx`) and the
+>   phone-full offer (`apps/www/src/components/settings/device-storage.tsx`),
+>   whose "Keep it here" is the link's Stop and keeps the session unless the
+>   phone had begun to let its copy go
+>   (`apps/www/src/lib/home-link/study-let-go.ts`).
 > - _Falsified by_ a hunk to a named surface that disables a control on a
 >   wait whose state no longer reaches its `<WaitingNotice>` (said in a plain
 >   `Notice`, or not at all), that passes a `briefWait` for a wait that can
@@ -470,11 +482,18 @@ also has a way out.
 >   `pair` or `unpair` that, after a let go, ends a pairing as paired or not
 >   without reading back what the phone holds once its keeping began, keeps
 >   a token or leaves home's late session unsigned-out, or reads or sends
->   under the key after a sign out was let go; or by a hunk to
+>   under the key after a sign out was let go; by a hunk to `share-files`
+>   that lets a share let go of open a sheet, write past its let go, mark
+>   anything shared, or free its folder before its native work has ended
+>   or passed its deadline, or to `useShareIntent` that says the files may
+>   have gone when no sheet of that run opened, or stays silent when one
+>   did; by a hunk to `study-let-go.ts` that lets a let go run the phone's
+>   own delete, or stops pressing the link's Stop while home is asked; or
+>   by a hunk to
 >   `packages/intent-kit/src/waiting.ts`, `packages/intent-kit/src/index.ts`,
 >   `packages/ui/shared/src/components/ui/waiting-notice/index.tsx`,
 >   `apps/www/src/lib/intent/render/intent-button/index.tsx`,
->   `apps/www/src/lib/home-link/unless-let-go.ts`,
+>   `apps/www/src/lib/intent/unless-let-go.ts`,
 >   `packages/eslint/src/waits.ts`, `packages/eslint/src/phone-sources.ts`,
 >   `packages/eslint/src/site-count.ts`, `packages/eslint/src/syntax.ts`,
 >   `packages/eslint/src/vestiges.ts` (which finds a file's workspace), a
@@ -492,9 +511,13 @@ also has a way out.
 >   that line deleted from `scripts/waits.allowlist`), a phone source
 >   dropped from the scope (a desktop-only or gated path, an audience, a
 >   test pattern), a path excluded, a step removed, the `--base` comparison dropped, a file deleted
->   or renamed.
-> - _Scope:_ the surfaces named in the claim, `use-async-intent.ts`, `scripts/waits.allowlist`
->   and the files named in the falsifier. Widened as #3972's rows move.
+>   or renamed. A `DESKTOP_ONLY` entry justified as HS3's falsifier
+>   (`docs/ui-fit/README.md`, 2j) defines it is not a phone source dropped;
+>   each hunk 2j names that routes around such an entry is.
+> - _Scope:_ the surfaces named in the claim, `use-async-intent.ts`,
+>   `scripts/waits.allowlist`, the files named in the falsifier, each file a
+>   `DESKTOP_ONLY` reason names, and every phone source a hunk touches (a
+>   bypass route, 2j). Widened as #3972's rows move.
 > - _Why not enforced:_ the count is: `pnpm check:waits` fails any file
 >   whose count differs from its entry, in either direction, and a `Waiting`
 >   with no way out for a long deadline cannot be constructed. Whether a
@@ -510,7 +533,10 @@ also has a way out.
 >   while working, in its own file, is not. What the
 >   check cannot see is in `waits.ts`'s header. That a let go leaves no
 >   half-done write looking done or undone is held by tests over each
->   ordering (`apps/www/src/lib/home-link/__tests__/let-go.test.ts`); that a
+>   ordering (`apps/www/src/lib/home-link/__tests__/let-go.test.ts`; for
+>   the shares `apps/www/src/lib/share-files/index.test.ts` and
+>   `apps/www/src/lib/share-intent/index.test.tsx`, for Let it go
+>   `apps/www/src/lib/home-link/__tests__/sessions.test.ts`); that a
 >   new runtime does the same is review's.
 >
 > True when declared: every surface named renders `<WaitingNotice>` and their tests
@@ -523,7 +549,10 @@ also has a way out.
 > files whose count rose above `main`'s landed in the `Unsaid:` group (18
 > sites), Settings › Home stays `Grandfathered:` at its 7, and with the wake
 > alarm gone from it, 106 files (209 sites) are `Grandfathered:`; the check
-> passes.
+> passes. Amended with C2459 and #3972's rows 6, 8–9 and 24: Copy, the three
+> shares and Let it go say their wait and their tests pass; their files left
+> the groups, 105 files (208 sites) are `Grandfathered:` and 5 (14)
+> `Unsaid:`, and the check passes.
 
 ## One translation per fact: every module receives it
 

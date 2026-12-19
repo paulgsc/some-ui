@@ -19,10 +19,10 @@ import { phoneIdeaListener } from "@/lib/idea-hearing"
 import { ideasHome } from "@/lib/idea-home"
 import { keepIdeas } from "@/lib/idea-keeping"
 import { ideaBundleTakes, ideaRedoTakes } from "@/lib/idea-takes"
-import { useAsyncIntent } from "@/lib/intent"
 import { IntentButton } from "@/lib/intent/render"
 import { shareIdea } from "@/lib/journal-share"
 import { screenRefreshers } from "@/lib/pull-refresh/refreshers"
+import { useShareIntent } from "@/lib/share-intent"
 import { keepStudio } from "@/lib/studio-keeping"
 import { PairHomeLink } from "@/components/pair-home-link"
 
@@ -30,18 +30,21 @@ const WORDS = STUDIO_WORDS.shelf
 
 /** One idea out through the share sheet, as its text alone (ST19). */
 const ShareIdea = ({ file }: Parameters<IdeaShare>[0]): JSX.Element => {
-  const share = useAsyncIntent(
-    (shared: typeof file) => shareIdea(shared, WORDS.shareTitle),
-    { presentation: "interactive" }
+  const share = useShareIntent((shared: typeof file, wait) =>
+    shareIdea(shared, WORDS.shareTitle, wait)
   )
   return (
-    <IntentButton
-      state={share.state}
-      onPress={() => share.start(file)}
-      size="sm"
-      idleLabel={WORDS.share}
-      workingLabel={WORDS.sharing}
-    />
+    <>
+      <IntentButton
+        state={share.state}
+        onPress={() => share.start(file)}
+        size="sm"
+        idleLabel={WORDS.share}
+        workingLabel={WORDS.sharing}
+        wait={{ letGo: share.letGo }}
+      />
+      {share.said}
+    </>
   )
 }
 

@@ -12,19 +12,16 @@
  * since home's list is the only way back to it. The record only grows: a
  * few names a day.
  *
- * Home's last answer is kept on the device too (`createHeldAnswers`), for
- * each home it reads, so the list is
- * there away from home. It is a copy of what home holds, replaced by each
- * newer answer: home keeps the files, so nothing of the learner's is lost
- * when it is.
+ * Home's answer is not kept on the device (KH6, #2106, C2509): the host
+ * holds the last one in memory under its pairing, and a scene's sets join
+ * the phone's 50 as home's answer brings them, so what the routine brought
+ * is on the phone away from home. Before KH6 the phone kept a copy of the
+ * answer (`topik:routine-answers`) and of the runs (`topik:routine-runs`);
+ * both were copies of what home keeps, and `forgetRoutineCopies` lets them
+ * go (the owner, C2510: "yes, retire both, home keeps everything").
  */
 
-import type { KeyedStorage } from "@some-ui/core-utils"
-import {
-  localStorageOrNull,
-  openRecord,
-  writeRecord,
-} from "@some-ui/core-utils"
+import { localStorageOrNull } from "@some-ui/core-utils"
 import type { RunLog } from "@topik/lib/topik/adapter/routine-runs"
 import {
   parseRoutineRuns,
@@ -124,129 +121,66 @@ export type RoutineFeed = {
   /** The port's `key`: what the query is keyed on. */
   key?: string
   list: () => Promise<ReadonlyArray<RoutineFile>>
-  /** What the phone holds from home now, before any look: shown at once. */
-  initial?: () => ReadonlyArray<RoutineFile>
   /** The port's `opened`: absent where home is not to be told. */
   tellOpened?: (keys: ReadonlyArray<string>) => void
   /**
-   * The routine's runs this phone heard of, kept under `key` as each look
-   * brings them (`adapter/routine-runs`). Absent, none are said.
+   * The routine's runs home told this page, under `key`, as each look brings
+   * them (`adapter/routine-runs`). Absent, none are said.
    */
   runs?: RunLog
 }
 
 export function createRoutineFeed(
   port: RoutineFilesPort,
-  runs: RunLog = sharedRunLog(),
-  held: HeldAnswers = sharedHeldAnswers()
+  runs: RunLog = sharedRunLog()
 ): RoutineFeed {
   const key = port.key ?? ""
   return {
     ...(port.key === undefined ? {} : { key: port.key }),
     list: async (): Promise<ReadonlyArray<RoutineFile>> => {
       const answer = await port.list()
-      // Home dates each answer it gives; what the port hands back without a
-      // date (no answer, away from home) lists what home last said.
+      // Home dates each answer it gives; one the port hands back without a
+      // date (no answer, away from home) says nothing of the runs.
       const heard = parseRoutineRuns(answer)
-      if (heard === null) return parseRoutineFiles(held.held(key) ?? answer)
-      runs.keep(key, heard)
-      held.keep(key, heard.at, answer)
-      return parseRoutineFiles(held.held(key))
+      if (heard !== null) runs.keep(key, heard)
+      return parseRoutineFiles(answer)
     },
-    initial: () => parseRoutineFiles(held.held(key)),
     ...(port.opened ? { tellOpened: port.opened } : {}),
     runs,
   }
 }
 
-export const ROUTINE_ANSWERS_KEY = "topik:routine-answers"
-
-const HeldSchema = z.object({
-  version: z.literal(1),
-  homes: z.record(
-    z.string(),
-    z.object({ at: z.string(), answer: z.unknown() })
-  ),
-})
-
-export type HeldAnswers = {
-  /** Home's newest answer kept for `key`, as it came, or null. */
-  held: (key: string) => unknown
-  /** Keeps `answer`, given at `at` by home's clock, unless a newer one is kept. */
-  keep: (key: string, at: string, answer: unknown) => void
-}
-
-function parseHeld(
-  raw: string
-): Record<string, { at: string; answer: unknown }> | null {
-  try {
-    const parsed = HeldSchema.safeParse(JSON.parse(raw))
-    return parsed.success ? parsed.data.homes : null
-  } catch {
-    return null
-  }
-}
+/** What a build before KH6 kept of home's answers, and what it moved aside. */
+const ROUTINE_COPIES = ["topik:routine-answers", "topik:routine-runs"] as const
 
 /**
- * Home's last answer for each home, on this device. An unreadable copy is
- * moved aside (`openRecord`); a failed write keeps it until the app closes.
+ * Lets go of the copies of home's routine answers and runs a build before
+ * KH6 kept, and any it moved aside as unreadable (C2510): home keeps every
+ * file and run (its mailbox copy only grows), so nothing goes with them.
  */
-export function createHeldAnswers(
-  storage: KeyedStorage | null = localStorageOrNull()
-): HeldAnswers {
-  type Homes = Record<string, { at: string; answer: unknown }>
-  /** What is stored, or null when storage throws (nothing may be written). */
-  const read = (): Homes | null => {
-    if (storage === null) return null
-    const opened = openRecord(
-      storage,
-      ROUTINE_ANSWERS_KEY,
-      parseHeld,
-      `${ROUTINE_ANSWERS_KEY}:unreadable:`
+export function forgetRoutineCopies(
+  storage:
+    | (Pick<Storage, "removeItem"> & Partial<Pick<Storage, "length" | "key">>)
+    | null = localStorageOrNull()
+): void {
+  if (storage === null) return
+  const names = new Set<string>(ROUTINE_COPIES)
+  for (let at = 0; at < (storage.length ?? 0); at += 1) {
+    const name = storage.key?.(at) ?? null
+    if (
+      name !== null &&
+      ROUTINE_COPIES.some((copy) => name.startsWith(`${copy}:unreadable:`))
     )
-    if (opened.kind === "unreadable") return null
-    return opened.kind === "kept" ? opened.value : {}
+      names.add(name)
   }
-  /** Each home's newer answer of the two. */
-  const newest = (a: Homes, b: Homes): Homes => {
-    const both = { ...a }
-    for (const [key, held] of Object.entries(b)) {
-      const mine = both[key]
-      if (mine === undefined || mine.at.localeCompare(held.at) < 0) {
-        both[key] = held
-      }
+  for (const name of names) {
+    try {
+      storage.removeItem(name)
+    } catch {
+      // Ignored: a storage that throws keeps the copy, which nothing reads
+      // now; it is home's already, so nothing is lost either way.
     }
-    return both
   }
-  const first = read()
-  let writable = first !== null
-  let homes: Homes = first ?? {}
-  return {
-    held: (key) => homes[key]?.answer ?? null,
-    keep(key, at, answer): void {
-      homes = newest(homes, { [key]: { at, answer } })
-      // Another page on this device may have kept a newer answer since this
-      // one read: the newest for each home is what is written.
-      const stored = writable ? read() : null
-      if (stored === null) writable = false
-      if (stored === null || storage === null) return
-      homes = newest(homes, stored)
-      writeRecord(
-        storage,
-        ROUTINE_ANSWERS_KEY,
-        JSON.stringify({ version: 1, homes }),
-        parseHeld
-      )
-    },
-  }
-}
-
-let sharedHeld: HeldAnswers | null = null
-
-/** One copy per page load, over `localStorage`. */
-function sharedHeldAnswers(): HeldAnswers {
-  sharedHeld ??= createHeldAnswers()
-  return sharedHeld
 }
 
 export const ROUTINE_OPENED_KEY = "topik:routine-opened"
@@ -259,25 +193,27 @@ export const routineKey = (folder: string, name: string): string =>
 export const openedKey = (file: RoutineFile): string =>
   routineKey(file.kind, file.name)
 
-const OpenedSchema = z.object({
+const NamesSchema = z.object({
   version: z.literal(1),
   names: z.array(z.string()),
 })
 
-export type OpenedStore = {
-  /** The same set until a key is added; keys are `openedKey`'s. */
-  opened: () => ReadonlySet<string>
-  markOpened: (key: string) => void
+/** A few routine file names kept on this device, under `key`, only added to. */
+type NamesStore = {
+  /** The same set until a name is added; names are `openedKey`'s. */
+  names: () => ReadonlySet<string>
+  add: (names: ReadonlyArray<string>) => void
 }
 
-/** The names opened on this device. A failed read is none, a failed write is lost. */
-export function createOpenedStore(
-  storage: Pick<Storage, "getItem" | "setItem"> | null = localStorageOrNull()
-): OpenedStore {
+/** A failed read is none, a failed write is lost. */
+function createNamesStore(
+  key: string,
+  storage: Pick<Storage, "getItem" | "setItem"> | null
+): NamesStore {
   const read = (): Set<string> => {
     try {
-      const parsed = OpenedSchema.safeParse(
-        JSON.parse(storage?.getItem(ROUTINE_OPENED_KEY) ?? "null")
+      const parsed = NamesSchema.safeParse(
+        JSON.parse(storage?.getItem(key) ?? "null")
       )
       return new Set(parsed.success ? parsed.data.names : [])
     } catch {
@@ -286,18 +222,54 @@ export function createOpenedStore(
   }
   let names = read()
   return {
-    opened: () => names,
-    markOpened: (name): void => {
-      if (names.has(name)) return
-      names = new Set([...names, name])
+    names: () => names,
+    add: (more): void => {
+      const fresh = more.filter((name) => !names.has(name))
+      if (fresh.length === 0) return
+      names = new Set([...names, ...fresh])
       try {
-        storage?.setItem(
-          ROUTINE_OPENED_KEY,
-          JSON.stringify({ version: 1, names: [...names] })
-        )
+        storage?.setItem(key, JSON.stringify({ version: 1, names: [...names] }))
       } catch {
-        // Ignored: quota, privacy mode: the file shows as not opened next time.
+        // Ignored: quota, privacy mode: the names are missed next time.
       }
     },
   }
+}
+
+export type OpenedStore = {
+  /** The same set until a key is added; keys are `openedKey`'s. */
+  opened: () => ReadonlySet<string>
+  markOpened: (key: string) => void
+}
+
+/** The names opened on this device: the list says which (a record). */
+export function createOpenedStore(
+  storage: Pick<Storage, "getItem" | "setItem"> | null = localStorageOrNull()
+): OpenedStore {
+  const store = createNamesStore(ROUTINE_OPENED_KEY, storage)
+  return {
+    opened: store.names,
+    markOpened: (name): void => store.add([name]),
+  }
+}
+
+const ROUTINE_ARRIVED_KEY = "topik:routine-arrived"
+
+export type ArrivedStore = {
+  /** The scenes whose sets came onto this phone as home's answer brought them. */
+  arrived: () => ReadonlySet<string>
+  markArrived: (keys: ReadonlyArray<string>) => void
+}
+
+/**
+ * The scenes whose sets already came onto this phone with home's answer
+ * (KH6, C2509): one never comes in again, whatever home's answer or this
+ * phone's other stores say later, so a set that left to make room stays
+ * left. A few names a day.
+ */
+export function createArrivedStore(
+  storage: Pick<Storage, "getItem" | "setItem"> | null = localStorageOrNull()
+): ArrivedStore {
+  const store = createNamesStore(ROUTINE_ARRIVED_KEY, storage)
+  return { arrived: store.names, markArrived: store.add }
 }

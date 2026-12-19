@@ -17,10 +17,11 @@ import { createFileRoute, Link } from "@tanstack/react-router"
 import { deviceListener } from "@/lib/device-listen"
 import { studioVideos } from "@/lib/home-link/studio-videos"
 import { ideaHome } from "@/lib/idea-hearing"
-import { useAsyncIntent, useIntentEffect } from "@/lib/intent"
+import { useIntentEffect } from "@/lib/intent"
 import { IntentButton } from "@/lib/intent/render"
 import { shareStudio } from "@/lib/journal-share"
 import { screenRefreshers } from "@/lib/pull-refresh/refreshers"
+import { useShareIntent } from "@/lib/share-intent"
 import { STUDIO_INDEX_WORDS } from "@/lib/studio-index"
 import { CopyButton } from "@/components/copy-button"
 import { BackLink } from "@/components/studio/layout"
@@ -36,14 +37,14 @@ const ShareStudio = ({
   project,
   onArrived,
 }: Parameters<StudioShare>[0]): JSX.Element => {
-  const share = useAsyncIntent(
-    (shared: Project) =>
-      shareStudio(
-        (exportedAt, timeZone) =>
-          studioFiles(phoneProjectStore(), shared, exportedAt, timeZone),
-        WORDS.share.title
-      ),
-    { presentation: "interactive" }
+  const share = useShareIntent((shared: Project, wait) =>
+    shareStudio(
+      (exportedAt, timeZone) =>
+        studioFiles(phoneProjectStore(), shared, exportedAt, timeZone),
+      WORDS.share.title,
+      undefined,
+      wait
+    )
   )
   const { ask, sheet } = useConfirmSheet()
   useIntentEffect(share, ({ outcome, sent }) => {
@@ -64,7 +65,9 @@ const ShareStudio = ({
         size="sm"
         idleLabel={WORDS.done.share}
         workingLabel={WORDS.done.sharing}
+        wait={{ letGo: share.letGo }}
       />
+      {share.said}
       {sheet}
     </>
   )

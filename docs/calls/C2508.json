@@ -1,0 +1,20 @@
+{
+  "id": "C2508",
+  "made": "2026-12-19",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/topik/src/lib/topik/adapter/routine-files/index.ts"
+  ],
+  "chose": "KO-HOME KH6 (#2106) leaves which of the routine's lessons were opened on the phone (topik's createOpenedStore, topik:routine-opened), and home serves it back to no one. It is the owner's record of what they opened, a few names a day, and home already hears every open (PUT /routine/opened, filed with the mailbox for the routine), so nothing of it is home's alone to lose. Serving it back would need a server change: a new kind of home's Korean record, whose kinds are a closed list, or an `opened` field on GET /routine/files.",
+  "options": [
+    "Keep it on the phone; home already hears every open (chosen)",
+    "A new Korean record kind on home, read back as KH4 reads the sets (a server change)",
+    "An `opened` field on GET /routine/files (a server change)"
+  ],
+  "gray": "#2106 left serving it back as this story's call, and the owner's October words have home hold the record while the phone keeps only the offline set and what waits; no check or ruling says whether a few names the phone needs to mark its own cards count as either.",
+  "undo": "Record a call that moves this one, and have a server worker serve the opened names back, either as a Korean kind or on GET /routine/files; the handheld then reads them in place of createOpenedStore.",
+  "refs": [
+    "#2106",
+    "#2100"
+  ]
+}

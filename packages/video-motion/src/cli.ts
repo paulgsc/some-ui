@@ -7,6 +7,8 @@ import { dirname, join, resolve } from "node:path"
 import { pipeline } from "node:stream/promises"
 import { fileURLToPath } from "node:url"
 import { parseArgs } from "node:util"
+import type { Progress } from "@some-ui/core-utils"
+import { startProgress, systemClock } from "@some-ui/core-utils"
 import { PIPELINES } from "@some-ui/engagement"
 import type { SessionThemeId } from "@some-ui/styles/theme/registry"
 import { DEFAULT_POLICY, frictionOf } from "@some-ui/video-render"
@@ -35,6 +37,7 @@ import { compositionPort } from "./node"
 import { HYPERFRAMES_VERSION } from "./pin"
 import { promoCutList, releaseProblems, ReleaseSchema } from "./promo"
 import { renderComposition } from "./render"
+import { sameBytes as sameBytesWith } from "./same-bytes"
 import { themePalette, walkLook } from "./theme-palette"
 import { clock } from "./walk/clock"
 import { clockDay } from "./walk/clock-day"
@@ -166,6 +169,39 @@ const say = (line: string): void => {
   process.stdout.write(`${line}\n`)
 }
 
+/**
+ * Where a long command is, as it goes (#2793): to stderr, so what it makes
+ * and what it prints on stdout stay the same. Begun by `main` for the
+ * commands that render, finished however they end; silent for the rest.
+ */
+let progress: Progress = {
+  step: () => undefined,
+  waiting: () => undefined,
+  finish: () => undefined,
+  stop: () => undefined,
+}
+
+/** `sameBytes` with this command's ports. */
+const sameBytes = (
+  what: string,
+  times: number,
+  dir: string,
+  make: (run: number) => Promise<string>,
+  differ?: (first: string, other: string) => Promise<string>
+): Promise<void> =>
+  sameBytesWith(
+    what,
+    times,
+    {
+      sha256: (file) => nodePorts(dir).sha256(file),
+      say,
+      progress,
+      now: () => performance.now(),
+    },
+    make,
+    differ
+  )
+
 /** What `--name` was given, from where the command was typed. */
 function given(name: "out" | "sample" | "variables" | "walk"): string {
   const value = values[name]
@@ -222,39 +258,6 @@ async function render(composition: string): Promise<void> {
   say(
     `${composition}: ${out} in ${seconds.toFixed(1)} s (hyperframes ${HYPERFRAMES_VERSION})`
   )
-}
-
-/**
- * Makes a file `times` times with `make`, which returns where it wrote it,
- * saying each one's sum and how long it took; refused, past the first, unless
- * every sum matches it. Each run's file is read in `dir`.
- */
-async function sameBytes(
-  what: string,
-  times: number,
-  dir: string,
-  make: (run: number) => Promise<string>,
-  differ?: (first: string, other: string) => Promise<string>
-): Promise<void> {
-  const made: Array<{ file: string; sha: string }> = []
-  for (let run = 0; run < times; run++) {
-    const started = performance.now()
-    const file = await make(run)
-    const sha = await nodePorts(dir).sha256(file)
-    if (sha === null) throw new Refused(`${file} could not be read`)
-    const seconds = (performance.now() - started) / 1000
-    say(`${what} run ${String(run + 1)}: ${sha} in ${seconds.toFixed(1)} s`)
-    made.push({ file, sha })
-  }
-  const [first] = made
-  const other = made.find((m) => m.sha !== first?.sha)
-  if (first && other) {
-    const where = differ
-      ? `: ${await differ(first.file, other.file).catch((error: unknown) => `the frames could not be compared (${String(error)})`)}`
-      : ""
-    throw new Refused(`${what} is not the same bytes every run${where}`)
-  }
-  if (times > 1) say(`${what}: the same bytes ${String(times)} times`)
 }
 
 /** How many differing frames `prove` says where, past which it only counts them. */
@@ -461,6 +464,7 @@ async function promo(folder: string): Promise<void> {
   if (!read.success) throw new Refused(`the release: ${read.error.message}`)
   const release = themed(read.data)
   const out = given("out")
+  progress.step({ name: `walking ${release.app}` })
   const walked = await walkInto(
     release.app,
     await readJson(join(from, "sample.json")),
@@ -622,6 +626,7 @@ async function walkthrough(file: string): Promise<void> {
     values.speaker === undefined ? values.takes : join(out, "takes")
   let takes = new Map<string, StillTake>()
   if (values.speaker !== undefined) {
+    progress.step({ name: `saying ${String(lines.length)} lines` })
     const said = await sayLines({
       root: join(out, "takes"),
       ports: nodePorts(join(out, "takes")),
@@ -639,13 +644,14 @@ async function walkthrough(file: string): Promise<void> {
     takes = new Map(await takesIn(here(values.takes), lines))
   }
   const voiced = voicedWalkthrough(words, walked.data, friction, takes)
-  const cut =
-    saidInto === undefined
-      ? voiced.cut
-      : boundedByLaid(
-          voiced.cut,
-          await layTakes(out, here(saidInto), voiced.laid)
-        )
+  let cut = voiced.cut
+  if (saidInto !== undefined) {
+    progress.step({ name: "laying the takes" })
+    cut = boundedByLaid(
+      voiced.cut,
+      await layTakes(out, here(saidInto), voiced.laid)
+    )
+  }
   await writeFile(
     join(out, "cut-list.json"),
     `${JSON.stringify(cut, null, 1)}\n`
@@ -681,7 +687,24 @@ async function dashboardsSample(folder: string): Promise<void> {
   say(`the week to ${WEEK.to} of sample telemetry, in ${out}`)
 }
 
+/** The commands that render, and so say where they are as they go. */
+const LONG = new Set(["prove", "promo", "walkthrough", "video"])
+
 async function main(): Promise<void> {
+  const [command] = positionals
+  if (command === undefined || !LONG.has(command)) return dispatch()
+  progress = startProgress(`motion ${command}`, systemClock, (line) => {
+    process.stderr.write(`${line}\n`)
+  })
+  try {
+    await dispatch()
+    progress.finish()
+  } finally {
+    progress.stop()
+  }
+}
+
+async function dispatch(): Promise<void> {
   const [command, name] = positionals
   if (!name) throw new Refused(USAGE)
   switch (command) {
