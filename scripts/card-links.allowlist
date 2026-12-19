@@ -1,4 +1,4 @@
-# CL1 (docs/ui-fit/README.md, "2k"). Every phone surface that styles an
+# CDL1 (docs/ui-fit/README.md, "2k"). Every phone surface that styles an
 # element it can tap as a card (an outline and rounded corners) without the
 # shared CardLink, with exactly how many. `pnpm check:card-links` fails on any
 # file missing here, and on any count that no longer matches, in either
@@ -12,9 +12,9 @@
 # that opens something is `<CardLink>` (@some-ui/shared, #3234), with asChild
 # for a router link or a button.
 #
-# This file is where CL1 is reviewed. The check counts; it does not judge.
+# This file is where CDL1 is reviewed. The check counts; it does not judge.
 
-# Grandfathered: these were card-styled before CL1 landed, and each opens
+# Grandfathered: these were card-styled before CDL1 landed, and each opens
 # something: a page, a sheet, an entry, or the next screen of a flow. Debt,
 # not a judgment that each is fine: a count here may only fall (lower it in
 # the same change), and an entry leaves when its file draws the card with

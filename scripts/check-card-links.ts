@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Guardrail: CL1 (docs/ui-fit/README.md, "2k"). What counts, and what it
+// Guardrail: CDL1 (docs/ui-fit/README.md, "2k"). What counts, and what it
 // cannot see, live in packages/eslint/src/card-links.ts; the run is
 // site-count.ts's. Wired into the root `lint` script and a step of pr.yml's
 // `guards` job.

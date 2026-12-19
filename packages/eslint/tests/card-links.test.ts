@@ -1,5 +1,5 @@
 /**
- * CL1's count (docs/ui-fit/README.md, "2k"), as pure functions.
+ * CDL1's count (docs/ui-fit/README.md, "2k"), as pure functions.
  * `scripts/check-card-links.ts` feeds them the tree and
  * `scripts/card-links.allowlist`; these cases pin what a site is. Which files
  * are phone sources is `phone-sources.ts`, pinned through gestures.test.ts;

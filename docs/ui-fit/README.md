@@ -520,14 +520,14 @@ What the count cannot see (a line with no role, a role set by a spread, text
 that changes length in an element that stays) is in the module's header, and
 stays with review and the walks.
 
-### 2k. `pnpm check:card-links` (a count, CL1)
+### 2k. `pnpm check:card-links` (a count, CDL1)
 
 A card that opens something on the phone is drawn by the one shared part,
 `CardLink` (`@some-ui/shared`, #3234; its look is C644, held by
 `card-link-fit`). What keeps a new screen from copying a card's look onto a
 link or a button instead is a count of that shape in the source.
 
-> **CL1: a phone surface styles no tappable element as a card except through
+> **CDL1: a phone surface styles no tappable element as a card except through
 > `CardLink`, but for the ones listed as opening nothing.**
 >
 > - _Claim:_ every phone source file (`packages/eslint/src/phone-sources.ts`)

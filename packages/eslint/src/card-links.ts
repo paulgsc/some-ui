@@ -1,4 +1,4 @@
-// CL1 (docs/ui-fit/README.md, "2k"): a card that opens something, on the
+// CDL1 (docs/ui-fit/README.md, "2k"): a card that opens something, on the
 // phone, is drawn by the one shared part, `CardLink` (@some-ui/shared,
 // paulgsc/some-ui#3234), never a card look copied onto a link or a button.
 // Every phone source that styles an element it can tap as a card is listed in
@@ -125,10 +125,10 @@ export function findCardLinkViolations(
   return findCountViolations(actual, allowlist, REASON)
 }
 
-/** CL1 as `runCountedCheck` runs it (`scripts/check-card-links.ts`). */
+/** CDL1 as `runCountedCheck` runs it (`scripts/check-card-links.ts`). */
 export const CARD_LINKS_CHECK: CountedCheck = {
   tag: "card-links",
-  id: "CL1",
+  id: "CDL1",
   doc: "docs/ui-fit/README.md",
   allowlistFile: ALLOWLIST_FILE,
   reason: REASON,
