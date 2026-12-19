@@ -545,18 +545,27 @@ link or a button instead is a count of that shape in the source.
 >   hunk that rewords a `Not a card link:` line so it no longer says what the
 >   element does in place. Or a hunk to a file listed under a
 >   `Not a card link:` line that makes a counted element open a page, a sheet
->   or a screen, its count unchanged. Or a hunk to
->   `packages/eslint/src/card-links.ts` that narrows `cardLinkSites` or widens
->   `REASON`, or to `packages/eslint/src/phone-sources.ts` that narrows
->   `phoneSources`.
+>   or a screen, its count unchanged, or swaps one counted element for
+>   another that does. Or a hunk to `packages/eslint/src/card-links.ts` that
+>   narrows what `cardLinkSites` counts or `CARD_LINKS_CHECK` scopes, or
+>   widens `REASON`; to `packages/eslint/src/phone-sources.ts` that narrows
+>   `phoneSources`; to `packages/eslint/src/site-count.ts` or
+>   `packages/eslint/src/syntax.ts` that loosens the count's comparison or
+>   what `stringText` and `unwrap` read; or one that takes
+>   `check:card-links` out of the root `package.json`'s `lint` or out of
+>   `.github/workflows/pr.yml`.
 > - _Scope:_ `scripts/card-links.allowlist` and the files it names;
->   `packages/eslint/src/card-links.ts` and `phone-sources.ts`.
+>   `packages/eslint/src/card-links.ts`, `phone-sources.ts`, `site-count.ts`
+>   and `syntax.ts`; the root `package.json` and `.github/workflows/pr.yml`.
 > - _Why not enforced:_ that each site is listed at its count is enforced
 >   (`pnpm check:card-links`, in root `pnpm lint` and pr.yml). Whether an
 >   element opens something or acts in place is a reading of its handler no
->   AST can make; nor can a card look with no outline (a shadow or a tint
->   alone), one drawn by a child of the link (a `Link` around a `<Card>`), or
->   classes reached through a variable be counted, which stay review's.
+>   AST can make. Nor are these counted, and they stay review's: a card look
+>   with no outline (a shadow or a tint alone), one drawn by a child of the
+>   link (a `Link` around a `<Card>`), classes reached through a variable or
+>   a spread, a handler set by a spread, and a member tag (`motion.button`)
+>   with no `to`, `href` or `onClick`. A string under `className` that is no
+>   class (`x === "border"`) over-counts, and is listed.
 
 ### 3. CI
 
