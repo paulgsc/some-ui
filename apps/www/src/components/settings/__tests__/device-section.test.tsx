@@ -33,6 +33,10 @@ const home = vi.hoisted(
     forgot: boolean
     /** The pairing record's read, held until the test ends it (PO1). */
     held: Promise<void> | null
+    /** Home's answers, held until the test ends them (C2456). */
+    slow: Promise<void> | null
+    /** The phone's keeping of a pairing, held until the test ends it. */
+    keeping: Promise<void> | null
   } => ({
     sent: [],
     record: null,
@@ -40,6 +44,8 @@ const home = vi.hoisted(
     gone: [],
     forgot: false,
     held: null,
+    slow: null,
+    keeping: null,
   })
 )
 
@@ -58,10 +64,11 @@ const FINISHED: SessionRecord = {
 }
 
 vi.mock("@/lib/device-backend/native-http", () => ({
-  homeRequest: (
+  homeRequest: async (
     call: HomeRequest
   ): Promise<{ status: number; body: string }> => {
     home.sent.push(call)
+    await home.slow
     if (call.url.endsWith("/auth/pairing/finish")) {
       return Promise.resolve({
         status: 200,
@@ -85,9 +92,9 @@ vi.mock("@/lib/home-link/credential", () => ({
       await home.held
       return { record: home.record, lost: false }
     },
-    write: (record: string): Promise<void> => {
+    write: async (record: string): Promise<void> => {
+      await home.keeping
       home.record = record
-      return Promise.resolve()
     },
     clear: (): Promise<void> => {
       home.record = null
@@ -125,6 +132,8 @@ afterEach(() => {
   home.gone = []
   home.forgot = false
   home.held = null
+  home.slow = null
+  home.keeping = null
   localStorage.clear()
   vi.resetModules()
 })
@@ -264,6 +273,128 @@ describe("DeviceSection's Home server block", () => {
     // and open the first run's welcome (SIGNIN2).
     expect(localStorage.getItem("some-ui.home.welcome-not-now.v1")).toBe(
       "unpaired"
+    )
+  })
+
+  it("says it is signing out while home is told, and Don't wait for home forgets the key anyway (WT1, C2456)", async () => {
+    paired()
+    await open()
+    home.slow = new Promise(() => undefined)
+    await press(/^sign out of home$/i)
+    await press(/^yes, sign out$/i)
+    expect(screen.getByRole("status").textContent).toContain("Signing out...")
+    expect(home.sent).toHaveLength(1)
+    await press(/^don't wait for home$/i)
+    await waitFor(() =>
+      expect(screen.getByText(/^signed out on this phone/i)).toBeTruthy()
+    )
+    expect(screen.getByText(/home didn't answer/i)).toBeTruthy()
+    expect(home.record).toBeNull()
+    expect(screen.queryByText(/^signing out/i)).toBeNull()
+  })
+
+  it("pairs with a way out: Stop pairing keeps nothing and says so, and Cancel lets go too (WT1, C2456)", async () => {
+    await open()
+    const typed = document.querySelector("#home-server")
+    if (typed === null) throw new Error("no Home server field")
+    fireEvent.change(typed, { target: { value: "home.example" } })
+    home.slow = new Promise(() => undefined)
+    await press(/^pair\.\.\.$/i)
+    fireEvent.change(screen.getByLabelText(/code from your computer/i), {
+      target: { value: "K7QF 2M9X" },
+    })
+    await press(/^pair with home\.example$/i)
+    expect(screen.getByRole("status").textContent).toContain("Pairing...")
+    await press(/^stop pairing$/i)
+    // Stopped at once, in the person's terms, and the form stays to try again.
+    expect(screen.getByText(/you stopped pairing/i)).toBeTruthy()
+    expect(screen.queryByRole("status")?.textContent ?? "").not.toContain(
+      "Pairing..."
+    )
+    expect(home.record).toBeNull()
+
+    await press(/^pair with home\.example$/i)
+    expect(screen.getByRole("status").textContent).toContain("Pairing...")
+    await press(/^cancel$/i)
+    // Cancel lets the pairing go first, and the form stays to say so.
+    expect(screen.getByText(/you stopped pairing/i)).toBeTruthy()
+    expect(screen.queryByRole("status")?.textContent ?? "").not.toContain(
+      "Pairing..."
+    )
+    // Nothing waits now: Cancel closes it, and Pair opens it again.
+    await press(/^cancel$/i)
+    expect(screen.queryByLabelText("Home's address")).toBeNull()
+    await press(/^pair\.\.\.$/i)
+    expect(home.record).toBeNull()
+    expect(home.sent.map((call) => call.url)).toEqual([
+      "https://home.example/api/v1/auth/pairing/finish",
+      "https://home.example/api/v1/auth/pairing/finish",
+    ])
+  })
+
+  it("let go while the phone keeps a pairing, says it is checking, then what the phone holds (C2456)", async () => {
+    await open()
+    const typed = document.querySelector("#home-server")
+    if (typed === null) throw new Error("no Home server field")
+    fireEvent.change(typed, { target: { value: "home.example" } })
+    let kept: () => void = () => undefined
+    home.keeping = new Promise((resolve) => {
+      kept = resolve
+    })
+    await press(/^pair\.\.\.$/i)
+    fireEvent.change(screen.getByLabelText(/code from your computer/i), {
+      target: { value: "K7QF 2M9X" },
+    })
+    await press(/^pair with home\.example$/i)
+    await press(/^stop pairing$/i)
+    expect(screen.getByRole("status").textContent).toContain(
+      "Checking whether this phone kept the pairing..."
+    )
+    expect(screen.queryByRole("button", { name: /^stop pairing$/i })).toBeNull()
+    // Cancel waits out the read-back, so its end is seen.
+    expect(screen.getByRole("button", { name: /^cancel$/i })).toHaveProperty(
+      "disabled",
+      true
+    )
+    await act(async () => {
+      kept()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    await waitFor(() =>
+      expect(
+        screen.getByText(/^signed in to home at home\.example/i)
+      ).toBeTruthy()
+    )
+    expect(screen.queryByText(/^checking whether/i)).toBeNull()
+  })
+
+  it("Cancel while the phone keeps a pairing says it is checking, and the form stays until it ends (Codex on #4042)", async () => {
+    await open()
+    const typed = document.querySelector("#home-server")
+    if (typed === null) throw new Error("no Home server field")
+    fireEvent.change(typed, { target: { value: "home.example" } })
+    let kept: () => void = () => undefined
+    home.keeping = new Promise((resolve) => {
+      kept = resolve
+    })
+    await press(/^pair\.\.\.$/i)
+    fireEvent.change(screen.getByLabelText(/code from your computer/i), {
+      target: { value: "K7QF 2M9X" },
+    })
+    await press(/^pair with home\.example$/i)
+    await press(/^cancel$/i)
+    expect(screen.getByLabelText("Home's address")).toBeTruthy()
+    expect(screen.getByRole("status").textContent).toContain(
+      "Checking whether this phone kept the pairing..."
+    )
+    await act(async () => {
+      kept()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    await waitFor(() =>
+      expect(
+        screen.getByText(/^signed in to home at home\.example/i)
+      ).toBeTruthy()
     )
   })
 

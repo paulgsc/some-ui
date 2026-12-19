@@ -8,6 +8,14 @@
  * the guard clears the instant the promise settles. It adds a `working` state
  * to disable the control and a `failed` backstop; the wrappers it calls
  * already degrade to named outcomes rather than throwing.
+ *
+ * The way out (C2456, WT1): `fn` is handed an `AbortSignal`, and `letGo`
+ * abandons the intent under way. The signal aborts, the intent returns to
+ * idle at once, and whatever the abandoned call settles with later, a
+ * failure included, is stale: it is never shown or reported. What the call
+ * had already done is the callee's to settle and say (`home-link`'s pairing
+ * reads back what the phone kept). Only `letGo` makes a result stale, so a
+ * call site that never offers it behaves as before.
  */
 
 import { useCallback, useEffect, useRef, useState } from "react"
@@ -38,6 +46,11 @@ export type UseAsyncIntentResult<TVariables, TData> = {
   readonly presentation: IntentPresentation
   readonly start: (variables: TVariables) => void
   readonly reset: () => void
+  /**
+   * Stops waiting on the call under way: aborts its signal and returns to
+   * idle, and its late result is dropped. Does nothing unless working.
+   */
+  readonly letGo: () => void
   /** Counts `start`/`retry` calls; see `use-intent.ts`'s identical field. */
   readonly attempt: number
 }
@@ -55,7 +68,7 @@ type LocalState<TVariables, TData> =
  * prop that changed between render and click.
  */
 export function useAsyncIntent<TVariables, TData>(
-  fn: (variables: TVariables) => Promise<TData>,
+  fn: (variables: TVariables, signal: AbortSignal) => Promise<TData>,
   options: UseAsyncIntentOptions
 ): UseAsyncIntentResult<TVariables, TData> {
   const mapError = options.mapError ?? mapFileHostError
@@ -72,22 +85,39 @@ export function useAsyncIntent<TVariables, TData>(
   // `use-intent.ts`'s "Thundering-herd guard", cleared when the promise
   // settles since there is no mutation status here.
   const dispatchingRef = useRef(false)
+  // The call under way's abort, and the generation only `letGo` moves: a
+  // result from an older generation was let go, and is dropped.
+  const abortRef = useRef<AbortController | null>(null)
+  const generationRef = useRef(0)
 
   const run = useCallback((variables: TVariables): void => {
     if (dispatchingRef.current) return
     dispatchingRef.current = true
     setAttempt((n) => n + 1)
     setLocal({ status: "working" })
-    fnRef.current(variables).then(
-      (value) => {
-        dispatchingRef.current = false
-        setLocal({ status: "succeeded", value })
-      },
-      (error: unknown) => {
-        dispatchingRef.current = false
-        setLocal({ status: "failed", error, variables })
-      }
+    const controller = new AbortController()
+    abortRef.current = controller
+    const generation = generationRef.current
+    const settle = (next: LocalState<TVariables, TData>): void => {
+      if (generation !== generationRef.current) return
+      dispatchingRef.current = false
+      if (abortRef.current === controller) abortRef.current = null
+      setLocal(next)
+    }
+    fnRef.current(variables, controller.signal).then(
+      (value) => settle({ status: "succeeded", value }),
+      (error: unknown) => settle({ status: "failed", error, variables })
     )
+  }, [])
+
+  const letGo = useCallback((): void => {
+    const controller = abortRef.current
+    if (controller === null) return
+    abortRef.current = null
+    generationRef.current += 1
+    dispatchingRef.current = false
+    setLocal({ status: "idle" })
+    controller.abort()
   }, [])
 
   const retry = useCallback((): void => {
@@ -131,6 +161,7 @@ export function useAsyncIntent<TVariables, TData>(
     presentation: options.presentation,
     start: run,
     reset,
+    letGo,
     attempt,
   }
 }

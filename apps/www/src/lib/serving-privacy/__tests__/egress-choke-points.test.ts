@@ -137,6 +137,10 @@ const HOME_LINK_CALLERS = new Set([
   // to know the phone is on home's network; it sends nothing.
   "lib/clock/sensed-home.ts",
   "components/settings/device-section.tsx",
+  // LA8 (SIGNIN3, C2456): Settings' sign out, moved out of the Home server
+  // block so its wait is said in a file of its own; its Yes sends the one
+  // sign-out, its way out stops waiting on it.
+  "components/settings/device-sign-out.tsx",
   // LA8 (W5): Studio's Spoken, which per Play of a take whose audio isn't on
   // this phone asks home for it, and once a page asks home for the words of
   // each take of a part, through the same reads Takes on home and Studio's
