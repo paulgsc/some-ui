@@ -124,23 +124,8 @@ export function useAsyncIntent<TVariables, TData>(
     )
   }, [])
 
-  const letGo = useCallback((): void => {
-    const controller = abortRef.current
-    if (controller === null) return
-    abortRef.current = null
-    generationRef.current += 1
-    dispatchingRef.current = false
-    setLocal({ status: "idle" })
-    controller.abort()
-  }, [])
-
-  const retry = useCallback((): void => {
-    if (local.status !== "failed") return
-    run(local.variables)
-  }, [local, run])
-
-  // Ends the call under way as `letGo` does, so its result never lands over
-  // the idle it returns to (IR2, #4041); with none, it only returns to idle.
+  // Back to idle, ending the call under way if there is one: its signal
+  // aborts and its result is stale (IR2). The one place a call is ended.
   const reset = useCallback((): void => {
     const controller = abortRef.current
     abortRef.current = null
@@ -149,6 +134,16 @@ export function useAsyncIntent<TVariables, TData>(
     setLocal({ status: "idle" })
     controller?.abort()
   }, [])
+
+  // Ends the call under way; with none, it leaves the intent as it is.
+  const letGo = useCallback((): void => {
+    if (abortRef.current !== null) reset()
+  }, [reset])
+
+  const retry = useCallback((): void => {
+    if (local.status !== "failed") return
+    run(local.variables)
+  }, [local, run])
 
   useReportShownFailure(
     local.status === "failed" ? { error: local.error, attempt } : null,
