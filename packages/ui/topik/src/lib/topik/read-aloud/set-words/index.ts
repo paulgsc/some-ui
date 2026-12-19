@@ -75,5 +75,5 @@ export const SET_WORDS = {
   onPhone: (n: number, limit: number): string =>
     `${String(n)} of ${String(limit)} word sets on this phone`,
   /** Away from home, over the list (KH5). */
-  away: "Away from home. What's listed here is what this phone holds.",
+  away: "Away from home. The word sets listed here are the ones this phone holds.",
 } as const

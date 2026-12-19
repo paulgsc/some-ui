@@ -638,9 +638,10 @@ describe("HandheldLesson", () => {
     expect(kept.textContent).not.toContain("New")
     expect(screen.queryByText(/^Away from home\./)).toBeNull()
 
+    // Home doesn't answer now: what the list shows is what it already read.
     homeSetsWith({
       key: "pairing-1",
-      list: () => Promise.resolve([gone]),
+      list: () => Promise.reject(new Error("no answer")),
       away: true,
     })
     await screen.findByText(/^Away from home\./)

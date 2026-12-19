@@ -6,7 +6,7 @@
     "some-ui:packages/ui/topik/src/components/topik/handheld/material-list/index.tsx",
     "some-ui:packages/ui/topik/src/lib/topik/read-aloud/set-words/index.ts"
   ],
-  "chose": "How KH5 says the phone is away from home (C2506). The words go over the list in a Notice, \"Away from home. What's listed here is what this phone holds.\", and the list itself does not change: \"Kept on home\" stays where it is, since home going quiet is not content the person asked for (HS1, docs/ui-fit/README.md 2i), and each set on it opens from what this phone last read from home under its pairing, held in memory. After the app starts again away from home there is nothing held, so the section is not there. The readout counts every set on the phone, an older build's archived ones too, since those count toward the 50 until they leave.",
+  "chose": "How KH5 says the phone is away from home (C2506). The words go over the list in a Notice, \"Away from home. The word sets listed here are the ones this phone holds.\", and the list itself does not change: \"Kept on home\" stays where it is, since home going quiet is not content the person asked for (HS1, docs/ui-fit/README.md 2i), and each set on it opens from what this phone last read from home under its pairing, held in memory. After the app starts again away from home there is nothing held, so the section is not there. The readout counts every set on the phone, an older build's archived ones too, since those count toward the 50 until they leave.",
   "options": [
     "Say it over the list and leave the list as it is (chosen)",
     "A line in the list, hiding \"Kept on home\" while away, as #2105 first wrote it",
