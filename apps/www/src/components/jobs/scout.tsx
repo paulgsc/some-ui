@@ -17,7 +17,6 @@ import {
   MAX_SCOUT_LOCATION,
   MAX_SCOUT_TITLE,
   MAX_URL,
-  pacificDay,
   TRACKS,
 } from "@some-ui/job-desk"
 import { Badge, Button, Input, Label, Notice, Textarea } from "@some-ui/shared"
@@ -209,11 +208,7 @@ export const JobsScout = (): JSX.Element => {
           type="date"
           value={posted}
           disabled={notShown}
-          onChange={(e) => {
-            // A page can't show a day after today: today stands for one.
-            const today = pacificDay(new Date())
-            setPosted(e.target.value > today ? today : e.target.value)
-          }}
+          onChange={(e) => setPosted(e.target.value)}
         />
         <Button
           type="button"
