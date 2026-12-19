@@ -2,6 +2,14 @@
  * Files out through Android's share sheet: written to the app's cache, then
  * handed to `@capacitor/share`, so the person picks where they go (Drive,
  * say). Nothing here sends anything anywhere. Phone-only (`build.paths.ts`).
+ *
+ * A share can be let go (WT1, C2459): `ShareWait`'s signal stops the waiting,
+ * and the share settles `abandoned` at once. Writing stops between files; a
+ * sheet already open stays Android's, and `onSheet` told the caller it had
+ * opened, so the screen can say the files may have gone. What a let go
+ * abandons still holds its folder until its native work has ended, bounded
+ * by that work's deadline, so a second share never deletes files a sheet
+ * still holds open.
  */
 import type {
   ForeignOutcome,
@@ -18,6 +26,77 @@ import { isMissingPlugin } from "@/lib/intent/foreign"
 
 /** What a share came to: the person sent the files on, or backed out. */
 type Shared = Promise<ForeignOutcome<"shared" | "cancelled">>
+
+/**
+ * A share the person may let go of (WT1, C2459): `signal` stops the waiting,
+ * and `onSheet` is told once Android's share sheet opens, before the person
+ * picks where the files go.
+ */
+export type ShareWait = {
+  readonly signal: AbortSignal
+  readonly onSheet: () => void
+}
+
+/** Thrown inside a write the person let go of, between its files. */
+class LetGoBetweenFiles extends Error {
+  constructor() {
+    super("the share was let go while its files were written")
+    this.name = "LetGoBetweenFiles"
+  }
+}
+
+/** Resolves after `ms`, never rejecting: the bound on a native wait. */
+const after = (ms: number): Promise<void> =>
+  new Promise((resolve) => {
+    setTimeout(resolve, ms)
+  })
+
+/**
+ * Watches a call's native work: `track` wraps its `start`, and `ended`
+ * resolves once that work has settled, abandoned or not, at most
+ * `deadlineMs` after it began; at once if it never began.
+ */
+function nativeWork(deadlineMs: number): {
+  track: <T>(work: () => Promise<T>) => Promise<T>
+  ended: () => Promise<unknown>
+} {
+  let ended: Promise<unknown> = Promise.resolve()
+  return {
+    track: <T>(work: () => Promise<T>): Promise<T> => {
+      const running = work()
+      ended = Promise.race([
+        running.then(
+          () => undefined,
+          () => undefined
+        ),
+        after(deadlineMs),
+      ])
+      return running
+    },
+    ended: (): Promise<unknown> => ended,
+  }
+}
+
+/** `outcome`, or `abandoned` as soon as `signal` aborts first. */
+function orAbandoned<T>(
+  outcome: Promise<ForeignOutcome<T>>,
+  signal: AbortSignal | undefined
+): Promise<ForeignOutcome<T>> {
+  if (signal === undefined) return outcome
+  if (signal.aborted) return Promise.resolve({ status: "abandoned" })
+  return Promise.race([
+    outcome,
+    new Promise<ForeignOutcome<T>>((resolve) => {
+      signal.addEventListener(
+        "abort",
+        () => {
+          resolve({ status: "abandoned" })
+        },
+        { once: true }
+      )
+    }),
+  ])
+}
 
 /** Writing the files: a few megabytes at most (`SOUNDBITES_MAX_BYTES`). */
 const WRITE_DEADLINE_MS = 60_000
@@ -121,46 +200,73 @@ const sharing = new Map<string, Promise<unknown>>()
  * `dir`, replacing what an earlier share left there, so the cache holds at
  * most one share per `dir`; then opens the share sheet with them. Backing
  * out of the sheet is `cancelled`, not a failure. Shares to one `dir` run one
- * at a time, so a second never deletes files a sheet still holds open.
+ * at a time, so a second never deletes files a sheet still holds open, even
+ * one a let go abandoned. A let go (`wait`) settles it `abandoned` at once,
+ * waiting its turn included.
  */
-export function shareFiles(dir: string, title: string, files: Files): Shared {
-  const run = (): Shared => writeAndShare(dir, title, files)
+export function shareFiles(
+  dir: string,
+  title: string,
+  files: Files,
+  wait?: ShareWait
+): Shared {
+  const holds: Array<Promise<unknown>> = []
+  const run = (): Shared =>
+    writeAndShare(dir, title, files, wait, (ended) => {
+      holds.push(ended)
+    })
   const share = (sharing.get(dir) ?? Promise.resolve()).then(run, run)
-  sharing.set(dir, share)
-  return share
+  sharing.set(
+    dir,
+    share.then(() => Promise.all(holds))
+  )
+  return orAbandoned(share, wait?.signal)
 }
 
-async function writeAndShare(dir: string, title: string, files: Files): Shared {
-  const written = await callForeign({
+async function writeAndShare(
+  dir: string,
+  title: string,
+  files: Files,
+  wait: ShareWait | undefined,
+  hold: (ended: Promise<unknown>) => void
+): Shared {
+  const writing = nativeWork(WRITE_DEADLINE_MS)
+  const write = callForeign({
     port: PORT,
     deadlineMs: WRITE_DEADLINE_MS,
-    start: async (): Promise<Array<string>> => {
-      const { Directory, Encoding, Filesystem } =
-        await import("@capacitor/filesystem")
-      // Ignored: no folder from an earlier share is the usual case; writing
-      // the files below fails in its own words if the folder is unusable.
-      await Filesystem.rmdir({
-        path: dir,
-        directory: Directory.Cache,
-        recursive: true,
-      }).catch(() => undefined)
-      const uris: Array<string> = []
-      for (const { name, data } of files) {
-        const text = typeof data === "string"
-        const { uri } = await Filesystem.writeFile({
-          path: `${dir}/${name}`,
+    ...(wait === undefined ? {} : { signal: wait.signal }),
+    start: (signal) =>
+      writing.track(async (): Promise<Array<string>> => {
+        const { Directory, Encoding, Filesystem } =
+          await import("@capacitor/filesystem")
+        // Ignored: no folder from an earlier share is the usual case; writing
+        // the files below fails in its own words if the folder is unusable.
+        await Filesystem.rmdir({
+          path: dir,
           directory: Directory.Cache,
-          data: text ? data : await base64(data),
           recursive: true,
-          ...(text ? { encoding: Encoding.UTF8 } : {}),
-        })
-        uris.push(uri)
-      }
-      return uris
-    },
-  }).outcome
+        }).catch(() => undefined)
+        const uris: Array<string> = []
+        for (const { name, data } of files) {
+          if (signal.aborted) throw new LetGoBetweenFiles()
+          const text = typeof data === "string"
+          const { uri } = await Filesystem.writeFile({
+            path: `${dir}/${name}`,
+            directory: Directory.Cache,
+            data: text ? data : await base64(data),
+            recursive: true,
+            ...(text ? { encoding: Encoding.UTF8 } : {}),
+          })
+          uris.push(uri)
+        }
+        return uris
+      }),
+  })
+  hold(writing.ended())
+  const written = await write.outcome
   if (written.status !== "succeeded") return written
-  return shareUris(dir, title, written.value)
+  if (wait?.signal.aborted === true) return { status: "abandoned" }
+  return shareUris(dir, title, written.value, wait, hold)
 }
 
 /**
@@ -172,27 +278,34 @@ async function writeAndShare(dir: string, title: string, files: Files): Shared {
 export function shareUris(
   dir: string,
   title: string,
-  uris: ReadonlyArray<string>
+  uris: ReadonlyArray<string>,
+  wait?: ShareWait,
+  hold: (ended: Promise<unknown>) => void = () => undefined
 ): Shared {
   const settle = sidecarOpening(dir)
-  const shared = callForeign({
+  const sheet = nativeWork(SHARE_DEADLINE_MS)
+  const share = callForeign({
     port: PORT,
     deadlineMs: SHARE_DEADLINE_MS,
-    start: async (): Promise<"shared" | "cancelled"> => {
-      const { Share } = await import("@capacitor/share")
-      try {
-        await Share.share({ title, files: [...uris] })
-        return "shared"
-      } catch (error) {
-        if (error instanceof Error && error.message === "Share canceled") {
-          return "cancelled"
+    ...(wait === undefined ? {} : { signal: wait.signal }),
+    start: () =>
+      sheet.track(async (): Promise<"shared" | "cancelled"> => {
+        const { Share } = await import("@capacitor/share")
+        wait?.onSheet()
+        try {
+          await Share.share({ title, files: [...uris] })
+          return "shared"
+        } catch (error) {
+          if (error instanceof Error && error.message === "Share canceled") {
+            return "cancelled"
+          }
+          throw error
         }
-        throw error
-      }
-    },
-  }).outcome
-  void shared.finally(settle)
-  return shared
+      }),
+  })
+  hold(sheet.ended())
+  void sheet.ended().finally(settle)
+  return share.outcome
 }
 
 /**

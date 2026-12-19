@@ -67,7 +67,6 @@
 1 apps/www/src/components/studio/take-conveyor.tsx
 1 apps/www/src/components/studio/template-preview.tsx
 2 apps/www/src/components/studio/video-notes.tsx
-1 apps/www/src/routes/_dashboard/_apk/soundbites.tsx
 1 apps/www/src/routes/_dashboard/profile.tsx
 1 packages/ui/aph/src/components/aph-history/index.tsx
 3 packages/ui/aph/src/components/aph-log/index.tsx
@@ -143,12 +142,8 @@
 # Grandfathered at it. Landed at these counts with C2458, and only shrinks:
 # passing `wait` (IntentButton says the wait itself) lowers the count. An
 # entry joins neither group from the other from now on.
-1 apps/www/src/components/copy-button.tsx
 1 apps/www/src/components/player/completion-summary.tsx
 1 apps/www/src/components/practice/next-lesson.tsx
 5 apps/www/src/components/settings/account-section.tsx
 1 apps/www/src/components/settings/data-home-section.tsx
-1 apps/www/src/components/settings/device-storage.tsx
-1 apps/www/src/routes/_dashboard/_apk/journal/episodes/making.tsx
-1 apps/www/src/routes/_dashboard/_apk/journal/ideas.tsx
 6 apps/www/src/routes/_dashboard/sessions/index.tsx

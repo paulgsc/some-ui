@@ -461,7 +461,8 @@ describe("the study list's Let it go", () => {
     id: string,
     pairing: Pairing = "paired",
     promised: "home" | "phone-only" = "home",
-    over: Partial<LetGoPorts> = {}
+    over: Partial<LetGoPorts> = {},
+    signal?: AbortSignal
   ): ReturnType<typeof letSessionGo> =>
     letSessionGo(
       id,
@@ -478,6 +479,7 @@ describe("the study list's Let it go", () => {
           return { kind: "done", value: await r(phone.send) }
         },
         letGo: letGoUnchanged,
+        stop: () => undefined,
         remove: (asked) => {
           removed.push(asked)
           phone.sessions = phone.sessions.filter((s) => s.id !== asked)
@@ -487,7 +489,8 @@ describe("the study list's Let it go", () => {
           reported.push(`${failure.port}: ${failure.error.summary}`)
         },
         ...over,
-      }
+      },
+      signal
     )
 
   const onHome = (): Promise<Array<SessionRecord>> =>
@@ -504,6 +507,109 @@ describe("the study list's Let it go", () => {
       expect.objectContaining({ name: "Session a", status: "paused" }),
     ])
     expect(sent.some((call) => call.startsWith("DELETE "))).toBe(false)
+  })
+
+  it("let go before it starts: nothing is run, and it stays (C2456)", async () => {
+    phone.sessions = [onPhone("a", "paused")]
+    const controller = new AbortController()
+    controller.abort()
+    let runs = 0
+    await expect(
+      letGo(
+        "a",
+        "paired",
+        "home",
+        {
+          run: () => {
+            runs += 1
+            return Promise.resolve({ kind: "stopped" })
+          },
+        },
+        controller.signal
+      )
+    ).resolves.toEqual({ kind: "stopped" })
+    expect(runs).toBe(0)
+    expect(phone.sessions.map((s) => s.id)).toEqual(["a"])
+  })
+
+  it("let go while home is asked: it is the link's Stop, and the session stays (C2456)", async () => {
+    phone.sessions = [onPhone("a", "paused")]
+    const controller = new AbortController()
+    let stopped: (run: { kind: "stopped" }) => void = () => undefined
+    let stops = 0
+    const ended = letGo(
+      "a",
+      "paired",
+      "home",
+      {
+        run: () =>
+          new Promise((resolve) => {
+            stopped = resolve
+          }),
+        stop: () => {
+          stops += 1
+          stopped({ kind: "stopped" })
+        },
+      },
+      controller.signal
+    )
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(stops).toBe(0)
+    controller.abort()
+    await expect(ended).resolves.toEqual({ kind: "stopped" })
+    expect(stops).toBe(1)
+    expect(phone.sessions.map((s) => s.id)).toEqual(["a"])
+    expect(refreshed).toBe(0)
+  })
+
+  it("let go once home holds it, before the phone lets its copy go: the copy stays too (C2456)", async () => {
+    phone.sessions = [onPhone("a", "paused")]
+    const controller = new AbortController()
+    await expect(
+      letGo(
+        "a",
+        "paired",
+        "home",
+        {
+          run: async (r) => {
+            if (phone.send === null) throw new Error("no send")
+            const value = await r(phone.send)
+            // Home holds it, and the let go lands before the phone's turn.
+            controller.abort()
+            return { kind: "done", value }
+          },
+        },
+        controller.signal
+      )
+    ).resolves.toEqual({ kind: "stopped" })
+    expect(phone.sessions.map((s) => s.id)).toEqual(["a"])
+    expect(refreshed).toBe(0)
+    // Home has its copy; nothing on the phone left.
+    expect(await onHome()).toEqual([
+      expect.objectContaining({ name: "Session a" }),
+    ])
+  })
+
+  it("let go after the phone let its copy go: it is gone, as the list shows (C2456)", async () => {
+    phone.sessions = [onPhone("a", "paused")]
+    const controller = new AbortController()
+    await expect(
+      letGo(
+        "a",
+        "paired",
+        "home",
+        {
+          letGo: async (held) => {
+            const left = await letGoUnchanged(held)
+            controller.abort()
+            return left
+          },
+        },
+        controller.signal
+      )
+    ).resolves.toEqual({ kind: "kept-home" })
+    expect(phone.sessions.map((s) => s.id)).toEqual([])
+    expect(refreshed).toBe(1)
   })
 
   it("keeps it on the phone when home can't be reached, and says so", async () => {

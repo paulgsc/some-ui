@@ -11,11 +11,13 @@ import {
 } from "@/lib/share-files"
 
 const share = vi.hoisted(() => vi.fn())
+const writeFile = vi.hoisted(() => vi.fn())
+const rmdir = vi.hoisted(() => vi.fn())
 
 vi.mock("@capacitor/filesystem", () => ({
   Directory: { Cache: "CACHE" },
   Encoding: { UTF8: "utf8" },
-  Filesystem: { rmdir: (): Promise<void> => Promise.resolve() },
+  Filesystem: { rmdir, writeFile },
 }))
 vi.mock("@capacitor/share", () => ({ Share: { share } }))
 
@@ -23,7 +25,33 @@ beforeEach(() => {
   // A failure is reported (`reportFailure`); the console line is not under test.
   vi.spyOn(globalThis.console, "error").mockImplementation(() => undefined)
   share.mockReset().mockResolvedValue({})
+  writeFile
+    .mockReset()
+    .mockImplementation(({ path }: { path: string }) =>
+      Promise.resolve({ uri: `file:///${path}` })
+    )
+  rmdir.mockReset().mockResolvedValue(undefined)
 })
+
+/** A let go's signal, and the sheet's opening heard. */
+function letGoWait(): {
+  controller: AbortController
+  wait: { signal: AbortSignal; onSheet: () => void }
+  sheets: () => number
+} {
+  const controller = new AbortController()
+  let sheets = 0
+  return {
+    controller,
+    wait: {
+      signal: controller.signal,
+      onSheet: (): void => {
+        sheets += 1
+      },
+    },
+    sheets: () => sheets,
+  }
+}
 
 afterEach(() => {
   installShareSidecar(undefined)
@@ -106,6 +134,90 @@ describe("shareFiles", () => {
     await expect(shareFiles("out", "t", [])).resolves.toMatchObject({
       value: "shared",
     })
+  })
+})
+
+describe("letting a share go (WT1, C2459)", () => {
+  const FILES = [
+    { name: "a.txt", data: "a" },
+    { name: "b.txt", data: "b" },
+  ]
+
+  it("let go while its files are written: abandoned at once, the rest unwritten, and no sheet opens", async () => {
+    let written: () => void = () => undefined
+    writeFile.mockImplementationOnce(
+      ({ path }: { path: string }) =>
+        new Promise((resolve) => {
+          written = (): void => resolve({ uri: `file:///${path}` })
+        })
+    )
+    const { controller, wait, sheets } = letGoWait()
+    const shared = shareFiles("out", "t", FILES, wait)
+    await vi.waitFor(() => expect(writeFile).toHaveBeenCalledOnce())
+    controller.abort()
+    await expect(shared).resolves.toEqual({ status: "abandoned" })
+    written()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(writeFile).toHaveBeenCalledOnce()
+    expect(share).not.toHaveBeenCalled()
+    expect(sheets()).toBe(0)
+  })
+
+  it("let go while waiting its turn behind another share: abandoned at once, and it writes nothing", async () => {
+    let close: () => void = () => undefined
+    share.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          close = resolve
+        })
+    )
+    const first = shareFiles("queue", "t", [])
+    await vi.waitFor(() => expect(share).toHaveBeenCalledOnce())
+    const { controller, wait } = letGoWait()
+    const second = shareFiles("queue", "t", FILES, wait)
+    controller.abort()
+    await expect(second).resolves.toEqual({ status: "abandoned" })
+    close()
+    await expect(first).resolves.toMatchObject({ value: "shared" })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(writeFile).not.toHaveBeenCalled()
+    expect(share).toHaveBeenCalledOnce()
+  })
+
+  it("let go while its sheet is open: says the sheet opened, abandons at once, and the next share waits for that sheet before clearing its files", async () => {
+    let close: () => void = () => undefined
+    share.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          close = resolve
+        })
+    )
+    const { controller, wait, sheets } = letGoWait()
+    const shared = shareFiles("held", "t", FILES, wait)
+    await vi.waitFor(() => expect(share).toHaveBeenCalledOnce())
+    expect(sheets()).toBe(1)
+    controller.abort()
+    await expect(shared).resolves.toEqual({ status: "abandoned" })
+    const clearsBefore = rmdir.mock.calls.length
+    const next = shareFiles("held", "t", FILES)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    // The abandoned sheet still holds its files: nothing is cleared yet.
+    expect(rmdir.mock.calls.length).toBe(clearsBefore)
+    close()
+    await expect(next).resolves.toMatchObject({ value: "shared" })
+    expect(rmdir.mock.calls.length).toBe(clearsBefore + 1)
+  })
+
+  it("already let go: nothing is written and no sheet opens", async () => {
+    const { controller, wait, sheets } = letGoWait()
+    controller.abort()
+    await expect(shareFiles("out", "t", FILES, wait)).resolves.toEqual({
+      status: "abandoned",
+    })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(writeFile).not.toHaveBeenCalled()
+    expect(share).not.toHaveBeenCalled()
+    expect(sheets()).toBe(0)
   })
 })
 
