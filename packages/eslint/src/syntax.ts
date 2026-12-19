@@ -2,7 +2,7 @@
 // only, with no types. It imports only oxc-parser, and the package exports it
 // as source (`@some-ui/eslint-kit/syntax`), so anything run from source, the
 // root's check scripts among them, loads it with no build.
-import type { Node, Program } from "oxc-parser"
+import type { JSXAttributeItem, Node, Program } from "oxc-parser"
 import { parseSync, visitorKeys } from "oxc-parser"
 
 /**
@@ -75,6 +75,35 @@ export function stringText(node: Node): string | null {
     return node.value
   if (node.type === "TemplateLiteral" && node.expressions.length === 0)
     return node.quasis[0]?.value.cooked ?? null
+  return null
+}
+
+/**
+ * The text of the JSX attribute `name` (`role="alert"`, `role={"alert"}`,
+ * `` role={`alert`} ``), or null when it is absent, bare, or not a string.
+ */
+export function jsxAttributeText(
+  attributes: ReadonlyArray<JSXAttributeItem>,
+  name: string
+): string | null {
+  for (const property of attributes) {
+    if (
+      property.type !== "JSXAttribute" ||
+      property.name.type !== "JSXIdentifier" ||
+      property.name.name !== name
+    )
+      continue
+    const value = property.value
+    if (value === null) return null
+    if (value.type === "Literal") return value.value
+    const inner =
+      value.type === "JSXExpressionContainer" &&
+      value.expression.type !== "JSXEmptyExpression"
+        ? unwrap(value.expression)
+        : null
+    const text = inner === null ? null : stringText(inner)
+    if (text !== null) return text
+  }
   return null
 }
 

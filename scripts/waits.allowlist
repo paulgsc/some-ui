@@ -56,7 +56,6 @@
 1 apps/www/src/components/settings/device-voice-field.tsx
 2 apps/www/src/components/settings/study-nudge-section.tsx
 1 apps/www/src/components/settings/study-settings.tsx
-1 apps/www/src/components/settings/wake-alarm.tsx
 1 apps/www/src/components/studio/episode-feedback.tsx
 3 apps/www/src/components/studio/preview-pick.tsx
 1 apps/www/src/components/studio/run-again.tsx

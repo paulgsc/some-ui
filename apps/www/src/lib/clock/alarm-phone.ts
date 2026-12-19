@@ -4,12 +4,19 @@
  * it on reads the alarm at once, and what the phone then holds is kept
  * (`./signals-phone`). One per page load; the section reads its snapshot.
  */
-import { createListeners } from "@some-ui/core-utils"
+import { assertNever, createListeners } from "@some-ui/core-utils"
+import type { Waiting } from "@some-ui/intent-kit"
+import { briefWait } from "@some-ui/intent-kit"
 
 import { keepAndDrain } from "@/lib/clock/signals-phone"
-import { readAlarmSignal, turnAlarm } from "@/lib/device-signals"
+import {
+  READ_DEADLINE_MS,
+  readAlarmSignal,
+  turnAlarm,
+} from "@/lib/device-signals"
 import type { AlarmSwitch, SwitchEvent } from "@/lib/device-signals/switch"
 import { stepSwitch, SWITCH_START } from "@/lib/device-signals/switch"
+import { DEVICE_SIGNALS_WORDS as W } from "@/lib/device-signals/words"
 
 const listeners = createListeners()
 let current: AlarmSwitch = SWITCH_START
@@ -45,4 +52,27 @@ export async function turnWakeAlarm(on: boolean): Promise<void> {
     await keepAndDrain(outcome.value)
   } else if (outcome.status === "failed")
     dispatch({ type: "failed", problem: outcome.error.summary })
+}
+
+/**
+ * What the screen says while the switch waits on the phone (WT1): reading it
+ * and turning it are each one call of at most `READ_DEADLINE_MS`, waited
+ * through. Keeping what the phone then holds is after the switch has turned.
+ */
+export function alarmWaiting(s: AlarmSwitch): Waiting | null {
+  switch (s.at) {
+    case "reading": {
+      return briefWait(W.reading, READ_DEADLINE_MS)
+    }
+    case "turning": {
+      return briefWait(s.on ? W.turningOff : W.turningOn, READ_DEADLINE_MS)
+    }
+    case "unread":
+    case "shown": {
+      return null
+    }
+    default: {
+      return assertNever(s)
+    }
+  }
 }
