@@ -72,7 +72,7 @@ describe("micRecorder", () => {
     recording.discard()
   })
 
-  it("asks for no echo cancellation, so Android never enters call mode (VC5)", async () => {
+  it("asks for no echo cancellation, and keeps noise suppression and gain control (VC5)", async () => {
     startable(undefined)
     const asked = vi.fn((_constraints: MediaStreamConstraints) =>
       Promise.resolve(fakeStream().stream)
@@ -81,7 +81,11 @@ describe("micRecorder", () => {
     const recording = await micRecorder({ bitsPerSecond: 32_000 })()
     expect(asked).toHaveBeenCalledTimes(1)
     expect(asked.mock.calls[0]?.[0]).toMatchObject({
-      audio: { echoCancellation: false },
+      audio: {
+        echoCancellation: false,
+        noiseSuppression: true,
+        autoGainControl: true,
+      },
     })
     recording.discard()
   })
