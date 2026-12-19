@@ -64,11 +64,14 @@ function tinAt(W, Ht, t, f, at, acts){
   const x = W*0.7 - sz/2, y = gy - sz*0.92 + Math.sin(t*1.9)*Ht*0.005;
   g.save(); g.translate(x + sz/2 + (b.dx||0)*sz/96, y + sz*0.875 + (b.dy||0)*sz/96); g.rotate((b.rot||0)*Math.PI/180); g.scale(b.sx||1, b.sy||1);
   g.drawImage(img, -sz/2, -sz*0.875, sz, sz); g.restore();
+  // the score sits where a cutaway's window opens, so it steps aside while one shows
+  const scored = !CUTS.some(c => t >= c.at - 0.3 && t < c.at + c.dur + 0.3);
   const rx = W - W*0.03;
+  if (scored) {
   g.fillStyle = "#eef0ff"; g.font = `600 ${Math.round(Ht*0.045)}px Fredoka, sans-serif`; g.textAlign = "right";
   g.fillText(`${f.score} pts  ×${f.mult}`, rx, Ht*0.08);
   g.font = `600 ${Math.round(Ht*0.03)}px Nunito, sans-serif`; g.fillStyle = "#a9b0d8";
-  g.fillText(`${f.comebacks} comeback${f.comebacks===1?"":"s"} · ${f.outs} out${f.outs===1?"":"s"} · ${f.ums} um${f.ums===1?"":"s"} · kept by Tin Bird`, rx, Ht*0.13);
+  g.fillText(`${f.comebacks} comeback${f.comebacks===1?"":"s"} · ${f.outs} out${f.outs===1?"":"s"} · ${f.ums} um${f.ums===1?"":"s"} · kept by Tin Bird`, rx, Ht*0.13); }
   const dry = acts.find(a => a.e.kind === "dryOut");
   if (dry){ g.font = `700 ${Math.round(Ht*0.05)}px Fredoka, sans-serif`; g.fillStyle = "#ff5d73"; g.textAlign = "center"; g.fillText(`${Math.min(dry.age, dry.e.len).toFixed(1)} s`, at[0], at[1] + at[2]*2.3 + Ht*0.03); }
 }
@@ -102,7 +105,7 @@ function skyStadium(W, Ht, t, f, fx){
   g.globalAlpha = 1;
   // four light towers, each with its glow and a cone onto the field
   for (const fx0 of [0.07, 0.29, 0.71, 0.93]){
-    const x = fx0*W, top = Ht*0.12;
+    const x = fx0*W, top = Ht*0.24;  // below the chips and the score
     g.fillStyle = "#1d2748"; g.fillRect(x - 5, top, 10, Ht*0.4);
     const cone = g.createLinearGradient(0, top, 0, gy); cone.addColorStop(0, "rgba(255,248,220,.16)"); cone.addColorStop(1, "rgba(255,248,220,0)");
     g.fillStyle = cone; g.beginPath(); g.moveTo(x - 40, top + 20); g.lineTo(x + 40, top + 20); g.lineTo(x + (0.5 - fx0)*W*0.9 + 260, gy); g.lineTo(x + (0.5 - fx0)*W*0.9 - 260, gy); g.fill();

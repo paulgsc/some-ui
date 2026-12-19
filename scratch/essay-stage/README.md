@@ -110,16 +110,18 @@ LAB=…/scratch/voice-lab/lab RNNOISE=…/packages/video-render/src/rnnoise/sh.r
 
 ## For the kickers essay
 
-The kickers essay uses the same stage and two agents: the voice-prompt interviewer and a data analyst.
+The kickers essay uses the same stage with the voice-prompt interviewer, plus a data analyst added afterwards. Each choice
+below is set in its essay.json:
 
-- **Diarize with three speakers:** `diarize.py … 3`.
-- **Add the second agent under `take.agents`:** for example, `"an": {…}`. Its speed and its syllables
-  follow on their own.
-- **Give the analyst its own look:** today both agents are drawn by Tin Bird in the presenter costume
-  (`mkstage.py`, `tinAt`). Either give the analyst the cast's "analyst" role (tie, clipboard; `cast.mjs`
-  makes the frames), or draw a second figure. That choice belongs in `essay.json`, not in the code.
-- **Mochi holding a football:** a prop in `host-role.ts`'s family (`PROPS` today: clipboard,
-  microphone, pennant). Add it there as a new member, then draw Mochi's frames the way `cast.mjs`
-  draws Tin Bird's.
-- **Football backdrops:** the night sky is VOICE-LAB's `sky()`. A backdrop is a new case of it, not a
-  second stage.
+- **The analyst's lines are the synthetic lines (`asides`).** Several can follow one turn (`"after": {"8": ["t001",
+  "t002"]}`), and a line still plays when the turn before it is cut whole. A still can sit on a line: a cutaway
+  whose phrase is `"@t001"` opens with that line, for its length.
+- **Who speaks them:** `cast.asides` names the figure (`tin-sparrow-analyst`, frames from `cast.mjs`), where it
+  stands, its chip and its label. Tin Bird keeps its costume and its beak shut through them.
+- **The owner's prop:** `cast.owner.prop` (the football, a member of `host-role.ts`'s `PROPS`) swaps Mochi's drawing.
+- **Backdrops:** `backdrops` (`{"<segment n>": "night" | "stadium" | "goalpost"}`), each a case of `sky()` in
+  `mkstage.py`.
+- **A stills window** for every still: `media.window`. The score steps aside while one shows.
+- **Deliverables beside the video:** `thumb.mjs` fills video-render's thumbnail template (`thumbnail.genre`, the title
+  card's title). `description.py` writes the description with its chapters (`description`, `chapters`). `panel.py`
+  writes the turns list.

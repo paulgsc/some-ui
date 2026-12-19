@@ -36,12 +36,15 @@ _n = lambda w: re.sub(r"[^a-z0-9]", "", w.lower())
 _seq = [_n(w["text"]) for w in W]
 
 # The review panel's agreed cuts: whole sentences or clauses, each found once in the take's words.
+# A word that is only punctuation ("%") is matched past, and dropped with the words around it.
+_at = [i for i, x in enumerate(_seq) if x]
+_tok = [_seq[i] for i in _at]
 DROP = set()
 for ph in E.get("panelCuts", []):
     toks = [x for x in (_n(t) for t in ph.split()) if x]
-    hits = [i for i in range(len(_seq)) if _seq[i : i + len(toks)] == toks]
+    hits = [i for i in range(len(_tok)) if _tok[i : i + len(toks)] == toks]
     assert len(hits) == 1, f"a panel cut must match the take's words exactly once ({len(hits)} found)"
-    DROP.update(range(hits[0], hits[0] + len(toks)))
+    DROP.update(range(_at[hits[0]], _at[hits[0] + len(toks) - 1] + 1))
 
 
 def pieces_of(words, prev_end, next_start, drop=()):
@@ -159,7 +162,8 @@ for n, seg in enumerate(E["segments"], 1):
     prev_end = W[i - 1]["endMs"] / 1000
     next_start = W[j + 1]["startMs"] / 1000 if j + 1 < len(W) else ws[-1][2] + 1
     ps = pieces_of(ws, prev_end, next_start, {k - i for k in DROP if i <= k <= j})
-    if not ps:  # every word of it cut
+    if not ps:  # every word of it cut; a line that follows it still plays
+        aside(n)
         continue
     ea, eb = EDGE.get((i, j), (None, None))
     if ea is not None:
