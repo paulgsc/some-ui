@@ -77,7 +77,10 @@ import type { PortionOrderStore } from "@topik/lib/topik/adapter/portion-order"
 import { createPortionOrderStore } from "@topik/lib/topik/adapter/portion-order"
 import type { ReadAloudStore } from "@topik/lib/topik/adapter/read-aloud-store"
 import { createReadAloudStore } from "@topik/lib/topik/adapter/read-aloud-store"
-import type { OpenedStore } from "@topik/lib/topik/adapter/routine-files"
+import type {
+  OpenedStore,
+  RoutineFile,
+} from "@topik/lib/topik/adapter/routine-files"
 import {
   createOpenedStore,
   openedKey,
@@ -332,7 +335,11 @@ export const HandheldLesson = ({
   const addSetTexts = (
     texts: ReadonlyArray<string>,
     say: (note: StorageNote) => void,
-    keep: ReadonlyArray<string> = []
+    keep: ReadonlyArray<string> = [],
+    // Brought by home's answer, not picked (C2509): only a set leaving for
+    // it is said; one that doesn't fit, or can't be read, waits quietly on
+    // its card until it is opened.
+    arriving = false
   ): typeof added | null => {
     // Judged together first, so a group that doesn't fit says what the phone
     // holds now, not after its first set.
@@ -352,6 +359,7 @@ export const HandheldLesson = ({
       readAloud.heldByHome()
     )
     if (leaving === null) {
+      if (arriving) return null
       say({
         // The way out is home's copy: Settings › Home, pairing or Send now.
         tone: "full",
@@ -368,7 +376,7 @@ export const HandheldLesson = ({
     for (const text of texts) {
       const intake = intakeSet(text, next, keptWords)
       if (!intake.ok) {
-        say({ tone: "problem", text: intake.error })
+        if (!arriving) say({ tone: "problem", text: intake.error })
         return null
       }
       next = addSet(next, intake.deck, now().toISOString())
@@ -414,6 +422,7 @@ export const HandheldLesson = ({
     }
     // A set picked again that drops a word, or names its id as another
     // word, takes that word's pace, when it had one.
+    if (arriving && leavingAll.length === 0) return next
     say({
       tone: "done",
       text: SET_WORDS.added({
@@ -465,6 +474,38 @@ export const HandheldLesson = ({
     () => lessonItems(routine.data ?? [], openedKeys, added),
     [routine.data, openedKeys, added]
   )
+  // A scene home's answer brings joins the phone's 50 at once (KH6, C2509),
+  // so what the routine brought is on the phone away from home: once per
+  // scene while the lesson is open, making room as a pick does, and said
+  // only when a set leaves for it.
+  const arrived = useRef(new Set<string>())
+  const takeArrivals = useEffectEvent(
+    (files: ReadonlyArray<RoutineFile>): void => {
+      const scenes = files.filter(
+        (file) => file.kind === "scene" && !arrived.current.has(openedKey(file))
+      )
+      for (const scene of scenes) arrived.current.add(openedKey(scene))
+      // A scene comes in whole or not at all, as opening it would: one with
+      // a set this phone can't read waits on its card.
+      const missing = scenes.flatMap((scene) => {
+        if (scene.kind !== "scene") return []
+        const texts = scene.decks.map((deck) => JSON.stringify(deck))
+        const intakes = texts.map((text) => intakeSet(text, added, keptWords))
+        if (!intakes.every((intake) => intake.ok)) return []
+        return texts.filter((_, at) => {
+          const intake = intakes[at]
+          return (
+            intake?.ok === true &&
+            !added.some((set) => set.deck.id === intake.deck.id)
+          )
+        })
+      })
+      if (missing.length > 0) addSetTexts(missing, setRoutineNote, [], true)
+    }
+  )
+  useEffect(() => {
+    if (routine.data !== undefined) takeArrivals(routine.data)
+  }, [routine.data])
   // "Ready for you": the sets added and not opened, but for a routine
   // scene's, which are on its card under "From the routine".
   const readyOnList = useMemo(

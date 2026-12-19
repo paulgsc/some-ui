@@ -5,18 +5,13 @@
  * what it could not do. The handheld says from it when the routine last ran
  * and whether it brought anything new (`core/routine-status`).
  *
- * Kept on the device (`createRunLog`), so the phone still knows away from
- * home what home last told it, for each home it reads (the port's `key`).
- * The record only grows: a run is added once, by its name, and never
- * rewritten or dropped. A run is a few hundred bytes, one a day.
+ * Held in memory for the page (`createRunLog`), for each home it reads (the
+ * port's `key`). Home keeps every run, so the phone keeps none: before KH6
+ * it kept a copy under `topik:routine-runs`, which `forgetRoutineCopies`
+ * (`adapter/routine-files`) lets go.
  */
 
-import type { KeyedStorage } from "@some-ui/core-utils"
-import {
-  localStorageOrNull,
-  openRecord,
-  writeRecord,
-} from "@some-ui/core-utils"
+import { createListeners } from "@some-ui/core-utils"
 import { z } from "zod"
 
 export type RoutineRun = {
@@ -131,50 +126,23 @@ export function parseRoutineRuns(answer: unknown): RunsAnswer | null {
   return { runs, at: parsed.data.at }
 }
 
-export const ROUTINE_RUNS_KEY = "topik:routine-runs"
-
 const newestFirst = (a: RoutineRun, b: RoutineRun): number =>
   b.startedAt.localeCompare(a.startedAt) || b.name.localeCompare(a.name)
 
-/** What the phone holds for one home. */
+/** What the phone holds for one home, from home's answers this page load. */
 export type HeldRuns = {
   /** Newest first, by when each started. */
   runs: ReadonlyArray<RoutineRun>
   /** When home last answered, by its clock; null before any answer. */
   lookedAt: string | null
-  /** When this phone first heard from it, by home's clock. */
-  since: string | null
 }
 
-const NONE: HeldRuns = { runs: [], lookedAt: null, since: null }
-
-const Stored = z.iso.datetime()
-
-const StoredRun = RunSchema.omit({ schema: true, routine: true }).extend({
-  name: z.string().min(1),
-  startedAt: Stored,
-  finishedAt: Stored.nullable(),
-  nextBy: Stored.nullable(),
-})
-
-const StoredSchema = z.object({
-  version: z.literal(1),
-  homes: z.record(
-    z.string(),
-    z.object({
-      runs: z.array(StoredRun),
-      lookedAt: Stored.nullable(),
-      since: Stored.nullable(),
-    })
-  ),
-})
+const NONE: HeldRuns = { runs: [], lookedAt: null }
 
 const later = (a: string | null, b: string | null): string | null =>
   a === null ? b : b === null ? a : a > b ? a : b
-const earlier = (a: string | null, b: string | null): string | null =>
-  a === null ? b : b === null ? a : a < b ? a : b
 
-/** Both records of one home as one: every run of either, once. */
+/** Both of one home's answers as one: every run of either, once. */
 function merged(a: HeldRuns, b: HeldRuns): HeldRuns {
   const names = new Set(a.runs.map((run) => run.name))
   return {
@@ -182,7 +150,6 @@ function merged(a: HeldRuns, b: HeldRuns): HeldRuns {
       newestFirst
     ),
     lookedAt: later(a.lookedAt, b.lookedAt),
-    since: earlier(a.since, b.since),
   }
 }
 
@@ -194,48 +161,19 @@ export type RunLog = {
   subscribe: (listener: () => void) => () => void
 }
 
-function parseHomes(raw: string): Record<string, HeldRuns> | null {
-  try {
-    const parsed = StoredSchema.safeParse(JSON.parse(raw))
-    return parsed.success ? parsed.data.homes : null
-  } catch {
-    return null
-  }
-}
-
 /**
- * The runs heard on this device. An unreadable record is moved aside, never
- * written over (`openRecord`); with storage that throws, nothing is
- * written, and what was heard is held until the app closes.
+ * The runs home told this page, for each home it reads, in memory only
+ * (KH6, #2106): home keeps every run (its mailbox copy only grows) and
+ * serves the newest 31, a month, which is all the handheld shows.
  */
-export function createRunLog(
-  storage: KeyedStorage | null = localStorageOrNull()
-): RunLog {
-  /** What is stored, or null when storage throws (nothing may be written). */
-  const read = (): Record<string, HeldRuns> | null => {
-    if (storage === null) return null
-    const opened = openRecord(
-      storage,
-      ROUTINE_RUNS_KEY,
-      parseHomes,
-      `${ROUTINE_RUNS_KEY}:unreadable:`
-    )
-    if (opened.kind === "unreadable") return null
-    return opened.kind === "kept" ? opened.value : {}
-  }
-  const first = read()
-  let writable = first !== null
-  let homes = first ?? {}
-  const listeners = new Set<() => void>()
+export function createRunLog(): RunLog {
+  let homes: Record<string, HeldRuns> = {}
+  const listeners = createListeners()
   return {
     held: (key) => homes[key] ?? NONE,
     keep(key, answer): void {
       const was = homes[key] ?? NONE
-      const next = merged(was, {
-        runs: answer.runs,
-        lookedAt: answer.at,
-        since: answer.at,
-      })
+      const next = merged(was, { runs: answer.runs, lookedAt: answer.at })
       if (
         next.runs.length === was.runs.length &&
         next.lookedAt === was.lookedAt
@@ -243,35 +181,15 @@ export function createRunLog(
         return
       }
       homes = { ...homes, [key]: next }
-      // Another page on this device may have kept runs since this one read:
-      // what it kept is merged in, never written over.
-      const stored = writable ? read() : null
-      if (stored === null) writable = false
-      if (stored !== null && storage !== null) {
-        for (const [home, runs] of Object.entries(stored)) {
-          homes = { ...homes, [home]: merged(homes[home] ?? NONE, runs) }
-        }
-        writeRecord(
-          storage,
-          ROUTINE_RUNS_KEY,
-          JSON.stringify({ version: 1, homes }),
-          parseHomes
-        )
-      }
-      for (const listener of listeners) listener()
+      listeners.notify()
     },
-    subscribe(listener): () => void {
-      listeners.add(listener)
-      return (): void => {
-        listeners.delete(listener)
-      }
-    },
+    subscribe: listeners.add,
   }
 }
 
 let shared: RunLog | null = null
 
-/** One log per page load, over `localStorage`. */
+/** One log per page load. */
 export function sharedRunLog(): RunLog {
   shared ??= createRunLog()
   return shared

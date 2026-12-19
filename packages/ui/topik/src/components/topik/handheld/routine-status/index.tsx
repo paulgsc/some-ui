@@ -329,11 +329,6 @@ export const RoutineStatus = ({
                   </li>
                 ))}
               </ol>
-              {held.since !== null && (
-                <p className="text-muted-foreground mt-2 text-xs">
-                  {ROUTINE_WORDS.kept(held.since, today)}
-                </p>
-              )}
             </section>
           )}
           <RoutineLegend className="mt-4" />

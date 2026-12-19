@@ -39,7 +39,6 @@ import type {
   RoutineFile,
 } from "@topik/lib/topik/adapter/routine-files"
 import {
-  createHeldAnswers,
   createOpenedStore,
   createRoutineFeed,
 } from "@topik/lib/topik/adapter/routine-files"
@@ -373,6 +372,79 @@ describe("HandheldLesson", () => {
     decks,
   })
 
+  it("brings what the routine left onto a full phone by letting the oldest home holds leave, and says so (KH6, C2509)", async () => {
+    const store = createReadAloudStore(memoryStorage())
+    store.saveSets(
+      Array.from({ length: 50 }, (_, index) => ({
+        deck: {
+          ...STARTER_SET,
+          id: `filler-${index}`,
+          title: `Filler ${index}`,
+        },
+        addedAt: new Date(Date.UTC(2026, 0, 1, 0, index)).toISOString(),
+        openedAt: "a",
+        archivedAt: null,
+      }))
+    )
+    wordSetsHeldByHome(() => (): boolean => true)
+    try {
+      renderLesson({
+        speaker: voice(() => Promise.resolve({ kind: "heard" })),
+        readAloudStore: store,
+        routineFeed: {
+          list: () =>
+            Promise.resolve([
+              routineScene([
+                routineDeck("plans-2", "Plans"),
+                routineDeck("plans-2-lens", "Plans, lens"),
+              ]),
+            ]),
+        },
+      })
+      await waitFor(() => {
+        expect(store.sets().some((set) => set.deck.id === "plans-2")).toBe(true)
+      })
+      const ids = store.sets().map((set) => set.deck.id)
+      expect(ids).toHaveLength(50)
+      expect(ids).not.toContain("filler-0")
+      expect(ids).not.toContain("filler-1")
+      expect(
+        document.querySelector('[data-slot="routine-note"]')?.textContent
+      ).toContain("left this phone")
+    } finally {
+      wordSetsHeldByHome(() => (): boolean => false)
+    }
+  })
+
+  it("leaves what the routine left on its card, saying nothing, when home holds too few to make room (KH6)", async () => {
+    const store = createReadAloudStore(memoryStorage())
+    const before = Array.from({ length: 50 }, (_, index) => ({
+      deck: { ...STARTER_SET, id: `filler-${index}`, title: `Filler ${index}` },
+      addedAt: new Date(Date.UTC(2026, 0, 1, 0, index)).toISOString(),
+      openedAt: "a",
+      archivedAt: null,
+    }))
+    store.saveSets(before)
+    renderLesson({
+      speaker: voice(() => Promise.resolve({ kind: "heard" })),
+      readAloudStore: store,
+      routineFeed: {
+        list: () =>
+          Promise.resolve([
+            routineScene([
+              routineDeck("plans-2", "Plans"),
+              routineDeck("plans-2-lens", "Plans, lens"),
+            ]),
+          ]),
+      },
+    })
+    await screen.findByRole("region", { name: "From the routine" })
+    expect(store.sets().map((set) => set.deck.id)).toEqual(
+      before.map((set) => set.deck.id)
+    )
+    expect(document.querySelector('[data-slot="routine-note"]')).toBeNull()
+  })
+
   it("lists what the routine left as cards: a scene's read-aloud press adds the pair and reads, a drama plays, and both are marked opened", async () => {
     const store = createReadAloudStore(memoryStorage())
     const opened = createOpenedStore(memoryStorage())
@@ -431,9 +503,7 @@ describe("HandheldLesson", () => {
         .sort()
     ).toEqual(["plans-2", "plans-2-lens"])
     click("Stop reading aloud")
-    expect(
-      await screen.findByText('Added "Plans" and "Plans, lens".')
-    ).toBeTruthy()
+    await screen.findByRole("region", { name: "From the routine" })
     // Still listed, after the one not opened yet, and its lens set is on
     // its card, not listed again.
     const after = screen.getByRole("region", { name: "From the routine" })
@@ -535,7 +605,7 @@ describe("HandheldLesson", () => {
       within(waiting).getByRole("button", { name: "Read aloud: 약속" })
     )
     click("Stop reading aloud")
-    await screen.findByText('Added "Plans" and "Plans, lens".')
+    await screen.findByRole("region", { name: "From the routine" })
     const addedAt = store.sets().map((set) => set.addedAt)
 
     fireEvent.click(
@@ -988,9 +1058,9 @@ describe("HandheldLesson", () => {
     ).toBeNull()
   })
 
-  it("says when the routine last ran and what it left, from what the phone kept, away from home too", async () => {
-    const runs = createRunLog(memoryStorage())
-    const held = createHeldAnswers(memoryStorage())
+  it("says when the routine last ran and what it left, and puts what it left on the phone (KH6)", async () => {
+    const runs = createRunLog()
+    const store = createReadAloudStore(memoryStorage())
     const answer = {
       files: [
         {
@@ -1022,13 +1092,12 @@ describe("HandheldLesson", () => {
       ],
       at: "2026-10-14T05:00:00.000Z",
     }
-    const { feedWith } = renderLesson({
+    renderLesson({
       speaker: voice(() => Promise.resolve({ kind: "heard" })),
-      readAloudStore: createReadAloudStore(memoryStorage()),
+      readAloudStore: store,
       routineFeed: createRoutineFeed(
         { key: "home", list: () => Promise.resolve(answer) },
-        runs,
-        held
+        runs
       ),
     })
     const mark = await screen.findByRole("button", {
@@ -1043,27 +1112,23 @@ describe("HandheldLesson", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Done" }))
 
-    // Away from home: the look answers nothing, and what was kept still shows.
-    feedWith(
-      createRoutineFeed(
-        { key: "home", list: () => Promise.resolve({ files: [] }) },
-        runs,
-        held
-      )
-    )
-    expect(
-      await screen.findByRole("button", { name: /^The routine: New/ })
-    ).toBeTruthy()
-    const kept = await screen.findByRole("region", {
-      name: "From the routine",
+    // The scene's sets came onto the phone with home's answer, unopened and
+    // unannounced, so they are here away from home (C2509).
+    await waitFor(() => {
+      expect(
+        store
+          .sets()
+          .map((set) => set.deck.id)
+          .sort()
+      ).toEqual(["plans-2", "plans-2-lens"])
     })
-    expect(within(kept).getByRole("listitem").textContent).toContain("약속")
+    expect(store.sets().every((set) => set.openedAt === null)).toBe(true)
+    expect(screen.queryByText(/^Added/)).toBeNull()
   })
 
-  it("opens on the next lesson when asked: the routine's newest not opened, from what the phone kept, else a set added and not opened", async () => {
+  it("opens on the next lesson when asked: the routine's newest not opened, else a set on the phone not opened, away from home too", async () => {
     const store = createReadAloudStore(memoryStorage())
-    const held = createHeldAnswers(memoryStorage())
-    held.keep("home", "2026-10-14T05:00:00.000Z", {
+    const atHome = {
       files: [
         {
           folder: "scene",
@@ -1078,18 +1143,16 @@ describe("HandheldLesson", () => {
           },
         },
       ],
-    })
+    }
     const opened = createOpenedStore(memoryStorage())
     renderLesson({
       speaker: voice(() => Promise.resolve({ kind: "heard" })),
       readAloudStore: store,
       routineOpened: opened,
       initialOpen: "next",
-      // Away from home: the look brings nothing, and the kept answer opens.
       routineFeed: createRoutineFeed(
-        { key: "home", list: () => Promise.resolve({ files: [] }) },
-        createRunLog(memoryStorage()),
-        held
+        { key: "home", list: () => Promise.resolve(atHome) },
+        createRunLog()
       ),
     })
     expect(await screen.findByRole("button", { name: "Pause" })).toBeTruthy()
@@ -1099,7 +1162,8 @@ describe("HandheldLesson", () => {
     ).not.toBeNull()
     cleanup()
 
-    // Nothing new from the routine: the set added and not opened.
+    // Away from home, the app started again: nothing from the routine, and
+    // the scene's other set, on the phone since home's answer, opens.
     renderLesson({
       speaker: voice(() => Promise.resolve({ kind: "heard" })),
       readAloudStore: store,
@@ -1107,8 +1171,7 @@ describe("HandheldLesson", () => {
       initialOpen: "next",
       routineFeed: createRoutineFeed(
         { key: "home", list: () => Promise.resolve({ files: [] }) },
-        createRunLog(memoryStorage()),
-        held
+        createRunLog()
       ),
     })
     expect(await screen.findByRole("button", { name: "Pause" })).toBeTruthy()
@@ -1129,8 +1192,7 @@ describe("HandheldLesson", () => {
               answer = resolve
             }),
         },
-        createRunLog(memoryStorage()),
-        createHeldAnswers(memoryStorage())
+        createRunLog()
       ),
     })
     await screen.findByText("No dramas this week yet.")

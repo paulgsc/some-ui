@@ -33,7 +33,6 @@ const HELD: HeldRuns = {
     },
   ],
   lookedAt: RAN,
-  since: RAN,
 }
 
 /** A mark as drawn: its tone and its labels left out, so only its form is compared. */
