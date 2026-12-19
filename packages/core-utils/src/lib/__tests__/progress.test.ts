@@ -118,6 +118,15 @@ describe("startProgress", () => {
     expect(said).toHaveLength(3)
   })
 
+  it("stops the clock armed at the start, before any step", () => {
+    const { clock, advance } = fakeClock()
+    const said: Array<string> = []
+    const progress = startProgress("x", clock, (line) => said.push(line), 1000)
+    progress.stop()
+    advance(10_000)
+    expect(said).toEqual([])
+  })
+
   it("stops with no line when the work ends in a refusal", () => {
     const { clock, advance } = fakeClock()
     const said: Array<string> = []
