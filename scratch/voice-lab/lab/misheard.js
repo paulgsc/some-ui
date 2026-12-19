@@ -4,6 +4,11 @@
 const MISHEARD_KIND = {
   misheard: { say: "Misheard by the transcriber", fam: "transcriber" },
 }
+// Who a mishear is on (its cause's kind), beyond the voice moments below: a word the speaker said so it
+// was heard as another (enunciation) is the speaker's, not the transcriber's. A fix in the words file
+// says so with cause: "enunciation"; every other mishear is the transcriber's, caused by an overlapping
+// voice moment of the kinds below, or by nothing found.
+const SPEAKER_CAUSES = { enunciation: { say: "how it was said" } }
 // What can garble a word, nearest cause first: an overlapping moment of these kinds is the cause.
 const MISHEAR_CAUSES = [
   "mash",
@@ -70,6 +75,11 @@ function readWordsDoc(doc) {
       typeof f.said !== "string"
     )
       throw new Error("A correction in this file points at no words.")
+  for (const f of doc.fixes)
+    if (f.cause !== undefined && !Object.hasOwn(SPEAKER_CAUSES, f.cause))
+      throw new Error(
+        "A correction in this file names a cause this page doesn't know."
+      )
   return doc
 }
 
@@ -136,7 +146,7 @@ function misheardMoments(doc, events) {
       masked: h.masked,
       said: f.said,
       fixed: true,
-      cause: cause(t0, t1),
+      cause: f.cause !== undefined ? { kind: f.cause, t0 } : cause(t0, t1),
     })
   }
   for (let i = 0; i < W.length;) {
@@ -173,6 +183,7 @@ function misheardMoments(doc, events) {
 if (typeof module !== "undefined")
   module.exports = {
     MISHEARD_KIND,
+    SPEAKER_CAUSES,
     redact,
     readWordsDoc,
     correctedWords,

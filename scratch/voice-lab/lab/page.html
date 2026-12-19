@@ -519,6 +519,9 @@ const TIN = /*TIN*/;
 const H = TICK;
 
 Object.assign(KINDS, MISHEARD_KIND);
+// A moment's name on screen: a mishear the speaker caused says so, and is credited to the speaker.
+const sayOf = e => e.kind === "misheard" && e.cause && SPEAKER_CAUSES[e.cause.kind] ? `Misheard: ${SPEAKER_CAUSES[e.cause.kind].say}` : KINDS[e.kind].say + (e.cause ? ` (from the ${KINDS[e.cause.kind].say.toLowerCase()})` : "");
+const WEIGHT_SAY = {misheardEnunciation: "Misheard: how it was said (the speaker's)"};
 const FAM = {
   level:   {say:"Loudness",      col:"#f5b75b"},
   quality: {say:"Voice quality", col:"#ff5d73"},
@@ -598,7 +601,7 @@ const PARAMS = [
 function setWeights(d){ try { WEIGHTS = JSON.parse(JSON.stringify(d)); for (const k in WDEF.kinds) if (!WEIGHTS.kinds[k]) WEIGHTS.kinds[k] = {...WDEF.kinds[k]}; } catch(e){ WEIGHTS = JSON.parse(JSON.stringify(WDEF)); } renderWeights(); if (take) rescore(); }
 function renderWeights(){
   const row = (id, label, val, unit, why) => `<div class="wrow"><label for="${id}">${esc(label)}</label><input id="${id}" type="number" step="any" value="${+val.toFixed(4)}" aria-describedby="${id}-u"><small id="${id}-u">${esc(unit)}. ${esc(why)}</small></div>`;
-  $("weights").innerHTML = Object.entries(WEIGHTS.kinds).map(([k,v]) => row("w-"+k, KINDS[k].say, v.w*100, v.w < 0 ? "% of those who left, won back" : "% of listeners lost" + (v.per ? `, per ${v.per} s of it` : "") , v.why)).join("") +
+  $("weights").innerHTML = Object.entries(WEIGHTS.kinds).map(([k,v]) => row("w-"+k, KINDS[k] ? KINDS[k].say : WEIGHT_SAY[k], v.w*100, v.w < 0 ? "% of those who left, won back" : "% of listeners lost" + (v.per ? `, per ${v.per} s of it` : "") , v.why)).join("") +
     PARAMS.map(([k, label, unit, mul, why]) => row("p-"+k, label, WEIGHTS[k]*mul, unit, why)).join("");
 }
 $("weights").addEventListener("input", e => {
@@ -777,7 +780,7 @@ window.claude?.hot?.ready ? window.claude.hot.ready(restore) : restore(window.cl
 let famOn = new Set(Object.keys(FAM));
 $("fams").innerHTML = Object.entries(FAM).map(([k,f]) => `<button type="button" aria-pressed="true" data-f="${k}"><i style="background:${f.col}"></i>${f.say}</button>`).join("");
 $("fams").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; const k = b.dataset.f; famOn.has(k) ? famOn.delete(k) : famOn.add(k); b.setAttribute("aria-pressed", famOn.has(k)); renderList(); });
-const detail = e => e.kind === "misheard" ? `heard “${e.heard}”` + (e.fixed ? `, meant “${e.said}”` : ", unsure") + (e.cause ? `, from the ${KINDS[e.cause.kind].say.toLowerCase()} at ${mmss(e.cause.t0)}` : "") : e.len != null ? `${e.len.toFixed(1)} s` : e.kind==="trailOff" ? `fell ${e.drop} dB` : e.kind==="surge" ? (e.pitch >= 7 ? `pitch +${e.pitch} st` : `+${e.jump} dB`) :
+const detail = e => e.kind === "misheard" ? `heard “${e.heard}”` + (e.fixed ? `, meant “${e.said}”` : ", unsure") + (e.cause ? (SPEAKER_CAUSES[e.cause.kind] ? `, the speaker's: ${SPEAKER_CAUSES[e.cause.kind].say}` : `, from the ${KINDS[e.cause.kind].say.toLowerCase()} at ${mmss(e.cause.t0)}`) : "") : e.len != null ? `${e.len.toFixed(1)} s` : e.kind==="trailOff" ? `fell ${e.drop} dB` : e.kind==="surge" ? (e.pitch >= 7 ? `pitch +${e.pitch} st` : `+${e.jump} dB`) :
   e.kind==="crack" ? `${e.jump > 0 ? "up" : "down"} ${Math.abs(e.jump)} st` : e.fall != null ? `fell ${-e.fall} st` : e.rate != null ? `${e.rate} syllables/s` : `${(e.t1-e.t0).toFixed(1)} s`;
 let shown = [];
 function renderList(){
@@ -1048,7 +1051,7 @@ function chip(W,Ht,f,acts){
   const pill = (txt, col) => { const w = g.measureText(txt).width + Ht*0.06; g.fillStyle = "rgba(10,14,36,.72)"; g.beginPath(); g.roundRect(x,y,w,h,h/2); g.fill(); g.fillStyle = col; g.fillText(txt, x+Ht*0.03, y+h*0.68); y += h + Ht*0.012; };
   pill(head, f.c === "out" || f.c === "murmur" || f.c === "whisper" ? "#ff5d73" : f.c === "agent" ? "#c3a6ff" : f.c === "silent" ? "#a9b0d8" : "#f5b75b");
   g.font = `700 ${Math.round(Ht*0.034)}px Nunito, sans-serif`;
-  for (const e of names) pill(KINDS[e.kind].say + (e.cause ? ` (from the ${KINDS[e.cause.kind].say.toLowerCase()})` : ""), FAM[KINDS[e.kind].fam].col);
+  for (const e of names) pill(sayOf(e), FAM[KINDS[e.kind].fam].col);
   g.fillStyle = "rgba(255,255,255,.15)"; g.fillRect(x, y+Ht*0.005, W*0.22, Ht*0.012);
   g.fillStyle = f.life > 0.6 ? "#7fe0c3" : f.life > 0.3 ? "#f5b75b" : "#ff5d73"; g.fillRect(x, y+Ht*0.005, W*0.22*f.life, Ht*0.012);
   g.font = `700 ${Math.round(Ht*0.034)}px Nunito, sans-serif`; g.fillStyle = "#eef0ff"; g.fillText(`Still listening ${Math.round(stillAt(chip.t)*100)}%`, x, y + Ht*0.06);

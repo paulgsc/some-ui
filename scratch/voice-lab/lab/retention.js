@@ -26,6 +26,11 @@ const RETENTION_WEIGHTS = {
       w: 0,
       why: "A transcriber's slip costs a listener nothing: they hear the voice, not the transcript. Where the slip overlaps a mash or murmur, that moment already carries the cost.",
     },
+    misheardEnunciation: {
+      w: 0.006,
+      per: 2,
+      why: "A word said so it was heard as another is the speaker's, not the transcriber's: it costs listeners as words mashed together do (the owner's call). Size is mash's guess.",
+    },
     restart: {
       w: 0.003,
       why: "Direction from Fox Tree (1995, Journal of Memory and Language): false starts slowed listeners' word recognition, repetitions didn't. Size is a guess.",
@@ -66,6 +71,12 @@ const RETENTION_WEIGHTS = {
   comeback: 0.02, // of those who left, the share won back by a comeback
 }
 
+/** The weight a moment is costed by: a mishear the speaker caused (enunciation) has its own. */
+const weightOf = (e) =>
+  e.kind === "misheard" && e.cause && e.cause.kind === "enunciation"
+    ? "misheardEnunciation"
+    : e.kind
+
 function retention(evs, ticks, tick, pops, W = RETENTION_WEIGHTS) {
   const N = ticks.length,
     dur = N * tick,
@@ -89,7 +100,7 @@ function retention(evs, ticks, tick, pops, W = RETENTION_WEIGHTS) {
     // moments starting in this second
     while (k < es.length && es[k].t0 < s + 1) {
       const e = es[k++],
-        kw = W.kinds[e.kind]
+        kw = W.kinds[weightOf(e)]
       if (!kw) continue
       while (recent.length && recent[0] < e.t0 - W.densityWindow) recent.shift()
       const dens =
