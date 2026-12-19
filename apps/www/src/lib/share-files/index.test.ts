@@ -218,17 +218,32 @@ describe("letting a share go (WT1, C2459)", () => {
       await gate
       return { Share: { share } }
     })
-    const fresh = await import("@/lib/share-files")
-    const { controller, wait, sheets } = letGoWait()
-    const shared = fresh.shareFiles("slow", "t", [], wait)
-    await new Promise((resolve) => setTimeout(resolve, 0))
-    controller.abort()
-    await expect(shared).resolves.toEqual({ status: "abandoned" })
-    loaded()
-    await new Promise((resolve) => setTimeout(resolve, 0))
-    expect(share).not.toHaveBeenCalled()
-    expect(sheets()).toBe(0)
-    vi.doUnmock("@capacitor/share")
+    try {
+      const fresh = await import("@/lib/share-files")
+      const { controller, wait, sheets } = letGoWait()
+      const shared = fresh.shareFiles("slow", "t", [], wait)
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      controller.abort()
+      await expect(shared).resolves.toEqual({ status: "abandoned" })
+      loaded()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      expect(share).not.toHaveBeenCalled()
+      expect(sheets()).toBe(0)
+    } finally {
+      // The file's own mock again, for every test after this one: an
+      // unmock would leave the real plugin behind it.
+      loaded()
+      vi.resetModules()
+      vi.doMock("@capacitor/share", () => ({ Share: { share } }))
+    }
+  })
+
+  it("shares as before after the test above, through the file's own mock", async () => {
+    await expect(shareFiles("after", "t", [])).resolves.toEqual({
+      status: "succeeded",
+      value: "shared",
+    })
+    expect(share).toHaveBeenCalledOnce()
   })
 
   it("already let go: nothing is written and no sheet opens", async () => {
