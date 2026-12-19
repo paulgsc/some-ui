@@ -19,7 +19,6 @@
 # not a judgment that each is fine: a count here may only fall (lower it in
 # the same change), and an entry leaves when its file draws the card with
 # CardLink.
-1 packages/ui/topik/src/components/topik/change-material/topik-book-card/index.tsx
 
 # Not a card link: each picks or unfolds one of several where it is (a
 # scene item, what a note is about, a message, a quiz answer), and opens no
