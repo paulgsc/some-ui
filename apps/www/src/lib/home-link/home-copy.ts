@@ -99,7 +99,11 @@ export type CopySpec<P, C> = {
   readonly storage: () => KeyedStorage | null
   /** The pairing the phone is under now (`./model`'s `Pairing`). */
   readonly pairing: () => Pairing
-  /** Calls `listener` when the pairing may have changed; returns the unsubscribe. */
+  /**
+   * Calls `listener` when the pairing may have changed, never while it
+   * subscribes, and at least once as it stops being read (a read asked as
+   * the app starts waits on it); returns the unsubscribe.
+   */
   readonly watchPairing: (listener: () => void) => () => void
   /** Reads a kept `through` back; null when it isn't one. */
   readonly readThrough: (value: unknown) => C | null

@@ -204,8 +204,9 @@ describe("homeCopy", () => {
     })
     const read = copy.refresh()
     await new Promise((r) => setTimeout(r, 0))
+    const before = told
     pairAs({ kind: "paired", id: "p2" })
-    expect(told).toBeGreaterThan(0)
+    expect(told).toBeGreaterThan(before)
     home.release()
     await read
     stop()

@@ -32,8 +32,9 @@
  *   phone offline then back (its records sent later, about days the reader
  *   already read) × what the record is (one either phone takes as its own;
  *   one that stays with its phone: a sensed stretch, a Jobs share and its
- *   arrival) × the pairing (one home; unpaired; paired again, with another
- *   home, a reset one, or after the account was deleted).
+ *   arrival) × the pairing (one home; still being read as the app starts;
+ *   unpaired; paired again, with another home, a reset one, or after the
+ *   account was deleted).
  * - Tolerance: a Clock record about a day more than a week before the
  *   reader's last read, sent home only after that read, reaches it on a
  *   phone that reads from the start again (a reset one), not on this one;
@@ -44,7 +45,9 @@
  * - Proof: `__tests__/two-phones.test.ts`: two phones, each its own
  *   storage and its own link, against one home, in each order of writes and
  *   reads, one offline then back, two reads asked at once, a sensed stretch,
- *   a reset phone, and the pairing changing under a copy; and `lib/jobs/__tests__/home.test.ts`, "TP1: two
+ *   a reset phone, and the pairing changing under a copy;
+ *   `lib/home-link/__tests__/home-copy.test.ts`: a read asked before the
+ *   pairing is known, and an answer heard after it changed; and `lib/jobs/__tests__/home.test.ts`, "TP1: two
  *   phones on one home", in each order of A's record and exchange and B's
  *   exchange, A's share crossing to B, and a reset phone.
  */
