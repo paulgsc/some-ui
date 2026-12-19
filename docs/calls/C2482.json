@@ -1,0 +1,15 @@
+{
+  "id": "C2482",
+  "made": "2026-12-19",
+  "by": "claude",
+  "paths": ["packages/ui/rust-rounds/src/components/rust-week/flow.tsx", "scripts/card-links.allowlist"],
+  "chose": "Rust weeks' step rail stays a rail: its segments keep their outline and brand tint, and it is listed under its own `Not a card link:` group in the card-links allowlist rather than drawn with CardLink. A step moves the one flow it belongs to (aria-current=\"step\"), as a tab does, and opens no page, sheet or screen of its own; and an elevated, shadowed card per segment would make the rail the loudest thing on the screen, which C643 rules out.",
+  "options": [
+    "draw each step as a CardLink",
+    "keep the rail, listed as not a card link",
+    "restyle the rail without an outline, so the count no longer sees it"
+  ],
+  "gray": "#3234 grandfathered the rail as a card that opens something, but a step rail sits between a card and a tab; no check or earlier call says which, and the owner would see the difference on the Rust week screen.",
+  "undo": "Wrap the step button in flow.tsx in <CardLink asChild>, and move its allowlist line back under Grandfathered then drop it.",
+  "refs": ["#3234"]
+}
