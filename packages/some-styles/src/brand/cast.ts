@@ -766,11 +766,15 @@ const tinOwlet = (id: IdOf): Array<CastNode> => [
 const SPARROW =
   "M48 24C34 24 25 34 25 47C25 55 28 61 32 65C33 74 38 82 44 84L54 84C61 82 65 75 66 67C70 62 72 55 72 48C72 34 62 24 48 24Z"
 
-/** The one asking: a tin sparrow, head tilted, its antenna a question mark. */
+/**
+ * The one asking: a tin sparrow, head tilted, its antenna a question mark.
+ * Its figure is one group, so a role dresses it whole, and its beak has a
+ * lower half and a mouth behind it, so a voice can open it as the owlet's.
+ */
 const tinSparrow = (id: IdOf): Array<CastNode> => [
   tinDefs(id, LILAC),
   ...stage(id, { cy: 86, rx: 26 }),
-  el("g", { transform: "rotate(-8 48 54)" }, [
+  el("g", { transform: "rotate(-8 48 54)", "data-part": "figure" }, [
     el("path", {
       d: "M48 25C47 18 49 12 54 9C59 6 65 8 66 13C67 17 64 20 60.5 21",
       fill: "none",
@@ -794,6 +798,19 @@ const tinSparrow = (id: IdOf): Array<CastNode> => [
     ]),
     ...lens(id, 39, 45, 5.4, LILAC),
     ...lens(id, 57, 44, 6.4, LILAC),
+    el("ellipse", {
+      cx: 48.5,
+      cy: 54.6,
+      rx: 1.4,
+      ry: 1.1,
+      fill: "#1a1410",
+      "data-part": "mouth",
+    }),
+    el("path", {
+      d: "M46.3 53.6L50.7 53.6L48.5 57.6Z",
+      fill: "#a9853f",
+      "data-part": "beak-low",
+    }),
     el("path", { d: "M45 52.5L52 52.5L48.5 58Z", fill: url(id("brass")) }),
     el("ellipse", {
       cx: 37,

@@ -7,14 +7,17 @@
 import { createHash } from "node:crypto"
 import { describe, expect, it } from "vitest"
 
+import { castNodes, textOf } from "../cast"
 import type { Area, Beat, HostCharacter, SHARED_EMOTIONS } from "../host"
 import { EMOTIONS, HOST_CHARACTERS, hostAt, hostSvg } from "../host"
 import {
   COSTUME_PIECES,
+  dressed,
   EMOTION_TINTS,
   mixHex,
   PROPS,
   ROLE_LOOKS,
+  roleLookOf,
   roleOf,
   rolesOf,
   THEMES,
@@ -130,6 +133,38 @@ describe("each character's roles", () => {
     const frame = hostAt([beat("tin-owlet", "analyst")], 7, 1000, AREA)
     expect(frame?.svg).toContain('data-part="costume-tie"')
     expect(frame?.svg).toContain('data-part="prop-clipboard"')
+  })
+
+  it("dresses the tin sparrow, which no beat animates, as an essay's stage draws it", () => {
+    const bare = castNodes("tin-sparrow", (name) => `sp-${name}`)
+    const svg = textOf(
+      dressed("tin-sparrow", bare, roleLookOf("tin-sparrow", "analyst"), null)
+    )
+    const figure = svg.indexOf('data-part="figure"')
+    expect(figure).toBeGreaterThan(-1)
+    for (const part of ["costume-tie", "prop-clipboard", "beak-low", "mouth"])
+      expect(svg.indexOf(`data-part="${part}"`)).toBeGreaterThan(figure)
+    expect(svg).toContain("#b39dff")
+    expect(svg).not.toContain("#c3a6ff")
+    expect(
+      textOf(
+        dressed("tin-sparrow", bare, roleLookOf("tin-sparrow", "default"), null)
+      )
+    ).toBe(textOf(bare))
+  })
+
+  it("holds a football at the hand, a prop like any other", () => {
+    const svg = textOf(
+      dressed(
+        "mochi",
+        castNodes("mochi", (name) => `mo-${name}`),
+        { theme: "honey", costume: [], prop: "football" },
+        null
+      )
+    )
+    expect(svg.indexOf('data-part="prop-football"')).toBeGreaterThan(
+      svg.indexOf('data-part="figure"')
+    )
   })
 })
 

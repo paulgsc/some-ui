@@ -46,8 +46,9 @@ type ColoursOf<
  * character joins by an entry here and one in each table keyed by it (its
  * colours, themes, anchors, hand and roles), which the compiler asks for.
  * The one code it touches is `./host`'s `inRole`, a case per character that
- * narrows the beat (its `never` default asks for it). Today that is the
- * essays' two.
+ * narrows the beat (its `never` default asks for it), and only for a
+ * character a beat can name: the tin sparrow is dressed for an essay's
+ * stage, not animated by `./host`, so it has no case there.
  */
 type NamedColours = ColoursOf<{
   readonly mochi: "light" | "body" | "shade" | "feet" | "arm" | "glow" | "rim"
@@ -57,6 +58,15 @@ type NamedColours = ColoursOf<{
     | "sheen"
     | "dark"
     | "tuft"
+    | "rivet"
+    | "lens"
+    | "rim"
+  readonly "tin-sparrow":
+    | "light"
+    | "mid"
+    | "sheen"
+    | "dark"
+    | "antenna"
     | "rivet"
     | "lens"
     | "rim"
@@ -77,6 +87,7 @@ type SlotOf<C extends Who> = NamedColours[C]
 export const ROLES = {
   "tin-owlet": ["default", "analyst", "coach", "fan", "presenter"],
   mochi: ["default", "analyst", "coach", "fan", "presenter"],
+  "tin-sparrow": ["default", "analyst"],
 } as const satisfies Record<Who, ReadonlyArray<string>>
 
 export type RoleOf<C extends Who> = (typeof ROLES)[C][number]
@@ -86,6 +97,7 @@ export type Role = RoleOf<Who>
 export const THEMES = {
   "tin-owlet": ["tin", "slate", "field", "team"],
   mochi: ["honey", "slate", "field", "team"],
+  "tin-sparrow": ["tin", "slate"],
 } as const satisfies Record<Who, ReadonlyArray<string>>
 
 export type ThemeOf<C extends Who> = (typeof THEMES)[C][number]
@@ -102,7 +114,7 @@ export const COSTUME_PIECES = [
 export type CostumePiece = (typeof COSTUME_PIECES)[number]
 
 /** What a character can hold at its side. */
-export const PROPS = ["clipboard", "microphone", "pennant"] as const
+export const PROPS = ["clipboard", "microphone", "pennant", "football"] as const
 export type Prop = (typeof PROPS)[number]
 
 /**
@@ -163,6 +175,10 @@ export const ROLE_LOOKS: {
     fan: { theme: "team", costume: ["scarf"], prop: "pennant" },
     presenter: { theme: "honey", costume: ["bow-tie"], prop: "microphone" },
   },
+  "tin-sparrow": {
+    default: { theme: "tin", costume: [] },
+    analyst: { theme: "slate", costume: ["tie"], prop: "clipboard" },
+  },
 }
 
 /** Each character's roles, for a page listing them. */
@@ -193,6 +209,7 @@ export const roleLookOf = <C extends Who>(
 const EVERYDAY: { readonly [C in Who]: RoleLookOf<C> } = {
   "tin-owlet": ROLE_LOOKS["tin-owlet"].default,
   mochi: ROLE_LOOKS.mochi.default,
+  "tin-sparrow": ROLE_LOOKS["tin-sparrow"].default,
 }
 
 // ---- Themes: a palette swap over each character's named colours ----
@@ -320,12 +337,43 @@ const PALETTES: {
       trim: "#f8f8f8",
     },
   },
+  "tin-sparrow": {
+    tin: {
+      slots: {
+        light: "#e9eef3",
+        mid: "#b8c4cf",
+        sheen: "#eef3f7",
+        dark: "#6f7d8b",
+        antenna: "#7d8b99",
+        rivet: "#7c8a98",
+        lens: "#c3a6ff",
+        rim: "#efe6ff",
+      },
+      accent: "#2f4a7a",
+      trim: "#f4efe6",
+    },
+    slate: {
+      slots: {
+        light: "#cdd2da",
+        mid: "#7f8998",
+        sheen: "#d8dde4",
+        dark: "#3f4753",
+        antenna: "#5d6775",
+        rivet: "#4d5663",
+        lens: "#b39dff",
+        rim: "#e4dcff",
+      },
+      accent: "#8c1f2c",
+      trim: "#f0d9a0",
+    },
+  },
 }
 
 /** Each character's own colours: the theme every other is a swap of. */
 const HOME_THEME: { readonly [C in Who]: ThemeOf<C> } = {
   "tin-owlet": "tin",
   mochi: "honey",
+  "tin-sparrow": "tin",
 }
 
 /** A theme's palette for `who`. */
@@ -454,6 +502,12 @@ const ANCHORS: {
     crown: { x: 48, y: 18, scale: 1.05 },
     neck: { x: 48, y: 59.5, scale: 0.85 },
     hand: { x: 71, y: 66, scale: 0.95 },
+  },
+  // The sparrow's head tops out at 24, its beak's tip at 58, its right side at 72.
+  "tin-sparrow": {
+    crown: { x: 48, y: 25, scale: 0.95 },
+    neck: { x: 48.5, y: 60, scale: 0.8 },
+    hand: { x: 69, y: 66, scale: 0.9 },
   },
 }
 
@@ -666,6 +720,30 @@ const PROP_DRAWINGS: Readonly<
     }),
     hand(colour),
   ],
+  football: ({ hand: colour }) => [
+    el("g", { transform: "rotate(-32)" }, [
+      el("ellipse", {
+        cx: 0,
+        cy: -7,
+        rx: 9.6,
+        ry: 5.8,
+        fill: "#8a4a22",
+        ...stroke(0.8),
+      }),
+      el("path", {
+        d: "M-6.4 -11.2Q-7.4 -7 -6.4 -2.8M6.4 -11.2Q7.4 -7 6.4 -2.8",
+        fill: "none",
+        stroke: "#f4efe6",
+        "stroke-width": 1.1,
+      }),
+      el("path", {
+        d: "M-3.2 -7H3.2M-2.2 -8.6V-5.4M0 -8.6V-5.4M2.2 -8.6V-5.4",
+        stroke: "#f4efe6",
+        "stroke-width": 0.7,
+      }),
+    ]),
+    hand(colour),
+  ],
 }
 
 /** A piece at its anchor, named for a loop that might move it. */
@@ -687,6 +765,7 @@ const worn = (
 const HAND_SLOT: { readonly [C in Who]: SlotOf<C> } = {
   mochi: "body",
   "tin-owlet": "mid",
+  "tin-sparrow": "mid",
 }
 
 /** What `who` wears and holds for `look`, as nodes for its figure. */
