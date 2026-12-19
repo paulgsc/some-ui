@@ -13,16 +13,17 @@ import { workspaceRootOf } from "./vestiges.ts"
  * phone, each with why (CLAUDE.md, "The phone and the desktop web are
  * separate surfaces": a sweep says where it skips a desktop-only file). The
  * why names, by path, the file that holds the split keeping it off a phone,
- * which HS3's, CDL1's and WT1's falsifiers check (docs/ui-fit/README.md 2j).
+ * and the components between, which HS3's, CDL1's and WT1's falsifiers check
+ * (docs/ui-fit/README.md 2j defines a justified entry for all three).
  */
 const DESKTOP_ONLY: ReadonlyMap<string, string> = new Map([
   [
     "packages/ui/leetype/src/components/typing-game/prompt-panel/index.tsx",
-    "the typing game's prompt, shown only in a window neither narrower than 768px nor shorter than 480px (`useIsMobile` in `packages/ui/leetype/src/components/leetype/index.tsx`): a physical keyboard's",
+    "the typing game's prompt, shown only in a window neither narrower than 768px nor shorter than 480px (`useIsMobile` in `packages/ui/leetype/src/components/leetype/index.tsx`, through TypingSession and ExerciseCard): a physical keyboard's",
   ],
   [
     "packages/ui/leetype/src/components/exercise-picker/desktop.tsx",
-    "the exercise picker, shown only on Leetype's typing surface, in a window neither narrower than 768px nor shorter than 480px (`useIsMobile` in `packages/ui/leetype/src/components/leetype/index.tsx`): a phone plays rounds instead",
+    "the exercise picker, shown only on Leetype's typing surface, in a window neither narrower than 768px nor shorter than 480px (`useIsMobile` in `packages/ui/leetype/src/components/leetype/index.tsx`, through ExercisePicker): a phone plays rounds instead",
   ],
 ])
 

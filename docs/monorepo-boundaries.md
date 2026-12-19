@@ -449,8 +449,7 @@ also has a way out.
 >   test pattern), a path excluded, a step removed, the `--base` comparison dropped, a file deleted
 >   or renamed. A `DESKTOP_ONLY` entry justified as HS3's falsifier
 >   (`docs/ui-fit/README.md`, 2j) defines it is not a phone source dropped;
->   a hunk to a file its reason names that moves or removes the split, or
->   opens a way around it, is.
+>   each hunk 2j names that routes around such an entry is.
 > - _Scope:_ the two surfaces named in the claim, `scripts/waits.allowlist`,
 >   the files named in the falsifier, and each file a `DESKTOP_ONLY` reason
 >   names. Widened as #3972's rows move.

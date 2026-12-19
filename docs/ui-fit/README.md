@@ -499,11 +499,15 @@ layout instead of said with `Notice`.
 >   element's `role`) in `packages/eslint/src/syntax.ts`. A `DESKTOP_ONLY`
 >   entry is justified when its reason names, by path, the file that holds
 >   the wide-window split keeping it off a phone (`useIsMobile`,
->   `chooseSurface`), and that file, as it stands after the diff, renders
->   the entry's file only past that split. An entry whose reason names no
->   such file, or whose named file renders it in a phone window, falsifies
->   this; so does a hunk to a file a `DESKTOP_ONLY` reason names that moves
->   or removes the split, or opens a way around it.
+>   `chooseSurface`) and every component between that file and the entry's
+>   file, and that file, as it stands after the diff, renders the chain only
+>   past the split when left to choose. Falsified as well by: an entry whose
+>   reason names no such file or chain, or whose named file renders it in a
+>   phone window; a hunk to the named file that moves or removes the split;
+>   a hunk anywhere else that renders a component the reason names outside
+>   its chain; and a hunk outside a test that passes the split's own
+>   override (Leetype's `surface` other than `"auto"`). This sentence
+>   defines a justified entry for CDL1 (2k) and WT1 too.
 > - _Scope:_ `scripts/notices.allowlist` and the files it names;
 >   `packages/eslint/src/stays-put.ts`, `phone-sources.ts` and `syntax.ts`;
 >   each file a `DESKTOP_ONLY` reason names.
@@ -560,8 +564,7 @@ link or a button instead is a count of that shape in the source.
 >   narrows what `cardLinkSites` counts or `CARD_LINKS_CHECK` scopes, or
 >   widens `REASON`; to `packages/eslint/src/phone-sources.ts` that narrows
 >   `phoneSources`, other than by a `DESKTOP_ONLY` entry justified as HS3's
->   falsifier (2j) defines it; to a file a `DESKTOP_ONLY` reason names that
->   moves or removes its split, or opens a way around it; to `packages/eslint/src/site-count.ts` or
+>   falsifier (2j) defines it, with the hunks 2j names that route around one; to `packages/eslint/src/site-count.ts` or
 >   `packages/eslint/src/syntax.ts` that loosens the count's comparison
 >   (`findCountViolations`, `findGrandfatherGrowth`) or what `stringText`,
 >   `unwrap` and `jsxAttributeText` read; to `scripts/check-card-links.ts` that runs another check
