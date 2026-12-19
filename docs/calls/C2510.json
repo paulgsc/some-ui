@@ -1,0 +1,16 @@
+{
+  "id": "C2510",
+  "made": "2026-12-19",
+  "by": "owner",
+  "paths": [
+    "some-ui:packages/assurance/src/ledger.json",
+    "some-ui:packages/ui/topik/src/lib/topik/adapter/routine-files/index.ts",
+    "some-ui:packages/ui/topik/src/lib/topik/adapter/routine-runs/index.ts"
+  ],
+  "chose": "The owner (2026-12-19, in the coordinator's session), asked \"Can the phone's copies of the routine's runs and of home's routine answer be deleted, since home keeps every run and file, with both promises retired from the ledger?\", answered: \"yes, retire both, home keeps everything\".",
+  "undo": "Record a call that moves this one, on the owner's word.",
+  "refs": [
+    "#2106",
+    "#2100"
+  ]
+}
