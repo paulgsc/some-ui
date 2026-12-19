@@ -141,6 +141,40 @@ export const systemClock: ProgressClock = {
   },
 }
 
+/**
+ * A clock that moves only when told, calling back what falls due on the
+ * way: for a test, or a replay, of work that takes minutes.
+ */
+export function manualClock(): {
+  readonly clock: ProgressClock
+  readonly advance: (ms: number) => void
+} {
+  let now = 0
+  let timer: { at: number; then: () => void } | null = null
+  return {
+    clock: {
+      now: () => now,
+      after: (ms, then) => {
+        const mine = { at: now + ms, then }
+        timer = mine
+        return (): void => {
+          if (timer === mine) timer = null
+        }
+      },
+    },
+    advance: (ms): void => {
+      const end = now + ms
+      while (timer !== null && timer.at <= end) {
+        const due = timer
+        timer = null
+        now = due.at
+        due.then()
+      }
+      now = end
+    },
+  }
+}
+
 /** The longest a long step goes without a line, by default. */
 export const HEARTBEAT_MS = 15_000
 

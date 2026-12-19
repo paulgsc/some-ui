@@ -4,43 +4,14 @@
  * heartbeat, on a clock that stands in for the 332 s and 340 s renders the
  * owner sat through on Nov 8.
  */
-import type { ProgressClock } from "@some-ui/core-utils"
-import { HEARTBEAT_MS, startProgress } from "@some-ui/core-utils"
+import { HEARTBEAT_MS, manualClock, startProgress } from "@some-ui/core-utils"
 import { describe, expect, it } from "vitest"
 
 import { sameBytes } from "@video-motion/same-bytes"
 
-/** A clock that only moves when told, calling back what is due. */
-function fakeClock(): { clock: ProgressClock; advance: (ms: number) => void } {
-  let now = 0
-  let timer: { at: number; then: () => void } | null = null
-  return {
-    clock: {
-      now: () => now,
-      after: (ms, then) => {
-        const mine = { at: now + ms, then }
-        timer = mine
-        return (): void => {
-          if (timer === mine) timer = null
-        }
-      },
-    },
-    advance: (ms): void => {
-      const end = now + ms
-      while (timer !== null && timer.at <= end) {
-        const due = timer
-        timer = null
-        now = due.at
-        due.then()
-      }
-      now = end
-    },
-  }
-}
-
 describe("sameBytes, as motion prove runs it", () => {
   it("says each run of how many, with no silent stretch, and leaves stdout as it was", async () => {
-    const { clock, advance } = fakeClock()
+    const { clock, advance } = manualClock()
     const lines: Array<{ at: number; line: string }> = []
     const stdout: Array<string> = []
     const progress = startProgress("motion prove", clock, (line) =>
@@ -84,7 +55,7 @@ describe("sameBytes, as motion prove runs it", () => {
   })
 
   it("says it is finding the frames that differ before it refuses", async () => {
-    const { clock } = fakeClock()
+    const { clock } = manualClock()
     const lines: Array<string> = []
     const progress = startProgress("motion prove", clock, (l) => lines.push(l))
     let n = 0

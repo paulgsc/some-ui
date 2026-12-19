@@ -3,41 +3,11 @@ import { describe, expect, it } from "vitest"
 import {
   clockTime,
   HEARTBEAT_MS,
+  manualClock,
   progressLine,
   roughly,
   startProgress,
 } from "@core-utils/lib/progress"
-
-/** A clock that only moves when told, calling back what is due. */
-function fakeClock(): {
-  clock: Parameters<typeof startProgress>[1]
-  advance: (ms: number) => void
-} {
-  let now = 0
-  let timer: { at: number; then: () => void } | null = null
-  return {
-    clock: {
-      now: () => now,
-      after: (ms, then) => {
-        const mine = { at: now + ms, then }
-        timer = mine
-        return (): void => {
-          if (timer === mine) timer = null
-        }
-      },
-    },
-    advance: (ms): void => {
-      const end = now + ms
-      while (timer !== null && timer.at <= end) {
-        const due = timer
-        timer = null
-        now = due.at
-        due.then()
-      }
-      now = end
-    },
-  }
-}
 
 describe("roughly and clockTime", () => {
   it("say a time left roughly and a span on a clock face", () => {
@@ -78,7 +48,7 @@ describe("progressLine", () => {
 
 describe("startProgress", () => {
   it("never lets a long step go silent past the heartbeat", () => {
-    const { clock, advance } = fakeClock()
+    const { clock, advance } = manualClock()
     const said: Array<{ at: number; line: string }> = []
     const progress = startProgress("motion prove", clock, (line) =>
       said.push({ at: clock.now(), line })
@@ -105,7 +75,7 @@ describe("startProgress", () => {
   })
 
   it("stops when finished, and a new step restarts the wait", () => {
-    const { clock, advance } = fakeClock()
+    const { clock, advance } = manualClock()
     const said: Array<string> = []
     const progress = startProgress("x", clock, (line) => said.push(line), 1000)
     progress.step({ name: "a" })
@@ -119,7 +89,7 @@ describe("startProgress", () => {
   })
 
   it("stops the clock armed at the start, before any step", () => {
-    const { clock, advance } = fakeClock()
+    const { clock, advance } = manualClock()
     const said: Array<string> = []
     const progress = startProgress("x", clock, (line) => said.push(line), 1000)
     progress.stop()
@@ -128,7 +98,7 @@ describe("startProgress", () => {
   })
 
   it("stops with no line when the work ends in a refusal", () => {
-    const { clock, advance } = fakeClock()
+    const { clock, advance } = manualClock()
     const said: Array<string> = []
     const progress = startProgress("x", clock, (line) => said.push(line), 1000)
     progress.step({ name: "a" })

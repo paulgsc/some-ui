@@ -77,6 +77,7 @@ export type {
 export {
   clockTime,
   HEARTBEAT_MS,
+  manualClock,
   progressLine,
   roughly,
   startProgress,
