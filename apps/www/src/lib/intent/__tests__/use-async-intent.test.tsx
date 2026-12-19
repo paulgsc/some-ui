@@ -510,5 +510,77 @@ describe("useAsyncIntent", () => {
       })
       expect(summarize(result.current.state)).toBe('succeeded:"b"')
     })
+
+    it("ends the call once whatever mix of reset and letGo, twice included, and a later call is untouched", async () => {
+      const mixes: ReadonlyArray<ReadonlyArray<"reset" | "letGo">> = [
+        ["reset", "reset"],
+        ["letGo", "reset"],
+        ["reset", "letGo"],
+      ]
+      for (const mix of mixes) {
+        const call = held()
+        const { result, unmount } = renderHook(() =>
+          useAsyncIntent(call.fn, { presentation: "interactive" })
+        )
+        act(() => {
+          result.current.start("a")
+        })
+        for (const end of mix)
+          act(() => {
+            result.current[end]()
+          })
+        expect(summarize(result.current.state)).toBe("idle")
+        expect(call.signals[0]?.aborted).toBe(true)
+        act(() => {
+          result.current.start("b")
+        })
+        await act(async () => {
+          call.settle[0]?.ok("old")
+          await Promise.resolve()
+        })
+        expect(summarize(result.current.state)).toBe("working")
+        await act(async () => {
+          call.settle[1]?.ok("b")
+          await Promise.resolve()
+        })
+        expect(summarize(result.current.state)).toBe('succeeded:"b"')
+        unmount()
+      }
+    })
+
+    it("mid-retry: the retried call is ended as a first one is", async () => {
+      const call = held()
+      const { result } = renderHook(() =>
+        useAsyncIntent(call.fn, { presentation: "interactive" })
+      )
+      act(() => {
+        result.current.start("a")
+      })
+      await act(async () => {
+        call.settle[0]?.fail(new Error("first"))
+        await Promise.resolve()
+      })
+      expect(summarize(result.current.state)).toBe("failed:unknown")
+      act(() => {
+        matchIntent(result.current.state, {
+          idle: () => undefined,
+          working: () => undefined,
+          succeeded: () => undefined,
+          failed: (_error, retry) => {
+            retry()
+          },
+        })
+      })
+      expect(summarize(result.current.state)).toBe("working")
+      act(() => {
+        result.current.reset()
+      })
+      expect(call.signals[1]?.aborted).toBe(true)
+      await act(async () => {
+        call.settle[1]?.fail(new Error("late"))
+        await Promise.resolve()
+      })
+      expect(summarize(result.current.state)).toBe("idle")
+    })
   })
 })

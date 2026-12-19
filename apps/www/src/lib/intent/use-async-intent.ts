@@ -21,8 +21,9 @@
  * - Claim: once `letGo` or `reset` has run while a call is under way, that
  *   call's signal is aborted and its result, a failure included, never
  *   reaches the state or the failure report.
- * - Family: the orderings of a start, a `letGo` or `reset`, the call's
- *   settle (succeeded or failed), and a new start, before or after it.
+ * - Family: the orderings of a start or a retry, a `letGo` or `reset` (one,
+ *   both in either order, or twice), the call's settle (succeeded or
+ *   failed), and a new start, before or after it.
  * - Proof: `__tests__/use-async-intent.test.tsx`, "letGo" and "reset".
  */
 
@@ -97,8 +98,8 @@ export function useAsyncIntent<TVariables, TData>(
   // `use-intent.ts`'s "Thundering-herd guard", cleared when the promise
   // settles since there is no mutation status here.
   const dispatchingRef = useRef(false)
-  // The call under way's abort, and the generation only `letGo` moves: a
-  // result from an older generation was let go, and is dropped.
+  // The call under way's abort, and the generation only `letGo` and `reset`
+  // move, ending that call: a result from an older generation is dropped.
   const abortRef = useRef<AbortController | null>(null)
   const generationRef = useRef(0)
 
