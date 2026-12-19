@@ -7,8 +7,8 @@
  *
  * Held in memory for the page (`createRunLog`), for each home it reads (the
  * port's `key`). Home keeps every run, so the phone keeps none: before KH6
- * it kept a copy under `topik:routine-runs`, which nothing reads or writes
- * now (`adapter/routine-files` says why it is not cleared yet).
+ * it kept a copy under `topik:routine-runs`, which `forgetRoutineCopies`
+ * (`adapter/routine-files`) lets go (the owner, C2510).
  */
 
 import { createListeners } from "@some-ui/core-utils"

@@ -5425,7 +5425,7 @@
     {
       "store": "phone:routine-arrived",
       "class": "derived",
-      "growth": "Per routine scene whose word sets came onto the phone as home's answer brought them (folder/name), only added to: a few names a day; no cap (`topik:routine-arrived`, KH6, C2509).",
+      "growth": "Per routine scene the phone is done bringing in as home's answer brought it (folder/name): one whose word sets came onto the phone, or were all on it already; only added to: a few names a day; no cap (`topik:routine-arrived`, KH6, C2509).",
       "family": "routine-to-home"
     },
     {

@@ -1,6 +1,7 @@
 import type { JSX } from "react"
 import type { EngagementEvent } from "@some-ui/engagement"
 import { setEngagementSink } from "@some-ui/engagement"
+import { addFailureSink } from "@some-ui/intent-kit"
 import { elsewhere } from "@some-ui/shared"
 import type { Speaker } from "@some-ui/speech"
 import { memoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
@@ -606,6 +607,35 @@ describe("HandheldLesson", () => {
     await waitFor(() => {
       expect(store.sets().map((set) => set.deck.id)).toContain("a")
     })
+  })
+
+  it("says nothing on screen when an arrival that makes room can't be kept, and tells the log (KH6)", async () => {
+    const storage = memoryStorage()
+    const store = createReadAloudStore(storage)
+    store.saveSets(fillers(50))
+    storage.full = true
+    const failures: Array<string> = []
+    const stop = addFailureSink((failure) => failures.push(failure.port))
+    wordSetsHeldByHome(() => (): boolean => true)
+    try {
+      renderLesson({
+        homeSets: PAIRED,
+        speaker: voice(() => Promise.resolve({ kind: "heard" })),
+        readAloudStore: store,
+        routineFeed: {
+          list: () => Promise.resolve([sceneNamed("scene-a.json", "a")]),
+        },
+      })
+      await waitFor(() => {
+        expect(failures).toEqual(["word sets (routine arrival)"])
+      })
+      expect(document.querySelector('[data-slot="routine-note"]')).toBeNull()
+      expect(screen.queryByText(/couldn't keep that/)).toBeNull()
+      expect(store.sets()).toHaveLength(50)
+    } finally {
+      stop()
+      wordSetsHeldByHome(() => (): boolean => false)
+    }
   })
 
   it("says a picked set wasn't kept when the phone couldn't keep it, and shows nothing added", async () => {

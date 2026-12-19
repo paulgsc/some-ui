@@ -134,7 +134,6 @@ export function createRoutineFeed(
   port: RoutineFilesPort,
   runs: RunLog = sharedRunLog()
 ): RoutineFeed {
-  forgetRoutineCopies()
   const key = port.key ?? ""
   return {
     ...(port.key === undefined ? {} : { key: port.key }),

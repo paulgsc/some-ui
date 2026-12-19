@@ -39,6 +39,7 @@ import {
 import { assertNever, cn, dayOf, CONTENT_CACHES } from "@some-ui/core-utils"
 import type { PlaceOf } from "@some-ui/engagement"
 import { pageVisit, watchVisit } from "@some-ui/engagement"
+import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 import { Button, KeepOnShelf, KeptShelf, toPage } from "@some-ui/shared"
 import { AskScene } from "@topik/components/topik/handheld/ask-scene"
 import { CastSheet } from "@topik/components/topik/handheld/cast-sheet"
@@ -84,6 +85,7 @@ import type {
 import {
   createArrivedStore,
   createOpenedStore,
+  forgetRoutineCopies,
   openedKey,
 } from "@topik/lib/topik/adapter/routine-files"
 import { useHomeSets } from "@topik/lib/topik/adapter/server/home-sets-queries"
@@ -189,6 +191,21 @@ type HandheldLessonProps = {
    * hungry for?". Read once, on mount.
    */
   initialOpen?: LessonOpening
+}
+
+/**
+ * A routine scene that arrived unasked and couldn't be kept (quota, privacy
+ * mode): the owner asked for nothing, so it is said to the log, not the
+ * screen, and the scene is tried again next time (C2509).
+ */
+function reportNotKept(): void {
+  reportFailure({
+    port: "word sets (routine arrival)",
+    error: {
+      ...toIntentError(new Error("saveSets refused")),
+      summary: "This phone couldn't keep a routine scene's word sets.",
+    },
+  })
 }
 
 /** Each set as a card on the list, read as the drill reads it (`decks`). */
@@ -402,10 +419,8 @@ export const HandheldLesson = ({
       const words = wordsKeptAfter(next, ids, keptWords)
       next = withoutSets(next, ids)
       if (!readAloud.saveSetsKeepingWords(next, words)) {
-        say({
-          tone: "problem",
-          text: SET_WORDS.notKept,
-        })
+        if (arriving) reportNotKept()
+        else say({ tone: "problem", text: SET_WORDS.notKept })
         return null
       }
       setKeptWords(words)
@@ -425,7 +440,8 @@ export const HandheldLesson = ({
       if (!readAloud.saveSets(next)) {
         // Not kept: nothing shows as added, and a scene brought in is tried
         // again next time (C2509).
-        if (!arriving) say({ tone: "problem", text: SET_WORDS.notKept })
+        if (arriving) reportNotKept()
+        else say({ tone: "problem", text: SET_WORDS.notKept })
         return null
       }
       setAdded(next)
@@ -497,6 +513,11 @@ export const HandheldLesson = ({
   // a pick does and said only when a set leaves for it. One home holds too
   // few to make room for waits on its card, and is tried again next time.
   const [arrivedStore] = useState(() => routineArrived ?? createArrivedStore())
+  // What a build before KH6 kept of home's routine answers goes once, as the
+  // lesson first shows (C2510); idempotent, so a second mount does nothing.
+  useEffect(() => {
+    forgetRoutineCopies()
+  }, [])
   const triedHere = useRef(new Set<string>())
   const takeArrivals = useEffectEvent((): void => {
     const fresh = scenesToTry(
