@@ -494,10 +494,26 @@ layout instead of said with `Notice`.
 >   warning, progress). Or a hunk that rewords a `Content:` line so it no
 >   longer says what content the line is. Or a hunk that narrows
 >   `staysPutSites` in `packages/eslint/src/stays-put.ts`, `phoneSources` in
->   `packages/eslint/src/phone-sources.ts`, or `jsxAttributeText` (which
->   reads each element's `role`) in `packages/eslint/src/syntax.ts`.
+>   `packages/eslint/src/phone-sources.ts` (other than by a justified
+>   `DESKTOP_ONLY` entry, below), or `jsxAttributeText` (which reads each
+>   element's `role`) in `packages/eslint/src/syntax.ts`. A `DESKTOP_ONLY`
+>   entry is justified when its reason names, by path, the file that holds
+>   the wide-window split keeping it off a phone (`useIsMobile`,
+>   `chooseSurface`) and every component from that file to the entry's own
+>   component, and that file, as it stands after the diff, renders the chain only
+>   past the split when left to choose. Falsified as well by: an entry whose
+>   reason names no such file or chain, or whose named file renders it in a
+>   phone window; a hunk to the named file that moves or removes the split;
+>   a hunk anywhere else that renders a component the reason names outside
+>   its chain; and a hunk outside a test that passes the split's own
+>   override (Leetype's `surface` other than `"auto"`). This sentence
+>   defines a justified entry for CDL1 (2k) and WT1 too.
 > - _Scope:_ `scripts/notices.allowlist` and the files it names;
->   `packages/eslint/src/stays-put.ts`, `phone-sources.ts` and `syntax.ts`.
+>   `packages/eslint/src/stays-put.ts`, `phone-sources.ts` and `syntax.ts`;
+>   each file a `DESKTOP_ONLY` reason names; and every phone source
+>   (`phoneSources`) a hunk touches, since one that renders a component a
+>   `DESKTOP_ONLY` reason names, or passes the split's override, routes
+>   around the entry.
 > - _Why not enforced:_ that each line is listed at its count is enforced
 >   (`pnpm check:stays-put`, in root `pnpm lint` and pr.yml). Whether a line
 >   is content or news is a reading no AST can make; the walks in 2i measure
@@ -550,14 +566,17 @@ link or a button instead is a count of that shape in the source.
 >   another that does. Or a hunk to `packages/eslint/src/card-links.ts` that
 >   narrows what `cardLinkSites` counts or `CARD_LINKS_CHECK` scopes, or
 >   widens `REASON`; to `packages/eslint/src/phone-sources.ts` that narrows
->   `phoneSources`; to `packages/eslint/src/site-count.ts` or
+>   `phoneSources`, other than by a `DESKTOP_ONLY` entry justified as HS3's
+>   falsifier (2j) defines it, with the hunks 2j names that route around one; to `packages/eslint/src/site-count.ts` or
 >   `packages/eslint/src/syntax.ts` that loosens the count's comparison
 >   (`findCountViolations`, `findGrandfatherGrowth`) or what `stringText`,
 >   `unwrap` and `jsxAttributeText` read; to `scripts/check-card-links.ts` that runs another check
 >   or drops its arguments; or one that takes `check:card-links` out of the
 >   root `package.json`'s `lint`, or out of `.github/workflows/pr.yml`'s
 >   guards, conditions that step, or drops its `--base`.
-> - _Scope:_ `scripts/card-links.allowlist` and the files it names;
+> - _Scope:_ `scripts/card-links.allowlist` and the files it names; each
+>   file a `DESKTOP_ONLY` reason names, and every phone source a hunk
+>   touches (a bypass route, 2j);
 >   `scripts/check-card-links.ts`; `packages/eslint/src/card-links.ts`,
 >   `phone-sources.ts`, `site-count.ts` and `syntax.ts`; the root
 >   `package.json` and `.github/workflows/pr.yml`.

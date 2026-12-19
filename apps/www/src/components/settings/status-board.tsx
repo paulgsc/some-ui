@@ -315,8 +315,11 @@ export const StatusBoard = (): JSX.Element => {
       const j = kindJourney(files, kind)
       return j === null ? [] : [journeyRow(kind, j, now)]
     }),
-    // The routine's runs reach this phone only while Korean shows its files.
-    ...(routineFiles === undefined ? [] : [routineRow(routine)]),
+    // The routine's runs reach this phone only once Korean has looked at
+    // home since the app opened (KH6): before then there is no row.
+    ...(routineFiles === undefined || routine === null
+      ? []
+      : [routineRow(routine)]),
     ...(look === null ? [] : [look]),
     // A failed refresh keeps the last board, and the row says it's the last.
     ...(renders.data?.kind === "read"
