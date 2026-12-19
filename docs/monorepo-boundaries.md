@@ -492,9 +492,13 @@ also has a way out.
 >   that line deleted from `scripts/waits.allowlist`), a phone source
 >   dropped from the scope (a desktop-only or gated path, an audience, a
 >   test pattern), a path excluded, a step removed, the `--base` comparison dropped, a file deleted
->   or renamed.
-> - _Scope:_ the surfaces named in the claim, `use-async-intent.ts`, `scripts/waits.allowlist`
->   and the files named in the falsifier. Widened as #3972's rows move.
+>   or renamed. A `DESKTOP_ONLY` entry justified as HS3's falsifier
+>   (`docs/ui-fit/README.md`, 2j) defines it is not a phone source dropped;
+>   each hunk 2j names that routes around such an entry is.
+> - _Scope:_ the surfaces named in the claim, `use-async-intent.ts`,
+>   `scripts/waits.allowlist`, the files named in the falsifier, each file a
+>   `DESKTOP_ONLY` reason names, and every phone source a hunk touches (a
+>   bypass route, 2j). Widened as #3972's rows move.
 > - _Why not enforced:_ the count is: `pnpm check:waits` fails any file
 >   whose count differs from its entry, in either direction, and a `Waiting`
 >   with no way out for a long deadline cannot be constructed. Whether a
