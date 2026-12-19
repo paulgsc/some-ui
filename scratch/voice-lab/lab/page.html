@@ -1,0 +1,1117 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Keep it alive</title>
+    <meta
+      name="claude:search"
+      content="A playable prototype of a voice-driven creature for a video essay's background. A spoken recording is read for nineteen kinds of moment (trailing off, murmurs, whispers, sudden raises, voice cracks, long pauses where the voice dries out, mashed and misheard words and more), and an ember creature acts out each one with its own animation and sound while Mochi speaks along and Tin Bird keeps score. Below the night-sky stage, a modelled listener-retention curve and verdict with adjustable weights, and a tappable timeline of moments."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0f1430;
+        --band: #171e45;
+        --ink: #eef0ff;
+        --dim: #a9b0d8;
+        --amber: #f5b75b;
+        --coral: #ff5d73;
+        --mint: #7fe0c3;
+        --pink: #ff9de2;
+        --sky: #5cc8ff;
+        --line: #2b3470;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          16px/1.55 Nunito,
+          system-ui,
+          sans-serif;
+        overflow-x: clip;
+      }
+      main {
+        max-width: 1240px;
+        margin: 0 auto;
+        padding: 18px 16px 40px;
+      }
+      h1 {
+        font:
+          600 clamp(32px, 5vw, 48px)/1.05 Fredoka,
+          Nunito,
+          sans-serif;
+        margin: 6px 0 4px;
+      }
+      h2 {
+        font:
+          600 22px/1.2 Fredoka,
+          Nunito,
+          sans-serif;
+        margin: 28px 0 10px;
+      }
+      p {
+        margin: 0 0 10px;
+        max-width: 70ch;
+      }
+      .lede {
+        color: var(--dim);
+      }
+      .stage {
+        position: relative;
+        border-radius: 16px;
+        overflow: hidden;
+        background: #0a0e24;
+        aspect-ratio: 16/9;
+        margin-top: 14px;
+      }
+      .stage canvas {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      .busy {
+        position: absolute;
+        inset: auto 0 0 0;
+        padding: 10px 16px;
+        background: rgba(10, 14, 36, 0.85);
+        font-weight: 700;
+      }
+      .busy[hidden] {
+        display: none;
+      }
+      .busy i {
+        display: block;
+        height: 6px;
+        border-radius: 3px;
+        background: var(--line);
+        margin-top: 6px;
+        overflow: hidden;
+      }
+      .busy b {
+        display: block;
+        height: 100%;
+        width: 0;
+        background: var(--amber);
+      }
+      .bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+        margin: 14px 0;
+      }
+      button,
+      .file {
+        font:
+          700 16px Nunito,
+          sans-serif;
+        min-height: 44px;
+        padding: 0 18px;
+        border-radius: 22px;
+        border: 2px solid var(--line);
+        background: var(--band);
+        color: var(--ink);
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+      }
+      button:focus-visible,
+      .file:focus-within {
+        outline: 3px solid var(--amber);
+        outline-offset: 2px;
+      }
+      button.on,
+      button[aria-pressed="true"] {
+        background: var(--amber);
+        color: #2a1606;
+        border-color: var(--amber);
+      }
+      #play {
+        background: var(--coral);
+        border-color: var(--coral);
+        color: #fff;
+      }
+      .file {
+        position: relative;
+      }
+      .file input {
+        position: absolute;
+        opacity: 0;
+        width: 1px;
+        height: 1px;
+      }
+      .seg {
+        display: inline-flex;
+        border: 2px solid var(--line);
+        border-radius: 22px;
+        overflow: hidden;
+      }
+      .seg button {
+        border: 0;
+        border-radius: 0;
+      }
+      #src {
+        color: var(--dim);
+        font-size: 14px;
+      }
+      .trace {
+        background: var(--band);
+        border-radius: 14px;
+        padding: 10px 12px;
+      }
+      .trace canvas {
+        width: 100%;
+        height: 170px;
+        display: block;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      .keys {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 16px;
+        font-size: 14px;
+        color: var(--dim);
+        margin-top: 6px;
+      }
+      .keys i {
+        display: inline-block;
+        width: 12px;
+        height: 12px;
+        border-radius: 3px;
+        margin-right: 6px;
+        vertical-align: -1px;
+      }
+      .note {
+        font-size: 14px;
+        color: var(--dim);
+      }
+      .fams {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 10px 0;
+      }
+      .fams button {
+        min-height: 40px;
+        font-size: 15px;
+        padding: 0 14px;
+      }
+      .fams button[aria-pressed="true"] {
+        background: #222a5e;
+        color: var(--ink);
+        border-color: var(--dim);
+      }
+      .fams button[aria-pressed="false"] {
+        opacity: 0.55;
+      }
+      .fams button i {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        display: inline-block;
+      }
+      .list {
+        max-height: 420px;
+        overflow: auto;
+        background: var(--band);
+        border-radius: 14px;
+        padding: 6px;
+      }
+      .list button {
+        display: grid;
+        grid-template-columns: 4.2em 10px minmax(0, 1fr) auto;
+        gap: 10px;
+        align-items: center;
+        width: 100%;
+        border: 0;
+        border-radius: 10px;
+        background: none;
+        text-align: left;
+        font-weight: 600;
+        padding: 6px 10px;
+        min-height: 44px;
+      }
+      .list button:hover,
+      .list button.now {
+        background: #222a5e;
+      }
+      .list button i {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+      }
+      .list small {
+        color: var(--dim);
+        font-weight: 400;
+      }
+      .list .c {
+        display: inline-block;
+        width: 48px;
+        height: 6px;
+        border-radius: 3px;
+        background: var(--line);
+        overflow: hidden;
+        vertical-align: middle;
+      }
+      .list .c b {
+        display: block;
+        height: 100%;
+        background: var(--dim);
+      }
+      .kinds {
+        display: grid;
+        gap: 10px;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+      }
+      .kind {
+        background: var(--band);
+        border-radius: 12px;
+        padding: 12px 14px;
+        border-top: 4px solid var(--c);
+      }
+      .kind b {
+        display: block;
+        font:
+          600 18px Fredoka,
+          Nunito,
+          sans-serif;
+      }
+      .kind dl {
+        margin: 6px 0 0;
+        display: grid;
+        grid-template-columns: 5.2em minmax(0, 1fr);
+        gap: 3px 8px;
+        font-size: 15px;
+      }
+      .kind dt {
+        color: var(--dim);
+      }
+      .kind dd {
+        margin: 0;
+      }
+      .verdict {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px 28px;
+        align-items: flex-start;
+        margin-bottom: 10px;
+      }
+      .verdict b {
+        display: block;
+        font:
+          600 clamp(44px, 7vw, 64px)/1 Fredoka,
+          Nunito,
+          sans-serif;
+        color: var(--amber);
+      }
+      .verdict span {
+        color: var(--dim);
+      }
+      .verdict ul {
+        margin: 0;
+        padding-left: 18px;
+        max-width: 62ch;
+      }
+      #ret {
+        height: 140px;
+      }
+      .weights {
+        margin-top: 10px;
+        background: var(--band);
+        border-radius: 14px;
+        padding: 10px 14px;
+      }
+      .weights summary {
+        font-weight: 700;
+        cursor: pointer;
+        min-height: 32px;
+      }
+      .wrow {
+        display: grid;
+        grid-template-columns: minmax(0, 11em) 6.5em minmax(0, 1fr);
+        gap: 4px 12px;
+        align-items: center;
+        padding: 6px 0;
+        border-bottom: 1px solid var(--line);
+        font-size: 15px;
+      }
+      .wrow input {
+        font:
+          16px Nunito,
+          sans-serif;
+        width: 100%;
+        min-height: 40px;
+        border-radius: 8px;
+        border: 2px solid var(--line);
+        background: #0f1430;
+        color: var(--ink);
+        padding: 0 8px;
+      }
+      .wrow small {
+        color: var(--dim);
+      }
+      @media (max-width: 600px) {
+        .wrow {
+          grid-template-columns: minmax(0, 1fr) 6.5em;
+        }
+        .wrow small {
+          grid-column: 1/-1;
+        }
+      }
+      .rules {
+        display: grid;
+        gap: 8px;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
+      }
+      .rule {
+        background: var(--band);
+        border-radius: 12px;
+        padding: 12px 14px;
+      }
+      .rule b {
+        display: block;
+        font:
+          600 17px Fredoka,
+          Nunito,
+          sans-serif;
+      }
+      .rule span {
+        color: var(--dim);
+        font-size: 15px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Keep it alive</h1>
+      <p class="lede">
+        Your voice keeps a small creature alive, and every way a voice gives out
+        gets its own moment on stage: trailing off, a murmur, a whisper, a
+        crack, a creak, a long pause where the voice dries out, a sudden raise
+        after it, words mashed together. Mochi tries to buy it time, and Tin
+        Bird keeps score.
+      </p>
+
+      <div class="stage">
+        <canvas id="stage"></canvas>
+        <div class="busy" id="busy" hidden>
+          <span id="busytxt">Listening…</span><i><b id="busybar"></b></i>
+        </div>
+      </div>
+
+      <div class="bar">
+        <button id="play" type="button">▶ Play the sample ramble</button>
+        <label class="file"
+          >Use one of my takes<input
+            id="file"
+            type="file"
+            accept="audio/*,video/*"
+        /></label>
+        <label class="file"
+          >Add its words file<input
+            id="wordsfile"
+            type="file"
+            accept=".json,application/json"
+        /></label>
+        <button id="sfx" type="button" aria-pressed="true">Sounds on</button>
+        <span id="src"
+          >Sample: a voice the page synthesizes, scripted to show every kind of
+          moment.</span
+        >
+        <span id="wsrc" class="note"
+          >A take's words file adds the misheard moments; without one they're
+          off.</span
+        >
+      </div>
+
+      <div class="trace">
+        <canvas
+          id="trace"
+          aria-label="Timeline of the recording: loudness, life and moments. Tap to jump."
+        ></canvas>
+        <div class="keys" id="keys"></div>
+      </div>
+      <p class="note">
+        Tap the timeline to jump. The same recording always reads and plays out
+        the same way, the property a render needs. A take is read on this device
+        only.
+      </p>
+
+      <h2>Would they keep listening?</h2>
+      <div class="verdict">
+        <div>
+          <b id="vbig">–</b
+          ><span>still listening at the end, by this model</span>
+        </div>
+        <ul id="vtext"></ul>
+      </div>
+      <div class="trace">
+        <canvas
+          id="ret"
+          aria-label="Share still listening over the recording. Tap to jump."
+        ></canvas>
+      </div>
+      <p class="note">
+        This is a model with stated assumptions, not a measurement: no audience
+        data backs it. Everyone starts listening; each moment costs a share of
+        those still there, by its kind, how sure the reading is, how long it
+        runs and how much trouble came in the half minute before; a little is
+        lost every minute anyway, more after six; clear stretches and comebacks
+        win a few back. Where a published finding points the same way, the
+        weight names it; every size is a guess. Change any of them below.
+      </p>
+      <details class="weights">
+        <summary>The model's weights, yours to change</summary>
+        <div id="weights"></div>
+        <button id="wreset" type="button">Put the weights back</button>
+      </details>
+
+      <h2>Moments in this recording</h2>
+      <div
+        class="fams"
+        id="fams"
+        role="group"
+        aria-label="Show moments of"
+      ></div>
+      <div class="list" id="list"></div>
+      <p class="note" id="count"></p>
+
+      <h2>The moments it reads</h2>
+      <div class="kinds" id="kinds"></div>
+
+      <h2>Score</h2>
+      <div class="rules" id="score"></div>
+    </main>
+
+    <script id="voice-src">
+      /*VOICE_JS*/
+    </script>
+    <script>
+      /*SAMPLE_JS*/
+    </script>
+    <script>
+      /*MISHEARD_JS*/
+    </script>
+    <script>
+      /*RETENTION_JS*/
+    </script>
+    <script>
+      // host-live's livenessAt and host's idleAt, bundled as they are from packages/some-styles/src/brand (HOST5, #3526)
+      /*HOSTLIVE_JS*/
+    </script>
+    <script>
+{
+const MOCHI = /*MOCHI*/;
+const TIN = /*TIN*/;
+const H = TICK;
+
+Object.assign(KINDS, MISHEARD_KIND);
+const FAM = {
+  level:   {say:"Loudness",      col:"#f5b75b"},
+  quality: {say:"Voice quality", col:"#ff5d73"},
+  timing:  {say:"Timing",        col:"#7fe0c3"},
+  words:   {say:"Words",         col:"#ff9de2"},
+  melody:  {say:"Melody",        col:"#5cc8ff"},
+  transcriber: {say:"The transcriber's errors", col:"#c3a6ff"},
+};
+// What each moment is, how it's heard, what the stage does, and what it does to life.
+const DOC = {
+  trailOff: {heard:"The last syllables of a phrase fall 7 dB or more below the phrase's own, often with the pitch falling too.", anim:"Sinks and dims, trailing fading dots.", mochi:"worried", sfx:"A falling whistle", hit:-0.12},
+  murmur:   {heard:"0.8 s or more of mostly voiced speech 14 dB or more under your usual level.", anim:"Fog rolls over it; it goes soft-focus and sways slowly.", mochi:"ask", sfx:"A low rumble", hit:-0.06},
+  whisper:  {heard:"Half a second or more of sound with syllables in it but almost no voicing.", anim:"Turns see-through; wisps drift off it.", mochi:"dots", sfx:"A soft hiss", hit:-0.06},
+  surge:    {heard:"After quieter speech, half a second 9 dB louder near your full level, or the pitch leaping 7 semitones up.", anim:"Bursts upward with a flash and a ring of sparks.", mochi:"bang", tin:"flap", sfx:"A rising chirp and a ping", hit:+0.15},
+  crack:    {heard:"Mid-word the pitch flips 5 to 14 semitones, usually a sudden drop of an octave, and comes back within a fifth of a second.", anim:"Jolts, and a crack zigzags across it.", mochi:"bang", sfx:"A glitch: two clicks an octave apart", hit:-0.08},
+  creak:    {heard:"In the last 0.6 s of a phrase, at least 0.14 s far below your usual pitch or rough, the periodicity breaking up: vocal fry.", anim:"Rattles at a low buzz; grit falls from it.", mochi:"worried", sfx:"A slow crackle", hit:-0.06},
+  breathy:  {heard:"Voiced, but among the take's least regular and most hissy voiced sound for half a second: air leaking through.", anim:"Mist puffs out around it.", mochi:"puff", sfx:"An airy whoosh", hit:-0.05},
+  breath:   {heard:"Inside a pause, a soft unvoiced hump of noise 0.15 to 0.9 s long.", anim:"Swells and brightens: a breath refuels it.", mochi:"puff", sfx:"A soft inhale", hit:+0.06},
+  hesitate: {heard:"A pause of 1 to 2.2 s, surer when the phrase before hadn't settled on a falling pitch.", anim:"Freezes mid-air while a ring ticks round.", mochi:"dots", sfx:"Two soft ticks", hit:0},
+  dryOut:   {heard:"A pause of 2.2 s or more, or of 1.4 s after a trail-off. Faint half-sounds inside it don't end it.", anim:"A countdown ring drains while the ember chars to a cracked, smoking coal and sinks.", mochi:"blow", tin:"count", sfx:"Wind and a slowing heartbeat", hit:0},
+  rush:     {heard:"Three seconds at 1.4 times your usual syllable rate or faster.", anim:"Zips side to side with speed lines.", mochi:"swirl", sfx:"Rapid ticking", hit:-0.06},
+  drag:     {heard:"Three mostly voiced seconds at under 0.55 times your usual syllable rate.", anim:"Moves in slow motion, leaving a heavy trail.", mochi:"dots", tin:"sleepy", sfx:"A slow low wobble", hit:-0.06},
+  stretch:  {heard:"One sound held 0.38 s or more with a steady pitch and spectrum, inside a phrase.", anim:"Stretches like taffy.", mochi:"ask", sfx:"A rubbery held note", hit:-0.03},
+  mash:     {heard:"Two seconds at your usual pace or faster where the dips between syllables fill in and the consonants go soft, against the take's own.", anim:"Smears into overlapping copies of itself.", mochi:"swirl", sfx:"Stuttering grains", hit:-0.10},
+  filler:   {heard:"One steady, low vowel held 0.38 s or more at the edge of a phrase: an um or an uh.", anim:"Tilts while an \u201cum\u201d bubble floats up.", mochi:"ask", tin:"count", sfx:"A soft boop", hit:-0.05},
+  restart:  {heard:"A scrap of speech under 0.55 s, a short gap, then a phrase starting over.", anim:"Snaps back with a rewind.", mochi:"ask", sfx:"A reverse swoosh", hit:-0.06},
+  monotone: {heard:"Four seconds whose pitch barely moves: among the take's flattest 5%.", anim:"Its sway goes still and grey; a flat line runs through it.", mochi:"dots", tin:"sleepy", sfx:"A thin steady drone", hit:-0.08},
+  sink:     {heard:"A phrase of 1.8 s or more whose pitch falls 5 semitones or more.", anim:"Noses down and drifts lower.", mochi:"worried", sfx:"A falling buzz", hit:-0.06},
+  misheard: {heard:"The transcriber's error, not the speaker's. From the take's words file: each place the corrected words differ from what it heard, and each run of words it was least sure of; linked to a mash, murmur or whisper it overlaps. Costs no life and, by default, no listeners. Words that don't belong on screen are masked.", anim:"The heard words rise out of the smoke garbled, then snap to what was meant.", mochi:"ask", sfx:"A radio scramble, then a clear ding (a bleep where words are masked)", hit:0},
+};
+const PAUSE = {grace:0.6, base:0.12, grow:0.12};
+const MINSPAN = {misheard:2.4, crack:0.9, surge:1.4, breath:1.1, filler:1.3, restart:1.1, trailOff:1.4, stretch:1, creak:1.2};
+const PRIORITY = ["dryOut","misheard","crack","surge","restart","filler","breath","trailOff","whisper","murmur","creak","mash","rush","hesitate","breathy","stretch","drag","sink","monotone"];
+const COND = {
+  strong: {say:"Speaking up", life:+0.08, pts:3},
+  clear:  {say:"Clear",       life:+0.05, pts:2},
+  quiet:  {say:"Quieter",     life:-0.04, pts:0},
+  murmur: {say:"Murmur",      life:-0.18, pts:0},
+  whisper:{say:"Whisper",     life:-0.20, pts:0},
+  silent: {say:"Pause",       life: 0,    pts:0},
+  agent:  {say:"Tin Bird's turn", life:0, pts:0},
+  out:    {say:"Out! Mochi relights it", life:0, pts:0},
+};
+const SCORE = [
+  ["Life","Climbs while you speak clearly, drains in a murmur or a whisper, and drains faster the longer a pause goes on. Each moment adds or takes a little: a sudden raise or a breath gives some back."],
+  ["Mochi helps","Below half life, Mochi shields the flame: drains drop by 40%. Only your voice brings it back."],
+  ["Out","At zero the creature goes out; Mochi relights it 1.5 s later at a quarter life, and bringing it back above 60% from under 30% is a comeback, +100."],
+  ["Points","Two or three a second while clear, times the streak (up by one for every 10 s without a murmur or a dry-out, up to \u00d74). The comebacks are the story."],
+  ["Tin Bird's turn","When an agent voice speaks, the game rests: Tin Bird holds it, and no moment counts."],
+];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $ = id => document.getElementById(id);
+const clamp = (x,a=0,b=1) => Math.max(a, Math.min(b, x));
+const lerp = (a,b,u) => a+(b-a)*u;
+const mmss = t => `${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,"0")}`;
+const hash = (a,b=0) => { let h = Math.imul(a|0, 2654435761) ^ Math.imul(b|0, 1597334677); h ^= h>>>15; h = Math.imul(h, 2246822519); h ^= h>>>13; return (h>>>0)/4294967296; };
+
+$("kinds").innerHTML = Object.entries(KINDS).map(([k,v]) => { const d = DOC[k];
+  return `<div class="kind" style="--c:${FAM[v.fam].col}"><b>${esc(v.say)}</b><dl><dt>Heard as</dt><dd>${esc(d.heard)}</dd><dt>On stage</dt><dd>${esc(d.anim)}</dd><dt>Sound</dt><dd>${esc(d.sfx)}</dd></dl></div>`; }).join("");
+$("score").innerHTML = SCORE.map(([b,s]) => `<div class="rule"><b>${b}</b><span>${s}</span></div>`).join("");
+$("keys").innerHTML = `<span><i style="background:#eef0ff"></i>How loud, against your own level</span><span><i style="background:#7fe0c3;height:4px"></i>Life</span>` +
+  Object.values(FAM).map(f => `<span><i style="background:${f.col}"></i>${f.say}</span>`).join("") + `<span><i style="background:#9b8cff"></i>Tin Bird's turn</span>`;
+
+// ---- the retention model's weights: the page's copy, which the owner can change ----
+const WDEF = JSON.parse(JSON.stringify(RETENTION_WEIGHTS));
+let WEIGHTS = JSON.parse(JSON.stringify(WDEF)), retCache = null;
+const PARAMS = [
+  ["fatiguePerMin", "Lost every minute anyway", "% a minute", 100, "Direction from Guo, Kim & Rubin (2014, Learning at Scale): engagement with edX lecture videos fell as they got longer, past about six minutes. Size is a guess."],
+  ["longAfterMin", "…lost faster after", "minutes", 1, "Guess, after the same study's six minutes."],
+  ["longFactor", "…by", "times", 1, "Guess."],
+  ["densityWindow", "Recent trouble counts over", "seconds", 1, "Guess."],
+  ["densityFree", "Moments in that window that cost no extra", "moments", 1, "Guess."],
+  ["densityGain", "Each one beyond adds to the next one's cost", "%", 100, "Guess: trouble piling up tries patience faster."],
+  ["regainPerS", "Clear speech wins back, of those who left", "% a second", 100, "Guess: some come back, or would have stayed."],
+  ["comeback", "A comeback wins back, of those who left", "%", 100, "Guess."],
+];
+function setWeights(d){ try { WEIGHTS = JSON.parse(JSON.stringify(d)); for (const k in WDEF.kinds) if (!WEIGHTS.kinds[k]) WEIGHTS.kinds[k] = {...WDEF.kinds[k]}; } catch(e){ WEIGHTS = JSON.parse(JSON.stringify(WDEF)); } renderWeights(); if (take) rescore(); }
+function renderWeights(){
+  const row = (id, label, val, unit, why) => `<div class="wrow"><label for="${id}">${esc(label)}</label><input id="${id}" type="number" step="any" value="${+val.toFixed(4)}" aria-describedby="${id}-u"><small id="${id}-u">${esc(unit)}. ${esc(why)}</small></div>`;
+  $("weights").innerHTML = Object.entries(WEIGHTS.kinds).map(([k,v]) => row("w-"+k, KINDS[k].say, v.w*100, v.w < 0 ? "% of those who left, won back" : "% of listeners lost" + (v.per ? `, per ${v.per} s of it` : "") , v.why)).join("") +
+    PARAMS.map(([k, label, unit, mul, why]) => row("p-"+k, label, WEIGHTS[k]*mul, unit, why)).join("");
+}
+$("weights").addEventListener("input", e => {
+  const id = e.target.id, v = parseFloat(e.target.value); if (!Number.isFinite(v)) return;
+  if (id.startsWith("w-")) WEIGHTS.kinds[id.slice(2)].w = v/100;
+  else { const p = PARAMS.find(q => "p-"+q[0] === id); if (p) WEIGHTS[p[0]] = v/p[3]; }
+  if (take) rescore();
+});
+$("wreset").addEventListener("click", () => setWeights(WDEF));
+function verdict(){
+  const r = take.ret, pts = x => (x*100).toFixed(1);
+  $("vbig").textContent = Math.round(r.end*100) + "%";
+  const li = [
+    r.top.length ? `Lost most to ${r.top.map(x => `${KINDS[x.kind].say.toLowerCase()} (${pts(x.lost)} points)`).join(", ")}.` : "Nothing cost listeners.",
+    `Worst minute: ${mmss(r.worst.at)} to ${mmss(Math.min(take.dur, r.worst.at+60))}, ${pts(r.worst.lost)} points lost.`,
+    `Best stretch: ${r.best.len} s from ${mmss(r.best.at)}, losing almost no one.`,
+  ];
+  if (!take.words) li.push("No words file, so misheard words aren't counted.");
+  $("vtext").innerHTML = li.map(x => `<li>${esc(x)}</li>`).join("");
+}
+const stillAt = t => { const c = take.ret.curve, i = Math.min(c.length-2, Math.max(0, Math.floor(t))); return lerp(c[i], c[i+1], clamp(t-i)); };
+// ---- the game: the same reading always plays out the same way ----
+function game(R, agent){
+  const N = R.ticks.length, inAgent = t => agent.some(([a,b]) => t>=a && t<b);
+  const evs = R.events.filter(e => !inAgent(e.t0));
+  const F = new Array(N); const pops = [];
+  let started = false, life = 0.7, low = 1, outFor = 0, clean = 0, score = 0, comebacks = 0, outs = 0, ums = 0, k = 0;
+  for (let i=0;i<N;i++){
+    const t = i*H, tk = R.ticks[i];
+    let c = inAgent(t) ? "agent" : outFor > 0 ? "out" : tk.c;
+    let help = false;
+    if (c === "out"){ outFor -= H; if (outFor <= 0){ life = 0.25; low = 0.25; pops.push([t,"Relit"]); } }
+    else if (c !== "agent"){
+      if (c === "strong" || c === "clear" || c === "quiet") started = true;
+      let dl = started ? COND[c].life : 0;
+      if (started && c === "silent" && tk.pause > PAUSE.grace) dl = -PAUSE.base - PAUSE.grow*Math.min(3, tk.pause - PAUSE.grace);
+      while (k < evs.length && evs[k].t0 <= t){ const e = evs[k++]; let hit = DOC[e.kind].hit*(0.5+0.5*e.conf);
+        if (hit < 0 && life < 0.5) hit *= 0.6; life = clamp(life + hit);
+        if (e.kind === "filler") ums++; if (e.kind === "surge") score += 10;
+        if (e.kind === "dryOut" || e.kind === "murmur") clean = 0; }
+      if (dl < 0 && life < 0.5){ help = true; dl *= 0.6; }
+      life = clamp(life + dl*H);
+      if (c === "murmur") clean = 0; else if (c === "strong" || c === "clear") clean += H;
+      const mult = 1 + Math.min(3, Math.floor(clean/10));
+      score += COND[c].pts*H*mult;
+      low = Math.min(low, life);
+      if (low < 0.3 && life > 0.6 && c !== "out"){ score += 100; comebacks++; low = life; pops.push([t,"Comeback +100"]); }
+      if (life <= 0){ outs++; outFor = 1.5; clean = 0; pops.push([t,"Out"]); }
+    } else { while (k < evs.length && evs[k].t0 <= t) k++; }
+    F[i] = {c, lv: tk.lv, pause: tk.pause, life, help, score: Math.round(score), mult: 1+Math.min(3, Math.floor(clean/10)), comebacks, outs, ums};
+  }
+  return {F, pops, evs, dur: R.dur, agent};
+}
+
+// ---- one take: its reading, its words and the game, the misheard moments and the verdict ----
+let current = null;
+function build(){
+  const {R, agent, words} = current;
+  const mis = words ? misheardMoments(words, R.events) : [];
+  const evs = R.events.concat(mis).sort((a,b) => a.t0 - b.t0 || a.kind.localeCompare(b.kind));
+  take = game({...R, events: evs}, agent); take.popDone = new Set(); take.R = R; take.words = !!words;
+  // syllables as the spoken words Mochi's mouth follows (host-live's SpokenWord)
+  const sy = R.syl; take.spoken = sy.map(([t, prom], i) => ({startMs: Math.round((t-0.09)*1000), endMs: Math.round(Math.min(t+0.13, i+1 < sy.length ? sy[i+1][0]-0.1 : t+0.13)*1000), stress: clamp((prom-3)/15)}));
+  rescore(); layout();
+}
+function rescore(){ take.ret = retention(take.evs, take.R.ticks, take.R.tick, take.pops, WEIGHTS); retCache = null; verdict(); }
+$("wordsfile").addEventListener("change", async e => {
+  const f = e.target.files[0]; if (!f || !current) return;
+  try {
+    const doc = readWordsDoc(JSON.parse(await f.text()));
+    const off = doc.take && doc.take.seconds ? Math.abs(doc.take.seconds - current.R.dur) : 0;
+    current.words = doc; build();
+    $("wsrc").textContent = `${f.name}: ${doc.words.length} words heard, ${doc.fixes.length} corrected` + (off > 3 ? `. Its take was ${mmss(doc.take.seconds)} long, this one ${mmss(current.R.dur)}: is it the same take?` : ".");
+  } catch(err){ $("wsrc").textContent = err.message || "This words file couldn't be read."; }
+});
+
+// ---- reading a recording, in a worker ----
+const WORKER = document.getElementById("voice-src").textContent +
+  "\nonmessage = ev => { const {samples, sr} = ev.data; const R = analyseVoice(samples, sr, p => postMessage({p})); postMessage({R}); };";
+function read(samples, sr, label){
+  $("busy").hidden = false; $("busytxt").textContent = label; $("busybar").style.width = "0%";
+  return new Promise((res, rej) => {
+    let w; try { w = new Worker(URL.createObjectURL(new Blob([WORKER], {type:"text/javascript"}))); } catch(e){ w = null; }
+    if (!w){ setTimeout(() => { try { res(analyseVoice(samples, sr)); } catch(err){ rej(err); } }, 30); return; }
+    w.onmessage = ev => { if (ev.data.p != null) $("busybar").style.width = Math.round(ev.data.p*100) + "%"; else { w.terminate(); res(ev.data.R); } };
+    w.onerror = err => { w.terminate(); rej(err); };
+    w.postMessage({samples, sr}, [samples.buffer]);
+  }).finally(() => { $("busy").hidden = true; });
+}
+
+// ---- playback and sounds ----
+let AC = null, buf = null, srcNode = null, startAt = 0, offset = 0, playing = false, stopAt = Infinity;
+let take = null, label = "sample", sfxOn = true, voiceGain = null, sfxGain = null, sfxNext = 0;
+const sample = synthSample();
+function ctx(){ if (!AC){ AC = new AudioContext(); voiceGain = AC.createGain(); voiceGain.connect(AC.destination); sfxGain = AC.createGain(); sfxGain.gain.value = sfxOn ? 0.28 : 0; sfxGain.connect(AC.destination); } return AC; }
+function setBuffer(data, sr){ ctx(); buf = AC.createBuffer(1, data.length, sr); buf.copyToChannel(data, 0); }
+function stop(){ if (srcNode){ srcNode.onended = null; try{srcNode.stop()}catch(e){} srcNode.disconnect(); srcNode = null; } }
+function now(){ return playing && AC ? Math.min(take.dur, AC.currentTime - startAt + offset) : offset; }
+function seekSfx(t){ sfxNext = 0; while (sfxNext < take.evs.length && take.evs[sfxNext].t0 < t) sfxNext++; }
+async function play(from, until){
+  if (!take) return;
+  ctx(); if (!buf) setBuffer(sample.data, sample.sr);
+  try { await AC.resume(); } catch(e){}
+  stop(); offset = from ?? offset; if (offset >= take.dur - 0.1) offset = 0; stopAt = until ?? Infinity;
+  srcNode = AC.createBufferSource(); srcNode.buffer = buf; srcNode.connect(voiceGain);
+  srcNode.onended = () => { if (playing){ playing = false; offset = Math.min(take.dur, now()); paintButton(); } };
+  startAt = AC.currentTime; srcNode.start(0, offset); playing = true; seekSfx(offset); take.popDone = new Set(); paintButton();
+}
+function pause(){ offset = now(); playing = false; stop(); paintButton(); }
+function paintButton(){ $("play").textContent = playing ? "❚❚ Pause" : (label==="sample" ? "▶ Play the sample ramble" : "▶ Play my take"); }
+
+function noiseBuf(){ if (noiseBuf.b) return noiseBuf.b; const n = AC.sampleRate*2, b = AC.createBuffer(1, n, AC.sampleRate), d = b.getChannelData(0); let s = 5; for (let i=0;i<n;i++){ s = (s*1103515245+12345) & 0x7fffffff; d[i] = s/0x3fffffff - 1; } return noiseBuf.b = b; }
+function env(g, at, a, peak, hold, rel){ g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(peak, at+a); g.gain.setValueAtTime(peak, at+a+hold); g.gain.exponentialRampToValueAtTime(0.0001, at+a+hold+rel); return at+a+hold+rel; }
+function tone(at, type, f0, f1, dur, peak, filt){ const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f0, at); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, at+dur);
+  let n = o; if (filt){ const f = AC.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = filt; o.connect(f); n = f; } n.connect(g); g.connect(sfxGain); o.start(at); o.stop(env(g, at, Math.min(0.03, dur/4), peak, dur*0.4, dur*0.6) + 0.05); return o; }
+function hiss(at, type, f0, f1, q, dur, peak, a=0.02){ const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = noiseBuf(); s.loop = true; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, at); if (f1 !== f0) f.frequency.exponentialRampToValueAtTime(f1, at+dur);
+  s.connect(f); f.connect(g); g.connect(sfxGain); s.start(at, hash(at*1000)*1.5); s.stop(env(g, at, a, peak, dur*0.3, dur*0.7) + 0.05); }
+const SFX = {
+  trailOff: at => tone(at, "sine", 520, 170, 0.9, 0.22, 1400),
+  murmur:   at => hiss(at, "lowpass", 320, 220, 0.7, 1.1, 0.35, 0.25),
+  whisper:  at => hiss(at, "highpass", 5000, 6500, 0.7, 0.7, 0.1, 0.1),
+  surge:    at => { tone(at, "triangle", 260, 880, 0.25, 0.2); tone(at+0.22, "sine", 1320, 1320, 0.45, 0.16); },
+  crack:    at => { tone(at, "square", 900, 900, 0.035, 0.08, 3000); tone(at+0.05, "square", 450, 450, 0.06, 0.08, 3000); },
+  creak:    at => { const o = tone(at, "sawtooth", 28, 24, 0.6, 0.25, 700); },
+  breathy:  at => { hiss(at, "bandpass", 1500, 1200, 1, 0.8, 0.14, 0.15); tone(at, "sine", 220, 220, 0.6, 0.03); },
+  breath:   at => hiss(at, "bandpass", 800, 2400, 1.2, 0.5, 0.16, 0.2),
+  hesitate: at => { tone(at, "sine", 1800, 1800, 0.012, 0.12); tone(at+0.5, "sine", 1500, 1500, 0.012, 0.1); },
+  dryOut:   (at, e) => { const L = Math.min(4, e.t1-e.t0); hiss(at, "lowpass", 500, 300, 0.8, L, 0.25, 0.4); for (const d of [0, 0.9, 2.0, 3.4]) if (d < L) tone(at+d, "sine", 62, 48, 0.14, 0.4 - d*0.08); },
+  rush:     at => { for (let k=0;k<10;k++) tone(at + k*0.08, "sine", 1200, 1200, 0.015, 0.07); },
+  drag:     at => { tone(at, "sawtooth", 70, 66, 1.2, 0.1, 250); tone(at, "sawtooth", 72, 67, 1.2, 0.1, 250); },
+  stretch:  at => { const o = tone(at, "sine", 330, 300, 0.7, 0.12); const l = AC.createOscillator(), lg = AC.createGain(); l.frequency.value = 6; lg.gain.value = 9; l.connect(lg); lg.connect(o.frequency); l.start(at); l.stop(at+0.8); },
+  mash:     at => { for (let k=0;k<12;k++) hiss(at + k*0.05, "bandpass", 800 + hash(k, at*100|0)*2200, 900, 4, 0.03, 0.18, 0.005); },
+  filler:   at => tone(at, "sine", 180, 160, 0.35, 0.18, 600),
+  restart:  at => { hiss(at, "bandpass", 600, 3000, 0.8, 0.32, 0.18, 0.3); tone(at+0.34, "square", 1400, 1400, 0.01, 0.06, 4000); },
+  monotone: at => tone(at, "sine", 220, 220, 1.2, 0.06),
+  sink:     at => tone(at, "sawtooth", 400, 110, 1.0, 0.08, 900),
+  misheard: (at, e) => { const snap = Math.max(e.t1 - e.t0, MINSPAN.misheard)*0.5; if (e.masked) tone(at + 0.1, "sine", 1000, 1000, 0.28, 0.1); else { hiss(at, "bandpass", 700, 2600, 6, Math.min(0.6, snap), 0.12, 0.05); tone(at, "square", 300, 900, Math.min(0.5, snap), 0.025, 1500); }
+    if (e.fixed) tone(at + snap, "sine", 1568, 1568, 0.3, 0.13); else tone(at + snap, "sine", 330, 370, 0.3, 0.08); },
+};
+const POPSFX = {
+  "Out": at => { tone(at, "triangle", 500, 90, 0.5, 0.2); tone(at+0.45, "sine", 70, 50, 0.2, 0.3); },
+  "Relit": at => { for (let k=0;k<3;k++) tone(at+k*0.07, "sine", 900+k*300, 900+k*300, 0.1, 0.1); },
+  "Comeback +100": at => { [523,659,784,1047].forEach((f,k) => tone(at+k*0.09, "triangle", f, f, 0.18, 0.14)); },
+};
+function scheduleSfx(t){
+  if (!sfxOn || !playing) return;
+  while (sfxNext < take.evs.length && take.evs[sfxNext].t0 < t + 0.12){
+    const e = take.evs[sfxNext++]; if (e.t0 < t - 0.15) continue;
+    try { SFX[e.kind](AC.currentTime + Math.max(0, e.t0 - t), e); } catch(err){}
+  }
+  for (const [pt, k] of take.pops) if (pt >= t && pt < t + 0.05 && !take.popDone.has(pt)){ take.popDone.add(pt); try { POPSFX[k](AC.currentTime + (pt-t)); } catch(err){} }
+}
+
+$("play").addEventListener("click", () => playing ? pause() : play());
+$("sfx").addEventListener("click", () => { sfxOn = !sfxOn; $("sfx").setAttribute("aria-pressed", sfxOn); $("sfx").textContent = sfxOn ? "Sounds on" : "Sounds off"; if (sfxGain) sfxGain.gain.value = sfxOn ? 0.28 : 0; });
+$("file").addEventListener("change", async e => {
+  const f = e.target.files[0]; if (!f) return;
+  pause(); $("src").textContent = "Reading " + f.name + "…";
+  try {
+    ctx();
+    // Decoded at a fixed 48 kHz whatever this device plays at, so the same file reads the same everywhere.
+    const ab = await new OfflineAudioContext(1, 1, 48000).decodeAudioData(await f.arrayBuffer());
+    const mono = new Float32Array(ab.length);
+    for (let c=0;c<ab.numberOfChannels;c++){ const ch = ab.getChannelData(c); for (let k=0;k<ab.length;k++) mono[k] += ch[k]/ab.numberOfChannels; }
+    const R = await read(mono, ab.sampleRate, "Listening to " + f.name + "…");
+    current = {R, agent: [], words: null}; build(); buf = ab; label = "take"; offset = 0; paintButton();
+    $("wsrc").textContent = "Add this take's words file to see where it was misheard.";
+    $("src").textContent = f.name + " · " + mmss(take.dur) + ", read on this device only.";
+  } catch(err){ $("src").textContent = "This file couldn't be read as audio. Try an MP3, WAV, WebM or M4A."; }
+});
+window.claude?.hot?.snapshot?.(() => ({sfxOn, weights: WEIGHTS}));
+const restore = d => { if (d && d.sfxOn === false) $("sfx").click(); if (d && d.weights) setWeights(d.weights); };
+window.claude?.hot?.ready ? window.claude.hot.ready(restore) : restore(window.claude?.hot?.data);
+
+// ---- the list of moments ----
+let famOn = new Set(Object.keys(FAM));
+$("fams").innerHTML = Object.entries(FAM).map(([k,f]) => `<button type="button" aria-pressed="true" data-f="${k}"><i style="background:${f.col}"></i>${f.say}</button>`).join("");
+$("fams").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; const k = b.dataset.f; famOn.has(k) ? famOn.delete(k) : famOn.add(k); b.setAttribute("aria-pressed", famOn.has(k)); renderList(); });
+const detail = e => e.kind === "misheard" ? `heard “${e.heard}”` + (e.fixed ? `, meant “${e.said}”` : ", unsure") + (e.cause ? `, from the ${KINDS[e.cause.kind].say.toLowerCase()} at ${mmss(e.cause.t0)}` : "") : e.len != null ? `${e.len.toFixed(1)} s` : e.kind==="trailOff" ? `fell ${e.drop} dB` : e.kind==="surge" ? (e.pitch >= 7 ? `pitch +${e.pitch} st` : `+${e.jump} dB`) :
+  e.kind==="crack" ? `${e.jump > 0 ? "up" : "down"} ${Math.abs(e.jump)} st` : e.fall != null ? `fell ${-e.fall} st` : e.rate != null ? `${e.rate} syllables/s` : `${(e.t1-e.t0).toFixed(1)} s`;
+let shown = [];
+function renderList(){
+  shown = take.evs.filter(e => famOn.has(KINDS[e.kind].fam));
+  $("list").innerHTML = shown.map((e,i) => `<button type="button" data-i="${i}"><span>${mmss(e.t0)}</span><i style="background:${FAM[KINDS[e.kind].fam].col}"></i><span>${esc(KINDS[e.kind].say)} <small>${esc(detail(e))}</small></span><span class="c" title="How sure"><b style="width:${Math.round(e.conf*100)}%"></b></span></button>`).join("");
+  const counts = {}; for (const e of take.evs) counts[e.kind] = (counts[e.kind]||0)+1;
+  $("count").textContent = `${take.evs.length} moments in ${mmss(take.dur)}: ` + Object.entries(counts).sort((a,b)=>b[1]-a[1]).map(([k,n]) => `${n} ${KINDS[k].say.toLowerCase()}`).join(", ") + ". The bar on each row is how sure the reading is.";
+}
+renderWeights();
+$("list").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; const ev = shown[+b.dataset.i]; play(Math.max(0, ev.t0 - 1), Math.min(take.dur, ev.t1 + 1.2)); });
+addEventListener("claude:export", e => e.detail.setRows("#list", take.evs.map(ev => ({Time: mmss(ev.t0), Moment: KINDS[ev.kind].say, Detail: detail(ev), Sure: Math.round(ev.conf*100) + "%"}))));
+
+// ---- drawing ----
+const img = s => { const i = new Image(); i.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(s); return i; };
+const show = (svg, part, attrs) => svg.replace(`data-part="${part}" opacity="0"`, `data-part="${part}" opacity="1" ${attrs||""}`);
+const BARE = MOCHI.replace('data-part="eyes">', 'data-part="eyes" opacity="0">').replace('data-part="mouth">', 'data-part="mouth" opacity="0">');
+const mochiPose = {
+  idle: BARE,
+  worried: show(show(show(BARE, "sweat", 'transform="translate(74 36) scale(1.3)"'), "brow-left"), "brow-right"),
+  ask: show(BARE, "question", 'transform="translate(80 24) scale(1.3)"'),
+  bang: show(show(BARE, "bang", 'transform="translate(80 24) scale(1.3)"'), "arm-left", 'transform="rotate(55 24 60)"').replace('data-part="arm-right" opacity="0"', 'data-part="arm-right" opacity="1" transform="rotate(-55 72 60)"'),
+  dots: show(show(show(BARE, "dot-1", 'transform="translate(66 24)"'), "dot-2", 'transform="translate(74 19)"'), "dot-3", 'transform="translate(82 14)"'),
+  swirl: show(BARE, "swirl", 'transform="translate(80 24) scale(1.3)"'),
+  puff: show(BARE, "puff", 'transform="translate(88 66) scale(1.5)"'),
+  blow: show(show(BARE, "puff", 'transform="translate(90 62) scale(1.8)"'), "arm-right", 'transform="rotate(-30 72 60)"'),
+  help: show(show(BARE, "arm-left", 'transform="rotate(35 24 60)"'), "arm-right", 'transform="rotate(-35 72 60)"'),
+  cheer: show(show(show(show(BARE, "eyes-happy"), "spark-1", 'transform="translate(14 22)"'), "spark-2", 'transform="translate(84 30)"'), "spark-3", 'transform="translate(18 48)"'),
+};
+const tinPose = {
+  idle: TIN,
+  sleepy: TIN.replace('data-part="lid-left"', 'data-part="lid-left" transform="translate(0 8)"').replace('data-part="lid-right"', 'data-part="lid-right" transform="translate(0 8)"'),
+  flap: TIN.replace('data-part="wing-left" transform="rotate(0)"', 'data-part="wing-left" transform="rotate(-40)"').replace('data-part="wing-right" transform="rotate(180)"', 'data-part="wing-right" transform="rotate(220)"'),
+};
+const mImg = Object.fromEntries(Object.entries(mochiPose).map(([k,v]) => [k, img(v)]));
+const tImg = Object.fromEntries(Object.entries(tinPose).map(([k,v]) => [k, img(v)]));
+const stage = $("stage"), trace = $("trace"), g = stage.getContext("2d"), tg = trace.getContext("2d");
+function fit(c){ const r = c.getBoundingClientRect(), d = Math.min(2, devicePixelRatio||1); const w = Math.round(r.width*d), h = Math.round(r.height*d); if (c.width!==w||c.height!==h){ c.width=w; c.height=h; } return [w,h]; }
+let starSeed = 3; const stars = Array.from({length:70}, () => { const r = () => (starSeed = (starSeed*16807)%2147483647)/2147483647; return [r(), r()*0.7, 0.5+r()*1.5, r()*6]; });
+
+function frameAt(t){
+  const F = take.F, x = t/H, i = Math.max(0, Math.min(F.length-1, Math.floor(x))), j = Math.min(F.length-1, i+1), u = clamp(x-i);
+  const a = F[i], b = F[j]; return {...a, life: lerp(a.life,b.life,u), lv: lerp(a.lv,b.lv,u)};
+}
+// The moments acting at time t, each with its progress u in 0..1.
+function acting(t){
+  const E = take.evs, out = []; let lo = 0, hi = E.length;
+  while (lo < hi){ const m = (lo+hi)>>1; if (E[m].t0 <= t) lo = m+1; else hi = m; }
+  for (let k = lo-1; k >= 0 && t - E[k].t0 < 12; k--){
+    const e = E[k], span = Math.max(e.t1 - e.t0, MINSPAN[e.kind] || 1.2);
+    if (t < e.t0 + span) out.push({e, k, u: (t - e.t0)/span, age: t - e.t0, span});
+  }
+  return out;
+}
+const bell = u => Math.sin(Math.PI*clamp(u));
+function effects(acts){
+  const fx = {sink:0, rise:0, dim:0, ghost:0, fog:0, mist:0, shake:0, rattle:0, inflate:0, freeze:0, ring:-1, ringLen:0, dry:0, zip:0, slow:0, taffy:0, smear:0, flat:0, tilt:0, bubble:0, rewind:0, burst:-1, crackU:-1, wisps:0, dots:0, grit:0, ticks:0};
+  const mx = (k, v) => { fx[k] = Math.max(fx[k], v); };
+  for (const {e, u, age, span} of acts){
+    const b = bell(u), c = 0.6 + 0.4*e.conf;
+    switch (e.kind){
+      case "trailOff": mx("sink", u*c); mx("dim", u*0.6*c); mx("dots", b); break;
+      case "murmur": mx("fog", b*c); mx("slow", 0.5*b); break;
+      case "whisper": mx("ghost", b*c); mx("wisps", b); break;
+      case "surge": mx("rise", bell(Math.min(1, u*1.6))*c); if (fx.burst < 0 || u < fx.burst) fx.burst = u; break;
+      case "crack": mx("shake", (1-u)*c); if (fx.crackU < 0) fx.crackU = u; break;
+      case "creak": mx("rattle", b*c); mx("grit", b); break;
+      case "breathy": mx("mist", b*c); break;
+      case "breath": mx("inflate", b*c); break;
+      case "hesitate": mx("freeze", b); mx("ticks", 1); fx.ring = Math.max(fx.ring, u); fx.ringLen = Math.max(fx.ringLen, e.len || span); break;
+      case "dryOut": fx.ring = Math.max(fx.ring, u); fx.ringLen = Math.max(fx.ringLen, e.len || span); mx("dry", clamp(age/1.6)*c*(u < 0.92 ? 1 : (1-u)/0.08)); mx("dim", 0.4*clamp(age/2)); mx("sink", 0.8*fx.dry); break;
+      case "rush": mx("zip", b*c); break;
+      case "drag": mx("slow", b*c); break;
+      case "stretch": mx("taffy", b*c); break;
+      case "mash": mx("smear", b*c); break;
+      case "filler": mx("bubble", b); mx("tilt", 0.4*b); break;
+      case "restart": mx("rewind", bell(Math.min(1, u*1.5))); break;
+      case "monotone": mx("flat", b*c); break;
+      case "sink": mx("tilt", b*c); mx("sink", 0.5*b*c); break;
+      case "misheard": if (!fx.mis || u < fx.mis.u) fx.mis = {e, u}; break;
+    }
+  }
+  return fx;
+}
+function sky(W,Ht,t,f,fx){
+  const gr = g.createLinearGradient(0,0,0,Ht); gr.addColorStop(0,"#0b1030"); gr.addColorStop(1, f.c==="agent" ? "#2a2160" : fx.dry > 0.2 ? `rgb(${38+40*fx.dry|0},${58-10*fx.dry|0},${122-60*fx.dry|0})` : "#263a7a");
+  g.fillStyle = gr; g.fillRect(0,0,W,Ht);
+  for (const [x,y,r,p] of stars){ g.globalAlpha = 0.35+0.35*Math.sin(t*1.5+p); g.fillStyle = "#fff"; g.beginPath(); g.arc(x*W, y*Ht, r*W/900, 0, 7); g.fill(); }
+  g.globalAlpha = 1;
+  const gy = Ht*0.86; g.fillStyle = "#142350"; g.beginPath(); g.moveTo(0,Ht);
+  for (let x=0;x<=W;x+=W/40) g.lineTo(x, gy - Math.sin(x/W*6 + t*0.15)*Ht*0.025 - Math.sin(x/W*13 + t*0.1)*Ht*0.01);
+  g.lineTo(W,Ht); g.fill(); return gy;
+}
+function face(x,y,s,f,fx){
+  const life = f.life, open = f.c==="out" ? 0.08 : (0.25 + 0.75*clamp(life*1.6)) * (fx.flat > 0.3 || fx.slow > 0.5 ? 0.45 : 1);
+  g.fillStyle = "#2a1606";
+  for (const dx of [-0.22,0.22]){ g.beginPath(); g.ellipse(x+dx*s, y, 0.07*s, Math.max(0.006*s, 0.09*s*open), 0, 0, 7); g.fill(); }
+  g.strokeStyle = "#2a1606"; g.lineWidth = Math.max(1.5, s*0.035); g.beginPath();
+  if (fx.bubble > 0.2 || fx.ghost > 0.3){ g.ellipse(x, y+0.24*s, 0.05*s, 0.04*s, 0, 0, 7); g.stroke(); return; }
+  const m = fx.burst >= 0 ? 0.16 : life > 0.6 ? 0.12 : life > 0.3 ? 0 : -0.1; g.moveTo(x-0.14*s, y+0.22*s); g.quadraticCurveTo(x, y+(0.22+m)*s, x+0.14*s, y+0.22*s); g.stroke();
+}
+// Draw the creature's body with every effect that applies to both skins: copies, crack, ring.
+function body(drawShape, x, y, s, t, f, fx, id){
+  g.save();
+  const filt = []; if (fx.fog > 0.05) filt.push(`blur(${(fx.fog*s*0.06).toFixed(1)}px)`);
+  const sat = 1 - 0.85*Math.max(fx.flat, fx.dry), bright = 1 - 0.45*fx.dim + 0.3*fx.inflate + 0.4*(fx.burst >= 0 ? 1-fx.burst : 0);
+  if (sat < 0.98) filt.push(`saturate(${sat.toFixed(2)})`); if (Math.abs(bright-1) > 0.02) filt.push(`brightness(${bright.toFixed(2)})`);
+  g.filter = filt.length ? filt.join(" ") : "none";
+  const alpha = 1 - 0.6*fx.ghost;
+  if (fx.smear > 0.05){ for (const k of [-1, 1]){ g.globalAlpha = 0.35*fx.smear*alpha; g.save(); g.translate(x + k*s*0.35*fx.smear + Math.sin(t*17+k)*s*0.05, y + k*s*0.08*fx.smear); drawShape(); g.restore(); } }
+  if (fx.slow > 0.3){ for (let k=1;k<=3;k++){ g.globalAlpha = 0.12*fx.slow*alpha; g.save(); g.translate(x - k*s*0.18*fx.slow, y + k*s*0.06*fx.slow); drawShape(); g.restore(); } }
+  if (fx.rewind > 0.05){ for (let k=1;k<=3;k++){ g.globalAlpha = 0.2*fx.rewind; g.save(); g.translate(x + k*s*0.3*fx.rewind, y); drawShape(); g.restore(); } }
+  g.globalAlpha = alpha; g.save(); g.translate(x, y); drawShape(true); g.restore();
+  g.filter = "none"; g.globalAlpha = 1;
+  if (fx.crackU >= 0){
+    g.strokeStyle = `rgba(255,255,255,${0.9*(1-fx.crackU)})`; g.lineWidth = Math.max(2, s*0.05); g.beginPath();
+    for (let k=0;k<=6;k++){ const px = x - s*0.7 + k*s*0.23, py = y - s*0.1 + (k%2 ? -1 : 1)*s*0.22*(0.6+0.4*hash(k,id)); k ? g.lineTo(px,py) : g.moveTo(px,py); } g.stroke();
+  }
+  if (fx.dry > 0.3){ g.strokeStyle = `rgba(60,30,10,${0.6*fx.dry})`; g.lineWidth = Math.max(1, s*0.02);
+    for (let k=0;k<5;k++){ g.beginPath(); const a0 = hash(k,9)*6.28; g.moveTo(x, y); g.lineTo(x + Math.cos(a0)*s*0.5*fx.dry, y + Math.sin(a0)*s*0.5*fx.dry); g.lineTo(x + Math.cos(a0+0.4)*s*0.7*fx.dry, y + Math.sin(a0+0.3)*s*0.7*fx.dry); g.stroke(); } }
+  g.restore();
+}
+function overlays(W,Ht,t,x,y,s,fx,f){
+  // a countdown ring for a pause: it drains as the silence goes on
+  if (fx.ring >= 0){
+    const R = s*1.45; g.lineWidth = Math.max(3, s*0.07);
+    g.strokeStyle = "rgba(255,255,255,.15)"; g.beginPath(); g.arc(x, y, R, 0, 7); g.stroke();
+    g.strokeStyle = fx.dry > 0.2 ? "#ff5d73" : "#7fe0c3"; g.beginPath(); g.arc(x, y, R, -Math.PI/2, -Math.PI/2 + 2*Math.PI*(1-fx.ring)); g.stroke();
+    if (fx.ticks) for (let k=0;k<12;k++){ const a = k/12*6.283 - Math.PI/2; g.fillStyle = k/12 < fx.ring ? "rgba(255,255,255,.2)" : "#fff"; g.beginPath(); g.arc(x+Math.cos(a)*R*1.12, y+Math.sin(a)*R*1.12, s*0.025, 0, 7); g.fill(); }
+  }
+  if (fx.burst >= 0){ const u = fx.burst, R = s*(0.6 + 2.2*u); g.strokeStyle = `rgba(255,226,122,${1-u})`; g.lineWidth = Math.max(2, s*0.08*(1-u)); g.beginPath(); g.arc(x, y, R, 0, 7); g.stroke();
+    for (let k=0;k<10;k++){ const a = k/10*6.283 + hash(k)*0.5, d = R*(0.9+0.4*hash(k,2)); g.fillStyle = `rgba(255,242,207,${1-u})`; g.beginPath(); g.arc(x+Math.cos(a)*d, y+Math.sin(a)*d, s*0.04, 0, 7); g.fill(); } }
+  if (fx.dots > 0.05){ for (let k=0;k<4;k++){ const p = (t*0.8 + k/4) % 1; g.fillStyle = `rgba(255,235,190,${fx.dots*(1-p)*0.8})`; g.beginPath(); g.arc(x - s*0.6 - p*s*1.4, y + s*0.4 + p*s*0.8, s*0.05*(1-p*0.5), 0, 7); g.fill(); } }
+  if (fx.wisps > 0.05){ for (let k=0;k<7;k++){ const p = (t*0.5 + hash(k)) % 1; g.strokeStyle = `rgba(220,230,255,${0.5*fx.wisps*(1-p)})`; g.lineWidth = Math.max(1, s*0.02); g.beginPath(); const px = x + (hash(k,3)-0.5)*s*1.6, py = y - s*0.6 - p*s*1.6; g.moveTo(px, py); g.bezierCurveTo(px+s*0.15, py-s*0.1, px-s*0.15, py-s*0.2, px, py-s*0.3); g.stroke(); } }
+  if (fx.fog > 0.05){ for (let k=0;k<6;k++){ const px = x + Math.sin(t*0.3 + k*1.7)*s*1.3, py = y + Math.cos(t*0.25 + k)*s*0.5; const gr = g.createRadialGradient(px,py,0,px,py,s*0.9); gr.addColorStop(0, `rgba(170,180,215,${0.3*fx.fog})`); gr.addColorStop(1, "rgba(170,180,215,0)"); g.fillStyle = gr; g.fillRect(px-s, py-s, 2*s, 2*s); } }
+  if (fx.mist > 0.05){ for (let k=0;k<8;k++){ const p = (t*0.7 + hash(k,5)) % 1, a = hash(k,6)*6.283; g.fillStyle = `rgba(235,240,255,${0.35*fx.mist*(1-p)})`; g.beginPath(); g.arc(x + Math.cos(a)*s*(0.7+p), y + Math.sin(a)*s*(0.5+p*0.7), s*(0.08+0.15*p), 0, 7); g.fill(); } }
+  if (fx.grit > 0.05){ for (let k=0;k<9;k++){ const p = (t*1.4 + hash(k,7)) % 1; g.fillStyle = `rgba(40,25,15,${fx.grit*(1-p)})`; g.fillRect(x + (hash(k,8)-0.5)*s, y + s*0.4 + p*s*1.6, s*0.04, s*0.04); } }
+  if (fx.zip > 0.1){ g.strokeStyle = `rgba(255,255,255,${0.5*fx.zip})`; g.lineWidth = Math.max(1, s*0.025); for (let k=0;k<5;k++){ const py = y - s*0.5 + k*s*0.25, dir = Math.cos(t*14) > 0 ? 1 : -1; g.beginPath(); g.moveTo(x - dir*s*0.9, py); g.lineTo(x - dir*s*(1.5 + hash(k)*0.6), py); g.stroke(); } }
+  if (fx.flat > 0.1){ g.strokeStyle = `rgba(200,205,230,${0.7*fx.flat})`; g.lineWidth = Math.max(2, s*0.04); g.beginPath(); g.moveTo(x - s*1.8, y); g.lineTo(x + s*1.8, y); g.stroke(); }
+  if (fx.tilt > 0.2 && fx.bubble < 0.2){ g.fillStyle = `rgba(92,200,255,${fx.tilt})`; g.beginPath(); const ax = x + s*1.1, ay = y + s*0.2; g.moveTo(ax - s*0.15, ay); g.lineTo(ax + s*0.15, ay); g.lineTo(ax, ay + s*0.3); g.closePath(); g.fill(); g.fillRect(ax - s*0.05, ay - s*0.3, s*0.1, s*0.3); }
+  if (fx.bubble > 0.05){ const bx = x + s*0.9, by = y - s*1.1 - fx.bubble*s*0.3; g.globalAlpha = fx.bubble; g.fillStyle = "#eef0ff"; g.beginPath(); g.ellipse(bx, by, s*0.55, s*0.32, 0, 0, 7); g.fill(); g.beginPath(); g.moveTo(bx - s*0.3, by + s*0.2); g.lineTo(bx - s*0.55, by + s*0.5); g.lineTo(bx - s*0.1, by + s*0.28); g.fill();
+    g.fillStyle = "#2a1606"; g.font = `700 ${Math.round(s*0.32)}px Fredoka, sans-serif`; g.textAlign = "center"; g.fillText("um…", bx, by + s*0.11); g.globalAlpha = 1; }
+  if (fx.rewind > 0.05){ g.strokeStyle = `rgba(255,157,226,${fx.rewind})`; g.lineWidth = Math.max(2, s*0.06); g.beginPath(); g.arc(x, y - s*1.2, s*0.3, -0.3, 4.2); g.stroke(); const a = 4.2, ex = x + Math.cos(a)*s*0.3, ey = y - s*1.2 + Math.sin(a)*s*0.3; g.beginPath(); g.moveTo(ex - s*0.12, ey - s*0.02); g.lineTo(ex + s*0.06, ey - s*0.12); g.lineTo(ex + s*0.06, ey + s*0.1); g.fillStyle = g.strokeStyle; g.fill(); }
+}
+function motion(t, fx){
+  // time the creature lives by: frozen in a hesitation, slowed in a drag, quickened in a rush
+  const k = fx.freeze > 0.5 ? 0.05 : 1 - 0.75*Math.max(fx.slow, fx.flat) + 1.5*fx.zip;
+  if (motion.last == null || Math.abs(t - motion.last) > 0.5){ motion.tl = t; motion.last = t; }
+  motion.tl += (t - motion.last)*k; motion.last = t; return motion.tl;
+}
+function ember(W,Ht,t,f,fx,gy){
+  const T = motion(t, fx), cx = W*0.6 + Math.sin(t*14)*W*0.05*fx.zip - fx.rewind*W*0.1 + Math.sin(t*90)*Ht*0.01*fx.shake + (hash(t*25|0,1)-0.5)*Ht*0.02*fx.rattle;
+  const base = gy - Ht*0.06, life = f.c==="out" ? 0.02 : f.life;
+  const s = Ht*(0.04 + 0.14*life)*(1 + 0.3*fx.inflate + 0.4*fx.rise)*(1 - 0.5*fx.sink), fl = (0.08 + 0.3*f.lv)*(1-fx.flat)*(1-0.8*fx.dry), coal = fx.dry;
+  g.fillStyle = "#3b2a22"; g.beginPath(); g.ellipse(cx, base+Ht*0.02, Ht*0.12, Ht*0.025, 0, 0, 7); g.fill();
+  const halo = g.createRadialGradient(cx, base-s, 0, cx, base-s, s*3);
+  halo.addColorStop(0, `rgba(255,190,90,${(0.25*life+0.05)*(1-coal)})`); halo.addColorStop(1, "rgba(255,190,90,0)");
+  g.fillStyle = halo; g.fillRect(cx-s*3, base-s*4, s*6, s*6);
+  const layers = coal > 0.5 ? [["#5a1e12",1],["#a8321c",0.6],["#ff7a52",0.25]] : [["#c9781f",1],["#f5b75b",0.72],["#fff1cf",0.4]];
+  const lean = Math.sin(T*2.3)*0.15*s*(1-fx.flat) + fx.tilt*0.5*s;
+  const shape = (withFace) => {
+    g.scale(1 - 0.2*fx.taffy, 1 + 0.6*fx.taffy);
+    for (const [c,k] of layers){
+      const h = s*2.2*k*(1+fl*Math.sin(T*13+k*5))*(1-0.55*coal), w = s*0.9*k;
+      g.fillStyle = c; g.beginPath(); g.moveTo(-w, 0);
+      g.bezierCurveTo(-w*1.1, -h*0.5, lean-w*0.2, -h*0.8, lean, -h);
+      g.bezierCurveTo(lean+w*0.2, -h*0.8, w*1.1, -h*0.5, w, 0); g.closePath(); g.fill();
+    }
+    if (withFace && life > 0.05) face(0, -s*0.7, s*1.3, f, fx);
+  };
+  body(shape, cx, base, s, t, f, fx, 2);
+  if (coal > 0.2 || ["murmur","out"].includes(f.c)){
+    const k0 = Math.max(coal, f.c==="out" ? 1 : 0.5);
+    for (let k=0;k<6;k++){ const p = (t*0.6 + k/6) % 1; g.fillStyle = `rgba(160,170,200,${0.35*k0*(1-p)})`; g.beginPath(); g.arc(cx + Math.sin(k*3+t)*s*0.6, base - s*2.3 - p*Ht*0.3, Ht*0.015 + p*Ht*0.04, 0, 7); g.fill(); }
+  }
+  overlays(W, Ht, t, cx, base - s*1.1, Math.max(s, Ht*0.08), fx, f);
+  if (fx.mis) misheardText(cx, base - Math.max(s, Ht*0.08)*2.4, t, Ht, fx.mis);
+  return [cx, base - s*1.5, s];
+}
+// What was heard rises out of the smoke garbled, then snaps to what was meant.
+function misheardText(x, y, t, Ht, {e, u}){
+  const snap = 0.5, rise = Math.min(1, u/snap), cut = w => w.length > 38 ? w.slice(0, 37) + "…" : w;
+  const yy = y - rise*Ht*0.1, big = Math.round(Ht*0.05), small = Math.round(Ht*0.035);
+  g.textAlign = "center";
+  if (u < snap){
+    const amt = 1 - 0.7*u/snap, fr = Math.floor(t*14);
+    const txt = [...cut(e.heard)].map((ch,i) => ch !== " " && hash(i, fr) < amt*0.55 ? "#%&*?@~"[Math.floor(hash(i, fr+1)*7)] : ch).join("");
+    g.globalAlpha = 0.45 + 0.55*rise; g.fillStyle = "rgba(205,210,235,.95)"; g.font = `700 ${big}px Nunito, sans-serif`;
+    g.fillText(txt, x + (hash(fr, 3) - 0.5)*Ht*0.012, yy);
+  } else {
+    g.globalAlpha = u > 0.9 ? (1-u)/0.1 : 1;
+    if (e.fixed){
+      g.font = `600 ${small}px Nunito, sans-serif`; g.fillStyle = "#a9b0d8"; const h = cut(e.heard), w = g.measureText(h).width;
+      g.fillText(h, x, yy - big*1.05); g.fillRect(x - w/2, yy - big*1.05 - small*0.35, w, Math.max(1, small*0.08));
+      g.font = `700 ${big}px Nunito, sans-serif`; g.fillStyle = "#7fe0c3"; g.fillText(cut(e.said), x, yy);
+    } else { g.font = `700 ${big}px Nunito, sans-serif`; g.fillStyle = "#a9b0d8"; g.fillText(cut(e.heard) + " ?", x, yy); }
+  }
+  g.globalAlpha = 1;
+}
+// Mochi stands for the speaker: its mouth follows the voice through host-live's livenessAt, its eyes
+// blink and its body breathes through host's idleAt, and the drawing is characterSvg's own.
+const INK = "#472b1b";
+function mochiFace(t, f, acts, happy){
+  const live = HostLive.livenessAt("mochi", take.spoken, 7, t*1000), idle = HostLive.idleAt(7, t*1000);
+  const has = k => acts.some(a => a.e.kind === k), voiced = !(f.c === "silent" || f.c === "out" || f.c === "agent");
+  let m = live.mouth*(0.45 + 0.55*f.lv);
+  if (!voiced) m = 0;
+  else {
+    if (f.c === "murmur" || has("murmur")) m = Math.max(0.18, m*0.5);          // slack
+    if (has("mash")) m = 0.3 + 0.25*(0.5 + 0.5*Math.sin(t*31));               // wobbling
+    if (f.c === "whisper" || has("whisper")) m *= 0.5;
+  }
+  return {live, idle, m, happy};
+}
+function drawMochi(img, x, y, sz, lean, face){
+  const {live, idle, m, happy} = face, b = live.body, k = sz/96;
+  let rot = b.rot*Math.PI/180 + lean, sx = b.sx*(1 - 0.006*idle.breath), sy = b.sy*(1 + 0.013*idle.breath);
+  if (live.play){ const w = Math.sin(Math.PI*live.play.u); if (live.play.act === "squash"){ sy *= 1 - 0.12*w; sx *= 1 + 0.08*w; } else rot += 0.1*Math.sin(4*Math.PI*live.play.u)*w; }
+  g.save(); g.translate(x, y); g.scale(k, k); g.translate(48 + b.dx, 84 + b.dy); g.rotate(rot); g.scale(sx, sy); g.translate(-48, -84);
+  g.drawImage(img, 0, 0, 96, 96);
+  if (!happy){
+    const gx = idle.glance.x*2, gy = idle.glance.y*1.5, sq = 1 - 0.92*idle.blink;
+    for (const ex of [39.5, 56.5]){
+      g.save(); g.translate(0, 55); g.scale(1, sq); g.translate(0, -55);
+      const gr = g.createRadialGradient(ex+gx-0.8, 55+gy-1.2, 0.3, ex+gx, 55+gy, 4.2); gr.addColorStop(0, "#6b432a"); gr.addColorStop(1, "#2a170c");
+      g.fillStyle = gr; g.beginPath(); g.ellipse(ex+gx, 55+gy, 3.6, 4, 0, 0, 7); g.fill();
+      if (sq > 0.4){ g.fillStyle = "rgba(255,255,255,.95)"; g.beginPath(); g.ellipse(ex+gx-1.15, 53.48+gy, 1.22, 1.2, 0, 0, 7); g.fill();
+        g.fillStyle = "rgba(255,255,255,.7)"; g.beginPath(); g.arc(ex+gx+1.37, 56.6+gy, 0.5, 0, 7); g.fill(); }
+      g.restore();
+    }
+  }
+  if (m > 0.08){
+    g.fillStyle = INK; g.beginPath(); g.ellipse(48, 63.6, 2.6 + 1.6*m, 0.6 + 3.4*m, 0, 0, 7); g.fill();
+    g.globalAlpha = 0.9; g.fillStyle = "#e46a6a"; g.beginPath(); g.ellipse(48, 64.2 + 1.8*m, 1.4 + 0.8*m, 0.4 + 1.2*m, 0, 0, 7); g.fill(); g.globalAlpha = 1;
+  } else { g.fillStyle = INK; g.fill(new Path2D("M43.6 62.2Q48 68.6 52.4 62.2Q48 64.4 43.6 62.2Z")); }
+  g.restore();
+}
+function mochi(W,Ht,t,f,gy,at,acts){
+  const sz = Ht*0.22, pop = take.pops.find(([pt,k]) => t-pt >= 0 && t-pt < 1 && k!=="Out");
+  const top = acts.slice().sort((a,b) => PRIORITY.indexOf(a.e.kind) - PRIORITY.indexOf(b.e.kind))[0];
+  let pose = top ? DOC[top.e.kind].mochi : "idle";
+  if (pop) pose = "cheer"; else if (!top && f.help) pose = "help"; else if (top && top.e.kind === "dryOut" && f.help) pose = "blow";
+  const jump = pop ? Math.sin((t-pop[0])*Math.PI)*Ht*0.08 : top && pose === "bang" ? Math.max(0, Math.sin(top.age*9))*Ht*0.03*(1-top.u) : 0;
+  const bob = Math.sin(t*2.2)*Ht*0.006 + (f.help ? Math.abs(Math.sin(t*9))*Ht*0.015 : 0);
+  const x = W*0.14 - sz/2, y = gy - sz*0.92 - jump - bob;
+  const lean = pose === "blow" || pose === "help" ? 0.12 : pose === "ask" ? 0.12 : 0;
+  drawMochi(mImg[pose] || mImg.idle, x, y, sz, lean, mochiFace(t, f, acts, pose === "cheer"));
+  if (pose === "blow" || f.help){ g.strokeStyle = "rgba(255,255,255,.5)"; g.lineWidth = W/500; for (let k=0;k<3;k++){ const p = (t*2+k/3)%1; g.beginPath(); g.moveTo(lerp(x+sz, at[0], p)-W*0.02, y+sz*0.5-k*8); g.lineTo(lerp(x+sz,at[0],p)+W*0.02, y+sz*0.5-k*8); g.stroke(); } }
+}
+function tin(W,Ht,t,f,at,acts){
+  const resting = f.c==="agent", sz = Ht*(resting ? 0.24 : 0.15);
+  const has = k => acts.some(a => DOC[a.e.kind].tin === k);
+  const pose = has("flap") ? "flap" : has("sleepy") ? "sleepy" : "idle";
+  const x = resting ? at[0]+Ht*0.12 : W-sz-W*0.03, y = resting ? at[1]-sz*0.5 : Ht*0.05 + Math.sin(t*(pose==="flap" ? 12 : 1.7))*Ht*(pose==="flap" ? 0.015 : 0.01);
+  g.drawImage(tImg[pose], x, y, sz, sz);
+  const rx = W - W*0.03 - (resting ? 0 : sz+W*0.01);
+  g.fillStyle = "#eef0ff"; g.font = `600 ${Math.round(Ht*0.045)}px Fredoka, sans-serif`; g.textAlign = "right";
+  g.fillText(`${f.score} pts  ×${f.mult}`, rx, Ht*0.11);
+  g.font = `600 ${Math.round(Ht*0.03)}px Nunito, sans-serif`; g.fillStyle = "#a9b0d8";
+  g.fillText(`${f.comebacks} comeback${f.comebacks===1?"":"s"} · ${f.outs} out${f.outs===1?"":"s"} · ${f.ums} um${f.ums===1?"":"s"}`, rx, Ht*0.16);
+  const dry = acts.find(a => a.e.kind === "dryOut");
+  if (dry){ g.font = `700 ${Math.round(Ht*0.05)}px Fredoka, sans-serif`; g.fillStyle = "#ff5d73"; g.textAlign = "center"; g.fillText(`${Math.min(dry.age, dry.e.len).toFixed(1)} s`, at[0], at[1] + at[2]*2.3 + Ht*0.03); }
+}
+function chip(W,Ht,f,acts){
+  const names = [...new Map(acts.slice().sort((a,b) => PRIORITY.indexOf(a.e.kind) - PRIORITY.indexOf(b.e.kind)).map(a => [a.e.kind, a.e])).values()].slice(0,3);
+  const head = COND[f.c].say;
+  g.font = `700 ${Math.round(Ht*0.04)}px Nunito, sans-serif`; g.textAlign = "left";
+  const x = W*0.03, h = Ht*0.07; let y = Ht*0.05;
+  const pill = (txt, col) => { const w = g.measureText(txt).width + Ht*0.06; g.fillStyle = "rgba(10,14,36,.72)"; g.beginPath(); g.roundRect(x,y,w,h,h/2); g.fill(); g.fillStyle = col; g.fillText(txt, x+Ht*0.03, y+h*0.68); y += h + Ht*0.012; };
+  pill(head, f.c === "out" || f.c === "murmur" || f.c === "whisper" ? "#ff5d73" : f.c === "agent" ? "#c3a6ff" : f.c === "silent" ? "#a9b0d8" : "#f5b75b");
+  g.font = `700 ${Math.round(Ht*0.034)}px Nunito, sans-serif`;
+  for (const e of names) pill(KINDS[e.kind].say + (e.cause ? ` (from the ${KINDS[e.cause.kind].say.toLowerCase()})` : ""), FAM[KINDS[e.kind].fam].col);
+  g.fillStyle = "rgba(255,255,255,.15)"; g.fillRect(x, y+Ht*0.005, W*0.22, Ht*0.012);
+  g.fillStyle = f.life > 0.6 ? "#7fe0c3" : f.life > 0.3 ? "#f5b75b" : "#ff5d73"; g.fillRect(x, y+Ht*0.005, W*0.22*f.life, Ht*0.012);
+  g.font = `700 ${Math.round(Ht*0.034)}px Nunito, sans-serif`; g.fillStyle = "#eef0ff"; g.fillText(`Still listening ${Math.round(stillAt(chip.t)*100)}%`, x, y + Ht*0.06);
+}
+function pops(W,Ht,t,at){
+  for (const [pt,k] of take.pops){ const d = t-pt; if (d<0||d>1.6) continue;
+    g.globalAlpha = 1 - d/1.6; g.fillStyle = k==="Out" ? "#ff5d73" : "#7fe0c3"; g.textAlign = "center";
+    g.font = `600 ${Math.round(Ht*0.055)}px Fredoka, sans-serif`; g.fillText(k, at[0], at[1] - Ht*0.14 - d*Ht*0.08); }
+  g.globalAlpha = 1;
+}
+// The timeline: drawn once per recording and size, then only the playhead moves.
+let tlCache = null;
+function layout(){ tlCache = null; renderList(); }
+function drawTimeline(){
+  const [W,Ht] = fit(trace);
+  if (!tlCache || tlCache.width !== W || tlCache.height !== Ht){
+    tlCache = document.createElement("canvas"); tlCache.width = W; tlCache.height = Ht; const c = tlCache.getContext("2d"), F = take.F, n = F.length, d = take.dur;
+    const lanes = Object.keys(FAM), top = Ht*0.5, lh = (Ht - top - 4)/lanes.length;
+    for (const [a,b] of take.agent){ c.fillStyle = "rgba(155,140,255,.25)"; c.fillRect(a/d*W, 0, (b-a)/d*W, top); }
+    const line = (key, col, wd) => { c.strokeStyle = col; c.lineWidth = wd; c.beginPath(); const step = Math.max(1, Math.floor(n/W)); for (let i=0;i<n;i+=step){ let v = 0; for (let k=i;k<Math.min(n,i+step);k++) v = Math.max(v, F[k][key]); const x = i/n*W, y = top - v*(top-6) - 3; i ? c.lineTo(x,y) : c.moveTo(x,y); } c.stroke(); };
+    c.globalAlpha = 0.55; line("lv", "#eef0ff", devicePixelRatio); c.globalAlpha = 1; line("life", "#7fe0c3", 2.5*devicePixelRatio);
+    lanes.forEach((fam, li) => { c.fillStyle = "rgba(255,255,255,.04)"; c.fillRect(0, top + li*lh + 1, W, lh - 2); });
+    for (const e of take.evs){ const li = lanes.indexOf(KINDS[e.kind].fam); c.fillStyle = FAM[KINDS[e.kind].fam].col; c.globalAlpha = 0.45 + 0.55*e.conf;
+      c.fillRect(e.t0/d*W, top + li*lh + 2, Math.max(2*devicePixelRatio, (e.t1-e.t0)/d*W), lh - 4); }
+    c.globalAlpha = 1;
+  }
+  tg.clearRect(0,0,W,Ht); tg.drawImage(tlCache, 0, 0);
+  const t = now(); tg.fillStyle = "#fff"; tg.fillRect(t/take.dur*W - 1, 0, 2*devicePixelRatio, Ht);
+}
+const ret = $("ret"), rg = ret.getContext("2d");
+function drawRet(){
+  const [W,Ht] = fit(ret), c = take.ret.curve, n = c.length - 1;
+  if (!retCache || retCache.width !== W || retCache.height !== Ht){
+    retCache = document.createElement("canvas"); retCache.width = W; retCache.height = Ht; const q = retCache.getContext("2d"), d = devicePixelRatio || 1;
+    q.font = `${12*d}px Nunito, sans-serif`; q.fillStyle = "#a9b0d8"; q.strokeStyle = "rgba(255,255,255,.08)"; q.lineWidth = d;
+    for (const v of [0.25, 0.5, 0.75, 1]){ const y = 4 + (1-v)*(Ht-8); q.beginPath(); q.moveTo(0, y); q.lineTo(W, y); q.stroke(); q.fillText(`${v*100}%`, 4*d, y + 13*d); }
+    q.beginPath(); for (let i=0;i<=n;i++){ const x = i/n*W, y = 4 + (1-c[i])*(Ht-8); i ? q.lineTo(x,y) : q.moveTo(x,y); }
+    q.lineTo(W, Ht); q.lineTo(0, Ht); q.closePath(); q.fillStyle = "rgba(245,183,91,.18)"; q.fill();
+    q.beginPath(); for (let i=0;i<=n;i++){ const x = i/n*W, y = 4 + (1-c[i])*(Ht-8); i ? q.lineTo(x,y) : q.moveTo(x,y); } q.strokeStyle = "#f5b75b"; q.lineWidth = 2.5*d; q.stroke();
+  }
+  rg.clearRect(0,0,W,Ht); rg.drawImage(retCache, 0, 0); rg.fillStyle = "#fff"; rg.fillRect(now()/take.dur*W - 1, 0, 2*(devicePixelRatio||1), Ht);
+}
+$("ret").addEventListener("click", e => { if (!take) return; const r = e.currentTarget.getBoundingClientRect(); const t = (e.clientX-r.left)/r.width*take.dur; playing ? play(t) : (offset = t); });
+$("trace").addEventListener("click", e => { if (!take) return; const r = e.currentTarget.getBoundingClientRect(); const t = (e.clientX-r.left)/r.width*take.dur; playing ? play(t) : (offset = t); });
+
+function draw(){
+  if (take){
+    const t = now();
+    if (playing && t >= stopAt){ pause(); }
+    scheduleSfx(t);
+    const f = frameAt(t), acts = f.c === "agent" ? [] : acting(t), fx = effects(acts), [W,Ht] = fit(stage);
+    const gy = sky(W,Ht,t,f,fx);
+    const at = ember(W,Ht,t,f,fx,gy);
+    mochi(W,Ht,t,f,gy,at,acts); tin(W,Ht,t,f,at,acts); chip.t = t; chip(W,Ht,f,acts); pops(W,Ht,t,at); drawTimeline(); drawRet();
+  }
+  requestAnimationFrame(draw);
+}
+read(Float32Array.from(sample.data), sample.sr, "Reading the sample…").then(R => {
+  current = {R, agent: sample.agent, words: sampleWords(sample.marks)}; build();
+  window.__voiceLab = {get take(){ return take; }, now, play, pause, seek: t => { offset = t; }, weights: () => WEIGHTS};
+});
+requestAnimationFrame(draw);
+}
+</script>
+  </body>
+</html>
