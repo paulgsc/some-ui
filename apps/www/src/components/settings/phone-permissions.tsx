@@ -4,11 +4,12 @@
  * runtime (`lib/phone-permissions`) reads them, and reads again whenever the
  * app comes back to the front; this only shows its snapshot. While a tap
  * waits on Android, a Notice says what it waits on and offers "Not now"
- * (CBT1, #3959).
+ * (CBT1, #3959), as every such wait does (`WaitingNotice`, WT1).
  */
 import type { JSX } from "react"
 import { useEffect, useSyncExternalStore } from "react"
-import { Button, Notice } from "@some-ui/shared"
+import { waiting } from "@some-ui/intent-kit"
+import { Button, Notice, WaitingNotice } from "@some-ui/shared"
 
 import { phonePermissions } from "@/lib/phone-permissions"
 import type {
@@ -154,16 +155,16 @@ export const PhonePermissions = (): JSX.Element => {
           ))}
         </ul>
       </SettingsBlock>
-      {state.busy === null ? null : (
-        <Notice
-          action={{
-            label: PERMISSIONS_WORDS.notNow,
-            onClick: () => runtime.dispatch({ type: "let-go" }),
-          }}
-        >
-          {waitWords(state.busy)}
-        </Notice>
-      )}
+      <WaitingNotice
+        waiting={
+          state.busy === null
+            ? null
+            : waiting(waitWords(state.busy), () =>
+                runtime.dispatch({ type: "let-go" })
+              )
+        }
+        letGoLabel={PERMISSIONS_WORDS.notNow}
+      />
       {state.note === null ? null : (
         <Notice
           tone={state.note.kind === "failed" ? "warning" : "neutral"}

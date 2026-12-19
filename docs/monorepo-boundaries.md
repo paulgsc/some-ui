@@ -375,6 +375,80 @@ came first and stays: its four laws are the same idea inside one package.
 > database (`apps/www/src/lib/device-backend/capacitor-sqlite`) and its share
 > sheet (`apps/www/src/lib/share-files`).
 
+## A tap that waits says so
+
+`callForeign` holds the port's half of the intent contract: a call settles
+once, by a deadline, in our words. The screen's half is the owner's
+(2026-12-15, #3973, close paraphrase): wherever a tap crosses into something
+we don't control, the screen shows that it took the tap, and the wait always
+ends in a state the person can see: waiting, failed or succeeded. A long wait
+also has a way out.
+
+- **The shape** is `Waiting` in `@some-ui/intent-kit` (`waiting.ts`): what is
+  said while the tap waits, in the person's terms, and `letGo`, which
+  abandons the call. `waiting(said, letGo)` makes one for any wait;
+  `briefWait(said, deadlineMs)` is the only way to make one with no way out,
+  and refuses a deadline over `BRIEF_WAIT_MS` (10 s).
+- **The surface** is `<WaitingNotice waiting={…}>` in `@some-ui/shared`: a
+  `Notice` over the screen with "Not now" (or the surface's own label)
+  whenever the wait has a way out. It is the Notice family's member for a
+  wait, so a surface never hand-rolls one.
+- **The count** is `pnpm check:waits` (`packages/eslint/src/waits.ts`): in a
+  phone source, every JSX `disabled` in a file that renders no
+  `<WaitingNotice>` is listed in `scripts/waits.allowlist`, under `Input:`
+  (the control waits on what the person enters) or `Grandfathered:` (#3972's
+  worklist, which only shrinks).
+
+> **WT1: A phone control that goes gray while a tap waits says the wait, with
+> a way out when it can run long.**
+>
+> - _Claim:_ in the surfaces this declaration names, every control disabled
+>   while a tap waits on a call we don't own is in a file that renders
+>   `<WaitingNotice>` with a `Waiting` for that wait, from the tap until the
+>   wait ends; and every phone source that disables a control and renders no
+>   `<WaitingNotice>` is listed in `scripts/waits.allowlist` at its exact
+>   count, each entry outside the `Grandfathered:` group under an `Input:`
+>   line, and no `Grandfathered:` count higher than on `main`. The surfaces:
+>   Settings › Permissions (`apps/www/src/components/settings/phone-permissions.tsx`,
+>   every Turn on and Open Android's settings) and Settings › This phone ›
+>   My car's Bluetooth (`apps/www/src/components/settings/car-bluetooth.tsx`,
+>   Choose and Change while asking and listing, through `carWaiting` in
+>   `apps/www/src/lib/car-link/choice-runtime.ts`). Not yet covered there:
+>   the car's "Keeping your choice…", which chains up to three 10 s calls with
+>   no way out (#3972's row 3).
+> - _Falsified by_ a hunk to a named surface that disables a control on a
+>   wait whose state no longer reaches its `<WaitingNotice>` (said in a plain
+>   `Notice`, or not at all), that passes a `briefWait` for a wait that can
+>   run past 10 s (a deadline summed over chained calls counts), or that
+>   removes a wait's `letGo` while its deadline is longer; by an allowlist
+>   hunk that adds an entry, or raises a count, inside the `Grandfathered:`
+>   group, or that adds an entry under an `Input:` line naming no input the
+>   person gives ("it is disabled" is not one; "Save stays gray until a name
+>   is typed" is), or that rewords an `Input:` line, or splits a group, so an
+>   entry loses its reason; or by a hunk to
+>   `packages/intent-kit/src/waiting.ts`, `packages/eslint/src/waits.ts`,
+>   `packages/eslint/src/site-count.ts`, `scripts/check-waits.ts`, the root
+>   `lint` script or the "Check that a tap that waits says so" step of
+>   pr.yml's `guards` job that narrows what is counted or stops it running:
+>   `BRIEF_WAIT_MS` raised, the brand made writable outside `waiting.ts`, a
+>   kind of site dropped, the `<WaitingNotice>` exemption widened, a path
+>   excluded, a step removed, the `--base` comparison dropped, a file deleted
+>   or renamed.
+> - _Scope:_ the two surfaces named in the claim, `scripts/waits.allowlist`
+>   and the files named in the falsifier. Widened as #3972's rows move.
+> - _Why not enforced:_ the count is: `pnpm check:waits` fails any file
+>   whose count differs from its entry, in either direction, and a `Waiting`
+>   with no way out for a long deadline cannot be constructed. Whether a
+>   given `disabled` waits on a call at all is a call graph from the handler
+>   through a runtime to a `callForeign`, across packages, which no per-file
+>   lint or source scan sees; and a file that renders `<WaitingNotice>` is
+>   exempt as a whole, so whether each of its disabled controls is the one
+>   it says is review's. What the check cannot see is in `waits.ts`'s header.
+>
+> True when declared: both surfaces render `<WaitingNotice>` and their tests
+> pass; 111 files (218 sites) are in the `Grandfathered:` group and one
+> (the pager's 2) is `Input:`, and the check passes.
+
 ## One translation per fact: every module receives it
 
 The owner's direction (2026-11-17). Keep three things apart:

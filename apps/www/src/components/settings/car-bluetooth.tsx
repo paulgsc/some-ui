@@ -9,12 +9,12 @@
  */
 import type { JSX } from "react"
 import { useEffect, useSyncExternalStore } from "react"
-import { Button, Notice } from "@some-ui/shared"
+import { Button, Notice, WaitingNotice } from "@some-ui/shared"
 
-import { waitOf } from "@/lib/car-link/choice"
 import {
   cancelCarPick,
   carChoice,
+  carWaiting,
   chooseCar,
   pickCar,
   readCarChoice,
@@ -30,7 +30,6 @@ export const CarBluetooth = (): JSX.Element => {
   useEffect(watchCarChoice, [])
   const chosen = choice.at === "reading" ? null : choice.chosen
   const busy = choice.at !== "shown"
-  const wait = waitOf(choice)
   return (
     <SettingsBlock title={W.title}>
       <p className="text-muted-foreground text-sm">{W.about}</p>
@@ -81,19 +80,12 @@ export const CarBluetooth = (): JSX.Element => {
           )}
         </div>
       )}
-      {wait === null ? null : (
-        <Notice
-          key={wait}
-          role="status"
-          action={
-            wait === "saving"
-              ? undefined
-              : { label: W.cancel, onClick: cancelCarPick }
-          }
-        >
-          {W[wait]}
+      <WaitingNotice waiting={carWaiting(choice)} letGoLabel={W.cancel} />
+      {choice.at === "saving" ? (
+        <Notice key="saving" role="status">
+          {W.saving}
         </Notice>
-      )}
+      ) : null}
       {choice.at === "shown" && choice.problem !== null ? (
         <Notice key={choice.problem} role="alert" tone="warning" dismissible>
           {choice.problem}

@@ -53,6 +53,7 @@
     "@radix-ui/react-tabs": "catalog:",
     "@radix-ui/react-tooltip": "catalog:",
     "@some-ui/core-utils": "workspace:*",
+    "@some-ui/intent-kit": "workspace:*",
     "@some-ui/react-hooks": "workspace:*",
     "@some-ui/styles": "workspace:*",
     "@some-ui/voice-capture": "workspace:*",
