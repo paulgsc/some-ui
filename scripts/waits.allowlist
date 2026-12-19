@@ -22,7 +22,9 @@
 # Debt, not a judgment that each waits: some are input (an empty field), some
 # are the worklist in #3972. A count here may only fall (lower it in the same
 # change), and an entry leaves when its file says its wait with WaitingNotice,
-# or moves to an `Input:` group once read as input.
+# or moves to an `Input:` group once read as input. Since C2458, each
+# <IntentButton> with no `wait` is one site here too (its own `disabled`
+# not a second); a file whose count that raised went to `Unsaid:`.
 1 apps/www/src/components/asks/index.tsx
 2 apps/www/src/components/audio/audio-indicator.tsx
 1 apps/www/src/components/call-videos.tsx

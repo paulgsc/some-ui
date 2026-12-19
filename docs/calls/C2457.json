@@ -7,7 +7,7 @@
     "some-ui:apps/www/src/lib/home-link/runtime.ts",
     "some-ui:apps/www/src/lib/home-link/sign-in-words.ts"
   ],
-  "chose": "Sign out's way out is \"Don't wait for home\": it stops waiting for home to hear the sign out, and the phone forgets its key anyway, then says home didn't answer, so it may still hold the key until it expires. The phone's own forgetting (a Keystore read already under way, then one forgetting, 5 s each at most) is a brief wait with no way out. #3972's row 23 read sign out as a brief wait, but it also waits on the drain's run ending and on home's answer (up to 21 s), so it needs a way out.",
+  "chose": "Sign out's way out is \"Don't wait for home\": it stops waiting for home to hear the sign out, and the phone forgets its key anyway, then says home didn't answer, so it may still hold the key until it expires. The phone's own forgetting (one Keystore call, held to 5 s; a read of the key already under way runs alongside it) is a brief wait with no way out. #3972's row 23 read sign out as a brief wait, but it also waits on the drain's run ending and on home's answer (up to 21 s), so it needs a way out.",
   "options": [
     "let go forgets the key on the phone without waiting for home",
     "let go abandons the sign out and stays signed in",

@@ -40,7 +40,7 @@ describe("waitSites", () => {
     ).toBe(0)
   })
 
-  it("counts none in a file whose IntentButton says its wait, and one site more for each without wait (C2456, C2458)", () => {
+  it("counts none in a file whose IntentButton says its wait, its other plain disabled included, and one site for each IntentButton without wait (C2456, C2458)", () => {
     expect(
       sites(`
         export const A = ({ pair, busy }) => (
@@ -62,19 +62,6 @@ describe("waitSites", () => {
       `)
       // One control, one site: an IntentButton's own disabled is not a second.
     ).toBe(2)
-  })
-
-  it("counts a file's plain disabled controls beside an IntentButton with wait, only where no WaitingNotice is rendered (C2458)", () => {
-    expect(
-      sites(`
-        export const A = ({ out, busy }) => (
-          <>
-            <IntentButton state={out.state} wait={{ letGo: out.letGo }} disabled={busy} />
-            <Button disabled={busy}>Pair again</Button>
-          </>
-        )
-      `)
-    ).toBe(0)
   })
 
   it("counts an IntentButton with no wait even where a WaitingNotice says another wait (C2458)", () => {

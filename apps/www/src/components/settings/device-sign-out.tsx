@@ -4,8 +4,8 @@
  * phone forgets its key, and home can take a while to answer, so the
  * question stays up while it waits, with "Don't wait for home" (WT1,
  * C2456, C2457): the phone forgets its key anyway, and says home may not
- * have heard. What is left after that is the phone's own (a read under way
- * and the forgetting), brief, and said until it ends. `lib/home-link` does
+ * have heard. What is left after that is the phone's own forgetting, brief,
+ * and said until it ends. `lib/home-link` does
  * the work.
  */
 import type { JSX } from "react"
@@ -20,8 +20,11 @@ import { SIGN_OUT } from "@/lib/home-link/sign-in-words"
 import { useAsyncIntent } from "@/lib/intent"
 import { IntentButton } from "@/lib/intent/render"
 
-/** A let go's remainder: a Keystore read under way, then the forgetting. */
-const FORGETTING_MS = 2 * CREDENTIAL_DEADLINE_MS
+/**
+ * A let go's remainder: the forgetting, held to the Keystore's deadline. A
+ * read of the key already under way runs alongside it, not before.
+ */
+const FORGETTING_MS = CREDENTIAL_DEADLINE_MS
 
 export const SignOutQuestion = ({
   activity,
