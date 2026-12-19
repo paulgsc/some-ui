@@ -166,7 +166,7 @@ describe("checkCommitTrailers", () => {
     expect(
       checkCommitTrailers(
         defect(
-          "Siblings: package.json, apps/www/src/routes/_dashboard/sessions/$sessionId.tsx"
+          "Siblings: package.json, LICENSE, apps/www/src/routes/_dashboard/sessions/$sessionId.tsx"
         )
       )
     ).toEqual([])

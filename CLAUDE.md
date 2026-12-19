@@ -755,7 +755,7 @@ go in each message's final paragraph, with no blank line before `Co-Authored-By:
 Change-Kind: defect
 Promise: SS2 apps/www/src/lib/session-stop | stop-resume ordering, host
 Relates: SS1 shares stop-resume ordering
-Siblings: apps/www/src/lib/session-resume
+Siblings: apps/www/src/lib/session-reflection, pnpm check:stays-put
 Co-Authored-By: …
 ```
 

@@ -39,9 +39,10 @@ const RELATES_SHAPE = new RegExp(
   `^${PROMISE_ID}\\s+(?:breaks|widens|shares\\s+\\S.*)$`
 )
 const CALL_SHAPE = /^C[1-9]\d*(?:,\s*C[1-9]\d*)*$/
-// A path is any token with a `/` or a `.` in it (a root file, a route's
-// `$param`), so a word such as "car" is not one.
-const SIBLING = String.raw`(?:pnpm check:[a-z][a-z0-9-]*|[^\s,]*[./][^\s,]*)`
+// A path is any one token, a root file with no extension (LICENSE) included;
+// the bare word `none` is the other form's start, never a path. Whether it
+// names something is the script's to check.
+const SIBLING = String.raw`(?:pnpm check:[a-z][a-z0-9-]*|(?!none(?:[\s,]|$))[^\s,]+)`
 const SIBLINGS_SHAPE = new RegExp(
   `^(?:none,\\s+\\S.*|${SIBLING}(?:,\\s*${SIBLING})*)$`
 )

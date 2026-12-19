@@ -4,11 +4,13 @@
   "by": "claude",
   "paths": [
     "some-ui:packages/eslint/src/commit-trailers.ts",
+    "some-ui:scripts/check-commit-trailers.ts",
     "some-ui:CLAUDE.md",
     "some-ui:REVIEW.md",
+    "some-ui:AGENTS.md",
     "some-ui:.github/pull_request_template.md"
   ],
-  "chose": "The family rule is part check, part review. The defect commit that declares or amends a promise carries one `Siblings:` trailer: the paths that share the failing mechanism, or `pnpm check:<name>` when a counted check's allowlist already lists them, or `none, <why>`. check:commit-trailers holds that the line is there, well formed, and that each path and check it names exists at that commit; REVIEW.md's Change kind item 6 holds whether it names every sibling, including whether a named check's allowlist covers the failing site.",
+  "chose": "The family rule is part check, part review. The defect commit that declares or amends a promise carries one `Siblings:` trailer: the paths that share the failing mechanism, or `pnpm check:<name>` when a counted check's allowlist already lists them, or `none, <why>`. check:commit-trailers holds that the line is there, well formed, and that each path and check it names exists at that commit or its parent, read from the repository root; REVIEW.md's Change kind item 6 holds whether it names every sibling, including whether a named check's allowlist covers the failing site.",
   "options": [
     "a Siblings trailer whose presence and shape are checked, its completeness reviewed",
     "a check that finds siblings itself (same callee, same runtime shape): a call graph and a similarity judgment no source scan makes soundly",
@@ -16,7 +18,7 @@
     "a per-family registry for every mechanism (a counted check per family), which builds one only when a family's defect recurs"
   ],
   "gray": "It adds a line every defect commit must write, which the owner sees in every defect PR, and it leaves completeness to a reader: the owner asked for a lint that makes a one-node fix impossible, and no lint can decide what a node's siblings are.",
-  "undo": "Drop the Siblings key and its four findings from packages/eslint/src/commit-trailers.ts and its tests, the paragraph in CLAUDE.md's \"Two kinds of pull request\", REVIEW.md's Change kind item 6 and the template line.",
+  "undo": "Drop the Siblings key, its four findings, isSiblingsLine and siblingsOf from packages/eslint/src/commit-trailers.ts and its tests; the existence lookups (treesOf, existsAt, scriptsAt) and their three messages from scripts/check-commit-trailers.ts; the paragraph and the trailer example's Siblings line in CLAUDE.md's \"Two kinds of pull request\"; REVIEW.md's Change kind item 6 and intro; the AGENTS.md Change kind bullet's Siblings clauses; and the template line.",
   "refs": [
     "#3973",
     "#3961",
