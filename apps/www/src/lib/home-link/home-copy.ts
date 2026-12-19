@@ -31,7 +31,8 @@
  *   paired again (with another home, a reset one, or after the account was
  *   deleted): the first read under the new pairing starts from the
  *   beginning, and nothing of the old home's is folded in again. While the
- *   pairing is still being read, the copy shows what it holds.
+ *   pairing is still being read (the app starting), the copy shows what it
+ *   holds, and a read asked then waits for the pairing to be known.
  * - **Any storage the page has.** In the capture build that is the page's
  *   in-memory storage (`lib/demo/viewer-storage`), and nothing is kept.
  */
@@ -181,8 +182,30 @@ export function homeCopy<P, C>(spec: CopySpec<P, C>): HomeCopy {
     copy ??= openKept<Copy<C>>(spec.storage(), spec.key, read, EMPTY_COPY).value
     return copy
   }
+  /** The pairing once the link has read it: a read asked as the app starts waits for it. */
+  const known = (): Promise<Pairing> =>
+    new Promise((resolve) => {
+      const now = spec.pairing()
+      if (now.kind !== "reading") {
+        resolve(now)
+        return
+      }
+      let off: (() => void) | null = null
+      let done = false
+      const heard = (): void => {
+        const then = spec.pairing()
+        if (done || then.kind === "reading") return
+        done = true
+        off?.()
+        resolve(then)
+      }
+      off = spec.watchPairing(heard)
+      // It may have been read between the first look and the watch; `heard`
+      // then stops the watch itself.
+      heard()
+    })
   const readPages = async (): Promise<void> => {
-    const under = spec.pairing()
+    const under = await known()
     if (under.kind !== "paired") return
     // Another pairing's copy is not this one's: the read starts afresh.
     if (current().pairing !== under.id) {

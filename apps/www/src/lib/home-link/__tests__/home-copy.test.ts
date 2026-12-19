@@ -13,6 +13,7 @@ import {
   isHeld,
   withPage,
 } from "@/lib/home-link/home-copy"
+import type { Pairing } from "@/lib/home-link/model"
 import type { Asked } from "@/lib/home-link/while-busy"
 
 const rec = (id: string, at = 0, pad = ""): Held => ({ id, at, pad })
@@ -81,6 +82,15 @@ describe("withPage", () => {
 describe("homeCopy", () => {
   /** Whether the app is in front, as the copy asks it. */
   const front = { now: true }
+  /** The pairing the copy is under, and who listens for it to change. */
+  const paired: { now: Pairing; listeners: Set<() => void> } = {
+    now: { kind: "paired", id: "p1" },
+    listeners: new Set(),
+  }
+  const pairAs = (now: Pairing): void => {
+    paired.now = now
+    for (const listener of [...paired.listeners]) listener()
+  }
   /** A home answering each page from `pages`, held until `release`. */
   function slowHome(pages: ReadonlyArray<ReadonlyArray<Held>>): {
     ask: (page: number) => Promise<Asked>
@@ -126,8 +136,13 @@ describe("homeCopy", () => {
         .object({ records: z.array(z.unknown()) })
         .transform((b): ReadonlyArray<Held> => b.records.filter(isHeld)),
       inFront: () => front.now,
-      pairing: () => ({ kind: "paired", id: "p1" }),
-      watchPairing: () => (): void => undefined,
+      pairing: () => paired.now,
+      watchPairing: (listener): (() => void) => {
+        paired.listeners.add(listener)
+        return (): void => {
+          paired.listeners.delete(listener)
+        }
+      },
       readThrough: (v) => (typeof v === "number" ? v : null),
     })
 
@@ -161,6 +176,42 @@ describe("homeCopy", () => {
     expect(home.asked).toEqual([0])
     expect(copy.held().map((r) => r.id)).toEqual(["a"])
     front.now = true
+  })
+
+  it("waits for the pairing a read is asked before, and reads once it is known", async () => {
+    pairAs({ kind: "reading" })
+    const home = slowHome([[rec("a")], []])
+    const copy = copyOver(home)
+    const read = copy.refresh()
+    await Promise.resolve()
+    expect(home.asked).toEqual([])
+    pairAs({ kind: "paired", id: "p1" })
+    for (let i = 0; i < 3; i += 1) {
+      await new Promise((r) => setTimeout(r, 0))
+      home.release()
+    }
+    await read
+    expect(copy.held().map((r) => r.id)).toEqual(["a"])
+  })
+
+  it("drops an answer heard after the pairing changed, and tells its readers of the change", async () => {
+    pairAs({ kind: "paired", id: "p1" })
+    const home = slowHome([[rec("a")], [rec("b")]])
+    const copy = copyOver(home)
+    let told = 0
+    const stop = copy.subscribe(() => {
+      told += 1
+    })
+    const read = copy.refresh()
+    await new Promise((r) => setTimeout(r, 0))
+    pairAs({ kind: "paired", id: "p2" })
+    expect(told).toBeGreaterThan(0)
+    home.release()
+    await read
+    stop()
+    // Nothing of what came back was kept under the pairing it was asked by.
+    pairAs({ kind: "paired", id: "p1" })
+    expect(copy.held()).toEqual([])
   })
 
   it("keeps what it read for the next start", async () => {
