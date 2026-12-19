@@ -1,0 +1,24 @@
+{
+  "id": "C2442",
+  "made": "2026-12-19",
+  "by": "claude",
+  "paths": [
+    "scratch/essay-stage/mkstage.py",
+    "scratch/essay-stage/render.mjs",
+    "scratch/essay-stage/compose.py",
+    "scratch/essay-stage/stagedata.js",
+    "scratch/essay-stage/run.sh",
+    "scratch/essay-stage/README.md"
+  ],
+  "chose": "A take essay is staged on VOICE-LAB's own \"Keep it alive\" page, drawn frame by frame (drawAt(t) over frameAt), and assembled by its own small pipeline in scratch/essay-stage, outside the conversation-script recorder. Ember is driven by the owner's raw voice, Mochi and Tin Bird stand by the fire, and cutaways are laid into a window with ffmpeg. Reach inward: the recorder has no stage for a live game, and the game's drawing exists only in VOICE-LAB's page, so the page is the stage, not a copy of it. Defence for the second pipeline: the essay is one long take, not scripted turns, and its state (life, score, moments) comes from VOICE-LAB's pure game over the owner's reading, which the recorder's cast framing cannot hold. Everything one essay decides lives in that essay's essay.json, never in the code, so the kickers essay reuses it unchanged.",
+  "options": [
+    "VOICE-LAB's page as the stage, a small pipeline beside the recorder (taken)",
+    "a new 'stage' kind inside the conversation-script recorder (not taken now: the recorder's turns are scripted and framed; the game's frame-by-frame state has no place in its cut list)",
+    "redraw Ember inside the recorder's cast layer (ruled out: a second copy of VOICE-LAB's drawing that drifts from it)"
+  ],
+  "gray": "How a take essay is built is the session's call on a story the owner set; the owner sees it in what the video looks like and in how the next essay is made.",
+  "undo": "A call that moves this one: fold the stage into the recorder as a new background or scene kind and retire scratch/essay-stage.",
+  "refs": [
+    "#3521"
+  ]
+}

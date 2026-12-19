@@ -1,0 +1,15 @@
+{
+  "id": "C2447",
+  "made": "2026-12-17",
+  "by": "owner",
+  "paths": [
+    "scratch/essay-stage/readings.py",
+    "scratch/essay-stage/stagedata.js",
+    "scratch/essay-stage/README.md"
+  ],
+  "chose": "The owner, typed on 2026-12-17: \"that means that we kind of need to somehow do this before we clean up the take\". Voice detection reads the owner's raw track; the take's cleanup is for the final mix only.",
+  "undo": "Read the cleaned track instead in readings.py; the moments then describe the cleaned voice.",
+  "refs": [
+    "#3521"
+  ]
+}

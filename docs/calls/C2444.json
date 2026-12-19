@@ -1,0 +1,22 @@
+{
+  "id": "C2444",
+  "made": "2026-12-19",
+  "by": "claude",
+  "paths": [
+    "scratch/voice-lab/lab/misheard.js",
+    "scratch/voice-lab/lab/retention.js",
+    "scratch/voice-lab/lab/page.html",
+    "scratch/essay-stage/stagedata.js"
+  ],
+  "chose": "A mishear the speaker caused is a member of the mishear's cause, not a flag: a words-file fix may carry cause \"enunciation\", and that moment's cause is then { kind: \"enunciation\" } (SPEAKER_CAUSES) in place of an overlapping voice moment. The chip and list say \"Misheard: how it was said\", credited to the speaker. Retention costs it by its own editable weight, misheardEnunciation, set to mash's values (the owner asked for mash's cost). Every other mishear stays the transcriber's, at weight 0. readWordsDoc refuses a cause it doesn't know. Landed on claude/voice-lab at 6a9a2bc.",
+  "options": [
+    "a speaker cause beside the voice-moment causes, in the words file's fix (taken)",
+    "a separate moment kind ('misspoken') (not taken: the animation and the heard/said pair are the mishear's own)",
+    "a boolean on the moment (ruled out: the coordinator asked for a member of the cause union)"
+  ],
+  "gray": "How the model names and holds the owner's own slips is a modelling choice the owner sees on screen and in the score.",
+  "undo": "Drop the cause from the fixes in essay.json: the slip is then the transcriber's again, at weight 0.",
+  "refs": [
+    "#3521"
+  ]
+}

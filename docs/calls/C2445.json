@@ -1,0 +1,22 @@
+{
+  "id": "C2445",
+  "made": "2026-12-19",
+  "by": "claude",
+  "paths": [
+    "scratch/essay-stage/mkstage.py",
+    "scratch/essay-stage/cast.mjs",
+    "scratch/essay-stage/demo.py",
+    "scratch/essay-stage/cuts.py"
+  ],
+  "chose": "The cast after the owner's v1 notes: Mochi speaks the owner's syllables; Tin Bird stands by the fire and speaks the interviewer (Claude's voice mode) in the cast's presenter costume (bow tie, microphone), and its own synthetic lines bare, so the costume marks whose voice it is; a label says so the first time. Tin Bird's beak follows its voice through host-live's livenessAt, four drawn openings of host-tin-owlet's own beak. The demo day plays in a portrait window beside the fire so its narrator stays in view, each chapter as fast as its narration allows (at most 2x, never under 1x). The coordinator agreed the three picks (bare Tin Bird keeps its lines, the presenter costume, fit the promo to its narration).",
+  "options": [
+    "presenter costume for the interviewer, bare for the asides (taken)",
+    "the analyst costume (tie, clipboard) for the interviewer (kept for the kickers essay's data analyst)",
+    "a third character for the asides (not taken: the owner asked for no actor a viewer can't place)"
+  ],
+  "gray": "Which costume, which window and how fast the demo runs are looks the owner judges on screen.",
+  "undo": "Change the costume in cast.mjs's dressing and the window and maxSpeed in essay.json.",
+  "refs": [
+    "#3521"
+  ]
+}

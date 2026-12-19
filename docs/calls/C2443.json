@@ -1,0 +1,21 @@
+{
+  "id": "C2443",
+  "made": "2026-12-19",
+  "by": "claude",
+  "paths": [
+    "scratch/essay-stage/cut.py",
+    "scratch/essay-stage/audio.py",
+    "scratch/essay-stage/README.md"
+  ],
+  "chose": "Every voice is sped up pitch- and formant-preserving (rubberband), each by its own factor: the owner's is set per essay (1.6x in v1, 1.2x from v2, the owner's pick), and each agent's is computed so it lands at the owner's measured pace, the owner's factor times the owner's articulation rate over the agent's (syllables per second of voiced speech, pauses excluded). The speed comes after slicing; every reading and moment time is mapped through the cut list and the factor. Inside a turn, a pause over 0.8 s keeps 0.3 s; 0.3 s between turns. All are named policy constants, moved in the open. The owner's raw track is read with no gain before detection: VOICE-LAB's level thresholds are relative to the take's own voiced level, and the same reading at +6 dB gave the same moments.",
+  "options": [
+    "one factor for the owner, agents matched by measured rate (taken)",
+    "one blanket factor for every voice (not taken: the voices' rates differ, so the pace would jump at each turn)",
+    "plain atempo (ruled out: it shifts the timbre at these factors)"
+  ],
+  "gray": "How fast each voice plays and how dead air is trimmed are preferences the owner hears; no check settles them.",
+  "undo": "Set the owner's factor in essay.json (1.0 plays at the take's own pace); the agents follow.",
+  "refs": [
+    "#3521"
+  ]
+}
