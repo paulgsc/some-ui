@@ -131,6 +131,7 @@ import { intakeTree } from "@topik/lib/topik/generation/tree-intake"
 import type { AddedSet } from "@topik/lib/topik/read-aloud/added-sets"
 import {
   addSet,
+  countedUnderCap,
   inUseAgain,
   intakeSet,
   openSet,
@@ -898,12 +899,15 @@ export const HandheldLesson = ({
           canRead ? (): void => setReading({ set: null }) : undefined
         }
         addedSets={inUse.length}
+        // Just what the cap counts (`countedUnderCap`), so the two agree.
+        onPhoneSets={countedUnderCap(added, readAloud.heldByHome()).rest.length}
         readySets={setCardsOf(readyOnList, resolved.sets)}
         {...(homeSets
           ? {
               keptOnHome: setCardsOf(homeOnly, homeDecks),
               onOpenFromHome: openHomeSet,
               homeNote,
+              away: homeSets.away,
             }
           : {})}
         onOpenSet={(id) => {

@@ -15,6 +15,9 @@ import type { HomeAddress } from "./address"
 import type { HomeLinkState, Run } from "./model"
 import type { PaceMemory } from "./pace"
 
+/** How long the Keystore is given to answer a read, keep or forget. */
+export const CREDENTIAL_DEADLINE_MS = 5_000
+
 /** The phone's sealed record (`HomeCredentialPlugin`): read, kept, forgotten. */
 export type CredentialPort = {
   read: () => Promise<{ record: string | null; lost: boolean }>
@@ -75,8 +78,24 @@ export type HomeLink = {
    * one (SIGNIN2; only where home takes one, `./naming`): unpaired, or over
    * a pairing home has forgotten, which it replaces (SIGNIN3, `mayPair`).
    */
-  pair: (address: HomeAddress, code: string, name?: string) => Promise<void>
-  unpair: () => Promise<void>
+  /**
+   * Pairs with home. `signal` lets the pairing go (C2456): before home
+   * answers, nothing is kept and a session home makes late is signed out;
+   * once the phone is keeping it, that can't stop, so what the phone holds
+   * is read back and the link says that. Either way `pairFailed: stopped`
+   * or `paired` ends it.
+   */
+  pair: (
+    address: HomeAddress,
+    code: string,
+    name?: string,
+    signal?: AbortSignal
+  ) => Promise<void>
+  /**
+   * Signs out. `signal` stops waiting on home to hear it (C2456): the phone
+   * forgets its key anyway, and says home may not have heard.
+   */
+  unpair: (signal?: AbortSignal) => Promise<void>
   /**
    * Runs `run` with a `get` that stops sending once `stop` is pressed or the
    * app goes to the background. Credential-free: the sync reads published

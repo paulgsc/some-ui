@@ -42,6 +42,8 @@ type HomeSetsPort = {
   /** Which pairing the answer is for. */
   key: string
   list: () => Promise<unknown>
+  /** Away from home (AW1, `lib/home-link/away`): the list says so (KH5). */
+  away: boolean
 }
 
 /**
@@ -50,11 +52,15 @@ type HomeSetsPort = {
  * keyed by the pairing, as the routine's is.
  */
 export function useHomeWordSets(): HomeSetsPort | undefined {
-  const { link } = useHomeLink()
+  const { link, away } = useHomeLink()
   const reads = routineReads("korean-sets")
   const key = link.kind === "paired" ? link.id : null
+  const isAway = away !== null
   return useMemo(
-    () => (key === null ? undefined : { key, list: () => reads.list() }),
-    [key, reads]
+    () =>
+      key === null
+        ? undefined
+        : { key, list: () => reads.list(), away: isAway },
+    [key, reads, isAway]
   )
 }

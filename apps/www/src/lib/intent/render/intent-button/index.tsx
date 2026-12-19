@@ -18,28 +18,63 @@
  * replaying `onPress` could duplicate a write. Otherwise (e.g. a 4xx
  * validation error) it falls back to `onPress`, so the person can fix their
  * input and resubmit.
+ *
+ * A call site whose tap waits on something we don't own passes `wait`
+ * (WT1, C2456): while working, the button's working words are said in a
+ * `<WaitingNotice>` over the screen, with "Not now" for a call that can run
+ * past `BRIEF_WAIT_MS` (`letGo`, from `useAsyncIntent`) and none for one
+ * that can't (`briefMs`, which `briefWait` holds to 10 s or less). A call
+ * site without `wait` renders as it did.
  */
 
 import type { JSX, ReactNode } from "react"
 import { cn } from "@some-ui/core-utils"
-import type { Intent, IntentError } from "@some-ui/intent-kit"
-import { matchIntent } from "@some-ui/intent-kit"
+import type { Intent, IntentError, Waiting } from "@some-ui/intent-kit"
+import { briefWait, matchIntent, waiting } from "@some-ui/intent-kit"
 import type { ButtonProps } from "@some-ui/shared"
-import { Button, SameWidth } from "@some-ui/shared"
+import { Button, SameWidth, WaitingNotice } from "@some-ui/shared"
 
 import { IntentFailure } from "@/lib/intent/render/intent-failure"
 
-export type IntentButtonProps<TStep extends string = never> = {
+/**
+ * How a tap's wait is said (WT1): with a way out for a call that can run
+ * long, or none for one whose deadline is at most `BRIEF_WAIT_MS`.
+ */
+type IntentWait =
+  | {
+      /** `useAsyncIntent`'s `letGo`: abandons the call, back to idle. */
+      readonly letGo: () => void
+      /** The way out's words, when "Not now" isn't them. */
+      readonly letGoLabel?: string
+    }
+  | {
+      /** The deadline the call is held to, at most `BRIEF_WAIT_MS`. */
+      readonly briefMs: number
+    }
+
+/** The labels, which are words wherever the wait is said. */
+type Labels<TStep extends string> =
+  | {
+      workingLabel: ReactNode
+      /** For a composite intent's `working` step (e.g. "Saving...",
+       * "Starting..."). Falls back to `workingLabel` for an unmapped step. */
+      workingStepLabel?: (step: TStep | undefined) => ReactNode | undefined
+      wait?: undefined
+    }
+  | {
+      workingLabel: string
+      workingStepLabel?: (step: TStep | undefined) => string | undefined
+      /** Says the wait while working (WT1); see `IntentWait`. */
+      wait: IntentWait
+    }
+
+export type IntentButtonProps<TStep extends string = never> = Labels<TStep> & {
   state: Intent<unknown, TStep>
   onPress: () => void
   /** Also called when a press retries a retryable failure, which runs the
    * intent's own retry rather than `onPress`. */
   onRetry?: () => void
   idleLabel: ReactNode
-  workingLabel: ReactNode
-  /** For a composite intent's `working` step (e.g. "Saving...",
-   * "Starting..."). Falls back to `workingLabel` for an unmapped step. */
-  workingStepLabel?: (step: TStep | undefined) => ReactNode | undefined
   /** Shown instead of `idleLabel` after success. Rarely needed: a toast or
    * navigation usually confirms. */
   succeededLabel?: ReactNode
@@ -60,6 +95,8 @@ type Shown = {
   onClick: (() => void) | undefined
   disabled: boolean
   error: IntentError | null
+  /** What the screen says while the tap waits, when the call site says it. */
+  waits: Waiting | null
 }
 
 /** What a retryable failure relabels the button. */
@@ -80,6 +117,20 @@ function wordsOf(
   ]
 }
 
+/**
+ * The wait a working button says: its working words, with the way out the
+ * call site gave. `label` is words wherever `wait` is given (`Labels`).
+ */
+function waitOf(
+  wait: IntentWait | undefined,
+  label: ReactNode
+): Waiting | null {
+  if (wait === undefined || typeof label !== "string") return null
+  return "letGo" in wait
+    ? waiting(label, wait.letGo)
+    : briefWait(label, wait.briefMs)
+}
+
 export const IntentButton = <TStep extends string = never>({
   state,
   onPress,
@@ -93,6 +144,7 @@ export const IntentButton = <TStep extends string = never>({
   className,
   disabled = false,
   title,
+  wait,
 }: IntentButtonProps<TStep>): JSX.Element => {
   const every = wordsOf(idleLabel, workingLabel, succeededLabel)
   const say = (shown: ReactNode): ReactNode =>
@@ -105,18 +157,29 @@ export const IntentButton = <TStep extends string = never>({
     )
   // One button in every state, so a state change keeps it, and its focus.
   const shown = matchIntent<unknown, Shown, TStep>(state, {
-    idle: () => ({ label: idleLabel, onClick: onPress, disabled, error: null }),
-    working: (step) => ({
-      label: workingStepLabel?.(step) ?? workingLabel,
-      onClick: undefined,
-      disabled: true,
+    idle: () => ({
+      label: idleLabel,
+      onClick: onPress,
+      disabled,
       error: null,
+      waits: null,
     }),
+    working: (step) => {
+      const label = workingStepLabel?.(step) ?? workingLabel
+      return {
+        label,
+        onClick: undefined,
+        disabled: true,
+        error: null,
+        waits: waitOf(wait, label),
+      }
+    },
     succeeded: () => ({
       label: succeededLabel ?? idleLabel,
       onClick: onPress,
       disabled,
       error: null,
+      waits: null,
     }),
     failed: (error, retry) => {
       const blocked = !error.retryable && error.blocksResubmission === true
@@ -132,6 +195,7 @@ export const IntentButton = <TStep extends string = never>({
             : onPress,
         disabled: disabled || blocked,
         error,
+        waits: null,
       }
     },
   })
@@ -156,6 +220,12 @@ export const IntentButton = <TStep extends string = never>({
         {say(shown.label)}
       </Button>
       {shown.error === null ? null : <IntentFailure error={shown.error} />}
+      {wait === undefined ? null : (
+        <WaitingNotice
+          waiting={shown.waits}
+          letGoLabel={"letGo" in wait ? wait.letGoLabel : undefined}
+        />
+      )}
     </>
   )
 }

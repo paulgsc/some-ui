@@ -48,6 +48,7 @@ vi.mock("@/lib/device-signals", () => ({
     return ok(undefined)
   },
   watchSignals: () => (): void => undefined,
+  READ_DEADLINE_MS: 10_000,
 }))
 
 const reported: Array<unknown> = vi.hoisted(() => [])
@@ -109,5 +110,23 @@ describe("the phone's wake alarm, kept by the page", () => {
     expect(phone.turned).toEqual([true])
     expect(runtime.wakeAlarmSwitch()).toMatchObject({ at: "shown", on: true })
     expect(phone.drained).toEqual([["al1"]])
+  })
+})
+
+describe("WT1: what the wake alarm says while it waits", () => {
+  it("says reading and turning, each a brief wait, and nothing once shown", async () => {
+    const { alarmWaiting } = await import("@/lib/clock/alarm-phone")
+    const { DEVICE_SIGNALS_WORDS: W } =
+      await import("@/lib/device-signals/words")
+    const reading = alarmWaiting({ at: "reading" })
+    expect(reading?.said).toBe(W.reading)
+    expect(reading?.letGo).toBeNull()
+    const shown = { on: false, sentClosedAt: null, problem: null } as const
+    expect(alarmWaiting({ at: "turning", ...shown })?.said).toBe(W.turningOn)
+    expect(alarmWaiting({ at: "turning", ...shown, on: true })?.said).toBe(
+      W.turningOff
+    )
+    expect(alarmWaiting({ at: "shown", ...shown })).toBeNull()
+    expect(alarmWaiting({ at: "unread", problem: "x" })).toBeNull()
   })
 })

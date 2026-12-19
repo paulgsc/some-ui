@@ -74,6 +74,37 @@ describe("choosing the car's Bluetooth", () => {
     ).toEqual({ at: "shown", chosen: RADIO, problem: null })
   })
 
+  it("letting go of a keep shows the choice as it was, and a read after it shows what is kept", () => {
+    const letGo = run([
+      { type: "read", chosen: RADIO },
+      { type: "choose", device: null },
+      { type: "let-go" },
+    ])
+    expect(letGo).toEqual({ at: "shown", chosen: RADIO, problem: null })
+    expect(stepChoice(letGo, { type: "saved" })).toBe(letGo)
+    expect(stepChoice(letGo, { type: "reread", chosen: null })).toEqual({
+      at: "shown",
+      chosen: null,
+      problem: null,
+    })
+    const picking = run([
+      { type: "read", chosen: RADIO },
+      { type: "pick" },
+      { type: "allowed" },
+      { type: "listed", devices: [BUDS] },
+    ])
+    expect(stepChoice(picking, { type: "let-go" })).toBe(picking)
+    expect(stepChoice(picking, { type: "reread", chosen: null })).toEqual({
+      ...picking,
+      chosen: null,
+    })
+    const saving = run([
+      { type: "read", chosen: RADIO },
+      { type: "choose", device: null },
+    ])
+    expect(stepChoice(saving, { type: "reread", chosen: BUDS })).toBe(saving)
+  })
+
   it("a late answer for a step already left changes nothing", () => {
     const shown = run([{ type: "read", chosen: RADIO }])
     expect(stepChoice(shown, { type: "allowed" })).toBe(shown)

@@ -81,11 +81,6 @@ export const CarBluetooth = (): JSX.Element => {
         </div>
       )}
       <WaitingNotice waiting={carWaiting(choice)} />
-      {choice.at === "saving" ? (
-        <Notice key="saving" role="status">
-          {W.saving}
-        </Notice>
-      ) : null}
       {choice.at === "shown" && choice.problem !== null ? (
         <Notice key={choice.problem} role="alert" tone="warning" dismissible>
           {choice.problem}

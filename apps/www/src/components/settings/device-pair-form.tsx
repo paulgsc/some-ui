@@ -7,13 +7,21 @@
  * reads a bare host as plain http, pairing as https (docs/calls/C473.json).
  * `lib/home-link` does the pairing. Its words are
  * `lib/home-link/sign-in-words`' alone.
+ *
+ * Pairing waits on home and on the phone's keeping of it, so it has a way
+ * out (WT1, C2456): "Stop pairing", or Cancel, lets it go. Let go while the
+ * phone is keeping it, the form says it is checking what the phone kept
+ * until the link reads it back. Cancel closes the form only once nothing
+ * waits, so how a pairing it let go ended is seen first.
  */
 import type { JSX } from "react"
 import { useState } from "react"
-import { Button, Input, Label, Notice } from "@some-ui/shared"
+import { briefWait } from "@some-ui/intent-kit"
+import { Button, Input, Label, Notice, WaitingNotice } from "@some-ui/shared"
 
 import type { HomeLinkState } from "@/lib/home-link"
 import { homeLink, hostOf, pairingAddress, typedCode } from "@/lib/home-link"
+import { CREDENTIAL_DEADLINE_MS } from "@/lib/home-link/contract"
 import { PHONE_NAMES } from "@/lib/home-link/naming"
 import { PAIR_FORM, pairFailureLine } from "@/lib/home-link/sign-in-words"
 import { useAsyncIntent } from "@/lib/intent"
@@ -22,6 +30,9 @@ import type { TypedName } from "@/lib/phone-name"
 import { typedName } from "@/lib/phone-name"
 
 const NO_NAME: TypedName = { kind: "none" }
+
+/** A let go's read-back: the keeping's end, then the read. */
+const CHECKING_MS = 2 * CREDENTIAL_DEADLINE_MS
 
 export const PairForm = ({
   state,
@@ -42,18 +53,24 @@ export const PairForm = ({
   const typed = typedCode(code)
   const named = PHONE_NAMES ? typedName(name) : NO_NAME
   const refused = named.kind === "refused"
-  const pairing = state.activity.kind === "pairing"
+  const { activity } = state
+  const pairing = activity.kind === "pairing"
+  const checking = activity.kind === "pairing" && activity.lettingGo === true
   const { pairFailure } = state
   const failed =
     pairFailure === null
       ? null
       : pairFailureLine(pairFailure.failure, hostOf(pairFailure.base))
   const pair = useAsyncIntent(
-    (variables: {
-      target: NonNullable<typeof target>
-      code: string
-      name: string | undefined
-    }) => homeLink().pair(variables.target, variables.code, variables.name),
+    (
+      variables: {
+        target: NonNullable<typeof target>
+        code: string
+        name: string | undefined
+      },
+      signal: AbortSignal
+    ) =>
+      homeLink().pair(variables.target, variables.code, variables.name, signal),
     { presentation: "interactive" }
   )
 
@@ -125,9 +142,23 @@ export const PairForm = ({
             </span>
           }
           workingLabel={PAIR_FORM.pairing}
+          wait={{ letGo: pair.letGo, letGoLabel: PAIR_FORM.stop }}
         />
         {onCancel ? (
-          <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            // The read-back after a let go is brief and said here: the form
+            // stays until it ends, so its words are seen.
+            disabled={checking}
+            onClick={() => {
+              // A pairing under way is let go first, and the form stays to
+              // say how it ended; a second Cancel closes it.
+              if (pairing || pair.state.status === "working") pair.letGo()
+              else onCancel()
+            }}
+          >
             {PAIR_FORM.cancel}
           </Button>
         ) : null}
@@ -135,8 +166,15 @@ export const PairForm = ({
       <p className="text-muted-foreground text-xs">
         {named.kind === "name" ? PAIR_FORM.sendsWithName : PAIR_FORM.sends}
       </p>
+      <WaitingNotice
+        waiting={checking ? briefWait(PAIR_FORM.checking, CHECKING_MS) : null}
+      />
       {failed !== null && (
-        <Notice key={failed} tone="danger" dismissible>
+        <Notice
+          key={failed}
+          tone={pairFailure?.failure === "stopped" ? "neutral" : "danger"}
+          dismissible
+        >
           {failed}
         </Notice>
       )}

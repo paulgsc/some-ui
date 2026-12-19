@@ -1,0 +1,20 @@
+{
+  "id": "C2456",
+  "made": "2026-12-19",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/intent/use-async-intent.ts",
+    "some-ui:apps/www/src/lib/intent/render/intent-button/index.tsx",
+    "some-ui:packages/eslint/src/waits.ts",
+    "some-ui:apps/www/src/lib/home-link/runtime.ts",
+    "some-ui:apps/www/src/components/settings/device-pair-form.tsx"
+  ],
+  "chose": "Add the way out to the Intent family once: useAsyncIntent hands its call an AbortSignal and offers letGo, which returns to idle and makes any later result stale, a failure included; IntentButton takes an opt-in `wait` ({ letGo } or { briefMs }) and says its working words in a <WaitingNotice> while working; check:waits counts a file whose <IntentButton> passes `wait` as saying its wait. Call sites opt in, and one without `wait` is unchanged. Pairing is the first: letting it go before home answers keeps nothing and signs out any session home makes late; once the phone is keeping it, that can't stop, so the link reads back what the phone holds and says paired, or 'You stopped pairing'.",
+  "options": [
+    "add a way out to the Intent family once, call sites opt in",
+    "hand-roll each worklist row's wait at its call site"
+  ],
+  "gray": "Six of #3972's rows go through IntentButton (6, 8–9, 22, 23, 24); hand-rolling makes six copies and leaves new ones free to appear (CLAUDE.md, \"Name the family\", C830). The owner sees it on every button that waits: a Notice over the screen with a way out, and the words a let-go pairing ends in.",
+  "undo": "Drop `wait` from IntentButton and letGo from useAsyncIntent, remove the IntentButton exemption in packages/eslint/src/waits.ts, return the moved files to scripts/waits.allowlist's Grandfathered group at their old counts, and narrow WT1 in docs/monorepo-boundaries.md.",
+  "refs": ["#3972", "#3973"]
+}

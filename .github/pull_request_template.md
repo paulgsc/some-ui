@@ -35,6 +35,8 @@ For a defect, give:
 - any **Tolerance**;
 - its relation to each earlier promise it touches (Breaks, Widens or Shares, with that
   promise's ID), or New;
+- the family it checked: every other place that shares the failing mechanism, fixed here or
+  linked to its issue (the commit's `Siblings:` trailer);
 - which check could have caught the failure, and why none did.
 
 ## Type of Change
