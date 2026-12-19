@@ -330,11 +330,9 @@ export const HandheldLesson = ({
   // The sets not set aside (MD7): what Read aloud, the menu and the count read.
   const inUse = useMemo(() => setsInUse(added), [added])
   const [setNote, setSetNote] = useState<StorageNote | null>(null)
-  /** Whether the phone kept `next`; it shows `next` either way. */
-  const keepSets = (next: typeof added): boolean => {
-    const kept = readAloud.saveSets(next)
+  const keepSets = (next: typeof added): void => {
+    readAloud.saveSets(next)
     setAdded(next)
-    return kept
   }
   // Each text through the intake in turn, onto what the phone holds: all of
   // them are added, or none and `say` says why. `keep` is the rest of the
@@ -423,9 +421,14 @@ export const HandheldLesson = ({
           ),
         }))
       }
-    } else if (!keepSets(next) && arriving) {
-      // Not kept: a scene brought in is tried again next time (C2509).
-      return null
+    } else {
+      if (!readAloud.saveSets(next)) {
+        // Not kept: nothing shows as added, and a scene brought in is tried
+        // again next time (C2509).
+        if (!arriving) say({ tone: "problem", text: SET_WORDS.notKept })
+        return null
+      }
+      setAdded(next)
     }
     if (gone.size > 0) {
       readAloud.prunePaces(

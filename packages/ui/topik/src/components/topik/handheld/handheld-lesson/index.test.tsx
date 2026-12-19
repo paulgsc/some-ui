@@ -608,6 +608,26 @@ describe("HandheldLesson", () => {
     })
   })
 
+  it("says a picked set wasn't kept when the phone couldn't keep it, and shows nothing added", async () => {
+    const storage = memoryStorage()
+    const store = createReadAloudStore(storage)
+    storage.full = true
+    renderLesson({
+      speaker: voice(() => Promise.resolve({ kind: "heard" })),
+      readAloudStore: store,
+    })
+    await pickFile(NEW_WORDS, () =>
+      Promise.resolve(JSON.stringify({ schemaVersion: 1, ...LEVEL_ONE_SET }))
+    )
+    expect(
+      await screen.findByText(
+        "This phone couldn't keep that just now, so nothing was added."
+      )
+    ).toBeTruthy()
+    expect(screen.queryByRole("region", { name: "Ready for you" })).toBeNull()
+    expect(store.sets()).toEqual([])
+  })
+
   it("leaves a scene unmarked when the phone couldn't keep its sets (KH6)", async () => {
     const storage = memoryStorage()
     const store = createReadAloudStore(storage)
