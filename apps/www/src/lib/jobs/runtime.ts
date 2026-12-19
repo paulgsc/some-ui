@@ -498,9 +498,11 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
         }
         publish()
         // A kind still on that waits on a token is asked for in its own
-        // name, so a no or a failure is said under its switch.
+        // name, so a no or a failure is said under its switch; never the
+        // kind just let go, which a record that couldn't keep its off still
+        // reads as on.
         const still = NOTICE_KINDS.find(
-          (each) => state.home.notice.kinds[each].wanted
+          (each) => each !== kind && state.home.notice.kinds[each].wanted
         )
         if (
           asking &&
