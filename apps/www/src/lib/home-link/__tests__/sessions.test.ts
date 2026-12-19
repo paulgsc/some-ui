@@ -532,6 +532,45 @@ describe("the study list's Let it go", () => {
     expect(phone.sessions.map((s) => s.id)).toEqual(["a"])
   })
 
+  it("let go on a phone that is not paired, before the delete: it stays (C2456)", async () => {
+    phone.sessions = [onPhone("a", "paused")]
+    const controller = new AbortController()
+    controller.abort()
+    await expect(
+      letGo("a", "unpaired", "phone-only", {}, controller.signal)
+    ).resolves.toEqual({ kind: "stopped" })
+    expect(removed).toEqual([])
+    expect(phone.sessions.map((s) => s.id)).toEqual(["a"])
+  })
+
+  it("let go while the phone reads it: home is never asked, and it stays (C2456)", async () => {
+    phone.sessions = [onPhone("a", "paused")]
+    const controller = new AbortController()
+    let runs = 0
+    await expect(
+      letGo(
+        "a",
+        "paired",
+        "home",
+        {
+          session: (asked) => {
+            controller.abort()
+            return Promise.resolve(
+              phone.sessions.find((s) => s.id === asked) ?? null
+            )
+          },
+          run: () => {
+            runs += 1
+            return Promise.resolve({ kind: "stopped" })
+          },
+        },
+        controller.signal
+      )
+    ).resolves.toEqual({ kind: "stopped" })
+    expect(runs).toBe(0)
+    expect(phone.sessions.map((s) => s.id)).toEqual(["a"])
+  })
+
   it("let go while home is asked: it is the link's Stop, and the session stays (C2456)", async () => {
     phone.sessions = [onPhone("a", "paused")]
     const controller = new AbortController()

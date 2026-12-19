@@ -493,7 +493,7 @@ also has a way out.
 >   `packages/intent-kit/src/waiting.ts`, `packages/intent-kit/src/index.ts`,
 >   `packages/ui/shared/src/components/ui/waiting-notice/index.tsx`,
 >   `apps/www/src/lib/intent/render/intent-button/index.tsx`,
->   `apps/www/src/lib/home-link/unless-let-go.ts`,
+>   `apps/www/src/lib/intent/unless-let-go.ts`,
 >   `packages/eslint/src/waits.ts`, `packages/eslint/src/phone-sources.ts`,
 >   `packages/eslint/src/site-count.ts`, `packages/eslint/src/syntax.ts`,
 >   `packages/eslint/src/vestiges.ts` (which finds a file's workspace), a

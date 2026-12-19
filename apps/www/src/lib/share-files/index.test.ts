@@ -208,6 +208,29 @@ describe("letting a share go (WT1, C2459)", () => {
     expect(rmdir.mock.calls.length).toBe(clearsBefore + 1)
   })
 
+  it("let go while the sheet's code loads: the sheet never opens", async () => {
+    let loaded: () => void = () => undefined
+    const gate = new Promise<void>((resolve) => {
+      loaded = resolve
+    })
+    vi.resetModules()
+    vi.doMock("@capacitor/share", async () => {
+      await gate
+      return { Share: { share } }
+    })
+    const fresh = await import("@/lib/share-files")
+    const { controller, wait, sheets } = letGoWait()
+    const shared = fresh.shareFiles("slow", "t", [], wait)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    controller.abort()
+    await expect(shared).resolves.toEqual({ status: "abandoned" })
+    loaded()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(share).not.toHaveBeenCalled()
+    expect(sheets()).toBe(0)
+    vi.doUnmock("@capacitor/share")
+  })
+
   it("already let go: nothing is written and no sheet opens", async () => {
     const { controller, wait, sheets } = letGoWait()
     controller.abort()

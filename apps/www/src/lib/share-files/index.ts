@@ -23,6 +23,7 @@ import {
 } from "@some-ui/intent-kit"
 
 import { isMissingPlugin } from "@/lib/intent/foreign"
+import { LET_GO, unlessLetGo } from "@/lib/intent/unless-let-go"
 
 /** What a share came to: the person sent the files on, or backed out. */
 type Shared = Promise<ForeignOutcome<"shared" | "cancelled">>
@@ -37,19 +38,13 @@ export type ShareWait = {
   readonly onSheet: () => void
 }
 
-/** Thrown inside a write the person let go of, between its files. */
-class LetGoBetweenFiles extends Error {
+/** Thrown inside native work the person let go of, before its next step. */
+class LetGoBeforeNative extends Error {
   constructor() {
-    super("the share was let go while its files were written")
-    this.name = "LetGoBetweenFiles"
+    super("the share was let go before its next native step")
+    this.name = "LetGoBeforeNative"
   }
 }
-
-/** Resolves after `ms`, never rejecting: the bound on a native wait. */
-const after = (ms: number): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, ms)
-  })
 
 /**
  * Watches a call's native work: `track` wraps its `start`, and `ended`
@@ -64,13 +59,14 @@ function nativeWork(deadlineMs: number): {
   return {
     track: <T>(work: () => Promise<T>): Promise<T> => {
       const running = work()
-      ended = Promise.race([
-        running.then(
-          () => undefined,
-          () => undefined
-        ),
-        after(deadlineMs),
-      ])
+      ended = new Promise<void>((resolve) => {
+        const bound = setTimeout(resolve, deadlineMs)
+        const done = (): void => {
+          clearTimeout(bound)
+          resolve()
+        }
+        running.then(done, done)
+      })
       return running
     },
     ended: (): Promise<unknown> => ended,
@@ -78,24 +74,12 @@ function nativeWork(deadlineMs: number): {
 }
 
 /** `outcome`, or `abandoned` as soon as `signal` aborts first. */
-function orAbandoned<T>(
+async function orAbandoned<T>(
   outcome: Promise<ForeignOutcome<T>>,
   signal: AbortSignal | undefined
 ): Promise<ForeignOutcome<T>> {
-  if (signal === undefined) return outcome
-  if (signal.aborted) return Promise.resolve({ status: "abandoned" })
-  return Promise.race([
-    outcome,
-    new Promise<ForeignOutcome<T>>((resolve) => {
-      signal.addEventListener(
-        "abort",
-        () => {
-          resolve({ status: "abandoned" })
-        },
-        { once: true }
-      )
-    }),
-  ])
+  const settled = await unlessLetGo(outcome, signal)
+  return settled === LET_GO ? { status: "abandoned" } : settled
 }
 
 /** Writing the files: a few megabytes at most (`SOUNDBITES_MAX_BYTES`). */
@@ -248,7 +232,7 @@ async function writeAndShare(
         }).catch(() => undefined)
         const uris: Array<string> = []
         for (const { name, data } of files) {
-          if (signal.aborted) throw new LetGoBetweenFiles()
+          if (signal.aborted) throw new LetGoBeforeNative()
           const text = typeof data === "string"
           const { uri } = await Filesystem.writeFile({
             path: `${dir}/${name}`,
@@ -288,9 +272,11 @@ export function shareUris(
     port: PORT,
     deadlineMs: SHARE_DEADLINE_MS,
     ...(wait === undefined ? {} : { signal: wait.signal }),
-    start: () =>
+    start: (signal) =>
       sheet.track(async (): Promise<"shared" | "cancelled"> => {
         const { Share } = await import("@capacitor/share")
+        // Let go while the sheet's code loaded: it never opens.
+        if (signal.aborted) throw new LetGoBeforeNative()
         wait?.onSheet()
         try {
           await Share.share({ title, files: [...uris] })

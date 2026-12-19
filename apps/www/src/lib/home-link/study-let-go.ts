@@ -40,13 +40,13 @@ import { emptyHeldReport } from "@/lib/tenant/sessions-copy"
 import { SessionNotFoundError } from "@/lib/tenant/sessions-repository"
 import type { SessionRecord } from "@/lib/tenant/types"
 
+import { letGoNow } from "@/lib/intent/unless-let-go"
 import { noticingBusy } from "./answers"
 import type { HomeLink, HomeLinkState } from "./index"
 import { homeLink } from "./index"
 import { letGoUnchanged } from "./let-go"
 import { causedBy, copyHome, HomeForgotPhoneError, readHeld } from "./sessions"
 import { blockedOf, unanswered } from "./settle"
-import { letGoNow } from "./unless-let-go"
 
 /** What the confirm said happens: home keeps it, or nothing does. */
 export type LetGoPromise = "home" | "phone-only"
@@ -202,6 +202,8 @@ export async function letSessionGo(
 ): Promise<LetGoEnd> {
   const pairing = await ports.pairing()
   if (pairing === "unpaired" && promised === "phone-only") {
+    // Let go before the phone deletes it: it stays.
+    if (letGoNow(signal)) return { kind: "stopped" }
     await ports.remove(id)
     return said(refresh, { kind: "deleted" })
   }
@@ -295,6 +297,8 @@ async function keptHome(
   if (session === null) return said(refresh, { kind: "missing" })
   const asked = session
   let read: Read
+  // Let go while the phone read it: home is never asked.
+  if (letGoNow(signal)) return { kind: "stopped" }
   // A let go is the link's Stop: the run ends `stopped`, keeping it.
   const stop = (): void => {
     ports.stop()
