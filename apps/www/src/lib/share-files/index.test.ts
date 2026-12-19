@@ -178,13 +178,22 @@ describe("letting a share go (WT1, C2459)", () => {
       [{ name: "take.m4a", data: new Blob(["audio"]) }],
       wait
     )
+    // The let go lands as the blob's read begins: after the loop's check,
+    // before the read settles on a later task.
+    const { readAsDataURL } = FileReader.prototype
+    const reading = vi
+      .spyOn(FileReader.prototype, "readAsDataURL")
+      .mockImplementation(function (this: FileReader, blob: Blob): void {
+        controller.abort()
+        readAsDataURL.call(this, blob)
+      })
     await vi.waitFor(() => expect(rmdir).toHaveBeenCalledOnce())
     cleared()
-    // Into the blob's read, which settles on a later task: let go during it.
-    for (let turn = 0; turn < 5; turn += 1) await Promise.resolve()
-    controller.abort()
     await expect(shared).resolves.toEqual({ status: "abandoned" })
     await new Promise((resolve) => setTimeout(resolve, 20))
+    // The read did begin: the let go landed inside it.
+    expect(reading).toHaveBeenCalledOnce()
+    reading.mockRestore()
     expect(writeFile).not.toHaveBeenCalled()
     expect(share).not.toHaveBeenCalled()
     expect(sheets()).toBe(0)
