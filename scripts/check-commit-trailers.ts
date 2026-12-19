@@ -117,12 +117,14 @@ function git(args: Array<string>): string | null {
 
 /**
  * Whether `path` (a file or directory) is in any of the commit's trees. The
- * index holds files only, so a directory there is one with a file under it.
+ * index holds files only, so a directory there is one with a file under it;
+ * pathspecs are literal, so a glob or `:` magic names nothing.
  */
 function existsAt(hash: string | null, path: string): boolean {
   return treesOf(hash).some((tree) =>
     tree === ":"
-      ? (git(["ls-files", "--cached", "--", path]) ?? "") !== ""
+      ? (git(["--literal-pathspecs", "ls-files", "--cached", "--", path]) ??
+          "") !== ""
       : git(["cat-file", "-e", `${tree}${path}`]) !== null
   )
 }
@@ -178,7 +180,7 @@ for (const commit of commits) {
       )
     if (sibling.kind === "check" && scripts === null)
       lines.push(
-        `Siblings: pnpm ${sibling.script} can't be looked up: the root package.json doesn't parse at this commit.`
+        `Siblings: pnpm ${sibling.script} can't be looked up: the root package.json is missing or doesn't parse at this commit.`
       )
     if (
       sibling.kind === "check" &&
