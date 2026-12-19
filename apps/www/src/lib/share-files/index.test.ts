@@ -163,6 +163,33 @@ describe("letting a share go (WT1, C2459)", () => {
     expect(sheets()).toBe(0)
   })
 
+  it("let go while an audio file is read for writing: it is never written (Codex on #4051)", async () => {
+    let cleared: () => void = () => undefined
+    rmdir.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          cleared = resolve
+        })
+    )
+    const { controller, wait, sheets } = letGoWait()
+    const shared = shareFiles(
+      "blob",
+      "t",
+      [{ name: "take.m4a", data: new Blob(["audio"]) }],
+      wait
+    )
+    await vi.waitFor(() => expect(rmdir).toHaveBeenCalledOnce())
+    cleared()
+    // Into the blob's read, which settles on a later task: let go during it.
+    for (let turn = 0; turn < 5; turn += 1) await Promise.resolve()
+    controller.abort()
+    await expect(shared).resolves.toEqual({ status: "abandoned" })
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(writeFile).not.toHaveBeenCalled()
+    expect(share).not.toHaveBeenCalled()
+    expect(sheets()).toBe(0)
+  })
+
   it("let go while waiting its turn behind another share: abandoned at once, and it writes nothing", async () => {
     let close: () => void = () => undefined
     share.mockImplementationOnce(

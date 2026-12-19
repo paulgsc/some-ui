@@ -232,12 +232,15 @@ async function writeAndShare(
         }).catch(() => undefined)
         const uris: Array<string> = []
         for (const { name, data } of files) {
-          if (signal.aborted) throw new LetGoBeforeNative()
           const text = typeof data === "string"
+          // A blob is read before it is written: a let go during the read
+          // writes nothing more.
+          const bytes = text ? data : await base64(data)
+          if (signal.aborted) throw new LetGoBeforeNative()
           const { uri } = await Filesystem.writeFile({
             path: `${dir}/${name}`,
             directory: Directory.Cache,
-            data: text ? data : await base64(data),
+            data: bytes,
             recursive: true,
             ...(text ? { encoding: Encoding.UTF8 } : {}),
           })
