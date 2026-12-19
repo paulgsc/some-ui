@@ -109,6 +109,34 @@ describe("lessonItemOf", () => {
   })
 })
 
+describe("a scene on this phone (KH5)", () => {
+  const held = (id: string): AddedSet => ({
+    deck: { id, title: id, words: [], lines: [] },
+    addedAt: "",
+    openedAt: null,
+    archivedAt: null,
+  })
+  const pair: RoutineFile = {
+    kind: "scene",
+    name: "p.json",
+    title: "p",
+    decks: [deck("p-a"), deck("p-b")],
+  }
+
+  it("is marked only once every one of its sets is on this phone", () => {
+    expect(lessonItemOf(pair, false, []).onPhone).toBeUndefined()
+    expect(lessonItemOf(pair, false, [held("p-a")]).onPhone).toBeUndefined()
+    expect(lessonItemOf(pair, false, [held("p-a"), held("p-b")]).onPhone).toBe(
+      true
+    )
+  })
+
+  it("never marks a scene with no set it can read", () => {
+    const empty: RoutineFile = { ...pair, decks: [{ schemaVersion: 1 }] }
+    expect(lessonItemOf(empty, false, []).onPhone).toBeUndefined()
+  })
+})
+
 describe("searchLessons", () => {
   const items = lessonItems(
     [

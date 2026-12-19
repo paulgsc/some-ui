@@ -1,0 +1,20 @@
+{
+  "id": "C2506",
+  "made": "2026-12-19",
+  "by": "owner",
+  "paths": [
+    "some-ui:packages/ui/topik/src/components/topik/handheld/material-list/index.tsx",
+    "some-ui:packages/ui/topik/src/lib/topik/core/lesson-feed/index.ts",
+    "some-ui:packages/ui/topik/src/lib/topik/adapter/home-sets/index.ts",
+    "some-ui:packages/ui/topik/src/lib/topik/read-aloud/set-words/index.ts"
+  ],
+  "chose": "The owner (2026-12-19), answering the coordinator's question whether KO-HOME KH5's hand-curated offline set and its Settings switch (#2105, the plan of 2026-10-26) still stand under C2415: \"yes, the offline set is just the phone's 50 sets\".",
+  "undo": "Record a call that moves this one, on the owner's word.",
+  "refs": [
+    "#2105",
+    "#2100",
+    "#2098",
+    "#3983",
+    "#3999"
+  ]
+}
