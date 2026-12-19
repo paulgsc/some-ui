@@ -14,7 +14,8 @@
  * `Intent`'s `working` arm (`./intent.ts`) says that an effect is under way;
  * a `Waiting` is what the screen says during it, and how to stop. A surface
  * whose intent is `working` on a foreign call should render one for that
- * arm; `scripts/waits.allowlist` lists the phone surfaces that don't yet.
+ * arm. WT1 counts the phone files that disable a control with no notice
+ * (`scripts/waits.allowlist`); #3972 tracks the rest.
  *
  * - WT1: a phone control disabled while a tap waits sits in a file that
  *   renders `<WaitingNotice>`; held as a count by `pnpm check:waits`, over

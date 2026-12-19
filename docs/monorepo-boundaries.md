@@ -428,7 +428,7 @@ also has a way out.
 >   person gives ("it is disabled" is not one; "Save stays gray until a name
 >   is typed" is), or that rewords an `Input:` line, or splits a group, so an
 >   entry loses its reason; by a hunk to a phone source that adds or keeps a
->   `<WaitingNotice>` that never says that file's wait (a `waiting={null}`
+>   `<WaitingNotice>` that never says a wait in that file (a `waiting={null}`
 >   that stays null), or one that is not `@some-ui/shared`'s (a local
 >   component of that name, or another component imported under it), or
 >   that adds a `disabled` in a file that renders `<WaitingNotice>`, on a
