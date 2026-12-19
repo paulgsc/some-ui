@@ -21,9 +21,10 @@
  * - Claim: once `letGo` or `reset` has run while a call is under way, that
  *   call's signal is aborted and its result, a failure included, never
  *   reaches the state or the failure report.
- * - Family: the orderings of a start or a retry, a `letGo` or `reset` (one,
- *   both in either order, or twice), the call's settle (succeeded or
- *   failed), and a new start, before or after it.
+ * - Family: the orderings of a start, a `letGo` or `reset` (one, both in
+ *   either order, or either twice), the call's settle (succeeded or failed)
+ *   and a new start, before or after it; and a retry ended by `reset`, whose
+ *   late failure is dropped.
  * - Proof: `__tests__/use-async-intent.test.tsx`, "letGo" and "reset".
  */
 

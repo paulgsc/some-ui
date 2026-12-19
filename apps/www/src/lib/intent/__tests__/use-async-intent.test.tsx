@@ -514,6 +514,7 @@ describe("useAsyncIntent", () => {
     it("ends the call once whatever mix of reset and letGo, twice included, and a later call is untouched", async () => {
       const mixes: ReadonlyArray<ReadonlyArray<"reset" | "letGo">> = [
         ["reset", "reset"],
+        ["letGo", "letGo"],
         ["letGo", "reset"],
         ["reset", "letGo"],
       ]
@@ -525,10 +526,13 @@ describe("useAsyncIntent", () => {
         act(() => {
           result.current.start("a")
         })
-        for (const end of mix)
+        for (const end of mix) {
           act(() => {
             result.current[end]()
           })
+          // Whichever came first ended the call on its own.
+          expect(call.signals[0]?.aborted).toBe(true)
+        }
         expect(summarize(result.current.state)).toBe("idle")
         expect(call.signals[0]?.aborted).toBe(true)
         act(() => {
