@@ -122,14 +122,17 @@ def phone(n, name):
 
 
 def aside(after):
+    """The synthetic line, or lines in order, that follow segment `after`: "t002" or ["t002", "t003"]."""
     global t
     if not A or str(after) not in A["after"]:
         return
-    f = f"{A['dir']}/lines/{A['after'][str(after)]}.wav"
-    d = sf.info(f).duration
-    turns.append({"n": f"tb{after}", "who": "tb", "src": "tin", "file": f, "text": TEXT[f],
-                  "pieces": [{"a": 0, "b": round(d, 3), "f": 1, "t0": round(t, 3), "t1": round(t + d, 3), "words": []}]})
-    t += d + TURN_GAP_S
+    ids = A["after"][str(after)]
+    for k, tid in enumerate([ids] if isinstance(ids, str) else ids):
+        f = f"{A['dir']}/lines/{tid}.wav"
+        d = sf.info(f).duration
+        turns.append({"n": f"tb{after}" + ("" if k == 0 else f".{k}"), "who": "tb", "src": "tin", "file": f, "text": TEXT[f],
+                      "pieces": [{"a": 0, "b": round(d, 3), "f": 1, "t0": round(t, 3), "t1": round(t + d, 3), "words": []}]})
+        t += d + TURN_GAP_S
 
 
 if E.get("opener"):

@@ -38,7 +38,7 @@ def frame(title, subtitle, source, note=None):
     fig = plt.figure(figsize=(19.2, 10.8), dpi=100)
     fig.text(0.05, 0.925, title, fontsize=46, weight="semibold", color=INK, va="baseline")
     fig.text(0.05, 0.875, subtitle, fontsize=24, color=INK2, va="baseline")
-    fig.text(0.95, 0.032, "REAL DATA", fontsize=16, weight="bold", color=SURF, ha="right",
+    fig.text(0.95, 0.032, "REAL DATA · nflverse", fontsize=16, weight="bold", color=SURF, ha="right",
              va="baseline", bbox=dict(boxstyle="round,pad=0.4", fc=INK2, ec="none"))
     fig.text(0.05, 0.045 if note else 0.035, source, fontsize=16, color=INK2)
     if note:
@@ -284,8 +284,51 @@ def main():
     ax.set_xticks(w7.index)
     written.append(save(fig, "10-misses-through-week-7.png"))
 
+    written += corrections(j, src)
     for p in written:
         print(p)
+
+
+def correction(name, topic, said, data, note, src):
+    """A correction card: what the call said, and what the data says, as a still like the charts."""
+    fig, ax = frame("A correction", topic, src)
+    ax.set_axis_off()
+    fig.text(0.05, 0.74, "Said in the call", fontsize=24, color=INK2, weight="medium")
+    fig.text(0.05, 0.69, said, fontsize=40, color=INK2, va="top", wrap=True)
+    fig.text(0.05, 0.47, "The data", fontsize=24, color=BLUE, weight="semibold")
+    fig.text(0.05, 0.42, data, fontsize=50, color=INK, weight="semibold", va="top")
+    if note:
+        fig.text(0.05, 0.17, note, fontsize=24, color=INK2)
+    return save(fig, name)
+
+
+def corrections(j, src):
+    b = j["claims"]["butker"]
+    to = j["fact"]["turnovers_per_game_both_teams"]
+    lt3 = j["fact"]["games_margin_lt3"]
+    top = max(lt3, key=lambda k: lt3[k])
+    q = pd.DataFrame(j["q1"]).set_index("season")
+    m01, m25 = 1 - q.pct.loc[2001], 1 - q.pct.loc[2025]
+    return [
+        correction("c1-butker-splits.png", "Harrison Butker's 2026 field goals by distance",
+                   "One miss and nine makes from 49 yards or shorter;\ntwo of six from 50 or more",
+                   f"{b['le49_made']} of {b['le49_att']} from 49 or shorter\n{b['p50_made']} of {b['p50_att']} from 50 or more",
+                   f"His season total, {b['made']} of {b['att']}, is as the call said. "
+                   f"2026 through week {j['cur_week']}.", src),
+        correction("c2-close-games.png", "Missed extra points and close games, in one season",
+                   "49 missed extra points and 73 games\ndecided by fewer than 3 points",
+                   f"No season has 73 games decided by under 3\nThe most is {lt3[top]}, in {top}",
+                   "73 is 2025's games decided by 3 or fewer, one tie included; that season had 52 missed extra points.",
+                   src),
+        correction("c3-turnovers.png", "Turnovers per game, both teams",
+                   f"{to['2004']:.2f} in 2004, {to['2024']:.2f} last season",
+                   f"{to['2024']:.2f} was 2024\n2025 was {to['2025']:.2f}",
+                   "The quoted figure was a year old.", src),
+        correction("c4-fg-miss-drop.png", "How much the field goal miss rate fell",
+                   "About 20% in 2001 to about 15% now:\na drop of around a quarter",
+                   f"{m01:.1%} in 2001 to {m25:.1%} in 2025\nA drop of {(m01 - m25) / m01:.0%}: more than a third",
+                   "Turnovers per game fell by about a third too.", src),
+    ]
 
 
 if __name__ == "__main__":

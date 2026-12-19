@@ -225,7 +225,8 @@ for (const c of cap) {
     cur = { who: c.who, a: c.a, b: c.b, text: c.w }
     caps.push(cur)
   } else {
-    cur.text += ` ${c.w}`
+    // a token the transcriber split off its number ("94", ".3%"; "46", "-yard") joins it again
+    cur.text += /^[.%,]|^-[a-z]/.test(c.w) ? c.w : ` ${c.w}`
     cur.b = c.b
   }
 }

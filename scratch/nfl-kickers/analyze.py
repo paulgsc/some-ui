@@ -441,6 +441,16 @@ def q7(d, q1t, q4close):
     )
 
 
+def claims(d):
+    """Numbers the call quoted that the essay's corrections show: Butker's 2026 splits by distance."""
+    f = fg_table(d)
+    b = f[(f.season == CUR) & f.kicker_player_name.str.contains("Butker", na=False)]
+    near, far = b[b.kick_distance <= 49], b[b.kick_distance >= 50]
+    return dict(butker=dict(att=len(b), made=int(b.made.sum()), le49_att=len(near),
+                            le49_made=int(near.made.sum()), p50_att=len(far),
+                            p50_made=int(far.made.sum())))
+
+
 def jsonable(o):
     if isinstance(o, pd.DataFrame):
         return json.loads(o.to_json(orient="records", double_precision=4))
@@ -477,6 +487,7 @@ def main():
         q4_expected_wins_lost=wins_lost.reset_index(), q4_ties=ties.to_dict(),
         q5_rates=rates.rename_axis("season").reset_index(), q5_dashboard=dash,
         q6=q6t, q6_replacements=len(repl), q6_replacement_test=repl_test, fact=fc,
+        claims=claims(d),
     )
     with open(os.path.join(OUT, "findings.json"), "w") as fh:
         json.dump(jsonable(res), fh, indent=1, sort_keys=True)

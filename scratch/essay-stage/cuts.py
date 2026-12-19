@@ -21,7 +21,17 @@ def file_of(kind, name):
 
 
 out = []
-for phrase, kind, name, dur in E.get("cutaways", []):  # [phrase it starts on, still | clip, name, seconds]
+# A still's window: the cutaway's own fifth item, else essay.json media.window, else compose.py's default.
+for phrase, kind, name, dur, *win in E.get("cutaways", []):  # [phrase it starts on, still | clip, name, seconds, window?]
+    if phrase.startswith("@"):  # "@t003": on a synthetic line, from its start, for its length (dur None)
+        tt = next(t for t in C["turns"] if t.get("file", "").endswith(f"/{phrase[1:]}.wav"))
+        p = tt["pieces"][0]
+        c = {"at": round(p["t0"] - 0.2, 2), "dur": dur or round(p["t1"] - p["t0"] + 0.6, 2), "kind": kind, "name": name,
+             "file": file_of(kind, name), "turn": tt["n"], "phrase": phrase}
+        if win or M.get("window"):
+            c["win"] = win[0] if win else M["window"]
+        out.append(c)
+        continue
     target = "".join(n(x) for x in phrase.split())
     hit = None
     for i in range(len(flat)):
@@ -34,7 +44,10 @@ for phrase, kind, name, dur in E.get("cutaways", []):  # [phrase it starts on, s
             break
     if hit is None:
         raise SystemExit("a cutaway's phrase is not in the kept words")
-    out.append({"at": round(seq[hit][1] - 0.2, 2), "dur": dur, "kind": kind, "name": name, "file": file_of(kind, name), "turn": seq[hit][2], "phrase": phrase})
+    c = {"at": round(seq[hit][1] - 0.2, 2), "dur": dur, "kind": kind, "name": name, "file": file_of(kind, name), "turn": seq[hit][2], "phrase": phrase}
+    if win or M.get("window"):
+        c["win"] = win[0] if win else M["window"]
+    out.append(c)
 # The demo day fills its turn, in a window of its own (a portrait one keeps the narrator in view).
 for t in C["turns"]:
     if t["who"] == "demo":
