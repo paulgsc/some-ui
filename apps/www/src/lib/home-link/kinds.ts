@@ -79,7 +79,7 @@ export const HOME_KINDS = {
       at: "apps/www/src/lib/clock/home-records.ts",
     },
     stays:
-      "A stretch a phone sensed itself (its link to home, its car's Bluetooth): each phone sensed its own place, and its unended cards are its own to close.",
+      "A stretch a phone sensed of its own place, its link to home (C2533): a phone left at home says nothing of where the owner is. The car's Bluetooth crosses: it senses the owner.",
   },
   jobs: {
     shape: "log",
@@ -88,6 +88,7 @@ export const HOME_KINDS = {
       by: "exchange",
       route: "GET /jobs",
       at: "apps/www/src/lib/jobs/home.ts",
+      // The whole record each exchange until home reads from a cursor (HS6).
     },
     stays:
       "A share another phone made vouches for nothing here (`home.unvouched`): it counts events by their place in that phone's log, not this one's.",
@@ -390,6 +391,8 @@ const AUTH =
   "Signing in, pairing and the account: home's own state about the phone, not a record the owner makes."
 const BROWSER =
   "The browser extensions' and stream tools' own writes: no phone sends it."
+const NUDGE =
+  "The web nudge's, retired (#3691, docs/learner-data-authority.md): no phone or page sends it."
 const OPERATOR =
   "The operator's levers on the lan web: no phone sends it, and home holds it as its settings."
 
@@ -408,12 +411,12 @@ export const NOT_KINDS: Readonly<Partial<Record<HomeRoute, string>>> = {
   "DELETE /auth/account": AUTH,
   "PATCH /auth/phones/:id": AUTH,
   "DELETE /auth/phones/:id": AUTH,
-  "POST /push/subscriptions": AUTH,
-  "DELETE /push/subscriptions": AUTH,
-  "POST /push/test": AUTH,
+  "POST /push/subscriptions": NUDGE,
+  "DELETE /push/subscriptions": NUDGE,
+  "POST /push/test": NUDGE,
   "PUT /jobs/notice": AUTH,
   "DELETE /jobs/notice": AUTH,
-  "POST /presence/lease": BROWSER,
+  "POST /presence/lease": NUDGE,
   "POST /tabs": BROWSER,
   "POST /tabs/batch": BROWSER,
   "POST /tabs/pipeline": BROWSER,
@@ -429,7 +432,7 @@ export const NOT_KINDS: Readonly<Partial<Record<HomeRoute, string>>> = {
   "DELETE /mood_events/batch": BROWSER,
   "POST /now-playing": BROWSER,
   "POST /utter": BROWSER,
-  "POST /signals": BROWSER,
+  "POST /signals": NUDGE,
   "POST /outcomes": BROWSER,
   "PUT /admin/settings/:namespace": OPERATOR,
   "PUT /curriculum/operator/lessons/:key": OPERATOR,

@@ -557,8 +557,9 @@ alone. A kind no reader reads yet names the story of #4050 that will (`later`), 
 the debt. `pnpm check:home-kinds` (`scripts/check-home-kinds.ts`, rule in
 `packages/eslint/src/home-kinds.ts`; also in root `pnpm lint`) fails a write route home serves
 that no kind declares, a route the table names that home doesn't serve, a read that isn't a `GET`,
-and a reader that doesn't exist; so a new server write route fails the route snapshot's PR until
-its kind is declared here.
+a reader that doesn't exist, and a log with a `DELETE` route (C2532). So a new server write route
+fails the route snapshot's PR until its kind is declared: declare it here in its own PR first, as
+the assurance ledger's modules are placed.
 
 Held by: `pnpm check:home-kinds`
 

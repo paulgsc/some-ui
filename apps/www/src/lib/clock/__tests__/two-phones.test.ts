@@ -25,6 +25,7 @@ import type { Day } from "@/lib/clock/types"
 import { sendClockRecords } from "@/lib/home-link/clock-send"
 import type { Asked } from "@/lib/home-link/while-busy"
 
+import { ONE_OF_EACH } from "./one-of-each"
 import { at, orderings, said } from "./world"
 
 const TODAY: Day = 1083
@@ -100,6 +101,34 @@ const sensedOn = (id: string, day: Day): ClockRecord => ({
   },
 })
 
+/** A stretch a phone sensed in the car. */
+const drivenOn = (id: string, day: Day): ClockRecord => ({
+  id,
+  kind: "mode",
+  day,
+  recordedAt: utcInstantOf(at(day, 9)),
+  body: {
+    path: "car",
+    from: at(day, 8),
+    via: "bluetooth",
+    recordedAt: at(day, 9),
+    seq: 2,
+  },
+})
+
+/** A plan for `day` a phone kept, as ONE_OF_EACH's, at `hour`. */
+function plannedOn(id: string, day: Day, hour: number): ClockRecord {
+  const plan = ONE_OF_EACH.find((r) => r.kind === "plan")
+  if (plan === undefined) throw new Error("ONE_OF_EACH keeps a plan")
+  return {
+    ...plan,
+    id,
+    day,
+    recordedAt: utcInstantOf(at(day, hour)),
+    body: { ...plan.body, madeAt: at(day, hour) },
+  }
+}
+
 /** A phone: its own records, sent home under its own pairing, and its copy of home's. */
 function phone(
   name: string,
@@ -112,6 +141,7 @@ function phone(
   read: () => Promise<void>
   copied: () => ReadonlyArray<string>
   sees: () => ReadonlyArray<string>
+  plan: (day: Day) => unknown
   storage: ReturnType<typeof inMemoryStorage>
 } {
   const storage = inMemoryStorage()
@@ -135,6 +165,7 @@ function phone(
       fold(own, [], [], clockRecordsIn(copy.held()))
         .happened.checkIns.map((c) => String(c.from))
         .sort(),
+    plan: (day) => fold(own, [], [], clockRecordsIn(copy.held())).planOn(day),
   }
 }
 
@@ -209,6 +240,31 @@ describe("TP1: a record one phone sends home reaches the other's screens", () =>
     await a.send()
     await b.read()
     expect(b.copied()).toEqual(["a1"])
+  })
+
+  it("takes the car's stretch another phone sensed, as the owner's (C2533)", async () => {
+    const home = oneHome()
+    const a = phone("a", home)
+    const b = phone("b", home)
+    a.say(drivenOn("a-car", TODAY))
+    await a.send()
+    await b.read()
+    expect(b.copied()).toEqual(["a-car"])
+  })
+
+  it("shows both phones the same plan for a day each planned before reading the other", async () => {
+    const home = oneHome()
+    const a = phone("a", home)
+    const b = phone("b", home)
+    a.say(plannedOn("a-plan", TODAY, 7))
+    b.say(plannedOn("b-plan", TODAY, 8))
+    await a.send()
+    await b.send()
+    await a.read()
+    await b.read()
+    // The later of two plans of one version, on both: the same day shown.
+    expect(a.plan(TODAY)).toMatchObject({ madeAt: at(TODAY, 8) })
+    expect(a.plan(TODAY)).toEqual(b.plan(TODAY))
   })
 
   it("asks home once for two reads asked at once, and then once more", async () => {

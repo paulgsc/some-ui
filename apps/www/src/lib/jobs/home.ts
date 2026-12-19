@@ -15,13 +15,14 @@
  *   file, whatever its log holds. Home's copy goes before the log, so a
  *   share the record made before the read no longer covers by place what it
  *   carried: it vouches for nothing (`home.unvouched`), and the next file
- *   restates what came back and what the record holds. Nor does a share
- *   home's copy brings: home holds every phone's shares in the order they
- *   reached it, and each counts by place in the log of the phone that made
- *   it (TP1, #4048). Restating is never loss: a decisions file may repeat
- *   what an earlier one said, and the same event id is the same answer.
- *   Every later exchange reads the whole copy too, and lays what the log
- *   lacks after it: another phone on the same home records there as well.
+ *   restates what came back and what the record holds since home's own last
+ *   share. Restating is never loss: a decisions file may repeat what an
+ *   earlier one said, and the same event id is the same answer. Every
+ *   later exchange reads the whole copy too, and lays what the log lacks
+ *   after it (TP1, #4048): another phone on the same home records there as
+ *   well. A share a later read brings is that phone's, counted by place in
+ *   its own log, so it vouches for nothing here, and none of what a later
+ *   read brings counts as sent by this phone (`home.received`).
  * - Family: the log at that exchange (empty; events recorded since the
  *   record began; a record set aside as unreadable and begun again; a
  *   record kept before JR1) × whether home's copy holds anything it lacks
@@ -30,11 +31,17 @@
  * - Tolerance: an exchange that fails before step 2 files nothing either,
  *   and reads the whole copy next time. A share made before the read
  *   carried nothing the journey can place (JB2's "a restored log"): until
- *   the next file arrives, what came back and the record's own events read
- *   as not yet sent. A whole read passes over an
- *   event of a kind this build doesn't know, and every later read is
- *   whole too (TP1, `lib/clock/home-records`), so a build that knows the
- *   kind takes it in at its next exchange.
+ *   the next file arrives, what came back and the record's own events since
+ *   home's last share read as not yet sent. On a home two phones share,
+ *   home's last share on that first read may be the other phone's, its
+ *   places counted in its own log: what it covers of home's copy may be
+ *   more or less than it carried. What this record holds itself comes
+ *   after home's copy, so it is always owed; only events already on home,
+ *   which their own phone files, can be passed over or restated. A whole read passes over an
+ *   event this build can't read (a kind it doesn't know, or a value a newer
+ *   phone recorded), and every later read is whole too (TP1), so a build
+ *   that reads it takes it in at its next exchange; a field of a known
+ *   kind this build doesn't know is not kept in this log (home keeps it).
  * - Proof: `__tests__/home.test.ts`: an empty phone, a reset phone with an
  *   event of its own (home's copy first), a reset phone with a share filed
  *   (the next file owes home's events and its own), the note kept and read
@@ -150,6 +157,8 @@ export type JobsRecordPort = {
   filed: (kind: ShareKind, file: OutgoingFile) => boolean
   /** Home refused the file of this name. */
   fileRefused: (name: string) => void
+  /** Home holds another file under this name: another phone's (TP1). */
+  fileTaken: (name: string) => void
   /** What home answered of this phone's notices (`./notice`'s `noticeAfter`). */
   noticed: (action: NoticeAction) => void
 }
@@ -162,7 +171,17 @@ const EventAnswer = z.object({ event: z.object({ id: z.string() }) })
  * record (TP1), so a phone updated later takes them in.
  */
 const HeldSchema = z.object({ events: z.array(z.unknown()) })
-const KnownEvents = z.array(EventSchema)
+/** An event's id as home holds it, or empty when it has none. */
+const idOf = (raw: unknown): string =>
+  typeof raw === "object" &&
+  raw !== null &&
+  "id" in raw &&
+  typeof raw.id === "string"
+    ? raw.id
+    : ""
+
+/** The events home last held that this build couldn't read: reported once, not every exchange. */
+let lastUnread = ""
 /** Each digest is read by job-desk's own parser, not by this schema. */
 const DigestsAnswer = z.object({
   digests: z.array(z.object({ day: z.iso.date(), digest: z.unknown() })),
@@ -238,22 +257,28 @@ async function readRecord(
   // The merge is by id, so an event the log gained while the read was out
   // is never taken twice, and home's whole copy goes before it.
   // Nothing the log lacks is a read that went well, not one that wasn't kept.
-  // Only a kind this build doesn't know is passed over; one of a known kind
-  // that doesn't parse fails the read, as before.
-  const known = record.events.filter((raw) => !isUnknownKind(raw))
-  const read = KnownEvents.safeParse(known)
-  if (!read.success) return unexpectedAnswer("the record", answer.status)
-  const events = read.data
-  const passed = record.events.length - known.length
-  if (passed > 0) {
+  // An event this build can't read, of a kind it doesn't know or one a newer
+  // phone recorded with a value it doesn't, is passed over and the rest
+  // taken (TP1): every read is whole, so a build that reads it takes it in
+  // then, and one phone's newer build never stops the other's exchange.
+  const events: Array<JobEvent> = []
+  const passed: Array<string> = []
+  for (const raw of record.events) {
+    const read = isUnknownKind(raw) ? null : EventSchema.safeParse(raw)
+    if (read?.success === true) events.push(read.data)
+    else passed.push(idOf(raw))
+  }
+  const unread = passed.join(" ")
+  if (unread !== "" && unread !== lastUnread) {
     reportFailure({
       port: "home server (record)",
       error: {
         ...toIntentError(null),
-        summary: `${String(passed)} of home's events couldn't be read on this phone.`,
+        summary: `${String(passed.length)} of home's events couldn't be read on this phone.`,
       },
     })
   }
+  lastUnread = unread
   const inLog = new Set(keeping.state().log.map((e) => e.id))
   const lacking = events.some((e) => !inLog.has(e.id))
   // A whole read is merged even when nothing is lacking, so the record
@@ -470,7 +495,13 @@ async function fileOutgoing(
       file.json
     )
     if (answer.status === 401) return { kind: "forgotten" }
-    if (answer.status === 409 || answer.status === 422) {
+    // Home holds another file under the name: another phone filed it first
+    // (TP1). The next exchange files this one under the next name.
+    if (answer.status === 409) {
+      keeping.fileTaken(file.name)
+      continue
+    }
+    if (answer.status === 422) {
       keeping.fileRefused(file.name)
       // The name only, never the file: it is the owner's decisions.
       reportFailure({

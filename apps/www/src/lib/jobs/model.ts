@@ -308,6 +308,14 @@ type JobsHome = {
    * (`lastDelivered`), so the next file restates what came back.
    */
   unvouched: ReadonlyArray<string>
+  /**
+   * The events a later read took in from home, by id (TP1, #4048): another
+   * phone's, or home's own from mail. Held, so never sent back, but none is
+   * one this phone sent (`heldSent`).
+   */
+  received: ReadonlyArray<string>
+  /** File names home holds another phone's file under (TP1): the next is named past them (`./files`). */
+  takenFiles: ReadonlyArray<string>
 }
 
 /** A next step's brief home keeps for a reply that waits on me, under its name. */
@@ -356,6 +364,8 @@ export const EMPTY: JobsState = {
     briefsUnreadBy: null,
     recordRead: false,
     unvouched: [],
+    received: [],
+    takenFiles: [],
   },
   carried: {},
 }
@@ -442,6 +452,8 @@ export type JobsAction =
     }
   /** Home refused the file of this name (`./home`). */
   | { type: "file-refused"; name: string }
+  /** Home holds another file under this name, another phone's (`./home`, TP1). */
+  | { type: "file-taken"; name: string }
   | NoticeAction
 
 /**
@@ -843,6 +855,16 @@ export function step(state: JobsState, action: JobsAction): JobsState {
         },
       }
     }
+    case "file-taken": {
+      if (state.home.takenFiles.includes(action.name)) return state
+      return {
+        ...state,
+        home: {
+          ...state.home,
+          takenFiles: [...state.home.takenFiles, action.name],
+        },
+      }
+    }
     case "file-refused": {
       if (state.home.refusedFiles.includes(action.name)) return state
       return {
@@ -872,16 +894,17 @@ export function step(state: JobsState, action: JobsAction): JobsState {
       const recordRead = state.home.recordRead || action.whole
       // Shares made before home's copy goes in front of them stop vouching
       // for what they covered (JR1, #3830).
-      // So does every share home's copy brings (TP1, #4048): another phone's
-      // counts events by their place in its own log, and home holds both
-      // phones' in the order they reached it, which is neither's.
+      // So does a share a later read brings (TP1, #4048): it is another
+      // phone's, counting events by their place in that phone's log. Home's
+      // copy on the first read keeps its shares, which bound what the next
+      // file restates.
       const unvouched =
         lacking.length === 0
           ? state.home.unvouched
           : [
               ...state.home.unvouched,
-              ...(action.whole ? [...state.log, ...lacking] : lacking).flatMap(
-                (e) => (e.type === "shared" ? [e.id] : [])
+              ...(action.whole ? state.log : lacking).flatMap((e) =>
+                e.type === "shared" ? [e.id] : []
               ),
             ]
       if (lacking.length === 0) {
@@ -899,6 +922,9 @@ export function step(state: JobsState, action: JobsAction): JobsState {
           ...state.home,
           recordRead,
           unvouched,
+          received: action.whole
+            ? state.home.received
+            : [...state.home.received, ...lacking.map((e) => e.id)],
           held: [
             ...state.home.held,
             ...lacking.flatMap((e) => (held.has(e.id) ? [] : [e.id])),

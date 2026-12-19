@@ -50,6 +50,7 @@ describe("the Jobs walk's story sample (WALK2)", () => {
       outgoing: () => null,
       filed: () => false,
       fileRefused: () => undefined,
+      fileTaken: () => undefined,
       noticed: () => undefined,
     }
     expect(await exchangeJobs(keeping, home)).toEqual({ kind: "synced" })
@@ -82,6 +83,7 @@ describe("the Jobs walk's story sample (WALK2)", () => {
         outgoing: () => null,
         filed: () => false,
         fileRefused: () => undefined,
+        fileTaken: () => undefined,
         noticed: () => undefined,
       },
       home

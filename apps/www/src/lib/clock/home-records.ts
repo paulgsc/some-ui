@@ -10,8 +10,8 @@
  * screen opened away from home shows what home last gave.
  *
  * The copy holds only what this phone lacks: never its own records, nor a
- * stretch another phone sensed (its link to home, its car), which stays
- * with that phone (`kinds`' `stays`). The first read reaches back to the
+ * stretch another phone sensed of its own place (its link to home), which
+ * stays with that phone (`kinds`' `stays`, C2533). The first read reaches back to the
  * day Clock began (`CLOCK_BEGAN`), a page of days at a time; each later one
  * from a week before the last day read through tomorrow, so what a phone
  * kept while it was away reaches the other once it sends it. `fold` lays
@@ -46,7 +46,7 @@
  *   phones on one home", in each order of A's record and exchange and B's
  *   exchange, A's share crossing to B, and a reset phone.
  */
-import { localStorageOrNull } from "@some-ui/core-utils"
+import { isRecord, localStorageOrNull } from "@some-ui/core-utils"
 import { z } from "zod"
 
 import type { ClockRecord } from "@/lib/clock/record"
@@ -91,13 +91,20 @@ export function pagesOf(through: Day | null, today: Day): ReadonlyArray<Page> {
   return pages
 }
 
-/** Whether another phone's copy takes `record` as Clock's: not a stretch that phone sensed. */
+/**
+ * How a mode record came, when another phone's copy takes it as Clock's
+ * (C2533): said on the dial, or the car's Bluetooth, which senses the owner
+ * in their car whichever phone heard it. A stretch a phone sensed of its own
+ * place (its link to home: a phone left at home says nothing of the owner)
+ * stays with that phone, and so does one by a sensor this build doesn't know.
+ */
+const CROSSES: ReadonlySet<unknown> = new Set(["dial", "bluetooth"])
+
+/** Whether another phone's copy takes `record` as Clock's (`kinds`' `stays`). */
 const takenAcross = (record: Held): boolean =>
-  !(
-    isClockRecord(record) &&
-    record.kind === "mode" &&
-    record.body.via !== "dial"
-  )
+  record.kind !== "mode" ||
+  !isRecord(record.body) ||
+  CROSSES.has(record.body.via)
 
 /** Home's answer as what it holds, each kept as home gave it. */
 const ANSWER = z
@@ -119,7 +126,8 @@ export function clockCopy(
     through: ([, until], was) => Math.max(was ?? until, until),
     answer: ANSWER,
     takes: takenAcross,
-    order: (r) => (typeof r.day === "number" ? r.day : 0),
+    // A record with no day this build reads goes last, as the newest.
+    order: (r) => (typeof r.day === "number" ? r.day : Number.MAX_SAFE_INTEGER),
     maxBytes: HOME_COPY_MAX_BYTES,
     readThrough: (v) => (typeof v === "number" ? v : null),
   })

@@ -214,11 +214,22 @@ export function decisionsFile(
   const file: Decisions = parsed.data
   return {
     kind: "decisions",
-    name: decisionsFileName(day, sharesOn(state, "decisions", day) + 1),
+    name: freeName(state, day),
     json: JSON.stringify(file, null, 2),
     since: deliveredThrough(state, "decisions"),
     through: state.log.length,
   }
+}
+
+/**
+ * The day's next decisions file's name: after every share of the day, and
+ * past any name home holds another phone's file under (a `409`, TP1).
+ */
+function freeName(state: JobsState, day: string): string {
+  const taken = new Set(state.home.takenFiles)
+  let n = sharesOn(state, "decisions", day) + 1
+  while (taken.has(decisionsFileName(day, n))) n += 1
+  return decisionsFileName(day, n)
 }
 
 /** `scouts-<stamp>.json`: every scout added since the last one that arrived. */

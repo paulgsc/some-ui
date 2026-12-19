@@ -5254,7 +5254,7 @@
     {
       "store": "phone:clock-home-copy",
       "class": "cache",
-      "growth": "bounded: the Clock records home holds from every phone that this phone lacks (HOME-STATE HS1, some-ui#4050; lib/clock/home-records over lib/home-link/home-copy, localStorage some-ui:clock-home-copy), never this phone's own nor a stretch another phone sensed, read from the day Clock began and then from a week before the last day read (GET /clock/records); at most HOME_COPY_MAX_BYTES (1 MiB) of JSON, the records about the oldest days let go past it. It replaces some-ui:clock-signals-heard, which the first read removes.",
+      "growth": "bounded: the Clock records home holds from every phone that this phone lacks (HOME-STATE HS1, some-ui#4050; lib/clock/home-records over lib/home-link/home-copy, localStorage some-ui:clock-home-copy), never this phone's own nor a stretch another phone sensed, read from the day Clock began and then from a week before the last day read (GET /clock/records); at most HOME_COPY_MAX_BYTES (1 MiB) of JSON, the records about the oldest days let go past it. It replaces some-ui:clock-signals-heard, which the module removes as it loads.",
       "horizon": "grows by what home gives until the byte bound; what it lets go stays on home and on the phone that made it",
       "family": "what-is-kept"
     },

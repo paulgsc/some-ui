@@ -3,6 +3,7 @@ import { inMemoryStorage } from "@some-ui/core-utils"
 import type { ForeignFailure } from "@some-ui/intent-kit"
 import { addFailureSink } from "@some-ui/intent-kit"
 import type { Digest, JobsRun } from "@some-ui/job-desk"
+import { decisionsFileName } from "@some-ui/job-desk"
 import { sampleBrief } from "@some-ui/job-desk/sample"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
@@ -109,6 +110,9 @@ function keeping(
     },
     fileRefused: (name: string): void => {
       k.current = step(k.current, { type: "file-refused", name })
+    },
+    fileTaken: (name: string): void => {
+      k.current = step(k.current, { type: "file-taken", name })
     },
     noticed: (action: NoticeAction): void => {
       k.current = step(k.current, action)
@@ -227,7 +231,9 @@ describe("exchangeJobs", () => {
     expect(ids).not.toContain("x-1")
   })
 
-  it("still fails the read on an event of a known kind that doesn't parse", async () => {
+  it("passes over an event of a known kind this build can't read, and goes on (TP1)", async () => {
+    // Another phone's newer build may record a value this one doesn't know:
+    // its exchange goes on, and a build that reads it takes it in then.
     const k = keeping(withLog)
     const broken = {
       id: "step-mail-2",
@@ -235,9 +241,10 @@ describe("exchangeJobs", () => {
       type: "step-settled",
       source: "mail",
     }
-    const got = await exchangeJobs(k, home(holding([broken])).send)
-    expect(got.kind).not.toBe("synced")
+    const h = home(holding([broken]))
+    expect(await exchangeJobs(k, h.send)).toEqual({ kind: "synced" })
     expect(k.state().log.map((e) => e.id)).not.toContain("step-mail-2")
+    expect(h.calls.map((c) => c.path)).toContain("/jobs/briefs")
   })
 
   it("sends each event home doesn't hold, once, and reads back home's whole record for a phone with a log (TP1)", async () => {
@@ -296,6 +303,8 @@ describe("exchangeJobs", () => {
       briefsUnreadBy: null,
       recordRead: true,
       unvouched: [],
+      received: [],
+      takenFiles: [],
     })
     expect(homeOutbox(k.current)).toEqual([])
   })
@@ -388,7 +397,7 @@ describe("exchangeJobs", () => {
       expect(owed.map((e) => e.id)).toContain(id)
   })
 
-  it("vouches for no share home's copy brings, and for a share made after the read (JR1, TP1)", async () => {
+  it("falls back to home's own last share, and vouches for a share made after the read (JR1)", async () => {
     const hShare: JobEvent = {
       id: "h-share",
       at: "2026-10-18T17:00:00.000Z",
@@ -437,14 +446,13 @@ describe("exchangeJobs", () => {
       ...withLog.log.slice(2),
     ]
     await exchangeJobs(reset, home(holding(homeLog)).send)
-    // Home's share may be another phone's, counted by its own log (TP1).
-    expect(reset.current.home.unvouched).toEqual(["s-before", "h-share"])
+    expect(reset.current.home.unvouched).toEqual(["s-before"])
     const owedIds = (): ReadonlyArray<string> =>
       reset.current.log
         .slice(deliveredThrough(reset.current, "decisions"))
         .map((e) => e.id)
-    // No share vouches: all of it is owed, this phone's own too.
-    expect(owedIds().slice(0, 3)).toEqual(["e1", "e2", "h-share"])
+    // Home's own share covered e1 and e2: the rest is owed, this phone's own too.
+    expect(owedIds().slice(0, 3)).toEqual(["h-share", "h-arrived", "e3"])
     expect(owedIds()).toContain("mine")
     // A share made after the read vouches for what it covers.
     const n = reset.current.log.length
@@ -459,7 +467,6 @@ describe("exchangeJobs", () => {
     const kept = openStored(storage)
     expect(kept.kind === "kept" && kept.state.home.unvouched).toEqual([
       "s-before",
-      "h-share",
     ])
   })
 
@@ -1448,26 +1455,45 @@ describe("exchangeJobs, filing decisions and scouts with home", () => {
     const failures: Array<ForeignFailure> = []
     const stop = addFailureSink((failure) => failures.push(failure))
     const k = keeping(withLog, decisionsToday)
-    for (const status of [409, 422]) {
-      k.current = {
-        ...k.current,
-        home: { ...k.current.home, refusedFiles: [] },
-      }
-      const h = home(filing(status))
-      expect(await exchangeJobs(k, h.send)).toEqual({ kind: "synced" })
-      expect(k.current.home.refusedFiles).toEqual(["decisions-2026-10-20.json"])
-      const again = home(filing(status))
-      await exchangeJobs(k, again.send)
-      expect(again.calls.some((c) => c.path.startsWith("/jobs/files/"))).toBe(
-        false
-      )
-    }
+    const h = home(filing(422))
+    expect(await exchangeJobs(k, h.send)).toEqual({ kind: "synced" })
+    expect(k.current.home.refusedFiles).toEqual(["decisions-2026-10-20.json"])
+    const again = home(filing(422))
+    await exchangeJobs(k, again.send)
+    expect(again.calls.some((c) => c.path.startsWith("/jobs/files/"))).toBe(
+      false
+    )
     stop()
     expect(k.current.log.some((e) => e.type === "shared")).toBe(false)
     expect(failures.map((f) => f.error.summary)).toEqual([
       "Home didn’t take decisions-2026-10-20.json; it stays on this phone.",
-      "Home didn’t take decisions-2026-10-20.json; it stays on this phone.",
     ])
+  })
+
+  it("names the next file past a name another phone filed first, and reports nothing (TP1)", async () => {
+    const failures: Array<ForeignFailure> = []
+    const stop = addFailureSink((failure) => failures.push(failure))
+    const k = keeping(withLog, decisionsToday)
+    expect(await exchangeJobs(k, home(filing(409)).send)).toEqual({
+      kind: "synced",
+    })
+    stop()
+    expect(k.current.home.takenFiles).toEqual(["decisions-2026-10-20.json"])
+    expect(k.current.home.refusedFiles).toEqual([])
+    expect(failures).toEqual([])
+    // The file's own name moves past it (`./files`).
+    const day = "2026-10-20"
+    const named = decisionsFile(
+      {
+        ...k.current,
+        home: { ...k.current.home, takenFiles: [decisionsFileName(day, 1)] },
+      },
+      day,
+      `${day}T20:00:00.000Z`
+    )
+    expect(named !== null && "name" in named ? named.name : null).toBe(
+      decisionsFileName(day, 2)
+    )
   })
 
   it("ends forgotten on a 401 while filing, keeping what the events step learned", async () => {
