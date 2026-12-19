@@ -27,7 +27,7 @@ import type {
 } from "@/lib/jobs/notice"
 import { NO_NOTICE, NOTICE_KINDS } from "@/lib/jobs/notice"
 import { deliveredThrough, heldSent, homeOutbox } from "@/lib/jobs/sent"
-import { decisionOf } from "@/lib/jobs/standing"
+import { byRecorded, decisionOf } from "@/lib/jobs/standing"
 import { openStored, STORAGE_KEY, writeStored } from "@/lib/jobs/stored"
 
 import { digest, OPENED_AT, run } from "./fixture"
@@ -625,6 +625,25 @@ describe("exchangeJobs", () => {
     }
     expect(await exchangeJobs(k, send)).toEqual({ kind: "synced" })
     expect(k.current.log.map((e) => e.id)).toEqual(["e1", "e2", "e3", "mine"])
+  })
+})
+
+describe("byRecorded", () => {
+  it("orders by instant whatever the stamp's form, and the same whatever the log's order, an odd stamp last", () => {
+    const at = (id: string, when: string): { id: string; at: string } => ({
+      id,
+      at: when,
+    })
+    const events = [
+      at("c", "2026-10-19T12:00:00Z"),
+      at("x", "not a time"),
+      at("a", "2026-10-19T10:00:00.000Z"),
+      at("b", "2026-10-19T11:00:00.000+00:00"),
+    ]
+    const ids = (es: ReadonlyArray<{ id: string }>): string =>
+      es.map((e) => e.id).join("")
+    expect(ids(byRecorded(events))).toBe("abcx")
+    expect(ids(byRecorded([...events].reverse()))).toBe("abcx")
   })
 })
 

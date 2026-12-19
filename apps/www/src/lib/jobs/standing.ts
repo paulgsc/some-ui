@@ -19,7 +19,6 @@ export const DECIDED: ReadonlySet<string> = new Set([
 ])
 
 /**
-/**
  * `events` in the order they were recorded (`at`, as instants), the same on
  * every phone (TP1, #4048), whichever order each phone's log took them in,
  * since a read lays another phone's events after its own. A new array: the
@@ -31,7 +30,27 @@ export const DECIDED: ReadonlySet<string> = new Set([
 export function byRecorded<E extends { readonly at: string }>(
   events: ReadonlyArray<E>
 ): Array<E> {
-  return [...events].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+  return [...events].sort(recordedOrder)
+}
+
+/**
+ * A total order on when each was recorded: instants first, by time; an `at`
+ * that reads as none after them, by its text, so one odd stamp never makes
+ * the order depend on the log's.
+ */
+function recordedOrder(
+  a: { readonly at: string },
+  b: { readonly at: string }
+): number {
+  const x = Date.parse(a.at)
+  const y = Date.parse(b.at)
+  const xOdd = Number.isNaN(x)
+  const yOdd = Number.isNaN(y)
+  if (xOdd || yOdd) {
+    if (xOdd !== yOdd) return xOdd ? 1 : -1
+    return a.at === b.at ? 0 : a.at < b.at ? -1 : 1
+  }
+  return x - y
 }
 
 /** A pick's steps in the order they were recorded (`byRecorded`). */

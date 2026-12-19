@@ -197,7 +197,7 @@ export function applicationsOf(state: JobsState): ReadonlyArray<Application> {
       outcomes: outcomesFor(standing, e.fingerprint),
     })
   }
-  for (const e of [...state.log].reverse()) {
+  for (const e of byRecorded(state.log).reverse()) {
     if (e.type !== "applied" || taken.has(e.fingerprint)) continue
     taken.add(e.fingerprint)
     found.push({
