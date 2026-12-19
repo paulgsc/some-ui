@@ -1,0 +1,94 @@
+// WT1 (docs/monorepo-boundaries.md, "A tap that waits says so"): a phone
+// control disabled while a tap waits on something we don't own sits in a
+// file that says the wait with `<WaitingNotice>` (@some-ui/shared). Every
+// other phone source that disables a control is listed in
+// `scripts/waits.allowlist` at its exact count, under `Input:` (disabled for
+// what the person has or hasn't entered, never for a wait) or
+// `Grandfathered:` (it predates the rule, and only shrinks). A count, as HS3
+// is (`stays-put.ts`, site-count.ts).
+//
+// A site, in a `.tsx`/`.jsx` phone source (`./phone-sources.ts`), is a JSX
+// `disabled` attribute, on any element, in a file that renders no
+// `<WaitingNotice>`. A file that renders one has no sites.
+//
+// Known blind spots, each the reviewer's (WT1's falsifier): whether a
+// disabled control in a file that renders `<WaitingNotice>` is disabled for
+// that wait; whether that notice ever says one (`waiting={null}`), or is
+// shared's at all (matched by JSX name, so a local or aliased one counts);
+// a `disabled` set by a spread or by a `NoticeAction`; a wait shown in
+// another file than its control; and whether a handler's tap reaches a
+// `callForeign` at all, which is a call graph across packages.
+import type { JSXOpeningElement, Node } from "oxc-parser"
+
+import { phoneSources } from "./phone-sources.ts"
+import type { CountedCheck, CountViolation } from "./site-count.ts"
+import { findCountViolations } from "./site-count.ts"
+import { forEachChild, parseSource } from "./syntax.ts"
+
+const ALLOWLIST_FILE = "scripts/waits.allowlist"
+
+const REASON = /^#\s*(?:Input|Grandfathered):\s*\S/
+
+const JSX_SOURCE = /\.[jt]sx$/
+
+const SAYS_THE_WAIT = "WaitingNotice"
+
+function disables(opening: JSXOpeningElement): number {
+  let found = 0
+  for (const property of opening.attributes)
+    if (
+      property.type === "JSXAttribute" &&
+      property.name.type === "JSXIdentifier" &&
+      property.name.name === "disabled"
+    )
+      found += 1
+  return found
+}
+
+/** How many controls `source` disables with no wait said; null if not JSX. */
+export function waitSites(path: string, source: string): number | null {
+  if (!JSX_SOURCE.test(path)) return null
+  const found = { sites: 0, says: false }
+  const visit = (node: Node): void => {
+    if (node.type === "JSXOpeningElement") {
+      if (
+        node.name.type === "JSXIdentifier" &&
+        node.name.name === SAYS_THE_WAIT
+      )
+        found.says = true
+      found.sites += disables(node)
+    }
+    forEachChild(node, visit)
+  }
+  visit(parseSource(path, source))
+  return found.says ? 0 : found.sites
+}
+
+/** Compares the sites found against the allowlist. */
+export function findWaitViolations(
+  actual: ReadonlyMap<string, number>,
+  allowlist: string
+): Array<CountViolation> {
+  return findCountViolations(actual, allowlist, REASON)
+}
+
+/** WT1 as `runCountedCheck` runs it (`scripts/check-waits.ts`). */
+export const WAITS_CHECK: CountedCheck = {
+  tag: "waits",
+  id: "WT1",
+  doc: "docs/monorepo-boundaries.md",
+  allowlistFile: ALLOWLIST_FILE,
+  reason: REASON,
+  reasonLine: '"# Input: <what the person must enter first>"',
+  reasonHint:
+    "Say what the person must enter or choose before the control works, and why it never waits on a call.",
+  count: waitSites,
+  scope: phoneSources,
+  sites: "disabled controls with no wait said",
+  unlisted: (sites) =>
+    `a phone surface that disables ${sites} control(s) and says no wait, not in ${ALLOWLIST_FILE}. A control that goes gray while a tap waits says so: render <WaitingNotice waiting={…}> (@some-ui/shared) with a Waiting from @some-ui/intent-kit (WT1)`,
+  raised: "More disabled controls: if each waits on the person's input,",
+  staleAlso:
+    "(or is gone, or now says its wait, or is no longer a phone surface)",
+  counted: "phone surfaces disable controls with no wait said",
+}

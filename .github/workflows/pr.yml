@@ -719,6 +719,12 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
         run: nix develop .#ci --command node scripts/check-stays-put.ts --base "origin/$BASE_REF"
+      # WT1 (docs/monorepo-boundaries.md, "A tap that waits says so"): the same
+      # kind of count, over phone controls disabled with no wait said.
+      - name: Check that a tap that waits says so
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: nix develop .#ci --command node scripts/check-waits.ts --base "origin/$BASE_REF"
       # CL1 (docs/ui-fit/README.md, "2k"): the same kind of count, over phone
       # elements styled as a card that opens something without CardLink.
       - name: Check that a card that opens something is a CardLink
