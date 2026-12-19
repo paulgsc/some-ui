@@ -1,7 +1,9 @@
 import { memoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
 import {
+  createArrivedStore,
   createOpenedStore,
   createRoutineFeed,
+  forgetRoutineCopies,
   openedKey,
   parseRoutineFiles,
   ROUTINE_OPENED_KEY,
@@ -108,6 +110,37 @@ describe("parseRoutineFiles", () => {
     await expect(before.list()).resolves.toEqual([])
     expect(before.key).toBeUndefined()
     expect(runs.held("").lookedAt).toBeNull()
+  })
+
+  it("lets go of the copies of home's answers a build before KH6 kept, and those it moved aside, and nothing else (C2510)", () => {
+    const map = new Map<string, string>([
+      ["topik:routine-answers", "{}"],
+      ["topik:routine-runs", "{}"],
+      ["topik:routine-runs:unreadable:1", "{not json"],
+      [ROUTINE_OPENED_KEY, "{}"],
+    ])
+    forgetRoutineCopies({
+      get length() {
+        return map.size
+      },
+      key: (at) => [...map.keys()][at] ?? null,
+      removeItem: (name) => {
+        map.delete(name)
+      },
+    })
+    expect([...map.keys()]).toEqual([ROUTINE_OPENED_KEY])
+  })
+
+  it("remembers which scenes came in, on this device, across pages (C2509)", () => {
+    const storage = memoryStorage()
+    const first = createArrivedStore(storage)
+    first.markArrived(["scene/a.json"])
+    first.markArrived(["scene/a.json", "scene/b.json"])
+    expect([...createArrivedStore(storage).arrived()]).toEqual([
+      "scene/a.json",
+      "scene/b.json",
+    ])
+    expect(createOpenedStore(storage).opened().size).toBe(0)
   })
 
   it("carries the port's key, which the handheld's list is keyed on", () => {

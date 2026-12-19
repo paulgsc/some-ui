@@ -17,9 +17,8 @@
  * the phone's 50 as home's answer brings them, so what the routine brought
  * is on the phone away from home. Before KH6 the phone kept a copy of the
  * answer (`topik:routine-answers`) and of the runs (`topik:routine-runs`);
- * both were copies of what home keeps, and nothing reads or writes them now.
- * Clearing what a phone still holds under them waits on the owner's word,
- * since the assurance ledger declares both stores.
+ * both were copies of what home keeps, and `forgetRoutineCopies` lets them
+ * go (the owner, C2510: "yes, retire both, home keeps everything").
  */
 
 import { localStorageOrNull } from "@some-ui/core-utils"
@@ -135,6 +134,7 @@ export function createRoutineFeed(
   port: RoutineFilesPort,
   runs: RunLog = sharedRunLog()
 ): RoutineFeed {
+  forgetRoutineCopies()
   const key = port.key ?? ""
   return {
     ...(port.key === undefined ? {} : { key: port.key }),
@@ -151,6 +151,39 @@ export function createRoutineFeed(
   }
 }
 
+/** What a build before KH6 kept of home's answers, and what it moved aside. */
+const ROUTINE_COPIES = ["topik:routine-answers", "topik:routine-runs"] as const
+
+/**
+ * Lets go of the copies of home's routine answers and runs a build before
+ * KH6 kept, and any it moved aside as unreadable (C2510): home keeps every
+ * file and run (its mailbox copy only grows), so nothing goes with them.
+ */
+export function forgetRoutineCopies(
+  storage:
+    | (Pick<Storage, "removeItem"> & Partial<Pick<Storage, "length" | "key">>)
+    | null = localStorageOrNull()
+): void {
+  if (storage === null) return
+  const names = new Set<string>(ROUTINE_COPIES)
+  for (let at = 0; at < (storage.length ?? 0); at += 1) {
+    const name = storage.key?.(at) ?? null
+    if (
+      name !== null &&
+      ROUTINE_COPIES.some((copy) => name.startsWith(`${copy}:unreadable:`))
+    )
+      names.add(name)
+  }
+  for (const name of names) {
+    try {
+      storage.removeItem(name)
+    } catch {
+      // Ignored: a storage that throws keeps the copy, which nothing reads
+      // now; it is home's already, so nothing is lost either way.
+    }
+  }
+}
+
 export const ROUTINE_OPENED_KEY = "topik:routine-opened"
 
 /** A file's key in the opened record: home keys it by folder and name. */
@@ -161,25 +194,27 @@ export const routineKey = (folder: string, name: string): string =>
 export const openedKey = (file: RoutineFile): string =>
   routineKey(file.kind, file.name)
 
-const OpenedSchema = z.object({
+const NamesSchema = z.object({
   version: z.literal(1),
   names: z.array(z.string()),
 })
 
-export type OpenedStore = {
-  /** The same set until a key is added; keys are `openedKey`'s. */
-  opened: () => ReadonlySet<string>
-  markOpened: (key: string) => void
+/** A few routine file names kept on this device, under `key`, only added to. */
+type NamesStore = {
+  /** The same set until a name is added; names are `openedKey`'s. */
+  names: () => ReadonlySet<string>
+  add: (names: ReadonlyArray<string>) => void
 }
 
-/** The names opened on this device. A failed read is none, a failed write is lost. */
-export function createOpenedStore(
-  storage: Pick<Storage, "getItem" | "setItem"> | null = localStorageOrNull()
-): OpenedStore {
+/** A failed read is none, a failed write is lost. */
+function createNamesStore(
+  key: string,
+  storage: Pick<Storage, "getItem" | "setItem"> | null
+): NamesStore {
   const read = (): Set<string> => {
     try {
-      const parsed = OpenedSchema.safeParse(
-        JSON.parse(storage?.getItem(ROUTINE_OPENED_KEY) ?? "null")
+      const parsed = NamesSchema.safeParse(
+        JSON.parse(storage?.getItem(key) ?? "null")
       )
       return new Set(parsed.success ? parsed.data.names : [])
     } catch {
@@ -188,18 +223,54 @@ export function createOpenedStore(
   }
   let names = read()
   return {
-    opened: () => names,
-    markOpened: (name): void => {
-      if (names.has(name)) return
-      names = new Set([...names, name])
+    names: () => names,
+    add: (more): void => {
+      const fresh = more.filter((name) => !names.has(name))
+      if (fresh.length === 0) return
+      names = new Set([...names, ...fresh])
       try {
-        storage?.setItem(
-          ROUTINE_OPENED_KEY,
-          JSON.stringify({ version: 1, names: [...names] })
-        )
+        storage?.setItem(key, JSON.stringify({ version: 1, names: [...names] }))
       } catch {
-        // Ignored: quota, privacy mode: the file shows as not opened next time.
+        // Ignored: quota, privacy mode: the names are missed next time.
       }
     },
   }
+}
+
+export type OpenedStore = {
+  /** The same set until a key is added; keys are `openedKey`'s. */
+  opened: () => ReadonlySet<string>
+  markOpened: (key: string) => void
+}
+
+/** The names opened on this device: the list says which (a record). */
+export function createOpenedStore(
+  storage: Pick<Storage, "getItem" | "setItem"> | null = localStorageOrNull()
+): OpenedStore {
+  const store = createNamesStore(ROUTINE_OPENED_KEY, storage)
+  return {
+    opened: store.names,
+    markOpened: (name): void => store.add([name]),
+  }
+}
+
+const ROUTINE_ARRIVED_KEY = "topik:routine-arrived"
+
+export type ArrivedStore = {
+  /** The scenes whose sets came onto this phone as home's answer brought them. */
+  arrived: () => ReadonlySet<string>
+  markArrived: (keys: ReadonlyArray<string>) => void
+}
+
+/**
+ * The scenes whose sets already came onto this phone with home's answer
+ * (KH6, C2509): one never comes in again, whatever home's answer or this
+ * phone's other stores say later, so a set that left to make room stays
+ * left. A few names a day.
+ */
+export function createArrivedStore(
+  storage: Pick<Storage, "getItem" | "setItem"> | null = localStorageOrNull()
+): ArrivedStore {
+  const store = createNamesStore(ROUTINE_ARRIVED_KEY, storage)
+  return { arrived: store.names, markArrived: store.add }
 }
