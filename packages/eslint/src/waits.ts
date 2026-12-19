@@ -12,9 +12,9 @@
 // `<WaitingNotice>`. A file that renders one has no sites, and so has one
 // whose `<IntentButton>` passes `wait` (C2456): the button renders the
 // notice itself while it works. An `<IntentButton>` with no `wait` is one
-// site more where it is rendered, whatever `disabled` it passes and
-// whatever `<WaitingNotice>` its file renders (C2458): it goes gray while
-// its intent works and says nothing.
+// site where it is rendered, its own `disabled` included (one control,
+// one site), whatever `<WaitingNotice>` its file renders (C2458): it goes
+// gray while its intent works and says nothing. With `wait`, it is no site.
 //
 // Known blind spots, each the reviewer's (WT1's falsifier): whether a
 // disabled control in a file that renders `<WaitingNotice>` is disabled for
@@ -73,10 +73,13 @@ function saysTheWait(opening: JSXOpeningElement): boolean {
  * file says the wait for the call sites that pass `wait`.
  */
 function graysUnsaid(opening: JSXOpeningElement): boolean {
+  return isIntentButton(opening) && !has(opening, "wait")
+}
+
+function isIntentButton(opening: JSXOpeningElement): boolean {
   return (
     opening.name.type === "JSXIdentifier" &&
-    opening.name.name === SAYS_WITH_WAIT &&
-    !has(opening, "wait")
+    opening.name.name === SAYS_WITH_WAIT
   )
 }
 
@@ -99,8 +102,10 @@ export function waitSites(path: string, source: string): number | null {
   const visit = (node: Node): void => {
     if (node.type === "JSXOpeningElement") {
       if (saysTheWait(node)) found.says = true
-      found.sites += disables(node)
+      // An <IntentButton> is one control, one site: its own `disabled` is
+      // not counted beside it (C2458).
       if (graysUnsaid(node)) found.unsaid += 1
+      else if (!isIntentButton(node)) found.sites += disables(node)
     }
     forEachChild(node, visit)
   }

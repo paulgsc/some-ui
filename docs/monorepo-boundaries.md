@@ -409,7 +409,8 @@ also has a way out.
   `<IntentButton>` with no `wait` in any file (C2458), is listed in
   `scripts/waits.allowlist`, under `Input:` (the control waits on what the
   person enters), `Grandfathered:` (#3972's worklist) or `Unsaid:` (the
-  files with an `<IntentButton>` that says no wait). The last two only
+  files whose count rose when `<IntentButton>`s with no `wait` began to be
+  counted). The last two only
   shrink, each held apart from the other.
 
 > **WT1: A phone control that goes gray while a tap waits says the wait, with
@@ -429,7 +430,7 @@ also has a way out.
 >   My car's Bluetooth (`apps/www/src/components/settings/car-bluetooth.tsx`,
 >   Choose and Change while asking and listing, through `carWaiting` in
 >   `apps/www/src/lib/car-link/choice-runtime.ts`); Settings › Home's sign
->   out (`apps/www/src/components/settings/device-section.tsx`, Yes, sign out
+>   out (`apps/www/src/components/settings/device-sign-out.tsx`, Yes, sign out
 >   with "Don't wait for home" while home is told, then a brief wait while
 >   the phone forgets its key); and the pairing form
 >   (`apps/www/src/components/settings/device-pair-form.tsx`, Pair with
@@ -500,10 +501,11 @@ also has a way out.
 >   through a runtime to a `callForeign`, across packages, which no per-file
 >   lint or source scan sees; and a file that renders `<WaitingNotice>` is
 >   exempt as a whole, so whether each of its disabled controls is the one
->   it says is review's (in Settings › Home, the Sync, Clear and Pair...
->   controls besides sign out and pairing are among them, on #3972's
->   table), as is whether an `<IntentButton>` with no `wait` waits on a
->   call at all; each is counted where it is rendered, so its own disabled
+>   it says is review's (sign out's question and its wait live in their own
+>   file, `apps/www/src/components/settings/device-sign-out.tsx`, so
+>   Settings › Home's other controls stay counted), as is whether an
+>   `<IntentButton>` with no `wait` waits on a call at all; each is counted
+>   where it is rendered, one site with its own `disabled`, so its disabled
 >   while working, in its own file, is not. What the
 >   check cannot see is in `waits.ts`'s header. That a let go leaves no
 >   half-done write looking done or undone is held by tests over each
@@ -514,10 +516,11 @@ also has a way out.
 > pass; 111 files (218 sites) are in the `Grandfathered:` group and one
 > (the pager's 2) is `Input:`, and the check passes. Amended with C2456:
 > sign out and pairing render it and their tests pass, IntentButton's file
-> left the group with them, and the check passes. Amended with C2458: the
-> 15 files that render an `<IntentButton>` with no `wait` landed in the
-> `Unsaid:` group (40 sites), 101 files (193 sites) remain `Grandfathered:`,
-> and the check passes.
+> left the group with them, and the check passes. Amended with C2458: each
+> `<IntentButton>` with no `wait` is one site where it is rendered; the 9
+> files whose count rose above `main`'s landed in the `Unsaid:` group (18
+> sites), 107 files (210 sites) are `Grandfathered:`, Settings › Home among
+> them at its 7, and the check passes.
 
 ## One translation per fact: every module receives it
 

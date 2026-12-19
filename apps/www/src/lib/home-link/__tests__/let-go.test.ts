@@ -12,6 +12,7 @@ import { describe, expect, it } from "vitest"
 
 import type { HomeRequest } from "@/lib/device-backend/native-http"
 import type { CredentialPort, HomeLink } from "@/lib/home-link/contract"
+import { MS_PER_REQUEST } from "@/lib/home-link/pace"
 import { createHomeLink } from "@/lib/home-link/runtime"
 
 const HOME = { base: "https://home.example/api/v1", host: "home.example" }
@@ -45,9 +46,13 @@ type Ports = {
   read?: CredentialPort["read"]
   clear?: CredentialPort["clear"]
   record?: string | null
+  /** No turn left in the pace's burst: each request waits its turn. */
+  spent?: boolean
 }
 
 type Phone = {
+  /** Moves the clock on, running each timer that falls due. */
+  pass: (ms: number) => void
   link: HomeLink
   sent: Array<HomeRequest>
   record: () => string | null
@@ -83,9 +88,30 @@ function phone(ports: Ports = {}): Phone {
     onHidden: (): (() => void) => () => undefined,
     now: clock.now,
     after: clock.after,
+    ...(ports.spent === true
+      ? {
+          paceMemory: {
+            read: (): { turns: number; at: number } => ({
+              turns: 0,
+              at: clock.now(),
+            }),
+            write: (): void => undefined,
+          },
+        }
+      : {}),
   })
-  return { link, sent, record: (): string | null => record }
+  return { link, sent, record: (): string | null => record, pass: clock.pass }
 }
+
+/**
+ * How many promise turns after home's answer the let go lands: two puts it
+ * after the link has home's answer in hand and before the phone starts
+ * keeping it, a gap of microtasks no tap can land in today. Tuned to the
+ * runtime's chain: at one or none the let go lands before the answer (the
+ * test still passes, by the earlier guard); at three the keeping has begun.
+ * Checked against the runtime without that guard, where it fails.
+ */
+const DEPTH = 2
 
 /** Lets every settled promise's callbacks run. */
 const settled = (): Promise<void> =>
@@ -111,6 +137,100 @@ describe("letting go of a pairing", () => {
     expect(it.link.getSnapshot().activity.kind).toBe("idle")
     expect(it.link.getSnapshot().link.kind).toBe("unpaired")
     expect(failureOf(it.link)).toBe("stopped")
+  })
+
+  it("let go while the request waits its turn of the pace: it is never sent", async () => {
+    const it = phone({ spent: true })
+    await it.link.load()
+    const controller = new AbortController()
+    const pairing = it.link.pair(HOME, "K7QF2M9X", undefined, controller.signal)
+    await settled()
+    expect(it.sent).toEqual([])
+    controller.abort()
+    await pairing
+    expect(failureOf(it.link)).toBe("stopped")
+    // Its turn comes, and nothing goes: the code is still good.
+    it.pass(MS_PER_REQUEST)
+    await settled()
+    expect(it.sent).toEqual([])
+    expect(it.record()).toBeNull()
+  })
+
+  it("let go after home answers, before the phone starts keeping it: nothing is kept, and the session is signed out", async () => {
+    const controller = new AbortController()
+    let writes = 0
+    const it = phone({
+      answer: (call) => {
+        if (call.url !== FINISH)
+          return Promise.resolve({ status: 204, body: "" })
+        const answered = Promise.resolve(TOKEN_ANSWER)
+        // The let go lands just after home's answer is in hand.
+        let chain: Promise<unknown> = answered
+        for (let turn = 0; turn < DEPTH; turn += 1)
+          chain = chain.then(() => undefined)
+        void chain.then(() => {
+          controller.abort()
+        })
+        return answered
+      },
+      write: (): Promise<void> => {
+        writes += 1
+        return Promise.resolve()
+      },
+    })
+    await it.link.load()
+    await it.link.pair(HOME, "K7QF2M9X", undefined, controller.signal)
+    await settled()
+    expect(writes).toBe(0)
+    expect(failureOf(it.link)).toBe("stopped")
+    expect(it.link.getSnapshot().link.kind).toBe("unpaired")
+    expect(it.sent.at(-1)).toMatchObject({
+      url: SIGN_OUT,
+      token: "phone-token",
+    })
+  })
+
+  it("let go while pairing again waits for the drain's run under the forgotten key to end: nothing is sent, and the drain ends as it would", async () => {
+    const run = held<undefined>()
+    const it = phone({
+      record: JSON.stringify({
+        base: HOME.base,
+        token: "t",
+        id: "p1",
+        pairedAt: 1,
+      }),
+      // Home has forgotten the key.
+      answer: (call) =>
+        Promise.resolve(
+          call.token === undefined ? TOKEN_ANSWER : { status: 401, body: "{}" }
+        ),
+    })
+    await it.link.load()
+    const draining = it.link.drain(async (send) => {
+      await send("GET", "/aph").catch(() => undefined)
+      await run.promise
+    })
+    await settled()
+    expect(it.link.getSnapshot().link).toMatchObject({
+      kind: "paired",
+      standing: { kind: "forgotten" },
+    })
+    const before = it.sent.length
+    const controller = new AbortController()
+    const pairing = it.link.pair(HOME, "K7QF2M9X", undefined, controller.signal)
+    await settled()
+    controller.abort()
+    await pairing
+    expect(failureOf(it.link)).toBe("stopped")
+    expect(it.link.getSnapshot().activity.kind).toBe("idle")
+    run.resolve(undefined)
+    await draining.catch(() => undefined)
+    await settled()
+    expect(it.sent.slice(before)).toEqual([])
+    expect(it.link.getSnapshot().link).toMatchObject({
+      kind: "paired",
+      id: "p1",
+    })
   })
 
   it("let go while home hasn't answered: stops at once, and a session home makes late is signed out, never kept", async () => {
@@ -376,6 +496,25 @@ describe("letting go of a sign out", () => {
       kind: "unpaired",
       note: "unpaired-offline",
     })
+  })
+
+  it("let go while home's sign out waits its turn of the pace: it is never sent, and the key is forgotten", async () => {
+    const it = phone({ record: PAIRED, spent: true })
+    await it.link.load()
+    const controller = new AbortController()
+    const out = it.link.unpair(controller.signal)
+    await settled()
+    expect(it.sent).toEqual([])
+    controller.abort()
+    await out
+    expect(it.record()).toBeNull()
+    expect(it.link.getSnapshot().link).toEqual({
+      kind: "unpaired",
+      note: "unpaired-offline",
+    })
+    it.pass(MS_PER_REQUEST)
+    await settled()
+    expect(it.sent).toEqual([])
   })
 
   it("let go before the key is read: nothing is sent under it, and it is forgotten", async () => {
