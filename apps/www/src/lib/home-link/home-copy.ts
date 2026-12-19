@@ -26,6 +26,12 @@
  *   so this copy classifies no answer itself. Anything but a page `answer`
  *   reads (not paired, away, busy, older, unreadable) ends the read there,
  *   and the next one starts where it ended.
+ * - **Home's, under the pairing it was read under.** A copy names the
+ *   pairing it came from, and shows nothing once the phone is unpaired or
+ *   paired again (with another home, a reset one, or after the account was
+ *   deleted): the first read under the new pairing starts from the
+ *   beginning, and nothing of the old home's is folded in again. While the
+ *   pairing is still being read, the copy shows what it holds.
  * - **Any storage the page has.** In the capture build that is the page's
  *   in-memory storage (`lib/demo/viewer-storage`), and nothing is kept.
  */
@@ -40,6 +46,7 @@ import {
 import type { z } from "zod"
 
 import { readHome } from "./home-read"
+import type { Pairing } from "./model"
 import type { Asked } from "./while-busy"
 
 /** A record as the copy keeps it: an id, whatever else home gave. */
@@ -48,14 +55,25 @@ export type Held = { readonly id: string } & Readonly<Record<string, unknown>>
 export const isHeld = (v: unknown): v is Held =>
   isRecord(v) && typeof v.id === "string"
 
-/** The copy: what home holds that this phone lacks, and where its last read left off (null before one). */
+/**
+ * The copy: what home holds that this phone lacks, where its last read left
+ * off (null before one), and the pairing it was read under (null before one).
+ */
 export type Copy<C> = {
   readonly held: ReadonlyArray<Held>
   readonly through: C | null
+  readonly pairing: string | null
 }
 
 /** The copy before any read. */
-export const EMPTY_COPY: Copy<never> = { held: [], through: null }
+export const EMPTY_COPY: Copy<never> = {
+  held: [],
+  through: null,
+  pairing: null,
+}
+
+/** What a copy shows when it isn't this pairing's: nothing, the same array each time. */
+const NONE: ReadonlyArray<Held> = []
 
 /** What a kind's copy is told about it. */
 export type CopySpec<P, C> = {
@@ -78,6 +96,10 @@ export type CopySpec<P, C> = {
   readonly order: (record: Held) => number
   readonly maxBytes: number
   readonly storage: () => KeyedStorage | null
+  /** The pairing the phone is under now (`./model`'s `Pairing`). */
+  readonly pairing: () => Pairing
+  /** Calls `listener` when the pairing may have changed; returns the unsubscribe. */
+  readonly watchPairing: (listener: () => void) => () => void
   /** Reads a kept `through` back; null when it isn't one. */
   readonly readThrough: (value: unknown) => C | null
 }
@@ -107,7 +129,11 @@ export function withPage<C>(
     JSON.stringify(through) === JSON.stringify(copy.through)
   )
     return copy
-  return { held: within([...kept, ...lacking], spec), through }
+  return {
+    held: within([...kept, ...lacking], spec),
+    through,
+    pairing: copy.pairing,
+  }
 }
 
 /** `held` with the lowest `order` let go until it fits `maxBytes`, in its order. */
@@ -144,8 +170,9 @@ export function homeCopy<P, C>(spec: CopySpec<P, C>): HomeCopy {
   const read = onJson((value): Salvaged<Copy<C>> | null => {
     if (!isRecord(value) || !Array.isArray(value.held)) return null
     const held = value.held.filter(isHeld)
+    const pairing = typeof value.pairing === "string" ? value.pairing : null
     return {
-      value: { held, through: spec.readThrough(value.through) },
+      value: { held, through: spec.readThrough(value.through), pairing },
       whole: held.length === value.held.length,
     }
   })
@@ -155,14 +182,29 @@ export function homeCopy<P, C>(spec: CopySpec<P, C>): HomeCopy {
     return copy
   }
   const readPages = async (): Promise<void> => {
+    const under = spec.pairing()
+    if (under.kind !== "paired") return
+    // Another pairing's copy is not this one's: the read starts afresh.
+    if (current().pairing !== under.id) {
+      const fresh: Copy<C> = { held: [], through: null, pairing: under.id }
+      writeKept(spec.storage(), spec.key, fresh, read)
+      copy = fresh
+      listeners.notify()
+    }
+    const still = (): boolean => {
+      const now = spec.pairing()
+      return now.kind === "paired" && now.id === under.id
+    }
     for (const page of spec.pages(current().through)) {
-      if (!spec.inFront()) return
+      if (!still() || !spec.inFront()) return
       const got = await readHome(
         () => spec.ask(page),
         spec.answer,
         spec.inFront
       )
       if (got.kind !== "read") return
+      // An answer heard after the pairing changed is the old home's.
+      if (!still()) return
       const was = current()
       const next = withPage(
         was,
@@ -200,9 +242,19 @@ export function homeCopy<P, C>(spec: CopySpec<P, C>): HomeCopy {
     running = run()
     return running
   }
-  return {
-    held: () => current().held,
-    subscribe: listeners.add,
-    refresh,
+  const held = (): ReadonlyArray<Held> => {
+    const now = spec.pairing()
+    if (now.kind === "unpaired") return NONE
+    if (now.kind === "paired" && now.id !== current().pairing) return NONE
+    return current().held
   }
+  const subscribe = (listener: () => void): (() => void) => {
+    const unlisten = listeners.add(listener)
+    const unwatch = spec.watchPairing(listener)
+    return () => {
+      unlisten()
+      unwatch()
+    }
+  }
+  return { held, subscribe, refresh }
 }

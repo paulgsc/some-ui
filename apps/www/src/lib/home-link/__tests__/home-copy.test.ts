@@ -36,6 +36,7 @@ describe("withPage", () => {
     )
     expect(ids(once)).toEqual(["a"])
     expect(once.through).toBe(1)
+    expect(once.pairing).toBeNull()
   })
 
   it("never lets go of what it kept for a later answer that lacks it, in either order", () => {
@@ -125,6 +126,8 @@ describe("homeCopy", () => {
         .object({ records: z.array(z.unknown()) })
         .transform((b): ReadonlyArray<Held> => b.records.filter(isHeld)),
       inFront: () => front.now,
+      pairing: () => ({ kind: "paired", id: "p1" }),
+      watchPairing: () => (): void => undefined,
       readThrough: (v) => (typeof v === "number" ? v : null),
     })
 

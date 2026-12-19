@@ -23,6 +23,7 @@ import { isClockRecord } from "@/lib/clock/record"
 import { utcInstantOf } from "@/lib/clock/time"
 import type { Day } from "@/lib/clock/types"
 import { sendClockRecords } from "@/lib/home-link/clock-send"
+import type { Pairing } from "@/lib/home-link/model"
 import type { Asked } from "@/lib/home-link/while-busy"
 
 import { ONE_OF_EACH } from "./one-of-each"
@@ -133,7 +134,8 @@ function plannedOn(id: string, day: Day, hour: number): ClockRecord {
 function phone(
   name: string,
   home: ReturnType<typeof oneHome>,
-  today: { day: Day } = { day: TODAY }
+  today: { day: Day } = { day: TODAY },
+  paired: { now: Pairing } = { now: { kind: "paired", id: `${name}-p1` } }
 ): {
   own: Array<ClockRecord>
   say: (record: ClockRecord) => void
@@ -153,6 +155,8 @@ function phone(
     own: () => new Set(own.map((r) => r.id)),
     today: () => today.day,
     inFront: () => true,
+    pairing: () => paired.now,
+    watchPairing: () => (): void => undefined,
   })
   return {
     own,
@@ -275,6 +279,37 @@ describe("TP1: a record one phone sends home reaches the other's screens", () =>
     // The later of two plans of one version, on both: the same day shown.
     expect(a.plan(TODAY)).toMatchObject({ madeAt: at(TODAY, 8) })
     expect(a.plan(TODAY)).toEqual(b.plan(TODAY))
+  })
+
+  it("shows nothing of a home once paired with another or unpaired, and reads the new one from the start", async () => {
+    const first = oneHome()
+    const a = phone("a", first)
+    a.say(saidOn("a1", CLOCK_BEGAN + 1))
+    await a.send()
+    const paired: { now: Pairing } = { now: { kind: "paired", id: "b-1" } }
+    const second = oneHome()
+    const asked = { home: first }
+    const b = phone(
+      "b",
+      {
+        ...first,
+        ask: (page) => asked.home.ask(page),
+      },
+      { day: TODAY },
+      paired
+    )
+    await b.read()
+    expect(b.copied()).toEqual(["a1"])
+    // The account deleted: unpaired, nothing of the old home shows.
+    paired.now = { kind: "unpaired" }
+    expect(b.copied()).toEqual([])
+    // Paired again, with a home that holds another record from Clock's start.
+    second.hold(saidOn("c1", CLOCK_BEGAN + 2))
+    asked.home = second
+    paired.now = { kind: "paired", id: "b-2" }
+    expect(b.copied()).toEqual([])
+    await b.read()
+    expect(b.copied()).toEqual(["c1"])
   })
 
   it("asks home once for two reads asked at once, and then once more", async () => {
