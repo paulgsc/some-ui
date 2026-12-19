@@ -60,6 +60,9 @@ describe("SET_WORDS", () => {
       SET_WORDS.notKept,
       SET_WORDS.keptOnHome,
       SET_WORDS.keptOnHomeDetail,
+      SET_WORDS.onThisPhone,
+      SET_WORDS.onPhone(12, 50),
+      SET_WORDS.away,
     ]
     for (const said of words) expect(said.match(MACHINERY)).toBeNull()
   })

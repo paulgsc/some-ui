@@ -26,12 +26,19 @@ export type HomeSetsPort = {
   key: string
   /** Home's answer to `GET /korean/set`, as it came: parsed here. */
   list: () => Promise<unknown>
+  /**
+   * Away from home (AW1, the link's `away`), until home answers again
+   * (KH5): the list says so over itself, and stays as it is (C2507).
+   * Absent, home answers.
+   */
+  away?: boolean
 }
 
 /** Home's sets, parsed: what the handheld's query reads. */
 export type HomeSetsFeed = {
   key: string
   list: () => Promise<ReadonlyArray<AddedSet>>
+  away: boolean
 }
 
 const AnswerSchema = z.object({
@@ -54,6 +61,7 @@ export function createHomeSetsFeed(port: HomeSetsPort): HomeSetsFeed {
   return {
     key: port.key,
     list: async () => parseHomeSets(await port.list()),
+    away: port.away === true,
   }
 }
 
