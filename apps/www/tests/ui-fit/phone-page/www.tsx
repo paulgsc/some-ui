@@ -111,6 +111,7 @@ const StorageFixture = (): JSX.Element => {
         promise: "home",
         state,
         start: () => setState(working<LetGoRun>()),
+        letGo: () => setState(idle<LetGoRun>()),
       }}
       onSettle={settle}
     />

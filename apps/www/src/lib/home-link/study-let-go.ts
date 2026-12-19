@@ -14,7 +14,10 @@
  *
  * One request run, no retry: a run the link is already busy with, or one
  * Stop or the background ends, keeps the session (CLAUDE.md, "Never lose
- * the record"). Home's copy carries the session's plan, status and times,
+ * the record"). Letting it go (`signal`, WT1, C2456) is that Stop: the run
+ * ends keeping the session, and once home holds it a let go still keeps it,
+ * since the phone's copy leaves only after; a let go once that has started
+ * changes nothing, and the session leaving the list says how it ended. Home's copy carries the session's plan, status and times,
  * and when it was made (`createdAt`).
  *
  * A failure that is not home's word or silence (home turning it away, a
@@ -37,6 +40,7 @@ import { emptyHeldReport } from "@/lib/tenant/sessions-copy"
 import { SessionNotFoundError } from "@/lib/tenant/sessions-repository"
 import type { SessionRecord } from "@/lib/tenant/types"
 
+import { letGoNow } from "@/lib/intent/unless-let-go"
 import { noticingBusy } from "./answers"
 import type { HomeLink, HomeLinkState } from "./index"
 import { homeLink } from "./index"
@@ -95,6 +99,8 @@ export type LetGoPorts = {
   pairing: () => Promise<Pairing>
   /** One run of the paired link: `homeLink().send`. */
   run: HomeLink["send"]
+  /** Stops the link's run, which then ends `stopped`: `homeLink().stop`. */
+  stop: () => void
   /** Lets go of what home holds, unchanged since read; how many left. */
   letGo: (held: ReadonlyArray<SessionRecord>) => Promise<number>
   /** Today's delete, for a phone that is not paired. */
@@ -137,6 +143,9 @@ function phonePorts(): LetGoPorts {
       return pairingIn(link.getSnapshot())
     },
     run: (r) => homeLink().send(r),
+    stop: (): void => {
+      homeLink().stop()
+    },
     letGo: letGoUnchanged,
     remove: (id) => sessionsRepository.remove(id),
     report: reportFailure,
@@ -188,14 +197,17 @@ export async function letSessionGo(
   id: string,
   promised: LetGoPromise,
   refresh: (end: LetGoEnd) => unknown = () => undefined,
-  ports: LetGoPorts = phonePorts()
+  ports: LetGoPorts = phonePorts(),
+  signal?: AbortSignal
 ): Promise<LetGoEnd> {
   const pairing = await ports.pairing()
   if (pairing === "unpaired" && promised === "phone-only") {
+    // Let go before the phone deletes it: it stays.
+    if (letGoNow(signal)) return { kind: "stopped" }
     await ports.remove(id)
     return said(refresh, { kind: "deleted" })
   }
-  const end = await keptHome(id, pairing, refresh, ports)
+  const end = await keptHome(id, pairing, refresh, ports, signal)
   if (reportedAlready(end)) return end
   if (end.kind === "not-let-go") {
     ports.report({
@@ -232,9 +244,13 @@ export async function letSessionGoFor(
   id: string,
   promised: LetGoPromise,
   refresh: (end: LetGoEnd) => unknown = () => undefined,
-  ports: LetGoPorts = phonePorts()
+  ports: LetGoPorts = phonePorts(),
+  signal?: AbortSignal
 ): Promise<LetGoRun> {
-  return { end: await letSessionGo(id, promised, refresh, ports), host }
+  return {
+    end: await letSessionGo(id, promised, refresh, ports, signal),
+    host,
+  }
 }
 
 /**
@@ -266,10 +282,12 @@ async function keptHome(
   id: string,
   pairing: Pairing,
   refresh: (end: LetGoEnd) => unknown,
-  ports: LetGoPorts
+  ports: LetGoPorts,
+  signal: AbortSignal | undefined
 ): Promise<LetGoEnd> {
   const unpaired = notPaired(pairing)
   if (unpaired !== null) return unpaired
+  if (letGoNow(signal)) return { kind: "stopped" }
   let session: SessionRecord | null
   try {
     session = await ports.session(id)
@@ -279,6 +297,13 @@ async function keptHome(
   if (session === null) return said(refresh, { kind: "missing" })
   const asked = session
   let read: Read
+  // Let go while the phone read it: home is never asked.
+  if (letGoNow(signal)) return { kind: "stopped" }
+  // A let go is the link's Stop: the run ends `stopped`, keeping it.
+  const stop = (): void => {
+    ports.stop()
+  }
+  signal?.addEventListener("abort", stop, { once: true })
   try {
     const run = await ports.run((send) => copyThenRead(send, asked))
     // The link runs nothing while busy, or once the phone is unpaired.
@@ -288,9 +313,13 @@ async function keptHome(
     read = run.value
   } catch (error) {
     return endOf(error, false)
+  } finally {
+    signal?.removeEventListener("abort", stop)
   }
   if (read.ended !== null) return endOf(read.ended, read.busy)
   if (!read.held) return { kind: "not-held" }
+  // Let go once home holds it: the phone's copy stays too.
+  if (letGoNow(signal)) return { kind: "stopped" }
   let left: number
   try {
     left = await ports.letGo([asked])
