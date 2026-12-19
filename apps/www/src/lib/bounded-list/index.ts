@@ -9,9 +9,9 @@
  * whether that matters.
  *
  * A `put` at the limit makes room by dropping the oldest, so it answers
- * `full` (`Put`) from the write that fills the list on: each caller says so
- * before the first one goes (paulgsc/some-ui#2122, SM3), or says why it never
- * reaches the limit.
+ * `at-limit` (`Put`) from the write that fills the list on: each caller says
+ * so before the first one goes (paulgsc/some-ui#2122, SM3), or says why it
+ * never reaches the limit.
  */
 import type { Kept } from "@some-ui/core-utils"
 import {
@@ -23,11 +23,13 @@ import {
 } from "@some-ui/core-utils"
 
 /**
- * What a `put` came to: `kept` with room for more; `full`, kept, with the list
- * at its limit, so the next new item replaces the oldest (and one new while it
- * already was full just did); `unwritable`, not kept (full or missing storage).
+ * What a `put` came to: `kept` with room for more; `at-limit`, kept, with the
+ * list at its limit, so the next new item replaces the oldest (and one new
+ * while it already was at its limit just did); `unwritable`, not kept (full or
+ * missing storage). Not `appendList`'s `full`, which refuses the item: the
+ * two words differ so neither answer reads as the other.
  */
-export type Put = "kept" | "full" | "unwritable"
+export type Put = "kept" | "at-limit" | "unwritable"
 
 export function boundedList<T>(
   key: string,
@@ -63,7 +65,7 @@ export function boundedList<T>(
           .map(others),
       ]
       if (!write(next)) return "unwritable"
-      return next.length >= limit ? "full" : "kept"
+      return next.length >= limit ? "at-limit" : "kept"
     },
     remove: (same) => change((kept) => kept.filter((x) => !same(x))),
     update: (each) => change((kept) => kept.map(each)),
