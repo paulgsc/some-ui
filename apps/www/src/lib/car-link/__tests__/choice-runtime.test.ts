@@ -656,4 +656,65 @@ describe("WT1: what the screen says while a tap waits", () => {
       problem: null,
     })
   })
+
+  it("a keep that starts and ends while the read back runs gets its own read", async () => {
+    const runtime = await shownWith(RADIO)
+    ports.chooses = []
+    runtime.chooseCar(null)
+    await flush()
+    runtime.letGoOfKeeping()
+    ports.chosenReads = []
+    ports.chosen = null
+    last(ports.chooses).resolve({ status: "succeeded", value: undefined })
+    await flush()
+    const stale = last(ports.chosenReads)
+    ports.rereadOk = false
+    runtime.chooseCar(null)
+    await flush()
+    stale.resolve({ status: "succeeded", value: null })
+    await flush()
+    last(ports.chosenReads).resolve({ status: "succeeded", value: null })
+    await flush()
+    expect(runtime.carChoice()).toEqual({
+      at: "shown",
+      chosen: null,
+      problem: W.failed,
+    })
+  })
+
+  it("a read back that failed reads again when the app comes back to the front", async () => {
+    const runtime = await shownWith(RADIO)
+    const target = new EventTarget()
+    const seen: { visibilityState: DocumentVisibilityState } = {
+      visibilityState: "visible",
+    }
+    const doc = Object.assign(target, seen)
+    const stop = runtime.watchCarChoice(doc)
+    ports.chooses = []
+    runtime.chooseCar(null)
+    await flush()
+    runtime.letGoOfKeeping()
+    ports.chosenReads = []
+    last(ports.chooses).resolve({ status: "succeeded", value: undefined })
+    await flush()
+    last(ports.chosenReads).resolve({
+      status: "failed",
+      error: { kind: "unknown", retryable: true, summary: "no", cause: null },
+    })
+    await flush()
+    expect(runtime.carChoice()).toMatchObject({ at: "shown", chosen: RADIO })
+    ports.chosenReads = null
+    ports.chosen = null
+    doc.visibilityState = "hidden"
+    target.dispatchEvent(new Event("visibilitychange"))
+    doc.visibilityState = "visible"
+    target.dispatchEvent(new Event("visibilitychange"))
+    await flush()
+    expect(runtime.carChoice()).toEqual({
+      at: "shown",
+      chosen: null,
+      problem: null,
+    })
+    stop()
+  })
 })

@@ -116,8 +116,10 @@ export function watchCarChoice(
   > = document
 ): () => void {
   const back = (): void => {
-    if (doc.visibilityState === "visible" && choice.at === "asking")
-      void lookAgain()
+    if (doc.visibilityState !== "visible") return
+    if (choice.at === "asking") void lookAgain()
+    // A keep let go whose read back failed: read it again.
+    if (inFlight === 0) void settle()
   }
   doc.addEventListener("visibilitychange", back)
   // Back on this section from within the app (Settings › Permissions, say)
@@ -206,20 +208,30 @@ async function save(
   }
 }
 
+/** Whether a read back is under way, so two never run at once. */
+let settling = false
+
 /**
- * Shows what the phone holds once no keep is under way. A keep started while
- * it reads makes the read stale, and leaves it to that keep's end; a failed
- * read says nothing, and the next keep's end reads again.
+ * Shows what the phone holds once no keep is under way, reading again while
+ * a keep started during the read leaves it stale and none is under way now.
+ * A failed read says nothing; the next keep's end, or the app's return to
+ * the front, reads again.
  */
 async function settle(): Promise<void> {
-  unsettled = false
-  const at = keepGeneration
-  const read = await chosenDevice()
-  if (at !== keepGeneration || read.status !== "succeeded") {
-    unsettled = true
-    return
+  if (settling) return
+  settling = true
+  try {
+    while (unsettled && inFlight === 0) {
+      const at = keepGeneration
+      const read = await chosenDevice()
+      if (at !== keepGeneration) continue
+      if (read.status !== "succeeded") return
+      unsettled = false
+      dispatch({ type: "reread", chosen: read.value })
+    }
+  } finally {
+    settling = false
   }
-  dispatch({ type: "reread", chosen: read.value })
 }
 
 /** "Not now" while a choice is kept: the screen stops waiting on it. */
