@@ -677,6 +677,24 @@ describe("HandheldLesson", () => {
     expect(arrived.arrived().size).toBe(0)
   })
 
+  it("lets go of the routine copies an older build kept as the lesson shows (KH6, C2510)", async () => {
+    localStorage.setItem("topik:routine-answers", "{}")
+    localStorage.setItem("topik:routine-runs", "{}")
+    localStorage.setItem("topik:routine-runs:unreadable:1", "{not json")
+    try {
+      renderLesson({
+        speaker: voice(() => Promise.resolve({ kind: "heard" })),
+        readAloudStore: createReadAloudStore(memoryStorage()),
+      })
+      await screen.findByText("No dramas this week yet.")
+      expect(localStorage.getItem("topik:routine-answers")).toBeNull()
+      expect(localStorage.getItem("topik:routine-runs")).toBeNull()
+      expect(localStorage.getItem("topik:routine-runs:unreadable:1")).toBeNull()
+    } finally {
+      localStorage.clear()
+    }
+  })
+
   it("brings nothing in where no home is paired (KH6)", async () => {
     const store = createReadAloudStore(memoryStorage())
     renderLesson({
