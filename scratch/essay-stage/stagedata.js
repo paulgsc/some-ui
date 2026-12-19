@@ -230,8 +230,15 @@ for (const c of cap) {
     cur.b = c.b
   }
 }
+// Words a transcriber hears the same wrong way every time ("cake" for kick), fixed in every caption, the
+// owner's and the agents': [heard, said], whole words. A mishear the game should cost stays in "fixes".
+const CAP_FIXES = (E.captionFixes || []).map(([h, s]) => [
+  new RegExp(`\\b${h}\\b`, "g"),
+  s,
+])
 for (const c of caps) {
   for (const [h, s] of IV_FIXES) c.text = c.text.replace(h, s)
+  for (const [h, s] of CAP_FIXES) c.text = c.text.replace(h, s)
   const r = redact(c.text)
   c.text = r.text
   c.masked = r.masked

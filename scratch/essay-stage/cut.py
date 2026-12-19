@@ -159,7 +159,7 @@ aside(0)
 def beat(n):
     """A section change: a pause, its chapter card, then the line that opens the section."""
     global t
-    if n > 1 and str(n) in CHAPTERS:
+    if (n > 1 or E.get("opener")) and str(n) in CHAPTERS:  # the first segment has a card only after an opener
         CARDS.append([round(t, 3), round(t + CARD_S, 3), CHAPTERS[str(n)]])
         t += BEAT_S
     aside(n, "before")

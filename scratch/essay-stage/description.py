@@ -9,7 +9,9 @@ E = json.load(open(sys.argv[1]))
 C = json.load(open(sys.argv[2]))
 mm = lambda x: "%d:%02d" % (int(x) // 60, int(x) % 60)
 start = {str(t["n"]): t["pieces"][0]["t0"] for t in C["turns"] if t["pieces"]}
-marks = sorted((0.0 if k == "1" else start[k], title) for k, title in E["chapters"].items())
+marks = sorted((0.0 if k == "1" and not E.get("opener") else start[k], title) for k, title in E["chapters"].items())
+if E.get("opener"):  # the opener (a hook the owner recorded) is the first chapter, at 0:00
+    marks.insert(0, (0.0, E.get("openerChapter", "The hook")))
 assert marks and marks[0][0] == 0.0, "the first chapter starts at 0:00"
 for (a, _), (b, _) in zip(marks, marks[1:]):
     assert b - a >= 10, "a chapter under 10 s"
