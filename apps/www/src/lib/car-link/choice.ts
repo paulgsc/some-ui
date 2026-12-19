@@ -47,6 +47,13 @@ export type ChoiceEvent =
   | { readonly type: "saved" }
   /** "Not now": lets go of asking, listing or picking. */
   | { readonly type: "cancel" }
+  /**
+   * "Not now" while keeping a choice: the screen stops waiting and shows the
+   * choice as it was, while the phone may still keep the new one.
+   */
+  | { readonly type: "let-go" }
+  /** What is chosen, read again after a let-go keep ended. */
+  | { readonly type: "reread"; readonly chosen: CarDevice | null }
 
 export const CHOICE_START: Choice = { at: "reading" }
 
@@ -92,6 +99,12 @@ export function stepChoice(c: Choice, e: ChoiceEvent): Choice {
       return c.at === "asking" || c.at === "listing" || c.at === "picking"
         ? shown(c.chosen, null)
         : c
+    }
+    case "let-go": {
+      return c.at === "saving" ? shown(c.chosen, null) : c
+    }
+    case "reread": {
+      return c.at === "shown" ? shown(e.chosen, c.problem) : c
     }
     default: {
       return assertNever(e)

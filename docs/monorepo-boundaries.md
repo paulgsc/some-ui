@@ -412,12 +412,12 @@ also has a way out.
 >   Settings › Permissions (`apps/www/src/components/settings/phone-permissions.tsx`,
 >   every Turn on and Open Android's settings) and Settings › This phone ›
 >   My car's Bluetooth (`apps/www/src/components/settings/car-bluetooth.tsx`,
->   Choose and Change while asking and listing, through `carWaiting` in
->   `apps/www/src/lib/car-link/choice-runtime.ts`). Not yet covered there:
->   the car's "Keeping your choice…", which chains up to three 10 s calls with
->   no way out (#3972's row 3). Its file renders `<WaitingNotice>`, so its
->   two disabled controls are no longer counted: that row is tracked here
->   and in #3972, not in the allowlist.
+>   reading the choice, Choose and Change while asking and listing, and a
+>   device or Stop sensing my car while the choice is kept, through
+>   `carWaiting` in `apps/www/src/lib/car-link/choice-runtime.ts`), and
+>   Settings › This phone › My wake alarm
+>   (`apps/www/src/components/settings/wake-alarm.tsx`, reading the switch and
+>   turning it, through `alarmWaiting` in `apps/www/src/lib/clock/alarm-phone.ts`).
 > - _Falsified by_ a hunk to a named surface that disables a control on a
 >   wait whose state no longer reaches its `<WaitingNotice>` (said in a plain
 >   `Notice`, or not at all), that passes a `briefWait` for a wait that can
@@ -448,7 +448,7 @@ also has a way out.
 >   dropped from the scope (a desktop-only or gated path, an audience, a
 >   test pattern), a path excluded, a step removed, the `--base` comparison dropped, a file deleted
 >   or renamed.
-> - _Scope:_ the two surfaces named in the claim, `scripts/waits.allowlist`
+> - _Scope:_ the surfaces named in the claim, `scripts/waits.allowlist`
 >   and the files named in the falsifier. Widened as #3972's rows move.
 > - _Why not enforced:_ the count is: `pnpm check:waits` fails any file
 >   whose count differs from its entry, in either direction, and a `Waiting`
@@ -460,7 +460,8 @@ also has a way out.
 >   it says is review's. What the check cannot see is in `waits.ts`'s header.
 >
 > True when declared: both surfaces render `<WaitingNotice>` and their tests
-> pass; 111 files (218 sites) are in the `Grandfathered:` group and one
+> pass (the car's read and keep joined in #3972's row 3, with a way out of
+> the keep, and the wake alarm in row 4, which left the grandfathered group); 111 files (218 sites) are in the `Grandfathered:` group and one
 > (the pager's 2) is `Input:`, and the check passes.
 
 ## One translation per fact: every module receives it

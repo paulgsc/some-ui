@@ -4,11 +4,13 @@
  * car's sensing to read again once a choice is kept. One per page load; the
  * section reads its snapshot.
  * Each pick's calls hang on its own `AbortController`, which "Not now"
- * aborts (CBT1, #3959).
+ * aborts (CBT1, #3959), and so does each keep: letting go of one stops the
+ * screen waiting, and once its calls end, what is chosen is read again
+ * (WT1).
  */
 import { assertNever, createListeners } from "@some-ui/core-utils"
 import type { ForeignOutcome, Waiting } from "@some-ui/intent-kit"
-import { waiting } from "@some-ui/intent-kit"
+import { briefWait, waiting } from "@some-ui/intent-kit"
 
 import { keepCarSoFar, rereadCar } from "@/lib/clock/sensed-car"
 import { askPhone, isOnPhone } from "@/lib/phone-permissions"
@@ -16,13 +18,20 @@ import { askPhone, isOnPhone } from "@/lib/phone-permissions"
 import type { Choice, ChoiceEvent } from "./choice"
 import { CHOICE_START, stepChoice } from "./choice"
 import type { CarDevice } from "./index"
-import { chooseDevice, chosenDevice, pairedDevices } from "./index"
+import {
+  chooseDevice,
+  chosenDevice,
+  pairedDevices,
+  READ_DEADLINE_MS,
+} from "./index"
 import { CAR_LINK_WORDS as W } from "./words"
 
 const listeners = createListeners()
 let choice: Choice = CHOICE_START
 /** The latest pick; aborting one that has ended changes nothing. */
 let picking: AbortController | null = null
+/** The keep under way, until it ends or is let go. */
+let keeping: AbortController | null = null
 
 function dispatch(event: ChoiceEvent): void {
   const next = stepChoice(choice, event)
@@ -154,19 +163,40 @@ export function chooseCar(device: CarDevice | null): void {
   const before = choice
   dispatch({ type: "choose", device })
   if (choice === before) return
-  void save(device)
+  keeping?.abort()
+  keeping = new AbortController()
+  void save(device, keeping.signal)
 }
 
-/** Keeps what the phone heard of the device chosen before, then the choice, then reads anew. */
-async function save(device: CarDevice | null): Promise<void> {
+/**
+ * Keeps what the phone heard of the device chosen before, then the choice,
+ * then reads anew. Let go, it says nothing, and once its calls end it reads
+ * what is chosen, since the phone may have kept the new one.
+ */
+async function save(
+  device: CarDevice | null,
+  signal: AbortSignal
+): Promise<void> {
   // A choice lets go of what the phone holds: never before it was read and
   // kept, the stretch under way to now included.
   if (!(await rereadCar()) || !keepCarSoFar()) {
-    dispatch({ type: "failed", problem: W.failed })
+    if (!signal.aborted) dispatch({ type: "failed", problem: W.failed })
     return
   }
-  await answer(chooseDevice(device), () => ({ type: "saved" }))
+  await answer(chooseDevice(device), () => ({ type: "saved" }), signal)
   await rereadCar()
+  if (keeping?.signal === signal) keeping = null
+  // Let go, and no newer keep under way: show what the phone holds.
+  else if (signal.aborted && keeping === null)
+    await answer(chosenDevice(), (chosen) => ({ type: "reread", chosen }))
+}
+
+/** "Not now" while a choice is kept: the screen stops waiting on it. */
+export function letGoOfKeeping(): void {
+  if (choice.at !== "saving") return
+  keeping?.abort()
+  keeping = null
+  dispatch({ type: "let-go" })
 }
 
 export function cancelCarPick(): void {
@@ -176,22 +206,25 @@ export function cancelCarPick(): void {
 }
 
 /**
- * What the screen says while Choose or Change waits on Android (WT1): asking
- * for nearby devices and listing the paired ones, either of which the person
- * can let go. Keeping a choice is not one of them yet: it chains up to three
- * calls of `READ_DEADLINE_MS` each, so it is no brief wait, and it has no way
- * out (#3972's row 3); the screen says it on its own.
+ * What the screen says while a tap waits on the phone (WT1): reading what
+ * was chosen is one call of at most `READ_DEADLINE_MS`, waited through;
+ * asking for nearby devices, listing the paired ones and keeping a choice
+ * (up to three calls of that bound) can each be let go.
  */
 export function carWaiting(c: Choice): Waiting | null {
   switch (c.at) {
+    case "reading": {
+      return briefWait(W.reading, READ_DEADLINE_MS)
+    }
     case "asking":
     case "listing": {
       return waiting(W[c.at], cancelCarPick)
     }
-    case "reading":
-    case "shown":
-    case "picking":
     case "saving": {
+      return waiting(W.saving, letGoOfKeeping)
+    }
+    case "shown":
+    case "picking": {
       return null
     }
     default: {
