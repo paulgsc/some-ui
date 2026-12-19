@@ -38,6 +38,7 @@ describe("checkCommitTrailers", () => {
             "Promise: SS2 apps/www/src/lib/session-stop | stop-resume ordering, host",
             "Promise: JB1 apps/www/src/components/jobs apps/www/src/lib/jobs | leave and return, time away",
             "Relates: SS1 shares stop-resume ordering",
+            "Siblings: apps/www/src/lib/session-resume, pnpm check:waits",
             "Relates: LA8 breaks",
             "Relates: JB1 widens",
             coAuthor,
@@ -51,7 +52,15 @@ describe("checkCommitTrailers", () => {
   // prefix of one to eight letters and a number (Family: prefix length).
   describe("reads an area prefix of one to eight letters, as SFEED4's (TR1)", () => {
     const defect = (lines: Array<string>): string =>
-      msg("fix(x): y", ["Change-Kind: defect", ...lines, coAuthor].join("\n"))
+      msg(
+        "fix(x): y",
+        [
+          "Change-Kind: defect",
+          ...lines,
+          "Siblings: none, one port",
+          coAuthor,
+        ].join("\n")
+      )
     const prefixes = Array.from({ length: 8 }, (_, i) =>
       "ABCDEFGH".slice(0, i + 1)
     )
@@ -108,12 +117,18 @@ describe("checkCommitTrailers", () => {
   it("rejects a Promise or Relates line out of shape", () => {
     expect(
       checkCommitTrailers(
-        msg("fix(x): y", "Change-Kind: defect\nPromise: SS2 apps/www/src/lib/x")
+        msg(
+          "fix(x): y",
+          "Change-Kind: defect\nPromise: SS2 apps/www/src/lib/x\nSiblings: none, one port"
+        )
       )
     ).toEqual([{ kind: "badPromise", value: "SS2 apps/www/src/lib/x" }])
     expect(
       checkCommitTrailers(
-        msg("fix(x): y", "Change-Kind: defect\nPromise: ss2 a/b | timing")
+        msg(
+          "fix(x): y",
+          "Change-Kind: defect\nPromise: ss2 a/b | timing\nSiblings: none, one port"
+        )
       )
     ).toEqual([{ kind: "badPromise", value: "ss2 a/b | timing" }])
     expect(
@@ -134,6 +149,42 @@ describe("checkCommitTrailers", () => {
         msg("fix(x): y", "Promise: SS2 a/b | timing", "Change-Kind: defect")
       )
     ).toEqual([{ kind: "notFinal", key: "Promise" }])
+  })
+
+  it("asks a defect that declares a promise for the family it checked (C2455)", () => {
+    const defect = (trailers: string): string =>
+      msg(
+        "fix(x): y",
+        `Change-Kind: defect\nPromise: SS2 apps/www/src/a | ordering\n${trailers}`
+      )
+    expect(
+      checkCommitTrailers(
+        defect("Siblings: apps/www/src/b.tsx, packages/ui/shared/src/c/")
+      )
+    ).toEqual([])
+    expect(checkCommitTrailers(defect("Siblings: pnpm check:waits"))).toEqual(
+      []
+    )
+    expect(
+      checkCommitTrailers(defect("Siblings: none, the only caller of the port"))
+    ).toEqual([])
+    expect(checkCommitTrailers(defect(""))).toEqual([
+      { kind: "missingSiblings" },
+    ])
+    expect(checkCommitTrailers(defect("Siblings: none"))).toEqual([
+      { kind: "badSiblings", value: "none" },
+    ])
+    expect(checkCommitTrailers(defect("Siblings: a/b\nSiblings: c/d"))).toEqual(
+      [{ kind: "duplicateSiblings" }]
+    )
+    expect(
+      checkCommitTrailers(
+        msg("feat(x): y", "Change-Kind: story\nSiblings: apps/www/src/b.tsx")
+      )
+    ).toEqual([{ kind: "siblingsOnStory" }])
+    expect(
+      checkCommitTrailers(msg("fix(x): y", "Change-Kind: defect"))
+    ).toEqual([])
   })
 
   it("reads a Call line as the ids of calls in docs/calls/ (ST37)", () => {

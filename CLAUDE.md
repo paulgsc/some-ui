@@ -774,6 +774,17 @@ defect other than New, it also adds one `Relates:` line per earlier promise:
 story that raises a promise's Tolerance adds `Promise:` too, so the history shows the promise
 changing. A change that is both a story and a defect is two PRs.
 
+**A defect fixes its family, not one node** (owner, 2026-12-15, #3973; C2455). A failing
+mechanism usually has siblings: other screens, ports or runtimes built the same way, which fail
+the same way (#3961 fixed the car's Choose, and its twin on Settings › Permissions shipped
+broken). So the defect commit that declares or amends a promise also carries
+`Siblings: <path>, …`, the other places that share the failing mechanism, each checked and
+fixed in the same PR or named in an issue it links; or `Siblings: pnpm check:<name>` when a
+counted check's allowlist already lists them (as `check:waits` does for gray controls); or
+`Siblings: none, <why no other place shares it>`. `check:commit-trailers` holds that the line is
+there and well formed. Whether it names every sibling needs a reading of the mechanism, so
+review holds that (`REVIEW.md`, "Change kind: a defect PR proves its claim").
+
 Query the trailers line by line, with `--grep`: a squash of several commits puts earlier
 trailers mid-message, where `%(trailers)` does not find them. `git log -E --grep
 '^Change-Kind: defect$'` lists every promise that broke, and each `Relates:` line names the

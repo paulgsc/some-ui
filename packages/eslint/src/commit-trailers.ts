@@ -6,6 +6,7 @@
 //   Promise: <ID> <path>… | <dimension>, …
 //   Relates: <ID> breaks | widens | shares <dimension>
 //   Call: <CID>, …
+//   Siblings: <path or pnpm check:name>, … | none, <reason>
 //
 // A `Call:` line names the gray-area calls the commit makes or moves, by
 // their ids in the calls record, docs/calls/<ID>.json (ST37,
@@ -13,6 +14,13 @@
 //
 // A `Relates:` line belongs to a defect (it relates a failing state to an
 // earlier promise), so it needs `Change-Kind: defect` beside it.
+//
+// A `Siblings:` line is the family a defect checked (C2455, #3973): the other
+// places that share the failing mechanism, each a repo path, or the counted
+// check whose allowlist already lists them (`pnpm check:waits`), or `none,`
+// and why. The defect commit that declares or amends a promise carries
+// exactly one; whether it names every sibling is review's (REVIEW.md,
+// "Change kind", item 6).
 //
 // Whether the kind is the right one, and whether a promise's Family and Proof
 // hold, is still review's (REVIEW.md, "Change kind"). This module checks only
@@ -30,8 +38,18 @@ const RELATES_SHAPE = new RegExp(
   `^${PROMISE_ID}\\s+(?:breaks|widens|shares\\s+\\S.*)$`
 )
 const CALL_SHAPE = /^C[1-9]\d*(?:,\s*C[1-9]\d*)*$/
+const SIBLING = String.raw`(?:pnpm check:[a-z][a-z0-9-]*|[\w.@-]+(?:/[\w.@()[\]-]+)+/?)`
+const SIBLINGS_SHAPE = new RegExp(
+  `^(?:none,\\s+\\S.*|${SIBLING}(?:,\\s*${SIBLING})*)$`
+)
 const TRAILER_LINE = /^([A-Za-z][A-Za-z0-9-]*):[ \t]*(.*?)\s*$/
-const RECORD_KEYS = ["Change-Kind", "Promise", "Relates", "Call"] as const
+const RECORD_KEYS = [
+  "Change-Kind",
+  "Promise",
+  "Relates",
+  "Call",
+  "Siblings",
+] as const
 type RecordKey = (typeof RECORD_KEYS)[number]
 
 // commitlint's default ignores (`@commitlint/is-ignored`'s `wildcards`),
@@ -58,12 +76,16 @@ export type TrailerFinding =
   | { readonly kind: "badKind"; readonly value: string }
   | {
       readonly kind: "notFinal"
-      readonly key: "Promise" | "Relates" | "Call"
+      readonly key: "Promise" | "Relates" | "Call" | "Siblings"
     }
   | { readonly kind: "badPromise"; readonly value: string }
   | { readonly kind: "badRelates"; readonly value: string }
   | { readonly kind: "badCall"; readonly value: string }
   | { readonly kind: "relatesOnStory" }
+  | { readonly kind: "badSiblings"; readonly value: string }
+  | { readonly kind: "missingSiblings" }
+  | { readonly kind: "duplicateSiblings" }
+  | { readonly kind: "siblingsOnStory" }
 
 /**
  * The message as git stores it: comment lines and everything below a
@@ -139,7 +161,7 @@ export function checkCommitTrailers(message: string): Array<TrailerFinding> {
     if (!KIND_VALUES.has(value)) findings.push({ kind: "badKind", value })
   }
 
-  for (const key of ["Promise", "Relates", "Call"] as const) {
+  for (const key of ["Promise", "Relates", "Call", "Siblings"] as const) {
     if (inEarlier.some(([k]) => k === key)) {
       findings.push({ kind: "notFinal", key })
     }
@@ -154,6 +176,9 @@ export function checkCommitTrailers(message: string): Array<TrailerFinding> {
     if (key === "Call" && !CALL_SHAPE.test(value)) {
       findings.push({ kind: "badCall", value })
     }
+    if (key === "Siblings" && !SIBLINGS_SHAPE.test(value)) {
+      findings.push({ kind: "badSiblings", value })
+    }
   }
   if (
     inFinal.some(([key]) => key === "Relates") &&
@@ -162,6 +187,17 @@ export function checkCommitTrailers(message: string): Array<TrailerFinding> {
   ) {
     findings.push({ kind: "relatesOnStory" })
   }
+  const kind = kinds.length === 1 ? kinds[0]?.[1] : undefined
+  const siblings = inFinal.filter(([key]) => key === "Siblings").length
+  if (siblings > 0 && kind === "story")
+    findings.push({ kind: "siblingsOnStory" })
+  if (siblings > 1) findings.push({ kind: "duplicateSiblings" })
+  if (
+    siblings === 0 &&
+    kind === "defect" &&
+    inFinal.some(([key]) => key === "Promise")
+  )
+    findings.push({ kind: "missingSiblings" })
   return findings
 }
 
@@ -207,6 +243,18 @@ export function describeTrailerFinding(finding: TrailerFinding): string {
     }
     case "relatesOnStory": {
       return "Relates: relates a failing state to an earlier promise, so it goes with `Change-Kind: defect`, not story."
+    }
+    case "badSiblings": {
+      return `\`Siblings: ${finding.value}\` does not read \`Siblings: <path>, …\` (each a repo path, or \`pnpm check:<name>\` whose allowlist lists them) or \`Siblings: none, <why no other place shares the mechanism>\`.`
+    }
+    case "missingSiblings": {
+      return "a defect that declares or amends a promise names the family it checked: add `Siblings: <path>, …` (the other places that share the failing mechanism, or the `pnpm check:<name>` that lists them) or `Siblings: none, <why>`."
+    }
+    case "duplicateSiblings": {
+      return "more than one Siblings trailer. Name every sibling on one line, separated by commas."
+    }
+    case "siblingsOnStory": {
+      return "Siblings: names the family a defect checked, so it goes with `Change-Kind: defect`, not story."
     }
     default: {
       const unhandled: never = finding
