@@ -755,6 +755,7 @@ go in each message's final paragraph, with no blank line before `Co-Authored-By:
 Change-Kind: defect
 Promise: SS2 apps/www/src/lib/session-stop | stop-resume ordering, host
 Relates: SS1 shares stop-resume ordering
+Siblings: apps/www/src/lib/session-resume
 Co-Authored-By: …
 ```
 
@@ -782,7 +783,7 @@ broken). So the defect commit that declares or amends a promise also carries
 fixed in the same PR or named in an issue it links; or `Siblings: pnpm check:<name>` when a
 counted check's allowlist already lists them (as `check:waits` does for gray controls); or
 `Siblings: none, <why no other place shares it>`. `check:commit-trailers` holds that the line is
-there and well formed. Whether it names every sibling needs a reading of the mechanism, so
+there and well formed, and that each path and check it names exists at that commit. Whether it names every sibling needs a reading of the mechanism, so
 review holds that (`REVIEW.md`, "Change kind: a defect PR proves its claim").
 
 Query the trailers line by line, with `--grep`: a squash of several commits puts earlier

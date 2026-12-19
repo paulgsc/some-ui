@@ -13,7 +13,8 @@
 // Runs on Node's built-in type stripping, with no install (see
 // scripts/check-test-layout.ts).
 import { execFileSync } from "node:child_process"
-import { readFileSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
+import { join } from "node:path"
 
 // Relative imports on purpose: Node's type stripping resolves no path aliases.
 // oxlint-disable-next-line no-restricted-imports
@@ -30,6 +31,7 @@ import {
   cleanCommitMessage,
   describeTrailerFinding,
   isBotIdentity,
+  siblingsOf,
 } from "../packages/eslint/src/commit-trailers.ts"
 // oxlint-disable-next-line no-restricted-imports
 import { repoRoot } from "../packages/eslint/src/git-tree.ts"
@@ -92,6 +94,48 @@ function recordedCalls(hash: string | null): Set<string> | null {
   return new Set(record.calls.map((call) => call.id))
 }
 
+/** Whether `path` (a file or directory) is in the tree at `hash`, or the worktree for null. */
+function existsAt(hash: string | null, path: string): boolean {
+  if (hash === null) return existsSync(join(root, path))
+  try {
+    execFileSync("git", ["cat-file", "-e", `${hash}:${path}`], {
+      cwd: root,
+      stdio: "ignore",
+    })
+    return true
+  } catch {
+    // Ignored: `cat-file -e` exits non-zero exactly when the path is absent.
+    return false
+  }
+}
+
+/** The root package.json's scripts at `hash`, or the worktree's for null. */
+function scriptsAt(hash: string | null): Set<string> {
+  try {
+    const text =
+      hash === null
+        ? readFileSync(join(root, "package.json"), "utf8")
+        : execFileSync("git", ["show", `${hash}:package.json`], {
+            cwd: root,
+            encoding: "utf8",
+          })
+    const manifest: unknown = JSON.parse(text)
+    const scripts: unknown =
+      typeof manifest === "object" && manifest !== null
+        ? Reflect.get(manifest, "scripts")
+        : null
+    return new Set(
+      typeof scripts === "object" && scripts !== null
+        ? Object.keys(scripts)
+        : []
+    )
+  } catch {
+    // Ignored: an unreadable manifest names no scripts, so every check named
+    // is reported missing, which says what to look at.
+    return new Set()
+  }
+}
+
 let failed = 0
 for (const commit of commits) {
   const lines = checkCommitTrailers(commit.message).map(describeTrailerFinding)
@@ -105,6 +149,20 @@ for (const commit of commits) {
     for (const id of ids.filter((i) => known !== null && !known.has(i)))
       lines.push(
         `Call: ${id} is not in the record at this commit. Add ${callPath(id)} in the same commit.`
+      )
+  }
+  const siblings = siblingsOf(commit.message)
+  const scripts = siblings.some((s) => s.kind === "check")
+    ? scriptsAt(commit.hash)
+    : new Set<string>()
+  for (const sibling of siblings) {
+    if (sibling.kind === "path" && !existsAt(commit.hash, sibling.path))
+      lines.push(
+        `Siblings: ${sibling.path} is not in the repository at this commit. Name each sibling by its path from the repository root.`
+      )
+    if (sibling.kind === "check" && !scripts.has(sibling.script))
+      lines.push(
+        `Siblings: pnpm ${sibling.script} is not a script in the root package.json at this commit.`
       )
   }
   if (lines.length === 0) continue

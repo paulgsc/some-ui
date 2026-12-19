@@ -6,6 +6,7 @@
 
 import {
   callIdsOf,
+  siblingsOf,
   checkCommitTrailers,
   cleanCommitMessage,
   isBotIdentity,
@@ -162,6 +163,16 @@ describe("checkCommitTrailers", () => {
         defect("Siblings: apps/www/src/b.tsx, packages/ui/shared/src/c/")
       )
     ).toEqual([])
+    expect(
+      checkCommitTrailers(
+        defect(
+          "Siblings: package.json, apps/www/src/routes/_dashboard/sessions/$sessionId.tsx"
+        )
+      )
+    ).toEqual([])
+    expect(checkCommitTrailers(defect("Siblings: the car"))).toEqual([
+      { kind: "badSiblings", value: "the car" },
+    ])
     expect(checkCommitTrailers(defect("Siblings: pnpm check:waits"))).toEqual(
       []
     )
@@ -185,6 +196,23 @@ describe("checkCommitTrailers", () => {
     expect(
       checkCommitTrailers(msg("fix(x): y", "Change-Kind: defect"))
     ).toEqual([])
+  })
+
+  it("reads a Siblings line as the paths and checks it names", () => {
+    const m = (line: string): string =>
+      msg(
+        "fix(x): y",
+        `Change-Kind: defect\nPromise: SS2 a/b | timing\n${line}`
+      )
+    expect(
+      siblingsOf(m("Siblings: package.json, a/b/, pnpm check:waits"))
+    ).toEqual([
+      { kind: "path", path: "package.json" },
+      { kind: "path", path: "a/b" },
+      { kind: "check", script: "check:waits" },
+    ])
+    expect(siblingsOf(m("Siblings: none, one port"))).toEqual([])
+    expect(siblingsOf(m("Siblings: the car"))).toEqual([])
   })
 
   it("reads a Call line as the ids of calls in docs/calls/ (ST37)", () => {

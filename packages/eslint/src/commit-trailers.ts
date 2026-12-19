@@ -19,7 +19,8 @@
 // places that share the failing mechanism, each a repo path, or the counted
 // check whose allowlist already lists them (`pnpm check:waits`), or `none,`
 // and why. The defect commit that declares or amends a promise carries
-// exactly one; whether it names every sibling is review's (REVIEW.md,
+// exactly one. The script checks that each path and check it names exists at
+// that commit; whether it names every sibling is review's (REVIEW.md,
 // "Change kind", item 6).
 //
 // Whether the kind is the right one, and whether a promise's Family and Proof
@@ -38,7 +39,9 @@ const RELATES_SHAPE = new RegExp(
   `^${PROMISE_ID}\\s+(?:breaks|widens|shares\\s+\\S.*)$`
 )
 const CALL_SHAPE = /^C[1-9]\d*(?:,\s*C[1-9]\d*)*$/
-const SIBLING = String.raw`(?:pnpm check:[a-z][a-z0-9-]*|[\w.@-]+(?:/[\w.@()[\]-]+)+/?)`
+// A path is any token with a `/` or a `.` in it (a root file, a route's
+// `$param`), so a word such as "car" is not one.
+const SIBLING = String.raw`(?:pnpm check:[a-z][a-z0-9-]*|[^\s,]*[./][^\s,]*)`
 const SIBLINGS_SHAPE = new RegExp(
   `^(?:none,\\s+\\S.*|${SIBLING}(?:,\\s*${SIBLING})*)$`
 )
@@ -180,24 +183,24 @@ export function checkCommitTrailers(message: string): Array<TrailerFinding> {
       findings.push({ kind: "badSiblings", value })
     }
   }
-  if (
-    inFinal.some(([key]) => key === "Relates") &&
-    kinds.length === 1 &&
-    kinds[0]?.[1] === "story"
-  ) {
+  const kind = kinds.length === 1 ? kinds[0]?.[1] : undefined
+  if (inFinal.some(([key]) => key === "Relates") && kind === "story") {
     findings.push({ kind: "relatesOnStory" })
   }
-  const kind = kinds.length === 1 ? kinds[0]?.[1] : undefined
   const siblings = inFinal.filter(([key]) => key === "Siblings").length
-  if (siblings > 0 && kind === "story")
+  if (siblings > 0 && kind === "story") {
     findings.push({ kind: "siblingsOnStory" })
-  if (siblings > 1) findings.push({ kind: "duplicateSiblings" })
+  }
+  if (siblings > 1) {
+    findings.push({ kind: "duplicateSiblings" })
+  }
   if (
     siblings === 0 &&
     kind === "defect" &&
     inFinal.some(([key]) => key === "Promise")
-  )
+  ) {
     findings.push({ kind: "missingSiblings" })
+  }
   return findings
 }
 
@@ -212,6 +215,30 @@ export function callIdsOf(message: string): Array<string> {
   return recordLines(paragraphs[paragraphs.length - 1] ?? "")
     .filter(([key, value]) => key === "Call" && CALL_SHAPE.test(value))
     .flatMap(([, value]) => value.split(",").map((id) => id.trim()))
+}
+
+export type Sibling =
+  | { readonly kind: "path"; readonly path: string }
+  | { readonly kind: "check"; readonly script: string }
+
+/**
+ * What a well-formed message's `Siblings:` line names, in order; empty for
+ * `none,` or no line. Whether each exists at the commit is the script's to
+ * check.
+ */
+export function siblingsOf(message: string): Array<Sibling> {
+  const paragraphs = message.trim().split(/\n[ \t]*\n/)
+  if (paragraphs.length < 2) return []
+  const line = recordLines(paragraphs[paragraphs.length - 1] ?? "").find(
+    ([key, value]) => key === "Siblings" && SIBLINGS_SHAPE.test(value)
+  )
+  if (line === undefined || line[1].startsWith("none,")) return []
+  return line[1].split(",").map((raw): Sibling => {
+    const entry = raw.trim()
+    return entry.startsWith("pnpm ")
+      ? { kind: "check", script: entry.slice("pnpm ".length) }
+      : { kind: "path", path: entry.replace(/\/$/, "") }
+  })
 }
 
 /** One human-readable line per finding, naming the fix. */
