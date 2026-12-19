@@ -719,6 +719,12 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
         run: nix develop .#ci --command node scripts/check-stays-put.ts --base "origin/$BASE_REF"
+      # WT1 (docs/monorepo-boundaries.md, "A tap that waits says so"): the same
+      # kind of count, over phone controls disabled with no wait said.
+      - name: Check that a tap that waits says so
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: nix develop .#ci --command node scripts/check-waits.ts --base "origin/$BASE_REF"
       # SN1 (docs/monorepo-boundaries.md, "Inside a React package"): the same
       # kind of count, over listener sets written by hand beside core-utils'
       # createListeners.

@@ -589,6 +589,13 @@ withdraw the control. `pnpm check:foreign-boundary` counts bare waits as R1 does
 
 Held by: `pnpm check:foreign-boundary`
 
+The screen's half of that wait: a phone control that goes gray while a tap waits says the wait
+with `<WaitingNotice>` (`@some-ui/shared`), built from a `Waiting` (`@some-ui/intent-kit`) whose
+way out only `briefWait`, for 10 s or less, may leave off; `pnpm check:waits` counts every other
+`disabled` on the phone (WT1, `docs/monorepo-boundaries.md`, "A tap that waits says so").
+
+Held by: `pnpm check:waits`
+
 The runtime's snapshot tells its readers through `createListeners` (`@some-ui/core-utils`), never
 a hand-written `new Set<() => void>()`; `pnpm check:listener-sets` counts the ones left (SN1).
 
