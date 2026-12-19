@@ -72,6 +72,53 @@ describe("micRecorder", () => {
     recording.discard()
   })
 
+  it("asks for no echo cancellation, so Android never enters call mode (VC5)", async () => {
+    startable(undefined)
+    const asked = vi.fn((_constraints: MediaStreamConstraints) =>
+      Promise.resolve(fakeStream().stream)
+    )
+    vi.stubGlobal("navigator", { mediaDevices: { getUserMedia: asked } })
+    const recording = await micRecorder({ bitsPerSecond: 32_000 })()
+    expect(asked).toHaveBeenCalledTimes(1)
+    expect(asked.mock.calls[0]?.[0]).toMatchObject({
+      audio: { echoCancellation: false },
+    })
+    recording.discard()
+  })
+
+  it("stops every track the moment a take finishes, before its last data (VC5)", async () => {
+    const stops = [vi.fn(), vi.fn()]
+    const stream = {
+      getTracks: (): Array<{ stop: () => void }> =>
+        stops.map((stop) => ({ stop })),
+    }
+    const delivered: { stop: (() => void) | null } = { stop: null }
+    vi.stubGlobal("isSecureContext", true)
+    vi.stubGlobal("AudioContext", undefined)
+    vi.stubGlobal("navigator", {
+      mediaDevices: { getUserMedia: () => Promise.resolve(stream) },
+    })
+    vi.stubGlobal(
+      "MediaRecorder",
+      class {
+        static isTypeSupported = (): boolean => true
+        state = "recording"
+        mimeType = "audio/webm"
+        onstop: (() => void) | null = null
+        start(): void {}
+        stop(): void {
+          delivered.stop = (): void => this.onstop?.()
+        }
+      }
+    )
+    const recording = await micRecorder({ bitsPerSecond: 32_000 })()
+    const finished = recording.finish()
+    for (const stop of stops) expect(stop).toHaveBeenCalledTimes(1)
+    expect(delivered.stop).not.toBeNull()
+    delivered.stop?.()
+    await finished
+  })
+
   it("lets go of the microphone when the recorder will not start", async () => {
     const { stream, stop } = fakeStream()
     vi.stubGlobal("isSecureContext", true)

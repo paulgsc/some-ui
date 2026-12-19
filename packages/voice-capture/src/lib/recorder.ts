@@ -7,6 +7,9 @@
  * RECORD_AUDIO prompt the first time, which is why the APK's manifest
  * declares that permission (apps/mobile). The page must be a secure context,
  * which the app's `https://localhost` is.
+ *
+ * VC5: a take asks for no echo cancellation, so Android's media volume is
+ * never lowered by one (the declaration is at `TAKE_AUDIO`).
  */
 import type { IntentErrorKind } from "@some-ui/intent-kit"
 import { reportFailure } from "@some-ui/intent-kit"
@@ -168,6 +171,40 @@ function refused(reason: RecordingFailure, cause?: unknown): RecordingError {
   return new RecordingError(reason, { cause })
 }
 
+/**
+ * What a take asks of the microphone.
+ *
+ * **VC5: a take never puts the phone's audio in call mode.**
+ *
+ * - _Claim:_ every take asks `getUserMedia` for audio with
+ *   `echoCancellation: false`, so Chromium on Android requests no platform
+ *   effect and never switches Android to `MODE_IN_COMMUNICATION`, which
+ *   lowers media playback and gives any output stream opened meanwhile the
+ *   voice-call usage (`media/audio/android/audio_manager_android.cc`,
+ *   `MakeAudioInputStream` and `MakeLowLatencyOutputStream`; the constraint
+ *   clears `ECHO_CANCELLER` in blink's `media_stream_audio_processing_layout.cc`).
+ *   A video or take played after a take ends plays at the media volume.
+ * - _Family:_ hosts (the APK's WebView, Chrome on Android); the ordering of
+ *   a take's stop and the next playback (at once, or later); every screen
+ *   that records, which all open the microphone here (MIC7,
+ *   `no-local-microphone`).
+ * - _Proof:_ `__tests__/recorder.test.ts` ("VC5") holds the constraint;
+ *   MIC7's lint rule holds that no screen asks `getUserMedia` itself. That
+ *   Chromium maps it to no call mode is the browser's, read from its source,
+ *   and no test here runs on Android.
+ * - _Tolerance:_ another app's call, or Android's own policy, lowering media
+ *   is theirs.
+ *
+ * Nothing is lost by it: playing and recording never overlap in the take
+ * kit (`take-pattern.ts`), and Studio's video notes hold the video paused
+ * while a take runs, so there is nothing of ours to cancel. Noise
+ * suppression is Chromium's own, in software, and stays.
+ */
+const TAKE_AUDIO: MediaTrackConstraints = {
+  echoCancellation: false,
+  noiseSuppression: true,
+}
+
 async function startMicRecording(bitsPerSecond: number): Promise<Recording> {
   if (
     !window.isSecureContext ||
@@ -181,7 +218,7 @@ async function startMicRecording(bitsPerSecond: number): Promise<Recording> {
   let stream: MediaStream
   try {
     stream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true },
+      audio: TAKE_AUDIO,
     })
   } catch (error) {
     throw refused(failureOf(error), error)
