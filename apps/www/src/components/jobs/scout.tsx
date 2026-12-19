@@ -208,9 +208,12 @@ export const JobsScout = (): JSX.Element => {
           id="scout-posted"
           type="date"
           value={posted}
-          max={pacificDay(new Date())}
           disabled={notShown}
-          onChange={(e) => setPosted(e.target.value)}
+          onChange={(e) => {
+            // A page can't show a day after today: today stands for one.
+            const today = pacificDay(new Date())
+            setPosted(e.target.value > today ? today : e.target.value)
+          }}
         />
         <Button
           type="button"
