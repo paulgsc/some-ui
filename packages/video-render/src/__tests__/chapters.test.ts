@@ -12,7 +12,6 @@ import {
   chaptersOf,
   FEWEST_CHAPTERS,
   OPENING,
-  stamp,
 } from "@video-render/chapters"
 import { readPinned } from "@video-render/node"
 import { heldMs } from "@video-render/stills"
@@ -75,14 +74,6 @@ describe("an episode's chapters (SFEED4)", () => {
       ["b", "c", "d"].map((scene) => ({ scene, title: scene }))
     )
     expect(chapters.map((c) => c.title)).toEqual([OPENING, "b", "c"])
-  })
-
-  it("write their times as YouTube reads them", () => {
-    expect([0, 61_000, 3_725_000].map(stamp)).toEqual([
-      "0:00",
-      "1:01",
-      "1:02:05",
-    ])
   })
 
   it("join a short one that isn't a slide to the chapter after it, and keep titles on one line", () => {

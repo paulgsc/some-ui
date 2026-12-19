@@ -14,6 +14,7 @@ describe("roughly and clockTime", () => {
     expect(roughly(30)).toBe("about a minute")
     expect(roughly(600)).toBe("about 10 minutes")
     expect(roughly(5400)).toBe("about 2 hours")
+    expect(clockTime(0)).toBe("0:00")
     expect(clockTime(65_000)).toBe("1:05")
     expect(clockTime(3_723_000)).toBe("1:02:03")
   })

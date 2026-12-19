@@ -23,7 +23,11 @@ export function roughly(seconds: number): string {
   return hours === 1 ? "about an hour" : `about ${String(hours)} hours`
 }
 
-/** `m:ss`, or `h:mm:ss` from an hour, for a span in milliseconds. */
+/**
+ * `m:ss`, or `h:mm:ss` from an hour, for a span in milliseconds: a CLI's
+ * progress and a YouTube chapter line both read it. `formatTimecode` is the
+ * phone's, which keeps counting minutes past the hour.
+ */
 export function clockTime(ms: number): string {
   const total = Math.max(0, Math.floor(ms / 1000))
   const s = total % 60
