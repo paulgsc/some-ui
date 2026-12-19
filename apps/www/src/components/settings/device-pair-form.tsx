@@ -148,6 +148,9 @@ export const PairForm = ({
             type="button"
             variant="ghost"
             size="sm"
+            // The read-back after a let go is brief and said here: the form
+            // stays until it ends, so its words are seen.
+            disabled={checking}
             onClick={() => {
               pair.letGo()
               onCancel()

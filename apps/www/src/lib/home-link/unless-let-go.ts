@@ -38,3 +38,11 @@ export function unlessLetGo<T>(
 /** Whether the person has let go, read afresh after each wait. */
 export const letGoNow = (signal: AbortSignal | undefined): boolean =>
   signal?.aborted === true
+
+/** A call the person let go of before it was sent; it sent nothing. */
+export class LetGoError extends Error {
+  constructor() {
+    super("let go before it was sent")
+    this.name = "LetGoError"
+  }
+}

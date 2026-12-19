@@ -405,9 +405,12 @@ also has a way out.
   phone kept.
 - **The count** is `pnpm check:waits` (`packages/eslint/src/waits.ts`): in a
   phone source, every JSX `disabled` in a file that renders no
-  `<WaitingNotice>`, and no `<IntentButton>` with `wait`, is listed in `scripts/waits.allowlist`, under `Input:`
-  (the control waits on what the person enters) or `Grandfathered:` (#3972's
-  worklist, which only shrinks).
+  `<WaitingNotice>` and no `<IntentButton>` with `wait`, and every
+  `<IntentButton>` with no `wait` in any file (C2458), is listed in
+  `scripts/waits.allowlist`, under `Input:` (the control waits on what the
+  person enters), `Grandfathered:` (#3972's worklist) or `Unsaid:` (the
+  files with an `<IntentButton>` that says no wait). The last two only
+  shrink, each held apart from the other.
 
 > **WT1: A phone control that goes gray while a tap waits says the wait, with
 > a way out when it can run long.**
@@ -416,9 +419,11 @@ also has a way out.
 >   while a tap waits on a call we don't own is in a file that renders
 >   `<WaitingNotice>` with a `Waiting` for that wait, from the tap until the
 >   wait ends; and every phone source that disables a control and renders no
->   `<WaitingNotice>` is listed in `scripts/waits.allowlist` at its exact
->   count, each entry outside the `Grandfathered:` group under an `Input:`
->   line, and no `Grandfathered:` count higher than on `main`. The surfaces:
+>   `<WaitingNotice>`, or renders an `<IntentButton>` with no `wait`, is
+>   listed in `scripts/waits.allowlist` at its exact count, each entry
+>   outside the `Grandfathered:` and `Unsaid:` groups under an `Input:` line,
+>   and no `Grandfathered:` or `Unsaid:` count higher than on `main`, nor an
+>   entry in either that `main` did not hold there. The surfaces:
 >   Settings › Permissions (`apps/www/src/components/settings/phone-permissions.tsx`,
 >   every Turn on and Open Android's settings) and Settings › This phone ›
 >   My car's Bluetooth (`apps/www/src/components/settings/car-bluetooth.tsx`,
@@ -445,7 +450,7 @@ also has a way out.
 >   run past 10 s (a deadline summed over chained calls counts), or that
 >   removes a wait's `letGo` while its deadline is longer; by an allowlist
 >   hunk that adds an entry, or raises a count, inside the `Grandfathered:`
->   group, or that adds an entry under an `Input:` line naming no input the
+>   or `Unsaid:` group, or moves one between them, or that adds an entry under an `Input:` line naming no input the
 >   person gives ("it is disabled" is not one; "Save stays gray until a name
 >   is typed" is), or that rewords an `Input:` line, or splits a group, so an
 >   entry loses its reason; by a hunk to a phone source that adds or keeps a
@@ -477,8 +482,10 @@ also has a way out.
 >   pr.yml's `guards` job that narrows what is counted or stops it running:
 >   `BRIEF_WAIT_MS` raised, the brand made writable outside `waiting.ts`,
 >   `WaitingNotice` no longer saying `said` or offering `letGo`, a kind of
->   site dropped, the `<WaitingNotice>` exemption widened (an `<IntentButton>`
->   exempts its file only with `wait`), a phone source
+>   site dropped (an `<IntentButton>` with no `wait` among them), the
+>   `<WaitingNotice>` exemption widened (an `<IntentButton>` exempts its
+>   file's plain `disabled` only with `wait`, and never another
+>   `<IntentButton>`), a label added to the groups that only shrink, a phone source
 >   dropped from the scope (a desktop-only or gated path, an audience, a
 >   test pattern), a path excluded, a step removed, the `--base` comparison dropped, a file deleted
 >   or renamed.
@@ -491,9 +498,11 @@ also has a way out.
 >   through a runtime to a `callForeign`, across packages, which no per-file
 >   lint or source scan sees; and a file that renders `<WaitingNotice>` is
 >   exempt as a whole, so whether each of its disabled controls is the one
->   it says is review's, as is whether an `<IntentButton>` with no `wait`
->   waits on a call at all (its own disabled while working sits in its file,
->   which renders the notice for the call sites that pass `wait`). What the
+>   it says is review's (in Settings › Home, the Sync, Clear and Pair...
+>   controls besides sign out and pairing are among them, on #3972's
+>   table), as is whether an `<IntentButton>` with no `wait` waits on a
+>   call at all; each is counted where it is rendered, so its own disabled
+>   while working, in its own file, is not. What the
 >   check cannot see is in `waits.ts`'s header. That a let go leaves no
 >   half-done write looking done or undone is held by tests over each
 >   ordering (`apps/www/src/lib/home-link/__tests__/let-go.test.ts`); that a
@@ -503,8 +512,10 @@ also has a way out.
 > pass; 111 files (218 sites) are in the `Grandfathered:` group and one
 > (the pager's 2) is `Input:`, and the check passes. Amended with C2456:
 > sign out and pairing render it and their tests pass, IntentButton's file
-> left the group with them, 108 files (209 sites) remain in it, and the
-> check passes.
+> left the group with them, and the check passes. Amended with C2458: the
+> 15 files that render an `<IntentButton>` with no `wait` landed in the
+> `Unsaid:` group (40 sites), 101 files (193 sites) remain `Grandfathered:`,
+> and the check passes.
 
 ## One translation per fact: every module receives it
 

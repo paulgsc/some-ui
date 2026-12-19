@@ -346,6 +346,11 @@ describe("DeviceSection's Home server block", () => {
       "Checking whether this phone kept the pairing..."
     )
     expect(screen.queryByRole("button", { name: /^stop pairing$/i })).toBeNull()
+    // Cancel waits out the read-back, so its end is seen.
+    expect(screen.getByRole("button", { name: /^cancel$/i })).toHaveProperty(
+      "disabled",
+      true
+    )
     await act(async () => {
       kept()
       await new Promise((resolve) => setTimeout(resolve, 0))

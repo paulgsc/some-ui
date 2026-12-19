@@ -99,7 +99,7 @@ import {
   thrownFailureOf,
   unanswered,
 } from "./settle"
-import { LET_GO, letGoNow, unlessLetGo } from "./unless-let-go"
+import { LET_GO, LetGoError, letGoNow, unlessLetGo } from "./unless-let-go"
 
 /**
  * The link says paired, but the record on the phone has gone (a key the
@@ -417,9 +417,12 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
    */
   const personal = async (
     call: HomeRequest,
-    base: string
+    base: string,
+    signal?: AbortSignal
   ): Promise<HomeAnswer> => {
     await pace.turn(true)
+    // Let go while it waited its turn: nothing is sent (C2456).
+    if (letGoNow(signal)) throw new LetGoError()
     const answer = await ports.request(call)
     // Home busy starts the link's wait for every other request (AD3, #3127);
     // a pairing or an Unpair still goes during one, so it never waits on it.
@@ -533,7 +536,8 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
         url: `${base}/auth/pairing/finish`,
         body: name === undefined ? { code } : { code, label: name },
       },
-      base
+      base,
+      signal
     )
     let answer: HomeAnswer
     try {
@@ -565,7 +569,7 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
     // Home's name for the account, the same for each phone it pairs (C751).
     const account = stringFieldOf(answer.body, "account")
     if (letGoNow(signal)) {
-      await signOutUnkept(base, token)
+      void signOutUnkept(base, token)
       return "stopped"
     }
     // The keeping can't be stopped: a let go during it is said at once, and
@@ -597,9 +601,14 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
     const kept = letGo ? await holds(id, wrote) : wrote
     if (!kept) {
       // Home made a session this phone cannot keep: end it, in the same
-      // tap, rather than leave it to expire.
+      // tap, rather than leave it to expire. Let go, the screen's wait is
+      // only the phone's read-back, so home's answer is not waited on.
+      if (letGo) {
+        void signOutUnkept(base, token)
+        return "stopped"
+      }
       await signOutUnkept(base, token)
-      return letGo ? "stopped" : "not-kept"
+      return "not-kept"
     }
     // Outside the credential's try: the pairing is kept whatever the note does.
     ports.noteScope?.(id, scopeOf(base, account))
@@ -744,7 +753,8 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
             url: `${pairing.base}/auth/sign-out`,
             token: pairing.token,
           },
-          pairing.base
+          pairing.base,
+          signal
         )
         return answer.status >= 200 && answer.status < 300
       }

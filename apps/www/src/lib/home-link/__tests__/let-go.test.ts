@@ -216,6 +216,55 @@ describe("letting go of a pairing", () => {
     })
   })
 
+  it("let go while the phone keeps it, and it wasn't kept: ends stopped without waiting on home to hear the sign out", async () => {
+    const write = held<undefined>()
+    const signOut = held<HomeAnswer>()
+    const it = phone({
+      write: () => write.promise,
+      answer: (call) =>
+        call.url === SIGN_OUT ? signOut.promise : Promise.resolve(TOKEN_ANSWER),
+    })
+    await it.link.load()
+    const controller = new AbortController()
+    const pairing = it.link.pair(HOME, "K7QF2M9X", undefined, controller.signal)
+    await settled()
+    controller.abort()
+    write.reject(new Error("keystore"))
+    // Home hasn't answered the sign out, and the pairing has ended.
+    await pairing
+    expect(it.link.getSnapshot().activity.kind).toBe("idle")
+    expect(failureOf(it.link)).toBe("stopped")
+    expect(it.sent.at(-1)).toMatchObject({
+      url: SIGN_OUT,
+      token: "phone-token",
+    })
+    signOut.resolve({ status: 204, body: "" })
+  })
+
+  it("a second pairing while a let go's read-back is under way is refused, and the first ends as the phone holds", async () => {
+    const write = held<undefined>()
+    let record: string | null = null
+    const it = phone({
+      write: (next): Promise<void> => {
+        record = next
+        return write.promise
+      },
+      read: () => Promise.resolve({ record, lost: false }),
+    })
+    await it.link.load()
+    const controller = new AbortController()
+    const first = it.link.pair(HOME, "K7QF2M9X", undefined, controller.signal)
+    await settled()
+    controller.abort()
+    await it.link.pair(HOME, "AAAA2222")
+    expect(urls(it.sent)).toEqual([FINISH])
+    write.resolve(undefined)
+    await first
+    expect(it.link.getSnapshot().link.kind).toBe("paired")
+    // Kept with the first pairing's token; the second sent nothing.
+    expect(urls(it.sent)).toEqual([FINISH])
+  })
+
   it("let go while the phone keeps it, the keeping reported a failure but the phone holds it: paired, as the phone holds", async () => {
     const write = held<undefined>()
     let record: string | null = null

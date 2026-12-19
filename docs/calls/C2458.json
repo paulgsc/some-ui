@@ -1,0 +1,19 @@
+{
+  "id": "C2458",
+  "made": "2026-12-19",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/eslint/src/waits.ts",
+    "some-ui:packages/eslint/src/site-count.ts",
+    "some-ui:scripts/waits.allowlist"
+  ],
+  "chose": "check:waits counts each <IntentButton> rendered with no `wait` as one site in the file that renders it, whatever <WaitingNotice> that file also renders, and one with `wait` as saying its wait. The 15 files that render one landed, at their whole counts, in a new `Unsaid:` group of scripts/waits.allowlist that only shrinks like `Grandfathered:` and is held apart from it: site-count.ts now takes a check's list of only-shrinking labels, each ratcheted from its first landing. The coordinator asked for the count; the separate group is how it lands, since the Grandfathered group may not grow.",
+  "options": [
+    "a new only-shrinking `Unsaid:` group, landed at today's counts",
+    "raise the Grandfathered entries once, against the ratchet",
+    "leave IntentButton call sites without `wait` uncounted, tracked only on #3972's table"
+  ],
+  "gray": "Raising Grandfathered would break the rule that it only shrinks, and leaving the call sites out would let the count lose track of every gray IntentButton; the owner sees the allowlist in every PR that touches a phone screen.",
+  "undo": "Drop graysUnsaid from packages/eslint/src/waits.ts and `Unsaid` from its ratchets, and move the Unsaid group's files back to Grandfathered at their counts without their IntentButton sites.",
+  "refs": ["#3972", "#3973"]
+}

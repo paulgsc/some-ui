@@ -1,17 +1,20 @@
 # WT1 (docs/monorepo-boundaries.md, "A tap that waits says so"). Every phone
 # surface that disables a control and renders no <WaitingNotice>, with exactly
-# how many `disabled` attributes it writes. `pnpm check:waits` fails on any
+# how many `disabled` attributes it writes, plus one for each <IntentButton>
+# with no `wait` it renders, whether or not it renders a <WaitingNotice>. `pnpm check:waits` fails on any
 # file missing here, and on any count that no longer matches, in either
 # direction.
 #
 # One entry per line: `<sites> <path>`. A blank line ends a group, and each
 # group's `#` lines must include one starting `Input:` (the control waits on
-# what the person enters or chooses, never on a call) or `Grandfathered:`. A
+# what the person enters or chooses, never on a call), `Grandfathered:` or
+# `Unsaid:` (a file with an <IntentButton> that passes no `wait`; C2458). A
 # new entry, or a raised count, goes in its own group under `Input:`; it never
-# joins or raises the grandfathered group. The way out for a control that goes
+# joins or raises the Grandfathered or Unsaid group. The way out for a control that goes
 # gray while a tap waits is <WaitingNotice waiting={…}> (@some-ui/shared) in
-# the same file, with a Waiting from @some-ui/intent-kit; a file that renders
-# one has no sites.
+# the same file, with a Waiting from @some-ui/intent-kit, which leaves only
+# its <IntentButton>s with no `wait` counted; for an <IntentButton>, it is
+# `wait`.
 #
 # This file is where WT1 is reviewed. The check counts; it does not judge.
 
@@ -33,7 +36,6 @@
 1 apps/www/src/components/clock/week.tsx
 2 apps/www/src/components/composer/scene-editor/edit-scene-dialog.tsx
 1 apps/www/src/components/composer/scene-editor/scene-selector-tab.tsx
-5 apps/www/src/components/composer/session-composer.tsx
 5 apps/www/src/components/cooking/index.tsx
 1 apps/www/src/components/device-home-glyph.tsx
 2 apps/www/src/components/episode-files.tsx
@@ -46,14 +48,11 @@
 2 apps/www/src/components/pagination-controls.tsx
 1 apps/www/src/components/reflection/reflect-panel.tsx
 6 apps/www/src/components/settings/account-phones.tsx
-2 apps/www/src/components/settings/account-section.tsx
 2 apps/www/src/components/settings/device-kept-on-home.tsx
 2 apps/www/src/components/settings/device-my-data-calls.tsx
 2 apps/www/src/components/settings/device-my-data-delete.tsx
 1 apps/www/src/components/settings/device-my-data.tsx
 1 apps/www/src/components/settings/device-voice-field.tsx
-2 apps/www/src/components/settings/study-nudge-section.tsx
-1 apps/www/src/components/settings/study-settings.tsx
 1 apps/www/src/components/settings/wake-alarm.tsx
 1 apps/www/src/components/studio/episode-feedback.tsx
 3 apps/www/src/components/studio/preview-pick.tsx
@@ -63,9 +62,6 @@
 1 apps/www/src/components/studio/take-conveyor.tsx
 1 apps/www/src/components/studio/template-preview.tsx
 2 apps/www/src/components/studio/video-notes.tsx
-1 apps/www/src/routes/_dashboard/_apk/soundbites.tsx
-1 apps/www/src/routes/_dashboard/profile.tsx
-4 apps/www/src/routes/_dashboard/sessions/index.tsx
 1 packages/ui/aph/src/components/aph-history/index.tsx
 3 packages/ui/aph/src/components/aph-log/index.tsx
 2 packages/ui/aph/src/components/entry-sheet/index.tsx
@@ -132,3 +128,25 @@
 # Input: the pager's back and forward, gray on the first and last page: where
 # the person is in a list already held, never a call.
 2 packages/ui/shared/src/components/ui/page-controls/index.tsx
+
+# Unsaid: the files that render an <IntentButton> with no `wait` (C2458).
+# Each such button is one site, with every other `disabled` in its file;
+# it goes gray while its intent works and says nothing over the screen.
+# Landed at these counts with C2458, and only shrinks: passing `wait`
+# (IntentButton says the wait itself) lowers the count. An entry never joins
+# this group from another, nor Grandfathered from this one.
+7 apps/www/src/components/composer/session-composer.tsx
+1 apps/www/src/components/copy-button.tsx
+1 apps/www/src/components/player/completion-summary.tsx
+1 apps/www/src/components/practice/next-lesson.tsx
+7 apps/www/src/components/settings/account-section.tsx
+1 apps/www/src/components/settings/data-home-section.tsx
+3 apps/www/src/components/settings/device-section.tsx
+1 apps/www/src/components/settings/device-storage.tsx
+3 apps/www/src/components/settings/study-nudge-section.tsx
+2 apps/www/src/components/settings/study-settings.tsx
+1 apps/www/src/routes/_dashboard/_apk/journal/episodes/making.tsx
+1 apps/www/src/routes/_dashboard/_apk/journal/ideas.tsx
+2 apps/www/src/routes/_dashboard/_apk/soundbites.tsx
+2 apps/www/src/routes/_dashboard/profile.tsx
+7 apps/www/src/routes/_dashboard/sessions/index.tsx
