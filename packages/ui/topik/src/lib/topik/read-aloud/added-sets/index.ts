@@ -409,12 +409,18 @@ const StoredSetSchema = z.object({
   archivedAt: z.string().nullable().optional(),
 })
 
+/** A deck in the file format a word set comes in, as `intakeSet` reads it. */
+export const deckFileOf = (deck: ReadAloudDeck): unknown => ({
+  schemaVersion: 1,
+  ...deck,
+})
+
 /** A set as the store writes it: its deck in the file format it came in. */
 export const storedSet = (
   set: Omit<AddedSet, "archivedAt"> | AddedSet
 ): unknown => ({
   ...set,
-  deck: { schemaVersion: 1, ...set.deck },
+  deck: deckFileOf(set.deck),
 })
 
 /**

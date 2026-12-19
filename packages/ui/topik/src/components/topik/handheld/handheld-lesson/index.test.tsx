@@ -17,6 +17,7 @@ import {
 import { EXERCISE_FRAMING } from "@topik/components/topik/handheld/drama-lesson/exercise-framing"
 import type { ITopikMetadataRepository } from "@topik/lib/topik"
 import { SessionConfigProvider } from "@topik/lib/topik/adapter/context/session-config-context"
+import type { HomeSetsFeed } from "@topik/lib/topik/adapter/home-sets"
 import type { LastDramaStore } from "@topik/lib/topik/adapter/last-drama-store"
 import { createLastDramaStore } from "@topik/lib/topik/adapter/last-drama-store"
 import type { SceneAsk } from "@topik/lib/topik/adapter/next-scene-ask"
@@ -84,6 +85,7 @@ type RenderOptions = {
   sceneFileHint?: string
   wordSetHint?: string
   routineFeed?: RoutineFeed
+  homeSets?: HomeSetsFeed
   routineOpened?: OpenedStore
   portionOrder?: PortionOrderStore
   initialOpen?: LessonOpening
@@ -104,14 +106,16 @@ function renderLesson({
   sceneFileHint,
   wordSetHint,
   routineFeed,
+  homeSets,
   routineOpened = createOpenedStore(memoryStorage()),
   portionOrder = createPortionOrderStore(memoryStorage()),
   initialOpen,
 }: RenderOptions = {}): {
   feedWith: (next: RoutineFeed) => void
+  homeSetsWith: (next: HomeSetsFeed) => void
   unmount: () => void
 } {
-  const tree = (feed = routineFeed): JSX.Element => (
+  const tree = (feed = routineFeed, sets = homeSets): JSX.Element => (
     <QueryClientProvider client={client}>
       <SessionConfigProvider
         value={{
@@ -123,6 +127,7 @@ function renderLesson({
           ...(sceneFileHint ? { sceneFileHint } : {}),
           ...(wordSetHint ? { wordSetHint } : {}),
           ...(feed ? { routineFeed: feed } : {}),
+          ...(sets ? { homeSets: sets } : {}),
         }}
       >
         <HandheldLesson
@@ -141,7 +146,11 @@ function renderLesson({
     </QueryClientProvider>
   )
   const { rerender, unmount } = render(tree())
-  return { feedWith: (next) => rerender(tree(next)), unmount }
+  return {
+    feedWith: (next) => rerender(tree(next)),
+    homeSetsWith: (next) => rerender(tree(routineFeed, next)),
+    unmount,
+  }
 }
 
 const voice = (say: Speaker["say"]): Speaker => ({
@@ -541,6 +550,77 @@ describe("HandheldLesson", () => {
     expect(
       store.sets().find((set) => set.deck.id === "plans-2")?.openedAt
     ).not.toBeNull()
+  })
+
+  it("lists the sets home keeps that left this phone, and brings one back as it opens (KH4)", async () => {
+    const store = createReadAloudStore(memoryStorage())
+    const here = {
+      deck: STARTER_SET,
+      addedAt: "2026-10-01T00:00:00.000Z",
+      openedAt: "2026-10-01T00:00:00.000Z",
+      archivedAt: null,
+    }
+    const gone = {
+      deck: LEVEL_ONE_SET,
+      addedAt: "2026-09-01T00:00:00.000Z",
+      openedAt: "2026-09-02T00:00:00.000Z",
+      archivedAt: null,
+    }
+    store.saveSets([here])
+    renderLesson({
+      speaker: voice(() => Promise.resolve({ kind: "heard" })),
+      readAloudStore: store,
+      homeSets: { key: "pairing-1", list: () => Promise.resolve([here, gone]) },
+    })
+    const kept = await screen.findByRole("region", { name: "Kept on home" })
+    const [card, ...more] = within(kept).getAllByRole("button")
+    expect(more).toHaveLength(0)
+    expect(card?.textContent).toContain(LEVEL_ONE_SET.title)
+
+    if (card) fireEvent.click(card)
+    expect(
+      document.querySelector('[data-slot="read-aloud-level"]')
+    ).not.toBeNull()
+    expect(
+      store
+        .sets()
+        .map((set) => set.deck.id)
+        .sort()
+    ).toEqual([STARTER_SET.id, LEVEL_ONE_SET.id].sort())
+    expect(
+      store.sets().find((set) => set.deck.id === LEVEL_ONE_SET.id)?.openedAt
+    ).not.toBeNull()
+  })
+
+  it("lists a set that leaves while the lesson is open under its pairing alone (KH4)", async () => {
+    const store = createReadAloudStore(memoryStorage())
+    store.saveSets([
+      { deck: STARTER_SET, addedAt: "a", openedAt: "a", archivedAt: "b" },
+    ])
+    wordSetsHeldByHome(() => (): boolean => true)
+    try {
+      const { homeSetsWith } = renderLesson({
+        speaker: voice(() => Promise.resolve({ kind: "heard" })),
+        readAloudStore: store,
+        homeSets: { key: "pairing-1", list: () => Promise.resolve([]) },
+      })
+      await pickFile(NEW_WORDS, () =>
+        Promise.resolve(JSON.stringify({ schemaVersion: 1, ...LEVEL_ONE_SET }))
+      )
+      const kept = await screen.findByRole("region", { name: "Kept on home" })
+      expect(within(kept).getByRole("button").textContent).toContain(
+        STARTER_SET.title
+      )
+
+      homeSetsWith({ key: "pairing-2", list: () => Promise.resolve([]) })
+      await waitFor(() => {
+        expect(
+          screen.queryByRole("region", { name: "Kept on home" })
+        ).toBeNull()
+      })
+    } finally {
+      wordSetsHeldByHome(() => (): boolean => false)
+    }
   })
 
   it("leaves an archived set out of Read aloud and Ready for you, and counts it again once picked again", async () => {
