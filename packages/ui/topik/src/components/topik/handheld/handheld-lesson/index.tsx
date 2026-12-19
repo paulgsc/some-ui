@@ -39,6 +39,7 @@ import {
 import { assertNever, cn, dayOf, CONTENT_CACHES } from "@some-ui/core-utils"
 import type { PlaceOf } from "@some-ui/engagement"
 import { pageVisit, watchVisit } from "@some-ui/engagement"
+import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 import { Button, KeepOnShelf, KeptShelf, toPage } from "@some-ui/shared"
 import { AskScene } from "@topik/components/topik/handheld/ask-scene"
 import { CastSheet } from "@topik/components/topik/handheld/cast-sheet"
@@ -77,9 +78,14 @@ import type { PortionOrderStore } from "@topik/lib/topik/adapter/portion-order"
 import { createPortionOrderStore } from "@topik/lib/topik/adapter/portion-order"
 import type { ReadAloudStore } from "@topik/lib/topik/adapter/read-aloud-store"
 import { createReadAloudStore } from "@topik/lib/topik/adapter/read-aloud-store"
-import type { OpenedStore } from "@topik/lib/topik/adapter/routine-files"
+import type {
+  ArrivedStore,
+  OpenedStore,
+} from "@topik/lib/topik/adapter/routine-files"
 import {
+  createArrivedStore,
   createOpenedStore,
+  forgetRoutineCopies,
   openedKey,
 } from "@topik/lib/topik/adapter/routine-files"
 import { useHomeSets } from "@topik/lib/topik/adapter/server/home-sets-queries"
@@ -125,12 +131,14 @@ import {
   openingOrder,
   portionDeck,
 } from "@topik/lib/topik/core/portion"
+import { missingOf, scenesToTry } from "@topik/lib/topik/core/routine-arrivals"
 import { routineView } from "@topik/lib/topik/core/routine-status"
 import { TOPIK_LEVELS } from "@topik/lib/topik/generation"
 import { intakeTree } from "@topik/lib/topik/generation/tree-intake"
 import type { AddedSet } from "@topik/lib/topik/read-aloud/added-sets"
 import {
   addSet,
+  countedUnderCap,
   inUseAgain,
   intakeSet,
   openSet,
@@ -173,6 +181,8 @@ type HandheldLessonProps = {
   now?: () => Date
   /** Injected in tests; defaults to `localStorage`. */
   routineOpened?: OpenedStore
+  /** Which scenes came onto the phone with home's answer (C2509); tests' own. */
+  routineArrived?: ArrivedStore
   /** Injected in tests; defaults to `localStorage`. */
   portionOrder?: PortionOrderStore
   /**
@@ -182,6 +192,21 @@ type HandheldLessonProps = {
    * hungry for?". Read once, on mount.
    */
   initialOpen?: LessonOpening
+}
+
+/**
+ * A routine scene that arrived unasked and couldn't be kept (quota, privacy
+ * mode): the owner asked for nothing, so it is said to the log, not the
+ * screen, and the scene is tried again next time (C2509).
+ */
+function reportNotKept(): void {
+  reportFailure({
+    port: "word sets (routine arrival)",
+    error: {
+      ...toIntentError(new Error("saveSets refused")),
+      summary: "This phone couldn't keep a routine scene's word sets.",
+    },
+  })
 }
 
 /** Each set as a card on the list, read as the drill reads it (`decks`). */
@@ -222,6 +247,7 @@ export const HandheldLesson = ({
   servedPoints,
   now = (): Date => new Date(),
   routineOpened,
+  routineArrived,
   portionOrder,
   initialOpen,
 }: HandheldLessonProps): JSX.Element => {
@@ -332,8 +358,16 @@ export const HandheldLesson = ({
   const addSetTexts = (
     texts: ReadonlyArray<string>,
     say: (note: StorageNote) => void,
-    keep: ReadonlyArray<string> = []
+    keep: ReadonlyArray<string> = [],
+    // Brought by home's answer, not picked (C2509): only a set leaving for
+    // it is said; one that doesn't fit, or can't be read, waits quietly on
+    // its card until it is opened.
+    arriving = false
   ): typeof added | null => {
+    // What the phone holds now, not this render's copy: home's answer and an
+    // open asked for may land in one pass, and each writes after the other.
+    const added = readAloud.sets()
+    const keptWords = readAloud.keptWords()
     // Judged together first, so a group that doesn't fit says what the phone
     // holds now, not after its first set.
     const incoming = new Set(
@@ -352,6 +386,7 @@ export const HandheldLesson = ({
       readAloud.heldByHome()
     )
     if (leaving === null) {
+      if (arriving) return null
       say({
         // The way out is home's copy: Settings › Home, pairing or Send now.
         tone: "full",
@@ -368,7 +403,7 @@ export const HandheldLesson = ({
     for (const text of texts) {
       const intake = intakeSet(text, next, keptWords)
       if (!intake.ok) {
-        say({ tone: "problem", text: intake.error })
+        if (!arriving) say({ tone: "problem", text: intake.error })
         return null
       }
       next = addSet(next, intake.deck, now().toISOString())
@@ -385,10 +420,8 @@ export const HandheldLesson = ({
       const words = wordsKeptAfter(next, ids, keptWords)
       next = withoutSets(next, ids)
       if (!readAloud.saveSetsKeepingWords(next, words)) {
-        say({
-          tone: "problem",
-          text: SET_WORDS.notKept,
-        })
+        if (arriving) reportNotKept()
+        else say({ tone: "problem", text: SET_WORDS.notKept })
         return null
       }
       setKeptWords(words)
@@ -405,7 +438,14 @@ export const HandheldLesson = ({
         }))
       }
     } else {
-      keepSets(next)
+      if (!readAloud.saveSets(next)) {
+        // Not kept: nothing shows as added, and a scene brought in is tried
+        // again next time (C2509).
+        if (arriving) reportNotKept()
+        else say({ tone: "problem", text: SET_WORDS.notKept })
+        return null
+      }
+      setAdded(next)
     }
     if (gone.size > 0) {
       readAloud.prunePaces(
@@ -414,6 +454,7 @@ export const HandheldLesson = ({
     }
     // A set picked again that drops a word, or names its id as another
     // word, takes that word's pace, when it had one.
+    if (arriving && leavingAll.length === 0) return next
     say({
       tone: "done",
       text: SET_WORDS.added({
@@ -465,6 +506,51 @@ export const HandheldLesson = ({
     () => lessonItems(routine.data ?? [], openedKeys, added),
     [routine.data, openedKeys, added]
   )
+  // A scene home's answer brings joins the phone's 50 at once (KH6, C2509),
+  // so what the routine brought is on the phone away from home: on the
+  // paired phone only (`homeSets`), a scene not opened and never come in
+  // before (`routineArrived`, kept on the phone, so one that left to make
+  // room stays left), newest first, each whole or not at all, making room as
+  // a pick does and said only when a set leaves for it. One home holds too
+  // few to make room for waits on its card, and is tried again next time.
+  const [arrivedStore] = useState(() => routineArrived ?? createArrivedStore())
+  // What a build before KH6 kept of home's routine answers goes once, as the
+  // lesson first shows (C2510); idempotent, so a second mount does nothing.
+  useEffect(() => {
+    forgetRoutineCopies()
+  }, [])
+  const triedHere = useRef(new Set<string>())
+  const takeArrivals = useEffectEvent((): void => {
+    const fresh = scenesToTry(
+      routine.data ?? [],
+      arrivedStore.arrived(),
+      openedKeys,
+      triedHere.current
+    )
+    for (const { key } of fresh) triedHere.current.add(key)
+    // Each judged against what the phone holds once the one before came in.
+    fresh.forEach(({ key, texts }) => {
+      const scene = missingOf(texts, readAloud.sets(), readAloud.keptWords())
+      // One that can't come in now (a set this build can't read, or one
+      // whose words clash with what the phone holds) is tried again the next
+      // time the lesson opens; one wholly here already is done with.
+      if (scene === null) return
+      if (scene.missing.length === 0) {
+        arrivedStore.markArrived([key])
+        return
+      }
+      if (addSetTexts(scene.missing, setRoutineNote, scene.ids, true) !== null)
+        arrivedStore.markArrived([key])
+    })
+  })
+  // Never while a drill reads: making room could take the set it reads
+  // (every set, for every word). What arrived meanwhile comes in once it
+  // ends.
+  const drilling = reading !== null
+  useEffect(() => {
+    if (routine.data !== undefined && homeSets !== undefined && !drilling)
+      takeArrivals()
+  }, [routine.data, homeSets, drilling])
   // "Ready for you": the sets added and not opened, but for a routine
   // scene's, which are on its card under "From the routine".
   const readyOnList = useMemo(
@@ -486,6 +572,9 @@ export const HandheldLesson = ({
     decks: ReadonlyArray<unknown>,
     session: LessonSession | undefined
   ): boolean => {
+    // What the phone holds now (`addSetTexts` says why).
+    const added = readAloud.sets()
+    const keptWords = readAloud.keptWords()
     const texts = decks.map((deck) => JSON.stringify(deck))
     const ids = texts.map((text) => {
       const intake = intakeSet(text, added, keptWords)
@@ -553,7 +642,7 @@ export const HandheldLesson = ({
    */
   const openAddedSet = (id: string, fromList = true): void => {
     if (fromList) visit.take(offerOfSet(routineItems, id))
-    keepSets(openSet(added, id, now().toISOString()))
+    keepSets(openSet(readAloud.sets(), id, now().toISOString()))
     setReading({ set: id, begin: true, places: placesOfSet(routineItems, id) })
   }
   /** Brings a set back from home onto the phone, and opens it. */
@@ -898,12 +987,15 @@ export const HandheldLesson = ({
           canRead ? (): void => setReading({ set: null }) : undefined
         }
         addedSets={inUse.length}
+        // Just what the cap counts (`countedUnderCap`), so the two agree.
+        onPhoneSets={countedUnderCap(added, readAloud.heldByHome()).rest.length}
         readySets={setCardsOf(readyOnList, resolved.sets)}
         {...(homeSets
           ? {
               keptOnHome: setCardsOf(homeOnly, homeDecks),
               onOpenFromHome: openHomeSet,
               homeNote,
+              away: homeSets.away,
             }
           : {})}
         onOpenSet={(id) => {
@@ -917,7 +1009,7 @@ export const HandheldLesson = ({
         routineNote={routineNote}
         onOpenRoutine={openRoutine}
         visit={visit}
-        {...(heldRuns === null
+        {...(heldRuns === null || heldRuns.lookedAt === null
           ? {}
           : {
               routineStatus: (

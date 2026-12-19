@@ -1,9 +1,7 @@
-import { memoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
 import type { RunsAnswer } from "@topik/lib/topik/adapter/routine-runs"
 import {
   createRunLog,
   parseRoutineRuns,
-  ROUTINE_RUNS_KEY,
 } from "@topik/lib/topik/adapter/routine-runs"
 import { describe, expect, it } from "vitest"
 
@@ -153,44 +151,23 @@ describe("createRunLog", () => {
     })),
   })
 
-  it("keeps every run once, newest first, and when home last answered, across logs on one device", () => {
-    const storage = memoryStorage()
-    const log = createRunLog(storage)
+  it("holds every run once, newest first, and when home last answered", () => {
+    const log = createRunLog()
     log.keep("home", answer("2026-10-23T18:00:00.000Z", "2026-10-23T16:00:00Z"))
     log.keep("home", answer(AT, "2026-10-24T16:00:00Z", "2026-10-23T16:00:00Z"))
     // An older answer, served again after a look that failed, moves nothing back.
     log.keep("home", answer("2026-10-23T18:00:00.000Z"))
-    const again = createRunLog(storage).held("home")
-    expect(again.runs.map((one) => one.startedAt)).toEqual([
+    const held = log.held("home")
+    expect(held.runs.map((one) => one.startedAt)).toEqual([
       "2026-10-24T16:00:00Z",
       "2026-10-23T16:00:00Z",
     ])
-    expect(again.lookedAt).toBe(AT)
-    expect(again.since).toBe("2026-10-23T18:00:00.000Z")
+    expect(held.lookedAt).toBe(AT)
   })
 
-  it("reads runs kept before they said what became of their voice notes as saying nothing of it", () => {
-    const storage = memoryStorage()
-    const before = {
-      name: "run-a.json",
-      startedAt: "2026-10-23T16:00:00.000Z",
-      finishedAt: null,
-      outcome: "partly",
-      found: { reflections: 1, prompts: 0 },
-      added: [],
-      problems: [],
-      nextBy: null,
-    }
-    storage.setItem(
-      ROUTINE_RUNS_KEY,
-      JSON.stringify({
-        version: 1,
-        homes: { home: { runs: [before], lookedAt: AT, since: AT } },
-      })
-    )
-    expect(createRunLog(storage).held("home").runs).toEqual([
-      { ...before, voice: null },
-    ])
+  it("keeps nothing on the device: a new page holds no run (KH6)", () => {
+    createRunLog().keep("home", answer(AT, "2026-10-24T16:00:00Z"))
+    expect(createRunLog().held("home").runs).toEqual([])
   })
 
   it("keeps a run whose voice tally it can't read, and says the tally is garbled", () => {
@@ -205,19 +182,8 @@ describe("createRunLog", () => {
     expect(voiceOf({ waiting: 0, missed: 0, unread: "false" })).toBe("garbled")
   })
 
-  it("keeps what another page on this device kept since it read", () => {
-    const storage = memoryStorage()
-    const first = createRunLog(storage)
-    const second = createRunLog(storage)
-    first.keep("a", answer(AT, "2026-10-24T16:00:00Z"))
-    second.keep("b", answer(AT, "2026-10-23T16:00:00Z"))
-    const again = createRunLog(storage)
-    expect(again.held("a").runs).toHaveLength(1)
-    expect(again.held("b").runs).toHaveLength(1)
-  })
-
   it("holds nothing of one home under another, and tells only on a change", () => {
-    const log = createRunLog(memoryStorage())
+    const log = createRunLog()
     let told = 0
     log.subscribe(() => {
       told += 1
@@ -227,18 +193,6 @@ describe("createRunLog", () => {
     log.keep("a", answer(AT, "2026-10-24T16:00:00Z"))
     expect(log.held("a")).toBe(first)
     expect(told).toBe(1)
-    expect(log.held("b")).toEqual({ runs: [], lookedAt: null, since: null })
-  })
-
-  it("moves a record it cannot read aside, never over it", () => {
-    const storage = memoryStorage()
-    storage.setItem(ROUTINE_RUNS_KEY, "{not json")
-    const log = createRunLog(storage)
-    log.keep("home", answer(AT, "2026-10-24T16:00:00Z"))
-    expect(log.held("home").runs).toHaveLength(1)
-    expect(storage.getItem(`${ROUTINE_RUNS_KEY}:unreadable:1`)).toBe(
-      "{not json"
-    )
-    expect(createRunLog(storage).held("home").runs).toHaveLength(1)
+    expect(log.held("b")).toEqual({ runs: [], lookedAt: null })
   })
 })

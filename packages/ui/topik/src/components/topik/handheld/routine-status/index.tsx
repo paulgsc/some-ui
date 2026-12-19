@@ -236,13 +236,17 @@ export function useHeldRuns(
 }
 
 /**
- * The routine's mark as the handheld would show it now, read from what this
- * phone kept of home `key`'s runs and what it has opened.
+ * The routine's mark as the handheld would show it now, read from what home
+ * `key` told this page of its runs and what this phone has opened; null
+ * until home has told it anything since the app opened (KH6: the phone
+ * keeps no copy of the runs, so it has nothing true to say before then).
  */
-export function useRoutineStatus(key: string, now: Date): RoutineView {
+export function useRoutineStatus(key: string, now: Date): RoutineView | null {
   const held = useHeldRuns(sharedRunLog(), key)
   const opened = useMemo(() => createOpenedStore(), [])
-  return routineView(held, opened.opened(), now, dayOf(now))
+  return held.lookedAt === null
+    ? null
+    : routineView(held, opened.opened(), now, dayOf(now))
 }
 
 export const RoutineStatus = ({
@@ -329,11 +333,6 @@ export const RoutineStatus = ({
                   </li>
                 ))}
               </ol>
-              {held.since !== null && (
-                <p className="text-muted-foreground mt-2 text-xs">
-                  {ROUTINE_WORDS.kept(held.since, today)}
-                </p>
-              )}
             </section>
           )}
           <RoutineLegend className="mt-4" />
