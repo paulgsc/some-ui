@@ -16,6 +16,7 @@ import {
   onFront,
   refreshHomeRecords,
   subscribeHomeRecords,
+  withHome,
 } from "@/lib/clock/home-records"
 import type { ClockPolicy } from "@/lib/clock/policy"
 import type { ClockRecord } from "@/lib/clock/record"
@@ -38,7 +39,7 @@ import { dayOf } from "@/lib/clock/types"
 export function useClockKnown(): {
   readonly now: Minute
   readonly known: Known
-  /** Every record, oldest first, for what reads them whole (Over time's first plan). */
+  /** Every record, this phone's and home's it lacks, for what reads them whole (Over time's first plan). */
   readonly records: ReadonlyArray<ClockRecord>
   /** The policy Clock guesses with now: with every move the owner accepted (CLK11). */
   readonly policy: ClockPolicy
@@ -48,9 +49,11 @@ export function useClockKnown(): {
   const games = useSyncExternalStore(subscribeSeason, seasonGames)
   const recorded = useSyncExternalStore(subscribeRecorded, recordedPractice)
   const fromHome = useSyncExternalStore(subscribeHomeRecords, homeRecords)
+  // Every record Clock knows, home's another phone sent among them (TP1).
+  const all = useMemo(() => withHome(records, fromHome), [records, fromHome])
   const known = useMemo(
-    () => fold(records, games, recorded, fromHome),
-    [records, games, recorded, fromHome]
+    () => fold(all, games, recorded),
+    [all, games, recorded]
   )
   const policy = useMemo(() => policyOf(known), [known])
   const today = dayOf(now)
@@ -67,5 +70,5 @@ export function useClockKnown(): {
     // Another phone may have told home something while this one was away.
     return onFront(refresh)
   }, [today, zone])
-  return { now, known, records, policy }
+  return { now, known, records: all, policy }
 }

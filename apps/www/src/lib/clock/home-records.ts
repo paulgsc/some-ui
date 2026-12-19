@@ -13,7 +13,7 @@
  * stretch another phone sensed of its own place (its link to home), which
  * stays with that phone (`kinds`' `stays`, C2533). The first read reaches back to the
  * day Clock began (`CLOCK_BEGAN`), a page of days at a time; each later one
- * from a week before the last day read through tomorrow, so what a phone
+ * from a week before the last day read, each through `AHEAD` days on, so what a phone
  * kept while it was away reaches the other once it sends it. `fold` lays
  * the copy beside the phone's own records (`homeRecords`).
  *
@@ -35,7 +35,8 @@
  *   arrival).
  * - Tolerance: a Clock record about a day more than a week before the
  *   reader's last read, sent home only after that read, reaches it on a
- *   phone that reads from the start again (a reset one), not on this one.
+ *   phone that reads from the start again (a reset one), not on this one;
+ *   one about a day more than `AHEAD` days off reaches it as the day nears.
  *   Past `HOME_COPY_MAX_BYTES`, the records about the oldest days go from
  *   this copy; home and the phone that made them still hold them. A reset
  *   phone's own sensed stretches stay on home, as another phone's would.
@@ -69,6 +70,13 @@ export const DAYS_A_PAGE = 62
 const READ_AGAIN = 9
 
 /**
+ * How far ahead a read reaches: a shift or an appointment is kept about the
+ * day it falls on, which Clock's facts show weeks ahead. With `READ_AGAIN`,
+ * a read the day after the last is one page.
+ */
+const AHEAD = DAYS_A_PAGE - READ_AGAIN - 1
+
+/**
  * The most this copy keeps, as JSON: about four thousand records, a few
  * months of another phone's. It shares the page's storage with Clock's own
  * record, which it must never crowd out.
@@ -78,13 +86,17 @@ const HOME_COPY_MAX_BYTES = 1024 * 1024
 /** A page of days to ask: `from` to `until`, exclusive. */
 type Page = readonly [from: Day, until: Day]
 
-/** The pages to ask, oldest first: from where the last read left off to the day after tomorrow. */
+/**
+ * The pages to ask, oldest first: from a week before the last day a read
+ * reached (`through`, never past the day it ran) to `AHEAD` days on, so a
+ * fact another phone kept about a coming day shows too.
+ */
 export function pagesOf(through: Day | null, today: Day): ReadonlyArray<Page> {
-  const until = today + 2
+  const until = today + AHEAD
   const from =
     through === null
       ? CLOCK_BEGAN
-      : Math.max(CLOCK_BEGAN, Math.min(through, until) - READ_AGAIN)
+      : Math.max(CLOCK_BEGAN, Math.min(through, today) - READ_AGAIN)
   const pages: Array<Page> = []
   for (let at = Math.min(from, until - 1); at < until; at += DAYS_A_PAGE)
     pages.push([at, Math.min(at + DAYS_A_PAGE, until)])
@@ -123,7 +135,10 @@ export function clockCopy(
   return homeCopy<Page, Day>({
     ...ports,
     pages: (through) => pagesOf(through, ports.today()),
-    through: ([, until], was) => Math.max(was ?? until, until),
+    // A read reaches no further than the day it ran: a coming day is read
+    // again until it has come.
+    through: ([, until], was) =>
+      Math.max(was ?? 0, Math.min(until, ports.today())),
     answer: ANSWER,
     takes: takenAcross,
     // A record with no day this build reads goes last, as the newest.
@@ -131,6 +146,20 @@ export function clockCopy(
     maxBytes: HOME_COPY_MAX_BYTES,
     readThrough: (v) => (typeof v === "number" ? v : null),
   })
+}
+
+/**
+ * This phone's records and home's it lacks, by id, oldest of each first:
+ * every record Clock knows, for what reads them whole (Over time's first
+ * plan, the headline's nudge).
+ */
+export function withHome(
+  own: ReadonlyArray<ClockRecord>,
+  fromHome: ReadonlyArray<ClockRecord>
+): ReadonlyArray<ClockRecord> {
+  if (fromHome.length === 0) return own
+  const ids = new Set(own.map((r) => r.id))
+  return [...own, ...fromHome.filter((r) => !ids.has(r.id))]
 }
 
 /** Clock's records in a copy that this build reads; the rest wait there for a build that does. */

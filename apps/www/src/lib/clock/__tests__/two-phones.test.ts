@@ -206,6 +206,16 @@ describe("TP1: a record one phone sends home reaches the other's screens", () =>
     }
   })
 
+  it("shows B a shift A kept about a day weeks ahead", async () => {
+    const home = oneHome()
+    const a = phone("a", home)
+    const b = phone("b", home)
+    a.say(saidOn("a-ahead", TODAY + 20))
+    await a.send()
+    await b.read()
+    expect(b.copied()).toEqual(["a-ahead"])
+  })
+
   it("reaches B from a phone that was offline, about days B already read, within the week", async () => {
     const home = oneHome()
     const today = { day: TODAY }
@@ -289,9 +299,14 @@ describe("TP1: a record one phone sends home reaches the other's screens", () =>
   it("reads from Clock's beginning a page at a time, then from a week before the last day read", () => {
     const first = pagesOf(null, CLOCK_BEGAN + 100)
     expect(first[0]?.[0]).toBe(CLOCK_BEGAN)
-    expect(first.at(-1)?.[1]).toBe(CLOCK_BEGAN + 102)
+    expect(first.at(-1)?.[1]).toBe(CLOCK_BEGAN + 152)
     for (const [from, until] of first)
       expect(until - from).toBeLessThanOrEqual(DAYS_A_PAGE)
-    expect(pagesOf(TODAY + 2, TODAY)).toEqual([[TODAY - 7, TODAY + 2]])
+    // One page: a week back, and the weeks ahead a fact can fall on.
+    expect(pagesOf(TODAY, TODAY)).toEqual([[TODAY - 9, TODAY + 52]])
+    // A read reaches no further than the day it ran, however far it asked.
+    expect(pagesOf(TODAY + 40, TODAY)).toEqual([[TODAY - 9, TODAY + 52]])
+    // A day after the last read is still one page.
+    expect(pagesOf(TODAY - 1, TODAY)).toEqual([[TODAY - 10, TODAY + 52]])
   })
 })

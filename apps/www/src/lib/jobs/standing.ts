@@ -18,15 +18,25 @@ export const DECIDED: ReadonlySet<string> = new Set([
   "archived",
 ])
 
+/**
+ * A pick's steps in the order they were recorded (`at`): the same on every
+ * phone (TP1, #4048), whichever order each phone's log took them in, since
+ * a read lays another phone's events after its own. The log itself stays
+ * as it was kept.
+ */
 function pickEvents(
   log: ReadonlyArray<JobEvent>,
   day: string,
   pickId: string
 ): ReadonlyArray<JobEvent & PickRef> {
-  return log.filter(
-    (e): e is JobEvent & PickRef =>
-      "pickId" in e && e.day === day && e.pickId === pickId
-  )
+  // `filter` makes a new array, so sorting it leaves the log as it was.
+  // Stable: two steps recorded in one instant keep the log's order.
+  return log
+    .filter(
+      (e): e is JobEvent & PickRef =>
+        "pickId" in e && e.day === day && e.pickId === pickId
+    )
+    .sort((a, b) => (a.at === b.at ? 0 : a.at < b.at ? -1 : 1))
 }
 
 /**

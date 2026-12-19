@@ -27,6 +27,7 @@ import type {
 } from "@/lib/jobs/notice"
 import { NO_NOTICE, NOTICE_KINDS } from "@/lib/jobs/notice"
 import { deliveredThrough, heldSent, homeOutbox } from "@/lib/jobs/sent"
+import { decisionOf } from "@/lib/jobs/standing"
 import { openStored, STORAGE_KEY, writeStored } from "@/lib/jobs/stored"
 
 import { digest, OPENED_AT, run } from "./fixture"
@@ -735,6 +736,34 @@ describe("TP1: two phones on one home (#4048)", () => {
     expect(heldSent(b.current)).toBe(2)
     // A's own share still vouches on A.
     expect(deliveredThrough(a.current, "decisions")).toBe(1)
+  })
+
+  it("shows both phones the same decision on a pick each decided, the later one (TP1)", async () => {
+    const send = oneHome()
+    const read = { ...opened, home: { ...opened.home, recordRead: true } }
+    const a = keeping(read)
+    const b = keeping(read)
+    a.current = step(a.current, {
+      type: "record",
+      event: { type: "taken", ...ref() },
+      stamp: { id: "a-taken", at: "2026-10-19T10:00:00.000Z" },
+    })
+    b.current = step(b.current, {
+      type: "record",
+      event: {
+        type: "passed",
+        ...ref(),
+        reasons: ["pay"],
+        note: "",
+        voice: [],
+      },
+      stamp: { id: "b-passed", at: "2026-10-19T11:00:00.000Z" },
+    })
+    await exchangeJobs(a, send)
+    await exchangeJobs(b, send)
+    await exchangeJobs(a, send)
+    expect(decisionOf(a.current, D.day, SW.id)).toBe("passed")
+    expect(decisionOf(b.current, D.day, SW.id)).toBe("passed")
   })
 
   it("brings a reset phone both phones' events, home's copy before its own", async () => {
