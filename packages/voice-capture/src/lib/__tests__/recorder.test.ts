@@ -123,6 +123,23 @@ describe("micRecorder", () => {
     await finished
   })
 
+  it("stops every track the moment a take is discarded (VC5)", async () => {
+    const stops = [vi.fn(), vi.fn()]
+    startable(undefined)
+    vi.stubGlobal("navigator", {
+      mediaDevices: {
+        getUserMedia: () =>
+          Promise.resolve({
+            getTracks: (): Array<{ stop: () => void }> =>
+              stops.map((stop) => ({ stop })),
+          }),
+      },
+    })
+    const recording = await micRecorder({ bitsPerSecond: 32_000 })()
+    recording.discard()
+    for (const stop of stops) expect(stop).toHaveBeenCalledTimes(1)
+  })
+
   it("lets go of the microphone when the recorder will not start", async () => {
     const { stream, stop } = fakeStream()
     vi.stubGlobal("isSecureContext", true)

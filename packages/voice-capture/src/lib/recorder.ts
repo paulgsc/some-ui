@@ -177,10 +177,13 @@ function refused(reason: RecordingFailure, cause?: unknown): RecordingError {
  * **VC5: a take asks for no echo cancellation, and lets go at once.**
  *
  * - _Claim:_ every take asks `getUserMedia` for audio with
- *   `echoCancellation: false`, and stops every track of its stream within
- *   the call that finishes or discards it.
+ *   `echoCancellation: false`, `noiseSuppression: true` and
+ *   `autoGainControl: true` (Chromium defaults the last two to the first's
+ *   value), and stops every track of its stream within the call that
+ *   finishes or discards it.
  * - _Family:_ every screen that records, all of which open the microphone
- *   here (MIC7, `no-local-microphone`); a take finished or discarded.
+ *   here (MIC7, `no-local-microphone`); each constraint and the default
+ *   Chromium gives it; a take finished or discarded.
  * - _Proof:_ `__tests__/recorder.test.ts` ("VC5"); MIC7's lint rule holds
  *   that no screen asks `getUserMedia` itself.
  * - _Tolerance:_ what the browser and Android do with the request is
