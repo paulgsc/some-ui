@@ -22,7 +22,10 @@ const STANDING = { asking: null, why: null } as const
  * it stands for, and an ask under way, or why it came to nothing. The ask
  * waits on Android (up to a minute, with its permission prompt), so it says
  * so with a way out (WT1): "Not now" turns the switch back off, which lets
- * the ask go (`wantNotice`).
+ * the ask go (`wantNotice`). An ask under one switch can follow another's:
+ * turned off while a kind still on waits on a token, the runtime asks again
+ * in that kind's name, and its "Not now" then turns off the choice made
+ * earlier under it.
  */
 const JobsNotice = ({ kind }: { kind: NoticeKind }): JSX.Element => {
   const { state, notice } = useJobs()

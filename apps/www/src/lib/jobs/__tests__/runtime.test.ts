@@ -695,6 +695,37 @@ describe("the arrival notice", () => {
     expect(runtime.getSnapshot().state.home.notice).toEqual(NO_NOTICE)
   })
 
+  it("lets an ask go when its switch is turned off, even on a record that can't be kept (WT1)", async () => {
+    const blocked: KeyedStorage = {
+      getItem: () => {
+        throw new Error("blocked")
+      },
+      setItem: () => undefined,
+      removeItem: () => undefined,
+    }
+    const answers: Array<(asked: NoticeAsked) => void> = []
+    const runtime = createJobsRuntime(
+      ports({
+        storage: blocked,
+        notice: {
+          register: () =>
+            new Promise<NoticeAsked>((resolve) => {
+              answers.push(resolve)
+            }),
+        },
+      })
+    )
+    runtime.wantNotice("reply", true)
+    expect(runtime.getSnapshot().notice.asking).toBe("reply")
+    runtime.wantNotice("reply", false)
+    expect(runtime.getSnapshot().notice.asking).toBeNull()
+    // Its late answer is neither kept nor said.
+    answers[0]?.({ kind: "failed" })
+    await settle()
+    expect(runtime.getSnapshot().notice.asking).toBeNull()
+    expect(runtime.getSnapshot().notice.why).toBeNull()
+  })
+
   it("asks again on start while it is on, for a token that changed", async () => {
     const p = ports()
     const first = asking({ kind: "token", token: "t1" })
