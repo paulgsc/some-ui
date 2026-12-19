@@ -4,7 +4,9 @@
   "by": "claude",
   "paths": [
     "some-ui:packages/ui/topik/src/components/topik/handheld/material-list/index.tsx",
-    "some-ui:packages/ui/topik/src/lib/topik/read-aloud/set-words/index.ts"
+    "some-ui:packages/ui/topik/src/lib/topik/read-aloud/set-words/index.ts",
+    "some-ui:packages/ui/topik/src/lib/topik/read-aloud/added-sets/index.ts",
+    "some-ui:packages/ui/topik/src/components/topik/handheld/handheld-lesson/index.tsx"
   ],
   "chose": "How KH5 lands under the owner's C2506. Claude's reading of it: KH5 shrinks to a mark on each card whose sets are on this phone (\"On this phone\"), a readout of how near the 50 the phone is (\"n of 50 word sets on this phone\", counting just what the 50 counts, through the one function the cap uses (countedUnderCap): every set on the phone but an older build's archived ones home holds, which leave at the next add), and the screen saying so when it is away from home; no set curated by hand beside the cache, and no switch in Settings; keeping one set from leaving stays #3999's question. Away from home is said over the list in a Notice, \"Away from home. The word sets listed here are the ones this phone holds.\", and the list itself does not change: \"Kept on home\" stays where it is, since home going quiet is not content the person asked for (HS1, docs/ui-fit/README.md 2i), and each set on it opens from what this phone last read from home under its pairing, held in memory. After the app starts again away from home there is nothing held, so that section is not there.",
   "options": [

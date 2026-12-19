@@ -899,7 +899,7 @@ export const HandheldLesson = ({
           canRead ? (): void => setReading({ set: null }) : undefined
         }
         addedSets={inUse.length}
-        // What the cap counts, so the readout never says more than 50 of 50.
+        // Just what the cap counts (`countedUnderCap`), so the two agree.
         onPhoneSets={countedUnderCap(added, readAloud.heldByHome()).rest.length}
         readySets={setCardsOf(readyOnList, resolved.sets)}
         {...(homeSets
