@@ -23,6 +23,15 @@ def file_of(kind, name):
 out = []
 # A still's window: the cutaway's own fifth item, else essay.json media.window, else compose.py's default.
 for phrase, kind, name, dur, *win in E.get("cutaways", []):  # [phrase it starts on, still | clip, name, seconds, window?]
+    if phrase.startswith("@turn:"):  # "@turn:0+12": a turn's start plus seconds (the opener's visuals, say)
+        n_, off = phrase[6:].split("+")
+        tt = next(t for t in C["turns"] if str(t["n"]) == n_)
+        c = {"at": round(tt["pieces"][0]["t0"] + float(off), 2), "dur": dur, "kind": kind, "name": name,
+             "file": file_of(kind, name), "turn": tt["n"], "phrase": phrase}
+        if win or M.get("window"):
+            c["win"] = win[0] if win else M["window"]
+        out.append(c)
+        continue
     if phrase.startswith("@"):  # "@t003": on a synthetic line, from its start, for its length (dur None)
         tt = next(t for t in C["turns"] if t.get("file", "").endswith(f"/{phrase[1:]}.wav"))
         p = tt["pieces"][0]
