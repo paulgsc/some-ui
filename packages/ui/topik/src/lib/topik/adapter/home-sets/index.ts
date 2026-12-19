@@ -1,0 +1,76 @@
+/**
+ * The word sets home's Korean record holds (paulgsc/server
+ * `GET /korean/set`, KO-HOME KH4, #2104), read on the LAN while Korean is
+ * open. The drain sent each as the phone keeps it (`homeSet`); a set leaves
+ * the phone to make room only once home holds it (C2416), so home's list is
+ * every set and the phone's is the newest 50 (C2415). The handheld lists
+ * the ones no longer on this phone under "Kept on home", and opening one
+ * brings it back as a set picked from storage comes in, making room the same
+ * way.
+ *
+ * Nothing here is kept: away from home, what the host last read under its
+ * pairing (or nothing) is listed, and the phone's own sets are its offline
+ * set.
+ */
+
+import type { AddedSet } from "@topik/lib/topik/read-aloud/added-sets"
+import {
+  deckFileOf,
+  readAddedSets,
+} from "@topik/lib/topik/read-aloud/added-sets"
+import { z } from "zod"
+
+/** The host's way to home's Korean record; absent, nothing is listed. */
+export type HomeSetsPort = {
+  /** Which pairing the answer is for: the query is keyed on it. */
+  key: string
+  /** Home's answer to `GET /korean/set`, as it came: parsed here. */
+  list: () => Promise<unknown>
+}
+
+/** Home's sets, parsed: what the handheld's query reads. */
+export type HomeSetsFeed = {
+  key: string
+  list: () => Promise<ReadonlyArray<AddedSet>>
+}
+
+const AnswerSchema = z.object({
+  entries: z.array(z.object({ body: z.unknown() })),
+})
+
+/**
+ * Home's sets, each as the phone wrote it. A body this build can't read is
+ * left out, not shown broken; an answer that is not one is no sets.
+ */
+export function parseHomeSets(answer: unknown): Array<AddedSet> {
+  const parsed = AnswerSchema.safeParse(answer)
+  if (!parsed.success) return []
+  return (
+    readAddedSets(parsed.data.entries.map((entry) => entry.body))?.value ?? []
+  )
+}
+
+export function createHomeSetsFeed(port: HomeSetsPort): HomeSetsFeed {
+  return {
+    key: port.key,
+    list: async () => parseHomeSets(await port.list()),
+  }
+}
+
+/**
+ * Home's sets that are not on this phone, most recently added first: one
+ * the phone holds, by its deck, is the phone's to show.
+ */
+export function onHomeOnly(
+  home: ReadonlyArray<AddedSet>,
+  added: ReadonlyArray<AddedSet>
+): Array<AddedSet> {
+  const here = new Set(added.map((set) => set.deck.id))
+  return home
+    .filter((set) => !here.has(set.deck.id))
+    .sort((a, b) => b.addedAt.localeCompare(a.addedAt))
+}
+
+/** A set's deck as the text a set picked from storage comes in. */
+export const homeSetText = (set: AddedSet): string =>
+  JSON.stringify(deckFileOf(set.deck))

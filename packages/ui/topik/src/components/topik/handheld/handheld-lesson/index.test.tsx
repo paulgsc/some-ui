@@ -17,6 +17,7 @@ import {
 import { EXERCISE_FRAMING } from "@topik/components/topik/handheld/drama-lesson/exercise-framing"
 import type { ITopikMetadataRepository } from "@topik/lib/topik"
 import { SessionConfigProvider } from "@topik/lib/topik/adapter/context/session-config-context"
+import type { HomeSetsFeed } from "@topik/lib/topik/adapter/home-sets"
 import type { LastDramaStore } from "@topik/lib/topik/adapter/last-drama-store"
 import { createLastDramaStore } from "@topik/lib/topik/adapter/last-drama-store"
 import type { SceneAsk } from "@topik/lib/topik/adapter/next-scene-ask"
@@ -84,6 +85,7 @@ type RenderOptions = {
   sceneFileHint?: string
   wordSetHint?: string
   routineFeed?: RoutineFeed
+  homeSets?: HomeSetsFeed
   routineOpened?: OpenedStore
   portionOrder?: PortionOrderStore
   initialOpen?: LessonOpening
@@ -104,6 +106,7 @@ function renderLesson({
   sceneFileHint,
   wordSetHint,
   routineFeed,
+  homeSets,
   routineOpened = createOpenedStore(memoryStorage()),
   portionOrder = createPortionOrderStore(memoryStorage()),
   initialOpen,
@@ -123,6 +126,7 @@ function renderLesson({
           ...(sceneFileHint ? { sceneFileHint } : {}),
           ...(wordSetHint ? { wordSetHint } : {}),
           ...(feed ? { routineFeed: feed } : {}),
+          ...(homeSets ? { homeSets } : {}),
         }}
       >
         <HandheldLesson
@@ -540,6 +544,46 @@ describe("HandheldLesson", () => {
     expect(store.sets().map((set) => set.addedAt)).toEqual(addedAt)
     expect(
       store.sets().find((set) => set.deck.id === "plans-2")?.openedAt
+    ).not.toBeNull()
+  })
+
+  it("lists the sets home keeps that left this phone, and brings one back as it opens (KH4)", async () => {
+    const store = createReadAloudStore(memoryStorage())
+    const here = {
+      deck: STARTER_SET,
+      addedAt: "2026-10-01T00:00:00.000Z",
+      openedAt: "2026-10-01T00:00:00.000Z",
+      archivedAt: null,
+    }
+    const gone = {
+      deck: LEVEL_ONE_SET,
+      addedAt: "2026-09-01T00:00:00.000Z",
+      openedAt: "2026-09-02T00:00:00.000Z",
+      archivedAt: null,
+    }
+    store.saveSets([here])
+    renderLesson({
+      speaker: voice(() => Promise.resolve({ kind: "heard" })),
+      readAloudStore: store,
+      homeSets: { key: "pairing-1", list: () => Promise.resolve([here, gone]) },
+    })
+    const kept = await screen.findByRole("region", { name: "Kept on home" })
+    const [card, ...more] = within(kept).getAllByRole("button")
+    expect(more).toHaveLength(0)
+    expect(card?.textContent).toContain(LEVEL_ONE_SET.title)
+
+    if (card) fireEvent.click(card)
+    expect(
+      document.querySelector('[data-slot="read-aloud-level"]')
+    ).not.toBeNull()
+    expect(
+      store
+        .sets()
+        .map((set) => set.deck.id)
+        .sort()
+    ).toEqual([STARTER_SET.id, LEVEL_ONE_SET.id].sort())
+    expect(
+      store.sets().find((set) => set.deck.id === LEVEL_ONE_SET.id)?.openedAt
     ).not.toBeNull()
   })
 

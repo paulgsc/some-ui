@@ -1,8 +1,11 @@
 /**
- * The runtime behind `./routine-model`: Korean's look at what the
- * reflections routine left on the paired home (`GET /routine/files`,
- * paulgsc/server `handlers/routine.rs`), through the link's `keep`, on a
- * paired phone (LA8, LA15, docs/learner-data-authority.md).
+ * The runtime behind `./routine-model`: Korean's look at a list home holds
+ * for it, through the link's `keep`, on a paired phone (LA8, LA15,
+ * docs/learner-data-authority.md). One runtime per list (`HomeList`): what
+ * the reflections routine left (`GET /routine/files`, paulgsc/server
+ * `handlers/routine.rs`), and the word sets home's Korean record keeps
+ * (`GET /korean/set`, `handlers/korean.rs`; KO-HOME KH4, #2104), which no
+ * one tells home of opening, so `tellOpened` is the routine's alone.
  *
  * - **Only paired, only under the pairing this phone holds, only in
  *   front.** `list` sends nothing unless the phone is paired and the app is
@@ -11,10 +14,13 @@
  * - **One read at a time:** a call while one is on its way, under the same
  *   pairing, shares it. A look the link turns away (it is busy with another
  *   send) is said nowhere and answers what was held.
- * - **Never rejects, never retries.** The app's query retries a rejection,
- *   and LA8 allows no retry, so every way a read ends resolves: a refusal,
- *   home's silence or a fault on this phone is said in `last`, and the
- *   answer is the last one read under the same pairing.
+ * - **Never rejects, never asks home again.** The app's query retries a
+ *   rejection, and LA8 allows no retry, so every way a read ends resolves:
+ *   a refusal, home's silence or a fault on this phone is said in `last`,
+ *   and the answer is the last one read under the same pairing. Only a look
+ *   this phone's own link turned away for another send asks again, up to
+ *   its list's `askAgain` times a second apart (the Korean sets, opened
+ *   beside the routine's look; the routine's files: none).
  * - **Nothing outlives its pairing.** An answer that lands once the pairing
  *   is gone is dropped; an unpairing or a new pairing clears what was held.
  *   Home's files are held in memory only.
@@ -38,8 +44,37 @@ import type { ReadEvent, ReadState, Under } from "./routine-model"
 import { heldFor, INITIAL_READ, mayRead, stepRead } from "./routine-model"
 import { blockedOf, unanswered } from "./settle"
 
-/** What `list` answers when nothing was read under the pairing held now. */
-const NO_FILES = { files: [] } as const
+/** A list home holds, as a look reads it. */
+export type HomeList = {
+  readonly path: string
+  /** What `list` answers when nothing was read under the pairing held now. */
+  readonly none: unknown
+  /** The port a fault on this phone is reported under. */
+  readonly port: string
+  /**
+   * How many times a look the link turns away for another send asks again,
+   * a second apart, while the pairing holds: none is the next look's to ask.
+   */
+  readonly askAgain: number
+}
+
+/** What the reflections routine left. */
+const ROUTINE_FILES: HomeList = {
+  path: "/routine/files",
+  none: { files: [] },
+  port: "home server (routine)",
+  askAgain: 0,
+}
+
+/** The word sets home's Korean record keeps (KH4). */
+export const KOREAN_SETS: HomeList = {
+  path: "/korean/set",
+  none: { entries: [] },
+  port: "home server (Korean)",
+  // Asked as the lesson opens, as the routine's files are, so the link is
+  // often busy with that look or a record draining (`./while-busy`'s rule).
+  askAgain: 10,
+}
 
 export type RoutinePorts = {
   keep: HomeLink["keep"]
@@ -50,7 +85,11 @@ export type RoutinePorts = {
   now: () => number
   /** Calls `listener` when the link changes (an unpairing, a new pairing). */
   onLink: (listener: () => void) => () => void
+  /** Resolves after `ms`: between a look turned away and its next ask. */
+  wait?: (ms: number) => Promise<void>
 }
+
+const ASK_AGAIN_MS = 1_000
 
 export type RoutineReads = {
   getSnapshot: () => ReadState
@@ -75,12 +114,12 @@ function answerOf(answer: HomeAnswer): { files: unknown } | { ended: Ended } {
   return files === undefined ? { ended: "failed" } : { files }
 }
 
-function reportFault(error: unknown): void {
+function reportFault(port: string, error: unknown): void {
   // A fault on this phone, not home's silence: it goes to the native log
   // (once: a foreign call's own port has already reported it).
   if (error instanceof ForeignCallError) return
   reportFailure({
-    port: "home server (routine)",
+    port,
     error: {
       ...toIntentError(error),
       summary: "Something on this phone went wrong.",
@@ -88,7 +127,10 @@ function reportFault(error: unknown): void {
   })
 }
 
-export function createRoutineReads(ports: RoutinePorts): RoutineReads {
+export function createRoutineReads(
+  ports: RoutinePorts,
+  list: HomeList = ROUTINE_FILES
+): RoutineReads {
   let state: ReadState = INITIAL_READ
   const listeners = new Set<() => void>()
   const dispatch = (event: ReadEvent): void => {
@@ -108,7 +150,7 @@ export function createRoutineReads(ports: RoutinePorts): RoutineReads {
   }
   ports.onLink(settle)
 
-  const heldNow = (): unknown => heldFor(state, ports.pairing()) ?? NO_FILES
+  const heldNow = (): unknown => heldFor(state, ports.pairing()) ?? list.none
 
   // A read that ended without files, said for the pairing it was made
   // under; dropped once that is not the one this phone holds.
@@ -122,17 +164,29 @@ export function createRoutineReads(ports: RoutinePorts): RoutineReads {
     return heldNow()
   }
 
-  const readUnder = async (under: Under): Promise<unknown> => {
+  const readUnder = async (
+    under: Under,
+    asksLeft = list.askAgain
+  ): Promise<unknown> => {
     let outcome: Awaited<ReturnType<typeof ports.keep<HomeAnswer>>>
     try {
-      outcome = await ports.keep((send) => send("GET", "/routine/files"))
+      outcome = await ports.keep((send) => send("GET", list.path))
     } catch (error) {
       // Home not reached, for no reason on this phone (AW1, NA1).
       if (unanswered(error) || blockedOf(error) !== null) {
         return end(under, "unreachable")
       }
-      reportFault(error)
+      reportFault(list.port, error)
       return end(under, "failed")
+    }
+    if (
+      outcome.kind === "refused" &&
+      asksLeft > 0 &&
+      ports.wait !== undefined &&
+      under === ports.pairing()
+    ) {
+      await ports.wait(ASK_AGAIN_MS)
+      if (under === ports.pairing()) return readUnder(under, asksLeft - 1)
     }
     if (outcome.kind === "refused") {
       // Turned away: this phone's link was doing something else (a record
@@ -199,7 +253,7 @@ export function createRoutineReads(ports: RoutinePorts): RoutineReads {
       }
     } catch (error) {
       // Home's silence is said nowhere: the next open tells it again.
-      if (!unanswered(error)) reportFault(error)
+      if (!unanswered(error)) reportFault(list.port, error)
     } finally {
       telling = false
       // Turned away: told when the next look settles, not straight back.
@@ -218,7 +272,7 @@ export function createRoutineReads(ports: RoutinePorts): RoutineReads {
     list(): Promise<unknown> {
       settle()
       const under = ports.pairing()
-      if (under === null) return Promise.resolve(NO_FILES)
+      if (under === null) return Promise.resolve(list.none)
       if (inFlight !== null && inFlight.under === under) {
         return inFlight.reading
       }
@@ -249,20 +303,30 @@ export function createRoutineReads(ports: RoutinePorts): RoutineReads {
   }
 }
 
-let reads: RoutineReads | null = null
+const reads = new Map<HomeList, RoutineReads>()
 
-/** One runtime per page load, over the link; reads only this phone's pairing. */
-export function routineReads(): RoutineReads {
-  reads ??= createRoutineReads({
-    // Asked as the lesson opens, not by a tap: held away from home (AW1).
-    keep: (run) => homeLink().keep(run, { onItsOwn: true }),
-    pairing: () => {
-      const { link } = homeLink().getSnapshot()
-      return link.kind === "paired" ? link.id : null
+/**
+ * One runtime per list per page load, over the link; reads only this
+ * phone's pairing.
+ */
+export function routineReads(list: HomeList = ROUTINE_FILES): RoutineReads {
+  const held = reads.get(list)
+  if (held !== undefined) return held
+  const made = createRoutineReads(
+    {
+      // Asked as the lesson opens, not by a tap: held away from home (AW1).
+      keep: (run) => homeLink().keep(run, { onItsOwn: true }),
+      pairing: () => {
+        const { link } = homeLink().getSnapshot()
+        return link.kind === "paired" ? link.id : null
+      },
+      visible: () => document.visibilityState === "visible",
+      now: Date.now,
+      onLink: (listener) => homeLink().subscribe(listener),
+      wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     },
-    visible: () => document.visibilityState === "visible",
-    now: Date.now,
-    onLink: (listener) => homeLink().subscribe(listener),
-  })
-  return reads
+    list
+  )
+  reads.set(list, made)
+  return made
 }

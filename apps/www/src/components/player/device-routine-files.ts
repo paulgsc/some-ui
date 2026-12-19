@@ -1,14 +1,14 @@
 /**
- * Korean's way to what the reflections routine left on the paired home, in
- * the Android app (LA15, docs/learner-data-authority.md): a port only while
+ * Korean's way to what the reflections routine left on the paired home, and
+ * to the word sets home's Korean record keeps (KH4), in the Android app (LA15, docs/learner-data-authority.md): a port only while
  * the phone is paired, keyed by the pairing, so a new pairing starts with
  * nothing listed. Phone-only (`build.paths.ts`); `session-viewport.tsx`
- * reaches it only in the device build.
+ * reaches them only in the device build.
  */
 import { useMemo } from "react"
 
 import { useHomeLink } from "@/lib/home-link"
-import { routineReads } from "@/lib/home-link/routine"
+import { KOREAN_SETS, routineReads } from "@/lib/home-link/routine"
 
 /** As `@some-ui/topik`'s `RoutineFilesPort`, which this is handed as. */
 type RoutineFilesPort = {
@@ -33,6 +33,28 @@ export function useHomeRoutineFiles(): RoutineFilesPort | undefined {
             opened: (keys: ReadonlyArray<string>): void =>
               reads.tellOpened(keys),
           },
+    [key, reads]
+  )
+}
+
+/** As `@some-ui/topik`'s `HomeSetsPort`, which this is handed as. */
+type HomeSetsPort = {
+  /** Which pairing the answer is for. */
+  key: string
+  list: () => Promise<unknown>
+}
+
+/**
+ * The word sets the paired home's Korean record keeps (KH4), as Korean
+ * lists those that left this phone: a port only while the phone is paired,
+ * keyed by the pairing, as the routine's is.
+ */
+export function useHomeWordSets(): HomeSetsPort | undefined {
+  const { link } = useHomeLink()
+  const reads = routineReads(KOREAN_SETS)
+  const key = link.kind === "paired" ? link.id : null
+  return useMemo(
+    () => (key === null ? undefined : { key, list: () => reads.list() }),
     [key, reads]
   )
 }

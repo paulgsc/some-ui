@@ -352,10 +352,14 @@ const LEFTS_SENDS = [['"GET"', "leftsPath(ask)"]]
 const NOTES_READ = "lib/home-link/episode-notes-read.ts"
 const NOTES_SENDS = [['"GET"', "`/feeds/${feed}/notes`"]]
 
-/** The routine's read, and the two requests it may send. */
+/**
+ * The routine's read, and the two requests it may send: the GET of one of
+ * the lists it reads (the routine's files, KH4's word sets home keeps).
+ */
 const ROUTINE_READ = "lib/home-link/routine.ts"
+const ROUTINE_LISTS = ['path: "/routine/files"', 'path: "/korean/set"']
 const ROUTINE_SENDS = [
-  ['"GET"', '"/routine/files"'],
+  ['"GET"', "list.path"],
   ['"PUT"', '"/routine/opened"', "JSON.stringify({ opened: keys })"],
 ]
 
@@ -1344,8 +1348,9 @@ describe("LA8: the phone reaches home through one module", () => {
     ])
   })
 
-  it("sends nothing from the routine's read but one GET /routine/files and one PUT /routine/opened", () => {
+  it("sends nothing from the routine's read but one GET of /routine/files or /korean/set and one PUT /routine/opened", () => {
     expect(sendCalls(ROUTINE_READ, read(ROUTINE_READ))).toEqual(ROUTINE_SENDS)
+    expect(read(ROUTINE_READ).match(/path: "[^"]*"/g)).toEqual(ROUTINE_LISTS)
   })
 
   it("sends nothing from the read of which takes Drive has but its GETs of /voice-notes/on-drive, one per 100 waiting takes, and only the voice lane's run reads it (HF11)", () => {
@@ -1519,7 +1524,10 @@ describe("the checks themselves", () => {
         "x.ts",
         'void send("GET", "/routine/files"); void link.send("PUT", path, body); void sender("GET", "/x")'
       )
-    ).toEqual([ROUTINE_SENDS[0], ['"PUT"', "path", "body"]])
+    ).toEqual([
+      ['"GET"', '"/routine/files"'],
+      ['"PUT"', "path", "body"],
+    ])
   })
 
   it("flags an oxlint-disable of the rule and nothing else", () => {

@@ -4,7 +4,8 @@
  * `GET /routine/files` per look, shared by every look while one is on its
  * way, never on a timer, never retried, and never rejected; nothing read
  * outlives its pairing; and which lessons were opened is told home, one
- * telling at a time.
+ * telling at a time. The same runtime reads the word sets home's Korean
+ * record keeps (KH4), asking again while this phone's link is busy.
  */
 import { noAnswer } from "@/test-support/no-answer"
 import type { HomeAnswer, HomeCall } from "@some-ui/core-utils"
@@ -13,8 +14,12 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { SyncStoppedError } from "@/lib/device-backend/home-sync"
 import type { HomeLink } from "@/lib/home-link/contract"
-import type { RoutinePorts, RoutineReads } from "@/lib/home-link/routine"
-import { createRoutineReads } from "@/lib/home-link/routine"
+import type {
+  HomeList,
+  RoutinePorts,
+  RoutineReads,
+} from "@/lib/home-link/routine"
+import { createRoutineReads, KOREAN_SETS } from "@/lib/home-link/routine"
 
 const FILES = { files: [{ folder: "drama", name: "d.json", file: {} }] }
 const NO_FILES = { files: [] }
@@ -67,8 +72,14 @@ function keepOf(home: Home): HomeLink["keep"] {
   }
 }
 
-function readsOf(home: Home, now = (): number => 10): RoutineReads {
+function readsOf(
+  home: Home,
+  now = (): number => 10,
+  list?: HomeList,
+  wait?: (ms: number) => Promise<void>
+): RoutineReads {
   const ports: RoutinePorts = {
+    ...(wait ? { wait } : {}),
     keep: keepOf(home),
     pairing: () => home.pairing,
     visible: () => home.visible,
@@ -78,7 +89,7 @@ function readsOf(home: Home, now = (): number => 10): RoutineReads {
       return () => home.linkListeners.delete(listener)
     },
   }
-  return createRoutineReads(ports)
+  return createRoutineReads(ports, list)
 }
 
 /** Moves the link to `pairing` (null: unpaired), as `homeLink()` would say. */
@@ -339,5 +350,62 @@ describe("Korean's look at the routine's files", () => {
     await reads.list()
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(home.sent).toEqual(["GET /routine/files"])
+  })
+})
+
+describe("Korean's look at the word sets home keeps (KH4)", () => {
+  const SETS = { entries: [{ key: "s", revision: 1, body: {} }] }
+
+  it("reads GET /korean/set, and answers no entries unpaired", async () => {
+    const home = homeOf({ pairing: null, answer: () => ok(SETS) })
+    const reads = readsOf(home, undefined, KOREAN_SETS, () => Promise.resolve())
+    await expect(reads.list()).resolves.toEqual({ entries: [] })
+    relink(home, "pairing-1")
+    await expect(reads.list()).resolves.toEqual(SETS)
+    expect(home.sent).toEqual(["GET /korean/set"])
+  })
+
+  it("asks again, a second apart, while the link is busy with another send", async () => {
+    const home = homeOf({ busy: true, answer: () => ok(SETS) })
+    const waits: Array<number> = []
+    const reads = readsOf(home, undefined, KOREAN_SETS, (ms) => {
+      waits.push(ms)
+      if (waits.length === 2) home.busy = false
+      return Promise.resolve()
+    })
+    await expect(reads.list()).resolves.toEqual(SETS)
+    expect(waits).toEqual([1000, 1000])
+    expect(home.sent).toEqual(["GET /korean/set"])
+  })
+
+  it("stops asking once its tries are spent, or the pairing changed", async () => {
+    const home = homeOf({ busy: true, answer: () => ok(SETS) })
+    let waited = 0
+    const reads = readsOf(home, undefined, KOREAN_SETS, () => {
+      waited += 1
+      return Promise.resolve()
+    })
+    await expect(reads.list()).resolves.toEqual({ entries: [] })
+    expect(waited).toBe(KOREAN_SETS.askAgain)
+    expect(home.sent).toEqual([])
+
+    const moved = homeOf({ busy: true, answer: () => ok(SETS) })
+    const movedReads = readsOf(moved, undefined, KOREAN_SETS, () => {
+      relink(moved, "pairing-2")
+      return Promise.resolve()
+    })
+    await movedReads.list()
+    expect(moved.sent).toEqual([])
+  })
+
+  it("leaves the routine's files to the next look, as before", async () => {
+    const home = homeOf({ busy: true })
+    let waited = 0
+    const reads = readsOf(home, undefined, undefined, () => {
+      waited += 1
+      return Promise.resolve()
+    })
+    await expect(reads.list()).resolves.toEqual(NO_FILES)
+    expect(waited).toBe(0)
   })
 })

@@ -244,7 +244,7 @@ Which authority a build starts in depends on what it can reach (`Backend`):
 | Asks for the next scene (the phone's)                                                  | on the phone, never sent          | on a paired phone, each ask sent to home by the drain and kept there, which hands its prompt to the Jobs mailbox for the routine; the scene notes it names go as voice notes; the phone keeps each until home holds it, and the newest after (LA18)                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Voice notes (the phone's)                                                              | on the phone, never sent          | on a paired phone, each spoken reflection, Jobs voice note an event names, game bite, Studio take, Studio idea answer's take (a new idea's once it is sent, ST26), scene note, soundbite, grammar-lens take and LeetType take copied and sent to the paired home while the app is open, the copy kept until home holds it (LA13, LA15); one let go on the phone marked set aside on home once home holds it (MIC2); home's words for an idea answer's take read back while the idea screen shows it (LA8); one home marks deletable deleted for good only by My data's "Delete for good", the phone letting go of its copy on home's receipt, or on home refusing it as deleted for good (MD3, LA8) |
 | Soundbites' records, LeetType's answer notes and the grammar-lens record (the phone's) | on the phone, never sent          | on a paired phone, each sent to the paired home by the drain and counted as held only when home names or carries back its bytes; the phone keeps six soundbites, forty notes and a thousand lens entries, making room only with what home holds (LA15)                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| Read aloud's word sets, paces, sentence tally and practice documents (the phone's)     | on the phone, never sent          | on a paired phone, each sent to the paired home by the drain as an entry of its Korean record, counted as held only when home carries back its bytes; nothing let go but a word set, which leaves at its cap of 50 once home holds it as it is (C2415), the phone reading them from itself until it reads them from home (KH3, KH4; LA15)                                                                                                                                                                                                                                                                                                                                                           |
+| Read aloud's word sets, paces, sentence tally and practice documents (the phone's)     | on the phone, never sent          | on a paired phone, each sent to the paired home by the drain as an entry of its Korean record, counted as held only when home carries back its bytes; nothing let go but a word set, which leaves at its cap of 50 once home holds it as it is (C2415), the phone reading them from itself, and on a paired phone listing the sets home keeps that left it as "Kept on home", brought back when opened (KH3, KH4, C2505; LA15)                                                                                                                                                                                                                                                                      |
 | Shelf                                                                                  | never                             | the account's, on the person's own taps                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | aph (the phone's)                                                                      | on the phone, never sent          | on a paired phone, on the paired home from the first run, synced while aph is open; the phone keeps only what home has not confirmed (LA15)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | Jobs record (the phone's)                                                              | on the phone, never sent          | on a paired phone, a copy on the paired home, synced while the app is open; its decisions and scouts files, each naming its voice notes by id, filed with home, which hands them to the Jobs mailbox on Cloudflare; the phone keeps its whole log (LA15)                                                                                                                                                                                                                                                                                                                                                                                                                                            |
@@ -499,7 +499,8 @@ declared (checked by reading every call site and by the tests named).
   ST33) and Korean's look at the
   routine's files (`lib/home-link/routine`, one `GET /routine/files` per
   look and one `PUT /routine/opened` of names per open, started by the
-  lesson's own query and the open), and Studio's idea answers asking home
+  lesson's own query and the open) and at the word sets home's Korean
+  record keeps (the same runtime, one `GET /korean/set` per look, KH4), and Studio's idea answers asking home
   for a take's words (`lib/idea-hearing`, through `lib/home-link/heard`'s
   `keep`: one `GET /voice-notes/:id/heard` every 5 s while the idea screen
   shows a take home is hearing, never while the page is hidden, for at most
@@ -929,7 +930,8 @@ declared (checked by reading every call site and by the tests named).
   that module; `lib/call-videos/__tests__` holds that a video is fetched a
   part at a time only on Watch, a link home would refuse is never sent, and
   each answer reads as the screen shows it); the routine's read sends one
-  `GET /routine/files` and one `PUT /routine/opened` and nothing else, and
+  `GET /routine/files` or `GET /korean/set` and one `PUT /routine/opened`
+  and nothing else, and
   the read of a take's words one `GET /voice-notes/:id/heard` and nothing
   else; and `confirmHeld` is called only in `lib/home-link/sessions.ts`).
   That the read of a take's words asks only while the idea screen shows it
@@ -1359,7 +1361,9 @@ the phone on home's word are LA8's clear, the study list's "Let it
 go" and the phone-full offer's "Remove it" (what goes on its own once home holds it, as
 aph's changes and the written reflections past the offline set do, is each
 record's own invariant: LA16 for reflections, LA18 for asks). Korean's look at the routine's files
-(`routine.ts`) is read the same way, by the lesson's own query.
+(`routine.ts`) is read the same way, by the lesson's own query, and so is
+its look at the word sets home's Korean record keeps (`KOREAN_SETS`, KH4),
+listed as "Kept on home" when they left this phone.
 
 What each lane sends, and what the phone may let go of, is enforced by
 test: who reaches the link and its `keep` lane (`egress-choke-points`), the
@@ -1461,7 +1465,13 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   lesson's `useRoutineFiles` query (on the lesson mounting and the app
   coming back to the front, while Korean is open; never on an interval, a
   reconnect or a retry), and tells home which lessons it opened only from
-  that open (`tellOpened`).
+  that open (`tellOpened`). Its look at the word sets home keeps
+  (`routineReads(KOREAN_SETS).list()`, KH4) is held the same way, through
+  `useHomeWordSets`, handed to topik's `homeSets` alone and read only in the
+  handheld lesson's `useHomeSets` query; a look the link turns away for
+  another send asks again at most `askAgain` times, a second apart, while
+  the pairing holds (the routine's files: none), and home's own answer,
+  whatever it is, is never asked again.
 - _Falsified by:_ a hunk to `lib/home-link/kept-watch.ts` that reaches
   `askKept` from anything but `watchKept`'s record subscription, its link
   subscription, its `visibilitychange` and `online` listeners and its first
@@ -1647,17 +1657,23 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   with the key; a hunk to `lib/home-link/sent.ts` that lets
   `sessionsToSend` pass a session that is not completed, or `readSent`
   return one pairing's record for another; a hunk that calls
-  `routineReads()`'s `list` anywhere but the port in
-  `device-routine-files.ts`, or its `tellOpened` anywhere but that port's
-  `opened`; a hunk to `device-routine-files.ts` that returns a port while
-  the phone is not paired, or keys it on anything but the pairing; a hunk
-  to `session-viewport.tsx` that reaches `useHomeRoutineFiles` other than
-  through `useRoutineFromHome`'s `VITE_DEVICE_BACKEND` branch, or hands its
-  port anywhere but topik's `routineFiles`; a hunk to `routine.ts` that
+  `routineReads()`'s `list` anywhere but the ports in
+  `device-routine-files.ts`, or its `tellOpened` anywhere but the routine
+  port's `opened`; a hunk to `device-routine-files.ts` that returns a port
+  while the phone is not paired, or keys it on anything but the pairing; a
+  hunk to `session-viewport.tsx` that reaches `useHomeRoutineFiles` or
+  `useHomeWordSets` other than through `useRoutineFromHome`'s or
+  `useWordSetsFromHome`'s `VITE_DEVICE_BACKEND` branch, or hands their
+  ports anywhere but topik's `routineFiles` and `homeSets`; a hunk to
+  `routine.ts` that asks a list again on anything but the link's turning it
+  away while the pairing holds, more than its `askAgain` times or less than
+  a second apart, or gives the routine's files an `askAgain` above none; a
+  hunk to `routine.ts` that
   lets `list` start a read without `mayRead`'s checks or while one under
   the same pairing is on its way, lets it reject, retries a read, starts
   one from a timer or from the `onLink` listener (which only settles),
-  sends anything but one `GET /routine/files` and, from `tellOpened` alone,
+  sends anything but one `GET` of a list's `path` (`/routine/files`,
+  `/korean/set`) and, from `tellOpened` alone,
   one `PUT /routine/opened` of `{ opened }` names, lets `tellOpened` send
   unpaired, with the app in the background, or while one is on its way,
   retries one or lets it reject, keeps an answer whose pairing is not the
@@ -1667,9 +1683,10 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   but the feed's `key` (or, with none, whether there is a feed), or changes
   or removes its `enabled`, `staleTime`, `refetchOnMount`,
   `refetchOnWindowFocus`, `refetchOnReconnect` or `retry`, or adds a
-  `refetchInterval`; a hunk in topik that calls the feed's or the port's
+  `refetchInterval`, or does any of that to `adapter/server/home-sets-queries`;
+  a hunk in topik that calls the feed's or the port's
   `list` anywhere but that query's `queryFn`, or that calls
-  `useRoutineFiles` anywhere but `HandheldLesson`; or a hunk that deletes,
+  `useRoutineFiles` or `useHomeSets` anywhere but `HandheldLesson`; or a hunk that deletes,
   renames or moves any file, function or constant this claim names without
   carrying the claim to its new place.
 - _Scope:_ `apps/www/src/lib/home-link/kept-watch.ts`, `lanes.ts`,
@@ -1690,6 +1707,8 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   `packages/ui/aph/src/lib/sync.ts`, `packages/ui/aph/src/lib/store.ts`,
   `packages/ui/topik/src/lib/topik/adapter/server/routine-files-queries/index.ts`,
   `packages/ui/topik/src/lib/topik/adapter/routine-files/index.ts`,
+  `packages/ui/topik/src/lib/topik/adapter/server/home-sets-queries/index.ts`,
+  `packages/ui/topik/src/lib/topik/adapter/home-sets/index.ts`,
   `packages/ui/topik/src/components/topik/handheld/handheld-lesson/index.tsx`,
   `packages/ui/topik/src/components/topik/study-session/index.tsx`,
   `packages/ui/topik/src/lib/topik/adapter/lens-record-store/index.ts`,
