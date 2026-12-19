@@ -16,7 +16,9 @@ def screen(t0, t1):
                 chs = [ch["chapter"] for ch in D["chapters"] if C_demo0 + ch["t0"] < t1 and C_demo0 + ch["t0"] + ch["dur"] > t0]
                 out.append("the app's demo-day screen recording, chapter(s): " + ", ".join(chs))
             else:
-                out.append(f"{SHOWS[c['name']]} from {mm(c['at'])} for {c['dur']:.0f} s")
+                q = E.get("quotes", {}).get(c["name"])
+                what = SHOWS.get(c["name"]) or (f"a pull-quote card ({q[0]}): \"{q[1]}\"" if q else c["name"])
+                out.append(f"{what} from {mm(c['at'])} for {c['dur']:.0f} s")
     return "; ".join(out) or "the stage only: a small flame creature (it reacts to how the owner's voice sounds) between a round orange character (lip-syncs the owner) and the robot bird; a 'still listening %' score"
 C_demo0 = next((t["pieces"][0]["t0"] for t in C["turns"] if t["who"] == "demo"), None)
 L = ["# The essay's edit, as timed turns", "",
