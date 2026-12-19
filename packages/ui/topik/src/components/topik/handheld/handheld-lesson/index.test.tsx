@@ -651,6 +651,18 @@ describe("HandheldLesson", () => {
     expect(
       screen.getByRole("region", { name: "Ready for you" }).textContent
     ).toContain("On this phone")
+
+    // Each opens from what this phone holds of home's answer.
+    const [card] = within(
+      screen.getByRole("region", { name: "Kept on home" })
+    ).getAllByRole("button")
+    if (card) fireEvent.click(card)
+    expect(
+      document.querySelector('[data-slot="read-aloud-level"]')
+    ).not.toBeNull()
+    expect(store.sets().some((set) => set.deck.id === LEVEL_ONE_SET.id)).toBe(
+      true
+    )
   })
 
   it("lists a set that leaves while the lesson is open under its pairing alone (KH4)", async () => {

@@ -27,8 +27,8 @@ export type HomeSetsPort = {
   /** Home's answer to `GET /korean/set`, as it came: parsed here. */
   list: () => Promise<unknown>
   /**
-   * The phone found no answer from home and holds off (KH5): the list is
-   * the word sets on this phone, and says so. Absent, home is reachable.
+   * The phone found no answer from home and holds off (KH5): the list says
+   * so over itself, and stays as it is (C2507). Absent, home is reachable.
    */
   away?: boolean
 }
