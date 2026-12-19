@@ -2,6 +2,7 @@ import type { JSX } from "react"
 import { useState } from "react"
 import {
   Button,
+  CardLink,
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -70,30 +71,31 @@ export const SiteLauncher = (): JSX.Element | null => {
                         : undefined
                     }
                   >
-                    <Link
-                      to={d.to}
-                      onClick={() => setOpen(false)}
-                      className="hover:bg-accent hover:border-primary/40 focus-visible:ring-ring flex h-full flex-col gap-2 rounded-lg border p-3 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                    <CardLink
+                      asChild
+                      className="h-full flex-col items-stretch gap-2"
                     >
-                      {/* Read in DOM order: name, blurb, then the passkey
+                      <Link to={d.to} onClick={() => setOpen(false)}>
+                        {/* Read in DOM order: name, blurb, then the passkey
                           note; the icon row is drawn first. */}
-                      <span className="text-sm font-medium">{d.title}</span>
-                      <span className="text-muted-foreground text-xs leading-snug">
-                        {d.blurb}
-                      </span>
-                      <span className="order-first flex items-center justify-between">
-                        <span className="bg-primary/10 text-primary flex size-8 items-center justify-center rounded-md">
-                          <Icon className="size-4" aria-hidden />
+                        <span className="text-sm font-medium">{d.title}</span>
+                        <span className="text-muted-foreground text-xs leading-snug">
+                          {d.blurb}
                         </span>
-                        {locked && (
-                          <span className="text-muted-foreground inline-flex items-center gap-1 text-[11px]">
-                            <Lock className="size-3" aria-hidden />
-                            Passkey
-                            <span className="sr-only"> needed to open</span>
+                        <span className="order-first flex items-center justify-between">
+                          <span className="bg-primary/10 text-primary flex size-8 items-center justify-center rounded-md">
+                            <Icon className="size-4" aria-hidden />
                           </span>
-                        )}
-                      </span>
-                    </Link>
+                          {locked && (
+                            <span className="text-muted-foreground inline-flex items-center gap-1 text-[11px]">
+                              <Lock className="size-3" aria-hidden />
+                              Passkey
+                              <span className="sr-only"> needed to open</span>
+                            </span>
+                          )}
+                        </span>
+                      </Link>
+                    </CardLink>
                   </li>
                 )
               })}
