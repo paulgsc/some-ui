@@ -13,8 +13,7 @@
 // Runs on Node's built-in type stripping, with no install (see
 // scripts/check-test-layout.ts).
 import { execFileSync } from "node:child_process"
-import { existsSync, readFileSync } from "node:fs"
-import { join } from "node:path"
+import { readFileSync } from "node:fs"
 
 // Relative imports on purpose: Node's type stripping resolves no path aliases.
 // oxlint-disable-next-line no-restricted-imports
@@ -94,46 +93,57 @@ function recordedCalls(hash: string | null): Set<string> | null {
   return new Set(record.calls.map((call) => call.id))
 }
 
-/** Whether `path` (a file or directory) is in the tree at `hash`, or the worktree for null. */
-function existsAt(hash: string | null, path: string): boolean {
-  if (hash === null) return existsSync(join(root, path))
+/**
+ * The trees a commit's siblings are looked up in: the commit and its parent
+ * (a twin the fix deletes is named from the tree it left), or, for the
+ * message being written, the index and HEAD.
+ */
+function treesOf(hash: string | null): Array<string> {
+  return hash === null ? [":", "HEAD:"] : [`${hash}:`, `${hash}^:`]
+}
+
+function git(args: Array<string>): string | null {
   try {
-    execFileSync("git", ["cat-file", "-e", `${hash}:${path}`], {
+    return execFileSync("git", args, {
       cwd: root,
-      stdio: "ignore",
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
     })
-    return true
   } catch {
-    // Ignored: `cat-file -e` exits non-zero exactly when the path is absent.
-    return false
+    // Ignored: git exits non-zero exactly when the object is absent there.
+    return null
   }
 }
 
-/** The root package.json's scripts at `hash`, or the worktree's for null. */
-function scriptsAt(hash: string | null): Set<string> {
-  try {
-    const text =
-      hash === null
-        ? readFileSync(join(root, "package.json"), "utf8")
-        : execFileSync("git", ["show", `${hash}:package.json`], {
-            cwd: root,
-            encoding: "utf8",
-          })
-    const manifest: unknown = JSON.parse(text)
-    const scripts: unknown =
-      typeof manifest === "object" && manifest !== null
-        ? Reflect.get(manifest, "scripts")
-        : null
-    return new Set(
-      typeof scripts === "object" && scripts !== null
-        ? Object.keys(scripts)
-        : []
-    )
-  } catch {
-    // Ignored: an unreadable manifest names no scripts, so every check named
-    // is reported missing, which says what to look at.
-    return new Set()
+/** Whether `path` (a file or directory) is in any of the commit's trees. */
+function existsAt(hash: string | null, path: string): boolean {
+  return treesOf(hash).some(
+    (tree) => git(["cat-file", "-e", `${tree}${path}`]) !== null
+  )
+}
+
+/** The root package.json's scripts in the commit's trees; null if none parses. */
+function scriptsAt(hash: string | null): Set<string> | null {
+  const names = new Set<string>()
+  let read = false
+  for (const tree of treesOf(hash)) {
+    const text = git(["show", `${tree}package.json`])
+    if (text === null) continue
+    try {
+      const manifest: unknown = JSON.parse(text)
+      const scripts: unknown =
+        typeof manifest === "object" && manifest !== null
+          ? Reflect.get(manifest, "scripts")
+          : null
+      if (typeof scripts === "object" && scripts !== null)
+        for (const name of Object.keys(scripts)) names.add(name)
+      read = true
+    } catch {
+      // Ignored: a manifest that doesn't parse names no scripts; if none
+      // parses, the caller says so.
+    }
   }
+  return read ? names : null
 }
 
 let failed = 0
@@ -158,9 +168,17 @@ for (const commit of commits) {
   for (const sibling of siblings) {
     if (sibling.kind === "path" && !existsAt(commit.hash, sibling.path))
       lines.push(
-        `Siblings: ${sibling.path} is not in the repository at this commit. Name each sibling by its path from the repository root.`
+        `Siblings: ${sibling.path} is not in the repository at this commit or its parent. Name each sibling by its path from the repository root.`
       )
-    if (sibling.kind === "check" && !scripts.has(sibling.script))
+    if (sibling.kind === "check" && scripts === null)
+      lines.push(
+        `Siblings: pnpm ${sibling.script} can't be looked up: the root package.json doesn't parse at this commit.`
+      )
+    if (
+      sibling.kind === "check" &&
+      scripts !== null &&
+      !scripts.has(sibling.script)
+    )
       lines.push(
         `Siblings: pnpm ${sibling.script} is not a script in the root package.json at this commit.`
       )

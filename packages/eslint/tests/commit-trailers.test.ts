@@ -39,7 +39,7 @@ describe("checkCommitTrailers", () => {
             "Promise: SS2 apps/www/src/lib/session-stop | stop-resume ordering, host",
             "Promise: JB1 apps/www/src/components/jobs apps/www/src/lib/jobs | leave and return, time away",
             "Relates: SS1 shares stop-resume ordering",
-            "Siblings: apps/www/src/lib/session-resume, pnpm check:waits",
+            "Siblings: apps/www/src/lib/session-resume, pnpm check:stays-put",
             "Relates: LA8 breaks",
             "Relates: JB1 widens",
             coAuthor,
@@ -170,12 +170,23 @@ describe("checkCommitTrailers", () => {
         )
       )
     ).toEqual([])
+    for (const value of [
+      "/",
+      ".",
+      "./",
+      "../some-ui/package.json",
+      "/etc/x",
+      "a//b",
+    ])
+      expect(checkCommitTrailers(defect(`Siblings: ${value}`))).toEqual([
+        { kind: "badSiblings", value },
+      ])
     expect(checkCommitTrailers(defect("Siblings: the car"))).toEqual([
       { kind: "badSiblings", value: "the car" },
     ])
-    expect(checkCommitTrailers(defect("Siblings: pnpm check:waits"))).toEqual(
-      []
-    )
+    expect(
+      checkCommitTrailers(defect("Siblings: pnpm check:stays-put"))
+    ).toEqual([])
     expect(
       checkCommitTrailers(defect("Siblings: none, the only caller of the port"))
     ).toEqual([])
@@ -205,11 +216,11 @@ describe("checkCommitTrailers", () => {
         `Change-Kind: defect\nPromise: SS2 a/b | timing\n${line}`
       )
     expect(
-      siblingsOf(m("Siblings: package.json, a/b/, pnpm check:waits"))
+      siblingsOf(m("Siblings: package.json, a/b/, pnpm check:stays-put"))
     ).toEqual([
       { kind: "path", path: "package.json" },
       { kind: "path", path: "a/b" },
-      { kind: "check", script: "check:waits" },
+      { kind: "check", script: "check:stays-put" },
     ])
     expect(siblingsOf(m("Siblings: none, one port"))).toEqual([])
     expect(siblingsOf(m("Siblings: the car"))).toEqual([])

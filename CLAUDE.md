@@ -781,9 +781,11 @@ the same way (#3961 fixed the car's Choose, and its twin on Settings › Permiss
 broken). So the defect commit that declares or amends a promise also carries
 `Siblings: <path>, …`, the other places that share the failing mechanism, each checked and
 fixed in the same PR or named in an issue it links; or `Siblings: pnpm check:<name>` when a
-counted check's allowlist already lists them (as `check:waits` does for gray controls); or
+counted check's allowlist already lists them (as `check:stays-put`'s does for status lines in a
+phone layout); or
 `Siblings: none, <why no other place shares it>`. `check:commit-trailers` holds that the line is
-there and well formed, and that each path and check it names exists at that commit. Whether it names every sibling needs a reading of the mechanism, so
+there and well formed, and that each path and check it names exists at that commit (or, for a
+twin the fix deletes, at its parent). Whether it names every sibling needs a reading of the mechanism, so
 review holds that (`REVIEW.md`, "Change kind: a defect PR proves its claim").
 
 Query the trailers line by line, with `--grep`: a squash of several commits puts earlier

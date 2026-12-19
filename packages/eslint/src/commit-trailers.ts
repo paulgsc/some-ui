@@ -17,7 +17,7 @@
 //
 // A `Siblings:` line is the family a defect checked (C2455, #3973): the other
 // places that share the failing mechanism, each a repo path, or the counted
-// check whose allowlist already lists them (`pnpm check:waits`), or `none,`
+// check whose allowlist already lists them (`pnpm check:stays-put`), or `none,`
 // and why. The defect commit that declares or amends a promise carries
 // exactly one. The script checks that each path and check it names exists at
 // that commit; whether it names every sibling is review's (REVIEW.md,
@@ -179,7 +179,7 @@ export function checkCommitTrailers(message: string): Array<TrailerFinding> {
     if (key === "Call" && !CALL_SHAPE.test(value)) {
       findings.push({ kind: "badCall", value })
     }
-    if (key === "Siblings" && !SIBLINGS_SHAPE.test(value)) {
+    if (key === "Siblings" && !isSiblingsLine(value)) {
       findings.push({ kind: "badSiblings", value })
     }
   }
@@ -217,6 +217,28 @@ export function callIdsOf(message: string): Array<string> {
     .flatMap(([, value]) => value.split(",").map((id) => id.trim()))
 }
 
+/**
+ * A Siblings value that reads as one: the shape, and every path from the
+ * repository root (no empty, `.` or `..` segment, no leading `/`), so a path
+ * cannot name the whole tree.
+ */
+function isSiblingsLine(value: string): boolean {
+  if (!SIBLINGS_SHAPE.test(value)) return false
+  if (value.startsWith("none,")) return true
+  return value
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter((entry) => !entry.startsWith("pnpm "))
+    .every((path) =>
+      path
+        .replace(/\/$/, "")
+        .split("/")
+        .every(
+          (segment) => segment !== "" && segment !== "." && segment !== ".."
+        )
+    )
+}
+
 export type Sibling =
   | { readonly kind: "path"; readonly path: string }
   | { readonly kind: "check"; readonly script: string }
@@ -230,7 +252,7 @@ export function siblingsOf(message: string): Array<Sibling> {
   const paragraphs = message.trim().split(/\n[ \t]*\n/)
   if (paragraphs.length < 2) return []
   const line = recordLines(paragraphs[paragraphs.length - 1] ?? "").find(
-    ([key, value]) => key === "Siblings" && SIBLINGS_SHAPE.test(value)
+    ([key, value]) => key === "Siblings" && isSiblingsLine(value)
   )
   if (line === undefined || line[1].startsWith("none,")) return []
   return line[1].split(",").map((raw): Sibling => {
@@ -272,7 +294,7 @@ export function describeTrailerFinding(finding: TrailerFinding): string {
       return "Relates: relates a failing state to an earlier promise, so it goes with `Change-Kind: defect`, not story."
     }
     case "badSiblings": {
-      return `\`Siblings: ${finding.value}\` does not read \`Siblings: <path>, …\` (each a repo path, or \`pnpm check:<name>\` whose allowlist lists them) or \`Siblings: none, <why no other place shares the mechanism>\`.`
+      return `\`Siblings: ${finding.value}\` does not read \`Siblings: <path>, …\` (each a path from the repository root, or \`pnpm check:<name>\` whose allowlist lists them) or \`Siblings: none, <why no other place shares the mechanism>\`.`
     }
     case "missingSiblings": {
       return "a defect that declares or amends a promise names the family it checked: add `Siblings: <path>, …` (the other places that share the failing mechanism, or the `pnpm check:<name>` that lists them) or `Siblings: none, <why>`."
