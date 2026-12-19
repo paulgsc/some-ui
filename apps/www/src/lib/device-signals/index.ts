@@ -38,7 +38,7 @@ export type AlarmSignal = {
 }
 
 /** Each answers from the phone's own state. */
-const READ_DEADLINE_MS = 10_000
+export const READ_DEADLINE_MS = 10_000
 
 function classify(error: unknown): ForeignVerdict {
   if (error instanceof ForeignDeadlineError)

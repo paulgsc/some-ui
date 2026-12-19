@@ -7,7 +7,16 @@ import { matchIntent } from "@some-ui/intent-kit"
 import { act, renderHook, waitFor } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 
+import { useReportShownFailure } from "@/lib/intent/report"
 import { useAsyncIntent } from "@/lib/intent/use-async-intent"
+
+vi.mock(import("@/lib/intent/report"), async (importOriginal) => {
+  const actual = await importOriginal()
+  return {
+    ...actual,
+    useReportShownFailure: vi.fn(actual.useReportShownFailure),
+  }
+})
 
 /** Reads the current state through the sealed accessor, the same way a
  * real consumer would - never `.state.status` directly. */
@@ -236,6 +245,141 @@ describe("useAsyncIntent", () => {
 
     await waitFor(() => {
       expect(summarize(result.current.state)).toBe('succeeded:"second"')
+    })
+  })
+
+  describe("letGo (C2456)", () => {
+    /** A call held open until the test settles it, and the signal it got. */
+    function held(): {
+      fn: (input: string, signal: AbortSignal) => Promise<string>
+      signals: Array<AbortSignal>
+      settle: Array<{
+        ok: (value: string) => void
+        fail: (error: unknown) => void
+      }>
+    } {
+      const signals: Array<AbortSignal> = []
+      const settle: Array<{
+        ok: (value: string) => void
+        fail: (error: unknown) => void
+      }> = []
+      return {
+        signals,
+        settle,
+        fn: (_input, signal) =>
+          new Promise<string>((ok, fail) => {
+            signals.push(signal)
+            settle.push({ ok, fail })
+          }),
+      }
+    }
+
+    it("aborts the call's signal and returns to idle at once", () => {
+      const call = held()
+      const { result } = renderHook(() =>
+        useAsyncIntent(call.fn, { presentation: "interactive" })
+      )
+      act(() => {
+        result.current.start("a")
+      })
+      expect(summarize(result.current.state)).toBe("working")
+      expect(call.signals[0]?.aborted).toBe(false)
+      act(() => {
+        result.current.letGo()
+      })
+      expect(summarize(result.current.state)).toBe("idle")
+      expect(call.signals[0]?.aborted).toBe(true)
+    })
+
+    it("drops a success that lands after letting go", async () => {
+      const call = held()
+      const { result } = renderHook(() =>
+        useAsyncIntent(call.fn, { presentation: "interactive" })
+      )
+      act(() => {
+        result.current.start("a")
+      })
+      act(() => {
+        result.current.letGo()
+      })
+      await act(async () => {
+        call.settle[0]?.ok("late")
+        await Promise.resolve()
+      })
+      expect(summarize(result.current.state)).toBe("idle")
+    })
+
+    it("never shows or reports a failure that lands after letting go", async () => {
+      vi.mocked(useReportShownFailure).mockClear()
+      const call = held()
+      const { result } = renderHook(() =>
+        useAsyncIntent(call.fn, { presentation: "interactive" })
+      )
+      act(() => {
+        result.current.start("a")
+      })
+      act(() => {
+        result.current.letGo()
+      })
+      await act(async () => {
+        call.settle[0]?.fail(new Error("late"))
+        await Promise.resolve()
+      })
+      expect(summarize(result.current.state)).toBe("idle")
+      expect(
+        vi
+          .mocked(useReportShownFailure)
+          .mock.calls.some(([failure]) => failure !== null)
+      ).toBe(false)
+    })
+
+    it("lets a new tap start at once, and the abandoned call's late result never lands over it", async () => {
+      const call = held()
+      const { result } = renderHook(() =>
+        useAsyncIntent(call.fn, { presentation: "interactive" })
+      )
+      act(() => {
+        result.current.start("a")
+      })
+      act(() => {
+        result.current.letGo()
+      })
+      act(() => {
+        result.current.start("b")
+      })
+      expect(call.settle).toHaveLength(2)
+      await act(async () => {
+        call.settle[0]?.fail(new Error("late"))
+        await Promise.resolve()
+      })
+      expect(summarize(result.current.state)).toBe("working")
+      await act(async () => {
+        call.settle[1]?.ok("b")
+        await Promise.resolve()
+      })
+      expect(summarize(result.current.state)).toBe('succeeded:"b"')
+    })
+
+    it("does nothing when nothing is under way", async () => {
+      const call = held()
+      const { result } = renderHook(() =>
+        useAsyncIntent(call.fn, { presentation: "interactive" })
+      )
+      act(() => {
+        result.current.letGo()
+      })
+      expect(summarize(result.current.state)).toBe("idle")
+      act(() => {
+        result.current.start("a")
+      })
+      await act(async () => {
+        call.settle[0]?.ok("a")
+        await Promise.resolve()
+      })
+      act(() => {
+        result.current.letGo()
+      })
+      expect(summarize(result.current.state)).toBe('succeeded:"a"')
     })
   })
 })

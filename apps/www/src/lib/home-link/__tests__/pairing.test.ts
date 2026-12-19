@@ -62,6 +62,7 @@ const EVENTS = {
   pairPressed: [{ type: "pairPressed", base: BASE }],
   paired: [{ type: "paired", base: BASE, id: "p2", at: 5, name: null }],
   pairFailed: [{ type: "pairFailed", failure: "bad-code" }],
+  pairLettingGo: [{ type: "pairLettingGo" }],
   unpairPressed: [{ type: "unpairPressed" }],
   unpaired: [
     { type: "unpaired", told: true },
