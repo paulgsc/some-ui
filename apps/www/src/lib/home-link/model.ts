@@ -56,6 +56,11 @@ export type PairFailure =
   | "not-set-up"
   | "not-home"
   | "not-kept"
+  /**
+   * The person let the pairing go (C2456), and this phone kept none of it:
+   * nothing reached home, or what home made was signed out unkept.
+   */
+  | "stopped"
   | "other"
 
 /**
@@ -106,7 +111,15 @@ type Link =
 
 type Activity =
   | { readonly kind: "idle" }
-  | { readonly kind: "pairing"; readonly base: string }
+  | {
+      readonly kind: "pairing"
+      readonly base: string
+      /**
+       * Let go while the phone was keeping the pairing (C2456): the keeping
+       * can't be stopped, so the link reads back what the phone holds.
+       */
+      readonly lettingGo?: true
+    }
   | { readonly kind: "unpairing" }
   /** Reading published content from home, with no credential. */
   | { readonly kind: "syncing"; readonly stopping: boolean }
@@ -194,6 +207,8 @@ export type HomeLinkEvent =
       readonly name: string | null
     }
   | { readonly type: "pairFailed"; readonly failure: PairFailure }
+  /** Let go while the phone keeps the pairing; `paired` or `pairFailed` ends it. */
+  | { readonly type: "pairLettingGo" }
   | { readonly type: "unpairPressed" }
   | { readonly type: "unpaired"; readonly told: boolean }
   | { readonly type: "unpairFailed" }
@@ -528,6 +543,10 @@ function advance(state: HomeLinkState, event: HomeLinkEvent): HomeLinkState {
         activity: idle,
         pairFailure: null,
       }
+    }
+    case "pairLettingGo": {
+      if (activity.kind !== "pairing") return state
+      return { ...state, activity: { ...activity, lettingGo: true } }
     }
     case "pairFailed": {
       if (activity.kind !== "pairing") return state

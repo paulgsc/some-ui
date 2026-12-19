@@ -9,7 +9,12 @@
 //
 // A site, in a `.tsx`/`.jsx` phone source (`./phone-sources.ts`), is a JSX
 // `disabled` attribute, on any element, in a file that renders no
-// `<WaitingNotice>`. A file that renders one has no sites.
+// `<WaitingNotice>`. A file that renders one has no sites, and so has one
+// whose `<IntentButton>` passes `wait` (C2456): the button renders the
+// notice itself while it works. An `<IntentButton>` with no `wait` is one
+// site where it is rendered, its own `disabled` included (one control,
+// one site), whatever `<WaitingNotice>` its file renders (C2458): it goes
+// gray while its intent works and says nothing. With `wait`, it is no site.
 //
 // Known blind spots, each the reviewer's (WT1's falsifier): whether a
 // disabled control in a file that renders `<WaitingNotice>` is disabled for
@@ -27,11 +32,57 @@ import { forEachChild, parseSource } from "./syntax.ts"
 
 const ALLOWLIST_FILE = "scripts/waits.allowlist"
 
-const REASON = /^#\s*(?:Input|Grandfathered):\s*\S/
+const REASON = /^#\s*(?:Input|Grandfathered|Unsaid):\s*\S/
+
+/**
+ * The groups that only shrink: `Grandfathered`, and `Unsaid` (C2458), the
+ * files whose count rose above main's Grandfathered one when each
+ * `<IntentButton>` with no `wait` began to count, each held apart, so
+ * neither takes the other's entries.
+ */
+const RATCHETS: ReadonlyArray<string> = ["Grandfathered", "Unsaid"]
 
 const JSX_SOURCE = /\.[jt]sx$/
 
 const SAYS_THE_WAIT = "WaitingNotice"
+
+/** The intent's button, which says its wait when given `wait`. */
+const SAYS_WITH_WAIT = "IntentButton"
+
+function has(opening: JSXOpeningElement, name: string): boolean {
+  return opening.attributes.some(
+    (property) =>
+      property.type === "JSXAttribute" &&
+      property.name.type === "JSXIdentifier" &&
+      property.name.name === name
+  )
+}
+
+/** Whether `opening` renders a wait said: a notice, or a button told to. */
+function saysTheWait(opening: JSXOpeningElement): boolean {
+  if (opening.name.type !== "JSXIdentifier") return false
+  const { name } = opening.name
+  return (
+    name === SAYS_THE_WAIT || (name === SAYS_WITH_WAIT && has(opening, "wait"))
+  )
+}
+
+/**
+ * An `<IntentButton>` with no `wait`: it goes gray while its intent works
+ * and says nothing over the screen, so it is a site where it is rendered
+ * (C2458); its own `disabled` inside its file is not counted, since that
+ * file says the wait for the call sites that pass `wait`.
+ */
+function graysUnsaid(opening: JSXOpeningElement): boolean {
+  return isIntentButton(opening) && !has(opening, "wait")
+}
+
+function isIntentButton(opening: JSXOpeningElement): boolean {
+  return (
+    opening.name.type === "JSXIdentifier" &&
+    opening.name.name === SAYS_WITH_WAIT
+  )
+}
 
 function disables(opening: JSXOpeningElement): number {
   let found = 0
@@ -48,20 +99,19 @@ function disables(opening: JSXOpeningElement): number {
 /** How many controls `source` disables with no wait said; null if not JSX. */
 export function waitSites(path: string, source: string): number | null {
   if (!JSX_SOURCE.test(path)) return null
-  const found = { sites: 0, says: false }
+  const found = { sites: 0, unsaid: 0, says: false }
   const visit = (node: Node): void => {
     if (node.type === "JSXOpeningElement") {
-      if (
-        node.name.type === "JSXIdentifier" &&
-        node.name.name === SAYS_THE_WAIT
-      )
-        found.says = true
-      found.sites += disables(node)
+      if (saysTheWait(node)) found.says = true
+      // An <IntentButton> is one control, one site: its own `disabled` is
+      // not counted beside it (C2458).
+      if (graysUnsaid(node)) found.unsaid += 1
+      else if (!isIntentButton(node)) found.sites += disables(node)
     }
     forEachChild(node, visit)
   }
   visit(parseSource(path, source))
-  return found.says ? 0 : found.sites
+  return (found.says ? 0 : found.sites) + found.unsaid
 }
 
 /** Compares the sites found against the allowlist. */
@@ -69,7 +119,7 @@ export function findWaitViolations(
   actual: ReadonlyMap<string, number>,
   allowlist: string
 ): Array<CountViolation> {
-  return findCountViolations(actual, allowlist, REASON)
+  return findCountViolations(actual, allowlist, REASON, RATCHETS)
 }
 
 /** WT1 as `runCountedCheck` runs it (`scripts/check-waits.ts`). */
@@ -79,6 +129,7 @@ export const WAITS_CHECK: CountedCheck = {
   doc: "docs/monorepo-boundaries.md",
   allowlistFile: ALLOWLIST_FILE,
   reason: REASON,
+  ratchets: RATCHETS,
   reasonLine: '"# Input: <what the person must enter first>"',
   reasonHint:
     "Say what the person must enter or choose before the control works, and why it never waits on a call.",

@@ -55,7 +55,7 @@ const pairedOn = (t: number): string =>
 export const UNPAIRED_NOTES: Readonly<Record<UnpairedNote, string>> = {
   unpaired: "Signed out of home.",
   "unpaired-offline":
-    "Signed out on this phone. Home couldn't be reached, so it still holds this phone's key until it expires: sign out everywhere on your computer to end it now.",
+    "Signed out on this phone. Home didn't answer, so it may still hold this phone's key until it expires: sign out everywhere on your computer to end it now.",
   lost: "This phone's pairing didn't survive a restore. Pair again; to end the old one, sign out everywhere on your computer.",
   unreadable:
     "This phone couldn't read its pairing just now. Restart the app to try again. Pairing again replaces it; to end the old one, sign out everywhere on your computer.",
@@ -89,6 +89,8 @@ export const SIGN_OUT = {
   ],
   yes: "Yes, sign out",
   signingOut: "Signing out...",
+  /** The way out while home is told (C2456): the phone forgets its key anyway. */
+  dontWait: "Don't wait for home",
   stay: "Stay signed in",
   notForgotten:
     "This phone couldn't forget its key, so it is still signed in. Try Sign out of home again.",
@@ -239,6 +241,9 @@ export function pairFailureLine(failure: PairFailure, host: string): string {
     case "not-kept": {
       return "This phone couldn't keep the pairing. Get a new code and try again."
     }
+    case "stopped": {
+      return `You stopped pairing, and this phone isn't paired with ${host}. If the code doesn't work again, get a new one on your computer.`
+    }
     case "other": {
       return "Pairing failed. Get a new code and try again."
     }
@@ -265,6 +270,10 @@ export const PAIR_FORM = {
   pair: "Pair",
   pairWith: (host: string): string => `Pair with ${host}`,
   pairing: "Pairing...",
+  /** The way out while pairing (C2456). */
+  stop: "Stop pairing",
+  /** Let go while the phone was keeping the pairing: what it holds is read. */
+  checking: "Checking whether this phone kept the pairing...",
   cancel: "Cancel",
   sends: "Sends only this code.",
   sendsWithName: "Sends only this code and the name you typed.",

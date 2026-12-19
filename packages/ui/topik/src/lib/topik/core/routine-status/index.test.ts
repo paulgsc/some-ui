@@ -42,7 +42,6 @@ const run = (over: Partial<RoutineRun> = {}): RoutineRun => ({
 const held = (runs: Array<RoutineRun>, lookedAt = RAN): HeldRuns => ({
   runs,
   lookedAt,
-  since: lookedAt,
 })
 const shapeOf = (
   runs: HeldRuns,
@@ -183,7 +182,7 @@ describe("what the routine's mark says", () => {
   })
 
   it("has heard of nothing before home first tells of a run", () => {
-    expect(shapeOf({ runs: [], lookedAt: null, since: null })).toBe("unheard")
+    expect(shapeOf({ runs: [], lookedAt: null })).toBe("unheard")
     expect(shapeOf(held([]))).toBe("unheard")
   })
 
@@ -226,12 +225,7 @@ describe("what the routine's mark says", () => {
       routineView(held([run({ voice: "garbled" })]), new Set(), NOW, TODAY),
       routineView(held([run()], lookedAt), new Set(), late, TODAY),
       routineView(held([run()]), new Set(), late, TODAY),
-      routineView(
-        { runs: [], lookedAt: null, since: null },
-        new Set(),
-        NOW,
-        TODAY
-      ),
+      routineView({ runs: [], lookedAt: null }, new Set(), NOW, TODAY),
     ]
     const words = [
       ...views.flatMap((view) => [
@@ -247,7 +241,6 @@ describe("what the routine's mark says", () => {
       ROUTINE_WORDS.history,
       ROUTINE_WORDS.legend,
       ROUTINE_WORDS.done,
-      ROUTINE_WORDS.kept(RAN, TODAY),
       runLine(run({ outcome: "stopped" }), TODAY),
     ]
     for (const word of words) {

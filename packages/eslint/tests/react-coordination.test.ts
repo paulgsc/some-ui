@@ -184,7 +184,14 @@ const e = (
   line: number,
   reasoned: boolean,
   grandfathered: boolean
-): AllowlistEntry => ({ path, sites, line, reasoned, grandfathered })
+): AllowlistEntry => ({
+  path,
+  sites,
+  line,
+  reasoned,
+  grandfathered,
+  ratchet: grandfathered ? "Grandfathered" : null,
+})
 
 describe("parseAllowlist", () => {
   it("reasons every entry by its group's Coordination or Grandfathered line, and marks the debt", () => {
@@ -331,6 +338,7 @@ describe("findGrandfatherGrowth (R1 and F1: the Grandfathered group only shrinks
         kind: "raisedGrandfathered",
         path: "packages/a.tsx",
         line: 2,
+        group: "Grandfathered",
         base: 3,
         listed: 4,
       },
@@ -343,8 +351,35 @@ describe("findGrandfatherGrowth (R1 and F1: the Grandfathered group only shrinks
         "# Grandfathered: before R1\n3 packages/a.tsx\n1 packages/c.tsx\n2 packages/moved/b.tsx"
       )
     ).toEqual([
-      { kind: "joinedGrandfathered", path: "packages/c.tsx", line: 3 },
-      { kind: "joinedGrandfathered", path: "packages/moved/b.tsx", line: 4 },
+      {
+        kind: "joinedGrandfathered",
+        path: "packages/c.tsx",
+        line: 3,
+        group: "Grandfathered",
+      },
+      {
+        kind: "joinedGrandfathered",
+        path: "packages/moved/b.tsx",
+        line: 4,
+        group: "Grandfathered",
+      },
+    ])
+  })
+
+  it("fails a refill of a Grandfathered group the base has emptied", () => {
+    expect(
+      findGrandfatherGrowth(
+        "# Grandfathered: x\n1 packages/new.tsx",
+        "# Coordination: y\n1 packages/b.tsx",
+        REASON
+      )
+    ).toEqual([
+      {
+        kind: "joinedGrandfathered",
+        path: "packages/new.tsx",
+        line: 2,
+        group: "Grandfathered",
+      },
     ])
   })
 
@@ -354,7 +389,12 @@ describe("findGrandfatherGrowth (R1 and F1: the Grandfathered group only shrinks
         "# Grandfathered: before R1\n3 packages/a.tsx\n\n# Grandfathered: again\n9 packages/new.tsx"
       )
     ).toEqual([
-      { kind: "joinedGrandfathered", path: "packages/new.tsx", line: 5 },
+      {
+        kind: "joinedGrandfathered",
+        path: "packages/new.tsx",
+        line: 5,
+        group: "Grandfathered",
+      },
     ])
   })
 
@@ -364,6 +404,7 @@ describe("findGrandfatherGrowth (R1 and F1: the Grandfathered group only shrinks
         kind: "joinedGrandfathered",
         path: "packages/c.tsx",
         line: 3,
+        group: "Grandfathered",
       })
     ).toContain(
       'only shrinks (R1). Put it in its own group under a "# Coordination: <why>" line'
@@ -373,6 +414,7 @@ describe("findGrandfatherGrowth (R1 and F1: the Grandfathered group only shrinks
         kind: "raisedGrandfathered",
         path: "packages/a.tsx",
         line: 2,
+        group: "Grandfathered",
         base: 3,
         listed: 4,
       })
