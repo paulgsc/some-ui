@@ -209,6 +209,7 @@ const NEW_WORDS = /Open new words from storage/
 const PAIRED: HomeSetsFeed = {
   key: "pairing-1",
   list: () => Promise.resolve([]),
+  away: false,
 }
 
 const writeYourOwnButton = (): Promise<HTMLElement> =>
