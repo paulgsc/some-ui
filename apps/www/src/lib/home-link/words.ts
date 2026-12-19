@@ -448,6 +448,8 @@ export const LET_GO = {
     working: "Removing...",
   },
   working: (host: string): string => `Keeping it on ${host}...`,
+  /** The way out while it goes (WT1, C2456): stop, and it stays here. */
+  keepHere: "Keep it here",
   ended: (end: LetGoEnd, host: string): string => {
     const stays = "it stays on this phone"
     switch (end.kind) {

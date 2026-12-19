@@ -18,8 +18,8 @@
  */
 import type { JSX, ReactNode } from "react"
 import type { Intent } from "@some-ui/intent-kit"
-import { matchIntent } from "@some-ui/intent-kit"
-import { Notice, useConfirmSheet } from "@some-ui/shared"
+import { matchIntent, waiting } from "@some-ui/intent-kit"
+import { Notice, useConfirmSheet, WaitingNotice } from "@some-ui/shared"
 import { useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 
@@ -66,6 +66,11 @@ export type SessionLetGo = {
   /** Counts runs, for `useIntentEffect`. */
   readonly attempt: number
   readonly start: (id: string, promised: LetGoPromise, host: string) => void
+  /**
+   * Stops waiting (WT1, C2456): the link's run stops, and the session stays
+   * on this phone unless it had already begun to leave.
+   */
+  readonly letGo: () => void
 }
 
 export function useSessionLetGo(): SessionLetGo {
@@ -75,13 +80,23 @@ export function useSessionLetGo(): SessionLetGo {
   // Said from the flow, not an effect: a row unmounts once the list it
   // refreshes no longer holds the session.
   const letGo = useAsyncIntent(
-    (asked: { id: string; promised: LetGoPromise; host: string }) =>
-      letSessionGoFor(asked.host, asked.id, asked.promised, (end) => {
-        if (end.kind === "kept-home") {
-          toast.success(LET_GO.ended(end, asked.host))
-        }
-        void queryClient.invalidateQueries({ queryKey: sessionsKey })
-      }),
+    (
+      asked: { id: string; promised: LetGoPromise; host: string },
+      signal: AbortSignal
+    ) =>
+      letSessionGoFor(
+        asked.host,
+        asked.id,
+        asked.promised,
+        (end) => {
+          if (end.kind === "kept-home") {
+            toast.success(LET_GO.ended(end, asked.host))
+          }
+          void queryClient.invalidateQueries({ queryKey: sessionsKey })
+        },
+        undefined,
+        signal
+      ),
     { presentation: "interactive" }
   )
   return {
@@ -90,6 +105,7 @@ export function useSessionLetGo(): SessionLetGo {
     state: letGo.state,
     attempt: letGo.attempt,
     start: (id, promised, asked) => letGo.start({ id, promised, host: asked }),
+    letGo: letGo.letGo,
   }
 }
 
@@ -101,7 +117,12 @@ export function useHomeLetGo(session: SessionRecord): LetGoControl {
   const lines = matchIntent(letGo.state, {
     idle: (): JSX.Element | null => null,
     working: (): JSX.Element | null =>
-      promise === "home" ? <Notice>{LET_GO.working(host)}</Notice> : null,
+      promise === "home" ? (
+        <WaitingNotice
+          waiting={waiting(LET_GO.working(host), letGo.letGo)}
+          letGoLabel={LET_GO.keepHere}
+        />
+      ) : null,
     succeeded: (run): JSX.Element | null =>
       leftPhone(run.end) ? null : (
         <Notice role="alert" tone="warning" dismissible>

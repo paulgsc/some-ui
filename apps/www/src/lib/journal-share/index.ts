@@ -7,7 +7,7 @@
  * text alone (`shareIdea`, ST19). Phone-only (`build.paths.ts`).
  */
 import { foreignValue } from "@/lib/intent/foreign"
-import type { SharedFile } from "@/lib/share-files"
+import type { SharedFile, ShareWait } from "@/lib/share-files"
 import { shareFiles } from "@/lib/share-files"
 
 /** `sent`: the takes that went out, the only ones the person may say arrived. */
@@ -30,14 +30,15 @@ export async function shareStudio(
     sent: ReadonlyArray<string>
   }>,
   title: string,
-  now: () => Date = () => new Date()
+  now: () => Date = () => new Date(),
+  wait?: ShareWait
 ): Promise<StudioShare> {
   const written = await files(
     now().toISOString(),
     Intl.DateTimeFormat().resolvedOptions().timeZone
   )
   const outcome = await foreignValue({
-    outcome: shareFiles("journal-takes", title, written.files),
+    outcome: shareFiles("journal-takes", title, written.files, wait),
   })
   return { outcome, sent: written.sent }
 }
@@ -48,7 +49,10 @@ export async function shareStudio(
  */
 export function shareIdea(
   file: SharedFile,
-  title: string
+  title: string,
+  wait?: ShareWait
 ): Promise<"shared" | "cancelled"> {
-  return foreignValue({ outcome: shareFiles("studio-idea", title, [file]) })
+  return foreignValue({
+    outcome: shareFiles("studio-idea", title, [file], wait),
+  })
 }

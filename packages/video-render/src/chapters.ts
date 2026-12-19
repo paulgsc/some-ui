@@ -12,6 +12,8 @@
  * as in a part of a series that falls inside one long section.
  */
 
+import { clockTime } from "@some-ui/core-utils"
+
 import type { ShotTime } from "./timing"
 
 /**
@@ -123,17 +125,6 @@ function joined(
   return kept.map(({ startMs, title }) => ({ startMs, title }))
 }
 
-/** `ms` as a chapter line's time: `m:ss`, or `h:mm:ss` from an hour on. */
-export function stamp(ms: number): string {
-  const total = Math.floor(ms / 1000)
-  const s = String(total % 60).padStart(2, "0")
-  const m = Math.floor(total / 60) % 60
-  const h = Math.floor(total / 3600)
-  return h > 0
-    ? `${String(h)}:${String(m).padStart(2, "0")}:${s}`
-    : `${String(m)}:${s}`
-}
-
 /** The chapters as a YouTube description's lines, one per chapter. */
 export const chapterLines = (chapters: ReadonlyArray<Chapter>): string =>
-  chapters.map((c) => `${stamp(c.startMs)} ${c.title}\n`).join("")
+  chapters.map((c) => `${clockTime(c.startMs)} ${c.title}\n`).join("")

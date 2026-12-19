@@ -59,6 +59,12 @@ import { HomeAwayError } from "@/lib/device-backend/native-http/no-answer"
 import type { HomeBlockedError } from "@/lib/device-backend/native-http/no-answer"
 
 import {
+  LET_GO,
+  LetGoError,
+  letGoNow,
+  unlessLetGo,
+} from "@/lib/intent/unless-let-go"
+import {
   BLOCKED_SUMMARY,
   doorError,
   fromHomesDoor,
@@ -99,7 +105,6 @@ import {
   thrownFailureOf,
   unanswered,
 } from "./settle"
-import { LET_GO, LetGoError, letGoNow, unlessLetGo } from "./unless-let-go"
 
 /**
  * The link says paired, but the record on the phone has gone (a key the
