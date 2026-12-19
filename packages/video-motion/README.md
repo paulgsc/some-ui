@@ -25,6 +25,12 @@ pnpm --filter @some-ui/video-motion motion video <video folder> [--series <folde
   unless the bytes match. The series is `series/vertical` unless named:
   1080x1920 at 30 fps, the frame alone, for videos whose scenes are compositions.
   `sample/video` is a composition scene, then a card.
+- While `prove`, `video`, `promo` and `walkthrough` work, they say where they are on stderr
+  (#2793): each step as it begins (`video.mp4 run 2 of 2`, `walking suspender-ledger`), the
+  time so far, a rough time left once an earlier run gives one (said as an estimate), and a
+  line at least every 15 s on a long step. Nothing of it reaches stdout or a file, so what
+  a command makes stays the same bytes. The lines come from `startProgress` in
+  `@some-ui/core-utils`, shared by any command that runs long.
 
 - `--brand` names home's brand folder (`/brand` in the render service): the series' music bed
   and sound kit are copied into the video's folder from it first (`placeBrandFiles` in
