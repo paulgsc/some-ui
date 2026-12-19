@@ -32,6 +32,8 @@ import type {
   ITopikRepository,
 } from "@topik/lib/topik"
 import { SessionConfigProvider } from "@topik/lib/topik/adapter/context/session-config-context"
+import type { HomeSetsPort } from "@topik/lib/topik/adapter/home-sets"
+import { createHomeSetsFeed } from "@topik/lib/topik/adapter/home-sets"
 import type { SurfacePreference } from "@topik/lib/topik/adapter/hooks/use-surface"
 import {
   chooseSurface,
@@ -92,6 +94,12 @@ export type KoreanStudyPageProps = {
    * choice (`key`, carried into the feed). Absent, none are listed.
    */
   routineFiles?: RoutineFilesPort
+  /**
+   * The word sets the Android app's paired home keeps in its Korean record
+   * (`adapter/home-sets`, KH4), which only the handheld lists. Absent, none
+   * are listed.
+   */
+  homeSets?: HomeSetsPort
   /** The Android app's ask of home for the next scene (`SceneAsk`). */
   sceneAsk?: SceneAsk
   /**
@@ -244,6 +252,7 @@ export const KoreanStudyPage = ({
   loadTreeManifest,
   shelf,
   routineFiles,
+  homeSets,
   sceneAsk,
   shopHome,
   sceneVoice,
@@ -281,6 +290,7 @@ export const KoreanStudyPage = ({
       speaker,
       ...(shelf ? { shelf } : {}),
       ...(routineFiles ? { routineFeed: createRoutineFeed(routineFiles) } : {}),
+      ...(homeSets ? { homeSets: createHomeSetsFeed(homeSets) } : {}),
       ...(sceneAsk ? { sceneAsk } : {}),
       ...(shopHome ? { shopHome } : {}),
       ...(sceneVoice ? { sceneVoice } : {}),
@@ -302,6 +312,7 @@ export const KoreanStudyPage = ({
       speaker,
       shelf,
       routineFiles,
+      homeSets,
       sceneAsk,
       shopHome,
       sceneVoice,

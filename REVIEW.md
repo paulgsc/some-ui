@@ -76,7 +76,8 @@ fixed body (release, Changesets and snapshot PRs) carry generated content and ar
 
 Every commit but a merge or a revert carries a `Change-Kind: story` or `Change-Kind: defect`
 trailer. The commit that declares or amends a promise, or a story that raises one's
-Tolerance, adds `Promise:`, and a defect adds `Relates:` where it applies (`CLAUDE.md`, "Two kinds of pull
+Tolerance, adds `Promise:`, a defect adds `Relates:` where it applies, and a defect's commit
+with `Promise:` adds `Siblings:`, the family it checked (`CLAUDE.md`, "Two kinds of pull
 request"). Each of the following is a **blocking** finding:
 
 1. **The wrong kind.** A `story` PR whose stated purpose is a failure in a state its story
@@ -94,6 +95,11 @@ request"). Each of the following is a **blocking** finding:
 5. **No account of the happy path.** A `defect` PR that does not say which check could have
    caught the failure and why none did, or, for Breaks, Widens and Shares, why the earlier
    PR missed this state.
+6. **One node of a family.** A `defect` PR whose `Siblings:` trailer leaves out a place that
+   shares the failing mechanism (the same port, runtime shape or pattern, fixed in one file and
+   not its twin), or says `none` where a sibling exists. That a defect's promise commit carries
+   one, and that what it names exists, is checked; whether it is complete is this item. A sibling it names but does
+   not fix is fine when the PR links the issue that will.
 
 A `story` PR has nothing to prove: do not ask it for a claim, a family or a proof. A promise
 declared as a gray-area invariant is also reviewed under "Reviewing a change that declares or

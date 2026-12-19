@@ -1,6 +1,7 @@
 import { createContext, useContext } from "react"
 import type { ShelfPort } from "@some-ui/shared"
 import type { Speaker } from "@some-ui/speech"
+import type { HomeSetsFeed } from "@topik/lib/topik/adapter/home-sets"
 import type { LensTakes } from "@topik/lib/topik/adapter/lens-takes"
 import type { SceneAsk } from "@topik/lib/topik/adapter/next-scene-ask"
 import type { RoutineFeed } from "@topik/lib/topik/adapter/routine-files"
@@ -37,6 +38,11 @@ export type SessionConfig = {
    * read by the handheld lesson only. Absent, it lists none.
    */
   routineFeed?: RoutineFeed
+  /**
+   * The word sets home's Korean record holds (`adapter/home-sets`), read by
+   * the handheld lesson only. Absent, it lists none.
+   */
+  homeSets?: HomeSetsFeed
   /**
    * Asks the owner's home for the next scene (`adapter/next-scene-ask`):
    * the Android app's. Absent, the prompt goes by the clipboard alone.

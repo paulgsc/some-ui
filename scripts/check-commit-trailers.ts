@@ -30,9 +30,10 @@ import {
   cleanCommitMessage,
   describeTrailerFinding,
   isBotIdentity,
+  siblingsOf,
 } from "../packages/eslint/src/commit-trailers.ts"
 // oxlint-disable-next-line no-restricted-imports
-import { repoRoot } from "../packages/eslint/src/git-tree.ts"
+import { gitOrNull, repoRoot } from "../packages/eslint/src/git-tree.ts"
 
 // `hash` is null for the message being written, whose record is the tree's.
 type Commit = { label: string; message: string; hash: string | null }
@@ -92,6 +93,62 @@ function recordedCalls(hash: string | null): Set<string> | null {
   return new Set(record.calls.map((call) => call.id))
 }
 
+/**
+ * The trees a commit's siblings are looked up in: the commit and its parent
+ * (a twin the fix deletes is named from the tree it left), or, for the
+ * message being written, the index and HEAD.
+ */
+function treesOf(hash: string | null): Array<string> {
+  return hash === null ? [":", "HEAD:"] : [`${hash}:`, `${hash}^:`]
+}
+
+/**
+ * Whether `path` (a file or directory) is in any of the commit's trees. The
+ * index holds files only, so a directory there is one with a file under it;
+ * pathspecs are literal, so a glob or `:` magic names nothing.
+ */
+function existsAt(hash: string | null, path: string): boolean {
+  return treesOf(hash).some((tree) =>
+    tree === ":"
+      ? (gitOrNull(root, [
+          "--literal-pathspecs",
+          "ls-files",
+          "--cached",
+          "--",
+          path,
+        ]) ?? "") !== ""
+      : gitOrNull(root, ["cat-file", "-e", `${tree}${path}`]) !== null
+  )
+}
+
+/**
+ * The root package.json's scripts in the commit's own tree (the index, for
+ * the message being written), never its parent's: a check the commit removes
+ * no longer holds the family. Null when it doesn't parse.
+ */
+function scriptsAt(hash: string | null): Set<string> | null {
+  const text = gitOrNull(root, [
+    "show",
+    `${treesOf(hash)[0] ?? ":"}package.json`,
+  ])
+  if (text === null) return null
+  try {
+    const manifest: unknown = JSON.parse(text)
+    const scripts: unknown =
+      typeof manifest === "object" && manifest !== null
+        ? Reflect.get(manifest, "scripts")
+        : null
+    return new Set(
+      typeof scripts === "object" && scripts !== null
+        ? Object.keys(scripts)
+        : []
+    )
+  } catch {
+    // Ignored: the caller says the manifest doesn't parse.
+    return null
+  }
+}
+
 let failed = 0
 for (const commit of commits) {
   const lines = checkCommitTrailers(commit.message).map(describeTrailerFinding)
@@ -105,6 +162,28 @@ for (const commit of commits) {
     for (const id of ids.filter((i) => known !== null && !known.has(i)))
       lines.push(
         `Call: ${id} is not in the record at this commit. Add ${callPath(id)} in the same commit.`
+      )
+  }
+  const siblings = siblingsOf(commit.message)
+  const scripts = siblings.some((s) => s.kind === "check")
+    ? scriptsAt(commit.hash)
+    : new Set<string>()
+  for (const sibling of siblings) {
+    if (sibling.kind === "path" && !existsAt(commit.hash, sibling.path))
+      lines.push(
+        `Siblings: ${sibling.path} is not in the repository at this commit or its parent. Name each sibling by its path from the repository root.`
+      )
+    if (sibling.kind === "check" && scripts === null)
+      lines.push(
+        `Siblings: pnpm ${sibling.script} can't be looked up: the root package.json is missing or doesn't parse at this commit.`
+      )
+    if (
+      sibling.kind === "check" &&
+      scripts !== null &&
+      !scripts.has(sibling.script)
+    )
+      lines.push(
+        `Siblings: pnpm ${sibling.script} is not a script in the root package.json at this commit.`
       )
   }
   if (lines.length === 0) continue
