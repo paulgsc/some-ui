@@ -9,9 +9,10 @@
  * whether that matters.
  *
  * A `put` at the limit makes room by dropping the oldest, so it answers
- * `at-limit` (`Put`) from the write that fills the list on: each caller says
- * so before the first one goes (paulgsc/some-ui#2122, SM3), or says why it
- * never reaches the limit.
+ * `at-limit` (`Put`) from the write that fills the list on. The aim is that
+ * each caller says so before the first one goes, or says why it never
+ * reaches the limit (paulgsc/some-ui#2122, SM3); session stops, path counts
+ * and shared marks don't yet. `limit` is at least 1.
  */
 import type { Kept } from "@some-ui/core-utils"
 import {
@@ -29,7 +30,7 @@ import {
  * missing storage). Not `appendList`'s `full`, which refuses the item: the
  * two words differ so neither answer reads as the other.
  */
-export type Put = "kept" | "at-limit" | "unwritable"
+type Put = "kept" | "at-limit" | "unwritable"
 
 export function boundedList<T>(
   key: string,
