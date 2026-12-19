@@ -671,8 +671,11 @@ describe("WT1: what the screen says while a tap waits", () => {
     ports.rereadOk = false
     runtime.chooseCar(null)
     await flush()
-    stale.resolve({ status: "succeeded", value: null })
+    // What the phone held before the newer keep began: stale once it did.
+    stale.resolve({ status: "succeeded", value: RADIO })
     await flush()
+    expect(runtime.carChoice()).toMatchObject({ chosen: RADIO })
+    expect(ports.chosenReads).toHaveLength(2)
     last(ports.chosenReads).resolve({ status: "succeeded", value: null })
     await flush()
     expect(runtime.carChoice()).toEqual({
