@@ -493,10 +493,11 @@ layout instead of said with `Notice`.
 >   contradicts: the line answers a tap, a save or a load (a refusal, a
 >   warning, progress). Or a hunk that rewords a `Content:` line so it no
 >   longer says what content the line is. Or a hunk that narrows
->   `staysPutSites` in `packages/eslint/src/stays-put.ts` or `phoneSources` in
->   `packages/eslint/src/phone-sources.ts`.
+>   `staysPutSites` in `packages/eslint/src/stays-put.ts`, `phoneSources` in
+>   `packages/eslint/src/phone-sources.ts`, or `jsxAttributeText` (which
+>   reads each element's `role`) in `packages/eslint/src/syntax.ts`.
 > - _Scope:_ `scripts/notices.allowlist` and the files it names;
->   `packages/eslint/src/stays-put.ts` and `phone-sources.ts`.
+>   `packages/eslint/src/stays-put.ts`, `phone-sources.ts` and `syntax.ts`.
 > - _Why not enforced:_ that each line is listed at its count is enforced
 >   (`pnpm check:stays-put`, in root `pnpm lint` and pr.yml). Whether a line
 >   is content or news is a reading no AST can make; the walks in 2i measure
@@ -551,8 +552,8 @@ link or a button instead is a count of that shape in the source.
 >   widens `REASON`; to `packages/eslint/src/phone-sources.ts` that narrows
 >   `phoneSources`; to `packages/eslint/src/site-count.ts` or
 >   `packages/eslint/src/syntax.ts` that loosens the count's comparison
->   (`findCountViolations`, `findGrandfatherGrowth`) or what `stringText` and
->   `unwrap` read; to `scripts/check-card-links.ts` that runs another check
+>   (`findCountViolations`, `findGrandfatherGrowth`) or what `stringText`,
+>   `unwrap` and `jsxAttributeText` read; to `scripts/check-card-links.ts` that runs another check
 >   or drops its arguments; or one that takes `check:card-links` out of the
 >   root `package.json`'s `lint`, or out of `.github/workflows/pr.yml`'s
 >   guards, conditions that step, or drops its `--base`.

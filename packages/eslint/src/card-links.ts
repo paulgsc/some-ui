@@ -3,7 +3,7 @@
 // paulgsc/some-ui#3234), never a card look copied onto a link or a button.
 // Every phone source that styles an element it can tap as a card is listed in
 // `scripts/card-links.allowlist` at its exact count, under `Not a card link:`
-// (it opens nothing: it picks or toggles in place, say) or `Grandfathered:`
+// (it opens nothing: it picks, plays or unfolds in place) or `Grandfathered:`
 // (it predates the rule, and only shrinks). A count, as R1 and HS3 are
 // (site-count.ts).
 //

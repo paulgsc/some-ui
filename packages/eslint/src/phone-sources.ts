@@ -17,6 +17,10 @@ const DESKTOP_ONLY: ReadonlyMap<string, string> = new Map([
     "packages/ui/leetype/src/components/typing-game/prompt-panel/index.tsx",
     "the typing game's prompt, shown only above 768px (`useIsMobile` in Leetype): a physical keyboard's",
   ],
+  [
+    "packages/ui/leetype/src/components/exercise-picker/desktop.tsx",
+    "the exercise picker, shown only on Leetype's typing surface above 768px: a phone plays rounds instead (`exercise-picker/index.tsx`)",
+  ],
 ])
 
 /** www's directories no phone build routes to (`apps/www/build.profiles.ts`). */
