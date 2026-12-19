@@ -18,6 +18,9 @@ export const DEVICE_SIGNALS_WORDS = {
   sentClosed: (at: number): string =>
     `Last reached home with the app closed: ${dayAndTime(at)}.`,
   neverClosed: "Hasn’t reached home with the app closed yet.",
+  reading: "Looking at this phone’s alarm…",
+  turningOn: "Starting to use this phone’s alarm…",
+  turningOff: "Stopping Clock’s use of this phone’s alarm…",
   missing: "This phone can’t say when its next alarm is.",
   late: "The phone didn’t answer. Try again.",
   failed: "That didn’t work. Try again.",
