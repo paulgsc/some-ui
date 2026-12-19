@@ -19,11 +19,11 @@ import { workspaceRootOf } from "./vestiges.ts"
 const DESKTOP_ONLY: ReadonlyMap<string, string> = new Map([
   [
     "packages/ui/leetype/src/components/typing-game/prompt-panel/index.tsx",
-    "the typing game's prompt, shown only in a window neither narrower than 768px nor shorter than 480px (`useIsMobile` in `packages/ui/leetype/src/components/leetype/index.tsx`, through TypingSession and ExerciseCard): a physical keyboard's",
+    "the typing game's prompt, shown only in a window neither narrower than 768px nor shorter than 480px (`useIsMobile` in `packages/ui/leetype/src/components/leetype/index.tsx`, through TypingSession and ExerciseCard to PromptPanel): a physical keyboard's",
   ],
   [
     "packages/ui/leetype/src/components/exercise-picker/desktop.tsx",
-    "the exercise picker, shown only on Leetype's typing surface, in a window neither narrower than 768px nor shorter than 480px (`useIsMobile` in `packages/ui/leetype/src/components/leetype/index.tsx`, through ExercisePicker): a phone plays rounds instead",
+    "the exercise picker, shown only on Leetype's typing surface, in a window neither narrower than 768px nor shorter than 480px (`useIsMobile` in `packages/ui/leetype/src/components/leetype/index.tsx`, through ExercisePicker to ExercisePickerDesktop): a phone plays rounds instead",
   ],
 ])
 

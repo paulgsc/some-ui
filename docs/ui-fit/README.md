@@ -499,8 +499,8 @@ layout instead of said with `Notice`.
 >   element's `role`) in `packages/eslint/src/syntax.ts`. A `DESKTOP_ONLY`
 >   entry is justified when its reason names, by path, the file that holds
 >   the wide-window split keeping it off a phone (`useIsMobile`,
->   `chooseSurface`) and every component between that file and the entry's
->   file, and that file, as it stands after the diff, renders the chain only
+>   `chooseSurface`) and every component from that file to the entry's own
+>   component, and that file, as it stands after the diff, renders the chain only
 >   past the split when left to choose. Falsified as well by: an entry whose
 >   reason names no such file or chain, or whose named file renders it in a
 >   phone window; a hunk to the named file that moves or removes the split;
