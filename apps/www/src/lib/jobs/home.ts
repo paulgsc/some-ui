@@ -26,13 +26,14 @@
  *   carried nothing the journey can place (JB2's "a restored log"): until
  *   the next file arrives, what came back and the record's own events since
  *   home's last share read as not yet sent. A whole read passes over an
- *   event of a kind this build doesn't know: home's own kinds come back
- *   through `?source=mail` once a build knows them, but one the phone
- *   recorded on a newer build, restored onto an older one, stays on home
- *   and out of this log (running a build older than the record is outside
- *   JR1).
+ *   event of a kind this build doesn't know, and every later read is
+ *   whole too (TP1, `lib/clock/home-records`), so a build that knows the
+ *   kind takes it in at its next exchange.
+ * - Widened by TP1 (#4048): every exchange after that one reads the whole
+ *   copy too, and lays what the log lacks after it, since another phone on
+ *   the same home records there as well.
  * - Proof: `__tests__/home.test.ts`: an empty phone, a reset phone with an
- *   event of its own (home's copy first, no mail-only read), a reset phone
+ *   event of its own (home's copy first), a reset phone
  *   with a share filed (the next file owes home's events and its own), the
  *   note kept
  *   and read once on a record kept before.
@@ -43,11 +44,13 @@
  *    the body). Home answers with the event it holds; a `409` (another event
  *    under that id) or a `422` (an event it won't take, with why) is a
  *    refusal, kept on the phone and not sent again;
- * 2. what home holds that the log lacks, merged in by event id: home's whole
- *    record (`GET /jobs`) until this record has read it since it began
- *    (`recordRead`, JR1 below), so a reinstalled or reset phone gets its
- *    record back, and otherwise only what home recorded itself (`GET /jobs?source=mail`: the outcomes the mail pass read
- *    from mail, #3789). Each one taken in counts as held, never sent back;
+ * 2. what home holds that the log lacks, merged in by event id, from home's
+ *    whole record (`GET /jobs`) every exchange (TP2, #4048): what another
+ *    phone recorded, and the outcomes the mail pass read from mail (#3789),
+ *    come in after the log; the first read since the record began
+ *    (`recordRead`, JR1 above) goes before it, so a reinstalled or reset
+ *    phone gets its record back. Each one taken in counts as held, never
+ *    sent back;
  * 2½. the decisions and scouts files (`PUT /jobs/files/:name`, the file as
  *    the body), what a run missed taken back in (`deliveryView`): home hands
  *    them to the mailbox for the morning run. A file names its voice notes
@@ -150,9 +153,9 @@ export type JobsRecordPort = {
 const EventAnswer = z.object({ event: z.object({ id: z.string() }) })
 /**
  * Each event's kind is read first (JOBMAIL-ACT, C2046): one of a kind a
- * newer home records and this build doesn't know is passed over and
- * reported, never the whole record with it. Such kinds are home's own, from
- * mail, so a phone updated later reads them through `?source=mail`.
+ * newer home or phone records and this build doesn't know is passed over
+ * and reported, never the whole record with it. Every read is of the whole
+ * record (TP2), so a phone updated later takes them in.
  */
 const HeldSchema = z.object({ events: z.array(z.unknown()) })
 const KnownEvents = z.array(EventSchema)
@@ -208,25 +211,22 @@ async function sendEvents(
 }
 
 /**
- * Step 2: what home holds that the log lacks, merged in by event id. A record
- * that hasn't read home's whole copy since it began (`recordRead`, #3830)
- * reads it, before anything is filed; any other reads only what home
- * recorded itself (`?source=mail`, the outcomes the mail pass read from mail,
- * #3789), since every other event home holds came from this phone. Null
- * when the exchange goes on.
+ * Step 2: what home holds that the log lacks, merged in by event id, before
+ * anything is filed. Home's whole copy every time (TP2, #4048): another
+ * phone on the same home records there too, so what home holds did not all
+ * come from this one. The first read since the record began (`recordRead`,
+ * #3830) lays home's copy before the log; every later one adds what is new
+ * after it. Null when the exchange goes on.
  */
 async function readRecord(
   keeping: JobsRecordPort,
   send: HomeCall
 ): Promise<HomeExchanged | null> {
-  // The whole copy until this record has read it once (#3830), not only
+  // Before the log until this record has read it once (#3830), not only
   // while the log is empty: a reset record may hold an event already.
   const whole = !keeping.state().home.recordRead
-  const answer = await send("GET", whole ? "/jobs" : "/jobs?source=mail")
+  const answer = await send("GET", "/jobs")
   if (answer.status === 401) return { kind: "forgotten" }
-  // A home before the mail outcomes that refuses the narrow read has
-  // nothing of its own to give: the exchange goes on.
-  if (!whole && (answer.status === 400 || answer.status === 404)) return null
   const record = readAs(HeldSchema, answer.body)
   if (answer.status !== 200 || record === null) {
     return unexpectedAnswer("the record", answer.status)

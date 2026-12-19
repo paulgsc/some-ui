@@ -3,14 +3,20 @@
  * knows, folded from the records, the season home last gave, the practice
  * the apps recorded (CLK15) and the alarms every phone read, and the policy
  * it guesses with, the owner's accepted moves applied (CLK11). The season,
- * the sittings and the alarms are asked of home each time a screen opens or
- * the day turns.
+ * the sittings and every phone's records (TP1) are asked of home each time a
+ * screen opens, the day turns or the app comes back to the front.
  */
 import { useEffect, useMemo, useSyncExternalStore } from "react"
 
 import { useMinuteClock } from "@/lib/clock"
 import type { Known } from "@/lib/clock/fold"
 import { fold } from "@/lib/clock/fold"
+import {
+  homeRecords,
+  onFront,
+  refreshHomeRecords,
+  subscribeHomeRecords,
+} from "@/lib/clock/home-records"
 import type { ClockPolicy } from "@/lib/clock/policy"
 import type { ClockRecord } from "@/lib/clock/record"
 import { clockRecords, subscribeClockRecords } from "@/lib/clock/records"
@@ -19,11 +25,6 @@ import {
   seasonGames,
   subscribeSeason,
 } from "@/lib/clock/season-home"
-import {
-  heardSignals,
-  refreshHeardSignals,
-  subscribeHeardSignals,
-} from "@/lib/clock/signals-home"
 import {
   recordedPractice,
   refreshRecorded,
@@ -46,10 +47,10 @@ export function useClockKnown(): {
   const records = useSyncExternalStore(subscribeClockRecords, clockRecords)
   const games = useSyncExternalStore(subscribeSeason, seasonGames)
   const recorded = useSyncExternalStore(subscribeRecorded, recordedPractice)
-  const alarms = useSyncExternalStore(subscribeHeardSignals, heardSignals)
+  const fromHome = useSyncExternalStore(subscribeHomeRecords, homeRecords)
   const known = useMemo(
-    () => fold(records, games, recorded, alarms),
-    [records, games, recorded, alarms]
+    () => fold(records, games, recorded, fromHome),
+    [records, games, recorded, fromHome]
   )
   const policy = useMemo(() => policyOf(known), [known])
   const today = dayOf(now)
@@ -57,9 +58,14 @@ export function useClockKnown(): {
   // A new time zone moves where the days Clock reads begin: read again.
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
   useEffect(() => {
-    void refreshSeason()
-    void refreshRecorded()
-    void refreshHeardSignals()
+    const refresh = (): void => {
+      void refreshSeason()
+      void refreshRecorded()
+      void refreshHomeRecords()
+    }
+    refresh()
+    // Another phone may have told home something while this one was away.
+    return onFront(refresh)
   }, [today, zone])
   return { now, known, records, policy }
 }

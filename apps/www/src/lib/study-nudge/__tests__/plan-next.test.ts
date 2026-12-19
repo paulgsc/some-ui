@@ -14,6 +14,7 @@ const held: { records: Array<ClockRecord>; recorded: Array<Recorded> } =
 vi.mock("@/lib/clock/records", () => ({
   clockRecords: (): Array<ClockRecord> => held.records,
 }))
+vi.mock("@/lib/clock/home-records", () => ({ homeRecords: (): [] => [] }))
 vi.mock("@/lib/clock/season-home", () => ({
   seasonGames: (): Array<never> => [],
 }))

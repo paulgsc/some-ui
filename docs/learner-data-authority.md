@@ -743,9 +743,10 @@ declared (checked by reading every call site and by the tests named).
   `lib/home-link/clock-read.ts` (C2253);
   one that has `clock-read.ts` send anything but one `GET` of
   `/clock/records?from=&until=` per ask, naming only the days asked about,
-  lets anything but `lib/clock/signals-home.ts` call it, or has
-  `refreshHeardSignals` ask but as a Clock screen opens
-  (`components/clock/use-known.ts`), the day turns or the time zone changes;
+  lets anything but `lib/clock/home-records.ts` call it, or has
+  `refreshHomeRecords` ask but as a Clock screen opens
+  (`components/clock/use-known.ts`), the day turns, the time zone changes
+  or the app comes back to the front (TP1);
   one that has the `read` `aph.ts` hands its
   `keep` send anything but one `GET /aph`, or lets anything but
   `components/aph/device-aph-lane.tsx` call `readAphOnOpen`; one that has

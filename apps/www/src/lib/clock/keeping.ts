@@ -39,6 +39,7 @@ import {
 import type { Unread } from "@/lib/clock/fold"
 import { fold } from "@/lib/clock/fold"
 import type { Ready } from "@/lib/clock/heard-day"
+import { homeRecords } from "@/lib/clock/home-records"
 import type { TreeBody } from "@/lib/clock/mode-basket"
 import type { Refusal } from "@/lib/clock/mode-schema"
 import { versionRecord } from "@/lib/clock/mode-schema"
@@ -55,7 +56,6 @@ import {
   keepClockRecord,
 } from "@/lib/clock/records"
 import { seasonGames } from "@/lib/clock/season-home"
-import { heardSignals } from "@/lib/clock/signals-home"
 import { recordedPractice } from "@/lib/clock/sittings-home"
 import { stampNow } from "@/lib/clock/stamp"
 import { minuteOf } from "@/lib/clock/time"
@@ -101,7 +101,7 @@ export function keepAnswer(
   const records = clockRecords()
   // The sessions the app recorded too, as the sheet's preview reads them, so
   // what is saved ends where the preview said it would.
-  const known = fold(records, seasonGames(), recordedPractice(), heardSignals())
+  const known = fold(records, seasonGames(), recordedPractice(), homeRecords())
   const world = {
     facts: known.facts,
     happened: known.happened,
@@ -175,7 +175,8 @@ export function keepModes(
   | { readonly unread: Unread }
   | { readonly moved: true } {
   const records = clockRecordsAfresh()
-  const known = fold(records)
+  // The tree another phone saved is the one this edit follows (TP1).
+  const known = fold(records, [], [], homeRecords())
   const unread = known.unread.at(0)
   if (unread !== undefined) return { unread }
   if (canonicalJson(known.modes.body) !== canonicalJson(prev))

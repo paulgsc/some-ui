@@ -239,11 +239,11 @@ const HOME_LINK_CALLERS = new Set([
   // LA8 (CLK8): Clock, which asks home for the followed teams' seasons each
   // time a day opens. It sends nothing of the phone's.
   "lib/clock/season-home.ts",
-  // LA8 (Clock epic #3703, C2253): Clock, which asks home for the records
-  // every phone made from what it read of the owner's day, the last week
-  // through tomorrow, each time a day opens. It sends nothing of the
-  // phone's but the days.
-  "lib/clock/signals-home.ts",
+  // LA8 (Clock epic #3703, C2253, TP1): Clock, which asks home for every
+  // record every phone sent it, from where its last read left off through
+  // tomorrow, each time a day opens or the app comes to the front. It sends
+  // nothing of the phone's but the days.
+  "lib/clock/home-records.ts",
   // LA8 (CLK15): Clock, which asks home for the owner's `left`s of the
   // affordances it counts, a window at a time, each time a day opens. It
   // sends nothing of the phone's but the window and the affordances.
@@ -1164,7 +1164,7 @@ describe("LA8: the phone reaches home through one module", () => {
     expect(readers).toEqual(["lib/clock/season-home.ts"])
   })
 
-  it("sends nothing for every phone's signals but one GET of Clock's records, and only Clock asks it (C2253)", () => {
+  it("sends nothing for every phone's records but one GET of Clock's records, and only Clock asks it (C2253, TP1)", () => {
     expect(sendCalls(SIGNALS_READ, read(SIGNALS_READ))).toEqual(SIGNALS_SENDS)
     // The query names only the days asked about, never anything of the phone's.
     expect(read(SIGNALS_READ)).toContain(
@@ -1177,7 +1177,7 @@ describe("LA8: the phone reaches home through one module", () => {
           read(f)
         )
       )
-    expect(readers).toEqual(["lib/clock/signals-home.ts"])
+    expect(readers).toEqual(["lib/clock/home-records.ts"])
   })
 
   it("sends nothing for the sittings but one GET of the lefts, and only Clock asks it (CLK15)", () => {

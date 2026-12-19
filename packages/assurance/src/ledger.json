@@ -6541,8 +6541,7 @@
           "owner": "ours",
           "on": "phone",
           "paths": [
-            "some-ui:apps/www/src/lib/clock/signals-home.ts",
-            "some-ui:apps/www/src/lib/home-link/kept-answer.ts",
+            "some-ui:apps/www/src/lib/clock/home-records.ts",
             "some-ui:apps/www/src/lib/clock/alarm.ts"
           ]
         },
@@ -6598,7 +6597,7 @@
           "owner": "ours",
           "on": "phone",
           "paths": [
-            "some-ui:apps/www/src/lib/clock/signals-home.ts",
+            "some-ui:apps/www/src/lib/clock/home-records.ts",
             "some-ui:apps/www/src/lib/clock/usage.ts"
           ]
         },

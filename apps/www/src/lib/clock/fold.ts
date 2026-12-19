@@ -331,16 +331,18 @@ function modesOf(records: ReadonlyArray<ClockRecord>): {
  * (`recordedOf`, CLK15).
  */
 export function fold(
-  records: ReadonlyArray<ClockRecord>,
+  kept: ReadonlyArray<ClockRecord>,
   games: ReadonlyArray<Game> = [],
   recorded: ReadonlyArray<Recorded> = [],
-  /** The signal records home holds from every phone (`./signals-home`); this phone's own come back among them. */
-  heardSignals: ReadonlyArray<ClockRecord> = []
+  /** Every record home holds from every phone (`./home-records`, TP1); this phone's own come back among them. */
+  fromHome: ReadonlyArray<ClockRecord> = []
 ): Known {
+  // This phone's own, then what home holds that it lacks, by id: the same
+  // id is the same record, never edited.
+  const own = new Set(kept.map((r) => r.id))
+  const records = [...kept, ...fromHome.filter((r) => !own.has(r.id))]
   const { modes, unread } = modesOf(records)
-  const own = new Set(records.map((r) => r.id))
-  const signals = [...records, ...heardSignals.filter((r) => !own.has(r.id))]
-  const alarms = alarmReadings(signals)
+  const alarms = alarmReadings(records)
   // What the owner said, less each saying a correction replaced (CLE1).
   const sayings = [
     ...records.filter(ofKind("check-in")),
@@ -410,7 +412,7 @@ export function fold(
     },
     happened: {
       recorded,
-      phoneUse: signals
+      phoneUse: records
         .filter(ofKind("usage"))
         .map(({ body: { from, until, apps } }) => ({
           from,

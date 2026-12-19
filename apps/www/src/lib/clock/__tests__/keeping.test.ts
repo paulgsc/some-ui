@@ -33,7 +33,7 @@ vi.mock("@/lib/clock/sittings-home", () => ({
   recordedPractice: (): ReadonlyArray<Recorded> => store.recorded,
 }))
 vi.mock("@/lib/clock/season-home", () => ({ seasonGames: (): [] => [] }))
-vi.mock("@/lib/clock/signals-home", () => ({ heardSignals: (): [] => [] }))
+vi.mock("@/lib/clock/home-records", () => ({ homeRecords: (): [] => [] }))
 vi.mock("@/lib/clock/stamp", () => ({
   stampNow: (): { id: string; at: string; now: Minute } => ({
     id: `kept-${String(store.records.length)}`,

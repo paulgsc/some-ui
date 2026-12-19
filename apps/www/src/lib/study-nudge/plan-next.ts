@@ -6,10 +6,10 @@
  * so a practice already done there is not asked for again.
  */
 import { fold } from "@/lib/clock/fold"
+import { homeRecords } from "@/lib/clock/home-records"
 import { clockDay } from "@/lib/clock/nudge"
 import { clockRecords } from "@/lib/clock/records"
 import { seasonGames } from "@/lib/clock/season-home"
-import { heardSignals } from "@/lib/clock/signals-home"
 import { recordedPractice } from "@/lib/clock/sittings-home"
 import { minuteOf } from "@/lib/clock/time"
 import { policyOf } from "@/lib/clock/tune"
@@ -23,7 +23,7 @@ export function readClockDay(at: Date): ClockDay | null {
   const records = clockRecords()
   if (records.length === 0) return null
   // With the owner's accepted moves (CLK11): a day ahead is planned as Clock guesses now.
-  const known = fold(records, seasonGames(), recordedPractice(), heardSignals())
+  const known = fold(records, seasonGames(), recordedPractice(), homeRecords())
   return clockDay(known, minuteOf(at), policyOf(known))
 }
 

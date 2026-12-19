@@ -1,0 +1,21 @@
+{
+  "id": "C2530",
+  "made": "2026-12-19",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/clock/home-records.ts",
+    "some-ui:apps/www/src/components/clock/use-known.ts",
+    "some-ui:apps/www/src/lib/jobs/home.ts"
+  ],
+  "chose": "A phone learns what another phone told home by reading home when a screen that shows it opens and when the app comes back to the front (TP1, #4048): Clock asks home for every record from where its last read left off through tomorrow, a page of days at a time, and keeps the union by record id beside its own; the Jobs exchange, which already runs at app start, on a change and on coming back to the front, reads home's whole record every time and adds what its log lacks after it. No new live channel: the WebSocket stays game day's alone (LA21). A live push is a later story, only if real use shows these reads aren't enough.",
+  "options": [
+    "Read on screen open and on coming back to the front (chosen)",
+    "Read on a timer while the app is open",
+    "A live push from home (a WebSocket or a notice) to every paired phone"
+  ],
+  "gray": "The owner said the state is home's and left open whether the fix is a fetch or a WebSocket (\"maybe we might want a WebSocket for live instantaneous streaming\"); no check or earlier ruling says how fresh another phone's record must be on this one, and LA21 keeps the only live channel to game day.",
+  "undo": "Record a call that moves this one; add the live channel or timer it chooses beside the reads, which stay as the fallback.",
+  "refs": [
+    "#4048"
+  ]
+}
