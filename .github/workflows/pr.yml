@@ -719,6 +719,12 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
         run: nix develop .#ci --command node scripts/check-stays-put.ts --base "origin/$BASE_REF"
+      # CL1 (docs/ui-fit/README.md, "2k"): the same kind of count, over phone
+      # elements styled as a card that opens something without CardLink.
+      - name: Check that a card that opens something is a CardLink
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: nix develop .#ci --command node scripts/check-card-links.ts --base "origin/$BASE_REF"
       # SN1 (docs/monorepo-boundaries.md, "Inside a React package"): the same
       # kind of count, over listener sets written by hand beside core-utils'
       # createListeners.

@@ -519,6 +519,42 @@ What the count cannot see (a line with no role, a role set by a spread, text
 that changes length in an element that stays) is in the module's header, and
 stays with review and the walks.
 
+### 2k. `pnpm check:card-links` (a count, CL1)
+
+A card that opens something on the phone is drawn by the one shared part,
+`CardLink` (`@some-ui/shared`, #3234; its look is C644, held by
+`card-link-fit`). What keeps a new screen from copying a card's look onto a
+link or a button instead is a count of that shape in the source.
+
+> **CL1: a phone surface styles no tappable element as a card except through
+> `CardLink`, but for the ones listed as opening nothing.**
+>
+> - _Claim:_ every phone source file (`packages/eslint/src/phone-sources.ts`)
+>   with a JSX element other than `CardLink` that can be tapped (a `Link`,
+>   `<a>` or `<button>`, or an element with `to`, `href` or `onClick`), says
+>   no in-place state (`aria-pressed`, `aria-checked`, `aria-selected`,
+>   `aria-expanded`, or a choice role) and carries a `border` or `border-2`
+>   class beside a `rounded-lg` to `rounded-3xl` class, is listed in
+>   `scripts/card-links.allowlist` at its exact count, in a group whose
+>   `Not a card link:` line is true (the element picks, plays or unfolds in
+>   place and opens nothing), or in the `Grandfathered:` group, which only
+>   shrinks.
+> - _Falsified by_ an allowlist hunk that adds or raises an entry under a
+>   `Not a card link:` line that the file it names, as it stands after the
+>   diff, contradicts: the element opens a page, a sheet or a screen. Or a
+>   hunk that rewords a `Not a card link:` line so it no longer says what the
+>   element does in place. Or a hunk that narrows `cardLinkSites` in
+>   `packages/eslint/src/card-links.ts` or `phoneSources` in
+>   `packages/eslint/src/phone-sources.ts`.
+> - _Scope:_ `scripts/card-links.allowlist` and the files it names;
+>   `packages/eslint/src/card-links.ts` and `phone-sources.ts`.
+> - _Why not enforced:_ that each site is listed at its count is enforced
+>   (`pnpm check:card-links`, in root `pnpm lint` and pr.yml). Whether an
+>   element opens something or acts in place is a reading of its handler no
+>   AST can make; nor can a card look with no outline (a shadow or a tint
+>   alone) or classes reached through a variable be counted, which stay
+>   review's.
+
 ### 3. CI
 
 The ui-fit specs ran nowhere until #899. `pnpm test:ui-fit` existed, this
