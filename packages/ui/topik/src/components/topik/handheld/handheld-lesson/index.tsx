@@ -129,6 +129,7 @@ import {
   openingOrder,
   portionDeck,
 } from "@topik/lib/topik/core/portion"
+import { missingOf, scenesToTry } from "@topik/lib/topik/core/routine-arrivals"
 import { routineView } from "@topik/lib/topik/core/routine-status"
 import { TOPIK_LEVELS } from "@topik/lib/topik/generation"
 import { intakeTree } from "@topik/lib/topik/generation/tree-intake"
@@ -149,7 +150,6 @@ import {
 } from "@topik/lib/topik/read-aloud/added-sets"
 import type {
   ReadAloudDeck,
-  ReadAloudWord,
   SetPractice,
 } from "@topik/lib/topik/read-aloud/content"
 import { own } from "@topik/lib/topik/read-aloud/records"
@@ -189,29 +189,6 @@ type HandheldLessonProps = {
    * hungry for?". Read once, on mount.
    */
   initialOpen?: LessonOpening
-}
-
-/**
- * A scene's sets not on the phone yet, as texts, and all its sets' ids; null
- * when one of them can't come in: a scene comes in whole or not at all, as
- * opening it would.
- */
-function missingOf(
-  texts: ReadonlyArray<string>,
-  added: ReadonlyArray<AddedSet>,
-  keptWords: ReadonlyArray<ReadAloudWord>
-): { missing: Array<string>; ids: Array<string> } | null {
-  const ids = texts.flatMap((text) => {
-    const intake = intakeSet(text, added, keptWords)
-    return intake.ok ? [intake.deck.id] : []
-  })
-  if (ids.length !== texts.length) return null
-  return {
-    missing: texts.filter(
-      (_, at) => !added.some((set) => set.deck.id === ids[at])
-    ),
-    ids,
-  }
 }
 
 /** Each set as a card on the list, read as the drill reads it (`decks`). */
@@ -353,9 +330,11 @@ export const HandheldLesson = ({
   // The sets not set aside (MD7): what Read aloud, the menu and the count read.
   const inUse = useMemo(() => setsInUse(added), [added])
   const [setNote, setSetNote] = useState<StorageNote | null>(null)
-  const keepSets = (next: typeof added): void => {
-    readAloud.saveSets(next)
+  /** Whether the phone kept `next`; it shows `next` either way. */
+  const keepSets = (next: typeof added): boolean => {
+    const kept = readAloud.saveSets(next)
     setAdded(next)
+    return kept
   }
   // Each text through the intake in turn, onto what the phone holds: all of
   // them are added, or none and `say` says why. `keep` is the rest of the
@@ -444,8 +423,9 @@ export const HandheldLesson = ({
           ),
         }))
       }
-    } else {
-      keepSets(next)
+    } else if (!keepSets(next) && arriving) {
+      // Not kept: a scene brought in is tried again next time (C2509).
+      return null
     }
     if (gone.size > 0) {
       readAloud.prunePaces(
@@ -516,15 +496,13 @@ export const HandheldLesson = ({
   const [arrivedStore] = useState(() => routineArrived ?? createArrivedStore())
   const triedHere = useRef(new Set<string>())
   const takeArrivals = useEffectEvent((): void => {
-    const arrived = arrivedStore.arrived()
-    const fresh = (routine.data ?? []).flatMap((file) => {
-      if (file.kind !== "scene") return []
-      const key = openedKey(file)
-      if (arrived.has(key) || openedKeys.has(key) || triedHere.current.has(key))
-        return []
-      triedHere.current.add(key)
-      return [{ key, texts: file.decks.map((deck) => JSON.stringify(deck)) }]
-    })
+    const fresh = scenesToTry(
+      routine.data ?? [],
+      arrivedStore.arrived(),
+      openedKeys,
+      triedHere.current
+    )
+    for (const { key } of fresh) triedHere.current.add(key)
     // Each judged against what the phone holds once the one before came in.
     fresh.forEach(({ key, texts }) => {
       const scene = missingOf(texts, readAloud.sets(), readAloud.keptWords())
@@ -540,9 +518,14 @@ export const HandheldLesson = ({
         arrivedStore.markArrived([key])
     })
   })
+  // Never while a drill reads: making room could take the set it reads
+  // (every set, for every word). What arrived meanwhile comes in once it
+  // ends.
+  const drilling = reading !== null
   useEffect(() => {
-    if (routine.data !== undefined && homeSets !== undefined) takeArrivals()
-  }, [routine.data, homeSets])
+    if (routine.data !== undefined && homeSets !== undefined && !drilling)
+      takeArrivals()
+  }, [routine.data, homeSets, drilling])
   // "Ready for you": the sets added and not opened, but for a routine
   // scene's, which are on its card under "From the routine".
   const readyOnList = useMemo(

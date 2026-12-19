@@ -576,6 +576,57 @@ describe("HandheldLesson", () => {
     expect([...arrived.arrived()]).toEqual(["scene/scene-a.json"])
   })
 
+  it("waits while a drill reads, and brings the scene in once it ends (KH6)", async () => {
+    const store = createReadAloudStore(memoryStorage())
+    store.saveSets([
+      { deck: STARTER_SET, addedAt: "a", openedAt: "a", archivedAt: null },
+    ])
+    let answer: (files: ReadonlyArray<RoutineFile>) => void = () => {}
+    renderLesson({
+      homeSets: PAIRED,
+      speaker: voice(() => Promise.resolve({ kind: "heard" })),
+      readAloudStore: store,
+      routineFeed: {
+        list: () =>
+          new Promise((resolve) => {
+            answer = resolve
+          }),
+      },
+    })
+    fireEvent.click(await screen.findByRole("button", { name: /Read aloud/ }))
+    await screen.findByRole("button", { name: "Stop reading aloud" })
+    act(() => answer([sceneNamed("scene-a.json", "a")]))
+    // Long enough for home's answer to land and every effect to run.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+    expect(store.sets().map((set) => set.deck.id)).toEqual([STARTER_SET.id])
+
+    click("Stop reading aloud")
+    await waitFor(() => {
+      expect(store.sets().map((set) => set.deck.id)).toContain("a")
+    })
+  })
+
+  it("leaves a scene unmarked when the phone couldn't keep its sets (KH6)", async () => {
+    const storage = memoryStorage()
+    const store = createReadAloudStore(storage)
+    const arrived = createArrivedStore(memoryStorage())
+    storage.full = true
+    renderLesson({
+      homeSets: PAIRED,
+      speaker: voice(() => Promise.resolve({ kind: "heard" })),
+      readAloudStore: store,
+      routineArrived: arrived,
+      routineFeed: {
+        list: () => Promise.resolve([sceneNamed("scene-a.json", "a")]),
+      },
+    })
+    await screen.findByRole("region", { name: "From the routine" })
+    expect(store.sets()).toEqual([])
+    expect(arrived.arrived().size).toBe(0)
+  })
+
   it("brings nothing in where no home is paired (KH6)", async () => {
     const store = createReadAloudStore(memoryStorage())
     renderLesson({
