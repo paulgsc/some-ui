@@ -17,6 +17,7 @@ import {
   MAX_SCOUT_LOCATION,
   MAX_SCOUT_TITLE,
   MAX_URL,
+  pacificDay,
   TRACKS,
 } from "@some-ui/job-desk"
 import { Badge, Button, Input, Label, Notice, Textarea } from "@some-ui/shared"
@@ -207,11 +208,9 @@ export const JobsScout = (): JSX.Element => {
           id="scout-posted"
           type="date"
           value={posted}
+          max={pacificDay(new Date())}
           disabled={notShown}
-          onChange={(e) => {
-            setPosted(e.target.value)
-            setNotShown(false)
-          }}
+          onChange={(e) => setPosted(e.target.value)}
         />
         <Button
           type="button"

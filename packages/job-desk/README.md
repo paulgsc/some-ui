@@ -82,9 +82,9 @@ run can't read a scout's posting on a board, it takes the place and posted
 date from the scout's Location and Posted, then the company, title and
 anything I left blank from the text I pasted, never from a summary, and it
 scores my fit against the résumé itself (`ROUTINE.md` §3). A posting whose
-page shows no date can still be picked, and the pick says it is undated. So I keep this
-prompt in ChatGPT: it hands me the posting first, and its own fit analysis
-after, which stays out of the scout.
+page shows no date can still be picked, and the pick says it is undated. So I
+keep this prompt in ChatGPT: it hands me the posting first, and its own fit
+analysis after, which stays out of the scout.
 
 ```text
 When you recommend a job to me, start with one block I can paste as it is,
