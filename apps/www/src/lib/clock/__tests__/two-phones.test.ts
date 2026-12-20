@@ -303,6 +303,45 @@ describe("TP1: a record one phone sends home reaches the other's screens", () =>
     expect(a.sees()).toEqual(shown)
   })
 
+  it("resolves two sayings of one minute and order alike on a reset phone, whatever order home holds them in", async () => {
+    const minute = at(TODAY, 9)
+    const saying = (
+      id: string,
+      hour: number,
+      seq: number,
+      replaces?: number
+    ): ClockRecord => ({
+      id,
+      kind: "check-in",
+      day: TODAY,
+      recordedAt: utcInstantOf(minute + seq),
+      body: said({
+        from: at(TODAY, hour),
+        kind: "practice",
+        practice: "topik",
+        recordedAt: replaces === undefined ? minute : minute + 1,
+        seq,
+        ...(replaces === undefined
+          ? {}
+          : { replaces: { recordedAt: minute, seq: replaces } }),
+      }),
+    })
+    const shownOn = async (
+      order: ReadonlyArray<ClockRecord>
+    ): Promise<ReadonlyArray<string>> => {
+      const home = oneHome()
+      for (const r of order) home.hold(r)
+      const fresh = phone("reset", home)
+      await fresh.read()
+      return fresh.sees()
+    }
+    const a = saying("a1", 7, 0)
+    const b = saying("b1", 8, 0)
+    const fix = saying("x-fix", 10, 1, 0)
+    expect(await shownOn([a, b, fix])).toEqual(await shownOn([b, a, fix]))
+    expect(await shownOn([a, b, fix])).toHaveLength(2)
+  })
+
   it("takes the car's stretch another phone sensed, as the owner's (C2533)", async () => {
     const home = oneHome()
     const a = phone("a", home)

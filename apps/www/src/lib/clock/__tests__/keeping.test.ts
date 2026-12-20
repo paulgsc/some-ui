@@ -17,8 +17,13 @@ import { at, world } from "./world"
 const MON = 0
 const NOW = at(MON, 19, 45)
 
-const store: { records: Array<ClockRecord>; recorded: Array<Recorded> } = {
+const store: {
+  records: Array<ClockRecord>
+  fromHome: Array<ClockRecord>
+  recorded: Array<Recorded>
+} = {
   records: [],
+  fromHome: [],
   recorded: [],
 }
 
@@ -33,7 +38,9 @@ vi.mock("@/lib/clock/sittings-home", () => ({
   recordedPractice: (): ReadonlyArray<Recorded> => store.recorded,
 }))
 vi.mock("@/lib/clock/season-home", () => ({ seasonGames: (): [] => [] }))
-vi.mock("@/lib/clock/home-records", () => ({ homeRecords: (): [] => [] }))
+vi.mock("@/lib/clock/home-records", () => ({
+  homeRecords: (): ReadonlyArray<ClockRecord> => store.fromHome,
+}))
 vi.mock("@/lib/clock/stamp", () => ({
   stampNow: (): { id: string; at: string; now: Minute } => ({
     id: `kept-${String(store.records.length)}`,
@@ -45,6 +52,7 @@ vi.mock("@/lib/clock/stamp", () => ({
 }))
 
 beforeEach(() => {
+  store.fromHome = []
   store.records = [
     modeRecord("home/study/topik", { from: at(MON, 19, 25) }, [], {
       id: "dialled",
@@ -60,6 +68,28 @@ beforeEach(() => {
       reached: "finished",
     },
   ]
+})
+
+describe("a saying's order (TP1)", () => {
+  it("counts on from every saying this phone knows, another phone's from home included", async () => {
+    const { keepDeckAnswer } = await import("@/lib/clock/keeping")
+    store.fromHome = [
+      modeRecord("home/study/topik", { from: at(MON, 18) }, [], {
+        id: "other-phone",
+        at: new Date(Date.UTC(2026, 11, 7, 18)).toISOString(),
+        now: at(MON, 18),
+      }),
+    ].map((r) =>
+      r.kind === "mode" ? { ...r, body: { ...r.body, seq: 41 } } : r
+    )
+    keepDeckAnswer({
+      case: "unrecalled",
+      from: at(MON, 19),
+      until: at(MON, 19, 20),
+    })
+    const kept = store.records.at(-1)
+    expect(kept?.kind === "check-in" ? kept.body.seq : null).toBe(42)
+  })
 })
 
 describe("keepAnswer (CLE1)", () => {

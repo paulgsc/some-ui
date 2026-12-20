@@ -158,8 +158,12 @@ const keptTune = (r: Of<"tune">): KeptTune => ({ ...r.body, day: r.day })
  * preferring one of its own origin: a correction made on this phone names a
  * saying of this phone's, one from home's copy one of home's. Before TP1 a
  * phone could only correct its own sayings, so that is exact for every
- * correction kept before it; a correction one phone makes of a saying the
- * other made in its same minute and order is the tolerance #4062 raises.
+ * correction kept before it on a phone that still holds its own. Where
+ * origin can't tell them apart (a reset phone, which holds all of them
+ * from home), or one phone corrects the other's saying of the same minute
+ * and order, the lowest record id wins, the same on every phone: TP1's
+ * tolerance, which #4062 raises. The editor's preview and its current
+ * saying (`./correct`, `./shown`) still know a line by its root's place.
  */
 const placeOf = (s: SaidAt): string =>
   `${String(s.recordedAt)}:${String(s.seq)}`
@@ -192,8 +196,13 @@ function linesOf(
     at.push(r)
     byPlace.set(placeOf(r.body), at)
   }
+  // Of several at one place, the correction's own origin's first, then the
+  // lowest id: every phone resolves a place alike, whatever order it holds
+  // them in.
   const resolve = (place: string, from: Saying): Saying | undefined => {
-    const at = byPlace.get(place) ?? []
+    const at = [...(byPlace.get(place) ?? [])].sort((x, y) =>
+      x.id < y.id ? -1 : x.id > y.id ? 1 : 0
+    )
     return at.find((c) => isOwn(c) === isOwn(from)) ?? at[0]
   }
   const out = new Map<string, { root: SaidAt; line: string }>()
