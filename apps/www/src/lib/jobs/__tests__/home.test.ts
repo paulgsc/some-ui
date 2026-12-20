@@ -3,6 +3,7 @@ import { inMemoryStorage } from "@some-ui/core-utils"
 import type { ForeignFailure } from "@some-ui/intent-kit"
 import { addFailureSink } from "@some-ui/intent-kit"
 import type { Digest, JobsRun } from "@some-ui/job-desk"
+import { decisionsFileName } from "@some-ui/job-desk"
 import { sampleBrief } from "@some-ui/job-desk/sample"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
@@ -26,6 +27,7 @@ import type {
 } from "@/lib/jobs/notice"
 import { NO_NOTICE, NOTICE_KINDS } from "@/lib/jobs/notice"
 import { deliveredThrough, heldSent, homeOutbox } from "@/lib/jobs/sent"
+import { byRecorded, decisionOf } from "@/lib/jobs/standing"
 import { openStored, STORAGE_KEY, writeStored } from "@/lib/jobs/stored"
 
 import { digest, OPENED_AT, run } from "./fixture"
@@ -109,6 +111,9 @@ function keeping(
     },
     fileRefused: (name: string): void => {
       k.current = step(k.current, { type: "file-refused", name })
+    },
+    fileTaken: (name: string): void => {
+      k.current = step(k.current, { type: "file-taken", name })
     },
     noticed: (action: NoticeAction): void => {
       k.current = step(k.current, action)
@@ -194,13 +199,6 @@ const holding =
     if (call.path.startsWith("/jobs/briefs")) {
       return { status: 200, body: { briefs: [] } }
     }
-    // What home recorded itself: only the outcomes it read from mail.
-    if (call.path === "/jobs?source=mail") {
-      const mail = record.filter(
-        (e) => typeof e === "object" && e !== null && "source" in e
-      )
-      return { status: 200, body: { events: mail } }
-    }
     if (call.method === "GET") return { status: 200, body: { events: record } }
     const event: unknown = JSON.parse(call.body ?? "{}")
     return { status: 200, body: { change: "added", event } }
@@ -234,7 +232,29 @@ describe("exchangeJobs", () => {
     expect(ids).not.toContain("x-1")
   })
 
-  it("still fails the read on an event of a known kind that doesn't parse", async () => {
+  it("says once that home holds events this build can't read, not every exchange", async () => {
+    const failures: Array<ForeignFailure> = []
+    const stop = addFailureSink((failure) => failures.push(failure))
+    const k = keeping(withLog)
+    const odd = { id: "odd-1", at: "2026-12-13T10:00:00Z", type: "odd" }
+    await exchangeJobs(k, home(holding([odd])).send)
+    await exchangeJobs(k, home(holding([odd])).send)
+    const odder = { ...odd, id: "odd-2" }
+    await exchangeJobs(k, home(holding([odd, odder])).send)
+    stop()
+    expect(
+      failures
+        .map((f) => f.error.summary)
+        .filter((m) => m.includes("couldn't be read on this phone"))
+    ).toEqual([
+      "1 of home's events couldn't be read on this phone.",
+      "2 of home's events couldn't be read on this phone.",
+    ])
+  })
+
+  it("passes over an event of a known kind this build can't read, and goes on (TP1)", async () => {
+    // Another phone's newer build may record a value this one doesn't know:
+    // its exchange goes on, and a build that reads it takes it in then.
     const k = keeping(withLog)
     const broken = {
       id: "step-mail-2",
@@ -242,12 +262,13 @@ describe("exchangeJobs", () => {
       type: "step-settled",
       source: "mail",
     }
-    const got = await exchangeJobs(k, home(holding([broken])).send)
-    expect(got.kind).not.toBe("synced")
+    const h = home(holding([broken]))
+    expect(await exchangeJobs(k, h.send)).toEqual({ kind: "synced" })
     expect(k.state().log.map((e) => e.id)).not.toContain("step-mail-2")
+    expect(h.calls.map((c) => c.path)).toContain("/jobs/briefs")
   })
 
-  it("sends each event home doesn't hold, once, and reads back only what home recorded itself for a phone with a log", async () => {
+  it("sends each event home doesn't hold, once, and reads back home's whole record for a phone with a log (TP1)", async () => {
     const k = keeping(withLog)
     const h = home(holding())
     expect(await exchangeJobs(k, h.send)).toEqual({ kind: "synced" })
@@ -255,7 +276,7 @@ describe("exchangeJobs", () => {
       "PUT /jobs/events/e1",
       "PUT /jobs/events/e2",
       "PUT /jobs/events/e3",
-      "GET /jobs?source=mail",
+      "GET /jobs",
       "GET /jobs/runs",
       "GET /jobs/digests?after=2026-10-18",
       "GET /jobs/briefs",
@@ -303,6 +324,8 @@ describe("exchangeJobs", () => {
       briefsUnreadBy: null,
       recordRead: true,
       unvouched: [],
+      received: [],
+      takenFiles: [],
     })
     expect(homeOutbox(k.current)).toEqual([])
   })
@@ -344,8 +367,8 @@ describe("exchangeJobs", () => {
       why: "this phone couldn't keep home's record",
     })
 
-    // A phone that has read home's copy reads only mail's, and never lays
-    // home's copy of its own events over its log.
+    // A phone that has read home's copy before never lays home's over its
+    // log: what home holds that it lacks, another phone's, comes after (TP1).
     const own = keeping({
       ...opened,
       home: { ...opened.home, recordRead: true },
@@ -356,7 +379,7 @@ describe("exchangeJobs", () => {
       stamp: { id: "mine", at: "2026-10-19T10:00:00.000Z" },
     })
     await exchangeJobs(own, home(holding(withLog.log)).send)
-    expect(own.current.log.map((e) => e.id)).toEqual(["mine"])
+    expect(own.current.log.map((e) => e.id)).toEqual(["mine", "e1", "e2", "e3"])
   })
 
   it("owes home's restored events and its own again after a reset phone's earlier share, never fewer (JR1)", async () => {
@@ -508,12 +531,17 @@ describe("exchangeJobs", () => {
     expect(reset.current.home.recordRead).toBe(true)
     const calls = h.calls.map((c) => `${c.method} ${c.path}`)
     expect(calls.indexOf("GET /jobs")).toBeGreaterThanOrEqual(0)
-    expect(calls).not.toContain("GET /jobs?source=mail")
-    // The next exchange reads only what home read from mail.
+    // The next exchange reads the whole record again (TP1), and takes in
+    // nothing twice.
     const again = home(holding(withLog.log))
     await exchangeJobs(reset, again.send)
-    expect(again.calls.map((c) => c.path)).toContain("/jobs?source=mail")
-    expect(again.calls.map((c) => c.path)).not.toContain("/jobs")
+    expect(again.calls.map((c) => c.path)).toContain("/jobs")
+    expect(reset.current.log.map((e) => e.id)).toEqual([
+      "e1",
+      "e2",
+      "e3",
+      "mine",
+    ])
   })
 
   it("takes in an application and a reply that waits home read from mail, as held, never sent back (C1940, C1942)", async () => {
@@ -562,9 +590,7 @@ describe("exchangeJobs", () => {
     const k = keeping(withLog)
     const h = home(holding([...withLog.log, mail]))
     expect(await exchangeJobs(k, h.send)).toEqual({ kind: "synced" })
-    expect(h.calls.map((c) => `${c.method} ${c.path}`)).toContain(
-      "GET /jobs?source=mail"
-    )
+    expect(h.calls.map((c) => `${c.method} ${c.path}`)).toContain("GET /jobs")
     expect(k.current.log.map((e) => e.id)).toEqual(["e1", "e2", "e3", mail.id])
     expect(k.current.log.at(-1)).toEqual(mail)
     expect(k.current.home.held).toContain(mail.id)
@@ -600,18 +626,194 @@ describe("exchangeJobs", () => {
     expect(await exchangeJobs(k, send)).toEqual({ kind: "synced" })
     expect(k.current.log.map((e) => e.id)).toEqual(["e1", "e2", "e3", "mine"])
   })
+})
 
-  it("goes on when a home from before the mail outcomes refuses the narrow read", async () => {
-    const k = keeping(withLog)
-    const older = home((call) =>
-      call.path === "/jobs?source=mail"
-        ? { status: 400, body: {} }
-        : holding()(call)
+describe("byRecorded", () => {
+  it("orders by instant whatever the stamp's form, and the same whatever the log's order, an odd stamp last", () => {
+    const at = (id: string, when: string): { id: string; at: string } => ({
+      id,
+      at: when,
+    })
+    const events = [
+      at("c", "2026-10-19T12:00:00Z"),
+      at("x", "not a time"),
+      at("a", "2026-10-19T10:00:00.000Z"),
+      at("b", "2026-10-19T11:00:00.000+00:00"),
+    ]
+    const ids = (es: ReadonlyArray<{ id: string }>): string =>
+      es.map((e) => e.id).join("")
+    expect(ids(byRecorded(events))).toBe("abcx")
+    expect(ids(byRecorded([...events].reverse()))).toBe("abcx")
+  })
+})
+
+describe("TP1: two phones on one home (#4048)", () => {
+  /** One home: every phone's events, kept once each, read whole. */
+  function oneHome(): HomeCall {
+    const held = new Map<string, unknown>()
+    return home((call) => {
+      if (call.method === "PUT" && call.path.startsWith("/jobs/events/")) {
+        const event: unknown = JSON.parse(call.body ?? "{}")
+        const id = decodeURIComponent(call.path.slice("/jobs/events/".length))
+        if (!held.has(id)) held.set(id, event)
+        return {
+          status: 200,
+          body: { change: "added", event: held.get(id) },
+        }
+      }
+      if (call.path === "/jobs")
+        return { status: 200, body: { events: [...held.values()] } }
+      return holding()(call)
+    }).send
+  }
+  const record = (
+    k: ReturnType<typeof keeping>,
+    id: string,
+    pick = SW
+  ): void => {
+    k.current = step(k.current, {
+      type: "record",
+      event: { type: "taken", ...ref(pick) },
+      stamp: { id, at: "2026-10-19T10:00:00.000Z" },
+    })
+  }
+
+  it("brings an event phone A sent home into phone B's record at B's next exchange, in every order, keeping B's own", async () => {
+    type Step = "a-records" | "a-exchanges" | "b-exchanges"
+    const steps: ReadonlyArray<Step> = [
+      "a-records",
+      "a-exchanges",
+      "b-exchanges",
+    ]
+    const orders = steps.flatMap((x) =>
+      steps.flatMap((y) =>
+        steps.flatMap((z) => (new Set([x, y, z]).size === 3 ? [[x, y, z]] : []))
+      )
     )
-    expect(await exchangeJobs(k, older.send)).toEqual({ kind: "synced" })
-    expect(older.calls.map((c) => c.path)).toContain(
-      "/jobs/digests?after=2026-10-18"
+    for (const order of orders) {
+      const send = oneHome()
+      const read = { ...opened, home: { ...opened.home, recordRead: true } }
+      const a = keeping(read)
+      const b = keeping(read)
+      record(b, "b-own", AD)
+      for (const s of order) {
+        if (s === "a-records") record(a, "a-applied")
+        if (s === "a-exchanges") await exchangeJobs(a, send)
+        if (s === "b-exchanges") await exchangeJobs(b, send)
+      }
+      await exchangeJobs(a, send)
+      await exchangeJobs(b, send)
+      const ids = b.current.log.map((e) => e.id)
+      expect(ids, order.join(" ")).toContain("a-applied")
+      expect(ids[0], order.join(" ")).toBe("b-own")
+      // Taken in as held, never sent back as B's own.
+      expect(homeOutbox(b.current), order.join(" ")).toEqual([])
+    }
+  })
+
+  it("never counts phone A's share as phone B's: B's own events stay owed to its next file", async () => {
+    const send = oneHome()
+    const read = { ...opened, home: { ...opened.home, recordRead: true } }
+    const a = keeping(read)
+    const b = keeping(read)
+    record(b, "b1", AD)
+    record(b, "b2")
+    record(a, "a1")
+    // A filed a decisions share covering its first event, and it arrived.
+    a.current = step(a.current, {
+      type: "record-all",
+      events: [
+        {
+          event: {
+            type: "shared",
+            kind: "decisions",
+            day: "2026-10-19",
+            file: "decisions-2026-10-19.json",
+            through: 1,
+            voice: [],
+          },
+          stamp: { id: "a-share", at: "2026-10-19T11:00:00.000Z" },
+        },
+        {
+          event: { type: "arrived", shareId: "a-share" },
+          stamp: { id: "a-arrived", at: "2026-10-19T11:01:00.000Z" },
+        },
+      ],
+    })
+    await exchangeJobs(a, send)
+    await exchangeJobs(b, send)
+    expect(b.current.log.map((e) => e.id)).toEqual([
+      "b1",
+      "b2",
+      "a1",
+      "a-share",
+      "a-arrived",
+    ])
+    expect(b.current.home.unvouched).toContain("a-share")
+    expect(deliveredThrough(b.current, "decisions")).toBe(0)
+    // What B sent, home holds: its own two, never A's.
+    expect(heldSent(b.current)).toBe(2)
+    // A's own share still vouches on A.
+    expect(deliveredThrough(a.current, "decisions")).toBe(1)
+  })
+
+  it("shows both phones the same decision on a pick each decided, the later one (TP1)", async () => {
+    const send = oneHome()
+    const read = { ...opened, home: { ...opened.home, recordRead: true } }
+    const a = keeping(read)
+    const b = keeping(read)
+    a.current = step(a.current, {
+      type: "record",
+      event: { type: "taken", ...ref() },
+      stamp: { id: "a-taken", at: "2026-10-19T10:00:00.000Z" },
+    })
+    b.current = step(b.current, {
+      type: "record",
+      event: {
+        type: "passed",
+        ...ref(),
+        reasons: ["pay"],
+        note: "",
+        voice: [],
+      },
+      stamp: { id: "b-passed", at: "2026-10-19T11:00:00.000Z" },
+    })
+    await exchangeJobs(a, send)
+    await exchangeJobs(b, send)
+    await exchangeJobs(a, send)
+    expect(decisionOf(a.current, D.day, SW.id)).toBe("passed")
+    expect(decisionOf(b.current, D.day, SW.id)).toBe("passed")
+    // Each phone's decisions file names the same event as the one that
+    // decided it, with its reasons.
+    const pickIn = (state: JobsState): unknown => {
+      const file = decisionsFile(state, D.day, "2026-10-19T12:00:00.000Z")
+      if (file === null || !("json" in file)) return null
+      const parsed: unknown = JSON.parse(file.json)
+      return typeof parsed === "object" && parsed !== null && "picks" in parsed
+        ? parsed.picks
+        : null
+    }
+    expect(pickIn(a.current)).toEqual(pickIn(b.current))
+    expect(pickIn(a.current)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: "b-passed", decision: "passed" }),
+      ])
     )
+  })
+
+  it("brings a reset phone both phones' events, home's copy before its own", async () => {
+    const send = oneHome()
+    const read = { ...opened, home: { ...opened.home, recordRead: true } }
+    const a = keeping(read)
+    const b = keeping(read)
+    record(a, "a1")
+    record(b, "b1", AD)
+    await exchangeJobs(a, send)
+    await exchangeJobs(b, send)
+    const reset = keeping(opened)
+    record(reset, "r1")
+    await exchangeJobs(reset, send)
+    expect(reset.current.log.map((e) => e.id)).toEqual(["a1", "b1", "r1"])
   })
 })
 
@@ -988,7 +1190,7 @@ describe("exchangeJobs, the notice home is owed", () => {
     expect(await exchangeJobs(k, h.send)).toEqual({ kind: "synced" })
     const paths = h.calls.map((c) => `${c.method} ${c.path}`)
     expect(paths.slice(3, 6)).toEqual([
-      "GET /jobs?source=mail",
+      "GET /jobs",
       "PUT /jobs/notice",
       "GET /jobs/runs",
     ])
@@ -1290,7 +1492,7 @@ describe("exchangeJobs, filing decisions and scouts with home", () => {
       "PUT /jobs/events/e1",
       "PUT /jobs/events/e2",
       "PUT /jobs/events/e3",
-      "GET /jobs?source=mail",
+      "GET /jobs",
       "PUT /jobs/files/decisions-2026-10-20.json",
       "GET /jobs/runs",
       "GET /jobs/digests?after=2026-10-18",
@@ -1339,26 +1541,45 @@ describe("exchangeJobs, filing decisions and scouts with home", () => {
     const failures: Array<ForeignFailure> = []
     const stop = addFailureSink((failure) => failures.push(failure))
     const k = keeping(withLog, decisionsToday)
-    for (const status of [409, 422]) {
-      k.current = {
-        ...k.current,
-        home: { ...k.current.home, refusedFiles: [] },
-      }
-      const h = home(filing(status))
-      expect(await exchangeJobs(k, h.send)).toEqual({ kind: "synced" })
-      expect(k.current.home.refusedFiles).toEqual(["decisions-2026-10-20.json"])
-      const again = home(filing(status))
-      await exchangeJobs(k, again.send)
-      expect(again.calls.some((c) => c.path.startsWith("/jobs/files/"))).toBe(
-        false
-      )
-    }
+    const h = home(filing(422))
+    expect(await exchangeJobs(k, h.send)).toEqual({ kind: "synced" })
+    expect(k.current.home.refusedFiles).toEqual(["decisions-2026-10-20.json"])
+    const again = home(filing(422))
+    await exchangeJobs(k, again.send)
+    expect(again.calls.some((c) => c.path.startsWith("/jobs/files/"))).toBe(
+      false
+    )
     stop()
     expect(k.current.log.some((e) => e.type === "shared")).toBe(false)
     expect(failures.map((f) => f.error.summary)).toEqual([
       "Home didn’t take decisions-2026-10-20.json; it stays on this phone.",
-      "Home didn’t take decisions-2026-10-20.json; it stays on this phone.",
     ])
+  })
+
+  it("names the next file past a name another phone filed first, and reports nothing (TP1)", async () => {
+    const failures: Array<ForeignFailure> = []
+    const stop = addFailureSink((failure) => failures.push(failure))
+    const k = keeping(withLog, decisionsToday)
+    expect(await exchangeJobs(k, home(filing(409)).send)).toEqual({
+      kind: "synced",
+    })
+    stop()
+    expect(k.current.home.takenFiles).toEqual(["decisions-2026-10-20.json"])
+    expect(k.current.home.refusedFiles).toEqual([])
+    expect(failures).toEqual([])
+    // The file's own name moves past it (`./files`).
+    const day = "2026-10-20"
+    const named = decisionsFile(
+      {
+        ...k.current,
+        home: { ...k.current.home, takenFiles: [decisionsFileName(day, 1)] },
+      },
+      day,
+      `${day}T20:00:00.000Z`
+    )
+    expect(named !== null && "name" in named ? named.name : null).toBe(
+      decisionsFileName(day, 2)
+    )
   })
 
   it("ends forgotten on a 401 while filing, keeping what the events step learned", async () => {

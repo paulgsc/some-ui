@@ -189,13 +189,15 @@ describe("findAssetViolations: copy into a public folder", () => {
     ).toEqual([{ kind: "copy", file: "scripts/d.sh", line: 2, sites: 1 }])
   })
 
-  it("passes the Pages build's copy into its own bundle", () => {
+  it("fails a workflow's copy into a bundle, the Pages build's included", () => {
     expect(
       scan({
         ".github/workflows/pages.yml":
           '  cp -r "$src"/. "apps/www/public/$dir"/',
       })
-    ).toEqual([])
+    ).toEqual([
+      { kind: "copy", file: ".github/workflows/pages.yml", line: 1, sites: 1 },
+    ])
   })
 
   it("reads a package.json's scripts only, at the script's line", () => {
@@ -365,16 +367,15 @@ describe("findAssetViolations: the debt", () => {
 
 describe("findStaleExemptions", () => {
   it("fails each exemption that matches nothing, and none that matches", () => {
-    expect(findStaleExemptions(["a.ts"], () => "")).toHaveLength(4)
+    expect(findStaleExemptions(["a.ts"], () => "")).toHaveLength(3)
     expect(
       findStaleExemptions(
         [
           "apps/mobile/android/app/src/main/res/mipmap-hdpi/ic_launcher.png",
           "extensions/common/brand/icon-16.png",
           "apps/www/src/lib/share-files/index.ts",
-          ".github/workflows/pages.yml",
         ],
-        () => "Filesystem.writeFile(o)\n  cp -r a apps/www/public/sfx/"
+        () => "Filesystem.writeFile(o)"
       )
     ).toEqual([])
   })

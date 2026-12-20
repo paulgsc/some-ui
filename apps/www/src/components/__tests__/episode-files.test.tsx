@@ -10,6 +10,7 @@
 import type { ReactNode } from "react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -47,7 +48,17 @@ const home = vi.hoisted(
     produced: Array<string>
     read: Array<string>
     listed: number
-  } => ({ reads: new Map(), produced: [], read: [], listed: 0 })
+    /** A Save held open, and the wait it was handed; none answers at once. */
+    saving: Array<{ signal: AbortSignal; onSheet: () => void }>
+    holdSave: boolean
+  } => ({
+    reads: new Map(),
+    produced: [],
+    read: [],
+    listed: 0,
+    saving: [],
+    holdSave: false,
+  })
 )
 
 vi.mock("@/lib/call-videos", async (importOriginal) => {
@@ -73,7 +84,16 @@ vi.mock("@/lib/call-videos", async (importOriginal) => {
         step: { asset: "thumbnail", state: "waiting", askedAt: ASKED_AT },
       })
     },
-    saveThumbnail: (): Promise<string> => Promise.resolve("opened"),
+    saveThumbnail: (
+      _feed: string,
+      _key: string,
+      _bytes: string,
+      wait: { signal: AbortSignal; onSheet: () => void }
+    ): Promise<string> => {
+      if (!home.holdSave) return Promise.resolve("opened")
+      home.saving.push(wait)
+      return new Promise(() => undefined)
+    },
     readListAgain: (): Promise<null> => {
       home.listed += 1
       return Promise.resolve(null)
@@ -116,6 +136,8 @@ const show = (shown: Episode): void => {
 
 afterEach(() => {
   cleanup()
+  home.saving.length = 0
+  home.holdSave = false
   home.reads.clear()
   home.produced.length = 0
   home.read.length = 0
@@ -133,6 +155,27 @@ describe("EpisodeFiles", () => {
     const img = await screen.findByAltText(ASSET_WORDS.thumbnail.alt)
     expect(img.getAttribute("src")).toBe("data:image/png;base64,iVBORw0K")
     expect(screen.getByRole("button", { name: ASSET_WORDS.save })).toBeTruthy()
+  })
+
+  it("says it opens the share sheet while Save waits, with Not now; once the sheet opened, the thumbnail may have gone (WT1, C2459)", async () => {
+    home.reads.set("thumbnail", {
+      kind: "there",
+      content: { base64: "iVBORw0K" },
+    })
+    home.holdSave = true
+    show(episode({}))
+    const save = await screen.findByRole("button", { name: ASSET_WORDS.save })
+    fireEvent.click(save)
+    expect(screen.getByText(ASSET_WORDS.saving)).toBeTruthy()
+    expect(save).toHaveProperty("disabled", true)
+    act(() => {
+      home.saving[0]?.onSheet()
+    })
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }))
+    expect(home.saving[0]?.signal.aborted).toBe(true)
+    expect(screen.queryByText(ASSET_WORDS.saving)).toBeNull()
+    expect(screen.getByText(ASSET_WORDS.saveMayHaveGone)).toBeTruthy()
+    expect(save).toHaveProperty("disabled", false)
   })
 
   it("asks home once for a thumbnail it made none of, and puts it on the line", async () => {

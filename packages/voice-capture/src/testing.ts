@@ -41,6 +41,7 @@ export type {
   SimulatedPlayer,
 } from "./lib/pattern-testing"
 export {
+  memorySaving,
   memoryShelf,
   memoryTakes,
   simulatedPage,

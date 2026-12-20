@@ -1,0 +1,21 @@
+{
+  "id": "C2532",
+  "made": "2026-12-19",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/home-link/kinds.ts",
+    "some-ui:apps/www/src/lib/home-link/home-copy.ts",
+    "some-ui:packages/eslint/src/home-kinds.ts"
+  ],
+  "chose": "How a home-owned kind meets a delete (HOME-STATE HS1, #4050): a log is never deleted from, so its copies merge as a grow-only set by id; a kind whose records can be deleted, let go or moved on home (My data's delete, Let go, Takes' stations) is a doc, whose state is home's answer, so a record home no longer holds leaves the view and is never brought back from another phone's copy or outbox. check:home-kinds fails a log with a DELETE route. And an outbox never lets go of what it hasn't sent: at a cap it refuses a new record and says so; only a cache beside it may let go of what home holds.",
+  "options": [
+    "A log has no delete; a deletable kind is a doc, home's answer wins (chosen)",
+    "Tombstones in every log: a delete receipt as a record that wins in the merge",
+    "Grow-only logs everywhere, deletes left to each kind"
+  ],
+  "gray": "The owner's delete is one path (My data, LA19) and home keeps its receipt, but no ruling says how a phone's copy of home's state treats a record home deleted; tombstones and docs both keep it gone, and only the record's shape says which is simpler.",
+  "undo": "Record a call that moves this one; give a log kind a tombstone record kind and let check:home-kinds accept a DELETE on a log that declares it.",
+  "refs": [
+    "#4050"
+  ]
+}

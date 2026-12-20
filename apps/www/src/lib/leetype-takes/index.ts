@@ -15,9 +15,10 @@ import type {
   SpokenTakes,
   SpokenTakeSnapshot,
 } from "@some-ui/leetype"
-import type { PatternTake } from "@some-ui/voice-capture"
+import type { PatternTake, savingShelf } from "@some-ui/voice-capture"
 
 import { boundedList } from "@/lib/bounded-list"
+import type { PatternDesk } from "@/lib/takes-desk"
 import { inView, makesRoom, patternDesk } from "@/lib/takes-desk"
 
 export type { Take as LeetypeTake } from "@/lib/takes-desk"
@@ -26,13 +27,24 @@ export const LEETYPE_TAKES_MAX = 40
 /** A spoken answer runs up to sixty seconds (Def. 9.5). */
 const MAX_MS = 60_000
 
-const desk = patternDesk({
-  key: "some-ui:leetype-takes",
-  screen: "leetype.spoken-answer",
-  from: "leetype",
-  dbName: "some-ui.leetype-takes",
-  limits: { max: LEETYPE_TAKES_MAX, maxMs: MAX_MS },
-})
+/**
+ * The desk, its audio on `shelf`: the device's own unless a test gives one
+ * in memory (MIC7c).
+ */
+export function leetypeDesk(
+  shelf?: ReturnType<typeof savingShelf>
+): PatternDesk {
+  return patternDesk({
+    key: "some-ui:leetype-takes",
+    screen: "leetype.spoken-answer",
+    from: "leetype",
+    dbName: "some-ui.leetype-takes",
+    limits: { max: LEETYPE_TAKES_MAX, maxMs: MAX_MS },
+    shelf,
+  })
+}
+
+const desk = leetypeDesk()
 
 /** A settled answer's note, by its own id. */
 export type LeetypeTakeNote = SpokenTakeNote & {
@@ -89,72 +101,6 @@ const roomFor = (): LeetypeTakeNote | null =>
 const notesFull = (): boolean =>
   notes.read().length >= LEETYPE_TAKES_MAX && roomFor() === null
 
-/**
- * The port's snapshot, made again only when the takes change or either list
- * fills. A take needs room on both, so `full` when either is; a typed answer
- * needs only a note, so `notesFull` alone stops it. The two part whenever a
- * take is kept with no note: one that answered nothing (the learner moved
- * on, or the surface closed mid-take), one a Redo superseded or Let go set
- * aside, or one an export kept because it could not read its audio while
- * letting its note go.
- */
-function adapted(): () => SpokenTakeSnapshot {
-  let from: ReadonlyArray<PatternTake> | null = null
-  let fromFull = false
-  let fromNotesFull = false
-  let made: SpokenTakeSnapshot | null = null
-  return () => {
-    const phone = desk.phone()
-    const takes = phone.takes.getSnapshot()
-    const noRoom = notesFull()
-    const full = phone.full() || noRoom
-    if (
-      made === null ||
-      takes !== from ||
-      full !== fromFull ||
-      noRoom !== fromNotesFull
-    ) {
-      from = takes
-      fromFull = full
-      fromNotesFull = noRoom
-      made = { takes, full, notesFull: noRoom }
-    }
-    return made
-  }
-}
-
-let port: SpokenTakes | null = null
-
-export function phoneSpokenTakes(): SpokenTakes {
-  port ??= {
-    pattern: desk.phone().pattern,
-    getSnapshot: adapted(),
-    subscribe: (listener): (() => void) => {
-      notesListeners.add(listener)
-      const stop = desk.phone().takes.subscribe(listener)
-      return (): void => {
-        notesListeners.delete(listener)
-        stop()
-      }
-    },
-    note: (note): boolean => {
-      // Refused when full, never evicting one home does not hold.
-      if (notesFull()) return false
-      const room = roomFor()
-      if (room !== null && !notes.remove(({ id }) => id === room.id)) {
-        return false
-      }
-      const kept = notes.put(
-        { ...note, id: crypto.randomUUID(), notedAt: Date.now() },
-        () => false
-      )
-      notesMoved()
-      return kept !== "unwritable"
-    },
-  }
-  return port
-}
-
 export const sweepLeetypeTakes = desk.sweep
 
 /** The takes' desk, for the copy home (`lib/home-link/voice-copy`). */
@@ -189,25 +135,107 @@ export function leetypeNotesHeldByHome(
   notesMoved()
 }
 
-/**
- * The notes and the takes with their audio, for the study-context export:
- * those in view. A take recorded again or set aside is out of what routines
- * read (D2, D3), and so is the note of what it answered.
- */
-export async function leetypeTakesForExport(): Promise<{
+/** The study-context export's notes and takes. */
+export type LeetypeExport = {
   notes: Array<LeetypeTakeNote>
-  takes: Awaited<ReturnType<typeof desk.forExport>>
-}> {
-  const aside = new Set(
-    desk
-      .kept()
-      .filter((take) => !inView(take))
-      .map(({ id }) => id)
-  )
-  return {
-    notes: notes
-      .read()
-      .filter((note) => note.take === null || !aside.has(note.take)),
-    takes: await desk.forExport(),
-  }
+  takes: Awaited<ReturnType<PatternDesk["forExport"]>>
 }
+
+/**
+ * The spoken answers' port and export over `desk`, beside the phone's one
+ * list of notes: the phone's desk below, one in memory in a test (MIC7c).
+ */
+export function spokenTakesOn(desk: PatternDesk): {
+  readonly phoneSpokenTakes: () => SpokenTakes
+  readonly leetypeTakesForExport: () => Promise<LeetypeExport>
+} {
+  /**
+   * The port's snapshot, made again only when the takes change or either list
+   * fills. A take needs room on both, so `full` when either is; a typed answer
+   * needs only a note, so `notesFull` alone stops it. The two part whenever a
+   * take is kept with no note: one that answered nothing (the learner moved
+   * on, or the surface closed mid-take), one a Redo superseded or Let go set
+   * aside, or one an export kept because it could not read its audio while
+   * letting its note go.
+   */
+  function adapted(): () => SpokenTakeSnapshot {
+    let from: ReadonlyArray<PatternTake> | null = null
+    let fromFull = false
+    let fromNotesFull = false
+    let made: SpokenTakeSnapshot | null = null
+    return () => {
+      const phone = desk.phone()
+      const takes = phone.takes.getSnapshot()
+      const noRoom = notesFull()
+      const full = phone.full() || noRoom
+      if (
+        made === null ||
+        takes !== from ||
+        full !== fromFull ||
+        noRoom !== fromNotesFull
+      ) {
+        from = takes
+        fromFull = full
+        fromNotesFull = noRoom
+        made = { takes, full, notesFull: noRoom }
+      }
+      return made
+    }
+  }
+
+  let port: SpokenTakes | null = null
+
+  function phoneSpokenTakes(): SpokenTakes {
+    port ??= {
+      pattern: desk.phone().pattern,
+      getSnapshot: adapted(),
+      subscribe: (listener): (() => void) => {
+        notesListeners.add(listener)
+        const stop = desk.phone().takes.subscribe(listener)
+        return (): void => {
+          notesListeners.delete(listener)
+          stop()
+        }
+      },
+      note: (note): boolean => {
+        // Refused when full, never evicting one home does not hold.
+        if (notesFull()) return false
+        const room = roomFor()
+        if (room !== null && !notes.remove(({ id }) => id === room.id)) {
+          return false
+        }
+        const kept = notes.put(
+          { ...note, id: crypto.randomUUID(), notedAt: Date.now() },
+          () => false
+        )
+        notesMoved()
+        return kept !== "unwritable"
+      },
+    }
+    return port
+  }
+
+  /**
+   * The notes and the takes with their audio, for the study-context export:
+   * those in view. A take recorded again or set aside is out of what routines
+   * read (D2, D3), and so is the note of what it answered.
+   */
+  async function leetypeTakesForExport(): Promise<LeetypeExport> {
+    const aside = new Set(
+      desk
+        .kept()
+        .filter((take) => !inView(take))
+        .map(({ id }) => id)
+    )
+    return {
+      notes: notes
+        .read()
+        .filter((note) => note.take === null || !aside.has(note.take)),
+      takes: await desk.forExport(),
+    }
+  }
+
+  return { phoneSpokenTakes, leetypeTakesForExport }
+}
+
+export const { phoneSpokenTakes, leetypeTakesForExport } = spokenTakesOn(desk)
