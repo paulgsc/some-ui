@@ -10,25 +10,6 @@ import {
   phoneSpokenTakes,
 } from "@/lib/leetype-takes"
 
-// oxlint-disable-next-line one-owner/no-hand-written-microphone -- stands in for the shelf this module builds on import, which no seam lets a test hand in (#2447)
-vi.mock("@some-ui/voice-capture", async (actual) => {
-  const shelf = {
-    put: vi.fn(() => Promise.resolve()),
-    remove: vi.fn(() => Promise.resolve()),
-    ids: (): Promise<Array<string>> => Promise.resolve([]),
-    get: (): Promise<null> => Promise.resolve(null),
-  }
-  return {
-    ...(await actual<object>()),
-    savingShelf: (): object => ({
-      shelf: () => shelf,
-      saving: vi.fn(),
-      isSaving: () => false,
-    }),
-    micRecorder: vi.fn(),
-  }
-})
-
 const NOTE = {
   take: null,
   file: "t1-01",
