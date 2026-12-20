@@ -73,7 +73,10 @@ export function workedOf(
 ): Worked | null {
   if (handOffs === undefined || handOffs.length === 0) return null
   const named = handOffs.flatMap(({ cameBack }) =>
-    cameBack === undefined || cameBack.with === "none" ? [] : [cameBack.with]
+    cameBack === undefined || cameBack.with === "none"
+      ? []
+      : // A model this build doesn't know by name is another model.
+        [WORK_MODELS.find((model) => model === cameBack.with) ?? "other"]
   )
   const models = WORK_MODELS.filter((model) => named.includes(model))
   if (models.length > 0) return { kind: "with", models }

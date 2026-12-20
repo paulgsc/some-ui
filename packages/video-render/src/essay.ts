@@ -900,6 +900,10 @@ function doneProblems(ticket: EssayTicket): Array<string> {
     )
   if (answered && ticket.beside === undefined)
     problems.push(`${ticket.id}: it was answered, and it has no comparison`)
+  if (ticket.worked !== undefined && ticket.beside === undefined)
+    problems.push(
+      `${ticket.id}: how it was worked is shown on the comparison, and it has none`
+    )
   if (ticket.worked?.kind === "with") {
     const { models } = ticket.worked
     if (new Set(models).size !== models.length)

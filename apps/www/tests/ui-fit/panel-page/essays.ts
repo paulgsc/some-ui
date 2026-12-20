@@ -192,15 +192,15 @@ export function withForks(): Essay {
       because: "one allocation per batch, and the rate holds",
     },
     said: "The agent listed three options. None meets all three constraints.",
-    // A pick of the recommended (A): a fork left alone is never judged
-    // from version 8 (C2553).
+    // A pick of the recommended (A), placed `reasoned` as a pick of it is:
+    // a fork left alone is never judged from version 8 (C2553).
     judged: {
       decision: { kind: "option", option: "A" },
       verdict: {
         kind: "off",
         why: "A breaks S1: a `String` per field allocates on every record.",
       },
-      placement: "trusted",
+      placement: "reasoned",
     },
   }
   return essay

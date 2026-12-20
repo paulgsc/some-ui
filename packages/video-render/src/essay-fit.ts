@@ -49,7 +49,7 @@
  */
 
 import type { Essay, EssayTicket } from "./essay"
-import { ESSAY_DONE_VERSION, SOLO_LEVELS, WORK_MODELS } from "./essay"
+import { ESSAY_DONE_VERSION, SOLO_LEVELS } from "./essay"
 import { CARD, inline, lines, list, SNUG, TAG, tight } from "./essay-card"
 import {
   citeOf,
@@ -157,7 +157,7 @@ function bestOf(
   ])
 }
 
-/** The size the SOLO scale's label line is set at (`Solo`'s `Field`). */
+/** The size the SOLO scale's label line is set at (the stage's `Solo`). */
 const SOLO_LABEL_EM = 0.7
 
 /** The SOLO scale as `Solo` draws it: a label, the five levels, the source. */
@@ -197,9 +197,6 @@ function beside(ticket: EssayTicket, version: number): number {
   )
 }
 
-/** The longest "how you worked" line (RR35): every model named. */
-const WORKED_MOST = workedLine({ kind: "with", models: [...WORK_MODELS] })
-
 /** The beside scene of `rows`, under SOLO's `why` (null for a silence's one line). */
 function besideOf(
   rows: ReadonlyArray<{
@@ -233,7 +230,8 @@ function besideOf(
   const why =
     soloWhy === null ? lineOf(em) : lines(inline(soloWhy, em), CARD.width, em)
   // How it was worked (RR35) shares SOLO's label line, set in its case to
-  // the label's right; it takes a line of its own only past the card.
+  // the label's right. Should the two ever run past the card, the worked
+  // words wrap in their own column: a line more, counted here.
   const workedH =
     worked === null ||
     widthOf(ESSAY_STAGE_WORDS.solo, "caps", SOLO_LABEL_EM) +
@@ -495,11 +493,10 @@ export function pointsFit(
     ["best", bestOf(points.map((to) => ({ to, best: "" })))],
     [
       "beside",
-      // How it was worked isn't known yet: measured at its longest.
       besideOf(
         points.map((to) => ({ to, cite: null, note: undefined })),
         null,
-        WORKED_MOST
+        null
       ),
     ],
   ] as const

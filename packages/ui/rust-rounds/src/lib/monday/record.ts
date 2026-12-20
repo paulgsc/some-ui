@@ -66,7 +66,12 @@ const TicketRecordSchema = z.object({
         at: Instant,
         cameBack: z
           .object({
-            with: z.enum(["claude", "chatgpt", "gemini", "other", "none"]),
+            /**
+             * claude, chatgpt, gemini, other or none, as the phone keeps
+             * them; read as a string so a word a newer phone adds never
+             * refuses the week's record (`workedOf` reads it as other).
+             */
+            with: z.string(),
             at: Instant,
           })
           .optional(),

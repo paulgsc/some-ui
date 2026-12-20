@@ -387,8 +387,11 @@ function essayTicket(
     question: { said: values.question },
     best: { said: values.best },
     ...(values.beside === undefined ? {} : { beside: { said: values.beside } }),
-    // How it was worked is code's, from home's record, never the model's.
-    ...(ticket.worked === null ? {} : { worked: ticket.worked }),
+    // How it was worked is code's, from home's record, never the model's,
+    // and shown on the comparison: a ticket with none carries none (C2553).
+    ...(ticket.worked === null || values.beside === undefined
+      ? {}
+      : { worked: ticket.worked }),
     dives: values.dives,
   }
 }

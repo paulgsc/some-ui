@@ -1302,6 +1302,12 @@ describe("feedback on what was done (version 8)", () => {
         })
       )
     ).toEqual([`${partly.id}: a model it was worked with is named twice`])
+    // Shown on the comparison, so a ticket with none carries none.
+    expect(
+      problemsOf(withTicket({ ...left, worked: { kind: "unsaid" } }))
+    ).toEqual([
+      `${left.id}: how it was worked is shown on the comparison, and it has none`,
+    ])
   })
 
   it("draws an unmarked point or a ticket with no comparison only from version 8", () => {
@@ -1313,6 +1319,15 @@ describe("feedback on what was done (version 8)", () => {
     )
     expect(problems).toContain(
       `${left.id}: a ticket with no comparison is drawn from version 8 of the template`
+    )
+    const worked = problemsOf({
+      ...at7,
+      tickets: at7.tickets.map((t) =>
+        t.id === partly.id ? { ...t, worked: { kind: "alone" as const } } : t
+      ),
+    })
+    expect(worked).toContain(
+      `${partly.id}: how it was worked is drawn from version 8 of the template`
     )
   })
 })

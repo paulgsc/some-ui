@@ -12,7 +12,6 @@ import {
   questionCodeEm,
   questionFit,
   sampleEssay,
-  WORK_MODELS,
 } from "@some-ui/video-render"
 import { describe, expect, it } from "vitest"
 
@@ -23,9 +22,9 @@ const LONG =
 
 /**
  * The sample's first ticket asking `points`, answered, with every other
- * text at its least and how it was worked at its longest (RR35). A week is
- * written before anyone answers it, so its points must fit the comparison
- * an answer would bring, the "how you worked" line included.
+ * text at its least. A week is written before anyone answers it, so its
+ * points must fit the comparison an answer would bring. How it was worked
+ * (RR35) shares SOLO's label line, so it takes no height of its own.
  */
 function leastEssayOf(points: ReadonlyArray<string>): {
   essay: Essay
@@ -43,7 +42,6 @@ function leastEssayOf(points: ReadonlyArray<string>): {
     marks: points.map(() => ({ mark: "covered" })),
     solo: { ...ticket.answer.solo, why: "." },
   }
-  ticket.worked = { kind: "with", models: [...WORK_MODELS] }
   // A dive on each of its first two points, as a ticket of two or more points.
   ticket.dives = ticket.dives
     .slice(0, Math.min(2, points.length))

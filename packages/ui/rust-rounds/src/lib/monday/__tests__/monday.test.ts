@@ -1047,7 +1047,7 @@ describe("a week answered point by point (RR24)", () => {
 
 /**
  * RR29 (#3257): the after-deadline best fit of a `/2` week's forks
- * (`some-ui.rust-monday-values/2`). Each listed option is set against the
+ * (`some-ui.rust-monday-values/2`, now `/3`). Each listed option is set against the
  * week's stated constraints by id, the best is named, listed or hidden,
  * and nothing rests on a constraint the week didn't state.
  */
@@ -1283,6 +1283,10 @@ describe("how a ticket was worked (RR35)", () => {
       kind: "with",
       models: ["other"],
     })
+    // A word a newer phone adds reads as another model, never a refusal.
+    expect(
+      workedOf([{ at: AT, cameBack: { with: "copilot", at: AT } }])
+    ).toEqual({ kind: "with", models: ["other"] })
   })
 
   it("carries it from home's record into the essay, and leaves the reading as it was", () => {

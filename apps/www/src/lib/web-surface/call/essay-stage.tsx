@@ -309,10 +309,10 @@ const Code = ({ code, em }: { code: string; em?: number }): JSX.Element => (
   </pre>
 )
 
-/** The whole SOLO scale, the answer's level marked when there is one. */
 /**
- * The SOLO scale, and on its label's line, to the right, how the ticket was
- * worked (RR35, C2553): beside understanding, never part of it.
+ * The whole SOLO scale, the answer's level marked when there is one, and on
+ * its label's line, to the right, how the ticket was worked (RR35, C2553):
+ * beside understanding, never part of it.
  */
 const Solo = ({
   level,
