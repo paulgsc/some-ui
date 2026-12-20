@@ -16,7 +16,8 @@
  *    - `question`: its spec and speak-to points;
  *    - `answer`: the owner's take, played whole and captioned with its
  *      transcript; for a ticket left unanswered, the silence and the guess
- *      at why; for a take home couldn't make out, a silence that says so
+ *      at why (up to version 7; from version 8, `ESSAY_DONE_VERSION`, no
+ *      scene at all); for a take home couldn't make out, a silence that says so
  *      (`./verdict`). From version 3 (`ESSAY_POINT_VERSION`, RR24) a
  *      speak-to point answered by a take of its own has an `answer` scene
  *      of its own after the ticket's (`points[j].answer`), and a ticket
@@ -27,7 +28,9 @@
  *      partly or missing, with the SOLO level and the whole scale;
  *    - `dive`, twice (K = `ESSAY_DIVES`; once for a ticket of one point):
  *      the biggest gaps, 2 to 5 minutes each; a point with no gap goes one
- *      step past the ticket.
+ *      step past the ticket. From version 8 the comparison and the dives
+ *      speak only to the points spoken to, and a ticket left unanswered
+ *      has neither.
  * 3. `weeks`: over the weeks, each concept's SOLO level per week, decay and
  *    fading, and the role line (#2694), all the decay record's derivation
  *    (RR19, `@some-ui/rust-rounds`' `lib/decay`).
@@ -71,6 +74,7 @@ import {
   gapOf,
   hasPointAnswers,
   nextWeekProblems,
+  spokenPoints,
 } from "./essay-reads"
 import { FORMAT_SCHEMA, versionRefusal, words } from "./format"
 import type { Format, Shape } from "./format"
@@ -85,7 +89,7 @@ export const ESSAY_SCHEMA = "some-ui.rust-essay/1"
 export const ESSAY_ID = "rust-essay"
 
 /** The newest version `essayFormat` gives, pinned as `v<n>.json` under `templates/`. */
-export const ESSAY_VERSION = 7
+export const ESSAY_VERSION = 8
 
 /**
  * The first version whose chart draws the decay record's two later cells
@@ -129,7 +133,30 @@ export const ESSAY_CAST_VERSION = 6
  */
 export const ESSAY_VOICES_VERSION = 7
 
-/** The deep dives per ticket, on its biggest gaps: K (owner, 2026-11-07). */
+/**
+ * The first version whose feedback speaks only to what was done (RR33,
+ * #4055; the owner, 2026-12-20, C2553, which moves 2026-11-07's "not
+ * answering is an answer"):
+ *
+ * - **No guess at a silence.** A ticket or point left unanswered has no
+ *   answer scene and nothing said over it; only a take home couldn't make
+ *   out still says so (`UNHEARD_SAID`), since something was said.
+ * - **No point marked missing.** A take of the whole ticket marks only the
+ *   points it spoke to, `covered` or `partly`; one it didn't speak to is
+ *   `null`, and the comparison lists only the points spoken to.
+ * - **Dives go into what was said,** never into the biggest gaps: one per
+ *   point spoken to, up to `ESSAY_DIVES`, deeper from where the answer
+ *   stood or one step past the ticket. A ticket left unanswered has its
+ *   question and best fit, and no comparison and no dive; a take of the
+ *   whole ticket always has its comparison, its SOLO level on it.
+ * - **A fork left alone is never judged:** no `judged` whose decision is
+ *   the recommended by default.
+ *
+ * It draws everything version 7 does.
+ */
+export const ESSAY_DONE_VERSION = 8
+
+/** The deep dives per ticket: K (owner, 2026-11-07); from version 8, into what was said (`ESSAY_DONE_VERSION`). */
 export const ESSAY_DIVES = 2
 
 /** The most tickets a week has (`some-ui.rust-week/1` and `/2`). */
@@ -191,6 +218,37 @@ export const LEITNER = {
 /** How a speak-to point of the owner's answer stands beside the best fit. */
 export const MARKS = ["covered", "partly", "missing"] as const
 export type Mark = (typeof MARKS)[number]
+
+/**
+ * The models a ticket can have been worked through with (RR35, #4057): the
+ * phone's "Work it through with any model" and the owner's word on return.
+ */
+export const WORK_MODELS = ["claude", "chatgpt", "gemini", "other"] as const
+export type WorkModel = (typeof WORK_MODELS)[number]
+
+/**
+ * How a ticket was worked (RR35; C2553), from version 8, filled in by code
+ * from home's record of its hand-offs, never by a model: with the models the
+ * owner named on return; copied for a chat and worked alone; or copied with
+ * no word on how it went. Absent when no hand-off is on record, which says
+ * nothing, since an older home or phone never asked. It sits beside
+ * understanding and never lowers it: shown on the comparison, never said.
+ */
+export const WorkedSchema = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.literal("with"),
+    models: z.array(z.enum(WORK_MODELS)).min(1).max(WORK_MODELS.length),
+  }),
+  z.strictObject({ kind: z.literal("alone") }),
+  z.strictObject({ kind: z.literal("unsaid") }),
+])
+export type Worked = z.infer<typeof WorkedSchema>
+
+/** The marks a point spoken to takes from version 8 (`ESSAY_DONE_VERSION`): never `missing`. */
+export const SPOKEN_MARKS = [
+  "covered",
+  "partly",
+] as const satisfies ReadonlyArray<Mark>
 
 export type Section =
   | "ask"
@@ -319,9 +377,11 @@ export function essayFormat(version: number = ESSAY_VERSION): Format {
         version,
         "answer",
         "Your answer",
-        version >= ESSAY_POINT_VERSION
-          ? "Your take, played whole, or a point's own take; or the silence, and a guess at why"
-          : "Your take, played whole; or the silence, and a guess at why",
+        version >= ESSAY_DONE_VERSION
+          ? "Your take, played whole, or a point's own take; left out where nothing was said"
+          : version >= ESSAY_POINT_VERSION
+            ? "Your take, played whole, or a point's own take; or the silence, and a guess at why"
+            : "Your take, played whole; or the silence, and a guess at why",
         45_000
       ),
       scene(
@@ -335,7 +395,9 @@ export function essayFormat(version: number = ESSAY_VERSION): Format {
         version,
         "beside",
         "The best fit beside yours",
-        "Each point covered, partly or missing, and where that sits on SOLO",
+        version >= ESSAY_DONE_VERSION
+          ? "Each point you spoke to, covered or partly, and where that sits on SOLO; left out where nothing was said"
+          : "Each point covered, partly or missing, and where that sits on SOLO",
         50_000
       ),
       ...(version >= ESSAY_FORK_VERSION
@@ -353,7 +415,9 @@ export function essayFormat(version: number = ESSAY_VERSION): Format {
         version,
         "dive",
         "A deep dive",
-        "One of the biggest gaps, from the ground up, or one step past the ticket",
+        version >= ESSAY_DONE_VERSION
+          ? "Deeper into a point you spoke to, from where your answer stood, or one step past the ticket"
+          : "One of the biggest gaps, from the ground up, or one step past the ticket",
         180_000
       ),
       scene(
@@ -428,8 +492,12 @@ const AnswerSchema = z.discriminatedUnion("kind", [
     kind: z.literal("take"),
     /** What the owner said, as home heard it: the answer scene's caption. */
     transcript: words,
-    /** Each speak-to point, in order, as it stands beside the best fit. */
-    marks: z.array(PointMarkSchema),
+    /**
+     * Each speak-to point, in order, as it stands beside the best fit; from
+     * version 8 (`ESSAY_DONE_VERSION`) `null` for one the take didn't speak
+     * to, which is never marked.
+     */
+    marks: z.array(PointMarkSchema.nullable()),
     solo: SoloSchema,
   }),
   SilenceSchema.refine(
@@ -593,9 +661,16 @@ const TicketSchema = z.strictObject({
   answer: AnswerSchema,
   question: SaidSchema,
   best: SaidSchema,
-  beside: SaidSchema,
-  /** `ESSAY_DIVES`, or one for a ticket of one point (version 4). */
-  dives: z.array(DiveSchema).min(1).max(ESSAY_DIVES),
+  /** The comparison; from version 8 absent for a ticket left unanswered. */
+  beside: SaidSchema.optional(),
+  /** How it was worked (RR35), from version 8; shown on the comparison. */
+  worked: WorkedSchema.optional(),
+  /**
+   * `ESSAY_DIVES`, or one for a ticket of one point (version 4); from
+   * version 8 one per point spoken to, up to `ESSAY_DIVES`, and none for a
+   * ticket left unanswered.
+   */
+  dives: z.array(DiveSchema).max(ESSAY_DIVES),
 })
 
 const soloLevel = z.number().int().min(1).max(SOLO_LEVELS.length)
@@ -735,31 +810,127 @@ function ticketProblems(ticket: EssayTicket, version: number): Array<string> {
     problems.push(
       `${ticket.id}: a point answered by a take of its own is drawn from version ${ESSAY_POINT_VERSION} of the template`
     )
-  if (byPointsOnly(ticket) && !ticket.points.every((p) => p.answer))
-    problems.push(
-      `${ticket.id}: its silence carries no guess at why, and a point has no answer of its own`
-    )
   if (ticket.answer.kind === "take" && ticket.answer.marks.length !== points)
     problems.push(
       `${ticket.id}: its answer marks ${ticket.answer.marks.length} points, and it has ${points}`
-    )
-  const dives = Math.min(ESSAY_DIVES, points)
-  if (ticket.dives.length !== dives)
-    problems.push(
-      `${ticket.id}: it has ${ticket.dives.length} deep dives; its points take ${dives}`
     )
   const dived = ticket.dives.map((dive) => dive.point)
   if (dived.some((point) => point >= points))
     problems.push(`${ticket.id}: a deep dive goes into a point it doesn't have`)
   if (new Set(dived).size !== dived.length)
     problems.push(`${ticket.id}: two deep dives go into the same point`)
+  problems.push(
+    ...(version >= ESSAY_DONE_VERSION
+      ? doneProblems(ticket)
+      : gapProblems(ticket))
+  )
+  return problems
+}
+
+/**
+ * Up to version 7: a silence carries a guess unless every point has an
+ * answer of its own, every ticket has a comparison, and K dives go into
+ * the K biggest gaps.
+ */
+function gapProblems(ticket: EssayTicket): Array<string> {
+  const problems: Array<string> = []
+  const points = ticket.points.length
+  if (byPointsOnly(ticket) && !ticket.points.every((p) => p.answer))
+    problems.push(
+      `${ticket.id}: its silence carries no guess at why, and a point has no answer of its own`
+    )
+  if (ticket.answer.kind === "take" && ticket.answer.marks.includes(null))
+    problems.push(
+      `${ticket.id}: a point left unmarked is drawn from version ${ESSAY_DONE_VERSION} of the template`
+    )
+  if (ticket.beside === undefined)
+    problems.push(
+      `${ticket.id}: a ticket with no comparison is drawn from version ${ESSAY_DONE_VERSION} of the template`
+    )
+  if (ticket.worked !== undefined)
+    problems.push(
+      `${ticket.id}: how it was worked is drawn from version ${ESSAY_DONE_VERSION} of the template`
+    )
+  const dives = Math.min(ESSAY_DIVES, points)
+  if (ticket.dives.length !== dives)
+    problems.push(
+      `${ticket.id}: it has ${ticket.dives.length} deep dives; its points take ${dives}`
+    )
   // K dives go into the K biggest gaps: no point left out has a bigger one.
+  const dived = ticket.dives.map((dive) => dive.point)
   const least = Math.min(...dived.map((point) => gapOf(ticket, point)))
   for (let point = 0; point < points; point++)
     if (!dived.includes(point) && gapOf(ticket, point) > least)
       problems.push(
         `${ticket.id}: point ${point + 1} has a bigger gap than a deep dive's, and no deep dive`
       )
+  return problems
+}
+
+/**
+ * From version 8 (`ESSAY_DONE_VERSION`): nothing speaks to what wasn't
+ * done. No silence carries a guess, no point is marked missing, a ticket
+ * left unanswered has no comparison and no dive, every dive goes into a
+ * point spoken to, and a fork left alone is never judged.
+ */
+function doneProblems(ticket: EssayTicket): Array<string> {
+  const problems: Array<string> = []
+  const silences = [
+    ticket.answer,
+    ...ticket.points.flatMap(({ answer }) =>
+      answer === undefined ? [] : [answer]
+    ),
+  ]
+  if (silences.some((answer) => answer.kind === "silence" && answer.guess))
+    problems.push(
+      `${ticket.id}: a silence carries a guess at why; from version ${ESSAY_DONE_VERSION} nothing is said of what wasn't done`
+    )
+  const marks = [
+    ...(ticket.answer.kind === "take" ? ticket.answer.marks : []),
+    ...ticket.points.flatMap(({ answer }) =>
+      answer?.kind === "take" ? [answer.mark] : []
+    ),
+  ]
+  if (marks.some((mark) => mark?.mark === "missing"))
+    problems.push(
+      `${ticket.id}: a point is marked missing; from version ${ESSAY_DONE_VERSION} a point not spoken to is left unmarked`
+    )
+  const spoken = spokenPoints(ticket)
+  // A take of the whole ticket was something done, even one that spoke to
+  // no single point: its SOLO level is shown on the comparison.
+  const answered = ticket.answer.kind === "take" || spoken.length > 0
+  if (!answered && ticket.beside !== undefined)
+    problems.push(
+      `${ticket.id}: it was left unanswered, and it has a comparison`
+    )
+  if (answered && ticket.beside === undefined)
+    problems.push(`${ticket.id}: it was answered, and it has no comparison`)
+  if (ticket.worked !== undefined && ticket.beside === undefined)
+    problems.push(
+      `${ticket.id}: how it was worked is shown on the comparison, and it has none`
+    )
+  if (ticket.worked?.kind === "with") {
+    const { models } = ticket.worked
+    if (new Set(models).size !== models.length)
+      problems.push(`${ticket.id}: a model it was worked with is named twice`)
+  }
+  const dives = Math.min(ESSAY_DIVES, spoken.length)
+  if (ticket.dives.length !== dives)
+    problems.push(
+      `${ticket.id}: it has ${ticket.dives.length} deep dives; the points spoken to take ${dives}`
+    )
+  if (ticket.dives.some((dive) => !spoken.includes(dive.point)))
+    problems.push(
+      `${ticket.id}: a deep dive goes into a point that wasn't spoken to`
+    )
+  if (
+    ticket.points.some(
+      ({ fork }) => fork?.judged?.decision.kind === "recommended-by-default"
+    )
+  )
+    problems.push(
+      `${ticket.id}: a fork left alone is judged; from version ${ESSAY_DONE_VERSION} it never is`
+    )
   return problems
 }
 

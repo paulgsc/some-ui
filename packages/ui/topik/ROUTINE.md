@@ -513,7 +513,10 @@ file it, and still write the pair.
    `Dramas/requests` and `Dramas/played` (folder ids in the SOP). A prompt
    the phone asked for is `drama-<stamp>.prompt.json` in the mailbox, holding `{"schema":"some-ui.drama-prompt/1","prompt","text"}`:
    its stamp (`drama-<stamp>`, which the name carries) and its markdown,
-   exactly what a Drive share held as `drama-<stamp>.prompt.md`. Fetch each
+   exactly what a Drive share held as `drama-<stamp>.prompt.md`. The folder
+   also holds asks for other routines (`rust-<stamp>.prompt.json`, the Rust
+   Rounds routine's): they are not yours, so skip every name that doesn't
+   start with `drama-`, and never count or mention them. Fetch each
    with `GET "$JOBS_MAILBOX_URL/v1/prompt/items/<name>"`, and check its
    bytes' SHA-256 against the listing's `sha256` and the body's `schema` and
    `prompt`, as for a transcript. A prompt shared before is

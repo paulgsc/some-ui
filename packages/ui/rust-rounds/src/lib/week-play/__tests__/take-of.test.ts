@@ -3,6 +3,7 @@
  * it writes, and a line no week names reads as none.
  */
 import {
+  goesAtOnce,
   lineOf,
   takeOf,
   waitsOnServed,
@@ -28,6 +29,10 @@ const EVERY: ReadonlyArray<[string, TakeOf]> = [
     `${WEEK}:QM-311:academy:friction`,
     { kind: "friction", week: WEEK, ticket: "QM-311", step: "academy" },
   ],
+  [
+    `${WEEK}:FOCUS:2026-11-09T17:04:00.000Z`,
+    { kind: "focus", week: WEEK, at: "2026-11-09T17:04:00.000Z" },
+  ],
 ]
 
 describe("what a week's take is for", () => {
@@ -50,13 +55,20 @@ describe("what a week's take is for", () => {
     `${WEEK}:opening:10`,
     `${WEEK}:QM-311:x:2`,
     `${WEEK}:PASTE`,
+    `${WEEK}:FOCUS:`,
   ])("reads %j as no week's take", (line) => {
     expect(takeOf(line)).toBeNull()
   })
 
-  it("holds a point's, an opening's and a friction take for a home that serves this build, and no other", () => {
+  it("holds a point's, an opening's, a friction and a focus take for a home that serves this build, and no other", () => {
     expect(
       EVERY.filter(([, of]) => waitsOnServed(of)).map(([, of]) => of.kind)
-    ).toEqual(["point", "opening", "friction"])
+    ).toEqual(["point", "opening", "friction", "focus"])
+  })
+
+  it("sends what's in the way and a focus home as soon as they are said, and no other", () => {
+    expect(
+      EVERY.filter(([, of]) => goesAtOnce(of)).map(([, of]) => of.kind)
+    ).toEqual(["friction", "focus"])
   })
 })
