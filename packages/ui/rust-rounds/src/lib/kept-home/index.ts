@@ -49,8 +49,8 @@ const week = (id: string): string => `/rust-weeks/${encodeURIComponent(id)}`
 /**
  * Everything Rust Rounds keeps that goes home at `at` (milliseconds since
  * the epoch), in the order it goes. A week sent with takes of single points
- * (RR24), with the decisions at its forks (RR29) or with the opening's
- * takes (#3269), waits until `pointsServed`, home saying it serves this
+ * (RR24), with the decisions at its forks (RR29), with the opening's
+ * takes (#3269) or with its hand-offs to a chat (RR35), waits until `pointsServed`, home saying it serves this
  * build, since a home before them refuses the send.
  */
 export function keptGoing(
@@ -75,7 +75,8 @@ export function keptGoing(
         pointsServed ||
         (sent.answers.every(({ point }) => point === undefined) &&
           (sent.verdicts ?? []).length === 0 &&
-          (sent.opening ?? []).length === 0)
+          (sent.opening ?? []).length === 0 &&
+          (sent.handOffs ?? []).length === 0)
     )
     .map((sent): KeptItem => ({
       kind: "rustWeeks",

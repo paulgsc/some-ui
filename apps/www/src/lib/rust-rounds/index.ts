@@ -210,6 +210,20 @@ const FRICTION_EPOCH = 41
 const RECORDS_FRICTION = SNAPSHOT_EPOCH >= FRICTION_EPOCH
 
 /**
+ * The contract epoch from which home keeps the hand-offs to a chat with a
+ * week sent (RR35, paulgsc/some-ui#4057, C2581): `handOffs`, each a ticket
+ * copied for a chat and what it came back with. A home before it refuses a
+ * send that carries them, so a build offers "Work it through with any
+ * model" only once its route snapshot says home serves this epoch, and a
+ * send holding them waits on the phone until home says it serves this
+ * build (`lib/kept-home`).
+ */
+const HAND_OFFS_EPOCH = 42
+
+/** Whether this build offers the copy for any chat: its snapshot's epoch is new enough. */
+const HANDS_OFF = SNAPSHOT_EPOCH >= HAND_OFFS_EPOCH
+
+/**
  * The week's ports (RR13), with the week open now among those this phone
  * holds, or null while it holds none; `home` and `heard` are handed in by
  * the route, which may reach home.
@@ -242,6 +256,7 @@ export function phoneRustWeekPorts(
         verdicts: SENDS_VERDICTS,
         opening: RECORDS_OPENING,
         friction: RECORDS_FRICTION,
+        copy: HANDS_OFF ? copyText : null,
         player: audioPlayer,
         // The interview week's pace (C734): the owner sets it once.
         pace: bandPace(browserLocalStorage),

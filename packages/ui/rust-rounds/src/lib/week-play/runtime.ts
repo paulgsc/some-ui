@@ -55,6 +55,9 @@ import type { FlowRuntime } from "./flow-runtime"
 import { createFlow } from "./flow-runtime"
 import type { FrictionRuntime } from "./friction"
 import { frictionRuntime } from "./friction"
+import type { HandOffRuntime } from "./hand-off"
+import { handOffRuntime, handOffsOf } from "./hand-off"
+import type { WeekHandOff } from "./hand-off-record"
 import type { HomeOpening, HomeWeekRecord } from "./opening"
 import { hereTake, inPlace, OPENING_UNKNOWN, openingPlace } from "./opening"
 import { ticketOpens } from "./opens"
@@ -80,6 +83,7 @@ import {
   ofWeek,
   pasteStores,
   weekDrafts,
+  weekHandOffs,
   weekPicks,
   weeksSent,
 } from "./store"
@@ -141,6 +145,14 @@ export type RustWeekPorts = {
    * false, no step offers one. Fixed for the week's opening.
    */
   readonly friction?: boolean
+  /**
+   * "Work it through with any model" (RR35, `./hand-off`): each ticket can
+   * be copied for a chat, and the hand-offs go home with the week sent,
+   * where this build's home keeps them (`HAND_OFFS_EPOCH` in apps/www) and
+   * the phone can copy (`copy`); absent, no ticket offers it. Fixed for the
+   * week's opening.
+   */
+  readonly copy?: ((text: string) => Promise<void>) | null
   /** Note `take`'s audio from home (MD8's read), asked once; never rejects. */
   readonly homeAudio?: (take: string) => Promise<Blob | null>
   /** What plays a take from home. */
@@ -215,6 +227,12 @@ export type RustWeek = {
    * runs and this build's home keeps it; else null.
    */
   readonly friction: FrictionRuntime | null
+  /**
+   * Each ticket copied for a chat to work through, and what it came back
+   * with (RR35, `./hand-off`), where the flow runs and this build's home
+   * keeps them; else null.
+   */
+  readonly handOff: HandOffRuntime | null
   /** The screen is showing. Returns the detach. */
   readonly attach: () => () => void
 }
@@ -225,6 +243,7 @@ export type WeekHeard = Readonly<Partial<Record<string, HeardAnswer>>>
 export function createRustWeek(ports: RustWeekPorts): RustWeek {
   const { week } = ports.week
   const picks = weekPicks(ports.storage)
+  const handOffsKept = weekHandOffs(ports.storage)
   const openingSpec: OpeningSpec | null =
     ports.opening === true && week.opening !== undefined
       ? {
@@ -240,6 +259,11 @@ export function createRustWeek(ports: RustWeekPorts): RustWeek {
     opening: openingSpec,
     takesOf: (line) =>
       ports.takes.takes.getSnapshot().filter((take) => take.answers === line),
+    handOffs:
+      ports.copy === undefined || ports.copy === null
+        ? null
+        : (): ReadonlyArray<WeekHandOff> =>
+            handOffsOf(ofWeek(handOffsKept.list() ?? [], week.id)),
   })
   const bundle = bundleRuntime(machine, {
     takes: ports.takes,
@@ -319,6 +343,15 @@ export function createRustWeek(ports: RustWeekPorts): RustWeek {
   const friction =
     flow !== null && ports.friction === true
       ? frictionRuntime(ports.takes, week.id)
+      : null
+  const handOff =
+    flow !== null && ports.copy !== undefined && ports.copy !== null
+      ? handOffRuntime({
+          week,
+          storage: ports.storage,
+          now: ports.now,
+          copy: ports.copy,
+        })
       : null
   const readAtHome = (): WeekAtHome =>
     weekAtHome(sends.list() ?? [], week, ports.homeHolds, homeSaid)
@@ -404,6 +437,7 @@ export function createRustWeek(ports: RustWeekPorts): RustWeek {
     flow,
     opening,
     friction,
+    handOff,
     paste: pasteRuntime(
       ports.takes,
       pasteStores(ports.storage),

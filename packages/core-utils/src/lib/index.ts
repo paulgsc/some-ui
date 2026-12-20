@@ -30,6 +30,8 @@ export {
   isRepoPath,
   lineCountOf,
 } from "./source-excerpt"
+export type { CameBack, CameBackWith, HandOff } from "./hand-off"
+export { CAME_BACK_WITH, fenced, handOffTitle } from "./hand-off"
 export { fencedBodies, jsonValues } from "./pasted-json"
 export type {
   HomeAnswer,

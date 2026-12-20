@@ -27,6 +27,7 @@ import {
 import type { Ticket, Week } from "@rust-rounds/lib/formats/week"
 import type { FlowRuntime } from "@rust-rounds/lib/week-play/flow-runtime"
 import type { FrictionRuntime } from "@rust-rounds/lib/week-play/friction"
+import type { HandOffRuntime } from "@rust-rounds/lib/week-play/hand-off"
 import type { PasteRuntime } from "@rust-rounds/lib/week-play/paste"
 import { PASTE_MAX, pasteLine } from "@rust-rounds/lib/week-play/paste"
 import {
@@ -766,6 +767,7 @@ const Screen = (
     flow: FlowRuntime | null
     opening: OpeningRuntime | null
     friction: FrictionRuntime | null
+    handOff: HandOffRuntime | null
   }
 ): JSX.Element => {
   const { state, dispatch, held } = props
@@ -807,6 +809,7 @@ const Screen = (
             flow={props.flow}
             opening={props.opening}
             friction={props.friction}
+            handOff={props.handOff}
           />
         )
       }
@@ -877,6 +880,10 @@ const WeekScreens = ({ ports, back, onRounds }: RustWeekProps): JSX.Element => {
     week.friction?.subscribe ?? noFlow,
     () => week.friction?.getSnapshot().notice ?? null
   )
+  const handOffNotice = useSyncExternalStore(
+    week.handOff?.subscribe ?? noFlow,
+    () => week.handOff?.getSnapshot().notice ?? null
+  )
   const snapshot = useTakePattern(desk.pattern)
   const { dispatch } = week.bundle
   const closed = isClosed(held.week, state.at)
@@ -920,6 +927,7 @@ const WeekScreens = ({ ports, back, onRounds }: RustWeekProps): JSX.Element => {
           flow={week.flow}
           opening={week.opening}
           friction={week.friction}
+          handOff={week.handOff}
           {...(onRounds === undefined ? {} : { onRounds })}
         />
       )}
@@ -949,6 +957,15 @@ const WeekScreens = ({ ports, back, onRounds }: RustWeekProps): JSX.Element => {
           onDismiss={() => week.friction?.dismiss()}
         >
           {WORDS.flow.inTheWay[frictionNotice]}
+        </Notice>
+      )}
+      {handOffNotice !== null && (
+        <Notice
+          key={handOffNotice}
+          tone={handOffNotice === "notKept" ? "danger" : undefined}
+          onDismiss={() => week.handOff?.dispatch({ type: "noticeDismissed" })}
+        >
+          {WORDS.flow.partner[handOffNotice]}
         </Notice>
       )}
       {pasting.notice !== null && (

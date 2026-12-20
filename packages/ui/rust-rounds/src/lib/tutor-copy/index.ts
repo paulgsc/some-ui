@@ -11,6 +11,9 @@
  * The instructions and the example are not written here, so neither can
  * drift: `CARD-TUTOR.md` is the tutor's own text, and the example is the one
  * the schemas are tested against (`lib/worked-example`).
+ *
+ * The `tutor` case of the hand-off family (`HandOff`, `@some-ui/core-utils`,
+ * RR35): `partner` (`lib/partner-copy`) is its sibling in Rust Rounds.
  */
 import CARD_TUTOR from "@rust-rounds-root/CARD-TUTOR.md?raw"
 import type {
@@ -27,7 +30,7 @@ import { resolvePrograms } from "@rust-rounds/lib/formats"
 import type { Finding } from "@rust-rounds/lib/lint"
 import { describeFinding } from "@rust-rounds/lib/lint"
 import { INDEXING_01, INDEXING_01_NOTES } from "@rust-rounds/lib/worked-example"
-import { assertNever } from "@some-ui/core-utils"
+import { assertNever, fenced, handOffTitle } from "@some-ui/core-utils"
 
 export type TutorCopyInput = {
   log: RoundLog
@@ -47,16 +50,6 @@ const ABOUT = [
   "Below are the tutor's instructions with the file formats, a worked example, the tutor notes so far, and the log, with each voice note's transcript inline.",
   "Reply with the next round and the rewritten tutor notes, as the instructions say.",
 ]
-
-/** A fence longer than any run of backticks in `text`, so nothing in it closes the block. */
-function fenced(text: string, language: string): string {
-  const longest = Math.max(
-    0,
-    ...[...text.matchAll(/`+/g)].map((run) => run[0].length)
-  )
-  const fence = "`".repeat(Math.max(3, longest + 1))
-  return [fence + language, text.replace(/\n$/, ""), fence].join("\n")
-}
 
 /** Markdown with every heading one level deeper, fenced lines left alone. */
 function nested(markdown: string): string {
@@ -247,7 +240,7 @@ export function copyForTutor(input: TutorCopyInput): string {
     ])
   )
   const lines = [
-    "# Rust Rounds: the log, for a tutor",
+    `# ${handOffTitle({ purpose: "tutor" })}`,
     "",
     ...ABOUT,
     "",

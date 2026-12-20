@@ -28,6 +28,7 @@ import { useSyncExternalStore } from "react"
 import { pointRecording, PointTakes } from "@rust-rounds/components/point-takes"
 import { OpeningPage } from "@rust-rounds/components/rust-week/opening"
 import { RealCode } from "@rust-rounds/components/rust-week/real-code"
+import { WorkItThrough } from "@rust-rounds/components/rust-week/work-it-through"
 import { RunView } from "@rust-rounds/components/rustc-run"
 import { Tracker } from "@rust-rounds/components/work-tracker"
 import { currentPick } from "@rust-rounds/lib/decisions"
@@ -41,6 +42,7 @@ import type {
 } from "@rust-rounds/lib/week-play/flow-runtime"
 import type { FrictionRuntime } from "@rust-rounds/lib/week-play/friction"
 import { frictionLine } from "@rust-rounds/lib/week-play/friction"
+import type { HandOffRuntime } from "@rust-rounds/lib/week-play/hand-off"
 import { openingOf, pointItem } from "@rust-rounds/lib/week-play/points"
 import type { OpeningRuntime } from "@rust-rounds/lib/week-play/runtime"
 import type { WeekKind, WeekState } from "@rust-rounds/lib/week-play/spec"
@@ -83,6 +85,8 @@ export type FlowPagesProps = {
   readonly opening: OpeningRuntime | null
   /** What's in the way at a step, said (RR33), where this build keeps it. */
   readonly friction: FrictionRuntime | null
+  /** A ticket worked through with any model (RR35), where this build keeps it. */
+  readonly handOff: HandOffRuntime | null
 }
 
 /** "1 · 2", the forks an exercise builds toward. */
@@ -218,10 +222,12 @@ const ReadPage = ({
   held,
   ticket,
   flow,
+  handOff,
 }: {
   held: HeldWeek
   ticket: Ticket
   flow: FlowRuntime
+  handOff: HandOffRuntime | null
 }): JSX.Element => {
   const run = held.runs[ticket.id] ?? null
   const span =
@@ -260,6 +266,7 @@ const ReadPage = ({
           </ol>
         </section>
       )}
+      {handOff !== null && <WorkItThrough ticket={ticket} handOff={handOff} />}
       <Button
         size="lg"
         onClick={() => flow.dispatch({ type: "leave", how: "onward" })}
@@ -767,7 +774,12 @@ export const FlowPages = (props: FlowPagesProps): JSX.Element | null => {
         className="flex min-w-0 flex-col gap-3"
       >
         {step.step === "read" && (
-          <ReadPage held={held} ticket={ticket} flow={flow} />
+          <ReadPage
+            held={held}
+            ticket={ticket}
+            flow={flow}
+            handOff={props.handOff}
+          />
         )}
         {step.step === "academy" &&
           (view.exercise === null ? (

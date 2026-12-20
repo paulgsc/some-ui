@@ -43,6 +43,7 @@
  */
 import type { Decision, DecisionsSent } from "@rust-rounds/lib/decisions"
 import type { Week } from "@rust-rounds/lib/formats/week"
+import type { WeekHandOff } from "@rust-rounds/lib/week-play/hand-off-record"
 import { openingTakeSent } from "@rust-rounds/lib/week-play/opening"
 import {
   itemOf,
@@ -99,6 +100,13 @@ export type WeekSent = {
    * with the take it already holds.
    */
   readonly opening?: ReadonlyArray<OpeningSent>
+  /**
+   * Each ticket handed to a chat to work through, and what it came back
+   * with (RR35, #4057, C2581), where this build's home keeps them (contract
+   * epoch 42 on, `HAND_OFFS_EPOCH` in apps/www); absent when there were
+   * none. How the owner worked, never part of what they understood.
+   */
+  readonly handOffs?: ReadonlyArray<WeekHandOff>
 }
 
 /** One opening take as sent: its question, from 1, and how long it runs, in whole ms. */
@@ -130,12 +138,21 @@ type WeekVerdict = {
 const verdictRef = (week: string, ticket: string, fork: number): string =>
   `${ticketLine(week, pointItem(ticket, fork))}:verdict`
 
-/** The decisions of `sent` as `<ref>=<decision>` lines, to tell a change. */
-const verdictLines = (sent: WeekSent): ReadonlyArray<string> =>
-  (sent.verdicts ?? []).map(
+/**
+ * What a send carries besides its takes, as lines, to tell a change: the
+ * decisions (`<ref>=<decision>`) and the hand-offs
+ * (`<ticket>@<at>=<came back with>`).
+ */
+const carriedLines = (sent: WeekSent): ReadonlyArray<string> => [
+  ...(sent.verdicts ?? []).map(
     ({ ref, decision }) =>
       `${ref}=${decision.kind === "option" ? decision.option : decision.kind}`
-  )
+  ),
+  ...(sent.handOffs ?? []).map(
+    ({ ticket, at, cameBack }) =>
+      `${ticket}@${at}=${cameBack?.with ?? "not said"}`
+  ),
+]
 
 /** `decisions` as they go home with a week sent. */
 const weekVerdicts = (
@@ -224,6 +241,8 @@ export type WeekSpecOptions = {
   readonly opening?: OpeningSpec | null
   /** The takes on this phone answering `line`, whatever their standing. */
   readonly takesOf?: (line: string) => ReadonlyArray<PatternTake>
+  /** The week's hand-offs to a chat, read at Send (RR35); null where home keeps none. */
+  readonly handOffs?: (() => ReadonlyArray<WeekHandOff>) | null
 }
 
 /**
@@ -240,6 +259,7 @@ function weekSpec(
     decisions = null,
     opening = null,
     takesOf = (): ReadonlyArray<PatternTake> => [],
+    handOffs = null,
   }: WeekSpecOptions
 ): BundleSpec<WeekKind> {
   return {
@@ -299,6 +319,7 @@ function weekSpec(
       const answered = new Set(sent.map(({ ticket }) => ticket))
       const verdicts =
         decisions === null ? [] : weekVerdicts(draft.id, decisions())
+      const handedOff = handOffs === null ? [] : handOffs()
       return {
         week: draft.id,
         at,
@@ -308,6 +329,7 @@ function weekSpec(
           .filter((ticket) => !answered.has(ticket)),
         ...(verdicts.length === 0 ? {} : { verdicts }),
         ...(openingSent.length === 0 ? {} : { opening: openingSent }),
+        ...(handedOff.length === 0 ? {} : { handOffs: handedOff }),
       }
     },
     idOf: (sent) => sent.week,
@@ -315,7 +337,7 @@ function weekSpec(
       ...sent.answers.map(({ take }) => take),
       ...(sent.opening ?? []).map(({ take }) => take),
     ],
-    carries: verdictLines,
+    carries: carriedLines,
     resends: true,
     closed: (_draft, at) => isClosed(week, at),
     // Every take of the opening's answers goes home (C783).
