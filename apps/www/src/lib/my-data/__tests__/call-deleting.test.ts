@@ -101,7 +101,7 @@ function ports(asked: CallStepAsked): {
     Promise.resolve(asked)
   )
   const forgetCopy = vi.fn<CallDeletingPorts["forgetCopy"]>(() =>
-    Promise.resolve()
+    Promise.resolve(true)
   )
   const reread = vi.fn<CallDeletingPorts["reread"]>()
   return {
@@ -134,6 +134,22 @@ describe("createCallDeleting", () => {
       kind: "ended",
       ask: ASK,
       end: { kind: "gone", receipt: RECEIPT },
+      copyStayed: false,
+    })
+  })
+
+  it("says the phone's own copy stayed when it wouldn't go, after home's went (#3972)", async () => {
+    const fake = ports(answered(200, JSON.stringify({ receipt: RECEIPT })))
+    fake.forgetCopy.mockResolvedValue(false)
+    const deleting = createCallDeleting(fake.ports)
+    deleting.ask(ASK)
+    deleting.confirm()
+    await settle()
+    expect(deleting.getSnapshot()).toEqual({
+      kind: "ended",
+      ask: ASK,
+      end: { kind: "gone", receipt: RECEIPT },
+      copyStayed: true,
     })
   })
 
