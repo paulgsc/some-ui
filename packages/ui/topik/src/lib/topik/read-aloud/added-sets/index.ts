@@ -307,12 +307,28 @@ export function setsLeaving(
 ): SetsLeaving | null {
   const mayLeave = (set: AddedSet): boolean =>
     !keep.has(set.deck.id) && held(set)
+  const { setAside, rest } = countedUnderCap(added, mayLeave)
+  const room = contentRoomFor("wordSets", rest, incoming, mayLeave, leavesFirst)
+  return room === null ? null : { setAside, room }
+}
+
+/**
+ * The sets that count toward the cap, `rest`, and those set aside that
+ * leave at the next add whatever its room: an older build's archived sets
+ * `mayLeave` lets go (home holds them). The readout of how near the cap
+ * the phone is counts `rest` too (KH5), so the two never differ.
+ */
+export function countedUnderCap(
+  added: ReadonlyArray<AddedSet>,
+  mayLeave: (set: AddedSet) => boolean
+): { setAside: Array<AddedSet>; rest: Array<AddedSet> } {
   const setAside = added.filter(
     (set) => set.archivedAt !== null && mayLeave(set)
   )
-  const rest = withoutSets(added, new Set(setAside.map((set) => set.deck.id)))
-  const room = contentRoomFor("wordSets", rest, incoming, mayLeave, leavesFirst)
-  return room === null ? null : { setAside, room }
+  return {
+    setAside,
+    rest: withoutSets(added, new Set(setAside.map((set) => set.deck.id))),
+  }
 }
 
 /** What leaves as sets come in (`setsLeaving`). */
@@ -409,12 +425,18 @@ const StoredSetSchema = z.object({
   archivedAt: z.string().nullable().optional(),
 })
 
+/** A deck in the file format a word set comes in, as `intakeSet` reads it. */
+export const deckFileOf = (deck: ReadAloudDeck): unknown => ({
+  schemaVersion: 1,
+  ...deck,
+})
+
 /** A set as the store writes it: its deck in the file format it came in. */
 export const storedSet = (
   set: Omit<AddedSet, "archivedAt"> | AddedSet
 ): unknown => ({
   ...set,
-  deck: { schemaVersion: 1, ...set.deck },
+  deck: deckFileOf(set.deck),
 })
 
 /**

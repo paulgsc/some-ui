@@ -1,0 +1,35 @@
+# CDL1 (docs/ui-fit/README.md, "2k"). Every phone surface that styles an
+# element it can tap as a card (an outline and rounded corners) without the
+# shared CardLink, with exactly how many. `pnpm check:card-links` fails on any
+# file missing here, and on any count that no longer matches, in either
+# direction.
+#
+# One entry per line: `<sites> <path>`. A blank line ends a group, and each
+# group's `#` lines must include one starting `Not a card link:` (it opens
+# nothing: it picks, plays or unfolds in place) or `Grandfathered:`. A new
+# entry, or a raised count, goes in its own group under `Not a card link:`;
+# it never joins or raises the grandfathered group. The way out for a card
+# that opens something is `<CardLink>` (@some-ui/shared, #3234), with asChild
+# for a router link or a button.
+#
+# This file is where CDL1 is reviewed. The check counts; it does not judge.
+
+# Grandfathered: these were card-styled before CDL1 landed, and each opens
+# something: a page, a sheet, an entry, or the next screen of a flow. Debt,
+# not a judgment that each is fine: a count here may only fall (lower it in
+# the same change), and an entry leaves when its file draws the card with
+# CardLink.
+
+# Not a card link: each picks or unfolds one of several where it is (a
+# scene item, what a note is about, a message, a quiz answer), and opens no
+# page, sheet or screen.
+1 apps/www/src/components/composer/scene-editor/scene-selector-tab.tsx
+1 packages/ui/soundbites/src/components/studio/watch.tsx
+1 packages/ui/topik/src/components/topik/chat-panel/index.tsx
+1 packages/ui/topik/src/components/topik/quiz-states/quiz-active/index.tsx
+
+# Not a card link: the week's step rail (Read, Academy, …, each with
+# aria-current="step"). A step moves the one flow it belongs to, as a tab
+# does, and opens no page, sheet or screen of its own; an elevated card per
+# step would make the rail the loudest thing on the screen (C643). C2482.
+1 packages/ui/rust-rounds/src/components/rust-week/flow.tsx

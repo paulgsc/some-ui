@@ -493,10 +493,27 @@ layout instead of said with `Notice`.
 >   contradicts: the line answers a tap, a save or a load (a refusal, a
 >   warning, progress). Or a hunk that rewords a `Content:` line so it no
 >   longer says what content the line is. Or a hunk that narrows
->   `staysPutSites` in `packages/eslint/src/stays-put.ts` or `phoneSources` in
->   `packages/eslint/src/phone-sources.ts`.
+>   `staysPutSites` in `packages/eslint/src/stays-put.ts`, `phoneSources` in
+>   `packages/eslint/src/phone-sources.ts` (other than by a justified
+>   `DESKTOP_ONLY` entry, below), or `jsxAttributeText` (which reads each
+>   element's `role`) in `packages/eslint/src/syntax.ts`. A `DESKTOP_ONLY`
+>   entry is justified when its reason names, by path, the file that holds
+>   the wide-window split keeping it off a phone (`useIsMobile`,
+>   `chooseSurface`) and every component from that file to the entry's own
+>   component, and that file, as it stands after the diff, renders the chain only
+>   past the split when left to choose. Falsified as well by: an entry whose
+>   reason names no such file or chain, or whose named file renders it in a
+>   phone window; a hunk to the named file that moves or removes the split;
+>   a hunk anywhere else that renders a component the reason names outside
+>   its chain; and a hunk outside a test that passes the split's own
+>   override (Leetype's `surface` other than `"auto"`). This sentence
+>   defines a justified entry for CDL1 (2k) and WT1 too.
 > - _Scope:_ `scripts/notices.allowlist` and the files it names;
->   `packages/eslint/src/stays-put.ts` and `phone-sources.ts`.
+>   `packages/eslint/src/stays-put.ts`, `phone-sources.ts` and `syntax.ts`;
+>   each file a `DESKTOP_ONLY` reason names; and every phone source
+>   (`phoneSources`) a hunk touches, since one that renders a component a
+>   `DESKTOP_ONLY` reason names, or passes the split's override, routes
+>   around the entry.
 > - _Why not enforced:_ that each line is listed at its count is enforced
 >   (`pnpm check:stays-put`, in root `pnpm lint` and pr.yml). Whether a line
 >   is content or news is a reading no AST can make; the walks in 2i measure
@@ -518,6 +535,60 @@ layout instead of said with `Notice`.
 What the count cannot see (a line with no role, a role set by a spread, text
 that changes length in an element that stays) is in the module's header, and
 stays with review and the walks.
+
+### 2k. `pnpm check:card-links` (a count, CDL1)
+
+A card that opens something on the phone is drawn by the one shared part,
+`CardLink` (`@some-ui/shared`, #3234; its look is C644, held by
+`card-link-fit`). What keeps a new screen from copying a card's look onto a
+link or a button instead is a count of that shape in the source.
+
+> **CDL1: a phone surface styles no tappable element as a card except through
+> `CardLink`, but for the ones listed as opening nothing.**
+>
+> - _Claim:_ every phone source file (`packages/eslint/src/phone-sources.ts`)
+>   with a JSX element other than `CardLink` that can be tapped (a `Link`,
+>   `<a>` or `<button>`, or an element with `to`, `href` or `onClick`), says
+>   no in-place state (`aria-pressed`, `aria-checked`, `aria-selected`,
+>   `aria-expanded`, or a choice role) and carries a `border` or `border-2`
+>   class beside a `rounded-lg` to `rounded-3xl` class, is listed in
+>   `scripts/card-links.allowlist` at its exact count, in a group whose
+>   `Not a card link:` line is true (the element picks, plays or unfolds in
+>   place and opens nothing), or in the `Grandfathered:` group, which only
+>   shrinks.
+> - _Falsified by_ an allowlist hunk that adds or raises an entry under a
+>   `Not a card link:` line that the file it names, as it stands after the
+>   diff, contradicts: the element opens a page, a sheet or a screen. Or a
+>   hunk that rewords a `Not a card link:` line so it no longer says what the
+>   element does in place. Or a hunk to a file listed under a
+>   `Not a card link:` line that makes a counted element open a page, a sheet
+>   or a screen, its count unchanged, or swaps one counted element for
+>   another that does. Or a hunk to `packages/eslint/src/card-links.ts` that
+>   narrows what `cardLinkSites` counts or `CARD_LINKS_CHECK` scopes, or
+>   widens `REASON`; to `packages/eslint/src/phone-sources.ts` that narrows
+>   `phoneSources`, other than by a `DESKTOP_ONLY` entry justified as HS3's
+>   falsifier (2j) defines it, with the hunks 2j names that route around one; to `packages/eslint/src/site-count.ts` or
+>   `packages/eslint/src/syntax.ts` that loosens the count's comparison
+>   (`findCountViolations`, `findGrandfatherGrowth`) or what `stringText`,
+>   `unwrap` and `jsxAttributeText` read; to `scripts/check-card-links.ts` that runs another check
+>   or drops its arguments; or one that takes `check:card-links` out of the
+>   root `package.json`'s `lint`, or out of `.github/workflows/pr.yml`'s
+>   guards, conditions that step, or drops its `--base`.
+> - _Scope:_ `scripts/card-links.allowlist` and the files it names; each
+>   file a `DESKTOP_ONLY` reason names, and every phone source a hunk
+>   touches (a bypass route, 2j);
+>   `scripts/check-card-links.ts`; `packages/eslint/src/card-links.ts`,
+>   `phone-sources.ts`, `site-count.ts` and `syntax.ts`; the root
+>   `package.json` and `.github/workflows/pr.yml`.
+> - _Why not enforced:_ that each site is listed at its count is enforced
+>   (`pnpm check:card-links`, in root `pnpm lint` and pr.yml). Whether an
+>   element opens something or acts in place is a reading of its handler no
+>   AST can make. Nor are these counted, and they stay review's: a card look
+>   with no outline (a shadow or a tint alone), one drawn by a child of the
+>   link (a `Link` around a `<Card>`), classes reached through a variable or
+>   a spread, a handler set by a spread, and a member tag (`motion.button`)
+>   with no `to`, `href` or `onClick`. A string under `className` that is no
+>   class (`x === "border"`) over-counts, and is listed.
 
 ### 3. CI
 

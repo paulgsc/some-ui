@@ -67,3 +67,19 @@ export {
 } from "./owed-task"
 export type { ContentCache, ContentKind } from "./content-cache"
 export { CONTENT_CACHES, contentRoomFor, makesRoomFor } from "./content-cache"
+export type {
+  Progress,
+  ProgressAt,
+  ProgressClock,
+  ProgressEvent,
+  ProgressStep,
+} from "./progress"
+export {
+  clockTime,
+  HEARTBEAT_MS,
+  manualClock,
+  progressLine,
+  roughly,
+  startProgress,
+  systemClock,
+} from "./progress"

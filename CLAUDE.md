@@ -330,6 +330,14 @@ its layout; the layout changes only for content the person asked for. `pnpm chec
 
 Held by: `pnpm check:stays-put`
 
+**A card that opens something is a `CardLink`** (CDL1, #3234). On the phone, a card you can tap to
+open a page, a sheet or a screen is drawn by `CardLink` (`@some-ui/shared`), never a card's outline
+and corners copied onto a link or a button. `pnpm check:card-links` (`scripts/check-card-links.ts`,
+rule in `packages/eslint/src/card-links.ts`; also in root `pnpm lint`) fails such an element in a
+phone source that `scripts/card-links.allowlist` does not list.
+
+Held by: `pnpm check:card-links`
+
 ## Vestiges
 
 A workspace earns its place only while something live points to it: an app, a shipped
@@ -537,6 +545,24 @@ agent, has a **Superseded** section. It says what the change made obsolete and r
 fixed body (Changesets, the Pages and Docker release PRs, extension releases, the route
 snapshot) are exempt: they carry generated content, not new implementations.
 
+## Home is the store
+
+The owner (2026-12-19, #4050): "We somehow managed to create a client-side state machine when the
+state is server-side." Every record the phone sends home is a kind declared once in
+`apps/www/src/lib/home-link/kinds.ts`: the routes it writes, how the phone reads home's copy back
+(kept as a copy beside its own over `lib/home-link/home-copy`, merged in its lane's exchange, or
+read as its screen opens), whether it is a log or a doc, and what of it stays with the phone that
+made it. A screen shows home's record and what this phone hasn't sent yet, never this phone's
+alone. A kind no reader reads yet names the story of #4050 that will (`later`), and that list is
+the debt. `pnpm check:home-kinds` (`scripts/check-home-kinds.ts`, rule in
+`packages/eslint/src/home-kinds.ts`; also in root `pnpm lint`) fails a write route home serves
+that no kind declares, a route the table names that home doesn't serve, a read that isn't a `GET`,
+a reader that doesn't exist, and a log with a `DELETE` route (C2532). So a new server write route
+fails the route snapshot's PR until its kind is declared: declare it here in its own PR first, as
+the assurance ledger's modules are placed.
+
+Held by: `pnpm check:home-kinds`
+
 ## One job per file, one job per process
 
 The owner (2026-11-28, close paraphrase): "This should be a general standing rule: we cannot
@@ -588,6 +614,13 @@ A port to anything we do not own (a native plugin, `navigator`, `Notification`) 
 withdraw the control. `pnpm check:foreign-boundary` counts bare waits as R1 does (F1).
 
 Held by: `pnpm check:foreign-boundary`
+
+The screen's half of that wait: a phone control that goes gray while a tap waits says the wait
+with `<WaitingNotice>` (`@some-ui/shared`), built from a `Waiting` (`@some-ui/intent-kit`) whose
+way out only `briefWait`, for 10 s or less, may leave off; `pnpm check:waits` counts every other
+`disabled` on the phone (WT1, `docs/monorepo-boundaries.md`, "A tap that waits says so").
+
+Held by: `pnpm check:waits`
 
 The runtime's snapshot tells its readers through `createListeners` (`@some-ui/core-utils`), never
 a hand-written `new Set<() => void>()`; `pnpm check:listener-sets` counts the ones left (SN1).
@@ -755,6 +788,7 @@ go in each message's final paragraph, with no blank line before `Co-Authored-By:
 Change-Kind: defect
 Promise: SS2 apps/www/src/lib/session-stop | stop-resume ordering, host
 Relates: SS1 shares stop-resume ordering
+Siblings: apps/www/src/lib/session-reflection, pnpm check:stays-put
 Co-Authored-By: …
 ```
 
@@ -773,6 +807,19 @@ defect other than New, it also adds one `Relates:` line per earlier promise:
 `Relates: <ID> breaks`, `Relates: <ID> widens`, or `Relates: <ID> shares <dimension>`. A
 story that raises a promise's Tolerance adds `Promise:` too, so the history shows the promise
 changing. A change that is both a story and a defect is two PRs.
+
+**A defect fixes its family, not one node** (owner, 2026-12-15, #3973; C2455). A failing
+mechanism usually has siblings: other screens, ports or runtimes built the same way, which fail
+the same way (#3961 fixed the car's Choose, and its twin on Settings › Permissions shipped
+broken). So the defect commit that declares or amends a promise also carries
+`Siblings: <path>, …`, the other places that share the failing mechanism, each checked and
+fixed in the same PR or named in an issue it links; or `Siblings: pnpm check:<name>` when a
+counted check's allowlist already lists them (as `check:stays-put`'s does for status lines in a
+phone layout); or
+`Siblings: none, <why no other place shares it>`. `check:commit-trailers` holds that the line is
+there and well formed, and that each path and check it names exists at that commit (or, for a
+twin the fix deletes, at its parent). Whether it names every sibling needs a reading of the mechanism, so
+review holds that (`REVIEW.md`, "Change kind: a defect PR proves its claim").
 
 Query the trailers line by line, with `--grep`: a squash of several commits puts earlier
 trailers mid-message, where `%(trailers)` does not find them. `git log -E --grep

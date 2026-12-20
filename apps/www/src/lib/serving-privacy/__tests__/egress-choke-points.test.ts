@@ -137,6 +137,10 @@ const HOME_LINK_CALLERS = new Set([
   // to know the phone is on home's network; it sends nothing.
   "lib/clock/sensed-home.ts",
   "components/settings/device-section.tsx",
+  // LA8 (SIGNIN3, C2456): Settings' sign out, moved out of the Home server
+  // block so its wait is said in a file of its own; its Yes sends the one
+  // sign-out, its way out stops waiting on it.
+  "components/settings/device-sign-out.tsx",
   // LA8 (W5): Studio's Spoken, which per Play of a take whose audio isn't on
   // this phone asks home for it, and once a page asks home for the words of
   // each take of a part, through the same reads Takes on home and Studio's
@@ -239,11 +243,11 @@ const HOME_LINK_CALLERS = new Set([
   // LA8 (CLK8): Clock, which asks home for the followed teams' seasons each
   // time a day opens. It sends nothing of the phone's.
   "lib/clock/season-home.ts",
-  // LA8 (Clock epic #3703, C2253): Clock, which asks home for the records
-  // every phone made from what it read of the owner's day, the last week
-  // through tomorrow, each time a day opens. It sends nothing of the
-  // phone's but the days.
-  "lib/clock/signals-home.ts",
+  // LA8 (Clock epic #3703, C2253, TP1): Clock, which asks home for every
+  // record every phone sent it, from where its last read left off through
+  // tomorrow, each time a day opens or the app comes to the front. It sends
+  // nothing of the phone's but the days.
+  "lib/clock/home-records.ts",
   // LA8 (CLK15): Clock, which asks home for the owner's `left`s of the
   // affordances it counts, a window at a time, each time a day opens. It
   // sends nothing of the phone's but the window and the affordances.
@@ -352,10 +356,14 @@ const LEFTS_SENDS = [['"GET"', "leftsPath(ask)"]]
 const NOTES_READ = "lib/home-link/episode-notes-read.ts"
 const NOTES_SENDS = [['"GET"', "`/feeds/${feed}/notes`"]]
 
-/** The routine's read, and the two requests it may send. */
+/**
+ * The routine's read, and the two requests it may send: the GET of one of
+ * the lists it reads (the routine's files, KH4's word sets home keeps).
+ */
 const ROUTINE_READ = "lib/home-link/routine.ts"
+const ROUTINE_LISTS = ['path: "/routine/files"', 'path: "/korean/set"']
 const ROUTINE_SENDS = [
-  ['"GET"', '"/routine/files"'],
+  ['"GET"', "list.path"],
   ['"PUT"', '"/routine/opened"', "JSON.stringify({ opened: keys })"],
 ]
 
@@ -1160,7 +1168,7 @@ describe("LA8: the phone reaches home through one module", () => {
     expect(readers).toEqual(["lib/clock/season-home.ts"])
   })
 
-  it("sends nothing for every phone's signals but one GET of Clock's records, and only Clock asks it (C2253)", () => {
+  it("sends nothing for every phone's records but one GET of Clock's records, and only Clock asks it (C2253, TP1)", () => {
     expect(sendCalls(SIGNALS_READ, read(SIGNALS_READ))).toEqual(SIGNALS_SENDS)
     // The query names only the days asked about, never anything of the phone's.
     expect(read(SIGNALS_READ)).toContain(
@@ -1173,7 +1181,7 @@ describe("LA8: the phone reaches home through one module", () => {
           read(f)
         )
       )
-    expect(readers).toEqual(["lib/clock/signals-home.ts"])
+    expect(readers).toEqual(["lib/clock/home-records.ts"])
   })
 
   it("sends nothing for the sittings but one GET of the lefts, and only Clock asks it (CLK15)", () => {
@@ -1344,8 +1352,9 @@ describe("LA8: the phone reaches home through one module", () => {
     ])
   })
 
-  it("sends nothing from the routine's read but one GET /routine/files and one PUT /routine/opened", () => {
+  it("sends nothing from the routine's read but one GET of /routine/files or /korean/set and one PUT /routine/opened", () => {
     expect(sendCalls(ROUTINE_READ, read(ROUTINE_READ))).toEqual(ROUTINE_SENDS)
+    expect(read(ROUTINE_READ).match(/path: "[^"]*"/g)).toEqual(ROUTINE_LISTS)
   })
 
   it("sends nothing from the read of which takes Drive has but its GETs of /voice-notes/on-drive, one per 100 waiting takes, and only the voice lane's run reads it (HF11)", () => {
@@ -1519,7 +1528,10 @@ describe("the checks themselves", () => {
         "x.ts",
         'void send("GET", "/routine/files"); void link.send("PUT", path, body); void sender("GET", "/x")'
       )
-    ).toEqual([ROUTINE_SENDS[0], ['"PUT"', "path", "body"]])
+    ).toEqual([
+      ['"GET"', '"/routine/files"'],
+      ['"PUT"', "path", "body"],
+    ])
   })
 
   it("flags an oxlint-disable of the rule and nothing else", () => {
@@ -1570,9 +1582,16 @@ describe("LA19 (MD5): only My data deletes a record on home", () => {
   })
 
   it("names a DELETE beside a voice-notes, call videos or feeds path nowhere but delete-note", () => {
-    expect(sources.filter((f) => namesRecordDelete(f, read(f)))).toEqual([
-      DELETE_SEND,
-    ])
+    // The home-owned kinds' table (HS1, #4050) names every route home
+    // serves, these among them, as data: it imports types alone and sends
+    // nothing.
+    const table = "lib/home-link/kinds.ts"
+    expect(read(table)).not.toMatch(/^import (?!type )/m)
+    expect(
+      sources
+        .filter((f) => f !== table)
+        .filter((f) => namesRecordDelete(f, read(f)))
+    ).toEqual([DELETE_SEND])
   })
 
   it("is imported by My data alone, which hands each delete runtime its one port", () => {

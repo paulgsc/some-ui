@@ -306,7 +306,14 @@
             "by": "dashboard",
             "ref": "server:infra/grafana/dashboards/storage.jsonnet"
           },
-          "amendments": []
+          "amendments": [
+            {
+              "on": "2026-12-19",
+              "change": "The phone no longer keeps a copy of home's routine answer (phone:routine-answers) or of the routine's runs (phone:routine-runs): both stores are retired, and a build from KH6 on lets what a phone still holds under them go. It holds home's answer and runs in memory for the page, and keeps the names of the scenes whose sets came onto it (phone:routine-arrived).",
+              "why": "Both were copies of what home keeps: the phone filled them only from home's GET /routine/files answers, and home's mailbox_item, which refuses UPDATE and DELETE, holds every file and run. The owner, asked \"Can the phone's copies of the routine's runs and of home's routine answer be deleted, since home keeps every run and file, with both promises retired from the ledger?\", answered: \"yes, retire both, home keeps everything\" (C2510).",
+              "decision": "https://github.com/paulgsc/some-ui/issues/2100#issuecomment-7873304029"
+            }
+          ]
         },
         {
           "id": "MI8",
@@ -5242,7 +5249,7 @@
     {
       "store": "phone:jobs-record",
       "class": "record",
-      "growth": "Per Jobs event, an append-only log on the phone; copied to home's jobs_event once opted in, and the phone keeps its whole log.",
+      "growth": "Per Jobs event, an append-only log on the phone; copied to home's jobs_event once opted in, and the phone keeps its whole log, with every event another phone sent home added after it at each exchange (HOME-STATE HS1, some-ui#4050).",
       "family": "what-is-kept"
     },
     {
@@ -5252,10 +5259,10 @@
       "family": "what-is-kept"
     },
     {
-      "store": "phone:clock-signals-heard",
+      "store": "phone:clock-home-copy",
       "class": "cache",
-      "growth": "bounded: the records every phone made from what it read of the owner's day (lib/clock/signals: alarm readings and stretches of phone use), read on the last week through tomorrow (GET /clock/records), a few hundred records of under 1 KB each at most; each answer replaces the one before.",
-      "horizon": "replaced by the next answer home gives",
+      "growth": "bounded: the Clock records home holds from every phone that this phone lacks (HOME-STATE HS1, some-ui#4050; lib/clock/home-records over lib/home-link/home-copy, localStorage some-ui:clock-home-copy), never this phone's own nor a stretch another phone sensed, read from the day Clock began and then from a week before the last day read (GET /clock/records); at most HOME_COPY_MAX_BYTES (1 MiB) of JSON, the records about the oldest days let go past it. It replaces some-ui:clock-signals-heard, which the module removes as it loads.",
+      "horizon": "grows by what home gives until the byte bound; what it lets go stays on home and on the phone that made it",
       "family": "what-is-kept"
     },
     {
@@ -5416,22 +5423,15 @@
       "family": "what-is-kept"
     },
     {
-      "store": "phone:routine-answers",
-      "class": "cache",
-      "growth": "bounded: one answer per home read (home's last GET /routine/files answer, as it came), replaced by a newer one (`topik:routine-answers`).",
-      "horizon": "replaced by each newer answer from the same home",
+      "store": "phone:routine-arrived",
+      "class": "derived",
+      "growth": "Per routine scene the phone is done bringing in as home's answer brought it (folder/name): one whose word sets came onto the phone, or were all on it already; only added to: a few names a day; no cap (`topik:routine-arrived`, KH6, C2509).",
       "family": "routine-to-home"
     },
     {
       "store": "phone:routine-opened",
       "class": "record",
       "growth": "Per routine file opened on the phone (folder/name), append-only: a few names a day; no cap (`topik:routine-opened`).",
-      "family": "routine-to-home"
-    },
-    {
-      "store": "phone:routine-runs",
-      "class": "telemetry",
-      "growth": "Per routine run home reported (a few hundred bytes, about one a day), per home read: added once by name, never rewritten or dropped; no cap (`topik:routine-runs`).",
       "family": "routine-to-home"
     },
     {
@@ -6541,8 +6541,7 @@
           "owner": "ours",
           "on": "phone",
           "paths": [
-            "some-ui:apps/www/src/lib/clock/signals-home.ts",
-            "some-ui:apps/www/src/lib/home-link/kept-answer.ts",
+            "some-ui:apps/www/src/lib/clock/home-records.ts",
             "some-ui:apps/www/src/lib/clock/alarm.ts"
           ]
         },
@@ -6598,7 +6597,7 @@
           "owner": "ours",
           "on": "phone",
           "paths": [
-            "some-ui:apps/www/src/lib/clock/signals-home.ts",
+            "some-ui:apps/www/src/lib/clock/home-records.ts",
             "some-ui:apps/www/src/lib/clock/usage.ts"
           ]
         },
@@ -7919,6 +7918,50 @@
           "says": "A failed fetch is counted and reaches the owner in Slack.",
           "status": "planned",
           "tracked": "server#1177"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "home-state",
+      "name": "The phone reads home's copy of what it sent",
+      "why": "Home is the store of every record the phone sends (HOME-STATE, some-ui#4050): each kind is declared once with how its copy comes back (apps/www/src/lib/home-link/kinds.ts), and a kind kept as a copy is read by one runtime, so what one phone told home shows on the other (TP1, some-ui#4048).",
+      "serves": [],
+      "witnesses": [],
+      "segments": [
+        {
+          "id": "kinds",
+          "name": "The table of every kind sent home, its read back and what stays with its phone, held to home's routes by check:home-kinds. Ours.",
+          "owner": "ours",
+          "on": "phone",
+          "paths": [
+            "some-ui:apps/www/src/lib/home-link/kinds.ts",
+            "some-ui:packages/eslint/src/home-kinds.ts"
+          ]
+        },
+        {
+          "id": "copy",
+          "name": "A kind's copy of home's: what this phone lacks, a page at a time from where the last read left off, one read at a time and only in front, within its bytes. Ours.",
+          "owner": "ours",
+          "on": "phone",
+          "paths": [
+            "some-ui:apps/www/src/lib/home-link/home-copy.ts",
+            "some-ui:apps/www/src/lib/clock/home-records.ts"
+          ]
+        },
+        {
+          "id": "read",
+          "name": "Each kind's ask of home (a GET), through the link's pace and readHome, the one policy for a read of home. Ours.",
+          "owner": "ours",
+          "on": "phone",
+          "paths": ["some-ui:apps/www/src/lib/home-link/home-read.ts"]
+        }
+      ],
+      "signals": [
+        {
+          "says": "A read home doesn't answer leaves the last copy, and the next screen open or return to the front reads again; nothing is said, since the copy is home's and the screen still shows the phone's own.",
+          "status": "live",
+          "ref": "some-ui:apps/www/src/lib/home-link/home-copy.ts"
         }
       ],
       "checks": []

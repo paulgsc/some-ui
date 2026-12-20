@@ -318,6 +318,14 @@ type JobsHome = {
    * (`lastDelivered`), so the next file restates what came back.
    */
   unvouched: ReadonlyArray<string>
+  /**
+   * The events a read took in from home, by id (TP1, #4048): another
+   * phone's, home's own from mail, or this record's before it began again.
+   * Held, so never sent back, but none is one this record sent (`heldSent`).
+   */
+  received: ReadonlyArray<string>
+  /** File names home holds another phone's file under (TP1): the next is named past them (`./files`). */
+  takenFiles: ReadonlyArray<string>
 }
 
 /** A next step's brief home keeps for a reply that waits on me, under its name. */
@@ -366,6 +374,8 @@ export const EMPTY: JobsState = {
     briefsUnreadBy: null,
     recordRead: false,
     unvouched: [],
+    received: [],
+    takenFiles: [],
   },
   carried: {},
 }
@@ -434,23 +444,26 @@ export type JobsAction =
       refused: ReadonlyArray<HomeRefusal>
     }
   /**
-   * Events home holds, read back: each one the log lacks, by id, is taken
-   * in (after the log, or before it for home's whole copy) and counts as held, so it is never sent back. On a phone
-   * whose log is empty that is home's whole copy; on any other, what home
-   * recorded itself, such as an outcome the mail pass read from mail (#3789).
+   * Events home holds, read back (`./home`, every exchange): each one the
+   * log lacks, by id, is taken in and counts as held, so it is never sent
+   * back: what another phone recorded (TP1, #4048), and an outcome the mail
+   * pass read from mail (#3789). A share among them was another phone's,
+   * counted by place in its log, so it vouches for nothing here.
    */
   | {
       type: "home-record"
       events: ReadonlyArray<JobEvent>
       /**
-       * Home's whole record, read for a log that was empty: its events go
-       * before any the phone recorded while the read was out, where the
-       * shares it holds count them from.
+       * The first read since the record began (`recordRead`, JR1): what it
+       * lacks goes before the log, where the shares home holds count it
+       * from; every later read lays it after.
        */
       whole: boolean
     }
   /** Home refused the file of this name (`./home`). */
   | { type: "file-refused"; name: string }
+  /** Home holds another file under this name, another phone's (`./home`, TP1). */
+  | { type: "file-taken"; name: string }
   | NoticeAction
 
 /**
@@ -856,6 +869,16 @@ export function step(state: JobsState, action: JobsAction): JobsState {
         },
       }
     }
+    case "file-taken": {
+      if (state.home.takenFiles.includes(action.name)) return state
+      return {
+        ...state,
+        home: {
+          ...state.home,
+          takenFiles: [...state.home.takenFiles, action.name],
+        },
+      }
+    }
     case "file-refused": {
       if (state.home.refusedFiles.includes(action.name)) return state
       return {
@@ -885,13 +908,19 @@ export function step(state: JobsState, action: JobsAction): JobsState {
       const recordRead = state.home.recordRead || action.whole
       // Shares made before home's copy goes in front of them stop vouching
       // for what they covered (JR1, #3830).
+      // So does a share a later read brings (TP1, #4048): it is another
+      // phone's, counting events by their place in that phone's log. Home's
+      // copy on the first read keeps its shares, which bound what the next
+      // file restates.
       const unvouched =
-        action.whole && lacking.length > 0
-          ? [
+        lacking.length === 0
+          ? state.home.unvouched
+          : [
               ...state.home.unvouched,
-              ...state.log.flatMap((e) => (e.type === "shared" ? [e.id] : [])),
+              ...(action.whole ? state.log : lacking).flatMap((e) =>
+                e.type === "shared" ? [e.id] : []
+              ),
             ]
-          : state.home.unvouched
       if (lacking.length === 0) {
         return recordRead === state.home.recordRead
           ? state
@@ -907,6 +936,7 @@ export function step(state: JobsState, action: JobsAction): JobsState {
           ...state.home,
           recordRead,
           unvouched,
+          received: [...state.home.received, ...lacking.map((e) => e.id)],
           held: [
             ...state.home.held,
             ...lacking.flatMap((e) => (held.has(e.id) ? [] : [e.id])),

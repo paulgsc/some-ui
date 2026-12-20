@@ -1,5 +1,6 @@
 // The phone's sources, for the checks that hold a rule only where the phone
-// shows it (GES5 in `./gestures.ts`, HS2 in `./stays-put.ts`): `apps/www/src`
+// shows it (GES5 in `./gestures.ts`, HS3 in `./stays-put.ts`, WT1 in
+// `./waits.ts`, CDL1 in `./card-links.ts`, and `./assets.ts`): `apps/www/src`
 // and every workspace under `packages/`, except a workspace whose
 // `someUi.audience` is `web` or `lan` (neither is in the Android app's build),
 // www's `lan` gate and `web` door, this kit, tests, and the desktop-only files
@@ -10,12 +11,23 @@ import { workspaceRootOf } from "./vestiges.ts"
 /**
  * Files the phone build carries in a shared workspace but never shows on a
  * phone, each with why (CLAUDE.md, "The phone and the desktop web are
- * separate surfaces": a sweep says where it skips a desktop-only file).
+ * separate surfaces": a sweep says where it skips a desktop-only file). The
+ * why names, by path, the file that holds the split keeping it off a phone,
+ * and the components between, which HS3's, CDL1's and WT1's falsifiers check
+ * (docs/ui-fit/README.md 2j defines a justified entry for all three).
  */
 const DESKTOP_ONLY: ReadonlyMap<string, string> = new Map([
   [
     "packages/ui/leetype/src/components/typing-game/prompt-panel/index.tsx",
-    "the typing game's prompt, shown only above 768px (`useIsMobile` in Leetype): a physical keyboard's",
+    "the typing game's prompt, shown only in a window neither narrower than 768px nor shorter than 480px (`useIsMobile` in `packages/ui/leetype/src/components/leetype/index.tsx`, through TypingSession and ExerciseCard to PromptPanel): a physical keyboard's",
+  ],
+  [
+    "packages/ui/leetype/src/components/exercise-picker/desktop.tsx",
+    "the exercise picker, shown only on Leetype's typing surface, in a window neither narrower than 768px nor shorter than 480px (`useIsMobile` in `packages/ui/leetype/src/components/leetype/index.tsx`, through ExercisePicker to ExercisePickerDesktop): a phone plays rounds instead",
+  ],
+  [
+    "packages/ui/topik/src/components/topik/change-material/topik-book-card/index.tsx",
+    "a book on the bookshelf, shown only on Topik's desktop session, in a window neither narrower than 768px nor shorter than 480px (`chooseSurface` in `packages/ui/topik/src/lib/topik/adapter/hooks/use-surface/index.ts`, called by `packages/ui/topik/src/components/topik/study-session/index.tsx`, through DesktopSession, SessionHeader, ChangeMaterialDialog and BookshelfGrid to TopikBookCard; no host passes another surface): a phone gets the handheld lesson",
   ],
 ])
 

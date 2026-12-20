@@ -59,6 +59,12 @@ import { HomeAwayError } from "@/lib/device-backend/native-http/no-answer"
 import type { HomeBlockedError } from "@/lib/device-backend/native-http/no-answer"
 
 import {
+  LET_GO,
+  LetGoError,
+  letGoNow,
+  unlessLetGo,
+} from "@/lib/intent/unless-let-go"
+import {
   BLOCKED_SUMMARY,
   doorError,
   fromHomesDoor,
@@ -416,9 +422,12 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
    */
   const personal = async (
     call: HomeRequest,
-    base: string
+    base: string,
+    signal?: AbortSignal
   ): Promise<HomeAnswer> => {
     await pace.turn(true)
+    // Let go while it waited its turn: nothing is sent (C2456).
+    if (letGoNow(signal)) throw new LetGoError()
     const answer = await ports.request(call)
     // Home busy starts the link's wait for every other request (AD3, #3127);
     // a pairing or an Unpair still goes during one, so it never waits on it.
@@ -495,26 +504,63 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
     }
   }
 
+  /** Ends a session home made that this phone keeps nothing of. */
+  const signOutUnkept = (base: string, token: string): Promise<void> =>
+    personal({ method: "POST", url: `${base}/auth/sign-out`, token }, base)
+      // Ignored: a sign-out home does not hear leaves that session to
+      // expire on its own; this phone kept nothing of it either way.
+      .then(
+        () => undefined,
+        () => undefined
+      )
+
+  /** Whether the phone holds pairing `id`, read back; `wrote` if unreadable. */
+  const holds = async (id: string, wrote: boolean): Promise<boolean> => {
+    try {
+      return (await readPairing())?.id === id
+    } catch {
+      return wrote
+    }
+  }
+
   /** One pairing request, and the token kept; why not, when it was not. */
   const finishPairing = async (
     base: string,
     code: string,
     name: string | undefined,
     id: string,
-    pairedAt: number
+    pairedAt: number,
+    signal: AbortSignal | undefined
   ): Promise<PairFailure | null> => {
     // `pairingAddress` refuses http; this is the runtime's own guard.
     if (new URL(base).protocol !== "https:") return "other"
+    if (letGoNow(signal)) return "stopped"
+    const asked = personal(
+      {
+        method: "POST",
+        url: `${base}/auth/pairing/finish`,
+        body: name === undefined ? { code } : { code, label: name },
+      },
+      base,
+      signal
+    )
     let answer: HomeAnswer
     try {
-      answer = await personal(
-        {
-          method: "POST",
-          url: `${base}/auth/pairing/finish`,
-          body: name === undefined ? { code } : { code, label: name },
-        },
-        base
-      )
+      const heard = await unlessLetGo(asked, signal)
+      if (heard === LET_GO) {
+        // Let go before home answered: nothing is kept, and a session home
+        // makes for this tap anyway is ended when its answer comes.
+        asked.then(
+          (late) => {
+            const token =
+              late.status === 200 ? stringFieldOf(late.body, "token") : null
+            if (token !== null) void signOutUnkept(base, token)
+          },
+          () => undefined
+        )
+        return "stopped"
+      }
+      answer = heard
     } catch (error) {
       return thrownFailureOf(error)
     }
@@ -527,6 +573,17 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
     const phoneId = stringFieldOf(answer.body, "phoneId")
     // Home's name for the account, the same for each phone it pairs (C751).
     const account = stringFieldOf(answer.body, "account")
+    if (letGoNow(signal)) {
+      void signOutUnkept(base, token)
+      return "stopped"
+    }
+    // The keeping can't be stopped: a let go during it is said at once, and
+    // what the phone holds once it ends is read back.
+    const lettingGo = (): void => {
+      dispatch({ type: "pairLettingGo" })
+    }
+    signal?.addEventListener("abort", lettingGo, { once: true })
+    let wrote: boolean
     try {
       await ports.credential.write(
         JSON.stringify({
@@ -539,17 +596,21 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
           name: name ?? null,
         })
       )
+      wrote = true
     } catch {
+      wrote = false
+    } finally {
+      signal?.removeEventListener("abort", lettingGo)
+    }
+    const letGo = letGoNow(signal)
+    const kept = letGo ? await holds(id, wrote) : wrote
+    if (!kept) {
       // Home made a session this phone cannot keep: end it, in the same
-      // tap, rather than leave it to expire.
-      await personal(
-        { method: "POST", url: `${base}/auth/sign-out`, token },
-        base
-      )
-        // Ignored: a sign-out home does not hear leaves that session to
-        // expire on its own; this phone kept nothing of it either way.
-        .catch(() => undefined)
-      return "not-kept"
+      // tap, rather than leave it to expire. Its answer is not waited on:
+      // the pairing has ended either way, and a wait on home here would
+      // keep the form gray with nothing left to let go of.
+      void signOutUnkept(base, token)
+      return letGo ? "stopped" : "not-kept"
     }
     // Outside the credential's try: the pairing is kept whatever the note does.
     ports.noteScope?.(id, scopeOf(base, account))
@@ -616,7 +677,7 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
 
     load,
 
-    async pair(address, code, name): Promise<void> {
+    async pair(address, code, name, signal): Promise<void> {
       const before = state
       dispatch({ type: "pairPressed", base: address.base })
       if (state === before) return
@@ -625,12 +686,15 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
       // not signed out; home refused it.
       if (before.link.kind === "paired") {
         pace.leave(false)
-        await drainGone()
+        if ((await unlessLetGo(drainGone(), signal)) === LET_GO) {
+          dispatch({ type: "pairFailed", failure: "stopped" })
+          return
+        }
       }
       const { base } = address
       const id = crypto.randomUUID()
       const at = ports.now()
-      const failure = await finishPairing(base, code, name, id, at)
+      const failure = await finishPairing(base, code, name, id, at, signal)
       dispatch(
         failure === null
           ? { type: "paired", base, id, at, name: name ?? null }
@@ -673,24 +737,38 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
       heardKey(pairing.id, answer, sent)
     },
 
-    async unpair(): Promise<void> {
+    async unpair(signal): Promise<void> {
       const before = state
       dispatch({ type: "unpairPressed" })
       if (state === before) return
-      await drainGone()
-      let told = false
-      try {
+      // Home told, unless the person stops waiting for it (C2456); a let go
+      // never reads or sends under a key after it, which may by then be a
+      // new pairing's.
+      const tell = async (): Promise<boolean> => {
+        await drainGone()
+        if (letGoNow(signal)) return false
         const pairing = await readPairing()
-        if (pairing) {
-          const answer = await personal(
-            {
-              method: "POST",
-              url: `${pairing.base}/auth/sign-out`,
-              token: pairing.token,
-            },
-            pairing.base
-          )
-          told = answer.status >= 200 && answer.status < 300
+        if (pairing === null || letGoNow(signal)) return false
+        const answer = await personal(
+          {
+            method: "POST",
+            url: `${pairing.base}/auth/sign-out`,
+            token: pairing.token,
+          },
+          pairing.base,
+          signal
+        )
+        return answer.status >= 200 && answer.status < 300
+      }
+      let told = false
+      const telling = tell()
+      try {
+        const heard = await unlessLetGo(telling, signal)
+        if (heard === LET_GO) {
+          // Ignored: home heard or not, this phone forgets its key now.
+          telling.catch(() => undefined)
+        } else {
+          told = heard
         }
       } catch {
         told = false

@@ -1,6 +1,6 @@
 /**
- * Every word a set's coming in says over the screen (#3983, C2415, C2416):
- * what was added, which sets left the phone and why, whose pace went, and
+ * Every word a set's coming in says over the screen (#3983, C2415, C2416),
+ * and the list of sets home keeps that left this phone (KH4): what was added, which sets left the phone and why, whose pace went, and
  * why nothing was added. Pure, and the one place those words live, so they
  * stay in the person's terms: what is kept where. No cache, cap, id or
  * storage term reaches the screen (`index.test.ts`).
@@ -64,4 +64,16 @@ export const SET_WORDS = {
     `This phone keeps ${String(limit)} word sets, and home doesn't have the latest copy yet of enough of the ones you aren't opening now to let some go, so nothing was added. Once home has the latest copies of more of them, adding sets lets the oldest of those leave to make room.`,
   /** Nothing came in: the phone couldn't keep the change. */
   notKept: "This phone couldn't keep that just now, so nothing was added.",
+  /** The sets home keeps that left this phone (KH4): their heading. */
+  keptOnHome: "Kept on home",
+  /** Under it. */
+  keptOnHomeDetail:
+    "Word sets that left this phone to make room. Opening one brings it back here.",
+  /** The mark on a card whose sets are on this phone (KH5). */
+  onThisPhone: "On this phone",
+  /** The readout of how near the phone is to keeping no more (KH5). */
+  onPhone: (n: number, limit: number): string =>
+    `${String(n)} of ${String(limit)} word sets on this phone`,
+  /** Away from home, over the list (KH5). */
+  away: "Away from home. The word sets listed here are the ones this phone holds.",
 } as const

@@ -1,6 +1,6 @@
 import type { JSX } from "react"
 import { useId, useMemo, useState } from "react"
-import { cn } from "@some-ui/core-utils"
+import { CONTENT_CACHES, cn } from "@some-ui/core-utils"
 import type { Visit } from "@some-ui/engagement"
 import { useShelf } from "@some-ui/react-hooks"
 import type { Refusal } from "@some-ui/shared"
@@ -38,6 +38,7 @@ import {
   readAloudLevelFor,
   setGenreKo,
 } from "@topik/lib/topik/read-aloud/content"
+import { SET_WORDS } from "@topik/lib/topik/read-aloud/set-words"
 import {
   BookOpenText,
   FolderOpen,
@@ -45,6 +46,7 @@ import {
   Play,
   ScanSearch,
   Search,
+  Smartphone,
   Sparkles,
   X,
 } from "lucide-react"
@@ -92,6 +94,23 @@ type MaterialListProps = {
    */
   readySets?: Array<ReadyCard>
   onOpenSet?: (id: string) => void
+  /**
+   * The word sets home's Korean record holds that are not on this phone,
+   * newest first: "Kept on home" (KH4). Offered with read-aloud only, and
+   * absent where the host reaches no home.
+   */
+  keptOnHome?: Array<ReadyCard>
+  /** Brings a set back from home onto the phone, and opens it. */
+  onOpenFromHome?: (id: string) => void
+  /** What came of the last set brought back from home. */
+  homeNote?: StorageNote | null
+  /**
+   * Away from home (KH5): said over the list, which stays as it is (HS1,
+   * C2507); every set on it opens from what this phone holds.
+   */
+  away?: boolean
+  /** How many word sets this phone keeps, as the cap counts them (KH5). */
+  onPhoneSets?: number
   /** A word set file's text, picked from storage; absent, not offered. */
   onSetText?: (text: string) => void
   /** Shown under the word set picker; absent, nothing. */
@@ -120,7 +139,7 @@ type MaterialListProps = {
 }
 
 /** An added word set, as its card shows it. */
-type ReadyCard = Pick<ReadAloudDeck, "from" | "practice" | "context"> & {
+export type ReadyCard = Pick<ReadAloudDeck, "from" | "practice" | "context"> & {
   id: string
   title: string
   words: number
@@ -333,6 +352,7 @@ const RoutineTile = ({
         ...(item.kind === "drama" ? [{ label: "Drama" }] : []),
         ...(genreKo === undefined ? [] : [{ label: genreKo, lang: "ko" }]),
         ...(item.opened ? [{ label: LESSON_FEED_WORDS.opened }] : []),
+        ...(item.onPhone ? [{ label: SET_WORDS.onThisPhone }] : []),
       ]}
       {...(item.premise ? { premise: item.premise } : {})}
     >
@@ -446,12 +466,19 @@ const FromRoutine = ({
   )
 }
 
+/**
+ * A word set's card. One on this phone ("Ready for you") is marked new and
+ * on this phone (KH5); one home keeps that left it ("Kept on home") is
+ * neither.
+ */
 const ReadyCardButton = ({
   card,
   onOpen,
+  onPhone = false,
 }: {
   card: ReadyCard
   onOpen: (id: string) => void
+  onPhone?: boolean
 }): JSX.Element => (
   <li>
     <CardLink asChild className="min-h-16 p-4">
@@ -460,10 +487,21 @@ const ReadyCardButton = ({
         <CardLinkBody className="gap-0">
           <span className="block font-semibold">
             {setSize(card.practice, card.words, card.lines)}
-            <span className="text-primary ml-2 text-xs font-bold tracking-wider uppercase">
-              New
-            </span>
+            {onPhone && (
+              <span className="text-primary ml-2 text-xs font-bold tracking-wider uppercase">
+                New
+              </span>
+            )}
           </span>
+          {onPhone && (
+            <span
+              data-slot="set-on-phone"
+              className="text-muted-foreground flex items-center gap-1 text-xs"
+            >
+              <Smartphone className="size-3.5" aria-hidden />
+              {SET_WORDS.onThisPhone}
+            </span>
+          )}
           <span className="text-muted-foreground block text-sm">
             {setLineOf(card)}
           </span>
@@ -613,6 +651,11 @@ export const MaterialList = ({
   addedSets = 0,
   readySets = [],
   onOpenSet,
+  keptOnHome = [],
+  onOpenFromHome,
+  homeNote = null,
+  away = false,
+  onPhoneSets = addedSets,
   onSetText,
   setFileHint,
   setNote,
@@ -630,6 +673,9 @@ export const MaterialList = ({
   const held = levelsHeld([
     ...(onOpenRoutine ? fromRoutine.map((item) => item.level) : []),
     ...(onReadAloud && onOpenSet ? readySets.map((card) => card.level) : []),
+    ...(onReadAloud && onOpenFromHome
+      ? keptOnHome.map((card) => card.level)
+      : []),
     ...dramaCards.map((card) => card.level),
   ])
   // A level picked, then gone from the list (a new home's answer), shows all.
@@ -641,6 +687,7 @@ export const MaterialList = ({
     showing === null || at === showing
   const routineShown = fromRoutine.filter((item) => atLevel(item.level))
   const readyShown = readySets.filter((card) => atLevel(card.level))
+  const homeShown = keptOnHome.filter((card) => atLevel(card.level))
   const dramasShown = dramaCards.filter((card) => atLevel(card.level))
   const readyOffers = useMemo(
     () =>
@@ -704,9 +751,47 @@ export const MaterialList = ({
           <Heading>Ready for you</Heading>
           <ul className="flex flex-col gap-2">
             {readyShown.map((card) => (
-              <ReadyCardButton key={card.id} card={card} onOpen={onOpenSet} />
+              <ReadyCardButton
+                key={card.id}
+                card={card}
+                onOpen={onOpenSet}
+                onPhone
+              />
             ))}
           </ul>
+        </section>
+      )}
+
+      {onReadAloud && away && (
+        // Said over the list, never in it (HS1): home going quiet is not
+        // something the person asked for, so nothing below it moves.
+        <Notice dismissible>
+          <span data-slot="read-aloud-away" className="flex items-start gap-2">
+            <Smartphone className="mt-0.5 size-4 shrink-0" aria-hidden />
+            {SET_WORDS.away}
+          </span>
+        </Notice>
+      )}
+
+      {onReadAloud && onOpenFromHome && homeShown.length > 0 && (
+        <section
+          aria-label={SET_WORDS.keptOnHome}
+          className="flex flex-col gap-2"
+        >
+          <Heading>{SET_WORDS.keptOnHome}</Heading>
+          <p className="text-muted-foreground px-1 text-sm">
+            {SET_WORDS.keptOnHomeDetail}
+          </p>
+          <ul className="flex flex-col gap-2">
+            {homeShown.map((card) => (
+              <ReadyCardButton
+                key={card.id}
+                card={card}
+                onOpen={onOpenFromHome}
+              />
+            ))}
+          </ul>
+          {homeNote !== null && <NoteNotice note={homeNote} slot="home-note" />}
         </section>
       )}
 
@@ -772,7 +857,7 @@ export const MaterialList = ({
                 {level > readAloudLevelFor(level)
                   ? `TOPIK ${readAloudLevelFor(level)}, the highest it reads`
                   : `TOPIK ${level}`}
-                {` · ${addedSets} word set${addedSets === 1 ? "" : "s"}`}
+                {` · ${SET_WORDS.onPhone(onPhoneSets, CONTENT_CACHES.wordSets.cap)}`}
               </span>
             </CardLinkBody>
           </button>

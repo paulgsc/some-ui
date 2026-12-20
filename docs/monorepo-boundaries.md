@@ -306,7 +306,10 @@ owner. Outside it, `one-owner/no-local-microphone`,
 browser's microphone, running a take of its own, a microphone written by hand
 in a test, and a copy of how a take ended. Each exemption is an
 `oxlint-disable` that says why; code written to get past them (`Reflect.get`,
-an alias of a namespace or of `vi`) is out of their scope.
+an alias of a namespace or of `vi`) is out of their scope. A runtime whose
+own machine embeds `stepTakePattern` (Game Week's) runs the pattern's effects
+through `takeRecording` and `takePlayback`; the first is machinery elsewhere,
+so its workspace names that runtime with `patternEmbedder` (MIC7b, #2446).
 
 ## A port translates: the foreign boundary
 
@@ -374,6 +377,199 @@ came first and stays: its four laws are the same idea inside one package.
 > write), and the check passes. Through the boundary so far: the phone's
 > database (`apps/www/src/lib/device-backend/capacitor-sqlite`) and its share
 > sheet (`apps/www/src/lib/share-files`).
+
+## A tap that waits says so
+
+`callForeign` holds the port's half of the intent contract: a call settles
+once, by a deadline, in our words. The screen's half is the owner's
+(2026-12-15, #3973, close paraphrase): wherever a tap crosses into something
+we don't control, the screen shows that it took the tap, and the wait always
+ends in a state the person can see: waiting, failed or succeeded. A long wait
+also has a way out.
+
+- **The shape** is `Waiting` in `@some-ui/intent-kit` (`waiting.ts`): what is
+  said while the tap waits, in the person's terms, and `letGo`, which
+  abandons the call. `waiting(said, letGo)` makes one for any wait;
+  `briefWait(said, deadlineMs)` is the only way to make one with no way out,
+  and refuses a deadline over `BRIEF_WAIT_MS` (10 s).
+- **The surface** is `<WaitingNotice waiting={…}>` in `@some-ui/shared`: a
+  `Notice` over the screen with "Not now" (or the surface's own label)
+  whenever the wait has a way out. It is the Notice family's member for a
+  wait, so a surface never hand-rolls one.
+- **The Intent family's way out** (C2456): `useAsyncIntent`
+  (`apps/www/src/lib/intent/use-async-intent.ts`) hands its call an
+  `AbortSignal` and offers `letGo`, which aborts it and returns to idle; a
+  result that lands after, a failure included, is never shown or reported.
+  `IntentButton` takes `wait`: `{ letGo }` for a call that can run long, or
+  `{ briefMs }` for one held to 10 s or less, and while working renders the
+  `<WaitingNotice>` saying its working words. A call site without `wait`
+  renders as it did. What the abandoned call had already done is the
+  callee's to settle and say, as the home link's pairing reads back what the
+  phone kept.
+- **The count** is `pnpm check:waits` (`packages/eslint/src/waits.ts`): in a
+  phone source, every JSX `disabled` in a file that renders no
+  `<WaitingNotice>` and no `<IntentButton>` with `wait`, and every
+  `<IntentButton>` with no `wait` in any file (C2458), is listed in
+  `scripts/waits.allowlist`, under `Input:` (the control waits on what the
+  person enters), `Grandfathered:` (#3972's worklist) or `Unsaid:` (the
+  files whose count rose when `<IntentButton>`s with no `wait` began to be
+  counted). The last two only
+  shrink, each held apart from the other.
+
+> **WT1: A phone control that goes gray while a tap waits says the wait, with
+> a way out when it can run long.**
+>
+> - _Claim:_ in the surfaces this declaration names, every control disabled
+>   while a tap waits on a call we don't own is in a file that renders
+>   `<WaitingNotice>` with a `Waiting` for that wait, from the tap until the
+>   wait ends; and every phone source that disables a control and renders no
+>   `<WaitingNotice>`, or renders an `<IntentButton>` with no `wait`, is
+>   listed in `scripts/waits.allowlist` at its exact count, each entry
+>   outside the `Grandfathered:` and `Unsaid:` groups under an `Input:` line,
+>   and no `Grandfathered:` or `Unsaid:` count higher than on `main`, nor an
+>   entry in either that `main` did not hold there. The surfaces:
+>   Settings › Permissions (`apps/www/src/components/settings/phone-permissions.tsx`,
+>   every Turn on and Open Android's settings) and Settings › This phone ›
+>   My car's Bluetooth (`apps/www/src/components/settings/car-bluetooth.tsx`,
+>   reading the choice, Choose and Change while asking and listing, and a
+>   device or Stop sensing my car while the choice is kept, through
+>   `carWaiting` in `apps/www/src/lib/car-link/choice-runtime.ts`);
+>   Settings › This phone › My wake alarm
+>   (`apps/www/src/components/settings/wake-alarm.tsx`, reading the switch and
+>   turning it, through `alarmWaiting` in `apps/www/src/lib/clock/alarm-phone.ts`);
+>   Settings › Home's sign out
+>   (`apps/www/src/components/settings/device-sign-out.tsx`, Yes, sign out
+>   with "Don't wait for home" while home is told, then a brief wait while
+>   the phone forgets its key); and the pairing form
+>   (`apps/www/src/components/settings/device-pair-form.tsx`, Pair with
+>   "Stop pairing", and Cancel, which lets go too, then a brief wait while a
+>   let go reads back what the phone kept), both through `homeLink()`'s
+>   `pair` and `unpair` signal (`apps/www/src/lib/home-link/runtime.ts`).
+>   In those two, a result that lands after a let go is never shown as the
+>   intent's (`useAsyncIntent`), and a pairing let go ends in what the phone
+>   holds: paired if it kept the pairing, otherwise "You stopped pairing"
+>   with home's late session signed out. Also: every Copy button
+>   (`apps/www/src/components/copy-button.tsx`, a brief wait held to the
+>   clipboard's 5 s); the shares through Android's share sheet, Studio's
+>   Share with Claude, an idea's Share and Soundbites' Share with an agent
+>   (`useShareIntent`, `apps/www/src/lib/share-intent/index.tsx`, over
+>   `apps/www/src/lib/share-files/index.ts`), whose "Not now" opens no sheet
+>   and, once a sheet had opened, says the files may have gone, never
+>   marking anything shared (C2459); and Let it go, in the study list's row
+>   (`apps/www/src/components/sessions/device-let-go.tsx`) and the
+>   phone-full offer (`apps/www/src/components/settings/device-storage.tsx`),
+>   whose "Keep it here" is the link's Stop and keeps the session unless the
+>   phone had begun to let its copy go
+>   (`apps/www/src/lib/home-link/study-let-go.ts`). Also:
+>   Settings' Jobs notices
+>   (`apps/www/src/components/settings/device-jobs-notice.tsx`), whose
+>   "Asking Android…" has "Not now", which turns the switch back off and
+>   lets the ask go (`wantNotice` in `apps/www/src/lib/jobs/runtime.ts`);
+>   and Share to YouTube on a feed episode's page
+>   (`apps/www/src/components/call-videos-share.tsx`, over
+>   `apps/www/src/lib/call-videos/runtime.ts`), one share at a time, whose
+>   "Not now" lets it go and, once its sheet had opened, says the video may
+>   have gone (C2459).
+> - _Falsified by_ a hunk to a named surface that disables a control on a
+>   wait whose state no longer reaches its `<WaitingNotice>` (said in a plain
+>   `Notice`, or not at all), that passes a `briefWait` for a wait that can
+>   run past 10 s (a deadline summed over chained calls counts), or that
+>   removes a wait's `letGo` while its deadline is longer; by an allowlist
+>   hunk that adds an entry, or raises a count, inside the `Grandfathered:`
+>   or `Unsaid:` group, or moves one between them, or that adds an entry under an `Input:` line naming no input the
+>   person gives ("it is disabled" is not one; "Save stays gray until a name
+>   is typed" is), or that rewords an `Input:` line, or splits a group, so an
+>   entry loses its reason; by a hunk to a phone source that adds or keeps a
+>   `<WaitingNotice>` that never says a wait in that file (a `waiting={null}`
+>   that stays null), or one that is not `@some-ui/shared`'s (a local
+>   component of that name, or another component imported under it), or
+>   that adds a `disabled` in a file that renders `<WaitingNotice>`, on a
+>   wait that notice never says; by a hunk that passes `wait` to an
+>   `<IntentButton>` whose intent is not the wait its `letGo` abandons, or
+>   that is not `apps/www/src/lib/intent/render/intent-button`'s; by a hunk
+>   to `use-async-intent.ts` that lets a result settled after `letGo` reach
+>   the state or the failure report, or that drops the signal; by a hunk to
+>   `IntentButton` that stops rendering `<WaitingNotice>` for `wait` while
+>   working, or renders one without `wait`; by a hunk to the home link's
+>   `pair` or `unpair` that, after a let go, ends a pairing as paired or not
+>   without reading back what the phone holds once its keeping began, keeps
+>   a token or leaves home's late session unsigned-out, or reads or sends
+>   under the key after a sign out was let go; by a hunk to `share-files`
+>   that lets a share let go of open a sheet, write past its let go, mark
+>   anything shared, or free its folder before its native work has ended
+>   or passed its deadline, or to `useShareIntent` that says the files may
+>   have gone when no sheet of that run opened, or stays silent when one
+>   did; by a hunk to `study-let-go.ts` that lets a let go run the phone's
+>   own delete, or stops pressing the link's Stop while home is asked; or
+>   by a hunk to
+>   `packages/intent-kit/src/waiting.ts`, `packages/intent-kit/src/index.ts`,
+>   `packages/ui/shared/src/components/ui/waiting-notice/index.tsx`,
+>   `apps/www/src/lib/intent/render/intent-button/index.tsx`,
+>   `apps/www/src/lib/intent/unless-let-go.ts`,
+>   `packages/eslint/src/waits.ts`, `packages/eslint/src/phone-sources.ts`,
+>   `packages/eslint/src/site-count.ts`, `packages/eslint/src/syntax.ts`,
+>   `packages/eslint/src/vestiges.ts` (which finds a file's workspace), a
+>   workspace's `someUi.audience`, `scripts/check-waits.ts`, the root
+>   `package.json`'s `check:waits` script, the root
+>   `lint` script or the "Check that a tap that waits says so" step of
+>   pr.yml's `guards` job that narrows what is counted or stops it running:
+>   `BRIEF_WAIT_MS` raised, the brand made writable outside `waiting.ts`,
+>   `WaitingNotice` no longer saying `said` or offering `letGo`, a kind of
+>   site dropped (an `<IntentButton>` with no `wait` among them), the
+>   `<WaitingNotice>` exemption widened (an `<IntentButton>` exempts its
+>   file's plain `disabled` only with `wait`, and never another
+>   `<IntentButton>`), a label added to or removed from the groups that only shrink, a
+>   label treated as landing anew while the base carries its `#` line (or
+>   that line deleted from `scripts/waits.allowlist`), a phone source
+>   dropped from the scope (a desktop-only or gated path, an audience, a
+>   test pattern), a path excluded, a step removed, the `--base` comparison dropped, a file deleted
+>   or renamed. A `DESKTOP_ONLY` entry justified as HS3's falsifier
+>   (`docs/ui-fit/README.md`, 2j) defines it is not a phone source dropped;
+>   each hunk 2j names that routes around such an entry is.
+> - _Scope:_ the surfaces named in the claim, `use-async-intent.ts`,
+>   `scripts/waits.allowlist`, the files named in the falsifier, each file a
+>   `DESKTOP_ONLY` reason names, and every phone source a hunk touches (a
+>   bypass route, 2j). Widened as #3972's rows move.
+> - _Why not enforced:_ the count is: `pnpm check:waits` fails any file
+>   whose count differs from its entry, in either direction, and a `Waiting`
+>   with no way out for a long deadline cannot be constructed. Whether a
+>   given `disabled` waits on a call at all is a call graph from the handler
+>   through a runtime to a `callForeign`, across packages, which no per-file
+>   lint or source scan sees; and a file that renders `<WaitingNotice>` is
+>   exempt as a whole, so whether each of its disabled controls is the one
+>   it says is review's (sign out's question and its wait live in their own
+>   file, `apps/www/src/components/settings/device-sign-out.tsx`, so
+>   Settings › Home's other controls stay counted), as is whether an
+>   `<IntentButton>` with no `wait` waits on a call at all; each is counted
+>   where it is rendered, one site with its own `disabled`, so its disabled
+>   while working, in its own file, is not. What the
+>   check cannot see is in `waits.ts`'s header. That a let go leaves no
+>   half-done write looking done or undone is held by tests over each
+>   ordering (`apps/www/src/lib/home-link/__tests__/let-go.test.ts`; for
+>   the shares `apps/www/src/lib/share-files/index.test.ts` and
+>   `apps/www/src/lib/share-intent/index.test.tsx`, for Let it go
+>   `apps/www/src/lib/home-link/__tests__/sessions.test.ts`); that a
+>   new runtime does the same is review's.
+>
+> True when declared: every surface named renders `<WaitingNotice>` and their tests
+> pass (the car's read and keep joined in #3972's row 3, with a way out of
+> the keep, and the wake alarm in row 4, which left the grandfathered group); 110 files (217 sites) are in the `Grandfathered:` group and one
+> (the pager's 2) is `Input:`, and the check passes. Amended with C2456:
+> sign out and pairing render it and their tests pass, IntentButton's file
+> left the group with them, and the check passes. Amended with C2458: each
+> `<IntentButton>` with no `wait` is one site where it is rendered; the 9
+> files whose count rose above `main`'s landed in the `Unsaid:` group (18
+> sites), Settings › Home stays `Grandfathered:` at its 7, and with the wake
+> alarm gone from it, 106 files (209 sites) are `Grandfathered:`; the check
+> passes. Amended with C2459 and #3972's rows 6, 8–9 and 24: Copy, the three
+> shares and Let it go say their wait and their tests pass; their files left
+> the groups, 105 files (208 sites) are `Grandfathered:` and 5 (14)
+> `Unsaid:`, and the check passes. Amended with #3972's row 5: the Jobs
+> notices say their ask in a file of their own, so Settings' readout keeps
+> its Send now counted, and 105 files (207 sites) are `Grandfathered:`; the
+> check passes. Amended with #3972's row 10: Share to YouTube says its wait
+> in a file of its own, so the episode page's link Save stays counted; the
+> groups are unchanged.
 
 ## One translation per fact: every module receives it
 

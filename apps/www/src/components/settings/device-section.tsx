@@ -7,6 +7,7 @@
  * (LA15), and this page says what is kept where and what waits
  * (`./device-kept-on-home`, `./device-routine-reads`). `lib/home-link` owns
  * the work, and this component only shows it.
+ * Sign out's question and its wait are `./device-sign-out`'s.
  */
 
 import type { JSX } from "react"
@@ -28,7 +29,6 @@ import { homeLink, hostOf, useHomeLink } from "@/lib/home-link"
 import { addressOf, homeWebPage } from "@/lib/home-link/address"
 import type { ClearEnd } from "@/lib/home-link/clear"
 import { clearHeld, finishedOnPhone } from "@/lib/home-link/clear"
-import { rememberSeen } from "@/lib/home-link/first-run"
 import {
   HOME_ADDRESS_KEY,
   remember,
@@ -48,6 +48,7 @@ import { IntentButton } from "@/lib/intent/render"
 import { KeptOnHome } from "@/components/settings/device-kept-on-home"
 import { PairForm } from "@/components/settings/device-pair-form"
 import { DeviceRoutineReads } from "@/components/settings/device-routine-reads"
+import { SignOutQuestion } from "@/components/settings/device-sign-out"
 
 /** A bare address as its host, for "Reads from"; `null` when it is not one. */
 function typedHost(address: string): string | null {
@@ -230,9 +231,6 @@ export const DeviceSection = (): JSX.Element => {
     say(result, openRoom === null ? null : (): void => openRoom("phoneStorage"))
   })
   const synced = lastSync()
-  const unpair = useAsyncIntent((_: undefined) => homeLink().unpair(), {
-    presentation: "interactive",
-  })
 
   return (
     <section className="space-y-4" aria-labelledby="home-heading">
@@ -272,40 +270,12 @@ export const DeviceSection = (): JSX.Element => {
                 </Button>
               </div>
             </div>
-            {confirmingUnpair ? (
-              <div className="space-y-2">
-                <p className="text-sm">{SIGN_OUT.ask(host ?? "")}</p>
-                <ul className="list-disc space-y-1 pl-5 text-sm">
-                  {SIGN_OUT.keeps.map((line) => (
-                    <li key={line}>{line}</li>
-                  ))}
-                </ul>
-                <div className="flex flex-wrap gap-2">
-                  <IntentButton
-                    state={unpair.state}
-                    onPress={() => {
-                      setConfirmingUnpair(false)
-                      // The person signed out on purpose: the first run's
-                      // welcome is not for this phone again (SIGNIN2).
-                      rememberSeen("unpaired")
-                      unpair.start(undefined)
-                    }}
-                    variant="destructive"
-                    size="sm"
-                    idleLabel={SIGN_OUT.yes}
-                    workingLabel={SIGN_OUT.signingOut}
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setConfirmingUnpair(false)}
-                  >
-                    {SIGN_OUT.stay}
-                  </Button>
-                </div>
-              </div>
-            ) : null}
+            <SignOutQuestion
+              activity={activity}
+              host={host ?? ""}
+              asking={confirmingUnpair}
+              onClose={() => setConfirmingUnpair(false)}
+            />
             {forgotten && pairOpen ? (
               <div className="space-y-2">
                 <p className="text-muted-foreground text-xs">

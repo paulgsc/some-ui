@@ -1,7 +1,7 @@
 // The machinery the counted repo checks share: R1 (`react-coordination.ts`),
 // F1 (`foreign-boundary.ts`) and SN1 (`listener-sets.ts`), in
-// docs/monorepo-boundaries.md, and HS3
-// (`stays-put.ts`), in docs/ui-fit/README.md. Each
+// docs/monorepo-boundaries.md, HS3 (`stays-put.ts`), in
+// docs/ui-fit/README.md, and WT1 (`waits.ts`). Each
 // counts sites of one syntactic shape per source file and compares the
 // counts, exactly and in both directions, with an allowlist whose entries are
 // reasoned by a comment line. What a site is, and which reasons an entry may
@@ -25,7 +25,18 @@ export const PROMISE_CHAIN: ReadonlySet<string> = new Set([
 ])
 
 const SCOPE = /^(?:apps|packages|extensions)\//
-const GRANDFATHERED = /^#\s*Grandfathered:\s*\S/
+/** The labels of groups that only shrink, unless a check names its own. */
+const RATCHETS: ReadonlyArray<string> = ["Grandfathered"]
+
+/** The first only-shrinking label `line` carries, or null. */
+function ratchetOf(
+  line: string,
+  ratchets: ReadonlyArray<string>
+): string | null {
+  for (const label of ratchets)
+    if (new RegExp(`^#\\s*${label}:\\s*\\S`).test(line)) return label
+  return null
+}
 const SOURCE = /\.[cm]?[jt]sx?$/
 const OUT_OF_SCOPE = [
   /(?:^|\/)(?:node_modules|dist|__tests__|__mocks__|tests|test-support|e2e|lint-fixtures)\//,
@@ -53,8 +64,13 @@ export type AllowlistEntry = {
   readonly line: number
   /** Whether its group's comment block has a line matching the reason. */
   readonly reasoned: boolean
-  /** Whether that block has a `Grandfathered:` line: debt that only shrinks. */
+  /**
+   * Whether that block has a `Grandfathered:` line, or another label its
+   * check ratchets: debt that only shrinks.
+   */
   readonly grandfathered: boolean
+  /** Which only-shrinking label, when `grandfathered`; null otherwise. */
+  readonly ratchet: string | null
 }
 
 export type AllowlistProblem = {
@@ -69,7 +85,8 @@ export type AllowlistProblem = {
  */
 export function parseCountAllowlist(
   text: string,
-  reason: RegExp
+  reason: RegExp,
+  ratchets: ReadonlyArray<string> = RATCHETS
 ): {
   entries: Array<AllowlistEntry>
   problems: Array<AllowlistProblem>
@@ -78,13 +95,18 @@ export function parseCountAllowlist(
   const problems: Array<AllowlistProblem> = []
   let group: Array<{ path: string; sites: number; line: number }> = []
   let reasoned = false
-  let grandfathered = false
+  let ratchet: string | null = null
   const close = (): void => {
     for (const entry of group)
-      entries.push({ ...entry, reasoned, grandfathered })
+      entries.push({
+        ...entry,
+        reasoned,
+        grandfathered: ratchet !== null,
+        ratchet,
+      })
     group = []
     reasoned = false
-    grandfathered = false
+    ratchet = null
   }
   for (const [index, raw] of text.split("\n").entries()) {
     const line = raw.trim()
@@ -94,7 +116,7 @@ export function parseCountAllowlist(
     }
     if (line.startsWith("#")) {
       if (reason.test(line)) reasoned = true
-      if (GRANDFATHERED.test(line)) grandfathered = true
+      ratchet ??= ratchetOf(line, ratchets)
       continue
     }
     const entry = /^(?<sites>\d+)\s+(?<path>\S+)$/.exec(line)?.groups
@@ -133,11 +155,14 @@ export type CountViolation =
       readonly kind: "joinedGrandfathered"
       readonly path: string
       readonly line: number
+      /** The only-shrinking group's label: "Grandfathered". */
+      readonly group: string
     }
   | {
       readonly kind: "raisedGrandfathered"
       readonly path: string
       readonly line: number
+      readonly group: string
       readonly base: number
       readonly listed: number
     }
@@ -149,9 +174,10 @@ export type CountViolation =
 export function findCountViolations(
   actual: ReadonlyMap<string, number>,
   allowlist: string,
-  reason: RegExp
+  reason: RegExp,
+  ratchets?: ReadonlyArray<string>
 ): Array<CountViolation> {
-  const { entries, problems } = parseCountAllowlist(allowlist, reason)
+  const { entries, problems } = parseCountAllowlist(allowlist, reason, ratchets)
   const violations: Array<CountViolation> = problems.map((problem) => ({
     kind: "malformed",
     ...problem,
@@ -194,31 +220,47 @@ export function findCountViolations(
  * in the base allowlist's `Grandfathered:` group, at a count no lower. A file
  * that moved counts as joining, since a move is new code under the old debt;
  * it goes under a reason of its own.
+ *
+ * A check may name more labels that only shrink (`ratchets`), each held
+ * apart: an entry may not join one from another. A label whose `#` line the
+ * base doesn't carry at all is landing for the first time, at whatever counts
+ * it lands with, and only shrinks from then on; `Grandfathered` has always
+ * landed. A group emptied, with its line kept, stays landed and empty.
  */
 export function findGrandfatherGrowth(
   allowlist: string,
   base: string,
-  reason: RegExp
+  reason: RegExp,
+  ratchets: ReadonlyArray<string> = RATCHETS
 ): Array<CountViolation> {
   const before = new Map<string, number>()
-  for (const entry of parseCountAllowlist(base, reason).entries) {
-    if (entry.grandfathered) before.set(entry.path, entry.sites)
+  const landed = new Set<string>(RATCHETS)
+  for (const line of base.split("\n")) {
+    const label = ratchetOf(line.trim(), ratchets)
+    if (label !== null) landed.add(label)
+  }
+  for (const entry of parseCountAllowlist(base, reason, ratchets).entries) {
+    if (entry.ratchet === null) continue
+    before.set(`${entry.ratchet}\0${entry.path}`, entry.sites)
   }
   const violations: Array<CountViolation> = []
-  for (const entry of parseCountAllowlist(allowlist, reason).entries) {
-    if (!entry.grandfathered) continue
-    const was = before.get(entry.path)
+  for (const entry of parseCountAllowlist(allowlist, reason, ratchets)
+    .entries) {
+    if (entry.ratchet === null || !landed.has(entry.ratchet)) continue
+    const was = before.get(`${entry.ratchet}\0${entry.path}`)
     if (was === undefined)
       violations.push({
         kind: "joinedGrandfathered",
         path: entry.path,
         line: entry.line,
+        group: entry.ratchet,
       })
     else if (entry.sites > was)
       violations.push({
         kind: "raisedGrandfathered",
         path: entry.path,
         line: entry.line,
+        group: entry.ratchet,
         base: was,
         listed: entry.sites,
       })
@@ -236,6 +278,8 @@ export type CountedCheck = {
   readonly allowlistFile: string
   /** The `#` line a group's entries are reasoned by. */
   readonly reason: RegExp
+  /** The labels whose groups only shrink; `Grandfathered` when not given. */
+  readonly ratchets?: ReadonlyArray<string>
   /** The line a new entry goes under: `"# Coordination: <why>"`. */
   readonly reasonLine: string
   /** What that line must say, for an unreasoned entry. */
@@ -295,10 +339,10 @@ export function describeCountViolation(
       return `${file}:${v.line}: ${v.path} no longer has ${check.sites} ${check.staleAlso}. Remove the entry.`
     }
     case "joinedGrandfathered": {
-      return `${file}:${v.line}: ${v.path} joins the Grandfathered group, which only shrinks (${check.id}). Put it in its own group under a ${check.reasonLine} line.`
+      return `${file}:${v.line}: ${v.path} joins the ${v.group} group, which only shrinks (${check.id}). Put it in its own group under a ${check.reasonLine} line.`
     }
     case "raisedGrandfathered": {
-      return `${file}:${v.line}: ${v.path} rises from ${v.base} to ${v.listed} in the Grandfathered group, which only shrinks (${check.id}). Move the entry under its own ${check.reasonLine} line.`
+      return `${file}:${v.line}: ${v.path} rises from ${v.base} to ${v.listed} in the ${v.group} group, which only shrinks (${check.id}). Move the entry under its own ${check.reasonLine} line.`
     }
     default: {
       return assertNever(v)
@@ -364,10 +408,15 @@ export function runCountedCheck(
     return
   }
   const violations = [
-    ...findCountViolations(actual, allowlist, check.reason),
+    ...findCountViolations(actual, allowlist, check.reason, check.ratchets),
     ...(base.text === null
       ? []
-      : findGrandfatherGrowth(allowlist, base.text, check.reason)),
+      : findGrandfatherGrowth(
+          allowlist,
+          base.text,
+          check.reason,
+          check.ratchets
+        )),
   ]
   const out = (line: string): void => void process.stdout.write(`${line}\n`)
   const err = (line: string): void => void process.stderr.write(`${line}\n`)
@@ -382,8 +431,8 @@ export function runCountedCheck(
   } else {
     const held =
       base.text === null
-        ? `; Grandfathered not compared, no ${check.allowlistFile} at ${base.ref}`
-        : `; Grandfathered no larger than at ${base.ref}`
+        ? `; ${(check.ratchets ?? RATCHETS).join(" and ")} not compared, no ${check.allowlistFile} at ${base.ref}`
+        : `; ${(check.ratchets ?? RATCHETS).join(" and ")} no larger than at ${base.ref}`
     out(
       `[${check.tag}] ok (${actual.size} ${check.counted}, all listed${held})`
     )

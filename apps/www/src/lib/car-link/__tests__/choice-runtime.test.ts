@@ -34,6 +34,12 @@ type Ports = {
   reads: number
   /** When set, each read waits here until the test answers it. */
   held: Array<Pending<boolean>> | null
+  /** When set, each choice the phone keeps waits here until the test answers it. */
+  chooses: Array<Pending<ForeignOutcome<void>>> | null
+  /** When set, each read of what is chosen waits here until the test answers it. */
+  chosenReads: Array<Pending<ForeignOutcome<CarDevice | null>>> | null
+  /** Whether reading the car before keeping a choice works. */
+  rereadOk: boolean
 }
 
 const ports: Ports = vi.hoisted(() => ({
@@ -43,6 +49,9 @@ const ports: Ports = vi.hoisted(() => ({
   on: false,
   reads: 0,
   held: null,
+  chooses: null,
+  chosenReads: null,
+  rereadOk: true,
 }))
 
 function deferred<T>(
@@ -69,17 +78,22 @@ vi.mock("@/lib/phone-permissions", () => ({
 
 vi.mock("@/lib/car-link/index", () => ({
   chosenDevice: (): Promise<unknown> =>
-    Promise.resolve({ status: "succeeded", value: ports.chosen }),
+    ports.chosenReads === null
+      ? Promise.resolve({ status: "succeeded", value: ports.chosen })
+      : deferred(ports.chosenReads, undefined),
   pairedDevices: (
     signal?: AbortSignal
   ): Promise<ForeignOutcome<ReadonlyArray<CarDevice>>> =>
     deferred(ports.lists, signal),
   chooseDevice: (): Promise<unknown> =>
-    Promise.resolve({ status: "succeeded", value: undefined }),
+    ports.chooses === null
+      ? Promise.resolve({ status: "succeeded", value: undefined })
+      : deferred(ports.chooses, undefined),
+  READ_DEADLINE_MS: 10_000,
 }))
 
 vi.mock("@/lib/clock/sensed-car", () => ({
-  rereadCar: (): Promise<boolean> => Promise.resolve(true),
+  rereadCar: (): Promise<boolean> => Promise.resolve(ports.rereadOk),
   keepCarSoFar: (): boolean => true,
 }))
 
@@ -97,6 +111,9 @@ beforeEach(() => {
   ports.on = false
   ports.reads = 0
   ports.held = null
+  ports.chooses = null
+  ports.chosenReads = null
+  ports.rereadOk = true
   vi.resetModules()
 })
 
@@ -450,5 +467,257 @@ describe("CBT1: a pick always comes back, said", () => {
       chosen: null,
       problem: W.denied,
     })
+  })
+})
+
+describe("WT1: what the screen says while a tap waits", () => {
+  it("says every wait, with a way out for all but the brief read", async () => {
+    const { cancelCarPick, carWaiting, letGoOfKeeping } =
+      await import("@/lib/car-link/choice-runtime")
+    const reading = carWaiting({ at: "reading" })
+    expect(reading?.said).toBe(W.reading)
+    expect(reading?.letGo).toBeNull()
+    const asking = carWaiting({ at: "asking", chosen: null })
+    expect(asking?.said).toBe(W.asking)
+    expect(asking?.letGo).toBe(cancelCarPick)
+    expect(carWaiting({ at: "listing", chosen: null })?.letGo).toBe(
+      cancelCarPick
+    )
+    const saving = carWaiting({ at: "saving", chosen: null, to: RADIO })
+    expect(saving?.said).toBe(W.saving)
+    expect(saving?.letGo).toBe(letGoOfKeeping)
+    const quiet: ReadonlyArray<Choice> = [
+      { at: "shown", chosen: null, problem: null },
+      { at: "picking", chosen: null, devices: [RADIO] },
+    ]
+    for (const c of quiet) expect(carWaiting(c)).toBeNull()
+  })
+
+  it.each(["succeeded", "failed"] as const)(
+    "let go while keeping, shows the choice as it was, then what the phone holds once the keep %s",
+    async (status) => {
+      const runtime = await shownWith(null)
+      ports.chooses = []
+      runtime.chooseCar(null)
+      await flush()
+      expect(runtime.carChoice().at).toBe("saving")
+      runtime.letGoOfKeeping()
+      expect(runtime.carChoice()).toEqual({
+        at: "shown",
+        chosen: null,
+        problem: null,
+      })
+      ports.chosen = status === "succeeded" ? RADIO : null
+      last(ports.chooses).resolve(
+        status === "succeeded"
+          ? { status, value: undefined }
+          : {
+              status,
+              error: {
+                kind: "unknown",
+                retryable: true,
+                summary: "no",
+                cause: null,
+              },
+            }
+      )
+      await flush()
+      expect(runtime.carChoice()).toEqual({
+        at: "shown",
+        chosen: ports.chosen,
+        problem: null,
+      })
+    }
+  )
+
+  it("a keep let go never lands over a newer one", async () => {
+    const runtime = await shownWith(null)
+    ports.chooses = []
+    runtime.chooseCar(null)
+    await flush()
+    runtime.letGoOfKeeping()
+    const first = last(ports.chooses)
+    runtime.chooseCar(null)
+    await flush()
+    expect(runtime.carChoice().at).toBe("saving")
+    first.resolve({ status: "succeeded", value: undefined })
+    await flush()
+    expect(runtime.carChoice().at).toBe("saving")
+    last(ports.chooses).resolve({ status: "succeeded", value: undefined })
+    await flush()
+    expect(runtime.carChoice()).toEqual({
+      at: "shown",
+      chosen: null,
+      problem: null,
+    })
+  })
+
+  it("a read after a keep let go never lands over a newer keep that ended first", async () => {
+    const runtime = await shownWith(RADIO)
+    ports.chooses = []
+    runtime.chooseCar(null)
+    await flush()
+    runtime.letGoOfKeeping()
+    ports.chosenReads = []
+    last(ports.chooses).resolve({ status: "succeeded", value: undefined })
+    await flush()
+    const staleRead = last(ports.chosenReads)
+    runtime.chooseCar(null)
+    await flush()
+    last(ports.chooses).resolve({ status: "succeeded", value: undefined })
+    await flush()
+    expect(runtime.carChoice()).toEqual({
+      at: "shown",
+      chosen: null,
+      problem: null,
+    })
+    staleRead.resolve({ status: "succeeded", value: RADIO })
+    await flush()
+    expect(runtime.carChoice()).toEqual({
+      at: "shown",
+      chosen: null,
+      problem: null,
+    })
+  })
+
+  it("a failed read after a keep let go says nothing into a newer pick", async () => {
+    const runtime = await shownWith(RADIO)
+    ports.chooses = []
+    runtime.chooseCar(null)
+    await flush()
+    runtime.letGoOfKeeping()
+    ports.chosenReads = []
+    last(ports.chooses).resolve({ status: "succeeded", value: undefined })
+    await flush()
+    runtime.pickCar()
+    await flush()
+    last(ports.chosenReads).resolve({
+      status: "failed",
+      error: { kind: "unknown", retryable: true, summary: "no", cause: null },
+    })
+    await flush()
+    expect(runtime.carChoice().at).toBe("asking")
+  })
+
+  it("a keep let go is read back even when a newer keep fails before it sends", async () => {
+    const runtime = await shownWith(RADIO)
+    ports.chooses = []
+    runtime.chooseCar(null)
+    await flush()
+    runtime.letGoOfKeeping()
+    ports.rereadOk = false
+    runtime.chooseCar(null)
+    await flush()
+    expect(runtime.carChoice()).toEqual({
+      at: "shown",
+      chosen: RADIO,
+      problem: W.failed,
+    })
+    ports.chosen = null
+    last(ports.chooses).resolve({ status: "succeeded", value: undefined })
+    await flush()
+    expect(runtime.carChoice()).toEqual({
+      at: "shown",
+      chosen: null,
+      problem: W.failed,
+    })
+  })
+
+  it("a keep let go is read back into a pick under way, so Not now shows it", async () => {
+    const runtime = await shownWith(RADIO)
+    ports.chooses = []
+    runtime.chooseCar(null)
+    await flush()
+    runtime.letGoOfKeeping()
+    runtime.pickCar()
+    await flush()
+    ports.chosen = null
+    last(ports.chooses).resolve({ status: "succeeded", value: undefined })
+    await flush()
+    expect(runtime.carChoice()).toEqual({ at: "asking", chosen: null })
+    runtime.cancelCarPick()
+    expect(runtime.carChoice()).toEqual({
+      at: "shown",
+      chosen: null,
+      problem: null,
+    })
+  })
+
+  it("let go before the choice is sent, sends none", async () => {
+    const runtime = await shownWith(RADIO)
+    ports.chooses = []
+    runtime.chooseCar(null)
+    runtime.letGoOfKeeping()
+    await flush()
+    expect(ports.chooses).toHaveLength(0)
+    expect(runtime.carChoice()).toEqual({
+      at: "shown",
+      chosen: RADIO,
+      problem: null,
+    })
+  })
+
+  it("a keep that starts and ends while the read back runs gets its own read", async () => {
+    const runtime = await shownWith(RADIO)
+    ports.chooses = []
+    runtime.chooseCar(null)
+    await flush()
+    runtime.letGoOfKeeping()
+    ports.chosenReads = []
+    ports.chosen = null
+    last(ports.chooses).resolve({ status: "succeeded", value: undefined })
+    await flush()
+    const stale = last(ports.chosenReads)
+    ports.rereadOk = false
+    runtime.chooseCar(null)
+    await flush()
+    // What the phone held before the newer keep began: stale once it did.
+    stale.resolve({ status: "succeeded", value: RADIO })
+    await flush()
+    expect(runtime.carChoice()).toMatchObject({ chosen: RADIO })
+    expect(ports.chosenReads).toHaveLength(2)
+    last(ports.chosenReads).resolve({ status: "succeeded", value: null })
+    await flush()
+    expect(runtime.carChoice()).toEqual({
+      at: "shown",
+      chosen: null,
+      problem: W.failed,
+    })
+  })
+
+  it("a read back that failed reads again when the app comes back to the front", async () => {
+    const runtime = await shownWith(RADIO)
+    const target = new EventTarget()
+    const seen: { visibilityState: DocumentVisibilityState } = {
+      visibilityState: "visible",
+    }
+    const doc = Object.assign(target, seen)
+    const stop = runtime.watchCarChoice(doc)
+    ports.chooses = []
+    runtime.chooseCar(null)
+    await flush()
+    runtime.letGoOfKeeping()
+    ports.chosenReads = []
+    last(ports.chooses).resolve({ status: "succeeded", value: undefined })
+    await flush()
+    last(ports.chosenReads).resolve({
+      status: "failed",
+      error: { kind: "unknown", retryable: true, summary: "no", cause: null },
+    })
+    await flush()
+    expect(runtime.carChoice()).toMatchObject({ at: "shown", chosen: RADIO })
+    ports.chosenReads = null
+    ports.chosen = null
+    doc.visibilityState = "hidden"
+    target.dispatchEvent(new Event("visibilitychange"))
+    doc.visibilityState = "visible"
+    target.dispatchEvent(new Event("visibilitychange"))
+    await flush()
+    expect(runtime.carChoice()).toEqual({
+      at: "shown",
+      chosen: null,
+      problem: null,
+    })
+    stop()
   })
 })

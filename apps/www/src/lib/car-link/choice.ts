@@ -47,6 +47,13 @@ export type ChoiceEvent =
   | { readonly type: "saved" }
   /** "Not now": lets go of asking, listing or picking. */
   | { readonly type: "cancel" }
+  /**
+   * "Not now" while keeping a choice: the screen stops waiting and shows the
+   * choice as it was, while the phone may still keep the new one.
+   */
+  | { readonly type: "let-go" }
+  /** What is chosen, read again once a keep let go has ended. */
+  | { readonly type: "reread"; readonly chosen: CarDevice | null }
 
 export const CHOICE_START: Choice = { at: "reading" }
 
@@ -93,29 +100,16 @@ export function stepChoice(c: Choice, e: ChoiceEvent): Choice {
         ? shown(c.chosen, null)
         : c
     }
+    case "let-go": {
+      return c.at === "saving" ? shown(c.chosen, null) : c
+    }
+    case "reread": {
+      return c.at === "reading" || c.at === "saving"
+        ? c
+        : { ...c, chosen: e.chosen }
+    }
     default: {
       return assertNever(e)
-    }
-  }
-}
-
-/** What a tap waits on the phone for, which the screen says; null when it doesn't wait. */
-export type ChoiceWait = Extract<Choice["at"], "asking" | "listing" | "saving">
-
-export function waitOf(c: Choice): ChoiceWait | null {
-  switch (c.at) {
-    case "reading":
-    case "shown":
-    case "picking": {
-      return null
-    }
-    case "asking":
-    case "listing":
-    case "saving": {
-      return c.at
-    }
-    default: {
-      return assertNever(c)
     }
   }
 }
