@@ -18,7 +18,6 @@ import {
   sampleEssay,
   silenceSaid,
   spokenPoints,
-  workedLine,
   SOLO_LEVELS,
   SOLO_SOURCE,
 } from "@some-ui/video-render"
@@ -641,7 +640,7 @@ const Screen = ({
             worked={
               view.ticket.worked === undefined
                 ? undefined
-                : workedLine(view.ticket.worked)
+                : W.worked(view.ticket.worked)
             }
           />
           <p className="text-[0.8em]">

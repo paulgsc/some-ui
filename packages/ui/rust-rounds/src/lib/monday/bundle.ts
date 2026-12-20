@@ -56,12 +56,6 @@ type EndedPoint = {
 }
 
 /**
- * One ticket of a week that ended, as the essay restates it, with its
- * answer: a take of the whole ticket, a silence, a take home couldn't make
- * out, or `by-points`, no take of the whole ticket and some of its points
- * answered by takes of their own (RR24). `points` lists those, in order.
- */
-/**
  * How a ticket was worked (RR35, C2553), from home's record of its
  * hand-offs: with each model the owner named on return; copied and worked
  * alone, when every word on return was "not this time"; or copied with no
@@ -85,6 +79,12 @@ export function workedOf(
     : { kind: "unsaid" }
 }
 
+/**
+ * One ticket of a week that ended, as the essay restates it, with its
+ * answer: a take of the whole ticket, a silence, a take home couldn't make
+ * out, or `by-points`, no take of the whole ticket and some of its points
+ * answered by takes of their own (RR24). `points` lists those, in order.
+ */
 export type EndedTicket = Ticket & {
   readonly answer:
     | { readonly kind: "take"; readonly transcript: string }

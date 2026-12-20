@@ -48,19 +48,23 @@
  * when the routine writes the week.
  */
 
-import type { Essay, EssayTicket } from "./essay"
+import { assertNever } from "@some-ui/core-utils"
+
+import type { Essay, EssayTicket, Worked, WorkModel } from "./essay"
 import { ESSAY_DONE_VERSION, SOLO_LEVELS } from "./essay"
 import { CARD, inline, lines, list, SNUG, TAG, tight } from "./essay-card"
-import {
-  citeOf,
-  markOf,
-  pointAnsweredBy,
-  spokenPoints,
-  workedLine,
-} from "./essay-reads"
+import { citeOf, markOf, pointAnsweredBy, spokenPoints } from "./essay-reads"
 import { essayScenes } from "./essay-scenes"
 import { lineOf, px, stack, widthOf } from "./frame-text"
 import type { Part } from "./frame-text"
+
+/** A model as the owner named it on return (RR35), in the phone's own words. */
+const MODEL_NAMES = {
+  claude: "Claude",
+  chatgpt: "ChatGPT",
+  gemini: "Gemini",
+  other: "another model",
+} as const satisfies Record<WorkModel, string>
 
 /** The words the stage sets beside the essay's own that this model measures. */
 export const ESSAY_STAGE_WORDS = {
@@ -72,6 +76,33 @@ export const ESSAY_STAGE_WORDS = {
   wholeTake: "One take for the whole ticket",
   /** The SOLO scale's label, set in capitals. */
   solo: "SOLO",
+  /**
+   * How a ticket was worked (RR35, C2553), on the SOLO label's line beside
+   * the level: code's words, never a routine's, and never a mark against
+   * understanding.
+   */
+  worked: (worked: Worked): string => {
+    switch (worked.kind) {
+      case "with": {
+        const names = worked.models.map((model) => MODEL_NAMES[model])
+        const last = names.at(-1) ?? ""
+        const listed =
+          names.length > 1
+            ? `${names.slice(0, -1).join(", ")} and ${last}`
+            : last
+        return `Worked it through with ${listed}`
+      }
+      case "alone": {
+        return "Copied it for a chat, and worked it alone"
+      }
+      case "unsaid": {
+        return "Copied it for a chat; didn't say how it went"
+      }
+      default: {
+        return assertNever(worked)
+      }
+    }
+  },
   /** A SOLO level as the stage writes it: "3. Multistructural". */
   level: (n: number, name: string): string => `${n}. ${name}`,
 } as const
@@ -193,7 +224,7 @@ function beside(ticket: EssayTicket, version: number): number {
         : []
     ),
     answer.kind === "take" ? answer.solo.why : null,
-    ticket.worked === undefined ? null : workedLine(ticket.worked)
+    ticket.worked === undefined ? null : ESSAY_STAGE_WORDS.worked(ticket.worked)
   )
 }
 

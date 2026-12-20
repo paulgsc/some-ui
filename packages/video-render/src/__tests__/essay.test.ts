@@ -25,12 +25,12 @@ import type {
   EssayPointAnswer,
   EssayTicket,
 } from "@video-render/essay"
+import { ESSAY_STAGE_WORDS } from "@video-render/essay-fit"
 import {
   citeOf,
   isPast,
   markOf,
   pointAnsweredBy,
-  workedLine,
 } from "@video-render/essay-reads"
 import {
   cellsOf,
@@ -54,15 +54,12 @@ import GAP_SAMPLE from "./fixtures/rust-essay-v7.json" with { type: "json" }
 const DIR = join(import.meta.dirname, "../templates", ESSAY_ID)
 
 /**
- * The template's sample, without its opening conversation (#3269): the
- * tests of a ticket's scenes and takes read the week alone, and lower its
- * version, which draws no opening.
- */
-/**
  * The sample as it stood at version 7, the last whose feedback spoke to
  * what was missing (a guess at a silence, a point marked missing, dives
- * into the biggest gaps): every rule up to version 7 is held on it, as
- * every essay written before version 8 still renders.
+ * into the biggest gaps), without its opening conversation (#3269): every
+ * rule up to version 7 is held on it, as every essay written before
+ * version 8 still renders, and the tests of a ticket's scenes and takes
+ * read the week alone and lower its version, which draws no opening.
  */
 function sample(): Essay {
   const parsed = parseEssay(GAP_SAMPLE)
@@ -1279,16 +1276,19 @@ describe("feedback on what was done (version 8)", () => {
   })
 
   it("says how a ticket was worked beside understanding, in code's words, and never twice a model", () => {
-    expect(workedLine({ kind: "with", models: ["claude"] })).toBe(
+    expect(ESSAY_STAGE_WORDS.worked({ kind: "with", models: ["claude"] })).toBe(
       "Worked it through with Claude"
     )
     expect(
-      workedLine({ kind: "with", models: ["chatgpt", "gemini", "other"] })
+      ESSAY_STAGE_WORDS.worked({
+        kind: "with",
+        models: ["chatgpt", "gemini", "other"],
+      })
     ).toBe("Worked it through with ChatGPT, Gemini and another model")
-    expect(workedLine({ kind: "alone" })).toBe(
+    expect(ESSAY_STAGE_WORDS.worked({ kind: "alone" })).toBe(
       "Copied it for a chat, and worked it alone"
     )
-    expect(workedLine({ kind: "unsaid" })).toBe(
+    expect(ESSAY_STAGE_WORDS.worked({ kind: "unsaid" })).toBe(
       "Copied it for a chat; didn't say how it went"
     )
     expect(

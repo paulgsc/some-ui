@@ -8,8 +8,6 @@
  * checker also runs. Each reads only the essay's types.
  */
 
-import { assertNever } from "@some-ui/core-utils"
-
 import type {
   Essay,
   EssayDive,
@@ -18,8 +16,6 @@ import type {
   EssayPointMark,
   EssayTicket,
   ForkPlacement,
-  Worked,
-  WorkModel,
 } from "./essay"
 
 /** Whether `ticket` was answered only point by point: no take or silence of the whole ticket is said. */
@@ -103,40 +99,6 @@ export const gapOf = (ticket: EssayTicket, point: number): number => {
     : mark === "partly"
       ? 1
       : 0
-}
-
-/** A model as the owner named it on return (RR35), in the phone's own words. */
-const MODEL_NAMES = {
-  claude: "Claude",
-  chatgpt: "ChatGPT",
-  gemini: "Gemini",
-  other: "another model",
-} as const satisfies Record<WorkModel, string>
-
-/**
- * How a ticket was worked (RR35, C2553), as the comparison shows it beside
- * the SOLO level: code's words, never a routine's, and never a mark against
- * understanding.
- */
-export function workedLine(worked: Worked): string {
-  switch (worked.kind) {
-    case "with": {
-      const names = worked.models.map((model) => MODEL_NAMES[model])
-      const last = names.at(-1) ?? ""
-      const listed =
-        names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${last}` : last
-      return `Worked it through with ${listed}`
-    }
-    case "alone": {
-      return "Copied it for a chat, and worked it alone"
-    }
-    case "unsaid": {
-      return "Copied it for a chat; didn't say how it went"
-    }
-    default: {
-      return assertNever(worked)
-    }
-  }
 }
 
 /** Whether dive `dive` of `ticket` goes past it: into a point the answer covered. */
