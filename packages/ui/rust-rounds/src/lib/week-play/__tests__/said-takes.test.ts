@@ -44,7 +44,7 @@ function desk(keeps: boolean): {
   const release = vi.fn((ids: ReadonlyArray<string>): boolean => {
     if (keeps) {
       for (const [at, each] of list.entries()) {
-        if (ids.includes(each.id)) list[at] = take(each.id, false)
+        if (ids.includes(each.id)) list[at] = { ...each, waits: undefined }
       }
     }
     publish()
@@ -126,7 +126,7 @@ describe("takes that go home as soon as they are said", () => {
     expect(on.release).toHaveBeenCalledTimes(1)
   })
 
-  it("lets go a focus as it ends, and never a take for an answer (RR34)", () => {
+  it("lets go a focus kept on the desk, and never a take for an answer (RR34)", () => {
     const on = desk(true)
     const said = saidTakesRuntime(on.takes, "2026-w46")
     said.attach()

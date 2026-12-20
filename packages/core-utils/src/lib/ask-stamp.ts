@@ -9,6 +9,6 @@
 /** The routines an ask is for: the reflections routine's scenes, and Rust Rounds'. */
 export type AskFor = "drama" | "rust"
 
-/** `for`'s stamp of an ask made at `at`. */
+/** The stamp of an ask for `askFor` made at `at`. */
 export const askStamp = (askFor: AskFor, at: Date): string =>
   `${askFor}-${at.toISOString().replace(/[-:.]/g, "")}`
