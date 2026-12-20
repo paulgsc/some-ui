@@ -234,6 +234,41 @@ describe("a template's preview", () => {
     expect(preview.getSnapshot().fetch?.fetch.kind).toBe("ready")
   })
 
+  it("a read that finds the copy ready while a stopped Watch's removal is out forgets it once the copy is gone", async () => {
+    const { ports, kept } = fakes()
+    let removed: () => void = () => undefined
+    let removing = false
+    ports.files.remove = (key): Promise<boolean> => {
+      removing = true
+      return new Promise((resolve) => {
+        removed = (): void => {
+          kept.delete(key)
+          resolve(true)
+        }
+      })
+    }
+    const preview = createTemplatePreview(ports)
+    await preview.open()
+    const put = ports.files.put
+    let puts = 0
+    ports.files.put = (key, base64, first): Promise<boolean> => {
+      puts += 1
+      // Stopped while the last part is written: it lands whole all the same.
+      if (puts === 3) preview.stop()
+      return put(key, base64, first)
+    }
+    const stopped = preview.watch()
+    await vi.waitFor(() => expect(removing).toBe(true))
+    expect(kept.get("conference-call-1")).toBe(10)
+    // A drag down reads again and finds the whole copy, ready.
+    await preview.open()
+    expect(preview.getSnapshot().fetch?.fetch.kind).toBe("ready")
+    removed()
+    await stopped
+    expect(kept.has("conference-call-1")).toBe(false)
+    expect(preview.getSnapshot().fetch).toBeNull()
+  })
+
   it("stops a Watch pressed while a read that finds a newer preview is out", async () => {
     const { ports, kept, setHome } = fakes()
     const preview = createTemplatePreview(ports)
