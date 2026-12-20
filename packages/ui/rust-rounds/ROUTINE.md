@@ -100,7 +100,7 @@ outside the checkout as `<run>`.
 `{"schema":"some-ui.rust-monday-values/3","essays":[…],"week":…}`. It holds
 one essay entry per week in the bundle's `essays`, and `week` set to `null`
 when the bundle's `next` is `null`. Every object is strict: a field the
-bundle or code fills (a company, a transcript, a date, a chart) is refused
+bundle or code fills (an essay's company, a transcript, a date, a chart) is refused
 there.
 
 ### An essay
@@ -110,7 +110,7 @@ are what is said over the opening, the chart and next week. The essay is a
 public record, made to be rewatched: say what each thing is, in plain
 sentences, and assume nothing remembered.
 
-- `open`: the week's company, story and SLA, restated in a few sentences.
+- `open`: the week's story and SLA, restated in a few sentences.
   When the week carries the opening conversation (#3269) and home holds a
   take of any of its answers, code puts the conversation first, before
   `open`: a second synthetic voice asks each question and the owner's take
@@ -235,13 +235,23 @@ the SOLO level are the whole reading.
 
 ### Next week
 
-`{"company":{"name","about"},"role","audience","story","sla":[{"id","what","target"}],"tickets":[…]}`.
-It is a `some-ui.rust-week/2` week (RR25, RR29), laid out by GRASPS: an
-invented company and its user story, an SLA the tickets answer to, and the
-owner in a role on its team. The company is never a real one's name, and not
-one of `earlierCompanies`. Code adds the id, the dates, the references and
-the rubric. The file `finish` writes is at most 128 KiB (C700); cut prose or
-exercises if it says otherwise.
+`{"role","audience","story","sla":[{"id","what","target"}],"tickets":[…]}`.
+It is a `some-ui.rust-week/2` week (RR25, RR29), laid out by GRASPS, and set
+in the owner's own work: this repository and the server, the app and the
+home box they build (C2543). The `story` is a user story those already
+serve or are about to, the SLA rows are promises that code makes or should
+make, and the owner's `role` is their own (the one who builds it, or a
+reviewer of it). Never invent a company, a product or a team. Code adds the
+id, the dates, the references and the rubric.
+
+- `company`: only while `next.code` is `null` (a week before 2026-w53),
+  `{"name","about"}`: phones from before C2543 read a week's company as
+  required, so those weeks still name one. Write the owner's own work as
+  it, never an invented company. From 2026-w53 leave it out: `finish`
+  refuses it.
+
+The file `finish` writes is at most 128 KiB (C700); cut prose or exercises
+if it says otherwise.
 
 Code also adds the week's `opening`: the standing set of questions and the
 owner's answers (`src/lib/opening`, C737), copied as it stands. Never write
@@ -262,7 +272,8 @@ deliberation screens). Both were in place before this section reached
   compiles but misses the SLA, it doesn't compile, or it fails only in some
   situations. The ticket asks the owner to decide what to do about it, at
   each of its forks.
-- `id`: a key like `TB-101`, in the company's letters, unique in the week.
+- `id`: a key like `RR-101`, unique in the week: capitals, a hyphen,
+  digits.
 - `figures`: facts the scenario states as given, such as a latency or a
   rate, each `{"id","text"}`. Nothing measures them. Count their ids across
   the week, `F1`, `F2`, …, so each names one figure.

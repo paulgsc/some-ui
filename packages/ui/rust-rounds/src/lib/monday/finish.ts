@@ -8,7 +8,7 @@
  *
  * What code writes, never the model:
  *
- * - every restated field (the week, its company, story, SLA, tickets,
+ * - every restated field (the week, its story, SLA, tickets,
  *   forks, options, programs, the owner's transcripts and the silences'
  *   counts), and next week's id, dates, references, rubric and family;
  * - **the chart and the role line**, both the decay record's (RR19, #2695,
@@ -464,7 +464,7 @@ function buildEssay(
     schema: ESSAY_SCHEMA,
     template: { id: ESSAY_ID, version },
     week: { id: ended.week, from: ended.from, to: ended.to },
-    company: ended.company,
+    ...(ended.company === undefined ? {} : { company: ended.company }),
     story: ended.story,
     sla: ended.sla.map(({ what, target }) => ({ what, target })),
     references: ended.references,
@@ -550,9 +550,15 @@ function buildWeek(
   }
   const before = problems.length
   const given = values.week
-  if (next.earlierCompanies.includes(given.company.name))
+  // A phone from before C2543 reads a company as required, so a week it may
+  // still open names one; from REAL_CODE_FROM, the week is the owner's code.
+  if (next.code === null && given.company === undefined)
     problems.push(
-      `week: ${given.company.name} was an earlier week's company; invent a new one`
+      `week: ${next.id} still names a company, for phones from before ${REAL_CODE_FROM}`
+    )
+  if (next.code !== null && given.company !== undefined)
+    problems.push(
+      `week: ${next.id} is the owner's own code; leave its company out`
     )
   const seeded = new Map<string, number>()
   for (const ticket of given.tickets) {
@@ -607,7 +613,7 @@ function buildWeek(
     family: "performance-task",
     opens: next.opens,
     due: next.due,
-    company: given.company,
+    ...(given.company === undefined ? {} : { company: given.company }),
     role: given.role,
     audience: given.audience,
     story: given.story,

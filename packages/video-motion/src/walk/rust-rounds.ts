@@ -51,7 +51,6 @@ const SampleSchema = z
     const week = z
       .object({
         week: z.object({
-          company: z.object({ name: z.string().min(1) }),
           tickets: z.array(TicketSchema).min(1),
         }),
       })
@@ -75,7 +74,7 @@ const SampleSchema = z
       })
       return z.NEVER
     }
-    return { company: week.data.week.company.name, ticket: ticket!, pick }
+    return { ticket: ticket!, pick }
   })
 type Sample = z.infer<typeof SampleSchema>
 
@@ -85,7 +84,7 @@ const TAKE_MS = 4_000
 /** A button by the words it shows. */
 const button = (words: string): string => `button:has-text("${words}")`
 
-function walkOf({ company, ticket, pick }: Sample): Walk {
+function walkOf({ ticket, pick }: Sample): Walk {
   return {
     app: "rust-rounds",
     stage: apkStage("/rust-rounds"),
@@ -94,7 +93,8 @@ function walkOf({ company, ticket, pick }: Sample): Walk {
       {
         label: "The week, opened Monday",
         action: { kind: "open" },
-        until: `text=${company}`,
+        // The brief, once its first ticket's card is on it.
+        until: button(`${ticket.id} · ${ticket.title}`),
         holdMs: 3000,
       },
       {

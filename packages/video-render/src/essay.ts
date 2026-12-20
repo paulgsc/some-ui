@@ -11,7 +11,7 @@
  * the same order (`essayFormat`); a ticket's scenes repeat as a group, one
  * group per ticket, in the week's order:
  *
- * 1. `open`: the week's company, story and SLA restated.
+ * 1. `open`: the week's story and SLA restated.
  * 2. For each ticket:
  *    - `question`: its spec and speak-to points;
  *    - `answer`: the owner's take, played whole and captioned with its
@@ -704,7 +704,12 @@ export const EssaySchema = z.strictObject({
   }),
   /** The week it answers: its id and days, both included. */
   week: z.strictObject({ id: weekId, from: day, to: day }),
-  company: z.strictObject({ name: words, about: words }),
+  /**
+   * History only (C2543): the invented company a week before 2026-w53 was
+   * set in, restated so its essay reads on a render image from before. The
+   * stage never shows it.
+   */
+  company: z.strictObject({ name: words, about: words }).optional(),
   story: words,
   sla: z.array(z.strictObject({ what: words, target: words })).min(1),
   /** The references the week was checked against, by their full names. */
