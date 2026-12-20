@@ -11,7 +11,8 @@
  * it serves this build when that lets a week sent by points go (RR24, C681);
  * otherwise a week sent or a paste kept goes at the lane's next run (the app
  * coming to the front, or a pull). The work tracker keeping a start or a
- * close asks for a run at once too (RR26, `./rust-spans`).
+ * close asks for a run at once too (RR26, `./rust-spans`), and so does an
+ * ask of the routine kept (RR34, C2563): `onKeptAtOnce`.
  * The lane has no wing mark: Settings' readout says where the rounds are
  * kept.
  */
@@ -54,12 +55,13 @@ export const rustRoundsLane: Lane = {
   subscribe: (listener) => {
     const rounds = phoneRounds().subscribe(listener)
     const serves = onServes(listener)
-    // The tracker keeping a start or a close asks for a run at once (RR26).
-    const spans = onKeptAtOnce(listener)
+    // The tracker keeping a start or a close (RR26), or an ask of the
+    // routine kept (C2563), asks for a run at once.
+    const keptNow = onKeptAtOnce(listener)
     return () => {
       rounds()
       serves()
-      spans()
+      keptNow()
     }
   },
   useCounts: (): LaneCounts => {
@@ -77,6 +79,7 @@ export const rustRoundsLane: Lane = {
         rustWeeks: kept.rustWeeks,
         rustPastes: kept.rustPastes,
         roundLog: kept.roundLog,
+        prompts: kept.prompts,
       },
       refused: { rounds: refused },
       waiting: waiting + kept.waiting,

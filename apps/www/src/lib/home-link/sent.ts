@@ -5,7 +5,9 @@
  * each LeetType session's digest as home read it back (`./leetype-log`),
  * each Studio sitting's and answer's (`./studio-log`), each written
  * reflection's as home answered it (`./reflections`), each ask for the next
- * scene's as home answered it (`./prompts`), each study note's SHA-256 as
+ * scene's as home answered it (`./prompts`), and each of Rust Rounds' asks of
+ * its routine likewise under the same `prompts` (`./rust-kept`, C2563), each
+ * study note's SHA-256 as
  * home answered for it (`./notes`), each grammar-lens entry's digest as home
  * read it back (`./lens-record`), each other Korean entry's (`./korean-record`,
  * as `<kind>/<key>`), each Studio idea's as home answered it
@@ -454,6 +456,10 @@ export function heldCounts(sent: Sent): {
     shelf: Object.keys(sent.shelf).length,
     refused: Object.keys(sent.refused).length,
     reflections: Object.keys(sent.reflections).length,
-    prompts: Object.keys(sent.prompts).length,
+    // The asks for the next scene only: Rust Rounds' asks share the home
+    // kind (C2563) and are counted on its own lane.
+    prompts: Object.keys(sent.prompts).filter((stamp) =>
+      stamp.startsWith("drama-")
+    ).length,
   }
 }

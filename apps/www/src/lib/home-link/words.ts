@@ -185,6 +185,12 @@ export const WORDS: Readonly<Record<LaneId, LaneWords>> = {
         label: "What you did on the cards, each time you opened them",
         one: "time",
       },
+      {
+        kind: "prompts",
+        label: "Focuses you asked the routine to fold in",
+        one: "focus",
+        many: "focuses",
+      },
     ],
     waits: waits("item"),
     phoneOnly: `Rust Rounds is only on this phone, and its rounds have no runs from home. ${PAIR}`,

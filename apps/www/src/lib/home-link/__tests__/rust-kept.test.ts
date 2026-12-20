@@ -18,7 +18,7 @@ import {
   keptCounts,
   sendRustKept,
 } from "@/lib/home-link/rust-kept"
-import { readSent } from "@/lib/home-link/sent"
+import { heldCounts, readSent, rememberSent } from "@/lib/home-link/sent"
 
 const WEEK_SENT: WeekSent = {
   week: "2026-w46",
@@ -238,6 +238,22 @@ describe("sendRustKept", () => {
     const other = home()
     await sendRustKept(other.send, [WEEK, sitting(2)], storage, "p2")
     expect(other.calls.filter((call) => call.startsWith("PUT"))).toHaveLength(2)
+  })
+
+  it("counts a Rust ask home holds on Rust Rounds' readout, never as an ask for the next scene (C2563)", async () => {
+    const storage = inMemoryStorage()
+    const at = home()
+    rememberSent(storage, readSent(storage, "p1"), {
+      prompts: { "drama-20261111T070000000Z": "a1b2" },
+    })
+    await sendRustKept(at.send, [ASK], storage, "p1")
+    const sent = readSent(storage, "p1")
+    expect(keptCounts([ASK], sent).prompts).toBe(1)
+    expect(heldCounts(sent).prompts).toBe(1)
+    expect(Object.keys(sent.prompts).sort()).toEqual([
+      "drama-20261111T070000000Z",
+      "rust-20261111T080000000Z",
+    ])
   })
 
   it("offers a refused item again with the next run, and counts nothing home's it didn't read back", async () => {

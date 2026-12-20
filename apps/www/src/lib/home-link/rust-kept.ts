@@ -1,9 +1,10 @@
 /**
  * What Rust Rounds keeps that goes home for good (RR14, #2689;
- * paulgsc/server#763): each week sent, each paste kept and each sitting of
- * the card-era log (`@some-ui/rust-rounds`' `keptGoing`), one PUT each
+ * paulgsc/server#763): each week sent, each paste kept, each sitting of
+ * the card-era log and each ask of the routine (C2563; `@some-ui/rust-rounds`'
+ * `keptGoing`), one PUT each
  * through `sendEach`, after the rounds and the weeks in the Rust Rounds lane
- * (`./rust-rounds`). A week or a paste counts as home's once home's answer
+ * (`./rust-rounds`). A week, a paste or an ask counts as home's once home's answer
  * carries it exactly as sent, a sitting once it reads back the same; each is
  * remembered under the pairing (`./sent`), so another home is sent all of it
  * again. A refusal counts in the run and goes again with the next, as the
