@@ -315,7 +315,6 @@ export const WEEK_WORDS = {
         "Copying didn't work here. Select the text under the button and copy it.",
       back: "When you're back: did you work it through with a model?",
       with: WITH,
-      /** What the ticket keeps of the last return. */
       /** What the ticket keeps of the last return: the model named, or null for none. */
       kept: (worked: string | null): string =>
         worked === null
