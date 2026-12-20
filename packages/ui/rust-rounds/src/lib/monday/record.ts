@@ -12,9 +12,12 @@
  *   folder). A take's `ref` is `<week>:<ticket>`, or `<week>:<ticket>:<n>`
  *   for its point n (RR24), or `<week>:opening:<n>` for the answer to the
  *   opening's question n (#3269, C736); a pasted error's note is
- *   `<week>:PASTE:<at>` (paulgsc/server `voice_repo::is_rust_round_ref`).
+ *   `<week>:PASTE:<at>`, and what's in the way at a step
+ *   `<week>:<ticket>:<step>:friction` (RR33; `lib/week-play/take-of`,
+ *   paulgsc/server `voice_repo::is_rust_round_ref`).
  */
 import { WEEK_ID } from "@rust-rounds/lib/formats/week"
+import { FRICTION_STEPS } from "@rust-rounds/lib/week-play/take-of"
 import {
   CONVERSATION_MOST,
   hearingOf,
@@ -85,6 +88,23 @@ export const WeekRecordSchema = z.object({
     .default([]),
   unanswered: z.array(z.string()),
   pastes: z.array(PasteSchema),
+  /**
+   * What the owner said was in the way at a step of a ticket (RR33,
+   * #4055), each a take of its own whose `ref` is
+   * `<week>:<ticket>:<step>:friction`, in the order said. Never an answer:
+   * the routine reads it to shape what comes next (RR34) and never judges
+   * it. A home from before it says none.
+   */
+  friction: z
+    .array(
+      z.object({
+        ticket: z.string().min(1),
+        step: z.enum(FRICTION_STEPS),
+        take: z.string().min(1),
+        recordedAt: Instant,
+      })
+    )
+    .default([]),
 })
 export type WeekRecord = z.infer<typeof WeekRecordSchema>
 

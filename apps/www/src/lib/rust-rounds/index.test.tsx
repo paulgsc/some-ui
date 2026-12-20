@@ -23,7 +23,7 @@ import {
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { isPointLine, notesPort } from "@/lib/rust-rounds"
+import { notesPort, waitsOnHome } from "@/lib/rust-rounds"
 import type { TestDesk } from "@/lib/takes-desk/__tests__/desk"
 import { testDesk } from "@/lib/takes-desk/__tests__/desk"
 
@@ -162,20 +162,27 @@ describe("Rust Rounds on the simulated microphone", () => {
 })
 
 /**
- * RR24: a week's take of one speak-to point waits on this phone until home
- * says it serves points (`home-link/voice-candidates`); this is how one is told
- * from a take of a whole ticket, which goes as ever.
+ * RR24, #3269, RR33: a week's take whose `ref` an older home refuses waits
+ * on this phone until home says it serves this build
+ * (`home-link/voice-candidates`); this is how one is told from a take of a
+ * whole ticket or a paste's note, which go as ever.
  */
-describe("a take of one point (RR24)", () => {
-  it("is told by the point its line names", () => {
-    for (const line of ["2026-w46:QM-311:1", "2026-w46:QM-311:12"])
-      expect(isPointLine(line)).toBe(true)
+describe("a take that waits on home serving this build", () => {
+  it("is told by what its line is for", () => {
+    for (const line of [
+      "2026-w46:QM-311:1",
+      "2026-w46:QM-311:12",
+      "2026-w46:opening:2",
+      "2026-w46:QM-311:academy:friction",
+    ])
+      expect(waitsOnHome(line)).toBe(true)
     for (const line of [
       "2026-w46:QM-311",
       "2026-w46:PASTE:2026-11-09T17:04:00.000Z",
       "2026-w46:QM-311:0",
       "2026-w46:QM-311:100",
+      "2026-w46:QM-311:desk:friction",
     ])
-      expect(isPointLine(line)).toBe(false)
+      expect(waitsOnHome(line)).toBe(false)
   })
 })
