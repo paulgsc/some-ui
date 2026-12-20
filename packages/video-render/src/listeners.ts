@@ -44,7 +44,7 @@ export const MOMENT_KINDS = [
 ] as const
 export type MomentKind = (typeof MOMENT_KINDS)[number]
 
-/** One moment the analysis read: its kind, when, and how sure. */
+/** One moment the analysis read: its kind, when, and how sure (0 to 1; outside, it is clamped). */
 export type Moment = {
   readonly kind: MomentKind
   readonly t0: number
@@ -62,7 +62,7 @@ type Weight = {
   readonly why: string
 }
 
-/** Ember's weights, as VOICE-LAB wrote them; only `surge`'s win-back is gone. */
+/** Ember's weights, as VOICE-LAB wrote them, each with what it rests on. */
 export const LISTENER_WEIGHTS: Readonly<
   Record<MomentKind | "misheardEnunciation", Weight>
 > = {
@@ -119,7 +119,7 @@ export const LISTENER_WEIGHTS: Readonly<
   breath: { w: 0, why: "Guess: a breath is how speech sounds." },
   surge: {
     w: 0,
-    why: "Absorbing (C2511): a raise after a lull wins no one back; in Ember's model it did.",
+    why: "Absorbing (C2511): a raise after a lull wins no one back.",
   },
 }
 
@@ -184,7 +184,10 @@ export function listenerCurve(
         kw.per === undefined
           ? 1
           : Math.min(3, Math.max(0.5, (m.t1 - m.t0) / kw.per))
-      const lost = L * Math.min(1, p.scale * kw.w * m.conf * len * dens)
+      const sure = Number.isFinite(m.conf)
+        ? Math.min(1, Math.max(0, m.conf))
+        : 0
+      const lost = L * Math.min(1, p.scale * kw.w * sure * len * dens)
       L -= lost
       costs.push({ moment: m, lost })
       recent.push(m.t0)

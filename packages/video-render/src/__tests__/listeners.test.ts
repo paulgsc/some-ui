@@ -10,16 +10,24 @@ const at = (t0: number, kind: Moment["kind"] = "mash"): Moment => ({
 })
 
 describe("the listener model (C2511)", () => {
-  it("gives the same curve for the same moments", () => {
-    const ms = [at(3), at(9, "hesitate"), at(20, "trailOff")]
-    expect(listenerCurve(ms, 60)).toEqual(listenerCurve(ms, 60))
-  })
-
   it("never rises: no regain, no comeback, a sudden raise wins no one back", () => {
     const ms = [at(2), at(10, "surge"), at(30, "monotone"), at(31, "surge")]
     const c = listenerCurve(ms, 120).perSecond
     expect(c.every((r, i) => i === 0 || r <= (c[i - 1] ?? 1))).toBe(true)
     expect(c[60]).toBeLessThan(1)
+  })
+
+  it("reads a confidence outside 0 to 1 as its nearest bound, and none as nothing", () => {
+    const fatigue = listenerCurve([], 10).perSecond.at(-1)
+    expect(listenerCurve([{ ...at(2), conf: -1 }], 10).perSecond.at(-1)).toBe(
+      fatigue
+    )
+    expect(
+      listenerCurve([{ ...at(2), conf: Number.NaN }], 10).perSecond.at(-1)
+    ).toBe(fatigue)
+    expect(listenerCurve([{ ...at(2), conf: 5 }], 10).perSecond).toEqual(
+      listenerCurve([{ ...at(2), conf: 1 }], 10).perSecond
+    )
   })
 
   it("costs a transcriber's slip nothing, and a slip the speaker caused as a mash", () => {

@@ -244,7 +244,7 @@ export const WORDS = {
     "arena-v1": {
       name: "Arena",
       about:
-        "A bowl of seats seen from the stage: seats empty as the measured delivery falls and fill again as it recovers.",
+        "A bowl of seats seen from the stage: seats empty as the listener model falls, and stay empty.",
     },
     "stream-v1": {
       name: "Stream",

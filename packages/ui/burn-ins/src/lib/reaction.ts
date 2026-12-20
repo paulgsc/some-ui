@@ -1,29 +1,33 @@
 /**
- * The reaction layer (prototype, two-phones-one-home snips): how a simulated
- * audience reacts to the owner's measured delivery, drawn beside the cast in
- * a conversation essay's talk scenes. One kind, three designs, fed by one
- * signal (`@some-ui/video-render`'s `deliverySignal`):
+ * The reaction layer: how a simulated audience reacts to the owner's voice,
+ * drawn over a conversation essay. One kind, five designs, all fed by one
+ * retention curve, `@some-ui/video-render`'s `listenerCurve` (C2511), which
+ * only falls: a listener who leaves never comes back.
+ *
+ * Over the talk layout's middle column, the board and the stands under it,
+ * which the cast's sidelines leave clear:
  *
  * - `arena-v1`: a bowl of seats seen from the stage; a seat empties as the
- *   retention falls and fills again as it recovers, always in the same
- *   order, so the same retention shows the same seats.
+ *   retention falls, always in the same order.
  * - `stream-v1`: a live-stream frame: a watching count, a share of thumbs
  *   up, and the occasional chat bubble.
  * - `curve-v1`: a retention curve drawn as the video plays, like a creator
  *   dashboard, with a mark at each drop.
  *
- * Every reaction is grounded and says what it is: the retention comes from
- * the signal, never invented; a comment is a focus-group listener's quote or
- * a measured call-out, each labelled with its source; and the audience is
- * labelled as simulated listeners, never as viewers. Comments are sparse:
- * at most one is on screen at a time.
+ * In the Ember stage's right sidebar (`./exit-queue`, `./auditorium`):
  *
- * It draws in the talk layout's middle column, the board and the stands
- * under it (`./geometry`), which the cast's sidelines leave clear; a scene
- * that shows a picture on the board takes no reaction (the recorder's
- * choice). It draws only panels and text, so the stage's text layer shows it.
+ * - `exit-queue-v1`: a queue of listeners; each who leaves speaks as it goes.
+ * - `auditorium-v1`: a hall of seats; each who leaves files out down the
+ *   aisle, leaving an empty seat, and sends one bubble.
+ *
+ * Every reaction is grounded and says what it is: the retention comes from
+ * the model, never invented; a comment is a focus-group listener's quote or
+ * a measured moment, each labelled with its source; and the audience is
+ * labelled as simulated listeners, never as viewers. It draws only panels
+ * and text, so the stage's text layer shows it.
  */
 
+import { shuffledBySeed } from "@some-ui/core-utils"
 import { assertNever } from "@some-ui/intent-kit"
 import { z } from "zod"
 
@@ -32,7 +36,13 @@ import {
   drawAuditorium,
   type AuditoriumDrawing,
 } from "./auditorium"
-import { drawExitQueue, exitQueueAt, type ExitQueueDrawing } from "./exit-queue"
+import { clamp01 } from "./captions/frame"
+import {
+  alpha,
+  drawExitQueue,
+  exitQueueAt,
+  type ExitQueueDrawing,
+} from "./exit-queue"
 import type { Box, EmberGeometry, SidelineGeometry } from "./geometry"
 import type { Panel, TextFrame } from "./journal"
 import type { Parsed } from "./parsed"
@@ -163,27 +173,11 @@ export type ReactionDrawing = {
 
 export type ReactionFrame = TextFrame
 
-const clamp01 = (x: number): number => Math.min(1, Math.max(0, x))
-
 /** The retention at `ms` into the signal: its step's, held past the end. */
 export const retentionAt = (p: ReactionParams, ms: number): number => {
   const i = Math.floor(ms / p.stepMs)
   const r = p.retention
   return r[Math.min(r.length - 1, Math.max(0, i))] ?? 1
-}
-
-/** A stable shuffle: the order seats empty in, the same for the same count. */
-function emptyingOrder(n: number): Array<number> {
-  const order = Array.from({ length: n }, (_, i) => i)
-  let s = 0x2f6b9d
-  for (let i = n - 1; i > 0; i--) {
-    s = (s * 1103515245 + 12345) % 2147483648
-    const j = s % (i + 1)
-    const a = order[i] ?? i
-    order[i] = order[j] ?? j
-    order[j] = a
-  }
-  return order
 }
 
 /** The arena's seats: rows of a bowl, the back rows wider and higher. */
@@ -370,8 +364,7 @@ export function drawReaction(
     height: stands.height - 44,
   }
   const seats = design === "arena-v1" ? seatsOf(area, p.house, stands.y) : []
-  const order = emptyingOrder(seats.length)
-  const ordered = order.flatMap((i) => seats.slice(i, i + 1))
+  const ordered = shuffledBySeed(seats, 0x2f6b9d)
   const comments: Array<Comment> = []
   const problems: Array<string> = []
   for (const c of p.comments) {
@@ -402,12 +395,6 @@ export function drawReaction(
     },
   }
 }
-
-/** `hex` at `alpha`, as `#rrggbbaa`. */
-const alpha = (hex: string, a: number): string =>
-  `${hex}${Math.round(clamp01(a) * 255)
-    .toString(16)
-    .padStart(2, "0")}`
 
 const moved = (b: TextBlock, dy: number, a: number): TextBlock => ({
   ...b,
@@ -612,16 +599,15 @@ function curveAt(d: ReactionDrawing, ms: number, r: number): ReactionFrame {
 /** What the layer shows `t` ms into its scene. */
 export function reactionAt(d: ReactionDrawing, t: number): ReactionFrame {
   const ms = d.params.fromMs + t
-  const r = retentionAt(d.params, ms)
   switch (d.design) {
     case "arena-v1": {
-      return arenaAt(d, ms, r)
+      return arenaAt(d, ms, retentionAt(d.params, ms))
     }
     case "stream-v1": {
-      return streamAt(d, ms, r)
+      return streamAt(d, ms, retentionAt(d.params, ms))
     }
     case "curve-v1": {
-      return curveAt(d, ms, r)
+      return curveAt(d, ms, retentionAt(d.params, ms))
     }
     case "auditorium-v1": {
       return d.hall === null
@@ -638,8 +624,3 @@ export function reactionAt(d: ReactionDrawing, t: number): ReactionFrame {
     }
   }
 }
-
-/** The layer claims its whole area: the board and the stands, or the sidebar. */
-export const reactionBoxes = (d: ReactionDrawing): ReadonlyArray<Box> => [
-  d.area,
-]

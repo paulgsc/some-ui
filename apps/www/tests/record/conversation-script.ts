@@ -753,33 +753,17 @@ function pushOf(shot: Shot, turn: Turn): Partial<Pick<Shot, "overrides">> {
 }
 
 /**
- * A reaction layer over every talk scene (prototype): the design, how many
- * listeners a full house is, and the listener model's curve over the turns
- * (`listenerCurve`, C2511: one model, absorbing), per `stepMs`, from the
- * first turn's start; the comments, a listener panel's quotes or measured
- * call-outs, each with its words; what was measured, and the lines heard.
- * Times are ms from the first turn's start.
+ * A reaction layer over every talk scene: the design and its params, the
+ * listener model's curve (`listenerCurve`, C2511) and what it draws from,
+ * with times in ms from the first turn's start. Only a talk-layout design:
+ * the Ember sidebar's (`exit-queue-v1`, `auditorium-v1`) draw on the Ember
+ * stage, which this recorder doesn't render. The params are the burn-in's
+ * own (`ReactionParamsSchema`), checked when each burn-in is prepared, so
+ * they are read here only as an object.
  */
-const Spanned = z.strictObject({
-  fromMs: z.number().nonnegative(),
-  toMs: z.number().nonnegative(),
-  text: z.string().min(1),
-})
-const ReactionSchema = z.strictObject({
+const ReactionSchema = z.object({
   design: z.enum(["arena-v1", "stream-v1", "curve-v1"]),
-  house: z.number().int().min(20).max(400),
-  stepMs: z.number().int().min(50).max(2000),
-  retention: z.array(z.number().min(0).max(1)).min(2),
-  comments: z.array(
-    z.strictObject({
-      atMs: z.number().nonnegative(),
-      holdMs: z.number().int().min(1500).max(12000),
-      by: z.enum(["engineer", "lay", "measured"]),
-      text: z.string().min(1),
-    })
-  ),
-  causes: z.array(Spanned).default([]),
-  heard: z.array(Spanned).default([]),
+  params: z.record(z.string(), z.unknown()),
 })
 
 /** Each talk scene's reaction burn-in, every one reading the same curve. */
@@ -796,15 +780,7 @@ function reactionsOf(
     out.set(shot.id, {
       kind: "reaction",
       design: r.design,
-      params: {
-        fromMs: at,
-        stepMs: r.stepMs,
-        retention: r.retention,
-        house: r.house,
-        comments: r.comments,
-        causes: r.causes,
-        heard: r.heard,
-      },
+      params: { ...r.params, fromMs: at },
     })
     at += shot.durationMs
   }

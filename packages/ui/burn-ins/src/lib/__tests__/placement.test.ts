@@ -375,6 +375,28 @@ describe.each(FRAME_LAYOUTS)(
       }
     })
 
+    it("keeps a full hall's bubbles in the sidebar as they rise and fade", () => {
+      if (g.layout !== "ember") return
+      const retention = Array.from({ length: 90 }, (_, i) => 1 - i * 0.008)
+      const p = prepare(
+        {
+          kind: "reaction",
+          design: "auditorium-v1",
+          params: { fromMs: 0, stepMs: 1000, retention, house: 300 },
+        },
+        frame,
+        layout
+      )
+      expect(p.ok).toBe(true)
+      if (!p.ok) return
+      const sidebar = g.regions.sidebar
+      for (let t = 0; t < 40_000; t += 20)
+        for (const box of boxesOf(frameAt(p.value, t)))
+          expect(inside(box, sidebar), `${t} ms: ${JSON.stringify(box)}`).toBe(
+            true
+          )
+    }, 30_000)
+
     it("keeps the preview mark in the band a stage leaves for captions", () => {
       if (layout !== "cards") return
       const p = ready("preview-mark", "plate-v1", {}, frame)

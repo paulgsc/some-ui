@@ -16,22 +16,26 @@
  * same curve always empties the same seats.
  */
 
+import { shuffledBySeed } from "@some-ui/core-utils"
+
+import { clamp01 } from "./captions/frame"
 import {
   alpha,
   BODY,
   BUBBLE,
   BUBBLE_EVERY_MS,
   BUBBLE_INK,
-  clamp01,
   departuresOf,
   FADE_SHARE,
   HEAD,
   LABEL_INK,
   moved,
   RISE_MS,
-  SOURCE_INK,
+  risesAt,
+  SIMULATED,
   wordsOf,
   type Departure,
+  wordBubble,
   type ExitQueueInput,
 } from "./exit-queue"
 import type { Box } from "./geometry"
@@ -57,26 +61,17 @@ export type AuditoriumDrawing = {
   readonly input: ExitQueueInput
   readonly area: Box
   readonly label: TextBlock
-  /** The seats, in the order they empty: the k-th departure leaves seat k. */
+  /**
+   * The seats, in the order they empty: the departure of figure `f` leaves
+   * seat `house - 1 - f`, and the first `emptyAtStart` are empty from the
+   * start, when the curve begins below everyone.
+   */
   readonly seats: ReadonlyArray<Seat>
+  readonly emptyAtStart: number
   readonly aisle: number
   readonly exit: { readonly x: number; readonly y: number }
   readonly departures: ReadonlyArray<Departure>
   readonly bubbles: ReadonlyArray<AuditoriumBubble>
-}
-
-/** A stable shuffle of `n`: which seat empties k-th. */
-function order(n: number): Array<number> {
-  const o = Array.from({ length: n }, (_, i) => i)
-  let s = 0x5eed1
-  for (let i = n - 1; i > 0; i--) {
-    s = (s * 1103515245 + 12345) % 2147483648
-    const j = s % (i + 1)
-    const a = o[i] ?? i
-    o[i] = o[j] ?? j
-    o[j] = a
-  }
-  return o
 }
 
 /** The auditorium's raked rows in `box`: front rows low and narrow, back rows high and wide. */
@@ -111,18 +106,14 @@ export function drawAuditorium(
   area: Box
 ): Parsed<AuditoriumDrawing> {
   const label = setText(
-    "SIMULATED LISTENERS · a model of the voice, not a measurement of people",
+    SIMULATED,
     barlow(600, 15, LABEL_INK, 1.2),
     { x: area.x, y: area.y + area.height - 38, width: area.width },
     2
   )
   if (label === null) return { ok: false, problems: ["its label doesn't fit"] }
-  // Absorbing (C2511): a seat once empty stays empty, so the curve never rises.
-  if (q.retention.some((r, i) => i > 0 && r > (q.retention[i - 1] ?? r)))
-    return {
-      ok: false,
-      problems: ["its retention rises: a listener who left never comes back"],
-    }
+  const rises = risesAt(q)
+  if (rises !== null) return { ok: false, problems: [rises] }
   const aisleW = 22
   const hall: Box = {
     x: area.x,
@@ -136,7 +127,7 @@ export function drawAuditorium(
       ok: false,
       problems: [`a house of ${q.house} doesn't fit the sidebar`],
     }
-  const seats = order(placed.length).flatMap((i) => placed.slice(i, i + 1))
+  const seats = shuffledBySeed(placed, 0x5eed1)
   const departures = departuresOf(q)
   const used = new Set<number>()
   const usedCauses = new Set<number>()
@@ -144,7 +135,6 @@ export function drawAuditorium(
   let lastWords = Number.NEGATIVE_INFINITY
   const problems: Array<string> = []
   for (const d of departures) {
-    // The k-th to leave is the k-th seat in the emptying order.
     const seat = seats[q.house - 1 - d.figure]
     if (seat === undefined) continue
     if (d.atMs - lastWords < BUBBLE_EVERY_MS) {
@@ -160,7 +150,7 @@ export function drawAuditorium(
         },
         blocks: [
           {
-            box: { x: 12, y: -3, width: DOTS_W - 20, height: DOTS_H },
+            box: { x: 12, y: 0, width: DOTS_W - 20, height: DOTS_H },
             rows: ["…"],
             style: barlow(800, 20, BUBBLE_INK, 1),
           },
@@ -170,42 +160,16 @@ export function drawAuditorium(
     }
     lastWords = d.atMs
     const w = wordsOf(q, d, used, usedCauses)
-    const inset = 10
-    const width = area.width - 8
-    const source = setText(
-      w.by,
-      barlow(600, 14, SOURCE_INK, 1.2),
-      { x: 0, y: 0, width: width - 2 * inset },
-      1
-    )
-    const words = setText(
-      w.text,
-      barlow(600, 19, BUBBLE_INK, 1.15),
-      { x: 0, y: 0, width: width - 2 * inset },
-      4
-    )
-    if (source === null || words === null) {
+    const b = wordBubble(w, 0, area.width - 8)
+    if (b === null) {
       problems.push(`the bubble "${w.text.slice(0, 30)}…" doesn't fit`)
       continue
     }
-    const height = inset * 2 + source.box.height + 2 + words.box.height
     bubbles.push({
       atMs: d.atMs,
       seat: seat.box,
-      panel: {
-        box: { x: 0, y: 0, width, height },
-        fill: BUBBLE,
-        edge: "transparent",
-        edgePx: 0,
-        radiusPx: 12,
-      },
-      blocks: [
-        { ...source, box: { ...source.box, x: inset, y: inset } },
-        {
-          ...words,
-          box: { ...words.box, x: inset, y: inset + source.box.height + 2 },
-        },
-      ],
+      panel: b.panel,
+      blocks: [b.source, b.words],
     })
   }
   if (problems.length > 0) return { ok: false, problems }
@@ -216,6 +180,8 @@ export function drawAuditorium(
       area,
       label,
       seats,
+      emptyAtStart:
+        q.house - Math.round(clamp01(q.retention[0] ?? 1) * q.house),
       aisle: area.x + area.width - aisleW / 2,
       exit: { x: area.x + area.width - aisleW / 2, y: label.box.y - 6 },
       departures,
@@ -244,8 +210,8 @@ const person = (x: number, y: number, a: number): Array<Panel> => [
 
 /** What the auditorium shows `ms` into the signal. */
 export function auditoriumAt(d: AuditoriumDrawing, ms: number): TextFrame {
-  const q = d.input
-  const gone = d.departures.filter((x) => x.atMs <= ms).length
+  const house = d.seats.length
+  const empty = d.emptyAtStart + d.departures.filter((x) => x.atMs <= ms).length
   const panels: Array<Panel> = []
   const blocks: Array<TextBlock> = [d.label]
   for (const [k, s] of d.seats.entries()) {
@@ -256,13 +222,13 @@ export function auditoriumAt(d: AuditoriumDrawing, ms: number): TextFrame {
       edgePx: 0,
       radiusPx: 2,
     })
-    if (k >= gone) panels.push(...person(s.box.x, s.box.y, 0.95))
+    if (k >= empty) panels.push(...person(s.box.x, s.box.y, 0.95))
   }
   // Those leaving now: along their row to the aisle, then down it to the exit.
-  for (const [k, dep] of d.departures.entries()) {
+  for (const dep of d.departures) {
     const into = ms - dep.atMs
     if (into < 0 || into >= LEAVE_MS) continue
-    const s = d.seats[k]
+    const s = d.seats[house - 1 - dep.figure]
     if (s === undefined) continue
     const u = into / LEAVE_MS
     const toAisle = Math.abs(d.aisle - s.box.x)
@@ -300,6 +266,5 @@ export function auditoriumAt(d: AuditoriumDrawing, ms: number): TextFrame {
       blocks.push(moved(placed, y + t.box.y, a))
     }
   }
-  void q
   return { panels, blocks }
 }

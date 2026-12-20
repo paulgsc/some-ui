@@ -4,18 +4,20 @@
  * foot of a sidebar over the Ember stage. Each time the retention curve
  * loses one listener's share, one figure files out, always in the same
  * order, and a chat bubble rises from where it stood, floats to the top of
- * the sidebar, and fades to nothing before the edge. A figure the curve wins
- * back walks in again, quietly.
+ * the sidebar, and fades to nothing before the edge. The curve only falls
+ * (C2511): a figure that leaves never comes back, and a rising curve is
+ * refused.
  *
  * A bubble's words are grounded, never invented: a listener panel's quote
  * placed near that moment (each used once), or else what was measured then
- * (the moment the voice analysis named), or else the share left. It is
+ * (the moment the voice analysis named), or else the line being said. It is
  * subtle by design: small, at the edge, for an eye that wanders to it.
  *
  * Pure: `drawExitQueue` lays the queue out once and works out every
  * departure from the params; `exitQueueAt` gives the frame at a moment.
  */
 
+import { clamp01 } from "./captions/frame"
 import type { Box } from "./geometry"
 import type { Panel, TextFrame } from "./journal"
 import type { Parsed } from "./parsed"
@@ -55,6 +57,10 @@ export const BUBBLE_EVERY_MS = 1400
 /** How far before a departure a panel quote may still be its words. */
 const QUOTE_REACH_MS = 6000
 
+/** What the sidebar says it shows. */
+export const SIMULATED =
+  "SIMULATED LISTENERS · a model of the voice, not a measurement of people"
+
 export const HEAD = "#f2b45a"
 export const BODY = "#c98a3c"
 const GONE = "#2a3550"
@@ -92,8 +98,6 @@ export type ExitQueueDrawing = {
   readonly departures: ReadonlyArray<Departure>
   readonly bubbles: ReadonlyArray<Bubble>
 }
-
-export const clamp01 = (x: number): number => Math.min(1, Math.max(0, x))
 
 export const alpha = (hex: string, a: number): string =>
   `${hex}${Math.round(clamp01(a) * 255)
@@ -168,14 +172,22 @@ export function wordsOf(
     : { text: `Left at “${line.text}”`, by: "a listener, leaving" }
 }
 
+/** Why `q`'s curve can't be drawn, or null: absorbing (C2511), it never rises. */
+export const risesAt = (q: ExitQueueInput): string | null =>
+  q.retention.some((r, i) => i > 0 && r > (q.retention[i - 1] ?? r))
+    ? "its retention rises: a listener who left never comes back"
+    : null
+
 export function drawExitQueue(
   q: ExitQueueInput,
   area: Box
 ): Parsed<ExitQueueDrawing> {
+  const rises = risesAt(q)
+  if (rises !== null) return { ok: false, problems: [rises] }
   const rows = Math.ceil(q.house / PER_ROW)
   const qw = PER_ROW * FIGURE.width + (PER_ROW - 1) * FIGURE.gapX
   const label = setText(
-    "SIMULATED LISTENERS · a model of the voice, not a measurement of people",
+    SIMULATED,
     { ...barlow(600, 15, LABEL_INK, 1.2), uppercase: false },
     { x: area.x, y: area.y + area.height - 38, width: area.width },
     2
@@ -211,43 +223,56 @@ export function drawExitQueue(
     const from = figures[d.figure]
     if (from === undefined) continue
     const w = wordsOf(q, d, used, usedCauses)
-    const inset = 10
-    const width = area.width - 8
-    const source = setText(
-      w.by,
-      barlow(600, 14, SOURCE_INK, 1.2),
-      { x: area.x + 4 + inset, y: 0, width: width - 2 * inset },
-      1
-    )
-    const words = setText(
-      w.text,
-      barlow(600, 19, BUBBLE_INK, 1.15),
-      { x: area.x + 4 + inset, y: 0, width: width - 2 * inset },
-      4
-    )
-    if (source === null || words === null) {
+    const b = wordBubble(w, area.x + 4, area.width - 8)
+    if (b === null) {
       problems.push(`the bubble "${w.text.slice(0, 30)}…" doesn't fit`)
       continue
     }
-    const height = inset * 2 + source.box.height + 2 + words.box.height
-    bubbles.push({
-      atMs: d.atMs,
-      from,
-      panel: {
-        box: { x: area.x + 4, y: 0, width, height },
-        fill: BUBBLE,
-        edge: "transparent",
-        edgePx: 0,
-        radiusPx: 12,
-      },
-      source,
-      words,
-    })
+    bubbles.push({ atMs: d.atMs, from, ...b })
   }
   if (problems.length > 0) return { ok: false, problems }
   return {
     ok: true,
     value: { input: q, area, figures, label, departures, bubbles },
+  }
+}
+
+/**
+ * A worded bubble `width` wide at `x`, its top at 0: who speaks over what
+ * they say, or null when the words don't fit in four lines.
+ */
+export function wordBubble(
+  w: { readonly text: string; readonly by: string },
+  x: number,
+  width: number
+): {
+  readonly panel: Panel
+  readonly source: TextBlock
+  readonly words: TextBlock
+} | null {
+  const inset = 10
+  const at = { x: x + inset, y: 0, width: width - 2 * inset }
+  const source = setText(w.by, barlow(600, 14, SOURCE_INK, 1.2), at, 1)
+  const words = setText(w.text, barlow(600, 19, BUBBLE_INK, 1.15), at, 4)
+  if (source === null || words === null) return null
+  return {
+    panel: {
+      box: {
+        x,
+        y: 0,
+        width,
+        height: inset * 2 + source.box.height + 2 + words.box.height,
+      },
+      fill: BUBBLE,
+      edge: "transparent",
+      edgePx: 0,
+      radiusPx: 12,
+    },
+    source: { ...source, box: { ...source.box, y: inset } },
+    words: {
+      ...words,
+      box: { ...words.box, y: inset + source.box.height + 2 },
+    },
   }
 }
 
@@ -335,8 +360,8 @@ export function exitQueueAt(d: ExitQueueDrawing, ms: number): TextFrame {
       fill: alpha(BUBBLE, 0.95 * a),
     })
     blocks.push(
-      moved(b.source, y + 10, a),
-      moved(b.words, y + 10 + b.source.box.height + 2, a)
+      moved(b.source, y + b.source.box.y, a),
+      moved(b.words, y + b.words.box.y, a)
     )
   }
   return { panels, blocks }
