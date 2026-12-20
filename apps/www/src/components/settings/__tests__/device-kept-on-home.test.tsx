@@ -27,6 +27,8 @@ const home = vi.hoisted(
     record: string | null
     /** Whether this build can tell the phone of a morning run or a reply (RUN5). */
     noticeOffered: boolean
+    /** The kind of notice an ask is under way for, or null. */
+    noticeAsking: "run" | "reply" | null
     /** Each switch turned, as `kind:on`. */
     wanted: Array<string>
     unsent: Unsendable
@@ -44,6 +46,7 @@ const home = vi.hoisted(
     sent: [],
     record: JSON.stringify({ base: "https://home.example/api/v1", token: "t" }),
     noticeOffered: false,
+    noticeAsking: null,
     wanted: [],
     unsent: { gone: 0 },
     refused: [],
@@ -89,15 +92,25 @@ vi.mock("@/lib/home-link/going", () => ({
 }))
 vi.mock("@/lib/jobs", async () => {
   const { EMPTY } = await import("@/lib/jobs/model")
-  const made = (offered: boolean): unknown => ({
+  const made = (offered: boolean, asking: string | null): unknown => ({
     state: EMPTY,
-    notice: { offered, asking: null, why: null },
+    notice: { offered, asking, why: null },
   })
-  // One snapshot per `noticeOffered`, as `useSyncExternalStore` needs.
-  const snapshots = new Map([true, false].map((o) => [o, made(o)]))
+  // One snapshot per offer and ask, as `useSyncExternalStore` needs.
+  const snapshots = new Map(
+    [true, false].flatMap((o) =>
+      [null, "run", "reply"].map((a) => [
+        `${String(o)}:${String(a)}`,
+        made(o, a),
+      ])
+    )
+  )
   return {
     phoneJobs: (): unknown => ({
-      getSnapshot: () => snapshots.get(home.noticeOffered),
+      getSnapshot: () =>
+        snapshots.get(
+          `${String(home.noticeOffered)}:${String(home.noticeAsking)}`
+        ),
       subscribe: () => () => undefined,
       wantNotice: (kind: string, on: boolean) =>
         home.wanted.push(`${kind}:${String(on)}`),
@@ -153,6 +166,7 @@ afterEach(() => {
     token: "t",
   })
   home.noticeOffered = false
+  home.noticeAsking = null
   home.wanted = []
   home.unsent = { gone: 0 }
   home.refused = []
@@ -286,6 +300,15 @@ describe("what this phone keeps on home", () => {
     fireEvent.click(run)
     expect(home.wanted).toEqual(["reply:true", "run:true"])
     expect(home.sent).toEqual([])
+  })
+
+  it("says it is asking Android, with Not now, which turns the switch back off (WT1)", async () => {
+    home.noticeOffered = true
+    home.noticeAsking = "run"
+    await mount()
+    expect(screen.getByText("Asking Android…")).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }))
+    expect(home.wanted).toEqual(["run:false"])
   })
 })
 

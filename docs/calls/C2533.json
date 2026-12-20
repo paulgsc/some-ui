@@ -1,0 +1,21 @@
+{
+  "id": "C2533",
+  "made": "2026-12-19",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/clock/home-records.ts",
+    "some-ui:apps/www/src/lib/home-link/kinds.ts"
+  ],
+  "chose": "What of Clock another phone takes as its own (TP1, HS1): every record but a stretch a phone sensed of its own place, its link to home, which stays with that phone, since a phone left at home says nothing of where the owner is. The car's Bluetooth crosses: it senses the owner in their car, so the other phone shows the drive rather than unaccounted time. A sensor this build doesn't know stays until a build that knows it says otherwise.",
+  "options": [
+    "Every record crosses but the link-to-home stretch (chosen)",
+    "Every sensed stretch stays with its phone, the car's included",
+    "Every record crosses, sensed stretches included"
+  ],
+  "gray": "The owner sees it on Clock's face and in the gap deck's unended cards on both phones; no ruling says whether a sensed stretch is the phone's fact or the owner's.",
+  "undo": "Record a call that moves this one; change CROSSES in apps/www/src/lib/clock/home-records.ts and kinds.ts's clock `stays`.",
+  "refs": [
+    "#4050",
+    "#4048"
+  ]
+}

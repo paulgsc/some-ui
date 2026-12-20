@@ -46,12 +46,11 @@
 1 apps/www/src/components/jobs/brief.tsx
 1 apps/www/src/components/jobs/interview/week.tsx
 5 apps/www/src/components/jobs/pick.tsx
-1 apps/www/src/components/jobs/scout.tsx
 1 apps/www/src/components/jobs/today.tsx
 2 apps/www/src/components/pagination-controls.tsx
 1 apps/www/src/components/reflection/reflect-panel.tsx
 6 apps/www/src/components/settings/account-phones.tsx
-2 apps/www/src/components/settings/device-kept-on-home.tsx
+1 apps/www/src/components/settings/device-kept-on-home.tsx
 2 apps/www/src/components/settings/device-my-data-calls.tsx
 2 apps/www/src/components/settings/device-my-data-delete.tsx
 1 apps/www/src/components/settings/device-my-data.tsx
@@ -147,3 +146,8 @@
 5 apps/www/src/components/settings/account-section.tsx
 1 apps/www/src/components/settings/data-home-section.tsx
 6 apps/www/src/routes/_dashboard/sessions/index.tsx
+
+# Input: a scout's posted date, gray while the person has said the posting
+# shows no date (SC2); and Add, which waits for the scout's fields (its
+# busy half was grandfathered before WT1 and moved here with the file).
+2 apps/www/src/components/jobs/scout.tsx

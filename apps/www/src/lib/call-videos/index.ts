@@ -53,9 +53,9 @@ function create(feed: Feed): Made {
       return partOf(asked)
     },
     files: videoFiles(feed),
-    async share(uri, key, cut) {
+    async share(uri, key, cut, wait) {
       const title = cutTitle(FEED_WORDS[feed].shareTitle(key), cut)
-      const shared = await shareUris(DIR, title, [uri])
+      const shared = await shareUris(DIR, title, [uri], wait)
       return shared.status === "succeeded" ? shared.value : "failed"
     },
     async saveLink(key, link) {

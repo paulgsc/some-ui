@@ -4,8 +4,7 @@
 # Usage: docker compose up www   (from repo root, via root docker-compose.yml)
 #
 # honeycomb's sfx (packages/some-content/public/sfx) is volume-mounted rather
-# than baked into the image - unlike the GitHub Pages build, the Docker image
-# doesn't bundle it, so nginx serves whatever's mounted at
+# than baked into the image, so nginx serves whatever's mounted at
 # WWW_SFX_ASSETS_PATH on the host. Point that env var wherever the deployer
 # keeps the actual asset files; the default below just keeps
 # `docker compose up www` working out of the box against this repo's own
@@ -16,10 +15,8 @@
 # bundled demo pool (@some-ui/honeycomb's HANGUL_WORDS) works with nothing
 # mounted here at all - that volume only matters if you've asked an LLM to
 # generate a hangul/words/vocab.json (see apps/www/src/lib/hangul-vocab) and
-# want this container to serve one instead of its demo pool. Unlike sfx, the
-# GitHub Pages build never bakes it in either way: there's no
-# companion data there, by design (apps/www resolves to "static" mode and
-# never fetches them).
+# want this container to serve one instead of its demo pool. The GitHub
+# Pages build carries neither: it is static pages with no app (C1055).
 #
 # LeetType used to be in this list, mounting a generated challenges.json and a
 # tree of code samples. Both went in M20 (#887): exercises carry inline
