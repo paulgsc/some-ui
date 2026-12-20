@@ -158,25 +158,6 @@ jobs:
         continue-on-error: true
         uses: ./.github/actions/loc-snapshot
 
-      # honeycomb's sfx lives in packages/some-content (pure assets, no build
-      # step of its own) and isn't part of www's own public/ dir. It's
-      # tiny/curated enough to bake into the static GitHub Pages build (unlike
-      # the Docker image, which volume-mounts it at runtime instead - see
-      # infra/compose). No-op if the subdir doesn't exist (sfx/ is gitignored
-      # and only populated locally).
-      #
-      # leetype's code-samples dropped out in M20 (#887): exercises carry
-      # inline sources now, so no code path fetches a file to start a step.
-      - name: Copy content assets into www's public dir
-        run: |
-          for dir in sfx; do
-            src="packages/some-content/public/$dir"
-            if [ -d "$src" ]; then
-              mkdir -p "apps/www/public/$dir"
-              cp -r "$src"/. "apps/www/public/$dir"/
-            fi
-          done
-
       # The landing's media (PAGES #3401, C1059): the newest of each kind
       # from this repository's own successful producer runs on main, by
       # apps/www/scripts/fetch-site-media.sh, which says what it takes and
@@ -197,9 +178,8 @@ jobs:
           # GitHub Pages serves this repo under /<repo>/ - www's own
           # Dockerfile/nginx build leaves this unset (defaults to "/").
           VITE_BASE_PATH: /${{ github.event.repository.name }}/
-          # This build deploys no companion data (the copy step above takes
-          # only sfx), so every content shim must fall back to
-          # its bundled demo seed instead of fetching - see
+          # This build deploys no companion data, so every content shim
+          # must fall back to its bundled demo seed instead of fetching - see
           # apps/www/src/lib/data-mode. Deliberately its own flag rather than
           # NODE_ENV or Vite's PROD: the Docker image is also a production
           # build, and it *does* serve public/, so neither of those can tell

@@ -1,7 +1,6 @@
 // honeycomb's sfx and (optionally) an LLM-generated hangul vocab file live in
-// packages/some-content, not this app's public/. The Pages build copies sfx
-// at build time (pages.yml); for local `vite dev` this symlinks both, so the
-// dev server serves them live. Run by hand (`pnpm run content:link`), never
+// packages/some-content, not this app's public/. For local `vite dev` this
+// symlinks both, so the dev server serves them live. Run by hand (`pnpm run content:link`), never
 // from an install or dev hook: auto-executing Node there is a footgun.
 // vite.config.ts warns at startup if sfx is missing.
 //
@@ -55,7 +54,7 @@ for (const name of ["sfx", "hangul"]) {
 
   if (destStat) {
     if (destStat.isSymbolicLink() && readlinkSync(dest) === src) continue
-    // A real dir/file (the CI copy step run locally) or a symlink elsewhere:
+    // A real dir/file (a copy made by hand) or a symlink elsewhere:
     // replace it, so public/{name} always resolves to src.
     rmSync(dest, { recursive: true, force: true })
   }

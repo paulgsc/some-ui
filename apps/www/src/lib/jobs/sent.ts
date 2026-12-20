@@ -73,10 +73,16 @@ export function untouchedReported(state: JobsState, day: string): boolean {
   )
 }
 
-/** How many of the phone's own events home holds: not those home read from mail. */
+/**
+ * How many of the phone's own events home holds: not those home read from
+ * mail, nor another phone's a read took in (TP1).
+ */
 export function heldSent(state: JobsState): number {
-  const mail = new Set(state.log.flatMap((e) => (fromMail(e) ? [e.id] : [])))
-  return state.home.held.filter((id) => !mail.has(id)).length
+  const notSent = new Set([
+    ...state.log.flatMap((e) => (fromMail(e) ? [e.id] : [])),
+    ...state.home.received,
+  ])
+  return state.home.held.filter((id) => !notSent.has(id)).length
 }
 
 /** The events home does not hold yet and has not refused, in log order. */

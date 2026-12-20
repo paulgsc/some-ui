@@ -9,11 +9,11 @@ import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 
 import { planRecord, planToKeep } from "@/lib/clock/day"
 import { fold } from "@/lib/clock/fold"
+import { homeRecords } from "@/lib/clock/home-records"
 import { replan } from "@/lib/clock/plan-version"
 import type { ClockPolicy } from "@/lib/clock/policy"
 import { clockRecords, keepClockRecord } from "@/lib/clock/records"
 import { seasonGames } from "@/lib/clock/season-home"
-import { heardSignals } from "@/lib/clock/signals-home"
 import { stampNow } from "@/lib/clock/stamp"
 import { policyOf } from "@/lib/clock/tune"
 import type { Day, Facts, Minute, PlanVersion } from "@/lib/clock/types"
@@ -31,7 +31,8 @@ function refused(what: string, kept: string): void {
 }
 
 /** The policy a new plan is made under: with every move the owner accepted (CLK11). */
-const policyNow = (): ClockPolicy => policyOf(fold(clockRecords()))
+const policyNow = (): ClockPolicy =>
+  policyOf(fold(clockRecords(), [], [], homeRecords()))
 
 /** Keeps today's plan if none is kept yet. */
 export function keepTodaysPlan(): void {
@@ -42,7 +43,7 @@ export function keepTodaysPlan(): void {
     policy,
     stamp,
     seasonGames(),
-    heardSignals()
+    homeRecords()
   )
   if (plan === null) return
   const kept = keepClockRecord(plan)
