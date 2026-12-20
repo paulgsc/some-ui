@@ -67,6 +67,11 @@ export type StudioIntent =
   /** Say a note at the moment on screen, instead of typing it. */
   | { readonly type: "speakPressed" }
   | { readonly type: "speakStopped" }
+  /**
+   * Not now while a said note is finishing (WT1, #3972 row 18): stop
+   * waiting on the recognizer and take the words heard so far.
+   */
+  | { readonly type: "finishLetGo" }
   /** Keep the words heard as a note at the moment it was begun. */
   | { readonly type: "spokenKept" }
   | { readonly type: "spokenAgain" }

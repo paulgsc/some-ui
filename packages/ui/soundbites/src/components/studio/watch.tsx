@@ -9,6 +9,7 @@ import { useEffect, useId, useMemo, useState } from "react"
 import { Button, Notice } from "@some-ui/shared"
 import type { Dispatch } from "@soundbites/components/studio/parts"
 import { WORDS } from "@soundbites/components/studio/parts"
+import { SpokenNote } from "@soundbites/components/studio/spoken-note"
 import type { Project } from "@soundbites/lib/project/model"
 import { ideasAnswering } from "@soundbites/lib/studio/selectors"
 import type { StudioState, WatchScreen } from "@soundbites/lib/studio/state"
@@ -20,7 +21,6 @@ import {
   ideaAsking,
   shotAt,
 } from "@soundbites/lib/studio/watch"
-import { Mic, Square } from "lucide-react"
 
 /** The picked render, played from the file where it is: never copied in. */
 const ReviewVideo = ({
@@ -440,97 +440,5 @@ const IdeaFix = ({
       )}
       {back}
     </div>
-  )
-}
-
-/**
- * A note said instead of typed (STUDIO ST5): the words as they are heard,
- * then kept as a note at the moment it was begun, said again, or let go.
- */
-const SpokenNote = ({
-  speaking,
-  atMs,
-  canStart,
-  dispatch,
-  start,
-  keep,
-}: {
-  speaking: WatchScreen["speaking"]
-  atMs: number
-  canStart: boolean
-  dispatch: Dispatch
-  /** What its buttons say, when the words are for a scene's idea. */
-  start?: string
-  keep?: string
-}): JSX.Element => {
-  const words = WORDS.watch
-  const listening = speaking?.phase === "listening"
-  // One button in one place: Say, then Done talking while listening, held
-  // while the words are finished and looked over.
-  return (
-    <>
-      {listening ? (
-        <Button size="lg" onClick={() => dispatch({ type: "speakStopped" })}>
-          <Square aria-hidden />
-          {words.stop}
-        </Button>
-      ) : (
-        <Button
-          variant="outline"
-          size="lg"
-          disabled={!canStart || speaking !== null}
-          onClick={() => dispatch({ type: "speakPressed" })}
-        >
-          <Mic aria-hidden />
-          {start ?? words.say(atMs)}
-        </Button>
-      )}
-      {speaking !== null && speaking.phase !== "heard" && (
-        <Notice>
-          {speaking.words === "" ? (
-            <span className="text-muted-foreground">
-              {speaking.phase === "finishing"
-                ? words.finishing
-                : speaking.ready
-                  ? words.listening
-                  : words.gettingReady}
-            </span>
-          ) : (
-            <>
-              <p>{speaking.words}</p>
-              {speaking.phase === "finishing" && (
-                <p className="text-muted-foreground">{words.finishing}</p>
-              )}
-            </>
-          )}
-        </Notice>
-      )}
-      {speaking?.phase === "heard" && (
-        <Notice>
-          <div className="flex flex-col gap-2">
-            <p>{speaking.words}</p>
-            <Button onClick={() => dispatch({ type: "spokenKept" })}>
-              {keep ?? words.keepSaid(speaking.atMs)}
-            </Button>
-            <div className="flex gap-2">
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => dispatch({ type: "spokenAgain" })}
-              >
-                {words.again}
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => dispatch({ type: "spokenDropped" })}
-              >
-                {words.drop}
-              </Button>
-            </div>
-          </div>
-        </Notice>
-      )}
-    </>
   )
 }

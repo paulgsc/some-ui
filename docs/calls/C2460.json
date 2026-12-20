@@ -1,0 +1,18 @@
+{
+  "id": "C2460",
+  "made": "2026-12-20",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/soundbites/src/lib/studio/machine.ts",
+    "some-ui:packages/ui/soundbites/src/components/studio/spoken-note.tsx"
+  ],
+  "chose": "While a note said in Studio's Watch is finishing, Not now stops waiting on the recognizer and takes the words heard so far to the usual Note this / Say it again / Let it go, which is what the stop's own deadline would answer with; with nothing heard yet it ends in words that say no words came. Not now never keeps a note by itself.",
+  "options": [
+    "Not now takes the words heard so far, still to be confirmed",
+    "Not now drops the note, words and all",
+    "no way out: the phone's recognizer bounds finishing at 5 s, a brief wait"
+  ],
+  "gray": "The recognizer's final words can differ from the words so far, and only its late answer would tell; dropping them instead loses what the owner just said. The 5 s bound is the phone recognizer's own, which the screen's listener type does not carry, so the screen cannot rely on it.",
+  "undo": "Remove the finishLetGo event from packages/ui/soundbites/src/lib/studio (events, machine, words) and the WaitingNotice from components/studio/spoken-note.tsx, and give watch.tsx back its count in scripts/waits.allowlist.",
+  "refs": ["#3972", "#3973"]
+}
