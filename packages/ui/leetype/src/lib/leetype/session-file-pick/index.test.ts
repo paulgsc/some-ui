@@ -109,6 +109,35 @@ describe("SessionFilePickRuntime", () => {
     })
   })
 
+  it("lets a read go on Not now, keeping nothing, and leaves a keep alone (WT1, #3972 row 17)", async () => {
+    const store = memoryStore()
+    const runtime = new SessionFilePickRuntime(store, () => AT)
+    runtime.start()
+    let finish: (text: string) => void = () => undefined
+    runtime.pick({
+      name: "t1-01-power-cut.json",
+      size: VALID.length,
+      text: () =>
+        new Promise((resolve) => {
+          finish = resolve
+        }),
+    })
+    expect(runtime.getSnapshot().pick).toEqual({ kind: "reading" })
+    runtime.letGoPick()
+    expect(runtime.getSnapshot().pick).toEqual({ kind: "idle" })
+    finish(VALID)
+    await settle()
+    expect(runtime.getSnapshot().pick).toEqual({ kind: "idle" })
+    expect(store.bodies.size).toBe(0)
+
+    // Once the read is in, the keep is under way and Not now is not offered.
+    runtime.pick(picked("t1-01-power-cut.json", VALID))
+    await settle()
+    runtime.letGoPick()
+    expect(runtime.getSnapshot().pick).toMatchObject({ kind: "kept" })
+    expect(store.bodies.get("t1-01-power-cut")).toBe(VALID)
+  })
+
   it("changes nothing for the same file again, and refuses other bytes under its name", async () => {
     const store = memoryStore()
     const runtime = new SessionFilePickRuntime(store, () => AT)

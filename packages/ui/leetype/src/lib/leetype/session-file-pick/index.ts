@@ -265,6 +265,19 @@ export class SessionFilePickRuntime {
     })
   }
 
+  /**
+   * Not now while a picked file is read (WT1, #3972 row 17): the read is
+   * let go and the card goes back to where it was. A keep is never let go.
+   */
+  letGoPick = (): void => {
+    if (this.snapshot.pick.kind !== "reading") return
+    this.turn += 1
+    this.stopReading?.()
+    this.stopReading = null
+    this.reader.letGo()
+    this.set({ pick: { kind: "idle" } })
+  }
+
   /** The person left: nothing in flight changes the card. */
   cancel = (): void => {
     this.stopped = true

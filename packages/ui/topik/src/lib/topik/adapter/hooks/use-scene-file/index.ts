@@ -10,6 +10,8 @@ import { PickedFileRuntime } from "@some-ui/intent-kit"
 export function useSceneFile(): {
   state: PickedFileState
   open: PickedFileRuntime["open"]
+  /** Not now while a file is read (WT1). */
+  letGo: PickedFileRuntime["letGo"]
 } {
   const [runtime] = useState(() => new PickedFileRuntime())
   const state = useSyncExternalStore(
@@ -18,5 +20,5 @@ export function useSceneFile(): {
     runtime.getSnapshot
   )
   useEffect(() => runtime.cancel, [runtime])
-  return { state, open: runtime.open }
+  return { state, open: runtime.open, letGo: runtime.letGo }
 }

@@ -3,7 +3,7 @@ import type { EngagementEvent } from "@some-ui/engagement"
 import { createVisit } from "@some-ui/engagement"
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import type { LessonItem } from "@topik/lib/topik/core/lesson-feed"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { MaterialList } from "."
 
@@ -105,5 +105,69 @@ describe("what MaterialList offers on the lesson's visit (ENG3)", () => {
     expect(offered()).toHaveLength(4)
     visit.end("moved-on")
     expect(sent.filter((event) => event.kind === "passed-over")).toHaveLength(4)
+  })
+})
+
+describe("opening a scene from storage (WT1, #3972 row 16)", () => {
+  it("doesn't bring an earlier pick's note back after Not now, until a new one comes", () => {
+    const said = { tone: "done" as const, text: "Added 12 words." }
+    const props = list({ onReadAloud: noop, onSetText: vi.fn(), setNote: said })
+    const { rerender } = render(<MaterialList {...props} />)
+    expect(screen.getByText("Added 12 words.")).toBeVisible()
+    fireEvent.change(screen.getByLabelText("Open new words from storage"), {
+      target: {
+        files: [
+          {
+            name: "set.json",
+            size: 2,
+            text: (): Promise<string> => new Promise(() => undefined),
+          },
+        ],
+      },
+    })
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }))
+    expect(screen.queryByText("Added 12 words.")).toBeNull()
+    rerender(
+      <MaterialList
+        {...props}
+        setNote={{ tone: "done", text: "Added 3 words." }}
+      />
+    )
+    expect(screen.getByText("Added 3 words.")).toBeVisible()
+    // A new pick's note shows even when it says what the hidden one said.
+    rerender(
+      <MaterialList
+        {...props}
+        setNote={{ tone: "done", text: "Added 12 words." }}
+      />
+    )
+    expect(screen.getByText("Added 12 words.")).toBeVisible()
+  })
+
+  it("says it is opening, with Not now, and a let-go read lands nowhere", async () => {
+    let finish: (text: string) => void = noop
+    const onSceneText = vi.fn()
+    render(<MaterialList {...list({ onSceneText })} />)
+    fireEvent.change(screen.getByLabelText("Open a scene from storage"), {
+      target: {
+        files: [
+          {
+            name: "scene.json",
+            size: 2,
+            text: (): Promise<string> =>
+              new Promise((resolve) => {
+                finish = resolve
+              }),
+          },
+        ],
+      },
+    })
+    expect(screen.getByRole("status")).toHaveTextContent("Opening…")
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }))
+    expect(screen.queryByText("Opening…")).toBeNull()
+    finish("{}")
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(onSceneText).not.toHaveBeenCalled()
+    expect(screen.queryByRole("status")).toBeNull()
   })
 })

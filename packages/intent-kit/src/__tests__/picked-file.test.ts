@@ -50,6 +50,32 @@ describe("PickedFileRuntime", () => {
     expect(runtime.getSnapshot()).toEqual({ kind: "idle" })
   })
 
+  it("lets a read go on Not now, telling the screen, and its late text changes nothing (WT1)", async () => {
+    const runtime = new PickedFileRuntime()
+    const file = slow("late")
+    const read = vi.fn()
+    const told = vi.fn()
+    runtime.subscribe(told)
+    runtime.open(file.file, read)
+    told.mockClear()
+    runtime.letGo()
+    expect(runtime.getSnapshot()).toEqual({ kind: "idle" })
+    expect(told).toHaveBeenCalledOnce()
+    file.finish()
+    await settle()
+    expect(read).not.toHaveBeenCalled()
+    expect(runtime.getSnapshot()).toEqual({ kind: "idle" })
+    // A failure said stays said: only a read is let go.
+    runtime.open(
+      { size: PICKED_FILE_MAX_BYTES + 1, text: file.file.text },
+      read
+    )
+    told.mockClear()
+    runtime.letGo()
+    expect(runtime.getSnapshot().kind).toBe("failed")
+    expect(told).not.toHaveBeenCalled()
+  })
+
   it("drops a read the learner walked away from", async () => {
     const runtime = new PickedFileRuntime()
     const file = slow("late")

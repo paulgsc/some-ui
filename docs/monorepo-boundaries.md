@@ -490,10 +490,19 @@ also has a way out.
 >   again (`apps/www/src/components/pull-to-check.tsx`, over `letGo` in
 >   `apps/www/src/lib/pull-refresh/runtime.ts`), whose "Not now" stops
 >   waiting on a check that may run to its 20 s deadline, its late answer
->   dropped; and a note said in Studio's Watch while it finishes
+>   dropped; a note said in Studio's Watch while it finishes
 >   (`packages/ui/soundbites/src/components/studio/spoken-note.tsx`, over
 >   `finishLetGo` in `packages/ui/soundbites/src/lib/studio/machine.ts`),
->   whose "Not now" takes the words heard so far, still to be confirmed.
+>   whose "Not now" takes the words heard so far, still to be confirmed;
+>   and a file opened from storage, on TOPIK's "Open … from
+>   storage" cards
+>   (`packages/ui/topik/src/components/topik/handheld/material-list/index.tsx`)
+>   and LeetType's "Add a session from storage"
+>   (`packages/ui/leetype/src/components/session-file-picker/index.tsx`),
+>   over `letGo` in `packages/intent-kit/src/picked-file.ts` and
+>   `letGoPick` in
+>   `packages/ui/leetype/src/lib/leetype/session-file-pick/index.ts`, whose
+>   "Not now" lets the read go and keeps nothing.
 > - _Falsified by_ a hunk to a named surface that disables a control on a
 >   wait whose state no longer reaches its `<WaitingNotice>` (said in a plain
 >   `Notice`, or not at all), that passes a `briefWait` for a wait that can
@@ -610,6 +619,8 @@ also has a way out.
 > out, from `spoken-note.tsx`, which takes Watch's Say button with it, so
 > `watch.tsx` falls from 7 to 6 in `Grandfathered:`, and 104 files (204
 > sites) are `Grandfathered:`; the check passes.
+> Amended with rows 16–17: a file opened from storage says its wait with a
+> way out, on cards that disable nothing; the groups are unchanged.
 
 ## One translation per fact: every module receives it
 

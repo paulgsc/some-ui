@@ -2,6 +2,7 @@ import type { JSX } from "react"
 import { useId, useMemo, useState } from "react"
 import { CONTENT_CACHES, cn } from "@some-ui/core-utils"
 import type { Visit } from "@some-ui/engagement"
+import { waiting } from "@some-ui/intent-kit"
 import { useShelf } from "@some-ui/react-hooks"
 import type { Refusal } from "@some-ui/shared"
 import {
@@ -11,6 +12,7 @@ import {
   Input,
   Notice,
   RefusalNotice,
+  WaitingNotice,
 } from "@some-ui/shared"
 import { FeedThumb, FeedTile } from "@topik/components/topik/handheld/feed-tile"
 import { PortionMark } from "@topik/components/topik/handheld/portion-menu"
@@ -248,7 +250,7 @@ const Card = ({
  * "Open … from storage": the system picker, then the file's text. Its read
  * is this card's, so leaving the list lets it go. What the text holds is the
  * caller's to judge, and `note` says what came of it. The card says what it
- * offers; the notices say what came of a pick ("Opening...", a refusal,
+ * offers; the notices say what came of a pick ("Opening…" with Not now, a refusal,
  * what was added).
  */
 const OpenFromStorage = ({
@@ -265,14 +267,17 @@ const OpenFromStorage = ({
   hint?: string
   note?: StorageNote | null
 }): JSX.Element => {
-  const { state, open } = useSceneFile()
+  const { state, open, letGo } = useSceneFile()
+  // The note standing when a read was let go: an earlier pick's, which the
+  // let-go one must not read as, so it stays put away until a new one comes.
+  const [letGoOf, setLetGoOf] = useState<StorageNote | null>(null)
   const name = useId()
   const about = useId()
   const where = useId()
   const told: StorageNote | null =
     state.kind === "failed"
       ? { tone: "problem", text: state.summary }
-      : state.kind === "idle"
+      : state.kind === "idle" && note !== letGoOf
         ? note
         : null
   return (
@@ -295,13 +300,20 @@ const OpenFromStorage = ({
             </span>
           )}
         </CardLinkBody>
-        {state.kind === "reading" && (
-          <Notice>
-            <span className="flex items-center gap-2">
-              <Loader2 className="size-4 animate-spin" /> Opening...
-            </span>
-          </Notice>
-        )}
+        <WaitingNotice
+          waiting={
+            state.kind === "reading"
+              ? waiting(OPENING, () => {
+                  setLetGoOf(note)
+                  letGo()
+                })
+              : null
+          }
+        >
+          <span className="flex items-center gap-2">
+            <Loader2 className="size-4 animate-spin" /> {OPENING}
+          </span>
+        </WaitingNotice>
         {told !== null && <NoteNotice note={told} />}
         <input
           type="file"
@@ -320,6 +332,9 @@ const OpenFromStorage = ({
     </CardLink>
   )
 }
+
+/** What a storage card says while the picked file is read (WT1). */
+const OPENING = "Opening…"
 
 const HANGUL = /[\uAC00-\uD7A3]/
 
