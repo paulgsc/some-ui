@@ -11,6 +11,7 @@
  * take pattern's.
  */
 import type { FlowStepKind, Standing } from "@rust-rounds/lib/flow"
+import type { Cadence } from "@rust-rounds/lib/focus"
 import type { Week } from "@rust-rounds/lib/formats/week"
 import { formatTimecode } from "@some-ui/core-utils"
 import type { BundleWords, TeleprompterWords } from "@some-ui/shared"
@@ -264,6 +265,30 @@ export const WEEK_WORDS = {
       "This phone couldn't keep that change to the paste, so it would be lost if you left now.",
   },
   /**
+   * A focus said on the week, folded in when the owner picks (RR34, #4056;
+   * `lib/focus`, C2562).
+   */
+  focus: {
+    open: "Say a focus",
+    heading: "A focus for the routine",
+    line: "Say what you want the exercises to work toward: a defect, a story, or getting to know part of your own code. Steps you haven't started can change to serve it; nothing you've worked on changes. If you go back without folding it in, Monday's routine folds it in.",
+    say: "Say your focus",
+    when: "When should the routine fold it in?",
+    cadence: {
+      in6h: "In 6 hours",
+      tomorrow: "Tomorrow morning",
+      monday: "On Monday",
+    } satisfies Record<Cadence, string>,
+    fold: "Fold it in",
+    sayFirst: "Say your focus, then pick when; Fold it in waits for both.",
+    back: "Back to the week",
+    asked:
+      "Kept on this phone until home has it. Then the routine folds it in when you picked.",
+    monday: "Monday's routine folds it in.",
+    notAsked:
+      "This phone couldn't keep your pick, so Monday's routine folds it in.",
+  },
+  /**
    * A ticket's flow (RR25, #3249; RR29, #3257; the owner's approved
    * prototype, C690): read, the academy, then voice, each a page of one
    * pager over the week. The owner's rule holds here too (C711, the
@@ -294,6 +319,12 @@ export const WEEK_WORDS = {
     inTheWay: {
       heading: "Anything in the way?",
       line: "If something here is confusing or annoying, say it. It's kept apart from your answers, and the routine reads it when it writes what comes next.",
+    },
+    /**
+     * A take that goes home as soon as it is said (`./said-takes`): what's in
+     * the way at a step, or a focus.
+     */
+    said: {
       kept: "Kept, and on its way home, apart from your answers.",
       notKept:
         "This phone couldn't let it go home just now. It's still here, and goes the next time you open the week.",
@@ -323,6 +354,19 @@ export const WEEK_WORDS = {
       toDecisions: "On to your decisions",
       toVoice: "On to voice",
       skip: "Skip to your decisions",
+    },
+    /** A ticket's real code (RR32): read, never run. */
+    code: {
+      head: "The code it's about",
+      line: "Your own code, as it was at that commit. Read it; nothing runs it.",
+      /** Where it is: "server · apps/…/clock.rs · lines 88–104 · at 1afd703". */
+      where: (
+        repo: string,
+        path: string,
+        [first, last]: readonly [number, number],
+        commit: string
+      ): string =>
+        `${repo} · ${path} · ${first === last ? `line ${first}` : `lines ${first}–${last}`} · at ${commit.slice(0, 7)}`,
     },
     academy: {
       line: "Before you decide, test the models the options rest on, at your desk. Stumbling here is the point.",

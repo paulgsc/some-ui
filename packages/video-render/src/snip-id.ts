@@ -10,9 +10,6 @@
 export const SNIP_ID =
   /^(apk|web):(\/\S*|@[a-z0-9-]+(?:\/[a-z0-9-]+)?):([a-z][a-z0-9-]*):([0-9A-Za-z.+-]+):([0-9a-f]{12})$/
 
-/** A commit's id, as a snip's bundle is named by it (`snips-bundle-<commit>`). */
-export const COMMIT = /^[0-9a-f]{40}$/
-
 /**
  * A GitHub Actions run's id, as a pages capture's bundle is named by it
  * (`pages-bundle-<run>`, `docs/snips.md`, "Public pages"): a page is taken

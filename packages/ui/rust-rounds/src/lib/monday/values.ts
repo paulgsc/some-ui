@@ -17,7 +17,9 @@
  * Next week is a `some-ui.rust-week/2` week (C730).
  */
 import { TextSchema } from "@rust-rounds/lib/formats"
+import { CodeRefSchema } from "@rust-rounds/lib/formats/code-ref"
 import {
+  CODE_MOST,
   ConstraintIdSchema,
   SlaRowSchema,
   TicketV2Schema,
@@ -125,7 +127,19 @@ export type EssayValues = z.infer<typeof EssayValuesSchema>
 const WeekTicketValuesSchema = TicketV2Schema.extend({
   /** The pasted error it was built from, by its `at`, as the bundle's seeds name them. */
   seed: z.string().optional(),
+  /**
+   * Real code the ticket is about (RR32): where it is and which lines, and
+   * the commit only to read it as it stood before (a defect before its fix).
+   * Code pins the bundle's commit (`next.code`) otherwise, and copies the
+   * lines in.
+   */
+  code: z
+    .array(CodeRefSchema.partial({ commit: true }))
+    .min(1)
+    .max(CODE_MOST)
+    .optional(),
 })
+export type WeekTicketValues = z.infer<typeof WeekTicketValuesSchema>
 
 const WeekValuesSchema = z.strictObject({
   company: z.strictObject({ name: TextSchema, about: TextSchema }),

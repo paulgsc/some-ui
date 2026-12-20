@@ -11,6 +11,25 @@ export type { LcsStep } from "./lcs"
 export { lcsAlignment, lcsTable } from "./lcs"
 export { sha256Hex } from "./sha256"
 export { youtubeLink } from "./youtube"
+export type {
+  CodeRef,
+  CodeRepo,
+  Excerpt,
+  ReadFile,
+  SourceFile,
+} from "./source-excerpt"
+export {
+  CODE_REF_LINES_MOST,
+  CODE_REPO_NAMES,
+  CODE_REPOS,
+  codeRefLink,
+  codeRefName,
+  excerptAt,
+  fileLines,
+  FULL_COMMIT,
+  isRepoPath,
+  lineCountOf,
+} from "./source-excerpt"
 export { fencedBodies, jsonValues } from "./pasted-json"
 export type {
   HomeAnswer,
@@ -83,3 +102,4 @@ export {
   startProgress,
   systemClock,
 } from "./progress"
+export * from "./ask-stamp"

@@ -18,6 +18,7 @@
 import type { JSX, ReactNode } from "react"
 import { useEffect, useId, useState, useSyncExternalStore } from "react"
 import { FlowPages } from "@rust-rounds/components/rust-week/flow"
+import { FocusScreen } from "@rust-rounds/components/rust-week/focus"
 import { RunView } from "@rust-rounds/components/rustc-run"
 import {
   TrackedWeek,
@@ -26,7 +27,6 @@ import {
 } from "@rust-rounds/components/work-tracker"
 import type { Ticket, Week } from "@rust-rounds/lib/formats/week"
 import type { FlowRuntime } from "@rust-rounds/lib/week-play/flow-runtime"
-import type { FrictionRuntime } from "@rust-rounds/lib/week-play/friction"
 import type { PasteRuntime } from "@rust-rounds/lib/week-play/paste"
 import { PASTE_MAX, pasteLine } from "@rust-rounds/lib/week-play/paste"
 import {
@@ -42,6 +42,7 @@ import type {
   WeekHeard,
 } from "@rust-rounds/lib/week-play/runtime"
 import { createRustWeek } from "@rust-rounds/lib/week-play/runtime"
+import type { SaidTakesRuntime } from "@rust-rounds/lib/week-play/said-takes"
 import type {
   WeekAnswer,
   WeekAtHome,
@@ -165,6 +166,8 @@ const Brief = (
     atHome: WeekAtHome
     flow: FlowRuntime | null
     opening: OpeningRuntime | null
+    /** Opens the focus screen (RR34), where the week offers one. */
+    onFocus?: () => void
   }
 ): JSX.Element => {
   const { machine, state, dispatch, held } = props
@@ -259,6 +262,11 @@ const Brief = (
       <Button variant="outline" onClick={() => props.paste.open()}>
         {WORDS.paste.open}
       </Button>
+      {props.onFocus !== undefined && (
+        <Button variant="outline" onClick={props.onFocus}>
+          {WORDS.focus.open}
+        </Button>
+      )}
       {props.back}
       {props.onRounds !== undefined && (
         <Button variant="link" size="sm" onClick={props.onRounds}>
@@ -765,7 +773,8 @@ const Screen = (
     atHome: WeekAtHome
     flow: FlowRuntime | null
     opening: OpeningRuntime | null
-    friction: FrictionRuntime | null
+    friction: SaidTakesRuntime | null
+    onFocus?: () => void
   }
 ): JSX.Element => {
   const { state, dispatch, held } = props
@@ -873,9 +882,13 @@ const WeekScreens = ({ ports, back, onRounds }: RustWeekProps): JSX.Element => {
     week.flow?.subscribe ?? noFlow,
     () => week.flow?.getSnapshot().notice ?? null
   )
-  const frictionNotice = useSyncExternalStore(
-    week.friction?.subscribe ?? noFlow,
-    () => week.friction?.getSnapshot().notice ?? null
+  const saidNotice = useSyncExternalStore(
+    week.said?.subscribe ?? noFlow,
+    () => week.said?.getSnapshot().notice ?? null
+  )
+  const focusing = useSyncExternalStore(
+    week.focus?.subscribe ?? noFlow,
+    () => week.focus?.getSnapshot() ?? null
   )
   const snapshot = useTakePattern(desk.pattern)
   const { dispatch } = week.bundle
@@ -905,6 +918,18 @@ const WeekScreens = ({ ports, back, onRounds }: RustWeekProps): JSX.Element => {
           takes={desk}
           snapshot={snapshot}
         />
+      ) : (focusing?.draft ?? null) !== null &&
+        week.focus !== null &&
+        week.said !== null &&
+        state.screen === "intro" &&
+        !closed ? (
+        <FocusScreen
+          focus={week.focus}
+          said={week.said}
+          takes={desk}
+          onDesk={state.takes}
+          snapshot={snapshot}
+        />
       ) : (
         <Screen
           machine={week.machine}
@@ -919,7 +944,10 @@ const WeekScreens = ({ ports, back, onRounds }: RustWeekProps): JSX.Element => {
           paste={week.paste}
           flow={week.flow}
           opening={week.opening}
-          friction={week.friction}
+          friction={week.offers.friction ? week.said : null}
+          {...(week.focus === null || closed
+            ? {}
+            : { onFocus: () => week.focus?.open() })}
           {...(onRounds === undefined ? {} : { onRounds })}
         />
       )}
@@ -942,13 +970,22 @@ const WeekScreens = ({ ports, back, onRounds }: RustWeekProps): JSX.Element => {
           {WORDS.flow.keptHere(held.week)}
         </Notice>
       )}
-      {frictionNotice !== null && (
+      {saidNotice !== null && (
         <Notice
-          key={frictionNotice}
-          tone={frictionNotice === "notKept" ? "danger" : undefined}
-          onDismiss={() => week.friction?.dismiss()}
+          key={saidNotice}
+          tone={saidNotice === "notKept" ? "danger" : undefined}
+          onDismiss={() => week.said?.dismiss()}
         >
-          {WORDS.flow.inTheWay[frictionNotice]}
+          {WORDS.flow.said[saidNotice]}
+        </Notice>
+      )}
+      {focusing !== null && focusing.notice !== null && (
+        <Notice
+          key={focusing.notice}
+          tone={focusing.notice === "notAsked" ? "danger" : undefined}
+          onDismiss={() => week.focus?.dispatch({ type: "noticeDismissed" })}
+        >
+          {WORDS.focus[focusing.notice]}
         </Notice>
       )}
       {pasting.notice !== null && (

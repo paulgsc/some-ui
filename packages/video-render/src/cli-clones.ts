@@ -6,7 +6,7 @@
 
 import { execFileSync } from "node:child_process"
 
-import type { ReadFile } from "./claims"
+import type { ReadFile } from "@some-ui/core-utils"
 import { SOURCE_REPO } from "./claims"
 import { fail, here } from "./node"
 

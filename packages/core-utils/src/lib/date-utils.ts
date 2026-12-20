@@ -178,7 +178,7 @@ export function pacificMinutes(at: Date): number {
  * (`2026-11-16T00:00:00-08:00`). Pacific is UTC-8 or UTC-7; the one whose
  * reading comes back unchanged is the offset that day has at that time.
  */
-function pacificInstant(day: string, hh: number, mm: number): string {
+export function pacificInstant(day: string, hh: number, mm: number): string {
   const clock = `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`
   for (const offset of ["-08:00", "-07:00"]) {
     const at = `${day}T${clock}:00${offset}`

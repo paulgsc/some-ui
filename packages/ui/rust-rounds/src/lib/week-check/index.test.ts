@@ -370,3 +370,94 @@ describe("oversizeWeek", () => {
     ).not.toBeNull()
   })
 })
+
+/** A ticket's real code (RR32, #4054): read, never compiled. */
+describe("readWeek, real code on a ticket", () => {
+  const AT = "0123456789abcdef0123456789abcdef01234567"
+  const excerpt = {
+    repo: "some-ui",
+    commit: AT,
+    path: "apps/www/src/lib/clock/signals-home.ts",
+    lines: [34, 36],
+    text: "  const answer = await read()\n  return answer.filter(isAlarm)\n}",
+  }
+  const withCode = (code: unknown): unknown => {
+    const week = structuredClone(TALLOWBROOK_WEEK_FILE)
+    Object.assign(week.tickets[0] ?? {}, { code })
+    return week
+  }
+  const problems = (value: unknown): Array<string> => {
+    const read = readWeek(value)
+    return read.ok ? [] : read.problems.map(describeWeekProblem)
+  }
+
+  it("reads a ticket on real code from each repo, held as written", () => {
+    const server = {
+      ...excerpt,
+      repo: "server",
+      path: "apps/servers/file_host/src/handlers/clock.rs",
+      lines: [10, 10],
+      text: "pub async fn signals() {",
+    }
+    const week = withCode([excerpt, server])
+    expect(readWeek(week)).toEqual({ ok: true, week })
+  })
+
+  it("refuses text that holds more or fewer lines than the reference names", () => {
+    expect(problems(withCode([{ ...excerpt, lines: [34, 37] }]))).toEqual([
+      expect.stringMatching(
+        /code\[0\]\.text.*signals-home\.ts:34-37 names 4 lines and its text holds 3/
+      ),
+    ])
+  })
+
+  it("refuses the same lines named twice", () => {
+    expect(problems(withCode([excerpt, excerpt]))).toEqual([
+      expect.stringMatching(/code\[1\].*named twice/),
+    ])
+  })
+
+  /** `excerpt` naming `lines`, its text holding as many lines, so only the rule under test can refuse it. */
+  const spanning = (first: number, last: number): typeof excerpt => ({
+    ...excerpt,
+    lines: [first, last],
+    text: Array.from(
+      { length: Math.max(1, last - first + 1) },
+      (_, i) => `line ${i}`
+    ).join("\n"),
+  })
+
+  it("holds exactly 40 lines and three pieces", () => {
+    const most = [spanning(1, 40), spanning(41, 41), spanning(42, 42)]
+    expect(problems(withCode(most))).toEqual([])
+  })
+
+  it.each<[string, unknown, RegExp]>([
+    ["an empty list", [], /1 to 3 pieces/],
+    [
+      "four pieces",
+      [spanning(1, 1), spanning(2, 2), spanning(3, 3), spanning(4, 4)],
+      /1 to 3 pieces/,
+    ],
+    ["a branch for a commit", [{ ...excerpt, commit: "main" }], /40 hex/],
+    [
+      "a repository not the owner's",
+      [{ ...excerpt, repo: "dotfiles" }],
+      /code\[0\]\.repo/,
+    ],
+    [
+      "no text",
+      [{ ...excerpt, lines: [34, 34], text: "" }],
+      /code\[0\]\.text: Too small/,
+    ],
+    [
+      "a path leaving the repository",
+      [{ ...excerpt, path: "../etc/x.ts" }],
+      /path inside the repository/,
+    ],
+    ["lines out of order", [spanning(36, 34)], /first line is after its last/],
+    ["more than 40 lines", [spanning(1, 41)], /at most 40 lines/],
+  ])("refuses %s", (_, code, why) => {
+    expect(problems(withCode(code))).toEqual([expect.stringMatching(why)])
+  })
+})
