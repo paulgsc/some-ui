@@ -197,7 +197,7 @@ describe("the snips' sample (#3476)", () => {
     }
   })
 
-  it("lets a fresh phone take both weeks and read the open one's work spans, Tallowbrook's open at FROZEN_AT", async () => {
+  it("lets a fresh phone take both weeks and read the open one's work spans, 2026-w45's open at FROZEN_AT", async () => {
     const weeks = keptWeeks(inMemoryStorage())
     expect(
       await exchangeRustRounds(keptRounds(inMemoryStorage()), weeks, home)

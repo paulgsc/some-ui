@@ -138,7 +138,7 @@ const Story = ({ week }: { week: Week }): JSX.Element => (
       <p className="text-muted-foreground text-xs font-semibold">
         {WORDS.heading(week)}
       </p>
-      <h2 className="text-3xl font-extrabold">{WORDS.briefTitle}</h2>
+      <h2 className="text-3xl font-extrabold">{WORDS.briefTitle(week)}</h2>
     </header>
     <p className="bg-card rounded-2xl p-3 italic">{week.story}</p>
     <section className="flex flex-col gap-1">

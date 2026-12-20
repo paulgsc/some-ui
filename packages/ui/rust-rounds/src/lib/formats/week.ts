@@ -12,7 +12,8 @@
  * - **Situation:** the owner's own code (each ticket's `code`, RR32) and
  *   the user story it serves (`story`). Weeks before 2026-w53 were set in an
  *   invented company (`company`), which the owner retired on 2026-12-20
- *   (C2543); it is still read so those weeks open, and never written again.
+ *   (C2543); it is still read so those weeks open, and written only for
+ *   weeks before 2026-w53 (C2541).
  * - **Product:** the owner's spoken guide, one take per ticket. It is never in
  *   this file: home keeps it (RR14).
  * - **Standards:** each ticket's speak-to points (`speakTo`), judged by SOLO
@@ -341,9 +342,9 @@ const weekFields = {
   /** The deadline: Sunday 23:59, the owner's time. A take not sent by then doesn't count. */
   due: WhenSchema,
   /**
-   * History only (C2543): the invented company a week before 2026-w53 was
-   * set in, kept so those weeks still read. Nothing reads it and nothing
-   * writes it.
+   * History (C2543): the invented company a week before 2026-w53 was set
+   * in. Kept so older weeks read; written only for weeks before 2026-w53
+   * (C2541), which phones from before C2543 need; never shown.
    */
   company: z.strictObject({ name: TextSchema, about: TextSchema }).optional(),
   role: TextSchema,

@@ -100,7 +100,7 @@ outside the checkout as `<run>`.
 `{"schema":"some-ui.rust-monday-values/2","essays":[…],"week":…}`. It holds
 one essay entry per week in the bundle's `essays`, and `week` set to `null`
 when the bundle's `next` is `null`. Every object is strict: a field the
-bundle or code fills (a transcript, a date, a chart) is refused
+bundle or code fills (an essay's company, a transcript, a date, a chart) is refused
 there.
 
 ### An essay

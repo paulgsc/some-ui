@@ -151,7 +151,9 @@ describe("a week on the phone (RR13)", () => {
 
     // The brief: the week's code, its story, what it has to meet, the
     // tickets; never the invented company an earlier week carries (C2543).
-    expect(screen.getByText(WORDS.briefTitle)).toBeInTheDocument()
+    expect(
+      screen.getByText(WORDS.briefTitle(QUILLMOSS_WEEK))
+    ).toBeInTheDocument()
     expect(QUILLMOSS_WEEK.company?.name).toBeDefined()
     expect(
       screen.queryByText(QUILLMOSS_WEEK.company?.name ?? "")
@@ -413,7 +415,9 @@ describe("a week on the phone (RR13)", () => {
     press(WORDS.paste.keep)
     expect(screen.getByText(WORDS.paste.kept)).toBeInTheDocument()
     // Back on the brief.
-    expect(screen.getByText(WORDS.briefTitle)).toBeInTheDocument()
+    expect(
+      screen.getByText(WORDS.briefTitle(QUILLMOSS_WEEK))
+    ).toBeInTheDocument()
   })
 })
 
