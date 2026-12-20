@@ -7,7 +7,8 @@ import type {
 } from "@leetype/lib/leetype/session-file-pick"
 import { SessionFilePickRuntime } from "@leetype/lib/leetype/session-file-pick"
 import { assertNever, cn } from "@some-ui/core-utils"
-import { Button, Notice, RefusalNotice } from "@some-ui/shared"
+import { waiting } from "@some-ui/intent-kit"
+import { Button, Notice, RefusalNotice, WaitingNotice } from "@some-ui/shared"
 import { FolderOpen } from "lucide-react"
 
 type SessionFilePickerProps = {
@@ -25,13 +26,17 @@ type SessionFilePickerProps = {
   className?: string
 }
 
+/** What the card says while a picked file is read. */
+const READING = "Reading the file…"
+
 function statusOf(pick: PickState): string | null {
   switch (pick.kind) {
     case "idle": {
       return null
     }
     case "reading": {
-      return "Reading the file…"
+      // Said by its own notice, with its way out.
+      return null
     }
     case "keeping": {
       return `Keeping ${pick.name}…`
@@ -150,6 +155,11 @@ export const SessionFilePicker: FC<SessionFilePickerProps> = ({
           ))}
         </ul>
       )}
+      <WaitingNotice
+        waiting={
+          pick.kind === "reading" ? waiting(READING, runtime.letGoPick) : null
+        }
+      />
       {pick.kind === "full" && (
         <RefusalNotice tone="danger" refusal={pick.refusal} />
       )}

@@ -63,6 +63,41 @@ describe("SessionFilePicker", () => {
     })
   })
 
+  it("says it is reading the file, with Not now that keeps nothing", async () => {
+    const keep = vi.fn<SessionFileStore["keep"]>(() => Promise.resolve("kept"))
+    render(
+      <SessionFilePicker
+        store={{
+          list: () => Promise.resolve([]),
+          keep,
+          read: () => Promise.resolve(VALID),
+        }}
+        onPlay={vi.fn()}
+      />
+    )
+    let finish: (text: string) => void = () => undefined
+    fireEvent.change(screen.getByLabelText("Add a session from storage"), {
+      target: {
+        files: [
+          {
+            name: "t1-01.json",
+            size: VALID.length,
+            text: (): Promise<string> =>
+              new Promise((resolve) => {
+                finish = resolve
+              }),
+          },
+        ],
+      },
+    })
+    expect(screen.getByRole("status")).toHaveTextContent("Reading the file…")
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }))
+    expect(screen.queryByText("Reading the file…")).toBeNull()
+    finish(VALID)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(keep).not.toHaveBeenCalled()
+  })
+
   it("refuses a file that isn't a session file, saying why", async () => {
     const keep = vi.fn<SessionFileStore["keep"]>()
     render(

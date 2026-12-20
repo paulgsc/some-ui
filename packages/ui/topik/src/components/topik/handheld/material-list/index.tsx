@@ -2,6 +2,7 @@ import type { JSX } from "react"
 import { useId, useMemo, useState } from "react"
 import { CONTENT_CACHES, cn } from "@some-ui/core-utils"
 import type { Visit } from "@some-ui/engagement"
+import { waiting } from "@some-ui/intent-kit"
 import { useShelf } from "@some-ui/react-hooks"
 import type { Refusal } from "@some-ui/shared"
 import {
@@ -11,6 +12,7 @@ import {
   Input,
   Notice,
   RefusalNotice,
+  WaitingNotice,
 } from "@some-ui/shared"
 import { FeedThumb, FeedTile } from "@topik/components/topik/handheld/feed-tile"
 import { PortionMark } from "@topik/components/topik/handheld/portion-menu"
@@ -265,7 +267,7 @@ const OpenFromStorage = ({
   hint?: string
   note?: StorageNote | null
 }): JSX.Element => {
-  const { state, open } = useSceneFile()
+  const { state, open, letGo } = useSceneFile()
   const name = useId()
   const about = useId()
   const where = useId()
@@ -295,13 +297,13 @@ const OpenFromStorage = ({
             </span>
           )}
         </CardLinkBody>
-        {state.kind === "reading" && (
-          <Notice>
-            <span className="flex items-center gap-2">
-              <Loader2 className="size-4 animate-spin" /> Opening...
-            </span>
-          </Notice>
-        )}
+        <WaitingNotice
+          waiting={state.kind === "reading" ? waiting(OPENING, letGo) : null}
+        >
+          <span className="flex items-center gap-2">
+            <Loader2 className="size-4 animate-spin" /> {OPENING}
+          </span>
+        </WaitingNotice>
         {told !== null && <NoteNotice note={told} />}
         <input
           type="file"
@@ -320,6 +322,9 @@ const OpenFromStorage = ({
     </CardLink>
   )
 }
+
+/** What a storage card says while the picked file is read (WT1). */
+const OPENING = "Opening…"
 
 const HANGUL = /[\uAC00-\uD7A3]/
 

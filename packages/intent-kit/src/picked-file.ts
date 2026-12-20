@@ -8,8 +8,9 @@
  *
  * The read waits on a document provider, which answers when it likes, so it
  * runs inside `callForeign` (F1). The runtime holds the one read in flight:
- * a newer pick, or `cancel` when the person leaves, lets it go, so a late
- * result never lands over what the screen shows now. The lesson CRM reads
+ * a newer pick, `letGo` when the person taps Not now (WT1, #3972 rows
+ * 16–17), or `cancel` when the person leaves, lets it go, so a late result
+ * never lands over what the screen shows now. The lesson CRM reads
  * its uploads with the same `file.text()`, awaited on a desktop page.
  */
 
@@ -89,6 +90,17 @@ export class PickedFileRuntime {
       )
       if (outcome.status === "succeeded") onText(outcome.value)
     })
+  }
+
+  /**
+   * Not now while reading: the read is let go and the screen goes back to
+   * where it was, as if nothing had been picked. Only a read is let go.
+   */
+  letGo = (): void => {
+    if (this.state.kind !== "reading") return
+    this.call?.abandon()
+    this.call = null
+    this.set({ kind: "idle" })
   }
 
   /** The person left: a read in flight changes nothing. */

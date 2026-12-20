@@ -486,11 +486,17 @@ also has a way out.
 >   back to Watch (`stopWatch` in `apps/www/src/lib/call-videos/runtime.ts`,
 >   `stop` in `apps/www/src/lib/cards-essay-video/runtime.ts` and
 >   `apps/www/src/lib/template-preview/runtime.ts`), a later Watch starting
->   once the stopped one's last write is done; and a pull down to check
+>   once the stopped one's last write is done; a pull down to check
 >   again (`apps/www/src/components/pull-to-check.tsx`, over `letGo` in
 >   `apps/www/src/lib/pull-refresh/runtime.ts`), whose "Not now" stops
 >   waiting on a check that may run to its 20 s deadline, its late answer
->   dropped.
+>   dropped; and a file opened from storage, on TOPIK's "Open … from
+>   storage" cards
+>   (`packages/ui/topik/src/components/topik/handheld/material-list/index.tsx`)
+>   and LeetType's "Add a session from storage"
+>   (`packages/ui/leetype/src/components/session-file-picker/index.tsx`),
+>   over `letGo` in `packages/intent-kit/src/picked-file.ts`, whose "Not
+>   now" lets the read go and keeps nothing.
 > - _Falsified by_ a hunk to a named surface that disables a control on a
 >   wait whose state no longer reaches its `<WaitingNotice>` (said in a plain
 >   `Notice`, or not at all), that passes a `briefWait` for a wait that can
@@ -603,6 +609,8 @@ also has a way out.
 > `video-fetch.tsx`, which disables nothing; the groups are unchanged.
 > Amended with row 25: a pull's check says its wait with a way out, from
 > `pull-to-check.tsx`, which disables nothing; the groups are unchanged.
+> Amended with rows 16–17: a file opened from storage says its wait with a
+> way out, on cards that disable nothing; the groups are unchanged.
 
 ## One translation per fact: every module receives it
 

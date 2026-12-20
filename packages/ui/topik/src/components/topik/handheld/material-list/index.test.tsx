@@ -3,7 +3,7 @@ import type { EngagementEvent } from "@some-ui/engagement"
 import { createVisit } from "@some-ui/engagement"
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import type { LessonItem } from "@topik/lib/topik/core/lesson-feed"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { MaterialList } from "."
 
@@ -105,5 +105,34 @@ describe("what MaterialList offers on the lesson's visit (ENG3)", () => {
     expect(offered()).toHaveLength(4)
     visit.end("moved-on")
     expect(sent.filter((event) => event.kind === "passed-over")).toHaveLength(4)
+  })
+})
+
+describe("opening a scene from storage (WT1, #3972 row 16)", () => {
+  it("says it is opening, with Not now, and a let-go read lands nowhere", async () => {
+    let finish: (text: string) => void = noop
+    const onSceneText = vi.fn()
+    render(<MaterialList {...list({ onSceneText })} />)
+    fireEvent.change(screen.getByLabelText("Open a scene from storage"), {
+      target: {
+        files: [
+          {
+            name: "scene.json",
+            size: 2,
+            text: (): Promise<string> =>
+              new Promise((resolve) => {
+                finish = resolve
+              }),
+          },
+        ],
+      },
+    })
+    expect(screen.getByRole("status")).toHaveTextContent("Opening…")
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }))
+    expect(screen.queryByText("Opening…")).toBeNull()
+    finish("{}")
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(onSceneText).not.toHaveBeenCalled()
+    expect(screen.queryByRole("status")).toBeNull()
   })
 })
