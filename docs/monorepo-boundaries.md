@@ -473,7 +473,14 @@ also has a way out.
 >   (`apps/www/src/components/episode-thumbnail.tsx`, through
 >   `useShareIntent` and `saveThumbnail` in
 >   `apps/www/src/lib/call-videos/index.ts`), whose "Not now" says in its own
->   words that the thumbnail may have gone once a sheet had opened.
+>   words that the thumbnail may have gone once a sheet had opened. Also: a
+>   video home holds coming to the phone, on a feed episode's page, a cards
+>   essay's and a template's preview
+>   (`apps/www/src/components/video-fetch.tsx`), whose "Not now" stops it
+>   back to Watch (`stopWatch` in `apps/www/src/lib/call-videos/runtime.ts`,
+>   `stop` in `apps/www/src/lib/cards-essay-video/runtime.ts` and
+>   `apps/www/src/lib/template-preview/runtime.ts`), a later Watch starting
+>   once the stopped one's last write is done.
 > - _Falsified by_ a hunk to a named surface that disables a control on a
 >   wait whose state no longer reaches its `<WaitingNotice>` (said in a plain
 >   `Notice`, or not at all), that passes a `briefWait` for a wait that can
@@ -579,7 +586,9 @@ also has a way out.
 > date moved to `Input:` (SC2, #4039), 104 files (205 sites) are
 > `Grandfathered:` and 2 (4) `Input:`; the check passes. Row 13 (Studio's video play) disables nothing: the play event
 > turns its label to Pause at once, a second tap pauses, and a play that
-> fails says so.
+> fails says so. Amended with #3972's row 14: a video coming to the phone
+> says how far it has got with a way out, from `video-fetch.tsx`, which
+> disables nothing; the groups are unchanged.
 
 ## One translation per fact: every module receives it
 

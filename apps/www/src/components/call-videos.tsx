@@ -147,6 +147,9 @@ const Watching = ({
               fetch={otherFetch?.kind === "ready" ? undefined : otherFetch}
               bytes={cutBytes(episode, other)}
               onWatch={() => void videos.watch(episode.key, other)}
+              onStop={() => {
+                videos.stopWatch(episode.key, other)
+              }}
             />
           </div>
         )}
@@ -160,6 +163,9 @@ const Watching = ({
       fetch={fetch}
       bytes={cutBytes(episode, cut)}
       onWatch={() => void videos.watch(episode.key, cut)}
+      onStop={() => {
+        videos.stopWatch(episode.key, cut)
+      }}
     />
   )
 }

@@ -86,6 +86,11 @@ export type FeedVideos = {
   /** Brings the phone `key`'s video, of `cut` where home keeps it in cuts. */
   watch: (key: string, cut?: Cut | null) => Promise<void>
   /**
+   * Stops bringing `key`'s video (WT1): back to Watch, which starts it
+   * again; the part the phone already wrote is overwritten then.
+   */
+  stopWatch: (key: string, cut?: Cut | null) => void
+  /**
    * Hands `key`'s video to the share sheet, one share at a time; its wait
    * has a way out (`letGoShare`, WT1, C2459).
    */
@@ -144,6 +149,9 @@ export function createFeedVideos(ports: VideosPorts): FeedVideos {
   /** Each episode's fetch while it runs, and the episodes `forget` is stopping. */
   const fetching = new Map<string, Promise<void>>()
   const stopping = new Set<string>()
+  /** Each file's Watch running now, by a number no other has (`stopWatch`). */
+  const watching = new Map<string, number>()
+  let watches = 0
 
   const failed = (key: string, why: FetchFailure): void => {
     dispatch({ type: "fetchMoved", key, fetch: { kind: "failed", why } })
@@ -187,7 +195,8 @@ export function createFeedVideos(ports: VideosPorts): FeedVideos {
   const fetchVideo = (
     episode: Episode,
     cut: Cut | null,
-    total: number
+    total: number,
+    mine: number
   ): Promise<void> => {
     const file = fileKey(episode, cut)
     return bringVideo(
@@ -195,7 +204,7 @@ export function createFeedVideos(ports: VideosPorts): FeedVideos {
         files: ports.files,
         part: (start, end) => ports.part(episode.key, start, end, cut),
         partBytes: ports.partBytes,
-        stopped: () => stopping.has(episode.key),
+        stopped: () => stopping.has(episode.key) || watching.get(file) !== mine,
         moved: (fetch) => {
           dispatch({ type: "fetchMoved", key: file, fetch })
         },
@@ -232,13 +241,28 @@ export function createFeedVideos(ports: VideosPorts): FeedVideos {
         key: file,
         fetch: { kind: "fetching", done: 0, total },
       })
-      const run = fetchVideo(episode, cut, total)
+      watches += 1
+      const mine = watches
+      watching.set(file, mine)
+      // A stopped Watch of this file may still be writing its last part:
+      // this one starts after it, so their writes never interleave.
+      const before = fetching.get(file) ?? Promise.resolve()
+      const run = before.then(() => fetchVideo(episode, cut, total, mine))
       fetching.set(file, run)
       try {
         await run
       } finally {
-        fetching.delete(file)
+        if (fetching.get(file) === run) fetching.delete(file)
+        if (watching.get(file) === mine) watching.delete(file)
       }
+    },
+
+    stopWatch(key, cut = null): void {
+      const episode = episodeOf(key)
+      const file = episode === undefined ? key : fileKey(episode, cut)
+      if (state.fetches[file]?.kind !== "fetching") return
+      watching.delete(file)
+      dispatch({ type: "fetchForgotten", key: file })
     },
 
     async share(key, cut = null): Promise<void> {

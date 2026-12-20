@@ -147,6 +147,30 @@ describe("a template's preview", () => {
     expect(kept.has("conference-call-1")).toBe(false)
   })
 
+  it("stops bringing the preview when the person says Not now, back to Watch, and lets the part written go (WT1)", async () => {
+    const { ports, kept } = fakes()
+    const preview = createTemplatePreview(ports)
+    await preview.open()
+    const first = ports.part.getMockImplementation()
+    let parts = 0
+    ports.part.mockImplementation((id, start, end) => {
+      parts += 1
+      // After the first part is written, the person stops it.
+      if (parts === 2) preview.stop()
+      return first ? first(id, start, end) : Promise.resolve({ kind: "away" })
+    })
+    await preview.watch()
+    expect(parts).toBe(2)
+    expect(preview.getSnapshot().fetch).toBeNull()
+    expect(kept.has("conference-call-1")).toBe(false)
+    // Watch starts it again, from the start.
+    ports.part.mockImplementation((id, start, end) =>
+      first ? first(id, start, end) : Promise.resolve({ kind: "away" })
+    )
+    await preview.watch()
+    expect(preview.getSnapshot().fetch?.fetch.kind).toBe("ready")
+  })
+
   it("stops a Watch pressed while a read that finds a newer preview is out", async () => {
     const { ports, kept, setHome } = fakes()
     const preview = createTemplatePreview(ports)

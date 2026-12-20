@@ -64,6 +64,7 @@ vi.mock("@/lib/call-videos", async (importOriginal) => {
     saveLink: () => Promise.resolve(),
     forget: () => Promise.resolve(true),
     letGoShare: (): void => undefined,
+    stopWatch: (): void => undefined,
     seen: () => undefined,
   })
   return {

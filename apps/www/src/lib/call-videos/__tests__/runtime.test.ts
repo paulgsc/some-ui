@@ -230,6 +230,33 @@ describe("createFeedVideos", () => {
     expect(calls.getSnapshot().fetches["2026-10-30"]).toBeUndefined()
   })
 
+  it("stops bringing a video on Not now, back to Watch, and a new Watch starts after the stopped one's write (WT1)", async () => {
+    const { ports, kept } = fakes()
+    let finishPut = (): void => undefined
+    ports.files.put.mockImplementationOnce((key, base64) => {
+      const got = Buffer.from(base64, "base64").length
+      return new Promise((resolve) => {
+        finishPut = (): void => {
+          kept.set(key, got)
+          resolve(true)
+        }
+      })
+    })
+    const calls = createFeedVideos(ports)
+    await calls.open()
+    const watching = calls.watch("2026-10-30")
+    await vi.waitFor(() => expect(ports.files.put).toHaveBeenCalled())
+    calls.stopWatch("2026-10-30")
+    expect(calls.getSnapshot().fetches["2026-10-30"]).toBeUndefined()
+    const again = calls.watch("2026-10-30")
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    // The stopped Watch's write is still out: the new one hasn't asked yet.
+    expect(ports.part).toHaveBeenCalledTimes(1)
+    finishPut()
+    await Promise.all([watching, again])
+    expect(calls.getSnapshot().fetches["2026-10-30"]?.kind).toBe("ready")
+  })
+
   it("stops a fetch it lets go of, and removes the copy after the write it was in", async () => {
     const { ports, kept } = fakes()
     let finishPut = (): void => undefined
