@@ -28,7 +28,7 @@ export const CADENCES = ["in6h", "tomorrow", "monday"] as const
 
 export type Cadence = (typeof CADENCES)[number]
 
-/** How long after it was said a focus folded in "in 6 hours" is due. */
+/** How long after Fold it in a focus folded in "in 6 hours" is due. */
 const FOLD_AFTER_MS = 6 * 60 * 60 * 1000
 
 /** The hour on the owner's clock a focus folded in "tomorrow" is due. */
