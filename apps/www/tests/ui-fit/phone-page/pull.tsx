@@ -29,7 +29,7 @@ const Page = (): JSX.Element => (
 const at = (phase: Phase): (() => JSX.Element) => {
   const PullFixture = (): JSX.Element => (
     <>
-      <PullIndicator phase={phase} when={WIDEST_TIME} />
+      <PullIndicator phase={phase} when={WIDEST_TIME} letGo={() => undefined} />
       <Page />
     </>
   )

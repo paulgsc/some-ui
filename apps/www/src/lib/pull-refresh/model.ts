@@ -13,7 +13,8 @@
  * nothing and its answer paints nothing. A check that has not answered by
  * `CHECK_MS` (a read paused mid-retry by a lost connection never does)
  * failed, and the next pull may start another while its reads still run;
- * the late answer is dropped. `./runtime` runs the
+ * the late answer is dropped. "Not now" (`letGo`, WT1) ends one at once, the
+ * same way. `./runtime` runs the
  * effects over the page's touches and its reads; React only shows the state
  * (`components/pull-to-check`).
  *
@@ -110,6 +111,12 @@ export type PullEvent =
   | { readonly type: "faded"; readonly pull: number }
   /** The page moved to another route, or the gesture was taken away. */
   | { readonly type: "left" }
+  /**
+   * The person stopped waiting on the check shown ("Not now", WT1): back to
+   * nothing, its late answer dropped, and a new pull may start while its
+   * reads still run, as after its deadline.
+   */
+  | { readonly type: "letGo" }
 
 /**
  * How a check ended: everything read again, nothing read for want of a
@@ -253,6 +260,11 @@ export function step(state: PullState, event: PullEvent): Step {
         return phase.shown ? to(state, { ...phase, shown: false }) : stay(state)
       }
       return phase.kind === "idle" ? stay(state) : to(state, IDLE)
+    }
+    case "letGo": {
+      return phase.kind === "checking" && phase.shown
+        ? to(state, IDLE)
+        : stay(state)
     }
     default: {
       return assertNever(event)

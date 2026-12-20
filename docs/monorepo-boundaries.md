@@ -473,7 +473,11 @@ also has a way out.
 >   (`apps/www/src/components/episode-thumbnail.tsx`, through
 >   `useShareIntent` and `saveThumbnail` in
 >   `apps/www/src/lib/call-videos/index.ts`), whose "Not now" says in its own
->   words that the thumbnail may have gone once a sheet had opened.
+>   words that the thumbnail may have gone once a sheet had opened. Also:
+>   a pull down to check again (`apps/www/src/components/pull-to-check.tsx`,
+>   over `letGo` in `apps/www/src/lib/pull-refresh/runtime.ts`), whose "Not
+>   now" stops waiting on a check that may run to its 20 s deadline, its
+>   late answer dropped.
 > - _Falsified by_ a hunk to a named surface that disables a control on a
 >   wait whose state no longer reaches its `<WaitingNotice>` (said in a plain
 >   `Notice`, or not at all), that passes a `briefWait` for a wait that can
@@ -579,7 +583,9 @@ also has a way out.
 > date moved to `Input:` (SC2, #4039), 104 files (205 sites) are
 > `Grandfathered:` and 2 (4) `Input:`; the check passes. Row 13 (Studio's video play) disables nothing: the play event
 > turns its label to Pause at once, a second tap pauses, and a play that
-> fails says so.
+> fails says so. Amended with #3972's row 25: a pull's check says its wait
+> with a way out, from `pull-to-check.tsx`, which disables nothing; the
+> groups are unchanged.
 
 ## One translation per fact: every module receives it
 

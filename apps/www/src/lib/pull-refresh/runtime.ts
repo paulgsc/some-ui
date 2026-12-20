@@ -52,6 +52,8 @@ export type PullRuntime = {
    * detach: a ref's cleanup, or the route turning bounded (D2).
    */
   readonly attach: (scroller: HTMLElement) => () => void
+  /** Stops waiting on the check shown ("Not now", WT1). */
+  readonly letGo: () => void
 }
 
 /**
@@ -177,5 +179,8 @@ export function createPullRuntime(ports: PullPorts): PullRuntime {
       return () => listeners.delete(listener)
     },
     attach,
+    letGo: (): void => {
+      dispatch({ type: "letGo" })
+    },
   }
 }
