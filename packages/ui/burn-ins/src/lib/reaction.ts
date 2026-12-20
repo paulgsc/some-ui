@@ -340,7 +340,7 @@ export function drawReaction(
       ok: false,
       problems: [`it is drawn in talk scenes, not ${g.layout}`],
     }
-  if (design === "exit-queue-v1" || design === "auditorium-v1")
+  if (DESIGN_STAGE[design] === "sidebar")
     return {
       ok: false,
       problems: [`${design} is drawn on the Ember stage`],
@@ -355,10 +355,10 @@ export function drawReaction(
   }
   const labelText =
     design === "stream-v1"
-      ? "SIMULATED STREAM · it follows the delivery measured in the recording"
+      ? "SIMULATED STREAM · from a model of the voice, not of people"
       : design === "curve-v1"
-        ? "RETENTION OF SIMULATED LISTENERS · from the delivery measured in the recording"
-        : "SIMULATED LISTENERS · seats follow the delivery measured in the recording"
+        ? "RETENTION OF SIMULATED LISTENERS · from a model of the voice"
+        : "SIMULATED LISTENERS · seats follow a model of the voice"
   const label = fitLine(
     labelText,
     { ...barlow(800, 20, LABEL_INK, 1.2), uppercase: true },

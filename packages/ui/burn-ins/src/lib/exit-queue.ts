@@ -44,7 +44,6 @@ import { barlow, setText, type TextBlock } from "./text"
 
 const PER_ROW = 6
 const FIGURE = { width: 30, height: 42, gapX: 14, gapY: 14 } as const
-/** How long a figure takes to file out, and a bubble to rise to the top. */
 /** How long a figure takes to file out. */
 const LEAVE_MS = 900
 const GONE = "#2a3550"
