@@ -42,7 +42,7 @@ import { useAph } from "@aph/lib/use-aph"
 import { cn, dayOf, formatDay, formatWeekday } from "@some-ui/core-utils"
 import type { Visit } from "@some-ui/engagement"
 import { useShelf } from "@some-ui/react-hooks"
-import { Button, Notice } from "@some-ui/shared"
+import { Button, CardLink, Notice } from "@some-ui/shared"
 import { Send } from "lucide-react"
 
 export type AphHistoryProps = {
@@ -164,55 +164,61 @@ export const AphHistory = ({
               {row.entries.filter(shows).map((e) => {
                 const status = reconcile(settings, e).status
                 return (
-                  <button
+                  // An entry opens its sheet, so it is a CardLink (#3234);
+                  // its status keeps its tint and edge over the card look.
+                  <CardLink
+                    asChild
                     key={e.id}
-                    type="button"
-                    onClick={() => setOpen(e.id)}
-                    aria-label={`${whenOf(settings, e)}: ${STATUS[status].label}`}
                     className={cn(
-                      "flex min-h-11 items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left text-sm",
+                      "min-h-11 gap-2 px-2.5 py-1.5 text-sm",
                       STATUS[status].surface
                     )}
                   >
-                    <CheckpointMark
-                      settings={settings}
-                      checkpoint={e.checkpoint}
-                    />
-                    <span
-                      className={cn(
-                        "w-11 shrink-0 text-xs",
-                        e.checkpoint === null && e.time === null
-                          ? "text-warning font-semibold"
-                          : "text-muted-foreground"
-                      )}
+                    <button
+                      type="button"
+                      onClick={() => setOpen(e.id)}
+                      aria-label={`${whenOf(settings, e)}: ${STATUS[status].label}`}
                     >
-                      {whenOf(settings, e)}
-                    </span>
-                    <span className="flex min-w-0 flex-1 flex-col">
-                      {isDraft(e) && (
-                        <span className="text-muted-foreground text-[11px] font-semibold uppercase tracking-wide">
-                          Draft
-                        </span>
-                      )}
-                      <Figures entry={e} className="text-sm font-semibold" />
-                      {(e.labels.length > 0 || e.note !== null) && (
-                        <span className="text-muted-foreground truncate text-xs">
-                          {[...e.labels, e.note].filter(Boolean).join(" · ")}
-                        </span>
-                      )}
-                    </span>
-                    <span className="flex shrink-0 flex-col items-end gap-0.5">
-                      <StatusIcon status={status} />
-                      {goalDelta(e) !== null && (
-                        <span
-                          title="Against the goal"
-                          className="text-muted-foreground font-mono text-[11px] tabular-nums"
-                        >
-                          {formatDelta(goalDelta(e) ?? 0)}
-                        </span>
-                      )}
-                    </span>
-                  </button>
+                      <CheckpointMark
+                        settings={settings}
+                        checkpoint={e.checkpoint}
+                      />
+                      <span
+                        className={cn(
+                          "w-11 shrink-0 text-xs",
+                          e.checkpoint === null && e.time === null
+                            ? "text-warning font-semibold"
+                            : "text-muted-foreground"
+                        )}
+                      >
+                        {whenOf(settings, e)}
+                      </span>
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        {isDraft(e) && (
+                          <span className="text-muted-foreground text-[11px] font-semibold uppercase tracking-wide">
+                            Draft
+                          </span>
+                        )}
+                        <Figures entry={e} className="text-sm font-semibold" />
+                        {(e.labels.length > 0 || e.note !== null) && (
+                          <span className="text-muted-foreground truncate text-xs">
+                            {[...e.labels, e.note].filter(Boolean).join(" · ")}
+                          </span>
+                        )}
+                      </span>
+                      <span className="flex shrink-0 flex-col items-end gap-0.5">
+                        <StatusIcon status={status} />
+                        {goalDelta(e) !== null && (
+                          <span
+                            title="Against the goal"
+                            className="text-muted-foreground font-mono text-[11px] tabular-nums"
+                          >
+                            {formatDelta(goalDelta(e) ?? 0)}
+                          </span>
+                        )}
+                      </span>
+                    </button>
+                  </CardLink>
                 )
               })}
             </div>
