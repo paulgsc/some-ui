@@ -464,7 +464,12 @@ also has a way out.
 >   Settings' Jobs notices
 >   (`apps/www/src/components/settings/device-jobs-notice.tsx`), whose
 >   "Asking Android…" has "Not now", which turns the switch back off and
->   lets the ask go (`wantNotice` in `apps/www/src/lib/jobs/runtime.ts`).
+>   lets the ask go (`wantNotice` in `apps/www/src/lib/jobs/runtime.ts`);
+>   and Share to YouTube on a feed episode's page
+>   (`apps/www/src/components/call-videos-share.tsx`, over
+>   `apps/www/src/lib/call-videos/runtime.ts`), one share at a time, whose
+>   "Not now" lets it go and, once its sheet had opened, says the video may
+>   have gone (C2459).
 > - _Falsified by_ a hunk to a named surface that disables a control on a
 >   wait whose state no longer reaches its `<WaitingNotice>` (said in a plain
 >   `Notice`, or not at all), that passes a `briefWait` for a wait that can
@@ -562,7 +567,9 @@ also has a way out.
 > `Unsaid:`, and the check passes. Amended with #3972's row 5: the Jobs
 > notices say their ask in a file of their own, so Settings' readout keeps
 > its Send now counted, and 105 files (207 sites) are `Grandfathered:`; the
-> check passes.
+> check passes. Amended with #3972's row 10: Share to YouTube says its wait
+> in a file of its own, so the episode page's link Save stays counted; the
+> groups are unchanged.
 
 ## One translation per fact: every module receives it
 
