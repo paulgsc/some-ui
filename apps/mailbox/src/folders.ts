@@ -7,6 +7,7 @@
  *   beyond its own (full text: README.md, "Gray-area invariants").
  */
 
+import { RUST_ASK_NAME, rustAskRefusal } from "./ask-shapes"
 import { JOB_BRIEF_NAME, jobBriefRefusal } from "./brief-shapes"
 import {
   DEPLOY_NAME,
@@ -292,6 +293,17 @@ const FOLDERS: {
     name: /^drama-\d{8}T\d{9}Z\.prompt\.json$/,
     schema: "some-ui.drama-prompt/1",
     refuses: promptRefusal,
+    // MB2: the rest of the family of asks for a routine (C2561), each named
+    // for its stamp, so the routine it is for finds it in the listing it
+    // reads anyway: a Rust Rounds ask (RR36, RR34).
+    also: [
+      {
+        folder: "prompt",
+        name: RUST_ASK_NAME,
+        schema: "some-ui.rust-ask/1",
+        refuses: rustAskRefusal,
+      },
+    ],
   },
   feedback: {
     // A note on an episode, as home keeps it (SFEED6).
