@@ -358,7 +358,44 @@ describe("shareUris (files already in the cache)", () => {
   })
 })
 
+/**
+ * SHR1: no two share sheets overlap in the app, and nothing deletes a file a
+ * sheet holds or is about to open.
+ *
+ * - Claim: every share waits its folder's turn and then the app's one sheet
+ *   turn, which a sheet holds, let go of or not, until its native work ends
+ *   or passes its deadline; a file a `shareUris` sheet will open is held from
+ *   the moment its share is asked for until that sheet ends (`fileFree`).
+ * - Family: a share let go of while queued, while writing, while waiting the
+ *   app's turn, or with its sheet open, against a new share in the same
+ *   folder or another, and against a removal of its file.
+ * - Proof: the tests below, one per member of the Family, and the deadline
+ *   test under fake timers.
+ * - Tolerance: a let-go sheet whose native call never returns holds the
+ *   app's turn, and its file, for up to its 10 minute deadline
+ *   (`SHARE_DEADLINE_MS`).
+ */
 describe("one share sheet for the whole app (SHR1)", () => {
+  it("a sheet whose native call never returns frees the app's turn at its deadline", async () => {
+    vi.useFakeTimers()
+    try {
+      share.mockImplementationOnce(() => new Promise<void>(() => undefined))
+      const stuck = shareUris("never-a", "t", ["file:///never-a.mp4"])
+      await vi.advanceTimersByTimeAsync(0)
+      expect(share).toHaveBeenCalledOnce()
+      const next = shareUris("never-b", "t", ["file:///never-b.mp4"])
+      await vi.advanceTimersByTimeAsync(9 * 60_000)
+      expect(share).toHaveBeenCalledOnce()
+      await vi.advanceTimersByTimeAsync(60_000 + 1)
+      await expect(stuck).resolves.toMatchObject({ status: "failed" })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(share).toHaveBeenCalledTimes(2)
+      await expect(next).resolves.toMatchObject({ value: "shared" })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it("a share in another folder waits for a let-go sheet still open, and is told it waits", async () => {
     let close: () => void = () => undefined
     share.mockImplementationOnce(
@@ -526,6 +563,43 @@ describe("one share sheet for the whole app (SHR1)", () => {
     close()
     await Promise.all([open, writing])
     expect(behind).toBe(1)
+  })
+
+  it("fileFree also waits on a share of the file asked for while it waits", async () => {
+    let closeFirst: () => void = () => undefined
+    let closeSecond: () => void = () => undefined
+    share
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            closeFirst = resolve
+          })
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            closeSecond = resolve
+          })
+      )
+    const first = shareUris("again-videos", "t", [
+      "file:///c/again-videos/a.mp4",
+    ])
+    await vi.waitFor(() => expect(share).toHaveBeenCalledOnce())
+    let free = false
+    const freed = fileFree("again-videos/a.mp4").then(() => {
+      free = true
+    })
+    const second = shareUris("again-videos", "t", [
+      "file:///c/again-videos/a.mp4",
+    ])
+    closeFirst()
+    await expect(first).resolves.toMatchObject({ value: "shared" })
+    await vi.waitFor(() => expect(share).toHaveBeenCalledTimes(2))
+    expect(free).toBe(false)
+    closeSecond()
+    await expect(second).resolves.toMatchObject({ value: "shared" })
+    await freed
+    expect(free).toBe(true)
   })
 
   it("a share still writing its files, with no sheet yet, never says a sheet is open before it", async () => {

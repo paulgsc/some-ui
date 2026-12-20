@@ -8,6 +8,7 @@
 import { act, render, renderHook, screen } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
 
+import { MACHINERY, strings } from "@/lib/home-link/__tests__/machinery"
 import type { ShareWait } from "@/lib/share-files"
 import { SHARE_WAIT_WORDS, useShareIntent } from "@/lib/share-intent"
 
@@ -33,6 +34,14 @@ const saysMayHaveGone = (said: React.ReactNode): boolean => {
   unmount()
   return found
 }
+
+describe("SHARE_WAIT_WORDS", () => {
+  it("says the wait in the person's terms", () => {
+    for (const words of strings(SHARE_WAIT_WORDS)) {
+      expect(words).not.toMatch(MACHINERY)
+    }
+  })
+})
 
 describe("useShareIntent", () => {
   it("let go before the sheet opened: back to idle, aborted, and nothing said", () => {

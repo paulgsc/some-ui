@@ -64,8 +64,11 @@ const ShareStudio = ({
         onPress={() => share.start(project)}
         size="sm"
         idleLabel={WORDS.done.share}
-        workingLabel={share.waitingSaid(WORDS.done.sharing)}
-        wait={{ letGo: share.letGo }}
+        workingLabel={WORDS.done.sharing}
+        wait={{
+          letGo: share.letGo,
+          said: share.waitingSaid(WORDS.done.sharing),
+        }}
       />
       {share.said}
       {sheet}
