@@ -738,9 +738,16 @@ describe("any part counts (RR33)", () => {
     })
     fireEvent.click(takeButton(inTheWay))
     await settle(2_000)
+    // While it records, nothing on the step moves the line from under it.
+    expect(
+      screen.queryByRole("button", { name: FLOW.read.skip })
+    ).not.toBeInTheDocument()
     fireEvent.click(takeButton(inTheWay))
     await settle()
     expect(screen.getByText(FLOW.inTheWay.kept)).toBeInTheDocument()
+    expect(
+      screen.getByRole("button", { name: FLOW.read.skip })
+    ).toBeInTheDocument()
     // Still at the read, and the take gone home under its own purpose.
     expect(
       screen.getByRole("region", { name: `${second.id} · ${FLOW.steps.read}` })

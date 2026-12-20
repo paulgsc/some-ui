@@ -44,6 +44,7 @@ import { openingOf, pointItem } from "@rust-rounds/lib/week-play/points"
 import type { OpeningRuntime } from "@rust-rounds/lib/week-play/runtime"
 import type { WeekKind, WeekState } from "@rust-rounds/lib/week-play/spec"
 import type { FrictionStep } from "@rust-rounds/lib/week-play/take-of"
+import { takeOf } from "@rust-rounds/lib/week-play/take-of"
 import { WEEK_WORDS } from "@rust-rounds/lib/week-play/words"
 import type { HeldWeek } from "@rust-rounds/lib/weeks"
 import { cn } from "@some-ui/core-utils"
@@ -664,6 +665,13 @@ export const FlowPages = (props: FlowPagesProps): JSX.Element | null => {
   // Any take under way, a point's or what's in the way, has the page to
   // itself: the header and the pager recede.
   const recording = state.busy
+  // A take of what's in the way under way: the step's own content and its
+  // ways onward recede too, so nothing moves the line from under its Stop,
+  // which stays in the step's foot.
+  const inTheWay =
+    recording &&
+    props.snapshot.answers !== null &&
+    takeOf(props.snapshot.answers)?.kind === "friction"
   const go = (index: number): void => flow.dispatch({ type: "go", index })
   const { attach } = usePager({
     canPrev: at > 0,
@@ -756,7 +764,8 @@ export const FlowPages = (props: FlowPagesProps): JSX.Element | null => {
         data-swipe="flow"
         data-flow-step={step.step}
         aria-label={`${ticket.id} · ${FLOW.steps[step.step]}`}
-        className="flex min-w-0 flex-col gap-3"
+        hidden={inTheWay}
+        className={cn(inTheWay ? "hidden" : "flex", "min-w-0 flex-col gap-3")}
       >
         {step.step === "read" && (
           <ReadPage held={held} ticket={ticket} flow={flow} />
