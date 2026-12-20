@@ -32,6 +32,7 @@ const microphoneOwner = {
   testing: "@some-ui/voice-capture/testing",
   machinery: [
     "takeRunner",
+    "takeRecording",
     "stepTake",
     "openTake",
     "finishTake",
@@ -113,5 +114,32 @@ const oneOwnerConfig: Preset = [
     },
   },
 ]
+
+/**
+ * Lets the files named run the take pattern's take half, `takeRecording`
+ * (MIC7b, #2446): a runtime whose own machine embeds `stepTakePattern` runs
+ * the pattern's take effects, as `takePattern` does inside the kit. Anywhere
+ * else it is machinery like `takeRunner`, a take beside the pattern's, so a
+ * workspace opts in by naming its runtime, where review sees it (Game
+ * Week's `oxlint.config.ts`).
+ */
+export function patternEmbedder(files: ReadonlyArray<string>): Preset {
+  const machinery = microphoneOwner.machinery.filter(
+    (name) => name !== "takeRecording"
+  )
+  return [
+    {
+      files: [...files],
+      // Source only: a test under a broad glob keeps the test blocks' rule.
+      excludeFiles: TEST_CODE,
+      rules: {
+        "one-owner/no-local-microphone": [
+          "error",
+          { ...microphoneOwner, machinery, testingAllowed: false },
+        ],
+      },
+    },
+  ]
+}
 
 export default oneOwnerConfig
