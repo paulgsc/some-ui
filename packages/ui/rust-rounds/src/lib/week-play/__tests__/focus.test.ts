@@ -3,8 +3,8 @@
  * routine only for one sooner than Monday, and says what keeping the ask
  * came to.
  */
-import type { RoundsAsk } from "@rust-rounds/lib/focus"
 import { focusRuntime, stepFocus } from "@rust-rounds/lib/week-play/focus"
+import type { RustAskBody } from "@some-ui/core-utils"
 import { describe, expect, it } from "vitest"
 
 const AT = Date.parse("2026-11-19T18:00:00.000Z")
@@ -29,7 +29,7 @@ describe("the focus screen", () => {
   })
 
   it("asks the routine for a sooner cadence, and says when this phone couldn't keep the ask", () => {
-    const asked: Array<RoundsAsk> = []
+    const asked: Array<RustAskBody> = []
     let now = AT
     const focus = focusRuntime(
       "2026-w47",

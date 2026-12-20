@@ -24,7 +24,7 @@
  * microphone's own list, which the app's voice lane sends home (RR6,
  * #2237); sending the log home is RR7 (#2238).
  */
-import { assertNever } from "@some-ui/core-utils"
+import { assertNever, runCopy } from "@some-ui/core-utils"
 import type { EngagementEvent } from "@some-ui/engagement"
 import { createPlaces, SCREEN_HANDOFF } from "@some-ui/engagement"
 import type {
@@ -185,11 +185,7 @@ export function createRustRounds(ports: RustRoundsPorts): RustRoundsRuntime {
         return
       }
       case "copy": {
-        const { seq, text } = effect
-        ports.copy(text).then(
-          () => send({ type: "copied", seq }),
-          () => send({ type: "copyFailed", seq, text })
-        )
+        runCopy(ports.copy, effect.seq, effect.text, send)
         return
       }
       default: {

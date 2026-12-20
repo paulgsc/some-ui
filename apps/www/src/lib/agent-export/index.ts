@@ -10,6 +10,9 @@
  * (`handOff`). Written reflections reach the routine from home through the
  * Jobs mailbox (LA16).
  *
+ * The `agent` case of the hand-off family (`HandOff`, `@some-ui/core-utils`,
+ * RR35), whose return is "it arrived" (`handOff`), not which model read it.
+ *
  * Phone-only: rendered only in the device build, so no other profile ships it
  * (`build.paths.ts`).
  */
@@ -18,6 +21,7 @@ import {
   jsonOf,
   localStorageOrNull,
   openKept,
+  handOffTitle,
 } from "@some-ui/core-utils"
 import type { SessionSummary } from "@some-ui/leetype"
 import type { Soundbite, SoundbiteStore } from "@some-ui/soundbites"
@@ -458,7 +462,7 @@ export async function shareAgentExport(
   const outcome = await foreignValue({
     outcome: shareFiles(
       "agent-export",
-      "Study context for an agent",
+      handOffTitle({ purpose: "agent" }),
       [
         { name: "context.json", data: context },
         ...bites.flatMap((bite) => {

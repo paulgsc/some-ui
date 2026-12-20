@@ -12,6 +12,7 @@
 import { readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { BLOOM_STEPS } from "@rust-rounds/lib/formats"
+import type { CodeExcerpt } from "@rust-rounds/lib/formats/week"
 import { entryLine, runHeading, WORDS } from "@rust-rounds/lib/play/words"
 import { QUILLMOSS_WEEK } from "@rust-rounds/lib/sample-week"
 import { WEEK_WORDS } from "@rust-rounds/lib/week-play/words"
@@ -43,7 +44,20 @@ function everyWord(value: unknown): Array<string> {
                 // A send home names, and this phone's own (RR30).
                 ["2026-11-14T19:59:07.012Z", "2026-11-15T10:00:00.000Z"],
               ]
-            : [[1], [12], ["1.97.0"], [QUILLMOSS_WEEK], [true], [false]]
+            : [
+                [0],
+                [1],
+                [2],
+                [12],
+                ["1.97.0"],
+                [QUILLMOSS_WEEK],
+                [true],
+                [false],
+                // What a hand-off came back with (RR35), each case.
+                ["claude"],
+                ["other"],
+                ["none"],
+              ]
     // A sample meant for another word may throw; a word no sample can say
     // fails, so none goes unchecked.
     const said = args.flatMap((sample) => {
@@ -119,6 +133,25 @@ describe("the words on screen", () => {
 
   it("name every Bloom step only inside a refine prompt's aim", () => {
     expect(Object.keys(WORDS.aim).sort()).toEqual([...BLOOM_STEPS].sort())
+  })
+
+  // The brief's title says what the week is (C2543).
+  it("titles a week on real code by its code, and one before by its story", () => {
+    const [first, ...rest] = QUILLMOSS_WEEK.tickets
+    if (first === undefined) throw new Error("the sample has a ticket")
+    expect(WEEK_WORDS.briefTitle(QUILLMOSS_WEEK)).toBe("This week's story")
+    const excerpt: CodeExcerpt = {
+      repo: "server",
+      commit: "1".repeat(40),
+      path: "src/clock.rs",
+      lines: [1, 1],
+      text: "fn x() {}",
+    }
+    expect(
+      WEEK_WORDS.briefTitle({
+        tickets: [{ ...first, code: [excerpt] }, ...rest],
+      })
+    ).toBe("This week's code")
   })
 
   // Where a ticket's real code is (RR32).
