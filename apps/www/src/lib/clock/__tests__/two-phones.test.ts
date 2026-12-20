@@ -303,7 +303,7 @@ describe("TP1: a record one phone sends home reaches the other's screens", () =>
     expect(a.sees()).toEqual(shown)
   })
 
-  it("resolves two sayings of one minute and order alike on a reset phone, whatever order home holds them in", async () => {
+  it("resolves two sayings of one minute and order on a reset phone the same whatever order home holds them in, keeping both", async () => {
     const minute = at(TODAY, 9)
     const saying = (
       id: string,

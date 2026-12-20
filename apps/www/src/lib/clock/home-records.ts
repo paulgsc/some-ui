@@ -40,12 +40,12 @@
  *   phone that reads from the start again (a reset one), not on this one;
  *   one about a day more than `AHEAD` days off reaches it as the day nears.
  *   Two sayings of one minute and order, one made on each phone before
- *   either read the other: a correction of one resolves to the saying of
- *   its own origin, or, where origin can't tell (one phone correcting the
- *   other's, or a reset phone holding both from home), to the lowest record
- *   id, the same on every phone; and the editor's preview of either treats
- *   both as one line (`fold`'s `placeOf`), until a correction names its
- *   saying by record (#4062).
+ *   either read the other: a correction resolves to the saying of its own
+ *   origin, so one phone correcting the other's lands on its own; a reset
+ *   phone, holding both from home, takes the lowest record id, which can
+ *   differ from what the two phones show; and the editor's preview of
+ *   either treats both as one line (`fold`'s `placeOf`), until a correction
+ *   names its saying by record (#4062).
  *   Past `HOME_COPY_MAX_BYTES`, the records about the oldest days go from
  *   this copy; home and the phone that made them still hold them. A reset
  *   phone's own sensed stretches stay on home, as another phone's would.
