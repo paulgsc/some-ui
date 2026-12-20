@@ -301,7 +301,9 @@ role, and it is the owner's call, so it is not built.
   `brief` also takes `rust-week-YYYY-wNN.json` (MB2, RR12 paulgsc/some-ui#2687), a week of Rust
   Rounds named for the ISO week it opens, which is its `id`, and `rust-week-YYYY-wNN-rN.json`
   (MB2, RR34 paulgsc/some-ui#4056, C2564) for the week revised to fold a focus in, `N` from 2
-  with no leading zero, the same week's `id`. `brief` also takes
+  with no leading zero, the same week's `id`; home reads a revision once paulgsc/server's half
+  of RR34 does (until then its pass counts one as a file that isn't a week), so the routine
+  puts none before. `brief` also takes
   `rust-answer-YYYYMMDDTHHMMSSmmmZ.json` (MB2, C2564), the routine's answer to a Rust Rounds
   ask, named for the digits of the ask's stamp. `brief` also takes
   `rust-essay-YYYY-wNN.json` (MB2, RR16 paulgsc/some-ui#2691), the script of the essay that
@@ -914,8 +916,8 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   `try` ask is about (`rust-…paste.json`, `rustPasteRefusal` in `ask-companions.ts`), which home
   puts with the ask; and `brief` takes the routine's answer to an ask (`rust-answer-…`,
   `rustAnswerRefusal`) and a week revised to fold a focus in (`rust-week-…-rN`,
-  `rustWeekRefusal`), both put by the routine and read by home (RR34, C2564; the owner's word
-  is recorded on the call). Every request passes `authenticate` and then one of `serve`'s
+  `rustWeekRefusal`), both put by the routine and read by home (RR34, C2564, put to the owner
+  with these three members together; the call gains the day they agreed). Every request passes `authenticate` and then one of `serve`'s
   `may(grant.get | put | ask | move)` checks before anything reaches the store, and
   `GET /v1/bell` passes `authenticate` and `listen`'s `grant.listen` check before anything
   reaches the bell.
@@ -966,7 +968,7 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   `schema`, `prompt`, `ref` and `text`, a name that does not carry `prompt`, a `ref` that is not a
   paste's line, or a `text` empty or past 20 000 characters), loosens the `rust-answer-…` name or
   `rustAnswerRefusal` (a key beyond `schema`, `prompt`, `at`, `outcome` and `note`, a `prompt`
-  the name does not carry, an `outcome` beyond `folded`, `listed` and `refused`, or a `note`
+  the name does not carry, an `at` that is not an instant, an `outcome` beyond `folded`, `listed` and `refused`, or a `note`
   looser than `isLine` or past 200 characters), loosens the `rust-week` name's `-rN` (an `N`
   below 2 or with a leading zero) or lets a revision carry another week's `id`,
   loosens the `job-brief` name or `jobBriefRefusal` (`brief-shapes.ts`: a key beyond

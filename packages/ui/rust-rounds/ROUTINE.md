@@ -416,23 +416,28 @@ there:
    then check its bytes' SHA-256 against the listing's `sha256`, its
    `schema`, that its `prompt` is the stamp its name carries, and that
    `ask` is `try` or `focus`. An ask that
-   fails a check is **refused**: take it no further.
+   fails a check is **refused**: take it no further than its answer
+   (step 4), which it gets only when its name carries a stamp.
 
 3. Of the rest, an ask is **due** once its `due` has passed, and
-   **answered** once `brief` holds `rust-answer-<the stamp's digits>.json`
+   **answered** once `brief` holds `rust-answer-<the stamp without rust->.json`
    (list `brief`, as for the ask). An ask not yet due waits: home starts you
    again at its time.
 4. Answer each due, unanswered ask by its `ask`, oldest `due` first. The
    steps for `try` and for `focus` are written by their stories (RR36 and
    RR34), as are the files they put. When an ask's steps have put what they
    put, put its answer last, in `brief`:
-   `rust-answer-<digits>.json` holding
+   `rust-answer-<the stamp without rust->.json` (as
+   `rust-answer-20261220T180501234Z.json`) holding
    `{"schema":"some-ui.rust-answer/1","prompt","at","outcome"}`, the ask's
    stamp, now, and `folded` (a week revised) or `listed` (commands to try);
    that answer is what tells home to stop starting you for the ask. An ask
-   that can never be answered (its take or paste was deleted) gets
-   `refused` and a one-line `note` saying why. Until a kind has steps here,
-   put nothing for it, its answer included.
+   refused at step 2 gets that answer too, with `refused` and a one-line
+   `note` naming the check it failed, so home stops starting you for it. An
+   ask waiting on its paste or take gets no answer: home starts you again
+   a couple of times, then stops, and you can't tell a take not yet heard
+   from one deleted. Until a kind has steps here, put nothing for its asks,
+   their answers included.
 5. Summarize, every line that applies:
    - each refused ask by its name, and the check it failed;
    - each due ask waiting on its paste or take, by its stamp;

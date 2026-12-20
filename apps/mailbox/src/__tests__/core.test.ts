@@ -2363,6 +2363,7 @@ describe("what goes with a Rust Rounds ask: its paste and the routine's answer (
         "prompt must be the ask's stamp",
       ],
       [{ ...ANSWER, at: "soon" }, "at must be when the routine answered"],
+
       [
         { ...ANSWER, outcome: "done" },
         "outcome must be folded, listed or refused",
@@ -2378,6 +2379,17 @@ describe("what goes with a Rust Rounds ask: its paste and the routine's answer (
         expect.stringContaining(why),
       ])
     }
+    const unreal = await put(
+      d,
+      "brief",
+      "rust-answer-20261399T180501234Z.json",
+      {
+        body: JSON.stringify({ ...ANSWER, prompt: "rust-20261399T180501234Z" }),
+      }
+    )
+    expect(await json(unreal)).toEqual({
+      error: "prompt must be a moment on the calendar",
+    })
     expect(
       (
         await put(d, "brief", "rust-answer-2026-12-20.json", {

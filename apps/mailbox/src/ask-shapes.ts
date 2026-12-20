@@ -32,7 +32,7 @@ const DUE_WITHIN_MS = 28 * 24 * 60 * 60 * 1000
 const STAMP = /^rust-(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(\d{3})Z$/
 
 /** The moment a stamp names, or `null` for one that is no moment on the calendar. */
-function stampedAt(stamp: string): number | null {
+export function stampedAt(stamp: string): number | null {
   const [, y, mo, d, h, mi, s, ms] = STAMP.exec(stamp) ?? []
   if (y === undefined) return null
   const iso = `${y}-${mo ?? ""}-${d ?? ""}T${h ?? ""}:${mi ?? ""}:${s ?? ""}.${ms ?? ""}Z`

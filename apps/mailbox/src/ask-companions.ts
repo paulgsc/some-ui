@@ -17,6 +17,7 @@
  *   text: README.md, "Gray-area invariants").
  */
 
+import { stampedAt } from "./ask-shapes"
 import { isInstant, isLine, NOTE_REF, shapeRefusal } from "./shape-checks"
 
 /** The paste a `try` ask is about, named for the ask's stamp. */
@@ -76,6 +77,9 @@ export function rustPasteRefusal(
   if (name !== `${body.prompt}.paste.json`) {
     return "the name must carry the ask's stamp"
   }
+  if (stampedAt(body.prompt) === null) {
+    return "prompt must be a moment on the calendar"
+  }
   if (
     typeof body.ref !== "string" ||
     !NOTE_REF.test(body.ref) ||
@@ -115,6 +119,9 @@ export function rustAnswerRefusal(
   const digits = RUST_ANSWER_NAME.exec(name)?.[1] ?? ""
   if (typeof body.prompt !== "string" || body.prompt !== `rust-${digits}`) {
     return "prompt must be the ask's stamp, which the name carries"
+  }
+  if (stampedAt(body.prompt) === null) {
+    return "prompt must be a moment on the calendar"
   }
   if (!isInstant(body.at)) return "at must be when the routine answered"
   if (!OUTCOMES.has(body.outcome)) {

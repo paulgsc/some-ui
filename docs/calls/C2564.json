@@ -10,7 +10,7 @@
     "some-ui:packages/ui/rust-rounds/ROUTINE.md",
     "server:apps/servers/file_host/src/mailbox/pass.rs"
   ],
-  "chose": "Three new members of the Jobs mailbox for the Rust Rounds asks (C2561), approved together. (1) A week revised to fold a focus in (RR34 #4056) is a new file, `rust-week-YYYY-wNN-rN.json` in `brief`, `N` from 2, carrying the same week's `id`, never a rewrite of the week put before: a mailbox name holds one body for good and home keeps the week as put, so 'the routine rewrites only steps not yet started' (#4056) becomes a revision in which every started ticket is the same as before, as an essay's correction is `rust-essay-…-rN`. The check that started tickets are unchanged is the routine's (`week-check` and `monday`, a later PR); the mailbox holds the name. (2) The routine's answer to an ask, `rust-answer-<stamp digits>.json` in `brief` (`some-ui.rust-answer/1`: the ask's stamp, when, and `folded`, `listed` or `refused`, with an optional one-line note), put last once the ask is answered, so home's pass, which lists `brief` every time, learns the ask is answered and stops starting the on-call routine for it (paulgsc/server#1584). (3) The paste a `try` ask is about, `rust-<stamp>.paste.json` in `prompt` (`some-ui.rust-paste/1`: the ask's stamp, the paste's line and its text, up to 20 000 characters), which home puts with every `try` ask, so the routine reads a paste of a week still open, whose record `pnpm monday pull` doesn't have yet.",
+  "chose": "Three new members of the Jobs mailbox for the Rust Rounds asks (C2561), approved together. (1) A week revised to fold a focus in (RR34 #4056) is a new file, `rust-week-YYYY-wNN-rN.json` in `brief`, `N` from 2, carrying the same week's `id`, never a rewrite of the week put before: a mailbox name holds one body for good and home keeps the week as put, so 'the routine rewrites only steps not yet started' (#4056) becomes a revision in which every started ticket is the same as before, as an essay's correction is `rust-essay-…-rN`. The check that started tickets are unchanged is the routine's (`week-check` and `monday`, a later PR); the mailbox holds the name. (2) The routine's answer to an ask, `rust-answer-<stamp digits>.json` in `brief` (`some-ui.rust-answer/1`: the ask's stamp, when, and `folded`, `listed` or `refused`, with an optional one-line note), put last once the ask is answered, so home's pass, which lists `brief` every time, learns the ask is answered and stops starting the on-call routine for it (paulgsc/server#1584). (3) The paste a `try` ask is about, `rust-<stamp>.paste.json` in `prompt` (`some-ui.rust-paste/1`: the ask's stamp, the paste's line and its text, up to 20 000 characters), which home puts with every `try` ask, so the routine reads a paste of a week still open, whose record `pnpm monday pull` doesn't have yet. Home reads a revision only once paulgsc/server's half of RR34 does: today its pass takes every `rust-week-` name for a week and counts a revision as unreadable, so the routine puts none before that half lands.",
   "options": [
     "these three members (chosen)",
     "rewrite the week in place: rejected, a mailbox name holds one body for good, and a rewrite would lose what the owner was shown",
@@ -20,5 +20,9 @@
   ],
   "gray": "Each member widens what a mailbox folder takes, which MB2 holds to the owner's word, and the revision decides how the owner's week changes after Monday, which the owner would notice on the phone.",
   "undo": "Take the three members out of `FOLDERS`' `also` and the `rust-week` name's `-rN`; files already held stay live until archived, and the routine and home fall back to the ringer's 30-minute refire and the Monday pull.",
-  "refs": ["#4056", "#4058", "#2231"]
+  "refs": [
+    "#4056",
+    "#4058",
+    "#2231"
+  ]
 }
