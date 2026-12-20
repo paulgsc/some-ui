@@ -695,6 +695,73 @@ describe("the arrival notice", () => {
     expect(runtime.getSnapshot().state.home.notice).toEqual(NO_NOTICE)
   })
 
+  it("lets an ask go when its switch is turned off, even on a record that can't be kept (WT1)", async () => {
+    const blocked: KeyedStorage = {
+      getItem: () => {
+        throw new Error("blocked")
+      },
+      setItem: () => undefined,
+      removeItem: () => undefined,
+    }
+    const answers: Array<(asked: NoticeAsked) => void> = []
+    const runtime = createJobsRuntime(
+      ports({
+        storage: blocked,
+        notice: {
+          register: () =>
+            new Promise<NoticeAsked>((resolve) => {
+              answers.push(resolve)
+            }),
+        },
+      })
+    )
+    runtime.wantNotice("reply", true)
+    expect(runtime.getSnapshot().notice.asking).toBe("reply")
+    runtime.wantNotice("reply", false)
+    expect(runtime.getSnapshot().notice.asking).toBeNull()
+    // Its late answer is neither kept nor said.
+    answers[0]?.({ kind: "failed" })
+    await settle()
+    expect(runtime.getSnapshot().notice.asking).toBeNull()
+    expect(runtime.getSnapshot().notice.why).toBeNull()
+  })
+
+  it("lets an ask go when its switch is turned off and the record can't keep the off, asking nothing again (Codex on #4061)", async () => {
+    let writable = true
+    const p = ports()
+    const storage: KeyedStorage = {
+      getItem: (key) => p.storage.getItem(key),
+      setItem: (key, value) => {
+        if (!writable) throw new Error("full")
+        p.storage.setItem(key, value)
+      },
+      removeItem: (key) => p.storage.removeItem(key),
+    }
+    const answers: Array<(asked: NoticeAsked) => void> = []
+    const runtime = createJobsRuntime({
+      ...p,
+      storage,
+      notice: {
+        register: () =>
+          new Promise<NoticeAsked>((resolve) => {
+            answers.push(resolve)
+          }),
+      },
+    })
+    runtime.wantNotice("reply", true)
+    expect(runtime.getSnapshot().state.home.notice.kinds.reply.wanted).toBe(
+      true
+    )
+    writable = false
+    runtime.wantNotice("reply", false)
+    expect(runtime.getSnapshot().notice.asking).toBeNull()
+    // No second ask for the kind just let go.
+    expect(answers).toHaveLength(1)
+    answers[0]?.({ kind: "token", token: "late" })
+    await settle()
+    expect(runtime.getSnapshot().state.home.notice.token).toBeNull()
+  })
+
   it("asks again on start while it is on, for a token that changed", async () => {
     const p = ports()
     const first = asking({ kind: "token", token: "t1" })
