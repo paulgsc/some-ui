@@ -6,12 +6,13 @@
  * #2162).
  *
  * Per essay ticket: a best fit for each speak-to point (`bests`), what is said
- * over the question, the best fit and the comparison, the answer's reading
- * (each point covered, partly or missing, and its SOLO level) or, for a
- * silence, the guess at why, and its deep dives. A take home couldn't make
- * out takes no answer at all: no reading and no guess (HEARD2, #3072). A
- * point answered by a take of its own (RR24) takes its own reading in
- * `points`.
+ * over the question and the best fit, and for what was done (RR33, C2553:
+ * the feedback speaks only to it) the comparison, the answer's reading
+ * (each point spoken to covered or partly, a point not spoken to `null`, and
+ * its SOLO level) and its deep dives, into points spoken to. A silence takes
+ * nothing: no guess, no comparison, no dive. A take home couldn't make out
+ * takes no reading either (HEARD2, #3072). A point answered by a take of its
+ * own (RR24) takes its own reading in `points`.
  *
  * Next week is a `some-ui.rust-week/2` week (C730).
  */
@@ -24,10 +25,10 @@ import {
   TicketV2Schema,
   WEEK_ID,
 } from "@rust-rounds/lib/formats/week"
-import { MARKS, SOLO_LEVELS } from "@some-ui/video-render"
+import { SOLO_LEVELS, SPOKEN_MARKS } from "@some-ui/video-render"
 import { z } from "zod"
 
-const VALUES_SCHEMA = "some-ui.rust-monday-values/2"
+const VALUES_SCHEMA = "some-ui.rust-monday-values/3"
 
 const TradeSchema = {
   meets: z.array(ConstraintIdSchema),
@@ -66,34 +67,31 @@ const DiveValuesSchema = z.strictObject({
   said: TextSchema,
 })
 
+/** A point spoken to, as it stands beside the best fit: never `missing` (C2553). */
 const MarkSchema = z.strictObject({
-  mark: z.enum(MARKS),
+  mark: z.enum(SPOKEN_MARKS),
   note: TextSchema.optional(),
 })
 
 const ReadingSchema = z.strictObject({
-  marks: z.array(MarkSchema),
+  /** One per speak-to point, in order: `null` for one the take didn't speak to. */
+  marks: z.array(MarkSchema.nullable()),
   solo: z.strictObject({
     level: z.int().min(1).max(SOLO_LEVELS.length),
     why: TextSchema,
   }),
 })
 
-const GuessSchema = z.strictObject({ guess: TextSchema })
-
 /**
  * A speak-to point answered by a take of its own (RR24, #3248), by its place
- * from 1: its take's reading, one mark and its SOLO level; or, for a take in
- * which home heard nothing said, a guess at why. A point whose take home
- * couldn't make out takes none: leave it out.
+ * from 1: its take's reading, one mark and its SOLO level. A point whose own
+ * take said nothing, or that home couldn't make out, takes none: leave it
+ * out.
  */
-const PointValuesSchema = z.union([
-  MarkSchema.extend({
-    point: z.int().min(1),
-    solo: ReadingSchema.shape.solo,
-  }),
-  GuessSchema.extend({ point: z.int().min(1) }),
-])
+const PointValuesSchema = MarkSchema.extend({
+  point: z.int().min(1),
+  solo: ReadingSchema.shape.solo,
+})
 export type PointValues = z.infer<typeof PointValuesSchema>
 
 const EssayTicketValuesSchema = z.strictObject({
@@ -102,12 +100,13 @@ const EssayTicketValuesSchema = z.strictObject({
   bests: z.array(TextSchema).min(1).max(6),
   question: TextSchema,
   best: TextSchema,
-  beside: TextSchema,
+  /** The comparison of what was said; left out for a ticket nothing was said of. */
+  beside: TextSchema.optional(),
   /**
-   * A take's reading, or a silence's guess at why. Left out for a take home
-   * couldn't make out (HEARD2): code says what is said over it.
+   * A take's reading. Left out for a silence, and for a take home couldn't
+   * make out (HEARD2): code says what is said over that.
    */
-  answer: z.union([ReadingSchema, GuessSchema]).optional(),
+  answer: ReadingSchema.optional(),
   /** Each point the bundle says was answered by a take of its own (RR24), read on its own. */
   points: z.array(PointValuesSchema).optional(),
   /** Each fork's best fit (`/2`), for a ticket whose forks list options. */
@@ -143,7 +142,12 @@ const WeekTicketValuesSchema = TicketV2Schema.extend({
 export type WeekTicketValues = z.infer<typeof WeekTicketValuesSchema>
 
 const WeekValuesSchema = z.strictObject({
-  company: z.strictObject({ name: TextSchema, about: TextSchema }),
+  /**
+   * Only for a week before 2026-w53 (`next.code` null): the invented company
+   * a phone from before C2543 still needs. Retired from then; `finish`
+   * refuses it. Delete it once 2026-w53 is out.
+   */
+  company: z.strictObject({ name: TextSchema, about: TextSchema }).optional(),
   role: TextSchema,
   audience: TextSchema,
   story: TextSchema,

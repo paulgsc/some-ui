@@ -52,7 +52,9 @@ test.describe("a week's flow fits, step by step", () => {
       const errors: Array<string> = []
       page.on("pageerror", (error) => errors.push(error.message))
       await page.goto(PAGE.url("rust-week"), { waitUntil: "load" })
-      await expect(page.getByText("Tallowbrook")).toBeVisible()
+      await expect(
+        page.getByRole("button", { name: /^TB-101 · Print each queued/ })
+      ).toBeVisible()
       await expectFitsPhone(page, "the brief")
 
       await page

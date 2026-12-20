@@ -197,7 +197,7 @@ describe("the snips' sample (#3476)", () => {
     }
   })
 
-  it("lets a fresh phone take both weeks and read the open one's work spans, Tallowbrook's open at FROZEN_AT", async () => {
+  it("lets a fresh phone take both weeks and read the open one's work spans, 2026-w45's open at FROZEN_AT", async () => {
     const weeks = keptWeeks(inMemoryStorage())
     expect(
       await exchangeRustRounds(keptRounds(inMemoryStorage()), weeks, home)
@@ -209,7 +209,7 @@ describe("the snips' sample (#3476)", () => {
       "2026-w45",
     ])
     const open = currentWeek(held.weeks, Date.parse(FROZEN_AT))
-    expect(open?.week.company.name).toBe("Tallowbrook")
+    expect(open?.week.id).toBe("2026-w45")
     // The lane goes on to the open week's spans (`sendRustSpans`).
     const spans = await exchangeWorkSpans(home, [], () => "held", [
       open?.week.id ?? "",

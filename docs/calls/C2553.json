@@ -1,0 +1,34 @@
+{
+  "id": "C2553",
+  "made": "2026-12-20",
+  "by": "claude",
+  "agreed": "2026-12-20",
+  "paths": [
+    "some-ui:packages/video-render/src/essay.ts",
+    "some-ui:packages/video-render/src/essay-reads.ts",
+    "some-ui:packages/video-render/src/essay-scenes.ts",
+    "some-ui:packages/video-render/src/templates/rust-essay/v8.json",
+    "some-ui:packages/video-render/src/templates/rust-essay/sample-essay.json",
+    "some-ui:apps/www/src/lib/web-surface/call/essay-stage.tsx",
+    "some-ui:packages/ui/rust-rounds/src/lib/monday/finish.ts",
+    "some-ui:packages/ui/rust-rounds/src/lib/monday/values.ts",
+    "some-ui:packages/ui/rust-rounds/ROUTINE.md"
+  ],
+  "chose": "The Rust Rounds essay speaks only to what was done (RR33, #4055), from a new version of its template, 8 (ESSAY_DONE_VERSION), which the routine writes from now on. (1) No guess at a silence: a ticket or a point left unanswered has no answer scene and nothing said over it. Only a take home couldn't make out still says so (C430), since something was said. (2) No point marked missing: a take of the whole ticket marks each point it spoke to covered or partly, and a point it didn't speak to is null and left off the comparison. (3) Dives go into what was said: one per point spoken to, up to two, deeper from where the answer stood, or one step past the ticket for a point covered. A ticket left unanswered keeps its question and best fit, and has no comparison and no dive. (4) A fork left alone stays recommended-by-default on the wire (C693) and is never judged. (5) How a ticket was worked (RR35, #4057) is shown beside the SOLO level on the comparison, on its label's line: with the models the owner named on return, copied for a chat and worked alone, or copied with no word on how it went. Code fills it from home's record of hand-offs, never the model, and a ticket with none on record says nothing, since an older home or phone never asked. It never lowers a level or a mark, and it is shown only on a comparison: a ticket left unanswered carries none. It is per ticket, as RR35 (#4057) records it: a copy carries the whole ticket. Any take of the whole ticket keeps its comparison, even one that spoke to no single point. Versions 1 to 7 render as before, every essay already written included. The decay chart's 'not answered' cell stays, since it is the record of what was checked over the weeks, not a judgement of the week. The owner agreed on 2026-12-20, answering the coordinator's question: 'Yeah, for all the decisions, go with the natural recommendation' (#2231, comment 7893158408). This moves the 2026-11-07 shape's 'not answering is an answer' and C682's guess for a point whose own take said nothing.",
+  "options": [
+    "keep the essay as it is: a guess at each silence, points marked missing, dives into the biggest gaps",
+    "speak only to what was done, from a new template version, with earlier essays rendering as they were (chosen)",
+    "drop unanswered tickets from the essay altogether, best fit included"
+  ],
+  "gray": "Whether the essay's feedback still names what wasn't done was the owner's 2026-11-07 shape, and #4055's 'feedback speaks only to what was done' contradicts it. How far the change reaches (the best fit of an unanswered ticket, the decay chart, a fork left alone) was left open by both.",
+  "undo": "Record a call that moves this one, and write essays at version 7 again (finish.ts's version); version 8 stays drawable for the essays written at it.",
+  "refs": [
+    "#4055",
+    "#2231",
+    "#2690",
+    "#3248",
+    "#3257",
+    "#4057"
+  ],
+  "moves": "C682"
+}

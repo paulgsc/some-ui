@@ -904,7 +904,9 @@ describe("Rust Rounds' walk (#3476)", () => {
     const walk = rustRounds.walk(rustRounds.sample.parse(sample))
     expect(walk.stage).toMatchObject({ kind: "apk", path: "/rust-rounds" })
     expect(stepProblems(walk.steps)).toEqual([])
-    expect(walk.steps[0]?.until).toBe("text=Tallowbrook")
+    expect(walk.steps[0]?.until).toBe(
+      `button:has-text("TB-101 · Print each queued label's address")`
+    )
     expect(walk.steps[1]?.action).toEqual({
       kind: "tap",
       target: `button:has-text("TB-101 · Print each queued label's address")`,
@@ -958,10 +960,9 @@ describe("Rust Rounds' walk (#3476)", () => {
     ])
     const read = rustRounds.sample.parse(sample)
     const said = selectorTexts(rustRounds.walk(read))
-      // The sample's own words (the company, a ticket, an exercise).
+      // The sample's own words (a ticket, an exercise).
       .filter(
         (text) =>
-          text !== read.company &&
           text !== `${read.ticket.id} · ${read.ticket.title}` &&
           text !== read.ticket.academy[0]?.title
       )

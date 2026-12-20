@@ -20,7 +20,12 @@ const WRAPS = "How should print and reprint share the log?"
 const LONG =
   "How should print and reprint share the log, given a jam can reprint any order while the first print still holds its borrow of it?"
 
-/** The sample's silent ticket asking `points`, every other text at its least. */
+/**
+ * The sample's first ticket asking `points`, answered, with every other
+ * text at its least. A week is written before anyone answers it, so its
+ * points must fit the comparison an answer would bring. How it was worked
+ * (RR35) shares SOLO's label line, so it takes no height of its own.
+ */
 function leastEssayOf(points: ReadonlyArray<string>): {
   essay: Essay
   id: string
@@ -28,15 +33,22 @@ function leastEssayOf(points: ReadonlyArray<string>): {
   const sample = sampleEssay()
   if (!sample.ok) throw new Error(sample.problems.join("\n"))
   const essay = structuredClone(sample.value)
-  const silent = essay.tickets.find((t) => t.answer.kind === "silence")
-  if (silent === undefined) throw new Error("the sample has a silence")
-  silent.points = points.map((to) => ({ to, best: "." }))
-  // A dive on each of its first two points, as a ticket of two or more takes.
-  silent.dives = silent.dives
+  const ticket = essay.tickets[0]
+  if (ticket === undefined || ticket.answer.kind !== "take")
+    throw new Error("the sample opens on an answered ticket")
+  ticket.points = points.map((to) => ({ to, best: "." }))
+  ticket.answer = {
+    ...ticket.answer,
+    marks: points.map(() => ({ mark: "covered" })),
+    solo: { ...ticket.answer.solo, why: "." },
+  }
+  // A dive on each of its first two points, as a ticket of two or more points.
+  ticket.dives = ticket.dives
     .slice(0, Math.min(2, points.length))
     .map((dive, k) => ({ ...dive, point: k }))
-  if (!parseEssay(essay).ok) throw new Error("the least essay must parse")
-  return { essay, id: silent.id }
+  const read = parseEssay(essay)
+  if (!read.ok) throw new Error(read.problems.join("\n"))
+  return { essay, id: ticket.id }
 }
 
 describe("pointsFit", () => {

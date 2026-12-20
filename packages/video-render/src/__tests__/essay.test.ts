@@ -13,6 +13,7 @@ import {
   ESSAY_ID,
   ESSAY_POINT_VERSION,
   ESSAY_VERSION,
+  ESSAY_DONE_VERSION,
   essayFormat,
   essayVersionRefusal,
   parseEssay,
@@ -24,6 +25,7 @@ import type {
   EssayPointAnswer,
   EssayTicket,
 } from "@video-render/essay"
+import { ESSAY_STAGE_WORDS } from "@video-render/essay-fit"
 import {
   citeOf,
   isPast,
@@ -47,14 +49,27 @@ import { spreadWords } from "@video-render/stills"
 import { hearingOf, UNHEARD_SAID } from "@video-render/verdict"
 import { describe, expect, it } from "vitest"
 
+import GAP_SAMPLE from "./fixtures/rust-essay-v7.json" with { type: "json" }
+
 const DIR = join(import.meta.dirname, "../templates", ESSAY_ID)
 
 /**
- * The template's sample, without its opening conversation (#3269): the
- * tests of a ticket's scenes and takes read the week alone, and lower its
- * version, which draws no opening.
+ * The sample as it stood at version 7, the last whose feedback spoke to
+ * what was missing (a guess at a silence, a point marked missing, dives
+ * into the biggest gaps), without its opening conversation (#3269): every
+ * rule up to version 7 is held on it, as every essay written before
+ * version 8 still renders, and the tests of a ticket's scenes and takes
+ * read the week alone and lower its version, which draws no opening.
  */
 function sample(): Essay {
+  const parsed = parseEssay(GAP_SAMPLE)
+  if (!parsed.ok) throw new Error(parsed.problems.join("; "))
+  const { opening: _opening, ...week } = parsed.value
+  return week
+}
+
+/** The sample as `sampleEssay` gives it: version 8's, speaking only to what was done. */
+function doneSample(): Essay {
   const parsed = sampleEssay()
   if (!parsed.ok) throw new Error(parsed.problems.join("; "))
   const { opening: _opening, ...week } = parsed.value
@@ -1104,6 +1119,14 @@ describe("a point as a fork (RR29)", () => {
       },
     }
     expect(problems(withFork(judged))).toEqual([])
+    // From version 8 a fork left alone is never judged (C2553); the rest of
+    // the version 7 sample's problems at version 8 are beside the point.
+    expect(problems(withFork(judged, 8))).toContain(
+      "QM-311: a fork left alone is judged; from version 8 it never is"
+    )
+    expect(problems(withFork(fork(), 8))).not.toContain(
+      "QM-311: a fork left alone is judged; from version 8 it never is"
+    )
   })
 })
 
@@ -1142,6 +1165,169 @@ describe("a ticket of one point (version 4)", () => {
     const two = parseEssay(one([dive, dive]))
     expect(two.ok ? [] : two.problems).toContain(
       "QM-311: it has 2 deep dives; its points take 1"
+    )
+  })
+})
+
+/**
+ * Version 8 (`ESSAY_DONE_VERSION`, RR33, C2553): the feedback speaks only to
+ * what was done. No silence carries a guess, no point is marked missing, a
+ * ticket left unanswered has its question and best fit and nothing else,
+ * every dive goes into a point spoken to, and a fork left alone is never
+ * judged. Up to version 7 each of those stays as it was.
+ */
+describe("feedback on what was done (version 8)", () => {
+  const problemsOf = (essay: Essay): ReadonlyArray<string> => {
+    const parsed = parseEssay(essay)
+    return parsed.ok ? [] : parsed.problems
+  }
+  const [, partly, left] = doneSample().tickets
+  if (partly === undefined || left === undefined) throw new Error("tickets")
+  const withTicket = (ticket: EssayTicket): Essay => {
+    const essay = doneSample()
+    return {
+      ...essay,
+      tickets: essay.tickets.map((each) =>
+        each.id === ticket.id ? ticket : each
+      ),
+    }
+  }
+
+  it("gives a ticket left unanswered its question and best fit, and nothing more", () => {
+    const essay = doneSample()
+    expect(essay.template.version).toBe(ESSAY_DONE_VERSION)
+    const ids = essayScenes(essay)
+      .filter((scene) => "ticket" in scene && scene.ticket === left.id)
+      .map((scene) => scene.section)
+    expect(ids).toEqual(["chapter", "question", "best"])
+  })
+
+  it("leaves a point the take didn't speak to unmarked, and dives only into those it did", () => {
+    expect(markOf(partly, 2)).toBeUndefined()
+    expect(partly.dives.map((dive) => dive.point).sort()).toEqual([0, 1])
+  })
+
+  it("refuses a guess, a point marked missing, a dive into a point not spoken to, and a comparison of nothing", () => {
+    if (partly.answer.kind !== "take") throw new Error("a take")
+    const guessed = withTicket({
+      ...left,
+      answer: { kind: "silence", opened: 2, guess: "Busy, maybe." },
+    })
+    const missing = withTicket({
+      ...partly,
+      answer: {
+        ...partly.answer,
+        marks: [...partly.answer.marks.slice(0, 2), { mark: "missing" }],
+      },
+    })
+    const [first] = partly.dives
+    if (first === undefined) throw new Error("a dive")
+    const intoUnsaid = withTicket({
+      ...partly,
+      dives: [first, { ...first, point: 2 }],
+    })
+    const compared = withTicket({ ...left, beside: { said: "Nothing." } })
+    expect(problemsOf(guessed)).toEqual([
+      `${left.id}: a silence carries a guess at why; from version 8 nothing is said of what wasn't done`,
+    ])
+    expect(problemsOf(missing)).toEqual([
+      `${partly.id}: a point is marked missing; from version 8 a point not spoken to is left unmarked`,
+    ])
+    expect(problemsOf(intoUnsaid)).toEqual([
+      `${partly.id}: a deep dive goes into a point that wasn't spoken to`,
+    ])
+    expect(problemsOf(compared)).toEqual([
+      `${left.id}: it was left unanswered, and it has a comparison`,
+    ])
+  })
+
+  it("keeps the comparison of a take that spoke to no single point, with no dive", () => {
+    if (partly.answer.kind !== "take") throw new Error("a take")
+    const spokeToNone = withTicket({
+      ...partly,
+      answer: { ...partly.answer, marks: partly.answer.marks.map(() => null) },
+      dives: [],
+    })
+    expect(problemsOf(spokeToNone)).toEqual([])
+    const { beside: _beside, ...bare } = partly
+    expect(problemsOf(withTicket(bare))).toEqual([
+      `${partly.id}: it was answered, and it has no comparison`,
+    ])
+    expect(problemsOf(withTicket({ ...partly, dives: [] }))).toEqual([
+      `${partly.id}: it has 0 deep dives; the points spoken to take 2`,
+    ])
+  })
+
+  it("gives a take home couldn't make out no comparison and no dive", () => {
+    const unheard = withTicket({
+      ...left,
+      answer: { kind: "silence", opened: 1, unheard: true },
+    })
+    expect(problemsOf(unheard)).toEqual([])
+    expect(
+      problemsOf(
+        withTicket({
+          ...left,
+          answer: { kind: "silence", opened: 1, unheard: true },
+          beside: { said: "Nothing." },
+        })
+      )
+    ).toEqual([`${left.id}: it was left unanswered, and it has a comparison`])
+  })
+
+  it("says how a ticket was worked beside understanding, in code's words, and never twice a model", () => {
+    expect(ESSAY_STAGE_WORDS.worked({ kind: "with", models: ["claude"] })).toBe(
+      "Worked it through with Claude"
+    )
+    expect(
+      ESSAY_STAGE_WORDS.worked({
+        kind: "with",
+        models: ["chatgpt", "gemini", "other"],
+      })
+    ).toBe("Worked it through with ChatGPT, Gemini and another model")
+    expect(ESSAY_STAGE_WORDS.worked({ kind: "alone" })).toBe(
+      "Copied it for a chat, and worked it alone"
+    )
+    expect(ESSAY_STAGE_WORDS.worked({ kind: "unsaid" })).toBe(
+      "Copied it for a chat; didn't say how it went"
+    )
+    expect(
+      problemsOf(withTicket({ ...partly, worked: { kind: "alone" } }))
+    ).toEqual([])
+    expect(
+      problemsOf(
+        withTicket({
+          ...partly,
+          worked: { kind: "with", models: ["claude", "claude"] },
+        })
+      )
+    ).toEqual([`${partly.id}: a model it was worked with is named twice`])
+    // Shown on the comparison, so a ticket with none carries none.
+    expect(
+      problemsOf(withTicket({ ...left, worked: { kind: "unsaid" } }))
+    ).toEqual([
+      `${left.id}: how it was worked is shown on the comparison, and it has none`,
+    ])
+  })
+
+  it("draws an unmarked point or a ticket with no comparison only from version 8", () => {
+    const essay = doneSample()
+    const at7 = { ...essay, template: { ...essay.template, version: 7 } }
+    const problems = problemsOf(at7)
+    expect(problems).toContain(
+      `${partly.id}: a point left unmarked is drawn from version 8 of the template`
+    )
+    expect(problems).toContain(
+      `${left.id}: a ticket with no comparison is drawn from version 8 of the template`
+    )
+    const worked = problemsOf({
+      ...at7,
+      tickets: at7.tickets.map((t) =>
+        t.id === partly.id ? { ...t, worked: { kind: "alone" as const } } : t
+      ),
+    })
+    expect(worked).toContain(
+      `${partly.id}: how it was worked is drawn from version 8 of the template`
     )
   })
 })

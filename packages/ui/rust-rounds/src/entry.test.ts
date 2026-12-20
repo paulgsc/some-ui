@@ -68,6 +68,17 @@ describe("Practice Home's line for the week (RR13)", () => {
     )
   })
 
+  it("gives a week with no company its card too (C2543)", () => {
+    const { company: _company, ...ownCode } = QUILLMOSS_WEEK
+    const storage = inMemoryStorage()
+    const week: HeldWeek = { ...W46, week: ownCode }
+    keptWeeks(storage).hold({ weeks: [week], unread: [] })
+    expect(rustWeekEntry(storage, MID_46)).toEqual({
+      line: CARD_WORDS.open(week.week, 0, 3),
+      essay: null,
+    })
+  })
+
   it("says what was sent, then that the week closed, from the last send by the deadline", () => {
     const storage = inMemoryStorage()
     keptWeeks(storage).hold({ weeks: [W46], unread: [] })
