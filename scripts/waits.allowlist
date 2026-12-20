@@ -41,7 +41,7 @@
 5 apps/www/src/components/composer/session-composer.tsx
 5 apps/www/src/components/cooking/index.tsx
 1 apps/www/src/components/device-home-glyph.tsx
-2 apps/www/src/components/episode-files.tsx
+1 apps/www/src/components/episode-files.tsx
 1 apps/www/src/components/jobs/applications.tsx
 1 apps/www/src/components/jobs/brief.tsx
 1 apps/www/src/components/jobs/interview/week.tsx

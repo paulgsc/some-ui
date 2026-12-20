@@ -457,7 +457,11 @@ also has a way out.
 >   phone-full offer (`apps/www/src/components/settings/device-storage.tsx`),
 >   whose "Keep it here" is the link's Stop and keeps the session unless the
 >   phone had begun to let its copy go
->   (`apps/www/src/lib/home-link/study-let-go.ts`).
+>   (`apps/www/src/lib/home-link/study-let-go.ts`); and an episode's
+>   thumbnail Save (`apps/www/src/components/episode-thumbnail.tsx`, through
+>   `useShareIntent` and `saveThumbnail` in
+>   `apps/www/src/lib/call-videos/index.ts`), whose "Not now" says in its own
+>   words that the thumbnail may have gone once a sheet had opened.
 > - _Falsified by_ a hunk to a named surface that disables a control on a
 >   wait whose state no longer reaches its `<WaitingNotice>` (said in a plain
 >   `Notice`, or not at all), that passes a `briefWait` for a wait that can
@@ -552,7 +556,12 @@ also has a way out.
 > passes. Amended with C2459 and #3972's rows 6, 8–9 and 24: Copy, the three
 > shares and Let it go say their wait and their tests pass; their files left
 > the groups, 105 files (208 sites) are `Grandfathered:` and 5 (14)
-> `Unsaid:`, and the check passes.
+> `Unsaid:`, and the check passes. Amended with #3972's row 11: the
+> thumbnail's Save says its wait in its own file and its test passes;
+> `episode-files.tsx` falls from 2 to 1 in `Grandfathered:` (207 sites), and
+> the check passes. Row 13 (Studio's video play) disables nothing: the play
+> event turns its label to Pause at once, a second tap pauses, and a play
+> that fails says so.
 
 ## One translation per fact: every module receives it
 

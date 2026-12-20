@@ -170,6 +170,7 @@ const DEVICE_MODULES = [
   "apps/www/src/components/settings/study-nudge-section.tsx",
   "apps/www/src/components/call-videos.tsx",
   "apps/www/src/components/episode-files.tsx",
+  "apps/www/src/components/episode-thumbnail.tsx",
   "apps/www/src/components/studio/episodes-by-week.tsx",
   "apps/www/src/components/studio/genre-thumbs.tsx",
   "apps/www/src/components/video-fetch.tsx",
