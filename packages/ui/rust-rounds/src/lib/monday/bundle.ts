@@ -21,6 +21,7 @@ import type { Heard, WeekRecord } from "@rust-rounds/lib/monday/record"
 import { chooseTopics } from "@rust-rounds/lib/monday/topics"
 import type { Seed, Topic, TopicChoice } from "@rust-rounds/lib/monday/topics"
 import { readWeek } from "@rust-rounds/lib/week-check"
+import type { CodeRepo } from "@some-ui/core-utils"
 import { pacificDay, weekAround } from "@some-ui/core-utils"
 import type { Essay } from "@some-ui/video-render"
 import { parseEssay } from "@some-ui/video-render"
@@ -97,6 +98,17 @@ export type EndedWeek = {
   readonly tickets: ReadonlyArray<EndedTicket>
 }
 
+/**
+ * The first week whose tickets read real code (RR32, #4054; C2541): the
+ * week after the first phone that draws it can be in the owner's hands, so
+ * no week reaches a phone that would refuse it. Policy (C771), moved with
+ * the story.
+ */
+export const REAL_CODE_FROM = "2026-w53"
+
+/** Each repository's commit a week's real code is read at, by the clones `prepare` was given. */
+export type CodeHeads = Readonly<Partial<Record<CodeRepo, string>>>
+
 /** What was in the way at a step, said (RR33), as the routine reads it. */
 type InTheWay = {
   readonly week: string
@@ -121,6 +133,12 @@ type NextFrame = {
   readonly inTheWay: ReadonlyArray<InTheWay>
   /** The companies earlier weeks invented, so a new one is new. */
   readonly earlierCompanies: ReadonlyArray<string>
+  /**
+   * Real code (RR32): the commit of each repository its tickets read, as the
+   * clones stood at `prepare`; at least one ticket reads each. `null` before
+   * `REAL_CODE_FROM`, when no ticket may.
+   */
+  readonly code: CodeHeads | null
 }
 
 export type Bundle = {
@@ -364,6 +382,7 @@ export function prepare({
   brief,
   records,
   transcripts,
+  code = {},
 }: {
   readonly now: Date
   /** The mailbox's `brief` folder's weeks and essays. */
@@ -372,6 +391,8 @@ export function prepare({
   readonly records: ReadonlyArray<unknown>
   /** The mailbox's `transcript` folder's files. */
   readonly transcripts: ReadonlyArray<MailboxFile>
+  /** Each repository's commit, from the clones given (RR32); none given, none read. */
+  readonly code?: CodeHeads
 }): Prepared {
   const { weeks, essays, essayNames, unread } = readBrief(brief)
   const heard = heardByNote(transcripts)
@@ -469,6 +490,7 @@ export function prepare({
       ...choice,
       inTheWay,
       earlierCompanies: [...new Set(weeks.map((week) => week.company.name))],
+      code: nextId >= REAL_CODE_FROM ? code : null,
     }
   }
 

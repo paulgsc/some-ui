@@ -4,6 +4,7 @@ import { RustRounds, RustWeek, WEEK_WORDS } from "@some-ui/rust-rounds"
 import { Button } from "@some-ui/shared"
 import { createFileRoute, Link } from "@tanstack/react-router"
 
+import { usePlace } from "@/lib/engagement-places"
 import { askHeard } from "@/lib/home-link/heard"
 import { homeHoldsWeekSend, onHomeHeard } from "@/lib/home-link/rust-kept"
 import {
@@ -20,6 +21,16 @@ import {
   phoneRustWeekPorts,
   phoneWork,
 } from "@/lib/rust-rounds"
+
+/**
+ * Rust Rounds on screen, its root (`@some-ui/engagement`'s `rust-rounds`
+ * pipeline, RR32): every day it is opened counts, the week or the cards.
+ */
+const ON_SCREEN = {
+  pipeline: "rust-rounds",
+  affordance: "screen",
+  surface: "apk",
+} as const
 
 /**
  * Rust Rounds (#2231). Opened from Practice Home's card, it lands on the
@@ -42,6 +53,7 @@ import {
  * link back.
  */
 const PhoneRustRounds = (): JSX.Element => {
+  usePlace(ON_SCREEN, "screen")
   // Made once per mount: the session and the week read them once.
   const [ports] = useState(() => ({
     rounds: phoneRustRoundsPorts(),

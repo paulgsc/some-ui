@@ -20,6 +20,7 @@
  * it names beside it.
  */
 
+import type { ReadFile } from "@some-ui/core-utils"
 import { canonicalJson } from "@some-ui/core-utils"
 import { z } from "zod"
 
@@ -27,7 +28,7 @@ import { bookendProblems, bookendsOf, isSeriesId } from "./bookends"
 import { CALL_VOICES } from "./call"
 import type { ChapterMark } from "./chapters"
 import { withoutStop } from "./chapters"
-import type { ReadFile, SourceCheck } from "./claims"
+import type { SourceCheck } from "./claims"
 import { sourceProblems, unpinnedSources } from "./claims"
 import type { CutList, Parsed, Shot, SpokenTurn, TimedWord } from "./cut-list"
 import { isCaptions, isComposition, parseCutList, problemsOf } from "./cut-list"

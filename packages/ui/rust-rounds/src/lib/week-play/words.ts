@@ -355,6 +355,19 @@ export const WEEK_WORDS = {
       toVoice: "On to voice",
       skip: "Skip to your decisions",
     },
+    /** A ticket's real code (RR32): read, never run. */
+    code: {
+      head: "The code it's about",
+      line: "Your own code, as it was at that commit. Read it; nothing runs it.",
+      /** Where it is: "server · apps/…/clock.rs · lines 88–104 · at 1afd703". */
+      where: (
+        repo: string,
+        path: string,
+        [first, last]: readonly [number, number],
+        commit: string
+      ): string =>
+        `${repo} · ${path} · ${first === last ? `line ${first}` : `lines ${first}–${last}`} · at ${commit.slice(0, 7)}`,
+    },
     academy: {
       line: "Before you decide, test the models the options rest on, at your desk. Stumbling here is the point.",
       head: (n: number, forks: string): string =>

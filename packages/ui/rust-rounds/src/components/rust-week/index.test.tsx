@@ -9,6 +9,7 @@
 import { RustWeek, TicketScreen } from "@rust-rounds/components/rust-week"
 import type { RoundsAsk } from "@rust-rounds/lib/focus"
 import type { RustcRun } from "@rust-rounds/lib/formats"
+import type { CodeExcerpt } from "@rust-rounds/lib/formats/week"
 import { openingOfWeek } from "@rust-rounds/lib/opening"
 import { E0507, E0507_PROGRAM } from "@rust-rounds/lib/rustc-view/fixture"
 import { QUILLMOSS_WEEK } from "@rust-rounds/lib/sample-week"
@@ -620,6 +621,58 @@ describe("a ticket's flow (RR25, RR29)", () => {
         name: `${first.id} · ${FLOW.steps.academy}`,
       })
     ).toBeInTheDocument()
+  })
+
+  it("shows a ticket's real code at its own lines, under where it is (RR32)", async () => {
+    vi.setSystemTime(new Date("2026-11-19T18:00:00Z"))
+    const excerpt: CodeExcerpt = {
+      repo: "server",
+      commit: "1afd7030d2be8bc47f742b75a12198a0da6387c1",
+      path: "apps/servers/file_host/src/handlers/clock.rs",
+      lines: [96, 97],
+      text: "pub(crate) async fn get_records() {\n\tlet records = all();",
+    }
+    const week = {
+      ...read.week,
+      tickets: [{ ...first, code: [excerpt] }, ...read.week.tickets.slice(1)],
+    }
+    const phone = {
+      ...ports(inMemoryStorage()),
+      week: { ...FLOWED, week },
+      perPoint: true,
+    }
+    const { unmount } = render(<RustWeek ports={phone} />)
+    await settle()
+    press(new RegExp(`^${WORDS.ticketLabel(first.id, first.title)}`))
+    const readPage = screen.getByRole("region", {
+      name: `${first.id} · ${FLOW.steps.read}`,
+    })
+    const where = FLOW.code.where(
+      excerpt.repo,
+      excerpt.path,
+      excerpt.lines,
+      excerpt.commit
+    )
+    expect(within(readPage).getByText(FLOW.code.head)).toBeInTheDocument()
+    const card = within(readPage).getByRole("figure", { name: where })
+    expect(card).toHaveTextContent("get_records")
+    // Numbered from the file's own line, as GitHub and an editor count them.
+    expect(
+      [...card.querySelectorAll("[data-code-gutter]")].map((line) =>
+        line.getAttribute("data-code-gutter")
+      )
+    ).toEqual(["96", "97"])
+    unmount()
+  })
+
+  it("shows no code section on a ticket that reads none", async () => {
+    vi.setSystemTime(new Date("2026-11-19T18:00:00Z"))
+    const phone = { ...ports(inMemoryStorage()), week: FLOWED, perPoint: true }
+    const { unmount } = render(<RustWeek ports={phone} />)
+    await settle()
+    press(new RegExp(`^${WORDS.ticketLabel(first.id, first.title)}`))
+    expect(screen.queryByText(FLOW.code.head)).toBeNull()
+    unmount()
   })
 
   it("says a mark it couldn't keep over the look over it opens", async () => {

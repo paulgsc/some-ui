@@ -27,6 +27,7 @@ import type { JSX, ReactNode } from "react"
 import { useSyncExternalStore } from "react"
 import { pointRecording, PointTakes } from "@rust-rounds/components/point-takes"
 import { OpeningPage } from "@rust-rounds/components/rust-week/opening"
+import { RealCode } from "@rust-rounds/components/rust-week/real-code"
 import { RunView } from "@rust-rounds/components/rustc-run"
 import { Tracker } from "@rust-rounds/components/work-tracker"
 import { currentPick } from "@rust-rounds/lib/decisions"
@@ -233,6 +234,7 @@ const ReadPage = ({
     <>
       <p>{ticket.spec}</p>
       <Constraints week={held.week} ticket={ticket} />
+      <RealCode ticket={ticket} />
       <CodeCard
         code={ticket.program}
         label={ticket.id}

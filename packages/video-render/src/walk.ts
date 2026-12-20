@@ -16,12 +16,13 @@
  * in turn and a ring on each tap.
  */
 
+import { FULL_COMMIT } from "@some-ui/core-utils"
 import { z } from "zod"
 
 import { WALK_SCHEMA } from "./clip"
 import type { Parsed } from "./cut-list"
 import { problemsOf } from "./cut-list"
-import { COMMIT as COMMIT_HEX, RUN_ID, WALK_APP } from "./snip-id"
+import { RUN_ID, WALK_APP } from "./snip-id"
 
 export const WALKS_SCHEMA = "some-ui.walks/1"
 export const WALKS_GIVEN_SCHEMA = "some-ui.walks-given/1"
@@ -117,7 +118,7 @@ const WalkRecordSchema = z
   })
 export type WalkRecord = z.infer<typeof WalkRecordSchema>
 
-const COMMIT = z.string().regex(COMMIT_HEX, "a commit's 40 hex digits")
+const COMMIT = z.string().regex(FULL_COMMIT, "a commit's 40 hex digits")
 const RUN = z.string().regex(RUN_ID, "a capture run's id, in digits")
 
 const appsOnce = (
