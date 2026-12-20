@@ -469,11 +469,17 @@ also has a way out.
 >   (`apps/www/src/components/call-videos-share.tsx`, over
 >   `apps/www/src/lib/call-videos/runtime.ts`), one share at a time, whose
 >   "Not now" lets it go and, once its sheet had opened, says the video may
->   have gone (C2459); and an episode's thumbnail Save
+>   have gone (C2459); an episode's thumbnail Save
 >   (`apps/www/src/components/episode-thumbnail.tsx`, through
 >   `useShareIntent` and `saveThumbnail` in
 >   `apps/www/src/lib/call-videos/index.ts`), whose "Not now" says in its own
->   words that the thumbnail may have gone once a sheet had opened. Also: a
+>   words that the thumbnail may have gone once a sheet had opened;
+>   Studio's Video notes' Download all
+>   (`apps/www/src/components/studio/video-notes-sending.tsx`, over the
+>   share and `letGoDownload` in
+>   `apps/www/src/lib/episode-feedback/video-notes/runtime.ts`), whose "Not
+>   now" marks no note downloaded and, once the sheet had opened, says the
+>   zip may have gone. Also: a
 >   video home holds coming to the phone, on a feed episode's page, a cards
 >   essay's and a template's preview
 >   (`apps/www/src/components/video-fetch.tsx`), whose "Not now" stops it
@@ -586,9 +592,11 @@ also has a way out.
 > date moved to `Input:` (SC2, #4039), 104 files (205 sites) are
 > `Grandfathered:` and 2 (4) `Input:`; the check passes. Row 13 (Studio's video play) disables nothing: the play event
 > turns its label to Pause at once, a second tap pauses, and a play that
-> fails says so. Amended with #3972's row 14: a video coming to the phone
-> says how far it has got with a way out, from `video-fetch.tsx`, which
-> disables nothing; the groups are unchanged.
+> fails says so. Amended with #3972's row 12: Video notes' Download all
+> says its wait from a file of its own, so the notes screen's other
+> controls stay counted; the groups are unchanged. Amended with row 14: a
+> video coming to the phone says how far it has got with a way out, from
+> `video-fetch.tsx`, which disables nothing; the groups are unchanged.
 
 ## One translation per fact: every module receives it
 
