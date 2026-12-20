@@ -57,6 +57,10 @@ export const REACTION_DESIGNS = [
 ] as const
 export type ReactionDesign = (typeof REACTION_DESIGNS)[number]
 
+/** Whether `design` draws in the Ember stage's sidebar, not over the talk layout. */
+export const inSidebar = (design: string): boolean =>
+  design === "exit-queue-v1" || design === "auditorium-v1"
+
 /** Who a comment is from: a focus-group listener, or the measure itself. */
 export const COMMENT_SOURCES = ["engineer", "lay", "measured"] as const
 

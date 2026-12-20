@@ -138,6 +138,7 @@ import {
 } from "./preview-mark"
 import {
   drawReaction,
+  inSidebar,
   REACTION_DESIGNS,
   reactionAt,
   ReactionParamsSchema,
@@ -297,6 +298,15 @@ export const layoutsOfKind = (kind: Kind): ReadonlyArray<Layout> => {
   const by: RegionsByLayout = REGIONS_OF[kind]
   return LAYOUTS.filter((l) => by[l] !== undefined)
 }
+
+/** The layouts `kind` draws in, in `design`: a reaction's sidebar designs only on the Ember stage. */
+export const layoutsOfDesign = (
+  kind: Kind,
+  design: string
+): ReadonlyArray<Layout> =>
+  kind === "reaction"
+    ? layoutsOfKind(kind).filter((l) => (l === "ember") === inSidebar(design))
+    : layoutsOfKind(kind)
 
 /**
  * Why a burn-in drawn in `own` layout over scenes in `spans` (a whole

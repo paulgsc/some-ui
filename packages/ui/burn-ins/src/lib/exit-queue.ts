@@ -320,14 +320,16 @@ export const moved = (b: TextBlock, y: number, a: number): TextBlock => ({
 
 /** What the queue shows `ms` into the signal. */
 export function exitQueueAt(d: ExitQueueDrawing, ms: number): TextFrame {
-  const q = d.input
-  const i = Math.floor(ms / q.stepMs)
-  const now = presentAt(q, i)
+  // Each figure stands until its own departure, staggered across its step.
+  const gone = new Set(
+    d.departures.filter((x) => x.atMs <= ms).map((x) => x.figure)
+  )
+  const start = presentAt(d.input, 0)
   const panels: Array<Panel> = []
   const blocks: Array<TextBlock> = [d.label]
   for (const [k, f] of d.figures.entries()) {
     // A figure gone a while ago is a faint place in the line; one leaving walks right and fades.
-    if (k < now) {
+    if (k < start && !gone.has(k)) {
       panels.push(...figureAt(f, { head: HEAD, body: BODY }, 0.95, 0))
       continue
     }
