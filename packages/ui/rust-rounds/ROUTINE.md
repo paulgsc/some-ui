@@ -266,6 +266,9 @@ deliberation screens). Both were in place before this section reached
     recommendation. It is not always the best one: vary week to week whether
     the recommended option is best, another listed option is, or the best
     isn't listed at all. The list is never exhaustive.
+    Vary which letter it gets, too, fork to fork: the owner may copy a ticket
+    for any chat (RR35), which sees the options' letters, so a recommendation
+    always at `A` would give it away.
   - `decision`: what the agent would do, in a line. `why`: its case, argued
     honestly, as an engineer holding that model would argue it.
   - `model`: `{"id","name"}`, the model of Rust the option rests on. One id,

@@ -331,7 +331,7 @@ export const WEEK_WORDS = {
       cameBack: (worked: CameBackWith): string => {
         switch (worked) {
           case "none": {
-            return "Kept with this ticket: you copied it and worked alone."
+            return "Kept with this ticket: you copied it for a chat, and worked it alone."
           }
           case "other": {
             return KEPT_WITH("another model")
