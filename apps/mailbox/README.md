@@ -274,7 +274,9 @@ role, and it is the owner's call, so it is not built.
   `PUT /api/v1/routine/prompts/:stamp` takes it), so the drama that answers it is the
   `drama` folder's `drama-<stamp>.json`, and also `rust-YYYYMMDDTHHMMSSmmmZ.prompt.json` (MB2,
   C2561, RR36 paulgsc/some-ui#4058), a Rust Rounds ask named for its stamp the same way, the
-  family's second member, so the routine it is for finds it in the listing it reads anyway; and `feedback` takes `feedback-<id>.json`, named for
+  family's second member, so the routine it is for finds it in the listing it reads anyway, and
+  `rust-YYYYMMDDTHHMMSSmmmZ.paste.json` (MB2, C2564), the paste a `try` ask is about, named for
+  the ask's stamp; and `feedback` takes `feedback-<id>.json`, named for
   the phone's id for the note (1 to 64 letters, digits, `-` or `_`); and `pickup` takes
   `pickup-<note>-<seq>.json` and `picked` takes `picked-<note>-<seq>.json`, named for the
   take's id (as a transcript's `<note>`) and the number of its ready-for-pickup move on home
@@ -297,7 +299,11 @@ role, and it is the owner's call, so it is not built.
   (MB2, the owner's route a on paulgsc/some-ui#2401), named for when the build-journal session
   listed Drive's takes folder, in UTC to the second, so each list goes under a new name.
   `brief` also takes `rust-week-YYYY-wNN.json` (MB2, RR12 paulgsc/some-ui#2687), a week of Rust
-  Rounds named for the ISO week it opens, which is its `id`. `brief` also takes
+  Rounds named for the ISO week it opens, which is its `id`, and `rust-week-YYYY-wNN-rN.json`
+  (MB2, RR34 paulgsc/some-ui#4056, C2564) for the week revised to fold a focus in, `N` from 2
+  with no leading zero, the same week's `id`. `brief` also takes
+  `rust-answer-YYYYMMDDTHHMMSSmmmZ.json` (MB2, C2564), the routine's answer to a Rust Rounds
+  ask, named for the digits of the ask's stamp. `brief` also takes
   `rust-essay-YYYY-wNN.json` (MB2, RR16 paulgsc/some-ui#2691), the script of the essay that
   answers a week of Rust Rounds, named for that week, its `week.id`, and
   `rust-essay-YYYY-wNN-rN.json` for a correction, `N` from 2 with no leading zero.
@@ -322,7 +328,8 @@ role, and it is the owner's call, so it is not built.
   must be UTF-8 JSON with no byte-order mark.
 - **Schema**: the top-level `schema` must be `some-ui.job-digest/1`, `some-ui.job-decisions/1`,
   `some-ui.job-scouts/1`, `some-ui.routine-scene/1`, `some-ui.routine-drama/1`, `some-ui.routine-run/1`,
-  `some-ui.routine-opened/1`, `some-ui.leetype-session/1`, `some-ui.leetype-log/1`, `some-ui.voice-transcript/1`, `some-ui.routine-index/1`, `some-ui.reflection/1`, `some-ui.drama-prompt/1`, `some-ui.episode-note/1`, `some-ui.take-pickup/1`, `some-ui.take-picked/1`, `some-ui.snips/1`, `some-ui.deploy-wanted/1`, `some-ui.deploy-applied/1` or `some-ui.job-outcome/1` to match the folder (and `some-ui.drive-takes/1` for a list of Drive's takes in `brief`, `some-ui.rust-week/2` (or the earlier `/1`) for a week of Rust Rounds, `some-ui.rust-essay/1` for an essay's script, `some-ui.interview-week/2` (or the earlier `/1`) for a week of mock interview, `some-ui.interview-week/3` for a real step's mock session, `some-ui.interview-essay/1` for an interview essay's script, `some-ui.job-brief/3` (or the earlier `/2`) for a next step's brief, `some-ui.job-application/1`, `some-ui.job-waiting/1` and `some-ui.job-step/1` for the rest of the family of jobs events read from mail in `outcome`, and `some-ui.rust-ask/1` for a Rust Rounds ask in `prompt`). The Worker checks that and nothing deeper, except for a transcript, an index, a reflection, a prompt, a note on an episode, a take ready for pickup, an answer to one, a snip list, a deploy ask, a deploy record, an outcome read from a reply, an application read from a confirmation, a reply that waits, a list of Drive's takes, a week's `id`, which must be the name's (below), an interview week's question and card ids, and a next step's brief's `outcomeId` (the name's), outcome and top-level keys; the readers validate the full shape.
+  `some-ui.routine-opened/1`, `some-ui.leetype-session/1`, `some-ui.leetype-log/1`, `some-ui.voice-transcript/1`, `some-ui.routine-index/1`, `some-ui.reflection/1`, `some-ui.drama-prompt/1`, `some-ui.episode-note/1`, `some-ui.take-pickup/1`, `some-ui.take-picked/1`, `some-ui.snips/1`, `some-ui.deploy-wanted/1`, `some-ui.deploy-applied/1` or `some-ui.job-outcome/1` to match the folder (and `some-ui.drive-takes/1` for a list of Drive's takes in `brief`, `some-ui.rust-week/2` (or the earlier `/1`) for a week of Rust Rounds, `some-ui.rust-essay/1` for an essay's script, `some-ui.interview-week/2` (or the earlier `/1`) for a week of mock interview, `some-ui.interview-week/3` for a real step's mock session, `some-ui.interview-essay/1` for an interview essay's script, `some-ui.job-brief/3` (or the earlier `/2`) for a next step's brief, `some-ui.job-application/1`, `some-ui.job-waiting/1` and `some-ui.job-step/1` for the rest of the family of jobs events read from mail in `outcome`, `some-ui.rust-ask/1` for a Rust Rounds ask and `some-ui.rust-paste/1` for the paste it is
+  about in `prompt`, and `some-ui.rust-answer/1` for the routine's answer to an ask in `brief`). The Worker checks that and nothing deeper, except for a transcript, an index, a reflection, a prompt, a note on an episode, a take ready for pickup, an answer to one, a snip list, a deploy ask, a deploy record, an outcome read from a reply, an application read from a confirmation, a reply that waits, a list of Drive's takes, a week's `id`, which must be the name's (below), an interview week's question and card ids, and a next step's brief's `outcomeId` (the name's), outcome and top-level keys; the readers validate the full shape.
 - **A scene** is `{"schema":"some-ui.routine-scene/1","answers":"<reflection>","title":"<the
   scene folder's name>","decks":[<read-aloud deck>,<lens deck>]}`, each deck exactly as the
   phone's word set check takes it. **A drama** is `{"schema":"some-ui.routine-drama/1",
@@ -494,6 +501,20 @@ role, and it is the owner's call, so it is not built.
   as sent carries a `data:` URI, a Drive link or a run of 256 or more base64 characters, by
   the transcript's tests. A prompt is about 40 KB today, most of it the tree prompt; home
   takes one of at most 256 KiB of text, so a file is well under the cap.
+- **The paste a `try` ask is about** is `{"schema":"some-ui.rust-paste/1","prompt","ref","text"}`
+  (C2564): the ask's stamp, which the name carries; the paste's line, `<week>:PASTE:<at>`; and
+  its text as the phone kept it, 1 to 20 000 characters. Home puts it with the ask, so the
+  routine reads a paste of a week still open, whose record `pnpm monday pull` doesn't have yet.
+  Every key is required, and any other key is `422`, as is a name that does not carry
+  `prompt`.
+- **The routine's answer to a Rust Rounds ask** is
+  `{"schema":"some-ui.rust-answer/1","prompt","at","outcome","note"?}` (C2564): the ask's stamp,
+  whose digits the name carries; when the routine answered; and what came of it, `folded` (a
+  week revised, for `focus`), `listed` (commands to try, for `try`) or `refused` (no answer it
+  can give, such as a take that was deleted), with an optional `note` of one line, at most 200
+  characters. The routine puts it last, once the ask is answered; home's pass lists `brief`
+  every time, so it stops starting the routine for that ask (paulgsc/server#1584). Any other
+  key is `422`.
 - **A Rust Rounds ask** is `{"schema":"some-ui.rust-ask/1","prompt","ask","due","ref"}`
   (C2561): its stamp (`rust-YYYYMMDDTHHMMSSmmmZ`, which the name carries), what it asks of the
   routine (`try`: commands to test each guess a chat brought back, RR36; `focus`: a focus to
@@ -889,7 +910,12 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   [paulgsc/some-ui#4093](https://github.com/paulgsc/some-ui/issues/4093): "Yeah, for all the
   decisions, go with the natural recommendation"; recorded on
   [paulgsc/some-ui#2231](https://github.com/paulgsc/some-ui/issues/2231#issuecomment-7893158408)),
-  which only home puts and the routine reads, as a drama prompt. Every request passes `authenticate` and then one of `serve`'s
+  which only home puts and the routine reads, as a drama prompt; and, beside it, the paste a
+  `try` ask is about (`rust-…paste.json`, `rustPasteRefusal` in `ask-companions.ts`), which home
+  puts with the ask; and `brief` takes the routine's answer to an ask (`rust-answer-…`,
+  `rustAnswerRefusal`) and a week revised to fold a focus in (`rust-week-…-rN`,
+  `rustWeekRefusal`), both put by the routine and read by home (RR34, C2564; the owner's word
+  is recorded on the call). Every request passes `authenticate` and then one of `serve`'s
   `may(grant.get | put | ask | move)` checks before anything reaches the store, and
   `GET /v1/bell` passes `authenticate` and `listen`'s `grant.listen` check before anything
   reaches the bell.
@@ -936,7 +962,13 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   `ask`, `due` and `ref`, a name that does not carry `prompt`, an `ask` beyond `try` and
   `focus`, a `due` before the stamp's moment, more than 28 days after it or on a day the
   calendar lacks, or a `ref` looser than
-  `NOTE_REF`),
+  `NOTE_REF`), loosens the `rust-…paste.json` name or `rustPasteRefusal` (a key beyond
+  `schema`, `prompt`, `ref` and `text`, a name that does not carry `prompt`, a `ref` that is not a
+  paste's line, or a `text` empty or past 20 000 characters), loosens the `rust-answer-…` name or
+  `rustAnswerRefusal` (a key beyond `schema`, `prompt`, `at`, `outcome` and `note`, a `prompt`
+  the name does not carry, an `outcome` beyond `folded`, `listed` and `refused`, or a `note`
+  looser than `isLine` or past 200 characters), loosens the `rust-week` name's `-rN` (an `N`
+  below 2 or with a leading zero) or lets a revision carry another week's `id`,
   loosens the `job-brief` name or `jobBriefRefusal` (`brief-shapes.ts`: a key beyond
   `some-ui.job-brief/3`'s and `/2`'s, a schema beyond those two, an `outcomeId` the name does not carry or looser than job-desk's
   `EventIdSchema`, an `outcome` beyond `reply`, `screen`, `interview` and `offer`, or an empty

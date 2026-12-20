@@ -7,6 +7,12 @@
  *   beyond its own (full text: README.md, "Gray-area invariants").
  */
 
+import {
+  RUST_ANSWER_NAME,
+  RUST_PASTE_NAME,
+  rustAnswerRefusal,
+  rustPasteRefusal,
+} from "./ask-companions"
 import { RUST_ASK_NAME, rustAskRefusal } from "./ask-shapes"
 import { JOB_BRIEF_NAME, jobBriefRefusal } from "./brief-shapes"
 import {
@@ -163,10 +169,11 @@ const FOLDERS: {
       // A week of Rust Rounds the Monday routine writes, for home to keep
       // and record its programs (RR12, paulgsc/some-ui#2687). The second
       // version carries each ticket's forks and academy (RR25, RR29); home
-      // reads it from paulgsc/server#1001.
+      // reads it from paulgsc/server#1001. `-r2` on is the week revised to
+      // fold a focus in, its started tickets unchanged (RR34, C2564).
       {
         folder: "brief",
-        name: /^rust-week-\d{4}-w\d{2}\.json$/,
+        name: /^rust-week-\d{4}-w\d{2}(-r(?:[2-9]|[1-9]\d+))?\.json$/,
         schema: ["some-ui.rust-week/2", "some-ui.rust-week/1"],
         refuses: rustWeekRefusal,
       },
@@ -187,6 +194,14 @@ const FOLDERS: {
         name: /^interview-week-step-[A-Za-z0-9_-]{1,64}\.json$/,
         schema: "some-ui.interview-week/3",
         refuses: stepSessionRefusal,
+      },
+      // The routine's answer to a Rust Rounds ask, put last once the ask is
+      // answered, so home stops starting the routine for it (C2561).
+      {
+        folder: "brief",
+        name: RUST_ANSWER_NAME,
+        schema: "some-ui.rust-answer/1",
+        refuses: rustAnswerRefusal,
       },
       // The script of the essay that answers a week, for home to keep and
       // render; `-r2` on is a correction (RR16, paulgsc/some-ui#2691; the
@@ -302,6 +317,13 @@ const FOLDERS: {
         name: RUST_ASK_NAME,
         schema: "some-ui.rust-ask/1",
         refuses: rustAskRefusal,
+      },
+      // The paste a `try` ask is about, put by home with the ask (C2561).
+      {
+        folder: "prompt",
+        name: RUST_PASTE_NAME,
+        schema: "some-ui.rust-paste/1",
+        refuses: rustPasteRefusal,
       },
     ],
   },

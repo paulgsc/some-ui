@@ -808,7 +808,9 @@ export function rustWeekRefusal(
   if (typeof body.id !== "string" || !WEEK_ID.test(body.id)) {
     return "id must be the week's, like 2026-w46"
   }
-  return name === `rust-week-${body.id}.json`
+  // `-r2` on is the week revised (RR34, C2564), named for the same week.
+  const week = name.replace(/-r(?:[2-9]|[1-9]\d+)\.json$/, ".json")
+  return week === `rust-week-${body.id}.json`
     ? null
     : "the name must carry the week's id"
 }
