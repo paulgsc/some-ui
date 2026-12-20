@@ -11,6 +11,7 @@ import { useState } from "react"
 import { cn } from "@some-ui/core-utils"
 import {
   Button,
+  CardLink,
   Sheet,
   SheetContent,
   SheetHeader,
@@ -136,27 +137,33 @@ export const SwitchSheet = ({
             </p>
             <div className="grid grid-cols-2 gap-2">
               {tasks.map((t) => (
-                <button
+                // Each opens its task's start sheet: a card that opens
+                // something is a CardLink (#3234, CDL1).
+                <CardLink
+                  asChild
                   key={t}
-                  type="button"
-                  disabled={t === currentTask}
-                  onClick={() => onChoose(t)}
                   className={cn(
-                    "flex min-h-12 items-center gap-2 rounded-xl border px-3 text-left text-sm",
+                    "min-h-12 gap-2 px-3 py-2 text-sm",
                     t === currentTask && "opacity-50"
                   )}
                 >
-                  <span aria-hidden className="contents">
-                    <ModeGlyph
-                      mode={t}
-                      modes={modes}
-                      className="size-5 shrink-0"
-                    />
-                  </span>
-                  <span className="min-w-0">
-                    {CLOCK_WORDS.dial.mode(t, modes)}
-                  </span>
-                </button>
+                  <button
+                    type="button"
+                    disabled={t === currentTask}
+                    onClick={() => onChoose(t)}
+                  >
+                    <span aria-hidden className="contents">
+                      <ModeGlyph
+                        mode={t}
+                        modes={modes}
+                        className="size-5 shrink-0"
+                      />
+                    </span>
+                    <span className="min-w-0">
+                      {CLOCK_WORDS.dial.mode(t, modes)}
+                    </span>
+                  </button>
+                </CardLink>
               ))}
             </div>
           </>
