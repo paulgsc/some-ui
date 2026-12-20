@@ -39,6 +39,12 @@ export const TURN_WORDS = {
       "Home can't be reached right now. It has what you said. Type the words for now.",
     awayOnPhone:
       "Home can't be reached right now. What you said is kept on this phone and goes home later. Type the words for now.",
+    unpairedOnHome:
+      "This phone isn't paired with home now, so home's words can't come back here. Home has what you said. Type the words for now.",
+    unpairedOnPhone:
+      "This phone isn't paired with home. What you said is kept on this phone and goes home once it is paired. Type the words for now.",
+    homeUnreadable:
+      "Home has what you said, but this phone can't read the words it sent back. Type the words for now.",
     takeFull:
       "There's no room on this phone for another take until home has the ones before it. Type it instead.",
     takeNotKept: "Couldn't keep that take. Try again, or type it.",

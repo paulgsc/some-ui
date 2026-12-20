@@ -22,11 +22,13 @@
  *   words go to That's right / Fix, unless they come after the deadline, which
  *   an ask still out doesn't move. It stops waiting at once, the take kept and
  *   the question taking typed words, when the take is silent (D4), when home
- *   doesn't answer (it can't be reached), and when home says it knows no words
- *   for a take the phone has read back that home holds; otherwise at the
- *   deadline. Where it says the take is kept comes from what the phone has read
- *   back of home (or home's own word that it holds it), never from home not
- *   knowing it. A take let go while under way (Type instead, Skip, the screen
+ *   doesn't answer (it can't be reached), when the phone is no longer paired,
+ *   when home answers in a shape this phone can't read, and when home says it
+ *   knows no words for a take the phone has read back that home holds;
+ *   otherwise at the deadline; each said as itself (HA1, #3172). Where it says
+ *   the take is kept comes from what the phone has read back of home (or
+ *   home's own word that it holds it, which an answer it can't read is),
+ *   never from home not knowing it. A take let go while under way (Type instead, Skip, the screen
  *   going) is kept, and the screen counts it. A phone never paired listens
  *   through its recognizer as before (LS1), and with neither, takes typed
  *   words; for `AWAY_MS` after home didn't answer, while the phone holds the
@@ -34,9 +36,10 @@
  *   the phone has one, and takes typed words when not, and the next question
  *   to open after that offers "Say it" again (`./machine`'s `step`).
  * - _Family:_ hosts with and without an on-device recognizer × home paired
- *   or not × home reachable, busy or not × the take held by home or not yet
- *   (as read back, and as home says) × home's words arriving, never, or
- *   empty, and home's read missing (`404` for a take it holds) × the page
+ *   or not (at the take, or no longer while it waits) × home reachable, busy
+ *   or not × the take held by home or not yet (as read back, and as home
+ *   says) × home's words arriving, never, empty, or unreadable here, and
+ *   home's read missing (`404` for a take it holds) × the page
  *   shown or hidden while home hears × every way a take ends (kept, kept
  *   silent, too short, no room, failed, the microphone refused) × a
  *   cancel before, during or after the take.
@@ -45,7 +48,8 @@
  *   screen that says it, a hidden page asks nothing, a busy link is asked
  *   again, an ask still out at the deadline doesn't move it and its late words
  *   are dropped, "Say it" comes back on the same screen once home is no longer
- *   skipped, the deadline ends in typing with the take kept where the phone
+ *   skipped, an unpaired phone and an unreadable answer settle at once in
+ *   their own words, the deadline ends in typing with the take kept where the phone
  *   read back it is, no answer and a missing read for a held take settle at
  *   once, a silent take settles without asking, and a cancel during a take
  *   counts it; www's `lib/idea-takes` test ("IH1") runs the same through the
@@ -177,7 +181,7 @@ function unkept(end: TakeEnd): Listened {
 function keptAs(
   state: HearingState,
   on: boolean,
-  why: "late" | "noWords" | "away"
+  why: Extract<Listened, { kind: "kept" }>["why"]
 ): Next {
   return {
     state: { ...state, phase: DONE },
@@ -271,7 +275,10 @@ function answered(
   timing: HearingTiming
 ): Next {
   const { answer, holds } = event
-  if (event.now >= phase.until) {
+  // An unpaired phone or an answer it can't read says itself, deadline or
+  // not (HA1): neither is "not heard in time".
+  const itself = answer.kind === "unpaired" || answer.kind === "unreadable"
+  if (event.now >= phase.until && !itself) {
     // Past the deadline: whatever home says now is too late for this answer.
     const said = answer.kind === "notYet" || answer.kind === "heard"
     return keptAs(state, phase.held || holds || said, "late")
@@ -289,6 +296,14 @@ function answered(
     case "unreachable": {
       // Home isn't answering: waiting out the deadline would gain nothing.
       return keptAs(state, phase.held || holds, "away")
+    }
+    case "unpaired": {
+      // This phone isn't paired: nothing can be asked until it is (HA1).
+      return keptAs(state, phase.held || holds, "unpaired")
+    }
+    case "unreadable": {
+      // Home answered for the take, in words this phone can't read (HA1).
+      return keptAs(state, true, "unreadable")
     }
     case "notHeld": {
       // This phone has read back that home holds the take, and home says
