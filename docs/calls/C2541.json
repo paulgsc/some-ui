@@ -1,0 +1,21 @@
+{
+  "id": "C2541",
+  "made": "2026-12-20",
+  "by": "claude",
+  "paths": [
+    "packages/ui/rust-rounds/src/lib/monday/bundle.ts",
+    "packages/ui/rust-rounds/ROUTINE.md"
+  ],
+  "chose": "Real code reaches Rust Rounds weeks from 2026-w53 (`REAL_CODE_FROM`), the week Monday 28 December's run writes, and not tomorrow's 2026-w52. A phone reads every week strictly, so a week whose tickets carry `code` is refused by any APK built before RR32; holding the first one back a week gives the APK carrying RR32 time to reach the owner's phones. Until then `finish` refuses `code` on a ticket; from then it asks a ticket on each repository the routine has a clone of.",
+  "options": [
+    "start with the next run (2026-w52), as soon as this merges",
+    "start at 2026-w53, a fixed week a week out",
+    "start only once home says a phone that draws it has asked for a week"
+  ],
+  "gray": "No check or earlier call says when a change to the week format may reach phones that are installed by hand; the owner would see it as a week their phone can't open, or as a week of toy tickets after asking for real code.",
+  "undo": "Record a call that moves this one and change `REAL_CODE_FROM` in bundle.ts (and the week ROUTINE.md names) to the week wanted.",
+  "refs": [
+    "#4054",
+    "#2231"
+  ]
+}

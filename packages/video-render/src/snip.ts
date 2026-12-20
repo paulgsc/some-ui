@@ -27,6 +27,7 @@
  *   renderer draws, and refuses one home did not hand: never a blank frame.
  */
 
+import { FULL_COMMIT } from "@some-ui/core-utils"
 import { z } from "zod"
 
 import { clipPath } from "./clip"
@@ -36,7 +37,7 @@ import type { PageOf, Pages } from "./page"
 import { PAGES_DIR, pageScreen, pagesOf } from "./page"
 import type { Screen } from "./screen"
 import { parseScreens, RegionSchema, SCREENS_SCHEMA } from "./screen"
-import { COMMIT, SNIP_ID } from "./snip-id"
+import { SNIP_ID } from "./snip-id"
 import type { WalksGiven } from "./walk"
 import { walkPicturePath, walkSlice } from "./walk"
 import type { ZoomOptions } from "./zoom"
@@ -139,7 +140,7 @@ export const SnipRecordSchema = z
   })
 export type SnipRecord = z.infer<typeof SnipRecordSchema>
 
-const commit = z.string().regex(COMMIT, "a commit's 40 hex digits")
+const commit = z.string().regex(FULL_COMMIT, "a commit's 40 hex digits")
 
 /**
  * A capture's manifest as a reader takes it: the snips of one commit and the

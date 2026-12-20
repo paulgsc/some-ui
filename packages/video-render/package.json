@@ -19,6 +19,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./assets": "./src/assets.ts",
+    "./clones": "./src/cli-clones.ts",
     "./cues": "./src/cues.ts",
     "./cuts": "./src/cuts.ts",
     "./feedback": "./src/feedback.ts",

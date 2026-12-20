@@ -18,7 +18,13 @@
  * - a seed ticket's source, as a sentence at the end of its spec (#2685);
  * - **the opening**, the standing set copied as it stands
  *   (`@rust-rounds/lib/opening`, C737): a week whose opening isn't the set
- *   is refused.
+ *   is refused;
+ * - **real code's commit and lines** (RR32, #4054): the model names a
+ *   repository, a path and lines; code pins the commit the bundle's
+ *   `next.code` gives (or an earlier one the model names, to read code as
+ *   it stood before a fix) and copies the lines in from that commit (`read`),
+ *   refusing a file or lines that aren't there. From `REAL_CODE_FROM`, at
+ *   least one ticket reads each repository the bundle gives a commit for.
  *
  * What it holds beyond the parsers: each deep dive said in 2 to 5 minutes
  * (C103), every question, best, beside and deep dive scene within the
@@ -38,11 +44,16 @@ import {
 import type { Reference, Week, WeekV2 } from "@rust-rounds/lib/formats/week"
 import type {
   Bundle,
+  CodeHeads,
   EndedTicket,
   EndedWeek,
   History,
 } from "@rust-rounds/lib/monday/bundle"
-import { judgedOf, judgedWeek } from "@rust-rounds/lib/monday/bundle"
+import {
+  judgedOf,
+  judgedWeek,
+  REAL_CODE_FROM,
+} from "@rust-rounds/lib/monday/bundle"
 import { AREAS } from "@rust-rounds/lib/monday/topics"
 import type {
   EssayTicketValues,
@@ -50,6 +61,7 @@ import type {
   ForkValues,
   PointValues,
   Values,
+  WeekTicketValues,
 } from "@rust-rounds/lib/monday/values"
 import { ValuesSchema } from "@rust-rounds/lib/monday/values"
 import { openingOfWeek, STANDING_OPENING } from "@rust-rounds/lib/opening"
@@ -58,7 +70,15 @@ import {
   oversizeWeek,
   readWeek,
 } from "@rust-rounds/lib/week-check"
-import { assertNever, pacificDay } from "@some-ui/core-utils"
+import type { ReadFile } from "@some-ui/core-utils"
+import {
+  assertNever,
+  CODE_REPO_NAMES,
+  CODE_REPOS,
+  codeRefName,
+  excerptAt,
+  pacificDay,
+} from "@some-ui/core-utils"
 import type { Essay, EssayFork, EssayPointAnswer } from "@some-ui/video-render"
 import {
   ESSAY_CHART_ROWS,
@@ -484,10 +504,51 @@ function buildEssay(
   return parsed.value
 }
 
+/**
+ * A ticket's real code (RR32) as the week holds it: each reference pinned at
+ * the commit `heads` gives its repository, with its lines read there; or
+ * `undefined` and a problem for each that can't be.
+ */
+function codeOf(
+  ticket: WeekTicketValues,
+  heads: CodeHeads | null,
+  read: ReadFile,
+  problems: Array<string>
+): WeekV2["tickets"][number]["code"] {
+  if (ticket.code === undefined) return undefined
+  if (heads === null) {
+    problems.push(
+      `week: ${ticket.id} reads real code, which weeks from ${REAL_CODE_FROM} do; leave its code out`
+    )
+    return undefined
+  }
+  const code = []
+  for (const at of ticket.code) {
+    const head = heads[at.repo]
+    if (head === undefined) {
+      problems.push(
+        `week: ${ticket.id}: ${codeRefName(at)}: no clone of ${CODE_REPOS[at.repo]} was given to prepare, so read only ${listed(heads)}`
+      )
+      continue
+    }
+    const ref = { ...at, commit: at.commit ?? head }
+    const excerpt = excerptAt(ref, read)
+    if (excerpt.ok) code.push({ ...ref, text: excerpt.text })
+    else problems.push(`week: ${ticket.id}: ${codeRefName(at)}: ${excerpt.why}`)
+  }
+  // Each one left out already says why.
+  return code.length > 0 ? code : undefined
+}
+
+/** The repositories `heads` gives a commit for, as a problem names them. */
+const listed = (heads: CodeHeads): string =>
+  CODE_REPO_NAMES.filter((r) => heads[r] !== undefined).join(" and ") || "none"
+
 function buildWeek(
   bundle: Bundle,
   values: Values,
   runs: Readonly<Record<string, RustcRun>>,
+  read: ReadFile,
   problems: Array<string>
 ): { file: WeekV2; held: Week } | null {
   const next = bundle.next
@@ -544,6 +605,14 @@ function buildWeek(
       if (area !== undefined) named.add(area.reference)
     }
   const references = ReferenceSchema.options.filter((r) => named.has(r))
+  // At least one ticket reads each repository the routine has a clone of
+  // (RR32): the owner's own code, from both sides, every week.
+  if (next.code !== null)
+    for (const repo of CODE_REPO_NAMES.filter((r) => next.code?.[r]))
+      if (!given.tickets.some((t) => t.code?.some((c) => c.repo === repo)))
+        problems.push(
+          `week: no ticket reads real code from ${repo}; at least one does each week`
+        )
   const week = {
     schema: WEEK_SCHEMA,
     id: next.id,
@@ -557,26 +626,29 @@ function buildWeek(
     story: given.story,
     opening: openingOfWeek(),
     sla: given.sla,
-    tickets: given.tickets.map(({ seed, ...ticket }) =>
-      seed === undefined
+    tickets: given.tickets.map((values) => {
+      const { seed, code: _named, ...rest } = values
+      const code = codeOf(values, next.code, read, problems)
+      const ticket = code === undefined ? rest : { ...rest, code }
+      return seed === undefined
         ? ticket
         : { ...ticket, spec: `${ticket.spec} ${seedLine(seed)}` }
-    ),
+    }),
     references: references.length > 0 ? references : ["rust-reference"],
     rubric: "solo",
   }
-  const read = readWeek(week)
-  if (!read.ok) {
+  const reading = readWeek(week)
+  if (!reading.ok) {
     problems.push(
-      ...read.problems.map((p) => `week: ${describeWeekProblem(p)}`)
+      ...reading.problems.map((p) => `week: ${describeWeekProblem(p)}`)
     )
     return null
   }
-  for (const { key, what, expect } of programsOf(read.week.tickets))
+  for (const { key, what, expect } of programsOf(reading.week.tickets))
     checkRun(what, expect, runs[key], problems)
   // Its essay restates each fork's question, and its question scene the
   // whole ticket, as written, so the week holds the room they take there.
-  for (const ticket of read.week.tickets) {
+  for (const ticket of reading.week.tickets) {
     const points = ticket.forks.map((fork) => fork.question)
     for (const unfit of [
       ...pointsFit(ticket.id, points),
@@ -596,7 +668,7 @@ function buildWeek(
     )
   const oversize = oversizeWeek(file)
   if (oversize !== null) problems.push(`week: ${describeWeekProblem(oversize)}`)
-  return problems.length > before ? null : { file, held: read.week }
+  return problems.length > before ? null : { file, held: reading.week }
 }
 
 /** Whether rustc did with `what` what its `expect` says, as home records it. */
@@ -645,6 +717,7 @@ export function finish({
   history,
   values: input,
   runs,
+  read = (): ReturnType<ReadFile> => ({ kind: "no-clone" }),
 }: {
   readonly bundle: Bundle
   readonly history: History
@@ -654,6 +727,11 @@ export function finish({
    * `programsOf`'s keys.
    */
   readonly runs: Readonly<Record<string, RustcRun>>
+  /**
+   * A file at a commit, from the clones `prepare` was given (RR32), to read
+   * next week's real code; none given, none read.
+   */
+  readonly read?: ReadFile
 }): Finished {
   const parsed = ValuesSchema.safeParse(input)
   if (!parsed.success) {
@@ -666,7 +744,7 @@ export function finish({
   }
   const values = parsed.data
   const problems: Array<string> = []
-  const built = buildWeek(bundle, values, runs, problems)
+  const built = buildWeek(bundle, values, runs, read, problems)
   const week = built?.held ?? null
 
   const owed = new Set(bundle.essays.map((e) => e.week))

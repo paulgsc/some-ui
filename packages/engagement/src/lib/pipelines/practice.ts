@@ -409,11 +409,22 @@ const rustRounds: Pipeline = {
   name: "Rust Rounds",
   wing: "practice",
   domain: "rust",
-  opened: {
-    kind: "not-measured",
-    why: "A week's ticket is counted when one is on screen, and Practice's home card when listed; nothing is counted each time it is shown.",
-  },
+  opened: { kind: "root", affordance: "screen" },
   affordances: [
+    // Rust Rounds itself, on screen: its root, so every day it is opened
+    // counts, a ticket opened or not (RR32, #4054). Real code in the week
+    // is judged by these counts before and after it lands, never by feel.
+    {
+      id: "screen",
+      surface: "apk",
+      name: "Rust Rounds",
+      routes: ["/rust-rounds"],
+      offer: null,
+      emits: ["taken", "left"],
+      // Opening Rust Rounds is not doing anything in it: opened, not touched.
+      touches: false,
+      places: [{ id: "screen", name: "Rust Rounds" }],
+    },
     // One way into Rust Rounds (RD3b, C2390): its cards' `taken` and `left`
     // carry the entry's id.
     {
