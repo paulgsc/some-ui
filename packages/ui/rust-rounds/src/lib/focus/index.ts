@@ -16,6 +16,7 @@
  * A focus with no cadence chosen, or whose ask never reached home, still
  * reaches Monday's routine through the week's record: nothing said is lost.
  */
+import type { RustAskBody } from "@some-ui/core-utils"
 import {
   addDays,
   askStamp,
@@ -37,21 +38,13 @@ const TOMORROW_HOUR = 6
 
 /**
  * An ask of the Rust Rounds routine as the phone sends it home
- * (`PUT /routine/prompts/:stamp`, paulgsc/server#1584): what it asks, when
- * it is due, and the take or paste it is about, never a copy of it. Home
- * files it for the mailbox as `some-ui.rust-ask/1` (C2561), its `stamp`
- * there the body's `prompt`. `try` is RR36's, a guess a chat brought back;
- * `focus` is RR34's.
+ * (`PUT /routine/prompts/:stamp`, paulgsc/server#1584): the Rust member of
+ * the one body every writer of that route builds (`RoutineAskBody` in
+ * `@some-ui/core-utils`, C2563). Home files it for the mailbox as
+ * `some-ui.rust-ask/1` (C2561), its `stamp` there the body's `prompt`.
+ * `try` is RR36's, a guess a chat brought back; `focus` is RR34's.
  */
-export type RoundsAsk = {
-  /** `rust-` and the moment it was asked, to the millisecond. */
-  readonly stamp: string
-  readonly ask: "try" | "focus"
-  /** When the routine should answer it, ISO 8601. */
-  readonly due: string
-  /** The line of the take or paste it is about. */
-  readonly ref: string
-}
+export type RoundsAsk = RustAskBody
 
 /**
  * When a focus folded in at `folded` (ISO 8601) on `cadence` is due, or
