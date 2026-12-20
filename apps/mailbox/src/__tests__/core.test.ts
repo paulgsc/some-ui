@@ -2251,6 +2251,90 @@ describe("drama prompts", () => {
   })
 })
 
+describe("a Rust Rounds ask, the prompt family's second member (C2561)", () => {
+  const ASK = {
+    schema: "some-ui.rust-ask/1",
+    prompt: "rust-20261220T180501234Z",
+    ask: "try",
+    due: "2026-12-20T18:05:01.234Z",
+    ref: "came-back:2026-w51:t2:1",
+  }
+  const NAME = "rust-20261220T180501234Z.prompt.json"
+  const asHome = (
+    d: Deps,
+    name: string,
+    body: unknown = ASK
+  ): Promise<Response> =>
+    put(d, "prompt", name, { token: HOME, body: JSON.stringify(body) })
+
+  it("home puts it beside the drama prompts, and the routine finds it in the same listing", async () => {
+    const d = deps()
+    expect((await asHome(d, `${STAMP}.prompt.json`, ASKED_FOR)).status).toBe(
+      201
+    )
+    expect((await asHome(d, NAME)).status).toBe(201)
+    expect(
+      (
+        await asHome(d, "rust-20261220T190000000Z.prompt.json", {
+          ...ASK,
+          prompt: "rust-20261220T190000000Z",
+          ask: "focus",
+          due: "2026-12-21T06:00:00Z",
+        })
+      ).status
+    ).toBe(201)
+    const listed = await json(await send(d, "GET", "/v1/prompt/items"))
+    expect(listed).toMatchObject({
+      items: [
+        { name: `${STAMP}.prompt.json` },
+        { name: NAME },
+        { name: "rust-20261220T190000000Z.prompt.json" },
+      ],
+    })
+    expect(
+      (await put(d, "prompt", NAME, { body: JSON.stringify(ASK) })).status
+    ).toBe(403)
+  })
+
+  it("takes only what it asks, when, and the record's id", async () => {
+    const d = deps()
+    const { ref: _ref, ...unreferenced } = ASK
+    const shapes: ReadonlyArray<readonly [unknown, string]> = [
+      [
+        { ...ASK, text: "the guess, copied" },
+        "text is not part of a Rust Rounds ask",
+      ],
+      [{ ...ASK, ask: "essay" }, "ask must be try or focus"],
+      [
+        { ...ASK, due: "tomorrow" },
+        "due must be when the routine should answer",
+      ],
+      [unreferenced, "ref must be the id of the record it is about"],
+      [{ ...ASK, ref: "a b" }, "ref must be the id of the record it is about"],
+      [
+        { ...ASK, prompt: "rust-20261220T180501235Z" },
+        "the name must carry the ask's stamp",
+      ],
+      [{ ...ASK, prompt: 7 }, "prompt must be the ask's stamp"],
+      [{ ...ASK, schema: "some-ui.drama-prompt/1" }, "schema"],
+    ]
+    for (const [body, why] of shapes) {
+      const answer = await asHome(d, NAME, body)
+      expect([answer.status, await answer.text()]).toEqual([
+        422,
+        expect.stringContaining(why),
+      ])
+    }
+    for (const name of [
+      "rust-20261220T18050123Z.prompt.json",
+      "rust-20261220T180501234Z.json",
+      "rounds-20261220T180501234Z.prompt.json",
+    ]) {
+      expect((await asHome(d, name)).status).toBe(422)
+    }
+  })
+})
+
 const NOTED = {
   schema: "some-ui.episode-note/1",
   note: "3f9c2a1e-7b4d-4c1a-9e2f-0a1b2c3d4e5f",
