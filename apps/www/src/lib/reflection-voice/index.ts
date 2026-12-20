@@ -39,14 +39,33 @@ export function reflectionNotesKept(next: (id: string) => TakeKept): void {
 export type ReflectionVoice = {
   /** Whether `id`'s audio is still being written: not ready to share. */
   readonly isSaving: (id: string) => boolean
+  /**
+   * Tells `listener` each time a take's audio is written, or given up on: the
+   * reflection itself is kept before its audio, so its list says nothing then.
+   */
   readonly onAudioSettled: (listener: () => void) => () => void
+  /** The shelf the reflections' audio is kept on. */
   readonly reflectionAudio: () => BlobShelf
+  /**
+   * One screen's takes of session `sessionId`: made once per mount, on the
+   * phone's microphone unless a test gives its own.
+   */
   readonly phoneVoiceNote: (
     sessionId: string,
     startRecording?: StartRecording
   ) => ReflectionTakes
+  /**
+   * Lets these go, and their audio with them; false, keeping both, if the
+   * list would not store the removal (`sweepOrphans` takes audio that fails
+   * to go).
+   */
   readonly letGoReflections: (ids: ReadonlyArray<string>) => boolean
+  /**
+   * Lets the audio of each spoken reflection named go, once home deleted its
+   * recording for good (LA19, HEARD4), keeping the reflection, marked.
+   */
   readonly letGoDeletedReflections: (ids: ReadonlyArray<string>) => boolean
+  /** Clears each half without the other, so the shelf and the list agree. */
   readonly sweepOrphans: () => void
 }
 
@@ -57,7 +76,6 @@ export type ReflectionVoice = {
 export function reflectionVoice(
   shelf: ReturnType<typeof savingShelf>
 ): ReflectionVoice {
-  /** Whether `id`'s audio is still being written: not ready to share. */
   const isSaving = shelf.isSaving
 
   const settledListeners = new Set<() => void>()

@@ -4,11 +4,19 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
+import type { BlobShelf } from "@some-ui/voice-capture"
+import { memorySaving, memoryShelf } from "@some-ui/voice-capture/testing"
+
 import {
+  leetypeDesk,
   leetypeNotesHeldByHome,
-  leetypeTakesForExport,
-  phoneSpokenTakes,
+  spokenTakesOn,
 } from "@/lib/leetype-takes"
+
+/** The takes' audio, in memory: jsdom has no IndexedDB. */
+let shelf: BlobShelf
+/** The port and export over a desk on that shelf, made anew for each test. */
+let spoken: ReturnType<typeof spokenTakesOn>
 
 const NOTE = {
   take: null,
@@ -23,39 +31,41 @@ const NOTE = {
 beforeEach(() => {
   localStorage.clear()
   leetypeNotesHeldByHome(() => (): boolean => false)
+  shelf = memoryShelf()
+  spoken = spokenTakesOn(leetypeDesk(memorySaving(shelf)))
 })
 
 describe("phoneSpokenTakes", () => {
   it("keeps each answer's note for the export", async () => {
-    phoneSpokenTakes().note(NOTE)
-    const { notes } = await leetypeTakesForExport()
+    spoken.phoneSpokenTakes().note(NOTE)
+    const { notes } = await spoken.leetypeTakesForExport()
     expect(notes).toEqual([
       expect.objectContaining({ ...NOTE, id: expect.any(String) }),
     ])
   })
 
   it("refuses a note past forty while home holds none, and says it is full, evicting none", async () => {
-    const takes = phoneSpokenTakes()
+    const takes = spoken.phoneSpokenTakes()
     for (let index = 0; index < 40; index++) {
       takes.note({ ...NOTE, typed: String(index) })
     }
     expect(takes.getSnapshot()).toMatchObject({ full: true, notesFull: true })
     takes.note({ ...NOTE, typed: "one too many" })
-    const { notes } = await leetypeTakesForExport()
+    const { notes } = await spoken.leetypeTakesForExport()
     expect(notes).toHaveLength(40)
     expect(notes.map(({ typed }) => typed)).not.toContain("one too many")
     expect(notes.map(({ typed }) => typed)).toContain("0")
   })
 
   it("makes room past forty by letting go the oldest note home holds, and only one it holds (HF5)", async () => {
-    const takes = phoneSpokenTakes()
+    const takes = spoken.phoneSpokenTakes()
     const now = vi.spyOn(Date, "now")
     for (let index = 0; index < 40; index++) {
       now.mockReturnValue(1_000 + index)
       takes.note({ ...NOTE, typed: String(index) })
     }
     now.mockRestore()
-    const before = (await leetypeTakesForExport()).notes
+    const before = (await spoken.leetypeTakesForExport()).notes
     const home = new Set(
       before
         .filter(({ typed }) => typed === "3" || typed === "7")
@@ -68,7 +78,9 @@ describe("phoneSpokenTakes", () => {
     )
     expect(takes.getSnapshot()).toMatchObject({ notesFull: false })
     expect(takes.note({ ...NOTE, typed: "forty-one" })).toBe(true)
-    const typed = (await leetypeTakesForExport()).notes.map(({ typed: t }) => t)
+    const typed = (await spoken.leetypeTakesForExport()).notes.map(
+      ({ typed: t }) => t
+    )
     expect(typed).toHaveLength(40)
     expect(typed).toContain("forty-one")
     expect(typed).not.toContain("3")
@@ -77,7 +89,7 @@ describe("phoneSpokenTakes", () => {
   })
 
   it("tells a screen reading it when home comes to hold notes, so a full record takes an answer again (HF5)", () => {
-    const takes = phoneSpokenTakes()
+    const takes = spoken.phoneSpokenTakes()
     for (let index = 0; index < 40; index++) {
       takes.note({ ...NOTE, typed: String(index) })
     }
@@ -94,7 +106,7 @@ describe("phoneSpokenTakes", () => {
   })
 
   it("gives the same snapshot until something changes", () => {
-    const takes = phoneSpokenTakes()
+    const takes = spoken.phoneSpokenTakes()
     expect(takes.getSnapshot()).toBe(takes.getSnapshot())
     expect(takes.getSnapshot()).toEqual({
       takes: [],
@@ -104,7 +116,6 @@ describe("phoneSpokenTakes", () => {
   })
 })
 
-// Last: the desk is the page's one, and reads its list once.
 describe("leetypeTakesForExport", () => {
   it("exports neither a take out of view nor the note of what it answered (D2, D3)", async () => {
     localStorage.setItem(
@@ -127,10 +138,14 @@ describe("leetypeTakesForExport", () => {
         },
       ])
     )
-    phoneSpokenTakes().note({ ...NOTE, take: "aside", typed: null })
-    phoneSpokenTakes().note({ ...NOTE, take: "kept", typed: null })
-    const { notes, takes } = await leetypeTakesForExport()
-    expect(takes.map(({ take }) => take.id)).toEqual(["kept"])
+    await shelf.put("kept", new Blob(["opus"]))
+    await shelf.put("aside", new Blob(["opus"]))
+    spoken.phoneSpokenTakes().note({ ...NOTE, take: "aside", typed: null })
+    spoken.phoneSpokenTakes().note({ ...NOTE, take: "kept", typed: null })
+    const { notes, takes } = await spoken.leetypeTakesForExport()
+    expect(
+      takes.map(({ take, audio, read }) => [take.id, audio !== null, read])
+    ).toEqual([["kept", true, true]])
     expect(notes.map(({ take }) => take)).toEqual(["kept"])
   })
 })
