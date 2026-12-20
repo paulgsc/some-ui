@@ -332,7 +332,8 @@ waiting for Monday. Its prompt:
 What starts it is only a nudge. The asks are in the mailbox, and you read them
 there:
 
-1. Do "Before you start" above. You need rustc only if a step below runs a
+1. Run `date -u` and keep what it prints: it is when you started. Then do
+   "Before you start" above. You need rustc only if a step below runs a
    program.
 2. List the mailbox's `prompt` folder (live items, paged with `after` as the
    highest `seq` seen). A Rust Rounds ask is `rust-<stamp>.prompt.json`,
@@ -345,27 +346,27 @@ there:
 
    Skip every other name: a `drama-` prompt is the reflections routine's.
    Fetch each ask with `GET "$JOBS_MAILBOX_URL/v1/prompt/items/<name>"`,
-   then check its bytes' SHA-256 against the listing's `sha256`, and its
-   `schema` and `prompt`. An ask that fails a check is not taken: name it
-   and the check in the summary.
+   then check its bytes' SHA-256 against the listing's `sha256`, its
+   `schema`, its `prompt`, and that `ask` is `try` or `focus`. An ask that
+   fails a check is **refused**: take it no further.
 
-3. Take the unanswered asks whose `due` has passed, oldest first. An ask
-   is answered once the file its kind's steps put names its stamp. Until a
-   kind has steps here, none of its asks is answered, so every one stays
-   (an ask stays listed for 30 days): count them, and name only the latest
-   due (the one whose `due` passed last).
-   An ask due later waits: home starts you again at its time.
-4. Answer each by its `ask`. The steps for `try` and for `focus` are
-   written by their stories (RR36 and RR34), as are the files they put.
-   Until a kind has steps here, put nothing for it.
-5. Summarize:
+3. Of the rest, an ask is **due** once its `due` has passed, and
+   **answered** once the file its kind's steps put names its stamp. Until a
+   kind has steps here, none of its asks is answered (each stays listed
+   for 30 days). An ask not yet due waits: home starts you again at its
+   time.
+4. Answer each due, unanswered ask by its `ask`, oldest `due` first. The
+   steps for `try` and for `focus` are written by their stories (RR36 and
+   RR34), as are the files they put. Until a kind has steps here, put
+   nothing for it.
+5. Summarize, every line that applies:
+   - each refused ask by its name, and the check it failed;
    - each ask you answered by its stamp and `ask`, and what you put;
-   - for a kind with no steps yet, how many of its asks wait and the stamp
-     of its latest due one;
-   - for RR36's measure, the stamp and `due` of the latest due ask across
-     every kind (the stamp breaks a tie) and when you started, as
-     `date -u` printed it as your first command. Give the times only: home
-     keeps which fire started which run, and that is where the delay is
-     read.
+   - for each kind with no steps yet, how many of its asks are due and
+     unanswered, and the stamp of the one whose `due` is latest;
+   - for RR36's measure: of the due asks you didn't refuse, the stamp and
+     `due` of the one whose `due` is latest (on a tie, the later stamp),
+     and when you started (step 1). Give the times only: home keeps which
+     fire started which run, and that is where the delay is read.
 
-   If no ask's `due` has passed, say so in one line.
+   If nothing was refused and no ask is due, say so in one line.
