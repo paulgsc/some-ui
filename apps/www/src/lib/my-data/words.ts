@@ -647,7 +647,7 @@ export const CALL_DELETING = {
   gone: (at: string): string => `Deleted ${at}. A receipt stays with it.`,
   /** Said after `gone` when the phone's own copy of the video wouldn't go. */
   copyStayed:
-    "This phone couldn't remove its own copy of the video, so it is still here. Android clears it when the phone needs room.",
+    "This phone couldn't remove its own copy of the video, so it is still here. Android may clear it when the phone needs room.",
   kept: "Home kept it. A video goes only once its link is saved, and the rest only after the video.",
   notHeld: "Home doesn't hold this one.",
   forgotten: "This phone isn't paired with home now, so nothing was deleted.",

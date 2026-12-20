@@ -17,7 +17,7 @@ import {
 } from "@/lib/home-link/call-videos"
 import { askWhileBusy } from "@/lib/home-link/while-busy"
 import type { Refresher } from "@/lib/pull-refresh/refreshers"
-import { shareFiles, shareUris } from "@/lib/share-files"
+import { notShared, shareFiles, shareUris } from "@/lib/share-files"
 
 import type { AssetRead, Produced, ShownAsset } from "./assets"
 import { readAsset, readProduced } from "./assets"
@@ -56,11 +56,7 @@ function create(feed: Feed): Made {
     async share(uri, key, cut, wait) {
       const title = cutTitle(FEED_WORDS[feed].shareTitle(key), cut)
       const shared = await shareUris(DIR, title, [uri], wait)
-      if (shared.status === "succeeded") return shared.value
-      // No share sheet in this build: no retry changes it (F1, #3972).
-      return shared.status === "failed" && shared.error.kind === "unavailable"
-        ? "unavailable"
-        : "failed"
+      return shared.status === "succeeded" ? shared.value : notShared(shared)
     },
     async saveLink(key, link) {
       const asked = await sendLink(feed, key, link)
@@ -180,10 +176,7 @@ export async function saveThumbnail(
       data: new Blob([bytes], { type: "image/png" }),
     },
   ])
-  if (shared.status === "succeeded") return "opened"
-  return shared.status === "failed" && shared.error.kind === "unavailable"
-    ? "unavailable"
-    : "failed"
+  return shared.status === "succeeded" ? "opened" : notShared(shared)
 }
 
 /** Every feed's list, as one snapshot (`lib/episodes-feed`'s `FeedLists`). */
