@@ -37,6 +37,8 @@ export type EssayVideoEvent =
   | { readonly type: "fetchMoved"; readonly fetch: Fetch }
   /** The kept copy is gone (Android may clear the cache). */
   | { readonly type: "fetchForgotten" }
+  /** The person stopped the video coming in (WT1): back to Watch. */
+  | { readonly type: "fetchStopped" }
 
 export const INITIAL: EssayVideoState = { fetch: undefined }
 
@@ -50,6 +52,9 @@ export function step(
     }
     case "fetchForgotten": {
       return state.fetch?.kind === "ready" ? { fetch: undefined } : state
+    }
+    case "fetchStopped": {
+      return state.fetch?.kind === "fetching" ? { fetch: undefined } : state
     }
     default: {
       return assertNever(event)

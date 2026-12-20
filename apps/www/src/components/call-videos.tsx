@@ -42,6 +42,7 @@ import {
   listedEpisode,
   standing,
 } from "@/lib/call-videos/model"
+import { cutTitle } from "@/lib/call-videos/words"
 import { isLinked } from "@/lib/feeds"
 import { screenRefreshers } from "@/lib/pull-refresh/refreshers"
 import { ShareToYouTube } from "@/components/call-videos-share"
@@ -147,6 +148,10 @@ const Watching = ({
               fetch={otherFetch?.kind === "ready" ? undefined : otherFetch}
               bytes={cutBytes(episode, other)}
               onWatch={() => void videos.watch(episode.key, other)}
+              onStop={() => {
+                videos.stopWatch(episode.key, other)
+              }}
+              name={cutTitle(episodeName(feed, episode), other)}
             />
           </div>
         )}
@@ -160,6 +165,10 @@ const Watching = ({
       fetch={fetch}
       bytes={cutBytes(episode, cut)}
       onWatch={() => void videos.watch(episode.key, cut)}
+      onStop={() => {
+        videos.stopWatch(episode.key, cut)
+      }}
+      name={episodeName(feed, episode)}
     />
   )
 }
