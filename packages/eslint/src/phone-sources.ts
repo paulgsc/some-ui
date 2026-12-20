@@ -25,6 +25,10 @@ const DESKTOP_ONLY: ReadonlyMap<string, string> = new Map([
     "packages/ui/leetype/src/components/exercise-picker/desktop.tsx",
     "the exercise picker, shown only on Leetype's typing surface, in a window neither narrower than 768px nor shorter than 480px (`useIsMobile` in `packages/ui/leetype/src/components/leetype/index.tsx`, through ExercisePicker to ExercisePickerDesktop): a phone plays rounds instead",
   ],
+  [
+    "packages/ui/topik/src/components/topik/change-material/topik-book-card/index.tsx",
+    "a book on the bookshelf, shown only on Topik's desktop session, in a window neither narrower than 768px nor shorter than 480px (`chooseSurface` in `packages/ui/topik/src/lib/topik/adapter/hooks/use-surface/index.ts`, called by `packages/ui/topik/src/components/topik/study-session/index.tsx`, through DesktopSession, SessionHeader, ChangeMaterialDialog and BookshelfGrid to TopikBookCard; no host passes another surface): a phone gets the handheld lesson",
+  ],
 ])
 
 /** www's directories no phone build routes to (`apps/www/build.profiles.ts`). */

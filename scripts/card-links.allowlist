@@ -19,11 +19,6 @@
 # not a judgment that each is fine: a count here may only fall (lower it in
 # the same change), and an entry leaves when its file draws the card with
 # CardLink.
-1 apps/www/src/components/clock/now-switch-sheet.tsx
-1 apps/www/src/components/site-launcher/index.tsx
-1 packages/ui/aph/src/components/aph-history/index.tsx
-1 packages/ui/rust-rounds/src/components/rust-week/flow.tsx
-1 packages/ui/topik/src/components/topik/change-material/topik-book-card/index.tsx
 
 # Not a card link: each picks or unfolds one of several where it is (a
 # scene item, what a note is about, a message, a quiz answer), and opens no
@@ -32,3 +27,9 @@
 1 packages/ui/soundbites/src/components/studio/watch.tsx
 1 packages/ui/topik/src/components/topik/chat-panel/index.tsx
 1 packages/ui/topik/src/components/topik/quiz-states/quiz-active/index.tsx
+
+# Not a card link: the week's step rail (Read, Academy, …, each with
+# aria-current="step"). A step moves the one flow it belongs to, as a tab
+# does, and opens no page, sheet or screen of its own; an elevated card per
+# step would make the rail the loudest thing on the screen (C643). C2482.
+1 packages/ui/rust-rounds/src/components/rust-week/flow.tsx

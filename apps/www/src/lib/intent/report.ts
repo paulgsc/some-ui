@@ -11,7 +11,9 @@
  * - Claim: every failure `useIntent` or `useAsyncIntent` shows reaches
  *   `reportFailure` once, and a refused request's line says why it was refused.
  * - Family: both hooks; a refusal, a foreign call's failure, anything else;
- *   the first failure and each one a retry brings.
+ *   the first failure and each one a retry brings. A failure from a call
+ *   `letGo` or `reset` ended is never shown, so never reported (IR2,
+ *   `./use-async-intent.ts`).
  * - Proof: `__tests__/report.test.tsx`, one case per dimension.
  */
 import { useEffect, useEffectEvent } from "react"
