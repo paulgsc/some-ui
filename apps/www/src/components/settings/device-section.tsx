@@ -354,7 +354,8 @@ export const DeviceSection = (): JSX.Element => {
               workingLabel="Syncing..."
             />
           )}
-          {paired || link.kind === "reading" ? null : (
+          {/* Withdrawn in a build that can't keep a pairing (#3972). */}
+          {paired || link.kind === "reading" || note === "cant-pair" ? null : (
             <Button
               type="button"
               variant="outline"

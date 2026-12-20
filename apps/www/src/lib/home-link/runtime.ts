@@ -128,6 +128,13 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
   const missingListeners = new Set<() => void>()
 
   /**
+   * Whether trying the credential port again could help: false only for a
+   * `ForeignCallError` its port classified so (`CredentialPort`).
+   */
+  const retryable = (error: unknown): boolean =>
+    !(error instanceof ForeignCallError) || error.error.retryable
+
+  /**
    * Reads the phone's own record, once: whatever the read comes to,
    * `./settle` makes it what the link's `read` finds.
    */
@@ -143,8 +150,11 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
           found: settleRead({ kind: "read", record, lost }),
         })
       },
-      () => {
-        dispatch({ type: "read", found: settleRead({ kind: "failed" }) })
+      (error: unknown) => {
+        dispatch({
+          type: "read",
+          found: settleRead({ kind: "failed", retryable: retryable(error) }),
+        })
       }
     )
     return loading
@@ -602,7 +612,7 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
       wrote = true
     } catch (error) {
       wrote = false
-      cantKeep = error instanceof ForeignCallError && !error.error.retryable
+      cantKeep = !retryable(error)
     } finally {
       signal?.removeEventListener("abort", lettingGo)
     }

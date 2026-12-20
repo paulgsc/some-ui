@@ -104,6 +104,15 @@ async function drive<T>(home: Home, work: Promise<T>): Promise<T> {
   return work
 }
 
+/** The credential port's rejection in a build without its plugin (`./credential`). */
+const missingPlugin = (): ForeignCallError =>
+  new ForeignCallError({
+    kind: "unavailable",
+    retryable: false,
+    summary: "This build of the app can't keep a pairing.",
+    cause: null,
+  })
+
 describe("the home link", () => {
   it("reads the phone's own record and sends nothing", async () => {
     const paired = setup({
@@ -278,13 +287,23 @@ describe("the home link", () => {
     expect(home.sent[1]).toMatchObject({ token: "t" })
   })
 
-  it("says a build that can't keep a pairing, not try again, and ends home's session", async () => {
-    const missing = new ForeignCallError({
-      kind: "unavailable",
-      retryable: false,
-      summary: "This build of the app can't keep a pairing.",
-      cause: null,
+  it("reads a build with no way to keep a pairing as such, and a read that may work again as unreadable", async () => {
+    const cantPair = setup({ read: () => Promise.reject(missingPlugin()) })
+    await cantPair.link.load()
+    expect(cantPair.link.getSnapshot().link).toEqual({
+      kind: "unpaired",
+      note: "cant-pair",
     })
+    const slow = setup({ read: () => Promise.reject(new Error("deadline")) })
+    await slow.link.load()
+    expect(slow.link.getSnapshot().link).toEqual({
+      kind: "unpaired",
+      note: "unreadable",
+    })
+  })
+
+  it("says a build that can't keep a pairing, not try again, and ends home's session", async () => {
+    const missing = missingPlugin()
     const home = setup({
       answer: () => ({ status: 200, body: '{"token":"t"}' }),
       write: () => Promise.reject(missing),

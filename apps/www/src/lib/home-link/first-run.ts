@@ -48,6 +48,8 @@ export function firstRun(state: HomeLinkState, seen: Seen): boolean {
     case "unreadable": {
       return seen === ""
     }
+    // A build that can't keep a pairing offers none (#3972).
+    case "cant-pair":
     case "lost":
     case "unpaired":
     case "unpaired-offline": {

@@ -51,6 +51,13 @@ const pairedOn = (t: number): string =>
     year: "numeric",
   })
 
+/**
+ * A build with no way to keep a pairing, on load or on pairing (#3972): no
+ * retry changes it, so it says what to do instead.
+ */
+const CANT_PAIR =
+  "This copy of the app can't keep a pairing, so it can't pair with home. What you do stays on this phone. To pair, install the app's latest build."
+
 /** Why the phone is not paired, said once (Settings › Home and the sheet). */
 export const UNPAIRED_NOTES: Readonly<Record<UnpairedNote, string>> = {
   unpaired: "Signed out of home.",
@@ -59,6 +66,7 @@ export const UNPAIRED_NOTES: Readonly<Record<UnpairedNote, string>> = {
   lost: "This phone's pairing didn't survive a restore. Pair again; to end the old one, sign out everywhere on your computer.",
   unreadable:
     "This phone couldn't read its pairing just now. Restart the app to try again. Pairing again replaces it; to end the old one, sign out everywhere on your computer.",
+  "cant-pair": CANT_PAIR,
 }
 
 export const SIGN_IN = {
@@ -144,7 +152,8 @@ export function signInView(
           "What you do stays on this phone.",
           SIGN_IN.what,
         ],
-        action: SIGN_IN.pair,
+        // A build that can't keep a pairing offers none (#3972).
+        action: link.note === "cant-pair" ? SIGN_IN.settings : SIGN_IN.pair,
       }
     }
     case "paired": {
@@ -242,7 +251,7 @@ export function pairFailureLine(failure: PairFailure, host: string): string {
       return "This phone couldn't keep the pairing. Get a new code and try again."
     }
     case "cant-keep": {
-      return "This build of the app can't keep a pairing, so this phone can't pair with home."
+      return CANT_PAIR
     }
     case "stopped": {
       return `You stopped pairing, and this phone isn't paired with ${host}. If the code doesn't work again, get a new one on your computer.`

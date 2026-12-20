@@ -21,6 +21,7 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import type { HomeRequest } from "@/lib/device-backend/native-http"
+import { UNPAIRED_NOTES } from "@/lib/home-link/sign-in-words"
 import type { SessionRecord } from "@/lib/tenant/types"
 
 const home = vi.hoisted(
@@ -218,6 +219,28 @@ describe("DeviceSection's Home server block", () => {
       vi.resetModules()
       home.record = null
     }
+    expect(home.sent).toEqual([])
+  })
+
+  it("withdraws Pair in a build that can't keep a pairing, and says what to do instead (#3972)", async () => {
+    // Imported as the section will import it, after the reset of modules,
+    // so `instanceof` in the runtime holds.
+    const { ForeignCallError } = await import("@/lib/intent/foreign")
+    const missing = Promise.reject(
+      new ForeignCallError({
+        kind: "unavailable",
+        retryable: false,
+        summary: "This build of the app can't keep a pairing.",
+        cause: null,
+      })
+    )
+    missing.catch(() => undefined)
+    home.held = missing
+    await open()
+    await waitFor(() => {
+      expect(screen.getByText(UNPAIRED_NOTES["cant-pair"])).toBeTruthy()
+    })
+    expect(screen.queryByRole("button", { name: /pair/i })).toBeNull()
     expect(home.sent).toEqual([])
   })
 
