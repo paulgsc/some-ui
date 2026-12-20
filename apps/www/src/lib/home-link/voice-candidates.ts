@@ -19,7 +19,7 @@ import { lensTakesDesk } from "@/lib/lens-takes"
 import { libraryTakesDesk } from "@/lib/library-takes"
 import { isSaving, reflectionAudio } from "@/lib/reflection-voice"
 import {
-  isPointLine,
+  waitsOnHome,
   rustRoundRef,
   rustRoundsDesk,
   rustWeekDesk,
@@ -211,12 +211,12 @@ function listed(
   // RR13: only the takes of a week sent; one still waiting is not listed.
   // RR24: a take of one point waits too until home says it serves this
   // build, since a home before the epoch refuses its ref, and a note
-  // refused is never sent again. So does a take of the opening's answer,
-  // `<week>:opening:<n>` (#3269), which reads as a point's line.
-  const pointsServed = servesNow() === "fits"
+  // refused is never sent again. So does a take of the opening's answer
+  // (#3269), and one of what's in the way (RR33): `waitsOnHome`.
+  const served = servesNow() === "fits"
   const week = rustWeekDesk
     .kept()
-    .filter((take) => pointsServed || !isPointLine(take.line))
+    .filter((take) => served || !waitsOnHome(take.line))
     .map((take) => ({
       note: lineNote("rust-round")(take),
       audio: (): Promise<Blob | null> => rustWeekDesk.audio(take.id),

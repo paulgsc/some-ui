@@ -675,6 +675,95 @@ describe("a ticket's flow (RR25, RR29)", () => {
 })
 
 /**
+ * Any part counts (RR33, #4055): one point said is kept by "Stop here, keep
+ * it", which says nothing is late over what was sent; what's in the way is
+ * said at the step it is about, goes home and is said so over the screen.
+ */
+describe("any part counts (RR33)", () => {
+  const read = readWeek(TALLOWBROOK_WEEK_FILE)
+  if (!read.ok) throw new Error("the /2 sample reads")
+  const FLOWED: HeldWeek = { ...HELD, week: read.week, runs: {} }
+  const FLOW = WORDS.flow
+  const [, second] = read.week.tickets
+  if (second === undefined) throw new Error("tickets")
+
+  it("keeps one point said with Stop here, and says nothing is late", async () => {
+    vi.setSystemTime(new Date("2026-11-19T18:00:00Z"))
+    const storage = inMemoryStorage()
+    render(
+      <RustWeek ports={{ ...ports(storage), week: FLOWED, perPoint: true }} />
+    )
+    await settle()
+    press(new RegExp(`^${WORDS.ticketLabel(second.id, second.title)}`))
+    // Nothing said yet: nothing to keep, so nothing offers to.
+    expect(
+      screen.queryByRole("button", { name: FLOW.stopHere })
+    ).not.toBeInTheDocument()
+    press(FLOW.read.skip)
+    const voice = screen.getByRole("region", {
+      name: `${second.id} · ${FLOW.steps.voice}`,
+    })
+    fireEvent.click(takeButton(voice))
+    await settle(2_000)
+    fireEvent.click(takeButton(voice))
+    await settle()
+    press(FLOW.stopHere)
+    await settle()
+    expect(screen.getByText(FLOW.keptHere(read.week))).toBeInTheDocument()
+    const [sent] = weeksSent(storage).list() ?? []
+    expect(sent?.answers).toEqual([
+      expect.objectContaining({ ticket: second.id, point: 1 }),
+    ])
+  })
+
+  it("says what's in the way at the step it is about, where home keeps it", async () => {
+    vi.setSystemTime(new Date("2026-11-19T18:00:00Z"))
+    const simulated = simulatedPattern({
+      options: { ...ONE_TAKE, send: "on-confirm" },
+    })
+    render(
+      <RustWeek
+        ports={{
+          ...ports(inMemoryStorage(), simulated),
+          week: FLOWED,
+          perPoint: true,
+          friction: true,
+        }}
+      />
+    )
+    await settle()
+    press(new RegExp(`^${WORDS.ticketLabel(second.id, second.title)}`))
+    const inTheWay = screen.getByRole("region", {
+      name: FLOW.inTheWay.heading,
+    })
+    fireEvent.click(takeButton(inTheWay))
+    await settle(2_000)
+    fireEvent.click(takeButton(inTheWay))
+    await settle()
+    expect(screen.getByText(FLOW.inTheWay.kept)).toBeInTheDocument()
+    // Still at the read, and the take gone home under its own purpose.
+    expect(
+      screen.getByRole("region", { name: `${second.id} · ${FLOW.steps.read}` })
+    ).toBeInTheDocument()
+    expect(
+      simulated.store
+        .getSnapshot()
+        .map(({ answers, waits }) => [answers, waits])
+    ).toEqual([[`${read.week.id}:${second.id}:read:friction`, undefined]])
+  })
+
+  it("offers nothing of what's in the way where home doesn't keep it", async () => {
+    vi.setSystemTime(new Date("2026-11-19T18:00:00Z"))
+    render(<RustWeek ports={{ ...ports(), week: FLOWED, perPoint: true }} />)
+    await settle()
+    press(new RegExp(`^${WORDS.ticketLabel(second.id, second.title)}`))
+    expect(
+      screen.queryByRole("region", { name: FLOW.inTheWay.heading })
+    ).not.toBeInTheDocument()
+  })
+})
+
+/**
  * #3269, part 2: the opening first in the flow, one question a page. Which
  * take is in place is home's to say: "not known yet" until home's record
  * answers. With home's take, the page says when, which week and how long,

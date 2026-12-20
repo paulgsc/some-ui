@@ -34,13 +34,14 @@ import type {
 } from "@some-ui/voice-capture"
 
 import type { KeptPaste, PasteDraft, PasteStores } from "./store"
+import { lineOf } from "./take-of"
 
 /** The longest paste: rustc's output for a few errors, with room to spare. */
 export const PASTE_MAX = 20_000
 
-/** What a note on a paste answers: its voice note's `ref` too. */
+/** What a note on a paste answers: its voice note's `ref` too (`./take-of`). */
 export const pasteLine = (week: string, at: string): string =>
-  `${week}:PASTE:${at}`
+  lineOf({ kind: "paste", week, at })
 
 type PasteState = {
   /** The paste's screen is showing, over the brief. */

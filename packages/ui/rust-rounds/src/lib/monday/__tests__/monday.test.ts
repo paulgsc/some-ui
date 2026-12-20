@@ -546,6 +546,31 @@ describe("a take home couldn't make out (HEARD2, #3072; EH1)", () => {
     ])
   })
 
+  it("carries what was in the way to next week, and into no essay (RR33)", () => {
+    const { bundle, history } = samplePrepared({
+      records: [
+        {
+          ...record(),
+          friction: [
+            {
+              ticket: "QM-311",
+              step: "academy",
+              take: "note-311-friction",
+              recordedAt: "2026-11-14T20:12:00.000Z",
+            },
+          ],
+        },
+      ],
+    })
+    expect(bundle.next?.inTheWay).toEqual([
+      { week: "2026-w46", ticket: "QM-311", step: "academy", said: null },
+    ])
+    expect(JSON.stringify(bundle.essays)).not.toContain("note-311-friction")
+    expect(
+      finish({ bundle, history, values: SAMPLE_VALUES, runs: RUNS }).ok
+    ).toBe(true)
+  })
+
   it("seeds a pasted error without words home couldn't make out", () => {
     const paste = SAMPLE_TRANSCRIPTS[2]
     if (paste === undefined) throw new Error("shape")
@@ -1178,7 +1203,7 @@ describe("the transcripts monday pull fetches (PN1)", () => {
           )
         : []
 
-  it("names every take and note a record holds: a ticket's, each point's own, a paste's", () => {
+  it("names every take and note a record holds: a ticket's, each point's own, a paste's, what was in the way", () => {
     const held = record()
     const [first, ...rest] = held.tickets
     if (first === undefined) throw new Error("no ticket")
@@ -1204,8 +1229,20 @@ describe("the transcripts monday pull fetches (PN1)", () => {
         ...rest,
       ],
     }
-    for (const records of [[held], [pointed], [held, pointed]])
+    const inTheWay: WeekRecord = {
+      ...held,
+      friction: [
+        {
+          ticket: first.ticket,
+          step: "read",
+          take: "note-311-friction",
+          recordedAt: "2026-11-14T20:12:00.000Z",
+        },
+      ],
+    }
+    for (const records of [[held], [pointed], [held, pointed], [inTheWay]])
       expect(notesNamed(records)).toEqual(new Set(records.flatMap(named)))
     expect(notesNamed([pointed])).toContain("note-311-2")
+    expect(notesNamed([inTheWay])).toContain("note-311-friction")
   })
 })

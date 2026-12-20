@@ -73,6 +73,8 @@ export type {
 } from "./lib/week-play/opening"
 export { OPENING_UNKNOWN } from "./lib/week-play/opening"
 export { ticketLine, weekSendKey } from "./lib/week-play/spec"
+export type { TakeOf } from "./lib/week-play/take-of"
+export { takeOf, waitsOnServed } from "./lib/week-play/take-of"
 export { weeksSent } from "./lib/week-play/store"
 export { WEEK_WORDS } from "./lib/week-play/words"
 export { WEEK_SENT_KEY, WEEK_TAKES_KEY } from "./lib/play/keys"

@@ -47,8 +47,12 @@ export type FlowState = {
   readonly marks: ReadonlyArray<StepMark>
   readonly ticks: ReadonlyArray<ExerciseTick>
   readonly picks: ReadonlyArray<PickMade>
-  /** A change the phone couldn't keep, said over the screen. */
-  readonly notice: "notKept" | null
+  /**
+   * Said over the screen (HS1): a change the phone couldn't keep, or that
+   * "Stop here, keep it" kept what was done (RR33), which the screen says
+   * once the week's send is kept.
+   */
+  readonly notice: "notKept" | "keptHere" | null
 }
 
 type FlowEvent =
@@ -60,6 +64,12 @@ type FlowEvent =
   | { readonly type: "leave"; readonly how: Leave }
   /** Looking the week over, from a ticket's voice. */
   | { readonly type: "review" }
+  /**
+   * "Stop here, keep it" on a ticket (RR33, #4055): the week's send of what
+   * stands now, with no look over. It marks no step, so nothing left reads
+   * as skipped or late.
+   */
+  | { readonly type: "stopHere" }
   | { readonly type: "exercise"; readonly n: number | null }
   | { readonly type: "tick"; readonly n: number }
   | { readonly type: "pick"; readonly fork: number; readonly pick: ForkPick }
@@ -80,6 +90,8 @@ export type FlowPorts = {
   /** The ticket now on screen. */
   readonly onTicket: (ticket: string) => void
   readonly onReview: () => void
+  /** Sends what stands now (`stopHere`). */
+  readonly onStopHere: () => void
 }
 
 export type FlowRuntime = {
@@ -193,6 +205,11 @@ export function createFlow(ports: FlowPorts): FlowRuntime {
         const left = leaving("onward")
         if (left !== null) set({ ...state, marks: left.marks })
         ports.onReview()
+        return
+      }
+      case "stopHere": {
+        set({ ...state, notice: "keptHere" })
+        ports.onStopHere()
         return
       }
       case "exercise": {

@@ -146,6 +146,22 @@ const RecordSchema = z.object({
     )
     .optional(),
   unanswered: z.array(Ticket),
+  /**
+   * What the owner said was in the way at a step of a ticket (RR33,
+   * paulgsc/some-ui#4055, C2551): each kept take whose `ref` is
+   * `<week>:<ticket>:<step>:friction`, in the order said, never an answer.
+   * A home before it says none.
+   */
+  friction: z
+    .array(
+      z.object({
+        ticket: Ticket,
+        step: z.enum(["read", "academy", "voice"]),
+        take: NoteId,
+        recordedAt: When,
+      })
+    )
+    .optional(),
   pastes: z.array(
     z.object({
       at: When,
