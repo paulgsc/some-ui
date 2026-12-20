@@ -66,7 +66,7 @@ export const BODY = "#c98a3c"
 const GONE = "#2a3550"
 export const BUBBLE = "#f4f1ea"
 export const BUBBLE_INK = "#14202c"
-export const SOURCE_INK = "#5b6b7b"
+const SOURCE_INK = "#5b6b7b"
 export const LABEL_INK = "#9fb0d0"
 
 const WHO: Readonly<Record<ExitQueueInput["comments"][number]["by"], string>> =

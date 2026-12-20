@@ -63,7 +63,7 @@ export const inSidebar = (design: string): boolean =>
   design === "exit-queue-v1" || design === "auditorium-v1"
 
 /** Who a comment is from: a focus-group listener, or the measure itself. */
-export const COMMENT_SOURCES = ["engineer", "lay", "measured"] as const
+const COMMENT_SOURCES = ["engineer", "lay", "measured"] as const
 
 const SOURCE_LABEL: Readonly<Record<(typeof COMMENT_SOURCES)[number], string>> =
   {
@@ -179,7 +179,7 @@ export type ReactionDrawing = {
 export type ReactionFrame = TextFrame
 
 /** The retention at `ms` into the signal: its step's, held past the end. */
-export const retentionAt = (p: ReactionParams, ms: number): number => {
+const retentionAt = (p: ReactionParams, ms: number): number => {
   const i = Math.floor(ms / p.stepMs)
   const r = p.retention
   return r[Math.min(r.length - 1, Math.max(0, i))] ?? 1
