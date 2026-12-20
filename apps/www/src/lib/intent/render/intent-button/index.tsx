@@ -46,6 +46,12 @@ type IntentWait =
       readonly letGo: () => void
       /** The way out's words, when "Not now" isn't them. */
       readonly letGoLabel?: string
+      /**
+       * The notice's words, when the wait is for something other than the
+       * button's own working (an earlier share's sheet, SHR1): said over the
+       * screen, so the button keeps its width (HS1).
+       */
+      readonly said?: string
     }
   | {
       /** The deadline the call is held to, at most `BRIEF_WAIT_MS`. */
@@ -127,7 +133,7 @@ function waitOf(
 ): Waiting | null {
   if (wait === undefined || typeof label !== "string") return null
   return "letGo" in wait
-    ? waiting(label, wait.letGo)
+    ? waiting(wait.said ?? label, wait.letGo)
     : briefWait(label, wait.briefMs)
 }
 

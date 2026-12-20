@@ -109,7 +109,7 @@ const ShareWithAgent = ({ taking }: { taking: boolean }): JSX.Element => {
         size="sm"
         idleLabel="Share with an agent"
         workingLabel="Preparing..."
-        wait={{ letGo: share.letGo }}
+        wait={{ letGo: share.letGo, said: share.waitingSaid("Preparing...") }}
       />
       {share.said}
       {sheet}

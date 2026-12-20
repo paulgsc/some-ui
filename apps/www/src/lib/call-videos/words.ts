@@ -323,6 +323,8 @@ export const VIDEOS_WORDS = {
   share: "Share to YouTube",
   /** While the share sheet is opened for it (WT1). */
   sharing: "Opening the share sheet…",
+  /** An earlier share's sheet is still open, a let-go one included (SHR1). */
+  sharingBehind: "Waiting for the earlier share sheet to close…",
   /** Let go once the sheet had opened (C2459): one video, offered by no one again. */
   shareMayHaveGone:
     "Stopped waiting. If you'd already picked where it goes, the video may have gone.",

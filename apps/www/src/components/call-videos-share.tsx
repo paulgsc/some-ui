@@ -45,9 +45,14 @@ export const ShareToYouTube = ({
         waiting={
           sharing === null
             ? null
-            : waiting(VIDEOS_WORDS.sharing, () => {
-                videos.letGoShare(sharing.key)
-              })
+            : waiting(
+                sharing.behind
+                  ? VIDEOS_WORDS.sharingBehind
+                  : VIDEOS_WORDS.sharing,
+                () => {
+                  videos.letGoShare(sharing.key)
+                }
+              )
         }
       />
     </>

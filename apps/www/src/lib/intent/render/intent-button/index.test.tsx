@@ -223,6 +223,29 @@ describe("IntentButton", () => {
       expect(letGo).toHaveBeenCalledTimes(1)
     })
 
+    it("says the call site's wait words over the screen, the button keeping its own (HS1, SHR1)", () => {
+      render(
+        <IntentButton
+          state={working()}
+          onPress={vi.fn()}
+          idleLabel="Share"
+          workingLabel="Sharing..."
+          wait={{
+            letGo: vi.fn(),
+            said: "Waiting for the earlier share sheet to close…",
+          }}
+        />
+      )
+      expect(screen.getByRole("status").textContent).toContain(
+        "Waiting for the earlier share sheet to close…"
+      )
+      expect(
+        screen
+          .getAllByRole("button")
+          .some((b) => b.textContent === "Sharing...")
+      ).toBe(true)
+    })
+
     it("names the way out in the call site's words", () => {
       render(
         <IntentButton

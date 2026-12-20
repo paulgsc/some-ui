@@ -8,6 +8,7 @@
 import { act, render, renderHook, screen } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
 
+import { MACHINERY, strings } from "@/lib/home-link/__tests__/machinery"
 import type { ShareWait } from "@/lib/share-files"
 import { SHARE_WAIT_WORDS, useShareIntent } from "@/lib/share-intent"
 
@@ -34,6 +35,14 @@ const saysMayHaveGone = (said: React.ReactNode): boolean => {
   return found
 }
 
+describe("SHARE_WAIT_WORDS", () => {
+  it("says the wait in the person's terms", () => {
+    for (const words of strings(SHARE_WAIT_WORDS)) {
+      expect(words).not.toMatch(MACHINERY)
+    }
+  })
+})
+
 describe("useShareIntent", () => {
   it("let go before the sheet opened: back to idle, aborted, and nothing said", () => {
     const run = held()
@@ -47,6 +56,25 @@ describe("useShareIntent", () => {
     expect(result.current.state.status).toBe("idle")
     expect(run.waits[0]?.signal.aborted).toBe(true)
     expect(saysMayHaveGone(result.current.said)).toBe(false)
+  })
+
+  it("says it waits for an earlier sheet to close while behind one, then its own words once its sheet opens (SHR1)", () => {
+    const run = held()
+    const { result } = renderHook(() => useShareIntent(run.share))
+    act(() => {
+      result.current.start(undefined)
+    })
+    expect(result.current.waitingSaid("Sharing...")).toBe("Sharing...")
+    act(() => {
+      run.waits[0]?.onBehind?.()
+    })
+    expect(result.current.waitingSaid("Sharing...")).toBe(
+      SHARE_WAIT_WORDS.behind
+    )
+    act(() => {
+      run.waits[0]?.onSheet()
+    })
+    expect(result.current.waitingSaid("Sharing...")).toBe("Sharing...")
   })
 
   it("let go once the sheet opened: says the files may have gone, until the next share", () => {

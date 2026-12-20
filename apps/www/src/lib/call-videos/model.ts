@@ -350,6 +350,8 @@ type Said =
 type Sharing = {
   readonly key: string
   readonly sheetOpened: boolean
+  /** Waiting for an earlier share's sheet to close first (SHR1). */
+  readonly behind: boolean
 }
 
 /** One feed's screen; `fetches` and `links` are by episode key. */
@@ -390,6 +392,7 @@ export type VideosEvent =
   | { readonly type: "fetchForgotten"; readonly key: string }
   | { readonly type: "shareStarted"; readonly key: string }
   | { readonly type: "sheetOpened"; readonly key: string }
+  | { readonly type: "shareBehind"; readonly key: string }
   | { readonly type: "shareEnded"; readonly key: string }
   | { readonly type: "shareFailed"; readonly key: string }
   | { readonly type: "shareUnavailable"; readonly key: string }
@@ -455,11 +458,21 @@ export function step(state: VideosState, event: VideosEvent): VideosState {
     }
     case "shareStarted": {
       if (state.sharing !== null) return state
-      return { ...state, sharing: { key: event.key, sheetOpened: false } }
+      return {
+        ...state,
+        sharing: { key: event.key, sheetOpened: false, behind: false },
+      }
     }
     case "sheetOpened": {
       if (state.sharing?.key !== event.key) return state
-      return { ...state, sharing: { ...state.sharing, sheetOpened: true } }
+      return {
+        ...state,
+        sharing: { ...state.sharing, sheetOpened: true, behind: false },
+      }
+    }
+    case "shareBehind": {
+      if (state.sharing?.key !== event.key) return state
+      return { ...state, sharing: { ...state.sharing, behind: true } }
     }
     case "shareEnded": {
       if (state.sharing?.key !== event.key) return state

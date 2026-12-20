@@ -65,7 +65,10 @@ const ShareStudio = ({
         size="sm"
         idleLabel={WORDS.done.share}
         workingLabel={WORDS.done.sharing}
-        wait={{ letGo: share.letGo }}
+        wait={{
+          letGo: share.letGo,
+          said: share.waitingSaid(WORDS.done.sharing),
+        }}
       />
       {share.said}
       {sheet}

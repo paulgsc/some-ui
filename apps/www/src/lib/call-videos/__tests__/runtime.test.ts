@@ -254,6 +254,26 @@ describe("createFeedVideos", () => {
     expect(calls.getSnapshot().fetches["2026-10-30"]).toBeUndefined()
   })
 
+  it("opens no share of a copy while it is being let go (SHR1)", async () => {
+    const { ports } = fakes()
+    let removed: (went: boolean) => void = () => undefined
+    ports.files.remove.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          removed = resolve
+        })
+    )
+    const calls = createFeedVideos(ports)
+    await calls.open()
+    await calls.watch("2026-10-30")
+    const forgetting = calls.forget("2026-10-30")
+    await vi.waitFor(() => expect(ports.files.remove).toHaveBeenCalled())
+    await calls.share("2026-10-30")
+    expect(ports.share).not.toHaveBeenCalled()
+    removed(true)
+    await forgetting
+  })
+
   it("keeps a copy that wouldn't go ready to watch", async () => {
     const { ports } = fakes()
     ports.files.remove.mockResolvedValueOnce(false)
@@ -356,6 +376,31 @@ describe("createFeedVideos", () => {
     expect(calls.getSnapshot().sharing).toBeNull()
   })
 
+  it("says a share waits behind an earlier sheet until its own opens (SHR1)", async () => {
+    const { ports } = fakes()
+    let opened: () => void = () => undefined
+    ports.share.mockImplementationOnce(
+      (_uri, _key, _cut, wait) =>
+        new Promise((resolve) => {
+          wait.onBehind?.()
+          opened = (): void => {
+            wait.onSheet()
+            resolve("shared")
+          }
+        })
+    )
+    const calls = createFeedVideos(ports)
+    await calls.open()
+    await calls.watch("2026-10-30")
+    const sharing = calls.share("2026-10-30")
+    await vi.waitFor(() =>
+      expect(calls.getSnapshot().sharing).toMatchObject({ behind: true })
+    )
+    opened()
+    await sharing
+    expect(calls.getSnapshot().sharing).toBeNull()
+  })
+
   it("withdraws Share in a build with no share sheet, and says why, not try again (F1, #3972)", async () => {
     const { ports } = fakes()
     const calls = createFeedVideos(ports)
@@ -400,6 +445,7 @@ describe("createFeedVideos", () => {
       expect(calls.getSnapshot().sharing).toEqual({
         key: "2026-10-30",
         sheetOpened: false,
+        behind: false,
       })
       void calls.share("2026-10-30")
       expect(held).toHaveLength(1)
@@ -466,6 +512,7 @@ describe("createFeedVideos", () => {
       expect(calls.getSnapshot().sharing).toEqual({
         key: "2026-10-30",
         sheetOpened: false,
+        behind: false,
       })
       expect(calls.getSnapshot().said).toBeNull()
     })

@@ -49,6 +49,12 @@ export function notShared(
 export type ShareWait = {
   readonly signal: AbortSignal
   readonly onSheet: () => void
+  /**
+   * Told when its sheet must wait for an earlier one still in the app's
+   * turn or open, a let-go one included (SHR1), so the screen can say what
+   * it waits for.
+   */
+  readonly onBehind?: () => void
 }
 
 /** Thrown inside native work the person let go of, before its next step. */
@@ -193,6 +199,59 @@ function sidecarOpening(dir: string): () => void {
 const sharing = new Map<string, Promise<unknown>>()
 
 /**
+ * Android shows one share sheet for the whole app and refuses a second
+ * while one is presenting, so every sheet waits for the one before it to
+ * end, whatever its folder (SHR1); a let-go sheet still open holds it until
+ * its native work ends or passes its deadline.
+ */
+let sheetTurn: Promise<unknown> = Promise.resolve()
+
+/** Sheets in the app's turn or open, a let-go one included. */
+let sheetsUnderWay = 0
+
+/** Shares asked for in each `dir` and not yet ended, queued included. */
+const pending = new Map<string, number>()
+
+/**
+ * Each file a sheet holds, by its address, from the moment its share is
+ * asked for (queued included) until that share's sheet ends.
+ */
+const held = new Map<string, Array<Promise<unknown>>>()
+
+/**
+ * Settles once no share, queued or with its sheet open (a let-go one
+ * included), holds the file at `path` (its path under the cache, as its
+ * address ends): what deletes it outside a share waits on this, so it never
+ * deletes what a sheet holds or is about to open (C2459, SHR1). A share
+ * asked for while it waits is waited on too. Bounded by the deadlines of the
+ * sheets ahead of it; a file no share holds is free at once.
+ */
+export async function fileFree(path: string): Promise<void> {
+  for (;;) {
+    const holding = [...held.entries()]
+      .filter(([uri]) => uri.endsWith(`/${path}`))
+      .flatMap(([, ends]) => ends)
+    if (holding.length === 0) return
+    // Ignored: a hold only ever settles; what failed is its share's to say.
+    await Promise.all(holding).catch(() => undefined)
+  }
+}
+
+/** Marks `uris` held until `ended`, then lets each go. */
+function holdFiles(uris: ReadonlyArray<string>, ended: Promise<unknown>): void {
+  for (const uri of uris) {
+    held.set(uri, [...(held.get(uri) ?? []), ended])
+  }
+  void ended.finally(() => {
+    for (const uri of uris) {
+      const left = (held.get(uri) ?? []).filter((each) => each !== ended)
+      if (left.length === 0) held.delete(uri)
+      else held.set(uri, left)
+    }
+  })
+}
+
+/**
  * Writes `files` (text as UTF-8, a blob as its bytes) to the cache under
  * `dir`, replacing what an earlier share left there, so the cache holds at
  * most one share per `dir`; then opens the share sheet with them. Backing
@@ -207,17 +266,48 @@ export function shareFiles(
   files: Files,
   wait?: ShareWait
 ): Shared {
+  return inTurn(dir, wait, (hold, behind) =>
+    writeAndShare(dir, title, files, wait, hold, behind)
+  ).outcome
+}
+
+/**
+ * Runs `run` once every earlier share in `dir` has settled and its native
+ * work ended (each `hold`s what it started), so one folder's shares never
+ * overlap; a let go settles `outcome` `abandoned` at once, waiting its turn
+ * included. `done` settles once its own native work has ended. A share that
+ * will wait behind a sheet still under way is told so at once (SHR1).
+ */
+function inTurn(
+  dir: string,
+  wait: ShareWait | undefined,
+  run: (hold: (ended: Promise<unknown>) => void, behind: () => void) => Shared
+): { outcome: Shared; done: Promise<unknown> } {
+  // Said once, as soon as it is known: at once when a sheet is under way or
+  // an earlier share in this folder (whose sheet comes first) is, or later
+  // when a sheet opened elsewhere while this one wrote its files.
+  let told = false
+  const behind = (): void => {
+    if (told) return
+    told = true
+    wait?.onBehind?.()
+  }
+  if (sheetsUnderWay > 0 || (pending.get(dir) ?? 0) > 0) behind()
+  pending.set(dir, (pending.get(dir) ?? 0) + 1)
   const holds: Array<Promise<unknown>> = []
-  const run = (): Shared =>
-    writeAndShare(dir, title, files, wait, (ended) => {
+  const start = (): Shared =>
+    run((ended) => {
       holds.push(ended)
-    })
-  const share = (sharing.get(dir) ?? Promise.resolve()).then(run, run)
-  sharing.set(
-    dir,
-    share.then(() => Promise.all(holds))
-  )
-  return orAbandoned(share, wait?.signal)
+    }, behind)
+  const share = (sharing.get(dir) ?? Promise.resolve()).then(start, start)
+  const done = share.then(() => Promise.all(holds))
+  sharing.set(dir, done)
+  void done.finally(() => {
+    const left = (pending.get(dir) ?? 1) - 1
+    if (left === 0) pending.delete(dir)
+    else pending.set(dir, left)
+  })
+  return { outcome: orAbandoned(share, wait?.signal), done }
 }
 
 async function writeAndShare(
@@ -225,7 +315,8 @@ async function writeAndShare(
   title: string,
   files: Files,
   wait: ShareWait | undefined,
-  hold: (ended: Promise<unknown>) => void
+  hold: (ended: Promise<unknown>) => void,
+  behind: () => void
 ): Shared {
   const writing = nativeWork(WRITE_DEADLINE_MS)
   const write = callForeign({
@@ -266,22 +357,61 @@ async function writeAndShare(
   const written = await write.outcome
   if (written.status !== "succeeded") return written
   if (wait?.signal.aborted === true) return { status: "abandoned" }
-  return shareUris(dir, title, written.value, wait, hold)
+  return openSheet(dir, title, written.value, wait, hold, behind)
 }
 
 /**
  * Opens the share sheet with files already in the cache under `dir`, at
  * `uris` (an episode's video of a feed, which `lib/call-videos` fetched there
- * a part at a time). Backing out is
- * `cancelled`, not a failure.
+ * a part at a time). Backing out is `cancelled`, not a failure. In turn with
+ * `dir`'s other shares, as `shareFiles` is: a sheet let go of while still
+ * open is never joined by a second one (#3972).
  */
 export function shareUris(
   dir: string,
   title: string,
   uris: ReadonlyArray<string>,
-  wait?: ShareWait,
-  hold: (ended: Promise<unknown>) => void = () => undefined
+  wait?: ShareWait
 ): Shared {
+  const { outcome, done } = inTurn(dir, wait, (hold, behind) =>
+    openSheet(dir, title, uris, wait, hold, behind)
+  )
+  // Held from now, queued included, so nothing deletes a file a sheet is
+  // about to open.
+  holdFiles(uris, done)
+  return outcome
+}
+
+/** The sheet itself, in `dir`'s turn and then the app's (SHR1). */
+async function openSheet(
+  dir: string,
+  title: string,
+  uris: ReadonlyArray<string>,
+  wait: ShareWait | undefined,
+  hold: (ended: Promise<unknown>) => void,
+  behind: () => void
+): Shared {
+  const before = sheetTurn
+  // A sheet opened elsewhere while this one waited or wrote its files.
+  if (sheetsUnderWay > 0) behind()
+  sheetsUnderWay += 1
+  let freeTurn: () => void = () => undefined
+  const mine = new Promise<void>((resolve) => {
+    freeTurn = resolve
+  })
+  const release = (): void => {
+    sheetsUnderWay -= 1
+    freeTurn()
+  }
+  sheetTurn = before.then(() => mine)
+  // The folder holds until this sheet's turn ends too.
+  hold(mine)
+  await before
+  // Let go while it waited its turn: no sheet, and the sidecar hears none.
+  if (wait?.signal.aborted === true) {
+    release()
+    return { status: "abandoned" }
+  }
   const settle = sidecarOpening(dir)
   const sheet = nativeWork(SHARE_DEADLINE_MS)
   const share = callForeign({
@@ -307,7 +437,11 @@ export function shareUris(
   })
   hold(sheet.ended())
   void sheet.ended().finally(settle)
-  return share.outcome
+  // The app's turn passes on once the sheet's native work has ended, read
+  // after the call settles, a let go included, so a let-go sheet still
+  // open keeps it.
+  void share.outcome.then(() => sheet.ended()).finally(release)
+  return await share.outcome
 }
 
 /**
