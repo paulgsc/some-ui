@@ -18,6 +18,7 @@ export const VideoFetch = ({
   bytes,
   onWatch,
   onStop,
+  name,
   className,
 }: {
   /** The fetch, unless it is ready. */
@@ -27,13 +28,15 @@ export const VideoFetch = ({
   onWatch: () => void
   /** Stops the video coming in: back to Watch. */
   onStop: () => void
+  /** Which video, where more than one can come at once. */
+  name?: string
   /** The Watch button's, for its place in the page's layout. */
   className?: string
 }): JSX.Element => {
   if (fetch?.kind === "fetching") {
     return (
       <WaitingNotice
-        waiting={waiting(WORDS.bringing(fetch.done, fetch.total), onStop)}
+        waiting={waiting(WORDS.bringing(fetch.done, fetch.total, name), onStop)}
       />
     )
   }

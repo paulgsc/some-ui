@@ -34,6 +34,21 @@ describe("VideoFetch", () => {
     expect(onStop).toHaveBeenCalledOnce()
   })
 
+  it("names which video, where several can come at once", () => {
+    render(
+      <VideoFetch
+        fetch={{ kind: "fetching", done: 1, total: 4 }}
+        bytes={4}
+        onWatch={vi.fn()}
+        onStop={vi.fn()}
+        name="The call, 30 October"
+      />
+    )
+    expect(screen.getByRole("status").textContent).toContain(
+      "The call, 30 October: bringing it to the phone, 25%"
+    )
+  })
+
   it("offers Watch once stopped, with no wait said", () => {
     const onWatch = vi.fn()
     render(

@@ -171,6 +171,39 @@ describe("a template's preview", () => {
     expect(preview.getSnapshot().fetch?.fetch.kind).toBe("ready")
   })
 
+  it("a Watch pressed while a stopped one's part is still being removed keeps its copy", async () => {
+    const { ports, kept } = fakes()
+    let removed: () => void = () => undefined
+    let removing = false
+    ports.files.remove = (key): Promise<boolean> => {
+      removing = true
+      return new Promise((resolve) => {
+        removed = (): void => {
+          kept.delete(key)
+          resolve(true)
+        }
+      })
+    }
+    const preview = createTemplatePreview(ports)
+    await preview.open()
+    const first = ports.part.getMockImplementation()
+    let parts = 0
+    ports.part.mockImplementation((id, start, end) => {
+      parts += 1
+      if (parts === 2) preview.stop()
+      return first ? first(id, start, end) : Promise.resolve({ kind: "away" })
+    })
+    const stopped = preview.watch()
+    await vi.waitFor(() => expect(removing).toBe(true))
+    // The stopped one's part is still going: a Watch now waits for it.
+    const again = preview.watch()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    removed()
+    await Promise.all([stopped, again])
+    expect(preview.getSnapshot().fetch?.fetch.kind).toBe("ready")
+    expect(kept.has("conference-call-1")).toBe(true)
+  })
+
   it("stops a Watch pressed while a read that finds a newer preview is out", async () => {
     const { ports, kept, setHome } = fakes()
     const preview = createTemplatePreview(ports)

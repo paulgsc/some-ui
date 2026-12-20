@@ -150,16 +150,19 @@ export function createTemplatePreview(ports: PreviewPorts): TemplatePreview {
           id,
           total
         )
-      const going = last.then(bring)
+      // The removal of a stopped one's part is in the chain too, so a Watch
+      // pressed meanwhile writes only once it has landed.
+      const going = last.then(bring).then(async () => {
+        if (run === mine) {
+          run = 0
+        } else if (state.fetch?.id !== id) {
+          // A read or a stop let this preview go while it came in, and no
+          // later Watch brings it again.
+          await ports.files.remove(id)
+        }
+      })
       last = going
       await going
-      if (run === mine) {
-        run = 0
-      } else if (state.fetch?.id !== id) {
-        // A read let this preview go while it came in, and no later Watch
-        // brings it again.
-        await ports.files.remove(id)
-      }
     },
 
     stop(): void {

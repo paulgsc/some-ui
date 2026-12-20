@@ -150,6 +150,7 @@ const Watching = ({
               onStop={() => {
                 videos.stopWatch(episode.key, other)
               }}
+              name={WORDS.cutName(episodeName(feed, episode), other)}
             />
           </div>
         )}
@@ -166,6 +167,7 @@ const Watching = ({
       onStop={() => {
         videos.stopWatch(episode.key, cut)
       }}
+      name={episodeName(feed, episode)}
     />
   )
 }
