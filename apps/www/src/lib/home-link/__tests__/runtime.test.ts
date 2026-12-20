@@ -14,6 +14,7 @@ import type { CredentialPort, HomeLink } from "@/lib/home-link/contract"
 import type { HomeLinkState } from "@/lib/home-link/model"
 import { BURST, MS_PER_REQUEST } from "@/lib/home-link/pace"
 import { createHomeLink } from "@/lib/home-link/runtime"
+import { ForeignCallError } from "@/lib/intent/foreign"
 
 const HOME = { base: "https://home.example/api/v1", host: "home.example" }
 
@@ -102,6 +103,15 @@ async function drive<T>(home: Home, work: Promise<T>): Promise<T> {
   }
   return work
 }
+
+/** The credential port's rejection in a build without its plugin (`./credential`). */
+const missingPlugin = (): ForeignCallError =>
+  new ForeignCallError({
+    kind: "unavailable",
+    retryable: false,
+    summary: "This build of the app can't keep a pairing.",
+    cause: null,
+  })
 
 describe("the home link", () => {
   it("reads the phone's own record and sends nothing", async () => {
@@ -275,6 +285,39 @@ describe("the home link", () => {
       `${HOME.base}/auth/sign-out`,
     ])
     expect(home.sent[1]).toMatchObject({ token: "t" })
+  })
+
+  it("reads a build with no way to keep a pairing as such, and a read that may work again as unreadable", async () => {
+    const cantPair = setup({ read: () => Promise.reject(missingPlugin()) })
+    await cantPair.link.load()
+    expect(cantPair.link.getSnapshot().link).toEqual({
+      kind: "unpaired",
+      note: "cant-pair",
+    })
+    const slow = setup({ read: () => Promise.reject(new Error("deadline")) })
+    await slow.link.load()
+    expect(slow.link.getSnapshot().link).toEqual({
+      kind: "unpaired",
+      note: "unreadable",
+    })
+  })
+
+  it("says a build that can't keep a pairing, not try again, and ends home's session", async () => {
+    const missing = missingPlugin()
+    const home = setup({
+      answer: () => ({ status: 200, body: '{"token":"t"}' }),
+      write: () => Promise.reject(missing),
+    })
+    await home.link.load()
+    await home.link.pair(HOME, "K7QF2M9X")
+    expect(home.link.getSnapshot()).toMatchObject({
+      link: { kind: "unpaired" },
+      pairFailure: { failure: "cant-keep", base: HOME.base },
+    })
+    expect(home.sent.map((call) => call.url)).toEqual([
+      `${HOME.base}/auth/pairing/finish`,
+      `${HOME.base}/auth/sign-out`,
+    ])
   })
 
   it("never pairs to an http address", async () => {

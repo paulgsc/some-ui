@@ -18,7 +18,13 @@ import type { PaceMemory } from "./pace"
 /** How long the Keystore is given to answer a read, keep or forget. */
 export const CREDENTIAL_DEADLINE_MS = 5_000
 
-/** The phone's sealed record (`HomeCredentialPlugin`): read, kept, forgotten. */
+/**
+ * The phone's sealed record (`HomeCredentialPlugin`): read, kept, forgotten.
+ * Each rejects with a `ForeignCallError` (`@/lib/intent/foreign`), whose
+ * `error.retryable` says whether trying again could help; `retryable` in
+ * `./runtime` reads it, and anything else it rejects with counts as
+ * retryable.
+ */
 export type CredentialPort = {
   read: () => Promise<{ record: string | null; lost: boolean }>
   write: (record: string) => Promise<void>
