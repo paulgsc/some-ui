@@ -39,7 +39,7 @@ import {
   weeksSent,
 } from "@rust-rounds/lib/week-play/store"
 import { heldWeek, keptWeeks } from "@rust-rounds/lib/weeks"
-import type { KeyedStorage } from "@some-ui/core-utils"
+import type { KeyedStorage, RoutineAskBody } from "@some-ui/core-utils"
 
 /** One thing that goes home, by kind. */
 export type KeptItem = {
@@ -114,7 +114,7 @@ export function keptGoing(
           kind: "prompts",
           id: ask.stamp,
           path: `/routine/prompts/${encodeURIComponent(ask.stamp)}`,
-          wire: ask,
+          wire: ask satisfies RoutineAskBody,
         }))
     : []
   return [...weeks, ...pastes, ...sittings, ...asks]

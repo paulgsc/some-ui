@@ -187,9 +187,8 @@ export const WORDS: Readonly<Record<LaneId, LaneWords>> = {
       },
       {
         kind: "prompts",
-        label: "Focuses you asked the routine to fold in",
-        one: "focus",
-        many: "focuses",
+        label: "What you asked the routine for",
+        one: "ask",
       },
     ],
     waits: waits("item"),

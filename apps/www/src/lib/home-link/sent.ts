@@ -27,7 +27,7 @@
  * the record: lost, it only means sending again, which home answers as
  * unchanged, and keeping the written reflections home holds until then.
  */
-import type { KeyedStorage, Salvaged } from "@some-ui/core-utils"
+import type { AskFor, KeyedStorage, Salvaged } from "@some-ui/core-utils"
 import {
   canonicalJson,
   fnv1a,
@@ -459,7 +459,7 @@ export function heldCounts(sent: Sent): {
     // The asks for the next scene only: Rust Rounds' asks share the home
     // kind (C2563) and are counted on its own lane.
     prompts: Object.keys(sent.prompts).filter((stamp) =>
-      stamp.startsWith("drama-")
+      stamp.startsWith(`${"drama" satisfies AskFor}-`)
     ).length,
   }
 }
