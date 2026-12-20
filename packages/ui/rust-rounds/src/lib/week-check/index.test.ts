@@ -445,7 +445,11 @@ describe("readWeek, real code on a ticket", () => {
       [{ ...excerpt, repo: "dotfiles" }],
       /code\[0\]\.repo/,
     ],
-    ["no text", [{ ...excerpt, text: "" }], /code\[0\]\.text/],
+    [
+      "no text",
+      [{ ...excerpt, lines: [34, 34], text: "" }],
+      /code\[0\]\.text: Too small/,
+    ],
     [
       "a path leaving the repository",
       [{ ...excerpt, path: "../etc/x.ts" }],
