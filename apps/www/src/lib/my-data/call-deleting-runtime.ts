@@ -7,7 +7,8 @@
  *   step accepted `confirmed` (from the asking sheet, or Try again after no
  *   answer), and calls `ports.deleteCallStep` once (LA19).
  * - **On the video's receipt** the phone's own copy of the video, if it
- *   fetched one for Studio's feed videos, goes too (`forgetCopy`).
+ *   fetched one for Studio's feed videos, goes too (`forgetCopy`); one
+ *   that won't go is said on the ended sheet (`copyStayed`).
  * - **What went leaves the page:** once home answered, the feed's list is
  *   read again (`reread`).
  */
@@ -24,8 +25,11 @@ export type CallDeletingPorts = {
     key: string,
     step: CallStep
   ) => Promise<CallStepAsked>
-  /** Removes the phone's own copy of an episode's video; never rejects. */
-  readonly forgetCopy: (feed: Feed, key: string) => Promise<void>
+  /**
+   * Removes the phone's own copy of an episode's video; never rejects.
+   * Whether it went: false when the phone's copy stayed.
+   */
+  readonly forgetCopy: (feed: Feed, key: string) => Promise<boolean>
   /** Reads the feed's episodes again, so what went leaves the page. */
   readonly reread: (feed: Feed) => void
 }
@@ -60,7 +64,11 @@ export function createCallDeleting(ports: CallDeletingPorts): CallDeleting {
     )
     dispatch({ type: "answered", end })
     if (end.kind === "gone" && ask.step === "video") {
-      await ports.forgetCopy(ask.feed, ask.key)
+      // Said once the sheet says home's went: the copy's removal is the
+      // phone's own, and only its failure is news (#3972).
+      if (!(await ports.forgetCopy(ask.feed, ask.key))) {
+        dispatch({ type: "copyStayed", ask })
+      }
     }
     if (end.kind !== "unanswered") ports.reread(ask.feed)
   }

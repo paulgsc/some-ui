@@ -225,7 +225,7 @@ describe("createFeedVideos", () => {
     const calls = createFeedVideos(ports)
     await calls.open()
     await calls.watch("2026-10-30")
-    await calls.forget("2026-10-30")
+    expect(await calls.forget("2026-10-30")).toBe(true)
     expect(kept.has("2026-10-30")).toBe(false)
     expect(calls.getSnapshot().fetches["2026-10-30"]).toBeUndefined()
   })
@@ -261,7 +261,8 @@ describe("createFeedVideos", () => {
     await calls.open()
     await calls.watch("2026-10-30")
     const ready = calls.getSnapshot().fetches["2026-10-30"]
-    await calls.forget("2026-10-30")
+    // Said, so My data's sheet can tell the copy stayed (#3972).
+    expect(await calls.forget("2026-10-30")).toBe(false)
     expect(calls.getSnapshot().fetches["2026-10-30"]).toEqual(ready)
   })
 
@@ -353,6 +354,20 @@ describe("createFeedVideos", () => {
       key: "2026-10-30",
     })
     expect(calls.getSnapshot().sharing).toBeNull()
+  })
+
+  it("withdraws Share in a build with no share sheet, and says why, not try again (F1, #3972)", async () => {
+    const { ports } = fakes()
+    const calls = createFeedVideos(ports)
+    await calls.open()
+    await calls.watch("2026-10-30")
+    ports.share.mockResolvedValueOnce("unavailable")
+    await calls.share("2026-10-30")
+    expect(calls.getSnapshot()).toMatchObject({
+      sharing: null,
+      shareWithdrawn: true,
+      said: { kind: "shareUnavailable", key: "2026-10-30" },
+    })
   })
 
   describe("letting a share go (WT1, C2459)", () => {

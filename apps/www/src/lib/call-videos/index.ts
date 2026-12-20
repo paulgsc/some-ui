@@ -18,7 +18,7 @@ import {
 import { askWhileBusy } from "@/lib/home-link/while-busy"
 import type { Refresher } from "@/lib/pull-refresh/refreshers"
 import type { ShareWait } from "@/lib/share-files"
-import { shareFiles, shareUris } from "@/lib/share-files"
+import { notShared, shareFiles, shareUris } from "@/lib/share-files"
 
 import type { AssetRead, Produced, ShownAsset } from "./assets"
 import { readAsset, readProduced } from "./assets"
@@ -57,7 +57,7 @@ function create(feed: Feed): Made {
     async share(uri, key, cut, wait) {
       const title = cutTitle(FEED_WORDS[feed].shareTitle(key), cut)
       const shared = await shareUris(DIR, title, [uri], wait)
-      return shared.status === "succeeded" ? shared.value : "failed"
+      return shared.status === "succeeded" ? shared.value : notShared(shared)
     },
     async saveLink(key, link) {
       const asked = await sendLink(feed, key, link)
@@ -183,10 +183,7 @@ export async function saveThumbnail(
     ],
     wait
   )
-  if (shared.status === "succeeded") return "opened"
-  return shared.status === "failed" && shared.error.kind === "unavailable"
-    ? "unavailable"
-    : "failed"
+  return shared.status === "succeeded" ? "opened" : notShared(shared)
 }
 
 /** Every feed's list, as one snapshot (`lib/episodes-feed`'s `FeedLists`). */
