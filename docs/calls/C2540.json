@@ -1,0 +1,20 @@
+{
+  "id": "C2540",
+  "made": "2026-12-20",
+  "by": "claude",
+  "paths": [
+    "server:apps/servers/file_host/src/snips.rs",
+    "server:apps/servers/file_host/src/mailbox.rs",
+    "server:docs/snips.md"
+  ],
+  "chose": "Which captures home puts a snip list for in the mailbox's snips folder (SNIPS2 step 4, server#1082). Home puts the list of each snips bundle it fetches for a waiting essay. Also, in a pass that downloaded nothing for an essay, home lists the newest of Snips Capture's five newest successful runs, on any branch, that it has not listed yet. That costs one GitHub list call a pass and at most one download a pass, shared with the essays' fetches, which go first. The bundle is checked whole and dropped once its list is made, so no picture is kept.",
+  "options": [
+    "only bundles fetched for essays; rejected as circular, since the routine would only learn of a capture after an essay had named it",
+    "the newest capture on main only; rejected because Snips Capture is dispatch-only from any branch",
+    "the five newest successful runs on any branch, one download a pass (this)",
+    "every run; rejected as unbounded, and a bundle expires after a day anyway"
+  ],
+  "gray": "No check, convention or earlier decision said which captures home should look at beyond those an essay names. The choice decides what the routine can see and what home downloads.",
+  "undo": "Drop the list_newest step from snips::run_pass. Lists of bundles fetched for essays still go. Or record a call that moves this one.",
+  "refs": ["server#1082", "server#1563", "#3116", "#3114"]
+}

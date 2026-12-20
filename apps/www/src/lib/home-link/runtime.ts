@@ -57,6 +57,7 @@ import { SyncStoppedError } from "@/lib/device-backend/home-sync"
 import type { HomeRequest } from "@/lib/device-backend/native-http"
 import { HomeAwayError } from "@/lib/device-backend/native-http/no-answer"
 import type { HomeBlockedError } from "@/lib/device-backend/native-http/no-answer"
+import { ForeignCallError } from "@/lib/intent/foreign"
 
 import {
   LET_GO,
@@ -127,6 +128,13 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
   const missingListeners = new Set<() => void>()
 
   /**
+   * Whether trying the credential port again could help: false only for a
+   * `ForeignCallError` its port classified so (`CredentialPort`).
+   */
+  const retryable = (error: unknown): boolean =>
+    !(error instanceof ForeignCallError) || error.error.retryable
+
+  /**
    * Reads the phone's own record, once: whatever the read comes to,
    * `./settle` makes it what the link's `read` finds.
    */
@@ -142,8 +150,11 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
           found: settleRead({ kind: "read", record, lost }),
         })
       },
-      () => {
-        dispatch({ type: "read", found: settleRead({ kind: "failed" }) })
+      (error: unknown) => {
+        dispatch({
+          type: "read",
+          found: settleRead({ kind: "failed", retryable: retryable(error) }),
+        })
       }
     )
     return loading
@@ -584,6 +595,8 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
     }
     signal?.addEventListener("abort", lettingGo, { once: true })
     let wrote: boolean
+    // A build with no way to keep a pairing says so, not "try again" (#3972).
+    let cantKeep = false
     try {
       await ports.credential.write(
         JSON.stringify({
@@ -597,8 +610,9 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
         })
       )
       wrote = true
-    } catch {
+    } catch (error) {
       wrote = false
+      cantKeep = !retryable(error)
     } finally {
       signal?.removeEventListener("abort", lettingGo)
     }
@@ -610,7 +624,7 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
       // the pairing has ended either way, and a wait on home here would
       // keep the form gray with nothing left to let go of.
       void signOutUnkept(base, token)
-      return letGo ? "stopped" : "not-kept"
+      return letGo ? "stopped" : cantKeep ? "cant-keep" : "not-kept"
     }
     // Outside the credential's try: the pairing is kept whatever the note does.
     ports.noteScope?.(id, scopeOf(base, account))

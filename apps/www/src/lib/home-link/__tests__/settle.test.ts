@@ -75,7 +75,16 @@ describe("the pairing record's read, settled", () => {
     ],
     // The plugin failing, and `./credential`'s deadline passing, both
     // reject the read.
-    ["the read failing or past its deadline", { kind: "failed" }, "unreadable"],
+    [
+      "the read failing or past its deadline",
+      { kind: "failed", retryable: true },
+      "unreadable",
+    ],
+    [
+      "a build with no way to keep a pairing (#3972)",
+      { kind: "failed", retryable: false },
+      "cant-pair",
+    ],
   ])("%s", (_, raw, found) => {
     expect(settleRead(raw)).toEqual(found)
   })
@@ -93,7 +102,7 @@ describe("the pairing record's read, settled", () => {
     expect(
       step(pairedSince, {
         type: "read",
-        found: settleRead({ kind: "failed" }),
+        found: settleRead({ kind: "failed", retryable: true }),
       })
     ).toBe(pairedSince)
   })

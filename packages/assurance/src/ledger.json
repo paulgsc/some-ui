@@ -7872,13 +7872,13 @@
     {
       "id": "snips-pickup",
       "name": "Home fetches the snips, pages and walks bundles an essay names",
-      "why": "A cards essay may show a screen of the app, a public page or a walk, captured by a some-ui workflow run whose bundle GitHub keeps one day. After each mailbox pass home fetches, at most one bundle a pass, the bundle a waiting essay names, checks it whole and caches it for the essay's hand-off; a bundle that is gone or refused is marked gone, and the essay is refused as showing a screen home can't fetch (SNIPS2, some-ui#3116; pages some-ui#3395).",
+      "why": "A cards essay may show a screen of the app, a public page or a walk, captured by a some-ui workflow run whose bundle GitHub keeps one day. After each mailbox pass home fetches, at most one bundle a pass, the bundle a waiting essay names, checks it whole and caches it for the essay's hand-off; a bundle that is gone or refused is marked gone, and the essay is refused as showing a screen home can't fetch (SNIPS2, some-ui#3116; pages some-ui#3395). Home also puts each snips capture's list in the mailbox's snips folder: that of each bundle it fetches for an essay, and, in a pass that fetched nothing for an essay, one not yet listed of Snips Capture's five newest successful runs, so the routine can name a snip (C2540, server#1563). A list that fails to go is held and put again; a capture whose fetch fails goes behind the others, and that failure, or a list home can't put, makes the pass failing, so the owner hears of it.",
       "serves": ["cards-essay-rendered"],
       "witnesses": ["CE1"],
       "segments": [
         {
           "id": "pass",
-          "name": "The pickup pass, run last in each mailbox pass under its own deadline: looks up a bounded set of commits or runs, downloads one bundle, checks it whole, marks gone or to retry, and drops a cached bundle no waiting essay names any more. Ours, on home.",
+          "name": "The pickup pass, run last in each mailbox pass under its own deadline: looks up a bounded set of commits or runs, downloads one bundle, checks it whole, marks gone or to retry, puts its snip list in the mailbox's snips folder, and drops a cached bundle no waiting essay names any more; in a pass that downloaded nothing for an essay, it lists Snips Capture's five newest successful runs and downloads one not yet listed for its list alone, keeping no picture (C2540). Ours, on home.",
           "owner": "ours",
           "on": "home",
           "paths": [

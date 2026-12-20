@@ -28,7 +28,7 @@
  */
 
 import { execFileSync } from "node:child_process"
-import { existsSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises"
 import { basename, dirname, join, resolve } from "node:path"
 import { parseArgs } from "node:util"
@@ -88,6 +88,8 @@ const { values } = parseArgs({
     out: { type: "string" },
     stage: { type: "string", default: "podcast" },
     cut: { type: "string", default: "landscape" },
+    /** A reaction layer over the talk scenes (prototype): `ReactionSchema`. */
+    reaction: { type: "string" },
     ...CALL_OPTIONS,
   },
 })
@@ -750,6 +752,43 @@ function pushOf(shot: Shot, turn: Turn): Partial<Pick<Shot, "overrides">> {
   }
 }
 
+/**
+ * A reaction layer over every talk scene: the design and its params, the
+ * curve and what it draws from. The curve is meant to be the listener
+ * model's (`listenerCurve`, C2511), but it is made outside this recorder
+ * and handed in until #4080 wires it. Times are in ms from the first
+ * turn's start. Only a talk-layout design:
+ * the Ember sidebar's (`exit-queue-v1`, `auditorium-v1`) draw on the Ember
+ * stage, which this recorder doesn't render. The params are the burn-in's
+ * own (`ReactionParamsSchema`), checked when each burn-in is prepared, so
+ * they are read here only as an object.
+ */
+const ReactionSchema = z.object({
+  design: z.enum(["arena-v1", "stream-v1", "curve-v1"]),
+  params: z.record(z.string(), z.unknown()),
+})
+
+/** Each talk scene's reaction burn-in, every one reading the same curve. */
+function reactionsOf(
+  file: string,
+  list: CutList,
+  turnOf: ReadonlyMap<string, Turn>
+): Map<string, BurnIn> {
+  const r = ReactionSchema.parse(JSON.parse(readFileSync(file, "utf8")))
+  const out = new Map<string, BurnIn>()
+  let at = 0
+  for (const shot of list.shots) {
+    if (!turnOf.has(shot.id)) continue
+    out.set(shot.id, {
+      kind: "reaction",
+      design: r.design,
+      params: { ...r.params, fromMs: at },
+    })
+    at += shot.durationMs
+  }
+  return out
+}
+
 async function video(
   episode: Episode,
   turns: ReadonlyArray<Turn>,
@@ -870,20 +909,27 @@ async function video(
       framedScene(shot, turn === undefined ? null : CAST_OF[turn.who], asking)
     )
   )
+  const reactions =
+    values.reaction === undefined
+      ? new Map<string, BurnIn>()
+      : reactionsOf(here(values.reaction), list, turnOf)
   const cast: CutList = {
     ...list,
-    shots: scenes.map(({ shot, turn, asking }, i) =>
-      turn === undefined
-        ? shot
-        : {
-            ...shot,
-            ...pushOf(shot, turn),
-            burnIns: [
-              ...shot.burnIns,
-              ...castOf(root, shot, turn, asking, framings[i]),
-            ],
-          }
-    ),
+    shots: scenes.map(({ shot, turn, asking }, i) => {
+      if (turn === undefined) return shot
+      const reaction = reactions.get(shot.id)
+      return {
+        ...shot,
+        ...pushOf(shot, turn),
+        burnIns: [
+          ...shot.burnIns,
+          ...castOf(root, shot, turn, asking, framings[i]),
+          ...(reaction === undefined || shot.layout !== "sideline-talk"
+            ? []
+            : [reaction]),
+        ],
+      }
+    }),
   }
   await renderConversationCuts({
     root,

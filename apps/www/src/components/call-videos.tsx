@@ -392,7 +392,9 @@ export const EpisodeScreen = ({
             ? FEED_WORDS[feed].linkSaved
             : said.kind === "shareMayHaveGone"
               ? WORDS.shareMayHaveGone
-              : WORDS.shareFailed}
+              : said.kind === "shareUnavailable"
+                ? WORDS.shareUnavailable
+                : WORDS.shareFailed}
         </Notice>
       )}
       <EpisodesList
