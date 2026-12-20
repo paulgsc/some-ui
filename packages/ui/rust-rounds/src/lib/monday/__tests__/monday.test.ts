@@ -10,6 +10,7 @@ import {
   judgedWeek,
   openingOf,
   prepare,
+  workedOf,
 } from "@rust-rounds/lib/monday/bundle"
 import {
   DIVE_WORDS_LEAST,
@@ -1090,7 +1091,7 @@ describe("a fork's best fit (RR29)", () => {
     if (first === undefined) throw new Error("shape")
     return {
       ...given,
-      schema: "some-ui.rust-monday-values/2",
+      schema: "some-ui.rust-monday-values/3",
       essays: [
         {
           ...given.essays[0],
@@ -1251,5 +1252,62 @@ describe("the transcripts monday pull fetches (PN1)", () => {
       expect(notesNamed(records)).toEqual(new Set(records.flatMap(named)))
     expect(notesNamed([pointed])).toContain("note-311-2")
     expect(notesNamed([inTheWay])).toContain("note-311-friction")
+  })
+})
+
+/**
+ * How a ticket was worked (RR35, #4057; C2553): code's, from home's record of
+ * its hand-offs, shown beside understanding in the essay and never a mark
+ * against it. A ticket with none on record says nothing, since an older home
+ * or phone never asked.
+ */
+describe("how a ticket was worked (RR35)", () => {
+  const AT = "2026-11-14T20:00:00.000Z"
+  const back = (
+    with_: "claude" | "chatgpt" | "gemini" | "other" | "none"
+  ): { at: string; cameBack: { with: typeof with_; at: string } } => ({
+    at: AT,
+    cameBack: { with: with_, at: AT },
+  })
+
+  it("names each model said on return, or says it was copied and worked alone, or nothing was said", () => {
+    expect(workedOf(undefined)).toBeNull()
+    expect(workedOf([])).toBeNull()
+    expect(workedOf([back("gemini"), back("claude"), back("claude")])).toEqual({
+      kind: "with",
+      models: ["claude", "gemini"],
+    })
+    expect(workedOf([back("none")])).toEqual({ kind: "alone" })
+    expect(workedOf([{ at: AT }, back("none")])).toEqual({ kind: "unsaid" })
+    expect(workedOf([{ at: AT }, back("other")])).toEqual({
+      kind: "with",
+      models: ["other"],
+    })
+  })
+
+  it("carries it from home's record into the essay, and leaves the reading as it was", () => {
+    const held = record()
+    const { bundle, history } = samplePrepared({
+      records: [
+        {
+          ...held,
+          tickets: held.tickets.map((t, i) =>
+            i === 0 ? { ...t, handOffs: [back("claude")] } : t
+          ),
+        },
+      ],
+    })
+    const done = finish({ bundle, history, values: values(), runs: RUNS })
+    if (!done.ok) throw new Error(done.problems.join("\n"))
+    const essay = parseEssay(done.files[0]?.body)
+    if (!essay.ok) throw new Error(essay.problems.join("\n"))
+    const [first, second] = essay.value.tickets
+    expect(first?.worked).toEqual({ kind: "with", models: ["claude"] })
+    expect(second?.worked).toBeUndefined()
+    const plain = finish({ ...samplePrepared(), values: values(), runs: RUNS })
+    if (!plain.ok) throw new Error(plain.problems.join("\n"))
+    const before = parseEssay(plain.files[0]?.body)
+    if (!before.ok) throw new Error(before.problems.join("\n"))
+    expect(first?.answer).toEqual(before.value.tickets[0]?.answer)
   })
 })

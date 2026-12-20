@@ -26,7 +26,7 @@ import {
 import { SOLO_LEVELS, SPOKEN_MARKS } from "@some-ui/video-render"
 import { z } from "zod"
 
-const VALUES_SCHEMA = "some-ui.rust-monday-values/2"
+const VALUES_SCHEMA = "some-ui.rust-monday-values/3"
 
 const TradeSchema = {
   meets: z.array(ConstraintIdSchema),

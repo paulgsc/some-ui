@@ -30,6 +30,7 @@ import {
   isPast,
   markOf,
   pointAnsweredBy,
+  workedLine,
 } from "@video-render/essay-reads"
 import {
   cellsOf,
@@ -1121,6 +1122,14 @@ describe("a point as a fork (RR29)", () => {
       },
     }
     expect(problems(withFork(judged))).toEqual([])
+    // From version 8 a fork left alone is never judged (C2553); the rest of
+    // the version 7 sample's problems at version 8 are beside the point.
+    expect(problems(withFork(judged, 8))).toContain(
+      "QM-311: a fork left alone is judged; from version 8 it never is"
+    )
+    expect(problems(withFork(fork(), 8))).not.toContain(
+      "QM-311: a fork left alone is judged; from version 8 it never is"
+    )
   })
 })
 
@@ -1233,6 +1242,66 @@ describe("feedback on what was done (version 8)", () => {
     expect(problemsOf(compared)).toEqual([
       `${left.id}: it was left unanswered, and it has a comparison`,
     ])
+  })
+
+  it("keeps the comparison of a take that spoke to no single point, with no dive", () => {
+    if (partly.answer.kind !== "take") throw new Error("a take")
+    const spokeToNone = withTicket({
+      ...partly,
+      answer: { ...partly.answer, marks: partly.answer.marks.map(() => null) },
+      dives: [],
+    })
+    expect(problemsOf(spokeToNone)).toEqual([])
+    const { beside: _beside, ...bare } = partly
+    expect(problemsOf(withTicket(bare))).toEqual([
+      `${partly.id}: it was answered, and it has no comparison`,
+    ])
+    expect(problemsOf(withTicket({ ...partly, dives: [] }))).toEqual([
+      `${partly.id}: it has 0 deep dives; the points spoken to take 2`,
+    ])
+  })
+
+  it("gives a take home couldn't make out no comparison and no dive", () => {
+    const unheard = withTicket({
+      ...left,
+      answer: { kind: "silence", opened: 1, unheard: true },
+    })
+    expect(problemsOf(unheard)).toEqual([])
+    expect(
+      problemsOf(
+        withTicket({
+          ...left,
+          answer: { kind: "silence", opened: 1, unheard: true },
+          beside: { said: "Nothing." },
+        })
+      )
+    ).toEqual([`${left.id}: it was left unanswered, and it has a comparison`])
+  })
+
+  it("says how a ticket was worked beside understanding, in code's words, and never twice a model", () => {
+    expect(workedLine({ kind: "with", models: ["claude"] })).toBe(
+      "Worked it through with Claude"
+    )
+    expect(
+      workedLine({ kind: "with", models: ["chatgpt", "gemini", "other"] })
+    ).toBe("Worked it through with ChatGPT, Gemini and another model")
+    expect(workedLine({ kind: "alone" })).toBe(
+      "Copied it for a chat, and worked it alone"
+    )
+    expect(workedLine({ kind: "unsaid" })).toBe(
+      "Copied it for a chat; didn't say how it went"
+    )
+    expect(
+      problemsOf(withTicket({ ...partly, worked: { kind: "alone" } }))
+    ).toEqual([])
+    expect(
+      problemsOf(
+        withTicket({
+          ...partly,
+          worked: { kind: "with", models: ["claude", "claude"] },
+        })
+      )
+    ).toEqual([`${partly.id}: a model it was worked with is named twice`])
   })
 
   it("draws an unmarked point or a ticket with no comparison only from version 8", () => {

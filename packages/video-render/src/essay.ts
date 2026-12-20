@@ -147,7 +147,8 @@ export const ESSAY_VOICES_VERSION = 7
  * - **Dives go into what was said,** never into the biggest gaps: one per
  *   point spoken to, up to `ESSAY_DIVES`, deeper from where the answer
  *   stood or one step past the ticket. A ticket left unanswered has its
- *   question and best fit, and no comparison and no dive.
+ *   question and best fit, and no comparison and no dive; a take of the
+ *   whole ticket always has its comparison, its SOLO level on it.
  * - **A fork left alone is never judged:** no `judged` whose decision is
  *   the recommended by default.
  *
@@ -217,6 +218,31 @@ export const LEITNER = {
 /** How a speak-to point of the owner's answer stands beside the best fit. */
 export const MARKS = ["covered", "partly", "missing"] as const
 export type Mark = (typeof MARKS)[number]
+
+/**
+ * The models a ticket can have been worked through with (RR35, #4057): the
+ * phone's "Work it through with any model" and the owner's word on return.
+ */
+export const WORK_MODELS = ["claude", "chatgpt", "gemini", "other"] as const
+export type WorkModel = (typeof WORK_MODELS)[number]
+
+/**
+ * How a ticket was worked (RR35; C2553), from version 8, filled in by code
+ * from home's record of its hand-offs, never by a model: with the models the
+ * owner named on return; copied for a chat and worked alone; or copied with
+ * no word on how it went. Absent when no hand-off is on record, which says
+ * nothing, since an older home or phone never asked. It sits beside
+ * understanding and never lowers it: shown on the comparison, never said.
+ */
+export const WorkedSchema = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.literal("with"),
+    models: z.array(z.enum(WORK_MODELS)).min(1).max(WORK_MODELS.length),
+  }),
+  z.strictObject({ kind: z.literal("alone") }),
+  z.strictObject({ kind: z.literal("unsaid") }),
+])
+export type Worked = z.infer<typeof WorkedSchema>
 
 /** The marks a point spoken to takes from version 8 (`ESSAY_DONE_VERSION`): never `missing`. */
 export const SPOKEN_MARKS = [
@@ -637,6 +663,8 @@ const TicketSchema = z.strictObject({
   best: SaidSchema,
   /** The comparison; from version 8 absent for a ticket left unanswered. */
   beside: SaidSchema.optional(),
+  /** How it was worked (RR35), from version 8; shown on the comparison. */
+  worked: WorkedSchema.optional(),
   /**
    * `ESSAY_DIVES`, or one for a ticket of one point (version 4); from
    * version 8 one per point spoken to, up to `ESSAY_DIVES`, and none for a
@@ -814,6 +842,10 @@ function gapProblems(ticket: EssayTicket): Array<string> {
     problems.push(
       `${ticket.id}: a ticket with no comparison is drawn from version ${ESSAY_DONE_VERSION} of the template`
     )
+  if (ticket.worked !== undefined)
+    problems.push(
+      `${ticket.id}: how it was worked is drawn from version ${ESSAY_DONE_VERSION} of the template`
+    )
   const dives = Math.min(ESSAY_DIVES, points)
   if (ticket.dives.length !== dives)
     problems.push(
@@ -859,12 +891,20 @@ function doneProblems(ticket: EssayTicket): Array<string> {
       `${ticket.id}: a point is marked missing; from version ${ESSAY_DONE_VERSION} a point not spoken to is left unmarked`
     )
   const spoken = spokenPoints(ticket)
-  if (spoken.length === 0 && ticket.beside !== undefined)
+  // A take of the whole ticket was something done, even one that spoke to
+  // no single point: its SOLO level is shown on the comparison.
+  const answered = ticket.answer.kind === "take" || spoken.length > 0
+  if (!answered && ticket.beside !== undefined)
     problems.push(
       `${ticket.id}: it was left unanswered, and it has a comparison`
     )
-  if (spoken.length > 0 && ticket.beside === undefined)
+  if (answered && ticket.beside === undefined)
     problems.push(`${ticket.id}: it was answered, and it has no comparison`)
+  if (ticket.worked?.kind === "with") {
+    const { models } = ticket.worked
+    if (new Set(models).size !== models.length)
+      problems.push(`${ticket.id}: a model it was worked with is named twice`)
+  }
   const dives = Math.min(ESSAY_DIVES, spoken.length)
   if (ticket.dives.length !== dives)
     problems.push(

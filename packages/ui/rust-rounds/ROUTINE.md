@@ -85,7 +85,7 @@ outside the checkout as `<run>`.
 ## What you write
 
 `values.json` is
-`{"schema":"some-ui.rust-monday-values/2","essays":[…],"week":…}`. It holds
+`{"schema":"some-ui.rust-monday-values/3","essays":[…],"week":…}`. It holds
 one essay entry per week in the bundle's `essays`, and `week` set to `null`
 when the bundle's `next` is `null`. Every object is strict: a field the
 bundle or code fills (a company, a transcript, a date, a chart) is refused
@@ -129,8 +129,10 @@ with one ticket for each of the week's, by its id:
 - `best`: the best fits, said.
 - `beside`: the best fit set beside what the owner said, for each point
   they spoke to, then the SOLO level and what it means on the scale. Say
-  nothing of a point they didn't speak to. Leave `beside` out for a ticket
-  nothing was said of: a silence, or a take home couldn't make out.
+  nothing of a point they didn't speak to. Write `beside` for every take
+  of the whole ticket, even one that spoke to no single point, and for a
+  ticket with a point answered by a take of its own. Leave it out for a
+  ticket nothing was said of: a silence, or a take home couldn't make out.
 - `answer`, for a ticket the owner answered:
   `{"marks":[{"mark","note"} | null],"solo":{"level","why"}}`. Give one
   entry per speak-to point, in order: for a point the take spoke to, `mark`
@@ -195,6 +197,11 @@ with one ticket for each of the week's, by its id:
   minutes, 300 to 750 words, and `finish` counts them. The title, the lines
   and the snippet share one frame: four one-line `shows` leave room for
   about five lines of code.
+
+How the owner worked a ticket (RR35: with a model, or copied for a chat
+and worked alone) is code's, from home's record, and shown beside the SOLO
+level. It is never a mark against understanding: don't mention it in any
+reading, `beside` or dive, and never let it lower a level or a mark.
 
 **SOLO** (Biggs & Collis, 1982), as applied to explaining code by Lister et
 al. (ITiCSE 2006), is the only judgement. Judge each answer against what the

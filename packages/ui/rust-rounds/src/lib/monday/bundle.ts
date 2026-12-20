@@ -22,8 +22,8 @@ import { chooseTopics } from "@rust-rounds/lib/monday/topics"
 import type { Seed, Topic, TopicChoice } from "@rust-rounds/lib/monday/topics"
 import { readWeek } from "@rust-rounds/lib/week-check"
 import { pacificDay, weekAround } from "@some-ui/core-utils"
-import type { Essay } from "@some-ui/video-render"
-import { parseEssay } from "@some-ui/video-render"
+import type { Essay, Worked } from "@some-ui/video-render"
+import { parseEssay, WORK_MODELS } from "@some-ui/video-render"
 
 const BUNDLE_SCHEMA = "some-ui.rust-monday/1"
 
@@ -61,6 +61,27 @@ type EndedPoint = {
  * out, or `by-points`, no take of the whole ticket and some of its points
  * answered by takes of their own (RR24). `points` lists those, in order.
  */
+/**
+ * How a ticket was worked (RR35, C2553), from home's record of its
+ * hand-offs: with each model the owner named on return; copied and worked
+ * alone, when every word on return was "not this time"; or copied with no
+ * word on how it went. Null when none is on record, which says nothing: an
+ * older home or phone never asked.
+ */
+export function workedOf(
+  handOffs: WeekRecord["tickets"][number]["handOffs"]
+): Worked | null {
+  if (handOffs === undefined || handOffs.length === 0) return null
+  const named = handOffs.flatMap(({ cameBack }) =>
+    cameBack === undefined || cameBack.with === "none" ? [] : [cameBack.with]
+  )
+  const models = WORK_MODELS.filter((model) => named.includes(model))
+  if (models.length > 0) return { kind: "with", models }
+  return handOffs.every(({ cameBack }) => cameBack?.with === "none")
+    ? { kind: "alone" }
+    : { kind: "unsaid" }
+}
+
 export type EndedTicket = Ticket & {
   readonly answer:
     | { readonly kind: "take"; readonly transcript: string }
@@ -69,6 +90,8 @@ export type EndedTicket = Ticket & {
         readonly opened: number
       }
   readonly points: ReadonlyArray<EndedPoint>
+  /** How it was worked (RR35), code's; null when no hand-off is on record. */
+  readonly worked: Worked | null
 }
 
 /** A week owed its essay, ready to write. */
@@ -328,11 +351,13 @@ function answersOf(
       }
       points.push({ point: own.point, answer: read })
     }
+    const worked = workedOf(held.handOffs)
     if (held.take === null && points.length > 0) {
       tickets.push({
         ...ticket,
         answer: { kind: "by-points", opened: held.opens },
         points,
+        worked,
       })
       continue
     }
@@ -346,7 +371,7 @@ function answersOf(
         why: `home hasn't heard the take on ${ticket.id} yet`,
       }
     }
-    tickets.push({ ...ticket, answer: read, points })
+    tickets.push({ ...ticket, answer: read, points, worked })
   }
   return { ok: true, tickets }
 }

@@ -54,7 +54,8 @@ const grown = (essay: Essay, set: (draft: Essay, n: number) => void): Essay =>
  * whole take beside point 1's own, QM-312 answered only point by point
  * (its third point left, so unlisted, as version 8 leaves it), and QM-313's
  * silence beside point 2's own, which brings a comparison and one dive, so
- * the beside table cites a take under every kind of row.
+ * the beside table cites a take under every kind of row; and QM-311 worked
+ * through with every model (RR35), the longest "how you worked" line.
  */
 export function byPoints(): Essay {
   const essay = structuredClone(sample())
@@ -86,6 +87,13 @@ export function byPoints(): Essay {
     throw new Error("the sample changed shape")
   third.beside = { said: "Point 2, said on its own, beside the best fit." }
   third.dives = [{ ...dive, point: 1 }]
+  // How it was worked (RR35), at its longest, on SOLO's label line.
+  const first = essay.tickets.at(0)
+  if (first !== undefined)
+    first.worked = {
+      kind: "with",
+      models: ["claude", "chatgpt", "gemini", "other"],
+    }
   return essay
 }
 
@@ -184,8 +192,10 @@ export function withForks(): Essay {
       because: "one allocation per batch, and the rate holds",
     },
     said: "The agent listed three options. None meets all three constraints.",
+    // A pick of the recommended (A): a fork left alone is never judged
+    // from version 8 (C2553).
     judged: {
-      decision: { kind: "recommended-by-default" },
+      decision: { kind: "option", option: "A" },
       verdict: {
         kind: "off",
         why: "A breaks S1: a `String` per field allocates on every record.",

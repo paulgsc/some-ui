@@ -387,6 +387,8 @@ function essayTicket(
     question: { said: values.question },
     best: { said: values.best },
     ...(values.beside === undefined ? {} : { beside: { said: values.beside } }),
+    // How it was worked is code's, from home's record, never the model's.
+    ...(ticket.worked === null ? {} : { worked: ticket.worked }),
     dives: values.dives,
   }
 }

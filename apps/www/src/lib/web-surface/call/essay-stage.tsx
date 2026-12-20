@@ -18,6 +18,7 @@ import {
   sampleEssay,
   silenceSaid,
   spokenPoints,
+  workedLine,
   SOLO_LEVELS,
   SOLO_SOURCE,
 } from "@some-ui/video-render"
@@ -309,8 +310,22 @@ const Code = ({ code, em }: { code: string; em?: number }): JSX.Element => (
 )
 
 /** The whole SOLO scale, the answer's level marked when there is one. */
-const Solo = ({ level }: { level: number | undefined }): JSX.Element => (
-  <Field label={W.solo}>
+/**
+ * The SOLO scale, and on its label's line, to the right, how the ticket was
+ * worked (RR35, C2553): beside understanding, never part of it.
+ */
+const Solo = ({
+  level,
+  worked,
+}: {
+  level: number | undefined
+  worked?: string | undefined
+}): JSX.Element => (
+  <div className="space-y-[0.2em]">
+    <p className="text-muted-foreground flex items-baseline justify-between gap-[1em] text-[0.7em]">
+      <span className="tracking-wide uppercase">{W.solo}</span>
+      {worked !== undefined && <span data-worked>{worked}</span>}
+    </p>
     <ol className="flex gap-[0.4em] text-[0.7em]">
       {SOLO_LEVELS.map((name, i) => (
         <li
@@ -330,7 +345,7 @@ const Solo = ({ level }: { level: number | undefined }): JSX.Element => (
     <p className="text-muted-foreground mt-[0.3em] text-[0.6em]">
       {SOLO_SOURCE}
     </p>
-  </Field>
+  </div>
 )
 
 const LEVEL_CLASS: ReadonlyArray<string> = [
@@ -623,6 +638,11 @@ const Screen = ({
           </table>
           <Solo
             level={answer.kind === "take" ? answer.solo.level : undefined}
+            worked={
+              view.ticket.worked === undefined
+                ? undefined
+                : workedLine(view.ticket.worked)
+            }
           />
           <p className="text-[0.8em]">
             {answer.kind === "take" ? (
