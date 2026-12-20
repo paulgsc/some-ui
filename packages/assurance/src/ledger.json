@@ -6088,7 +6088,7 @@
     {
       "store": "server:drama_prompt",
       "class": "record",
-      "growth": "Per ask for the next scene the phone sends (its stamp and the prompt's markdown, about 40 KB; paulgsc/server invariant 31), and per Rust Rounds ask (RR36/RR34: its stamp, try|focus, due and the ref of a paste or focus take, a few hundred bytes, empty text), one row per stamp, append-only, text <= MAX_TEXT_BYTES = 256 KiB; each is filed once for the mailbox's prompt folder as it arrives, and the latest 100 asks by due are written to ${STORAGE}/routine/ring for the ringer.",
+      "growth": "Per ask for the next scene the phone sends (its stamp and the prompt's markdown, about 40 KB; paulgsc/server invariant 31), one row per stamp, append-only, text <= MAX_TEXT_BYTES = 256 KiB; each is filed once for the mailbox's prompt folder as it arrives. Once server#1584 lands, it also keeps one row per Rust Rounds ask (RR36/RR34: its stamp, try|focus, due and the ref of a paste or focus take, a few hundred bytes, empty text), and the latest 100 asks by due are written to ${STORAGE}/routine/ring for the ringer.",
       "family": "what-is-kept"
     },
     {
