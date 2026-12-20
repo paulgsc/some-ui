@@ -324,9 +324,8 @@ export const SAMPLES: Readonly<
   reaction: {
     fromMs: 0,
     stepMs: 250,
-    retention: Array.from({ length: 24 }, (_, i) =>
-      Math.max(0.2, 1 - Math.abs(12 - i) / 12)
-    ),
+    // Absorbing, as the listener model is (C2511): it only falls.
+    retention: Array.from({ length: 24 }, (_, i) => 1 - i * 0.03),
     house: 24,
     comments: [
       { atMs: 1000, holdMs: 3000, text: "A sample call-out", by: "measured" },

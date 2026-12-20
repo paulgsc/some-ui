@@ -256,6 +256,11 @@ export const WORDS = {
       about:
         "A small queue of listeners at the side of the fire; each one who leaves says why in a bubble that floats up and fades.",
     },
+    "auditorium-v1": {
+      name: "Auditorium",
+      about:
+        "A small hall of seats at the side of the fire; each listener who leaves walks out, leaving an empty seat, and a bubble floats up as they go.",
+    },
     "curve-v1": {
       name: "Curve",
       about:
@@ -277,6 +282,7 @@ export const WORDS = {
     | "stream-v1"
     | "curve-v1"
     | "exit-queue-v1"
+    | "auditorium-v1"
     | "terminal-v1"
     | "terminal-v2"
     | "sheet-v1"

@@ -47,21 +47,21 @@ const PER_ROW = 6
 const FIGURE = { width: 30, height: 42, gapX: 14, gapY: 14 } as const
 /** How long a figure takes to file out, and a bubble to rise to the top. */
 const LEAVE_MS = 900
-const RISE_MS = 4200
+export const RISE_MS = 4200
 /** The share of the rise, from the top, over which a bubble fades out. */
-const FADE_SHARE = 0.35
+export const FADE_SHARE = 0.35
 /** Departures closer than this share one bubble: the crowd talks, never a ticker. */
-const BUBBLE_EVERY_MS = 1400
+export const BUBBLE_EVERY_MS = 1400
 /** How far before a departure a panel quote may still be its words. */
 const QUOTE_REACH_MS = 6000
 
-const HEAD = "#f2b45a"
-const BODY = "#c98a3c"
+export const HEAD = "#f2b45a"
+export const BODY = "#c98a3c"
 const GONE = "#2a3550"
-const BUBBLE = "#f4f1ea"
-const BUBBLE_INK = "#14202c"
-const SOURCE_INK = "#5b6b7b"
-const LABEL_INK = "#9fb0d0"
+export const BUBBLE = "#f4f1ea"
+export const BUBBLE_INK = "#14202c"
+export const SOURCE_INK = "#5b6b7b"
+export const LABEL_INK = "#9fb0d0"
 
 const WHO: Readonly<Record<ExitQueueInput["comments"][number]["by"], string>> =
   {
@@ -70,7 +70,7 @@ const WHO: Readonly<Record<ExitQueueInput["comments"][number]["by"], string>> =
     measured: "measured",
   }
 
-type Departure = {
+export type Departure = {
   readonly atMs: number
   /** The figure, by its place in the queue. */
   readonly figure: number
@@ -93,9 +93,9 @@ export type ExitQueueDrawing = {
   readonly bubbles: ReadonlyArray<Bubble>
 }
 
-const clamp01 = (x: number): number => Math.min(1, Math.max(0, x))
+export const clamp01 = (x: number): number => Math.min(1, Math.max(0, x))
 
-const alpha = (hex: string, a: number): string =>
+export const alpha = (hex: string, a: number): string =>
   `${hex}${Math.round(clamp01(a) * 255)
     .toString(16)
     .padStart(2, "0")}`
@@ -109,7 +109,7 @@ const presentAt = (q: ExitQueueInput, i: number): number =>
   )
 
 /** Every departure: a step where the count falls, one per figure, last in line first. */
-function departuresOf(q: ExitQueueInput): Array<Departure> {
+export function departuresOf(q: ExitQueueInput): Array<Departure> {
   const out: Array<Departure> = []
   for (let i = 1; i < q.retention.length; i++) {
     const before = presentAt(q, i - 1)
@@ -124,7 +124,7 @@ function departuresOf(q: ExitQueueInput): Array<Departure> {
 }
 
 /** A departure's words: a panel quote near it, unused, or what was measured, or the share left. */
-function wordsOf(
+export function wordsOf(
   q: ExitQueueInput,
   d: Departure,
   used: Set<number>,
@@ -287,7 +287,7 @@ function figureAt(
   ]
 }
 
-const moved = (b: TextBlock, y: number, a: number): TextBlock => ({
+export const moved = (b: TextBlock, y: number, a: number): TextBlock => ({
   ...b,
   box: { ...b.box, y },
   style: { ...b.style, colour: alpha(b.style.colour.slice(0, 7), a) },

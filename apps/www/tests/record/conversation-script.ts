@@ -40,8 +40,6 @@ import {
   conditionTake,
   conversationCutLists,
   ConversationEventSchema,
-  deliverySignal,
-  measuredCallout,
   castFraming,
   CUTS,
   DEFAULT_CONDITIONING,
@@ -62,7 +60,6 @@ import {
 } from "@some-ui/video-render"
 import type {
   Backgrounds,
-  DeliveryWord,
   BurnIn,
   CastFraming,
   ConversationTurn,
@@ -756,98 +753,62 @@ function pushOf(shot: Shot, turn: Turn): Partial<Pick<Shot, "overrides">> {
 }
 
 /**
- * A reaction layer over every talk scene (prototype, two-phones-one-home
- * snips): the design, how many listeners a full house is, when each owner
- * word was said in the recording (by turn, word for word with the turn's
- * words), and the comments: a listener panel's quotes, and measured
- * call-outs whose words the signal itself gives. Times are ms into a turn.
+ * A reaction layer over every talk scene (prototype): the design, how many
+ * listeners a full house is, and the listener model's curve over the turns
+ * (`listenerCurve`, C2511: one model, absorbing), per `stepMs`, from the
+ * first turn's start; the comments, a listener panel's quotes or measured
+ * call-outs, each with its words; what was measured, and the lines heard.
+ * Times are ms from the first turn's start.
  */
+const Spanned = z.strictObject({
+  fromMs: z.number().nonnegative(),
+  toMs: z.number().nonnegative(),
+  text: z.string().min(1),
+})
 const ReactionSchema = z.strictObject({
   design: z.enum(["arena-v1", "stream-v1", "curve-v1"]),
   house: z.number().int().min(20).max(400),
-  said: z.record(
-    z.string(),
-    z.array(
-      z.object({
-        startMs: z.number(),
-        endMs: z.number(),
-        /** Which run of the recording the word is in, where a turn joins several. */
-        run: z.number().int().nonnegative().optional(),
-      })
-    )
-  ),
+  stepMs: z.number().int().min(50).max(2000),
+  retention: z.array(z.number().min(0).max(1)).min(2),
   comments: z.array(
     z.strictObject({
-      turn: z.string(),
       atMs: z.number().nonnegative(),
       holdMs: z.number().int().min(1500).max(12000),
       by: z.enum(["engineer", "lay", "measured"]),
-      /** A panel quote; a measured call-out is worded from the signal. */
-      text: z.string().optional(),
+      text: z.string().min(1),
     })
   ),
+  causes: z.array(Spanned).default([]),
+  heard: z.array(Spanned).default([]),
 })
 
-/** Each talk scene's reaction burn-in, from one signal over the turns. */
+/** Each talk scene's reaction burn-in, every one reading the same curve. */
 function reactionsOf(
   file: string,
   list: CutList,
   turnOf: ReadonlyMap<string, Turn>
 ): Map<string, BurnIn> {
   const r = ReactionSchema.parse(JSON.parse(readFileSync(file, "utf8")))
-  const saidOf = new Map(Object.entries(r.said))
-  const starts = new Map<string, number>()
-  const words: Array<DeliveryWord> = []
+  const out = new Map<string, BurnIn>()
   let at = 0
   for (const shot of list.shots) {
-    const turn = turnOf.get(shot.id)
-    if (turn === undefined) continue
-    starts.set(shot.id, at)
-    const said = saidOf.get(shot.id) ?? []
-    for (const [i, w] of (shot.take?.words ?? []).entries()) {
-      const s = said.at(i)
-      words.push({
-        text: w.text,
-        startMs: at + shot.voiceInMs + w.startMs,
-        endMs: at + shot.voiceInMs + w.endMs,
-        owner: turn.who === "mo",
-        run: starts.size * 100 + (s?.run ?? 0),
-        ...(s === undefined
-          ? {}
-          : { said: { startMs: s.startMs, endMs: s.endMs } }),
-      })
-    }
+    if (!turnOf.has(shot.id)) continue
+    out.set(shot.id, {
+      kind: "reaction",
+      design: r.design,
+      params: {
+        fromMs: at,
+        stepMs: r.stepMs,
+        retention: r.retention,
+        house: r.house,
+        comments: r.comments,
+        causes: r.causes,
+        heard: r.heard,
+      },
+    })
     at += shot.durationMs
   }
-  const signal = deliverySignal(words, at)
-  const comments = r.comments.map((c) => {
-    const ms = (starts.get(c.turn) ?? 0) + c.atMs
-    const m = signal.measures.at(Math.floor(ms / signal.stepMs))
-    const text =
-      c.by === "measured" && m !== undefined
-        ? measuredCallout(m)
-        : (c.text ?? "")
-    return { atMs: ms, holdMs: c.holdMs, text, by: c.by }
-  })
-  console.log(
-    `reaction: ${JSON.stringify({ retention: signal.retention, comments })}`
-  )
-  return new Map(
-    [...starts].map(([id, fromMs]) => [
-      id,
-      {
-        kind: "reaction",
-        design: r.design,
-        params: {
-          fromMs,
-          stepMs: signal.stepMs,
-          retention: signal.retention,
-          house: r.house,
-          comments,
-        },
-      },
-    ])
-  )
+  return out
 }
 
 async function video(

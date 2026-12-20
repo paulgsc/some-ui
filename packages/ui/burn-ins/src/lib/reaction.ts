@@ -27,6 +27,11 @@
 import { assertNever } from "@some-ui/intent-kit"
 import { z } from "zod"
 
+import {
+  auditoriumAt,
+  drawAuditorium,
+  type AuditoriumDrawing,
+} from "./auditorium"
 import { drawExitQueue, exitQueueAt, type ExitQueueDrawing } from "./exit-queue"
 import type { Box, EmberGeometry, SidelineGeometry } from "./geometry"
 import type { Panel, TextFrame } from "./journal"
@@ -38,6 +43,7 @@ export const REACTION_DESIGNS = [
   "stream-v1",
   "curve-v1",
   "exit-queue-v1",
+  "auditorium-v1",
 ] as const
 export type ReactionDesign = (typeof REACTION_DESIGNS)[number]
 
@@ -151,6 +157,8 @@ export type ReactionDrawing = {
   readonly drops: ReadonlyArray<number>
   /** The exit queue, in its own module (`./exit-queue`). */
   readonly exit: ExitQueueDrawing | null
+  /** The auditorium, in its own module (`./auditorium`). */
+  readonly hall: AuditoriumDrawing | null
 }
 
 export type ReactionFrame = TextFrame
@@ -279,6 +287,26 @@ export function drawReaction(
   design: ReactionDesign
 ): Parsed<ReactionDrawing> {
   if (g.layout === "ember") {
+    if (design === "auditorium-v1") {
+      const area = g.regions.sidebar
+      const hall = drawAuditorium(p, area)
+      if (!hall.ok) return hall
+      return {
+        ok: true,
+        value: {
+          design,
+          params: p,
+          area,
+          label: hall.value.label,
+          seats: [],
+          comments: [],
+          plot: area,
+          drops: [],
+          exit: null,
+          hall: hall.value,
+        },
+      }
+    }
     if (design !== "exit-queue-v1")
       return {
         ok: false,
@@ -299,6 +327,7 @@ export function drawReaction(
         plot: area,
         drops: [],
         exit: exit.value,
+        hall: null,
       },
     }
   }
@@ -307,10 +336,10 @@ export function drawReaction(
       ok: false,
       problems: [`it is drawn in talk scenes, not ${g.layout}`],
     }
-  if (design === "exit-queue-v1")
+  if (design === "exit-queue-v1" || design === "auditorium-v1")
     return {
       ok: false,
-      problems: ["exit-queue-v1 is drawn on the Ember stage"],
+      problems: [`${design} is drawn on the Ember stage`],
     }
   const board = g.regions.board
   const stands = g.regions.stands
@@ -369,6 +398,7 @@ export function drawReaction(
       plot,
       drops: design === "curve-v1" ? dropsOf(p.retention) : [],
       exit: null,
+      hall: null,
     },
   }
 }
@@ -592,6 +622,11 @@ export function reactionAt(d: ReactionDrawing, t: number): ReactionFrame {
     }
     case "curve-v1": {
       return curveAt(d, ms, r)
+    }
+    case "auditorium-v1": {
+      return d.hall === null
+        ? { panels: [], blocks: [] }
+        : auditoriumAt(d.hall, ms)
     }
     case "exit-queue-v1": {
       return d.exit === null

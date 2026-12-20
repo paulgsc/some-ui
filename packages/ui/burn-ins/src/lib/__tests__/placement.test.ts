@@ -442,6 +442,13 @@ describe("what doesn't fit", () => {
           "the reaction burn-in (exit-queue-v1): exit-queue-v1 is drawn on the Ember stage",
         ],
       ],
+      [
+        "reaction",
+        0,
+        [
+          "the reaction burn-in (auditorium-v1): auditorium-v1 is drawn on the Ember stage",
+        ],
+      ],
     ])
     expect(refused("sideline-card")).toEqual([
       both,
