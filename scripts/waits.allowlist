@@ -111,7 +111,7 @@
 2 packages/ui/soundbites/src/components/studio/finish.tsx
 3 packages/ui/soundbites/src/components/studio/record.tsx
 1 packages/ui/soundbites/src/components/studio/start.tsx
-7 packages/ui/soundbites/src/components/studio/watch.tsx
+6 packages/ui/soundbites/src/components/studio/watch.tsx
 3 packages/ui/soundbites/src/components/take-library/index.tsx
 1 packages/ui/soundbites/src/components/take-library/parts.tsx
 3 packages/ui/soundbites/src/components/take-reconcile/index.tsx

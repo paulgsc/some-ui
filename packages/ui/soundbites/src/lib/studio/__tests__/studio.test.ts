@@ -2050,12 +2050,14 @@ describe("Watch", () => {
     end: (result: Listened) => void
     listens: () => number
     stops: () => number
+    cancels: () => number
   } {
     let onWords: (words: string) => void = () => undefined
     let onReady: () => void = () => undefined
     let settle: (result: Listened) => void = () => undefined
     let count = 0
     let stopped = 0
+    let cancelled = 0
     return {
       listener: {
         available: () => Promise.resolve(available),
@@ -2070,7 +2072,9 @@ describe("Watch", () => {
             stop: (): void => {
               stopped += 1
             },
-            cancel: () => undefined,
+            cancel: (): void => {
+              cancelled += 1
+            },
           }
         },
       },
@@ -2079,6 +2083,7 @@ describe("Watch", () => {
       end: (result) => settle(result),
       listens: () => count,
       stops: () => stopped,
+      cancels: () => cancelled,
     }
   }
 
@@ -2207,6 +2212,50 @@ describe("Watch", () => {
     // The phone can still listen; the next note may try the voice again.
     const { screen } = runtime.getSnapshot()
     expect(screen.kind === "watch" && screen.listen).toBe("available")
+  })
+
+  it("lets a finishing note go with the words heard so far, or says none came (WT1, #3972 row 18)", async () => {
+    const voice = fakeListener()
+    const runtime = await opened(
+      undefined,
+      undefined,
+      undefined,
+      voice.listener
+    )
+    await watching(runtime)
+    await until(
+      runtime,
+      (state) =>
+        state.screen.kind === "watch" && state.screen.listen === "available"
+    )
+    runtime.dispatch({ type: "speakPressed" })
+    voice.say("Hold the list ")
+    runtime.dispatch({ type: "speakStopped" })
+    runtime.dispatch({ type: "finishLetGo" })
+    expect(speakingIn(runtime.getSnapshot())).toMatchObject({
+      phase: "heard",
+      words: "Hold the list",
+    })
+    expect(voice.cancels()).toBe(1)
+    // The recognizer's late answer changes nothing, and nothing is kept
+    // until the person says so.
+    voice.end({ kind: "heard", words: "Hold the list longer" })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(speakingIn(runtime.getSnapshot())?.words).toBe("Hold the list")
+    expect(projectIn(runtime).notes).toEqual([])
+    runtime.dispatch({ type: "spokenDropped" })
+
+    // Not now only ends a finishing: while listening it does nothing.
+    runtime.dispatch({ type: "speakPressed" })
+    runtime.dispatch({ type: "finishLetGo" })
+    expect(speakingIn(runtime.getSnapshot())?.phase).toBe("listening")
+    expect(voice.cancels()).toBe(1)
+    runtime.dispatch({ type: "speakStopped" })
+    runtime.dispatch({ type: "finishLetGo" })
+    expect(speakingIn(runtime.getSnapshot())).toBeNull()
+    expect(runtime.getSnapshot().notice).toBe(STUDIO_WORDS.watch.finishLetGo)
+    expect(voice.cancels()).toBe(2)
+    expect(projectIn(runtime).notes).toEqual([])
   })
 
   it("takes typed notes only, on a phone that can't listen", async () => {

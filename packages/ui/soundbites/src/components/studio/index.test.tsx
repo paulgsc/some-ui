@@ -6,6 +6,7 @@ import { TAKE_WORDS } from "@some-ui/voice-capture"
 import { simulatedMicrophone, SPEAKING } from "@some-ui/voice-capture/testing"
 import type { StudioProps } from "@soundbites/components/studio"
 import { Studio } from "@soundbites/components/studio"
+import { SpokenNote } from "@soundbites/components/studio/spoken-note"
 import { episodeProjectOf } from "@soundbites/fixtures"
 import { memoryProjectStore } from "@soundbites/lib/project/memory-store"
 import type { Project } from "@soundbites/lib/project/model"
@@ -536,5 +537,45 @@ describe("Studio", () => {
     ).toBeInTheDocument()
     expect(screen.queryByText(W.origin.question(1))).toBeNull()
     vi.unstubAllGlobals()
+  })
+})
+
+describe("a said note finishing (WT1, #3972 row 18)", () => {
+  const finishing = (words: string): Parameters<typeof SpokenNote>[0] => ({
+    speaking: {
+      seq: 1,
+      atMs: 1_000,
+      for: "note",
+      phase: "finishing",
+      ready: true,
+      words,
+    },
+    atMs: 1_000,
+    canStart: true,
+    dispatch: vi.fn(),
+  })
+
+  it("says it is finishing, under the words so far, with Not now", () => {
+    const props = finishing("Hold the list")
+    render(<SpokenNote {...props} />)
+    const status = screen.getByRole("status")
+    expect(status).toHaveTextContent("Hold the list")
+    expect(status).toHaveTextContent(STUDIO_WORDS.watch.finishing)
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }))
+    expect(props.dispatch).toHaveBeenCalledWith({ type: "finishLetGo" })
+  })
+
+  it("offers no Not now while listening, where Done talking is the way", () => {
+    const props = finishing("")
+    render(
+      <SpokenNote
+        {...props}
+        speaking={{ ...props.speaking!, phase: "listening" }}
+      />
+    )
+    expect(screen.queryByRole("button", { name: "Not now" })).toBeNull()
+    expect(
+      screen.getByRole("button", { name: STUDIO_WORDS.watch.stop })
+    ).toBeEnabled()
   })
 })

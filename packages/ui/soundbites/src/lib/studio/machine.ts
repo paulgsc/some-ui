@@ -157,6 +157,7 @@ function speak(
         | "voiceChecked"
         | "speakPressed"
         | "speakStopped"
+        | "finishLetGo"
         | "noteReady"
         | "noteWords"
         | "noteListened"
@@ -227,6 +228,19 @@ function speak(
             effects: [{ type: "stopListening" }],
           }
         : stay(state)
+    }
+    case "finishLetGo": {
+      // The words so far are what the stop's own bound would answer with;
+      // taking them now ends the wait, and nothing is kept until confirmed.
+      if (speaking?.phase !== "finishing") return stay(state)
+      const words = speaking.words.trim()
+      return {
+        state:
+          words === ""
+            ? withScreen({ speaking: null }, WORDS.watch.finishLetGo)
+            : withScreen({ speaking: { ...speaking, phase: "heard", words } }),
+        effects: [{ type: "cancelListening" }],
+      }
     }
     case "noteReady": {
       return speaking?.seq === event.seq && speaking.phase === "listening"
@@ -1220,6 +1234,7 @@ export function step(state: StudioState, event: StudioEvent): Step {
     case "voiceChecked":
     case "speakPressed":
     case "speakStopped":
+    case "finishLetGo":
     case "noteReady":
     case "noteWords":
     case "noteListened":
