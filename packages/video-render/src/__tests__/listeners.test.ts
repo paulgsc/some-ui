@@ -25,6 +25,10 @@ describe("the listener model (C2511)", () => {
     expect(
       listenerCurve([{ ...at(2), conf: Number.NaN }], 10).perSecond.at(-1)
     ).toBe(fatigue)
+    const unsure = Array.from({ length: 15 }, (_, i) => ({ ...at(i), conf: 0 }))
+    expect(listenerCurve([...unsure, at(16)], 20).perSecond).toEqual(
+      listenerCurve([at(16)], 20).perSecond
+    )
     expect(listenerCurve([{ ...at(2), conf: 5 }], 10).perSecond).toEqual(
       listenerCurve([{ ...at(2), conf: 1 }], 10).perSecond
     )

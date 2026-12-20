@@ -175,7 +175,9 @@ export function listenerCurve(
     L *= 1 - perMin / 60
     for (let m = ms[k]; m !== undefined && m.t0 < s + 1; m = ms[++k]) {
       const kw = weightOf(m)
-      if (kw.w <= 0) continue
+      // A moment the analysis isn't sure of at all is no evidence, nor crowds the next.
+      const sure = Number.isNaN(m.conf) ? 0 : Math.min(1, Math.max(0, m.conf))
+      if (kw.w <= 0 || sure === 0) continue
       while ((recent[0] ?? Number.POSITIVE_INFINITY) < m.t0 - p.densityWindow)
         recent.shift()
       const dens =
@@ -184,7 +186,6 @@ export function listenerCurve(
         kw.per === undefined
           ? 1
           : Math.min(3, Math.max(0.5, (m.t1 - m.t0) / kw.per))
-      const sure = Number.isNaN(m.conf) ? 0 : Math.min(1, Math.max(0, m.conf))
       const lost = L * Math.min(1, p.scale * kw.w * sure * len * dens)
       L -= lost
       costs.push({ moment: m, lost })
