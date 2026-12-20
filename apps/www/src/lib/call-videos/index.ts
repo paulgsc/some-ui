@@ -17,6 +17,7 @@ import {
 } from "@/lib/home-link/call-videos"
 import { askWhileBusy } from "@/lib/home-link/while-busy"
 import type { Refresher } from "@/lib/pull-refresh/refreshers"
+import type { ShareWait } from "@/lib/share-files"
 import { shareFiles, shareUris } from "@/lib/share-files"
 
 import type { AssetRead, Produced, ShownAsset } from "./assets"
@@ -167,15 +168,21 @@ export type ThumbnailSaved = "opened" | "failed" | "unavailable"
 export async function saveThumbnail(
   feed: Feed,
   key: string,
-  base64: string
+  base64: string,
+  wait?: ShareWait
 ): Promise<ThumbnailSaved> {
   const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))
-  const shared = await shareFiles(THUMBNAIL_DIR, FEED_WORDS[feed].label(key), [
-    {
-      name: `${feed}-${key}-thumbnail.png`,
-      data: new Blob([bytes], { type: "image/png" }),
-    },
-  ])
+  const shared = await shareFiles(
+    THUMBNAIL_DIR,
+    FEED_WORDS[feed].label(key),
+    [
+      {
+        name: `${feed}-${key}-thumbnail.png`,
+        data: new Blob([bytes], { type: "image/png" }),
+      },
+    ],
+    wait
+  )
   if (shared.status === "succeeded") return "opened"
   return shared.status === "failed" && shared.error.kind === "unavailable"
     ? "unavailable"

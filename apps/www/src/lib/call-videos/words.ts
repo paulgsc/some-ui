@@ -387,6 +387,11 @@ export const ASSET_WORDS = {
   generate: "Generate",
   asking: "Asking home…",
   save: "Save",
+  /** While the share sheet is opened for the thumbnail (WT1). */
+  saving: "Opening the share sheet…",
+  /** Let go once the sheet had opened (C2459). */
+  saveMayHaveGone:
+    "Stopped waiting. If you'd already picked where it goes, the thumbnail may have gone.",
   saveFailed: "The share sheet didn't open. Try again.",
   produced: {
     older:
