@@ -2,7 +2,7 @@
   "schema": "some-ui.storyboard/1",
   "template": {
     "id": "rust-essay",
-    "version": 7
+    "version": 8
   },
   "sample": "the sample essay, 2026-w46",
   "frames": [
@@ -207,7 +207,7 @@
       "item": 2,
       "by": "fill",
       "said": "",
-      "ms": 22800
+      "ms": 21200
     },
     {
       "id": "dive-3",
@@ -217,7 +217,7 @@
       "item": 3,
       "by": "fill",
       "said": "",
-      "ms": 45200
+      "ms": 39600
     },
     {
       "id": "dive-4",
@@ -227,7 +227,7 @@
       "item": 4,
       "by": "fill",
       "said": "",
-      "ms": 39600
+      "ms": 143200
     },
     {
       "id": "chapter-question-3",
@@ -249,16 +249,6 @@
       "ms": 19200
     },
     {
-      "id": "answer-3",
-      "kind": "section",
-      "scene": "answer",
-      "name": "Your answer",
-      "item": 3,
-      "by": "fill",
-      "said": "",
-      "ms": 10800
-    },
-    {
       "id": "best-3",
       "kind": "section",
       "scene": "best",
@@ -267,36 +257,6 @@
       "by": "fill",
       "said": "",
       "ms": 27200
-    },
-    {
-      "id": "beside-3",
-      "kind": "section",
-      "scene": "beside",
-      "name": "The best fit beside yours",
-      "item": 3,
-      "by": "fill",
-      "said": "",
-      "ms": 8800
-    },
-    {
-      "id": "dive-5",
-      "kind": "section",
-      "scene": "dive",
-      "name": "A deep dive",
-      "item": 5,
-      "by": "fill",
-      "said": "",
-      "ms": 43600
-    },
-    {
-      "id": "dive-6",
-      "kind": "section",
-      "scene": "dive",
-      "name": "A deep dive",
-      "item": 6,
-      "by": "fill",
-      "said": "",
-      "ms": 38400
     },
     {
       "id": "chapter-weeks",

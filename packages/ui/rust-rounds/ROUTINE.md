@@ -113,6 +113,11 @@ sentences, and assume nothing remembered.
   SOLO's: the role line is code's, read across weeks by a stated rule.
 - `next`: what next week comes back to, from the bundle's `next`.
 
+The essay speaks only to what was done (RR33, #4055; the owner,
+2026-12-20, C2553). A ticket, or a point, left unanswered has its question
+and its best fit, and nothing else: no guess at why, no point marked
+missing, no comparison and no dive. What was said is met where it stood.
+
 Each ticket is
 `{"id","bests":[…],"question","best","beside","answer":…,"points":[…],"dives":[…]}`,
 with one ticket for each of the week's, by its id:
@@ -122,28 +127,30 @@ with one ticket for each of the week's, by its id:
   "correct".
 - `question`: the ticket's spec and speak-to points, said.
 - `best`: the best fits, said.
-- `beside`: the best fit set beside the owner's answer, point by point, then
-  the SOLO level and what it means on the scale.
+- `beside`: the best fit set beside what the owner said, for each point
+  they spoke to, then the SOLO level and what it means on the scale. Say
+  nothing of a point they didn't speak to. Leave `beside` out for a ticket
+  nothing was said of: a silence, or a take home couldn't make out.
 - `answer`, for a ticket the owner answered:
-  `{"marks":[{"mark","note"}],"solo":{"level","why"}}`. Give one mark per
-  speak-to point: `covered`, `partly` or `missing`. `note` says what is
-  partly there or missing, in a sentence. `solo.level` is 1 to 5 on the
-  scale below, and `why` says in a sentence what the answer joined or didn't.
-- `answer`, for a silence: `{"guess"}`, a guess at why, in a sentence or two,
-  from what the bundle shows (how often it was opened, what earlier weeks
-  covered). Say it is a guess.
+  `{"marks":[{"mark","note"} | null],"solo":{"level","why"}}`. Give one
+  entry per speak-to point, in order: for a point the take spoke to, `mark`
+  is `covered` or `partly`, and `note` says in a sentence what is partly
+  there; for a point it didn't speak to, `null`. Never mark a point missing.
+  `solo.level` is 1 to 5 on the scale below, and `why` says in a sentence
+  what the answer joined or didn't.
+- `answer`, for a silence: leave it out. Nothing is said of what wasn't
+  done, so the essay plays no scene for it and guesses at nothing.
 - `answer`, for an `unheard` take: leave it out. Code says that something
-  was said and couldn't be made out. Write `beside` and `dives` as for a
-  silence: every point is a gap. Never read anything into a take home
-  couldn't make out, and never call it a weak answer.
+  was said and couldn't be made out. Write no `beside` and no `dives` for
+  it, never read anything into a take home couldn't make out, and never
+  call it a weak answer.
 - `points`, for each point the bundle's ticket lists in its `points`: the
   point answered by a take of its own (RR24). Judge it from that take alone,
   never from the ticket's take or another point's. Its entry is
   `{"point","mark","note","solo"}` for a take: `point` is its place from 1,
   `mark` and `note` as a mark above, and `solo` that take's own level and
-  why. For a take in which home heard nothing said it is `{"point","guess"}`.
-  Leave out a point whose take home couldn't make out, and leave `points`
-  out when the bundle lists none. The point's own take decides its mark on
+  why. Leave out a point whose own take said nothing or that home couldn't
+  make out, and leave `points` out when the bundle lists none. The point's own take decides its mark on
   screen; `answer`'s marks still give one per point, judged from the take of
   the whole ticket.
 - `forks`, for each fork of a `some-ui.rust-week/2` ticket that lists
@@ -173,21 +180,21 @@ with one ticket for each of the week's, by its id:
   - `said`: what is said over the fork's scene, which sets every option and
     the best against the stated constraints. Argue only from those ids, and
     explain a wrong option by the model it rests on, never as a trap.
-- `answer`, for a ticket `by-points`: leave it out when every point has a
-  take of its own; otherwise `{"guess"}` for why the rest were left. Either
-  way the essay gives the ticket's own answer as a silence, since no take of
-  the whole ticket was sent and home refuses an essay that plays one.
+- `answer`, for a ticket `by-points`: leave it out. Each point said is
+  read in `points`, and a point left is left, with nothing said of it.
 - `beside`, for a ticket with points answered on their own: say which take
   each point was judged from, its own or the whole ticket's.
-- `dives`: two deep dives on the ticket's biggest gaps (one, for a ticket of a single point). A gap is `missing`
-  over `partly` over `covered`, and every point of a silence is a gap. A
-  point answered by a take of its own has the gap its own mark says. Each
-  dive is `{"point","title","shows","code","said"}`: the point it goes into
-  (from 0, unlike `points`' place from 1), a title, one to five lines the frame lists while it is said, an
-  optional snippet, and `said`. `said` takes 2 to 5 minutes, 300 to 750 words,
-  and `finish` counts them. The title, the lines and the snippet share one
-  frame: four one-line `shows` leave room for about five lines of code. Dive into a covered point only when no
-  point has a bigger gap, and then go one step past the ticket.
+- `dives`: one deep dive per point the owner spoke to (by a take of its own,
+  or a mark from the whole ticket's take), up to two, and none for a ticket
+  nothing was said of. Dive into what was said: deeper from where the answer
+  stood, and for a point covered, one step past the ticket. Never dive into a
+  point that wasn't spoken to. Each dive is
+  `{"point","title","shows","code","said"}`: the point it goes into (from 0,
+  unlike `points`' place from 1), a title, one to five lines the frame lists
+  while it is said, an optional snippet, and `said`. `said` takes 2 to 5
+  minutes, 300 to 750 words, and `finish` counts them. The title, the lines
+  and the snippet share one frame: four one-line `shows` leave room for
+  about five lines of code.
 
 **SOLO** (Biggs & Collis, 1982), as applied to explaining code by Lister et
 al. (ITiCSE 2006), is the only judgement. Judge each answer against what the

@@ -15,17 +15,24 @@ import {
 } from "@some-ui/video-render"
 import { describe, expect, it } from "vitest"
 
+import GAP_SAMPLE from "./fixtures/rust-essay-v7.json" with { type: "json" }
+
 const SHORT = "Borrow, clone or take the address?"
 const WRAPS = "How should print and reprint share the log?"
 const LONG =
   "How should print and reprint share the log, given a jam can reprint any order while the first print still holds its borrow of it?"
 
-/** The sample's silent ticket asking `points`, every other text at its least. */
+/**
+ * The version 7 sample's silent ticket asking `points`, every other text at
+ * its least. A week is written before anyone answers it, so its points must
+ * fit the comparison an answer would bring; version 7's silence still has
+ * one to measure.
+ */
 function leastEssayOf(points: ReadonlyArray<string>): {
   essay: Essay
   id: string
 } {
-  const sample = sampleEssay()
+  const sample = parseEssay(GAP_SAMPLE)
   if (!sample.ok) throw new Error(sample.problems.join("\n"))
   const essay = structuredClone(sample.value)
   const silent = essay.tickets.find((t) => t.answer.kind === "silence")

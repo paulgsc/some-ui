@@ -2,6 +2,7 @@ import type { JSX } from "react"
 import { assertNever } from "@some-ui/core-utils"
 import {
   ESSAY_POINT_COLUMN,
+  ESSAY_DONE_VERSION,
   essayFormat,
   FORK_PLACEMENTS,
   hasCaptions,
@@ -16,6 +17,7 @@ import {
   questionCodeEm,
   sampleEssay,
   silenceSaid,
+  spokenPoints,
   SOLO_LEVELS,
   SOLO_SOURCE,
 } from "@some-ui/video-render"
@@ -575,6 +577,13 @@ const Screen = ({
             </thead>
             <tbody>
               {view.ticket.points.map((point, i) => {
+                // From version 8 the comparison lists only the points spoken
+                // to: nothing is said of what wasn't done (C2553).
+                if (
+                  essay.template.version >= ESSAY_DONE_VERSION &&
+                  !spokenPoints(view.ticket).includes(i)
+                )
+                  return null
                 const mark = markOf(view.ticket, i)
                 const answered = pointAnsweredBy(view.ticket, i)
                 const cite = pointCite(view.ticket, i)

@@ -74,8 +74,19 @@ export function markOf(
   if (answered.answer.kind === "silence") return undefined
   return answered.by === "own"
     ? answered.answer.mark
-    : answered.answer.marks[point]
+    : (answered.answer.marks[point] ?? undefined)
 }
+
+/**
+ * The points of `ticket` (from 0) an answer spoke to: a take of its own,
+ * or a mark from the whole ticket's take. A point the take didn't speak to
+ * (version 8's `null` mark), a silence and a take home couldn't make out
+ * are none of them.
+ */
+export const spokenPoints = (ticket: EssayTicket): ReadonlyArray<number> =>
+  ticket.points.flatMap((_, point) =>
+    markOf(ticket, point) === undefined ? [] : [point]
+  )
 
 /**
  * How big a point's gap is: missing, partly, covered, from what answers it
