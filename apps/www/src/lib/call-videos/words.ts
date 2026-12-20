@@ -321,6 +321,8 @@ export const VIDEOS_WORDS = {
       "The phone couldn't keep the video. Free some space and watch again.",
   } satisfies Record<FetchFailure, string>,
   share: "Share to YouTube",
+  /** While the share sheet is opened for it (WT1). */
+  sharing: "Opening the share sheet…",
   shareFailed: "The share sheet didn't open. Try again.",
   linkLabel: "Its YouTube link",
   linkHint: "Paste the link YouTube gives the video once it's up.",

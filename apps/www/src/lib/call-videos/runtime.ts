@@ -22,6 +22,8 @@
 import { youtubeLink } from "@some-ui/core-utils"
 import type { Cut } from "@some-ui/video-render"
 
+import type { ShareWait } from "@/lib/share-files"
+
 import type {
   Episode,
   FetchFailure,
@@ -65,7 +67,8 @@ export type VideosPorts = {
   share: (
     uri: string,
     key: string,
-    cut: Cut | null
+    cut: Cut | null,
+    wait: ShareWait
   ) => Promise<"shared" | "cancelled" | "failed">
   saveLink: (
     key: string,
@@ -82,7 +85,16 @@ export type FeedVideos = {
   open: () => Promise<void>
   /** Brings the phone `key`'s video, of `cut` where home keeps it in cuts. */
   watch: (key: string, cut?: Cut | null) => Promise<void>
+  /**
+   * Hands `key`'s video to the share sheet, one share at a time; its wait
+   * has a way out (`letGoShare`, WT1, C2459).
+   */
   share: (key: string, cut?: Cut | null) => Promise<void>
+  /**
+   * Stops waiting on `key`'s share: its late answer is dropped, and once
+   * its sheet had opened, the screen says the video may have gone.
+   */
+  letGoShare: (key: string) => void
   saveLink: (key: string, pasted: string) => Promise<void>
   /**
    * Lets go of the phone's copy of an episode's video, once My data let home's
@@ -95,6 +107,8 @@ export type FeedVideos = {
 
 export function createFeedVideos(ports: VideosPorts): FeedVideos {
   let state = INITIAL
+  // The share under way's abort, until it ends or is let go.
+  let sharingStop: AbortController | null = null
   const listeners = new Set<() => void>()
   const dispatch = (event: VideosEvent): void => {
     state = step(state, event)
@@ -234,8 +248,32 @@ export function createFeedVideos(ports: VideosPorts): FeedVideos {
       // A cut is named only where the episode has two.
       const named =
         episode !== undefined && cutsOf(episode).length > 1 ? cut : null
-      const shared = await ports.share(now.uri, key, named)
-      if (shared === "failed") dispatch({ type: "shareFailed", key })
+      if (state.sharing !== null) return
+      const controller = new AbortController()
+      sharingStop = controller
+      dispatch({ type: "shareStarted", key })
+      const shared = await ports.share(now.uri, key, named, {
+        signal: controller.signal,
+        onSheet: () => {
+          dispatch({ type: "sheetOpened", key })
+        },
+      })
+      // Let go: what it came to is not said.
+      if (controller.signal.aborted) return
+      sharingStop = null
+      dispatch(
+        shared === "failed"
+          ? { type: "shareFailed", key }
+          : { type: "shareEnded", key }
+      )
+    },
+
+    letGoShare(key): void {
+      if (state.sharing?.key !== key || sharingStop === null) return
+      const controller = sharingStop
+      sharingStop = null
+      dispatch({ type: "shareLetGo", key })
+      controller.abort()
     },
 
     async saveLink(key, pasted): Promise<void> {

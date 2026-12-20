@@ -345,11 +345,97 @@ describe("createFeedVideos", () => {
     expect(ports.share).toHaveBeenCalledWith(
       "file:///2026-10-30.mp4",
       "2026-10-30",
-      null
+      null,
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
     )
     expect(calls.getSnapshot().said).toEqual({
       kind: "shareFailed",
       key: "2026-10-30",
+    })
+    expect(calls.getSnapshot().sharing).toBeNull()
+  })
+
+  describe("letting a share go (WT1, C2459)", () => {
+    type Held = {
+      wait: { signal: AbortSignal; onSheet: () => void }
+      end: (shared: "shared" | "cancelled" | "failed") => void
+    }
+    /** A runtime with its video on the phone and a share held open. */
+    async function sharingHeld(): Promise<{
+      calls: ReturnType<typeof createFeedVideos>
+      held: Array<Held>
+    }> {
+      const { ports } = fakes()
+      const held: Array<Held> = []
+      ports.share.mockImplementation(
+        (_uri, _key, _cut, wait) =>
+          new Promise((resolve) => {
+            held.push({ wait, end: resolve })
+          })
+      )
+      const calls = createFeedVideos(ports)
+      await calls.open()
+      await calls.watch("2026-10-30")
+      return { calls, held }
+    }
+
+    it("while it waits: the screen says so, one share at a time", async () => {
+      const { calls, held } = await sharingHeld()
+      void calls.share("2026-10-30")
+      expect(calls.getSnapshot().sharing).toEqual({
+        key: "2026-10-30",
+        sheetOpened: false,
+      })
+      void calls.share("2026-10-30")
+      expect(held).toHaveLength(1)
+      held[0]?.end("shared")
+      await vi.waitFor(() => expect(calls.getSnapshot().sharing).toBeNull())
+      expect(calls.getSnapshot().said).toBeNull()
+    })
+
+    it("let go before the sheet opened: aborted, back to nothing said, and its late answer dropped", async () => {
+      const { calls, held } = await sharingHeld()
+      const shared = calls.share("2026-10-30")
+      calls.letGoShare("2026-10-30")
+      expect(held[0]?.wait.signal.aborted).toBe(true)
+      expect(calls.getSnapshot().sharing).toBeNull()
+      expect(calls.getSnapshot().said).toBeNull()
+      held[0]?.end("failed")
+      await shared
+      expect(calls.getSnapshot().said).toBeNull()
+    })
+
+    it("let go once the sheet opened: says the video may have gone", async () => {
+      const { calls, held } = await sharingHeld()
+      const shared = calls.share("2026-10-30")
+      held[0]?.wait.onSheet()
+      expect(calls.getSnapshot().sharing?.sheetOpened).toBe(true)
+      calls.letGoShare("2026-10-30")
+      expect(calls.getSnapshot().said).toEqual({
+        kind: "shareMayHaveGone",
+        key: "2026-10-30",
+      })
+      held[0]?.end("shared")
+      await shared
+      expect(calls.getSnapshot().said).toEqual({
+        kind: "shareMayHaveGone",
+        key: "2026-10-30",
+      })
+    })
+
+    it("let go, then share again: the new share runs, and the old one's answer never ends it", async () => {
+      const { calls, held } = await sharingHeld()
+      void calls.share("2026-10-30")
+      calls.letGoShare("2026-10-30")
+      void calls.share("2026-10-30")
+      expect(held).toHaveLength(2)
+      held[0]?.end("failed")
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      expect(calls.getSnapshot().sharing).toEqual({
+        key: "2026-10-30",
+        sheetOpened: false,
+      })
+      expect(calls.getSnapshot().said).toBeNull()
     })
   })
 })

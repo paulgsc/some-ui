@@ -44,6 +44,8 @@ import {
 } from "@/lib/call-videos/model"
 import { isLinked } from "@/lib/feeds"
 import { screenRefreshers } from "@/lib/pull-refresh/refreshers"
+import { SHARE_WAIT_WORDS } from "@/lib/share-intent"
+import { ShareToYouTube } from "@/components/call-videos-share"
 import { EpisodeFiles } from "@/components/episode-files"
 import { EpisodeNote } from "@/components/studio/episode-feedback"
 import { VideoFetch } from "@/components/video-fetch"
@@ -149,9 +151,7 @@ const Watching = ({
             />
           </div>
         )}
-        <Button size="sm" onClick={() => void videos.share(episode.key, cut)}>
-          {WORDS.share}
-        </Button>
+        <ShareToYouTube episodeKey={episode.key} cut={cut} videos={videos} />
         <EpisodeNote feed={feed} episode={episode.key} video={video} />
       </div>
     )
@@ -391,7 +391,9 @@ export const EpisodeScreen = ({
         >
           {said.kind === "linkSaved"
             ? FEED_WORDS[feed].linkSaved
-            : WORDS.shareFailed}
+            : said.kind === "shareMayHaveGone"
+              ? SHARE_WAIT_WORDS.mayHaveGone
+              : WORDS.shareFailed}
         </Notice>
       )}
       <EpisodesList
