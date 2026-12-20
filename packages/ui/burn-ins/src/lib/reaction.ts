@@ -41,6 +41,7 @@ import {
   alpha,
   drawExitQueue,
   exitQueueAt,
+  risesAt,
   type ExitQueueDrawing,
 } from "./exit-queue"
 import type { Box, EmberGeometry, SidelineGeometry } from "./geometry"
@@ -284,6 +285,8 @@ export function drawReaction(
   g: SidelineGeometry | EmberGeometry,
   design: ReactionDesign
 ): Parsed<ReactionDrawing> {
+  const rises = risesAt(p)
+  if (rises !== null) return { ok: false, problems: [rises] }
   if (g.layout === "ember") {
     if (design === "auditorium-v1") {
       const area = g.regions.sidebar

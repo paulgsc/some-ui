@@ -184,9 +184,7 @@ export function listenerCurve(
         kw.per === undefined
           ? 1
           : Math.min(3, Math.max(0.5, (m.t1 - m.t0) / kw.per))
-      const sure = Number.isFinite(m.conf)
-        ? Math.min(1, Math.max(0, m.conf))
-        : 0
+      const sure = Number.isNaN(m.conf) ? 0 : Math.min(1, Math.max(0, m.conf))
       const lost = L * Math.min(1, p.scale * kw.w * sure * len * dens)
       L -= lost
       costs.push({ moment: m, lost })
