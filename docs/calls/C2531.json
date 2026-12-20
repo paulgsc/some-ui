@@ -1,0 +1,25 @@
+{
+  "id": "C2531",
+  "made": "2026-12-19",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/home-link/kinds.ts",
+    "some-ui:apps/www/src/lib/home-link/home-copy.ts",
+    "some-ui:packages/eslint/src/home-kinds.ts"
+  ],
+  "chose": "The reach for HOME-STATE (#4050): build the part that is ours, rung 3, over what we already have, and borrow RxDB's replication shape (read from a checkpoint, push, merge by id) rather than its runtime. Inward, aph's exchange and keptAnswer already are the shape; the gap was a declaration of every kind (kinds.ts), one runtime for a kind kept as a copy (home-copy.ts) and a check that fails a kind home is sent with no reader (check:home-kinds). What is ours: home's typed per-kind tables and contracts, records that are never edited and so merge as a grow-only set by id, the pairing's memory of what home holds, and the owner's record on home and the phone only. Evidence: the inventory on #4050 (most kinds are immutable records keyed by id, so a CRDT buys nothing), and that every tool below replaces home's store or the phone's, which a migration under 'Never lose the record' can't take lightly. No third party sees anything: every candidate was weighed self-hosted on home.",
+  "options": [
+    "Extend ours: kinds.ts, home-copy.ts and check:home-kinds, borrowing RxDB's checkpoint shape (chosen)",
+    "RxDB with its HTTP replication: its own storage on the phone (IndexedDB or SQLite plugins, some paid) and a document model over home's typed tables",
+    "PouchDB on the phone and CouchDB on home: a second database on home beside file_host's SQLite, and every contract rewritten",
+    "ElectricSQL or PowerSync: a Postgres-centred sync service on home",
+    "cr-sqlite or Automerge/Yjs: CRDTs for concurrent edits the records mostly don't have, with native plugins on Capacitor",
+    "Replicache: needs push and pull endpoints of our own anyway, and its server isn't open source"
+  ],
+  "gray": "CLAUDE.md's reach ladder says to use or fold in a tool before building; the owner asked for the family, not a mechanism, and no check or ruling says whether a sync framework or our own declaration is the honest shape for home's typed, per-kind store.",
+  "undo": "Record a call that moves this one; replace home-copy.ts with the chosen tool's replication for one kind first, keeping kinds.ts and check:home-kinds as the declaration it reads.",
+  "refs": [
+    "#4050",
+    "#4048"
+  ]
+}

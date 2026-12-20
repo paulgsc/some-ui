@@ -21,20 +21,25 @@ export type HomeAnswered =
   | { readonly kind: "away" }
   | { readonly kind: "busy" }
 
-/** `ask`, asked again while the link is busy; no answer is `away`. */
+/**
+ * `ask`, asked again while the link is busy and `wanted` holds; no answer is
+ * `away`.
+ */
 export async function askHome(
-  ask: () => Promise<Asked>
+  ask: () => Promise<Asked>,
+  wanted?: () => boolean
 ): Promise<HomeAnswered> {
-  const asked = await askWhileBusy(ask)
+  const asked = await askWhileBusy(ask, wanted)
   return asked.kind === "unreachable" ? { kind: "away" } : asked
 }
 
 /** `ask`'s answer as `schema` reads it, or why there is none. */
 export async function readHome<T>(
   ask: () => Promise<Asked>,
-  schema: z.ZodType<T>
+  schema: z.ZodType<T>,
+  wanted?: () => boolean
 ): Promise<HomeRead<T>> {
-  const asked = await askHome(ask)
+  const asked = await askHome(ask, wanted)
   if (asked.kind !== "answered") return asked
   const { status, body } = asked.answer
   if (status === 404) return { kind: "older" }

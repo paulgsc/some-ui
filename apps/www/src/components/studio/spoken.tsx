@@ -270,7 +270,12 @@ const heardLine = (answer: HeardAnswer | undefined): string | null => {
 }
 
 const whereLine = (answer: HeardAnswer | undefined): string | null => {
-  if (answer?.kind === "heard" || answer?.kind === "notYet")
+  // A 200 home sent, read or not, means home holds the take (HA1).
+  if (
+    answer?.kind === "heard" ||
+    answer?.kind === "notYet" ||
+    answer?.kind === "unreadable"
+  )
     return WORDS.where.home
   if (answer?.kind === "notHeld") return WORDS.where.phone
   return null

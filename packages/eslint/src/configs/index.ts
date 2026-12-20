@@ -27,7 +27,10 @@ export { default as reactPeerDependencyConfig } from "./react-peer-dependency.co
 export { default as intentGuardConfig } from "./intent-guard.config.js"
 export { default as queryGuardConfig } from "./query-guard.config.js"
 export { default as ownerGuardConfig } from "./owner-guard.config.js"
-export { default as oneOwnerConfig } from "./one-owner.config.js"
+export {
+  default as oneOwnerConfig,
+  patternEmbedder,
+} from "./one-owner.config.js"
 export { default as keptRecordConfig } from "./kept-record.config.js"
 export {
   default as logGuardConfig,

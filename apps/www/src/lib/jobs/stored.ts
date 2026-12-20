@@ -207,6 +207,8 @@ export const EventSchema: z.ZodType<JobEvent> = z.discriminatedUnion("type", [
         title: z.string(),
         why: z.string(),
         postingText: z.string().max(MAX_POSTING_TEXT).nullable(),
+        location: z.string().optional(),
+        postedOn: z.string().nullable().optional(),
       })
       .and(TrackedSchema),
     voice: Ids,
@@ -316,6 +318,9 @@ const StoredSchema = z.object({
       // home's whole copy: it reads it once.
       recordRead: z.boolean().default(false),
       unvouched: Ids.default([]),
+      // A record kept before TP1 took nothing in from another phone.
+      received: Ids.default([]),
+      takenFiles: z.array(z.string()).default([]),
     })
     .default({
       held: [],
@@ -329,6 +334,8 @@ const StoredSchema = z.object({
       briefsUnreadBy: null,
       recordRead: false,
       unvouched: [],
+      received: [],
+      takenFiles: [],
     }),
   // A record kept before shares noted where they began has none.
   carried: z.record(z.string(), z.number()).default({}),
