@@ -793,7 +793,10 @@ describe("the opening's takes home has judged (C786)", () => {
   it("are those home held as the phone asked, as a note and named by a send it holds, not those only queued or said since", async () => {
     const read = readWeek(TALLOWBROOK_WEEK_FILE)
     if (!read.ok) throw new Error("the /2 sample reads")
-    const week = { ...read.week, opening: openingOfWeek() }
+    const week = {
+      ...read.week,
+      opening: openingOfWeek(TALLOWBROOK_WEEK_FILE.id),
+    }
     const line = `${week.id}:opening:1`
     const take = (
       id: string,
@@ -880,7 +883,10 @@ describe("the opening's take played from home (VC4, #4073)", () => {
   it("plays nothing on return when the page was hidden while its audio was read", async () => {
     const read = readWeek(TALLOWBROOK_WEEK_FILE)
     if (!read.ok) throw new Error("the /2 sample reads")
-    const week = { ...read.week, opening: openingOfWeek() }
+    const week = {
+      ...read.week,
+      opening: openingOfWeek(TALLOWBROOK_WEEK_FILE.id),
+    }
     const { pattern, store } = onConfirm()
     let answer: (audio: Blob | null) => void = () => undefined
     const play = vi.fn(() => ({

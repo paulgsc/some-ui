@@ -103,7 +103,10 @@ describe("where a question's take stands", () => {
 })
 
 describe("a week sent with the opening's takes", () => {
-  const week = { ...TALLOWBROOK_WEEK_FILE, opening: openingOfWeek() }
+  const week = {
+    ...TALLOWBROOK_WEEK_FILE,
+    opening: openingOfWeek(TALLOWBROOK_WEEK_FILE.id),
+  }
   const onPhone = (
     id: string,
     n: number,

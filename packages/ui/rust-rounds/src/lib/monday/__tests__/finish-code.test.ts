@@ -9,8 +9,9 @@
 import type { RustcRun } from "@rust-rounds/lib/formats"
 import { RustcRunSchema } from "@rust-rounds/lib/formats"
 import { WeekV2Schema } from "@rust-rounds/lib/formats/week"
+import { REAL_CODE_FROM } from "@rust-rounds/lib/formats/week-id"
 import type { CodeHeads, Prepared } from "@rust-rounds/lib/monday/bundle"
-import { prepare, REAL_CODE_FROM } from "@rust-rounds/lib/monday/bundle"
+import { prepare } from "@rust-rounds/lib/monday/bundle"
 import { finish } from "@rust-rounds/lib/monday/finish"
 import {
   SAMPLE_BRIEF,

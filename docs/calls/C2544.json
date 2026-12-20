@@ -1,0 +1,25 @@
+{
+  "id": "C2544",
+  "made": "2026-12-20",
+  "by": "claude",
+  "paths": [
+    "packages/ui/rust-rounds/src/lib/opening/index.ts",
+    "packages/ui/rust-rounds/src/lib/formats/week-id.ts",
+    "packages/ui/rust-rounds/src/lib/monday/finish.ts",
+    "packages/ui/rust-rounds/ROUTINE.md",
+    "apps/www/src/landing/show.ts"
+  ],
+  "chose": "The standing opening's second version, in the words the owner approved ('yes to all', 2026-12-20, #2231 issuecomment-7895635816), is carried by weeks from 2026-w53 (`REAL_CODE_FROM`, now in `formats/week-id.ts` beside the week's id), and the first version by weeks before: `openingOfWeek(id)` gives each week the set true of it, since a week before 2026-w53 is still set in an invented company. The owner re-records the answers to questions 1 and 2; until then a week on version 2 has no take of them, and the version-1 takes stay kept. The CV landing's Rust Rounds line, on-screen text with no voice, now reads 'Each week works on my own code, with a user story, its deadline, and two to four tickets.'",
+  "options": [
+    "version 2 for every week the routine writes from now on, tomorrow's 2026-w52 included",
+    "version 2 from 2026-w53, version 1 kept for the weeks before it",
+    "keep version 1 until the owner has re-recorded"
+  ],
+  "gray": "The owner approved the words, not when they start; tomorrow's week still has an invented company, so the new words would be untrue of it, while waiting for the re-recording would keep the old words on weeks that have no company.",
+  "undo": "Record a call that moves this one; have openingOfWeek return STANDING_OPENING for every week, or OPENING_V1 until the week wanted, and restore the landing line in show.ts.",
+  "refs": [
+    "#4054",
+    "#2231",
+    "#3269"
+  ]
+}
