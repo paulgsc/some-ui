@@ -28,9 +28,9 @@ export type PullPorts = {
   /** Epoch ms, for when a check finished. */
   readonly now: () => number
   /**
-   * Gets one line, "pull checked: read", "offline" or "unread", for each
-   * check that ends while its page still shows it (one whose page moved on
-   * ends silently): the phone's own log, which the APK's launch test reads
+   * Gets one line, "pull checked: read", "offline", "unread" or "stopped"
+   * (let go of, WT1), for each check that ends while its page still shows it
+   * (one whose page moved on ends silently): the phone's own log, which the APK's launch test reads
    * (PULL5, #2462). How it ended, never what it read.
    */
   readonly note?: (line: string) => void
@@ -123,7 +123,12 @@ export function createPullRuntime(ports: PullPorts): PullRuntime {
     const [next, effects] = step(state, event)
     effects.forEach(run)
     if (next === state) return
-    const ended = state.phase.kind === "checking" ? pullNote(next.phase) : null
+    const ended =
+      state.phase.kind !== "checking"
+        ? null
+        : event.type === "letGo"
+          ? "pull checked: stopped"
+          : pullNote(next.phase)
     state = next
     if (ended !== null) ports.note?.(ended)
     listeners.forEach((listener) => listener())

@@ -250,8 +250,11 @@ describe("step: what each arm carries", () => {
     const [idle, effects] = step(checking, EVENTS.letGo)
     expect(idle.phase).toEqual({ kind: "idle" })
     expect(effects).toEqual([])
-    expect(step(idle, settled(2, "read"))[0]).toBe(idle)
     expect(step(idle, EVENTS.startTop)[0].phase.kind).toBe("tracking")
+    // Pull 3 goes out; pull 2's late answer lands during its check.
+    const [three] = step({ ...idle, phase: stateOf("armed").phase }, EVENTS.end)
+    expect(three.phase).toEqual({ kind: "checking", pull: 3, shown: true })
+    expect(step(three, settled(2, "read"))[0]).toBe(three)
   })
 
   it("says when there was no connection to read with, or names what it could not read", () => {

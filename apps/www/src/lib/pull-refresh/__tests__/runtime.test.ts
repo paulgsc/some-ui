@@ -108,6 +108,18 @@ describe("a pull from the top of the page", () => {
     expect(kind()).toBe("idle")
   })
 
+  it("Not now ends the check at once, notes it stopped, and drops its late answer (WT1)", async () => {
+    drag(FAR)
+    expect(kind()).toBe("checking")
+    runtime.letGo()
+    expect(kind()).toBe("idle")
+    expect(notes).toEqual(["pull checked: stopped"])
+    reads[0].resolve()
+    await flush()
+    expect(kind()).toBe("idle")
+    expect(notes).toEqual(["pull checked: stopped"])
+  })
+
   it("notes a check that found no connection as offline", async () => {
     drag(FAR)
     reads[0].resolve({ kind: "offline" })
