@@ -1,0 +1,21 @@
+{
+  "id": "C2459",
+  "made": "2026-12-19",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/share-files/index.ts",
+    "some-ui:apps/www/src/lib/share-intent/index.tsx",
+    "some-ui:apps/www/src/routes/_dashboard/_apk/journal/episodes/making.tsx",
+    "some-ui:apps/www/src/routes/_dashboard/_apk/journal/ideas.tsx",
+    "some-ui:apps/www/src/routes/_dashboard/_apk/soundbites.tsx"
+  ],
+  "chose": "A share through Android's share sheet can be let go (Not now): it stops the preparing and opens no sheet, and once a sheet is open it stops waiting on it, which stays Android's. A share let go of never marks anything as shared or arrived, so what went out is offered again next time; when the sheet had opened, the screen says the files may have gone. What a let go abandons still holds its folder until its native work ends, bounded by that work's deadline, so a later share never deletes files a sheet still holds.",
+  "options": [
+    "a let go never marks anything shared, and says the files may have gone once the sheet opened",
+    "a let go after the sheet opened still asks whether the files arrived when the sheet answers",
+    "no way out once the sheet has opened"
+  ],
+  "gray": "After the sheet opens, the files may have gone or not, and only the sheet's late answer would tell; dropping it (as every let go does) can offer the same files again, which the owner would notice as a second share. Asking late would bring a question back over a screen the owner had left.",
+  "undo": "Drop ShareWait from apps/www/src/lib/share-files/index.ts and its callers, return the three share sites to useAsyncIntent without `wait`, and their files to scripts/waits.allowlist.",
+  "refs": ["#3972", "#3973"]
+}

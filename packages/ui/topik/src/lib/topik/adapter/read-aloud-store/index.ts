@@ -105,7 +105,8 @@ export type ReadAloudStore = {
   ) => void
   /** The word sets added from storage, oldest first. */
   sets: () => Array<AddedSet>
-  saveSets: (sets: ReadonlyArray<AddedSet>) => void
+  /** False when the phone couldn't keep them (quota, privacy mode). */
+  saveSets: (sets: ReadonlyArray<AddedSet>) => boolean
   /**
    * Whether home's Korean record holds each set as it is now, as this phone
    * last heard (`wordSetsHeldByHome`): only those may leave to make room.
@@ -320,9 +321,7 @@ export function createReadAloudStore(
       )
     },
     sets,
-    saveSets: (next): void => {
-      saveSets(next)
-    },
+    saveSets: (next): boolean => saveSets(next),
     keptWords: (): Array<ReadAloudWord> =>
       read(READ_ALOUD_STORAGE_KEYS.keptWords, READERS.keptWords, []),
     saveSetsKeepingWords: (next, words): boolean =>

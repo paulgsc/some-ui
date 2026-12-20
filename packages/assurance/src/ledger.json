@@ -306,7 +306,14 @@
             "by": "dashboard",
             "ref": "server:infra/grafana/dashboards/storage.jsonnet"
           },
-          "amendments": []
+          "amendments": [
+            {
+              "on": "2026-12-19",
+              "change": "The phone no longer keeps a copy of home's routine answer (phone:routine-answers) or of the routine's runs (phone:routine-runs): both stores are retired, and a build from KH6 on lets what a phone still holds under them go. It holds home's answer and runs in memory for the page, and keeps the names of the scenes whose sets came onto it (phone:routine-arrived).",
+              "why": "Both were copies of what home keeps: the phone filled them only from home's GET /routine/files answers, and home's mailbox_item, which refuses UPDATE and DELETE, holds every file and run. The owner, asked \"Can the phone's copies of the routine's runs and of home's routine answer be deleted, since home keeps every run and file, with both promises retired from the ledger?\", answered: \"yes, retire both, home keeps everything\" (C2510).",
+              "decision": "https://github.com/paulgsc/some-ui/issues/2100#issuecomment-7873304029"
+            }
+          ]
         },
         {
           "id": "MI8",
@@ -5416,22 +5423,15 @@
       "family": "what-is-kept"
     },
     {
-      "store": "phone:routine-answers",
-      "class": "cache",
-      "growth": "bounded: one answer per home read (home's last GET /routine/files answer, as it came), replaced by a newer one (`topik:routine-answers`).",
-      "horizon": "replaced by each newer answer from the same home",
+      "store": "phone:routine-arrived",
+      "class": "derived",
+      "growth": "Per routine scene the phone is done bringing in as home's answer brought it (folder/name): one whose word sets came onto the phone, or were all on it already; only added to: a few names a day; no cap (`topik:routine-arrived`, KH6, C2509).",
       "family": "routine-to-home"
     },
     {
       "store": "phone:routine-opened",
       "class": "record",
       "growth": "Per routine file opened on the phone (folder/name), append-only: a few names a day; no cap (`topik:routine-opened`).",
-      "family": "routine-to-home"
-    },
-    {
-      "store": "phone:routine-runs",
-      "class": "telemetry",
-      "growth": "Per routine run home reported (a few hundred bytes, about one a day), per home read: added once by name, never rewritten or dropped; no cap (`topik:routine-runs`).",
       "family": "routine-to-home"
     },
     {

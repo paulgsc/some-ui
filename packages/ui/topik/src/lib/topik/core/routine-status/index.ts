@@ -136,8 +136,6 @@ export const ROUTINE_WORDS = {
   history: "Its runs",
   legend: "What the mark says",
   done: "Done",
-  kept: (since: string, today: string): string =>
-    `Kept on this phone, as home told it, since ${dayWords(since, today)}.`,
   /** Each shape, as the legend says it. */
   shapes: {
     fresh: "Something new it left that you haven't opened.",

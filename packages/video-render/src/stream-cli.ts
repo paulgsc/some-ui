@@ -41,9 +41,9 @@ import {
 import { basename, dirname, join, resolve, sep } from "node:path"
 import { parseArgs } from "node:util"
 
+import { clockTime } from "@some-ui/core-utils"
 import { z } from "zod"
 
-import { stamp } from "./chapters"
 import { fail, Refused } from "./refused"
 import { parseKnownLines, placeKnownLines } from "./stream-known"
 import { STREAM_POLICY } from "./stream-policy"
@@ -337,7 +337,7 @@ async function index(file: string): Promise<void> {
     ].sort((a, b) => a.atMs - b.atMs)
     await writeFile(
       join(out, "index.md"),
-      `# Recording ${sum.slice(0, 12)}\n\n${events.map((e) => `- ${stamp(e.atMs)} ${e.line}`).join("\n")}\n`
+      `# Recording ${sum.slice(0, 12)}\n\n${events.map((e) => `- ${clockTime(e.atMs)} ${e.line}`).join("\n")}\n`
     )
     say("wrote index.md in the output folder")
   })
@@ -381,7 +381,7 @@ async function cut(file: string): Promise<void> {
     return fail(["cut takes --from and --to, the end after the start"])
   const { sampleEveryMs, mostCutMs, recheckPhase, models } = STREAM_POLICY
   if (toMs - fromMs > mostCutMs)
-    return fail([`a cut runs at most ${stamp(mostCutMs)}`])
+    return fail([`a cut runs at most ${clockTime(mostCutMs)}`])
   step = "reading the setup"
   const setup = await readOwn(values.setup, SetupSchema, "the setup")
   step = "checking Tesseract"
@@ -391,7 +391,7 @@ async function cut(file: string): Promise<void> {
   const camera = webcamRefusal(setup.regions, facts.frame)
   if (camera !== null) return fail([camera])
   if (toMs > facts.durationMs)
-    return fail([`the recording ends at ${stamp(facts.durationMs)}`])
+    return fail([`the recording ends at ${clockTime(facts.durationMs)}`])
   step = "reading the index"
   const indexed = await readOwn(
     join(raw, "index.json"),
@@ -497,7 +497,9 @@ async function cut(file: string): Promise<void> {
     for (const { atMs, png } of again) {
       const lines = await readFrame(png, "second")
       if (lines === null)
-        seenAgain.push(`the cut's frame at ${stamp(atMs)} could not be read`)
+        seenAgain.push(
+          `the cut's frame at ${clockTime(atMs)} could not be read`
+        )
       else
         for (const f of recheckFinds(
           lines,
@@ -509,7 +511,7 @@ async function cut(file: string): Promise<void> {
         ))
           // Where, and how sure OCR was: numbers, never the text it read.
           seenAgain.push(
-            `at ${stamp(atMs)} a ${f.kind} can still be read at ${String(f.box.x)},${String(f.box.y)} ${String(f.box.width)}x${String(f.box.height)}, read at ${String(Math.round(Math.min(...lines.flatMap((l) => l.words.filter((w) => mostlyInside(w.box, f.box)).map((w) => w.conf)), 100)))}`
+            `at ${clockTime(atMs)} a ${f.kind} can still be read at ${String(f.box.x)},${String(f.box.y)} ${String(f.box.width)}x${String(f.box.height)}, read at ${String(Math.round(Math.min(...lines.flatMap((l) => l.words.filter((w) => mostlyInside(w.box, f.box)).map((w) => w.conf)), 100)))}`
           )
     }
     const heardAgain = await hear(
@@ -537,7 +539,7 @@ async function cut(file: string): Promise<void> {
         sampleEveryMs
       ).map(
         (g) =>
-          `the cut was not read again from ${stamp(g.fromMs)} to ${stamp(g.toMs)}`
+          `the cut was not read again from ${clockTime(g.fromMs)} to ${clockTime(g.toMs)}`
       ),
       ...seenAgain,
       ...(heardAgain === null
@@ -545,10 +547,10 @@ async function cut(file: string): Promise<void> {
         : [
             ...unheardStretches(unmuted, heardAgain, r.mutes, length).map(
               (g) =>
-                `the cut was not heard again from ${stamp(g.fromMs)} to ${stamp(g.toMs)}`
+                `the cut was not heard again from ${clockTime(g.fromMs)} to ${clockTime(g.toMs)}`
             ),
             ...findsInWords(heardAgain, own).map(
-              (f) => `at ${stamp(f.startMs)} a ${f.kind} can still be heard`
+              (f) => `at ${clockTime(f.startMs)} a ${f.kind} can still be heard`
             ),
           ]),
     ]

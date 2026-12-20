@@ -3,12 +3,11 @@
  * person's terms, held by its test to no machinery (`MACHINERY`): what is
  * kept where and what happens next, never a route, a state name or a code.
  */
-import { assertNever } from "@some-ui/core-utils"
+import { assertNever, roughly } from "@some-ui/core-utils"
 
 import { isFeed } from "@/lib/feeds"
 import { CONVEYOR_WORDS } from "@/lib/renders/conveyor"
 import type { RenderFailed } from "@/lib/renders/model"
-import { roughly } from "@/lib/renders/words"
 
 import type { AgainAnswer, Plan, Step } from "./model"
 import { stopOf } from "./model"

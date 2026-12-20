@@ -29,6 +29,31 @@ function summarize<T>(state: Intent<T>): string {
   })
 }
 
+/** A call held open until the test settles it, and the signal it got. */
+function held(): {
+  fn: (input: string, signal: AbortSignal) => Promise<string>
+  signals: Array<AbortSignal>
+  settle: Array<{
+    ok: (value: string) => void
+    fail: (error: unknown) => void
+  }>
+} {
+  const signals: Array<AbortSignal> = []
+  const settle: Array<{
+    ok: (value: string) => void
+    fail: (error: unknown) => void
+  }> = []
+  return {
+    signals,
+    settle,
+    fn: (_input, signal) =>
+      new Promise<string>((ok, fail) => {
+        signals.push(signal)
+        settle.push({ ok, fail })
+      }),
+  }
+}
+
 describe("useAsyncIntent", () => {
   it("starts idle, and the sequence idle -> working -> succeeded matches the wrapped promise", async () => {
     let resolveFn: ((value: string) => void) | undefined
@@ -249,31 +274,6 @@ describe("useAsyncIntent", () => {
   })
 
   describe("letGo (C2456)", () => {
-    /** A call held open until the test settles it, and the signal it got. */
-    function held(): {
-      fn: (input: string, signal: AbortSignal) => Promise<string>
-      signals: Array<AbortSignal>
-      settle: Array<{
-        ok: (value: string) => void
-        fail: (error: unknown) => void
-      }>
-    } {
-      const signals: Array<AbortSignal> = []
-      const settle: Array<{
-        ok: (value: string) => void
-        fail: (error: unknown) => void
-      }> = []
-      return {
-        signals,
-        settle,
-        fn: (_input, signal) =>
-          new Promise<string>((ok, fail) => {
-            signals.push(signal)
-            settle.push({ ok, fail })
-          }),
-      }
-    }
-
     it("aborts the call's signal and returns to idle at once", () => {
       const call = held()
       const { result } = renderHook(() =>
@@ -380,6 +380,186 @@ describe("useAsyncIntent", () => {
         result.current.letGo()
       })
       expect(summarize(result.current.state)).toBe('succeeded:"a"')
+    })
+  })
+
+  describe("reset (IR2, #4041)", () => {
+    it("mid-call: back to idle, the call's signal aborted, and its late success dropped", async () => {
+      const call = held()
+      const { result } = renderHook(() =>
+        useAsyncIntent(call.fn, { presentation: "interactive" })
+      )
+      act(() => {
+        result.current.start("a")
+      })
+      act(() => {
+        result.current.reset()
+      })
+      expect(summarize(result.current.state)).toBe("idle")
+      expect(call.signals[0]?.aborted).toBe(true)
+      await act(async () => {
+        call.settle[0]?.ok("late")
+        await Promise.resolve()
+      })
+      expect(summarize(result.current.state)).toBe("idle")
+    })
+
+    it("mid-call: a late failure is never shown or reported", async () => {
+      vi.mocked(useReportShownFailure).mockClear()
+      const call = held()
+      const { result } = renderHook(() =>
+        useAsyncIntent(call.fn, { presentation: "interactive" })
+      )
+      act(() => {
+        result.current.start("a")
+      })
+      act(() => {
+        result.current.reset()
+      })
+      await act(async () => {
+        call.settle[0]?.fail(new Error("late"))
+        await Promise.resolve()
+      })
+      expect(summarize(result.current.state)).toBe("idle")
+      expect(
+        vi
+          .mocked(useReportShownFailure)
+          .mock.calls.some(([failure]) => failure !== null)
+      ).toBe(false)
+    })
+
+    it("mid-call, then a new start: the old result never lands over the new call, nor frees its guard", async () => {
+      const call = held()
+      const { result } = renderHook(() =>
+        useAsyncIntent(call.fn, { presentation: "interactive" })
+      )
+      act(() => {
+        result.current.start("a")
+      })
+      act(() => {
+        result.current.reset()
+      })
+      act(() => {
+        result.current.start("b")
+      })
+      await act(async () => {
+        call.settle[0]?.ok("old")
+        await Promise.resolve()
+      })
+      expect(summarize(result.current.state)).toBe("working")
+      // The guard still holds the new call: a second tap starts nothing.
+      act(() => {
+        result.current.start("c")
+      })
+      expect(call.settle).toHaveLength(2)
+      await act(async () => {
+        call.settle[1]?.ok("b")
+        await Promise.resolve()
+      })
+      expect(summarize(result.current.state)).toBe('succeeded:"b"')
+    })
+
+    it("after the call settled: only back to idle, and a later call is untouched", async () => {
+      const call = held()
+      const { result } = renderHook(() =>
+        useAsyncIntent(call.fn, { presentation: "interactive" })
+      )
+      act(() => {
+        result.current.start("a")
+      })
+      await act(async () => {
+        call.settle[0]?.ok("a")
+        await Promise.resolve()
+      })
+      act(() => {
+        result.current.reset()
+      })
+      expect(summarize(result.current.state)).toBe("idle")
+      expect(call.signals[0]?.aborted).toBe(false)
+      act(() => {
+        result.current.start("b")
+      })
+      await act(async () => {
+        call.settle[1]?.ok("b")
+        await Promise.resolve()
+      })
+      expect(summarize(result.current.state)).toBe('succeeded:"b"')
+    })
+
+    it("ends the call once whatever mix of reset and letGo, twice included, and a later call is untouched", async () => {
+      const mixes: ReadonlyArray<ReadonlyArray<"reset" | "letGo">> = [
+        ["reset", "reset"],
+        ["letGo", "letGo"],
+        ["letGo", "reset"],
+        ["reset", "letGo"],
+      ]
+      for (const mix of mixes) {
+        const call = held()
+        const { result, unmount } = renderHook(() =>
+          useAsyncIntent(call.fn, { presentation: "interactive" })
+        )
+        act(() => {
+          result.current.start("a")
+        })
+        for (const end of mix) {
+          act(() => {
+            result.current[end]()
+          })
+          // Whichever came first ended the call on its own.
+          expect(call.signals[0]?.aborted).toBe(true)
+        }
+        expect(summarize(result.current.state)).toBe("idle")
+        expect(call.signals[0]?.aborted).toBe(true)
+        act(() => {
+          result.current.start("b")
+        })
+        await act(async () => {
+          call.settle[0]?.ok("old")
+          await Promise.resolve()
+        })
+        expect(summarize(result.current.state)).toBe("working")
+        await act(async () => {
+          call.settle[1]?.ok("b")
+          await Promise.resolve()
+        })
+        expect(summarize(result.current.state)).toBe('succeeded:"b"')
+        unmount()
+      }
+    })
+
+    it("mid-retry: the retried call is ended as a first one is", async () => {
+      const call = held()
+      const { result } = renderHook(() =>
+        useAsyncIntent(call.fn, { presentation: "interactive" })
+      )
+      act(() => {
+        result.current.start("a")
+      })
+      await act(async () => {
+        call.settle[0]?.fail(new Error("first"))
+        await Promise.resolve()
+      })
+      expect(summarize(result.current.state)).toBe("failed:unknown")
+      act(() => {
+        matchIntent(result.current.state, {
+          idle: () => undefined,
+          working: () => undefined,
+          succeeded: () => undefined,
+          failed: (_error, retry) => {
+            retry()
+          },
+        })
+      })
+      expect(summarize(result.current.state)).toBe("working")
+      act(() => {
+        result.current.reset()
+      })
+      expect(call.signals[1]?.aborted).toBe(true)
+      await act(async () => {
+        call.settle[1]?.fail(new Error("late"))
+        await Promise.resolve()
+      })
+      expect(summarize(result.current.state)).toBe("idle")
     })
   })
 })
