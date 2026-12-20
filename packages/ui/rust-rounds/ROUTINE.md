@@ -342,7 +342,10 @@ there:
    - what it asks (`try`: commands to test each guess a chat brought back,
      RR36; `focus`: a focus to fold into the week, RR34);
    - when it is due;
-   - `ref`, the id of the record home keeps that it is about.
+   - `ref`, the id of the record home keeps that it is about. For `try`
+     it is a paste, `<week>:PASTE:<at>`: read it from home's record of that
+     week (its `pastes`, which `pnpm monday pull` copies, with what home
+     heard in its note). For `focus` it is the focus take.
 
    Skip every other name: a `drama-` prompt is the reflections routine's.
    Fetch each ask with `GET "$JOBS_MAILBOX_URL/v1/prompt/items/<name>"`,

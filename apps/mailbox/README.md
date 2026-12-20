@@ -499,7 +499,8 @@ role, and it is the owner's call, so it is not built.
   routine (`try`: commands to test each guess a chat brought back, RR36; `focus`: a focus to
   fold into the week, RR34), when it is due (an instant: now, or the moment the owner chose),
   and `ref`, the id of the record home keeps that it is about (1 to 200 letters, digits or
-  `_.:-`). It carries no copy of that record or of anything the owner said: the routine reads
+  `_.:-`): for `try`, the paste that brought the chat's words back, `<week>:PASTE:<at>` as its
+  take's ref names it (RR33's C2551); for `focus`, the focus take's. It carries no copy of that record or of anything the owner said: the routine reads
   the record by its id. Every key is required, and any other key is `422`, as is a name that
   does not carry the body's `prompt`, a `due` before the stamp's moment or on a day the calendar
   lacks, and a `due` more than 28 days after the stamp's moment: home

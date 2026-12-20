@@ -2257,7 +2257,7 @@ describe("a Rust Rounds ask, the prompt family's second member (C2561)", () => {
     prompt: "rust-20261220T180501234Z",
     ask: "try",
     due: "2026-12-20T18:05:01.234Z",
-    ref: "came-back:2026-w51:t2:1",
+    ref: "2026-w51:PASTE:2026-12-20T18:04:55.120Z",
   }
   const NAME = "rust-20261220T180501234Z.prompt.json"
   const asHome = (
