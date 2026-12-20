@@ -338,12 +338,28 @@ export type LinkSave =
 type Said =
   | { readonly kind: "linkSaved"; readonly key: string }
   | { readonly kind: "shareFailed"; readonly key: string }
+  /** This build has no share sheet: Share to YouTube is withdrawn (F1). */
+  | { readonly kind: "shareUnavailable"; readonly key: string }
+  /** Let go once the sheet had opened: it may have gone (C2459). */
+  | { readonly kind: "shareMayHaveGone"; readonly key: string }
+
+/**
+ * A share to the share sheet under way (WT1, C2459): its episode, and
+ * whether Android's sheet has opened.
+ */
+type Sharing = {
+  readonly key: string
+  readonly sheetOpened: boolean
+}
 
 /** One feed's screen; `fetches` and `links` are by episode key. */
 export type VideosState = {
   readonly list: ListState
   readonly fetches: Readonly<Partial<Record<string, Fetch>>>
   readonly links: Readonly<Partial<Record<string, LinkSave>>>
+  readonly sharing: Sharing | null
+  /** The share sheet is missing from this build: Share is withdrawn (F1, #3972). */
+  readonly shareWithdrawn: boolean
   readonly said: Said | null
 }
 
@@ -351,6 +367,8 @@ export const INITIAL: VideosState = {
   list: { kind: "reading" },
   fetches: {},
   links: {},
+  sharing: null,
+  shareWithdrawn: false,
   said: null,
 }
 
@@ -370,7 +388,13 @@ export type VideosEvent =
     }
   /** The phone no longer holds an episode it had (its cache was cleared). */
   | { readonly type: "fetchForgotten"; readonly key: string }
+  | { readonly type: "shareStarted"; readonly key: string }
+  | { readonly type: "sheetOpened"; readonly key: string }
+  | { readonly type: "shareEnded"; readonly key: string }
   | { readonly type: "shareFailed"; readonly key: string }
+  | { readonly type: "shareUnavailable"; readonly key: string }
+  /** The person let the share go (Not now). */
+  | { readonly type: "shareLetGo"; readonly key: string }
   | { readonly type: "saidSeen" }
 
 function without<T>(
@@ -429,8 +453,45 @@ export function step(state: VideosState, event: VideosEvent): VideosState {
         },
       }
     }
+    case "shareStarted": {
+      if (state.sharing !== null) return state
+      return { ...state, sharing: { key: event.key, sheetOpened: false } }
+    }
+    case "sheetOpened": {
+      if (state.sharing?.key !== event.key) return state
+      return { ...state, sharing: { ...state.sharing, sheetOpened: true } }
+    }
+    case "shareEnded": {
+      if (state.sharing?.key !== event.key) return state
+      return { ...state, sharing: null }
+    }
     case "shareFailed": {
-      return { ...state, said: { kind: "shareFailed", key: event.key } }
+      if (state.sharing?.key !== event.key) return state
+      return {
+        ...state,
+        sharing: null,
+        said: { kind: "shareFailed", key: event.key },
+      }
+    }
+    case "shareUnavailable": {
+      if (state.sharing?.key !== event.key) return state
+      return {
+        ...state,
+        sharing: null,
+        shareWithdrawn: true,
+        said: { kind: "shareUnavailable", key: event.key },
+      }
+    }
+    case "shareLetGo": {
+      const { sharing } = state
+      if (sharing?.key !== event.key) return state
+      return {
+        ...state,
+        sharing: null,
+        said: sharing.sheetOpened
+          ? { kind: "shareMayHaveGone", key: event.key }
+          : state.said,
+      }
     }
     case "saidSeen": {
       return { ...state, said: null }

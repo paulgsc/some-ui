@@ -306,7 +306,10 @@ owner. Outside it, `one-owner/no-local-microphone`,
 browser's microphone, running a take of its own, a microphone written by hand
 in a test, and a copy of how a take ended. Each exemption is an
 `oxlint-disable` that says why; code written to get past them (`Reflect.get`,
-an alias of a namespace or of `vi`) is out of their scope.
+an alias of a namespace or of `vi`) is out of their scope. A runtime whose
+own machine embeds `stepTakePattern` (Game Week's) runs the pattern's effects
+through `takeRecording` and `takePlayback`; the first is machinery elsewhere,
+so its workspace names that runtime with `patternEmbedder` (MIC7b, #2446).
 
 ## A port translates: the foreign boundary
 
@@ -461,7 +464,16 @@ also has a way out.
 >   Settings' Jobs notices
 >   (`apps/www/src/components/settings/device-jobs-notice.tsx`), whose
 >   "Asking Android…" has "Not now", which turns the switch back off and
->   lets the ask go (`wantNotice` in `apps/www/src/lib/jobs/runtime.ts`).
+>   lets the ask go (`wantNotice` in `apps/www/src/lib/jobs/runtime.ts`);
+>   Share to YouTube on a feed episode's page
+>   (`apps/www/src/components/call-videos-share.tsx`, over
+>   `apps/www/src/lib/call-videos/runtime.ts`), one share at a time, whose
+>   "Not now" lets it go and, once its sheet had opened, says the video may
+>   have gone (C2459); and an episode's thumbnail Save
+>   (`apps/www/src/components/episode-thumbnail.tsx`, through
+>   `useShareIntent` and `saveThumbnail` in
+>   `apps/www/src/lib/call-videos/index.ts`), whose "Not now" says in its own
+>   words that the thumbnail may have gone once a sheet had opened.
 > - _Falsified by_ a hunk to a named surface that disables a control on a
 >   wait whose state no longer reaches its `<WaitingNotice>` (said in a plain
 >   `Notice`, or not at all), that passes a `briefWait` for a wait that can
@@ -559,7 +571,15 @@ also has a way out.
 > `Unsaid:`, and the check passes. Amended with #3972's row 5: the Jobs
 > notices say their ask in a file of their own, so Settings' readout keeps
 > its Send now counted, and 105 files (207 sites) are `Grandfathered:`; the
-> check passes.
+> check passes. Amended with #3972's row 10: Share to YouTube says its wait
+> in a file of its own, so the episode page's link Save stays counted; the
+> groups are unchanged. Amended with #3972's row 11: the thumbnail's Save
+> says its wait in its own file and its test passes; `episode-files.tsx`
+> falls from 2 to 1 in `Grandfathered:`, and with the job scout's posted
+> date moved to `Input:` (SC2, #4039), 104 files (205 sites) are
+> `Grandfathered:` and 2 (4) `Input:`; the check passes. Row 13 (Studio's video play) disables nothing: the play event
+> turns its label to Pause at once, a second tap pauses, and a play that
+> fails says so.
 
 ## One translation per fact: every module receives it
 

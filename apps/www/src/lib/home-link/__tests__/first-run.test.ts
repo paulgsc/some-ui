@@ -39,6 +39,12 @@ const SEEN: ReadonlyArray<Seen> = [
 ]
 
 describe("the first run's welcome", () => {
+  it("never opens in a build that can't keep a pairing: its form would spend a code (#3972)", () => {
+    for (const said of SEEN) {
+      expect(firstRun(unpaired("cant-pair"), said)).toBe(false)
+    }
+  })
+
   it("opens on a phone never paired, until the person says Not now or it is paired", () => {
     expect(firstRun(read(null), "")).toBe(true)
     expect(firstRun(read(null), "welcome")).toBe(false)

@@ -8,7 +8,7 @@
  * (`setAsideWaiting`, #2805); and one no desk lists any
  * more is owed its mark alone, which goes once home holds the note.
  */
-import { memoryShelf } from "@some-ui/voice-capture/testing"
+import { memorySaving, memoryShelf } from "@some-ui/voice-capture/testing"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { setAsideReplaced } from "@/lib/idea-takes"
@@ -44,11 +44,7 @@ function deskOf(takes: ReadonlyArray<Take>): {
     dbName: key,
     from: "studio",
     limits: { max: 40, maxMs: 60_000 },
-    shelf: {
-      shelf: () => shelf,
-      saving: (): void => undefined,
-      isSaving: (): boolean => false,
-    },
+    shelf: memorySaving(shelf),
   })
   const list = deskList(key, 40)
   for (const each of takes) list.add(each)

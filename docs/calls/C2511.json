@@ -1,0 +1,23 @@
+{
+  "id": "C2511",
+  "made": "2026-12-20",
+  "by": "owner",
+  "paths": [
+    "packages/video-render/src/listeners.ts",
+    "packages/ui/burn-ins/src/lib/leavers.ts",
+    "packages/ui/burn-ins/src/lib/exit-queue.ts",
+    "packages/ui/burn-ins/src/lib/auditorium.ts",
+    "packages/ui/burn-ins/src/lib/reaction.ts"
+  ],
+  "chose": "One listener model for the conversation-essay family, and it is absorbing: once a listener is lost they never come back, so the count only falls over the episode. Ember's \"Still listening\" and the reaction layer's seats are the same quantity. The audience is a mini auditorium in the sidebar over the untouched Ember scene; people file out and leave empty seats, each sending one bubble that floats up and fades before the top, with enough seats that a 7–10 minute episode still has people leaving near its end. The owner, relayed on 2026-12-20, after snip D: \"Still listening is absorbing\"; \"a mini auditorium\".",
+  "options": [
+    "one absorbing model: Ember's moments, scaled to the panel, read by the counter and the seats alike",
+    "two models: Ember's counter on its own model, the reaction layer on deliverySignal (snip D, where they disagreed on screen)",
+    "Ember's model as it was, with regain and comebacks"
+  ],
+  "gray": "Snip D showed Ember's counter at 99% beside a queue that had mostly emptied: two models, each defensible, disagreeing on one screen. Whether a lost listener can come back is a choice about what the picture means, which no check settles.",
+  "undo": "Restore regainPerS and comeback in listeners.ts's model and give surge its negative weight again; drop the rising-curve refusal (risesAt in leavers.ts, called by drawReaction for every design and by the exit queue and the auditorium); and let the exit queue walk a regained figure back in.",
+  "refs": [
+    "#3521"
+  ]
+}

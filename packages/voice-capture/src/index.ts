@@ -3,7 +3,7 @@ export { blobShelf, savingShelf, ShelfFullError } from "./lib/blob-shelf"
 export { bytesBesides, bytesOf, connection, done, result } from "./lib/idb"
 export type { MicLease, MicOwner } from "./lib/owner"
 export { microphoneOwner, phoneMicrophone } from "./lib/owner"
-export { onPageVisibility } from "./lib/page"
+export { onPageVisibility, readWhileShown } from "./lib/page"
 export type { StorageRoom } from "./lib/room"
 export type { TakeOutcome } from "./lib/take-outcomes"
 export { setTakeOutcomes } from "./lib/take-outcomes"
@@ -99,6 +99,7 @@ export {
   takePattern,
   takePatternSnapshot,
   takePlayback,
+  takeRecording,
 } from "./lib/take-pattern"
 export type {
   TakeButtonView,
@@ -194,4 +195,4 @@ export {
   sendsAtHomeSaid,
   weekSendKey,
 } from "./lib/bundle-store"
-export type { HeardAnswer } from "./lib/heard"
+export type { HeardAnswer, NotHeard } from "./lib/heard"

@@ -105,6 +105,22 @@ describe("the sign-in mark's words", () => {
     }
   })
 
+  it("say a build that can't keep a pairing as no retry, with what to do instead (#3972)", () => {
+    const cantKeep = pairFailureLine("cant-keep", "home.example")
+    expect(cantKeep).not.toBe(pairFailureLine("not-kept", "home.example"))
+    expect(UNPAIRED_NOTES["cant-pair"]).toBe(cantKeep)
+    expect(cantKeep).not.toMatch(/try again|get a new code/i)
+    expect(cantKeep).toMatch(/install/i)
+    const cantPair = signInView(
+      step(INITIAL, { type: "read", found: "cant-pair" })
+    )
+    expect(cantPair.notes).toContain(cantKeep)
+    expect(cantPair.action).toBe(SIGN_IN.settings)
+    // Each sentence once: the note doesn't repeat the sheet's own lines.
+    const sentences = cantPair.notes.flatMap((note) => note.split(/(?<=\.) /))
+    expect(new Set(sentences).size).toBe(sentences.length)
+  })
+
   it("say pairing's failures, the form and the welcome in the person's terms", () => {
     const failures: ReadonlyArray<PairFailure> = [
       "unreachable",
@@ -115,6 +131,7 @@ describe("the sign-in mark's words", () => {
       "not-set-up",
       "not-home",
       "not-kept",
+      "cant-keep",
       "other",
     ]
     const words = [

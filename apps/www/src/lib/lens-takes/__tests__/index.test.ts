@@ -2,35 +2,24 @@
  * @vitest-environment jsdom
  */
 
+import type { BlobShelf } from "@some-ui/voice-capture"
+import { memorySaving, memoryShelf } from "@some-ui/voice-capture/testing"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import { lensTakesForExport, sweepLensTakes } from "@/lib/lens-takes"
+import { lensDesk } from "@/lib/lens-takes"
+import type { PatternDesk } from "@/lib/takes-desk"
 
-const removeAudio = vi.hoisted(() => vi.fn(() => Promise.resolve()))
-/** The ids on the shelf, and one whose read fails. */
-const shelved = vi.hoisted(() => new Set<string>())
-const unreadable = vi.hoisted(() => new Set<string>())
+/** The audio on the desk's shelf, in memory. */
+let shelf: BlobShelf
+/** The ids whose read fails. */
+const unreadable = new Set<string>()
+/** The desk over that shelf, made anew for each test. */
+let desk: PatternDesk
 
-// oxlint-disable-next-line one-owner/no-hand-written-microphone -- stands in for the shelf this module builds on import, which no seam lets a test hand in (#2447)
-vi.mock("@some-ui/voice-capture", async (actual) => {
-  const shelf = {
-    put: vi.fn(() => Promise.resolve()),
-    remove: removeAudio,
-    ids: (): Promise<Array<string>> => Promise.resolve([...shelved]),
-    get: (id: string): Promise<Blob | null> =>
-      unreadable.has(id)
-        ? Promise.reject(new Error("idb"))
-        : Promise.resolve(shelved.has(id) ? new Blob(["opus"]) : null),
-  }
-  return {
-    ...(await actual<object>()),
-    savingShelf: (): object => ({
-      shelf: () => shelf,
-      saving: vi.fn(),
-      isSaving: () => false,
-    }),
-  }
-})
+/** Puts each id's audio on the shelf. */
+async function shelved(...ids: Array<string>): Promise<void> {
+  for (const id of ids) await shelf.put(id, new Blob(["opus"]))
+}
 
 const KEY = "some-ui:lens-takes"
 
@@ -64,17 +53,22 @@ const ids = (): Array<string> => {
 
 beforeEach(() => {
   localStorage.clear()
-  removeAudio.mockClear()
-  shelved.clear()
   unreadable.clear()
+  const memory = memoryShelf()
+  shelf = {
+    ...memory,
+    get: (id): Promise<Blob | null> =>
+      unreadable.has(id) ? Promise.reject(new Error("idb")) : memory.get(id),
+  }
+  desk = lensDesk(memorySaving(shelf))
 })
 
 describe("lensTakesForExport", () => {
   it("marks a take whose audio could not be read, apart from one whose audio is gone", async () => {
-    shelved.add("a").add("c")
+    await shelved("a", "c")
     unreadable.add("c")
     listed("a", "b", "c")
-    const out = await lensTakesForExport()
+    const out = await desk.forExport()
     expect(
       out.map(({ take, audio, read }) => [take.id, audio !== null, read])
     ).toEqual([
@@ -87,9 +81,9 @@ describe("lensTakesForExport", () => {
 
 describe("lensTakesForExport, out of view", () => {
   it("leaves out a take recorded again or set aside, which stays on the phone (D2, D3)", async () => {
-    shelved.add("a").add("b").add("c")
+    await shelved("a", "b", "c")
     listed("a", "b:earlier", "c:set-aside")
-    const out = await lensTakesForExport()
+    const out = await desk.forExport()
     expect(out.map(({ take }) => take.id)).toEqual(["a"])
     expect(ids()).toEqual(["a", "b", "c"])
   })
@@ -97,12 +91,14 @@ describe("lensTakesForExport, out of view", () => {
 
 describe("sweepLensTakes", () => {
   it("removes audio no take names, and lets go of a take with no audio", async () => {
-    shelved.add("kept").add("stray")
+    await shelved("kept", "stray")
+    const remove = vi.spyOn(shelf, "remove")
     listed("kept", "silent")
-    sweepLensTakes()
+    desk.sweep()
     await vi.waitFor(() => {
-      expect(removeAudio).toHaveBeenCalledWith(["stray"])
+      expect(remove).toHaveBeenCalledWith(["stray"])
     })
+    expect(await shelf.ids()).toEqual(["kept"])
     expect(ids()).toEqual(["kept"])
   })
 })

@@ -14,7 +14,7 @@
  *   and adds what the row does: play one take at a time, Redo (D2) and Let
  *   go (D3).
  * - `takePattern(ports, options)` runs it: the microphone through
- *   `takeRunner`, a take's audio through the screen's `audio` port and the
+ *   `takeRecording` (the kit's `takeRunner`), a take's audio through the screen's `audio` port and the
  *   kit's `Player`, and the screen's own store through `keep` and
  *   `setAside`.
  *
@@ -55,13 +55,19 @@
  *   VC2/VC3's generated family with each screen watching the page itself);
  *   Studio's (`studio.test.ts`) and Takes' (`take-library`) own tests, hidden
  *   and gone mid-play, Takes' through a route change on the real router.
+ *   The screens that read a take's audio themselves, outside a pattern
+ *   (Takes, Kept, Needs your attention, My data), watch the page while the
+ *   read is pending through `readWhileShown` (`./page`, its own
+ *   `__tests__/page.test.ts`), each with a hide, show, then answer test of
+ *   its own (#3283).
  *   That no `Audio` or `<audio>` is made outside the kit is the lint rule
  *   `one-owner/no-local-audio`.
  * - _Tolerance:_ a screen that stays mounted on a visible page keeps
  *   playing: moving between the pages of one layout (Interview week's) is
- *   not leaving it. On the screens that read a take's audio themselves,
- *   outside a pattern (Takes, Kept, Needs your attention, My data), a read
- *   that answers after the page was hidden and shown again plays (#3283).
+ *   not leaving it. On the screens that read a take's audio themselves
+ *   and don't watch the page yet (Studio's spoken takes, the takes desk's
+ *   Play last, the week's opening in Rust Rounds), a read that answers after
+ *   the page was hidden and shown again plays (#4073).
  */
 import { assertNever } from "@some-ui/core-utils"
 
@@ -69,7 +75,7 @@ import { onPageVisibility } from "./page"
 import type { Player, WatchPage } from "./player"
 import { audioPlayer } from "./player"
 import type { RecordingFailure, Take } from "./recorder"
-import type { TakeLimits, TakeSignal } from "./take"
+import type { TakeEffect, TakeLimits, TakeSignal } from "./take"
 import { takeRunner } from "./take"
 import type {
   KeepResult,
@@ -641,8 +647,34 @@ export function takePlayback(
 }
 
 /**
+ * Runs the pattern's take effects: holds the microphone (the phone's one,
+ * unless `owner` says) and the clock through the kit's `takeRunner`, and
+ * reports each result as a `TakeSignal`. Which answer is stale is the
+ * step's. `takePattern` runs it, and so does a screen whose own machine
+ * embeds `stepTakePattern` (Game Week), beside `takePlayback` (MIC7b).
+ */
+export function takeRecording(
+  ports: Pick<
+    TakePatternPorts,
+    "startRecording" | "now" | "tickMs" | "deadlines" | "owner"
+  >,
+  signal: (signal: TakeSignal) => void
+): { readonly run: (effect: TakeEffect) => void } {
+  return takeRunner(
+    {
+      startRecording: ports.startRecording,
+      now: ports.now,
+      tickMs: ports.tickMs ?? TICK_MS,
+      deadlines: ports.deadlines,
+      owner: ports.owner,
+    },
+    signal
+  )
+}
+
+/**
  * Runs `stepTakePattern` over the ports. It holds the microphone through
- * `takeRunner` and one playback at a time, hands a finished take to `keep`,
+ * `takeRecording` and one playback at a time, hands a finished take to `keep`,
  * and decides nothing: which late answer still counts is the step's.
  */
 export function takePattern(
@@ -686,16 +718,7 @@ export function takePattern(
     watchWhileTaking()
   }
 
-  const runner = takeRunner(
-    {
-      startRecording: ports.startRecording,
-      now: ports.now,
-      tickMs: ports.tickMs ?? TICK_MS,
-      deadlines: ports.deadlines,
-      owner: ports.owner,
-    },
-    dispatch
-  )
+  const runner = takeRecording(ports, dispatch)
 
   const playback = takePlayback(ports, dispatch)
 
