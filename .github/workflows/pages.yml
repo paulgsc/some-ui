@@ -179,8 +179,7 @@ jobs:
           # Dockerfile/nginx build leaves this unset (defaults to "/").
           VITE_BASE_PATH: /${{ github.event.repository.name }}/
           # This build deploys no companion data, so every content shim
-          # must fall back to
-          # its bundled demo seed instead of fetching - see
+          # must fall back to its bundled demo seed instead of fetching - see
           # apps/www/src/lib/data-mode. Deliberately its own flag rather than
           # NODE_ENV or Vite's PROD: the Docker image is also a production
           # build, and it *does* serve public/, so neither of those can tell
