@@ -109,6 +109,33 @@ describe("what MaterialList offers on the lesson's visit (ENG3)", () => {
 })
 
 describe("opening a scene from storage (WT1, #3972 row 16)", () => {
+  it("doesn't bring an earlier pick's note back after Not now, until a new one comes", () => {
+    const said = { tone: "done" as const, text: "Added 12 words." }
+    const props = list({ onReadAloud: noop, onSetText: vi.fn(), setNote: said })
+    const { rerender } = render(<MaterialList {...props} />)
+    expect(screen.getByText("Added 12 words.")).toBeVisible()
+    fireEvent.change(screen.getByLabelText("Open new words from storage"), {
+      target: {
+        files: [
+          {
+            name: "set.json",
+            size: 2,
+            text: (): Promise<string> => new Promise(() => undefined),
+          },
+        ],
+      },
+    })
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }))
+    expect(screen.queryByText("Added 12 words.")).toBeNull()
+    rerender(
+      <MaterialList
+        {...props}
+        setNote={{ tone: "done", text: "Added 3 words." }}
+      />
+    )
+    expect(screen.getByText("Added 3 words.")).toBeVisible()
+  })
+
   it("says it is opening, with Not now, and a let-go read lands nowhere", async () => {
     let finish: (text: string) => void = noop
     const onSceneText = vi.fn()

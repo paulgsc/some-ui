@@ -268,13 +268,16 @@ const OpenFromStorage = ({
   note?: StorageNote | null
 }): JSX.Element => {
   const { state, open, letGo } = useSceneFile()
+  // The note standing when a read was let go: an earlier pick's, which the
+  // let-go one must not read as, so it stays put away until a new one comes.
+  const [letGoOf, setLetGoOf] = useState<StorageNote | null>(null)
   const name = useId()
   const about = useId()
   const where = useId()
   const told: StorageNote | null =
     state.kind === "failed"
       ? { tone: "problem", text: state.summary }
-      : state.kind === "idle"
+      : state.kind === "idle" && note !== letGoOf
         ? note
         : null
   return (
@@ -298,7 +301,14 @@ const OpenFromStorage = ({
           )}
         </CardLinkBody>
         <WaitingNotice
-          waiting={state.kind === "reading" ? waiting(OPENING, letGo) : null}
+          waiting={
+            state.kind === "reading"
+              ? waiting(OPENING, () => {
+                  setLetGoOf(note)
+                  letGo()
+                })
+              : null
+          }
         >
           <span className="flex items-center gap-2">
             <Loader2 className="size-4 animate-spin" /> {OPENING}
