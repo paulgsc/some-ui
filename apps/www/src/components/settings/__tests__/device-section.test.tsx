@@ -241,6 +241,8 @@ describe("DeviceSection's Home server block", () => {
       expect(screen.getByText(UNPAIRED_NOTES["cant-pair"])).toBeTruthy()
     })
     expect(screen.queryByRole("button", { name: /pair/i })).toBeNull()
+    // The only word for why Pair is gone: it can't be put away.
+    expect(screen.queryByRole("button", { name: "Dismiss" })).toBeNull()
     expect(home.sent).toEqual([])
   })
 

@@ -56,7 +56,7 @@ const pairedOn = (t: number): string =>
  * retry changes it, so it says what to do instead.
  */
 const CANT_PAIR =
-  "This copy of the app can't keep a pairing, so it can't pair with home. What you do stays on this phone. To pair, install the app's latest build."
+  "This copy of the app can't keep a pairing, so it can't pair with home. To pair, install the app's latest build."
 
 /** Why the phone is not paired, said once (Settings › Home and the sheet). */
 export const UNPAIRED_NOTES: Readonly<Record<UnpairedNote, string>> = {

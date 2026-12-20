@@ -116,6 +116,9 @@ describe("the sign-in mark's words", () => {
     )
     expect(cantPair.notes).toContain(cantKeep)
     expect(cantPair.action).toBe(SIGN_IN.settings)
+    // Each sentence once: the note doesn't repeat the sheet's own lines.
+    const sentences = cantPair.notes.flatMap((note) => note.split(/(?<=\.) /))
+    expect(new Set(sentences).size).toBe(sentences.length)
   })
 
   it("say pairing's failures, the form and the welcome in the person's terms", () => {

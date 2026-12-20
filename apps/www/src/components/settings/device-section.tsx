@@ -325,7 +325,8 @@ export const DeviceSection = (): JSX.Element => {
                 : `Reads from ${host}`}
             </p>
             {note !== null ? (
-              <Notice key={note} dismissible>
+              // Kept while Pair is withdrawn: it is the only word for why.
+              <Notice key={note} dismissible={note !== "cant-pair"}>
                 {UNPAIRED_NOTES[note]}
               </Notice>
             ) : null}
