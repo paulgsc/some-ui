@@ -99,6 +99,7 @@ export {
   takePattern,
   takePatternSnapshot,
   takePlayback,
+  takeRecording,
 } from "./lib/take-pattern"
 export type {
   TakeButtonView,

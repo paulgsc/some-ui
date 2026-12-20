@@ -18,14 +18,52 @@ export const DECIDED: ReadonlySet<string> = new Set([
   "archived",
 ])
 
-function pickEvents(
+/**
+ * `events` in the order they were recorded (`at`, as instants), the same on
+ * every phone (TP1, #4048), whichever order each phone's log took them in,
+ * since a read lays another phone's events after its own. A new array: the
+ * log stays as it was kept. Stable, so two recorded in one instant keep the
+ * log's order (on two phones, a tie to the millisecond may read in either
+ * order); and a phone whose clock stepped back reads a later step as the
+ * earlier, as home orders them (`at`, then arrival).
+ */
+export function byRecorded<E extends { readonly at: string }>(
+  events: ReadonlyArray<E>
+): Array<E> {
+  return [...events].sort(recordedOrder)
+}
+
+/**
+ * A total order on when each was recorded: instants first, by time; an `at`
+ * that reads as none after them, by its text, so one odd stamp never makes
+ * the order depend on the log's.
+ */
+function recordedOrder(
+  a: { readonly at: string },
+  b: { readonly at: string }
+): number {
+  const x = Date.parse(a.at)
+  const y = Date.parse(b.at)
+  const xOdd = Number.isNaN(x)
+  const yOdd = Number.isNaN(y)
+  if (xOdd || yOdd) {
+    if (xOdd !== yOdd) return xOdd ? 1 : -1
+    return a.at === b.at ? 0 : a.at < b.at ? -1 : 1
+  }
+  return x - y
+}
+
+/** A pick's steps in the order they were recorded (`byRecorded`). */
+export function pickEvents(
   log: ReadonlyArray<JobEvent>,
   day: string,
   pickId: string
 ): ReadonlyArray<JobEvent & PickRef> {
-  return log.filter(
-    (e): e is JobEvent & PickRef =>
-      "pickId" in e && e.day === day && e.pickId === pickId
+  return byRecorded(
+    log.filter(
+      (e): e is JobEvent & PickRef =>
+        "pickId" in e && e.day === day && e.pickId === pickId
+    )
   )
 }
 
@@ -169,8 +207,8 @@ export function fitNotesOf(
   day: string,
   pickId: string
 ): ReadonlyArray<JobEvent & { type: "fit-note" }> {
-  return state.log.flatMap((e) =>
-    e.type === "fit-note" && e.day === day && e.pickId === pickId ? [e] : []
+  return pickEvents(state.log, day, pickId).flatMap((e) =>
+    e.type === "fit-note" ? [e] : []
   )
 }
 

@@ -1,7 +1,7 @@
 /**
  * Runs the recorder's machine (`machine.ts`) against the outside world. It
- * holds the handles (the take through `takeRunner`, the playback through the
- * pattern's own `takePlayback`, the page clock, home's feed), turns each
+ * holds the handles (the take and the playback through the pattern's own
+ * `takeRecording` and `takePlayback`, the page clock, home's feed), turns each
  * effect into a call on a port and each result into an event, and decides
  * nothing: whether a result still matters is `step`'s. Plain TypeScript, so
  * deleting React deletes none of this.
@@ -20,8 +20,7 @@ import type {
   StartRecording,
   TakeDeadlines,
 } from "@some-ui/voice-capture"
-// oxlint-disable-next-line one-owner/no-local-microphone -- runs the embedded pattern's take effects; the kit exports takePlayback for the playback half but no runner for the take half (#2446)
-import { takePlayback, takeRunner } from "@some-ui/voice-capture"
+import { takePlayback, takeRecording } from "@some-ui/voice-capture"
 
 import { zoneAt } from "./day"
 import type { FeedPort } from "./feed"
@@ -113,7 +112,7 @@ export function createGameWeek(ports: GameWeekPorts): GameWeekRuntime {
     tellHome()
   }
 
-  const take = takeRunner(
+  const take = takeRecording(
     {
       startRecording: ports.startRecording,
       now: ports.now,

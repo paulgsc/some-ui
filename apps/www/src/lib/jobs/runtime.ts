@@ -477,6 +477,9 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
       fileRefused(name): void {
         commit({ type: "file-refused", name })
       },
+      fileTaken(name): void {
+        commit({ type: "file-taken", name })
+      },
       noticed(action): void {
         commit(action, true)
       },

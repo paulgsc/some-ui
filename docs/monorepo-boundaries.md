@@ -306,7 +306,10 @@ owner. Outside it, `one-owner/no-local-microphone`,
 browser's microphone, running a take of its own, a microphone written by hand
 in a test, and a copy of how a take ended. Each exemption is an
 `oxlint-disable` that says why; code written to get past them (`Reflect.get`,
-an alias of a namespace or of `vi`) is out of their scope.
+an alias of a namespace or of `vi`) is out of their scope. A runtime whose
+own machine embeds `stepTakePattern` (Game Week's) runs the pattern's effects
+through `takeRecording` and `takePlayback`; the first is machinery elsewhere,
+so its workspace names that runtime with `patternEmbedder` (MIC7b, #2446).
 
 ## A port translates: the foreign boundary
 
