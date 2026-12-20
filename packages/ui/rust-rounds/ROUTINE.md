@@ -348,8 +348,11 @@ there:
    then check its bytes' SHA-256 against the listing's `sha256`, and its
    `schema` and `prompt`.
 
-3. Take the asks whose `due` has passed, oldest first. An ask due later
-   waits: home starts you again at its time.
+3. Take the unanswered asks whose `due` has passed, oldest first. An ask
+   is answered once the file its kind's steps put names its stamp; until a
+   kind has steps here, take only its asks due in the last 24 hours, so an
+   ask already reported is not reported again (an ask stays listed for 30
+   days). An ask due later waits: home starts you again at its time.
 4. Answer each by its `ask`. The steps for `try` and for `focus` are
    written by their stories (RR36 and RR34), as are the files they put.
    Until a kind has steps here, put nothing for it.

@@ -3,10 +3,13 @@
   "made": "2026-12-20",
   "by": "claude",
   "paths": [
+    "some-ui:apps/mailbox/src/ask-shapes.ts",
+    "some-ui:apps/mailbox/src/folders.ts",
+    "some-ui:apps/mailbox/README.md",
     "some-ui:packages/ui/rust-rounds/ROUTINE.md",
+    "some-ui:packages/ui/topik/ROUTINE.md",
     "some-ui:apps/www/src/lib/home-link/kinds.ts",
     "some-ui:apps/www/src/lib/home-link/prompts.ts",
-    "some-ui:apps/mailbox/README.md",
     "server:apps/servers/file_host/src/handlers/routine.rs",
     "server:apps/envctl/src/relay.rs",
     "server:nix/modules/home-deploy.nix"

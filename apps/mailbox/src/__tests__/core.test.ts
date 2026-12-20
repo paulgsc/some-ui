@@ -2317,6 +2317,10 @@ describe("a Rust Rounds ask, the prompt family's second member (C2561)", () => {
       ],
       [{ ...ASK, prompt: 7 }, "prompt must be the ask's stamp"],
       [{ ...ASK, schema: "some-ui.drama-prompt/1" }, "schema"],
+      [
+        { ...ASK, due: "2027-01-17T18:05:01.235Z" },
+        "due must be within 28 days of when it was asked",
+      ],
     ]
     for (const [body, why] of shapes) {
       const answer = await asHome(d, NAME, body)
@@ -2325,6 +2329,19 @@ describe("a Rust Rounds ask, the prompt family's second member (C2561)", () => {
         expect.stringContaining(why),
       ])
     }
+    expect(
+      (await asHome(d, NAME, { ...ASK, due: "2027-01-17T18:05:01.234Z" }))
+        .status
+    ).toBe(201)
+    const unreal = {
+      ...ASK,
+      prompt: "rust-20261231T250000000Z",
+    }
+    expect(
+      await json(
+        await asHome(d, "rust-20261231T250000000Z.prompt.json", unreal)
+      )
+    ).toEqual({ error: "prompt must be a moment on the calendar" })
     for (const name of [
       "rust-20261220T18050123Z.prompt.json",
       "rust-20261220T180501234Z.json",

@@ -17,6 +17,25 @@ import { isInstant, NOTE_REF, shapeRefusal } from "./shape-checks"
 export const RUST_ASK_NAME = /^rust-\d{8}T\d{9}Z\.prompt\.json$/
 
 /**
+ * The latest an ask may be due, after the moment it was asked: home archives
+ * a `prompt` file 30 days after it is put (`ARCHIVE_MIN_AGE_DAYS`), and the
+ * routine cannot ask one back, so an ask due later would leave the listing
+ * before the routine saw it.
+ */
+const DUE_WITHIN_MS = 28 * 24 * 60 * 60 * 1000
+
+const STAMP = /^rust-(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(\d{3})Z$/
+
+/** The moment a stamp names, or `null` for one that is no moment on the calendar. */
+function stampedAt(stamp: string): number | null {
+  const [, y, mo, d, h, mi, s, ms] = STAMP.exec(stamp) ?? []
+  if (y === undefined) return null
+  const iso = `${y}-${mo ?? ""}-${d ?? ""}T${h ?? ""}:${mi ?? ""}:${s ?? ""}.${ms ?? ""}Z`
+  const at = Date.parse(iso)
+  return Number.isNaN(at) || new Date(at).toISOString() !== iso ? null : at
+}
+
+/**
  * What a Rust Rounds ask asks of the routine: commands to test each guess a
  * chat brought back (RR36), or a focus folded into the week (RR34).
  */
@@ -58,6 +77,11 @@ export function rustAskRefusal(
   }
   if (!RUST_ASKS.has(body.ask)) return "ask must be try or focus"
   if (!isInstant(body.due)) return "due must be when the routine should answer"
+  const asked = stampedAt(body.prompt)
+  if (asked === null) return "prompt must be a moment on the calendar"
+  if (Date.parse(String(body.due)) - asked > DUE_WITHIN_MS) {
+    return "due must be within 28 days of when it was asked"
+  }
   if (typeof body.ref !== "string" || !NOTE_REF.test(body.ref)) {
     return "ref must be the id of the record it is about, 1 to 200 letters, digits or _.:-"
   }
