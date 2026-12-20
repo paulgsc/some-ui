@@ -17,8 +17,8 @@
  *   text: README.md, "Gray-area invariants").
  */
 
-import { stampedAt } from "./ask-shapes"
-import { isInstant, isLine, NOTE_REF, shapeRefusal } from "./shape-checks"
+import { askStampRefusal, stampedAt } from "./ask-shapes"
+import { isInstant, isLine, shapeRefusal, WEEK_ID } from "./shape-checks"
 
 /** The paste a `try` ask is about, named for the ask's stamp. */
 export const RUST_PASTE_NAME = /^rust-\d{8}T\d{9}Z\.paste\.json$/
@@ -51,6 +51,19 @@ const ANSWER_KEYS: ReadonlySet<string> = new Set([
 ])
 
 const ONLY_PASTE = "a paste names its ask and its line, and is its text"
+
+/** A paste's line, `<week>:PASTE:<at>`: a week's id and the instant it was begun. */
+function isPasteLine(ref: unknown): boolean {
+  if (typeof ref !== "string") return false
+  const [week, at, ...more] = ref.split(":PASTE:")
+  return (
+    more.length === 0 &&
+    week !== undefined &&
+    WEEK_ID.test(week) &&
+    at !== undefined &&
+    isInstant(at)
+  )
+}
 const ONLY_ANSWER = "an answer names its ask and what came of it, nothing more"
 
 /**
@@ -71,20 +84,9 @@ export function rustPasteRefusal(
     "Rust Rounds paste"
   )
   if (shape !== null) return shape
-  if (typeof body.prompt !== "string") {
-    return "prompt must be the ask's stamp"
-  }
-  if (name !== `${body.prompt}.paste.json`) {
-    return "the name must carry the ask's stamp"
-  }
-  if (stampedAt(body.prompt) === null) {
-    return "prompt must be a moment on the calendar"
-  }
-  if (
-    typeof body.ref !== "string" ||
-    !NOTE_REF.test(body.ref) ||
-    !body.ref.includes(":PASTE:")
-  ) {
+  const stamped = askStampRefusal(body, name, ".paste.json")
+  if ("refusal" in stamped) return stamped.refusal
+  if (!isPasteLine(body.ref)) {
     return "ref must be the paste's line, <week>:PASTE:<at>"
   }
   if (

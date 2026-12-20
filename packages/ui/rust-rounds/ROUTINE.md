@@ -437,8 +437,9 @@ there:
    `note` naming the check it failed, so home stops starting you for it. An
    ask waiting on its paste or take gets no answer: home starts you again
    a couple of times, then stops, and you can't tell a take not yet heard
-   from one deleted. Until a kind has steps here, put nothing for its asks,
-   their answers included.
+   from one deleted. Until a kind has steps here, put nothing for its asks
+   that weren't refused, their answers included; a refused ask is answered
+   whatever its kind.
 5. Summarize, every line that applies:
    - each refused ask by its name, and the check it failed;
    - each due ask waiting on its paste or take, by its stamp;

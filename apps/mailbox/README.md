@@ -505,7 +505,10 @@ role, and it is the owner's call, so it is not built.
   takes one of at most 256 KiB of text, so a file is well under the cap.
 - **The paste a `try` ask is about** is `{"schema":"some-ui.rust-paste/1","prompt","ref","text"}`
   (C2564): the ask's stamp, which the name carries; the paste's line, `<week>:PASTE:<at>`; and
-  its text as the phone kept it, 1 to 20 000 characters. Home puts it with the ask, so the
+  its text as the phone kept it, 1 to 20 000 characters. A paste goes through the same audio
+  check as every body, so one holding a run of 256 or more base64-like characters (a long
+  hash, say) is refused as audio; the routine then reads the ask as waiting on its paste.
+  Home puts it with the ask, so the
   routine reads a paste of a week still open, whose record `pnpm monday pull` doesn't have yet.
   Every key is required, and any other key is `422`, as is a name that does not carry
   `prompt` and a `prompt` that is no moment on the calendar.
@@ -969,7 +972,7 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   `NOTE_REF`), loosens the `rust-…paste.json` name or `rustPasteRefusal` (a key beyond
   `schema`, `prompt`, `ref` and `text`, a name that does not carry `prompt`, a `prompt` that is no
   moment on the calendar, a `ref` that is not a
-  paste's line, or a `text` empty or past 20 000 characters), loosens the `rust-answer-…` name or
+  paste's line (a week's id, `:PASTE:` once, and an instant), or a `text` empty or past 20 000 characters), loosens the `rust-answer-…` name or
   `rustAnswerRefusal` (a key beyond `schema`, `prompt`, `at`, `outcome` and `note`, a `prompt`
   the name does not carry or that is no moment on the calendar, an `at` that is not an instant, an `outcome` beyond `folded`, `listed` and `refused`, or a `note`
   looser than `isLine` or past 200 characters), loosens the `rust-week` name's `-rN` (an `N`

@@ -2310,6 +2310,15 @@ describe("what goes with a Rust Rounds ask: its paste and the routine's answer (
         "the name must carry the ask's stamp",
       ],
       [{ ...PASTE, ref: "2026-w51:FOCUS:x" }, "ref must be the paste's line"],
+      [{ ...PASTE, ref: "x:PASTE:" }, "ref must be the paste's line"],
+      [
+        { ...PASTE, ref: "2026-w51:PASTE:2026-12-20T18:04:55.120Z:PASTE:c" },
+        "ref must be the paste's line",
+      ],
+      [
+        { ...PASTE, ref: "2026-w51:PASTE:soon" },
+        "ref must be the paste's line",
+      ],
       [{ ...PASTE, text: " " }, "text must be the paste"],
       // Words, not one run: a long run of letters is refused as audio first.
       [
