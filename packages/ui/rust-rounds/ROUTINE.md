@@ -30,7 +30,8 @@ heard in each take.
    Never print the token, and never turn on shell tracing. If either is
    unset, stop: say so in the summary and put nothing.
 4. Clone the server read-only beside the run:
-   `git clone --depth 1 https://github.com/paulgsc/server <run>/server`.
+   `git clone --depth 200 https://github.com/paulgsc/server <run>/server`,
+   deep enough to find its recent defects by their commits (below).
    Next week's tickets read real code from both repositories (RR32, #4054):
    this checkout for some-ui, that clone for the server. If the clone fails,
    go on without it and say so in the summary: `prepare` is then given

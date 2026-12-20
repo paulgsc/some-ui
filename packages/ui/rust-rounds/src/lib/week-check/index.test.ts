@@ -417,16 +417,43 @@ describe("readWeek, real code on a ticket", () => {
     ])
   })
 
-  it.each([
-    ["an empty list", []],
-    ["four pieces", Array.from({ length: 4 }, () => excerpt)],
-    ["a branch for a commit", [{ ...excerpt, commit: "main" }]],
-    ["a repository not the owner's", [{ ...excerpt, repo: "dotfiles" }]],
-    ["no text", [{ ...excerpt, text: "" }]],
-    ["a path leaving the repository", [{ ...excerpt, path: "../etc/x.ts" }]],
-    ["lines out of order", [{ ...excerpt, lines: [36, 34] }]],
-    ["more than 40 lines", [{ ...excerpt, lines: [1, 41] }]],
-  ])("refuses %s", (_, code) => {
-    expect(problems(withCode(code))).not.toEqual([])
+  /** `excerpt` naming `lines`, its text holding as many lines, so only the rule under test can refuse it. */
+  const spanning = (first: number, last: number): typeof excerpt => ({
+    ...excerpt,
+    lines: [first, last],
+    text: Array.from(
+      { length: Math.max(1, last - first + 1) },
+      (_, i) => `line ${i}`
+    ).join("\n"),
+  })
+
+  it("holds exactly 40 lines and three pieces", () => {
+    const most = [spanning(1, 40), spanning(41, 41), spanning(42, 42)]
+    expect(problems(withCode(most))).toEqual([])
+  })
+
+  it.each<[string, unknown, RegExp]>([
+    ["an empty list", [], /1 to 3 pieces/],
+    [
+      "four pieces",
+      [spanning(1, 1), spanning(2, 2), spanning(3, 3), spanning(4, 4)],
+      /1 to 3 pieces/,
+    ],
+    ["a branch for a commit", [{ ...excerpt, commit: "main" }], /40 hex/],
+    [
+      "a repository not the owner's",
+      [{ ...excerpt, repo: "dotfiles" }],
+      /code\[0\]\.repo/,
+    ],
+    ["no text", [{ ...excerpt, text: "" }], /code\[0\]\.text/],
+    [
+      "a path leaving the repository",
+      [{ ...excerpt, path: "../etc/x.ts" }],
+      /path inside the repository/,
+    ],
+    ["lines out of order", [spanning(36, 34)], /first line is after its last/],
+    ["more than 40 lines", [spanning(1, 41)], /at most 40 lines/],
+  ])("refuses %s", (_, code, why) => {
+    expect(problems(withCode(code))).toEqual([expect.stringMatching(why)])
   })
 })

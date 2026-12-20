@@ -149,6 +149,7 @@ function clonesGiven(given: ReadonlyArray<string>): CodeFile {
   const code: CodeFile = {}
   const pairs: Array<[string, string]> = given.map((pair) => {
     const at = pair.indexOf("=")
+    if (at < 1) fail([`--repo ${pair}: it isn't <some-ui|server>=<clone>`])
     return [pair.slice(0, at), pair.slice(at + 1)]
   })
   const own = gitOut(process.cwd(), ["rev-parse", "--show-toplevel"])

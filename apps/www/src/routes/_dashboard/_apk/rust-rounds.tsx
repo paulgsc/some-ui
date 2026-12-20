@@ -23,6 +23,16 @@ import {
 } from "@/lib/rust-rounds"
 
 /**
+ * Rust Rounds on screen, its root (`@some-ui/engagement`'s `rust-rounds`
+ * pipeline, RR32): every day it is opened counts, the week or the cards.
+ */
+const ON_SCREEN = {
+  pipeline: "rust-rounds",
+  affordance: "screen",
+  surface: "apk",
+} as const
+
+/**
  * Rust Rounds (#2231). Opened from Practice Home's card, it lands on the
  * week open now (RR13, #2688): its brief, a card per ticket, a take per
  * ticket, looked over and sent home together. While this phone holds no
@@ -42,16 +52,6 @@ import {
  * `lib/home-link`'s voice lane imports that module, so it can't import the
  * link back.
  */
-/**
- * Rust Rounds on screen, its root (`@some-ui/engagement`'s `rust-rounds`
- * pipeline, RR32): every day it is opened counts, the week or the cards.
- */
-const ON_SCREEN = {
-  pipeline: "rust-rounds",
-  affordance: "screen",
-  surface: "apk",
-} as const
-
 const PhoneRustRounds = (): JSX.Element => {
   usePlace(ON_SCREEN, "screen")
   // Made once per mount: the session and the week read them once.
