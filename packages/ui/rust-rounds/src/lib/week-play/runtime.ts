@@ -15,10 +15,9 @@
  */
 import type { DecisionsSent } from "@rust-rounds/lib/decisions"
 import { atSend } from "@rust-rounds/lib/decisions"
-import type { RoundsAsk } from "@rust-rounds/lib/focus"
 import type { HeldWeek } from "@rust-rounds/lib/weeks"
 import type { WorkPorts } from "@rust-rounds/lib/work-tracker/runtime"
-import type { KeyedStorage } from "@some-ui/core-utils"
+import type { KeyedStorage, RustAskBody } from "@some-ui/core-utils"
 import { assertNever, weekOpenNow } from "@some-ui/core-utils"
 import type { EngagementEvent } from "@some-ui/engagement"
 import type { Prompter } from "@some-ui/shared"
@@ -168,7 +167,7 @@ export type RustWeekPorts = {
    * and says whether it could: a focus folded in sooner than Monday
    * (RR34). Absent, the week offers no focus.
    */
-  readonly askRoutine?: (ask: RoundsAsk) => boolean
+  readonly askRoutine?: (ask: RustAskBody) => boolean
   /** Note `take`'s audio from home (MD8's read), asked once; never rejects. */
   readonly homeAudio?: (take: string) => Promise<Blob | null>
   /** What plays a take from home. */

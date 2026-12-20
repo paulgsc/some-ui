@@ -23,6 +23,7 @@ import {
 import type { Parsed } from "@video-render/cut-list"
 import {
   ESSAY_VERSION,
+  ESSAY_VOICES_VERSION,
   essayFormat,
   parseEssay,
   sampleEssay,
@@ -530,7 +531,7 @@ describe("before the lanes", () => {
   })
 
   it("every pinned essay keeps one voice per speaker, as it had", () => {
-    for (let version = 1; version < ESSAY_VERSION; version++) {
+    for (let version = 1; version < ESSAY_VOICES_VERSION; version++) {
       const essay = unwrap(sampleEssay())
       // Drawn as the version is, whatever else it would refuse.
       const at: Essay = {

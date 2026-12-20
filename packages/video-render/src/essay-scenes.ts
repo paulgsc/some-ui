@@ -170,7 +170,8 @@ const answerSaid = (
  * The essay's scenes in the order said. In each ticket: its chapter slide,
  * the question, the answer (the whole ticket's, unless it was answered only
  * point by point, then each point's answered by a take of its own, in
- * order), a best fit, the two beside each other, then its deep dives. Answer
+ * order), a best fit, the two beside each other (none for a ticket left
+ * unanswered, from version 8), then its deep dives. Answer
  * scenes are numbered across the essay, as deep dives are. The locked intro and the brand intro open it, a chapter slide
  * opens each ticket and the close's sections, and the brand outro ends it.
  */
@@ -262,22 +263,22 @@ export function essayScenes(
         ...answerSaid(answer),
       })
     }
-    scenes.push(
-      {
-        section: "best",
-        id: id("best"),
-        ...of,
-        speaker: "tutor",
-        said: ticket.best.said,
-      },
-      {
+    scenes.push({
+      section: "best",
+      id: id("best"),
+      ...of,
+      speaker: "tutor",
+      said: ticket.best.said,
+    })
+    // From version 8 a ticket left unanswered has no comparison.
+    if (ticket.beside !== undefined)
+      scenes.push({
         section: "beside",
         id: id("beside"),
         ...of,
         speaker: "tutor",
         said: ticket.beside.said,
-      }
-    )
+      })
     for (const [point, { fork }] of ticket.points.entries()) {
       if (fork === undefined) continue
       forks += 1

@@ -27,6 +27,8 @@ export const ESSAY_WORDS = {
   /** A week by its id, "2026-w46", as the frame names it: "Week 46". */
   week: (id: string): string => `Week ${weekNumber(id)}`,
   sla: "The SLA",
+  /** The week's opening scene's title, true of every week, with a company or with code (C2543). */
+  weekTitle: "The week",
   story: "The story",
   speakTo: "Speak to",
   figures: "Figures the scenario gives",
@@ -75,7 +77,8 @@ export const ESSAY_WORDS = {
     missing: "Missing",
   } satisfies Record<Mark, string>,
   unanswered: "No answer",
-  solo: "SOLO",
+  solo: ESSAY_STAGE_WORDS.solo,
+  worked: ESSAY_STAGE_WORDS.worked,
   level: ESSAY_STAGE_WORDS.level,
   notJudged: "No answer to place on the scale",
   dive: (n: number): string => `Deep dive ${n}`,

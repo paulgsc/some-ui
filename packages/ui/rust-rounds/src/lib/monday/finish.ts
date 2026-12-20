@@ -8,7 +8,7 @@
  *
  * What code writes, never the model:
  *
- * - every restated field (the week, its company, story, SLA, tickets,
+ * - every restated field (the week, its story, SLA, tickets,
  *   forks, options, programs, the owner's transcripts and the silences'
  *   counts), and next week's id, dates, references, rubric and family;
  * - **the chart and the role line**, both the decay record's (RR19, #2695,
@@ -84,7 +84,7 @@ import {
   ESSAY_CHART_ROWS,
   ESSAY_ID,
   ESSAY_SCHEMA,
-  ESSAY_VOICES_VERSION,
+  ESSAY_DONE_VERSION,
   ESSAY_WEEKS_MOST,
   essayFit,
   parseEssay,
@@ -155,8 +155,9 @@ export function seedLine(at: string): string {
 /**
  * Each point of `ticket` answered by a take of its own (RR24), by its place
  * from 1, from what home heard (the bundle) and the model's reading of it:
- * a take takes a mark and a SOLO level, a take with nothing said a guess, and
- * one home couldn't make out nothing.
+ * a take takes a mark and a SOLO level, and one home couldn't make out
+ * nothing. A take with nothing said answers nothing (C2553): the point is
+ * left as if no take were sent, and nothing is said of it.
  */
 function pointAnswers(
   ticket: EndedTicket,
@@ -179,9 +180,9 @@ function pointAnswers(
     }
     switch (answer.kind) {
       case "take": {
-        if (only === undefined || "guess" in only)
+        if (only === undefined)
           problems.push(
-            `${at}: answered by its own take, so it takes a mark and a SOLO level, not ${only === undefined ? "nothing" : "a guess"}`
+            `${at}: answered by its own take, so it takes a mark and a SOLO level`
           )
         else
           answers.set(point, {
@@ -196,15 +197,9 @@ function pointAnswers(
         break
       }
       case "silence": {
-        if (only !== undefined && "guess" in only)
-          answers.set(point, {
-            kind: "silence",
-            opened: answer.opened,
-            guess: only.guess,
-          })
-        else
+        if (only !== undefined)
           problems.push(
-            `${at}: its own take said nothing, so it takes a guess at why, not ${only === undefined ? "nothing" : "a mark"}`
+            `${at}: its own take said nothing, so leave it out of points: nothing is said of what wasn't done`
           )
         break
       }
@@ -316,10 +311,8 @@ function essayTicket(
   let answer: Essay["tickets"][number]["answer"] | null = null
   switch (ticket.answer.kind) {
     case "take": {
-      if (reading === undefined || "guess" in reading) {
-        problems.push(
-          `${at}: answered, so it takes marks and a SOLO level, not ${reading === undefined ? "nothing" : "a guess"}`
-        )
+      if (reading === undefined) {
+        problems.push(`${at}: answered, so it takes marks and a SOLO level`)
       } else {
         answer = {
           kind: "take",
@@ -330,15 +323,12 @@ function essayTicket(
       break
     }
     case "silence": {
-      if (reading !== undefined && "guess" in reading) {
-        answer = {
-          kind: "silence",
-          opened: ticket.answer.opened,
-          guess: reading.guess,
-        }
+      // Left unanswered: nothing is said of it (C2553).
+      if (reading === undefined) {
+        answer = { kind: "silence", opened: ticket.answer.opened }
       } else {
         problems.push(
-          `${at}: left unanswered, so it takes a guess at why, not ${reading === undefined ? "nothing" : "marks"}`
+          `${at}: left unanswered, so leave answer out: nothing is said of what wasn't done`
         )
       }
       break
@@ -358,20 +348,12 @@ function essayTicket(
       break
     }
     case "by-points": {
-      const every = ticket.points.length === ticket.forks.length
-      if (every && reading === undefined) {
+      // Each point said is read on its own; one left is left (C2553).
+      if (reading === undefined) {
         answer = { kind: "silence", opened: ticket.answer.opened }
-      } else if (!every && reading !== undefined && "guess" in reading) {
-        answer = {
-          kind: "silence",
-          opened: ticket.answer.opened,
-          guess: reading.guess,
-        }
       } else {
         problems.push(
-          every
-            ? `${at}: every point was answered by a take of its own, so leave answer out`
-            : `${at}: some points were left unanswered, so it takes a guess at why, not ${reading === undefined ? "nothing" : "marks"}`
+          `${at}: answered only point by point, so leave answer out and read each point in points`
         )
       }
       break
@@ -424,7 +406,12 @@ function essayTicket(
     answer,
     question: { said: values.question },
     best: { said: values.best },
-    beside: { said: values.beside },
+    ...(values.beside === undefined ? {} : { beside: { said: values.beside } }),
+    // How it was worked is code's, from home's record, never the model's,
+    // and shown on the comparison: a ticket with none carries none (C2553).
+    ...(ticket.worked === null || values.beside === undefined
+      ? {}
+      : { worked: ticket.worked }),
     dives: values.dives,
   }
 }
@@ -467,9 +454,9 @@ function buildEssay(
     ended.tickets.flatMap((t) => t.concepts),
     { weeks: ESSAY_WEEKS_MOST, concepts: ESSAY_CHART_ROWS }
   )
-  // Every essay takes the voices' version, which draws everything the
-  // versions before it do (C841).
-  const version = ESSAY_VOICES_VERSION
+  // Every essay takes the newest version, which draws everything the
+  // versions before it do (C841), and speaks only to what was done (C2553).
+  const version = ESSAY_DONE_VERSION
   const topics = [
     ...new Set(following.tickets.flatMap((t) => t.concepts.map((c) => c.name))),
   ]
@@ -477,7 +464,7 @@ function buildEssay(
     schema: ESSAY_SCHEMA,
     template: { id: ESSAY_ID, version },
     week: { id: ended.week, from: ended.from, to: ended.to },
-    company: ended.company,
+    ...(ended.company === undefined ? {} : { company: ended.company }),
     story: ended.story,
     sla: ended.sla.map(({ what, target }) => ({ what, target })),
     references: ended.references,
@@ -563,9 +550,15 @@ function buildWeek(
   }
   const before = problems.length
   const given = values.week
-  if (next.earlierCompanies.includes(given.company.name))
+  // A phone from before C2543 reads a company as required, so a week it may
+  // still open names one; from REAL_CODE_FROM, the week is the owner's code.
+  if (next.code === null && given.company === undefined)
     problems.push(
-      `week: ${given.company.name} was an earlier week's company; invent a new one`
+      `week: ${next.id} still names a company, for phones from before ${REAL_CODE_FROM}`
+    )
+  if (next.code !== null && given.company !== undefined)
+    problems.push(
+      `week: ${next.id} is the owner's own code; leave its company out`
     )
   const seeded = new Map<string, number>()
   for (const ticket of given.tickets) {
@@ -620,7 +613,7 @@ function buildWeek(
     family: "performance-task",
     opens: next.opens,
     due: next.due,
-    company: given.company,
+    ...(given.company === undefined ? {} : { company: given.company }),
     role: given.role,
     audience: given.audience,
     story: given.story,

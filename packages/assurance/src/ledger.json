@@ -2723,6 +2723,47 @@
       ]
     },
     {
+      "id": "routine-asked",
+      "name": "An ask from the phone starts its routine soon",
+      "why": "A Rust Rounds ask the owner makes on the phone (today a focus folded in sooner than Monday; a guess a chat brought back, RR36's try, joins it) waits on the 'Rust Rounds on call' routine, which has no schedule. Home keeps the ask, writes it to a marker when it is due, and a ringer of its own fires the routine's API trigger, so the answer starts within minutes; a fire that fails, is refused, is rate-limited or starts runs that never answer reaches the owner (RR36, some-ui#4058; server#1584).",
+      "paths": [
+        "some-ui:packages/ui/rust-rounds/src/lib/kept-home/index.ts",
+        "some-ui:apps/www/src/lib/home-link/rust-kept.ts",
+        "some-ui:apps/mailbox/src/ask-shapes.ts",
+        "server:apps/servers/file_host/src/handlers/routine.rs",
+        "server:infra/prometheus/rules/home.yml"
+      ],
+      "modules": [],
+      "objectives": [
+        {
+          "id": "RA1",
+          "kind": "OA6",
+          "property": "outcome",
+          "claim": "A due rust- ask starts the 'Rust Rounds on call' routine within 2 minutes of its due, or the owner hears.",
+          "requirement": "An alert fires, tested by promtool and sent to Slack as every home alert is, when fires fail 3 times in an hour (RoutineRingFailing), when the routine refuses the token (RoutineTokenRefused), when it rate-limits a fire (RoutineRateLimited), when an ask fired three times, each starting a session, is still unanswered 30 minutes after the last (RoutineAskUnheard), and when an ask has been due for 5 minutes with no fire recorded for it, so a marker never written, a unit or timer that stopped or a ringer that dies before counting reads as failing, not as quiet (RoutineAskUnfired).",
+          "verdict": "unproven",
+          "conclusion": "Not yet built on home: file_host's half (the ask kept, the marker written) and the ringer are server#1584's, and the owner must put the routine's API token in the ringer's sops env. The phone sends an ask only once home serves the contract epoch that keeps it (42), and the mailbox already takes it (some-ui#4090). The alert for an ask due with no fire (RoutineAskUnfired) is asked of server#1584's ringer; without it, a ringer that never runs would read as quiet.",
+          "evidence": [
+            {
+              "class": "structural",
+              "says": "The phone keeps a Rust ask and sends it home through Rust Rounds' lane only once home says it serves this build; tested (keptGoing holds an ask of the routine until home serves this build).",
+              "ref": "some-ui:packages/ui/rust-rounds/src/lib/kept-home/index.ts"
+            },
+            {
+              "class": "structural",
+              "says": "The mailbox takes a Rust ask only as its stamp, what it asks, when it is due (within 28 days of its stamp) and the id of the record it is about; tested (a Rust Rounds ask, in the mailbox's core tests).",
+              "ref": "some-ui:apps/mailbox/src/ask-shapes.ts"
+            }
+          ],
+          "watch": {
+            "by": "none"
+          },
+          "amendments": [],
+          "tracked": "server#1584"
+        }
+      ]
+    },
+    {
       "id": "video-made",
       "name": "A video I finish gets made",
       "why": "Finishing a video files a promise, not a session (the owner's decision 9 on #2248): its DNA is queued on home, and a routine fills it and home renders it on their own schedule, so a queued video that is never made must reach me.",
@@ -5534,6 +5575,13 @@
       "family": "what-is-kept"
     },
     {
+      "store": "phone:rust-rounds.asks",
+      "class": "record",
+      "growth": "Per ask of the Rust Rounds routine the phone makes (RR34, C2563): its stamp, what it asks, when it is due and the take it is about, a few hundred bytes each, one for each focus folded in sooner than Monday; no cap (`some-ui:rust-rounds.asks`).",
+      "horizon": "kept for good, and sent home once (Rust Rounds' kept-home lane); a list that only grows, as the pastes kept are",
+      "family": "what-is-kept"
+    },
+    {
       "store": "phone:served-drama-point",
       "class": "record",
       "growth": "bounded: one slot, the place in the served scene tree played last (tree id and point), replaced when another tree plays (`topik:served-drama-point`).",
@@ -6046,7 +6094,7 @@
     {
       "store": "server:drama_prompt",
       "class": "record",
-      "growth": "Per ask for the next scene the phone sends (its stamp and the prompt's markdown, about 40 KB; paulgsc/server invariant 31), one row per stamp, append-only, text <= MAX_TEXT_BYTES = 256 KiB; each is filed once for the mailbox's prompt folder as it arrives.",
+      "growth": "Per ask for the next scene the phone sends (its stamp and the prompt's markdown, about 40 KB; paulgsc/server invariant 31), one row per stamp, append-only, text <= MAX_TEXT_BYTES = 256 KiB; each is filed once for the mailbox's prompt folder as it arrives. Once server#1584 lands, it also keeps one row per Rust Rounds ask (RR36/RR34: its stamp, try|focus, due and the ref of a paste or focus take, a few hundred bytes, empty text), and the latest 100 asks by due are written to ${STORAGE}/routine/ring for the ringer.",
       "family": "what-is-kept"
     },
     {
@@ -7790,6 +7838,58 @@
           "says": "Every ask is counted by what home answered, and what each deploy did (runs by outcome, pulls, bytes, the last run's time and exit) is exported every 10 s from the deploy's record; DeployFailed, DeployStuck and DeployCannotRequest tell the owner (HD2). It misses everything while home's server is down, and a deploy cut short before it records.",
           "status": "live",
           "ref": "server:apps/servers/file_host/src/metrics/deploy.rs"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "rust-asks-ringer",
+      "name": "Home starts the on-call routine when a Rust Rounds ask is due",
+      "why": "An ask put from the phone (try, focus, or a fold-in at 6h, tomorrow or Monday) waits on the 'Rust Rounds on call' routine. Home fires the routine's API trigger once for every ask that is due, so the answer starts within minutes rather than at the routine's next schedule (RR36, some-ui#4058; server#1584).",
+      "serves": ["routine-asked"],
+      "witnesses": ["RA1"],
+      "segments": [
+        {
+          "id": "marker",
+          "name": "file_host keeps each rust- ask and writes the ring marker: every unanswered ask and its due, and nothing of the owner's. Ours, on home.",
+          "owner": "ours",
+          "on": "home",
+          "paths": []
+        },
+        {
+          "id": "unit",
+          "name": "A systemd path unit on the marker and a one-minute timer start the ringer, its own process. Ours, on home.",
+          "owner": "ours",
+          "on": "home",
+          "paths": []
+        },
+        {
+          "id": "ringer",
+          "name": "Fire once for every due ask; refire one still unanswered 30 minutes after a session started for it, at most twice; keep each fire before it is sent; hold every ask after a failure, at most 12 fires an hour; count each failure. Ours, on home.",
+          "owner": "ours",
+          "on": "home",
+          "paths": []
+        },
+        {
+          "id": "internet",
+          "name": "Home reaches Anthropic's API over the internet.",
+          "owner": "network",
+          "on": "between",
+          "paths": []
+        },
+        {
+          "id": "routine",
+          "name": "Anthropic's routines API starts the on-call routine's session. Someone else's.",
+          "owner": "foreign",
+          "on": "outside",
+          "paths": []
+        }
+      ],
+      "signals": [
+        {
+          "says": "Each fire that did not start a session is counted by step (failed, unauthorized, rate_limited, unheard) as home_routine_ring_failures in the ringer's state file, which home's server exports every 10 s. RoutineRingFailing, RoutineTokenRefused, RoutineRateLimited and RoutineAskUnheard tell the owner (RA1). It misses everything while home's server is down, and a ringer whose state file can't be read is held at its last totals.",
+          "status": "planned",
+          "tracked": "server#1584"
         }
       ],
       "checks": []

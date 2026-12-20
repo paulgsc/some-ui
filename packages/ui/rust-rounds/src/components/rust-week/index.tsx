@@ -1,6 +1,6 @@
 /**
  * A week of Rust Rounds on the phone (RR13, paulgsc/some-ui#2688): the brief
- * (the company, its story, what it has to meet, the tickets and where each
+ * (its story, what it has to meet, the tickets and where each
  * stands), each ticket's card (its spec, its speak-to points, the program
  * and rustc's recorded result, and one take), swiped between, then every
  * take looked over and sent home together; once sent, each ticket with its
@@ -140,8 +140,7 @@ const Story = ({ week }: { week: Week }): JSX.Element => (
       <p className="text-muted-foreground text-xs font-semibold">
         {WORDS.heading(week)}
       </p>
-      <h2 className="text-3xl font-extrabold">{week.company.name}</h2>
-      <p className="text-muted-foreground">{week.company.about}</p>
+      <h2 className="text-3xl font-extrabold">{WORDS.briefTitle(week)}</h2>
     </header>
     <p className="bg-card rounded-2xl p-3 italic">{week.story}</p>
     <section className="flex flex-col gap-1">

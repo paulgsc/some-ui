@@ -74,7 +74,7 @@ export type {
 export { OPENING_UNKNOWN } from "./lib/week-play/opening"
 export { weekSendKey } from "./lib/week-play/spec"
 export { takeOf, ticketLine, waitsOnServed } from "./lib/week-play/take-of"
-export { weeksSent } from "./lib/week-play/store"
+export { roundAsks, weeksSent } from "./lib/week-play/store"
 export { WEEK_WORDS } from "./lib/week-play/words"
 export { WEEK_SENT_KEY, WEEK_TAKES_KEY } from "./lib/play/keys"
 export type { RoundsCounts, RoundsHomePort } from "./lib/home"

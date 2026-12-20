@@ -126,6 +126,14 @@ export const WEEK_WORDS = {
   readAgain: "Try again",
   back: "Back",
   backToPractice: "Back to Practice",
+  /**
+   * The brief's title: the owner's own code for a week whose tickets read
+   * some (RR32, C2543), and the week's story for one set before that.
+   */
+  briefTitle: (week: Pick<Week, "tickets">): string =>
+    week.tickets.some((ticket) => (ticket.code ?? []).length > 0)
+      ? "This week's code"
+      : "This week's story",
   /** The brief's heading: "Week 46 · due Sunday 11:59 PM". */
   heading: (week: Pick<Week, "id" | "due">): string =>
     `Week ${weekNumber(week.id)} · due ${weekday(week.due)} ${clock(week.due)}`,

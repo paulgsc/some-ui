@@ -23,8 +23,8 @@ import type { Seed, Topic, TopicChoice } from "@rust-rounds/lib/monday/topics"
 import { readWeek } from "@rust-rounds/lib/week-check"
 import type { CodeRepo } from "@some-ui/core-utils"
 import { pacificDay, weekAround } from "@some-ui/core-utils"
-import type { Essay } from "@some-ui/video-render"
-import { parseEssay } from "@some-ui/video-render"
+import type { Essay, Worked } from "@some-ui/video-render"
+import { parseEssay, WORK_MODELS } from "@some-ui/video-render"
 
 const BUNDLE_SCHEMA = "some-ui.rust-monday/1"
 
@@ -57,6 +57,30 @@ type EndedPoint = {
 }
 
 /**
+ * How a ticket was worked (RR35, C2553), from home's record of its
+ * hand-offs: with each model the owner named on return; copied and worked
+ * alone, when every word on return was "not this time"; or copied with no
+ * word on how it went. Null when none is on record, which says nothing: an
+ * older home or phone never asked.
+ */
+export function workedOf(
+  handOffs: WeekRecord["tickets"][number]["handOffs"]
+): Worked | null {
+  if (handOffs === undefined || handOffs.length === 0) return null
+  const named = handOffs.flatMap(({ cameBack }) =>
+    cameBack === undefined || cameBack.with === "none"
+      ? []
+      : // A model this build doesn't know by name is another model.
+        [WORK_MODELS.find((model) => model === cameBack.with) ?? "other"]
+  )
+  const models = WORK_MODELS.filter((model) => named.includes(model))
+  if (models.length > 0) return { kind: "with", models }
+  return handOffs.every(({ cameBack }) => cameBack?.with === "none")
+    ? { kind: "alone" }
+    : { kind: "unsaid" }
+}
+
+/**
  * One ticket of a week that ended, as the essay restates it, with its
  * answer: a take of the whole ticket, a silence, a take home couldn't make
  * out, or `by-points`, no take of the whole ticket and some of its points
@@ -70,6 +94,8 @@ export type EndedTicket = Ticket & {
         readonly opened: number
       }
   readonly points: ReadonlyArray<EndedPoint>
+  /** How it was worked (RR35), code's; null when no hand-off is on record. */
+  readonly worked: Worked | null
 }
 
 /** A week owed its essay, ready to write. */
@@ -77,7 +103,8 @@ export type EndedWeek = {
   readonly week: string
   readonly from: string
   readonly to: string
-  readonly company: Week["company"]
+  /** History only (C2543): a week set in an invented company restates it, so its essay reads on a render image from before. */
+  readonly company?: Week["company"]
   readonly story: string
   readonly sla: Week["sla"]
   readonly references: ReadonlyArray<string>
@@ -131,8 +158,6 @@ type NextFrame = {
    * (RR33), with what home heard in it: never judged, never in an essay.
    */
   readonly inTheWay: ReadonlyArray<InTheWay>
-  /** The companies earlier weeks invented, so a new one is new. */
-  readonly earlierCompanies: ReadonlyArray<string>
   /**
    * Real code (RR32): the commit of each repository its tickets read, as the
    * clones stood at `prepare`; at least one ticket reads each. `null` before
@@ -346,11 +371,13 @@ function answersOf(
       }
       points.push({ point: own.point, answer: read })
     }
+    const worked = workedOf(held.handOffs)
     if (held.take === null && points.length > 0) {
       tickets.push({
         ...ticket,
         answer: { kind: "by-points", opened: held.opens },
         points,
+        worked,
       })
       continue
     }
@@ -364,7 +391,7 @@ function answersOf(
         why: `home hasn't heard the take on ${ticket.id} yet`,
       }
     }
-    tickets.push({ ...ticket, answer: read, points })
+    tickets.push({ ...ticket, answer: read, points, worked })
   }
   return { ok: true, tickets }
 }
@@ -433,7 +460,7 @@ export function prepare({
       week: week.id,
       from: pacificDay(new Date(week.opens)),
       to: pacificDay(new Date(week.due)),
-      company: week.company,
+      ...(week.company === undefined ? {} : { company: week.company }),
       story: week.story,
       sla: week.sla,
       references: fullNames(week.references),
@@ -489,7 +516,6 @@ export function prepare({
       due: around.due,
       ...choice,
       inTheWay,
-      earlierCompanies: [...new Set(weeks.map((week) => week.company.name))],
       code: nextId >= REAL_CODE_FROM ? code : null,
     }
   }
