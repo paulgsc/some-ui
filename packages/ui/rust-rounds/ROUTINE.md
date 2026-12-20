@@ -46,7 +46,7 @@ outside the checkout as `<run>`.
    and essays (`brief`) and home's final record of each week past its
    deadline (the newest `index-rust-…` in `index`). It also copies what home
    heard in every take and pasted error those records name (`transcript`).
-2. **Prepare:** `pnpm monday prepare --from <run> --repo server=<run>/server`
+2. **Prepare:** `pnpm monday prepare --from <run> --repo paulgsc/server=<run>/server`
    (leave `--repo` out when the server's clone failed). It writes
    `<run>/bundle.json`, and `<run>/code.json` with the commit each clone
    stands at (this checkout is some-ui's), and prints what is owed:

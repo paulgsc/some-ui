@@ -8,6 +8,7 @@
  * Takes, footage and backgrounds stay out of the repo (Drive, or home).
  */
 
+import { FULL_COMMIT } from "@some-ui/core-utils"
 import { EMOTIONS } from "@some-ui/styles/brand/host"
 import { z } from "zod"
 
@@ -16,7 +17,6 @@ import { badgeProblems } from "./badges"
 import { ClaimSourcesSchema } from "./claims"
 import { LOOKS, VOICES } from "./plans"
 import {
-  COMMIT,
   isPublicAddress,
   PAGE_FILE,
   RUN_ID,
@@ -108,7 +108,7 @@ const PictureSchema = z.discriminatedUnion("kind", [
          * which bundle home fetches, and how the snip is made again
          * (SNIPS5, #3149; C868).
          */
-        commit: z.string().regex(COMMIT, "a commit's 40 hex digits"),
+        commit: z.string().regex(FULL_COMMIT, "a commit's 40 hex digits"),
         /** The parts to zoom to, in order, as the page names them (`data-region`). */
         at: z.array(z.string().min(1).max(200)).max(10).default([]),
       }),

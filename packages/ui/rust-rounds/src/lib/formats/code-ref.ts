@@ -9,12 +9,13 @@
 import type { CodeRef } from "@some-ui/core-utils"
 import {
   CODE_REF_LINES_MOST,
+  CODE_REPO_NAMES,
   FULL_COMMIT,
   isRepoPath,
 } from "@some-ui/core-utils"
 import { z } from "zod"
 
-export const CodeRepoSchema = z.enum(["some-ui", "server"])
+export const CodeRepoSchema = z.enum(CODE_REPO_NAMES)
 
 export const CodeRefSchema = z.strictObject({
   repo: CodeRepoSchema,

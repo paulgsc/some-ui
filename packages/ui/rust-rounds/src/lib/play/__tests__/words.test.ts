@@ -119,6 +119,19 @@ describe("the words on screen", () => {
   it("name every Bloom step only inside a refine prompt's aim", () => {
     expect(Object.keys(WORDS.aim).sort()).toEqual([...BLOOM_STEPS].sort())
   })
+
+  // Where a ticket's real code is (RR32).
+  describe("where a ticket's real code is", () => {
+    const { where } = WEEK_WORDS.flow.code
+    it("names the repo, the file, its lines and the commit's first seven digits", () => {
+      expect(
+        where("server", "src/clock.rs", [88, 104], "1afd7030d2be8bc47f742b75")
+      ).toBe("server · src/clock.rs · lines 88–104 · at 1afd703")
+      expect(where("some-ui", "a.ts", [5, 5], "26dc0c969f32")).toBe(
+        "some-ui · a.ts · line 5 · at 26dc0c9"
+      )
+    })
+  })
 })
 
 /** The package's own source, tests and fixtures aside. */

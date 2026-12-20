@@ -13,7 +13,11 @@
  * it without reaching a rendering workspace (#2074).
  */
 
-/** A full commit's id: 40 hex digits, never a branch, which moves. */
+/**
+ * A full commit's id: 40 hex digits, never a branch, which moves. One rule
+ * for every record that pins one: a code reference, a snip's bundle
+ * (`snips-bundle-<commit>`), a walk's run, a cut's screen.
+ */
 export const FULL_COMMIT = /^[0-9a-f]{40}$/
 
 /** Whether `path` names a place inside a repository: relative, with no `..` and no empty part. */
@@ -55,10 +59,13 @@ export const CODE_REPOS = {
   server: "paulgsc/server",
 } as const
 
-export type CodeRepo = keyof typeof CODE_REPOS
+/** The code repositories, in a fixed order: each schema's enum is read from here. */
+export const CODE_REPO_NAMES = [
+  "some-ui",
+  "server",
+] as const satisfies ReadonlyArray<keyof typeof CODE_REPOS>
 
-/** The code repositories, in a fixed order. */
-export const CODE_REPO_NAMES: ReadonlyArray<CodeRepo> = ["some-ui", "server"]
+export type CodeRepo = (typeof CODE_REPO_NAMES)[number]
 
 /**
  * The most lines one code reference holds: what reads on a phone's card in

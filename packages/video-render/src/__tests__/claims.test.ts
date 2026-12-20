@@ -6,8 +6,8 @@
  * copy of the repository was given at all.
  */
 
+import type { ReadFile } from "@some-ui/core-utils"
 import { cardsFolderSources, parseCardsEssay } from "@video-render/cards-essay"
-import type { ReadFile } from "@video-render/claims"
 import { claimsOf, sourceProblems, staleClaims } from "@video-render/claims"
 import type { CutList } from "@video-render/cut-list"
 import { parseCutList } from "@video-render/cut-list"

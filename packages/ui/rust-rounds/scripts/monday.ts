@@ -24,8 +24,8 @@ import {
 } from "@rust-rounds/lib/monday/rustc"
 import { ValuesSchema } from "@rust-rounds/lib/monday/values"
 import type { ReadFile } from "@some-ui/core-utils"
-import { CODE_REPOS } from "@some-ui/core-utils"
-import { gitOut, readAt } from "@some-ui/video-render/clones"
+import { CODE_REPO_NAMES, CODE_REPOS } from "@some-ui/core-utils"
+import { clonesOf, gitOut, readAt } from "@some-ui/video-render/clones"
 import {
   fail,
   get,
@@ -44,7 +44,7 @@ import { z } from "zod"
 
 const USAGE = [
   "usage: monday pull --to <dir>",
-  "       monday prepare --from <dir> [--now <instant>] [--repo <some-ui|server>=<clone>]…",
+  "       monday prepare --from <dir> [--now <instant>] [--repo <owner/repo>=<clone>]…",
   "       monday finish --from <dir>",
   "       monday put --from <dir>",
 ]
@@ -142,28 +142,25 @@ const readerOf = (code: CodeFile): ReadFile =>
   )
 
 /**
- * Each `--repo <some-ui|server>=<clone>` and the commit it stands at; some-ui
- * is this checkout unless given.
+ * Each `--repo <owner/repo>=<clone>` (`clonesOf`, as `render` reads it), a
+ * repository the week's real code may name, and the commit it stands at;
+ * paulgsc/some-ui is this checkout unless given.
  */
 function clonesGiven(given: ReadonlyArray<string>): CodeFile {
-  const code: CodeFile = {}
-  const pairs: Array<[string, string]> = given.map((pair) => {
-    const at = pair.indexOf("=")
-    if (at < 1) fail([`--repo ${pair}: it isn't <some-ui|server>=<clone>`])
-    return [pair.slice(0, at), pair.slice(at + 1)]
-  })
+  const clones = new Map(clonesOf(given))
   const own = gitOut(process.cwd(), ["rev-parse", "--show-toplevel"])
-  if (!pairs.some(([repo]) => repo === "some-ui") && own !== undefined)
-    pairs.unshift(["some-ui", own])
-  for (const [name, path] of pairs) {
-    const repo = CodeRepoSchema.safeParse(name)
-    if (!repo.success || path === "")
-      fail([`--repo ${name}=${path}: it isn't <some-ui|server>=<clone>`])
-    if (code[repo.data] !== undefined) fail([`--repo names ${name} twice`])
-    const clone = here(path)
+  if (!clones.has(CODE_REPOS["some-ui"]) && own !== undefined)
+    clones.set(CODE_REPOS["some-ui"], own)
+  const code: CodeFile = {}
+  for (const [repo, clone] of clones) {
+    const name = CODE_REPO_NAMES.find((r) => CODE_REPOS[r] === repo)
+    if (name === undefined)
+      fail([
+        `--repo ${repo}: real code is read from ${CODE_REPO_NAMES.map((r) => CODE_REPOS[r]).join(" and ")} only`,
+      ])
     const commit = gitOut(clone, ["rev-parse", "HEAD"])
-    if (commit === undefined) fail([`--repo ${name}=${path}: it isn't a clone`])
-    code[repo.data] = { clone, commit }
+    if (commit === undefined) fail([`--repo ${repo}: it has no commit`])
+    code[name] = { clone, commit }
   }
   return code
 }

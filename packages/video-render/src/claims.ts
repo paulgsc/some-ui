@@ -165,8 +165,6 @@ export const unpinnedSources = (cut: CutList): Array<string> => {
 export const citedRepos = (cut: CutList): Set<string> =>
   new Set(claimsOf(cut).flatMap((c) => c.sources.map((s) => s.repo)))
 
-export type { ReadFile } from "@some-ui/core-utils"
-
 /** Text with every run of whitespace as one space, so a quote can wrap. */
 const flat = (text: string): string => text.replace(/\s+/g, " ").trim()
 
