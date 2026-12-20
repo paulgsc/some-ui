@@ -5,6 +5,7 @@
  */
 import { spokenLineOf } from "@some-ui/video-render"
 import type { HeardAnswer } from "@some-ui/voice-capture"
+import { simulatedPage } from "@some-ui/voice-capture/testing"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { PastedCard } from "@/lib/studio-spoken/model"
@@ -103,6 +104,34 @@ describe("Spoken's runtime", () => {
     failed.runtime.toggle("t3")
     await pass()
     expect(failed.runtime.play.getSnapshot().unplayable).toBe("t3")
+  })
+
+  it("plays nothing on return when the page was hidden while a take's audio was read (VC4, #4073)", async () => {
+    let answer: (audio: Blob | null) => void = () => undefined
+    const shown = simulatedPage()
+    const { runtime, sim } = spokenPhone({
+      audioFromHome: () =>
+        new Promise<Blob | null>((resolve) => {
+          answer = resolve
+        }),
+      page: shown.watch,
+    })
+    const plays = vi.spyOn(sim.player, "play")
+    runtime.toggle("t1")
+    await pass()
+    expect(runtime.play.getSnapshot().playback).toEqual({
+      kind: "loading",
+      id: "t1",
+    })
+    shown.hide()
+    shown.show()
+    await pass()
+    expect(runtime.play.getSnapshot().playback).toEqual({ kind: "quiet" })
+    answer(new Blob(["x"], { type: "audio/webm" }))
+    await pass()
+    expect(plays).not.toHaveBeenCalled()
+    expect(runtime.play.getSnapshot().playback).toEqual({ kind: "quiet" })
+    expect(shown.watchers()).toBe(0)
   })
 
   it("asks home what it heard in each take, until it heard it", async () => {
