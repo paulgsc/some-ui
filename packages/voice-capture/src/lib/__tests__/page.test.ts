@@ -64,6 +64,20 @@ describe("readWhileShown (VC4)", () => {
     expect(left).not.toHaveBeenCalled()
   })
 
+  it("leaves once, and watches no more, when the page was already hidden as the read began", async () => {
+    const page = simulatedPage(true)
+    const left = vi.fn()
+    const { read, answer } = pending()
+    void readWhileShown(read, left, page.watch)
+    expect(left).not.toHaveBeenCalled()
+    await Promise.resolve()
+    expect(left).toHaveBeenCalledTimes(1)
+    expect(page.watchers()).toBe(0)
+    answer("audio")
+    await read
+    expect(left).toHaveBeenCalledTimes(1)
+  })
+
   it("hands back the read itself", async () => {
     const read = Promise.resolve("audio")
     expect(readWhileShown(read, () => undefined, simulatedPage().watch)).toBe(
