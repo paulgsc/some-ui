@@ -43,9 +43,12 @@
  *   either read the other: a correction resolves to the saying of its own
  *   origin, so one phone correcting the other's lands on its own; a reset
  *   phone, holding both from home, takes the lowest record id, which can
- *   differ from what the two phones show; and the editor's preview of
- *   either treats both as one line (`fold`'s `placeOf`), until a correction
- *   names its saying by record (#4062).
+ *   differ from what the two phones show; a correction whose own-origin
+ *   saying this phone doesn't hold (its day outside what this phone has
+ *   read) falls back to the saying this phone does hold at that place, so
+ *   one phone's correction can hide the other's saying there; and the
+ *   editor's preview of either treats both as one line (`fold`'s
+ *   `placeOf`), until a correction names its saying by record (#4062).
  *   Past `HOME_COPY_MAX_BYTES`, the records about the oldest days go from
  *   this copy; home and the phone that made them still hold them. A reset
  *   phone's own sensed stretches stay on home, as another phone's would.

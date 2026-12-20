@@ -163,9 +163,10 @@ const keptTune = (r: Of<"tune">): KeptTune => ({ ...r.body, day: r.day })
  * the same minute and order resolves to its own saying; a reset phone,
  * which holds both from home and so can't tell origin, takes the lowest
  * record id, alike whatever order home holds them in, which can differ
- * from what the two phones that made them show. The editor's preview and
- * its current saying (`./correct`, `./shown`) still know a line by its
- * root's place.
+ * from what the two phones that made them show; and a correction whose
+ * own-origin saying isn't held here falls back to the one that is. The
+ * editor's preview and its current saying (`./correct`, `./shown`) still
+ * know a line by its root's place.
  */
 const placeOf = (s: SaidAt): string =>
   `${String(s.recordedAt)}:${String(s.seq)}`
