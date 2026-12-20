@@ -51,14 +51,18 @@ export function openingOf(item: string): number | null {
  */
 export type ItemOf = { readonly ticket: string; readonly point: number | null }
 
-/** The ticket and point an item names; a ticket's key never holds `:`. */
+/**
+ * The ticket and point an item names; a ticket's key never holds `:`. A
+ * point's place is 1 to 99 with no leading zero, as home reads one
+ * (paulgsc/server `voice_repo::is_point`).
+ */
 export function itemOf(item: string): ItemOf {
   if (openingOf(item) !== null) return { ticket: item, point: null }
   const at = item.lastIndexOf(":")
   if (at === -1) return { ticket: item, point: null }
-  const point = Number(item.slice(at + 1))
-  return Number.isInteger(point) && point >= 1
-    ? { ticket: item.slice(0, at), point }
+  const place = item.slice(at + 1)
+  return /^[1-9]\d?$/.test(place)
+    ? { ticket: item.slice(0, at), point: Number(place) }
     : { ticket: item, point: null }
 }
 

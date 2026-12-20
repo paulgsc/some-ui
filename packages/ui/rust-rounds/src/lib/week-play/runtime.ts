@@ -53,6 +53,8 @@ import {
 
 import type { FlowRuntime } from "./flow-runtime"
 import { createFlow } from "./flow-runtime"
+import type { FrictionRuntime } from "./friction"
+import { frictionRuntime } from "./friction"
 import type { HomeOpening, HomeWeekRecord } from "./opening"
 import { hereTake, inPlace, OPENING_UNKNOWN, openingPlace } from "./opening"
 import { ticketOpens } from "./opens"
@@ -72,7 +74,7 @@ import type {
   WeekKind,
   WeekSent,
 } from "./spec"
-import { isClosed, ticketLine, weekAtHome, weekMachine } from "./spec"
+import { isClosed, weekAtHome, weekMachine } from "./spec"
 import {
   heardWords,
   ofWeek,
@@ -81,6 +83,7 @@ import {
   weekPicks,
   weeksSent,
 } from "./store"
+import { isFrictionLine, ticketLine } from "./take-of"
 
 export type RustWeekPorts = {
   /** The week to play: the one this phone holds that is open now. */
@@ -132,6 +135,12 @@ export type RustWeekPorts = {
    * the week's opening.
    */
   readonly opening?: boolean
+  /**
+   * A take of what's in the way at a step (RR33, `./friction`), where this
+   * build's home keeps them (`FRICTION_EPOCH` in apps/www); absent or
+   * false, no step offers one. Fixed for the week's opening.
+   */
+  readonly friction?: boolean
   /** Note `take`'s audio from home (MD8's read), asked once; never rejects. */
   readonly homeAudio?: (take: string) => Promise<Blob | null>
   /** What plays a take from home. */
@@ -201,6 +210,11 @@ export type RustWeek = {
   readonly flow: FlowRuntime | null
   /** The week's opening (#3269), where it is read and recorded; else null. */
   readonly opening: OpeningRuntime | null
+  /**
+   * What's in the way at a step, said (RR33, `./friction`), where the flow
+   * runs and this build's home keeps it; else null.
+   */
+  readonly friction: FrictionRuntime | null
   /** The screen is showing. Returns the detach. */
   readonly attach: () => () => void
 }
@@ -293,8 +307,19 @@ export function createRustWeek(ports: RustWeekPorts): RustWeek {
         // The takes follow the ticket on screen, so its voice opens on it.
         onTicket: (ticket) => follow(ticket),
         onReview: () => bundle.dispatch({ type: "review" }),
+        // What stands now goes as the week's send, as Send in the look
+        // over would (RR33): the look over is passed through, not shown.
+        onStopHere: () => {
+          bundle.dispatch({ type: "review" })
+          bundle.dispatch({ type: "send" })
+          return bundle.getSnapshot().screen === "sent"
+        },
       })
     : null
+  const friction =
+    flow !== null && ports.friction === true
+      ? frictionRuntime(ports.takes, week.id)
+      : null
   const readAtHome = (): WeekAtHome =>
     weekAtHome(sends.list() ?? [], week, ports.homeHolds, homeSaid)
   let atHome = readAtHome()
@@ -378,6 +403,7 @@ export function createRustWeek(ports: RustWeekPorts): RustWeek {
     bundle,
     flow,
     opening,
+    friction,
     paste: pasteRuntime(
       ports.takes,
       pasteStores(ports.storage),
@@ -440,6 +466,7 @@ export function createRustWeek(ports: RustWeekPorts): RustWeek {
           : Promise.resolve()
       void asking.then(askSent)
       const stopOpening = opening?.attach() ?? ((): void => undefined)
+      const stopFriction = friction?.attach() ?? ((): void => undefined)
       // Leaving a question, by Use this one or a swipe, stops what plays.
       let at = flow?.getSnapshot().at
       const stopPaging =
@@ -468,9 +495,14 @@ export function createRustWeek(ports: RustWeekPorts): RustWeek {
         const step = steps[at]
         if (step === undefined) return
         const ticket = itemOf(machine.spec.items[state.index] ?? "").ticket
-        // A take under way is on screen at its voice, wherever it was asked.
+        // A take under way is on screen at its voice, wherever it was asked,
+        // save one of what's in the way, which is said at its own step.
+        const inTheWay = isFrictionLine(
+          ports.takes.pattern.getSnapshot().answers
+        )
         const asked =
-          state.busy || (was.screen === "review" && was.index !== state.index)
+          (state.busy && !inTheWay) ||
+          (was.screen === "review" && was.index !== state.index)
         if (asked) {
           if (step.ticket === ticket && step.step === "voice") return
           const voice = steps.findIndex(
@@ -492,10 +524,26 @@ export function createRustWeek(ports: RustWeekPorts): RustWeek {
           follow(step.ticket)
         }
       })
+      // "Stop here, keep it" is said once its send is kept, and only until
+      // the owner moves on from what was sent (RR33).
+      let screen = bundle.getSnapshot().screen
+      const stopKept = bundle.subscribe(() => {
+        const was = screen
+        screen = bundle.getSnapshot().screen
+        if (
+          was === "sent" &&
+          screen !== "sent" &&
+          flow?.getSnapshot().notice === "keptHere"
+        ) {
+          flow.dispatch({ type: "noticeDismissed" })
+        }
+      })
       const stopOpens = watchOpens()
       return (): void => {
         stopPaging()
         stopOpening()
+        stopFriction()
+        stopKept()
         stopFollow()
         stopOpens()
         stopHeld()

@@ -63,7 +63,10 @@ outside the checkout as `<run>`.
      hasn't made the record final, or hasn't heard a take yet. A later Monday
      writes them. Never write an essay from a draft or a guess at a take. A
      take home couldn't make out never holds a week back.
-   - `next`: next week's id, when it opens and is due, its `seeds` (the
+   - `next`: next week's id, when it opens and is due, its `inTheWay` (what
+     the owner said was in the way at a step of an ended week's ticket, RR33,
+     with what home heard: read it to shape next week, and never judge it,
+     mark it or put it in an essay), its `seeds` (the
      errors the owner pasted, each with what they said about it), its
      `topics`, and `code`: the commit of each repository its tickets read
      real code at, or `null` before the first week that does

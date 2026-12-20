@@ -1,0 +1,25 @@
+{
+  "id": "C2552",
+  "made": "2026-12-20",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/rust-rounds/src/lib/week-play/friction.ts",
+    "some-ui:packages/ui/rust-rounds/src/lib/week-play/take-of.ts",
+    "some-ui:packages/ui/rust-rounds/src/lib/week-play/flow-runtime.ts",
+    "some-ui:packages/ui/rust-rounds/src/components/rust-week/flow.tsx",
+    "some-ui:packages/ui/rust-rounds/src/lib/week-play/words.ts",
+    "some-ui:apps/www/src/lib/rust-rounds/index.ts"
+  ],
+  "chose": "How RR33 (#4055) lands on the phone, on C2551's family. (1) 'Stop here, keep it' is the week's existing Send of what stands now, the look over passed through: it goes home, as sending is the default, and marks no step, so nothing left reads as skipped. It shows at the foot of each of a ticket's steps only when there is something to send. Once the send is kept, a Notice says nothing is late and the rest stays open until the deadline. RR22's deadline is unchanged. (2) What's in the way is said at a step of a ticket (read, academy or voice), the record #4055 names as {ticket, step, take}. It is not said at a fork. Its ref is <week>:<ticket>:<step>:friction. It goes home as soon as it ends, with no Keep step, and each take is a note of its own that never supersedes an earlier one. It is offered only from FRICTION_EPOCH (41, the server change's), and until home serves this build it waits on the phone. (3) A week take's purposes become one union (take-of.ts), which replaces apps/www's isPointLine regex for what waits on home. (4) The look over's 'Not said. Sent as it is, it counts as not answered.' becomes 'Not said yet. What you did say goes on its own.' The sent screen's line that the essay covers every ticket, answered or not, stays until the owner says whether the essay drops its silences and gap dives, since the essay still does that today.",
+  "options": [
+    "Stop here keeps on the phone only, sending later with the week; rejected: home is the store and sending is the default (#2182), and a kept-only attempt would be the client-side state #4050 removes",
+    "Stop here sends what stands now (chosen)",
+    "friction per fork, <week>:<ticket>:<n>:friction; rejected: #4055's record names a step, and what gets in the way is often the reading or the academy, not a fork",
+    "friction per step of a ticket (chosen)",
+    "friction waits for Send like an answer; rejected: no Send ever names it, so it would wait for good",
+    "friction goes home as it ends (chosen)"
+  ],
+  "gray": "Where the control sends, what a friction take is attached to and when it leaves the phone are choices the owner sees on the screen and in what the routine reads, and #4055 settles none of them.",
+  "undo": "Record a call that moves this one. Drop the TicketFoot from flow.tsx, the friction port and FRICTION_EPOCH, and the stopHere event.",
+  "refs": ["#4055", "#2231", "#4050", "#2832"]
+}

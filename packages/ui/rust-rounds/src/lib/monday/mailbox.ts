@@ -22,6 +22,7 @@ export function notesNamed(records: ReadonlyArray<WeekRecord>): Set<string> {
     for (const answer of record.opening) notes.add(answer.take)
     for (const paste of record.pastes)
       if (paste.note !== null) notes.add(paste.note)
+    for (const said of record.friction) notes.add(said.take)
   }
   return notes
 }

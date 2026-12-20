@@ -109,6 +109,15 @@ export const REAL_CODE_FROM = "2026-w53"
 /** Each repository's commit a week's real code is read at, by the clones `prepare` was given. */
 export type CodeHeads = Readonly<Partial<Record<CodeRepo, string>>>
 
+/** What was in the way at a step, said (RR33), as the routine reads it. */
+type InTheWay = {
+  readonly week: string
+  readonly ticket: string
+  readonly step: WeekRecord["friction"][number]["step"]
+  /** What home heard in it; null when home heard nothing it could make out. */
+  readonly said: string | null
+}
+
 /** Next week's frame: what code decides before the model writes it. */
 type NextFrame = {
   readonly id: string
@@ -117,6 +126,11 @@ type NextFrame = {
   readonly seeds: ReadonlyArray<Seed>
   readonly notSeeded: ReadonlyArray<Seed>
   readonly topics: ReadonlyArray<Topic>
+  /**
+   * What the owner said was in the way at a step of an ended week's ticket
+   * (RR33), with what home heard in it: never judged, never in an essay.
+   */
+  readonly inTheWay: ReadonlyArray<InTheWay>
   /** The companies earlier weeks invented, so a new one is new. */
   readonly earlierCompanies: ReadonlyArray<string>
   /**
@@ -395,6 +409,7 @@ export function prepare({
   const ended: Array<EndedWeek> = []
   const waiting: Array<{ week: string; why: string }> = []
   const seeds: Array<Seed> = []
+  const inTheWay: Array<InTheWay> = []
   for (const week of owed) {
     const record = finals.get(week.id)
     if (record === undefined) {
@@ -427,6 +442,14 @@ export function prepare({
         : {}),
       tickets: answers.tickets,
     })
+    for (const { ticket, step, take } of record.friction) {
+      inTheWay.push({
+        week: week.id,
+        ticket,
+        step,
+        said: saidOf(heard.get(take)),
+      })
+    }
     for (const paste of record.pastes) {
       seeds.push({
         week: week.id,
@@ -465,6 +488,7 @@ export function prepare({
       opens: around.opens,
       due: around.due,
       ...choice,
+      inTheWay,
       earlierCompanies: [...new Set(weeks.map((week) => week.company.name))],
       code: nextId >= REAL_CODE_FROM ? code : null,
     }
