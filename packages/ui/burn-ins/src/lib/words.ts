@@ -125,6 +125,11 @@ export const WORDS = {
       about:
         "Across the top of a conversation essay: its title, the section it is in, and a chip for each tally, which counts up as the video goes.",
     },
+    reaction: {
+      name: "Reaction",
+      about:
+        "Simulated listeners from the listener model: over the talk scenes an arena, a stream or a retention curve; on the Ember stage a queue or an auditorium whose leavers speak as they go. Quotes come from a listener panel; it is labelled as simulated.",
+    },
     disclosure: {
       name: "Disclosure",
       about:
@@ -236,6 +241,31 @@ export const WORDS = {
       about:
         "A dark plate as wide as its longest line: the owner's part in gold, the agent's in steel.",
     },
+    "arena-v1": {
+      name: "Arena",
+      about:
+        "A bowl of seats seen from the stage: seats empty as the listener model falls, and stay empty.",
+    },
+    "stream-v1": {
+      name: "Stream",
+      about:
+        "A live-stream window: how many are still listening, the shares still here and gone, and now and then a chat bubble.",
+    },
+    "exit-queue-v1": {
+      name: "Exit queue",
+      about:
+        "A small queue of listeners at the side of the fire; each one who leaves says why in a bubble that floats up and fades.",
+    },
+    "auditorium-v1": {
+      name: "Auditorium",
+      about:
+        "A small hall of seats at the side of the fire; each listener who leaves walks out, leaving an empty seat, and a bubble floats up as they go.",
+    },
+    "curve-v1": {
+      name: "Curve",
+      about:
+        "A retention curve drawn as the video plays, with a mark where it drops under half.",
+    },
     "badge-v1": {
       name: "Badge",
       about:
@@ -248,6 +278,11 @@ export const WORDS = {
     | "gridiron-v1"
     | "plate-v1"
     | "badge-v1"
+    | "arena-v1"
+    | "stream-v1"
+    | "curve-v1"
+    | "exit-queue-v1"
+    | "auditorium-v1"
     | "terminal-v1"
     | "terminal-v2"
     | "sheet-v1"

@@ -99,6 +99,7 @@ import {
   type FrameSize,
   type Geometry,
   type Layout,
+  type EmberGeometry,
   type RegionOf,
   type SidelineGeometry,
 } from "./geometry"
@@ -135,6 +136,15 @@ import {
   PREVIEW_MARK_DESIGNS,
   PreviewMarkParamsSchema,
 } from "./preview-mark"
+import {
+  drawReaction,
+  DESIGN_STAGE,
+  REACTION_DESIGNS,
+  reactionAt,
+  ReactionParamsSchema,
+  type ReactionDrawing,
+  type ReactionFrame,
+} from "./reaction"
 import {
   drawRule,
   RULE_DESIGNS,
@@ -200,6 +210,7 @@ export const KINDS = [
   "host",
   "title-bar",
   "disclosure",
+  "reaction",
 ] as const
 export type Kind = (typeof KINDS)[number]
 
@@ -221,6 +232,7 @@ export const DESIGNS = {
   flow: FLOW_DESIGNS,
   bars: BARS_DESIGNS,
   "stat-pair": STAT_PAIR_DESIGNS,
+  reaction: REACTION_DESIGNS,
   scatter: SCATTER_DESIGNS,
   host: HOST_DESIGNS,
   "title-bar": TITLE_BAR_DESIGNS,
@@ -277,12 +289,29 @@ const REGIONS_OF = {
     "sideline-talk": ["disclosure"],
     "sideline-card": ["disclosure"],
   },
+  // The talk layout's middle column, which the sidelines leave clear.
+  reaction: { "sideline-talk": ["board", "stands"], ember: ["sidebar"] },
 } as const satisfies { readonly [K in Kind]: RegionsByLayout }
 
 /** The layouts `kind` is drawn in. */
 export const layoutsOfKind = (kind: Kind): ReadonlyArray<Layout> => {
   const by: RegionsByLayout = REGIONS_OF[kind]
   return LAYOUTS.filter((l) => by[l] !== undefined)
+}
+
+/** The layouts `kind` draws in, in `design`: a reaction's sidebar designs only on the Ember stage. */
+export const layoutsOfDesign = (
+  kind: Kind,
+  design: string
+): ReadonlyArray<Layout> =>
+  kind === "reaction" ? layoutsOfReaction(design) : layoutsOfKind(kind)
+
+/** A reaction design's layouts, by its stage (`DESIGN_STAGE`); none for a design it doesn't have. */
+function layoutsOfReaction(design: string): ReadonlyArray<Layout> {
+  const d = REACTION_DESIGNS.find((x) => x === design)
+  if (d === undefined) return []
+  const sidebar = DESIGN_STAGE[d] === "sidebar"
+  return layoutsOfKind("reaction").filter((l) => (l === "ember") === sidebar)
 }
 
 /**
@@ -478,6 +507,11 @@ export type Prepared =
       readonly design: (typeof DISCLOSURE_DESIGNS)[number]
       readonly frame: DisclosureFrame
     }
+  | {
+      readonly kind: "reaction"
+      readonly design: (typeof REACTION_DESIGNS)[number]
+      readonly drawing: ReactionDrawing
+    }
 
 /** What is on screen at a moment. */
 export type BurnInFrame =
@@ -570,6 +604,11 @@ export type BurnInFrame =
       readonly design: (typeof DISCLOSURE_DESIGNS)[number]
       readonly frame: DisclosureFrame
     }
+  | {
+      readonly kind: "reaction"
+      readonly design: (typeof REACTION_DESIGNS)[number]
+      readonly frame: ReactionFrame
+    }
 
 const issues = (name: string, error: z.ZodError): ReadonlyArray<string> =>
   error.issues.map(
@@ -636,9 +675,9 @@ export function prepare(
   const kind = b.kind
   if (!layoutsOfKind(kind).includes(layout)) return notIn(name, kind, layout)
   const g = geometryOf(frame, layout)
-  return g.layout === "cards"
-    ? prepareCards(name, kind, b, g)
-    : prepareSideline(name, kind, b, g)
+  if (g.layout === "cards") return prepareCards(name, kind, b, g)
+  if (g.layout === "ember") return prepareEmber(name, kind, b, g)
+  return prepareSideline(name, kind, b, g)
 }
 
 /**
@@ -675,6 +714,30 @@ function prepareCaptions(
       captions: captionsFor(params.data.lines, theme, g),
     },
   }
+}
+
+/** A kind drawn on the Ember stage: only the reaction's sidebar today. */
+function prepareEmber(
+  name: string,
+  kind: Kind,
+  b: BurnInData,
+  g: EmberGeometry
+): Parsed<Prepared> {
+  if (kind !== "reaction") return notIn(name, kind, g.layout)
+  const c = checked(
+    name,
+    REACTION_DESIGNS,
+    b,
+    ReactionParamsSchema,
+    drawReaction,
+    g
+  )
+  return c.ok
+    ? {
+        ok: true,
+        value: { kind, design: c.value.design, drawing: c.value.value },
+      }
+    : c
 }
 
 /** A kind drawn in a sideline layout: the conversation essay's (PDIP2). */
@@ -715,6 +778,23 @@ function prepareSideline(
         ? {
             ok: true,
             value: { kind, design: c.value.design, frame: c.value.value },
+          }
+        : c
+    }
+    case "reaction": {
+      if (g.layout !== "sideline-talk") return notIn(name, kind, g.layout)
+      const c = checked(
+        name,
+        REACTION_DESIGNS,
+        b,
+        ReactionParamsSchema,
+        drawReaction,
+        g
+      )
+      return c.ok
+        ? {
+            ok: true,
+            value: { kind, design: c.value.design, drawing: c.value.value },
           }
         : c
     }
@@ -952,7 +1032,8 @@ function prepareCards(
         : c
     }
     case "title-bar":
-    case "disclosure": {
+    case "disclosure":
+    case "reaction": {
       return notIn(name, kind, g.layout)
     }
     default: {
@@ -985,6 +1066,9 @@ export function frameAt(p: Prepared, t: number): BurnInFrame {
         design: p.design,
         frame: authorshipAt(p.drawing, t),
       }
+    }
+    case "reaction": {
+      return { kind: p.kind, design: p.design, frame: reactionAt(p.drawing, t) }
     }
     case "status-badge": {
       return {
@@ -1067,7 +1151,8 @@ export function boxesOf(f: BurnInFrame): ReadonlyArray<Box> {
     case "card":
     case "preview-mark":
     case "title-bar":
-    case "disclosure": {
+    case "disclosure":
+    case "reaction": {
       return textBoxes(f.frame)
     }
     case "authorship": {

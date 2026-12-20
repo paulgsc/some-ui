@@ -1,7 +1,7 @@
 /**
  * A desk of takes answering prompts on `@some-ui/voice-capture`'s take kit
  * (Studio's idea answers, `lib/idea-takes`): each kept take's audio on a
- * shelf and its entry in a list, and the last one played back. The kit
+ * shelf and its entry in a list. The kit
  * records how each take ended. The desks on the take pattern (`./pattern`)
  * share its bounds (`makesRoom`, `homeHolds`).
  *
@@ -25,8 +25,6 @@ import { SOUNDBITE_MIN_MS } from "@some-ui/soundbites/contract"
 import type {
   BlobShelf,
   MicOwner,
-  Playback,
-  Player,
   RecordingFailure,
   StartRecording,
   TakeDeadlines,
@@ -54,8 +52,6 @@ type KitTakeSnapshot = {
    * leaving lands after `reset`.
    */
   kept: { id: string; durationMs: number } | null
-  /** The last take is playing back. */
-  playing: boolean
   /** No new take can be kept until home holds some of those kept. */
   full: boolean
 }
@@ -123,7 +119,6 @@ export type TakesPorts = {
   }
   /** A take whose audio is being written, and when done. */
   saving: (id: string, inFlight: boolean) => void
-  player: Player
   now: () => number
   newId: () => string
   /** Whether home holds this take's audio, read back (`lib/home-link`). */
@@ -163,10 +158,8 @@ export type PhoneTakes = {
   subscribe: (listener: () => void) => () => void
   /** Starts a take answering `line`. */
   start: (line: string) => void
-  /** Ends a take under way and keeps it, and stops a playback. */
+  /** Ends a take under way and keeps it. */
   stop: () => void
-  /** Plays the last take back. */
-  playLast: () => void
   /** The item is done: a take under way is kept, and the last is forgotten. */
   reset: () => void
   /** Lets these takes go, with their audio; says whether the list stored it. */
@@ -229,9 +222,6 @@ export function createTakes(ports: TakesPorts, limits: TakeLimits): PhoneTakes {
   const listeners = new Set<() => void>()
   let last: KitTakeSnapshot["last"] = null
   let kept: KitTakeSnapshot["kept"] = null
-  let playback: Playback | null = null
-  // Bumped by every play, stop and reset: a read that lands after is stale.
-  let playRequest = 0
   // Bumped by `reset`: a take started before it is not the new item's.
   let item = 0
   /** The item the take under way was started on. */
@@ -329,7 +319,6 @@ export function createTakes(ports: TakesPorts, limits: TakeLimits): PhoneTakes {
           : null,
       last,
       kept,
-      playing: playback !== null,
       full: full(),
       ended:
         ended === null
@@ -351,12 +340,6 @@ export function createTakes(ports: TakesPorts, limits: TakeLimits): PhoneTakes {
   }
   kit.subscribe(publish)
 
-  const stopPlayback = (): void => {
-    playRequest += 1
-    playback?.stop()
-    playback = null
-  }
-
   return {
     getSnapshot: () => snapshot,
     subscribe(listener): () => void {
@@ -367,43 +350,12 @@ export function createTakes(ports: TakesPorts, limits: TakeLimits): PhoneTakes {
     },
     start: (reading): void => {
       if (snapshot.take.kind !== "idle" || snapshot.full) return
-      stopPlayback()
       takingItem = item
       quiet = false
       kit.start(reading)
     },
     stop: (): void => {
       kit.stop()
-      const wasPlaying = playback !== null
-      // Always: a playback still being read must not start after a stop.
-      stopPlayback()
-      if (wasPlaying) publish()
-    },
-    playLast: (): void => {
-      const playing = last
-      if (!playing || snapshot.take.kind !== "idle") return
-      const wasPlaying = playback !== null
-      stopPlayback()
-      // The one playing has stopped, whether or not the new read lands.
-      if (wasPlaying) publish()
-      const request = playRequest
-      ports.audio.get(playing.id).then(
-        (blob) => {
-          // Gone, or stopped, or another take, item or playback since.
-          const idle = snapshot.take.kind === "idle" && playback === null
-          const current = request === playRequest && last?.id === playing.id
-          if (!blob || !current || !idle) return
-          const started = ports.player.play(blob)
-          playback = started
-          publish()
-          void started.ended.then(() => {
-            if (playback !== started) return
-            playback = null
-            publish()
-          })
-        },
-        () => undefined
-      )
     },
     letGo,
     recount: (): void => {
@@ -413,7 +365,6 @@ export function createTakes(ports: TakesPorts, limits: TakeLimits): PhoneTakes {
     reset: (): void => {
       item += 1
       kit.leave()
-      stopPlayback()
       last = null
       quiet = true
       publish()

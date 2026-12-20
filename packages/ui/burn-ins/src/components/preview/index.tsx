@@ -6,7 +6,7 @@ import {
   frameAt,
   isKind,
   KINDS,
-  layoutsOfKind,
+  layoutsOfDesign,
   prepare,
   runtimeMs,
   type Kind,
@@ -38,10 +38,10 @@ const designFor = (kind: Kind, asked: string | undefined): string =>
 
 /**
  * The frame the preview draws a kind in: the short's for a cards kind, the
- * 16:9 video's in the first layout of any other (a sideline kind's).
+ * 16:9 video's in the first layout of any other that draws the design.
  */
-const geometryFor = (kind: Kind): AnyGeometry => {
-  const layout = layoutsOfKind(kind)[0] ?? "cards"
+const geometryFor = (kind: Kind, design: string): AnyGeometry => {
+  const layout = layoutsOfDesign(kind, design)[0] ?? "cards"
   return layout === "cards"
     ? geometryOf(PORTRAIT)
     : geometryOf(LANDSCAPE, layout)
@@ -59,7 +59,7 @@ const sampleOf = (
 ): Prepared => {
   const params =
     kind === "game-card" ? GAME_CARD_SAMPLES[template] : SAMPLES[kind]
-  const g = geometryFor(kind)
+  const g = geometryFor(kind, design)
   const prepared = prepare({ kind, design, params }, g.frame, g.layout)
   if (!prepared.ok) throw new Error(prepared.problems.join("; "))
   return prepared.value
@@ -229,7 +229,7 @@ export const BurnInsPreview = ({
         <div className="md:sticky md:top-8 md:self-start">
           <BurnInStage
             frames={[frame]}
-            geometry={geometryFor(kind)}
+            geometry={geometryFor(kind, design)}
             outline={outline}
             label={WORDS.stageLabel}
           />

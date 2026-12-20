@@ -27,7 +27,7 @@ import type {
 } from "@some-ui/voice-capture"
 import { ONE_TAKE } from "@some-ui/voice-capture"
 import type { SimulatedPattern } from "@some-ui/voice-capture/testing"
-import { simulatedPattern } from "@some-ui/voice-capture/testing"
+import { simulatedPage, simulatedPattern } from "@some-ui/voice-capture/testing"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 beforeEach(() => {
@@ -870,6 +870,69 @@ describe("the opening's takes home has judged (C786)", () => {
       takes: [],
       judged: ["held"],
     })
+    detach()
+  })
+})
+
+describe("the opening's take played from home (VC4, #4073)", () => {
+  it("plays nothing on return when the page was hidden while its audio was read", async () => {
+    const read = readWeek(TALLOWBROOK_WEEK_FILE)
+    if (!read.ok) throw new Error("the /2 sample reads")
+    const week = { ...read.week, opening: openingOfWeek() }
+    const { pattern, store } = onConfirm()
+    let answer: (audio: Blob | null) => void = () => undefined
+    const play = vi.fn(() => ({
+      ended: new Promise<void>(() => undefined),
+      stop: vi.fn(),
+    }))
+    const shown = simulatedPage()
+    const runtime = createRustWeek({
+      week: { ...HELD, week },
+      takes: {
+        pattern,
+        takes: { getSnapshot: store.getSnapshot, subscribe: store.subscribe },
+        discard: store.discard,
+        release: store.release,
+      },
+      storage: inMemoryStorage(),
+      home: { reach: () => "near", subscribe: () => (): void => undefined },
+      heard: () => Promise.resolve({ kind: "notYet" }),
+      homeHolds: () => false,
+      onHomeHolds: () => (): void => undefined,
+      homeRecord: () => new Promise(() => undefined),
+      homeAudio: () =>
+        new Promise<Blob | null>((resolve) => {
+          answer = resolve
+        }),
+      player: { play },
+      now: Date.now,
+      newId: () => "unused",
+      engage: () => undefined,
+      perPoint: true,
+      verdicts: false,
+      opening: true,
+      onVisibility: shown.watch,
+    })
+    const detach = runtime.attach()
+    const opening = runtime.opening
+    if (opening === null) throw new Error("the week opens on its opening")
+    const watching = shown.watchers()
+    opening.play("note-w46")
+    expect(shown.watchers()).toBe(watching + 1)
+    expect(opening.getSnapshot().play.playback).toEqual({
+      kind: "loading",
+      id: "note-w46",
+    })
+    shown.hide()
+    shown.show()
+    await pass()
+    expect(opening.getSnapshot().play.playback).toEqual({ kind: "quiet" })
+    answer(new Blob(["a"], { type: "audio/webm" }))
+    await pass()
+    expect(play).not.toHaveBeenCalled()
+    expect(opening.getSnapshot().play.playback).toEqual({ kind: "quiet" })
+    // The read's own watch has let go; the week's others stay.
+    expect(shown.watchers()).toBe(watching)
     detach()
   })
 })

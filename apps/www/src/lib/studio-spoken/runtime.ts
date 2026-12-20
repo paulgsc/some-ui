@@ -33,12 +33,14 @@ import type {
   PlaySlice,
   PlayStep,
   TakePattern,
+  WatchPage,
 } from "@some-ui/voice-capture"
 import {
   audioRead,
   played,
   playEnded,
   QUIET_PLAY,
+  readWhileShown,
   stopped,
 } from "@some-ui/voice-capture"
 
@@ -67,6 +69,11 @@ export type SpokenPorts = {
   readonly audioFromHome: (id: string) => Promise<Blob | null>
   readonly heard: (id: string) => Promise<HeardAnswer>
   readonly player: Player
+  /**
+   * Whether the page is hidden, watched while a take's audio is being read
+   * (VC4); the page's own (`onPageVisibility`) unless a test gives its own.
+   */
+  readonly page?: WatchPage | undefined
   readonly now: () => number
   readonly random: () => number
 }
@@ -174,16 +181,21 @@ export function createSpokenRuntime(ports: SpokenPorts): SpokenRuntime {
           break
         }
         case "readAudio": {
-          void ports
+          const read = ports
             .audioHere(effect.id)
             // Ignored: audio this phone can't read back is asked of home instead.
             .catch(() => null)
             .then((here) => here ?? ports.audioFromHome(effect.id))
             // Ignored: no audio from home is said as a take that can't play.
             .catch(() => null)
-            .then((audio) =>
-              run(audioRead(play.getSnapshot(), effect.play, audio))
-            )
+          // Hidden before it answers, the play stops: nothing starts on return.
+          void readWhileShown(
+            read,
+            () => run(stopped(play.getSnapshot())),
+            ports.page
+          ).then((audio) =>
+            run(audioRead(play.getSnapshot(), effect.play, audio))
+          )
           break
         }
         case "startPlayback": {
