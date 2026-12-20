@@ -71,6 +71,7 @@ function phone(
     homeHolds?: (sent: WeekSent) => boolean
     perPoint?: boolean
     verdicts?: boolean
+    friction?: boolean
     held?: HeldWeek
   } = {}
 ): Phone {
@@ -107,6 +108,7 @@ function phone(
     engage: (event) => engaged.push(event),
     perPoint,
     verdicts: over.verdicts ?? false,
+    friction: over.friction ?? false,
     onVisibility: (listener) => {
       listener(false)
       return (): void => undefined
@@ -934,5 +936,86 @@ describe("the opening's take played from home (VC4, #4073)", () => {
     // The read's own watch has let go; the week's others stay.
     expect(shown.watchers()).toBe(watching)
     detach()
+  })
+})
+
+/**
+ * Any part counts (RR33, #4055): "Stop here, keep it" sends what stands
+ * with nothing marked and nothing more asked; what's in the way at a step
+ * is a take of its own purpose (`./take-of`), let go home as soon as it
+ * ends, never superseding an earlier one, never an answer, and said where
+ * it was asked, not moved to the ticket's voice.
+ */
+describe("any part counts (RR33)", () => {
+  /** Says what's in the way at `step` of `ticket`: a tap, talk, a tap. */
+  async function sayInTheWay(
+    on: Phone,
+    ticket: string,
+    step: "read" | "academy" | "voice"
+  ): Promise<void> {
+    on.week.friction?.tap(ticket, step)
+    await pass(2_000)
+    on.week.friction?.tap(ticket, step)
+    await pass()
+  }
+
+  it("keeps one point said, sent as it stands, with no step marked and nothing late", async () => {
+    const storage = inMemoryStorage()
+    const on = phone(storage, onConfirm(), { perPoint: true })
+    const flow = on.week.flow
+    const [first] = QUILLMOSS_WEEK.tickets
+    if (first === undefined || flow === null) throw new Error("a flow")
+    flow.dispatch({ type: "openTicket", ticket: first.id })
+    await say(on, `${first.id}:1`)
+    flow.dispatch({ type: "stopHere" })
+    const [sent] = weeksSent(storage).list() ?? []
+    expect(sent?.answers).toEqual([
+      expect.objectContaining({ ticket: first.id, point: 1 }),
+    ])
+    expect(on.week.bundle.getSnapshot().screen).toBe("sent")
+    expect(flow.getSnapshot().notice).toBe("keptHere")
+    expect(weekMarks(storage).list() ?? []).toEqual([])
+    // Back to the week from what was sent lets the notice go.
+    on.week.bundle.dispatch({ type: "back" })
+    expect(flow.getSnapshot().notice).toBeNull()
+  })
+
+  it("lets a take of what's in the way go home as it ends, kept apart from the answers", async () => {
+    const storage = inMemoryStorage()
+    const on = phone(storage, onConfirm(), { perPoint: true, friction: true })
+    const flow = on.week.flow
+    const [first] = QUILLMOSS_WEEK.tickets
+    if (first === undefined || flow === null || on.week.friction === null) {
+      throw new Error("a flow, and friction")
+    }
+    flow.dispatch({ type: "openTicket", ticket: first.id })
+    const at = flow.getSnapshot().at
+    await sayInTheWay(on, first.id, "read")
+    // Said at the read step, it stays there.
+    expect(flow.getSnapshot().at).toBe(at)
+    await sayInTheWay(on, first.id, "read")
+    const line = `2026-w46:${first.id}:read:friction`
+    const friction = on.simulated.store
+      .getSnapshot()
+      .filter((take) => take.answers === line)
+    // Each is its own note, the earlier never superseded, and none waits.
+    expect(friction).toHaveLength(2)
+    expect(friction.every((take) => take.standing === "current")).toBe(true)
+    expect(friction.some((take) => take.waits === true)).toBe(false)
+    expect(on.release).toHaveBeenCalledTimes(2)
+    expect(on.week.friction.getSnapshot().notice).toBe("kept")
+
+    // A send names only answers: with nothing said, there is none to send.
+    await say(on, `${first.id}:2`)
+    flow.dispatch({ type: "stopHere" })
+    const [sent] = weeksSent(storage).list() ?? []
+    const said = new Set(friction.map(({ id }) => id))
+    expect(sent?.answers).toHaveLength(1)
+    expect(sent?.answers.every(({ take }) => !said.has(take))).toBe(true)
+  })
+
+  it("offers nothing of what's in the way where home doesn't keep it", () => {
+    const on = phone(inMemoryStorage(), onConfirm(), { perPoint: true })
+    expect(on.week.friction).toBeNull()
   })
 })

@@ -27,6 +27,7 @@ import type { JSX, ReactNode } from "react"
 import { useSyncExternalStore } from "react"
 import { pointRecording, PointTakes } from "@rust-rounds/components/point-takes"
 import { OpeningPage } from "@rust-rounds/components/rust-week/opening"
+import { RealCode } from "@rust-rounds/components/rust-week/real-code"
 import { RunView } from "@rust-rounds/components/rustc-run"
 import { Tracker } from "@rust-rounds/components/work-tracker"
 import { currentPick } from "@rust-rounds/lib/decisions"
@@ -38,9 +39,13 @@ import type {
   FlowRuntime,
   FlowState,
 } from "@rust-rounds/lib/week-play/flow-runtime"
+import type { FrictionRuntime } from "@rust-rounds/lib/week-play/friction"
+import { frictionLine } from "@rust-rounds/lib/week-play/friction"
 import { openingOf, pointItem } from "@rust-rounds/lib/week-play/points"
 import type { OpeningRuntime } from "@rust-rounds/lib/week-play/runtime"
 import type { WeekKind, WeekState } from "@rust-rounds/lib/week-play/spec"
+import type { FrictionStep } from "@rust-rounds/lib/week-play/take-of"
+import { isFrictionLine } from "@rust-rounds/lib/week-play/take-of"
 import { WEEK_WORDS } from "@rust-rounds/lib/week-play/words"
 import type { HeldWeek } from "@rust-rounds/lib/weeks"
 import { cn } from "@some-ui/core-utils"
@@ -51,6 +56,7 @@ import {
   CodeCard,
   DecisionPick,
   PageControls,
+  TakeItem,
   usePager,
 } from "@some-ui/shared"
 import type {
@@ -59,6 +65,7 @@ import type {
   BundleTakes,
   TakePatternSnapshot,
 } from "@some-ui/voice-capture"
+import { takeItemView } from "@some-ui/voice-capture"
 import { ChevronLeft } from "lucide-react"
 
 const WORDS = WEEK_WORDS
@@ -74,6 +81,8 @@ export type FlowPagesProps = {
   readonly flow: FlowRuntime
   /** The week's opening, where it is read and recorded first (#3269). */
   readonly opening: OpeningRuntime | null
+  /** What's in the way at a step, said (RR33), where this build keeps it. */
+  readonly friction: FrictionRuntime | null
 }
 
 /** "1 · 2", the forks an exercise builds toward. */
@@ -225,6 +234,7 @@ const ReadPage = ({
     <>
       <p>{ticket.spec}</p>
       <Constraints week={held.week} ticket={ticket} />
+      <RealCode ticket={ticket} />
       <CodeCard
         code={ticket.program}
         label={ticket.id}
@@ -528,6 +538,68 @@ const VoicePage = (
   )
 }
 
+/**
+ * The foot of a ticket's step (RR33, #4055): what's in the way at this
+ * step, said, where this build keeps it, and "Stop here, keep it", which
+ * sends what stands now where there is something to send. While a take of
+ * what's in the way records, only its own row stays.
+ */
+const TicketFoot = ({
+  machine,
+  state,
+  takes,
+  snapshot,
+  flow,
+  friction,
+  ticket,
+  step,
+}: FlowPagesProps & {
+  ticket: Ticket
+  step: FrictionStep
+}): JSX.Element | null => {
+  const line = frictionLine(state.draft.id, ticket.id, step)
+  const saying = snapshot.answers === line
+  if (state.busy && !saying) return null
+  const view = takeItemView(snapshot, state.takes, line, takes.pattern.options)
+  // Something to send: a take said, or a pick changed, since the last Send.
+  const keepable = !state.busy && machine.missing(state) === null
+  return (
+    <footer className="flex flex-col gap-3 border-t pt-3">
+      {friction !== null && (
+        <section
+          aria-label={FLOW.inTheWay.heading}
+          className="flex flex-col gap-2"
+        >
+          <h3 className="text-sm font-semibold">{FLOW.inTheWay.heading}</h3>
+          {!saying && (
+            <p className="text-muted-foreground text-sm">
+              {FLOW.inTheWay.line}
+            </p>
+          )}
+          <TakeItem
+            fullPage="phoneStorage"
+            label={[ticket.id, FLOW.steps[step], FLOW.inTheWay.heading].join(
+              FLOW.dot
+            )}
+            view={view}
+            onTap={() => friction.tap(ticket.id, step)}
+            onPlay={(take) => takes.pattern.play(take)}
+            onRedo={() => friction.tap(ticket.id, step)}
+          />
+        </section>
+      )}
+      {keepable && (
+        <Button
+          variant="outline"
+          onClick={() => flow.dispatch({ type: "stopHere" })}
+        >
+          {FLOW.stopHere}
+        </Button>
+      )}
+    </footer>
+  )
+}
+
 /** The step row: where the ticket's steps stand, each a way to it. */
 const StepRow = ({
   steps,
@@ -592,7 +664,13 @@ export const FlowPages = (props: FlowPagesProps): JSX.Element | null => {
   const { state, held, flow } = props
   const view = useSyncExternalStore(flow.subscribe, flow.getSnapshot)
   const { steps, at } = view
-  const recording = pointRecording(state)
+  // Any take under way, a point's or what's in the way, has the page to
+  // itself: the header and the pager recede.
+  const recording = state.busy
+  // A take of what's in the way under way: the step's own content and its
+  // ways onward recede too, so nothing moves the line from under its Stop,
+  // which stays in the step's foot.
+  const inTheWay = recording && isFrictionLine(props.snapshot.answers)
   const go = (index: number): void => flow.dispatch({ type: "go", index })
   const { attach } = usePager({
     canPrev: at > 0,
@@ -685,6 +763,7 @@ export const FlowPages = (props: FlowPagesProps): JSX.Element | null => {
         data-swipe="flow"
         data-flow-step={step.step}
         aria-label={`${ticket.id} · ${FLOW.steps[step.step]}`}
+        hidden={inTheWay}
         className="flex min-w-0 flex-col gap-3"
       >
         {step.step === "read" && (
@@ -710,6 +789,9 @@ export const FlowPages = (props: FlowPagesProps): JSX.Element | null => {
           />
         )}
       </section>
+      {view.exercise === null && (
+        <TicketFoot {...props} ticket={ticket} step={step.step} />
+      )}
       {controls}
     </div>
   )

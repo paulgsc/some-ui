@@ -23,22 +23,27 @@ function everyWord(value: unknown): Array<string> {
   if (typeof value === "string") return [value]
   if (typeof value === "function") {
     const args =
-      value.length === 3
-        ? [
-            [QUILLMOSS_WEEK, 1, 3],
-            ["QM-1", 2, 3],
-            // An opening's take on home: when, which week, how long (#3269).
-            ["12 Nov, 9:40 PM", "2026-w46", 24_000],
-          ]
-        : value.length === 2
+      value.length === 4
+        ? // Where a ticket's real code is (RR32). Its line numbers are the
+          // file's own, content rather than a code, so the sample keeps
+          // them clear of the status-code pattern.
+          [["server", "src/clock.rs", [88, 96], "1afd7030d2be8bc4"]]
+        : value.length === 3
           ? [
-              ["indexing", 3],
-              ["indexing", 1],
-              ["QM-1", "Parse the batch"],
-              // A send home names, and this phone's own (RR30).
-              ["2026-11-14T19:59:07.012Z", "2026-11-15T10:00:00.000Z"],
+              [QUILLMOSS_WEEK, 1, 3],
+              ["QM-1", 2, 3],
+              // An opening's take on home: when, which week, how long (#3269).
+              ["12 Nov, 9:40 PM", "2026-w46", 24_000],
             ]
-          : [[1], [12], ["1.97.0"], [QUILLMOSS_WEEK], [true], [false]]
+          : value.length === 2
+            ? [
+                ["indexing", 3],
+                ["indexing", 1],
+                ["QM-1", "Parse the batch"],
+                // A send home names, and this phone's own (RR30).
+                ["2026-11-14T19:59:07.012Z", "2026-11-15T10:00:00.000Z"],
+              ]
+            : [[1], [12], ["1.97.0"], [QUILLMOSS_WEEK], [true], [false]]
     // A sample meant for another word may throw; a word no sample can say
     // fails, so none goes unchecked.
     const said = args.flatMap((sample) => {
@@ -113,6 +118,19 @@ describe("the words on screen", () => {
 
   it("name every Bloom step only inside a refine prompt's aim", () => {
     expect(Object.keys(WORDS.aim).sort()).toEqual([...BLOOM_STEPS].sort())
+  })
+
+  // Where a ticket's real code is (RR32).
+  describe("where a ticket's real code is", () => {
+    const { where } = WEEK_WORDS.flow.code
+    it("names the repo, the file, its lines and the commit's first seven digits", () => {
+      expect(
+        where("server", "src/clock.rs", [88, 104], "1afd7030d2be8bc47f742b75")
+      ).toBe("server · src/clock.rs · lines 88–104 · at 1afd703")
+      expect(where("some-ui", "a.ts", [5, 5], "26dc0c969f32")).toBe(
+        "some-ui · a.ts · line 5 · at 26dc0c9"
+      )
+    })
   })
 })
 

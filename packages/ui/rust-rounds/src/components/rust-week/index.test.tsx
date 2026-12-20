@@ -8,6 +8,7 @@
  */
 import { RustWeek, TicketScreen } from "@rust-rounds/components/rust-week"
 import type { RustcRun } from "@rust-rounds/lib/formats"
+import type { CodeExcerpt } from "@rust-rounds/lib/formats/week"
 import { openingOfWeek } from "@rust-rounds/lib/opening"
 import { E0507, E0507_PROGRAM } from "@rust-rounds/lib/rustc-view/fixture"
 import { QUILLMOSS_WEEK } from "@rust-rounds/lib/sample-week"
@@ -621,6 +622,58 @@ describe("a ticket's flow (RR25, RR29)", () => {
     ).toBeInTheDocument()
   })
 
+  it("shows a ticket's real code at its own lines, under where it is (RR32)", async () => {
+    vi.setSystemTime(new Date("2026-11-19T18:00:00Z"))
+    const excerpt: CodeExcerpt = {
+      repo: "server",
+      commit: "1afd7030d2be8bc47f742b75a12198a0da6387c1",
+      path: "apps/servers/file_host/src/handlers/clock.rs",
+      lines: [96, 97],
+      text: "pub(crate) async fn get_records() {\n\tlet records = all();",
+    }
+    const week = {
+      ...read.week,
+      tickets: [{ ...first, code: [excerpt] }, ...read.week.tickets.slice(1)],
+    }
+    const phone = {
+      ...ports(inMemoryStorage()),
+      week: { ...FLOWED, week },
+      perPoint: true,
+    }
+    const { unmount } = render(<RustWeek ports={phone} />)
+    await settle()
+    press(new RegExp(`^${WORDS.ticketLabel(first.id, first.title)}`))
+    const readPage = screen.getByRole("region", {
+      name: `${first.id} · ${FLOW.steps.read}`,
+    })
+    const where = FLOW.code.where(
+      excerpt.repo,
+      excerpt.path,
+      excerpt.lines,
+      excerpt.commit
+    )
+    expect(within(readPage).getByText(FLOW.code.head)).toBeInTheDocument()
+    const card = within(readPage).getByRole("figure", { name: where })
+    expect(card).toHaveTextContent("get_records")
+    // Numbered from the file's own line, as GitHub and an editor count them.
+    expect(
+      [...card.querySelectorAll("[data-code-gutter]")].map((line) =>
+        line.getAttribute("data-code-gutter")
+      )
+    ).toEqual(["96", "97"])
+    unmount()
+  })
+
+  it("shows no code section on a ticket that reads none", async () => {
+    vi.setSystemTime(new Date("2026-11-19T18:00:00Z"))
+    const phone = { ...ports(inMemoryStorage()), week: FLOWED, perPoint: true }
+    const { unmount } = render(<RustWeek ports={phone} />)
+    await settle()
+    press(new RegExp(`^${WORDS.ticketLabel(first.id, first.title)}`))
+    expect(screen.queryByText(FLOW.code.head)).toBeNull()
+    unmount()
+  })
+
   it("says a mark it couldn't keep over the look over it opens", async () => {
     vi.setSystemTime(new Date("2026-11-19T18:00:00Z"))
     const kept = inMemoryStorage()
@@ -671,6 +724,102 @@ describe("a ticket's flow (RR25, RR29)", () => {
       ["read", "done"],
       ["academy", "skipped"],
     ])
+  })
+})
+
+/**
+ * Any part counts (RR33, #4055): one point said is kept by "Stop here, keep
+ * it", which says nothing is late over what was sent; what's in the way is
+ * said at the step it is about, goes home and is said so over the screen.
+ */
+describe("any part counts (RR33)", () => {
+  const read = readWeek(TALLOWBROOK_WEEK_FILE)
+  if (!read.ok) throw new Error("the /2 sample reads")
+  const FLOWED: HeldWeek = { ...HELD, week: read.week, runs: {} }
+  const FLOW = WORDS.flow
+  const [, second] = read.week.tickets
+  if (second === undefined) throw new Error("tickets")
+
+  it("keeps one point said with Stop here, and says nothing is late", async () => {
+    vi.setSystemTime(new Date("2026-11-19T18:00:00Z"))
+    const storage = inMemoryStorage()
+    render(
+      <RustWeek ports={{ ...ports(storage), week: FLOWED, perPoint: true }} />
+    )
+    await settle()
+    press(new RegExp(`^${WORDS.ticketLabel(second.id, second.title)}`))
+    // Nothing said yet: nothing to keep, so nothing offers to.
+    expect(
+      screen.queryByRole("button", { name: FLOW.stopHere })
+    ).not.toBeInTheDocument()
+    press(FLOW.read.skip)
+    const voice = screen.getByRole("region", {
+      name: `${second.id} · ${FLOW.steps.voice}`,
+    })
+    fireEvent.click(takeButton(voice))
+    await settle(2_000)
+    fireEvent.click(takeButton(voice))
+    await settle()
+    press(FLOW.stopHere)
+    await settle()
+    expect(screen.getByText(FLOW.keptHere(read.week))).toBeInTheDocument()
+    const [sent] = weeksSent(storage).list() ?? []
+    expect(sent?.answers).toEqual([
+      expect.objectContaining({ ticket: second.id, point: 1 }),
+    ])
+  })
+
+  it("says what's in the way at the step it is about, where home keeps it", async () => {
+    vi.setSystemTime(new Date("2026-11-19T18:00:00Z"))
+    const simulated = simulatedPattern({
+      options: { ...ONE_TAKE, send: "on-confirm" },
+    })
+    render(
+      <RustWeek
+        ports={{
+          ...ports(inMemoryStorage(), simulated),
+          week: FLOWED,
+          perPoint: true,
+          friction: true,
+        }}
+      />
+    )
+    await settle()
+    press(new RegExp(`^${WORDS.ticketLabel(second.id, second.title)}`))
+    const inTheWay = screen.getByRole("region", {
+      name: FLOW.inTheWay.heading,
+    })
+    fireEvent.click(takeButton(inTheWay))
+    await settle(2_000)
+    // While it records, nothing on the step moves the line from under it.
+    expect(
+      screen.queryByRole("button", { name: FLOW.read.skip })
+    ).not.toBeInTheDocument()
+    fireEvent.click(takeButton(inTheWay))
+    await settle()
+    expect(screen.getByText(FLOW.inTheWay.kept)).toBeInTheDocument()
+    expect(
+      screen.getByRole("button", { name: FLOW.read.skip })
+    ).toBeInTheDocument()
+    // Still at the read, and the take gone home under its own purpose.
+    expect(
+      screen.getByRole("region", { name: `${second.id} · ${FLOW.steps.read}` })
+    ).toBeInTheDocument()
+    expect(
+      simulated.store
+        .getSnapshot()
+        .map(({ answers, waits }) => [answers, waits])
+    ).toEqual([[`${read.week.id}:${second.id}:read:friction`, undefined]])
+  })
+
+  it("offers nothing of what's in the way where home doesn't keep it", async () => {
+    vi.setSystemTime(new Date("2026-11-19T18:00:00Z"))
+    render(<RustWeek ports={{ ...ports(), week: FLOWED, perPoint: true }} />)
+    await settle()
+    press(new RegExp(`^${WORDS.ticketLabel(second.id, second.title)}`))
+    expect(
+      screen.queryByRole("region", { name: FLOW.inTheWay.heading })
+    ).not.toBeInTheDocument()
   })
 })
 

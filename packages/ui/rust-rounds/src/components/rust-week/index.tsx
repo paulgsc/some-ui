@@ -26,6 +26,7 @@ import {
 } from "@rust-rounds/components/work-tracker"
 import type { Ticket, Week } from "@rust-rounds/lib/formats/week"
 import type { FlowRuntime } from "@rust-rounds/lib/week-play/flow-runtime"
+import type { FrictionRuntime } from "@rust-rounds/lib/week-play/friction"
 import type { PasteRuntime } from "@rust-rounds/lib/week-play/paste"
 import { PASTE_MAX, pasteLine } from "@rust-rounds/lib/week-play/paste"
 import {
@@ -48,7 +49,8 @@ import type {
   WeekSent,
   WeekState,
 } from "@rust-rounds/lib/week-play/spec"
-import { isClosed, ticketLine } from "@rust-rounds/lib/week-play/spec"
+import { isClosed } from "@rust-rounds/lib/week-play/spec"
+import { ticketLine } from "@rust-rounds/lib/week-play/take-of"
 import type { TicketStanding } from "@rust-rounds/lib/week-play/words"
 import { WEEK_WORDS } from "@rust-rounds/lib/week-play/words"
 import type { HeldWeek } from "@rust-rounds/lib/weeks"
@@ -763,6 +765,7 @@ const Screen = (
     atHome: WeekAtHome
     flow: FlowRuntime | null
     opening: OpeningRuntime | null
+    friction: FrictionRuntime | null
   }
 ): JSX.Element => {
   const { state, dispatch, held } = props
@@ -799,7 +802,12 @@ const Screen = (
     case "cards": {
       if (props.flow !== null) {
         return (
-          <FlowPages {...props} flow={props.flow} opening={props.opening} />
+          <FlowPages
+            {...props}
+            flow={props.flow}
+            opening={props.opening}
+            friction={props.friction}
+          />
         )
       }
       return (
@@ -865,6 +873,10 @@ const WeekScreens = ({ ports, back, onRounds }: RustWeekProps): JSX.Element => {
     week.flow?.subscribe ?? noFlow,
     () => week.flow?.getSnapshot().notice ?? null
   )
+  const frictionNotice = useSyncExternalStore(
+    week.friction?.subscribe ?? noFlow,
+    () => week.friction?.getSnapshot().notice ?? null
+  )
   const snapshot = useTakePattern(desk.pattern)
   const { dispatch } = week.bundle
   const closed = isClosed(held.week, state.at)
@@ -907,10 +919,11 @@ const WeekScreens = ({ ports, back, onRounds }: RustWeekProps): JSX.Element => {
           paste={week.paste}
           flow={week.flow}
           opening={week.opening}
+          friction={week.friction}
           {...(onRounds === undefined ? {} : { onRounds })}
         />
       )}
-      {flowNotice !== null && (
+      {flowNotice === "notKept" && (
         // Said over whatever screen is up, the look over included, which
         // the flow's step that couldn't keep its mark gave way to (HS1).
         <Notice
@@ -918,6 +931,24 @@ const WeekScreens = ({ ports, back, onRounds }: RustWeekProps): JSX.Element => {
           onDismiss={() => week.flow?.dispatch({ type: "noticeDismissed" })}
         >
           {WORDS.flow.notKept}
+        </Notice>
+      )}
+      {flowNotice === "keptHere" && (
+        // "Stop here, keep it" (RR33): the runtime says it only of a send it
+        // kept, and lets it go once the owner moves on from what was sent.
+        <Notice
+          onDismiss={() => week.flow?.dispatch({ type: "noticeDismissed" })}
+        >
+          {WORDS.flow.keptHere(held.week)}
+        </Notice>
+      )}
+      {frictionNotice !== null && (
+        <Notice
+          key={frictionNotice}
+          tone={frictionNotice === "notKept" ? "danger" : undefined}
+          onDismiss={() => week.friction?.dismiss()}
+        >
+          {WORDS.flow.inTheWay[frictionNotice]}
         </Notice>
       )}
       {pasting.notice !== null && (

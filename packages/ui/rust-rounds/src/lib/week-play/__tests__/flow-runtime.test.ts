@@ -32,6 +32,7 @@ const flowOn = (
     said: () => said,
     onTicket: vi.fn(),
     onReview: vi.fn(),
+    onStopHere: vi.fn(() => true),
   }
   return { flow: createFlow(ports), ports }
 }

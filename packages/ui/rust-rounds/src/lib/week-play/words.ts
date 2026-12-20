@@ -63,7 +63,9 @@ const BUNDLE: BundleWords = {
     playAll: "Play all, in order",
     stopAll: "Stop",
     deleteAll: "Delete all",
-    notSaid: "Not said. Sent as it is, it counts as not answered.",
+    // Any part counts (RR33, #4055): what was said goes on its own, and
+    // nothing here weighs what wasn't.
+    notSaid: "Not said yet. What you did say goes on its own.",
     typed: "",
     sayIt: "Say it",
     delete: "Delete",
@@ -281,6 +283,21 @@ export const WEEK_WORDS = {
       opening: "Your opening",
     } satisfies Record<FlowStepKind, string>,
     stepsOf: (ticket: string): string => `Steps of ${ticket}`,
+    /**
+     * Any part counts (RR33, #4055): a ticket's way to keep what was done
+     * and send it as it stands, and what is said over the screen once kept.
+     */
+    stopHere: "Stop here, keep it",
+    keptHere: (week: Pick<Week, "due">): string =>
+      `Kept what you did, and sent home as it stands. Nothing here is late: until ${weekday(week.due)} ${clock(week.due)} you can come back to any ticket and send again.`,
+    /** What's in the way at a step, said (RR33): kept apart from the answers. */
+    inTheWay: {
+      heading: "Anything in the way?",
+      line: "If something here is confusing or annoying, say it. It's kept apart from your answers, and the routine reads it when it writes what comes next.",
+      kept: "Kept, and on its way home, apart from your answers.",
+      notKept:
+        "This phone couldn't let it go home just now. It's still here, and goes the next time you open the week.",
+    },
     standing: {
       /** Beside the step's name: "Read ✓". */
       done: "✓",
@@ -306,6 +323,19 @@ export const WEEK_WORDS = {
       toDecisions: "On to your decisions",
       toVoice: "On to voice",
       skip: "Skip to your decisions",
+    },
+    /** A ticket's real code (RR32): read, never run. */
+    code: {
+      head: "The code it's about",
+      line: "Your own code, as it was at that commit. Read it; nothing runs it.",
+      /** Where it is: "server · apps/…/clock.rs · lines 88–104 · at 1afd703". */
+      where: (
+        repo: string,
+        path: string,
+        [first, last]: readonly [number, number],
+        commit: string
+      ): string =>
+        `${repo} · ${path} · ${first === last ? `line ${first}` : `lines ${first}–${last}`} · at ${commit.slice(0, 7)}`,
     },
     academy: {
       line: "Before you decide, test the models the options rest on, at your desk. Stumbling here is the point.",

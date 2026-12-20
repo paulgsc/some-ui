@@ -14,10 +14,13 @@
  *   figures of its own ticket;
  * - a model's id is named two ways in the week;
  * - an exercise builds toward a fork the ticket doesn't have, or tests an
- *   option that isn't there or a fork it doesn't name.
+ *   option that isn't there or a fork it doesn't name;
+ * - a ticket's real code (RR32) carries a different number of lines than its
+ *   reference names, or names the same lines twice. Whether those lines are
+ *   the file's at that commit needs a clone, so `finish` reads them there.
  */
 import { programLines } from "@rust-rounds/lib/formats"
-import type { Week, WeekV2 } from "@rust-rounds/lib/formats/week"
+import type { CodeExcerpt, Week, WeekV2 } from "@rust-rounds/lib/formats/week"
 import {
   upgradeWeek,
   WEEK_SCHEMA,
@@ -28,8 +31,10 @@ import { pathOf } from "@rust-rounds/lib/intake"
 import { describeProgramFinding, measureProgram } from "@rust-rounds/lib/lint"
 import {
   addDays,
+  codeRefName,
   isoWeekOf,
   isRecord,
+  lineCountOf,
   PACIFIC_TIME_ZONE,
   pacificDay,
   pacificMinutes,
@@ -272,6 +277,35 @@ function checkForks(week: WeekV2, problems: Array<WeekProblem>): void {
     ticket.academy.forEach((exercise, e) =>
       checkExercise(ticket, exercise, `${at}.academy[${e}]`, problems)
     )
+    checkCode(ticket.code ?? [], `${at}.code`, problems)
+  })
+}
+
+/**
+ * A ticket's real code (RR32): each excerpt holds as many lines as its
+ * reference names, and no two name the same lines of one file at one commit.
+ */
+function checkCode(
+  code: ReadonlyArray<CodeExcerpt>,
+  at: string,
+  problems: Array<WeekProblem>
+): void {
+  const named = new Set<string>()
+  code.forEach((excerpt, c) => {
+    const lines = excerpt.text.split("\n").length
+    const owed = lineCountOf(excerpt)
+    if (lines !== owed)
+      problems.push({
+        at: `${at}[${c}].text`,
+        why: `${codeRefName(excerpt)} names ${owed} lines and its text holds ${lines}`,
+      })
+    const key = `${excerpt.commit} ${codeRefName(excerpt)}`
+    if (named.has(key))
+      problems.push({
+        at: `${at}[${c}]`,
+        why: `${codeRefName(excerpt)} is named twice in the ticket`,
+      })
+    named.add(key)
   })
 }
 

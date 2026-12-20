@@ -35,6 +35,8 @@ import {
   homeRef,
   keptRounds,
   keptWeeks,
+  takeOf,
+  waitsOnServed,
   WEEK_TAKES_KEY,
   workSpans,
 } from "@some-ui/rust-rounds"
@@ -153,11 +155,15 @@ export function phoneWeeks(): WeeksStore {
 const POINT_TAKES_EPOCH = 20
 
 /**
- * Whether a week's take names one speak-to point, `<week>:<ticket>:<n>`
- * (RR24), not a whole ticket, `<week>:<ticket>`.
+ * Whether a week's take may go only to a home that serves this build
+ * (`waitsOnServed`, C2551): one point's (RR24), an opening answer's
+ * (#3269) or one of what's in the way (RR33), whose `ref` an older home
+ * refuses. A whole ticket's take and a paste's note go to any home.
  */
-export const isPointLine = (line: string): boolean =>
-  /^[^:]+:[^:]+:[1-9]\d?$/.test(line)
+export function waitsOnHome(line: string): boolean {
+  const of = takeOf(line)
+  return of !== null && waitsOnServed(of)
+}
 
 /** Whether this build records a take per point: its snapshot's epoch is new enough. */
 // Widened from the snapshot's literal, which moves with each sync.
@@ -191,6 +197,19 @@ const OPENING_EPOCH = 25
 const RECORDS_OPENING = SNAPSHOT_EPOCH >= OPENING_EPOCH
 
 /**
+ * The contract epoch from which home keeps a take of what's in the way at
+ * a step (RR33, #4055, C2551): notes named `<week>:<ticket>:<step>:friction`,
+ * listed in the week's record for the routine. A home before it refuses
+ * the note's `ref`, so a build offers one only once its route snapshot says
+ * home serves this epoch, and the take waits on the phone until home says
+ * it serves this build (`lib/home-link/voice-candidates`).
+ */
+const FRICTION_EPOCH = 41
+
+/** Whether this build offers a take of what's in the way: its snapshot's epoch is new enough. */
+const RECORDS_FRICTION = SNAPSHOT_EPOCH >= FRICTION_EPOCH
+
+/**
  * The week's ports (RR13), with the week open now among those this phone
  * holds, or null while it holds none; `home` and `heard` are handed in by
  * the route, which may reach home.
@@ -222,6 +241,7 @@ export function phoneRustWeekPorts(
         perPoint: RECORDS_PER_POINT,
         verdicts: SENDS_VERDICTS,
         opening: RECORDS_OPENING,
+        friction: RECORDS_FRICTION,
         player: audioPlayer,
         // The interview week's pace (C734): the owner sets it once.
         pace: bandPace(browserLocalStorage),

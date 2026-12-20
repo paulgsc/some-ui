@@ -51,6 +51,7 @@ import {
   pointItem,
   weekItems,
 } from "@rust-rounds/lib/week-play/points"
+import { ticketLine } from "@rust-rounds/lib/week-play/take-of"
 import type {
   BundleDraft,
   BundleMachine,
@@ -171,13 +172,6 @@ export type WeekKind = {
 }
 
 export type WeekState = BundleState<WeekKind>
-
-/**
- * What a take of `week`'s item answers, a ticket or one of its points
- * (`./points`): its voice note's `ref` too.
- */
-export const ticketLine = (week: string, item: string): string =>
-  `${week}:${item}`
 
 /** The order answers go in: by ticket, the whole ticket's first, then by point. */
 const answerOrder = (week: Week, answer: WeekAnswer): number =>
