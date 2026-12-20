@@ -48,13 +48,23 @@
  * when the routine writes the week.
  */
 
-import type { Essay, EssayTicket } from "./essay"
-import { SOLO_LEVELS } from "./essay"
+import { assertNever } from "@some-ui/core-utils"
+
+import type { Essay, EssayTicket, Worked, WorkModel } from "./essay"
+import { ESSAY_DONE_VERSION, SOLO_LEVELS } from "./essay"
 import { CARD, inline, lines, list, SNUG, TAG, tight } from "./essay-card"
-import { citeOf, markOf, pointAnsweredBy } from "./essay-reads"
+import { citeOf, markOf, pointAnsweredBy, spokenPoints } from "./essay-reads"
 import { essayScenes } from "./essay-scenes"
 import { lineOf, px, stack, widthOf } from "./frame-text"
 import type { Part } from "./frame-text"
+
+/** A model as the owner named it on return (RR35), in the phone's own words. */
+const MODEL_NAMES = {
+  claude: "Claude",
+  chatgpt: "ChatGPT",
+  gemini: "Gemini",
+  other: "another model",
+} as const satisfies Record<WorkModel, string>
 
 /** The words the stage sets beside the essay's own that this model measures. */
 export const ESSAY_STAGE_WORDS = {
@@ -64,6 +74,35 @@ export const ESSAY_STAGE_WORDS = {
   /** Beside a point's mark (RR24, `citeOf`): which take it was judged from. */
   ownTake: "Its own take",
   wholeTake: "One take for the whole ticket",
+  /** The SOLO scale's label, set in capitals. */
+  solo: "SOLO",
+  /**
+   * How a ticket was worked (RR35, C2553), on the SOLO label's line beside
+   * the level: code's words, never a routine's, and never a mark against
+   * understanding.
+   */
+  worked: (worked: Worked): string => {
+    switch (worked.kind) {
+      case "with": {
+        const names = worked.models.map((model) => MODEL_NAMES[model])
+        const last = names.at(-1) ?? ""
+        const listed =
+          names.length > 1
+            ? `${names.slice(0, -1).join(", ")} and ${last}`
+            : last
+        return `Worked it through with ${listed}`
+      }
+      case "alone": {
+        return "Copied it for a chat, and worked it alone"
+      }
+      case "unsaid": {
+        return "Copied it for a chat; didn't say how it went"
+      }
+      default: {
+        return assertNever(worked)
+      }
+    }
+  },
   /** A SOLO level as the stage writes it: "3. Multistructural". */
   level: (n: number, name: string): string => `${n}. ${name}`,
 } as const
@@ -149,6 +188,9 @@ function bestOf(
   ])
 }
 
+/** The size the SOLO scale's label line is set at (the stage's `Solo`). */
+const SOLO_LABEL_EM = 0.7
+
 /** The SOLO scale as `Solo` draws it: a label, the five levels, the source. */
 const SOLO: Part = {
   h:
@@ -162,15 +204,27 @@ const SOLO: Part = {
   em: 1,
 }
 
-function beside(ticket: EssayTicket): number {
+function beside(ticket: EssayTicket, version: number): number {
   const answer = ticket.answer
+  // From version 8 the stage lists only the points spoken to (C2553).
+  const drawn =
+    version >= ESSAY_DONE_VERSION
+      ? new Set(spokenPoints(ticket))
+      : new Set(ticket.points.keys())
   return besideOf(
-    ticket.points.map((point, i) => ({
-      to: point.to,
-      cite: pointCite(ticket, i),
-      note: markOf(ticket, i)?.note,
-    })),
-    answer.kind === "take" ? answer.solo.why : null
+    ticket.points.flatMap((point, i) =>
+      drawn.has(i)
+        ? [
+            {
+              to: point.to,
+              cite: pointCite(ticket, i),
+              note: markOf(ticket, i)?.note,
+            },
+          ]
+        : []
+    ),
+    answer.kind === "take" ? answer.solo.why : null,
+    ticket.worked === undefined ? null : ESSAY_STAGE_WORDS.worked(ticket.worked)
   )
 }
 
@@ -181,7 +235,8 @@ function besideOf(
     readonly cite: string | null
     readonly note: string | undefined
   }>,
-  soloWhy: string | null
+  soloWhy: string | null,
+  worked: string | null
 ): number {
   const em = 0.8
   const pointWidth = CARD.width * ESSAY_POINT_COLUMN - px(em)
@@ -205,7 +260,23 @@ function besideOf(
   )
   const why =
     soloWhy === null ? lineOf(em) : lines(inline(soloWhy, em), CARD.width, em)
-  return stack([TAG, { h, em }, SOLO, { h: why, em }])
+  // How it was worked (RR35) shares SOLO's label line, set in its case to
+  // the label's right. Should the two ever run past the card, the worked
+  // words wrap in their own column: a line more, counted here.
+  const workedH =
+    worked === null ||
+    widthOf(ESSAY_STAGE_WORDS.solo, "caps", SOLO_LABEL_EM) +
+      px(SOLO_LABEL_EM) +
+      widthOf(worked, "prose", SOLO_LABEL_EM) <=
+      CARD.width
+      ? 0
+      : lineOf(SOLO_LABEL_EM)
+  return stack([
+    TAG,
+    { h, em },
+    { ...SOLO, h: SOLO.h + workedH },
+    { h: why, em },
+  ])
 }
 
 function dive(ticket: EssayTicket, k: number): number {
@@ -410,7 +481,7 @@ export function essayFit(essay: Essay): {
       scene.section === "best"
         ? best(ticket)
         : scene.section === "beside"
-          ? beside(ticket)
+          ? beside(ticket, essay.template.version)
           : dive(ticket, k)
     scenes.push({ id: scene.id, h })
     const name = scene.section === "dive" ? `deep dive ${k + 1}` : scene.section
@@ -455,6 +526,7 @@ export function pointsFit(
       "beside",
       besideOf(
         points.map((to) => ({ to, cite: null, note: undefined })),
+        null,
         null
       ),
     ],

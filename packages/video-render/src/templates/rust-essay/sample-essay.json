@@ -2,7 +2,7 @@
   "schema": "some-ui.rust-essay/1",
   "template": {
     "id": "rust-essay",
-    "version": 7
+    "version": 8
   },
   "week": {
     "id": "2026-w46",
@@ -161,9 +161,7 @@
             "mark": "partly",
             "note": "An arena fits; `Cow` and `Arc` don't, as said."
           },
-          {
-            "mark": "missing"
-          }
+          null
         ],
         "solo": {
           "level": 3,
@@ -177,19 +175,9 @@
         "said": "Here is an answer that fits each point closely. The batch holds slices into the buffer, and clear and push_str can overwrite or move those bytes, so the slices would dangle. One way out keeps offsets, a start and an end, into a buffer that only grows. The other gives each line bytes it owns: an arena freed once per batch, or reference-counted bytes. Offsets cost no copy and some bookkeeping on every read; owned bytes cost one copy per line, with simpler lifetimes. Measure both against the p99."
       },
       "beside": {
-        "said": "Set beside the best fit: what rustc is protecting, partly: the borrow checker was named, and not what happens to the bytes. Two ways out, partly: an arena fits, and Cow and Arc don't, as said. What each costs, missing. On SOLO, that reads multistructural: the right words, not yet tied to one mechanism."
+        "said": "Set beside the best fit: what rustc is protecting, partly: the borrow checker was named, and not what happens to the bytes. Two ways out, partly: an arena fits, and Cow and Arc don't, as said. On SOLO, that reads multistructural: the right words, not yet tied to one mechanism."
       },
       "dives": [
-        {
-          "point": 2,
-          "title": "Copies against bookkeeping, measured",
-          "shows": [
-            "Offsets: no copy, a bounds check on every read.",
-            "Owned bytes: one copy per line, lifetimes as simple as a `String`'s.",
-            "Count what each allocates per batch, then measure the p99."
-          ],
-          "said": "Nothing was said about cost, so start there. Offsets keep a start and an end per field into one buffer that only grows during the batch. No byte is copied; every read slices the buffer with a bounds check, and the buffer is cleared once, after the writer is done with the batch. Owned bytes copy each line once, into an arena or a reference-counted slice. That copy is a memcpy of maybe thirty bytes, and the lifetimes stay as simple as a String's. Which meets two milliseconds is not something to argue: count what each allocates per batch, then measure the p99 under the peak load the scenario gives."
-        },
         {
           "point": 0,
           "title": "What `clear` and `push_str` do to the bytes",
@@ -199,6 +187,16 @@
             "Either way, `batch` would read bytes that changed under it."
           ],
           "said": "The borrow checker is the messenger here; the bytes are the story. batch holds slices that point into buf's heap memory. push_str may need more room, and then it allocates a bigger block, copies, and frees the old one: every slice into the old block now points at freed memory. clear doesn't free anything, and that's no better: the next line is written over the same bytes, so the first event's id quietly becomes the second's. E0502 is rustc refusing both futures at once: a shared borrow alive in batch, and a mutable one in clear."
+        },
+        {
+          "point": 1,
+          "title": "Why an arena fits, and `Cow` and `Arc` don't",
+          "shows": [
+            "An arena: each line's bytes live until the batch is written, then go at once.",
+            "`Cow<'_, str>` still borrows `buf`, so `clear` meets the same refusal.",
+            "`Arc<str>` owns its bytes, at one allocation and a count per field."
+          ],
+          "said": "You reached for an arena, and that fits. Start with what the borrow is about. Each field in batch is a slice into buf, and buf is about to be cleared and refilled for the next line. Whatever the fields point at has to stay put until the batch is written, and buf can't promise that, because the next line is written into the same memory.\n\nAn arena moves the bytes somewhere that can promise it. Copy each line's fields into an arena that lives as long as the batch, and let the fields borrow the arena instead of buf. Now clearing buf touches nothing a field points at. The arena only grows while the batch fills, and when the batch is written, the whole arena is let go at once. That is one copy per field and one bump of a pointer per copy, and a new block from the allocator only when the current one fills. It is the shape rustc was asking for: the bytes live exactly as long as the batch that reads them.\n\nCow is the tempting one, and it doesn't get out of the problem. A Cow that borrows still borrows buf, so rustc refuses the same clear for the same reason. A Cow only escapes by becoming its owned half, and that is a String per field: the copy, and an allocation each time, which is more than the arena's bump.\n\nArc of str does get out, because it owns its bytes, so it compiles. But each field becomes its own allocation, with a reference count beside it, and every clone of the batch touches those counts. You'd pay that to share fields across threads that outlive the batch. Nothing in this ticket asks for that.\n\nSo the arena is the way out you already had. The step after naming it is saying why it works: it moves who owns the bytes, from the buffer that changes under the batch to a place that doesn't change, for exactly as long as the batch needs them. Say that, and the choice between the arena, Cow and Arc is already made."
         }
       ]
     },
@@ -220,8 +218,7 @@
       ],
       "answer": {
         "kind": "silence",
-        "opened": 2,
-        "guess": "You opened it twice and didn't speak. My guess: nothing in earlier weeks touched thread::scope, so the ticket looked like it had no answer."
+        "opened": 2
       },
       "question": {
         "said": "Ticket QM-313. The batch goes to a writer thread so parsing never waits on disk. With thread spawn it doesn't compile, with E0597; with thread scope the same body does. Speak to why spawn refuses and scope accepts; and which you'd ship here, and why."
@@ -229,31 +226,7 @@
       "best": {
         "said": "Here is an answer that fits each point closely. spawn needs a 'static closure, because the new thread may outlive buf. scope joins every thread it started before it returns, so a borrow of buf is long enough. A writer that lives across batches can't be scoped, so send it owned rows over a channel; scope fits only a writer that finishes within the batch."
       },
-      "beside": {
-        "said": "With nothing to set beside it, every point is a gap, so the next minutes go deep on both."
-      },
-      "dives": [
-        {
-          "point": 0,
-          "title": "What `'static` asks of a thread",
-          "shows": [
-            "A spawned thread can run after the frame that made it returns.",
-            "So it may hold only what it owns, or what lives forever.",
-            "`scope` changes the promise: every thread ends before the scope does."
-          ],
-          "said": "Start with the error: E0597, buf does not live long enough, because spawn requires buf to be borrowed for 'static. thread spawn hands its closure to a thread that can keep running after main's frame is gone; nothing in its signature says when the thread ends. So the closure may only hold what it owns, or what lives forever, and batch is a vector of slices into buf, which dies at the end of main. thread scope makes a different promise: every thread spawned inside it is joined before scope returns. Inside that promise a borrow of buf is long enough, and the same body compiles."
-        },
-        {
-          "point": 1,
-          "title": "Which to ship: scope, or owned rows down a channel",
-          "shows": [
-            "A writer that finishes within the batch: scope fits.",
-            "A writer that lives across batches: it must own what it gets.",
-            "Move the whole buffer in: one move, no copy per row."
-          ],
-          "said": "Which to ship turns on how long the writer lives. If it writes one batch and ends, scope fits, and nothing is copied. Quillmoss's writer lives across batches, so it can't be scoped, and whatever it receives must be owned. Sending each row as its own String copies every field again, the cost the first ticket took away. Moving the whole buffer down the channel is one move: the writer then slices its own copy of the bytes, on its own thread. Check that parsing on the writer's side still meets two milliseconds."
-        }
-      ]
+      "dives": []
     }
   ],
   "weeks": {
