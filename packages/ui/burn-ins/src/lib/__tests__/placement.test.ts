@@ -140,6 +140,7 @@ describe("the layouts a frame is drawn in", () => {
       "sideline-talk",
       "sideline-card",
       "sideline-moment",
+      "ember",
     ])
   })
 
@@ -335,7 +336,7 @@ describe.each(FRAME_LAYOUTS)(
       const band =
         g.layout === "cards"
           ? g.regions["lower-third"]
-          : g.layout === "sideline-moment"
+          : g.layout === "sideline-moment" || g.layout === "ember"
             ? null
             : g.regions.captions
       if (band !== null) expect(inside(band, g.safeArea)).toBe(true)
@@ -431,7 +432,17 @@ describe("what doesn't fit", () => {
         "the host burn-in (cast-v1): on the sideline a host is one character, on its own side",
       ],
     ]
-    expect(refused("sideline-talk")).toEqual([both])
+    // The exit queue is the Ember stage's design of the reaction, not a talk scene's.
+    expect(refused("sideline-talk")).toEqual([
+      both,
+      [
+        "reaction",
+        0,
+        [
+          "the reaction burn-in (exit-queue-v1): exit-queue-v1 is drawn on the Ember stage",
+        ],
+      ],
+    ])
     expect(refused("sideline-card")).toEqual([
       both,
       [

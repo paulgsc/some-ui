@@ -27,12 +27,18 @@
 import { assertNever } from "@some-ui/intent-kit"
 import { z } from "zod"
 
-import type { Box, SidelineGeometry } from "./geometry"
+import { drawExitQueue, exitQueueAt, type ExitQueueDrawing } from "./exit-queue"
+import type { Box, EmberGeometry, SidelineGeometry } from "./geometry"
 import type { Panel, TextFrame } from "./journal"
 import type { Parsed } from "./parsed"
 import { barlow, fitLine, setText, widthOf, type TextBlock } from "./text"
 
-export const REACTION_DESIGNS = ["arena-v1", "stream-v1", "curve-v1"] as const
+export const REACTION_DESIGNS = [
+  "arena-v1",
+  "stream-v1",
+  "curve-v1",
+  "exit-queue-v1",
+] as const
 export type ReactionDesign = (typeof REACTION_DESIGNS)[number]
 
 /** Who a comment is from: a focus-group listener, or the measure itself. */
@@ -66,6 +72,31 @@ export const ReactionParamsSchema = z
         })
       )
       .max(40)
+      .default([]),
+    /**
+     * What was measured, and when, in the signal's ms: the moments the voice
+     * analysis named, in plain words. The exit queue's bubbles say them.
+     */
+    causes: z
+      .array(
+        z.strictObject({
+          fromMs: z.number().nonnegative(),
+          toMs: z.number().nonnegative(),
+          text: z.string().trim().min(1).max(80),
+        })
+      )
+      .max(400)
+      .default([]),
+    /** What was being said, and when, as the captions show it: a leaver's last words heard. */
+    heard: z
+      .array(
+        z.strictObject({
+          fromMs: z.number().nonnegative(),
+          toMs: z.number().nonnegative(),
+          text: z.string().trim().min(1).max(80),
+        })
+      )
+      .max(2000)
       .default([]),
   })
   .refine(
@@ -118,6 +149,8 @@ export type ReactionDrawing = {
   /** The curve's plot, and the steps where retention dropped. */
   readonly plot: Box
   readonly drops: ReadonlyArray<number>
+  /** The exit queue, in its own module (`./exit-queue`). */
+  readonly exit: ExitQueueDrawing | null
 }
 
 export type ReactionFrame = TextFrame
@@ -242,13 +275,42 @@ function dropsOf(r: ReadonlyArray<number>): Array<number> {
 
 export function drawReaction(
   p: ReactionParams,
-  g: SidelineGeometry,
+  g: SidelineGeometry | EmberGeometry,
   design: ReactionDesign
 ): Parsed<ReactionDrawing> {
+  if (g.layout === "ember") {
+    if (design !== "exit-queue-v1")
+      return {
+        ok: false,
+        problems: [`${design} is drawn in talk scenes, not on the Ember stage`],
+      }
+    const area = g.regions.sidebar
+    const exit = drawExitQueue(p, area)
+    if (!exit.ok) return exit
+    return {
+      ok: true,
+      value: {
+        design,
+        params: p,
+        area,
+        label: exit.value.label,
+        seats: [],
+        comments: [],
+        plot: area,
+        drops: [],
+        exit: exit.value,
+      },
+    }
+  }
   if (g.layout !== "sideline-talk")
     return {
       ok: false,
       problems: [`it is drawn in talk scenes, not ${g.layout}`],
+    }
+  if (design === "exit-queue-v1")
+    return {
+      ok: false,
+      problems: ["exit-queue-v1 is drawn on the Ember stage"],
     }
   const board = g.regions.board
   const stands = g.regions.stands
@@ -306,6 +368,7 @@ export function drawReaction(
       comments,
       plot,
       drops: design === "curve-v1" ? dropsOf(p.retention) : [],
+      exit: null,
     },
   }
 }
@@ -530,13 +593,18 @@ export function reactionAt(d: ReactionDrawing, t: number): ReactionFrame {
     case "curve-v1": {
       return curveAt(d, ms, r)
     }
+    case "exit-queue-v1": {
+      return d.exit === null
+        ? { panels: [], blocks: [] }
+        : exitQueueAt(d.exit, ms)
+    }
     default: {
       return assertNever(d.design)
     }
   }
 }
 
-/** The layer claims its whole area: the board and the stands. */
+/** The layer claims its whole area: the board and the stands, or the sidebar. */
 export const reactionBoxes = (d: ReactionDrawing): ReadonlyArray<Box> => [
   d.area,
 ]

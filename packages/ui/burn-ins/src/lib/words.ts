@@ -251,6 +251,11 @@ export const WORDS = {
       about:
         "A live-stream window: a watching count, a share of thumbs up, and now and then a chat bubble.",
     },
+    "exit-queue-v1": {
+      name: "Exit queue",
+      about:
+        "A small queue of listeners at the side of the fire; each one who leaves says why in a bubble that floats up and fades.",
+    },
     "curve-v1": {
       name: "Curve",
       about:
@@ -271,6 +276,7 @@ export const WORDS = {
     | "arena-v1"
     | "stream-v1"
     | "curve-v1"
+    | "exit-queue-v1"
     | "terminal-v1"
     | "terminal-v2"
     | "sheet-v1"

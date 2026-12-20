@@ -327,7 +327,7 @@ export const SAMPLES: Readonly<
     retention: Array.from({ length: 24 }, (_, i) =>
       Math.max(0.2, 1 - Math.abs(12 - i) / 12)
     ),
-    house: 120,
+    house: 24,
     comments: [
       { atMs: 1000, holdMs: 3000, text: "A sample call-out", by: "measured" },
     ],

@@ -99,6 +99,7 @@ import {
   type FrameSize,
   type Geometry,
   type Layout,
+  type EmberGeometry,
   type RegionOf,
   type SidelineGeometry,
 } from "./geometry"
@@ -288,7 +289,7 @@ const REGIONS_OF = {
     "sideline-card": ["disclosure"],
   },
   // The talk layout's middle column, which the sidelines leave clear.
-  reaction: { "sideline-talk": ["board", "stands"] },
+  reaction: { "sideline-talk": ["board", "stands"], ember: ["sidebar"] },
 } as const satisfies { readonly [K in Kind]: RegionsByLayout }
 
 /** The layouts `kind` is drawn in. */
@@ -658,9 +659,9 @@ export function prepare(
   const kind = b.kind
   if (!layoutsOfKind(kind).includes(layout)) return notIn(name, kind, layout)
   const g = geometryOf(frame, layout)
-  return g.layout === "cards"
-    ? prepareCards(name, kind, b, g)
-    : prepareSideline(name, kind, b, g)
+  if (g.layout === "cards") return prepareCards(name, kind, b, g)
+  if (g.layout === "ember") return prepareEmber(name, kind, b, g)
+  return prepareSideline(name, kind, b, g)
 }
 
 /**
@@ -697,6 +698,30 @@ function prepareCaptions(
       captions: captionsFor(params.data.lines, theme, g),
     },
   }
+}
+
+/** A kind drawn on the Ember stage: only the reaction's sidebar today. */
+function prepareEmber(
+  name: string,
+  kind: Kind,
+  b: BurnInData,
+  g: EmberGeometry
+): Parsed<Prepared> {
+  if (kind !== "reaction") return notIn(name, kind, g.layout)
+  const c = checked(
+    name,
+    REACTION_DESIGNS,
+    b,
+    ReactionParamsSchema,
+    drawReaction,
+    g
+  )
+  return c.ok
+    ? {
+        ok: true,
+        value: { kind, design: c.value.design, drawing: c.value.value },
+      }
+    : c
 }
 
 /** A kind drawn in a sideline layout: the conversation essay's (PDIP2). */

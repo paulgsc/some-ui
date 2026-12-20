@@ -64,6 +64,7 @@ export const LAYOUTS = [
   "sideline-talk",
   "sideline-card",
   "sideline-moment",
+  "ember",
 ] as const
 export type Layout = (typeof LAYOUTS)[number]
 
@@ -90,6 +91,7 @@ type RegionsIn = {
     | "captions"
     | "foot"
   readonly "sideline-moment": "title-bar" | "close-up"
+  readonly ember: "sidebar"
 }
 
 /** The bands a burn-in may draw in, in layout `L`. */
@@ -110,7 +112,13 @@ export type Geometry<L extends Layout = "cards"> = {
 export type AnyGeometry = { [L in Layout]: Geometry<L> }[Layout]
 
 /** The layouts a conversation essay's sideline is drawn in. */
-export type SidelineGeometry = Exclude<AnyGeometry, Geometry>
+export type SidelineGeometry = Exclude<
+  AnyGeometry,
+  Geometry | Geometry<"ember">
+>
+
+/** The Ember stage's frame: the fire, the cast and the sky are drawn under it. */
+export type EmberGeometry = Geometry<"ember">
 
 type Insets = {
   readonly top: number
@@ -335,6 +343,14 @@ const CLOSE_UP: Box = {
   height: LANDSCAPE.height - TITLE_BAR.height,
 }
 
+/**
+ * The Ember stage (the conversation template's fire scene, the owner's
+ * "Ember"): the sky's right edge, under the score and clear of Tin Bird, the
+ * fire and the captions. A layer drawn here is subtle, for an eye that
+ * wanders to it, never centre stage (the owner, 2026-12-20).
+ */
+const EMBER_SIDEBAR: Box = { x: 1560, y: 190, width: 320, height: 700 }
+
 const sideline = <L extends Exclude<Layout, "cards">>(
   layout: L,
   regions: Readonly<Record<RegionOf<L>, Box>>
@@ -371,6 +387,7 @@ const GEOMETRIES: ReadonlyArray<AnyGeometry> = [
     "title-bar": TITLE_BAR,
     "close-up": CLOSE_UP,
   }),
+  sideline("ember", { sidebar: EMBER_SIDEBAR }),
 ]
 
 const sameSize = (a: FrameSize, b: FrameSize): boolean =>
