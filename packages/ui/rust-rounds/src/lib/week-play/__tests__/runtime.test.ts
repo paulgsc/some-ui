@@ -72,6 +72,7 @@ function phone(
     perPoint?: boolean
     verdicts?: boolean
     friction?: boolean
+    copy?: (text: string) => Promise<void>
     held?: HeldWeek
   } = {}
 ): Phone {
@@ -109,6 +110,7 @@ function phone(
     perPoint,
     verdicts: over.verdicts ?? false,
     friction: over.friction ?? false,
+    copy: over.copy ?? null,
     onVisibility: (listener) => {
       listener(false)
       return (): void => undefined
@@ -779,6 +781,68 @@ describe("the decisions sent (RR29)", () => {
     const [sent] = weeksSent(storage).list() ?? []
     expect(sent).toBeDefined()
     expect(sent).not.toHaveProperty("verdicts")
+    on.detach()
+  })
+})
+
+/**
+ * The hand-offs sent (RR35, #4057): each ticket copied for a chat goes home
+ * with the week sent, with what it came back with; a return said alone is
+ * something to send again; and none goes, nor is offered, where home
+ * doesn't keep them.
+ */
+describe("the hand-offs sent (RR35)", () => {
+  const read = readWeek(TALLOWBROOK_WEEK_FILE)
+  if (!read.ok) throw new Error("the /2 sample reads")
+  const TB: HeldWeek = { ...HELD, week: read.week, runs: {} }
+
+  it("sends each hand-off, and sends again for a return said alone", async () => {
+    vi.setSystemTime(new Date("2026-11-19T18:00:00Z"))
+    const storage = inMemoryStorage()
+    const on = phone(storage, onConfirm(), {
+      perPoint: true,
+      held: TB,
+      copy: () => Promise.resolve(),
+      now: () => Date.parse("2026-11-19T18:00:00Z"),
+    })
+    const handOff = on.week.handOff
+    if (handOff === null) throw new Error("a hand-off")
+    on.week.flow?.dispatch({ type: "openTicket", ticket: "TB-101" })
+    handOff.dispatch({ type: "copy", ticket: "TB-101" })
+    await pass()
+    await say(on, "TB-101:1")
+    on.week.bundle.dispatch({ type: "review" })
+    on.week.bundle.dispatch({ type: "send" })
+    await pass()
+    const [first] = weeksSent(storage).list() ?? []
+    expect(first?.handOffs).toEqual([
+      { ticket: "TB-101", purpose: "partner", at: "2026-11-19T18:00:00.000Z" },
+    ])
+
+    on.week.bundle.dispatch({ type: "back" })
+    on.week.bundle.dispatch({ type: "review" })
+    expect(on.week.machine.missing(on.week.bundle.getSnapshot())).toBe(
+      "unchanged"
+    )
+    handOff.dispatch({ type: "cameBack", ticket: "TB-101", with: "gemini" })
+    expect(on.week.machine.missing(on.week.bundle.getSnapshot())).toBeNull()
+    on.week.bundle.dispatch({ type: "send" })
+    await pass()
+    const kept = weeksSent(storage).list() ?? []
+    expect(kept[1]?.handOffs?.[0]?.cameBack).toEqual({
+      with: "gemini",
+      at: "2026-11-19T18:00:00.000Z",
+    })
+    expect(kept[1]?.answers).toEqual(first?.answers)
+    on.detach()
+  })
+
+  it("offers no copy and sends no hand-offs where home doesn't keep them", () => {
+    const on = phone(inMemoryStorage(), onConfirm(), {
+      perPoint: true,
+      held: TB,
+    })
+    expect(on.week.handOff).toBeNull()
     on.detach()
   })
 })

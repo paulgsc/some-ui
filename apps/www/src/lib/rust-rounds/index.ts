@@ -227,6 +227,20 @@ const FOCUS_EPOCH = 42
 const RECORDS_FOCUS = SNAPSHOT_EPOCH >= FOCUS_EPOCH
 
 /**
+ * The contract epoch from which home keeps the hand-offs to a chat with a
+ * week sent (RR35, paulgsc/some-ui#4057, C2581; paulgsc/server#1587): `handOffs`, each a ticket
+ * copied for a chat and what it came back with. A home before it refuses a
+ * send that carries them, so a build offers "Work it through with any
+ * model" only once its route snapshot says home serves this epoch, and a
+ * send holding them waits on the phone until home says it serves this
+ * build (`lib/kept-home`).
+ */
+const HAND_OFFS_EPOCH = 43
+
+/** Whether this build offers the copy for any chat: its snapshot's epoch is new enough. */
+const OFFERS_HAND_OFFS = SNAPSHOT_EPOCH >= HAND_OFFS_EPOCH
+
+/**
  * The week's ports (RR13), with the week open now among those this phone
  * holds, or null while it holds none; `home` and `heard` are handed in by
  * the route, which may reach home.
@@ -262,6 +276,7 @@ export function phoneRustWeekPorts(
         focus: RECORDS_FOCUS,
         // Kept here and sent home with the rest of Rust Rounds' lane (C2563).
         askRoutine,
+        copy: OFFERS_HAND_OFFS ? copyText : null,
         player: audioPlayer,
         // The interview week's pace (C734): the owner sets it once.
         pace: bandPace(browserLocalStorage),

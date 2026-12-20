@@ -683,6 +683,58 @@ describe("a ticket's flow (RR25, RR29)", () => {
     unmount()
   })
 
+  it("copies a ticket for any chat, and asks what it was worked through with (RR35)", async () => {
+    vi.setSystemTime(new Date("2026-11-19T18:00:00Z"))
+    const copied: Array<string> = []
+    const phone = {
+      ...ports(inMemoryStorage()),
+      week: FLOWED,
+      perPoint: true,
+      copy: (text: string): Promise<void> => {
+        copied.push(text)
+        return Promise.resolve()
+      },
+    }
+    const { unmount } = render(<RustWeek ports={phone} />)
+    await settle()
+    press(new RegExp(`^${WORDS.ticketLabel(first.id, first.title)}`))
+    const readPage = screen.getByRole("region", {
+      name: `${first.id} · ${FLOW.steps.read}`,
+    })
+    const partner = within(readPage).getByRole("region", {
+      name: FLOW.partner.heading,
+    })
+    const gemini = (): HTMLElement =>
+      within(partner).getByRole("button", { name: FLOW.partner.with.gemini })
+    // The choices are there before any copy, waiting on one.
+    expect(within(partner).getByText(FLOW.partner.back)).toBeInTheDocument()
+    expect(gemini()).toBeDisabled()
+    fireEvent.click(
+      within(partner).getByRole("button", { name: FLOW.partner.copy })
+    )
+    await settle()
+    expect(copied[0]).toContain(`# Rust Rounds: ${first.id}`)
+    expect(screen.getByText(FLOW.partner.copied)).toBeInTheDocument()
+    expect(gemini()).toBeEnabled()
+    fireEvent.click(gemini())
+    await settle()
+    expect(
+      screen.getByText(FLOW.partner.cameBack("gemini"))
+    ).toBeInTheDocument()
+    expect(gemini()).toHaveAttribute("aria-pressed", "true")
+    unmount()
+  })
+
+  it("offers no copy for a chat where home doesn't keep the hand-offs", async () => {
+    vi.setSystemTime(new Date("2026-11-19T18:00:00Z"))
+    const phone = { ...ports(inMemoryStorage()), week: FLOWED, perPoint: true }
+    const { unmount } = render(<RustWeek ports={phone} />)
+    await settle()
+    press(new RegExp(`^${WORDS.ticketLabel(first.id, first.title)}`))
+    expect(screen.queryByText(FLOW.partner.heading)).toBeNull()
+    unmount()
+  })
+
   it("says a mark it couldn't keep over the look over it opens", async () => {
     vi.setSystemTime(new Date("2026-11-19T18:00:00Z"))
     const kept = inMemoryStorage()

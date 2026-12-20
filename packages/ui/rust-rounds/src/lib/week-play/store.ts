@@ -22,6 +22,9 @@
  * - **Each academy exercise ticked** as worked at the desk (`weekTicks`,
  *   RR25, C673), every week's in one list, which only grows (`lib/flow`'s
  *   `tick`).
+ * - **Each ticket handed to a chat, and what it came back with**
+ *   (`weekHandOffs`, RR35, C2581), every week's in one list, which only
+ *   grows (`./hand-off`).
  * - **Each ask of the routine** (`roundAsks`, RR34/RR36, C2563): a focus
  *   folded in sooner than Monday (`lib/focus`), in one list, which only
  *   grows. Each goes home (`lib/kept-home`) and stays here too.
@@ -31,6 +34,7 @@ import type { ExerciseTick, StepMark } from "@rust-rounds/lib/flow"
 import { WEEK_SENT_KEY } from "@rust-rounds/lib/play/keys"
 import type { KeyedStorage, RustAskBody } from "@some-ui/core-utils"
 import {
+  CAME_BACK_WITH,
   canonicalJson,
   openKept,
   readJson,
@@ -44,6 +48,8 @@ import type {
 import { keptDrafts, keptRecords } from "@some-ui/voice-capture"
 import { z } from "zod"
 
+import type { HandOffMade } from "./hand-off-record"
+import { PARTNER } from "./hand-off-record"
 import type { WeekSent } from "./spec"
 
 const DRAFTS_KEY = "some-ui:rust-rounds.week-drafts"
@@ -54,6 +60,7 @@ const ASKS_KEY = "some-ui:rust-rounds.asks"
 const PICKS_KEY = "some-ui:rust-rounds.week-picks"
 const MARKS_KEY = "some-ui:rust-rounds.week-marks"
 const TICKS_KEY = "some-ui:rust-rounds.week-ticks"
+const HAND_OFFS_KEY = "some-ui:rust-rounds.week-hand-offs"
 
 /** The draft of week `week`, among every week's in `storage`. */
 export const weekDrafts = (
@@ -82,6 +89,18 @@ const SentSchema: z.ZodType<WeekSent> = z.object({
           z.object({ kind: z.literal("own") }),
           z.object({ kind: z.literal("recommended-by-default") }),
         ]),
+      })
+    )
+    .optional(),
+  handOffs: z
+    .array(
+      z.object({
+        ticket: z.string(),
+        purpose: z.literal(PARTNER),
+        at: z.string(),
+        cameBack: z
+          .object({ with: z.enum(CAME_BACK_WITH), at: z.string() })
+          .optional(),
       })
     )
     .optional(),
@@ -268,7 +287,7 @@ export const roundAsks = (
   keptOnce(storage, ASKS_KEY, parseAsks, (ask) => ask.stamp)
 
 /** A kept record of week `week`'s. */
-type OfWeek<R> = R & { readonly week: string }
+export type OfWeek<R> = R & { readonly week: string }
 
 /**
  * Week `week`'s records among every week's kept: what `lib/decisions` and
@@ -329,5 +348,34 @@ export const weekTicks = (
 ): BundleRecords<OfWeek<ExerciseTick>> =>
   keptRecords(storage, TICKS_KEY, (value) => {
     const parsed = z.array(TickSchema).safeParse(value)
+    return parsed.success ? parsed.data : null
+  })
+
+const HandOffMadeSchema: z.ZodType<OfWeek<HandOffMade>> = z.discriminatedUnion(
+  "kind",
+  [
+    z.object({
+      kind: z.literal("handedOff"),
+      week: z.string(),
+      ticket: z.string(),
+      at: z.string(),
+    }),
+    z.object({
+      kind: z.literal("cameBack"),
+      week: z.string(),
+      ticket: z.string(),
+      handedOffAt: z.string(),
+      with: z.enum(CAME_BACK_WITH),
+      at: z.string(),
+    }),
+  ]
+)
+
+/** Every hand-off to a chat and every return said on this phone, each week's, which only grow. */
+export const weekHandOffs = (
+  storage: KeyedStorage | null
+): BundleRecords<OfWeek<HandOffMade>> =>
+  keptRecords(storage, HAND_OFFS_KEY, (value) => {
+    const parsed = z.array(HandOffMadeSchema).safeParse(value)
     return parsed.success ? parsed.data : null
   })

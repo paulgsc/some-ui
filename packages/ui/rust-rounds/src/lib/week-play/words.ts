@@ -13,7 +13,8 @@
 import type { FlowStepKind, Standing } from "@rust-rounds/lib/flow"
 import type { Cadence } from "@rust-rounds/lib/focus"
 import type { Week } from "@rust-rounds/lib/formats/week"
-import { formatTimecode } from "@some-ui/core-utils"
+import type { CameBackWith } from "@some-ui/core-utils"
+import { assertNever, formatTimecode } from "@some-ui/core-utils"
 import type { BundleWords, TeleprompterWords } from "@some-ui/shared"
 import type { TakeWords } from "@some-ui/voice-capture"
 import { TAKE_WORDS } from "@some-ui/voice-capture"
@@ -102,6 +103,19 @@ export type TicketStanding =
   /** Sent before, and said again since, on this phone (RR22). */
   | "resaid"
   | "unanswered"
+
+/** A return kept, said once a model is named (RR35). */
+const KEPT_WITH = (model: string): string =>
+  `Kept with this ticket: you worked it through with ${model}. It shows as how you worked, never as a mark against what you understood.`
+
+/** What a hand-off came back with, as the owner names it (RR35). */
+const WITH = {
+  claude: "Claude",
+  chatgpt: "ChatGPT",
+  gemini: "Gemini",
+  other: "Another",
+  none: "Not this time",
+} as const satisfies Record<CameBackWith, string>
 
 export const WEEK_WORDS = {
   ...BUNDLE,
@@ -323,6 +337,50 @@ export const WEEK_WORDS = {
     stopHere: "Stop here, keep it",
     keptHere: (week: Pick<Week, "due">): string =>
       `Kept what you did, and sent home as it stands. Nothing here is late: until ${weekday(week.due)} ${clock(week.due)} you can come back to any ticket and send again.`,
+    /** Work a ticket through with any model (RR35): the copy, and the question on return. */
+    partner: {
+      heading: "Work it through with any model",
+      /** What the copy gives a chat, by how many repositories the ticket's code is in. */
+      line: (repos: number): string =>
+        `Copy this ticket for Claude, ChatGPT or Gemini. It asks the chat to question you and hold back its answer until you've committed, and gives it the setup${
+          repos === 0
+            ? ""
+            : repos === 1
+              ? ", the code and a link to its repository at the same commit"
+              : ", the code and links to both repositories at the same commits"
+        }.`,
+      prediction: "Put my picks in the copy",
+      copy: "Copy for any chat",
+      copying: "Copying…",
+      copied:
+        "Copied. Paste it into any chat. When you're back, say what you worked it through with.",
+      notKept:
+        "This phone couldn't keep that just now. Nothing was lost from your answers; try again.",
+      failed: "Copying didn't work here. Open the copy below and select it.",
+      showText: "The copy, to select",
+      back: "When you're back: did you work it through with a model?",
+      with: WITH,
+      /** Said over the screen once a return is kept. */
+      cameBack: (worked: CameBackWith): string => {
+        switch (worked) {
+          case "none": {
+            return "Kept with this ticket: you copied it for a chat, and worked it alone."
+          }
+          case "other": {
+            return KEPT_WITH("another model")
+          }
+          case "claude":
+          case "chatgpt":
+          case "gemini": {
+            return KEPT_WITH(WITH[worked])
+          }
+          default: {
+            return assertNever(worked)
+          }
+        }
+      },
+      only: "The copy holds the ticket, and your picks only if you switch them on: never your voice takes.",
+    },
     /** What's in the way at a step, said (RR33): kept apart from the answers. */
     inTheWay: {
       heading: "Anything in the way?",

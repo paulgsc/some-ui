@@ -92,6 +92,10 @@ export function codeRefName(ref: Omit<CodeRef, "commit">): string {
   return `${ref.repo} ${ref.path}:${first === last ? first : `${first}-${last}`}`
 }
 
+/** `repo` on GitHub, as it was at `commit`. */
+export const codeRepoLink = (ref: Pick<CodeRef, "repo" | "commit">): string =>
+  `https://github.com/${CODE_REPOS[ref.repo]}/tree/${ref.commit}`
+
 /** `ref` on GitHub, at its own commit, its lines marked. */
 export function codeRefLink(ref: CodeRef): string {
   const [first, last] = ref.lines

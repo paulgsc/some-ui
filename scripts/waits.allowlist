@@ -156,3 +156,7 @@
 # shows no date (SC2); and Add, which waits for the scout's fields (its
 # busy half was grandfathered before WT1 and moved here with the file).
 2 apps/www/src/components/jobs/scout.tsx
+
+# Input: what a ticket came back with (RR35), gray until the owner has copied
+# that ticket for a chat: it waits on the owner's own copy, never on a call.
+1 packages/ui/rust-rounds/src/components/rust-week/work-it-through.tsx
