@@ -136,6 +136,14 @@ import {
   PreviewMarkParamsSchema,
 } from "./preview-mark"
 import {
+  drawReaction,
+  REACTION_DESIGNS,
+  reactionAt,
+  ReactionParamsSchema,
+  type ReactionDrawing,
+  type ReactionFrame,
+} from "./reaction"
+import {
   drawRule,
   RULE_DESIGNS,
   ruleAt,
@@ -200,6 +208,7 @@ export const KINDS = [
   "host",
   "title-bar",
   "disclosure",
+  "reaction",
 ] as const
 export type Kind = (typeof KINDS)[number]
 
@@ -221,6 +230,7 @@ export const DESIGNS = {
   flow: FLOW_DESIGNS,
   bars: BARS_DESIGNS,
   "stat-pair": STAT_PAIR_DESIGNS,
+  reaction: REACTION_DESIGNS,
   scatter: SCATTER_DESIGNS,
   host: HOST_DESIGNS,
   "title-bar": TITLE_BAR_DESIGNS,
@@ -277,6 +287,8 @@ const REGIONS_OF = {
     "sideline-talk": ["disclosure"],
     "sideline-card": ["disclosure"],
   },
+  // The talk layout's middle column, which the sidelines leave clear.
+  reaction: { "sideline-talk": ["board", "stands"] },
 } as const satisfies { readonly [K in Kind]: RegionsByLayout }
 
 /** The layouts `kind` is drawn in. */
@@ -478,6 +490,11 @@ export type Prepared =
       readonly design: (typeof DISCLOSURE_DESIGNS)[number]
       readonly frame: DisclosureFrame
     }
+  | {
+      readonly kind: "reaction"
+      readonly design: (typeof REACTION_DESIGNS)[number]
+      readonly drawing: ReactionDrawing
+    }
 
 /** What is on screen at a moment. */
 export type BurnInFrame =
@@ -569,6 +586,11 @@ export type BurnInFrame =
       readonly kind: "disclosure"
       readonly design: (typeof DISCLOSURE_DESIGNS)[number]
       readonly frame: DisclosureFrame
+    }
+  | {
+      readonly kind: "reaction"
+      readonly design: (typeof REACTION_DESIGNS)[number]
+      readonly frame: ReactionFrame
     }
 
 const issues = (name: string, error: z.ZodError): ReadonlyArray<string> =>
@@ -715,6 +737,23 @@ function prepareSideline(
         ? {
             ok: true,
             value: { kind, design: c.value.design, frame: c.value.value },
+          }
+        : c
+    }
+    case "reaction": {
+      if (g.layout !== "sideline-talk") return notIn(name, kind, g.layout)
+      const c = checked(
+        name,
+        REACTION_DESIGNS,
+        b,
+        ReactionParamsSchema,
+        drawReaction,
+        g
+      )
+      return c.ok
+        ? {
+            ok: true,
+            value: { kind, design: c.value.design, drawing: c.value.value },
           }
         : c
     }
@@ -952,7 +991,8 @@ function prepareCards(
         : c
     }
     case "title-bar":
-    case "disclosure": {
+    case "disclosure":
+    case "reaction": {
       return notIn(name, kind, g.layout)
     }
     default: {
@@ -985,6 +1025,9 @@ export function frameAt(p: Prepared, t: number): BurnInFrame {
         design: p.design,
         frame: authorshipAt(p.drawing, t),
       }
+    }
+    case "reaction": {
+      return { kind: p.kind, design: p.design, frame: reactionAt(p.drawing, t) }
     }
     case "status-badge": {
       return {
@@ -1067,7 +1110,8 @@ export function boxesOf(f: BurnInFrame): ReadonlyArray<Box> {
     case "card":
     case "preview-mark":
     case "title-bar":
-    case "disclosure": {
+    case "disclosure":
+    case "reaction": {
       return textBoxes(f.frame)
     }
     case "authorship": {

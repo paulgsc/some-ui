@@ -168,6 +168,7 @@ describe("the layouts a frame is drawn in", () => {
       "title-bar": titleBar,
       "stage-left": { x: 96, y: 96, width: 576, height: 520 },
       board: { x: 672, y: 96, width: 576, height: 324 },
+      stands: { x: 672, y: 420, width: 576, height: 196 },
       "stage-right": stageRight,
       disclosure,
       captions,

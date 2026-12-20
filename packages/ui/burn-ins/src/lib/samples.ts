@@ -321,6 +321,17 @@ export const SAMPLES: Readonly<
       { text: "The numbers and Tin Bird: an agent", tone: "agent" },
     ],
   },
+  reaction: {
+    fromMs: 0,
+    stepMs: 250,
+    retention: Array.from({ length: 24 }, (_, i) =>
+      Math.max(0.2, 1 - Math.abs(12 - i) / 12)
+    ),
+    house: 120,
+    comments: [
+      { atMs: 1000, holdMs: 3000, text: "A sample call-out", by: "measured" },
+    ],
+  },
 }
 
 /** A conversation's captions, each line naming its speaker (PDIP2). */

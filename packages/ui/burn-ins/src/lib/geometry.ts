@@ -77,6 +77,7 @@ type RegionsIn = {
     | "title-bar"
     | "stage-left"
     | "board"
+    | "stands"
     | "stage-right"
     | "disclosure"
     | "captions"
@@ -304,6 +305,13 @@ const STAGE_RIGHT: Box = {
   ...STAGE_LEFT,
   x: BOARD_BOX.x + BOARD_BOX.width,
 }
+/** Under the board, between the sidelines, down to the disclosure's band. */
+const STANDS: Box = {
+  x: BOARD_BOX.x,
+  y: BOARD_BOX.y + BOARD_BOX.height,
+  width: BOARD_BOX.width,
+  height: SIDELINE_BOTTOM - BOARD_BOX.y - BOARD_BOX.height,
+}
 const PANEL: Box = {
   ...STAGE_LEFT,
   width: STAGE_RIGHT.x - STAGE_LEFT.x,
@@ -345,6 +353,7 @@ const GEOMETRIES: ReadonlyArray<AnyGeometry> = [
     "title-bar": TITLE_BAR,
     "stage-left": STAGE_LEFT,
     board: BOARD_BOX,
+    stands: STANDS,
     "stage-right": STAGE_RIGHT,
     disclosure: DISCLOSURE,
     captions: CAPTIONS,

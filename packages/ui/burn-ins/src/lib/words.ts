@@ -125,6 +125,11 @@ export const WORDS = {
       about:
         "Across the top of a conversation essay: its title, the section it is in, and a chip for each tally, which counts up as the video goes.",
     },
+    reaction: {
+      name: "Reaction",
+      about:
+        "Simulated listeners beside the cast: an arena, a stream or a retention curve that follows the owner's measured delivery, with a listener panel's quotes; labelled as simulated.",
+    },
     disclosure: {
       name: "Disclosure",
       about:
@@ -236,6 +241,21 @@ export const WORDS = {
       about:
         "A dark plate as wide as its longest line: the owner's part in gold, the agent's in steel.",
     },
+    "arena-v1": {
+      name: "Arena",
+      about:
+        "A bowl of seats seen from the stage: seats empty as the measured delivery falls and fill again as it recovers.",
+    },
+    "stream-v1": {
+      name: "Stream",
+      about:
+        "A live-stream window: a watching count, a share of thumbs up, and now and then a chat bubble.",
+    },
+    "curve-v1": {
+      name: "Curve",
+      about:
+        "A retention curve drawn as the video plays, with a mark where it drops under half.",
+    },
     "badge-v1": {
       name: "Badge",
       about:
@@ -248,6 +268,9 @@ export const WORDS = {
     | "gridiron-v1"
     | "plate-v1"
     | "badge-v1"
+    | "arena-v1"
+    | "stream-v1"
+    | "curve-v1"
     | "terminal-v1"
     | "terminal-v2"
     | "sheet-v1"

@@ -28,7 +28,7 @@
  */
 
 import { execFileSync } from "node:child_process"
-import { existsSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises"
 import { basename, dirname, join, resolve } from "node:path"
 import { parseArgs } from "node:util"
@@ -40,6 +40,8 @@ import {
   conditionTake,
   conversationCutLists,
   ConversationEventSchema,
+  deliverySignal,
+  measuredCallout,
   castFraming,
   CUTS,
   DEFAULT_CONDITIONING,
@@ -60,6 +62,7 @@ import {
 } from "@some-ui/video-render"
 import type {
   Backgrounds,
+  DeliveryWord,
   BurnIn,
   CastFraming,
   ConversationTurn,
@@ -88,6 +91,8 @@ const { values } = parseArgs({
     out: { type: "string" },
     stage: { type: "string", default: "podcast" },
     cut: { type: "string", default: "landscape" },
+    /** A reaction layer over the talk scenes (prototype): `ReactionSchema`. */
+    reaction: { type: "string" },
     ...CALL_OPTIONS,
   },
 })
@@ -750,6 +755,101 @@ function pushOf(shot: Shot, turn: Turn): Partial<Pick<Shot, "overrides">> {
   }
 }
 
+/**
+ * A reaction layer over every talk scene (prototype, two-phones-one-home
+ * snips): the design, how many listeners a full house is, when each owner
+ * word was said in the recording (by turn, word for word with the turn's
+ * words), and the comments: a listener panel's quotes, and measured
+ * call-outs whose words the signal itself gives. Times are ms into a turn.
+ */
+const ReactionSchema = z.strictObject({
+  design: z.enum(["arena-v1", "stream-v1", "curve-v1"]),
+  house: z.number().int().min(20).max(400),
+  said: z.record(
+    z.string(),
+    z.array(
+      z.object({
+        startMs: z.number(),
+        endMs: z.number(),
+        /** Which run of the recording the word is in, where a turn joins several. */
+        run: z.number().int().nonnegative().optional(),
+      })
+    )
+  ),
+  comments: z.array(
+    z.strictObject({
+      turn: z.string(),
+      atMs: z.number().nonnegative(),
+      holdMs: z.number().int().min(1500).max(12000),
+      by: z.enum(["engineer", "lay", "measured"]),
+      /** A panel quote; a measured call-out is worded from the signal. */
+      text: z.string().optional(),
+    })
+  ),
+})
+
+/** Each talk scene's reaction burn-in, from one signal over the turns. */
+function reactionsOf(
+  file: string,
+  list: CutList,
+  turnOf: ReadonlyMap<string, Turn>
+): Map<string, BurnIn> {
+  const r = ReactionSchema.parse(JSON.parse(readFileSync(file, "utf8")))
+  const saidOf = new Map(Object.entries(r.said))
+  const starts = new Map<string, number>()
+  const words: Array<DeliveryWord> = []
+  let at = 0
+  for (const shot of list.shots) {
+    const turn = turnOf.get(shot.id)
+    if (turn === undefined) continue
+    starts.set(shot.id, at)
+    const said = saidOf.get(shot.id) ?? []
+    for (const [i, w] of (shot.take?.words ?? []).entries()) {
+      const s = said.at(i)
+      words.push({
+        text: w.text,
+        startMs: at + shot.voiceInMs + w.startMs,
+        endMs: at + shot.voiceInMs + w.endMs,
+        owner: turn.who === "mo",
+        run: starts.size * 100 + (s?.run ?? 0),
+        ...(s === undefined
+          ? {}
+          : { said: { startMs: s.startMs, endMs: s.endMs } }),
+      })
+    }
+    at += shot.durationMs
+  }
+  const signal = deliverySignal(words, at)
+  const comments = r.comments.map((c) => {
+    const ms = (starts.get(c.turn) ?? 0) + c.atMs
+    const m = signal.measures.at(Math.floor(ms / signal.stepMs))
+    const text =
+      c.by === "measured" && m !== undefined
+        ? measuredCallout(m)
+        : (c.text ?? "")
+    return { atMs: ms, holdMs: c.holdMs, text, by: c.by }
+  })
+  console.log(
+    `reaction: ${JSON.stringify({ retention: signal.retention, comments })}`
+  )
+  return new Map(
+    [...starts].map(([id, fromMs]) => [
+      id,
+      {
+        kind: "reaction",
+        design: r.design,
+        params: {
+          fromMs,
+          stepMs: signal.stepMs,
+          retention: signal.retention,
+          house: r.house,
+          comments,
+        },
+      },
+    ])
+  )
+}
+
 async function video(
   episode: Episode,
   turns: ReadonlyArray<Turn>,
@@ -870,20 +970,27 @@ async function video(
       framedScene(shot, turn === undefined ? null : CAST_OF[turn.who], asking)
     )
   )
+  const reactions =
+    values.reaction === undefined
+      ? new Map<string, BurnIn>()
+      : reactionsOf(here(values.reaction), list, turnOf)
   const cast: CutList = {
     ...list,
-    shots: scenes.map(({ shot, turn, asking }, i) =>
-      turn === undefined
-        ? shot
-        : {
-            ...shot,
-            ...pushOf(shot, turn),
-            burnIns: [
-              ...shot.burnIns,
-              ...castOf(root, shot, turn, asking, framings[i]),
-            ],
-          }
-    ),
+    shots: scenes.map(({ shot, turn, asking }, i) => {
+      if (turn === undefined) return shot
+      const reaction = reactions.get(shot.id)
+      return {
+        ...shot,
+        ...pushOf(shot, turn),
+        burnIns: [
+          ...shot.burnIns,
+          ...castOf(root, shot, turn, asking, framings[i]),
+          ...(reaction === undefined || shot.layout !== "sideline-talk"
+            ? []
+            : [reaction]),
+        ],
+      }
+    }),
   }
   await renderConversationCuts({
     root,
