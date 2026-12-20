@@ -19,6 +19,8 @@ import type { ForeignOutcome } from "@some-ui/intent-kit"
 import { currentTakeOf } from "@some-ui/voice-capture"
 import type { PatternTake } from "@some-ui/voice-capture"
 
+import type { ShareWait } from "@/lib/share-files"
+
 import type { Appended } from "@/lib/bounded-list"
 import type { Draft } from "@/lib/episode-feedback/model"
 import { keepable } from "@/lib/episode-feedback/model"
@@ -42,10 +44,23 @@ type Refused = "video" | "restart"
 /** Where a download stands. */
 export type Sending =
   | { readonly kind: "idle" }
-  | { readonly kind: "making" }
+  /**
+   * `sheetOpened`: Android's sheet has opened (C2459); `behind`: it waits
+   * for an earlier share's sheet to close first (SHR1).
+   */
+  | {
+      readonly kind: "making"
+      readonly sheetOpened: boolean
+      readonly behind: boolean
+    }
   /** `left`: notes whose clip couldn't be read, still waiting. */
   | { readonly kind: "sent"; readonly count: number; readonly left: number }
   | { readonly kind: "cancelled" }
+  /**
+   * The person let the download go (WT1, C2459): no note is marked
+   * downloaded; `mayHaveGone` once the sheet had opened.
+   */
+  | { readonly kind: "letGo"; readonly mayHaveGone: boolean }
   /** `summary` in the person's terms, from the share sheet; null when the zip couldn't be made. */
   | { readonly kind: "failed"; readonly summary: string | null }
 
@@ -79,10 +94,11 @@ export type VideoNotesPorts = {
   }
   /** Where a failure goes: logged, never shown. */
   readonly report: (error: unknown) => void
-  /** Hands the zip to the share sheet. */
+  /** Hands the zip to the share sheet; `wait` lets it go (C2459). */
   readonly share: (
     name: string,
-    zip: Blob
+    zip: Blob,
+    wait: ShareWait
   ) => Promise<ForeignOutcome<"shared" | "cancelled">>
   readonly address: {
     readonly open: (file: Blob) => string
@@ -102,6 +118,11 @@ export type VideoNotes = {
   readonly keepable: (draft: Draft) => boolean
   /** Downloads every note, as one zip, through the share sheet. */
   readonly download: () => void
+  /**
+   * Stops waiting on the download under way (WT1, C2459): nothing is
+   * marked downloaded, and its late answer is dropped.
+   */
+  readonly letGoDownload: () => void
   /** Downloads the waiting notes, then loads the video asked about. */
   readonly downloadThenReplace: () => void
   /** Loads the video asked about; the notes waiting go with the old one. */
@@ -119,6 +140,8 @@ export function createVideoNotes(ports: VideoNotesPorts): VideoNotes {
   let state: State = { ...START, working: ports.store.read() }
   let src: string | null = null
   let sending: Sending = { kind: "idle" }
+  /** The download under way's way out, null while none is. */
+  let sendingStop: AbortController | null = null
   /** The file asked about, kept until it is loaded or called off. */
   let asked: PickedFile | null = null
   let refused: Refused | null = null
@@ -166,7 +189,12 @@ export function createVideoNotes(ports: VideoNotesPorts): VideoNotes {
   const send = async (): Promise<"sent" | "not"> => {
     const { working } = state
     if (working.kind === "empty" || working.notes.length === 0) return "not"
-    sending = { kind: "making" }
+    const controller = new AbortController()
+    sendingStop = controller
+    const { signal } = controller
+    // Read fresh after each wait: a let go can land during any of them.
+    const letGo = (): boolean => signal.aborted
+    sending = { kind: "making", sheetOpened: false, behind: false }
     publish()
     const { index, files } = bundleOf(
       working.video,
@@ -201,11 +229,30 @@ export function createVideoNotes(ports: VideoNotesPorts): VideoNotes {
           : note
       ),
     }
+    // Let go while the clips were read: no sheet, and nothing said again.
+    if (letGo()) return "not"
     const zip = zipOf(indexed, clips)
     const came = await ports.share(
       zipName(working.video),
-      new Blob([new Uint8Array(zip)], { type: "application/zip" })
+      new Blob([new Uint8Array(zip)], { type: "application/zip" }),
+      {
+        signal,
+        onSheet: () => {
+          // A let-go download's sheet never speaks for a later one.
+          if (letGo() || sending.kind !== "making") return
+          sending = { kind: "making", sheetOpened: true, behind: false }
+          publish()
+        },
+        onBehind: () => {
+          if (letGo() || sending.kind !== "making") return
+          sending = { ...sending, behind: true }
+          publish()
+        },
+      }
     )
+    // Let go: what it came to is not said, and nothing is marked (C2459).
+    if (letGo()) return "not"
+    sendingStop = null
     if (came.status === "succeeded" && came.value === "shared") {
       const ids = working.notes
         .filter((note) => note.take === null || !unread.has(note.take))
@@ -233,15 +280,34 @@ export function createVideoNotes(ports: VideoNotesPorts): VideoNotes {
   /** Runs `send` unless one runs; `then` after a download that went out. */
   const download = (then?: () => void): void => {
     if (sending.kind === "making") return
-    send()
+    // This download's way out, so only its own failure speaks for it.
+    const run = send()
+    const mine = sendingStop
+    run
       .then((came) => {
         if (came === "sent") then?.()
       })
       .catch((error: unknown) => {
         ports.report(error)
+        // A download let go of already said so; its late failure doesn't,
+        // nor does it speak for a newer one.
+        // Only a let-go download's failure is dropped: one that threw after
+        // its own answer still ends in words, and frees Download all.
+        if (mine === null || mine.signal.aborted || sending.kind !== "making")
+          return
+        sendingStop = null
         sending = { kind: "failed", summary: null }
         publish()
       })
+  }
+
+  const letGoDownload = (): void => {
+    if (sending.kind !== "making" || sendingStop === null) return
+    const controller = sendingStop
+    sendingStop = null
+    sending = { kind: "letGo", mayHaveGone: sending.sheetOpened }
+    publish()
+    controller.abort()
   }
 
   const replace = (): void => {
@@ -278,6 +344,7 @@ export function createVideoNotes(ports: VideoNotesPorts): VideoNotes {
     },
     keepable: (draft): boolean => keepable(draft, "file", said(draft) !== null),
     download: (): void => download(),
+    letGoDownload,
     downloadThenReplace: (): void => {
       const about = state.asking
       if (about === null) return

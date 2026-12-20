@@ -181,6 +181,7 @@ const DEVICE_MODULES = [
   "apps/www/src/components/studio/take-conveyor.tsx",
   "apps/www/src/components/studio/episode-feedback.tsx",
   "apps/www/src/components/studio/video-notes.tsx",
+  "apps/www/src/components/studio/video-notes-sending.tsx",
   "apps/www/src/components/studio/template-preview.tsx",
   "apps/www/src/components/studio/cards-essay.tsx",
   "apps/www/src/components/studio/spoken.tsx",

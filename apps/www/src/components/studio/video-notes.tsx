@@ -16,7 +16,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react"
-import { assertNever, cn, formatTimecode, listed } from "@some-ui/core-utils"
+import { cn, formatTimecode, listed } from "@some-ui/core-utils"
 import type { Refusal } from "@some-ui/shared"
 import {
   Button,
@@ -36,7 +36,6 @@ import {
 } from "@/lib/episode-feedback"
 import type {
   FileNote,
-  Sending,
   StripKind,
   VideoNotes,
 } from "@/lib/episode-feedback/video-notes"
@@ -54,6 +53,7 @@ import {
 } from "@/lib/episode-feedback/video-notes"
 import type { PinchZoom } from "@/lib/pinch-zoom"
 import { createPinchZoom, transformOf } from "@/lib/pinch-zoom"
+import { SendingNotice } from "@/components/studio/video-notes-sending"
 
 const WORDS = VIDEO_NOTES_WORDS
 
@@ -520,35 +520,6 @@ const Player = ({
   )
 }
 
-const SendingNotice = ({
-  sending,
-}: {
-  sending: Sending
-}): JSX.Element | null => {
-  switch (sending.kind) {
-    case "idle": {
-      return null
-    }
-    case "making": {
-      return <Notice>{WORDS.sending.making}</Notice>
-    }
-    case "sent": {
-      return <Notice>{WORDS.sending.sent(sending.count, sending.left)}</Notice>
-    }
-    case "cancelled": {
-      return <Notice>{WORDS.sending.cancelled}</Notice>
-    }
-    case "failed": {
-      return (
-        <Notice tone="danger">{WORDS.sending.failed(sending.summary)}</Notice>
-      )
-    }
-    default: {
-      return assertNever(sending)
-    }
-  }
-}
-
 /** The notes on this video, by moment, and the download of them all. */
 const NoteList = ({
   notes,
@@ -658,7 +629,7 @@ export const VideoNotesScreen = ({
   const waitingNow = working.kind === "working" ? waiting(working).length : 0
   return (
     <div className="flex flex-col gap-3">
-      <SendingNotice sending={sending} />
+      <SendingNotice sending={sending} letGo={notes.letGoDownload} />
       {refused !== null && (
         <Notice tone="danger">{WORDS.notSaved[refused]}</Notice>
       )}

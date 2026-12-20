@@ -16,6 +16,7 @@ import type {
   VideoNotes,
 } from "@/lib/episode-feedback/video-notes/runtime"
 import { createVideoNotes } from "@/lib/episode-feedback/video-notes/runtime"
+import type { ShareWait } from "@/lib/share-files"
 
 const file = (name: string, size = 10): PickedFile =>
   Object.assign(new Blob([new Uint8Array(size)]), { name })
@@ -32,7 +33,7 @@ type Made = {
 }
 
 type Options = {
-  share?: () => Promise<Shared>
+  share?: (name: string, zip: Blob, wait: ShareWait) => Promise<Shared>
   /** Whether the phone stores a write; true unless a test says. */
   writes?: () => boolean
   audio?: () => Promise<Blob | null>
@@ -181,6 +182,191 @@ describe("the video notes runtime", () => {
     const { state, sending } = notes.getSnapshot()
     expect(sending).toEqual({ kind: "sent", count: 1, left: 0 })
     expect(state.working).toMatchObject({ downloaded: ["a"] })
+  })
+
+  describe("letting a download go (WT1, C2459)", () => {
+    /** A runtime with one note and its download held at the share sheet. */
+    async function held(): Promise<{
+      made: Made
+      wait: () => ShareWait
+      end: (shared: Shared) => void
+    }> {
+      let end: (shared: Shared) => void = () => undefined
+      let handed: ShareWait | null = null
+      const m = made({
+        share: (_name, _zip, wait) => {
+          handed = wait
+          return new Promise<Shared>((resolve) => {
+            end = resolve
+          })
+        },
+      })
+      m.notes.pick(file("essay.mp4"))
+      m.say("a")
+      m.notes.keep(open("a", 1000))
+      m.notes.download()
+      await vi.waitFor(() => expect(m.share).toHaveBeenCalledOnce())
+      return {
+        made: m,
+        wait: (): ShareWait => {
+          if (handed === null) throw new Error("no share was asked")
+          return handed
+        },
+        end: (shared): void => {
+          end(shared)
+        },
+      }
+    }
+
+    it("let go before the sheet opened: aborted, nothing marked, and its late answer dropped", async () => {
+      const { made: m, wait, end } = await held()
+      expect(m.notes.getSnapshot().sending).toEqual({
+        kind: "making",
+        sheetOpened: false,
+        behind: false,
+      })
+      m.notes.letGoDownload()
+      expect(wait().signal.aborted).toBe(true)
+      expect(m.notes.getSnapshot().sending).toEqual({
+        kind: "letGo",
+        mayHaveGone: false,
+      })
+      end({ status: "succeeded", value: "shared" })
+      await settle()
+      expect(m.notes.getSnapshot().sending).toEqual({
+        kind: "letGo",
+        mayHaveGone: false,
+      })
+      expect(m.stored()).toMatchObject({ downloaded: [] })
+    })
+
+    it("let go once the sheet opened: says it may have gone, and still marks nothing", async () => {
+      const { made: m, wait, end } = await held()
+      wait().onSheet()
+      expect(m.notes.getSnapshot().sending).toEqual({
+        kind: "making",
+        sheetOpened: true,
+        behind: false,
+      })
+      m.notes.letGoDownload()
+      expect(m.notes.getSnapshot().sending).toEqual({
+        kind: "letGo",
+        mayHaveGone: true,
+      })
+      end({ status: "succeeded", value: "shared" })
+      await settle()
+      expect(m.stored()).toMatchObject({ downloaded: [] })
+    })
+
+    it("a download after a let go runs, and the old sheet's opening never speaks for it", async () => {
+      const { made: m, wait } = await held()
+      m.notes.letGoDownload()
+      m.share.mockResolvedValueOnce({ status: "succeeded", value: "shared" })
+      m.notes.download()
+      wait().onSheet()
+      wait().onBehind?.()
+      // The old sheet and its wait speak for nothing now.
+      expect(m.notes.getSnapshot().sending).toEqual({
+        kind: "making",
+        sheetOpened: false,
+        behind: false,
+      })
+      await settle()
+      expect(m.notes.getSnapshot().sending).toEqual({
+        kind: "sent",
+        count: 1,
+        left: 0,
+      })
+    })
+  })
+
+  it("says a download waits behind an earlier share's sheet (SHR1)", async () => {
+    const handed: { wait: ShareWait | null } = { wait: null }
+    const m = made({
+      share: (_name, _zip, wait) => {
+        handed.wait = wait
+        return new Promise<Shared>(() => undefined)
+      },
+    })
+    m.notes.pick(file("essay.mp4"))
+    m.say("a")
+    m.notes.keep(open("a", 1000))
+    m.notes.download()
+    await vi.waitFor(() => expect(handed.wait).not.toBeNull())
+    handed.wait?.onBehind?.()
+    expect(m.notes.getSnapshot().sending).toMatchObject({ behind: true })
+  })
+
+  it("a let-go download's late failure never speaks for a newer one", async () => {
+    let calls = 0
+    let failFirst: (error: unknown) => void = () => undefined
+    const m = made({
+      share: () => {
+        calls += 1
+        return calls === 1
+          ? new Promise<Shared>((_resolve, reject) => {
+              failFirst = reject
+            })
+          : new Promise<Shared>(() => undefined)
+      },
+    })
+    m.notes.pick(file("essay.mp4"))
+    m.say("a")
+    m.notes.keep(open("a", 1000))
+    m.notes.download()
+    await vi.waitFor(() => expect(calls).toBe(1))
+    m.notes.letGoDownload()
+    m.notes.download()
+    await vi.waitFor(() => expect(calls).toBe(2))
+    failFirst(new Error("late"))
+    await settle()
+    expect(m.notes.getSnapshot().sending).toMatchObject({ kind: "making" })
+  })
+
+  it("a failure after the download's own answer ends in words, and Download all works again", async () => {
+    let writes = 0
+    const m = made({
+      // The pick is stored; the mark after the share throws.
+      writes: () => {
+        writes += 1
+        if (writes > 1) throw new Error("store")
+        return true
+      },
+    })
+    m.notes.pick(file("essay.mp4"))
+    m.say("a")
+    m.notes.keep(open("a", 1000))
+    m.notes.download()
+    await vi.waitFor(() =>
+      expect(m.notes.getSnapshot().sending).toEqual({
+        kind: "failed",
+        summary: null,
+      })
+    )
+    m.notes.download()
+    expect(m.notes.getSnapshot().sending).toMatchObject({ kind: "making" })
+  })
+
+  it("a let go while the clips are read opens no sheet", async () => {
+    let read: (blob: Blob) => void = () => undefined
+    const m = made({
+      audio: () =>
+        new Promise<Blob>((resolve) => {
+          read = resolve
+        }),
+    })
+    m.notes.pick(file("essay.mp4"))
+    m.say("a")
+    m.notes.keep(open("a", 1000))
+    m.notes.download()
+    m.notes.letGoDownload()
+    read(new Blob([new Uint8Array([7])]))
+    await settle()
+    expect(m.share).not.toHaveBeenCalled()
+    expect(m.notes.getSnapshot().sending).toEqual({
+      kind: "letGo",
+      mayHaveGone: false,
+    })
   })
 
   it("reopens the same video without asking, after a relaunch", () => {
