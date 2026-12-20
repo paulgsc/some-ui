@@ -576,6 +576,8 @@ export const STUDIO_WORDS = {
     listening: "Listening…",
     stop: "Done talking",
     finishing: "Finishing…",
+    /** Not now while finishing, with nothing heard yet. */
+    finishLetGo: "Stopped waiting for the words. Say it again, or type it.",
     keepSaid: (ms: number): string => `Note this at ${formatTimecode(ms)}`,
     again: "Say it again",
     drop: "Let it go",

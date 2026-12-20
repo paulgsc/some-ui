@@ -486,11 +486,14 @@ also has a way out.
 >   back to Watch (`stopWatch` in `apps/www/src/lib/call-videos/runtime.ts`,
 >   `stop` in `apps/www/src/lib/cards-essay-video/runtime.ts` and
 >   `apps/www/src/lib/template-preview/runtime.ts`), a later Watch starting
->   once the stopped one's last write is done; and a pull down to check
+>   once the stopped one's last write is done; a pull down to check
 >   again (`apps/www/src/components/pull-to-check.tsx`, over `letGo` in
 >   `apps/www/src/lib/pull-refresh/runtime.ts`), whose "Not now" stops
 >   waiting on a check that may run to its 20 s deadline, its late answer
->   dropped.
+>   dropped; and a note said in Studio's Watch while it finishes
+>   (`packages/ui/soundbites/src/components/studio/spoken-note.tsx`, over
+>   `finishLetGo` in `packages/ui/soundbites/src/lib/studio/machine.ts`),
+>   whose "Not now" takes the words heard so far, still to be confirmed.
 > - _Falsified by_ a hunk to a named surface that disables a control on a
 >   wait whose state no longer reaches its `<WaitingNotice>` (said in a plain
 >   `Notice`, or not at all), that passes a `briefWait` for a wait that can
@@ -603,6 +606,10 @@ also has a way out.
 > `video-fetch.tsx`, which disables nothing; the groups are unchanged.
 > Amended with row 25: a pull's check says its wait with a way out, from
 > `pull-to-check.tsx`, which disables nothing; the groups are unchanged.
+> Amended with row 18: a said note's finishing says its wait with a way
+> out, from `spoken-note.tsx`, which takes Watch's Say button with it, so
+> `watch.tsx` falls from 7 to 6 in `Grandfathered:`, and 104 files (204
+> sites) are `Grandfathered:`; the check passes.
 
 ## One translation per fact: every module receives it
 
