@@ -221,7 +221,7 @@ const RECORDS_FRICTION = SNAPSHOT_EPOCH >= FRICTION_EPOCH
 const HAND_OFFS_EPOCH = 43
 
 /** Whether this build offers the copy for any chat: its snapshot's epoch is new enough. */
-const HANDS_OFF = SNAPSHOT_EPOCH >= HAND_OFFS_EPOCH
+const OFFERS_HAND_OFFS = SNAPSHOT_EPOCH >= HAND_OFFS_EPOCH
 
 /**
  * The week's ports (RR13), with the week open now among those this phone
@@ -256,7 +256,7 @@ export function phoneRustWeekPorts(
         verdicts: SENDS_VERDICTS,
         opening: RECORDS_OPENING,
         friction: RECORDS_FRICTION,
-        copy: HANDS_OFF ? copyText : null,
+        copy: OFFERS_HAND_OFFS ? copyText : null,
         player: audioPlayer,
         // The interview week's pace (C734): the owner sets it once.
         pace: bandPace(browserLocalStorage),

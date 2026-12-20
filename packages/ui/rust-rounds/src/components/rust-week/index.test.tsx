@@ -695,21 +695,24 @@ describe("a ticket's flow (RR25, RR29)", () => {
     const partner = within(readPage).getByRole("region", {
       name: FLOW.partner.heading,
     })
-    expect(within(partner).queryByText(FLOW.partner.back)).toBeNull()
+    const gemini = (): HTMLElement =>
+      within(partner).getByRole("button", { name: FLOW.partner.with.gemini })
+    // The choices are there before any copy, waiting on one.
+    expect(within(partner).getByText(FLOW.partner.back)).toBeInTheDocument()
+    expect(gemini()).toBeDisabled()
     fireEvent.click(
       within(partner).getByRole("button", { name: FLOW.partner.copy })
     )
     await settle()
     expect(copied[0]).toContain(`# Rust Rounds: ${first.id}`)
     expect(screen.getByText(FLOW.partner.copied)).toBeInTheDocument()
-    fireEvent.click(
-      within(partner).getByRole("button", { name: FLOW.partner.with.gemini })
-    )
+    expect(gemini()).toBeEnabled()
+    fireEvent.click(gemini())
     await settle()
-    expect(within(partner).queryByText(FLOW.partner.back)).toBeNull()
     expect(
-      within(partner).getByText(FLOW.partner.kept(FLOW.partner.with.gemini))
+      screen.getByText(FLOW.partner.cameBack("gemini"))
     ).toBeInTheDocument()
+    expect(gemini()).toHaveAttribute("aria-pressed", "true")
     unmount()
   })
 

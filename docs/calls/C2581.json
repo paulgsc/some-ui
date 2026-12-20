@@ -2,6 +2,7 @@
   "id": "C2581",
   "made": "2026-12-20",
   "by": "claude",
+  "moves": "C2551",
   "paths": [
     "some-ui:packages/core-utils/src/lib/hand-off.ts",
     "some-ui:packages/ui/rust-rounds/src/lib/partner-copy/index.ts",
@@ -12,9 +13,11 @@
     "some-ui:packages/ui/rust-rounds/src/components/rust-week/work-it-through.tsx",
     "some-ui:packages/ui/rust-rounds/src/lib/tutor-copy/index.ts",
     "some-ui:apps/www/src/lib/agent-export/index.ts",
-    "some-ui:apps/www/src/lib/rust-rounds/index.ts"
+    "some-ui:apps/www/src/lib/rust-rounds/index.ts",
+    "some-ui:packages/ui/rust-rounds/src/lib/play/machine.ts",
+    "some-ui:packages/ui/rust-rounds/src/components/copy-fallback.tsx"
   ],
-  "chose": "How RR35 (#4057) lands, on C2551's family. (1) The hand-off family is one compile-time union in @some-ui/core-utils (hand-off.ts): HandOff = tutor | agent | partner, with what all three share: the return a chat comes back with (CameBack: claude | chatgpt | gemini | other | none), the fence a copy quotes text in (fenced, lifted from tutor-copy), and the title each case opens with (handOffTitle, an exhaustive switch). core-utils because the cases live in two workspaces that may not reach each other: tutor and partner in Rust Rounds, which hold the round's data, and agent in apps/www, which alone reaches the phone's history; each case is still built beside the data it reads. (2) The partner copy (lib/partner-copy) carries the chat's part (question the owner, answer nothing until they commit), the week's story and role, the ticket, its SLA rows and figures, each piece of real code with RR32's codeRefName and codeRefLink and each repository at that commit, every fork with its options as the phone shows them less which one is recommended, and the drill. The owner's picks go in only when they switch 'Put my picks in the copy' on; a fork decided in their own words says so without the words, so no voice take is ever in a copy. (3) The record is per ticket, not per fork as C2551 put it: the copy's unit is a ticket (all its forks share its setup and code), and #4057 names the record handedOff { purpose, ticket, at }. It is still a member of the week's send beside verdicts (WeekSent.handOffs, each { ticket, purpose, at, cameBack? }), never a home kind. On the phone each hand-off and each return is appended to one list (weekHandOffs), which only grows, and folded at Send; a return said again is kept beside the earlier and the later counts; a return said alone is something to send again. (4) A hand-off is kept only once the copy lands on the clipboard; a refused copy keeps nothing and leaves its text on screen to select. (5) It is offered only from HAND_OFFS_EPOCH 43, paulgsc/server#1587's, and a send holding hand-offs waits on the phone until home serves this build.",
+  "chose": "How RR35 (#4057) lands, on C2551's family; it moves C2551 in one detail only, the record's unit (3). (1) The hand-off family is one compile-time union in @some-ui/core-utils (hand-off.ts): HandOff = tutor | agent | partner. What it shares, and what it does not, is said there. All three share the union and the title each opens with (handOffTitle, an exhaustive switch). The two copied by clipboard, tutor and partner, share the copy step (CopyState, startCopy, settleCopy, runCopy: each copy numbered, an older one's answer stale), lifted from the tutor's play machine, which now runs on it; the fence a copy quotes text in (fenced, lifted from tutor-copy); and the fold a refused copy is selected from (CopyFallback). The agent's is files on the share sheet, whose wait is shareFiles'. The return is not shared: each case's is a different fact, asked where its case lives. The tutor's is the chat's reply, pasted back as the next round; the agent's is the owner saying the files arrived, which marks reflections shared; the partner's is which model, if any (CameBack), kept as how they worked. One return type would be a union of three facts no reader reads together. core-utils because the cases live in two workspaces that may not reach each other; each case is still built beside the data it reads. (2) The partner copy (lib/partner-copy) carries the chat's part (question the owner, answer nothing until they commit), the week's story and role, the ticket, its SLA rows and figures, each piece of real code with RR32's codeRefName and codeRefLink and each repository at that commit (codeRepoLink), every fork with its options as the phone shows them, in a seeded order of their own and less which one is recommended, and the drill. The owner's picks go in only when they switch 'Put my picks in the copy' on; a fork decided in their own words says so without the words, so no voice take is ever in a copy. (3) The record is per ticket, not per fork as C2551 put it: the copy's unit is a ticket (all its forks share its setup and code), and #4057 names the record handedOff { purpose, ticket, at }. It is still a member of the week's send beside verdicts (WeekSent.handOffs, each { ticket, purpose, at, cameBack? }), never a home kind. On the phone each hand-off and each return is appended to one list (weekHandOffs), which only grows, and folded at Send; a return said again is kept beside the earlier and the later counts; a return said alone is something to send again. (4) A hand-off is kept only once the copy lands on the clipboard; a refused copy keeps nothing, is said as a danger Notice, and its text is folded under the button to select. The screen holds still (HS1): the return's choices are always shown, gray until this ticket has been copied, the one kept reads as pressed, and what was just done is a Notice. (5) It is offered only from HAND_OFFS_EPOCH 43, paulgsc/server#1587's, and a send holding hand-offs waits on the phone until home serves this build.",
   "options": [
     "a third copy module beside copyForTutor and shareAgentExport, sharing nothing; rejected: the owner's 'always the family, not the granular' and #4057's 'a third case of one compile-time union'",
     "the union in @some-ui/rust-rounds; rejected: apps/www's agent export would then depend on Rust Rounds for a type that is not about rounds",
@@ -23,9 +26,19 @@
     "the hand-off per ticket on the week's send (chosen)",
     "keep the hand-off when the copy is tapped; rejected: a refused copy would read as a hand-off that never happened",
     "keep it once the copy lands (chosen)",
-    "leave each option's case out of the copy; rejected: the phone shows it, and the chat needs the same choices the owner sees; only the recommendation is held back (chosen)"
+    "leave each option's case out of the copy; rejected: the phone shows it, and the chat needs the same choices the owner sees; only the recommendation is held back (chosen)",
+    "the partner runtime with a copy machine of its own; rejected: it would duplicate the tutor's (play/machine.ts), the family's 'one mechanism, two cases' (chosen: the lifted copy step)",
+    "one return type over all three cases; rejected: the tutor's reply, the agent's arrival and the partner's model are three facts no reader reads together"
   ],
   "gray": "Where the union lives, what the copy holds back, the record's unit and when a hand-off counts are choices the owner sees in the chat and in what the routine reads, and #4057 and C2551 settle them only in part (C2551 says per fork, #4057 per ticket).",
-  "undo": "Record a call that moves this one. Drop WorkItThrough from flow.tsx and the copy port from apps/www's week ports; WeekSent.handOffs and weekHandOffs then stay unread, and the list kept on the phone stays as the record.",
-  "refs": ["#4057", "#2231", "#4050", "#4054", "#4089", "#4092", "server#1587"]
+  "undo": "Record a call that moves this one. Drop WorkItThrough from flow.tsx and the copy port from apps/www's week ports; WeekSent.handOffs and weekHandOffs then stay unread, and the list kept on the phone stays as the record. The tutor keeps the lifted copy step.",
+  "refs": [
+    "#4057",
+    "#2231",
+    "#4050",
+    "#4054",
+    "#4089",
+    "#4092",
+    "server#1587"
+  ]
 }

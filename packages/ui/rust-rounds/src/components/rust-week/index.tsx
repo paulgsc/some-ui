@@ -961,11 +961,21 @@ const WeekScreens = ({ ports, back, onRounds }: RustWeekProps): JSX.Element => {
       )}
       {handOffNotice !== null && (
         <Notice
-          key={handOffNotice}
-          tone={handOffNotice === "notKept" ? "danger" : undefined}
+          key={
+            handOffNotice.kind === "cameBack"
+              ? `cameBack:${handOffNotice.with}`
+              : handOffNotice.kind
+          }
+          tone={
+            handOffNotice.kind === "notKept" || handOffNotice.kind === "failed"
+              ? "danger"
+              : undefined
+          }
           onDismiss={() => week.handOff?.dispatch({ type: "noticeDismissed" })}
         >
-          {WORDS.flow.partner[handOffNotice]}
+          {handOffNotice.kind === "cameBack"
+            ? WORDS.flow.partner.cameBack(handOffNotice.with)
+            : WORDS.flow.partner[handOffNotice.kind]}
         </Notice>
       )}
       {pasting.notice !== null && (

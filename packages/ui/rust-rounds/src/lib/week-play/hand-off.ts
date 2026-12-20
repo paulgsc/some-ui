@@ -28,8 +28,20 @@ import type { Pick as ForkPick } from "@rust-rounds/lib/decisions"
 import { currentPick } from "@rust-rounds/lib/decisions"
 import type { Week } from "@rust-rounds/lib/formats/week"
 import { copyForPartner } from "@rust-rounds/lib/partner-copy"
-import type { CameBack, CameBackWith, KeyedStorage } from "@some-ui/core-utils"
-import { assertNever, createListeners } from "@some-ui/core-utils"
+import type {
+  CameBack,
+  CameBackWith,
+  CopySignal,
+  CopyState,
+  KeyedStorage,
+} from "@some-ui/core-utils"
+import {
+  assertNever,
+  createListeners,
+  runCopy,
+  settleCopy,
+  startCopy,
+} from "@some-ui/core-utils"
 
 import type { HandOffMade, WeekHandOff } from "./hand-off-record"
 import { PARTNER } from "./hand-off-record"
@@ -71,15 +83,6 @@ function latestOf(
   return latest
 }
 
-/** `ticket`'s latest hand-off, while it waits on its return; else null. */
-export function awaitingReturn(
-  handOffs: ReadonlyArray<WeekHandOff>,
-  ticket: string
-): WeekHandOff | null {
-  const latest = latestOf(handOffs, ticket)
-  return latest !== undefined && latest.cameBack === undefined ? latest : null
-}
-
 /** `ticket`'s latest hand-off that came back, or null. */
 export function lastReturn(
   handOffs: ReadonlyArray<WeekHandOff>,
@@ -88,17 +91,20 @@ export function lastReturn(
   return latestOf(handOffs, ticket)?.cameBack ?? null
 }
 
+/** What the screen says once, over itself (HS1). */
+type HandOffNotice =
+  | { readonly kind: "copied" | "failed" | "notKept" }
+  /** A return kept, said with what it came back with. */
+  | { readonly kind: "cameBack"; readonly with: CameBackWith }
+
 type HandOffState = {
   /** Whether the owner's picks go in the copy: off until they switch it on. */
   readonly prediction: boolean
-  /** A copy under way, by its sequence number, or null. */
-  readonly copying: number | null
-  /** The text of a copy the clipboard refused, to select by hand. */
-  readonly failed: { readonly ticket: string; readonly text: string } | null
+  /** The copy, by attempt (the family's copy step); `what` is the ticket. */
+  readonly copy: CopyState<string>
   /** This week's hand-offs, as kept. */
   readonly made: ReadonlyArray<HandOffMade>
-  /** Said over the screen once. */
-  readonly notice: "copied" | "notKept" | "failed" | null
+  readonly notice: HandOffNotice | null
 }
 
 type HandOffEvent =
@@ -111,23 +117,8 @@ type HandOffEvent =
     }
   | { readonly type: "noticeDismissed" }
 
-/** What the runtime reports back to the step. */
-type HandOffSignal =
-  | { readonly type: "copied"; readonly seq: number; readonly ticket: string }
-  | {
-      readonly type: "copyFailed"
-      readonly seq: number
-      readonly ticket: string
-      readonly text: string
-    }
-
 type HandOffEffect =
-  | {
-      readonly type: "copy"
-      readonly seq: number
-      readonly ticket: string
-      readonly text: string
-    }
+  | { readonly type: "copy"; readonly seq: number; readonly text: string }
   | { readonly type: "keep"; readonly made: HandOffMade }
 
 type HandOffInputs = {
@@ -136,8 +127,6 @@ type HandOffInputs = {
   readonly picks: (ticket: string) => ReadonlyArray<ForkPick | null>
   /** Now, ISO. */
   readonly now: string
-  /** The next copy's sequence number. */
-  readonly seq: number
 }
 
 type HandOffStep = {
@@ -145,10 +134,10 @@ type HandOffStep = {
   readonly effects: ReadonlyArray<HandOffEffect>
 }
 
-/** The pure step. A signal from a copy that isn't the one under way is stale and changes nothing. */
+/** The pure step. The clipboard's answer to a copy that isn't the one under way is stale and changes nothing. */
 function stepHandOff(
   state: HandOffState,
-  event: HandOffEvent | HandOffSignal,
+  event: HandOffEvent | CopySignal,
   inputs: HandOffInputs
 ): HandOffStep {
   const stay = { state, effects: [] }
@@ -166,38 +155,35 @@ function stepHandOff(
         ticket,
         prediction: state.prediction ? inputs.picks(ticket.id) : null,
       })
+      const copy = startCopy(state.copy, ticket.id)
       return {
-        state: { ...state, copying: inputs.seq, failed: null },
-        effects: [{ type: "copy", seq: inputs.seq, ticket: ticket.id, text }],
+        state: { ...state, copy },
+        effects: [{ type: "copy", seq: copy.seq, text }],
       }
     }
-    case "copied": {
-      if (event.seq !== state.copying) return stay
+    case "copied":
+    case "copyFailed": {
+      const copy = settleCopy(state.copy, event)
+      if (copy === state.copy) return stay
+      if (copy.kind !== "copied") {
+        return {
+          state: { ...state, copy, notice: { kind: "failed" } },
+          effects: [],
+        }
+      }
       const made: HandOffMade = {
         kind: "handedOff",
-        ticket: event.ticket,
+        ticket: copy.what,
         at: inputs.now,
       }
       return {
         state: {
           ...state,
-          copying: null,
+          copy,
           made: [...state.made, made],
-          notice: "copied",
+          notice: { kind: "copied" },
         },
         effects: [{ type: "keep", made }],
-      }
-    }
-    case "copyFailed": {
-      if (event.seq !== state.copying) return stay
-      return {
-        state: {
-          ...state,
-          copying: null,
-          failed: { ticket: event.ticket, text: event.text },
-          notice: "failed",
-        },
-        effects: [],
       }
     }
     case "cameBack": {
@@ -213,7 +199,11 @@ function stepHandOff(
         at: inputs.now,
       }
       return {
-        state: { ...state, made: [...state.made, made] },
+        state: {
+          ...state,
+          made: [...state.made, made],
+          notice: { kind: "cameBack", with: event.with },
+        },
         effects: [{ type: "keep", made }],
       }
     }
@@ -254,11 +244,9 @@ export function handOffRuntime(ports: HandOffPorts): HandOffRuntime {
   const kept = weekHandOffs(ports.storage)
   const picksKept = weekPicks(ports.storage)
   const listeners = createListeners()
-  let seq = 0
   let state: HandOffState = {
     prediction: false,
-    copying: null,
-    failed: null,
+    copy: { kind: "idle", seq: 0, what: "" },
     made: ofWeek(kept.list() ?? [], week.id),
     notice: null,
   }
@@ -269,30 +257,18 @@ export function handOffRuntime(ports: HandOffPorts): HandOffRuntime {
     return forks.map((_, index) => currentPick(ofThisWeek, ticket, index + 1))
   }
 
-  function send(event: HandOffEvent | HandOffSignal): void {
-    if (event.type === "copy") seq += 1
+  function send(event: HandOffEvent | CopySignal): void {
     const before = state
     const next = stepHandOff(state, event, {
       week,
       picks,
       now: new Date(ports.now()).toISOString(),
-      seq,
     })
     state = next.state
     for (const effect of next.effects) {
       switch (effect.type) {
         case "copy": {
-          ports.copy(effect.text).then(
-            () =>
-              send({ type: "copied", seq: effect.seq, ticket: effect.ticket }),
-            () =>
-              send({
-                type: "copyFailed",
-                seq: effect.seq,
-                ticket: effect.ticket,
-                text: effect.text,
-              })
-          )
+          runCopy(ports.copy, effect.seq, effect.text, send)
           break
         }
         case "keep": {
@@ -301,7 +277,7 @@ export function handOffRuntime(ports: HandOffPorts): HandOffRuntime {
             state = {
               ...state,
               made: state.made.filter((each) => each !== effect.made),
-              notice: "notKept",
+              notice: { kind: "notKept" },
             }
           }
           break

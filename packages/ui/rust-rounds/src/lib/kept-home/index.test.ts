@@ -112,6 +112,28 @@ describe("keptGoing", () => {
     expect(going(true)).toEqual([opened])
   })
 
+  it("holds a week sent with hand-offs to a chat until home serves this build (RR35)", () => {
+    const storage = inMemoryStorage()
+    const handedOff: WeekSent = {
+      ...SENT,
+      handOffs: [
+        {
+          ticket: "QM-311",
+          purpose: "partner",
+          at: SENT.at,
+          cameBack: { with: "claude", at: SENT.at },
+        },
+      ],
+    }
+    weeksSent(storage).keep((kept) => [...kept, handedOff])
+    const going = (served: boolean): ReadonlyArray<unknown> =>
+      keptGoing(storage, MID, served)
+        .filter(({ kind }) => kind === "rustWeeks")
+        .map(({ wire }) => wire)
+    expect(going(false)).toEqual([])
+    expect(going(true)).toEqual([handedOff])
+  })
+
   it("sends only a week's latest send, and nothing once the week has closed (RR22)", () => {
     const storage = inMemoryStorage()
     const again: WeekSent = {

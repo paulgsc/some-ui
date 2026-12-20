@@ -12,10 +12,25 @@
  *   the owner, questioning them and answering nothing until they commit
  *   (`copyForPartner`, `@some-ui/rust-rounds`' `lib/partner-copy`).
  *
- * What the cases share lives here: the union itself, so a fourth is a new
- * member every `switch` over `purpose` must meet; what a case comes back
- * with (`CameBack`), since the app can't see another app and asks on return;
- * and `fenced`, the one way a copy quotes text a chat must read verbatim.
+ * What the cases share, and what they don't:
+ *
+ * - **Shared by all three:** the union itself, so a fourth case is a new
+ *   member every `switch` over `purpose` must meet, and the title each opens
+ *   with (`handOffTitle`).
+ * - **Shared by the two copied by clipboard** (tutor and partner): the copy
+ *   step (`CopyState`, `startCopy`, `settleCopy`, `runCopy`), which numbers
+ *   each copy so a late answer from an older one is stale, and `fenced`,
+ *   the one way a copy quotes text a chat must read verbatim (with Rust
+ *   Rounds' `CopyFallback`, where a refused copy is selected). The agent's is
+ *   files on the share sheet, whose wait is `shareFiles`'.
+ * - **Not shared: the return.** Each case's return is a different fact,
+ *   asked where its case lives. The tutor's is the chat's reply, pasted
+ *   back and taken as the next round. The agent's is the owner saying the
+ *   files arrived, which marks the reflections in them shared. The
+ *   partner's is which model, if any, the owner worked it through with
+ *   (`CameBack`), kept as how they worked. One return type would be a union
+ *   of three facts no reader reads together.
+ *
  * Where each case is built stays with the data it reads: the tutor's and the
  * partner's in Rust Rounds, the agent's in apps/www, which alone reaches the
  * phone's history.
@@ -30,8 +45,6 @@ export type HandOff =
   | { readonly purpose: "agent" }
   | {
       readonly purpose: "partner"
-      /** The week's id: `2026-w52`. */
-      readonly week: string
       /** The ticket worked through: `QM-311`. */
       readonly ticket: string
     }
@@ -88,4 +101,66 @@ export function fenced(text: string, language: string): string {
   )
   const fence = "`".repeat(Math.max(3, longest + 1))
   return [fence + language, text.replace(/\n$/, ""), fence].join("\n")
+}
+
+/**
+ * A copy to the clipboard, by attempt: `seq` numbers each one, so the
+ * answer of an older copy lands as stale. `what` says what the copy holds
+ * (the tutor's log or its fix, a partner's ticket); a refused copy keeps its
+ * `text`, to be selected by hand.
+ */
+export type CopyState<W> =
+  | {
+      readonly kind: "idle" | "copying" | "copied"
+      readonly seq: number
+      readonly what: W
+    }
+  | {
+      readonly kind: "failed"
+      readonly seq: number
+      readonly what: W
+      readonly text: string
+    }
+
+/** What the clipboard answered for copy `seq`. */
+export type CopySignal =
+  | { readonly type: "copied"; readonly seq: number }
+  | { readonly type: "copyFailed"; readonly seq: number; readonly text: string }
+
+/** A new copy of `what` under way, numbered after `copy`. */
+export const startCopy = <W>(copy: CopyState<W>, what: W): CopyState<W> => ({
+  kind: "copying",
+  seq: copy.seq + 1,
+  what,
+})
+
+/**
+ * `copy` once the clipboard answered `signal`: copied, or failed with its
+ * text. `copy` itself, unchanged, when the answer is stale (not the copy
+ * under way).
+ */
+export function settleCopy<W>(
+  copy: CopyState<W>,
+  signal: CopySignal
+): CopyState<W> {
+  if (copy.kind !== "copying" || copy.seq !== signal.seq) return copy
+  return signal.type === "copied"
+    ? { ...copy, kind: "copied" }
+    : { ...copy, kind: "failed", text: signal.text }
+}
+
+/**
+ * Puts `text` on the clipboard through `write` and tells `settle` what it
+ * answered, as a signal for copy `seq`: the one wait both copied cases make.
+ */
+export function runCopy(
+  write: (text: string) => Promise<void>,
+  seq: number,
+  text: string,
+  settle: (signal: CopySignal) => void
+): void {
+  write(text).then(
+    () => settle({ type: "copied", seq }),
+    () => settle({ type: "copyFailed", seq, text })
+  )
 }

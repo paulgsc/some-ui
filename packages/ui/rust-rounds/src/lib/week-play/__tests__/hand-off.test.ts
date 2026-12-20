@@ -7,7 +7,6 @@
 import { TALLOWBROOK_WEEK_FILE } from "@rust-rounds/lib/sample-week/tallowbrook"
 import { readWeek } from "@rust-rounds/lib/week-check"
 import {
-  awaitingReturn,
   handOffRuntime,
   handOffsOf,
   lastReturn,
@@ -98,9 +97,7 @@ describe("handOffsOf", () => {
       },
       { ticket: "TB-101", purpose: "partner", at: "e" },
     ])
-    expect(awaitingReturn(folded, "TB-101")?.at).toBe("e")
     expect(lastReturn(folded, "TB-101")).toBeNull()
-    expect(awaitingReturn(folded, "TB-102")).toBeNull()
   })
 })
 
@@ -113,8 +110,8 @@ describe("the hand-off runtime", () => {
     expect(runtime.getSnapshot().made).toEqual([])
     await board.settle(0, true)
     expect(runtime.getSnapshot()).toMatchObject({
-      copying: null,
-      notice: "copied",
+      copy: { kind: "copied", what: TICKET },
+      notice: { kind: "copied" },
       made: [{ kind: "handedOff", ticket: TICKET, at: AT }],
     })
     expect(weekHandOffs(storage).list()).toEqual([
@@ -127,9 +124,9 @@ describe("the hand-off runtime", () => {
     const { runtime, board } = runtimeOn(storage)
     runtime.dispatch({ type: "copy", ticket: TICKET })
     await board.settle(0, false)
-    expect(runtime.getSnapshot().failed).toEqual({
-      ticket: TICKET,
-      text: board.texts[0],
+    expect(runtime.getSnapshot()).toMatchObject({
+      copy: { kind: "failed", what: TICKET, text: board.texts[0] },
+      notice: { kind: "failed" },
     })
     expect(weekHandOffs(storage).list()).toEqual([])
   })
@@ -198,7 +195,10 @@ describe("the hand-off runtime", () => {
     runtime.subscribe(listener)
     runtime.dispatch({ type: "copy", ticket: TICKET })
     await board.settle(0, true)
-    expect(runtime.getSnapshot()).toMatchObject({ made: [], notice: "notKept" })
+    expect(runtime.getSnapshot()).toMatchObject({
+      made: [],
+      notice: { kind: "notKept" },
+    })
     runtime.dispatch({ type: "noticeDismissed" })
     expect(runtime.getSnapshot().notice).toBeNull()
     expect(listener).toHaveBeenCalled()

@@ -10,7 +10,8 @@
  * - **Never the lead.** Each option is in as the phone shows it, its
  *   decision, its case and the model it rests on, so the owner and the chat
  *   speak of the same choices; which one the routine recommends is left
- *   out, so the chat doesn't start from it.
+ *   out, and the options go in an order of their own (`forkLines`), so the
+ *   chat doesn't start from it.
  * - **The owner's prediction only when they ask** (`prediction`): their
  *   pick at each fork, by option. A fork they decided for themselves says
  *   so, without the words, which are a voice take, and no take ever goes in
@@ -22,13 +23,15 @@
 import type { Pick as ForkPick } from "@rust-rounds/lib/decisions"
 import type { CodeExcerpt, Ticket, Week } from "@rust-rounds/lib/formats/week"
 import { codeLanguageOf } from "@rust-rounds/lib/week-play/code"
-import type { CodeRepo } from "@some-ui/core-utils"
 import {
   CODE_REPOS,
   codeRefLink,
   codeRefName,
+  codeRepoLink,
   fenced,
+  fnv1a,
   handOffTitle,
+  shuffledBySeed,
 } from "@some-ui/core-utils"
 
 export type PartnerCopyInput = {
@@ -50,10 +53,6 @@ const PARTNER = [
   "- The code is pinned to a commit, so the links show exactly the lines I'm reading. Open them if you can; the lines are below too.",
 ]
 
-/** A repository at a commit, on GitHub. */
-const repoAt = (repo: CodeRepo, commit: string): string =>
-  `https://github.com/${CODE_REPOS[repo]}/tree/${commit}`
-
 function codeLines(code: ReadonlyArray<CodeExcerpt>): Array<string> {
   if (code.length === 0) return []
   const lines = ["## The code", ""]
@@ -72,7 +71,7 @@ function codeLines(code: ReadonlyArray<CodeExcerpt>): Array<string> {
   for (const { repo, commit } of code) {
     pinned.set(
       `${repo}@${commit}`,
-      `- ${CODE_REPOS[repo]} at ${commit}: ${repoAt(repo, commit)}`
+      `- ${CODE_REPOS[repo]} at ${commit}: ${codeRepoLink({ repo, commit })}`
     )
   }
   lines.push(
@@ -84,11 +83,23 @@ function codeLines(code: ReadonlyArray<CodeExcerpt>): Array<string> {
   return lines
 }
 
+/**
+ * Each fork's options in an order of their own, the same for the same
+ * ticket and fork whatever order the file lists them in: the file's order
+ * is the routine's, and a chat could read
+ * the recommended one from where it habitually sits. Their letters stay the
+ * phone's, so the owner and the chat name the same option.
+ */
 function forkLines(ticket: Ticket): Array<string> {
   const lines = ["## The forks I decide", ""]
   ticket.forks.forEach((fork, index) => {
     lines.push(`${index + 1}. ${fork.question}`)
-    for (const option of fork.options) {
+    // By letter first, so the file's order can't reach the shuffle.
+    const order = shuffledBySeed(
+      [...fork.options].sort((a, b) => (a.id < b.id ? -1 : 1)),
+      fnv1a(`${ticket.id}:${index + 1}`)
+    )
+    for (const option of order) {
       lines.push(
         `   - ${option.id}: ${option.decision}`,
         `     Its case: ${option.why}`,
@@ -131,7 +142,7 @@ export function copyForPartner(input: PartnerCopyInput): string {
     ...ticket.figures.map(({ id, text }) => `- ${id}: ${text}`),
   ]
   const lines = [
-    `# ${handOffTitle({ purpose: "partner", week: week.id, ticket: ticket.id })}`,
+    `# ${handOffTitle({ purpose: "partner", ticket: ticket.id })}`,
     "",
     ...PARTNER,
     "",

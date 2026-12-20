@@ -87,6 +87,23 @@ describe("copyForPartner", () => {
     expect(copy.toLowerCase()).not.toContain("recommend")
   })
 
+  it("lists the options in an order of their own, whatever the file's", () => {
+    const reversed = {
+      ...TICKET,
+      forks: TICKET.forks.map((fork) => ({
+        ...fork,
+        options: [...fork.options].reverse(),
+      })),
+    }
+    expect(
+      copyForPartner({
+        week: { ...withCode, tickets: [reversed, ...rest] },
+        ticket: reversed,
+        prediction: null,
+      })
+    ).toBe(copy)
+  })
+
   it("leaves the prediction out until it is switched on", () => {
     expect(copy).not.toContain("## What I predicted")
   })
