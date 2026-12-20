@@ -51,13 +51,15 @@ const grown = (essay: Essay, set: (draft: Essay, n: number) => void): Essay =>
 
 /**
  * The sample with points answered by takes of their own (RR24): QM-311's
- * whole take beside point 1's own, QM-312 answered only point by point, and
- * QM-313's silence beside point 2's own, so the beside table cites a take
- * under every kind of row.
+ * whole take beside point 1's own, QM-312 answered only point by point
+ * (its third point left, so unlisted, as version 8 leaves it), and QM-313's
+ * silence beside point 2's own, which brings a comparison and one dive, so
+ * the beside table cites a take under every kind of row; and QM-311 worked
+ * through with every model (RR35), the longest "how you worked" line.
  */
 export function byPoints(): Essay {
   const essay = structuredClone(sample())
-  const own = (mark: "covered" | "partly" | "missing"): EssayPointAnswer => ({
+  const own = (mark: "covered" | "partly"): EssayPointAnswer => ({
     kind: "take",
     transcript: "Said on its own.",
     mark: mark === "covered" ? { mark } : { mark, note: "What it left out." },
@@ -78,8 +80,20 @@ export function byPoints(): Essay {
   second.answer = { kind: "silence", opened: 1 }
   answer(1, 0, own("partly"))
   answer(1, 1, own("partly"))
-  answer(1, 2, own("missing"))
   answer(2, 1, own("covered"))
+  const third = essay.tickets.at(2)
+  const dive = essay.tickets.at(0)?.dives.at(0)
+  if (third === undefined || dive === undefined)
+    throw new Error("the sample changed shape")
+  third.beside = { said: "Point 2, said on its own, beside the best fit." }
+  third.dives = [{ ...dive, point: 1 }]
+  // How it was worked (RR35), at its longest, on SOLO's label line.
+  const first = essay.tickets.at(0)
+  if (first !== undefined)
+    first.worked = {
+      kind: "with",
+      models: ["claude", "chatgpt", "gemini", "other"],
+    }
   return essay
 }
 
@@ -178,13 +192,15 @@ export function withForks(): Essay {
       because: "one allocation per batch, and the rate holds",
     },
     said: "The agent listed three options. None meets all three constraints.",
+    // A pick of the recommended (A), placed `reasoned` as a pick of it is:
+    // a fork left alone is never judged from version 8 (C2553).
     judged: {
-      decision: { kind: "recommended-by-default" },
+      decision: { kind: "option", option: "A" },
       verdict: {
         kind: "off",
         why: "A breaks S1: a `String` per field allocates on every record.",
       },
-      placement: "trusted",
+      placement: "reasoned",
     },
   }
   return essay
@@ -226,7 +242,8 @@ export function atTheLimit(): ReadonlyArray<Essay> {
     grown(base, (e, n) => {
       for (const ticket of e.tickets)
         if (ticket.answer.kind === "take")
-          for (const mark of ticket.answer.marks) mark.note = prose(n, n)
+          for (const mark of ticket.answer.marks)
+            if (mark !== null) mark.note = prose(n, n)
     }),
     grown(base, (e, n) => {
       for (const ticket of e.tickets)

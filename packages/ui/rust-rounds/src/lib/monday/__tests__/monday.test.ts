@@ -10,6 +10,7 @@ import {
   judgedWeek,
   openingOf,
   prepare,
+  workedOf,
 } from "@rust-rounds/lib/monday/bundle"
 import {
   DIVE_WORDS_LEAST,
@@ -20,6 +21,7 @@ import {
 import { notesNamed } from "@rust-rounds/lib/monday/mailbox"
 import {
   heardByNote,
+  readFinalRecord,
   TranscriptSchema,
   WeekRecordSchema,
 } from "@rust-rounds/lib/monday/record"
@@ -41,7 +43,7 @@ import {
 } from "@rust-rounds/lib/sample-week"
 import { readWeek, WEEK_V2_MAX_BYTES } from "@rust-rounds/lib/week-check"
 import { isRecord } from "@some-ui/core-utils"
-import { ESSAY_VOICES_VERSION, parseEssay } from "@some-ui/video-render"
+import { ESSAY_DONE_VERSION, parseEssay } from "@some-ui/video-render"
 import { describe, expect, it } from "vitest"
 import { z } from "zod"
 
@@ -95,8 +97,9 @@ describe("the Monday routine, on the sample week", () => {
     expect(essay.value.next.week).toBe("2026-w47")
     // One week of answers: the role line waits for three (RR19, C269).
     expect(essay.value.weeks.role.fits).toBe("Not worked out yet")
-    // Every essay takes the voices' version (C841).
-    expect(essay.value.template.version).toBe(ESSAY_VOICES_VERSION)
+    // Every essay takes the newest version (C841), which speaks only to
+    // what was done (C2553).
+    expect(essay.value.template.version).toBe(ESSAY_DONE_VERSION)
     expect(essay.value.weeks.concepts.map((c) => c.cells)).toEqual([
       [4],
       [4],
@@ -479,7 +482,10 @@ describe("a take home couldn't make out (HEARD2, #3072; EH1)", () => {
     const given = values()
     const first = given.essays[0]?.tickets[0]
     if (first === undefined) throw new Error("the sample changed shape")
+    // Nothing it said can be read: no reading, no comparison, no dive (C2553).
     delete first.answer
+    delete first.beside
+    first.dives = []
     return given
   }
 
@@ -511,21 +517,12 @@ describe("a take home couldn't make out (HEARD2, #3072; EH1)", () => {
     })
   })
 
-  it("takes no marks, no SOLO level and no guess", () => {
+  it("takes no marks and no SOLO level", () => {
     const prepared = unheard()
-    const reading = values()
-    const guess = values()
-    const silence = guess.essays[0]?.tickets[2]?.answer
-    const first = guess.essays[0]?.tickets[0]
-    if (first === undefined || silence === undefined) throw new Error("shape")
-    first.answer = silence
-    const problems = (given: Values): ReadonlyArray<string> => {
-      const done = finish({ ...prepared, values: given, runs: RUNS })
-      return done.ok ? [] : done.problems
-    }
-    const why = "QM-311: home couldn't make out the take, so leave answer out"
-    expect(problems(reading)).toEqual([why])
-    expect(problems(guess)).toEqual([why])
+    const done = finish({ ...prepared, values: values(), runs: RUNS })
+    expect(done.ok ? [] : done.problems).toEqual([
+      "QM-311: home couldn't make out the take, so leave answer out",
+    ])
   })
 
   it("counts in the decay record as neither shown, silent nor decayed (RR19)", () => {
@@ -659,16 +656,15 @@ describe("finish", () => {
     ])
   })
 
-  it("refuses a guess on an answered ticket, and marks on a silence", () => {
+  it("refuses an answered ticket with no reading, and a reading of a silence (C2553)", () => {
     const given = values()
     const [first, , third] = given.essays[0]?.tickets ?? []
     if (first === undefined || third === undefined) throw new Error("shape")
-    const reading = first.answer
-    first.answer = third.answer
-    third.answer = reading
+    third.answer = first.answer
+    delete first.answer
     expect(problemsOf(given)).toEqual([
-      "QM-311: answered, so it takes marks and a SOLO level, not a guess",
-      "QM-313: left unanswered, so it takes a guess at why, not marks",
+      "QM-311: answered, so it takes marks and a SOLO level",
+      "QM-313: left unanswered, so leave answer out: nothing is said of what wasn't done",
     ])
   })
 
@@ -876,6 +872,11 @@ describe("a week answered point by point (RR24)", () => {
       { point: 2, mark: "partly", solo },
     ]
     third.points = [{ point: 2, mark: "covered", solo: { ...solo, level: 4 } }]
+    // Point 2, said on its own, brings a comparison and a dive (C2553).
+    const dive = given.essays[0]?.tickets[0]?.dives[0]
+    if (dive === undefined) throw new Error("the sample changed shape")
+    third.beside = "Point 2, said on its own, beside the best fit: covered."
+    third.dives = [{ ...dive, point: 1 }]
     return given
   }
 
@@ -953,7 +954,8 @@ describe("a week answered point by point (RR24)", () => {
       },
       { kind: "silence", opened: 2, unheard: true },
     ])
-    expect(third?.answer.kind === "silence" && third.answer.guess).toBeTruthy()
+    // A point left is left: nothing is said of it (C2553).
+    expect(third?.answer).toEqual({ kind: "silence", opened: 2 })
     expect(third?.points.map((p) => p.answer?.kind)).toEqual([
       undefined,
       "take",
@@ -1014,32 +1016,39 @@ describe("a week answered point by point (RR24)", () => {
       if (!found) throw new Error("shape")
       return found
     }
+    const reading = (
+      given: Values
+    ): NonNullable<Values["essays"][number]["tickets"][number]["answer"]> => {
+      const read = ticket(given, 0).answer
+      if (read === undefined) throw new Error("shape")
+      return read
+    }
     expect(
       problemsOf((given) => {
-        ticket(given, 1).answer = { guess: "A guess." }
+        ticket(given, 1).answer = reading(given)
         ticket(given, 2).points = []
       })
     ).toEqual([
-      "QM-312: every point was answered by a take of its own, so leave answer out",
-      "QM-313 point 2: answered by its own take, so it takes a mark and a SOLO level, not nothing",
+      "QM-312: answered only point by point, so leave answer out and read each point in points",
+      "QM-313 point 2: answered by its own take, so it takes a mark and a SOLO level",
     ])
     expect(
       problemsOf((given) => {
-        ticket(given, 1).points?.push({ point: 3, guess: "A guess." })
-        ticket(given, 0).points = [{ point: 1, guess: "A guess." }]
-        delete ticket(given, 2).answer
+        ticket(given, 1).points?.push({ point: 3, mark: "covered", solo })
+        ticket(given, 0).points = [{ point: 1, mark: "covered", solo }]
+        ticket(given, 2).answer = reading(given)
       })
     ).toEqual([
       "QM-311: point 1 wasn't answered by a take of its own, so leave it out of points",
       "QM-312 point 3: home couldn't make out its own take, so leave it out of points",
-      "QM-313: some points were left unanswered, so it takes a guess at why, not nothing",
+      "QM-313: answered only point by point, so leave answer out and read each point in points",
     ])
   })
 })
 
 /**
  * RR29 (#3257): the after-deadline best fit of a `/2` week's forks
- * (`some-ui.rust-monday-values/2`). Each listed option is set against the
+ * (`some-ui.rust-monday-values/2`, now `/3`). Each listed option is set against the
  * week's stated constraints by id, the best is named, listed or hidden,
  * and nothing rests on a constraint the week didn't state.
  */
@@ -1083,7 +1092,7 @@ describe("a fork's best fit (RR29)", () => {
     if (first === undefined) throw new Error("shape")
     return {
       ...given,
-      schema: "some-ui.rust-monday-values/2",
+      schema: "some-ui.rust-monday-values/3",
       essays: [
         {
           ...given.essays[0],
@@ -1244,5 +1253,101 @@ describe("the transcripts monday pull fetches (PN1)", () => {
       expect(notesNamed(records)).toEqual(new Set(records.flatMap(named)))
     expect(notesNamed([pointed])).toContain("note-311-2")
     expect(notesNamed([inTheWay])).toContain("note-311-friction")
+  })
+})
+
+/**
+ * How a ticket was worked (RR35, #4057; C2553): code's, from home's record of
+ * its hand-offs, shown beside understanding in the essay and never a mark
+ * against it. A ticket with none on record says nothing, since an older home
+ * or phone never asked.
+ */
+describe("how a ticket was worked (RR35)", () => {
+  const AT = "2026-11-14T20:00:00.000Z"
+  const back = (
+    with_: "claude" | "chatgpt" | "gemini" | "other" | "none"
+  ): { at: string; cameBack: { with: typeof with_; at: string } } => ({
+    at: AT,
+    cameBack: { with: with_, at: AT },
+  })
+
+  it("names each model said on return, or says it was copied and worked alone, or nothing was said", () => {
+    expect(workedOf(undefined)).toBeNull()
+    expect(workedOf([])).toBeNull()
+    expect(workedOf([back("gemini"), back("claude"), back("claude")])).toEqual({
+      kind: "with",
+      models: ["claude", "gemini"],
+    })
+    expect(workedOf([back("none")])).toEqual({ kind: "alone" })
+    expect(workedOf([{ at: AT }, back("none")])).toEqual({ kind: "unsaid" })
+    expect(workedOf([{ at: AT }, back("other")])).toEqual({
+      kind: "with",
+      models: ["other"],
+    })
+    // A word a newer phone adds reads as another model, and home's record
+    // holding it is read, never refused.
+    expect(
+      workedOf([{ at: AT, cameBack: { with: "copilot", at: AT } }])
+    ).toEqual({ kind: "with", models: ["other"] })
+    const held = record()
+    const read = readFinalRecord({
+      ...held,
+      tickets: held.tickets.map((t) => ({
+        ...t,
+        handOffs: [{ at: AT, cameBack: { with: "copilot", at: AT } }],
+      })),
+    })
+    expect(read.ok).toBe(true)
+  })
+
+  it("shows it only on a comparison: a ticket left unanswered carries none", () => {
+    const held = record()
+    const silent = held.tickets.findIndex((t) => t.take === null)
+    if (silent === -1) throw new Error("the sample has a silence")
+    const { bundle, history } = samplePrepared({
+      records: [
+        {
+          ...held,
+          tickets: held.tickets.map((t, i) =>
+            i === silent ? { ...t, handOffs: [back("gemini")] } : t
+          ),
+        },
+      ],
+    })
+    expect(bundle.essays[0]?.tickets[silent]?.worked).toEqual({
+      kind: "with",
+      models: ["gemini"],
+    })
+    const done = finish({ bundle, history, values: values(), runs: RUNS })
+    if (!done.ok) throw new Error(done.problems.join("\n"))
+    const essay = parseEssay(done.files[0]?.body)
+    if (!essay.ok) throw new Error(essay.problems.join("\n"))
+    expect(essay.value.tickets[silent]?.worked).toBeUndefined()
+  })
+
+  it("carries it from home's record into the essay, and leaves the reading as it was", () => {
+    const held = record()
+    const { bundle, history } = samplePrepared({
+      records: [
+        {
+          ...held,
+          tickets: held.tickets.map((t, i) =>
+            i === 0 ? { ...t, handOffs: [back("claude")] } : t
+          ),
+        },
+      ],
+    })
+    const done = finish({ bundle, history, values: values(), runs: RUNS })
+    if (!done.ok) throw new Error(done.problems.join("\n"))
+    const essay = parseEssay(done.files[0]?.body)
+    if (!essay.ok) throw new Error(essay.problems.join("\n"))
+    const [first, second] = essay.value.tickets
+    expect(first?.worked).toEqual({ kind: "with", models: ["claude"] })
+    expect(second?.worked).toBeUndefined()
+    const plain = finish({ ...samplePrepared(), values: values(), runs: RUNS })
+    if (!plain.ok) throw new Error(plain.problems.join("\n"))
+    const before = parseEssay(plain.files[0]?.body)
+    if (!before.ok) throw new Error(before.problems.join("\n"))
+    expect(first?.answer).toEqual(before.value.tickets[0]?.answer)
   })
 })

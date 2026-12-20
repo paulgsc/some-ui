@@ -21,9 +21,14 @@
  *   refuses a send whose answer names a take said for anything else, so a
  *   friction take is never scored, and the routine reads it from the week's
  *   record (RR34).
+ * - **focus:** a goal said for the routine to fold into the week, on the
+ *   week rather than a ticket, `<week>:FOCUS:<at>` (RR34, #4056, C2551),
+ *   `at` the moment it was started. Never an answer, as friction is; the
+ *   routine reads it from the week's record, or through an ask whose `ref`
+ *   it is (`lib/focus`).
  *
  * A ticket's id is capitals, digits and a dash (`QM-311`), and a week's
- * `2026-w46`, so neither holds a colon, `opening` or `PASTE`.
+ * `2026-w46`, so neither holds a colon, `opening`, `PASTE` or `FOCUS`.
  */
 import { TICKET_KEY } from "@rust-rounds/lib/formats/week"
 import { assertNever } from "@some-ui/core-utils"
@@ -45,6 +50,7 @@ type TakeOf =
     }
   | { readonly kind: "opening"; readonly week: string; readonly n: number }
   | { readonly kind: "paste"; readonly week: string; readonly at: string }
+  | { readonly kind: "focus"; readonly week: string; readonly at: string }
   | {
       readonly kind: "friction"
       readonly week: string
@@ -53,6 +59,7 @@ type TakeOf =
     }
 
 const PASTE = "PASTE"
+const FOCUS = "FOCUS"
 const FRICTION = "friction"
 
 const frictionStepOf = (part: string): FrictionStep | null =>
@@ -80,6 +87,9 @@ export function lineOf(of: TakeOf): string {
     case "paste": {
       return ticketLine(of.week, `${PASTE}:${of.at}`)
     }
+    case "focus": {
+      return ticketLine(of.week, `${FOCUS}:${of.at}`)
+    }
     case "friction": {
       return ticketLine(of.week, `${of.ticket}:${of.step}:${FRICTION}`)
     }
@@ -98,6 +108,10 @@ export function takeOf(line: string): TakeOf | null {
   if (item.startsWith(`${PASTE}:`)) {
     const pasted = item.slice(PASTE.length + 1)
     return pasted === "" ? null : { kind: "paste", week, at: pasted }
+  }
+  if (item.startsWith(`${FOCUS}:`)) {
+    const started = item.slice(FOCUS.length + 1)
+    return started === "" ? null : { kind: "focus", week, at: started }
   }
   if (item.endsWith(`:${FRICTION}`)) {
     const [ticket, step, ...more] = item
@@ -120,21 +134,48 @@ export function takeOf(line: string): TakeOf | null {
     : { kind: "point", week, ticket, point }
 }
 
-/** Whether a take under way on `answers` (a pattern's) is one of what's in the way. */
-export const isFrictionLine = (answers: string | null): boolean =>
-  answers !== null && takeOf(answers)?.kind === "friction"
+/**
+ * Whether a take of `of` goes home as soon as it is said (`./said-takes`):
+ * what's in the way at a step (RR33) and a focus (RR34), which no Send
+ * ever names as an answer.
+ */
+export function goesAtOnce(of: TakeOf): boolean {
+  switch (of.kind) {
+    case "friction":
+    case "focus": {
+      return true
+    }
+    case "ticket":
+    case "point":
+    case "opening":
+    case "paste": {
+      return false
+    }
+    default: {
+      return assertNever(of)
+    }
+  }
+}
+
+/** Whether a take under way on `answers` (a pattern's) is one that goes home as soon as it is said. */
+export function isSaidAtOnceLine(answers: string | null): boolean {
+  const of = answers === null ? null : takeOf(answers)
+  return of !== null && goesAtOnce(of)
+}
 
 /**
  * Whether a take of `of` may go only to a home that serves this build: a
  * home older than the purpose refuses its `ref`, and a note refused is
- * never sent again (RR24's points, #3269's opening, RR33's friction). A
+ * never sent again (RR24's points, #3269's opening, RR33's friction, RR34's
+ * focus). A
  * whole ticket's take and a paste's note go to any home.
  */
 export function waitsOnServed(of: TakeOf): boolean {
   switch (of.kind) {
     case "point":
     case "opening":
-    case "friction": {
+    case "friction":
+    case "focus": {
       return true
     }
     case "ticket":

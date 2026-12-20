@@ -234,7 +234,7 @@ describe("the essay's stage", () => {
     const dive = essayAt(essay(), "dive-4").view
     expect(
       dive.section === "dive" && [dive.ticket.id, dive.n, dive.dive.title]
-    ).toEqual(["QM-312", 2, "What `clear` and `push_str` do to the bytes"])
+    ).toEqual(["QM-312", 2, "Why an arena fits, and `Cow` and `Arc` don't"])
     // The opening conversation (#3269), first after the brand: the one
     // asking speaks each question, then the owner's take answers it.
     const opened = {

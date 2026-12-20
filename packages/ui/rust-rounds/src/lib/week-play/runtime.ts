@@ -15,6 +15,7 @@
  */
 import type { DecisionsSent } from "@rust-rounds/lib/decisions"
 import { atSend } from "@rust-rounds/lib/decisions"
+import type { RoundsAsk } from "@rust-rounds/lib/focus"
 import type { HeldWeek } from "@rust-rounds/lib/weeks"
 import type { WorkPorts } from "@rust-rounds/lib/work-tracker/runtime"
 import type { KeyedStorage } from "@some-ui/core-utils"
@@ -53,8 +54,8 @@ import {
 
 import type { FlowRuntime } from "./flow-runtime"
 import { createFlow } from "./flow-runtime"
-import type { FrictionRuntime } from "./friction"
-import { frictionRuntime } from "./friction"
+import type { FocusRuntime } from "./focus"
+import { focusRuntime } from "./focus"
 import type { HomeOpening, HomeWeekRecord } from "./opening"
 import { hereTake, inPlace, OPENING_UNKNOWN, openingPlace } from "./opening"
 import { ticketOpens } from "./opens"
@@ -67,6 +68,8 @@ import {
   openingOf,
   pointItem,
 } from "./points"
+import type { SaidTakesRuntime } from "./said-takes"
+import { saidTakesRuntime } from "./said-takes"
 import type {
   HomeWeekSent,
   OpeningSpec,
@@ -83,7 +86,7 @@ import {
   weekPicks,
   weeksSent,
 } from "./store"
-import { isFrictionLine, ticketLine } from "./take-of"
+import { isSaidAtOnceLine, ticketLine } from "./take-of"
 
 export type RustWeekPorts = {
   /** The week to play: the one this phone holds that is open now. */
@@ -136,11 +139,24 @@ export type RustWeekPorts = {
    */
   readonly opening?: boolean
   /**
-   * A take of what's in the way at a step (RR33, `./friction`), where this
+   * A take of what's in the way at a step (RR33, `./said-takes`), where this
    * build's home keeps them (`FRICTION_EPOCH` in apps/www); absent or
    * false, no step offers one. Fixed for the week's opening.
    */
   readonly friction?: boolean
+  /**
+   * A focus said on the week, for the routine to fold in (RR34, `lib/focus`),
+   * where this build's home keeps its take and its ask (the contract epoch
+   * apps/www gates it on, which the phone's ask store brings, C2563); absent
+   * or false, the week offers none. Fixed for the week's opening.
+   */
+  readonly focus?: boolean
+  /**
+   * Keeps an ask of the routine on the phone until home holds it (C2561),
+   * and says whether it could: a focus folded in sooner than Monday
+   * (RR34). Absent, the week offers no focus.
+   */
+  readonly askRoutine?: (ask: RoundsAsk) => boolean
   /** Note `take`'s audio from home (MD8's read), asked once; never rejects. */
   readonly homeAudio?: (take: string) => Promise<Blob | null>
   /** What plays a take from home. */
@@ -211,10 +227,15 @@ export type RustWeek = {
   /** The week's opening (#3269), where it is read and recorded; else null. */
   readonly opening: OpeningRuntime | null
   /**
-   * What's in the way at a step, said (RR33, `./friction`), where the flow
-   * runs and this build's home keeps it; else null.
+   * The takes that go home as soon as they are said (`./said-takes`): what's
+   * in the way at a step (RR33), where the flow runs, and a focus (RR34),
+   * where this build's home keeps them; else null.
    */
-  readonly friction: FrictionRuntime | null
+  readonly said: SaidTakesRuntime | null
+  /** Whether the week offers what's in the way at a step: where the flow runs and home keeps it. */
+  readonly offers: { readonly friction: boolean }
+  /** A focus said on the week (RR34, `./focus`), where it is offered; else null. */
+  readonly focus: FocusRuntime | null
   /** The screen is showing. Returns the detach. */
   readonly attach: () => () => void
 }
@@ -316,9 +337,11 @@ export function createRustWeek(ports: RustWeekPorts): RustWeek {
         },
       })
     : null
-  const friction =
-    flow !== null && ports.friction === true
-      ? frictionRuntime(ports.takes, week.id)
+  const askRoutine = ports.focus === true ? ports.askRoutine : undefined
+  const offersFocus = askRoutine !== undefined
+  const said =
+    (flow !== null && ports.friction === true) || offersFocus
+      ? saidTakesRuntime(ports.takes, week.id)
       : null
   const readAtHome = (): WeekAtHome =>
     weekAtHome(sends.list() ?? [], week, ports.homeHolds, homeSaid)
@@ -403,7 +426,12 @@ export function createRustWeek(ports: RustWeekPorts): RustWeek {
     bundle,
     flow,
     opening,
-    friction,
+    said,
+    offers: { friction: flow !== null && ports.friction === true },
+    focus:
+      askRoutine === undefined
+        ? null
+        : focusRuntime(week.id, ports.now, askRoutine),
     paste: pasteRuntime(
       ports.takes,
       pasteStores(ports.storage),
@@ -466,7 +494,7 @@ export function createRustWeek(ports: RustWeekPorts): RustWeek {
           : Promise.resolve()
       void asking.then(askSent)
       const stopOpening = opening?.attach() ?? ((): void => undefined)
-      const stopFriction = friction?.attach() ?? ((): void => undefined)
+      const stopSaid = said?.attach() ?? ((): void => undefined)
       // Leaving a question, by Use this one or a swipe, stops what plays.
       let at = flow?.getSnapshot().at
       const stopPaging =
@@ -496,8 +524,8 @@ export function createRustWeek(ports: RustWeekPorts): RustWeek {
         if (step === undefined) return
         const ticket = itemOf(machine.spec.items[state.index] ?? "").ticket
         // A take under way is on screen at its voice, wherever it was asked,
-        // save one of what's in the way, which is said at its own step.
-        const inTheWay = isFrictionLine(
+        // save one that goes at once, which is said at its own place.
+        const inTheWay = isSaidAtOnceLine(
           ports.takes.pattern.getSnapshot().answers
         )
         const asked =
@@ -542,7 +570,7 @@ export function createRustWeek(ports: RustWeekPorts): RustWeek {
       return (): void => {
         stopPaging()
         stopOpening()
-        stopFriction()
+        stopSaid()
         stopKept()
         stopFollow()
         stopOpens()

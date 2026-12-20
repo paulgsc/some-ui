@@ -55,6 +55,29 @@ const TicketRecordSchema = z.object({
     )
     .default([]),
   opens: z.int().nonnegative(),
+  /**
+   * Each time the ticket was copied to work through with a model (RR35,
+   * #4057), with the owner's word on return when given. A home from before
+   * it, and a ticket never copied, say none.
+   */
+  handOffs: z
+    .array(
+      z.object({
+        at: Instant,
+        cameBack: z
+          .object({
+            /**
+             * claude, chatgpt, gemini, other or none, as the phone keeps
+             * them; read as a string so a word a newer phone adds never
+             * refuses the week's record (`workedOf` reads it as other).
+             */
+            with: z.string(),
+            at: Instant,
+          })
+          .optional(),
+      })
+    )
+    .optional(),
 })
 
 export const WeekRecordSchema = z.object({

@@ -1,14 +1,16 @@
 /**
- * What's in the way at a step of a ticket, said aloud (RR33, #4055): a take
- * with a purpose on the week's own desk of takes, never a recorder of its
- * own (C2551). Its line is `<week>:<ticket>:<step>:friction` (`./take-of`),
- * which is also its voice note's `ref` on home.
+ * Takes that go home as soon as they are said (C2551): what's in the way at
+ * a step of a ticket (RR33, #4055), `<week>:<ticket>:<step>:friction`, and a
+ * focus said for the routine to fold into the week (RR34, #4056),
+ * `<week>:FOCUS:<at>` (`./take-of`'s `goesAtOnce`). Each is a take with a
+ * purpose on the week's own desk of takes, never a recorder of its own, and
+ * its line is also its voice note's `ref` on home.
  *
- * - **Never scored.** It is no bundle item, so Send never names it as an
- *   answer, and home refuses an answer whose take was said for anything
- *   else. The routine reads it from the week's record (RR34).
+ * - **Never scored.** Neither is a bundle item, so Send never names one as
+ *   an answer, and home refuses an answer whose take was said for anything
+ *   else. The routine reads them from the week's record (RR34).
  * - **It goes home as soon as it is said.** The desk holds every take until
- *   it is let go (`send: "on-confirm"`); a friction take is let go once it
+ *   it is let go (`send: "on-confirm"`); one of these is let go once it
  *   ends, and whatever a past opening couldn't let go is let go at this one
  *   (`settle`), so none waits on a Send that will never name it.
  * - **Every one is kept.** A new take never supersedes the one before: each
@@ -17,13 +19,13 @@
  *   let it go, is the state's `notice`, which the week's screen shows as a
  *   `Notice`; nothing in the step's layout changes.
  *
- * `stepFriction` is the pure step; `frictionRuntime` runs it over the desk.
+ * `stepSaid` is the pure step; `saidTakesRuntime` runs it over the desk.
  */
 import { assertNever, createListeners } from "@some-ui/core-utils"
 import type { BundleTakes, PatternTake } from "@some-ui/voice-capture"
 
 import type { FrictionStep } from "./take-of"
-import { isFrictionLine, lineOf, takeOf } from "./take-of"
+import { goesAtOnce, isSaidAtOnceLine, lineOf, takeOf } from "./take-of"
 
 /** The line a friction take of `week`'s `ticket` at `step` is said on. */
 export const frictionLine = (
@@ -32,12 +34,25 @@ export const frictionLine = (
   step: FrictionStep
 ): string => lineOf({ kind: "friction", week, ticket, step })
 
-type FrictionState = {
+/** The line a focus said in `week`, started at `at` (ISO 8601), is said on. */
+export const focusLine = (week: string, at: string): string =>
+  lineOf({ kind: "focus", week, at })
+
+/** What a take that goes at once is said for, within its week. */
+type Said =
+  | {
+      readonly kind: "friction"
+      readonly ticket: string
+      readonly step: FrictionStep
+    }
+  | { readonly kind: "focus"; readonly at: string }
+
+type SaidState = {
   /** What the screen says once: a take gone home, or one the phone couldn't let go. */
   readonly notice: "kept" | "notKept" | null
 }
 
-type FrictionEvent =
+type SaidEvent =
   /** The desk's takes changed, or the week opened (`quiet`: say nothing). */
   | {
       readonly type: "takes"
@@ -48,46 +63,49 @@ type FrictionEvent =
   | { readonly type: "released"; readonly released: boolean }
   | { readonly type: "noticeDismissed" }
 
-type FrictionEffect = {
+type SaidEffect = {
   readonly type: "release"
   readonly ids: ReadonlyArray<string>
   readonly quiet: boolean
 }
 
-type FrictionStepResult = {
-  readonly state: FrictionState
-  readonly effects: ReadonlyArray<FrictionEffect>
+type SaidStepResult = {
+  readonly state: SaidState
+  readonly effects: ReadonlyArray<SaidEffect>
 }
 
 /**
- * The friction takes on the desk that still wait to go home, of any week:
+ * The takes on the desk that go at once and still wait to go home, of any week:
  * one whose screen was left while it was kept goes from whichever week
  * opens next. Those in `skip` (the phone couldn't let them go this
  * opening) are left for the next.
  */
-function waitingFriction(
+function waitingSaid(
   takes: ReadonlyArray<PatternTake>,
   skip: ReadonlySet<string>
 ): ReadonlyArray<string> {
   return takes
-    .filter(
-      (take) =>
-        takeOf(take.answers)?.kind === "friction" &&
+    .filter((take) => {
+      const of = takeOf(take.answers)
+      return (
+        of !== null &&
+        goesAtOnce(of) &&
         take.waits === true &&
         !skip.has(take.id)
-    )
+      )
+    })
     .map((take) => take.id)
 }
 
-/** The pure step (`frictionRuntime` runs it); `skip` as `waitingFriction`'s. */
-function stepFriction(
-  state: FrictionState,
-  event: FrictionEvent,
+/** The pure step (`saidTakesRuntime` runs it); `skip` as `waitingSaid`'s. */
+function stepSaid(
+  state: SaidState,
+  event: SaidEvent,
   skip: ReadonlySet<string>
-): FrictionStepResult {
+): SaidStepResult {
   switch (event.type) {
     case "takes": {
-      const ids = waitingFriction(event.takes, skip)
+      const ids = waitingSaid(event.takes, skip)
       return {
         state,
         effects:
@@ -111,21 +129,36 @@ function stepFriction(
   }
 }
 
-export type FrictionRuntime = {
-  readonly getSnapshot: () => FrictionState
+export type SaidTakesRuntime = {
+  readonly getSnapshot: () => SaidState
   readonly subscribe: (listener: () => void) => () => void
-  /** Starts a friction take of `ticket` at `step`, or stops the one under way. */
-  readonly tap: (ticket: string, step: FrictionStep) => void
+  /** Starts a take for `said`, or stops the one under way. */
+  readonly tap: (said: Said) => void
   readonly dismiss: () => void
-  /** The screen is showing: lets go of each friction take as it ends. Returns the detach. */
+  /** The screen is showing: lets go of each such take as it ends. Returns the detach. */
   readonly attach: () => () => void
 }
 
-export function frictionRuntime(
+/** The line `said` is said on in `week`. */
+function saidLine(week: string, said: Said): string {
+  switch (said.kind) {
+    case "friction": {
+      return frictionLine(week, said.ticket, said.step)
+    }
+    case "focus": {
+      return focusLine(week, said.at)
+    }
+    default: {
+      return assertNever(said)
+    }
+  }
+}
+
+export function saidTakesRuntime(
   takes: BundleTakes,
   week: string
-): FrictionRuntime {
-  let state: FrictionState = { notice: null }
+): SaidTakesRuntime {
+  let state: SaidState = { notice: null }
   const listeners = createListeners()
   // Takes the phone couldn't let go this opening: never asked again until
   // the next (`attach`), so a desk that tells its listeners of a release
@@ -135,8 +168,8 @@ export function frictionRuntime(
   // what it tells is this release's own outcome.
   let releasing = false
 
-  function send(event: FrictionEvent): void {
-    const next = stepFriction(state, event, refused)
+  function send(event: SaidEvent): void {
+    const next = stepSaid(state, event, refused)
     if (next.state !== state) {
       state = next.state
       listeners.notify()
@@ -161,18 +194,18 @@ export function frictionRuntime(
     send({ type: "takes", takes: takes.takes.getSnapshot(), quiet })
   }
 
-  /** A friction take is under way or being kept on the desk. */
+  /** A take that goes at once is under way or being kept on the desk. */
   const saying = (): boolean =>
-    isFrictionLine(takes.pattern.getSnapshot().answers)
+    isSaidAtOnceLine(takes.pattern.getSnapshot().answers)
 
   seen(true)
 
   return {
     getSnapshot: () => state,
     subscribe: listeners.add,
-    tap(ticket, step): void {
+    tap(said): void {
       // Stopping is the same tap; a new take never supersedes an earlier.
-      takes.pattern.tap(frictionLine(week, ticket, step), null)
+      takes.pattern.tap(saidLine(week, said), null)
     },
     dismiss: () => send({ type: "noticeDismissed" }),
     attach(): () => void {
