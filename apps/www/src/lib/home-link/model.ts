@@ -43,6 +43,8 @@ export type UnpairedNote =
   | "lost"
   /** The record is there, but the phone could not read it just now. */
   | "unreadable"
+  /** This build of the app has no way to keep a pairing (#3972): no retry changes it. */
+  | "cant-pair"
 
 export type PairFailure =
   | "unreachable"
@@ -56,6 +58,8 @@ export type PairFailure =
   | "not-set-up"
   | "not-home"
   | "not-kept"
+  /** This build of the app has no way to keep a pairing: no retry changes it. */
+  | "cant-keep"
   /**
    * The person let the pairing go (C2456), and this phone kept none of it:
    * nothing reached home, or what home made was signed out unkept.
@@ -194,6 +198,7 @@ export type HomeLinkEvent =
           }
         | "lost"
         | "unreadable"
+        | "cant-pair"
         | null
     }
   | { readonly type: "pairPressed"; readonly base: string }
