@@ -291,7 +291,10 @@ export function createVideoNotes(ports: VideoNotesPorts): VideoNotes {
         ports.report(error)
         // A download let go of already said so; its late failure doesn't,
         // nor does it speak for a newer one.
-        if (sendingStop !== mine || sending.kind !== "making") return
+        // Only a let-go download's failure is dropped: one that threw after
+        // its own answer still ends in words, and frees Download all.
+        if (mine === null || mine.signal.aborted || sending.kind !== "making")
+          return
         sendingStop = null
         sending = { kind: "failed", summary: null }
         publish()

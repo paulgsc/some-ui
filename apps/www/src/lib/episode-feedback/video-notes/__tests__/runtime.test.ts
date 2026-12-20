@@ -323,6 +323,52 @@ describe("the video notes runtime", () => {
     expect(m.notes.getSnapshot().sending).toMatchObject({ kind: "making" })
   })
 
+  it("a failure after the download's own answer ends in words, and Download all works again", async () => {
+    let writes = 0
+    const m = made({
+      // The pick is stored; the mark after the share throws.
+      writes: () => {
+        writes += 1
+        if (writes > 1) throw new Error("store")
+        return true
+      },
+    })
+    m.notes.pick(file("essay.mp4"))
+    m.say("a")
+    m.notes.keep(open("a", 1000))
+    m.notes.download()
+    await vi.waitFor(() =>
+      expect(m.notes.getSnapshot().sending).toEqual({
+        kind: "failed",
+        summary: null,
+      })
+    )
+    m.notes.download()
+    expect(m.notes.getSnapshot().sending).toMatchObject({ kind: "making" })
+  })
+
+  it("a let go while the clips are read opens no sheet", async () => {
+    let read: (blob: Blob) => void = () => undefined
+    const m = made({
+      audio: () =>
+        new Promise<Blob>((resolve) => {
+          read = resolve
+        }),
+    })
+    m.notes.pick(file("essay.mp4"))
+    m.say("a")
+    m.notes.keep(open("a", 1000))
+    m.notes.download()
+    m.notes.letGoDownload()
+    read(new Blob([new Uint8Array([7])]))
+    await settle()
+    expect(m.share).not.toHaveBeenCalled()
+    expect(m.notes.getSnapshot().sending).toEqual({
+      kind: "letGo",
+      mayHaveGone: false,
+    })
+  })
+
   it("reopens the same video without asking, after a relaunch", () => {
     const { notes, clear } = made()
     notes.pick(file("essay.mp4"))

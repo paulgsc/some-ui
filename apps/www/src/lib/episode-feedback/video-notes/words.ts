@@ -84,7 +84,7 @@ export const VIDEO_NOTES_WORDS = {
     letGo: "Stopped. Nothing was downloaded, and every note waits as before.",
     /** Let go once the sheet had opened: the zip may have gone, unmarked. */
     mayHaveGone:
-      "Stopped waiting. If you'd already picked where it goes, the zip may have gone. Every note waits to be downloaded again.",
+      "Stopped waiting. If you'd already picked where it goes, the zip may have gone. No note is marked downloaded.",
     failed: (summary: string | null): string =>
       `Nothing was downloaded. ${summary ?? "The phone couldn't make the zip. Try again."}`,
   },
