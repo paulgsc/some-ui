@@ -1,7 +1,7 @@
 /** @vitest-environment node */
 import type { PatternTake, Playback, Player } from "@some-ui/voice-capture"
 import { ONE_TAKE } from "@some-ui/voice-capture"
-import { simulatedPattern } from "@some-ui/voice-capture/testing"
+import { simulatedPage, simulatedPattern } from "@some-ui/voice-capture/testing"
 import type { HearAgainAnswer } from "@soundbites/lib/hear-again/model"
 import type {
   LibraryPage,
@@ -123,6 +123,35 @@ describe("Takes on home's runtime (ST32)", () => {
     takes.settle(page("newest", "t1"))
     await settle()
     expect(library.getSnapshot().read).toEqual({ kind: "reading" })
+  })
+
+  it("plays nothing on return when the page was hidden while a take's audio was read (VC4, #3283)", async () => {
+    const audio = later<Blob | null>()
+    const home: TakesHome = {
+      takes: () => Promise.resolve(page("newest", "t1")),
+      audio: () => audio.promise,
+      hearAgain: NO_HEAR_AGAIN,
+    }
+    const played = player()
+    const plays = vi.spyOn(played.player, "play")
+    const shown = simulatedPage()
+    const library = createTakeLibrary({
+      home,
+      player: played.player,
+      page: shown.watch,
+    })
+    library.attach()
+    await settle()
+    library.dispatch({ type: "play", id: "t1" })
+    expect(shown.watchers()).toBe(1)
+    shown.hide()
+    shown.show()
+    await settle()
+    audio.settle(new Blob(["take"]))
+    await settle()
+    expect(plays).not.toHaveBeenCalled()
+    expect(library.getSnapshot().playback).toEqual({ kind: "quiet" })
+    expect(shown.watchers()).toBe(0)
   })
 
   it("plays a take's audio from home, and is quiet once it ends", async () => {
