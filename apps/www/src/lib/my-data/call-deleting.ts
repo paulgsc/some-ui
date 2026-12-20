@@ -80,7 +80,13 @@ export type CallSheet =
   | { readonly kind: "closed" }
   | { readonly kind: "asking"; readonly ask: CallAsk }
   | { readonly kind: "deleting"; readonly ask: CallAsk }
-  | { readonly kind: "ended"; readonly ask: CallAsk; readonly end: CallStepEnd }
+  | {
+      readonly kind: "ended"
+      readonly ask: CallAsk
+      readonly end: CallStepEnd
+      /** Home's copy went, and the phone's own copy of the video wouldn't. */
+      readonly copyStayed: boolean
+    }
 
 export const CLOSED: CallSheet = { kind: "closed" }
 
@@ -88,6 +94,11 @@ export type CallSheetEvent =
   | { readonly type: "asked"; readonly ask: CallAsk }
   | { readonly type: "confirmed" }
   | { readonly type: "answered"; readonly end: CallStepEnd }
+  /**
+   * The phone's own copy of `ask`'s video wouldn't go: said only on that
+   * ask's sheet, since it can land after the person moved on to another.
+   */
+  | { readonly type: "copyStayed"; readonly ask: CallAsk }
   | { readonly type: "closed" }
 
 /** The sheet's one way to change; an event it can't take leaves it as it is. */
@@ -109,7 +120,15 @@ export function stepCallSheet(
     }
     case "answered": {
       return sheet.kind === "deleting"
-        ? { kind: "ended", ask: sheet.ask, end: event.end }
+        ? { kind: "ended", ask: sheet.ask, end: event.end, copyStayed: false }
+        : sheet
+    }
+    case "copyStayed": {
+      return sheet.kind === "ended" &&
+        sheet.ask === event.ask &&
+        sheet.end.kind === "gone" &&
+        sheet.ask.step === "video"
+        ? { ...sheet, copyStayed: true }
         : sheet
     }
     case "closed": {

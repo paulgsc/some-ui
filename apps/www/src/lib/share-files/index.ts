@@ -29,6 +29,19 @@ import { LET_GO, unlessLetGo } from "@/lib/intent/unless-let-go"
 type Shared = Promise<ForeignOutcome<"shared" | "cancelled">>
 
 /**
+ * A share that didn't succeed, as a screen says it: `unavailable` when this
+ * build has no share sheet, which no retry changes and whose control is
+ * withdrawn (F1, #3972); `failed` for anything else.
+ */
+export function notShared(
+  outcome: Exclude<ForeignOutcome<unknown>, { readonly status: "succeeded" }>
+): "failed" | "unavailable" {
+  return outcome.status === "failed" && outcome.error.kind === "unavailable"
+    ? "unavailable"
+    : "failed"
+}
+
+/**
  * A share the person may let go of (WT1, C2459): `signal` stops the waiting,
  * and `onSheet` is told once Android's share sheet opens, before the person
  * picks where the files go.

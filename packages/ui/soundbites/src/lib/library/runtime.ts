@@ -12,7 +12,13 @@
  * is kept.
  */
 import { assertNever } from "@some-ui/core-utils"
-import type { Playback, Player, TakePattern } from "@some-ui/voice-capture"
+import type {
+  Playback,
+  Player,
+  TakePattern,
+  WatchPage,
+} from "@some-ui/voice-capture"
+import { readWhileShown } from "@some-ui/voice-capture"
 import type { HearAgainAnswer } from "@soundbites/lib/hear-again/model"
 import type { Refresh } from "@soundbites/lib/refresh"
 import { checkAgainOf } from "@soundbites/lib/refresh"
@@ -108,6 +114,11 @@ export type LibraryPorts = {
   readonly names?: TakeNames | undefined
   /** The shell's refresh port: a pull reads the takes again (HERD2); absent, none. */
   readonly refresh?: Refresh | undefined
+  /**
+   * Whether the page is hidden, watched while a take's audio is being read
+   * (VC4); the page's own (`onPageVisibility`) unless a test gives its own.
+   */
+  readonly page?: WatchPage | undefined
 }
 
 /**
@@ -272,7 +283,13 @@ export function createTakeLibrary(
                 // Ignored: audio the phone can't read back plays as none, which its row says (`unplayable`).
                 return null
               })
-        later(audio, (audio) => ({
+        // Hidden before it answers, the play stops: nothing starts on return.
+        const read = readWhileShown(
+          audio,
+          () => send({ type: "stop" }),
+          ports.page
+        )
+        later(read, (audio) => ({
           type: "audioRead",
           play,
           audio,

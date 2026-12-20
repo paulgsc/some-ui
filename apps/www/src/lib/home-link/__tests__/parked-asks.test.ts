@@ -273,12 +273,8 @@ describe("a one-shot ask as a page opens (PO1)", () => {
       expect(outcome).not.toEqual({ kind: "unpaired" })
     } else {
       expect(home.sent).toHaveLength(0)
-      // A take's words say unreachable, and a note's audio none, unpaired.
-      expect([
-        { kind: "unpaired" },
-        { kind: "unreachable" },
-        null,
-      ]).toContainEqual(outcome)
+      // Unpaired, or a note's audio none.
+      expect([{ kind: "unpaired" }, null]).toContainEqual(outcome)
     }
   })
 })

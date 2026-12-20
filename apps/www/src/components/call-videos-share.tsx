@@ -23,8 +23,13 @@ export const ShareToYouTube = ({
   /** The cut shown, or none named. */
   cut: Cut | null
   videos: FeedVideos
-}): JSX.Element => {
-  const { sharing } = useSyncExternalStore(videos.subscribe, videos.getSnapshot)
+}): JSX.Element | null => {
+  const { sharing, shareWithdrawn } = useSyncExternalStore(
+    videos.subscribe,
+    videos.getSnapshot
+  )
+  // No share sheet in this build: withdrawn, and the page says why (F1).
+  if (shareWithdrawn) return null
   return (
     <>
       <Button

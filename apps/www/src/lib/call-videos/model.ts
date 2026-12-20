@@ -338,6 +338,8 @@ export type LinkSave =
 type Said =
   | { readonly kind: "linkSaved"; readonly key: string }
   | { readonly kind: "shareFailed"; readonly key: string }
+  /** This build has no share sheet: Share to YouTube is withdrawn (F1). */
+  | { readonly kind: "shareUnavailable"; readonly key: string }
   /** Let go once the sheet had opened: it may have gone (C2459). */
   | { readonly kind: "shareMayHaveGone"; readonly key: string }
 
@@ -358,6 +360,8 @@ export type VideosState = {
   readonly fetches: Readonly<Partial<Record<string, Fetch>>>
   readonly links: Readonly<Partial<Record<string, LinkSave>>>
   readonly sharing: Sharing | null
+  /** The share sheet is missing from this build: Share is withdrawn (F1, #3972). */
+  readonly shareWithdrawn: boolean
   readonly said: Said | null
 }
 
@@ -366,6 +370,7 @@ export const INITIAL: VideosState = {
   fetches: {},
   links: {},
   sharing: null,
+  shareWithdrawn: false,
   said: null,
 }
 
@@ -390,6 +395,7 @@ export type VideosEvent =
   | { readonly type: "shareBehind"; readonly key: string }
   | { readonly type: "shareEnded"; readonly key: string }
   | { readonly type: "shareFailed"; readonly key: string }
+  | { readonly type: "shareUnavailable"; readonly key: string }
   /** The person let the share go (Not now). */
   | { readonly type: "shareLetGo"; readonly key: string }
   | { readonly type: "saidSeen" }
@@ -478,6 +484,15 @@ export function step(state: VideosState, event: VideosEvent): VideosState {
         ...state,
         sharing: null,
         said: { kind: "shareFailed", key: event.key },
+      }
+    }
+    case "shareUnavailable": {
+      if (state.sharing?.key !== event.key) return state
+      return {
+        ...state,
+        sharing: null,
+        shareWithdrawn: true,
+        said: { kind: "shareUnavailable", key: event.key },
       }
     }
     case "shareLetGo": {

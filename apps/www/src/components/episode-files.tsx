@@ -21,7 +21,6 @@ import {
   episodeAsset,
   produceAsset,
   readListAgain,
-  saveThumbnail,
 } from "@/lib/call-videos"
 import type {
   AssetContent,
@@ -41,49 +40,7 @@ import { useAsyncIntent } from "@/lib/intent"
 import { CONVEYOR_WORDS } from "@/lib/renders/conveyor"
 import { againWhileUnderWay } from "@/lib/renders/model"
 import { CopyButton } from "@/components/copy-button"
-
-/**
- * A thumbnail, with Save, which hands it to the share sheet; Save is
- * withdrawn where this build can't share.
- */
-const Thumbnail = ({
-  feed,
-  episodeKey,
-  base64,
-}: {
-  feed: Feed
-  episodeKey: string
-  base64: string
-}): JSX.Element => {
-  const save = useAsyncIntent(
-    (bytes: string) => saveThumbnail(feed, episodeKey, bytes),
-    { presentation: "interactive" }
-  )
-  const { state } = save
-  const saved = state.status === "succeeded" ? state.value : null
-  return (
-    <>
-      {(state.status === "failed" || saved === "failed") && (
-        <Notice onDismiss={save.reset}>{ASSET_WORDS.saveFailed}</Notice>
-      )}
-      <img
-        src={`data:image/png;base64,${base64}`}
-        alt={ASSET_WORDS.thumbnail.alt}
-        className="aspect-video w-full rounded-md"
-      />
-      {saved !== "unavailable" && (
-        <Button
-          size="sm"
-          className="self-start"
-          disabled={state.status === "working"}
-          onClick={() => save.start(base64)}
-        >
-          {ASSET_WORDS.save}
-        </Button>
-      )}
-    </>
-  )
-}
+import { Thumbnail } from "@/components/episode-thumbnail"
 
 /** A file's content, with what to do with it. */
 const There = ({

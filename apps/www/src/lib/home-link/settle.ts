@@ -87,8 +87,12 @@ export type RawRead =
       readonly record: string | null
       readonly lost: boolean
     }
-  /** The read failed, or passed its deadline (`./credential`). */
-  | { readonly kind: "failed" }
+  /**
+   * The read failed, or passed its deadline (`./credential`). `retryable`
+   * false: the port said no retry changes it (no way to keep a pairing in
+   * this build).
+   */
+  | { readonly kind: "failed"; readonly retryable: boolean }
 
 /** What the link's `read` event finds. */
 export type ReadFound = Extract<HomeLinkEvent, { type: "read" }>["found"]
@@ -96,11 +100,12 @@ export type ReadFound = Extract<HomeLinkEvent, { type: "read" }>["found"]
 /**
  * The pairing `raw` holds, as the link's `read` finds it: a pairing; none;
  * `lost`, the record gone (a restore, say); `unreadable`, the phone unable
- * to read it just now. A record that won't parse is no pairing, as a
+ * to read it just now; `cant-pair`, a build with no way to keep a pairing.
+ * A record that won't parse is no pairing, as a
  * missing one is.
  */
 export function settleRead(raw: RawRead): ReadFound {
-  if (raw.kind === "failed") return "unreadable"
+  if (raw.kind === "failed") return raw.retryable ? "unreadable" : "cant-pair"
   const pairing = raw.record === null ? null : parsePairing(raw.record)
   if (pairing !== null) {
     const { base, id, since, name } = pairing

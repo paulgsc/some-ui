@@ -62,7 +62,7 @@ vi.mock("@/lib/call-videos", async (importOriginal) => {
     },
     share: () => Promise.resolve(),
     saveLink: () => Promise.resolve(),
-    forget: () => Promise.resolve(),
+    forget: () => Promise.resolve(true),
     letGoShare: (): void => undefined,
     seen: () => undefined,
   })
@@ -79,6 +79,7 @@ vi.mock("@/lib/call-videos", async (importOriginal) => {
 })
 
 const { EpisodeScreen } = await import("@/components/call-videos")
+const { VIDEOS_WORDS } = await import("@/lib/call-videos")
 
 const episode = (over: Partial<Episode>): Episode => ({
   key: "zfs-2026-11-02",
@@ -133,6 +134,22 @@ describe("a cards essay in Studio's Episodes", () => {
     fireEvent.click(screen.getByRole("button", { name: /watch/i }))
     expect(lists.watched).toEqual(["cards-essay/zfs-2026-11-02"])
     expect(screen.getByLabelText("Its YouTube link")).toBeTruthy()
+  })
+
+  it("says why Share is gone in a build with no share sheet, on the episode it was tried on (F1, #3972)", () => {
+    read("cards-essay", [episode({ title: "How ZFS snapshots" })], {
+      shareWithdrawn: true,
+      said: { kind: "shareUnavailable", key: "zfs-2026-11-02" },
+    })
+    draw(
+      <EpisodeScreen
+        feed="cards-essay"
+        episodeKey="zfs-2026-11-02"
+        pair={<span />}
+      />
+    )
+    expect(screen.getByText(VIDEOS_WORDS.shareUnavailable)).toBeTruthy()
+    expect(screen.queryByText(VIDEOS_WORDS.shareFailed)).toBeNull()
   })
 
   it("says an essay home is still making is waiting", () => {

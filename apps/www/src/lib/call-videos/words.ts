@@ -329,6 +329,9 @@ export const VIDEOS_WORDS = {
   shareMayHaveGone:
     "Stopped waiting. If you'd already picked where it goes, the video may have gone.",
   shareFailed: "The share sheet didn't open. Try again.",
+  /** No share sheet in this build (F1): Share is withdrawn, not retried. */
+  shareUnavailable:
+    "This copy of the app can't open the share sheet, so it can't share the video. To share it from here, install the app's latest build.",
   linkLabel: "Its YouTube link",
   linkHint: "Paste the link YouTube gives the video once it's up.",
   save: "Save the link",
@@ -389,6 +392,11 @@ export const ASSET_WORDS = {
   generate: "Generate",
   asking: "Asking home…",
   save: "Save",
+  /** While the share sheet is opened for the thumbnail (WT1). */
+  saving: "Opening the share sheet…",
+  /** Let go once the sheet had opened (C2459). */
+  saveMayHaveGone:
+    "Stopped waiting. If you'd already picked where it goes, the thumbnail may have gone.",
   saveFailed: "The share sheet didn't open. Try again.",
   produced: {
     older:

@@ -13,12 +13,13 @@
  * - `200` `heard`: the rows and what went unread;
  * - `200` `unheard`: home couldn't hear it (its verdict).
  *
- * Busy and unreachable read as `./heard` reads them. A row of a shape this
- * build doesn't know makes the answer unreadable, so it is `unreachable`,
- * never a row half read.
+ * Busy, unpaired, unreadable and unreachable read as `./heard` reads them
+ * (HA1). A row of a shape this build doesn't know makes the answer
+ * `unreadable`, never a row half read.
  */
 import { assertNever, readAs } from "@some-ui/core-utils"
 import type { HomeAnswer } from "@some-ui/core-utils"
+import type { NotHeard } from "@some-ui/voice-capture"
 import { z } from "zod"
 
 import type { Kind } from "@/lib/clock/types"
@@ -96,16 +97,9 @@ export type DayHeard =
       readonly rows: ReadonlyArray<DayRow>
       readonly unread: ReadonlyArray<string>
     }
-  /** Home holds the note and hasn't heard it yet. */
-  | { readonly kind: "notYet" }
   /** Home couldn't hear it: nothing said, or words it can't trust. */
   | { readonly kind: "unheard" }
-  /** Home doesn't hold the note yet. */
-  | { readonly kind: "notHeld" }
-  /** The link was busy with another run: nothing was asked. */
-  | { readonly kind: "busy" }
-  /** Home couldn't be asked, or didn't answer as it should. */
-  | { readonly kind: "unreachable" }
+  | NotHeard
 
 /**
  * The read of note `id`'s rows; `now` is the minute of the day it was said,
@@ -122,7 +116,7 @@ export function readDay(answer: HomeAnswer): DayHeard {
   if (BUSY.has(answer.status)) return { kind: "busy" }
   if (answer.status !== 200) return { kind: "unreachable" }
   const read = readAs(DaySchema, answer.body)
-  if (read === null) return { kind: "unreachable" }
+  if (read === null) return { kind: "unreadable" }
   switch (read.state) {
     case "waiting": {
       return { kind: "notYet" }
@@ -155,6 +149,5 @@ export async function askDay(
       throw error
     }
   }, readDay)
-  if (met.door) return { kind: "busy" }
-  return said.kind === "unpaired" ? { kind: "unreachable" } : said
+  return met.door ? { kind: "busy" } : said
 }

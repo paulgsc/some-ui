@@ -325,7 +325,8 @@ export const DeviceSection = (): JSX.Element => {
                 : `Reads from ${host}`}
             </p>
             {note !== null ? (
-              <Notice key={note} dismissible>
+              // Kept while Pair is withdrawn: it is the only word for why.
+              <Notice key={note} dismissible={note !== "cant-pair"}>
                 {UNPAIRED_NOTES[note]}
               </Notice>
             ) : null}
@@ -354,7 +355,8 @@ export const DeviceSection = (): JSX.Element => {
               workingLabel="Syncing..."
             />
           )}
-          {paired || link.kind === "reading" ? null : (
+          {/* Withdrawn in a build that can't keep a pairing (#3972). */}
+          {paired || link.kind === "reading" || note === "cant-pair" ? null : (
             <Button
               type="button"
               variant="outline"

@@ -98,9 +98,20 @@ export function savingShelf(options: { dbName: string; maxBytes: number }): {
   isSaving: (id: string) => boolean
 } {
   let shelf: BlobShelf | null = null
+  return savingOver(() => (shelf ??= blobShelf(options)))
+}
+
+/**
+ * `savingShelf` over the shelf `shelf` gives: what is being written is
+ * tracked beside it. The kit's testing entry gives one in memory
+ * (`memorySaving`), so a test runs this same tracker.
+ */
+export function savingOver(
+  shelf: () => BlobShelf
+): ReturnType<typeof savingShelf> {
   const inFlight = new Set<string>()
   return {
-    shelf: () => (shelf ??= blobShelf(options)),
+    shelf,
     saving: (id, writing): void => {
       if (writing) inFlight.add(id)
       else inFlight.delete(id)

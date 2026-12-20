@@ -37,7 +37,9 @@ export type ShareIntent<TVariables, TData> = UseAsyncIntentResult<
 }
 
 export function useShareIntent<TVariables, TData>(
-  share: (variables: TVariables, wait: ShareWait) => Promise<TData>
+  share: (variables: TVariables, wait: ShareWait) => Promise<TData>,
+  /** What a let go after the sheet opened says, where these words don't fit. */
+  goneWords: string = SHARE_WAIT_WORDS.mayHaveGone
 ): ShareIntent<TVariables, TData> {
   // The run whose sheet opened, by number: a sheet a let-go run opens late
   // never speaks for a newer run.
@@ -75,8 +77,6 @@ export function useShareIntent<TVariables, TData>(
     ...intent,
     letGo,
     waitingSaid: (own) => (behind ? SHARE_WAIT_WORDS.behind : own),
-    said: mayHaveGone ? (
-      <Notice dismissible>{SHARE_WAIT_WORDS.mayHaveGone}</Notice>
-    ) : null,
+    said: mayHaveGone ? <Notice dismissible>{goneWords}</Notice> : null,
   }
 }

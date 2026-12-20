@@ -42,6 +42,8 @@ async function readDay(
     case "notYet":
     case "notHeld":
     case "busy":
+    case "unpaired":
+    case "unreadable":
     case "unreachable": {
       return said
     }
