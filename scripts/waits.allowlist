@@ -134,6 +134,11 @@
 # the person is in a list already held, never a call.
 2 packages/ui/shared/src/components/ui/page-controls/index.tsx
 
+# Input: the focus screen (RR34): its cadences and Back wait while the focus
+# take records, and Fold it in until the person has said a focus and picked
+# when; never a call (the ask is kept on the phone at once).
+3 packages/ui/rust-rounds/src/components/rust-week/focus.tsx
+
 # Unsaid: the files whose count rose above main's when C2458 began counting
 # each <IntentButton> with no `wait` as a site (one control, one site, beside
 # every other `disabled` in the file): it goes gray while its intent works

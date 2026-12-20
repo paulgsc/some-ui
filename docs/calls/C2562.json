@@ -1,0 +1,22 @@
+{
+  "id": "C2562",
+  "made": "2026-12-20",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/rust-rounds/src/lib/focus/index.ts",
+    "some-ui:packages/ui/rust-rounds/src/lib/week-play/focus.ts",
+    "some-ui:packages/ui/rust-rounds/src/lib/week-play/said-takes.ts",
+    "some-ui:packages/ui/rust-rounds/src/lib/week-play/take-of.ts",
+    "some-ui:packages/ui/rust-rounds/src/components/rust-week/focus.tsx"
+  ],
+  "chose": "A focus (RR34, #4056) is a take that goes home as soon as it is said, `<week>:FOCUS:<at>`, a member of the week's take purposes (C2551) beside what's in the way at a step, and both run on one runtime (`said-takes`, generalized from RR33's friction runtime rather than copied). Its cadence is a closed union of three, as the owner named them on #4056 (\"in 6 hours, tomorrow, or Monday\"): `in6h` is due six hours after it was said; `tomorrow` is due the next day at 06:00 America/Los_Angeles, so it is waiting when the owner's day starts; `monday` needs no ask, because Monday's routine reads every focus the week's record lists. The hour and the gap are policy in `lib/focus`, to be moved by a call that moves this one. A focus whose cadence was never picked, or whose ask never reached home, is Monday's: nothing said is lost. Fold it in keeps one `focus` ask on the phone (C2561's `some-ui.rust-ask/1`, `ref` the focus take's line); the store and lane that carry it home are the next PR (C2563).",
+  "options": [
+    "a take on the week's desk that goes home at once, with a cadence of three (chosen)",
+    "a written focus (a text field), kept as a record of its own: rejected, C2551 put the focus in the take purposes, and the owner says their goals aloud on the phone",
+    "tomorrow at the same time of day as it was said, or at 09:00: 06:00 chosen so the folded-in steps wait when the owner's day starts; the owner can move it",
+    "an ask for Monday too, due at Monday's run: rejected, Monday's routine already reads the week's record, so an ask would start a second run for nothing"
+  ],
+  "gray": "The owner named the cadences but not the hour \"tomorrow\" means, nor whether a focus is said or typed; the owner would notice either on the screen and in when the routine runs.",
+  "undo": "Move TOMORROW_HOUR or FOLD_AFTER_MS in lib/focus in a call that moves this one; to retire the focus, drop `focus` from the take purposes and the week's ports (`focus`, `askRoutine`), and the screen with them.",
+  "refs": ["#4056", "#4058", "#2231"]
+}

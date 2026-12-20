@@ -9,7 +9,7 @@
  * learner copies, and the lesson comes back the same way (see `parse`).
  */
 
-import { extensionOf } from "@some-ui/core-utils"
+import { askStamp, extensionOf } from "@some-ui/core-utils"
 import { FEELING_KEYS } from "@some-ui/styles/theme"
 import { FIGURE_KEYS, FIGURE_WORDS } from "@topik/lib/topik/core/cast"
 import { FEELING_WORDS } from "@topik/lib/topik/core/feeling"
@@ -252,8 +252,7 @@ const noteIdsLine = (
  * The name every file of one share starts with, and an ask's stamp: the
  * drama that answers it is `<stamp>.json`.
  */
-export const sceneStamp = (at: Date): string =>
-  `drama-${at.toISOString().replace(/[-:.]/g, "")}`
+export const sceneStamp = (at: Date): string => askStamp("drama", at)
 
 /** The `index`th voice note shared with the prompt made at `at`. */
 export const voiceNoteName = (
