@@ -82,21 +82,19 @@ describe("a take heard on home", () => {
       kind: "held",
     })
   })
-  // An unpaired phone reads as a home that can't give its reading; a
-  // reading this build can't read is never said as "not heard yet".
-  it("reads an unpaired phone as home unable to give the reading", async () => {
-    const before = ports(["notHeld"], [{ kind: "unpaired" }])
-    await expect(hearOnHome("n1", before.ports, LIVE, TIMING)).rejects.toThrow()
-    const held = ports(["asked"], [{ kind: "unpaired" }])
-    expect(await hearOnHome("n1", held.ports, LIVE, TIMING)).toEqual({
-      kind: "held",
-    })
-  })
-
-  it("rejects a reading this phone can't read, held or not", async () => {
-    for (const track of ["notHeld", "asked"] as const) {
-      const odd = ports([track], [{ kind: "unreadable" }])
-      await expect(hearOnHome("n1", odd.ports, LIVE, TIMING)).rejects.toThrow()
+  // Until these readers have words for them (#4068), an unpaired phone and
+  // a reading this build can't read are read as home unable to give it.
+  it.each(["unpaired", "unreadable"] as const)(
+    "reads %s as home unable to give the reading",
+    async (kind) => {
+      const before = ports(["notHeld"], [{ kind }])
+      await expect(
+        hearOnHome("n1", before.ports, LIVE, TIMING)
+      ).rejects.toThrow()
+      const held = ports(["asked"], [{ kind }])
+      expect(await hearOnHome("n1", held.ports, LIVE, TIMING)).toEqual({
+        kind: "held",
+      })
     }
-  })
+  )
 })

@@ -8,7 +8,8 @@
  *   as `unreadable`, and any other status, or no answer, as `unreachable`
  *   (`@some-ui/voice-capture`'s `NotHeard`); the idea screen
  *   (`@some-ui/soundbites`' `stepHearing`, the turn's notices) says each in
- *   its own words, before the deadline or after it.
+ *   its own words, for any answer that reaches it, before the deadline or
+ *   after it.
  * - _Family:_ the link's state (paired, unpaired, busy) × home's answer
  *   (404, a busy status, another status, no answer, a 200 read, a 200 not
  *   read) × the read (a note's words, Clock's day) × the take held by home
@@ -17,11 +18,13 @@
  *   with `assertNever`); this file and `./day-heard.test.ts` over each
  *   status, body and link state; soundbites' `idea/__tests__/hearing.test.ts`
  *   and voice-capture's `turn.test.ts` over each notice.
- * - _Tolerance:_ the other readers of these answers (the shared wait in
+ * - _Tolerance:_ an answer still out when the idea screen's deadline passes
+ *   is dropped, as IH1 drops late words, so the screen says the take wasn't
+ *   heard in time. The other readers of these answers (the shared wait in
  *   `lib/home-hearing`, so the shop's hunch and Clock's day;
  *   `./fast-track`; Rust Rounds' week) don't yet say `unpaired` and
- *   `unreadable` as themselves (#4068). The shared wait never says either as
- *   "not heard yet": it reads unpaired as before, and rejects unreadable.
+ *   `unreadable` as themselves (#4068): the shared wait reads both as a
+ *   home that can't give its reading, as it did before HA1.
  */
 import type { HomeAnswer, HomeCall } from "@some-ui/core-utils"
 import { beforeEach, describe, expect, it, vi } from "vitest"
