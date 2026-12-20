@@ -754,8 +754,10 @@ function pushOf(shot: Shot, turn: Turn): Partial<Pick<Shot, "overrides">> {
 
 /**
  * A reaction layer over every talk scene: the design and its params, the
- * listener model's curve (`listenerCurve`, C2511) and what it draws from,
- * with times in ms from the first turn's start. Only a talk-layout design:
+ * curve and what it draws from. The curve is meant to be the listener
+ * model's (`listenerCurve`, C2511), but it is made outside this recorder
+ * and handed in until #4080 wires it. Times are in ms from the first
+ * turn's start. Only a talk-layout design:
  * the Ember sidebar's (`exit-queue-v1`, `auditorium-v1`) draw on the Ember
  * stage, which this recorder doesn't render. The params are the burn-in's
  * own (`ReactionParamsSchema`), checked when each burn-in is prepared, so

@@ -10,7 +10,7 @@
  * same quantity.
  *
  * Every leaver sends a bubble. Its words are grounded as the exit queue's
- * are (`./exit-queue`'s `wordsOf`); a leaver within `BUBBLE_EVERY_MS` of the
+ * are (`./leavers`' `wordsOf`); a leaver within `BUBBLE_EVERY_MS` of the
  * last worded bubble sends a small "…" bubble instead, so the crowd talks
  * without a ticker of text. Seats empty in a fixed scattered order, so the
  * same curve always empties the same seats.

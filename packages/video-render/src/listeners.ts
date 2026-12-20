@@ -158,7 +158,7 @@ const weightOf = (m: Moment): Weight =>
 
 /**
  * The curve over `seconds` of an essay whose owner's moments are `moments`:
- * one value per second boundary, so `seconds + 1` of them (one for 0 s). A
+ * one value per second boundary, so `ceil(seconds) + 1` of them (one for 0 s). A
  * moment whose time isn't a finite number is skipped.
  */
 export function listenerCurve(

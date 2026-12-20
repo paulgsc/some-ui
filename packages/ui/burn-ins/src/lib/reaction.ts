@@ -1,8 +1,9 @@
 /**
  * The reaction layer: how a simulated audience reacts to the owner's voice,
  * drawn over a conversation essay. One kind, five designs, all fed by one
- * retention curve, `@some-ui/video-render`'s `listenerCurve` (C2511), which
- * only falls: a listener who leaves never comes back.
+ * retention curve that only falls (C2511): a listener who leaves never comes
+ * back. The curve is meant to be `@some-ui/video-render`'s `listenerCurve`;
+ * until #4080 wires it, it is made outside main and handed in.
  *
  * Over the talk layout's middle column, the board and the stands under it,
  * which the cast's sidelines leave clear:
