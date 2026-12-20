@@ -1,9 +1,9 @@
-import { focusRuntime, stepFocus } from "@rust-rounds/lib/week-play/focus"
 /**
  * The focus screen's step (RR34): Fold it in waits on a cadence, asks the
  * routine only for one sooner than Monday, and says what keeping the ask
  * came to.
  */
+import { focusRuntime, stepFocus } from "@rust-rounds/lib/week-play/focus"
 import type { RustAskBody } from "@some-ui/core-utils"
 import { describe, expect, it } from "vitest"
 

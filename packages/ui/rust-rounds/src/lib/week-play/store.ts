@@ -197,13 +197,18 @@ function keptOnce<R>(
   return {
     list: () => records.list() ?? [],
     add(record): boolean {
-      let same: R | undefined
-      const kept = records.keep((list) => {
-        same = list.find((each) => idOf(each) === idOf(record))
-        return same === undefined ? [...list, record] : list
-      })
-      if (kept === null) return false
-      return same === undefined || canonicalJson(same) === canonicalJson(record)
+      // One kept already under its id answers without writing anything.
+      const same = records.list()?.find((each) => idOf(each) === idOf(record))
+      if (same !== undefined) {
+        return canonicalJson(same) === canonicalJson(record)
+      }
+      return (
+        records.keep((list) =>
+          list.some((each) => idOf(each) === idOf(record))
+            ? list
+            : [...list, record]
+        ) !== null
+      )
     },
   }
 }
