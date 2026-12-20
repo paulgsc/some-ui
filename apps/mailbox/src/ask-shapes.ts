@@ -11,7 +11,12 @@
  *   text: README.md, "Gray-area invariants").
  */
 
-import { isInstant, NOTE_REF, shapeRefusal } from "./shape-checks"
+import {
+  isCalendarDay,
+  isInstant,
+  NOTE_REF,
+  shapeRefusal,
+} from "./shape-checks"
 
 /** `rust-` and the moment it was asked, to the millisecond, as a drama prompt's stamp is. */
 export const RUST_ASK_NAME = /^rust-\d{8}T\d{9}Z\.prompt\.json$/
@@ -76,10 +81,19 @@ export function rustAskRefusal(
     return "the name must carry the ask's stamp"
   }
   if (!RUST_ASKS.has(body.ask)) return "ask must be try or focus"
-  if (!isInstant(body.due)) return "due must be when the routine should answer"
+  const { due } = body
+  if (
+    typeof due !== "string" ||
+    !isInstant(due) ||
+    !isCalendarDay(due.slice(0, 10))
+  ) {
+    return "due must be when the routine should answer"
+  }
   const asked = stampedAt(body.prompt)
   if (asked === null) return "prompt must be a moment on the calendar"
-  if (Date.parse(String(body.due)) - asked > DUE_WITHIN_MS) {
+  const after = Date.parse(due) - asked
+  if (after < 0) return "due must not be before it was asked"
+  if (after > DUE_WITHIN_MS) {
     return "due must be within 28 days of when it was asked"
   }
   if (typeof body.ref !== "string" || !NOTE_REF.test(body.ref)) {

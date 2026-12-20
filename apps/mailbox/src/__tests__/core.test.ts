@@ -2321,6 +2321,14 @@ describe("a Rust Rounds ask, the prompt family's second member (C2561)", () => {
         { ...ASK, due: "2027-01-17T18:05:01.235Z" },
         "due must be within 28 days of when it was asked",
       ],
+      [
+        { ...ASK, due: "2026-12-20T18:05:01.233Z" },
+        "due must not be before it was asked",
+      ],
+      [
+        { ...ASK, due: "2027-02-29T00:00:00Z" },
+        "due must be when the routine should answer",
+      ],
     ]
     for (const [body, why] of shapes) {
       const answer = await asHome(d, NAME, body)
@@ -2333,6 +2341,24 @@ describe("a Rust Rounds ask, the prompt family's second member (C2561)", () => {
       (await asHome(d, NAME, { ...ASK, due: "2027-01-17T18:05:01.234Z" }))
         .status
     ).toBe(201)
+    expect(
+      (
+        await asHome(d, "rust-20280228T120000000Z.prompt.json", {
+          ...ASK,
+          prompt: "rust-20280228T120000000Z",
+          due: "2028-02-29T04:00:00-08:00",
+        })
+      ).status
+    ).toBe(201)
+    expect(
+      await json(
+        await asHome(d, "rust-20270229T120000000Z.prompt.json", {
+          ...ASK,
+          prompt: "rust-20270229T120000000Z",
+          due: "2027-03-01T12:00:00Z",
+        })
+      )
+    ).toEqual({ error: "prompt must be a moment on the calendar" })
     const unreal = {
       ...ASK,
       prompt: "rust-20261231T250000000Z",

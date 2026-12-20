@@ -501,7 +501,8 @@ role, and it is the owner's call, so it is not built.
   and `ref`, the id of the record home keeps that it is about (1 to 200 letters, digits or
   `_.:-`). It carries no copy of that record or of anything the owner said: the routine reads
   the record by its id. Every key is required, and any other key is `422`, as is a name that
-  does not carry the body's `prompt` and a `due` more than 28 days after the stamp's moment: home
+  does not carry the body's `prompt`, a `due` before the stamp's moment or on a day the calendar
+  lacks, and a `due` more than 28 days after the stamp's moment: home
   archives a `prompt` file 30 days after it is put, and the routine cannot ask one back, so an
   ask due later would leave before the routine saw it. Home puts it and archives it; the routine
   reads it and cannot ask it back, as for a drama prompt.
@@ -928,7 +929,8 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   `deployed` to `RECORDS`, `ASKED`, `HOME_READS` or the archive role's `move`, loosens the `interview-week` name, `interviewWeekRefusal` or `takeIdsRefusal`, loosens the `interview-week-step` name or `stepSessionRefusal` (an id other than `step-` and 1 to 64 letters, digits, `-` or `_`, a name that does not carry it, or a schema beyond `some-ui.interview-week/3`),
   loosens the `rust-…prompt.json` name or `rustAskRefusal` (a key beyond `schema`, `prompt`,
   `ask`, `due` and `ref`, a name that does not carry `prompt`, an `ask` beyond `try` and
-  `focus`, a `due` more than 28 days after the stamp's moment, or a `ref` looser than
+  `focus`, a `due` before the stamp's moment, more than 28 days after it or on a day the
+  calendar lacks, or a `ref` looser than
   `NOTE_REF`),
   loosens the `job-brief` name or `jobBriefRefusal` (`brief-shapes.ts`: a key beyond
   `some-ui.job-brief/3`'s and `/2`'s, a schema beyond those two, an `outcomeId` the name does not carry or looser than job-desk's

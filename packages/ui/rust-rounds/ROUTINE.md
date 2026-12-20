@@ -349,13 +349,15 @@ there:
    `schema` and `prompt`.
 
 3. Take the unanswered asks whose `due` has passed, oldest first. An ask
-   is answered once the file its kind's steps put names its stamp; until a
-   kind has steps here, take only its asks due in the last 24 hours, so an
-   ask already reported is not reported again (an ask stays listed for 30
-   days). An ask due later waits: home starts you again at its time.
+   is answered once the file its kind's steps put names its stamp. Until a
+   kind has steps here, none of its asks is answered, so every one stays
+   (an ask stays listed for 30 days): count them, and name only the newest.
+   An ask due later waits: home starts you again at its time.
 4. Answer each by its `ask`. The steps for `try` and for `focus` are
    written by their stories (RR36 and RR34), as are the files they put.
    Until a kind has steps here, put nothing for it.
-5. Summarize: each ask by its stamp and `ask`, how long after its `due`
-   you started (the first thing RR36 measures), and what you put or why
-   you put nothing. If no ask was due, say so in one line.
+5. Summarize: each ask you answered by its stamp and `ask`, and what you
+   put; for a kind with no steps yet, how many of its asks wait and the
+   newest one's stamp; and how long after the newest due ask's `due` you
+   started (the first thing RR36 measures). If no ask was due, say so in
+   one line.
