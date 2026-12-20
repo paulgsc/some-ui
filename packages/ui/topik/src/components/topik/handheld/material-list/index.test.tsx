@@ -134,6 +134,14 @@ describe("opening a scene from storage (WT1, #3972 row 16)", () => {
       />
     )
     expect(screen.getByText("Added 3 words.")).toBeVisible()
+    // A new pick's note shows even when it says what the hidden one said.
+    rerender(
+      <MaterialList
+        {...props}
+        setNote={{ tone: "done", text: "Added 12 words." }}
+      />
+    )
+    expect(screen.getByText("Added 12 words.")).toBeVisible()
   })
 
   it("says it is opening, with Not now, and a let-go read lands nowhere", async () => {
