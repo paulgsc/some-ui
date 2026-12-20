@@ -18,15 +18,17 @@
  *   `hearOnHome` and Clock's `day-hearing-home` switch over with
  *   `assertNever`); this file and `./day-heard.test.ts` over each status,
  *   body and link state; soundbites' `idea/__tests__/hearing.test.ts` and
- *   voice-capture's `turn.test.ts` over each notice.
+ *   voice-capture's `turn.test.ts` over each notice; and
+ *   `routes/__tests__/studio-spoken.test.tsx` over the spoken card saying a
+ *   take home answered for in words it can't read is on home.
  * - _Tolerance:_ an answer still out when the idea screen's deadline passes
  *   is dropped, as IH1 drops late words, so the screen says the take wasn't
  *   heard in time. The other readers of these answers (the shared wait in
  *   `lib/home-hearing`, so the shop's hunch and Clock's day;
- *   `./fast-track`; Rust Rounds' week; Studio's spoken card's line of what
- *   home heard, which says nothing for them) don't yet say `unpaired` and
- *   `unreadable` as themselves (#4068): the shared wait reads both as a
- *   home that can't give its reading, as it did before HA1.
+ *   `./fast-track`; Rust Rounds' week; the spoken card's heard line, which
+ *   says nothing for them, though its where line does) don't yet say
+ *   `unpaired` and `unreadable` as themselves (#4068): the shared wait
+ *   reads both as a home that can't give its reading, as it did before HA1.
  */
 import type { HomeAnswer, HomeCall } from "@some-ui/core-utils"
 import { beforeEach, describe, expect, it, vi } from "vitest"
