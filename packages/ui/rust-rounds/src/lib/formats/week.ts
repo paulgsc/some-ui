@@ -46,6 +46,16 @@
  * (C672). Which option is best, listed or not, is written only after the
  * deadline (RR18).
  *
+ * **A ticket may point at real code** (RR32, #4054): `code`, the lines of a
+ * file in some-ui or the server at a pinned commit (`CodeRef`,
+ * `./code-ref`), each with its text, which the phone's
+ * code card draws. The owner reads it (predict, find the bug, explain a
+ * choice, trace a request across both repos); nothing compiles it. The
+ * ticket's `program` stays the std-only drill of the same pattern, so the
+ * checker does not grow. The routine names the lines; code pins the commit
+ * and copies the text, read from a clone (`finish`), so the two can't
+ * disagree.
+ *
  * Three shapes, one door:
  *
  * - `WeekV1Schema` and `WeekV2Schema` are the two files.
@@ -68,6 +78,7 @@ import {
 import { CONVERSATION_MOST } from "@some-ui/video-render/opening"
 import { z } from "zod"
 
+import { CodeRefSchema } from "./code-ref"
 import { WEEK_ID } from "./week-id"
 
 export { WEEK_ID } from "./week-id"
@@ -129,6 +140,8 @@ const OPTIONS_MIN = 2
 const OPTIONS_MAX = 6
 const ACADEMY_MIN = 1
 const ACADEMY_MAX = 8
+/** The most pieces of real code a ticket points at: a trace across both repos and one more. */
+export const CODE_MOST = 3
 
 /** A concept a ticket touches: one row of the decay record (RR19). Its id is stable across weeks. */
 const ConceptSchema = z.strictObject({
@@ -262,6 +275,17 @@ const ExerciseSchema = z.strictObject({
 })
 export type Exercise = z.infer<typeof ExerciseSchema>
 
+/**
+ * Real code a ticket points at (RR32): where it is, and its lines as they
+ * were at that commit, joined by newlines, for the phone's code card.
+ */
+const CodeExcerptSchema = CodeRefSchema.extend({
+  text: z.string().min(1),
+})
+export type CodeExcerpt = z.infer<typeof CodeExcerptSchema>
+
+const codeCount = `a ticket points at 1 to ${CODE_MOST} pieces of real code, or leaves \`code\` out`
+
 const forkCount = `a ticket has ${FORKS_MIN} to ${FORKS_MAX} forks`
 const academyCount = `a ticket's academy has ${ACADEMY_MIN} to ${ACADEMY_MAX} exercises`
 
@@ -283,6 +307,12 @@ export const TicketV2Schema = z.strictObject({
     .array(ExerciseSchema)
     .min(ACADEMY_MIN, academyCount)
     .max(ACADEMY_MAX, academyCount),
+  /** Real code the ticket is about (RR32), in the order it is read; left out when it has none. */
+  code: z
+    .array(CodeExcerptSchema)
+    .min(1, codeCount)
+    .max(CODE_MOST, codeCount)
+    .optional(),
 })
 
 /** A ticket as the phone holds it: `/2`'s shape, which a `/1` ticket fits too. */

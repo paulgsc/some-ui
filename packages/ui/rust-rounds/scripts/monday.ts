@@ -9,7 +9,8 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { parseArgs } from "node:util"
 import type { RustcRun } from "@rust-rounds/lib/formats"
-import type { Prepared } from "@rust-rounds/lib/monday/bundle"
+import { CodeRepoSchema } from "@rust-rounds/lib/formats/code-ref"
+import type { CodeHeads, Prepared } from "@rust-rounds/lib/monday/bundle"
 import { prepare } from "@rust-rounds/lib/monday/bundle"
 import { finish, programsOf } from "@rust-rounds/lib/monday/finish"
 import { notesNamed } from "@rust-rounds/lib/monday/mailbox"
@@ -22,6 +23,9 @@ import {
   toolchainOf,
 } from "@rust-rounds/lib/monday/rustc"
 import { ValuesSchema } from "@rust-rounds/lib/monday/values"
+import type { ReadFile } from "@some-ui/core-utils"
+import { CODE_REPOS } from "@some-ui/core-utils"
+import { gitOut, readAt } from "@some-ui/video-render/clones"
 import {
   fail,
   get,
@@ -40,7 +44,7 @@ import { z } from "zod"
 
 const USAGE = [
   "usage: monday pull --to <dir>",
-  "       monday prepare --from <dir> [--now <instant>]",
+  "       monday prepare --from <dir> [--now <instant>] [--repo <some-ui|server>=<clone>]…",
   "       monday finish --from <dir>",
   "       monday put --from <dir>",
 ]
@@ -96,6 +100,73 @@ async function pull(dir: string): Promise<void> {
   )
 }
 
+/**
+ * The clones next week's real code is read from (RR32), as `prepare` found
+ * them: each repository's folder and the commit it stood at. `finish` reads
+ * at those commits, so a clone pulled since changes nothing it reads.
+ */
+const CodeFileSchema = z.partialRecord(
+  CodeRepoSchema,
+  z.strictObject({ clone: z.string(), commit: z.string() })
+)
+type CodeFile = z.infer<typeof CodeFileSchema>
+
+/** `<run>/code.json`, or none when this run was prepared without it. */
+async function codeIn(dir: string): Promise<CodeFile> {
+  let held: unknown
+  try {
+    held = await readJson(join(dir, "code.json"))
+  } catch {
+    return {}
+  }
+  const parsed = CodeFileSchema.safeParse(held)
+  if (!parsed.success) fail(["code.json isn't prepare's: run prepare again"])
+  return parsed.data
+}
+
+/** Each repository's commit, as the bundle gives them. */
+const headsOf = (code: CodeFile): CodeHeads =>
+  Object.fromEntries(
+    Object.entries(code).map(([repo, held]) => [repo, held.commit])
+  )
+
+/** A file at a commit, from the clones `prepare` was given. */
+const readerOf = (code: CodeFile): ReadFile =>
+  readAt(
+    new Map(
+      CodeRepoSchema.options.flatMap((repo): Array<[string, string]> => {
+        const held = code[repo]
+        return held === undefined ? [] : [[CODE_REPOS[repo], held.clone]]
+      })
+    )
+  )
+
+/**
+ * Each `--repo <some-ui|server>=<clone>` and the commit it stands at; some-ui
+ * is this checkout unless given.
+ */
+function clonesGiven(given: ReadonlyArray<string>): CodeFile {
+  const code: CodeFile = {}
+  const pairs: Array<[string, string]> = given.map((pair) => {
+    const at = pair.indexOf("=")
+    return [pair.slice(0, at), pair.slice(at + 1)]
+  })
+  const own = gitOut(process.cwd(), ["rev-parse", "--show-toplevel"])
+  if (!pairs.some(([repo]) => repo === "some-ui") && own !== undefined)
+    pairs.unshift(["some-ui", own])
+  for (const [name, path] of pairs) {
+    const repo = CodeRepoSchema.safeParse(name)
+    if (!repo.success || path === "")
+      fail([`--repo ${name}=${path}: it isn't <some-ui|server>=<clone>`])
+    if (code[repo.data] !== undefined) fail([`--repo names ${name} twice`])
+    const clone = here(path)
+    const commit = gitOut(clone, ["rev-parse", "HEAD"])
+    if (commit === undefined) fail([`--repo ${name}=${path}: it isn't a clone`])
+    code[repo.data] = { clone, commit }
+  }
+  return code
+}
+
 /** What `prepare` makes of the run's folder at `now`. */
 async function preparedIn(dir: string, now: Date): Promise<Prepared> {
   return prepare({
@@ -103,10 +174,17 @@ async function preparedIn(dir: string, now: Date): Promise<Prepared> {
     brief: await jsonFilesIn(join(dir, "brief")),
     records: (await jsonFilesIn(join(dir, "records"))).map((file) => file.body),
     transcripts: await jsonFilesIn(join(dir, "transcript")),
+    code: headsOf(await codeIn(dir)),
   })
 }
 
-async function prepareIn(dir: string, now: Date): Promise<void> {
+async function prepareIn(
+  dir: string,
+  now: Date,
+  repos: ReadonlyArray<string>
+): Promise<void> {
+  const code = clonesGiven(repos)
+  await writeFile(join(dir, "code.json"), jsonText(code))
   const { bundle } = await preparedIn(dir, now)
   await writeFile(join(dir, "bundle.json"), jsonText(bundle))
   console.log(
@@ -115,6 +193,13 @@ async function prepareIn(dir: string, now: Date): Promise<void> {
       ...bundle.waiting.map((w) => `waiting: ${w.week}, ${w.why}`),
       `next week: ${bundle.next?.id ?? "already in the mailbox"}`,
       `due a recheck: ${bundle.due.map((d) => `${d.id} (${d.why})`).join(", ") || "none"}`,
+      `real code: ${
+        bundle.next?.code === null || bundle.next === null
+          ? "none this week"
+          : Object.entries(bundle.next.code)
+              .map(([repo, commit]) => `${repo} at ${commit}`)
+              .join(", ") || "no clone given"
+      }`,
       ...bundle.unread.map((u) => `unread: ${u.name}, ${u.why}`),
     ].join("\n")
   )
@@ -189,7 +274,13 @@ async function finishIn(dir: string): Promise<void> {
   const values = await readJson(join(dir, "values.json"))
   const runs = await runPrograms(values)
   await writeFile(join(dir, "runs.json"), jsonText(runs))
-  const finished = finish({ bundle, history, values, runs })
+  const finished = finish({
+    bundle,
+    history,
+    values,
+    runs,
+    read: readerOf(await codeIn(dir)),
+  })
   if (!finished.ok)
     fail(["not ready:", ...finished.problems.map((p) => `- ${p}`)])
   await rm(join(dir, "out"), { recursive: true, force: true })
@@ -230,6 +321,7 @@ await runCommand(async () => {
       to: { type: "string" },
       from: { type: "string" },
       now: { type: "string" },
+      repo: { type: "string", multiple: true },
     },
   })
   const [command] = positionals
@@ -243,7 +335,7 @@ await runCommand(async () => {
       const now = values.now === undefined ? new Date() : new Date(values.now)
       if (Number.isNaN(now.getTime()))
         fail([`--now ${values.now ?? ""} isn't an instant`])
-      return prepareIn(here(values.from), now)
+      return prepareIn(here(values.from), now, values.repo ?? [])
     }
     case "finish": {
       if (values.from === undefined) fail(USAGE)

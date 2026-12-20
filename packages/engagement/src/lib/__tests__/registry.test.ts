@@ -36,12 +36,12 @@ describe("the registry", () => {
     expect(findRegistryProblems(PIPELINES, UNMEASURED)).toEqual([])
   })
 
-  it("says how each module's opening is known, and only aph and Jobs know it at their root (#3338)", () => {
+  it("says how each module's opening is known, and only aph, Jobs and Rust Rounds (RR32) know it at their root (#3338)", () => {
     expect(
       PIPELINES.filter((p) => p.opened.kind === "root")
         .map((p) => p.id)
         .sort()
-    ).toEqual(["aph", "jobs"])
+    ).toEqual(["aph", "jobs", "rust-rounds"])
     for (const p of PIPELINES) {
       if (p.opened.kind === "not-measured") {
         expect(p.opened.why, p.id).not.toMatch(MACHINERY)

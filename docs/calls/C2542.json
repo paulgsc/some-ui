@@ -1,0 +1,24 @@
+{
+  "id": "C2542",
+  "made": "2026-12-20",
+  "by": "claude",
+  "paths": [
+    "packages/core-utils/src/lib/source-excerpt.ts",
+    "packages/video-render/src/claims.ts",
+    "packages/ui/rust-rounds/src/lib/formats/code-ref.ts",
+    "packages/ui/rust-rounds/src/lib/formats/week.ts",
+    "packages/ui/rust-rounds/src/lib/monday/finish.ts"
+  ],
+  "chose": "`CodeRef` (repo some-ui or server, a full commit, a path, first and last line, at most 40 lines) and what reads it (its name, its GitHub link, its lines read at the commit through a reader) live in `@some-ui/core-utils` (`source-excerpt.ts`), dependency-free, beside the path rule and line count an essay's claim sources now share from there; its zod schema is the week format's (`rust-rounds/src/lib/formats/code-ref.ts`), so the phone's week never reaches a rendering workspace (#2074). A week's ticket carries each reference with its text, which `finish` copies from the clone at that commit, so the phone draws it with no network and the two can't disagree. The routine names the repository, path and lines; code pins the commit to the clone's HEAD unless the routine names an earlier one, to show code as it stood before a fix.",
+  "options": [
+    "a CodeRef of its own in rust-rounds, and the phone reading the lines from GitHub",
+    "a CodeRef in video-render beside ClaimSource (refused by the game bites' independence test: the phone's week would reach a rendering workspace)",
+    "the shared shape in core-utils, each format's schema its own, the week carrying the lines copied from a clone"
+  ],
+  "gray": "Three readers (RR35's chat copy, RR37's rr open, RR38's tours) will read the shape, and #3836's code card names the same thing; no earlier call says where a source excerpt lives or whether a week carries text or only a pointer.",
+  "undo": "Record a call that moves this one; move source-excerpt.ts and code-ref.ts where the call says, and update the imports in rust-rounds and video-render.",
+  "refs": [
+    "#4054",
+    "#3836"
+  ]
+}

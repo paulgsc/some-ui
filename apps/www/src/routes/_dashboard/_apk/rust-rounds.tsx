@@ -4,6 +4,7 @@ import { RustRounds, RustWeek, WEEK_WORDS } from "@some-ui/rust-rounds"
 import { Button } from "@some-ui/shared"
 import { createFileRoute, Link } from "@tanstack/react-router"
 
+import { usePlace } from "@/lib/engagement-places"
 import { askHeard } from "@/lib/home-link/heard"
 import { homeHoldsWeekSend, onHomeHeard } from "@/lib/home-link/rust-kept"
 import {
@@ -41,7 +42,18 @@ import {
  * `lib/home-link`'s voice lane imports that module, so it can't import the
  * link back.
  */
+/**
+ * Rust Rounds on screen, its root (`@some-ui/engagement`'s `rust-rounds`
+ * pipeline, RR32): every day it is opened counts, the week or the cards.
+ */
+const ON_SCREEN = {
+  pipeline: "rust-rounds",
+  affordance: "screen",
+  surface: "apk",
+} as const
+
 const PhoneRustRounds = (): JSX.Element => {
+  usePlace(ON_SCREEN, "screen")
   // Made once per mount: the session and the week read them once.
   const [ports] = useState(() => ({
     rounds: phoneRustRoundsPorts(),

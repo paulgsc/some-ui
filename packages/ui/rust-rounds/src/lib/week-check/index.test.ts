@@ -370,3 +370,63 @@ describe("oversizeWeek", () => {
     ).not.toBeNull()
   })
 })
+
+/** A ticket's real code (RR32, #4054): read, never compiled. */
+describe("readWeek, real code on a ticket", () => {
+  const AT = "0123456789abcdef0123456789abcdef01234567"
+  const excerpt = {
+    repo: "some-ui",
+    commit: AT,
+    path: "apps/www/src/lib/clock/signals-home.ts",
+    lines: [34, 36],
+    text: "  const answer = await read()\n  return answer.filter(isAlarm)\n}",
+  }
+  const withCode = (code: unknown): unknown => {
+    const week = structuredClone(TALLOWBROOK_WEEK_FILE)
+    Object.assign(week.tickets[0] ?? {}, { code })
+    return week
+  }
+  const problems = (value: unknown): Array<string> => {
+    const read = readWeek(value)
+    return read.ok ? [] : read.problems.map(describeWeekProblem)
+  }
+
+  it("reads a ticket on real code from each repo, held as written", () => {
+    const server = {
+      ...excerpt,
+      repo: "server",
+      path: "apps/servers/file_host/src/handlers/clock.rs",
+      lines: [10, 10],
+      text: "pub async fn signals() {",
+    }
+    const week = withCode([excerpt, server])
+    expect(readWeek(week)).toEqual({ ok: true, week })
+  })
+
+  it("refuses text that holds more or fewer lines than the reference names", () => {
+    expect(problems(withCode([{ ...excerpt, lines: [34, 37] }]))).toEqual([
+      expect.stringMatching(
+        /code\[0\]\.text.*signals-home\.ts:34-37 names 4 lines and its text holds 3/
+      ),
+    ])
+  })
+
+  it("refuses the same lines named twice", () => {
+    expect(problems(withCode([excerpt, excerpt]))).toEqual([
+      expect.stringMatching(/code\[1\].*named twice/),
+    ])
+  })
+
+  it.each([
+    ["an empty list", []],
+    ["four pieces", Array.from({ length: 4 }, () => excerpt)],
+    ["a branch for a commit", [{ ...excerpt, commit: "main" }]],
+    ["a repository not the owner's", [{ ...excerpt, repo: "dotfiles" }]],
+    ["no text", [{ ...excerpt, text: "" }]],
+    ["a path leaving the repository", [{ ...excerpt, path: "../etc/x.ts" }]],
+    ["lines out of order", [{ ...excerpt, lines: [36, 34] }]],
+    ["more than 40 lines", [{ ...excerpt, lines: [1, 41] }]],
+  ])("refuses %s", (_, code) => {
+    expect(problems(withCode(code))).not.toEqual([])
+  })
+})

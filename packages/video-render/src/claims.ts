@@ -21,7 +21,8 @@
  * as `render cards-check` and `render cards-stale` do from clones.
  */
 
-import { assertNever } from "@some-ui/core-utils"
+import type { ReadFile, SourceFile } from "@some-ui/core-utils"
+import { assertNever, fileLines, isRepoPath } from "@some-ui/core-utils"
 import { z } from "zod"
 
 import type { CutList, Spoken } from "./cut-list"
@@ -40,13 +41,7 @@ const QUOTE_LEAST = 8
 const SourcePathSchema = z
   .string()
   .min(1)
-  .refine(
-    (p) =>
-      p
-        .split("/")
-        .every((part) => part !== "" && part !== "." && part !== ".."),
-    "it isn't a path inside the repository"
-  )
+  .refine(isRepoPath, "it isn't a path inside the repository")
 
 /**
  * Where a line's claim is said in the code: a file in a repository the
@@ -170,22 +165,7 @@ export const unpinnedSources = (cut: CutList): Array<string> => {
 export const citedRepos = (cut: CutList): Set<string> =>
   new Set(claimsOf(cut).flatMap((c) => c.sources.map((s) => s.repo)))
 
-/**
- * A file in `repo` at `commit`, as a reader finds it: its text, no such file
- * there, no copy of the repository given, or a copy that doesn't hold that
- * commit (a shallow clone), which is the reader's to fix, not the essay's.
- */
-type SourceFile =
-  | { readonly kind: "file"; readonly text: string }
-  | { readonly kind: "absent" }
-  | { readonly kind: "no-clone" }
-  | { readonly kind: "no-commit" }
-
-export type ReadFile = (
-  repo: string,
-  commit: string,
-  path: string
-) => SourceFile
+export type { ReadFile } from "@some-ui/core-utils"
 
 /** Text with every run of whitespace as one space, so a quote can wrap. */
 const flat = (text: string): string => text.replace(/\s+/g, " ").trim()
@@ -210,9 +190,7 @@ function cited(
   s: ClaimSource,
   text: string
 ): { ok: true; cited: string } | { ok: false; why: string } {
-  const lines = text.split(/\r?\n/)
-  // A file that ends in a newline has no line after it.
-  if (lines.at(-1) === "") lines.pop()
+  const lines = fileLines(text)
   let span = text
   if (s.lines !== undefined) {
     const [first, last] = s.lines
