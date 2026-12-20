@@ -3,7 +3,11 @@ import { keptGoing } from "@rust-rounds/lib/kept-home"
 import { keptRounds } from "@rust-rounds/lib/play/store"
 import { QUILLMOSS_WEEK } from "@rust-rounds/lib/sample-week"
 import type { WeekSent } from "@rust-rounds/lib/week-play/spec"
-import { pasteStores, weeksSent } from "@rust-rounds/lib/week-play/store"
+import {
+  pasteStores,
+  roundAsks,
+  weeksSent,
+} from "@rust-rounds/lib/week-play/store"
 import { keptWeeks } from "@rust-rounds/lib/weeks"
 import { inMemoryStorage } from "@some-ui/core-utils"
 import { describe, expect, it } from "vitest"
@@ -110,6 +114,31 @@ describe("keptGoing", () => {
         .map(({ wire }) => wire)
     expect(going(false)).toEqual([])
     expect(going(true)).toEqual([opened])
+  })
+
+  it("holds an ask of the routine until home serves this build, then sends it as kept (C2563)", () => {
+    const storage = inMemoryStorage()
+    const ask = {
+      stamp: "rust-20261119T180002000Z",
+      ask: "focus",
+      due: "2026-11-20T00:00:02.000Z",
+      ref: "2026-w47:FOCUS:2026-11-19T18:00:00.000Z",
+    } as const
+    expect(roundAsks(storage).add(ask)).toBe(true)
+    // The same ask again is kept already; another under its stamp is not.
+    expect(roundAsks(storage).add(ask)).toBe(true)
+    expect(roundAsks(storage).add({ ...ask, ask: "try" })).toBe(false)
+    const asks = (served: boolean): ReadonlyArray<unknown> =>
+      keptGoing(storage, MID, served).filter(({ kind }) => kind === "prompts")
+    expect(asks(false)).toEqual([])
+    expect(asks(true)).toEqual([
+      {
+        kind: "prompts",
+        id: ask.stamp,
+        path: "/routine/prompts/rust-20261119T180002000Z",
+        wire: ask,
+      },
+    ])
   })
 
   it("sends only a week's latest send, and nothing once the week has closed (RR22)", () => {

@@ -17,6 +17,8 @@
  * (`withRoom`) refuses a note, which the session then says, never letting
  * one go before home holds it.
  */
+import type { RustAskBody } from "@some-ui/core-utils"
+import { createListeners } from "@some-ui/core-utils"
 import { engage } from "@some-ui/engagement"
 import type {
   EventAtHome,
@@ -35,6 +37,7 @@ import {
   homeRef,
   keptRounds,
   keptWeeks,
+  roundAsks,
   takeOf,
   waitsOnServed,
   WEEK_TAKES_KEY,
@@ -210,6 +213,20 @@ const FRICTION_EPOCH = 41
 const RECORDS_FRICTION = SNAPSHOT_EPOCH >= FRICTION_EPOCH
 
 /**
+ * The contract epoch from which home keeps a focus said on the week and the
+ * ask that folds it in (RR34, #4056; paulgsc/server#1584): notes named
+ * `<week>:FOCUS:<at>`, and `PUT /routine/prompts/:stamp`. A home
+ * before it refuses both, so a build offers a focus only once its route
+ * snapshot says home serves this epoch, and the take and the ask wait on
+ * the phone until home says it serves this build
+ * (`lib/home-link/voice-candidates`, `@some-ui/rust-rounds`' `keptGoing`).
+ */
+const FOCUS_EPOCH = 42
+
+/** Whether this build offers a focus: its snapshot's epoch is new enough. */
+const RECORDS_FOCUS = SNAPSHOT_EPOCH >= FOCUS_EPOCH
+
+/**
  * The week's ports (RR13), with the week open now among those this phone
  * holds, or null while it holds none; `home` and `heard` are handed in by
  * the route, which may reach home.
@@ -242,6 +259,9 @@ export function phoneRustWeekPorts(
         verdicts: SENDS_VERDICTS,
         opening: RECORDS_OPENING,
         friction: RECORDS_FRICTION,
+        focus: RECORDS_FOCUS,
+        // Kept here and sent home with the rest of Rust Rounds' lane (C2563).
+        askRoutine,
         player: audioPlayer,
         // The interview week's pace (C734): the owner sets it once.
         pace: bandPace(browserLocalStorage),
@@ -262,17 +282,22 @@ export function phoneRustRoundsPorts(): RustRoundsPorts {
   }
 }
 
-const spansKept = new Set<() => void>()
+const keptAtOnce = createListeners()
 
 /**
- * Calls `listener` each time the work tracker keeps a start or a close on
- * this phone (RR26): the Rust Rounds lane's ask for a run. Returns the stop.
+ * Calls `listener` each time this phone keeps something that should go home
+ * at once: a start or a close the work tracker keeps (RR26), or an ask of
+ * the routine (RR34, C2563), whose point is that the routine starts soon.
+ * The Rust Rounds lane's ask for a run. Returns the stop.
  */
-export function onSpansKept(listener: () => void): () => void {
-  spansKept.add(listener)
-  return () => {
-    spansKept.delete(listener)
-  }
+export const onKeptAtOnce = (listener: () => void): (() => void) =>
+  keptAtOnce.add(listener)
+
+/** Keeps `ask` of the routine on this phone, and asks the lane for a run. */
+function askRoutine(ask: RustAskBody): boolean {
+  const kept = roundAsks(browserLocalStorage).add(ask)
+  if (kept) keptAtOnce.notify()
+  return kept
 }
 
 /**
@@ -316,7 +341,7 @@ export function phoneWork(reach: WorkReach): WorkPorts {
     atHome: reach.atHome,
     send: (): void => {
       change()
-      for (const listener of spansKept) listener()
+      keptAtOnce.notify()
     },
     now: () => Date.now(),
     newId: () => crypto.randomUUID(),
