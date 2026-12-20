@@ -346,7 +346,8 @@ there:
    Skip every other name: a `drama-` prompt is the reflections routine's.
    Fetch each ask with `GET "$JOBS_MAILBOX_URL/v1/prompt/items/<name>"`,
    then check its bytes' SHA-256 against the listing's `sha256`, and its
-   `schema` and `prompt`.
+   `schema` and `prompt`. An ask that fails a check is not taken: name it
+   and the check in the summary.
 
 3. Take the unanswered asks whose `due` has passed, oldest first. An ask
    is answered once the file its kind's steps put names its stamp. Until a
@@ -357,9 +358,14 @@ there:
 4. Answer each by its `ask`. The steps for `try` and for `focus` are
    written by their stories (RR36 and RR34), as are the files they put.
    Until a kind has steps here, put nothing for it.
-5. Summarize: each ask you answered by its stamp and `ask`, and what you
-   put; for a kind with no steps yet, how many of its asks wait and the
-   latest due one's stamp. Then the first thing RR36 measures: how long
-   after the latest due ask's `due` you started. If that is over an hour,
-   an earlier run already saw that ask, so say no new ask started this run
-   instead of giving a number. If no ask waits, say so in one line.
+5. Summarize:
+   - each ask you answered by its stamp and `ask`, and what you put;
+   - for a kind with no steps yet, how many of its asks wait and the stamp
+     of its latest due one;
+   - for RR36's measure, the stamp and `due` of the latest due ask across
+     every kind (the stamp breaks a tie) and when you started, as
+     `date -u` printed it as your first command. Give the times only: home
+     keeps which fire started which run, and that is where the delay is
+     read.
+
+   If no ask's `due` has passed, say so in one line.
