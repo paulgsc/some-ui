@@ -480,8 +480,7 @@ const Screen = ({
     case "open": {
       return (
         <Call speaker={at.speaker} tag={W.week(essay.week.id)}>
-          <Title>{essay.company.name}</Title>
-          <p className="text-[0.8em]">{essay.company.about}</p>
+          <Title>{W.weekTitle}</Title>
           <Field label={W.story}>
             <p className="text-[0.85em]">{essay.story}</p>
           </Field>

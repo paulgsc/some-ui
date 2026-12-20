@@ -143,7 +143,12 @@ const WeekTicketValuesSchema = TicketV2Schema.extend({
 export type WeekTicketValues = z.infer<typeof WeekTicketValuesSchema>
 
 const WeekValuesSchema = z.strictObject({
-  company: z.strictObject({ name: TextSchema, about: TextSchema }),
+  /**
+   * Only for a week before 2026-w53 (`next.code` null): the invented company
+   * a phone from before C2543 still needs. Retired from then; `finish`
+   * refuses it. Delete it once 2026-w53 is out.
+   */
+  company: z.strictObject({ name: TextSchema, about: TextSchema }).optional(),
   role: TextSchema,
   audience: TextSchema,
   story: TextSchema,

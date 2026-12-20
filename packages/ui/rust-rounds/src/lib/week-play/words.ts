@@ -111,6 +111,8 @@ export const WEEK_WORDS = {
   readAgain: "Try again",
   back: "Back",
   backToPractice: "Back to Practice",
+  /** The brief's title: the week is the owner's own code (C2543). */
+  briefTitle: "This week's code",
   /** The brief's heading: "Week 46 · due Sunday 11:59 PM". */
   heading: (week: Pick<Week, "id" | "due">): string =>
     `Week ${weekNumber(week.id)} · due ${weekday(week.due)} ${clock(week.due)}`,

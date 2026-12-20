@@ -149,8 +149,13 @@ describe("a week on the phone (RR13)", () => {
     const { unmount } = render(<RustWeek ports={phone} />)
     await settle()
 
-    // The brief: the company, its story, what it has to meet, the tickets.
-    expect(screen.getByText(QUILLMOSS_WEEK.company.name)).toBeInTheDocument()
+    // The brief: the week's code, its story, what it has to meet, the
+    // tickets; never the invented company an earlier week carries (C2543).
+    expect(screen.getByText(WORDS.briefTitle)).toBeInTheDocument()
+    expect(QUILLMOSS_WEEK.company?.name).toBeDefined()
+    expect(
+      screen.queryByText(QUILLMOSS_WEEK.company?.name ?? "")
+    ).not.toBeInTheDocument()
     expect(screen.getByText(QUILLMOSS_WEEK.story)).toBeInTheDocument()
     expect(screen.getByText(WORDS.sla)).toBeInTheDocument()
     const [first, second] = QUILLMOSS_WEEK.tickets
@@ -408,7 +413,7 @@ describe("a week on the phone (RR13)", () => {
     press(WORDS.paste.keep)
     expect(screen.getByText(WORDS.paste.kept)).toBeInTheDocument()
     // Back on the brief.
-    expect(screen.getByText(QUILLMOSS_WEEK.company.name)).toBeInTheDocument()
+    expect(screen.getByText(WORDS.briefTitle)).toBeInTheDocument()
   })
 })
 

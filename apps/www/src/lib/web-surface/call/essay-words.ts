@@ -27,6 +27,8 @@ export const ESSAY_WORDS = {
   /** A week by its id, "2026-w46", as the frame names it: "Week 46". */
   week: (id: string): string => `Week ${weekNumber(id)}`,
   sla: "The SLA",
+  /** The week's opening scene's title: the owner's own code (C2543). */
+  weekTitle: "This week's code",
   story: "The story",
   speakTo: "Speak to",
   figures: "Figures the scenario gives",

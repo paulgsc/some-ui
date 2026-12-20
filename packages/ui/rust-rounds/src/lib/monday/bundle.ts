@@ -77,7 +77,8 @@ export type EndedWeek = {
   readonly week: string
   readonly from: string
   readonly to: string
-  readonly company: Week["company"]
+  /** History only (C2543): a week set in an invented company restates it, so its essay reads on a render image from before. */
+  readonly company?: Week["company"]
   readonly story: string
   readonly sla: Week["sla"]
   readonly references: ReadonlyArray<string>
@@ -131,8 +132,6 @@ type NextFrame = {
    * (RR33), with what home heard in it: never judged, never in an essay.
    */
   readonly inTheWay: ReadonlyArray<InTheWay>
-  /** The companies earlier weeks invented, so a new one is new. */
-  readonly earlierCompanies: ReadonlyArray<string>
   /**
    * Real code (RR32): the commit of each repository its tickets read, as the
    * clones stood at `prepare`; at least one ticket reads each. `null` before
@@ -433,7 +432,7 @@ export function prepare({
       week: week.id,
       from: pacificDay(new Date(week.opens)),
       to: pacificDay(new Date(week.due)),
-      company: week.company,
+      ...(week.company === undefined ? {} : { company: week.company }),
       story: week.story,
       sla: week.sla,
       references: fullNames(week.references),
@@ -489,7 +488,6 @@ export function prepare({
       due: around.due,
       ...choice,
       inTheWay,
-      earlierCompanies: [...new Set(weeks.map((week) => week.company.name))],
       code: nextId >= REAL_CODE_FROM ? code : null,
     }
   }

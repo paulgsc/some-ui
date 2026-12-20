@@ -63,19 +63,22 @@ function sampled(heads: CodeHeads | null): Prepared {
 }
 
 /** The sample's values with each ticket's `code` set by its place. */
-function valuesWith(code: ReadonlyArray<unknown>): unknown {
+function valuesWith(
+  code: ReadonlyArray<unknown>,
+  { company = false }: { readonly company?: boolean } = {}
+): unknown {
   const values = ValuesSchema.parse(SAMPLE_VALUES)
+  if (values.week === null) return values
+  const { company: named, ...week } = values.week
   return {
     ...values,
-    week:
-      values.week === null
-        ? null
-        : {
-            ...values.week,
-            tickets: values.week.tickets.map((ticket, i) =>
-              code[i] === undefined ? ticket : { ...ticket, code: code[i] }
-            ),
-          },
+    week: {
+      ...week,
+      ...(company && named !== undefined ? { company: named } : {}),
+      tickets: values.week.tickets.map((ticket, i) =>
+        code[i] === undefined ? ticket : { ...ticket, code: code[i] }
+      ),
+    },
   }
 }
 
@@ -110,7 +113,7 @@ describe("finish, real code (RR32)", () => {
   it(`refuses real code in a week before ${REAL_CODE_FROM}, which a phone may not draw yet`, () => {
     const done = finish({
       ...sampled(null),
-      values: valuesWith([[ui]]),
+      values: valuesWith([[ui]], { company: true }),
       runs: RUNS,
       read,
     })
@@ -199,5 +202,48 @@ describe("prepare, real code's commits (RR32)", () => {
     // Monday 21 December's run writes 2026-w52; Monday 28 December's, 2026-w53.
     expect(nextOf("2026-12-21T12:00:00Z", heads)).toBeNull()
     expect(nextOf("2026-12-28T12:00:00Z", heads)).toEqual(heads)
+  })
+})
+
+/** The invented company retires with real code (C2543), held for phones from before it. */
+describe("finish, the company's retirement (C2543)", () => {
+  it(`still names one in a week before ${REAL_CODE_FROM}, which a phone from before reads as required`, () => {
+    expect(
+      problems(
+        finish({
+          ...sampled(null),
+          values: valuesWith([], { company: true }),
+          runs: RUNS,
+        })
+      )
+    ).toEqual([])
+    expect(
+      problems(finish({ ...sampled(null), values: valuesWith([]), runs: RUNS }))
+    ).toContainEqual(expect.stringMatching(/still names a company/))
+  })
+
+  it(`writes none from ${REAL_CODE_FROM}, and refuses one given`, () => {
+    const heads = { "some-ui": UI, server: SERVER }
+    const done = finish({
+      ...sampled(heads),
+      values: valuesWith([[ui], [server]]),
+      runs: RUNS,
+      read,
+    })
+    expect(problems(done)).toEqual([])
+    const body = done.ok
+      ? done.files.find((f) => f.name.startsWith("rust-week-"))?.body
+      : undefined
+    expect(WeekV2Schema.parse(body).company).toBeUndefined()
+    expect(
+      problems(
+        finish({
+          ...sampled(heads),
+          values: valuesWith([[ui], [server]], { company: true }),
+          runs: RUNS,
+          read,
+        })
+      )
+    ).toContainEqual(expect.stringMatching(/leave its company out/))
   })
 })

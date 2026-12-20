@@ -12,13 +12,11 @@ import {
 
 export { clock, weekday, weekNumber }
 
-type CardWeek = Pick<Week, "id" | "due"> & {
-  readonly company: Pick<Week["company"], "name">
-}
+type CardWeek = Pick<Week, "id" | "due">
 
 export const CARD_WORDS = {
   open: (week: CardWeek, said: number, of: number): string =>
-    `Week ${weekNumber(week.id)} · ${week.company.name} · due ${weekday(week.due)} · ${said} of ${of} said`,
+    `Week ${weekNumber(week.id)} · due ${weekday(week.due)} · ${said} of ${of} said`,
   /** Sent, and open until the deadline to send again (RR22). */
   sent: (week: CardWeek, said: number, of: number): string =>
     `Week ${weekNumber(week.id)} · sent: ${said} of ${of} · open until ${weekday(week.due)}`,
