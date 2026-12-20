@@ -26,7 +26,7 @@ const take = (id: string, waits: boolean): PatternTake => ({
 function desk(keeps: boolean): {
   takes: BundleTakes
   list: Array<PatternTake>
-  saying: { answers: string | null }
+  said: (answers: string | null) => void
   publish: () => void
   release: ReturnType<typeof vi.fn>
 } {
@@ -49,9 +49,20 @@ function desk(keeps: boolean): {
   const real = simulatedPattern({
     options: { ...ONE_TAKE, send: "on-confirm" },
   }).pattern
+  const patternListeners = new Set<() => void>()
   const pattern: BundleTakes["pattern"] = {
     ...real,
     getSnapshot: () => ({ ...real.getSnapshot(), answers: saying.answers }),
+    subscribe: (listener) => {
+      patternListeners.add(listener)
+      return (): void => {
+        patternListeners.delete(listener)
+      }
+    },
+  }
+  const said = (answers: string | null): void => {
+    saying.answers = answers
+    for (const listener of [...patternListeners]) listener()
   }
   return {
     takes: {
@@ -69,7 +80,7 @@ function desk(keeps: boolean): {
       release,
     },
     list,
-    saying,
+    said,
     publish,
     release,
   }
@@ -96,13 +107,15 @@ describe("what's in the way, let go home (RR33)", () => {
     const on = desk(true)
     const friction = frictionRuntime(on.takes, "2026-w46")
     const detach = friction.attach()
-    on.saying.answers = LINE
+    on.said(LINE)
     detach()
+    // As apps/www's desk does it: the take is listed kept, then the
+    // pattern says it is over.
     on.list.push(take("t1", true))
-    on.saying.answers = null
     on.publish()
     expect(on.release).toHaveBeenCalledWith(["t1"])
-    // Let go, it listens no more.
+    on.said(null)
+    // Over, it listens no more.
     on.list.push(take("t2", true))
     on.publish()
     expect(on.release).toHaveBeenCalledTimes(1)

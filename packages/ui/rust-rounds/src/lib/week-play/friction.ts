@@ -180,15 +180,21 @@ export function frictionRuntime(
     attach(): () => void {
       refused = new Set()
       seen(true)
-      let left = false
-      const stop = takes.takes.subscribe(() => {
-        seen(false)
-        // Left while one was said: listened to until it is let go.
-        if (left && !saying()) stop()
-      })
+      const stop = takes.takes.subscribe(() => seen(false))
       return (): void => {
-        left = true
-        if (!saying()) stop()
+        if (!saying()) {
+          stop()
+          return
+        }
+        // Left while one was said: the desk lists it kept before the
+        // pattern says it is over, so both are heard until the pattern
+        // does, and whatever then waits is let go once more.
+        const stopPattern = takes.pattern.subscribe(() => {
+          if (saying()) return
+          seen(false)
+          stop()
+          stopPattern()
+        })
       }
     },
   }

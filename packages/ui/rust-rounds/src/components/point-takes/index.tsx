@@ -77,7 +77,7 @@ export type PointTakesProps = {
  * point's, so the points stay as they are under it.
  */
 export const pointRecording = (
-  state: WeekState,
+  state: Pick<WeekState, "busy">,
   snapshot: TakePatternSnapshot
 ): boolean =>
   state.busy &&
