@@ -55,13 +55,16 @@
  *   VC2/VC3's generated family with each screen watching the page itself);
  *   Studio's (`studio.test.ts`) and Takes' (`take-library`) own tests, hidden
  *   and gone mid-play, Takes' through a route change on the real router.
+ *   The screens that read a take's audio themselves, outside a pattern
+ *   (Takes, Kept, Needs your attention, My data), watch the page while the
+ *   read is pending through `readWhileShown` (`./page`, its own
+ *   `__tests__/page.test.ts`), each with a hide, show, then answer test of
+ *   its own (#3283).
  *   That no `Audio` or `<audio>` is made outside the kit is the lint rule
  *   `one-owner/no-local-audio`.
  * - _Tolerance:_ a screen that stays mounted on a visible page keeps
  *   playing: moving between the pages of one layout (Interview week's) is
- *   not leaving it. On the screens that read a take's audio themselves,
- *   outside a pattern (Takes, Kept, Needs your attention, My data), a read
- *   that answers after the page was hidden and shown again plays (#3283).
+ *   not leaving it.
  */
 import { assertNever } from "@some-ui/core-utils"
 

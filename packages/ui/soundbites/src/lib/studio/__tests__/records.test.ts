@@ -1,5 +1,6 @@
 /** @vitest-environment node */
 import type { HomeReach, Player } from "@some-ui/voice-capture"
+import { simulatedPage } from "@some-ui/voice-capture/testing"
 import { run, started, take } from "@soundbites/lib/project/__tests__/fixture"
 import { letGoDeletedTakes, letGoHeldTakes } from "@soundbites/lib/project/home"
 import { memoryProjectStore } from "@soundbites/lib/project/memory-store"
@@ -128,6 +129,46 @@ describe("what Studio keeps (MD4)", () => {
     expect(records.getSnapshot().playing).toBe("t2")
     records.play("p1", "t2")
     expect(records.getSnapshot().playing).toBeNull()
+    detach()
+  })
+
+  it("plays nothing on return when the page was hidden while a take's audio was read (VC4, #3283)", async () => {
+    const memory = memoryProjectStore([twoTakes()])
+    let answer: (audio: Blob | null) => void = () => undefined
+    const played: Array<Blob> = []
+    const shown = simulatedPage()
+    const records = createStudioRecords({
+      store: {
+        ...memory.store,
+        audio: () =>
+          new Promise<Blob | null>((resolve) => {
+            answer = resolve
+          }),
+      },
+      deletable: () => Promise.resolve(new Set()),
+      player: {
+        play: (audio) => {
+          played.push(audio)
+          return { stop: vi.fn(), ended: new Promise(() => undefined) }
+        },
+      },
+      page: shown.watch,
+    })
+    const detach = records.attach()
+    await vi.waitFor(() =>
+      expect(records.getSnapshot().projects).not.toBeNull()
+    )
+    records.play("p1", "t1")
+    expect(records.getSnapshot().playing).toBe("t1")
+    shown.hide()
+    shown.show()
+    await Promise.resolve()
+    expect(records.getSnapshot().playing).toBeNull()
+    answer(new Blob(["take"]))
+    await new Promise((done) => setTimeout(done, 0))
+    expect(played).toEqual([])
+    expect(records.getSnapshot().playing).toBeNull()
+    expect(shown.watchers()).toBe(0)
     detach()
   })
 })

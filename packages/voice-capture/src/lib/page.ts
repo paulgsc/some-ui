@@ -22,3 +22,36 @@ export function onPageVisibility(
   onChange()
   return () => document.removeEventListener("visibilitychange", onChange)
 }
+
+/**
+ * Watches `page` while `read` (a take's audio being read) is pending (VC4):
+ * if the page is hidden first, `left` is called once, after the run of
+ * effects that started the read, and the screen stops what it was about to
+ * play. Watching ends when the read settles or the page is hidden. Returns
+ * `read`, so a screen wraps its read where it makes it.
+ */
+export function readWhileShown<T>(
+  read: Promise<T>,
+  left: () => void,
+  page: (listener: (hidden: boolean) => void) => () => void = onPageVisibility
+): Promise<T> {
+  let pending = true
+  let unwatch: (() => void) | null = null
+  const settle = (): void => {
+    pending = false
+    unwatch?.()
+    unwatch = null
+  }
+  unwatch = page((hidden) => {
+    if (!hidden) return
+    // After the run of effects that started the read, never within it.
+    queueMicrotask(() => {
+      if (!pending) return
+      settle()
+      left()
+    })
+  })
+  // Settled either way: an answer or a failure is the screen's to step.
+  read.then(settle, settle)
+  return read
+}

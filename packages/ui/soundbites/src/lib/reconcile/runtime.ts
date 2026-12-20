@@ -11,7 +11,8 @@
  * home deleted leaves the list.
  */
 import { assertNever } from "@some-ui/core-utils"
-import type { Playback, Player } from "@some-ui/voice-capture"
+import type { Playback, Player, WatchPage } from "@some-ui/voice-capture"
+import { readWhileShown } from "@some-ui/voice-capture"
 import type { HearAgainAnswer } from "@soundbites/lib/hear-again/model"
 import type { Refresh } from "@soundbites/lib/refresh"
 import { checkAgainOf } from "@soundbites/lib/refresh"
@@ -55,6 +56,11 @@ export type ReconcilePorts = {
     | undefined
   /** The shell's refresh port: a pull reads the takes again (HERD2); absent, none. */
   readonly refresh?: Refresh | undefined
+  /**
+   * Whether the page is hidden, watched while a take's audio is being read
+   * (VC4); the page's own (`onPageVisibility`) unless a test gives its own.
+   */
+  readonly page?: WatchPage | undefined
 }
 
 export type ReconcileRuntime = {
@@ -104,7 +110,13 @@ export function createReconcile(ports: ReconcilePorts): ReconcileRuntime {
       }
       case "readAudio": {
         const { play } = effect
-        later(ports.home.audio(effect.id), (audio) => ({
+        // Hidden before it answers, the play stops: nothing starts on return.
+        const read = readWhileShown(
+          ports.home.audio(effect.id),
+          () => send({ type: "stop" }),
+          ports.page
+        )
+        later(read, (audio) => ({
           type: "audioRead",
           play,
           audio,
