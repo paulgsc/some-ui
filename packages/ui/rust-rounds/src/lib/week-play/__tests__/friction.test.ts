@@ -1,0 +1,121 @@
+/**
+ * What's in the way, let go home (RR33): over a desk that tells its
+ * listeners of every release at once, as apps/www's does, a release the
+ * phone couldn't keep is said once and never asked again in a loop; and a
+ * take still being kept when the screen is left goes home once it is kept.
+ */
+import { frictionRuntime } from "@rust-rounds/lib/week-play/friction"
+import type { BundleTakes, PatternTake } from "@some-ui/voice-capture"
+import { ONE_TAKE } from "@some-ui/voice-capture"
+import { simulatedPattern } from "@some-ui/voice-capture/testing"
+import { describe, expect, it, vi } from "vitest"
+
+const LINE = "2026-w46:QM-311:read:friction"
+
+const take = (id: string, waits: boolean): PatternTake => ({
+  id,
+  answers: LINE,
+  durationMs: 2_000,
+  recordedAt: "2026-11-10T18:00:00.000Z",
+  standing: "current",
+  kept: { place: "phone" },
+  ...(waits ? { waits: true } : {}),
+})
+
+/** A desk over `list`, whose release says `keeps` and tells its listeners at once. */
+function desk(keeps: boolean): {
+  takes: BundleTakes
+  list: Array<PatternTake>
+  saying: { answers: string | null }
+  publish: () => void
+  release: ReturnType<typeof vi.fn>
+} {
+  const list: Array<PatternTake> = []
+  const saying: { answers: string | null } = { answers: null }
+  const listeners = new Set<() => void>()
+  const publish = (): void => {
+    for (const listener of [...listeners]) listener()
+  }
+  const release = vi.fn((ids: ReadonlyArray<string>): boolean => {
+    if (keeps) {
+      for (const [at, each] of list.entries()) {
+        if (ids.includes(each.id)) list[at] = take(each.id, false)
+      }
+    }
+    publish()
+    return keeps
+  })
+  // The real pattern, but for what it says is under way, which the test sets.
+  const real = simulatedPattern({
+    options: { ...ONE_TAKE, send: "on-confirm" },
+  }).pattern
+  const pattern: BundleTakes["pattern"] = {
+    ...real,
+    getSnapshot: () => ({ ...real.getSnapshot(), answers: saying.answers }),
+  }
+  return {
+    takes: {
+      pattern,
+      takes: {
+        getSnapshot: () => [...list],
+        subscribe: (listener) => {
+          listeners.add(listener)
+          return (): void => {
+            listeners.delete(listener)
+          }
+        },
+      },
+      discard: () => true,
+      release,
+    },
+    list,
+    saying,
+    publish,
+    release,
+  }
+}
+
+describe("what's in the way, let go home (RR33)", () => {
+  it("says a release it couldn't keep once, and asks again only at the next opening", () => {
+    const on = desk(false)
+    const friction = frictionRuntime(on.takes, "2026-w46")
+    const detach = friction.attach()
+    on.list.push(take("t1", true))
+    expect(() => on.publish()).not.toThrow()
+    expect(on.release).toHaveBeenCalledTimes(1)
+    expect(friction.getSnapshot().notice).toBe("notKept")
+    // Another take kept, or anything else the desk tells: not asked again.
+    on.publish()
+    expect(on.release).toHaveBeenCalledTimes(1)
+    detach()
+    friction.attach()
+    expect(on.release).toHaveBeenCalledTimes(2)
+  })
+
+  it("lets go a take still being kept when the screen is left, once it is kept", () => {
+    const on = desk(true)
+    const friction = frictionRuntime(on.takes, "2026-w46")
+    const detach = friction.attach()
+    on.saying.answers = LINE
+    detach()
+    on.list.push(take("t1", true))
+    on.saying.answers = null
+    on.publish()
+    expect(on.release).toHaveBeenCalledWith(["t1"])
+    // Let go, it listens no more.
+    on.list.push(take("t2", true))
+    on.publish()
+    expect(on.release).toHaveBeenCalledTimes(1)
+  })
+
+  it("lets go one of an earlier week as a week opens, saying nothing", () => {
+    const on = desk(true)
+    on.list.push({
+      ...take("old", true),
+      answers: "2026-w45:QM-1:voice:friction",
+    })
+    const friction = frictionRuntime(on.takes, "2026-w46")
+    expect(on.release).toHaveBeenCalledWith(["old"])
+    expect(friction.getSnapshot().notice).toBeNull()
+  })
+})

@@ -1009,10 +1009,9 @@ describe("any part counts (RR33)", () => {
     await say(on, `${first.id}:2`)
     flow.dispatch({ type: "stopHere" })
     const [sent] = weeksSent(storage).list() ?? []
-    expect(sent?.answers.map(({ take }) => take)).not.toEqual(
-      expect.arrayContaining(friction.map(({ id }) => id))
-    )
+    const said = new Set(friction.map(({ id }) => id))
     expect(sent?.answers).toHaveLength(1)
+    expect(sent?.answers.every(({ take }) => !said.has(take))).toBe(true)
   })
 
   it("offers nothing of what's in the way where home doesn't keep it", () => {

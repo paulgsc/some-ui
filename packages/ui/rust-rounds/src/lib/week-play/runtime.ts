@@ -312,6 +312,7 @@ export function createRustWeek(ports: RustWeekPorts): RustWeek {
         onStopHere: () => {
           bundle.dispatch({ type: "review" })
           bundle.dispatch({ type: "send" })
+          return bundle.getSnapshot().screen === "sent"
         },
       })
     : null

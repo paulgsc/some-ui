@@ -466,7 +466,7 @@ const VoicePage = (
 ): JSX.Element => {
   const { machine, state, ticket, flow, view } = props
   const forks = ticket.forks.some((fork) => fork.options.length > 0)
-  const recording = pointRecording(state)
+  const recording = pointRecording(state, props.snapshot)
   const said = (n: number): boolean =>
     machine.answered(state, pointItem(ticket.id, n)) === "said"
   const summary = (n: number): string | null => {
@@ -661,7 +661,9 @@ export const FlowPages = (props: FlowPagesProps): JSX.Element | null => {
   const { state, held, flow } = props
   const view = useSyncExternalStore(flow.subscribe, flow.getSnapshot)
   const { steps, at } = view
-  const recording = pointRecording(state)
+  // Any take under way, a point's or what's in the way, has the page to
+  // itself: the header and the pager recede.
+  const recording = state.busy
   const go = (index: number): void => flow.dispatch({ type: "go", index })
   const { attach } = usePager({
     canPrev: at > 0,

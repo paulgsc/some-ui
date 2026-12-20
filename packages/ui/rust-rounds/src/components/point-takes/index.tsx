@@ -31,6 +31,7 @@ import {
   ticketPoints,
 } from "@rust-rounds/lib/week-play/points"
 import type { WeekKind, WeekState } from "@rust-rounds/lib/week-play/spec"
+import { takeOf } from "@rust-rounds/lib/week-play/take-of"
 import { WEEK_WORDS } from "@rust-rounds/lib/week-play/words"
 import { cn } from "@some-ui/core-utils"
 import { BundleTake, Chip, CHIP_BAR, TakeRow } from "@some-ui/shared"
@@ -70,8 +71,17 @@ export type PointTakesProps = {
   readonly pointSummary?: (n: number) => string | null
 }
 
-/** Whether a take is recording or being kept: the card is all there is, and a host recedes too. */
-export const pointRecording = (state: WeekState): boolean => state.busy
+/**
+ * Whether a point's take is recording or being kept: the card is all there
+ * is, and a host recedes too. A take of what's in the way (RR33) is no
+ * point's, so the points stay as they are under it.
+ */
+export const pointRecording = (
+  state: WeekState,
+  snapshot: TakePatternSnapshot
+): boolean =>
+  state.busy &&
+  (snapshot.answers === null || takeOf(snapshot.answers)?.kind !== "friction")
 
 /** The point open on `ticket`'s card: the one the bundle is on, else the first unsaid. */
 function openPoint(
@@ -92,7 +102,7 @@ export const PointTakes = (props: PointTakesProps): JSX.Element => {
   const [filter, setFilter] = useState<PointFilter>("all")
   const [order, setOrder] = useState<PointOrder>("asked")
   const open = openPoint(machine, state, ticket)
-  const recording = pointRecording(state)
+  const recording = pointRecording(state, snapshot)
   const whole = machine.answered(state, ticket.id) === "said"
   // A take of the whole ticket answers every point it has (RR24): each is
   // counted and listed as answered, and says it is in the whole take.

@@ -90,8 +90,8 @@ export type FlowPorts = {
   /** The ticket now on screen. */
   readonly onTicket: (ticket: string) => void
   readonly onReview: () => void
-  /** Sends what stands now (`stopHere`). */
-  readonly onStopHere: () => void
+  /** Sends what stands now (`stopHere`): true once the send is kept. */
+  readonly onStopHere: () => boolean
 }
 
 export type FlowRuntime = {
@@ -208,8 +208,9 @@ export function createFlow(ports: FlowPorts): FlowRuntime {
         return
       }
       case "stopHere": {
-        set({ ...state, notice: "keptHere" })
-        ports.onStopHere()
+        // Said only of a send that was kept: one the phone couldn't keep,
+        // or the deadline refused, is said by the look over it stops on.
+        if (ports.onStopHere()) set({ ...state, notice: "keptHere" })
         return
       }
       case "exercise": {

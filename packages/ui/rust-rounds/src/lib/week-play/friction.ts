@@ -59,28 +59,35 @@ type FrictionStepResult = {
   readonly effects: ReadonlyArray<FrictionEffect>
 }
 
-/** The friction takes of `week` on the desk that still wait to go home. */
+/**
+ * The friction takes on the desk that still wait to go home, of any week:
+ * one whose screen was left while it was kept goes from whichever week
+ * opens next. Those in `skip` (the phone couldn't let them go this
+ * opening) are left for the next.
+ */
 function waitingFriction(
   takes: ReadonlyArray<PatternTake>,
-  week: string
+  skip: ReadonlySet<string>
 ): ReadonlyArray<string> {
   return takes
-    .filter((take) => {
-      const of = takeOf(take.answers)
-      return of?.kind === "friction" && of.week === week && take.waits === true
-    })
+    .filter(
+      (take) =>
+        takeOf(take.answers)?.kind === "friction" &&
+        take.waits === true &&
+        !skip.has(take.id)
+    )
     .map((take) => take.id)
 }
 
-/** The pure step (`frictionRuntime` runs it). */
+/** The pure step (`frictionRuntime` runs it); `skip` as `waitingFriction`'s. */
 function stepFriction(
   state: FrictionState,
   event: FrictionEvent,
-  week: string
+  skip: ReadonlySet<string>
 ): FrictionStepResult {
   switch (event.type) {
     case "takes": {
-      const ids = waitingFriction(event.takes, week)
+      const ids = waitingFriction(event.takes, skip)
       return {
         state,
         effects:
@@ -120,23 +127,45 @@ export function frictionRuntime(
 ): FrictionRuntime {
   let state: FrictionState = { notice: null }
   const listeners = createListeners()
+  // Takes the phone couldn't let go this opening: never asked again until
+  // the next (`attach`), so a desk that tells its listeners of a release
+  // it couldn't keep never loops back here.
+  let refused = new Set<string>()
+  // A release under way: the desk tells its listeners of it at once, and
+  // what it tells is this release's own outcome.
+  let releasing = false
 
   function send(event: FrictionEvent): void {
-    const next = stepFriction(state, event, week)
+    const next = stepFriction(state, event, refused)
     if (next.state !== state) {
       state = next.state
       listeners.notify()
     }
     for (const effect of next.effects) {
-      const released = takes.release(effect.ids)
+      releasing = true
+      let released: boolean
+      try {
+        released = takes.release(effect.ids)
+      } finally {
+        releasing = false
+      }
+      if (!released) refused = new Set([...refused, ...effect.ids])
       // A take let go as the week opens is one an earlier opening owed:
       // nothing was just said, so nothing is said over the screen.
       if (!effect.quiet || !released) send({ type: "released", released })
     }
   }
 
-  const seen = (quiet: boolean): void =>
+  const seen = (quiet: boolean): void => {
+    if (releasing) return
     send({ type: "takes", takes: takes.takes.getSnapshot(), quiet })
+  }
+
+  /** A friction take is under way or being kept on the desk. */
+  const saying = (): boolean => {
+    const answers = takes.pattern.getSnapshot().answers
+    return answers !== null && takeOf(answers)?.kind === "friction"
+  }
 
   seen(true)
 
@@ -149,8 +178,18 @@ export function frictionRuntime(
     },
     dismiss: () => send({ type: "noticeDismissed" }),
     attach(): () => void {
+      refused = new Set()
       seen(true)
-      return takes.takes.subscribe(() => seen(false))
+      let left = false
+      const stop = takes.takes.subscribe(() => {
+        seen(false)
+        // Left while one was said: listened to until it is let go.
+        if (left && !saying()) stop()
+      })
+      return (): void => {
+        left = true
+        if (!saying()) stop()
+      }
     },
   }
 }
