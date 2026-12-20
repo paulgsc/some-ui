@@ -317,9 +317,6 @@ export const VIDEOS_WORDS = {
    */
   bringing: (done: number, total: number, name?: string): string =>
     `${name === undefined ? "Bringing it" : `${name}: bringing it`} to the phone, ${String(share(done, total))}%`,
-  /** An episode's other cut, as `bringing` names it. */
-  cutName: (episode: string, cut: Cut): string =>
-    `${episode}, ${cut === "portrait" ? "upright" : "sideways"} cut`,
   failed: {
     away: "Home stopped answering. Watch again to start over.",
     busy: "This phone was busy with home, so the video stopped coming. Watch again in a moment.",

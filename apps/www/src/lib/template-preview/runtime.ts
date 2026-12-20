@@ -159,6 +159,11 @@ export function createTemplatePreview(ports: PreviewPorts): TemplatePreview {
           // A read or a stop let this preview go while it came in, and no
           // later Watch brings it again.
           await ports.files.remove(id)
+          // A read's look for a kept copy may have found it ready meanwhile:
+          // the copy is gone now, so Watch brings it again.
+          if (state.fetch?.id === id && state.fetch.fetch.kind === "ready") {
+            dispatch({ type: "fetchForgotten" })
+          }
         }
       })
       last = going

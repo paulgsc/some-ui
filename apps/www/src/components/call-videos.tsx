@@ -42,6 +42,7 @@ import {
   listedEpisode,
   standing,
 } from "@/lib/call-videos/model"
+import { cutTitle } from "@/lib/call-videos/words"
 import { isLinked } from "@/lib/feeds"
 import { screenRefreshers } from "@/lib/pull-refresh/refreshers"
 import { ShareToYouTube } from "@/components/call-videos-share"
@@ -150,7 +151,7 @@ const Watching = ({
               onStop={() => {
                 videos.stopWatch(episode.key, other)
               }}
-              name={WORDS.cutName(episodeName(feed, episode), other)}
+              name={cutTitle(episodeName(feed, episode), other)}
             />
           </div>
         )}

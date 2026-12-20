@@ -204,6 +204,36 @@ describe("a template's preview", () => {
     expect(kept.has("conference-call-1")).toBe(true)
   })
 
+  it("a Watch pressed while the stopped one's part is in flight: the stopped one asks for nothing more", async () => {
+    const { ports } = fakes()
+    const preview = createTemplatePreview(ports)
+    await preview.open()
+    const first = ports.part.getMockImplementation()
+    let parts = 0
+    let release: () => void = () => undefined
+    let again: Promise<void> = Promise.resolve()
+    ports.part.mockImplementation((id, start, end) => {
+      parts += 1
+      if (parts === 2) {
+        preview.stop()
+        again = preview.watch()
+        return new Promise((resolve) => {
+          release = (): void => {
+            void (first ? first(id, start, end) : null)?.then(resolve)
+          }
+        })
+      }
+      return first ? first(id, start, end) : Promise.resolve({ kind: "away" })
+    })
+    const stopped = preview.watch()
+    await vi.waitFor(() => expect(parts).toBe(2))
+    release()
+    await Promise.all([stopped, again])
+    // 10 bytes in parts of 4: the stopped run's two, then the new run's three.
+    expect(parts).toBe(5)
+    expect(preview.getSnapshot().fetch?.fetch.kind).toBe("ready")
+  })
+
   it("stops a Watch pressed while a read that finds a newer preview is out", async () => {
     const { ports, kept, setHome } = fakes()
     const preview = createTemplatePreview(ports)
