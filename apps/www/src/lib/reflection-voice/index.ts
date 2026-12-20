@@ -56,16 +56,25 @@ export type ReflectionVoice = {
   ) => ReflectionTakes
   /**
    * Lets these go, and their audio with them; false, keeping both, if the
-   * list would not store the removal (`sweepOrphans` takes audio that fails
-   * to go).
+   * list would not store the removal. Audio that fails to go is left for
+   * `sweepOrphans`: once its reflection is gone, nothing names it.
    */
   readonly letGoReflections: (ids: ReadonlyArray<string>) => boolean
   /**
-   * Lets the audio of each spoken reflection named go, once home deleted its
-   * recording for good (LA19, HEARD4), keeping the reflection, marked.
+   * Lets the audio of each spoken reflection `ids` names go, once home
+   * deleted its recording for good (LA19, HEARD4): the reflection stays in
+   * its session, marked first, so it never reads as one whose audio never
+   * landed. False, keeping both, if the list would not store the mark. Audio
+   * that fails to go is left for `sweepOrphans`, which clears a marked one's.
    */
   readonly letGoDeletedReflections: (ids: ReadonlyArray<string>) => boolean
-  /** Clears each half without the other, so the shelf and the list agree. */
+  /**
+   * Each half without the other, cleared so the shelf and the list agree:
+   * audio no reflection names (the app closed between the two removals) or
+   * whose recording home deleted for good (`letGoDeletedReflections`), and a
+   * voice reflection whose audio never landed (its save failed, and so did
+   * taking it back out). Best effort, and nothing waits on it.
+   */
   readonly sweepOrphans: () => void
 }
 
@@ -80,10 +89,6 @@ export function reflectionVoice(
 
   const settledListeners = new Set<() => void>()
 
-  /**
-   * Tells `listener` each time a take's audio is written, or given up on: the
-   * reflection itself is kept before its audio, so its list says nothing then.
-   */
   function onAudioSettled(listener: () => void): () => void {
     settledListeners.add(listener)
     return (): void => {
@@ -98,10 +103,6 @@ export function reflectionVoice(
 
   const reflectionAudio = shelf.shelf
 
-  /**
-   * One screen's takes of session `sessionId`: made once per mount, on the
-   * phone's microphone unless a test gives its own.
-   */
   function phoneVoiceNote(
     sessionId: string,
     startRecording: StartRecording = micRecorder({
@@ -140,11 +141,6 @@ export function reflectionVoice(
     )
   }
 
-  /**
-   * Lets these go, and their audio with them; false, keeping both, if the list
-   * would not store the removal. Audio that fails to go is left for
-   * `sweepOrphans`: once its reflection is gone, nothing names it.
-   */
   function letGoReflections(ids: ReadonlyArray<string>): boolean {
     if (!reflections.letGo(ids)) return false
     reflectionAudio()
@@ -154,13 +150,6 @@ export function reflectionVoice(
     return true
   }
 
-  /**
-   * Lets the audio of each spoken reflection `ids` names go, once home deleted
-   * its recording for good (LA19, HEARD4): the reflection stays in its
-   * session, marked first, so it never reads as one whose audio never landed.
-   * False, keeping both, if the list would not store the mark. Audio that
-   * fails to go is left for `sweepOrphans`, which clears a marked one's.
-   */
   function letGoDeletedReflections(ids: ReadonlyArray<string>): boolean {
     const named = new Set(ids)
     const spoken = reflections
@@ -176,13 +165,6 @@ export function reflectionVoice(
     return true
   }
 
-  /**
-   * Each half without the other, cleared so the shelf and the list agree:
-   * audio no reflection names (the app closed between the two removals) or
-   * whose recording home deleted for good (`letGoDeletedReflections`), and a
-   * voice reflection whose audio never landed (its save failed, and so did
-   * taking it back out). Best effort, and nothing waits on it.
-   */
   function sweepOrphans(): void {
     const audio = reflectionAudio()
     audio
