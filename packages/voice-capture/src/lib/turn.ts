@@ -96,6 +96,11 @@ export type TurnNotice =
   /** A take was kept, and home couldn't be reached: where it is. */
   | "awayOnHome"
   | "awayOnPhone"
+  /** A take was kept, and this phone isn't paired with home: where it is. */
+  | "unpairedOnHome"
+  | "unpairedOnPhone"
+  /** A take home holds, and home's words can't be read on this phone. */
+  | "homeUnreadable"
   /** A take couldn't be kept: no room, or it failed. */
   | "takeFull"
   | "takeNotKept"
@@ -122,12 +127,13 @@ export type Listened =
   /**
    * The take was kept, and home's words for it didn't come: where it is
    * kept now, and why: not in time (`late`), home can't give them back
-   * (`noWords`), or home couldn't be reached (`away`).
+   * (`noWords`), home couldn't be reached (`away`), this phone isn't paired
+   * (`unpaired`), or home's answer can't be read here (`unreadable`).
    */
   | {
       readonly kind: "kept"
       readonly on: "home" | "phone"
-      readonly why: "late" | "noWords" | "away"
+      readonly why: "late" | "noWords" | "away" | "unpaired" | "unreadable"
     }
   /** The take couldn't be kept: no room for it, or keeping it failed. */
   | { readonly kind: "notKept"; readonly why: "full" | "failed" }
@@ -242,6 +248,12 @@ function keptNotice(result: Extract<Listened, { kind: "kept" }>): TurnNotice {
     case "away": {
       return result.on === "home" ? "awayOnHome" : "awayOnPhone"
     }
+    case "unpaired": {
+      return result.on === "home" ? "unpairedOnHome" : "unpairedOnPhone"
+    }
+    case "unreadable": {
+      return "homeUnreadable"
+    }
     default: {
       return assertNever(result.why)
     }
@@ -297,8 +309,9 @@ function listened(state: TurnState, seq: number, result: Listened): TurnStep {
     case "kept": {
       // The take is kept; its words for this turn are typed.
       const typing = at({ kind: "typing", draft: sofar }, keptNotice(result))
-      // Home didn't answer: what the listener can do next may have changed.
-      return result.why === "away"
+      // Home didn't answer, or the phone isn't paired: what the listener
+      // can do next may have changed.
+      return result.why === "away" || result.why === "unpaired"
         ? { ...typing, effects: [{ type: "checkVoice" }] }
         : typing
     }

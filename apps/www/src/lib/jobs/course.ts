@@ -12,7 +12,7 @@ import { noticeBoardOf } from "@some-ui/job-desk"
 import { digestOf } from "./digests"
 import type { DebriefResult, JobEvent, JobsState, Outcome } from "./model"
 import type { Progress } from "./standing"
-import { debriefOf, progressOf } from "./standing"
+import { byRecorded, debriefOf, progressOf } from "./standing"
 
 /**
  * An application: a pick I took on the phone (`pick`), or one home read
@@ -172,7 +172,8 @@ export function applicationsOf(state: JobsState): ReadonlyArray<Application> {
   const taken = new Set<string>()
   const found: Array<Application> = []
   const standing = standingOutcomes(state.log)
-  for (const e of [...state.log].reverse()) {
+  // Newest first by when each was recorded, the same on every phone (TP1).
+  for (const e of byRecorded(state.log).reverse()) {
     if (e.type !== "taken") continue
     const key = `${e.day}/${e.pickId}`
     if (seen.has(key)) continue
@@ -196,7 +197,7 @@ export function applicationsOf(state: JobsState): ReadonlyArray<Application> {
       outcomes: outcomesFor(standing, e.fingerprint),
     })
   }
-  for (const e of [...state.log].reverse()) {
+  for (const e of byRecorded(state.log).reverse()) {
     if (e.type !== "applied" || taken.has(e.fingerprint)) continue
     taken.add(e.fingerprint)
     found.push({

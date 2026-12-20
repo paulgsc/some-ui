@@ -2,44 +2,27 @@
  * @vitest-environment jsdom
  */
 
-import { simulatedMicrophone } from "@some-ui/voice-capture/testing"
+import type { BlobShelf } from "@some-ui/voice-capture"
+import {
+  memorySaving,
+  memoryShelf,
+  simulatedMicrophone,
+} from "@some-ui/voice-capture/testing"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import {
-  letGoDeletedReflections,
-  letGoReflections,
-  onAudioSettled,
-  phoneVoiceNote,
-  sweepOrphans,
-} from "@/lib/reflection-voice"
+import type { ReflectionVoice } from "@/lib/reflection-voice"
+import { reflectionVoice } from "@/lib/reflection-voice"
 import { reflections } from "@/lib/session-reflection"
 
-const removeAudio = vi.hoisted(() => vi.fn(() => Promise.resolve()))
-/** The ids on the shelf. */
-const shelved = vi.hoisted(() => new Set<string>())
+/** The reflections' audio, in memory: jsdom has no IndexedDB. */
+let shelf: BlobShelf
+/** The voice reflections over that shelf, made anew for each test. */
+let phone: ReflectionVoice
 
-// IndexedDB's stand-in: jsdom has none.
-// oxlint-disable-next-line one-owner/no-hand-written-microphone -- stands in for the shelf this module builds on import, which no seam lets a test hand in (#2447)
-vi.mock("@some-ui/voice-capture", async (actual) => {
-  const shelf = {
-    put: (id: string): Promise<void> => {
-      shelved.add(id)
-      return Promise.resolve()
-    },
-    remove: removeAudio,
-    ids: (): Promise<Array<string>> => Promise.resolve([...shelved]),
-    get: (id: string): Promise<Blob | null> =>
-      Promise.resolve(shelved.has(id) ? new Blob(["opus"]) : null),
-  }
-  return {
-    ...(await actual<object>()),
-    savingShelf: (): object => ({
-      shelf: () => shelf,
-      saving: vi.fn(),
-      isSaving: () => false,
-    }),
-  }
-})
+/** Puts each id's audio on the shelf. */
+async function shelved(...ids: Array<string>): Promise<void> {
+  for (const id of ids) await shelf.put(id, new Blob(["opus"]))
+}
 
 function voice(id: string): void {
   reflections.keep({
@@ -58,78 +41,80 @@ function voice(id: string): void {
 
 beforeEach(() => {
   localStorage.clear()
-  removeAudio.mockClear()
-  shelved.clear()
+  shelf = memoryShelf()
+  phone = reflectionVoice(memorySaving(shelf))
   voice("v1")
 })
 
 describe("letGoReflections", () => {
-  it("removes the reflection, then its audio", () => {
-    expect(letGoReflections(["v1"])).toBe(true)
+  it("removes the reflection, then its audio", async () => {
+    await shelved("v1")
+    expect(phone.letGoReflections(["v1"])).toBe(true)
     expect(reflections.getSnapshot().kept).toEqual([])
-    expect(removeAudio).toHaveBeenCalledWith(["v1"])
+    expect(await shelf.ids()).toEqual([])
   })
 
-  it("keeps the audio when the phone would not store the removal", () => {
+  it("keeps the audio when the phone would not store the removal", async () => {
+    await shelved("v1")
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new DOMException("full", "QuotaExceededError")
     })
-    expect(letGoReflections(["v1"])).toBe(false)
+    expect(phone.letGoReflections(["v1"])).toBe(false)
     vi.restoreAllMocks()
 
     expect(reflections.getSnapshot().kept).toHaveLength(1)
-    expect(removeAudio).not.toHaveBeenCalled()
+    expect(await shelf.ids()).toEqual(["v1"])
   })
 })
 
 describe("letGoDeletedReflections (HEARD4)", () => {
-  it("keeps the reflection, marked, and lets its audio go", () => {
-    shelved.add("v1")
-    expect(letGoDeletedReflections(["v1", "never-kept"])).toBe(true)
+  it("keeps the reflection, marked, and lets its audio go", async () => {
+    await shelved("v1")
+    expect(phone.letGoDeletedReflections(["v1", "never-kept"])).toBe(true)
     const [kept] = reflections.getSnapshot().kept
     expect(kept.body).toMatchObject({
       kind: "voice",
       deletedAt: expect.any(String),
     })
-    expect(removeAudio).toHaveBeenCalledWith(["v1"])
+    expect(await shelf.ids()).toEqual([])
   })
 
-  it("keeps the audio when the phone would not store the mark", () => {
+  it("keeps the audio when the phone would not store the mark", async () => {
+    await shelved("v1")
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new DOMException("full", "QuotaExceededError")
     })
-    expect(letGoDeletedReflections(["v1"])).toBe(false)
+    expect(phone.letGoDeletedReflections(["v1"])).toBe(false)
     vi.restoreAllMocks()
     expect(reflections.getSnapshot().kept[0].body).not.toHaveProperty(
       "deletedAt"
     )
-    expect(removeAudio).not.toHaveBeenCalled()
+    expect(await shelf.ids()).toEqual(["v1"])
   })
 })
 
 describe("sweepOrphans", () => {
   it("clears the audio of a reflection home deleted, and keeps the reflection (HEARD4)", async () => {
-    shelved.add("v1")
+    await shelved("v1")
     expect(reflections.markDeleted(["v1"], "2026-11-16T12:00:00.000Z")).toBe(
       true
     )
-    removeAudio.mockClear()
-    sweepOrphans()
-    await vi.waitFor(() => {
-      expect(removeAudio).toHaveBeenCalledWith(["v1"])
+    phone.sweepOrphans()
+    await vi.waitFor(async () => {
+      expect(await shelf.ids()).toEqual([])
     })
     expect(reflections.getSnapshot().kept.map((r) => r.id)).toEqual(["v1"])
   })
 
   it("removes audio no reflection names, and lets go of a voice note with no audio", async () => {
-    shelved.add("v2").add("stray")
+    await shelved("v2", "stray")
     voice("v2")
 
-    sweepOrphans()
+    phone.sweepOrphans()
     await vi.waitFor(() => {
       expect(reflections.getSnapshot().kept.map((r) => r.id)).toEqual(["v2"])
     })
-    expect(removeAudio).toHaveBeenCalledWith(["stray"])
+    expect(await shelf.ids()).toEqual(["v2"])
   })
 })
 
@@ -137,9 +122,9 @@ describe("onAudioSettled", () => {
   it("tells each listener once a take's audio is written, and not before", async () => {
     vi.useFakeTimers()
     const heard = vi.fn()
-    const stop = onAudioSettled(heard)
+    const stop = phone.onAudioSettled(heard)
     const mic = simulatedMicrophone({ now: Date.now })
-    const voice = phoneVoiceNote("s1", mic.startRecording)
+    const voice = phone.phoneVoiceNote("s1", mic.startRecording)
     voice.tap(null)
     await vi.advanceTimersByTimeAsync(3_000)
     expect(heard).not.toHaveBeenCalled()

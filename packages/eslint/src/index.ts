@@ -14,6 +14,7 @@ import {
   logGuardConfig,
   oneOwnerConfig,
   ownerGuardConfig,
+  patternEmbedder,
   parentRelativeDynamicImportSelectors,
   parentRelativeImportPattern,
   queryGuardConfig,
@@ -140,7 +141,7 @@ export { tailwindIdiomConfig }
 
 // ── The type-aware rules (C2160), and www's exhaustive switch ─────────────
 export { typedConfig, exhaustiveSwitchConfig }
-export { oneOwnerConfig }
+export { oneOwnerConfig, patternEmbedder }
 
 /**
  * Recommended preset for browser-extension workspaces.

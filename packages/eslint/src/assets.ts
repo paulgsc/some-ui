@@ -23,11 +23,6 @@
 //   `Filesystem.writeFile`, `appendFile`, `downloadFile`, `copy` or
 //   `rename` (as `.x(`, `?.x(` or `["x"](`), outside WRITE_EXEMPT.
 //
-// Copies (b) in COPY_EXEMPT pass: the Pages build is a static site, and may
-// bundle generated assets into its own artifact at build time (C1029).
-// The exemption is per file: what else that file copies into `public/` is
-// review's.
-//
 // What it cannot see, and so leaves to review: whether a copied or written
 // file is generated or a person's (it fails every copy into `public/` and
 // every write, and the exemptions say which are allowed); a script's write
@@ -87,14 +82,6 @@ const WRITE_EXEMPT: ReadonlyMap<string, string> = new Map([
   [
     "apps/www/src/lib/share-files/index.ts",
     "the share sheet's copy: what the person shares is written to the cache only to hand it to Android's share sheet, and the folder is cleared at the next share",
-  ],
-])
-
-/** Build steps that copy into a bundle's `public/` and may, each with why. */
-const COPY_EXEMPT: ReadonlyMap<string, string> = new Map([
-  [
-    ".github/workflows/pages.yml",
-    "the Pages build: the public site is a static web app, so it may bundle assets into its own artifact at build time, never committed (C1029)",
   ],
 ])
 
@@ -278,7 +265,6 @@ function findAll(
   const onThePhone = phoneSources(tracked, read)
   const usedExemptions = new Set<Exemption>()
   const usedWriteExemptions = new Set<string>()
-  const usedCopyExemptions = new Set<string>()
   for (const file of [...tracked].sort()) {
     if (MEDIA.test(file)) {
       const exemption = EXEMPT.find(({ pattern }) => pattern.test(file))
@@ -293,10 +279,7 @@ function findAll(
     const text = read(file)
     if (copies) {
       const lines = copyLines(file, text)
-      if (lines.length > 0) {
-        if (COPY_EXEMPT.has(file)) usedCopyExemptions.add(file)
-        else found.push({ rule: "copy", file, lines })
-      }
+      if (lines.length > 0) found.push({ rule: "copy", file, lines })
     }
     if (phone) {
       const lines = matchLines(text, DISK_WRITE)
@@ -312,7 +295,6 @@ function findAll(
     ...[...WRITE_EXEMPT.keys()].filter(
       (file) => !usedWriteExemptions.has(file)
     ),
-    ...[...COPY_EXEMPT.keys()].filter((file) => !usedCopyExemptions.has(file)),
   ]
   return { found, stale }
 }
@@ -406,7 +388,7 @@ export function findAssetViolations(
 }
 
 /**
- * The exemptions in EXEMPT, WRITE_EXEMPT and COPY_EXEMPT that match nothing they exempt
+ * The exemptions in EXEMPT and WRITE_EXEMPT that match nothing they exempt
  * among `tracked`: each fails, so one outlives its reason by no change.
  */
 export function findStaleExemptions(

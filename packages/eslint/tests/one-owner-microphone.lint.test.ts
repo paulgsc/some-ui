@@ -8,6 +8,7 @@
 import { readFileSync } from "node:fs"
 import path from "node:path"
 import oneOwnerConfig, {
+  patternEmbedder,
   takeEndingLeads,
 } from "@eslint/configs/one-owner.config.js"
 import type { Preset } from "@eslint/define-config.js"
@@ -278,6 +279,68 @@ vi.spyOn(kit, "${name}")`
     const code =
       'import { type MicScript, simulatedMicrophone } from "@some-ui/voice-capture/testing"\nexport type S = MicScript\nexport const mic = simulatedMicrophone'
     expectMessageForRule(await lint(code), MIC, "a value beside a type")
+  })
+
+  describe("the pattern's take half (MIC7b, #2446)", () => {
+    const code =
+      'import { takeRecording } from "@some-ui/voice-capture"\nexport const run = takeRecording'
+
+    it("fires on takeRecording where no workspace named the file an embedder", async () => {
+      expectMessageForRule(await lint(code), MIC, "a screen's own take")
+    })
+
+    it("stays quiet on takeRecording in a file patternEmbedder names", async () => {
+      const config = [
+        ...makeConfig(),
+        ...patternEmbedder(["src/lib/runtime.ts"]),
+      ]
+      expectNoMessageForRule(
+        await lintSnippet(config, code, "src/lib/runtime.ts"),
+        MIC,
+        "the embedder"
+      )
+    })
+
+    it("still fires on takeRunner in a file patternEmbedder names", async () => {
+      const config = [
+        ...makeConfig(),
+        ...patternEmbedder(["src/lib/runtime.ts"]),
+      ]
+      const runner =
+        'import { takeRunner } from "@some-ui/voice-capture"\nexport const run = takeRunner'
+      expectMessageForRule(
+        await lintSnippet(config, runner, "src/lib/runtime.ts"),
+        MIC,
+        "the embedder's takeRunner"
+      )
+    })
+
+    it("still fires on the testing entry in a file patternEmbedder names", async () => {
+      const config = [...makeConfig(), ...patternEmbedder(["src/lib/**"])]
+      const testing =
+        'import { simulatedMicrophone } from "@some-ui/voice-capture/testing"\nexport const mic = simulatedMicrophone'
+      expectMessageForRule(
+        await lintSnippet(config, testing, "src/lib/runtime.ts"),
+        MIC,
+        "the embedder's testing import"
+      )
+    })
+
+    it("leaves a test under its glob to the test blocks", async () => {
+      const config = [...makeConfig(), ...patternEmbedder(["src/lib/**"])]
+      expectMessageForRule(
+        await lintSnippet(config, code, "src/lib/runtime.test.ts"),
+        MIC,
+        "takeRecording in a test"
+      )
+      const testing =
+        'import { simulatedMicrophone } from "@some-ui/voice-capture/testing"\nexport const mic = simulatedMicrophone'
+      expectNoMessageForRule(
+        await lintSnippet(config, testing, "src/lib/runtime.test.ts"),
+        MIC,
+        "a test's testing import"
+      )
+    })
   })
 
   it("stays quiet in the kit's own files", async () => {

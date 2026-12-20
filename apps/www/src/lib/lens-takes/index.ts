@@ -8,25 +8,36 @@
  * Phone-only (`build.paths.ts`).
  */
 import type { LensTakes } from "@some-ui/topik"
+import type { savingShelf } from "@some-ui/voice-capture"
 
+import type { PatternDesk } from "@/lib/takes-desk"
 import { patternDesk, patternPort } from "@/lib/takes-desk"
 
 import { LENS_TAKE_MAX_MS, LENS_TAKES_MAX } from "./budget"
 
 export type { Take as LensTake } from "@/lib/takes-desk"
 
-const desk = patternDesk({
-  key: "some-ui:lens-takes",
-  screen: "topik.grammar-lens",
-  from: "lens",
-  dbName: "some-ui.lens-takes",
-  limits: { max: LENS_TAKES_MAX, maxMs: LENS_TAKE_MAX_MS },
-  // As many a line as the desk keeps, the newest played, as "Mine" was.
-  shape: {
-    takes: { per: "many", max: LENS_TAKES_MAX, full: "refuse" },
-    play: "latest",
-  },
-})
+/**
+ * The desk, its audio on `shelf`: the device's own unless a test gives one
+ * in memory (MIC7c).
+ */
+export function lensDesk(shelf?: ReturnType<typeof savingShelf>): PatternDesk {
+  return patternDesk({
+    key: "some-ui:lens-takes",
+    screen: "topik.grammar-lens",
+    from: "lens",
+    dbName: "some-ui.lens-takes",
+    limits: { max: LENS_TAKES_MAX, maxMs: LENS_TAKE_MAX_MS },
+    // As many a line as the desk keeps, the newest played, as "Mine" was.
+    shape: {
+      takes: { per: "many", max: LENS_TAKES_MAX, full: "refuse" },
+      play: "latest",
+    },
+    shelf,
+  })
+}
+
+const desk = lensDesk()
 
 export const sweepLensTakes = desk.sweep
 export const lensTakesForExport = desk.forExport
