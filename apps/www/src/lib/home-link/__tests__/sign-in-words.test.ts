@@ -115,6 +115,7 @@ describe("the sign-in mark's words", () => {
       "not-set-up",
       "not-home",
       "not-kept",
+      "cant-keep",
       "other",
     ]
     const words = [

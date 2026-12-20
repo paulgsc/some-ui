@@ -56,6 +56,8 @@ export type PairFailure =
   | "not-set-up"
   | "not-home"
   | "not-kept"
+  /** This build of the app has no way to keep a pairing: no retry changes it. */
+  | "cant-keep"
   /**
    * The person let the pairing go (C2456), and this phone kept none of it:
    * nothing reached home, or what home made was signed out unkept.

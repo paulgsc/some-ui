@@ -241,6 +241,9 @@ export function pairFailureLine(failure: PairFailure, host: string): string {
     case "not-kept": {
       return "This phone couldn't keep the pairing. Get a new code and try again."
     }
+    case "cant-keep": {
+      return "This build of the app can't keep a pairing, so this phone can't pair with home."
+    }
     case "stopped": {
       return `You stopped pairing, and this phone isn't paired with ${host}. If the code doesn't work again, get a new one on your computer.`
     }
