@@ -49,6 +49,25 @@ describe("useShareIntent", () => {
     expect(saysMayHaveGone(result.current.said)).toBe(false)
   })
 
+  it("says it waits for an earlier sheet to close while behind one, then its own words once its sheet opens (SHR1)", () => {
+    const run = held()
+    const { result } = renderHook(() => useShareIntent(run.share))
+    act(() => {
+      result.current.start(undefined)
+    })
+    expect(result.current.waitingSaid("Sharing...")).toBe("Sharing...")
+    act(() => {
+      run.waits[0]?.onBehind?.()
+    })
+    expect(result.current.waitingSaid("Sharing...")).toBe(
+      SHARE_WAIT_WORDS.behind
+    )
+    act(() => {
+      run.waits[0]?.onSheet()
+    })
+    expect(result.current.waitingSaid("Sharing...")).toBe("Sharing...")
+  })
+
   it("let go once the sheet opened: says the files may have gone, until the next share", () => {
     const run = held()
     const { result } = renderHook(() => useShareIntent(run.share))

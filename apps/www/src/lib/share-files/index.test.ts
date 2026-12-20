@@ -5,9 +5,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import {
+  fileFree,
   installShareSidecar,
   runsNatively,
   shareFiles,
+  shareUris,
 } from "@/lib/share-files"
 
 const share = vi.hoisted(() => vi.fn())
@@ -292,6 +294,262 @@ describe("letting a share go (WT1, C2459)", () => {
     expect(writeFile).not.toHaveBeenCalled()
     expect(share).not.toHaveBeenCalled()
     expect(sheets()).toBe(0)
+  })
+})
+
+describe("shareUris (files already in the cache)", () => {
+  it("waits for a sheet let go of while open: no second sheet joins it (#3972)", async () => {
+    let close: () => void = () => undefined
+    share.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          close = resolve
+        })
+    )
+    const { controller, wait } = letGoWait()
+    const first = shareUris("videos", "t", ["file:///a.mp4"], wait)
+    await vi.waitFor(() => expect(share).toHaveBeenCalledOnce())
+    controller.abort()
+    await expect(first).resolves.toEqual({ status: "abandoned" })
+    let behind = 0
+    const next = shareUris("videos", "t", ["file:///b.mp4"], {
+      signal: new AbortController().signal,
+      onSheet: () => undefined,
+      onBehind: () => {
+        behind += 1
+      },
+    })
+    // The same folder's wait is said too.
+    expect(behind).toBe(1)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(share).toHaveBeenCalledOnce()
+    close()
+    await expect(next).resolves.toMatchObject({ value: "shared" })
+    expect(share).toHaveBeenCalledTimes(2)
+    expect(writeFile).not.toHaveBeenCalled()
+  })
+
+  it("let go while waiting its turn: no sheet, and the sidecar hears none", async () => {
+    let close: () => void = () => undefined
+    share.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          close = resolve
+        })
+    )
+    const opened: Array<string> = []
+    installShareSidecar({
+      opening: (dir) => {
+        opened.push(dir)
+      },
+    })
+    const first = shareUris("turn", "t", ["file:///a.mp4"])
+    await vi.waitFor(() => expect(share).toHaveBeenCalledOnce())
+    const { controller, wait, sheets } = letGoWait()
+    const second = shareUris("turn", "t", ["file:///b.mp4"], wait)
+    controller.abort()
+    await expect(second).resolves.toEqual({ status: "abandoned" })
+    close()
+    await expect(first).resolves.toMatchObject({ value: "shared" })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(share).toHaveBeenCalledOnce()
+    expect(sheets()).toBe(0)
+    expect(opened).toEqual(["turn"])
+  })
+})
+
+describe("one share sheet for the whole app (SHR1)", () => {
+  it("a share in another folder waits for a let-go sheet still open, and is told it waits", async () => {
+    let close: () => void = () => undefined
+    share.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          close = resolve
+        })
+    )
+    const { controller, wait } = letGoWait()
+    const first = shareUris("videos", "t", ["file:///a.mp4"], wait)
+    await vi.waitFor(() => expect(share).toHaveBeenCalledOnce())
+    controller.abort()
+    await expect(first).resolves.toEqual({ status: "abandoned" })
+    let behind = 0
+    const next = shareFiles("thumbnails", "t", [{ name: "a.png", data: "a" }], {
+      signal: new AbortController().signal,
+      onSheet: () => undefined,
+      onBehind: () => {
+        behind += 1
+      },
+    })
+    // Told at once, as it is asked for.
+    expect(behind).toBe(1)
+    // Its own folder is free, so its files are written; its sheet waits.
+    await vi.waitFor(() => expect(writeFile).toHaveBeenCalledOnce())
+    expect(share).toHaveBeenCalledOnce()
+    close()
+    await expect(next).resolves.toMatchObject({ value: "shared" })
+    expect(share).toHaveBeenCalledTimes(2)
+  })
+
+  it("a share with nothing before it is never told it waits", async () => {
+    let behind = 0
+    await shareUris("alone", "t", ["file:///a.mp4"], {
+      signal: new AbortController().signal,
+      onSheet: () => undefined,
+      onBehind: () => {
+        behind += 1
+      },
+    })
+    expect(behind).toBe(0)
+  })
+
+  it("fileFree waits for a let-go sheet still holding that file, and no other file", async () => {
+    let close: () => void = () => undefined
+    share.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          close = resolve
+        })
+    )
+    const { controller, wait } = letGoWait()
+    const first = shareUris(
+      "held-videos",
+      "t",
+      ["file:///cache/held-videos/a.mp4"],
+      wait
+    )
+    await vi.waitFor(() => expect(share).toHaveBeenCalledOnce())
+    controller.abort()
+    await expect(first).resolves.toEqual({ status: "abandoned" })
+    let free = false
+    const freed = fileFree("held-videos/a.mp4").then(() => {
+      free = true
+    })
+    await expect(fileFree("held-videos/b.mp4")).resolves.toBeUndefined()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(free).toBe(false)
+    close()
+    await freed
+    expect(free).toBe(true)
+  })
+
+  it("fileFree holds a queued share's file until its sheet ends, not only an open one", async () => {
+    let closeB: () => void = () => undefined
+    let closeA: () => void = () => undefined
+    share
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            closeB = resolve
+          })
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            closeA = resolve
+          })
+      )
+    const b = letGoWait()
+    const first = shareUris(
+      "queued-videos",
+      "t",
+      ["file:///c/queued-videos/b.mp4"],
+      b.wait
+    )
+    await vi.waitFor(() => expect(share).toHaveBeenCalledOnce())
+    b.controller.abort()
+    await expect(first).resolves.toEqual({ status: "abandoned" })
+    const second = shareUris("queued-videos", "t", [
+      "file:///c/queued-videos/a.mp4",
+    ])
+    let free = false
+    const freed = fileFree("queued-videos/a.mp4").then(() => {
+      free = true
+    })
+    closeB()
+    await vi.waitFor(() => expect(share).toHaveBeenCalledTimes(2))
+    expect(free).toBe(false)
+    closeA()
+    await expect(second).resolves.toMatchObject({ value: "shared" })
+    await freed
+    expect(free).toBe(true)
+  })
+
+  it("two shares asked in one tick in one folder: the second is told it waits", async () => {
+    let behind = 0
+    const first = shareUris("same-tick", "t", ["file:///a.mp4"])
+    const second = shareUris("same-tick", "t", ["file:///b.mp4"], {
+      signal: new AbortController().signal,
+      onSheet: () => undefined,
+      onBehind: () => {
+        behind += 1
+      },
+    })
+    expect(behind).toBe(1)
+    await Promise.all([first, second])
+    expect(behind).toBe(1)
+  })
+
+  it("a share still writing when another folder's sheet opens is told once it reaches its sheet", async () => {
+    let wrote: () => void = () => undefined
+    writeFile.mockImplementationOnce(
+      ({ path }: { path: string }) =>
+        new Promise((resolve) => {
+          wrote = (): void => resolve({ uri: `file:///${path}` })
+        })
+    )
+    let close: () => void = () => undefined
+    share.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          close = resolve
+        })
+    )
+    let behind = 0
+    const writing = shareFiles(
+      "late-writer",
+      "t",
+      [{ name: "a.txt", data: "a" }],
+      {
+        signal: new AbortController().signal,
+        onSheet: () => undefined,
+        onBehind: () => {
+          behind += 1
+        },
+      }
+    )
+    await vi.waitFor(() => expect(writeFile).toHaveBeenCalledOnce())
+    expect(behind).toBe(0)
+    const open = shareUris("late-other", "t", ["file:///o.mp4"])
+    await vi.waitFor(() => expect(share).toHaveBeenCalledOnce())
+    wrote()
+    await vi.waitFor(() => expect(behind).toBe(1))
+    close()
+    await Promise.all([open, writing])
+    expect(behind).toBe(1)
+  })
+
+  it("a share still writing its files, with no sheet yet, never says a sheet is open before it", async () => {
+    let wrote: () => void = () => undefined
+    writeFile.mockImplementationOnce(
+      ({ path }: { path: string }) =>
+        new Promise((resolve) => {
+          wrote = (): void => resolve({ uri: `file:///${path}` })
+        })
+    )
+    const first = shareFiles("writing", "t", [{ name: "a.txt", data: "a" }])
+    await vi.waitFor(() => expect(writeFile).toHaveBeenCalledOnce())
+    let behind = 0
+    const second = shareUris("other", "t", ["file:///b.mp4"], {
+      signal: new AbortController().signal,
+      onSheet: () => undefined,
+      onBehind: () => {
+        behind += 1
+      },
+    })
+    await expect(second).resolves.toMatchObject({ value: "shared" })
+    expect(behind).toBe(0)
+    wrote()
+    await expect(first).resolves.toMatchObject({ value: "shared" })
   })
 })
 

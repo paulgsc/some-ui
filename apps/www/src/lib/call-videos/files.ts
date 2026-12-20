@@ -18,6 +18,7 @@ import {
 } from "@some-ui/intent-kit"
 
 import { isMissingPlugin } from "@/lib/intent/foreign"
+import { fileFree } from "@/lib/share-files"
 
 import type { Feed } from "./model"
 import type { VideoFiles } from "./runtime"
@@ -168,6 +169,9 @@ export function videoFiles(owner: VideoOwner): VideoFiles {
     },
 
     async remove(key): Promise<boolean> {
+      // Never under a sheet that still holds the file, a let-go one
+      // included (C2459, SHR1): it waits until no open sheet holds it.
+      await fileFree(pathOf(key))
       const outcome = await callForeign({
         port: PORT,
         deadlineMs: DEADLINE_MS,

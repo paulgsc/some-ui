@@ -40,7 +40,7 @@ const ShareIdea = ({ file }: Parameters<IdeaShare>[0]): JSX.Element => {
         onPress={() => share.start(file)}
         size="sm"
         idleLabel={WORDS.share}
-        workingLabel={WORDS.sharing}
+        workingLabel={share.waitingSaid(WORDS.sharing)}
         wait={{ letGo: share.letGo }}
       />
       {share.said}

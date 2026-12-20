@@ -245,6 +245,9 @@ export function createFeedVideos(ports: VideosPorts): FeedVideos {
       const now =
         state.fetches[episode === undefined ? key : fileKey(episode, cut)]
       if (now?.kind !== "ready") return
+      // Its copy is being let go: a share now would open a file the removal
+      // has already checked is free (SHR1).
+      if (stopping.has(episode?.key ?? key)) return
       // A cut is named only where the episode has two.
       const named =
         episode !== undefined && cutsOf(episode).length > 1 ? cut : null
@@ -260,6 +263,9 @@ export function createFeedVideos(ports: VideosPorts): FeedVideos {
             // A let-go share's sheet never speaks for a later one.
             if (!controller.signal.aborted)
               dispatch({ type: "sheetOpened", key })
+          },
+          onBehind: () => {
+            dispatch({ type: "shareBehind", key })
           },
         })
       } catch {
