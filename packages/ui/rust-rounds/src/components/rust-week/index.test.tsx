@@ -7,6 +7,7 @@
  * screen answers.
  */
 import { RustWeek, TicketScreen } from "@rust-rounds/components/rust-week"
+import type { RoundsAsk } from "@rust-rounds/lib/focus"
 import type { RustcRun } from "@rust-rounds/lib/formats"
 import { openingOfWeek } from "@rust-rounds/lib/opening"
 import { E0507, E0507_PROGRAM } from "@rust-rounds/lib/rustc-view/fixture"
@@ -757,6 +758,100 @@ describe("any part counts (RR33)", () => {
         .getSnapshot()
         .map(({ answers, waits }) => [answers, waits])
     ).toEqual([[`${read.week.id}:${second.id}:read:friction`, undefined]])
+  })
+
+  it("says a focus, sends it home at once, and asks the routine for the cadence picked (RR34)", async () => {
+    vi.setSystemTime(new Date("2026-11-19T18:00:00Z"))
+    const simulated = simulatedPattern({
+      options: { ...ONE_TAKE, send: "on-confirm" },
+    })
+    const asked: Array<RoundsAsk> = []
+    render(
+      <RustWeek
+        ports={{
+          ...ports(inMemoryStorage(), simulated),
+          week: FLOWED,
+          perPoint: true,
+          focus: true,
+          askRoutine: (ask) => {
+            asked.push(ask)
+            return true
+          },
+        }}
+      />
+    )
+    await settle()
+    press(WORDS.focus.open)
+    const fold = screen.getByRole("button", { name: WORDS.focus.fold })
+    expect(fold).toBeDisabled()
+    const say = screen.getByRole("region", { name: WORDS.focus.say })
+    fireEvent.click(takeButton(say))
+    await settle(2_000)
+    fireEvent.click(takeButton(say))
+    await settle()
+    // Gone home as soon as it ended, under its own purpose.
+    const line = `${read.week.id}:FOCUS:2026-11-19T18:00:00.000Z`
+    expect(
+      simulated.store
+        .getSnapshot()
+        .map(({ answers, waits }) => [answers, waits])
+    ).toEqual([[line, undefined]])
+    expect(fold).toBeDisabled()
+    press(WORDS.focus.cadence.in6h)
+    press(WORDS.focus.fold)
+    await settle()
+    expect(asked).toEqual([
+      {
+        stamp: "rust-20261119T180000000Z",
+        ask: "focus",
+        due: "2026-11-20T00:00:00.000Z",
+        ref: line,
+      },
+    ])
+    expect(screen.getByText(WORDS.focus.asked)).toBeInTheDocument()
+    expect(
+      screen.getByRole("button", { name: WORDS.focus.open })
+    ).toBeInTheDocument()
+  })
+
+  it("asks nothing of a focus Monday's routine folds in", async () => {
+    vi.setSystemTime(new Date("2026-11-19T18:00:00Z"))
+    const simulated = simulatedPattern({
+      options: { ...ONE_TAKE, send: "on-confirm" },
+    })
+    const askRoutine = vi.fn(() => true)
+    render(
+      <RustWeek
+        ports={{
+          ...ports(inMemoryStorage(), simulated),
+          week: FLOWED,
+          perPoint: true,
+          focus: true,
+          askRoutine,
+        }}
+      />
+    )
+    await settle()
+    press(WORDS.focus.open)
+    const say = screen.getByRole("region", { name: WORDS.focus.say })
+    fireEvent.click(takeButton(say))
+    await settle(2_000)
+    fireEvent.click(takeButton(say))
+    await settle()
+    press(WORDS.focus.cadence.monday)
+    press(WORDS.focus.fold)
+    await settle()
+    expect(askRoutine).not.toHaveBeenCalled()
+    expect(screen.getByText(WORDS.focus.monday)).toBeInTheDocument()
+  })
+
+  it("offers no focus where home doesn't keep it", async () => {
+    vi.setSystemTime(new Date("2026-11-19T18:00:00Z"))
+    render(<RustWeek ports={{ ...ports(), week: FLOWED, perPoint: true }} />)
+    await settle()
+    expect(
+      screen.queryByRole("button", { name: WORDS.focus.open })
+    ).not.toBeInTheDocument()
   })
 
   it("offers nothing of what's in the way where home doesn't keep it", async () => {

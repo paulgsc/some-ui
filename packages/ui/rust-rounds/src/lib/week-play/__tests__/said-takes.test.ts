@@ -4,7 +4,7 @@
  * phone couldn't keep is said once and never asked again in a loop; and a
  * take still being kept when the screen is left goes home once it is kept.
  */
-import { frictionRuntime } from "@rust-rounds/lib/week-play/friction"
+import { saidTakesRuntime } from "@rust-rounds/lib/week-play/said-takes"
 import type { BundleTakes, PatternTake } from "@some-ui/voice-capture"
 import { ONE_TAKE } from "@some-ui/voice-capture"
 import { simulatedPattern } from "@some-ui/voice-capture/testing"
@@ -89,7 +89,7 @@ function desk(keeps: boolean): {
 describe("what's in the way, let go home (RR33)", () => {
   it("says a release it couldn't keep once, and asks again only at the next opening", () => {
     const on = desk(false)
-    const friction = frictionRuntime(on.takes, "2026-w46")
+    const friction = saidTakesRuntime(on.takes, "2026-w46")
     const detach = friction.attach()
     on.list.push(take("t1", true))
     expect(() => on.publish()).not.toThrow()
@@ -105,7 +105,7 @@ describe("what's in the way, let go home (RR33)", () => {
 
   it("lets go a take still being kept when the screen is left, once it is kept", () => {
     const on = desk(true)
-    const friction = frictionRuntime(on.takes, "2026-w46")
+    const friction = saidTakesRuntime(on.takes, "2026-w46")
     const detach = friction.attach()
     on.said(LINE)
     detach()
@@ -127,7 +127,7 @@ describe("what's in the way, let go home (RR33)", () => {
       ...take("old", true),
       answers: "2026-w45:QM-1:voice:friction",
     })
-    const friction = frictionRuntime(on.takes, "2026-w46")
+    const friction = saidTakesRuntime(on.takes, "2026-w46")
     expect(on.release).toHaveBeenCalledWith(["old"])
     expect(friction.getSnapshot().notice).toBeNull()
   })

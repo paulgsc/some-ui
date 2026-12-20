@@ -11,6 +11,7 @@
  * take pattern's.
  */
 import type { FlowStepKind, Standing } from "@rust-rounds/lib/flow"
+import type { Cadence } from "@rust-rounds/lib/focus"
 import type { Week } from "@rust-rounds/lib/formats/week"
 import { formatTimecode } from "@some-ui/core-utils"
 import type { BundleWords, TeleprompterWords } from "@some-ui/shared"
@@ -262,6 +263,31 @@ export const WEEK_WORDS = {
       "This phone couldn't keep the paste, so nothing went. It's all still here.",
     draftNotKept:
       "This phone couldn't keep that change to the paste, so it would be lost if you left now.",
+  },
+  /**
+   * A focus said on the week, folded in when the owner picks (RR34, #4056;
+   * `lib/focus`, C2562).
+   */
+  focus: {
+    open: "Say a focus",
+    heading: "A focus for the routine",
+    line: "Say what you want the exercises to work toward: a defect, a story, or getting to know part of your own code. Steps you haven't started can change to serve it; nothing you've worked on changes.",
+    say: "Say your focus",
+    when: "Fold it in",
+    cadence: {
+      in6h: "In 6 hours",
+      tomorrow: "Tomorrow morning",
+      monday: "On Monday",
+    } satisfies Record<Cadence, string>,
+    fold: "Fold it in",
+    sayFirst: "Say your focus first, then pick when.",
+    back: "Back to the week",
+    asked:
+      "Kept on this phone until home has it. Then the routine folds it in when you picked.",
+    monday:
+      "Monday's routine folds it in. Your focus is on its way home with your other takes.",
+    notAsked:
+      "This phone couldn't keep your pick, so Monday's routine folds it in. Your focus is still on its way home.",
   },
   /**
    * A ticket's flow (RR25, #3249; RR29, #3257; the owner's approved
