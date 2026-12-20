@@ -15,9 +15,10 @@
  * home saying it is busy (`429`, as the link reads it, or `503`), and home's
  * door answering for it (`502`, `504`, which the link holds as home
  * restarting, HR1, read here alone as busy) are `busy`: the screen asks again on
- * its next poll. Anything else, an unreadable body, or no answer, is
- * `unreachable`: home can't give the words now, and the screen stops
- * waiting for them.
+ * its next poll. A phone not paired is `unpaired`, a `200` whose body this
+ * build can't read is `unreadable`, and any other status, or no answer, is
+ * `unreachable`: each is said as itself (HA1, `@some-ui/voice-capture`'s
+ * `NotHeard`), and the screen stops waiting for the words.
  */
 import type { HomeAnswer } from "@some-ui/core-utils"
 import { readAs } from "@some-ui/core-utils"
@@ -44,7 +45,7 @@ export function readHeard(answer: HomeAnswer): HeardAnswer {
   if (BUSY.has(answer.status)) return { kind: "busy" }
   if (answer.status !== 200) return { kind: "unreachable" }
   const read = readAs(Heard, answer.body)
-  if (read === null) return { kind: "unreachable" }
+  if (read === null) return { kind: "unreadable" }
   return read.heard === null
     ? { kind: "notYet" }
     : { kind: "heard", text: read.heard.text }
@@ -65,7 +66,5 @@ export async function askHeard(id: string): Promise<HeardAnswer> {
       throw error
     }
   }, readHeard)
-  if (met.door) return { kind: "busy" }
-  // Unpaired, home can't give the words: the screen stops waiting for them.
-  return said.kind === "unpaired" ? { kind: "unreachable" } : said
+  return met.door ? { kind: "busy" } : said
 }

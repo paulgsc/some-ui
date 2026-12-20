@@ -294,6 +294,28 @@ describe("IH1: an answer said as a take, its words from home", () => {
     }
   )
 
+  // HA1: an unpaired phone and an answer this phone can't read each say
+  // themselves, never "home can't be reached".
+  it.each([
+    [{ kind: "unpaired" }, false, "unpairedOnPhone", 2],
+    [{ kind: "unpaired" }, true, "unpairedOnHome", 2],
+    [{ kind: "unreadable" }, false, "homeUnreadable", 1],
+  ] as const)(
+    "stops waiting at the first answer %o, saying it as itself (read back as held: %s)",
+    async (answer, held, notice, checks) => {
+      const run = capture({ answers: [answer] })
+      if (held) run.homeHolds.add("take-1")
+      await say(run)
+      await vi.advanceTimersByTimeAsync(pollMs)
+      expect(phaseOf(run.state())).toBe("typing")
+      expect(run.state().turn.notice).toBe(notice)
+      expect(run.voiceChecks()).toBe(checks)
+      expect(run.kept()).toEqual(["take-1"])
+      await vi.advanceTimersByTimeAsync(deadlineMs)
+      expect(run.asked()).toHaveLength(1)
+    }
+  )
+
   it("ends the wait at the deadline while an ask is still out, and drops its late words", async () => {
     // The first ask goes a poll after the take is kept, and home answers
     // it only well after the deadline.
@@ -605,6 +627,28 @@ describe("stepHearing", () => {
         HEARING_TIMING
       ).effects
     ).toEqual([])
+  })
+
+  // HA1: past the deadline, an unpaired phone or an answer it can't read
+  // still says itself, never "not heard in time".
+  it.each([
+    [{ kind: "unpaired" }, "phone", "unpaired"],
+    [{ kind: "unreadable" }, "home", "unreadable"],
+  ] as const)("says %o at the deadline as itself", (answer, on, why) => {
+    const asking = stepHearing(
+      kept(initialHearing),
+      { type: "tick", now: NOW + pollMs, holds: false },
+      HEARING_TIMING
+    )
+    const late = stepHearing(
+      asking.state,
+      { type: "answered", now: NOW + deadlineMs, holds: false, answer },
+      HEARING_TIMING
+    )
+    expect(late.effects).toContainEqual({
+      type: "settle",
+      result: { kind: "kept", on, why },
+    })
   })
 
   it("takes no words that come at or after the deadline", () => {
