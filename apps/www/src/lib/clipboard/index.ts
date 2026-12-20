@@ -13,8 +13,11 @@ import {
 
 import { foreignValue } from "@/lib/intent/foreign"
 
-/** A write the WebView answers at once, or not at all. */
-const COPY_DEADLINE_MS = 5_000
+/**
+ * A write the WebView answers at once, or not at all; a copy's wait is
+ * brief (`briefWait`), with no way out.
+ */
+export const COPY_DEADLINE_MS = 5_000
 
 function classify(error: unknown): ForeignVerdict {
   if (error instanceof ForeignDeadlineError) {

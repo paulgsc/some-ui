@@ -94,7 +94,7 @@ export const RemoveOffer = ({
   onSettle,
 }: {
   session: RemovableSession
-  letGo: Pick<SessionLetGo, "host" | "promise" | "state" | "start">
+  letGo: Pick<SessionLetGo, "host" | "promise" | "state" | "start" | "letGo">
   onSettle: () => void
 }): JSX.Element => {
   const { host, promise } = letGo
@@ -119,6 +119,7 @@ export const RemoveOffer = ({
           variant="destructive"
           idleLabel={LET_GO.room.confirm}
           workingLabel={LET_GO.room.working}
+          wait={{ letGo: letGo.letGo, letGoLabel: LET_GO.keepHere }}
         />
         <Button size="sm" variant="outline" onClick={onSettle}>
           Not now

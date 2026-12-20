@@ -46,7 +46,7 @@ import {
   pathCounts,
   REASONS,
 } from "@/lib/session-stop"
-import type { SharedFile } from "@/lib/share-files"
+import type { SharedFile, ShareWait } from "@/lib/share-files"
 import { shareFiles } from "@/lib/share-files"
 import type { SessionRecord } from "@/lib/tenant"
 import { sessionsRepository } from "@/lib/tenant/queries"
@@ -372,7 +372,8 @@ export function handOff(ids: ReadonlyArray<string>, at = new Date()): void {
 /** Opens the share sheet with everything, reflections nested per session. */
 export async function shareAgentExport(
   soundbites: SoundbiteReader,
-  now: () => Date = () => new Date()
+  now: () => Date = () => new Date(),
+  wait?: ShareWait
 ): Promise<AgentExportResult> {
   const audio = new Map<string, Blob>()
   // One let go (D3) is kept, but out of what an agent reads.
@@ -455,20 +456,25 @@ export async function shareAgentExport(
     2
   )
   const outcome = await foreignValue({
-    outcome: shareFiles("agent-export", "Study context for an agent", [
-      { name: "context.json", data: context },
-      ...bites.flatMap((bite) => {
-        const blob = audio.get(bite.id)
-        return blob ? [{ name: soundbiteFile(bite), data: blob }] : []
-      }),
-      ...(takes ?? []).flatMap(({ take, audio: blob }) =>
-        blob ? [{ name: lensTakeFile(take), data: blob }] : []
-      ),
-      ...(leetype?.takes ?? []).flatMap(({ take, audio: blob }) =>
-        blob ? [{ name: leetypeTakeFile(take), data: blob }] : []
-      ),
-      ...files,
-    ]),
+    outcome: shareFiles(
+      "agent-export",
+      "Study context for an agent",
+      [
+        { name: "context.json", data: context },
+        ...bites.flatMap((bite) => {
+          const blob = audio.get(bite.id)
+          return blob ? [{ name: soundbiteFile(bite), data: blob }] : []
+        }),
+        ...(takes ?? []).flatMap(({ take, audio: blob }) =>
+          blob ? [{ name: lensTakeFile(take), data: blob }] : []
+        ),
+        ...(leetype?.takes ?? []).flatMap(({ take, audio: blob }) =>
+          blob ? [{ name: leetypeTakeFile(take), data: blob }] : []
+        ),
+        ...files,
+      ],
+      wait
+    ),
   })
   // Every bite listed went out: its audio beside it, or `file: null` for
   // audio already gone.

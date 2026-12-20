@@ -1,7 +1,9 @@
 /**
  * Stops waiting on a call when the person lets it go (C2456), without
  * stopping the call: what it does late stays the caller's to settle, as
- * `./runtime`'s pairing signs out a session home makes after a let go.
+ * the home link's pairing signs out a session home makes after a let go
+ * (`lib/home-link/runtime`), and a share keeps its folder until its sheet
+ * has ended (`lib/share-files`).
  */
 
 /** What `unlessLetGo` settles with when the signal aborts first. */

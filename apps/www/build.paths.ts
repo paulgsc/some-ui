@@ -118,6 +118,9 @@ const DEVICE_MODULES = [
   "apps/www/src/lib/idea-home/**",
   "apps/www/src/lib/idea-takes/**",
   "apps/www/src/lib/interview-week/**",
+  // A wait the person lets go of (C2456): the home link's pairing and sign
+  // out, Let it go and the shares use it, all on the phone today.
+  "apps/www/src/lib/intent/unless-let-go.ts",
   "apps/www/src/lib/jobs/**",
   "apps/www/src/lib/journal-share/**",
   "apps/www/src/lib/limits/**",
@@ -135,6 +138,8 @@ const DEVICE_MODULES = [
   "apps/www/src/lib/scene-ask/**",
   "apps/www/src/lib/scene-voice/**",
   "apps/www/src/lib/share-files/**",
+  // The share sheet's wait and way out (C2459), over share-files.
+  "apps/www/src/lib/share-intent/**",
   "apps/www/src/lib/soundbite-keeping/**",
   "apps/www/src/lib/studio-clips/frames.ts",
   "apps/www/src/lib/studio-clips/home.ts",

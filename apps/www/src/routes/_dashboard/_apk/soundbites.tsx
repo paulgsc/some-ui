@@ -13,8 +13,9 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router"
 import { handOff, shareAgentExport } from "@/lib/agent-export"
 import { useArrivalKey } from "@/lib/arrival-key"
 import { headStart } from "@/lib/head-start"
-import { useAsyncIntent, useIntentEffect } from "@/lib/intent"
+import { useIntentEffect } from "@/lib/intent"
 import { IntentButton } from "@/lib/intent/render"
+import { useShareIntent } from "@/lib/share-intent"
 import { keepSoundbites } from "@/lib/soundbite-keeping"
 import type { SessionRecord, SessionStatus } from "@/lib/tenant"
 import { sessionsQuery, useSessions } from "@/lib/tenant"
@@ -76,9 +77,9 @@ function situationFrom(
  * Held while a take is in flight, so the export cannot miss it.
  */
 const ShareWithAgent = ({ taking }: { taking: boolean }): JSX.Element => {
-  const share = useAsyncIntent(() => shareAgentExport(phoneSoundbiteStore()), {
-    presentation: "interactive",
-  })
+  const share = useShareIntent((_: undefined, wait) =>
+    shareAgentExport(phoneSoundbiteStore(), undefined, wait)
+  )
   const { ask, sheet } = useConfirmSheet()
   useIntentEffect(share, (result) => {
     const going = goingOut({
@@ -108,7 +109,9 @@ const ShareWithAgent = ({ taking }: { taking: boolean }): JSX.Element => {
         size="sm"
         idleLabel="Share with an agent"
         workingLabel="Preparing..."
+        wait={{ letGo: share.letGo }}
       />
+      {share.said}
       {sheet}
     </section>
   )

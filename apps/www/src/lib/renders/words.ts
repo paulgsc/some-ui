@@ -4,7 +4,7 @@
  * job, lane, state name or code reaches the screen. The estimate is an
  * estimate and says so, like an installer's bar.
  */
-import { assertNever } from "@some-ui/core-utils"
+import { assertNever, roughly } from "@some-ui/core-utils"
 import { templateFormat } from "@some-ui/video-render"
 
 import { FEED_WORDS } from "@/lib/call-videos/words"
@@ -158,15 +158,6 @@ const HELD_WORDS: Record<HeldBy, string> = {
   unknown: "Waiting until home can tell it has room.",
   clear: "About to start.",
   silent: "Home isn't saying how it's going right now. Check again in a while.",
-}
-
-/** About how long, rounded so it never reads as exact. */
-export function roughly(seconds: number): string {
-  if (seconds < 90) return "about a minute"
-  const minutes = Math.round(seconds / 60)
-  if (minutes < 60) return `about ${String(minutes)} minutes`
-  const hours = Math.round(minutes / 60)
-  return hours === 1 ? "about an hour" : `about ${String(hours)} hours`
 }
 
 export type NowLines = {
