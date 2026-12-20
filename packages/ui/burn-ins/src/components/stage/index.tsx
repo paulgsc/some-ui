@@ -37,7 +37,8 @@ const Layer = ({
     case "card":
     case "preview-mark":
     case "title-bar":
-    case "disclosure": {
+    case "disclosure":
+    case "reaction": {
       return <TextLayer frame={frame.frame} units={units} />
     }
     case "authorship": {

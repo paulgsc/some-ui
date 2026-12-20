@@ -140,6 +140,7 @@ describe("the layouts a frame is drawn in", () => {
       "sideline-talk",
       "sideline-card",
       "sideline-moment",
+      "ember",
     ])
   })
 
@@ -168,6 +169,7 @@ describe("the layouts a frame is drawn in", () => {
       "title-bar": titleBar,
       "stage-left": { x: 96, y: 96, width: 576, height: 520 },
       board: { x: 672, y: 96, width: 576, height: 324 },
+      stands: { x: 672, y: 420, width: 576, height: 196 },
       "stage-right": stageRight,
       disclosure,
       captions,
@@ -334,7 +336,7 @@ describe.each(FRAME_LAYOUTS)(
       const band =
         g.layout === "cards"
           ? g.regions["lower-third"]
-          : g.layout === "sideline-moment"
+          : g.layout === "sideline-moment" || g.layout === "ember"
             ? null
             : g.regions.captions
       if (band !== null) expect(inside(band, g.safeArea)).toBe(true)
@@ -372,6 +374,28 @@ describe.each(FRAME_LAYOUTS)(
         }
       }
     })
+
+    it("keeps a full hall's bubbles in the sidebar as they rise and fade", () => {
+      if (g.layout !== "ember") return
+      const retention = Array.from({ length: 90 }, (_, i) => 1 - i * 0.008)
+      const p = prepare(
+        {
+          kind: "reaction",
+          design: "auditorium-v1",
+          params: { fromMs: 0, stepMs: 1000, retention, house: 300 },
+        },
+        frame,
+        layout
+      )
+      expect(p.ok).toBe(true)
+      if (!p.ok) return
+      const sidebar = g.regions.sidebar
+      for (let t = 0; t < 40_000; t += 20)
+        for (const box of boxesOf(frameAt(p.value, t)))
+          expect(inside(box, sidebar), `${t} ms: ${JSON.stringify(box)}`).toBe(
+            true
+          )
+    }, 30_000)
 
     it("keeps the preview mark in the band a stage leaves for captions", () => {
       if (layout !== "cards") return
@@ -430,7 +454,24 @@ describe("what doesn't fit", () => {
         "the host burn-in (cast-v1): on the sideline a host is one character, on its own side",
       ],
     ]
-    expect(refused("sideline-talk")).toEqual([both])
+    // The exit queue is the Ember stage's design of the reaction, not a talk scene's.
+    expect(refused("sideline-talk")).toEqual([
+      both,
+      [
+        "reaction",
+        0,
+        [
+          "the reaction burn-in (exit-queue-v1): exit-queue-v1 is drawn on the Ember stage",
+        ],
+      ],
+      [
+        "reaction",
+        0,
+        [
+          "the reaction burn-in (auditorium-v1): auditorium-v1 is drawn on the Ember stage",
+        ],
+      ],
+    ])
     expect(refused("sideline-card")).toEqual([
       both,
       [

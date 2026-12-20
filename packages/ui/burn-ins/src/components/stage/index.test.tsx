@@ -1,3 +1,4 @@
+import type { JSX } from "react"
 import { BurnInStage } from "@burn-ins/components/stage"
 import { unitsOf } from "@burn-ins/components/stage/units"
 import { frameAt as burnInAt, prepare } from "@burn-ins/lib/burn-in"
@@ -50,6 +51,42 @@ describe("the stage", () => {
     ])
     expect(words[1]?.style.color).toBe("rgb(76, 201, 240)")
     expect(words[0]?.style.color).toBe("rgb(244, 246, 251)")
+  })
+
+  it("redraws a frame whole as listeners leave, with no panel left over from before", () => {
+    const g = geometryOf(LANDSCAPE, "ember")
+    const p = prepare(
+      {
+        kind: "reaction",
+        design: "auditorium-v1",
+        params: {
+          fromMs: 0,
+          stepMs: 1000,
+          retention: [1, 0.85, 0.7],
+          house: 20,
+        },
+      },
+      g.frame,
+      "ember"
+    )
+    expect(p.ok).toBe(true)
+    if (!p.ok) return
+    const stage = (ms: number): JSX.Element => (
+      <BurnInStage
+        frames={[burnInAt(p.value, ms)]}
+        geometry={g}
+        label="ember"
+      />
+    )
+    const { container, rerender } = render(stage(0))
+    for (const ms of [500, 1500, 2500, 4000]) {
+      rerender(stage(ms))
+      const f = burnInAt(p.value, ms)
+      const want = f.kind === "reaction" ? f.frame.panels.length : -1
+      expect(container.querySelectorAll(".bi-panel"), `${ms} ms`).toHaveLength(
+        want
+      )
+    }
   })
 
   it("draws the outline when asked", () => {

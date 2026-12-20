@@ -71,7 +71,11 @@ describe("the safe area", () => {
     "holds two full rows of a look and its speaker's chip in a sideline's captions band ($id, $layout)",
     ({ id, layout }) => {
       const g = geometryOf(LANDSCAPE, layout)
-      if (g.layout === "cards" || g.layout === "sideline-moment")
+      if (
+        g.layout === "cards" ||
+        g.layout === "sideline-moment" ||
+        g.layout === "ember"
+      )
         throw new Error("no captions band")
       const theme = sizedFor(THEMES[id], g)
       const row = [{ text: "MMMM" }]
