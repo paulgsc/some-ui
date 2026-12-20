@@ -2,6 +2,7 @@
   "id": "C2564",
   "made": "2026-12-20",
   "by": "claude",
+  "agreed": "2026-12-20",
   "paths": [
     "some-ui:apps/mailbox/src/ask-companions.ts",
     "some-ui:apps/mailbox/src/folders.ts",

@@ -916,8 +916,10 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   `try` ask is about (`rust-…paste.json`, `rustPasteRefusal` in `ask-companions.ts`), which home
   puts with the ask; and `brief` takes the routine's answer to an ask (`rust-answer-…`,
   `rustAnswerRefusal`) and a week revised to fold a focus in (`rust-week-…-rN`,
-  `rustWeekRefusal`), both put by the routine and read by home (RR34, C2564, put to the owner
-  with these three members together; the call gains the day they agreed). Every request passes `authenticate` and then one of `serve`'s
+  `rustWeekRefusal`), both put by the routine and read by home (RR34, C2564; the owner's answer
+  of 2026-12-20 to the three members together, "yes to all and the audio is already there no",
+  recorded on
+  [paulgsc/some-ui#2231](https://github.com/paulgsc/some-ui/issues/2231#issuecomment-7895635816)). Every request passes `authenticate` and then one of `serve`'s
   `may(grant.get | put | ask | move)` checks before anything reaches the store, and
   `GET /v1/bell` passes `authenticate` and `listen`'s `grant.listen` check before anything
   reaches the bell.
