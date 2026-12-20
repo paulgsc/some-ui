@@ -67,7 +67,7 @@ export function createCallDeleting(ports: CallDeletingPorts): CallDeleting {
       // Said once the sheet says home's went: the copy's removal is the
       // phone's own, and only its failure is news (#3972).
       if (!(await ports.forgetCopy(ask.feed, ask.key))) {
-        dispatch({ type: "copyStayed" })
+        dispatch({ type: "copyStayed", ask })
       }
     }
     if (end.kind !== "unanswered") ports.reread(ask.feed)

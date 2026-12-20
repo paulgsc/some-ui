@@ -138,6 +138,33 @@ describe("createCallDeleting", () => {
     })
   })
 
+  it("says a late copy that stayed only on its own video's sheet, never another's", async () => {
+    const fake = ports(answered(200, JSON.stringify({ receipt: RECEIPT })))
+    let endA: (went: boolean) => void = () => undefined
+    fake.forgetCopy.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          endA = resolve
+        })
+    )
+    const deleting = createCallDeleting(fake.ports)
+    deleting.ask(ASK)
+    deleting.confirm()
+    await settle()
+    deleting.close()
+    const askB = { ...ASK, key: "2026-11-06" }
+    deleting.ask(askB)
+    deleting.confirm()
+    await settle()
+    endA(false)
+    await settle()
+    expect(deleting.getSnapshot()).toMatchObject({
+      kind: "ended",
+      ask: askB,
+      copyStayed: false,
+    })
+  })
+
   it("says the phone's own copy stayed when it wouldn't go, after home's went (#3972)", async () => {
     const fake = ports(answered(200, JSON.stringify({ receipt: RECEIPT })))
     fake.forgetCopy.mockResolvedValue(false)
