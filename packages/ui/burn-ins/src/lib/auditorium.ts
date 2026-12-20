@@ -19,6 +19,8 @@
 import { shuffledBySeed } from "@some-ui/core-utils"
 
 import { clamp01 } from "./captions/frame"
+import type { Box } from "./geometry"
+import type { Panel, TextFrame } from "./journal"
 import {
   alpha,
   BODY,
@@ -36,10 +38,8 @@ import {
   wordsOf,
   type Departure,
   wordBubble,
-  type ExitQueueInput,
-} from "./exit-queue"
-import type { Box } from "./geometry"
-import type { Panel, TextFrame } from "./journal"
+  type LeaverInput,
+} from "./leavers"
 import type { Parsed } from "./parsed"
 import { barlow, setText, type TextBlock } from "./text"
 
@@ -58,7 +58,7 @@ type AuditoriumBubble = {
 }
 
 export type AuditoriumDrawing = {
-  readonly input: ExitQueueInput
+  readonly input: LeaverInput
   readonly area: Box
   readonly label: TextBlock
   /**
@@ -102,7 +102,7 @@ function seatsIn(box: Box, house: number, aisleW: number): Array<Seat> {
 }
 
 export function drawAuditorium(
-  q: ExitQueueInput,
+  q: LeaverInput,
   area: Box
 ): Parsed<AuditoriumDrawing> {
   const label = setText(

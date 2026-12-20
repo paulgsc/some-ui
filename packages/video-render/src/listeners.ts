@@ -156,14 +156,21 @@ const weightOf = (m: Moment): Weight =>
     ? LISTENER_WEIGHTS.misheardEnunciation
     : LISTENER_WEIGHTS[m.kind]
 
-/** The curve over `seconds` of an essay whose owner's moments are `moments`. */
+/**
+ * The curve over `seconds` of an essay whose owner's moments are `moments`:
+ * one value per second boundary, so `seconds + 1` of them (one for 0 s). A
+ * moment whose time isn't a finite number is skipped.
+ */
 export function listenerCurve(
   moments: ReadonlyArray<Moment>,
   seconds: number,
   p: ListenerPolicy = LISTENER_POLICY
 ): ListenerCurve {
-  const S = Math.max(1, Math.ceil(seconds))
-  const ms = [...moments].sort((a, b) => a.t0 - b.t0)
+  const S = Number.isFinite(seconds) ? Math.max(0, Math.ceil(seconds)) : 0
+  // A moment with no time is no evidence: it can't be placed in a second.
+  const ms = moments
+    .filter((m) => Number.isFinite(m.t0) && Number.isFinite(m.t1))
+    .sort((a, b) => a.t0 - b.t0)
   const perSecond: Array<number> = [1]
   const costs: Array<MomentCost> = []
   const recent: Array<number> = []

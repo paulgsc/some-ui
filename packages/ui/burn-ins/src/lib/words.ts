@@ -128,7 +128,7 @@ export const WORDS = {
     reaction: {
       name: "Reaction",
       about:
-        "Simulated listeners beside the cast: an arena, a stream or a retention curve that follows the owner's measured delivery, with a listener panel's quotes; labelled as simulated.",
+        "Simulated listeners from the listener model: over the talk scenes an arena, a stream or a retention curve; on the Ember stage a queue or an auditorium whose leavers speak as they go. Quotes come from a listener panel; it is labelled as simulated.",
     },
     disclosure: {
       name: "Disclosure",
@@ -249,7 +249,7 @@ export const WORDS = {
     "stream-v1": {
       name: "Stream",
       about:
-        "A live-stream window: a watching count, a share of thumbs up, and now and then a chat bubble.",
+        "A live-stream window: how many are still listening, the shares still here and gone, and now and then a chat bubble.",
     },
     "exit-queue-v1": {
       name: "Exit queue",

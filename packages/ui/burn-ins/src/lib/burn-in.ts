@@ -138,7 +138,7 @@ import {
 } from "./preview-mark"
 import {
   drawReaction,
-  inSidebar,
+  DESIGN_STAGE,
   REACTION_DESIGNS,
   reactionAt,
   ReactionParamsSchema,
@@ -304,9 +304,15 @@ export const layoutsOfDesign = (
   kind: Kind,
   design: string
 ): ReadonlyArray<Layout> =>
-  kind === "reaction"
-    ? layoutsOfKind(kind).filter((l) => (l === "ember") === inSidebar(design))
-    : layoutsOfKind(kind)
+  kind === "reaction" ? layoutsOfReaction(design) : layoutsOfKind(kind)
+
+/** A reaction design's layouts, by its stage (`DESIGN_STAGE`); none for a design it doesn't have. */
+function layoutsOfReaction(design: string): ReadonlyArray<Layout> {
+  const d = REACTION_DESIGNS.find((x) => x === design)
+  if (d === undefined) return []
+  const sidebar = DESIGN_STAGE[d] === "sidebar"
+  return layoutsOfKind("reaction").filter((l) => (l === "ember") === sidebar)
+}
 
 /**
  * Why a burn-in drawn in `own` layout over scenes in `spans` (a whole

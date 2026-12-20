@@ -9,8 +9,8 @@
  *
  * - `arena-v1`: a bowl of seats seen from the stage; a seat empties as the
  *   retention falls, always in the same order.
- * - `stream-v1`: a live-stream frame: a watching count, a share of thumbs
- *   up, and the occasional chat bubble.
+ * - `stream-v1`: a live-stream frame: a listening count, the shares still
+ *   here and gone, and the occasional chat bubble.
  * - `curve-v1`: a retention curve drawn as the video plays, like a creator
  *   dashboard, with a mark at each drop.
  *
@@ -37,15 +37,10 @@ import {
   type AuditoriumDrawing,
 } from "./auditorium"
 import { clamp01 } from "./captions/frame"
-import {
-  alpha,
-  drawExitQueue,
-  exitQueueAt,
-  risesAt,
-  type ExitQueueDrawing,
-} from "./exit-queue"
+import { drawExitQueue, exitQueueAt, type ExitQueueDrawing } from "./exit-queue"
 import type { Box, EmberGeometry, SidelineGeometry } from "./geometry"
 import type { Panel, TextFrame } from "./journal"
+import { alpha, risesAt } from "./leavers"
 import type { Parsed } from "./parsed"
 import { barlow, fitLine, setText, widthOf, type TextBlock } from "./text"
 
@@ -58,9 +53,17 @@ export const REACTION_DESIGNS = [
 ] as const
 export type ReactionDesign = (typeof REACTION_DESIGNS)[number]
 
-/** Whether `design` draws in the Ember stage's sidebar, not over the talk layout. */
-export const inSidebar = (design: string): boolean =>
-  design === "exit-queue-v1" || design === "auditorium-v1"
+/**
+ * Where each design draws: over the talk layout's board and stands, or in
+ * the Ember stage's sidebar. A new design fails to compile until it says.
+ */
+export const DESIGN_STAGE = {
+  "arena-v1": "talk",
+  "stream-v1": "talk",
+  "curve-v1": "talk",
+  "exit-queue-v1": "sidebar",
+  "auditorium-v1": "sidebar",
+} as const satisfies Readonly<Record<ReactionDesign, "talk" | "sidebar">>
 
 /** Who a comment is from: a focus-group listener, or the measure itself. */
 const COMMENT_SOURCES = ["engineer", "lay", "measured"] as const
@@ -469,7 +472,7 @@ function arenaAt(d: ReactionDrawing, ms: number, r: number): ReactionFrame {
 
 function streamAt(d: ReactionDrawing, ms: number, r: number): ReactionFrame {
   const a = d.area
-  const watching = Math.round(r * d.params.house)
+  const listening = Math.round(r * d.params.house)
   const live = panelOf(
     { x: a.x, y: a.y + 34, width: 128, height: 40 },
     "#c62828",
@@ -477,13 +480,13 @@ function streamAt(d: ReactionDrawing, ms: number, r: number): ReactionFrame {
   )
   const liveText = textRow("● LIVE", 26, "#ffffff", a.x + 14, a.y + 39)
   const count = textRow(
-    `${watching} watching`,
+    `${listening} listening`,
     30,
     "#ffffff",
     a.x + 144,
     a.y + 38
   )
-  // Thumbs: the share up is the retention; down is the rest.
+  // The share still listening, and the share that has left.
   const bar: Box = { x: a.x, y: a.y + 92, width: a.width, height: 18 }
   const upW = Math.round(bar.width * r)
   const up = panelOf({ ...bar, width: Math.max(2, upW) }, "#3ddc84", 9)
@@ -493,13 +496,13 @@ function streamAt(d: ReactionDrawing, ms: number, r: number): ReactionFrame {
     9
   )
   const upText = textRow(
-    `▲ ${Math.round(r * 100)}%`,
+    `${Math.round(r * 100)}% still here`,
     24,
     "#3ddc84",
     a.x,
     a.y + 116
   )
-  const downLabel = `▼ ${100 - Math.round(r * 100)}%`
+  const downLabel = `${100 - Math.round(r * 100)}% left`
   const downStyle = barlow(800, 24, DROP, 1.1)
   const downText = textRow(
     downLabel,

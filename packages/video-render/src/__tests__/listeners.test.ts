@@ -34,6 +34,30 @@ describe("the listener model (C2511)", () => {
     )
   })
 
+  it("reads an infinite confidence as 1", () => {
+    expect(
+      listenerCurve([{ ...at(2), conf: Number.POSITIVE_INFINITY }], 10)
+        .perSecond
+    ).toEqual(listenerCurve([{ ...at(2), conf: 1 }], 10).perSecond)
+  })
+
+  it("skips a moment whose time isn't a number, and keeps the ones after it", () => {
+    const later = at(30)
+    const clean = listenerCurve([later], 60).perSecond
+    for (const bad of [
+      { ...at(5), t0: Number.NaN },
+      { ...at(5), t1: Number.NaN },
+      { ...at(5), t1: Number.POSITIVE_INFINITY },
+    ])
+      expect(listenerCurve([bad, later], 60).perSecond).toEqual(clean)
+  })
+
+  it("gives one value per second boundary, and one for no time at all", () => {
+    expect(listenerCurve([], 0).perSecond).toEqual([1])
+    expect(listenerCurve([], 3).perSecond).toHaveLength(4)
+    expect(listenerCurve([], Number.NaN).perSecond).toEqual([1])
+  })
+
   it("costs a transcriber's slip nothing, and a slip the speaker caused as a mash", () => {
     const slip: Moment = { kind: "misheard", t0: 5, t1: 6.5, conf: 0.8 }
     const fatigue = listenerCurve([], 10).perSecond.at(-1)

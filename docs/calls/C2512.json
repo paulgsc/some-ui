@@ -7,13 +7,15 @@
     "packages/ui/burn-ins/src/lib/auditorium.ts",
     "apps/www/tests/record/conversation-script.ts"
   ],
-  "chose": "The family's one listener model is Ember's own (VOICE-LAB's retention.js weights, each with what it rests on) ported to video-render as listenerCurve, made absorbing, with one scale of 3 on every moment's cost. Scale 3 is the largest of 1–8 that keeps the curve's steepest 30 s on cut C v2 at 2:15–2:45, the Clock story the listener panel flagged in both rounds; it ends that 7:08 cut at 32% and still loses 7 points in its last minute. The auditorium holds 300 seats, so about 21 people leave in the last minute of a 7-minute episode. Every leaver sends a bubble; one within 1.4 s of the last worded bubble sends \"…\". deliverySignal, the word-timing model the A/B/C snips used, is retired.",
+  "chose": "The family's one listener model is Ember's own (VOICE-LAB's retention.js weights, each with what it rests on) ported to video-render as listenerCurve, made absorbing, with one scale of 3 on every moment's cost (LISTENER_POLICY.scale). Scale 3 is the largest of 1–8 that keeps the curve's steepest 30 s on cut C v2's mixed audio at 2:15–2:45, the Clock story the listener panel flagged in both rounds; read that way it ends the 7:08 cut at 32%. What main holds: listenerCurve and its policy, and the reaction burn-in's five designs, which draw any falling curve they are given. Nothing on main calls listenerCurve yet: the recorder's --reaction file (conversation-script.ts) carries a curve made outside it, and offers only the talk layout's designs (arena, stream, curve). What the renders used, outside main: the Ember stage itself lives on the scratch branches claude/life-engine (essay-stage) and claude/voice-lab (VOICE-LAB); snip E and the full cut ran that pipeline, fed listenerCurve at scale 3 from Ember's moments, and drew auditorium-v1 with house 300 (the schema's default stays 160). On the full cut's per-speaker readings that ends at 55%, with 11 of 300 leaving in the last minute. Every leaver sends a bubble; one within 1.4 s of the last worded bubble sends \"…\". deliverySignal, the word-timing model the A/B/C snips used, is retired.",
   "options": [
     "Ember's model, absorbing, scale 3, 300 seats",
     "Ember's model, absorbing, at its own sizes (scale 1: ends cut C v2 at 66%, the same steepest stretch)",
     "keep deliverySignal, calibrated on word timings, and retire Ember's model"
   ],
   "gray": "Ember's sizes are guesses tuned for a 12-minute essay; the panel's reports give where they lost the thread, not how many would leave. Any scale from 1 to 4 keeps the panel's stretch steepest; which end value reads right is a judgment.",
-  "undo": "Set LISTENER_POLICY.scale back to 1 in listeners.ts, or restore delivery.ts and its test from git and point the recorder's --reaction file at it again.",
-  "refs": ["#3521"]
+  "undo": "Set LISTENER_POLICY.scale back to 1 in listeners.ts; or bring back deliverySignal from commit 9dc5e08 (packages/video-render/src/delivery.ts and its test, added in #4077's first commit) and point the recorder's --reaction file at it again.",
+  "refs": [
+    "#3521"
+  ]
 }

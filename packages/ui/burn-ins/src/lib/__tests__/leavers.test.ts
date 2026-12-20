@@ -1,16 +1,13 @@
 import { describe, expect, it } from "vitest"
 
 import { auditoriumAt, drawAuditorium } from "@burn-ins/lib/auditorium"
-import {
-  alpha,
-  drawExitQueue,
-  exitQueueAt,
-  HEAD,
-  type ExitQueueInput,
-} from "@burn-ins/lib/exit-queue"
+import { layoutsOfDesign, prepare } from "@burn-ins/lib/burn-in"
+import { drawExitQueue, exitQueueAt } from "@burn-ins/lib/exit-queue"
+import { alpha, HEAD, type LeaverInput } from "@burn-ins/lib/leavers"
+import { REACTION_DESIGNS } from "@burn-ins/lib/reaction"
 
 const area = { x: 1560, y: 190, width: 320, height: 700 }
-const input = (retention: Array<number>, house: number): ExitQueueInput => ({
+const input = (retention: Array<number>, house: number): LeaverInput => ({
   stepMs: 1000,
   retention,
   house,
@@ -42,5 +39,38 @@ describe("the sidebar's listeners", () => {
   it("refuses a curve that rises", () => {
     expect(drawExitQueue(input([0.8, 0.9], 20), area).ok).toBe(false)
     expect(drawAuditorium(input([0.8, 0.9], 100), area).ok).toBe(false)
+  })
+})
+
+describe("every reaction design", () => {
+  it("refuses a curve that rises, in the layout it draws in", () => {
+    for (const design of REACTION_DESIGNS) {
+      const layout = layoutsOfDesign("reaction", design)[0]
+      expect(layout, design).toBeDefined()
+      if (layout === undefined) continue
+      const params = {
+        fromMs: 0,
+        stepMs: 1000,
+        retention: [0.5, 0.9],
+        house: 40,
+      }
+      const p = prepare(
+        { kind: "reaction", design, params },
+        { width: 1920, height: 1080 },
+        layout
+      )
+      expect(p.ok, design).toBe(false)
+      if (!p.ok) expect(p.problems.join(), design).toMatch("rises")
+      const falling = prepare(
+        {
+          kind: "reaction",
+          design,
+          params: { ...params, retention: [0.9, 0.5] },
+        },
+        { width: 1920, height: 1080 },
+        layout
+      )
+      expect(falling.ok, design).toBe(true)
+    }
   })
 })
