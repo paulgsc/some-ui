@@ -2048,6 +2048,8 @@ describe("Watch", () => {
     ready: () => void
     say: (words: string) => void
     end: (result: Listened) => void
+    /** Settles the `n`th listening (from 1), however many came after it. */
+    endOf: (n: number, result: Listened) => void
     listens: () => number
     stops: () => number
     cancels: () => number
@@ -2055,6 +2057,7 @@ describe("Watch", () => {
     let onWords: (words: string) => void = () => undefined
     let onReady: () => void = () => undefined
     let settle: (result: Listened) => void = () => undefined
+    const settles: Array<(result: Listened) => void> = []
     let count = 0
     let stopped = 0
     let cancelled = 0
@@ -2068,6 +2071,7 @@ describe("Watch", () => {
           return {
             done: new Promise<Listened>((resolve) => {
               settle = resolve
+              settles.push(resolve)
             }),
             stop: (): void => {
               stopped += 1
@@ -2081,6 +2085,7 @@ describe("Watch", () => {
       ready: () => onReady(),
       say: (words) => onWords(words),
       end: (result) => settle(result),
+      endOf: (n, result) => settles[n - 1]?.(result),
       listens: () => count,
       stops: () => stopped,
       cancels: () => cancelled,
@@ -2255,6 +2260,48 @@ describe("Watch", () => {
     expect(speakingIn(runtime.getSnapshot())).toBeNull()
     expect(runtime.getSnapshot().notice).toBe(STUDIO_WORDS.watch.finishLetGo)
     expect(voice.cancels()).toBe(2)
+    expect(projectIn(runtime).notes).toEqual([])
+  })
+
+  it("says a note again straight after Not now, and the let-go listening's late answer changes nothing", async () => {
+    const voice = fakeListener()
+    const runtime = await opened(
+      undefined,
+      undefined,
+      undefined,
+      voice.listener
+    )
+    await watching(runtime)
+    await until(
+      runtime,
+      (state) =>
+        state.screen.kind === "watch" && state.screen.listen === "available"
+    )
+    runtime.dispatch({ type: "speakPressed" })
+    voice.say("Too fast")
+    runtime.dispatch({ type: "speakStopped" })
+    runtime.dispatch({ type: "finishLetGo" })
+    runtime.dispatch({ type: "spokenAgain" })
+    expect(voice.listens()).toBe(2)
+    expect(speakingIn(runtime.getSnapshot())).toMatchObject({
+      phase: "listening",
+      words: "",
+    })
+    // The first listening answers late, as a recognizer let go of may.
+    voice.endOf(1, { kind: "heard", words: "Too fast here" })
+    voice.endOf(1, { kind: "notStarted" })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(speakingIn(runtime.getSnapshot())).toMatchObject({
+      phase: "listening",
+      words: "",
+    })
+    // Cleared when the new listening began, and not said over it.
+    expect(runtime.getSnapshot().notice).toBe("")
+    voice.say("Slower")
+    runtime.dispatch({ type: "speakStopped" })
+    voice.endOf(2, { kind: "heard", words: "Slower here" })
+    await until(runtime, (state) => speakingIn(state)?.phase === "heard")
+    expect(speakingIn(runtime.getSnapshot())?.words).toBe("Slower here")
     expect(projectIn(runtime).notes).toEqual([])
   })
 

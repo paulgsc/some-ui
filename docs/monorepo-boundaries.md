@@ -608,7 +608,8 @@ also has a way out.
 > `pull-to-check.tsx`, which disables nothing; the groups are unchanged.
 > Amended with row 18: a said note's finishing says its wait with a way
 > out, from `spoken-note.tsx`, which takes Watch's Say button with it, so
-> `watch.tsx` counts one site fewer; the groups are unchanged.
+> `watch.tsx` falls from 7 to 6 in `Grandfathered:`, and 104 files (204
+> sites) are `Grandfathered:`; the check passes.
 
 ## One translation per fact: every module receives it
 
