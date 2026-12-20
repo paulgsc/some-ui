@@ -230,6 +230,63 @@ describe("createFeedVideos", () => {
     expect(calls.getSnapshot().fetches["2026-10-30"]).toBeUndefined()
   })
 
+  it("stops bringing a video on Not now, back to Watch, and a new Watch starts after the stopped one's write (WT1)", async () => {
+    const { ports, kept } = fakes()
+    let finishPut = (): void => undefined
+    ports.files.put.mockImplementationOnce((key, base64) => {
+      const got = Buffer.from(base64, "base64").length
+      return new Promise((resolve) => {
+        finishPut = (): void => {
+          kept.set(key, got)
+          resolve(true)
+        }
+      })
+    })
+    const calls = createFeedVideos(ports)
+    await calls.open()
+    const watching = calls.watch("2026-10-30")
+    await vi.waitFor(() => expect(ports.files.put).toHaveBeenCalled())
+    calls.stopWatch("2026-10-30")
+    expect(calls.getSnapshot().fetches["2026-10-30"]).toBeUndefined()
+    const again = calls.watch("2026-10-30")
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    // The stopped Watch's write is still out: the new one hasn't asked yet.
+    expect(ports.part).toHaveBeenCalledTimes(1)
+    finishPut()
+    await watching
+    // The stopped one asked for nothing after its write; the new one starts.
+    await Promise.resolve()
+    await again
+    // 10 bytes in parts of 4: the stopped run's one, then the new run's three.
+    expect(ports.part).toHaveBeenCalledTimes(4)
+    expect(calls.getSnapshot().fetches["2026-10-30"]?.kind).toBe("ready")
+  })
+
+  it("Not now alone asks for nothing more once the write in flight lands (WT1)", async () => {
+    const { ports, kept } = fakes()
+    let finishPut = (): void => undefined
+    ports.files.put.mockImplementationOnce((key, base64) => {
+      const got = Buffer.from(base64, "base64").length
+      return new Promise((resolve) => {
+        finishPut = (): void => {
+          kept.set(key, got)
+          resolve(true)
+        }
+      })
+    })
+    const calls = createFeedVideos(ports)
+    await calls.open()
+    const watching = calls.watch("2026-10-30")
+    await vi.waitFor(() => expect(ports.files.put).toHaveBeenCalled())
+    calls.stopWatch("2026-10-30")
+    finishPut()
+    await watching
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(ports.part).toHaveBeenCalledTimes(1)
+    expect(ports.files.put).toHaveBeenCalledTimes(1)
+    expect(calls.getSnapshot().fetches["2026-10-30"]).toBeUndefined()
+  })
+
   it("stops a fetch it lets go of, and removes the copy after the write it was in", async () => {
     const { ports, kept } = fakes()
     let finishPut = (): void => undefined

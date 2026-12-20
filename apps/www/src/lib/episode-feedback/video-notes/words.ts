@@ -80,6 +80,11 @@ export const VIDEO_NOTES_WORDS = {
         ? `${notes(n)} went to the share sheet as one zip.`
         : `${notes(n)} went to the share sheet as one zip. The phone couldn't read what was said on ${notes(left)}, so ${left === 1 ? "it waits" : "they wait"} to be downloaded again.`,
     cancelled: "Nothing was downloaded.",
+    /** Let go before the sheet opened (C2459): nothing went, nothing marked. */
+    letGo: "Stopped. Nothing was downloaded, and every note waits as before.",
+    /** Let go once the sheet had opened: the zip may have gone, unmarked. */
+    mayHaveGone:
+      "Stopped waiting. If you'd already picked where it goes, the zip may have gone. No note is marked downloaded.",
     failed: (summary: string | null): string =>
       `Nothing was downloaded. ${summary ?? "The phone couldn't make the zip. Try again."}`,
   },

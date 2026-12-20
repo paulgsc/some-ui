@@ -37,6 +37,11 @@ export type TemplatePreview = {
   open: () => Promise<boolean>
   make: () => Promise<void>
   watch: () => Promise<void>
+  /**
+   * Stops the preview coming in (WT1): back to Watch, and the part the
+   * phone wrote goes, as when a read lets a preview go.
+   */
+  stop: () => void
   seen: () => void
 }
 
@@ -50,6 +55,8 @@ export function createTemplatePreview(ports: PreviewPorts): TemplatePreview {
   /** The Watch running now, by a number no other has; 0 while none. */
   let run = 0
   let runs = 0
+  /** The last Watch, stopped or not, so a new one starts after its writes. */
+  let last: Promise<void> = Promise.resolve()
   /** The newest read, so an older one landing after it changes nothing. */
   let reads = 0
 
@@ -127,26 +134,46 @@ export function createTemplatePreview(ports: PreviewPorts): TemplatePreview {
         id,
         fetch: { kind: "fetching", done: 0, total },
       })
-      await bringVideo(
-        {
-          files: ports.files,
-          part: (start, end) => ports.part(id, start, end),
-          partBytes: ports.partBytes,
-          stopped: () => run !== mine,
-          moved: (fetch) => {
-            dispatch({ type: "fetchMoved", id, fetch })
+      // A stopped Watch may still be writing its last part: this one starts
+      // after it, so their writes never interleave.
+      const bring = (): Promise<void> =>
+        bringVideo(
+          {
+            files: ports.files,
+            part: (start, end) => ports.part(id, start, end),
+            partBytes: ports.partBytes,
+            stopped: () => run !== mine,
+            moved: (fetch) => {
+              dispatch({ type: "fetchMoved", id, fetch })
+            },
           },
-        },
-        id,
-        total
-      )
-      if (run === mine) {
-        run = 0
-      } else if (state.fetch?.id !== id) {
-        // A read let this preview go while it came in, and no later Watch
-        // brings it again.
-        await ports.files.remove(id)
-      }
+          id,
+          total
+        )
+      // The removal of a stopped one's part is in the chain too, so a Watch
+      // pressed meanwhile writes only once it has landed.
+      const going = last.then(bring).then(async () => {
+        if (run === mine) {
+          run = 0
+        } else if (state.fetch?.id !== id) {
+          // A read or a stop let this preview go while it came in, and no
+          // later Watch brings it again.
+          await ports.files.remove(id)
+          // A read's look for a kept copy may have found it ready meanwhile:
+          // the copy is gone now, so Watch brings it again.
+          if (state.fetch?.id === id && state.fetch.fetch.kind === "ready") {
+            dispatch({ type: "fetchForgotten" })
+          }
+        }
+      })
+      last = going
+      await going
+    },
+
+    stop(): void {
+      if (state.fetch?.fetch.kind !== "fetching") return
+      run = 0
+      dispatch({ type: "fetchForgotten" })
     },
 
     seen(): void {

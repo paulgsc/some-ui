@@ -53,7 +53,8 @@ export function videoNotes(): VideoNotes {
         port: "video notes download",
         error: toIntentError(error),
       }),
-    share: (name, zip) => shareFiles(SHARE_DIR, name, [{ name, data: zip }]),
+    share: (name, zip, wait) =>
+      shareFiles(SHARE_DIR, name, [{ name, data: zip }], wait),
     address: {
       open: (file) => URL.createObjectURL(file),
       close: (src) => URL.revokeObjectURL(src),

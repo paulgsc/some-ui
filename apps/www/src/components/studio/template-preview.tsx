@@ -53,6 +53,9 @@ const Watching = ({
       fetch={fetch}
       bytes={preview.bytes ?? null}
       onWatch={() => void runtime.watch()}
+      onStop={() => {
+        runtime.stop()
+      }}
       className="self-start"
     />
   )

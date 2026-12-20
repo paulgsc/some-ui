@@ -27,6 +27,7 @@ const videosOf = (state: VideosState): FeedVideos => ({
   watch: () => Promise.resolve(),
   share: () => Promise.resolve(),
   letGoShare: () => undefined,
+  stopWatch: () => undefined,
   saveLink: () => Promise.resolve(),
   forget: () => Promise.resolve(true),
   seen: () => undefined,

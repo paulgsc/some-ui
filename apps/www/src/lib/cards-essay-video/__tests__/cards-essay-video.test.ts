@@ -158,6 +158,71 @@ describe("a cards essay's video", () => {
   })
 })
 
+describe("stopping a cards essay's video coming in (WT1)", () => {
+  it("goes back to Watch, writes nothing more, and a new Watch starts after the stopped one's last write", async () => {
+    const { ports, kept } = fakes()
+    const video = createEssayVideo(KEY, ports)
+    const first = ports.part.getMockImplementation()
+    let parts = 0
+    let release: () => void = () => undefined
+    ports.part.mockImplementation((start, end) => {
+      parts += 1
+      if (parts === 2) {
+        // Held while the person stops it and presses Watch again.
+        return new Promise((resolve) => {
+          release = (): void => {
+            resolve({ kind: "bytes", base64: bytes(end - start + 1) })
+          }
+        })
+      }
+      return first ? first(start, end) : Promise.resolve({ kind: "away" })
+    })
+    const watching = video.watch(10)
+    await vi.waitFor(() => expect(parts).toBe(2))
+    video.stop()
+    expect(video.getSnapshot().fetch).toBeUndefined()
+    const again = video.watch(10)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    // The new Watch waits for the stopped one.
+    expect(parts).toBe(2)
+    release()
+    await watching
+    // The stopped one wrote its last part and asked for nothing more.
+    expect(parts).toBe(2)
+    await again
+    expect(kept.get(KEY)).toBe(10)
+    expect(video.getSnapshot().fetch?.kind).toBe("ready")
+  })
+})
+
+describe("Not now alone (WT1)", () => {
+  it("asks for no more parts once the part in flight lands, and stays at Watch", async () => {
+    const { ports } = fakes()
+    const video = createEssayVideo(KEY, ports)
+    const first = ports.part.getMockImplementation()
+    let parts = 0
+    let release: () => void = () => undefined
+    ports.part.mockImplementation((start, end) => {
+      parts += 1
+      if (parts === 2) {
+        return new Promise((resolve) => {
+          release = (): void => {
+            resolve({ kind: "bytes", base64: bytes(end - start + 1) })
+          }
+        })
+      }
+      return first ? first(start, end) : Promise.resolve({ kind: "away" })
+    })
+    const watching = video.watch(10)
+    await vi.waitFor(() => expect(parts).toBe(2))
+    video.stop()
+    release()
+    await watching
+    expect(parts).toBe(2)
+    expect(video.getSnapshot().fetch).toBeUndefined()
+  })
+})
+
 describe("ESSAY_WORDS", () => {
   it("name no machinery", () => {
     for (const line of Object.values(ESSAY_WORDS))
