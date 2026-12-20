@@ -457,7 +457,11 @@ also has a way out.
 >   phone-full offer (`apps/www/src/components/settings/device-storage.tsx`),
 >   whose "Keep it here" is the link's Stop and keeps the session unless the
 >   phone had begun to let its copy go
->   (`apps/www/src/lib/home-link/study-let-go.ts`).
+>   (`apps/www/src/lib/home-link/study-let-go.ts`). Also:
+>   Settings' Jobs notices
+>   (`apps/www/src/components/settings/device-jobs-notice.tsx`), whose
+>   "Asking Android…" has "Not now", which turns the switch back off and
+>   lets the ask go (`wantNotice` in `apps/www/src/lib/jobs/runtime.ts`).
 > - _Falsified by_ a hunk to a named surface that disables a control on a
 >   wait whose state no longer reaches its `<WaitingNotice>` (said in a plain
 >   `Notice`, or not at all), that passes a `briefWait` for a wait that can
@@ -552,7 +556,10 @@ also has a way out.
 > passes. Amended with C2459 and #3972's rows 6, 8–9 and 24: Copy, the three
 > shares and Let it go say their wait and their tests pass; their files left
 > the groups, 105 files (208 sites) are `Grandfathered:` and 5 (14)
-> `Unsaid:`, and the check passes.
+> `Unsaid:`, and the check passes. Amended with #3972's row 5: the Jobs
+> notices say their ask in a file of their own, so Settings' readout keeps
+> its Send now counted, and 105 files (207 sites) are `Grandfathered:`; the
+> check passes.
 
 ## One translation per fact: every module receives it
 

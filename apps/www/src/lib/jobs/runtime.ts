@@ -482,7 +482,11 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
       },
     },
     wantNotice(kind, on): void {
-      if (!commit({ type: "notice-wanted", kind, wanted: on }) && !on) return
+      const changed = commit({ type: "notice-wanted", kind, wanted: on })
+      // Turning off what is already off changes nothing, unless an ask for
+      // it is under way (one a record that can't be kept still starts):
+      // that is let go all the same (WT1).
+      if (!changed && !on && notice.asking !== kind) return
       if (!on) {
         // An ask for this kind, or any with no kind left on, is let go: its
         // answer, a token or a failure, is not kept or said.
@@ -494,9 +498,11 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
         }
         publish()
         // A kind still on that waits on a token is asked for in its own
-        // name, so a no or a failure is said under its switch.
+        // name, so a no or a failure is said under its switch; never the
+        // kind just let go, which a record that couldn't keep its off still
+        // reads as on.
         const still = NOTICE_KINDS.find(
-          (each) => state.home.notice.kinds[each].wanted
+          (each) => each !== kind && state.home.notice.kinds[each].wanted
         )
         if (
           asking &&
