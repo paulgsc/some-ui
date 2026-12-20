@@ -9,7 +9,8 @@
  *   (`@some-ui/voice-capture`'s `NotHeard`); the idea screen
  *   (`@some-ui/soundbites`' `stepHearing`, the turn's notices) says each in
  *   its own words, for any answer that reaches it, before the deadline or
- *   after it.
+ *   after it; and Studio's spoken card says a take whose answer it can't
+ *   read is on home, since a `200` means home holds it.
  * - _Family:_ the link's state (paired, unpaired, busy) × home's answer
  *   (404, a busy status, another status, no answer, a 200 read, a 200 not
  *   read) × the read (a note's words, Clock's day) × the take held by home
@@ -26,9 +27,10 @@
  *   heard in time. The other readers of these answers (the shared wait in
  *   `lib/home-hearing`, so the shop's hunch and Clock's day;
  *   `./fast-track`; Rust Rounds' week; the spoken card's heard line, which
- *   says nothing for them, though its where line does) don't yet say
- *   `unpaired` and `unreadable` as themselves (#4068): the shared wait
- *   reads both as a home that can't give its reading, as it did before HA1.
+ *   says nothing for them; its where line says an unreadable one is on
+ *   home, and an unpaired one nothing) don't yet say `unpaired` and
+ *   `unreadable` as themselves (#4068): the shared wait reads both as a
+ *   home that can't give its reading, as it did before HA1.
  */
 import type { HomeAnswer, HomeCall } from "@some-ui/core-utils"
 import { beforeEach, describe, expect, it, vi } from "vitest"
