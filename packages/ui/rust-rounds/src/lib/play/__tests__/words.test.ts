@@ -109,8 +109,9 @@ const BANNED: ReadonlyArray<[string, RegExp]> = [
   [
     "a duration or timer",
     // The teleprompter's pace, "About 170 words a minute", is how fast the
-    // band moves (C734), not how long anything took.
-    /\b((?<!words a )minutes?|seconds?|hours?|timer|duration|\d+\s?(s|min)\b)/i,
+    // band moves (C734), and a focus's "In 6 hours" is when the routine
+    // folds it in (RR34, C2562): neither is how long anything took.
+    /\b((?<!words a )minutes?|seconds?|(?<!In 6 )hours?|timer|duration|\d+\s?(s|min)\b)/i,
   ],
   ["a completion", /\b(done|complete[ds]?|completion|finish(ed)?|the end)\b/i],
   ["a status code", /\b[1-5]\d\d\b/],

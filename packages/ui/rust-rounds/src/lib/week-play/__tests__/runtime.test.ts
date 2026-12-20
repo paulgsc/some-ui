@@ -1017,9 +1017,9 @@ describe("any part counts (RR33)", () => {
     ticket: string,
     step: "read" | "academy" | "voice"
   ): Promise<void> {
-    on.week.friction?.tap(ticket, step)
+    on.week.said?.tap({ kind: "friction", ticket, step })
     await pass(2_000)
-    on.week.friction?.tap(ticket, step)
+    on.week.said?.tap({ kind: "friction", ticket, step })
     await pass()
   }
 
@@ -1049,7 +1049,7 @@ describe("any part counts (RR33)", () => {
     const on = phone(storage, onConfirm(), { perPoint: true, friction: true })
     const flow = on.week.flow
     const [first] = QUILLMOSS_WEEK.tickets
-    if (first === undefined || flow === null || on.week.friction === null) {
+    if (first === undefined || flow === null || on.week.said === null) {
       throw new Error("a flow, and friction")
     }
     flow.dispatch({ type: "openTicket", ticket: first.id })
@@ -1067,7 +1067,7 @@ describe("any part counts (RR33)", () => {
     expect(friction.every((take) => take.standing === "current")).toBe(true)
     expect(friction.some((take) => take.waits === true)).toBe(false)
     expect(on.release).toHaveBeenCalledTimes(2)
-    expect(on.week.friction.getSnapshot().notice).toBe("kept")
+    expect(on.week.said.getSnapshot().notice).toBe("kept")
 
     // A send names only answers: with nothing said, there is none to send.
     await say(on, `${first.id}:2`)
@@ -1080,6 +1080,6 @@ describe("any part counts (RR33)", () => {
 
   it("offers nothing of what's in the way where home doesn't keep it", () => {
     const on = phone(inMemoryStorage(), onConfirm(), { perPoint: true })
-    expect(on.week.friction).toBeNull()
+    expect(on.week.said).toBeNull()
   })
 })

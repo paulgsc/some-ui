@@ -40,14 +40,14 @@ import type {
   FlowRuntime,
   FlowState,
 } from "@rust-rounds/lib/week-play/flow-runtime"
-import type { FrictionRuntime } from "@rust-rounds/lib/week-play/friction"
-import { frictionLine } from "@rust-rounds/lib/week-play/friction"
 import type { HandOffRuntime } from "@rust-rounds/lib/week-play/hand-off"
 import { openingOf, pointItem } from "@rust-rounds/lib/week-play/points"
 import type { OpeningRuntime } from "@rust-rounds/lib/week-play/runtime"
+import type { SaidTakesRuntime } from "@rust-rounds/lib/week-play/said-takes"
+import { frictionLine } from "@rust-rounds/lib/week-play/said-takes"
 import type { WeekKind, WeekState } from "@rust-rounds/lib/week-play/spec"
 import type { FrictionStep } from "@rust-rounds/lib/week-play/take-of"
-import { isFrictionLine } from "@rust-rounds/lib/week-play/take-of"
+import { isSaidAtOnceLine } from "@rust-rounds/lib/week-play/take-of"
 import { WEEK_WORDS } from "@rust-rounds/lib/week-play/words"
 import type { HeldWeek } from "@rust-rounds/lib/weeks"
 import { cn } from "@some-ui/core-utils"
@@ -84,7 +84,7 @@ export type FlowPagesProps = {
   /** The week's opening, where it is read and recorded first (#3269). */
   readonly opening: OpeningRuntime | null
   /** What's in the way at a step, said (RR33), where this build keeps it. */
-  readonly friction: FrictionRuntime | null
+  readonly friction: SaidTakesRuntime | null
   /** A ticket worked through with any model (RR35), where this build keeps it. */
   readonly handOff: HandOffRuntime | null
 }
@@ -589,9 +589,13 @@ const TicketFoot = ({
               FLOW.dot
             )}
             view={view}
-            onTap={() => friction.tap(ticket.id, step)}
+            onTap={() =>
+              friction.tap({ kind: "friction", ticket: ticket.id, step })
+            }
             onPlay={(take) => takes.pattern.play(take)}
-            onRedo={() => friction.tap(ticket.id, step)}
+            onRedo={() =>
+              friction.tap({ kind: "friction", ticket: ticket.id, step })
+            }
           />
         </section>
       )}
@@ -677,7 +681,7 @@ export const FlowPages = (props: FlowPagesProps): JSX.Element | null => {
   // A take of what's in the way under way: the step's own content and its
   // ways onward recede too, so nothing moves the line from under its Stop,
   // which stays in the step's foot.
-  const inTheWay = recording && isFrictionLine(props.snapshot.answers)
+  const inTheWay = recording && isSaidAtOnceLine(props.snapshot.answers)
   const go = (index: number): void => flow.dispatch({ type: "go", index })
   const { attach } = usePager({
     canPrev: at > 0,
