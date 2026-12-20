@@ -18,8 +18,14 @@ import type {
   Player,
   TakePatternOptions,
   TakeRowView,
+  WatchPage,
 } from "@some-ui/voice-capture"
-import { deletesInMyData, NO_HOME, pairedOf } from "@some-ui/voice-capture"
+import {
+  deletesInMyData,
+  NO_HOME,
+  pairedOf,
+  readWhileShown,
+} from "@some-ui/voice-capture"
 import type { Project, ProjectTake } from "@soundbites/lib/project/model"
 import { latest } from "@soundbites/lib/project/model"
 import type { ProjectStore } from "@soundbites/lib/project/store"
@@ -97,6 +103,11 @@ export type RecordsPorts = {
   readonly player: Player
   /** Home, for whether this phone is paired (ST34); never paired without one. */
   readonly home?: BundleHome
+  /**
+   * Whether the page is hidden, watched while a take's audio is being read
+   * (VC4); the page's own (`onPageVisibility`) unless a test gives its own.
+   */
+  readonly page?: WatchPage | undefined
 }
 
 export type StudioRecords = {
@@ -187,7 +198,8 @@ export function createStudioRecords(ports: RecordsPorts): StudioRecords {
       if (again) return
       const seq = plays
       set({ ...state, playing: id })
-      ports.store.audio(project, id).then(
+      // Hidden before it answers, the play stops: nothing starts on return.
+      readWhileShown(ports.store.audio(project, id), stop, ports.page).then(
         (audio) => {
           if (seq !== plays) return
           if (audio === null) {

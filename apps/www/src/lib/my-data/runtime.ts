@@ -4,7 +4,8 @@
  * late answer is stale is `./state`'s `stepMyData`; the page reads the
  * snapshot and calls `open`, `checkAgain`, `play` and `stop`.
  */
-import type { Player } from "@some-ui/voice-capture"
+import type { Player, WatchPage } from "@some-ui/voice-capture"
+import { readWhileShown } from "@some-ui/voice-capture"
 
 import type { HomeReading, Of, PhoneRead } from "./model"
 import type { MyDataEvent, MyDataState } from "./state"
@@ -30,6 +31,12 @@ export type MyDataPorts = {
    */
   readonly audioOf: (id: string) => Promise<Blob | null>
   readonly player: Player
+  /**
+   * Whether the page is hidden, watched while a recording's audio is being
+   * read (VC4); the page's own (`onPageVisibility`) unless a test gives its
+   * own.
+   */
+  readonly page?: WatchPage | undefined
 }
 
 export type MyData = {
@@ -113,13 +120,21 @@ export function createMyData(ports: MyDataPorts): MyData {
     playing?.stop()
   }
 
+  /** Stops what plays, and an ask to play still waiting on its audio. */
+  const halt = (): void => {
+    asked = null
+    const { playing } = state
+    stop()
+    if (playing !== null) dispatch({ type: "stopped", id: playing })
+  }
+
   const play = async (id: string): Promise<void> => {
     stop()
     const ask = {}
     asked = ask
     dispatch({ type: "played", id })
-    const audio = await ports
-      .audioOf(id)
+    // Hidden before it answers, the play stops: nothing starts on return.
+    const audio = await readWhileShown(ports.audioOf(id), halt, ports.page)
       // Ignored: audio this phone can't read is missed, which the page
       // says, and its row offers Play again.
       .catch(() => null)
@@ -160,11 +175,6 @@ export function createMyData(ports: MyDataPorts): MyData {
     play(id): void {
       void play(id)
     },
-    stop(): void {
-      asked = null
-      const { playing } = state
-      stop()
-      if (playing !== null) dispatch({ type: "stopped", id: playing })
-    },
+    stop: halt,
   }
 }
