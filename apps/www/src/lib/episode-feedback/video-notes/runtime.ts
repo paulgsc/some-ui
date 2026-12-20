@@ -44,8 +44,15 @@ type Refused = "video" | "restart"
 /** Where a download stands. */
 export type Sending =
   | { readonly kind: "idle" }
-  /** `sheetOpened`: Android's sheet has opened (C2459). */
-  | { readonly kind: "making"; readonly sheetOpened: boolean }
+  /**
+   * `sheetOpened`: Android's sheet has opened (C2459); `behind`: it waits
+   * for an earlier share's sheet to close first (SHR1).
+   */
+  | {
+      readonly kind: "making"
+      readonly sheetOpened: boolean
+      readonly behind: boolean
+    }
   /** `left`: notes whose clip couldn't be read, still waiting. */
   | { readonly kind: "sent"; readonly count: number; readonly left: number }
   | { readonly kind: "cancelled" }
@@ -187,7 +194,7 @@ export function createVideoNotes(ports: VideoNotesPorts): VideoNotes {
     const { signal } = controller
     // Read fresh after each wait: a let go can land during any of them.
     const letGo = (): boolean => signal.aborted
-    sending = { kind: "making", sheetOpened: false }
+    sending = { kind: "making", sheetOpened: false, behind: false }
     publish()
     const { index, files } = bundleOf(
       working.video,
@@ -233,7 +240,12 @@ export function createVideoNotes(ports: VideoNotesPorts): VideoNotes {
         onSheet: () => {
           // A let-go download's sheet never speaks for a later one.
           if (letGo() || sending.kind !== "making") return
-          sending = { kind: "making", sheetOpened: true }
+          sending = { kind: "making", sheetOpened: true, behind: false }
+          publish()
+        },
+        onBehind: () => {
+          if (letGo() || sending.kind !== "making") return
+          sending = { ...sending, behind: true }
           publish()
         },
       }
@@ -268,14 +280,18 @@ export function createVideoNotes(ports: VideoNotesPorts): VideoNotes {
   /** Runs `send` unless one runs; `then` after a download that went out. */
   const download = (then?: () => void): void => {
     if (sending.kind === "making") return
-    send()
+    // This download's way out, so only its own failure speaks for it.
+    const run = send()
+    const mine = sendingStop
+    run
       .then((came) => {
         if (came === "sent") then?.()
       })
       .catch((error: unknown) => {
         ports.report(error)
-        // A download let go of already said so; its late failure doesn't.
-        if (sending.kind !== "making") return
+        // A download let go of already said so; its late failure doesn't,
+        // nor does it speak for a newer one.
+        if (sendingStop !== mine || sending.kind !== "making") return
         sendingStop = null
         sending = { kind: "failed", summary: null }
         publish()

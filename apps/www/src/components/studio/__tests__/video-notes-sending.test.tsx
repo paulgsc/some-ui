@@ -9,6 +9,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { VIDEO_NOTES_WORDS as WORDS } from "@/lib/episode-feedback/video-notes"
+import { SHARE_WAIT_WORDS } from "@/lib/share-intent"
 import { SendingNotice } from "@/components/studio/video-notes-sending"
 
 afterEach(() => {
@@ -20,7 +21,7 @@ describe("SendingNotice", () => {
     const letGo = vi.fn()
     render(
       <SendingNotice
-        sending={{ kind: "making", sheetOpened: false }}
+        sending={{ kind: "making", sheetOpened: false, behind: false }}
         letGo={letGo}
       />
     )
@@ -29,6 +30,18 @@ describe("SendingNotice", () => {
     )
     fireEvent.click(screen.getByRole("button", { name: "Not now" }))
     expect(letGo).toHaveBeenCalledOnce()
+  })
+
+  it("says it waits for an earlier share sheet to close, when it does (SHR1)", () => {
+    render(
+      <SendingNotice
+        sending={{ kind: "making", sheetOpened: false, behind: true }}
+        letGo={vi.fn()}
+      />
+    )
+    expect(screen.getByRole("status").textContent).toContain(
+      SHARE_WAIT_WORDS.behind
+    )
   })
 
   it("says a let go in the screen's words, by whether the sheet had opened", () => {

@@ -223,6 +223,7 @@ describe("the video notes runtime", () => {
       expect(m.notes.getSnapshot().sending).toEqual({
         kind: "making",
         sheetOpened: false,
+        behind: false,
       })
       m.notes.letGoDownload()
       expect(wait().signal.aborted).toBe(true)
@@ -245,6 +246,7 @@ describe("the video notes runtime", () => {
       expect(m.notes.getSnapshot().sending).toEqual({
         kind: "making",
         sheetOpened: true,
+        behind: false,
       })
       m.notes.letGoDownload()
       expect(m.notes.getSnapshot().sending).toEqual({
@@ -262,6 +264,13 @@ describe("the video notes runtime", () => {
       m.share.mockResolvedValueOnce({ status: "succeeded", value: "shared" })
       m.notes.download()
       wait().onSheet()
+      wait().onBehind?.()
+      // The old sheet and its wait speak for nothing now.
+      expect(m.notes.getSnapshot().sending).toEqual({
+        kind: "making",
+        sheetOpened: false,
+        behind: false,
+      })
       await settle()
       expect(m.notes.getSnapshot().sending).toEqual({
         kind: "sent",
@@ -269,6 +278,49 @@ describe("the video notes runtime", () => {
         left: 0,
       })
     })
+  })
+
+  it("says a download waits behind an earlier share's sheet (SHR1)", async () => {
+    const handed: { wait: ShareWait | null } = { wait: null }
+    const m = made({
+      share: (_name, _zip, wait) => {
+        handed.wait = wait
+        return new Promise<Shared>(() => undefined)
+      },
+    })
+    m.notes.pick(file("essay.mp4"))
+    m.say("a")
+    m.notes.keep(open("a", 1000))
+    m.notes.download()
+    await vi.waitFor(() => expect(handed.wait).not.toBeNull())
+    handed.wait?.onBehind?.()
+    expect(m.notes.getSnapshot().sending).toMatchObject({ behind: true })
+  })
+
+  it("a let-go download's late failure never speaks for a newer one", async () => {
+    let calls = 0
+    let failFirst: (error: unknown) => void = () => undefined
+    const m = made({
+      share: () => {
+        calls += 1
+        return calls === 1
+          ? new Promise<Shared>((_resolve, reject) => {
+              failFirst = reject
+            })
+          : new Promise<Shared>(() => undefined)
+      },
+    })
+    m.notes.pick(file("essay.mp4"))
+    m.say("a")
+    m.notes.keep(open("a", 1000))
+    m.notes.download()
+    await vi.waitFor(() => expect(calls).toBe(1))
+    m.notes.letGoDownload()
+    m.notes.download()
+    await vi.waitFor(() => expect(calls).toBe(2))
+    failFirst(new Error("late"))
+    await settle()
+    expect(m.notes.getSnapshot().sending).toMatchObject({ kind: "making" })
   })
 
   it("reopens the same video without asking, after a relaunch", () => {

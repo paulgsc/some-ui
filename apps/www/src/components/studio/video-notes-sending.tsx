@@ -10,6 +10,8 @@ import { assertNever } from "@some-ui/core-utils"
 import { waiting } from "@some-ui/intent-kit"
 import { Notice, WaitingNotice } from "@some-ui/shared"
 
+import { SHARE_WAIT_WORDS } from "@/lib/share-intent"
+
 import type { Sending } from "@/lib/episode-feedback/video-notes"
 import { VIDEO_NOTES_WORDS as WORDS } from "@/lib/episode-feedback/video-notes"
 
@@ -25,7 +27,14 @@ export const SendingNotice = ({
       return null
     }
     case "making": {
-      return <WaitingNotice waiting={waiting(WORDS.sending.making, letGo)} />
+      return (
+        <WaitingNotice
+          waiting={waiting(
+            sending.behind ? SHARE_WAIT_WORDS.behind : WORDS.sending.making,
+            letGo
+          )}
+        />
+      )
     }
     case "sent": {
       return <Notice>{WORDS.sending.sent(sending.count, sending.left)}</Notice>
