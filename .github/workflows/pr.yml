@@ -674,6 +674,12 @@ jobs:
       - name: Check the phone's permissions table
         run: nix develop .#ci --command node scripts/check-phone-permissions.ts
 
+      # HOME-STATE (#4050): every write route home serves is a declared kind
+      # with its read back named, or named as no kind
+      # (apps/www/src/lib/home-link/kinds.ts, packages/eslint/src/home-kinds.ts).
+      - name: Check every record the phone sends home is read back
+        run: nix develop .#ci --command node scripts/check-home-kinds.ts
+
       # scripts/check-commit-trailers.ts over every commit the PR adds; the
       # commit-msg hook runs it only where husky is installed.
       - name: Check every commit's trailers

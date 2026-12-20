@@ -4,7 +4,8 @@
  * (`./sensors`) nor said by the owner. Each is a kind of record, and this is
  * their list, known at compile time: the phone holds and sends each
  * (`lib/device-signals`), the page keeps each (`./signals-phone`), and every
- * phone reads every phone's back from home (`./signals-home`). A new signal
+ * phone reads every phone's back from home with every other record
+ * (`./home-records`). A new signal
  * is a new kind here, never a new path.
  *
  * Pure.

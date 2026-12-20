@@ -149,7 +149,25 @@ function dialled(r: Of<"mode">, modes: ModeTree): ReadonlyArray<CheckIn> {
 
 const keptTune = (r: Of<"tune">): KeptTune => ({ ...r.body, day: r.day })
 
-/** A saying's place in what was said, as a key: its minute and its order. */
+/**
+ * A saying's place in what was said, as a key: its minute and its order.
+ * It is what a correction names (`replaces`), and it is unique on one
+ * phone, whose `seq` counts on from every saying it knows. Two phones that
+ * said something in the same minute before either read the other can share
+ * one (TP1, #4048), so a correction is resolved to a saying, by record,
+ * preferring one of its own origin: a correction made on this phone names a
+ * saying of this phone's, one from home's copy one of home's. Before TP1 a
+ * phone could only correct its own sayings, so that is exact for every
+ * correction kept before it on a phone that still holds its own. TP1's
+ * tolerance, which #4062 raises: a phone correcting the other's saying of
+ * the same minute and order resolves to its own saying; a reset phone,
+ * which holds both from home and so can't tell origin, takes the lowest
+ * record id, alike whatever order home holds them in, which can differ
+ * from what the two phones that made them show; and a correction whose
+ * own-origin saying isn't held here falls back to the one that is. The
+ * editor's preview and its current saying (`./correct`, `./shown`) still
+ * know a line by its root's place.
+ */
 const placeOf = (s: SaidAt): string =>
   `${String(s.recordedAt)}:${String(s.seq)}`
 
@@ -158,52 +176,80 @@ type Saying = Of<"check-in"> | Of<"mode">
 const replacesOf = (r: Saying): SaidAt | undefined =>
   "replaces" in r.body ? r.body.replaces : undefined
 
+/** Each saying's line of corrections: its root's place, and the line it is in, by record. */
+type Lines = ReadonlyMap<
+  string,
+  { readonly root: SaidAt; readonly line: string }
+>
+
 /**
- * Each saying's root (CLE1), by `placeOf`: the place of the first saying of
- * its line of corrections, through any chain, even when that saying is not
- * here. A chain is walked with the places it has seen, so a malformed
- * one that loops ends.
+ * Each saying's root (CLE1), by record: the place of the first saying of its
+ * line of corrections, through any chain, even when that saying is not
+ * here, and the line it is in (the root's record when it is here, else its
+ * place). A place two sayings share resolves as `placeOf` says. A chain is
+ * walked with the places it has seen, so a malformed one that loops ends.
  */
-function rootsOf(sayings: ReadonlyArray<Saying>): ReadonlyMap<string, SaidAt> {
-  const at = new Map(sayings.map((r) => [placeOf(r.body), r]))
-  const out = new Map<string, SaidAt>()
+function linesOf(
+  sayings: ReadonlyArray<Saying>,
+  isOwn: (r: Saying) => boolean
+): Lines {
+  const byPlace = new Map<string, Array<Saying>>()
+  for (const r of sayings) {
+    const at = byPlace.get(placeOf(r.body)) ?? []
+    at.push(r)
+    byPlace.set(placeOf(r.body), at)
+  }
+  // Of several at one place, the correction's own origin's first, then the
+  // lowest id, so a phone resolves alike whatever order it holds them in.
+  const resolve = (place: string, from: Saying): Saying | undefined => {
+    const at = [...(byPlace.get(place) ?? [])].sort((x, y) =>
+      x.id < y.id ? -1 : x.id > y.id ? 1 : 0
+    )
+    return at.find((c) => isOwn(c) === isOwn(from)) ?? at[0]
+  }
+  const out = new Map<string, { root: SaidAt; line: string }>()
   for (const r of sayings) {
     let root: SaidAt = { recordedAt: r.body.recordedAt, seq: r.body.seq }
+    let rootRecord: Saying | undefined = r
     let here: Saying | undefined = r
     const seen = new Set([placeOf(root)])
     for (;;) {
-      const target = here === undefined ? undefined : replacesOf(here)
+      const target: SaidAt | undefined =
+        here === undefined ? undefined : replacesOf(here)
       if (target === undefined || seen.has(placeOf(target))) break
       seen.add(placeOf(target))
       root = { recordedAt: target.recordedAt, seq: target.seq }
-      here = at.get(placeOf(target))
+      here = here === undefined ? undefined : resolve(placeOf(target), here)
+      rootRecord = here
     }
-    out.set(placeOf(r.body), root)
+    out.set(r.id, {
+      root,
+      line: rootRecord === undefined ? `@${placeOf(root)}` : rootRecord.id,
+    })
   }
   return out
 }
 
 /**
- * The sayings a correction replaced (#3932, CLE1), by `placeOf`: in each line
+ * The sayings a correction replaced (#3932, CLE1), by record: in each line
  * of corrections, all but its newest correction, so a correction saved twice,
  * or saved from an editor opened on an older version, still leaves one.
  */
 function replacedOf(
   sayings: ReadonlyArray<Saying>,
-  roots: ReadonlyMap<string, SaidAt>
+  lines: Lines
 ): ReadonlySet<string> {
-  const rootOf = (r: Saying): string =>
-    placeOf(roots.get(placeOf(r.body)) ?? r.body)
+  const lineOf = (r: Saying): string => lines.get(r.id)?.line ?? r.id
   const newest = new Map<string, Saying>()
   for (const r of sayings) {
     if (replacesOf(r) === undefined) continue
-    const was = newest.get(rootOf(r))
-    if (was === undefined || newer(r, was)) newest.set(rootOf(r), r)
+    const was = newest.get(lineOf(r))
+    if (was === undefined || newer(r, was)) newest.set(lineOf(r), r)
   }
-  const out = new Set(newest.keys())
+  const out = new Set<string>()
   for (const r of sayings) {
-    const kept = newest.get(rootOf(r))
-    if (kept !== undefined && kept !== r) out.add(placeOf(r.body))
+    const kept = newest.get(lineOf(r))
+    if (kept !== undefined && kept !== r) out.add(r.id)
   }
   return out
 }
@@ -212,14 +258,13 @@ function replacedOf(
  * The ended corrections of something said as it happened (CLE1), each with
  * the start and order of the newest version of its entry, on any branch of
  * its line, that was still going: the live start in force when it was saved,
- * since a correction saved still going is itself a live start. By `placeOf`.
+ * since a correction saved still going is itself a live start. By record.
  */
 function startedLiveOf(
   sayings: ReadonlyArray<Saying>,
-  roots: ReadonlyMap<string, SaidAt>
+  lines: Lines
 ): ReadonlyMap<string, { from: Minute; seq: number }> {
-  const lineOf = (r: Saying): string =>
-    placeOf(roots.get(placeOf(r.body)) ?? r.body)
+  const lineOf = (r: Saying): string => lines.get(r.id)?.line ?? r.id
   const going = new Map<string, Array<Saying>>()
   for (const r of sayings)
     if (r.body.until === undefined) {
@@ -234,7 +279,7 @@ function startedLiveOf(
     for (const g of going.get(lineOf(r)) ?? [])
       if (newer(r, g) && (last === null || newer(g, last))) last = g
     if (last !== null)
-      out.set(placeOf(r.body), { from: last.body.from, seq: last.body.seq })
+      out.set(r.id, { from: last.body.from, seq: last.body.seq })
   }
   return out
 }
@@ -326,33 +371,47 @@ function modesOf(records: ReadonlyArray<ClockRecord>): {
 }
 
 /**
+ * This phone's records and home's it lacks, by id, oldest of each first:
+ * every record Clock knows, for what reads them whole (Over time's first
+ * plan, the headline's nudge).
+ */
+export function withHome(
+  own: ReadonlyArray<ClockRecord>,
+  fromHome: ReadonlyArray<ClockRecord>
+): ReadonlyArray<ClockRecord> {
+  if (fromHome.length === 0) return own
+  const ids = new Set(own.map((r) => r.id))
+  return [...own, ...fromHome.filter((r) => !ids.has(r.id))]
+}
+
+/**
  * What `records` hold, with `games`, the season as home last gave it
  * (`season-home`), and `recorded`, the practice the apps recorded
  * (`recordedOf`, CLK15).
  */
 export function fold(
-  records: ReadonlyArray<ClockRecord>,
+  kept: ReadonlyArray<ClockRecord>,
   games: ReadonlyArray<Game> = [],
   recorded: ReadonlyArray<Recorded> = [],
-  /** The signal records home holds from every phone (`./signals-home`); this phone's own come back among them. */
-  heardSignals: ReadonlyArray<ClockRecord> = []
+  /** Every record home holds from every phone (`./home-records`, TP1); this phone's own come back among them. */
+  fromHome: ReadonlyArray<ClockRecord> = []
 ): Known {
+  const records = withHome(kept, fromHome)
   const { modes, unread } = modesOf(records)
-  const own = new Set(records.map((r) => r.id))
-  const signals = [...records, ...heardSignals.filter((r) => !own.has(r.id))]
-  const alarms = alarmReadings(signals)
+  const alarms = alarmReadings(records)
   // What the owner said, less each saying a correction replaced (CLE1).
   const sayings = [
     ...records.filter(ofKind("check-in")),
     ...records.filter(ofKind("mode")).filter((r) => r.body.via === "dial"),
   ]
-  const roots = rootsOf(sayings)
-  const replaced = replacedOf(sayings, roots)
-  const said = sayings.filter((r) => !replaced.has(placeOf(r.body)))
-  const startedLive = startedLiveOf(sayings, roots)
-  const marked = (c: CheckIn): CheckIn => {
-    const first = startedLive.get(placeOf(c))
-    const root = roots.get(placeOf(c))
+  const own = new Set(kept.map((r) => r.id))
+  const lines = linesOf(sayings, (r) => own.has(r.id))
+  const replaced = replacedOf(sayings, lines)
+  const said = sayings.filter((r) => !replaced.has(r.id))
+  const startedLive = startedLiveOf(sayings, lines)
+  const marked = (r: Saying, c: CheckIn): CheckIn => {
+    const first = startedLive.get(r.id)
+    const root = lines.get(r.id)?.root
     const line =
       root === undefined || placeOf(root) === placeOf(c) ? {} : { line: root }
     return {
@@ -410,7 +469,7 @@ export function fold(
     },
     happened: {
       recorded,
-      phoneUse: signals
+      phoneUse: records
         .filter(ofKind("usage"))
         .map(({ body: { from, until, apps } }) => ({
           from,
@@ -419,9 +478,11 @@ export function fold(
         }))
         .sort((a, b) => a.from - b.from),
       checkIns: [
-        ...said.filter(ofKind("check-in")).map((r) => r.body),
-        ...said.filter(ofKind("mode")).flatMap((r) => dialled(r, modes)),
-      ].map(marked),
+        ...said.filter(ofKind("check-in")).map((r) => marked(r, r.body)),
+        ...said
+          .filter(ofKind("mode"))
+          .flatMap((r) => dialled(r, modes).map((c) => marked(r, c))),
+      ],
       skips: [...skips.values()]
         .filter((r) => r.body.undone !== true)
         .map(({ body: { hour, practice, why } }) => ({ hour, practice, why })),

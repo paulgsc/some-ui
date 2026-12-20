@@ -18,7 +18,13 @@ import {
 
 import type { JobEvent, JobsState, ShareKind, VoiceNote } from "./model"
 import { deliveredThrough, sharesOn, untouchedReported } from "./sent"
-import { debriefOf, decisionOf, fitNotesOf, isPickStep } from "./standing"
+import {
+  debriefOf,
+  decisionOf,
+  fitNotesOf,
+  isPickStep,
+  pickEvents,
+} from "./standing"
 import { carriesPickVoice } from "./voice-forms"
 
 export type OutgoingFile = {
@@ -61,14 +67,14 @@ function voiceNames(
   })
 }
 
-/** A pick's voice notes in log order, numbered across all its events. */
+/** A pick's voice notes in the order recorded, numbered across all its events: the same names on every phone. */
 function pickVoice(
   state: JobsState,
   day: string,
   pickId: string
 ): Array<{ id: string; name: string }> {
-  const ids = state.log.flatMap((e) =>
-    carriesPickVoice(e) && e.day === day && e.pickId === pickId ? e.voice : []
+  const ids = pickEvents(state.log, day, pickId).flatMap((e) =>
+    carriesPickVoice(e) ? e.voice : []
   )
   return voiceNames(state.voice, ids, `${day}_${pickId}`, 1)
 }
@@ -102,9 +108,8 @@ export function decisionsFile(
       const key = `${digest.day}/${pick.id}`
       const decision = decisionOf(state, digest.day, pick.id)
       if (!touched.has(key) && !(stale && decision === null)) continue
-      const events = state.log.filter(
-        (e) => "pickId" in e && e.day === digest.day && e.pickId === pick.id
-      )
+      // In the order recorded, as `decisionOf` reads them (TP1).
+      const events = pickEvents(state.log, digest.day, pick.id)
       const passed = events.filter((e) => e.type === "passed").at(-1)
       const decider = events
         .filter(
@@ -214,11 +219,22 @@ export function decisionsFile(
   const file: Decisions = parsed.data
   return {
     kind: "decisions",
-    name: decisionsFileName(day, sharesOn(state, "decisions", day) + 1),
+    name: freeName(state, day),
     json: JSON.stringify(file, null, 2),
     since: deliveredThrough(state, "decisions"),
     through: state.log.length,
   }
+}
+
+/**
+ * The day's next decisions file's name: after every share of the day, and
+ * past any name home holds another phone's file under (a `409`, TP1).
+ */
+function freeName(state: JobsState, day: string): string {
+  const taken = new Set(state.home.takenFiles)
+  let n = sharesOn(state, "decisions", day) + 1
+  while (taken.has(decisionsFileName(day, n))) n += 1
+  return decisionsFileName(day, n)
 }
 
 /** `scouts-<stamp>.json`: every scout added since the last one that arrived. */
