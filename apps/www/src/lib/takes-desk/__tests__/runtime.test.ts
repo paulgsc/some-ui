@@ -1,7 +1,6 @@
 import type {
   BlobShelf,
   ObservedEnding,
-  Playback,
   StartRecording,
 } from "@some-ui/voice-capture"
 import { microphoneOwner, TAKE_ENDING_WORDS } from "@some-ui/voice-capture"
@@ -42,7 +41,6 @@ const NOW = 1_760_000_000_000
 function ports(listed: Array<Take> = []): TakesPorts & {
   listed: Array<Take>
   audio: BlobShelf
-  ended: () => void
   home: Set<string>
 } {
   const home = new Set<string>()
@@ -54,14 +52,12 @@ function ports(listed: Array<Take> = []): TakesPorts & {
   }
   let now = NOW
   let next = 0
-  let end: () => void = () => undefined
   return {
     screen: "test",
     listed,
     audio,
     home,
     held: (id) => home.has(id),
-    ended: () => end(),
     startRecording: speaking(),
     takes: {
       read: () => [...listed],
@@ -79,14 +75,6 @@ function ports(listed: Array<Take> = []): TakesPorts & {
       },
     },
     saving: vi.fn(),
-    player: {
-      play: (): Playback => ({
-        ended: new Promise<void>((resolve) => {
-          end = resolve
-        }),
-        stop: vi.fn(),
-      }),
-    },
     now: () => (now += 2_000),
     newId: () => `t${(next += 1)}`,
     // Each test's own: a take one test leaves holds no other's microphone.
@@ -312,54 +300,6 @@ describe("createTakes", () => {
     await settle()
     expect(p.audio.put).not.toHaveBeenCalled()
     expect(takes.getSnapshot().said).toMatch(/no room/i)
-  })
-
-  it("ends a playback on stop, as when the page is hidden", async () => {
-    const p = ports()
-    const takes = createTakes(p, LIMITS)
-    await take(takes)
-    takes.playLast()
-    await settle()
-    takes.stop()
-    expect(takes.getSnapshot().playing).toBe(false)
-  })
-
-  it("starts no playback whose read lands after a stop", async () => {
-    const p = ports()
-    const play = vi.spyOn(p.player, "play")
-    const takes = createTakes(p, LIMITS)
-    await take(takes)
-    takes.playLast()
-    // Hidden before the audio is read.
-    takes.stop()
-    await settle()
-    expect(play).not.toHaveBeenCalled()
-    expect(takes.getSnapshot().playing).toBe(false)
-  })
-
-  it("says a playback stopped when Mine is tapped again and the take is gone", async () => {
-    const p = ports()
-    const takes = createTakes(p, LIMITS)
-    await take(takes)
-    takes.playLast()
-    await settle()
-    expect(takes.getSnapshot().playing).toBe(true)
-    p.audio.get = (): Promise<Blob | null> => Promise.resolve(null)
-    takes.playLast()
-    await settle()
-    expect(takes.getSnapshot().playing).toBe(false)
-  })
-
-  it("plays the last take back, and says when it ends", async () => {
-    const p = ports()
-    const takes = createTakes(p, LIMITS)
-    await take(takes)
-    takes.playLast()
-    await settle()
-    expect(takes.getSnapshot().playing).toBe(true)
-    p.ended()
-    await settle()
-    expect(takes.getSnapshot().playing).toBe(false)
   })
 })
 

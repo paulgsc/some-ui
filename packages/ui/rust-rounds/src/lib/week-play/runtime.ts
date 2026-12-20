@@ -47,6 +47,7 @@ import {
   played,
   playEnded,
   QUIET_PLAY,
+  readWhileShown,
   stopped,
 } from "@some-ui/voice-capture"
 
@@ -559,9 +560,13 @@ function openingRuntime(
                     // Ignored: audio home can't give now is missed, which the page says.
                     null
                 )
-          void asked.then((audio) =>
-            run(audioRead(view.play, effect.play, audio))
-          )
+          // Hidden before it answers, the play stops: nothing starts on
+          // return (VC4).
+          void readWhileShown(
+            asked,
+            () => run(stopped(view.play)),
+            ports.onVisibility
+          ).then((audio) => run(audioRead(view.play, effect.play, audio)))
           break
         }
         case "startPlayback": {

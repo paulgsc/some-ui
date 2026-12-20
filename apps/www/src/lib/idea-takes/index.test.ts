@@ -1,12 +1,7 @@
 /** @vitest-environment node */
 import { fileURLToPath } from "node:url"
 import type { homeHearing as HomeHearing } from "@some-ui/soundbites"
-import type {
-  BlobShelf,
-  HeardAnswer,
-  Listened,
-  Playback,
-} from "@some-ui/voice-capture"
+import type { BlobShelf, HeardAnswer, Listened } from "@some-ui/voice-capture"
 import { microphoneOwner } from "@some-ui/voice-capture"
 import { simulatedMicrophone, SPEAKING } from "@some-ui/voice-capture/testing"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -65,12 +60,6 @@ function desk(max = 40): {
         remove: (): boolean => true,
       },
       saving: () => undefined,
-      player: {
-        play: (): Playback => ({
-          ended: new Promise<void>(() => undefined),
-          stop: () => undefined,
-        }),
-      },
       now,
       newId: () => `take-${++next}`,
       held: (id) => holds.has(id),
