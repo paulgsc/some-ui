@@ -423,12 +423,29 @@ describe("createFeedVideos", () => {
       })
     })
 
+    it("a share whose port throws ends failed, and frees the next one", async () => {
+      const { ports } = fakes()
+      ports.share.mockRejectedValueOnce(new Error("bridge"))
+      const calls = createFeedVideos(ports)
+      await calls.open()
+      await calls.watch("2026-10-30")
+      await calls.share("2026-10-30")
+      expect(calls.getSnapshot().sharing).toBeNull()
+      expect(calls.getSnapshot().said).toEqual({
+        kind: "shareFailed",
+        key: "2026-10-30",
+      })
+    })
+
     it("let go, then share again: the new share runs, and the old one's answer never ends it", async () => {
       const { calls, held } = await sharingHeld()
       void calls.share("2026-10-30")
       calls.letGoShare("2026-10-30")
       void calls.share("2026-10-30")
       expect(held).toHaveLength(2)
+      // The let-go share's sheet opening late never marks the new one.
+      held[0]?.wait.onSheet()
+      expect(calls.getSnapshot().sharing?.sheetOpened).toBe(false)
       held[0]?.end("failed")
       await new Promise((resolve) => setTimeout(resolve, 0))
       expect(calls.getSnapshot().sharing).toEqual({

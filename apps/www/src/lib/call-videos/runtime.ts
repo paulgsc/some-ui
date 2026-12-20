@@ -252,12 +252,19 @@ export function createFeedVideos(ports: VideosPorts): FeedVideos {
       const controller = new AbortController()
       sharingStop = controller
       dispatch({ type: "shareStarted", key })
-      const shared = await ports.share(now.uri, key, named, {
-        signal: controller.signal,
-        onSheet: () => {
-          dispatch({ type: "sheetOpened", key })
-        },
-      })
+      let shared: "shared" | "cancelled" | "failed"
+      try {
+        shared = await ports.share(now.uri, key, named, {
+          signal: controller.signal,
+          onSheet: () => {
+            // A let-go share's sheet never speaks for a later one.
+            if (!controller.signal.aborted)
+              dispatch({ type: "sheetOpened", key })
+          },
+        })
+      } catch {
+        shared = "failed"
+      }
       // Let go: what it came to is not said.
       if (controller.signal.aborted) return
       sharingStop = null

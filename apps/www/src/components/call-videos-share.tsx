@@ -34,13 +34,15 @@ export const ShareToYouTube = ({
       >
         {VIDEOS_WORDS.share}
       </Button>
+      {/* Any share under way grays the button, here or another
+          episode's, so the wait is said wherever the button is gray. */}
       <WaitingNotice
         waiting={
-          sharing?.key === episodeKey
-            ? waiting(VIDEOS_WORDS.sharing, () => {
-                videos.letGoShare(episodeKey)
+          sharing === null
+            ? null
+            : waiting(VIDEOS_WORDS.sharing, () => {
+                videos.letGoShare(sharing.key)
               })
-            : null
         }
       />
     </>
