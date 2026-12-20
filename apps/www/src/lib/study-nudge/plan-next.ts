@@ -23,10 +23,11 @@ import { nextNudge } from "./schedule"
  * phone or another that told home (TP1); null before.
  */
 export function readClockDay(at: Date): ClockDay | null {
-  const records = withHome(clockRecords(), homeRecords())
-  if (records.length === 0) return null
+  const own = clockRecords()
+  const fromHome = homeRecords()
+  if (withHome(own, fromHome).length === 0) return null
   // With the owner's accepted moves (CLK11): a day ahead is planned as Clock guesses now.
-  const known = fold(records, seasonGames(), recordedPractice())
+  const known = fold(own, seasonGames(), recordedPractice(), fromHome)
   return clockDay(known, minuteOf(at), policyOf(known))
 }
 

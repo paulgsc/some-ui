@@ -32,13 +32,16 @@
  *   phone offline then back (its records sent later, about days the reader
  *   already read) × what the record is (one either phone takes as its own;
  *   one that stays with its phone: a sensed stretch, a Jobs share and its
- *   arrival) × the pairing (one home; still being read as the app starts;
+ *   arrival; two sayings of one minute and order, one on each phone) × the pairing (one home; still being read as the app starts;
  *   unpaired; paired again, with another home, a reset one, or after the
  *   account was deleted).
  * - Tolerance: a Clock record about a day more than a week before the
  *   reader's last read, sent home only after that read, reaches it on a
  *   phone that reads from the start again (a reset one), not on this one;
  *   one about a day more than `AHEAD` days off reaches it as the day nears.
+ *   A correction one phone makes of a saying the other made in the same
+ *   minute and order as one of its own resolves to its own (`fold`'s
+ *   `placeOf`) until a correction names its saying by record (#4062).
  *   Past `HOME_COPY_MAX_BYTES`, the records about the oldest days go from
  *   this copy; home and the phone that made them still hold them. A reset
  *   phone's own sensed stretches stay on home, as another phone's would.

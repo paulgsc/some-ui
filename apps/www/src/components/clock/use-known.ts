@@ -50,9 +50,10 @@ export function useClockKnown(): {
   const fromHome = useSyncExternalStore(subscribeHomeRecords, homeRecords)
   // Every record Clock knows, home's another phone sent among them (TP1).
   const all = useMemo(() => withHome(records, fromHome), [records, fromHome])
+  // This phone's and home's apart: a correction is resolved by its origin.
   const known = useMemo(
-    () => fold(all, games, recorded),
-    [all, games, recorded]
+    () => fold(records, games, recorded, fromHome),
+    [records, games, recorded, fromHome]
   )
   const policy = useMemo(() => policyOf(known), [known])
   const today = dayOf(now)

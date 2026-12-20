@@ -256,6 +256,53 @@ describe("TP1: a record one phone sends home reaches the other's screens", () =>
     expect(b.copied()).toEqual(["a1"])
   })
 
+  it("keeps the other phone's saying when one phone corrects its own of the same minute and order", async () => {
+    const home = oneHome()
+    const a = phone("a", home)
+    const b = phone("b", home)
+    const minute = at(TODAY, 9)
+    const first = (id: string, hour: number): ClockRecord => ({
+      id,
+      kind: "check-in",
+      day: TODAY,
+      recordedAt: utcInstantOf(minute),
+      body: said({
+        from: at(TODAY, hour),
+        kind: "practice",
+        practice: "topik",
+        recordedAt: minute,
+        seq: 0,
+      }),
+    })
+    // Each phone's first saying, in one minute, neither having read the other.
+    a.say(first("a1", 7))
+    b.say(first("b1", 8))
+    await a.send()
+    await b.send()
+    await a.read()
+    await b.read()
+    // B corrects its own: it was an hour later.
+    b.say({
+      id: "b1-fix",
+      kind: "check-in",
+      day: TODAY,
+      recordedAt: utcInstantOf(at(TODAY, 10)),
+      body: said({
+        from: at(TODAY, 9),
+        kind: "practice",
+        practice: "topik",
+        recordedAt: at(TODAY, 10),
+        seq: 1,
+        replaces: { recordedAt: minute, seq: 0 },
+      }),
+    })
+    await b.send()
+    await a.read()
+    const shown = [String(at(TODAY, 7)), String(at(TODAY, 9))]
+    expect(b.sees()).toEqual(shown)
+    expect(a.sees()).toEqual(shown)
+  })
+
   it("takes the car's stretch another phone sensed, as the owner's (C2533)", async () => {
     const home = oneHome()
     const a = phone("a", home)

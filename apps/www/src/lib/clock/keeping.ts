@@ -37,7 +37,7 @@ import {
   shiftRecord,
 } from "@/lib/clock/facts"
 import type { Unread } from "@/lib/clock/fold"
-import { fold } from "@/lib/clock/fold"
+import { fold, withHome } from "@/lib/clock/fold"
 import type { Ready } from "@/lib/clock/heard-day"
 import { homeRecords } from "@/lib/clock/home-records"
 import type { TreeBody } from "@/lib/clock/mode-basket"
@@ -98,10 +98,11 @@ export function keepAnswer(
   editing: CheckIn | null = null
 ): Kept {
   const stamp = stampNow()
-  const records = clockRecords()
+  const own = clockRecords()
+  const records = withHome(own, homeRecords())
   // The sessions the app recorded too, as the sheet's preview reads them, so
   // what is saved ends where the preview said it would.
-  const known = fold(records, seasonGames(), recordedPractice(), homeRecords())
+  const known = fold(own, seasonGames(), recordedPractice(), homeRecords())
   const world = {
     facts: known.facts,
     happened: known.happened,
@@ -112,6 +113,14 @@ export function keepAnswer(
   const outcome = outcomeOf(answer, plan, world, shiftDay, editing)
   return keepAll(recordsOf(outcome, answer, records, stamp))
 }
+
+/**
+ * Every record Clock knows, this phone's and home's it lacks (TP1): what a
+ * new saying counts its order on from, so it is past every saying this
+ * phone has seen, another phone's included (`fold`'s `placeOf`).
+ */
+const knownRecords = (): ReadonlyArray<ClockRecord> =>
+  withHome(clockRecords(), homeRecords())
 
 /** Keeps a skip of each planned hour of `planned`. */
 export const keepSkip = (planned: Planned, why: string): Kept =>
@@ -227,7 +236,7 @@ export function keepAnswerTo(
   return keepAll([
     proposal.of === "tune"
       ? tuneRecord(proposal, decision, stamp)
-      : answerRecord(proposal, decision, clockRecords(), stamp),
+      : answerRecord(proposal, decision, knownRecords(), stamp),
   ])
 }
 
@@ -250,7 +259,7 @@ export function keepHeard(ready: Ready): Kept {
       return keepShift(ready.day, { k: "shift", span: ready.span })
     }
     case "now": {
-      return keepAll([checkInRecord(ready.saying, clockRecords(), stampNow())])
+      return keepAll([checkInRecord(ready.saying, knownRecords(), stampNow())])
     }
     default: {
       return assertNever(ready)
@@ -276,7 +285,7 @@ export function keepDeckAnswer(answer: DeckAnswer): Kept {
         modeRecord(
           answer.task,
           { from: answer.from, until: answer.until },
-          clockRecords(),
+          knownRecords(),
           stampNow()
         )
       )
@@ -287,11 +296,11 @@ export function keepDeckAnswer(answer: DeckAnswer): Kept {
         kind === "practice" && practice !== undefined
           ? { kind, practice, ...span }
           : { kind: kind === "practice" ? "other" : kind, ...span }
-      return keepClockRecord(checkInRecord(saying, clockRecords(), stampNow()))
+      return keepClockRecord(checkInRecord(saying, knownRecords(), stampNow()))
     }
     case "unrecalled": {
       return keepClockRecord(
-        checkInRecord({ kind: "unknown", ...span }, clockRecords(), stampNow())
+        checkInRecord({ kind: "unknown", ...span }, knownRecords(), stampNow())
       )
     }
     default: {
@@ -314,7 +323,7 @@ export function keepStepMarks(
 ): Kept {
   for (const { task, mark } of marks) {
     const kept = keepClockRecord(
-      stepRecord(task, routine, mark, clockRecords(), stampNow())
+      stepRecord(task, routine, mark, knownRecords(), stampNow())
     )
     if (kept !== "kept") return kept
   }
@@ -352,7 +361,7 @@ export function keepStart(
   leaving: Leaving | null
 ): Started {
   const kept = keepClockRecord(
-    modeRecord(task, { from }, clockRecords(), stampNow())
+    modeRecord(task, { from }, knownRecords(), stampNow())
   )
   if (
     kept !== "kept" ||
@@ -391,7 +400,7 @@ function keepEdit(
       : { kind: checkIn.kind === "practice" ? "other" : checkIn.kind, ...said }
   // A task dialled stays that task.
   return keepClockRecord(
-    editRecord(saying, checkIn, clockRecords(), stampNow())
+    editRecord(saying, checkIn, knownRecords(), stampNow())
   )
 }
 
