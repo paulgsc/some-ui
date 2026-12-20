@@ -196,7 +196,7 @@ export const WORDS: Readonly<Record<LaneId, LaneWords>> = {
     partly:
       "Some of Rust Rounds is on home. What you send or paste stays on this phone until it is paired again.",
     footnote:
-      "Each week you send goes to home, which keeps it for good: which tickets you answered and when. A week you didn't send by its deadline is kept there as not answered, and the takes you said for it stay on this phone. Each paste of what rustc said, what you did on the cards, and each round you paste go too, and home runs each round's programs through rustc and keeps what it printed. This phone keeps its own copy of all of it.",
+      "Each week you send goes to home, which keeps it for good: which tickets you answered and when. A week you didn't send by its deadline is kept there as not answered, and the takes you said for it stay on this phone. Each paste of what rustc said, what you did on the cards, and each round you paste go too, and home runs each round's programs through rustc and keeps what it printed. Each time you ask the routine to fold a focus in sooner than Monday, that ask goes home too, and home starts the routine when it is due. This phone keeps its own copy of all of it.",
     clash: null,
     unread: null,
   },

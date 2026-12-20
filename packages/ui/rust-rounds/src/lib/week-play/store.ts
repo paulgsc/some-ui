@@ -28,9 +28,8 @@
  */
 import type { PickMade } from "@rust-rounds/lib/decisions"
 import type { ExerciseTick, StepMark } from "@rust-rounds/lib/flow"
-import type { RoundsAsk } from "@rust-rounds/lib/focus"
 import { WEEK_SENT_KEY } from "@rust-rounds/lib/play/keys"
-import type { KeyedStorage } from "@some-ui/core-utils"
+import type { KeyedStorage, RustAskBody } from "@some-ui/core-utils"
 import {
   canonicalJson,
   openKept,
@@ -169,10 +168,45 @@ const readPasteDrafts = readJson((value) => {
   return parsed.success ? parsed.data : null
 })
 
-const readPastes = readJson((value) => {
+const parsePastes = (value: unknown): ReadonlyArray<KeptPaste> | null => {
   const parsed = z.array(KeptPasteSchema).safeParse(value)
   return parsed.success ? parsed.data : null
-})
+}
+
+/** A list kept under one key that only grows, each record known by its own id. */
+type KeptOnce<R> = {
+  readonly list: () => ReadonlyArray<R>
+  /**
+   * Adds `record` once: true when it is kept, already whole; false when not,
+   * or when another record under the same id is kept already.
+   */
+  readonly add: (record: R) => boolean
+}
+
+/**
+ * The records kept under `key` (`keptRecords`, which only grow), each added
+ * once by `idOf`: the pastes kept and the asks of the routine.
+ */
+function keptOnce<R>(
+  storage: KeyedStorage | null,
+  key: string,
+  parse: (value: unknown) => ReadonlyArray<R> | null,
+  idOf: (record: R) => string
+): KeptOnce<R> {
+  const records = keptRecords(storage, key, parse)
+  return {
+    list: () => records.list() ?? [],
+    add(record): boolean {
+      let same: R | undefined
+      const kept = records.keep((list) => {
+        same = list.find((each) => idOf(each) === idOf(record))
+        return same === undefined ? [...list, record] : list
+      })
+      if (kept === null) return false
+      return same === undefined || canonicalJson(same) === canonicalJson(record)
+    },
+  }
+}
 
 export type PasteStores = {
   /** The paste being written in each week, by the week's id. */
@@ -182,23 +216,12 @@ export type PasteStores = {
     /** Sets week `week`'s, leaving every other week's as it is. */
     readonly write: (week: string, draft: PasteDraft | null) => boolean
   }
-  readonly pastes: {
-    readonly list: () => ReadonlyArray<KeptPaste>
-    /**
-     * Adds `paste` once to the pastes kept: true when it is kept, already
-     * whole; false when not, or when another paste begun at the same instant
-     * is kept already.
-     */
-    readonly add: (paste: KeptPaste) => boolean
-  }
+  /** The pastes kept, each once by when it was begun. */
+  readonly pastes: KeptOnce<KeptPaste>
 }
 
 /** The pastes kept in `storage`. */
 export function pasteStores(storage: KeyedStorage | null): PasteStores {
-  const openPastes = (): {
-    value: ReadonlyArray<KeptPaste>
-    writable: boolean
-  } => openKept(storage, PASTES_KEY, readPastes, [])
   const openDrafts = (): {
     value: Readonly<Partial<Record<string, PasteDraft>>>
     writable: boolean
@@ -217,62 +240,27 @@ export function pasteStores(storage: KeyedStorage | null): PasteStores {
         return writeKept(storage, PASTE_DRAFTS_KEY, next, readPasteDrafts)
       },
     },
-    pastes: {
-      list: () => openPastes().value,
-      add(paste): boolean {
-        const opened = openPastes()
-        if (!opened.writable) return false
-        const same = opened.value.find((each) => each.at === paste.at)
-        if (same !== undefined) {
-          return canonicalJson(same) === canonicalJson(paste)
-        }
-        return writeKept(
-          storage,
-          PASTES_KEY,
-          [...opened.value, paste],
-          readPastes
-        )
-      },
-    },
+    pastes: keptOnce(storage, PASTES_KEY, parsePastes, (paste) => paste.at),
   }
 }
 
-const RoundsAskSchema: z.ZodType<RoundsAsk> = z.object({
+const RoundsAskSchema: z.ZodType<RustAskBody> = z.object({
   stamp: z.string(),
   ask: z.enum(["try", "focus"]),
   due: z.string(),
   ref: z.string(),
 })
 
-const readAsks = readJson((value) => {
+const parseAsks = (value: unknown): ReadonlyArray<RustAskBody> | null => {
   const parsed = z.array(RoundsAskSchema).safeParse(value)
   return parsed.success ? parsed.data : null
-})
-
-export type RoundAsks = {
-  readonly list: () => ReadonlyArray<RoundsAsk>
-  /**
-   * Adds `ask` once: true when it is kept, already whole; false when not,
-   * or when another ask under the same stamp is kept already.
-   */
-  readonly add: (ask: RoundsAsk) => boolean
 }
 
-/** The asks of the routine kept in `storage` (C2563). */
-export function roundAsks(storage: KeyedStorage | null): RoundAsks {
-  const open = (): { value: ReadonlyArray<RoundsAsk>; writable: boolean } =>
-    openKept(storage, ASKS_KEY, readAsks, [])
-  return {
-    list: () => open().value,
-    add(ask): boolean {
-      const opened = open()
-      if (!opened.writable) return false
-      const same = opened.value.find((each) => each.stamp === ask.stamp)
-      if (same !== undefined) return canonicalJson(same) === canonicalJson(ask)
-      return writeKept(storage, ASKS_KEY, [...opened.value, ask], readAsks)
-    },
-  }
-}
+/** The asks of the routine kept in `storage`, each once by its stamp (C2563). */
+export const roundAsks = (
+  storage: KeyedStorage | null
+): KeptOnce<RustAskBody> =>
+  keptOnce(storage, ASKS_KEY, parseAsks, (ask) => ask.stamp)
 
 /** A kept record of week `week`'s. */
 type OfWeek<R> = R & { readonly week: string }

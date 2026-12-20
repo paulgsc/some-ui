@@ -17,13 +17,14 @@
  * (`withRoom`) refuses a note, which the session then says, never letting
  * one go before home holds it.
  */
+import type { RustAskBody } from "@some-ui/core-utils"
+import { createListeners } from "@some-ui/core-utils"
 import { engage } from "@some-ui/engagement"
 import type {
   EventAtHome,
   HomeSpan,
   NotesPort,
   OpenSpan,
-  RoundsAsk,
   RoundsStore,
   RustRoundsPorts,
   RustWeekPorts,
@@ -214,7 +215,7 @@ const RECORDS_FRICTION = SNAPSHOT_EPOCH >= FRICTION_EPOCH
 /**
  * The contract epoch from which home keeps a focus said on the week and the
  * ask that folds it in (RR34, #4056; paulgsc/server#1584): notes named
- * `<week>:FOCUS:<at>`, and `PUT /routine/prompts/rust-<stamp>`. A home
+ * `<week>:FOCUS:<at>`, and `PUT /routine/prompts/:stamp`. A home
  * before it refuses both, so a build offers a focus only once its route
  * snapshot says home serves this epoch, and the take and the ask wait on
  * the phone until home says it serves this build
@@ -281,7 +282,7 @@ export function phoneRustRoundsPorts(): RustRoundsPorts {
   }
 }
 
-const keptAtOnce = new Set<() => void>()
+const keptAtOnce = createListeners()
 
 /**
  * Calls `listener` each time this phone keeps something that should go home
@@ -289,17 +290,13 @@ const keptAtOnce = new Set<() => void>()
  * the routine (RR34, C2563), whose point is that the routine starts soon.
  * The Rust Rounds lane's ask for a run. Returns the stop.
  */
-export function onKeptAtOnce(listener: () => void): () => void {
+export const onKeptAtOnce = (listener: () => void): (() => void) =>
   keptAtOnce.add(listener)
-  return () => {
-    keptAtOnce.delete(listener)
-  }
-}
 
 /** Keeps `ask` of the routine on this phone, and asks the lane for a run. */
-function askRoutine(ask: RoundsAsk): boolean {
+function askRoutine(ask: RustAskBody): boolean {
   const kept = roundAsks(browserLocalStorage).add(ask)
-  if (kept) for (const listener of keptAtOnce) listener()
+  if (kept) keptAtOnce.notify()
   return kept
 }
 
@@ -344,7 +341,7 @@ export function phoneWork(reach: WorkReach): WorkPorts {
     atHome: reach.atHome,
     send: (): void => {
       change()
-      for (const listener of keptAtOnce) listener()
+      keptAtOnce.notify()
     },
     now: () => Date.now(),
     newId: () => crypto.randomUUID(),

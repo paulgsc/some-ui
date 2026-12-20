@@ -7,7 +7,6 @@
  * screen answers.
  */
 import { RustWeek, TicketScreen } from "@rust-rounds/components/rust-week"
-import type { RoundsAsk } from "@rust-rounds/lib/focus"
 import type { RustcRun } from "@rust-rounds/lib/formats"
 import type { CodeExcerpt } from "@rust-rounds/lib/formats/week"
 import { openingOfWeek } from "@rust-rounds/lib/opening"
@@ -31,7 +30,7 @@ import { workSpans } from "@rust-rounds/lib/work-tracker/record"
 import type { WorkPorts } from "@rust-rounds/lib/work-tracker/runtime"
 import { createWorkTracker } from "@rust-rounds/lib/work-tracker/runtime"
 import { TRACKER_WORDS } from "@rust-rounds/lib/work-tracker/words"
-import type { KeyedStorage } from "@some-ui/core-utils"
+import type { KeyedStorage, RustAskBody } from "@some-ui/core-utils"
 import { inMemoryStorage } from "@some-ui/core-utils"
 import { parseRegionRef } from "@some-ui/video-render"
 import type { Playback } from "@some-ui/voice-capture"
@@ -818,7 +817,7 @@ describe("any part counts (RR33)", () => {
     const simulated = simulatedPattern({
       options: { ...ONE_TAKE, send: "on-confirm" },
     })
-    const asked: Array<RoundsAsk> = []
+    const asked: Array<RustAskBody> = []
     render(
       <RustWeek
         ports={{

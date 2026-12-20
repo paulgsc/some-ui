@@ -37,16 +37,6 @@ const FOLD_AFTER_MS = 6 * 60 * 60 * 1000
 const TOMORROW_HOUR = 6
 
 /**
- * An ask of the Rust Rounds routine as the phone sends it home
- * (`PUT /routine/prompts/:stamp`, paulgsc/server#1584): the Rust member of
- * the one body every writer of that route builds (`RoutineAskBody` in
- * `@some-ui/core-utils`, C2563). Home files it for the mailbox as
- * `some-ui.rust-ask/1` (C2561), its `stamp` there the body's `prompt`.
- * `try` is RR36's, a guess a chat brought back; `focus` is RR34's.
- */
-export type RoundsAsk = RustAskBody
-
-/**
  * When a focus folded in at `folded` (ISO 8601) on `cadence` is due, or
  * null for one Monday's routine folds in, which needs no ask.
  */
@@ -76,7 +66,7 @@ export function focusAsk(
   line: string,
   folded: string,
   cadence: Cadence
-): RoundsAsk | null {
+): RustAskBody | null {
   const due = dueOf(cadence, folded)
   return due === null
     ? null
