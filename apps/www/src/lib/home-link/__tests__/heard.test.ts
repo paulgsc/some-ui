@@ -14,15 +14,17 @@
  *   (404, a busy status, another status, no answer, a 200 read, a 200 not
  *   read) × the read (a note's words, Clock's day) × the take held by home
  *   or not × the answer before or past the idea screen's deadline.
- * - _Proof:_ the type (`NotHeard`, one union every reader switches over
- *   with `assertNever`); this file and `./day-heard.test.ts` over each
- *   status, body and link state; soundbites' `idea/__tests__/hearing.test.ts`
- *   and voice-capture's `turn.test.ts` over each notice.
+ * - _Proof:_ the type (`NotHeard`, one union that `stepHearing`,
+ *   `hearOnHome` and Clock's `day-hearing-home` switch over with
+ *   `assertNever`); this file and `./day-heard.test.ts` over each status,
+ *   body and link state; soundbites' `idea/__tests__/hearing.test.ts` and
+ *   voice-capture's `turn.test.ts` over each notice.
  * - _Tolerance:_ an answer still out when the idea screen's deadline passes
  *   is dropped, as IH1 drops late words, so the screen says the take wasn't
  *   heard in time. The other readers of these answers (the shared wait in
  *   `lib/home-hearing`, so the shop's hunch and Clock's day;
- *   `./fast-track`; Rust Rounds' week) don't yet say `unpaired` and
+ *   `./fast-track`; Rust Rounds' week; Studio's spoken card's line of what
+ *   home heard, which says nothing for them) don't yet say `unpaired` and
  *   `unreadable` as themselves (#4068): the shared wait reads both as a
  *   home that can't give its reading, as it did before HA1.
  */
