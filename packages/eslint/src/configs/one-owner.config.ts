@@ -130,6 +130,8 @@ export function patternEmbedder(files: ReadonlyArray<string>): Preset {
   return [
     {
       files: [...files],
+      // Source only: a test under a broad glob keeps the test blocks' rule.
+      excludeFiles: TEST_CODE,
       rules: {
         "one-owner/no-local-microphone": [
           "error",

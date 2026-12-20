@@ -314,6 +314,33 @@ vi.spyOn(kit, "${name}")`
         "the embedder's takeRunner"
       )
     })
+
+    it("still fires on the testing entry in a file patternEmbedder names", async () => {
+      const config = [...makeConfig(), ...patternEmbedder(["src/lib/**"])]
+      const testing =
+        'import { simulatedMicrophone } from "@some-ui/voice-capture/testing"\nexport const mic = simulatedMicrophone'
+      expectMessageForRule(
+        await lintSnippet(config, testing, "src/lib/runtime.ts"),
+        MIC,
+        "the embedder's testing import"
+      )
+    })
+
+    it("leaves a test under its glob to the test blocks", async () => {
+      const config = [...makeConfig(), ...patternEmbedder(["src/lib/**"])]
+      expectMessageForRule(
+        await lintSnippet(config, code, "src/lib/runtime.test.ts"),
+        MIC,
+        "takeRecording in a test"
+      )
+      const testing =
+        'import { simulatedMicrophone } from "@some-ui/voice-capture/testing"\nexport const mic = simulatedMicrophone'
+      expectNoMessageForRule(
+        await lintSnippet(config, testing, "src/lib/runtime.test.ts"),
+        MIC,
+        "a test's testing import"
+      )
+    })
   })
 
   it("stays quiet in the kit's own files", async () => {
