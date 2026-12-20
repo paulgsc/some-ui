@@ -40,7 +40,11 @@ type FocusState = {
 type FocusEvent =
   | { readonly type: "open"; readonly week: string; readonly at: string }
   | { readonly type: "cadence"; readonly cadence: Cadence }
-  /** Fold it in at `at` (ISO 8601): only once a take of the focus is kept. */
+  /**
+   * Fold it in at `at` (ISO 8601). The step needs a cadence; that a take of
+   * the focus is kept first is the screen's rule (`components/rust-week/focus`
+   * holds Fold it in until one is), since the desk is not the step's.
+   */
   | { readonly type: "fold"; readonly at: string }
   | { readonly type: "close" }
   /** What keeping the ask came to. */

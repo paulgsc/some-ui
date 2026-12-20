@@ -882,7 +882,7 @@ const WeekScreens = ({ ports, back, onRounds }: RustWeekProps): JSX.Element => {
     week.flow?.subscribe ?? noFlow,
     () => week.flow?.getSnapshot().notice ?? null
   )
-  const frictionNotice = useSyncExternalStore(
+  const saidNotice = useSyncExternalStore(
     week.said?.subscribe ?? noFlow,
     () => week.said?.getSnapshot().notice ?? null
   )
@@ -970,13 +970,13 @@ const WeekScreens = ({ ports, back, onRounds }: RustWeekProps): JSX.Element => {
           {WORDS.flow.keptHere(held.week)}
         </Notice>
       )}
-      {frictionNotice !== null && (
+      {saidNotice !== null && (
         <Notice
-          key={frictionNotice}
-          tone={frictionNotice === "notKept" ? "danger" : undefined}
+          key={saidNotice}
+          tone={saidNotice === "notKept" ? "danger" : undefined}
           onDismiss={() => week.said?.dismiss()}
         >
-          {WORDS.flow.inTheWay[frictionNotice]}
+          {WORDS.flow.said[saidNotice]}
         </Notice>
       )}
       {focusing !== null && focusing.notice !== null && (

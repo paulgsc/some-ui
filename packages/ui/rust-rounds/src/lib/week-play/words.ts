@@ -280,7 +280,7 @@ export const WEEK_WORDS = {
       monday: "On Monday",
     } satisfies Record<Cadence, string>,
     fold: "Fold it in",
-    sayFirst: "Say your focus first, then pick when.",
+    sayFirst: "Say your focus, then pick when; Fold it in waits for both.",
     back: "Back to the week",
     asked:
       "Kept on this phone until home has it. Then the routine folds it in when you picked.",
@@ -319,6 +319,12 @@ export const WEEK_WORDS = {
     inTheWay: {
       heading: "Anything in the way?",
       line: "If something here is confusing or annoying, say it. It's kept apart from your answers, and the routine reads it when it writes what comes next.",
+    },
+    /**
+     * A take that goes home as soon as it is said (`./said-takes`): what's in
+     * the way at a step, or a focus.
+     */
+    said: {
       kept: "Kept, and on its way home, apart from your answers.",
       notKept:
         "This phone couldn't let it go home just now. It's still here, and goes the next time you open the week.",

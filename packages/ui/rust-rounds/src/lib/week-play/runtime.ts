@@ -146,9 +146,9 @@ export type RustWeekPorts = {
   readonly friction?: boolean
   /**
    * A focus said on the week, for the routine to fold in (RR34, `lib/focus`),
-   * where this build's home keeps its take and its ask (`FOCUS_EPOCH` in
-   * apps/www); absent or false, the week offers none. Fixed for the week's
-   * opening.
+   * where this build's home keeps its take and its ask (the contract epoch
+   * apps/www gates it on, which the phone's ask store brings, C2563); absent
+   * or false, the week offers none. Fixed for the week's opening.
    */
   readonly focus?: boolean
   /**
@@ -232,11 +232,8 @@ export type RustWeek = {
    * where this build's home keeps them; else null.
    */
   readonly said: SaidTakesRuntime | null
-  /**
-   * Which takes that go at once the week offers: what's in the way at a step
-   * (where the flow runs) and a focus on the week.
-   */
-  readonly offers: { readonly friction: boolean; readonly focus: boolean }
+  /** Whether the week offers what's in the way at a step: where the flow runs and home keeps it. */
+  readonly offers: { readonly friction: boolean }
   /** A focus said on the week (RR34, `./focus`), where it is offered; else null. */
   readonly focus: FocusRuntime | null
   /** The screen is showing. Returns the detach. */
@@ -430,10 +427,7 @@ export function createRustWeek(ports: RustWeekPorts): RustWeek {
     flow,
     opening,
     said,
-    offers: {
-      friction: flow !== null && ports.friction === true,
-      focus: offersFocus,
-    },
+    offers: { friction: flow !== null && ports.friction === true },
     focus:
       askRoutine === undefined
         ? null

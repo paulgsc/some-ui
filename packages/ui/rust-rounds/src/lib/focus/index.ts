@@ -18,6 +18,7 @@
  */
 import {
   addDays,
+  askStamp,
   assertNever,
   pacificDay,
   pacificInstant,
@@ -74,12 +75,6 @@ export function dueOf(cadence: Cadence, folded: string): string | null {
   }
 }
 
-/** `rust-` and `at` (ISO 8601, UTC) to the millisecond: an ask's stamp. */
-export function askStamp(at: string): string {
-  const compact = new Date(at).toISOString().replaceAll(/[-:.]/g, "")
-  return `rust-${compact}`
-}
-
 /**
  * The ask for the focus on `line` (its take's line), folded in at `folded`
  * on `cadence`; null for one Monday's routine folds in.
@@ -92,5 +87,10 @@ export function focusAsk(
   const due = dueOf(cadence, folded)
   return due === null
     ? null
-    : { stamp: askStamp(folded), ask: "focus", due, ref: line }
+    : {
+        stamp: askStamp("rust", new Date(folded)),
+        ask: "focus",
+        due,
+        ref: line,
+      }
 }

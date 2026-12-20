@@ -3,7 +3,7 @@
  * 06:00 on the owner's clock across a change of offset, or Monday's routine
  * with no ask; and its ask, as the mailbox takes it.
  */
-import { askStamp, dueOf, focusAsk } from "@rust-rounds/lib/focus"
+import { dueOf, focusAsk } from "@rust-rounds/lib/focus"
 import { describe, expect, it } from "vitest"
 
 describe("when a focus is folded in", () => {
@@ -37,9 +37,6 @@ describe("when a focus is folded in", () => {
   })
 
   it("asks by the moment it was said, about the focus take", () => {
-    expect(askStamp("2026-11-19T18:00:00.123Z")).toBe(
-      "rust-20261119T180000123Z"
-    )
     expect(
       focusAsk(
         "2026-w47:FOCUS:2026-11-19T18:00:00.123Z",

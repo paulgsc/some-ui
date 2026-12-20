@@ -68,9 +68,7 @@ export const FocusScreen = ({
           </Button>
         ))}
       </fieldset>
-      {!saidIt && (
-        <p className="text-muted-foreground text-sm">{WORDS.sayFirst}</p>
-      )}
+      <p className="text-muted-foreground text-sm">{WORDS.sayFirst}</p>
       <Button
         size="lg"
         disabled={!saidIt || draft.cadence === null || recording}

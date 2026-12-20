@@ -1,8 +1,9 @@
 /**
- * What's in the way, let go home (RR33): over a desk that tells its
- * listeners of every release at once, as apps/www's does, a release the
- * phone couldn't keep is said once and never asked again in a loop; and a
- * take still being kept when the screen is left goes home once it is kept.
+ * Takes that go home as soon as they are said (RR33's what's in the way,
+ * RR34's focus): over a desk that tells its listeners of every release at
+ * once, as apps/www's does, a release the phone couldn't keep is said once
+ * and never asked again in a loop; a take still being kept when the screen
+ * is left goes home once it is kept; and a take for an answer never goes.
  */
 import { saidTakesRuntime } from "@rust-rounds/lib/week-play/said-takes"
 import type { BundleTakes, PatternTake } from "@some-ui/voice-capture"
@@ -12,9 +13,13 @@ import { describe, expect, it, vi } from "vitest"
 
 const LINE = "2026-w46:QM-311:read:friction"
 
-const take = (id: string, waits: boolean): PatternTake => ({
+const take = (
+  id: string,
+  waits: boolean,
+  answers: string = LINE
+): PatternTake => ({
   id,
-  answers: LINE,
+  answers,
   durationMs: 2_000,
   recordedAt: "2026-11-10T18:00:00.000Z",
   standing: "current",
@@ -86,27 +91,27 @@ function desk(keeps: boolean): {
   }
 }
 
-describe("what's in the way, let go home (RR33)", () => {
+describe("takes that go home as soon as they are said", () => {
   it("says a release it couldn't keep once, and asks again only at the next opening", () => {
     const on = desk(false)
-    const friction = saidTakesRuntime(on.takes, "2026-w46")
-    const detach = friction.attach()
+    const said = saidTakesRuntime(on.takes, "2026-w46")
+    const detach = said.attach()
     on.list.push(take("t1", true))
     expect(() => on.publish()).not.toThrow()
     expect(on.release).toHaveBeenCalledTimes(1)
-    expect(friction.getSnapshot().notice).toBe("notKept")
+    expect(said.getSnapshot().notice).toBe("notKept")
     // Another take kept, or anything else the desk tells: not asked again.
     on.publish()
     expect(on.release).toHaveBeenCalledTimes(1)
     detach()
-    friction.attach()
+    said.attach()
     expect(on.release).toHaveBeenCalledTimes(2)
   })
 
   it("lets go a take still being kept when the screen is left, once it is kept", () => {
     const on = desk(true)
-    const friction = saidTakesRuntime(on.takes, "2026-w46")
-    const detach = friction.attach()
+    const said = saidTakesRuntime(on.takes, "2026-w46")
+    const detach = said.attach()
     on.said(LINE)
     detach()
     // As apps/www's desk does it: the take is listed kept, then the
@@ -121,14 +126,28 @@ describe("what's in the way, let go home (RR33)", () => {
     expect(on.release).toHaveBeenCalledTimes(1)
   })
 
+  it("lets go a focus as it ends, and never a take for an answer (RR34)", () => {
+    const on = desk(true)
+    const said = saidTakesRuntime(on.takes, "2026-w46")
+    said.attach()
+    on.list.push(take("point", true, "2026-w46:QM-311:2"))
+    on.list.push(take("focus", true, "2026-w46:FOCUS:2026-11-19T18:00:00.000Z"))
+    on.publish()
+    expect(on.release).toHaveBeenCalledWith(["focus"])
+    expect(on.release).not.toHaveBeenCalledWith(
+      expect.arrayContaining(["point"])
+    )
+    expect(said.getSnapshot().notice).toBe("kept")
+  })
+
   it("lets go one of an earlier week as a week opens, saying nothing", () => {
     const on = desk(true)
     on.list.push({
       ...take("old", true),
       answers: "2026-w45:QM-1:voice:friction",
     })
-    const friction = saidTakesRuntime(on.takes, "2026-w46")
+    const said = saidTakesRuntime(on.takes, "2026-w46")
     expect(on.release).toHaveBeenCalledWith(["old"])
-    expect(friction.getSnapshot().notice).toBeNull()
+    expect(said.getSnapshot().notice).toBeNull()
   })
 })

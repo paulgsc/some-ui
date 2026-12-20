@@ -745,7 +745,7 @@ describe("any part counts (RR33)", () => {
     ).not.toBeInTheDocument()
     fireEvent.click(takeButton(inTheWay))
     await settle()
-    expect(screen.getByText(FLOW.inTheWay.kept)).toBeInTheDocument()
+    expect(screen.getByText(FLOW.said.kept)).toBeInTheDocument()
     expect(
       screen.getByRole("button", { name: FLOW.read.skip })
     ).toBeInTheDocument()
