@@ -103,7 +103,7 @@ export type WeekSent = {
   /**
    * Each ticket handed to a chat to work through, and what it came back
    * with (RR35, #4057, C2581), where this build's home keeps them (contract
-   * epoch 42 on, `HAND_OFFS_EPOCH` in apps/www); absent when there were
+   * epoch 43 on, `HAND_OFFS_EPOCH` in apps/www); absent when there were
    * none. How the owner worked, never part of what they understood.
    */
   readonly handOffs?: ReadonlyArray<WeekHandOff>

@@ -211,14 +211,14 @@ const RECORDS_FRICTION = SNAPSHOT_EPOCH >= FRICTION_EPOCH
 
 /**
  * The contract epoch from which home keeps the hand-offs to a chat with a
- * week sent (RR35, paulgsc/some-ui#4057, C2581): `handOffs`, each a ticket
+ * week sent (RR35, paulgsc/some-ui#4057, C2581; paulgsc/server#1587): `handOffs`, each a ticket
  * copied for a chat and what it came back with. A home before it refuses a
  * send that carries them, so a build offers "Work it through with any
  * model" only once its route snapshot says home serves this epoch, and a
  * send holding them waits on the phone until home says it serves this
  * build (`lib/kept-home`).
  */
-const HAND_OFFS_EPOCH = 42
+const HAND_OFFS_EPOCH = 43
 
 /** Whether this build offers the copy for any chat: its snapshot's epoch is new enough. */
 const HANDS_OFF = SNAPSHOT_EPOCH >= HAND_OFFS_EPOCH
