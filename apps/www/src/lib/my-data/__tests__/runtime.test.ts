@@ -1,5 +1,6 @@
 /** @vitest-environment node */
 import type { Playback, Player } from "@some-ui/voice-capture"
+import { simulatedPage } from "@some-ui/voice-capture/testing"
 import { describe, expect, it } from "vitest"
 
 import type { HomeReading, Of, PhoneRead } from "@/lib/my-data/model"
@@ -236,6 +237,28 @@ describe("My data's runtime", () => {
     data.stop()
     expect(played[0]?.stopped).toBe(true)
     expect(data.getSnapshot().playing).toBeNull()
+  })
+
+  it("plays nothing on return when the page was hidden while a recording's audio was read (VC4, #3283)", async () => {
+    const { ports: p, played } = ports()
+    const audio = deferred<Blob | null>()
+    const shown = simulatedPage()
+    const data = createMyData({
+      ...p,
+      audioOf: () => audio.promise,
+      page: shown.watch,
+    })
+    data.play("a")
+    expect(data.getSnapshot().playing).toBe("a")
+    shown.hide()
+    shown.show()
+    await flush()
+    expect(data.getSnapshot().playing).toBeNull()
+    audio.resolve(new Blob(["a"]))
+    await flush()
+    expect(played).toEqual([])
+    expect(data.getSnapshot()).toMatchObject({ playing: null, missed: null })
+    expect(shown.watchers()).toBe(0)
   })
 
   it("plays nothing for a recording whose audio didn't come, and says a miss until the next Play (MD8, MDL1)", async () => {

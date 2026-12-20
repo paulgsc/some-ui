@@ -166,6 +166,25 @@ describe("Studio's Spoken", () => {
     expect(screen.queryByRole("button", { name: W.useThis })).toBeNull()
   })
 
+  // HA1: a 200 home sent, read or not, means home holds the take, so a take
+  // whose words this phone can't read is said to be on home, with no words.
+  it("says a take whose words this phone can't read is on home", async () => {
+    const { runtime, sim } = spokenPhone({
+      heard: () => Promise.resolve({ kind: "unreadable" }),
+    })
+    const id =
+      runtime.keep(
+        parseCard(PASTED) ?? { title: "", category: "introduction", parts: [] }
+      ) ?? ""
+    render(<SpokenPartPage runtime={runtime} id={id} n={1} />)
+    await say(sim, id, 1)
+    const [row] = document.querySelectorAll("[data-spoken-take]")
+    if (!(row instanceof HTMLElement)) throw new Error("no take")
+    expect(within(row).getByText(/Take 1 · on home/u)).toBeTruthy()
+    expect(screen.queryByText(W.heard.none)).toBeNull()
+    expect(screen.queryByText(W.heard.waiting)).toBeNull()
+  })
+
   it("shows the essay's copy of the card on its page", () => {
     const { runtime } = spokenPhone()
     const id =

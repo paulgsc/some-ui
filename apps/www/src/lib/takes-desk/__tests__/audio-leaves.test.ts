@@ -11,6 +11,7 @@
 import type { BlobShelf } from "@some-ui/voice-capture"
 import { microphoneOwner } from "@some-ui/voice-capture"
 import {
+  memorySaving,
   memoryShelf,
   simulatedMicrophone,
   simulatedPlayer,
@@ -49,11 +50,7 @@ async function deskOf(
     from: "rust-round",
     limits: LIMITS,
     ...(audioLeaves ? { audioLeaves: true as const } : {}),
-    shelf: {
-      shelf: () => shelf,
-      saving: (): void => undefined,
-      isSaving: (): boolean => false,
-    },
+    shelf: memorySaving(shelf),
   })
   const list = deskList(key, LIMITS.max)
   for (const id of ids) {

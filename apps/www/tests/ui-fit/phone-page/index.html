@@ -8,6 +8,39 @@
          layer ahead of the authored package CSS in the cascade. -->
     <link href="/src/index.css" rel="stylesheet" />
     <title>ui-fit phone page</title>
+    <!-- The Android app's HomeCredential plugin, as the APK has it (#3972):
+         the page runs with no native bridge, where the plugin would answer
+         that this build has none and Settings › Home would withdraw Pair.
+         A classic script runs before any module, so Capacitor's core, which
+         keeps a window.Capacitor it finds, sees the plugin's header first and
+         sends its calls here. The record lives in memory for the page's
+         life, as the Keystore keeps it for the app's. -->
+    <script>
+      ;(function () {
+        var record = null
+        var methods = { read: 1, write: 1, clear: 1 }
+        window.Capacitor = {
+          PluginHeaders: [
+            {
+              name: "HomeCredential",
+              methods: Object.keys(methods).map(function (name) {
+                return { name: name, rtype: "promise" }
+              }),
+            },
+          ],
+          nativePromise: function (plugin, method, options) {
+            if (plugin !== "HomeCredential" || !methods[method]) {
+              return Promise.reject(new Error(plugin + "." + method))
+            }
+            if (method === "write") record = options.record
+            if (method === "clear") record = null
+            return Promise.resolve(
+              method === "read" ? { record: record, lost: false } : undefined
+            )
+          },
+        }
+      })()
+    </script>
   </head>
   <body>
     <div id="app"></div>

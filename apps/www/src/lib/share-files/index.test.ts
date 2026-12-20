@@ -2,10 +2,12 @@
  * @vitest-environment jsdom
  */
 
+import type { IntentError } from "@some-ui/intent-kit"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import {
   installShareSidecar,
+  notShared,
   runsNatively,
   shareFiles,
 } from "@/lib/share-files"
@@ -292,6 +294,34 @@ describe("letting a share go (WT1, C2459)", () => {
     expect(writeFile).not.toHaveBeenCalled()
     expect(share).not.toHaveBeenCalled()
     expect(sheets()).toBe(0)
+  })
+})
+
+describe("notShared", () => {
+  it("says a build with no share sheet as unavailable, and any other end as failed (F1, #3972)", () => {
+    const failed = (
+      kind: "unavailable" | "unknown"
+    ): { status: "failed"; error: IntentError } => ({
+      status: "failed",
+      error: {
+        kind,
+        retryable: kind !== "unavailable",
+        summary: "",
+        cause: null,
+      },
+    })
+    expect(notShared(failed("unavailable"))).toBe("unavailable")
+    expect(notShared(failed("unknown"))).toBe("failed")
+    expect(notShared({ status: "abandoned" })).toBe("failed")
+  })
+
+  it("is what a share in a build without the share plugin comes to", async () => {
+    share.mockRejectedValueOnce(
+      Object.assign(new Error("not implemented"), { code: "UNIMPLEMENTED" })
+    )
+    const shared = await shareFiles("none", "t", [])
+    if (shared.status === "succeeded") throw new Error("shared")
+    expect(notShared(shared)).toBe("unavailable")
   })
 })
 

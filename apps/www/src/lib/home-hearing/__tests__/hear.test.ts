@@ -82,4 +82,19 @@ describe("a take heard on home", () => {
       kind: "held",
     })
   })
+  // Until these readers have words for them (#4068), an unpaired phone and
+  // a reading this build can't read are read as home unable to give it.
+  it.each(["unpaired", "unreadable"] as const)(
+    "reads %s as home unable to give the reading",
+    async (kind) => {
+      const before = ports(["notHeld"], [{ kind }])
+      await expect(
+        hearOnHome("n1", before.ports, LIVE, TIMING)
+      ).rejects.toThrow()
+      const held = ports(["asked"], [{ kind }])
+      expect(await hearOnHome("n1", held.ports, LIVE, TIMING)).toEqual({
+        kind: "held",
+      })
+    }
+  )
 })

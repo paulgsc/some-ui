@@ -157,7 +157,9 @@ const Ended = ({
   const { end } = sheet
   const line =
     end.kind === "gone"
-      ? WORDS.gone(itemName(end.receipt.deletedAt))
+      ? sheet.copyStayed
+        ? `${WORDS.gone(itemName(end.receipt.deletedAt))} ${WORDS.copyStayed}`
+        : WORDS.gone(itemName(end.receipt.deletedAt))
       : WORDS[end.kind]
   return (
     <>

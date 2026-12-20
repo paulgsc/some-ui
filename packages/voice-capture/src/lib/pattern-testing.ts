@@ -8,8 +8,8 @@
  * page to hide and show (VC4), and the real pattern over all of them
  * (`simulatedPattern`).
  */
-import type { BlobShelf } from "./blob-shelf"
-import { ShelfFullError } from "./blob-shelf"
+import type { BlobShelf, savingShelf } from "./blob-shelf"
+import { savingOver, ShelfFullError } from "./blob-shelf"
 import { microphoneOwner } from "./owner"
 import type { Playback, Player, WatchPage } from "./player"
 import type { Take } from "./recorder"
@@ -247,6 +247,17 @@ export function memoryShelf({
     },
     ids: () => Promise.resolve([...audio.keys()]),
   }
+}
+
+/**
+ * `savingShelf`'s shape over `shelf` (a `memoryShelf` unless a test gives its
+ * own), for a store that takes its shelf as a seam: what it is told is being
+ * written is tracked by `savingShelf`'s own tracker (MIC7c, #2447).
+ */
+export function memorySaving(
+  shelf: BlobShelf = memoryShelf()
+): ReturnType<typeof savingShelf> {
+  return savingOver(() => shelf)
 }
 
 export type SimulatedPattern = {

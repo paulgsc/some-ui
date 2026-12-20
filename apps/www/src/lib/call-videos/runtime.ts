@@ -22,6 +22,8 @@
 import { youtubeLink } from "@some-ui/core-utils"
 import type { Cut } from "@some-ui/video-render"
 
+import type { ShareWait } from "@/lib/share-files"
+
 import type {
   Episode,
   FetchFailure,
@@ -65,8 +67,9 @@ export type VideosPorts = {
   share: (
     uri: string,
     key: string,
-    cut: Cut | null
-  ) => Promise<"shared" | "cancelled" | "failed">
+    cut: Cut | null,
+    wait: ShareWait
+  ) => Promise<"shared" | "cancelled" | "failed" | "unavailable">
   saveLink: (
     key: string,
     link: string
@@ -82,19 +85,31 @@ export type FeedVideos = {
   open: () => Promise<void>
   /** Brings the phone `key`'s video, of `cut` where home keeps it in cuts. */
   watch: (key: string, cut?: Cut | null) => Promise<void>
+  /**
+   * Hands `key`'s video to the share sheet, one share at a time; its wait
+   * has a way out (`letGoShare`, WT1, C2459).
+   */
   share: (key: string, cut?: Cut | null) => Promise<void>
+  /**
+   * Stops waiting on `key`'s share: its late answer is dropped, and once
+   * its sheet had opened, the screen says the video may have gone.
+   */
+  letGoShare: (key: string) => void
   saveLink: (key: string, pasted: string) => Promise<void>
   /**
    * Lets go of the phone's copy of an episode's video, once My data let home's
-   * go (`lib/my-data`), and forgets it was ready.
+   * go (`lib/my-data`), and forgets it was ready. Whether every cut's copy
+   * went: false when one wouldn't, so the screen can say it stayed (#3972).
    */
-  forget: (key: string) => Promise<void>
+  forget: (key: string) => Promise<boolean>
   /** The screen said what it had to say. */
   seen: () => void
 }
 
 export function createFeedVideos(ports: VideosPorts): FeedVideos {
   let state = INITIAL
+  // The share under way's abort, until it ends or is let go.
+  let sharingStop: AbortController | null = null
   const listeners = new Set<() => void>()
   const dispatch = (event: VideosEvent): void => {
     state = step(state, event)
@@ -234,8 +249,41 @@ export function createFeedVideos(ports: VideosPorts): FeedVideos {
       // A cut is named only where the episode has two.
       const named =
         episode !== undefined && cutsOf(episode).length > 1 ? cut : null
-      const shared = await ports.share(now.uri, key, named)
-      if (shared === "failed") dispatch({ type: "shareFailed", key })
+      if (state.sharing !== null) return
+      const controller = new AbortController()
+      sharingStop = controller
+      dispatch({ type: "shareStarted", key })
+      let shared: Awaited<ReturnType<VideosPorts["share"]>>
+      try {
+        shared = await ports.share(now.uri, key, named, {
+          signal: controller.signal,
+          onSheet: () => {
+            // A let-go share's sheet never speaks for a later one.
+            if (!controller.signal.aborted)
+              dispatch({ type: "sheetOpened", key })
+          },
+        })
+      } catch {
+        shared = "failed"
+      }
+      // Let go: what it came to is not said.
+      if (controller.signal.aborted) return
+      sharingStop = null
+      dispatch(
+        shared === "failed"
+          ? { type: "shareFailed", key }
+          : shared === "unavailable"
+            ? { type: "shareUnavailable", key }
+            : { type: "shareEnded", key }
+      )
+    },
+
+    letGoShare(key): void {
+      if (state.sharing?.key !== key || sharingStop === null) return
+      const controller = sharingStop
+      sharingStop = null
+      dispatch({ type: "shareLetGo", key })
+      controller.abort()
     },
 
     async saveLink(key, pasted): Promise<void> {
@@ -253,24 +301,27 @@ export function createFeedVideos(ports: VideosPorts): FeedVideos {
       if (saved.kind === "saved") await open()
     },
 
-    async forget(key): Promise<void> {
+    async forget(key): Promise<boolean> {
       // A fetch still running would write its part after the file went:
       // stop it, and wait for the write it is in. Every cut's file goes.
       const files = fileKeysOf(key)
       stopping.add(key)
+      let went = true
       try {
         for (const file of files) {
           await fetching.get(file)
           if (await ports.files.remove(file)) {
             dispatch({ type: "fetchForgotten", key: file })
-          } else if (state.fetches[file]?.kind === "fetching") {
+          } else {
+            went = false
             // The fetch it stopped left a part that wouldn't go.
-            failed(file, "phone")
+            if (state.fetches[file]?.kind === "fetching") failed(file, "phone")
           }
         }
       } finally {
         stopping.delete(key)
       }
+      return went
     },
 
     seen(): void {
