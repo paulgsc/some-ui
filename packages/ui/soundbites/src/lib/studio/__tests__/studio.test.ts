@@ -2263,47 +2263,56 @@ describe("Watch", () => {
     expect(projectIn(runtime).notes).toEqual([])
   })
 
-  it("says a note again straight after Not now, and the let-go listening's late answer changes nothing", async () => {
-    const voice = fakeListener()
-    const runtime = await opened(
-      undefined,
-      undefined,
-      undefined,
-      voice.listener
-    )
-    await watching(runtime)
-    await until(
-      runtime,
-      (state) =>
-        state.screen.kind === "watch" && state.screen.listen === "available"
-    )
-    runtime.dispatch({ type: "speakPressed" })
-    voice.say("Too fast")
-    runtime.dispatch({ type: "speakStopped" })
-    runtime.dispatch({ type: "finishLetGo" })
-    runtime.dispatch({ type: "spokenAgain" })
-    expect(voice.listens()).toBe(2)
-    expect(speakingIn(runtime.getSnapshot())).toMatchObject({
-      phase: "listening",
-      words: "",
-    })
-    // The first listening answers late, as a recognizer let go of may.
-    voice.endOf(1, { kind: "heard", words: "Too fast here" })
-    voice.endOf(1, { kind: "notStarted" })
-    await new Promise((resolve) => setTimeout(resolve, 0))
-    expect(speakingIn(runtime.getSnapshot())).toMatchObject({
-      phase: "listening",
-      words: "",
-    })
-    // Cleared when the new listening began, and not said over it.
-    expect(runtime.getSnapshot().notice).toBe("")
-    voice.say("Slower")
-    runtime.dispatch({ type: "speakStopped" })
-    voice.endOf(2, { kind: "heard", words: "Slower here" })
-    await until(runtime, (state) => speakingIn(state)?.phase === "heard")
-    expect(speakingIn(runtime.getSnapshot())?.words).toBe("Slower here")
-    expect(projectIn(runtime).notes).toEqual([])
-  })
+  it.each<Listened>([
+    { kind: "heard", words: "Too fast here" },
+    { kind: "notStarted" },
+    { kind: "unavailable" },
+  ])(
+    "says a note again straight after Not now, and the let-go listening's late $kind changes nothing",
+    async (late) => {
+      const voice = fakeListener()
+      const runtime = await opened(
+        undefined,
+        undefined,
+        undefined,
+        voice.listener
+      )
+      await watching(runtime)
+      await until(
+        runtime,
+        (state) =>
+          state.screen.kind === "watch" && state.screen.listen === "available"
+      )
+      runtime.dispatch({ type: "speakPressed" })
+      voice.say("Too fast")
+      runtime.dispatch({ type: "speakStopped" })
+      runtime.dispatch({ type: "finishLetGo" })
+      runtime.dispatch({ type: "spokenAgain" })
+      expect(voice.listens()).toBe(2)
+      expect(speakingIn(runtime.getSnapshot())).toMatchObject({
+        phase: "listening",
+        words: "",
+      })
+      // The first listening answers late, as a recognizer let go of may.
+      voice.endOf(1, late)
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      expect(speakingIn(runtime.getSnapshot())).toMatchObject({
+        phase: "listening",
+        words: "",
+      })
+      // No words of its own are said over the new listening, and the phone
+      // still listens.
+      expect(runtime.getSnapshot().notice).toBe("")
+      const { screen } = runtime.getSnapshot()
+      expect(screen.kind === "watch" && screen.listen).toBe("available")
+      voice.say("Slower")
+      runtime.dispatch({ type: "speakStopped" })
+      voice.endOf(2, { kind: "heard", words: "Slower here" })
+      await until(runtime, (state) => speakingIn(state)?.phase === "heard")
+      expect(speakingIn(runtime.getSnapshot())?.words).toBe("Slower here")
+      expect(projectIn(runtime).notes).toEqual([])
+    }
+  )
 
   it("takes typed notes only, on a phone that can't listen", async () => {
     const voice = fakeListener(false)
