@@ -495,8 +495,10 @@ also has a way out.
 >   (`packages/ui/topik/src/components/topik/handheld/material-list/index.tsx`)
 >   and LeetType's "Add a session from storage"
 >   (`packages/ui/leetype/src/components/session-file-picker/index.tsx`),
->   over `letGo` in `packages/intent-kit/src/picked-file.ts`, whose "Not
->   now" lets the read go and keeps nothing.
+>   over `letGo` in `packages/intent-kit/src/picked-file.ts` and
+>   `letGoPick` in
+>   `packages/ui/leetype/src/lib/leetype/session-file-pick/index.ts`, whose
+>   "Not now" lets the read go and keeps nothing.
 > - _Falsified by_ a hunk to a named surface that disables a control on a
 >   wait whose state no longer reaches its `<WaitingNotice>` (said in a plain
 >   `Notice`, or not at all), that passes a `briefWait` for a wait that can

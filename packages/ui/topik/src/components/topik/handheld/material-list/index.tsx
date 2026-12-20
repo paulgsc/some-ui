@@ -250,7 +250,7 @@ const Card = ({
  * "Open … from storage": the system picker, then the file's text. Its read
  * is this card's, so leaving the list lets it go. What the text holds is the
  * caller's to judge, and `note` says what came of it. The card says what it
- * offers; the notices say what came of a pick ("Opening...", a refusal,
+ * offers; the notices say what came of a pick ("Opening…" with Not now, a refusal,
  * what was added).
  */
 const OpenFromStorage = ({
