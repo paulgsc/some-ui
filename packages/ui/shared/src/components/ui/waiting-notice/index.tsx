@@ -6,7 +6,7 @@
  * one; only `briefWait` makes one without. `pnpm check:waits` counts a phone
  * file that disables a control without rendering this.
  */
-import type { JSX } from "react"
+import type { JSX, ReactNode } from "react"
 import type { Waiting } from "@some-ui/intent-kit"
 
 import { Notice } from "../notice"
@@ -20,11 +20,17 @@ export type WaitingNoticeProps = {
   waiting: Waiting | null
   /** The way out's label, when the surface has its own words for it. */
   letGoLabel?: string
+  /**
+   * How `said` is drawn, when the surface draws its words its own way (an
+   * icon beside them, say); `said` itself otherwise.
+   */
+  children?: ReactNode
 }
 
 export const WaitingNotice = ({
   waiting,
   letGoLabel = WAITING_WORDS.letGo,
+  children,
 }: WaitingNoticeProps): JSX.Element | null => {
   if (waiting === null) return null
   const { said, letGo } = waiting
@@ -35,7 +41,7 @@ export const WaitingNotice = ({
         letGo === null ? undefined : { label: letGoLabel, onClick: letGo }
       }
     >
-      {said}
+      {children ?? said}
     </Notice>
   )
 }

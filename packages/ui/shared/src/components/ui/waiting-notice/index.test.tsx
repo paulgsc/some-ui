@@ -28,6 +28,18 @@ describe("WaitingNotice", () => {
     expect(screen.getByRole("button", { name: "Stop waiting" })).not.toBeNull()
   })
 
+  it("draws the wait the surface's own way, keeping its way out", () => {
+    const letGo = vi.fn()
+    render(
+      <WaitingNotice waiting={waiting("Checking again…", letGo)}>
+        <span data-drawn="">Checking again…</span>
+      </WaitingNotice>
+    )
+    expect(document.querySelector("[data-drawn]")).not.toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }))
+    expect(letGo).toHaveBeenCalledOnce()
+  })
+
   it("offers no button for a brief wait", () => {
     render(
       <WaitingNotice waiting={briefWait("Keeping your choice…", 10_000)} />

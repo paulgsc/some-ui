@@ -28,11 +28,13 @@
 # for each check that ends on the page that asked (lib/pull-refresh's `note`
 # port), so a gesture the WebView or a scroller ate fails here, since no test
 # elsewhere drags a real WebView. A drag the wing's own navigation interrupted
-# is tried once more. How the check ended (read, offline, unread) is listed,
-# not failed: the emulator has no home to read. Back pressed at a wing's root,
-# entered by its icon, must leave the app: MainActivity's back handling is
-# reached by nothing else, since the monkey run below never presses back. The
-# launcher shortcut, on the running app, must log its entry too.
+# is tried once more. How the check ended (read, offline, unread, stopped) is
+# listed, not failed: the emulator has no home to read. `pull_at` counts a
+# stopped pull as checked too, though nothing here taps Not now. Back pressed
+# at a wing's root, entered by its icon, must leave the app: MainActivity's
+# back handling is reached by nothing else, since the monkey run below never
+# presses back. The launcher shortcut, on the running app, must log its entry
+# too.
 #
 # LT1 (promise, #3613): under `-gpu swangle_indirect`, the emulator survives
 # drawing every page this test opens. Family: those pages (the foyer, each

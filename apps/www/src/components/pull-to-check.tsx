@@ -8,7 +8,8 @@
 import type { JSX } from "react"
 import { useCallback, useState, useSyncExternalStore } from "react"
 import { assertNever, cn } from "@some-ui/core-utils"
-import { Notice } from "@some-ui/shared"
+import { waiting } from "@some-ui/intent-kit"
+import { Notice, WaitingNotice } from "@some-ui/shared"
 import { onlineManager, useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "@tanstack/react-router"
 import { ArrowDown, Check, CircleAlert, RefreshCw } from "lucide-react"
@@ -82,15 +83,19 @@ const Said = ({
  * The indicator for `phase`. While the finger pulls, a pill comes down from
  * under the header with it: a zero-height box, so the page below never
  * moves, and the scroller clips the pill until it has come down. Once let
- * go, how the check goes (checking, done, failed) is a `Notice`.
+ * go, how the check goes (checking, done, failed) is a `Notice`; while it
+ * checks, a `WaitingNotice` with "Not now" that stops waiting (WT1).
  */
 export const PullIndicator = ({
   phase,
   when,
+  letGo,
 }: {
   phase: Phase
   /** A moment as the time of day; the phone's own clock format by default. */
   when?: (at: number) => string
+  /** Stops waiting on the check shown. */
+  letGo: () => void
 }): JSX.Element => {
   const words = pullWords(phase, when)
   const pulling = phase.kind === "pulling" || phase.kind === "armed"
@@ -112,7 +117,12 @@ export const PullIndicator = ({
           )}
         </div>
       </div>
-      {!pulling && words !== null && (
+      {!pulling && words !== null && phase.kind === "checking" && (
+        <WaitingNotice waiting={waiting(words, letGo)}>
+          <Said phase={phase} words={words} />
+        </WaitingNotice>
+      )}
+      {!pulling && words !== null && phase.kind !== "checking" && (
         <Notice>
           <Said phase={phase} words={words} />
         </Notice>
@@ -150,7 +160,7 @@ export const PullToCheck = (): JSX.Element => {
   )
   return (
     <div ref={anchor} className="contents">
-      <PullIndicator phase={phase} />
+      <PullIndicator phase={phase} letGo={runtime.letGo} />
     </div>
   )
 }

@@ -87,6 +87,7 @@ const EVENTS = {
   fadedMine: { type: "faded", pull: 1 },
   fadedStale: { type: "faded", pull: 0 },
   left: { type: "left" },
+  letGo: { type: "letGo" },
 } as const satisfies Record<string, PullEvent>
 
 type EventName = keyof typeof EVENTS
@@ -110,6 +111,7 @@ const still = (name: PhaseName): Record<EventName, PhaseName> => ({
   fadedMine: name,
   fadedStale: name,
   left: name,
+  letGo: name,
 })
 
 /** Every event in every state: the phase it leads to. */
@@ -160,6 +162,8 @@ const TABLE: Record<PhaseName, Record<EventName, PhaseName>> = {
     unread: "failed",
     offline: "failed",
     left: "unseen",
+    // "Not now" (WT1): back to nothing, the late answer dropped.
+    letGo: "idle",
   },
   // Still out after its page moved on: still one at a time, and its answer
   // paints nothing.
@@ -239,6 +243,18 @@ describe("step: what each arm carries", () => {
     expect(done.phase).toEqual({ kind: "done", pull: 2, at: AT })
     // The deadline, after the reads answered, finds nothing out.
     expect(step(done, settled(2, "unread"))[0]).toBe(done)
+  })
+
+  it("a check let go of drops its late answer, and a new pull may start (WT1)", () => {
+    const [checking] = step(stateOf("armed"), EVENTS.end)
+    const [idle, effects] = step(checking, EVENTS.letGo)
+    expect(idle.phase).toEqual({ kind: "idle" })
+    expect(effects).toEqual([])
+    expect(step(idle, EVENTS.startTop)[0].phase.kind).toBe("tracking")
+    // Pull 3 goes out; pull 2's late answer lands during its check.
+    const [three] = step({ ...idle, phase: stateOf("armed").phase }, EVENTS.end)
+    expect(three.phase).toEqual({ kind: "checking", pull: 3, shown: true })
+    expect(step(three, settled(2, "read"))[0]).toBe(three)
   })
 
   it("says when there was no connection to read with, or names what it could not read", () => {

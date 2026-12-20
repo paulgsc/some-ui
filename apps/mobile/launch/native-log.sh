@@ -26,7 +26,7 @@ native_count() {
   grep -cE "\bSomeUI\b.*$1" "$out/logcat.txt" || true
 }
 
-# How the newest pull ended (read, offline, unread), from its last line.
+# How the newest pull ended (read, offline, unread, stopped), from its last line.
 last_pull_end() {
   grep -oE "\bSomeUI\b.*$PULL_CHECKED" "$out/logcat.txt" | tail -1 | grep -oE "[a-z]+$" || true
 }
