@@ -347,7 +347,8 @@ there:
    Skip every other name: a `drama-` prompt is the reflections routine's.
    Fetch each ask with `GET "$JOBS_MAILBOX_URL/v1/prompt/items/<name>"`,
    then check its bytes' SHA-256 against the listing's `sha256`, its
-   `schema`, its `prompt`, and that `ask` is `try` or `focus`. An ask that
+   `schema`, that its `prompt` is the stamp its name carries, and that
+   `ask` is `try` or `focus`. An ask that
    fails a check is **refused**: take it no further.
 
 3. Of the rest, an ask is **due** once its `due` has passed, and
