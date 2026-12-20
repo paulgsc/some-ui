@@ -419,10 +419,11 @@ there:
    fails a check is **refused**: take it no further than its answer
    (step 4), which it gets only when its name carries a stamp.
 
-3. Of the rest, an ask is **due** once its `due` has passed, and
-   **answered** once `brief` holds `rust-answer-<the stamp without rust->.json`
-   (list `brief`, as for the ask). An ask not yet due waits: home starts you
-   again at its time.
+3. An ask, refused or not, is **answered** once `brief` holds
+   `rust-answer-<the stamp without rust->.json` (list `brief`, as for the
+   ask), and you take it no further. Of the rest, an ask is **due** once its
+   `due` has passed; one not yet due waits: home starts you again at its
+   time. A refused ask with no answer yet gets one in step 4, due or not.
 4. Answer each due, unanswered ask by its `ask`, oldest `due` first. The
    steps for `try` and for `focus` are written by their stories (RR36 and
    RR34), as are the files they put. When an ask's steps have put what they

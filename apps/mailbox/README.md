@@ -508,15 +508,15 @@ role, and it is the owner's call, so it is not built.
   its text as the phone kept it, 1 to 20 000 characters. Home puts it with the ask, so the
   routine reads a paste of a week still open, whose record `pnpm monday pull` doesn't have yet.
   Every key is required, and any other key is `422`, as is a name that does not carry
-  `prompt`.
+  `prompt` and a `prompt` that is no moment on the calendar.
 - **The routine's answer to a Rust Rounds ask** is
   `{"schema":"some-ui.rust-answer/1","prompt","at","outcome","note"?}` (C2564): the ask's stamp,
   whose digits the name carries; when the routine answered; and what came of it, `folded` (a
-  week revised, for `focus`), `listed` (commands to try, for `try`) or `refused` (no answer it
-  can give, such as a take that was deleted), with an optional `note` of one line, at most 200
+  week revised, for `focus`), `listed` (commands to try, for `try`) or `refused` (an ask it
+  refused as malformed, so home stops starting it for one), with an optional `note` of one line, at most 200
   characters. The routine puts it last, once the ask is answered; home's pass lists `brief`
   every time, so it stops starting the routine for that ask (paulgsc/server#1584). Any other
-  key is `422`.
+  key is `422`, as is a `prompt` that is no moment on the calendar.
 - **A Rust Rounds ask** is `{"schema":"some-ui.rust-ask/1","prompt","ask","due","ref"}`
   (C2561): its stamp (`rust-YYYYMMDDTHHMMSSmmmZ`, which the name carries), what it asks of the
   routine (`try`: commands to test each guess a chat brought back, RR36; `focus`: a focus to
@@ -967,10 +967,11 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   `focus`, a `due` before the stamp's moment, more than 28 days after it or on a day the
   calendar lacks, or a `ref` looser than
   `NOTE_REF`), loosens the `rust-…paste.json` name or `rustPasteRefusal` (a key beyond
-  `schema`, `prompt`, `ref` and `text`, a name that does not carry `prompt`, a `ref` that is not a
+  `schema`, `prompt`, `ref` and `text`, a name that does not carry `prompt`, a `prompt` that is no
+  moment on the calendar, a `ref` that is not a
   paste's line, or a `text` empty or past 20 000 characters), loosens the `rust-answer-…` name or
   `rustAnswerRefusal` (a key beyond `schema`, `prompt`, `at`, `outcome` and `note`, a `prompt`
-  the name does not carry, an `at` that is not an instant, an `outcome` beyond `folded`, `listed` and `refused`, or a `note`
+  the name does not carry or that is no moment on the calendar, an `at` that is not an instant, an `outcome` beyond `folded`, `listed` and `refused`, or a `note`
   looser than `isLine` or past 200 characters), loosens the `rust-week` name's `-rN` (an `N`
   below 2 or with a leading zero) or lets a revision carry another week's `id`,
   loosens the `job-brief` name or `jobBriefRefusal` (`brief-shapes.ts`: a key beyond

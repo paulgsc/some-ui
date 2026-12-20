@@ -2317,6 +2317,18 @@ describe("what goes with a Rust Rounds ask: its paste and the routine's answer (
         "text must be the paste",
       ],
     ]
+    const unreal = await put(
+      d,
+      "prompt",
+      "rust-20261399T180501234Z.paste.json",
+      {
+        token: HOME,
+        body: JSON.stringify({ ...PASTE, prompt: "rust-20261399T180501234Z" }),
+      }
+    )
+    expect(await json(unreal)).toEqual({
+      error: "prompt must be a moment on the calendar",
+    })
     for (const [body, why] of shapes) {
       const answer = await put(d, "prompt", PASTE_NAME, {
         token: HOME,
@@ -2343,7 +2355,7 @@ describe("what goes with a Rust Rounds ask: its paste and the routine's answer (
       ...ANSWER,
       prompt: "rust-20261220T190000000Z",
       outcome: "refused",
-      note: "Its focus take was deleted.",
+      note: "Its ask's schema is not some-ui.rust-ask/1.",
     }
     expect(
       (
