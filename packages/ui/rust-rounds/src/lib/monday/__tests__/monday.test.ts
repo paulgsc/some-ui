@@ -21,6 +21,7 @@ import {
 import { notesNamed } from "@rust-rounds/lib/monday/mailbox"
 import {
   heardByNote,
+  readFinalRecord,
   TranscriptSchema,
   WeekRecordSchema,
 } from "@rust-rounds/lib/monday/record"
@@ -1283,10 +1284,45 @@ describe("how a ticket was worked (RR35)", () => {
       kind: "with",
       models: ["other"],
     })
-    // A word a newer phone adds reads as another model, never a refusal.
+    // A word a newer phone adds reads as another model, and home's record
+    // holding it is read, never refused.
     expect(
       workedOf([{ at: AT, cameBack: { with: "copilot", at: AT } }])
     ).toEqual({ kind: "with", models: ["other"] })
+    const held = record()
+    const read = readFinalRecord({
+      ...held,
+      tickets: held.tickets.map((t) => ({
+        ...t,
+        handOffs: [{ at: AT, cameBack: { with: "copilot", at: AT } }],
+      })),
+    })
+    expect(read.ok).toBe(true)
+  })
+
+  it("shows it only on a comparison: a ticket left unanswered carries none", () => {
+    const held = record()
+    const silent = held.tickets.findIndex((t) => t.take === null)
+    if (silent === -1) throw new Error("the sample has a silence")
+    const { bundle, history } = samplePrepared({
+      records: [
+        {
+          ...held,
+          tickets: held.tickets.map((t, i) =>
+            i === silent ? { ...t, handOffs: [back("gemini")] } : t
+          ),
+        },
+      ],
+    })
+    expect(bundle.essays[0]?.tickets[silent]?.worked).toEqual({
+      kind: "with",
+      models: ["gemini"],
+    })
+    const done = finish({ bundle, history, values: values(), runs: RUNS })
+    if (!done.ok) throw new Error(done.problems.join("\n"))
+    const essay = parseEssay(done.files[0]?.body)
+    if (!essay.ok) throw new Error(essay.problems.join("\n"))
+    expect(essay.value.tickets[silent]?.worked).toBeUndefined()
   })
 
   it("carries it from home's record into the essay, and leaves the reading as it was", () => {
