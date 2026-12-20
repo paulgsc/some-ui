@@ -885,7 +885,11 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   also takes a Rust Rounds ask (`rust-…prompt.json`, `rustAskRefusal` in `ask-shapes.ts`; the
   owner's words on [paulgsc/some-ui#4058](https://github.com/paulgsc/some-ui/issues/4058): "I
   need to be able to immediately trigger that routine from Rust Rounds so there isn't much
-  latency", and `C2561`), which only home puts and the routine reads, as a drama prompt. Every request passes `authenticate` and then one of `serve`'s
+  latency", and `C2561`, which the owner agreed to on 2026-12-20, answering ask
+  [paulgsc/some-ui#4093](https://github.com/paulgsc/some-ui/issues/4093): "Yeah, for all the
+  decisions, go with the natural recommendation"; recorded on
+  [paulgsc/some-ui#2231](https://github.com/paulgsc/some-ui/issues/2231#issuecomment-7893158408)),
+  which only home puts and the routine reads, as a drama prompt. Every request passes `authenticate` and then one of `serve`'s
   `may(grant.get | put | ask | move)` checks before anything reaches the store, and
   `GET /v1/bell` passes `authenticate` and `listen`'s `grant.listen` check before anything
   reaches the bell.
