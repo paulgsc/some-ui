@@ -44,7 +44,7 @@ import { openingOf, pointItem } from "@rust-rounds/lib/week-play/points"
 import type { OpeningRuntime } from "@rust-rounds/lib/week-play/runtime"
 import type { WeekKind, WeekState } from "@rust-rounds/lib/week-play/spec"
 import type { FrictionStep } from "@rust-rounds/lib/week-play/take-of"
-import { takeOf } from "@rust-rounds/lib/week-play/take-of"
+import { isFrictionLine } from "@rust-rounds/lib/week-play/take-of"
 import { WEEK_WORDS } from "@rust-rounds/lib/week-play/words"
 import type { HeldWeek } from "@rust-rounds/lib/weeks"
 import { cn } from "@some-ui/core-utils"
@@ -467,7 +467,7 @@ const VoicePage = (
 ): JSX.Element => {
   const { machine, state, ticket, flow, view } = props
   const forks = ticket.forks.some((fork) => fork.options.length > 0)
-  const recording = pointRecording(state, props.snapshot)
+  const recording = pointRecording(state)
   const said = (n: number): boolean =>
     machine.answered(state, pointItem(ticket.id, n)) === "said"
   const summary = (n: number): string | null => {
@@ -668,10 +668,7 @@ export const FlowPages = (props: FlowPagesProps): JSX.Element | null => {
   // A take of what's in the way under way: the step's own content and its
   // ways onward recede too, so nothing moves the line from under its Stop,
   // which stays in the step's foot.
-  const inTheWay =
-    recording &&
-    props.snapshot.answers !== null &&
-    takeOf(props.snapshot.answers)?.kind === "friction"
+  const inTheWay = recording && isFrictionLine(props.snapshot.answers)
   const go = (index: number): void => flow.dispatch({ type: "go", index })
   const { attach } = usePager({
     canPrev: at > 0,
@@ -765,7 +762,7 @@ export const FlowPages = (props: FlowPagesProps): JSX.Element | null => {
         data-flow-step={step.step}
         aria-label={`${ticket.id} · ${FLOW.steps[step.step]}`}
         hidden={inTheWay}
-        className={cn(inTheWay ? "hidden" : "flex", "min-w-0 flex-col gap-3")}
+        className="flex min-w-0 flex-col gap-3"
       >
         {step.step === "read" && (
           <ReadPage held={held} ticket={ticket} flow={flow} />

@@ -2,13 +2,14 @@
  * What a week's take is for (C2551): every purpose reads back from the line
  * it writes, and a line no week names reads as none.
  */
-import type { TakeOf } from "@rust-rounds/lib/week-play/take-of"
 import {
   lineOf,
   takeOf,
   waitsOnServed,
 } from "@rust-rounds/lib/week-play/take-of"
 import { describe, expect, it } from "vitest"
+
+type TakeOf = NonNullable<ReturnType<typeof takeOf>>
 
 const WEEK = "2026-w46"
 
@@ -46,6 +47,8 @@ describe("what a week's take is for", () => {
     `${WEEK}:QM-311:desk:friction`,
     `${WEEK}:QM-311:read:friction:1`,
     `${WEEK}:opening:x`,
+    `${WEEK}:opening:10`,
+    `${WEEK}:QM-311:x:2`,
     `${WEEK}:PASTE`,
   ])("reads %j as no week's take", (line) => {
     expect(takeOf(line)).toBeNull()

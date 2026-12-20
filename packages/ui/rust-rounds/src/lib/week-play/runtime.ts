@@ -74,7 +74,7 @@ import type {
   WeekKind,
   WeekSent,
 } from "./spec"
-import { isClosed, ticketLine, weekAtHome, weekMachine } from "./spec"
+import { isClosed, weekAtHome, weekMachine } from "./spec"
 import {
   heardWords,
   ofWeek,
@@ -83,7 +83,7 @@ import {
   weekPicks,
   weeksSent,
 } from "./store"
-import { takeOf } from "./take-of"
+import { isFrictionLine, ticketLine } from "./take-of"
 
 export type RustWeekPorts = {
   /** The week to play: the one this phone holds that is open now. */
@@ -497,8 +497,9 @@ export function createRustWeek(ports: RustWeekPorts): RustWeek {
         const ticket = itemOf(machine.spec.items[state.index] ?? "").ticket
         // A take under way is on screen at its voice, wherever it was asked,
         // save one of what's in the way, which is said at its own step.
-        const saying = ports.takes.pattern.getSnapshot().answers
-        const inTheWay = saying !== null && takeOf(saying)?.kind === "friction"
+        const inTheWay = isFrictionLine(
+          ports.takes.pattern.getSnapshot().answers
+        )
         const asked =
           (state.busy && !inTheWay) ||
           (was.screen === "review" && was.index !== state.index)

@@ -49,7 +49,8 @@ import type {
   WeekSent,
   WeekState,
 } from "@rust-rounds/lib/week-play/spec"
-import { isClosed, ticketLine } from "@rust-rounds/lib/week-play/spec"
+import { isClosed } from "@rust-rounds/lib/week-play/spec"
+import { ticketLine } from "@rust-rounds/lib/week-play/take-of"
 import type { TicketStanding } from "@rust-rounds/lib/week-play/words"
 import { WEEK_WORDS } from "@rust-rounds/lib/week-play/words"
 import type { HeldWeek } from "@rust-rounds/lib/weeks"
@@ -932,9 +933,9 @@ const WeekScreens = ({ ports, back, onRounds }: RustWeekProps): JSX.Element => {
           {WORDS.flow.notKept}
         </Notice>
       )}
-      {flowNotice === "keptHere" && state.screen === "sent" && (
-        // "Stop here, keep it" (RR33), once the send it made is kept; a
-        // send the phone couldn't keep is said by the look over it stops on.
+      {flowNotice === "keptHere" && (
+        // "Stop here, keep it" (RR33): the runtime says it only of a send it
+        // kept, and lets it go once the owner moves on from what was sent.
         <Notice
           onDismiss={() => week.flow?.dispatch({ type: "noticeDismissed" })}
         >

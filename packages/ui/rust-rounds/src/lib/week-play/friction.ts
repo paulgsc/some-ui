@@ -23,7 +23,7 @@ import { assertNever, createListeners } from "@some-ui/core-utils"
 import type { BundleTakes, PatternTake } from "@some-ui/voice-capture"
 
 import type { FrictionStep } from "./take-of"
-import { lineOf, takeOf } from "./take-of"
+import { isFrictionLine, lineOf, takeOf } from "./take-of"
 
 /** The line a friction take of `week`'s `ticket` at `step` is said on. */
 export const frictionLine = (
@@ -162,10 +162,8 @@ export function frictionRuntime(
   }
 
   /** A friction take is under way or being kept on the desk. */
-  const saying = (): boolean => {
-    const answers = takes.pattern.getSnapshot().answers
-    return answers !== null && takeOf(answers)?.kind === "friction"
-  }
+  const saying = (): boolean =>
+    isFrictionLine(takes.pattern.getSnapshot().answers)
 
   seen(true)
 
