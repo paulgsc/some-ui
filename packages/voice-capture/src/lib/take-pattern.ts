@@ -64,7 +64,10 @@
  *   `one-owner/no-local-audio`.
  * - _Tolerance:_ a screen that stays mounted on a visible page keeps
  *   playing: moving between the pages of one layout (Interview week's) is
- *   not leaving it.
+ *   not leaving it. On the screens that read a take's audio themselves
+ *   and don't watch the page yet (Studio's spoken takes, the takes desk's
+ *   Play last, the week's opening in Rust Rounds), a read that answers after
+ *   the page was hidden and shown again plays (#4073).
  */
 import { assertNever } from "@some-ui/core-utils"
 

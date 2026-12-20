@@ -78,6 +78,19 @@ describe("readWhileShown (VC4)", () => {
     expect(left).toHaveBeenCalledTimes(1)
   })
 
+  it("leaves nothing when the read answers and the page hides in the same tick", async () => {
+    const page = simulatedPage()
+    const left = vi.fn()
+    const { read, answer } = pending()
+    void readWhileShown(read, left, page.watch)
+    answer("audio")
+    page.hide()
+    await read
+    await Promise.resolve()
+    expect(left).not.toHaveBeenCalled()
+    expect(page.watchers()).toBe(0)
+  })
+
   it("hands back the read itself", async () => {
     const read = Promise.resolve("audio")
     expect(readWhileShown(read, () => undefined, simulatedPage().watch)).toBe(
