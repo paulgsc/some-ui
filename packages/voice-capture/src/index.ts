@@ -194,4 +194,4 @@ export {
   sendsAtHomeSaid,
   weekSendKey,
 } from "./lib/bundle-store"
-export type { HeardAnswer } from "./lib/heard"
+export type { HeardAnswer, NotHeard } from "./lib/heard"

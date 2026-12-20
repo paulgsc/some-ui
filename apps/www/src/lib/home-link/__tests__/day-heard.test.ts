@@ -103,11 +103,11 @@ describe("CLK9: the read of a day said", () => {
     expect(readDay({ status: 404, body: "" })).toEqual({ kind: "notHeld" })
   })
 
-  it("reads busy as busy, and anything else as unreachable", () => {
+  it("reads busy as busy, another status as unreachable, and a body it can't read as unreadable (HA1)", () => {
     expect(readDay({ status: 503, body: "" })).toEqual({ kind: "busy" })
     expect(readDay({ status: 500, body: "" })).toEqual({ kind: "unreachable" })
     expect(readDay({ status: 200, body: "not json" })).toEqual({
-      kind: "unreachable",
+      kind: "unreadable",
     })
   })
 
@@ -120,10 +120,10 @@ describe("CLK9: the read of a day said", () => {
     expect(
       readDay(ok(row({ row: "span", kind: "appointment", until: 600 })))
     ).toEqual({
-      kind: "unreachable",
+      kind: "unreadable",
     })
     expect(readDay(ok(row({ row: "nap", from: 600 })))).toEqual({
-      kind: "unreachable",
+      kind: "unreadable",
     })
   })
 
@@ -133,11 +133,11 @@ describe("CLK9: the read of a day said", () => {
     expect(asked).toEqual([["GET", "/voice-notes/d%201/day?now=1290"]])
   })
 
-  it("is busy, asking nothing, when the link is busy; unreachable when unpaired or unanswered", async () => {
+  it("is busy, asking nothing, when the link is busy; unpaired when unpaired (HA1); unreachable when unanswered", async () => {
     answer = null
     expect(await askDay("d1", null)).toEqual({ kind: "busy" })
     pairedNow = false
-    expect(await askDay("d1", null)).toEqual({ kind: "unreachable" })
+    expect(await askDay("d1", null)).toEqual({ kind: "unpaired" })
     expect(asked).toEqual([])
     pairedNow = true
     answer = new Error("no answer")

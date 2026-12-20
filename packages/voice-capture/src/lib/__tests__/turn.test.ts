@@ -161,6 +161,24 @@ describe("a turn", () => {
     expect(effects.at(-1)).toEqual({ type: "checkVoice" })
   })
 
+  // HA1: an unpaired phone and an answer this phone can't read each say
+  // themselves, never "home can't be reached".
+  it.each([
+    [{ on: "phone", why: "unpaired" }, "unpairedOnPhone", true],
+    [{ on: "home", why: "unpaired" }, "unpairedOnHome", true],
+    [{ on: "home", why: "unreadable" }, "homeUnreadable", false],
+  ] as const)("says a take kept %o as %s", (kept, notice, checks) => {
+    const { state, effects } = run([
+      ...READY,
+      tap({ type: "talk" }),
+      { type: "hearing", seq: 1 },
+      { type: "listened", seq: 1, result: { kind: "kept", ...kept } },
+    ])
+    expect(state.phase).toEqual({ kind: "typing", draft: "" })
+    expect(state.notice).toBe(notice)
+    expect(effects.at(-1)?.type === "checkVoice").toBe(checks)
+  })
+
   describe("every tap that starts or stops listening is answered on screen", () => {
     const listening = (): TurnState =>
       run([...READY, tap({ type: "talk" })]).state
@@ -287,6 +305,8 @@ const LISTENED: fc.Arbitrary<Listened> = fc.oneof(
     { kind: "kept", on: "home", why: "late" },
     { kind: "kept", on: "phone", why: "away" },
     { kind: "kept", on: "home", why: "noWords" },
+    { kind: "kept", on: "phone", why: "unpaired" },
+    { kind: "kept", on: "home", why: "unreadable" },
     { kind: "notKept", why: "full" },
     { kind: "refused", reason: "denied" }
   )

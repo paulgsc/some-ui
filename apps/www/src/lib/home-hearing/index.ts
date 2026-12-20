@@ -9,21 +9,22 @@
  * it holds it, else `going`: not yet known on home, which a home busy
  * throughout is read as too. A home that can't give its reading is `held`
  * once it said it holds the take, and rejects before; the take stays here
- * until home has it either way.
+ * until home has it either way. A phone not paired is read as a home that
+ * can't give its reading, and a reading this build can't read rejects, held
+ * or not: these readers have no words for either yet (#3156's sibling list,
+ * HA1's Tolerance), so neither is said as "hasn't heard it yet".
  */
 import { assertNever } from "@some-ui/core-utils"
 import type { HearingTiming } from "@some-ui/soundbites/contract"
 import { HEARING_TIMING } from "@some-ui/soundbites/contract"
+import type { NotHeard } from "@some-ui/voice-capture"
 
 import type { FastTracked } from "@/lib/home-link/fast-track"
 
 /** Home's reading of a note, once asked: what each kind reads, or why not yet. */
 export type Reading<T> =
   | { readonly kind: "heard"; readonly value: T }
-  | { readonly kind: "notYet" }
-  | { readonly kind: "notHeld" }
-  | { readonly kind: "busy" }
-  | { readonly kind: "unreachable" }
+  | NotHeard
 
 /** How a wait on home's hearing ends. */
 export type Hearing<T> =
@@ -65,9 +66,13 @@ export async function hearOnHome<T>(
       case "heard": {
         return { kind: "heard", value: said.value }
       }
+      case "unpaired":
       case "unreachable": {
         if (held) return { kind: "held" }
         throw new Error("home couldn't give the take's reading")
+      }
+      case "unreadable": {
+        throw new Error("home's reading of the take can't be read here")
       }
       case "notYet": {
         held = true
