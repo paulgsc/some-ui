@@ -1,0 +1,26 @@
+{
+  "id": "C2561",
+  "made": "2026-12-20",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/rust-rounds/ROUTINE.md",
+    "some-ui:apps/www/src/lib/home-link/kinds.ts",
+    "some-ui:apps/www/src/lib/home-link/prompts.ts",
+    "some-ui:apps/mailbox/README.md",
+    "server:apps/servers/file_host/src/handlers/routine.rs",
+    "server:apps/envctl/src/relay.rs",
+    "server:nix/modules/home-deploy.nix"
+  ],
+  "chose": "Rung 2, fold it in (the reach RR36 #4058 owes for starting the routine on demand). An ask for a routine is one family: the phone's `prompts` kind (today only the drama prompt, which waits for the reflections routine's 09:00 run) gains members for Rust Rounds (RR36's guess brought back from a chat, RR34's focus), each with when it is due (now, or RR34's chosen moment). Home keeps the ask and files it for the mailbox's `prompt` folder in one transaction, as it does a drama prompt today (it moves nothing of C1701's deploy relay, whose shape it borrows), and also queues a ring in the same transaction. A ringer on home, its own process beside `envctl relay` (One job per process), fires the routine through Anthropic's routines endpoint (`POST https://api.anthropic.com/v1/claude_code/routines/{trig_…}/fire`, platform.claude.com/docs/en/api/claude-code/routines-fire) once an ask is due, with a bearer token only home keeps (sops-encrypted beside `SNIPS_GITHUB_TOKEN`, decrypted only on home, given to curl on its standard input). The fire's `text` carries no ask and no owner data: the fired session reads the asks from the mailbox with the routine token it already has, and the saved prompt treats the `<routine-fire-payload>` block as untrusted. One fire answers every ask due, and the ringer does not fire again while a fired run has not answered (the endpoint has no idempotency key and allows 30 fires an hour a routine). Fired is a separate poke-only routine, `Rust Rounds on call`, whose prompt follows an `On call` section of ROUTINE.md, so Monday's routine and its prompt stay as they are and a stolen token can start only that routine. Latency, by the docs and the Monday run's record: seconds from home holding the ask to the fire, about a minute for the session to start, and about five for the run (Monday's took 5 minutes), so about five to ten minutes from the phone. The answer comes back the way Monday's week does: routine to mailbox, the bell rings home, the phone reads home.",
+  "options": [
+    "Use: an hourly poke-only routine that reads the mailbox's asks and stops when none waits (no token; up to an hour's wait; about 24 cloud sessions a day, almost all with nothing to do, which `docs/operational-assurance.md`'s 'nothing does work it does not need' counts against it). Kept as the fallback while the owner's steps wait.",
+    "Fold it in (chosen): home fires the routine's API trigger when an ask is due, with a token home keeps; about five to ten minutes.",
+    "Fold it in, from the mailbox: the Cloudflare Worker fires the routine when a Rust ask lands. It would work while the phone is away from home, but the token would sit with a third party (CLAUDE.md, 'Private only where the data is personal': the mailbox is a third party), so ruled out untried.",
+    "The phone fires the routine itself. The token would sit in the APK's storage, and the fire could reach the routine before home has filed the ask for the mailbox, so the run finds nothing; ruled out.",
+    "Build: home runs the work itself (a headless Claude Code on home with a model key, a checkout of both repos and rustc). Seconds instead of minutes, but a new model-running service on home and a second copy of what the routines already do; no evidence that minutes are too slow, so not descended to.",
+    "Monday's own routine, fired on demand with a branch in its prompt. One routine fewer, but Monday's prompt would carry two jobs and a stolen token could start Monday's whole run (essays and next week's put) at any time."
+  ],
+  "gray": "It adds a secret and an outbound call on home, a routine the owner must create or approve, and a cost the owner sees (each fire is a cloud session on their plan); the routines endpoint is a research preview whose limits and token semantics may change. No check, convention or earlier call settles which start the owner wants.",
+  "undo": "Delete the routine's API token in claude.ai/code/routines (the fire then answers 401 and the ringer stops firing), remove the token from home's secrets and stop the ringer's unit; asks stay kept on home and filed in the mailbox, and the routine (or the hourly fallback) still answers them on its next run.",
+  "refs": ["#4058", "#4056", "#2231", "#3677"]
+}
