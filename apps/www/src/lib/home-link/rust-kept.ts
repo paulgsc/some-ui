@@ -40,7 +40,13 @@ export function keptCounts(
   going: ReadonlyArray<KeptItem>,
   sent: Sent | null
 ): Record<KeptItem["kind"], number> & { waiting: number } {
-  const counts = { rustWeeks: 0, rustPastes: 0, roundLog: 0, waiting: 0 }
+  const counts = {
+    rustWeeks: 0,
+    rustPastes: 0,
+    roundLog: 0,
+    prompts: 0,
+    waiting: 0,
+  }
   for (const item of going) {
     if (sent !== null && heldNow(sent, item)) counts[item.kind] += 1
     else counts.waiting += 1
@@ -75,7 +81,11 @@ export const onHomeHeard = (listener: () => void): (() => void) =>
   homeLink().subscribe(listener)
 
 /** The key home's answer to a PUT holds the item under, where it echoes one. */
-const ECHO = { rustWeeks: "sent", rustPastes: "paste" } as const
+const ECHO = {
+  rustWeeks: "sent",
+  rustPastes: "paste",
+  prompts: "prompt",
+} as const
 
 /**
  * Sends each item of `going` home does not hold as it is now (the module's

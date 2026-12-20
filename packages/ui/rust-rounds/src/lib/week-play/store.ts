@@ -22,9 +22,13 @@
  * - **Each academy exercise ticked** as worked at the desk (`weekTicks`,
  *   RR25, C673), every week's in one list, which only grows (`lib/flow`'s
  *   `tick`).
+ * - **Each ask of the routine** (`roundAsks`, RR34/RR36, C2563): a focus
+ *   folded in sooner than Monday (`lib/focus`), in one list, which only
+ *   grows. Each goes home (`lib/kept-home`) and stays here too.
  */
 import type { PickMade } from "@rust-rounds/lib/decisions"
 import type { ExerciseTick, StepMark } from "@rust-rounds/lib/flow"
+import type { RoundsAsk } from "@rust-rounds/lib/focus"
 import { WEEK_SENT_KEY } from "@rust-rounds/lib/play/keys"
 import type { KeyedStorage } from "@some-ui/core-utils"
 import {
@@ -47,6 +51,7 @@ const DRAFTS_KEY = "some-ui:rust-rounds.week-drafts"
 const HEARD_KEY = "some-ui:rust-rounds.week-heard"
 const PASTE_DRAFTS_KEY = "some-ui:rust-rounds.week-paste-drafts"
 const PASTES_KEY = "some-ui:rust-rounds.week-pastes"
+const ASKS_KEY = "some-ui:rust-rounds.asks"
 const PICKS_KEY = "some-ui:rust-rounds.week-picks"
 const MARKS_KEY = "some-ui:rust-rounds.week-marks"
 const TICKS_KEY = "some-ui:rust-rounds.week-ticks"
@@ -228,6 +233,43 @@ export function pasteStores(storage: KeyedStorage | null): PasteStores {
           readPastes
         )
       },
+    },
+  }
+}
+
+const RoundsAskSchema: z.ZodType<RoundsAsk> = z.object({
+  stamp: z.string(),
+  ask: z.enum(["try", "focus"]),
+  due: z.string(),
+  ref: z.string(),
+})
+
+const readAsks = readJson((value) => {
+  const parsed = z.array(RoundsAskSchema).safeParse(value)
+  return parsed.success ? parsed.data : null
+})
+
+export type RoundAsks = {
+  readonly list: () => ReadonlyArray<RoundsAsk>
+  /**
+   * Adds `ask` once: true when it is kept, already whole; false when not,
+   * or when another ask under the same stamp is kept already.
+   */
+  readonly add: (ask: RoundsAsk) => boolean
+}
+
+/** The asks of the routine kept in `storage` (C2563). */
+export function roundAsks(storage: KeyedStorage | null): RoundAsks {
+  const open = (): { value: ReadonlyArray<RoundsAsk>; writable: boolean } =>
+    openKept(storage, ASKS_KEY, readAsks, [])
+  return {
+    list: () => open().value,
+    add(ask): boolean {
+      const opened = open()
+      if (!opened.writable) return false
+      const same = opened.value.find((each) => each.stamp === ask.stamp)
+      if (same !== undefined) return canonicalJson(same) === canonicalJson(ask)
+      return writeKept(storage, ASKS_KEY, [...opened.value, ask], readAsks)
     },
   }
 }

@@ -43,6 +43,18 @@ const PASTE: KeptItem = {
   wire: { at: "2026-11-11T08:00:00.000Z", text: "error[E0499]", note: null },
 }
 
+const ASK: KeptItem = {
+  kind: "prompts",
+  id: "rust-20261111T080000000Z",
+  path: "/routine/prompts/rust-20261111T080000000Z",
+  wire: {
+    stamp: "rust-20261111T080000000Z",
+    ask: "focus",
+    due: "2026-11-11T14:00:00.000Z",
+    ref: "2026-w46:FOCUS:2026-11-11T07:59:00.000Z",
+  },
+}
+
 const sitting = (pins: number): KeptItem => ({
   kind: "roundLog",
   id: "sitting-1",
@@ -110,9 +122,11 @@ function home(): Home {
     }
     if (held !== undefined && held !== body) return { status: 409, body: "{}" }
     kept.set(path, body)
+    // An ask of the routine is echoed under `prompt`, a paste under `paste`.
+    const echo = path.startsWith("/routine/prompts/") ? "prompt" : "paste"
     return {
       status: held === undefined ? 201 : 200,
-      body: JSON.stringify({ change: "added", paste: JSON.parse(body) }),
+      body: JSON.stringify({ change: "added", [echo]: JSON.parse(body) }),
     }
   }
   const made: Home = {
@@ -183,8 +197,8 @@ describe("sendRustKept", () => {
   it("sends each item once, counting it home's only once home carries it", async () => {
     const storage = inMemoryStorage()
     const at = home()
-    const going = [WEEK, PASTE, sitting(1)]
-    expect(keptCounts(going, readSent(storage, "p1")).waiting).toBe(3)
+    const going = [WEEK, PASTE, sitting(1), ASK]
+    expect(keptCounts(going, readSent(storage, "p1")).waiting).toBe(4)
 
     expect(await sendRustKept(at.send, going, storage, "p1")).toEqual({
       kind: "synced",
@@ -194,12 +208,14 @@ describe("sendRustKept", () => {
       `PUT ${PASTE.path}`,
       `PUT ${sitting(1).path}`,
       `GET ${sitting(1).path}`,
+      `PUT ${ASK.path}`,
     ])
     expect(at.kept.get(WEEK.path)).toBe(canonicalJson(WEEK.wire))
     expect(keptCounts(going, readSent(storage, "p1"))).toEqual({
       rustWeeks: 1,
       rustPastes: 1,
       roundLog: 1,
+      prompts: 1,
       waiting: 0,
     })
 
@@ -237,6 +253,7 @@ describe("sendRustKept", () => {
       await sendRustKept(at.send, [WEEK, sitting(1)], storage, "p1")
     ).toEqual({ kind: "failed", why: "refused" })
     expect(keptCounts([WEEK, sitting(1)], readSent(storage, "p1"))).toEqual({
+      prompts: 0,
       rustWeeks: 0,
       rustPastes: 0,
       roundLog: 0,

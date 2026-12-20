@@ -19,7 +19,7 @@ import { useSyncExternalStore } from "react"
 import { fnv1a } from "@some-ui/core-utils"
 import { keptGoing, roundsCounts, roundsTaken } from "@some-ui/rust-rounds"
 
-import { onSpansKept, phoneRounds } from "@/lib/rust-rounds"
+import { onKeptAtOnce, phoneRounds } from "@/lib/rust-rounds"
 import { browserLocalStorage } from "@/lib/tenant/storage"
 
 import { usePairing } from "./index"
@@ -55,7 +55,7 @@ export const rustRoundsLane: Lane = {
     const rounds = phoneRounds().subscribe(listener)
     const serves = onServes(listener)
     // The tracker keeping a start or a close asks for a run at once (RR26).
-    const spans = onSpansKept(listener)
+    const spans = onKeptAtOnce(listener)
     return () => {
       rounds()
       serves()
