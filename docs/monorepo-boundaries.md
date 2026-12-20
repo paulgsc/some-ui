@@ -575,8 +575,9 @@ also has a way out.
 > in a file of its own, so the episode page's link Save stays counted; the
 > groups are unchanged. Amended with #3972's row 11: the thumbnail's Save
 > says its wait in its own file and its test passes; `episode-files.tsx`
-> falls from 2 to 1 in `Grandfathered:` (206 sites), and the check
-> passes. Row 13 (Studio's video play) disables nothing: the play event
+> falls from 2 to 1 in `Grandfathered:`, and with the job scout's posted
+> date moved to `Input:` (SC2, #4039), 104 files (205 sites) are
+> `Grandfathered:` and 2 (4) `Input:`; the check passes. Row 13 (Studio's video play) disables nothing: the play event
 > turns its label to Pause at once, a second tap pauses, and a play that
 > fails says so.
 
