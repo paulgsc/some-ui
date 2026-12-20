@@ -7,7 +7,6 @@
  * screen answers.
  */
 import { RustWeek, TicketScreen } from "@rust-rounds/components/rust-week"
-import type { RoundsAsk } from "@rust-rounds/lib/focus"
 import type { RustcRun } from "@rust-rounds/lib/formats"
 import type { CodeExcerpt } from "@rust-rounds/lib/formats/week"
 import { openingOfWeek } from "@rust-rounds/lib/opening"
@@ -31,7 +30,7 @@ import { workSpans } from "@rust-rounds/lib/work-tracker/record"
 import type { WorkPorts } from "@rust-rounds/lib/work-tracker/runtime"
 import { createWorkTracker } from "@rust-rounds/lib/work-tracker/runtime"
 import { TRACKER_WORDS } from "@rust-rounds/lib/work-tracker/words"
-import type { KeyedStorage } from "@some-ui/core-utils"
+import type { KeyedStorage, RustAskBody } from "@some-ui/core-utils"
 import { inMemoryStorage } from "@some-ui/core-utils"
 import { parseRegionRef } from "@some-ui/video-render"
 import type { Playback } from "@some-ui/voice-capture"
@@ -150,8 +149,15 @@ describe("a week on the phone (RR13)", () => {
     const { unmount } = render(<RustWeek ports={phone} />)
     await settle()
 
-    // The brief: the company, its story, what it has to meet, the tickets.
-    expect(screen.getByText(QUILLMOSS_WEEK.company.name)).toBeInTheDocument()
+    // The brief: the week's code, its story, what it has to meet, the
+    // tickets; never the invented company an earlier week carries (C2543).
+    expect(
+      screen.getByText(WORDS.briefTitle(QUILLMOSS_WEEK))
+    ).toBeInTheDocument()
+    expect(QUILLMOSS_WEEK.company?.name).toBeDefined()
+    expect(
+      screen.queryByText(QUILLMOSS_WEEK.company?.name ?? "")
+    ).not.toBeInTheDocument()
     expect(screen.getByText(QUILLMOSS_WEEK.story)).toBeInTheDocument()
     expect(screen.getByText(WORDS.sla)).toBeInTheDocument()
     const [first, second] = QUILLMOSS_WEEK.tickets
@@ -409,7 +415,9 @@ describe("a week on the phone (RR13)", () => {
     press(WORDS.paste.keep)
     expect(screen.getByText(WORDS.paste.kept)).toBeInTheDocument()
     // Back on the brief.
-    expect(screen.getByText(QUILLMOSS_WEEK.company.name)).toBeInTheDocument()
+    expect(
+      screen.getByText(WORDS.briefTitle(QUILLMOSS_WEEK))
+    ).toBeInTheDocument()
   })
 })
 
@@ -818,7 +826,7 @@ describe("any part counts (RR33)", () => {
     const simulated = simulatedPattern({
       options: { ...ONE_TAKE, send: "on-confirm" },
     })
-    const asked: Array<RoundsAsk> = []
+    const asked: Array<RustAskBody> = []
     render(
       <RustWeek
         ports={{

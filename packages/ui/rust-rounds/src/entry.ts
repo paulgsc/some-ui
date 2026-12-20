@@ -56,20 +56,17 @@ type CardWeek = {
   readonly id: string
   readonly opens: string
   readonly due: string
-  readonly company: { readonly name: string }
   readonly tickets: ReadonlyArray<string>
 }
 
 function cardWeek(value: unknown): CardWeek | null {
   const week = isRecord(value) ? value.week : null
-  if (!isRecord(week) || !isRecord(week.company)) return null
+  if (!isRecord(week)) return null
   const { id, opens, due, tickets } = week
-  const { name } = week.company
   if (
     typeof id !== "string" ||
     typeof opens !== "string" ||
     typeof due !== "string" ||
-    typeof name !== "string" ||
     !Array.isArray(tickets)
   ) {
     return null
@@ -77,7 +74,7 @@ function cardWeek(value: unknown): CardWeek | null {
   const ids = tickets.flatMap((ticket) =>
     isRecord(ticket) && typeof ticket.id === "string" ? [ticket.id] : []
   )
-  return { id, opens, due, company: { name }, tickets: ids }
+  return { id, opens, due, tickets: ids }
 }
 
 /** The tickets of `week` said or sent, by the takes on the week's desk. */

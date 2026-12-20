@@ -16,9 +16,10 @@
  *   Monday's.
  * - **Said over the screen** (HS1): the outcome is the state's `notice`.
  */
+import type { RustAskBody } from "@some-ui/core-utils"
 import { assertNever, createListeners } from "@some-ui/core-utils"
 
-import type { Cadence, RoundsAsk } from "@rust-rounds/lib/focus"
+import type { Cadence } from "@rust-rounds/lib/focus"
 import { focusAsk } from "@rust-rounds/lib/focus"
 
 import { focusLine } from "./said-takes"
@@ -51,7 +52,7 @@ type FocusEvent =
   | { readonly type: "asked"; readonly kept: boolean }
   | { readonly type: "noticeDismissed" }
 
-type FocusEffect = { readonly type: "ask"; readonly ask: RoundsAsk }
+type FocusEffect = { readonly type: "ask"; readonly ask: RustAskBody }
 
 type FocusStep = {
   readonly state: FocusState
@@ -124,7 +125,7 @@ export type FocusRuntime = {
 export function focusRuntime(
   week: string,
   now: () => number,
-  ask: (ask: RoundsAsk) => boolean
+  ask: (ask: RustAskBody) => boolean
 ): FocusRuntime {
   let state = INITIAL_FOCUS
   const listeners = createListeners()

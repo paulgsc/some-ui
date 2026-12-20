@@ -8,7 +8,7 @@
  * good and hands it to the reflections routine through the Jobs mailbox. The
  * scene notes it names went home as voice notes (LA13).
  */
-import type { HomeCall } from "@some-ui/core-utils"
+import type { HomeCall, SceneAskBody } from "@some-ui/core-utils"
 
 import type { AskedPrompt, PendingAsk } from "@/lib/scene-ask"
 
@@ -19,7 +19,8 @@ import type { Sent } from "./sent"
 /** What goes home of an ask: its stamp and its markdown, nothing else. */
 const PROMPTS: WholeLane<PendingAsk> = {
   path: "/routine/prompts",
-  wire: ({ stamp, text }) => ({ stamp, text }),
+  // The scene member of the one body the route takes (C2563).
+  wire: ({ stamp, text }): SceneAskBody => ({ stamp, text }),
   key: "prompt",
   id: (prompt) => prompt.stamp,
 }

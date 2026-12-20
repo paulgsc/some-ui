@@ -9,7 +9,11 @@
  * - **Goal:** the SLA rows (`sla`).
  * - **Role:** who the owner plays (`role`).
  * - **Audience:** who the work is for (`audience`).
- * - **Situation:** an invented company (`company`) and its user story (`story`).
+ * - **Situation:** the owner's own code (each ticket's `code`, RR32) and
+ *   the user story it serves (`story`). Weeks before 2026-w53 were set in an
+ *   invented company (`company`), which the owner retired on 2026-12-20
+ *   (C2543); it is still read so those weeks open, and written only for
+ *   weeks before 2026-w53 (C2541).
  * - **Product:** the owner's spoken guide, one take per ticket. It is never in
  *   this file: home keeps it (RR14).
  * - **Standards:** each ticket's speak-to points (`speakTo`), judged by SOLO
@@ -26,9 +30,7 @@
  *   `correct` or a score is refused rather than ignored.
  * - **A measurement.** A ticket's `figures` are the scenario's, stated as
  *   given facts as an assessment states them. Nothing on home measures speed.
- * - **A real company's name.** Weeks are published; the company is invented.
- *   No check can tell a real name from an invented one, so the routine's
- *   instructions carry that rule.
+ * - **A company.** The week is the owner's own work (C2543).
  *
  * `expect` on a ticket judges the tutor's draft against home's recording,
  * never the owner, and nothing on the phone shows it.
@@ -339,12 +341,12 @@ const weekFields = {
   opens: WhenSchema,
   /** The deadline: Sunday 23:59, the owner's time. A take not sent by then doesn't count. */
   due: WhenSchema,
-  company: z.strictObject({
-    /** Invented: never a real company's name. */
-    name: TextSchema,
-    /** What it does, in a sentence or two. */
-    about: TextSchema,
-  }),
+  /**
+   * History (C2543): the invented company a week before 2026-w53 was set
+   * in. Kept so older weeks read; written only for weeks before 2026-w53
+   * (C2541), which phones from before C2543 need; never shown.
+   */
+  company: z.strictObject({ name: TextSchema, about: TextSchema }).optional(),
   role: TextSchema,
   audience: TextSchema,
   /** The user story the SLA comes from. */
