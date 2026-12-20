@@ -578,4 +578,16 @@ describe("a said note finishing (WT1, #3972 row 18)", () => {
       screen.getByRole("button", { name: STUDIO_WORDS.watch.stop })
     ).toBeEnabled()
   })
+
+  it("is getting ready until the recognizer listens", () => {
+    const props = finishing("")
+    const listening = { ...props.speaking!, phase: "listening" as const }
+    const { rerender } = render(
+      <SpokenNote {...props} speaking={{ ...listening, ready: false }} />
+    )
+    expect(screen.getByText(STUDIO_WORDS.watch.gettingReady)).toBeVisible()
+    rerender(<SpokenNote {...props} speaking={listening} />)
+    expect(screen.getByText(STUDIO_WORDS.watch.listening)).toBeVisible()
+    expect(screen.queryByText(STUDIO_WORDS.watch.gettingReady)).toBeNull()
+  })
 })
