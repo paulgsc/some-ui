@@ -390,11 +390,16 @@ describe.each(FRAME_LAYOUTS)(
       expect(p.ok).toBe(true)
       if (!p.ok) return
       const sidebar = g.regions.sidebar
-      for (let t = 0; t < 40_000; t += 20)
+      // Every 50 ms over 40 s: a bubble rises over seconds, so no box can
+      // leave the sidebar between two samples. Misses are collected and
+      // asserted once: an expect per box made this test run past the
+      // timeout on CI (#4086).
+      const outside: Array<string> = []
+      for (let t = 0; t < 40_000; t += 50)
         for (const box of boxesOf(frameAt(p.value, t)))
-          expect(inside(box, sidebar), `${t} ms: ${JSON.stringify(box)}`).toBe(
-            true
-          )
+          if (!inside(box, sidebar))
+            outside.push(`${t} ms: ${JSON.stringify(box)}`)
+      expect(outside).toEqual([])
     }, 30_000)
 
     it("keeps the preview mark in the band a stage leaves for captions", () => {
