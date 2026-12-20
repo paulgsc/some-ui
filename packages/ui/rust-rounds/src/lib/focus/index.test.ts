@@ -7,7 +7,7 @@ import { askStamp, dueOf, focusAsk } from "@rust-rounds/lib/focus"
 import { describe, expect, it } from "vitest"
 
 describe("when a focus is folded in", () => {
-  it("is due six hours after it was said", () => {
+  it("is due six hours after it is folded in", () => {
     expect(dueOf("in6h", "2026-11-19T18:00:00.000Z")).toBe(
       "2026-11-20T00:00:00.000Z"
     )

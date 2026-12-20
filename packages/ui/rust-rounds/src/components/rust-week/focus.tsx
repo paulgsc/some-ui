@@ -74,7 +74,7 @@ export const FocusScreen = ({
       <Button
         size="lg"
         disabled={!saidIt || draft.cadence === null || recording}
-        onClick={() => focus.dispatch({ type: "fold" })}
+        onClick={() => focus.fold()}
       >
         {WORDS.fold}
       </Button>

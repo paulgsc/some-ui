@@ -4,7 +4,7 @@
  * soon as it is said (`lib/week-play/said-takes`, `<week>:FOCUS:<at>`); its
  * cadence says when the routine folds it into the week:
  *
- * - **in6h:** six hours after it was said.
+ * - **in6h:** six hours after Fold it in.
  * - **tomorrow:** the next day at 06:00 on the owner's clock
  *   (America/Los_Angeles), so it is waiting when the day starts.
  * - **monday:** Monday's routine, which reads every focus the week's record
@@ -35,10 +35,12 @@ const FOLD_AFTER_MS = 6 * 60 * 60 * 1000
 const TOMORROW_HOUR = 6
 
 /**
- * An ask of the Rust Rounds routine (the mailbox's `some-ui.rust-ask/1`,
- * C2561): what it asks, when it is due, and the take or paste it is about,
- * never a copy of it. `try` is RR36's, a guess a chat brought back; `focus`
- * is RR34's.
+ * An ask of the Rust Rounds routine as the phone sends it home
+ * (`PUT /routine/prompts/:stamp`, paulgsc/server#1584): what it asks, when
+ * it is due, and the take or paste it is about, never a copy of it. Home
+ * files it for the mailbox as `some-ui.rust-ask/1` (C2561), its `stamp`
+ * there the body's `prompt`. `try` is RR36's, a guess a chat brought back;
+ * `focus` is RR34's.
  */
 export type RoundsAsk = {
   /** `rust-` and the moment it was asked, to the millisecond. */
@@ -51,16 +53,16 @@ export type RoundsAsk = {
 }
 
 /**
- * When a focus said at `said` (ISO 8601) on `cadence` is due, or null for
- * one Monday's routine folds in, which needs no ask.
+ * When a focus folded in at `folded` (ISO 8601) on `cadence` is due, or
+ * null for one Monday's routine folds in, which needs no ask.
  */
-export function dueOf(cadence: Cadence, said: string): string | null {
+export function dueOf(cadence: Cadence, folded: string): string | null {
   switch (cadence) {
     case "in6h": {
-      return new Date(Date.parse(said) + FOLD_AFTER_MS).toISOString()
+      return new Date(Date.parse(folded) + FOLD_AFTER_MS).toISOString()
     }
     case "tomorrow": {
-      const day = addDays(pacificDay(new Date(said)), 1)
+      const day = addDays(pacificDay(new Date(folded)), 1)
       return new Date(pacificInstant(day, TOMORROW_HOUR, 0)).toISOString()
     }
     case "monday": {
@@ -79,16 +81,16 @@ export function askStamp(at: string): string {
 }
 
 /**
- * The ask for a focus said at `said` on `line` (its take's line), folded in
+ * The ask for the focus on `line` (its take's line), folded in at `folded`
  * on `cadence`; null for one Monday's routine folds in.
  */
 export function focusAsk(
   line: string,
-  said: string,
+  folded: string,
   cadence: Cadence
 ): RoundsAsk | null {
-  const due = dueOf(cadence, said)
+  const due = dueOf(cadence, folded)
   return due === null
     ? null
-    : { stamp: askStamp(said), ask: "focus", due, ref: line }
+    : { stamp: askStamp(folded), ask: "focus", due, ref: line }
 }

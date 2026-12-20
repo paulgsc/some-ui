@@ -12,13 +12,17 @@ const AT = Date.parse("2026-11-19T18:00:00.000Z")
 describe("the focus screen", () => {
   it("folds nothing in before a cadence is picked, nor with no focus open", () => {
     const closed = { draft: null, notice: null }
-    expect(stepFocus(closed, { type: "fold" }).state).toBe(closed)
+    expect(
+      stepFocus(closed, { type: "fold", at: "2026-11-19T19:00:00.000Z" }).state
+    ).toBe(closed)
     const open = stepFocus(closed, {
       type: "open",
       week: "2026-w47",
       at: "2026-11-19T18:00:00.000Z",
     }).state
-    expect(stepFocus(open, { type: "fold" })).toEqual({
+    expect(
+      stepFocus(open, { type: "fold", at: "2026-11-19T19:00:00.000Z" })
+    ).toEqual({
       state: open,
       effects: [],
     })
@@ -26,9 +30,10 @@ describe("the focus screen", () => {
 
   it("asks the routine for a sooner cadence, and says when this phone couldn't keep the ask", () => {
     const asked: Array<RoundsAsk> = []
+    let now = AT
     const focus = focusRuntime(
       "2026-w47",
-      () => AT,
+      () => now,
       (ask) => {
         asked.push(ask)
         return false
@@ -36,9 +41,16 @@ describe("the focus screen", () => {
     )
     focus.open()
     focus.dispatch({ type: "cadence", cadence: "in6h" })
-    focus.dispatch({ type: "fold" })
-    expect(asked.map(({ ask, due }) => [ask, due])).toEqual([
-      ["focus", "2026-11-20T00:00:00.000Z"],
+    now = Date.parse("2026-11-19T19:30:00.000Z")
+    focus.fold()
+    // Six hours from Fold it in, and about the take said when it opened.
+    expect(asked).toEqual([
+      {
+        stamp: "rust-20261119T193000000Z",
+        ask: "focus",
+        due: "2026-11-20T01:30:00.000Z",
+        ref: "2026-w47:FOCUS:2026-11-19T18:00:00.000Z",
+      },
     ])
     expect(focus.getSnapshot()).toEqual({ draft: null, notice: "notAsked" })
   })
@@ -50,7 +62,7 @@ describe("the focus screen", () => {
     const focus = focusRuntime("2026-w47", () => AT, ask)
     focus.open()
     focus.dispatch({ type: "cadence", cadence: "monday" })
-    focus.dispatch({ type: "fold" })
+    focus.fold()
     expect(focus.getSnapshot()).toEqual({ draft: null, notice: "monday" })
   })
 })

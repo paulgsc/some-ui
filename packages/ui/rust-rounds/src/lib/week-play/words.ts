@@ -271,9 +271,9 @@ export const WEEK_WORDS = {
   focus: {
     open: "Say a focus",
     heading: "A focus for the routine",
-    line: "Say what you want the exercises to work toward: a defect, a story, or getting to know part of your own code. Steps you haven't started can change to serve it; nothing you've worked on changes.",
+    line: "Say what you want the exercises to work toward: a defect, a story, or getting to know part of your own code. Steps you haven't started can change to serve it; nothing you've worked on changes. If you go back without folding it in, Monday's routine folds it in.",
     say: "Say your focus",
-    when: "Fold it in",
+    when: "When should the routine fold it in?",
     cadence: {
       in6h: "In 6 hours",
       tomorrow: "Tomorrow morning",
@@ -284,10 +284,9 @@ export const WEEK_WORDS = {
     back: "Back to the week",
     asked:
       "Kept on this phone until home has it. Then the routine folds it in when you picked.",
-    monday:
-      "Monday's routine folds it in. Your focus is on its way home with your other takes.",
+    monday: "Monday's routine folds it in.",
     notAsked:
-      "This phone couldn't keep your pick, so Monday's routine folds it in. Your focus is still on its way home.",
+      "This phone couldn't keep your pick, so Monday's routine folds it in.",
   },
   /**
    * A ticket's flow (RR25, #3249; RR29, #3257; the owner's approved

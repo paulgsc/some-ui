@@ -40,8 +40,8 @@ type FocusState = {
 type FocusEvent =
   | { readonly type: "open"; readonly week: string; readonly at: string }
   | { readonly type: "cadence"; readonly cadence: Cadence }
-  /** Fold it in: only once a take of the focus is kept. */
-  | { readonly type: "fold" }
+  /** Fold it in at `at` (ISO 8601): only once a take of the focus is kept. */
+  | { readonly type: "fold"; readonly at: string }
   | { readonly type: "close" }
   /** What keeping the ask came to. */
   | { readonly type: "asked"; readonly kept: boolean }
@@ -77,7 +77,7 @@ export function stepFocus(state: FocusState, event: FocusEvent): FocusStep {
       if (draft === null || draft.cadence === null) return same(state)
       const ask = focusAsk(
         focusLine(draft.week, draft.at),
-        draft.at,
+        event.at,
         draft.cadence
       )
       return ask === null
@@ -108,6 +108,8 @@ export type FocusRuntime = {
   readonly dispatch: (event: FocusEvent) => void
   /** Opens the screen on a new focus, said from now. */
   readonly open: () => void
+  /** Fold it in, now. */
+  readonly fold: () => void
 }
 
 /**
@@ -140,5 +142,6 @@ export function focusRuntime(
     dispatch,
     open: () =>
       dispatch({ type: "open", week, at: new Date(now()).toISOString() }),
+    fold: () => dispatch({ type: "fold", at: new Date(now()).toISOString() }),
   }
 }
