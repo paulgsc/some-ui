@@ -5503,7 +5503,7 @@
     {
       "store": "phone:rust-rounds-weeks",
       "class": "record",
-      "growth": "Per week the routine wrote that the phone read from home (RR13, #2688): the week as home serves it (a few KB, its tickets' programs among them), one recorded rustc run per ticket, filled once, and the tickets home ended for good, and per week it can't read or won't take, its id and hash; the first copy of a week id is kept until home holds a revision of it that only adds tickets after its own (RR34, C2565), which takes its place with every ticket's run and end kept, so a week grows by at most two tickets and never loses or changes one; one a week, no cap (`some-ui:rust-rounds.weeks`).",
+      "growth": "Per week the routine wrote that the phone read from home (RR13, #2688): the week as home serves it (a few KB, its tickets' programs among them), one recorded rustc run per ticket, filled once, and the tickets home ended for good, and per week it can't read or won't take, its id and hash; the first copy of a week id is kept until home holds a revision of it that only adds SLA rows and tickets after its own (RR34, C2565), which takes its place with every ticket's run and end kept, so a week never loses or changes a ticket and never holds more than six (`TICKETS_MAX`); one a week, no cap (`some-ui:rust-rounds.weeks`).",
       "family": "what-is-kept"
     },
     {
