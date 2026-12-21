@@ -1331,3 +1331,30 @@ describe("feedback on what was done (version 8)", () => {
     )
   })
 })
+
+describe("a week a focus grew (version 9, C2565)", () => {
+  /** The sample with its tickets copied to `n`, each id its own, at `version`. */
+  const grown = (n: number, version: number): unknown => {
+    const essay = doneSample()
+    const tickets = Array.from({ length: n }, (_, i) => {
+      const ticket = essay.tickets[i % essay.tickets.length]
+      if (ticket === undefined) throw new Error("the sample has no ticket")
+      return { ...ticket, id: `QM-${401 + i}` }
+    })
+    return { ...essay, template: { ...essay.template, version }, tickets }
+  }
+  const countProblem = (raw: unknown): Array<string> => {
+    const parsed = parseEssay(raw)
+    return parsed.ok
+      ? []
+      : parsed.problems.filter((p) => p.startsWith("tickets: version"))
+  }
+
+  it("speaks to six tickets from version 9, and to four before", () => {
+    expect(countProblem(grown(6, 9))).toEqual([])
+    expect(countProblem(grown(4, 8))).toEqual([])
+    expect(countProblem(grown(5, 8))).toEqual([
+      "tickets: version 8 of the template speaks to at most 4; 6 from version 9",
+    ])
+  })
+})

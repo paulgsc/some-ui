@@ -461,8 +461,7 @@ there:
    - each due ask waiting on its paste or take, by its stamp;
    - each ask you answered by its stamp and `ask`, and what you put (for a
      focus, the revision's name and the ticket it added);
-   - each focus waiting on its week, by its stamp, and why (none open, or
-     the week full);
+   - each focus waiting on its week, by its stamp (none open yet);
    - for each kind with no steps yet, how many of its asks are due and
      unanswered, and the stamp of the one whose `due` is latest;
    - for RR36's measure: of the due asks you didn't refuse, the stamp and
@@ -498,16 +497,26 @@ you can't see which ones the owner has started, so you change none.
    id the week uses. `sla` holds only rows you add, with ids the week
    doesn't use, for your ticket to cite; leave it empty when the week's
    rows serve. Never copy a ticket of the week into it: `fold` adds yours
-   after them.
+   after them. Everything else of the week stays as it is, its
+   `references` too.
 4. `pnpm monday fold --from <run> --repo paulgsc/server=<run>/server`
    (leave `--repo` out when the clone failed). It runs your ticket's
    programs with rustc and checks the revision as `finish` checks a week.
-   Fix every problem it lists and run it again. Two problems are not
-   yours to fix:
+   Fix every problem it lists and run it again. When the week's file is
+   over home's size, shorten your ticket: the week's own tickets stay. Four
+   problems are not yours to fix:
    - the week isn't open: the ask waits, as in step 2;
+   - the ask is answered already: fold nothing for it;
+   - brief's newest revision of the week is one this checkout doesn't
+     read: stop, and say so in the summary;
    - the week would hold more than 6 tickets: answer the ask `refused`
      (step 4 above), with the note `the week is full; say it again for
      Monday`, and fold nothing.
 5. `pnpm monday put --from <run>`. It puts the revision, then the answer
-   (`folded`). If the revision's put is refused because another run put
-   that name first, start again from step 2 in a new `<run>`.
+   (`folded`), and never the answer over a revision that wasn't put. When
+   a put fails, run the same `put` again from the same `<run>`: a name
+   that already holds those bytes takes them again. If the revision's put
+   is refused because that name holds another revision, another run is
+   folding into the week: fold nothing more for this ask, and say so in
+   the summary. Home starts you again, and step 3 above then finds it
+   answered, or you fold it then. Never fold one ask twice.

@@ -56,7 +56,7 @@ const USAGE = [
 const RUST_INDEX = /^index-rust-\d{8}T\d{9}Z\.json$/
 
 /**
- * `brief`'s weeks and essays; home's final record of each week past its
+ * `brief`'s weeks, essays and answers; home's final record of each week past its
  * deadline, from the newest `rust` index; and the transcripts of every note
  * those records name.
  */
@@ -76,7 +76,7 @@ async function pull(dir: string): Promise<void> {
   }
   let briefCount = 0
   for (const item of await list(mailbox, "brief")) {
-    if (!/^rust-(week|essay)-/.test(item.name)) continue
+    if (!/^rust-(week|essay|answer)-/.test(item.name)) continue
     await writeFile(
       join(dir, "brief", item.name),
       jsonText(await get(mailbox, "brief", item))
@@ -99,7 +99,7 @@ async function pull(dir: string): Promise<void> {
     heard += 1
   }
   console.log(
-    `pulled ${briefCount} weeks and essays, ${weeks.length} final records${index === undefined ? " (home has put no Rust Rounds index yet)" : ""}, ${heard} transcripts of ${wanted.size} notes`
+    `pulled ${briefCount} weeks, essays and answers, ${weeks.length} final records${index === undefined ? " (home has put no Rust Rounds index yet)" : ""}, ${heard} transcripts of ${wanted.size} notes`
   )
 }
 

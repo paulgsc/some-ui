@@ -952,6 +952,11 @@ function essayProblems(essay: Essay): Array<string> {
   const problems: Array<string> = []
   if (essay.week.to < essay.week.from)
     problems.push("week: it ends before it starts")
+  const most = ticketsMost(essay.template.version)
+  if (essay.tickets.length > most)
+    problems.push(
+      `tickets: version ${essay.template.version} of the template speaks to at most ${most}; ${TICKETS_MOST} from version ${ESSAY_FOLD_VERSION}`
+    )
   const ids = essay.tickets.map((ticket) => ticket.id)
   if (new Set(ids).size !== ids.length)
     problems.push("tickets: two share an id")

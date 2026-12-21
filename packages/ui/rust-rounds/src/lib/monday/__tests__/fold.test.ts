@@ -62,9 +62,12 @@ const runsAs = (...ids: ReadonlyArray<string>): Record<string, RustcRun> => {
   return runs
 }
 
-const valuesWith = (tickets: ReadonlyArray<unknown>): unknown => ({
+const valuesWith = (
+  tickets: ReadonlyArray<unknown>,
+  ask: string = STAMP
+): unknown => ({
   schema: "some-ui.rust-fold-values/1",
-  ask: STAMP,
+  ask,
   week: "2026-w47",
   sla: [],
   tickets,
@@ -110,14 +113,48 @@ describe("monday fold (C2565)", () => {
     })
   })
 
-  it("names the revision one past the newest brief names, read or not", () => {
+  it("names the revision one past the newest in brief", () => {
+    const first = folded()
+    if (!first.ok) throw new Error(first.problems.join("\n"))
+    const [r2] = first.files
+    if (r2 === undefined) throw new Error("no revision")
+    const done = folded({
+      brief: [week47(), r2],
+      values: valuesWith(
+        [ticketAs("TB-105", "F10")],
+        "rust-20261118T200500000Z"
+      ),
+      runs: runsAs("TB-105"),
+    })
+    if (!done.ok) throw new Error(done.problems.join("\n"))
+    expect(done.files[0]?.name).toBe("rust-week-2026-w47-r3.json")
+  })
+
+  it("folds nothing over a newest revision this build doesn't read, which it would drop", () => {
     const done = folded({
       brief: [
         week47(),
         { name: "rust-week-2026-w47-r2.json", body: { not: "a week" } },
       ],
     })
-    expect(done.ok && done.files[0]?.name).toBe("rust-week-2026-w47-r3.json")
+    expect(done).toEqual({
+      ok: false,
+      problems: [
+        expect.stringMatching(
+          /newest revision of 2026-w47 is r2, which this build doesn't read/
+        ),
+      ],
+    })
+  })
+
+  it("folds nothing for an ask brief already holds the answer to", () => {
+    const done = folded({
+      brief: [week47(), { name: answerName(STAMP), body: {} }],
+    })
+    expect(done).toEqual({
+      ok: false,
+      problems: [expect.stringMatching(/is answered already/)],
+    })
   })
 
   it("folds nothing into a week that isn't open", () => {

@@ -173,15 +173,15 @@ function takeFromHome(held: WeeksHeld, from: WeekFromHome): WeeksHeld {
     return { ...held, unread: [...held.unread, `${from.id}@${from.sha256}`] }
   }
   const mine = heldWeek(held, from.id)
-  const kept = mine?.sha256 === from.sha256 ? mine : null
+  const same = mine?.sha256 === from.sha256 ? mine : null
   if (
     mine !== null &&
-    kept === null &&
+    same === null &&
     revisionProblems(mine.week, reading.week).length > 0
   )
     return { ...held, unread: [...held.unread, `${from.id}@${from.sha256}`] }
   const base: HeldWeek =
-    kept ??
+    same ??
     (mine === null
       ? { week: reading.week, sha256: from.sha256, runs: {}, ended: [] }
       : { ...mine, week: reading.week, sha256: from.sha256 })

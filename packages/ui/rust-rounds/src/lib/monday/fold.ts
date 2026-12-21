@@ -72,6 +72,21 @@ export function fold({
       ok: false,
       problems: [`week: brief holds no week ${values.week} this build reads`],
     }
+  const newest = held.named.get(values.week) ?? before.rev
+  if (newest !== before.rev)
+    return {
+      ok: false,
+      problems: [
+        `week: brief's newest revision of ${values.week} is r${newest}, which this build doesn't read; pull main and run again, so nothing it added is dropped`,
+      ],
+    }
+  if (brief.some((file) => file.name === answerName(values.ask)))
+    return {
+      ok: false,
+      problems: [
+        `ask: ${values.ask} is answered already (${answerName(values.ask)}); fold nothing for it`,
+      ],
+    }
   const opens = Date.parse(before.week.opens)
   const due = Date.parse(before.week.due)
   if (now.getTime() < opens || now.getTime() > due)
@@ -126,7 +141,7 @@ export function fold({
   }
   if (problems.length > 0 || !file.success) return { ok: false, problems }
 
-  const rev = (held.named.get(values.week) ?? 1) + 1
+  const rev = newest + 1
   return {
     ok: true,
     files: [
