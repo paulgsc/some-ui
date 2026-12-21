@@ -1,14 +1,20 @@
 /**
  * The environment a what-if's command runs in (RR38, #4060, C2612). Its
- * output goes into the week, and so to the mailbox, a third party: so it
- * gets only what a build needs, by exact name, and never a credential.
+ * output goes into the week, and so to the mailbox, a third party: so its
+ * environment holds only what a build needs, by exact name, and no
+ * credential. That is the environment's promise only: the command runs as
+ * the routine, so a file the routine can read (under `HOME`) it can read
+ * too. It is the routine's own text, and this guards against what an
+ * accidental dump of the environment would show.
  *
  * An allowlist of exact names, not a denylist of patterns: a credential
  * under a name nobody foresaw (`FOO_KEY_B64`) is left out because it isn't
  * listed, not kept because no pattern caught it. A name a build needs and
- * this list lacks fails the run loudly, which `finish` says, and is added
- * here. Values that can carry a password in themselves (a proxy's URL, a
- * git URL rewrite) are kept only with no user information in them.
+ * this list lacks breaks the run: `finish` refuses it when the what-if was
+ * said to pass; when it was said to fail, the routine reads the tail and
+ * holds it to the question (ROUTINE.md), and adds the name here. Values
+ * that can carry a password in themselves (a proxy's URL, a git URL
+ * rewrite) are kept only with no user information in them.
  */
 
 /** Variables a build needs, by exact name: where the tools are, the proxy, its certificates, the caches. */

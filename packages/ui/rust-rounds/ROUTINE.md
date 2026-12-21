@@ -378,7 +378,12 @@ deliberation screens). Both were in place before this section reached
     - `finish` makes a checkout of the base from your clone, applies the
       patch, and runs `run` there, into `<run>/what-ifs.json`. It refuses a
       patch that doesn't apply and an `expect` that isn't what happened.
-      The week keeps what happened (`ran`), which you never write. The
+      The week keeps what happened (`ran`), which you never write.
+      For a what-if you said fails, read its tail in
+      `<run>/what-ifs.json` before you put the week. It must fail for the
+      reason its `question` is about, never for a setup error (a network,
+      certificate or missing-tool error). If it failed otherwise, fix its
+      `run` and finish again. The
       phone shows it folded, for the owner to open once they have guessed.
 
 - `code`: the owner's own code the ticket is about (RR32, #4054), 1 to 3
