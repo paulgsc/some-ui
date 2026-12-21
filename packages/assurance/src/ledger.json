@@ -2731,6 +2731,7 @@
         "some-ui:apps/www/src/lib/home-link/rust-kept.ts",
         "some-ui:apps/mailbox/src/ask-shapes.ts",
         "server:apps/servers/file_host/src/handlers/routine.rs",
+        "server:apps/servers/file_host/src/routine_ring.rs",
         "server:infra/prometheus/rules/home.yml"
       ],
       "modules": [],
@@ -2742,7 +2743,7 @@
           "claim": "A due rust- ask starts the 'Rust Rounds on call' routine within 2 minutes of its due, or the owner hears.",
           "requirement": "An alert fires, tested by promtool and sent to Slack as every home alert is, when fires fail 3 times in an hour (RoutineRingFailing), when the routine refuses the token (RoutineTokenRefused), when it rate-limits a fire (RoutineRateLimited), when an ask fired three times, each starting a session, is still unanswered 30 minutes after the last (RoutineAskUnheard), and when an ask has been due for 5 minutes with no fire recorded for it, so a marker never written, a unit or timer that stopped or a ringer that dies before counting reads as failing, not as quiet (RoutineAskUnfired).",
           "verdict": "unproven",
-          "conclusion": "Not yet built on home: file_host's half (the ask kept, the marker written) and the ringer are server#1584's, and the owner must put the routine's API token in the ringer's sops env. The phone sends an ask only once home serves the contract epoch that keeps it (42), and the mailbox already takes it (some-ui#4090). The alert for an ask due with no fire (RoutineAskUnfired) is asked of server#1584's ringer; without it, a ringer that never runs would read as quiet.",
+          "conclusion": "Half built: file_host keeps each ask and writes the marker, less the asks answered in brief (server#1592, #1596); the ringer that fires is still server#1584's, and the owner must put the routine's API token in the ringer's sops env. The phone sends an ask only once home serves the contract epoch that keeps it (42), and the mailbox already takes it (some-ui#4090). The alert for an ask due with no fire (RoutineAskUnfired) is asked of server#1584's ringer; without it, a ringer that never runs would read as quiet.",
           "evidence": [
             {
               "class": "structural",
@@ -6094,7 +6095,7 @@
     {
       "store": "server:drama_prompt",
       "class": "record",
-      "growth": "Per ask for the next scene the phone sends (its stamp and the prompt's markdown, about 40 KB; paulgsc/server invariant 31), one row per stamp, append-only, text <= MAX_TEXT_BYTES = 256 KiB; each is filed once for the mailbox's prompt folder as it arrives. Once server#1584 lands, it also keeps one row per Rust Rounds ask (RR36/RR34: its stamp, try|focus, due and the ref of a paste or focus take, a few hundred bytes, empty text), and the latest 100 asks by due are written to ${STORAGE}/routine/ring for the ringer.",
+      "growth": "Per ask for the next scene the phone sends (its stamp and the prompt's markdown, about 40 KB; paulgsc/server invariant 31), one row per stamp, append-only, text <= MAX_TEXT_BYTES = 256 KiB; each is filed once for the mailbox's prompt folder as it arrives; and per Rust Rounds ask (RR36/RR34, server#1592: its stamp, try|focus, due and the ref of a paste or focus take, a few hundred bytes, empty text), one row per stamp the same way, whose latest 100 by due, less those the routine has answered in brief, are written to ${STORAGE}/routine/ring for the ringer (server#1596).",
       "family": "what-is-kept"
     },
     {
@@ -7851,10 +7852,13 @@
       "segments": [
         {
           "id": "marker",
-          "name": "file_host keeps each rust- ask and writes the ring marker: every unanswered ask and its due, and nothing of the owner's. Ours, on home.",
+          "name": "file_host keeps each rust- ask and writes the ring marker: the unanswered asks among the latest 100 by due, each with its due, and nothing of the owner's. Ours, on home.",
           "owner": "ours",
           "on": "home",
-          "paths": []
+          "paths": [
+            "server:apps/servers/file_host/src/handlers/routine.rs",
+            "server:apps/servers/file_host/src/routine_ring.rs"
+          ]
         },
         {
           "id": "unit",
