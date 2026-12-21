@@ -379,11 +379,12 @@ deliberation screens). Both were in place before this section reached
       patch, and runs `run` there, into `<run>/what-ifs.json`. It refuses a
       patch that doesn't apply and an `expect` that isn't what happened.
       The week keeps what happened (`ran`), which you never write.
-      For a what-if you said fails, read its tail in
-      `<run>/what-ifs.json` before you put the week. It must fail for the
+      For a what-if whose run failed (one you said fails, or one `finish`
+      refused because it failed), read its tail in `<run>/what-ifs.json`
+      before you put the week. It must fail for the
       reason its `question` is about, never for a setup error: a network,
       certificate or missing-tool error, or a run stopped at its time
-      limit (exit 124). If it failed otherwise, fix its `run` and finish
+      limit (exit 124, or 137 when it had to be killed). If it failed otherwise, fix its `run` and finish
       again. If a setting the build needs was missing from its environment,
       say which in the summary. The
       phone shows it folded, for the owner to open once they have guessed.
