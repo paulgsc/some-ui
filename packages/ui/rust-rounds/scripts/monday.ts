@@ -280,7 +280,7 @@ async function tryWhatIfs(
   for (const each of whatIfsOf(parsed.data.week.tickets, headsOf(code))) {
     const clone = code[each.repo]?.clone
     if (clone === undefined) {
-      tried[each.key] = { kind: "notApplied", why: `no clone of ${each.repo}` }
+      tried[each.key] = { kind: "notRun", why: `no clone of ${each.repo}` }
       continue
     }
     const has = (): boolean =>
@@ -296,7 +296,7 @@ async function tryWhatIfs(
       { encoding: "utf8" }
     )
     if (added.status !== 0) {
-      tried[each.key] = { kind: "notApplied", why: added.stderr.trim() }
+      tried[each.key] = { kind: "notRun", why: added.stderr.trim() }
       await rm(parent, { recursive: true, force: true })
       continue
     }
