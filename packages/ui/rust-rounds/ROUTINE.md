@@ -381,9 +381,11 @@ deliberation screens). Both were in place before this section reached
       The week keeps what happened (`ran`), which you never write.
       For a what-if you said fails, read its tail in
       `<run>/what-ifs.json` before you put the week. It must fail for the
-      reason its `question` is about, never for a setup error (a network,
-      certificate or missing-tool error). If it failed otherwise, fix its
-      `run` and finish again. The
+      reason its `question` is about, never for a setup error: a network,
+      certificate or missing-tool error, or a run stopped at its time
+      limit (exit 124). If it failed otherwise, fix its `run` and finish
+      again. If a setting the build needs was missing from its environment,
+      say which in the summary. The
       phone shows it folded, for the owner to open once they have guessed.
 
 - `code`: the owner's own code the ticket is about (RR32, #4054), 1 to 3

@@ -3,16 +3,18 @@
  * output goes into the week, and so to the mailbox, a third party: so its
  * environment holds only what a build needs, by exact name, and no
  * credential. That is the environment's promise only: the command runs as
- * the routine, so a file the routine can read (under `HOME`) it can read
- * too. It is the routine's own text, and this guards against what an
- * accidental dump of the environment would show.
+ * the routine's user, so any file the routine can read it can read too,
+ * the routine's own environment under `/proc` included. It is the
+ * routine's own text, and this guards against what an accidental dump of
+ * the environment would show, never against a command written to look.
  *
  * An allowlist of exact names, not a denylist of patterns: a credential
  * under a name nobody foresaw (`FOO_KEY_B64`) is left out because it isn't
  * listed, not kept because no pattern caught it. A name a build needs and
  * this list lacks breaks the run: `finish` refuses it when the what-if was
  * said to pass; when it was said to fail, the routine reads the tail and
- * holds it to the question (ROUTINE.md), and adds the name here. Values
+ * holds it to the question (ROUTINE.md). Either way the routine names the
+ * missing setting in its summary, for a session to add here. Values
  * that can carry a password in themselves (a proxy's URL, a git URL
  * rewrite) are kept only with no user information in them.
  */
