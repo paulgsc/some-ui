@@ -338,6 +338,57 @@ deliberation screens). Both were in place before this section reached
     clarity on.
   - `expect`: what rustc does with `starter`, as `program`'s, which `finish`
     checks. It is never shown on the phone.
+
+  From 2027-w02 (`ACADEMY_ON_CODE_FROM`), in a week that reads real code,
+  an academy item may instead be a **tour** or a **what-if** (RR38, #4060),
+  marked by `kind`. Both share `title`, `why`, `forks`, `tests`, `keywords`
+  and `clarity` with an exercise. A week carries one of each when it can.
+  `finish` refuses them before that week, and in a week of no real code.
+
+  - A **tour**, `{"kind":"tour",…,"decision","stops"}`, says why the code is
+    the way it is, read along the code. `decision` is the decision it reads:
+    a gray-area call in some-ui's `docs/calls` (`"C2551"`), or an epic in
+    some-ui (`"#3854"`) whose Reach says what was weighed. Read the call or
+    the epic first, and never invent what was weighed. `stops` are 1 to 6
+    places in the code that decision shaped, in the order to read them, each
+    `{"says","code"}`. `says` is what to see there, and `code` is
+    `{"repo","path","lines"}` (with `commit` only to read it as it stood
+    before), named as a ticket's `code` is. Code pins and copies it in the
+    same way. The first tour worth giving: epic #3854 (#3856, #3870), why
+    lint runs on Oxlint, what was weighed (Biome, staying on TypeScript 6),
+    what it cost, and the phase 0 parity table.
+  - A **what-if**, `{"kind":"whatIf",…,"name","repo","patch","question","run","expect"}`,
+    is code that never lands. You run it to motivate a concept, a scenario
+    or a trade-off.
+    - `name` is lower-case words joined by hyphens, at most 48 characters,
+      and no other what-if of the week has it. The owner's box makes the
+      local branch `academy/<week>/<name>` from it. It is never pushed.
+    - `repo` is `some-ui` or `server`. `patch` is a unified diff
+      `git apply` takes at the commit `next.code` gives that repository,
+      at most 8 KiB (one concept's change: the owner pastes it to their
+      box, and reads it before they do). Add `base`, a full commit, only to apply it earlier.
+    - `question` is what it asks.
+    - `run` is the one shell command that shows the answer, at most 400
+      characters, run from the checkout's root. Make it self-contained, installing what it needs
+      (`pnpm install --frozen-lockfile --prefer-offline && pnpm --filter
+      <pkg> exec vitest run <file>`, or `cargo test -p <crate> <name>`), so
+      it finishes within 15 minutes.
+    - `expect` is `"passes"` (exit 0) or `"fails"`: what you say the run
+      does.
+    - `finish` makes a checkout of the base from your clone, applies the
+      patch, and runs `run` there, into `<run>/what-ifs.json`. It refuses a
+      patch that doesn't apply and an `expect` that isn't what happened.
+      The week keeps what happened (`ran`), which you never write.
+      For a what-if whose run failed (one you said fails, or one `finish`
+      refused because it failed), read its tail in `<run>/what-ifs.json`
+      before you put the week. It must fail for the
+      reason its `question` is about, never for a setup error: a network,
+      certificate or missing-tool error, or a run stopped at its time
+      limit (exit 124, or 137 when it had to be killed). If it failed otherwise, fix its `run` and finish
+      again. If a setting the build needs was missing from its environment,
+      say which in the summary. The
+      phone shows it folded, for the owner to open once they have guessed.
+
 - `code`: the owner's own code the ticket is about (RR32, #4054), 1 to 3
   pieces in the order they are read, each `{"repo","path","lines"}`:
   `repo` is `some-ui` or `server`, `path` a file in it, and `lines`

@@ -10,9 +10,10 @@
  * (`@some-ui/shared`'s `BundleWords`), filled in here; a take's own are the
  * take pattern's.
  */
+import type { BoxCommandFor } from "@rust-rounds/lib/box-commands"
 import type { FlowStepKind, Standing } from "@rust-rounds/lib/flow"
 import type { Cadence } from "@rust-rounds/lib/focus"
-import type { Week } from "@rust-rounds/lib/formats/week"
+import type { AcademyKind, Week } from "@rust-rounds/lib/formats/week"
 import type { CameBackWith } from "@some-ui/core-utils"
 import { assertNever, formatTimecode } from "@some-ui/core-utils"
 import type { BundleWords, TeleprompterWords } from "@some-ui/shared"
@@ -116,6 +117,13 @@ const WITH = {
   other: "Another",
   none: "Not this time",
 } as const satisfies Record<CameBackWith, string>
+
+/** Each kind of academy item, as a heading names it (RR38). */
+const ACADEMY_KINDS: Record<AcademyKind, string> = {
+  starter: "Exercise",
+  tour: "Tour",
+  whatIf: "What if",
+}
 
 export const WEEK_WORDS = {
   ...BUNDLE,
@@ -434,10 +442,28 @@ export const WEEK_WORDS = {
       ): string =>
         `${repo} · ${path} · ${first === last ? `line ${first}` : `lines ${first}–${last}`} · at ${commit.slice(0, 7)}`,
     },
+    /** The commands bubble (RR37, C2611): what each command for the box does. */
+    commands: {
+      open: "Commands for your box",
+      line: "Paste one in your box's shell. Each makes what it needs the first time, in an rr folder in your cache, and reuses it after.",
+      copy: "Copy",
+      does: {
+        openCode:
+          "Open it in Vim at this line, in a copy of the code at that commit",
+        goToCode: "Go to the code at that commit, to look around or try things",
+        openStarter: "Open main.rs in Vim, in a desk folder for this exercise",
+        runStarter: "Compile and run main.rs with rustc, as home does",
+        switchWhatIf:
+          "Make its branch from the patch, on your box only, and go to it",
+        runWhatIf: "Make its branch, then run what the routine ran",
+      } satisfies Record<BoxCommandFor, string>,
+      copied: "Copied. Paste it in your box's shell.",
+      failed: "Couldn't copy it. Select the command by hand.",
+    },
     academy: {
       line: "Before you decide, test the models the options rest on, at your desk. Stumbling here is the point.",
-      head: (n: number, forks: string): string =>
-        `Exercise ${n} · builds toward forks ${forks}`,
+      head: (n: number, forks: string, kind: AcademyKind = "starter"): string =>
+        `${ACADEMY_KINDS[kind]} ${n} · builds toward forks ${forks}`,
       tests: (which: string): string => `Tests ${which}`,
       /** One option an exercise tests: "fork 1's option B". */
       option: (fork: number, option: string): string =>
@@ -451,14 +477,41 @@ export const WEEK_WORDS = {
     },
     exercise: {
       back: "The academy",
-      head: (ticket: string, n: number, of: number): string =>
-        `${ticket} · Exercise ${n} of ${of}`,
+      head: (
+        ticket: string,
+        n: number,
+        of: number,
+        kind: AcademyKind = "starter"
+      ): string => `${ticket} · ${ACADEMY_KINDS[kind]} ${n} of ${of}`,
       toward: (forks: string): string => `builds toward forks ${forks}`,
       tests: (fork: number, option: string): string =>
         `Tests the model behind fork ${fork}'s option ${option}`,
       words: "Words it works on",
       then: "Then",
       clarity: "Questions to have clarity on",
+      /** A tour (RR38): the decision it reads, and its stops. */
+      tour: {
+        decision: "The decision it reads",
+        /** A call or an epic, named as the owner finds it. */
+        decisionName: (decision: string): string =>
+          decision.startsWith("#")
+            ? `The epic ${decision}, and what its Reach weighed`
+            : `The call ${decision}, in docs/calls`,
+        stop: (n: number, of: number): string => `Stop ${n} of ${of}`,
+      },
+      /** A what-if (RR38): code that never lands, run by the routine first. */
+      whatIf: {
+        question: "What if",
+        where: (repo: string, commit: string): string =>
+          `${repo} · a patch at ${commit.slice(0, 7)}, never pushed`,
+        patch: "The patch",
+        run: "What shows the answer",
+        ran: "What happened when the routine ran it",
+        status: (status: number): string =>
+          status === 0
+            ? "Its command ended cleanly."
+            : "Its command ended with an error.",
+      },
       tick: "I did this at my desk",
       ticked: "Worked at your desk",
     },
