@@ -99,7 +99,7 @@ export const AREAS: ReadonlyArray<Area> = [
   },
 ]
 
-/** The most pasted errors one week is built from; a week has at most 4 tickets. */
+/** The most pasted errors one week is built from; Monday's week has at most 4 tickets. */
 export const SEEDS_MOST = 3
 
 /** One error pasted in a week that ended, and what the owner said about it. */

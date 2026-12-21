@@ -18,6 +18,10 @@
  * - a ticket's real code (RR32) carries a different number of lines than its
  *   reference names, or names the same lines twice. Whether those lines are
  *   the file's at that commit needs a clone, so `finish` reads them there.
+ *
+ * `revisionProblems` says whether one week revises another (C2565, RR34):
+ * the routine checks a revision with it before putting one, and the phone
+ * takes home's newer copy of a week it holds only when it passes.
  */
 import { programLines } from "@rust-rounds/lib/formats"
 import type { CodeExcerpt, Week, WeekV2 } from "@rust-rounds/lib/formats/week"
@@ -31,6 +35,7 @@ import { pathOf } from "@rust-rounds/lib/intake"
 import { describeProgramFinding, measureProgram } from "@rust-rounds/lib/lint"
 import {
   addDays,
+  canonicalJson,
   codeRefName,
   isoWeekOf,
   isRecord,
@@ -369,6 +374,50 @@ export function readWeek(input: unknown): WeekReading {
   checkDates(week, problems)
   checkTickets(week, problems)
   return problems.length === 0 ? { ok: true, week } : { ok: false, problems }
+}
+
+/** `week` without the lists a revision may add to, as one comparable text. */
+const fixedOf = (week: Week): string =>
+  canonicalJson({ ...week, sla: undefined, tickets: undefined })
+
+/**
+ * Why `after` doesn't revise `before`, or none (C2565, RR34 #4056): a
+ * revision changes no field but `sla` and `tickets`, keeps every row and
+ * ticket `before` holds, the same and in place, and adds at least one ticket
+ * after them. The routine can't see which tickets the owner has started, so
+ * it holds every one as started: a revision adds steps and changes none,
+ * and a draft's tickets never change under it.
+ */
+export function revisionProblems(
+  before: Week,
+  after: Week
+): Array<WeekProblem> {
+  const problems: Array<WeekProblem> = []
+  if (fixedOf(before) !== fixedOf(after))
+    problems.push({
+      at: "",
+      why: `a revision of ${before.id} changes nothing but adds SLA rows and tickets; copy every other field from the week before`,
+    })
+  for (const list of ["sla", "tickets"] as const) {
+    const kept: ReadonlyArray<unknown> = before[list]
+    const now: ReadonlyArray<unknown> = after[list]
+    kept.forEach((entry, index) => {
+      if (
+        index >= now.length ||
+        canonicalJson(entry) !== canonicalJson(now[index])
+      )
+        problems.push({
+          at: `${list}[${index}]`,
+          why: `the week before holds this ${list === "sla" ? "row" : "ticket"}; a revision keeps it as it was, in its place, and adds after it`,
+        })
+    })
+  }
+  if (after.tickets.length <= before.tickets.length)
+    problems.push({
+      at: "tickets",
+      why: `a revision adds at least one ticket after the ${before.tickets.length} the week before holds`,
+    })
+  return problems
 }
 
 /** The most bytes home keeps of a `/1` week file (paulgsc/server `WEEK_CEILING`). */

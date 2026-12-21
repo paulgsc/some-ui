@@ -143,11 +143,18 @@ export const RUBRIC: Record<z.infer<typeof RubricSchema>, string> = {
 const SPEAK_TO_MIN = 2
 const SPEAK_TO_MAX = 3
 const TICKETS_MIN = 2
-const TICKETS_MAX = 4
+/** The most tickets a week Monday's routine writes holds. */
+export const MONDAY_TICKETS_MOST = 4
+/**
+ * The most tickets any week holds (C2565, policy): Monday's four and up to
+ * two more that revisions fold in, a focus each (RR34, #4056).
+ */
+export const TICKETS_MAX = MONDAY_TICKETS_MOST + 2
 const FORKS_MIN = 1
 const FORKS_MAX = 6
 const OPTIONS_MIN = 2
 const OPTIONS_MAX = 6
+/** The fewest exercises a ticket's academy holds. */
 export const ACADEMY_MIN = 1
 export const ACADEMY_MAX = 8
 /** The most pieces of real code a ticket points at: a trace across both repos and one more. */
@@ -453,6 +460,12 @@ export const TicketV2Schema = z.strictObject({
     .min(1, codeCount)
     .max(CODE_MOST, codeCount)
     .optional(),
+  /**
+   * The focus it was folded in for (RR34, C2565): the line of the owner's
+   * take of it, `<week>:FOCUS:<at>` (`lib/week-play/take-of`), so a focus
+   * is never folded twice. Left out of every other ticket.
+   */
+  focus: z.string().min(1).optional(),
 })
 
 /** A ticket as the phone holds it: `/2`'s shape, which a `/1` ticket fits too. */

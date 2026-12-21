@@ -164,7 +164,8 @@ const AcademyItemValuesSchema = z.discriminatedUnion("kind", [
 ])
 export type AcademyItemValues = z.infer<typeof AcademyItemValuesSchema>
 
-const WeekTicketValuesSchema = TicketV2Schema.extend({
+// A focus is `fold`'s to name (C2565), never a Monday ticket's.
+const WeekTicketValuesSchema = TicketV2Schema.omit({ focus: true }).extend({
   academy: z
     .array(AcademyItemValuesSchema)
     .min(
@@ -212,3 +213,27 @@ export const ValuesSchema = z.strictObject({
   week: WeekValuesSchema.nullable(),
 })
 export type Values = z.infer<typeof ValuesSchema>
+
+const FOLD_SCHEMA = "some-ui.rust-fold-values/1"
+
+/** An ask's stamp (C2561), as its file in `prompt` is named. */
+const RUST_ASK_STAMP = /^rust-\d{8}T\d{9}Z$/
+
+/**
+ * What the on-call routine writes to fold a focus into a week (RR34,
+ * C2565): the ask it answers, the focus that ask is about, the open week it
+ * revises, and what it adds after the week's own: SLA rows its tickets may
+ * cite, and the tickets. A ticket is a Monday week's ticket, but seeded by
+ * no paste; `fold` marks each with the focus.
+ */
+export const FoldValuesSchema = z.strictObject({
+  schema: z.literal(FOLD_SCHEMA),
+  ask: z
+    .string()
+    .regex(RUST_ASK_STAMP, "an ask's stamp, like rust-20261220T180501234Z"),
+  week: z.string().regex(WEEK_ID),
+  /** The ask's `ref`: the line of the focus take, `<week>:FOCUS:<at>`. */
+  focus: z.string().min(1),
+  sla: z.array(SlaRowSchema),
+  tickets: z.array(WeekTicketValuesSchema.omit({ seed: true })).min(1),
+})

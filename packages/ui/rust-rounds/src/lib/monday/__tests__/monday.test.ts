@@ -43,7 +43,7 @@ import {
 } from "@rust-rounds/lib/sample-week"
 import { readWeek, WEEK_V2_MAX_BYTES } from "@rust-rounds/lib/week-check"
 import { isRecord } from "@some-ui/core-utils"
-import { ESSAY_DONE_VERSION, parseEssay } from "@some-ui/video-render"
+import { ESSAY_FOLD_VERSION, parseEssay } from "@some-ui/video-render"
 import { describe, expect, it } from "vitest"
 import { z } from "zod"
 
@@ -98,8 +98,8 @@ describe("the Monday routine, on the sample week", () => {
     // One week of answers: the role line waits for three (RR19, C269).
     expect(essay.value.weeks.role.fits).toBe("Not worked out yet")
     // Every essay takes the newest version (C841), which speaks only to
-    // what was done (C2553).
-    expect(essay.value.template.version).toBe(ESSAY_DONE_VERSION)
+    // what was done (C2553) and takes a week of six tickets (C2565).
+    expect(essay.value.template.version).toBe(ESSAY_FOLD_VERSION)
     expect(essay.value.weeks.concepts.map((c) => c.cells)).toEqual([
       [4],
       [4],
@@ -143,6 +143,22 @@ describe("the Monday routine, on the sample week", () => {
       expect.stringMatching(
         /^week: the week's file is \d+ bytes; home keeps a some-ui\.rust-week\/2 week of at most 131072/
       )
+    )
+  })
+
+  it("writes Monday's week with 2 to 4 tickets, leaving room for what a focus folds in (C2565)", () => {
+    const { bundle, history } = samplePrepared()
+    const full = values()
+    const [first] = full.week?.tickets ?? []
+    if (full.week === null || first === undefined)
+      throw new Error("the sample writes a next week")
+    full.week.tickets.push(
+      { ...first, id: "TB-104", figures: [] },
+      { ...first, id: "TB-105", figures: [] }
+    )
+    const done = finish({ bundle, history, values: full, runs: RUNS })
+    expect(done.ok ? [] : done.problems).toContainEqual(
+      "week: Monday's week holds 2 to 4 tickets, and this one holds 5; the rest is room for what a focus folds in"
     )
   })
 })

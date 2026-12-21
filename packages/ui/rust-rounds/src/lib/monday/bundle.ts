@@ -41,7 +41,8 @@ const PENDING_WEEKS = 2
 /** A file from the mailbox: its name and its body, parsed. */
 export type MailboxFile = { readonly name: string; readonly body: unknown }
 
-const WEEK_NAME = /^rust-week-(\d{4}-w\d{2})\.json$/
+/** A week in `brief`: the routine's, or a revision of it (`-r2` on, C2564). */
+const WEEK_NAME = /^rust-week-(\d{4}-w\d{2})(?:-r(\d+))?\.json$/
 const ESSAY_NAME = /^rust-essay-(\d{4}-w\d{2})(?:-r(\d+))?\.json$/
 
 /** What home heard in a take of one speak-to point (RR24): its words, nothing said, or nothing made out. */
@@ -243,24 +244,53 @@ export function judgedOf(history: History): Array<Judged> {
   })
 }
 
+/** `brief`'s weeks, each as its newest revision read. */
+export type BriefWeeks = {
+  /** Each week's newest revision this build reads, by id, with its number (the first is 1). */
+  readonly weeks: ReadonlyMap<
+    string,
+    { readonly rev: number; readonly week: Week }
+  >
+  /** Each week's newest revision named, read or not, by id: the next is one more. */
+  readonly named: ReadonlyMap<string, number>
+  readonly unread: ReadonlyArray<{ name: string; why: string }>
+}
+
+/**
+ * `brief`'s weeks, each as home serves it (paulgsc/server#1594): the newest
+ * revision it reads (C2564, C2565); one it doesn't read leaves the one
+ * before it standing.
+ */
+export function briefWeeks(brief: ReadonlyArray<MailboxFile>): BriefWeeks {
+  const weeks = new Map<string, { rev: number; week: Week }>()
+  const named = new Map<string, number>()
+  const unread: Array<{ name: string; why: string }> = []
+  for (const file of brief) {
+    const [, id, given] = WEEK_NAME.exec(file.name) ?? []
+    if (id === undefined) continue
+    const rev = given === undefined ? 1 : Number(given)
+    named.set(id, Math.max(named.get(id) ?? 0, rev))
+    const read = readWeek(file.body)
+    if (!read.ok || read.week.id !== id)
+      unread.push({ name: file.name, why: "not a week this build reads" })
+    else if ((weeks.get(id)?.rev ?? 0) < rev)
+      weeks.set(id, { rev, week: read.week })
+  }
+  return { weeks, named, unread }
+}
+
 function readBrief(brief: ReadonlyArray<MailboxFile>): {
   weeks: Array<Week>
   essays: Map<string, { rev: number; essay: Essay }>
   essayNames: Set<string>
   unread: Array<{ name: string; why: string }>
 } {
-  const weeks: Array<Week> = []
+  const held = briefWeeks(brief)
+  const weeks = [...held.weeks.values()].map(({ week }) => week)
   const essays = new Map<string, { rev: number; essay: Essay }>()
   const essayNames = new Set<string>()
-  const unread: Array<{ name: string; why: string }> = []
+  const unread = [...held.unread]
   for (const file of brief) {
-    const week = WEEK_NAME.exec(file.name)
-    if (week !== null) {
-      const read = readWeek(file.body)
-      if (read.ok && read.week.id === week[1]) weeks.push(read.week)
-      else unread.push({ name: file.name, why: "not a week this build reads" })
-      continue
-    }
     const [, id, rev] = ESSAY_NAME.exec(file.name) ?? []
     if (id === undefined) continue
     essayNames.add(id)

@@ -1,0 +1,220 @@
+/**
+ * `monday fold` (RR34 #4056, C2565): a focus the owner said, folded into
+ * the open week as a revision of it, with the answer that tells home the
+ * ask is answered (C2564).
+ *
+ * The revision is `rust-week-<id>-r<N>.json`, `N` one past the newest
+ * revision `brief` names of the week (the routine's own week is 1): the week
+ * as home serves it now, its newest revision read, with the values' SLA rows
+ * and tickets added after its own. Every ticket it held stays as it was, in
+ * its place (`revisionProblems`), since the routine can't see which ones
+ * the owner has started. Each ticket it adds names the focus (`focus`, the
+ * take's line). A week holds up to `TICKETS_MAX` tickets; a focus that
+ * would pass that, or whose revision would be too big for home even at
+ * its least, is refused, for the owner to say again for Monday.
+ *
+ * The answer is `rust-answer-<the stamp's digits>.json`, `folded`, put
+ * after the revision so home never reads the ask answered before the week
+ * is there. A focus is folded once: when any week in `brief` already holds
+ * a ticket for it (a run put the revision and ended before its answer),
+ * `fold` gives the answer alone.
+ */
+import type { RustcRun } from "@rust-rounds/lib/formats"
+import {
+  ACADEMY_MIN,
+  TICKETS_MAX,
+  WeekV2Schema,
+} from "@rust-rounds/lib/formats/week"
+import type { CodeHeads, MailboxFile } from "@rust-rounds/lib/monday/bundle"
+import { briefWeeks } from "@rust-rounds/lib/monday/bundle"
+import type { Finished, WhatIfRun } from "@rust-rounds/lib/monday/finish"
+import { checkBuilt, ticketOf } from "@rust-rounds/lib/monday/finish"
+import { FoldValuesSchema } from "@rust-rounds/lib/monday/values"
+import {
+  describeWeekProblem,
+  oversizeWeek,
+  readWeek,
+  revisionProblems,
+} from "@rust-rounds/lib/week-check"
+import { takeOf } from "@rust-rounds/lib/week-play/take-of"
+import type { ReadFile } from "@some-ui/core-utils"
+
+/** The answer's schema, as the Jobs mailbox holds it (`apps/mailbox`, C2564). */
+const ANSWER_SCHEMA = "some-ui.rust-answer/1"
+
+/** What `fold` says of a week with no room for the focus (C2565). */
+const FULL =
+  "the week is full: answer the ask refused, with the note 'the week is full; say it again for Monday'"
+
+/** The name of the answer to the ask stamped `stamp`. */
+export const answerName = (stamp: string): string =>
+  `rust-answer-${stamp.replace(/^rust-/, "")}.json`
+
+/** The files to put, the revision then the answer, or every problem at once. */
+export function fold({
+  brief,
+  now,
+  values: input,
+  runs,
+  tried = {},
+  heads,
+  read,
+}: {
+  /** The mailbox's `brief` folder's weeks, as `monday pull` writes them. */
+  readonly brief: ReadonlyArray<MailboxFile>
+  readonly now: Date
+  readonly values: unknown
+  /** The new tickets' programs and starters, run with rustc, by `programsOf`'s keys. */
+  readonly runs: Readonly<Record<string, RustcRun>>
+  /** The new tickets' what-ifs (RR38), run at their bases, by `whatIfsOf`'s keys. */
+  readonly tried?: Readonly<Record<string, WhatIfRun>>
+  /** Each repository's commit, from the clones given (RR32); none given, none read. */
+  readonly heads: CodeHeads
+  readonly read: ReadFile
+}): Finished {
+  const parsed = FoldValuesSchema.safeParse(input)
+  if (!parsed.success)
+    return {
+      ok: false,
+      problems: parsed.error.issues.map(
+        (issue) => `fold.${issue.path.join(".")}: ${issue.message}`
+      ),
+    }
+  const values = parsed.data
+  if (takeOf(values.focus)?.kind !== "focus")
+    return {
+      ok: false,
+      problems: [
+        `fold.focus: ${values.focus} isn't a focus take's line, <week>:FOCUS:<at>; copy the ask's ref`,
+      ],
+    }
+  if (brief.some((file) => file.name === answerName(values.ask)))
+    return {
+      ok: false,
+      problems: [
+        `ask: ${values.ask} is answered already (${answerName(values.ask)}); fold nothing for it`,
+      ],
+    }
+  const held = briefWeeks(brief)
+  const before = held.weeks.get(values.week)
+  if (before === undefined)
+    return {
+      ok: false,
+      problems: [`week: brief holds no week ${values.week} this build reads`],
+    }
+  // A revision this build can't read may hold tickets, a focus's included:
+  // building past it would drop them, and missing it fold a focus twice.
+  const skipped = [...held.named].filter(
+    ([id, rev]) => rev > 1 && rev !== held.weeks.get(id)?.rev
+  )
+  if (skipped.length > 0)
+    return {
+      ok: false,
+      problems: skipped.map(
+        ([id, rev]) =>
+          `week: brief's newest revision of ${id} is r${rev}, which this build doesn't read; pull main and run again, so nothing it added is dropped`
+      ),
+    }
+  const newest = held.named.get(values.week) ?? before.rev
+  const answer = {
+    name: answerName(values.ask),
+    body: {
+      schema: ANSWER_SCHEMA,
+      prompt: values.ask,
+      at: now.toISOString(),
+      outcome: "folded",
+    },
+  }
+  // Any week: a run may have folded it into last week before Monday's opened.
+  if (
+    [...held.weeks.values()].some(({ week }) =>
+      week.tickets.some((ticket) => ticket.focus === values.focus)
+    )
+  )
+    return { ok: true, files: [answer] }
+  const opens = Date.parse(before.week.opens)
+  const due = Date.parse(before.week.due)
+  if (now.getTime() < opens || now.getTime() > due)
+    return {
+      ok: false,
+      problems: [
+        `week: ${values.week} isn't open now (${now.toISOString()}); a focus folds into the week open when it is answered`,
+      ],
+    }
+  const count = before.week.tickets.length + values.tickets.length
+  if (count > TICKETS_MAX)
+    return {
+      ok: false,
+      problems: [
+        `week: ${values.week} would hold ${count} tickets, and a week holds at most ${TICKETS_MAX}; ${FULL}`,
+      ],
+    }
+
+  const problems: Array<string> = []
+  const built = values.tickets.map((ticket) =>
+    ticketOf(ticket, values.week, heads, tried, read, problems)
+  )
+  // An academy item refused leaves the ticket short: fold stops there.
+  if (built.some(({ refused }) => refused)) return { ok: false, problems }
+  const added = built.map(({ ticket }) => ({ ...ticket, focus: values.focus }))
+  const reading = readWeek({
+    ...before.week,
+    sla: [...before.week.sla, ...values.sla],
+    tickets: [...before.week.tickets, ...added],
+  })
+  if (!reading.ok)
+    return {
+      ok: false,
+      problems: [
+        ...problems,
+        ...reading.problems.map((p) => `week: ${describeWeekProblem(p)}`),
+      ],
+    }
+  for (const problem of revisionProblems(before.week, reading.week))
+    problems.push(`week: ${describeWeekProblem(problem)}`)
+  checkBuilt(
+    reading.week.tickets.slice(before.week.tickets.length),
+    runs,
+    problems
+  )
+  const file = WeekV2Schema.safeParse(reading.week)
+  if (!file.success)
+    problems.push(
+      `week: ${values.week} is a /1 week, and only a /2 week is revised`
+    )
+  else {
+    const oversize = oversizeWeek(file.data)
+    // The week is full when even the least the new tickets can be, their
+    // academies at ACADEMY_MIN, doesn't fit home's size: then the focus
+    // can't be folded, as when it would make a seventh ticket.
+    const least = {
+      ...file.data,
+      tickets: file.data.tickets.map((ticket, i) =>
+        i < before.week.tickets.length
+          ? ticket
+          : { ...ticket, academy: ticket.academy.slice(0, ACADEMY_MIN) }
+      ),
+    }
+    if (oversize !== null && oversizeWeek(least) !== null)
+      return {
+        ok: false,
+        problems: [
+          `week: ${values.week} is too big for home even with your ticket's academy at ${ACADEMY_MIN} exercise; ${FULL}`,
+        ],
+      }
+    if (oversize !== null)
+      problems.push(
+        `week: ${describeWeekProblem(oversize)}: shorten your ticket, never the week's own`
+      )
+  }
+  if (problems.length > 0 || !file.success) return { ok: false, problems }
+
+  const rev = newest + 1
+  return {
+    ok: true,
+    files: [
+      { name: `rust-week-${values.week}-r${rev}.json`, body: file.data },
+      answer,
+    ],
+  }
+}

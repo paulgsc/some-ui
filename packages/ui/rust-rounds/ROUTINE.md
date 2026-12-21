@@ -491,10 +491,10 @@ there:
    ask), and you take it no further. Of the rest, an ask is **due** once its
    `due` has passed; one not yet due waits: home starts you again at its
    time. A refused ask with no answer yet gets one in step 4, due or not.
-4. Answer each due, unanswered ask by its `ask`, oldest `due` first. The
-   steps for `try` and for `focus` are written by their stories (RR36 and
-   RR34), as are the files they put. When an ask's steps have put what they
-   put, put its answer last, in `brief`:
+4. Answer each due, unanswered ask by its `ask`, oldest `due` first. A
+   `focus` ask follows "Folding a focus" below, which puts its answer
+   itself. The steps for `try` are RR36's, still to be written. When an
+   ask's steps have put what they put, put its answer last, in `brief`:
    `rust-answer-<the stamp without rust->.json` (as
    `rust-answer-20261220T180501234Z.json`) holding
    `{"schema":"some-ui.rust-answer/1","prompt","at","outcome"}`, the ask's
@@ -510,7 +510,9 @@ there:
 5. Summarize, every line that applies:
    - each refused ask by its name, and the check it failed;
    - each due ask waiting on its paste or take, by its stamp;
-   - each ask you answered by its stamp and `ask`, and what you put;
+   - each ask you answered by its stamp and `ask`, and what you put (for a
+     focus, the revision's name and the ticket it added);
+   - each focus waiting on its week, by its stamp (none open yet);
    - for each kind with no steps yet, how many of its asks are due and
      unanswered, and the stamp of the one whose `due` is latest;
    - for RR36's measure: of the due asks you didn't refuse, the stamp and
@@ -519,3 +521,64 @@ there:
      fire started which run, and that is where the delay is read.
 
    If nothing was refused and no ask is due, say so in one line.
+
+### Folding a focus
+
+A `focus` ask is a goal the owner said on the phone, for the routine to make
+a step of the week (RR34, #4056): a defect, a story, or knowing their own
+architecture (home deploy's commands, say, toward a cheat sheet they write).
+It is folded into the week open now as a revision of it (C2564, C2565):
+`rust-week-<id>-r<N>.json` in `brief`, the week as it stands with your
+ticket added after its own. Every ticket the week holds stays as it was:
+you can't see which ones the owner has started, so you change none.
+
+1. Read what home heard in the ask's take, from `transcript`. Until home has
+   heard it, the ask waits (step 4 above puts no answer for it).
+2. Do "Before you start" in full, rustc and the server's clone included, then
+   `pnpm monday pull --to <run>` into a new `<run>`. The week to fold into is
+   the one open now (`opens` passed and `due` not): read it from
+   `<run>/brief`, as its newest revision there, the highest `-r<N>` that
+   reads (the routine's own week is the plain name). With none open, the
+   ask waits: Monday's week isn't in the mailbox yet.
+3. Write `<run>/fold.json`:
+   `{"schema":"some-ui.rust-fold-values/1","ask","week","focus","sla":[…],"tickets":[…]}`,
+   the ask's stamp, the week's id, the ask's `ref` (the focus take's line,
+   which `fold` writes on every ticket it adds, so the focus is never
+   folded twice), and one ticket for the focus, written as
+   "Next week" says a ticket is, on the owner's real code. Its id goes on
+   from the week's (`TB-104` after `TB-103`), and each figure's from every
+   id the week uses. `sla` holds only rows you add, with ids the week
+   doesn't use, for your ticket to cite; leave it empty when the week's
+   rows serve. Never copy a ticket of the week into it: `fold` adds yours
+   after them. Everything else of the week stays as it is, its
+   `references` too.
+4. `pnpm monday fold --from <run> --repo paulgsc/server=<run>/server`
+   (leave `--repo` out when the clone failed). It runs your ticket's
+   programs with rustc and checks the revision as `finish` checks a week.
+   Fix every problem it lists and run it again. When the week's file is
+   over home's size, shorten your ticket: the week's own tickets stay. Four
+   problems are not yours to fix:
+   - the week isn't open: the ask waits, as in step 2;
+   - the ask is answered already: fold nothing for it;
+   - brief's newest revision of a week is one this checkout doesn't
+     read: stop, and say so in the summary;
+   - the week is full (it would hold more than 6 tickets, or be too big
+     for home even with your ticket's academy at one exercise): answer the
+     ask `refused`
+     (On call's step 4), with the note `the week is full; say it again for
+     Monday`, and fold nothing.
+
+   When a week already holds a ticket for the focus (a run put the
+   revision and ended before its answer, this week or last), `fold` writes
+   the answer alone, though it still runs your ticket: put the answer in
+   step 5.
+
+5. `pnpm monday put --from <run>`. It puts the revision, then the answer
+   (`folded`), and never the answer over a revision that wasn't put. When
+   a put fails, run the same `put` again from the same `<run>`: a name
+   that already holds those bytes takes them again. If the revision's put
+   is refused because that name holds another revision, another run is
+   folding into the week: fold nothing more for this ask, and say so in
+   the summary. Home starts you again, and then On call's step 3 finds the
+   ask answered, or `fold` finds its focus in a week and writes the
+   answer alone.
