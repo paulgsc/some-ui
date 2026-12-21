@@ -209,6 +209,10 @@ async function prepareIn(
               .join(", ") || "no clone given"
       }`,
       ...bundle.unread.map((u) => `unread: ${u.name}, ${u.why}`),
+      ...bundle.newer.map(
+        (n) =>
+          `stop: brief's newest revision of ${n.week} is r${n.rev}, which this checkout doesn't read; pull main and prepare again`
+      ),
     ].join("\n")
   )
 }

@@ -317,6 +317,7 @@ function readBrief(brief: ReadonlyArray<MailboxFile>): {
   essays: Map<string, { rev: number; essay: Essay }>
   essayNames: Set<string>
   unread: Array<{ name: string; why: string }>
+  newer: Array<{ week: string; rev: number }>
 } {
   const held = briefWeeks(brief)
   const weeks = [...held.weeks.values()].map(({ week }) => week)
@@ -336,7 +337,7 @@ function readBrief(brief: ReadonlyArray<MailboxFile>): {
     }
   }
   weeks.sort((a, b) => (a.id < b.id ? -1 : 1))
-  return { weeks, essays, essayNames, unread }
+  return { weeks, essays, essayNames, unread, newer: newerRevisions(held) }
 }
 
 /**
@@ -524,7 +525,7 @@ export function prepare({
   /** Each repository's commit, from the clones given (RR32); none given, none read. */
   readonly code?: CodeHeads
 }): Prepared {
-  const { weeks, essays, essayNames, unread } = readBrief(brief)
+  const { weeks, essays, essayNames, unread, newer } = readBrief(brief)
   const heard = heardByNote(transcripts)
   const finals = new Map<string, WeekRecord>()
   for (const input of records) {
@@ -645,7 +646,7 @@ export function prepare({
       waiting,
       next,
       unread,
-      newer: newerRevisions(briefWeeks(brief)),
+      newer,
     },
     history,
   }
