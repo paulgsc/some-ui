@@ -1,0 +1,23 @@
+{
+  "id": "C2566",
+  "made": "2026-12-21",
+  "by": "claude",
+  "paths": [
+    "server:crates/db/rust_round/src/week.rs",
+    "server:apps/servers/file_host/src/mailbox/pass.rs",
+    "some-ui:packages/ui/rust-rounds/src/lib/monday/bundle.ts"
+  ],
+  "chose": "Home serves a Rust Rounds week as its newest revision that reads (paulgsc/server#1594, RR34): of `rust-week-<id>.json` and its revisions `rust-week-<id>-r<N>.json` (C2564), the one with the highest N that passes home's week check, the plain name being 1. A revision home can't read leaves the week at the one before it, and every revision stays kept. `monday`'s brief reader (`briefWeeks`) reads `brief` the same way, so the routine judges the week home recorded. Home doesn't check that a revision keeps the tickets before it (C2565): the routine checks that before putting one, and the phone before taking one, so a copy that changes a held ticket is served by home but never shown in place of what the phone holds.",
+  "options": [
+    "the newest revision that reads, else the one before (chosen)",
+    "the newest revision named, read or not: rejected, one bad put would leave the week with no body home can serve",
+    "home checks the revision rule too: rejected, home reads only what it needs of a week, and the phone and the routine already hold the rule",
+    "a revision replaces the week's row: rejected, a mailbox name holds one body for good, and the record keeps what the owner was shown"
+  ],
+  "gray": "It decides which copy of the owner's week home serves when the routine puts more than one, which the owner sees on the phone.",
+  "undo": "Have home serve the plain name only; revisions stay kept in the mailbox, unread.",
+  "refs": [
+    "#4056",
+    "server#1594"
+  ]
+}
