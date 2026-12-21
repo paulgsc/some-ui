@@ -11,8 +11,23 @@ import {
 } from "@rust-rounds/lib/box-commands/runtime"
 import { describe, expect, it } from "vitest"
 
-/** Runs `command` in bash with Vim and rustc stood in for, under `cache`; prints what was opened. */
-function paste(command: string, cache: string): string {
+/** The environment with nothing of git's own: a hook's `GIT_DIR` never reaches the test's repositories. */
+const clean = (): NodeJS.ProcessEnv =>
+  Object.fromEntries(
+    Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_"))
+  )
+
+/**
+ * Runs `command` in bash with Vim and rustc stood in for, under `cache`,
+ * with GitHub's address for each of `origins` read as that local
+ * repository; prints what was opened.
+ */
+function paste(
+  command: string,
+  cache: string,
+  origins: Readonly<Record<string, string>> = {}
+): string {
+  const redirects = Object.entries(origins)
   return execFileSync(
     "bash",
     [
@@ -24,7 +39,20 @@ function paste(command: string, cache: string): string {
       ].join("\n"),
     ],
     {
-      env: { ...process.env, XDG_CACHE_HOME: cache, HOME: cache },
+      env: {
+        ...clean(),
+        XDG_CACHE_HOME: cache,
+        HOME: cache,
+        GIT_CEILING_DIRECTORIES: cache,
+        GIT_CONFIG_NOSYSTEM: "1",
+        GIT_CONFIG_COUNT: String(redirects.length),
+        ...Object.fromEntries(
+          redirects.flatMap(([repo, local], i) => [
+            [`GIT_CONFIG_KEY_${i}`, `url.file://${local}.insteadOf`],
+            [`GIT_CONFIG_VALUE_${i}`, `https://github.com/${repo}`],
+          ])
+        ),
+      },
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
     }
@@ -32,17 +60,34 @@ function paste(command: string, cache: string): string {
 }
 
 const git = (cwd: string, ...args: Array<string>): string =>
-  execFileSync("git", args, {
+  execFileSync("git", ["-c", "commit.gpgsign=false", ...args], {
     cwd,
     encoding: "utf8",
     env: {
-      ...process.env,
+      ...clean(),
+      GIT_CONFIG_NOSYSTEM: "1",
       GIT_AUTHOR_NAME: "t",
       GIT_AUTHOR_EMAIL: "t@t",
       GIT_COMMITTER_NAME: "t",
       GIT_COMMITTER_EMAIL: "t@t",
     },
   }).trim()
+
+/** A repository with two commits of one file, serving filtered clones; and its first commit. */
+function origin(at: string): { dir: string; first: string } {
+  const dir = join(at, "origin")
+  mkdirSync(join(dir, "a dir"), { recursive: true })
+  git(dir, "init", "-q")
+  git(dir, "config", "uploadpack.allowFilter", "true")
+  git(dir, "config", "uploadpack.allowAnySHA1InWant", "true")
+  writeFileSync(join(dir, "a dir", "it's.rs"), "fn first() {}\n")
+  git(dir, "add", ".")
+  git(dir, "commit", "-qm", "first")
+  const first = git(dir, "rev-parse", "HEAD")
+  writeFileSync(join(dir, "a dir", "it's.rs"), "fn later() {}\n")
+  git(dir, "commit", "-qam", "later")
+  return { dir, first }
+}
 
 const commandFor = (
   commands: ReadonlyArray<BoxCommand>,
@@ -62,53 +107,56 @@ describe("boxCommands", () => {
 
   it("opens real code in Vim at its line, in a checkout of its commit made once", () => {
     const cache = mkdtempSync(join(tmpdir(), "rr-"))
-    const origin = join(cache, "origin")
-    mkdirSync(join(origin, "a dir"), { recursive: true })
-    git(origin, "init", "-q")
-    writeFileSync(join(origin, "a dir", "it's.rs"), "fn first() {}\n")
-    git(origin, "add", ".")
-    git(origin, "commit", "-qm", "first")
-    const commit = git(origin, "rev-parse", "HEAD")
-    writeFileSync(join(origin, "a dir", "it's.rs"), "fn later() {}\n")
-    git(origin, "commit", "-qam", "later")
-    // `rr` keeps its own clone, here one of `origin` (the command clones GitHub's when there is none).
-    git(
-      cache,
-      "clone",
-      "-q",
-      "--no-checkout",
-      origin,
-      join(cache, "rr", "some-ui")
-    )
-
+    const { dir, first } = origin(cache)
+    const origins = { "paulgsc/some-ui": dir }
     const commands = boxCommands({
       kind: "code",
-      ref: { repo: "some-ui", commit, path: "a dir/it's.rs", lines: [1, 1] },
+      ref: {
+        repo: "some-ui",
+        commit: first,
+        path: "a dir/it's.rs",
+        lines: [1, 1],
+      },
     })
-    const checkout = join(cache, "rr", `some-ui@${commit.slice(0, 12)}`)
-    const opened = paste(commandFor(commands, "openCode"), cache)
+    const checkout = join(cache, "rr", `some-ui@${first.slice(0, 12)}`)
+    // The first paste clones, fetches the commit and makes its checkout.
+    const opened = paste(commandFor(commands, "openCode"), cache, origins)
     expect(opened).toBe(
       `vim +1 ${checkout}/a dir/it's.rs in ${process.cwd()}\nfn first() {}\n`
     )
     // Pasted again, the checkout is reused as it is.
-    expect(paste(commandFor(commands, "openCode"), cache)).toBe(opened)
-    expect(paste(`${commandFor(commands, "goToCode")} && pwd`, cache)).toBe(
-      `${checkout}\n`
-    )
+    expect(paste(commandFor(commands, "openCode"), cache, origins)).toBe(opened)
+    expect(
+      paste(`${commandFor(commands, "goToCode")} && pwd`, cache, origins)
+    ).toBe(`${checkout}\n`)
   })
 
-  it("opens nothing when the checkout can't be made", () => {
+  it("opens nothing when the clone doesn't hold the commit", () => {
     const cache = mkdtempSync(join(tmpdir(), "rr-"))
-    mkdirSync(join(cache, "rr", "server"), { recursive: true })
+    const { dir } = origin(cache)
     const [open] = boxCommands({
       kind: "code",
       ref: {
-        repo: "server",
+        repo: "some-ui",
         commit: "a".repeat(40),
         path: "x.rs",
         lines: [3, 9],
       },
     })
+    expect(() =>
+      paste(open?.command ?? "", cache, { "paulgsc/some-ui": dir })
+    ).toThrow()
+  })
+
+  it("never acts on a folder in the clone's place that isn't one", () => {
+    const cache = mkdtempSync(join(tmpdir(), "rr-"))
+    const { first } = origin(cache)
+    mkdirSync(join(cache, "rr", "server", "kept"), { recursive: true })
+    const [open] = boxCommands({
+      kind: "code",
+      ref: { repo: "server", commit: first, path: "x.rs", lines: [1, 1] },
+    })
+    // Its clone refuses the folder already there, and nothing goes on.
     expect(() => paste(open?.command ?? "", cache)).toThrow()
   })
 

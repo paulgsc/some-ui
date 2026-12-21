@@ -438,7 +438,7 @@ export const WEEK_WORDS = {
     /** The commands bubble (RR37, C2611): what each command for the box does. */
     commands: {
       open: "Commands for your box",
-      line: "Paste one in your box's shell. Each makes what it needs the first time, under ~/.cache/rr, and reuses it after.",
+      line: "Paste one in your box's shell. Each makes what it needs the first time, in an rr folder in your cache, and reuses it after.",
       copy: "Copy",
       does: {
         openCode:
