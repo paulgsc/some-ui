@@ -90,14 +90,20 @@ export function fold({
       ok: false,
       problems: [`week: brief holds no week ${values.week} this build reads`],
     }
-  const newest = held.named.get(values.week) ?? before.rev
-  if (newest !== before.rev)
+  // A revision this build can't read may hold tickets, a focus's included:
+  // building past it would drop them, and missing it fold a focus twice.
+  const skipped = [...held.named].filter(
+    ([id, rev]) => rev > 1 && rev !== held.weeks.get(id)?.rev
+  )
+  if (skipped.length > 0)
     return {
       ok: false,
-      problems: [
-        `week: brief's newest revision of ${values.week} is r${newest}, which this build doesn't read; pull main and run again, so nothing it added is dropped`,
-      ],
+      problems: skipped.map(
+        ([id, rev]) =>
+          `week: brief's newest revision of ${id} is r${rev}, which this build doesn't read; pull main and run again, so nothing it added is dropped`
+      ),
     }
+  const newest = held.named.get(values.week) ?? before.rev
   const answer = {
     name: answerName(values.ask),
     body: {

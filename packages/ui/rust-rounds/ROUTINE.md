@@ -509,7 +509,7 @@ you can't see which ones the owner has started, so you change none.
    problems are not yours to fix:
    - the week isn't open: the ask waits, as in step 2;
    - the ask is answered already: fold nothing for it;
-   - brief's newest revision of the week is one this checkout doesn't
+   - brief's newest revision of a week is one this checkout doesn't
      read: stop, and say so in the summary;
    - the week would hold more than 6 tickets: answer the ask `refused`
      (On call's step 4), with the note `the week is full; say it again for
@@ -527,5 +527,5 @@ you can't see which ones the owner has started, so you change none.
    is refused because that name holds another revision, another run is
    folding into the week: fold nothing more for this ask, and say so in
    the summary. Home starts you again, and then On call's step 3 finds the
-   ask answered, or `fold` finds its focus in the week and writes the
+   ask answered, or `fold` finds its focus in a week and writes the
    answer alone.
