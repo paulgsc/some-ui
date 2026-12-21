@@ -188,6 +188,37 @@ describe("boxCommands", () => {
     expect(() => paste(open?.command ?? "", cache)).toThrow()
   })
 
+  it("makes a what-if's branch from its patch on the box, once, and runs it there (RR38)", () => {
+    const cache = mkdtempSync(join(tmpdir(), "rr-"))
+    const { dir, first } = origin(cache)
+    const origins = { "paulgsc/some-ui": dir }
+    const patch = [
+      "--- a/a dir/it's.rs",
+      "+++ b/a dir/it's.rs",
+      "@@ -1 +1 @@",
+      "-fn first() {}",
+      "+fn what_if() {}",
+      "",
+    ].join("\n")
+    const commands = boxCommands({
+      kind: "whatIf",
+      repo: "some-ui",
+      base: first,
+      name: "no-stale-guard",
+      patch,
+      run: "cat 'a dir/it'\\''s.rs'",
+    })
+    const checkout = join(cache, "rr", "some-ui@academy-no-stale-guard")
+    const there = `${commandFor(commands, "switchWhatIf")} && pwd && git branch --show-current`
+    const made = paste(there, cache, origins)
+    expect(made).toBe(`${checkout}\nacademy/no-stale-guard\n`)
+    // Pasted again, the branch is gone to as it is: the patch isn't applied twice.
+    expect(paste(there, cache, origins)).toBe(made)
+    expect(paste(commandFor(commands, "runWhatIf"), cache, origins)).toBe(
+      "fn what_if() {}\n"
+    )
+  })
+
   it("puts a starter on the desk once, and opens or runs it there", () => {
     const cache = mkdtempSync(join(tmpdir(), "rr-"))
     const starter = 'fn main() {\n    println!("RR_MAIN");\n}\nRR_MAIN\n'

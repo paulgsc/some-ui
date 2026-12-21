@@ -12,7 +12,8 @@ import type { RustcRun } from "@rust-rounds/lib/formats"
 import { CodeRepoSchema } from "@rust-rounds/lib/formats/code-ref"
 import type { CodeHeads, Prepared } from "@rust-rounds/lib/monday/bundle"
 import { prepare } from "@rust-rounds/lib/monday/bundle"
-import { finish, programsOf } from "@rust-rounds/lib/monday/finish"
+import type { WhatIfRun } from "@rust-rounds/lib/monday/finish"
+import { finish, programsOf, whatIfsOf } from "@rust-rounds/lib/monday/finish"
 import { notesNamed } from "@rust-rounds/lib/monday/mailbox"
 import { indexWeeks, WeekRecordSchema } from "@rust-rounds/lib/monday/record"
 import type { Ran } from "@rust-rounds/lib/monday/rustc"
@@ -256,6 +257,75 @@ async function runPrograms(values: unknown): Promise<Record<string, RustcRun>> {
   return runs
 }
 
+/** How long a what-if's command may run: a test run of one package, with its install. */
+const WHAT_IF_SECONDS = 15 * 60
+
+/**
+ * Each of the values' week's what-ifs (RR38), run as the owner's box would:
+ * a checkout of its base from its repository's clone (fetched when the
+ * clone lacks it), its patch applied, then its command from the checkout's
+ * root, by the keys `finish` reads them by. The checkout goes once run.
+ */
+async function tryWhatIfs(
+  values: unknown,
+  code: CodeFile
+): Promise<Record<string, WhatIfRun>> {
+  const parsed = ValuesSchema.safeParse(values)
+  if (!parsed.success || parsed.data.week === null) return {}
+  const tried: Record<string, WhatIfRun> = {}
+  for (const each of whatIfsOf(parsed.data.week.tickets, headsOf(code))) {
+    const clone = code[each.repo]?.clone
+    if (clone === undefined) {
+      tried[each.key] = { applied: false, why: `no clone of ${each.repo}` }
+      continue
+    }
+    const has = (): boolean =>
+      spawnSync("git", ["-C", clone, "cat-file", "-e", `${each.base}^{commit}`])
+        .status === 0
+    if (!has())
+      spawnSync("git", ["-C", clone, "fetch", "-q", "origin", each.base])
+    const parent = await mkdtemp(join(tmpdir(), "rust-what-if-"))
+    const dir = join(parent, "tree")
+    const added = spawnSync(
+      "git",
+      ["-C", clone, "worktree", "add", "-q", "--detach", dir, each.base],
+      { encoding: "utf8" }
+    )
+    if (added.status !== 0) {
+      tried[each.key] = { applied: false, why: added.stderr.trim() }
+      await rm(parent, { recursive: true, force: true })
+      continue
+    }
+    try {
+      const applied = spawnSync("git", ["-C", dir, "apply"], {
+        input: each.patch.endsWith("\n") ? each.patch : `${each.patch}\n`,
+        encoding: "utf8",
+      })
+      if (applied.status !== 0) {
+        tried[each.key] = { applied: false, why: applied.stderr.trim() }
+        continue
+      }
+      const ran = spawnSync("bash", ["-c", `${each.run} 2>&1`], {
+        cwd: dir,
+        encoding: "utf8",
+        input: "",
+        timeout: WHAT_IF_SECONDS * 1000,
+        maxBuffer: 64 * 1024 * 1024,
+      })
+      tried[each.key] = {
+        applied: true,
+        // A run stopped by its time limit has no status: it counts as failed.
+        status: ran.status ?? 124,
+        tail: ran.stdout,
+      }
+    } finally {
+      spawnSync("git", ["-C", clone, "worktree", "remove", "--force", dir])
+      await rm(parent, { recursive: true, force: true })
+    }
+  }
+  return tried
+}
+
 /**
  * The bundle `prepare` wrote is made again from the same folder and moment,
  * so `finish` builds from code's facts, never from a bundle edited since.
@@ -272,12 +342,16 @@ async function finishIn(dir: string): Promise<void> {
   const values = await readJson(join(dir, "values.json"))
   const runs = await runPrograms(values)
   await writeFile(join(dir, "runs.json"), jsonText(runs))
+  const code = await codeIn(dir)
+  const tried = await tryWhatIfs(values, code)
+  await writeFile(join(dir, "what-ifs.json"), jsonText(tried))
   const finished = finish({
     bundle,
     history,
     values,
     runs,
-    read: readerOf(await codeIn(dir)),
+    tried,
+    read: readerOf(code),
   })
   if (!finished.ok)
     fail(["not ready:", ...finished.problems.map((p) => `- ${p}`)])

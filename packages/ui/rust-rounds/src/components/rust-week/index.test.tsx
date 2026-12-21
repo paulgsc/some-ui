@@ -720,6 +720,90 @@ describe("a ticket's flow (RR25, RR29)", () => {
     unmount()
   })
 
+  it("opens a tour along the code and a what-if, with its run folded and its commands (RR38)", async () => {
+    vi.setSystemTime(new Date("2026-11-19T18:00:00Z"))
+    const code: CodeExcerpt = {
+      repo: "some-ui",
+      commit: "1afd7030d2be8bc47f742b75a12198a0da6387c1",
+      path: "oxlint.config.ts",
+      lines: [1, 2],
+      text: "export default {\n  rules: {},",
+    }
+    const shared = {
+      why: "Why it is so.",
+      forks: [1],
+      tests: [{ fork: 1, option: "A" }],
+      keywords: ["Oxlint"],
+      clarity: ["What did it cost?"],
+    }
+    const academy = [
+      {
+        kind: "tour" as const,
+        title: "Why lint runs on Oxlint",
+        ...shared,
+        decision: "#3854",
+        stops: [{ says: "Every rule, in one place.", code }],
+      },
+      {
+        kind: "whatIf" as const,
+        title: "Drop the stale guard",
+        ...shared,
+        name: "no-stale-guard",
+        repo: "some-ui" as const,
+        base: code.commit,
+        patch: "--- a/x\n+++ b/x\n@@ -1 +1 @@\n-a\n+b\n",
+        question: "What if a late copy answer weren't stale?",
+        run: "pnpm exec vitest run x",
+        ran: { status: 1, tail: "1 failed" },
+      },
+      ...first.academy,
+    ]
+    const week = {
+      ...read.week,
+      tickets: [{ ...first, academy }, ...read.week.tickets.slice(1)],
+    }
+    const copied: Array<string> = []
+    const phone = {
+      ...ports(inMemoryStorage()),
+      week: { ...FLOWED, week },
+      perPoint: true,
+      copy: (text: string): Promise<void> => {
+        copied.push(text)
+        return Promise.resolve()
+      },
+    }
+    const { unmount } = render(<RustWeek ports={phone} />)
+    await settle()
+    press(new RegExp(`^${WORDS.ticketLabel(first.id, first.title)}`))
+    press(FLOW.read.toAcademy)
+    expect(
+      screen.getByText(FLOW.academy.head(1, "1", "tour"))
+    ).toBeInTheDocument()
+    press(/Why lint runs on Oxlint/)
+    expect(
+      screen.getByText(FLOW.exercise.tour.decisionName("#3854"))
+    ).toBeInTheDocument()
+    expect(screen.getByText("Every rule, in one place.")).toBeInTheDocument()
+    press(FLOW.exercise.back)
+    press(/Drop the stale guard/)
+    expect(
+      screen.getByText("What if a late copy answer weren't stale?")
+    ).toBeInTheDocument()
+    // What the routine's run did is there, folded until the owner opens it.
+    const ran = screen.getByText(FLOW.exercise.whatIf.status(1))
+    expect(ran.closest("details")).not.toHaveAttribute("open")
+    fireEvent.click(screen.getByRole("button", { name: FLOW.commands.open }))
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: `${FLOW.commands.copy}: ${FLOW.commands.does.runWhatIf}`,
+      })
+    )
+    await settle()
+    expect(copied[0]).toContain("-b 'academy/no-stale-guard'")
+    expect(copied[0]).toMatch(/&& pnpm exec vitest run x$/)
+    unmount()
+  })
+
   it("shows no code section on a ticket that reads none", async () => {
     vi.setSystemTime(new Date("2026-11-19T18:00:00Z"))
     const phone = { ...ports(inMemoryStorage()), week: FLOWED, perPoint: true }

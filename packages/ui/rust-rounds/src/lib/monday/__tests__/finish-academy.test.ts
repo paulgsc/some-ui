@@ -1,0 +1,269 @@
+/**
+ * The academy on real code (RR38, #4060): a tour's stops pinned and read as
+ * a ticket's code is, and a what-if at its base, with what its run did held
+ * to what the model said. The family: the week before or from
+ * `ACADEMY_ON_CODE_FROM`, a week with or without real code, and a what-if
+ * whose run passed, failed, wasn't made, or whose patch didn't apply.
+ */
+import type { RustcRun } from "@rust-rounds/lib/formats"
+import { RustcRunSchema } from "@rust-rounds/lib/formats"
+import { WeekV2Schema } from "@rust-rounds/lib/formats/week"
+import { ACADEMY_ON_CODE_FROM } from "@rust-rounds/lib/formats/week-id"
+import type { CodeHeads, Prepared } from "@rust-rounds/lib/monday/bundle"
+import { prepare } from "@rust-rounds/lib/monday/bundle"
+import type { WhatIfRun } from "@rust-rounds/lib/monday/finish"
+import { finish, programsOf, whatIfsOf } from "@rust-rounds/lib/monday/finish"
+import {
+  SAMPLE_BRIEF,
+  SAMPLE_NOW,
+  SAMPLE_RECORDS,
+  SAMPLE_TRANSCRIPTS,
+  SAMPLE_VALUES,
+} from "@rust-rounds/lib/monday/sample"
+import sampleRuns from "@rust-rounds/lib/monday/sample/runs.json"
+import { ValuesSchema } from "@rust-rounds/lib/monday/values"
+import type { ReadFile } from "@some-ui/core-utils"
+import { describe, expect, it } from "vitest"
+import { z } from "zod"
+
+const RUNS: Record<string, RustcRun> = z
+  .record(z.string(), RustcRunSchema)
+  .parse(sampleRuns)
+
+const UI = "1111111111111111111111111111111111111111"
+const EARLIER = "3333333333333333333333333333333333333333"
+const CONFIG = "oxlint.config.ts"
+
+const read: ReadFile = (repo, commit, path) =>
+  repo === "paulgsc/some-ui" && commit === UI && path === CONFIG
+    ? { kind: "file", text: "export default {\n  rules: {},\n}\n" }
+    : { kind: "absent" }
+
+/** The sample run, its next week set at `week` (Monday to Sunday, Pacific) and given `heads`. */
+function sampled(
+  heads: CodeHeads | null,
+  week: { id: string; opens: string; due: string }
+): Prepared {
+  const prepared = prepare({
+    now: SAMPLE_NOW,
+    brief: SAMPLE_BRIEF,
+    records: SAMPLE_RECORDS,
+    transcripts: SAMPLE_TRANSCRIPTS,
+  })
+  const next = prepared.bundle.next
+  if (next === null) throw new Error("the sample owes no next week")
+  return {
+    ...prepared,
+    bundle: { ...prepared.bundle, next: { ...next, ...week, code: heads } },
+  }
+}
+
+const FROM = {
+  id: ACADEMY_ON_CODE_FROM,
+  opens: "2027-01-11T00:00:00-08:00",
+  due: "2027-01-17T23:59:00-08:00",
+}
+
+const tour = {
+  kind: "tour",
+  title: "Why lint runs on Oxlint",
+  why: "The move weighed speed against parity.",
+  forks: [1],
+  tests: [{ fork: 1, option: "A" }],
+  keywords: ["Oxlint"],
+  clarity: ["What did parity cost?"],
+  decision: "#3854",
+  stops: [
+    {
+      says: "Every rule, in one place.",
+      code: { repo: "some-ui", path: CONFIG, lines: [1, 2] },
+    },
+  ],
+}
+
+const whatIf = {
+  kind: "whatIf",
+  title: "Drop the stale guard",
+  why: "See what the guard holds.",
+  forks: [1],
+  tests: [{ fork: 1, option: "A" }],
+  keywords: ["stale"],
+  clarity: ["Which answer lands last?"],
+  name: "no-stale-guard",
+  repo: "some-ui",
+  patch: "--- a/x\n+++ b/x\n@@ -1 +1 @@\n-a\n+b\n",
+  question: "What if a late copy answer weren't stale?",
+  run: "pnpm exec vitest run x",
+  expect: "fails",
+}
+
+/** The sample's values with `items` before the first ticket's academy. */
+function valuesWith(items: ReadonlyArray<unknown>): unknown {
+  const values = ValuesSchema.parse(SAMPLE_VALUES)
+  if (values.week === null) return values
+  const { company: _retired, ...week } = values.week
+  return {
+    ...values,
+    week: {
+      ...week,
+      tickets: values.week.tickets.map((ticket, i) =>
+        i === 0
+          ? {
+              ...ticket,
+              academy: [...items, ...ticket.academy].slice(0, 8),
+              // Each week reads real code from each repository it has a clone of.
+              code: [{ repo: "some-ui", path: CONFIG, lines: [1, 1] }],
+            }
+          : ticket
+      ),
+    },
+  }
+}
+
+const problems = (done: ReturnType<typeof finish>): ReadonlyArray<string> =>
+  done.ok ? [] : done.problems
+
+const weekOf = (done: ReturnType<typeof finish>): unknown =>
+  done.ok
+    ? done.files.find((f) => f.name.startsWith("rust-week-"))?.body
+    : undefined
+
+/** The sample's runs, keyed for an academy that two items now lead. */
+function runsShifted(by: number): Record<string, RustcRun> {
+  return Object.fromEntries(
+    Object.entries(RUNS).map(([key, run]) => {
+      const place = /^TB-101\/academy\/(\d+)$/.exec(key)?.[1]
+      return [
+        place === undefined
+          ? key
+          : `TB-101/academy/${String(Number(place) + by)}`,
+        run,
+      ]
+    })
+  )
+}
+
+const failed: WhatIfRun = { applied: true, status: 1, tail: "1 failed\n" }
+
+describe("finish, the academy on real code (RR38)", () => {
+  it("pins a tour's stops and keeps a what-if's run, with the starters keyed by their place", () => {
+    const given = valuesWith([tour, whatIf])
+    const done = finish({
+      ...sampled({ "some-ui": UI }, FROM),
+      values: given,
+      runs: runsShifted(2),
+      tried: { "TB-101/academy/2": failed },
+      read,
+    })
+    expect(problems(done)).toEqual([])
+    const academy = WeekV2Schema.parse(weekOf(done)).tickets[0]?.academy
+    expect(academy?.[0]).toMatchObject({
+      kind: "tour",
+      stops: [
+        {
+          says: "Every rule, in one place.",
+          code: {
+            repo: "some-ui",
+            commit: UI,
+            path: CONFIG,
+            lines: [1, 2],
+            text: "export default {\n  rules: {},",
+          },
+        },
+      ],
+    })
+    const { expect: _said, ...written } = whatIf
+    expect(academy?.[1]).toEqual({
+      ...written,
+      base: UI,
+      ran: { status: 1, tail: "1 failed\n" },
+    })
+    // Home records only the starters, each under its place in the whole academy.
+    const parsed = ValuesSchema.parse(given)
+    expect(
+      programsOf(parsed.week?.tickets ?? [])
+        .map(({ key }) => key)
+        .filter((k) => k.startsWith("TB-101/"))[0]
+    ).toBe("TB-101/academy/3")
+    expect(whatIfsOf(parsed.week?.tickets ?? [], { "some-ui": UI })).toEqual([
+      {
+        key: "TB-101/academy/2",
+        repo: "some-ui",
+        base: UI,
+        patch: whatIf.patch,
+        run: whatIf.run,
+      },
+    ])
+  })
+
+  it("keeps a what-if at the earlier commit it names", () => {
+    const done = finish({
+      ...sampled({ "some-ui": UI }, FROM),
+      values: valuesWith([{ ...whatIf, base: EARLIER }]),
+      runs: runsShifted(1),
+      tried: { "TB-101/academy/1": failed },
+      read,
+    })
+    expect(problems(done)).toEqual([])
+    expect(
+      WeekV2Schema.parse(weekOf(done)).tickets[0]?.academy[0]
+    ).toMatchObject({ base: EARLIER })
+  })
+
+  it("holds a what-if's run to what the model said it does", () => {
+    const at = 'week: TB-101\'s academy item 1 ("Drop the stale guard")'
+    const run = (tried: WhatIfRun | undefined): ReadonlyArray<string> =>
+      problems(
+        finish({
+          ...sampled({ "some-ui": UI }, FROM),
+          values: valuesWith([whatIf]),
+          runs: runsShifted(1),
+          tried: tried === undefined ? {} : { "TB-101/academy/1": tried },
+          read,
+        })
+      )
+    expect(run({ applied: true, status: 0, tail: "" })).toEqual([
+      `${at}: you said its run fails, and it passed; fix its question, patch, run or expect`,
+    ])
+    expect(run({ applied: false, why: "patch does not apply" })).toEqual([
+      `${at}: its patch doesn't apply at ${UI}: patch does not apply`,
+    ])
+    expect(run(undefined)).toEqual([`${at}: it wasn't run; run finish again`])
+  })
+
+  it(`refuses tours and what-ifs before ${ACADEMY_ON_CODE_FROM}, and in a week of no real code`, () => {
+    const before = problems(
+      finish({
+        ...sampled(
+          { "some-ui": UI },
+          {
+            id: "2027-w01",
+            opens: "2027-01-04T00:00:00-08:00",
+            due: "2027-01-10T23:59:00-08:00",
+          }
+        ),
+        values: valuesWith([tour]),
+        runs: runsShifted(1),
+        read,
+      })
+    )
+    expect(before).toContainEqual(
+      expect.stringMatching(
+        new RegExp(`start with ${ACADEMY_ON_CODE_FROM}; make it a starter`)
+      )
+    )
+    const noCode = problems(
+      finish({
+        ...sampled(null, FROM),
+        values: valuesWith([tour]),
+        runs: runsShifted(1),
+        read,
+      })
+    )
+    expect(noCode).toContainEqual(
+      expect.stringMatching(
+        /a week that reads no real code has no tours or what-ifs/
+      )
+    )
+  })
+})

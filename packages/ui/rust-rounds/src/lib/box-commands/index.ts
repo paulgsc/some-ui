@@ -13,6 +13,12 @@
  *   first line, or go to it, in a checkout of that commit (`pinned`).
  * - **starter:** an academy exercise's `main.rs`: open it in Vim, or run it
  *   with rustc as home does, in a desk folder of its own.
+ * - **whatIf** (RR38): code that never lands. Make the local branch
+ *   `academy/<name>` at its base with its patch applied, in a checkout of
+ *   its own, and go there, or run its command there. Never pushed: the
+ *   branch lives in rr's clone on the box alone. Its command is the
+ *   routine's, run before the week was put, and shown whole in the bubble
+ *   before it is copied.
  *
  * Where things go on the box: everything under `${XDG_CACHE_HOME:-~/.cache}/rr`
  * (the owner's 2026-12-20 answer, as the coordinator read it: `rr` keeps its
@@ -44,6 +50,17 @@ export type BoxTarget =
       /** The whole `main.rs`. */
       readonly starter: string
     }
+  | {
+      readonly kind: "whatIf"
+      readonly repo: CodeRef["repo"]
+      /** The full commit its patch applies at. */
+      readonly base: string
+      /** Its name, which names its branch: lower case words joined by hyphens. */
+      readonly name: string
+      readonly patch: string
+      /** The command that shows its answer, from the checkout's root. */
+      readonly run: string
+    }
 
 /** What one command is for; its words are the week's (`WEEK_WORDS.flow.commands`). */
 export type BoxCommandFor =
@@ -51,6 +68,8 @@ export type BoxCommandFor =
   | "goToCode"
   | "openStarter"
   | "runStarter"
+  | "switchWhatIf"
+  | "runWhatIf"
 
 /** One command, whole, to paste on the box. */
 export type BoxCommand = {
@@ -66,29 +85,40 @@ export const shellQuoted = (text: string): string =>
   `'${text.replaceAll("'", `'\\''`)}'`
 
 /**
- * Sets `rr_w` to a checkout of `ref`'s commit, making it the first time:
- * the repository cloned once into `rr/<repo>` (no blobs until read), the
- * commit fetched by its id, and a detached worktree `rr/<repo>@<commit>`
- * added. Its status is the checkout's: nonzero when it couldn't be made.
- * A checkout deleted by hand is pruned from the clone's list before the
- * add, so it is made again rather than refused as already registered.
- * The clone is trusted only by its own `.git`, so a folder of that name
- * that isn't one (or a `$HOME` that is a repository) is never acted on.
+ * Sets `rr_w` to a checkout of `commit` in `repo`, making it the first
+ * time: the repository cloned once into `rr/<repo>` (no blobs until read),
+ * the commit fetched by its id, and a worktree `rr/<repo>@<as>` added,
+ * detached or on a new `branch`, then `then` run in it (a what-if's patch).
+ * Its status is the checkout's: nonzero when it couldn't be made. A
+ * checkout deleted by hand is pruned from the clone's list before the add,
+ * so it is made again rather than refused as already registered. The clone
+ * is trusted only by its own `.git`, so a folder of that name that isn't
+ * one (or a `$HOME` that is a repository) is never acted on.
  */
-function pinned(ref: Pick<CodeRef, "repo" | "commit">): string {
-  const url = `https://github.com/${CODE_REPOS[ref.repo]}`
-  const short = ref.commit.slice(0, 12)
+function checkout(
+  repo: CodeRef["repo"],
+  commit: string,
+  as: string,
+  { branch, then }: { branch?: string; then?: string } = {}
+): string {
+  const url = `https://github.com/${CODE_REPOS[repo]}`
+  const add = branch === undefined ? "--detach" : `-b ${shellQuoted(branch)}`
   return [
-    `rr_c="${CACHE}/${ref.repo}"; rr_w="$rr_c@${short}"; `,
+    `rr_c="${CACHE}/${repo}"; rr_w="$rr_c@${as}"; `,
     `[ -d "$rr_w" ] || { { [ -d "$rr_c/.git" ] || git clone -q --filter=blob:none --no-checkout ${url} "$rr_c"; } && `,
-    `git -C "$rr_c" fetch -q origin ${ref.commit} && git -C "$rr_c" worktree prune && git -C "$rr_c" worktree add -q --detach "$rr_w" ${ref.commit}; }`,
+    `git -C "$rr_c" fetch -q origin ${commit} && git -C "$rr_c" worktree prune && git -C "$rr_c" worktree add -q ${add} "$rr_w" ${commit}`,
+    then === undefined ? "; }" : ` && ${then}\n}`,
   ].join("")
 }
 
-/** A heredoc's end word that no line of `text` is. */
-function endWord(text: string): string {
+/** A checkout of `ref`'s commit, detached: `rr/<repo>@<first 12 of the commit>`. */
+const pinned = (ref: Pick<CodeRef, "repo" | "commit">): string =>
+  checkout(ref.repo, ref.commit, ref.commit.slice(0, 12))
+
+/** A heredoc's end word, from `base`, that no line of `text` is. */
+function endWord(text: string, base: string): string {
   const lines = new Set(text.split("\n"))
-  let word = "RR_MAIN"
+  let word = base
   while (lines.has(word)) word += "_"
   return word
 }
@@ -103,7 +133,7 @@ function atDesk(
 ): string {
   const folder = `${target.week}-${target.ticket}-${target.n}`
   const text = target.starter.replace(/\n+$/, "")
-  const end = endWord(text)
+  const end = endWord(text, "RR_MAIN")
   return [
     `rr_d="${CACHE}/desk/${folder}"; mkdir -p "$rr_d" && cd "$rr_d" && { [ -e main.rs ] || cat > main.rs <<'${end}'`,
     text,
@@ -135,6 +165,26 @@ export function boxCommands(target: BoxTarget): ReadonlyArray<BoxCommand> {
             target,
             "rustc --edition 2024 -C opt-level=0 main.rs && ./main"
           ),
+        },
+      ]
+    }
+    case "whatIf": {
+      const patch = target.patch.replace(/\n+$/, "")
+      const end = endWord(patch, "RR_PATCH")
+      const made = checkout(
+        target.repo,
+        target.base,
+        `academy-${target.name}`,
+        {
+          branch: `academy/${target.name}`,
+          then: [`git -C "$rr_w" apply <<'${end}'`, patch, end].join("\n"),
+        }
+      )
+      return [
+        { for: "switchWhatIf", command: `${made} && cd "$rr_w"` },
+        {
+          for: "runWhatIf",
+          command: `${made} && cd "$rr_w" && ${target.run}`,
         },
       ]
     }
