@@ -2732,6 +2732,7 @@
         "some-ui:apps/mailbox/src/ask-shapes.ts",
         "server:apps/servers/file_host/src/handlers/routine.rs",
         "server:apps/servers/file_host/src/routine_ring.rs",
+        "server:apps/ringer/src",
         "server:infra/prometheus/rules/home.yml"
       ],
       "modules": [],
@@ -2742,8 +2743,8 @@
           "property": "outcome",
           "claim": "A due rust- ask starts the 'Rust Rounds on call' routine within 2 minutes of its due, or the owner hears.",
           "requirement": "An alert fires, tested by promtool and sent to Slack as every home alert is, when fires fail 3 times in an hour (RoutineRingFailing), when the routine refuses the token (RoutineTokenRefused), when it rate-limits a fire (RoutineRateLimited), when an ask fired three times, each starting a session, is still unanswered 30 minutes after the last (RoutineAskUnheard), and when an ask has been due for 5 minutes with no fire recorded for it, so a marker never written, a unit or timer that stopped or a ringer that dies before counting reads as failing, not as quiet (RoutineAskUnfired).",
-          "verdict": "unproven",
-          "conclusion": "Half built: file_host keeps each ask and writes the marker, less the asks answered in brief (server#1592, #1596); the ringer that fires is still server#1584's, and the owner must put the routine's API token in the ringer's sops env. The phone sends an ask only once home serves the contract epoch that keeps it (42), and the mailbox already takes it (some-ui#4090). The alert for an ask due with no fire (RoutineAskUnfired) is asked of server#1584's ringer; without it, a ringer that never runs would read as quiet.",
+          "verdict": "holds",
+          "conclusion": "Built (server#1592, #1596, #1591), in home's next release: a due ask starts the on-call routine within about 70 seconds, and every way it doesn't reaches the owner's Slack, a ringer that never fires included. The ringer fires only once the owner has put the routine's API token in deploy/home/ringer.sops.env; until then a due ask reads as unfired, and RoutineAskUnfired says so. Not yet measured on home: no ask has been fired there.",
           "evidence": [
             {
               "class": "structural",
@@ -2754,13 +2755,46 @@
               "class": "structural",
               "says": "The mailbox takes a Rust ask only as its stamp, what it asks, when it is due (within 28 days of its stamp) and the id of the record it is about; tested (a Rust Rounds ask, in the mailbox's core tests).",
               "ref": "some-ui:apps/mailbox/src/ask-shapes.ts"
+            },
+            {
+              "class": "structural",
+              "says": "file_host keeps each rust- ask and writes the unanswered ones among the latest 100 by due, each with its due, to ${STORAGE}/routine/ring after each change.",
+              "ref": "server:apps/servers/file_host/src/routine_ring.rs"
+            },
+            {
+              "class": "structural",
+              "says": "A systemd path unit on the marker and a timer every minute start the ringer, its own process, which fires once for each due ask, keeps each fire before it is sent, refires one still unanswered 30 minutes after a session started for it at most twice, holds every ask after a failure, and counts each failure by step; tested (a_due_ask_is_fired_once_kept_and_refired_after_half_an_hour).",
+              "ref": "server:apps/ringer/src/lib.rs"
+            },
+            {
+              "class": "structural",
+              "says": "RoutineRingFailing (3 failed fires in an hour), RoutineTokenRefused (a 401), RoutineRateLimited (a 429), RoutineAskUnheard (an ask fired three times and unanswered) and RoutineAskUnfired (an ask due 5 minutes with no fire kept, while the ringer kept none for 90 minutes: units stopped, no token, a crash) each fire with objective RA1; promtool tests each in CI.",
+              "ref": "server:infra/prometheus/rules/home.yml"
+            },
+            {
+              "class": "derived",
+              "says": "Worst case for a due ask: the timer starts the ringer at most 60 s after it is due (10 s accuracy), and the fire is sent at once: about 70 s, inside the 2 minutes. An ask written already due starts the path unit at once.",
+              "ref": "server:nix/modules/home-ringer.nix"
+            },
+            {
+              "class": "unknown",
+              "says": "No ask has been fired on home yet: the routine's token isn't in the ringer's sops env, and the delay from a fire to the session starting is Anthropic's.",
+              "ref": "server#1584"
             }
           ],
           "watch": {
-            "by": "none"
+            "by": "alert",
+            "ref": "server:infra/grafana/provisioning/alerting/home-alerts.yml"
           },
           "amendments": [],
-          "tracked": "server#1584"
+          "proof": [
+            "server:apps/ringer/src/lib.rs#a_due_ask_is_fired_once_kept_and_refired_after_half_an_hour",
+            "server:infra/prometheus/rules/home.test.yml#RoutineRingFailing",
+            "server:infra/prometheus/rules/home.test.yml#RoutineTokenRefused",
+            "server:infra/prometheus/rules/home.test.yml#RoutineRateLimited",
+            "server:infra/prometheus/rules/home.test.yml#RoutineAskUnfired",
+            "server:infra/prometheus/rules/home.test.yml#RoutineAskUnheard"
+          ]
         }
       ]
     },
@@ -7865,14 +7899,14 @@
           "name": "A systemd path unit on the marker and a one-minute timer start the ringer, its own process. Ours, on home.",
           "owner": "ours",
           "on": "home",
-          "paths": []
+          "paths": ["server:nix/modules/home-ringer.nix"]
         },
         {
           "id": "ringer",
           "name": "Fire once for every due ask; refire one still unanswered 30 minutes after a session started for it, at most twice; keep each fire before it is sent; hold every ask after a failure, at most 12 fires an hour; count each failure. Ours, on home.",
           "owner": "ours",
           "on": "home",
-          "paths": []
+          "paths": ["server:apps/ringer/src", "server:nix/ringer/default.nix"]
         },
         {
           "id": "internet",
@@ -7891,9 +7925,9 @@
       ],
       "signals": [
         {
-          "says": "Each fire that did not start a session is counted by step (failed, unauthorized, rate_limited, unheard) as home_routine_ring_failures in the ringer's state file, which home's server exports every 10 s. RoutineRingFailing, RoutineTokenRefused, RoutineRateLimited and RoutineAskUnheard tell the owner (RA1). It misses everything while home's server is down, and a ringer whose state file can't be read is held at its last totals.",
-          "status": "planned",
-          "tracked": "server#1584"
+          "says": "Each fire that did not start a session is counted by step (failed, unauthorized, rate_limited, unheard) in the ringer's state file, which home's server exports every 10 s as home_routine_ring_failures{step}, held at their last totals while the file can't be read; file_host also reads its own marker against the fires the ringer kept and exports how long the oldest due ask has gone unfired as home_routine_ask_unfired_seconds. RoutineRingFailing, RoutineTokenRefused, RoutineRateLimited, RoutineAskUnheard and RoutineAskUnfired tell the owner (RA1). It misses everything while home's server is down.",
+          "status": "live",
+          "ref": "server:apps/servers/file_host/src/metrics/deploy.rs"
         }
       ],
       "checks": []
