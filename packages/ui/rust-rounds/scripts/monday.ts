@@ -25,6 +25,7 @@ import {
   toolchainOf,
 } from "@rust-rounds/lib/monday/rustc"
 import { ValuesSchema } from "@rust-rounds/lib/monday/values"
+import { whatIfEnv } from "@rust-rounds/lib/monday/what-if-env"
 import type { ReadFile } from "@some-ui/core-utils"
 import { CODE_REPO_NAMES, CODE_REPOS } from "@some-ui/core-utils"
 import { clonesOf, gitOut, readAt } from "@some-ui/video-render/clones"
@@ -258,78 +259,6 @@ async function runPrograms(values: unknown): Promise<Record<string, RustcRun>> {
   return runs
 }
 
-/** Variables a build needs by name: where the tools are, the proxy, its certificates. */
-const WHAT_IF_KEPT = new Set([
-  "PATH",
-  "HOME",
-  "USER",
-  "LANG",
-  "TMPDIR",
-  "PNPM_HOME",
-  "NODE_EXTRA_CA_CERTS",
-  "NODE_OPTIONS",
-  "CURL_CA_BUNDLE",
-  "HTTPS_PROXY",
-  "HTTP_PROXY",
-  "NO_PROXY",
-  "https_proxy",
-  "http_proxy",
-  "no_proxy",
-])
-
-/** Families a build reads its settings from: certificates, git, cargo, rustup, caches, npm. */
-const WHAT_IF_KEPT_PREFIX = /^(SSL_|GIT_SSL_|CARGO_|RUSTUP_|XDG_|NPM_CONFIG_)/
-
-/** Anything that names a credential, kept out whatever family it is in. */
-const CREDENTIAL = /TOKEN|SECRET|PASSWORD|PASSWD|AUTH|CREDENTIAL|API_KEY|_KEY$/i
-
-/**
- * The git settings the environment carries (`GIT_CONFIG_COUNT` and its
- * pairs: URL rewrites through the proxy), renumbered without any whose key
- * could carry a credential (an extra header, a credential helper).
- */
-function gitConfigKept(): NodeJS.ProcessEnv {
-  const count = Number(process.env.GIT_CONFIG_COUNT ?? "0")
-  const pairs: Array<[string, string]> = []
-  for (let i = 0; i < count; i += 1) {
-    const key = process.env[`GIT_CONFIG_KEY_${String(i)}`]
-    const value = process.env[`GIT_CONFIG_VALUE_${String(i)}`]
-    if (key === undefined || value === undefined) continue
-    if (/header|credential|token|auth|password/i.test(key)) continue
-    pairs.push([key, value])
-  }
-  return {
-    GIT_CONFIG_COUNT: String(pairs.length),
-    ...Object.fromEntries(
-      pairs.flatMap(([key, value], i) => [
-        [`GIT_CONFIG_KEY_${String(i)}`, key],
-        [`GIT_CONFIG_VALUE_${String(i)}`, value],
-      ])
-    ),
-  }
-}
-
-/**
- * The environment a what-if's command runs in: the tools' own settings
- * (where they are, the proxy and its certificates, where they keep their
- * caches), never a credential, and nothing else of the routine's.
- */
-function whatIfEnv(): NodeJS.ProcessEnv {
-  return {
-    ...gitConfigKept(),
-    ...Object.fromEntries(
-      Object.entries(process.env).filter(
-        ([name, value]) =>
-          value !== undefined &&
-          !CREDENTIAL.test(name) &&
-          (WHAT_IF_KEPT.has(name) || WHAT_IF_KEPT_PREFIX.test(name))
-      )
-    ),
-    CI: "1",
-    RUST_BACKTRACE: "0",
-  }
-}
-
 /** How long a what-if's command may run: a test run of one package, with its install. */
 const WHAT_IF_SECONDS = 15 * 60
 
@@ -436,7 +365,7 @@ async function tryWhatIfs(
           // Only what a build needs: its output goes into the week, which
           // goes to the mailbox, so nothing of the routine's own (the
           // mailbox's token above all) is in reach of the command.
-          env: whatIfEnv(),
+          env: whatIfEnv(process.env),
         }
       )
       if (ran.error !== undefined) {
