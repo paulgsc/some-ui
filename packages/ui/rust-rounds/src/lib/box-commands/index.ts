@@ -172,23 +172,22 @@ export function boxCommands(target: BoxTarget): ReadonlyArray<BoxCommand> {
       // context line stays as written.
       const patch = target.patch.replace(/\n$/, "")
       const end = endWord(patch, "RR_PATCH")
-      // Its name is held to lower-case words and hyphens, its week to its
-      // id, so the branch needs no quoting inside `refs/heads/`.
       const branch = shellQuoted(`academy/${target.week}/${target.name}`)
       // A branch of that name already there (its checkout deleted by hand)
       // is the owner's: it is checked out again, the patch applied only if
       // it isn't in yet, and it is never taken away. A new branch whose
       // patch won't apply is taken back with its checkout, so no later
       // paste finds the base unpatched and runs there. The undo answers
-      // the apply alone, never a fetch or an add refused.
+      // the apply alone, never a fetch or an add refused. An existing
+      // branch's apply says nothing when the patch is already in.
       const undo = `{ git -C "$rr_c" worktree remove --force "$rr_w"; git -C "$rr_c" branch -q -D ${branch}; false; }`
       const made = [
         `${toCheckout(target.repo, target.base, `academy-${target.week}-${target.name}`)}{ `,
-        `if git -C "$rr_c" rev-parse -q --verify refs/heads/${branch.slice(1, -1)} >/dev/null; `,
-        `then rr_new=; git -C "$rr_c" worktree add -q "$rr_w" ${branch}; `,
-        `else rr_new=1; git -C "$rr_c" worktree add -q -b ${branch} "$rr_w" ${target.base}; fi && `,
-        `{ git -C "$rr_w" apply <<'${end}' || { [ -z "$rr_new" ] || ${undo}; }`,
-        `\n${patch}\n${end}\n}; }\n}`,
+        `if git -C "$rr_c" rev-parse -q --verify refs/heads/${branch} >/dev/null; `,
+        `then rr_new=; rr_e=4; git -C "$rr_c" worktree add -q "$rr_w" ${branch}; `,
+        `else rr_new=1; rr_e=2; git -C "$rr_c" worktree add -q -b ${branch} "$rr_w" ${target.base}; fi && `,
+        `{ git -C "$rr_w" apply <<'${end}' 2>&"$rr_e" || { [ -z "$rr_new" ] || ${undo}; }`,
+        `\n${patch}\n${end}\n} 4>/dev/null; }\n}`,
       ].join("")
       return [
         { for: "switchWhatIf", command: `${made} && cd "$rr_w"` },

@@ -32,7 +32,11 @@ function pasted(
   command: string,
   cache: string,
   origins: Readonly<Record<string, string>> = {}
-): { readonly status: number | null; readonly stdout: string } {
+): {
+  readonly status: number | null
+  readonly stdout: string
+  readonly stderr: string
+} {
   const redirects = Object.entries(origins)
   return spawnSync(
     "bash",
@@ -261,6 +265,8 @@ describe("boxCommands", () => {
     })[1]
     const said = pasted(ran?.command ?? "", cache, origins)
     expect(said.status).not.toBe(0)
+    // A new branch's patch that won't apply says why.
+    expect(said.stderr).toMatch(/nothing/)
     expect(said.stdout).not.toMatch(/first|second/)
     const clone = join(cache, "rr", "some-ui")
     expect(git(clone, "worktree", "list").split("\n")).toHaveLength(1)
@@ -303,7 +309,10 @@ describe("boxCommands", () => {
     writeFileSync(file, "fn mine() {}\n")
     git(checkout, "commit", "-qam", "mine")
     rmSync(checkout, { recursive: true, force: true })
-    expect(pasted(made?.command ?? "", cache, origins).status).toBe(0)
+    const reused = pasted(made?.command ?? "", cache, origins)
+    expect(reused.status).toBe(0)
+    // The patch not applying here is expected, so the paste says nothing of it.
+    expect(reused.stderr).not.toMatch(/patch/)
     expect(readFileSync(file, "utf8")).toBe("fn mine() {}\n")
     expect(git(clone, "branch", "--list", "academy/*")).toContain(
       "academy/2027-w02/kept"
