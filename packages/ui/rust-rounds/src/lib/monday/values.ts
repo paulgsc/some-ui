@@ -240,3 +240,4 @@ export const FoldValuesSchema = z.strictObject({
     .array(WeekTicketValuesSchema.omit({ seed: true, focus: true }))
     .min(1),
 })
+export type FoldValues = z.infer<typeof FoldValuesSchema>

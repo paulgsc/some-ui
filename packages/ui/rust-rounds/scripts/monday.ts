@@ -16,7 +16,7 @@ import type { CodeHeads, Prepared } from "@rust-rounds/lib/monday/bundle"
 import { prepare } from "@rust-rounds/lib/monday/bundle"
 import type { WhatIfRun } from "@rust-rounds/lib/monday/finish"
 import { finish, programsOf, whatIfsOf } from "@rust-rounds/lib/monday/finish"
-import { fold } from "@rust-rounds/lib/monday/fold"
+import { fold, foldsAtOnce } from "@rust-rounds/lib/monday/fold"
 import { notesNamed } from "@rust-rounds/lib/monday/mailbox"
 import { indexWeeks, WeekRecordSchema } from "@rust-rounds/lib/monday/record"
 import type { Ran } from "@rust-rounds/lib/monday/rustc"
@@ -449,6 +449,13 @@ async function foldIn(
 ): Promise<void> {
   const code = clonesGiven(repos)
   const values = await readJson(join(dir, "fold.json"))
+  const brief = await jsonFilesIn(join(dir, "brief"))
+  // An ask answered at once, or refused, runs no program or what-if.
+  const early = foldsAtOnce(brief, now, values)
+  if (early !== null) {
+    if (!early.ok) fail(["not ready:", ...early.problems.map((p) => `- ${p}`)])
+    return writeOut(dir, early.files)
+  }
   const parsed = FoldValuesSchema.safeParse(values)
   const tickets = parsed.success ? parsed.data.tickets : []
   const runs = await runPrograms(tickets)
@@ -460,7 +467,7 @@ async function foldIn(
   )
   await writeFile(join(dir, "what-ifs.json"), jsonText(tried))
   const folded = fold({
-    brief: await jsonFilesIn(join(dir, "brief")),
+    brief,
     now,
     values,
     runs,

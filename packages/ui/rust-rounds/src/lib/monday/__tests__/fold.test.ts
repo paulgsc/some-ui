@@ -3,7 +3,7 @@ import { RustcRunSchema } from "@rust-rounds/lib/formats"
 import type { MailboxFile } from "@rust-rounds/lib/monday/bundle"
 import { briefWeeks, prepare } from "@rust-rounds/lib/monday/bundle"
 import { finish } from "@rust-rounds/lib/monday/finish"
-import { answerName, fold } from "@rust-rounds/lib/monday/fold"
+import { answerName, fold, foldsAtOnce } from "@rust-rounds/lib/monday/fold"
 import {
   SAMPLE_BRIEF,
   SAMPLE_NOW,
@@ -349,6 +349,61 @@ describe("monday fold (C2565)", () => {
     expect(clash.ok ? [] : clash.problems).toContainEqual(
       expect.stringMatching(/"F3" names another constraint too/)
     )
+  })
+
+  it("stops at an academy item refused, as Monday's week does (RR38)", () => {
+    const ticket = z
+      .looseObject({ academy: z.array(z.unknown()) })
+      .parse(ticketAs("TB-104", "F9"))
+    const done = folded({
+      values: valuesWith([
+        {
+          ...ticket,
+          academy: [
+            ...ticket.academy,
+            {
+              kind: "tour",
+              title: "Why lint runs on Oxlint",
+              why: "The move weighed speed against parity.",
+              forks: [1],
+              tests: [{ fork: 1, option: "A" }],
+              keywords: ["Oxlint"],
+              clarity: ["What did parity cost?"],
+              decision: "#3854",
+              stops: [
+                {
+                  says: "Every rule, in one place.",
+                  code: {
+                    repo: "some-ui",
+                    path: "oxlint.config.ts",
+                    lines: [1, 2],
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      ]),
+    })
+    expect(done.ok ? [] : done.problems).toContainEqual(
+      expect.stringMatching(/tours and what-ifs start with/)
+    )
+  })
+
+  it("settles at once, before anything runs, what needs no build", () => {
+    expect(
+      foldsAtOnce([week47()], WEDNESDAY, valuesWith([ticketAs("TB-104", "F9")]))
+    ).toBe(null)
+    expect(
+      foldsAtOnce(
+        [week47(), { name: answerName(STAMP), body: {} }],
+        WEDNESDAY,
+        valuesWith([ticketAs("TB-104", "F9")])
+      )
+    ).toEqual({
+      ok: false,
+      problems: [expect.stringMatching(/is answered already/)],
+    })
   })
 
   it("names an answer for its ask's digits", () => {

@@ -20,6 +20,7 @@
  * `fold` gives the answer alone.
  */
 import type { RustcRun } from "@rust-rounds/lib/formats"
+import type { Week } from "@rust-rounds/lib/formats/week"
 import {
   ACADEMY_MIN,
   TICKETS_MAX,
@@ -29,6 +30,7 @@ import type { CodeHeads, MailboxFile } from "@rust-rounds/lib/monday/bundle"
 import { briefWeeks, newerRevisions } from "@rust-rounds/lib/monday/bundle"
 import type { Finished, WhatIfRun } from "@rust-rounds/lib/monday/finish"
 import { checkBuilt, ticketOf } from "@rust-rounds/lib/monday/finish"
+import type { FoldValues } from "@rust-rounds/lib/monday/values"
 import { FoldValuesSchema } from "@rust-rounds/lib/monday/values"
 import {
   describeWeekProblem,
@@ -51,6 +53,113 @@ export const answerName = (stamp: string): string =>
   `rust-answer-${stamp.replace(/^rust-/, "")}.json`
 
 /** The files to put, the revision then the answer, or every problem at once. */
+/**
+ * An academy at its least (`ACADEMY_MIN` items), its smallest kept: a tour
+ * or a what-if's tail can outweigh a starter after it.
+ */
+const leastAcademy = <T>(academy: ReadonlyArray<T>): Array<T> =>
+  [...academy]
+    .sort((a, b) => JSON.stringify(a).length - JSON.stringify(b).length)
+    .slice(0, ACADEMY_MIN)
+
+/** What `fold` decides before anything is built or run, or what it builds on. */
+type Gate =
+  | { readonly done: Finished }
+  | {
+      readonly values: FoldValues
+      readonly before: { readonly rev: number; readonly week: Week }
+      readonly newest: number
+      readonly answer: { readonly name: string; readonly body: unknown }
+    }
+
+const refuse = (problems: Array<string>): Gate => ({
+  done: { ok: false, problems },
+})
+
+/**
+ * Everything `fold` settles before it builds: values that don't parse, an
+ * ask answered already, a revision this build can't read, a focus a week
+ * already holds (the answer alone), a week not open, a week full.
+ */
+function gate(
+  brief: ReadonlyArray<MailboxFile>,
+  now: Date,
+  input: unknown
+): Gate {
+  const parsed = FoldValuesSchema.safeParse(input)
+  if (!parsed.success)
+    return refuse(
+      parsed.error.issues.map(
+        (issue) => `fold.${issue.path.join(".")}: ${issue.message}`
+      )
+    )
+  const values = parsed.data
+  if (takeOf(values.focus)?.kind !== "focus")
+    return refuse([
+      `fold.focus: ${values.focus} isn't a focus take's line, <week>:FOCUS:<at>; copy the ask's ref`,
+    ])
+  if (brief.some((file) => file.name === answerName(values.ask)))
+    return refuse([
+      `ask: ${values.ask} is answered already (${answerName(values.ask)}); fold nothing for it`,
+    ])
+  const held = briefWeeks(brief)
+  const before = held.weeks.get(values.week)
+  if (before === undefined)
+    return refuse([`week: brief holds no week ${values.week} this build reads`])
+  // A revision this build can't read may hold tickets, a focus's included:
+  // building past it would drop them, and missing it fold a focus twice.
+  const skipped = newerRevisions(held)
+  if (skipped.length > 0)
+    return refuse(
+      skipped.map(
+        ({ week, rev }) =>
+          `week: brief's newest revision of ${week} is r${rev}, which this build doesn't read; pull main and run again, so nothing it added is dropped`
+      )
+    )
+  const newest = held.named.get(values.week) ?? before.rev
+  const answer = {
+    name: answerName(values.ask),
+    body: {
+      schema: ANSWER_SCHEMA,
+      prompt: values.ask,
+      at: now.toISOString(),
+      outcome: "folded",
+    },
+  }
+  // Any week: a run may have folded it into last week before Monday's opened.
+  if (
+    [...held.weeks.values()].some(({ week }) =>
+      week.tickets.some((ticket) => ticket.focus === values.focus)
+    )
+  )
+    return { done: { ok: true, files: [answer] } }
+  const opens = Date.parse(before.week.opens)
+  const due = Date.parse(before.week.due)
+  if (now.getTime() < opens || now.getTime() > due)
+    return refuse([
+      `week: ${values.week} isn't open now (${now.toISOString()}); a focus folds into the week open when it is answered`,
+    ])
+  const count = before.week.tickets.length + values.tickets.length
+  if (count > TICKETS_MAX)
+    return refuse([
+      `week: ${values.week} would hold ${count} tickets, and a week holds at most ${TICKETS_MAX}; ${FULL}`,
+    ])
+  return { values, before, newest, answer }
+}
+
+/**
+ * What `fold` says before anything is run, or null when it must build: so
+ * `monday fold` runs no program or what-if for an ask it answers at once.
+ */
+export function foldsAtOnce(
+  brief: ReadonlyArray<MailboxFile>,
+  now: Date,
+  values: unknown
+): Finished | null {
+  const gated = gate(brief, now, values)
+  return "done" in gated ? gated.done : null
+}
+
 export function fold({
   brief,
   now,
@@ -72,81 +181,9 @@ export function fold({
   readonly heads: CodeHeads
   readonly read: ReadFile
 }): Finished {
-  const parsed = FoldValuesSchema.safeParse(input)
-  if (!parsed.success)
-    return {
-      ok: false,
-      problems: parsed.error.issues.map(
-        (issue) => `fold.${issue.path.join(".")}: ${issue.message}`
-      ),
-    }
-  const values = parsed.data
-  if (takeOf(values.focus)?.kind !== "focus")
-    return {
-      ok: false,
-      problems: [
-        `fold.focus: ${values.focus} isn't a focus take's line, <week>:FOCUS:<at>; copy the ask's ref`,
-      ],
-    }
-  if (brief.some((file) => file.name === answerName(values.ask)))
-    return {
-      ok: false,
-      problems: [
-        `ask: ${values.ask} is answered already (${answerName(values.ask)}); fold nothing for it`,
-      ],
-    }
-  const held = briefWeeks(brief)
-  const before = held.weeks.get(values.week)
-  if (before === undefined)
-    return {
-      ok: false,
-      problems: [`week: brief holds no week ${values.week} this build reads`],
-    }
-  // A revision this build can't read may hold tickets, a focus's included:
-  // building past it would drop them, and missing it fold a focus twice.
-  const skipped = newerRevisions(held)
-  if (skipped.length > 0)
-    return {
-      ok: false,
-      problems: skipped.map(
-        ({ week, rev }) =>
-          `week: brief's newest revision of ${week} is r${rev}, which this build doesn't read; pull main and run again, so nothing it added is dropped`
-      ),
-    }
-  const newest = held.named.get(values.week) ?? before.rev
-  const answer = {
-    name: answerName(values.ask),
-    body: {
-      schema: ANSWER_SCHEMA,
-      prompt: values.ask,
-      at: now.toISOString(),
-      outcome: "folded",
-    },
-  }
-  // Any week: a run may have folded it into last week before Monday's opened.
-  if (
-    [...held.weeks.values()].some(({ week }) =>
-      week.tickets.some((ticket) => ticket.focus === values.focus)
-    )
-  )
-    return { ok: true, files: [answer] }
-  const opens = Date.parse(before.week.opens)
-  const due = Date.parse(before.week.due)
-  if (now.getTime() < opens || now.getTime() > due)
-    return {
-      ok: false,
-      problems: [
-        `week: ${values.week} isn't open now (${now.toISOString()}); a focus folds into the week open when it is answered`,
-      ],
-    }
-  const count = before.week.tickets.length + values.tickets.length
-  if (count > TICKETS_MAX)
-    return {
-      ok: false,
-      problems: [
-        `week: ${values.week} would hold ${count} tickets, and a week holds at most ${TICKETS_MAX}; ${FULL}`,
-      ],
-    }
+  const gated = gate(brief, now, input)
+  if ("done" in gated) return gated.done
+  const { values, before, newest, answer } = gated
 
   const problems: Array<string> = []
   const built = values.tickets.map((ticket) =>
@@ -192,7 +229,7 @@ export function fold({
       tickets: file.data.tickets.map((ticket, i) =>
         i < before.week.tickets.length
           ? ticket
-          : { ...ticket, academy: ticket.academy.slice(0, ACADEMY_MIN) }
+          : { ...ticket, academy: leastAcademy(ticket.academy) }
       ),
     }
     if (oversize !== null && oversizeWeek(least) !== null)
