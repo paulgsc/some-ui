@@ -7852,7 +7852,7 @@
       "segments": [
         {
           "id": "marker",
-          "name": "file_host keeps each rust- ask and writes the ring marker: every unanswered ask and its due, and nothing of the owner's. Ours, on home.",
+          "name": "file_host keeps each rust- ask and writes the ring marker: the unanswered asks among the latest 100 by due, each with its due, and nothing of the owner's. Ours, on home.",
           "owner": "ours",
           "on": "home",
           "paths": [
