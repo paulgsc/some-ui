@@ -39,6 +39,7 @@ function week47(): MailboxFile {
 /** Wednesday of week 47, while it is open. */
 const WEDNESDAY = new Date("2026-11-18T20:00:00Z")
 const STAMP = "rust-20261118T195500000Z"
+const FOCUS = "2026-w47:FOCUS:2026-11-18T19:54:00.000Z"
 
 /** The sample's TB-102 again as `id`, its figure renamed so ids stay unique. */
 function ticketAs(id: string, figure: string): unknown {
@@ -64,11 +65,13 @@ const runsAs = (...ids: ReadonlyArray<string>): Record<string, RustcRun> => {
 
 const valuesWith = (
   tickets: ReadonlyArray<unknown>,
-  ask: string = STAMP
+  ask: string = STAMP,
+  focus: string = FOCUS
 ): unknown => ({
   schema: "some-ui.rust-fold-values/1",
   ask,
   week: "2026-w47",
+  focus,
   sla: [],
   tickets,
 })
@@ -105,6 +108,12 @@ describe("monday fold (C2565)", () => {
       "TB-104",
     ])
     expect(revisionProblems(before.week, after.week)).toEqual([])
+    expect(after.week.tickets.map((t) => t.focus)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      FOCUS,
+    ])
     expect(answer?.body).toEqual({
       schema: "some-ui.rust-answer/1",
       prompt: STAMP,
@@ -122,7 +131,8 @@ describe("monday fold (C2565)", () => {
       brief: [week47(), r2],
       values: valuesWith(
         [ticketAs("TB-105", "F10")],
-        "rust-20261118T200500000Z"
+        "rust-20261118T200500000Z",
+        "2026-w47:FOCUS:2026-11-18T20:04:00.000Z"
       ),
       runs: runsAs("TB-105"),
     })
@@ -147,6 +157,27 @@ describe("monday fold (C2565)", () => {
     })
   })
 
+  it("answers alone a focus the week already holds, whose run ended before its answer", () => {
+    const first = folded()
+    if (!first.ok) throw new Error(first.problems.join("\n"))
+    const [r2] = first.files
+    if (r2 === undefined) throw new Error("no revision")
+    const again = folded({ brief: [week47(), r2] })
+    expect(again.ok && again.files.map((f) => f.name)).toEqual([
+      "rust-answer-20261118T195500000Z.json",
+    ])
+  })
+
+  it("refuses a focus that isn't a focus take's line", () => {
+    const done = folded({
+      values: valuesWith([ticketAs("TB-104", "F9")], STAMP, "2026-w47:PASTE:x"),
+    })
+    expect(done).toEqual({
+      ok: false,
+      problems: [expect.stringMatching(/isn't a focus take's line/)],
+    })
+  })
+
   it("folds nothing for an ask brief already holds the answer to", () => {
     const done = folded({
       brief: [week47(), { name: answerName(STAMP), body: {} }],
@@ -165,7 +196,7 @@ describe("monday fold (C2565)", () => {
     })
   })
 
-  it("leaves a focus that would pass the most tickets a week holds for Monday", () => {
+  it("refuses a focus that would pass the most tickets a week holds, to be said again for Monday", () => {
     const done = folded({
       values: valuesWith([
         ticketAs("TB-104", "F9"),
@@ -179,7 +210,7 @@ describe("monday fold (C2565)", () => {
       ok: false,
       problems: [
         expect.stringMatching(
-          /would hold 7 tickets.*at most 6.*waits for Monday/
+          /would hold 7 tickets.*at most 6.*answer the ask refused/
         ),
       ],
     })

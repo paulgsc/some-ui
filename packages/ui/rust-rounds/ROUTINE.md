@@ -490,8 +490,10 @@ you can't see which ones the owner has started, so you change none.
    reads (the routine's own week is the plain name). With none open, the
    ask waits: Monday's week isn't in the mailbox yet.
 3. Write `<run>/fold.json`:
-   `{"schema":"some-ui.rust-fold-values/1","ask","week","sla":[…],"tickets":[…]}`,
-   the ask's stamp, the week's id, and one ticket for the focus, written as
+   `{"schema":"some-ui.rust-fold-values/1","ask","week","focus","sla":[…],"tickets":[…]}`,
+   the ask's stamp, the week's id, the ask's `ref` (the focus take's line,
+   which `fold` writes on every ticket it adds, so the focus is never
+   folded twice), and one ticket for the focus, written as
    "Next week" says a ticket is, on the owner's real code. Its id goes on
    from the week's (`TB-104` after `TB-103`), and each figure's from every
    id the week uses. `sla` holds only rows you add, with ids the week
@@ -510,13 +512,19 @@ you can't see which ones the owner has started, so you change none.
    - brief's newest revision of the week is one this checkout doesn't
      read: stop, and say so in the summary;
    - the week would hold more than 6 tickets: answer the ask `refused`
-     (step 4 above), with the note `the week is full; say it again for
+     (On call's step 4), with the note `the week is full; say it again for
      Monday`, and fold nothing.
+
+   When the week already holds a ticket for the focus (a run put the
+   revision and ended before its answer), `fold` writes the answer alone:
+   put it in step 5.
+
 5. `pnpm monday put --from <run>`. It puts the revision, then the answer
    (`folded`), and never the answer over a revision that wasn't put. When
    a put fails, run the same `put` again from the same `<run>`: a name
    that already holds those bytes takes them again. If the revision's put
    is refused because that name holds another revision, another run is
    folding into the week: fold nothing more for this ask, and say so in
-   the summary. Home starts you again, and step 3 above then finds it
-   answered, or you fold it then. Never fold one ask twice.
+   the summary. Home starts you again, and then On call's step 3 finds the
+   ask answered, or `fold` finds its focus in the week and writes the
+   answer alone.

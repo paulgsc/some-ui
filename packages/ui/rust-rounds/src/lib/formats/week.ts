@@ -321,6 +321,12 @@ export const TicketV2Schema = z.strictObject({
     .min(1, codeCount)
     .max(CODE_MOST, codeCount)
     .optional(),
+  /**
+   * The focus it was folded in for (RR34, C2565): the line of the owner's
+   * take of it, `<week>:FOCUS:<at>` (`lib/week-play/take-of`), so a focus
+   * is never folded twice. Left out of every other ticket.
+   */
+  focus: z.string().min(1).optional(),
 })
 
 /** A ticket as the phone holds it: `/2`'s shape, which a `/1` ticket fits too. */

@@ -8,12 +8,15 @@
  * as home serves it now, its newest revision read, with the values' SLA rows
  * and tickets added after its own. Every ticket it held stays as it was, in
  * its place (`revisionProblems`), since the routine can't see which ones
- * the owner has started. A week holds up to `TICKETS_MAX` tickets; a focus
- * that would pass that waits for Monday's week.
+ * the owner has started. Each ticket it adds names the focus (`focus`, the
+ * take's line). A week holds up to `TICKETS_MAX` tickets; a focus that
+ * would pass that is refused, for the owner to say again for Monday.
  *
  * The answer is `rust-answer-<the stamp's digits>.json`, `folded`, put
  * after the revision so home never reads the ask answered before the week
- * is there.
+ * is there. A focus is folded once: when the week already holds a ticket
+ * for it (a run put the revision and ended before its answer), `fold`
+ * gives the answer alone.
  */
 import type { RustcRun } from "@rust-rounds/lib/formats"
 import { TICKETS_MAX, WeekV2Schema } from "@rust-rounds/lib/formats/week"
@@ -28,6 +31,7 @@ import {
   readWeek,
   revisionProblems,
 } from "@rust-rounds/lib/week-check"
+import { takeOf } from "@rust-rounds/lib/week-play/take-of"
 import type { ReadFile } from "@some-ui/core-utils"
 
 /** The answer's schema, as the Jobs mailbox holds it (`apps/mailbox`, C2564). */
@@ -65,6 +69,20 @@ export function fold({
       ),
     }
   const values = parsed.data
+  if (takeOf(values.focus)?.kind !== "focus")
+    return {
+      ok: false,
+      problems: [
+        `fold.focus: ${values.focus} isn't a focus take's line, <week>:FOCUS:<at>; copy the ask's ref`,
+      ],
+    }
+  if (brief.some((file) => file.name === answerName(values.ask)))
+    return {
+      ok: false,
+      problems: [
+        `ask: ${values.ask} is answered already (${answerName(values.ask)}); fold nothing for it`,
+      ],
+    }
   const held = briefWeeks(brief)
   const before = held.weeks.get(values.week)
   if (before === undefined)
@@ -80,13 +98,17 @@ export function fold({
         `week: brief's newest revision of ${values.week} is r${newest}, which this build doesn't read; pull main and run again, so nothing it added is dropped`,
       ],
     }
-  if (brief.some((file) => file.name === answerName(values.ask)))
-    return {
-      ok: false,
-      problems: [
-        `ask: ${values.ask} is answered already (${answerName(values.ask)}); fold nothing for it`,
-      ],
-    }
+  const answer = {
+    name: answerName(values.ask),
+    body: {
+      schema: ANSWER_SCHEMA,
+      prompt: values.ask,
+      at: now.toISOString(),
+      outcome: "folded",
+    },
+  }
+  if (before.week.tickets.some((ticket) => ticket.focus === values.focus))
+    return { ok: true, files: [answer] }
   const opens = Date.parse(before.week.opens)
   const due = Date.parse(before.week.due)
   if (now.getTime() < opens || now.getTime() > due)
@@ -101,14 +123,15 @@ export function fold({
     return {
       ok: false,
       problems: [
-        `week: ${values.week} would hold ${count} tickets, and a week holds at most ${TICKETS_MAX}; the focus waits for Monday's week`,
+        `week: ${values.week} would hold ${count} tickets, and a week holds at most ${TICKETS_MAX}; answer the ask refused, for the owner to say again for Monday`,
       ],
     }
 
   const problems: Array<string> = []
-  const added = values.tickets.map((ticket) =>
-    ticketOf(ticket, heads, read, problems)
-  )
+  const added = values.tickets.map((ticket) => ({
+    ...ticketOf(ticket, heads, read, problems),
+    focus: values.focus,
+  }))
   const reading = readWeek({
     ...before.week,
     sla: [...before.week.sla, ...values.sla],
@@ -146,15 +169,7 @@ export function fold({
     ok: true,
     files: [
       { name: `rust-week-${values.week}-r${rev}.json`, body: file.data },
-      {
-        name: answerName(values.ask),
-        body: {
-          schema: ANSWER_SCHEMA,
-          prompt: values.ask,
-          at: now.toISOString(),
-          outcome: "folded",
-        },
-      },
+      answer,
     ],
   }
 }
