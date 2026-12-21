@@ -20,8 +20,14 @@ import { REAL_CODE_FROM } from "@rust-rounds/lib/formats/week-id"
 import { heardByNote, readFinalRecord } from "@rust-rounds/lib/monday/record"
 import type { Heard, WeekRecord } from "@rust-rounds/lib/monday/record"
 import { chooseTopics } from "@rust-rounds/lib/monday/topics"
-import type { Seed, Topic, TopicChoice } from "@rust-rounds/lib/monday/topics"
+import type {
+  Focus,
+  Seed,
+  Topic,
+  TopicChoice,
+} from "@rust-rounds/lib/monday/topics"
 import { readWeek } from "@rust-rounds/lib/week-check"
+import { lineOf } from "@rust-rounds/lib/week-play/take-of"
 import type { CodeRepo } from "@some-ui/core-utils"
 import { pacificDay, weekAround } from "@some-ui/core-utils"
 import type { Essay, Worked } from "@some-ui/video-render"
@@ -144,6 +150,15 @@ type NextFrame = {
   readonly id: string
   readonly opens: string
   readonly due: string
+  /**
+   * What the owner asked the routine to focus on in a week that ended, not
+   * yet folded into any week (RR34, C2567), with what home heard: each gets
+   * a ticket of its own, which names it in `focus`.
+   */
+  readonly focus: ReadonlyArray<Focus>
+  readonly notFolded: ReadonlyArray<Focus>
+  /** Foci home heard nothing it could make out in: none is folded. */
+  readonly unheardFocus: ReadonlyArray<Omit<Focus, "said">>
   readonly seeds: ReadonlyArray<Seed>
   readonly notSeeded: ReadonlyArray<Seed>
   readonly topics: ReadonlyArray<Topic>
@@ -427,6 +442,48 @@ const fullNames = (references: ReadonlyArray<Reference>): Array<string> =>
   references.map((reference) => REFERENCES[reference])
 
 /** The bundle for a run at `now`, and the history `finish` draws the chart from. */
+/**
+ * The foci next week folds in (RR34, C2567): each said in a week home made
+ * final, from every final record, not only the weeks owed an essay, so a
+ * focus past `FOCUS_MOST` is offered again each Monday until a ticket names
+ * it. A focus a ticket of any week already names was folded in, on call or
+ * a Monday before (C2565). One home heard nothing in is said only the
+ * Monday its week ends (`ending`).
+ */
+export function fociToFold({
+  weeks,
+  finals,
+  heard,
+  ending,
+}: {
+  readonly weeks: ReadonlyArray<Week>
+  readonly finals: ReadonlyArray<WeekRecord>
+  readonly heard: ReadonlyMap<string, Heard>
+  readonly ending: ReadonlySet<string>
+}): {
+  foci: Array<Focus>
+  unheardFocus: Array<Omit<Focus, "said">>
+} {
+  const folded = new Set(
+    weeks.flatMap((week) =>
+      week.tickets.flatMap((t) => (t.focus === undefined ? [] : [t.focus]))
+    )
+  )
+  const foci: Array<Focus> = []
+  const unheardFocus: Array<Omit<Focus, "said">> = []
+  for (const record of finals) {
+    for (const { at, take } of record.focus) {
+      const line = lineOf({ kind: "focus", week: record.week, at })
+      if (folded.has(line)) continue
+      const said = saidOf(heard.get(take))
+      if (said !== null) foci.push({ week: record.week, at, line, said })
+      else if (ending.has(record.week))
+        unheardFocus.push({ week: record.week, at, line })
+    }
+  }
+  return { foci, unheardFocus }
+}
+
 export function prepare({
   now,
   brief,
@@ -460,6 +517,12 @@ export function prepare({
   const waiting: Array<{ week: string; why: string }> = []
   const seeds: Array<Seed> = []
   const inTheWay: Array<InTheWay> = []
+  const { foci, unheardFocus } = fociToFold({
+    weeks,
+    finals: [...finals.values()],
+    heard,
+    ending: new Set(owed.map((week) => week.id)),
+  })
   for (const week of owed) {
     const record = finals.get(week.id)
     if (record === undefined) {
@@ -532,12 +595,18 @@ export function prepare({
   const due = dueAt(recordOf(judgedOf(history)), nextId, pending)
   let next: NextFrame | null = null
   if (!weeks.some((week) => week.id === nextId)) {
-    const choice: TopicChoice = chooseTopics({ weeks, seeds, due })
+    const choice: TopicChoice = chooseTopics({
+      weeks,
+      focus: foci,
+      seeds,
+      due,
+    })
     next = {
       id: nextId,
       opens: around.opens,
       due: around.due,
       ...choice,
+      unheardFocus,
       inTheWay,
       code: nextId >= REAL_CODE_FROM ? code : null,
     }

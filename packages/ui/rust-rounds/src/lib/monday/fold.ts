@@ -11,7 +11,7 @@
  * the owner has started. Each ticket it adds names the focus (`focus`, the
  * take's line). A week holds up to `TICKETS_MAX` tickets; a focus that
  * would pass that, or whose revision would be too big for home even at
- * its least, is refused, for the owner to say again for Monday.
+ * its least, is refused, and Monday's week takes it (C2567).
  *
  * The answer is `rust-answer-<the stamp's digits>.json`, `folded`, put
  * after the revision so home never reads the ask answered before the week
@@ -44,7 +44,7 @@ const ANSWER_SCHEMA = "some-ui.rust-answer/1"
 
 /** What `fold` says of a week with no room for the focus (C2565). */
 const FULL =
-  "the week is full: answer the ask refused, with the note 'the week is full; say it again for Monday'"
+  "the week is full: answer the ask refused, with the note 'the week is full; Monday's week takes it'"
 
 /** The name of the answer to the ask stamped `stamp`. */
 export const answerName = (stamp: string): string =>

@@ -31,6 +31,7 @@ describe("chooseTopics", () => {
   it("takes the areas no week touched first, in the table's order", () => {
     const { topics } = chooseTopics({
       weeks: [QUILLMOSS_WEEK],
+      focus: [],
       seeds: [],
       due: [],
     })
@@ -54,13 +55,14 @@ describe("chooseTopics", () => {
         .slice(3)
         .map((id, i) => touching(`2026-w${41 + i}`, id, id, id)),
     ]
-    const { topics } = chooseTopics({ weeks, seeds: [], due: [] })
+    const { topics } = chooseTopics({ weeks, focus: [], seeds: [], due: [] })
     expect(topics.map((t) => t.id)).toEqual(untouched.slice(0, 2))
   })
 
   it("puts what the decay record marks due before any area", () => {
     const { topics } = chooseTopics({
       weeks: [],
+      focus: [],
       seeds: [],
       due: [
         {
@@ -84,7 +86,7 @@ describe("chooseTopics", () => {
       "2026-11-12T09:00:00-08:00",
       "2026-11-11T09:00:00Z",
     ].map(seed)
-    const choice = chooseTopics({ weeks: [], seeds, due: [] })
+    const choice = chooseTopics({ weeks: [], focus: [], seeds, due: [] })
     expect(choice.seeds.map((s) => s.at)).toEqual([
       "2026-11-10T09:00:00Z",
       "2026-11-11T09:00:00Z",

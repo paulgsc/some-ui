@@ -5,7 +5,8 @@
  *
  * PN1: `notesNamed` names every note a record names, a ticket's take, each
  * of its points' own takes (RR24), each opening answer's take whatever week
- * it was said in (#3269) and each paste's note, so `monday pull` fetches
+ * it was said in (#3269), each paste's note, and each friction and focus
+ * take (RR33, RR34), so `monday pull` fetches
  * every transcript the bundle reads. Held by monday.test.ts, which walks a
  * record for every `take` and `note` it holds.
  */
@@ -23,6 +24,7 @@ export function notesNamed(records: ReadonlyArray<WeekRecord>): Set<string> {
     for (const paste of record.pastes)
       if (paste.note !== null) notes.add(paste.note)
     for (const said of record.friction) notes.add(said.take)
+    for (const said of record.focus) notes.add(said.take)
   }
   return notes
 }

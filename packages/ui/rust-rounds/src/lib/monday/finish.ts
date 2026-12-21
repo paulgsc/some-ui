@@ -623,6 +623,20 @@ function buildWeek(
       problems.push(
         `week: the error pasted at ${seed.at} seeds ${seeded.get(seed.at) ?? 0} tickets; it seeds one`
       )
+  const focused = new Map<string, number>()
+  for (const ticket of given.tickets) {
+    if (ticket.focus === undefined) continue
+    if (!next.focus.some((f) => f.line === ticket.focus))
+      problems.push(
+        `week: ${ticket.id}'s focus ${ticket.focus} isn't one the bundle lists`
+      )
+    focused.set(ticket.focus, (focused.get(ticket.focus) ?? 0) + 1)
+  }
+  for (const focus of next.focus)
+    if (focused.get(focus.line) !== 1)
+      problems.push(
+        `week: the focus said at ${focus.at} is folded into ${focused.get(focus.line) ?? 0} tickets; it gets one, which names it in its focus`
+      )
   for (const topic of next.topics) {
     const named = given.tickets
       .flatMap((t) => t.concepts)

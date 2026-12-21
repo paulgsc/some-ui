@@ -66,7 +66,10 @@ outside the checkout as `<run>`.
    - `next`: next week's id, when it opens and is due, its `inTheWay` (what
      the owner said was in the way at a step of an ended week's ticket, RR33,
      with what home heard: read it to shape next week, and never judge it,
-     mark it or put it in an essay), its `seeds` (the
+     mark it or put it in an essay), its `focus` (what the owner asked
+     the routine to focus on in a week that ended and no ticket names yet,
+     RR34, each with its line and what home heard: each gets a ticket),
+     its `seeds` (the
      errors the owner pasted, each with what they said about it), its
      `topics`, and `code`: the commit of each repository its tickets read
      real code at, or `null` before the first week that does
@@ -91,8 +94,10 @@ outside the checkout as `<run>`.
    each essay, in `brief`. `201` and `200` are success. Report any other
    answer in the summary and don't retry.
 6. **Summarize:** list each file put with its answer, each week `waiting`
-   and why, any pasted error the bundle couldn't seed (`notSeeded`), and
-   anything you skipped. If nothing was owed, say so in one line.
+   and why, each focus folded and its ticket, any focus left for a later
+   Monday (`notFolded`) or that home heard nothing in (`unheardFocus`), any
+   pasted error the bundle couldn't seed (`notSeeded`), and anything you
+   skipped. If nothing was owed, say so in one line.
 
 ## What you write
 
@@ -268,7 +273,7 @@ deliberation screens). Both were in place before this section reached
 - `sla`: each row `{"id","what","target"}`, its `id` `S1`, `S2`, … in order.
 
 `tickets` holds 2 to 4 tickets. Each is
-`{"id","title","spec","figures","forks","program","expect","concepts","academy","seed","code"}`:
+`{"id","title","spec","figures","forks","program","expect","concepts","academy","seed","focus","code"}`:
 
 - **Never trivia.** Each ticket's program does one of three things: it
   compiles but misses the SLA, it doesn't compile, or it fails only in some
@@ -373,9 +378,16 @@ deliberation screens). Both were in place before this section reached
   that gives the same error for the same reason, set in the week's
   scenario. Code adds a sentence to its spec naming where it came from.
   Leave `seed` out on every other ticket.
+- `focus`: on the ticket built for a focus the owner asked for, its `line`
+  from the bundle's `focus` (`2026-w52:FOCUS:<at>`). Each focus takes
+  exactly one ticket, and that ticket makes the goal said a decision on the
+  owner's real code: a defect, a story, or knowing their own architecture
+  (home deploy's commands, toward a cheat sheet they write). Leave `focus`
+  out on every other ticket.
 
-**Topics** are code's (`src/lib/monday/topics.ts`). The bundle lists the
-pasted errors first. Next come the concepts the decay record marks due a
+**Topics** are code's (`src/lib/monday/topics.ts`). The bundle lists what
+the owner asked to focus on first, at most two, then the pasted errors, the
+two together at most three. Next come the concepts the decay record marks due a
 recheck (RR19, #2695, the bundle's `due`): decayed first, then those that may
 have faded, then those met and not yet known, each past its recheck on the
 Leitner system. Last come the
@@ -513,9 +525,9 @@ you can't see which ones the owner has started, so you change none.
      read: stop, and say so in the summary;
    - the week is full (it would hold more than 6 tickets, or be too big
      for home even with your ticket's academy at one exercise): answer the
-     ask `refused`
-     (On call's step 4), with the note `the week is full; say it again for
-     Monday`, and fold nothing.
+     ask `refused` (On call's step 4), with the note `the week is full;
+     Monday's week takes it`, and fold nothing: Monday folds a focus no
+     ticket names.
 
    When a week already holds a ticket for the focus (a run put the
    revision and ended before its answer, this week or last), `fold` writes

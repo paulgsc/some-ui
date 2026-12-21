@@ -1,0 +1,27 @@
+{
+  "id": "C2567",
+  "made": "2026-12-21",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/rust-rounds/src/lib/monday/bundle.ts",
+    "some-ui:packages/ui/rust-rounds/src/lib/monday/topics.ts",
+    "some-ui:packages/ui/rust-rounds/src/lib/monday/finish.ts",
+    "some-ui:packages/ui/rust-rounds/src/lib/monday/record.ts",
+    "some-ui:packages/ui/rust-rounds/src/lib/monday/fold.ts",
+    "some-ui:packages/ui/rust-rounds/ROUTINE.md"
+  ],
+  "chose": "Monday's run folds into next week every focus the owner said (RR34 #4056, the cadence `monday`, which sends no ask, C2562) that no ticket of any week names in its `focus` yet (C2565), read from every final record home has made, so one on-call didn't fold (a full week, a week not open) is folded too. Each focus takes a ticket of its own that names it, before pasted errors and topics: at most two a Monday (`FOCUS_MOST`), and foci and pasted errors together at most three (`SEEDS_MOST`), so Monday's week stays within four tickets with room for a topic. A focus past two waits for the next Monday, offered again until a ticket names it; one home heard nothing in is reported the Monday its week ends and never folded. `finish` holds each listed focus to exactly one ticket and every ticket's `focus` to one the bundle lists. On call, a focus refused for a full week is answered 'the week is full; Monday's week takes it', since Monday now does.",
+  "options": [
+    "foci first, two a Monday, sharing the three slots with pasted errors (chosen)",
+    "foci after pasted errors: rejected, a focus is the owner's own ask for what comes next, and an error pasted is the routine's reading of it",
+    "every focus a Monday, past four tickets: rejected, Monday's week keeps room for two on-call folds (C2565)",
+    "only the foci of the week that just ended: rejected, a focus past two, or one on-call couldn't fold, would be lost"
+  ],
+  "gray": "It decides what next week is about when the owner asked for something, and how many of their asks a week takes, which the owner sees on the phone.",
+  "undo": "Leave `focus` out of `chooseTopics` and the bundle, and have `finish` take no `focus` on Monday's tickets; foci then fold only on call.",
+  "refs": [
+    "#4056",
+    "#2231"
+  ],
+  "moves": "C2565"
+}

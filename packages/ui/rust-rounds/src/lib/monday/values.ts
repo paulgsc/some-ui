@@ -124,8 +124,9 @@ const EssayValuesSchema = z.strictObject({
 })
 export type EssayValues = z.infer<typeof EssayValuesSchema>
 
-// A focus is `fold`'s to name (C2565), never a Monday ticket's.
-const WeekTicketValuesSchema = TicketV2Schema.omit({ focus: true }).extend({
+// A ticket names the focus it is for (C2565, C2567); `finish` holds Monday's
+// to the foci the bundle lists, and `fold` names its own.
+const WeekTicketValuesSchema = TicketV2Schema.extend({
   /** The pasted error it was built from, by its `at`, as the bundle's seeds name them. */
   seed: z.string().optional(),
   /**
@@ -185,5 +186,7 @@ export const FoldValuesSchema = z.strictObject({
   /** The ask's `ref`: the line of the focus take, `<week>:FOCUS:<at>`. */
   focus: z.string().min(1),
   sla: z.array(SlaRowSchema),
-  tickets: z.array(WeekTicketValuesSchema.omit({ seed: true })).min(1),
+  tickets: z
+    .array(WeekTicketValuesSchema.omit({ seed: true, focus: true }))
+    .min(1),
 })

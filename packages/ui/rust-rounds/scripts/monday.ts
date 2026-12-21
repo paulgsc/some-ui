@@ -192,6 +192,13 @@ async function prepareIn(
     [
       `essays to write: ${bundle.essays.map((e) => e.week).join(", ") || "none"}`,
       ...bundle.waiting.map((w) => `waiting: ${w.week}, ${w.why}`),
+      ...(bundle.next?.focus ?? []).map((f) => `focus to fold: ${f.line}`),
+      ...(bundle.next?.notFolded ?? []).map(
+        (f) => `focus for a later Monday: ${f.line}`
+      ),
+      ...(bundle.next?.unheardFocus ?? []).map(
+        (f) => `focus home heard nothing in: ${f.line}`
+      ),
       `next week: ${bundle.next?.id ?? "already in the mailbox"}`,
       `due a recheck: ${bundle.due.map((d) => `${d.id} (${d.why})`).join(", ") || "none"}`,
       `real code: ${
