@@ -19,6 +19,12 @@
  * rewrite) are kept only with no user information in them.
  */
 
+/**
+ * An environment, as a process holds it: names and their values. Plain, so
+ * this module reads in a build with no Node types.
+ */
+type Env = Readonly<Record<string, string | undefined>>
+
 /** Variables a build needs, by exact name: where the tools are, the proxy, its certificates, the caches. */
 const KEPT = [
   "PATH",
@@ -59,7 +65,7 @@ const carriesUser = (value: string): boolean =>
  * renumbered: only URL rewrites (`url.<base>.insteadOf`, which route
  * GitHub through the proxy), and only those with no user information.
  */
-function gitConfigOf(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+function gitConfigOf(env: Env): Env {
   const count = Number(env.GIT_CONFIG_COUNT ?? "0")
   const pairs: Array<[string, string]> = []
   for (let i = 0; Number.isInteger(count) && i < count; i += 1) {
@@ -82,7 +88,7 @@ function gitConfigOf(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 }
 
 /** The environment of a what-if's command, from the routine's `env`. */
-export function whatIfEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+export function whatIfEnv(env: Env): Env {
   return {
     ...gitConfigOf(env),
     ...Object.fromEntries(
