@@ -58,6 +58,12 @@
  * and copies the text, read from a clone (`finish`), so the two can't
  * disagree.
  *
+ * **The academy is a union** (RR38, #4060, C2612): a starter (the exercise
+ * above, written with no `kind` as before), a tour of a recorded decision
+ * along the code (its stops pinned and copied in as `code` is), or a
+ * what-if, a patch on a pinned commit with what the routine's run of it
+ * did. Home keys each starter by its place in the whole academy.
+ *
  * Three shapes, one door:
  *
  * - `WeekV1Schema` and `WeekV2Schema` are the two files.
@@ -80,7 +86,9 @@ import {
 import { CONVERSATION_MOST } from "@some-ui/video-render/opening"
 import { z } from "zod"
 
-import { CodeRefSchema } from "./code-ref"
+import { FULL_COMMIT } from "@some-ui/core-utils"
+
+import { CodeRefSchema, CodeRepoSchema } from "./code-ref"
 import { WEEK_ID } from "./week-id"
 
 export { WEEK_ID } from "./week-id"
@@ -140,8 +148,8 @@ const FORKS_MIN = 1
 const FORKS_MAX = 6
 const OPTIONS_MIN = 2
 const OPTIONS_MAX = 6
-const ACADEMY_MIN = 1
-const ACADEMY_MAX = 8
+export const ACADEMY_MIN = 1
+export const ACADEMY_MAX = 8
 /** The most pieces of real code a ticket points at: a trace across both repos and one more. */
 export const CODE_MOST = 3
 
@@ -242,8 +250,21 @@ const HeldForkSchema = ForkSchema.extend({
 /** A fork, 1-based as the screen and a take's ref count them. */
 const ForkNumberSchema = z.int().min(1, "forks are counted from 1")
 
-/** One exercise of a ticket's academy (RR25, C671, C694). */
-const ExerciseSchema = z.strictObject({
+/**
+ * Real code a ticket points at (RR32): where it is, and its lines as they
+ * were at that commit, joined by newlines, for the phone's code card.
+ */
+const CodeExcerptSchema = CodeRefSchema.extend({
+  text: z.string().min(1),
+})
+export type CodeExcerpt = z.infer<typeof CodeExcerptSchema>
+
+/**
+ * What every academy item names (RR25, C671, C694): its title, why, the
+ * forks it builds toward, the options whose models it tests, and the words
+ * it works on.
+ */
+const academyItemFields = {
   title: TextSchema,
   /** The motivating line. */
   why: TextSchema,
@@ -264,27 +285,144 @@ const ExerciseSchema = z.strictObject({
   keywords: z
     .array(TextSchema)
     .min(1, "an exercise names at least one word it works on"),
-  /** A whole `main.rs`, read at the desk, so not held to the phone's columns. */
-  starter: ProgramSchema,
-  /** What to try with it, in order. */
-  tries: z.array(TextSchema).min(1, "an exercise has at least one step to try"),
   /** Questions to have clarity on. */
   clarity: z
     .array(TextSchema)
     .min(1, "an exercise asks at least one question to have clarity on"),
+}
+
+/**
+ * A starter (RR25): a std-only `main.rs` worked at the desk. Weeks before
+ * RR38 write it with no `kind`, and still do; `kind` is there for a reader
+ * to name it.
+ */
+export const StarterSchema = z.strictObject({
+  kind: z.literal("starter").optional(),
+  ...academyItemFields,
+  /** A whole `main.rs`, read at the desk, so not held to the phone's columns. */
+  starter: ProgramSchema,
+  /** What to try with it, in order. */
+  tries: z.array(TextSchema).min(1, "an exercise has at least one step to try"),
   /** What home's rustc must make of the starter; never shown on the phone (C672). */
   expect: ExpectSchema,
 })
-export type Exercise = z.infer<typeof ExerciseSchema>
+export type Starter = z.infer<typeof StarterSchema>
+
+/** The most stops a tour makes. */
+export const TOUR_STOPS_MOST = 6
 
 /**
- * Real code a ticket points at (RR32): where it is, and its lines as they
- * were at that commit, joined by newlines, for the phone's code card.
+ * A recorded decision a tour reads: a gray-area call (`C2551`, in some-ui's
+ * `docs/calls`) or an epic, by its issue in some-ui (`#3854`), whose Reach
+ * says what was weighed.
  */
-const CodeExcerptSchema = CodeRefSchema.extend({
-  text: z.string().min(1),
+const DECISION = /^(C[1-9]\d*|#[1-9]\d*)$/
+
+/**
+ * A tour (RR38, #4060): why the code is the way it is, read along the
+ * code. It names the decision it reads, and stops at the code that decision
+ * shaped, each stop the lines (pinned and copied in as a ticket's `code`)
+ * and what to see there.
+ */
+export const TourSchema = z.strictObject({
+  kind: z.literal("tour"),
+  ...academyItemFields,
+  decision: z
+    .string()
+    .regex(
+      DECISION,
+      "a decision is a call, like C2551, or an epic, like #3854"
+    ),
+  stops: z
+    .array(
+      z.strictObject({
+        /** What to see at this stop. */
+        says: TextSchema,
+        code: CodeExcerptSchema,
+      })
+    )
+    .min(1, "a tour makes at least one stop")
+    .max(TOUR_STOPS_MOST, `a tour makes at most ${TOUR_STOPS_MOST} stops`),
 })
-export type CodeExcerpt = z.infer<typeof CodeExcerptSchema>
+export type Tour = z.infer<typeof TourSchema>
+
+/**
+ * The most bytes of one what-if's patch (C2612): about 200 lines of diff,
+ * one concept's change. It reaches the box inside the pasted command, a
+ * heredoc into `git apply`, and the bubble shows it whole before it is
+ * copied, so it stays a paste a person reads. Policy (C771), moved with the
+ * story.
+ */
+const WHAT_IF_PATCH_MOST = 8 * 1024
+
+/** The most lines of a what-if's run a week keeps: its tail. */
+export const WHAT_IF_TAIL_LINES = 40
+
+/** The most bytes of a what-if's run a week keeps, so long lines can't swell it. */
+export const WHAT_IF_TAIL_BYTES = 4 * 1024
+
+/** A what-if's name, which names its branch: `academy/<week>/<name>`. */
+const WHAT_IF_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+
+/**
+ * A what-if (RR38, #4060): code that never lands, to run. A patch against
+ * a pinned commit of one repository, the question it puts, and the command
+ * that shows the answer, run from the checkout's root. The routine runs it
+ * before the week is put, and the week keeps what happened (`ran`), so the
+ * step knows the real outcome. It is never a pushed branch: the owner's box
+ * makes `academy/<week>/<name>` from the patch (`lib/box-commands`).
+ */
+export const WhatIfSchema = z.strictObject({
+  kind: z.literal("whatIf"),
+  ...academyItemFields,
+  name: z
+    .string()
+    .max(48)
+    .regex(
+      WHAT_IF_NAME,
+      "a what-if's name is lower case words joined by hyphens"
+    ),
+  repo: CodeRepoSchema,
+  base: z
+    .string()
+    .regex(FULL_COMMIT, "a commit's 40 hex digits, never a branch that moves"),
+  /** A unified diff `git apply` takes at `base`. */
+  patch: z
+    .string()
+    .min(1)
+    .refine(
+      (patch) => new TextEncoder().encode(patch).length <= WHAT_IF_PATCH_MOST,
+      `a what-if's patch is at most ${WHAT_IF_PATCH_MOST} bytes`
+    ),
+  question: TextSchema,
+  /** The command that shows the answer, run from the checkout's root. */
+  run: z.string().min(1).max(400),
+  /** What happened when the routine ran it: its exit status and its last lines. */
+  ran: z.strictObject({
+    status: z.int(),
+    tail: z.string().max(WHAT_IF_TAIL_BYTES),
+  }),
+})
+export type WhatIf = z.infer<typeof WhatIfSchema>
+
+/**
+ * One item of a ticket's academy (RR38): a starter worked at the desk, a
+ * tour of a decision along the code, or a what-if run on real code. A new
+ * kind is one more member every reader's `switch` must meet.
+ */
+// Routed by `kind` (a starter's may be left out), so a bad item's problem
+// keeps its own field and words.
+const AcademyItemSchema = z.discriminatedUnion("kind", [
+  StarterSchema,
+  TourSchema,
+  WhatIfSchema,
+])
+export type AcademyItem = z.infer<typeof AcademyItemSchema>
+export type AcademyKind = NonNullable<AcademyItem["kind"]>
+
+/** What `item` is: a starter written with no `kind` is a starter. */
+export const academyKindOf = (item: AcademyItem): AcademyKind =>
+  item.kind ?? "starter"
 
 const codeCount = `a ticket points at 1 to ${CODE_MOST} pieces of real code, or leaves \`code\` out`
 
@@ -306,7 +444,7 @@ export const TicketV2Schema = z.strictObject({
   expect: ExpectSchema,
   concepts: conceptsOf,
   academy: z
-    .array(ExerciseSchema)
+    .array(AcademyItemSchema)
     .min(ACADEMY_MIN, academyCount)
     .max(ACADEMY_MAX, academyCount),
   /** Real code the ticket is about (RR32), in the order it is read; left out when it has none. */
@@ -323,7 +461,7 @@ const TicketSchema = TicketV2Schema.extend({
     .array(HeldForkSchema)
     .min(FORKS_MIN, forkCount)
     .max(FORKS_MAX, forkCount),
-  academy: z.array(ExerciseSchema).max(ACADEMY_MAX, academyCount),
+  academy: z.array(AcademyItemSchema).max(ACADEMY_MAX, academyCount),
 })
 export type Ticket = z.infer<typeof TicketSchema>
 

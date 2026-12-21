@@ -694,7 +694,8 @@ describe("finish", () => {
   it("refuses a starter whose expect isn't what rustc did (#3249)", () => {
     const given = values()
     const exercise = given.week?.tickets[0]?.academy[2]
-    if (exercise === undefined) throw new Error("shape")
+    if (exercise === undefined || !("starter" in exercise))
+      throw new Error("shape")
     exercise.expect = { outcome: "compile-error", code: "E0382" }
     expect(problemsOf(given)).toEqual([
       'week: TB-101\'s exercise 3 ("Count what a clone costs") expects {"outcome":"compile-error","code":"E0382"}, and rustc 1.97.0 gave a run printing "3890 bytes read, 1000 allocations\\n"',

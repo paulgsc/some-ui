@@ -40,9 +40,19 @@ import {
   ReferenceSchema,
   WEEK_SCHEMA,
   WeekV2Schema,
+  WHAT_IF_TAIL_BYTES,
+  WHAT_IF_TAIL_LINES,
 } from "@rust-rounds/lib/formats/week"
-import type { Reference, Week, WeekV2 } from "@rust-rounds/lib/formats/week"
-import { REAL_CODE_FROM } from "@rust-rounds/lib/formats/week-id"
+import type {
+  AcademyItem,
+  Reference,
+  Week,
+  WeekV2,
+} from "@rust-rounds/lib/formats/week"
+import {
+  ACADEMY_ON_CODE_FROM,
+  REAL_CODE_FROM,
+} from "@rust-rounds/lib/formats/week-id"
 import type {
   Bundle,
   CodeHeads,
@@ -53,6 +63,7 @@ import type {
 import { judgedOf, judgedWeek } from "@rust-rounds/lib/monday/bundle"
 import { AREAS } from "@rust-rounds/lib/monday/topics"
 import type {
+  AcademyItemValues,
   EssayTicketValues,
   EssayValues,
   ForkValues,
@@ -67,7 +78,7 @@ import {
   oversizeWeek,
   readWeek,
 } from "@rust-rounds/lib/week-check"
-import type { ReadFile } from "@some-ui/core-utils"
+import type { CodeRepo, ReadFile } from "@some-ui/core-utils"
 import {
   assertNever,
   CODE_REPO_NAMES,
@@ -111,11 +122,15 @@ export function programsOf(
     readonly id: string
     readonly program: string
     readonly expect: Expect
-    readonly academy: ReadonlyArray<{
-      readonly title: string
-      readonly starter: string
-      readonly expect: Expect
-    }>
+    readonly academy: ReadonlyArray<
+      | { readonly kind: "tour" | "whatIf" }
+      | {
+          readonly kind?: "starter"
+          readonly title: string
+          readonly starter: string
+          readonly expect: Expect
+        }
+    >
   }>
 ): Array<{ key: string; what: string; program: string; expect: Expect }> {
   return tickets.flatMap((ticket) => [
@@ -125,14 +140,70 @@ export function programsOf(
       program: ticket.program,
       expect: ticket.expect,
     },
-    ...ticket.academy.map((exercise, i) => ({
-      key: `${ticket.id}/academy/${i + 1}`,
-      what: `${ticket.id}'s exercise ${i + 1} ("${exercise.title}")`,
-      program: exercise.starter,
-      expect: exercise.expect,
-    })),
+    // A starter keeps its place in the whole academy, as home keys it.
+    ...ticket.academy.flatMap((item, i) =>
+      !("starter" in item)
+        ? []
+        : [
+            {
+              key: `${ticket.id}/academy/${i + 1}`,
+              what: `${ticket.id}'s exercise ${i + 1} ("${item.title}")`,
+              program: item.starter,
+              expect: item.expect,
+            },
+          ]
+    ),
   ])
 }
+
+/**
+ * Every what-if of a week's tickets the routine runs (RR38), by the key
+ * `finish` reads its run by, `TB-101/academy/n`, with what it runs: the
+ * patch at its base, in its repository's clone, then its command.
+ */
+export function whatIfsOf(
+  tickets: ReadonlyArray<{
+    readonly id: string
+    readonly academy: ReadonlyArray<AcademyItemValues>
+  }>,
+  heads: CodeHeads
+): Array<{
+  key: string
+  repo: CodeRepo
+  base: string
+  patch: string
+  run: string
+}> {
+  return tickets.flatMap((ticket) =>
+    ticket.academy.flatMap((item, i) => {
+      if (item.kind !== "whatIf") return []
+      const base = item.base ?? heads[item.repo]
+      if (base === undefined) return []
+      return [
+        {
+          key: `${ticket.id}/academy/${i + 1}`,
+          repo: item.repo,
+          base,
+          patch: item.patch,
+          run: item.run,
+        },
+      ]
+    })
+  )
+}
+
+/**
+ * What a what-if's run did, as the routine ran it: whether its patch
+ * applied at its base, and if so the command's exit status and its last
+ * lines (`WHAT_IF_TAIL_LINES`).
+ */
+export type WhatIfRun =
+  | { readonly kind: "notApplied"; readonly why: string }
+  /** Its `base` isn't the bundle's commit for its repository or an earlier one. */
+  | { readonly kind: "foreignBase"; readonly head: string }
+  /** The command couldn't be run at all (no `timeout`, output past its buffer). */
+  | { readonly kind: "notRun"; readonly why: string }
+  | { readonly kind: "ran"; readonly status: number; readonly tail: string }
 
 /** A file to put in the mailbox's `brief` folder. */
 type BriefFile = { readonly name: string; readonly body: unknown }
@@ -524,6 +595,107 @@ function codeOf(
   return code.length > 0 ? code : undefined
 }
 
+/**
+ * A ticket's academy (RR38) as the week holds it: a starter as written; a
+ * tour with each stop's code pinned and read as a ticket's `code` is; a
+ * what-if at its base (the bundle's commit for its repository, unless it
+ * names an earlier one), with what its run did, held to what the model
+ * said it would do. Tours and what-ifs are refused before
+ * `ACADEMY_ON_CODE_FROM`, and in a week that reads no real code.
+ */
+function academyOf(
+  ticket: WeekTicketValues,
+  week: string,
+  heads: CodeHeads | null,
+  tried: Readonly<Record<string, WhatIfRun>>,
+  read: ReadFile,
+  problems: Array<string>
+): Array<AcademyItem> {
+  return ticket.academy.flatMap((item, i): Array<AcademyItem> => {
+    const at = `week: ${ticket.id}'s academy item ${i + 1} ("${item.title}")`
+    if (item.kind !== "tour" && item.kind !== "whatIf") return [item]
+    if (week < ACADEMY_ON_CODE_FROM) {
+      problems.push(
+        `${at}: tours and what-ifs start with ${ACADEMY_ON_CODE_FROM}; make it a starter`
+      )
+      return []
+    }
+    if (heads === null) {
+      problems.push(
+        `${at}: a week that reads no real code has no tours or what-ifs`
+      )
+      return []
+    }
+    switch (item.kind) {
+      case "tour": {
+        const stops = []
+        for (const stop of item.stops) {
+          const head = heads[stop.code.repo]
+          if (head === undefined) {
+            problems.push(
+              `${at}: ${codeRefName(stop.code)}: no clone of ${CODE_REPOS[stop.code.repo]} was given to prepare, so read only ${listed(heads)}`
+            )
+            continue
+          }
+          const ref = { ...stop.code, commit: stop.code.commit ?? head }
+          const excerpt = excerptAt(ref, read)
+          if (excerpt.ok)
+            stops.push({
+              says: stop.says,
+              code: { ...ref, text: excerpt.text },
+            })
+          else problems.push(`${at}: ${codeRefName(stop.code)}: ${excerpt.why}`)
+        }
+        return stops.length === item.stops.length ? [{ ...item, stops }] : []
+      }
+      case "whatIf": {
+        const { expect, base: named, ...rest } = item
+        const base = named ?? heads[item.repo]
+        if (base === undefined) {
+          problems.push(
+            `${at}: no clone of ${CODE_REPOS[item.repo]} was given to prepare, so read only ${listed(heads)}`
+          )
+          return []
+        }
+        const ran = tried[`${ticket.id}/academy/${i + 1}`]
+        if (ran === undefined) {
+          problems.push(`${at}: it wasn't run; run finish again`)
+          return []
+        }
+        if (ran.kind === "foreignBase") {
+          problems.push(
+            `${at}: its base ${base} isn't ${item.repo}'s commit ${ran.head} or one before it; a named base is only to apply it earlier`
+          )
+          return []
+        }
+        if (ran.kind === "notRun") {
+          problems.push(`${at}: its command couldn't be run: ${ran.why}`)
+          return []
+        }
+        if (ran.kind === "notApplied") {
+          problems.push(`${at}: its patch doesn't apply at ${base}: ${ran.why}`)
+          return []
+        }
+        const passed = ran.status === 0
+        if (passed !== (expect === "passes"))
+          problems.push(
+            `${at}: you said its run ${expect}, and it ${passed ? "passed" : `failed (exit ${ran.status})`}; fix its question, patch, run or expect`
+          )
+        const lines = ran.tail.split("\n").slice(-WHAT_IF_TAIL_LINES).join("\n")
+        // Its last bytes too, so long lines can't swell the week.
+        // A cut through a character leaves a replacement mark: drop it.
+        const tail = new TextDecoder()
+          .decode(new TextEncoder().encode(lines).slice(-WHAT_IF_TAIL_BYTES))
+          .replace(/^\uFFFD+/, "")
+        return [{ ...rest, base, ran: { status: ran.status, tail } }]
+      }
+      default: {
+        return assertNever(item)
+      }
+    }
+  })
+}
+
 /** The repositories `heads` gives a commit for, as a problem names them. */
 const listed = (heads: CodeHeads): string =>
   CODE_REPO_NAMES.filter((r) => heads[r] !== undefined).join(" and ") || "none"
@@ -532,6 +704,7 @@ function buildWeek(
   bundle: Bundle,
   values: Values,
   runs: Readonly<Record<string, RustcRun>>,
+  tried: Readonly<Record<string, WhatIfRun>>,
   read: ReadFile,
   problems: Array<string>
 ): { file: WeekV2; held: Week } | null {
@@ -603,6 +776,8 @@ function buildWeek(
         problems.push(
           `week: no ticket reads real code from ${repo}; at least one does each week`
         )
+  // Whether an academy item was refused, set as the tickets are built.
+  const refused = { any: false }
   const week = {
     schema: WEEK_SCHEMA,
     id: next.id,
@@ -617,9 +792,22 @@ function buildWeek(
     opening: openingOfWeek(next.id),
     sla: given.sla,
     tickets: given.tickets.map((values) => {
-      const { seed, code: _named, ...rest } = values
+      const { seed, code: _named, academy: _items, ...rest } = values
       const code = codeOf(values, next.code, read, problems)
-      const ticket = code === undefined ? rest : { ...rest, code }
+      const said = problems.length
+      const academy = academyOf(
+        values,
+        next.id,
+        next.code,
+        tried,
+        read,
+        problems
+      )
+      // An item refused leaves the academy short, and every starter after
+      // it out of its place: the week stops at what was said.
+      if (problems.length > said) refused.any = true
+      const ticket =
+        code === undefined ? { ...rest, academy } : { ...rest, academy, code }
       return seed === undefined
         ? ticket
         : { ...ticket, spec: `${ticket.spec} ${seedLine(seed)}` }
@@ -627,6 +815,7 @@ function buildWeek(
     references: references.length > 0 ? references : ["rust-reference"],
     rubric: "solo",
   }
+  if (refused.any) return null
   const reading = readWeek(week)
   if (!reading.ok) {
     problems.push(
@@ -708,6 +897,7 @@ export function finish({
   history,
   values: input,
   runs,
+  tried = {},
   read = (): ReturnType<ReadFile> => ({ kind: "no-clone" }),
 }: {
   readonly bundle: Bundle
@@ -718,6 +908,8 @@ export function finish({
    * `programsOf`'s keys.
    */
   readonly runs: Readonly<Record<string, RustcRun>>
+  /** Each of next week's what-ifs (RR38), run at its base, by `whatIfsOf`'s keys. */
+  readonly tried?: Readonly<Record<string, WhatIfRun>>
   /**
    * A file at a commit, from the clones `prepare` was given (RR32), to read
    * next week's real code; none given, none read.
@@ -735,7 +927,7 @@ export function finish({
   }
   const values = parsed.data
   const problems: Array<string> = []
-  const built = buildWeek(bundle, values, runs, read, problems)
+  const built = buildWeek(bundle, values, runs, tried, read, problems)
   const week = built?.held ?? null
 
   const owed = new Set(bundle.essays.map((e) => e.week))

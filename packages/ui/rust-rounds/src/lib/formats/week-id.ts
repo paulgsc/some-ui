@@ -17,3 +17,12 @@ export { weekNumber } from "@some-ui/core-utils"
  * it. Policy (C771), moved with the story.
  */
 export const REAL_CODE_FROM = "2026-w53"
+
+/**
+ * The first week whose academies may hold a tour or a what-if (RR38,
+ * #4060), so no week reaches a home that refuses an academy item with no
+ * starter, or a phone that can't read one, before both are out: home's
+ * week reader takes them once paulgsc/server's half of RR38 lands. Policy
+ * (C771), moved with the story (C2612).
+ */
+export const ACADEMY_ON_CODE_FROM = "2027-w02"
