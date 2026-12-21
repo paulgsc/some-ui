@@ -128,6 +128,21 @@ export const WeekRecordSchema = z.object({
       })
     )
     .default([]),
+  /**
+   * What the owner asked the routine to focus on (RR34, #4056; server#1590),
+   * each a take of its own whose `ref` is `<week>:FOCUS:<at>`, in the order
+   * said. Monday's run folds into next week each that no ticket names yet
+   * (C2567). A home from before it says none.
+   */
+  focus: z
+    .array(
+      z.object({
+        at: z.string().min(1),
+        take: z.string().min(1),
+        recordedAt: Instant,
+      })
+    )
+    .default([]),
 })
 export type WeekRecord = z.infer<typeof WeekRecordSchema>
 

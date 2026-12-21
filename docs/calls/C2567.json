@@ -1,0 +1,27 @@
+{
+  "id": "C2567",
+  "made": "2026-12-21",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/rust-rounds/src/lib/monday/bundle.ts",
+    "some-ui:packages/ui/rust-rounds/src/lib/monday/topics.ts",
+    "some-ui:packages/ui/rust-rounds/src/lib/monday/finish.ts",
+    "some-ui:packages/ui/rust-rounds/src/lib/monday/record.ts",
+    "some-ui:packages/ui/rust-rounds/src/lib/monday/fold.ts",
+    "some-ui:packages/ui/rust-rounds/ROUTINE.md"
+  ],
+  "chose": "Monday's run folds into next week every focus the owner said (RR34 #4056, the cadence `monday`, which sends no ask, C2562) that no ticket of any week names in its `focus` yet (C2565), read from every final record `monday pull` brings (home's index holds the newest four weeks past their deadline), so one on-call didn't fold (a full week, a week not open) is folded too. Each focus takes a ticket of its own that names it, before pasted errors and topics: at most two a Monday (`FOCUS_MOST`), and foci and pasted errors together at most three (`SEEDS_MOST`), so Monday's week stays within four tickets with room for a topic. A focus past two is offered again each Monday while home's index still holds its week, about three more; past that it is no longer offered, a limit accepted rather than keeping foci beyond home's index. A focus home hasn't heard yet waits; one home heard nothing it could make out in is reported the Monday its week's essay is written, and never folded. Since foci take the seed slots first, a pasted error past the slots left is not seeded (`notSeeded`, read only the Monday its week ends), more often than before. `finish` holds each listed focus to exactly one ticket and every ticket's `focus` to one the bundle lists, and puts nothing while a week's newest revision is one this build doesn't read. On call, a focus refused for a full week is answered 'the week is full; Monday's week takes it', since Monday now does. Accepted: an on-call fold into a week put after Monday's pull, just before that week's deadline, can be folded again by that Monday.",
+  "options": [
+    "foci first, two a Monday, sharing the three slots with pasted errors (chosen)",
+    "foci after pasted errors: rejected, a focus is the owner's own ask for what comes next, and an error pasted is the routine's reading of it",
+    "every focus a Monday, past four tickets: rejected, Monday's week keeps room for two on-call folds (C2565)",
+    "only the foci of the week that just ended: rejected, a focus past two, or one on-call couldn't fold, would be lost"
+  ],
+  "gray": "It decides what next week is about when the owner asked for something, and how many of their asks a week takes, which the owner sees on the phone.",
+  "undo": "Leave `focus` out of `chooseTopics` and the bundle, and have `finish` take no `focus` on Monday's tickets; foci then fold only on call.",
+  "refs": [
+    "#4056",
+    "#2231"
+  ],
+  "moves": "C2565"
+}

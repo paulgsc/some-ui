@@ -164,8 +164,9 @@ const AcademyItemValuesSchema = z.discriminatedUnion("kind", [
 ])
 export type AcademyItemValues = z.infer<typeof AcademyItemValuesSchema>
 
-// A focus is `fold`'s to name (C2565), never a Monday ticket's.
-const WeekTicketValuesSchema = TicketV2Schema.omit({ focus: true }).extend({
+// A ticket names the focus it is for (C2565, C2567); `finish` holds Monday's
+// to the foci the bundle lists, and `fold` names its own.
+const WeekTicketValuesSchema = TicketV2Schema.extend({
   academy: z
     .array(AcademyItemValuesSchema)
     .min(
@@ -235,5 +236,8 @@ export const FoldValuesSchema = z.strictObject({
   /** The ask's `ref`: the line of the focus take, `<week>:FOCUS:<at>`. */
   focus: z.string().min(1),
   sla: z.array(SlaRowSchema),
-  tickets: z.array(WeekTicketValuesSchema.omit({ seed: true })).min(1),
+  tickets: z
+    .array(WeekTicketValuesSchema.omit({ seed: true, focus: true }))
+    .min(1),
 })
+export type FoldValues = z.infer<typeof FoldValuesSchema>

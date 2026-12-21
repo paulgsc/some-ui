@@ -4,8 +4,12 @@
  *
  * In order:
  *
+ * 0. **What you asked for.** Each focus said in a week that ended and not
+ *    yet folded into a week (RR34, C2567) gets a ticket of its own, at most
+ *    `FOCUS_MOST`, before anything else.
  * 1. **Your own errors.** Each error pasted in a week that ended seeds a
- *    ticket (the owner's answer on #2685), at most `SEEDS_MOST`.
+ *    ticket (the owner's answer on #2685); foci and seeds together at most
+ *    `SEEDS_MOST`.
  * 2. **What the decay record marks due** (RR19, #2695,
  *    `@rust-rounds/lib/decay`): concepts that decayed, may have faded, or are
  *    met and not yet known, each past its Leitner recheck, in its order.
@@ -99,8 +103,26 @@ export const AREAS: ReadonlyArray<Area> = [
   },
 ]
 
-/** The most pasted errors one week is built from; Monday's week has at most 4 tickets. */
+/**
+ * The most tickets one week gives to what the owner asked for and pasted,
+ * together: Monday's week has at most 4 tickets, one left for a topic.
+ */
 export const SEEDS_MOST = 3
+
+/** The most foci one Monday folds in (C2567); the rest wait for the next. */
+export const FOCUS_MOST = 2
+
+/** A focus said in a week that ended and folded into no week yet (RR34). */
+export type Focus = {
+  /** The week it was said in. */
+  readonly week: string
+  /** When it was said: names it. */
+  readonly at: string
+  /** Its take's line, `<week>:FOCUS:<at>`: the folded ticket's `focus`. */
+  readonly line: string
+  /** What home heard in it. */
+  readonly said: string
+}
 
 /** One error pasted in a week that ended, and what the owner said about it. */
 export type Seed = {
@@ -122,6 +144,9 @@ export type Topic = {
 }
 
 export type TopicChoice = {
+  readonly focus: ReadonlyArray<Focus>
+  /** Foci past `FOCUS_MOST`, oldest first, for the run's summary. */
+  readonly notFolded: ReadonlyArray<Focus>
   readonly seeds: ReadonlyArray<Seed>
   /** Pasted errors past `SEEDS_MOST`, oldest last, for the run's summary. */
   readonly notSeeded: ReadonlyArray<Seed>
@@ -142,26 +167,37 @@ function lastTouched(weeks: ReadonlyArray<Week>): Map<string, string> {
   return last
 }
 
+/** `items` oldest first, by when each was said or pasted. */
+const oldestFirst = <T extends { readonly at: string }>(
+  items: ReadonlyArray<T>
+): Array<T> =>
+  [...items].sort((a, b) =>
+    a.at === b.at ? 0 : Date.parse(a.at) < Date.parse(b.at) ? -1 : 1
+  )
+
 /**
- * Next week's seeds and topics. With three seeds there is room for one topic,
- * otherwise two, so a week stays within four tickets.
+ * Next week's foci, seeds and topics. Foci come first, seeds fill the rest
+ * of `SEEDS_MOST`; with three taken there is room for one topic, otherwise
+ * two, so a week stays within four tickets.
  */
 export function chooseTopics({
   weeks,
+  focus,
   seeds,
   due,
 }: {
   /** Every week the mailbox holds, ended or not. */
   readonly weeks: ReadonlyArray<Week>
+  readonly focus: ReadonlyArray<Focus>
   readonly seeds: ReadonlyArray<Seed>
   /** The decay record's concepts due, in its order (RR19). */
   readonly due: ReadonlyArray<DueConcept>
 }): TopicChoice {
-  const ordered = [...seeds].sort((a, b) =>
-    a.at === b.at ? 0 : Date.parse(a.at) < Date.parse(b.at) ? -1 : 1
-  )
-  const taken = ordered.slice(0, SEEDS_MOST)
-  const room = taken.length >= SEEDS_MOST ? 1 : 2
+  const foci = oldestFirst(focus)
+  const folded = foci.slice(0, FOCUS_MOST)
+  const ordered = oldestFirst(seeds)
+  const taken = ordered.slice(0, SEEDS_MOST - folded.length)
+  const room = folded.length + taken.length >= SEEDS_MOST ? 1 : 2
   const topics: Array<Topic> = []
   const chosen = new Set<string>()
   for (const concept of due) {
@@ -187,5 +223,11 @@ export function chooseTopics({
     if (topics.length >= room) break
     topics.push({ ...area, why: "area" })
   }
-  return { seeds: taken, notSeeded: ordered.slice(SEEDS_MOST), topics }
+  return {
+    focus: folded,
+    notFolded: foci.slice(FOCUS_MOST),
+    seeds: taken,
+    notSeeded: ordered.slice(taken.length),
+    topics,
+  }
 }

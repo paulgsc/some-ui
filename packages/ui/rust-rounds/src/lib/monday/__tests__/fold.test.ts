@@ -3,7 +3,7 @@ import { RustcRunSchema } from "@rust-rounds/lib/formats"
 import type { MailboxFile } from "@rust-rounds/lib/monday/bundle"
 import { briefWeeks, prepare } from "@rust-rounds/lib/monday/bundle"
 import { finish } from "@rust-rounds/lib/monday/finish"
-import { answerName, fold } from "@rust-rounds/lib/monday/fold"
+import { answerName, fold, foldsAtOnce } from "@rust-rounds/lib/monday/fold"
 import {
   SAMPLE_BRIEF,
   SAMPLE_NOW,
@@ -221,6 +221,18 @@ describe("monday fold (C2565)", () => {
       ok: false,
       problems: [expect.stringMatching(/is answered already/)],
     })
+    const first = folded()
+    if (!first.ok) throw new Error(first.problems.join("\n"))
+    const [r2] = first.files
+    if (r2 === undefined) throw new Error("no revision")
+    const alone = foldsAtOnce(
+      [week47(), r2],
+      WEDNESDAY,
+      valuesWith([ticketAs("TB-104", "F9")])
+    )
+    expect(alone?.ok && alone.files.map((f) => f.name)).toEqual([
+      answerName(STAMP),
+    ])
   })
 
   it("folds nothing into a week that isn't open", () => {
@@ -319,6 +331,9 @@ describe("monday fold (C2565)", () => {
     })
 
     it("answers the week full when even the least ticket doesn't fit", () => {
+      // Past the ceiling with one exercise, by more than week 47's own TB-101
+      // would save if its three exercises were cut too, so this fails should
+      // fold ever cut the week's own tickets.
       const pad =
         WEEK_V2_MAX_BYTES - sizeAt(0, 1) + 100 + (sizeAt(0, 3) - sizeAt(0, 1))
       const done = folded({
@@ -330,7 +345,7 @@ describe("monday fold (C2565)", () => {
         ok: false,
         problems: [
           expect.stringMatching(
-            /too big for home even with your ticket's academy at 1 exercise; the week is full/
+            /too big for home even with your ticket's academy at its least \(1 exercise\); the week is full/
           ),
         ],
       })
@@ -346,6 +361,62 @@ describe("monday fold (C2565)", () => {
     expect(clash.ok ? [] : clash.problems).toContainEqual(
       expect.stringMatching(/"F3" names another constraint too/)
     )
+  })
+
+  it("stops at an academy item refused, as Monday's week does (RR38)", () => {
+    const ticket = z
+      .looseObject({ academy: z.array(z.unknown()) })
+      .parse(ticketAs("TB-104", "F9"))
+    const done = folded({
+      values: valuesWith([
+        {
+          ...ticket,
+          academy: [
+            ...ticket.academy,
+            {
+              kind: "tour",
+              title: "Why lint runs on Oxlint",
+              why: "The move weighed speed against parity.",
+              forks: [1],
+              tests: [{ fork: 1, option: "A" }],
+              keywords: ["Oxlint"],
+              clarity: ["What did parity cost?"],
+              decision: "#3854",
+              stops: [
+                {
+                  says: "Every rule, in one place.",
+                  code: {
+                    repo: "some-ui",
+                    path: "oxlint.config.ts",
+                    lines: [1, 2],
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      ]),
+    })
+    expect(done.ok).toBe(false)
+    expect(done.ok ? [] : done.problems).toContainEqual(
+      expect.stringMatching(/tours and what-ifs start with/)
+    )
+  })
+
+  it("settles at once, before anything runs, what needs no build", () => {
+    expect(
+      foldsAtOnce([week47()], WEDNESDAY, valuesWith([ticketAs("TB-104", "F9")]))
+    ).toBe(null)
+    expect(
+      foldsAtOnce(
+        [week47(), { name: answerName(STAMP), body: {} }],
+        WEDNESDAY,
+        valuesWith([ticketAs("TB-104", "F9")])
+      )
+    ).toEqual({
+      ok: false,
+      problems: [expect.stringMatching(/is answered already/)],
+    })
   })
 
   it("names an answer for its ask's digits", () => {

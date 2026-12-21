@@ -20,8 +20,14 @@ import { REAL_CODE_FROM } from "@rust-rounds/lib/formats/week-id"
 import { heardByNote, readFinalRecord } from "@rust-rounds/lib/monday/record"
 import type { Heard, WeekRecord } from "@rust-rounds/lib/monday/record"
 import { chooseTopics } from "@rust-rounds/lib/monday/topics"
-import type { Seed, Topic, TopicChoice } from "@rust-rounds/lib/monday/topics"
+import type {
+  Focus,
+  Seed,
+  Topic,
+  TopicChoice,
+} from "@rust-rounds/lib/monday/topics"
 import { readWeek } from "@rust-rounds/lib/week-check"
+import { lineOf } from "@rust-rounds/lib/week-play/take-of"
 import type { CodeRepo } from "@some-ui/core-utils"
 import { pacificDay, weekAround } from "@some-ui/core-utils"
 import type { Essay, Worked } from "@some-ui/video-render"
@@ -144,6 +150,15 @@ type NextFrame = {
   readonly id: string
   readonly opens: string
   readonly due: string
+  /**
+   * What the owner asked the routine to focus on in a week that ended, not
+   * yet folded into any week (RR34, C2567), with what home heard: each gets
+   * a ticket of its own, which names it in `focus`.
+   */
+  readonly focus: ReadonlyArray<Focus>
+  readonly notFolded: ReadonlyArray<Focus>
+  /** Foci home heard nothing it could make out in: none is folded. */
+  readonly unheardFocus: ReadonlyArray<Omit<Focus, "said">>
   readonly seeds: ReadonlyArray<Seed>
   readonly notSeeded: ReadonlyArray<Seed>
   readonly topics: ReadonlyArray<Topic>
@@ -178,6 +193,11 @@ export type Bundle = {
     readonly name: string
     readonly why: string
   }>
+  /**
+   * Each week whose newest revision in `brief` this build doesn't read: it
+   * may hold a focus's ticket, so `finish` puts nothing until main is pulled.
+   */
+  readonly newer: ReadonlyArray<{ readonly week: string; readonly rev: number }>
 }
 
 /** Everything `finish` needs beyond the bundle: earlier weeks and essays, for the chart. */
@@ -279,11 +299,25 @@ export function briefWeeks(brief: ReadonlyArray<MailboxFile>): BriefWeeks {
   return { weeks, named, unread }
 }
 
+/**
+ * Each week whose newest revision `brief` names is one this build doesn't
+ * read (a newer checkout put it). Building on the one before would drop
+ * its tickets, and missing a focus it names would fold that focus twice.
+ */
+export function newerRevisions(
+  held: BriefWeeks
+): Array<{ week: string; rev: number }> {
+  return [...held.named].flatMap(([week, rev]) =>
+    rev > 1 && rev !== held.weeks.get(week)?.rev ? [{ week, rev }] : []
+  )
+}
+
 function readBrief(brief: ReadonlyArray<MailboxFile>): {
   weeks: Array<Week>
   essays: Map<string, { rev: number; essay: Essay }>
   essayNames: Set<string>
   unread: Array<{ name: string; why: string }>
+  newer: Array<{ week: string; rev: number }>
 } {
   const held = briefWeeks(brief)
   const weeks = [...held.weeks.values()].map(({ week }) => week)
@@ -303,7 +337,7 @@ function readBrief(brief: ReadonlyArray<MailboxFile>): {
     }
   }
   weeks.sort((a, b) => (a.id < b.id ? -1 : 1))
-  return { weeks, essays, essayNames, unread }
+  return { weeks, essays, essayNames, unread, newer: newerRevisions(held) }
 }
 
 /**
@@ -426,6 +460,53 @@ const saidOf = (hearing: Heard | undefined): string | null =>
 const fullNames = (references: ReadonlyArray<Reference>): Array<string> =>
   references.map((reference) => REFERENCES[reference])
 
+/**
+ * The foci next week folds in (RR34, C2567): each said in a week home made
+ * final, from every final record `monday pull` brings (home's index holds
+ * the newest four weeks past their deadline), not only the weeks owed an
+ * essay, so a focus past `FOCUS_MOST` is offered again each Monday while
+ * its week is there. A focus a ticket of any week already names was folded
+ * in, on call or a Monday before (C2565). One home hasn't heard yet waits;
+ * one home heard nothing it could make out in is said only the Monday its
+ * week's essay is written (`ending`), and never folded.
+ */
+export function fociToFold({
+  weeks,
+  finals,
+  heard,
+  ending,
+}: {
+  readonly weeks: ReadonlyArray<Week>
+  readonly finals: ReadonlyArray<WeekRecord>
+  readonly heard: ReadonlyMap<string, Heard>
+  readonly ending: ReadonlySet<string>
+}): {
+  foci: Array<Focus>
+  unheardFocus: Array<Omit<Focus, "said">>
+} {
+  const folded = new Set(
+    weeks.flatMap((week) =>
+      week.tickets.flatMap((t) => (t.focus === undefined ? [] : [t.focus]))
+    )
+  )
+  const foci: Array<Focus> = []
+  const unheardFocus: Array<Omit<Focus, "said">> = []
+  for (const record of finals) {
+    for (const { at, take } of record.focus) {
+      const line = lineOf({ kind: "focus", week: record.week, at })
+      if (folded.has(line)) continue
+      const hearing = heard.get(take)
+      // Not heard yet: it waits for a later Monday, said nowhere.
+      if (hearing === undefined) continue
+      const said = saidOf(hearing)
+      if (said !== null) foci.push({ week: record.week, at, line, said })
+      else if (ending.has(record.week))
+        unheardFocus.push({ week: record.week, at, line })
+    }
+  }
+  return { foci, unheardFocus }
+}
+
 /** The bundle for a run at `now`, and the history `finish` draws the chart from. */
 export function prepare({
   now,
@@ -444,7 +525,7 @@ export function prepare({
   /** Each repository's commit, from the clones given (RR32); none given, none read. */
   readonly code?: CodeHeads
 }): Prepared {
-  const { weeks, essays, essayNames, unread } = readBrief(brief)
+  const { weeks, essays, essayNames, unread, newer } = readBrief(brief)
   const heard = heardByNote(transcripts)
   const finals = new Map<string, WeekRecord>()
   for (const input of records) {
@@ -510,6 +591,13 @@ export function prepare({
     }
   }
 
+  const { foci, unheardFocus } = fociToFold({
+    weeks,
+    finals: [...finals.values()],
+    heard,
+    ending: new Set(ended.map((week) => week.week)),
+  })
+
   const around = weekAround(now)
   const nextId = around.id
   const history: History = {
@@ -532,12 +620,18 @@ export function prepare({
   const due = dueAt(recordOf(judgedOf(history)), nextId, pending)
   let next: NextFrame | null = null
   if (!weeks.some((week) => week.id === nextId)) {
-    const choice: TopicChoice = chooseTopics({ weeks, seeds, due })
+    const choice: TopicChoice = chooseTopics({
+      weeks,
+      focus: foci,
+      seeds,
+      due,
+    })
     next = {
       id: nextId,
       opens: around.opens,
       due: around.due,
       ...choice,
+      unheardFocus,
       inTheWay,
       code: nextId >= REAL_CODE_FROM ? code : null,
     }
@@ -552,6 +646,7 @@ export function prepare({
       waiting,
       next,
       unread,
+      newer,
     },
     history,
   }
