@@ -146,7 +146,8 @@ const FORKS_MIN = 1
 const FORKS_MAX = 6
 const OPTIONS_MIN = 2
 const OPTIONS_MAX = 6
-const ACADEMY_MIN = 1
+/** The fewest exercises a ticket's academy holds. */
+export const ACADEMY_MIN = 1
 const ACADEMY_MAX = 8
 /** The most pieces of real code a ticket points at: a trace across both repos and one more. */
 export const CODE_MOST = 3

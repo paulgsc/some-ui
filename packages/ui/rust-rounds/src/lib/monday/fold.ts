@@ -10,7 +10,8 @@
  * its place (`revisionProblems`), since the routine can't see which ones
  * the owner has started. Each ticket it adds names the focus (`focus`, the
  * take's line). A week holds up to `TICKETS_MAX` tickets; a focus that
- * would pass that is refused, for the owner to say again for Monday.
+ * would pass that, or whose revision would be too big for home even at
+ * its least, is refused, for the owner to say again for Monday.
  *
  * The answer is `rust-answer-<the stamp's digits>.json`, `folded`, put
  * after the revision so home never reads the ask answered before the week
@@ -19,7 +20,11 @@
  * `fold` gives the answer alone.
  */
 import type { RustcRun } from "@rust-rounds/lib/formats"
-import { TICKETS_MAX, WeekV2Schema } from "@rust-rounds/lib/formats/week"
+import {
+  ACADEMY_MIN,
+  TICKETS_MAX,
+  WeekV2Schema,
+} from "@rust-rounds/lib/formats/week"
 import type { CodeHeads, MailboxFile } from "@rust-rounds/lib/monday/bundle"
 import { briefWeeks } from "@rust-rounds/lib/monday/bundle"
 import type { Finished } from "@rust-rounds/lib/monday/finish"
@@ -36,6 +41,10 @@ import type { ReadFile } from "@some-ui/core-utils"
 
 /** The answer's schema, as the Jobs mailbox holds it (`apps/mailbox`, C2564). */
 const ANSWER_SCHEMA = "some-ui.rust-answer/1"
+
+/** What `fold` says of a week with no room for the focus (C2565). */
+const FULL =
+  "the week is full: answer the ask refused, with the note 'the week is full; say it again for Monday'"
 
 /** The name of the answer to the ask stamped `stamp`. */
 export const answerName = (stamp: string): string =>
@@ -134,7 +143,7 @@ export function fold({
     return {
       ok: false,
       problems: [
-        `week: ${values.week} would hold ${count} tickets, and a week holds at most ${TICKETS_MAX}; answer the ask refused, for the owner to say again for Monday`,
+        `week: ${values.week} would hold ${count} tickets, and a week holds at most ${TICKETS_MAX}; ${FULL}`,
       ],
     }
 
@@ -170,8 +179,28 @@ export function fold({
     )
   else {
     const oversize = oversizeWeek(file.data)
+    // The week is full when even the least the new tickets can be, their
+    // academies at ACADEMY_MIN, doesn't fit home's size: then the focus
+    // can't be folded, as when it would make a seventh ticket.
+    const least = {
+      ...file.data,
+      tickets: file.data.tickets.map((ticket, i) =>
+        i < before.week.tickets.length
+          ? ticket
+          : { ...ticket, academy: ticket.academy.slice(0, ACADEMY_MIN) }
+      ),
+    }
+    if (oversize !== null && oversizeWeek(least) !== null)
+      return {
+        ok: false,
+        problems: [
+          `week: ${values.week} is too big for home even with your ticket's academy at ${ACADEMY_MIN} exercise; ${FULL}`,
+        ],
+      }
     if (oversize !== null)
-      problems.push(`week: ${describeWeekProblem(oversize)}`)
+      problems.push(
+        `week: ${describeWeekProblem(oversize)}: shorten your ticket, never the week's own`
+      )
   }
   if (problems.length > 0 || !file.success) return { ok: false, problems }
 

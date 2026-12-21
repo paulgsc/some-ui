@@ -511,7 +511,9 @@ you can't see which ones the owner has started, so you change none.
    - the ask is answered already: fold nothing for it;
    - brief's newest revision of a week is one this checkout doesn't
      read: stop, and say so in the summary;
-   - the week would hold more than 6 tickets: answer the ask `refused`
+   - the week is full (it would hold more than 6 tickets, or be too big
+     for home even with your ticket's academy at one exercise): answer the
+     ask `refused`
      (On call's step 4), with the note `the week is full; say it again for
      Monday`, and fold nothing.
 

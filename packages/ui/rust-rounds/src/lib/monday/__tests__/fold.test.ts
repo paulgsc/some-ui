@@ -13,7 +13,11 @@ import {
 } from "@rust-rounds/lib/monday/sample"
 import sampleRuns from "@rust-rounds/lib/monday/sample/runs.json"
 import { ValuesSchema } from "@rust-rounds/lib/monday/values"
-import { readWeek, revisionProblems } from "@rust-rounds/lib/week-check"
+import {
+  readWeek,
+  revisionProblems,
+  WEEK_V2_MAX_BYTES,
+} from "@rust-rounds/lib/week-check"
 import { describe, expect, it } from "vitest"
 import { z } from "zod"
 
@@ -244,6 +248,92 @@ describe("monday fold (C2565)", () => {
           /would hold 7 tickets.*at most 6.*answer the ask refused/
         ),
       ],
+    })
+  })
+
+  describe("a week near home's size", () => {
+    /** The sample's TB-101 (three exercises) again as TB-104, its figures renamed. */
+    const big = (): unknown => {
+      const ticket = ValuesSchema.parse(SAMPLE_VALUES).week?.tickets.find(
+        (t) => t.id === "TB-101"
+      )
+      if (ticket === undefined) throw new Error("the sample has no TB-101")
+      return JSON.parse(
+        JSON.stringify(ticket)
+          .replaceAll('"TB-101"', '"TB-104"')
+          .replaceAll('"F1"', '"F8"')
+          .replaceAll('"F2"', '"F9"')
+      )
+    }
+    const runs = (): Record<string, RustcRun> => {
+      const all = { ...RUNS }
+      for (const [key, run] of Object.entries(RUNS))
+        if (key.startsWith("TB-101")) all[key.replace("TB-101", "TB-104")] = run
+      return all
+    }
+    /** Week 47 with its story `pad` characters longer. */
+    const padded = (pad: number): MailboxFile => {
+      const file = week47()
+      const body = z.looseObject({ story: z.string() }).parse(file.body)
+      return {
+        ...file,
+        body: { ...body, story: `${body.story}${"x".repeat(pad)}` },
+      }
+    }
+    const sizeAt = (pad: number, academy: number): number => {
+      const done = folded({
+        brief: [padded(pad)],
+        values: valuesWith([big()]),
+        runs: runs(),
+      })
+      if (!done.ok) throw new Error(done.problems.join("\n"))
+      const [revision] = done.files
+      const week = z
+        .looseObject({
+          tickets: z.array(z.looseObject({ academy: z.array(z.unknown()) })),
+        })
+        .parse(revision?.body)
+      const last = week.tickets.at(-1)
+      if (last === undefined) throw new Error("no ticket")
+      last.academy = last.academy.slice(0, academy)
+      return new TextEncoder().encode(`${JSON.stringify(week, null, 2)}\n`)
+        .length
+    }
+
+    it("asks for a shorter ticket when one with a smaller academy fits", () => {
+      // Room for the new ticket with one exercise, and not with three.
+      const pad = WEEK_V2_MAX_BYTES - sizeAt(0, 1) - 10
+      const done = folded({
+        brief: [padded(pad)],
+        values: valuesWith([big()]),
+        runs: runs(),
+      })
+      expect(done).toEqual({
+        ok: false,
+        problems: [
+          expect.stringMatching(
+            /bytes;.*shorten your ticket, never the week's own$/
+          ),
+        ],
+      })
+    })
+
+    it("answers the week full when even the least ticket doesn't fit", () => {
+      const pad =
+        WEEK_V2_MAX_BYTES - sizeAt(0, 1) + 100 + (sizeAt(0, 3) - sizeAt(0, 1))
+      const done = folded({
+        brief: [padded(pad)],
+        values: valuesWith([big()]),
+        runs: runs(),
+      })
+      expect(done).toEqual({
+        ok: false,
+        problems: [
+          expect.stringMatching(
+            /too big for home even with your ticket's academy at 1 exercise; the week is full/
+          ),
+        ],
+      })
     })
   })
 
