@@ -25,12 +25,14 @@
  */
 import type { JSX, ReactNode } from "react"
 import { useSyncExternalStore } from "react"
+import { CommandsBubble } from "@rust-rounds/components/commands-bubble"
 import { pointRecording, PointTakes } from "@rust-rounds/components/point-takes"
 import { OpeningPage } from "@rust-rounds/components/rust-week/opening"
 import { RealCode } from "@rust-rounds/components/rust-week/real-code"
 import { WorkItThrough } from "@rust-rounds/components/rust-week/work-it-through"
 import { RunView } from "@rust-rounds/components/rustc-run"
 import { Tracker } from "@rust-rounds/components/work-tracker"
+import type { CommandsRuntime } from "@rust-rounds/lib/box-commands/runtime"
 import { currentPick } from "@rust-rounds/lib/decisions"
 import type { FlowStep } from "@rust-rounds/lib/flow"
 import { stepStanding, ticked } from "@rust-rounds/lib/flow"
@@ -87,6 +89,8 @@ export type FlowPagesProps = {
   readonly friction: SaidTakesRuntime | null
   /** A ticket worked through with any model (RR35), where this build keeps it. */
   readonly handOff: HandOffRuntime | null
+  /** A step's commands for the owner's box (RR37), where the phone can copy. */
+  readonly commands: CommandsRuntime | null
 }
 
 /** "1 · 2", the forks an exercise builds toward. */
@@ -223,11 +227,13 @@ const ReadPage = ({
   ticket,
   flow,
   handOff,
+  commands,
 }: {
   held: HeldWeek
   ticket: Ticket
   flow: FlowRuntime
   handOff: HandOffRuntime | null
+  commands: CommandsRuntime | null
 }): JSX.Element => {
   const run = held.runs[ticket.id] ?? null
   const span =
@@ -240,7 +246,7 @@ const ReadPage = ({
     <>
       <p>{ticket.spec}</p>
       <Constraints week={held.week} ticket={ticket} />
-      <RealCode ticket={ticket} />
+      <RealCode ticket={ticket} commands={commands} />
       <CodeCard
         code={ticket.program}
         label={ticket.id}
@@ -349,11 +355,16 @@ const ExercisePage = ({
   n,
   flow,
   view,
+  commands,
+  week,
 }: {
   ticket: Ticket
   n: number
   flow: FlowRuntime
   view: FlowState
+  commands: CommandsRuntime | null
+  /** The week's id, which names the exercise's desk folder. */
+  week: string
 }): JSX.Element | null => {
   const exercise = ticket.academy[n - 1]
   if (exercise === undefined) return null
@@ -411,6 +422,18 @@ const ExercisePage = ({
         <Keywords words={exercise.keywords} />
       </section>
       <CodeCard code={exercise.starter} label="main.rs" appearance="code" />
+      {commands !== null && (
+        <CommandsBubble
+          commands={commands}
+          target={{
+            kind: "starter",
+            week,
+            ticket: ticket.id,
+            n,
+            starter: exercise.starter,
+          }}
+        />
+      )}
       <section className="flex flex-col gap-1">
         <h4 className="text-sm font-semibold">{FLOW.exercise.then}</h4>
         <ol className="list-decimal space-y-1 pl-5 text-sm">
@@ -783,6 +806,7 @@ export const FlowPages = (props: FlowPagesProps): JSX.Element | null => {
             ticket={ticket}
             flow={flow}
             handOff={props.handOff}
+            commands={props.commands}
           />
         )}
         {step.step === "academy" &&
@@ -794,6 +818,8 @@ export const FlowPages = (props: FlowPagesProps): JSX.Element | null => {
               n={view.exercise}
               flow={flow}
               view={view}
+              commands={props.commands}
+              week={held.week.id}
             />
           ))}
         {step.step === "voice" && (

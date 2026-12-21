@@ -673,6 +673,53 @@ describe("a ticket's flow (RR25, RR29)", () => {
     unmount()
   })
 
+  it("copies a piece of real code's command for the box from its bubble (RR37)", async () => {
+    vi.setSystemTime(new Date("2026-11-19T18:00:00Z"))
+    const excerpt: CodeExcerpt = {
+      repo: "server",
+      commit: "1afd7030d2be8bc47f742b75a12198a0da6387c1",
+      path: "apps/servers/file_host/src/handlers/clock.rs",
+      lines: [96, 97],
+      text: "pub(crate) async fn get_records() {\n\tlet records = all();",
+    }
+    const week = {
+      ...read.week,
+      tickets: [{ ...first, code: [excerpt] }, ...read.week.tickets.slice(1)],
+    }
+    const copied: Array<string> = []
+    const phone = {
+      ...ports(inMemoryStorage()),
+      week: { ...FLOWED, week },
+      perPoint: true,
+      copy: (text: string): Promise<void> => {
+        copied.push(text)
+        return Promise.resolve()
+      },
+    }
+    const { unmount } = render(<RustWeek ports={phone} />)
+    await settle()
+    press(new RegExp(`^${WORDS.ticketLabel(first.id, first.title)}`))
+    const readPage = screen.getByRole("region", {
+      name: `${first.id} · ${FLOW.steps.read}`,
+    })
+    fireEvent.click(
+      within(readPage).getByRole("button", { name: FLOW.commands.open })
+    )
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: `${FLOW.commands.copy}: ${FLOW.commands.does.openCode}`,
+      })
+    )
+    await settle()
+    expect(copied).toHaveLength(1)
+    expect(copied[0]).toContain(`fetch -q origin ${excerpt.commit}`)
+    expect(copied[0]).toMatch(
+      /&& vim \+96 "\$rr_w"\/'apps\/servers\/file_host\/src\/handlers\/clock\.rs'$/
+    )
+    expect(screen.getByText(FLOW.commands.copied)).toBeInTheDocument()
+    unmount()
+  })
+
   it("shows no code section on a ticket that reads none", async () => {
     vi.setSystemTime(new Date("2026-11-19T18:00:00Z"))
     const phone = { ...ports(inMemoryStorage()), week: FLOWED, perPoint: true }

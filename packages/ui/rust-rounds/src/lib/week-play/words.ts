@@ -10,6 +10,7 @@
  * (`@some-ui/shared`'s `BundleWords`), filled in here; a take's own are the
  * take pattern's.
  */
+import type { BoxCommandFor } from "@rust-rounds/lib/box-commands"
 import type { FlowStepKind, Standing } from "@rust-rounds/lib/flow"
 import type { Cadence } from "@rust-rounds/lib/focus"
 import type { Week } from "@rust-rounds/lib/formats/week"
@@ -433,6 +434,21 @@ export const WEEK_WORDS = {
         commit: string
       ): string =>
         `${repo} · ${path} · ${first === last ? `line ${first}` : `lines ${first}–${last}`} · at ${commit.slice(0, 7)}`,
+    },
+    /** The commands bubble (RR37, C2611): what each command for the box does. */
+    commands: {
+      open: "Commands for your box",
+      line: "Paste one in your box's shell. Each makes what it needs the first time, in an rr folder in your cache, and reuses it after.",
+      copy: "Copy",
+      does: {
+        openCode:
+          "Open it in Vim at this line, in a copy of the code at that commit",
+        goToCode: "Go to the code at that commit, to look around or try things",
+        openStarter: "Open main.rs in Vim, in a desk folder for this exercise",
+        runStarter: "Compile and run main.rs with rustc, as home does",
+      } satisfies Record<BoxCommandFor, string>,
+      copied: "Copied. Paste it in your box's shell.",
+      failed: "Couldn't copy it. Select the command by hand.",
     },
     academy: {
       line: "Before you decide, test the models the options rest on, at your desk. Stumbling here is the point.",

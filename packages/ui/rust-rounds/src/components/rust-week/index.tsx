@@ -25,6 +25,7 @@ import {
   Tracker,
   WorkProvider,
 } from "@rust-rounds/components/work-tracker"
+import type { CommandsRuntime } from "@rust-rounds/lib/box-commands/runtime"
 import type { Ticket, Week } from "@rust-rounds/lib/formats/week"
 import type { FlowRuntime } from "@rust-rounds/lib/week-play/flow-runtime"
 import type { HandOffRuntime } from "@rust-rounds/lib/week-play/hand-off"
@@ -776,6 +777,7 @@ const Screen = (
     friction: SaidTakesRuntime | null
     onFocus?: () => void
     handOff: HandOffRuntime | null
+    commands: CommandsRuntime | null
   }
 ): JSX.Element => {
   const { state, dispatch, held } = props
@@ -818,6 +820,7 @@ const Screen = (
             opening={props.opening}
             friction={props.friction}
             handOff={props.handOff}
+            commands={props.commands}
           />
         )
       }
@@ -896,6 +899,10 @@ const WeekScreens = ({ ports, back, onRounds }: RustWeekProps): JSX.Element => {
     week.handOff?.subscribe ?? noFlow,
     () => week.handOff?.getSnapshot().notice ?? null
   )
+  const commandsNotice = useSyncExternalStore(
+    week.commands?.subscribe ?? noFlow,
+    () => week.commands?.getSnapshot().notice ?? null
+  )
   const snapshot = useTakePattern(desk.pattern)
   const { dispatch } = week.bundle
   const closed = isClosed(held.week, state.at)
@@ -955,6 +962,7 @@ const WeekScreens = ({ ports, back, onRounds }: RustWeekProps): JSX.Element => {
             ? {}
             : { onFocus: () => week.focus?.open() })}
           handOff={week.handOff}
+          commands={week.commands}
           {...(onRounds === undefined ? {} : { onRounds })}
         />
       )}
@@ -1012,6 +1020,15 @@ const WeekScreens = ({ ports, back, onRounds }: RustWeekProps): JSX.Element => {
           {handOffNotice.kind === "cameBack"
             ? WORDS.flow.partner.cameBack(handOffNotice.with)
             : WORDS.flow.partner[handOffNotice.kind]}
+        </Notice>
+      )}
+      {commandsNotice !== null && (
+        <Notice
+          key={commandsNotice}
+          tone={commandsNotice === "failed" ? "danger" : undefined}
+          onDismiss={() => week.commands?.dispatch({ type: "noticeDismissed" })}
+        >
+          {WORDS.flow.commands[commandsNotice]}
         </Notice>
       )}
       {pasting.notice !== null && (
