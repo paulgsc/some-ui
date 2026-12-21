@@ -32,12 +32,35 @@ const DUE_WITHIN_MS = 28 * 24 * 60 * 60 * 1000
 const STAMP = /^rust-(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(\d{3})Z$/
 
 /** The moment a stamp names, or `null` for one that is no moment on the calendar. */
-function stampedAt(stamp: string): number | null {
+export function stampedAt(stamp: string): number | null {
   const [, y, mo, d, h, mi, s, ms] = STAMP.exec(stamp) ?? []
   if (y === undefined) return null
   const iso = `${y}-${mo ?? ""}-${d ?? ""}T${h ?? ""}:${mi ?? ""}:${s ?? ""}.${ms ?? ""}Z`
   const at = Date.parse(iso)
   return Number.isNaN(at) || new Date(at).toISOString() !== iso ? null : at
+}
+
+/**
+ * What every file named for an ask's stamp holds of it (the ask, and the
+ * paste beside it): `prompt` is the stamp, the name is the stamp and
+ * `suffix`, and the stamp is a moment on the calendar. The moment, or why
+ * not.
+ */
+export function askStampRefusal(
+  body: Readonly<Record<string, unknown>>,
+  name: string,
+  suffix: string
+): { readonly at: number } | { readonly refusal: string } {
+  if (typeof body.prompt !== "string") {
+    return { refusal: "prompt must be the ask's stamp" }
+  }
+  if (name !== `${body.prompt}${suffix}`) {
+    return { refusal: "the name must carry the ask's stamp" }
+  }
+  const at = stampedAt(body.prompt)
+  return at === null
+    ? { refusal: "prompt must be a moment on the calendar" }
+    : { at }
 }
 
 /**
@@ -74,12 +97,8 @@ export function rustAskRefusal(
     "Rust Rounds ask"
   )
   if (shape !== null) return shape
-  if (typeof body.prompt !== "string") {
-    return "prompt must be the ask's stamp"
-  }
-  if (name !== `${body.prompt}.prompt.json`) {
-    return "the name must carry the ask's stamp"
-  }
+  const stamped = askStampRefusal(body, name, ".prompt.json")
+  if ("refusal" in stamped) return stamped.refusal
   if (!RUST_ASKS.has(body.ask)) return "ask must be try or focus"
   const { due } = body
   if (
@@ -89,9 +108,7 @@ export function rustAskRefusal(
   ) {
     return "due must be when the routine should answer"
   }
-  const asked = stampedAt(body.prompt)
-  if (asked === null) return "prompt must be a moment on the calendar"
-  const after = Date.parse(due) - asked
+  const after = Date.parse(due) - stamped.at
   if (after < 0) return "due must not be before it was asked"
   if (after > DUE_WITHIN_MS) {
     return "due must be within 28 days of when it was asked"
