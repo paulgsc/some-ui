@@ -221,6 +221,18 @@ describe("monday fold (C2565)", () => {
       ok: false,
       problems: [expect.stringMatching(/is answered already/)],
     })
+    const first = folded()
+    if (!first.ok) throw new Error(first.problems.join("\n"))
+    const [r2] = first.files
+    if (r2 === undefined) throw new Error("no revision")
+    const alone = foldsAtOnce(
+      [week47(), r2],
+      WEDNESDAY,
+      valuesWith([ticketAs("TB-104", "F9")])
+    )
+    expect(alone?.ok && alone.files.map((f) => f.name)).toEqual([
+      answerName(STAMP),
+    ])
   })
 
   it("folds nothing into a week that isn't open", () => {
@@ -385,6 +397,7 @@ describe("monday fold (C2565)", () => {
         },
       ]),
     })
+    expect(done.ok).toBe(false)
     expect(done.ok ? [] : done.problems).toContainEqual(
       expect.stringMatching(/tours and what-ifs start with/)
     )
