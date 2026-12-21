@@ -37,6 +37,7 @@ import { chartOf, recordOf, roleAt } from "@rust-rounds/lib/decay"
 import type { Expect, RustcRun } from "@rust-rounds/lib/formats"
 import { expectMatches } from "@rust-rounds/lib/formats"
 import {
+  MONDAY_TICKETS_MOST,
   ReferenceSchema,
   WEEK_SCHEMA,
   WeekV2Schema,
@@ -81,7 +82,7 @@ import {
   ESSAY_CHART_ROWS,
   ESSAY_ID,
   ESSAY_SCHEMA,
-  ESSAY_DONE_VERSION,
+  ESSAY_FOLD_VERSION,
   ESSAY_WEEKS_MOST,
   essayFit,
   parseEssay,
@@ -452,8 +453,9 @@ function buildEssay(
     { weeks: ESSAY_WEEKS_MOST, concepts: ESSAY_CHART_ROWS }
   )
   // Every essay takes the newest version, which draws everything the
-  // versions before it do (C841), and speaks only to what was done (C2553).
-  const version = ESSAY_DONE_VERSION
+  // versions before it do (C841), speaks only to what was done (C2553), and
+  // takes a week a focus grew past four tickets (C2565).
+  const version = ESSAY_FOLD_VERSION
   const topics = [
     ...new Set(following.tickets.flatMap((t) => t.concepts.map((c) => c.name))),
   ]
@@ -528,6 +530,51 @@ function codeOf(
 const listed = (heads: CodeHeads): string =>
   CODE_REPO_NAMES.filter((r) => heads[r] !== undefined).join(" and ") || "none"
 
+/**
+ * A ticket as the week holds it, from its values: its real code read at
+ * the commits given (RR32), and the line naming its seed added to its spec.
+ */
+export function ticketOf(
+  values: WeekTicketValues,
+  heads: CodeHeads | null,
+  read: ReadFile,
+  problems: Array<string>
+): WeekV2["tickets"][number] {
+  const { seed, code: _named, ...rest } = values
+  const code = codeOf(values, heads, read, problems)
+  const ticket = code === undefined ? rest : { ...rest, code }
+  return seed === undefined
+    ? ticket
+    : { ...ticket, spec: `${ticket.spec} ${seedLine(seed)}` }
+}
+
+/**
+ * What rustc and the essay make of tickets as read: each program and
+ * starter run as its `expect` says, and its questions in the room the essay
+ * gives them, since its essay restates each fork's question, and its
+ * question scene the whole ticket, as written.
+ */
+export function checkBuilt(
+  tickets: Week["tickets"],
+  runs: Readonly<Record<string, RustcRun>>,
+  problems: Array<string>
+): void {
+  for (const { key, what, expect } of programsOf(tickets))
+    checkRun(what, expect, runs[key], problems)
+  for (const ticket of tickets) {
+    const points = ticket.forks.map((fork) => fork.question)
+    for (const unfit of [
+      ...pointsFit(ticket.id, points),
+      ...questionFit({
+        ...ticket,
+        figures: ticket.figures.map((figure) => figure.text),
+        points,
+      }),
+    ])
+      problems.push(`week: ${unfit}`)
+  }
+}
+
 function buildWeek(
   bundle: Bundle,
   values: Values,
@@ -556,6 +603,11 @@ function buildWeek(
   if (next.code !== null && given.company !== undefined)
     problems.push(
       `week: ${next.id} is the owner's own code; leave its company out`
+    )
+  // A week may hold more, which revisions fold in (C2565); Monday leaves them room.
+  if (given.tickets.length > MONDAY_TICKETS_MOST)
+    problems.push(
+      `week: Monday's week holds 2 to ${MONDAY_TICKETS_MOST} tickets, and this one holds ${given.tickets.length}; the rest is room for what a focus folds in`
     )
   const seeded = new Map<string, number>()
   for (const ticket of given.tickets) {
@@ -616,14 +668,9 @@ function buildWeek(
     story: given.story,
     opening: openingOfWeek(next.id),
     sla: given.sla,
-    tickets: given.tickets.map((values) => {
-      const { seed, code: _named, ...rest } = values
-      const code = codeOf(values, next.code, read, problems)
-      const ticket = code === undefined ? rest : { ...rest, code }
-      return seed === undefined
-        ? ticket
-        : { ...ticket, spec: `${ticket.spec} ${seedLine(seed)}` }
-    }),
+    tickets: given.tickets.map((values) =>
+      ticketOf(values, next.code, read, problems)
+    ),
     references: references.length > 0 ? references : ["rust-reference"],
     rubric: "solo",
   }
@@ -634,22 +681,7 @@ function buildWeek(
     )
     return null
   }
-  for (const { key, what, expect } of programsOf(reading.week.tickets))
-    checkRun(what, expect, runs[key], problems)
-  // Its essay restates each fork's question, and its question scene the
-  // whole ticket, as written, so the week holds the room they take there.
-  for (const ticket of reading.week.tickets) {
-    const points = ticket.forks.map((fork) => fork.question)
-    for (const unfit of [
-      ...pointsFit(ticket.id, points),
-      ...questionFit({
-        ...ticket,
-        figures: ticket.figures.map((figure) => figure.text),
-        points,
-      }),
-    ])
-      problems.push(`week: ${unfit}`)
-  }
+  checkBuilt(reading.week.tickets, runs, problems)
   const file = WeekV2Schema.parse(week)
   // The standing set reaches the week whole, or the week isn't put (C737).
   const standing = openingOfWeek(next.id)

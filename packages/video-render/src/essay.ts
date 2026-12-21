@@ -89,7 +89,7 @@ export const ESSAY_SCHEMA = "some-ui.rust-essay/1"
 export const ESSAY_ID = "rust-essay"
 
 /** The newest version `essayFormat` gives, pinned as `v<n>.json` under `templates/`. */
-export const ESSAY_VERSION = 8
+export const ESSAY_VERSION = 9
 
 /**
  * The first version whose chart draws the decay record's two later cells
@@ -156,11 +156,26 @@ export const ESSAY_VOICES_VERSION = 7
  */
 export const ESSAY_DONE_VERSION = 8
 
+/**
+ * The first version that takes a week of up to six tickets (RR34, C2565):
+ * Monday's four and two a focus may fold in after Monday. It draws
+ * everything version 8 does.
+ */
+export const ESSAY_FOLD_VERSION = 9
+
 /** The deep dives per ticket: K (owner, 2026-11-07); from version 8, into what was said (`ESSAY_DONE_VERSION`). */
 export const ESSAY_DIVES = 2
 
-/** The most tickets a week has (`some-ui.rust-week/1` and `/2`). */
-const TICKETS_MOST = 4
+/**
+ * The most tickets a week has (`some-ui.rust-week/1` and `/2`): Monday's
+ * four, and from `ESSAY_FOLD_VERSION` two a focus may fold in
+ * (`TICKETS_MAX` in `@some-ui/rust-rounds`'s week format, C2565).
+ */
+const TICKETS_MOST = 6
+
+/** The most tickets an essay of template `version` speaks to. */
+const ticketsMost = (version: number): number =>
+  version >= ESSAY_FOLD_VERSION ? TICKETS_MOST : 4
 
 /** The fewest and most speak-to points a ticket has (`some-ui.rust-week/1`'s `speakTo`). */
 const POINTS_LEAST = 2
@@ -272,18 +287,16 @@ export type Repeated = Exclude<Section, "open" | "weeks" | "next">
  */
 const essayMost = (version: number): Readonly<Record<Repeated, number>> => {
   const points = version >= ESSAY_FORK_VERSION ? FORK_POINTS_MOST : POINTS_MOST
+  const tickets = ticketsMost(version)
   return {
     ask: CONVERSATION_MOST,
     opening: CONVERSATION_MOST,
-    question: TICKETS_MOST,
-    answer:
-      version >= ESSAY_POINT_VERSION
-        ? TICKETS_MOST * (1 + points)
-        : TICKETS_MOST,
-    best: TICKETS_MOST,
-    beside: TICKETS_MOST,
-    fork: TICKETS_MOST * FORK_POINTS_MOST,
-    dive: TICKETS_MOST * ESSAY_DIVES,
+    question: tickets,
+    answer: version >= ESSAY_POINT_VERSION ? tickets * (1 + points) : tickets,
+    best: tickets,
+    beside: tickets,
+    fork: tickets * FORK_POINTS_MOST,
+    dive: tickets * ESSAY_DIVES,
   }
 }
 

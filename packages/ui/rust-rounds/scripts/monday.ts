@@ -1,7 +1,8 @@
 /**
  * The Monday routine's code (RR18, paulgsc/some-ui#2693): `pull`, `prepare`,
- * `finish` and `put`. `ROUTINE.md` says when each runs; the model only writes
- * the values file between `prepare` and `finish`.
+ * `finish` and `put`, and the on-call routine's `fold` (RR34, C2565).
+ * `ROUTINE.md` says when each runs; the model only writes the values file
+ * between `prepare` and `finish`, and the fold's before `fold`.
  */
 import { spawnSync } from "node:child_process"
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
@@ -13,6 +14,7 @@ import { CodeRepoSchema } from "@rust-rounds/lib/formats/code-ref"
 import type { CodeHeads, Prepared } from "@rust-rounds/lib/monday/bundle"
 import { prepare } from "@rust-rounds/lib/monday/bundle"
 import { finish, programsOf } from "@rust-rounds/lib/monday/finish"
+import { fold } from "@rust-rounds/lib/monday/fold"
 import { notesNamed } from "@rust-rounds/lib/monday/mailbox"
 import { indexWeeks, WeekRecordSchema } from "@rust-rounds/lib/monday/record"
 import type { Ran } from "@rust-rounds/lib/monday/rustc"
@@ -22,7 +24,7 @@ import {
   RUSTC_FLAGS,
   toolchainOf,
 } from "@rust-rounds/lib/monday/rustc"
-import { ValuesSchema } from "@rust-rounds/lib/monday/values"
+import { FoldValuesSchema, ValuesSchema } from "@rust-rounds/lib/monday/values"
 import type { ReadFile } from "@some-ui/core-utils"
 import { CODE_REPO_NAMES, CODE_REPOS } from "@some-ui/core-utils"
 import { clonesOf, gitOut, readAt } from "@some-ui/video-render/clones"
@@ -46,6 +48,7 @@ const USAGE = [
   "usage: monday pull --to <dir>",
   "       monday prepare --from <dir> [--now <instant>] [--repo <owner/repo>=<clone>]…",
   "       monday finish --from <dir>",
+  "       monday fold --from <dir> [--now <instant>] [--repo <owner/repo>=<clone>]…",
   "       monday put --from <dir>",
 ]
 
@@ -207,15 +210,16 @@ async function prepareIn(
  * Each of the values' week's programs and academy starters, compiled and run
  * as home records them, by the keys `finish` reads them by.
  */
-async function runPrograms(values: unknown): Promise<Record<string, RustcRun>> {
-  const parsed = ValuesSchema.safeParse(values)
-  if (!parsed.success || parsed.data.week === null) return {}
+async function runPrograms(
+  tickets: Parameters<typeof programsOf>[0]
+): Promise<Record<string, RustcRun>> {
+  if (tickets.length === 0) return {}
   const version = spawnSync("rustc", ["--version"], { encoding: "utf8" })
   if (version.status !== 0)
     fail(["rustc isn't installed: install a current stable rustc"])
   const toolchain = toolchainOf(version.stdout)
   const runs: Record<string, RustcRun> = {}
-  for (const { key, program } of programsOf(parsed.data.week.tickets)) {
+  for (const { key, program } of programsOf(tickets)) {
     const dir = await mkdtemp(join(tmpdir(), "rust-monday-"))
     try {
       await writeFile(join(dir, "main.rs"), program)
@@ -270,7 +274,10 @@ async function finishIn(dir: string): Promise<void> {
     fail(["bundle.json changed since prepare wrote it: run prepare again"])
   }
   const values = await readJson(join(dir, "values.json"))
-  const runs = await runPrograms(values)
+  const parsed = ValuesSchema.safeParse(values)
+  const runs = await runPrograms(
+    parsed.success ? (parsed.data.week?.tickets ?? []) : []
+  )
   await writeFile(join(dir, "runs.json"), jsonText(runs))
   const finished = finish({
     bundle,
@@ -281,28 +288,65 @@ async function finishIn(dir: string): Promise<void> {
   })
   if (!finished.ok)
     fail(["not ready:", ...finished.problems.map((p) => `- ${p}`)])
-  await rm(join(dir, "out"), { recursive: true, force: true })
-  await mkdir(join(dir, "out"))
-  for (const file of finished.files) {
-    await writeFile(join(dir, "out", file.name), jsonText(file.body))
-  }
-  console.log(
-    ["ready:", ...finished.files.map((f) => `- ${f.name}`)].join("\n")
-  )
+  await writeOut(dir, finished.files)
 }
 
-/** Puts every file `finish` wrote into `brief`, the week first. */
+/**
+ * The focus in `<run>/fold.json` folded into its open week (C2565): the
+ * revision and the ask's answer, written to `<run>/out` for `put`. The real
+ * code its tickets read is read at each clone's commit now.
+ */
+async function foldIn(
+  dir: string,
+  now: Date,
+  repos: ReadonlyArray<string>
+): Promise<void> {
+  const code = clonesGiven(repos)
+  const values = await readJson(join(dir, "fold.json"))
+  const parsed = FoldValuesSchema.safeParse(values)
+  const runs = await runPrograms(parsed.success ? parsed.data.tickets : [])
+  await writeFile(join(dir, "runs.json"), jsonText(runs))
+  const folded = fold({
+    brief: await jsonFilesIn(join(dir, "brief")),
+    now,
+    values,
+    runs,
+    heads: headsOf(code),
+    read: readerOf(code),
+  })
+  if (!folded.ok) fail(["not ready:", ...folded.problems.map((p) => `- ${p}`)])
+  await writeOut(dir, folded.files)
+}
+
+/** `files` in `<run>/out`, in place of what was there, listed. */
+async function writeOut(
+  dir: string,
+  files: ReadonlyArray<{ readonly name: string; readonly body: unknown }>
+): Promise<void> {
+  await rm(join(dir, "out"), { recursive: true, force: true })
+  await mkdir(join(dir, "out"))
+  for (const file of files) {
+    await writeFile(join(dir, "out", file.name), jsonText(file.body))
+  }
+  console.log(["ready:", ...files.map((f) => `- ${f.name}`)].join("\n"))
+}
+
+/** Puts every file in `<run>/out` into `brief`: a week first, an answer last. */
 async function putFrom(dir: string): Promise<void> {
   const mailbox = mailboxFromEnv()
   const files = await jsonFilesIn(join(dir, "out"))
-  files.sort(
-    (a, b) =>
-      Number(b.name.startsWith("rust-week-")) -
-      Number(a.name.startsWith("rust-week-"))
-  )
+  // An answer tells home the ask is done, so it goes once the rest is in.
+  const rank = (name: string): number =>
+    name.startsWith("rust-week-") ? 0 : name.startsWith("rust-answer-") ? 2 : 1
+  files.sort((a, b) => rank(a.name) - rank(b.name))
   const lines: Array<string> = []
   let failed = false
   for (const file of files) {
+    // An answer says the ask is done: never over a refused revision.
+    if (failed && rank(file.name) === 2) {
+      lines.push(`${file.name}: not put, since a put before it was refused`)
+      continue
+    }
     const { status, text } = await put(mailbox, "brief", file.name, file.body)
     const ok = status === 201 || status === 200
     failed ||= !ok
@@ -338,6 +382,13 @@ await runCommand(async () => {
     case "finish": {
       if (values.from === undefined) fail(USAGE)
       return finishIn(here(values.from))
+    }
+    case "fold": {
+      if (values.from === undefined) fail(USAGE)
+      const now = values.now === undefined ? new Date() : new Date(values.now)
+      if (Number.isNaN(now.getTime()))
+        fail([`--now ${values.now ?? ""} isn't an instant`])
+      return foldIn(here(values.from), now, values.repo ?? [])
     }
     case "put": {
       if (values.from === undefined) fail(USAGE)

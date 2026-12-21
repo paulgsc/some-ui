@@ -140,7 +140,7 @@ describe("the weeks from home (RR13)", () => {
     expect(done.calls).toEqual(["GET /rust-weeks"])
   })
 
-  it("keeps the first copy of a week, and leaves another under its id on home", async () => {
+  it("keeps the first copy of a week, and leaves one that changes it on home, read once", async () => {
     const store = keptWeeks(inMemoryStorage())
     await exchangeWeeks(store, home([week46()]).send)
     const other = {
@@ -150,10 +150,44 @@ describe("the weeks from home (RR13)", () => {
     }
     const again = home([other])
     await exchangeWeeks(store, again.send)
-    expect(again.calls).toEqual(["GET /rust-weeks"])
+    expect(again.calls).toEqual(["GET /rust-weeks", "GET /rust-weeks/2026-w46"])
     expect(heldWeek(store.held(), QUILLMOSS_WEEK.id)?.week).toEqual(
       QUILLMOSS_WEEK
     )
+    const once = home([other])
+    await exchangeWeeks(store, once.send)
+    expect(once.calls).toEqual(["GET /rust-weeks"])
+  })
+
+  it("takes a revision of a week it holds in its place, each ticket's run kept (C2565)", async () => {
+    const store = keptWeeks(inMemoryStorage())
+    await exchangeWeeks(
+      store,
+      home([week46({ "QM-311": [{ ended: "recorded", rustc: PRINTS }] })]).send
+    )
+    const [, , last] = QUILLMOSS_WEEK_FILE.tickets
+    if (last === undefined) throw new Error("the sample week changed shape")
+    const revised = {
+      ...week46({
+        "QM-311": [{ ended: "recorded", rustc: PRINTS }],
+        "QM-314": [{ ended: "recorded", rustc: PRINTS }],
+      }),
+      sha256: "b".repeat(64),
+      week: {
+        ...QUILLMOSS_WEEK_FILE,
+        tickets: [...QUILLMOSS_WEEK_FILE.tickets, { ...last, id: "QM-314" }],
+      },
+    }
+    await exchangeWeeks(store, home([revised]).send)
+    const held = heldWeek(store.held(), QUILLMOSS_WEEK.id)
+    expect(held?.sha256).toBe("b".repeat(64))
+    expect(held?.week.tickets.map((t) => t.id)).toEqual([
+      "QM-311",
+      "QM-312",
+      "QM-313",
+      "QM-314",
+    ])
+    expect(held?.runs).toEqual({ "QM-311": PRINTS, "QM-314": PRINTS })
   })
 
   it("notes a week it can't read and doesn't read it again", async () => {

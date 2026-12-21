@@ -14,6 +14,7 @@ import {
   isoWeekId,
   oversizeWeek,
   readWeek,
+  revisionProblems,
   WEEK_V1_MAX_BYTES,
   WEEK_V2_MAX_BYTES,
 } from "@rust-rounds/lib/week-check"
@@ -137,6 +138,17 @@ describe("readWeek", () => {
     expect(refused(weekWith({ id: "2026-w45" }))).toEqual([
       "id: the week that opens 2026-11-09 is 2026-w46; use that as its id",
     ])
+  })
+
+  it("reads a week of up to six tickets, room for two folds after Monday's four (C2565)", () => {
+    const more = (n: number): Array<unknown> =>
+      Array.from({ length: n }, (_, i) => ({ ...QM313, id: `QM-${321 + i}` }))
+    expect(
+      refused(weekWith({ tickets: [QM311, QM312, QM313, ...more(3)] }))
+    ).toEqual([])
+    expect(
+      refused(weekWith({ tickets: [QM311, QM312, QM313, ...more(4)] }))
+    ).toEqual(["tickets: a week has 2 to 6 tickets"])
   })
 
   it("refuses two tickets with one id", () => {
@@ -459,5 +471,76 @@ describe("readWeek, real code on a ticket", () => {
     ["more than 40 lines", [spanning(1, 41)], /at most 40 lines/],
   ])("refuses %s", (_, code, why) => {
     expect(problems(withCode(code))).toEqual([expect.stringMatching(why)])
+  })
+})
+
+describe("revisionProblems (C2565)", () => {
+  const read = readWeek(TALLOWBROOK_WEEK_FILE)
+  if (!read.ok) throw new Error("the Tallowbrook sample doesn't read")
+  const before = read.week
+  const [first] = before.tickets
+  if (first === undefined) throw new Error("the sample week has no ticket")
+  const folded = { ...first, id: "TB-FOCUS" }
+  const [row] = before.sla
+  if (row === undefined) throw new Error("the sample week has no SLA row")
+
+  const said = (after: typeof before): Array<string> =>
+    revisionProblems(before, after).map(describeWeekProblem)
+
+  it("takes a week that adds tickets and SLA rows after the ones before", () => {
+    expect(
+      said({
+        ...before,
+        sla: [...before.sla, { ...row, id: "S9" }],
+        tickets: [...before.tickets, folded],
+      })
+    ).toEqual([])
+  })
+
+  it("refuses a ticket of the week before changed, moved or dropped", () => {
+    const [, ...rest] = before.tickets
+    expect(
+      said({
+        ...before,
+        tickets: [{ ...first, title: "Another title" }, ...rest, folded],
+      })
+    ).toEqual([
+      expect.stringMatching(/^tickets\[0\]: the week before holds this ticket/),
+    ])
+    expect(
+      said({ ...before, tickets: [...rest, first, folded] }).map(
+        (line) => line.split(":")[0]
+      )
+    ).toEqual(before.tickets.map((_, i) => `tickets[${i}]`))
+  })
+
+  it("refuses an SLA row of the week before changed", () => {
+    expect(
+      said({
+        ...before,
+        sla: [{ ...row, target: "never" }, ...before.sla.slice(1)],
+        tickets: [...before.tickets, folded],
+      })
+    ).toEqual([
+      expect.stringMatching(/^sla\[0\]: the week before holds this row/),
+    ])
+  })
+
+  it("refuses any other field changed", () => {
+    expect(
+      said({
+        ...before,
+        story: "Another story",
+        tickets: [...before.tickets, folded],
+      })
+    ).toEqual([
+      expect.stringMatching(/changes nothing but adds SLA rows and tickets/),
+    ])
+  })
+
+  it("refuses a revision that adds no ticket", () => {
+    expect(said(before)).toEqual([
+      expect.stringMatching(/^tickets: a revision adds at least one ticket/),
+    ])
   })
 })

@@ -9,14 +9,17 @@
  * only through `readWeek` (`lib/week-check`), the one door a week comes in by.
  *
  * - **A week is one week.** The first copy the phone reads of a week id is
- *   the one it keeps; a copy home holds under the same id with other
- *   content is left on home, so the tickets a draft answers never change
- *   under it.
+ *   the one it keeps, until home holds a revision of it (C2565, RR34): the
+ *   same week with tickets added after its own and none changed
+ *   (`revisionProblems`), which the phone takes in its place, keeping each
+ *   ticket's run. A copy home holds under the same id that changes what the
+ *   phone holds is left on home, and not read again, so the tickets a draft
+ *   answers never change under it.
  * - **Only a recorded run plays**, as for a round (`lib/home`): a program
  *   home refused or lost the runner on is ended for good and waits no more.
  * - **Bounded.** One list, and at most `WEEK_READS_PER_EXCHANGE` weeks read,
- *   newest first: those the phone lacks, then those with a ticket still
- *   waiting on its run. A week the phone can't read is not read again.
+ *   newest first: those the phone lacks, then those home holds another copy
+ *   of, then those with a ticket still waiting on its run. A week the phone can't read is not read again.
  * - **Each answer is kept as it lands**, read fresh and written back at once.
  *
  * The exchange runs in the phone's Rust Rounds lane (apps/www
@@ -34,7 +37,7 @@ import {
 import type { RoundsHomePort } from "@rust-rounds/lib/home"
 import { exchangeRounds } from "@rust-rounds/lib/home"
 import { WEEKS_KEY } from "@rust-rounds/lib/play/keys"
-import { readWeek } from "@rust-rounds/lib/week-check"
+import { readWeek, revisionProblems } from "@rust-rounds/lib/week-check"
 import type { HomeCall, HomeExchanged, KeyedStorage } from "@some-ui/core-utils"
 import {
   openKept,
@@ -139,14 +142,16 @@ function weeksToRead(
   listed: ReadonlyArray<z.infer<typeof EntrySchema>>
 ): Array<string> {
   const lacking: Array<string> = []
+  const revised: Array<string> = []
   const unrun: Array<string> = []
   for (const { id, sha256 } of listed) {
     if (held.unread.includes(`${id}@${sha256}`)) continue
     const mine = heldWeek(held, id)
     if (mine === null) lacking.push(id)
-    else if (mine.sha256 === sha256 && waits(mine)) unrun.push(id)
+    else if (mine.sha256 !== sha256) revised.push(id)
+    else if (waits(mine)) unrun.push(id)
   }
-  return [...lacking, ...unrun].slice(0, WEEK_READS_PER_EXCHANGE)
+  return [...lacking, ...revised, ...unrun].slice(0, WEEK_READS_PER_EXCHANGE)
 }
 
 /** The first run home recorded of a program, as the phone reads one. */
@@ -168,13 +173,18 @@ function takeFromHome(held: WeeksHeld, from: WeekFromHome): WeeksHeld {
     return { ...held, unread: [...held.unread, `${from.id}@${from.sha256}`] }
   }
   const mine = heldWeek(held, from.id)
-  if (mine !== null && mine.sha256 !== from.sha256) return held
-  const base: HeldWeek = mine ?? {
-    week: reading.week,
-    sha256: from.sha256,
-    runs: {},
-    ended: [],
-  }
+  const kept = mine?.sha256 === from.sha256 ? mine : null
+  if (
+    mine !== null &&
+    kept === null &&
+    revisionProblems(mine.week, reading.week).length > 0
+  )
+    return { ...held, unread: [...held.unread, `${from.id}@${from.sha256}`] }
+  const base: HeldWeek =
+    kept ??
+    (mine === null
+      ? { week: reading.week, sha256: from.sha256, runs: {}, ended: [] }
+      : { ...mine, week: reading.week, sha256: from.sha256 })
   const runs: Partial<Record<string, RustcRun>> = { ...base.runs }
   const ended = new Set(base.ended)
   const tickets = new Set(base.week.tickets.map(({ id }) => id))

@@ -24,7 +24,7 @@ import callV5 from "./templates/conference-call/v5.json" with { type: "json" }
 import reportBoard from "./templates/engagement-report/storyboard.json" with { type: "json" }
 import reportV1 from "./templates/engagement-report/v1.json" with { type: "json" }
 import essayBoard from "./templates/rust-essay/storyboard.json" with { type: "json" }
-import essayV8 from "./templates/rust-essay/v8.json" with { type: "json" }
+import essayV9 from "./templates/rust-essay/v9.json" with { type: "json" }
 
 /** The folder under `templates/` each template's versions are pinned in. */
 export const TEMPLATE_IDS = [
@@ -38,7 +38,7 @@ export type TemplateId = (typeof TEMPLATE_IDS)[number]
 const NEWEST: Readonly<Record<TemplateId, unknown>> = {
   "conference-call": callV5,
   "engagement-report": reportV1,
-  "rust-essay": essayV8,
+  "rust-essay": essayV9,
 }
 
 /** Whether `value` names a template Studio lists. */

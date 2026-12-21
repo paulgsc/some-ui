@@ -1,0 +1,30 @@
+{
+  "id": "C2565",
+  "made": "2026-12-21",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/rust-rounds/src/lib/week-check/index.ts",
+    "some-ui:packages/ui/rust-rounds/src/lib/formats/week.ts",
+    "some-ui:packages/ui/rust-rounds/src/lib/weeks/index.ts",
+    "some-ui:packages/ui/rust-rounds/src/lib/monday/fold.ts",
+    "some-ui:packages/ui/rust-rounds/src/lib/monday/bundle.ts",
+    "some-ui:packages/ui/rust-rounds/scripts/monday.ts",
+    "some-ui:packages/ui/rust-rounds/ROUTINE.md",
+    "some-ui:packages/video-render/src/essay.ts",
+    "some-ui:packages/video-render/src/templates/rust-essay/v9.json"
+  ],
+  "chose": "A focus folded into the open week (RR34 #4056; the revision's name is C2564's) is a revision that adds and changes nothing: every field of the week before stays the same but `sla` and `tickets`, whose rows and tickets stay the same and in place, with new ones only after them, and at least one ticket added (`revisionProblems`). #4056 says 'the routine rewrites only steps not yet started'; the routine can't see which tickets the owner has started (it reaches home only through the mailbox, whose `rust` index holds final records), so it holds every ticket as started. The phone takes home's newer copy of a week it holds only when it revises it this way, keeping each ticket's run, so a draft's tickets never change under it. A week may hold 6 tickets, up from 4, and Monday's week still holds 2 to 4, so a week has room for two folds; a focus that would make a seventh is answered `refused` with the note 'the week is full; say it again for Monday'. The limit is policy and moves with the story. The essay of a week grown past four tickets needs room for them, so the essay's template moves to version 9 (`ESSAY_FOLD_VERSION`), which takes six and draws everything version 8 does, and the routine writes it; versions 1 to 8 keep four. `monday fold` builds the revision with `finish`'s own ticket builder and checks, names it one past the newest revision `brief` names, and `monday put` puts the answer only after the revision is in.",
+  "options": [
+    "add only, every ticket held as started (chosen)",
+    "rewrite tickets the owner hasn't opened: rejected, the routine can't see what the phone has started, and home's open-week record isn't in the mailbox",
+    "replace the week's last ticket with the focus's: rejected, it changes a ticket the owner may be answering",
+    "keep a week at 4 tickets and fold a focus only into a week with room: rejected, Monday's weeks are often full, so most focuses would wait for Monday whatever their cadence",
+    "have home check the rule: rejected, home reads only what it needs of a week (paulgsc/server's rust_round::week); the routine checks a revision before putting it and the phone before taking it"
+  ],
+  "gray": "It decides how the owner's week changes after Monday and how many tickets it may grow to, which the owner sees on the phone, and the meaning of 'not yet started' that #4056 leaves open.",
+  "undo": "Set `TICKETS_MAX` back to `MONDAY_TICKETS_MOST`, take `fold` out of `monday`, and have `takeFromHome` keep the first copy again; revisions already put stay in the mailbox, and home serves the newest it reads until archived. The essay's version 9 stays pinned; `finish` can write version 8 again.",
+  "refs": [
+    "#4056",
+    "#2231"
+  ]
+}

@@ -1195,7 +1195,7 @@ describe("feedback on what was done (version 8)", () => {
 
   it("gives a ticket left unanswered its question and best fit, and nothing more", () => {
     const essay = doneSample()
-    expect(essay.template.version).toBe(ESSAY_DONE_VERSION)
+    expect(essay.template.version).toBeGreaterThanOrEqual(ESSAY_DONE_VERSION)
     const ids = essayScenes(essay)
       .filter((scene) => "ticket" in scene && scene.ticket === left.id)
       .map((scene) => scene.section)
