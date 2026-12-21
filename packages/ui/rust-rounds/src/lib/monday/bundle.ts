@@ -193,6 +193,11 @@ export type Bundle = {
     readonly name: string
     readonly why: string
   }>
+  /**
+   * Each week whose newest revision in `brief` this build doesn't read: it
+   * may hold a focus's ticket, so `finish` puts nothing until main is pulled.
+   */
+  readonly newer: ReadonlyArray<{ readonly week: string; readonly rev: number }>
 }
 
 /** Everything `finish` needs beyond the bundle: earlier weeks and essays, for the chart. */
@@ -292,6 +297,19 @@ export function briefWeeks(brief: ReadonlyArray<MailboxFile>): BriefWeeks {
       weeks.set(id, { rev, week: read.week })
   }
   return { weeks, named, unread }
+}
+
+/**
+ * Each week whose newest revision `brief` names is one this build doesn't
+ * read (a newer checkout put it). Building on the one before would drop
+ * its tickets, and missing a focus it names would fold that focus twice.
+ */
+export function newerRevisions(
+  held: BriefWeeks
+): Array<{ week: string; rev: number }> {
+  return [...held.named].flatMap(([week, rev]) =>
+    rev > 1 && rev !== held.weeks.get(week)?.rev ? [{ week, rev }] : []
+  )
 }
 
 function readBrief(brief: ReadonlyArray<MailboxFile>): {
@@ -441,14 +459,15 @@ const saidOf = (hearing: Heard | undefined): string | null =>
 const fullNames = (references: ReadonlyArray<Reference>): Array<string> =>
   references.map((reference) => REFERENCES[reference])
 
-/** The bundle for a run at `now`, and the history `finish` draws the chart from. */
 /**
  * The foci next week folds in (RR34, C2567): each said in a week home made
- * final, from every final record, not only the weeks owed an essay, so a
- * focus past `FOCUS_MOST` is offered again each Monday until a ticket names
- * it. A focus a ticket of any week already names was folded in, on call or
- * a Monday before (C2565). One home heard nothing in is said only the
- * Monday its week ends (`ending`).
+ * final, from every final record `monday pull` brings (home's index holds
+ * the newest four weeks past their deadline), not only the weeks owed an
+ * essay, so a focus past `FOCUS_MOST` is offered again each Monday while
+ * its week is there. A focus a ticket of any week already names was folded
+ * in, on call or a Monday before (C2565). One home hasn't heard yet waits;
+ * one home heard nothing it could make out in is said only the Monday its
+ * week's essay is written (`ending`), and never folded.
  */
 export function fociToFold({
   weeks,
@@ -475,7 +494,10 @@ export function fociToFold({
     for (const { at, take } of record.focus) {
       const line = lineOf({ kind: "focus", week: record.week, at })
       if (folded.has(line)) continue
-      const said = saidOf(heard.get(take))
+      const hearing = heard.get(take)
+      // Not heard yet: it waits for a later Monday, said nowhere.
+      if (hearing === undefined) continue
+      const said = saidOf(hearing)
       if (said !== null) foci.push({ week: record.week, at, line, said })
       else if (ending.has(record.week))
         unheardFocus.push({ week: record.week, at, line })
@@ -484,6 +506,7 @@ export function fociToFold({
   return { foci, unheardFocus }
 }
 
+/** The bundle for a run at `now`, and the history `finish` draws the chart from. */
 export function prepare({
   now,
   brief,
@@ -517,12 +540,6 @@ export function prepare({
   const waiting: Array<{ week: string; why: string }> = []
   const seeds: Array<Seed> = []
   const inTheWay: Array<InTheWay> = []
-  const { foci, unheardFocus } = fociToFold({
-    weeks,
-    finals: [...finals.values()],
-    heard,
-    ending: new Set(owed.map((week) => week.id)),
-  })
   for (const week of owed) {
     const record = finals.get(week.id)
     if (record === undefined) {
@@ -573,6 +590,13 @@ export function prepare({
     }
   }
 
+  const { foci, unheardFocus } = fociToFold({
+    weeks,
+    finals: [...finals.values()],
+    heard,
+    ending: new Set(ended.map((week) => week.week)),
+  })
+
   const around = weekAround(now)
   const nextId = around.id
   const history: History = {
@@ -621,6 +645,7 @@ export function prepare({
       waiting,
       next,
       unread,
+      newer: newerRevisions(briefWeeks(brief)),
     },
     history,
   }

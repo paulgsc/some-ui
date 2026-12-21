@@ -95,7 +95,8 @@ outside the checkout as `<run>`.
    answer in the summary and don't retry.
 6. **Summarize:** list each file put with its answer, each week `waiting`
    and why, each focus folded and its ticket, any focus left for a later
-   Monday (`notFolded`) or that home heard nothing in (`unheardFocus`), any
+   Monday (`notFolded`, offered again while home's index holds its week) or
+   that home heard nothing in (`unheardFocus`), any
    pasted error the bundle couldn't seed (`notSeeded`), and anything you
    skipped. If nothing was owed, say so in one line.
 
@@ -524,7 +525,7 @@ you can't see which ones the owner has started, so you change none.
    - brief's newest revision of a week is one this checkout doesn't
      read: stop, and say so in the summary;
    - the week is full (it would hold more than 6 tickets, or be too big
-     for home even with your ticket's academy at one exercise): answer the
+     for home even with your ticket's academy at its least, 1 exercise): answer the
      ask `refused` (On call's step 4), with the note `the week is full;
      Monday's week takes it`, and fold nothing: Monday folds a focus no
      ticket names.

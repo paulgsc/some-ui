@@ -99,13 +99,22 @@ describe("fociToFold (C2567)", () => {
     ).toEqual([])
   })
 
-  it("says a focus home heard nothing in only the Monday its week ends", () => {
-    const none = heardByNote([])
+  it("says a focus home heard nothing in only the Monday its week's essay is written", () => {
+    const garbled = transcript("note-focus", LINE, "")
+    const unheard = heardByNote([
+      {
+        ...garbled,
+        body: {
+          ...z.looseObject({}).parse(garbled.body),
+          verdict: { kind: "garbled" },
+        },
+      },
+    ])
     expect(
       fociToFold({
         weeks: [],
         finals: [record],
-        heard: none,
+        heard: unheard,
         ending: new Set(["2026-w46"]),
       })
     ).toEqual({
@@ -116,10 +125,21 @@ describe("fociToFold (C2567)", () => {
       fociToFold({
         weeks: [],
         finals: [record],
-        heard: none,
+        heard: unheard,
         ending: new Set(),
       }).unheardFocus
     ).toEqual([])
+  })
+
+  it("lets a focus home hasn't heard yet wait, said nowhere", () => {
+    expect(
+      fociToFold({
+        weeks: [],
+        finals: [record],
+        heard: heardByNote([]),
+        ending: new Set(["2026-w46"]),
+      })
+    ).toEqual({ foci: [], unheardFocus: [] })
   })
 })
 
@@ -202,6 +222,25 @@ describe("Monday's week, with a focus to fold (C2567)", () => {
       expect.stringMatching(
         /'s focus 2026-w46:FOCUS:2026-11-01T00:00:00.000Z isn't one the bundle lists/
       )
+    )
+  })
+})
+
+describe("a revision this build doesn't read (C2567)", () => {
+  it("is named in the bundle, and finish puts nothing until main is pulled", () => {
+    const { bundle, history } = prepare({
+      now: SAMPLE_NOW,
+      brief: [
+        ...SAMPLE_BRIEF,
+        { name: "rust-week-2026-w46-r2.json", body: { not: "a week" } },
+      ],
+      records: SAMPLE_RECORDS,
+      transcripts: SAMPLE_TRANSCRIPTS,
+    })
+    expect(bundle.newer).toEqual([{ week: "2026-w46", rev: 2 }])
+    const done = finish({ bundle, history, values: SAMPLE_VALUES, runs: RUNS })
+    expect(done.ok ? [] : done.problems).toContainEqual(
+      "brief: the newest revision of 2026-w46 is r2, which this build doesn't read; pull main and run again"
     )
   })
 })

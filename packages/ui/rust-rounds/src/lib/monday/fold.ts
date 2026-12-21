@@ -26,7 +26,7 @@ import {
   WeekV2Schema,
 } from "@rust-rounds/lib/formats/week"
 import type { CodeHeads, MailboxFile } from "@rust-rounds/lib/monday/bundle"
-import { briefWeeks } from "@rust-rounds/lib/monday/bundle"
+import { briefWeeks, newerRevisions } from "@rust-rounds/lib/monday/bundle"
 import type { Finished } from "@rust-rounds/lib/monday/finish"
 import { checkBuilt, ticketOf } from "@rust-rounds/lib/monday/finish"
 import { FoldValuesSchema } from "@rust-rounds/lib/monday/values"
@@ -101,15 +101,13 @@ export function fold({
     }
   // A revision this build can't read may hold tickets, a focus's included:
   // building past it would drop them, and missing it fold a focus twice.
-  const skipped = [...held.named].filter(
-    ([id, rev]) => rev > 1 && rev !== held.weeks.get(id)?.rev
-  )
+  const skipped = newerRevisions(held)
   if (skipped.length > 0)
     return {
       ok: false,
       problems: skipped.map(
-        ([id, rev]) =>
-          `week: brief's newest revision of ${id} is r${rev}, which this build doesn't read; pull main and run again, so nothing it added is dropped`
+        ({ week, rev }) =>
+          `week: brief's newest revision of ${week} is r${rev}, which this build doesn't read; pull main and run again, so nothing it added is dropped`
       ),
     }
   const newest = held.named.get(values.week) ?? before.rev
@@ -181,7 +179,9 @@ export function fold({
     const oversize = oversizeWeek(file.data)
     // The week is full when even the least the new tickets can be, their
     // academies at ACADEMY_MIN, doesn't fit home's size: then the focus
-    // can't be folded, as when it would make a seventh ticket.
+    // can't be folded, as when it would make a seventh ticket. Conservative
+    // on purpose: shorter prose might still fit, and Monday's week takes
+    // the focus anyway (C2567).
     const least = {
       ...file.data,
       tickets: file.data.tickets.map((ticket, i) =>
@@ -194,7 +194,7 @@ export function fold({
       return {
         ok: false,
         problems: [
-          `week: ${values.week} is too big for home even with your ticket's academy at ${ACADEMY_MIN} exercise; ${FULL}`,
+          `week: ${values.week} is too big for home even with your ticket's academy at its least (${ACADEMY_MIN} exercise); ${FULL}`,
         ],
       }
     if (oversize !== null)

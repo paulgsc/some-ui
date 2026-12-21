@@ -780,7 +780,10 @@ export function finish({
     }
   }
   const values = parsed.data
-  const problems: Array<string> = []
+  const problems: Array<string> = bundle.newer.map(
+    ({ week, rev }) =>
+      `brief: the newest revision of ${week} is r${rev}, which this build doesn't read; pull main and run again`
+  )
   const built = buildWeek(bundle, values, runs, read, problems)
   const week = built?.held ?? null
 

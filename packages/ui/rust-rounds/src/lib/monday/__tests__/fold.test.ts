@@ -319,6 +319,9 @@ describe("monday fold (C2565)", () => {
     })
 
     it("answers the week full when even the least ticket doesn't fit", () => {
+      // Past the ceiling with one exercise, by more than week 47's own TB-101
+      // would save if its three exercises were cut too, so this fails should
+      // fold ever cut the week's own tickets.
       const pad =
         WEEK_V2_MAX_BYTES - sizeAt(0, 1) + 100 + (sizeAt(0, 3) - sizeAt(0, 1))
       const done = folded({
@@ -330,7 +333,7 @@ describe("monday fold (C2565)", () => {
         ok: false,
         problems: [
           expect.stringMatching(
-            /too big for home even with your ticket's academy at 1 exercise; the week is full/
+            /too big for home even with your ticket's academy at its least \(1 exercise\); the week is full/
           ),
         ],
       })

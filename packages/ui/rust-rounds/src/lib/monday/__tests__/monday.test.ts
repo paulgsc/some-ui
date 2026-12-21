@@ -1228,7 +1228,7 @@ describe("the transcripts monday pull fetches (PN1)", () => {
           )
         : []
 
-  it("names every take and note a record holds: a ticket's, each point's own, a paste's, what was in the way", () => {
+  it("names every take and note a record holds: a ticket's, each point's own, a paste's, what was in the way, a focus", () => {
     const held = record()
     const [first, ...rest] = held.tickets
     if (first === undefined) throw new Error("no ticket")
@@ -1265,10 +1265,27 @@ describe("the transcripts monday pull fetches (PN1)", () => {
         },
       ],
     }
-    for (const records of [[held], [pointed], [held, pointed], [inTheWay]])
+    const focused: WeekRecord = {
+      ...held,
+      focus: [
+        {
+          at: "2026-11-14T20:13:00.000Z",
+          take: "note-focus",
+          recordedAt: "2026-11-14T20:13:00.000Z",
+        },
+      ],
+    }
+    for (const records of [
+      [held],
+      [pointed],
+      [held, pointed],
+      [inTheWay],
+      [focused],
+    ])
       expect(notesNamed(records)).toEqual(new Set(records.flatMap(named)))
     expect(notesNamed([pointed])).toContain("note-311-2")
     expect(notesNamed([inTheWay])).toContain("note-311-friction")
+    expect(notesNamed([focused])).toContain("note-focus")
   })
 })
 
