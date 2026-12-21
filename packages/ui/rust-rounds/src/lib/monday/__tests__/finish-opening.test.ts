@@ -15,7 +15,7 @@ import {
   SAMPLE_VALUES,
 } from "@rust-rounds/lib/monday/sample"
 import sampleRuns from "@rust-rounds/lib/monday/sample/runs.json"
-import { openingOfWeek, STANDING_OPENING } from "@rust-rounds/lib/opening"
+import { openingOfWeek } from "@rust-rounds/lib/opening"
 import { describe, expect, it, vi } from "vitest"
 import { z } from "zod"
 
@@ -40,7 +40,9 @@ const finished = (): ReturnType<typeof finish> =>
     runs: RUNS,
   })
 
-const REFUSED = `week: its opening isn't the standing set (version ${STANDING_OPENING.version}) as it stands; the routine never writes the opening`
+/** The sample writes 2026-w47, which carries the opening's first version. */
+const SAMPLE_OPENING = openingOfWeek("2026-w47")
+const REFUSED = `week: its opening isn't the standing set (version ${SAMPLE_OPENING.version}) as it stands; the routine never writes the opening`
 
 describe("finish, on next week's opening (C737)", () => {
   it("puts the week when its opening is the standing set", () => {
@@ -70,7 +72,7 @@ describe("finish, on next week's opening (C737)", () => {
     ],
   ])("refuses a week whose copy changed %s", (_, change) => {
     vi.mocked(openingOfWeek).mockImplementationOnce(() => {
-      const set = structuredClone(STANDING_OPENING)
+      const set = structuredClone(SAMPLE_OPENING)
       change(set)
       return set
     })

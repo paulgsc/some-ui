@@ -310,7 +310,7 @@ export const SHOW: Show = {
               title: "Rust Rounds keeps my eye sharp",
               narration: [
                 "I barely write code by hand now. Rust Rounds keeps my eye for Rust sharp.",
-                "Each week brings an invented company, a user story with its deadline, and two to four tickets.",
+                "Each week works on my own code, with a user story, its deadline, and two to four tickets.",
               ],
               draft: false,
             },

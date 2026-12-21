@@ -42,6 +42,7 @@ import {
   WeekV2Schema,
 } from "@rust-rounds/lib/formats/week"
 import type { Reference, Week, WeekV2 } from "@rust-rounds/lib/formats/week"
+import { REAL_CODE_FROM } from "@rust-rounds/lib/formats/week-id"
 import type {
   Bundle,
   CodeHeads,
@@ -49,11 +50,7 @@ import type {
   EndedWeek,
   History,
 } from "@rust-rounds/lib/monday/bundle"
-import {
-  judgedOf,
-  judgedWeek,
-  REAL_CODE_FROM,
-} from "@rust-rounds/lib/monday/bundle"
+import { judgedOf, judgedWeek } from "@rust-rounds/lib/monday/bundle"
 import { AREAS } from "@rust-rounds/lib/monday/topics"
 import type {
   EssayTicketValues,
@@ -64,7 +61,7 @@ import type {
   WeekTicketValues,
 } from "@rust-rounds/lib/monday/values"
 import { ValuesSchema } from "@rust-rounds/lib/monday/values"
-import { openingOfWeek, STANDING_OPENING } from "@rust-rounds/lib/opening"
+import { openingOfWeek } from "@rust-rounds/lib/opening"
 import {
   describeWeekProblem,
   oversizeWeek,
@@ -617,7 +614,7 @@ function buildWeek(
     role: given.role,
     audience: given.audience,
     story: given.story,
-    opening: openingOfWeek(),
+    opening: openingOfWeek(next.id),
     sla: given.sla,
     tickets: given.tickets.map((values) => {
       const { seed, code: _named, ...rest } = values
@@ -655,9 +652,10 @@ function buildWeek(
   }
   const file = WeekV2Schema.parse(week)
   // The standing set reaches the week whole, or the week isn't put (C737).
-  if (JSON.stringify(file.opening) !== JSON.stringify(STANDING_OPENING))
+  const standing = openingOfWeek(next.id)
+  if (JSON.stringify(file.opening) !== JSON.stringify(standing))
     problems.push(
-      `week: its opening isn't the standing set (version ${STANDING_OPENING.version}) as it stands; the routine never writes the opening`
+      `week: its opening isn't the standing set (version ${standing.version}) as it stands; the routine never writes the opening`
     )
   const oversize = oversizeWeek(file)
   if (oversize !== null) problems.push(`week: ${describeWeekProblem(oversize)}`)

@@ -254,9 +254,11 @@ The file `finish` writes is at most 128 KiB (C700); cut prose or exercises
 if it says otherwise.
 
 Code also adds the week's `opening`: the standing set of questions and the
-owner's answers (`src/lib/opening`, C737), copied as it stands. Never write
-an `opening` in the values: `finish` refuses one, and refuses a week whose
-opening isn't the standing set. It changes only when the owner asks.
+owner's answers (`src/lib/opening`, C737), copied as it stands for that
+week: its second version from 2026-w53, which speaks of the owner's own
+code, and its first before (C2544). Never write an `opening` in the
+values: `finish` refuses one, and refuses a week whose opening isn't the
+set for it. It changes only when the owner asks.
 
 The routine writes `/2` because home records each starter (paulgsc/server
 #1001) and the phone shows each fork's options and the academy (RR25's

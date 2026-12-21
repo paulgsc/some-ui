@@ -36,7 +36,7 @@ import {
 import sampleRuns from "@rust-rounds/lib/monday/sample/runs.json"
 import type { Values } from "@rust-rounds/lib/monday/values"
 import { ValuesSchema } from "@rust-rounds/lib/monday/values"
-import { STANDING_OPENING } from "@rust-rounds/lib/opening"
+import { openingOfWeek } from "@rust-rounds/lib/opening"
 import {
   QUILLMOSS_WEEK,
   QUILLMOSS_WEEK_FILE,
@@ -117,8 +117,8 @@ describe("the Monday routine, on the sample week", () => {
       seedLine("2026-11-12T17:04:00.000Z")
     )
     expect(week.week.schema).toBe("some-ui.rust-week/2")
-    // The standing set, copied as it stands (C737).
-    expect(week.week.opening).toEqual(STANDING_OPENING)
+    // The set for the week, copied as it stands (C737, C2544).
+    expect(week.week.opening).toEqual(openingOfWeek(week.week.id))
   })
 
   it("restates what home heard, never words the model wrote, in each answer", () => {
@@ -770,7 +770,7 @@ describe("finish", () => {
     if (sample.week === null) throw new Error("the sample writes a next week")
     const given = {
       ...sample,
-      week: { ...sample.week, opening: STANDING_OPENING },
+      week: { ...sample.week, opening: openingOfWeek("2026-w47") },
     }
     expect(problemsOf(given)).toEqual([
       'values.week: Unrecognized key: "opening"',

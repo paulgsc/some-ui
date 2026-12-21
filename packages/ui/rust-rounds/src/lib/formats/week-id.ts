@@ -8,3 +8,12 @@ export const WEEK_ID = /^\d{4}-w(?:0[1-9]|[1-4]\d|5[0-3])$/
 
 /** A week's number, as the owner knows it: `2026-w46` is week 46. */
 export { weekNumber } from "@some-ui/core-utils"
+
+/**
+ * The first week set in the owner's own code (RR32, #4054): its tickets
+ * read real code (C2541), it names no company (C2543), and it opens on the
+ * opening's second version (C2544). Each waits for this week so no week
+ * reaches a phone that would refuse it, and each week says what is true of
+ * it. Policy (C771), moved with the story.
+ */
+export const REAL_CODE_FROM = "2026-w53"

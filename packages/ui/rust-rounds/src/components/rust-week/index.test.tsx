@@ -1008,11 +1008,13 @@ describe("the week's opening (#3269)", () => {
   if (!read.ok) throw new Error("the /2 sample reads")
   const OPENED: HeldWeek = {
     ...HELD,
-    week: { ...read.week, opening: openingOfWeek() },
+    week: { ...read.week, opening: openingOfWeek(TALLOWBROOK_WEEK_FILE.id) },
     runs: {},
   }
   const OPENING = WORDS.flow.opening
-  const [ask1, ask2] = openingOfWeek().exchanges.map(({ ask }) => ask)
+  const [ask1, ask2] = openingOfWeek(TALLOWBROOK_WEEK_FILE.id).exchanges.map(
+    ({ ask }) => ask
+  )
   const LAST_WEEK = {
     n: 1,
     take: "note-w46",

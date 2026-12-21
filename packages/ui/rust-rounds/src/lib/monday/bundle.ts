@@ -16,6 +16,7 @@ import type { DueConcept, Judged } from "@rust-rounds/lib/decay"
 import { dueAt, recordOf, weeksBetween } from "@rust-rounds/lib/decay"
 import { REFERENCES } from "@rust-rounds/lib/formats/week"
 import type { Reference, Ticket, Week } from "@rust-rounds/lib/formats/week"
+import { REAL_CODE_FROM } from "@rust-rounds/lib/formats/week-id"
 import { heardByNote, readFinalRecord } from "@rust-rounds/lib/monday/record"
 import type { Heard, WeekRecord } from "@rust-rounds/lib/monday/record"
 import { chooseTopics } from "@rust-rounds/lib/monday/topics"
@@ -124,14 +125,6 @@ export type EndedWeek = {
   }
   readonly tickets: ReadonlyArray<EndedTicket>
 }
-
-/**
- * The first week whose tickets read real code (RR32, #4054; C2541): the
- * week after the first phone that draws it can be in the owner's hands, so
- * no week reaches a phone that would refuse it. Policy (C771), moved with
- * the story.
- */
-export const REAL_CODE_FROM = "2026-w53"
 
 /** Each repository's commit a week's real code is read at, by the clones `prepare` was given. */
 export type CodeHeads = Readonly<Partial<Record<CodeRepo, string>>>
