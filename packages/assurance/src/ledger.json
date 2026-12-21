@@ -2768,7 +2768,7 @@
             },
             {
               "class": "structural",
-              "says": "RoutineRingFailing (3 failed fires in an hour), RoutineTokenRefused (a 401), RoutineRateLimited (a 429), RoutineAskUnheard (an ask fired three times and unanswered) and RoutineAskUnfired (an ask due 5 minutes with no fire kept: a ringer turned off, with no token, or crashed) each fire with objective RA1; promtool tests each in CI. RoutineAskUnfired stays quiet while the ringer kept any fire in the last 90 minutes, so a ringer that dies just after firing is heard within about 95 minutes; and a marker or fires file that can't be read gives no alert, only a warning in file_host's log.",
+              "says": "RoutineRingFailing (3 failed fires in an hour), RoutineTokenRefused (a 401), RoutineRateLimited (a 429), RoutineAskUnheard (an ask fired three times and unanswered) and RoutineAskUnfired (an ask due 5 minutes with no fire kept: a ringer turned off, with no token, or crashed) each fire with objective RA1; promtool tests each in CI. RoutineAskUnfired stays quiet while the ringer kept any fire in the last 90 minutes, so a ringer that dies just after firing is heard about 90 minutes after its last fire; and a marker or fires file that can't be read gives no alert, only a warning in file_host's log.",
               "ref": "server:infra/prometheus/rules/home.yml"
             },
             {
