@@ -202,21 +202,45 @@ describe("boxCommands", () => {
     ].join("\n")
     const commands = boxCommands({
       kind: "whatIf",
+      week: "2027-w02",
       repo: "some-ui",
       base: first,
       name: "no-stale-guard",
       patch,
       run: "cat 'a dir/it'\\''s.rs'",
     })
-    const checkout = join(cache, "rr", "some-ui@academy-no-stale-guard")
+    const checkout = join(
+      cache,
+      "rr",
+      "some-ui@academy-2027-w02-no-stale-guard"
+    )
     const there = `${commandFor(commands, "switchWhatIf")} && pwd && git branch --show-current`
     const made = paste(there, cache, origins)
-    expect(made).toBe(`${checkout}\nacademy/no-stale-guard\n`)
+    expect(made).toBe(`${checkout}\nacademy/2027-w02/no-stale-guard\n`)
     // Pasted again, the branch is gone to as it is: the patch isn't applied twice.
     expect(paste(there, cache, origins)).toBe(made)
     expect(paste(commandFor(commands, "runWhatIf"), cache, origins)).toBe(
       "fn what_if() {}\n"
     )
+  })
+
+  it("takes a what-if's checkout back when its patch won't apply, so no paste runs on the base (RR38)", () => {
+    const cache = mkdtempSync(join(tmpdir(), "rr-"))
+    const { dir, first } = origin(cache)
+    const origins = { "paulgsc/some-ui": dir }
+    const [made] = boxCommands({
+      kind: "whatIf",
+      week: "2027-w02",
+      repo: "some-ui",
+      base: first,
+      name: "wont-apply",
+      patch: "--- a/nothing\n+++ b/nothing\n@@ -1 +1 @@\n-x\n+y\n",
+      run: "true",
+    })
+    expect(() => paste(made?.command ?? "", cache, origins)).toThrow()
+    const clone = join(cache, "rr", "some-ui")
+    expect(git(clone, "worktree", "list").split("\n")).toHaveLength(1)
+    expect(git(clone, "branch", "--list", "academy/*")).toBe("")
   })
 
   it("puts a starter on the desk once, and opens or runs it there", () => {

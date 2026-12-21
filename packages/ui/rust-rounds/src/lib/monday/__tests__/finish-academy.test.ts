@@ -231,6 +231,43 @@ describe("finish, the academy on real code (RR38)", () => {
     expect(run(undefined)).toEqual([`${at}: it wasn't run; run finish again`])
   })
 
+  it("gives each what-if of a week its own name, which names its branch", () => {
+    const done = finish({
+      ...sampled({ "some-ui": UI }, FROM),
+      values: valuesWith([whatIf, { ...whatIf, title: "Again" }]),
+      runs: runsShifted(2),
+      tried: { "TB-101/academy/1": failed, "TB-101/academy/2": failed },
+      read,
+    })
+    expect(problems(done)).toContainEqual(
+      expect.stringMatching(
+        /"no-stale-guard" names another what-if of this week/
+      )
+    )
+  })
+
+  it("says what is wrong with an item in its own words", () => {
+    const values = ValuesSchema.parse(SAMPLE_VALUES)
+    const starter = values.week?.tickets[0]?.academy[0]
+    if (starter === undefined || !("starter" in starter))
+      throw new Error("shape")
+    const { tries: _dropped, ...noTries } = starter
+    const done = finish({
+      ...sampled({ "some-ui": UI }, FROM),
+      values: valuesWith([noTries, { ...tour, decision: "the oxlint move" }]),
+      runs: runsShifted(2),
+      read,
+    })
+    expect(problems(done)).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/academy\.0\.tries: /),
+        expect.stringMatching(
+          /academy\.1\.decision: a decision is a call, like C2551, or an epic, like #3854/
+        ),
+      ])
+    )
+  })
+
   it(`refuses tours and what-ifs before ${ACADEMY_ON_CODE_FROM}, and in a week of no real code`, () => {
     const before = problems(
       finish({

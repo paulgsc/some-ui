@@ -40,6 +40,7 @@ import {
   ReferenceSchema,
   WEEK_SCHEMA,
   WeekV2Schema,
+  WHAT_IF_TAIL_BYTES,
   WHAT_IF_TAIL_LINES,
 } from "@rust-rounds/lib/formats/week"
 import type {
@@ -666,7 +667,11 @@ function academyOf(
           problems.push(
             `${at}: you said its run ${expect}, and it ${passed ? "passed" : `failed (exit ${ran.status})`}; fix its question, patch, run or expect`
           )
-        const tail = ran.tail.split("\n").slice(-WHAT_IF_TAIL_LINES).join("\n")
+        const lines = ran.tail.split("\n").slice(-WHAT_IF_TAIL_LINES).join("\n")
+        // Its last bytes too, so long lines can't swell the week.
+        const tail = new TextDecoder().decode(
+          new TextEncoder().encode(lines).slice(-WHAT_IF_TAIL_BYTES)
+        )
         return [{ ...rest, base, ran: { status: ran.status, tail } }]
       }
       default: {

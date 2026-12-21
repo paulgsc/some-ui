@@ -478,7 +478,7 @@ const ExercisePage = ({
       {exercise.kind === "tour" ? (
         <TourBody tour={exercise} commands={commands} />
       ) : exercise.kind === "whatIf" ? (
-        <WhatIfBody whatIf={exercise} commands={commands} />
+        <WhatIfBody whatIf={exercise} week={week} commands={commands} />
       ) : (
         <StarterBody
           starter={exercise}

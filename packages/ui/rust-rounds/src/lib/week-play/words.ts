@@ -508,7 +508,9 @@ export const WEEK_WORDS = {
         run: "What shows the answer",
         ran: "What happened when the routine ran it",
         status: (status: number): string =>
-          `Its command ended with exit status ${status}.`,
+          status === 0
+            ? "Its command ended cleanly."
+            : "Its command ended with an error.",
       },
       tick: "I did this at my desk",
       ticked: "Worked at your desk",

@@ -278,7 +278,30 @@ function checkForks(week: WeekV2, problems: Array<WeekProblem>): void {
       checkExercise(ticket, exercise, `${at}.academy[${e}]`, problems)
     )
     checkCode(ticket.code ?? [], `${at}.code`, problems)
+    ticket.academy.forEach((item, e) => {
+      if (item.kind === "tour")
+        checkCode(
+          item.stops.map((stop) => stop.code),
+          `${at}.academy[${e}].stops`,
+          problems
+        )
+    })
   })
+  // A what-if's name names its branch on the box: one per week (RR38).
+  const named = new Map<string, string>()
+  week.tickets.forEach((ticket, t) =>
+    ticket.academy.forEach((item, e) => {
+      if (item.kind !== "whatIf") return
+      const at = `tickets[${t}].academy[${e}].name`
+      const first = named.get(item.name)
+      if (first === undefined) named.set(item.name, at)
+      else
+        problems.push({
+          at,
+          why: `"${item.name}" names another what-if of this week (${first}); give each its own`,
+        })
+    })
+  )
 }
 
 /**

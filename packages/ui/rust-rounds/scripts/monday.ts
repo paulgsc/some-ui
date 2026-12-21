@@ -10,6 +10,7 @@ import { join } from "node:path"
 import { parseArgs } from "node:util"
 import type { RustcRun } from "@rust-rounds/lib/formats"
 import { CodeRepoSchema } from "@rust-rounds/lib/formats/code-ref"
+import { ACADEMY_ON_CODE_FROM } from "@rust-rounds/lib/formats/week-id"
 import type { CodeHeads, Prepared } from "@rust-rounds/lib/monday/bundle"
 import { prepare } from "@rust-rounds/lib/monday/bundle"
 import type { WhatIfRun } from "@rust-rounds/lib/monday/finish"
@@ -268,10 +269,13 @@ const WHAT_IF_SECONDS = 15 * 60
  */
 async function tryWhatIfs(
   values: unknown,
-  code: CodeFile
+  code: CodeFile,
+  week: string | null
 ): Promise<Record<string, WhatIfRun>> {
   const parsed = ValuesSchema.safeParse(values)
   if (!parsed.success || parsed.data.week === null) return {}
+  // `finish` refuses every what-if of such a week: none is worth a run.
+  if (week === null || week < ACADEMY_ON_CODE_FROM) return {}
   const tried: Record<string, WhatIfRun> = {}
   for (const each of whatIfsOf(parsed.data.week.tickets, headsOf(code))) {
     const clone = code[each.repo]?.clone
@@ -305,16 +309,32 @@ async function tryWhatIfs(
         tried[each.key] = { applied: false, why: applied.stderr.trim() }
         continue
       }
-      const ran = spawnSync("bash", ["-c", `${each.run} 2>&1`], {
-        cwd: dir,
-        encoding: "utf8",
-        input: "",
-        timeout: WHAT_IF_SECONDS * 1000,
-        maxBuffer: 64 * 1024 * 1024,
-      })
+      // `timeout` ends the whole process group (vitest, cargo and their
+      // children), not only bash, and answers 124 when it does; every
+      // command's errors go with its output, not only the last's.
+      const ran = spawnSync(
+        "timeout",
+        [
+          "-k",
+          "30",
+          String(WHAT_IF_SECONDS),
+          "bash",
+          "-c",
+          `exec 2>&1\n${each.run}`,
+        ],
+        {
+          cwd: dir,
+          encoding: "utf8",
+          input: "",
+          maxBuffer: 64 * 1024 * 1024,
+        }
+      )
+      if (ran.error !== undefined) {
+        tried[each.key] = { applied: false, why: ran.error.message }
+        continue
+      }
       tried[each.key] = {
         applied: true,
-        // A run stopped by its time limit has no status: it counts as failed.
         status: ran.status ?? 124,
         tail: ran.stdout,
       }
@@ -343,7 +363,7 @@ async function finishIn(dir: string): Promise<void> {
   const runs = await runPrograms(values)
   await writeFile(join(dir, "runs.json"), jsonText(runs))
   const code = await codeIn(dir)
-  const tried = await tryWhatIfs(values, code)
+  const tried = await tryWhatIfs(values, code, bundle.next?.id ?? null)
   await writeFile(join(dir, "what-ifs.json"), jsonText(tried))
   const finished = finish({
     bundle,

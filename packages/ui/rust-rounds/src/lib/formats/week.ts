@@ -148,8 +148,8 @@ const FORKS_MIN = 1
 const FORKS_MAX = 6
 const OPTIONS_MIN = 2
 const OPTIONS_MAX = 6
-const ACADEMY_MIN = 1
-const ACADEMY_MAX = 8
+export const ACADEMY_MIN = 1
+export const ACADEMY_MAX = 8
 /** The most pieces of real code a ticket points at: a trace across both repos and one more. */
 export const CODE_MOST = 3
 
@@ -346,11 +346,20 @@ export const TourSchema = z.strictObject({
 })
 export type Tour = z.infer<typeof TourSchema>
 
-/** The most bytes of one what-if's patch: what a week holds several of under its ceiling. Policy (C771). */
-const WHAT_IF_PATCH_MOST = 12 * 1024
+/**
+ * The most bytes of one what-if's patch (C2612): about 200 lines of diff,
+ * one concept's change. It reaches the box inside the pasted command, a
+ * heredoc into `git apply`, and the bubble shows it whole before it is
+ * copied, so it stays a paste a person reads. Policy (C771), moved with the
+ * story.
+ */
+const WHAT_IF_PATCH_MOST = 8 * 1024
 
 /** The most lines of a what-if's run a week keeps: its tail. */
 export const WHAT_IF_TAIL_LINES = 40
+
+/** The most bytes of a what-if's run a week keeps, so long lines can't swell it. */
+export const WHAT_IF_TAIL_BYTES = 4 * 1024
 
 /** A what-if's name, which names its branch: `academy/<name>`. */
 const WHAT_IF_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
@@ -391,7 +400,7 @@ export const WhatIfSchema = z.strictObject({
   /** What happened when the routine ran it: its exit status and its last lines. */
   ran: z.strictObject({
     status: z.int(),
-    tail: z.string(),
+    tail: z.string().max(WHAT_IF_TAIL_BYTES),
   }),
 })
 export type WhatIf = z.infer<typeof WhatIfSchema>
@@ -401,7 +410,13 @@ export type WhatIf = z.infer<typeof WhatIfSchema>
  * tour of a decision along the code, or a what-if run on real code. A new
  * kind is one more member every reader's `switch` must meet.
  */
-const AcademyItemSchema = z.union([StarterSchema, TourSchema, WhatIfSchema])
+// Routed by `kind` (a starter's may be left out), so a bad item's problem
+// keeps its own field and words.
+const AcademyItemSchema = z.discriminatedUnion("kind", [
+  StarterSchema,
+  TourSchema,
+  WhatIfSchema,
+])
 export type AcademyItem = z.infer<typeof AcademyItemSchema>
 export type AcademyKind = NonNullable<AcademyItem["kind"]>
 

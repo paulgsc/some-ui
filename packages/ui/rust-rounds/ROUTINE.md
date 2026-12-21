@@ -360,14 +360,16 @@ deliberation screens). Both were in place before this section reached
   - A **what-if**, `{"kind":"whatIf",…,"name","repo","patch","question","run","expect"}`,
     is code that never lands. You run it to motivate a concept, a scenario
     or a trade-off.
-    - `name` is lower-case words joined by hyphens. The owner's box makes
-      the local branch `academy/<name>` from it. It is never pushed.
+    - `name` is lower-case words joined by hyphens, at most 48 characters,
+      and no other what-if of the week has it. The owner's box makes the
+      local branch `academy/<week>/<name>` from it. It is never pushed.
     - `repo` is `some-ui` or `server`. `patch` is a unified diff
       `git apply` takes at the commit `next.code` gives that repository,
-      at most 12 KiB. Add `base`, a full commit, only to apply it earlier.
+      at most 8 KiB (one concept's change: the owner pastes it to their
+      box, and reads it before they do). Add `base`, a full commit, only to apply it earlier.
     - `question` is what it asks.
-    - `run` is the one shell command that shows the answer, run from the
-      checkout's root. Make it self-contained, installing what it needs
+    - `run` is the one shell command that shows the answer, at most 400
+      characters, run from the checkout's root. Make it self-contained, installing what it needs
       (`pnpm install --frozen-lockfile --prefer-offline && pnpm --filter
       <pkg> exec vitest run <file>`, or `cargo test -p <crate> <name>`), so
       it finishes within 15 minutes.

@@ -29,7 +29,7 @@ export const TourBody = ({
     <ol className="flex flex-col gap-4">
       {tour.stops.map((stop, i) => (
         <li
-          key={`${stop.code.path}:${stop.code.lines.join("-")}`}
+          key={`${stop.code.repo}@${stop.code.commit}:${stop.code.path}:${stop.code.lines.join("-")}`}
           className="flex min-w-0 flex-col gap-2"
         >
           <p className="text-muted-foreground text-xs font-semibold">
@@ -51,9 +51,12 @@ export const TourBody = ({
  */
 export const WhatIfBody = ({
   whatIf,
+  week,
   commands,
 }: {
   whatIf: WhatIf
+  /** The week's id, which names the what-if's checkout and branch on the box. */
+  week: string
   commands: CommandsRuntime | null
 }): JSX.Element => (
   <>
@@ -83,6 +86,7 @@ export const WhatIfBody = ({
           commands={commands}
           target={{
             kind: "whatIf",
+            week,
             repo: whatIf.repo,
             base: whatIf.base,
             name: whatIf.name,
@@ -92,7 +96,7 @@ export const WhatIfBody = ({
         />
       )}
     </section>
-    <details className="flex min-w-0 flex-col gap-1 text-sm">
+    <details className="min-w-0 text-sm">
       <summary className="min-h-11 font-semibold">{ITEM.whatIf.ran}</summary>
       <p>{ITEM.whatIf.status(whatIf.ran.status)}</p>
       {whatIf.ran.tail !== "" && (

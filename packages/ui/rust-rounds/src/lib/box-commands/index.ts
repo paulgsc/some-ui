@@ -14,7 +14,7 @@
  * - **starter:** an academy exercise's `main.rs`: open it in Vim, or run it
  *   with rustc as home does, in a desk folder of its own.
  * - **whatIf** (RR38): code that never lands. Make the local branch
- *   `academy/<name>` at its base with its patch applied, in a checkout of
+ *   `academy/<week>/<name>` at its base with its patch applied, in a checkout of
  *   its own, and go there, or run its command there. Never pushed: the
  *   branch lives in rr's clone on the box alone. Its command is the
  *   routine's, run before the week was put, and shown whole in the bubble
@@ -52,6 +52,8 @@ export type BoxTarget =
     }
   | {
       readonly kind: "whatIf"
+      /** The week, as its id, so a later week's what-if of the same name is its own. */
+      readonly week: string
       readonly repo: CodeRef["repo"]
       /** The full commit its patch applies at. */
       readonly base: string
@@ -169,15 +171,23 @@ export function boxCommands(target: BoxTarget): ReadonlyArray<BoxCommand> {
       ]
     }
     case "whatIf": {
-      const patch = target.patch.replace(/\n+$/, "")
+      // One final newline off: the heredoc puts it back, and a blank last
+      // context line stays as written.
+      const patch = target.patch.replace(/\n$/, "")
       const end = endWord(patch, "RR_PATCH")
+      const branch = `academy/${target.week}/${target.name}`
+      // A patch that won't apply takes its checkout and branch back, so no
+      // later paste finds the base unpatched and runs there.
+      const undo = `{ git -C "$rr_c" worktree remove --force "$rr_w"; git -C "$rr_c" branch -q -D ${shellQuoted(branch)}; false; }`
       const made = checkout(
         target.repo,
         target.base,
-        `academy-${target.name}`,
+        `academy-${target.week}-${target.name}`,
         {
-          branch: `academy/${target.name}`,
-          then: [`git -C "$rr_w" apply <<'${end}'`, patch, end].join("\n"),
+          branch,
+          then: [`git -C "$rr_w" apply <<'${end}' || ${undo}`, patch, end].join(
+            "\n"
+          ),
         }
       )
       return [

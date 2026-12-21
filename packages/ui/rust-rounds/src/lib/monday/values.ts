@@ -19,6 +19,8 @@
 import { TextSchema } from "@rust-rounds/lib/formats"
 import { CodeRefSchema } from "@rust-rounds/lib/formats/code-ref"
 import {
+  ACADEMY_MAX,
+  ACADEMY_MIN,
   CODE_MOST,
   ConstraintIdSchema,
   SlaRowSchema,
@@ -155,7 +157,7 @@ const WhatIfValuesSchema = WhatIfSchema.omit({ ran: true }).extend({
   expect: z.enum(["passes", "fails"]),
 })
 
-const AcademyItemValuesSchema = z.union([
+const AcademyItemValuesSchema = z.discriminatedUnion("kind", [
   StarterSchema,
   TourValuesSchema,
   WhatIfValuesSchema,
@@ -163,7 +165,16 @@ const AcademyItemValuesSchema = z.union([
 export type AcademyItemValues = z.infer<typeof AcademyItemValuesSchema>
 
 const WeekTicketValuesSchema = TicketV2Schema.extend({
-  academy: z.array(AcademyItemValuesSchema).min(1).max(8),
+  academy: z
+    .array(AcademyItemValuesSchema)
+    .min(
+      ACADEMY_MIN,
+      `a ticket's academy has ${ACADEMY_MIN} to ${ACADEMY_MAX} items`
+    )
+    .max(
+      ACADEMY_MAX,
+      `a ticket's academy has ${ACADEMY_MIN} to ${ACADEMY_MAX} items`
+    ),
   /** The pasted error it was built from, by its `at`, as the bundle's seeds name them. */
   seed: z.string().optional(),
   /**
