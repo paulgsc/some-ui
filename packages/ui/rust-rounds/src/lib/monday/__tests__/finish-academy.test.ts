@@ -143,7 +143,7 @@ function runsShifted(by: number): Record<string, RustcRun> {
   )
 }
 
-const failed: WhatIfRun = { applied: true, status: 1, tail: "1 failed\n" }
+const failed: WhatIfRun = { kind: "ran", status: 1, tail: "1 failed\n" }
 
 describe("finish, the academy on real code (RR38)", () => {
   it("pins a tour's stops and keeps a what-if's run, with the starters keyed by their place", () => {
@@ -222,13 +222,16 @@ describe("finish, the academy on real code (RR38)", () => {
           read,
         })
       )
-    expect(run({ applied: true, status: 0, tail: "" })).toEqual([
+    expect(run({ kind: "ran", status: 0, tail: "" })).toEqual([
       `${at}: you said its run fails, and it passed; fix its question, patch, run or expect`,
     ])
-    expect(run({ applied: false, why: "patch does not apply" })).toEqual([
+    expect(run({ kind: "notApplied", why: "patch does not apply" })).toEqual([
       `${at}: its patch doesn't apply at ${UI}: patch does not apply`,
     ])
     expect(run(undefined)).toEqual([`${at}: it wasn't run; run finish again`])
+    expect(run({ kind: "notRun", why: "spawnSync timeout ENOBUFS" })).toEqual([
+      `${at}: its command couldn't be run: spawnSync timeout ENOBUFS`,
+    ])
   })
 
   it("gives each what-if of a week its own name, which names its branch", () => {

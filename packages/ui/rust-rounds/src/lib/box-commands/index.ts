@@ -185,9 +185,15 @@ export function boxCommands(target: BoxTarget): ReadonlyArray<BoxCommand> {
         `academy-${target.week}-${target.name}`,
         {
           branch,
-          then: [`git -C "$rr_w" apply <<'${end}' || ${undo}`, patch, end].join(
-            "\n"
-          ),
+          // Braced, so the undo answers the apply alone: a fetch or an add
+          // refused (a branch of that name already there, with the
+          // owner's commits on it) never takes their branch away.
+          then: [
+            `{ git -C "$rr_w" apply <<'${end}' || ${undo}`,
+            patch,
+            end,
+            "}",
+          ].join("\n"),
         }
       )
       return [

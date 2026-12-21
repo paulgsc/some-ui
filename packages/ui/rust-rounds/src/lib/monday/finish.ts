@@ -198,8 +198,10 @@ export function whatIfsOf(
  * lines (`WHAT_IF_TAIL_LINES`).
  */
 export type WhatIfRun =
-  | { readonly applied: false; readonly why: string }
-  | { readonly applied: true; readonly status: number; readonly tail: string }
+  | { readonly kind: "notApplied"; readonly why: string }
+  /** The command couldn't be run at all (no `timeout`, output past its buffer). */
+  | { readonly kind: "notRun"; readonly why: string }
+  | { readonly kind: "ran"; readonly status: number; readonly tail: string }
 
 /** A file to put in the mailbox's `brief` folder. */
 type BriefFile = { readonly name: string; readonly body: unknown }
@@ -658,7 +660,11 @@ function academyOf(
           problems.push(`${at}: it wasn't run; run finish again`)
           return []
         }
-        if (!ran.applied) {
+        if (ran.kind === "notRun") {
+          problems.push(`${at}: its command couldn't be run: ${ran.why}`)
+          return []
+        }
+        if (ran.kind === "notApplied") {
           problems.push(`${at}: its patch doesn't apply at ${base}: ${ran.why}`)
           return []
         }
@@ -669,9 +675,10 @@ function academyOf(
           )
         const lines = ran.tail.split("\n").slice(-WHAT_IF_TAIL_LINES).join("\n")
         // Its last bytes too, so long lines can't swell the week.
-        const tail = new TextDecoder().decode(
-          new TextEncoder().encode(lines).slice(-WHAT_IF_TAIL_BYTES)
-        )
+        // A cut through a character leaves a replacement mark: drop it.
+        const tail = new TextDecoder()
+          .decode(new TextEncoder().encode(lines).slice(-WHAT_IF_TAIL_BYTES))
+          .replace(/^\uFFFD+/, "")
         return [{ ...rest, base, ran: { status: ran.status, tail } }]
       }
       default: {

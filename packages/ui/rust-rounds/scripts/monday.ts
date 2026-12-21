@@ -280,7 +280,7 @@ async function tryWhatIfs(
   for (const each of whatIfsOf(parsed.data.week.tickets, headsOf(code))) {
     const clone = code[each.repo]?.clone
     if (clone === undefined) {
-      tried[each.key] = { applied: false, why: `no clone of ${each.repo}` }
+      tried[each.key] = { kind: "notApplied", why: `no clone of ${each.repo}` }
       continue
     }
     const has = (): boolean =>
@@ -296,7 +296,7 @@ async function tryWhatIfs(
       { encoding: "utf8" }
     )
     if (added.status !== 0) {
-      tried[each.key] = { applied: false, why: added.stderr.trim() }
+      tried[each.key] = { kind: "notApplied", why: added.stderr.trim() }
       await rm(parent, { recursive: true, force: true })
       continue
     }
@@ -306,7 +306,7 @@ async function tryWhatIfs(
         encoding: "utf8",
       })
       if (applied.status !== 0) {
-        tried[each.key] = { applied: false, why: applied.stderr.trim() }
+        tried[each.key] = { kind: "notApplied", why: applied.stderr.trim() }
         continue
       }
       // `timeout` ends the whole process group (vitest, cargo and their
@@ -330,11 +330,11 @@ async function tryWhatIfs(
         }
       )
       if (ran.error !== undefined) {
-        tried[each.key] = { applied: false, why: ran.error.message }
+        tried[each.key] = { kind: "notRun", why: ran.error.message }
         continue
       }
       tried[each.key] = {
-        applied: true,
+        kind: "ran",
         status: ran.status ?? 124,
         tail: ran.stdout,
       }

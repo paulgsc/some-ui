@@ -243,6 +243,29 @@ describe("boxCommands", () => {
     expect(git(clone, "branch", "--list", "academy/*")).toBe("")
   })
 
+  it("never takes a branch of that name away when its checkout can't be made (RR38)", () => {
+    const cache = mkdtempSync(join(tmpdir(), "rr-"))
+    const { dir, first } = origin(cache)
+    const origins = { "paulgsc/some-ui": dir }
+    const clone = join(cache, "rr", "some-ui")
+    git(cache, "clone", "-q", "--no-checkout", dir, clone)
+    // The owner's branch of that name, its checkout deleted by hand.
+    git(clone, "branch", "academy/2027-w02/kept", first)
+    const [made] = boxCommands({
+      kind: "whatIf",
+      week: "2027-w02",
+      repo: "some-ui",
+      base: first,
+      name: "kept",
+      patch: "--- a/nothing\n+++ b/nothing\n@@ -1 +1 @@\n-x\n+y\n",
+      run: "true",
+    })
+    expect(() => paste(made?.command ?? "", cache, origins)).toThrow()
+    expect(git(clone, "branch", "--list", "academy/*")).toContain(
+      "academy/2027-w02/kept"
+    )
+  })
+
   it("puts a starter on the desk once, and opens or runs it there", () => {
     const cache = mkdtempSync(join(tmpdir(), "rr-"))
     const starter = 'fn main() {\n    println!("RR_MAIN");\n}\nRR_MAIN\n'
