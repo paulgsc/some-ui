@@ -1,4 +1,6 @@
 import type { JSX } from "react"
+import { CommandsBubble } from "@rust-rounds/components/commands-bubble"
+import type { CommandsRuntime } from "@rust-rounds/lib/box-commands/runtime"
 import type { Ticket } from "@rust-rounds/lib/formats/week"
 import { codeLanguageOf } from "@rust-rounds/lib/week-play/code"
 import { WEEK_WORDS } from "@rust-rounds/lib/week-play/words"
@@ -9,12 +11,15 @@ const CODE = WEEK_WORDS.flow.code
 /**
  * A ticket's real code (RR32, #4054), each piece on the code card at its own
  * line numbers, under where it is: the repository, the file, the lines and
- * the commit it was read at. Nothing when the ticket reads none.
+ * the commit it was read at, with its commands for the owner's box (RR37). Nothing when the ticket reads none.
  */
 export const RealCode = ({
   ticket,
+  commands,
 }: {
   ticket: Ticket
+  /** Copies each piece's commands for the owner's box (RR37), where the phone can copy. */
+  commands: CommandsRuntime | null
 }): JSX.Element | null => {
   const code = ticket.code ?? []
   if (code.length === 0) return null
@@ -44,6 +49,12 @@ export const RealCode = ({
               label={where}
               appearance="code"
             />
+            {commands !== null && (
+              <CommandsBubble
+                commands={commands}
+                target={{ kind: "code", ref: excerpt }}
+              />
+            )}
           </div>
         )
       })}

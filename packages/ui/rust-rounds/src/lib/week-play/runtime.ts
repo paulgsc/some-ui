@@ -13,6 +13,8 @@
  * answer that comes after the screen went is still kept: it can only add
  * words home heard, never change any.
  */
+import type { CommandsRuntime } from "@rust-rounds/lib/box-commands/runtime"
+import { commandsRuntime } from "@rust-rounds/lib/box-commands/runtime"
 import type { DecisionsSent } from "@rust-rounds/lib/decisions"
 import { atSend } from "@rust-rounds/lib/decisions"
 import type { HeldWeek } from "@rust-rounds/lib/weeks"
@@ -253,6 +255,11 @@ export type RustWeek = {
    * keeps them; else null.
    */
   readonly handOff: HandOffRuntime | null
+  /**
+   * Copying a step's commands for the owner's box (RR37, C2611), where the
+   * flow runs and the phone can copy; else null.
+   */
+  readonly commands: CommandsRuntime | null
   /** The screen is showing. Returns the detach. */
   readonly attach: () => () => void
 }
@@ -375,6 +382,10 @@ export function createRustWeek(ports: RustWeekPorts): RustWeek {
           copy: ports.copy,
         })
       : null
+  const commands =
+    flow !== null && ports.copy !== undefined && ports.copy !== null
+      ? commandsRuntime(ports.copy)
+      : null
   const readAtHome = (): WeekAtHome =>
     weekAtHome(sends.list() ?? [], week, ports.homeHolds, homeSaid)
   let atHome = readAtHome()
@@ -465,6 +476,7 @@ export function createRustWeek(ports: RustWeekPorts): RustWeek {
         ? null
         : focusRuntime(week.id, ports.now, askRoutine),
     handOff,
+    commands,
     paste: pasteRuntime(
       ports.takes,
       pasteStores(ports.storage),
