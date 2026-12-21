@@ -267,24 +267,44 @@ describe("boxCommands", () => {
     expect(git(clone, "branch", "--list", "academy/*")).toBe("")
   })
 
-  it("never takes a branch of that name away when its checkout can't be made (RR38)", () => {
+  it("checks out a branch of that name again, patched once, and never takes it away (RR38)", () => {
     const cache = mkdtempSync(join(tmpdir(), "rr-"))
     const { dir, first } = origin(cache)
     const origins = { "paulgsc/some-ui": dir }
     const clone = join(cache, "rr", "some-ui")
-    git(cache, "clone", "-q", "--no-checkout", dir, clone)
-    // The owner's branch of that name, its checkout deleted by hand.
-    git(clone, "branch", "academy/2027-w02/kept", first)
+    const patch = [
+      "--- a/a dir/it's.rs",
+      "+++ b/a dir/it's.rs",
+      "@@ -1 +1 @@",
+      "-fn first() {}",
+      "+fn what_if() {}",
+      "",
+    ].join("\n")
     const [made] = boxCommands({
       kind: "whatIf",
       week: "2027-w02",
       repo: "some-ui",
       base: first,
       name: "kept",
-      patch: "--- a/nothing\n+++ b/nothing\n@@ -1 +1 @@\n-x\n+y\n",
+      patch,
       run: "true",
     })
-    expect(() => paste(made?.command ?? "", cache, origins)).toThrow()
+    const checkout = join(cache, "rr", "some-ui@academy-2027-w02-kept")
+    const file = join(checkout, "a dir", "it's.rs")
+    const there = `${made?.command ?? ""} && git branch --show-current`
+    expect(paste(there, cache, origins)).toBe("academy/2027-w02/kept\n")
+    // Its checkout deleted by hand, the patch never committed: made again on
+    // the branch, and patched again.
+    rmSync(checkout, { recursive: true, force: true })
+    expect(paste(there, cache, origins)).toBe("academy/2027-w02/kept\n")
+    expect(readFileSync(file, "utf8")).toBe("fn what_if() {}\n")
+    // The owner committed the patch and more; deleted again, the paste
+    // checks out their branch as it is, and keeps it.
+    writeFileSync(file, "fn mine() {}\n")
+    git(checkout, "commit", "-qam", "mine")
+    rmSync(checkout, { recursive: true, force: true })
+    expect(pasted(made?.command ?? "", cache, origins).status).toBe(0)
+    expect(readFileSync(file, "utf8")).toBe("fn mine() {}\n")
     expect(git(clone, "branch", "--list", "academy/*")).toContain(
       "academy/2027-w02/kept"
     )

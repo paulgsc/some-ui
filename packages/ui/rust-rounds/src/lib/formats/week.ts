@@ -361,7 +361,7 @@ export const WHAT_IF_TAIL_LINES = 40
 /** The most bytes of a what-if's run a week keeps, so long lines can't swell it. */
 export const WHAT_IF_TAIL_BYTES = 4 * 1024
 
-/** A what-if's name, which names its branch: `academy/<name>`. */
+/** A what-if's name, which names its branch: `academy/<week>/<name>`. */
 const WHAT_IF_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 
 /**
@@ -370,7 +370,7 @@ const WHAT_IF_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
  * that shows the answer, run from the checkout's root. The routine runs it
  * before the week is put, and the week keeps what happened (`ran`), so the
  * step knows the real outcome. It is never a pushed branch: the owner's box
- * makes `academy/<name>` from the patch (`lib/box-commands`).
+ * makes `academy/<week>/<name>` from the patch (`lib/box-commands`).
  */
 export const WhatIfSchema = z.strictObject({
   kind: z.literal("whatIf"),

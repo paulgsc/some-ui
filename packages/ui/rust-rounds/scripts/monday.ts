@@ -258,6 +258,40 @@ async function runPrograms(values: unknown): Promise<Record<string, RustcRun>> {
   return runs
 }
 
+/**
+ * The environment a what-if's command runs in: the tools' own settings
+ * (where they are, where they keep their caches), and nothing of the
+ * routine's.
+ */
+function whatIfEnv(): NodeJS.ProcessEnv {
+  const kept = [
+    "PATH",
+    "HOME",
+    "LANG",
+    "TMPDIR",
+    "CARGO_HOME",
+    "RUSTUP_HOME",
+    "PNPM_HOME",
+    "NODE_EXTRA_CA_CERTS",
+    "HTTPS_PROXY",
+    "HTTP_PROXY",
+    "NO_PROXY",
+    "https_proxy",
+    "http_proxy",
+    "no_proxy",
+  ]
+  return {
+    ...Object.fromEntries(
+      kept.flatMap((name) => {
+        const value = process.env[name]
+        return value === undefined ? [] : [[name, value]]
+      })
+    ),
+    CI: "1",
+    RUST_BACKTRACE: "0",
+  }
+}
+
 /** How long a what-if's command may run: a test run of one package, with its install. */
 const WHAT_IF_SECONDS = 15 * 60
 
@@ -288,6 +322,23 @@ async function tryWhatIfs(
         .status === 0
     if (!has())
       spawnSync("git", ["-C", clone, "fetch", "-q", "origin", each.base])
+    // A named base is only to apply it earlier: never a commit the clone's
+    // prepared head doesn't hold, which nobody meant to run.
+    const head = code[each.repo]?.commit
+    if (
+      head !== undefined &&
+      spawnSync("git", [
+        "-C",
+        clone,
+        "merge-base",
+        "--is-ancestor",
+        each.base,
+        head,
+      ]).status !== 0
+    ) {
+      tried[each.key] = { kind: "foreignBase", head }
+      continue
+    }
     const parent = await mkdtemp(join(tmpdir(), "rust-what-if-"))
     const dir = join(parent, "tree")
     const added = spawnSync(
@@ -327,6 +378,10 @@ async function tryWhatIfs(
           encoding: "utf8",
           input: "",
           maxBuffer: 64 * 1024 * 1024,
+          // Only what a build needs: its output goes into the week, which
+          // goes to the mailbox, so nothing of the routine's own (the
+          // mailbox's token above all) is in reach of the command.
+          env: whatIfEnv(),
         }
       )
       if (ran.error !== undefined) {

@@ -229,6 +229,9 @@ describe("finish, the academy on real code (RR38)", () => {
       `${at}: its patch doesn't apply at ${UI}: patch does not apply`,
     ])
     expect(run(undefined)).toEqual([`${at}: it wasn't run; run finish again`])
+    expect(run({ kind: "foreignBase", head: UI })).toEqual([
+      `${at}: its base ${UI} isn't some-ui's commit ${UI} or one before it; a named base is only to apply it earlier`,
+    ])
     expect(run({ kind: "notRun", why: "spawnSync timeout ENOBUFS" })).toEqual([
       `${at}: its command couldn't be run: spawnSync timeout ENOBUFS`,
     ])

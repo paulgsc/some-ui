@@ -87,35 +87,32 @@ export const shellQuoted = (text: string): string =>
   `'${text.replaceAll("'", `'\\''`)}'`
 
 /**
- * Sets `rr_w` to a checkout of `commit` in `repo`, making it the first
- * time: the repository cloned once into `rr/<repo>` (no blobs until read),
- * the commit fetched by its id, and a worktree `rr/<repo>@<as>` added,
- * detached or on a new `branch`, then `then` run in it (a what-if's patch).
- * Its status is the checkout's: nonzero when it couldn't be made. A
- * checkout deleted by hand is pruned from the clone's list before the add,
- * so it is made again rather than refused as already registered. The clone
- * is trusted only by its own `.git`, so a folder of that name that isn't
- * one (or a `$HOME` that is a repository) is never acted on.
+ * Sets `rr_c` and `rr_w` (`rr/<repo>` and `rr/<repo>@<as>`), and, unless
+ * `rr_w` is already there, opens a group that makes it: the repository
+ * cloned once into `rr/<repo>` (no blobs until read), `commit` fetched by
+ * its id, and the clone's list of checkouts pruned, so a checkout deleted
+ * by hand is made again rather than refused as already registered. The
+ * caller adds the checkout and closes the group. The clone is trusted only
+ * by its own `.git`, so a folder of that name that isn't one (or a `$HOME`
+ * that is a repository) is never acted on.
  */
-function checkout(
-  repo: CodeRef["repo"],
-  commit: string,
-  as: string,
-  { branch, then }: { branch?: string; then?: string } = {}
-): string {
+function toCheckout(repo: CodeRef["repo"], commit: string, as: string): string {
   const url = `https://github.com/${CODE_REPOS[repo]}`
-  const add = branch === undefined ? "--detach" : `-b ${shellQuoted(branch)}`
   return [
     `rr_c="${CACHE}/${repo}"; rr_w="$rr_c@${as}"; `,
     `[ -d "$rr_w" ] || { { [ -d "$rr_c/.git" ] || git clone -q --filter=blob:none --no-checkout ${url} "$rr_c"; } && `,
-    `git -C "$rr_c" fetch -q origin ${commit} && git -C "$rr_c" worktree prune && git -C "$rr_c" worktree add -q ${add} "$rr_w" ${commit}`,
-    then === undefined ? "; }" : ` && ${then}\n}`,
+    `git -C "$rr_c" fetch -q origin ${commit} && git -C "$rr_c" worktree prune && `,
   ].join("")
 }
 
-/** A checkout of `ref`'s commit, detached: `rr/<repo>@<first 12 of the commit>`. */
-const pinned = (ref: Pick<CodeRef, "repo" | "commit">): string =>
-  checkout(ref.repo, ref.commit, ref.commit.slice(0, 12))
+/**
+ * Sets `rr_w` to a checkout of `ref`'s commit, detached,
+ * `rr/<repo>@<first 12 of the commit>`, made the first time. Its status is
+ * the checkout's: nonzero when it couldn't be made.
+ */
+function pinned(ref: Pick<CodeRef, "repo" | "commit">): string {
+  return `${toCheckout(ref.repo, ref.commit, ref.commit.slice(0, 12))}git -C "$rr_c" worktree add -q --detach "$rr_w" ${ref.commit}; }`
+}
 
 /** A heredoc's end word, from `base`, that no line of `text` is. */
 function endWord(text: string, base: string): string {
@@ -175,27 +172,24 @@ export function boxCommands(target: BoxTarget): ReadonlyArray<BoxCommand> {
       // context line stays as written.
       const patch = target.patch.replace(/\n$/, "")
       const end = endWord(patch, "RR_PATCH")
-      const branch = `academy/${target.week}/${target.name}`
-      // A patch that won't apply takes its checkout and branch back, so no
-      // later paste finds the base unpatched and runs there.
-      const undo = `{ git -C "$rr_c" worktree remove --force "$rr_w"; git -C "$rr_c" branch -q -D ${shellQuoted(branch)}; false; }`
-      const made = checkout(
-        target.repo,
-        target.base,
-        `academy-${target.week}-${target.name}`,
-        {
-          branch,
-          // Braced, so the undo answers the apply alone: a fetch or an add
-          // refused (a branch of that name already there, with the
-          // owner's commits on it) never takes their branch away.
-          then: [
-            `{ git -C "$rr_w" apply <<'${end}' || ${undo}`,
-            patch,
-            end,
-            "}",
-          ].join("\n"),
-        }
-      )
+      // Its name is held to lower-case words and hyphens, its week to its
+      // id, so the branch needs no quoting inside `refs/heads/`.
+      const branch = shellQuoted(`academy/${target.week}/${target.name}`)
+      // A branch of that name already there (its checkout deleted by hand)
+      // is the owner's: it is checked out again, the patch applied only if
+      // it isn't in yet, and it is never taken away. A new branch whose
+      // patch won't apply is taken back with its checkout, so no later
+      // paste finds the base unpatched and runs there. The undo answers
+      // the apply alone, never a fetch or an add refused.
+      const undo = `{ git -C "$rr_c" worktree remove --force "$rr_w"; git -C "$rr_c" branch -q -D ${branch}; false; }`
+      const made = [
+        `${toCheckout(target.repo, target.base, `academy-${target.week}-${target.name}`)}{ `,
+        `if git -C "$rr_c" rev-parse -q --verify refs/heads/${branch.slice(1, -1)} >/dev/null; `,
+        `then rr_new=; git -C "$rr_c" worktree add -q "$rr_w" ${branch}; `,
+        `else rr_new=1; git -C "$rr_c" worktree add -q -b ${branch} "$rr_w" ${target.base}; fi && `,
+        `{ git -C "$rr_w" apply <<'${end}' || { [ -z "$rr_new" ] || ${undo}; }`,
+        `\n${patch}\n${end}\n}; }\n}`,
+      ].join("")
       return [
         { for: "switchWhatIf", command: `${made} && cd "$rr_w"` },
         {

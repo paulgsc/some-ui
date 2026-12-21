@@ -199,6 +199,8 @@ export function whatIfsOf(
  */
 export type WhatIfRun =
   | { readonly kind: "notApplied"; readonly why: string }
+  /** Its `base` isn't the bundle's commit for its repository or an earlier one. */
+  | { readonly kind: "foreignBase"; readonly head: string }
   /** The command couldn't be run at all (no `timeout`, output past its buffer). */
   | { readonly kind: "notRun"; readonly why: string }
   | { readonly kind: "ran"; readonly status: number; readonly tail: string }
@@ -658,6 +660,12 @@ function academyOf(
         const ran = tried[`${ticket.id}/academy/${i + 1}`]
         if (ran === undefined) {
           problems.push(`${at}: it wasn't run; run finish again`)
+          return []
+        }
+        if (ran.kind === "foreignBase") {
+          problems.push(
+            `${at}: its base ${base} isn't ${item.repo}'s commit ${ran.head} or one before it; a named base is only to apply it earlier`
+          )
           return []
         }
         if (ran.kind === "notRun") {
