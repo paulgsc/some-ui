@@ -1,5 +1,11 @@
 import { execFileSync } from "node:child_process"
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { BoxCommand } from "@rust-rounds/lib/box-commands"
@@ -129,6 +135,28 @@ describe("boxCommands", () => {
     expect(
       paste(`${commandFor(commands, "goToCode")} && pwd`, cache, origins)
     ).toBe(`${checkout}\n`)
+  })
+
+  it("makes a checkout deleted by hand again", () => {
+    const cache = mkdtempSync(join(tmpdir(), "rr-"))
+    const { dir, first } = origin(cache)
+    const origins = { "paulgsc/some-ui": dir }
+    const [open] = boxCommands({
+      kind: "code",
+      ref: {
+        repo: "some-ui",
+        commit: first,
+        path: "a dir/it's.rs",
+        lines: [1, 1],
+      },
+    })
+    const opened = paste(open?.command ?? "", cache, origins)
+    rmSync(join(cache, "rr", `some-ui@${first.slice(0, 12)}`), {
+      recursive: true,
+      force: true,
+    })
+    // The clone still lists it until pruned: pasted again, it opens as before.
+    expect(paste(open?.command ?? "", cache, origins)).toBe(opened)
   })
 
   it("opens nothing when the clone doesn't hold the commit", () => {

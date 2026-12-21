@@ -70,6 +70,8 @@ export const shellQuoted = (text: string): string =>
  * the repository cloned once into `rr/<repo>` (no blobs until read), the
  * commit fetched by its id, and a detached worktree `rr/<repo>@<commit>`
  * added. Its status is the checkout's: nonzero when it couldn't be made.
+ * A checkout deleted by hand is pruned from the clone's list before the
+ * add, so it is made again rather than refused as already registered.
  * The clone is trusted only by its own `.git`, so a folder of that name
  * that isn't one (or a `$HOME` that is a repository) is never acted on.
  */
@@ -79,7 +81,7 @@ function pinned(ref: Pick<CodeRef, "repo" | "commit">): string {
   return [
     `rr_c="${CACHE}/${ref.repo}"; rr_w="$rr_c@${short}"; `,
     `[ -d "$rr_w" ] || { { [ -d "$rr_c/.git" ] || git clone -q --filter=blob:none --no-checkout ${url} "$rr_c"; } && `,
-    `git -C "$rr_c" fetch -q origin ${ref.commit} && git -C "$rr_c" worktree add -q --detach "$rr_w" ${ref.commit}; }`,
+    `git -C "$rr_c" fetch -q origin ${ref.commit} && git -C "$rr_c" worktree prune && git -C "$rr_c" worktree add -q --detach "$rr_w" ${ref.commit}; }`,
   ].join("")
 }
 
