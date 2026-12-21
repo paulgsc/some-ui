@@ -515,9 +515,10 @@ you can't see which ones the owner has started, so you change none.
      (On call's step 4), with the note `the week is full; say it again for
      Monday`, and fold nothing.
 
-   When the week already holds a ticket for the focus (a run put the
-   revision and ended before its answer), `fold` writes the answer alone:
-   put it in step 5.
+   When a week already holds a ticket for the focus (a run put the
+   revision and ended before its answer, this week or last), `fold` writes
+   the answer alone, though it still runs your ticket: put the answer in
+   step 5.
 
 5. `pnpm monday put --from <run>`. It puts the revision, then the answer
    (`folded`), and never the answer over a revision that wasn't put. When

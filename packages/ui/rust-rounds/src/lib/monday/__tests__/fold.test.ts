@@ -66,11 +66,12 @@ const runsAs = (...ids: ReadonlyArray<string>): Record<string, RustcRun> => {
 const valuesWith = (
   tickets: ReadonlyArray<unknown>,
   ask: string = STAMP,
-  focus: string = FOCUS
+  focus: string = FOCUS,
+  week = "2026-w47"
 ): unknown => ({
   schema: "some-ui.rust-fold-values/1",
   ask,
-  week: "2026-w47",
+  week,
   focus,
   sla: [],
   tickets,
@@ -163,6 +164,36 @@ describe("monday fold (C2565)", () => {
     const [r2] = first.files
     if (r2 === undefined) throw new Error("no revision")
     const again = folded({ brief: [week47(), r2] })
+    expect(again.ok && again.files.map((f) => f.name)).toEqual([
+      "rust-answer-20261118T195500000Z.json",
+    ])
+  })
+
+  it("answers alone a focus last week holds, when the next week is the one open", () => {
+    const first = folded()
+    if (!first.ok) throw new Error(first.problems.join("\n"))
+    const [r2] = first.files
+    if (r2 === undefined) throw new Error("no revision")
+    const w47 = week47()
+    const weekLater = (at: string): string =>
+      new Date(Date.parse(at) + 7 * 24 * 3600 * 1000).toISOString()
+    const body = z
+      .looseObject({ opens: z.string(), due: z.string() })
+      .parse(w47.body)
+    const w48 = {
+      name: "rust-week-2026-w48.json",
+      body: {
+        ...body,
+        id: "2026-w48",
+        opens: weekLater(body.opens),
+        due: weekLater(body.due),
+      },
+    }
+    const again = folded({
+      brief: [w47, r2, w48],
+      now: new Date("2026-11-24T20:00:00Z"),
+      values: valuesWith([ticketAs("TB-104", "F9")], STAMP, FOCUS, "2026-w48"),
+    })
     expect(again.ok && again.files.map((f) => f.name)).toEqual([
       "rust-answer-20261118T195500000Z.json",
     ])

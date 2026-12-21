@@ -14,9 +14,9 @@
  *
  * The answer is `rust-answer-<the stamp's digits>.json`, `folded`, put
  * after the revision so home never reads the ask answered before the week
- * is there. A focus is folded once: when the week already holds a ticket
- * for it (a run put the revision and ended before its answer), `fold`
- * gives the answer alone.
+ * is there. A focus is folded once: when any week in `brief` already holds
+ * a ticket for it (a run put the revision and ended before its answer),
+ * `fold` gives the answer alone.
  */
 import type { RustcRun } from "@rust-rounds/lib/formats"
 import { TICKETS_MAX, WeekV2Schema } from "@rust-rounds/lib/formats/week"
@@ -107,7 +107,12 @@ export function fold({
       outcome: "folded",
     },
   }
-  if (before.week.tickets.some((ticket) => ticket.focus === values.focus))
+  // Any week: a run may have folded it into last week before Monday's opened.
+  if (
+    [...held.weeks.values()].some(({ week }) =>
+      week.tickets.some((ticket) => ticket.focus === values.focus)
+    )
+  )
     return { ok: true, files: [answer] }
   const opens = Date.parse(before.week.opens)
   const due = Date.parse(before.week.due)
