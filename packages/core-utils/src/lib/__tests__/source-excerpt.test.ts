@@ -8,6 +8,7 @@
 import type { CodeRef, ReadFile } from "@core-utils/lib/source-excerpt"
 import {
   codeRefLink,
+  codeRepoLink,
   codeRefName,
   excerptAt,
   fileLines,
@@ -72,6 +73,9 @@ describe("naming and linking", () => {
     )
     expect(codeRefLink(ref({ repo: "some-ui", lines: [7, 7] }))).toBe(
       `https://github.com/paulgsc/some-ui/blob/${AT}/apps/servers/file_host/src/handlers/clock.rs#L7`
+    )
+    expect(codeRepoLink(ref())).toBe(
+      `https://github.com/paulgsc/server/tree/${AT}`
     )
   })
 })

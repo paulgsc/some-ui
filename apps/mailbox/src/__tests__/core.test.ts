@@ -479,6 +479,22 @@ describe("a week of Rust Rounds rides brief (MB2, RR12)", () => {
       (await put(d, "brief", "rust-week-2026-46.json", { body: WEEK })).status
     ).toBe(422)
   })
+  it("takes a week revised to fold a focus in, under its own week's name (RR34, C2564)", async () => {
+    const d = deps()
+    for (const name of [
+      "rust-week-2026-w46-r2.json",
+      "rust-week-2026-w46-r10.json",
+    ]) {
+      expect((await put(d, "brief", name, { body: WEEK })).status).toBe(201)
+    }
+    for (const name of [
+      "rust-week-2026-w46-r1.json",
+      "rust-week-2026-w46-r02.json",
+      "rust-week-2026-w47-r2.json",
+    ]) {
+      expect((await put(d, "brief", name, { body: WEEK })).status).toBe(422)
+    }
+  })
 })
 
 describe("a week of mock interview rides brief (MB2, IW4)", () => {
@@ -2248,6 +2264,160 @@ describe("drama prompts", () => {
     ]) {
       expect((await asHome(d, name)).status).toBe(422)
     }
+  })
+})
+
+describe("what goes with a Rust Rounds ask: its paste and the routine's answer (C2561)", () => {
+  const PASTE = {
+    schema: "some-ui.rust-paste/1",
+    prompt: "rust-20261220T180501234Z",
+    ref: "2026-w51:PASTE:2026-12-20T18:04:55.120Z",
+    text: "error[E0499]: cannot borrow `x` as mutable more than once at a time",
+  }
+  const PASTE_NAME = "rust-20261220T180501234Z.paste.json"
+  const ANSWER = {
+    schema: "some-ui.rust-answer/1",
+    prompt: "rust-20261220T180501234Z",
+    at: "2026-12-20T18:11:00.000Z",
+    outcome: "listed",
+  }
+  const ANSWER_NAME = "rust-answer-20261220T180501234Z.json"
+
+  it("home puts the paste beside the ask, and the routine reads it", async () => {
+    const d = deps()
+    expect(
+      (
+        await put(d, "prompt", PASTE_NAME, {
+          token: HOME,
+          body: JSON.stringify(PASTE),
+        })
+      ).status
+    ).toBe(201)
+    const read = await send(d, "GET", `/v1/prompt/items/${PASTE_NAME}`)
+    expect(await read.json()).toEqual(PASTE)
+    expect(
+      (await put(d, "prompt", PASTE_NAME, { body: JSON.stringify(PASTE) }))
+        .status
+    ).toBe(403)
+  })
+
+  it("takes only a paste's own shape", async () => {
+    const d = deps()
+    const shapes: ReadonlyArray<readonly [unknown, string]> = [
+      [{ ...PASTE, note: "x" }, "note is not part of a Rust Rounds paste"],
+      [
+        { ...PASTE, prompt: "rust-20261220T180501235Z" },
+        "the name must carry the ask's stamp",
+      ],
+      [{ ...PASTE, ref: "2026-w51:FOCUS:x" }, "ref must be the paste's line"],
+      [{ ...PASTE, ref: "x:PASTE:" }, "ref must be the paste's line"],
+      [
+        { ...PASTE, ref: "2026-w51:PASTE:2026-12-20T18:04:55.120Z:PASTE:c" },
+        "ref must be the paste's line",
+      ],
+      [
+        { ...PASTE, ref: "2026-w51:PASTE:soon" },
+        "ref must be the paste's line",
+      ],
+      [{ ...PASTE, text: " " }, "text must be the paste"],
+      // Words, not one run: a long run of letters is refused as audio first.
+      [
+        { ...PASTE, text: "error E0499. ".repeat(1_600) },
+        "text must be the paste",
+      ],
+    ]
+    const unreal = await put(
+      d,
+      "prompt",
+      "rust-20261399T180501234Z.paste.json",
+      {
+        token: HOME,
+        body: JSON.stringify({ ...PASTE, prompt: "rust-20261399T180501234Z" }),
+      }
+    )
+    expect(await json(unreal)).toEqual({
+      error: "prompt must be a moment on the calendar",
+    })
+    for (const [body, why] of shapes) {
+      const answer = await put(d, "prompt", PASTE_NAME, {
+        token: HOME,
+        body: JSON.stringify(body),
+      })
+      expect([answer.status, await answer.text()]).toEqual([
+        422,
+        expect.stringContaining(why),
+      ])
+    }
+  })
+
+  it("the routine puts its answer in brief, and home reads it", async () => {
+    const d = deps()
+    expect(
+      (await put(d, "brief", ANSWER_NAME, { body: JSON.stringify(ANSWER) }))
+        .status
+    ).toBe(201)
+    const read = await send(d, "GET", `/v1/brief/items/${ANSWER_NAME}`, {
+      token: HOME,
+    })
+    expect(await read.json()).toEqual(ANSWER)
+    const noted = {
+      ...ANSWER,
+      prompt: "rust-20261220T190000000Z",
+      outcome: "refused",
+      note: "Its ask's schema is not some-ui.rust-ask/1.",
+    }
+    expect(
+      (
+        await put(d, "brief", "rust-answer-20261220T190000000Z.json", {
+          body: JSON.stringify(noted),
+        })
+      ).status
+    ).toBe(201)
+  })
+
+  it("takes only an answer's own shape", async () => {
+    const d = deps()
+    const shapes: ReadonlyArray<readonly [unknown, string]> = [
+      [{ ...ANSWER, steps: [] }, "steps is not part of a Rust Rounds answer"],
+      [
+        { ...ANSWER, prompt: "rust-20261220T180501235Z" },
+        "prompt must be the ask's stamp",
+      ],
+      [{ ...ANSWER, at: "soon" }, "at must be when the routine answered"],
+
+      [
+        { ...ANSWER, outcome: "done" },
+        "outcome must be folded, listed or refused",
+      ],
+      [{ ...ANSWER, note: "x".repeat(201) }, "note must be one line"],
+    ]
+    for (const [body, why] of shapes) {
+      const answer = await put(d, "brief", ANSWER_NAME, {
+        body: JSON.stringify(body),
+      })
+      expect([answer.status, await answer.text()]).toEqual([
+        422,
+        expect.stringContaining(why),
+      ])
+    }
+    const unreal = await put(
+      d,
+      "brief",
+      "rust-answer-20261399T180501234Z.json",
+      {
+        body: JSON.stringify({ ...ANSWER, prompt: "rust-20261399T180501234Z" }),
+      }
+    )
+    expect(await json(unreal)).toEqual({
+      error: "prompt must be a moment on the calendar",
+    })
+    expect(
+      (
+        await put(d, "brief", "rust-answer-2026-12-20.json", {
+          body: JSON.stringify(ANSWER),
+        })
+      ).status
+    ).toBe(422)
   })
 })
 

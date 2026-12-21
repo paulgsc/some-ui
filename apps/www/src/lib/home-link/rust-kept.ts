@@ -1,9 +1,10 @@
 /**
  * What Rust Rounds keeps that goes home for good (RR14, #2689;
- * paulgsc/server#763): each week sent, each paste kept and each sitting of
- * the card-era log (`@some-ui/rust-rounds`' `keptGoing`), one PUT each
+ * paulgsc/server#763): each week sent, each paste kept, each sitting of
+ * the card-era log and each ask of the routine (C2563; `@some-ui/rust-rounds`'
+ * `keptGoing`), one PUT each
  * through `sendEach`, after the rounds and the weeks in the Rust Rounds lane
- * (`./rust-rounds`). A week or a paste counts as home's once home's answer
+ * (`./rust-rounds`). A week, a paste or an ask counts as home's once home's answer
  * carries it exactly as sent, a sitting once it reads back the same; each is
  * remembered under the pairing (`./sent`), so another home is sent all of it
  * again. A refusal counts in the run and goes again with the next, as the
@@ -40,7 +41,13 @@ export function keptCounts(
   going: ReadonlyArray<KeptItem>,
   sent: Sent | null
 ): Record<KeptItem["kind"], number> & { waiting: number } {
-  const counts = { rustWeeks: 0, rustPastes: 0, roundLog: 0, waiting: 0 }
+  const counts = {
+    rustWeeks: 0,
+    rustPastes: 0,
+    roundLog: 0,
+    prompts: 0,
+    waiting: 0,
+  }
   for (const item of going) {
     if (sent !== null && heldNow(sent, item)) counts[item.kind] += 1
     else counts.waiting += 1
@@ -75,7 +82,11 @@ export const onHomeHeard = (listener: () => void): (() => void) =>
   homeLink().subscribe(listener)
 
 /** The key home's answer to a PUT holds the item under, where it echoes one. */
-const ECHO = { rustWeeks: "sent", rustPastes: "paste" } as const
+const ECHO = {
+  rustWeeks: "sent",
+  rustPastes: "paste",
+  prompts: "prompt",
+} as const
 
 /**
  * Sends each item of `going` home does not hold as it is now (the module's

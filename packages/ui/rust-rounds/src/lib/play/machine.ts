@@ -66,7 +66,8 @@ import type {
 import { expectMatches, SLUG } from "@rust-rounds/lib/formats"
 import { intakeReply } from "@rust-rounds/lib/intake"
 import { copyForTutor } from "@rust-rounds/lib/tutor-copy"
-import { assertNever } from "@some-ui/core-utils"
+import type { CopySignal, CopyState as HandCopy } from "@some-ui/core-utils"
+import { assertNever, settleCopy, startCopy } from "@some-ui/core-utils"
 import type {
   TakeEnded,
   TakeEnding,
@@ -125,19 +126,8 @@ type ReplyAnswer =
 /** What a copy carries: the log for a tutor, or what a tutor should fix. */
 type CopyWhat = "log" | "fix"
 
-type CopyState =
-  | {
-      readonly kind: "idle" | "copying" | "copied"
-      readonly seq: number
-      readonly what: CopyWhat
-    }
-  /** The clipboard refused: the text stays on screen to select by hand. */
-  | {
-      readonly kind: "failed"
-      readonly seq: number
-      readonly what: CopyWhat
-      readonly text: string
-    }
+/** The hand-off family's copy step (`@some-ui/core-utils`), over what this copy carries. */
+type CopyState = HandCopy<CopyWhat>
 
 type Screen =
   | { readonly kind: "menu" }
@@ -238,8 +228,8 @@ type PlaySignal =
       }>
       readonly busy: boolean
     }
-  | { readonly type: "copied"; readonly seq: number }
-  | { readonly type: "copyFailed"; readonly seq: number; readonly text: string }
+  /** What the clipboard answered (`runCopy`). */
+  | CopySignal
   | { readonly type: "hidden" }
   | { readonly type: "left" }
   | {
@@ -884,10 +874,10 @@ function takeReply(state: PlayState, reply: string): Step {
 }
 
 function copying(state: PlayState, what: CopyWhat, text: string): Step {
-  const seq = state.copy.seq + 1
+  const copy = startCopy(state.copy, what)
   return {
-    state: { ...state, copy: { kind: "copying", seq, what } },
-    effects: [{ type: "copy", seq, text }],
+    state: { ...state, copy },
+    effects: [{ type: "copy", seq: copy.seq, text }],
   }
 }
 
@@ -1030,20 +1020,10 @@ export function step(state: PlayState, event: PlayEvent): Step {
     case "reopened": {
       return onReopened(state, event.found, event.busy)
     }
-    case "copied": {
-      const { copy } = state
-      return copy.kind === "copying" && copy.seq === event.seq
-        ? stay({ ...state, copy: { ...copy, kind: "copied" } })
-        : stay(state)
-    }
+    case "copied":
     case "copyFailed": {
-      const { copy } = state
-      return copy.kind === "copying" && copy.seq === event.seq
-        ? stay({
-            ...state,
-            copy: { ...copy, kind: "failed", text: event.text },
-          })
-        : stay(state)
+      const copy = settleCopy(state.copy, event)
+      return stay(copy === state.copy ? state : { ...state, copy })
     }
     case "hidden":
     case "left": {

@@ -293,6 +293,9 @@ deliberation screens). Both were in place before this section reached
     recommendation. It is not always the best one: vary week to week whether
     the recommended option is best, another listed option is, or the best
     isn't listed at all. The list is never exhaustive.
+    Vary which letter it gets, too, fork to fork: the owner may copy a ticket
+    for any chat (RR35), which sees the options' letters, so a recommendation
+    always at `A` would give it away.
   - `decision`: what the agent would do, in a line. `why`: its case, argued
     honestly, as an engineer holding that model would argue it.
   - `model`: `{"id","name"}`, the model of Rust the option rests on. One id,
@@ -415,32 +418,47 @@ there:
      RR36; `focus`: a focus to fold into the week, RR34);
    - when it is due;
    - `ref`, the id of the record home keeps that it is about. For `try`
-     it is a paste, `<week>:PASTE:<at>`. For a week past its deadline, read
-     it from home's record of that week (its `pastes`, which
-     `pnpm monday pull` copies, with what home heard in its note). A week
-     still open has no final record yet: home is to put the paste an ask
-     names in the mailbox with the ask (the server half of C2561). Until it
-     does, an ask whose paste you can't read is refused, with that reason.
-     For `focus` it is the focus take.
+     it is a paste, `<week>:PASTE:<at>`: read it from the ask's own
+     `rust-<stamp>.paste.json` in the same folder,
+     `{"schema":"some-ui.rust-paste/1","prompt","ref","text"}`, which home
+     puts with the ask, open week or not (C2564), and what home heard in its
+     note from `transcript`. For `focus` it is the focus take: read what home
+     heard in it from `transcript`.
 
-   Skip every other name: a `drama-` prompt is the reflections routine's.
+   An ask whose paste or take you can't read yet is not refused: it waits,
+   and home starts you again (step 4 puts no answer for it). Skip every
+   other name: a `drama-` prompt is the reflections routine's.
    Fetch each ask with `GET "$JOBS_MAILBOX_URL/v1/prompt/items/<name>"`,
    then check its bytes' SHA-256 against the listing's `sha256`, its
    `schema`, that its `prompt` is the stamp its name carries, and that
    `ask` is `try` or `focus`. An ask that
-   fails a check is **refused**: take it no further.
+   fails a check is **refused**: take it no further than its answer
+   (step 4), which it gets only when its name carries a stamp.
 
-3. Of the rest, an ask is **due** once its `due` has passed, and
-   **answered** once the file its kind's steps put names its stamp. Until a
-   kind has steps here, none of its asks is answered (each stays listed
-   for 30 days). An ask not yet due waits: home starts you again at its
-   time.
+3. An ask, refused or not, is **answered** once `brief` holds
+   `rust-answer-<the stamp without rust->.json` (list `brief`, as for the
+   ask), and you take it no further. Of the rest, an ask is **due** once its
+   `due` has passed; one not yet due waits: home starts you again at its
+   time. A refused ask with no answer yet gets one in step 4, due or not.
 4. Answer each due, unanswered ask by its `ask`, oldest `due` first. The
    steps for `try` and for `focus` are written by their stories (RR36 and
-   RR34), as are the files they put. Until a kind has steps here, put
-   nothing for it.
+   RR34), as are the files they put. When an ask's steps have put what they
+   put, put its answer last, in `brief`:
+   `rust-answer-<the stamp without rust->.json` (as
+   `rust-answer-20261220T180501234Z.json`) holding
+   `{"schema":"some-ui.rust-answer/1","prompt","at","outcome"}`, the ask's
+   stamp, now, and `folded` (a week revised) or `listed` (commands to try);
+   that answer is what tells home to stop starting you for the ask. An ask
+   refused at step 2 gets that answer too, with `refused` and a one-line
+   `note` naming the check it failed, so home stops starting you for it. An
+   ask waiting on its paste or take gets no answer: home starts you again
+   a couple of times, then stops, and you can't tell a take not yet heard
+   from one deleted. Until a kind has steps here, put nothing for its asks
+   that weren't refused, their answers included; a refused ask is answered
+   whatever its kind.
 5. Summarize, every line that applies:
    - each refused ask by its name, and the check it failed;
+   - each due ask waiting on its paste or take, by its stamp;
    - each ask you answered by its stamp and `ask`, and what you put;
    - for each kind with no steps yet, how many of its asks are due and
      unanswered, and the stamp of the one whose `due` is latest;

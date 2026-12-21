@@ -20,6 +20,11 @@
  *   `PUT /rust-weeks/:id/pastes/:at`.
  * - **Each sitting of the card-era log** (`some-ui.rust-round-log/1`), to
  *   `PUT /rust-round-log/sessions/:id`, again whenever the cards add to it.
+ * - **Each ask of the routine** (`roundAsks`, C2563): a focus folded in
+ *   sooner than Monday (RR34), to `PUT /routine/prompts/:stamp`, the same
+ *   home kind as a drama prompt (`prompts`), waiting like a week sent by
+ *   points until home serves this build, since a home before it refuses
+ *   the stamp.
  */
 import { LOG_SCHEMA } from "@rust-rounds/lib/formats"
 import { keptLog } from "@rust-rounds/lib/play/store"
@@ -28,16 +33,20 @@ import {
   latestSend,
   weekSendKey,
 } from "@rust-rounds/lib/week-play/spec"
-import { pasteStores, weeksSent } from "@rust-rounds/lib/week-play/store"
+import {
+  pasteStores,
+  roundAsks,
+  weeksSent,
+} from "@rust-rounds/lib/week-play/store"
 import { heldWeek, keptWeeks } from "@rust-rounds/lib/weeks"
-import type { KeyedStorage } from "@some-ui/core-utils"
+import type { KeyedStorage, RoutineAskBody } from "@some-ui/core-utils"
 
 /** One thing that goes home, by kind. */
 export type KeptItem = {
-  readonly kind: "rustWeeks" | "rustPastes" | "roundLog"
+  readonly kind: "rustWeeks" | "rustPastes" | "roundLog" | "prompts"
   /**
    * Its id among its kind: the week and when it was sent
-   * (`weekSendKey`), when the paste was begun, the sitting.
+   * (`weekSendKey`), when the paste was begun, the sitting, the ask's stamp.
    */
   readonly id: string
   readonly path: string
@@ -49,9 +58,10 @@ const week = (id: string): string => `/rust-weeks/${encodeURIComponent(id)}`
 /**
  * Everything Rust Rounds keeps that goes home at `at` (milliseconds since
  * the epoch), in the order it goes. A week sent with takes of single points
- * (RR24), with the decisions at its forks (RR29) or with the opening's
- * takes (#3269), waits until `pointsServed`, home saying it serves this
- * build, since a home before them refuses the send.
+ * (RR24), with the decisions at its forks (RR29), with the opening's
+ * takes (#3269) or with its hand-offs to a chat (RR35), and an ask of the
+ * routine (C2563), wait until `pointsServed`, home saying it serves this
+ * build, since a home before them refuses them.
  */
 export function keptGoing(
   storage: KeyedStorage | null,
@@ -75,7 +85,8 @@ export function keptGoing(
         pointsServed ||
         (sent.answers.every(({ point }) => point === undefined) &&
           (sent.verdicts ?? []).length === 0 &&
-          (sent.opening ?? []).length === 0)
+          (sent.opening ?? []).length === 0 &&
+          (sent.handOffs ?? []).length === 0)
     )
     .map((sent): KeptItem => ({
       kind: "rustWeeks",
@@ -97,5 +108,15 @@ export function keptGoing(
     path: `/rust-round-log/sessions/${encodeURIComponent(session.id)}`,
     wire: { schema: LOG_SCHEMA, ...session },
   }))
-  return [...weeks, ...pastes, ...sittings]
+  const asks = pointsServed
+    ? roundAsks(storage)
+        .list()
+        .map((ask): KeptItem => ({
+          kind: "prompts",
+          id: ask.stamp,
+          path: `/routine/prompts/${encodeURIComponent(ask.stamp)}`,
+          wire: ask satisfies RoutineAskBody,
+        }))
+    : []
+  return [...weeks, ...pastes, ...sittings, ...asks]
 }

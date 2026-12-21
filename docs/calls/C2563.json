@@ -1,0 +1,21 @@
+{
+  "id": "C2563",
+  "made": "2026-12-20",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/rust-rounds/src/lib/week-play/store.ts",
+    "some-ui:packages/ui/rust-rounds/src/lib/kept-home/index.ts",
+    "some-ui:apps/www/src/lib/home-link/rust-kept.ts",
+    "some-ui:apps/www/src/lib/rust-rounds/index.ts",
+    "some-ui:apps/www/src/lib/scene-ask/index.ts"
+  ],
+  "chose": "A Rust Rounds ask of the routine (RR34's focus folded in sooner than Monday; RR36's try later) is kept on the phone by Rust Rounds and goes home through Rust Rounds' own lane: one more item of `keptGoing`, the closed union of what Rust Rounds keeps that goes home for good (`KeptItem`, kind `prompts`, to `PUT /routine/prompts/:stamp`), beside a week sent, a paste and a log sitting. It waits there, as a week sent by points does, until home says it serves this build, and a kept ask asks the lane for a run at once (the run-now listeners the work tracker already uses, renamed `onKeptAtOnce`), since its point is that the routine starts soon. The drama prompt's store (`lib/scene-ask`) and the Practice drain's part stay as they are: both writers reach the one home kind, `prompts`, each through its own wing's lane, and each ask's stamp comes from one helper (`askStamp`). The build offers a focus from the contract epoch that serves it (42, paulgsc/server#1584).",
+  "options": [
+    "an item of Rust Rounds' kept-home union, sent by its own lane (chosen)",
+    "one routine-ask store for drama and Rust asks, generalized from `lib/scene-ask`, drained by the Practice lane: the plan put to the coordinator, rejected on reading the code, since the Practice lane's mark would count Rust asks, the drama screen's snapshot and its keep-the-newest rule are drama's, and the Practice drain does not know whether home serves this build, which Rust Rounds' lane already gates on",
+    "a store of its own with a lane part of its own: rejected, a second outbox for what kept-home already sends"
+  ],
+  "gray": "Which store and lane carry the ask decides when it leaves the phone and which wing's readout counts it; the plan agreed with the coordinator named the other option.",
+  "undo": "Drop `prompts` from `KeptItem` and `roundAsks`, and keep a Rust ask in `lib/scene-ask` as a member of its union instead, sent by the Practice drain.",
+  "refs": ["#4056", "#4058", "#2231"]
+}

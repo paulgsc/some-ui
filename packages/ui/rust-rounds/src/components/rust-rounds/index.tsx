@@ -14,6 +14,7 @@
  */
 import type { JSX, ReactNode } from "react"
 import { useEffect, useState, useSyncExternalStore } from "react"
+import { CopyFallback } from "@rust-rounds/components/copy-fallback"
 import { RunView } from "@rust-rounds/components/rustc-run"
 import type { Card, Round, RustcRun } from "@rust-rounds/lib/formats"
 import { programLines, resolvePrograms } from "@rust-rounds/lib/formats"
@@ -553,19 +554,7 @@ const TutorScreen = ({
         </Button>
       </Actions>
       {copy.kind === "failed" && (
-        <details>
-          <summary className="text-sm">{WORDS.showText}</summary>
-          <pre
-            data-scroll-intent="long-form"
-            className={
-              // scroll-intent: long-form — the whole copy, shown only when
-              // the clipboard refused it, for the thumb to select.
-              "bg-muted/40 m-0 max-h-64 min-w-0 overflow-auto rounded-md p-3 font-mono text-xs whitespace-pre select-all"
-            }
-          >
-            {copy.text}
-          </pre>
-        </details>
+        <CopyFallback label={WORDS.showText} text={copy.text} />
       )}
     </div>
   )
