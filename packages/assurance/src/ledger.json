@@ -2743,8 +2743,8 @@
           "property": "outcome",
           "claim": "A due rust- ask starts the 'Rust Rounds on call' routine within 2 minutes of its due, or the owner hears.",
           "requirement": "An alert fires, tested by promtool and sent to Slack as every home alert is, when fires fail 3 times in an hour (RoutineRingFailing), when the routine refuses the token (RoutineTokenRefused), when it rate-limits a fire (RoutineRateLimited), when an ask fired three times, each starting a session, is still unanswered 30 minutes after the last (RoutineAskUnheard), and when an ask has been due for 5 minutes with no fire recorded for it, so a marker never written, a unit or timer that stopped or a ringer that dies before counting reads as failing, not as quiet (RoutineAskUnfired).",
-          "verdict": "holds",
-          "conclusion": "Built (server#1592, #1596, #1591): once the owner turns the ringer on for home and sets the routine's token in deploy/home/ringer.sops.env, a due ask starts the on-call routine within about 70 to 100 seconds, and every way it doesn't reaches the owner's Slack. Until then every due ask pages RoutineAskUnfired after 5 minutes, so the owner still hears. Not yet measured on home: no ask has been fired there.",
+          "verdict": "unproven",
+          "conclusion": "Built (server#1592, #1596, #1591): once the owner turns the ringer on for home and sets the routine's token in deploy/home/ringer.sops.env, a due ask starts the on-call routine within about 70 to 100 seconds, and a fire that fails, is refused, is rate-limited or is never answered reaches the owner's Slack; until then every due ask pages RoutineAskUnfired after 5 minutes. Two cases don't meet the requirement yet, so it is not proven: RoutineAskUnfired stays quiet while the ringer kept any fire in the last 90 minutes, so a ringer that stops just after firing is heard only about 90 minutes later, not 5; and a marker or fires file that can't be read gives no alert, only a warning in file_host's log. Not yet measured on home: no ask has been fired there.",
           "evidence": [
             {
               "class": "structural",
@@ -2787,15 +2787,7 @@
             "ref": "server:infra/grafana/provisioning/alerting/home-alerts.yml"
           },
           "amendments": [],
-          "proof": [
-            "server:apps/ringer/src/lib.rs#a_due_ask_is_fired_once_kept_and_refired_after_half_an_hour",
-            "server:apps/servers/file_host/src/metrics/deploy.rs#an_ask_due_with_no_fire_is_aged_from_its_due",
-            "server:infra/prometheus/rules/home.test.yml#RoutineRingFailing",
-            "server:infra/prometheus/rules/home.test.yml#RoutineTokenRefused",
-            "server:infra/prometheus/rules/home.test.yml#RoutineRateLimited",
-            "server:infra/prometheus/rules/home.test.yml#RoutineAskUnfired",
-            "server:infra/prometheus/rules/home.test.yml#RoutineAskUnheard"
-          ]
+          "tracked": "server#1584"
         }
       ]
     },
