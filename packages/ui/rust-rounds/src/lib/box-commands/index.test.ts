@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process"
+import { execFileSync, spawnSync } from "node:child_process"
 import {
   mkdirSync,
   mkdtempSync,
@@ -28,13 +28,13 @@ const clean = (): NodeJS.ProcessEnv =>
  * with GitHub's address for each of `origins` read as that local
  * repository; prints what was opened.
  */
-function paste(
+function pasted(
   command: string,
   cache: string,
   origins: Readonly<Record<string, string>> = {}
-): string {
+): { readonly status: number | null; readonly stdout: string } {
   const redirects = Object.entries(origins)
-  return execFileSync(
+  return spawnSync(
     "bash",
     [
       "-c",
@@ -63,6 +63,17 @@ function paste(
       stdio: ["ignore", "pipe", "pipe"],
     }
   )
+}
+
+/** `pasted`, which must succeed: its output, or a throw saying what it said. */
+function paste(
+  command: string,
+  cache: string,
+  origins: Readonly<Record<string, string>> = {}
+): string {
+  const { status, stdout } = pasted(command, cache, origins)
+  if (status !== 0) throw new Error(`exit ${String(status)}: ${stdout}`)
+  return stdout
 }
 
 const git = (cwd: string, ...args: Array<string>): string =>
@@ -238,6 +249,19 @@ describe("boxCommands", () => {
       run: "true",
     })
     expect(() => paste(made?.command ?? "", cache, origins)).toThrow()
+    // Its run, several commands, runs none of them anywhere.
+    const ran = boxCommands({
+      kind: "whatIf",
+      week: "2027-w02",
+      repo: "some-ui",
+      base: first,
+      name: "wont-apply",
+      patch: "--- a/nothing\n+++ b/nothing\n@@ -1 +1 @@\n-x\n+y\n",
+      run: "echo first; echo second # a comment",
+    })[1]
+    const said = pasted(ran?.command ?? "", cache, origins)
+    expect(said.status).not.toBe(0)
+    expect(said.stdout).not.toMatch(/first|second/)
     const clone = join(cache, "rr", "some-ui")
     expect(git(clone, "worktree", "list").split("\n")).toHaveLength(1)
     expect(git(clone, "branch", "--list", "academy/*")).toBe("")

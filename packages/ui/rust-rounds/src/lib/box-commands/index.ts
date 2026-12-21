@@ -200,7 +200,11 @@ export function boxCommands(target: BoxTarget): ReadonlyArray<BoxCommand> {
         { for: "switchWhatIf", command: `${made} && cd "$rr_w"` },
         {
           for: "runWhatIf",
-          command: `${made} && cd "$rr_w" && ${target.run}`,
+          // The whole of it behind the checkout: a `run` of several
+          // commands (`;`, newlines) never runs a line in the owner's own
+          // folder when the checkout couldn't be made. On lines of its own,
+          // so a `run` ending in a comment can't swallow the brace.
+          command: `${made} && cd "$rr_w" && {\n${target.run}\n}`,
         },
       ]
     }

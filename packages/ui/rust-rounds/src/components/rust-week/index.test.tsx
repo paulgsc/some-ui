@@ -800,7 +800,7 @@ describe("a ticket's flow (RR25, RR29)", () => {
     )
     await settle()
     expect(copied[0]).toContain(`-b 'academy/${week.id}/no-stale-guard'`)
-    expect(copied[0]).toMatch(/&& pnpm exec vitest run x$/)
+    expect(copied[0]).toMatch(/&& \{\npnpm exec vitest run x\n\}$/)
     unmount()
   })
 
