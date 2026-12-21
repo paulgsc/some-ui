@@ -1,0 +1,375 @@
+import { execFileSync, spawnSync } from "node:child_process"
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import type { BoxCommand } from "@rust-rounds/lib/box-commands"
+import { boxCommands, shellQuoted } from "@rust-rounds/lib/box-commands"
+import {
+  COMMANDS_IDLE,
+  commandsRuntime,
+  stepCommands,
+} from "@rust-rounds/lib/box-commands/runtime"
+import { describe, expect, it } from "vitest"
+
+/** The environment with nothing of git's own: a hook's `GIT_DIR` never reaches the test's repositories. */
+const clean = (): NodeJS.ProcessEnv =>
+  Object.fromEntries(
+    Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_"))
+  )
+
+/**
+ * Runs `command` in bash with Vim and rustc stood in for, under `cache`,
+ * with GitHub's address for each of `origins` read as that local
+ * repository; prints what was opened.
+ */
+function pasted(
+  command: string,
+  cache: string,
+  origins: Readonly<Record<string, string>> = {}
+): {
+  readonly status: number | null
+  readonly stdout: string
+  readonly stderr: string
+} {
+  const redirects = Object.entries(origins)
+  return spawnSync(
+    "bash",
+    [
+      "-c",
+      [
+        'vim() { echo "vim $* in $PWD"; [ -z "$2" ] || cat "$2"; }',
+        'rustc() { echo "rustc $* in $PWD"; printf "#!/bin/sh\\necho ran\\n" > main; chmod +x main; }',
+        command,
+      ].join("\n"),
+    ],
+    {
+      env: {
+        ...clean(),
+        XDG_CACHE_HOME: cache,
+        HOME: cache,
+        GIT_CEILING_DIRECTORIES: cache,
+        GIT_CONFIG_NOSYSTEM: "1",
+        GIT_CONFIG_COUNT: String(redirects.length),
+        ...Object.fromEntries(
+          redirects.flatMap(([repo, local], i) => [
+            [`GIT_CONFIG_KEY_${i}`, `url.file://${local}.insteadOf`],
+            [`GIT_CONFIG_VALUE_${i}`, `https://github.com/${repo}`],
+          ])
+        ),
+      },
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    }
+  )
+}
+
+/** `pasted`, which must succeed: its output, or a throw saying what it said. */
+function paste(
+  command: string,
+  cache: string,
+  origins: Readonly<Record<string, string>> = {}
+): string {
+  const { status, stdout } = pasted(command, cache, origins)
+  if (status !== 0) throw new Error(`exit ${String(status)}: ${stdout}`)
+  return stdout
+}
+
+const git = (cwd: string, ...args: Array<string>): string =>
+  execFileSync("git", ["-c", "commit.gpgsign=false", ...args], {
+    cwd,
+    encoding: "utf8",
+    env: {
+      ...clean(),
+      GIT_CONFIG_NOSYSTEM: "1",
+      GIT_AUTHOR_NAME: "t",
+      GIT_AUTHOR_EMAIL: "t@t",
+      GIT_COMMITTER_NAME: "t",
+      GIT_COMMITTER_EMAIL: "t@t",
+    },
+  }).trim()
+
+/** A repository with two commits of one file, serving filtered clones; and its first commit. */
+function origin(at: string): { dir: string; first: string } {
+  const dir = join(at, "origin")
+  mkdirSync(join(dir, "a dir"), { recursive: true })
+  git(dir, "init", "-q")
+  git(dir, "config", "uploadpack.allowFilter", "true")
+  git(dir, "config", "uploadpack.allowAnySHA1InWant", "true")
+  writeFileSync(join(dir, "a dir", "it's.rs"), "fn first() {}\n")
+  git(dir, "add", ".")
+  git(dir, "commit", "-qm", "first")
+  const first = git(dir, "rev-parse", "HEAD")
+  writeFileSync(join(dir, "a dir", "it's.rs"), "fn later() {}\n")
+  git(dir, "commit", "-qam", "later")
+  return { dir, first }
+}
+
+const commandFor = (
+  commands: ReadonlyArray<BoxCommand>,
+  of: BoxCommand["for"]
+): string => {
+  const found = commands.find((each) => each.for === of)
+  if (found === undefined) throw new Error(`no ${of}`)
+  return found.command
+}
+
+describe("boxCommands", () => {
+  it("quotes a word so nothing in it expands", () => {
+    expect(paste(`echo ${shellQuoted("it's $HOME `x`")}`, tmpdir())).toBe(
+      "it's $HOME `x`\n"
+    )
+  })
+
+  it("opens real code in Vim at its line, in a checkout of its commit made once", () => {
+    const cache = mkdtempSync(join(tmpdir(), "rr-"))
+    const { dir, first } = origin(cache)
+    const origins = { "paulgsc/some-ui": dir }
+    const commands = boxCommands({
+      kind: "code",
+      ref: {
+        repo: "some-ui",
+        commit: first,
+        path: "a dir/it's.rs",
+        lines: [1, 1],
+      },
+    })
+    const checkout = join(cache, "rr", `some-ui@${first.slice(0, 12)}`)
+    // The first paste clones, fetches the commit and makes its checkout.
+    const opened = paste(commandFor(commands, "openCode"), cache, origins)
+    expect(opened).toBe(
+      `vim +1 ${checkout}/a dir/it's.rs in ${process.cwd()}\nfn first() {}\n`
+    )
+    // Pasted again, the checkout is reused as it is.
+    expect(paste(commandFor(commands, "openCode"), cache, origins)).toBe(opened)
+    expect(
+      paste(`${commandFor(commands, "goToCode")} && pwd`, cache, origins)
+    ).toBe(`${checkout}\n`)
+  })
+
+  it("makes a checkout deleted by hand again", () => {
+    const cache = mkdtempSync(join(tmpdir(), "rr-"))
+    const { dir, first } = origin(cache)
+    const origins = { "paulgsc/some-ui": dir }
+    const [open] = boxCommands({
+      kind: "code",
+      ref: {
+        repo: "some-ui",
+        commit: first,
+        path: "a dir/it's.rs",
+        lines: [1, 1],
+      },
+    })
+    const opened = paste(open?.command ?? "", cache, origins)
+    rmSync(join(cache, "rr", `some-ui@${first.slice(0, 12)}`), {
+      recursive: true,
+      force: true,
+    })
+    // The clone still lists it until pruned: pasted again, it opens as before.
+    expect(paste(open?.command ?? "", cache, origins)).toBe(opened)
+  })
+
+  it("opens nothing when the clone doesn't hold the commit", () => {
+    const cache = mkdtempSync(join(tmpdir(), "rr-"))
+    const { dir } = origin(cache)
+    const [open] = boxCommands({
+      kind: "code",
+      ref: {
+        repo: "some-ui",
+        commit: "a".repeat(40),
+        path: "x.rs",
+        lines: [3, 9],
+      },
+    })
+    expect(() =>
+      paste(open?.command ?? "", cache, { "paulgsc/some-ui": dir })
+    ).toThrow()
+  })
+
+  it("never acts on a folder in the clone's place that isn't one", () => {
+    const cache = mkdtempSync(join(tmpdir(), "rr-"))
+    const { first } = origin(cache)
+    mkdirSync(join(cache, "rr", "server", "kept"), { recursive: true })
+    const [open] = boxCommands({
+      kind: "code",
+      ref: { repo: "server", commit: first, path: "x.rs", lines: [1, 1] },
+    })
+    // Its clone refuses the folder already there, and nothing goes on.
+    expect(() => paste(open?.command ?? "", cache)).toThrow()
+  })
+
+  it("makes a what-if's branch from its patch on the box, once, and runs it there (RR38)", () => {
+    const cache = mkdtempSync(join(tmpdir(), "rr-"))
+    const { dir, first } = origin(cache)
+    const origins = { "paulgsc/some-ui": dir }
+    const patch = [
+      "--- a/a dir/it's.rs",
+      "+++ b/a dir/it's.rs",
+      "@@ -1 +1 @@",
+      "-fn first() {}",
+      "+fn what_if() {}",
+      "",
+    ].join("\n")
+    const commands = boxCommands({
+      kind: "whatIf",
+      week: "2027-w02",
+      repo: "some-ui",
+      base: first,
+      name: "no-stale-guard",
+      patch,
+      run: "cat 'a dir/it'\\''s.rs'",
+    })
+    const checkout = join(
+      cache,
+      "rr",
+      "some-ui@academy-2027-w02-no-stale-guard"
+    )
+    const there = `${commandFor(commands, "switchWhatIf")} && pwd && git branch --show-current`
+    const made = paste(there, cache, origins)
+    expect(made).toBe(`${checkout}\nacademy/2027-w02/no-stale-guard\n`)
+    // Pasted again, the branch is gone to as it is: the patch isn't applied twice.
+    expect(paste(there, cache, origins)).toBe(made)
+    expect(paste(commandFor(commands, "runWhatIf"), cache, origins)).toBe(
+      "fn what_if() {}\n"
+    )
+  })
+
+  it("takes a what-if's checkout back when its patch won't apply, so no paste runs on the base (RR38)", () => {
+    const cache = mkdtempSync(join(tmpdir(), "rr-"))
+    const { dir, first } = origin(cache)
+    const origins = { "paulgsc/some-ui": dir }
+    const [made] = boxCommands({
+      kind: "whatIf",
+      week: "2027-w02",
+      repo: "some-ui",
+      base: first,
+      name: "wont-apply",
+      patch: "--- a/nothing\n+++ b/nothing\n@@ -1 +1 @@\n-x\n+y\n",
+      run: "true",
+    })
+    expect(() => paste(made?.command ?? "", cache, origins)).toThrow()
+    // Its run, several commands, runs none of them anywhere.
+    const ran = boxCommands({
+      kind: "whatIf",
+      week: "2027-w02",
+      repo: "some-ui",
+      base: first,
+      name: "wont-apply",
+      patch: "--- a/nothing\n+++ b/nothing\n@@ -1 +1 @@\n-x\n+y\n",
+      run: "echo first; echo second # a comment",
+    })[1]
+    const said = pasted(ran?.command ?? "", cache, origins)
+    expect(said.status).not.toBe(0)
+    // A new branch's patch that won't apply says why.
+    expect(said.stderr).toMatch(/nothing/)
+    expect(said.stdout).not.toMatch(/first|second/)
+    const clone = join(cache, "rr", "some-ui")
+    expect(git(clone, "worktree", "list").split("\n")).toHaveLength(1)
+    expect(git(clone, "branch", "--list", "academy/*")).toBe("")
+  })
+
+  it("checks out a branch of that name again, patched once, and never takes it away (RR38)", () => {
+    const cache = mkdtempSync(join(tmpdir(), "rr-"))
+    const { dir, first } = origin(cache)
+    const origins = { "paulgsc/some-ui": dir }
+    const clone = join(cache, "rr", "some-ui")
+    const patch = [
+      "--- a/a dir/it's.rs",
+      "+++ b/a dir/it's.rs",
+      "@@ -1 +1 @@",
+      "-fn first() {}",
+      "+fn what_if() {}",
+      "",
+    ].join("\n")
+    const [made] = boxCommands({
+      kind: "whatIf",
+      week: "2027-w02",
+      repo: "some-ui",
+      base: first,
+      name: "kept",
+      patch,
+      run: "true",
+    })
+    const checkout = join(cache, "rr", "some-ui@academy-2027-w02-kept")
+    const file = join(checkout, "a dir", "it's.rs")
+    const there = `${made?.command ?? ""} && git branch --show-current`
+    expect(paste(there, cache, origins)).toBe("academy/2027-w02/kept\n")
+    // Its checkout deleted by hand, the patch never committed: made again on
+    // the branch, and patched again.
+    rmSync(checkout, { recursive: true, force: true })
+    expect(paste(there, cache, origins)).toBe("academy/2027-w02/kept\n")
+    expect(readFileSync(file, "utf8")).toBe("fn what_if() {}\n")
+    // The owner committed the patch and more; deleted again, the paste
+    // checks out their branch as it is, and keeps it.
+    writeFileSync(file, "fn mine() {}\n")
+    git(checkout, "commit", "-qam", "mine")
+    rmSync(checkout, { recursive: true, force: true })
+    const reused = pasted(made?.command ?? "", cache, origins)
+    expect(reused.status).toBe(0)
+    // The patch not applying here is expected, so the paste says nothing of it.
+    expect(reused.stderr).not.toMatch(/patch/)
+    expect(readFileSync(file, "utf8")).toBe("fn mine() {}\n")
+    expect(git(clone, "branch", "--list", "academy/*")).toContain(
+      "academy/2027-w02/kept"
+    )
+  })
+
+  it("puts a starter on the desk once, and opens or runs it there", () => {
+    const cache = mkdtempSync(join(tmpdir(), "rr-"))
+    const starter = 'fn main() {\n    println!("RR_MAIN");\n}\nRR_MAIN\n'
+    const commands = boxCommands({
+      kind: "starter",
+      week: "2026-w53",
+      ticket: "QM-311",
+      n: 2,
+      starter,
+    })
+    const desk = join(cache, "rr", "desk", "2026-w53-QM-311-2")
+    expect(paste(commandFor(commands, "openStarter"), cache)).toBe(
+      `vim main.rs in ${desk}\n`
+    )
+    expect(readFileSync(join(desk, "main.rs"), "utf8")).toBe(starter)
+    writeFileSync(join(desk, "main.rs"), "// mine\n")
+    expect(paste(commandFor(commands, "runStarter"), cache)).toContain(
+      `rustc --edition 2024 -C opt-level=0 main.rs in ${desk}`
+    )
+    expect(readFileSync(join(desk, "main.rs"), "utf8")).toBe("// mine\n")
+  })
+})
+
+describe("stepCommands", () => {
+  it("says a copy once it lands, and lets a stale answer go", () => {
+    const first = stepCommands(COMMANDS_IDLE, { type: "copy", command: "a" })
+    const second = stepCommands(first.state, { type: "copy", command: "b" })
+    expect(second.effects).toEqual([{ seq: 2, text: "b" }])
+    const stale = stepCommands(second.state, { type: "copied", seq: 1 })
+    expect(stale.state).toBe(second.state)
+    const failed = stepCommands(second.state, {
+      type: "copyFailed",
+      seq: 2,
+      text: "b",
+    })
+    expect(failed.state.notice).toBe("failed")
+    expect(
+      stepCommands(failed.state, { type: "noticeDismissed" }).state.notice
+    ).toBeNull()
+  })
+
+  it("copies through the clipboard it is given", async () => {
+    const copied: Array<string> = []
+    const runtime = commandsRuntime((text) => {
+      copied.push(text)
+      return Promise.resolve()
+    })
+    runtime.dispatch({ type: "copy", command: "vim +1 x" })
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(copied).toEqual(["vim +1 x"])
+    expect(runtime.getSnapshot().notice).toBe("copied")
+  })
+})

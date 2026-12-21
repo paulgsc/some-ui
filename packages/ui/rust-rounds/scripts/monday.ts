@@ -11,9 +11,11 @@ import { join } from "node:path"
 import { parseArgs } from "node:util"
 import type { RustcRun } from "@rust-rounds/lib/formats"
 import { CodeRepoSchema } from "@rust-rounds/lib/formats/code-ref"
+import { ACADEMY_ON_CODE_FROM } from "@rust-rounds/lib/formats/week-id"
 import type { CodeHeads, Prepared } from "@rust-rounds/lib/monday/bundle"
 import { prepare } from "@rust-rounds/lib/monday/bundle"
-import { finish, programsOf } from "@rust-rounds/lib/monday/finish"
+import type { WhatIfRun } from "@rust-rounds/lib/monday/finish"
+import { finish, programsOf, whatIfsOf } from "@rust-rounds/lib/monday/finish"
 import { fold } from "@rust-rounds/lib/monday/fold"
 import { notesNamed } from "@rust-rounds/lib/monday/mailbox"
 import { indexWeeks, WeekRecordSchema } from "@rust-rounds/lib/monday/record"
@@ -25,6 +27,7 @@ import {
   toolchainOf,
 } from "@rust-rounds/lib/monday/rustc"
 import { FoldValuesSchema, ValuesSchema } from "@rust-rounds/lib/monday/values"
+import { whatIfEnv } from "@rust-rounds/lib/monday/what-if-env"
 import type { ReadFile } from "@some-ui/core-utils"
 import { CODE_REPO_NAMES, CODE_REPOS } from "@some-ui/core-utils"
 import { clonesOf, gitOut, readAt } from "@some-ui/video-render/clones"
@@ -271,6 +274,130 @@ async function runPrograms(
   return runs
 }
 
+/** How long a what-if's command may run: a test run of one package, with its install. */
+const WHAT_IF_SECONDS = 15 * 60
+
+/**
+ * Each of the tickets' what-ifs (RR38), run as the owner's box would:
+ * a checkout of its base from its repository's clone (fetched when the
+ * clone lacks it), its patch applied, then its command from the checkout's
+ * root, by the keys `finish` reads them by. The checkout goes once run.
+ */
+async function tryWhatIfs(
+  tickets: Parameters<typeof whatIfsOf>[0],
+  code: CodeFile,
+  week: string | null
+): Promise<Record<string, WhatIfRun>> {
+  // `finish` refuses every what-if of such a week: none is worth a run.
+  if (week === null || week < ACADEMY_ON_CODE_FROM) return {}
+  const tried: Record<string, WhatIfRun> = {}
+  for (const each of whatIfsOf(tickets, headsOf(code))) {
+    const clone = code[each.repo]?.clone
+    if (clone === undefined) {
+      tried[each.key] = { kind: "notRun", why: `no clone of ${each.repo}` }
+      continue
+    }
+    const has = (): boolean =>
+      spawnSync("git", ["-C", clone, "cat-file", "-e", `${each.base}^{commit}`])
+        .status === 0
+    if (!has())
+      spawnSync("git", ["-C", clone, "fetch", "-q", "origin", each.base])
+    // A named base is only to apply it earlier: never a commit the clone's
+    // prepared head doesn't hold, which nobody meant to run.
+    const head = code[each.repo]?.commit
+    const before = (at: string): boolean =>
+      spawnSync("git", [
+        "-C",
+        clone,
+        "merge-base",
+        "--is-ancestor",
+        each.base,
+        at,
+      ]).status === 0
+    // A shallow clone's history stops at its depth, so an earlier base past
+    // it reads as foreign until the whole history is there.
+    if (
+      head !== undefined &&
+      !before(head) &&
+      spawnSync("git", ["-C", clone, "rev-parse", "--is-shallow-repository"], {
+        encoding: "utf8",
+      }).stdout.trim() === "true"
+    )
+      spawnSync("git", [
+        "-C",
+        clone,
+        "fetch",
+        "-q",
+        "--unshallow",
+        "--filter=blob:none",
+        "origin",
+      ])
+    if (head !== undefined && !before(head)) {
+      tried[each.key] = { kind: "foreignBase", head }
+      continue
+    }
+    const parent = await mkdtemp(join(tmpdir(), "rust-what-if-"))
+    const dir = join(parent, "tree")
+    const added = spawnSync(
+      "git",
+      ["-C", clone, "worktree", "add", "-q", "--detach", dir, each.base],
+      { encoding: "utf8" }
+    )
+    if (added.status !== 0) {
+      tried[each.key] = { kind: "notRun", why: added.stderr.trim() }
+      await rm(parent, { recursive: true, force: true })
+      continue
+    }
+    try {
+      const applied = spawnSync("git", ["-C", dir, "apply"], {
+        input: each.patch.endsWith("\n") ? each.patch : `${each.patch}\n`,
+        encoding: "utf8",
+      })
+      if (applied.status !== 0) {
+        tried[each.key] = { kind: "notApplied", why: applied.stderr.trim() }
+        continue
+      }
+      // `timeout` ends the whole process group (vitest, cargo and their
+      // children), not only bash, and answers 124 when it does; every
+      // command's errors go with its output, not only the last's.
+      const ran = spawnSync(
+        "timeout",
+        [
+          "-k",
+          "30",
+          String(WHAT_IF_SECONDS),
+          "bash",
+          "-c",
+          `exec 2>&1\n${each.run}`,
+        ],
+        {
+          cwd: dir,
+          encoding: "utf8",
+          input: "",
+          maxBuffer: 64 * 1024 * 1024,
+          // Only what a build needs: its output goes into the week, which
+          // goes to the mailbox, so nothing of the routine's own (the
+          // mailbox's token above all) is in reach of the command.
+          env: whatIfEnv(process.env),
+        }
+      )
+      if (ran.error !== undefined) {
+        tried[each.key] = { kind: "notRun", why: ran.error.message }
+        continue
+      }
+      tried[each.key] = {
+        kind: "ran",
+        status: ran.status ?? 124,
+        tail: ran.stdout,
+      }
+    } finally {
+      spawnSync("git", ["-C", clone, "worktree", "remove", "--force", dir])
+      await rm(parent, { recursive: true, force: true })
+    }
+  }
+  return tried
+}
+
 /**
  * The bundle `prepare` wrote is made again from the same folder and moment,
  * so `finish` builds from code's facts, never from a bundle edited since.
@@ -290,12 +417,20 @@ async function finishIn(dir: string): Promise<void> {
     parsed.success ? (parsed.data.week?.tickets ?? []) : []
   )
   await writeFile(join(dir, "runs.json"), jsonText(runs))
+  const code = await codeIn(dir)
+  const tried = await tryWhatIfs(
+    parsed.success ? (parsed.data.week?.tickets ?? []) : [],
+    code,
+    bundle.next?.id ?? null
+  )
+  await writeFile(join(dir, "what-ifs.json"), jsonText(tried))
   const finished = finish({
     bundle,
     history,
     values,
     runs,
-    read: readerOf(await codeIn(dir)),
+    tried,
+    read: readerOf(code),
   })
   if (!finished.ok)
     fail(["not ready:", ...finished.problems.map((p) => `- ${p}`)])
@@ -315,13 +450,21 @@ async function foldIn(
   const code = clonesGiven(repos)
   const values = await readJson(join(dir, "fold.json"))
   const parsed = FoldValuesSchema.safeParse(values)
-  const runs = await runPrograms(parsed.success ? parsed.data.tickets : [])
+  const tickets = parsed.success ? parsed.data.tickets : []
+  const runs = await runPrograms(tickets)
   await writeFile(join(dir, "runs.json"), jsonText(runs))
+  const tried = await tryWhatIfs(
+    tickets,
+    code,
+    parsed.success ? parsed.data.week : null
+  )
+  await writeFile(join(dir, "what-ifs.json"), jsonText(tried))
   const folded = fold({
     brief: await jsonFilesIn(join(dir, "brief")),
     now,
     values,
     runs,
+    tried,
     heads: headsOf(code),
     read: readerOf(code),
   })

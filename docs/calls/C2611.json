@@ -1,0 +1,22 @@
+{
+  "id": "C2611",
+  "made": "2026-12-21",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/rust-rounds/src/lib/box-commands",
+    "some-ui:packages/ui/rust-rounds/src/components/commands-bubble",
+    "some-ui:packages/ui/rust-rounds/src/components/rust-week/real-code.tsx",
+    "some-ui:packages/ui/rust-rounds/src/components/rust-week/flow.tsx",
+    "some-ui:packages/ui/rust-rounds/src/lib/week-play/words.ts"
+  ],
+  "chose": "The reach for RR37 (#4059), the commands bubble and `rr open`. Verdict: rung 1, use git, Vim and the shell as they are; build no `rr` binary and no server half now. Inward first: the step the bubble sits on already holds everything a command needs. A code card's excerpt is a `CodeRef` (repo, full commit, path, lines; `@some-ui/core-utils`), and an academy step holds its whole starter `main.rs`; home's open work span (`GET /rust-work-spans?week=`, RR26) already says which ticket, step and exercise the owner is on, if a later reader needs it off the phone; the hand-off family's copy step (`startCopy`, `settleCopy`, `runCopy`) already copies with a stale guard; and the week runtime already has the phone's clipboard port. Outward: git fetches a commit by its id and `git worktree add --detach` makes a checkout pinned to it, reused once made; Vim's `+N` opens at a line; `rustc` runs a starter; `gh browse` needs a browser the box doesn't have, and the phone already links each excerpt on GitHub (`codeRefLink`). So the phone writes each command whole from what the step holds: open the file in Vim at its first line, in a checkout of that commit kept under `${XDG_CACHE_HOME:-~/.cache}/rr` (made once, then reused; the owner's own clones are never touched, as the coordinator read the owner's 2026-12-20 answer on where the repos are: `rr` keeps its own clones, #2231), go to that checkout, and for a starter, put it in a desk folder (never over a `main.rs` already there) and open or run it. That meets the story's done-when, from the phone's bubble to Vim at the line in one paste, with no code on the box. What is ours is only the family: a command for the owner's box (`BoxCommand`, a compile-time union of what it is for), which RR36's checklist items and RR38's what-ifs join as cases, not modules of their own. The issue's `rr open` (asking home which step the owner is on, from the box with no phone in hand) and a binary in paulgsc/server wait on evidence: the owner finding the pasted line too long or fragile, or wanting to open a step without the phone.",
+  "options": [
+    "a small Rust binary `rr` in paulgsc/server, deployed with the box's config, reading the current step from home (the issue's proposal); not now: done-when starts from the phone's bubble, which already holds the step, so the binary's one new part (reading the step from home) has no reader yet, and it would need a token for home on the box",
+    "a shell script `rr` kept in some-ui and installed on the box; not now: the same lookup with no reader, plus an install step on home the owner isn't doing this week",
+    "commands written whole by the phone from what the step holds, over git, Vim and rustc as they are (chosen)",
+    "`gh browse` or the GitHub link alone; ruled out as the way in: the box has no browser, and the owner asked for Vim on the box"
+  ],
+  "gray": "Whether `rr open` is a binary on the box or a command the phone writes decides whether RR37 has a server half at all. The issue proposed a binary; nothing settled whether one is needed before the bubble is used.",
+  "undo": "Record a call that moves this one and build `rr` (in paulgsc/server, deployed with the box's config) as a reader of home's open work span, keeping `BoxCommand` as what it prints.",
+  "refs": ["#4059", "#4060", "#4058", "#2231", "#3250"]
+}

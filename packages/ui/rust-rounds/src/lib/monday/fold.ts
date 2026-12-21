@@ -27,7 +27,7 @@ import {
 } from "@rust-rounds/lib/formats/week"
 import type { CodeHeads, MailboxFile } from "@rust-rounds/lib/monday/bundle"
 import { briefWeeks, newerRevisions } from "@rust-rounds/lib/monday/bundle"
-import type { Finished } from "@rust-rounds/lib/monday/finish"
+import type { Finished, WhatIfRun } from "@rust-rounds/lib/monday/finish"
 import { checkBuilt, ticketOf } from "@rust-rounds/lib/monday/finish"
 import { FoldValuesSchema } from "@rust-rounds/lib/monday/values"
 import {
@@ -56,6 +56,7 @@ export function fold({
   now,
   values: input,
   runs,
+  tried = {},
   heads,
   read,
 }: {
@@ -65,6 +66,8 @@ export function fold({
   readonly values: unknown
   /** The new tickets' programs and starters, run with rustc, by `programsOf`'s keys. */
   readonly runs: Readonly<Record<string, RustcRun>>
+  /** The new tickets' what-ifs (RR38), run at their bases, by `whatIfsOf`'s keys. */
+  readonly tried?: Readonly<Record<string, WhatIfRun>>
   /** Each repository's commit, from the clones given (RR32); none given, none read. */
   readonly heads: CodeHeads
   readonly read: ReadFile
@@ -146,10 +149,12 @@ export function fold({
     }
 
   const problems: Array<string> = []
-  const added = values.tickets.map((ticket) => ({
-    ...ticketOf(ticket, heads, read, problems),
-    focus: values.focus,
-  }))
+  const built = values.tickets.map((ticket) =>
+    ticketOf(ticket, values.week, heads, tried, read, problems)
+  )
+  // An academy item refused leaves the ticket short: fold stops there.
+  if (built.some(({ refused }) => refused)) return { ok: false, problems }
+  const added = built.map(({ ticket }) => ({ ...ticket, focus: values.focus }))
   const reading = readWeek({
     ...before.week,
     sla: [...before.week.sla, ...values.sla],

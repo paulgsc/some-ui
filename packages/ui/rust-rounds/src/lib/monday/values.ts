@@ -19,11 +19,17 @@
 import { TextSchema } from "@rust-rounds/lib/formats"
 import { CodeRefSchema } from "@rust-rounds/lib/formats/code-ref"
 import {
+  ACADEMY_MAX,
+  ACADEMY_MIN,
   CODE_MOST,
   ConstraintIdSchema,
   SlaRowSchema,
+  StarterSchema,
   TicketV2Schema,
+  TOUR_STOPS_MOST,
+  TourSchema,
   WEEK_ID,
+  WhatIfSchema,
 } from "@rust-rounds/lib/formats/week"
 import { SOLO_LEVELS, SPOKEN_MARKS } from "@some-ui/video-render"
 import { z } from "zod"
@@ -124,9 +130,53 @@ const EssayValuesSchema = z.strictObject({
 })
 export type EssayValues = z.infer<typeof EssayValuesSchema>
 
+/**
+ * A tour as the model writes it (RR38): each stop's code is named as a
+ * ticket's is (`code` below), and code pins and copies it in.
+ */
+const TourValuesSchema = TourSchema.extend({
+  stops: z
+    .array(
+      z.strictObject({
+        says: TextSchema,
+        code: CodeRefSchema.partial({ commit: true }),
+      })
+    )
+    .min(1)
+    .max(TOUR_STOPS_MOST),
+})
+
+/**
+ * A what-if as the model writes it (RR38): `base` only to set it before the
+ * commit the bundle gives its repository, which code uses otherwise; never
+ * what happened, which code runs it for; and `expect`, what the model says
+ * its run does, which `finish` holds to what it did.
+ */
+const WhatIfValuesSchema = WhatIfSchema.omit({ ran: true }).extend({
+  base: WhatIfSchema.shape.base.optional(),
+  expect: z.enum(["passes", "fails"]),
+})
+
+const AcademyItemValuesSchema = z.discriminatedUnion("kind", [
+  StarterSchema,
+  TourValuesSchema,
+  WhatIfValuesSchema,
+])
+export type AcademyItemValues = z.infer<typeof AcademyItemValuesSchema>
+
 // A ticket names the focus it is for (C2565, C2567); `finish` holds Monday's
 // to the foci the bundle lists, and `fold` names its own.
 const WeekTicketValuesSchema = TicketV2Schema.extend({
+  academy: z
+    .array(AcademyItemValuesSchema)
+    .min(
+      ACADEMY_MIN,
+      `a ticket's academy has ${ACADEMY_MIN} to ${ACADEMY_MAX} items`
+    )
+    .max(
+      ACADEMY_MAX,
+      `a ticket's academy has ${ACADEMY_MIN} to ${ACADEMY_MAX} items`
+    ),
   /** The pasted error it was built from, by its `at`, as the bundle's seeds name them. */
   seed: z.string().optional(),
   /**
