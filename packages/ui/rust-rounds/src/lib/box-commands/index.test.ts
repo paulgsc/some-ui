@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process"
+import { execFileSync, spawnSync } from "node:child_process"
 import {
   mkdirSync,
   mkdtempSync,
@@ -28,13 +28,17 @@ const clean = (): NodeJS.ProcessEnv =>
  * with GitHub's address for each of `origins` read as that local
  * repository; prints what was opened.
  */
-function paste(
+function pasted(
   command: string,
   cache: string,
   origins: Readonly<Record<string, string>> = {}
-): string {
+): {
+  readonly status: number | null
+  readonly stdout: string
+  readonly stderr: string
+} {
   const redirects = Object.entries(origins)
-  return execFileSync(
+  return spawnSync(
     "bash",
     [
       "-c",
@@ -63,6 +67,17 @@ function paste(
       stdio: ["ignore", "pipe", "pipe"],
     }
   )
+}
+
+/** `pasted`, which must succeed: its output, or a throw saying what it said. */
+function paste(
+  command: string,
+  cache: string,
+  origins: Readonly<Record<string, string>> = {}
+): string {
+  const { status, stdout } = pasted(command, cache, origins)
+  if (status !== 0) throw new Error(`exit ${String(status)}: ${stdout}`)
+  return stdout
 }
 
 const git = (cwd: string, ...args: Array<string>): string =>
@@ -186,6 +201,122 @@ describe("boxCommands", () => {
     })
     // Its clone refuses the folder already there, and nothing goes on.
     expect(() => paste(open?.command ?? "", cache)).toThrow()
+  })
+
+  it("makes a what-if's branch from its patch on the box, once, and runs it there (RR38)", () => {
+    const cache = mkdtempSync(join(tmpdir(), "rr-"))
+    const { dir, first } = origin(cache)
+    const origins = { "paulgsc/some-ui": dir }
+    const patch = [
+      "--- a/a dir/it's.rs",
+      "+++ b/a dir/it's.rs",
+      "@@ -1 +1 @@",
+      "-fn first() {}",
+      "+fn what_if() {}",
+      "",
+    ].join("\n")
+    const commands = boxCommands({
+      kind: "whatIf",
+      week: "2027-w02",
+      repo: "some-ui",
+      base: first,
+      name: "no-stale-guard",
+      patch,
+      run: "cat 'a dir/it'\\''s.rs'",
+    })
+    const checkout = join(
+      cache,
+      "rr",
+      "some-ui@academy-2027-w02-no-stale-guard"
+    )
+    const there = `${commandFor(commands, "switchWhatIf")} && pwd && git branch --show-current`
+    const made = paste(there, cache, origins)
+    expect(made).toBe(`${checkout}\nacademy/2027-w02/no-stale-guard\n`)
+    // Pasted again, the branch is gone to as it is: the patch isn't applied twice.
+    expect(paste(there, cache, origins)).toBe(made)
+    expect(paste(commandFor(commands, "runWhatIf"), cache, origins)).toBe(
+      "fn what_if() {}\n"
+    )
+  })
+
+  it("takes a what-if's checkout back when its patch won't apply, so no paste runs on the base (RR38)", () => {
+    const cache = mkdtempSync(join(tmpdir(), "rr-"))
+    const { dir, first } = origin(cache)
+    const origins = { "paulgsc/some-ui": dir }
+    const [made] = boxCommands({
+      kind: "whatIf",
+      week: "2027-w02",
+      repo: "some-ui",
+      base: first,
+      name: "wont-apply",
+      patch: "--- a/nothing\n+++ b/nothing\n@@ -1 +1 @@\n-x\n+y\n",
+      run: "true",
+    })
+    expect(() => paste(made?.command ?? "", cache, origins)).toThrow()
+    // Its run, several commands, runs none of them anywhere.
+    const ran = boxCommands({
+      kind: "whatIf",
+      week: "2027-w02",
+      repo: "some-ui",
+      base: first,
+      name: "wont-apply",
+      patch: "--- a/nothing\n+++ b/nothing\n@@ -1 +1 @@\n-x\n+y\n",
+      run: "echo first; echo second # a comment",
+    })[1]
+    const said = pasted(ran?.command ?? "", cache, origins)
+    expect(said.status).not.toBe(0)
+    // A new branch's patch that won't apply says why.
+    expect(said.stderr).toMatch(/nothing/)
+    expect(said.stdout).not.toMatch(/first|second/)
+    const clone = join(cache, "rr", "some-ui")
+    expect(git(clone, "worktree", "list").split("\n")).toHaveLength(1)
+    expect(git(clone, "branch", "--list", "academy/*")).toBe("")
+  })
+
+  it("checks out a branch of that name again, patched once, and never takes it away (RR38)", () => {
+    const cache = mkdtempSync(join(tmpdir(), "rr-"))
+    const { dir, first } = origin(cache)
+    const origins = { "paulgsc/some-ui": dir }
+    const clone = join(cache, "rr", "some-ui")
+    const patch = [
+      "--- a/a dir/it's.rs",
+      "+++ b/a dir/it's.rs",
+      "@@ -1 +1 @@",
+      "-fn first() {}",
+      "+fn what_if() {}",
+      "",
+    ].join("\n")
+    const [made] = boxCommands({
+      kind: "whatIf",
+      week: "2027-w02",
+      repo: "some-ui",
+      base: first,
+      name: "kept",
+      patch,
+      run: "true",
+    })
+    const checkout = join(cache, "rr", "some-ui@academy-2027-w02-kept")
+    const file = join(checkout, "a dir", "it's.rs")
+    const there = `${made?.command ?? ""} && git branch --show-current`
+    expect(paste(there, cache, origins)).toBe("academy/2027-w02/kept\n")
+    // Its checkout deleted by hand, the patch never committed: made again on
+    // the branch, and patched again.
+    rmSync(checkout, { recursive: true, force: true })
+    expect(paste(there, cache, origins)).toBe("academy/2027-w02/kept\n")
+    expect(readFileSync(file, "utf8")).toBe("fn what_if() {}\n")
+    // The owner committed the patch and more; deleted again, the paste
+    // checks out their branch as it is, and keeps it.
+    writeFileSync(file, "fn mine() {}\n")
+    git(checkout, "commit", "-qam", "mine")
+    rmSync(checkout, { recursive: true, force: true })
+    const reused = pasted(made?.command ?? "", cache, origins)
+    expect(reused.status).toBe(0)
+    // The patch not applying here is expected, so the paste says nothing of it.
+    expect(reused.stderr).not.toMatch(/patch/)
+    expect(readFileSync(file, "utf8")).toBe("fn mine() {}\n")
+    expect(git(clone, "branch", "--list", "academy/*")).toContain(
+      "academy/2027-w02/kept"
+    )
   })
 
   it("puts a starter on the desk once, and opens or runs it there", () => {

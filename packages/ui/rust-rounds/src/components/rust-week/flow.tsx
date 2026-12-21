@@ -27,6 +27,10 @@ import type { JSX, ReactNode } from "react"
 import { useSyncExternalStore } from "react"
 import { CommandsBubble } from "@rust-rounds/components/commands-bubble"
 import { pointRecording, PointTakes } from "@rust-rounds/components/point-takes"
+import {
+  TourBody,
+  WhatIfBody,
+} from "@rust-rounds/components/rust-week/academy-item"
 import { OpeningPage } from "@rust-rounds/components/rust-week/opening"
 import { RealCode } from "@rust-rounds/components/rust-week/real-code"
 import { WorkItThrough } from "@rust-rounds/components/rust-week/work-it-through"
@@ -36,7 +40,13 @@ import type { CommandsRuntime } from "@rust-rounds/lib/box-commands/runtime"
 import { currentPick } from "@rust-rounds/lib/decisions"
 import type { FlowStep } from "@rust-rounds/lib/flow"
 import { stepStanding, ticked } from "@rust-rounds/lib/flow"
-import type { Exercise, Ticket, Week } from "@rust-rounds/lib/formats/week"
+import type {
+  AcademyItem,
+  Starter,
+  Ticket,
+  Week,
+} from "@rust-rounds/lib/formats/week"
+import { academyKindOf } from "@rust-rounds/lib/formats/week"
 import { tickedRuns } from "@rust-rounds/lib/rustc-view"
 import type {
   FlowRuntime,
@@ -94,10 +104,10 @@ export type FlowPagesProps = {
 }
 
 /** "1 · 2", the forks an exercise builds toward. */
-const forksOf = (exercise: Exercise): string => exercise.forks.join(FLOW.dot)
+const forksOf = (exercise: AcademyItem): string => exercise.forks.join(FLOW.dot)
 
 /** The options an exercise tests, said: "fork 1's option B and fork 2's option A". */
-const testsOf = (exercise: Exercise): string =>
+const testsOf = (exercise: AcademyItem): string =>
   exercise.tests
     .map(({ fork, option }) => FLOW.academy.option(fork, option))
     .join(FLOW.academy.and)
@@ -318,7 +328,11 @@ const AcademyPage = ({
               >
                 <CardLinkBody className="gap-1">
                   <span className="text-muted-foreground text-xs font-semibold">
-                    {FLOW.academy.head(i + 1, forksOf(exercise))}
+                    {FLOW.academy.head(
+                      i + 1,
+                      forksOf(exercise),
+                      academyKindOf(exercise)
+                    )}
                   </span>
                   <span className="font-semibold">
                     <Ticked text={exercise.title} />
@@ -348,6 +362,41 @@ const AcademyPage = ({
     </>
   )
 }
+
+/** A starter's own part of its page: its `main.rs`, its commands for the box, and what to try. */
+const StarterBody = ({
+  starter,
+  commands,
+  target,
+}: {
+  starter: Starter
+  commands: CommandsRuntime | null
+  target: { week: string; ticket: string; n: number }
+}): JSX.Element => (
+  <>
+    <CodeCard code={starter.starter} label="main.rs" appearance="code" />
+    {commands !== null && (
+      <CommandsBubble
+        commands={commands}
+        target={{
+          kind: "starter",
+          ...target,
+          starter: starter.starter,
+        }}
+      />
+    )}
+    <section className="flex flex-col gap-1">
+      <h4 className="text-sm font-semibold">{FLOW.exercise.then}</h4>
+      <ol className="list-decimal space-y-1 pl-5 text-sm">
+        {starter.tries.map((step) => (
+          <li key={step}>
+            <Ticked text={step} />
+          </li>
+        ))}
+      </ol>
+    </section>
+  </>
+)
 
 /** One exercise, open: worked at the desk, never answered here. */
 const ExercisePage = ({
@@ -382,7 +431,12 @@ const ExercisePage = ({
       </Button>
       <p className="text-muted-foreground text-xs font-semibold">
         {[
-          FLOW.exercise.head(ticket.id, n, ticket.academy.length),
+          FLOW.exercise.head(
+            ticket.id,
+            n,
+            ticket.academy.length,
+            academyKindOf(exercise)
+          ),
           FLOW.exercise.toward(forksOf(exercise)),
         ].join(FLOW.dot)}
       </p>
@@ -421,29 +475,17 @@ const ExercisePage = ({
         <h4 className="text-sm font-semibold">{FLOW.exercise.words}</h4>
         <Keywords words={exercise.keywords} />
       </section>
-      <CodeCard code={exercise.starter} label="main.rs" appearance="code" />
-      {commands !== null && (
-        <CommandsBubble
+      {exercise.kind === "tour" ? (
+        <TourBody tour={exercise} commands={commands} />
+      ) : exercise.kind === "whatIf" ? (
+        <WhatIfBody whatIf={exercise} week={week} commands={commands} />
+      ) : (
+        <StarterBody
+          starter={exercise}
           commands={commands}
-          target={{
-            kind: "starter",
-            week,
-            ticket: ticket.id,
-            n,
-            starter: exercise.starter,
-          }}
+          target={{ week, ticket: ticket.id, n }}
         />
       )}
-      <section className="flex flex-col gap-1">
-        <h4 className="text-sm font-semibold">{FLOW.exercise.then}</h4>
-        <ol className="list-decimal space-y-1 pl-5 text-sm">
-          {exercise.tries.map((step) => (
-            <li key={step}>
-              <Ticked text={step} />
-            </li>
-          ))}
-        </ol>
-      </section>
       <section className="flex flex-col gap-1">
         <h4 className="text-sm font-semibold">{FLOW.exercise.clarity}</h4>
         <ul className="list-disc space-y-1 pl-5 text-sm">

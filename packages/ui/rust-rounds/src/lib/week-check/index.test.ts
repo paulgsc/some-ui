@@ -1,5 +1,5 @@
 import type {
-  Exercise,
+  AcademyItem,
   ForkOption,
   WeekV1,
   WeekV2,
@@ -196,7 +196,7 @@ describe("readWeek, a /2 week", () => {
     f: number,
     o: number
   ): ForkOption => must(forkOf(week, t, f).options[o])
-  const exerciseOf = (week: WeekV2, t: number, e: number): Exercise =>
+  const exerciseOf = (week: WeekV2, t: number, e: number): AcademyItem =>
     must(ticketOf(week, t).academy[e])
   const TB101 = 'tickets[0] ("TB-101")'
 
