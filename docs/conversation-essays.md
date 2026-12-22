@@ -177,6 +177,126 @@ sending it:
 - every agent claim names what it measured;
 - every synthetic line was heard back and matches.
 
+## Explainer essays
+
+An explainer essay is a short podcast that keeps what the owner knows in step with what the
+project has become (#4119). The owner is the app's architect, decision maker and user, but
+doesn't work at the level of the code, and text prompts let the project grow faster than they
+can know it. The essay is a deliberate slow-down. It is the same family as the essays above,
+recorded by the same `record:conversation-script` podcast stage, with three differences the
+owner chose on 2026-12-22: no takes of the owner's, two voices in place of three, and audio
+only for now.
+
+The owner's own words for every rule below are on #2980, in the comments of 2026-12-21 and
+2026-12-22: the three situations
+([7932552905](https://github.com/paulgsc/some-ui/issues/2980#issuecomment-7932552905)), what
+"human digestible" means
+([7932781710](https://github.com/paulgsc/some-ui/issues/2980#issuecomment-7932781710)), the
+verdicts on drafts v1 and v2
+([7933721074](https://github.com/paulgsc/some-ui/issues/2980#issuecomment-7933721074),
+[7934027810](https://github.com/paulgsc/some-ui/issues/2980#issuecomment-7934027810),
+[7934059170](https://github.com/paulgsc/some-ui/issues/2980#issuecomment-7934059170)), the cast
+and the register
+([7934906956](https://github.com/paulgsc/some-ui/issues/2980#issuecomment-7934906956)), the
+opening hook
+([7934973004](https://github.com/paulgsc/some-ui/issues/2980#issuecomment-7934973004)), and v4
+and the fourth situation
+([7935314686](https://github.com/paulgsc/some-ui/issues/2980#issuecomment-7935314686)). Read
+them when a rule here is unclear. What follows is Claude's reading of them, not the owner's
+words. It was distilled from four drafts of `podcast/car-and-clock/`, which the owner
+corrected until v4 ("Yep, this is really good"), and then tested by a fresh session that made
+`podcast/car-link-code/` from the guide alone. Both are in Drive. A rule that fails a new
+essay is fixed here, in the PR that finds it.
+
+Where a rule above (the three voices, the moderator's frame, slicing takes) differs from one
+here, this section governs an explainer essay.
+
+### What it is for
+
+Each essay serves one goal, in one of four situations:
+
+1. **The owner forgot how to use part of the app** (where in Studio a script is spoken and
+   shared to Drive, say).
+2. **Something is broken and the owner doesn't know where to look.** The essay can simply be
+   the instructions for capturing evidence (phone logs, CLI logs, screenshots) to hand to a
+   Claude session.
+3. **The story is moving and the owner wants to walk through the options.**
+4. **The owner wants to understand, or remember, how something works,** at a level they name:
+   the user story, the architecture or the code.
+
+### The rules for human digestible
+
+1. **Open with the purpose hook,** always the first line, worded to fit the essay: "You're
+   listening to this because you want to …". One breath, the essay's goal, so a replay tells
+   the owner at once whether it's the one they want.
+2. **Pick the one thing.** Not a tour of everything. v1 surveyed a whole feature, and the
+   owner "got nothing out of it".
+3. **Build the audience as you go.** Establish what the essay relies on before relying on it
+   (what Bluetooth is for here, and what "not working" means). Never assume it.
+4. **Motivate each new term the moment it appears:** what it is and why it matters, in a
+   sentence. Never front-loaded into a monologue intro.
+5. **Declare the scope briefly:** the level of detail (user story, architecture or code), what
+   the essay won't cover, and whether it introduces the app or the feature or says it won't.
+   One short line each, never a list read out. In a follow-up, a one-line pointer to the essay
+   before stands in for the introduction.
+6. **Never spend time on metadata:** no voices introducing themselves; no commit hashes, file
+   paths or ids read aloud (even in a code-level essay, name code by its role, "a small piece
+   of Java called a receiver", and put the exact names in the notes); nothing self-evident;
+   never "this is for you", since who it's for is named by its subject.
+7. **Choose the structure per essay.** A how-to or tutorial suits some, not all.
+8. **Register.** Talk naturally and loosely by default, the way the owner talks: general and a
+   little hand-wavy where nothing is lost by it. Be exact only where exactness matters: a
+   screen's name, the taps, a command, a file. The owner's own prompts are the model.
+9. **Always end in something to do.** Every essay leaves the owner able to act. Exercises are
+   each said in a line at the end, so the ending works without the notes. Run every command
+   yourself first, and include only those that work.
+10. **Show as well as tell.** For now essays are audio only, so anything to copy (commands,
+    files, steps) goes in a notes file beside the audio, and the audio says it's there.
+
+### The cast
+
+The owner's pick on 2026-12-22 ("version D" of the voice bake-off in
+`podcast/car-and-clock/voice-bakeoff/`), "not perfect, but much better than the synthetic":
+
+- **The guide** (`tb` in the script): Chatterbox's stock voice. It explains and leads.
+- **The owner's voice** (`sp`): Chatterbox's copy of the owner, made from the first 15 seconds
+  of their take `quick promo intro.m4a` in Drive. It asks what the owner would ask ("what's
+  that, and why does it matter?") and says the owner's lines, written the way the owner talks.
+
+The reference clip is fetched from Drive at run time and never kept in the checkout, and no
+audio of the owner's, real or copied, is ever committed. That is the owner's never-list, which
+`record:explainer` holds by refusing a work folder inside the checkout (C2633). The model is
+the original Chatterbox, the one version D was made with (C2632).
+
+### Making one
+
+`pnpm --filter www record:explainer --episode <episode.json> --script <script.json> --work
+<dir outside the checkout> --name <name-vN>` goes from the script to an mp3 on CPU
+(`apps/www/tests/record/explainer.ts`; its Python half and pinned packages are
+`packages/video-render/essay-voice/`). `.claude/skills/explainer-essay/SKILL.md` is the order
+a session follows, from the request to the file in Drive.
+
+- **The script** is the recorder's: `{turns: [{n, who: "tb" | "sp", said} | {chapter, sub}]}`,
+  numbered over said lines only. Aim for 2 to 4 minutes, about 300 to 550 words.
+- **The episode** is `{title (at most 60 characters), topic (the goal in the owner's words),
+  sources: ["paulgsc/some-ui@<the sha you checked>"], date, at, takes: []}`.
+- **Every line is heard back** with faster-whisper, and the recorder prints each line whose
+  words differ from what was heard. Reword and run again any near-miss that changes the
+  meaning ("car in Settings" heard as "current settings"); only the reworded lines are said
+  again. Leave one that doesn't ("were" heard as "are"), or that differs only in spelling.
+- **Delivery** is the mp3, the notes (`.md`) and the script, in Drive `podcast/<episode>/`,
+  per the Drive SOP (`.claude/skills/drive-sop/SKILL.md`).
+
+### Known snags
+
+- **Names.** Try the plain word first, and respell it for the voice only when the hearing
+  gets it wrong. "Claude" came out right in essay 2; "Clawd" was heard as "quad" and "Clode"
+  as "clone", and "Klawd" worked.
+- **Pace.** The stock voice reads fast, about 240 to 325 words a minute on single lines. The
+  owner said to leave it as it is (2026-12-22).
+- **Speed.** Saying a line takes about 4 to 6 times its length on CPU, so a 3-minute essay
+  takes 15 to 20 minutes the first time.
+
 ## A livestream as a source
 
 The owner's livestream is a source of a conversation essay, as the owner's takes and the

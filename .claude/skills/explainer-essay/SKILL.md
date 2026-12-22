@@ -1,0 +1,41 @@
+---
+name: explainer-essay
+description: Make an explainer essay, the owner's short audio podcast that walks them through one thing (how to use part of the app, where to start on something broken, the options on a moving story, or how something works), voiced by Chatterbox's guide and a copy of the owner's voice, heard back with Whisper, and delivered to Drive. Use when the owner asks for an explainer essay, a podcast or video essay that explains, helps them diagnose, or reminds them how something works, or says "make an essay about …", "explain X as an essay", "I want to know how X works again".
+---
+
+# explainer-essay
+
+The rules are `docs/conversation-essays.md`, "Explainer essays". This file is only the order
+to follow. The owner's own words behind every rule are on #2980.
+
+1. **Read the section** in full, and the #2980 comments it links when a rule is unclear. Name
+   the essay's goal in one line, in the owner's words, and which of the four situations it is.
+2. **Gather what it explains** from the code at `main` (note the sha), and run every command
+   the essay will hand the owner. Keep only those that work.
+3. **Write the script and episode** in a scratch folder outside the checkout, as the section's
+   "Making one" says: the purpose hook first, the one thing, each term motivated as it comes,
+   and an ending the owner can act on. Write the notes file (`<name>-v<n>.md`): what the audio
+   says is there, every command and file name exactly.
+4. **Make it:**
+
+   ```sh
+   pnpm --filter www record:explainer --episode <dir>/episode.json \
+     --script <dir>/script.json --work <dir>/work --name <episode>-v<n>
+   ```
+
+   The first run makes the Python environment and downloads the models (several minutes); a
+   line takes 4 to 6 times its length to say. Needs `DRIVE_SA_KEY_B64` for the owner's voice.
+
+5. **Check every line's hearing.** For each `differs` line it prints, decide by the section's
+   rule: reword a near-miss that changes the meaning and run again (only reworded lines are
+   said again), and leave one that doesn't. The hearing is the only check a session has, so
+   the report says no one has listened yet.
+6. **Deliver** to Drive `podcast/<episode>/`: the mp3, the notes (`text/markdown`) and the
+   script (`application/json`), conversion off. Read the `drive-sop` skill first; an mp3 over
+   about 7 MB goes through its "A file too big for the connector". **Never** put the owner's
+   reference, a line, the podcast or the mp3 in GitHub, in any form.
+7. **Report** to the owner: the goal line, the Drive links, the length, which lines were
+   reworded for the hearing, and any `differs` line left as it is and why.
+
+A rule that failed the essay (the owner's verdict, or what you found) is fixed in the section
+by PR, with the owner's words on #2980.
