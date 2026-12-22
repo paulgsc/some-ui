@@ -7,7 +7,7 @@
  * the episode's files from `check:waits`.
  */
 import type { JSX } from "react"
-import { waiting } from "@some-ui/intent-kit"
+import { isIntentWorking, waiting } from "@some-ui/intent-kit"
 import { Button, Notice, WaitingNotice } from "@some-ui/shared"
 
 import type { Feed } from "@/lib/call-videos"
@@ -29,7 +29,7 @@ export const Thumbnail = ({
   )
   const { state } = save
   const saved = state.status === "succeeded" ? state.value : null
-  const working = state.status === "working"
+  const working = isIntentWorking(state)
   return (
     <>
       {(state.status === "failed" || saved === "failed") && (

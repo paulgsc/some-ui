@@ -1,6 +1,7 @@
 import {
   failed,
   idle,
+  isIntentWorking,
   matchIntent,
   succeeded,
   working,
@@ -114,6 +115,20 @@ describe("matchIntent", () => {
         failed: () => null,
       })
     ).toThrow(/unhandled Intent status/)
+  })
+})
+
+describe("isIntentWorking", () => {
+  it("holds for the working arm alone, with or without a step", () => {
+    const states: ReadonlyArray<[Intent<number, string>, boolean]> = [
+      [idle(), false],
+      [working(), true],
+      [working("create"), true],
+      [succeeded(1), false],
+      [failed(toIntentError("nope"), () => undefined), false],
+    ]
+    for (const [state, under] of states)
+      expect(isIntentWorking(state)).toBe(under)
   })
 })
 

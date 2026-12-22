@@ -16,6 +16,7 @@ import type { Intent } from "@some-ui/intent-kit"
 import {
   failed,
   idle,
+  isIntentWorking,
   matchIntent,
   succeeded,
   working,
@@ -112,18 +113,7 @@ export const SessionComposer = ({
   )
 
   const anySaving =
-    matchIntent(createIntent.state, {
-      idle: () => false,
-      working: () => true,
-      succeeded: () => false,
-      failed: () => false,
-    }) ||
-    matchIntent(updateIntent.state, {
-      idle: () => false,
-      working: () => true,
-      succeeded: () => false,
-      failed: () => false,
-    })
+    isIntentWorking(createIntent.state) || isIntentWorking(updateIntent.state)
 
   // Whether a fresh `createIntent.start` (a new `POST /sessions`) is unsafe,
   // whichever button is active:
