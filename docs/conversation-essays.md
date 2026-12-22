@@ -153,7 +153,8 @@ quotes.
   being cut, and scroll once the window is full; the lines holding `keep` (the tag the
   essay points at, such as `SomeUI`) are in the key colour, the rest muted. `command` shows
   what was run first, `from` and `to` pick the capture's lines, and `speed` plays it faster
-  (or, under 1, slower). Make the capture with a timestamping tee:
+  (or, under 1, slower). `record:conversation-script` draws it; `record:explainer`, which makes a guide's audio, ignores it
+  for now, as it does a pause card. Make the capture with a timestamping tee:
   `<command> 2>&1 | while IFS= read -r l; do printf '%s %s\n' "$(date +%H:%M:%S.%3N)" "$l"; done > run.log`.
   `adb logcat` prints its own times, so a phone's log needs no tee. The capture is the
   episode's data and stays in its Drive folder, never the repo. Blank lines are left out, a tab shows as
@@ -300,7 +301,7 @@ something in the app, running a command, reading logs or a workflow (the owner, 
 The owner's pick of that mix, 2026-12-22, from four prototypes (Drive
 `podcast/visual-prototypes/`): "go with the mix the session suggested" (#2980). A guide draws
 what follows. Its video isn't produced yet: `record:explainer` makes the audio only and
-ignores a turn's `card`, so a pause card written now waits for the later slices of #2980 that
+ignores a turn's `card`, so a pause or log card written now waits for the later slices of #2980 that
 make a guide's video.
 
 - **While explaining,** the thing working: a real log or terminal capture, never a simulated

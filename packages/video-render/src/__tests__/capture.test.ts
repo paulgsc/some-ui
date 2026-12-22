@@ -97,7 +97,7 @@ describe("a capture as a live log's lines", () => {
     // A file's final newline ends its last line; it adds none.
     expect(captureLines("a\nb\n", { to: 3 })).toEqual({
       ok: false,
-      problems: ["lines 1 to 3 aren't in a capture of 2 lines"],
+      problems: ["lines up to 3 aren't in a capture of 2 lines"],
     })
   })
 
@@ -113,5 +113,29 @@ describe("a capture as a live log's lines", () => {
       start + 200 + CAPTURE_TIMING.stepMs,
       start + 200 + 2 * CAPTURE_TIMING.stepMs,
     ])
+  })
+
+  it("names a range outside the capture as the author wrote it, and asks for a speed above 0", () => {
+    const two = "07:00:00.000 a\n07:00:01.000 b"
+    expect(captureLines(two, { from: 5 })).toEqual({
+      ok: false,
+      problems: ["lines from 5 on aren't in a capture of 2 lines"],
+    })
+    expect(captureLines(two, { to: 9 })).toEqual({
+      ok: false,
+      problems: ["lines up to 9 aren't in a capture of 2 lines"],
+    })
+    expect(captureLines(two, { from: 2, to: 1 })).toEqual({
+      ok: false,
+      problems: ["lines 2 to 1 run backwards: `from` comes first"],
+    })
+    expect(captureLines("a", { to: 2 })).toEqual({
+      ok: false,
+      problems: ["lines up to 2 aren't in a capture of 1 line"],
+    })
+    expect(captureLines(two, { speed: 0 })).toEqual({
+      ok: false,
+      problems: ["speed must be more than 0"],
+    })
   })
 })

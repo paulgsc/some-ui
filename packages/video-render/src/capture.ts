@@ -86,14 +86,30 @@ export function captureLines(
   const from = o.from ?? 1
   const to = o.to ?? Math.max(said, 1)
   const speed = o.speed ?? 1
-  if (from < 1 || to > all.length || from > to)
+  if (from > to && from <= all.length && to >= 1)
     return {
       ok: false,
       problems: [
-        `lines ${String(from)} to ${String(to)} aren't in a capture of ${String(all.length)} lines`,
+        `lines ${String(from)} to ${String(to)} run backwards: \`from\` comes first`,
       ],
     }
-  if (!(speed > 0)) return { ok: false, problems: ["speed is more than 0"] }
+  if (from < 1 || to > all.length || from > to) {
+    // Named as the author wrote the range: a `to` left out isn't theirs.
+    const asked =
+      o.to === undefined
+        ? `lines from ${String(from)} on`
+        : o.from === undefined
+          ? `lines up to ${String(to)}`
+          : `lines ${String(from)} to ${String(to)}`
+    return {
+      ok: false,
+      problems: [
+        `${asked} aren't in a capture of ${String(all.length)} ${all.length === 1 ? "line" : "lines"}`,
+      ],
+    }
+  }
+  if (!(speed > 0))
+    return { ok: false, problems: ["speed must be more than 0"] }
   const picked = all
     .slice(from - 1, to)
     .map((line, i) => ({ line, number: from + i }))
