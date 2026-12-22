@@ -115,10 +115,11 @@ describe("oddsOfFile", () => {
   })
 
   it.each([
+    ["a list with no such day", PLAIN, "2026-02-30"],
     ["a place outside LOCATIONS", { ...PLAIN, location: "Austin, TX" }],
     ["a misnamed fact", { ...PLAIN, years: 4 }],
     ["a fact left out", { ...PLAIN, csDegreeRequired: undefined }],
-  ])("refuses %s", (_, facts) => {
-    expect(oddsOfFile(JSON.stringify([facts]), TODAY).ok).toBe(false)
+  ])("refuses %s", (_, facts, today = TODAY) => {
+    expect(oddsOfFile(JSON.stringify([facts]), today).ok).toBe(false)
   })
 })

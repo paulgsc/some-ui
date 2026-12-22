@@ -225,7 +225,8 @@ const GreenhouseSchema = z.object({
 
 const LeverSchema = z.object({
   text: line,
-  descriptionPlain: text,
+  /** Empty when the posting says it all in its lists. */
+  descriptionPlain: words,
   lists: z.array(z.object({ text: z.string(), content: z.string() })).nullish(),
   additionalPlain: words,
   salaryDescriptionPlain: words,
@@ -290,9 +291,12 @@ function reading<T>(
 }
 
 /** A Greenhouse job. */
-export function greenhouse(body: unknown): Reading {
+export function greenhouse(
+  body: unknown,
+  ref: Extract<PostingRef, { source: "greenhouse" }>
+): Reading {
   return reading(GreenhouseSchema, body, (job) => {
-    const places = job.location.name.split(/\s*[;|]\s*/).filter(Boolean)
+    const places = job.location.name.split(/\s*[;|•]\s*/).filter(Boolean)
     const pay = (job.pay_input_ranges ?? []).map((range) =>
       oneLine(
         `${range.title ?? ""} ${range.currency_type} ${amounts(range.min_cents / 100, range.max_cents / 100)}`
@@ -311,7 +315,12 @@ export function greenhouse(body: unknown): Reading {
         jobType: null,
         pay: pay.join("; ") || null,
         ...posted(job.first_published),
-        applyUrl: job.absolute_url,
+        // Often the company's own page, which the run can't read back to see
+        // whether the posting closed; its link on the board leads there too
+        // (C2736).
+        applyUrl: postingRef(job.absolute_url)
+          ? job.absolute_url
+          : `https://boards.greenhouse.io/${ref.board}/jobs/${ref.id}`,
       },
     }
   })
@@ -325,6 +334,16 @@ export function lever(body: unknown, page: string): Reading {
     const lists = (job.lists ?? []).map(
       (list) => `${oneLine(list.text)}\n${textOf(`<ul>${list.content}</ul>`)}`
     )
+    const description = [
+      job.descriptionPlain,
+      ...lists,
+      job.additionalPlain,
+      job.salaryDescriptionPlain,
+    ]
+      .map((part) => part?.trim())
+      .filter(Boolean)
+      .join("\n\n")
+    if (!description) return unreadable("it has no description")
     const range = job.salaryRange
     const { allLocations, commitment } = job.categories
     return {
@@ -333,15 +352,7 @@ export function lever(body: unknown, page: string): Reading {
         source: "lever",
         title: job.text,
         company,
-        description: [
-          job.descriptionPlain,
-          ...lists,
-          job.additionalPlain,
-          job.salaryDescriptionPlain,
-        ]
-          .map((part) => part?.trim())
-          .filter(Boolean)
-          .join("\n\n"),
+        description,
         places: allLocations,
         remote: saysRemote(job.workplaceType, allLocations),
         jobType: commitment ?? null,
@@ -361,7 +372,9 @@ export function lever(body: unknown, page: string): Reading {
 export function ashbyJob(board: unknown, id: string): unknown {
   const parsed = AshbyBoardSchema.safeParse(board)
   if (!parsed.success) return undefined
-  return parsed.data.jobs.find((job) => job.id === id) ?? null
+  // The board's own page answers an id in either case.
+  const wanted = id.toLowerCase()
+  return parsed.data.jobs.find((job) => job.id.toLowerCase() === wanted) ?? null
 }
 
 /** An Ashby job (`ashbyJob`), and its page, which alone names the company. */

@@ -510,8 +510,10 @@ lapses and frees its slot, so the queue never turns into a backlog to clear.
    decided on the phone that hasn't gone home is still open, or lapses.
 
 2. Read each open pick's posting again with `read` (§3, step 3), by its
-   `applyUrl`. When it answers `closed`, its slot is free: mark it `closed` and say so in the summary. Nothing else frees a
-   slot but a lapse. A pick I took never lapses: one waiting ten days is
+   `applyUrl`. When it answers `closed`, its slot is free: mark it `closed`
+   and say so in the summary. `unreadable`, once read again, leaves the pick
+   open: name it in the summary as one you couldn't check. Nothing else
+   frees a slot but a lapse. A pick I took never lapses: one waiting ten days is
    mine to debrief. The run never writes a decision; only the phone does,
    and a lapse is not one.
 3. Record it in the digest: `queue.open` lists every open pick with its

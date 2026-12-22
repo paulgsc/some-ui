@@ -16,7 +16,7 @@ import { describe, expect, it } from "vitest"
 const GREENHOUSE = {
   absolute_url: "https://job-boards.greenhouse.io/acme/jobs/4461450008",
   location: {
-    name: "Austin, TX; San Francisco, CA | Remote - US | Austin, TX",
+    name: "Austin, TX; San Francisco, CA | Remote - US • Austin, TX",
   },
   title: "Backend Engineer, Data ",
   pay_input_ranges: [
@@ -228,6 +228,33 @@ describe("readPostings", () => {
     })
   })
 
+  it("gives a Greenhouse job on the company's own page by its link on the board, which reads back", async () => {
+    const read = await readOne(LINK.greenhouse, {
+      [API.greenhouse]: {
+        ...GREENHOUSE,
+        absolute_url: "https://acme.example/careers?gh_jid=1",
+      },
+    })
+    const applyUrl = read?.kind === "open" ? read.posting.applyUrl : null
+    expect(applyUrl).toBe("https://boards.greenhouse.io/acme/jobs/1")
+    expect(postingRef(applyUrl ?? "")).toEqual(postingRef(LINK.greenhouse))
+  })
+
+  it("reads a Lever posting that says it all in its lists", async () => {
+    const read = await readOne(LINK.lever, {
+      [API.lever]: { ...LEVER, descriptionPlain: "" },
+    })
+    expect(read?.kind === "open" && read.posting.description).toMatch(
+      /^What you bring\n/
+    )
+  })
+
+  it("finds an Ashby job by its id in either case", async () => {
+    const page = "https://jobs.ashbyhq.com/acme/D3BC"
+    const read = await readOne(page, { [page]: ASHBY_PAGE })
+    expect(read?.kind).toBe("open")
+  })
+
   it("says one figure once when the range is a point", async () => {
     const salaryRange = {
       min: 47,
@@ -311,6 +338,19 @@ describe("readPostings", () => {
       "a posting with no posted time",
       LINK.greenhouse,
       { [API.greenhouse]: { ...GREENHOUSE, first_published: null } },
+    ],
+    [
+      "a Lever posting that says nothing",
+      LINK.lever,
+      {
+        [API.lever]: {
+          ...LEVER,
+          descriptionPlain: "",
+          lists: [],
+          additionalPlain: "",
+          salaryDescriptionPlain: undefined,
+        },
+      },
     ],
     ["a page that can't be read", LINK.lever, { [API.leverPage]: 500 }],
     [

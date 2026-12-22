@@ -57,7 +57,7 @@ async function read(ref: PostingRef, get: Get): Promise<Reading> {
   switch (ref.source) {
     case "greenhouse": {
       if ((await get(url)).status === 404) return { kind: "closed" }
-      return greenhouse(parsed(await ok(get, url)))
+      return greenhouse(parsed(await ok(get, url)), ref)
     }
     case "lever": {
       if ((await get(url)).status === 404) return { kind: "closed" }

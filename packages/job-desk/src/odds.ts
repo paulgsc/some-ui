@@ -86,6 +86,9 @@ export function oddsOfFile(
   raw: string,
   today: string
 ): Parsed<ReadonlyArray<Odds>> {
+  if (!z.iso.date().safeParse(today).success) {
+    return { ok: false, problem: `${today} is no day` }
+  }
   const parsed = parseWith(z.array(FactsSchema), "a list of facts", raw)
   return parsed.ok
     ? { ok: true, value: parsed.value.map((facts) => oddsOf(facts, today)) }
