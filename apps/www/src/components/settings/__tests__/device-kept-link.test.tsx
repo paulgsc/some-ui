@@ -17,7 +17,7 @@ afterEach(cleanup)
 describe("the way to a kind kept for good (C2776)", () => {
   // Those whose page is told which of its records to open on.
   it.each<[KeptPage, string]>([
-    ["reflections", "/sessions?show=reflected"],
+    ["reflections", "/sessions?show=written"],
     ["ideas", "/journal/ideas?view=home"],
     ["rustCards", "/rust-rounds?view=cards"],
     ["rustWeek", "/rust-rounds"],

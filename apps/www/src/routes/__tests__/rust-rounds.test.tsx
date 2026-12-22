@@ -50,6 +50,13 @@ afterAll(() => {
 })
 
 describe("Rust Rounds' page", () => {
+  it("reads the cards from the address, and drops anything else", () => {
+    const validate = Route.options.validateSearch
+    if (typeof validate !== "function") throw new Error("no validateSearch")
+    expect(validate({ view: "cards" })).toEqual({ view: "cards" })
+    expect(validate({ view: "week" })).toEqual({})
+  })
+
   it("opens on the week", () => {
     vi.spyOn(Route, "useSearch").mockReturnValue({})
     render(<RustRoundsRoute />)

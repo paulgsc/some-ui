@@ -164,7 +164,7 @@ const SessionsRoute = routeComponent(Route)
 let deletes: Array<string>
 let deleteStatus = 200
 /** What the address asks the list to show (`?show=`). */
-let search: { show?: "reflected" } = {}
+let search: { show?: "written" } = {}
 
 const EVENING = sessionRecord({ id: "session-1", name: "Evening reading" })
 
@@ -264,7 +264,14 @@ describe("sessions list on the phone", () => {
     expect(screen.queryByText('"Particles again."')).toBeNull()
   })
 
-  it("opens on the sessions with reflections when a link asks for them, with All a tap away (C2776)", () => {
+  it("reads the filter a link names from the address, and drops any other", () => {
+    const validate = Route.options.validateSearch
+    if (typeof validate !== "function") throw new Error("no validateSearch")
+    expect(validate({ show: "written" })).toEqual({ show: "written" })
+    expect(validate({ show: "drafts" })).toEqual({})
+  })
+
+  it("opens on the sessions with a written reflection when a link asks for them, with All a tap away (C2776)", () => {
     rows.list = [
       EVENING,
       sessionRecord({ id: "session-2", name: "Morning drill" }),
@@ -276,7 +283,15 @@ describe("sessions list on the phone", () => {
       atMs: null,
       body: { kind: "text", text: "Particles again." },
     })
-    search = { show: "reflected" }
+    // One-tap answers are no written reflection, and stay on this phone.
+    reflections.keep({
+      id: "r-3",
+      sessionId: "session-2",
+      createdAt: new Date().toISOString(),
+      atMs: null,
+      body: { kind: "answers", answers: { difficulty: "right" } },
+    })
+    search = { show: "written" }
     render(withQueryClient(<SessionsRoute />))
     expect(screen.getByText("Evening reading")).toBeTruthy()
     expect(screen.queryByText("Morning drill")).toBeNull()

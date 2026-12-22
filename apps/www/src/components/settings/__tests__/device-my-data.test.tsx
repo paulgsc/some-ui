@@ -267,7 +267,9 @@ describe("My data's overview", () => {
     })
     for (const kind of RECORD_KINDS) {
       const way = KEPT_WAYS[kind]
-      if (way.kind === "none") expect(row(kind)?.textContent).toContain(way.why)
+      expect(row(kind)?.textContent).toContain(
+        way.kind === "none" ? way.why : way.line
+      )
     }
   })
 
@@ -283,6 +285,7 @@ describe("My data's overview", () => {
     for (const label of [MY_DATA.tiles.home, MY_DATA.tiles.recordings])
       fireEvent.click(screen.getByRole("button", { name: new RegExp(label) }))
     expect(scrolled).toHaveBeenCalledTimes(2)
+    expect(document.activeElement).toBe(list)
     expect(way(MY_DATA.where.open)).toBe("/settings/data/phone")
     // Each kind is named by its bar and by its row, each a link.
     const lens = screen.getAllByText("Grammar lens takes")

@@ -67,11 +67,16 @@ export const KEPT_FOR_GOOD: Readonly<Record<RecordKind, string>> = {
  */
 export const KEPT_WAY_WORDS = {
   onThisPhone: "Opens the ones on this phone.",
-  reflections: "Opens the study sessions on this phone that have them.",
+  reflections:
+    "Opens the study sessions with a written one still on this phone.",
+  ideas: "Opens the ones home keeps, but for those you set aside.",
+  jobs: "Opens your applications and what came of each. Home counts every step.",
+  self: "Opens your history, from the day tracking began.",
   korean:
     "Opens your word sets. The rest of this record can't be opened here yet.",
-  week: "Opens the newest week on this phone. Earlier ones can't be opened here yet.",
-  sittings: "Opens the videos you made in sittings, each with its time spent.",
+  week: "Opens the newest week on this phone, or the cards when it has none. Earlier weeks can't be opened here yet.",
+  sittings:
+    "Opens your videos made in sittings. Time spent is inside each one.",
   noPage: "There's no page for these on this phone yet.",
   homeCant: "Home can't show these on this phone yet.",
 } as const

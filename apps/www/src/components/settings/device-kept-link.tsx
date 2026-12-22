@@ -30,7 +30,7 @@ export const KeptLink = forwardRef<HTMLAnchorElement, KeptLinkProps>(
           <Link
             ref={ref}
             to="/sessions"
-            search={{ show: "reflected" }}
+            search={{ show: "written" }}
             {...link}
           />
         )

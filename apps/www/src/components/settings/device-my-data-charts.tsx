@@ -16,7 +16,7 @@
  *   100 on the dark one.
  *
  * Each chart leads to what it counts where one list answers it (EDGES,
- * #4159; C2776): a kind's bar, and its row in the tables, to that kind's
+ * #4159; C2777): a kind's bar, and its row in the tables, to that kind's
  * list; where recordings are, to what fills this phone, which lists what
  * isn't on home. Growth leads nowhere: no list holds one week of every kind.
  *
@@ -256,7 +256,8 @@ export const WhereBar = ({
 }): JSX.Element => {
   const total = WHERE_ORDER.reduce((n, part) => n + where[part], 0)
   const parts = WHERE_ORDER.filter((part) => where[part] > 0)
-  const offHome = total - where.home - where.aside
+  // One not placed yet may be on home, so it alone offers no way.
+  const offHome = where.phone + where.going + where.refused
   return (
     <Card title={MY_DATA.where.title} sub={recordingsCount(total)}>
       <div

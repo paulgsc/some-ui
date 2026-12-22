@@ -316,12 +316,12 @@ type ListProps = {
   refreshError?: { error: IntentError; retry: () => void }
 }
 
-/** `?show=reflected`: the phone's list, opened on the sessions with reflections. */
-type SessionsSearch = { show?: "reflected" }
+/** `?show=written`: the phone's list, opened on the sessions with a written reflection. */
+type SessionsSearch = { show?: "written" }
 
 const validateSessionsSearch = (
   search: Record<string, unknown>
-): SessionsSearch => (search.show === "reflected" ? { show: "reflected" } : {})
+): SessionsSearch => (search.show === "written" ? { show: "written" } : {})
 
 /** The phone's list under the filter a link names: a list of its own for each. */
 const PhoneSessions = ({

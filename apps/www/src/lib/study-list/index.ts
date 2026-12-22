@@ -3,7 +3,7 @@
  * tab, each study session declared once for `@some-ui/shared`'s
  * `Collection`. It orders by when a session last moved or by name, filters
  * by where it stands (in progress, a draft, completed) and by whether it has
- * reflections to read here (C2776), and each session keeps its edges:
+ * a written reflection here (C2776), and each session keeps its edges:
  *
  * - **open**: its page, the composer for a draft and the player otherwise
  *   (`StudyPage`, which the host's link opens);
@@ -92,14 +92,14 @@ export type StudyKind = CollectionKind<
   SessionRecord,
   StudyPage,
   "recent" | "oldest" | "name",
-  "going" | "drafts" | "finished" | "reflected",
+  "going" | "drafts" | "finished" | "written",
   never
 >
 
 const WORDS = STUDY_LIST
 
-/** The study list, where `reflected` names each session with reflections to read here. */
-export const studySessions = (reflected: ReadonlySet<string>): StudyKind =>
+/** The study list, where `written` names each session with a written reflection here. */
+export const studySessions = (written: ReadonlySet<string>): StudyKind =>
   declareKind<SessionRecord>()({
     id: (session) => session.id,
     name: (session) => session.name,
@@ -134,9 +134,9 @@ export const studySessions = (reflected: ReadonlySet<string>): StudyKind =>
         label: WORDS.filters.finished,
         keeps: (session) => session.status === "completed",
       },
-      reflected: {
-        label: WORDS.filters.reflected,
-        keeps: (session) => reflected.has(session.id),
+      written: {
+        label: WORDS.filters.written,
+        keeps: (session) => written.has(session.id),
       },
     },
     edges: { open: studyPage },

@@ -252,7 +252,7 @@ export const PhoneStudyList = ({
 }: {
   sessions: ReadonlyArray<SessionRecord>
   /** The filter a link opens it under (My data's Written reflections). */
-  initialFilter?: "reflected"
+  initialFilter?: "written"
 }): JSX.Element => {
   const { kept } = useReflections()
   // The session whose reflections are open here, if any.
@@ -287,8 +287,10 @@ export const PhoneStudyList = ({
     },
   ]
   const read = sessions.find((session) => session.id === reading) ?? null
-  const reflected = new Set(
-    sessions.flatMap(({ id }) => (readHere(id, kept).length > 0 ? [id] : []))
+  const written = new Set(
+    sessions.flatMap(({ id }) =>
+      readHere(id, kept).some((r) => r.body.kind === "text") ? [id] : []
+    )
   )
 
   return (
@@ -304,7 +306,7 @@ export const PhoneStudyList = ({
       </div>
       <HandOffStrip />
       <Collection
-        kind={studySessions(reflected)}
+        kind={studySessions(written)}
         initialFilter={initialFilter}
         records={sessions}
         body={sessionBody}

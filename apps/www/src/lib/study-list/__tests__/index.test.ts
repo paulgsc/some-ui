@@ -60,11 +60,11 @@ describe("the study list as a collection", () => {
     expect(shown.count("finished")).toBe(1)
   })
 
-  it("filters to the sessions with reflections to read here", () => {
+  it("filters to the sessions with a written reflection here", () => {
     const shown = shownOf(
       STUDY_SESSIONS,
       ALL,
-      { order: "recent", filter: "reflected" },
+      { order: "recent", filter: "written" },
       new Set()
     )
     expect(shown.rows.map((row) => row.id)).toEqual(["done"])

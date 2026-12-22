@@ -6,9 +6,9 @@
  * and since when, a kind's list, newest first, and what is kept for good, with how many home keeps of
  * each and since when (MD2b, #2519).
  *
- * What it names leads to it (EDGES, #4159; C2776): each kind kept for good
+ * What it names leads to it (EDGES, #4159): each kind kept for good (C2776)
  * to the page that reads it, or says why none does yet (`lib/my-data`'s
- * `KEPT_WAYS`); a figure to the list that answers it; a receipt to its
+ * `KEPT_WAYS`); a figure to the list that answers it (C2777); a receipt to its
  * kind's list and to what its recording was said for (C2778).
  *
  * Each row of a kind's list says what it is (MD8): when it was recorded, how
@@ -177,7 +177,12 @@ const Section = ({
   title: string
   children: JSX.Element | ReadonlyArray<JSX.Element | null>
 }): JSX.Element => (
-  <section ref={at} className="scroll-mt-20 space-y-2">
+  <section
+    ref={at}
+    tabIndex={at === undefined ? undefined : -1}
+    aria-label={at === undefined ? undefined : title}
+    className="scroll-mt-20 space-y-2 outline-none"
+  >
     <h2 className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
       {title}
     </h2>
@@ -238,9 +243,7 @@ const KeptRow = ({
           {keptLine(record.held[kind])}
         </span>
       ) : null}
-      {line === null ? null : (
-        <span className="text-muted-foreground text-xs">{line}</span>
-      )}
+      <span className="text-muted-foreground text-xs">{line}</span>
     </>
   )
   return way.kind === "open" && hasAudience("apk") ? (
@@ -292,7 +295,11 @@ export const MyDataOverview = ({
 }): JSX.Element => {
   const [tables, setTables] = useState(false)
   const recordings = useRef<HTMLElement>(null)
-  const toRecordings = (): void => recordings.current?.scrollIntoView()
+  const toRecordings = (): void => {
+    recordings.current?.scrollIntoView()
+    // A screen reader goes there too.
+    recordings.current?.focus({ preventScroll: true })
+  }
   return (
     <div className="space-y-5">
       <Status line={homeLine(overview.home)} />

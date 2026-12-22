@@ -32,12 +32,12 @@ export type KeptPage =
 
 export type KeptWay =
   | (OpenEdge<KeptPage> & {
-      /** What of the kind opens there, when it isn't all home counts. */
-      readonly line: string | null
+      /** What of the kind opens there: no page shows all home counts. */
+      readonly line: string
     })
   | NoEdge<string>
 
-const opens = (page: KeptPage, line: string | null = null): KeptWay => ({
+const opens = (page: KeptPage, line: string): KeptWay => ({
   kind: "open",
   page,
   line,
@@ -47,12 +47,12 @@ const none = (why: string): KeptWay => ({ kind: "none", why })
 export const KEPT_WAYS: Readonly<Record<RecordKind, KeptWay>> = {
   sessions: opens("sessions", WORDS.onThisPhone),
   reflections: opens("reflections", WORDS.reflections),
-  ideas: opens("ideas"),
+  ideas: opens("ideas", WORDS.ideas),
   // No phone sends one of these, and home serves no read of them.
   practice: none(WORDS.homeCant),
   korean: opens("wordSets", WORDS.korean),
-  jobs: opens("jobs"),
-  self: opens("self"),
+  jobs: opens("jobs", WORDS.jobs),
+  self: opens("self", WORDS.self),
   leetype: none(WORDS.noPage),
   "rust-rounds": opens("rustCards", WORDS.onThisPhone),
   "rust-weeks": opens("rustWeek", WORDS.week),
