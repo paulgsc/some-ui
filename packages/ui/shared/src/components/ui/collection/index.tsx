@@ -227,7 +227,7 @@ const SelectRow = ({
     >
       <span
         className={cn(
-          "flex size-11 shrink-0 items-center justify-center rounded-full border",
+          "flex size-11 shrink-0 items-center justify-center self-start rounded-full border",
           selected && "bg-foreground text-background"
         )}
         aria-hidden

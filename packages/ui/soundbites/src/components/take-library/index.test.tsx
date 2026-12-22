@@ -870,6 +870,45 @@ describe("one home for every take", () => {
     expect(screen.queryByText("Later moment")).toBeNull()
   })
 
+  it("calls no moment missed when home keeps no take at all", async () => {
+    render(
+      <TakeLibrary
+        ports={ports({
+          home: home({
+            takes: () =>
+              Promise.resolve({
+                kind: "read",
+                page: { takes: [], total: 0, matched: null, by: "newest" },
+              }),
+          }),
+        })}
+        pair={null}
+        compartment="bite"
+        initialChips={{ topic: { key: "game:401772", label: "The game" } }}
+        gaps={() => [{ key: "m1", at: BITE.recordedAt, body: "A moment" }]}
+      />
+    )
+    await settle()
+    expect(screen.getByText(W.none)).toBeTruthy()
+    expect(screen.queryByText("A moment")).toBeNull()
+  })
+
+  it("names the topic it opened on by its takes once it is let go", async () => {
+    render(
+      <TakeLibrary
+        ports={ports()}
+        pair={null}
+        compartment="bite"
+        initialChips={{ topic: { key: "game:401772", label: W.picked } }}
+      />
+    )
+    await settle()
+    fireEvent.click(screen.getByRole("button", { name: /^What you picked/ }))
+    await settle()
+    expect(screen.getByRole("button", { name: /^49ers vs Rams/ })).toBeTruthy()
+    expect(screen.queryByText(W.picked)).toBeNull()
+  })
+
   it("leads its topics with the one it opened on, and moves none when one is picked", async () => {
     const topics = (): Array<string> =>
       Array.from(

@@ -771,6 +771,20 @@ const Said = ({
 const NONE: ReadonlySet<string> = new Set()
 
 /**
+ * What `rows` are about, as their chips are offered: the one the page
+ * `opened` on first, by the takes' name for it where one has it, then each
+ * as the rows first name it.
+ */
+function topicsOf(
+  rows: ReadonlyArray<TakeRow>,
+  opened: TakeTopic | null
+): ReadonlyArray<TakeTopic> {
+  const topics = rows.flatMap(({ topic }) => topic ?? [])
+  if (opened === null) return topics
+  return [topics.find(({ key }) => key === opened.key) ?? opened, ...topics]
+}
+
+/**
  * `rows` with one name for each topic, whoever told of it: the one the page
  * was opened on or picked, else home's, else this phone's, which may know a
  * game only by its day.
@@ -938,10 +952,7 @@ export const TakeLibrary = ({
   const kind = takesKind({
     compartment,
     stations: stations?.names ?? [],
-    // The one the page opened on leads, then each as the takes first name it.
-    topics: [initialChips?.topic, ...takes.map(({ topic }) => topic)].filter(
-      (topic) => topic != null
-    ),
+    topics: topicsOf(takes, initialChips?.topic ?? null),
     shelf:
       page?.takes
         .map((take) => stations?.station(take) ?? null)
