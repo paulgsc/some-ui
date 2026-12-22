@@ -69,6 +69,15 @@ export type ReconcileRuntime = {
   readonly dispatch: (intent: ReconcileIntent) => void
   /** The screen is showing: reads. Returns the detach, which stops playing. */
   readonly attach: () => () => void
+  /**
+   * Keeps each of `ids` as it is, one at a time through the same act as a
+   * take's own Keep (C2654), and resolves with how many home kept or had
+   * nothing left to settle on; 0, asking nothing, while another act or ask
+   * is under way. Stops once the screen is left.
+   */
+  readonly keepMany: (ids: ReadonlyArray<string>) => Promise<number>
+  /** Stops take `id` playing, if it is: its row left the screen. */
+  readonly hidden: (id: string) => void
 }
 
 export function createReconcile(ports: ReconcilePorts): ReconcileRuntime {
@@ -169,10 +178,52 @@ export function createReconcile(ports: ReconcilePorts): ReconcileRuntime {
     }
   }
 
+  /** Resolves once no act is under way, or the screen was left. */
+  const actSettled = (): Promise<void> =>
+    new Promise((resolve) => {
+      const check = (): void => {
+        if (state.acting !== null && attached) return
+        off()
+        resolve()
+      }
+      const off = subscribe(check)
+      check()
+    })
+
+  const listed = (id: string): boolean =>
+    state.read.kind === "read" &&
+    state.read.page.takes.some((take) => take.id === id)
+
+  async function keepMany(ids: ReadonlyArray<string>): Promise<number> {
+    if (state.acting !== null || state.hearAgain.asking !== null) return 0
+    let kept = 0
+    for (const id of ids) {
+      if (!attached) break
+      if (!listed(id)) continue
+      send({ type: "act", id, act: "keep" })
+      await actSettled()
+      if (!listed(id)) kept += 1
+      // Home didn't take it: the rest wait for another try.
+      else break
+    }
+    // The collection says how many were kept, over the list: one notice.
+    if (state.said?.kind === "kept" || state.said?.kind === "settled") {
+      send({ type: "noticeDismissed" })
+    }
+    return kept
+  }
+
   return {
     getSnapshot: () => state,
     subscribe,
     dispatch: (intent) => send(intent),
+    keepMany,
+    hidden(id): void {
+      const { playback } = state
+      if (playback.kind !== "quiet" && playback.id === id) {
+        send({ type: "stop" })
+      }
+    },
     attach(): () => void {
       attached = true
       const unhear = ports.deletes?.((ids) => {

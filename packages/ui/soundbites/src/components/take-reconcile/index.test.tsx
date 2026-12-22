@@ -317,6 +317,105 @@ describe("Takes › Needs your attention (HEARD3)", () => {
     expect(back[0]?.getAttribute("href")).toBe("#question:a-time-you:")
   })
 
+  it("keeps a selection at once, each through Keep, and says how many (C2654)", async () => {
+    const sent: Array<[string, string]> = []
+    render(
+      <TakeReconcile
+        ports={{
+          home: home(listed([FAILED, GARBLED]), (id, act) => {
+            sent.push([id, act])
+            return Promise.resolve("kept")
+          }),
+          player: quietPlayer,
+        }}
+        pair={null}
+        Link={Link}
+      />
+    )
+    await settle()
+    fireEvent.click(
+      screen.getByRole("button", { name: COLLECTION_WORDS.select })
+    )
+    for (const take of [FAILED, GARBLED]) {
+      fireEvent.click(
+        screen.getByRole("checkbox", {
+          name: COLLECTION_WORDS.selectName(takeName(take)),
+        })
+      )
+    }
+    fireEvent.click(screen.getByRole("button", { name: /Keep as they are/ }))
+    for (let n = 0; n < 6; n += 1) await settle()
+    expect([...sent].sort()).toEqual([
+      ["r1", "keep"],
+      ["s1", "keep"],
+    ])
+    expect(screen.getByText(W.many.kept(2))).toBeTruthy()
+    expect(screen.getByText(W.none)).toBeTruthy()
+    // One notice says it: the take's own "kept" was closed.
+    expect(screen.queryByText(W.done.keep)).toBeNull()
+  })
+
+  it("does nothing on a tap while home is told of another act", async () => {
+    const onDelete = vi.fn()
+    render(
+      <TakeReconcile
+        ports={{
+          home: home(
+            listed([FAILED, GARBLED]),
+            () => new Promise<ActAnswer>(() => undefined)
+          ),
+          player: quietPlayer,
+        }}
+        pair={null}
+        Link={Link}
+        deletable={(take) => take.of === "studio"}
+        onDelete={onDelete}
+      />
+    )
+    await settle()
+    fireEvent.click(
+      screen.getByRole("button", { name: named(W.acts.keep, GARBLED) })
+    )
+    await settle()
+    expect(screen.getByText(W.acting)).toBeTruthy()
+    fireEvent.click(
+      screen.getByRole("button", { name: named(W.acts.delete, FAILED) })
+    )
+    expect(onDelete).not.toHaveBeenCalled()
+  })
+
+  it("stops what plays once a chip hides its take", async () => {
+    const stop = vi.fn()
+    render(
+      <TakeReconcile
+        ports={{
+          home: {
+            ...home(listed([FAILED, GARBLED])),
+            audio: () => Promise.resolve(new Blob(["a"])),
+          },
+          player: {
+            play: () => ({ ended: new Promise(() => undefined), stop }),
+          },
+        }}
+        pair={null}
+        Link={Link}
+      />
+    )
+    await settle()
+    fireEvent.click(
+      screen.getByRole("button", { name: W.play(takeName(FAILED)) })
+    )
+    await settle()
+    await settle()
+    expect(
+      screen.getByRole("button", { name: W.stop(takeName(FAILED)) })
+    ).toBeTruthy()
+    const chips = screen.getByRole("group", { name: COLLECTION_WORDS.filters })
+    fireEvent.click(within(chips).getByText(W.codes.sparse.name))
+    await settle()
+    expect(stop).toHaveBeenCalled()
+  })
+
   it("drops a take the build's delete path deleted", async () => {
     let tell: (ids: ReadonlyArray<string>) => void = () => undefined
     render(

@@ -1,15 +1,16 @@
 /**
  * The takes needing attention as a collection (EDGES, #3981; C2652): one
  * kind, declared once for `@some-ui/shared`'s `Collection`. It orders by
- * when each take was said, filters by each problem code (owner, #3070: one
- * code each, never one bucket; a take with two shows under both), and
+ * when each take was said, filters by each problem code a take carries
+ * (owner, #3070: one code each, never one bucket; a take with two shows
+ * under both; a code no take carries shows no chip), and
  * relates each take across to the page it can be said again from (#3339,
  * `./source`'s `SourcePage`, which the build links).
  *
- * Nothing is many-ready yet: Keep discards nothing, but the collection's
- * many-ready acts don't name it yet, so each take keeps its own Keep. Delete
- * is never one of them: it goes one take at a time through the build's
- * delete path (My data's, LA19), as before. Pure; every word is `./words`'.
+ * Keep is many-ready (C2654): it clears the flag and keeps the take, so a
+ * selection can be kept at once. Delete is never one of them: it goes one
+ * take at a time through the build's delete path (My data's, LA19), as
+ * before. Pure; every word is `./words`'.
  */
 import type { CollectionKind, Filter } from "@some-ui/shared"
 import { declareKind } from "@some-ui/shared"
@@ -49,7 +50,7 @@ export type AttentionKind = CollectionKind<
   SourcePage,
   "newest" | "oldest",
   ProblemCode,
-  never
+  "keep"
 >
 
 export const ATTENTION_KIND: AttentionKind = declareKind<AttentionTake>()({
@@ -91,5 +92,13 @@ export const ATTENTION_KIND: AttentionKind = declareKind<AttentionTake>()({
         : [{ label: WORDS.source[source.kind], page: sourcePage(source) }]
     },
   },
-  acts: {},
+  acts: {
+    keep: {
+      does: "keep",
+      label: WORDS.many.keep,
+      applies: () => true,
+      doing: WORDS.many.keeping,
+      done: WORDS.many.kept,
+    },
+  },
 })

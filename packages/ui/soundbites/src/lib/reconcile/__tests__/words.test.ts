@@ -39,6 +39,7 @@ function everyWord(): Array<string> {
     stop,
     fetching,
     actName,
+    many,
     ...fixed
   } = RECONCILE_WORDS
   return [
@@ -55,6 +56,8 @@ function everyWord(): Array<string> {
     ...Object.values(orders),
     ...[play, stop, fetching].map((say) => say("A Rust Rounds take")),
     actName(acts.keep, "A Rust Rounds take"),
+    many.keep,
+    ...[0, 1, 3].flatMap((n) => [many.keeping(n), many.kept(n)]),
     ...OFS.map(of),
     ...Object.values(acts),
     ...Object.values(done),

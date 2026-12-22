@@ -12,13 +12,21 @@
  *
  * Delete is the build's: `onDelete` opens its delete path (My data's, LA19)
  * on one take, which tells the runtime what went (`ports.deletes`). Nothing
- * here deletes many.
+ * here deletes many: what a selection can do is Keep (C2654), which keeps
+ * each take.
  */
 import type { JSX, ReactNode } from "react"
 import { useEffect, useState, useSyncExternalStore } from "react"
 import { assertNever, cn } from "@some-ui/core-utils"
 import type { ActEdge, PageLink, PreviewEdge } from "@some-ui/shared"
-import { Button, Collection, Dot, Notice, Reading } from "@some-ui/shared"
+import {
+  Button,
+  Collection,
+  createCollectionActs,
+  Dot,
+  Notice,
+  Reading,
+} from "@some-ui/shared"
 import {
   HearAgainNote,
   HearAgainNotices,
@@ -39,7 +47,10 @@ import type {
   ReconcileIntent,
   ReconcileState,
 } from "@soundbites/lib/reconcile/model"
-import type { ReconcilePorts } from "@soundbites/lib/reconcile/runtime"
+import type {
+  ReconcilePorts,
+  ReconcileRuntime,
+} from "@soundbites/lib/reconcile/runtime"
 import { createReconcile } from "@soundbites/lib/reconcile/runtime"
 import type { SourcePage } from "@soundbites/lib/reconcile/source"
 import { RECONCILE_WORDS } from "@soundbites/lib/reconcile/words"
@@ -90,11 +101,17 @@ const TakeBody = ({
   take,
   state,
   keptForGood,
+  runtime,
 }: {
   take: AttentionTake
   state: ReconcileState
   keptForGood: boolean
+  runtime: ReconcileRuntime
 }): JSX.Element => {
+  const { id } = take
+  // What plays stops once its row leaves the screen with its Stop (a chip
+  // picked that hides it, or Select).
+  useEffect(() => (): void => runtime.hidden(id), [runtime, id])
   const codes = codesOfTake(take)
   const { language } = take.verdict
   const heard = take.heard ?? ""
@@ -151,10 +168,16 @@ const TakeBody = ({
  */
 function bodyOf(
   state: ReconcileState,
-  deletable: (take: AttentionTake) => boolean
+  deletable: (take: AttentionTake) => boolean,
+  runtime: ReconcileRuntime
 ): (take: AttentionTake) => JSX.Element {
   return (take: AttentionTake): JSX.Element => (
-    <TakeBody take={take} state={state} keptForGood={!deletable(take)} />
+    <TakeBody
+      take={take}
+      state={state}
+      keptForGood={!deletable(take)}
+      runtime={runtime}
+    />
   )
 }
 
@@ -190,13 +213,18 @@ function actsOfTake(
   deletable: (take: AttentionTake) => boolean,
   onDelete: TakeReconcileProps["onDelete"]
 ): (take: AttentionTake) => ReadonlyArray<ActEdge> {
+  // One request about takes at a time: while one is out, a tap does
+  // nothing, and the notice over the list says what is under way.
+  const busy = state.acting !== null || state.hearAgain.asking !== null
   return (take) => {
     const name = takeName(take)
     const act = (label: string, run: () => void, danger = false): ActEdge => ({
       kind: "act",
       label,
       named: WORDS.actName(label, name),
-      run,
+      run: (): void => {
+        if (!busy) run()
+      },
       ...(danger ? { danger } : {}),
     })
     const hearAgain = hearAgainOf(state, take)
@@ -266,8 +294,8 @@ const Unread = ({
   }
 }
 
-/** What was just done, or is under way, over the list: one at a time. */
-const Said = ({
+/** What the last act came to, or that one is under way, over the list. */
+const ActSaid = ({
   state,
   dispatch,
 }: {
@@ -276,25 +304,8 @@ const Said = ({
 }): JSX.Element | null => {
   const dismiss = (): void => dispatch({ type: "noticeDismissed" })
   if (state.acting !== null) return <Notice>{WORDS.acting}</Notice>
-  if (state.unplayable !== null) {
-    return (
-      <Notice
-        tone="danger"
-        onDismiss={() => dispatch({ type: "unplayableDismissed" })}
-      >
-        {LIBRARY_WORDS.unplayable}
-      </Notice>
-    )
-  }
   const { said } = state
-  if (said === null) {
-    return (
-      <HearAgainNotices
-        state={state}
-        onDismiss={() => dispatch({ type: "hearAgainDismissed" })}
-      />
-    )
-  }
+  if (said === null) return null
   switch (said.kind) {
     case "kept": {
       return <Notice onDismiss={dismiss}>{WORDS.done[said.act]}</Notice>
@@ -316,6 +327,31 @@ const Said = ({
   }
 }
 
+/** What was just done, or is under way, over the list. */
+const Said = ({
+  state,
+  dispatch,
+}: {
+  state: ReconcileState
+  dispatch: Dispatch
+}): JSX.Element => (
+  <>
+    <ActSaid state={state} dispatch={dispatch} />
+    <HearAgainNotices
+      state={state}
+      onDismiss={() => dispatch({ type: "hearAgainDismissed" })}
+    />
+    {state.unplayable !== null && (
+      <Notice
+        tone="danger"
+        onDismiss={() => dispatch({ type: "unplayableDismissed" })}
+      >
+        {LIBRARY_WORDS.unplayable}
+      </Notice>
+    )}
+  </>
+)
+
 const NOT_DELETABLE = (): boolean => false
 
 export const TakeReconcile = ({
@@ -335,6 +371,12 @@ export const TakeReconcile = ({
   const listed = page?.takes ?? []
   const takes =
     only === undefined ? listed : listed.filter(({ id }) => only.ids.has(id))
+  // The collection's acts, held here: a Keep on the last takes empties the
+  // list, and the collection stays while what it did is said over it.
+  /* oxlint-disable-next-line owner-guard/no-mount-snapshot -- the runtime is made once per mount, as the reconcile's is */
+  const [acts] = useState(createCollectionActs)
+  const ran = useSyncExternalStore(acts.subscribe, acts.getSnapshot)
+  const listing = page !== null && (takes.length > 0 || ran.kind !== "idle")
   return (
     <div className="flex flex-col gap-4">
       <Said state={state} dispatch={dispatch} />
@@ -347,6 +389,7 @@ export const TakeReconcile = ({
         page.total <= listed.length &&
         only.empty}
       {page !== null &&
+        !listing &&
         only === undefined &&
         takes.length === 0 &&
         page.total === 0 && (
@@ -367,9 +410,9 @@ export const TakeReconcile = ({
             </Button>
           </div>
         )}
-      {page !== null && takes.length > 0 && (
+      {listing && (
         <>
-          {only === undefined && (
+          {only === undefined && takes.length > 0 && (
             <p className="text-muted-foreground text-sm" aria-live="polite">
               {WORDS.shown(takes.length, page.total)}
             </p>
@@ -377,11 +420,12 @@ export const TakeReconcile = ({
           <Collection
             kind={ATTENTION_KIND}
             records={takes}
-            body={bodyOf(state, deletable)}
+            body={bodyOf(state, deletable, runtime)}
             preview={previewOf(state, dispatch)}
             actsOf={actsOfTake(state, dispatch, deletable, onDelete)}
-            runs={{}}
+            runs={{ keep: runtime.keepMany }}
             empty={WORDS.none}
+            acts={acts}
             Link={Link}
           />
         </>

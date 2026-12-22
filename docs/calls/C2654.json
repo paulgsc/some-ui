@@ -1,0 +1,23 @@
+{
+  "id": "C2654",
+  "made": "2026-12-22",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/soundbites/src/lib/reconcile/kind.ts",
+    "some-ui:packages/ui/soundbites/src/lib/reconcile/runtime.ts",
+    "some-ui:packages/ui/soundbites/src/components/take-reconcile/index.tsx"
+  ],
+  "chose": "Keep is the takes needing attention's many-ready act: Select, then Keep as they are, keeps each selected take one at a time through the same act as a take's own Keep, stops at the first home doesn't take (the rest stay, and the notice says how many were kept), and closes the take's own 'kept' notice so one notice says it. Delete stays one take at a time through My data's sheet; nothing on this page deletes many.",
+  "options": [
+    "Keep on a selection, one act at a time through the existing Keep (chosen)",
+    "Keep on a selection, every act sent at once",
+    "no Select on this page"
+  ],
+  "gray": "The owner sees Select on Needs your attention and a new button, and how a selection half kept by home is said is a choice no check settles.",
+  "undo": "Record a call that moves this one; set the attention kind's acts back to {} and drop keepMany from the reconcile runtime.",
+  "refs": [
+    "#3981",
+    "#4121",
+    "#3075"
+  ]
+}

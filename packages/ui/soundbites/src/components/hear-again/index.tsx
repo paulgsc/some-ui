@@ -58,12 +58,17 @@ export const HearAgainNote = ({
   const hearAgain = hearAgainOf(state, take)
   if (hearAgain === null) return null
   if (hearAgain.hearing) {
-    return <p className="text-muted-foreground text-xs">{WORDS.hearing}</p>
+    return (
+      <span className="text-muted-foreground block text-xs">
+        {WORDS.hearing}
+      </span>
+    )
   }
+  // A span, so it can sit in a row's words wherever they are drawn.
   return hearAgain.askAgainAt === null ? null : (
-    <p className="text-muted-foreground text-xs">
+    <span className="text-muted-foreground block text-xs">
       {WORDS.askAgainAt(hearAgain.askAgainAt)}
-    </p>
+    </span>
   )
 }
 

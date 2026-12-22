@@ -535,8 +535,8 @@ export function recordTake(
       canRedo: false,
       canLetGo: false,
       unsent: false,
-      // Delete… is the record list's (`./records`), which knows what home
-      // marks deletable.
+      // Delete… is My data's, on its Studio page (C2651), which knows what
+      // home marks deletable.
       canDelete: false,
     },
   }
