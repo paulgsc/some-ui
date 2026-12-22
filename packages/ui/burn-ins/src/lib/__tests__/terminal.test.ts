@@ -468,4 +468,22 @@ describe("the live log (terminal-v3)", () => {
       logLineProblem("line 3", { comment: "07:00:00.000 D scan done" })
     ).toBeNull()
   })
+
+  it("refuses a log that scrolls a badge away before it has spelled itself out, and keeps one that waits", () => {
+    const dense = (gapMs: number): object => ({
+      title: "Dense",
+      lines: [
+        { text: "first", badge: "gap", atMs: 1000 },
+        ...Array.from({ length: 40 }, (_, i) => ({
+          text: `line ${String(i)}`,
+          atMs: 1000 + gapMs * (i + 1),
+        })),
+      ],
+    })
+    const fast = terminal(dense(60), LANDSCAPE, "terminal-v3")
+    expect(fast.ok ? [] : fast.problems.join(" ")).toMatch(
+      /line 1's badge scrolls away before it has spelled itself out/
+    )
+    expect(terminal(dense(400), LANDSCAPE, "terminal-v3").ok).toBe(true)
+  })
 })

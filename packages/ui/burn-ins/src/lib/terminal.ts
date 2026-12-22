@@ -36,7 +36,8 @@
  * is refused, naming the line (`logLineProblem`, which the recorder runs on
  * each line of a capture to name it by its own number). Rows are shown in
  * the order of their times; lines that appear at one time and take more
- * rows than the window holds are refused, since the first would never show. v1 and v2 hold at most `MOST_LINES` lines; v3
+ * rows than the window holds are refused, since the first would never show,
+ * as is a log that would scroll a badge away while it spells itself out. v1 and v2 hold at most `MOST_LINES` lines; v3
  * up to `MOST_LOG_LINES`.
  */
 
@@ -48,6 +49,7 @@ import {
   openness,
   openReach,
   openWidth,
+  REVEAL,
   type BadgeMark,
   type BadgeState,
 } from "./badge"
@@ -437,6 +439,16 @@ export function drawTerminal(
         problems.push(
           `lines ${String((lines[0] ?? 0) + 1)} to ${String((lines.at(-1) ?? 0) + 1)} appear at once in ${String(lines.length)} rows, more than the window's ${String(logDrawing.holds)}: give them times apart`
         )
+    // A badge that spells itself out stays in view until it has: the
+    // renderer counts its state as explained once its reveal ends (BS1).
+    logDrawing.rows.forEach((r, k) => {
+      if (!r.opens || r.badge === undefined) return
+      const off = logDrawing.rows[k + logDrawing.holds]?.atMs
+      if (off !== undefined && off < r.atMs + REVEAL.totalMs)
+        problems.push(
+          `line ${String(r.line + 1)}'s badge scrolls away before it has spelled itself out: give the lines after it ${String(r.atMs + REVEAL.totalMs - off)} ms more`
+        )
+    })
   }
   if (problems.length > 0) return { ok: false, problems }
   const top = areaY + (areaHeight - linesHeight) / 2
