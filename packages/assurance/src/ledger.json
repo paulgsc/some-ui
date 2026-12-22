@@ -5173,13 +5173,7 @@
     {
       "store": "phone:device_leetype_session_file",
       "class": "record",
-      "growth": "Per LeetType session file the person picks from storage (whole body kept); nothing lets them go yet (#1921), counts toward the pool.",
-      "family": "what-is-kept"
-    },
-    {
-      "store": "phone:device_storage_notice",
-      "class": "telemetry",
-      "growth": "bounded: one row (id = 1), the count of rounds removed not yet shown; nothing adds to it, so it only shrinks.",
+      "growth": "Per LeetType session file the person picks from storage or keeps from home's list (whole body kept); nothing lets them go yet (#1921), counts toward the pool.",
       "family": "what-is-kept"
     },
     {

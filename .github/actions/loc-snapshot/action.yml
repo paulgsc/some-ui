@@ -10,9 +10,8 @@ description: >-
 # build ships the tracked placeholder and the widget stays out of the header.
 #
 # No secret of its own. This repository is read with the job's own token and
-# the server is public, so is cloned with none: nothing here needs the route
-# snapshot's SERVER_ROUTES_DISPATCH_TOKEN (a read/write token on the server) or
-# a new one. If the server were made private, the clone below fails, the script
+# the server is public, so is cloned with none: nothing here needs the owner's
+# GitHub App (REPO_SYNC_APP_CLIENT_ID) or a new token. If the server were made private, the clone below fails, the script
 # reports it and exits 1, and that is the moment to give this step a credential.
 #
 # Needs Nix set up first (./.github/actions/nix-setup), for a Node that runs

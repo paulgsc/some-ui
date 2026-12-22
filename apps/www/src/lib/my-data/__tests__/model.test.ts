@@ -366,6 +366,7 @@ describe("a kind's list", () => {
         deletable: false,
         wentAt: null,
         refused: null,
+        saidFor: null,
       },
       {
         id: "on-home",
@@ -378,6 +379,7 @@ describe("a kind's list", () => {
         deletable: true,
         wentAt: null,
         refused: null,
+        saidFor: null,
       },
       {
         id: "let-go",
@@ -390,6 +392,7 @@ describe("a kind's list", () => {
         deletable: false,
         wentAt: null,
         refused: null,
+        saidFor: null,
       },
       {
         id: "aside",
@@ -402,6 +405,7 @@ describe("a kind's list", () => {
         deletable: false,
         wentAt: null,
         refused: null,
+        saidFor: null,
       },
     ])
     expect(view.notes).toBe(4)

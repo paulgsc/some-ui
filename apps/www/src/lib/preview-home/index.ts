@@ -12,7 +12,7 @@
  * shows its callouts and says where the clip will play.
  */
 import { readAs } from "@some-ui/core-utils"
-import type { HomeRead } from "@some-ui/soundbites"
+import type { HomeRead } from "@some-ui/core-utils"
 import type { KeptChoice } from "@some-ui/video-render"
 import { PreviewOfferSchema } from "@some-ui/video-render"
 import { z } from "zod"

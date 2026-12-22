@@ -15,6 +15,7 @@
     "lint": "pnpm lint:js && pnpm typecheck",
     "lint:js": "oxlint --type-aware",
     "test": "vitest run",
+    "test:apart": "sudo -n env \"PATH=$PATH\" vitest run scripts/apart.test.ts",
     "typecheck": "tsc --noEmit",
     "monday": "tsx scripts/monday.ts"
   },

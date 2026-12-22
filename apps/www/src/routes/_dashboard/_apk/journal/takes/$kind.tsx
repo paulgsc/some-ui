@@ -1,5 +1,6 @@
 import type { JSX } from "react"
 import { useEffect } from "react"
+import { ABOUT_STORES } from "@/routes/_dashboard/_apk/-about-stores"
 import {
   gameOfTopic,
   halfName,
@@ -18,9 +19,7 @@ import type {
 } from "@some-ui/soundbites"
 import {
   isCompartment,
-  keptIdeaStore,
   LIBRARY_WORDS,
-  phoneProjectStore,
   phoneSoundbiteKeeping,
   STUDIO_WORDS,
   TakeLibrary,
@@ -32,18 +31,11 @@ import type { MomentsQueryOptions } from "@/lib/game-moments"
 import { gameMomentsQuery } from "@/lib/game-moments"
 import { keepSoundbites } from "@/lib/soundbite-keeping"
 import { noteOfTake } from "@/lib/take-about"
-import type { AboutStores } from "@/lib/take-about"
 import { takePorts } from "@/lib/take-library/ports"
 import { libraryUses } from "@/lib/take-uses"
 import { PairHomeLink } from "@/components/pair-home-link"
 import { StudioPage } from "@/components/studio/layout"
 import { UseMark } from "@/components/take-uses"
-
-/** This phone's ideas and videos, for what each take was said for. */
-const STORES: AboutStores = {
-  ideas: () => keptIdeaStore().list() ?? [],
-  videos: () => phoneProjectStore().list(),
-}
 
 /**
  * What this phone can name that a take's ref only points at: a game bite's
@@ -61,7 +53,7 @@ const NAMES: TakeNames = {
 /** Takes' ports, in the Android app alone (`build.paths.ts`). */
 const PORTS =
   import.meta.env.VITE_DEVICE_BACKEND === "true"
-    ? { ...takePorts(STORES), names: NAMES }
+    ? { ...takePorts(ABOUT_STORES), names: NAMES }
     : null
 
 /** Each take's mark of what uses it (INUSE), in the Android app alone. */
@@ -131,7 +123,7 @@ function missedOf(
 }
 
 /**
- * One compartment of Studio's Takes (TAKES3, #3069): its takes as cards,
+ * One compartment of Studio's Takes (TAKES3, #3069): its takes in one list,
  * each saying what it was said for (TAKES2, #3068), under chips for where
  * each is, its station, what it is about and how it stands, each with its
  * count, in the order picked (#3219). `?about=` (as home keys it,

@@ -30,10 +30,13 @@ name: Server route snapshot
 #                                                collaborators only)
 #   workflow_dispatch                            resync
 #
-# Needs the SERVER_ROUTES_DISPATCH_TOKEN secret: a fine-grained token on
-# paulgsc/server with Actions read/write, which `gh workflow run` needs. The
-# default GITHUB_TOKEN cannot reach another repository. Without it the job
-# fails, naming the secret, rather than silently resyncing nothing.
+# Needs the owner's GitHub App, installed on both repositories: the
+# REPO_SYNC_APP_CLIENT_ID variable and the REPO_SYNC_APP_PRIVATE_KEY secret,
+# named the same in paulgsc/server. Each run makes its own token from them,
+# good for an hour at most and revoked as the job ends, for paulgsc/server
+# alone with Actions read/write, which `gh workflow run` needs. The default
+# GITHUB_TOKEN cannot reach another repository. With either missing the job
+# fails, naming it, rather than silently resyncing nothing.
 on:
   push:
     branches: [main]
@@ -88,17 +91,40 @@ jobs:
           COMMENT_ID: ${{ github.event.comment.id }}
         run: gh api --method POST "repos/$GITHUB_REPOSITORY/issues/comments/$COMMENT_ID/reactions" -f content=eyes > /dev/null
 
+      # Whether each is set, never the key itself, reaches this shell.
+      - name: The app's id and key are set
+        if: steps.target.outputs.skip != 'true'
+        env:
+          HAS_ID: ${{ vars.REPO_SYNC_APP_CLIENT_ID != '' }}
+          HAS_KEY: ${{ secrets.REPO_SYNC_APP_PRIVATE_KEY != '' }}
+        run: |
+          set -euo pipefail
+          missing=""
+          if [ "$HAS_ID" != true ]; then missing="the REPO_SYNC_APP_CLIENT_ID variable"; fi
+          if [ "$HAS_KEY" != true ]; then missing="${missing:+$missing and }the REPO_SYNC_APP_PRIVATE_KEY secret"; fi
+          if [ -n "$missing" ]; then
+            echo "::error title=Route snapshot not resynced::Not set: $missing. See the header of .github/workflows/server-route-snapshot.yml."
+            exit 1
+          fi
+
+      - name: Make a token for paulgsc/server
+        id: app
+        if: steps.target.outputs.skip != 'true'
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.REPO_SYNC_APP_CLIENT_ID }}
+          private-key: ${{ secrets.REPO_SYNC_APP_PRIVATE_KEY }}
+          owner: paulgsc
+          repositories: server
+          permission-actions: write
+
       # The server's workflow cancels its own older runs on main, so several
       # dispatches close together end in one sync against the latest state.
       - name: Run the server's sync
         if: steps.target.outputs.skip != 'true'
         env:
-          GH_TOKEN: ${{ secrets.SERVER_ROUTES_DISPATCH_TOKEN }}
+          GH_TOKEN: ${{ steps.app.outputs.token }}
         run: |
           set -euo pipefail
-          if [ -z "$GH_TOKEN" ]; then
-            echo "::error title=Route snapshot not resynced::SERVER_ROUTES_DISPATCH_TOKEN is not set. See the header of .github/workflows/server-route-snapshot.yml."
-            exit 1
-          fi
           gh workflow run routes.yml --repo paulgsc/server --ref main
           echo "Dispatched paulgsc/server's routes.yml on main. Its sync job opens, updates or closes the route snapshot PR." >> "$GITHUB_STEP_SUMMARY"

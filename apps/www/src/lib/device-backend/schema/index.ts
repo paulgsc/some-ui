@@ -4,15 +4,15 @@
  * included), so a row here is one `file_host` could take verbatim. Each table
  * names its source migration and anything left out.
  *
- * Three tables are the device's own: `device_storage_notice` (migration 3),
- * removals not yet shown (`device-backend/storage`);
- * `device_leetype_session_file` (4), the LeetType session files picked
- * from storage, which no server serves (`content-store`); and
+ * Two tables are the device's own: `device_leetype_session_file` (migration
+ * 4), the LeetType session files picked from storage, which no server serves
+ * (`content-store`); and
  * `device_home_answer` (6), the `ETag` the sync from home last read at each
  * address (`home-sync`). Migration 7 drops the phone's copy of home's
  * Leetype rounds (`leetype_round` and the tables beside it, from 1 and 2),
  * which nothing on the phone read. Migration 8 drops `presence_leases`
- * (from 1), which nothing on the phone read either.
+ * (from 1), which nothing on the phone read either. Migration 9 drops
+ * `device_storage_notice` (from 3), which nothing wrote to since 7.
  *
  * Migrations are append-only, numbered by `PRAGMA user_version`. Never edit a
  * shipped entry: a phone that ran it will not run it again.
@@ -183,6 +183,13 @@ const MIGRATIONS: ReadonlyArray<string> = [
   // screen, never a record the person made.
   `
   DROP TABLE IF EXISTS presence_leases;
+  `,
+  // 9 - device only: the notice of bundled Leetype rounds an earlier start
+  // removed. 7 took its last writer with the rounds, and the owner confirmed
+  // (2026-10-31, #2344) that every phone has opened a build from that change
+  // or later, so none waits to be shown.
+  `
+  DROP TABLE device_storage_notice;
   `,
 ]
 

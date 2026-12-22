@@ -1,10 +1,9 @@
 import type { JSX, ReactNode } from "react"
 import { useEffect } from "react"
+import { ABOUT_STORES } from "@/routes/_dashboard/_apk/-about-stores"
 import type { Compartment } from "@some-ui/soundbites"
 import {
   AttentionWayIn,
-  keptIdeaStore,
-  phoneProjectStore,
   phoneSoundbiteKeeping,
   STUDIO_WORDS,
   TakeLibrary,
@@ -13,7 +12,6 @@ import { createFileRoute } from "@tanstack/react-router"
 
 import { keepSoundbites } from "@/lib/soundbite-keeping"
 import { KIND_WORDS, STUDIO_INDEX_WORDS } from "@/lib/studio-index"
-import type { AboutStores } from "@/lib/take-about"
 import { takePorts } from "@/lib/take-library/ports"
 import { reconcilePorts } from "@/lib/take-reconcile/ports"
 import { CardRoute } from "@/components/card-route"
@@ -26,15 +24,11 @@ const ATTENTION =
 
 const WORDS = STUDIO_INDEX_WORDS.takes
 
-/** This phone's ideas and videos, for what each take was said for. */
-const STORES: AboutStores = {
-  ideas: () => keptIdeaStore().list() ?? [],
-  videos: () => phoneProjectStore().list(),
-}
-
 /** Takes' ports, in the Android app alone (`build.paths.ts`). */
 const PORTS =
-  import.meta.env.VITE_DEVICE_BACKEND === "true" ? takePorts(STORES) : null
+  import.meta.env.VITE_DEVICE_BACKEND === "true"
+    ? takePorts(ABOUT_STORES)
+    : null
 
 const attentionTile = (body: ReactNode): JSX.Element => (
   <CardRoute to="/journal/takes/attention">{body}</CardRoute>

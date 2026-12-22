@@ -22,8 +22,9 @@ rules:
       # author can already push workflows: a fork's token is read-only.
       - retention.yml
       # issue_comment: RS1 (CLAUDE.md, "Cross-repo coupling") holds what this
-      # workflow may do: no checkout and no `uses:`, it reads the comment's
-      # PR, reacts, and dispatches paulgsc/server's routes.yml, under
+      # workflow may do: no checkout, and one `uses:`, which makes a token
+      # for paulgsc/server's Actions alone; it reads the comment's PR,
+      # reacts, and dispatches paulgsc/server's routes.yml, under
       # `issues: write` and `pull-requests: read` only. Suppressed here, not
       # in the file, because any non-comment edit there needs an RS1 re-check.
       - server-route-snapshot.yml

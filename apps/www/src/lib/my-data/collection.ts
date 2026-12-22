@@ -4,12 +4,15 @@
  * by when, size and length, filters what isn't on home yet and what home
  * didn't take, sends many home again at once (GWB23's Try again, on a
  * selection), and opens My data's one delete path (`./deleting`, MD3) on a
- * selection of what it offers to delete. Each recording's preview (Play) and
- * its own acts are the page's, which holds the runtime. Every word is
- * `./words`'.
+ * selection of what it offers to delete. A take's up edge is the video, the
+ * episode or the spoken card it was said for (C2701). Each recording's
+ * preview (Play) and its own acts are the page's, which holds the runtime.
+ * Every word is `./words`'.
  */
 import type { CollectionKind } from "@some-ui/shared"
 import { declareKind } from "@some-ui/shared"
+
+import type { SaidForPage } from "@/lib/take-about/model"
 
 import { offersDelete } from "./deleting"
 import type { KindItem, Of } from "./model"
@@ -31,7 +34,7 @@ const recordedAt = (item: KindItem): number => Date.parse(item.at)
 
 export type RecordingsKind = CollectionKind<
   KindItem,
-  never,
+  SaidForPage,
   "newest" | "oldest" | "largest" | "longest",
   "notHome" | "refused",
   "again"
@@ -68,7 +71,9 @@ export const recordingsOf = (
       notHome: { label: WORDS.notHome, keeps: notHome },
       refused: { label: WORDS.refused, keeps: (item) => item.refused !== null },
     },
-    edges: {},
+    edges: {
+      up: ({ saidFor }) => (saidFor === null ? [] : [saidFor]),
+    },
     acts: {
       again: {
         does: "sendHome",

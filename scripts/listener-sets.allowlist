@@ -26,7 +26,6 @@
 1 apps/www/src/lib/call-videos/runtime.ts
 1 apps/www/src/lib/cards-essay-video/runtime.ts
 1 apps/www/src/lib/cell/index.ts
-1 apps/www/src/lib/device-backend/storage-view/index.ts
 1 apps/www/src/lib/failure-log/index.ts
 1 apps/www/src/lib/handed-in/index.ts
 1 apps/www/src/lib/home-link/kept-runtime.ts

@@ -10,12 +10,7 @@ export { keptIdeasForHome } from "./lib/idea/home"
 export type { IdeaForHome } from "./lib/idea/home"
 export { IdeasOnHome } from "./components/ideas-on-home"
 export type { IdeasOnHomeProps } from "./components/ideas-on-home"
-export type {
-  HomeIdea,
-  HomeLists,
-  HomeRead,
-  HomeWrite,
-} from "./lib/idea/on-home"
+export type { HomeIdea, HomeLists, HomeWrite } from "./lib/idea/on-home"
 export type { IdeasHome, RedoPorts } from "./lib/idea/on-home-runtime"
 export { IdeaShelf } from "./components/idea-shelf"
 export type { IdeaShare, IdeaShelfProps } from "./components/idea-shelf"
@@ -27,7 +22,7 @@ export type {
 } from "./lib/idea/hearing"
 export { homeHearing } from "./lib/idea/hearing"
 export { TakeLibrary } from "./components/take-library"
-export type { LibraryUses, TopicGap } from "./components/take-library"
+export type { LibraryUses } from "./components/take-library"
 export type {
   LibraryPage,
   LibraryQuery,
@@ -42,10 +37,10 @@ export type {
   PhoneTake,
   TakesHome,
 } from "./lib/library/runtime"
+export type { TopicGap } from "./lib/library/kind"
 export type { TakeNames, TakeOf } from "./lib/library/kinds"
 export { TAKE_OFS } from "./lib/library/kinds"
 export type {
-  Chips,
   Compartment,
   TakeAbout,
   TakeKind,

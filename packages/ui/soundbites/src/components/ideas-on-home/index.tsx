@@ -10,6 +10,7 @@
  */
 import type { JSX, ReactNode } from "react"
 import { useEffect, useState, useSyncExternalStore } from "react"
+import type { HomeRead } from "@some-ui/core-utils"
 import { assertNever } from "@some-ui/core-utils"
 import {
   Button,
@@ -38,7 +39,6 @@ import {
 import type {
   HomeAnswer,
   HomeIdea,
-  HomeRead,
   ListName,
   OnHomeIntent,
   OnHomeState,
