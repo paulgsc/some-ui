@@ -179,10 +179,10 @@ quotes.
   the script. The voice model repeats words and garbles some (v1 said "Fertic" for "Verdict",
   "mevopites" for "mebibytes"). Reword the line and voice it again until the hearing matches.
   Prefer plain words to units it trips on ("twenty six megabytes").
-- **Every speaker is as loud as the others.** The recorders bring each line to -16 LUFS on its
-  own, the guide's, the copy of the owner's voice and the owner's own takes alike, within
-  about 1 dB (`levelTurn`, C2747). The owner, on the first guide's video (2026-12-22): their voice should
-  be "a little bit louder".
+- **Every speaker is as loud as the others.** The recorders bring each said line to -16 LUFS on
+  its own, within about 1 dB, the guide's and the copy of the owner's voice alike (`levelTurn`,
+  C2747), as the owner's own takes are conditioned to. The owner, on the first guide's video
+  (2026-12-22): their voice should be "a little bit louder".
 - **Round real numbers when spoken,** and keep the exact ones in the description.
 - **Never show home's real telemetry or the owner's records** in a public essay.
 

@@ -17,7 +17,7 @@
     "level each line as it is said (chosen)"
   ],
   "gray": "The owner, on the APK guide's video (2026-12-22): when it cuts to their voice, \"we need to make it a little bit louder\". How much, and against what, is Claude's reading: as loud as the guide.",
-  "undo": "Drop the `levelLine` calls in the two recorders; `conditionTake` keeps its own.",
+  "undo": "Drop the `levelTurn` calls in the two recorders (`conversation-script.ts` copies the line instead, as before); `conditionTake` levels the owner's takes on its own.",
   "refs": [
     "#2980",
     "#4136"
