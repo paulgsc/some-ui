@@ -1064,22 +1064,6 @@ export const STUDIO_WORDS = {
   },
 
   /**
-   * What Studio keeps (MD4): every take of every video, where each is kept
-   * and since when, and Delete… on one home lets you delete, which opens My
-   * data on it.
-   */
-  records: {
-    heading: "What Studio keeps",
-    open: "What Studio keeps",
-    reading: "Opening what Studio keeps…",
-    unreadable:
-      "Studio's videos on this phone couldn't be read, so their takes can't be shown yet.",
-    none: "No takes yet. Record one in a video's scenes.",
-    deleteLine:
-      "Delete… opens My data on a take, where deleting it is asked once and leaves a receipt. It shows only on takes home lets you delete.",
-  },
-
-  /**
    * Ideas on home (ST26 (c)): every idea sent whole, as home keeps it,
    * grouped and sorted by what it is, one at a time with home's words for
    * each answer; and the lists every new idea picks from.

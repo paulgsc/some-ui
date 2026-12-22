@@ -1,0 +1,20 @@
+{
+  "id": "C2651",
+  "made": "2026-12-22",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/routes/_dashboard/_apk/journal/takes/index.tsx",
+    "some-ui:apps/www/src/lib/studio-index/words.ts",
+    "some-ui:packages/ui/soundbites/src/components/studio-records",
+    "some-ui:packages/ui/soundbites/src/lib/studio/records.ts"
+  ],
+  "chose": "Takes › What Studio keeps (MD4) was My data's list of Studio recordings a second time, the same records home keeps, grouped by video. It goes, and its tile on Takes now opens My data's Studio recordings, the collection C2642 made, where each take plays, shows what uses it and offers Try again and Delete…. What the owner sees change: the Takes › What Studio keeps screen is gone, and its tile lands on Settings › My data › Studio takes and idea answers, without the headings by video. Naming each take's video there (an up edge to it) is the follow-up, once My data's record carries it.",
+  "options": [
+    "retire the screen, its tile opening My data's Studio collection (chosen)",
+    "convert What Studio keeps into a second collection of the same records",
+    "keep both lists as they were"
+  ],
+  "gray": "No check says which of two screens over the same records stays. The owner sees a screen go and its tile land somewhere new, and loses the grouping by video until the follow-up.",
+  "undo": "Record a call that moves this one, restore StudioRecords, lib/studio/records.ts, the kept route and their tests from git history, and point the tile back at /journal/takes/kept.",
+  "refs": ["#3981", "#4121", "#2478"]
+}

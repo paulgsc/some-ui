@@ -7,6 +7,7 @@
  * page to say it again from, so none. Pure; the words are `./words`', and
  * the build links each kind to its page.
  */
+import { assertNever } from "@some-ui/core-utils"
 import { spokenPartOfLine } from "@some-ui/video-render"
 
 /** A page a take can be said again from. */
@@ -57,6 +58,63 @@ export function sourceOf(take: {
     return item === "" || item.includes(":")
       ? null
       : { kind: "question", question: item, session }
+  }
+  return null
+}
+
+/**
+ * A source as the key of the page it opens (EDGES, #3981): what the
+ * attention kind's `across` edge names (`./kind`), and the build's link reads
+ * back with `sourceOfPage`. Each part is URI-encoded, so an id holding `:`
+ * reads back whole; a session that is none is empty.
+ */
+export type SourcePage =
+  | `spoken:${string}:${number}`
+  | `question:${string}:${string}`
+  | `read:${string}:${string}`
+
+const part = (text: string | null): string => encodeURIComponent(text ?? "")
+
+/** The key of the page `source` opens. */
+export function sourcePage(source: TakeSource): SourcePage {
+  switch (source.kind) {
+    case "spoken": {
+      return `spoken:${part(source.card)}:${source.part}`
+    }
+    case "question": {
+      return `question:${part(source.question)}:${part(source.session)}`
+    }
+    case "read": {
+      return `read:${part(source.card)}:${part(source.session)}`
+    }
+    default: {
+      return assertNever(source)
+    }
+  }
+}
+
+const sessionOf = (text: string): string | null =>
+  text === "" ? null : decodeURIComponent(text)
+
+/** The source a page key names; null for a key no source makes. */
+export function sourceOfPage(page: string): TakeSource | null {
+  const [kind, first, second, ...rest] = page.split(":")
+  if (first === undefined || second === undefined || rest.length > 0) {
+    return null
+  }
+  const id = decodeURIComponent(first)
+  if (id === "") return null
+  if (kind === "spoken") {
+    const at = Number(second)
+    return Number.isInteger(at) && at >= 0 && second !== ""
+      ? { kind: "spoken", card: id, part: at }
+      : null
+  }
+  if (kind === "question") {
+    return { kind: "question", question: id, session: sessionOf(second) }
+  }
+  if (kind === "read") {
+    return { kind: "read", card: id, session: sessionOf(second) }
   }
   return null
 }

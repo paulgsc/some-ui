@@ -1,5 +1,10 @@
 /** @vitest-environment node */
-import { sourceOf } from "@soundbites/lib/reconcile/source"
+import type { TakeSource } from "@soundbites/lib/reconcile/source"
+import {
+  sourceOf,
+  sourceOfPage,
+  sourcePage,
+} from "@soundbites/lib/reconcile/source"
 import { describe, expect, it } from "vitest"
 
 describe("where a take can be said again from (#3339)", () => {
@@ -43,5 +48,29 @@ describe("where a take can be said again from (#3339)", () => {
       { of: "newer", ref: "spoken:scabc12.2" },
     ])
       expect(sourceOf(take)).toBeNull()
+  })
+
+  it("names each source as a page key that reads back whole (EDGES)", () => {
+    const sources: ReadonlyArray<TakeSource> = [
+      { kind: "spoken", card: "scabc12", part: 0 },
+      { kind: "question", question: "a:b c", session: null },
+      { kind: "question", question: "pay", session: "step-mail-1" },
+      { kind: "read", card: "rust-ch4", session: null },
+      { kind: "read", card: "epic:2931", session: "step:x" },
+    ]
+    for (const source of sources) {
+      expect(sourceOfPage(sourcePage(source))).toEqual(source)
+    }
+    for (const page of [
+      "",
+      "spoken:abc",
+      "spoken:abc:-1",
+      "spoken:abc:",
+      "question::x",
+      "other:a:b",
+      "read:a:b:c",
+    ]) {
+      expect(sourceOfPage(page)).toBeNull()
+    }
   })
 })

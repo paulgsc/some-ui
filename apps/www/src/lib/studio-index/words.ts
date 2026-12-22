@@ -329,9 +329,13 @@ export const STUDIO_INDEX_WORDS = {
   },
 
   takes: {
-    /** Under What Studio keeps (soundbites' `records.open`) on its tile. */
+    /**
+     * The tile to Studio's recordings in My data (C2651): every take, as
+     * My data lists them, where one can be let go.
+     */
+    kept: "What Studio keeps",
     keptLine:
-      "Every take, with what home holds of it, and where to let one go.",
+      "Every take, with what home holds of it, and where to let one go, in My data.",
     /** The tile to the conveyor page (CONVEYOR2), in the Android app. */
     conveyor: "Sort your takes",
     conveyorLine: "Move each take along, from In the oven to Ready for pickup.",

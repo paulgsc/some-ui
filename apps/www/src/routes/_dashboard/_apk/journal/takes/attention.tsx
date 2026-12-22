@@ -1,11 +1,11 @@
-import type { ComponentProps, JSX } from "react"
+import type { ComponentProps, JSX, ReactNode } from "react"
 import { useEffect } from "react"
 import { assertNever } from "@some-ui/core-utils"
-import type { AttentionTake } from "@some-ui/soundbites"
+import type { SourcePage } from "@some-ui/soundbites"
 import {
   phoneSoundbiteKeeping,
   RECONCILE_WORDS,
-  sourceOf,
+  sourceOfPage,
   STUDIO_WORDS,
   TakeReconcile,
 } from "@some-ui/soundbites"
@@ -33,23 +33,31 @@ const LINK =
   "text-brand self-start text-sm font-semibold underline-offset-4 hover:underline"
 
 /**
- * Under a take, the way back to what it was said for, to say it again
- * (#3339): a spoken card's part, an interview week's question, or the card
- * it read aloud. A question or card no longer this week's says so there.
+ * A take's way back to what it was said for, to say it again (#3339): the
+ * attention kind's `across` edge, a spoken card's part, an interview week's
+ * question, or the card it read aloud, by its page key (`SourcePage`). A
+ * question or card no longer this week's says so there.
  */
-const toSource = (take: AttentionTake): JSX.Element | null => {
-  const source = sourceOf(take)
+const SourceLink = ({
+  page,
+  className,
+  children,
+}: {
+  page: SourcePage
+  className?: string | undefined
+  children: ReactNode
+}): JSX.Element | null => {
+  const source = sourceOfPage(page)
   if (source === null) return null
-  const words = RECONCILE_WORDS.source[source.kind]
   switch (source.kind) {
     case "spoken": {
       return (
         <Link
           to="/journal/spoken/$card/$part"
           params={{ card: source.card, part: String(source.part + 1) }}
-          className={LINK}
+          className={className}
         >
-          {words}
+          {children}
         </Link>
       )
     }
@@ -59,9 +67,9 @@ const toSource = (take: AttentionTake): JSX.Element | null => {
           to="/jobs/interview/q/$question"
           params={{ question: source.question }}
           search={source.session === null ? {} : { session: source.session }}
-          className={LINK}
+          className={className}
         >
-          {words}
+          {children}
         </Link>
       )
     }
@@ -71,9 +79,9 @@ const toSource = (take: AttentionTake): JSX.Element | null => {
           to="/jobs/interview/reads/$card"
           params={{ card: source.card }}
           search={source.session === null ? {} : { session: source.session }}
-          className={LINK}
+          className={className}
         >
-          {words}
+          {children}
         </Link>
       )
     }
@@ -142,7 +150,7 @@ const Reconcile = ({
         ports={ports}
         pair={<PairHomeLink>{STUDIO_WORDS.pair.pair}</PairHomeLink>}
         deletable={(take) => isKind(take.of)}
-        source={toSource}
+        Link={SourceLink}
         only={only === null ? undefined : onlyFor(only)}
         onDelete={(take) => {
           if (isKind(take.of)) deleting.ask(take.of, [take.id])

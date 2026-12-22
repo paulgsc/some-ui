@@ -47,33 +47,44 @@ export const HearAgainButton = ({
   )
 }
 
-/** Under a take: whether home is hearing it again, or when it can be asked again; and what came of the last ask. */
-export const HearAgainLines = ({
+/** Under a take: whether home is hearing it again, or when it can be asked again. */
+export const HearAgainNote = ({
   take,
   state,
-  onDismiss,
 }: {
   take: Take
   state: HearAgainSlice
-  onDismiss: () => void
 }): JSX.Element | null => {
   const hearAgain = hearAgainOf(state, take)
+  if (hearAgain === null) return null
+  if (hearAgain.hearing) {
+    return <p className="text-muted-foreground text-xs">{WORDS.hearing}</p>
+  }
+  return hearAgain.askAgainAt === null ? null : (
+    <p className="text-muted-foreground text-xs">
+      {WORDS.askAgainAt(hearAgain.askAgainAt)}
+    </p>
+  )
+}
+
+/** What the last ask came to, or that one is under way, over the screen. */
+export const HearAgainNotices = ({
+  state,
+  only,
+  onDismiss,
+}: {
+  state: HearAgainSlice
+  /** Only what is said of this take; absent, of any. */
+  only?: string | undefined
+  onDismiss: () => void
+}): JSX.Element | null => {
   const { asking, said } = state.hearAgain
-  const mine = said?.id === take.id ? said : null
-  if (hearAgain === null && asking !== take.id && mine === null) return null
+  const mine = only === undefined || said?.id === only ? said : null
   return (
     <>
-      {hearAgain?.hearing === true && (
-        <p className="text-muted-foreground text-xs">{WORDS.hearing}</p>
+      {asking !== null && (only === undefined || asking === only) && (
+        <Notice>{WORDS.asking}</Notice>
       )}
-      {hearAgain !== null &&
-        !hearAgain.hearing &&
-        hearAgain.askAgainAt !== null && (
-          <p className="text-muted-foreground text-xs">
-            {WORDS.askAgainAt(hearAgain.askAgainAt)}
-          </p>
-        )}
-      {asking === take.id && <Notice>{WORDS.asking}</Notice>}
       {mine !== null && (
         <Notice
           tone={
@@ -91,3 +102,19 @@ export const HearAgainLines = ({
     </>
   )
 }
+
+/** Under a take: its note, and what the last ask about it came to. */
+export const HearAgainLines = ({
+  take,
+  state,
+  onDismiss,
+}: {
+  take: Take
+  state: HearAgainSlice
+  onDismiss: () => void
+}): JSX.Element => (
+  <>
+    <HearAgainNote take={take} state={state} />
+    <HearAgainNotices state={state} only={take.id} onDismiss={onDismiss} />
+  </>
+)

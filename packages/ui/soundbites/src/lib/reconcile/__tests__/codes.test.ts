@@ -1,12 +1,13 @@
+import { openingView, shownOf } from "@some-ui/shared"
 /** @vitest-environment node */
 import type { ProblemCode, TakeVerdict } from "@soundbites/lib/reconcile/codes"
 import {
-  codeCounts,
   codesOf,
   FAILED_CODES,
   GARBLED_CODES,
-  groupByCode,
 } from "@soundbites/lib/reconcile/codes"
+import { ATTENTION_KIND } from "@soundbites/lib/reconcile/kind"
+import type { AttentionTake } from "@soundbites/lib/reconcile/model"
 import { describe, expect, it } from "vitest"
 
 const verdict = (
@@ -51,30 +52,40 @@ describe("the codes a take home couldn't hear is listed under (HEARD3)", () => {
     expect(codesOf(verdict("garbled", ["deadline"]))).toEqual(["garbled"])
   })
 
-  it("groups each take under its first code, one group per code, and counts each under all of its codes", () => {
-    type Take = { id: string; codes: ReadonlyArray<ProblemCode> }
-    const takes: ReadonlyArray<Take> = [
-      { id: "a", codes: ["low_confidence", "sparse"] },
-      { id: "b", codes: ["deadline"] },
-      { id: "c", codes: ["sparse"] },
-      { id: "d", codes: [] },
-      { id: "e", codes: ["low_confidence"] },
+  it("lists each take under every code it carries, newest first, and counts each under all of them (C2652)", () => {
+    const take = (
+      id: string,
+      day: number,
+      reasons: ReadonlyArray<string>
+    ): AttentionTake => ({
+      id,
+      of: "rust-round",
+      ref: "w46:QM-311",
+      recordedAt: `2026-11-${String(day).padStart(2, "0")}T09:00:00.000Z`,
+      heard: null,
+      verdict: verdict(
+        reasons.includes("deadline") ? "failed" : "garbled",
+        reasons
+      ),
+      hearAgain: null,
+    })
+    const takes = [
+      take("a", 1, ["low_confidence", "sparse"]),
+      take("b", 2, ["deadline"]),
+      take("c", 3, ["sparse"]),
+      take("e", 5, ["low_confidence"]),
     ]
-    const codes = (take: Take): ReadonlyArray<ProblemCode> => take.codes
-    expect(
-      groupByCode(takes, codes).map(({ code, takes: each }) => [
-        code,
-        each.map(({ id }) => id),
-      ])
-    ).toEqual([
-      ["low_confidence", ["a", "e"]],
-      ["sparse", ["c"]],
-      ["deadline", ["b"]],
-    ])
-    expect(codeCounts(takes, codes)).toEqual([
-      { code: "low_confidence", count: 2 },
-      { code: "sparse", count: 2 },
-      { code: "deadline", count: 1 },
-    ])
+    const view = openingView(ATTENTION_KIND)
+    const ids = (filter: ProblemCode | null): ReadonlyArray<string> =>
+      shownOf(ATTENTION_KIND, takes, { ...view, filter }, new Set()).rows.map(
+        (row) => row.id
+      )
+    expect(ids(null)).toEqual(["e", "c", "b", "a"])
+    expect(ids("low_confidence")).toEqual(["e", "a"])
+    expect(ids("sparse")).toEqual(["c", "a"])
+    expect(ids("deadline")).toEqual(["b"])
+    const shown = shownOf(ATTENTION_KIND, takes, view, new Set())
+    expect(shown.count("sparse")).toBe(2)
+    expect(shown.count("repetitive")).toBe(0)
   })
 })

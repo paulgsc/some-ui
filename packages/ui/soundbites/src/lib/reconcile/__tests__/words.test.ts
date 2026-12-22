@@ -33,6 +33,12 @@ function everyWord(): Array<string> {
     acts,
     done,
     source,
+    takeName,
+    orders,
+    play,
+    stop,
+    fetching,
+    actName,
     ...fixed
   } = RECONCILE_WORDS
   return [
@@ -45,6 +51,10 @@ function everyWord(): Array<string> {
     heardAs("pt", "en"),
     heardAs("xx", null),
     said(AT),
+    takeName("A Rust Rounds take", AT),
+    ...Object.values(orders),
+    ...[play, stop, fetching].map((say) => say("A Rust Rounds take")),
+    actName(acts.keep, "A Rust Rounds take"),
     ...OFS.map(of),
     ...Object.values(acts),
     ...Object.values(done),

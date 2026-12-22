@@ -461,7 +461,7 @@ const KEPT_UNDER: Readonly<Record<Paired, TakeKept>> = {
 }
 
 /** A project's take as the take pattern's row draws it. */
-export function patternTakeOf(take: ProjectTake, paired: Paired): PatternTake {
+function patternTakeOf(take: ProjectTake, paired: Paired): PatternTake {
   return {
     id: take.id,
     answers: take.shot,

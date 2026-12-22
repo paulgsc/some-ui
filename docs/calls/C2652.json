@@ -1,0 +1,21 @@
+{
+  "id": "C2652",
+  "made": "2026-12-22",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/soundbites/src/lib/reconcile/kind.ts",
+    "some-ui:packages/ui/soundbites/src/lib/reconcile/codes.ts",
+    "some-ui:packages/ui/soundbites/src/components/take-reconcile/index.tsx",
+    "some-ui:apps/www/src/routes/_dashboard/_apk/journal/takes/attention.tsx"
+  ],
+  "chose": "Takes › Needs your attention is the attention kind's collection (lib/reconcile/kind): newest first or oldest first, a chip per problem code a take carries (a take with two shows under both, and the chips count it under both, as before), each take with Play, Keep, Record it again, Ask home to try again where home will, Delete… where home deletes that kind (one take, My data's sheet, as before), and the way back to what it was said for as its across edge. The sections by first code go: with no chip picked, every take is listed once, newest first, and says its first code's line. Ask home to try again is withdrawn, not grayed, while it can't be asked, under the line saying when it can. What was just done is one notice over the list. Nothing is many-ready yet: Keep becomes the first once the collection's acts name it.",
+  "options": [
+    "a collection: chips per code, every take once in time order (chosen)",
+    "keep the sections by first code beside the collection's chips",
+    "keep the hand-built list"
+  ],
+  "gray": "The owner sees the sections by code give way to one list ordered by when each take was said, with order chips and the codes as filter chips; how the codes are grouped was C440's call.",
+  "undo": "Record a call that moves this one, and restore TakeReconcile's hand-built list, groupByCode and codeCounts from git history.",
+  "refs": ["#3981", "#4121", "#3070", "#3075"],
+  "moves": "C440"
+}
