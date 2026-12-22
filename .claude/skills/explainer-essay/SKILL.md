@@ -17,8 +17,8 @@ to follow. The owner's own words behind every rule are on #2980.
    and an ending the owner can act on. Write the notes file (`<name>-v<n>.md`): what the audio
    says is there, every command and file name exactly, and, when the essay hands out
    exercises, a ready-to-paste block for a Claude session in case the owner gets stuck.
-   An essay is audio unless it's a guide, where the owner must see what's said (a screen in
-   the app, a command, logs). In a guide, give each step the owner pauses to take a `pause`
+   An essay is audio (a few are later picked to become video essays) unless it's a guide,
+   where the owner must see what's said (a screen in the app, a command, logs). In a guide, give each step the owner pauses to take a `pause`
    card in the script (the section's "The look").
 4. **Make it:**
 

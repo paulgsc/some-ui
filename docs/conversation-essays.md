@@ -185,7 +185,7 @@ doesn't work at the level of the code, and text prompts let the project grow fas
 can know it. The essay is a deliberate slow-down. It is the same family as the essays above,
 recorded by the same `record:conversation-script` podcast stage, with three differences the
 owner chose on 2026-12-22: no takes of the owner's, two voices in place of three, and audio
-only for now.
+only unless it's a guide ("The look", below).
 
 The owner's own words for every rule below are on #2980, in the comments of 2026-12-21 and
 2026-12-22: the three situations
@@ -201,7 +201,9 @@ and the register
 opening hook
 ([7934973004](https://github.com/paulgsc/some-ui/issues/2980#issuecomment-7934973004)), and v4
 and the fourth situation
-([7935314686](https://github.com/paulgsc/some-ui/issues/2980#issuecomment-7935314686)). Read
+([7935314686](https://github.com/paulgsc/some-ui/issues/2980#issuecomment-7935314686)), and
+podcasts by default, with the visual mix for guides
+([7939010593](https://github.com/paulgsc/some-ui/issues/2980#issuecomment-7939010593)). Read
 them when a rule here is unclear. What follows is Claude's reading of them, not the owner's
 words. It was distilled from four drafts of `podcast/car-and-clock/`, which the owner
 corrected until v4 ("Yep, this is really good"), and then tested by a fresh session that made
@@ -253,8 +255,9 @@ Each essay serves one goal, in one of four situations:
    gives "a cheat sheet for where I can paste that to Claude to unblock me" (the owner, on v4):
    a ready-to-paste block in the notes, for a Claude session, that says what the owner was
    doing and asks for the help they'd need if stuck.
-10. **Show as well as tell.** For now essays are audio only, so anything to copy (commands,
-    files, steps) goes in a notes file beside the audio, and the audio says it's there.
+10. **Show as well as tell.** An essay that's audio puts anything to copy (commands, files,
+    steps) in a notes file beside the audio, and the audio says it's there. A guide shows it
+    on screen too, on its pause cards ("The look"), and keeps the notes file.
 
 ### The cast
 
