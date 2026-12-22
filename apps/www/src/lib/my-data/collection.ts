@@ -225,9 +225,15 @@ export const recordingsOf = (
 /** The recordings' figures, for what only reads a view and its parts. */
 export const RECORDINGS: RecordingFigures = recordingsOf(null)
 
-/** Whether `view` counts only what is on this phone, wherever else it is kept. */
+/**
+ * Whether `view` counts this phone's copies, which this phone can count
+ * alone: not one that also picks when each reached home, or whether home set
+ * it aside, which only home's list says.
+ */
 export const ofCopies = ({ picks }: RecordingsView): boolean =>
-  picks?.copy === "here"
+  picks?.copy === "here" &&
+  picks.arrived == null &&
+  (picks.place == null || !isOnHome(picks.place))
 
 /** The recordings `shows` counts of those the page has in hand. */
 export const recordsOf = (
@@ -241,7 +247,8 @@ export const recordsOf = (
 export const roomOf = (
   { measures }: RecordingFigures,
   shows: RecordingsView
-): Measure<KindItem> => (ofCopies(shows) ? measures.here : measures.room)
+): Measure<KindItem> =>
+  shows.picks?.copy === "here" ? measures.here : measures.room
 
 /** The view a link names: `kind` from the page's address, the rest its words. */
 export const recordingsView = (

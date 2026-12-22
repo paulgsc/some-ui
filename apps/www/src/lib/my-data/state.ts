@@ -169,14 +169,23 @@ export function stepMyData(
       }
     }
     case "deleted": {
-      if (state.home.kind !== "read") return state
+      const gone = new Set(event.ids)
+      // This phone's copy goes with it, never listed as one home still has.
+      const phone =
+        state.phone === null
+          ? null
+          : {
+              ...state.phone,
+              notes: state.phone.notes.filter(({ id }) => !gone.has(id)),
+            }
+      if (state.home.kind !== "read") return { ...state, phone }
       const { kept, every } = withoutDeleted(
         state.home.kept,
         state.every,
         state.page.at === "recordings" ? state.page.of : null,
-        new Set(event.ids)
+        gone
       )
-      return { ...state, home: { ...state.home, kept }, every }
+      return { ...state, home: { ...state.home, kept }, every, phone }
     }
     case "phoneAsked": {
       return { ...state, phoneSeq: state.phoneSeq + 1 }

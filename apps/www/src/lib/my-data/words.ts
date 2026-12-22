@@ -160,6 +160,9 @@ export const MY_DATA = {
     notCounted: "What home keeps isn't known just now, so nothing is added up.",
     /** The same, where this phone's are counted without it. */
     phoneOnly: "What home keeps isn't counted here.",
+    /** Over this phone's copies, while home says nothing more of them. */
+    copiesOnly:
+      "Counted from this phone alone, while home can't say more of them.",
     /** Home's list came only in part, or not at all, so nothing is added up. */
     partly: (shown: number, total: number): string =>
       `Only ${String(shown)} of ${String(total)} could be listed, so what they're made of isn't shown. Drag down to try again.`,

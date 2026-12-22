@@ -16,7 +16,8 @@
  * Each recording says what it is (MD8): when it was recorded, how long it is
  * and the first words home heard, once home heard it, and plays
  * (`lib/my-data/runtime`). Away from home, home's rows aren't listed (home's
- * line says it couldn't be reached). A Play whose audio didn't come is said
+ * line says it couldn't be reached), but for the copies on this phone, on a
+ * page of those (C2790). A Play whose audio didn't come is said
  * in a `Notice` over the list (HS1).
  *
  * Deleting (MD3, #2477) is offered on a kind's page only for a recording home
@@ -517,13 +518,16 @@ const MadeOf = ({
   onBy: (by: keyof RecordingParts) => void
   /** Every store on this phone has said what it holds. */
   phoneRead: boolean
-  /** Home has said when each of them reached it. */
+  /** Home has said when each of them reached it, and which it set aside. */
   homeRead: boolean
 }): JSX.Element | null => {
   // With a store not read yet, one of its copies would read as not here;
-  // and a copy home hasn't listed doesn't say when it reached home.
+  // and a copy home hasn't listed doesn't say when it reached home, or
+  // whether it was set aside there.
   const groups = apartBy(figures, records, view).filter(
-    (name) => (phoneRead || name !== "copy") && (homeRead || name !== "arrived")
+    (name) =>
+      (phoneRead || name !== "copy") &&
+      (homeRead || (name !== "arrived" && name !== "place"))
   )
   const room = roomOf(figures, view)
   const group = groups.find((name) => name === by) ?? groups.at(0)
@@ -570,18 +574,23 @@ const MadeOf = ({
 /** How many recordings a page draws at first, and on each Show more. */
 const AT_ONCE = 30
 
-/** The views whose recordings are all this phone's, so home's list adds none. */
-const phoneAlone = ({ filter, picks }: RecordingsView): boolean =>
-  filter === "notHome" ||
-  picks?.copy === "here" ||
-  (picks?.place != null && !isOnHome(picks.place))
+/** The views this phone counts alone, so home's list adds none. */
+const phoneAlone = (view: RecordingsView): boolean =>
+  ofCopies(view) ||
+  view.filter === "notHome" ||
+  (view.picks?.place != null && !isOnHome(view.picks.place))
 
 /** The views whose recordings are all home's, which this phone can't count alone. */
-const homesAlone = ({ filter, picks }: RecordingsView): boolean =>
-  picks?.copy !== "here" &&
-  (filter === "onHome" ||
-    (picks?.place != null && isOnHome(picks.place)) ||
-    (picks?.arrived != null && picks.arrived !== NOT_ARRIVED))
+const homesAlone = (view: RecordingsView): boolean => {
+  const { filter, picks } = view
+  return (
+    !ofCopies(view) &&
+    (filter === "onHome" ||
+      picks?.copy === "away" ||
+      (picks?.place != null && isOnHome(picks.place)) ||
+      (picks?.arrived != null && picks.arrived !== NOT_ARRIVED))
+  )
+}
 
 /**
  * The recordings a figure counts (C2779): the number, what it's made of, and
@@ -729,7 +738,13 @@ export const MyDataRecordings = ({
   }
   return (
     <div className="space-y-4">
-      <Status line={homeLine(view.home)} />
+      <Status
+        line={
+          away && ofCopies(shows)
+            ? MY_DATA.figure.copiesOnly
+            : homeLine(view.home)
+        }
+      />
       <Status
         line={
           unread === null

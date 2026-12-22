@@ -297,6 +297,27 @@ describe("My data's runtime", () => {
       unsubscribe()
     })
 
+    it("lets go of this phone's copy of what home deleted too, home answering or not (C2790)", async () => {
+      const { ports: p, phone } = ports()
+      phone.next = {
+        notes: ["h1", "h2"].map((id) => ({
+          id,
+          of: "lens",
+          at: "2026-11-01T10:00:00.000Z",
+          bytes: 10,
+          place: "home",
+        })),
+        unread: [],
+      }
+      const data = createMyData(p)
+      data.open(ALL)
+      await flush()
+      data.deleted(["h1"])
+      expect(data.getSnapshot().phone?.notes.map(({ id }) => id)).toEqual([
+        "h2",
+      ])
+    })
+
     it("is read anew on a visit from My data's own page, for what home heard since", async () => {
       const { ports: p, home, every } = ports()
       const data = createMyData(p)

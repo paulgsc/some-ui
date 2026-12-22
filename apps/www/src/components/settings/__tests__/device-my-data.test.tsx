@@ -723,21 +723,42 @@ describe("a kind's list as a collection (EDGES, C2642)", () => {
       arrivedAt: null,
       refused: null,
     }))
-    render(
-      <MyDataRecordings
-        onBy={vi.fn()}
-        view={{ ...VIEW, home: "unreachable", whole: false, items: [], copies }}
-        shows={{ filter: "onHome", picks: { copy: "here" } }}
-        playing={null}
-        unread={[]}
-        onPlay={vi.fn()}
-        onStop={vi.fn()}
-      />
-    )
+    const drawn = (picks: RecordingsView["picks"]): void => {
+      cleanup()
+      render(
+        <MyDataRecordings
+          onBy={vi.fn()}
+          view={{
+            ...VIEW,
+            home: "unreachable",
+            whole: false,
+            items: [],
+            copies,
+          }}
+          shows={{ filter: "onHome", picks: { copy: "here", ...picks } }}
+          playing={null}
+          unread={[]}
+          onPlay={vi.fn()}
+          onStop={vi.fn()}
+        />
+      )
+    }
+    drawn({})
+    expect(screen.getByText(MY_DATA.figure.copiesOnly)).toBeTruthy()
     expect(screen.getAllByRole("button", { name: /^Play/ })).toHaveLength(2)
     expect(screen.getByText(figureLine(2, copies[0].at))).toBeTruthy()
     expect(screen.queryByText(MY_DATA.figure.phoneOnly)).toBeNull()
     expect(screen.queryByText(MY_DATA.figure.by.arrived)).toBeNull()
+    // What only home's list says is never a none of this phone's.
+    for (const picks of [
+      { place: "aside" },
+      { arrived: "2026-10-26" },
+      { copy: "away" },
+    ] as const) {
+      drawn(picks)
+      expect(screen.getByText(MY_DATA.figure.notCounted)).toBeTruthy()
+      expect(screen.queryByText(MY_DATA.figure.copiesOnly)).toBeNull()
+    }
   })
 
   it("stops a recording once Select takes its Stop off the screen", () => {
