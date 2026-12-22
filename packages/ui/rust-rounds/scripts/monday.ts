@@ -1,8 +1,10 @@
 /**
  * The Monday routine's code (RR18, paulgsc/some-ui#2693): `pull`, `prepare`,
- * `finish` and `put`, and the on-call routine's `fold` (RR34, C2565).
+ * `finish` and `put`, and the on-call routine's `fold` (RR34, C2565),
+ * `reflections` and `reply` (RR40, C2755).
  * `ROUTINE.md` says when each runs; the model only writes the values file
- * between `prepare` and `finish`, and the fold's before `fold`.
+ * between `prepare` and `finish`, the fold's before `fold`, and the replies
+ * between `reflections` and `reply`.
  */
 import { spawnSync } from "node:child_process"
 import { existsSync } from "node:fs"
@@ -22,6 +24,7 @@ import type { AskedWhatIf } from "@rust-rounds/lib/monday/held-runs"
 import { heldRuns } from "@rust-rounds/lib/monday/held-runs"
 import { notesNamed } from "@rust-rounds/lib/monday/mailbox"
 import { indexWeeks, WeekRecordSchema } from "@rust-rounds/lib/monday/record"
+import { answersOf, DaySchema } from "@rust-rounds/lib/monday/reply"
 import {
   recorded,
   RUN_SECONDS,
@@ -51,12 +54,15 @@ import type { Apart } from "./apart"
 import { apart } from "./apart"
 
 import { publish, sourcePages } from "./readings"
+import { readDay } from "./replies"
 
 const USAGE = [
   "usage: monday pull --to <dir>",
   "       monday prepare --from <dir> [--now <instant>] [--repo <owner/repo>=<clone>]…",
   "       monday finish --from <dir>",
   "       monday fold --from <dir> [--now <instant>] [--repo <owner/repo>=<clone>]…",
+  "       monday reflections --to <dir> [--now <instant>]",
+  "       monday reply --from <dir> [--now <instant>]",
   "       monday put --from <dir> [--testing <clone of paulgsc/testing>]",
 ]
 
@@ -520,6 +526,45 @@ async function writeOut(
   )
 }
 
+/** The day's reflections in the run's folder, from `reflections` to `reply`. */
+const REFLECTIONS = "reflections.json"
+
+/** The day's reflections, each with what was said and what was read, into `<run>/reflections.json`. */
+async function reflectionsTo(dir: string, now: Date): Promise<void> {
+  const day = await readDay(mailboxFromEnv(), now)
+  await mkdir(dir, { recursive: true })
+  await writeFile(join(dir, REFLECTIONS), jsonText(day))
+  console.log(
+    [
+      `${day.due.length} to reply to, ${day.later} not due yet`,
+      ...day.due.map(
+        ({ ask, week, ticket, reading }) =>
+          `- ${ask}: ${week}, ${ticket.id}, on "${reading.what}"${reading.chapter === null ? " (its chapter couldn't be read: rest on its link)" : ""}`
+      ),
+      ...day.refused.map(({ ask, note }) => `refused: ${ask}: ${note}`),
+      ...day.waiting.map(({ ask, why }) => `waiting: ${ask}: ${why}`),
+    ].join("\n")
+  )
+}
+
+/** The answers to put, from `<run>/reply.json`; with nothing to reply to, none is needed. */
+async function replyFrom(dir: string, now: Date): Promise<void> {
+  const day = DaySchema.parse(await readJson(join(dir, REFLECTIONS)))
+  const replies = join(dir, "reply.json")
+  if (day.due.length > 0 && !existsSync(replies))
+    fail([`write ${replies} first: a reply for each of ${day.due.length}`])
+  const answers = answersOf(
+    day,
+    day.due.length === 0
+      ? { schema: "some-ui.rust-reply-values/1", replies: [] }
+      : await readJson(replies),
+    now
+  )
+  if (!answers.ok)
+    fail(["not ready:", ...answers.problems.map((p) => `- ${p}`)])
+  await writeOut(dir, { ...answers, readings: null, leftOut: [] })
+}
+
 /** The week's readings in the run's folder, until `put` publishes them. */
 const READINGS = "readings.json"
 
@@ -550,16 +595,18 @@ async function putFrom(dir: string, testing?: string): Promise<void> {
   files.sort((a, b) => rank(a.name) - rank(b.name))
   const lines: Array<string> = []
   let failed = false
+  let revisionFailed = false
   let weekIn = true
   for (const file of files) {
     // An answer says the ask is done: never over a refused revision.
-    if (failed && rank(file.name) === 2) {
+    if (revisionFailed && rank(file.name) === 2) {
       lines.push(`${file.name}: not put, since a put before it was refused`)
       continue
     }
     const { status, text } = await put(mailbox, "brief", file.name, file.body)
     const ok = status === 201 || status === 200
     failed ||= !ok
+    revisionFailed ||= !ok && rank(file.name) !== 2
     if (rank(file.name) === 0) weekIn &&= ok
     lines.push(`${file.name}: ${status}${ok ? "" : ` ${text.trim()}`}`)
   }
@@ -568,6 +615,14 @@ async function putFrom(dir: string, testing?: string): Promise<void> {
   // Once the week is in, so no other week's ticket opens these.
   if (weekIn) await publishFrom(dir, testing)
   if (failed) fail(["a put was refused"])
+}
+
+/** `--now` as given, or the clock's. */
+function instantOf(given: string | undefined): Date {
+  const now = given === undefined ? new Date() : new Date(given)
+  if (Number.isNaN(now.getTime()))
+    fail([`--now ${given ?? ""} isn't an instant`])
+  return now
 }
 
 await runCommand(async () => {
@@ -589,10 +644,11 @@ await runCommand(async () => {
     }
     case "prepare": {
       if (values.from === undefined) fail(USAGE)
-      const now = values.now === undefined ? new Date() : new Date(values.now)
-      if (Number.isNaN(now.getTime()))
-        fail([`--now ${values.now ?? ""} isn't an instant`])
-      return prepareIn(here(values.from), now, values.repo ?? [])
+      return prepareIn(
+        here(values.from),
+        instantOf(values.now),
+        values.repo ?? []
+      )
     }
     case "finish": {
       if (values.from === undefined) fail(USAGE)
@@ -600,10 +656,15 @@ await runCommand(async () => {
     }
     case "fold": {
       if (values.from === undefined) fail(USAGE)
-      const now = values.now === undefined ? new Date() : new Date(values.now)
-      if (Number.isNaN(now.getTime()))
-        fail([`--now ${values.now ?? ""} isn't an instant`])
-      return foldIn(here(values.from), now, values.repo ?? [])
+      return foldIn(here(values.from), instantOf(values.now), values.repo ?? [])
+    }
+    case "reflections": {
+      if (values.to === undefined) fail(USAGE)
+      return reflectionsTo(here(values.to), instantOf(values.now))
+    }
+    case "reply": {
+      if (values.from === undefined) fail(USAGE)
+      return replyFrom(here(values.from), instantOf(values.now))
     }
     case "put": {
       if (values.from === undefined) fail(USAGE)

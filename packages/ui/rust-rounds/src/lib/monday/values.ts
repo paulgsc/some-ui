@@ -225,6 +225,10 @@ const FOLD_SCHEMA = "some-ui.rust-fold-values/1"
 /** An ask's stamp (C2561), as its file in `prompt` is named. */
 const RUST_ASK_STAMP = /^rust-\d{8}T\d{9}Z$/
 
+export const AskStampSchema = z
+  .string()
+  .regex(RUST_ASK_STAMP, "an ask's stamp, like rust-20261220T180501234Z")
+
 /**
  * What the on-call routine writes to fold a focus into a week (RR34,
  * C2565): the ask it answers, the focus that ask is about, the open week it
@@ -234,9 +238,7 @@ const RUST_ASK_STAMP = /^rust-\d{8}T\d{9}Z$/
  */
 export const FoldValuesSchema = z.strictObject({
   schema: z.literal(FOLD_SCHEMA),
-  ask: z
-    .string()
-    .regex(RUST_ASK_STAMP, "an ask's stamp, like rust-20261220T180501234Z"),
+  ask: AskStampSchema,
   week: z.string().regex(WEEK_ID),
   /** The ask's `ref`: the line of the focus take, `<week>:FOCUS:<at>`. */
   focus: z.string().min(1),
@@ -246,3 +248,40 @@ export const FoldValuesSchema = z.strictObject({
     .min(1),
 })
 export type FoldValues = z.infer<typeof FoldValuesSchema>
+
+const REPLY_SCHEMA = "some-ui.rust-reply-values/1"
+
+/** The most paragraphs a reply runs to, and the most bytes in all, as the mailbox holds it (`apps/mailbox`, C2755). */
+const REPLY_PARAGRAPHS_MAX = 6
+const REPLY_BYTES_MAX = 4096
+
+/** A paragraph as the mailbox takes one: a line of text, no break or tab in it and no space around it. */
+const ParagraphSchema = z
+  .string()
+  .regex(
+    /^(?!\p{White_Space})[^\p{Cc}\p{Zl}\p{Zp}\p{Cs}]+(?<!\p{White_Space})$/u,
+    "a paragraph is one line of text: no line break or tab in it, and no space at either end"
+  )
+
+/**
+ * What the on-call routine writes for a day's reflections on readings (RR40,
+ * C2755): one reply for each, by its ask.
+ */
+export const ReplyValuesSchema = z.strictObject({
+  schema: z.literal(REPLY_SCHEMA),
+  replies: z.array(
+    z.strictObject({
+      ask: AskStampSchema,
+      reply: z
+        .array(ParagraphSchema)
+        .min(1)
+        .max(REPLY_PARAGRAPHS_MAX)
+        .refine(
+          (reply) =>
+            new TextEncoder().encode(reply.join("")).byteLength <=
+            REPLY_BYTES_MAX,
+          `a reply is at most ${REPLY_BYTES_MAX} bytes in all; shorten it`
+        ),
+    })
+  ),
+})
