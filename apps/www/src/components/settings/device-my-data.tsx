@@ -91,8 +91,10 @@ import {
 } from "@/lib/my-data/words"
 import { PHONE_ROOM } from "@/lib/phone-room/words"
 import { screenRefreshers } from "@/lib/pull-refresh/refreshers"
+import type { TakesAbout } from "@/lib/take-about"
 import type { TakeUses } from "@/lib/take-uses"
 import { phoneTakeUses, unreadOf, usesOfTake } from "@/lib/take-uses"
+import { SaidForLink } from "@/components/said-for-link"
 import { UseMark } from "@/components/take-uses"
 
 import {
@@ -389,8 +391,8 @@ function usesAside(
 
 /**
  * A kind's list (C2642): a collection of its recordings (`lib/my-data`'s
- * `recordingsOf`), each with Play, what uses it, Try again where home may
- * take it now, and Delete… where home marks it deletable; Select runs Send
+ * `recordingsOf`), each with Play, what uses it, the way to what it was said
+ * for where this phone knows it, Try again where home may take it now, and Delete… where home marks it deletable; Select runs Send
  * again or the delete sheet on many.
  */
 export const MyDataKind = ({
@@ -502,6 +504,7 @@ export const MyDataKind = ({
       </p>
       <Collection
         kind={kind}
+        Link={SaidForLink}
         records={view.items}
         body={recordingBody}
         preview={preview}
@@ -603,22 +606,26 @@ export const MyDataHeading = ({ title }: { title: string }): JSX.Element => (
 const KindList = ({
   of,
   note,
+  about,
 }: {
   of: Of
   note: string | undefined
+  about: TakesAbout
 }): JSX.Element => {
   const state = useMyData(of, note)
   const data = phoneMyData()
   const { sheet, deleting } = useDeleting()
   const takeUses = phoneTakeUses()
   const uses = useSyncExternalStore(takeUses.subscribe, takeUses.getSnapshot)
+  const sources = useSyncExternalStore(about.subscribe, about.getSnapshot)
   const view = kindOf(
     of,
     state.of,
     state.home,
     state.phone?.notes ?? [],
     // oxlint-disable-next-line react/purity -- the clock read at render on purpose; Oxlint's port counts `new Date()`, which eslint-plugin-react-hooks did not (C2193)
-    new Date()
+    new Date(),
+    sources
   )
   const unread =
     state.phone === null
@@ -664,9 +671,12 @@ const KindList = ({
 export const DeviceMyDataKind = ({
   kind,
   note,
+  about,
 }: {
   kind: string
   note?: string
+  /** What each take was said for, as this phone knows it. */
+  about: TakesAbout
 }): JSX.Element => {
   const of = isKind(kind) ? kind : null
   return (
@@ -674,7 +684,7 @@ export const DeviceMyDataKind = ({
       <MyDataHeading
         title={of === null ? MY_DATA.kind.unknown : KIND_NAMES[of]}
       />
-      {of === null ? null : <KindList of={of} note={note} />}
+      {of === null ? null : <KindList of={of} note={note} about={about} />}
     </>
   )
 }

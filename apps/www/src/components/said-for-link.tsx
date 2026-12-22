@@ -1,0 +1,62 @@
+/**
+ * A take's way up to what it was said for (EDGES, #3981; C2701), by the page
+ * key `lib/take-about`'s `saidFor` gives it: a Studio video, a note's
+ * episode at its moment, or a spoken card's part. Those pages are the
+ * Android app's, so only its build draws the link.
+ */
+import type { JSX } from "react"
+import { assertNever } from "@some-ui/core-utils"
+import type { PageLink } from "@some-ui/shared"
+import { Link } from "@tanstack/react-router"
+
+import { hasAudience } from "@/lib/build-profile"
+import type { SaidForPage } from "@/lib/take-about/model"
+import { targetOfPage } from "@/lib/take-about/model"
+
+export const SaidForLink: PageLink<SaidForPage> = ({
+  page,
+  className,
+  children,
+}): JSX.Element | null => {
+  const target = targetOfPage(page)
+  if (target === null || !hasAudience("apk")) return null
+  switch (target.kind) {
+    case "video": {
+      return (
+        <Link
+          to="/journal/episodes/making"
+          search={{ project: target.video }}
+          className={className}
+        >
+          {children}
+        </Link>
+      )
+    }
+    case "episode": {
+      return (
+        <Link
+          to="/journal/episodes/$feed/$key"
+          params={{ feed: target.feed, key: target.key }}
+          search={{ at: target.atMs }}
+          className={className}
+        >
+          {children}
+        </Link>
+      )
+    }
+    case "part": {
+      return (
+        <Link
+          to="/journal/spoken/$card/$part"
+          params={{ card: target.card, part: String(target.part + 1) }}
+          className={className}
+        >
+          {children}
+        </Link>
+      )
+    }
+    default: {
+      return assertNever(target)
+    }
+  }
+}

@@ -50,6 +50,7 @@ const ITEM: KindItem = {
   deletable: true,
   wentAt: null,
   refused: null,
+  saidFor: null,
 }
 
 describe("what home's answer to a delete says", () => {

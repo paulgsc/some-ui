@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest"
 import type { Note } from "@/lib/episode-feedback/model"
 
 import type { AboutSources } from "./model"
-import { aboutOf, NO_SOURCES } from "./model"
+import { aboutOf, NO_SOURCES, saidFor, targetOfPage } from "./model"
 
 const NOTE: Note = {
   id: "n1",
@@ -18,11 +18,22 @@ const NOTE: Note = {
 
 const SOURCES: AboutSources = {
   notes: [NOTE],
-  videos: new Map([["v1", { title: "The essay", scenes: ["s1", "s2", "s3"] }]]),
+  videos: new Map([
+    [
+      "v1",
+      {
+        title: "The essay",
+        scenes: ["s1", "s2", "s3"],
+        takes: ["t-first", "t-again"],
+      },
+    ],
+  ]),
   ideas: new Map([
     ["i1", { title: "Typing rounds", asked: new Map([["ask-1", "Why now?"]]) }],
   ]),
-  spoken: new Map([["scabc12", "How I built Rust Rounds"]]),
+  spoken: new Map([
+    ["scabc12", { title: "How I built Rust Rounds", parts: [[], ["t-part"]] }],
+  ]),
 }
 
 describe("what each take was said for, from what the phone keeps (TAKES2)", () => {
@@ -91,5 +102,46 @@ describe("what each take was said for, from what the phone keeps (TAKES2)", () =
   it("knows nothing more of a take recorded on Takes than its ref says", () => {
     expect(aboutOf("x", "take:x", SOURCES)).toBeNull()
     expect(aboutOf("x", null, SOURCES)).toBeNull()
+  })
+})
+
+describe("the page of what a take was said for, by its id alone (C2701)", () => {
+  const target = (id: string): unknown => {
+    const found = saidFor(id, SOURCES)
+    return found === null ? null : targetOfPage(found.page)
+  }
+
+  it("is the video, for every take of it, chosen or not", () => {
+    expect(saidFor("t-first", SOURCES)?.label).toBe("The essay")
+    expect(target("t-first")).toEqual({ kind: "video", video: "v1" })
+    expect(target("t-again")).toEqual({ kind: "video", video: "v1" })
+  })
+
+  it("is the episode at the note's moment, named as Takes names it", () => {
+    expect(saidFor("t-note", SOURCES)?.label).toMatch(/^The weekly call · /)
+    expect(target("t-note")).toEqual({
+      kind: "episode",
+      feed: "call",
+      key: "2026-11-06",
+      atMs: 192_000,
+    })
+  })
+
+  it("is the spoken card's part, counted from 0", () => {
+    expect(saidFor("t-part", SOURCES)?.label).toBe("How I built Rust Rounds")
+    expect(target("t-part")).toEqual({
+      kind: "part",
+      card: "scabc12",
+      part: 1,
+    })
+  })
+
+  it("is none for a take no record here lists", () => {
+    expect(target("elsewhere")).toBeNull()
+  })
+
+  it("reads back an id that holds a colon whole", () => {
+    expect(targetOfPage("video:a:b")).toEqual({ kind: "video", video: "a:b" })
+    expect(targetOfPage("episode:call:0:a:b")).toMatchObject({ key: "a:b" })
   })
 })

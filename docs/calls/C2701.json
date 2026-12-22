@@ -1,0 +1,25 @@
+{
+  "id": "C2701",
+  "made": "2026-12-22",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/take-about/model.ts",
+    "some-ui:apps/www/src/lib/my-data/collection.ts",
+    "some-ui:apps/www/src/components/said-for-link.tsx"
+  ],
+  "chose": "In Settings, My data, each take in a kind's list leads up to what it was said for, by name, under its row: its Studio video, the episode a note was left on (at that moment), or the part of a spoken card. Home's list says nothing of what a take was said for, on purpose, so the phone finds it in its own records, which list their takes by id (lib/take-about). A take none of them lists, as on a phone that never held the video, draws nothing. An idea's answer draws nothing either, since an idea has no page of its own, only the list of ideas. The names are the ones Takes uses.",
+  "options": [
+    "the page of whatever a Studio take was said for, where it has one and this phone knows it (chosen)",
+    "the video only, the grouping C2651 retired",
+    "read Takes' list from home too, whose refs name a take's video on any phone, at the cost of a second read each time My data opens",
+    "have home's My data list say what each take was said for (a server change)",
+    "an idea's answer leading to the list of ideas"
+  ],
+  "gray": "C2651 named the video alone as the follow-up. The owner sees a link under some takes and none under others, and no earlier decision says which of a take's records count or what to show where the phone doesn't know.",
+  "undo": "Take `up` out of recordingsOf's edges (lib/my-data/collection.ts), and remove saidFor, targetOfPage and components/said-for-link.tsx.",
+  "refs": [
+    "#3981",
+    "#4133",
+    "#4128"
+  ]
+}

@@ -3,7 +3,7 @@
  * it (`@some-ui/soundbites`' `LibraryAbout`): `./model`'s join over the
  * stores the phone keeps. The notes are read as they are; the ideas and the
  * videos (this phone's stores, which the route hands in, `AboutStores`),
- * and the spoken cards' titles (`lib/studio-spoken`), each time a screen
+ * and the spoken cards (`lib/studio-spoken`), each time a screen
  * opens, since neither tells of a change. Each
  * screen is told when a read lands, and a read overtaken by a newer one is
  * dropped. A read that fails leaves the take saying what its ref says.
@@ -20,6 +20,8 @@ import { browserLocalStorage } from "@/lib/tenant/storage"
 
 import type { AboutSources, KnownIdea, KnownVideo } from "./model"
 import { aboutOf, NO_SOURCES } from "./model"
+
+export type { AboutSources } from "./model"
 
 /**
  * This phone's ideas and videos, as Studio keeps them (soundbites'
@@ -43,6 +45,7 @@ export type AboutStores = {
           readonly shots: ReadonlyArray<{ readonly id: string }>
         }
       }>
+      readonly takes: ReadonlyArray<{ readonly id: string }>
     }>
   >
 }
@@ -52,7 +55,8 @@ type Read = Omit<AboutSources, "notes">
 let read: Read = NO_SOURCES
 /** The latest read of the videos; an answer to an earlier one is dropped. */
 let videoReads = 0
-let snapshot: readonly [Read, ReadonlyArray<Note>] | null = null
+let snapshot: { readonly of: Read; readonly sources: AboutSources } | null =
+  null
 const listeners = new Set<() => void>()
 
 const told = (change: Partial<Read>): void => {
@@ -84,6 +88,7 @@ function videosOf(
     videos.set(project.id, {
       title: cutList.title,
       scenes: cutList.shots.map(({ id }) => id),
+      takes: project.takes.map(({ id }) => id),
     })
   }
   return videos
@@ -96,7 +101,10 @@ function opened(stores: AboutStores): void {
     spoken: new Map(
       spokenStore(browserLocalStorage)
         .read()
-        .map((card) => [card.id, titleOf(card)])
+        .map((card) => [
+          card.id,
+          { title: titleOf(card), parts: card.parts.map(({ takes }) => takes) },
+        ])
     ),
   })
   videoReads += 1
@@ -111,8 +119,22 @@ function opened(stores: AboutStores): void {
     })
 }
 
-/** What each take was said for, as Takes asks it, over `stores`. */
-export const takeAbout = (stores: AboutStores): LibraryAbout => ({
+/** What the phone knows of what takes were said for, as last read. */
+function sourcesNow(): AboutSources {
+  const notes = episodeFeedback.getSnapshot()
+  if (snapshot?.of !== read || snapshot.sources.notes !== notes) {
+    snapshot = { of: read, sources: { ...read, notes } }
+  }
+  return snapshot.sources
+}
+
+/** What each take was said for, as its screens read it. */
+export type TakesAbout = LibraryAbout & {
+  readonly getSnapshot: () => AboutSources
+}
+
+/** What each take was said for, as Takes and My data ask it, over `stores`. */
+export const takeAbout = (stores: AboutStores): TakesAbout => ({
   subscribe(listener): () => void {
     opened(stores)
     listeners.add(listener)
@@ -122,15 +144,8 @@ export const takeAbout = (stores: AboutStores): LibraryAbout => ({
       notes()
     }
   },
-  getSnapshot(): readonly [Read, ReadonlyArray<Note>] {
-    const notes = episodeFeedback.getSnapshot()
-    if (snapshot?.[0] !== read || snapshot[1] !== notes) {
-      snapshot = [read, notes]
-    }
-    return snapshot
-  },
-  about: (id, ref) =>
-    aboutOf(id, ref, { ...read, notes: episodeFeedback.getSnapshot() }),
+  getSnapshot: sourcesNow,
+  about: (id, ref) => aboutOf(id, ref, sourcesNow()),
 })
 
 /** The note `take` is the spoken part of, while this phone keeps it. */
