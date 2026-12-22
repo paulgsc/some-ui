@@ -652,6 +652,23 @@ function previewOf(
   }
 }
 
+/** Under a take of home's words: the mark of what uses it, then the page's part. */
+function underOf(
+  uses: LibraryUses | undefined,
+  part: TakeLibraryProps["row"]
+): (row: TakeRow) => ReactNode {
+  return (row) =>
+    row.shape === "home" ? (
+      <>
+        {row.status !== "deleted" && (
+          // Past Play's column; drawn as nothing for no mark.
+          <div className="pl-14 empty:hidden">{uses?.mark(row.take.id)}</div>
+        )}
+        {part?.(row.take)}
+      </>
+    ) : null
+}
+
 /** Ask home to hear it again, where home will and nothing is being asked. */
 function actsOf(
   state: LibraryState,
@@ -921,6 +938,10 @@ export const TakeLibrary = ({
   const kind = takesKind({
     compartment,
     stations: stations?.names ?? [],
+    // The one the page opened on leads, then each as the takes first name it.
+    topics: [initialChips?.topic, ...takes.map(({ topic }) => topic)].filter(
+      (topic) => topic != null
+    ),
     shelf:
       page?.takes
         .map((take) => stations?.station(take) ?? null)
@@ -939,7 +960,8 @@ export const TakeLibrary = ({
     !anyPicked({ ...picks, topic: null }) &&
     state.asked === null &&
     listed !== null &&
-    (listed.next ?? null) === null
+    (listed.next ?? null) === null &&
+    (listed.total > 0 || shown.rows.length > 0)
       ? gaps(
           topic.key,
           shown.rows.flatMap(({ record }) =>
@@ -969,12 +991,7 @@ export const TakeLibrary = ({
         body={bodyOf(state, page?.covers, stations)}
         preview={previewOf(state, dispatch)}
         actsOf={actsOf(state, dispatch)}
-        aside={(each) =>
-          each.shape === "home" && each.status !== "deleted"
-            ? uses?.mark(each.take.id)
-            : null
-        }
-        under={(each) => (each.shape === "home" ? row?.(each.take) : null)}
+        under={underOf(uses, row)}
         runs={NO_RUNS}
         lead={
           // While the phone records or plays, its controls stay whatever is

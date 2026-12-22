@@ -112,18 +112,21 @@ const whenOf = (row: TakeRow): number =>
   Date.parse(row.shape === "gap" ? row.gap.at : row.take.recordedAt)
 
 /**
- * The kind of `compartment`'s takes: its stations' names in the order a take
+ * The kind of `compartment`'s takes: what they are about, in the order the
+ * chips say it, its stations' names in the order a take
  * moves along them, which of them is the shelf (Canned), whose takes fold
  * under the rest until a station is picked (C424), and whether the recorder
  * shows, which then lists the takes recorded here.
  */
 export const takesKind = ({
   compartment,
+  topics,
   stations,
   shelf,
   recorder,
 }: {
   readonly compartment: Compartment
+  readonly topics: ReadonlyArray<TakeTopic>
   readonly stations: ReadonlyArray<string>
   readonly shelf: string | null
   readonly recorder: boolean
@@ -163,6 +166,7 @@ export const takesKind = ({
       of: (row) => row.topic ?? null,
       key: ({ key }) => key,
       label: ({ label }) => label,
+      inOrder: topics,
     },
     status: {
       of: (row) => (row.shape === "gap" ? null : (row.status ?? null)),

@@ -117,6 +117,7 @@ const shown = (
   shownOf(
     takesKind({
       compartment: over.compartment ?? "all",
+      topics: rows.flatMap(({ topic }) => topic ?? []),
       stations: STATIONS,
       shelf: "Canned",
       recorder: over.recorder ?? false,
@@ -209,6 +210,7 @@ describe("Takes' orders", () => {
     ]
     const kind = takesKind({
       compartment: "all",
+      topics: [],
       stations: [],
       shelf: null,
       recorder: false,
@@ -264,6 +266,7 @@ describe("many takes at once", () => {
   it("offers nothing to do to them yet, and never a delete", () => {
     const kind = takesKind({
       compartment: "all",
+      topics: [],
       stations: [],
       shelf: null,
       recorder: true,

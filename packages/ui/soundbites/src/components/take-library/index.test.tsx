@@ -870,6 +870,34 @@ describe("one home for every take", () => {
     expect(screen.queryByText("Later moment")).toBeNull()
   })
 
+  it("leads its topics with the one it opened on, and moves none when one is picked", async () => {
+    const topics = (): Array<string> =>
+      Array.from(
+        screen.getByRole("group", { name: C.groups }).querySelectorAll("button")
+      )
+        .map((chip) => chip.textContent.replace(/\s*\d+$/, ""))
+        .filter((name) => name.startsWith("Week") || name.includes("game"))
+    const { unmount } = render(
+      <TakeLibrary
+        ports={ports()}
+        pair={null}
+        compartment="all"
+        initialChips={{
+          topic: { key: "game:401999", label: "The other game" },
+        }}
+      />
+    )
+    await settle()
+    expect(topics()[0]).toBe("The other game")
+    unmount()
+    render(<TakeLibrary ports={ports()} pair={null} compartment="all" />)
+    await settle()
+    const before = topics()
+    fireEvent.click(screen.getByRole("button", { name: /^A game/ }))
+    await settle()
+    expect(topics()).toEqual(before)
+  })
+
   it("shows nothing the game holds with no bite while home has more takes to show, since its bite may be among them", async () => {
     const paged = home({
       takes: (_q, _wanted, after) =>
