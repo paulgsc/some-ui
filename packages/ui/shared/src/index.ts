@@ -37,4 +37,39 @@ export {
 } from "./lib/teleprompter"
 export type { Refusal, RoomPage, WayOut } from "./lib/refusal"
 export { elsewhere, ROOM_PAGE_WORDS, toPage } from "./lib/refusal"
-export type { Edge } from "./lib/edges"
+export type {
+  AcrossEdge,
+  ActEdge,
+  Edge,
+  NoEdge,
+  OpenEdge,
+  PreviewEdge,
+  UpEdge,
+} from "./lib/edges"
+export type {
+  AnyKind,
+  CollectionKind,
+  DeletePath,
+  Filter,
+  ManyAct,
+  ManyDoes,
+  Order,
+  PageEdges,
+  Plan,
+  Shown,
+  ShownRow,
+  View,
+} from "./lib/collection"
+export {
+  allOrNone,
+  declareKind,
+  deletable,
+  MANY_DOES,
+  openingView,
+  planAct,
+  selectable,
+  shownOf,
+  toggled,
+} from "./lib/collection"
+export type { ManyRun } from "./lib/collection/runtime"
+export { COLLECTION_WORDS } from "./lib/collection/words"

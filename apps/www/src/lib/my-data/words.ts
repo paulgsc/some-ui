@@ -152,6 +152,25 @@ export const MY_DATA = {
     tryAgainName: (when: string): string =>
       `Send the recording of ${when} to home again`,
   },
+  /** A kind's list as a collection (EDGES, #3981): its orders, filters and act. */
+  collection: {
+    name: (when: string): string => `the recording of ${when}`,
+    newest: "Newest",
+    oldest: "Oldest",
+    largest: "Largest",
+    longest: "Longest",
+    notHome: "Not on home yet",
+    refused: "Home didn't take it",
+    again: "Send again",
+    sending: (n: number): string =>
+      n === 1
+        ? "Sending a recording home again…"
+        : `Sending ${String(n)} recordings home again…`,
+    sent: (n: number): string =>
+      n === 1
+        ? "1 recording is going home again."
+        : `${String(n)} recordings are going home again.`,
+  },
 } as const
 
 /**
@@ -457,10 +476,7 @@ export const DELETING = {
   row: "Delete…",
   rowName: (when: string): string => `Delete the recording of ${when}…`,
   /** Which recording a row's mark of what uses it is on (INUSE). */
-  markOf: (when: string): string => `the recording of ${when}`,
-  select: "Select",
-  cancel: "Cancel",
-  selectName: (when: string): string => `Select the recording of ${when}`,
+  markOf: MY_DATA.collection.name,
   deleteSelected: (n: number): string =>
     n === 0 ? "Delete…" : `Delete ${String(n)}…`,
   /** When a kind's store isn't handed in, so its copies can't be let go. */

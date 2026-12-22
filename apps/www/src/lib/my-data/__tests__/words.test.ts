@@ -163,7 +163,11 @@ describe("My data's words", () => {
       DELETING.waitsOn("studio"),
       DELETING.waitsOn("soundbite"),
       DELETING.rowName(itemName(AT)),
-      DELETING.selectName(itemName(AT)),
+      MY_DATA.collection.name(itemName(AT)),
+      MY_DATA.collection.sending(1),
+      MY_DATA.collection.sending(3),
+      MY_DATA.collection.sent(1),
+      MY_DATA.collection.sent(3),
       ...(["reading", "unpaired", "unreachable", "older", "read"] as const)
         .map(receiptsLine)
         .filter((line): line is string => line !== null),
