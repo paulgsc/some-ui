@@ -442,6 +442,15 @@ export const WEEK_WORDS = {
       ): string =>
         `${repo} · ${path} · ${first === last ? `line ${first}` : `lines ${first}–${last}`} · at ${commit.slice(0, 7)}`,
     },
+    /** What to read for a ticket, a fork or an academy step (RR39, #4153). */
+    readings: {
+      head: "A little to read",
+      where: (source: string, part: string, minutes: number): string =>
+        `${source} · ${part} · about ${minutes} min`,
+      source: "The source itself",
+      sourceOf: (what: string, source: string): string =>
+        `The source itself: ${what}, in ${source}`,
+    },
     /** The commands bubble (RR37, C2611): what each command for the box does. */
     commands: {
       open: "Commands for your box",

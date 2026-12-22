@@ -47,11 +47,13 @@ import {
 } from "@some-ui/video-render/node"
 import { z } from "zod"
 
+import { libraryFor } from "./library"
+
 const USAGE = [
   "usage: monday pull --to <dir>",
   "       monday prepare --from <dir> [--now <instant>] [--repo <owner/repo>=<clone>]…",
-  "       monday finish --from <dir>",
-  "       monday fold --from <dir> [--now <instant>] [--repo <owner/repo>=<clone>]…",
+  "       monday finish --from <dir> [--without-reader]",
+  "       monday fold --from <dir> [--now <instant>] [--repo <owner/repo>=<clone>]… [--without-reader]",
   "       monday put --from <dir>",
 ]
 
@@ -402,7 +404,7 @@ async function tryWhatIfs(
  * The bundle `prepare` wrote is made again from the same folder and moment,
  * so `finish` builds from code's facts, never from a bundle edited since.
  */
-async function finishIn(dir: string): Promise<void> {
+async function finishIn(dir: string, withoutReader: boolean): Promise<void> {
   const held = z
     .object({ now: z.iso.datetime() })
     .safeParse(await readJson(join(dir, "bundle.json")))
@@ -431,6 +433,12 @@ async function finishIn(dir: string): Promise<void> {
     runs,
     tried,
     read: readerOf(code),
+    library: await libraryFor(
+      dir,
+      parsed.success ? (parsed.data.week?.tickets ?? []) : [],
+      bundle.next?.id ?? null,
+      withoutReader
+    ),
   })
   if (!finished.ok)
     fail(["not ready:", ...finished.problems.map((p) => `- ${p}`)])
@@ -445,7 +453,8 @@ async function finishIn(dir: string): Promise<void> {
 async function foldIn(
   dir: string,
   now: Date,
-  repos: ReadonlyArray<string>
+  repos: ReadonlyArray<string>,
+  withoutReader: boolean
 ): Promise<void> {
   const code = clonesGiven(repos)
   const values = await readJson(join(dir, "fold.json"))
@@ -474,6 +483,12 @@ async function foldIn(
     tried,
     heads: headsOf(code),
     read: readerOf(code),
+    library: await libraryFor(
+      dir,
+      tickets,
+      parsed.success ? parsed.data.week : null,
+      withoutReader
+    ),
   })
   if (!folded.ok) fail(["not ready:", ...folded.problems.map((p) => `- ${p}`)])
   await writeOut(dir, folded.files)
@@ -525,6 +540,7 @@ await runCommand(async () => {
       from: { type: "string" },
       now: { type: "string" },
       repo: { type: "string", multiple: true },
+      "without-reader": { type: "boolean", default: false },
     },
   })
   const [command] = positionals
@@ -542,14 +558,19 @@ await runCommand(async () => {
     }
     case "finish": {
       if (values.from === undefined) fail(USAGE)
-      return finishIn(here(values.from))
+      return finishIn(here(values.from), values["without-reader"])
     }
     case "fold": {
       if (values.from === undefined) fail(USAGE)
       const now = values.now === undefined ? new Date() : new Date(values.now)
       if (Number.isNaN(now.getTime()))
         fail([`--now ${values.now ?? ""} isn't an instant`])
-      return foldIn(here(values.from), now, values.repo ?? [])
+      return foldIn(
+        here(values.from),
+        now,
+        values.repo ?? [],
+        values["without-reader"]
+      )
     }
     case "put": {
       if (values.from === undefined) fail(USAGE)

@@ -32,6 +32,7 @@ import {
   WhatIfBody,
 } from "@rust-rounds/components/rust-week/academy-item"
 import { OpeningPage } from "@rust-rounds/components/rust-week/opening"
+import { Readings } from "@rust-rounds/components/rust-week/readings"
 import { RealCode } from "@rust-rounds/components/rust-week/real-code"
 import { WorkItThrough } from "@rust-rounds/components/rust-week/work-it-through"
 import { RunView } from "@rust-rounds/components/rustc-run"
@@ -227,6 +228,7 @@ const Forks = ({ ticket }: { ticket: Ticket }): JSX.Element => (
             </li>
           ))}
         </ol>
+        <Readings ticket={ticket} at={{ kind: "fork", fork: i + 1 }} />
       </article>
     ))}
   </section>
@@ -270,6 +272,7 @@ const ReadPage = ({
         none={held.ended.includes(ticket.id) ? WORDS.noRun : WORDS.noRunYet}
         silent={WORDS.rustcSilent}
       />
+      <Readings ticket={ticket} at={{ kind: "ticket" }} />
       {forks ? (
         <Forks ticket={ticket} />
       ) : (
@@ -486,6 +489,7 @@ const ExercisePage = ({
           target={{ week, ticket: ticket.id, n }}
         />
       )}
+      <Readings ticket={ticket} at={{ kind: "academy", item: n }} />
       <section className="flex flex-col gap-1">
         <h4 className="text-sm font-semibold">{FLOW.exercise.clarity}</h4>
         <ul className="list-disc space-y-1 pl-5 text-sm">

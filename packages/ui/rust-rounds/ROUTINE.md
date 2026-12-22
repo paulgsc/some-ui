@@ -102,6 +102,29 @@ outside the checkout as `<run>`.
    pasted error the bundle couldn't seed (`notSeeded`), and anything you
    skipped. If nothing was owed, say so in one line.
 
+### The week's reader
+
+From 2027-w02 (`READINGS_FROM`), each ticket points at a few short readings
+(RR39, #4153), and each reading is a chapter: a Markdown file of its own in
+`Rust Rounds/readers` on the owner's Drive, so a tap on the phone opens on it.
+
+1. `finish` writes each chapter to `<run>/reader` and names the ones Drive
+   doesn't hold. When those are all it lists, read `README — Drive SOP` in My
+   Drive, then create each file it names with the Google Drive connector:
+   `title` the file's name, `parentId` `FOLDER_ID`, `contentMimeType`
+   `text/markdown`, `disableConversionToGoogleType` true, and the file's bytes
+   as they are.
+2. Run `finish` again. It finds each chapter by its bytes and writes its link
+   into the week, so never write a link or a file's id yourself. If one is
+   still missing, its bytes changed on the way: trash that file and create it
+   again.
+3. If `finish` had you change a chapter already there, trash the old file.
+   Never touch another week's.
+
+When this session has no Drive connector, or Drive can't be reached, run
+`finish` with `--without-reader`: each reading then opens its source, and the
+week is still put. Say so in the summary. Never use it for anything else.
+
 ## What you write
 
 `values.json` is
@@ -276,7 +299,7 @@ deliberation screens). Both were in place before this section reached
 - `sla`: each row `{"id","what","target"}`, its `id` `S1`, `S2`, … in order.
 
 `tickets` holds 2 to 4 tickets. Each is
-`{"id","title","spec","figures","forks","program","expect","concepts","academy","seed","focus","code"}`:
+`{"id","title","spec","figures","forks","program","expect","concepts","academy","seed","focus","code","readings"}`:
 
 - **Never trivia.** Each ticket's program does one of three things: it
   compiles but misses the SLA, it doesn't compile, or it fails only in some
@@ -427,6 +450,33 @@ deliberation screens). Both were in place before this section reached
     home's answer, while the server's
     `apps/servers/file_host/src/handlers/clock.rs` serves every phone's
     records, so a mode set on one phone never reached another.
+- `readings`: 1 to 4 short readings (RR39), from 2027-w02 (`READINGS_FROM`);
+  `finish` refuses one before that week, and a ticket with none from it. Each
+  is a snack of a primary source, a few minutes long, never a whole page or
+  book:
+  `{"for","source","what","part","why","url","passage","plain"}`.
+  - `for`: where it helps: `{"kind":"ticket"}`, `{"kind":"fork","fork":1}`,
+    or `{"kind":"academy","item":1}`, each by its place from 1.
+  - `source`: `rust-reference`, `rustonomicon`, `async-book`, `std`,
+    `error-codes`, `rust-book`, `cargo-book`, `performance-book` or
+    `ownership-paper` (`src/lib/formats/reading.ts`). Each one's licence lets
+    a passage be quoted with attribution, which code writes.
+  - `what`: its title, the idea in a few words. `part`: which part of the
+    source, exactly ("Capture modes, the list of four"). `why`: why it matters
+    for this question. Never say or hint which option it favours, here or in
+    `plain`.
+  - `url`: the page with the anchor of the heading the passage is under. A
+    page's own opening, before any heading with an anchor, takes no anchor.
+  - `passage`: 12 to 400 words copied from under that heading, word for word
+    and with nothing left out. Fetch the page and copy from it, never from
+    memory. Put code in backticks or a fence, and add no other markup.
+  - `plain`: what it says, in plain words, for someone who hasn't read the
+    rest, with anything the passage leans on explained.
+
+  `finish` fetches each page and refuses a link that doesn't answer or has no
+  such heading, and a passage that isn't there. It counts the minutes, and a
+  chapter takes at most 5.
+
 - `seed`: on the ticket built from a pasted error, that error's `at` from
   the bundle's `seeds`. Each seed takes exactly one ticket: a small program
   that gives the same error for the same reason, set in the week's
@@ -567,8 +617,9 @@ you can't see which ones the owner has started, so you change none.
    rows serve. Never copy a ticket of the week into it: `fold` adds yours
    after them. Everything else of the week stays as it is, its
    `references` too.
-4. `pnpm monday fold --from <run> --repo paulgsc/server=<run>/server`
-   (leave `--repo` out when the clone failed). It runs your ticket's
+4. `pnpm monday fold --from <run> --repo paulgsc/server=<run>/server --without-reader`
+   (leave `--repo` out when the clone failed). This task has no Drive
+   connector, so your ticket's readings open their sources. It runs your ticket's
    programs with rustc and checks the revision as `finish` checks a week.
    Fix every problem it lists and run it again. When the week's file is
    over home's size, shorten your ticket: the week's own tickets stay. Four

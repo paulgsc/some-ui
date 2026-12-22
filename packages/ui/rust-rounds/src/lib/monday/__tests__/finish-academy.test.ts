@@ -13,6 +13,7 @@ import type { CodeHeads, Prepared } from "@rust-rounds/lib/monday/bundle"
 import { prepare } from "@rust-rounds/lib/monday/bundle"
 import type { WhatIfRun } from "@rust-rounds/lib/monday/finish"
 import { finish, programsOf, whatIfsOf } from "@rust-rounds/lib/monday/finish"
+import type { Library } from "@rust-rounds/lib/monday/reader"
 import {
   SAMPLE_BRIEF,
   SAMPLE_NOW,
@@ -97,6 +98,22 @@ const whatIf = {
   expect: "fails",
 }
 
+/** What a week from `FROM` also needs: a reading a ticket (`reader.test.ts` holds those). */
+const reading = {
+  for: { kind: "ticket" },
+  source: "rustonomicon",
+  what: "What a move leaves behind",
+  part: "Its first sentence",
+  why: "Each option moves something.",
+  url: "https://doc.rust-lang.org/nomicon/moves.html",
+  passage: "one two three four five six seven eight nine ten eleven twelve",
+  plain: "In plain words.",
+}
+const library: Library = {
+  page: () => ({ kind: "page", html: `<p>${reading.passage}</p>` }),
+  onDrive: () => ({ kind: "without" }),
+}
+
 /** The sample's values with `items` before the first ticket's academy. */
 function valuesWith(items: ReadonlyArray<unknown>): unknown {
   const values = ValuesSchema.parse(SAMPLE_VALUES)
@@ -110,11 +127,12 @@ function valuesWith(items: ReadonlyArray<unknown>): unknown {
         i === 0
           ? {
               ...ticket,
+              readings: [reading],
               academy: [...items, ...ticket.academy].slice(0, 8),
               // Each week reads real code from each repository it has a clone of.
               code: [{ repo: "some-ui", path: CONFIG, lines: [1, 1] }],
             }
-          : ticket
+          : { ...ticket, readings: [reading] }
       ),
     },
   }
@@ -154,6 +172,7 @@ describe("finish, the academy on real code (RR38)", () => {
       runs: runsShifted(2),
       tried: { "TB-101/academy/2": failed },
       read,
+      library,
     })
     expect(problems(done)).toEqual([])
     const academy = WeekV2Schema.parse(weekOf(done)).tickets[0]?.academy
@@ -172,6 +191,11 @@ describe("finish, the academy on real code (RR38)", () => {
         },
       ],
     })
+    // Each ticket keeps what to read, its minutes counted, never the passage.
+    const { passage: _passage, plain: _plain, ...kept } = reading
+    expect(
+      WeekV2Schema.parse(weekOf(done)).tickets.map((t) => t.readings)
+    ).toEqual([1, 2, 3].map(() => [{ ...kept, minutes: 1 }]))
     const { expect: _said, ...written } = whatIf
     expect(academy?.[1]).toEqual({
       ...written,
@@ -203,6 +227,7 @@ describe("finish, the academy on real code (RR38)", () => {
       runs: runsShifted(1),
       tried: { "TB-101/academy/1": failed },
       read,
+      library,
     })
     expect(problems(done)).toEqual([])
     expect(
@@ -220,6 +245,7 @@ describe("finish, the academy on real code (RR38)", () => {
           runs: runsShifted(1),
           tried: tried === undefined ? {} : { "TB-101/academy/1": tried },
           read,
+          library,
         })
       )
     expect(run({ kind: "ran", status: 0, tail: "" })).toEqual([
@@ -244,6 +270,7 @@ describe("finish, the academy on real code (RR38)", () => {
       runs: runsShifted(2),
       tried: { "TB-101/academy/1": failed, "TB-101/academy/2": failed },
       read,
+      library,
     })
     expect(problems(done)).toContainEqual(
       expect.stringMatching(
@@ -263,6 +290,7 @@ describe("finish, the academy on real code (RR38)", () => {
       values: valuesWith([noTries, { ...tour, decision: "the oxlint move" }]),
       runs: runsShifted(2),
       read,
+      library,
     })
     expect(problems(done)).toEqual(
       expect.arrayContaining([
@@ -288,6 +316,7 @@ describe("finish, the academy on real code (RR38)", () => {
         values: valuesWith([tour]),
         runs: runsShifted(1),
         read,
+        library,
       })
     )
     expect(before).toContainEqual(
@@ -301,6 +330,7 @@ describe("finish, the academy on real code (RR38)", () => {
         values: valuesWith([tour]),
         runs: runsShifted(1),
         read,
+        library,
       })
     )
     expect(noCode).toContainEqual(

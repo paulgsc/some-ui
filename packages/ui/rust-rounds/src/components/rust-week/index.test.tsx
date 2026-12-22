@@ -8,7 +8,7 @@
  */
 import { RustWeek, TicketScreen } from "@rust-rounds/components/rust-week"
 import type { RustcRun } from "@rust-rounds/lib/formats"
-import type { CodeExcerpt } from "@rust-rounds/lib/formats/week"
+import type { CodeExcerpt, Week } from "@rust-rounds/lib/formats/week"
 import { openingOfWeek } from "@rust-rounds/lib/opening"
 import { E0507, E0507_PROGRAM } from "@rust-rounds/lib/rustc-view/fixture"
 import { QUILLMOSS_WEEK } from "@rust-rounds/lib/sample-week"
@@ -801,6 +801,58 @@ describe("a ticket's flow (RR25, RR29)", () => {
     await settle()
     expect(copied[0]).toContain(`-b 'academy/${week.id}/no-stale-guard'`)
     expect(copied[0]).toMatch(/&& \{\npnpm exec vitest run x\n\}$/)
+    unmount()
+  })
+
+  it("shows each reading at its place: its chapter first, the source beside it (RR39)", async () => {
+    vi.setSystemTime(new Date("2026-11-19T18:00:00Z"))
+    const reading = {
+      source: "rust-reference" as const,
+      part: "The four modes",
+      why: "Each option rests on one of them.",
+      minutes: 2,
+      url: "https://doc.rust-lang.org/reference/types/closure.html#capture-modes",
+    }
+    const chapter = "https://drive.google.com/file/d/abc_1-2/view"
+    const readings: NonNullable<Week["tickets"][number]["readings"]> = [
+      { ...reading, for: { kind: "ticket" }, what: "On the ticket", chapter },
+      { ...reading, for: { kind: "fork", fork: 2 }, what: "On fork 2" },
+      { ...reading, for: { kind: "academy", item: 1 }, what: "On item 1" },
+    ]
+    const week = {
+      ...read.week,
+      tickets: [{ ...first, readings }, ...read.week.tickets.slice(1)],
+    }
+    const phone = {
+      ...ports(inMemoryStorage()),
+      week: { ...FLOWED, week },
+      perPoint: true,
+    }
+    const { unmount } = render(<RustWeek ports={phone} />)
+    await settle()
+    press(new RegExp(`^${WORDS.ticketLabel(first.id, first.title)}`))
+    const links = (): Array<[string | null, string | null]> =>
+      screen
+        .queryAllByRole("link")
+        .map((link) => [
+          link.getAttribute("aria-label") ??
+            link.querySelector("span span")?.textContent ??
+            null,
+          link.getAttribute("href"),
+        ])
+    // With no chapter, a reading opens its source, and says so once.
+    expect(links()).toEqual([
+      ["On the ticket", chapter],
+      [
+        FLOW.readings.sourceOf("On the ticket", "The Rust Reference"),
+        reading.url,
+      ],
+      ["On fork 2", reading.url],
+    ])
+    press(FLOW.read.toAcademy)
+    expect(links()).toEqual([])
+    press(new RegExp(first.academy[0]?.title.slice(0, 12) ?? ""))
+    expect(links()).toEqual([["On item 1", reading.url]])
     unmount()
   })
 

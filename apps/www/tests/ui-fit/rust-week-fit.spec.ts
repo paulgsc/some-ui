@@ -4,7 +4,7 @@
  * The `rust-week` fixture (`./phone-page/rust-week.tsx`) is the `/2`
  * sample week on the phone. This walks it by its own buttons, as the owner
  * would: the brief, then TB-101's read (the constraints by id, the program,
- * rustc's E0507 and both forks' options), its academy, an exercise opened
+ * rustc's E0507, both forks' options and what there is to read), its academy, an exercise opened
  * and ticked, and its voice with a pick at the open fork. Each screen is
  * measured for what leaves the room the shell gives it (`expectFitsPhone`).
  *

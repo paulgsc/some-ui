@@ -1,0 +1,23 @@
+{
+  "id": "C2752",
+  "made": "2026-12-22",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/rust-rounds/src/lib/monday/reader.ts",
+    "some-ui:packages/ui/rust-rounds/scripts/library.ts",
+    "some-ui:packages/ui/rust-rounds/ROUTINE.md",
+    "some-ui:.claude/skills/drive-sop/SKILL.md"
+  ],
+  "chose": "The week's reader is one Markdown file per chapter, in one Drive folder (`Rust Rounds/readers`), named `<week>-<ticket>-<n>-<title>.md`, where the owner's words were 'a chaptered markdown'. A tap has to land on the right passage, and a file's own link opens that file. Google's Docs and Drive apps for Android open a .md file formatted since 2026-12-17, with headings, quotes and code; their help (https://support.google.com/docs/answer/18289341) names no link to a heading inside one, and nothing here could try one on the owner's phone. The routine creates the files with the Drive connector, as four other routines do, since the Drive service account can't: Drive answers 'Service Accounts do not have storage quota' (tried 2026-12-22). `finish` then finds each by its bytes, reading the folder with that account. A run that can't reach Drive says `--without-reader`, and its readings open their sources, so Drive never holds a week back.",
+  "options": [
+    "one Markdown file a week, its chapters as headings; not chosen: the link opens at the top, and the owner would look for the chapter",
+    "one Google Doc a week, linked by heading or by tab; not chosen: it isn't the Markdown the owner asked for, whether the Android app opens on a heading wasn't something this session could try, and the ids exist only once the Doc is made",
+    "empty files made ahead for the service account to fill, so the routine needs no connector; not chosen: they run out, and leave empty files in the owner's Drive",
+    "one Markdown file a chapter (chosen)"
+  ],
+  "gray": "The owner said one chaptered markdown and also that the link should take them there; on Android those two may not both hold.",
+  "undo": "Record a call that moves this one; have `reader.ts` join a week's chapters into one file and give every reading that file's link.",
+  "refs": [
+    "#4153"
+  ]
+}

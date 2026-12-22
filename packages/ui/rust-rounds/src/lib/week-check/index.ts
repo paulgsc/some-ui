@@ -17,7 +17,8 @@
  *   option that isn't there or a fork it doesn't name;
  * - a ticket's real code (RR32) carries a different number of lines than its
  *   reference names, or names the same lines twice. Whether those lines are
- *   the file's at that commit needs a clone, so `finish` reads them there.
+ *   the file's at that commit needs a clone, so `finish` reads them there;
+ * - a reading (RR39) is for a fork or an academy item the ticket doesn't have.
  *
  * `revisionProblems` says whether one week revises another (C2565, RR34):
  * the routine checks a revision with it before putting one, and the phone
@@ -283,6 +284,7 @@ function checkForks(week: WeekV2, problems: Array<WeekProblem>): void {
       checkExercise(ticket, exercise, `${at}.academy[${e}]`, problems)
     )
     checkCode(ticket.code ?? [], `${at}.code`, problems)
+    checkReadings(ticket, `${at}.readings`, problems)
     ticket.academy.forEach((item, e) => {
       if (item.kind === "tour")
         checkCode(
@@ -307,6 +309,23 @@ function checkForks(week: WeekV2, problems: Array<WeekProblem>): void {
         })
     })
   )
+}
+
+/** A ticket's readings (RR39): each is for a fork or an academy item the ticket has. */
+function checkReadings(
+  ticket: WeekV2["tickets"][number],
+  at: string,
+  problems: Array<WeekProblem>
+): void {
+  ticket.readings?.forEach(({ for: place }, r) => {
+    const why =
+      place.kind === "fork" && place.fork > ticket.forks.length
+        ? `${ticket.id} has ${ticket.forks.length} forks; there is no fork ${place.fork}`
+        : place.kind === "academy" && place.item > ticket.academy.length
+          ? `${ticket.id}'s academy has ${ticket.academy.length} items; there is no item ${place.item}`
+          : null
+    if (why !== null) problems.push({ at: `${at}[${r}].for`, why })
+  })
 }
 
 /**

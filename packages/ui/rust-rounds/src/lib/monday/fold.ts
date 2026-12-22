@@ -30,6 +30,8 @@ import type { CodeHeads, MailboxFile } from "@rust-rounds/lib/monday/bundle"
 import { briefWeeks, newerRevisions } from "@rust-rounds/lib/monday/bundle"
 import type { Finished, WhatIfRun } from "@rust-rounds/lib/monday/finish"
 import { checkBuilt, ticketOf } from "@rust-rounds/lib/monday/finish"
+import type { Library } from "@rust-rounds/lib/monday/reader"
+import { NO_LIBRARY } from "@rust-rounds/lib/monday/reader"
 import type { FoldValues } from "@rust-rounds/lib/monday/values"
 import { FoldValuesSchema } from "@rust-rounds/lib/monday/values"
 import {
@@ -168,6 +170,7 @@ export function fold({
   tried = {},
   heads,
   read,
+  library = NO_LIBRARY,
 }: {
   /** The mailbox's `brief` folder's weeks, as `monday pull` writes them. */
   readonly brief: ReadonlyArray<MailboxFile>
@@ -180,6 +183,8 @@ export function fold({
   /** Each repository's commit, from the clones given (RR32); none given, none read. */
   readonly heads: CodeHeads
   readonly read: ReadFile
+  /** The sources' pages and Drive's chapters the new tickets' readings are held to (RR39). */
+  readonly library?: Library
 }): Finished {
   const gated = gate(brief, now, input)
   if ("done" in gated) return gated.done
@@ -187,7 +192,7 @@ export function fold({
 
   const problems: Array<string> = []
   const built = values.tickets.map((ticket) =>
-    ticketOf(ticket, values.week, heads, tried, read, problems)
+    ticketOf(ticket, values.week, heads, tried, read, library, problems)
   )
   // An academy item refused leaves the ticket short: fold stops there.
   if (built.some(({ refused }) => refused)) return { ok: false, problems }
