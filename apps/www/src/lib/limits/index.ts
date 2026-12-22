@@ -12,6 +12,7 @@
  */
 import { formatSize } from "@some-ui/core-utils"
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
+import type { NoEdge } from "@some-ui/shared"
 import type { TopikKeptCounts } from "@some-ui/topik"
 import type { BlobShelf } from "@some-ui/voice-capture"
 
@@ -48,7 +49,7 @@ export type Page = Exclude<keyof FileRoutesByTo, `${string}$${string}`>
 export type LimitOpens =
   | { readonly kind: "page"; readonly to: Page }
   | { readonly kind: "recordings"; readonly of: Of }
-  | { readonly kind: "none"; readonly why: keyof typeof NO_PAGE }
+  | NoEdge<keyof typeof NO_PAGE>
 
 export type LimitRow = {
   readonly id: string

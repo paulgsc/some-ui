@@ -1,0 +1,18 @@
+{
+  "id": "C2643",
+  "made": "2026-12-22",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/shared/src/lib/collection",
+    "some-ui:apps/www/src/lib/my-data/collection.ts"
+  ],
+  "chose": "A collection's many-ready acts are a closed union of what keeps the record (set aside, archive, bring back, send home; MANY_DOES), so no kind can declare a bulk delete as an act. My data's existing Select and 'Delete n…' (MD3) is kept as the kind's own delete path (`deletes`), typed apart from the acts: on a selection it only opens My data's one delete sheet, which asks once and leaves a receipt for each recording, as it did before. No new bulk delete is added.",
+  "options": [
+    "keep MD3's select-many delete as the kind's typed delete path, which only opens My data's sheet",
+    "offer the delete path one record at a time only, dropping MD3's Select and 'Delete n…'",
+    "make deleting one of the many-ready acts"
+  ],
+  "gray": "The run's brief says a delete goes one record at a time through My data's path; the list already let the owner delete several through that same sheet (MD3, the prototype's boards). Keeping it keeps what the owner has; dropping it would take away a step they use.",
+  "undo": "Drop `deletes` from CollectionKind and the Collection's selection bar, and offer Delete… on each row only.",
+  "refs": ["#3981", "#2477", "#4121"]
+}

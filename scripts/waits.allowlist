@@ -53,7 +53,6 @@
 1 apps/www/src/components/settings/device-kept-on-home.tsx
 2 apps/www/src/components/settings/device-my-data-calls.tsx
 2 apps/www/src/components/settings/device-my-data-delete.tsx
-1 apps/www/src/components/settings/device-my-data.tsx
 7 apps/www/src/components/settings/device-section.tsx
 1 apps/www/src/components/settings/device-voice-field.tsx
 2 apps/www/src/components/settings/study-nudge-section.tsx

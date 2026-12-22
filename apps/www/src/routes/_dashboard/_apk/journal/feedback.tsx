@@ -15,7 +15,7 @@ const Notes =
 /**
  * Studio's Feedback (SFEED1, #2731; SFEED6, #2745): every note left on an
  * episode, the newest first, with where each goes; and the way to notes on
- * a video file loaded on the phone.
+ * a video or audio loaded on the phone.
  */
 const Feedback = (): JSX.Element => (
   <StudioPage

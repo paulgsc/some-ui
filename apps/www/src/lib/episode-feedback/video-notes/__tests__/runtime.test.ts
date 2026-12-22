@@ -18,8 +18,8 @@ import type {
 import { createVideoNotes } from "@/lib/episode-feedback/video-notes/runtime"
 import type { ShareWait } from "@/lib/share-files"
 
-const file = (name: string, size = 10): PickedFile =>
-  Object.assign(new Blob([new Uint8Array(size)]), { name })
+const file = (name: string, size = 10, type = ""): PickedFile =>
+  Object.assign(new Blob([new Uint8Array(size)], { type }), { name })
 
 type Shared = ForeignOutcome<"shared" | "cancelled">
 
@@ -122,6 +122,24 @@ describe("the video notes runtime", () => {
     expect(working.kind === "working" && working.notes[0]?.take).toBe("take-a")
   })
 
+  it("reads what a picked file is: audio by its type or its ending, else a video", () => {
+    const { notes } = made()
+    notes.pick(file("talk.bin", 10, "audio/mpeg"))
+    expect(notes.getSnapshot().state.working).toMatchObject({
+      file: { kind: "audio", name: "talk.bin", bytes: 10 },
+    })
+    const other = made()
+    other.notes.pick(file("talk.m4a"))
+    expect(other.notes.getSnapshot().state.working).toMatchObject({
+      file: { kind: "audio" },
+    })
+    const third = made()
+    third.notes.pick(file("essay.mp4"))
+    expect(third.notes.getSnapshot().state.working).toMatchObject({
+      file: { kind: "video" },
+    })
+  })
+
   it("asks before another video, and lets the takes go with the old one", () => {
     const { notes, say, clear, closed } = made()
     notes.pick(file("essay.mp4"))
@@ -135,24 +153,24 @@ describe("the video notes runtime", () => {
     expect(closed).toEqual(["blob:1"])
     expect(notes.getSnapshot().src).toBe("blob:2")
     expect(notes.getSnapshot().state.working).toMatchObject({
-      video: { name: "other.mp4" },
+      file: { name: "other.mp4" },
       notes: [],
     })
   })
 
-  it("downloads first, then loads the other video", async () => {
+  it("downloads first, then loads the other file, audio after a video", async () => {
     const { notes, say, share, clear } = made()
     notes.pick(file("essay.mp4"))
     say("a")
     notes.keep(open("a", 1000))
-    notes.pick(file("other.mp4"))
+    notes.pick(file("other.mp3"))
     notes.downloadThenReplace()
     await settle()
     expect(share).toHaveBeenCalledOnce()
     expect(share.mock.calls[0]?.[0]).toBe("essay-notes.zip")
     expect(clear).toHaveBeenCalledOnce()
     expect(notes.getSnapshot().state.working).toMatchObject({
-      video: { name: "other.mp4" },
+      file: { kind: "audio", name: "other.mp3" },
     })
   })
 
@@ -391,10 +409,10 @@ describe("the video notes runtime", () => {
     notes.replace()
     const snapshot = notes.getSnapshot()
     expect(clear).not.toHaveBeenCalled()
-    expect(snapshot.refused).toBe("video")
+    expect(snapshot.refused).toBe("file")
     expect(snapshot.src).toBe("blob:1")
     expect(snapshot.state.working).toMatchObject({
-      video: { name: "essay.mp4" },
+      file: { name: "essay.mp4" },
     })
     expect(snapshot.state.asking?.name).toBe("other.mp4")
   })

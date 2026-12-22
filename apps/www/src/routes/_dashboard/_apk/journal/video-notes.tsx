@@ -10,9 +10,9 @@ const Screen =
   import.meta.env.VITE_DEVICE_BACKEND === "true" ? VideoNotesScreen : null
 
 /**
- * Notes on a video file (C1671): a video loaded from the phone, watched and
- * talked over, its notes downloaded as one zip. Reached from Feedback, the
- * family it is a case of.
+ * Notes on a file (C1671, #4125): a video or an audio file loaded from the
+ * phone, watched or listened to and talked over, its notes downloaded as
+ * one zip. Reached from Feedback, the family it is a case of.
  */
 const VideoNotes = (): JSX.Element => (
   <StudioPage

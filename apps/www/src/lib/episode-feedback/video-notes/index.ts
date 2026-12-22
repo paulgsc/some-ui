@@ -1,9 +1,9 @@
 /**
- * Notes on a video file (the `file` case of episode feedback): the pure
- * state (`./model`), the strip along the timeline (`./strip`), the download
- * (`./bundle`), the kept copy (`./store`), the takes (`./takes`) and the
- * runtime over them (`./runtime`), made once on the phone here. Phone-only
- * (`build.paths.ts`).
+ * Notes on a file, a video or audio (the `file` case of episode
+ * feedback): the pure state (`./model`), the strip along the timeline
+ * (`./strip`), the download (`./bundle`), the kept copy (`./store`), the
+ * takes (`./takes`) and the runtime over them (`./runtime`), made once on
+ * the phone here. Phone-only (`build.paths.ts`).
  */
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 
@@ -19,7 +19,7 @@ export * from "./model"
 export * from "./strip"
 export * from "./words"
 export type { Sending, VideoNotes } from "./runtime"
-export { playVideo } from "./player"
+export { playMedia } from "./player"
 export { videoNoteTakes } from "./takes"
 
 /** Where the share sheet's zip is written, one share at a time. */
@@ -27,7 +27,7 @@ const SHARE_DIR = "video-notes"
 
 let made: VideoNotes | null = null
 
-/** The phone's notes on a video file. */
+/** The phone's notes on a file. */
 export function videoNotes(): VideoNotes {
   made ??= createVideoNotes({
     store: { read: readWorking, write: writeWorking, keep: keepIn },
