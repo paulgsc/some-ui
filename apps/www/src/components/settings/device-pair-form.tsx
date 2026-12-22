@@ -16,7 +16,7 @@
  */
 import type { JSX } from "react"
 import { useState } from "react"
-import { briefWait } from "@some-ui/intent-kit"
+import { briefWait, isIntentWorking } from "@some-ui/intent-kit"
 import { Button, Input, Label, Notice, WaitingNotice } from "@some-ui/shared"
 
 import type { HomeLinkState } from "@/lib/home-link"
@@ -155,7 +155,7 @@ export const PairForm = ({
             onClick={() => {
               // A pairing under way is let go first, and the form stays to
               // say how it ended; a second Cancel closes it.
-              if (pairing || pair.state.status === "working") pair.letGo()
+              if (pairing || isIntentWorking(pair.state)) pair.letGo()
               else onCancel()
             }}
           >

@@ -12,6 +12,7 @@
 
 import type { JSX } from "react"
 import { useState } from "react"
+import { isIntentWorking } from "@some-ui/intent-kit"
 import {
   Button,
   Input,
@@ -137,7 +138,7 @@ const ClearHeld = ({
     else toast.error(line)
   })
   const asking = count.state.status === "succeeded" ? count.state.value : null
-  const working = run.state.status === "working" && activity.kind === "sending"
+  const working = isIntentWorking(run.state) && activity.kind === "sending"
 
   return (
     <div className="space-y-2">

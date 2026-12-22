@@ -98,6 +98,16 @@ export function matchIntent<T, R, TStep extends string = never>(
   }
 }
 
+/** Whether `intent` is under way: its `working` arm, and no other. */
+export function isIntentWorking(intent: Intent<unknown, string>): boolean {
+  return matchIntent(intent, {
+    idle: () => false,
+    working: () => true,
+    succeeded: () => false,
+    failed: () => false,
+  })
+}
+
 /**
  * Constructors. Consumers should build an `Intent` through these rather
  * than an object literal — a hand-built literal is where a fifth state (or
