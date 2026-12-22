@@ -1165,6 +1165,8 @@ describe("any part counts (RR33)", () => {
       // It records over the reading, which stays as it was.
       expect(screen.getByRole("heading", { name: "Two" })).toBeInTheDocument()
       expect(back()).toBeDisabled()
+      // What was said of the one before is gone with it.
+      expect(screen.queryByText(FLOW.said.kept)).toBeNull()
       press(TAKE_WORDS.buttonLabel.recording)
       await settle()
       expect(screen.getByText(FLOW.said.kept)).toBeInTheDocument()
@@ -1180,7 +1182,9 @@ describe("any part counts (RR33)", () => {
       )
     const list = (): HTMLElement | null =>
       screen.queryByRole("region", { name: FLOW.readings.reflections })
-    expect(list()).toBeInTheDocument()
+    // Both stand under it, neither as an earlier version of the other.
+    expect(list()?.querySelectorAll("li")).toHaveLength(2)
+    expect(list()?.querySelector("details")).toBeNull()
     // Another reading lists none of them.
     fireEvent.click(back())
     await open("One")

@@ -621,19 +621,18 @@ export const WEEK_WORDS = {
   rounds: "The rounds from before",
 } as const
 
-/** The take button at rest on an open reading (RR40); under way, the pattern's own. */
-export const REFLECTION_TAKE_WORDS: TakeWords = {
-  ...TAKE_WORDS,
-  button: {
-    ...TAKE_WORDS.button,
-    ready: WEEK_WORDS.flow.readings.say,
-    again: WEEK_WORDS.flow.readings.sayAgain,
-  },
-  buttonLabel: {
-    ...TAKE_WORDS.buttonLabel,
-    ready: WEEK_WORDS.flow.readings.say,
-    again: WEEK_WORDS.flow.readings.sayAgain,
-  },
+/**
+ * The take button's words at rest on an open reading (RR40), the first
+ * thought on it or another; under way, the pattern's own.
+ */
+export function reflectionTakeWords(another: boolean): TakeWords {
+  const { say, sayAgain } = WEEK_WORDS.flow.readings
+  const ready = another ? sayAgain : say
+  return {
+    ...TAKE_WORDS,
+    button: { ...TAKE_WORDS.button, ready },
+    buttonLabel: { ...TAKE_WORDS.buttonLabel, ready },
+  }
 }
 
 /**

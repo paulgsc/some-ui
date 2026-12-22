@@ -80,10 +80,15 @@ test.describe("a week's flow fits, step by step", () => {
       await page.getByRole("button", { name: "Stop, and keep it" }).click()
       const again = page.getByRole("button", { name: "Say another" })
       await expect(again).toBeVisible()
+      await again.click()
+      await page.waitForTimeout(1_500)
+      await page.getByRole("button", { name: "Stop, and keep it" }).click()
+      await expect(again).toBeVisible()
       const thoughts = page.getByRole("region", { name: "Your thoughts on it" })
       await page.locator("[data-scroll-intent=page]").evaluate((body) => {
         body.scrollTop = body.scrollHeight
       })
+      await expect(thoughts.getByRole("listitem")).toHaveCount(2)
       const list = await thoughts.boundingBox()
       const button = await again.boundingBox()
       expect((list?.y ?? 0) + (list?.height ?? 0)).toBeLessThanOrEqual(
