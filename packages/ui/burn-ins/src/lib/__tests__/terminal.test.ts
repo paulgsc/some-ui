@@ -4,7 +4,12 @@ import { ITEM, valueProblem } from "@burn-ins/lib/cards"
 import { LANDSCAPE, PORTRAIT, type FrameSize } from "@burn-ins/lib/geometry"
 import { SAMPLES, STILL_SAMPLE_MS } from "@burn-ins/lib/samples"
 import type { TerminalFrame } from "@burn-ins/lib/terminal"
-import { TYPING } from "@burn-ins/lib/terminal"
+import {
+  logLineProblem,
+  MOST_LINES,
+  MOST_LOG_LINES,
+  TYPING,
+} from "@burn-ins/lib/terminal"
 import { describe, expect, it } from "vitest"
 import { z } from "zod"
 
@@ -340,5 +345,145 @@ describe("the terminal card", () => {
         "the terminal burn-in (terminal-v2): line 1 doesn't fit the window",
       ])
     })
+  })
+})
+
+/**
+ * A log in the shape a capture gives the recorder: the command, then lines
+ * every 400 ms, every third one the app's own (in the key colour), the
+ * rest muted, one long enough to wrap.
+ */
+const capture = (n: number): object => ({
+  kicker: "LIVE LOG",
+  title: "What the app wrote down",
+  bar: "choose.log",
+  lines: [
+    { prompt: "$", keyword: "adb logcat -s SomeUI", atMs: 0 },
+    ...Array.from({ length: n - 1 }, (_, i) =>
+      i === 4
+        ? {
+            keyword: `07:41:${String(10 + i)}.200 I SomeUI: ${"a long line that runs past the window's edge ".repeat(4)}`,
+            atMs: 400 * (i + 1),
+          }
+        : i % 3 === 0
+          ? {
+              keyword: `07:41:${String(10 + i)}.200 I SomeUI: device storage opened`,
+              atMs: 400 * (i + 1),
+            }
+          : {
+              comment: `07:41:${String(10 + i)}.200 D Bluetooth: scan ${String(i)}`,
+              atMs: 400 * (i + 1),
+            }
+    ),
+  ],
+})
+
+describe("the live log (terminal-v3)", () => {
+  it("shows each line at its time, and wraps a long one onto the rows under it, cut nowhere and inside the window", () => {
+    const f = at(capture(8), 400 * 5 + 100, "terminal-v3")
+    expect(new Set(f.rows.map((r) => r.line))).toEqual(
+      new Set([0, 1, 2, 3, 4, 5])
+    )
+    const long = f.rows.filter((r) => r.line === 5)
+    expect(long.map((r) => r.wrap)).toEqual(long.map((_, i) => i))
+    expect(long.length).toBeGreaterThan(1)
+    const text = long.flatMap((r) => r.spans.map((s) => s.text)).join("")
+    expect(text).toMatch(
+      /^07:41:14\.200 I SomeUI: (a long line that runs past the window's edge ){4}$/
+    )
+    // Rows are in order, one pitch apart, and none reaches past the window.
+    const ys = f.rows.map((r) => r.y)
+    expect(ys).toEqual([...ys].sort((a, b) => a - b))
+    // The window is the card's body, inside the frame's margins.
+    const right = Math.max(...f.card.panels.map((b) => b.box.x + b.box.width))
+    for (const r of f.rows) {
+      const chars = r.spans.reduce((n, s) => n + [...s.text].length, 0)
+      expect(r.x + chars * (r.sizePx ?? 0) * 0.6).toBeLessThanOrEqual(right)
+    }
+  })
+
+  it("keeps the newest rows once the window is full, the oldest scrolled off the top", () => {
+    const early = at(capture(MOST_LOG_LINES), 2000, "terminal-v3")
+    const late = at(
+      capture(MOST_LOG_LINES),
+      400 * MOST_LOG_LINES + 1000,
+      "terminal-v3"
+    )
+    expect(late.rows[0]?.y).toBe(early.rows[0]?.y)
+    expect(late.rows.at(-1)?.line).toBe(MOST_LOG_LINES - 1)
+    expect(late.rows.some((r) => r.line === 0)).toBe(false)
+    expect(late.rows.length).toBeGreaterThan(early.rows.length)
+  })
+
+  it("refuses a capture that prints a value, naming the line, and holds v1 and v2 to a window's lines", () => {
+    const leaky = {
+      title: "Leaky",
+      lines: [{ prompt: "$", keyword: "env" }, { text: "API_TOKEN=abc123" }],
+    }
+    const p = terminal(leaky, LANDSCAPE, "terminal-v3")
+    expect(p.ok ? [] : p.problems.join(" ")).toMatch(/line 2 .*API_TOKEN/)
+    const v1 = terminal(capture(MOST_LINES + 1))
+    expect(v1.ok ? [] : v1.problems).toEqual([
+      `the terminal burn-in (terminal-v1): terminal-v1 holds at most ${MOST_LINES} lines: draw a log in terminal-v3`,
+    ])
+    expect(
+      terminal(capture(MOST_LOG_LINES + 1), LANDSCAPE, "terminal-v3").ok
+    ).toBe(false)
+  })
+
+  it("shows rows in the order of their times, and refuses lines that appear at once in more rows than the window holds", () => {
+    const backwards = {
+      title: "Backwards",
+      lines: [
+        { text: "first listed", atMs: 2000 },
+        { text: "second listed", atMs: 1000 },
+      ],
+    }
+    const f = at(backwards, 3000, "terminal-v3")
+    expect(f.rows.map((r) => r.spans[0]?.text)).toEqual([
+      "second listed",
+      "first listed",
+    ])
+    const burst = {
+      title: "Burst",
+      lines: Array.from({ length: 40 }, (_, i) => ({
+        text: `line ${String(i)}`,
+        atMs: 1000,
+      })),
+    }
+    const p = terminal(burst, LANDSCAPE, "terminal-v3")
+    expect(p.ok ? [] : p.problems.join(" ")).toMatch(
+      /lines 1 to 40 appear at once in 40 rows, more than the window's \d+: give them times apart/
+    )
+  })
+
+  it("checks a capture's line from its parts as the window shows them, the prompt and a space first", () => {
+    expect(
+      logLineProblem("the command", {
+        prompt: "$",
+        keyword: "FOO=bar adb logcat",
+      })
+    ).toMatch(/^the command gives FOO a value/)
+    expect(
+      logLineProblem("line 3", { comment: "07:00:00.000 D scan done" })
+    ).toBeNull()
+  })
+
+  it("refuses a log that scrolls a badge away before it has spelled itself out, and keeps one that waits", () => {
+    const dense = (gapMs: number): object => ({
+      title: "Dense",
+      lines: [
+        { text: "first", badge: "gap", atMs: 1000 },
+        ...Array.from({ length: 40 }, (_, i) => ({
+          text: `line ${String(i)}`,
+          atMs: 1000 + gapMs * (i + 1),
+        })),
+      ],
+    })
+    const fast = terminal(dense(60), LANDSCAPE, "terminal-v3")
+    expect(fast.ok ? [] : fast.problems.join(" ")).toMatch(
+      /line 1's badge scrolls away before it has spelled itself out/
+    )
+    expect(terminal(dense(400), LANDSCAPE, "terminal-v3").ok).toBe(true)
   })
 })
