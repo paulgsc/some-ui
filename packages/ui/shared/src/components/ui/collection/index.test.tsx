@@ -223,6 +223,28 @@ describe("Collection", () => {
     expect(screen.queryByRole("button", { name: /Send again/ })).toBeNull()
   })
 
+  it("keeps a selectable row's aside beside its checkbox, and tells the body it is selecting", () => {
+    render(
+      <Collection
+        kind={KIND}
+        records={RECS}
+        body={(r, selecting) => (
+          <span data-testid="body">{selecting ? `${r.id}*` : r.id}</span>
+        )}
+        aside={(r) => <span data-testid="aside">{r.id}</span>}
+        runs={{ again: () => 0 }}
+        empty="Nothing yet"
+      />
+    )
+    fireEvent.click(
+      screen.getByRole("button", { name: COLLECTION_WORDS.select })
+    )
+    const box = screen.getByRole("checkbox", { name: "Select take a" })
+    expect(box.textContent).toBe("a*")
+    expect(screen.getAllByTestId("aside")).toHaveLength(3)
+    expect(box.querySelector("[data-testid=aside]")).toBeNull()
+  })
+
   it("opens the host's delete path on the selection", () => {
     const onDelete = vi.fn()
     render(

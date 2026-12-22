@@ -308,7 +308,14 @@ export const MyDataOverview = ({
 }
 
 /** A recording's words: what home heard, when, how long, and where it is. */
-const RecordingBody = ({ item }: { item: KindItem }): JSX.Element => {
+const RecordingBody = ({
+  item,
+  selecting,
+}: {
+  item: KindItem
+  /** While it is a checkbox, which says nothing of playing it. */
+  selecting: boolean
+}): JSX.Element => {
   const heard = heardLine(item.heard, item.where)
   return (
     <>
@@ -348,7 +355,7 @@ const RecordingBody = ({ item }: { item: KindItem }): JSX.Element => {
           {refusedBecause(item.refused)}
         </span>
       )}
-      {item.plays === "none" && item.wentAt === null ? (
+      {item.plays === "none" && item.wentAt === null && !selecting ? (
         <span className="text-muted-foreground block text-xs">
           {MY_DATA.kind.noPlay}
         </span>
@@ -358,8 +365,8 @@ const RecordingBody = ({ item }: { item: KindItem }): JSX.Element => {
 }
 
 /** Named, not an inline arrow, for `react/no-unstable-nested-components`. */
-function recordingBody(item: KindItem): JSX.Element {
-  return <RecordingBody item={item} />
+function recordingBody(item: KindItem, selecting: boolean): JSX.Element {
+  return <RecordingBody item={item} selecting={selecting} />
 }
 
 /**

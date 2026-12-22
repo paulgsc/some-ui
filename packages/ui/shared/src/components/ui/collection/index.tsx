@@ -28,7 +28,7 @@ import {
   shownOf,
   toggled,
 } from "../../../lib/collection"
-import type { CollectionActs, ManyRun } from "../../../lib/collection/runtime"
+import type { ManyRun } from "../../../lib/collection/runtime"
 import { createCollectionActs } from "../../../lib/collection/runtime"
 import { COLLECTION_WORDS } from "../../../lib/collection/words"
 import type { ActEdge, PreviewEdge } from "../../../lib/edges"
@@ -63,10 +63,11 @@ export type CollectionProps<
   kind: CollectionKind<R, P, O, F, A>
   records: ReadonlyArray<R>
   /**
-   * A record's words, drawn the host's way. Never interactive: while
-   * selecting, the row it sits in is one button.
+   * A record's words, drawn the host's way, and whether the list is
+   * selecting (a line about playing it can go while it is a checkbox).
+   * Never interactive: while selecting, the row it sits in is one button.
    */
-  body: (record: R) => ReactNode
+  body: (record: R, selecting: boolean) => ReactNode
   /** Its preview here, when it has one now. */
   preview?: (record: R) => PreviewEdge | null
   /** What can be done to this one record, right there. */
@@ -82,8 +83,6 @@ export type CollectionProps<
   onDelete?: (ids: ReadonlyArray<string>) => void
   /** Said in place of the list when there is nothing in it. */
   empty: string
-  /** The act runtime; one per mount when not given. */
-  acts?: CollectionActs
 } & LinkProp<P>
 
 const ICON = "size-4"
@@ -143,7 +142,7 @@ const SelectRow = ({
       aria-label={WORDS.selectName(name)}
       aria-describedby={said}
       onClick={onToggle}
-      className="flex min-h-12 w-full items-center gap-3 text-left"
+      className="flex min-h-12 min-w-0 flex-1 items-center gap-3 text-left"
     >
       <span
         className={cn(
@@ -175,9 +174,8 @@ export const Collection = <
   const [view, setView] = useState<View<O, F>>(() => openingView(kind))
   const [selecting, setSelecting] = useState(false)
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
-  // One runtime per mount, unless the host holds it.
-  const [own] = useState(createCollectionActs)
-  const acts = props.acts ?? own
+  // One act runtime per mount.
+  const [acts] = useState(createCollectionActs)
   const ran = useSyncExternalStore(acts.subscribe, acts.getSnapshot)
   const running = ran.kind === "running"
 
@@ -339,7 +337,7 @@ export const Collection = <
             // every other row keeps its edges, as it was.
             if (selecting && row.selectable) {
               return (
-                <li key={row.id} className="px-3 py-2">
+                <li key={row.id} className="flex items-center gap-3 px-3 py-2">
                   <SelectRow
                     name={kind.name(record)}
                     selected={row.selected}
@@ -347,8 +345,10 @@ export const Collection = <
                       setSelected((now) => toggled(kept(now), row.id))
                     }
                   >
-                    {body(record)}
+                    {body(record, true)}
                   </SelectRow>
+                  {/* Beside the checkbox, never in it: the aside may be a control. */}
+                  {aside?.(record)}
                 </li>
               )
             }
@@ -372,13 +372,13 @@ export const Collection = <
                     >
                       <Link page={page}>
                         <CardLinkBody className="gap-0">
-                          {body(record)}
+                          {body(record, false)}
                         </CardLinkBody>
                       </Link>
                     </CardLink>
                   ) : (
                     <span className="min-w-0 flex-1 basis-40">
-                      {body(record)}
+                      {body(record, false)}
                     </span>
                   )}
                   {aside?.(record)}

@@ -20,7 +20,7 @@ import { COLLECTION_WORDS } from "./words"
 /** The host's run of an act on `ids`: how many it changed. */
 export type ManyRun = (ids: ReadonlyArray<string>) => Promise<number> | number
 
-export type ActsState =
+type ActsState =
   | { readonly kind: "idle" }
   | { readonly kind: "running"; readonly waiting: Waiting }
   | {

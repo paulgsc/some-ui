@@ -71,10 +71,5 @@ export {
   shownOf,
   toggled,
 } from "./lib/collection"
-export type {
-  ActsState,
-  CollectionActs,
-  ManyRun,
-} from "./lib/collection/runtime"
-export { createCollectionActs } from "./lib/collection/runtime"
+export type { ManyRun } from "./lib/collection/runtime"
 export { COLLECTION_WORDS } from "./lib/collection/words"

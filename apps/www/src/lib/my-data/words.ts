@@ -476,7 +476,7 @@ export const DELETING = {
   row: "Delete…",
   rowName: (when: string): string => `Delete the recording of ${when}…`,
   /** Which recording a row's mark of what uses it is on (INUSE). */
-  markOf: (when: string): string => `the recording of ${when}`,
+  markOf: MY_DATA.collection.name,
   deleteSelected: (n: number): string =>
     n === 0 ? "Delete…" : `Delete ${String(n)}…`,
   /** When a kind's store isn't handed in, so its copies can't be let go. */

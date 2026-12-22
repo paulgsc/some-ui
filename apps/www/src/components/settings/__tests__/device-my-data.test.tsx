@@ -409,6 +409,34 @@ describe("a kind's list as a collection (EDGES, C2642)", () => {
     expect(screen.getByText(MY_DATA.collection.sent(2))).toBeTruthy()
   })
 
+  it("says its audio stays on home, but not on a row being selected", () => {
+    const onDelete = vi.fn()
+    const homeOnly: KindView = {
+      ...VIEW,
+      of: "studio",
+      items: ["d1", "d2"].map((id) => ({
+        ...refused(id, "2026-11-01T10:00:00.000Z"),
+        where: "home" as const,
+        plays: "none" as const,
+        refused: null,
+        deletable: true,
+      })),
+    }
+    render(
+      <MyDataKind
+        view={homeOnly}
+        playing={null}
+        unread={[]}
+        onPlay={vi.fn()}
+        onStop={vi.fn()}
+        onDelete={onDelete}
+      />
+    )
+    expect(screen.getAllByText(MY_DATA.kind.noPlay)).toHaveLength(2)
+    fireEvent.click(screen.getByText(COLLECTION_WORDS.select))
+    expect(screen.queryByText(MY_DATA.kind.noPlay)).toBeNull()
+  })
+
   it("filters to what home didn't take", () => {
     render(
       <MyDataKind
