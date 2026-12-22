@@ -605,10 +605,20 @@ describe("a take home couldn't make out (HEARD2, #3072; EH1)", () => {
           text,
         },
       },
+      {
+        name: "transcript-note-one-1.json",
+        body: {
+          ...TranscriptSchema.parse(SAMPLE_TRANSCRIPTS[0]?.body),
+          note: "note-one",
+          ref: "2026-w46:QM-311:reading:1:2026-11-14T20:12:00.000Z",
+          verdict: { kind: "garbled" },
+        },
+      },
     ]
     const records = [
       {
         ...record(),
+        // The last is one home hasn't heard yet: it waits.
         reflections: [said(2, "note-two"), said(1, "note-one"), said(3, "x")],
       },
     ]
@@ -617,7 +627,6 @@ describe("a take home couldn't make out (HEARD2, #3072; EH1)", () => {
     const { bundle } = samplePrepared({ records, transcripts })
     expect(bundle.next?.reflections).toEqual([
       { ...on, reading: null, said: text },
-      { ...on, reading: null, said: null },
       { ...on, reading: null, said: null },
     ])
     expect(JSON.stringify(bundle.essays)).not.toContain(text)
@@ -644,8 +653,51 @@ describe("a take home couldn't make out (HEARD2, #3072; EH1)", () => {
     ).toEqual([
       { ...on, reading: { what: "Two", url: `${url}#Two` }, said: text },
       { ...on, reading: { what: "One", url: `${url}#One` }, said: null },
-      { ...on, reading: null, said: null },
     ])
+  })
+
+  it("reads a thought home heard after its Monday the next Monday, once (RR40)", () => {
+    const at = "2026-11-15T22:00:00.000Z"
+    const take = "note-late"
+    const heardOn = (heardAt: string, n = 1, text = "Late."): MailboxFile => ({
+      name: `transcript-${take}-${n}.json`,
+      body: {
+        ...TranscriptSchema.parse(SAMPLE_TRANSCRIPTS[0]?.body),
+        note: take,
+        ref: `2026-w46:QM-311:reading:1:${at}`,
+        text,
+        heardAt,
+      },
+    })
+    const reflected = {
+      ...record(),
+      reflections: [{ ticket: "QM-311", reading: 1, at, take, recordedAt: at }],
+    }
+    const { bundle, history } = samplePrepared({ records: [reflected] })
+    // Its own Monday: home has nothing of it yet, so nothing is said of it.
+    expect(bundle.next?.reflections).toEqual([])
+    const done = finish({ bundle, history, values: SAMPLE_VALUES, runs: RUNS })
+    if (!done.ok) throw new Error(done.problems.join("\n"))
+    /** The Monday after, week 46's essay and week 47 in `brief`. */
+    const nextMonday = (
+      ...transcripts: ReadonlyArray<MailboxFile>
+    ): ReadonlyArray<string | null> =>
+      samplePrepared({
+        now: new Date(SAMPLE_NOW.getTime() + 7 * 24 * 60 * 60 * 1000),
+        brief: [...SAMPLE_BRIEF, ...done.files],
+        records: [reflected],
+        transcripts: [...SAMPLE_TRANSCRIPTS, ...transcripts],
+      }).bundle.next?.reflections.map(({ said }) => said) ?? ["no next week"]
+    const before = "2026-11-15T23:00:00.000Z"
+    const after = "2026-11-16T18:00:00.000Z"
+    expect(nextMonday()).toEqual([])
+    expect(nextMonday(heardOn(after))).toEqual(["Late."])
+    // Heard before its own Monday, that run had it.
+    expect(nextMonday(heardOn(before))).toEqual([])
+    // Heard again by a better model is no news.
+    expect(nextMonday(heardOn(before), heardOn(after, 2, "Better."))).toEqual(
+      []
+    )
   })
 
   it("seeds a pasted error without words home couldn't make out", () => {

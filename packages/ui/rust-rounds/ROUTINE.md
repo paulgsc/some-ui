@@ -72,7 +72,8 @@ outside the checkout as `<run>`.
      with what home heard: read it to shape next week, and never judge it,
      mark it or put it in an essay), its `reflections` (what the owner said
      as they read one of an ended week's readings, RR40, with what was read
-     and what home heard, either `null` where there is none to give: a
+     and what home heard, either `null` where there is none to give; one home
+     heard only after its own Monday comes the next: a
      confusion, or their own account of it. Shape next
      week by it: build on what they understood, and give what they didn't an
      exercise or a reading. Never judge it, mark it or put it in an essay),

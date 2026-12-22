@@ -213,6 +213,8 @@ export const TranscriptSchema = z.object({
   ref: z.string().nullable().optional(),
   at: z.string(),
   text: z.string(),
+  /** When home heard it. */
+  heardAt: z.string().optional(),
 })
 
 /**
@@ -253,6 +255,25 @@ export function heardByNote(
     }
   }
   return new Map([...best].map(([note, { heard }]) => [note, heard]))
+}
+
+/**
+ * When home first made out words in each note, by the note's id, in
+ * milliseconds since the epoch: a better model's hearing of words already
+ * made out is no news. A note home made nothing out in is left out.
+ */
+export function firstHeard(
+  files: ReadonlyArray<{ name: string; body: unknown }>
+): ReadonlyMap<string, number> {
+  const first = new Map<string, number>()
+  for (const file of files) {
+    const read = TranscriptSchema.safeParse(file.body)
+    if (!read.success || hearingOf(file.body) !== "heard") continue
+    const { note, heardAt, at } = read.data
+    const when = Date.parse(heardAt ?? at)
+    first.set(note, Math.min(first.get(note) ?? when, when))
+  }
+  return first
 }
 
 /**
