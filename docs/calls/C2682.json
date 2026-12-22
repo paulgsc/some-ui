@@ -1,0 +1,22 @@
+{
+  "id": "C2682",
+  "made": "2026-12-22",
+  "by": "claude",
+  "paths": [
+    "apps/www/src/lib/episode-feedback/video-notes",
+    "apps/www/src/components/studio/video-notes.tsx",
+    "apps/www/src/routes/_dashboard/_apk/journal/video-notes.tsx"
+  ],
+  "chose": "Audio is a second member of the same family (`MediaKind`: video | audio) inside the existing module, which keeps its name `video-notes`. Its route (/journal/video-notes), its phone storage keys (some-ui:video-notes, some-ui:video-note-takes), its desk's database and its takes' line (video-note:<id>) all carry that name, so a rename either moves the owner's stored notes and takes or leaves names behind that disagree; and as a diff it would bury the change of meaning under hundreds of moved lines. The types and words that changed meaning are renamed (VideoFile to MediaFile, sameVideo to sameFile, playVideo to playMedia), and every module comment says 'a video or audio'.",
+  "options": [
+    "keep the module's name; rename what changed meaning",
+    "rename the module, route and keys to file-notes, migrating the stored notes and takes",
+    "a separate audio-notes module beside it"
+  ],
+  "gray": "A module of its own would be the overfit the owner warns of (C830); between a rename and none no check or earlier call decides, and the owner sees the route in the app's address.",
+  "undo": "git mv video-notes file-notes with its route, and migrate some-ui:video-notes and the takes desk's keys in the same change.",
+  "refs": [
+    "#4125",
+    "#3649"
+  ]
+}

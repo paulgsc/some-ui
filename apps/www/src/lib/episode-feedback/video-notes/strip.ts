@@ -1,9 +1,9 @@
 /**
- * The strip along a video's timeline (the owner, 2026-12-03: "a histogram
- * over time … the chart's height is fixed, so whether there's one note or
- * twenty it shows them by relation … colour by the type of feedback"): the
- * notes binned over the video's length, each bin's bar stacked by kind and
- * scaled to the fullest bin.
+ * The strip along a file's timeline, a video's or audio's (the owner,
+ * 2026-12-03: "a histogram over time … the chart's height is fixed, so
+ * whether there's one note or twenty it shows them by relation … colour by
+ * the type of feedback"): the notes binned over the file's length, each
+ * bin's bar stacked by kind and scaled to the fullest bin.
  *
  * A note's kind is where its tags send it (`destinationsOf`, the grouping
  * episode feedback already uses), or `untagged`. A note of two kinds counts
@@ -20,7 +20,7 @@ export const STRIP_KINDS = [...DESTINATIONS, "untagged"] as const
 
 export type StripKind = (typeof STRIP_KINDS)[number]
 
-/** How many bars the strip draws, whatever the video's length. */
+/** How many bars the strip draws, whatever the file's length. */
 const STRIP_BINS = 30
 
 export type Bin = {

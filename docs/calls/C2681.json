@@ -1,0 +1,21 @@
+{
+  "id": "C2681",
+  "made": "2026-12-22",
+  "by": "claude",
+  "paths": [
+    "apps/www/src/lib/episode-feedback/video-notes/words.ts",
+    "apps/www/src/lib/studio-index/words.ts",
+    "apps/www/src/lib/limits/words.ts"
+  ],
+  "chose": "On the phone, a loaded audio file is called 'audio' ('this audio', 'an audio file', 'Keep listening'), never 'a recording'. In Studio a recording is a take's word (ST34, held by studio-index's words test), so a podcast called 'this recording' beside the 'Tap to talk' takes on the same screen would read as one of the owner's own takes. The owner's words name it 'the podcast audio' and 'purely an audio file' (#4125).",
+  "options": [
+    "'audio' ('this audio', 'an audio file')",
+    "'recording' ('this recording'), the coordinator's first wording",
+    "'podcast' ('this podcast')"
+  ],
+  "gray": "A word on the screen the owner reads; 'recording' was the coordinator's suggestion, ST34 reserves it for takes, and 'podcast' fits today's use but not every audio file.",
+  "undo": "Change `MEDIA.audio.noun` in video-notes/words.ts and the three Studio and limits lines that say 'video or audio'.",
+  "refs": [
+    "#4125"
+  ]
+}

@@ -1,7 +1,8 @@
 /**
  * @vitest-environment node
  *
- * The download: notes.json and each clip, in one zip.
+ * The download: notes.json and each clip, in one zip, for a video or a
+ * recording.
  */
 import { strFromU8, unzipSync } from "fflate"
 import { describe, expect, it } from "vitest"
@@ -13,7 +14,8 @@ import {
   zipOf,
 } from "@/lib/episode-feedback/video-notes/bundle"
 
-const video = { name: "the-claim.mp4", bytes: 1000 }
+const video = { kind: "video", name: "the-claim.mp4", bytes: 1000 } as const
+const recording = { kind: "audio", name: "the-call.mp3", bytes: 900 } as const
 
 const notes: ReadonlyArray<FileNote> = [
   {
@@ -47,7 +49,9 @@ describe("the download", () => {
       new Map([["t1", { mimeType: "audio/webm;codecs=opus" }]])
     )
     expect(files).toEqual([{ name: "note-01-1m23s.webm", take: "t1" }])
-    expect(index.video).toEqual(video)
+    expect(index.version).toBe(2)
+    expect(index.file).toEqual(video)
+    expect(index.about).toMatch(/watching this video/)
     expect(index.notes).toEqual([
       {
         atMs: 83_400,
@@ -88,8 +92,30 @@ describe("the download", () => {
     ).toEqual(index)
   })
 
-  it("names the zip after the video", () => {
+  it("says audio is audio, to the session that reads it", () => {
+    const { index, files } = bundleOf(
+      recording,
+      notes,
+      new Map([["t1", { mimeType: "audio/webm;codecs=opus" }]])
+    )
+    expect(index.file).toEqual(recording)
+    expect(index.about).toMatch(/listening to this audio/)
+    expect(index.about).not.toMatch(/video/)
+    // The notes and their clips are the same for either kind.
+    expect(files).toEqual([{ name: "note-01-1m23s.webm", take: "t1" }])
+    expect(index.notes).toEqual(
+      bundleOf(
+        video,
+        notes,
+        new Map([["t1", { mimeType: "audio/webm;codecs=opus" }]])
+      ).index.notes
+    )
+  })
+
+  it("names the zip after the file", () => {
     expect(zipName(video)).toBe("the-claim-notes.zip")
-    expect(zipName({ name: ".mp4", bytes: 1 })).toBe("video-notes.zip")
+    expect(zipName(recording)).toBe("the-call-notes.zip")
+    expect(zipName({ ...video, name: ".mp4" })).toBe("video-notes.zip")
+    expect(zipName({ ...recording, name: ".mp3" })).toBe("audio-notes.zip")
   })
 })

@@ -1,16 +1,16 @@
 /**
- * Notes on a video file, run: owns the picked file and the address the
- * player plays it from, the kept copy (`./store`), the takes (`./takes`) and
- * the download, and steps `./model`'s state. A screen reads `getSnapshot`
- * and calls the actions; it never awaits.
+ * Notes on a file (a video or audio), run: owns the picked file and the
+ * address the player plays it from, the kept copy (`./store`), the takes
+ * (`./takes`) and the download, and steps `./model`'s state. A screen reads
+ * `getSnapshot` and calls the actions; it never awaits.
  *
  * - **Notes that leave take their takes** (C1672): every step that lets
- *   notes go (`takesGo`: a video replaced, or started over) clears the
+ *   notes go (`takesGo`: a file replaced, or started over) clears the
  *   desk, once the new state is stored. A store refused changes nothing.
  * - **A download is one at a time.** A second while one runs is ignored. Its
  *   end marks the notes it carried as downloaded only if they are still
  *   kept; and "download, then load the other" goes on to load only while
- *   the same video is still the one asked about.
+ *   the same file is still the one asked about.
  * - **The address is the runtime's**: made for each file opened and let go
  *   when another is, or when the screen leaves (`close`).
  */
@@ -27,19 +27,20 @@ import { keepable } from "@/lib/episode-feedback/model"
 
 import { bundleOf, zipName, zipOf } from "./bundle"
 import type { Clip } from "./bundle"
-import type { FileNote, State, VideoFile, Working } from "./model"
+import type { FileNote, MediaFile, State, Working } from "./model"
 import {
   fileNoteLine,
   fileNoteOf,
-  sameVideo,
+  mediaKindOf,
+  sameFile,
   START,
   step,
   takesGo,
   waiting,
 } from "./model"
 
-/** A change the phone couldn't store: of video, or starting over on it. */
-type Refused = "video" | "restart"
+/** A change the phone couldn't store: of file, or starting over on it. */
+type Refused = "file" | "restart"
 
 /** Where a download stands. */
 export type Sending =
@@ -66,7 +67,7 @@ export type Sending =
 
 type Snapshot = {
   readonly state: State
-  /** Where the player reads the open video from; null while none is open. */
+  /** Where the player reads the open file from; null while none is open. */
   readonly src: string | null
   readonly sending: Sending
   /** What the phone couldn't store last, so nothing changed; null when it could. */
@@ -75,6 +76,13 @@ type Snapshot = {
 
 /** A file the phone handed over, as far as this reads it. */
 export type PickedFile = Blob & { readonly name: string }
+
+/** What `file` is, as the model keeps it. */
+const mediaFileOf = (file: PickedFile): MediaFile => ({
+  kind: mediaKindOf(file.type, file.name),
+  name: file.name,
+  bytes: file.size,
+})
 
 export type VideoNotesPorts = {
   readonly store: {
@@ -123,13 +131,13 @@ export type VideoNotes = {
    * marked downloaded, and its late answer is dropped.
    */
   readonly letGoDownload: () => void
-  /** Downloads the waiting notes, then loads the video asked about. */
+  /** Downloads the waiting notes, then loads the file asked about. */
   readonly downloadThenReplace: () => void
-  /** Loads the video asked about; the notes waiting go with the old one. */
+  /** Loads the file asked about; the notes waiting go with the old one. */
   readonly replace: () => void
-  /** Keeps the old video. */
+  /** Keeps the old file. */
   readonly stay: () => void
-  /** Starts over on this video once every note was downloaded: notes and takes go. */
+  /** Starts over once every note is downloaded: notes and takes go. */
   readonly restart: () => void
   /** The screen left: the address goes. */
   readonly close: () => void
@@ -175,7 +183,7 @@ export function createVideoNotes(ports: VideoNotesPorts): VideoNotes {
 
   /** Moves to `next` and plays `file`, once the phone stored it. */
   const load = (next: State, file: Blob): void => {
-    if (!move(next, "video")) return
+    if (!move(next, "file")) return
     asked = null
     openFile(file)
   }
@@ -197,7 +205,7 @@ export function createVideoNotes(ports: VideoNotesPorts): VideoNotes {
     sending = { kind: "making", sheetOpened: false, behind: false }
     publish()
     const { index, files } = bundleOf(
-      working.video,
+      working.file,
       working.notes,
       ports.takes.clips()
     )
@@ -233,7 +241,7 @@ export function createVideoNotes(ports: VideoNotesPorts): VideoNotes {
     if (letGo()) return "not"
     const zip = zipOf(indexed, clips)
     const came = await ports.share(
-      zipName(working.video),
+      zipName(working.file),
       new Blob([new Uint8Array(zip)], { type: "application/zip" }),
       {
         signal,
@@ -320,8 +328,7 @@ export function createVideoNotes(ports: VideoNotesPorts): VideoNotes {
     subscribe: listeners.add,
     getSnapshot: () => snapshot,
     pick: (file): void => {
-      const picked: VideoFile = { name: file.name, bytes: file.size }
-      const next = step(state, { type: "picked", file: picked })
+      const next = step(state, { type: "picked", file: mediaFileOf(file) })
       refused = null
       if (next.asking === null) load(next, file)
       else {
@@ -349,12 +356,12 @@ export function createVideoNotes(ports: VideoNotesPorts): VideoNotes {
       const about = state.asking
       if (about === null) return
       download(() => {
-        // Still the same video asked about (a later pick may have changed
+        // Still the same file asked about (a later pick may have changed
         // it), and every note went in the zip: one kept while it was made
         // still waits, so the question stays.
         if (
           state.asking !== null &&
-          sameVideo(state.asking, about) &&
+          sameFile(state.asking, about) &&
           waiting(state.working).length === 0
         )
           replace()

@@ -1,0 +1,20 @@
+{
+  "id": "C2683",
+  "made": "2026-12-22",
+  "by": "claude",
+  "paths": [
+    "apps/www/src/lib/episode-feedback/video-notes/bundle.ts",
+    "apps/www/src/lib/episode-feedback/video-notes/model.ts"
+  ],
+  "chose": "The zip's notes.json gains `version: 2` and names its file under `file`, with `kind` ('video' or 'audio'), where version 1 (no `version`) had `video`. Its `about` line tells the reading session what the owner was doing (watching a video, or listening to audio) and where to find what a moment holds (the video's chapters, or the audio's script or transcript). Nothing in this repo parses notes.json; a session reads it by hand, so an old zip still reads as what it is. The phone's kept copy is migrated on read: a copy from before names `video` and is read as a video's, so notes waiting to be downloaded stay.",
+  "options": [
+    "version 2 with `file.kind`, old kept copies migrated on read",
+    "keep `video` and add a `kind` beside it",
+    "no version; `file` alone"
+  ],
+  "gray": "A format a cloud session reads; keeping the key `video` for audio would mislead the reader, and no check holds its shape.",
+  "undo": "Name the file `video` again in NotesIndex and drop `version`; keep `fromVideoOnly` so kept copies still read.",
+  "refs": [
+    "#4125"
+  ]
+}
