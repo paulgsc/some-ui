@@ -9,7 +9,8 @@ import { TERMINAL_TYPE, type TerminalFrame } from "@burn-ins/lib/terminal"
 /**
  * The terminal card: its heading and window, its title bar, and the lines
  * that have appeared, each a row of coloured runs where the frame model set
- * it, with its badge and, while `terminal-v2` types it, its cursor.
+ * it, with its badge and, while `terminal-v2` types it, its cursor;
+ * `terminal-v3`'s rows in their own smaller type.
  */
 export const TerminalLayer = ({
   frame,
@@ -39,7 +40,7 @@ export const TerminalLayer = ({
         </div>
       )}
       {frame.rows.map((r) => (
-        <div key={r.line} style={{ display: "contents" }}>
+        <div key={`${r.line}-${r.wrap ?? 0}`} style={{ display: "contents" }}>
           {r.badge === null ? null : <Badge mark={r.badge} units={units} />}
           {r.cursor === null ? null : (
             <div
@@ -58,7 +59,7 @@ export const TerminalLayer = ({
               left: cq(r.x),
               top: cq(r.y),
               opacity: r.opacity,
-              ...mono(TERMINAL_TYPE.sizePx),
+              ...mono(r.sizePx ?? TERMINAL_TYPE.sizePx),
             }}
           >
             {r.spans.map((s, at) => (

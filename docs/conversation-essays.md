@@ -135,7 +135,11 @@ quotes.
   card, opens on a long shot; a question holds at a medium, so the listener's reaction stays in
   view; any other line starts at a medium and punches in to a close-up on a long turn; where the
   two share one area (the cards layout), the listener steps aside for that close-up alone. Never pin one shot for every scene: that was
-  #3994.
+  #3994. A guide is the exception (#2980, the owner's pick of the explainer's look):
+  recorded with `--guide`, its cast is drawn only in the opening (everything before the first
+  card, footage included) and in a line that asks with nothing else on screen, and is gone at
+  every card or picture (a question asked over one too) and in every other line, so nothing covers what the owner acts on (C2673). A
+  guide with no card keeps its cast throughout.
 - **The owner's app footage plays behind motivating moments only:** the opening, the owner's
   turns about why the app matters, and the part about the app as a whole. Footage comes from
   `podcast/backgrounds` on Drive: its `index.json` (schema `podcast.backgrounds/1`,
@@ -147,6 +151,20 @@ quotes.
   picture on starts it whole again.
 - **Charts, code and treemaps get the screen to themselves,** with no footage behind them.
   Show real code at its commit, never a simulated terminal.
+- **A live log is a real capture,** shown as it printed: a `log` card in the script names the
+  capture by its path from the script, and the recorder draws it as the terminal burn-in's
+  `terminal-v3` (C2672). Its lines appear at the times the capture gives, wrap rather than
+  being cut, and scroll once the window is full; the lines holding `keep` (the tag the
+  essay points at, such as `SomeUI`) are in the key colour, the rest muted. `command` shows
+  what was run first, `from` and `to` pick the capture's lines, and `speed` plays it faster
+  (or, under 1, slower). `record:conversation-script` draws it; `record:explainer`, which makes a guide's audio, ignores it
+  for now, as it does a pause card. Make the capture with a timestamping tee:
+  `<command> 2>&1 | while IFS= read -r l; do printf '%s %s\n' "$(date +%H:%M:%S.%3N)" "$l"; done > run.log`.
+  `adb logcat` prints its own times, so a phone's log needs no tee. The capture is the
+  episode's data and stays in its Drive folder, never the repo. Blank lines are left out, a tab shows as
+  spaces, and lines printed together show a beat apart. The recorder refuses, naming its
+  number in the capture, a line that gives a value (`NAME=value`) or uses a character the
+  card's type lacks (vitest's `✓`, say): pick a range without one.
 - **A picture stays up while people reply to it,** the owner's turns included, until the next
   picture, card or chapter. A clip held over several turns plays on rather than restarting
   (`packages/video-render/src/turn-pictures.ts`).
@@ -287,7 +305,7 @@ something in the app, running a command, reading logs or a workflow (the owner, 
 The owner's pick of that mix, 2026-12-22, from four prototypes (Drive
 `podcast/visual-prototypes/`): "go with the mix the session suggested" (#2980). A guide draws
 what follows. Its video isn't produced yet: `record:explainer` makes the audio only and
-ignores a turn's `card`, so a pause card written now waits for the later slices of #2980 that
+ignores a turn's `card`, so a pause or log card written now waits for the later slices of #2980 that
 make a guide's video.
 
 - **While explaining,** the thing working: a real log or terminal capture, never a simulated

@@ -20,7 +20,7 @@
  * tint approval stand in for the owner's own, given before it is run.
  *
  *   pnpm --filter www record:conversation-script --episode <episode.json> --script <script.json> --takes <dir> --lines <dir> --out <dir> --stage podcast
- *   pnpm --filter www record:conversation-script --episode <episode.json> --script <script.json> --backgrounds <dir> --out <dir> --stage video [--cut landscape] --dist out/stage
+ *   pnpm --filter www record:conversation-script --episode <episode.json> --script <script.json> --backgrounds <dir> --out <dir> --stage video [--cut landscape] [--guide] --dist out/stage
  *
  * `--episode` is what the episode names of itself (`EpisodeSchema`), and
  * `--takes` the owner's takes (`<take>.m4a`, heard in
@@ -32,11 +32,13 @@ import { existsSync, readFileSync } from "node:fs"
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises"
 import { basename, dirname, join, resolve } from "node:path"
 import { parseArgs } from "node:util"
+import { logLineProblem, MOST_LOG_LINES } from "@some-ui/burn-ins"
 import { assertNever } from "@some-ui/core-utils"
 import type { HostCharacter } from "@some-ui/styles/brand/host"
 import {
   aligned,
   backgroundOf,
+  captureLines,
   conditionTake,
   conversationCutLists,
   ConversationEventSchema,
@@ -100,6 +102,11 @@ const { values } = parseArgs({
     out: { type: "string" },
     stage: { type: "string", default: "podcast" },
     cut: { type: "string", default: "landscape" },
+    /**
+     * A guide (#2980): the cast is drawn only in the opening and in turns
+     * that ask, and is gone at every card and other line (C2673).
+     */
+    guide: { type: "boolean", default: false },
     /** A reaction layer over the talk scenes (prototype): `ReactionSchema`. */
     reaction: { type: "string" },
     ...CALL_OPTIONS,
@@ -324,17 +331,60 @@ function notesOf(episode: Episode, version: PodcastVersion): Array<unknown> {
 
 const DESIGNS = {
   terminal: "terminal-v2",
+  log: "terminal-v3",
   "cheat-sheet": "sheet-v1",
   pause: "sheet-v2",
   flow: "flow-v1",
   "stat-pair": "pair-v1",
 } as const
 
-/** A data card's params, from the script's shorthand. */
+/**
+ * A data card's params, from the script's shorthand; a live log's capture
+ * read from its path from the script's folder, `scriptDir`.
+ */
 function cardOf(
-  c: Exclude<ScriptCard, { kind: "still" | "pic" | "promo" }>
+  c: Exclude<ScriptCard, { kind: "still" | "pic" | "promo" }>,
+  scriptDir: string
 ): BurnIn {
   switch (c.kind) {
+    case "log": {
+      const file = resolve(scriptDir, c.source)
+      if (!existsSync(file)) fail([`${c.source}: no capture at ${file}`])
+      const read = captureLines(readFileSync(file, "utf8"), {
+        ...(c.command === undefined ? {} : { command: c.command }),
+        ...(c.keep === undefined ? {} : { keep: c.keep }),
+        ...(c.from === undefined ? {} : { from: c.from }),
+        ...(c.to === undefined ? {} : { to: c.to }),
+        ...(c.speed === undefined ? {} : { speed: c.speed }),
+      })
+      if (!read.ok) fail(read.problems.map((p) => `${c.source}: ${p}`))
+      // Each line checked here, so a refusal names its line in the capture.
+      const refused = read.lines.flatMap((l, i) => {
+        const n = read.numbers[i]
+        const why = logLineProblem(
+          n === null
+            ? `${c.source}'s command`
+            : `${c.source} line ${String(n)}`,
+          l
+        )
+        return why === null ? [] : [why]
+      })
+      if (read.lines.length > MOST_LOG_LINES)
+        refused.push(
+          `${c.source}: ${String(read.lines.length)} lines with the command, and a live log holds ${String(MOST_LOG_LINES)}: narrow \`from\` and \`to\``
+        )
+      if (refused.length > 0) fail(refused)
+      return {
+        kind: "terminal",
+        design: DESIGNS[c.kind],
+        params: {
+          kicker: c.kicker ?? "LIVE LOG",
+          title: c.title,
+          ...(c.bar === undefined ? {} : { bar: c.bar }),
+          lines: read.lines,
+        },
+      }
+    }
     case "terminal": {
       let at = 0
       const lines = c.lines.map((l) => {
@@ -419,7 +469,8 @@ function cardOf(
 /** Each chapter's card on the turn that opens it, then each turn's own data card. */
 function cardsOf(
   turns: ReadonlyArray<Turn>,
-  chapters: ReadonlyArray<Chapter>
+  chapters: ReadonlyArray<Chapter>,
+  scriptDir: string
 ): Array<TurnCard> {
   const cards: Array<TurnCard> = chapters.map((c, i) => {
     // A flow holds five steps: the five parts around this one.
@@ -445,7 +496,7 @@ function cardsOf(
     const c = t.card
     if (c === undefined || has.has(id(t.n))) continue
     if (c.kind === "still" || c.kind === "pic" || c.kind === "promo") continue
-    cards.push({ turn: id(t.n), card: cardOf(c) })
+    cards.push({ turn: id(t.n), card: cardOf(c, scriptDir) })
   }
   return cards
 }
@@ -790,7 +841,7 @@ async function video(
       landscape: await conversationSeries("landscape"),
     },
     heard: heardTurnTakes(made),
-    cards: cardsOf(turns, chapters),
+    cards: cardsOf(turns, chapters, dirname(here(values.script ?? "."))),
     pictures,
     stamp: { sources: episode.sources, date: episode.date },
   })
@@ -806,7 +857,8 @@ async function video(
   const framings = castFraming(
     scenes.map(({ shot, turn, asking }) =>
       framedScene(shot, turn === undefined ? null : CAST_OF[turn.who], asking)
-    )
+    ),
+    values.guide ? "guide" : "always"
   )
   const reactions =
     values.reaction === undefined

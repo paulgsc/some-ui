@@ -7,7 +7,17 @@
  * Promise HFR1 (`__tests__/cast-framing.test.ts`): a scene's framing is a
  * function of its kind; an essay of talk and shown scenes uses every shot in
  * `SHOTS`; and `framedBeats` puts each word in one framing's window, a
- * window with none of its own repeating its nearest.
+ * window with none of its own repeating its nearest. HFR1 is a promise about
+ * an essay whose cast is `always` there.
+ *
+ * A guide (#2980, the owner's pick of the explainer's look; C2673) keeps the
+ * screen for what the owner acts on: its cast is there (`CastPresence`
+ * "guide") only in the opening, every scene before its first card (footage
+ * or a picture included), and in a talk scene that asks (a question asked
+ * over a card leaves the card the screen), and gone (opacity 0) in every
+ * other scene, framed there as it would be. A guide with no card keeps its
+ * cast throughout. So at a pause card, or over a live log, nobody
+ * covers the steps.
  */
 
 import { assertNever } from "@some-ui/core-utils"
@@ -21,9 +31,19 @@ import type {
 import { CUT_LAYOUTS } from "./conversation-cut"
 import type { Shot as CutShot } from "./cut-list"
 
+/**
+ * When the cast is drawn: in every scene (`always`, a conversation essay's
+ * rule), or only in a guide's opening and its questions (`guide`).
+ */
+export type CastPresence = "always" | "guide"
+
 /** One scene, as far as its framing is concerned. */
 export type FramedScene =
-  | { readonly kind: "shows" }
+  | {
+      readonly kind: "shows"
+      /** Whether it is a card drawn over the scene (a burn-in), not a picture or footage. */
+      readonly card: boolean
+    }
   | {
       readonly kind: "talk"
       /** Who says the line; null for a voice neither cast member is (the agent's sparrow). */
@@ -134,7 +154,7 @@ export function framedScene(
   asks: boolean
 ): FramedScene {
   return shot.picture.kind !== "card" || shot.burnIns.length > 0
-    ? { kind: "shows" }
+    ? { kind: "shows", card: shot.burnIns.length > 0 }
     : {
         kind: "talk",
         speaker,
@@ -149,18 +169,35 @@ export function framedScene(
 /**
  * The cast's framing over each scene of an essay, in order (`FramedScene`).
  * A scene opens wide when it is the first talk scene, or the first after a
- * shown one.
+ * shown one. Under `guide`, a scene the cast sits out keeps its framing,
+ * every step gone.
  */
 export function castFraming(
-  scenes: ReadonlyArray<FramedScene>
+  scenes: ReadonlyArray<FramedScene>,
+  presence: CastPresence
 ): ReadonlyArray<CastFraming> {
-  return scenes.map((scene, i) =>
-    framingOf(
+  // The opening runs to the first card: footage or a picture behind it is
+  // still the opening, where the cast introduces the guide.
+  const firstCard = scenes.findIndex((s) => s.kind === "shows" && s.card)
+  const opening = firstCard === -1 ? scenes.length : firstCard
+  return scenes.map((scene, i) => {
+    const framing = framingOf(
       scene,
       i === 0 || scenes[i - 1]?.kind === "shows" ? "wide" : "running"
     )
-  )
+    const there =
+      presence === "always" ||
+      i < opening ||
+      (scene.kind === "talk" && scene.asks)
+    return there ? framing : gone(framing)
+  })
 }
+
+/** `framing` with every step gone. */
+const gone = (framing: CastFraming): CastFraming => ({
+  mochi: framing.mochi.map((f) => ({ ...f, opacity: 0 })),
+  "tin-owlet": framing["tin-owlet"].map((f) => ({ ...f, opacity: 0 })),
+})
 
 /** A span of the scene's clock, in ms. */
 type Span = { readonly startMs: number; readonly endMs: number }

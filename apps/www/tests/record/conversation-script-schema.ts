@@ -39,6 +39,24 @@ const ScriptCardSchema = z.discriminatedUnion("kind", [
     title: z.string().optional(),
     lines: z.array(z.string()).min(1),
   }),
+  /**
+   * A live log (#2980, the owner's pick): a real capture, by its path from
+   * the script, shown as it printed in the terminal burn-in's `terminal-v3`.
+   * The lines holding `keep` are drawn in the key colour; `from` and `to`
+   * pick the capture's lines, counted from 1; `speed` plays it faster.
+   */
+  z.strictObject({
+    kind: z.literal("log"),
+    kicker,
+    title: z.string(),
+    bar: z.string().optional(),
+    source: z.string().min(1),
+    command: z.string().optional(),
+    keep: z.string().min(1).optional(),
+    from: z.number().int().positive().optional(),
+    to: z.number().int().positive().optional(),
+    speed: z.number().positive().optional(),
+  }),
   z.strictObject({
     kind: z.literal("cheat-sheet"),
     kicker,
