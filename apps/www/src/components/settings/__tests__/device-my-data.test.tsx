@@ -344,6 +344,15 @@ describe("My data's overview", () => {
     expect(screen.queryByText(MY_DATA.none)).toBeNull()
     cleanup()
     render(
+      <MyDataOverview
+        overview={overviewOf({ kind: "unreachable" }, PHONE, NOW)}
+      />
+    )
+    expect(
+      screen.getByText(WHERE_WORDS.home).closest("li")?.textContent
+    ).toContain(MY_DATA.unknown)
+    cleanup()
+    render(
       <MyDataOverview overview={overviewOf({ kind: "unpaired" }, [], NOW)} />
     )
     expect(screen.getByText(MY_DATA.none)).toBeTruthy()
@@ -355,7 +364,8 @@ describe("My data's overview", () => {
     )
     expect(screen.getByRole("status").textContent).toContain("isn't paired")
     expect(screen.queryByText(MY_DATA.growth.title)).toBeNull()
-    expect(screen.getByText(MY_DATA.unknown)).toBeTruthy()
+    // Its tile, and the two places on home.
+    expect(screen.getAllByText(MY_DATA.unknown)).toHaveLength(3)
   })
 })
 
@@ -665,6 +675,34 @@ describe("a kind's list as a collection (EDGES, C2642)", () => {
     )
     expect(screen.getByText(figureLine(3, VIEW.items[0].at))).toBeTruthy()
     expect(screen.getByText(MY_DATA.figure.phoneOnly)).toBeTruthy()
+    cleanup()
+    // What plays stops once its row isn't listed, and not while it is.
+    render(<MyDataRecordings view={VIEW} {...shown} playing="r1" />)
+    expect(shown.onStop).not.toHaveBeenCalled()
+    cleanup()
+    const others = VIEW.items.filter(({ id }) => id !== "r1")
+    render(
+      <MyDataRecordings
+        view={{ ...VIEW, items: others }}
+        {...shown}
+        playing="r1"
+      />
+    )
+    expect(shown.onStop).toHaveBeenCalledTimes(1)
+    cleanup()
+    render(<MyDataRecordings view={partly} reading {...shown} playing="r1" />)
+    expect(shown.onStop).toHaveBeenCalledTimes(2)
+    cleanup()
+    // A store here still to be read may hold some: no 0, and never "none".
+    render(
+      <MyDataRecordings
+        view={{ ...VIEW, items: [] }}
+        {...shown}
+        unread={["studio"]}
+      />
+    )
+    expect(screen.queryByText(/^0/)).toBeNull()
+    expect(screen.queryByText(MY_DATA.kind.empty)).toBeNull()
     cleanup()
     // What isn't on home is all in hand, whatever home answers.
     render(

@@ -85,6 +85,7 @@ import {
 } from "@/lib/my-data/collection"
 import { KEPT_WAYS } from "@/lib/my-data/kept-ways"
 import type { KindView, PhoneRead } from "@/lib/my-data/model"
+import { isOnHome } from "@/lib/my-data/model"
 import { RECEIPT_KIND } from "@/lib/my-data/receipt-kind"
 import type { RecordKind, RecordReading } from "@/lib/my-data/record"
 import { RECORD_KINDS } from "@/lib/my-data/record"
@@ -254,6 +255,7 @@ export const MyDataOverview = ({
   // Until both sides are in, none counted isn't none.
   const counting =
     unread === null ||
+    unread.length > 0 ||
     (overview.home !== "read" && overview.home !== "unpaired")
   const most = Math.max(...overview.kinds.map((kind) => kind.bytes), 1)
   return (
@@ -346,7 +348,10 @@ export const MyDataOverview = ({
                   figure={figureOf(
                     { filter: null, picks: { place } },
                     {
-                      value: String(overview.where[place]),
+                      value:
+                        overview.homeBytes === null && isOnHome(place)
+                          ? MY_DATA.unknown
+                          : String(overview.where[place]),
                       label: WHERE_WORDS[place],
                     },
                     overview.where[place] === 0
@@ -601,11 +606,22 @@ export const MyDataRecordings = ({
   // be only that, but where the page is of what home holds.
   const away = view.home !== "read" && view.home !== "reading"
   const alone = away && !phoneAlone(shows) && !homesAlone(shows)
-  const whole = unread !== null && (view.whole || phoneAlone(shows) || alone)
+  const whole =
+    unread !== null &&
+    (view.whole || phoneAlone(shows) || alone) &&
+    // None counted isn't none while a store here waits to be read.
+    (records.length > 0 || unread.length === 0)
   const hidden = !whole && reading
+  // What plays has its Stop on its row: once that isn't listed, it stops.
+  const lost =
+    playing !== null &&
+    (hidden || !records.some((record) => record.id === playing))
+  useEffect(() => {
+    if (lost) onStop()
+  }, [lost, onStop])
   /** Why nothing is added up, once nothing more is being read. */
   const partly =
-    unread === null
+    unread === null || (records.length === 0 && unread.length > 0)
       ? null
       : view.home === "read"
         ? MY_DATA.figure.partly(view.items.length, view.notes)
@@ -856,8 +872,7 @@ const RecordingsList = ({
   )
   const state = useMyData(page, note)
   const data = phoneMyData()
-  // What plays has its Stop on its row, which another view may not list, or
-  // only past its Show more.
+  // In another view, its row may sit past Show more: what plays stops.
   const shown = pageOfView(shows)
   useEffect(() => data.stop, [data, shown])
   const { sheet, deleting } = useDeleting()
