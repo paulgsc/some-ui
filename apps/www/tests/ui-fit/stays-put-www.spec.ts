@@ -7,9 +7,9 @@
  *   session offered; with nothing to offer, closed and its key to the page
  *   that makes room pressed (KEY1, the prompt goes); with a session, put by
  *   with Not now, its Remove it working,
- *   answered by a session that stays and by a failure, and a notice of
- *   rounds let go dismissed by Got it; a take item recorded and stopped (its
- *   clock running, its ending said), whose take reaches home, and whose
+ *   answered by a session that stays and by a failure; a take item recorded
+ *   and stopped (its clock running, its ending said), whose take reaches
+ *   home, and whose
  *   phone fills up and frees again; "Keep on this account" refused (failed,
  *   invalid, a full shelf, whose list opens below it) and kept; Settings →
  *   Home's address and pairing form typed into, paired with no answer, and

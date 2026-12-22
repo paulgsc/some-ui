@@ -4,8 +4,9 @@
  * included), so a row here is one `file_host` could take verbatim. Each table
  * names its source migration and anything left out.
  *
- * Two tables are the device's own: `device_leetype_session_file` (migration 4), the LeetType session files picked
- * from storage, which no server serves (`content-store`); and
+ * Two tables are the device's own: `device_leetype_session_file` (migration
+ * 4), the LeetType session files picked from storage, which no server serves
+ * (`content-store`); and
  * `device_home_answer` (6), the `ETag` the sync from home last read at each
  * address (`home-sync`). Migration 7 drops the phone's copy of home's
  * Leetype rounds (`leetype_round` and the tables beside it, from 1 and 2),

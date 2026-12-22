@@ -1,8 +1,7 @@
 /**
  * What fills this phone, on the phone (#3976): `./runtime` over the phone's
- * room (`device-backend/storage-view`)
- * and My data's read of its recordings, read again once their places are
- * known. Phone-only, like My data.
+ * room (`device-backend/storage-view`) and My data's read of its recordings,
+ * read again once their places are known. Phone-only, like My data.
  */
 import { deviceStorage } from "@/lib/device-backend/storage-view"
 import { placesKnown, readPhone } from "@/lib/my-data"

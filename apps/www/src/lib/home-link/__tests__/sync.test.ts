@@ -2,7 +2,7 @@
  * The sync as Settings starts it: a sync home ends part way still shows
  * what it copied, and home being busy is not said as a failure.
  */
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import {
   HomeBusyError,
@@ -29,8 +29,6 @@ vi.mock("@/lib/home-link/index", () => ({
     ) => Promise<unknown>
   } => ({ sync: (_base, run) => run(() => undefined) }),
 }))
-
-afterEach(() => {})
 
 describe("syncLessonsFrom", () => {
   it("shows what came before home was busy, and says busy as no failure", async () => {

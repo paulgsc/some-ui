@@ -15,7 +15,7 @@ vi.mock("@/lib/device-backend/boot", () => ({
       : Promise.resolve({ context: { db: null, now: () => 0 } }),
 }))
 vi.mock("@/lib/device-backend/storage", () => ({
-  storageUse: vi.fn(),
+  storageUse: (): Promise<unknown> => Promise.resolve({ quotaBytes: 4 }),
   onSaveRefused: (listener: (spare: string) => void): void => {
     phone.refuse = listener
   },
@@ -56,4 +56,10 @@ it("still says the phone is full when no session can be found to offer", async (
   await vi.waitFor(() =>
     expect(deviceStorage.getSnapshot()).toEqual({ removable: null })
   )
+})
+
+it("measures the room when asked, and rejects when it can't be read", async () => {
+  await expect(deviceStorage.measure()).resolves.toEqual({ quotaBytes: 4 })
+  phone.fails = true
+  await expect(deviceStorage.measure()).rejects.toThrow("no database")
 })
