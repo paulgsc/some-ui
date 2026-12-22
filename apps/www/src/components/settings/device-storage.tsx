@@ -11,45 +11,22 @@
  * unpaired it is deleted, after an offer that says it can't be brought back.
  */
 import type { JSX, ReactNode } from "react"
-import { useEffect, useSyncExternalStore } from "react"
+import { useSyncExternalStore } from "react"
 import type { Intent } from "@some-ui/intent-kit"
 import { matchIntent } from "@some-ui/intent-kit"
 import { Button, Notice, RefusalNotice, toPage } from "@some-ui/shared"
 import { HardDrive } from "lucide-react"
 
 import type { RemovableSession } from "@/lib/device-backend/handlers/sessions"
-import type { PruneNotice } from "@/lib/device-backend/storage"
-import type { DeviceStorageView } from "@/lib/device-backend/storage-view"
+import type { PhoneFull } from "@/lib/device-backend/storage-view"
 import { deviceStorage } from "@/lib/device-backend/storage-view"
 import type { LetGoEnd, LetGoRun } from "@/lib/home-link/study-let-go"
 import { leftPhone } from "@/lib/home-link/study-let-go"
 import { LET_GO } from "@/lib/home-link/words"
 import { useIntentEffect } from "@/lib/intent"
 import { IntentButton } from "@/lib/intent/render"
-import { screenRefreshers } from "@/lib/pull-refresh/refreshers"
-import { PULL_WORDS } from "@/lib/pull-refresh/words"
 import type { SessionLetGo } from "@/components/sessions/device-let-go"
 import { useSessionLetGo } from "@/components/sessions/device-let-go"
-
-/**
- * What a pull reads again (PULL4): on every screen through the phone-full
- * offer the shell mounts, so a pull anywhere can bring up a notice of what
- * was let go. Settings' This phone counts its room in its limits
- * (`lib/limits`, SM2).
- */
-const ROOM = { what: PULL_WORDS.room, checkAgain: deviceStorage.check }
-
-function useDeviceStorage(): DeviceStorageView | null {
-  const view = useSyncExternalStore(
-    deviceStorage.subscribe,
-    deviceStorage.getSnapshot
-  )
-  useEffect(() => {
-    void deviceStorage.refresh()
-    return screenRefreshers.register(ROOM)
-  }, [])
-  return view
-}
 
 const PHONE_FULL = toPage(
   `${LET_GO.room.full} ${LET_GO.room.make}`,
@@ -141,85 +118,70 @@ const LiveRemoveOffer = ({
 }): JSX.Element => {
   const letGo = useSessionLetGo()
   useIntentEffect(letGo, ({ end }) => {
-    if (closes(end)) void deviceStorage.settle()
+    if (closes(end)) deviceStorage.settle()
   })
   return (
     <RemoveOffer
       session={session}
       letGo={letGo}
-      onSettle={() => void deviceStorage.settle()}
+      onSettle={deviceStorage.settle}
     />
   )
 }
 
 /**
- * The prompt as drawn from `view`: what was refused, the offer that makes
- * room (`renderOffer`), and a notice of what was let go.
+ * The prompt as drawn from `full`: what was refused, and the offer that
+ * makes room (`renderOffer`).
  */
 export const StoragePrompt = ({
-  view,
+  full,
   renderOffer,
   onSettle,
-  onDismiss,
 }: {
-  view: DeviceStorageView | null
+  full: PhoneFull | null
   renderOffer: (session: RemovableSession) => ReactNode
   onSettle: () => void
-  onDismiss: (notice: PruneNotice) => void
 }): JSX.Element | null => {
-  if (view === null) return null
-  const { full, notice } = view
+  if (full === null) return null
+  // No session to offer: the key is the page of what fills the phone (KEY1).
+  if (full.removable === null)
+    return (
+      <RefusalNotice
+        role="alert"
+        refusal={PHONE_FULL}
+        onDismiss={onSettle}
+        // Its page opens, and the prompt goes rather than cover it.
+        onKey={onSettle}
+      >
+        <span className="flex items-center gap-2 font-medium">
+          <HardDrive aria-hidden className="size-4 shrink-0" />
+          {LET_GO.room.full}
+        </span>
+        <span className="block">{LET_GO.room.make}</span>
+      </RefusalNotice>
+    )
   return (
-    <>
-      {full === null ? null : full.removable === null ? (
-        // No session to offer: the key is the page of what fills the phone (KEY1).
-        <RefusalNotice
-          role="alert"
-          refusal={PHONE_FULL}
-          onDismiss={onSettle}
-          // Its page opens, and the prompt goes rather than cover it.
-          onKey={onSettle}
-        >
-          <span className="flex items-center gap-2 font-medium">
-            <HardDrive aria-hidden className="size-4 shrink-0" />
-            {LET_GO.room.full}
-          </span>
-          <span className="block">{LET_GO.room.make}</span>
-        </RefusalNotice>
-      ) : (
-        <Notice role="alert" tone="warning">
-          <div className="space-y-2">
-            <p className="flex items-center gap-2 font-medium">
-              <HardDrive aria-hidden className="size-4 shrink-0" />
-              {LET_GO.room.full}
-            </p>
-            {renderOffer(full.removable)}
-          </div>
-        </Notice>
-      )}
-      {notice === null ? null : (
-        <Notice action={{ label: "Got it", onClick: () => onDismiss(notice) }}>
-          <span className="flex items-center gap-2">
-            <HardDrive aria-hidden className="size-4 shrink-0" />
-            <span className="min-w-0 flex-1">
-              Removed {notice.rounds} Leetype round
-              {notice.rounds === 1 ? "" : "s"} this version of the app no longer
-              ships.
-            </span>
-          </span>
-        </Notice>
-      )}
-    </>
+    <Notice role="alert" tone="warning">
+      <div className="space-y-2">
+        <p className="flex items-center gap-2 font-medium">
+          <HardDrive aria-hidden className="size-4 shrink-0" />
+          {LET_GO.room.full}
+        </p>
+        {renderOffer(full.removable)}
+      </div>
+    </Notice>
   )
 }
 
 export const DeviceStoragePrompt = (): JSX.Element | null => (
   <StoragePrompt
-    view={useDeviceStorage()}
+    full={useSyncExternalStore(
+      deviceStorage.subscribe,
+      deviceStorage.getSnapshot
+    )}
     renderOffer={(session) => (
       <LiveRemoveOffer key={session.id} session={session} />
     )}
-    onSettle={() => void deviceStorage.settle()}
-    onDismiss={(notice) => void deviceStorage.dismiss(notice)}
+    onSettle={deviceStorage.settle}
   />
 )

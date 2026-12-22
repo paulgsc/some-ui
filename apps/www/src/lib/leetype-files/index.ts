@@ -22,7 +22,6 @@ import {
   readSessionFile,
 } from "@/lib/device-backend/content-store"
 import { budgetedDriver, OverBudgetError } from "@/lib/device-backend/storage"
-import { deviceStorage } from "@/lib/device-backend/storage-view"
 
 export function phoneSessionFiles(): SessionFileStore {
   return {
@@ -30,13 +29,11 @@ export function phoneSessionFiles(): SessionFileStore {
     keep: async (file, at): Promise<KeepOutcome> => {
       const { context } = await deviceBackend()
       try {
-        const outcome = await keepSessionFile(
+        return await keepSessionFile(
           budgetedDriver(context.db, context.budget),
           file,
           at.getTime()
         )
-        if (outcome === "kept") void deviceStorage.refresh()
-        return outcome
       } catch (error) {
         if (error instanceof OverBudgetError) return "full"
         throw error

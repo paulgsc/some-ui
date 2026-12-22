@@ -48,8 +48,6 @@ const STORAGE: ReadonlyArray<Tap> = [
   button("Try again", "taps Try again"),
   happens("fails", "it fails again"),
   button("Not now", "taps Not now"),
-  happens("notice", "a notice of rounds let go comes up"),
-  button("Got it", "taps Got it"),
 ]
 
 /** The take button, tapped, and what it is once the tap has landed. */

@@ -1,6 +1,6 @@
 /**
  * What fills this phone, on the phone (#3976): `./runtime` over the phone's
- * room as the app's storage view reads it (`device-backend/storage-view`)
+ * room (`device-backend/storage-view`)
  * and My data's read of its recordings, read again once their places are
  * known. Phone-only, like My data.
  */
