@@ -384,9 +384,15 @@ describe("boxCommands", () => {
       }),
       "clearCheckouts"
     )
-    // Standing in one keeps it.
-    const standing = paste(`cd ${shellQuoted(untouched)} && ${command}`, cache)
-    expect(standing).toContain(`kept ${untouched}:`)
+    // Standing in one keeps it, however the cache's path is written.
+    for (const slash of ["", "/"])
+      expect(
+        paste(
+          `cd ${shellQuoted(untouched)} && XDG_CACHE_HOME="$XDG_CACHE_HOME${slash}" && ${command}`,
+          cache
+        )
+      ).toMatch(/^kept .*: you are in it/m)
+    expect(existsSync(untouched)).toBe(true)
     const said = paste(command, cache).trimEnd().split("\n")
     expect(new Set(said)).toEqual(
       new Set([

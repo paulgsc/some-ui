@@ -156,9 +156,10 @@ function cleared(keep: ReadonlyArray<Pinned>): string {
   return [
     `[ ! -d "${CACHE}" ] || find "${CACHE}" -maxdepth 1 -type d -name '*@????????????'${[...kept].join("")} -exec sh -c '`,
     'for rr_w; do rr_g() { git -C "$rr_w" "$@"; }; ',
-    'if rr_s="$(rr_g status --porcelain --ignored --untracked-files=all)" && [ -z "$rr_s" ] && ',
+    'if rr_s="$(rr_g status --porcelain --ignored --untracked-files=all 2>/dev/null)" && [ -z "$rr_s" ] && ',
     '! { rr_g rev-parse HEAD; rr_g log -g --format=%H; } | grep -qv "^${rr_w##*@}" && ',
-    '[ "${PWD#"$rr_w"}" = "$PWD" ] && git -C "${rr_w%@*}" worktree remove "$rr_w"; ',
+    'rr_p="$(pwd -P)/" && [ "${rr_p#"$(rr_g rev-parse --show-toplevel)/"}" = "$rr_p" ] && ',
+    'git -C "${rr_w%@*}" worktree remove "$rr_w" 2>/dev/null; ',
     'then echo "cleared $rr_w"; ',
     'else echo "kept $rr_w: you are in it, or it is not as it was made"; fi; done\' sh {} +',
   ].join("")

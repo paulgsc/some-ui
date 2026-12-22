@@ -798,7 +798,11 @@ export function checkBuilt(
   runs: Readonly<Record<string, RustcRun>>,
   problems: Array<string>
 ): void {
-  for (const { key, what, expect } of programsOf(tickets))
+  // Two tickets of one id share their runs' keys: `readWeek` says so instead.
+  const once = tickets.filter(
+    ({ id }) => tickets.filter((ticket) => ticket.id === id).length === 1
+  )
+  for (const { key, what, expect } of programsOf(once))
     checkRun(what, expect, runs[key], problems)
   for (const ticket of tickets) {
     const points = ticket.forks.map((fork) => fork.question)
