@@ -579,8 +579,9 @@ pages refuse agents.
 
    - **`open`:** its `posting` gives the title, company, description, places,
      whether it is remote, job type, pay, posted time, `postedOn` (that
-     time's America/Los_Angeles day) and apply link, as the source has them.
-     `null` is what the source doesn't say; the description may. Use these
+     time's America/Los_Angeles day) and apply link, as the source has them;
+     a Greenhouse job on the company's own page is given by its link on the
+     board, which leads there. `null` is what the source doesn't say; the description may. Use these
      as they are: don't fetch the source again or correct one by eye.
    - **`closed`:** the posting is gone: drop it.
    - **`unreadable`,** with `why`: read those once more, in one command. Drop
