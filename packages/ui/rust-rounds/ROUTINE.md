@@ -475,8 +475,10 @@ deliberation screens). Both were in place before this section reached
     of the paragraph, list item or code block it starts with, and the last
     words of the one it ends with, as the page has them (six or so each).
     Code copies everything between, whole and in order, at most 400 words, so
-    never write the passage itself. Read the page first. A passage stays
-    under one heading, and leaves out nothing that would change its meaning.
+    never write the passage itself. A list inside a list item goes with it,
+    and a picture becomes its description. Read the page first. A passage
+    stays under one heading, and leaves out nothing that would change its
+    meaning.
   - `plain`: what it says, in plain words, for someone who hasn't read the
     rest, with anything the passage leans on explained.
 

@@ -25,11 +25,14 @@ included, aren’t “magic”<sup id="fnref1"><a href="#fn1">1</a></sup>:</p><o
 c();
 <span class="boring">}
 </span></code></pre>
+<p><img alt="A stack and a heap" src="x.svg"></p><div class="grammar-hidden"><p>ClosureExpression</p></div>
+<table><tr><td>Mode</td><td>Takes</td></tr></table>
 Loose words, <a href="x">linked</a>.
 <blockquote><p>A note.</p></blockquote>
 <section id="method.push"><span class="rightside">1.0.0</span><h4 class="code-header">pub fn push()</h4></section>
 <p>Appends an element.</p>
 <p>Appends another.</p>
+<h3 id="empty">Empty</h3>
 <h3 id="impl-Send-for-Arc%3CT%3E">impl Send</h3>
 <p>It is Send.</p></main>`
 
@@ -57,6 +60,10 @@ let c = || s.push("x"); // one
 c();
 \`\`\`
 
+(a picture: A stack and a heap)
+
+Mode · Takes
+
 Loose words, linked.
 
 > A note.`,
@@ -67,9 +74,12 @@ Loose words, linked.
   })
 
   it("takes a block whole, wherever in it its ends are", () => {
-    expect(copy("#modes", { from: "Immutable", to: "2^29." })).toMatchObject({
-      ok: false,
-    })
+    expect(why(copy("#modes", { from: "By value", to: "A note." }))).toMatch(
+      /inside the one that starts "Move\. By value <always>\."/
+    )
+    expect(copy("#modes", { from: "Mode Takes", to: "Mode Takes" }).ok).toBe(
+      true
+    )
     expect(copy("#modes", { from: "Immutable", to: "229." })).toEqual({
       ok: true,
       markdown: "1. Immutable borrow, up to 2^29.",
@@ -100,7 +110,16 @@ Loose words, linked.
     expect(why(copy("#50%", { from: "x", to: "x" }))).toMatch(/no #50%/)
   })
 
-  it("is refused when its start names more than one place, or none", () => {
+  it("is refused under a heading with nothing under it", () => {
+    expect(why(copy("#empty", { from: "It is", to: "Send." }))).toMatch(
+      /starts with "It is"/
+    )
+  })
+
+  it("is refused when an end names more than one place, or none", () => {
+    expect(why(copy("#modes", { from: "The modes", to: "." }))).toMatch(
+      /places from there on end with "\."/
+    )
     expect(
       why(copy("#method.push", { from: "Appends", to: "element." }))
     ).toMatch(/2 places there start with/)

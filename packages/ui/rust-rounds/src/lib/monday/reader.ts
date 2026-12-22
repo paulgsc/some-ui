@@ -16,9 +16,9 @@ import type { WeekTicketValues } from "@rust-rounds/lib/monday/values"
 import { assertNever } from "@some-ui/core-utils"
 import { wordCount } from "@some-ui/video-render"
 
-/** A page of a source as it answered, or why there is none. A document is read once. */
+/** A page of a source as it answered, or why there is none. */
 export type SourcePage =
-  | { readonly kind: "page"; readonly read: () => Document }
+  | { readonly kind: "page"; readonly doc: Document }
   | { readonly kind: "no-answer"; readonly why: string }
 
 /** What this reads of a ticket as the model writes it. */
@@ -60,7 +60,11 @@ const slugOf = (title: string): string =>
     .toLowerCase()
     .replace(/[^a-z\d]+/g, "-")
     .replace(/^-|-$/g, "")
-    .replace(/^(.{1,48})(?:-.*)?$/, "$1")
+    .split("-")
+    .reduce((slug, word) =>
+      slug.length + word.length < 48 ? `${slug}-${word}` : slug
+    )
+    .slice(0, 48)
 
 const minutesOf = (text: string): number =>
   Math.max(1, Math.ceil(wordCount(text) / WORDS_A_MINUTE))
@@ -77,7 +81,7 @@ function chapterOf(
   | { ok: false; why: string } {
   if (page.kind === "no-answer")
     return { ok: false, why: `${reading.url} doesn't answer: ${page.why}` }
-  const copied = copyPassage(page.read(), reading.url, reading.passage)
+  const copied = copyPassage(page.doc, reading.url, reading.passage)
   if (!copied.ok) return copied
   const words = wordCount(copied.markdown)
   if (words > PASSAGE_WORDS_MOST)

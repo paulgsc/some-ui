@@ -110,14 +110,11 @@ const reading = {
   plain: "In plain words.",
 }
 const library: Library = {
-  page: () => ({
-    kind: "page",
-    read: (): Document => {
-      const page = document.implementation.createHTMLDocument()
-      page.body.innerHTML = "<p>one two three. Ten eleven twelve</p>"
-      return page
-    },
-  }),
+  page: () => {
+    const doc = document.implementation.createHTMLDocument()
+    doc.body.innerHTML = "<p>one two three. Ten eleven twelve</p>"
+    return { kind: "page", doc }
+  },
   onDrive: () => ({ kind: "without" }),
 }
 

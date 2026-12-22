@@ -156,10 +156,9 @@ async function readersOnDrive(): Promise<ReadonlyMap<string, string>> {
 /** One page of a source, as it answers now. */
 async function sourcePage(url: string): Promise<SourcePage> {
   const answer = await ask(url)
-  // Read afresh each time: copying a passage takes the page's asides away.
-  return answer.ok
-    ? { kind: "page", read: () => new JSDOM(answer.text).window.document }
-    : { kind: "no-answer", why: answer.why }
+  if (!answer.ok) return { kind: "no-answer", why: answer.why }
+  const doc = new JSDOM(answer.text).window.document
+  return { kind: "page", doc }
 }
 
 /**

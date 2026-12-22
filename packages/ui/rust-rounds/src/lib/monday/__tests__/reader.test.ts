@@ -14,17 +14,12 @@ import { describe, expect, it } from "vitest"
 
 const PAGE = "https://doc.rust-lang.org/reference/types/closure.html"
 
-const page: Library["page"] = (url) =>
-  url === PAGE
-    ? {
-        kind: "page",
-        read: (): Document => {
-          const doc = document.implementation.createHTMLDocument()
-          doc.body.innerHTML = `<h2 id="modes">Modes</h2><p>The compiler tries each mode.</p><pre>let c = 1;</pre><p>${"word ".repeat(500)}end.</p>`
-          return doc
-        },
-      }
-    : { kind: "no-answer", why: "it answered 404" }
+const page: Library["page"] = (url) => {
+  if (url !== PAGE) return { kind: "no-answer", why: "it answered 404" }
+  const doc = document.implementation.createHTMLDocument()
+  doc.body.innerHTML = `<h2 id="modes">Modes</h2><p>The compiler tries each mode.</p><pre>let c = 1;</pre><p>${"word ".repeat(500)}end.</p>`
+  return { kind: "page", doc }
+}
 
 const reading: ReadingValues = ReadingValuesSchema.parse({
   for: { kind: "fork", fork: 1 },
