@@ -21,9 +21,10 @@ const WORDS = MY_DATA.collection
 export const sendsAgain = (item: KindItem): boolean =>
   item.refused?.retry === true
 
-/** Whether it is still on its way to home, or only here. */
+/** Whether this phone knows it isn't on home: only here, going, or refused. */
 const notHome = (item: KindItem): boolean =>
-  item.wentAt === null && item.where !== "home" && item.where !== "aside"
+  item.wentAt === null &&
+  (item.where === "phone" || item.where === "going" || item.where === "refused")
 
 export type RecordingsKind = CollectionKind<
   KindItem,

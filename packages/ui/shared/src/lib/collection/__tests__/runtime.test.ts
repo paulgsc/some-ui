@@ -2,7 +2,7 @@
  * The act runtime: one run at a time, said while it waits, one end said, and
  * a run whose wait was let go says nothing when it ends late.
  */
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import type { ManyAct } from ".."
 import { createCollectionActs } from "../runtime"
@@ -57,7 +57,10 @@ describe("createCollectionActs", () => {
     expect(acts.run(ACT, ["b"], () => 1)).toBe(false)
   })
 
-  it("says a run that threw or failed", async () => {
+  it("says a run that threw or failed, and reports it", async () => {
+    const logged = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined)
     const acts = createCollectionActs()
     acts.run(ACT, ["a"], () => {
       throw new Error("no")
@@ -73,6 +76,8 @@ describe("createCollectionActs", () => {
     await wait.promise.catch(() => undefined)
     await Promise.resolve()
     expect(acts.getSnapshot()).toMatchObject({ went: "failed" })
+    expect(logged).toHaveBeenCalledTimes(2)
+    logged.mockRestore()
   })
 
   it("says nothing of a run whose wait was let go", async () => {

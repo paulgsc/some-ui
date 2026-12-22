@@ -85,9 +85,10 @@ async function askReceipts(): Promise<ReceiptsReading> {
 /**
  * Tries again a recording home didn't take (GWB23, #3975): it goes with the
  * next send, and this page reads this phone again.
+ * Several at once read this phone again once.
  */
-export function retryRefused(id: string): void {
-  retryVoiceNote(id)
+export function retryRefused(ids: ReadonlyArray<string>): void {
+  for (const id of ids) retryVoiceNote(id)
   phoneMyData().refreshShown()
 }
 

@@ -6,12 +6,13 @@
  * - **One run at a time.** A run asked for while one runs is refused.
  * - **Said while it runs,** as a `Waiting` with a way out (`WaitingNotice`).
  * - **Ends in one notice**: the act's `done` with how many it changed, or
- *   `COLLECTION_WORDS.failed` when the run threw.
+ *   `COLLECTION_WORDS.failed` when the run threw, which `reportFailure`
+ *   also reports, so it reaches a release build's log.
  */
 import type { Listeners } from "@some-ui/core-utils"
 import { createListeners } from "@some-ui/core-utils"
 import type { Waiting } from "@some-ui/intent-kit"
-import { waiting } from "@some-ui/intent-kit"
+import { reportFailure, toIntentError, waiting } from "@some-ui/intent-kit"
 
 import type { ManyAct } from "."
 import { COLLECTION_WORDS } from "./words"
@@ -72,15 +73,20 @@ export function createCollectionActs(): CollectionActs {
           set({ kind: "idle" })
         }),
       })
-      const failed = (): void =>
+      const failed = (error: unknown): void => {
+        reportFailure({
+          port: `collection: ${act.does}`,
+          error: toIntentError(error),
+        })
         end(token, COLLECTION_WORDS.failed(act.label), "failed")
+      }
       try {
         void Promise.resolve(run(ids)).then(
           (changed): void => end(token, act.done(changed), "done"),
           failed
         )
-      } catch {
-        failed()
+      } catch (error) {
+        failed(error)
       }
       return true
     },

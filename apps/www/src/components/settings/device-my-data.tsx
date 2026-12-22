@@ -417,7 +417,7 @@ export const MyDataKind = ({
   /** Opens the delete sheet on `ids`; without it, nothing offers Delete…. */
   onDelete?: (of: DeletableKind, ids: ReadonlyArray<string>) => void
   /** Tries again a recording home didn't take (GWB23). */
-  onRetry?: ((id: string) => void) | undefined
+  onRetry?: ((ids: ReadonlyArray<string>) => void) | undefined
 }): JSX.Element => {
   const { of } = view
   const kind = recordingsOf(of, unread, {
@@ -456,7 +456,7 @@ export const MyDataKind = ({
               kind: "act" as const,
               label: MY_DATA.kind.tryAgain,
               named: MY_DATA.kind.tryAgainName(name),
-              run: () => onRetry(item.id),
+              run: () => onRetry([item.id]),
             },
           ]
         : []),
@@ -502,7 +502,7 @@ export const MyDataKind = ({
         aside={usesAside(uses)}
         runs={{
           again: (ids): number => {
-            for (const id of ids) onRetry?.(id)
+            onRetry?.(ids)
             return ids.length
           },
         }}

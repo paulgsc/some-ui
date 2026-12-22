@@ -396,7 +396,7 @@ describe("a kind's list as a collection (EDGES, C2642)", () => {
         name: MY_DATA.kind.tryAgainName(itemName("2026-11-01T10:00:00.000Z")),
       })
     )
-    expect(onRetry).toHaveBeenCalledWith("r1")
+    expect(onRetry).toHaveBeenCalledWith(["r1"])
     onRetry.mockClear()
     fireEvent.click(screen.getByText(COLLECTION_WORDS.select))
     fireEvent.click(screen.getByText(COLLECTION_WORDS.selectAll))
@@ -404,9 +404,8 @@ describe("a kind's list as a collection (EDGES, C2642)", () => {
       fireEvent.click(screen.getByRole("button", { name: /^Send again/ }))
       await Promise.resolve()
     })
-    expect(onRetry).toHaveBeenCalledWith("r1")
-    expect(onRetry).toHaveBeenCalledWith("r2")
-    expect(onRetry).toHaveBeenCalledTimes(2)
+    expect(onRetry).toHaveBeenCalledOnce()
+    expect(onRetry.mock.lastCall?.[0]).toEqual(["r2", "r1"])
     expect(screen.getByText(MY_DATA.collection.sent(2))).toBeTruthy()
   })
 

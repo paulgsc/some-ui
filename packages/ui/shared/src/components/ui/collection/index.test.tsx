@@ -173,6 +173,40 @@ describe("Collection", () => {
     expect(screen.queryByRole("status")).toBeNull()
   })
 
+  it("keeps a row's edges while selecting when it can't be selected, and offers no act that applies to nothing", () => {
+    const ACTLESS = declareKind<Rec>()({
+      ...KIND,
+      deletes: { applies: (r) => r.id !== "b", label: (n) => `Delete ${n}…` },
+    })
+    render(
+      <Collection
+        kind={ACTLESS}
+        records={[RECS[1]!, RECS[0]!, RECS[2]!].map((r) => ({
+          ...r,
+          refused: false,
+        }))}
+        body={(r) => <Body record={r} />}
+        preview={(r) => ({
+          kind: "preview",
+          how: "play",
+          label: `Play take ${r.id}`,
+          showing: false,
+          busy: false,
+          toggle: vi.fn(),
+        })}
+        runs={{ again: () => 0 }}
+        onDelete={vi.fn()}
+        empty="Nothing yet"
+      />
+    )
+    fireEvent.click(
+      screen.getByRole("button", { name: COLLECTION_WORDS.select })
+    )
+    expect(screen.getByRole("button", { name: "Play take b" })).not.toBeNull()
+    expect(screen.queryByRole("button", { name: "Play take a" })).toBeNull()
+    expect(screen.queryByRole("button", { name: /Send again/ })).toBeNull()
+  })
+
   it("opens the host's delete path on the selection", () => {
     const onDelete = vi.fn()
     render(

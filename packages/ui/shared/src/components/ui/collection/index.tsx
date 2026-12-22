@@ -15,7 +15,7 @@
  * - **The words are `COLLECTION_WORDS`** and the kind's own.
  */
 import type { ComponentType, JSX, ReactNode } from "react"
-import { useState, useSyncExternalStore } from "react"
+import { useId, useState, useSyncExternalStore } from "react"
 import { BookOpen, Check, LoaderCircle, Pause, Play, X } from "lucide-react"
 
 import type { CollectionKind, View } from "../../../lib/collection"
@@ -62,7 +62,10 @@ export type CollectionProps<
 > = {
   kind: CollectionKind<R, P, O, F, A>
   records: ReadonlyArray<R>
-  /** A record's words, drawn the host's way. */
+  /**
+   * A record's words, drawn the host's way. Never interactive: while
+   * selecting, the row it sits in is one button.
+   */
   body: (record: R) => ReactNode
   /** Its preview here, when it has one now. */
   preview?: (record: R) => PreviewEdge | null
@@ -130,27 +133,33 @@ const SelectRow = ({
   selected: boolean
   onToggle: () => void
   children: ReactNode
-}): JSX.Element => (
-  <button
-    type="button"
-    role="checkbox"
-    aria-checked={selected}
-    aria-label={WORDS.selectName(name)}
-    onClick={onToggle}
-    className="flex min-h-12 w-full items-center gap-3 text-left"
-  >
-    <span
-      className={cn(
-        "flex size-11 shrink-0 items-center justify-center rounded-full border",
-        selected && "bg-foreground text-background"
-      )}
-      aria-hidden
+}): JSX.Element => {
+  const said = useId()
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={selected}
+      aria-label={WORDS.selectName(name)}
+      aria-describedby={said}
+      onClick={onToggle}
+      className="flex min-h-12 w-full items-center gap-3 text-left"
     >
-      {selected ? <Check className={ICON} /> : null}
-    </span>
-    <span className="min-w-0 flex-1">{children}</span>
-  </button>
-)
+      <span
+        className={cn(
+          "flex size-11 shrink-0 items-center justify-center rounded-full border",
+          selected && "bg-foreground text-background"
+        )}
+        aria-hidden
+      >
+        {selected ? <Check className={ICON} /> : null}
+      </span>
+      <span id={said} className="min-w-0 flex-1">
+        {children}
+      </span>
+    </button>
+  )
+}
 
 export const Collection = <
   R,
@@ -187,9 +196,15 @@ export const Collection = <
     if (plan.kind === "none") return
     if (acts.run(kind.acts[act], plan.ids, runs[act])) stopSelecting()
   }
+  /** The selection cut back to the records there now. */
+  const kept = (now: ReadonlySet<string>): ReadonlySet<string> => {
+    const ids = new Set(records.map((record) => kind.id(record)))
+    return new Set([...now].filter((id) => ids.has(id)))
+  }
   const pick = (next: View<O, F>): void => {
+    // A new filter starts the selection again; a new order keeps it.
+    if (next.filter !== view.filter) setSelected(new Set())
     setView(next)
-    setSelected(new Set())
   }
 
   const opens = (record: R): P | null => kind.edges.open?.(record) ?? null
@@ -261,6 +276,9 @@ export const Collection = <
             {WORDS.selected(shown.selected)}
           </span>
           {keysOf(kind.acts).map((act) => {
+            // An act that applies to nothing here isn't offered.
+            if (!shown.rows.some((row) => kind.acts[act].applies(row.record)))
+              return null
             const plan = planAct(kind, act, shown)
             const n = plan.kind === "run" ? plan.ids.length : 0
             return (
@@ -314,25 +332,20 @@ export const Collection = <
               ...(kind.edges.up?.(record) ?? []),
               ...(kind.edges.across?.(record) ?? []),
             ]
-            if (selecting) {
+            // While selecting, a row that can be selected is its checkbox;
+            // every other row keeps its edges, as it was.
+            if (selecting && row.selectable) {
               return (
                 <li key={row.id} className="px-3 py-2">
-                  {row.selectable ? (
-                    <SelectRow
-                      name={kind.name(record)}
-                      selected={row.selected}
-                      onToggle={() =>
-                        setSelected((now) => toggled(now, row.id))
-                      }
-                    >
-                      {body(record)}
-                    </SelectRow>
-                  ) : (
-                    <div className="flex min-h-12 items-center gap-3 opacity-60">
-                      <span className="size-11 shrink-0" aria-hidden />
-                      <span className="min-w-0 flex-1">{body(record)}</span>
-                    </div>
-                  )}
+                  <SelectRow
+                    name={kind.name(record)}
+                    selected={row.selected}
+                    onToggle={() =>
+                      setSelected((now) => toggled(kept(now), row.id))
+                    }
+                  >
+                    {body(record)}
+                  </SelectRow>
                 </li>
               )
             }
@@ -362,8 +375,8 @@ export const Collection = <
                     <span className="min-w-0 flex-1">{body(record)}</span>
                   )}
                   {aside?.(record)}
-                  {(actsOf?.(record) ?? []).map((edge) => (
-                    <ActButton key={edge.label} edge={edge} />
+                  {(actsOf?.(record) ?? []).map((edge, i) => (
+                    <ActButton key={`${String(i)}:${edge.label}`} edge={edge} />
                   ))}
                 </div>
                 {ups.length === 0 || Link === undefined ? null : (
