@@ -25,4 +25,15 @@ describe("a guide's journey (C2741)", () => {
     ])
       expect(phone.sample.safeParse({ ...SAMPLE, home }).success).toBe(false)
   })
+
+  it.each([
+    [399, false],
+    [400, true],
+  ])(
+    "holds a step at least as long as a tap leads its screen: %i ms",
+    (holdMs, held) => {
+      const steps = [{ ...SAMPLE.steps[0], holdMs }]
+      expect(phone.sample.safeParse({ ...SAMPLE, steps }).success).toBe(held)
+    }
+  )
 })

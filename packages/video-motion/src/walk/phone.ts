@@ -16,6 +16,7 @@
 import { z } from "zod"
 
 import type { Walk } from "./run"
+import { TAP_LEAD_MS } from "./run"
 
 /** The answers a walk's sample gives a plugin's methods, as they are. */
 const PluginAnswersSchema = z.record(
@@ -51,9 +52,9 @@ const StepSchema = z.strictObject({
   action: ActionSchema,
   until: words.optional(),
   moving: z.literal(true).optional(),
-  // The runner lands a tap 400 ms before its screen: held for less, it would
-  // land on the screen before that one.
-  holdMs: z.number().int().min(400),
+  // The runner lands a tap this long before its screen: held for less, it
+  // would land on the screen before that one.
+  holdMs: z.number().int().min(TAP_LEAD_MS),
 })
 
 const PhoneSampleSchema = z.strictObject({

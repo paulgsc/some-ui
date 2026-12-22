@@ -166,6 +166,40 @@ describe("a walk of the app (C2742)", () => {
     })
   })
 
+  it.each([
+    [["Study", "Back"], "Study", [0, 0, 1_600]],
+    [["Study"], "Back", [0, 1_600, null]],
+    [[], "Study", [1_600, null, null]],
+  ])(
+    "marks a label named twice by the tap that is its own, after %j",
+    (made, label, at) => {
+      if (walk.picture.kind !== "walk") throw new Error("not a walk")
+      const { picture } = walk
+      const shown = scenePictures(
+        [slot("t1", 4_000)],
+        [
+          {
+            ...walk,
+            picture: {
+              ...picture,
+              walk: {
+                ...picture.walk,
+                taps: [{ label, atMs: 1_600, x: 1, y: 1 }],
+              },
+              aside: {
+                ...picture.aside,
+                way: ["Study", "Back", "Study"],
+                made,
+              },
+            },
+          },
+        ]
+      ).get("t1")
+      const variables = shown?.kind === "composition" ? shown.variables : {}
+      expect(JSON.parse(String(variables["aside"]))).toMatchObject({ at })
+    }
+  )
+
   it("marks a tap made before the part, and never one still to come", () => {
     if (walk.picture.kind !== "walk") throw new Error("not a walk")
     const aside = {

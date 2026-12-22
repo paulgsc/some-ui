@@ -266,7 +266,7 @@ export { WalkFileSchema } from "@some-ui/video-render"
 export type { WalkFile } from "@some-ui/video-render"
 
 /** How long before a step's screen its tap lands, so the ring is seen first. */
-const TAP_LEAD_MS = 400
+export const TAP_LEAD_MS = 400
 
 /** How long an optional tap waits for its control to come. */
 const OPTIONAL_MS = 3_000

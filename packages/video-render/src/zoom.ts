@@ -37,8 +37,8 @@ export type ZoomOptions = {
  * What a guide says beside the app's screen (C2742, #2980), in a frame wide
  * enough for both: which build or part it is (`kicker`), what is shown, and
  * the taps that reach it (`way`), each by the label of the walk's step that
- * makes it. One in `made` was made before the part shown, and is marked from
- * the start; one the part doesn't make at all is still to come, and is never
+ * makes it, in the walk's order. One in `made` was made before the part
+ * shown, and is marked from the start; one the part doesn't make at all is still to come, and is never
  * marked.
  */
 export type WalkAside = {
@@ -53,14 +53,16 @@ const asideOf = (
   walk: WalkFile,
   { kicker, title, way, made }: WalkAside
 ): string => {
-  // In the walk's order, each after the one before, so a label the way
-  // names twice is marked by the tap that is its own.
+  // In the walk's order, the taps made before the part first and each after
+  // the one before, so a label the way names twice is marked by the tap that
+  // is its own.
+  const taps = [...made.map((label) => ({ label, atMs: 0 })), ...walk.taps]
   let next = 0
   const at = way.map((label) => {
-    const k = walk.taps.findIndex((t, i) => i >= next && t.label === label)
-    if (k === -1) return made.includes(label) ? 0 : null
+    const k = taps.findIndex((t, i) => i >= next && t.label === label)
+    if (k === -1) return null
     next = k + 1
-    return walk.taps[k]?.atMs ?? null
+    return taps[k]?.atMs ?? null
   })
   return JSON.stringify({ kicker, title, way, at })
 }

@@ -54,6 +54,7 @@ import {
   heardTurnTakes,
   laidPodcast,
   parseBackgrounds,
+  pngSize,
   PODCAST_POLICY,
   replayConversation,
   shownWords,
@@ -558,12 +559,6 @@ const clipMs = (file: string): number =>
       )
   )
 
-/** A PNG's size, from its header. */
-function pngSize(file: string): { width: number; height: number } {
-  const head = readFileSync(file).subarray(0, 24)
-  return { width: head.readUInt32BE(16), height: head.readUInt32BE(20) }
-}
-
 /**
  * The part of a walk a `walk` card plays, with each of its screens' file and
  * its path in a cut's folder, or why it can't be played.
@@ -592,17 +587,24 @@ function walkOf(
       ok: false,
       problem: `${c.source} has ${String(read.data.snips.length)} steps, not ${String(last)}`,
     }
-  const labels = new Set(read.data.taps.map((t) => t.label))
-  const lost = c.way.filter((label) => !labels.has(label))
+  // Each after the one before, as the walk made them and the aside marks them.
+  let next = 0
+  const lost = c.way.filter((label) => {
+    const k = read.data.taps.findIndex((t, i) => i >= next && t.label === label)
+    if (k !== -1) next = k + 1
+    return k === -1
+  })
   if (lost.length > 0)
     return {
       ok: false,
-      problem: `${c.source} makes no tap called ${lost.map((l) => `"${l}"`).join(" or ")}`,
+      problem: `${c.source} makes no tap called ${lost.map((l) => `"${l}"`).join(" or ")}, in the order the way gives`,
     }
   const walk = walkSlice(read.data, first - 1, last)
   const from = walk.snips.map((s) => join(folder, s.file))
   for (const each of from) {
-    const why = walkPictureProblem(read.data, pngSize(each))
+    const size = pngSize(readFileSync(each))
+    if (size === null) return { ok: false, problem: `${each} is no PNG` }
+    const why = walkPictureProblem(read.data, size)
     if (why !== null) return { ok: false, problem: `${each} ${why}` }
   }
   return {
