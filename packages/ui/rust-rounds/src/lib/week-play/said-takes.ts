@@ -2,7 +2,8 @@
  * Takes that go home as soon as they are said (C2551): what's in the way at
  * a step of a ticket (RR33, #4055), `<week>:<ticket>:<step>:friction`, and a
  * focus said for the routine to fold into the week (RR34, #4056),
- * `<week>:FOCUS:<at>` (`./take-of`'s `goesAtOnce`). Each is a take with a
+ * `<week>:FOCUS:<at>`, and a reflection on a reading (RR40, #4156),
+ * `<week>:<ticket>:reading:<n>:<at>` (`./take-of`'s `goesAtOnce`). Each is a take with a
  * purpose on the week's own desk of takes, never a recorder of its own, and
  * its line is also its voice note's `ref` on home.
  *
@@ -38,6 +39,19 @@ export const frictionLine = (
 export const focusLine = (week: string, at: string): string =>
   lineOf({ kind: "focus", week, at })
 
+/** Whether `line` is a reflection's on reading `n` of `week`'s `ticket`, whenever it was said. */
+export const isOnReading =
+  (week: string, ticket: string, n: number) =>
+  (line: string): boolean => {
+    const of = takeOf(line)
+    return (
+      of?.kind === "reading" &&
+      of.week === week &&
+      of.ticket === ticket &&
+      of.n === n
+    )
+  }
+
 /** What a take that goes at once is said for, within its week. */
 type Said =
   | {
@@ -46,6 +60,8 @@ type Said =
       readonly step: FrictionStep
     }
   | { readonly kind: "focus"; readonly at: string }
+  /** Each reflection is its own: the tap that starts it says when. */
+  | { readonly kind: "reading"; readonly ticket: string; readonly n: number }
 
 type SaidState = {
   /** What the screen says once: a take gone home, or one the phone couldn't let go. */
@@ -139,14 +155,17 @@ export type SaidTakesRuntime = {
   readonly attach: () => () => void
 }
 
-/** The line `said` is said on in `week`. */
-function saidLine(week: string, said: Said): string {
+/** The line `said`, tapped at `at` (ISO 8601), is said on in `week`. */
+function saidLine(week: string, said: Said, at: string): string {
   switch (said.kind) {
     case "friction": {
       return frictionLine(week, said.ticket, said.step)
     }
     case "focus": {
       return focusLine(week, said.at)
+    }
+    case "reading": {
+      return lineOf({ ...said, week, at })
     }
     default: {
       return assertNever(said)
@@ -156,7 +175,9 @@ function saidLine(week: string, said: Said): string {
 
 export function saidTakesRuntime(
   takes: BundleTakes,
-  week: string
+  week: string,
+  /** Milliseconds since the epoch. */
+  now: () => number
 ): SaidTakesRuntime {
   let state: SaidState = { notice: null }
   const listeners = createListeners()
@@ -204,8 +225,10 @@ export function saidTakesRuntime(
     getSnapshot: () => state,
     subscribe: listeners.add,
     tap(said): void {
-      // Stopping is the same tap; a new take never supersedes an earlier.
-      takes.pattern.tap(saidLine(week, said), null)
+      // Stopping is the same tap, whose line the pattern passes over; a new
+      // take never supersedes an earlier.
+      const at = new Date(now()).toISOString()
+      takes.pattern.tap(saidLine(week, said, at), null)
     },
     dismiss: () => send({ type: "noticeDismissed" }),
     attach(): () => void {

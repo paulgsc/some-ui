@@ -155,3 +155,7 @@
 # Input: what a ticket came back with (RR35), gray until the owner has copied
 # that ticket for a chat: it waits on the owner's own copy, never on a call.
 1 packages/ui/rust-rounds/src/components/rust-week/work-it-through.tsx
+
+# Input: an open reading's Back (RR40), gray while a thought on it records,
+# until the person stops the take; never a call.
+1 packages/ui/rust-rounds/src/components/rust-week/reading-page.tsx

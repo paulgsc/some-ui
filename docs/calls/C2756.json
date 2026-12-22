@@ -1,0 +1,23 @@
+{
+  "id": "C2756",
+  "made": "2026-12-22",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/rust-rounds/src/components/rust-week/reading-page.tsx",
+    "some-ui:packages/ui/rust-rounds/src/lib/week-play/take-of.ts",
+    "some-ui:packages/ui/rust-rounds/src/lib/week-play/said-takes.ts",
+    "some-ui:packages/ui/rust-rounds/ROUTINE.md"
+  ],
+  "chose": "How a thought is said on an open reading (RR40, part 2). (1) A round-cornered button floats over the foot of the reading, above the tab bar, wherever the owner is in the text: \"Say a thought\", then \"Say another\". The text stays as it is while it records, and only the way back waits. (2) Each thought is a take of its own, a new purpose in the week's one family of takes (`<week>:<ticket>:reading:<n>:<at>`), so none replaces another. It goes home as soon as it is said, as what's in the way at a step does, and is listed under the reading. (3) It is never an answer: no essay judges it. Monday's routine reads it with the name of what was read, to shape the next week; a reply within the week is part 3.",
+  "options": [
+    "a button at the end of the text; not chosen: a thought comes in the middle, and going to the end loses the place",
+    "a bar held at the top of the screen; not chosen: what the app says lands there and covers it, and a thumb is at the foot",
+    "one take per reading, recorded again to change it; not chosen: a second thought isn't a correction of the first",
+    "a button floating over the foot, a take for each thought (chosen)"
+  ],
+  "gray": "The owner asked to record a reflection as they read, with minimal friction and without switching apps, and left where the button sits, whether a reading holds one or many, and what each is called.",
+  "undo": "Record a call that moves this one and move the button in `ReadingPage`; the takes and what home keeps don't depend on where it sits.",
+  "refs": [
+    "#4156"
+  ]
+}

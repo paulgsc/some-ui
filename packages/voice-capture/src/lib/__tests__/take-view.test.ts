@@ -202,6 +202,39 @@ describe("one item's takes", () => {
     })
   })
 
+  it("is one item over every line of its own, where each take has one (a reflection on a reading)", () => {
+    const mine = (line: string): boolean => line.startsWith("card-1:")
+    const takes = [
+      taken("t1", "01", { answers: "card-1:a" }),
+      taken("t2", "02", { answers: "card-1:b" }),
+      taken("x1", "03", { answers: "card-2:a" }),
+    ]
+    const view = takeItemView(IDLE, takes, mine, ONE)
+    expect(view.current.map((row) => row.take.id)).toEqual(["t2"])
+    expect(view.earlier.map((row) => row.take.id)).toEqual(["t1"])
+    const recording = (answers: string): TakePatternSnapshot => ({
+      ...IDLE,
+      take: { kind: "opening" },
+      answers,
+    })
+    const button = (answers: string): string =>
+      takeItemView(recording(answers), takes, mine, ONE).button.kind
+    expect(button("card-1:c")).toBe("opening")
+    expect(button("card-2:c")).toBe("elsewhere")
+    const over = (answers: string): TakePatternSnapshot => ({
+      ...IDLE,
+      ended: ended("short", answers),
+    })
+    expect(takeItemView(over("card-1:c"), takes, mine, ONE).said).toEqual({
+      kind: "ended",
+      ended: ended("short", "card-1:c"),
+    })
+    expect(takeItemView(over("card-2:c"), takes, mine, ONE).said).toBeNull()
+    expect(
+      takeItemView({ ...IDLE, unplayable: "t1" }, takes, mine, ONE).said
+    ).toEqual({ kind: "unplayable" })
+  })
+
   it("says an ending beside the item it answered, once its take is over", () => {
     const snapshot = { ...IDLE, ended: ended("short") }
     expect(takeItemView(snapshot, [], "card-1", ONE).said).toEqual({

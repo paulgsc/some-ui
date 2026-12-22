@@ -33,6 +33,16 @@ const EVERY: ReadonlyArray<[string, TakeOf]> = [
     `${WEEK}:FOCUS:2026-11-09T17:04:00.000Z`,
     { kind: "focus", week: WEEK, at: "2026-11-09T17:04:00.000Z" },
   ],
+  [
+    `${WEEK}:QM-311:reading:12:2026-11-09T17:04:00.000Z`,
+    {
+      kind: "reading",
+      week: WEEK,
+      ticket: "QM-311",
+      n: 12,
+      at: "2026-11-09T17:04:00.000Z",
+    },
+  ],
 ]
 
 describe("what a week's take is for", () => {
@@ -56,19 +66,27 @@ describe("what a week's take is for", () => {
     `${WEEK}:QM-311:x:2`,
     `${WEEK}:PASTE`,
     `${WEEK}:FOCUS:`,
+    // A reflection always names its ticket, its place and its moment.
+    `${WEEK}:reading:2:2026-11-09T17:04:00.000Z`,
+    `${WEEK}:QM-311:reading:0:2026-11-09T17:04:00.000Z`,
+    `${WEEK}:QM-311:reading:02:2026-11-09T17:04:00.000Z`,
+    `${WEEK}:QM-311:reading:100:2026-11-09T17:04:00.000Z`,
+    `${WEEK}:QM-311:reading:2:`,
+    `${WEEK}:QM-311:reading:2`,
+    `${WEEK}:qm:reading:2:2026-11-09T17:04:00.000Z`,
   ])("reads %j as no week's take", (line) => {
     expect(takeOf(line)).toBeNull()
   })
 
-  it("holds a point's, an opening's, a friction and a focus take for a home that serves this build, and no other", () => {
+  it("holds a point's, an opening's, a friction, a focus and a reading's take for a home that serves this build, and no other", () => {
     expect(
       EVERY.filter(([, of]) => waitsOnServed(of)).map(([, of]) => of.kind)
-    ).toEqual(["point", "opening", "friction", "focus"])
+    ).toEqual(["point", "opening", "friction", "focus", "reading"])
   })
 
-  it("sends what's in the way and a focus home as soon as they are said, and no other", () => {
+  it("sends what's in the way, a focus and a reflection home as soon as they are said, and no other", () => {
     expect(
       EVERY.filter(([, of]) => goesAtOnce(of)).map(([, of]) => of.kind)
-    ).toEqual(["friction", "focus"])
+    ).toEqual(["friction", "focus", "reading"])
   })
 })

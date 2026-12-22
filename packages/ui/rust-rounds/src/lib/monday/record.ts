@@ -13,7 +13,8 @@
  *   for its point n (RR24), or `<week>:opening:<n>` for the answer to the
  *   opening's question n (#3269, C736); a pasted error's note is
  *   `<week>:PASTE:<at>`, and what's in the way at a step
- *   `<week>:<ticket>:<step>:friction` (RR33; `lib/week-play/take-of`,
+ *   `<week>:<ticket>:<step>:friction`, and a reflection on reading n
+ *   `<week>:<ticket>:reading:<n>:<at>` (RR33, RR40; `lib/week-play/take-of`,
  *   paulgsc/server `voice_repo::is_rust_round_ref`).
  */
 import { WEEK_ID } from "@rust-rounds/lib/formats/week"
@@ -137,6 +138,23 @@ export const WeekRecordSchema = z.object({
   focus: z
     .array(
       z.object({
+        at: z.string().min(1),
+        take: z.string().min(1),
+        recordedAt: Instant,
+      })
+    )
+    .default([]),
+  /**
+   * What the owner said as they read reading `reading` of a ticket, from 1
+   * (RR40, #4156; server#1639), each a take of its own whose `ref` is
+   * `<week>:<ticket>:reading:<reading>:<at>`, in the order recorded. Never
+   * an answer, as friction is. A home from before it says none.
+   */
+  reflections: z
+    .array(
+      z.object({
+        ticket: z.string().min(1),
+        reading: z.int().positive(),
         at: z.string().min(1),
         take: z.string().min(1),
         recordedAt: Instant,

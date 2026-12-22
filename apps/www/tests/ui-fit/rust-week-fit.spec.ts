@@ -4,7 +4,8 @@
  * The `rust-week` fixture (`./phone-page/rust-week.tsx`) is the `/2`
  * sample week on the phone. This walks it by its own buttons, as the owner
  * would: the brief, then TB-101's read (the constraints by id, the program,
- * rustc's E0507, both forks' options and what there is to read), a reading opened, its academy, an exercise opened
+ * rustc's E0507, both forks' options and what there is to read), a reading opened and a thought
+ * said on it, its academy, an exercise opened
  * and ticked, and its voice with a pick at the open fork. Each screen is
  * measured for what leaves the room the shell gives it (`expectFitsPhone`).
  *
@@ -71,6 +72,24 @@ test.describe("a week's flow fits, step by step", () => {
         .click()
       await expect(page.getByText("In plain words")).toBeVisible()
       await expectFitsPhone(page, "a reading")
+
+      // A thought said on it: its button floats clear of the last of the page.
+      await page.getByRole("button", { name: "Say a thought" }).click()
+      await page.waitForTimeout(1_500)
+      await expectFitsPhone(page, "a reading, a thought recording")
+      await page.getByRole("button", { name: "Stop, and keep it" }).click()
+      const again = page.getByRole("button", { name: "Say another" })
+      await expect(again).toBeVisible()
+      const thoughts = page.getByRole("region", { name: "Your thoughts on it" })
+      await page.locator("[data-scroll-intent=page]").evaluate((body) => {
+        body.scrollTop = body.scrollHeight
+      })
+      const list = await thoughts.boundingBox()
+      const button = await again.boundingBox()
+      expect((list?.y ?? 0) + (list?.height ?? 0)).toBeLessThanOrEqual(
+        button?.y ?? 0
+      )
+      await expectFitsPhone(page, "a reading, a thought kept")
       await page.getByRole("button", { name: "Back to TB-101" }).click()
 
       await page.getByRole("button", { name: "On to the academy" }).click()

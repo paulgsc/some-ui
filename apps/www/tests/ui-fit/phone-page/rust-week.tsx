@@ -112,6 +112,7 @@ function fixturePorts(): RustWeekPorts {
     },
     engage: () => undefined,
     perPoint: true,
+    reflections: true,
     askReadings: () => Promise.resolve({ kind: "file", body: READINGS }),
     verdicts: false,
   }

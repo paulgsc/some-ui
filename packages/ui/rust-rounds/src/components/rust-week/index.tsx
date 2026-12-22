@@ -802,6 +802,7 @@ const Screen = (
     flow: FlowRuntime | null
     opening: OpeningRuntime | null
     friction: SaidTakesRuntime | null
+    reflections: SaidTakesRuntime | null
     onFocus?: () => void
     handOff: HandOffRuntime | null
     commands: CommandsRuntime | null
@@ -847,6 +848,7 @@ const Screen = (
             flow={props.flow}
             opening={props.opening}
             friction={props.friction}
+            reflections={props.reflections}
             handOff={props.handOff}
             commands={props.commands}
             readings={props.readings}
@@ -988,6 +990,7 @@ const WeekScreens = ({ ports, back, onRounds }: RustWeekProps): JSX.Element => {
           flow={week.flow}
           opening={week.opening}
           friction={week.offers.friction ? week.said : null}
+          reflections={week.offers.reflections ? week.said : null}
           {...(week.focus === null || closed
             ? {}
             : { onFocus: () => week.focus?.open() })}
