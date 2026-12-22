@@ -15,12 +15,20 @@
  *   blue-400, 600, 800 and 950 on the light surface, blue-700, 500, 300 and
  *   100 on the dark one.
  *
+ * Each chart leads to what it counts where one list answers it (EDGES,
+ * #4159; C2776): a kind's bar, and its row in the tables, to that kind's
+ * list; where recordings are, to what fills this phone, which lists what
+ * isn't on home. Growth leads nowhere: no list holds one week of every kind.
+ *
  * Every number is also in the tables under them (`MyDataTables`). Text wears
  * text tokens, never a series colour. Phone build only (`device-*`).
  */
-import type { JSX } from "react"
+import type { JSX, ReactNode } from "react"
+import { cn } from "@some-ui/core-utils"
+import { Link } from "@tanstack/react-router"
 
-import type { Overview, Where } from "@/lib/my-data"
+import { hasAudience } from "@/lib/build-profile"
+import type { Of, Overview, Where } from "@/lib/my-data"
 import { WHERE_ORDER } from "@/lib/my-data"
 import {
   KIND_NAMES,
@@ -58,7 +66,7 @@ const Card = ({
 }: {
   title: string
   sub?: string
-  children: JSX.Element | ReadonlyArray<JSX.Element>
+  children: ReactNode
 }): JSX.Element => (
   <figure className="bg-card min-w-0 space-y-3 rounded-xl border p-4">
     <figcaption className="flex flex-wrap items-baseline gap-x-2">
@@ -70,6 +78,29 @@ const Card = ({
     {children}
   </figure>
 )
+
+/** A kind's name, opening its list where the build carries it (A3). */
+const KindName = ({
+  of,
+  className,
+}: {
+  of: Of
+  className?: string
+}): JSX.Element =>
+  hasAudience("apk") ? (
+    <Link
+      to="/settings/data/$kind"
+      params={{ kind: of }}
+      className={cn(
+        "flex min-h-11 items-center break-words underline underline-offset-2",
+        className
+      )}
+    >
+      {KIND_NAMES[of]}
+    </Link>
+  ) : (
+    <span className={cn("block break-words", className)}>{KIND_NAMES[of]}</span>
+  )
 
 export const SpaceBars = ({
   kinds,
@@ -88,9 +119,10 @@ export const SpaceBars = ({
               className="space-y-1"
               title={`${name} · ${kind.notes} · ${mb(kind.bytes)} MB`}
             >
-              <span className="text-muted-foreground block text-xs break-words">
-                {name}
-              </span>
+              <KindName
+                of={kind.of}
+                className="text-muted-foreground text-xs"
+              />
               <span className="flex items-center gap-2">
                 <span
                   className={`${MARK.bg} block h-3 min-w-0.5 rounded-r-[4px]`}
@@ -224,6 +256,7 @@ export const WhereBar = ({
 }): JSX.Element => {
   const total = WHERE_ORDER.reduce((n, part) => n + where[part], 0)
   const parts = WHERE_ORDER.filter((part) => where[part] > 0)
+  const offHome = total - where.home - where.aside
   return (
     <Card title={MY_DATA.where.title} sub={recordingsCount(total)}>
       <div
@@ -256,6 +289,14 @@ export const WhereBar = ({
           </li>
         ))}
       </ul>
+      {hasAudience("apk") && offHome > 0 ? (
+        <Link
+          to="/settings/data/phone"
+          className="inline-flex min-h-11 items-center text-sm underline underline-offset-2"
+        >
+          {MY_DATA.where.open}
+        </Link>
+      ) : null}
     </Card>
   )
 }
@@ -285,7 +326,9 @@ export const MyDataTables = ({
       <tbody>
         {overview.kinds.map((kind) => (
           <tr key={kind.of} className="border-border/60 border-t">
-            <td className="py-1 pr-2">{KIND_NAMES[kind.of]}</td>
+            <td className="py-1 pr-2">
+              <KindName of={kind.of} />
+            </td>
             <td className="py-1 pr-2 text-right">{kind.notes}</td>
             <td className="py-1 text-right">{mb(kind.bytes)}</td>
           </tr>

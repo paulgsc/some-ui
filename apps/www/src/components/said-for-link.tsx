@@ -10,6 +10,8 @@ import type { PageLink } from "@some-ui/shared"
 import { Link } from "@tanstack/react-router"
 
 import { hasAudience } from "@/lib/build-profile"
+import type { ReceiptPage } from "@/lib/my-data/receipt-kind"
+import { kindOfPage } from "@/lib/my-data/receipt-kind"
 import type { SaidForPage } from "@/lib/take-about/model"
 import { targetOfPage } from "@/lib/take-about/model"
 
@@ -59,4 +61,29 @@ export const SaidForLink: PageLink<SaidForPage> = ({
       return assertNever(target)
     }
   }
+}
+
+/** A receipt's ways (C2778): its kind's list in My data, or what `SaidForLink` opens. */
+export const ReceiptLink: PageLink<ReceiptPage> = ({
+  page,
+  className,
+  children,
+}): JSX.Element | null => {
+  const way = kindOfPage(page)
+  if (way.kind === "saidFor")
+    return (
+      <SaidForLink page={way.page} className={className}>
+        {children}
+      </SaidForLink>
+    )
+  if (!hasAudience("apk")) return null
+  return (
+    <Link
+      to="/settings/data/$kind"
+      params={{ kind: way.of }}
+      className={className}
+    >
+      {children}
+    </Link>
+  )
 }

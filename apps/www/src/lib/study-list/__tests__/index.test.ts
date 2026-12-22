@@ -8,7 +8,7 @@ import { sessionRecord } from "@/test-support/session-record"
 import { openingView, shownOf } from "@some-ui/shared"
 import { describe, expect, it } from "vitest"
 
-import { STUDY_SESSIONS, studyPage, targetOf } from "@/lib/study-list"
+import { studyPage, studySessions, targetOf } from "@/lib/study-list"
 
 const DRAFT = sessionRecord({
   id: "draft",
@@ -28,6 +28,9 @@ const DONE = sessionRecord({
   updatedAt: "2026-12-01T00:00:00.000Z",
 })
 const ALL = [DRAFT, GOING, DONE]
+
+/** The list with reflections on one session. */
+const STUDY_SESSIONS = studySessions(new Set(["done"]))
 
 const ids = (order: "recent" | "oldest" | "name"): ReadonlyArray<string> =>
   shownOf(STUDY_SESSIONS, ALL, { order, filter: null }, new Set()).rows.map(
@@ -55,6 +58,16 @@ describe("the study list as a collection", () => {
     expect(shown.rows.map((row) => row.id)).toEqual(["going"])
     expect(shown.count("drafts")).toBe(1)
     expect(shown.count("finished")).toBe(1)
+  })
+
+  it("filters to the sessions with reflections to read here", () => {
+    const shown = shownOf(
+      STUDY_SESSIONS,
+      ALL,
+      { order: "recent", filter: "reflected" },
+      new Set()
+    )
+    expect(shown.rows.map((row) => row.id)).toEqual(["done"])
   })
 
   it("runs nothing on many, so no session can be selected", () => {

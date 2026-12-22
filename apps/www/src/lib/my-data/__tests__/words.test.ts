@@ -21,6 +21,7 @@ import {
   itemWent,
   itemWhere,
   KEPT_FOR_GOOD,
+  KEPT_WAY_WORDS,
   keptLine,
   keptNote,
   KIND_NAMES,
@@ -72,6 +73,8 @@ describe("My data's words", () => {
       ...strings(KIND_NAMES),
       ...strings(WHERE_WORDS),
       ...Object.values(KEPT_FOR_GOOD),
+      ...strings(KEPT_WAY_WORDS),
+      ...strings(RECEIPTS.collection),
       keptLine({ count: 12, since: AT }),
       keptLine(undefined),
       ...(["older", "unreachable"] as const)

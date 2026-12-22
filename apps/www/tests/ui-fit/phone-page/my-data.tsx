@@ -1,8 +1,8 @@
 /**
  * My data (MY-DATA MD2, #2476) as the phone draws it, for
  * `../my-data-fit.spec.ts`: the overview with every kind of recording and
- * the widest numbers it says, the same before home has answered, and a
- * kind's list. Each is mounted under a router of its own (a root and
+ * the widest numbers it says, the same before home has answered, a
+ * kind's list, and the Deleted page's receipts. Each is mounted under a router of its own (a root and
  * nothing else), since its rows are route links.
  */
 import type { JSX } from "react"
@@ -11,11 +11,14 @@ import { createRootRoute } from "@tanstack/react-router"
 
 import type { HomeReading, PhoneNote } from "@/lib/my-data/model"
 import { kindOf, KINDS, overviewOf } from "@/lib/my-data/model"
+import type { RecordReading } from "@/lib/my-data/record"
+import { RECORD_KINDS } from "@/lib/my-data/record"
 import type { AboutSources } from "@/lib/take-about/model"
 import { NO_SOURCES } from "@/lib/take-about/model"
 import {
   MyDataKind,
   MyDataOverview,
+  MyDataReceipts,
 } from "@/components/settings/device-my-data"
 
 const NOW = new Date("2026-11-02T12:00:00Z")
@@ -79,6 +82,17 @@ const PHONE: ReadonlyArray<PhoneNote> = Array.from({ length: 6 }, (_, i) => ({
   place: i % 2 === 0 ? ("going" as const) : ("phone" as const),
 }))
 
+/** Home holding many of every kind kept for good. */
+const RECORD: RecordReading = {
+  kind: "read",
+  held: Object.fromEntries(
+    RECORD_KINDS.map((kind) => [
+      kind,
+      { count: 12_345, since: "2025-09-12T10:00:00.000Z" },
+    ])
+  ),
+}
+
 /** What some takes were said for: a video with a long title, and a card. */
 const ABOUT: AboutSources = {
   ...NO_SOURCES,
@@ -114,7 +128,7 @@ const noop = (): void => undefined
 
 export const MY_DATA_FIXTURES = {
   "my-data": routed(() => (
-    <MyDataOverview overview={overviewOf(HOME, PHONE, NOW)} />
+    <MyDataOverview overview={overviewOf(HOME, PHONE, NOW)} record={RECORD} />
   )),
   "my-data-unpaired": routed(() => (
     <MyDataOverview overview={overviewOf({ kind: "unpaired" }, PHONE, NOW)} />
@@ -127,6 +141,28 @@ export const MY_DATA_FIXTURES = {
       onPlay={noop}
       onStop={noop}
       onDelete={noop}
+    />
+  )),
+  "my-data-deleted": routed(() => (
+    <MyDataReceipts
+      about={ABOUT}
+      state={{
+        seq: 1,
+        reading: {
+          kind: "read",
+          total: 40,
+          receipts: KINDS.map((of, i) => ({
+            id: `home-${i}`,
+            of,
+            recordedAt: "2026-10-28T10:00:00.000Z",
+            storedAt: "2026-10-28T10:01:00.000Z",
+            size: 1_000_000 * (i + 1),
+            deletedAt: new Date(Date.UTC(2026, 10, 1 + i)).toISOString(),
+            went: ["recording", "words", "set-aside mark", "conveyor history"],
+            stayed: i % 3 === 0 ? ["note", "words"] : ["drive copy"],
+          })),
+        },
+      }}
     />
   )),
 } satisfies Record<string, () => JSX.Element>

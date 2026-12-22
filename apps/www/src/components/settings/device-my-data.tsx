@@ -6,6 +6,11 @@
  * and since when, a kind's list, newest first, and what is kept for good, with how many home keeps of
  * each and since when (MD2b, #2519).
  *
+ * What it names leads to it (EDGES, #4159; C2776): each kind kept for good
+ * to the page that reads it, or says why none does yet (`lib/my-data`'s
+ * `KEPT_WAYS`); a figure to the list that answers it; a receipt to its
+ * kind's list and to what its recording was said for (C2778).
+ *
  * Each row of a kind's list says what it is (MD8): when it was recorded, how
  * long it is and the first words home heard, once home heard it, and
  * plays (`lib/my-data/runtime`). Away from home, home's rows aren't listed
@@ -24,7 +29,7 @@
  * `lib/my-data/words`'s. Phone build only (`device-*`): render each behind
  * an inline `import.meta.env.VITE_DEVICE_BACKEND === "true"`.
  */
-import type { JSX } from "react"
+import type { JSX, RefObject } from "react"
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { cn, formatSize } from "@some-ui/core-utils"
 import type { ActEdge, PreviewEdge } from "@some-ui/shared"
@@ -45,6 +50,7 @@ import type {
   MyDataState,
   Of,
   Overview,
+  Receipt,
   ReceiptsState,
 } from "@/lib/my-data"
 import {
@@ -57,12 +63,14 @@ import {
   retryRefused,
 } from "@/lib/my-data"
 import { recordingsOf, sendsAgain } from "@/lib/my-data/collection"
+import { KEPT_WAYS } from "@/lib/my-data/kept-ways"
 import type {
   KindLine as KindLineOf,
   KindView,
   PhoneRead,
 } from "@/lib/my-data/model"
-import type { RecordReading } from "@/lib/my-data/record"
+import { RECEIPT_KIND } from "@/lib/my-data/receipt-kind"
+import type { RecordKind, RecordReading } from "@/lib/my-data/record"
 import { RECORD_KINDS } from "@/lib/my-data/record"
 import {
   CALL_DELETING,
@@ -92,11 +100,14 @@ import {
 import { PHONE_ROOM } from "@/lib/phone-room/words"
 import { screenRefreshers } from "@/lib/pull-refresh/refreshers"
 import type { TakesAbout } from "@/lib/take-about"
+import type { AboutSources } from "@/lib/take-about/model"
+import { NO_SOURCES, saidFor } from "@/lib/take-about/model"
 import type { TakeUses } from "@/lib/take-uses"
 import { phoneTakeUses, unreadOf, usesOfTake } from "@/lib/take-uses"
-import { SaidForLink } from "@/components/said-for-link"
+import { ReceiptLink, SaidForLink } from "@/components/said-for-link"
 import { UseMark } from "@/components/take-uses"
 
+import { KeptLink } from "./device-kept-link"
 import {
   GrowthLine,
   MyDataTables,
@@ -117,27 +128,56 @@ const Status = ({ line }: { line: string | null }): JSX.Element | null =>
     </Notice>
   )
 
+/**
+ * A figure, leading to the list that answers it: the page's own list of
+ * recordings, or what fills this phone.
+ */
 const Tile = ({
   value,
   label,
+  opens,
 }: {
   value: string
   label: string
-}): JSX.Element => (
-  <div className="bg-card min-w-0 rounded-xl border p-3">
-    <p className="text-lg font-semibold break-words">{value}</p>
-    <p className="text-muted-foreground text-xs">{label}</p>
-  </div>
-)
+  /** Goes down the page to the recordings, or opens this phone's own page. */
+  opens: (() => void) | "phone"
+}): JSX.Element => {
+  const content = (
+    <>
+      <span className="block text-lg font-semibold break-words">{value}</span>
+      <span className="text-muted-foreground block text-xs">{label}</span>
+    </>
+  )
+  if (!hasAudience("apk"))
+    return (
+      <div className="bg-card min-w-0 rounded-xl border p-3">{content}</div>
+    )
+  return (
+    <CardLink asChild className="min-w-0">
+      {opens === "phone" ? (
+        <Link to="/settings/data/phone">
+          <CardLinkBody className="gap-0">{content}</CardLinkBody>
+        </Link>
+      ) : (
+        <button type="button" onClick={opens}>
+          <CardLinkBody className="gap-0">{content}</CardLinkBody>
+        </button>
+      )}
+    </CardLink>
+  )
+}
 
 const Section = ({
+  at,
   title,
   children,
 }: {
+  /** Where it is, for what goes down the page to it. */
+  at?: RefObject<HTMLElement | null>
   title: string
   children: JSX.Element | ReadonlyArray<JSX.Element | null>
 }): JSX.Element => (
-  <section className="space-y-2">
+  <section ref={at} className="scroll-mt-20 space-y-2">
     <h2 className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
       {title}
     </h2>
@@ -175,6 +215,45 @@ const KindRow = ({ kind }: { kind: KindLineOf }): JSX.Element => {
   )
 }
 
+/**
+ * One kind kept for good: its way to the page that reads it, or, plain, why
+ * there is none yet (`KEPT_WAYS`).
+ */
+const KeptRow = ({
+  kind,
+  record,
+}: {
+  kind: RecordKind
+  record: RecordReading | undefined
+}): JSX.Element => {
+  const way = KEPT_WAYS[kind]
+  const line = way.kind === "open" ? way.line : way.why
+  const content = (
+    <>
+      <span className="text-sm font-medium break-words">
+        {KEPT_FOR_GOOD[kind]}
+      </span>
+      {record?.kind === "read" ? (
+        <span className="text-muted-foreground text-xs">
+          {keptLine(record.held[kind])}
+        </span>
+      ) : null}
+      {line === null ? null : (
+        <span className="text-muted-foreground text-xs">{line}</span>
+      )}
+    </>
+  )
+  return way.kind === "open" && hasAudience("apk") ? (
+    <CardLink asChild className="min-h-12 px-4 py-2">
+      <KeptLink page={way.page}>
+        <CardLinkBody className="gap-0">{content}</CardLinkBody>
+      </KeptLink>
+    </CardLink>
+  ) : (
+    <div className="flex flex-col items-start px-4 py-2">{content}</div>
+  )
+}
+
 /** What is kept for good, with home's count of each once home gave it. */
 const KeptForGood = ({
   record,
@@ -186,17 +265,10 @@ const KeptForGood = ({
       <Lock className="mt-0.5 size-4 shrink-0" aria-hidden />
       <span>{MY_DATA.kept}</span>
     </p>
-    <ul className="bg-card divide-y rounded-xl border">
+    <ul className="flex flex-col gap-2">
       {RECORD_KINDS.map((kind) => (
-        <li key={kind} className="px-4 py-2.5">
-          <span className="block text-sm break-words">
-            {KEPT_FOR_GOOD[kind]}
-          </span>
-          {record?.kind === "read" ? (
-            <span className="text-muted-foreground block text-xs">
-              {keptLine(record.held[kind])}
-            </span>
-          ) : null}
+        <li key={kind}>
+          <KeptRow kind={kind} record={record} />
         </li>
       ))}
     </ul>
@@ -219,6 +291,8 @@ export const MyDataOverview = ({
   unread?: PhoneRead["unread"] | null
 }): JSX.Element => {
   const [tables, setTables] = useState(false)
+  const recordings = useRef<HTMLElement>(null)
+  const toRecordings = (): void => recordings.current?.scrollIntoView()
   return (
     <div className="space-y-5">
       <Status line={homeLine(overview.home)} />
@@ -233,14 +307,17 @@ export const MyDataOverview = ({
               : formatSize(overview.homeBytes)
           }
           label={MY_DATA.tiles.home}
+          opens={toRecordings}
         />
         <Tile
           value={formatSize(overview.phoneBytes)}
           label={MY_DATA.tiles.phone}
+          opens="phone"
         />
         <Tile
           value={String(overview.recordings)}
           label={MY_DATA.tiles.recordings}
+          opens={toRecordings}
         />
       </div>
       {overview.kinds.length === 0 ? null : (
@@ -264,7 +341,7 @@ export const MyDataOverview = ({
           {tables ? <MyDataTables overview={overview} /> : null}
         </>
       )}
-      <Section title={MY_DATA.recordings}>
+      <Section at={recordings} title={MY_DATA.recordings}>
         {overview.kinds.length === 0 ? (
           <p className="text-muted-foreground text-sm">{MY_DATA.none}</p>
         ) : (
@@ -690,46 +767,60 @@ export const DeviceMyDataKind = ({
   )
 }
 
-/** The Deleted page's list: each receipt, newest first. */
+/** A receipt's words: what it was, when it went, and what went or stayed. */
+function receiptBody(receipt: Receipt): JSX.Element {
+  const closed = wentAtClose(receipt)
+  return (
+    <span className="flex flex-col gap-0.5 text-sm">
+      <span className="font-medium">
+        {RECEIPTS.line(receiptKind(receipt.of), itemName(receipt.recordedAt))}
+      </span>
+      <span className="text-muted-foreground text-xs">
+        {closed
+          ? RECEIPTS.closedLine(itemName(receipt.deletedAt))
+          : RECEIPTS.deletedLine(itemName(receipt.deletedAt))}
+      </span>
+      <span className="text-muted-foreground text-xs">
+        {RECEIPTS.wentLine(receiptParts(receipt.went))}
+      </span>
+      {closed ? (
+        <span className="text-muted-foreground text-xs">
+          {RECEIPTS.stayedLine(receiptParts(receipt.stayed))}
+        </span>
+      ) : null}
+    </span>
+  )
+}
+
+/**
+ * The Deleted page's list: each receipt, newest first, leading to its kind's
+ * list and to what its recording was said for, where this phone knows it.
+ */
 export const MyDataReceipts = ({
   state,
+  about = NO_SOURCES,
 }: {
   state: ReceiptsState
+  /** What each take was said for, as this phone knows it. */
+  about?: AboutSources
 }): JSX.Element => {
   const { reading } = state
   return (
     <div className="space-y-4">
       <p className="text-muted-foreground text-sm">{RECEIPTS.lead}</p>
       <Status line={receiptsLine(reading.kind)} />
-      {reading.kind === "read" && reading.receipts.length === 0 ? (
-        <p className="text-muted-foreground text-sm">{RECEIPTS.empty}</p>
-      ) : null}
-      {reading.kind === "read" && reading.receipts.length > 0 ? (
-        <ul className="bg-card divide-y rounded-xl border">
-          {reading.receipts.map((receipt) => (
-            <li key={receipt.id} className="space-y-0.5 px-4 py-3 text-sm">
-              <p className="font-medium">
-                {RECEIPTS.line(
-                  receiptKind(receipt.of),
-                  itemName(receipt.recordedAt)
-                )}
-              </p>
-              <p className="text-muted-foreground text-xs">
-                {wentAtClose(receipt)
-                  ? RECEIPTS.closedLine(itemName(receipt.deletedAt))
-                  : RECEIPTS.deletedLine(itemName(receipt.deletedAt))}
-              </p>
-              <p className="text-muted-foreground text-xs">
-                {RECEIPTS.wentLine(receiptParts(receipt.went))}
-              </p>
-              {wentAtClose(receipt) ? (
-                <p className="text-muted-foreground text-xs">
-                  {RECEIPTS.stayedLine(receiptParts(receipt.stayed))}
-                </p>
-              ) : null}
-            </li>
-          ))}
-        </ul>
+      {reading.kind === "read" ? (
+        <Collection
+          kind={RECEIPT_KIND}
+          Link={ReceiptLink}
+          records={reading.receipts.map((receipt) => ({
+            ...receipt,
+            saidFor: saidFor(receipt.id, about),
+          }))}
+          body={receiptBody}
+          runs={{}}
+          empty={RECEIPTS.empty}
+        />
       ) : null}
       {reading.kind === "read" && reading.receipts.length < reading.total ? (
         <p className="text-muted-foreground text-xs">
@@ -741,8 +832,13 @@ export const MyDataReceipts = ({
 }
 
 /** The Deleted page, read on mount and on a drag down. */
-export const DeviceMyDataReceipts = (): JSX.Element => {
+export const DeviceMyDataReceipts = ({
+  about,
+}: {
+  about: TakesAbout
+}): JSX.Element => {
   const receipts = phoneReceipts()
+  const sources = useSyncExternalStore(about.subscribe, about.getSnapshot)
   const state = useSyncExternalStore(receipts.subscribe, receipts.getSnapshot)
   useEffect(() => {
     receipts.open()
@@ -754,7 +850,7 @@ export const DeviceMyDataReceipts = (): JSX.Element => {
   return (
     <>
       <MyDataHeading title={RECEIPTS.title} />
-      <MyDataReceipts state={state} />
+      <MyDataReceipts state={state} about={sources} />
     </>
   )
 }

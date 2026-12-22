@@ -31,6 +31,7 @@ export const STUDY_LIST = {
     going: "In progress",
     drafts: "Drafts",
     finished: "Completed",
+    reflected: "With reflections",
   },
   /** The row's way to what is done less often: Duplicate, Let it go. */
   more: "More",

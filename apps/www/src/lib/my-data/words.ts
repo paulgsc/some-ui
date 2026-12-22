@@ -61,6 +61,21 @@ export const KEPT_FOR_GOOD: Readonly<Record<RecordKind, string>> = {
   "studio-log": "Studio's log",
 }
 
+/**
+ * What a kind's way out (`./kept-ways`) leaves unsaid by its name: what of
+ * the kind opens there, or why nothing does yet.
+ */
+export const KEPT_WAY_WORDS = {
+  onThisPhone: "Opens the ones on this phone.",
+  reflections: "Opens the study sessions on this phone that have them.",
+  korean:
+    "Opens your word sets. The rest of this record can't be opened here yet.",
+  week: "Opens the newest week on this phone. Earlier ones can't be opened here yet.",
+  sittings: "Opens the videos you made in sittings, each with its time spent.",
+  noPage: "There's no page for these on this phone yet.",
+  homeCant: "Home can't show these on this phone yet.",
+} as const
+
 const day = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   month: "short",
@@ -107,6 +122,8 @@ export const MY_DATA = {
   },
   where: {
     title: "Where your recordings are",
+    /** Its way to what holds this phone's, kind by kind. */
+    open: "See what isn't on home yet",
   },
   table: { show: "Show as a table", hide: "Hide the tables" },
   tableCaptions: {
@@ -589,6 +606,14 @@ export const RECEIPTS = {
   closedLine: (at: string): string => `Went when its week closed, ${at}`,
   wentLine: (went: string): string => `Went: ${went}`,
   stayedLine: (stayed: string): string => `Stayed: ${stayed}`,
+  /** The receipts as a collection (EDGES, #3981). */
+  collection: {
+    newest: "Newest",
+    oldest: "Oldest",
+    largest: "Largest",
+    byYou: "You deleted",
+    atClose: "Went with its week",
+  },
 } as const
 
 /** What the Deleted page says when it has no receipts from home, or null. */

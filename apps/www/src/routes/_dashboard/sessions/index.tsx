@@ -316,6 +316,27 @@ type ListProps = {
   refreshError?: { error: IntentError; retry: () => void }
 }
 
+/** `?show=reflected`: the phone's list, opened on the sessions with reflections. */
+type SessionsSearch = { show?: "reflected" }
+
+const validateSessionsSearch = (
+  search: Record<string, unknown>
+): SessionsSearch => (search.show === "reflected" ? { show: "reflected" } : {})
+
+/** The phone's list under the filter a link names: a list of its own for each. */
+const PhoneSessions = ({
+  sessions,
+}: Pick<ListProps, "sessions">): JSX.Element => {
+  const { show } = Route.useSearch()
+  return (
+    <PhoneStudyList
+      key={show ?? "all"}
+      sessions={sessions}
+      initialFilter={show}
+    />
+  )
+}
+
 /**
  * The phone's list is its own (`components/sessions/phone-study-list`, a
  * collection); the desktop's, with its multi-select and bulk status, is
@@ -332,7 +353,7 @@ const SessionsList = (props: ListProps): JSX.Element =>
           onRetry={props.refreshError.retry}
         />
       )}
-      <PhoneStudyList sessions={props.sessions} />
+      <PhoneSessions sessions={props.sessions} />
     </div>
   ) : (
     <DesktopSessionsList {...props} />
@@ -448,6 +469,7 @@ const SessionsOutcome = (): JSX.Element => {
 const SessionsRoute = (): JSX.Element => <SessionsOutcome />
 
 export const Route = createFileRoute("/_dashboard/sessions/")({
+  validateSearch: validateSessionsSearch,
   // See `$sessionId.tsx`'s loader for why this is a non-awaited head start
   // and not an awaited read: a head start, never a gate.
   loader: ({ context }) => {

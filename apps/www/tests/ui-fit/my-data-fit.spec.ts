@@ -6,7 +6,7 @@
  * sizes (`PHONE_VIEWPORTS`, 780x390 among them), in each state
  * `./phone-page/my-data.tsx` draws, with every kind of recording and the
  * widest numbers it says: the overview, its tables shown, the overview
- * before home has answered, and a kind's list. Each must leave the page as
+ * before home has answered, a kind's list, and the Deleted page's receipts. Each must leave the page as
  * it was (the measure the panel sweep uses) and never be wider than the
  * phone.
  *
@@ -27,6 +27,7 @@ const FIXTURES: ReadonlyArray<MyDataId> = [
   "my-data",
   "my-data-unpaired",
   "my-data-kind",
+  "my-data-deleted",
 ]
 
 test.describe("My data fits the phone", () => {

@@ -154,6 +154,11 @@ export type CollectionProps<
   lead?: ReactNode
   /** For a list home pages and searches: its reads, which the host owns. */
   home?: FromHome<O, F, V>
+  /**
+   * The filter it opens under, for a link that names some of a list; read
+   * once, as it mounts. Not for a list with `home`, whose host owns the view.
+   */
+  initialFilter?: F
   /** Each many-ready act's run, by its key, so none is left out. */
   runs: Readonly<Record<A, ManyRun>>
   /** Opens the host's delete path on `ids`, for a kind that declares `deletes`. */
@@ -321,8 +326,11 @@ export const Collection = <
   props: CollectionProps<R, P, O, F, A, V>
 ): JSX.Element => {
   const { kind, records, body, preview, actsOf, aside, under } = props
-  const { home, runs, onDelete, Link } = props
-  const [ownView, setOwnView] = useState<View<O, F, V>>(() => openingView(kind))
+  const { home, runs, onDelete, Link, initialFilter } = props
+  const [ownView, setOwnView] = useState<View<O, F, V>>(() => ({
+    ...openingView(kind),
+    filter: initialFilter ?? null,
+  }))
   const view = home?.view ?? ownView
   const [selecting, setSelecting] = useState(false)
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())

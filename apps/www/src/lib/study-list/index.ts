@@ -2,8 +2,8 @@
  * The phone's study list as a collection (EDGES, #3981): Practice's Study
  * tab, each study session declared once for `@some-ui/shared`'s
  * `Collection`. It orders by when a session last moved or by name, filters
- * by where it stands (in progress, a draft, completed), and each session
- * keeps its edges:
+ * by where it stands (in progress, a draft, completed) and by whether it has
+ * reflections to read here (C2776), and each session keeps its edges:
  *
  * - **open**: its page, the composer for a draft and the player otherwise
  *   (`StudyPage`, which the host's link opens);
@@ -92,47 +92,53 @@ export type StudyKind = CollectionKind<
   SessionRecord,
   StudyPage,
   "recent" | "oldest" | "name",
-  "going" | "drafts" | "finished",
+  "going" | "drafts" | "finished" | "reflected",
   never
 >
 
 const WORDS = STUDY_LIST
 
-export const STUDY_SESSIONS: StudyKind = declareKind<SessionRecord>()({
-  id: (session) => session.id,
-  name: (session) => session.name,
-  orders: {
-    recent: {
-      label: WORDS.orders.recent,
-      by: (session) => session.updatedAt,
-      desc: true,
+/** The study list, where `reflected` names each session with reflections to read here. */
+export const studySessions = (reflected: ReadonlySet<string>): StudyKind =>
+  declareKind<SessionRecord>()({
+    id: (session) => session.id,
+    name: (session) => session.name,
+    orders: {
+      recent: {
+        label: WORDS.orders.recent,
+        by: (session) => session.updatedAt,
+        desc: true,
+      },
+      oldest: {
+        label: WORDS.orders.oldest,
+        by: (session) => session.updatedAt,
+        desc: false,
+      },
+      name: {
+        label: WORDS.orders.name,
+        by: (session) => session.name.toLocaleLowerCase(),
+        desc: false,
+      },
     },
-    oldest: {
-      label: WORDS.orders.oldest,
-      by: (session) => session.updatedAt,
-      desc: false,
+    order: "recent",
+    filters: {
+      going: {
+        label: WORDS.filters.going,
+        keeps: (session) => IN_PROGRESS.includes(session.status),
+      },
+      drafts: {
+        label: WORDS.filters.drafts,
+        keeps: (session) => session.status === "draft",
+      },
+      finished: {
+        label: WORDS.filters.finished,
+        keeps: (session) => session.status === "completed",
+      },
+      reflected: {
+        label: WORDS.filters.reflected,
+        keeps: (session) => reflected.has(session.id),
+      },
     },
-    name: {
-      label: WORDS.orders.name,
-      by: (session) => session.name.toLocaleLowerCase(),
-      desc: false,
-    },
-  },
-  order: "recent",
-  filters: {
-    going: {
-      label: WORDS.filters.going,
-      keeps: (session) => IN_PROGRESS.includes(session.status),
-    },
-    drafts: {
-      label: WORDS.filters.drafts,
-      keeps: (session) => session.status === "draft",
-    },
-    finished: {
-      label: WORDS.filters.finished,
-      keeps: (session) => session.status === "completed",
-    },
-  },
-  edges: { open: studyPage },
-  acts: {},
-})
+    edges: { open: studyPage },
+    acts: {},
+  })

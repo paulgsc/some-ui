@@ -1,0 +1,25 @@
+{
+  "id": "C2776",
+  "made": "2026-12-22",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/my-data/kept-ways.ts",
+    "some-ui:apps/www/src/components/settings/device-kept-link.tsx",
+    "some-ui:apps/www/src/lib/study-list/index.ts",
+    "some-ui:apps/www/src/routes/_dashboard/sessions/index.tsx",
+    "some-ui:apps/www/src/routes/_dashboard/_apk/rust-rounds.tsx"
+  ],
+  "chose": "Each kind My data keeps for good opens the page the app already reads it on: study sessions the study list; written reflections the study list under a new filter, With reflections; ideas what home keeps of them; the Korean record its word sets; Jobs its Record; Self its History; Rust Rounds its cards; the weeks sent the newest week; Studio's log the videos made in sittings. Where that page shows less than home counts, the row says what opens. LeetType sessions, the Rust Rounds cards' log, the asks for the next scene and practice results have no page on the phone, so each is plain text that says it can't be opened yet.",
+  "options": [
+    "open the page the app has, and say plainly where there is none (chosen)",
+    "make a list under My data of what this phone alone holds of LeetType and the cards' log: CLAUDE.md, \"Home is the store\", has a screen show home's record, never this phone's alone",
+    "read home's lists of LeetType sessions and the cards' log in this change: that is #4050's HS4",
+    "leave the four without a page as they were, with no word on why"
+  ],
+  "gray": "The owner asked why nothing on My data can be tapped. No check or earlier call says which page answers each kind, what to do where a page shows only some of it, or what a kind with no page should say.",
+  "undo": "Drop KEPT_WAYS and device-kept-link.tsx and draw KeptForGood's rows as plain text, and take the reflected filter, ?show= and ?view=cards out.",
+  "refs": [
+    "#3981",
+    "#4159"
+  ]
+}

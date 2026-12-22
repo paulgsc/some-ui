@@ -7,6 +7,10 @@
  * good with home's count of each (MD2b, #2519). What the numbers are is
  * `lib/my-data`'s, held by its tests.
  *
+ * What it names leads to it (EDGES, #4159): each kind kept for good to its
+ * page or a plain why not, the figures and charts to the list that answers
+ * them, and a receipt to its kind's list and what it was said for.
+ *
  * Deleting (MD3, #2477): Delete… only on a recording home marks deletable,
  * the sheet asking once with "Keep it" first, what it says once home
  * answered, and the Deleted page's receipts.
@@ -14,11 +18,19 @@
 import type { JSX } from "react"
 import { COLLECTION_WORDS } from "@some-ui/shared"
 import type * as ReactRouterModule from "@tanstack/react-router"
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import type { DeleteSheet, MyDataState, Receipt } from "@/lib/my-data"
 import { endOf } from "@/lib/my-data/deleting"
+import { KEPT_WAYS } from "@/lib/my-data/kept-ways"
 import type { HomeReading, KindItem, KindView } from "@/lib/my-data/model"
 import { kindOf, overviewOf } from "@/lib/my-data/model"
 import type { RecordKind } from "@/lib/my-data/record"
@@ -195,11 +207,10 @@ describe("My data's overview", () => {
     expect(screen.getByText(MY_DATA.growth.title)).toBeTruthy()
     expect(screen.getByText(MY_DATA.where.title)).toBeTruthy()
     // The kind rows are links (a plain anchor here, holding its `to`).
+    // A kind's bar names it too: its row is the one in the list of recordings.
+    const list = screen.getByText(MY_DATA.recordings).closest("section")
     const kindRow = (name: string): HTMLElement | null =>
-      screen
-        .getAllByText(name)
-        .map((text) => text.closest("a"))
-        .find((anchor) => anchor !== null) ?? null
+      list === null ? null : within(list).getByText(name).closest("a")
     const studio = kindRow("Studio takes and idea answers")
     expect(studio?.getAttribute("to")).toBe("/settings/data/$kind")
     expect(studio?.textContent).toContain(`since ${SINCE}`)
@@ -229,6 +240,60 @@ describe("My data's overview", () => {
       screen.getByText(KEPT_FOR_GOOD[kind]).closest("li")?.textContent ?? null
     expect(row("sessions")).toContain(`214 on home · since ${SINCE}`)
     expect(row("jobs")).toContain(MY_DATA.keptNone)
+  })
+
+  it("leads from each kind kept for good to its page, or says why it can't, plain (C2776)", () => {
+    render(<MyDataOverview overview={overviewOf(HOME, PHONE, NOW)} />)
+    const row = (kind: RecordKind): HTMLElement | null =>
+      screen.getByText(KEPT_FOR_GOOD[kind]).closest("li")
+    const to = RECORD_KINDS.map((kind) => [
+      kind,
+      row(kind)?.querySelector("a")?.getAttribute("to") ?? null,
+    ])
+    expect(Object.fromEntries(to)).toEqual({
+      sessions: "/sessions",
+      reflections: "/sessions",
+      ideas: "/journal/ideas",
+      practice: null,
+      korean: "/settings/data/word-sets",
+      jobs: "/jobs/record",
+      self: "/aph/history",
+      leetype: null,
+      "rust-rounds": "/rust-rounds",
+      "rust-weeks": "/rust-rounds",
+      "rust-round-log": null,
+      "scene-asks": null,
+      "studio-log": "/journal/episodes/making",
+    })
+    for (const kind of RECORD_KINDS) {
+      const way = KEPT_WAYS[kind]
+      if (way.kind === "none") expect(row(kind)?.textContent).toContain(way.why)
+    }
+  })
+
+  it("leads from the figures and the charts to the list that answers them (C2777)", () => {
+    render(<MyDataOverview overview={overviewOf(HOME, PHONE, NOW)} />)
+    const way = (label: string): string | null | undefined =>
+      screen.getByText(label).closest("a")?.getAttribute("to")
+    expect(way(MY_DATA.tiles.phone)).toBe("/settings/data/phone")
+    // These two are answered by the page's own list: down to it.
+    const scrolled = vi.fn()
+    const list = screen.getByText(MY_DATA.recordings).closest("section")
+    if (list !== null) list.scrollIntoView = scrolled
+    for (const label of [MY_DATA.tiles.home, MY_DATA.tiles.recordings])
+      fireEvent.click(screen.getByRole("button", { name: new RegExp(label) }))
+    expect(scrolled).toHaveBeenCalledTimes(2)
+    expect(way(MY_DATA.where.open)).toBe("/settings/data/phone")
+    // Each kind is named by its bar and by its row, each a link.
+    const lens = screen.getAllByText("Grammar lens takes")
+    expect(lens).toHaveLength(2)
+    for (const name of lens)
+      expect(name.closest("a")?.getAttribute("to")).toBe("/settings/data/$kind")
+  })
+
+  it("offers no way to what isn't on home when everything is", () => {
+    render(<MyDataOverview overview={overviewOf(HOME, [], NOW)} />)
+    expect(screen.queryByText(MY_DATA.where.open)).toBeNull()
   })
 
   it("says when home can't count the record yet", () => {
@@ -928,6 +993,45 @@ describe("the Deleted page (MD3)", () => {
     render(<MyDataReceipts state={{ seq: 1, reading: { kind: "older" } }} />)
     expect(screen.getByRole("status").textContent).toContain("newer version")
     expect(screen.queryByText(RECEIPTS.empty)).toBeNull()
+  })
+})
+
+describe("a receipt's edges (C2778)", () => {
+  const show = (receipts: ReadonlyArray<Receipt>): void => {
+    render(
+      <MyDataReceipts
+        about={{
+          ...NO_SOURCES,
+          videos: new Map([
+            ["v1", { title: "The turn", scenes: [], takes: ["t1"] }],
+          ]),
+        }}
+        state={{
+          seq: 1,
+          reading: { kind: "read", receipts, total: receipts.length },
+        }}
+      />
+    )
+  }
+
+  it("lead to what it was said for, where this phone knows it, and to its kind's list", () => {
+    show([RECEIPT])
+    expect(screen.getByText("The turn").getAttribute("to")).toBe(
+      "/journal/episodes/making"
+    )
+    expect(
+      screen.getByText("Studio takes and idea answers").getAttribute("to")
+    ).toBe("/settings/data/$kind")
+  })
+
+  it("are none for a kind this phone doesn't know, and nothing on the page deletes or selects", () => {
+    show([{ ...RECEIPT, id: "t2", of: "hologram" }])
+    expect(screen.queryByRole("link")).toBeNull()
+    expect(document.querySelector("li a")).toBeNull()
+    expect(
+      screen.queryByRole("button", { name: COLLECTION_WORDS.select })
+    ).toBeNull()
+    expect(screen.queryByText(DELETING.row)).toBeNull()
   })
 })
 

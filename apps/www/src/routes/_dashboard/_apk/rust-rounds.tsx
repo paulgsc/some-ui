@@ -72,7 +72,8 @@ const PhoneRustRounds = (): JSX.Element => {
       homeAudio: askAudio,
     }),
   }))
-  const [rounds, setRounds] = useState(false)
+  const { view } = Route.useSearch()
+  const [rounds, setRounds] = useState(view === "cards")
   if (ports.week === null || rounds) return <RustRounds ports={ports.rounds} />
   return (
     <RustWeek
@@ -87,6 +88,13 @@ const PhoneRustRounds = (): JSX.Element => {
   )
 }
 
+/** `?view=cards`: opened on the cards, as My data's Rust Rounds does (C2776). */
+type RustRoundsSearch = { view?: "cards" }
+
+const validateRustRoundsSearch = (
+  search: Record<string, unknown>
+): RustRoundsSearch => (search.view === "cards" ? { view: "cards" } : {})
+
 /**
  * The phone's alone: the flag is read inline, so other builds drop the
  * session's storage and microphone (vite-env.d.ts, VITE_DEVICE_BACKEND).
@@ -95,5 +103,6 @@ const RustRoundsRoute = (): JSX.Element | null =>
   import.meta.env.VITE_DEVICE_BACKEND === "true" ? <PhoneRustRounds /> : null
 
 export const Route = createFileRoute("/_dashboard/_apk/rust-rounds")({
+  validateSearch: validateRustRoundsSearch,
   component: RustRoundsRoute,
 })

@@ -77,6 +77,22 @@ describe("Collection", () => {
     expect(names()).toHaveLength(3)
   })
 
+  it("opens under the filter a link names, with All a tap away", () => {
+    render(
+      <Collection
+        kind={KIND}
+        records={RECS}
+        body={(r) => <Body record={r} />}
+        runs={{ again: () => 0 }}
+        initialFilter="refused"
+        empty="Nothing yet"
+      />
+    )
+    expect(names()).toEqual(["c", "a"])
+    fireEvent.click(screen.getByRole("button", { name: /^All/ }))
+    expect(names()).toHaveLength(3)
+  })
+
   it("offers no filter that keeps nothing", () => {
     render(
       <Collection
