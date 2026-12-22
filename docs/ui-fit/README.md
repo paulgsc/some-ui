@@ -510,7 +510,7 @@ layout instead of said with `Notice`.
 >   a hunk anywhere else that renders a component the reason names outside
 >   its chain; and a hunk outside a test that passes the split's own
 >   override (Leetype's `surface` other than `"auto"`). This sentence
->   defines a justified entry for CDL1 (2k) and WT1 too.
+>   defines a justified entry for CDL1 (2k), FG1 (2l) and WT1 too.
 > - _Scope:_ `scripts/notices.allowlist` and the files it names;
 >   `packages/eslint/src/stays-put.ts`, `phone-sources.ts` and `syntax.ts`;
 >   each file a `DESKTOP_ONLY` reason names; and every phone source
@@ -592,6 +592,57 @@ link or a button instead is a count of that shape in the source.
 >   a spread, a handler set by a spread, and a member tag (`motion.button`)
 >   with no `to`, `href` or `onClick`. A string under `className` that is no
 >   class (`x === "border"`) over-counts, and is listed.
+
+### 2l. `pnpm check:figures` (a count, FG1)
+
+A number on the phone keeps the records it counts (EDGES, #3981; C2779): it is
+a `Figure` (`@some-ui/shared`), drawn by `FigureCard`, which opens them. What
+keeps a new screen from writing a bare number instead is a count of that shape
+in the source.
+
+> **FG1: a phone surface writes no number of its records as text, but for the
+> ones listed as having nothing to open.**
+>
+> - _Claim:_ every phone source file (`packages/eslint/src/phone-sources.ts`)
+>   in which an element draws, as text, a `.length` or a call of `counted` or
+>   `formatSize` (as `figures.ts` counts one), is listed in `scripts/figures.allowlist` at its exact count,
+>   in a group whose `Plain:` line is true (each number has nothing to open: its
+>   records are listed right under it, or it counts none), or in the
+>   `Grandfathered:` group, which only shrinks.
+> - _Falsified by_ an allowlist hunk that adds or raises an entry under a
+>   `Plain:` line that the file it names, as it stands after the diff,
+>   contradicts: the records the number counts are neither listed with it nor
+>   opened by it. Or a hunk that rewords a `Plain:` line so it no longer says
+>   why. Or a hunk to a file listed under a `Plain:` line that takes away the
+>   list that line relies on, or swaps one counted number for another with
+>   records of its own. Or a hunk to a
+>   file the allowlist names that lowers its count by working the number out
+>   above the JSX, or in a words function, still drawn as text. Or a hunk to
+>   `packages/eslint/src/figures.ts` that narrows what `figureSites` counts or
+>   `FIGURES_CHECK` scopes, or widens `REASON`; to
+>   `packages/eslint/src/phone-sources.ts` that narrows `phoneSources`, other
+>   than by a `DESKTOP_ONLY` entry justified as HS3's falsifier (2j) defines
+>   it, with the hunks 2j names that route around one; to
+>   `packages/eslint/src/site-count.ts` or `packages/eslint/src/syntax.ts`
+>   that loosens the count's comparison (`findCountViolations`,
+>   `findGrandfatherGrowth`) or what `parseSource` and `forEachChild` visit;
+>   to `scripts/check-figures.ts` that runs another check or drops its
+>   arguments; or one that takes `check:figures` out of the root
+>   `package.json`'s `lint`, or out of `.github/workflows/pr.yml`'s guards,
+>   conditions that step, or drops its `--base`.
+> - _Scope:_ `scripts/figures.allowlist` and the files it names; each file a
+>   `DESKTOP_ONLY` reason names, and every phone source a hunk touches (a
+>   bypass route, 2j); `packages/eslint/src/figures.ts`, `phone-sources.ts`,
+>   `site-count.ts` and `syntax.ts`; `scripts/check-figures.ts`; the root
+>   `package.json`; and `.github/workflows/pr.yml`.
+> - _Why not enforced:_ that each number is listed at its count is enforced
+>   (`pnpm check:figures`, in root `pnpm lint` and pr.yml). Whether a number has
+>   records to open is a reading no AST can make.
+
+What the count cannot see (a number worked out before the JSX, one inside a
+words function, a count that comes as a field or goes as a prop) is in the
+module's header, and stays with review. #4171 to #4176 list the ones the sweep
+of 2026-12-22 found.
 
 ### 3. CI
 

@@ -1,0 +1,87 @@
+# FG1 (docs/ui-fit/README.md, "2l"). Every phone surface that writes a number
+# of its records as text (a `.length`, `counted(…)` or `formatSize(…)` an
+# element draws), with exactly how many. `pnpm check:figures` fails on any file
+# missing here, and on any count that no longer matches, in either direction.
+#
+# One entry per line: `<sites> <path>`. A blank line ends a group, and each
+# group's `#` lines must include one starting `Plain:` (why the number has
+# nothing to open: its records are listed right under it, or it counts none) or
+# `Grandfathered:`. A new entry, or a raised count, goes in its own group under
+# `Plain:`; it never joins or raises the grandfathered group. The way out for a
+# number that has records is <FigureCard> (@some-ui/shared), opening them;
+# working the number out above the JSX hides it from the count and is not one.
+#
+# This file is where FG1 is reviewed. The check counts; it does not judge.
+
+# Grandfathered: these wrote a number before FG1 landed, unread for it. Debt,
+# not a judgment that each should open: some head the list they count. #4171 to
+# #4176 name the ones that should. A count here may only fall (lower it in the
+# same change), and an entry leaves when its numbers are figures, or moves to a
+# `Plain:` group once read as having nothing to open.
+2 apps/www/src/components/asks/index.tsx
+1 apps/www/src/components/call-videos.tsx
+1 apps/www/src/components/clock/index.tsx
+1 apps/www/src/components/composer/activity-picker-step.tsx
+1 apps/www/src/components/composer/review-step.tsx
+1 apps/www/src/components/composer/scene-editor/edit-scene-dialog.tsx
+3 apps/www/src/components/composer/scene-editor/scene-selector-tab.tsx
+1 apps/www/src/components/composer/scene-editor/timeline.tsx
+3 apps/www/src/components/cooking/index.tsx
+3 apps/www/src/components/job-run.tsx
+1 apps/www/src/components/jobs/interview/past.tsx
+4 apps/www/src/components/jobs/interview/week.tsx
+1 apps/www/src/components/jobs/record.tsx
+1 apps/www/src/components/jobs/scout.tsx
+9 apps/www/src/components/jobs/today.tsx
+2 apps/www/src/components/reflection/reflect-panel.tsx
+1 apps/www/src/components/reflection/session-reflections-row.tsx
+2 apps/www/src/components/settings/device-my-data-calls.tsx
+1 apps/www/src/components/settings/device-my-data-delete.tsx
+1 apps/www/src/components/settings/device-my-data-word-sets.tsx
+1 apps/www/src/components/studio/episode-feedback.tsx
+1 apps/www/src/components/studio/renders.tsx
+1 apps/www/src/components/studio/run-again.tsx
+3 apps/www/src/components/studio/spoken.tsx
+1 apps/www/src/components/studio/template.tsx
+3 apps/www/src/components/studio/video-notes.tsx
+1 apps/www/src/components/video-fetch.tsx
+1 apps/www/src/routes/_dashboard/_apk/journal/takes/attention.tsx
+2 apps/www/src/routes/_dashboard/sessions/index.tsx
+2 packages/ui/aph/src/components/aph-history/index.tsx
+2 packages/ui/aph/src/components/aph-log/index.tsx
+2 packages/ui/rust-rounds/src/components/point-takes/index.tsx
+1 packages/ui/rust-rounds/src/components/rust-rounds/index.tsx
+1 packages/ui/rust-rounds/src/components/rust-week/academy-item.tsx
+6 packages/ui/rust-rounds/src/components/rust-week/flow.tsx
+6 packages/ui/rust-rounds/src/components/rust-week/index.tsx
+2 packages/ui/shared/src/components/patterns/bundle/index.tsx
+1 packages/ui/shared/src/components/patterns/take/take-item.tsx
+1 packages/ui/shared/src/components/ui/avatar-group/index.tsx
+1 packages/ui/shared/src/components/ui/shelf/index.tsx
+1 packages/ui/soundbites/src/components/idea-bundle/index.tsx
+1 packages/ui/soundbites/src/components/idea-shelf/index.tsx
+2 packages/ui/soundbites/src/components/ideas-on-home/index.tsx
+1 packages/ui/soundbites/src/components/soundbites/index.tsx
+1 packages/ui/soundbites/src/components/studio/record.tsx
+1 packages/ui/soundbites/src/components/studio/start.tsx
+2 packages/ui/soundbites/src/components/take-library/index.tsx
+1 packages/ui/soundbites/src/components/take-reconcile/index.tsx
+1 packages/ui/topik/src/components/topik/change-material/omni-search-input/index.tsx
+1 packages/ui/topik/src/components/topik/chat-panel/index.tsx
+1 packages/ui/topik/src/components/topik/conversation-preview/index.tsx
+1 packages/ui/topik/src/components/topik/handheld/generate-lesson/index.tsx
+
+# Plain: how many of the rows selected right there would be deleted, and how
+# many fold under a heading, over those rows.
+2 packages/ui/shared/src/components/ui/collection/index.tsx
+
+# Plain: a figure's own page, over the list of what it counts; and what home
+# kept by the end of each week, a running total whose recordings are that list.
+2 apps/www/src/components/settings/device-my-data-recordings.tsx
+
+# Plain: how many of the receipts under Deleted are shown, under them.
+1 apps/www/src/components/settings/device-my-data-receipts.tsx
+
+# Plain: the page's own figure, over the cards that add up to it; and the
+# room the app keeps under, which counts nothing.
+3 apps/www/src/components/settings/device-phone-room.tsx
