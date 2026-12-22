@@ -19,14 +19,7 @@ import type { JSX, ReactNode } from "react"
 import { useEffect, useState, useSyncExternalStore } from "react"
 import { assertNever, cn } from "@some-ui/core-utils"
 import type { ActEdge, PageLink, PreviewEdge } from "@some-ui/shared"
-import {
-  Button,
-  Collection,
-  createCollectionActs,
-  Dot,
-  Notice,
-  Reading,
-} from "@some-ui/shared"
+import { Button, Collection, Dot, Notice, Reading } from "@some-ui/shared"
 import {
   HearAgainNote,
   HearAgainNotices,
@@ -371,12 +364,12 @@ export const TakeReconcile = ({
   const listed = page?.takes ?? []
   const takes =
     only === undefined ? listed : listed.filter(({ id }) => only.ids.has(id))
-  // The collection's acts, held here: a Keep on the last takes empties the
-  // list, and the collection stays while what it did is said over it.
-  /* oxlint-disable-next-line owner-guard/no-mount-snapshot -- the runtime is made once per mount, as the reconcile's is */
-  const [acts] = useState(createCollectionActs)
-  const ran = useSyncExternalStore(acts.subscribe, acts.getSnapshot)
-  const listing = page !== null && (takes.length > 0 || ran.kind !== "idle")
+  // The collection stays once its last take leaves while every take is
+  // listed, so what a Keep on many did is said over it, and its empty line
+  // says nothing waits.
+  const listing =
+    page !== null &&
+    (takes.length > 0 || (only === undefined && page.total === 0))
   return (
     <div className="flex flex-col gap-4">
       <Said state={state} dispatch={dispatch} />
@@ -388,13 +381,6 @@ export const TakeReconcile = ({
         takes.length === 0 &&
         page.total <= listed.length &&
         only.empty}
-      {page !== null &&
-        !listing &&
-        only === undefined &&
-        takes.length === 0 &&
-        page.total === 0 && (
-          <p className="text-muted-foreground text-sm">{WORDS.none}</p>
-        )}
       {page !== null &&
         takes.length === 0 &&
         (only === undefined ? page.total > 0 : page.total > listed.length) && (
@@ -425,7 +411,6 @@ export const TakeReconcile = ({
             actsOf={actsOfTake(state, dispatch, deletable, onDelete)}
             runs={{ keep: runtime.keepMany }}
             empty={WORDS.none}
-            acts={acts}
             Link={Link}
           />
         </>
