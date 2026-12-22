@@ -9,10 +9,14 @@ import type { JSX, ReactNode } from "react"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
+import type { CollectionKind } from "../../../lib/collection"
 import { declareKind } from "../../../lib/collection"
 import { COLLECTION_WORDS } from "../../../lib/collection/words"
 
+import type { FromHome } from "."
 import { Collection } from "."
+
+const W = COLLECTION_WORDS
 
 afterEach(cleanup)
 
@@ -323,5 +327,166 @@ describe("Collection", () => {
     expect(
       screen.getByRole("link", { name: "In the week" }).getAttribute("href")
     ).toBe("/week")
+  })
+
+  describe("read from home", () => {
+    type Kept =
+      | { shape: "home"; id: string; at: number }
+      | { shape: "phone"; id: string; at: number }
+      | { shape: "moment"; id: string; at: number }
+    const KEPT: CollectionKind<
+      Kept,
+      never,
+      "newest" | "oldest",
+      never,
+      never,
+      { place: string }
+    > = {
+      id: (r) => r.id,
+      name: (r) => r.id,
+      orders: {
+        newest: { label: "Newest", by: (r) => r.at, desc: true },
+        oldest: { label: "Oldest", by: (r) => r.at, desc: false },
+      },
+      order: "newest",
+      filters: {},
+      groups: {
+        place: {
+          of: (r): string => r.shape,
+          key: (place) => place,
+          label: (place) => `On ${place}`,
+        },
+      },
+      role: (r) => (r.shape === "moment" ? "between" : "record"),
+      edges: {},
+      acts: {},
+      deletes: { applies: () => true, label: (n) => `Delete ${n}…` },
+    }
+    const ROWS: ReadonlyArray<Kept> = [
+      { shape: "home", id: "h", at: 3 },
+      { shape: "moment", id: "m", at: 2 },
+      { shape: "phone", id: "p", at: 1 },
+    ]
+    type Home = FromHome<"newest" | "oldest", never, { place: string }>
+    const search = {
+      label: "Search what you said",
+      hint: "A word",
+      draft: "brand",
+      searched: false,
+      refused: null,
+      onType: vi.fn(),
+      onSearch: vi.fn(),
+      onNewest: vi.fn(),
+    }
+    const more = {
+      state: "ready" as const,
+      onMore: vi.fn(),
+      onReadAgain: vi.fn(),
+    }
+    const list = (over: Partial<Home> = {}, records = ROWS): JSX.Element => (
+      <Collection
+        kind={KEPT}
+        records={records}
+        body={(r) => <span data-testid="body">{`${r.shape} ${r.id}`}</span>}
+        under={(r) => <span>{`under ${r.id}`}</span>}
+        runs={{}}
+        onDelete={vi.fn()}
+        home={{
+          view: { order: "newest", filter: null },
+          onView: vi.fn(),
+          search,
+          said: "The newest 3 of 9",
+          more,
+          ...over,
+        }}
+        empty="Nothing yet"
+      />
+    )
+
+    afterEach(() => vi.clearAllMocks())
+
+    it("asks nothing until a tap: not on showing, typing or a list growing", () => {
+      const { rerender } = render(list())
+      rerender(list({}, [...ROWS, { shape: "home", id: "h2", at: 0 }]))
+      fireEvent.change(screen.getByLabelText(search.label), {
+        target: { value: "brands" },
+      })
+      expect(search.onType).toHaveBeenCalledWith("brands")
+      expect(search.onSearch).not.toHaveBeenCalled()
+      expect(more.onMore).not.toHaveBeenCalled()
+      fireEvent.submit(screen.getByRole("search"))
+      expect(search.onSearch).toHaveBeenCalledOnce()
+      fireEvent.click(screen.getByRole("button", { name: W.more }))
+      expect(more.onMore).toHaveBeenCalledOnce()
+    })
+
+    it("hands each order and pick to the host, which holds the view", () => {
+      const onView = vi.fn()
+      render(list({ onView }))
+      fireEvent.click(screen.getByRole("button", { name: "Oldest" }))
+      expect(onView).toHaveBeenLastCalledWith({ order: "oldest", filter: null })
+      expect(names()[0]).toBe("home h")
+      fireEvent.click(screen.getByRole("button", { name: /^On phone/ }))
+      expect(onView).toHaveBeenLastCalledWith({
+        order: "newest",
+        filter: null,
+        picks: { place: "phone" },
+      })
+    })
+
+    it("offers the newest once searched, and says why a search wasn't asked", () => {
+      render(
+        list({ search: { ...search, searched: true, refused: "Too long" } })
+      )
+      expect(screen.getByRole("alert").textContent).toContain("Too long")
+      fireEvent.click(screen.getByRole("button", { name: W.newest }))
+      expect(search.onNewest).toHaveBeenCalledOnce()
+    })
+
+    it.each([
+      ["reading", W.moreReading, true],
+      ["waiting", W.more, true],
+      ["away", W.more, false],
+      ["changed", W.more, false],
+    ] as const)("ends in Show more while it is %s", (state, name, off) => {
+      render(list({ more: { ...more, state } }))
+      expect(
+        screen.getByRole("button", { name }).hasAttribute("disabled")
+      ).toBe(off)
+      expect(screen.queryByText(W.moreAway) !== null).toBe(state === "away")
+      const again = screen.queryByRole("button", { name: W.readAgain })
+      expect(again !== null).toBe(state === "changed")
+      if (again !== null) fireEvent.click(again)
+      expect(more.onReadAgain).toHaveBeenCalledTimes(again === null ? 0 : 1)
+    })
+
+    it("puts Show more after every row, and nothing once home has no more", () => {
+      const { rerender } = render(list())
+      const last = screen.getAllByTestId("body").at(-1)!
+      expect(
+        last.compareDocumentPosition(
+          screen.getByRole("button", { name: W.more })
+        ) & Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy()
+      rerender(list({ more: null }))
+      expect(screen.queryByRole("button", { name: W.more })).toBeNull()
+    })
+
+    it("lists both shapes and what is between them, and selects only the records shown", () => {
+      const { rerender } = render(list())
+      expect(names()).toEqual(["home h", "moment m", "phone p"])
+      expect(screen.queryByText("under m")).toBeNull()
+      expect(screen.getByText("under p")).not.toBeNull()
+      fireEvent.click(screen.getByRole("button", { name: W.select }))
+      expect(screen.getAllByRole("checkbox")).toHaveLength(2)
+      fireEvent.click(screen.getByRole("button", { name: W.selectAllShown }))
+      expect(screen.getByText(W.selected(2))).not.toBeNull()
+      // A page read since is not in the selection.
+      rerender(list({}, [...ROWS, { shape: "home", id: "h2", at: 0 }]))
+      expect(screen.getByText(W.selected(2))).not.toBeNull()
+      expect(
+        screen.getByRole("button", { name: W.selectAllShown })
+      ).not.toBeNull()
+    })
   })
 })

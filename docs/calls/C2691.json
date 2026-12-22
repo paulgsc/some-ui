@@ -1,0 +1,24 @@
+{
+  "id": "C2691",
+  "made": "2026-12-22",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/shared/src/lib/collection",
+    "some-ui:packages/ui/shared/src/components/ui/collection"
+  ],
+  "chose": "What a shared Collection needs for a list home pages and searches, as additions a list that doesn't need them never sees. (1) Home: one optional prop, `home`, hands in the view, the search box's state, what the last read came to, and the rest home keeps (ready, waiting, reading, away, changed), each with its tap. The host's runtime still owns every read, so the Collection fetches nothing, and nothing is asked by scrolling, typing or a timer. Show more is last. (2) Several filters at once: a kind may declare `groups` beside `filters`, one chip picked from each, the chips being the values the records have, each typed by its group and counted under what the other groups pick, by TanStack Table's own faceted row models (C2641's fold-in). A group's value may fold its records under a heading of their own. (3) Two shapes in one list: one discriminated union as the kind's record, not a second list. (4) A row that is no record: a member of that union whose declared `role` is `between`, placed by the kind's own order and never counted, filtered, selected or given an edge; `elsewhere` is a record the host draws itself (a recorder's), counted and not listed. (5) An order may name a second field, and a missing value or a time that can't be read comes last either way, which settles #4133's item 9. A slot under the row, outside its card, settles item 6's. While home has more than is listed, Select all says 'Select all shown', and takes only those. TanStack's manual sorting, filtering and pagination were read first and not used: this phone's own records are merged into home's answer, so the rows here are still sorted and filtered here, and the list grows in place, with no page index to keep.",
+  "options": [
+    "optional additions to the one Collection, the host owning the reads (chosen)",
+    "the Collection reads home itself, through a fetch port: a second runtime beside the one each host has",
+    "TanStack's manual sorting, filtering and pagination: home's answer shown as it came, with this phone's own records in a list apart",
+    "a second component for lists read from home",
+    "rows between records handed in apart from the records, merged after the sort by a rule of their own"
+  ],
+  "gray": "No check settles how a list that home pages, searches and filters is declared, and the owner sees the result on every list that takes it up: a row of chips picked together, Show more at the end, and what Select all covers.",
+  "undo": "Drop `home`, `lead` and `under` from the Collection's props, and `groups`, `role`, `then`, the faceted row models and the words they use from lib/collection. No list used them before this call.",
+  "refs": [
+    "#4133",
+    "#3981",
+    "#4136"
+  ]
+}
