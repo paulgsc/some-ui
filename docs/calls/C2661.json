@@ -2,6 +2,7 @@
   "id": "C2661",
   "made": "2026-12-22",
   "by": "claude",
+  "agreed": "2026-12-22",
   "paths": [
     "some-ui:apps/www/src/lib/study-list/index.ts",
     "some-ui:apps/www/src/components/sessions/phone-study-list.tsx",
