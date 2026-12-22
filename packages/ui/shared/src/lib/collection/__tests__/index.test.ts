@@ -150,7 +150,13 @@ describe("planAct", () => {
 
 describe("a many-ready act never discards", () => {
   it("does only what keeps the record", () => {
-    expect(MANY_DOES).toEqual(["setAside", "archive", "bringBack", "sendHome"])
+    expect(MANY_DOES).toEqual([
+      "setAside",
+      "archive",
+      "bringBack",
+      "sendHome",
+      "keep",
+    ])
     expect(
       MANY_DOES.some((does) => /delete|remove|discard|drop/i.test(does))
     ).toBe(false)

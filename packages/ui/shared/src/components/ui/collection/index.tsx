@@ -183,7 +183,10 @@ export const Collection = <
 
   const shown = shownOf(kind, records, view, selecting ? selected : new Set())
   const orders = keysOf(kind.orders)
-  const filters = keysOf(kind.filters)
+  // A filter that keeps nothing isn't offered, unless it is picked.
+  const filters = keysOf(kind.filters).filter(
+    (filter) => view.filter === filter || shown.count(filter) > 0
+  )
   const choosable = shown.rows.filter((row) => row.selectable).length
   const toDelete = onDelete === undefined ? [] : deletable(kind, shown)
 
@@ -350,9 +353,11 @@ export const Collection = <
               )
             }
             const look = preview?.(record) ?? null
+            const owned = actsOf?.(record) ?? []
             return (
               <li key={row.id} className="space-y-1 px-3 py-2">
-                <div className="flex min-h-12 items-center gap-3">
+                {/* The acts wrap under the words when they don't fit beside them. */}
+                <div className="flex min-h-12 flex-wrap items-center gap-3">
                   {look === null ? (
                     openable ? null : (
                       <span className="size-11 shrink-0" aria-hidden />
@@ -363,7 +368,7 @@ export const Collection = <
                   {page !== null && Link !== undefined ? (
                     <CardLink
                       asChild
-                      className="min-h-12 min-w-0 flex-1 px-4 py-2"
+                      className="min-h-12 min-w-0 flex-1 basis-40 px-4 py-2"
                     >
                       <Link page={page}>
                         <CardLinkBody className="gap-0">
@@ -372,12 +377,21 @@ export const Collection = <
                       </Link>
                     </CardLink>
                   ) : (
-                    <span className="min-w-0 flex-1">{body(record)}</span>
+                    <span className="min-w-0 flex-1 basis-40">
+                      {body(record)}
+                    </span>
                   )}
                   {aside?.(record)}
-                  {(actsOf?.(record) ?? []).map((edge, i) => (
-                    <ActButton key={`${String(i)}:${edge.label}`} edge={edge} />
-                  ))}
+                  {owned.length === 0 ? null : (
+                    <div className="ml-auto flex max-w-full flex-wrap justify-end gap-2">
+                      {owned.map((edge, i) => (
+                        <ActButton
+                          key={`${String(i)}:${edge.label}`}
+                          edge={edge}
+                        />
+                      ))}
+                    </div>
+                  )}
                 </div>
                 {ups.length === 0 || Link === undefined ? null : (
                   <div className="flex flex-wrap gap-x-3 pl-14 text-xs">

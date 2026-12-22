@@ -40,12 +40,20 @@ import {
 } from "@tanstack/table-core"
 import { storeReactivityBindings } from "@tanstack/table-core/store-reactivity-bindings"
 
-/** What a many-ready act does to each record: none discards it. */
+/**
+ * What a many-ready act does to each record: none discards it. Each moves the
+ * record or a mark on it (aside, archived, back, home, kept as it is), so
+ * every one can be undone by another, and none is a delete.
+ */
 export const MANY_DOES = [
   "setAside",
   "archive",
   "bringBack",
   "sendHome",
+  // Clears a flag on the record and keeps it: Needs your attention's Keep,
+  // which marks a take fine as heard. The take, its words and its history
+  // all stay.
+  "keep",
 ] as const
 export type ManyDoes = (typeof MANY_DOES)[number]
 

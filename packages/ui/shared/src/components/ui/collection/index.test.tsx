@@ -73,6 +73,22 @@ describe("Collection", () => {
     expect(names()).toHaveLength(3)
   })
 
+  it("offers no filter that keeps nothing", () => {
+    render(
+      <Collection
+        kind={KIND}
+        records={RECS.map((r) => ({ ...r, refused: false }))}
+        body={(r) => <Body record={r} />}
+        runs={{ again: () => 0 }}
+        empty="Nothing yet"
+      />
+    )
+    expect(screen.queryByRole("button", { name: /Not taken/ })).toBeNull()
+    expect(
+      screen.queryByRole("group", { name: COLLECTION_WORDS.filters })
+    ).toBeNull()
+  })
+
   it("says the list is empty in the host's words", () => {
     render(
       <Collection
