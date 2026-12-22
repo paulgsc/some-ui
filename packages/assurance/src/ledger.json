@@ -2730,6 +2730,56 @@
       ]
     },
     {
+      "id": "repos-backed-up",
+      "name": "The repositories are saved on home every night",
+      "why": "The owner asked on 2026-12-22 to be able to go back to an older main even if GitHub's is gone (some-ui#4151). Home is to save paulgsc/some-ui, server, testing and dotfiles each night: branches, tags, pull requests' commits, and issues and pull requests with their comments and reviews. The job is paulgsc/dotfiles', and server's Prometheus is to say when it fails.",
+      "paths": [],
+      "modules": [],
+      "objectives": [
+        {
+          "id": "BK1",
+          "kind": "OA2",
+          "property": "outcome",
+          "claim": "Every night home saves the branches, tags, pull request commits, issues and pull requests of my four repositories, nothing done on GitHub removes or replaces what an earlier night saved, and I'm told on Slack when a part isn't saved or the backup stops.",
+          "requirement": "Each night at 02:40 home time, up to 20 minutes later (a night missed while home was off is caught up when it starts), paulgsc/some-ui, server, testing and dotfiles are each saved to /var/lib/github-backup: every branch, tag and pull request head, each new value kept beside the earlier ones, and every issue and pull request with its comments and reviews, committed each night anything changed; the job deletes no saved version. A part the last run could not save, or a repository with no main left, tells Slack about 5 minutes after that run ends, by its repository and part; 36 hours since a run last ended, held for an hour, or 36 hours with no report at all, tells Slack too.",
+          "verdict": "unproven",
+          "conclusion": "Read from the job's code, which is in review (paulgsc/dotfiles#74) and not on home yet: no night has been saved there and nothing has been restored from home's copy (some-ui#4151 waits on both), and the alerts are in review on server (paulgsc/server#1632), so nothing tells Slack yet. By design it misses what comes and goes between two runs, in the code or on an issue, so a failed night widens that gap until a later one succeeds. An edit to a comment on a line of code, or to a review, is saved only once something else on that pull request changes; the text from before the edit is kept. Releases (their notes and files), wikis, Actions runs, repository settings and secrets, and images attached to issues are not saved. It is one copy on home's system disk, so it doesn't cover losing that disk and GitHub together, and it stops saving, as a failure, when that disk has under 10 GiB free.",
+          "tracked": "some-ui#4151",
+          "evidence": [
+            {
+              "class": "structural",
+              "says": "Each value a branch, tag or pull request head is seen at gets a saved ref of its own, only ever created, and git is told never to drop an object; each issue and pull request is a file, committed after each fetch that changed one.",
+              "ref": "https://github.com/paulgsc/dotfiles/blob/a685112f6e3bf5ec4cfe399645f2086abd475fbf/nixos/github-backup/backup.sh"
+            },
+            {
+              "class": "structural",
+              "says": "A test drives the job on throwaway repositories and a stand-in for GitHub's API: main is deleted, then rewritten, a branch is deleted, one issue emptied and another deleted, then the whole repository goes, reported by name while the other is still saved; the first night's main, the branch and the emptied issue are brought back from the backup, and the deleted issue's copy is still in it. The stand-in serves no reviews or comments on lines of code, so no automated test saves those. dotfiles' CI runs the test on its pull requests.",
+              "ref": "https://github.com/paulgsc/dotfiles/blob/a685112f6e3bf5ec4cfe399645f2086abd475fbf/nixos/github-backup/test.sh"
+            },
+            {
+              "class": "measured",
+              "says": "The session that built the job reports running the job in a cloud sandbox on paulgsc/server's real data (2026-12-22), once in full and once for what had changed: all 740 comments on lines of code that GitHub lists were saved, and every pull request had a review list, though the number of reviews was not compared with GitHub's. Nobody else has checked it.",
+              "ref": "https://github.com/paulgsc/some-ui/issues/4151#issuecomment-7960215881"
+            },
+            {
+              "class": "structural",
+              "says": "A systemd timer starts the job at 02:40, up to 20 minutes later, and catches up a night missed while home was off; only root can write to the backup.",
+              "ref": "https://github.com/paulgsc/dotfiles/blob/a685112f6e3bf5ec4cfe399645f2086abd475fbf/nixos/github-backup/default.nix"
+            },
+            {
+              "class": "unknown",
+              "says": "It has not run on home, and no restore has been tried from home's copy.",
+              "ref": "some-ui#4151"
+            }
+          ],
+          "watch": {
+            "by": "none"
+          },
+          "amendments": []
+        }
+      ]
+    },
+    {
       "id": "routine-asked",
       "name": "An ask from the phone starts its routine soon",
       "why": "A Rust Rounds ask the owner makes on the phone (today a focus folded in sooner than Monday; a guess a chat brought back, RR36's try, joins it) waits on the 'Rust Rounds on call' routine, which has no schedule. Home keeps the ask, writes it to a marker when it is due, and a ringer of its own fires the routine's API trigger, so the answer starts within minutes; a fire that fails, is refused, is rate-limited or starts runs that never answer reaches the owner (RR36, some-ui#4058; server#1584).",
@@ -7872,6 +7922,44 @@
       "checks": []
     },
     {
+      "id": "github-backup",
+      "name": "Home's nightly copy of the repositories on GitHub",
+      "why": "The code, issues and pull requests of some-ui, server, testing and dotfiles live on GitHub alone but for clones, and a wiped main or a lost repository would take their history with it. Home is to save each of them nightly and keep every version it saved.",
+      "serves": ["repos-backed-up"],
+      "witnesses": ["BK1"],
+      "segments": [
+        {
+          "id": "github",
+          "name": "GitHub serves the four repositories over git, and their issues and pull requests through its API. Someone else's.",
+          "owner": "foreign",
+          "on": "outside",
+          "paths": []
+        },
+        {
+          "id": "internet",
+          "name": "Home reaches GitHub over the internet.",
+          "owner": "network",
+          "on": "between",
+          "paths": []
+        },
+        {
+          "id": "backup",
+          "name": "A systemd timer runs the job, which fetches each repository's code with git and its issues and pull requests with the github-backup tool, keeps every version, and writes how each part went to a file Prometheus's node exporter reads. Ours, on home, in paulgsc/dotfiles (nixos/github-backup).",
+          "owner": "ours",
+          "on": "home",
+          "paths": []
+        }
+      ],
+      "signals": [
+        {
+          "says": "Each run will report whether each part of each repository was saved, and when the run ended, and GithubBackupFailed, GithubBackupStale and GithubBackupMissing will tell Slack (paulgsc/server#1632). They will not see a run that saved less than GitHub has and still reads as saved, and nothing is told while home itself is off.",
+          "status": "planned",
+          "tracked": "some-ui#4151"
+        }
+      ],
+      "checks": []
+    },
+    {
       "id": "rust-asks-ringer",
       "name": "Home starts the on-call routine when a Rust Rounds ask is due",
       "why": "An ask put from the phone (try, focus, or a fold-in at 6h, tomorrow or Monday) waits on the 'Rust Rounds on call' routine. Home fires the routine's API trigger once for every ask that is due, so the answer starts within minutes rather than at the routine's next schedule (RR36, some-ui#4058; server#1584).",
@@ -8100,6 +8188,30 @@
           "says": "A read home doesn't answer leaves the last copy, and the next screen open or return to the front reads again; nothing is said, since the copy is home's and the screen still shows the phone's own.",
           "status": "live",
           "ref": "some-ui:apps/www/src/lib/home-link/home-copy.ts"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "home-server",
+      "name": "Home's server process itself, which serves home and runs most of its workers",
+      "why": "Its shipped build aborts on a panic, so one anywhere in it ends the whole process, and Docker starts it again, usually before FileHostDown's two minutes are up: no alert says it crashed, though its own log and the dashboard's restart count do, the count without telling a deploy from a crash. The owner approved (2026-12-22, server#1186) that it leave itself a small note and report the panic once at its next start; that isn't built yet. The renders intake runs the same build, in a process of its own.",
+      "serves": [],
+      "witnesses": ["ER1"],
+      "segments": [
+        {
+          "id": "process",
+          "name": "The process that serves home and runs its workers. Ours, on home.",
+          "owner": "ours",
+          "on": "home",
+          "paths": ["server:apps/servers/file_host/src/main.rs"]
+        }
+      ],
+      "signals": [
+        {
+          "says": "A panic will be counted once at the next start (failures_total, step panicked), so HomeFailures tells Slack; a restart that was no panic will say nothing. It will miss a crash that is no panic: one out of memory is HomeOomKill's, and a segfault or an abort in a C library, whisper's say, stays unsaid.",
+          "status": "planned",
+          "tracked": "server#1186"
         }
       ],
       "checks": []
