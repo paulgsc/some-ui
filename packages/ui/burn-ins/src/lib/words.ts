@@ -186,6 +186,11 @@ export const WORDS = {
       about:
         "The same window; each command typed a character at a time behind a block cursor, and what it prints after it.",
     },
+    "terminal-v3": {
+      name: "Live log",
+      about:
+        "The same window over a real capture: its lines appear at the times the capture gives them, in a smaller monospace, wrapping rather than cut, and scroll once the window is full; the lines being pointed at in the key colour, the rest muted.",
+    },
     "sheet-v1": {
       name: "Rows",
       about:
@@ -290,6 +295,7 @@ export const WORDS = {
     | "auditorium-v1"
     | "terminal-v1"
     | "terminal-v2"
+    | "terminal-v3"
     | "sheet-v1"
     | "sheet-v2"
     | "legend-v1"

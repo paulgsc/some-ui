@@ -37,6 +37,7 @@ import type { HostCharacter } from "@some-ui/styles/brand/host"
 import {
   aligned,
   backgroundOf,
+  captureLines,
   conditionTake,
   conversationCutLists,
   ConversationEventSchema,
@@ -324,17 +325,43 @@ function notesOf(episode: Episode, version: PodcastVersion): Array<unknown> {
 
 const DESIGNS = {
   terminal: "terminal-v2",
+  log: "terminal-v3",
   "cheat-sheet": "sheet-v1",
   pause: "sheet-v2",
   flow: "flow-v1",
   "stat-pair": "pair-v1",
 } as const
 
-/** A data card's params, from the script's shorthand. */
+/**
+ * A data card's params, from the script's shorthand; a live log's capture
+ * read from its path from the script's folder, `scriptDir`.
+ */
 function cardOf(
-  c: Exclude<ScriptCard, { kind: "still" | "pic" | "promo" }>
+  c: Exclude<ScriptCard, { kind: "still" | "pic" | "promo" }>,
+  scriptDir: string
 ): BurnIn {
   switch (c.kind) {
+    case "log": {
+      const file = resolve(scriptDir, c.source)
+      const read = captureLines(readFileSync(file, "utf8"), {
+        ...(c.command === undefined ? {} : { command: c.command }),
+        ...(c.keep === undefined ? {} : { keep: c.keep }),
+        ...(c.from === undefined ? {} : { from: c.from }),
+        ...(c.to === undefined ? {} : { to: c.to }),
+        ...(c.speed === undefined ? {} : { speed: c.speed }),
+      })
+      if (!read.ok) fail(read.problems.map((p) => `${c.source}: ${p}`))
+      return {
+        kind: "terminal",
+        design: DESIGNS[c.kind],
+        params: {
+          kicker: c.kicker ?? "LIVE LOG",
+          title: c.title,
+          ...(c.bar === undefined ? {} : { bar: c.bar }),
+          lines: read.lines,
+        },
+      }
+    }
     case "terminal": {
       let at = 0
       const lines = c.lines.map((l) => {
@@ -419,7 +446,8 @@ function cardOf(
 /** Each chapter's card on the turn that opens it, then each turn's own data card. */
 function cardsOf(
   turns: ReadonlyArray<Turn>,
-  chapters: ReadonlyArray<Chapter>
+  chapters: ReadonlyArray<Chapter>,
+  scriptDir: string
 ): Array<TurnCard> {
   const cards: Array<TurnCard> = chapters.map((c, i) => {
     // A flow holds five steps: the five parts around this one.
@@ -445,7 +473,7 @@ function cardsOf(
     const c = t.card
     if (c === undefined || has.has(id(t.n))) continue
     if (c.kind === "still" || c.kind === "pic" || c.kind === "promo") continue
-    cards.push({ turn: id(t.n), card: cardOf(c) })
+    cards.push({ turn: id(t.n), card: cardOf(c, scriptDir) })
   }
   return cards
 }
@@ -790,7 +818,7 @@ async function video(
       landscape: await conversationSeries("landscape"),
     },
     heard: heardTurnTakes(made),
-    cards: cardsOf(turns, chapters),
+    cards: cardsOf(turns, chapters, dirname(here(values.script ?? "."))),
     pictures,
     stamp: { sources: episode.sources, date: episode.date },
   })

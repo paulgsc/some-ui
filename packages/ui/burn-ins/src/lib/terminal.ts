@@ -23,6 +23,18 @@
  * take, so what a command prints never shows before the command. A line with
  * no prompt (output, a comment) appears as in v1. Every frame is a function
  * of the drawing and `t` alone.
+ *
+ * Design `terminal-v3`, the live log (#2980, the owner's pick of the
+ * explainer's look; C2672): the same window over a real capture, as a guide
+ * shows it while explaining. Its lines appear at the times the capture gives
+ * them, in a smaller monospace; a line too long for the window wraps onto
+ * the rows under it, never cut; and once the window is full it keeps the
+ * newest rows, the older scrolling off the top. It types nothing; a line's
+ * badge sits beside its first row and spells itself out as in v1, the
+ * window keeping room for it, so no row is cut while it is open. The values rule and the
+ * monospace's characters hold as in v1, so a capture that prints `NAME=value`
+ * is refused, naming the line. v1 and v2 hold at most `MOST_LINES` lines; v3
+ * up to `MOST_LOG_LINES`.
  */
 
 import { z } from "zod"
@@ -60,7 +72,19 @@ import {
 import { monoWidth } from "./mono"
 import type { Parsed } from "./parsed"
 
-export const TERMINAL_DESIGNS = ["terminal-v1", "terminal-v2"] as const
+export const TERMINAL_DESIGNS = [
+  "terminal-v1",
+  "terminal-v2",
+  "terminal-v3",
+] as const
+
+/** The most lines v1 and v2 hold: a window's worth, set side by side. */
+export const MOST_LINES = 12
+/**
+ * The most lines of a capture v3 holds, scrolling. A policy limit: a guide
+ * shows a moment of a log, not the whole of it; move it with the design.
+ */
+export const MOST_LOG_LINES = 120
 
 type TerminalDesign = (typeof TERMINAL_DESIGNS)[number]
 
@@ -84,7 +108,7 @@ export const TerminalParamsSchema = z.strictObject({
   ...CardHeadSchema.shape,
   /** The window's title bar. */
   bar: z.string().default(""),
-  lines: z.array(LineSchema).min(1).max(12),
+  lines: z.array(LineSchema).min(1).max(MOST_LOG_LINES),
 })
 
 export type TerminalParams = z.infer<typeof TerminalParamsSchema>
@@ -102,6 +126,8 @@ const BADGE_PX = 26
 const BADGE_COLUMN = BADGE_PX + 18
 const DOT_PX = 14
 const DOT_STEP = 24
+/** `terminal-v3`'s smaller type: a log's lines run long. */
+const LOG_SIZE_PX = 20
 
 /** A run of a line's text in one colour, and which of the line's parts it is. */
 type Span = {
@@ -132,6 +158,27 @@ export type TerminalDrawing = {
     readonly text: string
   } | null
   readonly lines: ReadonlyArray<LineDrawing>
+  /** `terminal-v3`'s rows, which scroll; undefined in v1 and v2. */
+  readonly log: LogDrawing | undefined
+}
+
+/** A capture's lines set as rows, each wrapped line one row per part. */
+type LogDrawing = {
+  readonly x: number
+  /** Where the first row sits, and how far apart the rows are. */
+  readonly top: number
+  readonly pitch: number
+  /** How many rows the window shows. */
+  readonly holds: number
+  readonly rows: ReadonlyArray<{
+    readonly line: number
+    readonly wrap: number
+    readonly spans: ReadonlyArray<Span>
+    readonly atMs: number
+    /** The line's badge, on its first row only. */
+    readonly badge: BadgeState | undefined
+    readonly opens: boolean
+  }>
 }
 
 type TerminalRow = {
@@ -145,9 +192,12 @@ type TerminalRow = {
   readonly badge: BadgeMark | null
   /** The block cursor while `terminal-v2` types the line; null otherwise. */
   readonly cursor: Box | null
+  /** `terminal-v3`: which row of a wrapped line, and the row's type size. */
+  readonly wrap: number | undefined
+  readonly sizePx: number | undefined
 }
 
-export type TerminalFrame = Omit<TerminalDrawing, "lines"> & {
+export type TerminalFrame = Omit<TerminalDrawing, "lines" | "log"> & {
   readonly rows: ReadonlyArray<TerminalRow>
 }
 
@@ -212,11 +262,41 @@ const typedOf = (l: Line, design: TerminalDesign): number =>
     ? [...l.keyword, ...l.text].length
     : 0
 
+/** `spans` cut into rows of at most `per` characters, colours kept. */
+function wrapped(
+  spans: ReadonlyArray<Span>,
+  per: number
+): ReadonlyArray<ReadonlyArray<Span>> {
+  const rows: Array<Array<Span>> = [[]]
+  let used = 0
+  for (const s of spans) {
+    let chars = [...s.text]
+    while (chars.length > 0) {
+      if (used === per) {
+        rows.push([])
+        used = 0
+      }
+      const take = chars.slice(0, per - used)
+      rows.at(-1)?.push({ ...s, text: take.join("") })
+      used += take.length
+      chars = chars.slice(take.length)
+    }
+  }
+  return rows
+}
+
 export function drawTerminal(
   p: TerminalParams,
   g: Geometry,
   design: TerminalDesign
 ): Parsed<TerminalDrawing> {
+  if (design !== "terminal-v3" && p.lines.length > MOST_LINES)
+    return {
+      ok: false,
+      problems: [
+        `${design} holds at most ${MOST_LINES} lines: draw a log in terminal-v3`,
+      ],
+    }
   const heading = cardHeading(p, g)
   if (!heading.ok) return heading
   const stamp = drawStamp(p.stamp, g)
@@ -236,7 +316,12 @@ export function drawTerminal(
   )
   const textX = box.x + PAD_X + BADGE_COLUMN
   const width = box.x + box.width - PAD_X - textX
+  const log = design === "terminal-v3"
   const problems = p.lines.flatMap((l, i) => {
+    if (log) {
+      const words = wordsProblem(`line ${i + 1}`, lineText(l))
+      return words === null ? [] : [words]
+    }
     const reach =
       opens[i] === true && l.badge !== undefined
         ? openWidth(l.badge, BADGE_PX)
@@ -271,8 +356,43 @@ export function drawTerminal(
   const areaY = box.y + BAR_PX
   const areaHeight = box.height - BAR_PX
   const linesHeight = p.lines.length * pitch - ROW_GAP
-  if (linesHeight > areaHeight - 2 * PAD_Y)
+  if (!log && linesHeight > areaHeight - 2 * PAD_Y)
     problems.push(`${p.lines.length} lines don't fit the window`)
+  // v3 sets its lines flush left across the window, wrapped, and scrolls.
+  const logPitch = LOG_SIZE_PX * LINE_HEIGHT
+  // A badge column when any line has a badge, and room for the widest one
+  // that spells itself out, so a row moved aside for it never leaves the window.
+  const badged = p.lines.some((l) => l.badge !== undefined)
+  const logX = box.x + PAD_X + (badged ? BADGE_COLUMN : 0)
+  const reach = Math.max(
+    0,
+    ...p.lines.map((l, i) =>
+      opens[i] === true && l.badge !== undefined
+        ? openWidth(l.badge, BADGE_PX)
+        : 0
+    )
+  )
+  const per = Math.floor(
+    (box.x + box.width - PAD_X - reach - logX) / monoWidth("m", LOG_SIZE_PX)
+  )
+  const logDrawing: LogDrawing | undefined = log
+    ? {
+        x: logX,
+        top: areaY + PAD_Y,
+        pitch: logPitch,
+        holds: Math.floor((areaHeight - 2 * PAD_Y) / logPitch),
+        rows: p.lines.flatMap((l, line) =>
+          wrapped(spansOf(l), per).map((spans, wrap) => ({
+            line,
+            wrap,
+            spans,
+            atMs: times[line] ?? 0,
+            badge: wrap === 0 ? l.badge : undefined,
+            opens: wrap === 0 && (opens[line] ?? false),
+          }))
+        ),
+      }
+    : undefined
   if (problems.length > 0) return { ok: false, problems }
   const top = areaY + (areaHeight - linesHeight) / 2
   const flat = (b: Box, radiusPx = 0): Panel => ({
@@ -312,7 +432,8 @@ export function drawTerminal(
               y: box.y + (BAR_PX - BAR_SIZE_PX * LINE_HEIGHT) / 2,
               text: barText,
             },
-      lines: p.lines.map((l, i) => ({
+      log: logDrawing,
+      lines: (log ? [] : p.lines).map((l, i) => ({
         x: textX,
         y: top + i * pitch,
         spans: spansOf(l),
@@ -344,7 +465,8 @@ function typedSpans(
 
 /** The window `t` ms into its scene: the lines that have appeared so far. */
 export function terminalAt(d: TerminalDrawing, t: number): TerminalFrame {
-  const { lines, ...still } = d
+  if (d.log !== undefined) return logAt(d, d.log, t)
+  const { lines, log: _, ...still } = d
   const rows = lines.flatMap((l, line) => {
     const atMs = l.atMs
     if (t < atMs) return []
@@ -363,7 +485,19 @@ export function terminalAt(d: TerminalDrawing, t: number): TerminalFrame {
           )
     const x = l.x + (badge === null ? 0 : openReach(badge))
     if (l.typed === 0)
-      return [{ line, x, y, spans: l.spans, opacity, badge, cursor: null }]
+      return [
+        {
+          line,
+          x,
+          y,
+          spans: l.spans,
+          opacity,
+          badge,
+          cursor: null,
+          wrap: undefined,
+          sizePx: undefined,
+        },
+      ]
     const shown = Math.max(
       0,
       Math.min(
@@ -390,10 +524,51 @@ export function terminalAt(d: TerminalDrawing, t: number): TerminalFrame {
               width: SIZE_PX * 0.6,
               height: SIZE_PX * 1.15,
             },
+        wrap: undefined,
+        sizePx: undefined,
       },
     ]
   })
   return { ...still, rows }
+}
+
+/**
+ * The live log `t` ms into its scene: every row whose line has appeared,
+ * the newest `holds` of them, from the window's top; each line fades in as
+ * a card's item does, without rising, since the rows above it scroll.
+ */
+function logAt(d: TerminalDrawing, log: LogDrawing, t: number): TerminalFrame {
+  const { lines: _, log: __, ...still } = d
+  const shown = log.rows.filter((r) => t >= r.atMs).slice(-log.holds)
+  return {
+    ...still,
+    rows: shown.map((r, i) => {
+      const y = log.top + i * log.pitch
+      const { opacity } = appearing(t, r.atMs)
+      const badge =
+        r.badge === undefined
+          ? null
+          : badgeAt(
+              r.badge,
+              log.x - BADGE_COLUMN,
+              y + (log.pitch - BADGE_PX) / 2,
+              BADGE_PX,
+              opacity,
+              r.opens ? openness(t - r.atMs) : 0
+            )
+      return {
+        line: r.line,
+        x: log.x + (badge === null ? 0 : openReach(badge)),
+        y,
+        spans: r.spans,
+        opacity,
+        badge,
+        cursor: null,
+        wrap: r.wrap,
+        sizePx: LOG_SIZE_PX,
+      }
+    }),
+  }
 }
 
 /** The boxes the card covers: its heading, its window and its stamp. */

@@ -147,6 +147,18 @@ quotes.
   picture on starts it whole again.
 - **Charts, code and treemaps get the screen to themselves,** with no footage behind them.
   Show real code at its commit, never a simulated terminal.
+- **A live log is a real capture,** shown as it printed: a `log` card in the script names the
+  capture by its path from the script, and the recorder draws it as the terminal burn-in's
+  `terminal-v3` (C2672). Its lines appear at the times the capture gives, wrap rather than
+  being cut, and scroll once the window is full; the lines holding `keep` (the tag the
+  essay points at, such as `SomeUI`) are in the key colour, the rest muted. `command` shows
+  what was run first, `from` and `to` pick the capture's lines, and `speed` plays it faster
+  (or, under 1, slower). Make the capture with a timestamping tee:
+  `<command> 2>&1 | while IFS= read -r l; do printf '%s %s\n' "$(date +%H:%M:%S.%3N)" "$l"; done > run.log`.
+  `adb logcat` prints its own times, so a phone's log needs no tee. The capture is the
+  episode's data and stays in its Drive folder, never the repo. The card refuses a line that
+  gives a value (`NAME=value`) or uses a character its type lacks, naming it: pick a range
+  without one.
 - **A picture stays up while people reply to it,** the owner's turns included, until the next
   picture, card or chapter. A clip held over several turns plays on rather than restarting
   (`packages/video-render/src/turn-pictures.ts`).

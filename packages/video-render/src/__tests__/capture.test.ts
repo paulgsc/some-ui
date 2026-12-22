@@ -1,0 +1,75 @@
+import { describe, expect, it } from "vitest"
+
+import {
+  CAPTURE_TIMING,
+  captureLines,
+  captureTime,
+} from "@video-render/capture"
+
+/** A logcat-shaped capture, synthetic: two of the app's lines among others. */
+const LOGCAT = [
+  "12-22 07:41:12.000 D Bluetooth: scan",
+  "12-22 07:41:12.500 I SomeUI: device storage: opened",
+  "  a continuation line with no time",
+  "12-22 07:41:14.000 W SomeUI: foreign-failure [car-bluetooth] refused",
+].join("\n")
+
+describe("a capture as a live log's lines", () => {
+  it("reads a line's time, with or without a logcat date, and none from a line without one", () => {
+    expect(captureTime("07:41:12.250 hello")).toBe(
+      ((7 * 60 + 41) * 60 + 12) * 1000 + 250
+    )
+    expect(captureTime("12-22 07:41:12.250 I x")).toBe(
+      captureTime("07:41:12.250 x")
+    )
+    expect(captureTime("  no time here")).toBeNull()
+  })
+
+  it("times each line from the first, after the command, a line without a time at the one above, the kept tag in the key colour", () => {
+    const r = captureLines(`${LOGCAT}\n`, {
+      command: "adb logcat -s SomeUI",
+      keep: "SomeUI",
+    })
+    if (!r.ok) throw new Error(r.problems.join("; "))
+    const start = CAPTURE_TIMING.commandMs + CAPTURE_TIMING.firstLineMs
+    expect(r.lines).toEqual([
+      {
+        prompt: "$",
+        keyword: "adb logcat -s SomeUI",
+        atMs: CAPTURE_TIMING.commandMs,
+      },
+      { comment: "12-22 07:41:12.000 D Bluetooth: scan", atMs: start },
+      {
+        keyword: "12-22 07:41:12.500 I SomeUI: device storage: opened",
+        atMs: start + 500,
+      },
+      { comment: "  a continuation line with no time", atMs: start + 500 },
+      {
+        keyword:
+          "12-22 07:41:14.000 W SomeUI: foreign-failure [car-bluetooth] refused",
+        atMs: start + 2000,
+      },
+    ])
+  })
+
+  it("takes a range of lines, plays it faster, and shows every line as text when nothing is kept", () => {
+    const r = captureLines(LOGCAT, { from: 2, to: 4, speed: 2 })
+    if (!r.ok) throw new Error(r.problems.join("; "))
+    expect(r.lines.map((l) => [Object.keys(l)[0], l.atMs])).toEqual([
+      ["text", CAPTURE_TIMING.commandMs],
+      ["text", CAPTURE_TIMING.commandMs],
+      ["text", CAPTURE_TIMING.commandMs + 750],
+    ])
+  })
+
+  it("refuses a range outside the capture, and a time that runs back", () => {
+    expect(captureLines(LOGCAT, { from: 3, to: 9 })).toEqual({
+      ok: false,
+      problems: ["lines 3 to 9 aren't in a capture of 4 lines"],
+    })
+    expect(captureLines("07:00:02.000 b\n07:00:01.000 a")).toEqual({
+      ok: false,
+      problems: ["line 2 is timed before the line above it"],
+    })
+  })
+})
