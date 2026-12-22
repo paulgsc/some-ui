@@ -25,12 +25,23 @@
  * character the type lacks), the same at any count. Its Tolerance: a sheet
  * with any other row may be refused for fitting, only by that row's
  * number; and a sheet whose rows are given times out of order is outside
- * it (`__tests__/cheat-sheet.test.ts`, "CH1").
+ * it (`__tests__/cheat-sheet.test.ts`, "CH1"). CH1 is a promise about
+ * `sheet-v1`'s rows, which carry none of `sheet-v2`'s parts.
+ *
+ * Design `sheet-v2`, the pause card (#2980, the owner's pick of the
+ * explainer's look, C2671): the sheet an explainer shows while the listener
+ * pauses to act. Over its rows, what the steps assume the listener's
+ * machine already has (`assumes`); on each row, over its task, the device
+ * the step happens on (`on`), and under its command what the command does
+ * and what it doesn't (`does`, `doesnt`), each said in words, never by
+ * colour alone. `sheet-v1` refuses a sheet that gives any of them, as
+ * `bars-v1` refuses a highlight, and the sheet is drawn in `sheet-v2`.
  */
 
 import { z } from "zod"
 
 import {
+  BADGE_COLOUR,
   badgeAt,
   BadgeStateSchema,
   openness,
@@ -51,6 +62,7 @@ import {
   itemTimes,
   moved,
   movedBlock,
+  plainWordsProblem,
   wordsProblem,
   type Command,
   type CommandType,
@@ -60,15 +72,34 @@ import type { Box, Geometry } from "./geometry"
 import { INK, textBoxes, type TextFrame } from "./journal"
 import { monoWidth } from "./mono"
 import type { Parsed } from "./parsed"
-import { barlow, setText, widthOf, type TextBlock } from "./text"
+import {
+  barlow,
+  setText,
+  widthOf,
+  type TextBlock,
+  type TextStyle,
+} from "./text"
 
-export const CHEAT_SHEET_DESIGNS = ["sheet-v1"] as const
+export const CHEAT_SHEET_DESIGNS = ["sheet-v1", "sheet-v2"] as const
+export type CheatSheetDesign = (typeof CHEAT_SHEET_DESIGNS)[number]
+
+/** Where a pause card's step happens (`sheet-v2`), as its label says it. */
+const DEVICES = {
+  laptop: "On the laptop",
+  phone: "On the phone",
+} as const
 
 const RowSchema = z.strictObject({
   badge: BadgeStateSchema.optional(),
   task: z.string().min(1),
   command: z.string().min(1),
   note: z.string().default(""),
+  /** `sheet-v2`: the device the step happens on. */
+  on: z.enum(["laptop", "phone"]).optional(),
+  /** `sheet-v2`: what the command does. */
+  does: z.string().default(""),
+  /** `sheet-v2`: what it doesn't do, so the listener knows it is safe. */
+  doesnt: z.string().default(""),
   atMs: ItemAtSchema,
 })
 
@@ -83,6 +114,8 @@ export const MOST_ROWS = 6
 export const CheatSheetParamsSchema = z.strictObject({
   ...CardHeadSchema.shape,
   rows: z.array(RowSchema).min(1).max(MOST_ROWS),
+  /** `sheet-v2`: what the steps assume the listener's machine already has. */
+  assumes: z.string().default(""),
 })
 
 export type CheatSheetParams = z.infer<typeof CheatSheetParamsSchema>
@@ -91,6 +124,11 @@ type Row = CheatSheetParams["rows"][number]
 /** In the frame's pixels; both frames' shorter side is 1080 (`./geometry`). */
 const TASK = barlow(600, 28, INK.text, 1.3)
 const NOTE = barlow(600, 20, INK.muted, 1.3)
+/** `sheet-v2`'s device label, over a row's task. */
+const ON = barlow(600, 18, INK.accent, 1.3)
+/** `sheet-v2`'s lines under a command: what it does, and what it doesn't. */
+const DOES = barlow(600, 20, BADGE_COLOUR.main, 1.3)
+const DOESNT = barlow(600, 20, BADGE_COLOUR.gap, 1.3)
 const COMMAND_PX = 24
 const COMMAND_LINE = COMMAND_PX * 1.3
 const PAD = 10
@@ -119,6 +157,19 @@ type RowDrawing = {
   readonly task: TextBlock
   readonly command: Command
   readonly note: TextBlock | null
+} & PauseParts
+
+/**
+ * What only `sheet-v2` draws on a row: undefined, never null, when it has
+ * none, so a `sheet-v1` sheet's frames are what they were before it
+ * (`__tests__/cards-golden.test.ts`).
+ */
+type PauseParts = {
+  /** The device label over the task. */
+  readonly on: TextBlock | undefined
+  /** Under the note, what the command does, and what it doesn't. */
+  readonly does: TextBlock | undefined
+  readonly doesnt: TextBlock | undefined
 }
 
 /** The sheet drawn once, for `frameAt` to time. */
@@ -126,6 +177,8 @@ export type CheatSheetDrawing = {
   readonly heading: TextFrame
   readonly stamp: StampLine
   readonly rows: ReadonlyArray<RowDrawing>
+  /** `sheet-v2`: what the steps assume, over the rows; there from the start. */
+  readonly assumes: TextBlock | undefined
 }
 
 type SheetRow = {
@@ -136,12 +189,13 @@ type SheetRow = {
   readonly task: TextBlock
   readonly command: Command
   readonly note: TextBlock | null
-}
+} & PauseParts
 
 export type CheatSheetFrame = {
   readonly heading: TextFrame
   readonly stamp: StampLine
   readonly rows: ReadonlyArray<SheetRow>
+  readonly assumes: TextBlock | undefined
 }
 
 /** The type a command is set in. */
@@ -154,9 +208,10 @@ export const COMMAND_TYPE: CommandType = {
 /**
  * How a sheet's rows are set: down one column, each side by side or
  * stacked; or in two, each side by side, a long task pushing its command
- * along, with its note under the whole row.
+ * along, with its note under the whole row; or, in `sheet-v2`, in two
+ * where a row that can't sit side by side stacks, as in one.
  */
-type ColumnSet = "one" | "two"
+type ColumnSet = "one" | "two" | "two-stacking"
 
 /**
  * A row set from `y`: side by side when it fits there with room for its
@@ -172,7 +227,7 @@ function setRow(
 ): Omit<RowDrawing, "opens" | "atMs"> | null {
   const side = setRowAs(r, y, box, reach, column, false)
   return (
-    side ?? (column === "one" ? setRowAs(r, y, box, reach, column, true) : null)
+    side ?? (column === "two" ? null : setRowAs(r, y, box, reach, column, true))
   )
 }
 
@@ -187,13 +242,23 @@ function setRowAs(
 ): Omit<RowDrawing, "opens" | "atMs"> | null {
   const left = box.x + PAD + BADGE_COLUMN
   const right = box.x + box.width - PAD - reach
-  const top = y + PAD
+  const on =
+    r.on === undefined
+      ? undefined
+      : setText(
+          DEVICES[r.on],
+          ON,
+          { x: left, y: y + PAD, width: right - left },
+          1
+        )
+  if (on === null) return null
+  const top = on === undefined ? y + PAD : on.box.y + on.box.height
   const commandWidth = monoWidth(r.command, COMMAND_PX)
   // In two columns a task longer than the task column pushes its own
   // command along, since its row can't stack.
   const taskWidth = stacked
     ? right - left
-    : column === "one"
+    : column !== "two"
       ? TASK_WIDTH
       : Math.max(TASK_WIDTH, Math.ceil(widthOf(r.task, TASK)) + 1)
   const task = setText(r.task, TASK, { x: left, y: top, width: taskWidth }, 1)
@@ -204,20 +269,29 @@ function setRowAs(
     ? top + task.box.height
     : top + (task.box.height - COMMAND_LINE) / 2
   // In two columns the note runs under the whole row, from the task's edge.
-  const noteX = column === "one" ? commandX : left
+  const noteX = column !== "two" ? commandX : left
   const noteY =
-    column === "one"
+    column !== "two"
       ? commandY + COMMAND_LINE
       : Math.max(commandY + COMMAND_LINE, top + task.box.height)
-  const note =
-    r.note === ""
-      ? null
-      : setText(r.note, NOTE, { x: noteX, y: noteY, width: right - noteX }, 2)
+  // Under the command: its note, then what it does and what it doesn't,
+  // each up to two lines; null when one doesn't fit.
+  let at = noteY
+  const under = (
+    text: string,
+    style: TextStyle
+  ): TextBlock | null | undefined => {
+    if (text === "") return undefined
+    const b = setText(text, style, { x: noteX, y: at, width: right - noteX }, 2)
+    if (b !== null) at = b.box.y + b.box.height
+    return b
+  }
+  const note = under(r.note, NOTE) ?? null
   if (r.note !== "" && note === null) return null
-  const bottom = Math.max(
-    top + task.box.height,
-    note === null ? noteY : note.box.y + note.box.height
-  )
+  const does = under(r.does === "" ? "" : `Does: ${r.does}`, DOES)
+  const doesnt = under(r.doesnt === "" ? "" : `Doesn't: ${r.doesnt}`, DOESNT)
+  if (does === null || doesnt === null) return null
+  const bottom = Math.max(top + task.box.height, at)
   return {
     panel: { x: box.x, y, width: box.width, height: bottom + PAD - y },
     badgeX: box.x + PAD,
@@ -226,6 +300,9 @@ function setRowAs(
     task,
     command: { x: commandX, y: commandY, text: r.command },
     note,
+    on,
+    does,
+    doesnt,
   }
 }
 
@@ -244,9 +321,15 @@ function layRows(
   p: CheatSheetParams,
   columns: ReadonlyArray<Box>,
   times: ReadonlyArray<number>,
-  opens: ReadonlyArray<boolean>
+  opens: ReadonlyArray<boolean>,
+  design: CheatSheetDesign
 ): Laid {
-  const columnSet: ColumnSet = columns.length === 1 ? "one" : "two"
+  const columnSet: ColumnSet =
+    columns.length === 1
+      ? "one"
+      : design === "sheet-v2"
+        ? "two-stacking"
+        : "two"
   const each = Math.ceil(p.rows.length / columns.length)
   const problems: Array<string> = []
   const rows: Array<RowDrawing> = []
@@ -264,7 +347,7 @@ function layRows(
         problems.push(
           open
             ? `row ${i + 1} doesn't fit while its badge spells itself out`
-            : columnSet === "one"
+            : columnSet !== "two"
               ? `row ${i + 1} doesn't fit`
               : `row ${i + 1} doesn't fit: ${p.rows.length} rows take two columns, and its command doesn't fit beside its task in one`
         )
@@ -297,7 +380,11 @@ function twoColumns(box: Box): ReadonlyArray<Box> | null {
  * is set depends on its column alone, never on the rows around it, so such
  * a row draws at any count.
  */
-export function holdsAtEveryCount(r: Row, g: Geometry): boolean {
+export function holdsAtEveryCount(
+  given: z.input<typeof RowSchema>,
+  g: Geometry
+): boolean {
+  const r = RowSchema.parse(given)
   const body = cardBody(g)
   const reach = r.badge === undefined ? 0 : openWidth(r.badge, BADGE_PX)
   if (setRow(r, body.y, body, reach, "one") === null) return false
@@ -307,15 +394,51 @@ export function holdsAtEveryCount(r: Row, g: Geometry): boolean {
   )
 }
 
+/** What a sheet gives that only `sheet-v2` draws. */
+const pauseParts = (p: CheatSheetParams): ReadonlyArray<string> => [
+  ...(p.assumes === "" ? [] : ["what it assumes"]),
+  ...p.rows.flatMap((r, i) =>
+    r.on !== undefined || r.does !== "" || r.doesnt !== ""
+      ? [`row ${i + 1}'s device or what it does`]
+      : []
+  ),
+]
+
 export function drawCheatSheet(
   p: CheatSheetParams,
-  g: Geometry
+  g: Geometry,
+  design: CheatSheetDesign = "sheet-v1"
 ): Parsed<CheatSheetDrawing> {
+  const parts = pauseParts(p)
+  if (design === "sheet-v1" && parts.length > 0)
+    return {
+      ok: false,
+      problems: [
+        `sheet-v1 draws no ${parts.join(", ")}: draw the card in sheet-v2`,
+      ],
+    }
   const heading = cardHeading(p, g)
   if (!heading.ok) return heading
   const stamp = drawStamp(p.stamp, g)
   if (!stamp.ok) return stamp
-  const box = cardBody(g)
+  const body = cardBody(g)
+  const assumes =
+    p.assumes === ""
+      ? undefined
+      : setText(`Assumes: ${p.assumes}`, NOTE, body, 2)
+  if (assumes === null)
+    return { ok: false, problems: ["what it assumes doesn't fit in two lines"] }
+  // The rows start under what the steps assume.
+  const box =
+    assumes === undefined
+      ? body
+      : {
+          ...body,
+          y: assumes.box.y + assumes.box.height + ROW_GAP,
+          height:
+            body.height -
+            (assumes.box.y + assumes.box.height + ROW_GAP - body.y),
+        }
   const times = itemTimes(p.rows.map((r) => r.atMs))
   const opens = badgesOpening(
     p.rows.map((r) => r.badge),
@@ -325,19 +448,25 @@ export function drawCheatSheet(
   const words = p.rows.flatMap((r, i) => {
     const w = wordsProblem(
       `row ${i + 1}`,
-      [r.task, r.command, r.note].join("\n"),
+      [r.task, r.command, r.note, r.does, r.doesnt].join("\n"),
       { what: `row ${i + 1}'s command`, text: r.command }
     )
     return w === null ? [] : [w]
   })
-  if (words.length > 0) return { ok: false, problems: words }
-  const one = layRows(p, [box], times, opens)
+  const assumed =
+    p.assumes === "" ? null : plainWordsProblem("what it assumes", p.assumes)
+  if (words.length > 0 || assumed !== null)
+    return {
+      ok: false,
+      problems: [...words, ...(assumed === null ? [] : [assumed])],
+    }
+  const one = layRows(p, [box], times, opens, design)
   const two = twoColumns(box)
   // One column while it holds them; else two, where the body is wide enough.
   const laid =
     one.problems.length > 0 || one.fits || two === null
       ? one
-      : layRows(p, two, times, opens)
+      : layRows(p, two, times, opens, design)
   const problems = [
     ...laid.problems,
     ...(laid.fits || laid.problems.length > 0
@@ -348,7 +477,12 @@ export function drawCheatSheet(
     ? { ok: false, problems }
     : {
         ok: true,
-        value: { heading: heading.value, stamp: stamp.value, rows: laid.rows },
+        value: {
+          heading: heading.value,
+          stamp: stamp.value,
+          rows: laid.rows,
+          assumes,
+        },
       }
 }
 
@@ -378,15 +512,27 @@ export function cheatSheetAt(d: CheatSheetDrawing, t: number): CheatSheetFrame {
         task: movedBlock(r.task, dx, risePx),
         command: moved(r.command, dx, risePx),
         note: r.note === null ? null : movedBlock(r.note, dx, risePx),
+        on: shifted(r.on, dx, risePx),
+        does: shifted(r.does, dx, risePx),
+        doesnt: shifted(r.doesnt, dx, risePx),
       },
     ]
   })
-  return { heading: d.heading, stamp: d.stamp, rows }
+  return { heading: d.heading, stamp: d.stamp, rows, assumes: d.assumes }
 }
+
+/** A `sheet-v2` part moved with its row, or undefined, as it was. */
+const shifted = (
+  b: TextBlock | undefined,
+  dx: number,
+  dy: number
+): TextBlock | undefined =>
+  b === undefined ? undefined : movedBlock(b, dx, dy)
 
 /** The boxes the card covers: its heading, its rows' panels and its stamp. */
 export const cheatSheetBoxes = (f: CheatSheetFrame): ReadonlyArray<Box> => [
   ...textBoxes(f.heading),
+  ...(f.assumes === undefined ? [] : [f.assumes.box]),
   ...f.rows.map((r) => r.panel),
   f.stamp.box,
 ]

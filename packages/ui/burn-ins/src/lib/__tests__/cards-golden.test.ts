@@ -36,8 +36,13 @@ const CARDS_KINDS: ReadonlyArray<Kind> = [
   "host",
 ]
 
-/** Designs added since the pin, which it leaves out (with the sideline captions sample): the sideline caption look (PDIP2). */
-const LATER: ReadonlyArray<string> = ["sideline"]
+/**
+ * Designs added since the pin, which it leaves out (with the sideline
+ * captions sample): the sideline caption look (PDIP2), and the pause card
+ * (`sheet-v2`, #2980), whose plain sheets its own test holds equal to
+ * `sheet-v1`'s.
+ */
+const LATER: ReadonlyArray<string> = ["sideline", "sheet-v2"]
 
 /** Every sample of every cards kind, in every design, drawn every 50 ms. */
 function drawn(): string {

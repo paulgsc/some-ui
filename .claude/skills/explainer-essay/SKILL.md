@@ -17,6 +17,8 @@ to follow. The owner's own words behind every rule are on #2980.
    and an ending the owner can act on. Write the notes file (`<name>-v<n>.md`): what the audio
    says is there, every command and file name exactly, and, when the essay hands out
    exercises, a ready-to-paste block for a Claude session in case the owner gets stuck.
+   For an essay that will be a video, give each step the owner pauses to take a `pause` card
+   in the script (the section's "The look").
 4. **Make it:**
 
    ```sh

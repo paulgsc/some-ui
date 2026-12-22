@@ -5,6 +5,7 @@ import { cardBody, ITEM } from "@burn-ins/lib/cards"
 import {
   holdsAtEveryCount,
   MOST_ROWS,
+  type CheatSheetDesign,
   type CheatSheetFrame,
 } from "@burn-ins/lib/cheat-sheet"
 import {
@@ -24,19 +25,18 @@ const stamped = (params: object): object => ({
 
 const sheet = (
   params: object,
-  frame: FrameSize = LANDSCAPE
+  frame: FrameSize = LANDSCAPE,
+  design: CheatSheetDesign = "sheet-v1"
 ): ReturnType<typeof prepare> =>
-  prepare(
-    { kind: "cheat-sheet", design: "sheet-v1", params: stamped(params) },
-    frame
-  )
+  prepare({ kind: "cheat-sheet", design, params: stamped(params) }, frame)
 
 const at = (
   params: object,
   t: number,
-  frame: FrameSize = LANDSCAPE
+  frame: FrameSize = LANDSCAPE,
+  design: CheatSheetDesign = "sheet-v1"
 ): CheatSheetFrame => {
-  const p = sheet(params, frame)
+  const p = sheet(params, frame, design)
   if (!p.ok) throw new Error(p.problems.join("; "))
   const f = frameAt(p.value, t)
   if (f.kind !== "cheat-sheet") throw new Error(f.kind)
@@ -436,5 +436,95 @@ describe("the cheat-sheet card", () => {
           `the cheat-sheet burn-in (sheet-v1): row ${i} doesn't fit: 5 rows take two columns, and its command doesn't fit beside its task in one`
       )
     )
+  })
+})
+
+/** The car-and-clock essay's laptop capture, as the owner's pick draws it (#2980). */
+const LAPTOP_CAPTURE = {
+  kicker: "PAUSE HERE",
+  title: "Save the phone's log",
+  assumes:
+    "adb on the laptop, USB debugging on, the phone plugged in and allowed",
+  rows: [
+    {
+      on: "laptop",
+      task: "Empty the log",
+      command: "adb logcat -c",
+      does: "empties Android's running log, so the file starts at your try",
+      doesnt: "touch the app, its data, or its own failure log",
+    },
+    {
+      on: "laptop",
+      task: "Start saving",
+      command: "adb logcat -s SomeUI > choose.log",
+      does: "saves the app's own lines into choose.log until Ctrl-C",
+      doesnt: "send anything anywhere, or change the phone",
+    },
+    {
+      on: "phone",
+      task: "Try it again",
+      command: "Settings > My car's Bluetooth > Choose",
+    },
+    {
+      on: "laptop",
+      task: "Stop saving",
+      command: "Ctrl-C",
+      does: "ends the file, choose.log",
+    },
+  ],
+}
+
+describe("the pause card (sheet-v2)", () => {
+  it("draws what the steps assume over the rows, each row's device over its task, and what its command does and doesn't under it, in both frames", () => {
+    for (const frame of [LANDSCAPE, PORTRAIT]) {
+      const f = at(LAPTOP_CAPTURE, END, frame, "sheet-v2")
+      expect(f.assumes?.rows.join(" ")).toContain("Assumes: adb on the laptop")
+      const top = f.rows[0]?.panel.y ?? 0
+      expect(
+        (f.assumes?.box.y ?? 0) + (f.assumes?.box.height ?? 0)
+      ).toBeLessThan(top)
+      expect(f.rows.map((r) => r.on?.rows.join(" "))).toEqual([
+        "On the laptop",
+        "On the laptop",
+        "On the phone",
+        "On the laptop",
+      ])
+      const first = f.rows[0]
+      expect(first?.does?.rows.join(" ")).toMatch(/^Does: empties/)
+      expect(first?.doesnt?.rows.join(" ")).toMatch(/^Doesn't: touch/)
+      // Each said in words, and the two never in the same colour.
+      expect(first?.does?.style.colour).not.toBe(first?.doesnt?.style.colour)
+      expect((first?.on?.box.y ?? 0) < (first?.task.box.y ?? 0)).toBe(true)
+      expect((first?.does?.box.y ?? 0) < (first?.doesnt?.box.y ?? 0)).toBe(true)
+      expect([f.rows[2]?.does, f.rows[2]?.doesnt]).toEqual([
+        undefined,
+        undefined,
+      ])
+      // Four steps take the 16:9 body's two columns, a long command stacked under its task.
+      const columns = new Set(f.rows.map((r) => r.panel.x))
+      expect(columns.size).toBe(frame === LANDSCAPE ? 2 : 1)
+    }
+  })
+
+  it("draws a plain sheet as sheet-v1 sets it, and sheet-v1 refuses a pause card's parts, naming them", () => {
+    const plain = at(BY_HAND, END, LANDSCAPE, "sheet-v2")
+    const v1 = at(BY_HAND, END)
+    expect(plain.rows.map((r) => r.panel)).toEqual(v1.rows.map((r) => r.panel))
+    expect(plain).toEqual(v1)
+    const p = sheet(LAPTOP_CAPTURE)
+    expect(p.ok ? [] : p.problems).toEqual([
+      "the cheat-sheet burn-in (sheet-v1): sheet-v1 draws no what it assumes, row 1's device or what it does, row 2's device or what it does, row 3's device or what it does, row 4's device or what it does: draw the card in sheet-v2",
+    ])
+  })
+
+  it("refuses what it assumes when it runs past two lines", () => {
+    const p = sheet(
+      { ...LAPTOP_CAPTURE, assumes: "adb on the laptop ".repeat(30) },
+      LANDSCAPE,
+      "sheet-v2"
+    )
+    expect(p.ok ? [] : p.problems).toEqual([
+      "the cheat-sheet burn-in (sheet-v2): what it assumes doesn't fit in two lines",
+    ])
   })
 })

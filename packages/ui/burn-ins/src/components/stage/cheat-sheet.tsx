@@ -10,7 +10,7 @@ import {
 import { COMMAND_TYPE, type CheatSheetFrame } from "@burn-ins/lib/cheat-sheet"
 import { INK } from "@burn-ins/lib/journal"
 
-/** The cheat sheet: its heading, then each row that has appeared. */
+/** The cheat sheet: its heading, what it assumes (`sheet-v2`), then each row that has appeared. */
 export const CheatSheetLayer = ({
   frame,
   units,
@@ -22,6 +22,12 @@ export const CheatSheetLayer = ({
     <>
       <TextLayer frame={frame.heading} units={units} />
       <Stamp stamp={frame.stamp} units={units} />
+      {frame.assumes === undefined ? null : (
+        <TextLayer
+          frame={{ panels: [], blocks: [frame.assumes] }}
+          units={units}
+        />
+      )}
       {frame.rows.map((r) => {
         // Faded by its own colours, never a layer's opacity (C312).
         const faded = (colour: string): string => withAlpha(colour, r.opacity)
@@ -38,9 +44,9 @@ export const CheatSheetLayer = ({
                     radiusPx: 10,
                   },
                 ],
-                blocks: (r.note === null ? [r.task] : [r.task, r.note]).map(
-                  (b) => fadedBlock(b, r.opacity)
-                ),
+                blocks: [r.on, r.task, r.note, r.does, r.doesnt]
+                  .filter((b) => b !== null && b !== undefined)
+                  .map((b) => fadedBlock(b, r.opacity)),
               }}
               units={units}
             />

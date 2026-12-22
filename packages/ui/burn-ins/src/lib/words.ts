@@ -191,6 +191,11 @@ export const WORDS = {
       about:
         "A dark panel per row: the task in plain type, its command in blue monospace, a muted note under it.",
     },
+    "sheet-v2": {
+      name: "Pause card",
+      about:
+        "The rows as a pause to act on: what the steps assume over them, the device each step is on over its task, and under its command what it does in green and what it doesn't in amber, each said in words.",
+    },
     "legend-v1": {
       name: "Key",
       about:
@@ -286,6 +291,7 @@ export const WORDS = {
     | "terminal-v1"
     | "terminal-v2"
     | "sheet-v1"
+    | "sheet-v2"
     | "legend-v1"
     | "rule-v1"
     | "flow-v1"

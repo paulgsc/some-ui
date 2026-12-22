@@ -273,6 +273,50 @@ is ever committed. That is the owner's never-list, which `record:explainer` hold
 work folder inside any git work tree (C2633, C2634). The model is
 the original Chatterbox, the one version D was made with (C2632).
 
+### The look
+
+The owner's pick, 2026-12-22, from four prototypes (Drive `podcast/visual-prototypes/`):
+"go with the mix the session suggested" (#2980). An essay that's a video, not audio alone,
+draws:
+
+- **While explaining,** the thing working: a real log or terminal capture, never a simulated
+  one (above, "What is on screen").
+- **At each pause, the pause card:** a `pause` card in the script, which the recorder draws as
+  the cheat-sheet burn-in's `sheet-v2` (C2671). Its kicker says "PAUSE HERE", and over its
+  steps it says what they assume the machine already has (`assumes`: "adb on the laptop, USB
+  debugging on, …"). Each step names the device it happens on (`on`: `laptop` or `phone`), the
+  task, the exact command or the taps, what the command does (`does`) and what it doesn't
+  (`doesnt`), so the owner can tell it's safe to run. Every command on it is one you ran.
+  Pointing at the app's own screen uses screened footage from `podcast/backgrounds`.
+- **The cast** only at the opening and in the question turns, off the screen at a pause.
+
+```json
+{
+  "n": 18,
+  "who": "tb",
+  "said": "Plug the phone in. The two commands are on screen…",
+  "card": {
+    "kind": "pause",
+    "title": "Save the phone's log",
+    "assumes": "adb on the laptop, USB debugging on, the phone plugged in and allowed",
+    "steps": [
+      {
+        "on": "laptop",
+        "task": "Empty the log",
+        "command": "adb logcat -c",
+        "does": "empties Android's running log",
+        "doesnt": "touch the app or its data"
+      },
+      {
+        "on": "phone",
+        "task": "Try it again",
+        "command": "Settings > My car's Bluetooth > Choose"
+      }
+    ]
+  }
+}
+```
+
 ### Making one
 
 `pnpm --filter www record:explainer --episode <episode.json> --script <script.json> --work
