@@ -360,9 +360,7 @@ function cardOf(
           n === null
             ? `${c.source}'s command`
             : `${c.source} line ${String(n)}`,
-          Object.values(l)
-            .filter((v) => typeof v === "string")
-            .join("")
+          l
         )
         return why === null ? [] : [why]
       })

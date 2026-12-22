@@ -77,11 +77,14 @@ export function captureLines(
   | { readonly ok: false; readonly problems: ReadonlyArray<string> } {
   const all = text
     .replace(/\r/gu, "")
-    .replace(/\n+$/u, "")
+    .replace(/\n$/u, "")
     .split("\n")
     .map((l) => l.replace(/\t/gu, "    "))
+  // The last line that says something: a file's final newline ends a line.
+  let said = all.length
+  while (said > 0 && (all[said - 1] ?? "").trim() === "") said -= 1
   const from = o.from ?? 1
-  const to = o.to ?? all.length
+  const to = o.to ?? Math.max(said, 1)
   const speed = o.speed ?? 1
   if (from < 1 || to > all.length || from > to)
     return {

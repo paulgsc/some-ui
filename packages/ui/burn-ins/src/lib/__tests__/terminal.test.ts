@@ -4,7 +4,12 @@ import { ITEM, valueProblem } from "@burn-ins/lib/cards"
 import { LANDSCAPE, PORTRAIT, type FrameSize } from "@burn-ins/lib/geometry"
 import { SAMPLES, STILL_SAMPLE_MS } from "@burn-ins/lib/samples"
 import type { TerminalFrame } from "@burn-ins/lib/terminal"
-import { MOST_LINES, MOST_LOG_LINES, TYPING } from "@burn-ins/lib/terminal"
+import {
+  logLineProblem,
+  MOST_LINES,
+  MOST_LOG_LINES,
+  TYPING,
+} from "@burn-ins/lib/terminal"
 import { describe, expect, it } from "vitest"
 import { z } from "zod"
 
@@ -450,5 +455,17 @@ describe("the live log (terminal-v3)", () => {
     expect(p.ok ? [] : p.problems.join(" ")).toMatch(
       /lines 1 to 40 appear at once in 40 rows, more than the window's \d+: give them times apart/
     )
+  })
+
+  it("checks a capture's line from its parts as the window shows them, the prompt and a space first", () => {
+    expect(
+      logLineProblem("the command", {
+        prompt: "$",
+        keyword: "FOO=bar adb logcat",
+      })
+    ).toMatch(/^the command gives FOO a value/)
+    expect(
+      logLineProblem("line 3", { comment: "07:00:00.000 D scan done" })
+    ).toBeNull()
   })
 })

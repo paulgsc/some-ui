@@ -267,10 +267,17 @@ const typedOf = (l: Line, design: TerminalDesign): number =>
 
 /**
  * Why a line of a live log, named `what`, can't be shown, or null: it gives
- * a value, or has a character the monospace lacks (`./cards`' rules).
+ * a value, or has a character the monospace lacks (`./cards`' rules), read
+ * from its parts as the window shows them, the prompt and a space first.
  */
-export const logLineProblem = (what: string, text: string): string | null =>
-  wordsProblem(what, text)
+export const logLineProblem = (
+  what: string,
+  line: Partial<Pick<Line, "prompt" | "keyword" | "text" | "comment">>
+): string | null =>
+  wordsProblem(
+    what,
+    lineText({ prompt: "", keyword: "", text: "", comment: "", ...line })
+  )
 
 /** `spans` cut into rows of at most `per` characters, colours kept. */
 function wrapped(

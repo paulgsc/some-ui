@@ -90,7 +90,14 @@ describe("a capture as a live log's lines", () => {
     expect(r.numbers).toEqual([null, 1, 3])
     expect(captureLines("\n  \n")).toEqual({
       ok: false,
-      problems: ["lines 1 to 2 are blank: there is nothing to show"],
+      problems: ["lines 1 to 1 are blank: there is nothing to show"],
+    })
+    // A blank line at the end is still a line of the capture, by its number.
+    expect(captureLines("07:00:00.000 a\nb\n\n\n", { to: 3 }).ok).toBe(true)
+    // A file's final newline ends its last line; it adds none.
+    expect(captureLines("a\nb\n", { to: 3 })).toEqual({
+      ok: false,
+      problems: ["lines 1 to 3 aren't in a capture of 2 lines"],
     })
   })
 
