@@ -202,7 +202,7 @@ export type WhatIfRun =
   | { readonly kind: "notApplied"; readonly why: string }
   /** Its `base` isn't the bundle's commit for its repository or an earlier one. */
   | { readonly kind: "foreignBase"; readonly head: string }
-  /** The command couldn't be run at all (no `timeout`, output past its buffer). */
+  /** The command couldn't be run at all (no clone, or more output than is kept). */
   | { readonly kind: "notRun"; readonly why: string }
   | { readonly kind: "ran"; readonly status: number; readonly tail: string }
 

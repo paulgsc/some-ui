@@ -1,12 +1,8 @@
 /**
- * The environment a what-if's command runs in (RR38, #4060, C2612). Its
- * output goes into the week, and so to the mailbox, a third party: so its
- * environment holds only what a build needs, by exact name, and no
- * credential. That is the environment's promise only: the command runs as
- * the routine's user, so any file the routine can read it can read too,
- * the routine's own environment under `/proc` included. It is the
- * routine's own text, and this guards against what an accidental dump of
- * the environment would show, never against a command written to look.
+ * The environment every program the routine runs is given (RR38, #4060,
+ * C2612; #4116, C2761): only what a build needs, by exact name, and no
+ * credential. What keeps the routine's own environment out of its reach is
+ * the runner's (`scripts/apart.ts`), which also sets its home and `/tmp`.
  *
  * An allowlist of exact names, not a denylist of patterns: a credential
  * under a name nobody foresaw (`FOO_KEY_B64`) is left out because it isn't
@@ -25,29 +21,24 @@
  */
 type Env = Readonly<Record<string, string | undefined>>
 
-/** Variables a build needs, by exact name: where the tools are, the proxy, its certificates, the caches. */
-const KEPT = [
-  "PATH",
-  "HOME",
-  "USER",
-  "LANG",
-  "TMPDIR",
+/** Variables naming a file of certificates, which the runner shows the program. */
+export const CERTIFICATES = [
   "NODE_EXTRA_CA_CERTS",
-  "NODE_OPTIONS",
-  "PNPM_HOME",
   "NPM_CONFIG_CAFILE",
   "CURL_CA_BUNDLE",
   "SSL_CERT_FILE",
-  "SSL_CERT_DIR",
   "GIT_SSL_CAINFO",
-  "CARGO_HOME",
   "CARGO_HTTP_CAINFO",
-  "CARGO_TARGET_DIR",
-  "RUSTUP_HOME",
+] as const
+
+/** Variables a build needs, by exact name: where the tools are, the proxy, its certificates. */
+const KEPT = [
+  ...CERTIFICATES,
+  "PATH",
+  "LANG",
+  "NODE_OPTIONS",
+  "SSL_CERT_DIR",
   "RUSTUP_TOOLCHAIN",
-  "XDG_CACHE_HOME",
-  "XDG_CONFIG_HOME",
-  "XDG_DATA_HOME",
   "HTTPS_PROXY",
   "HTTP_PROXY",
   "NO_PROXY",
@@ -87,8 +78,8 @@ function gitConfigOf(env: Env): Env {
   }
 }
 
-/** The environment of a what-if's command, from the routine's `env`. */
-export function whatIfEnv(env: Env): Env {
+/** The environment of a program, from the routine's `env`. */
+export function programEnv(env: Env): Env {
   return {
     ...gitConfigOf(env),
     ...Object.fromEntries(

@@ -128,7 +128,8 @@
       "ignoreDependencies": ["@some-ui/contract-harness"]
     },
     "packages/ui/rust-rounds": {
-      "entry": ["src/index.ts", "src/entry.ts"]
+      "entry": ["src/index.ts", "src/entry.ts"],
+      "ignoreBinaries": ["unshare"]
     },
     "packages/ui/soundbites": {
       "entry": ["src/index.ts", "src/contract.ts", "src/fixtures.ts"]
