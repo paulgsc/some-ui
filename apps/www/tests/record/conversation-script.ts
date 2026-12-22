@@ -39,6 +39,7 @@ import {
   aligned,
   backgroundOf,
   captureLines,
+  chapterSteps,
   conditionTake,
   conversationCutLists,
   ConversationEventSchema,
@@ -48,6 +49,7 @@ import {
   framedBeats,
   framedScene,
   heardTurnTakes,
+  journeySteps,
   laidPodcast,
   parseBackgrounds,
   PODCAST_POLICY,
@@ -439,10 +441,7 @@ function cardOf(
         params: {
           kicker: c.kicker ?? "",
           title: c.title,
-          steps: c.nodes.map((label, k) => ({
-            label,
-            ...(k === c.stage ? { note: "this stop" } : {}),
-          })),
+          steps: journeySteps(c.nodes, c.stage),
         },
       }
     }
@@ -472,25 +471,18 @@ function cardsOf(
   chapters: ReadonlyArray<Chapter>,
   scriptDir: string
 ): Array<TurnCard> {
-  const cards: Array<TurnCard> = chapters.map((c, i) => {
-    // A flow holds five steps: the five parts around this one.
-    const from = Math.max(0, Math.min(i - 1, chapters.length - 5))
-    return {
-      turn: c.at,
-      card: {
-        kind: "flow",
-        design: DESIGNS.flow,
-        params: {
-          kicker: `PART ${String(i + 1)} OF ${String(chapters.length)}`,
-          title: `${c.title}: ${c.sub}`,
-          steps: chapters.slice(from, from + 5).map((d, k) => ({
-            label: `${String(from + k + 1)}. ${d.title}`,
-            note: from + k === i ? "now" : d.sub,
-          })),
-        },
+  const cards: Array<TurnCard> = chapters.map((c, i) => ({
+    turn: c.at,
+    card: {
+      kind: "flow",
+      design: DESIGNS.flow,
+      params: {
+        kicker: `PART ${String(i + 1)} OF ${String(chapters.length)}`,
+        title: `${c.title}: ${c.sub}`,
+        steps: chapterSteps(chapters, i),
       },
-    }
-  })
+    },
+  }))
   const has = new Set(cards.map((c) => c.turn))
   for (const t of turns) {
     const c = t.card
