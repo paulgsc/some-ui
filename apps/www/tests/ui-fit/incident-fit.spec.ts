@@ -37,7 +37,33 @@ const WALK: ReadonlyArray<Stop> = [
     go: (page) =>
       page.getByRole("button", { name: /^Play / }).waitFor({ timeout: 10_000 }),
   },
-  { screen: "first screen", go: (page) => tap(page, /^Play /) },
+  {
+    screen: "what home has",
+    go: async (page): Promise<void> => {
+      await tap(page, "See what home has")
+      await page
+        .getByRole("button", { name: /^Keep .* part 3 on this phone$/ })
+        .waitFor()
+    },
+  },
+  {
+    screen: "home's files, picked to keep, one of them gone",
+    go: async (page): Promise<void> => {
+      await tap(page, "Select")
+      await tap(page, "Select all")
+      await tap(page, /^Keep on this phone/)
+      await page.getByText(/home no longer has it/).waitFor()
+    },
+  },
+  {
+    screen: "first screen",
+    go: async (page): Promise<void> => {
+      // What was kept and what wasn't, each closed: they lie over the card.
+      await tap(page, "Dismiss")
+      await tap(page, "Dismiss")
+      await tap(page, /^Play /)
+    },
+  },
   { screen: "info screen", go: (page) => tap(page, /the whole session/) },
   {
     screen: "round, before the pick",

@@ -33,6 +33,7 @@ import {
 } from "@/lib/topik-content"
 import { WEB_PANEL_KEYS } from "@/lib/web-surface"
 
+import { useHomeSessionFiles } from "./device-leetype-home-files"
 import { useHomeRoutineFiles, useHomeWordSets } from "./device-routine-files"
 import { defineSceneProps, withSceneProps } from "./scene-props"
 import { useLiveLayoutEditor } from "./use-live-layout-editor"
@@ -77,6 +78,12 @@ const useRoutineFromHome =
 const useWordSetsFromHome =
   import.meta.env.VITE_DEVICE_BACKEND === "true"
     ? useHomeWordSets
+    : (): undefined => undefined
+
+/** The LeetType session files the paired home holds (#1916), as `useRoutineFromHome` is. */
+const useSessionFilesFromHome =
+  import.meta.env.VITE_DEVICE_BACKEND === "true"
+    ? useHomeSessionFiles
     : (): undefined => undefined
 
 /** What the player renders: the bound panels, and a note for a web one. */
@@ -151,6 +158,7 @@ export const SessionViewport = ({
   const routineFromHome = useRoutineFromHome()
   const routineFiles = shelves?.routineFiles ?? routineFromHome
   const homeSets = useWordSetsFromHome()
+  const homeSessions = useSessionFilesFromHome()
 
   const paused = useIsPaused()
 
@@ -198,6 +206,7 @@ export const SessionViewport = ({
               ? {
                   store: PHONE_SESSION_FILES,
                   hint: lookIn("leetype-session"),
+                  ...(homeSessions ? { home: homeSessions } : {}),
                 }
               : VIEWER_SESSION_FILES && {
                   store: VIEWER_SESSION_FILES,
@@ -205,7 +214,7 @@ export const SessionViewport = ({
                 },
         },
       }),
-    [shelves, routineFiles, homeSets, paused, opening]
+    [shelves, routineFiles, homeSets, homeSessions, paused, opening]
   )
 
   const renderedLifetimes = useMemo(

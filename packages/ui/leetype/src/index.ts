@@ -31,6 +31,8 @@ export type {
   KeepOutcome,
   SessionFileStore,
 } from "./lib/leetype/session-file-pick"
+// The session files a paired home holds (#1916), which a host asks for.
+export type { HomeFileRead, HomeSessionFiles } from "./lib/leetype/home-files"
 // A spoken answer's take (Def. 9.5): the microphone a host provides.
 export type {
   SpokenTakeNote,

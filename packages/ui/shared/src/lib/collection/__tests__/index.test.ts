@@ -398,6 +398,7 @@ describe("a many-ready act never discards", () => {
       "bringBack",
       "sendHome",
       "keep",
+      "keepHere",
     ])
     expect(
       MANY_DOES.some((does) => /delete|remove|discard|drop/i.test(does))

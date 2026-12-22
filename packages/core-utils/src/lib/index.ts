@@ -49,6 +49,7 @@ export {
 export { fencedBodies, jsonValues } from "./pasted-json"
 export type {
   HomeAnswer,
+  HomeRead,
   HomeBytes,
   HomeRange,
   HomeCall,
