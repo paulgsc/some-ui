@@ -471,11 +471,11 @@ export const Collection = <
   const none =
     shown.elsewhere.length > 0 || shown.rows.some((r) => r.role === "record")
       ? null
-      : records.length === 0 && !shown.chips.some((chip) => chip.picked)
-        ? props.empty
-        : view.filter !== null
-          ? WORDS.noneMatch
-          : WORDS.noneUnder
+      : view.filter !== null && records.length > 0
+        ? WORDS.noneMatch
+        : shown.chips.some((chip) => chip.picked)
+          ? WORDS.noneUnder
+          : props.empty
   // A lone chip, not picked, would filter nothing.
   const grouped =
     shown.chips.length > 1 || shown.chips.some((chip) => chip.picked)
