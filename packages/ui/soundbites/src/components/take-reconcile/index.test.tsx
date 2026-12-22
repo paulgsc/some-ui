@@ -1,15 +1,18 @@
+import { COLLECTION_WORDS } from "@some-ui/shared"
 import type { Player } from "@some-ui/voice-capture"
 import {
   AttentionWayIn,
   TakeReconcile,
 } from "@soundbites/components/take-reconcile"
 import { HEAR_AGAIN_WORDS } from "@soundbites/lib/hear-again/words"
+import { takeName } from "@soundbites/lib/reconcile/kind"
 import type {
   ActAnswer,
   AttentionRead,
   AttentionTake,
 } from "@soundbites/lib/reconcile/model"
 import type { ReconcileHome } from "@soundbites/lib/reconcile/runtime"
+import type { SourcePage } from "@soundbites/lib/reconcile/source"
 import { RECONCILE_WORDS } from "@soundbites/lib/reconcile/words"
 import { act, fireEvent, render, screen, within } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
@@ -73,22 +76,41 @@ function home(
 
 const settle = (): Promise<void> => act(() => Promise.resolve())
 
+/** The build's link to a source page, as a plain anchor. */
+const Link = ({
+  page,
+  className,
+  children,
+}: {
+  page: SourcePage
+  className?: string
+  children: React.ReactNode
+}): React.ReactNode => (
+  <a href={`#${page}`} className={className}>
+    {children}
+  </a>
+)
+
+/** An act's button, as a screen reader names it on `take`. */
+const named = (label: string, take: AttentionTake): string =>
+  W.actName(label, takeName(take))
+
 describe("Takes › Needs your attention (HEARD3)", () => {
-  it("groups the takes by what went wrong, each saying every code it carries", async () => {
+  it("lists every take under a chip for each code it carries, each saying every code", async () => {
     render(
       <TakeReconcile
         ports={{ home: home(listed([FAILED, GARBLED])), player: quietPlayer }}
         pair={null}
+        Link={Link}
       />
     )
     await settle()
-    const groups = screen.getAllByRole("heading", { level: 2 })
-    // Garbled codes come before failed ones, each group under its first code.
-    expect(groups.map((each) => each.textContent)).toEqual([
-      `${W.codes.off_language.name}1`,
-      `${W.codes.deadline.name}1`,
-    ])
-    expect(screen.getAllByText(W.codes.sparse.name).length).toBeGreaterThan(0)
+    const chips = screen.getByRole("group", { name: COLLECTION_WORDS.filters })
+    // Each code a listed take carries has its chip (owner, #3070).
+    for (const code of ["sparse", "off_language", "deadline"] as const) {
+      expect(within(chips).getByText(W.codes[code].name)).toBeTruthy()
+    }
+    expect(screen.getAllByText(W.codes.sparse.name).length).toBeGreaterThan(1)
     expect(screen.getByText(W.heardAs("pt", "en"))).toBeTruthy()
     expect(screen.getByText(W.neverHeard)).toBeTruthy()
   })
@@ -98,10 +120,11 @@ describe("Takes › Needs your attention (HEARD3)", () => {
       <TakeReconcile
         ports={{ home: home(listed([FAILED, GARBLED])), player: quietPlayer }}
         pair={null}
+        Link={Link}
       />
     )
     await settle()
-    const chips = screen.getByRole("navigation", { name: W.chips })
+    const chips = screen.getByRole("group", { name: COLLECTION_WORDS.filters })
     fireEvent.click(within(chips).getByText(W.codes.deadline.name))
     expect(screen.queryByText("“the bar oh checker”")).toBeNull()
     expect(screen.getByText(W.neverHeard)).toBeTruthy()
@@ -112,6 +135,7 @@ describe("Takes › Needs your attention (HEARD3)", () => {
       <TakeReconcile
         ports={{ home: home(listed([FAILED, GARBLED])), player: quietPlayer }}
         pair={null}
+        Link={Link}
         only={{
           ids: new Set(["r1"]),
           banner: <p>The take an essay waits on</p>,
@@ -129,6 +153,7 @@ describe("Takes › Needs your attention (HEARD3)", () => {
       <TakeReconcile
         ports={{ home: home(listed([FAILED])), player: quietPlayer }}
         pair={null}
+        Link={Link}
         only={{
           ids: new Set(["r1"]),
           banner: <p>The take an essay waits on</p>,
@@ -150,6 +175,7 @@ describe("Takes › Needs your attention (HEARD3)", () => {
           player: quietPlayer,
         }}
         pair={null}
+        Link={Link}
         only={{
           ids: new Set(["r1"]),
           banner: <p>The take an essay waits on</p>,
@@ -168,14 +194,18 @@ describe("Takes › Needs your attention (HEARD3)", () => {
       <TakeReconcile
         ports={{ home: home(listed([FAILED, GARBLED])), player: quietPlayer }}
         pair={null}
+        Link={Link}
         deletable={(take) => take.of === "studio"}
         onDelete={onDelete}
       />
     )
     await settle()
-    const deletes = screen.getAllByRole("button", { name: W.acts.delete })
-    expect(deletes).toHaveLength(1)
-    fireEvent.click(deletes[0]!)
+    expect(
+      screen.queryByRole("button", { name: named(W.acts.delete, GARBLED) })
+    ).toBeNull()
+    fireEvent.click(
+      screen.getByRole("button", { name: named(W.acts.delete, FAILED) })
+    )
     expect(onDelete).toHaveBeenCalledWith(FAILED)
     expect(screen.getAllByText(W.keptForGood)).toHaveLength(1)
   })
@@ -193,16 +223,21 @@ describe("Takes › Needs your attention (HEARD3)", () => {
           player: quietPlayer,
         }}
         pair={null}
+        Link={Link}
       />
     )
     await settle()
-    fireEvent.click(screen.getByRole("button", { name: W.acts.again }))
+    fireEvent.click(
+      screen.getByRole("button", { name: named(W.acts.again, GARBLED) })
+    )
     await settle()
     expect(sent).toEqual([["r1", "again"]])
     expect(screen.getByText(W.notTaken)).toBeTruthy()
     expect(screen.getByText("“the bar oh checker”")).toBeTruthy()
     answer = "kept"
-    fireEvent.click(screen.getByRole("button", { name: W.acts.keep }))
+    fireEvent.click(
+      screen.getByRole("button", { name: named(W.acts.keep, GARBLED) })
+    )
     await settle()
     expect(screen.queryByText("“the bar oh checker”")).toBeNull()
     expect(screen.getByText(W.done.keep)).toBeTruthy()
@@ -222,25 +257,23 @@ describe("Takes › Needs your attention (HEARD3)", () => {
           player: quietPlayer,
         }}
         pair={null}
-        source={(take) =>
-          take.id === "s1" ? <a href="#back">Back to it</a> : null
-        }
+        Link={Link}
       />
     )
     await settle()
-    // Only the take home will hear again offers it, and carries its link back.
-    const asks = screen.getAllByRole("button", { name: H.ask })
-    expect(asks).toHaveLength(1)
-    expect(screen.getAllByRole("link", { name: "Back to it" })).toHaveLength(1)
-    fireEvent.click(asks[0]!)
+    // Only the take home will hear again offers it.
+    expect(
+      screen.queryByRole("button", { name: named(H.ask, GARBLED) })
+    ).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: named(H.ask, FAILED) }))
     await settle()
     expect(sent).toEqual(["s1"])
     expect(screen.getByText(H.said.snoozed)).toBeTruthy()
     expect(screen.getByText(H.askAgainAt(LATER))).toBeTruthy()
-    expect(screen.getByRole("button", { name: H.ask })).toHaveProperty(
-      "disabled",
-      true
-    )
+    // Asked too soon, it is withdrawn, and the line says when it comes back.
+    expect(
+      screen.queryByRole("button", { name: named(H.ask, FAILED) })
+    ).toBeNull()
     expect(screen.getByText(W.neverHeard)).toBeTruthy()
   })
 
@@ -254,13 +287,191 @@ describe("Takes › Needs your attention (HEARD3)", () => {
           player: quietPlayer,
         }}
         pair={null}
+        Link={Link}
       />
     )
     await settle()
-    fireEvent.click(screen.getByRole("button", { name: H.ask }))
+    fireEvent.click(screen.getByRole("button", { name: named(H.ask, FAILED) }))
     await settle()
     expect(screen.queryByText(W.neverHeard)).toBeNull()
     expect(screen.getByText(H.said.settled)).toBeTruthy()
+  })
+
+  it("relates a take across to the page it can be said again from (#3339)", async () => {
+    const asked: AttentionTake = {
+      ...GARBLED,
+      id: "i1",
+      of: "interview",
+      ref: "2026-w46:a-time-you",
+    }
+    render(
+      <TakeReconcile
+        ports={{ home: home(listed([asked, FAILED])), player: quietPlayer }}
+        pair={null}
+        Link={Link}
+      />
+    )
+    await settle()
+    const back = screen.getAllByRole("link", { name: W.source.question })
+    expect(back).toHaveLength(1)
+    expect(back[0]?.getAttribute("href")).toBe("#question:a-time-you:")
+  })
+
+  it("keeps a selection at once, each through Keep, and says how many (C2654)", async () => {
+    const sent: Array<[string, string]> = []
+    render(
+      <TakeReconcile
+        ports={{
+          // Home lists 2 of the 4 waiting: once both are kept, the list is
+          // gone, and the page says how many.
+          home: home(
+            { kind: "read", page: { takes: [FAILED, GARBLED], total: 4 } },
+            (id, act) => {
+              sent.push([id, act])
+              return Promise.resolve("kept")
+            }
+          ),
+          player: quietPlayer,
+        }}
+        pair={null}
+        Link={Link}
+      />
+    )
+    await settle()
+    fireEvent.click(
+      screen.getByRole("button", { name: COLLECTION_WORDS.select })
+    )
+    for (const take of [FAILED, GARBLED]) {
+      fireEvent.click(
+        screen.getByRole("checkbox", {
+          name: COLLECTION_WORDS.selectName(takeName(take)),
+        })
+      )
+    }
+    fireEvent.click(screen.getByRole("button", { name: /Keep as they are/ }))
+    for (let n = 0; n < 6; n += 1) await settle()
+    expect([...sent].sort()).toEqual([
+      ["r1", "keep"],
+      ["s1", "keep"],
+    ])
+    expect(screen.getByText(W.many.kept(2))).toBeTruthy()
+    expect(screen.getByText(W.noneShown(2))).toBeTruthy()
+    // One notice says it: the take's own "kept" was closed.
+    expect(screen.queryByText(W.done.keep)).toBeNull()
+  })
+
+  it("says once what a Keep on many did while the list still shows (C2654)", async () => {
+    render(
+      <TakeReconcile
+        ports={{ home: home(listed([FAILED, GARBLED])), player: quietPlayer }}
+        pair={null}
+        Link={Link}
+      />
+    )
+    await settle()
+    fireEvent.click(
+      screen.getByRole("button", { name: COLLECTION_WORDS.select })
+    )
+    fireEvent.click(
+      screen.getByRole("checkbox", {
+        name: COLLECTION_WORDS.selectName(takeName(GARBLED)),
+      })
+    )
+    fireEvent.click(screen.getByRole("button", { name: /Keep as they are/ }))
+    for (let n = 0; n < 6; n += 1) await settle()
+    expect(screen.getAllByText(W.many.kept(1))).toHaveLength(1)
+    expect(screen.queryByText(W.done.keep)).toBeNull()
+    expect(screen.getByText(W.neverHeard)).toBeTruthy()
+  })
+
+  it("says a Keep on many's wait once, by the collection (C2654)", async () => {
+    render(
+      <TakeReconcile
+        ports={{
+          home: home(
+            listed([FAILED, GARBLED]),
+            () => new Promise<ActAnswer>(() => undefined)
+          ),
+          player: quietPlayer,
+        }}
+        pair={null}
+        Link={Link}
+      />
+    )
+    await settle()
+    fireEvent.click(
+      screen.getByRole("button", { name: COLLECTION_WORDS.select })
+    )
+    fireEvent.click(
+      screen.getByRole("checkbox", {
+        name: COLLECTION_WORDS.selectName(takeName(GARBLED)),
+      })
+    )
+    fireEvent.click(screen.getByRole("button", { name: /Keep as they are/ }))
+    await settle()
+    expect(screen.getByText(W.many.keeping(1))).toBeTruthy()
+    expect(screen.queryByText(W.acting)).toBeNull()
+  })
+
+  it("does nothing on a tap while home is told of another act", async () => {
+    const onDelete = vi.fn()
+    render(
+      <TakeReconcile
+        ports={{
+          home: home(
+            listed([FAILED, GARBLED]),
+            () => new Promise<ActAnswer>(() => undefined)
+          ),
+          player: quietPlayer,
+        }}
+        pair={null}
+        Link={Link}
+        deletable={(take) => take.of === "studio"}
+        onDelete={onDelete}
+      />
+    )
+    await settle()
+    fireEvent.click(
+      screen.getByRole("button", { name: named(W.acts.keep, GARBLED) })
+    )
+    await settle()
+    expect(screen.getByText(W.acting)).toBeTruthy()
+    fireEvent.click(
+      screen.getByRole("button", { name: named(W.acts.delete, FAILED) })
+    )
+    expect(onDelete).not.toHaveBeenCalled()
+  })
+
+  it("stops what plays once a chip hides its take", async () => {
+    const stop = vi.fn()
+    render(
+      <TakeReconcile
+        ports={{
+          home: {
+            ...home(listed([FAILED, GARBLED])),
+            audio: () => Promise.resolve(new Blob(["a"])),
+          },
+          player: {
+            play: () => ({ ended: new Promise(() => undefined), stop }),
+          },
+        }}
+        pair={null}
+        Link={Link}
+      />
+    )
+    await settle()
+    fireEvent.click(
+      screen.getByRole("button", { name: W.play(takeName(FAILED)) })
+    )
+    await settle()
+    await settle()
+    expect(
+      screen.getByRole("button", { name: W.stop(takeName(FAILED)) })
+    ).toBeTruthy()
+    const chips = screen.getByRole("group", { name: COLLECTION_WORDS.filters })
+    fireEvent.click(within(chips).getByText(W.codes.sparse.name))
+    await settle()
+    expect(stop).toHaveBeenCalled()
   })
 
   it("drops a take the build's delete path deleted", async () => {
@@ -276,6 +487,7 @@ describe("Takes › Needs your attention (HEARD3)", () => {
           },
         }}
         pair={null}
+        Link={Link}
       />
     )
     await settle()
@@ -292,6 +504,7 @@ describe("Takes › Needs your attention (HEARD3)", () => {
           player: quietPlayer,
         }}
         pair={null}
+        Link={Link}
       />
     )
     await settle()

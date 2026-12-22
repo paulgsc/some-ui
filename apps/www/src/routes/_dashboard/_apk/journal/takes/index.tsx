@@ -51,8 +51,8 @@ const kindTile = (compartment: Compartment, body: ReactNode): JSX.Element => (
  * Studio's Takes (SFEED1, #2731; TAKES3, #3069): a tile per kind of take,
  * each with how many there are, and one for all of them, each opening that
  * compartment's list (`./$kind`); the way to the conveyor page (CONVEYOR2),
- * where takes are moved; and the way to What Studio keeps (MD4), where one
- * can be let go in My data; and, while home lists any, the way to the
+ * where takes are moved; and the way to Studio's recordings in My data
+ * (C2651), where one can be let go; and, while home lists any, the way to the
  * takes it couldn't hear well (HEARD3, `./attention`). The tiles are
  * the Android app's alone, so no other build carries the link
  * (`build.paths.ts`).
@@ -76,8 +76,9 @@ const Takes = (): JSX.Element => {
       <CardRoute to="/journal/takes/conveyor">
         <TileBody title={WORDS.conveyor} line={WORDS.conveyorLine} />
       </CardRoute>
-      <CardRoute to="/journal/takes/kept">
-        <TileBody title={STUDIO_WORDS.records.open} line={WORDS.keptLine} />
+      {/* Studio's recordings are My data's list of them (C2651). */}
+      <CardRoute to="/settings/data/$kind" params={{ kind: "studio" }}>
+        <TileBody title={WORDS.kept} line={WORDS.keptLine} />
       </CardRoute>
       {/* Last, so nothing above moves when it appears (HS1). */}
       {ATTENTION !== null && (

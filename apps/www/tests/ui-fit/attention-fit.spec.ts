@@ -1,7 +1,7 @@
 /**
  * Does Studio's Takes › Needs your attention fit the phone? (HEARD3, #3075.)
  * Each fixture (`./phone-page/attention.tsx`) at each of the phone's sizes,
- * held sideways (780×390) included: every code's group with its widest
+ * held sideways (780×390) included: every take with its widest
  * cards and acts, under the chip bar (which scrolls sideways on its own, and
  * nothing else may), the way in on Takes' first page, nothing waiting, and
  * a phone not paired.

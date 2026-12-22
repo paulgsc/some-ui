@@ -104,6 +104,8 @@ export type ReconcileState = PlaySlice &
     readonly acting: {
       readonly id: string
       readonly act: ReconcileAct
+      /** One step of a Keep on many, whose wait the collection says. */
+      readonly many: boolean
     } | null
     /** Each act's number: an answer to an earlier one changes nothing. */
     readonly acts: number
@@ -113,6 +115,8 @@ export type ReconcileState = PlaySlice &
       | { readonly kind: "settled" }
       | { readonly kind: "notTaken"; readonly id: string }
       | { readonly kind: "busy"; readonly id: string }
+      /** A Keep on many kept `n` (C2654). */
+      | { readonly kind: "keptMany"; readonly n: number }
       | null
   }
 
@@ -121,7 +125,13 @@ export type ReconcileIntent =
   | { readonly type: "play"; readonly id: string }
   /** What plays stops: its row is about to leave the screen (a chip). */
   | { readonly type: "stop" }
-  | { readonly type: "act"; readonly id: string; readonly act: ReconcileAct }
+  | {
+      readonly type: "act"
+      readonly id: string
+      readonly act: ReconcileAct
+      /** A step of a Keep on many (C2654); a take's own act, absent. */
+      readonly many?: boolean | undefined
+    }
   /** The person closed what the screen said of the last act. */
   | { readonly type: "noticeDismissed" }
   /** The person closed "home can't give that take back". */
@@ -153,6 +163,11 @@ export type ReconcileEvent =
     }
   /** My data's delete path deleted these for good, with a receipt each. */
   | { readonly type: "deleted"; readonly ids: ReadonlyArray<string> }
+  /**
+   * The runtime's Keep on many ended, having kept `n` (C2654): what the page
+   * says once that run emptied the list shown, until the list next changes.
+   */
+  | { readonly type: "keptMany"; readonly n: number }
   | {
       readonly type: "hearAgainAnswered"
       readonly seq: number
@@ -216,6 +231,17 @@ function without(
     : same(next)
 }
 
+/**
+ * What a Keep on many kept is said of that run alone: once the list changes
+ * again (read again, deleted, heard again), it is no longer what the page
+ * shows, so it goes.
+ */
+function forgetMany(step: ReconcileStep): ReconcileStep {
+  return step.state.said?.kind === "keptMany"
+    ? { ...step, state: { ...step.state, said: null } }
+    : step
+}
+
 export function stepReconcile(
   state: ReconcileState,
   event: ReconcileEvent
@@ -223,7 +249,7 @@ export function stepReconcile(
   switch (event.type) {
     case "entered":
     case "readAgain": {
-      return readTakes(state)
+      return forgetMany(readTakes(state))
     }
     case "left":
     case "stop": {
@@ -231,7 +257,7 @@ export function stepReconcile(
     }
     case "takesRead": {
       if (event.seq !== state.seq) return same(state)
-      return same(hearAgainRead({ ...state, read: event.read }))
+      return forgetMany(same(hearAgainRead({ ...state, read: event.read })))
     }
     case "play": {
       return played(state, event.id)
@@ -256,7 +282,11 @@ export function stepReconcile(
         state: {
           ...state,
           acts: seq,
-          acting: { id: event.id, act: event.act },
+          acting: {
+            id: event.id,
+            act: event.act,
+            many: event.many === true,
+          },
           said: null,
         },
         effects: [{ type: "sendAct", seq, id: event.id, act: event.act }],
@@ -276,7 +306,10 @@ export function stepReconcile(
       return without({ ...done, said }, new Set([acting.id]))
     }
     case "deleted": {
-      return without(state, new Set(event.ids))
+      return forgetMany(without(state, new Set(event.ids)))
+    }
+    case "keptMany": {
+      return same({ ...state, said: { kind: "keptMany", n: event.n } })
     }
     case "noticeDismissed": {
       return same({ ...state, said: null })
@@ -297,9 +330,11 @@ export function stepReconcile(
       const asked = state.hearAgain.asking
       const next = hearAgainAnswered(state, event.seq, event.answer)
       // Home holds nothing to hear in it: it leaves the list.
-      return event.answer.kind === "settled" && asked !== null && next !== state
-        ? without(next, new Set([asked]))
-        : same(next)
+      return forgetMany(
+        event.answer.kind === "settled" && asked !== null && next !== state
+          ? without(next, new Set([asked]))
+          : same(next)
+      )
     }
     case "hearAgainDismissed": {
       return same(hearAgainDismissed(state))

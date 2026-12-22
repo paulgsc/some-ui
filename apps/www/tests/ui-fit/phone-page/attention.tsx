@@ -1,16 +1,18 @@
 /**
  * Studio's Takes › Needs your attention (HEARD3, #3075) as the phone draws
- * it, for `../attention-fit.spec.ts`: every code's group, with the widest
+ * it, for `../attention-fit.spec.ts`: every take under its code chips, with the widest
  * words a card says (a long take heard, several codes, the language heard),
  * one code picked, the way in on Takes' first page, nothing waiting, and a
- * phone not paired. Fakes for home and the player; a plain anchor for the
- * way in, since the page has no router.
+ * phone not paired. Fakes for home and the player; plain anchors for the
+ * way in and the way back to what a take was said for, since the page has
+ * no router.
  */
 import type { JSX, ReactNode } from "react"
 import type {
   AttentionRead,
   AttentionTake,
   ReconcileHome,
+  SourcePage,
   TakeVerdict,
 } from "@some-ui/soundbites"
 import { AttentionWayIn, TakeReconcile } from "@some-ui/soundbites"
@@ -68,7 +70,7 @@ const TAKES: ReadonlyArray<AttentionTake> = [
   take(
     "i1",
     "interview",
-    "w46:behavioural-2",
+    "2026-w46:behavioural-2",
     "mm",
     verdict("garbled", ["no_speech"])
   ),
@@ -97,6 +99,20 @@ const player: Player = {
   }),
 }
 
+const SourceLink = ({
+  page,
+  className,
+  children,
+}: {
+  page: SourcePage
+  className?: string | undefined
+  children: ReactNode
+}): JSX.Element => (
+  <a href={`#${page}`} className={className}>
+    {children}
+  </a>
+)
+
 const shown = (answer: AttentionRead = LISTED): (() => JSX.Element) => {
   const ports = { home: read(answer), player }
   const Shown = (): JSX.Element => (
@@ -107,6 +123,7 @@ const shown = (answer: AttentionRead = LISTED): (() => JSX.Element) => {
         pair={<a href="/settings">Pair with home</a>}
         deletable={(each) => each.of === "studio"}
         onDelete={() => undefined}
+        Link={SourceLink}
       />
     </div>
   )

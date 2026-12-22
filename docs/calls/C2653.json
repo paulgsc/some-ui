@@ -1,0 +1,18 @@
+{
+  "id": "C2653",
+  "made": "2026-12-22",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/soundbites/src/lib/library/kind.ts",
+    "some-ui:packages/ui/soundbites/src/components/take-library/index.tsx"
+  ],
+  "chose": "A take of home's is declared once as a kind (HOME_TAKE_KIND: newest or oldest, filtered by how each stands, through statusOf, which the list's chips already use and which now lives with the kind), but Takes' compartment pages and the conveyor still list by hand. A collection can't yet page or search home, place rows between rows (a game's moments with no bite), or hold the phone's own takes beside home's, and drawing the list as one now would take those away. The swap waits on the collection growing them, filed under #3981.",
+  "options": [
+    "declare the kind, keep the hand-built list until the collection pages, searches, interleaves and holds two shapes (chosen)",
+    "swap the list for a collection now, dropping Show older, search and the game's missed moments",
+    "leave the takes undeclared"
+  ],
+  "gray": "The owner asked for every list of one kind to be a collection; this one stays hand-built for now, which they would notice as Takes not yet offering Select.",
+  "undo": "Record a call that moves this one; move statusOf back into components/take-library and delete lib/library/kind.ts and its test.",
+  "refs": ["#3981", "#4121"]
+}
