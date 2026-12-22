@@ -153,12 +153,20 @@ const SPEAKER = { tb: "tin", sp: "sparrow" } as const
 
 /**
  * An explainer's speakers: its `sp` lines are said by the copy of the
- * owner's voice (`record:explainer`'s cast), so they are Mochi's.
+ * owner's voice (`record:explainer`'s cast), so they are Mochi's
+ * (`copiesOwner`).
  */
 const GUIDE_SPEAKERS = [
   SPEAKERS[0],
   { id: "sparrow", character: "mochi", voice: { kind: "kokoro" } },
 ] as const
+
+/**
+ * Whether `sp` is the copy of the owner's voice: a guide none of the owner's
+ * own takes is in. With one, Mochi says it, and `sp` is the agent's sparrow.
+ */
+const copiesOwner = (turns: ReadonlyArray<Turn>): boolean =>
+  values.guide && turns.every((t) => t.who !== "mo")
 
 /**
  * The record's version: each line the agent's, each span the owner's, with
@@ -184,7 +192,7 @@ function versionOf(turns: ReadonlyArray<Turn>): PodcastVersion {
   )
   return {
     n: 1,
-    speakers: values.guide ? [...GUIDE_SPEAKERS] : [...SPEAKERS],
+    speakers: copiesOwner(turns) ? [...GUIDE_SPEAKERS] : [...SPEAKERS],
     turns: out,
     answers: [],
   }
@@ -604,7 +612,14 @@ function walkOf(
       kind: "walk",
       walk,
       files: walk.snips.map((s) => `${basename(folder)}-${basename(s.file)}`),
-      aside: { kicker: c.kicker, title: c.title, way: c.way },
+      aside: {
+        kicker: c.kicker,
+        title: c.title,
+        way: c.way,
+        made: read.data.taps
+          .filter((t) => t.atMs < (read.data.snips[first - 1]?.atMs ?? 0))
+          .map((t) => t.label),
+      },
     },
   }
 }
@@ -723,13 +738,11 @@ const MOCHI_EMOTIONS: ReadonlySet<string> = new Set([
   "hesitation",
 ])
 
-/** Who in the cast says each kind of turn: the sparrow is neither. */
-const CAST_OF = {
-  mo: "mochi",
-  tb: "tin-owlet",
-  // The agent's sparrow, or a guide's copy of the owner's voice.
-  sp: values.guide ? "mochi" : null,
-} as const satisfies Record<Turn["who"], HostCharacter | null>
+/** Who in the cast says a turn: the agent's sparrow is neither, unless `sp` is the owner's copy. */
+const sayerOf = (turn: Turn, copied: boolean): HostCharacter | null => {
+  if (turn.who === "sp") return copied ? "mochi" : null
+  return turn.who === "mo" ? "mochi" : "tin-owlet"
+}
 
 /** Whether an agent's line is a question (an owner's span shows no text to tell). */
 const asks = (turn: Turn): boolean =>
@@ -745,11 +758,12 @@ function castOf(
   shot: Shot,
   turn: Turn,
   asking: boolean,
-  framing: CastFraming
+  framing: CastFraming,
+  copied: boolean
 ): Array<BurnIn> {
   const voiceInMs = shot.voiceInMs
   const ws = shot.take?.words ?? []
-  const owner = CAST_OF[turn.who] === "mochi"
+  const owner = sayerOf(turn, copied) === "mochi"
   // Gone in every step (a guide's card, a walk): nothing of it is drawn.
   if ([...framing.mochi, ...framing["tin-owlet"]].every((f) => f.opacity === 0))
     return []
@@ -961,13 +975,21 @@ async function video(
   await writeFile(join(root, "chapters.json"), `${JSON.stringify(chapters)}\n`)
   const turnOf = new Map(turns.map((t) => [id(t.n), t]))
   const list = cuts.value.cuts[cut]
+  // A walk leaves the cast no room, which only a guide's rule clears.
+  if (!values.guide && turns.some((t) => t.card?.kind === "walk"))
+    fail(["a walk of the app is a guide's: record it with --guide"])
   const scenes = list.shots.map((shot) => {
     const turn = turnOf.get(shot.id)
     return { shot, turn, asking: turn !== undefined && asks(turn) }
   })
+  const copied = copiesOwner(turns)
   const framings = castFraming(
     scenes.map(({ shot, turn, asking }) =>
-      framedScene(shot, turn === undefined ? null : CAST_OF[turn.who], asking)
+      framedScene(
+        shot,
+        turn === undefined ? null : sayerOf(turn, copied),
+        asking
+      )
     ),
     values.guide ? "guide" : "always"
   )
@@ -985,7 +1007,7 @@ async function video(
         ...pushOf(shot, turn),
         burnIns: [
           ...shot.burnIns,
-          ...castOf(root, shot, turn, asking, framings[i]),
+          ...castOf(root, shot, turn, asking, framings[i], copied),
           ...(reaction === undefined || shot.layout !== "sideline-talk"
             ? []
             : [reaction]),

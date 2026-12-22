@@ -43,7 +43,8 @@ pnpm --filter @some-ui/video-motion motion video <video folder> [--series <folde
   #2736; WALK1, #3282) on a stage holding only the sample, driven step by step. It writes
   each step's screen as a snip and `walk.json`: each snip's time and each tap's place and
   time, on the walk's own timeline. A step is one of a closed set of actions (open, tap,
-  type, dwell), and a walk names its stage (C860, `src/walk/run.ts`):
+  type, dwell, scroll, pick a file, ask the app's own API for a sample record and the rest of
+  `Action`), and a walk names its stage (C860, `src/walk/run.ts`):
 
   - **sandbox** (`src/walk/stage-sandbox.ts`): the app's own built pages, served from
     `http://sandbox.invalid` with every other request refused. Suspender Ledger's popup
@@ -60,6 +61,12 @@ pnpm --filter @some-ui/video-motion motion video <video folder> [--series <folde
     morning) that the walk seeds before the page's own scripts first read it
     (`Walk.storage`), never over what the page has kept since. All are run by
     `apps/mobile/walk/walk-apk.sh` inside Snips Capture's emulator.
+  - **phone** (`src/walk/stage-phone.ts`, C2741): the Android app's own build
+    (`apps/mobile`'s `build:web`) at the commit a guide speaks of, in Chromium at a phone's
+    size, its native half (`src/walk/native-half.ts`) and home played by stand-ins on sample
+    data. It needs no emulator, and shows nothing only Android draws. `walk phone` plays a
+    journey the guide's episode writes (`some-ui.walk-sample/phone/1`, `src/walk/phone.ts`),
+    never one kept here; `docs/conversation-essays.md`, "The look", says how one is made.
   - **A probe** (C2425, C2426): a walk that tests the app rather than films it. It may
     move the device's clock forward (`jump`), send the app to the background and back
     (`resume`), and read page storage after a step (`Step.reads`); it then leaves

@@ -14,16 +14,13 @@
  * data, and nothing of the owner's, can reach a picture.
  */
 
-import { readFile } from "node:fs/promises"
-import { extname, join, normalize } from "node:path"
-import type { Page } from "playwright-core"
 import { chromium } from "playwright-core"
 
 import type { PluginAnswers } from "./native-half"
 import { nativeHalf } from "./native-half"
 import type { Stage } from "./run"
 import { APP, OFFLINE_BY_DESIGN } from "./stage-apk"
-import { settlePage, TYPES } from "./stage-sandbox"
+import { serve, settlePage } from "./stage-sandbox"
 
 /**
  * A 16:9 phone in CSS px, and three device px to each: beside a guide's taps
@@ -54,48 +51,6 @@ export type PhoneStageSpec = {
 /** The name the bridge calls the runner by. */
 const BINDING = "someuiNative"
 
-/**
- * Serves the build at the app's origin, every route its one page, as
- * Capacitor's server does.
- */
-async function serve(
-  page: Page,
-  root: string,
-  refused: (url: string) => void
-): Promise<void> {
-  await page.route("**/*", async (route) => {
-    const url = new URL(route.request().url())
-    if (url.origin !== APP) {
-      if (!OFFLINE_BY_DESIGN.some((host) => url.href.startsWith(host)))
-        refused(`${url.origin} was asked for`)
-      await route.abort("blockedbyclient")
-      return
-    }
-    const asked = normalize(join(root, decodeURIComponent(url.pathname)))
-    const file = extname(asked) === "" ? join(root, "index.html") : asked
-    // Only a page is answered with the page: anything else asked of the
-    // app's own origin (its API) is the page's own to answer, and got here
-    // because it didn't.
-    if (route.request().method() !== "GET") {
-      await route.fulfill({ status: 404, body: "" })
-      return
-    }
-    if (!asked.startsWith(normalize(root))) {
-      await route.abort("accessdenied")
-      return
-    }
-    try {
-      await route.fulfill({
-        body: await readFile(file),
-        contentType: TYPES[extname(file)] ?? "application/octet-stream",
-      })
-    } catch {
-      refused(`${url.pathname} is not built`)
-      await route.fulfill({ status: 404, body: "" })
-    }
-  })
-}
-
 export async function openPhoneStage(
   spec: PhoneStageSpec,
   chrome: string,
@@ -125,7 +80,16 @@ export async function openPhoneStage(
     const page = await context.newPage()
     const errors: Array<string> = []
     page.on("pageerror", (e) => errors.push(e.message))
-    await serve(page, spec.root, (why) => errors.push(why))
+    await serve(context, {
+      root: spec.root,
+      origin: APP,
+      onePage: true,
+      missing: (path) => errors.push(`${path} is not built`),
+      foreign: (url) => {
+        if (!OFFLINE_BY_DESIGN.some((host) => url.href.startsWith(host)))
+          errors.push(`${url.origin} was asked for`)
+      },
+    })
     const native = nativeHalf(spec.home, spec.plugins)
     await page.exposeFunction(BINDING, native.call)
     return {
@@ -140,8 +104,12 @@ export async function openPhoneStage(
         await page.goto(`${APP}${spec.path}`)
       },
       settle: (): Promise<void> => settlePage(page),
-      shoot: async (path): Promise<void> => {
-        await page.screenshot({ path, animations: "disabled", caret: "hide" })
+      shoot: async (path, moving): Promise<void> => {
+        await page.screenshot({
+          path,
+          animations: moving ? "allow" : "disabled",
+          caret: "hide",
+        })
       },
       problems: (): ReadonlyArray<string> => errors,
       close: () => browser.close(),

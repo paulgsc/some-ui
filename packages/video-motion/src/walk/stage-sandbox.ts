@@ -30,7 +30,7 @@ export type SandboxStageSpec = {
   readonly sandbox: (page: Page) => Promise<void>
 }
 
-export const TYPES: Readonly<Record<string, string>> = {
+const TYPES: Readonly<Record<string, string>> = {
   ".html": "text/html",
   ".js": "text/javascript",
   ".css": "text/css",
@@ -40,27 +40,72 @@ export const TYPES: Readonly<Record<string, string>> = {
   ".json": "application/json",
 }
 
+/** A request `serve` answers: a narrow view of Playwright's Route. */
+export type ServedRoute = {
+  request(): { url(): string; method(): string }
+  abort(why: string): Promise<void>
+  fulfill(answer: {
+    status?: number
+    contentType?: string
+    body: string | Buffer
+  }): Promise<void>
+}
+
+/** Where `serve` stands between a page and the network: a browser context, which a test can stand in. */
+export type ServingContext = {
+  routeWebSocket(
+    pattern: string,
+    handler: (socket: { close(): unknown }) => unknown
+  ): Promise<unknown>
+  route(
+    pattern: string,
+    handler: (route: ServedRoute) => Promise<void>
+  ): Promise<unknown>
+}
+
+/** What a stage serves in place of the network. */
+type Served = {
+  /** The folder of built files. */
+  readonly root: string
+  readonly origin: string
+  /** An app with one page: every route is `index.html`, and only a `GET` is answered. */
+  readonly onePage?: true
+  /** Told of a file the page asks for that the build lacks. */
+  readonly missing: (path: string) => void
+  /** Told of a request for anywhere else, which is refused either way. */
+  readonly foreign?: (url: URL) => void
+}
+
 /**
- * Serves `root` at the sandbox's origin and refuses every other request; a
- * file the page asks for that the build lacks is said to `missing`, since a
- * lost stylesheet or script draws a screen that isn't the app's.
+ * Serves a build at its origin and refuses every other request, sockets
+ * included; a file the page asks for that the build lacks is said to
+ * `missing`, since a lost stylesheet or script draws a screen that isn't the
+ * app's.
  */
-async function serve(
-  page: Page,
-  root: string,
-  missing: (path: string) => void
+export async function serve(
+  context: ServingContext,
+  { root, origin, onePage, missing, foreign }: Served
 ): Promise<void> {
-  await page.route("**/*", async (route) => {
-    const url = new URL(route.request().url())
-    if (url.origin !== SANDBOX) {
+  await context.routeWebSocket("**", (socket) => socket.close())
+  await context.route("**/*", async (route) => {
+    const request = route.request()
+    const url = new URL(request.url())
+    if (url.origin !== origin) {
+      foreign?.(url)
       await route.abort("blockedbyclient")
       return
     }
-    const file = normalize(join(root, decodeURIComponent(url.pathname)))
-    if (!file.startsWith(normalize(root))) {
+    if (onePage && request.method() !== "GET") {
+      await route.fulfill({ status: 404, body: "" })
+      return
+    }
+    const asked = normalize(join(root, decodeURIComponent(url.pathname)))
+    if (!asked.startsWith(normalize(root))) {
       await route.abort("accessdenied")
       return
     }
+    const file =
+      onePage && extname(asked) === "" ? join(root, "index.html") : asked
     try {
       await route.fulfill({
         body: await readFile(file),
@@ -102,7 +147,11 @@ export async function openSandboxStage(
     // A script error means the screen is not the app's: the walk fails.
     const errors: Array<string> = []
     page.on("pageerror", (e) => errors.push(e.message))
-    await serve(page, spec.root, (path) => errors.push(`${path} is not built`))
+    await serve(context, {
+      root: spec.root,
+      origin: SANDBOX,
+      missing: (path) => errors.push(`${path} is not built`),
+    })
     await spec.sandbox(page)
     return {
       page,

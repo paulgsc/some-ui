@@ -92,12 +92,16 @@ function walkScene(
   { place, ground }: WalkRoom
 ): Picture {
   const last = walk.snips.length - 1
+  // Held, its taps are over: none lands again, and each stays marked.
   const shown = starts
     ? walkInStep(walk, slot.words ?? [], slot.durationMs)
-    : walkSlice(walk, last, last + 1)
+    : { ...walkSlice(walk, last, last + 1), taps: [] }
+  const said = starts
+    ? aside
+    : { ...aside, made: [...aside.made, ...walk.taps.map((t) => t.label)] }
   return walkPicture(shown, starts ? files : files.slice(last), {
     dir: "pictures",
-    ...(place === "beside" ? { aside } : { foot: place.foot }),
+    ...(place === "beside" ? { aside: said } : { foot: place.foot }),
     ...(ground === undefined ? {} : { ground }),
   })
 }

@@ -62,7 +62,13 @@ const PhoneSampleSchema = z.strictObject({
   at: z.iso.datetime({ offset: true }),
   timezone: words,
   scheme: z.enum(["light", "dark"]).default("dark"),
-  home: z.url().default("http://127.0.0.1:8787"),
+  /** The stand-in home, on this machine: a real home is never asked. */
+  home: z
+    .url()
+    .refine((at) => new URL(at).hostname === "127.0.0.1", {
+      error: "the stand-in home is on 127.0.0.1",
+    })
+    .default("http://127.0.0.1:8787"),
   storage: z.record(z.string(), z.string()).default({}),
   plugins: PluginAnswersSchema.default({}),
   routes: z.record(z.string(), z.unknown()).default({}),

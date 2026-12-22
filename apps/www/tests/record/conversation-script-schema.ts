@@ -138,9 +138,10 @@ const ScriptCardSchema = z.discriminatedUnion("kind", [
         error: "its first step comes before its last",
       })
       .optional(),
-    kicker: z.string().min(1),
-    title: z.string().min(1),
-    way: z.array(z.string().min(1)).max(6),
+    // Each on one line beside the phone, so none reaches the captions.
+    kicker: z.string().min(1).max(60),
+    title: z.string().min(1).max(36),
+    way: z.array(z.string().min(1).max(50)).max(6),
   }),
   /** A clip of the backgrounds, by name, that plays on while it is held. */
   z.strictObject({ kind: z.literal("promo"), name: z.string().min(1) }),

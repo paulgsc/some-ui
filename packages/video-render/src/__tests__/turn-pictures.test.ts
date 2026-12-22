@@ -116,7 +116,7 @@ describe("a walk of the app (C2742)", () => {
         lengthMs: 4_000,
       },
       files: ["study-01.png", "study-02.png"],
-      aside: { kicker: "New", title: "One list", way: ["Practice"] },
+      aside: { kicker: "New", title: "One list", way: ["Practice"], made: [] },
     },
   }
   const files = (
@@ -136,8 +136,32 @@ describe("a walk of the app (C2742)", () => {
     expect(files(shown, "t2")).toEqual(["pictures/study-02.png"])
   })
 
+  it("holds with no tap landing again, and every tap made still marked", () => {
+    const held = scenePictures([slot("t1"), slot("t2")], [walk]).get("t2")
+    const variables = held?.kind === "composition" ? held.variables : {}
+    expect(JSON.parse(String(variables["walk"]))).toMatchObject({ taps: [] })
+    expect(JSON.parse(String(variables["aside"]))).toMatchObject({ at: [0] })
+  })
+
+  it("marks a tap made before the part, and never one still to come", () => {
+    if (walk.picture.kind !== "walk") throw new Error("not a walk")
+    const aside = {
+      ...walk.picture.aside,
+      way: ["Studio", "Practice", "Study"],
+      made: ["Studio"],
+    }
+    const shown = scenePictures(
+      [slot("t1", 4_000)],
+      [{ ...walk, picture: { ...walk.picture, aside } }]
+    ).get("t1")
+    const variables = shown?.kind === "composition" ? shown.variables : {}
+    expect(JSON.parse(String(variables["aside"]))).toMatchObject({
+      at: [0, 1_600, null],
+    })
+  })
+
   it("says its words beside it with each tap's time, or keeps the foot where the frame is tall", () => {
-    const wide = scenePictures([slot("t1")], [walk]).get("t1")
+    const wide = scenePictures([slot("t1", 4_000)], [walk]).get("t1")
     const tall = scenePictures([slot("t1")], [walk], {
       place: { foot: 0.35 },
     }).get("t1")
@@ -147,7 +171,7 @@ describe("a walk of the app (C2742)", () => {
           kicker: "New",
           title: "One list",
           way: ["Practice"],
-          at: [80],
+          at: [1_600],
         }),
       },
     })

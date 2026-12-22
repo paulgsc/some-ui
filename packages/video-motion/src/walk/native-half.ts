@@ -69,7 +69,12 @@ type Plugins = Readonly<Record<string, Readonly<Record<string, Method>>>>
 async function askHome(home: string, options: unknown): Promise<unknown> {
   const asked = RequestSchema.parse(options)
   const url = new URL(asked.url)
-  const sent = await fetch(new URL(`${url.pathname}${url.search}`, home), {
+  // Set on home's own address, never resolved against it: a path of `//host`
+  // would leave it.
+  const to = new URL(home)
+  to.pathname = url.pathname
+  to.search = url.search
+  const sent = await fetch(to, {
     method: asked.method,
     headers: asked.headers,
     redirect: "manual",

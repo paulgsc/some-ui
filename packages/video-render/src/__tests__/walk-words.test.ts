@@ -55,6 +55,41 @@ describe("a walk in step with its line (C2742)", () => {
       }
   })
 
+  it("brings a tap's screen just after it, however late the next name comes", () => {
+    const line = said(
+      "tap Practice and then for a good long while Study",
+      1_000
+    )
+    const walk = walkInStep(WALK, line, 15_000)
+    expect(walk.taps[0]?.atMs).toBe(1_000)
+    expect(walk.snips[1]?.atMs).toBe(1_000 + WALK_WORDS_POLICY.leadMs)
+  })
+
+  it("gives every screen its moment when the names come late and close", () => {
+    const walk = walkInStep(
+      WALK,
+      said("a b c d e f Practice Study", 600),
+      5_000
+    )
+    const at = walk.snips.map((s) => s.atMs)
+    at.slice(1).forEach((ms, i) =>
+      expect(ms - (at[i] ?? 0)).toBeGreaterThanOrEqual(
+        WALK_WORDS_POLICY.leastMs
+      )
+    )
+    expect(at.at(-1)).toBeLessThanOrEqual(5_000 - WALK_WORDS_POLICY.restMs)
+  })
+
+  it("shows a tap that leads out of the part only where the line names it", () => {
+    const part = { ...WALK, snips: WALK.snips.slice(0, 3), lengthMs: 6_000 }
+    const labels = (line: string): ReadonlyArray<string> =>
+      walkInStep(part, said(line), 6_000).taps.map((t) => t.label)
+    expect(labels("tap Practice")).toEqual(["Practice"])
+    expect(
+      labels("tap Practice then scroll and scroll and then tap Study")
+    ).toEqual(["Practice", "Study"])
+  })
+
   it("leaves the last screen a moment before the scene ends", () => {
     const walk = walkInStep(WALK, said("tap Practice"), 5_000)
     expect(walk.snips.at(-1)?.atMs).toBe(5_000 - WALK_WORDS_POLICY.restMs)

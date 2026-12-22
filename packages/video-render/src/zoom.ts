@@ -37,21 +37,30 @@ export type ZoomOptions = {
  * What a guide says beside the app's screen (C2742, #2980), in a frame wide
  * enough for both: which build or part it is (`kicker`), what is shown, and
  * the taps that reach it (`way`), each by the label of the walk's step that
- * makes it. One the walk has no such step for was made before the part it
- * plays, and is marked from the start.
+ * makes it. One in `made` was made before the part shown, and is marked from
+ * the start; one the part doesn't make at all is still to come, and is never
+ * marked.
  */
 export type WalkAside = {
   readonly kicker: string
   readonly title: string
   readonly way: ReadonlyArray<string>
+  readonly made: ReadonlyArray<string>
 }
 
 /** `aside` with when, on `walk`'s own timeline, each of its taps lands. */
-const asideOf = (walk: WalkFile, aside: WalkAside): string =>
+const asideOf = (
+  walk: WalkFile,
+  { kicker, title, way, made }: WalkAside
+): string =>
   JSON.stringify({
-    ...aside,
-    at: aside.way.map(
-      (label) => walk.taps.find((t) => t.label === label)?.atMs ?? 0
+    kicker,
+    title,
+    way,
+    at: way.map(
+      (label) =>
+        walk.taps.find((t) => t.label === label)?.atMs ??
+        (made.includes(label) ? 0 : null)
     ),
   })
 
@@ -148,7 +157,8 @@ export const wholePicture = (
  * held whole, as `wholePicture` holds a screen, showing each of the walk's
  * screens in turn on the walk's own timeline, stretched or pressed to the
  * scene's length but never faster than twice the walk's own speed (C1427):
- * past that the steps the scene has no time for are not shown. A ring
+ * past that the steps the scene has no time for are not shown (a guide's
+ * walk is fitted to its words first, `./walk-words`). A ring
  * marks where each tap lands. `files` are the walk's
  * pictures in its steps' order, under `dir` in the video's folder.
  */

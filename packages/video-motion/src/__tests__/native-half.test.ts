@@ -53,6 +53,14 @@ describe("the app's native half, played by stand-ins (C2741)", () => {
     expect(asked.at(-1)).toBe("GET /api/v1/rust-weeks?week=1")
   })
 
+  it("never leaves the stand-in, whatever path is asked", async () => {
+    const { call } = nativeHalf(at, {})
+    await call("CapacitorHttp", "request", {
+      url: "https://home.example//elsewhere.invalid/api",
+    })
+    expect(asked.at(-1)).toBe("GET //elsewhere.invalid/api")
+  })
+
   it("keeps the pairing while the walk runs", async () => {
     const { call } = nativeHalf(at, {})
     await call("HomeCredential", "write", { record: "sealed" })
