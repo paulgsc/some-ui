@@ -21,7 +21,7 @@
  */
 type Env = Readonly<Record<string, string | undefined>>
 
-/** Variables naming a file of certificates, which the runner shows the program. */
+/** Variables naming a file of certificates, which the runner shows the program when it is under its home. */
 export const CERTIFICATES = [
   "NODE_EXTRA_CA_CERTS",
   "NPM_CONFIG_CAFILE",

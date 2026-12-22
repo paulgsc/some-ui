@@ -256,8 +256,7 @@ jobs:
 
       # PA1 (#4116): a program the Rust Rounds routine runs can't read the
       # routine's environment. That takes root, as the routine has, so the
-      # `test` step above can only show the refusal. Same opt-in shape: only
-      # packages/ui/rust-rounds declares a `test:apart` script.
+      # `test` step above can only show the refusal.
       - name: Programs run apart (affected packages)
         run: |
           nix develop .#ci --command pnpm turbo run test:apart \

@@ -3,20 +3,17 @@
  * starter, a what-if's command) where the routine's own environment is out
  * of reach (paulgsc/some-ui#4116, C2761). What a program prints goes into the
  * week, and so to the mailbox, a third party; the routine's environment holds
- * the mailbox's token. Every program goes through `Apart.run`, its compile
- * too, since `env!` and `include_str!` read at compile time.
+ * the mailbox's token. A compile goes through here too, since `env!` and
+ * `include_str!` read at compile time.
  *
  * PA1: a program run here reads no variable the routine holds, except the
  * ones `programEnv` names. `apart.test.ts` proves it as root, which is how the
  * routine runs and how CI runs that file (`test:apart`).
  *
- * How, with util-linux alone: `unshare` gives the program its own process
- * tree and `/proc`, `setpriv` makes it `nobody` with no capability and no way
- * back to one, and the routine's home and `/tmp` are covered by the
- * program's own. That needs root. Where any of it can't be had, nothing runs
- * and the command stops, saying so: there is no weaker way round.
- *
- * The network stays shared: a what-if's build installs what it needs.
+ * That needs root. Where it can't be had, nothing runs and the command stops,
+ * saying so. The network stays shared, since a what-if installs what it
+ * needs, and so does any file outside the routine's home and `/tmp` that
+ * every user may read.
  */
 import { spawnSync } from "node:child_process"
 import { existsSync } from "node:fs"
@@ -68,7 +65,8 @@ as_nobody=(setpriv --reuid=nobody --regid="$(id -g nobody)" --clear-groups
 echo ready >&3
 exec 3>&-
 status=0
-"\${as_nobody[@]}" "$@" || status=$?
+# The shell's own word on a program ended by a signal is no output of its.
+{ "\${as_nobody[@]}" "$@" 2>&4 4>&-; } 4>&2 2>/dev/null || status=$?
 exit "$status"
 `
 
@@ -116,16 +114,19 @@ function runIn(
   const ran = spawnSync(
     "unshare",
     [
-      ...[
-        "--mount",
-        "--pid",
-        "--ipc",
-        "--fork",
-        "--kill-child",
-        "--mount-proc",
-      ],
-      ...["bash", "-c", COVER, "cover"],
-      ...[box, home, process.env.RUSTUP_HOME ?? join(home, ".rustup")],
+      "--mount",
+      "--pid",
+      "--ipc",
+      "--fork",
+      "--kill-child",
+      "--mount-proc",
+      "bash",
+      "-c",
+      COVER,
+      "cover",
+      box,
+      home,
+      process.env.RUSTUP_HOME ?? join(home, ".rustup"),
       CERTIFICATES.flatMap((name) => env[name] ?? [])
         .filter((path) => existsSync(path))
         .join("\n"),
@@ -150,8 +151,8 @@ function runIn(
   if (missing || ran.output[3] !== "ready\n")
     fail([
       "nothing was run: a program can't be kept from the routine's own environment here",
+      "that takes root, and unshare and setpriv (util-linux); what stopped it:",
       missing ? String(ran.error) : ran.stderr.trim(),
-      "it needs root, and unshare and setpriv (util-linux)",
     ])
   return {
     status: ran.status,

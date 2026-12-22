@@ -244,6 +244,16 @@ async function runPrograms(
         ["rustc", "main.rs", ...RUSTC_FLAGS, "-o", "main"],
         COMPILE_SECONDS
       )
+      // Never a compile error: an `expect` of one would take it for its own.
+      if (compile.stopped !== null)
+        return {
+          outcome: "stopped",
+          toolchain,
+          compileStderr: compile.stderr,
+          why: "time",
+          stdout: "",
+          stderr: "",
+        }
       const ran = compile.status === 0 ? run(["./main"], RUN_SECONDS) : null
       return recorded({
         toolchain,
@@ -268,8 +278,8 @@ function tryWhatIf(
   work: string,
   run: Apart["run"]
 ): WhatIfRun {
-  // The files alone, with a history of one commit: the clone's own `.git`
-  // is the routine's, and its settings may hold a credential.
+  // A history of its own: the clone's is the routine's, which git refuses
+  // to read as another user.
   const files = spawnSync(
     "bash",
     ["-c", COPY_OUT, "copy-out", clone, base, work],
