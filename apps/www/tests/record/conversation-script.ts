@@ -100,6 +100,11 @@ const { values } = parseArgs({
     out: { type: "string" },
     stage: { type: "string", default: "podcast" },
     cut: { type: "string", default: "landscape" },
+    /**
+     * A guide (#2980): the cast is drawn only in the opening and in turns
+     * that ask, and is gone at every card and other line (C2673).
+     */
+    guide: { type: "boolean", default: false },
     /** A reaction layer over the talk scenes (prototype): `ReactionSchema`. */
     reaction: { type: "string" },
     ...CALL_OPTIONS,
@@ -793,7 +798,8 @@ async function video(
   const framings = castFraming(
     scenes.map(({ shot, turn, asking }) =>
       framedScene(shot, turn === undefined ? null : CAST_OF[turn.who], asking)
-    )
+    ),
+    values.guide ? "guide" : "always"
   )
   const reactions =
     values.reaction === undefined

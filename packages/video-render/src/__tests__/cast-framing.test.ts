@@ -8,6 +8,7 @@ import {
   castFraming,
   framedBeats,
   framedScene,
+  type CastFraming,
   type FramedScene,
 } from "@video-render/cast-framing"
 import type { Shot as CutShot } from "@video-render/cut-list"
@@ -26,7 +27,7 @@ const SHOWS: FramedScene = { kind: "shows" }
 
 const shotsOf = (scenes: ReadonlyArray<FramedScene>): ReadonlySet<Shot> =>
   new Set(
-    castFraming(scenes).flatMap((f) =>
+    castFraming(scenes, "always").flatMap((f) =>
       HOST_CHARACTERS.flatMap((who) => f[who].map((x) => x.shot))
     )
   )
@@ -48,7 +49,7 @@ describe("castFraming: the cast's shot follows the scene (HFR1, #3994)", () => {
   it("a scene that shows a card or picture yields: both long, in corner bubbles", () => {
     for (const before of [[], [talk("mochi", LONG)], [SHOWS]])
       for (const who of HOST_CHARACTERS) {
-        const f = castFraming([...before, SHOWS]).at(-1)
+        const f = castFraming([...before, SHOWS], "always").at(-1)
         expect(f?.[who]).toEqual([
           {
             atMs: 0,
@@ -77,7 +78,7 @@ describe("castFraming: the cast's shot follows the scene (HFR1, #3994)", () => {
           for (const shared of [true, false])
             it(`talk by ${String(speaker)}, ${asks ? "asking" : "telling"}, ${String(durationMs)} ms, ${opening}, ${shared ? "shared" : "own stages"}`, () => {
               const scene = talk(speaker, durationMs, asks, shared)
-              const f = castFraming([...before, scene]).at(-1)
+              const f = castFraming([...before, scene], "always").at(-1)
               if (f === undefined) throw new Error("no framing")
               for (const who of HOST_CHARACTERS) {
                 const steps = f[who]
@@ -133,7 +134,7 @@ describe("framedBeats: each framing carries its own words (HFR1, HN1's split)", 
   }))
   const hears = words.map((w) => ({ ...w }))
   const scenes = [talk("mochi", SHORT), talk("tin-owlet", 15_000)]
-  const f = castFraming(scenes)[1]
+  const f = castFraming(scenes, "always")[1]
   if (f === undefined) throw new Error("no framing")
 
   it("a long line's speaker steps in, its words split across the steps, each once", () => {
@@ -204,5 +205,50 @@ describe("framedScene: a cut list's scene as castFraming reads it", () => {
         false
       ).kind
     ).toBe("shows")
+  })
+})
+
+describe("castFraming in a guide: the cast in the opening and the questions only (C2673)", () => {
+  const talk = (asks: boolean): FramedScene => ({
+    kind: "talk",
+    speaker: "tin-owlet",
+    asks,
+    durationMs: 3000,
+    shared: true,
+  })
+  const SHOWN: FramedScene = { kind: "shows" }
+  const scenes = [
+    talk(false),
+    talk(true),
+    SHOWN,
+    talk(false),
+    talk(true),
+    SHOWN,
+    talk(false),
+  ]
+  const seen = (f: CastFraming): boolean =>
+    [...f.mochi, ...f["tin-owlet"]].some((x) => x.opacity !== 0)
+
+  it("is there in the opening and in a question, gone at every shown scene and other line", () => {
+    expect(castFraming(scenes, "guide").map(seen)).toEqual([
+      true,
+      true,
+      false,
+      false,
+      true,
+      false,
+      false,
+    ])
+  })
+
+  it("frames each scene as an essay would, so only whether it is drawn changes", () => {
+    const strip = (f: CastFraming): CastFraming => ({
+      mochi: f.mochi.map(({ opacity: _, ...x }) => x),
+      "tin-owlet": f["tin-owlet"].map(({ opacity: _, ...x }) => x),
+    })
+    expect(castFraming(scenes, "guide").map(strip)).toEqual(
+      castFraming(scenes, "always").map(strip)
+    )
+    expect(castFraming(scenes, "always").every(seen)).toBe(true)
   })
 })
