@@ -30,7 +30,7 @@ export type SandboxStageSpec = {
   readonly sandbox: (page: Page) => Promise<void>
 }
 
-const TYPES: Readonly<Record<string, string>> = {
+export const TYPES: Readonly<Record<string, string>> = {
   ".html": "text/html",
   ".js": "text/javascript",
   ".css": "text/css",

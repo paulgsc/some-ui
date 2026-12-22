@@ -16,6 +16,10 @@
  *   picture (C1485), and the owner's words are tinted by the words that
  *   name a feeling.
  *
+ * With `--guide` (#2980), the video is an explainer's: the cast is there only
+ * in the opening and in a question, the agent's sparrow line is the copy of
+ * the owner's voice, so Mochi says it, and a `walk` card shows the app.
+ *
  * The record it cuts is made from the script: the owner's green light and
  * tint approval stand in for the owner's own, given before it is run.
  *
@@ -57,6 +61,9 @@ import {
   turnFile,
   turnWords,
   turnWordsFile,
+  WalkFileSchema,
+  walkPictureProblem,
+  walkSlice,
   wordLevels,
 } from "@some-ui/video-render"
 import type {
@@ -145,6 +152,15 @@ const SPEAKERS = [
 const SPEAKER = { tb: "tin", sp: "sparrow" } as const
 
 /**
+ * An explainer's speakers: its `sp` lines are said by the copy of the
+ * owner's voice (`record:explainer`'s cast), so they are Mochi's.
+ */
+const GUIDE_SPEAKERS = [
+  SPEAKERS[0],
+  { id: "sparrow", character: "mochi", voice: { kind: "kokoro" } },
+] as const
+
+/**
  * The record's version: each line the agent's, each span the owner's, with
  * the words the script shows for it (`shown`) as its transcript.
  */
@@ -166,7 +182,12 @@ function versionOf(turns: ReadonlyArray<Turn>): PodcastVersion {
           said: t.said,
         }
   )
-  return { n: 1, speakers: [...SPEAKERS], turns: out, answers: [] }
+  return {
+    n: 1,
+    speakers: values.guide ? [...GUIDE_SPEAKERS] : [...SPEAKERS],
+    turns: out,
+    answers: [],
+  }
 }
 
 const HeardSchema = z.object({
@@ -338,12 +359,21 @@ const DESIGNS = {
   "stat-pair": "pair-v1",
 } as const
 
+/** The card kinds that are a picture, not a data card. */
+const PICTURE_KINDS = ["still", "pic", "promo", "walk"] as const
+type PictureKind = (typeof PICTURE_KINDS)[number]
+
+const isPicture = (
+  c: ScriptCard
+): c is Extract<ScriptCard, { kind: PictureKind }> =>
+  PICTURE_KINDS.some((kind) => kind === c.kind)
+
 /**
  * A data card's params, from the script's shorthand; a live log's capture
  * read from its path from the script's folder, `scriptDir`.
  */
 function cardOf(
-  c: Exclude<ScriptCard, { kind: "still" | "pic" | "promo" }>,
+  c: Exclude<ScriptCard, { kind: PictureKind }>,
   scriptDir: string
 ): BurnIn {
   switch (c.kind) {
@@ -495,7 +525,7 @@ function cardsOf(
   for (const t of turns) {
     const c = t.card
     if (c === undefined || has.has(id(t.n))) continue
-    if (c.kind === "still" || c.kind === "pic" || c.kind === "promo") continue
+    if (isPicture(c)) continue
     cards.push({ turn: id(t.n), card: cardOf(c, scriptDir) })
   }
   return cards
@@ -519,6 +549,65 @@ const clipMs = (file: string): number =>
           .trim()
       )
   )
+
+/** A PNG's size, from its header. */
+function pngSize(file: string): { width: number; height: number } {
+  const head = readFileSync(file).subarray(0, 24)
+  return { width: head.readUInt32BE(16), height: head.readUInt32BE(20) }
+}
+
+/**
+ * The part of a walk a `walk` card plays, with each of its screens' file and
+ * its path in a cut's folder, or why it can't be played.
+ */
+function walkOf(
+  c: Extract<ScriptCard, { kind: "walk" }>,
+  scriptDir: string
+):
+  | {
+      readonly ok: true
+      readonly picture: Extract<TurnPicture["picture"], { kind: "walk" }>
+      readonly from: ReadonlyArray<string>
+    }
+  | { readonly ok: false; readonly problem: string } {
+  const folder = resolve(scriptDir, c.source)
+  const file = join(folder, "walk.json")
+  if (!existsSync(file)) return { ok: false, problem: `no walk at ${file}` }
+  const read = WalkFileSchema.safeParse(
+    jsonOr(readFileSync(file, "utf8"), file)
+  )
+  if (!read.success)
+    return { ok: false, problem: `${file}: ${read.error.message}` }
+  const [first, last] = c.steps ?? [1, read.data.snips.length]
+  if (last > read.data.snips.length)
+    return {
+      ok: false,
+      problem: `${c.source} has ${String(read.data.snips.length)} steps, not ${String(last)}`,
+    }
+  const labels = new Set(read.data.taps.map((t) => t.label))
+  const lost = c.way.filter((label) => !labels.has(label))
+  if (lost.length > 0)
+    return {
+      ok: false,
+      problem: `${c.source} makes no tap called ${lost.map((l) => `"${l}"`).join(" or ")}`,
+    }
+  const walk = walkSlice(read.data, first - 1, last)
+  const from = walk.snips.map((s) => join(folder, s.file))
+  for (const each of from) {
+    const why = walkPictureProblem(read.data, pngSize(each))
+    if (why !== null) return { ok: false, problem: `${each} ${why}` }
+  }
+  return {
+    ok: true,
+    from,
+    picture: {
+      kind: "walk",
+      walk,
+      files: walk.snips.map((s) => `${basename(folder)}-${basename(s.file)}`),
+      aside: { kicker: c.kicker, title: c.title, way: c.way },
+    },
+  }
+}
 
 /**
  * The pictures the script names, each by its path in a cut's folder
@@ -554,6 +643,17 @@ function picturesOf(
       const source = `pictures/${basename(from)}`
       if (!placed(turn, source, from)) continue
       pictures.push({ turn, picture: { kind: "still", source } })
+      continue
+    }
+    if (c.kind === "walk") {
+      const walked = walkOf(c, scriptDir)
+      if (!walked.ok) {
+        problems.push(`${turn}: ${walked.problem}`)
+        continue
+      }
+      const { picture, from } = walked
+      if (picture.files.every((f, i) => placed(turn, `pictures/${f}`, from[i])))
+        pictures.push({ turn, picture })
       continue
     }
     if (c.kind !== "pic" && c.kind !== "promo") continue
@@ -627,7 +727,8 @@ const MOCHI_EMOTIONS: ReadonlySet<string> = new Set([
 const CAST_OF = {
   mo: "mochi",
   tb: "tin-owlet",
-  sp: null,
+  // The agent's sparrow, or a guide's copy of the owner's voice.
+  sp: values.guide ? "mochi" : null,
 } as const satisfies Record<Turn["who"], HostCharacter | null>
 
 /** Whether an agent's line is a question (an owner's span shows no text to tell). */
@@ -648,7 +749,10 @@ function castOf(
 ): Array<BurnIn> {
   const voiceInMs = shot.voiceInMs
   const ws = shot.take?.words ?? []
-  const owner = turn.who === "mo"
+  const owner = CAST_OF[turn.who] === "mochi"
+  // Gone in every step (a guide's card, a walk): nothing of it is drawn.
+  if ([...framing.mochi, ...framing["tin-owlet"]].every((f) => f.opacity === 0))
+    return []
   const levels =
     owner && ws.length > 0 && shot.take !== undefined
       ? wordLevels(samplesOf(join(said, shot.take.file)), 16000, ws)
@@ -664,7 +768,14 @@ function castOf(
   const hears = words.map(({ startMs, endMs }) => ({ startMs, endMs }))
   const heard = hears.length > 0 ? { hears } : {}
   const mochi = owner
-    ? { speaking: true, emotion: "neutral", words, cover: "tackling-dummy" }
+    ? {
+        speaking: true,
+        emotion: asking ? "question" : "neutral",
+        words,
+        // The owner's own take is said from behind the dummy; the copy of
+        // their voice, a guide's, is timed to its words and seen saying them.
+        ...(turn.who === "mo" ? { cover: "tackling-dummy" } : {}),
+      }
     : { speaking: false, emotion: asking ? "question" : "curious", ...heard }
   const tin = owner
     ? { speaking: false, emotion: "curious", ...heard }

@@ -1,0 +1,21 @@
+{
+  "id": "C2743",
+  "made": "2026-12-22",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/burn-ins/src/lib/cheat-sheet.ts",
+    "some-ui:packages/ui/burn-ins/src/components/stage/cheat-sheet.tsx"
+  ],
+  "chose": "A pause card with few steps is drawn larger, up to 1.7 times, as large as its body holds in one column. No published video used `sheet-v2` yet, so the design is changed rather than a new one added. A card of four steps or more that needs two columns, and any plain sheet, draws as before.",
+  "options": [
+    "a sheet-v3 with larger type; rejected: nothing published uses sheet-v2, so there is nothing to keep still",
+    "leave it; rejected: what a command does and doesn't was 20 px in a 1080 px frame",
+    "grow sheet-v2 to its body (chosen)"
+  ],
+  "gray": "How large a card must be to act on from a chair is a judgment; the owner reviews the first video that uses it.",
+  "undo": "Record a call that moves this one; drop GROWTH and `grown`.",
+  "refs": [
+    "#2980",
+    "#4136"
+  ]
+}

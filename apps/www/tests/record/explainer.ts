@@ -6,7 +6,7 @@
  * `docs/conversation-essays.md`, "Explainer essays", is the method; this is
  * its production half.
  *
- *   pnpm --filter www record:explainer --episode <episode.json> --script <script.json> --work <dir> --name <name-vN>
+ *   pnpm --filter www record:explainer --episode <episode.json> --script <script.json> --work <dir> --name <name-vN> [--video [--backgrounds <dir>] [--brand <dir>]]
  *
  * - `--work` is where everything it makes is kept: the owner's reference
  *   clip, each line's audio and hearing, the podcast and `<name>.mp3`. It is
@@ -14,6 +14,11 @@
  * - `--venv` is the Python environment (default
  *   `~/.cache/some-ui/essay-voice`), made from the pinned requirements in
  *   `packages/video-render/essay-voice/` when it is missing.
+ * - `--video` then makes a guide's video, `<name>.mp4`, 16:9 (C2742): the
+ *   recorder's own video stage over the same podcast, with `--guide`, so the
+ *   script's cards, pause cards and walks of the app are drawn. The stage's
+ *   page is built each time. `--backgrounds` is the screened footage the
+ *   script names (`podcast/backgrounds` on Drive), and `--brand` is home's brand folder, for the music bed.
  * - A line already said with the same words, voice and reference is kept, so after a
  *   reword only that line is said again.
  *
@@ -24,7 +29,7 @@
 import { execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs"
-import { mkdir, rm, writeFile } from "node:fs/promises"
+import { mkdir, rename, rm, writeFile } from "node:fs/promises"
 import { homedir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -78,6 +83,9 @@ const { values } = parseArgs({
     work: { type: "string" },
     name: { type: "string" },
     venv: { type: "string" },
+    video: { type: "boolean", default: false },
+    backgrounds: { type: "string" },
+    brand: { type: "string" },
   },
 })
 
@@ -161,7 +169,7 @@ async function main(): Promise<void> {
     name === undefined
   )
     fail([
-      "usage: record:explainer --episode <episode.json> --script <script.json> --work <dir> --name <name-vN> [--venv <dir>]",
+      "usage: record:explainer --episode <episode.json> --script <script.json> --work <dir> --name <name-vN> [--venv <dir>] [--video [--backgrounds <dir>] [--brand <dir>]]",
     ])
   if (!/^[\w.-]+$/u.test(name)) fail([`--name ${name}: letters, digits, . - _`])
   const root = resolve(here(work))
@@ -264,6 +272,31 @@ async function main(): Promise<void> {
     mp3,
   ])
   console.log(`wrote ${mp3}`)
+  if (!values.video) return
+  run("pnpm", ["run", "build:stage"])
+  run("pnpm", [
+    "exec",
+    "tsx",
+    RECORDER,
+    "--episode",
+    episodePath,
+    "--script",
+    scriptPath,
+    "--out",
+    podcast,
+    "--stage",
+    "video",
+    "--guide",
+    "--dist",
+    "out/stage",
+    ...(values.backgrounds === undefined
+      ? []
+      : ["--backgrounds", here(values.backgrounds)]),
+    ...(values.brand === undefined ? [] : ["--brand", here(values.brand)]),
+  ])
+  const mp4 = join(root, `${name}.mp4`)
+  await rename(join(podcast, "landscape.mp4"), mp4)
+  console.log(`wrote ${mp4}`)
 }
 
 await runCommand(main)

@@ -33,6 +33,28 @@ export type ZoomOptions = {
   readonly ground?: string
 }
 
+/**
+ * What a guide says beside the app's screen (C2742, #2980), in a frame wide
+ * enough for both: which build or part it is (`kicker`), what is shown, and
+ * the taps that reach it (`way`), each by the label of the walk's step that
+ * makes it. One the walk has no such step for was made before the part it
+ * plays, and is marked from the start.
+ */
+export type WalkAside = {
+  readonly kicker: string
+  readonly title: string
+  readonly way: ReadonlyArray<string>
+}
+
+/** `aside` with when, on `walk`'s own timeline, each of its taps lands. */
+const asideOf = (walk: WalkFile, aside: WalkAside): string =>
+  JSON.stringify({
+    ...aside,
+    at: aside.way.map(
+      (label) => walk.taps.find((t) => t.label === label)?.atMs ?? 0
+    ),
+  })
+
 /** The look's variables, as screen-zoom declares them. */
 const lookOf = (
   foot: number,
@@ -133,7 +155,13 @@ export const wholePicture = (
 export function walkPicture(
   walk: WalkFile,
   files: ReadonlyArray<string>,
-  { dir = "walks", foot = 0, theme, ground }: ZoomOptions = {}
+  {
+    dir = "walks",
+    foot = 0,
+    theme,
+    ground,
+    aside,
+  }: ZoomOptions & { readonly aside?: WalkAside } = {}
 ): Composition {
   footOf(foot)
   const placed = files.map((file) => `${dir}/${file}`)
@@ -155,6 +183,7 @@ export function walkPicture(
         taps: walk.taps.map(({ atMs, x, y }) => ({ atMs, x, y })),
         lengthMs: walk.lengthMs,
       }),
+      ...(aside === undefined ? {} : { aside: asideOf(walk, aside) }),
       ...lookOf(foot, theme, ground),
     },
     files: placed,

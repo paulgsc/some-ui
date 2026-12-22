@@ -3,6 +3,7 @@ import { BADGE_STATES } from "@burn-ins/lib/badge"
 import { frameAt, prepare } from "@burn-ins/lib/burn-in"
 import { cardBody, ITEM } from "@burn-ins/lib/cards"
 import {
+  cheatSheetBoxes,
   holdsAtEveryCount,
   COMMAND_TYPE,
   MOST_ROWS,
@@ -11,6 +12,7 @@ import {
 } from "@burn-ins/lib/cheat-sheet"
 import {
   geometryOf,
+  inside,
   LANDSCAPE,
   PORTRAIT,
   type FrameSize,
@@ -507,6 +509,17 @@ describe("the pause card (sheet-v2)", () => {
       const columns = new Set(f.rows.map((r) => r.panel.x))
       expect(columns.size).toBe(frame === LANDSCAPE ? 2 : 1)
     }
+  })
+
+  it("draws few steps larger, as large as the body holds, and a plain sheet never (C2743)", () => {
+    const two = { ...LAPTOP_CAPTURE, rows: LAPTOP_CAPTURE.rows.slice(0, 2) }
+    const f = at(two, END, LANDSCAPE, "sheet-v2")
+    expect(f.grown?.k).toBeGreaterThan(1.2)
+    const { body } = geometryOf(LANDSCAPE).regions
+    // Between the heading's boxes and the stamp's: what it assumes and its rows.
+    for (const box of cheatSheetBoxes(f).slice(-f.rows.length - 2, -1))
+      expect(inside(box, body)).toBe(true)
+    expect(at(BY_HAND, END, LANDSCAPE, "sheet-v2").grown).toBeUndefined()
   })
 
   it("draws a plain sheet as sheet-v1 sets it wherever sheet-v1 draws it, and sheet-v1 refuses a pause card's parts, naming them", () => {

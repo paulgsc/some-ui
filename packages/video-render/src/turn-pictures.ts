@@ -13,11 +13,20 @@
  *   over from its beginning. A scene longer than the whole clip plays it to
  *   its end and holds that frame (`outMs`).
  *
+ * - **A walk's last screen holds** (C2742). A turn that starts a walk of the
+ *   app plays it in step with its words (`./walk-words`); one that holds it keeps the screen it ended on.
+ *
  * Pure: the splice (`./conversation-cut`) lays what it returns into each
  * scene's picture.
  */
 
 import type { Picture } from "./cut-list"
+import type { WalkFile } from "./walk"
+import { walkSlice } from "./walk"
+import type { SaidWord } from "./walk-words"
+import { walkInStep } from "./walk-words"
+import type { WalkAside } from "./zoom"
+import { walkPicture } from "./zoom"
 
 /** A still's `content`: the part of its file that holds the picture. */
 type StillContent = NonNullable<Extract<Picture, { kind: "still" }>["content"]>
@@ -34,6 +43,13 @@ export type ShownPicture =
       readonly source: string
       /** The clip's length, in ms: where it starts over. */
       readonly ms: number
+    }
+  /** Steps of an app's walk, their pictures in order, and what is said beside them where the frame has room. */
+  | {
+      readonly kind: "walk"
+      readonly walk: WalkFile
+      readonly files: ReadonlyArray<string>
+      readonly aside: WalkAside
     }
 
 /** A picture a turn's scene starts to show. */
@@ -54,12 +70,43 @@ export type SceneSlot = {
   readonly turn: string
   readonly durationMs: number
   readonly card: boolean
+  /** What is said over it, in ms into the scene: what a walk keeps step with. */
+  readonly words?: ReadonlyArray<SaidWord>
 }
 
-/** Each scene's picture, by its turn: a still as it is, a promo from where it plays. */
+/**
+ * How a walk is drawn in a cut: with its words beside it (the 16:9 frame),
+ * or alone above a `foot` kept clear for the captions (the 9:16).
+ */
+export type WalkRoom = {
+  readonly place: "beside" | { readonly foot: number }
+  /** The series' ground, so a walk and a card sit on one. */
+  readonly ground?: string
+}
+
+/** The walk's scene: played from its first screen, or held on its last. */
+function walkScene(
+  { walk, files, aside }: Extract<ShownPicture, { kind: "walk" }>,
+  starts: boolean,
+  slot: SceneSlot,
+  { place, ground }: WalkRoom
+): Picture {
+  const last = walk.snips.length - 1
+  const shown = starts
+    ? walkInStep(walk, slot.words ?? [], slot.durationMs)
+    : walkSlice(walk, last, last + 1)
+  return walkPicture(shown, starts ? files : files.slice(last), {
+    dir: "pictures",
+    ...(place === "beside" ? { aside } : { foot: place.foot }),
+    ...(ground === undefined ? {} : { ground }),
+  })
+}
+
+/** Each scene's picture, by its turn: a still as it is, a promo from where it plays, a walk played then held. */
 export function scenePictures(
   slots: ReadonlyArray<SceneSlot>,
-  pictures: ReadonlyArray<TurnPicture>
+  pictures: ReadonlyArray<TurnPicture>,
+  room: WalkRoom = { place: "beside" }
 ): ReadonlyMap<string, Picture> {
   const own = new Map(pictures.map((p) => [p.turn, p.picture]))
   const played = new Map<string, number>()
@@ -70,6 +117,10 @@ export function scenePictures(
     if (mine !== undefined) held = mine
     else if (slot.card) held = null
     if (held === null) continue
+    if (held.kind === "walk") {
+      out.set(slot.turn, walkScene(held, mine !== undefined, slot, room))
+      continue
+    }
     if (held.kind === "still") {
       out.set(slot.turn, {
         kind: "still",

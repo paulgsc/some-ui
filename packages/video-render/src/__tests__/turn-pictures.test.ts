@@ -97,3 +97,61 @@ describe("scenePictures (#3827)", () => {
     expect(t3?.kind === "capture" ? t3.inMs : null).toBe(1_000)
   })
 })
+
+describe("a walk of the app (C2742)", () => {
+  const walk: TurnPicture = {
+    turn: "t1",
+    picture: {
+      kind: "walk",
+      walk: {
+        schema: "some-ui.walk/1",
+        app: "study",
+        version: "abc",
+        viewport: { width: 412, height: 732, scale: 3 },
+        snips: [
+          { file: "snips/01.png", label: "Foyer", atMs: 0 },
+          { file: "snips/02.png", label: "Practice", atMs: 2_000 },
+        ],
+        taps: [{ label: "Practice", atMs: 1_600, x: 10, y: 20 }],
+        lengthMs: 4_000,
+      },
+      files: ["study-01.png", "study-02.png"],
+      aside: { kicker: "New", title: "One list", way: ["Practice"] },
+    },
+  }
+  const files = (
+    p: ReturnType<typeof scenePictures>,
+    turn: string
+  ): unknown => {
+    const shown = p.get(turn)
+    return shown?.kind === "composition" ? shown.files : null
+  }
+
+  it("plays on the turn that starts it, then holds its last screen", () => {
+    const shown = scenePictures([slot("t1"), slot("t2")], [walk])
+    expect(files(shown, "t1")).toEqual([
+      "pictures/study-01.png",
+      "pictures/study-02.png",
+    ])
+    expect(files(shown, "t2")).toEqual(["pictures/study-02.png"])
+  })
+
+  it("says its words beside it with each tap's time, or keeps the foot where the frame is tall", () => {
+    const wide = scenePictures([slot("t1")], [walk]).get("t1")
+    const tall = scenePictures([slot("t1")], [walk], {
+      place: { foot: 0.35 },
+    }).get("t1")
+    expect(wide).toMatchObject({
+      variables: {
+        aside: JSON.stringify({
+          kicker: "New",
+          title: "One list",
+          way: ["Practice"],
+          at: [80],
+        }),
+      },
+    })
+    expect(tall).toMatchObject({ variables: { foot: 0.35 } })
+    expect(tall).not.toHaveProperty("variables.aside")
+  })
+})

@@ -1,0 +1,30 @@
+{
+  "id": "C2742",
+  "made": "2026-12-22",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/video-render/src/turn-pictures.ts",
+    "some-ui:packages/video-render/src/zoom.ts",
+    "some-ui:packages/video-render/src/walk-words.ts",
+    "some-ui:packages/video-render/src/conversation-cut.ts",
+    "some-ui:packages/video-render/src/cast-framing.ts",
+    "some-ui:packages/video-motion/compositions/screen-zoom/index.html",
+    "some-ui:packages/ui/burn-ins/src/lib/geometry.ts",
+    "some-ui:apps/www/tests/record/conversation-script-schema.ts",
+    "some-ui:apps/www/tests/record/conversation-script.ts",
+    "some-ui:apps/www/tests/record/explainer.ts",
+    "some-ui:docs/conversation-essays.md"
+  ],
+  "chose": "A guide's video is `record:explainer --video`: the same podcast, then the conversation recorder's own video stage with `--guide`, 16:9. The app is shown by a `walk` card, a member of the script's card union, drawn by the screen-zoom composition walks already play in: the phone down the frame's left at its full height and, beside it, which build it is, what is shown and the taps that reach it, numbered and marked as the walk makes each. Each tap lands as the line says its name. The captions move beside the phone too (`beside`, a layout of the burn-ins' closed family), so nothing covers it. A walk counts as a card for the cast, which is gone there, and holds its last screen while the talk goes on. In a guide the script's `sp` lines are the copy of the owner's voice, so Mochi says them on screen, seen saying them, where the owner's own take is said from behind the dummy.",
+  "options": [
+    "the phone centred above the captions, as essays play walks; rejected: at that height its words can't be read",
+    "a data card listing the taps, then the screen; rejected: the viewer has to hold the taps in their head",
+    "the phone and its taps side by side (chosen)"
+  ],
+  "gray": "How a guide places the app, its taps and its captions in one frame is the session's reading of the owner's \"imagine that I am completely lost on how to navigate the APK\"; no check settles it.",
+  "undo": "Record a call that moves this one; drop the walk card, the aside of screen-zoom, the beside layout and `--video`.",
+  "refs": [
+    "#2980",
+    "#4136"
+  ]
+}

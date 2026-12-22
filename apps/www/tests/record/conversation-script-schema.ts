@@ -123,6 +123,25 @@ const ScriptCardSchema = z.discriminatedUnion("kind", [
     name: z.string().min(1),
     push,
   }),
+  /**
+   * The app itself, walked (C2742, #2980): a folder `motion walk` made, by
+   * its path from the script, and the steps of it to play, from 1, both ends
+   * kept. Beside it, which build or part it is, what is shown, and the taps
+   * that reach it from the app's front screen, each as its step's label.
+   */
+  z.strictObject({
+    kind: z.literal("walk"),
+    source: z.string().min(1),
+    steps: z
+      .tuple([z.number().int().min(1), z.number().int().min(1)])
+      .refine(([first, last]) => first <= last, {
+        error: "its first step comes before its last",
+      })
+      .optional(),
+    kicker: z.string().min(1),
+    title: z.string().min(1),
+    way: z.array(z.string().min(1)).max(6),
+  }),
   /** A clip of the backgrounds, by name, that plays on while it is held. */
   z.strictObject({ kind: z.literal("promo"), name: z.string().min(1) }),
 ])
