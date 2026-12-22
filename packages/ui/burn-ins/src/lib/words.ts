@@ -397,6 +397,17 @@ export const WORDS = {
     gap: "known gap",
     you: "a step only you do",
   } satisfies Record<BadgeState, string>,
+  /** A pause card's fixed words (`./cheat-sheet`'s sheet-v2). */
+  pauseCard: {
+    assumes: "Assumes:",
+    does: "Does:",
+    doesnt: "Doesn't:",
+    /** A step's label: its number, and the device it happens on. */
+    step: (n: number, on?: "laptop" | "phone"): string =>
+      on === undefined
+        ? `Step ${String(n)}`
+        : `${String(n)} · ${on === "laptop" ? "On the laptop" : "On the phone"}`,
+  },
   /** The rule card's fixed words, around its sources (`./rule`). */
   rule: {
     today: "what's true today = this card",

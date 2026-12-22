@@ -16,6 +16,7 @@ import {
   type FrameSize,
 } from "@burn-ins/lib/geometry"
 import { isFitProblem } from "@burn-ins/lib/parsed"
+import { DESIGN_SAMPLES } from "@burn-ins/lib/samples"
 import { describe, expect, it } from "vitest"
 
 /** A card's params with the stamp the renderer gives every card. */
@@ -484,11 +485,12 @@ describe("the pause card (sheet-v2)", () => {
       expect(
         (f.assumes?.box.y ?? 0) + (f.assumes?.box.height ?? 0)
       ).toBeLessThan(top)
+      // Numbered steps, each on its device (the owner's pick, C2671).
       expect(f.rows.map((r) => r.on?.rows.join(" "))).toEqual([
-        "On the laptop",
-        "On the laptop",
-        "On the phone",
-        "On the laptop",
+        "1 · On the laptop",
+        "2 · On the laptop",
+        "3 · On the phone",
+        "4 · On the laptop",
       ])
       const first = f.rows[0]
       expect(first?.does?.rows.join(" ")).toMatch(/^Does: empties/)
@@ -577,5 +579,32 @@ describe("the pause card (sheet-v2)", () => {
       if (next?.panel.x === r.panel.x)
         expect(next.panel.y).toBeGreaterThan(r.panel.y + r.panel.height)
     }
+  })
+
+  it("numbers a step with no device by its number alone, and draws the preview's pause sample in both frames", () => {
+    const noDevice = {
+      title: "Steps",
+      rows: [
+        { task: "Look", command: "ls", does: "lists the folder" },
+        { task: "Read", command: "cat notes.md" },
+      ],
+    }
+    const f = at(noDevice, END, LANDSCAPE, "sheet-v2")
+    expect(f.rows.map((r) => r.on?.rows.join(" "))).toEqual([
+      "Step 1",
+      "Step 2",
+    ])
+    for (const frame of [LANDSCAPE, PORTRAIT]) {
+      const p = prepare(
+        {
+          kind: "cheat-sheet",
+          design: "sheet-v2",
+          params: DESIGN_SAMPLES["sheet-v2"],
+        },
+        frame
+      )
+      expect(p.ok ? [] : p.problems).toEqual([])
+    }
+    expect(sheet(DESIGN_SAMPLES["sheet-v2"] ?? {}).ok).toBe(false)
   })
 })

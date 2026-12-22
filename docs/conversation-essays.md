@@ -285,14 +285,19 @@ something in the app, running a command, reading logs or a workflow (the owner, 
 #2980).
 
 The owner's pick of that mix, 2026-12-22, from four prototypes (Drive
-`podcast/visual-prototypes/`): "go with the mix the session suggested" (#2980). A guide draws:
+`podcast/visual-prototypes/`): "go with the mix the session suggested" (#2980). A guide draws
+what follows. Its video isn't produced yet: `record:explainer` makes the audio only and
+ignores a turn's `card`, so a pause card written now waits for the later slices of #2980 that
+make a guide's video.
 
 - **While explaining,** the thing working: a real log or terminal capture, never a simulated
   one (above, "What is on screen").
 - **At each pause, the pause card:** a `pause` card in the script, which the recorder draws as
   the cheat-sheet burn-in's `sheet-v2` (C2671). Its kicker says "PAUSE HERE", and over its
   steps it says what they assume the machine already has (`assumes`: "adb on the laptop, USB
-  debugging on, …"). Each step names the device it happens on (`on`: `laptop` or `phone`), the
+  debugging on, …"). Each step is numbered (once the card gives any of `assumes`, `on`, `does` or `doesnt`;
+  the number takes a line of its own, so a pause card holds fewer steps than a plain sheet)
+  and names the device it happens on (`on`: `laptop` or `phone`), the
   task, the exact command or the taps, what the command does (`does`) and what it doesn't
   (`doesnt`), so the owner can tell it's safe to run. Every command on it is one you ran.
   Pointing at the app's own screen uses screened footage from `podcast/backgrounds`.
@@ -333,8 +338,9 @@ The owner's pick of that mix, 2026-12-22, from four prototypes (Drive
 `packages/video-render/essay-voice/`). `.claude/skills/explainer-essay/SKILL.md` is the order
 a session follows, from the request to the file in Drive.
 
-- **The script** is the recorder's: `{turns: [{n, who: "tb" | "sp", said} | {chapter, sub}]}`,
-  numbered over said lines only. Aim for 2 to 4 minutes, about 300 to 550 words.
+- **The script** is the recorder's: `{turns: [{n, who: "tb" | "sp", said, card?} | {chapter,
+  sub}]}`, numbered over said lines only; `card` (a guide's `pause` card, "The look") is
+  ignored by `record:explainer` until a guide's video is made. Aim for 2 to 4 minutes, about 300 to 550 words.
 - **The episode** is `{title (at most 60 characters), topic (the goal in the owner's words),
   sources: ["paulgsc/some-ui@<the sha you checked>"], date, at, takes: []}`.
 - **Every line is heard back** with faster-whisper, and the recorder prints each line whose

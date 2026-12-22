@@ -31,8 +31,8 @@
  * Design `sheet-v2`, the pause card (#2980, the owner's pick of the
  * explainer's look, C2671): the sheet an explainer shows while the listener
  * pauses to act. Over its rows, what the steps assume the listener's
- * machine already has (`assumes`); on each row, over its task, the device
- * the step happens on (`on`), and under its command what the command does
+ * machine already has (`assumes`); on each row, over its task, its step's
+ * number and the device it happens on (`on`), and under its command what the command does
  * and what it doesn't (`does`, `doesnt`), each said in words, never by
  * colour alone. `sheet-v1` refuses a sheet that gives any of them, as
  * `bars-v1` refuses a highlight, and the sheet is drawn in `sheet-v2`.
@@ -41,7 +41,6 @@
 import { z } from "zod"
 
 import {
-  BADGE_COLOUR,
   badgeAt,
   BadgeStateSchema,
   openness,
@@ -79,15 +78,10 @@ import {
   type TextBlock,
   type TextStyle,
 } from "./text"
+import { WORDS } from "./words"
 
 export const CHEAT_SHEET_DESIGNS = ["sheet-v1", "sheet-v2"] as const
 export type CheatSheetDesign = (typeof CHEAT_SHEET_DESIGNS)[number]
-
-/** Where a pause card's step happens (`sheet-v2`), as its label says it. */
-const DEVICES = {
-  laptop: "On the laptop",
-  phone: "On the phone",
-} as const
 
 const RowSchema = z.strictObject({
   badge: BadgeStateSchema.optional(),
@@ -124,11 +118,11 @@ type Row = CheatSheetParams["rows"][number]
 /** In the frame's pixels; both frames' shorter side is 1080 (`./geometry`). */
 const TASK = barlow(600, 28, INK.text, 1.3)
 const NOTE = barlow(600, 20, INK.muted, 1.3)
-/** `sheet-v2`'s device label, over a row's task. */
+/** `sheet-v2`'s step label, its number and device, over a row's task. */
 const ON = barlow(600, 18, INK.accent, 1.3)
 /** `sheet-v2`'s lines under a command: what it does, and what it doesn't. */
-const DOES = barlow(600, 20, BADGE_COLOUR.main, 1.3)
-const DOESNT = barlow(600, 20, BADGE_COLOUR.gap, 1.3)
+const DOES = barlow(600, 20, CARD_INK.does, 1.3)
+const DOESNT = barlow(600, 20, CARD_INK.doesnt, 1.3)
 const COMMAND_PX = 24
 const COMMAND_LINE = COMMAND_PX * 1.3
 const PAD = 10
@@ -226,7 +220,8 @@ function setRow(
   y: number,
   box: Box,
   reach: number,
-  column: ColumnSet
+  column: ColumnSet,
+  label?: string
 ): Omit<RowDrawing, "opens" | "atMs"> | null {
   // In two columns a row sits side by side by the two-column rules;
   // `sheet-v2`'s stacks only where it can't.
@@ -236,10 +231,12 @@ function setRow(
     box,
     reach,
     column === "two-stacking" ? "two" : column,
-    false
+    false,
+    label
   )
   return (
-    side ?? (column === "two" ? null : setRowAs(r, y, box, reach, column, true))
+    side ??
+    (column === "two" ? null : setRowAs(r, y, box, reach, column, true, label))
   )
 }
 
@@ -250,19 +247,15 @@ function setRowAs(
   box: Box,
   reach: number,
   column: ColumnSet,
-  stacked: boolean
+  stacked: boolean,
+  label?: string
 ): Omit<RowDrawing, "opens" | "atMs"> | null {
   const left = box.x + PAD + BADGE_COLUMN
   const right = box.x + box.width - PAD - reach
   const on =
-    r.on === undefined
+    label === undefined
       ? undefined
-      : setText(
-          DEVICES[r.on],
-          ON,
-          { x: left, y: y + PAD, width: right - left },
-          1
-        )
+      : setText(label, ON, { x: left, y: y + PAD, width: right - left }, 1)
   if (on === null) return null
   const top = on === undefined ? y + PAD : on.box.y + on.box.height
   const commandWidth = monoWidth(r.command, COMMAND_PX)
@@ -300,8 +293,14 @@ function setRowAs(
   }
   const note = under(r.note, NOTE) ?? null
   if (r.note !== "" && note === null) return null
-  const does = under(r.does === "" ? "" : `Does: ${r.does}`, DOES)
-  const doesnt = under(r.doesnt === "" ? "" : `Doesn't: ${r.doesnt}`, DOESNT)
+  const does = under(
+    r.does === "" ? "" : `${WORDS.pauseCard.does} ${r.does}`,
+    DOES
+  )
+  const doesnt = under(
+    r.doesnt === "" ? "" : `${WORDS.pauseCard.doesnt} ${r.doesnt}`,
+    DOESNT
+  )
   if (does === null || doesnt === null) return null
   const bottom = Math.max(top + task.box.height, at)
   return {
@@ -334,7 +333,8 @@ function layRows(
   columns: ReadonlyArray<Box>,
   times: ReadonlyArray<number>,
   opens: ReadonlyArray<boolean>,
-  design: CheatSheetDesign
+  design: CheatSheetDesign,
+  numbered: boolean
 ): Laid {
   const columnSet: ColumnSet =
     columns.length === 1
@@ -354,7 +354,14 @@ function layRows(
       const open = opens[i] ?? false
       const reach =
         open && r.badge !== undefined ? openWidth(r.badge, BADGE_PX) : 0
-      const set = setRow(r, y, box, reach, columnSet)
+      const set = setRow(
+        r,
+        y,
+        box,
+        reach,
+        columnSet,
+        numbered ? WORDS.pauseCard.step(i + 1, r.on) : undefined
+      )
       if (set === null) {
         problems.push(
           open
@@ -422,7 +429,7 @@ const pauseParts = (p: CheatSheetParams): ReadonlyArray<string> => {
 export function drawCheatSheet(
   p: CheatSheetParams,
   g: Geometry,
-  design: CheatSheetDesign = "sheet-v1"
+  design: CheatSheetDesign
 ): Parsed<CheatSheetDrawing> {
   const parts = pauseParts(p)
   if (design === "sheet-v1" && parts.length > 0)
@@ -440,7 +447,7 @@ export function drawCheatSheet(
   const assumes =
     p.assumes === ""
       ? undefined
-      : setText(`Assumes: ${p.assumes}`, NOTE, body, 2)
+      : setText(`${WORDS.pauseCard.assumes} ${p.assumes}`, NOTE, body, 2)
   if (assumes === null)
     return { ok: false, problems: ["what it assumes doesn't fit in two lines"] }
   // The rows start under what the steps assume.
@@ -475,13 +482,15 @@ export function drawCheatSheet(
       ok: false,
       problems: [...words, ...(assumed === null ? [] : [assumed])],
     }
-  const one = layRows(p, [box], times, opens, design)
+  // A pause card numbers its steps; a plain sheet, as v1 draws it, doesn't.
+  const numbered = design === "sheet-v2" && parts.length > 0
+  const one = layRows(p, [box], times, opens, design, numbered)
   const two = twoColumns(box)
   // One column while it holds them; else two, where the body is wide enough.
   const laid =
     one.problems.length > 0 || one.fits || two === null
       ? one
-      : layRows(p, two, times, opens, design)
+      : layRows(p, two, times, opens, design, numbered)
   const problems = [
     ...laid.problems,
     ...(laid.fits || laid.problems.length > 0

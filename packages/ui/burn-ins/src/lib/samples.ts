@@ -337,6 +337,38 @@ export const SAMPLES: Readonly<
 export const SIDELINE_CAPTIONS = { lines: SIDELINE_SAMPLE }
 
 /**
+ * The samples a design is shown with in place of its kind's, where the
+ * kind's would hide what the design adds: the pause card (`sheet-v2`) on
+ * the car-and-clock essay's steps. Only the preview page reads it; each
+ * kind's sample is still drawn in every design by the tests.
+ */
+export const DESIGN_SAMPLES: Readonly<Record<string, BurnInData["params"]>> = {
+  "sheet-v2": {
+    kicker: "PAUSE HERE · A SAMPLE",
+    title: "Save the phone's log",
+    stamp: SAMPLE_STAMP,
+    assumes: "adb on the laptop, USB debugging on, the phone plugged in",
+    rows: [
+      {
+        on: "laptop",
+        task: "Empty the log",
+        command: "adb logcat -c",
+        does: "empties the phone's running log",
+        doesnt: "touch the app or its data",
+      },
+      {
+        on: "laptop",
+        task: "Start saving",
+        command: "adb logcat -s SomeUI > choose.log",
+        does: "saves the app's own lines until Ctrl-C",
+        doesnt: "send anything anywhere",
+      },
+      { on: "phone", task: "Try it again", command: "Choose" },
+    ],
+  },
+}
+
+/**
  * The host's sample cut to one character each, as a conversation essay's
  * sideline draws it (PDIP2): Mochi on the left, Tin Bird on the right.
  */

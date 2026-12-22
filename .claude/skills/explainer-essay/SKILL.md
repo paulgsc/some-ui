@@ -19,7 +19,8 @@ to follow. The owner's own words behind every rule are on #2980.
    exercises, a ready-to-paste block for a Claude session in case the owner gets stuck.
    An essay is audio (a few are later picked to become video essays) unless it's a guide,
    where the owner must see what's said (a screen in the app, a command, logs). In a guide, give each step the owner pauses to take a `pause`
-   card in the script (the section's "The look").
+   card in the script (the section's "The look"); `record:explainer` ignores it until a
+   guide's video is made.
 4. **Make it:**
 
    ```sh
