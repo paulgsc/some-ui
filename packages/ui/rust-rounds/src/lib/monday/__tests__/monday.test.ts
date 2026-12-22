@@ -640,9 +640,9 @@ describe("a take home couldn't make out (HEARD2, #3072; EH1)", () => {
         heardAs("note-not-yet", { text: "Late." }),
       ],
     })
-    expect(after.bundle.next?.reflections.map((each) => each.said)).toEqual([
-      text,
-      "Late.",
+    expect(after.bundle.next?.reflections).toEqual([
+      { ...on, reading: null, said: text },
+      { ...on, reading: null, said: "Late." },
     ])
 
     const url = "https://doc.rust-lang.org/std/"
@@ -662,13 +662,34 @@ describe("a take home couldn't make out (HEARD2, #3072; EH1)", () => {
         })),
       })),
     }
+    // A week three before it is read too, and each thought names its own.
+    const older = { ...week, id: "2026-w43" }
     expect(
       reflectionsIn(
-        [week],
-        new Map([[week.id, reflected]]),
-        heardByNote([heardAs("note-two")])
+        [older, week],
+        new Map([
+          [
+            older.id,
+            {
+              ...reflected,
+              week: older.id,
+              reflections: [said(1, "note-old")],
+            },
+          ],
+          [week.id, reflected],
+        ]),
+        heardByNote([
+          heardAs("note-two"),
+          heardAs("note-old", { text: "Older." }),
+        ])
       )
     ).toEqual([
+      {
+        week: older.id,
+        ticket: "QM-311",
+        reading: { what: "One", url: `${url}#One` },
+        said: "Older.",
+      },
       { ...on, reading: { what: "Two", url: `${url}#Two` }, said: text },
     ])
   })

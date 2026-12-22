@@ -471,8 +471,9 @@ const saidOf = (hearing: Heard | undefined): string | null =>
  * What the owner said on the readings of every week home made final, from
  * the records `monday pull` brings (the newest four, home's index holds), as
  * the foci are read. Each Monday is given them all, so one home heard late,
- * or a week whose essay came late, is never missed; each names its week. One
- * home hasn't heard, or made nothing out in, is left out.
+ * or in a week whose essay came late, is read a later Monday while the index
+ * still holds its week; each names its week. One home hasn't heard, or made
+ * nothing out in, is left out.
  */
 export const reflectionsIn = (
   weeks: ReadonlyArray<Week>,
@@ -561,7 +562,7 @@ export function prepare({
   readonly now: Date
   /** The mailbox's `brief` folder's weeks and essays. */
   readonly brief: ReadonlyArray<MailboxFile>
-  /** Home's records of the weeks owed an essay, as home gave them. */
+  /** Every final record `monday pull` brought, as home gave them. */
   readonly records: ReadonlyArray<unknown>
   /** The mailbox's `transcript` folder's files. */
   readonly transcripts: ReadonlyArray<MailboxFile>
