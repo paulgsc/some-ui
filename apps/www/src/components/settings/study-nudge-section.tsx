@@ -8,7 +8,7 @@
 import type { ChangeEvent, JSX } from "react"
 import { useSyncExternalStore } from "react"
 import type { Intent } from "@some-ui/intent-kit"
-import { matchIntent } from "@some-ui/intent-kit"
+import { isIntentWorking, matchIntent } from "@some-ui/intent-kit"
 import { Input, Label, Notice, Separator, Switch } from "@some-ui/shared"
 import { toast } from "sonner"
 
@@ -154,12 +154,7 @@ export const StudyNudgeSection = ({
         <Switch
           id="study-reminders"
           checked={preferences.enabled}
-          disabled={matchIntent(toggleIntent.state, {
-            idle: () => false,
-            working: () => true,
-            succeeded: () => false,
-            failed: () => false,
-          })}
+          disabled={isIntentWorking(toggleIntent.state)}
           onCheckedChange={(checked: boolean) => toggleIntent.start(checked)}
         />
       </div>
