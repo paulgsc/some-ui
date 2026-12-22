@@ -36,7 +36,6 @@ export const STUDY_LIST = {
   more: "More",
   moreFor: (name: string): string => `More for ${name}`,
   duplicate: "Duplicate",
-  duplicating: "Making a copy...",
   letGo: "Let it go",
   /** "Let it go" where sessions are not this phone's own record. */
   plain: {

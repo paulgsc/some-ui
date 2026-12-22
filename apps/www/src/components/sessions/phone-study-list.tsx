@@ -16,8 +16,6 @@
  */
 import type { JSX, ReactNode } from "react"
 import { useState } from "react"
-import type { Intent } from "@some-ui/intent-kit"
-import { briefWait, matchIntent } from "@some-ui/intent-kit"
 import type { ActEdge, PreviewEdge } from "@some-ui/shared"
 import {
   Badge,
@@ -28,7 +26,6 @@ import {
   SheetHeader,
   SheetTitle,
   useConfirmSheet,
-  WaitingNotice,
 } from "@some-ui/shared"
 import { Link } from "@tanstack/react-router"
 import { Copy, Plus, Trash2 } from "lucide-react"
@@ -163,18 +160,6 @@ function usePlainLetGo(session: SessionRecord): LetGoControl {
 const useLetGo: (session: SessionRecord) => LetGoControl =
   import.meta.env.VITE_DEVICE_BACKEND === "true" ? useHomeLetGo : usePlainLetGo
 
-/** How long Duplicate may take before its wait says more than its words. */
-const DUPLICATE_MS = 10_000
-
-function isWorking<T>(state: Intent<T>): boolean {
-  return matchIntent(state, {
-    idle: () => false,
-    working: () => true,
-    succeeded: () => false,
-    failed: () => false,
-  })
-}
-
 /**
  * One session's own acts, as its row had them: its menu, Duplicate, "Let it
  * go" and what each says over the list. Mounted once its menu is first
@@ -194,14 +179,10 @@ const SessionActs = ({
   const duplicate = useIntent(useDuplicateSession(), {
     presentation: "interactive",
   })
-  const duplicating = isWorking(duplicate.state)
+  // Not grayed while it copies: the menu closes on the tap, so a second
+  // copy takes a second tap, and the copy has no deadline to wait out.
   return (
     <>
-      <WaitingNotice
-        waiting={
-          duplicating ? briefWait(WORDS.duplicating, DUPLICATE_MS) : null
-        }
-      />
       {letGo.lines}
       {failureOf(duplicate.state)}
       <Sheet
@@ -218,7 +199,6 @@ const SessionActs = ({
             <Button
               variant="ghost"
               className="h-12 justify-start gap-3 text-base"
-              disabled={duplicating}
               onClick={() => {
                 onClose()
                 duplicate.start(session.id)

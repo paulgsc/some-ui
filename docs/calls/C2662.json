@@ -7,7 +7,7 @@
     "some-ui:apps/www/src/lib/study-list/words.ts",
     "some-ui:apps/www/src/components/sessions/phone-study-list.tsx"
   ],
-  "chose": "On the phone, the study list's three headed sections (In progress, Drafts, Completed, each paged ten at a time) become one list with filter chips of the same names (and All, which it opens on), ordered Latest, Oldest or A to Z; it is not paged. A session with reflections has a Read button that opens them in a sheet over the list (outside its card, whose tap opens the session); up and across are none yet, since an activity has no page of its own and the reflections strip above the list opens all of them. Duplicate now goes gray while it copies and says so (WaitingNotice). The desktop's list is unchanged.",
+  "chose": "On the phone, the study list's three headed sections (In progress, Drafts, Completed, each paged ten at a time) become one list with filter chips of the same names (and All, which it opens on), ordered Latest, Oldest or A to Z; it is not paged. A session with reflections has a Read button that opens them in a sheet over the list (outside its card, whose tap opens the session); up and across are none yet, since an activity has no page of its own and the reflections strip above the list opens all of them. Duplicate no longer goes gray while it copies: the menu closes on the tap, so a second copy takes a second tap, and the copy has no deadline a wait could honestly name. The desktop's list is unchanged.",
   "options": [
     "filter chips over one list, unpaged, reflections read in a sheet",
     "keep the three sections, each a collection",
