@@ -65,6 +65,7 @@ import {
   WalkFileSchema,
   walkPictureProblem,
   walkSlice,
+  wayTaps,
   wordLevels,
 } from "@some-ui/video-render"
 import type {
@@ -596,17 +597,11 @@ function walkOf(
       ok: false,
       problem: `${c.source} has ${String(read.data.snips.length)} steps, not ${String(last)}`,
     }
-  // Each after the one before, as the walk made them and the aside marks them.
-  let next = 0
-  const lost = c.way.filter((label) => {
-    const k = read.data.taps.findIndex((t, i) => i >= next && t.label === label)
-    if (k !== -1) next = k + 1
-    return k === -1
-  })
-  if (lost.length > 0)
+  const lost = wayTaps(read.data.taps, c.way).indexOf(null)
+  if (lost !== -1)
     return {
       ok: false,
-      problem: `${c.source} makes no tap called ${lost.map((l) => `"${l}"`).join(" or ")}, in the order the way gives`,
+      problem: `${c.source} makes no tap called "${String(c.way[lost])}", in the order the way gives`,
     }
   const walk = walkSlice(read.data, first - 1, last)
   const from = walk.snips.map((s) => join(folder, s.file))

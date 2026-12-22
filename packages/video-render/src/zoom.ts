@@ -48,22 +48,37 @@ export type WalkAside = {
   readonly made: ReadonlyArray<string>
 }
 
+/**
+ * Which of `taps` makes each label of `way`, in the walk's order, or null
+ * from the first it hasn't made. Where a label fits more than one, it is the
+ * latest that keeps the order: a tap made again to be shown is the one the
+ * viewer sees, not the one that got the app ready.
+ */
+export function wayTaps(
+  taps: ReadonlyArray<{ readonly label: string }>,
+  way: ReadonlyArray<string>
+): ReadonlyArray<number | null> {
+  let made = 0
+  for (const { label } of taps) if (label === way[made]) made += 1
+  const at: Array<number | null> = way.map(() => null)
+  let end = taps.length
+  for (let step = made - 1; step >= 0; step -= 1) {
+    do end -= 1
+    while (taps[end]?.label !== way[step])
+    at[step] = end
+  }
+  return at
+}
+
 /** `aside` with when, on `walk`'s own timeline, each of its taps lands. */
 const asideOf = (
   walk: WalkFile,
   { kicker, title, way, made }: WalkAside
 ): string => {
-  // In the walk's order, the taps made before the part first and each after
-  // the one before, so a label the way names twice is marked by the tap that
-  // is its own.
   const taps = [...made.map((label) => ({ label, atMs: 0 })), ...walk.taps]
-  let next = 0
-  const at = way.map((label) => {
-    const k = taps.findIndex((t, i) => i >= next && t.label === label)
-    if (k === -1) return null
-    next = k + 1
-    return taps[k]?.atMs ?? null
-  })
+  const at = wayTaps(taps, way).map((k) =>
+    k === null ? null : (taps[k]?.atMs ?? null)
+  )
   return JSON.stringify({ kicker, title, way, at })
 }
 

@@ -183,16 +183,21 @@ async function main(): Promise<void> {
   const parsed = await readAs(EpisodeSchema, episodePath)
   if (parsed.takes.length > 0)
     fail(["an explainer has no takes: its episode's `takes` is []"])
-  const lines = (await readAs(ScriptSchema, scriptPath)).turns.flatMap(
-    (row) => {
-      if ("chapter" in row) return []
-      if (row.who === "mo")
-        fail([
-          `${id(row.n)}: an explainer says the owner's lines in their voice (sp), from no take`,
-        ])
-      return [{ id: id(row.n), voice: EXPLAINER_CAST[row.who], said: row.said }]
-    }
-  )
+  const { turns } = await readAs(ScriptSchema, scriptPath)
+  // Before a line is voiced: the video stage would refuse it at the end.
+  if (values.video) {
+    const rested = turns.filter((t) => "rest" in t && t.rest !== undefined)
+    if (rested.length > 0)
+      fail(["a `rest` is a podcast's only: drop each to make the video"])
+  }
+  const lines = turns.flatMap((row) => {
+    if ("chapter" in row) return []
+    if (row.who === "mo")
+      fail([
+        `${id(row.n)}: an explainer says the owner's lines in their voice (sp), from no take`,
+      ])
+    return [{ id: id(row.n), voice: EXPLAINER_CAST[row.who], said: row.said }]
+  })
   const owners = lines.some((l) => l.voice === "owner")
   if (owners && !process.env["DRIVE_SA_KEY_B64"])
     fail(["a line in the owner's voice needs DRIVE_SA_KEY_B64 set"])

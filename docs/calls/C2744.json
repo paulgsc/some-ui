@@ -5,7 +5,9 @@
   "paths": [
     "some-ui:apps/www/tests/record/conversation-script-schema.ts",
     "some-ui:packages/video-render/src/conversation-podcast.ts",
-    "some-ui:docs/conversation-essays.md"
+    "some-ui:docs/conversation-essays.md",
+    "some-ui:apps/www/tests/record/conversation-script.ts",
+    "some-ui:.claude/skills/explainer-essay/SKILL.md"
   ],
   "chose": "A script's line may ask for a longer silence before it (`rest`, from the usual gap to 2 seconds), where a new idea starts, and an explainer's script is retold by a fresh agent before it is voiced. A rest is a podcast's only: the video stage refuses a script that has one, since its cut is laid on another clock.",
   "options": [

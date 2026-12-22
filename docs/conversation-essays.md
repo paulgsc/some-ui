@@ -257,7 +257,8 @@ Each essay serves one goal, in one of four situations:
    are out, our own words ("home") are stopped on and explained, and the user story comes
    before the exercise or the taps it leads to (the owner, on the first Rust Rounds podcast,
    2026-12-22: "me at contemporary is not me 3 months from now"). Leave room to breathe: one
-   idea a line, and a longer `rest` before the line that starts a new one (C2744).
+   idea a line, and a longer `rest` before the line that starts a new one, in an essay that stays audio (C2744; a guide's video
+   takes none).
 4. **Motivate each new term the moment it appears:** what it is and why it matters, in a
    sentence. Never front-loaded into a monologue intro.
 5. **Declare the scope briefly:** the level of detail (user story, architecture or code), what

@@ -160,7 +160,8 @@ const LineSchema = z.strictObject({
   said: z.string().min(1),
   /**
    * The silence before the line, in ms, where a new idea needs longer than
-   * the usual gap (C2744). A podcast's only: the video stage refuses it.
+   * the usual gap (C2744); the first line has none. A podcast's only: the
+   * video stage refuses it.
    */
   rest: z.number().int().min(PODCAST_POLICY.gapMs).max(2_000).optional(),
   card: ScriptCardSchema.optional(),

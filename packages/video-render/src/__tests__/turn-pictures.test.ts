@@ -1,5 +1,6 @@
 import { PROMO_POLICY, scenePictures } from "@video-render/turn-pictures"
 import type { SceneSlot, TurnPicture } from "@video-render/turn-pictures"
+import { wayTaps } from "@video-render/zoom"
 import { describe, expect, it } from "vitest"
 
 const slot = (turn: string, durationMs = 1_000, card = false): SceneSlot => ({
@@ -170,6 +171,7 @@ describe("a walk of the app (C2742)", () => {
     [["Study", "Back"], "Study", [0, 0, 1_600]],
     [["Study"], "Back", [0, 1_600, null]],
     [[], "Study", [1_600, null, null]],
+    [["Study", "Back", "Study", "Back"], "Study", [0, 0, 1_600]],
   ])(
     "marks a label named twice by the tap that is its own, after %j",
     (made, label, at) => {
@@ -199,6 +201,18 @@ describe("a walk of the app (C2742)", () => {
       expect(JSON.parse(String(variables["aside"]))).toMatchObject({ at })
     }
   )
+
+  it("marks the tap the part shows, not one with its label that got the app ready", () => {
+    const taps = ["Settings", "Pair", "Back", "Settings", "Permissions"].map(
+      (label) => ({ label })
+    )
+    expect(wayTaps(taps, ["Settings", "Permissions"])).toEqual([3, 4])
+    expect(wayTaps(taps.slice(0, 4), ["Settings", "Permissions"])).toEqual([
+      3,
+      null,
+    ])
+    expect(wayTaps(taps, ["Permissions", "Settings"])).toEqual([4, null])
+  })
 
   it("marks a tap made before the part, and never one still to come", () => {
     if (walk.picture.kind !== "walk") throw new Error("not a walk")
