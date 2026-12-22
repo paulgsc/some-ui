@@ -3,8 +3,9 @@
  * Publishing a week's readings (RR40, #4156), against a repository of this
  * test's own. The family: nothing there yet, the week's file there already,
  * the same chapters again, another run's push since the clone was made, a
- * file there that isn't readings, a guard that refuses, and a clone of
- * something else or with changes of its own.
+ * file there that isn't readings, a guard that refuses, or a commit that
+ * can't be made, and the same try again once it's put right, a clone of
+ * something else, and one with work of its own.
  */
 import { spawnSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
@@ -110,12 +111,6 @@ describe("publishing a week's readings", () => {
 
   it("says why, and pushes nothing, when it can't", async () => {
     const dir = clone()
-    writeFileSync(join(dir, "notes"), "mine")
-    expect(await publish(file("a-1"), dir)).toMatchObject({
-      ok: false,
-      why: expect.stringMatching(/changes of its own/),
-    })
-    rmSync(join(dir, "notes"))
     git(dir, "remote", "set-url", "origin", join(root, "paulgsc", "some-ui"))
     expect(await publish(file("a-1"), dir)).toMatchObject({
       ok: false,
@@ -134,5 +129,34 @@ describe("publishing a week's readings", () => {
       why: "too big",
     })
     expect(published()).toEqual(["z-1"])
+  })
+
+  it("publishes on the next try once what stopped it is put right", async () => {
+    const dir = clone()
+    elsewhere("scripts/guard.py", "raise SystemExit('too big')\n")
+    expect(await publish(file("a-1"), dir)).toMatchObject({ why: "too big" })
+    elsewhere("scripts/guard.py", "raise SystemExit(0)\n")
+    vi.stubEnv("GIT_AUTHOR_NAME", "")
+    expect(await publish(file("a-1"), dir)).toMatchObject({
+      ok: false,
+      why: expect.stringMatching(/ident/),
+    })
+    vi.stubEnv("GIT_AUTHOR_NAME", "A test")
+    expect(await publish(file("a-1"), dir)).toMatchObject({ ok: true })
+    expect(published()).toEqual(["a-1"])
+  })
+
+  it("leaves the clone's own commits and files as they were", async () => {
+    const dir = clone()
+    write(dir, "notes", "mine")
+    git(dir, "add", "notes")
+    git(dir, "commit", "-q", "-m", "mine")
+    write(dir, "more", "mine")
+    const before = git(dir, "rev-parse", "main")
+    expect(await publish(file("a-1"), dir)).toMatchObject({ ok: true })
+    expect(git(dir, "rev-parse", "main")).toBe(before)
+    expect(git(dir, "status", "--porcelain")).toBe("?? more\n")
+    expect(git(dir, "worktree", "list").trim().split("\n")).toHaveLength(1)
+    expect(git(bare, "ls-tree", "--name-only", "main")).not.toMatch(/notes/)
   })
 })

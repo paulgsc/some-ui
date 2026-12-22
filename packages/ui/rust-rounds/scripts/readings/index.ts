@@ -5,7 +5,8 @@
  */
 import { spawnSync } from "node:child_process"
 import { existsSync } from "node:fs"
-import { mkdir, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { setTimeout } from "node:timers/promises"
 import type { ReadingsFile } from "@rust-rounds/lib/formats/chapter"
@@ -79,64 +80,86 @@ export type Published =
   | { readonly ok: true; readonly said: string }
   | { readonly ok: false; readonly why: string }
 
+/** One try at it, in `tree`: a checkout of this run's own, made here. */
+async function publishIn(
+  tree: string,
+  clone: string,
+  made: ReadingsFile
+): Promise<Published | { readonly ok: "again"; readonly why: string }> {
+  const run = (
+    cwd: string,
+    cmd: string,
+    ...args: ReadonlyArray<string>
+  ): string | null => {
+    const ran = spawnSync(cmd, args, { cwd, encoding: "utf8" })
+    return ran.status === 0
+      ? null
+      : (ran.error?.message ?? `${ran.stderr}${ran.stdout}`).trim()
+  }
+  const stale =
+    run(clone, "git", "fetch", "-q", "origin", "main") ??
+    run(clone, "git", "worktree", "add", "-q", "--detach", tree, "FETCH_HEAD")
+  if (stale !== null) return { ok: false, why: stale }
+  const path = readingsPath(made.week)
+  const file = join(tree, path)
+  const held = existsSync(file)
+    ? ReadingsFileSchema.safeParse(
+        await readJson(file).catch((): null => {
+          // Ignored: a file that isn't JSON is said below, as one that isn't readings.
+          return null
+        })
+      )
+    : null
+  if (held?.success === false)
+    return { ok: false, why: `${path} there isn't a week's readings` }
+  await mkdir(dirname(file), { recursive: true })
+  await writeFile(file, jsonText(withChapters(held?.data ?? null, made)))
+  const refused =
+    run(tree, "git", "add", "--", path) ??
+    run(tree, "python3", "scripts/guard.py", "--staged")
+  if (refused !== null) return { ok: false, why: refused }
+  if (run(tree, "git", "diff", "--cached", "--quiet") === null)
+    return { ok: true, said: `${path}: published already` }
+  const message = `data(rust-readings): ${made.week}`
+  const uncommitted = run(tree, "git", "commit", "-q", "-m", message)
+  if (uncommitted !== null) return { ok: false, why: uncommitted }
+  const unpushed = run(tree, "git", "push", "-q", "origin", "HEAD:main")
+  return unpushed === null
+    ? { ok: true, said: `${path}: published` }
+    : { ok: "again", why: unpushed }
+}
+
 /**
  * Puts `made`'s chapters in its week's file on `main` of `paulgsc/testing`,
  * through `clone`, a clone of it that can push: read there and not from the
  * web, whose copy may be five minutes old, and read again when another push
- * got in first, so no chapter another run published is dropped.
+ * got in first, so no chapter another run published is dropped. Each try
+ * works in a checkout of its own, gone when it ends, so whatever stopped one
+ * is not in the next one's way, and the clone's own files are never touched.
  */
 export async function publish(
   made: ReadingsFile,
   clone: string
 ): Promise<Published> {
-  const run = (cmd: string, args: ReadonlyArray<string>): string | null => {
-    const ran = spawnSync(cmd, args, { cwd: clone, encoding: "utf8" })
-    return ran.status === 0
-      ? null
-      : (ran.error?.message ?? `${ran.stderr}${ran.stdout}`).trim()
-  }
-  const git = (...args: ReadonlyArray<string>): string | null =>
-    run("git", args)
-  // It resets the clone to `main` and pushes: never another repository's.
+  // It pushes: never to another repository.
   if (!TESTING.test(gitOut(clone, ["remote", "get-url", "origin"]) ?? ""))
     return { ok: false, why: `${clone} isn't a clone of paulgsc/testing` }
-  if (gitOut(clone, ["status", "--porcelain"]) !== "")
-    return { ok: false, why: `${clone} has changes of its own` }
-  const path = readingsPath(made.week)
-  const file = join(clone, path)
   let why = ""
   for (let tries = 0; tries < PUSH_TRIES; tries += 1) {
-    const stale =
-      git("fetch", "-q", "origin", "main") ??
-      git("checkout", "-q", "--force", "-B", "main", "FETCH_HEAD")
-    if (stale !== null) return { ok: false, why: stale }
-    const held = existsSync(file)
-      ? ReadingsFileSchema.safeParse(
-          await readJson(file).catch((): null => {
-            // Ignored: a file that isn't JSON is said below, as one that isn't readings.
-            return null
-          })
-        )
-      : null
-    if (held?.success === false)
-      return { ok: false, why: `${path} there isn't a week's readings` }
-    await mkdir(dirname(file), { recursive: true })
-    await writeFile(file, jsonText(withChapters(held?.data ?? null, made)))
-    const refused =
-      git("add", "--", path) ?? run("python3", ["scripts/guard.py", "--staged"])
-    if (refused !== null) return { ok: false, why: refused }
-    if (git("diff", "--cached", "--quiet") === null)
-      return { ok: true, said: `${path}: published already` }
-    const uncommitted = git(
-      "commit",
-      "-q",
-      "-m",
-      `data(rust-readings): ${made.week}`
-    )
-    if (uncommitted !== null) return { ok: false, why: uncommitted }
-    const unpushed = git("push", "-q", "origin", "HEAD:main")
-    if (unpushed === null) return { ok: true, said: `${path}: published` }
-    why = unpushed
+    const own = await mkdtemp(join(tmpdir(), "rust-readings-"))
+    try {
+      const done = await publishIn(join(own, "testing"), clone, made)
+      if (done.ok !== "again") return done
+      ;({ why } = done)
+    } catch (error) {
+      return {
+        ok: false,
+        why: error instanceof Error ? error.message : String(error),
+      }
+    } finally {
+      await rm(own, { recursive: true, force: true })
+      gitOut(clone, ["worktree", "prune"])
+    }
   }
   return { ok: false, why }
 }

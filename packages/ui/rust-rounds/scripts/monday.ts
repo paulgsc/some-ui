@@ -502,11 +502,19 @@ async function publishFrom(
   lines: Array<string>
 ): Promise<boolean> {
   if (!existsSync(join(dir, READINGS))) return true
-  const made = ReadingsFileSchema.parse(await readJson(join(dir, READINGS)))
+  const made = ReadingsFileSchema.safeParse(
+    await readJson(join(dir, READINGS)).catch((): null => {
+      // Ignored: a file that isn't JSON is said below, after what was put.
+      return null
+    })
+  )
+  const missing = made.success
+    ? "no clone of paulgsc/testing was given"
+    : `${READINGS} isn't a week's readings`
   const done =
-    clone === undefined
-      ? ({ ok: false, why: "no clone of paulgsc/testing was given" } as const)
-      : await publish(made, clone)
+    made.success && clone !== undefined
+      ? await publish(made.data, clone)
+      : ({ ok: false, why: missing } as const)
   lines.push(done.ok ? done.said : `readings: not published: ${done.why}`)
   return done.ok
 }
