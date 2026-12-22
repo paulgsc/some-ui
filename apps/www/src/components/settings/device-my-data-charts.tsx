@@ -104,6 +104,8 @@ export const GrowthLine = ({
         </Titled>
       </div>
     )
+  // Its past weeks stay to be read, though home may keep nothing now.
+  const kept = growth.some((week) => week.bytes > 0)
   const values = growth.map((week) => week.bytes / MB)
   const top = niceTop(Math.max(...values))
   const span = Math.max(growth.length - 1, 1)
@@ -121,7 +123,7 @@ export const GrowthLine = ({
   const labelled = [0, Math.floor((growth.length - 1) / 2), growth.length - 1]
   const lastValue = values.at(-1) ?? 0
   return (
-    <Opens to={last.bytes > 0}>
+    <Opens to={kept}>
       <Titled>
         <svg
           viewBox={`0 0 ${W} ${H}`}
@@ -188,7 +190,7 @@ export const GrowthLine = ({
         </svg>
         <span className="text-muted-foreground block text-xs">
           {MY_DATA.growth.phone}
-          {last.bytes > 0 ? ` ${MY_DATA.growth.open}` : null}
+          {kept ? ` ${MY_DATA.growth.open}` : null}
         </span>
       </Titled>
     </Opens>

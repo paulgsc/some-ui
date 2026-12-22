@@ -676,6 +676,21 @@ describe("a kind's list as a collection (EDGES, C2642)", () => {
     ).toEqual(["Week of 2 Nov5.0 MB", "Week of 26 Oct3.0 MB"])
     drawn({ filter: null })
     expect(screen.queryByText(MY_DATA.figure.totals)).toBeNull()
+    // With its list still to come, or all of one week, they are there all the same.
+    cleanup()
+    render(
+      <MyDataRecordings
+        view={{ ...VIEW, items: [], notes: 60, whole: false }}
+        shows={{ filter: "onHome" }}
+        growth={growth}
+        onBy={vi.fn()}
+        playing={null}
+        unread={[]}
+        onPlay={vi.fn()}
+        onStop={vi.fn()}
+      />
+    )
+    expect(screen.getByText(MY_DATA.figure.totals)).toBeTruthy()
   })
 
   it("takes a figure apart another way on a tap, and says it while home's list is read", () => {

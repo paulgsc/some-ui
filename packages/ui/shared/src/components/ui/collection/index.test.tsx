@@ -111,7 +111,8 @@ describe("Collection", () => {
           label: `Play ${r.id}`,
           showing: r.id === playing,
           busy: false,
-          toggle: stop,
+          toggle: () => undefined,
+          close: stop,
         })}
         atOnce={atOnce}
         empty="Nothing yet"

@@ -275,7 +275,8 @@ const weekAfter = (week: string): string =>
  * what was deleted from it that week, up to the week of `now`: at most
  * `GROWTH_WEEKS`, the room before them carried in, and a week nothing
  * arrived or left drawn level. A delete lowers the week it happened in and
- * never an earlier one (the owner, #2477).
+ * never an earlier one (the owner ruled that a delete never rewrites a past
+ * week, #2473; C2780).
  */
 export function growthOf(
   weeks: HomeKept["weeks"],

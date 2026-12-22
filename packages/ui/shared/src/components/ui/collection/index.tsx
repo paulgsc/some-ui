@@ -367,9 +367,10 @@ export const Collection = <
   const choosable = shown.rows.filter((row) => row.selectable).length
   const toDelete = onDelete === undefined ? [] : deletable(kind, shown)
 
-  // A preview's control is on its row. Whatever took it off the screen (an
-  // order, Show more's end, rows read since, the row now a checkbox), one
-  // still showing closes, so nothing plays with no Stop.
+  // A preview's control is on its row. Whatever took a row of these off the
+  // screen (an order, Show more's end, rows read since, the row now a
+  // checkbox), one still showing closes where its host gave a way to
+  // (`close`). A record no longer in `records` is the host's to end.
   const drawn = new Set(
     shown.rows
       .filter((row) => !(selecting && row.selectable))
@@ -387,7 +388,7 @@ export const Collection = <
           .find((edge) => edge?.showing === true) ?? null)
   useEffect(() => {
     // oxlint-disable-next-line react-you-might-not-need-an-effect/no-pass-live-state-to-parent -- no state goes up: the host's own preview, still showing with its control off the screen, is closed; rows read since take it off with no tap to do it in
-    unseen?.toggle()
+    unseen?.close?.()
   }, [unseen])
 
   const stopSelecting = (): void => {

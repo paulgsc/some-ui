@@ -505,9 +505,7 @@ const MadeOf = ({
   view,
   by,
   onBy,
-  growth,
 }: {
-  growth: Overview["growth"]
   figures: ReturnType<typeof recordingsOf>
   records: ReadonlyArray<KindItem>
   view: RecordingsView
@@ -554,9 +552,6 @@ const MadeOf = ({
           )
         )}
       </ul>
-      {group === "arrived" && pageOfView(view) === pageOfView(ALL_ON_HOME) ? (
-        <WeekTotals growth={growth} />
-      ) : null}
     </Section>
   )
 }
@@ -688,6 +683,7 @@ export const MyDataRecordings = ({
       showing: shows,
       busy: shows && fetching,
       toggle: () => (shows ? onStop() : onPlay(item.id)),
+      close: onStop,
     }
   }
   const actsOf = (item: KindItem): ReadonlyArray<ActEdge> => {
@@ -756,7 +752,6 @@ export const MyDataRecordings = ({
             view={shows}
             by={by}
             onBy={onBy}
-            growth={growth}
           />
         </>
       ) : reading ? (
@@ -766,6 +761,10 @@ export const MyDataRecordings = ({
           <p className="text-muted-foreground text-sm">{partly}</p>
         )
       )}
+      {/* Home's own counts, in hand whatever of its list is. */}
+      {pageOfView(shows) === pageOfView(ALL_ON_HOME) ? (
+        <WeekTotals growth={growth} />
+      ) : null}
       {hidden ? null : (
         <Section title={MY_DATA.figure.list}>
           <Collection
