@@ -1,6 +1,6 @@
 /** @vitest-environment node */
 import type { LibraryTake } from "@some-ui/soundbites"
-import { describe, expect, it } from "vitest"
+import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
 import type { HomeKept, HomeReading, PhoneNote } from "@/lib/my-data/model"
 import {
@@ -230,10 +230,23 @@ describe("how it grows on home", () => {
     expect(mondayOf(new Date("2026-11-09T00:00:00Z"))).toBe("2026-11-09")
   })
 
-  it("puts a recording in the week its row's day is in, where this phone is", () => {
-    // Late on a Sunday here, whatever the hour is elsewhere.
-    expect(mondayHereOf(new Date(2026, 10, 8, 23, 30))).toBe("2026-11-02")
-    expect(mondayHereOf(new Date(2026, 10, 9, 0, 30))).toBe("2026-11-09")
+  describe("where this phone is", () => {
+    // Behind UTC, so late on a Sunday here is already Monday there.
+    const zone = process.env.TZ
+    beforeAll(() => {
+      process.env.TZ = "America/Los_Angeles"
+    })
+    afterAll(() => {
+      if (zone === undefined) delete process.env.TZ
+      else process.env.TZ = zone
+    })
+
+    it("puts a recording in the week its row's day is in", () => {
+      const late = new Date("2026-11-09T07:30:00Z")
+      expect(mondayOf(late)).toBe("2026-11-09")
+      expect(mondayHereOf(late)).toBe("2026-11-02")
+      expect(mondayHereOf(new Date("2026-11-09T08:30:00Z"))).toBe("2026-11-09")
+    })
   })
 
   it("adds up week by week, drawing a week nothing arrived level, up to this week", () => {
