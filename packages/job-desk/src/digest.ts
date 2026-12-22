@@ -224,7 +224,7 @@ const DigestFields = z.object({
           day: z.iso.date(),
           pickId: IdSchema,
           track: z.enum(TRACKS),
-          /** The posting is gone (§3's 404 rule), so its slot is free. */
+          /** The posting is gone (`read` answers `closed`), so its slot is free. */
           closed: z.boolean(),
         })
       ),

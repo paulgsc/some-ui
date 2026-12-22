@@ -43,7 +43,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { toast } from "sonner"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import type { DeviceStorageView } from "@/lib/device-backend/storage-view"
+import type { PhoneFull } from "@/lib/device-backend/storage-view"
 import type { HomeLink, HomeLinkState } from "@/lib/home-link"
 import { LET_GO } from "@/lib/home-link/words"
 
@@ -123,14 +123,13 @@ vi.mock("@/lib/home-link", async () => {
   }
 })
 
-/** The phone's storage as the prompt reads it, each settle and each pull's read. */
+/** The refusal as the prompt reads it, and each settle. */
 const storage = vi.hoisted(
   (): {
-    view: DeviceStorageView | null
+    full: PhoneFull | null
     listeners: Set<() => void>
     settled: number
-    checked: number
-  } => ({ view: null, listeners: new Set(), settled: 0, checked: 0 })
+  } => ({ full: null, listeners: new Set(), settled: 0 })
 )
 
 vi.mock("@/lib/device-backend/storage-view", () => ({
@@ -139,18 +138,11 @@ vi.mock("@/lib/device-backend/storage-view", () => ({
       storage.listeners.add(listener)
       return () => storage.listeners.delete(listener)
     },
-    getSnapshot: (): DeviceStorageView | null => storage.view,
-    refresh: (): Promise<void> => Promise.resolve(),
-    settle: (): Promise<void> => {
+    getSnapshot: (): PhoneFull | null => storage.full,
+    settle: (): void => {
       storage.settled += 1
-      if (storage.view !== null) storage.view = { ...storage.view, full: null }
+      storage.full = null
       for (const listener of storage.listeners) listener()
-      return Promise.resolve()
-    },
-    dismiss: (): Promise<void> => Promise.resolve(),
-    check: (): Promise<void> => {
-      storage.checked += 1
-      return Promise.resolve()
     },
   },
 }))
@@ -167,7 +159,6 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const { DeviceStoragePrompt } =
   await import("@/components/settings/device-storage")
-const { screenRefreshers } = await import("@/lib/pull-refresh/refreshers")
 
 const FINISHED = sessionRecord({
   id: "session-1",
@@ -186,16 +177,11 @@ beforeEach(() => {
   home.state = UNPAIRED
   home.send = null
   storage.settled = 0
-  storage.checked = 0
-  storage.view = {
-    use: { databaseBytes: 0, webViewBytes: 0, quotaBytes: 25 * 1024 * 1024 },
-    notice: null,
-    full: {
-      removable: {
-        id: FINISHED.id,
-        name: FINISHED.name,
-        finishedAt: FINISHED.completedAt ?? "",
-      },
+  storage.full = {
+    removable: {
+      id: FINISHED.id,
+      name: FINISHED.name,
+      finishedAt: FINISHED.completedAt ?? "",
     },
   }
   vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
@@ -302,7 +288,7 @@ describe("the phone-full offer", () => {
     // Unpaired since, and the prompt drawn again.
     home.state = UNPAIRED
     act(() => {
-      if (storage.view !== null) storage.view = { ...storage.view }
+      if (storage.full !== null) storage.full = { ...storage.full }
       for (const listener of storage.listeners) listener()
     })
 
@@ -368,7 +354,7 @@ describe("the phone-full offer", () => {
   })
 
   it("KEY1: with no session to offer, opens the page that makes room and goes", () => {
-    if (storage.view !== null) storage.view.full = { removable: null }
+    storage.full = { removable: null }
     const open = vi.fn()
     render(
       withQueryClient(
@@ -396,16 +382,5 @@ describe("the phone-full offer", () => {
     expect(storage.settled).toBe(1)
     expect(deletes).toEqual([])
     expect(letGo.ids).toEqual([])
-  })
-})
-
-describe("a pull (PULL4)", () => {
-  it("reads the phone's room again while it shows, and not once it is gone", async () => {
-    const { unmount } = render(withQueryClient(<DeviceStoragePrompt />))
-    await expect(screenRefreshers.checkAll()).resolves.toEqual([])
-    expect(storage.checked).toBe(1)
-    unmount()
-    await screenRefreshers.checkAll()
-    expect(storage.checked).toBe(1)
   })
 })

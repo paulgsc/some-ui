@@ -26,6 +26,10 @@ heard in each take.
 2. Run `rustc --version`. If rustc is missing, install a current stable one
    (`curl --proto '=https' -sSf https://sh.rustup.rs | sh -s -- -y`). Home
    records with `--edition 2024 -C opt-level=0`, and so does `finish`.
+   `finish` and `fold` run every program where this environment is out of
+   its reach (#4116), which needs root. If either says `nothing was run`,
+   stop: put nothing, answer no ask, and say so in the summary with what it
+   printed.
 3. `JOBS_MAILBOX_URL` and `JOBS_MAILBOX_TOKEN` are set in this environment.
    Never print the token, and never turn on shell tracing. If either is
    unset, stop: say so in the summary and put nothing.
@@ -405,13 +409,15 @@ deliberation screens). Both were in place before this section reached
     - `question` is what it asks.
     - `run` is the one shell command that shows the answer, at most 400
       characters, run from the checkout's root. Make it self-contained, installing what it needs
-      (`pnpm install --frozen-lockfile --prefer-offline && pnpm --filter
-      <pkg> exec vitest run <file>`, or `cargo test -p <crate> <name>`), so
-      it finishes within 15 minutes.
+      (`pnpm install --frozen-lockfile --prefer-offline && pnpm turbo run
+      build --filter='<pkg>^...' && pnpm --filter <pkg> exec vitest run
+      <file>`, or `cargo test -p <crate> <name>`), so it finishes within
+      15 minutes.
     - `expect` is `"passes"` (exit 0) or `"fails"`: what you say the run
       does.
-    - `finish` makes a checkout of the base from your clone, applies the
-      patch, and runs `run` there, into `<run>/what-ifs.json`. It refuses a
+    - `finish` copies the base's files out of your clone, applies the patch,
+      and runs `run` there, into `<run>/what-ifs.json`, as another user with
+      an empty home: only the toolchains are yours. It refuses a
       patch that doesn't apply and an `expect` that isn't what happened.
       The week keeps what happened (`ran`), which you never write.
       For a what-if whose run failed (one you said fails, or one `finish`

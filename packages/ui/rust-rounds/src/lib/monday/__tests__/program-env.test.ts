@@ -1,9 +1,9 @@
-import { whatIfEnv } from "@rust-rounds/lib/monday/what-if-env"
+import { programEnv } from "@rust-rounds/lib/monday/program-env"
 import { describe, expect, it } from "vitest"
 
-describe("whatIfEnv (RR38)", () => {
+describe("programEnv (RR38)", () => {
   it("keeps what a build needs by exact name, and nothing else", () => {
-    const env = whatIfEnv({
+    const env = programEnv({
       PATH: "/usr/bin",
       HOME: "/root",
       SSL_CERT_FILE: "/ca.crt",
@@ -18,7 +18,6 @@ describe("whatIfEnv (RR38)", () => {
     expect(env).toEqual({
       GIT_CONFIG_COUNT: "0",
       PATH: "/usr/bin",
-      HOME: "/root",
       SSL_CERT_FILE: "/ca.crt",
       CARGO_HTTP_CAINFO: "/ca.crt",
       HTTPS_PROXY: "http://proxy:3128",
@@ -28,7 +27,7 @@ describe("whatIfEnv (RR38)", () => {
   })
 
   it("leaves out a URL with a user in it, a proxy's or a rewrite's", () => {
-    const env = whatIfEnv({
+    const env = programEnv({
       HTTPS_PROXY: "http://me:secret@proxy:3128",
       GIT_CONFIG_COUNT: "4",
       GIT_CONFIG_KEY_0: "url.https://github.com/.insteadOf",
