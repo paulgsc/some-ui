@@ -20,7 +20,7 @@
  * tint approval stand in for the owner's own, given before it is run.
  *
  *   pnpm --filter www record:conversation-script --episode <episode.json> --script <script.json> --takes <dir> --lines <dir> --out <dir> --stage podcast
- *   pnpm --filter www record:conversation-script --episode <episode.json> --script <script.json> --backgrounds <dir> --out <dir> --stage video [--cut landscape] --dist out/stage
+ *   pnpm --filter www record:conversation-script --episode <episode.json> --script <script.json> --backgrounds <dir> --out <dir> --stage video [--cut landscape] [--guide] --dist out/stage
  *
  * `--episode` is what the episode names of itself (`EpisodeSchema`), and
  * `--takes` the owner's takes (`<take>.m4a`, heard in

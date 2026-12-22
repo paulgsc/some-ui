@@ -12,9 +12,11 @@
  *
  * A guide (#2980, the owner's pick of the explainer's look; C2673) keeps the
  * screen for what the owner acts on: its cast is there (`CastPresence`
- * "guide") only in the opening, the talk before its first shown scene, and
- * in a turn that asks, and gone (opacity 0) in every other scene, framed
- * there as it would be. So at a pause card, or over a live log, nobody
+ * "guide") only in the opening, every scene before its first card (footage
+ * or a picture included), and in a talk scene that asks (a question asked
+ * over a card leaves the card the screen), and gone (opacity 0) in every
+ * other scene, framed there as it would be. A guide with no card keeps its
+ * cast throughout. So at a pause card, or over a live log, nobody
  * covers the steps.
  */
 
@@ -37,7 +39,11 @@ export type CastPresence = "always" | "guide"
 
 /** One scene, as far as its framing is concerned. */
 export type FramedScene =
-  | { readonly kind: "shows" }
+  | {
+      readonly kind: "shows"
+      /** Whether it is a card drawn over the scene (a burn-in), not a picture or footage. */
+      readonly card: boolean
+    }
   | {
       readonly kind: "talk"
       /** Who says the line; null for a voice neither cast member is (the agent's sparrow). */
@@ -148,7 +154,7 @@ export function framedScene(
   asks: boolean
 ): FramedScene {
   return shot.picture.kind !== "card" || shot.burnIns.length > 0
-    ? { kind: "shows" }
+    ? { kind: "shows", card: shot.burnIns.length > 0 }
     : {
         kind: "talk",
         speaker,
@@ -170,8 +176,10 @@ export function castFraming(
   scenes: ReadonlyArray<FramedScene>,
   presence: CastPresence
 ): ReadonlyArray<CastFraming> {
-  const firstShown = scenes.findIndex((s) => s.kind === "shows")
-  const opening = firstShown === -1 ? scenes.length : firstShown
+  // The opening runs to the first card: footage or a picture behind it is
+  // still the opening, where the cast introduces the guide.
+  const firstCard = scenes.findIndex((s) => s.kind === "shows" && s.card)
+  const opening = firstCard === -1 ? scenes.length : firstCard
   return scenes.map((scene, i) => {
     const framing = framingOf(
       scene,

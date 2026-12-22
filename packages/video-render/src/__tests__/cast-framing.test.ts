@@ -23,7 +23,7 @@ const talk = (
   asks = false,
   shared = true
 ): FramedScene => ({ kind: "talk", speaker, asks, durationMs, shared })
-const SHOWS: FramedScene = { kind: "shows" }
+const SHOWS: FramedScene = { kind: "shows", card: true }
 
 const shotsOf = (scenes: ReadonlyArray<FramedScene>): ReadonlySet<Shot> =>
   new Set(
@@ -187,7 +187,7 @@ describe("framedScene: a cut list's scene as castFraming reads it", () => {
         "mochi",
         false
       )
-    ).toEqual({ kind: "shows" })
+    ).toEqual({ kind: "shows", card: true })
     expect(framedScene({ ...shot, layout: "cards" }, "mochi", true)).toEqual(
       talk("mochi", 9000, true, true)
     )
@@ -203,8 +203,8 @@ describe("framedScene: a cut list's scene as castFraming reads it", () => {
         { ...shot, picture: { kind: "still", source: "a.png" } },
         "mochi",
         false
-      ).kind
-    ).toBe("shows")
+      )
+    ).toEqual({ kind: "shows", card: false })
   })
 })
 
@@ -216,7 +216,8 @@ describe("castFraming in a guide: the cast in the opening and the questions only
     durationMs: 3000,
     shared: true,
   })
-  const SHOWN: FramedScene = { kind: "shows" }
+  const SHOWN: FramedScene = { kind: "shows", card: true }
+  const FOOTAGE: FramedScene = { kind: "shows", card: false }
   const scenes = [
     talk(false),
     talk(true),
@@ -250,5 +251,17 @@ describe("castFraming in a guide: the cast in the opening and the questions only
       castFraming(scenes, "always").map(strip)
     )
     expect(castFraming(scenes, "always").every(seen)).toBe(true)
+  })
+
+  it("keeps footage or a picture in the opening, which runs to the first card, and the whole of a guide with no card", () => {
+    expect(
+      castFraming(
+        [FOOTAGE, talk(false), SHOWN, FOOTAGE, talk(false)],
+        "guide"
+      ).map(seen)
+    ).toEqual([true, true, false, false, false])
+    expect(
+      castFraming([talk(false), FOOTAGE, talk(false)], "guide").every(seen)
+    ).toBe(true)
   })
 })
