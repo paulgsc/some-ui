@@ -60,6 +60,14 @@ describe("recordingsOf", () => {
     expect(shown("longest")[0]).toBe("refused")
   })
 
+  it("orders by when it was recorded, whatever offset its time carries", () => {
+    const later = item("later", { at: "2026-12-22T09:30:00Z" })
+    const earlier = item("earlier", { at: "2026-12-22T10:00:00+01:00" })
+    expect(
+      ids(shownOf(kind, [earlier, later], openingView(kind), new Set()).rows)
+    ).toEqual(["later", "earlier"])
+  })
+
   it("filters what isn't on home yet, and what home didn't take", () => {
     const shown = shownOf(kind, ITEMS, openingView(kind), new Set())
     expect(shown.count("notHome")).toBe(2)

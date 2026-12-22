@@ -26,6 +26,9 @@ const notHome = (item: KindItem): boolean =>
   item.wentAt === null &&
   (item.where === "phone" || item.where === "going" || item.where === "refused")
 
+/** When it was recorded, as an instant: ISO times may carry any offset. */
+const recordedAt = (item: KindItem): number => Date.parse(item.at)
+
 export type RecordingsKind = CollectionKind<
   KindItem,
   never,
@@ -51,8 +54,8 @@ export const recordingsOf = (
     id: (item) => item.id,
     name: (item) => WORDS.name(itemName(item.at)),
     orders: {
-      newest: { label: WORDS.newest, by: (item) => item.at, desc: true },
-      oldest: { label: WORDS.oldest, by: (item) => item.at, desc: false },
+      newest: { label: WORDS.newest, by: recordedAt, desc: true },
+      oldest: { label: WORDS.oldest, by: recordedAt, desc: false },
       largest: { label: WORDS.largest, by: (item) => item.bytes, desc: true },
       longest: {
         label: WORDS.longest,
