@@ -1,0 +1,22 @@
+{
+  "id": "C2757",
+  "made": "2026-12-22",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/rust-rounds/src/lib/monday/reply.ts",
+    "some-ui:packages/ui/rust-rounds/scripts/replies",
+    "some-ui:packages/ui/rust-rounds/ROUTINE.md"
+  ],
+  "chose": "How the routine answers a day's reflections on readings (RR40, part 3). (1) Code gathers them: `monday reflections` lays out each that is due with what the owner said and the passage they read, and `monday reply` checks the replies and writes the answers, so the model writes only the words. (2) A reply answers what was said: it clears up a confusion, or says what they have right and then the one thing that most needs putting right. It rests on the passage or its source, usually in one or two paragraphs, with no praise, no grade, and nothing that gives away an exercise's result or a fork's better option. (3) One home couldn't make out any words in, or on a reading its week doesn't hold, gets no reply: its ask is answered `refused`, so the phone can say so. One home hasn't heard yet waits, with no answer.",
+  "options": [
+    "the routine looks each reflection up by hand, as it does a focus; not chosen: a day may hold many, and each needs its transcript found by what was said on it",
+    "a reply to every reflection, saying it couldn't be made out where it couldn't; not chosen: that isn't a reply, and the phone can say it in its own words",
+    "a grade of how well they understood; rejected: a reflection is never judged",
+    "code gathers and checks, the model replies, and what can't have a reply is refused (chosen)"
+  ],
+  "gray": "The owner asked for clarification, and feedback on how they understood what they read; what a good reply holds, how long it is, and what happens to one that can't be made out were left open.",
+  "undo": "Record a call that moves this one and change `ROUTINE.md`'s \"Replying to reflections\"; the asks, the answers and what home keeps stay as they are.",
+  "refs": [
+    "#4156"
+  ]
+}
