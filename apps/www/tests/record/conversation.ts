@@ -63,6 +63,7 @@ import type {
 } from "@some-ui/video-render"
 import {
   layAudio,
+  levelTurn,
   nodePorts,
   rnnoiseModel,
   sayLines,
@@ -184,6 +185,7 @@ async function podcast(
     policy,
     announce: false,
   })
+  for (const { file } of lines) await levelTurn(ports, root, file, file)
   if (values.takes !== undefined) {
     const at = here(values.takes)
     const files = takeFilesOf(

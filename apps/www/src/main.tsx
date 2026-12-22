@@ -24,6 +24,7 @@ import { sweepLibraryTakes } from "@/lib/library-takes"
 import { installPracticeEntry, markWingIcon } from "@/lib/practice-entry"
 import { sweepOrphans } from "@/lib/reflection-voice"
 import { sweepRustRoundsNotes } from "@/lib/rust-rounds"
+import { followReadings } from "@/lib/rust-rounds/readings"
 import { sweepSceneVoice } from "@/lib/scene-voice"
 import { installShareSidecar } from "@/lib/share-files"
 import { listenForWingEntry } from "@/lib/wings/entry"
@@ -70,6 +71,7 @@ if (import.meta.env.VITE_DEVICE_BACKEND === "true") {
   sweepVideoNoteTakes()
   sweepSceneVoice()
   installShareSidecar(driveFiling())
+  followReadings()
 }
 
 // A viewer starts from sample drafts (lib/demo).

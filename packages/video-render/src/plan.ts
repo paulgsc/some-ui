@@ -636,9 +636,12 @@ export function planVoice(
   }
 }
 
-/** loudnorm's target: `lufs` integrated, under -1.5 dB true peak. */
+/** The true peak a levelled voice stays under, in dB. */
+export const PEAK_DB = -1.5
+
+/** loudnorm's target: `lufs` integrated, under `PEAK_DB` true peak. */
 export const loudnessAt = (lufs: number): string =>
-  `I=${String(lufs)}:TP=-1.5:LRA=11`
+  `I=${String(lufs)}:TP=${String(PEAK_DB)}:LRA=11`
 
 export const LOUDNESS = loudnessAt(-16)
 
@@ -790,6 +793,32 @@ export function planLevel(
       `loudnorm=${target}:measured_I=${l.input_i}:measured_TP=${l.input_tp}:` +
         `measured_LRA=${l.input_lra}:measured_thresh=${l.input_thresh}:` +
         `offset=${l.target_offset}:linear=true,${MONO}`,
+      "-c:a",
+      "pcm_s16le",
+      ...BITEXACT,
+      out,
+    ],
+  }
+}
+
+/**
+ * `voice`'s peaks brought under `peakDb`, the rest of it as it was, its
+ * length kept: limited at 192 kHz, so a peak between two samples is caught.
+ */
+export function planPeaks(
+  voice: string,
+  peakDb: number,
+  out: string
+): FfmpegCall {
+  // alimiter takes a limit of 0.0625 (-24 dB) to 1.
+  const limit = Math.min(1, Math.max(0.0625, 10 ** (peakDb / 20)))
+  return {
+    args: [
+      ...QUIET,
+      "-i",
+      voice,
+      "-af",
+      `aresample=192000,alimiter=level=false:latency=true:limit=${limit.toFixed(6)}:attack=5:release=50,${MONO}`,
       "-c:a",
       "pcm_s16le",
       ...BITEXACT,

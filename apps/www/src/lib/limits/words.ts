@@ -89,6 +89,7 @@ export const NO_PAGE = {
   notHere: "Its page is in the app on the phone.",
   lensRecord:
     "No page lists these yet: each answer shows in its grammar lens session.",
+  readings: "No page lists these: each opens from its ticket in Rust Rounds.",
   practiceDays:
     "No page lists these yet: your reading-aloud totals count every day.",
   lastDrama:
@@ -231,6 +232,12 @@ export const PHONE_LIMITS = {
     atLimit: "makes-room",
     key: SEND_HOME,
     then: "A new one makes room by letting the oldest one home has the latest copy of leave this phone. Home has a copy of it, and your counts and the pace of its words stay on this phone. While home has the latest copy of too few, a new one isn't added.",
+  },
+  readings: {
+    what: "Readings for Rust Rounds, week by week",
+    standing: (count, limit) => `${count} of ${limit} weeks kept`,
+    atLimit: "oldest-goes",
+    then: "The oldest week's readings leave this phone, which opens only the week open now. They are still published.",
   },
   practiceDays: {
     what: "Reading-aloud days, day by day",

@@ -16,6 +16,10 @@
  *   picture (C1485), and the owner's words are tinted by the words that
  *   name a feeling.
  *
+ * With `--guide` (#2980), the video is an explainer's: the cast is there only
+ * in the opening and in a question, the agent's sparrow line is the copy of
+ * the owner's voice, so Mochi says it, and a `walk` card shows the app.
+ *
  * The record it cuts is made from the script: the owner's green light and
  * tint approval stand in for the owner's own, given before it is run.
  *
@@ -29,7 +33,7 @@
 
 import { execFileSync } from "node:child_process"
 import { existsSync, readFileSync } from "node:fs"
-import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises"
+import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { basename, dirname, join, resolve } from "node:path"
 import { parseArgs } from "node:util"
 import { logLineProblem, MOST_LOG_LINES } from "@some-ui/burn-ins"
@@ -52,13 +56,18 @@ import {
   journeySteps,
   laidPodcast,
   parseBackgrounds,
-  PODCAST_POLICY,
+  pngSize,
   replayConversation,
   shownWords,
+  silenceBefore,
   spanWords,
   turnFile,
   turnWords,
   turnWordsFile,
+  WalkFileSchema,
+  walkPictureProblem,
+  walkSlice,
+  wayIn,
   wordLevels,
 } from "@some-ui/video-render"
 import type {
@@ -69,12 +78,18 @@ import type {
   CutList,
   MadeTurn,
   PodcastVersion,
+  Rests,
   Shot,
   TimedWord,
   TurnCard,
   TurnPicture,
 } from "@some-ui/video-render"
-import { layAudio, nodePorts, rnnoiseModel } from "@some-ui/video-render/node"
+import {
+  layAudio,
+  levelTurn,
+  nodePorts,
+  rnnoiseModel,
+} from "@some-ui/video-render/node"
 import { z } from "zod"
 
 import { CALL_OPTIONS } from "./call-recording"
@@ -147,6 +162,23 @@ const SPEAKERS = [
 const SPEAKER = { tb: "tin", sp: "sparrow" } as const
 
 /**
+ * An explainer's speakers: its `sp` lines are said by the copy of the
+ * owner's voice (`record:explainer`'s cast), so they are Mochi's
+ * (`copiesOwner`).
+ */
+const GUIDE_SPEAKERS = [
+  SPEAKERS[0],
+  { id: "sparrow", character: "mochi", voice: { kind: "kokoro" } },
+] as const
+
+/**
+ * Whether `sp` is the copy of the owner's voice: a guide none of the owner's
+ * own takes is in. With one, Mochi says it, and `sp` is the agent's sparrow.
+ */
+const copiesOwner = (turns: ReadonlyArray<Turn>): boolean =>
+  values.guide && turns.every((t) => t.who !== "mo")
+
+/**
  * The record's version: each line the agent's, each span the owner's, with
  * the words the script shows for it (`shown`) as its transcript.
  */
@@ -168,7 +200,12 @@ function versionOf(turns: ReadonlyArray<Turn>): PodcastVersion {
           said: t.said,
         }
   )
-  return { n: 1, speakers: [...SPEAKERS], turns: out, answers: [] }
+  return {
+    n: 1,
+    speakers: copiesOwner(turns) ? [...GUIDE_SPEAKERS] : [...SPEAKERS],
+    turns: out,
+    answers: [],
+  }
 }
 
 const HeardSchema = z.object({
@@ -199,7 +236,7 @@ async function podcast(
     if (existsSync(join(root, turnWordsFile(tid)))) continue
     if (t.who !== "mo") {
       const heard = await readAs(HeardSchema, join(lines, `${tid}.heard.json`))
-      await copyFile(join(lines, `${tid}.wav`), join(root, turnFile(tid)))
+      await levelTurn(ports, root, join(lines, `${tid}.wav`), turnFile(tid))
       const facts = await ports.probe(turnFile(tid))
       if (facts === null) fail([`${tid}: its line can't be read`])
       const a = aligned(t.said, heard.words, facts.durationMs)
@@ -246,17 +283,21 @@ async function podcast(
   }
   const version = versionOf(turns)
   const made = await madeTurns(root, version)
-  const laid = laidPodcast(version, "kokoro", made)
+  const rests = restsOf(turns)
+  const laid = laidPodcast(version, "kokoro", made, rests)
   if (!laid.ok) fail(laid.problems)
   const ms = await layAudio(
     ports,
-    version.turns.map((t, i) => ({
-      file: turnFile(t.id),
-      pad:
-        i < version.turns.length - 1
-          ? { kind: "after" as const, ms: PODCAST_POLICY.gapMs }
-          : null,
-    })),
+    version.turns.map((t, i) => {
+      const next = version.turns.at(i + 1)
+      return {
+        file: turnFile(t.id),
+        pad:
+          next === undefined
+            ? null
+            : { kind: "after" as const, ms: silenceBefore(next.id, rests) },
+      }
+    }),
     "podcast.wav"
   )
   await writeFile(
@@ -340,12 +381,21 @@ const DESIGNS = {
   "stat-pair": "pair-v1",
 } as const
 
+/** The card kinds that are a picture, not a data card. */
+const PICTURE_KINDS = ["still", "clip", "pic", "promo", "walk"] as const
+type PictureKind = (typeof PICTURE_KINDS)[number]
+
+const isPicture = (
+  c: ScriptCard
+): c is Extract<ScriptCard, { kind: PictureKind }> =>
+  PICTURE_KINDS.some((kind) => kind === c.kind)
+
 /**
  * A data card's params, from the script's shorthand; a live log's capture
  * read from its path from the script's folder, `scriptDir`.
  */
 function cardOf(
-  c: Exclude<ScriptCard, { kind: "still" | "pic" | "promo" }>,
+  c: Exclude<ScriptCard, { kind: PictureKind }>,
   scriptDir: string
 ): BurnIn {
   switch (c.kind) {
@@ -487,11 +537,19 @@ function cardsOf(
   for (const t of turns) {
     const c = t.card
     if (c === undefined || has.has(id(t.n))) continue
-    if (c.kind === "still" || c.kind === "pic" || c.kind === "promo") continue
+    if (isPicture(c)) continue
     cards.push({ turn: id(t.n), card: cardOf(c, scriptDir) })
   }
   return cards
 }
+
+/** Each line that asks for its own silence before it. */
+const restsOf = (turns: ReadonlyArray<Turn>): Rests =>
+  new Map(
+    turns.flatMap((t) =>
+      t.who === "mo" || t.rest === undefined ? [] : [[id(t.n), t.rest]]
+    )
+  )
 
 /** A clip's length, in ms. */
 const clipMs = (file: string): number =>
@@ -511,6 +569,60 @@ const clipMs = (file: string): number =>
           .trim()
       )
   )
+
+/**
+ * The part of a walk a `walk` card plays, with each of its screens' file and
+ * its path in a cut's folder, or why it can't be played.
+ */
+function walkOf(
+  c: Extract<ScriptCard, { kind: "walk" }>,
+  scriptDir: string
+):
+  | {
+      readonly ok: true
+      readonly picture: Extract<TurnPicture["picture"], { kind: "walk" }>
+      readonly from: ReadonlyArray<string>
+    }
+  | { readonly ok: false; readonly problem: string } {
+  const folder = resolve(scriptDir, c.source)
+  const file = join(folder, "walk.json")
+  if (!existsSync(file)) return { ok: false, problem: `no walk at ${file}` }
+  const read = WalkFileSchema.safeParse(
+    jsonOr(readFileSync(file, "utf8"), file)
+  )
+  if (!read.success)
+    return { ok: false, problem: `${file}: ${read.error.message}` }
+  const [first, last] = c.steps ?? [1, read.data.snips.length]
+  if (last > read.data.snips.length)
+    return {
+      ok: false,
+      problem: `${c.source} has ${String(read.data.snips.length)} steps, not ${String(last)}`,
+    }
+  const marks = wayIn(read.data, c.way, first - 1, last)
+  if ("lost" in marks)
+    return {
+      ok: false,
+      problem: `${c.source} makes no tap called "${marks.lost}", in the order the way gives`,
+    }
+  const walk = walkSlice(read.data, first - 1, last)
+  const from = walk.snips.map((s) => join(folder, s.file))
+  for (const each of from) {
+    const size = pngSize(readFileSync(each))
+    if (size === null) return { ok: false, problem: `${each} is no PNG` }
+    const why = walkPictureProblem(read.data, size)
+    if (why !== null) return { ok: false, problem: `${each} ${why}` }
+  }
+  return {
+    ok: true,
+    from,
+    picture: {
+      kind: "walk",
+      walk,
+      files: walk.snips.map((s) => `${basename(folder)}-${basename(s.file)}`),
+      aside: { kicker: c.kicker, title: c.title, way: c.way, ...marks },
+    },
+  }
+}
 
 /**
  * The pictures the script names, each by its path in a cut's folder
@@ -541,11 +653,32 @@ function picturesOf(
     const c = t.card
     if (c === undefined) continue
     const turn = id(t.n)
-    if (c.kind === "still") {
+    if (c.kind === "still" || c.kind === "clip") {
       const from = resolve(scriptDir, c.source)
       const source = `pictures/${basename(from)}`
       if (!placed(turn, source, from)) continue
-      pictures.push({ turn, picture: { kind: "still", source } })
+      if (!existsSync(from)) {
+        problems.push(`${turn}: no ${c.kind} at ${from}`)
+        continue
+      }
+      pictures.push({
+        turn,
+        picture:
+          c.kind === "still"
+            ? { kind: "still", source }
+            : { kind: "promo", source, ms: clipMs(from), once: true },
+      })
+      continue
+    }
+    if (c.kind === "walk") {
+      const walked = walkOf(c, scriptDir)
+      if (!walked.ok) {
+        problems.push(`${turn}: ${walked.problem}`)
+        continue
+      }
+      const { picture, from } = walked
+      if (picture.files.every((f, i) => placed(turn, `pictures/${f}`, from[i])))
+        pictures.push({ turn, picture })
       continue
     }
     if (c.kind !== "pic" && c.kind !== "promo") continue
@@ -615,12 +748,11 @@ const MOCHI_EMOTIONS: ReadonlySet<string> = new Set([
   "hesitation",
 ])
 
-/** Who in the cast says each kind of turn: the sparrow is neither. */
-const CAST_OF = {
-  mo: "mochi",
-  tb: "tin-owlet",
-  sp: null,
-} as const satisfies Record<Turn["who"], HostCharacter | null>
+/** Who in the cast says a turn: the agent's sparrow is neither, unless `sp` is the owner's copy. */
+const sayerOf = (turn: Turn, copied: boolean): HostCharacter | null => {
+  if (turn.who === "sp") return copied ? "mochi" : null
+  return turn.who === "mo" ? "mochi" : "tin-owlet"
+}
 
 /** Whether an agent's line is a question (an owner's span shows no text to tell). */
 const asks = (turn: Turn): boolean =>
@@ -636,11 +768,15 @@ function castOf(
   shot: Shot,
   turn: Turn,
   asking: boolean,
-  framing: CastFraming
+  framing: CastFraming,
+  copied: boolean
 ): Array<BurnIn> {
   const voiceInMs = shot.voiceInMs
   const ws = shot.take?.words ?? []
-  const owner = turn.who === "mo"
+  const owner = sayerOf(turn, copied) === "mochi"
+  // Gone in every step (a guide's card, a walk): nothing of it is drawn.
+  if ([...framing.mochi, ...framing["tin-owlet"]].every((f) => f.opacity === 0))
+    return []
   const levels =
     owner && ws.length > 0 && shot.take !== undefined
       ? wordLevels(samplesOf(join(said, shot.take.file)), 16000, ws)
@@ -656,7 +792,14 @@ function castOf(
   const hears = words.map(({ startMs, endMs }) => ({ startMs, endMs }))
   const heard = hears.length > 0 ? { hears } : {}
   const mochi = owner
-    ? { speaking: true, emotion: "neutral", words, cover: "tackling-dummy" }
+    ? {
+        speaking: true,
+        emotion: asking ? "question" : "neutral",
+        words,
+        // The owner's own take is said from behind the dummy; the copy of
+        // their voice, a guide's, is timed to its words and seen saying them.
+        ...(turn.who === "mo" ? { cover: "tackling-dummy" } : {}),
+      }
     : { speaking: false, emotion: asking ? "question" : "curious", ...heard }
   const tin = owner
     ? { speaking: false, emotion: "curious", ...heard }
@@ -835,6 +978,7 @@ async function video(
     heard: heardTurnTakes(made),
     cards: cardsOf(turns, chapters, dirname(here(values.script ?? "."))),
     pictures,
+    rests: restsOf(turns),
     stamp: { sources: episode.sources, date: episode.date },
   })
   if (!cuts.ok) fail(["It can't be cut:", ...cuts.problems])
@@ -842,13 +986,21 @@ async function video(
   await writeFile(join(root, "chapters.json"), `${JSON.stringify(chapters)}\n`)
   const turnOf = new Map(turns.map((t) => [id(t.n), t]))
   const list = cuts.value.cuts[cut]
+  // A walk leaves the cast no room, which only a guide's rule clears.
+  if (!values.guide && turns.some((t) => t.card?.kind === "walk"))
+    fail(["a walk of the app is a guide's: record it with --guide"])
   const scenes = list.shots.map((shot) => {
     const turn = turnOf.get(shot.id)
     return { shot, turn, asking: turn !== undefined && asks(turn) }
   })
+  const copied = copiesOwner(turns)
   const framings = castFraming(
     scenes.map(({ shot, turn, asking }) =>
-      framedScene(shot, turn === undefined ? null : CAST_OF[turn.who], asking)
+      framedScene(
+        shot,
+        turn === undefined ? null : sayerOf(turn, copied),
+        asking
+      )
     ),
     values.guide ? "guide" : "always"
   )
@@ -866,7 +1018,7 @@ async function video(
         ...pushOf(shot, turn),
         burnIns: [
           ...shot.burnIns,
-          ...castOf(root, shot, turn, asking, framings[i]),
+          ...castOf(root, shot, turn, asking, framings[i], copied),
           ...(reaction === undefined || shot.layout !== "sideline-talk"
             ? []
             : [reaction]),

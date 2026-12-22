@@ -1,6 +1,7 @@
 import type { JSX } from "react"
 import { counted } from "@some-ui/core-utils"
 import { Badge, Button, useConfirmSheet } from "@some-ui/shared"
+import { Link } from "@tanstack/react-router"
 import { Trash2 } from "lucide-react"
 
 import { useMinuteClock } from "@/lib/clock"
@@ -11,10 +12,6 @@ import { useSessions } from "@/lib/tenant"
 
 import { letGo } from "./let-go"
 
-/**
- * Every session holding reflections, the longest-waiting first, each to share
- * (on the phone) or let go: what makes room once all the slots are taken.
- */
 /** Spoken ones recorded again or set aside: kept, each holding a slot. */
 const outOfView = (reflections: ReadonlyArray<Reflection>): number =>
   reflections.filter((r) => !inView(r)).length
@@ -25,6 +22,11 @@ function counts(reflections: ReadonlyArray<Reflection>): string {
   return `${counted(reflections.length, "reflection")}${aside === 0 ? "" : `, ${String(aside)} set aside`}`
 }
 
+/**
+ * Every session holding reflections, the longest-waiting first, its name
+ * opening it, each to share (on the phone) or let go: what makes room once
+ * all the slots are taken.
+ */
 export const HandOff = (): JSX.Element | null => {
   const { kept } = useReflections()
   const now = useMinuteClock().getTime()
@@ -69,16 +71,25 @@ export const HandOff = (): JSX.Element | null => {
       <p className="text-muted-foreground text-sm">Oldest first</p>
       <ul className="flex flex-col gap-2">
         {groups.map((group) => {
-          const name =
-            sessions?.find((s) => s.id === group.sessionId)?.name ??
-            "A deleted session"
+          const session = sessions?.find((s) => s.id === group.sessionId)
+          const name = session?.name ?? "A deleted session"
           return (
             <li
               key={group.sessionId}
               className="flex items-center gap-2 rounded-lg border px-3 py-2"
             >
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{name}</p>
+                {session === undefined ? (
+                  <p className="truncate text-sm font-medium">{name}</p>
+                ) : (
+                  <Link
+                    to="/sessions/$sessionId"
+                    params={{ sessionId: session.id }}
+                    className="flex min-h-11 items-center text-sm font-medium underline underline-offset-2"
+                  >
+                    <span className="truncate">{name}</span>
+                  </Link>
+                )}
                 <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
                   {counts(group.reflections)} · {describeAge(group.oldestMs)}{" "}
                   old

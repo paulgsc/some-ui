@@ -54,6 +54,9 @@ export const LANDSCAPE = { width: 1920, height: 1080 } as const
  * - `sideline-card`: a card panel over the left sideline and the board, the
  *   right sideline still held.
  * - `sideline-moment`: the camera pushed into the board, under the title bar.
+ * - `beside`: a guide's app screen (C2742, #2980): the phone the scene's own
+ *   picture holds down the left at the frame's height, and the words and
+ *   captions beside it, so neither covers the other.
  *
  * A scene names its layout, and a series version names the one its scenes
  * take unless they say otherwise (`@some-ui/video-render`), so a published
@@ -65,6 +68,7 @@ export const LAYOUTS = [
   "sideline-card",
   "sideline-moment",
   "ember",
+  "beside",
 ] as const
 export type Layout = (typeof LAYOUTS)[number]
 
@@ -92,6 +96,7 @@ type RegionsIn = {
     | "foot"
   readonly "sideline-moment": "title-bar" | "close-up"
   readonly ember: "sidebar"
+  readonly beside: "beside-captions" | "foot"
 }
 
 /** The bands a burn-in may draw in, in layout `L`. */
@@ -114,7 +119,7 @@ export type AnyGeometry = { [L in Layout]: Geometry<L> }[Layout]
 /** The layouts a conversation essay's sideline is drawn in. */
 export type SidelineGeometry = Exclude<
   AnyGeometry,
-  Geometry | Geometry<"ember">
+  Geometry | Geometry<"ember"> | Geometry<"beside">
 >
 
 /** The Ember stage's frame: the fire, the cast and the sky are drawn under it. */
@@ -351,6 +356,17 @@ const CLOSE_UP: Box = {
  */
 const EMBER_SIDEBAR: Box = { x: 1560, y: 190, width: 320, height: 700 }
 
+/**
+ * Beside a guide's phone: the `captions` band's depth, right of where the
+ * screen-zoom composition holds the phone (`ASIDE_LEFT` there, 0.385 of the
+ * frame's width).
+ */
+const BESIDE_CAPTIONS: Box = {
+  ...CAPTIONS,
+  x: 740,
+  width: CAPTIONS.x + CAPTIONS.width - 740,
+}
+
 const sideline = <L extends Exclude<Layout, "cards">>(
   layout: L,
   regions: Readonly<Record<RegionOf<L>, Box>>
@@ -388,6 +404,10 @@ const GEOMETRIES: ReadonlyArray<AnyGeometry> = [
     "close-up": CLOSE_UP,
   }),
   sideline("ember", { sidebar: EMBER_SIDEBAR }),
+  sideline("beside", {
+    "beside-captions": BESIDE_CAPTIONS,
+    foot: LANDSCAPE_GEOMETRY.regions.foot,
+  }),
 ]
 
 const sameSize = (a: FrameSize, b: FrameSize): boolean =>

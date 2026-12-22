@@ -67,6 +67,25 @@ export function itemOf(item: string): ItemOf {
 }
 
 /**
+ * The tickets `items` name, each once however many of its points they name:
+ * what every "n of m" of a week's tickets counts.
+ *
+ * TC1: every line that says how many of a week's tickets are said or sent
+ * counts tickets, never takes or answers, and a ticket's own line on the
+ * brief agrees with it. Family: the line (the brief's said, sent and held,
+ * each ticket's standing, Sent, Read back, Practice's card before a send,
+ * after it and once closed) by how a ticket is answered (whole, or by
+ * several points). Proof: `components/rust-week/index.test.tsx` and
+ * `entry.test.ts` read each line both ways.
+ */
+export const ticketsIn = (items: ReadonlyArray<string>): ReadonlySet<string> =>
+  new Set(
+    items.flatMap((item) =>
+      openingOf(item) === null ? [itemOf(item).ticket] : []
+    )
+  )
+
+/**
  * A week's items: the opening's questions first (`openings` of them, 0
  * where the week has none or this build sends none), then each ticket, and
  * with `perPoint` each of its points after it, in the week's order.

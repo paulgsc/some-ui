@@ -53,6 +53,7 @@ import {
   homeServerRows,
 } from "./walk/home-dashboards"
 import { jobs } from "./walk/jobs"
+import { phone } from "./walk/phone"
 import { renders } from "./walk/renders"
 import { runWalk, WalkFileSchema } from "./walk/run"
 import type { Walk, WalkFile } from "./walk/run"
@@ -99,7 +100,8 @@ const entry =
  * Rust Rounds, Studio's Renders, TOPIK and Clock on the APK, inside a booted emulator
  * (`apps/mobile/walk/walk-apk.sh`). `clock-jump` is a probe, not a film
  * (C2425), and `clock-day` Clock's whole day for the promo (C2428): both
- * walked only by APK Walk Probe, never by Snips Capture.
+ * walked only by APK Walk Probe, never by Snips Capture. `phone` is a
+ * guide's own journey, on the app's build in Chromium (C2741).
  */
 const WALKS: ReadonlyMap<string, (sample: unknown) => Walk> = new Map([
   ["suspender-ledger", entry(suspenderLedger)],
@@ -110,6 +112,7 @@ const WALKS: ReadonlyMap<string, (sample: unknown) => Walk> = new Map([
   ["clock", entry(clock)],
   ["clock-jump", entry(clockJump)],
   ["clock-day", entry(clockDay)],
+  ["phone", entry(phone)],
   ["home-portfolio", entry(homePortfolio)],
   ["home-server", entry(homeServer)],
   ["home-server-rows", entry(homeServerRows)],

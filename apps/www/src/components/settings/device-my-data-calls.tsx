@@ -22,7 +22,9 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@some-ui/shared"
+import { Link } from "@tanstack/react-router"
 
+import { hasAudience } from "@/lib/build-profile"
 import type { Feed } from "@/lib/call-videos"
 import { FEED_WORDS } from "@/lib/call-videos"
 import type { Episode } from "@/lib/call-videos/model"
@@ -58,7 +60,8 @@ function offer(feed: Feed, episode: Episode): CallAsk | null {
   return null
 }
 
-const EpisodeRow = ({
+/** One episode, its name opening its page in Studio (EDGES, #3981). */
+export const EpisodeRow = ({
   feed,
   episode,
   deleting,
@@ -71,9 +74,19 @@ const EpisodeRow = ({
   const stands = standing(episode)
   return (
     <li className="bg-card flex flex-col gap-2 rounded-xl border p-3">
-      <span className="text-sm font-medium">
-        {FEED_WORDS[feed].label(episode.key)}
-      </span>
+      {hasAudience("apk") ? (
+        <Link
+          to="/journal/episodes/$feed/$key"
+          params={{ feed, key: episode.key }}
+          className="inline-flex min-h-11 items-center self-start text-sm font-medium underline underline-offset-2"
+        >
+          {FEED_WORDS[feed].label(episode.key)}
+        </Link>
+      ) : (
+        <span className="text-sm font-medium">
+          {FEED_WORDS[feed].label(episode.key)}
+        </span>
+      )}
       {stands === "waiting" && (
         <span className="text-muted-foreground text-xs">
           {FEED_WORDS[feed].waiting}

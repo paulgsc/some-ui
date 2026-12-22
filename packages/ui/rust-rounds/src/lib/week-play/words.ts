@@ -101,7 +101,7 @@ export type TicketStanding =
   | "open"
   | "said"
   | "sent"
-  /** Sent before, and said again since, on this phone (RR22). */
+  /** Sent before, and said more since, on this phone (RR22). */
   | "resaid"
   | "unanswered"
 
@@ -151,7 +151,7 @@ export const WEEK_WORDS = {
     open: "Not said",
     said: "Said, on this phone",
     sent: "Sent",
-    resaid: "Said again, on this phone until you send",
+    resaid: "Said more since, on this phone until you send",
     unanswered: "Not answered",
   } satisfies Record<TicketStanding, string>,
   /** What a ticket's program did, in a word, once home ran it. */
@@ -442,10 +442,29 @@ export const WEEK_WORDS = {
       ): string =>
         `${repo} · ${path} · ${first === last ? `line ${first}` : `lines ${first}–${last}`} · at ${commit.slice(0, 7)}`,
     },
+    /** What to read for a ticket, a fork or an academy step (RR39, #4153). */
+    readings: {
+      head: "A little to read",
+      where: (source: string, part: string, minutes: number): string =>
+        `${source} · ${part} · about ${minutes} min`,
+      /** The way back to the ticket's step, on an open reading (RR40). */
+      back: (ticket: string): string => `Back to ${ticket}`,
+      passage: "From the source",
+      code: "Code from the source",
+      plain: "In plain words",
+      asking: "Getting this reading…",
+      missed:
+        "This reading isn't on this phone yet. It comes once it's published and this phone has a connection, and then opens anywhere.",
+      askAgain: "Try again",
+      source: "Open the source",
+    },
     /** The commands bubble (RR37, C2611): what each command for the box does. */
     commands: {
       open: "Commands for your box",
       line: "Paste one in your box's shell. Each makes what it needs the first time, in an rr folder in your cache, and reuses it after.",
+      openClear: "Clear old code from your box",
+      clearLine:
+        "Paste it in your box's shell. Open code from an earlier week, and it is copied again.",
       copy: "Copy",
       does: {
         openCode:
@@ -456,6 +475,8 @@ export const WEEK_WORDS = {
         switchWhatIf:
           "Make its branch from the patch, on your box only, and go to it",
         runWhatIf: "Make its branch, then run what the routine ran",
+        clearCheckouts:
+          "Clear the copies of the code that other weeks made. A copy you worked or built in stays, and so do your desk folders and what-if branches",
       } satisfies Record<BoxCommandFor, string>,
       copied: "Copied. Paste it in your box's shell.",
       failed: "Couldn't copy it. Select the command by hand.",
