@@ -155,25 +155,6 @@ async function audioOf(id: string): Promise<Blob | null> {
 }
 
 /**
- * The Studio takes My data would offer to delete (MD4): those of home's
- * newest Studio recordings home marks deletable, once Studio's store is
- * handed in, as `offersDelete` decides it, from one read of what home
- * keeps of Studio's (`askHome`). Empty when home can't say; never rejects.
- * Studio's own list of what it keeps (`StudioRecords`) offers Delete… on
- * these, which opens My data on the take.
- */
-export async function deletableStudioTakes(): Promise<ReadonlySet<string>> {
-  const home = await askHome("studio")
-  // This phone lets its own copy go only through Studio's store.
-  if (home.kind !== "read" || studioKeeping() === null) return new Set()
-  return new Set(
-    (home.kept.notes ?? [])
-      .filter((note) => note.deletable)
-      .map((note) => note.id)
-  )
-}
-
-/**
  * Calls `listener` once the pairing record has been read (#3152): My data's
  * wait, for a page that reads `readPhone` too (`lib/phone-room`).
  */

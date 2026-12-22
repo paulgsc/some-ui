@@ -45,7 +45,6 @@ import type {
   TakeAbout,
   TakeKind,
   TakePlace,
-  TakeStatus,
 } from "@soundbites/lib/library/compartments"
 import {
   aboutBoth,
@@ -66,6 +65,7 @@ import {
   underChips,
   withGaps,
 } from "@soundbites/lib/library/compartments"
+import { statusOf } from "@soundbites/lib/library/kind"
 import type { TakeNames, TakeOf } from "@soundbites/lib/library/kinds"
 import { NO_NAMES, portAbout } from "@soundbites/lib/library/kinds"
 import type {
@@ -951,15 +951,6 @@ const aboutWith =
       about?.about(id, ref) ?? null
     )
   }
-
-/** How a take of home's stands. */
-function statusOf(take: LibraryTake): TakeStatus {
-  if (take.status === "deleted") return "deleted"
-  if (take.status === "recording-let-go") return "let-go"
-  if (take.status === "set-aside" || take.setAsideAt !== null) return "aside"
-  if (take.heard === null) return "waiting"
-  return take.heard.text.trim() === "" ? "silent" : "heard"
-}
 
 /** What a take's card says it is about, for a search. */
 function aboutWords(about: TakeAbout): ReadonlyArray<string> {

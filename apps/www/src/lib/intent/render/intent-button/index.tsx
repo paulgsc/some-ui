@@ -91,7 +91,8 @@ export type IntentButtonProps<TStep extends string = never> = Labels<TStep> & {
    * caller's `!isDirty` or a validation failure. */
   disabled?: boolean
   /** Passed to every rendered `<Button>`; needed for an icon-only button
-   * (`sessions/index.tsx`'s row actions). */
+   * (the desktop sessions list's row actions,
+   * `routes/_dashboard/sessions/index.tsx`). */
   title?: string
 }
 

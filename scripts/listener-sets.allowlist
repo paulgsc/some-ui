@@ -100,7 +100,6 @@
 1 packages/ui/soundbites/src/lib/reconcile/runtime.ts
 1 packages/ui/soundbites/src/lib/runtime.ts
 1 packages/ui/soundbites/src/lib/store.ts
-1 packages/ui/soundbites/src/lib/studio/records.ts
 1 packages/ui/soundbites/src/lib/studio/runtime.ts
 1 packages/ui/topik/src/components/topik/handheld/shop/index.tsx
 1 packages/ui/topik/src/lib/topik/adapter/last-drama-store/index.ts

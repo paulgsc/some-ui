@@ -12,9 +12,9 @@
  * offer's "Remove it" (`components/settings/device-storage.tsx`, PF1) asks
  * in its own words.
  *
- * Device build only, like this module (`build.paths.ts`): the route picks
- * `useHomeLetGo` behind an inline `import.meta.env.VITE_DEVICE_BACKEND ===
- * "true"`.
+ * Device build only, like this module (`build.paths.ts`): the study list
+ * (`./phone-study-list`) picks `useHomeLetGo` behind an inline
+ * `import.meta.env.VITE_DEVICE_BACKEND === "true"`.
  */
 import type { JSX, ReactNode } from "react"
 import type { Intent } from "@some-ui/intent-kit"

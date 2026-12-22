@@ -13,5 +13,5 @@
  */
 
 export { IntentButton } from "./intent-button"
-export { IntentFailure } from "./intent-failure"
+export { failureOf, IntentFailure } from "./intent-failure"
 export { AmbientIntentStatus } from "./ambient-status"

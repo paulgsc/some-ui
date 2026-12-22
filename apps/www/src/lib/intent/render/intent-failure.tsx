@@ -5,7 +5,8 @@
  */
 
 import type { JSX } from "react"
-import type { IntentError } from "@some-ui/intent-kit"
+import type { Intent, IntentError } from "@some-ui/intent-kit"
+import { matchIntent } from "@some-ui/intent-kit"
 import { Notice } from "@some-ui/shared"
 
 export type IntentFailureProps = {
@@ -30,3 +31,18 @@ export const IntentFailure = ({
     {error.summary}
   </Notice>
 )
+
+/**
+ * An intent's failure, or nothing: for an act with no button of its own to
+ * retry through (a status change fires from a `Select`; the phone's study
+ * list acts from a sheet that has closed), so `IntentFailure`'s own retry
+ * control is rendered directly.
+ */
+export function failureOf<T>(state: Intent<T>): JSX.Element | null {
+  return matchIntent(state, {
+    idle: () => null,
+    working: () => null,
+    succeeded: () => null,
+    failed: (error, retry) => <IntentFailure error={error} onRetry={retry} />,
+  })
+}

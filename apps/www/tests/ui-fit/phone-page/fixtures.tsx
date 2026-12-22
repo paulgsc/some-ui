@@ -71,6 +71,7 @@ import { SHOP_FIXTURES } from "./shop"
 import { SIGN_IN_FIXTURES } from "./sign-in-header"
 import { hearsOnStop, SOUNDBITES_FIXTURES } from "./soundbites"
 import { FIT_CUTS, FIT_PRIMER_TEXT } from "./studio-seed"
+import { STUDY_LIST_FIXTURES } from "./study-list"
 import { TAKES_FIXTURES } from "./takes"
 import { TOPIK_FIXTURES } from "./topik"
 import { WINGS_FIXTURES } from "./wings"
@@ -427,6 +428,8 @@ export const PHONE_FIXTURES = {
   ...PREVIEWS_FIXTURES,
   /** Studio's Takes, its tiles and a compartment (`./takes`, `../takes-fit.spec.ts`). */
   ...TAKES_FIXTURES,
+  /** Practice's Study tab (`./study-list`, `../study-list-fit.spec.ts`). */
+  ...STUDY_LIST_FIXTURES,
   /** Takes › Needs your attention (`./attention`, `../attention-fit.spec.ts`). */
   ...ATTENTION_FIXTURES,
   /** A next step's deck, first card and last (`./brief`, `../brief-fit.spec.ts`). */
