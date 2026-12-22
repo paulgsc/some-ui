@@ -2,7 +2,8 @@
  * @vitest-environment jsdom
  *
  * The door (A4, packages/some-vite-config/AUDIENCES.md): the web builds get
- * Hangul Honeycomb's panel, the extensions comb, the burn-ins' preview and recorder page, the weekly call's stage, the
+ * Hangul Honeycomb's panel, the promises page, the extensions comb, the
+ * burn-ins' preview and recorder page, the weekly call's stage, the
  * Rust Rounds essay's and one of its scenes, and a build without a web
  * surface gets something inert in their place. Vitest builds the `lan`
  * profile; the Android app's build is stood in for by its flag, and a
@@ -51,8 +52,9 @@ const isLazy = (component: unknown): boolean =>
   Reflect.get(component, "$$typeof") === Symbol.for("react.lazy")
 
 describe("a web build", () => {
-  it("binds Hangul Honeycomb's panel, the extensions comb, the burn-ins' pages and the call's and essay's stages and an essay's scene", async () => {
+  it("binds Hangul Honeycomb's panel, the promises page, the extensions comb, the burn-ins' pages and the call's and essay's stages and an essay's scene", async () => {
     const {
+      AssurancePage,
       BurnInRecord,
       BurnInsPreview,
       CallStage,
@@ -63,6 +65,7 @@ describe("a web build", () => {
     } = await loadDoor()
 
     expect(Object.keys(WEB_PANELS)).toEqual(["hangul"])
+    expect(isLazy(AssurancePage)).toBe(true)
     expect(isLazy(ExtensionsComb)).toBe(true)
     expect(isLazy(BurnInsPreview)).toBe(true)
     expect(isLazy(BurnInRecord)).toBe(true)
@@ -75,6 +78,7 @@ describe("a web build", () => {
 describe("the public site (a CV; C1055)", () => {
   it("binds the authorship record and nothing else", async () => {
     const {
+      AssurancePage,
       AuthorshipRecord,
       BurnInRecord,
       BurnInsPreview,
@@ -89,6 +93,7 @@ describe("the public site (a CV; C1055)", () => {
     expect(WEB_PANELS).toEqual({})
     const { container } = render(
       <>
+        <AssurancePage />
         <ExtensionsComb />
         <BurnInsPreview />
         <BurnInRecord />
@@ -108,6 +113,7 @@ describe("a build with no web surface", () => {
     ["the device flag alone", { device: true, web: true }],
   ])("binds nothing in %s", async (_, build) => {
     const {
+      AssurancePage,
       BurnInRecord,
       BurnInsPreview,
       CallStage,
@@ -120,6 +126,7 @@ describe("a build with no web surface", () => {
     expect(WEB_PANELS).toEqual({})
     const { container } = render(
       <>
+        <AssurancePage />
         <ExtensionsComb />
         <BurnInsPreview />
         <BurnInRecord />
