@@ -1,9 +1,11 @@
 /**
- * The download of a video's notes: one zip, a cloud session's whole input.
+ * The download of a file's notes: one zip, a cloud session's whole input.
  * Each note's clip as it was recorded, and `notes.json`, which says what
- * each note is (its moment, tags and clip) and which video it is on. The zip
- * stores each file as it is (audio is compressed already), through `fflate`
- * (C1671). Pure: the runtime reads the clips and hands the zip on.
+ * each note is (its moment, tags and clip) and which file it is on: a video
+ * or audio (`file.kind`). Its `version` is 2 since #4125; a zip with no
+ * `version` is the first shape, which named its file `video`, always one.
+ * The zip stores each file as it is (audio is compressed already), through
+ * `fflate` (C1671). Pure: the runtime reads the clips and hands the zip on.
  */
 import { extensionOf, formatTimecode } from "@some-ui/core-utils"
 import { strToU8, zipSync } from "fflate"
@@ -11,7 +13,7 @@ import { strToU8, zipSync } from "fflate"
 import type { Category } from "@/lib/episode-feedback/model"
 import { CATEGORY_WORDS } from "@/lib/episode-feedback/words"
 
-import type { FileNote, VideoFile } from "./model"
+import type { FileNote, MediaFile, MediaKind } from "./model"
 
 /** A note's clip as the desk keeps it. */
 export type Clip = { readonly mimeType: string }
@@ -29,14 +31,24 @@ type IndexedNote = {
   readonly recordedAt: string
 }
 
+/** `notes.json`'s shape. 1 had no `version` and a `video` in place of `file`. */
+const NOTES_INDEX_VERSION = 2
+
 export type NotesIndex = {
+  readonly version: typeof NOTES_INDEX_VERSION
   readonly about: string
-  readonly video: VideoFile
+  readonly file: MediaFile
   readonly notes: ReadonlyArray<IndexedNote>
 }
 
-const ABOUT =
-  "Voice notes the owner made while watching this video on their phone, in the order of their moments. Each clip is what they said at that moment; tags, when there are any, are optional labels from a fixed set. Which scene a moment falls in is not known to the phone: read it from the video's own chapters."
+const SAID =
+  "in the order of their moments. Each clip is what they said at that moment; tags, when there are any, are optional labels from a fixed set."
+
+/** What the zip is, to the session that reads it, by what the file is. */
+const ABOUT = {
+  video: `Voice notes the owner made while watching this video on their phone, ${SAID} Which scene a moment falls in is not known to the phone: read it from the video's own chapters.`,
+  audio: `Voice notes the owner made while listening to this audio on their phone, ${SAID} What is said at a moment is not known to the phone: read it from the audio's own script or transcript.`,
+} as const satisfies Record<MediaKind, string>
 
 /** A clip's file name: its place in the order, and its moment. */
 function clipName(place: number, note: FileNote, clip: Clip): string {
@@ -46,11 +58,11 @@ function clipName(place: number, note: FileNote, clip: Clip): string {
 }
 
 /**
- * The index of `notes` on `video`, and the files it names: each clip's name
+ * The index of `notes` on `file`, and the files it names: each clip's name
  * beside the take it is read from. `clips` holds the takes that can be read.
  */
 export function bundleOf(
-  video: VideoFile,
+  file: MediaFile,
   notes: ReadonlyArray<FileNote>,
   clips: ReadonlyMap<string, Clip>
 ): {
@@ -77,12 +89,20 @@ export function bundleOf(
       recordedAt: note.writtenAt,
     }
   })
-  return { index: { about: ABOUT, video, notes: indexed }, files }
+  return {
+    index: {
+      version: NOTES_INDEX_VERSION,
+      about: ABOUT[file.kind],
+      file,
+      notes: indexed,
+    },
+    files,
+  }
 }
 
-/** The zip's own name, after the video's. */
-export const zipName = (video: VideoFile): string =>
-  `${video.name.replace(/\.[^.]*$/, "") || "video"}-notes.zip`
+/** The zip's own name, after the file's. */
+export const zipName = (file: MediaFile): string =>
+  `${file.name.replace(/\.[^.]*$/, "") || file.kind}-notes.zip`
 
 /** The zip of `index` as `notes.json` and each clip's bytes, stored as is. */
 export function zipOf(

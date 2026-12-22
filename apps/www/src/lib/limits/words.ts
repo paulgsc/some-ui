@@ -212,18 +212,18 @@ export const PHONE_LIMITS = {
     then: MAKES_ROOM,
   },
   videoNotes: {
-    what: "Notes on the video you're watching",
+    what: "Notes on the video or audio you're on",
     standing: kept,
     atLimit: "refused",
     key: page("videoNotes"),
-    then: "Another note isn't kept, and the video's screen says so. Loading another video starts over.",
+    then: "Another note isn't kept, and its screen says so. Loading another file starts over.",
   },
   videoNoteTakes: {
-    what: "What you said on the video you're watching",
+    what: "What you said on the video or audio you're on",
     standing: kept,
     atLimit: "refused",
     key: page("videoNotes"),
-    then: "Another take isn't kept, and the video's screen says so. Loading another video starts over.",
+    then: "Another take isn't kept, and its screen says so. Loading another file starts over.",
   },
   wordSets: {
     what: "Word sets for reading aloud",

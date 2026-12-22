@@ -277,13 +277,16 @@ export const STUDIO_INDEX_WORDS = {
     open: "Open",
   },
 
-  /** Notes on a video file (C1671): its page, and the way to it from Feedback. */
+  /**
+   * Notes on a file, a video or audio (C1671, #4125, C2681): its page, and the
+   * way to it from Feedback.
+   */
   videoNotes: {
-    heading: "Notes on a video",
+    heading: "Notes on a video or audio",
     intro:
-      "Load a video, watch it, and at any moment say what you think. Download the notes as one zip to share.",
-    open: "Notes on a video file",
-    openLine: "Watch a video from the phone and talk over it",
+      "Load a video or an audio file, watch or listen, and at any moment say what you think. Download the notes as one zip to share.",
+    open: "Notes on a video or audio file",
+    openLine: "Watch or listen to a file from the phone and talk over it",
   },
 
   feedback: {

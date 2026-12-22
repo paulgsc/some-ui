@@ -1,12 +1,15 @@
 /**
- * Notes on a video file (the `file` case of `../model`'s `NoteCase`): the
- * owner loads an MP4 a cloud session made, watches it on the phone, and at a
- * moment says what they think. Each note is that moment, what was said (a
- * take on `./takes`' desk) and, if they like, tags from feedback's fixed set.
+ * Notes on a file (the `file` case of `../model`'s `NoteCase`): the owner
+ * loads a video or an audio file (a podcast) a cloud session made, watches or
+ * listens to it on the phone, and at a moment says what they think. The file
+ * is one of `MEDIA_KINDS` (#4125): only the player's surface tells them
+ * apart, and every note, take and download is the same for both. Each note
+ * is that moment, what was said (a take on `./takes`' desk) and, if they
+ * like, tags from feedback's fixed set.
  * The notes leave the phone only in a download (`./bundle`), and nothing goes
  * home (C1671).
  *
- * One video at a time (C1672): a different video replaces this one and its
+ * One file at a time (C1672): a different one replaces this one and its
  * notes, and the takes they name go with them. It is scratch work, not the
  * record: what is kept is the download. A replacement while notes wait to be
  * downloaded is asked first (`asking`), so the screen can offer the download.
@@ -20,17 +23,36 @@ import { z } from "zod"
 import type { Category } from "@/lib/episode-feedback/model"
 import { CATEGORIES } from "@/lib/episode-feedback/model"
 
-/** A video file as the phone was handed it: what tells it from another. */
-const VideoFileSchema = z.object({
+/** What a file loaded is: watched, or only listened to. */
+export const MEDIA_KINDS = ["video", "audio"] as const
+
+export type MediaKind = (typeof MEDIA_KINDS)[number]
+
+/** A file as the phone was handed it: what it is, and what tells it apart. */
+const MediaFileSchema = z.object({
+  kind: z.enum(MEDIA_KINDS),
   name: z.string().min(1),
   bytes: z.number().int().nonnegative(),
 })
 
-export type VideoFile = z.infer<typeof VideoFileSchema>
+export type MediaFile = z.infer<typeof MediaFileSchema>
+
+/** An audio file's endings, for a file the phone hands over with no type. */
+const AUDIO_ENDINGS = /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|weba)$/i
+
+/**
+ * What a picked file is, by its type, or its name's ending when the phone
+ * gave no type. Anything else is a video, as every file was before #4125.
+ */
+export function mediaKindOf(type: string, name: string): MediaKind {
+  if (type.startsWith("audio/")) return "audio"
+  if (type.startsWith("video/")) return "video"
+  return AUDIO_ENDINGS.test(name) ? "audio" : "video"
+}
 
 const FileNoteSchema = z.object({
   id: z.string().min(1),
-  /** The moment in the video, from its start. */
+  /** The moment in the file, from its start. */
   atMs: z.number().int().nonnegative(),
   /** Optional tags from the fixed set, in its order, each once. */
   tags: z
@@ -46,18 +68,34 @@ const FileNoteSchema = z.object({
 
 export type FileNote = z.infer<typeof FileNoteSchema>
 
-/** What the phone keeps between launches: the video and its notes. */
-export const WorkingSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("empty") }),
-  z.object({
-    kind: z.literal("working"),
-    video: VideoFileSchema,
-    /** In the order of their moments. */
-    notes: z.array(FileNoteSchema),
-    /** The notes the last download carried. */
-    downloaded: z.array(z.string()),
-  }),
-])
+/**
+ * A copy kept before #4125 names its file `video`, with no kind: it was a
+ * video. Read as one, so its notes waiting to be downloaded stay.
+ */
+const fromVideoOnly = (value: unknown): unknown => {
+  if (typeof value !== "object" || value === null) return value
+  if (!("video" in value) || "file" in value) return value
+  const { video, ...rest } = value
+  return typeof video === "object" && video !== null
+    ? { ...rest, file: { kind: "video", ...video } }
+    : value
+}
+
+/** What the phone keeps between launches: the file and its notes. */
+export const WorkingSchema = z.preprocess(
+  fromVideoOnly,
+  z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("empty") }),
+    z.object({
+      kind: z.literal("working"),
+      file: MediaFileSchema,
+      /** In the order of their moments. */
+      notes: z.array(FileNoteSchema),
+      /** The notes the last download carried. */
+      downloaded: z.array(z.string()),
+    }),
+  ])
+)
 
 export type Working = z.infer<typeof WorkingSchema>
 
@@ -66,34 +104,35 @@ export const EMPTY: Working = { kind: "empty" }
 export type State = {
   readonly working: Working
   /**
-   * Whether the working video's file is open this launch. The file itself
-   * isn't kept (a video is far larger than the phone's room for notes), so
+   * Whether the working file is open this launch. The file itself isn't
+   * kept (it is far larger than the phone's room for notes), so
    * after a relaunch the screen asks for it again by name.
    */
   readonly open: boolean
-  /** A different video, picked while notes wait to be downloaded. */
-  readonly asking: VideoFile | null
+  /** A different file, picked while notes wait to be downloaded. */
+  readonly asking: MediaFile | null
 }
 
 export const START: State = { working: EMPTY, open: false, asking: null }
 
 export type Event =
-  /** A video file picked on the phone. */
-  | { readonly type: "picked"; readonly file: VideoFile }
+  /** A file picked on the phone. */
+  | { readonly type: "picked"; readonly file: MediaFile }
   | { readonly type: "kept"; readonly note: FileNote }
   /** A download carried these notes. */
   | { readonly type: "downloaded"; readonly ids: ReadonlyArray<string> }
-  /** The asked replacement goes ahead: the notes waiting go with the video. */
+  /** The asked replacement goes ahead: the notes waiting go with the file. */
   | { readonly type: "replaced" }
-  /** The asked replacement is called off: the video stays. */
+  /** The asked replacement is called off: the file stays. */
   | { readonly type: "stayed" }
   /**
-   * Start over on the same video: its notes go, once every one of them was
-   * downloaded and no other video is asked about. Otherwise nothing changes.
+   * Start over on the same file: its notes go, once every one of them was
+   * downloaded and no other file is asked about. Otherwise nothing changes.
    */
   | { readonly type: "restarted" }
 
-export const sameVideo = (a: VideoFile, b: VideoFile): boolean =>
+/** The same file: its name and size. What it is follows from it. */
+export const sameFile = (a: MediaFile, b: MediaFile): boolean =>
   a.name === b.name && a.bytes === b.bytes
 
 /** The notes no download has carried yet. */
@@ -103,8 +142,8 @@ export function waiting(working: Working): ReadonlyArray<FileNote> {
   return working.notes.filter((note) => !carried.has(note.id))
 }
 
-const fresh = (video: VideoFile): State => ({
-  working: { kind: "working", video, notes: [], downloaded: [] },
+const fresh = (file: MediaFile): State => ({
+  working: { kind: "working", file, notes: [], downloaded: [] },
   open: true,
   asking: null,
 })
@@ -114,7 +153,7 @@ export function step(state: State, event: Event): State {
   switch (event.type) {
     case "picked": {
       if (working.kind === "empty") return fresh(event.file)
-      if (sameVideo(working.video, event.file))
+      if (sameFile(working.file, event.file))
         return { ...state, open: true, asking: null }
       return waiting(working).length === 0
         ? fresh(event.file)
@@ -146,7 +185,7 @@ export function step(state: State, event: Event): State {
       return working.kind === "working" &&
         state.asking === null &&
         waiting(working).length === 0
-        ? { ...fresh(working.video), open: state.open }
+        ? { ...fresh(working.file), open: state.open }
         : state
     }
     default: {
@@ -156,14 +195,14 @@ export function step(state: State, event: Event): State {
 }
 
 /**
- * Whether going from `before` to `after` lets the desk's takes go: a video
+ * Whether going from `before` to `after` lets the desk's takes go: a file
  * replaced, kept notes or not (a draft's takes never kept are its too), or
  * the same one started over.
  */
 export const takesGo = (before: Working, after: Working): boolean =>
   before.kind === "working" &&
   (after.kind === "empty" ||
-    !sameVideo(before.video, after.video) ||
+    !sameFile(before.file, after.file) ||
     (before.notes.length > 0 && after.notes.length === 0))
 
 /** The note an open draft becomes, made `now`, naming `take` if one was said. */
@@ -185,5 +224,8 @@ export function fileNoteOf(
   }
 }
 
-/** What the takes of a note on a video file answer on its desk. */
+/**
+ * What the takes of a note on a file answer on its desk. `video-note:` from
+ * before #4125, kept so the takes already on the desk stay their notes'.
+ */
 export const fileNoteLine = (id: string): string => `video-note:${id}`
