@@ -89,7 +89,7 @@ describe("Collection", () => {
     ).toBeNull()
   })
 
-  it("says the list is empty in the host's words", () => {
+  it("says the list is empty in the host's words, with no chips or Select over it", () => {
     render(
       <Collection
         kind={KIND}
@@ -100,6 +100,10 @@ describe("Collection", () => {
       />
     )
     expect(screen.getByText("Nothing yet")).not.toBeNull()
+    expect(screen.queryByRole("group")).toBeNull()
+    expect(
+      screen.queryByRole("button", { name: COLLECTION_WORDS.select })
+    ).toBeNull()
   })
 
   it("selects by a tap on the row, and runs an act on what it applies to, said once", async () => {

@@ -162,7 +162,9 @@ export const RECONCILE_WORDS = {
     kept: (n: number): string =>
       n === 0
         ? "Home didn't keep any of them just now, so nothing changed. Try again."
-        : `${takes(n)} kept as they are. They leave this list; home keeps what it made of them.`,
+        : n === 1
+          ? "1 take kept as it is. It leaves this list; home keeps what it made of it."
+          : `${takes(n)} kept as they are. They leave this list; home keeps what it made of them.`,
   },
   /** An act's button, named for a screen reader. */
   actName: (act: string, name: string): string => `${act}: ${name}`,
