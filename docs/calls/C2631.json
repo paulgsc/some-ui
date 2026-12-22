@@ -1,0 +1,29 @@
+{
+  "id": "C2631",
+  "made": "2026-12-22",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/tests/record/explainer.ts",
+    "some-ui:apps/www/tests/record/conversation-script-schema.ts",
+    "some-ui:apps/www/tests/record/conversation-script.ts",
+    "some-ui:packages/video-render/essay-voice",
+    "some-ui:docs/conversation-essays.md",
+    "some-ui:.claude/skills/explainer-essay/SKILL.md"
+  ],
+  "chose": "The reach for #4119, inward first: an explainer essay is a case of the conversation-script family, not a pipeline of its own. Its script and episode are the recorder's own (`record:conversation-script`), whose schemas move into `conversation-script-schema.ts` so both commands read the files the same way; its stitch is that recorder's podcast stage, run as it is. Only the gap is built: `record:explainer` (apps/www/tests/record/explainer.ts), one command from the script to an mp3, which owns the cast (a closed `Seat` to voice map, `tb` to stock and `sp` to the owner's copy), the voicing policy (the reference's Drive id and length, seed 7, Whisper small.en, 128 kbps) and the order of the steps; and its Python half (packages/video-render/essay-voice/essay_voice.py), which decides none of them and only fetches the reference, says and hears lines, with every package pinned (requirements-torch.txt for CPU torch 2.6.0, requirements.txt for the rest). The venv lives outside the checkout (`~/.cache/some-ui/essay-voice` by default) and is made from the pins when missing. Outward: Chatterbox and faster-whisper do the saying and hearing as they are (rung 1); nothing of them is rewritten. Home's conversation job (`conversation-podcast.ts`, which refuses Chatterbox by name until home's speaker takes it, #3661) is left as it is: the owner said home need not run this today.",
+  "options": [
+    "a new pipeline for explainers with its own script format and stitcher; rejected: the recorder already stitches `tNNN.wav` plus `tNNN.heard.json`, and the owner's 'family, not the granular' (C830)",
+    "fold the voicing into `record:conversation-script` behind a flag; rejected: it already holds two stages and the splice, and voicing has a lifetime of its own (an install, minutes per line), one job per file",
+    "a shell script of the guide's steps; rejected: the cast and policy would be untyped strings, and the script and episode would be read by nothing that checks them before the slow part",
+    "home's conversation job taking Chatterbox (#3661); not today: the owner said sessions make essays, home need not run them",
+    "one TS command that owns the cast and policy, over a small pinned Python voicer and the recorder's own podcast stage (chosen)"
+  ],
+  "gray": "Where the voicing lives and how a session invokes it was left to the session by #4119; no check or earlier call settles the split between the recorder, a new command and home's job.",
+  "undo": "Record a call that moves this one; fold `record:explainer` into whatever replaces it and delete it with packages/video-render/essay-voice/. The schema module can stay.",
+  "refs": [
+    "#4119",
+    "#2980",
+    "#3661",
+    "#3827"
+  ]
+}
