@@ -17,6 +17,7 @@
  */
 import type { JSX, ReactNode } from "react"
 import { useEffect, useId, useState, useSyncExternalStore } from "react"
+import { CommandsBubble } from "@rust-rounds/components/commands-bubble"
 import { FlowPages } from "@rust-rounds/components/rust-week/flow"
 import { FocusScreen } from "@rust-rounds/components/rust-week/focus"
 import { RunView } from "@rust-rounds/components/rustc-run"
@@ -25,6 +26,7 @@ import {
   Tracker,
   WorkProvider,
 } from "@rust-rounds/components/work-tracker"
+import { codeRead } from "@rust-rounds/lib/box-commands"
 import type { CommandsRuntime } from "@rust-rounds/lib/box-commands/runtime"
 import type { Ticket, Week } from "@rust-rounds/lib/formats/week"
 import type { FlowRuntime } from "@rust-rounds/lib/week-play/flow-runtime"
@@ -169,6 +171,8 @@ const Brief = (
     opening: OpeningRuntime | null
     /** Opens the focus screen (RR34), where the week offers one. */
     onFocus?: () => void
+    /** Copies the command that clears other weeks' code (#4117), where the phone can copy. */
+    commands: CommandsRuntime | null
   }
 ): JSX.Element => {
   const { machine, state, dispatch, held } = props
@@ -185,6 +189,7 @@ const Brief = (
   ).size
   const { holds, last } = props.atHome
   const of = week.tickets.length
+  const keep = codeRead(week)
   return (
     <div className="flex flex-col gap-4">
       <Tracker week={week} />
@@ -267,6 +272,12 @@ const Brief = (
         <Button variant="outline" onClick={props.onFocus}>
           {WORDS.focus.open}
         </Button>
+      )}
+      {props.commands !== null && keep.length > 0 && (
+        <CommandsBubble
+          commands={props.commands}
+          target={{ kind: "checkouts", keep }}
+        />
       )}
       {props.back}
       {props.onRounds !== undefined && (
