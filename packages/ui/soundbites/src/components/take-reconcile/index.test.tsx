@@ -360,6 +360,30 @@ describe("Takes › Needs your attention (HEARD3)", () => {
     expect(screen.queryByText(W.done.keep)).toBeNull()
   })
 
+  it("says once what a Keep on many did while the list still shows (C2654)", async () => {
+    render(
+      <TakeReconcile
+        ports={{ home: home(listed([FAILED, GARBLED])), player: quietPlayer }}
+        pair={null}
+        Link={Link}
+      />
+    )
+    await settle()
+    fireEvent.click(
+      screen.getByRole("button", { name: COLLECTION_WORDS.select })
+    )
+    fireEvent.click(
+      screen.getByRole("checkbox", {
+        name: COLLECTION_WORDS.selectName(takeName(GARBLED)),
+      })
+    )
+    fireEvent.click(screen.getByRole("button", { name: /Keep as they are/ }))
+    for (let n = 0; n < 6; n += 1) await settle()
+    expect(screen.getAllByText(W.many.kept(1))).toHaveLength(1)
+    expect(screen.queryByText(W.done.keep)).toBeNull()
+    expect(screen.getByText(W.neverHeard)).toBeTruthy()
+  })
+
   it("does nothing on a tap while home is told of another act", async () => {
     const onDelete = vi.fn()
     render(

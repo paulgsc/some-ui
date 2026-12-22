@@ -310,7 +310,8 @@ const ActSaid = ({
       return <Notice onDismiss={dismiss}>{WORDS.settled}</Notice>
     }
     case "keptMany": {
-      // Once its last take left, the list is gone and the page says it.
+      // Once the run emptied the list, the collection is gone and the page
+      // says it; while the list shows, the collection does.
       return listing ? null : (
         <Notice onDismiss={dismiss}>{WORDS.many.kept(said.n)}</Notice>
       )

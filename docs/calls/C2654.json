@@ -7,7 +7,7 @@
     "some-ui:packages/ui/soundbites/src/lib/reconcile/runtime.ts",
     "some-ui:packages/ui/soundbites/src/components/take-reconcile/index.tsx"
   ],
-  "chose": "Keep is the takes needing attention's many-ready act: Select, then Keep as they are, keeps each selected take one at a time through the same act as a take's own Keep, stops at the first home doesn't take (the rest stay, and the notice says how many were kept), and closes the take's own 'kept' notice so one notice says it. Delete stays one take at a time through My data's sheet; nothing on this page deletes many.",
+  "chose": "Keep is the takes needing attention's many-ready act: Select, then Keep as they are, keeps each selected take one at a time through the same act as a take's own Keep, counted by home's answers, and stops at the first home doesn't take. What it did is said once, over the list: by the collection while takes still show, by the page once the run emptied the list shown, until the list next changes. A run home kept some of ends in two notices that agree, how many were kept and why the rest weren't; one home kept none of fails, saying it didn't finish, with the page saying why. A run the owner refreshes or stops waiting on mid-way keeps what it already sent, and the list read again shows what is left. Delete stays one take at a time through My data's sheet; nothing on this page deletes many.",
   "options": [
     "Keep on a selection, one act at a time through the existing Keep (chosen)",
     "Keep on a selection, every act sent at once",

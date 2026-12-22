@@ -235,4 +235,22 @@ describe("the takes needing attention's machine (HEARD3)", () => {
     expect(other.effects).toEqual([])
     expect(other.state.playback.kind).toBe("playing")
   })
+
+  it("says what a Keep on many kept until the list next changes (C2654)", () => {
+    const read: ReadonlyArray<ReconcileEvent> = [
+      { type: "entered" },
+      { type: "takesRead", seq: 1, read: { kind: "read", page: PAGE } },
+    ]
+    const kept = run([...read, { type: "keptMany", n: 2 }])
+    expect(kept.state.said).toEqual({ kind: "keptMany", n: 2 })
+    for (const next of [
+      { type: "readAgain" },
+      { type: "deleted", ids: ["a"] },
+    ] satisfies ReadonlyArray<ReconcileEvent>) {
+      expect(run([next], kept.state).state.said).toBeNull()
+    }
+    expect(
+      run([{ type: "act", id: "a", act: "keep" }], kept.state).state.said
+    ).toBeNull()
+  })
 })

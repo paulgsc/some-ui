@@ -228,7 +228,8 @@ export function createReconcile(ports: ReconcilePorts): ReconcileRuntime {
         break
       }
     }
-    if (kept === 0 && refused) throw new Error("not kept")
+    // None kept: the collection says the run didn't finish, the page why.
+    if (kept === 0) throw new Error(refused ? "not kept" : "none asked")
     // One notice says how many: the take's own "kept" gives way to it.
     if (
       kept > 0 &&
