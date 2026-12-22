@@ -174,6 +174,7 @@ describe("a take that waits on home serving this build", () => {
       "2026-w46:QM-311:12",
       "2026-w46:opening:2",
       "2026-w46:QM-311:academy:friction",
+      "2027-w02:RR-101:reading:2:2027-01-12T17:04:00.000Z",
     ])
       expect(waitsOnHome(line)).toBe(true)
     for (const line of [

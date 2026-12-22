@@ -145,6 +145,16 @@ type InTheWay = {
   readonly said: string | null
 }
 
+/** What the owner said as they read one of a ticket's readings (RR40), as the routine reads it. */
+type Reflection = {
+  readonly week: string
+  readonly ticket: string
+  /** What was read: the reading's title and its link; null when the week holds no such reading. */
+  readonly reading: { readonly what: string; readonly url: string } | null
+  /** What home heard in it; null when home heard nothing it could make out. */
+  readonly said: string | null
+}
+
 /** Next week's frame: what code decides before the model writes it. */
 type NextFrame = {
   readonly id: string
@@ -167,6 +177,7 @@ type NextFrame = {
    * (RR33), with what home heard in it: never judged, never in an essay.
    */
   readonly inTheWay: ReadonlyArray<InTheWay>
+  readonly reflections: ReadonlyArray<Reflection>
   /**
    * Real code (RR32): the commit of each repository its tickets read, as the
    * clones stood at `prepare`; at least one ticket reads each. `null` before
@@ -541,6 +552,7 @@ export function prepare({
   const waiting: Array<{ week: string; why: string }> = []
   const seeds: Array<Seed> = []
   const inTheWay: Array<InTheWay> = []
+  const reflections: Array<Reflection> = []
   for (const week of owed) {
     const record = finals.get(week.id)
     if (record === undefined) {
@@ -578,6 +590,17 @@ export function prepare({
         week: week.id,
         ticket,
         step,
+        said: saidOf(heard.get(take)),
+      })
+    }
+    for (const { ticket, reading, take } of record.reflections) {
+      const read = week.tickets.find(({ id }) => id === ticket)?.readings?.[
+        reading - 1
+      ]
+      reflections.push({
+        week: week.id,
+        ticket,
+        reading: read === undefined ? null : { what: read.what, url: read.url },
         said: saidOf(heard.get(take)),
       })
     }
@@ -633,6 +656,7 @@ export function prepare({
       ...choice,
       unheardFocus,
       inTheWay,
+      reflections,
       code: nextId >= REAL_CODE_FROM ? code : null,
     }
   }

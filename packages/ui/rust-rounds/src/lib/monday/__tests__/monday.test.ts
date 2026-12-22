@@ -584,6 +584,30 @@ describe("a take home couldn't make out (HEARD2, #3072; EH1)", () => {
     ).toBe(true)
   })
 
+  it("carries what was said on a reading to next week, and into no essay (RR40)", () => {
+    const { bundle } = samplePrepared({
+      records: [
+        {
+          ...record(),
+          reflections: [
+            {
+              ticket: "QM-311",
+              reading: 2,
+              at: "2026-11-14T20:12:00.000Z",
+              take: "note-311-reading",
+              recordedAt: "2026-11-14T20:12:09.000Z",
+            },
+          ],
+        },
+      ],
+    })
+    // The sample week holds no reading to name.
+    expect(bundle.next?.reflections).toEqual([
+      { week: "2026-w46", ticket: "QM-311", reading: null, said: null },
+    ])
+    expect(JSON.stringify(bundle.essays)).not.toContain("note-311-reading")
+  })
+
   it("seeds a pasted error without words home couldn't make out", () => {
     const paste = SAMPLE_TRANSCRIPTS[2]
     if (paste === undefined) throw new Error("shape")
@@ -1229,7 +1253,7 @@ describe("the transcripts monday pull fetches (PN1)", () => {
           )
         : []
 
-  it("names every take and note a record holds: a ticket's, each point's own, a paste's, what was in the way, a focus", () => {
+  it("names every take and note a record holds: a ticket's, each point's own, a paste's, what was in the way, a focus, a reflection", () => {
     const held = record()
     const [first, ...rest] = held.tickets
     if (first === undefined) throw new Error("no ticket")
@@ -1276,17 +1300,31 @@ describe("the transcripts monday pull fetches (PN1)", () => {
         },
       ],
     }
+    const reflected: WeekRecord = {
+      ...held,
+      reflections: [
+        {
+          ticket: first.ticket,
+          reading: 1,
+          at: "2026-11-14T20:14:00.000Z",
+          take: "note-reading",
+          recordedAt: "2026-11-14T20:14:09.000Z",
+        },
+      ],
+    }
     for (const records of [
       [held],
       [pointed],
       [held, pointed],
       [inTheWay],
       [focused],
+      [reflected],
     ])
       expect(notesNamed(records)).toEqual(new Set(records.flatMap(named)))
     expect(notesNamed([pointed])).toContain("note-311-2")
     expect(notesNamed([inTheWay])).toContain("note-311-friction")
     expect(notesNamed([focused])).toContain("note-focus")
+    expect(notesNamed([reflected])).toContain("note-reading")
   })
 })
 

@@ -160,7 +160,7 @@ const POINT_TAKES_EPOCH = 20
 /**
  * Whether a week's take may go only to a home that serves this build
  * (`waitsOnServed`, C2551): one point's (RR24), an opening answer's
- * (#3269) or one of what's in the way (RR33), whose `ref` an older home
+ * (#3269) one of what's in the way (RR33) or a reflection on a reading (RR40), whose `ref` an older home
  * refuses. A whole ticket's take and a paste's note go to any home.
  */
 export function waitsOnHome(line: string): boolean {
@@ -241,6 +241,19 @@ const HAND_OFFS_EPOCH = 43
 const OFFERS_HAND_OFFS = SNAPSHOT_EPOCH >= HAND_OFFS_EPOCH
 
 /**
+ * The contract epoch from which home keeps a reflection said on a reading
+ * (RR40, #4156; paulgsc/server#1639): notes named
+ * `<week>:<ticket>:reading:<n>:<at>`, listed in the week's record. A home
+ * before it refuses the note's `ref`, so a build offers one only once its
+ * route snapshot says home serves this epoch, and the take waits on the
+ * phone until home says it serves this build (`lib/home-link/voice-candidates`).
+ */
+const REFLECTIONS_EPOCH = 44
+
+/** Whether this build offers a reflection on a reading: its snapshot's epoch is new enough. */
+const RECORDS_REFLECTIONS = SNAPSHOT_EPOCH >= REFLECTIONS_EPOCH
+
+/**
  * The week's ports (RR13), with the week open now among those this phone
  * holds, or null while it holds none; `home` and `heard` are handed in by
  * the route, which may reach home and, for a week's published readings
@@ -275,6 +288,7 @@ export function phoneRustWeekPorts(
         verdicts: SENDS_VERDICTS,
         opening: RECORDS_OPENING,
         friction: RECORDS_FRICTION,
+        reflections: RECORDS_REFLECTIONS,
         focus: RECORDS_FOCUS,
         // Kept here and sent home with the rest of Rust Rounds' lane (C2563).
         askRoutine,

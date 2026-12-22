@@ -26,6 +26,11 @@
  *   `at` the moment it was started. Never an answer, as friction is; the
  *   routine reads it from the week's record, or through an ask whose `ref`
  *   it is (`lib/focus`).
+ * - **reading:** a reflection said on reading `n` of a ticket, from 1,
+ *   `<week>:<ticket>:reading:<n>:<at>` (RR40, #4156, C2755), `at` the moment
+ *   it was started, so each is its own. Never an answer, as friction is; the
+ *   routine reads it from the week's record. Its ticket is always there: a
+ *   line without one is no reflection (home reads it as a card's note).
  *
  * A ticket's id is capitals, digits and a dash (`QM-311`), and a week's
  * `2026-w46`, so neither holds a colon, `opening`, `PASTE` or `FOCUS`.
@@ -57,10 +62,20 @@ type TakeOf =
       readonly ticket: string
       readonly step: FrictionStep
     }
+  | {
+      readonly kind: "reading"
+      readonly week: string
+      readonly ticket: string
+      readonly n: number
+      readonly at: string
+    }
 
 const PASTE = "PASTE"
 const FOCUS = "FOCUS"
 const FRICTION = "friction"
+
+/** A reflection's item: its ticket, its reading's place and when it was started. */
+const READING = /^([^:]+):reading:([1-9]\d?):(.+)$/
 
 const frictionStepOf = (part: string): FrictionStep | null =>
   FRICTION_STEPS.find((step) => step === part) ?? null
@@ -92,6 +107,9 @@ export function lineOf(of: TakeOf): string {
     }
     case "friction": {
       return ticketLine(of.week, `${of.ticket}:${of.step}:${FRICTION}`)
+    }
+    case "reading": {
+      return ticketLine(of.week, `${of.ticket}:reading:${of.n}:${of.at}`)
     }
     default: {
       return assertNever(of)
@@ -125,6 +143,11 @@ export function takeOf(line: string): TakeOf | null {
       ? null
       : { kind: "friction", week, ticket, step: said }
   }
+  const [, on, place, said] = READING.exec(item) ?? []
+  if (on !== undefined && place !== undefined && said !== undefined)
+    return TICKET_KEY.test(on)
+      ? { kind: "reading", week, ticket: on, n: Number(place), at: said }
+      : null
   const n = openingOf(item)
   if (n !== null) return { kind: "opening", week, n }
   const { ticket, point } = itemOf(item)
@@ -136,13 +159,14 @@ export function takeOf(line: string): TakeOf | null {
 
 /**
  * Whether a take of `of` goes home as soon as it is said (`./said-takes`):
- * what's in the way at a step (RR33) and a focus (RR34), which no Send
- * ever names as an answer.
+ * what's in the way at a step (RR33), a focus (RR34) and a reflection on a
+ * reading (RR40), which no Send ever names as an answer.
  */
 export function goesAtOnce(of: TakeOf): boolean {
   switch (of.kind) {
     case "friction":
-    case "focus": {
+    case "focus":
+    case "reading": {
       return true
     }
     case "ticket":
@@ -167,7 +191,7 @@ export function isSaidAtOnceLine(answers: string | null): boolean {
  * Whether a take of `of` may go only to a home that serves this build: a
  * home older than the purpose refuses its `ref`, and a note refused is
  * never sent again (RR24's points, #3269's opening, RR33's friction, RR34's
- * focus). A
+ * focus, RR40's reflection). A
  * whole ticket's take and a paste's note go to any home.
  */
 export function waitsOnServed(of: TakeOf): boolean {
@@ -175,7 +199,8 @@ export function waitsOnServed(of: TakeOf): boolean {
     case "point":
     case "opening":
     case "friction":
-    case "focus": {
+    case "focus":
+    case "reading": {
       return true
     }
     case "ticket":

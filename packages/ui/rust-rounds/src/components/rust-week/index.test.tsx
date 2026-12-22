@@ -36,7 +36,7 @@ import type { KeyedStorage, RustAskBody } from "@some-ui/core-utils"
 import { inMemoryStorage } from "@some-ui/core-utils"
 import { parseRegionRef } from "@some-ui/video-render"
 import type { Playback } from "@some-ui/voice-capture"
-import { ONE_TAKE } from "@some-ui/voice-capture"
+import { ONE_TAKE, TAKE_WORDS } from "@some-ui/voice-capture"
 import { simulatedPattern, takeButton } from "@some-ui/voice-capture/testing"
 import { act, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -1113,6 +1113,78 @@ describe("any part counts (RR33)", () => {
         .getSnapshot()
         .map(({ answers, waits }) => [answers, waits])
     ).toEqual([[`${read.week.id}:${second.id}:read:friction`, undefined]])
+  })
+
+  it("says each thought on a reading as its own take, over the text, and sends it home at once (RR40)", async () => {
+    vi.setSystemTime(new Date("2026-11-19T18:00:00Z"))
+    const simulated = simulatedPattern({
+      options: { ...ONE_TAKE, send: "on-confirm" },
+    })
+    const [first] = read.week.tickets
+    if (first === undefined) throw new Error("the week holds no ticket")
+    const readings = ["One", "Two"].map((what, i) => ({
+      for: { kind: "ticket" as const },
+      source: "std" as const,
+      what,
+      part: "The start",
+      why: "It's what the options rest on.",
+      minutes: 1,
+      url: "https://doc.rust-lang.org/std/",
+      chapter: `t-${i + 1}`,
+    }))
+    const week = {
+      ...read.week,
+      tickets: [{ ...first, readings }, ...read.week.tickets.slice(1)],
+    }
+    const phone = {
+      ...ports(inMemoryStorage(), simulated),
+      week: { ...FLOWED, week },
+      perPoint: true,
+    }
+    const open = async (what: string): Promise<void> => {
+      press(new RegExp(`^${what}`))
+      await settle()
+    }
+    // A build whose home keeps none offers none.
+    const without = render(<RustWeek ports={phone} />)
+    await settle()
+    press(new RegExp(`^${WORDS.ticketLabel(first.id, first.title)}`))
+    await open("Two")
+    expect(screen.queryByRole("button", { name: FLOW.readings.say })).toBeNull()
+    without.unmount()
+
+    render(<RustWeek ports={{ ...phone, reflections: true }} />)
+    await settle()
+    press(new RegExp(`^${WORDS.ticketLabel(first.id, first.title)}`))
+    await open("Two")
+    const back = (): HTMLElement =>
+      screen.getByRole("button", { name: FLOW.readings.back(first.id) })
+    for (const say of [FLOW.readings.say, FLOW.readings.sayAgain]) {
+      press(say)
+      await settle(2_000)
+      // It records over the reading, which stays as it was.
+      expect(screen.getByRole("heading", { name: "Two" })).toBeInTheDocument()
+      expect(back()).toBeDisabled()
+      press(TAKE_WORDS.buttonLabel.recording)
+      await settle()
+      expect(screen.getByText(FLOW.said.kept)).toBeInTheDocument()
+      expect(back()).toBeEnabled()
+    }
+    const said = simulated.store.getSnapshot()
+    expect(said.map(({ waits }) => waits)).toEqual([undefined, undefined])
+    const lines = said.map(({ answers }) => answers)
+    expect(new Set(lines).size).toBe(2)
+    for (const line of lines)
+      expect(line).toMatch(
+        new RegExp(`^${week.id}:${first.id}:reading:2:2026-11-19T18:`)
+      )
+    const list = (): HTMLElement | null =>
+      screen.queryByRole("region", { name: FLOW.readings.reflections })
+    expect(list()).toBeInTheDocument()
+    // Another reading lists none of them.
+    fireEvent.click(back())
+    await open("One")
+    expect(list()).toBeNull()
   })
 
   it("says a focus, sends it home at once, and asks the routine for the cadence picked (RR34)", async () => {
