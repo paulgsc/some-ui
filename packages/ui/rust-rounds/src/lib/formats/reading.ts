@@ -5,10 +5,6 @@
  * member of that union and never a field of its own. A week's list is every
  * ticket's `readings`, in order: what a podcast or a video about the week
  * names is read from there.
- *
- * It opens its `chapter`, the passage with a plain explanation, which the
- * routine puts on the owner's Drive (`lib/monday/reader`); with none it opens
- * the source itself.
  */
 import { TextSchema } from "@rust-rounds/lib/formats"
 import { z } from "zod"
@@ -32,7 +28,6 @@ const SourceSchema = z.enum([
 ])
 type ReadingSource = z.infer<typeof SourceSchema>
 
-/** What a chapter says of its source: its name, where it is, and the attribution its licence asks for. */
 type SourceFacts = {
   readonly name: string
   readonly root: string
@@ -143,7 +138,15 @@ const inItsSource = ({
 }: {
   source: ReadingSource
   url: string
-}): boolean => url.startsWith(READING_SOURCES[source].root)
+}): boolean => {
+  // As it is fetched, so no `..` leads out of the source.
+  const { href } = new URL(url)
+  const { root } = READING_SOURCES[source]
+  return (
+    href.startsWith(root) &&
+    (root.endsWith("/") || /^(?:$|[#?])/.test(href.slice(root.length)))
+  )
+}
 const ELSEWHERE = {
   path: ["url"],
   message: "it isn't a page of the source it names",

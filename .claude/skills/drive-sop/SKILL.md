@@ -28,7 +28,7 @@ kept only for what the mailbox can't carry or the phone can't reach:
   owner's own agent. No routine reads it.
 - **LeetType** (`LeetType/`): the session files the phone picks back, and the weekly review
   routine's folders (`packages/ui/leetype/REVIEW-ROUTINE.md`).
-- **Rust Rounds' readers** (`Rust Rounds/readers`, #4153): the Monday routine's chapters, one
+- **Rust Rounds' readers** (`podcast/rust-rounds-readers`, #4153): the Monday routine's chapters, one
   Markdown file each, which the week's readings link (`packages/ui/rust-rounds/ROUTINE.md`,
   "The week's reader"). They hold passages of public sources and nothing of the owner's.
 - **Copies for refreshing away from home** (D4, #2183): the phone can't reach home there, so

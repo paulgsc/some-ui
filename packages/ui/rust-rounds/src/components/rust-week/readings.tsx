@@ -1,4 +1,5 @@
 import type { JSX } from "react"
+import { Ticked } from "@rust-rounds/components/rust-week/ticked"
 import type { Reading, ReadingPlace } from "@rust-rounds/lib/formats/reading"
 import { READING_SOURCES } from "@rust-rounds/lib/formats/reading"
 import type { Ticket } from "@rust-rounds/lib/formats/week"
@@ -55,13 +56,15 @@ const ReadingCard = ({ reading }: { reading: Reading }): JSX.Element => {
         >
           <CardLinkBody>
             <span className="font-semibold [overflow-wrap:anywhere]">
-              {reading.what}
+              <Ticked text={reading.what} />
             </span>
             <span className="text-muted-foreground text-xs [overflow-wrap:anywhere]">
-              {READING.where(name, reading.part, reading.minutes)}
+              <Ticked
+                text={READING.where(name, reading.part, reading.minutes)}
+              />
             </span>
             <span className="text-sm [overflow-wrap:anywhere]">
-              {reading.why}
+              <Ticked text={reading.why} />
             </span>
           </CardLinkBody>
         </a>

@@ -16,8 +16,7 @@ import { simulatedPattern } from "@some-ui/voice-capture/testing"
 
 /**
  * The sample week, its first ticket with a reading at each place one can be
- * (RR39): the ticket, a fork and an academy step. The week as it was written
- * points at none.
+ * (RR39): the ticket, a fork and an academy step.
  */
 const WEEK: NonNullable<RustWeekPorts["week"]> = {
   ...TALLOWBROOK_HELD,

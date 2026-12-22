@@ -8,10 +8,10 @@
 import type { ReadingValues } from "@rust-rounds/lib/formats/reading"
 import { ReadingValuesSchema } from "@rust-rounds/lib/formats/reading"
 import { READINGS_FROM } from "@rust-rounds/lib/formats/week-id"
-import type { Library } from "@rust-rounds/lib/monday/reader"
+import type { Library, TicketReadings } from "@rust-rounds/lib/monday/reader"
 import {
   passageProblem,
-  readerOf,
+  readerNeeds,
   readingsOf,
 } from "@rust-rounds/lib/monday/reader"
 import { describe, expect, it } from "vitest"
@@ -19,7 +19,7 @@ import { describe, expect, it } from "vitest"
 const PAGE = "https://doc.rust-lang.org/reference/types/closure.html"
 
 /** The shape mdBook and rustdoc give a page. */
-const HTML = `<main><h1 id="closures">Closures</h1>
+const HTML = `<h1 class="menu">The book</h1><main><h1 id="closures">Closures</h1>
 <p>A closure expression produces a closure value with a unique, anonymous type that cannot be written out.</p>
 <h2 id="capture-modes"><a class="header" href="#capture-modes">Capture modes</a></h2>
 <div class="rule" id="r-one"><a class="rule-link" href="#r-one"><span>[type<wbr>.one]</span></a></div>
@@ -30,6 +30,9 @@ const HTML = `<main><h1 id="closures">Closures</h1>
 </span>let c = || s.push(&quot;x&quot;);
 <span class="boring">}
 </span></code></pre>
+<ol>
+<li>Immutable borrow, captured as a shared reference<sup class="footnote-reference"><a href="#f">1</a></sup>.</li><li>Move, captured by moving the value into the closure.</li>
+</ol>
 <h3 id="copy-values">Copy values</h3>
 <p>Values that implement Copy that are moved into the closure are therefore captured with the immutable mode.</p></main>`
 
@@ -50,7 +53,45 @@ describe("a passage held to its source", () => {
     expect(at(PASSAGE, "#r-one")).toBeNull()
   })
 
+  it("may keep a list's marks", () => {
+    expect(
+      at(
+        "1. Immutable borrow, captured as a shared reference.\n2. Move, captured by moving the value into the closure."
+      )
+    ).toBeNull()
+  })
+
+  it("is the page's own opening when its link has no anchor", () => {
+    const opening =
+      "A closure expression produces a closure value with a unique, anonymous type that cannot be written out."
+    expect(at(opening, "")).toBeNull()
+    expect(at(PASSAGE, "")).toMatch(/isn't in the section/)
+  })
+
+  it("is found under an anchor rustdoc encodes, and refused under one that can't be read", () => {
+    const page = {
+      kind: "page",
+      html: `<h3 id="impl-Send-for-Arc%3CT%3E">impl</h3><p>${PASSAGE}</p>`,
+    } as const
+    const url = "https://doc.rust-lang.org/std/sync/struct.Arc.html"
+    expect(
+      passageProblem(
+        PASSAGE.replace(/```.*/g, ""),
+        `${url}#impl-Send-for-Arc%3CT%3E`,
+        {
+          ...page,
+          html: page.html.replace(/```.*/g, "").replace("<T>", "&lt;T&gt;"),
+        }
+      )
+    ).toBeNull()
+    expect(passageProblem(PASSAGE, `${url}#50%`, page)).toMatch(/has no #50%/)
+  })
+
   it.each([
+    [
+      "its start inside a word",
+      "mutable borrow, captured as a shared reference. Move, captured by moving the value into the closure.",
+    ],
     ["a word changed", PASSAGE.replace("borrowed", "copied")],
     ["words left out", PASSAGE.replace("from the environment ", "")],
     [
@@ -65,13 +106,16 @@ describe("a passage held to its source", () => {
     expect(at(passage)).toMatch(/isn't in the section/)
   })
 
-  it("is refused when it is too short to say where it came from, a fence's own words not counted", () => {
+  it("is refused with words of its own on a fence's line", () => {
+    for (const line of [
+      "```A closure always moves everything.```",
+      "```Note``` closures are always Send.",
+    ])
+      expect(at(`${PASSAGE}\n${line}`)).toMatch(/fence that isn't alone/)
+  })
+
+  it("is refused when it is too short to say where it came from", () => {
     expect(at("the closure")).toMatch(/is 2 words/)
-    expect(
-      at(
-        "```one two three four five six seven eight nine ten eleven twelve\n```"
-      )
-    ).toMatch(/is 0 words/)
   })
 
   it("is refused when its page doesn't answer, or has no such heading", () => {
@@ -96,9 +140,7 @@ const reading: ReadingValues = ReadingValuesSchema.parse({
   plain: "The compiler picks the gentlest way that still works.",
 })
 
-const ticket = (
-  readings?: ReadonlyArray<ReadingValues>
-): Parameters<typeof readingsOf>[0] => ({
+const ticket = (readings?: Array<ReadingValues>): TicketReadings => ({
   id: "RR-101",
   title: "Hear a take",
   readings,
@@ -117,7 +159,7 @@ const CHAPTER = "https://drive.google.com/file/d/abc/view"
 describe("a ticket's readings", () => {
   it("open their chapter, found on Drive by its own words, with the minutes counted", () => {
     const problems: Array<string> = []
-    const [chapter] = readerOf([ticket([reading])], READINGS_FROM).chapters
+    const [chapter] = readerNeeds([ticket([reading])], READINGS_FROM).chapters
     expect(chapter?.name).toBe(
       "2027-w02-rr-101-1-how-a-closure-takes-what-it-uses.md"
     )
@@ -139,7 +181,7 @@ describe("a ticket's readings", () => {
     expect(problems).toEqual([])
   })
 
-  it("name the chapter to put on Drive, or open the source when told to go without it", () => {
+  it("name the chapter to put on Drive", () => {
     const missing: Array<string> = []
     readingsOf(
       ticket([reading]),
@@ -152,16 +194,6 @@ describe("a ticket's readings", () => {
         "put reader/2027-w02-rr-101-1-how-a-closure-takes-what-it-uses.md there"
       ),
     ])
-    const without: Array<string> = []
-    const [held] =
-      readingsOf(
-        ticket([reading]),
-        READINGS_FROM,
-        library(() => ({ kind: "without" })),
-        without
-      ) ?? []
-    expect(without).toEqual([])
-    expect(held?.chapter).toBeUndefined()
   })
 
   it("are refused when the chapter is longer than a sitting", () => {
@@ -195,5 +227,14 @@ describe("a ticket's readings", () => {
       ReadingValuesSchema.safeParse({ ...reading, source: "rustonomicon" })
         .success
     ).toBe(false)
+    const paper = (url: string): boolean =>
+      ReadingValuesSchema.safeParse({
+        ...reading,
+        source: "ownership-paper",
+        url,
+      }).success
+    expect(paper("https://arxiv.org/abs/2309.04134")).toBe(true)
+    expect(paper("https://arxiv.org/abs/2309.04134/../1706.03762")).toBe(false)
+    expect(paper("https://arxiv.org/abs/2309.041349")).toBe(false)
   })
 })

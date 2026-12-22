@@ -53,7 +53,7 @@ const USAGE = [
   "usage: monday pull --to <dir>",
   "       monday prepare --from <dir> [--now <instant>] [--repo <owner/repo>=<clone>]…",
   "       monday finish --from <dir> [--without-reader]",
-  "       monday fold --from <dir> [--now <instant>] [--repo <owner/repo>=<clone>]… [--without-reader]",
+  "       monday fold --from <dir> [--now <instant>] [--repo <owner/repo>=<clone>]…",
   "       monday put --from <dir>",
 ]
 
@@ -453,8 +453,7 @@ async function finishIn(dir: string, withoutReader: boolean): Promise<void> {
 async function foldIn(
   dir: string,
   now: Date,
-  repos: ReadonlyArray<string>,
-  withoutReader: boolean
+  repos: ReadonlyArray<string>
 ): Promise<void> {
   const code = clonesGiven(repos)
   const values = await readJson(join(dir, "fold.json"))
@@ -487,7 +486,8 @@ async function foldIn(
       dir,
       tickets,
       parsed.success ? parsed.data.week : null,
-      withoutReader
+      // The on-call task has no Drive connector (C2752).
+      true
     ),
   })
   if (!folded.ok) fail(["not ready:", ...folded.problems.map((p) => `- ${p}`)])
@@ -565,12 +565,7 @@ await runCommand(async () => {
       const now = values.now === undefined ? new Date() : new Date(values.now)
       if (Number.isNaN(now.getTime()))
         fail([`--now ${values.now ?? ""} isn't an instant`])
-      return foldIn(
-        here(values.from),
-        now,
-        values.repo ?? [],
-        values["without-reader"]
-      )
+      return foldIn(here(values.from), now, values.repo ?? [])
     }
     case "put": {
       if (values.from === undefined) fail(USAGE)

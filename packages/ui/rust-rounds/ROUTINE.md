@@ -106,24 +106,28 @@ outside the checkout as `<run>`.
 
 From 2027-w02 (`READINGS_FROM`), each ticket points at a few short readings
 (RR39, #4153), and each reading is a chapter: a Markdown file of its own in
-`Rust Rounds/readers` on the owner's Drive, so a tap on the phone opens on it.
+`podcast/rust-rounds-readers` on the owner's Drive, so a tap on the phone opens on it.
 
 1. `finish` writes each chapter to `<run>/reader` and names the ones Drive
    doesn't hold. When those are all it lists, read `README — Drive SOP` in My
-   Drive, then create each file it names with the Google Drive connector:
-   `title` the file's name, `parentId` `FOLDER_ID`, `contentMimeType`
-   `text/markdown`, `disableConversionToGoogleType` true, and the file's bytes
-   as they are.
+   Drive, then create each file it names with the Google Drive connector's
+   `create_file`: `title` the file's name, `parentId` the folder's id
+   (`READERS_FOLDER` in `scripts/library.ts`), `contentMimeType`
+   `text/markdown`, `disableConversionToGoogleType` true, and
+   `base64Content` a reference to the file,
+   `sha256:<its SHA-256>:<its absolute path>`. Never type a chapter's words
+   again.
 2. Run `finish` again. It finds each chapter by its bytes and writes its link
    into the week, so never write a link or a file's id yourself. If one is
    still missing, its bytes changed on the way: trash that file and create it
-   again.
+   once more.
 3. If `finish` had you change a chapter already there, trash the old file.
-   Never touch another week's.
+   Never touch a file a week that was put links to.
 
-When this session has no Drive connector, or Drive can't be reached, run
-`finish` with `--without-reader`: each reading then opens its source, and the
-week is still put. Say so in the summary. Never use it for anything else.
+Drive never holds a week back. Run `finish` with `--without-reader` when
+`finish` says to, when this session has no Drive connector, or when a chapter
+is still missing after its second try: each reading then opens its source.
+Say so in the summary.
 
 ## What you write
 
@@ -469,7 +473,8 @@ deliberation screens). Both were in place before this section reached
     page's own opening, before any heading with an anchor, takes no anchor.
   - `passage`: 12 to 400 words copied from under that heading, word for word
     and with nothing left out. Fetch the page and copy from it, never from
-    memory. Put code in backticks or a fence, and add no other markup.
+    memory. Put code in backticks, or in a fence alone on its line; a list
+    may keep its marks. Add no other markup.
   - `plain`: what it says, in plain words, for someone who hasn't read the
     rest, with anything the passage leans on explained.
 
@@ -617,7 +622,7 @@ you can't see which ones the owner has started, so you change none.
    rows serve. Never copy a ticket of the week into it: `fold` adds yours
    after them. Everything else of the week stays as it is, its
    `references` too.
-4. `pnpm monday fold --from <run> --repo paulgsc/server=<run>/server --without-reader`
+4. `pnpm monday fold --from <run> --repo paulgsc/server=<run>/server`
    (leave `--repo` out when the clone failed). This task has no Drive
    connector, so your ticket's readings open their sources. It runs your ticket's
    programs with rustc and checks the revision as `finish` checks a week.

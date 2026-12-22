@@ -465,7 +465,7 @@ export const TicketV2Schema = z.strictObject({
     .min(1, codeCount)
     .max(CODE_MOST, codeCount)
     .optional(),
-  /** What to read for it (RR39), a few minutes each; left out before `READINGS_FROM`. */
+  /** Left out before `READINGS_FROM`. */
   readings: z.array(ReadingSchema).min(1).max(READINGS_MOST).optional(),
   /**
    * The focus it was folded in for (RR34, C2565): the line of the owner's

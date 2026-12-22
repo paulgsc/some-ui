@@ -8,20 +8,31 @@
 import { createHash, createSign } from "node:crypto"
 import { mkdir, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
+import { setTimeout } from "node:timers/promises"
 import { READINGS_FROM } from "@rust-rounds/lib/formats/week-id"
-import type { Library, SourcePage } from "@rust-rounds/lib/monday/reader"
-import { NO_LIBRARY, readerOf } from "@rust-rounds/lib/monday/reader"
+import type {
+  Library,
+  SourcePage,
+  TicketReadings,
+} from "@rust-rounds/lib/monday/reader"
+import { NO_LIBRARY, readerNeeds } from "@rust-rounds/lib/monday/reader"
 import { fail } from "@some-ui/video-render/node"
 import { z } from "zod"
 
-/** `Rust Rounds/readers` on the owner's Drive (the Drive SOP's section names it). */
-const READERS_FOLDER = "FOLDER_ID"
+/**
+ * `podcast/rust-rounds-readers` on the owner's Drive, by its id; null until
+ * the folder is made (#4153), when only `--without-reader` runs.
+ */
+const READERS_FOLDER: string | null = null
 
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.readonly"
 const TOKEN_URL = "https://oauth2.googleapis.com/token"
 
 /** How long a source or Drive may take to answer. */
 const ANSWER_MS = 30_000
+
+/** How long to leave a source or Drive before asking again. */
+const RETRY_MS = 3000
 
 const ServiceAccountSchema = z.object({
   client_email: z.string(),
@@ -37,6 +48,43 @@ const DriveListSchema = z.object({
 
 const base64url = (value: unknown): string =>
   Buffer.from(JSON.stringify(value)).toString("base64url")
+
+type Answer =
+  | { readonly ok: true; readonly response: Response }
+  | { readonly ok: false; readonly why: string }
+
+/** What `url` answers, asked once more when the first try got no answer or a busy one. */
+async function ask(url: string, init: RequestInit = {}): Promise<Answer> {
+  let why = ""
+  for (const wait of [0, RETRY_MS]) {
+    await setTimeout(wait)
+    try {
+      const response = await fetch(url, {
+        ...init,
+        signal: AbortSignal.timeout(ANSWER_MS),
+      })
+      if (response.ok) return { ok: true, response }
+      why = `it answered ${response.status}`
+      if (response.status !== 429 && response.status < 500) break
+    } catch (error) {
+      const cause = error instanceof Error ? (error.cause ?? error) : error
+      why = cause instanceof Error ? cause.message : String(cause)
+    }
+  }
+  return { ok: false, why }
+}
+
+/** Stops the run: the chapters can't be looked for. */
+const noDrive = (why: string): never =>
+  fail([
+    `the week's chapters can't be found on Drive: ${why}. Run again with --without-reader, and say so in the summary`,
+  ])
+
+/** What Drive answers, read as JSON. */
+async function askDrive(url: string, init: RequestInit): Promise<unknown> {
+  const answer = await ask(url, init)
+  return answer.ok ? answer.response.json() : noDrive(answer.why)
+}
 
 /** An hour's read-only token for Drive, from the service account's key. */
 async function driveToken(key: string): Promise<string> {
@@ -54,48 +102,37 @@ async function driveToken(key: string): Promise<string> {
   const signature = createSign("RSA-SHA256")
     .update(claim)
     .sign(account.private_key, "base64url")
-  const answer = await fetch(TOKEN_URL, {
+  const answer = await askDrive(TOKEN_URL, {
     method: "POST",
     body: new URLSearchParams({
       grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
       assertion: `${claim}.${signature}`,
     }),
-    signal: AbortSignal.timeout(ANSWER_MS),
   })
-  if (!answer.ok)
-    fail([`Drive gave the service account no token: ${answer.status}`])
-  return z.object({ access_token: z.string() }).parse(await answer.json())
-    .access_token
+  return z.object({ access_token: z.string() }).parse(answer).access_token
 }
 
 /** Each file in the readers' folder, its id by its bytes' MD5. */
 async function readersOnDrive(): Promise<ReadonlyMap<string, string>> {
   const key = process.env["DRIVE_SA_KEY_B64"]
+  if (READERS_FOLDER === null) return noDrive("their folder isn't made yet")
   if (key === undefined || key === "")
-    fail([
-      "DRIVE_SA_KEY_B64 isn't set, so the week's chapters can't be found on Drive: run again with --without-reader, and say so in the summary",
-    ])
+    return noDrive("DRIVE_SA_KEY_B64 isn't set")
   const token = await driveToken(key)
   const held = new Map<string, string>()
   let page: string | undefined
   do {
-    const answer = await fetch(
-      `https://www.googleapis.com/drive/v3/files?${new URLSearchParams({
-        q: `'${READERS_FOLDER}' in parents and trashed = false`,
-        fields: "nextPageToken,files(id,md5Checksum)",
-        pageSize: "1000",
-        ...(page === undefined ? {} : { pageToken: page }),
-      }).toString()}`,
-      {
-        headers: { authorization: `Bearer ${token}` },
-        signal: AbortSignal.timeout(ANSWER_MS),
-      }
+    const listed = DriveListSchema.parse(
+      await askDrive(
+        `https://www.googleapis.com/drive/v3/files?${new URLSearchParams({
+          q: `'${READERS_FOLDER}' in parents and trashed = false`,
+          fields: "nextPageToken,files(id,md5Checksum)",
+          pageSize: "1000",
+          ...(page === undefined ? {} : { pageToken: page }),
+        }).toString()}`,
+        { headers: { authorization: `Bearer ${token}` } }
+      )
     )
-    if (!answer.ok)
-      fail([
-        `Drive didn't list the readers' folder: ${answer.status}. Run again, or with --without-reader and say so in the summary`,
-      ])
-    const listed = DriveListSchema.parse(await answer.json())
     for (const file of listed.files)
       if (file.md5Checksum !== undefined) held.set(file.md5Checksum, file.id)
     page = listed.nextPageToken
@@ -105,17 +142,10 @@ async function readersOnDrive(): Promise<ReadonlyMap<string, string>> {
 
 /** One page of a source, as it answers now. */
 async function sourcePage(url: string): Promise<SourcePage> {
-  try {
-    const answer = await fetch(url, { signal: AbortSignal.timeout(ANSWER_MS) })
-    return answer.ok
-      ? { kind: "page", html: await answer.text() }
-      : { kind: "no-answer", why: `it answered ${answer.status}` }
-  } catch (cause) {
-    return {
-      kind: "no-answer",
-      why: cause instanceof Error ? cause.message : String(cause),
-    }
-  }
+  const answer = await ask(url)
+  return answer.ok
+    ? { kind: "page", html: await answer.response.text() }
+    : { kind: "no-answer", why: answer.why }
 }
 
 /**
@@ -125,7 +155,7 @@ async function sourcePage(url: string): Promise<SourcePage> {
  */
 export async function libraryFor(
   dir: string,
-  tickets: Parameters<typeof readerOf>[0],
+  tickets: ReadonlyArray<TicketReadings>,
   week: string | null,
   without: boolean
 ): Promise<Library> {
@@ -133,7 +163,7 @@ export async function libraryFor(
   await rm(folder, { recursive: true, force: true })
   // `finish` refuses every reading of an earlier week: nothing to fetch.
   if (week === null || week < READINGS_FROM) return NO_LIBRARY
-  const { pages, chapters } = readerOf(tickets, week)
+  const { pages, chapters } = readerNeeds(tickets, week)
   if (chapters.length === 0) return NO_LIBRARY
   await mkdir(folder)
   for (const { name, text } of chapters)

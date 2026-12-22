@@ -991,7 +991,6 @@ export function finish({
    * next week's real code; none given, none read.
    */
   readonly read?: ReadFile
-  /** The sources' pages and Drive's chapters next week's readings are held to (RR39). */
   readonly library?: Library
 }): Finished {
   const parsed = ValuesSchema.safeParse(input)

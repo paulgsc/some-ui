@@ -34,6 +34,7 @@ import {
 import { OpeningPage } from "@rust-rounds/components/rust-week/opening"
 import { Readings } from "@rust-rounds/components/rust-week/readings"
 import { RealCode } from "@rust-rounds/components/rust-week/real-code"
+import { Ticked } from "@rust-rounds/components/rust-week/ticked"
 import { WorkItThrough } from "@rust-rounds/components/rust-week/work-it-through"
 import { RunView } from "@rust-rounds/components/rustc-run"
 import { Tracker } from "@rust-rounds/components/work-tracker"
@@ -48,7 +49,6 @@ import type {
   Week,
 } from "@rust-rounds/lib/formats/week"
 import { academyKindOf } from "@rust-rounds/lib/formats/week"
-import { tickedRuns } from "@rust-rounds/lib/rustc-view"
 import type {
   FlowRuntime,
   FlowState,
@@ -112,22 +112,6 @@ const testsOf = (exercise: AcademyItem): string =>
   exercise.tests
     .map(({ fork, option }) => FLOW.academy.option(fork, option))
     .join(FLOW.academy.and)
-
-/** The week's words, each backticked name drawn as code, without its ticks. */
-const Ticked = ({ text }: { text: string }): JSX.Element => (
-  <>
-    {tickedRuns(text).map((run, at) =>
-      run.ticked ? (
-        // oxlint-disable-next-line react/no-array-index-key
-        <code key={at} className="font-mono text-[0.9em]">
-          {run.text.slice(1, -1)}
-        </code>
-      ) : (
-        run.text
-      )
-    )}
-  </>
-)
 
 const Keywords = ({ words }: { words: ReadonlyArray<string> }): JSX.Element => (
   <ul className="flex flex-wrap gap-1.5">

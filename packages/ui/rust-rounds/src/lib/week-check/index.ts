@@ -311,7 +311,6 @@ function checkForks(week: WeekV2, problems: Array<WeekProblem>): void {
   )
 }
 
-/** A ticket's readings (RR39): each is for a fork or an academy item the ticket has. */
 function checkReadings(
   ticket: WeekV2["tickets"][number],
   at: string,

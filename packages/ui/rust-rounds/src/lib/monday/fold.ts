@@ -183,7 +183,6 @@ export function fold({
   /** Each repository's commit, from the clones given (RR32); none given, none read. */
   readonly heads: CodeHeads
   readonly read: ReadFile
-  /** The sources' pages and Drive's chapters the new tickets' readings are held to (RR39). */
   readonly library?: Library
 }): Finished {
   const gated = gate(brief, now, input)
