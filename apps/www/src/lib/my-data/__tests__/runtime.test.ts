@@ -301,6 +301,8 @@ describe("My data's runtime", () => {
       const { ports: p, home, every } = ports()
       const data = createMyData(p)
       for (const page of [ALL, OVERVIEW, ALL]) {
+        // As a page does: the last one leaves before the next opens.
+        data.leave()
         data.open(page)
         home.at(-1)?.answer.resolve(keeps(2))
         await flush()
@@ -334,6 +336,9 @@ describe("My data's runtime", () => {
         list: "missed",
         every: listOf(2),
       })
+      // Tried again, what came stays shown.
+      void data.checkAgain().catch(() => undefined)
+      expect(data.getSnapshot().list).toBe("again")
     })
 
     it("is asked for no further once the page went, and lands on no other page", async () => {

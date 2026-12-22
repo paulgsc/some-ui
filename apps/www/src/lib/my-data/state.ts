@@ -43,8 +43,11 @@ export type MyDataState = {
   readonly page: Page
   /** Home's whole list, as last read: kept for the pages deeper, and read anew from the overview. */
   readonly every: EveryNote | null
-  /** Home's whole list for this page: not asked, being read, or it didn't all come. */
-  readonly list: "idle" | "reading" | "missed"
+  /**
+   * Home's whole list for this page: not asked, being read, read again after
+   * it didn't all come (what did stays shown), or it didn't all come.
+   */
+  readonly list: "idle" | "reading" | "again" | "missed"
   readonly home: HomeReading
   /** This phone's recordings, or null until read. */
   readonly phone: PhoneRead | null
@@ -104,12 +107,16 @@ export type MyDataEvent =
   | { readonly type: "missed"; readonly id: string }
   | { readonly type: "stopped"; readonly id: string }
 
+/** Whether home's whole list is being read. */
+export const isReading = (list: MyDataState["list"]): boolean =>
+  list === "reading" || list === "again"
+
 /** Whether the page shown still has home's whole list to read. */
 const wantsEvery = (
   { page, home, list, every }: MyDataState,
   again: boolean
 ): boolean =>
-  list === "reading" &&
+  isReading(list) &&
   page.at === "recordings" &&
   home.kind === "read" &&
   needsEvery(page.of, home.kept, again ? null : every)
@@ -123,20 +130,25 @@ export function stepMyData(
       const seqs = { seq: state.seq + 1, phoneSeq: state.phoneSeq + 1 }
       const { page } = event
       const list: MyDataState["list"] =
-        page.at === "recordings" && !page.phoneOnly ? "reading" : "idle"
+        page.at === "overview" || page.phoneOnly
+          ? "idle"
+          : state.list === "missed" || state.list === "again"
+            ? "again"
+            : "reading"
+      // A visit from the overview reads what home has heard since.
+      const every = page.at === "overview" ? null : state.every
       const same =
         page.at === state.page.at &&
         (page.at === "overview" ||
           (state.page.at === "recordings" && page.of === state.page.of))
       return same
-        ? { ...state, ...seqs, page, list }
+        ? { ...state, ...seqs, page, list, every }
         : {
             ...state,
             ...seqs,
             page,
             list,
-            // A visit from the overview reads what home has heard since.
-            every: page.at === "overview" ? null : state.every,
+            every,
             // A miss is said only on the kind it happened on.
             missed: null,
             home:

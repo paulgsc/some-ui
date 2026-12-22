@@ -252,7 +252,9 @@ export const MyDataOverview = ({
 }): JSX.Element => {
   const Link = recordingsLink()
   // Until both sides are in, none counted isn't none.
-  const counting = overview.home === "reading" || unread === null
+  const counting =
+    unread === null ||
+    (overview.home !== "read" && overview.home !== "unpaired")
   const most = Math.max(...overview.kinds.map((kind) => kind.bytes), 1)
   return (
     <div className="space-y-5">
@@ -601,13 +603,6 @@ export const MyDataRecordings = ({
   const alone = away && !phoneAlone(shows) && !homesAlone(shows)
   const whole = unread !== null && (view.whole || phoneAlone(shows) || alone)
   const hidden = !whole && reading
-  // What plays has its Stop on its row: gone from the list, it stops.
-  const lost =
-    playing !== null &&
-    (hidden || !records.some((record) => record.id === playing))
-  useEffect(() => {
-    if (lost) onStop()
-  }, [lost, onStop])
   /** Why nothing is added up, once nothing more is being read. */
   const partly =
     unread === null
@@ -861,6 +856,10 @@ const RecordingsList = ({
   )
   const state = useMyData(page, note)
   const data = phoneMyData()
+  // What plays has its Stop on its row, which another view may not list, or
+  // only past its Show more.
+  const shown = pageOfView(shows)
+  useEffect(() => data.stop, [data, shown])
   const { sheet, deleting } = useDeleting()
   const takeUses = phoneTakeUses()
   const uses = useSyncExternalStore(takeUses.subscribe, takeUses.getSnapshot)

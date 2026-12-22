@@ -337,6 +337,18 @@ describe("My data's overview", () => {
     expect(screen.queryByText(MY_DATA.keptNone)).toBeNull()
   })
 
+  it("never says there are none while home can't be reached", () => {
+    render(
+      <MyDataOverview overview={overviewOf({ kind: "unreachable" }, [], NOW)} />
+    )
+    expect(screen.queryByText(MY_DATA.none)).toBeNull()
+    cleanup()
+    render(
+      <MyDataOverview overview={overviewOf({ kind: "unpaired" }, [], NOW)} />
+    )
+    expect(screen.getByText(MY_DATA.none)).toBeTruthy()
+  })
+
   it("says why home's side is missing, and draws no growth without it", () => {
     render(
       <MyDataOverview overview={overviewOf({ kind: "unpaired" }, PHONE, NOW)} />
@@ -653,20 +665,6 @@ describe("a kind's list as a collection (EDGES, C2642)", () => {
     )
     expect(screen.getByText(figureLine(3, VIEW.items[0].at))).toBeTruthy()
     expect(screen.getByText(MY_DATA.figure.phoneOnly)).toBeTruthy()
-    cleanup()
-    // What plays stops once its row isn't listed, and not while it is.
-    render(<MyDataRecordings view={VIEW} {...shown} playing="r1" />)
-    expect(shown.onStop).not.toHaveBeenCalled()
-    cleanup()
-    render(
-      <MyDataRecordings
-        view={VIEW}
-        shows={{ filter: "onHome" }}
-        {...shown}
-        playing="r1"
-      />
-    )
-    expect(shown.onStop).toHaveBeenCalledTimes(1)
     cleanup()
     // What isn't on home is all in hand, whatever home answers.
     render(
@@ -1195,7 +1193,7 @@ describe("on the phone", () => {
     expect(runtime.checkAgain).toHaveBeenCalledTimes(1)
   })
 
-  it("says it is reading until the runtime has its page, and asks nothing more as the view narrows", () => {
+  it("says it is reading until the runtime has its page, and stops what plays as the view narrows, asking nothing more", () => {
     runtime.state = {
       seq: 1,
       phoneSeq: 1,
@@ -1222,7 +1220,10 @@ describe("on the phone", () => {
     )
     const { rerender } = render(at({}))
     expect(screen.getByText(MY_DATA.figure.reading)).toBeTruthy()
+    rerender(at({}))
+    expect(runtime.stop).not.toHaveBeenCalled()
     rerender(at({ week: "2026-10-26" }))
+    expect(runtime.stop).toHaveBeenCalledTimes(1)
     // Narrower, it is the same page to home: nothing more is asked.
     expect(runtime.open).toHaveBeenCalledTimes(1)
   })

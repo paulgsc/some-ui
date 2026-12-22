@@ -9,7 +9,7 @@ import { readWhileShown } from "@some-ui/voice-capture"
 
 import type { EveryNote, HomeReading, Of, PhoneRead } from "./model"
 import type { MyDataEvent, MyDataState, Page } from "./state"
-import { INITIAL_MY_DATA, stepMyData } from "./state"
+import { INITIAL_MY_DATA, isReading, stepMyData } from "./state"
 
 export type MyDataPorts = {
   /**
@@ -126,7 +126,7 @@ export function createMyData(ports: MyDataPorts): MyData {
     const [home] = await Promise.all([ports.askHome(of, named), readPhone()])
     dispatch({ type: "homeAnswered", seq, home, again })
     if (home.kind === "unreachable" || home.kind === "busy") return false
-    if (state.seq !== seq || state.list !== "reading") return true
+    if (state.seq !== seq || !isReading(state.list)) return true
     const every = await ports.askEvery(of, () => state.seq === seq)
     dispatch({ type: "everyAnswered", seq, every })
     return every !== null || state.seq !== seq
