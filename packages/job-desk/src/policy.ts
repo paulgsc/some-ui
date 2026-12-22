@@ -91,6 +91,32 @@ export const FORBIDDEN_TERMS: ReadonlyArray<string> = [
 /** A posting older than this, on the digest's day, is set aside as stale. */
 export const MAX_POSTING_AGE_DAYS = 30
 
+/**
+ * The chance of a reply before any outcome says otherwise (ROUTINE.md §5):
+ * where it starts, what moves it and by how much, and its bounds. `oddsOf`
+ * works it out.
+ */
+export const ODDS = {
+  start: 0.5,
+  /** For each year the posting requires past `free`. */
+  years: { free: 2, each: -0.1 },
+  /**
+   * By the posting's age, the first band that reaches it. The last ends at
+   * `MAX_POSTING_AGE_DAYS`: an older posting is set aside, never scored.
+   */
+  age: [
+    { upToDays: 7, adds: 0.1 },
+    { upToDays: 14, adds: 0 },
+    { upToDays: MAX_POSTING_AGE_DAYS, adds: -0.1 },
+  ],
+  /** Remote or within a commute of Berkeley: any of `LOCATIONS`. */
+  place: 0.05,
+  /** A computer-science degree required, with no "or equivalent". */
+  csDegree: -0.1,
+  min: 0.02,
+  max: 0.95,
+} as const
+
 /** Search terms per track, and per family on the adjacent track. */
 export const QUERIES: {
   readonly software: ReadonlyArray<string>

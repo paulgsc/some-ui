@@ -23,6 +23,11 @@
       "import": "./dist/@some-ui/job-desk.es.js",
       "default": "./dist/@some-ui/job-desk.es.js"
     },
+    "./routine": {
+      "types": "./dist/@some-ui/job-desk/routine.d.ts",
+      "import": "./dist/@some-ui/job-desk/routine.es.js",
+      "default": "./dist/@some-ui/job-desk/routine.es.js"
+    },
     "./sample": {
       "types": "./dist/@some-ui/job-desk/sample.d.ts",
       "import": "./dist/@some-ui/job-desk/sample.es.js",
@@ -34,11 +39,13 @@
   ],
   "dependencies": {
     "@some-ui/core-utils": "workspace:*",
+    "html-to-text": "^10.0.1",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@some-ui/tsconfig": "workspace:*",
-    "@some-ui/vite-config": "workspace:*"
+    "@some-ui/vite-config": "workspace:*",
+    "@types/html-to-text": "^9.0.4"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json && vite build",
@@ -49,8 +56,10 @@
     "knip": "knip --directory \"$(git rev-parse --show-toplevel)\" --workspace \"$(git rev-parse --show-prefix | sed 's:/*$::')\"",
     "lint": "pnpm lint:js && pnpm typecheck",
     "lint:js": "oxlint --type-aware",
+    "odds": "node scripts/odds.mjs",
     "owed": "node scripts/owed.mjs",
     "queue": "node scripts/queue.mjs",
+    "read": "node scripts/read.mjs",
     "stands": "node scripts/stands.mjs",
     "steps": "node scripts/steps.mjs",
     "test": "vitest run",

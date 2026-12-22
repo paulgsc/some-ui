@@ -99,7 +99,7 @@ promotion only once step 2 knows every application to spare, so without
 the mailbox nothing is trashed at all. Build the package first:
 
 ```sh
-pnpm --filter @some-ui/job-desk build
+pnpm turbo run build --filter=@some-ui/job-desk
 ```
 
 **What it may do, and nothing else.** Search and read messages in my inbox,

@@ -1,0 +1,19 @@
+{
+  "id": "C2736",
+  "made": "2026-12-22",
+  "by": "claude",
+  "paths": [
+    "packages/job-desk/src/boards.ts"
+  ],
+  "chose": "A Greenhouse posting whose own link is the company's careers page is given by its link on Greenhouse's board, which sends a browser on to that same page. Checked on 16 companies' boards: each one led to the posting. The run can then read a pick back every morning and see that it closed; from the company's page it can't.",
+  "options": [
+    "keep the company's own link, and never see such a pick close",
+    "give the link on the board, which leads to the same page",
+    "keep both links in the digest, a new field"
+  ],
+  "gray": "The owner opens this link from the phone, so it shows; no check or earlier decision says which of a posting's two addresses a pick carries.",
+  "undo": "In boards.ts's greenhouse(), give applyUrl as absolute_url always.",
+  "refs": [
+    "#3716"
+  ]
+}
