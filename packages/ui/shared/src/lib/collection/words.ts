@@ -43,5 +43,5 @@ export const COLLECTION_WORDS = {
   letGo: "Stop waiting",
   /** A run stopped partway: what it did, null for nothing, and what it left. */
   stopped: (done: string | null, left: number): string =>
-    `${done === null ? "" : `${done} `}You stopped it, so ${String(left)} ${left === 1 ? "is" : "are"} as before.`,
+    `${done === null ? "" : `${done} `}${String(left)} ${left === 1 ? "is" : "are"} as before.`,
 } as const

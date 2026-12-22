@@ -5,8 +5,9 @@
  * - **One run at a time.** A run asked for while one runs is refused.
  * - **Said while it runs,** as a `Waiting` with a way out (`WaitingNotice`):
  *   Stop, which reaches the run and ends it after the item in hand (C2693).
- *   That item may still wait, so then the way out is to stop waiting: the run
- *   is stale, and its late end says nothing.
+ *   That item may still wait, so then the way out is to stop waiting: the
+ *   wait is put away, and its end is said once it comes, unless another run
+ *   started since.
  * - **Ends in one notice**: the act's `done` with how many it changed, and
  *   how many a stop left, or
  *   `COLLECTION_WORDS.failed` when the run threw, which `reportFailure`
@@ -81,9 +82,7 @@ export function createCollectionActs(): CollectionActs {
       const token = current
       let stopped = false
       const letGo = (): void => {
-        if (token !== current) return
-        current += 1
-        set({ kind: "idle" })
+        if (token === current) set({ kind: "idle" })
       }
       const stop = (): void => {
         if (token !== current) return

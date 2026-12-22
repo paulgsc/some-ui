@@ -160,6 +160,25 @@ describe("Needs your attention's runtime", () => {
       detach()
     })
 
+    it("ends, not fails, when home refuses the take in hand after a stop, and the page says why", async () => {
+      let goes = true
+      const reconcile = createReconcile({
+        home: homeOf(() => {
+          goes = false
+          return Promise.resolve<ActAnswer>("notTaken")
+        }),
+        player: quiet,
+      })
+      const detach = reconcile.attach()
+      await settle()
+      await expect(reconcile.keepMany(["a", "b"], () => goes)).resolves.toBe(0)
+      expect(reconcile.getSnapshot().said).toEqual({
+        kind: "notTaken",
+        id: "a",
+      })
+      detach()
+    })
+
     it("fails when home keeps none, and the page says why", async () => {
       const reconcile = createReconcile({
         home: homeOf(() => Promise.resolve<ActAnswer>("busy")),

@@ -75,7 +75,7 @@ export type ReconcileRuntime = {
    * take's own Keep (C2654), and resolves with how many home kept or had
    * nothing left to settle on, by home's answers. It rejects, so the
    * collection says the run didn't finish, when another act or ask is under
-   * way (asking nothing) or home kept none. Stops once the screen is left
+   * way (asking nothing) or home kept none of a run nobody stopped. Stops once the screen is left
    * (resolving with what it kept), the list is read again, or `goesOn` says
    * no (the collection's Stop, C2693), each after the take in hand.
    */
@@ -234,8 +234,10 @@ export function createReconcile(ports: ReconcilePorts): ReconcileRuntime {
         break
       }
     }
-    // None kept: the collection says the run didn't finish, the page why.
-    if (kept === 0) throw new Error(refused ? "not kept" : "none asked")
+    // None kept: the collection says the run didn't finish, the page why. One
+    // that was stopped ended as asked, and says they are as before.
+    if (kept === 0 && goesOn())
+      throw new Error(refused ? "not kept" : "none asked")
     // One notice says how many: the take's own "kept" gives way to it.
     if (
       kept > 0 &&

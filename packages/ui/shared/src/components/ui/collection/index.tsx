@@ -404,17 +404,17 @@ export const Collection = <
     }
     const look = preview?.(record) ?? null
     const owned = actsOf?.(record) ?? []
+    // The words start past a preview, or the room one keeps.
+    const beside = look !== null || (!openable && preview !== undefined)
     return (
       <li key={row.id} className="space-y-1 px-3 py-2">
         {/* The acts wrap under the words when they don't fit beside them. */}
         <div className="flex min-h-12 flex-wrap items-center gap-3">
-          {look === null ? (
-            openable || preview === undefined ? null : (
-              <span className="size-11 shrink-0 self-start" aria-hidden />
-            )
-          ) : (
+          {look !== null ? (
             <PreviewButton edge={look} />
-          )}
+          ) : beside ? (
+            <span className="size-11 shrink-0" aria-hidden />
+          ) : null}
           {page !== null && Link !== undefined ? (
             <CardLink
               asChild
@@ -441,12 +441,14 @@ export const Collection = <
           )}
         </div>
         {ups.length === 0 || Link === undefined ? null : (
-          <div className="flex flex-wrap gap-x-3 pl-14 text-xs">
+          <div
+            className={cn("flex flex-wrap gap-x-3 text-xs", beside && "pl-14")}
+          >
             {ups.map((up) => (
               <Link
                 key={`${up.page}:${up.label}`}
                 page={up.page}
-                className="text-muted-foreground underline"
+                className="text-muted-foreground inline-flex min-h-11 min-w-11 items-center underline"
               >
                 {up.label}
               </Link>
