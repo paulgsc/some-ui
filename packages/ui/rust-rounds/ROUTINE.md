@@ -97,8 +97,9 @@ outside the checkout as `<run>`.
    `stop:` too) isn't yours: pull main, then prepare and finish again. Fix
    exactly those problems in `values.json` and run it again. Never change the
    bundle, a fact it states or the code to get past a problem.
-5. **Put:** `pnpm monday put --from <run>`. It puts next week first, then
-   each essay, in `brief`. `201` and `200` are success. Report any other
+5. **Put:** `pnpm monday put --from <run> --testing <run>/testing`. It puts
+   next week first, then each essay, in `brief`, then publishes the week's
+   readings (below). `201` and `200` are success. Report any other
    answer in the summary and don't retry.
 6. **Summarize:** list each file put with its answer, each week `waiting`
    and why, each focus folded and its ticket, any focus left for a later
@@ -106,6 +107,30 @@ outside the checkout as `<run>`.
    that home heard nothing in (`unheardFocus`), any
    pasted error the bundle couldn't seed (`notSeeded`), and anything you
    skipped. If nothing was owed, say so in one line.
+
+### The week's readings
+
+From 2027-w02 (`READINGS_FROM`), each ticket points at a few short readings
+(RR39, #4153). The phone opens them inside Rust Rounds, from a file of the
+week's chapters in `paulgsc/testing` (RR40, #4156), which is public.
+
+- `finish` writes the chapters to `<run>/readings.json`. Read it before you
+  put anything: each passage must be the one you meant, and nothing in it may
+  come from what the owner said or pasted.
+- `put` publishes it once the week is in, through a clone of
+  `paulgsc/testing` that can push: add the repository with `add_repo` (push
+  access), clone it to `<run>/testing`, and give `put`
+  `--testing <run>/testing`. It commits and pushes there itself. It
+  publishes nothing while `rust-readings/LICENSES.md` there doesn't name
+  every source quoted: their licences ask for their notice with every copy.
+  When it says one is missing, name it in the summary, and leave that file
+  as it is: the notice is a person's to check.
+- When only the publishing fails for another reason, run the same `put`
+  again. If it still fails, say so in the summary with the reason. Either
+  way the week is in, and each of its readings says it isn't on the phone
+  yet, offers to try again and links its source.
+- `finish` lists a reading it left out because its source couldn't be
+  reached. The week goes without it; name it in the summary.
 
 ## What you write
 
@@ -281,7 +306,7 @@ deliberation screens). Both were in place before this section reached
 - `sla`: each row `{"id","what","target"}`, its `id` `S1`, `S2`, … in order.
 
 `tickets` holds 2 to 4 tickets. Each is
-`{"id","title","spec","figures","forks","program","expect","concepts","academy","seed","focus","code"}`:
+`{"id","title","spec","figures","forks","program","expect","concepts","academy","seed","focus","code","readings"}`:
 
 - **Never trivia.** Each ticket's program does one of three things: it
   compiles but misses the SLA, it doesn't compile, or it fails only in some
@@ -437,6 +462,46 @@ deliberation screens). Both were in place before this section reached
     home's answer, while the server's
     `apps/servers/file_host/src/handlers/clock.rs` serves every phone's
     records, so a mode set on one phone never reached another.
+- `readings`: 1 to 4 short readings (RR39), from 2027-w02 (`READINGS_FROM`);
+  `finish` refuses one before that week, and a ticket with none from it. Each
+  is a snack of a primary source, a few minutes long, never a whole page or
+  book. `what`, `part` and `plain` are published, so they speak only of the
+  source: nothing of the ticket, a pasted error or what the owner said goes
+  in them. `why` stays in the week.
+  `{"for","source","what","part","why","url","passage","plain"}`.
+  - `for`: where it helps: `{"kind":"ticket"}`, `{"kind":"fork","fork":1}`,
+    or `{"kind":"academy","item":1}`, each by its place from 1.
+  - `source`: `rust-reference`, `rustonomicon`, `async-book`, `std`,
+    `error-codes`, `rust-book`, `cargo-book`, `performance-book` or
+    `ownership-paper` (`src/lib/formats/reading.ts`). Each one's licence lets
+    a passage be quoted with attribution, which code writes.
+  - `what`: its title, the idea in a few words. `part`: which part of the
+    source, exactly ("Capture modes, the list of four"). `why`: why it matters
+    for this question.
+  - **Give nothing away.** A reading opens beside exercises whose results are
+    still hidden. So `what`, `part`, `why`, `plain` and the passage you choose
+    never say or hint which option of a fork is the better one, what a program
+    or an exercise comes to (an `expect`, what a what-if's run shows) or the answer to one
+    of its `clarity` questions. Explain the idea and leave the result to the
+    owner; when a passage states it, choose another.
+  - `url`: the page with the anchor of the heading the passage is under. A
+    page's own opening, before any heading with an anchor, takes no anchor.
+  - `passage`: which part of that section, `{"from","to"}`: the first words
+    of the paragraph, list item or code block it starts with, and the last
+    words of the one it ends with, as the page has them (six or so each).
+    Code copies everything between, whole and in order, at most 400 words, so
+    never write the passage itself. A list inside a list item goes with it,
+    and a picture becomes its description. Read the page first. A passage
+    stays under one heading, and leaves out nothing that would change its
+    meaning.
+  - `plain`: what it says, in plain words, as a list of paragraphs, for
+    someone who hasn't read the rest, with anything the passage leans on
+    explained. Put code in backticks, and add no other markup.
+
+  `finish` fetches each page, and refuses a link to a page or heading that
+  isn't there and a passage it can't find. It counts the minutes, and a
+  chapter takes at most 5.
+
 - `seed`: on the ticket built from a pasted error, that error's `at` from
   the bundle's `seeds`. Each seed takes exactly one ticket: a small program
   that gives the same error for the same reason, set in the week's
@@ -598,7 +663,8 @@ you can't see which ones the owner has started, so you change none.
    the answer alone, though it still runs your ticket: put the answer in
    step 5.
 
-5. `pnpm monday put --from <run>`. It puts the revision, then the answer
+5. `pnpm monday put --from <run> --testing <run>/testing` ("The week's
+   readings" says how to clone it). It puts the revision, then the answer
    (`folded`), and never the answer over a revision that wasn't put. When
    a put fails, run the same `put` again from the same `<run>`: a name
    that already holds those bytes takes them again. If the revision's put

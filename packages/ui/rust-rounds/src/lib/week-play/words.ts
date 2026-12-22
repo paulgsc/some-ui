@@ -442,6 +442,22 @@ export const WEEK_WORDS = {
       ): string =>
         `${repo} · ${path} · ${first === last ? `line ${first}` : `lines ${first}–${last}`} · at ${commit.slice(0, 7)}`,
     },
+    /** What to read for a ticket, a fork or an academy step (RR39, #4153). */
+    readings: {
+      head: "A little to read",
+      where: (source: string, part: string, minutes: number): string =>
+        `${source} · ${part} · about ${minutes} min`,
+      /** The way back to the ticket's step, on an open reading (RR40). */
+      back: (ticket: string): string => `Back to ${ticket}`,
+      passage: "From the source",
+      code: "Code from the source",
+      plain: "In plain words",
+      asking: "Getting this reading…",
+      missed:
+        "This reading isn't on this phone yet. It comes once it's published and this phone has a connection, and then opens anywhere.",
+      askAgain: "Try again",
+      source: "Open the source",
+    },
     /** The commands bubble (RR37, C2611): what each command for the box does. */
     commands: {
       open: "Commands for your box",

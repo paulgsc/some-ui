@@ -43,6 +43,8 @@ export type FlowState = {
   readonly at: number
   /** The academy exercise open, from 1, or null for the step itself. */
   readonly exercise: number | null
+  /** The ticket's reading open over the step (RR40), from 1, or null. */
+  readonly reading: number | null
   /** This week's marks, ticks and picks, as kept. */
   readonly marks: ReadonlyArray<StepMark>
   readonly ticks: ReadonlyArray<ExerciseTick>
@@ -71,6 +73,7 @@ type FlowEvent =
    */
   | { readonly type: "stopHere" }
   | { readonly type: "exercise"; readonly n: number | null }
+  | { readonly type: "reading"; readonly n: number | null }
   | { readonly type: "tick"; readonly n: number }
   | { readonly type: "pick"; readonly fork: number; readonly pick: ForkPick }
   | { readonly type: "noticeDismissed" }
@@ -116,6 +119,7 @@ export function createFlow(ports: FlowPorts): FlowRuntime {
     steps,
     at: openAt(steps, kept.marks) ?? 0,
     exercise: null,
+    reading: null,
     notice: null,
     ...kept,
   }
@@ -182,12 +186,13 @@ export function createFlow(ports: FlowPorts): FlowRuntime {
       case "go": {
         if (event.index < 0 || event.index >= steps.length) return
         if (event.index === state.at && state.exercise === null) return
-        set({ ...state, at: event.index, exercise: null })
+        set({ ...state, at: event.index, exercise: null, reading: null })
         return
       }
       case "openTicket": {
         const to = openFor(steps, state.marks, event.ticket)
-        if (to !== null) set({ ...state, at: to, exercise: null })
+        if (to !== null)
+          set({ ...state, at: to, exercise: null, reading: null })
         // The ticket is on screen now, even where the line hasn't moved.
         ports.onTicket(event.ticket)
         return
@@ -195,7 +200,13 @@ export function createFlow(ports: FlowPorts): FlowRuntime {
       case "leave": {
         const left = leaving(event.how)
         if (left !== null) {
-          set({ ...state, marks: left.marks, at: left.to, exercise: null })
+          set({
+            ...state,
+            marks: left.marks,
+            at: left.to,
+            exercise: null,
+            reading: null,
+          })
         }
         return
       }
@@ -215,6 +226,10 @@ export function createFlow(ports: FlowPorts): FlowRuntime {
       }
       case "exercise": {
         set({ ...state, exercise: event.n })
+        return
+      }
+      case "reading": {
+        set({ ...state, reading: event.n })
         return
       }
       case "tick": {
