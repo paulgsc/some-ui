@@ -2414,6 +2414,12 @@
               "change": "The Build Journal's takes cap (phone:journal) doubles to 2,880,000 B, twice six minutes at 4,000 B/s, so the phone's audio caps add up to about 2.22 times the pool instead of 2.17.",
               "why": "Primer version 2 runs up to six minutes (STUDIO ST2); a save past the pool is still refused, so nothing is lost, and this store stays about a tenth of the pool.",
               "decision": "https://github.com/paulgsc/some-ui/issues/2250"
+            },
+            {
+              "on": "2026-12-22",
+              "change": "The phone's LeetType session log (phone:leetype-session-log) is kept for good; its horizon said a finished session's log leaves once home holds it, which nothing ever did.",
+              "why": "The check that home holds a session doesn't look at a spoken answer's ticks, which go home in the answer's own note, so letting go on it alone could lose some; and a log is never deleted from (C2532). Nothing shows this log filling a phone.",
+              "decision": "https://github.com/paulgsc/some-ui/issues/1934#issuecomment-7955166379"
             }
           ]
         }
@@ -5377,8 +5383,8 @@
     {
       "store": "phone:leetype-session-log",
       "class": "record",
-      "growth": "Per event of a phone LeetType session; the phone lets go of what home holds after Send to home.",
-      "horizon": "a finished session's log leaves once home holds it",
+      "growth": "Per event of a phone LeetType session, a few hundred bytes each; a paired home gets a copy of each finished session, and the phone keeps its own. An event the phone has no room for is refused, and said.",
+      "horizon": "kept for good (owner, 2026-12-22, C2717)",
       "family": "what-is-kept"
     },
     {
