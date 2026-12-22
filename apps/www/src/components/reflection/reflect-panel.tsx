@@ -14,6 +14,7 @@ import {
   reflections,
   staleCount,
 } from "@/lib/session-reflection"
+import { reflectionLine } from "@/lib/session-reflection/read-here"
 import { useReflections } from "@/lib/session-reflection/use-reflections"
 import { ToggleChips } from "@/components/player/toggle-chips"
 
@@ -38,16 +39,6 @@ type Written = Reflection & {
 
 const isWritten = (reflection: Reflection): reflection is Written =>
   reflection.body.kind !== "voice"
-
-function describe(reflection: Written): string {
-  const { body } = reflection
-  if (body.kind === "text") return `"${body.text}"`
-  return QUESTIONS.flatMap((question) => {
-    const answer = body.answers[question.key]
-    const label = question.options.find(([id]) => id === answer)?.[1]
-    return label ? [`${question.label}: ${label.toLowerCase()}`] : []
-  }).join(" · ")
-}
 
 /**
  * Reflecting on one session, at any moment of it or after: say it (phone),
@@ -204,7 +195,7 @@ export const ReflectPanel = ({
                     {timecode ?? "after"}
                   </span>
                   <span className="min-w-0 flex-1 truncate">
-                    {describe(reflection)}
+                    {reflectionLine(reflection)}
                   </span>
                   <Button
                     type="button"

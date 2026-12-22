@@ -279,12 +279,12 @@ const HOME_LINK_CALLERS = new Set([
 
 /**
  * LA8: who may start a session's let-go (`components/sessions/device-let-go`,
- * whose `useSessionLetGo` starts it with no confirm): the study list's row,
+ * whose `useSessionLetGo` starts it with no confirm): the study list,
  * after its confirm, and the phone-full offer's "Remove it".
  */
 const LET_GO_CALLERS = [
+  "components/sessions/phone-study-list.tsx",
   "components/settings/device-storage.tsx",
-  "routes/_dashboard/sessions/index.tsx",
 ]
 
 /**

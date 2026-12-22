@@ -1,9 +1,7 @@
 import type { JSX } from "react"
 import { useState } from "react"
-import { findActivity, summarizeConfig } from "@some-ui/activity-catalog"
 import { cn, formatRelativeTime } from "@some-ui/core-utils"
-import type { Intent, IntentError } from "@some-ui/intent-kit"
-import { matchIntent } from "@some-ui/intent-kit"
+import type { IntentError } from "@some-ui/intent-kit"
 import {
   Badge,
   Button,
@@ -14,30 +12,18 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
   Skeleton,
-  useConfirmSheet,
 } from "@some-ui/shared"
 import { createFileRoute, Link } from "@tanstack/react-router"
-import {
-  Copy,
-  MoreHorizontal,
-  Pencil,
-  Play,
-  Plus,
-  Sparkles,
-  Trash2,
-  X,
-} from "lucide-react"
+import { Copy, Pencil, Play, Sparkles, Trash2, X } from "lucide-react"
 
 import { MOBILE_APP } from "@/lib/build-profile"
 import { headStart } from "@/lib/head-start"
-import { useIntent, useIntentEffect } from "@/lib/intent"
-import { IntentButton, IntentFailure } from "@/lib/intent/render"
+import { isIntentWorking, useIntent, useIntentEffect } from "@/lib/intent"
+import { failureOf, IntentButton, IntentFailure } from "@/lib/intent/render"
 import { matchQueryOutcome, queryOutcome } from "@/lib/query-outcome"
+import { activityTags, badgeVariantFor, IN_PROGRESS } from "@/lib/study-list"
+import { STATUS_LABEL } from "@/lib/study-list/words"
 import type { SessionRecord, SessionStatus } from "@/lib/tenant"
 import {
   sessionsQuery,
@@ -51,45 +37,7 @@ import { usePagination } from "@/hooks/use-pagination"
 import { PaginationControls } from "@/components/pagination-controls"
 import { HandOffStrip } from "@/components/reflection/hand-off-strip"
 import { SessionReflectionsRow } from "@/components/reflection/session-reflections-row"
-import type { LetGoControl } from "@/components/sessions/device-let-go"
-import { useHomeLetGo } from "@/components/sessions/device-let-go"
-
-const STATUS_LABEL: Record<SessionStatus, string> = {
-  draft: "Draft",
-  scheduled: "Scheduled",
-  active: "In progress",
-  paused: "Paused",
-  completed: "Completed",
-}
-
-function badgeVariantFor(
-  status: SessionStatus
-): "default" | "secondary" | "outline" {
-  if (status === "active") return "default"
-  if (status === "paused" || status === "scheduled") return "secondary"
-  return "outline"
-}
-
-/**
- * One tag per activity config (summarizeConfig), so two drafts of one
- * activity are told apart. A retired activity has nothing left to summarize.
- * The key is the position: the same activity can repeat within a session.
- */
-function activityTags(
-  session: SessionRecord
-): ReadonlyArray<{ key: string; name: string; summary: string }> {
-  return session.activities.flatMap((sessionActivity, index) => {
-    const activity = findActivity(sessionActivity.activityId)
-    if (!activity) return []
-    return [
-      {
-        key: `${sessionActivity.activityId}-${index}`,
-        name: activity.name,
-        summary: summarizeConfig(activity, sessionActivity.config),
-      },
-    ]
-  })
-}
+import { PhoneStudyList } from "@/components/sessions/phone-study-list"
 
 const SessionsSkeleton = (): JSX.Element => (
   <div className="space-y-3">
@@ -221,150 +169,6 @@ const SessionCard = ({
   )
 }
 
-/**
- * "Let it go" in a phone build with no device backend (the ui-fit phone
- * harness, `build:fit-phone`), where sessions are not this phone's own
- * record: today's delete, after a confirm that says it can't be brought back.
- */
-function usePlainLetGo(session: SessionRecord): LetGoControl {
-  const { ask, sheet } = useConfirmSheet()
-  const deleteIntent = useIntent(useDeleteSession(), {
-    presentation: "interactive",
-  })
-  return {
-    ask: (): void => {
-      ask({
-        title: "Let this session go?",
-        description: `"${session.name}" leaves this phone, and can't be brought back.`,
-        confirm: "Let it go",
-        onConfirm: () => deleteIntent.start(session.id),
-      })
-    },
-    lines: failureOf(deleteIntent.state),
-    sheet,
-  }
-}
-
-/**
- * The Android app keeps a home copy first (`components/sessions/device-let-go`,
- * LA8); picked here, inline, so no other build ships it.
- */
-const useLetGo: (session: SessionRecord) => LetGoControl =
-  import.meta.env.VITE_DEVICE_BACKEND === "true" ? useHomeLetGo : usePlainLetGo
-
-/**
- * The phone's row (lib/wings, Practice's Study tab): the whole row opens the
- * session, and what is done less often (duplicate, let go) is under ⋯. No
- * multi-select or bulk status: that is the desktop's, where a mouse and a
- * wide screen make it cheap.
- */
-const PhoneSessionRow = ({
-  session,
-}: {
-  session: SessionRecord
-}): JSX.Element => {
-  const [menuOpen, setMenuOpen] = useState(false)
-  const letGo = useLetGo(session)
-  const duplicateIntent = useIntent(useDuplicateSession(), {
-    presentation: "interactive",
-  })
-  // The activity's name too once there are two.
-  const configs = activityTags(session)
-    .map((tag) =>
-      session.activities.length > 1
-        ? `${tag.name} · ${tag.summary}`
-        : tag.summary
-    )
-    .join(", ")
-  const body = (
-    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-      <span className="flex items-center gap-2">
-        <span className="truncate font-semibold">{session.name}</span>
-        {session.status !== "draft" && (
-          <Badge variant={badgeVariantFor(session.status)}>
-            {STATUS_LABEL[session.status]}
-          </Badge>
-        )}
-      </span>
-      <span className="text-muted-foreground truncate text-sm">{configs}</span>
-    </span>
-  )
-  const opens = "flex min-w-0 flex-1 items-center gap-3"
-  return (
-    <Card>
-      <CardContent className="flex flex-col gap-2 py-3 pr-2">
-        <div className="flex items-center gap-2">
-          {session.status === "draft" ? (
-            <Link
-              to="/sessions/new"
-              search={{ edit: session.id }}
-              className={opens}
-            >
-              {body}
-            </Link>
-          ) : (
-            <Link
-              to="/sessions/$sessionId"
-              params={{ sessionId: session.id }}
-              className={opens}
-            >
-              {body}
-            </Link>
-          )}
-          <Button
-            variant="ghost"
-            size="icon"
-            className="size-11 shrink-0"
-            aria-label={`More for ${session.name}`}
-            onClick={() => setMenuOpen(true)}
-          >
-            <MoreHorizontal className="size-5" />
-          </Button>
-        </div>
-        <SessionReflectionsRow
-          sessionId={session.id}
-          finished={session.status === "completed"}
-        />
-        {letGo.lines}
-        {failureOf(duplicateIntent.state)}
-      </CardContent>
-      <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
-        <SheetContent side="bottom" className="rounded-t-3xl px-3 pt-6 pb-6">
-          <SheetHeader className="px-3 text-left">
-            <SheetTitle>{session.name}</SheetTitle>
-          </SheetHeader>
-          <div className="mt-3 flex flex-col">
-            <Button
-              variant="ghost"
-              className="h-12 justify-start gap-3 text-base"
-              disabled={isIntentPending(duplicateIntent.state)}
-              onClick={() => {
-                setMenuOpen(false)
-                duplicateIntent.start(session.id)
-              }}
-            >
-              <Copy className="size-5" aria-hidden />
-              Duplicate
-            </Button>
-            <Button
-              variant="ghost"
-              className="text-destructive hover:text-destructive h-12 justify-start gap-3 text-base"
-              onClick={() => {
-                setMenuOpen(false)
-                letGo.ask()
-              }}
-            >
-              <Trash2 className="size-5" aria-hidden />
-              Let it go
-            </Button>
-          </div>
-        </SheetContent>
-      </Sheet>
-      {letGo.sheet}
-    </Card>
-  )
-}
-
 /** Sessions per page, per section - each section (In progress/Drafts/Completed) paginates independently. */
 const SESSIONS_PAGE_SIZE = 10
 
@@ -386,34 +190,19 @@ const SessionSection = ({
 
   return (
     <section className="space-y-3">
-      <h2
-        className={
-          MOBILE_APP
-            ? "text-muted-foreground text-sm font-medium"
-            : "text-lg font-semibold"
-        }
-      >
-        {title}
-        {!MOBILE_APP && (
-          <>
-            {" "}
-            <span className="text-muted-foreground">({sessions.length})</span>
-          </>
-        )}
+      <h2 className="text-lg font-semibold">
+        {title}{" "}
+        <span className="text-muted-foreground">({sessions.length})</span>
       </h2>
       <div className="space-y-2">
-        {pageItems.map((session) =>
-          MOBILE_APP ? (
-            <PhoneSessionRow key={session.id} session={session} />
-          ) : (
-            <SessionCard
-              key={session.id}
-              session={session}
-              isSelected={selectedIds.has(session.id)}
-              onToggleSelected={onToggleSelected}
-            />
-          )
-        )}
+        {pageItems.map((session) => (
+          <SessionCard
+            key={session.id}
+            session={session}
+            isSelected={selectedIds.has(session.id)}
+            onToggleSelected={onToggleSelected}
+          />
+        ))}
       </div>
       <PaginationControls
         currentPage={currentPage}
@@ -436,28 +225,6 @@ function isBulkStatus(value: string): value is SessionStatus {
   return BULK_STATUS_OPTIONS.some((status) => status === value)
 }
 
-function isIntentPending<T>(state: Intent<T>): boolean {
-  return matchIntent(state, {
-    idle: () => false,
-    working: () => true,
-    succeeded: () => false,
-    failed: () => false,
-  })
-}
-
-/** Named, not an inline arrow, for `react/no-unstable-nested-components`.
- * For an action with no button of its own to retry through (a status change
- * fires from a `Select`; the phone's row acts from a sheet that has closed),
- * so `IntentFailure`'s own retry control is rendered directly. */
-function failureOf<T>(state: Intent<T>): JSX.Element | null {
-  return matchIntent(state, {
-    idle: () => null,
-    working: () => null,
-    succeeded: () => null,
-    failed: (error, retry) => <IntentFailure error={error} onRetry={retry} />,
-  })
-}
-
 const BulkActionBar = ({
   selectedIds,
   onClearSelection,
@@ -473,8 +240,8 @@ const BulkActionBar = ({
   })
   const ids = [...selectedIds]
   const isBusy =
-    isIntentPending(deleteManyIntent.state) ||
-    isIntentPending(updateStatusManyIntent.state)
+    isIntentWorking(deleteManyIntent.state) ||
+    isIntentWorking(updateStatusManyIntent.state)
 
   // Decoupled from `.start()` (`lib/intent/render/index.ts`): a *successful*
   // batch clears the selection, once.
@@ -517,7 +284,7 @@ const BulkActionBar = ({
           onPress={handleDeleteSelected}
           size="sm"
           variant="outline"
-          disabled={isIntentPending(updateStatusManyIntent.state)}
+          disabled={isIntentWorking(updateStatusManyIntent.state)}
           className="text-destructive hover:text-destructive"
           idleLabel={
             <>
@@ -543,19 +310,37 @@ const BulkActionBar = ({
   )
 }
 
-const IN_PROGRESS_STATUSES: ReadonlyArray<SessionStatus> = [
-  "active",
-  "paused",
-  "scheduled",
-]
-
-const SessionsList = ({
-  sessions,
-  refreshError,
-}: {
+type ListProps = {
   sessions: Array<SessionRecord>
   refreshError?: { error: IntentError; retry: () => void }
-}): JSX.Element => {
+}
+
+/**
+ * The phone's list is its own (`components/sessions/phone-study-list`, a
+ * collection); the desktop's, with its multi-select and bulk status, is
+ * below (CLAUDE.md, "The phone and the desktop web are separate surfaces").
+ */
+const SessionsList = (props: ListProps): JSX.Element =>
+  MOBILE_APP ? (
+    <div className="space-y-4">
+      {/* A cached list stays on screen through a failed refresh
+            (query-outcome's header); this banner says so. */}
+      {props.refreshError && (
+        <IntentFailure
+          error={props.refreshError.error}
+          onRetry={props.refreshError.retry}
+        />
+      )}
+      <PhoneStudyList sessions={props.sessions} />
+    </div>
+  ) : (
+    <DesktopSessionsList {...props} />
+  )
+
+const DesktopSessionsList = ({
+  sessions,
+  refreshError,
+}: ListProps): JSX.Element => {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
 
   const handleToggleSelected = (id: string): void => {
@@ -592,11 +377,8 @@ const SessionsList = ({
             <Sparkles className="size-6" />
             <p>No sessions yet.</p>
             <Button asChild size="sm" className="mt-2">
-              {/* Home's launcher is the web app's; the phone goes straight
-                  to the composer, whose picker has the whole catalogue. */}
-              <Link to={MOBILE_APP ? "/sessions/new" : "/app"}>
-                Start something new
-              </Link>
+              {/* Home's launcher is the web app's. */}
+              <Link to="/app">Start something new</Link>
             </Button>
           </CardContent>
         </Card>
@@ -607,14 +389,12 @@ const SessionsList = ({
   const byRecency = [...sessions].sort((a, b) =>
     b.updatedAt.localeCompare(a.updatedAt)
   )
-  const inProgress = byRecency.filter((s) =>
-    IN_PROGRESS_STATUSES.includes(s.status)
-  )
+  const inProgress = byRecency.filter((s) => IN_PROGRESS.includes(s.status))
   const drafts = byRecency.filter((s) => s.status === "draft")
   const completed = byRecency.filter((s) => s.status === "completed")
 
   return (
-    <div className={MOBILE_APP ? "max-w-3xl space-y-5" : "max-w-3xl space-y-8"}>
+    <div className="max-w-3xl space-y-8">
       {/* A cached list stays on screen through a failed refresh
             (query-outcome's header); this banner says so. */}
       {refreshError && (
@@ -622,17 +402,6 @@ const SessionsList = ({
           error={refreshError.error}
           onRetry={refreshError.retry}
         />
-      )}
-      {MOBILE_APP && (
-        <div className="flex items-center justify-between gap-3">
-          <h1 className="text-2xl font-bold tracking-tight">Study</h1>
-          <Button asChild className="h-11 rounded-2xl px-4">
-            <Link to="/sessions/new">
-              <Plus className="mr-1 size-4" />
-              New
-            </Link>
-          </Button>
-        </div>
       )}
       <HandOffStrip />
       {selectedIds.size > 0 && (

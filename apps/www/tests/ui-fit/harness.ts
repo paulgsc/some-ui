@@ -454,6 +454,39 @@ export type Walk = {
 }
 
 /**
+ * The open sheet on top fits the screen, once it has slid in: inside it,
+ * nothing across. A sheet is on the overlay plane `findViolations` leaves
+ * out (it skips what is fixed, not what is inside it), so it is measured as
+ * an overlay instead.
+ */
+export async function sheetFits(page: Page, where: string): Promise<void> {
+  const sheet = page.getByRole("dialog").last()
+  await sheet.evaluate((el) =>
+    Promise.all(el.getAnimations().map((a) => a.finished))
+  )
+  const box = await sheet.evaluate((el) => {
+    const r = el.getBoundingClientRect()
+    return {
+      top: r.top,
+      bottom: r.bottom,
+      left: r.left,
+      right: r.right,
+      across: el.scrollWidth - el.clientWidth,
+      screen: { width: window.innerWidth, height: window.innerHeight },
+    }
+  })
+  expect(box.top, `${where}: above the screen`).toBeGreaterThanOrEqual(0)
+  expect(box.bottom, `${where}: below the screen`).toBeLessThanOrEqual(
+    box.screen.height + 1
+  )
+  expect(box.left, `${where}: left of the screen`).toBeGreaterThanOrEqual(0)
+  expect(box.right, `${where}: right of the screen`).toBeLessThanOrEqual(
+    box.screen.width + 1
+  )
+  expect(box.across, `${where}: scrolls across`).toBeLessThanOrEqual(1)
+}
+
+/**
  * On the phone page (`./phone-page`): no violation in the fixture's slot,
  * and nothing in the page's column wider than the phone.
  */

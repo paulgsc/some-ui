@@ -95,6 +95,10 @@ const REFLECTION_IMPORTERS = [
   "src/components/player/live-player.tsx",
   "src/components/player/session-chrome.tsx",
   "src/routes/_dashboard/sessions/index.tsx",
+  // The phone's study list (EDGES): the strip and each session's line, as the
+  // route draws them on the desktop, and its reflections read here; it sends
+  // nothing.
+  "src/components/sessions/phone-study-list.tsx",
   "src/routes/_dashboard/_apk/soundbites.tsx",
 ]
 const TESTS = ["src/**/__tests__/**", "src/**/*.test.{ts,tsx}"]

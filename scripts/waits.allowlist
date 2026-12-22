@@ -148,7 +148,7 @@
 1 apps/www/src/components/practice/next-lesson.tsx
 5 apps/www/src/components/settings/account-section.tsx
 1 apps/www/src/components/settings/data-home-section.tsx
-6 apps/www/src/routes/_dashboard/sessions/index.tsx
+5 apps/www/src/routes/_dashboard/sessions/index.tsx
 
 # Input: a scout's posted date, gray while the person has said the posting
 # shows no date (SC2); and Add, which waits for the scout's fields (its
