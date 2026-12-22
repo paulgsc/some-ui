@@ -4,6 +4,7 @@ import { frameAt, prepare } from "@burn-ins/lib/burn-in"
 import { cardBody, ITEM } from "@burn-ins/lib/cards"
 import {
   holdsAtEveryCount,
+  COMMAND_TYPE,
   MOST_ROWS,
   type CheatSheetDesign,
   type CheatSheetFrame,
@@ -506,7 +507,7 @@ describe("the pause card (sheet-v2)", () => {
     }
   })
 
-  it("draws a plain sheet as sheet-v1 sets it, and sheet-v1 refuses a pause card's parts, naming them", () => {
+  it("draws a plain sheet as sheet-v1 sets it wherever sheet-v1 draws it, and sheet-v1 refuses a pause card's parts, naming them", () => {
     // One column, and six rows that take the 16:9 body's two.
     const six = {
       ...BY_HAND,
@@ -518,17 +519,8 @@ describe("the pause card (sheet-v2)", () => {
     }
     for (const plain of [BY_HAND, six])
       for (const frame of [LANDSCAPE, PORTRAIT]) {
-        const v1 = sheet(plain, frame)
-        const v2 = sheet(plain, frame, "sheet-v2")
-        // The same drawing, or the same refusal.
-        if (v1.ok)
-          expect(at(plain, END, frame, "sheet-v2")).toEqual(
-            at(plain, END, frame)
-          )
-        else
-          expect(v2.ok ? [] : v2.problems).toEqual(
-            v1.problems.map((m) => m.replaceAll("sheet-v1", "sheet-v2"))
-          )
+        if (!sheet(plain, frame).ok) continue
+        expect(at(plain, END, frame, "sheet-v2")).toEqual(at(plain, END, frame))
       }
     expect(new Set(at(six, END).rows.map((r) => r.panel.x)).size).toBe(2)
     const p = sheet(LAPTOP_CAPTURE)
@@ -546,5 +538,44 @@ describe("the pause card (sheet-v2)", () => {
     expect(p.ok ? [] : p.problems).toEqual([
       "the cheat-sheet burn-in (sheet-v2): what it assumes doesn't fit in two lines",
     ])
+  })
+
+  it("stacks, in two columns, a row whose command can't sit beside its task, where sheet-v1 refuses it", () => {
+    const rows = [
+      {
+        task: "Reload tmux after a change to it",
+        command: "tmux source-file ~/.config/tmux/x.conf",
+      },
+      ...Array.from({ length: MOST_ROWS - 1 }, (_, i) => ({
+        task: `Task ${i + 2}`,
+        command: `make s${i + 2}`,
+      })),
+    ]
+    const v1 = sheet({ title: "Long", rows })
+    expect(v1.ok ? [] : v1.problems).toEqual([
+      "the cheat-sheet burn-in (sheet-v1): row 1 doesn't fit: 6 rows take two columns, and its command doesn't fit beside its task in one",
+    ])
+    const f = at({ title: "Long", rows }, END, LANDSCAPE, "sheet-v2")
+    expect(new Set(f.rows.map((r) => r.panel.x)).size).toBe(2)
+    const [first, second] = f.rows
+    // The first stacks, its command under its task; the rest sit side by side.
+    expect(first?.command.x).toBe(first?.task.box.x)
+    expect(first?.command.y).toBeGreaterThanOrEqual(
+      (first?.task.box.y ?? 0) + (first?.task.box.height ?? 0)
+    )
+    expect(second?.command.x).toBeGreaterThan(second?.task.box.x ?? 0)
+    // Every row's command stays inside its panel, and each row in a column
+    // starts below the one before it.
+    for (const r of f.rows) {
+      expect(r.command.x).toBeGreaterThanOrEqual(r.panel.x)
+      expect(r.command.y + COMMAND_TYPE.lineHeightPx).toBeLessThanOrEqual(
+        r.panel.y + r.panel.height
+      )
+    }
+    for (const [i, r] of f.rows.entries()) {
+      const next = f.rows[i + 1]
+      if (next?.panel.x === r.panel.x)
+        expect(next.panel.y).toBeGreaterThan(r.panel.y + r.panel.height)
+    }
   })
 })

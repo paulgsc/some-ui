@@ -40,7 +40,7 @@ const CARDS_KINDS: ReadonlyArray<Kind> = [
  * Designs added since the pin, which it leaves out (with the sideline
  * captions sample): the sideline caption look (PDIP2), and the pause card
  * (`sheet-v2`, #2980), whose plain sheets its own test holds equal to
- * `sheet-v1`'s.
+ * `sheet-v1`'s wherever `sheet-v1` draws them.
  */
 const LATER: ReadonlyArray<string> = ["sideline", "sheet-v2"]
 

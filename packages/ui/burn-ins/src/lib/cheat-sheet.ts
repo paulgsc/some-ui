@@ -209,13 +209,16 @@ export const COMMAND_TYPE: CommandType = {
  * How a sheet's rows are set: down one column, each side by side or
  * stacked; or in two, each side by side, a long task pushing its command
  * along, with its note under the whole row; or, in `sheet-v2`, in two
- * where a row that can't sit side by side stacks, as in one.
+ * set the same way, except that a row that can't sit side by side, which
+ * `sheet-v1` refuses, stacks as in one. So a plain sheet draws the same in
+ * both designs wherever `sheet-v1` draws it.
  */
 type ColumnSet = "one" | "two" | "two-stacking"
 
 /**
  * A row set from `y`: side by side when it fits there with room for its
- * badge to open, else, in one column, stacked; null when neither fits. More
+ * badge to open, else, in one column (or `sheet-v2`'s two), stacked; null
+ * when neither fits. More
  * room never refuses a row: either way of setting it only gains from width.
  */
 function setRow(
