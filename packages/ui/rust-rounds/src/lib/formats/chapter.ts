@@ -4,7 +4,7 @@
  * chapter for each reading its tickets point at (`./reading`), which the
  * phone downloads and keeps (`lib/readings`). A chapter is a passage copied
  * from a public source, with its attribution, and what it says in plain
- * words: nothing of the ticket or the owner is in it.
+ * words: nothing of the ticket but its id, and nothing of the owner, is in it.
  *
  * Read loosely, unlike a week: a field added later is passed over, so a
  * phone from before it still opens the chapter.

@@ -9,7 +9,7 @@
     "some-ui:packages/ui/rust-rounds/ROUTINE.md",
     "some-ui:apps/www/src/lib/rust-rounds/readings.ts"
   ],
-  "chose": "Readings open inside Rust Rounds on the phone, away from home too, with no copy on home. The owner, 2026-12-22, by voice (\"ARP\" is the APK): \"let's actually fold the reading into the ARP. [...] I don't want to save those readings into home, and I want to be able to access it even when I'm outside of home. [...] I don't want to play this game of like I'm reading and then have to switch apps to record. I want to be able to record with minimal friction as I read\". Claude's reading of those last two sentences: a reflection is recorded on the reading's own screen. This moves the readings off Drive, where C2752 put them after the owner's first ask.",
+  "chose": "Readings open inside Rust Rounds on the phone, away from home too, with no copy on home. The owner, 2026-12-22, by voice (\"ARP\" is the APK): \"let's actually fold the reading into the ARP. [...] I don't want to save those readings into home, and I want to be able to access it even when I'm outside of home. [...] I don't want to play this game of like I'm reading and then have to switch apps to record. I want to be able to record with minimal friction as I read\". Claude's reading of those last two sentences: a reflection is to be recorded on the reading's own screen, which #4156 builds next. This moves the readings off Drive, where C2752 put them after the owner's first ask.",
   "undo": "Record a call that moves this one and give each reading a link that opens elsewhere, as C2752 did.",
   "refs": [
     "#4156",

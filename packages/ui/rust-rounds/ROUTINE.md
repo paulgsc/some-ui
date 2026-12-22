@@ -127,7 +127,8 @@ week's chapters in `paulgsc/testing` (RR40, #4156), which is public.
   as it is: the notice is a person's to check.
 - When only the publishing fails for another reason, run the same `put`
   again. If it still fails, say so in the summary with the reason. Either
-  way the week is in, and each of its readings opens its source instead.
+  way the week is in, and each of its readings says it isn't on the phone
+  yet, offers to try again and links its source.
 - `finish` lists a reading it left out because its source couldn't be
   reached. The week goes without it; name it in the summary.
 

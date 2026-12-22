@@ -135,7 +135,7 @@ async function publishIn(
   if (unnamed.length > 0)
     return {
       ok: false,
-      why: `${LICENCES} there doesn't name ${unnamed.join(", ")}: its licence asks for its notice with every copy, so the file gains it first`,
+      why: `${LICENCES} there doesn't name ${unnamed.join(", ")}: its licence asks for its notice with every copy, so a person adds it there first`,
     }
   await mkdir(dirname(file), { recursive: true })
   await writeFile(file, jsonText(withChapters(held?.data ?? null, made)))

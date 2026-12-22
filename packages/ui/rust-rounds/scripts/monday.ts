@@ -535,7 +535,7 @@ async function publishFrom(dir: string, clone?: string): Promise<void> {
   if (!done.ok)
     fail([
       `readings: not published: ${done.why}`,
-      "run the same put again, which puts nothing twice",
+      "once that is put right, run the same put again, which puts nothing twice",
     ])
   console.log(done.said)
 }
