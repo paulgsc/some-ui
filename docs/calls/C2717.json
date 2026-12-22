@@ -1,0 +1,16 @@
+{
+  "id": "C2717",
+  "made": "2026-12-22",
+  "by": "owner",
+  "paths": [
+    "some-ui:packages/ui/leetype/src/lib/leetype/session-log/stored.ts",
+    "some-ui:apps/www/src/lib/home-link/leetype-log.ts"
+  ],
+  "chose": "The LeetType session log stays on the phone. The owner, asked whether to keep it there, correct the assurance ledger's horizon to say so and close #1934: \"yes, approved, keep the LeetType log and all four alert changes\". Claude's reading: #1934's let-go is superseded, and with it the log's device table and the ledger carry, which only the let-go needed; a paired home keeps receiving its copy of each finished session. The reasons the owner was given: the check that home holds a session leaves out a spoken answer's ticks, C2532 says a log is never deleted from, and nothing shows this log filling a phone. Claude's note on the first: the ticks do go home, in the answer's own note (HF5, #2180), which that check doesn't look at, so letting go on it alone could lose those of an answer whose note never got there.",
+  "options": [
+    "The log stays on the phone (taken)",
+    "Build #1934's let-go: a finished session's events leave the phone once home has read them back and holds its answers' ticks, with a carry of what the ledger still needs"
+  ],
+  "undo": "Record a call that moves this one, and build #1934 as its 2026-10-24 body describes, checking the answers' ticks on home before anything leaves the phone.",
+  "refs": ["#1934", "#2025", "#4050"]
+}

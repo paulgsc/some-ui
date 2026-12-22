@@ -40,6 +40,7 @@ import { WEEKS_KEY } from "@rust-rounds/lib/play/keys"
 import { readWeek, revisionProblems } from "@rust-rounds/lib/week-check"
 import type { HomeCall, HomeExchanged, KeyedStorage } from "@some-ui/core-utils"
 import {
+  createListeners,
   openKept,
   readAs,
   readJson,
@@ -99,13 +100,21 @@ export type WeeksStore = {
   readonly held: () => WeeksHeld
   /** Keeps `held` in place of what is stored; false when not kept. */
   readonly hold: (held: WeeksHeld) => boolean
+  /** Calls `listener` after each write through this store. Returns the stop. */
+  readonly subscribe: (listener: () => void) => () => void
 }
 
 /** The weeks kept in `storage`; with none, nothing is kept. */
 export function keptWeeks(storage: KeyedStorage | null): WeeksStore {
+  const listeners = createListeners()
   return {
     held: () => openKept(storage, WEEKS_KEY, readWeeks, NO_WEEKS).value,
-    hold: (held) => writeKept(storage, WEEKS_KEY, held, readWeeks),
+    hold: (held): boolean => {
+      const kept = writeKept(storage, WEEKS_KEY, held, readWeeks)
+      if (kept) listeners.notify()
+      return kept
+    },
+    subscribe: (listener) => listeners.add(listener),
   }
 }
 

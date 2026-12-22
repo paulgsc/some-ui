@@ -19,6 +19,10 @@
 import { TextSchema } from "@rust-rounds/lib/formats"
 import { CodeRefSchema } from "@rust-rounds/lib/formats/code-ref"
 import {
+  READINGS_MOST,
+  ReadingValuesSchema,
+} from "@rust-rounds/lib/formats/reading"
+import {
   ACADEMY_MAX,
   ACADEMY_MIN,
   CODE_MOST,
@@ -190,6 +194,7 @@ const WeekTicketValuesSchema = TicketV2Schema.extend({
     .min(1)
     .max(CODE_MOST)
     .optional(),
+  readings: z.array(ReadingValuesSchema).min(1).max(READINGS_MOST).optional(),
 })
 export type WeekTicketValues = z.infer<typeof WeekTicketValuesSchema>
 

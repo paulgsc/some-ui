@@ -10,7 +10,7 @@
  * when it opens. A read that fails says so on its row and is reported
  * (`reportFailure`); the others still show.
  */
-import { formatSize } from "@some-ui/core-utils"
+import { CONTENT_CACHES, formatSize } from "@some-ui/core-utils"
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 import type { NoEdge } from "@some-ui/shared"
 import type { TopikKeptCounts } from "@some-ui/topik"
@@ -403,6 +403,24 @@ export const LIMIT_ROWS: ReadonlyArray<LimitRow> = [
     read: async (): Promise<LimitCount> => {
       const { kept, limit } = (await topik()).wordSets
       return { kept, limit }
+    },
+  },
+  {
+    id: "readings",
+    concern: "phone",
+    words: PHONE_LIMITS.readings,
+    unit: "count",
+    opens: none("readings"),
+    sources: [`${CONTENT_CACHE}#CONTENT_CACHES.readings`],
+    read: async (): Promise<LimitCount> => {
+      const [{ readingsKept }, { browserLocalStorage }] = await Promise.all([
+        import("@some-ui/rust-rounds"),
+        import("@/lib/tenant/storage"),
+      ])
+      return {
+        kept: readingsKept(browserLocalStorage).length,
+        limit: CONTENT_CACHES.readings.cap,
+      }
     },
   },
   {

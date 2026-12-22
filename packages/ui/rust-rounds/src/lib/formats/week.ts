@@ -64,6 +64,10 @@
  * what-if, a patch on a pinned commit with what the routine's run of it
  * did. Home keys each starter by its place in the whole academy.
  *
+ * **A ticket points at a few short readings** (RR39, #4153, C2751):
+ * `readings`, each a few minutes of a primary source for the ticket, a fork
+ * or an academy step (`./reading`).
+ *
  * Three shapes, one door:
  *
  * - `WeekV1Schema` and `WeekV2Schema` are the two files.
@@ -89,6 +93,7 @@ import { z } from "zod"
 import { FULL_COMMIT } from "@some-ui/core-utils"
 
 import { CodeRefSchema, CodeRepoSchema } from "./code-ref"
+import { READINGS_MOST, ReadingSchema } from "./reading"
 import { WEEK_ID } from "./week-id"
 
 export { WEEK_ID } from "./week-id"
@@ -460,6 +465,8 @@ export const TicketV2Schema = z.strictObject({
     .min(1, codeCount)
     .max(CODE_MOST, codeCount)
     .optional(),
+  /** Left out before `READINGS_FROM`. */
+  readings: z.array(ReadingSchema).min(1).max(READINGS_MOST).optional(),
   /**
    * The focus it was folded in for (RR34, C2565): the line of the owner's
    * take of it, `<week>:FOCUS:<at>` (`lib/week-play/take-of`), so a focus

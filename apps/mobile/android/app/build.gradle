@@ -58,6 +58,14 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // The app's words are the web build's. AndroidX brings its own in 80-odd
+    // languages, and each is an entry in resources.arsc (#3828). The phone's
+    // language still reaches the app, whose dates and numbers follow it: for
+    // an app that ships no locale of its own, Android matches the system's.
+    // One more language here would narrow that to it and English.
+    androidResources {
+        localeFilters += ["en"]
+    }
     signingConfigs {
         if (someUiKeystore) {
             someUi {

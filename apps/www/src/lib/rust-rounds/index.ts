@@ -243,7 +243,8 @@ const OFFERS_HAND_OFFS = SNAPSHOT_EPOCH >= HAND_OFFS_EPOCH
 /**
  * The week's ports (RR13), with the week open now among those this phone
  * holds, or null while it holds none; `home` and `heard` are handed in by
- * the route, which may reach home.
+ * the route, which may reach home and, for a week's published readings
+ * (`./readings`), the web.
  */
 export function phoneRustWeekPorts(
   reach: Pick<
@@ -255,6 +256,7 @@ export function phoneRustWeekPorts(
     | "work"
     | "homeRecord"
     | "homeAudio"
+    | "askReadings"
   >
 ): RustWeekPorts | null {
   const week = currentWeek(phoneWeeks().held().weeks, Date.now())

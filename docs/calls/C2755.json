@@ -1,0 +1,22 @@
+{
+  "id": "C2755",
+  "made": "2026-12-22",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/mailbox/src/ask-shapes.ts",
+    "some-ui:apps/mailbox/src/ask-companions.ts"
+  ],
+  "chose": "How a reflection said on a reading gets its reply (RR40). The phone puts one ask per reflection, a third kind beside `try` and `focus` (`reading`), naming the reflection by its take's `ref`, `<week>:<ticket>:reading:<n>:<at>`, due at 06:00 the next morning on the owner's clock, so one run of the on-call routine answers a day's together. The reply travels inside the ask's own answer file, as the outcome `replied` and its words (`reply`, 1 to 6 paragraphs, at most 4096 bytes), and home serves a week's replies to the phone from there.",
+  "options": [
+    "a revision of the week that carries the reply; rejected: a revision only adds tickets, and a started one is never rewritten (C2564, C2565)",
+    "a reply file of its own beside the answer; rejected: two files for one act, which can part, and another name for the mailbox and home to know",
+    "one ask a day naming every reflection of it; rejected: an ask names one record, and one malformed reflection would hold the others",
+    "the reply inside the answer to the ask (chosen)"
+  ],
+  "gray": "The owner asked that home, the mailbox and the routine pass a reflection along and answer it once a day; how the reply travels, how long it may be and what hour a day's are answered were left open.",
+  "undo": "Record a call that moves this one, take `reading` and `replied` out of the mailbox's two sets once no phone sends such an ask, and send the reply another way.",
+  "refs": [
+    "#4156",
+    "#2231"
+  ]
+}
