@@ -1,0 +1,134 @@
+import type { JSX } from "react"
+import { useEffect, useRef, useSyncExternalStore } from "react"
+import { cardOf } from "@rust-rounds/components/rust-week/readings"
+import { Ticked } from "@rust-rounds/components/rust-week/ticked"
+import type { Chapter, PassageBlock } from "@rust-rounds/lib/formats/chapter"
+import type { Ticket } from "@rust-rounds/lib/formats/week"
+import type { WeekReadings } from "@rust-rounds/lib/readings"
+import { chapterIn } from "@rust-rounds/lib/readings"
+import { WEEK_WORDS } from "@rust-rounds/lib/week-play/words"
+import { Button, CodeCard } from "@some-ui/shared"
+import { ChevronLeft } from "lucide-react"
+
+const READING = WEEK_WORDS.flow.readings
+
+/** How far in each step of depth is, in rem. */
+const STEP_REM = 1.25
+
+const Block = ({ block }: { block: PassageBlock }): JSX.Element => {
+  const style = { marginInlineStart: `${block.depth * STEP_REM}rem` }
+  if (block.kind === "code")
+    return (
+      <div style={style} className="min-w-0">
+        <CodeCard code={block.code} label={READING.code} appearance="code" />
+      </div>
+    )
+  return (
+    <p style={style} className="flex gap-2 [overflow-wrap:anywhere]">
+      {block.kind === "item" && (
+        <span className="text-muted-foreground shrink-0">{block.mark}</span>
+      )}
+      <span className="min-w-0">
+        <Ticked text={block.text} />
+      </span>
+    </p>
+  )
+}
+
+const ChapterBody = ({ chapter }: { chapter: Chapter }): JSX.Element => (
+  <>
+    <section
+      aria-label={READING.passage}
+      className="border-brand flex min-w-0 flex-col gap-3 border-l-4 pl-3 leading-relaxed"
+    >
+      {chapter.passage.map((block, at) => (
+        // A passage never changes under its page, so its place names a block.
+        // oxlint-disable-next-line react/no-array-index-key
+        <Block key={at} block={block} />
+      ))}
+    </section>
+    <p className="text-muted-foreground text-xs [overflow-wrap:anywhere]">
+      {chapter.credit}
+    </p>
+    <section className="flex flex-col gap-3 leading-relaxed">
+      <h3 className="text-sm font-semibold">{READING.plain}</h3>
+      {chapter.plain.map((paragraph) => (
+        <p key={paragraph} className="[overflow-wrap:anywhere]">
+          <Ticked text={paragraph} />
+        </p>
+      ))}
+    </section>
+  </>
+)
+
+/**
+ * One reading, open over its ticket's step (RR40, #4156): the passage, whose
+ * it is, and what it says in plain words, from what this phone keeps. While
+ * it has no copy, the page says so and offers to ask again; the source is a
+ * link away either way.
+ */
+export const ReadingPage = ({
+  ticket,
+  n,
+  readings,
+  onBack,
+}: {
+  ticket: Ticket
+  /** The reading's place in the ticket, from 1. */
+  n: number
+  readings: WeekReadings
+  onBack: () => void
+}): JSX.Element | null => {
+  const { file, asked } = useSyncExternalStore(
+    readings.subscribe,
+    readings.getSnapshot
+  )
+  const top = useRef<HTMLDivElement>(null)
+  // It opens at its top, and leaves the step where its card is.
+  useEffect(() => {
+    top.current?.scrollIntoView({ block: "start" })
+    return (): void =>
+      document
+        .getElementById(cardOf(ticket.id, n))
+        ?.scrollIntoView({ block: "center" })
+  }, [ticket.id, n])
+  const reading = ticket.readings?.[n - 1]
+  if (reading === undefined) return null
+  const chapter = chapterIn(file, reading.chapter)
+  return (
+    <div ref={top} className="flex min-w-0 scroll-mt-4 flex-col gap-4">
+      <Button variant="ghost" size="sm" className="self-start" onClick={onBack}>
+        <ChevronLeft className="size-4" aria-hidden="true" />
+        {READING.back(ticket.id)}
+      </Button>
+      <header className="flex flex-col gap-1">
+        <h2 className="text-2xl font-extrabold text-balance [overflow-wrap:anywhere]">
+          <Ticked text={reading.what} />
+        </h2>
+        <p className="text-muted-foreground text-sm [overflow-wrap:anywhere]">
+          <Ticked text={reading.why} />
+        </p>
+      </header>
+      {chapter !== null ? (
+        <ChapterBody chapter={chapter} />
+      ) : asked === "asking" ? (
+        <p>{READING.asking}</p>
+      ) : (
+        <>
+          <p>{READING.missed}</p>
+          <Button variant="outline" onClick={() => readings.ask()}>
+            {READING.askAgain}
+          </Button>
+        </>
+      )}
+      <a
+        href={reading.url}
+        target="_blank"
+        rel="noreferrer"
+        className="text-muted-foreground inline-flex min-h-11 items-center self-start text-sm underline underline-offset-4"
+      >
+        {READING.source}
+      </a>
+    </div>
+  )
+}

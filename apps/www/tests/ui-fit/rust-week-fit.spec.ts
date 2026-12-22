@@ -4,7 +4,7 @@
  * The `rust-week` fixture (`./phone-page/rust-week.tsx`) is the `/2`
  * sample week on the phone. This walks it by its own buttons, as the owner
  * would: the brief, then TB-101's read (the constraints by id, the program,
- * rustc's E0507, both forks' options and what there is to read), its academy, an exercise opened
+ * rustc's E0507, both forks' options and what there is to read), a reading opened, its academy, an exercise opened
  * and ticked, and its voice with a pick at the open fork. Each screen is
  * measured for what leaves the room the shell gives it (`expectFitsPhone`).
  *
@@ -64,6 +64,14 @@ test.describe("a week's flow fits, step by step", () => {
         page.getByRole("region", { name: "TB-101 · Read" })
       ).toBeVisible()
       await expectFitsPhone(page, "read")
+
+      await page
+        .getByRole("button", { name: /^What the borrow checker keeps/ })
+        .first()
+        .click()
+      await expect(page.getByText("In plain words")).toBeVisible()
+      await expectFitsPhone(page, "a reading")
+      await page.getByRole("button", { name: "Back to TB-101" }).click()
 
       await page.getByRole("button", { name: "On to the academy" }).click()
       await expect(

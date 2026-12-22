@@ -1,0 +1,28 @@
+{
+  "id": "C2754",
+  "made": "2026-12-22",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/rust-rounds/src/lib/formats/chapter.ts",
+    "some-ui:packages/ui/rust-rounds/src/lib/readings/index.ts",
+    "some-ui:packages/ui/rust-rounds/src/components/rust-week/reading-page.tsx",
+    "some-ui:packages/ui/rust-rounds/scripts/readings.ts",
+    "some-ui:apps/www/src/lib/rust-rounds/readings.ts",
+    "some-ui:packages/core-utils/src/lib/content-cache.ts",
+    "testing:rust-readings"
+  ],
+  "chose": "Where the readings' text lives and how the phone has it (the reach on #4156, rung 2, inward). The Monday routine pushes one JSON file a week, `rust-readings/<week>.json`, to the public paulgsc/testing, where the weekly call's data already goes; the phone fetches it as it fetches Studio's clips. (1) A chapter is typed blocks (text, list item, code), never Markdown: the app has no Markdown renderer and needs none. (2) The file holds the source's passage, its credit and the plain words, and nothing of the ticket or the owner; why it matters for the question stays in the week, on home. (3) The phone keeps 8 weeks of them (`CONTENT_CACHES.readings`), first in, first out. Unlike a word set, none waits for home to hold it: it is still published, so it can be fetched again. (4) The Rust Rounds lane fetches the weeks it holds after they come from home, so a week can be read away from home without having been opened first; an open week asks again for what is missing. (5) A missing or late file never holds a week back: the reading says it isn't here yet, offers to ask again, and links its source. (6) A reading opens over its ticket's step, at its top, and closing it comes back to its card.",
+  "options": [
+    "inside the week's own file; rejected: home keeps every week, which the owner ruled out, and the file has a size cap",
+    "Drive; rejected: the app can't read it without a Google sign-in of its own, and Drive's viewer can't hold our record button",
+    "the Jobs mailbox; rejected: the phone holds no token for it",
+    "one file a chapter; not chosen: a week is read together, and one file is one download that is there or isn't",
+    "a public file a week, fetched and kept by the phone (chosen)"
+  ],
+  "gray": "The owner said \"I don't know how best\": they ruled out home as the store and asked for reading away from it, and left where the text lives, how long the phone keeps it and when it is fetched.",
+  "undo": "Record a call that moves this one and point `askReadings` elsewhere: the file's shape and the page don't know where it came from.",
+  "refs": [
+    "#4156",
+    "#4153"
+  ]
+}

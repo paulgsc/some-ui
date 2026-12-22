@@ -32,6 +32,7 @@ import {
   WhatIfBody,
 } from "@rust-rounds/components/rust-week/academy-item"
 import { OpeningPage } from "@rust-rounds/components/rust-week/opening"
+import { ReadingPage } from "@rust-rounds/components/rust-week/reading-page"
 import { Readings } from "@rust-rounds/components/rust-week/readings"
 import { RealCode } from "@rust-rounds/components/rust-week/real-code"
 import { Ticked } from "@rust-rounds/components/rust-week/ticked"
@@ -49,6 +50,7 @@ import type {
   Week,
 } from "@rust-rounds/lib/formats/week"
 import { academyKindOf } from "@rust-rounds/lib/formats/week"
+import type { WeekReadings } from "@rust-rounds/lib/readings"
 import type {
   FlowRuntime,
   FlowState,
@@ -100,6 +102,8 @@ export type FlowPagesProps = {
   readonly friction: SaidTakesRuntime | null
   /** A ticket worked through with any model (RR35), where this build keeps it. */
   readonly handOff: HandOffRuntime | null
+  /** The week's readings on this phone (RR40). */
+  readonly readings: WeekReadings
   /** A step's commands for the owner's box (RR37), where the phone can copy. */
   readonly commands: CommandsRuntime | null
 }
@@ -165,7 +169,14 @@ const Constraints = ({
 )
 
 /** Each fork as the agent lists it: read, not picked (C695). */
-const Forks = ({ ticket }: { ticket: Ticket }): JSX.Element => (
+const Forks = ({
+  ticket,
+  onRead,
+}: {
+  ticket: Ticket
+  /** Opens reading `n` of the ticket. */
+  onRead: (n: number) => void
+}): JSX.Element => (
   <section className="flex flex-col gap-3">
     <h3 className="text-sm font-semibold">{FLOW.read.forks}</h3>
     {ticket.forks.map((fork, i) => (
@@ -212,7 +223,11 @@ const Forks = ({ ticket }: { ticket: Ticket }): JSX.Element => (
             </li>
           ))}
         </ol>
-        <Readings ticket={ticket} at={{ kind: "fork", fork: i + 1 }} />
+        <Readings
+          ticket={ticket}
+          at={{ kind: "fork", fork: i + 1 }}
+          onOpen={onRead}
+        />
       </article>
     ))}
   </section>
@@ -238,6 +253,7 @@ const ReadPage = ({
       : undefined
   const forks = ticket.forks.some((fork) => fork.options.length > 0)
   const academy = ticket.academy.length > 0
+  const toRead = (n: number): void => flow.dispatch({ type: "reading", n })
   return (
     <>
       <p>{ticket.spec}</p>
@@ -256,9 +272,9 @@ const ReadPage = ({
         none={held.ended.includes(ticket.id) ? WORDS.noRun : WORDS.noRunYet}
         silent={WORDS.rustcSilent}
       />
-      <Readings ticket={ticket} at={{ kind: "ticket" }} />
+      <Readings ticket={ticket} at={{ kind: "ticket" }} onOpen={toRead} />
       {forks ? (
-        <Forks ticket={ticket} />
+        <Forks ticket={ticket} onRead={toRead} />
       ) : (
         <section className="flex flex-col gap-1">
           <h3 className="text-sm font-semibold">{WORDS.speakTo}</h3>
@@ -473,7 +489,11 @@ const ExercisePage = ({
           target={{ week, ticket: ticket.id, n }}
         />
       )}
-      <Readings ticket={ticket} at={{ kind: "academy", item: n }} />
+      <Readings
+        ticket={ticket}
+        at={{ kind: "academy", item: n }}
+        onOpen={(reading) => flow.dispatch({ type: "reading", n: reading })}
+      />
       <section className="flex flex-col gap-1">
         <h4 className="text-sm font-semibold">{FLOW.exercise.clarity}</h4>
         <ul className="list-disc space-y-1 pl-5 text-sm">
@@ -739,8 +759,8 @@ export const FlowPages = (props: FlowPagesProps): JSX.Element | null => {
   const { attach } = usePager({
     canPrev: at > 0,
     canNext: at < steps.length - 1,
-    // Nothing turns while a take records, or while an exercise is open.
-    held: state.busy || view.exercise !== null,
+    // Nothing turns while a take records, or while an exercise or a reading is open.
+    held: state.busy || view.exercise !== null || view.reading !== null,
     onPage: (to) => go(to === "next" ? at + 1 : at - 1),
   })
   const step = steps[at]
@@ -802,6 +822,15 @@ export const FlowPages = (props: FlowPagesProps): JSX.Element | null => {
   if (step === undefined || ticket === undefined || step.step === "opening") {
     return null
   }
+  if (view.reading !== null)
+    return (
+      <ReadingPage
+        ticket={ticket}
+        n={view.reading}
+        readings={props.readings}
+        onBack={() => flow.dispatch({ type: "reading", n: null })}
+      />
+    )
   return (
     <div className="flex flex-col gap-3">
       {!recording && (

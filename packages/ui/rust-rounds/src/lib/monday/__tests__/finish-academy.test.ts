@@ -13,7 +13,7 @@ import type { CodeHeads, Prepared } from "@rust-rounds/lib/monday/bundle"
 import { prepare } from "@rust-rounds/lib/monday/bundle"
 import type { WhatIfRun } from "@rust-rounds/lib/monday/finish"
 import { finish, programsOf, whatIfsOf } from "@rust-rounds/lib/monday/finish"
-import type { Library } from "@rust-rounds/lib/monday/reader"
+import type { Pages } from "@rust-rounds/lib/monday/reader"
 import {
   SAMPLE_BRIEF,
   SAMPLE_NOW,
@@ -107,15 +107,12 @@ const reading = {
   why: "Each option moves something.",
   url: "https://doc.rust-lang.org/nomicon/moves.html",
   passage: { from: "one two", to: "eleven twelve" },
-  plain: "In plain words.",
+  plain: ["In plain words."],
 }
-const library: Library = {
-  page: () => {
-    const doc = document.implementation.createHTMLDocument()
-    doc.body.innerHTML = "<p>one two three. Ten eleven twelve</p>"
-    return { kind: "page", doc }
-  },
-  onDrive: () => ({ kind: "without" }),
+const page: Pages = () => {
+  const doc = document.implementation.createHTMLDocument()
+  doc.body.innerHTML = "<p>one two three. Ten eleven twelve</p>"
+  return { kind: "page", doc }
 }
 
 /** The sample's values with `items` before the first ticket's academy. */
@@ -176,7 +173,7 @@ describe("finish, the academy on real code (RR38)", () => {
       runs: runsShifted(2),
       tried: { "TB-101/academy/2": failed },
       read,
-      library,
+      page,
     })
     expect(problems(done)).toEqual([])
     const academy = WeekV2Schema.parse(weekOf(done)).tickets[0]?.academy
@@ -199,7 +196,19 @@ describe("finish, the academy on real code (RR38)", () => {
     const { passage: _passage, plain: _plain, ...kept } = reading
     expect(
       WeekV2Schema.parse(weekOf(done)).tickets.map((t) => t.readings)
-    ).toEqual([1, 2, 3].map(() => [{ ...kept, minutes: 1 }]))
+    ).toEqual(
+      ["tb-101-1", "tb-102-1", "tb-103-1"].map((chapter) => [
+        { ...kept, minutes: 1, chapter },
+      ])
+    )
+    // The passages go to the week's published readings, one chapter each.
+    const readings = done.ok ? done.readings : null
+    expect(readings?.week).toBe(ACADEMY_ON_CODE_FROM)
+    expect(readings?.chapters.map(({ id }) => id)).toEqual([
+      "tb-101-1",
+      "tb-102-1",
+      "tb-103-1",
+    ])
     const { expect: _said, ...written } = whatIf
     expect(academy?.[1]).toEqual({
       ...written,
@@ -231,7 +240,7 @@ describe("finish, the academy on real code (RR38)", () => {
       runs: runsShifted(1),
       tried: { "TB-101/academy/1": failed },
       read,
-      library,
+      page,
     })
     expect(problems(done)).toEqual([])
     expect(
@@ -249,7 +258,7 @@ describe("finish, the academy on real code (RR38)", () => {
           runs: runsShifted(1),
           tried: tried === undefined ? {} : { "TB-101/academy/1": tried },
           read,
-          library,
+          page,
         })
       )
     expect(run({ kind: "ran", status: 0, tail: "" })).toEqual([
@@ -274,7 +283,7 @@ describe("finish, the academy on real code (RR38)", () => {
       runs: runsShifted(2),
       tried: { "TB-101/academy/1": failed, "TB-101/academy/2": failed },
       read,
-      library,
+      page,
     })
     expect(problems(done)).toContainEqual(
       expect.stringMatching(
@@ -294,7 +303,7 @@ describe("finish, the academy on real code (RR38)", () => {
       values: valuesWith([noTries, { ...tour, decision: "the oxlint move" }]),
       runs: runsShifted(2),
       read,
-      library,
+      page,
     })
     expect(problems(done)).toEqual(
       expect.arrayContaining([
@@ -320,7 +329,7 @@ describe("finish, the academy on real code (RR38)", () => {
         values: valuesWith([tour]),
         runs: runsShifted(1),
         read,
-        library,
+        page,
       })
     )
     expect(before).toContainEqual(
@@ -334,7 +343,7 @@ describe("finish, the academy on real code (RR38)", () => {
         values: valuesWith([tour]),
         runs: runsShifted(1),
         read,
-        library,
+        page,
       })
     )
     expect(noCode).toContainEqual(

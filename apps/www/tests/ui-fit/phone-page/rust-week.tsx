@@ -30,7 +30,7 @@ const WEEK: NonNullable<RustWeekPorts["week"]> = {
               { kind: "ticket" as const },
               { kind: "fork" as const, fork: 1 },
               { kind: "academy" as const, item: 1 },
-            ].map((place) => ({
+            ].map((place, at) => ({
               for: place,
               source: "ownership-paper" as const,
               what: "What the borrow checker keeps count of",
@@ -38,12 +38,50 @@ const WEEK: NonNullable<RustWeekPorts["week"]> = {
               why: "It names the permissions a move or a borrow takes away, which each option here turns on.",
               minutes: 2,
               url: "https://arxiv.org/abs/2309.04134",
-              chapter: "https://drive.google.com/file/d/sample/view",
+              chapter: `tb-101-${at + 1}`,
             })),
           }
         : ticket
     ),
   },
+}
+
+/** Its readings as published: each shape a passage draws, in and out. */
+const READINGS = {
+  schema: "some-ui.rust-readings/1",
+  week: WEEK.week.id,
+  chapters: [1, 2, 3].map((n) => ({
+    id: `tb-101-${n}`,
+    what: "What the borrow checker keeps count of",
+    passage: [
+      {
+        kind: "text",
+        text: "A path like `queue[i].address` has permissions, which a use of it can take away:",
+        depth: 0,
+      },
+      {
+        kind: "item",
+        mark: "1.",
+        text: "Reading, while it is borrowed.",
+        depth: 0,
+      },
+      {
+        kind: "item",
+        mark: "•",
+        text: "Writing, while anyone looks.",
+        depth: 1,
+      },
+      {
+        kind: "code",
+        code: "let to: &String = &queue[i].address; // a line wider than a phone",
+        depth: 1,
+      },
+    ],
+    credit:
+      "A sample. By nobody, under no terms (https://example.com/a-long-address-with-nowhere-to-break-it).",
+    url: "https://arxiv.org/abs/2309.04134",
+    plain: ["In short: ask who may still use it, and for how long."],
+  })),
 }
 
 /** Midweek, while the sample week is open. */
@@ -74,6 +112,7 @@ function fixturePorts(): RustWeekPorts {
     },
     engage: () => undefined,
     perPoint: true,
+    askReadings: () => Promise.resolve({ kind: "file", body: READINGS }),
     verdicts: false,
   }
 }

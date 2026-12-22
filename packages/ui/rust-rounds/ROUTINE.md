@@ -106,32 +106,27 @@ outside the checkout as `<run>`.
    pasted error the bundle couldn't seed (`notSeeded`), and anything you
    skipped. If nothing was owed, say so in one line.
 
-### The week's reader
+### The week's readings
 
 From 2027-w02 (`READINGS_FROM`), each ticket points at a few short readings
-(RR39, #4153), and each reading is a chapter: a Markdown file of its own in
-`podcast/rust-rounds-readers` on the owner's Drive, so a tap on the phone opens on it.
+(RR39, #4153). The phone opens them inside Rust Rounds, from a public file of
+the week's chapters in `paulgsc/testing` (RR40, #4156): passages of public
+sources and what they say in plain words, never anything of the owner's.
 
-1. `finish` writes each chapter to `<run>/reader` and names the ones Drive
-   doesn't hold. When those are all it lists, read `README — Drive SOP` in My
-   Drive, then create each file it names with the Google Drive connector's
-   `create_file`: `title` the file's name, `parentId` the folder's id
-   (`READERS_FOLDER` in `scripts/library.ts`), `contentMimeType`
-   `text/markdown`, `disableConversionToGoogleType` true, and
-   `base64Content` a reference to the file,
-   `sha256:<its SHA-256>:<its absolute path>`. Never type a chapter's words
-   again.
-2. Run `finish` again. It finds each chapter by its bytes and writes its link
-   into the week, so never write a link or a file's id yourself. If one is
-   still missing, its bytes changed on the way: trash that file and create it
-   once more.
-3. If `finish` had you change a chapter already there, trash the old file.
-   Never touch a file a week that was put links to.
+`finish` writes that file to `<run>/testing/rust-readings/<week>.json`.
+Publish it between Finish and Put, so no week names a chapter that isn't
+there:
 
-Drive never holds a week back. Run `finish` with `--without-reader` when
-`finish` says to, when this session has no Drive connector, or when a chapter
-is still missing after its second try: each reading then opens its source.
-Say so in the summary.
+1. Read it: each passage must be the one you meant.
+2. Clone `paulgsc/testing` with push access (add it with `add_repo`), copy the
+   file to the same path there, and `git add` it.
+3. Run `python3 scripts/guard.py --staged` in that clone, then commit
+   (`data(rust-readings): <week>`) and push to its `main`.
+
+`put` then says whether the week's readings are published. A week is never
+held back for them: if the push fails, put the week, and say so in the
+summary with what `put` said. Push the file as soon as you can; the phone
+asks for it again each time the week is opened.
 
 ## What you write
 
@@ -485,13 +480,13 @@ deliberation screens). Both were in place before this section reached
     and a picture becomes its description. Read the page first. A passage
     stays under one heading, and leaves out nothing that would change its
     meaning.
-  - `plain`: what it says, in plain words, for someone who hasn't read the
-    rest, with anything the passage leans on explained.
+  - `plain`: what it says, in plain words, as a list of paragraphs, for
+    someone who hasn't read the rest, with anything the passage leans on
+    explained. Put code in backticks, and add no other markup.
 
   `finish` fetches each page, and refuses a link that doesn't answer or has no
   such heading, and a passage it can't find there. It counts the minutes, and
-  a chapter takes at most 5. Read each chapter in `<run>/reader` before it
-  goes to Drive: its passage must be the one you meant.
+  a chapter takes at most 5.
 
 - `seed`: on the ticket built from a pasted error, that error's `at` from
   the bundle's `seeds`. Each seed takes exactly one ticket: a small program
@@ -634,8 +629,7 @@ you can't see which ones the owner has started, so you change none.
    after them. Everything else of the week stays as it is, its
    `references` too.
 4. `pnpm monday fold --from <run> --repo paulgsc/server=<run>/server`
-   (leave `--repo` out when the clone failed). This task has no Drive
-   connector, so your ticket's readings open their sources. It runs your ticket's
+   (leave `--repo` out when the clone failed). It runs your ticket's
    programs with rustc and checks the revision as `finish` checks a week.
    Fix every problem it lists and run it again. When the week's file is
    over home's size, shorten your ticket: the week's own tickets stay. Four
@@ -655,7 +649,9 @@ you can't see which ones the owner has started, so you change none.
    the answer alone, though it still runs your ticket: put the answer in
    step 5.
 
-5. `pnpm monday put --from <run>`. It puts the revision, then the answer
+5. Publish `<run>/testing`'s file as "The week's readings" says: it holds the
+   week's chapters with your ticket's added. Then
+   `pnpm monday put --from <run>`. It puts the revision, then the answer
    (`folded`), and never the answer over a revision that wasn't put. When
    a put fails, run the same `put` again from the same `<run>`: a name
    that already holds those bytes takes them again. If the revision's put

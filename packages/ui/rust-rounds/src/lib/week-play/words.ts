@@ -447,9 +447,16 @@ export const WEEK_WORDS = {
       head: "A little to read",
       where: (source: string, part: string, minutes: number): string =>
         `${source} · ${part} · about ${minutes} min`,
-      source: "The source itself",
-      sourceOf: (what: string, source: string): string =>
-        `The source itself: ${what}, in ${source}`,
+      /** The way back to the ticket's step, on an open reading (RR40). */
+      back: (ticket: string): string => `Back to ${ticket}`,
+      passage: "From the source",
+      code: "Code from the source",
+      plain: "In plain words",
+      asking: "Getting this reading…",
+      missed:
+        "This reading isn't on this phone yet. It needs a connection once, then opens anywhere.",
+      askAgain: "Try again",
+      source: "Open the source",
     },
     /** The commands bubble (RR37, C2611): what each command for the box does. */
     commands: {

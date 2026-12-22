@@ -6,14 +6,18 @@
  */
 import { spawnSync } from "node:child_process"
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { parseArgs } from "node:util"
 import type { RustcRun } from "@rust-rounds/lib/formats"
+import {
+  ReadingsFileSchema,
+  readingsPath,
+} from "@rust-rounds/lib/formats/chapter"
 import { CodeRepoSchema } from "@rust-rounds/lib/formats/code-ref"
 import { ACADEMY_ON_CODE_FROM } from "@rust-rounds/lib/formats/week-id"
 import type { CodeHeads, Prepared } from "@rust-rounds/lib/monday/bundle"
 import { prepare } from "@rust-rounds/lib/monday/bundle"
-import type { WhatIfRun } from "@rust-rounds/lib/monday/finish"
+import type { Finished, WhatIfRun } from "@rust-rounds/lib/monday/finish"
 import { finish, programsOf, whatIfsOf } from "@rust-rounds/lib/monday/finish"
 import { fold, foldsAtOnce } from "@rust-rounds/lib/monday/fold"
 import { notesNamed } from "@rust-rounds/lib/monday/mailbox"
@@ -46,12 +50,12 @@ import { z } from "zod"
 import type { Apart } from "./apart"
 import { apart } from "./apart"
 
-import { libraryFor } from "./library"
+import { publishedLine, publishedReadings, sourcePages } from "./readings"
 
 const USAGE = [
   "usage: monday pull --to <dir>",
   "       monday prepare --from <dir> [--now <instant>] [--repo <owner/repo>=<clone>]…",
-  "       monday finish --from <dir> [--without-reader]",
+  "       monday finish --from <dir>",
   "       monday fold --from <dir> [--now <instant>] [--repo <owner/repo>=<clone>]…",
   "       monday put --from <dir>",
 ]
@@ -382,7 +386,7 @@ async function tryWhatIfs(
  * The bundle `prepare` wrote is made again from the same folder and moment,
  * so `finish` builds from code's facts, never from a bundle edited since.
  */
-async function finishIn(dir: string, withoutReader: boolean): Promise<void> {
+async function finishIn(dir: string): Promise<void> {
   const held = z
     .object({ now: z.iso.datetime() })
     .safeParse(await readJson(join(dir, "bundle.json")))
@@ -411,16 +415,14 @@ async function finishIn(dir: string, withoutReader: boolean): Promise<void> {
     runs,
     tried,
     read: readerOf(code),
-    library: await libraryFor(
-      dir,
+    page: await sourcePages(
       parsed.success ? (parsed.data.week?.tickets ?? []) : [],
-      bundle.next?.id ?? null,
-      withoutReader
+      bundle.next?.id ?? null
     ),
   })
   if (!finished.ok)
     fail(["not ready:", ...finished.problems.map((p) => `- ${p}`)])
-  await writeOut(dir, finished.files)
+  await writeOut(dir, finished)
 }
 
 /**
@@ -440,7 +442,7 @@ async function foldIn(
   const early = foldsAtOnce(brief, now, values)
   if (early !== null) {
     if (!early.ok) fail(["not ready:", ...early.problems.map((p) => `- ${p}`)])
-    return writeOut(dir, early.files)
+    return writeOut(dir, early)
   }
   const parsed = FoldValuesSchema.safeParse(values)
   const tickets = parsed.success ? parsed.data.tickets : []
@@ -460,29 +462,38 @@ async function foldIn(
     tried,
     heads: headsOf(code),
     read: readerOf(code),
-    library: await libraryFor(
-      dir,
-      tickets,
-      parsed.success ? parsed.data.week : null,
-      // The on-call task has no Drive connector (C2752).
-      true
-    ),
+    page: await sourcePages(tickets, parsed.success ? parsed.data.week : null),
+    published: parsed.success
+      ? await publishedReadings(parsed.data.week)
+      : null,
   })
   if (!folded.ok) fail(["not ready:", ...folded.problems.map((p) => `- ${p}`)])
-  await writeOut(dir, folded.files)
+  await writeOut(dir, folded)
 }
 
-/** `files` in `<run>/out`, in place of what was there, listed. */
+/**
+ * What was made, in place of what was there, listed: the files to put in
+ * `<run>/out`, and the week's readings to publish in `<run>/testing`, at
+ * their path in `paulgsc/testing`.
+ */
 async function writeOut(
   dir: string,
-  files: ReadonlyArray<{ readonly name: string; readonly body: unknown }>
+  { files, readings }: Extract<Finished, { ok: true }>
 ): Promise<void> {
-  await rm(join(dir, "out"), { recursive: true, force: true })
+  for (const made of ["out", "testing"])
+    await rm(join(dir, made), { recursive: true, force: true })
   await mkdir(join(dir, "out"))
   for (const file of files) {
     await writeFile(join(dir, "out", file.name), jsonText(file.body))
   }
-  console.log(["ready:", ...files.map((f) => `- ${f.name}`)].join("\n"))
+  const lines = files.map((f) => `- ${f.name}`)
+  if (readings !== null) {
+    const path = readingsPath(readings.week)
+    await mkdir(dirname(join(dir, "testing", path)), { recursive: true })
+    await writeFile(join(dir, "testing", path), jsonText(readings))
+    lines.unshift(`- testing/${path}, to push to paulgsc/testing first`)
+  }
+  console.log(["ready:", ...lines].join("\n"))
 }
 
 /** Puts every file in `<run>/out` into `brief`: a week first, an answer last. */
@@ -506,6 +517,10 @@ async function putFrom(dir: string): Promise<void> {
     failed ||= !ok
     lines.push(`${file.name}: ${status}${ok ? "" : ` ${text.trim()}`}`)
   }
+  for (const { body } of await jsonFilesIn(
+    join(dir, "testing", "rust-readings")
+  ))
+    lines.push(await publishedLine(ReadingsFileSchema.parse(body)))
   console.log(lines.join("\n"))
   if (failed) fail(["a put was refused"])
 }
@@ -518,7 +533,6 @@ await runCommand(async () => {
       from: { type: "string" },
       now: { type: "string" },
       repo: { type: "string", multiple: true },
-      "without-reader": { type: "boolean", default: false },
     },
   })
   const [command] = positionals
@@ -536,7 +550,7 @@ await runCommand(async () => {
     }
     case "finish": {
       if (values.from === undefined) fail(USAGE)
-      return finishIn(here(values.from), values["without-reader"])
+      return finishIn(here(values.from))
     }
     case "fold": {
       if (values.from === undefined) fail(USAGE)

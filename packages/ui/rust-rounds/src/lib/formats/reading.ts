@@ -9,6 +9,8 @@
 import { TextSchema } from "@rust-rounds/lib/formats"
 import { z } from "zod"
 
+import { ChapterIdSchema } from "./chapter"
+
 const RUST_PROJECT = {
   by: "the Rust Project contributors",
   licence: "MIT or Apache-2.0",
@@ -109,9 +111,6 @@ const ReadingPlaceSchema = z.discriminatedUnion("kind", [
 ])
 export type ReadingPlace = z.infer<typeof ReadingPlaceSchema>
 
-/** A chapter's own page on Drive. */
-const CHAPTER_LINK = /^https:\/\/drive\.google\.com\/file\/d\/[\w-]+\/view$/
-
 const ReadingFields = z.strictObject({
   for: ReadingPlaceSchema,
   source: SourceSchema,
@@ -125,11 +124,8 @@ const ReadingFields = z.strictObject({
   minutes: z.int().min(1).max(READING_MINUTES_MOST),
   /** The part in the source itself, by its anchor. */
   url: z.url({ protocol: /^https$/ }),
-  /** Its chapter on the owner's Drive; left out when the routine couldn't put it there. */
-  chapter: z
-    .string()
-    .regex(CHAPTER_LINK, "a chapter is a file's own page on Drive")
-    .optional(),
+  /** Its chapter in the week's published readings (`./chapter`). */
+  chapter: ChapterIdSchema,
 })
 
 const inItsSource = ({
@@ -159,7 +155,7 @@ export type Reading = z.infer<typeof ReadingSchema>
  * A reading as the Monday routine's model writes it: where the passage starts
  * and ends on the source's page, by its words there, and what it says in
  * plain words, which become its chapter. Never the passage itself, its
- * minutes or its chapter's link, which are code's.
+ * minutes or its chapter's id, which are code's.
  */
 export const ReadingValuesSchema = ReadingFields.omit({
   minutes: true,
@@ -167,7 +163,8 @@ export const ReadingValuesSchema = ReadingFields.omit({
 })
   .extend({
     passage: z.strictObject({ from: TextSchema, to: TextSchema }),
-    plain: TextSchema,
+    /** A paragraph each. */
+    plain: z.array(TextSchema).min(1),
   })
   .refine(inItsSource, ELSEWHERE)
 export type ReadingValues = z.infer<typeof ReadingValuesSchema>

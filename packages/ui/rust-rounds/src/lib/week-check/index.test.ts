@@ -347,6 +347,7 @@ describe("readWeek, a /2 week", () => {
       part: "Its first paragraph",
       why: "Each option moves something.",
       minutes: 2,
+      chapter: "tb-101-1",
       url: "https://doc.rust-lang.org/nomicon/checked-uninit.html",
     }
     const value = edited((week) => {

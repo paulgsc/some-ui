@@ -17,6 +17,12 @@ import type { CommandsRuntime } from "@rust-rounds/lib/box-commands/runtime"
 import { commandsRuntime } from "@rust-rounds/lib/box-commands/runtime"
 import type { DecisionsSent } from "@rust-rounds/lib/decisions"
 import { atSend } from "@rust-rounds/lib/decisions"
+import type {
+  AskReadings,
+  ReadingsAnswer,
+  WeekReadings,
+} from "@rust-rounds/lib/readings"
+import { weekReadings } from "@rust-rounds/lib/readings"
 import type { HeldWeek } from "@rust-rounds/lib/weeks"
 import type { WorkPorts } from "@rust-rounds/lib/work-tracker/runtime"
 import type { KeyedStorage, RustAskBody } from "@some-ui/core-utils"
@@ -170,6 +176,12 @@ export type RustWeekPorts = {
    * (RR34). Absent, the week offers no focus.
    */
   readonly askRoutine?: (ask: RustAskBody) => boolean
+  /**
+   * Asks for a week's published readings (RR40, `lib/readings`), where this
+   * build may reach them; never rejects. Absent, a reading shows only what
+   * this phone keeps.
+   */
+  readonly askReadings?: AskReadings
   /** Note `take`'s audio from home (MD8's read), asked once; never rejects. */
   readonly homeAudio?: (take: string) => Promise<Blob | null>
   /** What plays a take from home. */
@@ -260,6 +272,8 @@ export type RustWeek = {
    * flow runs and the phone can copy; else null.
    */
   readonly commands: CommandsRuntime | null
+  /** The week's readings on this phone (RR40). */
+  readonly readings: WeekReadings
   /** The screen is showing. Returns the detach. */
   readonly attach: () => () => void
 }
@@ -386,6 +400,12 @@ export function createRustWeek(ports: RustWeekPorts): RustWeek {
     flow !== null && ports.copy !== undefined && ports.copy !== null
       ? commandsRuntime(ports.copy)
       : null
+  const readings = weekReadings(
+    week,
+    ports.storage,
+    ports.askReadings ??
+      ((): Promise<ReadingsAnswer> => Promise.resolve({ kind: "missed" }))
+  )
   const readAtHome = (): WeekAtHome =>
     weekAtHome(sends.list() ?? [], week, ports.homeHolds, homeSaid)
   let atHome = readAtHome()
@@ -477,6 +497,7 @@ export function createRustWeek(ports: RustWeekPorts): RustWeek {
         : focusRuntime(week.id, ports.now, askRoutine),
     handOff,
     commands,
+    readings,
     paste: pasteRuntime(
       ports.takes,
       pasteStores(ports.storage),
@@ -506,6 +527,7 @@ export function createRustWeek(ports: RustWeekPorts): RustWeek {
       // Opening reads what is kept at once, so a week already sent holds
       // its last send here; one sent later in this opening is not asked.
       const detach = bundle.attach()
+      readings.ask()
       lookHome(true)
       const stopHome = bundle.subscribe(() => lookHome())
       const stopHeld = ports.onHomeHolds(() => lookHome(true))

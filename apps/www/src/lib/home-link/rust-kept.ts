@@ -17,10 +17,12 @@ import {
   currentWeek,
   exchangeRustRounds,
   keptGoing,
+  takeAllReadings,
   weekSendKey,
 } from "@some-ui/rust-rounds"
 
 import { phoneRounds, phoneWeeks } from "@/lib/rust-rounds"
+import { askReadings } from "@/lib/rust-rounds/readings"
 import { browserLocalStorage } from "@/lib/tenant/storage"
 
 import { homeLink, pairing } from "./index"
@@ -144,6 +146,14 @@ export async function exchangeRustRoundsLane(
 ): Promise<HomeExchanged> {
   const done = await exchangeRustRounds(phoneRounds(), phoneWeeks(), send)
   if (done.kind !== "synced") return done
+  // Beside the lane, never in its way: home has no part in these (RR40).
+  void takeAllReadings(
+    browserLocalStorage,
+    phoneWeeks()
+      .held()
+      .weeks.map(({ week }) => week),
+    askReadings
+  )
   const serves = servesNow() === "fits"
   const kept = await sendRustKept(
     send,

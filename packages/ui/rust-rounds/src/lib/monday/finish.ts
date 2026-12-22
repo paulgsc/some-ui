@@ -25,9 +25,9 @@
  *   it stood before a fix) and copies the lines in from that commit (`read`),
  *   refusing a file or lines that aren't there. From `REAL_CODE_FROM`, at
  *   least one ticket reads each repository the bundle gives a commit for;
- * - **a reading's minutes and its chapter's link** (RR39, #4153): the model
- *   writes the passage and says it plainly, and `@rust-rounds/lib/monday/reader`
- *   holds the passage to the source's page and finds the chapter on Drive.
+ * - **a reading's passage and its minutes** (RR39, #4153): the model names
+ *   the passage and says it plainly, and `@rust-rounds/lib/monday/reader`
+ *   copies it from the source's page into the week's published readings.
  *
  * What it holds beyond the parsers: each deep dive said in 2 to 5 minutes
  * (C103), every question, best, beside and deep dive scene within the
@@ -39,6 +39,8 @@ import type { Judged } from "@rust-rounds/lib/decay"
 import { chartOf, recordOf, roleAt } from "@rust-rounds/lib/decay"
 import type { Expect, RustcRun } from "@rust-rounds/lib/formats"
 import { expectMatches } from "@rust-rounds/lib/formats"
+import type { ReadingsFile } from "@rust-rounds/lib/formats/chapter"
+import { readingsFile } from "@rust-rounds/lib/formats/chapter"
 import {
   MONDAY_TICKETS_MOST,
   ReferenceSchema,
@@ -65,8 +67,8 @@ import type {
   History,
 } from "@rust-rounds/lib/monday/bundle"
 import { judgedOf, judgedWeek } from "@rust-rounds/lib/monday/bundle"
-import type { Library } from "@rust-rounds/lib/monday/reader"
-import { NO_LIBRARY, readingsOf } from "@rust-rounds/lib/monday/reader"
+import type { Pages, Reader } from "@rust-rounds/lib/monday/reader"
+import { NO_PAGES, readingsOf } from "@rust-rounds/lib/monday/reader"
 import { AREAS } from "@rust-rounds/lib/monday/topics"
 import type {
   AcademyItemValues,
@@ -215,7 +217,12 @@ export type WhatIfRun =
 type BriefFile = { readonly name: string; readonly body: unknown }
 
 export type Finished =
-  | { readonly ok: true; readonly files: ReadonlyArray<BriefFile> }
+  | {
+      readonly ok: true
+      readonly files: ReadonlyArray<BriefFile>
+      /** The week's readings to publish (RR40), or null when it points at none. */
+      readonly readings: ReadingsFile | null
+    }
   | { readonly ok: false; readonly problems: ReadonlyArray<string> }
 
 const wordCount = (text: string): number =>
@@ -721,7 +728,7 @@ export function ticketOf(
   heads: CodeHeads | null,
   tried: Readonly<Record<string, WhatIfRun>>,
   read: ReadFile,
-  library: Library,
+  reader: Reader,
   problems: Array<string>
 ): { ticket: WeekV2["tickets"][number]; refused: boolean } {
   const {
@@ -731,7 +738,7 @@ export function ticketOf(
     readings: _given,
     ...rest
   } = values
-  const readings = readingsOf(values, week, library, problems)
+  const readings = readingsOf(values, week, reader, problems)
   const code = codeOf(values, heads, read, problems)
   const said = problems.length
   const academy = academyOf(values, week, heads, tried, read, problems)
@@ -784,7 +791,7 @@ function buildWeek(
   runs: Readonly<Record<string, RustcRun>>,
   tried: Readonly<Record<string, WhatIfRun>>,
   read: ReadFile,
-  library: Library,
+  reader: Reader,
   problems: Array<string>
 ): { file: WeekV2; held: Week } | null {
   const next = bundle.next
@@ -896,7 +903,7 @@ function buildWeek(
         next.code,
         tried,
         read,
-        library,
+        reader,
         problems
       )
       if (built.refused) refused.any = true
@@ -974,7 +981,7 @@ export function finish({
   runs,
   tried = {},
   read = (): ReturnType<ReadFile> => ({ kind: "no-clone" }),
-  library = NO_LIBRARY,
+  page = NO_PAGES,
 }: {
   readonly bundle: Bundle
   readonly history: History
@@ -991,7 +998,8 @@ export function finish({
    * next week's real code; none given, none read.
    */
   readonly read?: ReadFile
-  readonly library?: Library
+  /** The pages next week's readings are copied from (RR39). */
+  readonly page?: Pages
 }): Finished {
   const parsed = ValuesSchema.safeParse(input)
   if (!parsed.success) {
@@ -1007,7 +1015,8 @@ export function finish({
     ({ week, rev }) =>
       `brief: the newest revision of ${week} is r${rev}, which this build doesn't read; pull main and run again`
   )
-  const built = buildWeek(bundle, values, runs, tried, read, library, problems)
+  const reader: Reader = { page, chapters: [] }
+  const built = buildWeek(bundle, values, runs, tried, read, reader, problems)
   const week = built?.held ?? null
 
   const owed = new Set(bundle.essays.map((e) => e.week))
@@ -1038,6 +1047,10 @@ export function finish({
   if (problems.length > 0) return { ok: false, problems }
   return {
     ok: true,
+    readings:
+      week === null || reader.chapters.length === 0
+        ? null
+        : readingsFile(week.id, reader.chapters),
     files: [
       ...essays.map((essay) => ({
         name: `rust-essay-${essay.week.id}.json`,

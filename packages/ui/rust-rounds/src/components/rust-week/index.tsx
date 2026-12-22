@@ -27,6 +27,7 @@ import {
 } from "@rust-rounds/components/work-tracker"
 import type { CommandsRuntime } from "@rust-rounds/lib/box-commands/runtime"
 import type { Ticket, Week } from "@rust-rounds/lib/formats/week"
+import type { WeekReadings } from "@rust-rounds/lib/readings"
 import type { FlowRuntime } from "@rust-rounds/lib/week-play/flow-runtime"
 import type { HandOffRuntime } from "@rust-rounds/lib/week-play/hand-off"
 import type { PasteRuntime } from "@rust-rounds/lib/week-play/paste"
@@ -778,6 +779,7 @@ const Screen = (
     onFocus?: () => void
     handOff: HandOffRuntime | null
     commands: CommandsRuntime | null
+    readings: WeekReadings
   }
 ): JSX.Element => {
   const { state, dispatch, held } = props
@@ -821,6 +823,7 @@ const Screen = (
             friction={props.friction}
             handOff={props.handOff}
             commands={props.commands}
+            readings={props.readings}
           />
         )
       }
@@ -963,6 +966,7 @@ const WeekScreens = ({ ports, back, onRounds }: RustWeekProps): JSX.Element => {
             : { onFocus: () => week.focus?.open() })}
           handOff={week.handOff}
           commands={week.commands}
+          readings={week.readings}
           {...(onRounds === undefined ? {} : { onRounds })}
         />
       )}

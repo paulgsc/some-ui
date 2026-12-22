@@ -20,6 +20,8 @@
  * `fold` gives the answer alone.
  */
 import type { RustcRun } from "@rust-rounds/lib/formats"
+import type { ReadingsFile } from "@rust-rounds/lib/formats/chapter"
+import { readingsFile } from "@rust-rounds/lib/formats/chapter"
 import type { Week } from "@rust-rounds/lib/formats/week"
 import {
   ACADEMY_MIN,
@@ -30,8 +32,8 @@ import type { CodeHeads, MailboxFile } from "@rust-rounds/lib/monday/bundle"
 import { briefWeeks, newerRevisions } from "@rust-rounds/lib/monday/bundle"
 import type { Finished, WhatIfRun } from "@rust-rounds/lib/monday/finish"
 import { checkBuilt, ticketOf } from "@rust-rounds/lib/monday/finish"
-import type { Library } from "@rust-rounds/lib/monday/reader"
-import { NO_LIBRARY } from "@rust-rounds/lib/monday/reader"
+import type { Pages, Reader } from "@rust-rounds/lib/monday/reader"
+import { NO_PAGES } from "@rust-rounds/lib/monday/reader"
 import type { FoldValues } from "@rust-rounds/lib/monday/values"
 import { FoldValuesSchema } from "@rust-rounds/lib/monday/values"
 import {
@@ -134,7 +136,7 @@ function gate(
       week.tickets.some((ticket) => ticket.focus === values.focus)
     )
   )
-    return { done: { ok: true, files: [answer] } }
+    return { done: { ok: true, files: [answer], readings: null } }
   const opens = Date.parse(before.week.opens)
   const due = Date.parse(before.week.due)
   if (now.getTime() < opens || now.getTime() > due)
@@ -170,7 +172,8 @@ export function fold({
   tried = {},
   heads,
   read,
-  library = NO_LIBRARY,
+  page = NO_PAGES,
+  published = null,
 }: {
   /** The mailbox's `brief` folder's weeks, as `monday pull` writes them. */
   readonly brief: ReadonlyArray<MailboxFile>
@@ -183,15 +186,19 @@ export function fold({
   /** Each repository's commit, from the clones given (RR32); none given, none read. */
   readonly heads: CodeHeads
   readonly read: ReadFile
-  readonly library?: Library
+  /** The pages the new tickets' readings are copied from (RR39). */
+  readonly page?: Pages
+  /** The open week's readings as published, which the new tickets' join (RR40). */
+  readonly published?: ReadingsFile | null
 }): Finished {
   const gated = gate(brief, now, input)
   if ("done" in gated) return gated.done
   const { values, before, newest, answer } = gated
 
   const problems: Array<string> = []
+  const reader: Reader = { page, chapters: [] }
   const built = values.tickets.map((ticket) =>
-    ticketOf(ticket, values.week, heads, tried, read, library, problems)
+    ticketOf(ticket, values.week, heads, tried, read, reader, problems)
   )
   // An academy item refused leaves the ticket short: fold stops there.
   if (built.some(({ refused }) => refused)) return { ok: false, problems }
@@ -253,6 +260,16 @@ export function fold({
   const rev = newest + 1
   return {
     ok: true,
+    readings:
+      reader.chapters.length === 0
+        ? null
+        : readingsFile(values.week, [
+            // A run that published and ended before its put publishes again.
+            ...(published?.chapters ?? []).filter(
+              ({ id }) => !reader.chapters.some((made) => made.id === id)
+            ),
+            ...reader.chapters,
+          ]),
     files: [
       { name: `rust-week-${values.week}-r${rev}.json`, body: file.data },
       answer,

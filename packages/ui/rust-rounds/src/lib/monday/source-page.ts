@@ -1,7 +1,7 @@
 /**
  * A passage copied out of a source's page (RR39, C2751), as a ticket's real
  * code is copied from its commit: the model names where it starts and ends,
- * and code takes everything between, as Markdown. So no word of a passage is
+ * and code takes everything between, as the blocks the phone draws. So no word of a passage is
  * ever the model's, and none is left out of the middle.
  *
  * It takes whole blocks (a paragraph, a list item, a code block), from the
@@ -10,19 +10,20 @@
  * label, a footnote's number, a snippet's hidden lines) are not its words,
  * and a picture is said to be there. The page is only read.
  */
+import type { PassageBlock } from "@rust-rounds/lib/formats/chapter"
 
 /** Where a passage starts and ends, by the page's own words there. */
 export type Span = { readonly from: string; readonly to: string }
 
 export type Copied =
-  | { readonly ok: true; readonly markdown: string }
+  | { readonly ok: true; readonly passage: ReadonlyArray<PassageBlock> }
   | { readonly ok: false; readonly why: string }
 
-/** One block of a page: its element, its words, and its Markdown. */
+/** One block of a page: its element, its words, and what it is drawn as. */
 type Block = {
   readonly el: Element
   readonly words: string
-  readonly markdown: string
+  readonly drawn: ReadonlyArray<PassageBlock>
 }
 
 /** What mdBook, rustdoc and arXiv draw around a page's words. */
@@ -84,86 +85,59 @@ const textOf = (node: Node): string =>
     ? (node.nodeValue ?? "")
     : childrenOf(node).map(textOf).join("")
 
-/** `text` as code, fenced by more backticks than it holds. */
-const inlineCode = (text: string): string => {
-  const words = text.replace(/\s+/g, " ")
-  return words.includes("`") ? `\`\` ${words} \`\`` : `\`${words}\``
-}
-
-type Inline = (el: Element, inner: () => string) => string
-
-const asWritten: Inline = (_, inner) => inner()
-const slanted: Inline = (_, inner) => `*${inner().trim()}*`
-const heavy: Inline = (_, inner) => `**${inner().trim()}**`
-
-/** The elements that mean something on a line; any other is its words. */
-const INLINE: Readonly<Record<string, Inline | undefined>> = {
-  CODE: (el) => inlineCode(textOf(el)),
-  EM: slanted,
-  I: slanted,
-  STRONG: heavy,
-  B: heavy,
-  SUP: (_, inner) => `^${inner()}`,
-  SUB: (_, inner) => `\\_${inner()}`,
-  BR: () => " ",
-  IMG: (el) => `(a picture: ${el.getAttribute("alt") ?? "not described"})`,
-}
-
-/** What a node says on a line of Markdown. */
+/** A node's words as the phone draws them: code in backticks, a power as `2^29`. */
 function inline(node: Node): string {
-  if (!isElement(node))
-    return textOf(node)
-      .replace(/\s+/g, " ")
-      .replace(/[\\`*_<>[\]#~|]/g, "\\$&")
-  const inner = (): string => childrenOf(node).map(inline).join("")
-  return (INLINE[node.tagName] ?? asWritten)(node, inner)
+  if (!isElement(node)) return textOf(node)
+  const inner = childrenOf(node).map(inline).join("")
+  if (node.tagName === "CODE")
+    return inner.includes("`") ? inner : `\`${inner}\``
+  if (node.tagName === "SUP") return `^${inner}`
+  if (node.tagName === "SUB") return `_${inner}`
+  if (node.tagName === "BR") return " "
+  if (node.tagName === "IMG")
+    return `(A picture: ${node.getAttribute("alt") ?? "not described"})`
+  return inner
 }
 
-const indented = (text: string, by: string): string =>
-  text.replace(/\n(?=[^\n])/g, `\n${by}`)
+const lineOf = (nodes: ReadonlyArray<Node>): string =>
+  nodes.map(inline).join("").replace(/\s+/g, " ").trim()
 
 /** A list item's own mark: its number in a numbered list. */
 function markOf(item: Element): string {
   const list = item.parentElement
-  if (list?.tagName !== "OL") return "- "
+  if (list?.tagName !== "OL") return "•"
   const at = [...list.children].indexOf(item)
-  return `${Number(list.getAttribute("start") ?? "1") + at}. `
+  return `${Number(list.getAttribute("start") ?? "1") + at}.`
 }
 
-type AsBlock = (el: Element) => string
-
-const headed: AsBlock = (el) => `**${flow(el)}**`
-
-/** The blocks Markdown marks; any other is its own flow. */
-const MARKED: Readonly<Record<string, AsBlock | undefined>> = {
-  PRE: (el) => {
-    const code = textOf(el).replace(/\s+$/, "")
-    const fence = code.includes("```") ? "````" : "```"
-    return `${fence}\n${code}\n${fence}`
-  },
-  LI: (el) => {
-    const mark = markOf(el)
-    return `${mark}${indented(flow(el), " ".repeat(mark.length))}`
-  },
-  TR: (el) => [...el.children].map((cell) => flow(cell)).join(" · "),
-  BLOCKQUOTE: (el) => flow(el).replace(/^/gm, "> ").replace(/ +$/gm, ""),
-  H1: headed,
-  H2: headed,
-  H3: headed,
-  H4: headed,
-  H5: headed,
-  H6: headed,
+/** What a whole block is drawn as, the blocks inside it a step further in. */
+function drawnOf(el: Element, depth: number): Array<PassageBlock> {
+  if (el.tagName === "PRE") {
+    const code = textOf(el).replace(/^\n+|\s+$/g, "")
+    return code === "" ? [] : [{ kind: "code", code, depth }]
+  }
+  if (el.tagName === "TR") {
+    const text = childrenOf(el)
+      .map((cell) => lineOf([cell]))
+      .filter((cell) => cell !== "")
+      .join(" · ")
+    return text === "" ? [] : [{ kind: "text", text, depth }]
+  }
+  if (el.tagName === "BLOCKQUOTE") return insideOf(el, depth + 1)
+  if (el.tagName !== "LI") return insideOf(el, depth)
+  const [first, ...rest] = insideOf(el, depth + 1)
+  const mark = markOf(el)
+  return first?.kind === "text"
+    ? [{ kind: "item", mark, text: first.text, depth }, ...rest]
+    : [
+        { kind: "item", mark, text: "", depth },
+        ...(first === undefined ? [] : [first]),
+        ...rest,
+      ]
 }
 
-/** A block as Markdown, the blocks inside it included. */
-const blockMarkdown = (el: Element): string => (MARKED[el.tagName] ?? flow)(el)
-
-/** Everything in `el`, its loose words as paragraphs between its blocks. */
-function flow(el: Element): string {
-  return blocksIn(el)
-    .map((block) => block.markdown)
-    .join("\n\n")
-}
+const insideOf = (el: Element, depth: number): Array<PassageBlock> =>
+  blocksIn(el, depth).flatMap((block) => block.drawn)
 
 /** A whole block's words: those of the blocks inside it, or a row's cells, kept apart. */
 function wordsOf(el: Element): string {
@@ -178,13 +152,17 @@ function wordsOf(el: Element): string {
 }
 
 /** The blocks of `el` in order: none of its words left out, and a picture said to be there. */
-function blocksIn(el: Element): Array<Block> {
+function blocksIn(el: Element, depth = 0): Array<Block> {
   const blocks: Array<Block> = []
   let loose: Array<Node> = []
   const settle = (): void => {
-    const markdown = loose.map(inline).join("").trim()
-    if (markdown !== "")
-      blocks.push({ el, words: plain(loose.map(textOf).join("")), markdown })
+    const text = lineOf(loose)
+    if (text !== "")
+      blocks.push({
+        el,
+        words: plain(loose.map(textOf).join("")),
+        drawn: [{ kind: "text", text, depth }],
+      })
     loose = []
   }
   for (const node of childrenOf(el)) {
@@ -198,12 +176,12 @@ function blocksIn(el: Element): Array<Block> {
       blocks.push({
         el: node,
         words: wordsOf(node),
-        markdown: blockMarkdown(node),
+        drawn: drawnOf(node, depth),
       })
-    else blocks.push(...blocksIn(node))
+    else blocks.push(...blocksIn(node, depth))
   }
   settle()
-  return blocks.filter(({ markdown }) => markdown !== "")
+  return blocks.filter(({ drawn }) => drawn.length > 0)
 }
 
 /** Whether `el` is a heading a link can open on. */
@@ -267,7 +245,7 @@ function unnamed(
   }
 }
 
-/** The passage `span` names in the section of `doc` that `url` opens on, as Markdown. */
+/** The passage `span` names in the section of `doc` that `url` opens on. */
 export function copyPassage(doc: Document, url: string, span: Span): Copied {
   const section = sectionOf(doc, url)
   if (section === null)
@@ -297,9 +275,8 @@ export function copyPassage(doc: Document, url: string, span: Span): Copied {
     }
   return {
     ok: true,
-    markdown: rest
+    passage: rest
       .slice(0, rest.indexOf(last) + 1)
-      .map((block) => block.markdown)
-      .join("\n\n"),
+      .flatMap((block) => block.drawn),
   }
 }

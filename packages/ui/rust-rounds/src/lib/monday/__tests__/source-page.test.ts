@@ -5,6 +5,7 @@
  * lists, snippets, notes, powers, the page's own marks), and ends that name
  * nothing, or more than one place.
  */
+import type { PassageBlock } from "@rust-rounds/lib/formats/chapter"
 import type { Copied, Span } from "@rust-rounds/lib/monday/source-page"
 import { copyPassage } from "@rust-rounds/lib/monday/source-page"
 import { describe, expect, it } from "vitest"
@@ -41,32 +42,33 @@ const copy = (anchor: string, span: Span): Copied => {
   doc.documentElement.innerHTML = HTML
   return copyPassage(doc, `https://doc.rust-lang.org/x.html${anchor}`, span)
 }
+/** A paragraph as the phone draws it. */
+const text = (words: string, depth = 0): PassageBlock => ({
+  kind: "text",
+  text: words,
+  depth,
+})
 const why = (copied: Copied): string => (copied.ok ? "" : copied.why)
 
 describe("a passage copied from its source", () => {
   it("is everything between its ends, in order, without the page's own marks", () => {
     const whole = {
       ok: true,
-      markdown: `The modes, \`Vec<T>\` included, aren’t “magic”:
-
-1. Immutable borrow, up to 2^29.
-
-2. Move.
-
-   - By value \\<always\\>.
-
-\`\`\`
-let c = || s.push("x"); // one
-c();
-\`\`\`
-
-(a picture: A stack and a heap)
-
-Mode · Takes
-
-Loose words, linked.
-
-> A note.`,
+      passage: [
+        text("The modes, `Vec<T>` included, aren’t “magic”:"),
+        { ...text("Immutable borrow, up to 2^29."), kind: "item", mark: "1." },
+        { ...text("Move."), kind: "item", mark: "2." },
+        { ...text("By value <always>.", 1), kind: "item", mark: "•" },
+        {
+          kind: "code",
+          code: 'let c = || s.push("x"); // one\nc();',
+          depth: 0,
+        },
+        text("(A picture: A stack and a heap)"),
+        text("Mode · Takes"),
+        text("Loose words, linked."),
+        text("A note.", 1),
+      ],
     }
     const span = { from: "The modes, `Vec<T>` included, aren't", to: "A note." }
     expect(copy("#modes", span)).toEqual(whole)
@@ -82,7 +84,9 @@ Loose words, linked.
     )
     expect(copy("#modes", { from: "Immutable", to: "229." })).toEqual({
       ok: true,
-      markdown: "1. Immutable borrow, up to 2^29.",
+      passage: [
+        { ...text("Immutable borrow, up to 2^29."), kind: "item", mark: "1." },
+      ],
     })
   })
 
@@ -95,7 +99,7 @@ Loose words, linked.
     ).toBe(true)
     expect(copy("", { from: "A closure", to: "closure value." })).toEqual({
       ok: true,
-      markdown: "A closure expression produces a *closure value*.",
+      passage: [text("A closure expression produces a closure value.")],
     })
   })
 
