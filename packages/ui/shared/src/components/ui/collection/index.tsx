@@ -142,7 +142,7 @@ export type CollectionProps<
   actsOf?: (record: R) => ReadonlyArray<ActEdge>
   /**
    * A part the host draws beside the record outside selection, when it draws
-   * an edge its own way (Takes' mark of what uses a take, INUSE).
+   * an edge its own way (My data's mark of what uses a take, INUSE).
    */
   aside?: (record: R) => ReactNode
   /**
@@ -404,21 +404,21 @@ export const Collection = <
     }
     const look = preview?.(record) ?? null
     const owned = actsOf?.(record) ?? []
+    // The words start past a preview, or the room one keeps.
+    const beside = look !== null || (!openable && preview !== undefined)
     return (
       <li key={row.id} className="space-y-1 px-3 py-2">
         {/* The acts wrap under the words when they don't fit beside them. */}
         <div className="flex min-h-12 flex-wrap items-center gap-3">
-          {look === null ? (
-            openable ? null : (
-              <span className="size-11 shrink-0 self-start" aria-hidden />
-            )
-          ) : (
+          {look !== null ? (
             <PreviewButton edge={look} />
-          )}
+          ) : beside ? (
+            <span className="size-11 shrink-0" aria-hidden />
+          ) : null}
           {page !== null && Link !== undefined ? (
             <CardLink
               asChild
-              className="min-h-12 min-w-0 flex-1 basis-40 px-4 py-2"
+              className="min-h-12 min-w-0 flex-1 basis-52 px-4 py-2"
             >
               <Link page={page}>
                 <CardLinkBody className="gap-0">
@@ -441,12 +441,14 @@ export const Collection = <
           )}
         </div>
         {ups.length === 0 || Link === undefined ? null : (
-          <div className="flex flex-wrap gap-x-3 pl-14 text-xs">
+          <div
+            className={cn("flex flex-wrap gap-x-3 text-xs", beside && "pl-14")}
+          >
             {ups.map((up) => (
               <Link
                 key={`${up.page}:${up.label}`}
                 page={up.page}
-                className="text-muted-foreground underline"
+                className="text-muted-foreground inline-flex min-h-11 min-w-11 items-center underline"
               >
                 {up.label}
               </Link>
@@ -492,7 +494,9 @@ export const Collection = <
     <div className="space-y-3">
       <WaitingNotice
         waiting={ran.kind === "running" ? ran.waiting : null}
-        letGoLabel={WORDS.letGo}
+        letGoLabel={
+          ran.kind === "running" && !ran.stopping ? WORDS.stop : WORDS.letGo
+        }
       />
       {ran.kind === "ended" ? (
         <Notice
@@ -597,6 +601,7 @@ export const Collection = <
               <Button
                 key={act}
                 variant="outline"
+                className="gap-1.5"
                 disabled={n === 0 || running}
                 onClick={() => runAct(act)}
               >

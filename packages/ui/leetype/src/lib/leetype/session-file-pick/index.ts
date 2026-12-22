@@ -10,6 +10,7 @@ import {
   gettingOf,
   letGo,
   reportOf,
+  stoppedAt,
 } from "@leetype/lib/leetype/home-files/keeps"
 import { HOME_FILES_WORDS } from "@leetype/lib/leetype/home-files/words"
 import type { SessionFileFinding } from "@leetype/lib/leetype/session-file"
@@ -20,7 +21,7 @@ import type { HomeRead } from "@some-ui/core-utils"
 import { assertNever, canonicalJson, jsonOf } from "@some-ui/core-utils"
 import type { PickedFileState } from "@some-ui/intent-kit"
 import { PickedFileRuntime } from "@some-ui/intent-kit"
-import type { Refusal } from "@some-ui/shared"
+import type { ManyRun, Refusal } from "@some-ui/shared"
 import { toPage } from "@some-ui/shared"
 
 /**
@@ -281,6 +282,8 @@ export class SessionFilePickRuntime {
   /** The keeps from home under way, each after the one before. */
   private getting: Promise<unknown> = Promise.resolve()
   private keeps: Keeps = []
+  /** The files tapped on their own and still to come, by name. */
+  private readonly tapped = new Set<string>()
   private reports = 0
   private stopReading: (() => void) | null = null
   private stopped = false
@@ -420,49 +423,64 @@ export class SessionFilePickRuntime {
 
   /** Keeps one of home's files on the phone, after those asked for before it. */
   keepFromHome = (file: HomeSessionFile): void => {
-    void this.getInTurn([file], false)
+    this.tapped.add(file.name)
+    const { keeps, added } = asking(this.keeps, [file], false)
+    this.setKeeps(keeps)
+    void this.getInTurn(added)
   }
 
   /** Not now while tapped files come: none still to come from home is kept. */
   letGoKeeping = (): void => {
+    this.tapped.clear()
     this.setKeeps(letGo(this.keeps))
   }
 
   /**
    * Keeps each of home's files named, in turn, and answers how many the
    * phone now holds. One that could not come for a reason the next would
-   * meet too (no answer, no room) ends it there.
+   * meet too (no answer, no room) ends it there, and so does `goesOn` saying
+   * no (the list's Stop, C2693), after the one in hand.
    */
-  keepManyFromHome = (names: ReadonlyArray<string>): Promise<number> => {
+  keepManyFromHome: ManyRun = (names, goesOn): Promise<number> => {
     const { home } = this.snapshot
     const listed = home.kind === "unasked" ? null : home.files
-    return this.getInTurn(
+    const { keeps, added } = asking(
+      this.keeps,
       (listed ?? []).filter((file) => names.includes(file.name)),
       true
     )
+    this.setKeeps(keeps)
+    return this.getInTurn(added, goesOn)
   }
 
-  /** Gets each of `files`, once every keep asked for before has ended. */
+  /** Gets each of `added`, once every keep asked for before has ended. */
   private getInTurn(
-    files: ReadonlyArray<HomeSessionFile>,
-    many: boolean
+    added: Keeps,
+    goesOn: () => boolean = () => true
   ): Promise<number> {
-    const { keeps, added } = asking(this.keeps, files, many)
-    this.setKeeps(keeps)
     const run = async (): Promise<number> => {
       let kept = 0
       let over = false
       for (const keep of added) {
+        if (!goesOn()) {
+          // Not asked for, so none "wasn't kept": the list says they are as
+          // before. One also tapped on its own still comes.
+          const stopped = stoppedAt(this.keeps, added, this.tapped)
+          this.setKeeps(stopped.keeps)
+          void this.getInTurn(stopped.added)
+          break
+        }
         const wanted = (): boolean => this.keeps.includes(keep)
         if (!wanted()) continue
         const end: Kept | { readonly kind: "skipped" } = over
           ? { kind: "skipped" }
           : await this.oneFromHome(keep.file, wanted)
         if (end.kind === "kept") kept += 1
-        // Let go while it came: the report without it is said already.
+        // Let go, or taken over, while it came: its end is no longer counted.
         if (!wanted()) continue
         over ||=
           end.kind === "full" || (end.kind === "refused" && end.last === true)
+        this.tapped.delete(keep.file.name)
         this.setKeeps(ended(this.keeps, keep, end))
       }
       return kept

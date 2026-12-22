@@ -36,5 +36,12 @@ export const COLLECTION_WORDS = {
   /** Said once an act stopped partway, or didn't start. */
   failed: (label: string): string =>
     `${label} didn't finish. The list shows what changed.`,
+  /** The way out of a run: it ends after the one in hand. */
+  stop: "Stop",
+  stopping: "Stopping after this one…",
+  /** Once it was asked to stop: the way out of waiting for the one in hand. */
   letGo: "Stop waiting",
+  /** A run stopped partway: what it did, null for nothing, and what it left. */
+  stopped: (done: string | null, left: number): string =>
+    `${done === null ? "" : `${done} `}${String(left)} ${left === 1 ? "is" : "are"} as before.`,
 } as const
