@@ -703,6 +703,21 @@ describe("a ticket's flow (RR25, RR29)", () => {
     }
     const { unmount } = render(<RustWeek ports={phone} />)
     await settle()
+    // The brief clears other weeks' code from the box, keeping this week's (#4117).
+    fireEvent.click(
+      screen.getByRole("button", { name: FLOW.commands.openClear })
+    )
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: `${FLOW.commands.copy}: ${FLOW.commands.does.clearCheckouts}`,
+      })
+    )
+    await settle()
+    expect(copied.splice(0)).toEqual([
+      expect.stringContaining(
+        `! -name '${excerpt.repo}@${excerpt.commit.slice(0, 12)}'`
+      ),
+    ])
     press(new RegExp(`^${WORDS.ticketLabel(first.id, first.title)}`))
     const readPage = screen.getByRole("region", {
       name: `${first.id} · ${FLOW.steps.read}`,

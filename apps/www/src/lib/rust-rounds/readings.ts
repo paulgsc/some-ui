@@ -44,8 +44,8 @@ export function followReadings(
   storage: KeyedStorage | null = browserLocalStorage,
   ask: AskReadings = askReadings
 ): () => void {
-  // One ask at a time: an exchange keeps several weeks in a row. What was
-  // kept meanwhile is looked at once, when it ends.
+  // One ask at a time: an exchange keeps several weeks in a row. Weeks kept
+  // and returns to view meanwhile make one more look, when it ends.
   let asking = false
   let again = false
   const take = (): void => {

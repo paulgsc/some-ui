@@ -18,6 +18,8 @@ import { prepare } from "@rust-rounds/lib/monday/bundle"
 import type { Finished, WhatIfRun } from "@rust-rounds/lib/monday/finish"
 import { finish, programsOf, whatIfsOf } from "@rust-rounds/lib/monday/finish"
 import { fold, foldsAtOnce } from "@rust-rounds/lib/monday/fold"
+import type { AskedWhatIf } from "@rust-rounds/lib/monday/held-runs"
+import { heldRuns } from "@rust-rounds/lib/monday/held-runs"
 import { notesNamed } from "@rust-rounds/lib/monday/mailbox"
 import { indexWeeks, WeekRecordSchema } from "@rust-rounds/lib/monday/record"
 import {
@@ -278,7 +280,7 @@ const WHAT_IF_SECONDS = 15 * 60
 /** One what-if, in `work`: its base's files, its patch, then its command. */
 function tryWhatIf(
   clone: string,
-  { base, patch, run: command }: ReturnType<typeof whatIfsOf>[number],
+  { base, patch, run: command }: AskedWhatIf,
   work: string,
   run: Apart["run"]
 ): WhatIfRun {
@@ -314,13 +316,25 @@ git -c user.name=routine -c user.email=routine@localhost \\
   -c commit.gpgsign=false commit -q --no-verify -m "$2"
 `
 
+/** The body of `<run>/what-ifs.json`, or undefined when it can't be read. */
+async function heldBody(dir: string): Promise<unknown> {
+  try {
+    return await readJson(join(dir, "what-ifs.json"))
+  } catch {
+    return undefined
+  }
+}
+
 /**
  * Each of the tickets' what-ifs (RR38), run as the owner's box would:
  * the files of its base from its repository's clone (fetched when the clone
  * lacks it), its patch applied, then its command from their root, by the
- * keys `finish` reads them by.
+ * keys `finish` reads them by. Each run is kept in `<run>/what-ifs.json` as it
+ * ends, and one already there isn't run again (`heldRuns`), so a round that
+ * fixes something else runs none of them.
  */
 async function tryWhatIfs(
+  dir: string,
   tickets: Parameters<typeof whatIfsOf>[0],
   code: CodeFile,
   week: string | null
@@ -328,7 +342,12 @@ async function tryWhatIfs(
   // `finish` refuses every what-if of such a week: none is worth a run.
   if (week === null || week < ACADEMY_ON_CODE_FROM) return {}
   const tried: Record<string, WhatIfRun> = {}
-  for (const each of whatIfsOf(tickets, headsOf(code))) {
+  const asked = whatIfsOf(tickets, headsOf(code))
+  const runs = heldRuns(asked, await heldBody(dir))
+  const keep = (): Promise<void> =>
+    writeFile(join(dir, "what-ifs.json"), jsonText(runs))
+  await keep()
+  for (const each of asked) {
     const clone = code[each.repo]?.clone
     if (clone === undefined) {
       tried[each.key] = { kind: "notRun", why: `no clone of ${each.repo}` }
@@ -373,9 +392,18 @@ async function tryWhatIfs(
       tried[each.key] = { kind: "foreignBase", head }
       continue
     }
-    tried[each.key] = await apart(({ work, run }) =>
+    const last = runs.find(({ key }) => key === each.key)
+    if (last !== undefined) {
+      tried[each.key] = { kind: "ran", status: last.status, tail: last.tail }
+      continue
+    }
+    const did = await apart(({ work, run }) =>
       tryWhatIf(clone, each, work, run)
     )
+    tried[each.key] = did
+    if (did.kind !== "ran") continue
+    runs.push({ ...each, status: did.status, tail: did.tail })
+    await keep()
   }
   return tried
 }
@@ -401,11 +429,11 @@ async function finishIn(dir: string): Promise<void> {
   await writeFile(join(dir, "runs.json"), jsonText(runs))
   const code = await codeIn(dir)
   const tried = await tryWhatIfs(
+    dir,
     parsed.success ? (parsed.data.week?.tickets ?? []) : [],
     code,
     bundle.next?.id ?? null
   )
-  await writeFile(join(dir, "what-ifs.json"), jsonText(tried))
   const finished = finish({
     bundle,
     history,
@@ -447,11 +475,11 @@ async function foldIn(
   const runs = await runPrograms(tickets)
   await writeFile(join(dir, "runs.json"), jsonText(runs))
   const tried = await tryWhatIfs(
+    dir,
     tickets,
     code,
     parsed.success ? parsed.data.week : null
   )
-  await writeFile(join(dir, "what-ifs.json"), jsonText(tried))
   const folded = fold({
     brief,
     now,

@@ -196,9 +196,8 @@ export function fold({
   const built = values.tickets.map((ticket) =>
     ticketOf(ticket, values.week, heads, tried, read, reader, problems)
   )
-  // An academy item refused leaves the ticket short: fold stops there.
-  if (built.some(({ refused }) => refused)) return { ok: false, problems }
-  const added = built.map(({ ticket }) => ({ ...ticket, focus: values.focus }))
+  const added = built.map((ticket) => ({ ...ticket, focus: values.focus }))
+  checkBuilt(added, runs, problems)
   const reading = readWeek({
     ...before.week,
     sla: [...before.week.sla, ...values.sla],
@@ -214,11 +213,6 @@ export function fold({
     }
   for (const problem of revisionProblems(before.week, reading.week))
     problems.push(`week: ${describeWeekProblem(problem)}`)
-  checkBuilt(
-    reading.week.tickets.slice(before.week.tickets.length),
-    runs,
-    problems
-  )
   const file = WeekV2Schema.safeParse(reading.week)
   if (!file.success)
     problems.push(

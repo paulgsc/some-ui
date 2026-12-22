@@ -91,7 +91,8 @@ outside the checkout as `<run>`.
    essay's question, best fit, comparison and deep dive scenes, and next
    week's question scenes, against the video's frame (EF1) and naming any
    that runs past it and what to shorten. It answers
-   `ready` and writes them to `<run>/out`, or lists every problem. One
+   `ready` and writes them to `<run>/out`, or lists every problem it
+   can see (values of the wrong shape are told that alone first). One
    that names a revision this checkout doesn't read (`prepare` says
    `stop:` too) isn't yours: pull main, then prepare and finish again. Fix
    exactly those problems in `values.json` and run it again. Never change the
@@ -413,6 +414,9 @@ deliberation screens). Both were in place before this section reached
       an empty home: only the toolchains are yours. It refuses a
       patch that doesn't apply and an `expect` that isn't what happened.
       The week keeps what happened (`ran`), which you never write.
+      A what-if whose base, patch and `run` you leave as they are is not run
+      again when you finish again: its last run is read from that file. To
+      run one again unchanged, after a network error say, delete the file.
       For a what-if whose run failed (one you said fails, or one `finish`
       refused because it failed), read its tail in `<run>/what-ifs.json`
       before you put the week. It must fail for the

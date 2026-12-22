@@ -276,6 +276,64 @@ describe("finish, the academy on real code (RR38)", () => {
     ])
   })
 
+  it("says every problem of the week and its essays in one round, items refused included (#4117)", () => {
+    const values = valuesWith([
+      {
+        ...tour,
+        stops: [
+          {
+            ...tour.stops[0],
+            code: { ...tour.stops[0]?.code, path: "gone.ts" },
+          },
+        ],
+      },
+      whatIf,
+    ])
+    const said = problems(
+      finish({
+        ...sampled({ "some-ui": UI }, FROM),
+        values: { ...ValuesSchema.parse(values), essays: [] },
+        // No starter was run, so each is said by its own place, after both items.
+        runs: {},
+        tried: { "TB-101/academy/2": { kind: "notApplied", why: "no" } },
+        read,
+      })
+    )
+    for (const each of [
+      /academy item 1 .*gone\.ts/,
+      /academy item 2 .*its patch doesn't apply/,
+      /TB-101's exercise 3 .*hasn't been run with rustc/,
+      /2026-w46 is owed an essay/,
+    ])
+      expect(said).toContainEqual(expect.stringMatching(each))
+    expect(said.filter((line) => /academy item [12] /.test(line))).toHaveLength(
+      2
+    )
+  })
+
+  it("says two tickets share an id, and nothing of the runs they share (#4117)", () => {
+    const values = ValuesSchema.parse(valuesWith([whatIf]))
+    const said = problems(
+      finish({
+        ...sampled({ "some-ui": UI }, FROM),
+        values: {
+          ...values,
+          week: values.week && {
+            ...values.week,
+            tickets: values.week.tickets.map((ticket, i) =>
+              i === 1 ? { ...ticket, id: "TB-101" } : ticket
+            ),
+          },
+        },
+        runs: runsShifted(1),
+        tried: { "TB-101/academy/1": failed },
+        read,
+      })
+    )
+    expect(said).toContainEqual(expect.stringMatching(/used twice/))
+    expect(said.filter((line) => /expects|rustc/.test(line))).toEqual([])
+  })
+
   it("gives each what-if of a week its own name, which names its branch", () => {
     const done = finish({
       ...sampled({ "some-ui": UI }, FROM),

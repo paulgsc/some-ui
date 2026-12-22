@@ -98,13 +98,16 @@ describe("downloading the open week's readings", () => {
   })
 
   it("asks as a week is kept, whether or not the app is in view", () => {
-    show("hidden")
-    const ask = answers(BODY)
-    const weeks = weeksStore({ weeks: [], unread: [] })
-    stop = followReadings(weeks, inMemoryStorage(), ask)
-    expect(ask).not.toHaveBeenCalled()
-    weeks.hold(HELD)
-    expect(ask).toHaveBeenCalledExactlyOnceWith(WEEK.id)
+    for (const state of ["hidden", "visible"] as const) {
+      show(state)
+      const ask = answers(BODY)
+      const weeks = weeksStore({ weeks: [], unread: [] })
+      stop = followReadings(weeks, inMemoryStorage(), ask)
+      expect(ask).not.toHaveBeenCalled()
+      weeks.hold(HELD)
+      expect(ask).toHaveBeenCalledExactlyOnceWith(WEEK.id)
+      stop()
+    }
   })
 
   it("asks once more, not once each, for weeks kept while an ask is out", async () => {
@@ -124,6 +127,16 @@ describe("downloading the open week's readings", () => {
     answer({ kind: "missed" })
     await vi.advanceTimersByTimeAsync(0)
     expect(ask).toHaveBeenCalledTimes(2)
+  })
+
+  it("asks no more once stopped, even for a week kept while an ask was out", async () => {
+    const ask = vi.fn<AskReadings>().mockResolvedValue({ kind: "missed" })
+    const weeks = weeksStore(HELD)
+    stop = followReadings(weeks, inMemoryStorage(), ask)
+    weeks.hold(HELD)
+    stop()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(ask).toHaveBeenCalledOnce()
   })
 
   it("asks again for one that was missed as the app comes back in view, until stopped", async () => {
