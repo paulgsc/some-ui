@@ -1,0 +1,93 @@
+/**
+ * The phone's study list (EDGES, #3981) as Practice's Study tab draws it, for
+ * `../study-list-fit.spec.ts`: sessions of every status with long names and
+ * two activities each, some with reflections to read here, and the list
+ * with none. Each is mounted under a router of its own, since its rows are
+ * route links; the reflections are kept in this page's store first.
+ */
+import type { JSX } from "react"
+import { MemoryRouted } from "@/test-support/memory-routed"
+import { sessionRecord } from "@/test-support/session-record"
+import { getActivity } from "@some-ui/activity-catalog"
+import { createRootRoute } from "@tanstack/react-router"
+
+import { reflections } from "@/lib/session-reflection"
+import type { SessionRecord, SessionStatus } from "@/lib/tenant"
+import { PhoneStudyList } from "@/components/sessions/phone-study-list"
+
+const STATUSES: ReadonlyArray<SessionStatus> = [
+  "active",
+  "paused",
+  "scheduled",
+  "draft",
+  "completed",
+]
+
+const SESSIONS: ReadonlyArray<SessionRecord> = Array.from(
+  { length: 10 },
+  (_, i) =>
+    sessionRecord({
+      id: `study-${i}`,
+      name:
+        i % 3 === 0
+          ? "An evening of reading the whole of the third chapter again, slowly"
+          : `Morning drill ${i}`,
+      status: STATUSES[i % STATUSES.length],
+      updatedAt: new Date(
+        Date.UTC(2026, 11, 20, 9) - i * 3_600_000
+      ).toISOString(),
+      activities: [
+        { activityId: "interview", config: {} },
+        { activityId: "topik", config: getActivity("topik").defaultConfig },
+      ],
+    })
+)
+
+/** Kept once, when the page first draws a list that reads them. */
+function keepReflections(): void {
+  const at = "2026-12-20T09:00:00.000Z"
+  reflections.keep({
+    id: "fit-answers",
+    sessionId: "study-0",
+    createdAt: at,
+    atMs: null,
+    body: {
+      kind: "answers",
+      answers: {
+        worthwhile: "somewhat",
+        difficulty: "too-hard",
+        enthusiasm: "drained",
+      },
+    },
+  })
+  reflections.keep({
+    id: "fit-text",
+    sessionId: "study-0",
+    createdAt: at,
+    atMs: 60_000,
+    body: {
+      kind: "text",
+      text: "The particles in the second passage kept tripping me, and I read every sentence twice before it landed.",
+    },
+  })
+}
+
+const routed = (Screen: () => JSX.Element): (() => JSX.Element) => {
+  const Routed = (): JSX.Element => (
+    <MemoryRouted
+      initialTree={() => createRootRoute({ component: Screen })}
+      initialPath="/sessions"
+    />
+  )
+  return Routed
+}
+
+export const STUDY_LIST_FIXTURES = {
+  "study-list": routed(() => {
+    keepReflections()
+    return <PhoneStudyList sessions={SESSIONS} />
+  }),
+  "study-list-empty": routed(() => <PhoneStudyList sessions={[]} />),
+} satisfies Record<string, () => JSX.Element>
+
+export type StudyListId = keyof typeof STUDY_LIST_FIXTURES
