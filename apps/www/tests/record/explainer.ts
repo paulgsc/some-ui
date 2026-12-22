@@ -199,6 +199,24 @@ async function main(): Promise<void> {
     fail([
       `${String(lines.length)} turns: a conversation holds at most ${String(CONVERSATION_POLICY.turnsMost)}`,
     ])
+  // So would a card whose file isn't there, or footage with no folder to find it in.
+  if (values.video) {
+    const missing = turns.flatMap((row) => {
+      if ("chapter" in row || row.card === undefined) return []
+      const { card } = row
+      if (card.kind === "pic" || card.kind === "promo")
+        return values.backgrounds === undefined
+          ? [`${id(row.n)}: ${card.kind}("${card.name}") needs --backgrounds`]
+          : []
+      if (!("source" in card)) return []
+      const at = resolve(dirname(scriptPath), card.source)
+      const file = card.kind === "walk" ? join(at, "walk.json") : at
+      return existsSync(file)
+        ? []
+        : [`${id(row.n)}: no ${card.kind} at ${file}`]
+    })
+    if (missing.length > 0) fail(missing)
+  }
   const owners = lines.some((l) => l.voice === "owner")
   if (owners && !process.env["DRIVE_SA_KEY_B64"])
     fail(["a line in the owner's voice needs DRIVE_SA_KEY_B64 set"])

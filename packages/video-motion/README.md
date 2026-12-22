@@ -64,8 +64,10 @@ pnpm --filter @some-ui/video-motion motion video <video folder> [--series <folde
   - **phone** (`src/walk/stage-phone.ts`, C2741): the Android app's own build
     (`apps/mobile`'s `build:web`) at the commit a guide speaks of, in Chromium at a phone's
     size, its native half (`src/walk/native-half.ts`) and home played by stand-ins on sample
-    data. It needs no emulator, and shows nothing only Android draws. `walk phone` plays a
-    journey the guide's episode writes (`some-ui.walk-sample/phone/1`, `src/walk/phone.ts`),
+    data. It needs no emulator, and shows nothing only Android draws (its settings, the home
+    screen, a share sheet). A screen whose control asks a stand-in that has no answer is not
+    one to film, nor is one that behaves otherwise in Chromium than on the phone: the guide
+    says it instead. `walk phone` plays a journey the guide's episode writes (`some-ui.walk-sample/phone/1`, `src/walk/phone.ts`),
     never one kept here; `docs/conversation-essays.md`, "The look", says how one is made.
   - **A probe** (C2425, C2426): a walk that tests the app rather than films it. It may
     move the device's clock forward (`jump`), send the app to the background and back

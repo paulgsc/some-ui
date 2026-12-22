@@ -10,12 +10,12 @@
   ],
   "chose": "An episode's own moving picture is a `clip` card: an .mp4 drawn for that episode by code, named by its path from the script, that plays once through the turns that hold it and then holds its last frame, where a `promo` starts over. It is a member of the script's card union beside `still`, so a queue filling up or a hundred recordings coming back can move in step with the words. The code that draws it and the clip stay with the episode, outside the repo, as a still's do.",
   "options": [
-    "stills only, pushed in slowly; rejected: the owner asked for pictures to anchor key moments, and a line waiting or a deadline passing is a thing that moves",
+    "stills only, pushed in slowly; rejected: a line waiting or a deadline passing is a thing that moves",
     "listing the clip in the backgrounds index and naming it as a `promo`; rejected: that index is for reusable, screened footage on Drive, and this is one episode's drawing",
     "a composition of video-motion for each idea; rejected: one episode's picture isn't a shared design",
     "a `clip` card by path (chosen)"
   ],
-  "gray": "The owner asked for \"visual breathing room to key moments, so that visually you have something to anchor to\"; that this means drawn clips, and where they live, is Claude's reading.",
+  "gray": "The owner approved the Rust Rounds podcast (#4136), and it is being made as a video. That its key moments need something to look at and room to take in, that this means drawn clips, and where they live, are Claude's reading.",
   "undo": "Drop `clip` from the script's card union and `picturesOf`; an essay then shows stills or promos.",
   "refs": [
     "#2231",

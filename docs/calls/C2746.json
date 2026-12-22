@@ -6,7 +6,7 @@
     "some-ui:packages/video-render/src/conversation.ts",
     "some-ui:docs/conversation-essays.md"
   ],
-  "chose": "A conversation's most turns move from 80 to 120; the thirty minutes stay. The owner approved a podcast of 96 turns, twelve minutes long, as it is, and asked for it as a video: it starts from nothing and answers one short question at a time, so it has many short turns.",
+  "chose": "A conversation's most turns move from 80 to 120; the thirty minutes stay. The owner approved a podcast of 96 turns, twelve minutes long, as it is, and it is being made as a video: it starts from nothing and answers one short question at a time, so it has many short turns.",
   "options": [
     "keep 80 and merge turns; rejected: the owner approved these words and voices, and the short back and forth is what gives it room",
     "drop the count and keep only the length; rejected: the length is known only once every line is voiced, and the count refuses a runaway script before that",

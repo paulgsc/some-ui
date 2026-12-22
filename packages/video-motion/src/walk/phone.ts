@@ -8,8 +8,9 @@
  * `stub-home.mjs`, not here), what the page has kept, and the steps.
  *
  * A step is one of the actions a finger does (open, tap, fill, pick a file,
- * scroll, dwell), or asks the app's own API for a sample record (`ask`). The ones that only get the app ready (pairing it, say) are steps
- * like any other: a scene names the steps it plays
+ * scroll, dwell), goes to one of the app's own pages (`visit`), or asks the
+ * app's own API for a sample record (`ask`). The ones that only get the app
+ * ready (pairing it, say) are steps like any other: a scene names the steps it plays
  * (`record:conversation-script`'s `walk` card).
  */
 

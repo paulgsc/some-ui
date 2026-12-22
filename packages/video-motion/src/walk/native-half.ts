@@ -52,6 +52,7 @@ const QUIET = [
   "Share",
   "CarLink",
   "DeviceSignals",
+  "HomeRoute",
   "Listen",
   "Permissions",
   "VoiceData",
