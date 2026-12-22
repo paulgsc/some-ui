@@ -22,7 +22,7 @@ import { declareFigures, ownKey, viewOfSearch } from "@some-ui/shared"
 
 import { offersDelete } from "./deleting"
 import type { KindItem, Of, Where } from "./model"
-import { isKind, isOnHome, mondayOf, WHERE_ORDER } from "./model"
+import { isKind, isOnHome, mondayHereOf, mondayOf, WHERE_ORDER } from "./model"
 import type { ReceiptPage } from "./receipt-kind"
 import { kindPage } from "./receipt-kind"
 import {
@@ -48,9 +48,9 @@ const recordedAt = (item: KindItem): number => Date.parse(item.at)
 /** What each group's parts are. */
 export type RecordingParts = {
   readonly kind: Of
-  /** The Monday of the week it was recorded, `YYYY-MM-DD`. */
+  /** The Monday of the week it was recorded where this phone is, `YYYY-MM-DD`. */
   readonly week: string
-  /** The Monday of the week it reached home, or `NOT_ARRIVED`. */
+  /** The Monday (UTC, as home counts) of the week it reached home, or `NOT_ARRIVED`. */
   readonly arrived: string
   readonly place: Where
 }
@@ -169,7 +169,7 @@ export const recordingsOf = (
         },
         week: {
           by: PARTS.week,
-          of: (item) => mondayOf(new Date(item.at)),
+          of: (item) => mondayHereOf(new Date(item.at)),
           key: ownKey,
           label: (week) => MY_DATA.figure.week(weekOf(week)),
           is: (value): value is string => isMonday(value),

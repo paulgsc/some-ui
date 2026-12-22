@@ -248,7 +248,7 @@ export const GROWTH_WEEKS = 13
 
 const DAY_MS = 86_400_000
 
-/** The Monday (UTC) of the week `at` falls in, `YYYY-MM-DD`. */
+/** The Monday (UTC) of the week `at` falls in, `YYYY-MM-DD`: home's week, which its counts and the growth chart keep. */
 export function mondayOf(at: Date): string {
   const day = (at.getUTCDay() + 6) % 7
   const monday = new Date(
@@ -256,6 +256,13 @@ export function mondayOf(at: Date): string {
       day * DAY_MS
   )
   return monday.toISOString().slice(0, 10)
+}
+
+/** The Monday of the week `at` falls in where this phone is, as its rows say the day it was recorded. */
+export function mondayHereOf(at: Date): string {
+  return mondayOf(
+    new Date(Date.UTC(at.getFullYear(), at.getMonth(), at.getDate()))
+  )
 }
 
 const weekAfter = (week: string): string =>
@@ -464,7 +471,6 @@ export function homeNoteOf(take: LibraryTake): ReadonlyArray<HomeNote> {
  * page to the end (C2779), with what became of the ones deleted left out.
  */
 export type EveryNote = {
-  readonly of: Of | null
   readonly notes: ReadonlyArray<HomeNote>
 }
 

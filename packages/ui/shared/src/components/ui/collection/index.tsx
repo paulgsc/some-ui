@@ -20,7 +20,7 @@
  * - **The words are `COLLECTION_WORDS`** and the kind's own.
  */
 import type { ComponentType, JSX, ReactNode } from "react"
-import { useId, useState, useSyncExternalStore } from "react"
+import { useEffect, useId, useState, useSyncExternalStore } from "react"
 import { BookOpen, Check, LoaderCircle, Pause, Play, X } from "lucide-react"
 
 import type {
@@ -367,6 +367,29 @@ export const Collection = <
   const choosable = shown.rows.filter((row) => row.selectable).length
   const toDelete = onDelete === undefined ? [] : deletable(kind, shown)
 
+  // A preview's control is on its row. Whatever took it off the screen (an
+  // order, Show more's end, rows read since, the row now a checkbox), one
+  // still showing closes, so nothing plays with no Stop.
+  const drawn = new Set(
+    shown.rows
+      .filter((row) => !(selecting && row.selectable))
+      .map((row) => row.id)
+  )
+  const unseen =
+    preview === undefined
+      ? null
+      : (records
+          .filter(
+            (record) =>
+              !drawn.has(kind.id(record)) && roleOf(kind, record) === "record"
+          )
+          .map(preview)
+          .find((edge) => edge?.showing === true) ?? null)
+  useEffect(() => {
+    // oxlint-disable-next-line react-you-might-not-need-an-effect/no-pass-live-state-to-parent -- no state goes up: the host's own preview, still showing with its control off the screen, is closed; rows read since take it off with no tap to do it in
+    unseen?.toggle()
+  }, [unseen])
+
   const stopSelecting = (): void => {
     setSelecting(false)
     setSelected(new Set())
@@ -380,18 +403,6 @@ export const Collection = <
     // A new filter starts the selection again; a new order keeps it.
     if (next.filter !== view.filter || next.picks !== view.picks) {
       setSelected(new Set())
-    }
-    // Drawn a part at a time, the row whose preview shows may leave with the
-    // order or filter, its Stop with it: it closes.
-    const same =
-      next.order === view.order &&
-      next.filter === view.filter &&
-      next.picks === view.picks
-    if (atOnce !== undefined && !same) {
-      for (const { record } of shown.rows) {
-        const look = preview?.(record) ?? null
-        if (look?.showing === true) look.toggle()
-      }
     }
     if (home === undefined) setOwnView(next)
     else home.onView(next)

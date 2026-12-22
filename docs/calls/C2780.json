@@ -10,12 +10,12 @@
   "options": [
     "both by the week it reached home, with the week recorded beside it (chosen)",
     "the chart by arrival and its page by date recorded: a week's step could open a different number of recordings",
-    "both by date recorded: it would read every recording each time My data opens, and lose the drop where something was deleted, which the owner asked the chart to show (#2477)"
+    "both by date recorded: it would read every recording each time My data opens, and lose the drop in the week something was deleted"
   ],
-  "gray": "Two dates could make a week, and the owner sees which: a recording made on Sunday often reaches home on Monday.",
+  "gray": "Two dates could make a week, and the owner sees which: a recording made on Sunday often reaches home on Monday. The owner ruled that a delete never rewrites the chart's past weeks (#2473, 2026-11-04, item 4); that the drop therefore shows in the week of the delete is Claude's reading.",
   "undo": "Drop the `arrived` part from lib/my-data/collection.ts and open the chart by `week`.",
   "refs": [
     "#4159",
-    "#2477"
+    "#2473"
   ]
 }

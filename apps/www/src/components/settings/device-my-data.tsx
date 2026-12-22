@@ -85,7 +85,7 @@ import {
 } from "@/lib/my-data/collection"
 import { KEPT_WAYS } from "@/lib/my-data/kept-ways"
 import type { KindView, PhoneRead } from "@/lib/my-data/model"
-import { isOnHome } from "@/lib/my-data/model"
+import { growthOf, isOnHome } from "@/lib/my-data/model"
 import { RECEIPT_KIND } from "@/lib/my-data/receipt-kind"
 import type { RecordKind, RecordReading } from "@/lib/my-data/record"
 import { RECORD_KINDS } from "@/lib/my-data/record"
@@ -113,6 +113,7 @@ import {
   recordingsCount,
   unreadLine,
   wentAtClose,
+  weekOf,
   WHERE_WORDS,
   WORD_SETS,
 } from "@/lib/my-data/words"
@@ -472,6 +473,31 @@ function usesAside(
     ) : null
 }
 
+/** What the growth chart draws, a week a row: a running total, whose recordings the page lists. */
+const WeekTotals = ({
+  growth,
+}: {
+  growth: Overview["growth"]
+}): JSX.Element | null =>
+  growth.length === 0 ? null : (
+    <details className="bg-card rounded-2xl border px-4 text-sm">
+      <summary className="flex min-h-11 cursor-pointer items-center">
+        {MY_DATA.figure.totals}
+      </summary>
+      <ul className="text-muted-foreground space-y-1 pb-3 text-xs tabular-nums">
+        {[...growth].reverse().map(({ week, bytes }) => (
+          <li key={week} className="flex justify-between gap-3">
+            <span>{MY_DATA.figure.weekOf(weekOf(week))}</span>
+            <span>{formatSize(bytes)}</span>
+          </li>
+        ))}
+      </ul>
+    </details>
+  )
+
+/** What the growth chart counts. */
+const ALL_ON_HOME: RecordingsView = { filter: "onHome" }
+
 /** A figure's parts, each opening the same page narrowed to it. */
 const MadeOf = ({
   figures,
@@ -479,7 +505,9 @@ const MadeOf = ({
   view,
   by,
   onBy,
+  growth,
 }: {
+  growth: Overview["growth"]
   figures: ReturnType<typeof recordingsOf>
   records: ReadonlyArray<KindItem>
   view: RecordingsView
@@ -526,6 +554,9 @@ const MadeOf = ({
           )
         )}
       </ul>
+      {group === "arrived" && pageOfView(view) === pageOfView(ALL_ON_HOME) ? (
+        <WeekTotals growth={growth} />
+      ) : null}
     </Section>
   )
 }
@@ -534,17 +565,13 @@ const MadeOf = ({
 const AT_ONCE = 30
 
 /** The views whose recordings are all this phone's, so home's list adds none. */
-const PHONE_PLACES = WHERE_ORDER.filter(
-  (place) => place !== "home" && place !== "aside"
-)
 const phoneAlone = ({ filter, picks }: RecordingsView): boolean =>
-  filter === "notHome" || PHONE_PLACES.some((place) => place === picks?.place)
+  filter === "notHome" || (picks?.place != null && !isOnHome(picks.place))
 
 /** The views whose recordings are all home's, which this phone can't count alone. */
 const homesAlone = ({ filter, picks }: RecordingsView): boolean =>
   filter === "onHome" ||
-  picks?.place === "home" ||
-  picks?.place === "aside" ||
+  (picks?.place != null && isOnHome(picks.place)) ||
   (picks?.arrived != null && picks.arrived !== NOT_ARRIVED)
 
 /**
@@ -561,6 +588,7 @@ export const MyDataRecordings = ({
   by,
   onBy,
   reading = false,
+  growth = [],
   playing,
   fetching = false,
   missed = null,
@@ -577,6 +605,8 @@ export const MyDataRecordings = ({
   /** What it is taken apart by; the first it can be when absent. */
   by?: keyof RecordingParts | undefined
   onBy: (by: keyof RecordingParts) => void
+  /** Home's room by the end of each week, as the growth chart draws it. */
+  growth?: Overview["growth"]
   /** Home's whole list is being read. */
   reading?: boolean
   /** What uses each take, as last read; null before a read lands (INUSE). */
@@ -620,11 +650,12 @@ export const MyDataRecordings = ({
     records.length === 0 &&
     !homesAlone(shows)
   const whole = inHand && !waits
-  const hidden = !whole && reading
-  // What plays has its Stop on its row: once that isn't listed, it stops.
+  // Home's newest show at once; with none in hand, the list waits.
+  const hidden = !whole && reading && records.length === 0
+  // What plays has its Stop on its row: once this page's list hasn't it, it
+  // stops. One the list has but doesn't draw is the collection's to close.
   const lost =
-    playing !== null &&
-    (hidden || !records.some((record) => record.id === playing))
+    playing !== null && !records.some((record) => record.id === playing)
   useEffect(() => {
     if (lost) onStop()
   }, [lost, onStop])
@@ -725,6 +756,7 @@ export const MyDataRecordings = ({
             view={shows}
             by={by}
             onBy={onBy}
+            growth={growth}
           />
         </>
       ) : reading ? (
@@ -883,9 +915,6 @@ const RecordingsList = ({
   )
   const state = useMyData(page, note)
   const data = phoneMyData()
-  // In another view, its row may sit past Show more: what plays stops.
-  const shown = pageOfView(shows)
-  useEffect(() => data.stop, [data, shown])
   const { sheet, deleting } = useDeleting()
   const takeUses = phoneTakeUses()
   const uses = useSyncExternalStore(takeUses.subscribe, takeUses.getSnapshot)
@@ -929,6 +958,12 @@ const RecordingsList = ({
         shows={shows}
         by={by}
         onBy={onBy}
+        growth={
+          state.home.kind === "read"
+            ? // oxlint-disable-next-line react/purity -- as for `kindOf` above
+              growthOf(state.home.kept.weeks, new Date())
+            : []
+        }
         reading={
           !mine || state.list === "reading" || state.home.kind === "reading"
         }

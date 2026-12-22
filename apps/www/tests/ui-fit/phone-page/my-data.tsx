@@ -76,7 +76,6 @@ const HOME = {
 
 /** Home's whole list, of a home keeping fifty of each kind (`FEWER`). */
 const EVERY: EveryNote = {
-  of: null,
   notes: KINDS.flatMap((of, i) =>
     HOME.kept.notes.map((note) => ({
       ...note,

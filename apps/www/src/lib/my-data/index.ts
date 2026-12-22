@@ -59,6 +59,7 @@ import type { Receipts } from "./receipts"
 import { createReceipts } from "./receipts"
 import type { MyData } from "./runtime"
 import { createMyData } from "./runtime"
+import type { Page } from "./state"
 import type { WordSetsPage } from "./word-sets-runtime"
 import { createWordSetsPage } from "./word-sets-runtime"
 
@@ -73,10 +74,13 @@ export type { MyDataState, Page } from "./state"
 export type { WordSetsPage } from "./word-sets-runtime"
 
 async function askHome(
-  of: Of | null,
+  page: Page,
   note: string | null = null
 ): Promise<HomeReading> {
-  const asked = await askWhileBusy(() => askKept(of, note))
+  const overview = page.at === "overview"
+  const asked = await askWhileBusy(() =>
+    askKept(overview ? null : page.of, note, overview)
+  )
   if (asked.kind !== "answered") return asked
   const reading = readKept(asked.answer, asked.record)
   if (reading.kind === "read")
@@ -110,7 +114,7 @@ async function askEvery(
     if (read.kind !== "read" || read.page.covers !== "every") return null
     notes.push(...read.page.takes.flatMap(homeNoteOf))
     after = read.page.next ?? null
-    if (after === null) return { of, notes }
+    if (after === null) return { notes }
   }
   return null
 }

@@ -832,7 +832,7 @@ declared (checked by reading every call site and by the tests named).
   `keepManyFromHome`), or has its card (`components/session-file-picker`)
   call `look`, `keepFromHome` or `keepManyFromHome` but on a press; one that has
   `kept-read.ts` send anything but one `GET` of `keptPath(of, note)` per ask and,
-  when `of` is null, one `GET /subjects/me/kept`, lets
+  on the overview alone, one `GET /subjects/me/kept`, lets
   anything but `lib/my-data` read it, or has `lib/my-data` ask it but when a
   My data page opens or is dragged down, or after a delete's receipt but through `refreshShown`
   (`lib/my-data/runtime.ts`), or has `refreshShown` ask while no page reads

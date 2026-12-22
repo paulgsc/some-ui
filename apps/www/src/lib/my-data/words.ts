@@ -120,7 +120,7 @@ export const MY_DATA = {
     phone:
       "By the week each reached home, less what you deleted. This phone keeps no history of its own room, so only home's is drawn.",
     /** What the chart opens. */
-    open: "Opens what home keeps, week by week. What you've deleted since isn't in it.",
+    open: "Opens what home keeps, week by week, with each week's total. What you've deleted since isn't in it.",
     empty: "Nothing has reached home yet.",
   },
   where: {
@@ -143,6 +143,9 @@ export const MY_DATA = {
       place: "By place",
     },
     list: "The recordings",
+    /** What the growth chart draws, week by week, on the page it opens. */
+    weekOf: (monday: string): string => `Week of ${monday}`,
+    totals: "Kept on home by the end of each week",
     /** While home is asked for the rest of its list. */
     reading: "Asking home for the whole list…",
     /** Home's side isn't known: its own line, over the page, says why. */

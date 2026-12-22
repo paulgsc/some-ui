@@ -9,14 +9,15 @@ import { readWhileShown } from "@some-ui/voice-capture"
 
 import type { EveryNote, HomeReading, Of, PhoneRead } from "./model"
 import type { MyDataEvent, MyDataState, Page } from "./state"
-import { INITIAL_MY_DATA, isReading, stepMyData } from "./state"
+import { INITIAL_MY_DATA, stepMyData } from "./state"
 
 export type MyDataPorts = {
   /**
-   * What home keeps, with `of`'s newest when asked, and the recording
-   * `note` names among them; never rejects.
+   * What home keeps, as `page` shows it: a kind's newest, and the recording
+   * `note` names among them, or the record's count on the overview; never
+   * rejects.
    */
-  readonly askHome: (of: Of | null, note: string | null) => Promise<HomeReading>
+  readonly askHome: (page: Page, note: string | null) => Promise<HomeReading>
   /**
    * Every recording home keeps of `of`, or of every kind (null), while
    * `wanted`; null when it didn't all come. Never rejects.
@@ -122,11 +123,11 @@ export function createMyData(ports: MyDataPorts): MyData {
   const read = async (page: Page, again = false): Promise<boolean> => {
     dispatch({ type: "asked", page })
     const { seq } = state
-    const of = page.at === "overview" ? null : page.of
-    const [home] = await Promise.all([ports.askHome(of, named), readPhone()])
+    const [home] = await Promise.all([ports.askHome(page, named), readPhone()])
     dispatch({ type: "homeAnswered", seq, home, again })
     if (home.kind === "unreachable" || home.kind === "busy") return false
-    if (state.seq !== seq || !isReading(state.list)) return true
+    if (state.seq !== seq || state.list !== "reading") return true
+    const of = page.at === "overview" ? null : page.of
     const every = await ports.askEvery(of, () => state.seq === seq)
     dispatch({ type: "everyAnswered", seq, every })
     return every !== null || state.seq !== seq

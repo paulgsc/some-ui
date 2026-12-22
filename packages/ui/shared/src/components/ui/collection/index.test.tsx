@@ -93,30 +93,57 @@ describe("Collection", () => {
     expect(names()).toHaveLength(3)
   })
 
-  it("closes a preview that shows when a part-drawn list is reordered, which may hide its row", () => {
+  it("closes a preview once its row leaves the screen, whatever took it, and never while it shows", () => {
     const stop = vi.fn()
-    render(
+    const list = (
+      records: ReadonlyArray<Rec>,
+      playing: string,
+      atOnce?: number
+    ): JSX.Element => (
       <Collection
         kind={KIND}
-        records={RECS}
+        records={records}
         body={(r) => <Body record={r} />}
         runs={{ again: () => 0 }}
         preview={(r) => ({
           kind: "preview",
           how: "play",
           label: `Play ${r.id}`,
-          showing: r.id === "a",
+          showing: r.id === playing,
           busy: false,
           toggle: stop,
         })}
-        atOnce={3}
+        atOnce={atOnce}
         empty="Nothing yet"
       />
     )
-    fireEvent.click(screen.getByRole("button", { name: "Newest" }))
+    render(list(RECS, "a", 3))
+    // Every row still drawn: a new order closes nothing.
+    fireEvent.click(screen.getByRole("button", { name: "Oldest" }))
+    expect(names()).toEqual(["a", "c", "b"])
+    expect(stop).not.toHaveBeenCalled()
+    cleanup()
+
+    // Reordered past Show more.
+    render(list(RECS, "b", 2))
     expect(stop).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole("button", { name: "Oldest" }))
+    expect(names()).toEqual(["a", "c"])
     expect(stop).toHaveBeenCalledTimes(1)
+    cleanup()
+
+    // Pushed past it by rows read since.
+    const later = render(list(RECS, "c", 2))
+    expect(stop).toHaveBeenCalledTimes(1)
+    later.rerender(list([...RECS, { id: "d", at: 4, refused: false }], "c", 2))
+    expect(names()).toEqual(["d", "b"])
+    expect(stop).toHaveBeenCalledTimes(2)
+    cleanup()
+
+    // Its row now a checkbox.
+    render(list(RECS, "a"))
+    fireEvent.click(screen.getByText(COLLECTION_WORDS.select))
+    expect(stop).toHaveBeenCalledTimes(3)
   })
 
   it("draws a long list a part at a time, and selects only what is shown", () => {

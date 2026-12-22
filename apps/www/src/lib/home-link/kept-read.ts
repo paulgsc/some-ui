@@ -54,13 +54,15 @@ export type KeptAsked =
 /** Asks home once what it keeps, in one run of the link; never rejects. */
 export async function askKept(
   of: VoiceOut["of"] | null,
-  note: string | null = null
+  note: string | null = null,
+  /** On the overview alone: home's count of the record too. */
+  withRecord = false
 ): Promise<KeptAsked> {
   return answered(
     () =>
       homeLink().keep(async (send) => ({
         answer: await send("GET", keptPath(of, note)),
-        record: of === null ? await askRecord(send) : null,
+        record: withRecord ? await askRecord(send) : null,
       })),
     (value): KeptAsked => ({ kind: "answered", ...value })
   )

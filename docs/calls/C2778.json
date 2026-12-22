@@ -13,7 +13,7 @@
     "its kind's list alone",
     "a page for each receipt, which would say what its row says already"
   ],
-  "gray": "The recording a receipt names is gone, so what it should lead to is a choice, and C2642 had set the receipts aside as having no edges.",
+  "gray": "The recording a receipt names is gone, so what it should lead to is a choice, and C2642 had passed over the receipts as \"read only: no open, preview or act\".",
   "undo": "Restore MyDataReceipts' plain list and delete receipt-kind.ts, ReceiptLink and RECEIPTS.collection.",
   "refs": [
     "#3981",

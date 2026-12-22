@@ -7,6 +7,7 @@ import {
   GROWTH_WEEKS,
   growthOf,
   kindOf,
+  mondayHereOf,
   mondayOf,
   overviewOf,
   readKept,
@@ -227,6 +228,12 @@ describe("how it grows on home", () => {
     expect(mondayOf(new Date("2026-11-02T00:30:00Z"))).toBe("2026-11-02")
     expect(mondayOf(new Date("2026-11-08T23:59:00Z"))).toBe("2026-11-02")
     expect(mondayOf(new Date("2026-11-09T00:00:00Z"))).toBe("2026-11-09")
+  })
+
+  it("puts a recording in the week its row's day is in, where this phone is", () => {
+    // Late on a Sunday here, whatever the hour is elsewhere.
+    expect(mondayHereOf(new Date(2026, 10, 8, 23, 30))).toBe("2026-11-02")
+    expect(mondayHereOf(new Date(2026, 10, 9, 0, 30))).toBe("2026-11-09")
   })
 
   it("adds up week by week, drawing a week nothing arrived level, up to this week", () => {
@@ -570,7 +577,7 @@ describe("home's whole list (C2779)", () => {
   })
 
   it("is read only when what is in hand isn't all home says it keeps", () => {
-    const every = { of: null, notes }
+    const every = { notes }
     expect(needsEvery("studio", kept, null)).toBe(true)
     expect(needsEvery(null, kept, every)).toBe(false)
     expect(needsEvery("studio", kept, every)).toBe(false)
@@ -579,7 +586,7 @@ describe("home's whole list (C2779)", () => {
       ...kept,
       kinds: [...kinds, { ...kinds[0], of: "lens" as const }],
     }
-    expect(needsEvery(null, both, { of: "studio", notes })).toBe(true)
+    expect(needsEvery(null, both, { notes })).toBe(true)
     // One more since, or one set aside since.
     const [kind] = kinds
     for (const changed of [{ notes: 3 }, { setAside: 0 }, { bytes: 2_000 }])
@@ -598,7 +605,7 @@ describe("home's whole list (C2779)", () => {
       [note({ id: "a" }), note({ id: "here", of: "lens" })],
       NOW,
       undefined,
-      { of: null, notes }
+      { notes }
     )
     expect(view.items.map((item) => [item.id, item.of]).sort()).toEqual([
       ["a", "studio"],
@@ -615,7 +622,7 @@ describe("home's whole list (C2779)", () => {
     const [aside, went] = notes
     const [kind] = kinds
     const { of: _of, ...left } = aside
-    const every = { of: null, notes }
+    const every = { notes }
     // Deleted from a kind home's newest covers: only what home just said.
     const covered = kindOf(
       "studio",
@@ -643,7 +650,6 @@ describe("home's whole list (C2779)", () => {
       NOW,
       undefined,
       {
-        of: null,
         notes: [aside, went, { ...went, id: "c" }, { ...went, id: "d" }],
       }
     )

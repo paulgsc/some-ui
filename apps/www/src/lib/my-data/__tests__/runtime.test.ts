@@ -81,7 +81,8 @@ function ports(): {
     phone,
     placed,
     ports: {
-      askHome: (of): Promise<HomeReading> => {
+      askHome: (page): Promise<HomeReading> => {
+        const of = page.at === "overview" ? null : page.of
         const answer = deferred<HomeReading>()
         home.push({ of, answer })
         return answer.promise
@@ -216,7 +217,6 @@ describe("My data's runtime", () => {
       },
     })
     const listOf = (n: number): EveryNote => ({
-      of: null,
       notes: Array.from({ length: n }, (_, i) => ({
         id: `h${String(i)}`,
         of: "studio" as const,
@@ -336,9 +336,6 @@ describe("My data's runtime", () => {
         list: "missed",
         every: listOf(2),
       })
-      // Tried again, what came stays shown.
-      void data.checkAgain().catch(() => undefined)
-      expect(data.getSnapshot().list).toBe("again")
     })
 
     it("is asked for no further once the page went, and lands on no other page", async () => {

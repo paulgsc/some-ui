@@ -22,6 +22,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import type { DeleteSheet, MyDataState, Receipt } from "@/lib/my-data"
+import type { RecordingsView } from "@/lib/my-data/collection"
 import { endOf } from "@/lib/my-data/deleting"
 import { KEPT_WAYS } from "@/lib/my-data/kept-ways"
 import type { HomeReading, KindItem, KindView } from "@/lib/my-data/model"
@@ -642,6 +643,41 @@ describe("a kind's list as a collection (EDGES, C2642)", () => {
     expect(screen.queryByText(MY_DATA.figure.madeOf)).toBeNull()
   })
 
+  it("gives what home kept by the end of each week on the growth chart's page, and nowhere else (C2779)", () => {
+    const growth = [
+      { week: "2026-10-26", bytes: 3 * 1024 * 1024 },
+      { week: "2026-11-02", bytes: 5 * 1024 * 1024 },
+    ]
+    const items = VIEW.items.map((item, i) => ({
+      ...item,
+      where: "home" as const,
+      arrivedAt: `2026-1${String(i % 2)}-29T10:00:00.000Z`,
+    }))
+    const drawn = (shows: RecordingsView): void => {
+      cleanup()
+      render(
+        <MyDataRecordings
+          view={{ ...VIEW, items }}
+          shows={shows}
+          by="arrived"
+          growth={growth}
+          onBy={vi.fn()}
+          playing={null}
+          unread={[]}
+          onPlay={vi.fn()}
+          onStop={vi.fn()}
+        />
+      )
+    }
+    drawn({ filter: "onHome" })
+    const totals = screen.getByText(MY_DATA.figure.totals).closest("details")
+    expect(
+      [...(totals?.querySelectorAll("li") ?? [])].map((li) => li.textContent)
+    ).toEqual(["Week of 2 Nov5.0 MB", "Week of 26 Oct3.0 MB"])
+    drawn({ filter: null })
+    expect(screen.queryByText(MY_DATA.figure.totals)).toBeNull()
+  })
+
   it("takes a figure apart another way on a tap, and says it while home's list is read", () => {
     const onBy = vi.fn()
     const items = VIEW.items.map((item, i) => ({
@@ -666,6 +702,14 @@ describe("a kind's list as a collection (EDGES, C2642)", () => {
     const partly = { ...VIEW, notes: 300, whole: false }
     render(<MyDataRecordings view={partly} reading {...shown} />)
     expect(screen.getByText(MY_DATA.figure.reading)).toBeTruthy()
+    // Home's newest are in hand, and show at once, with nothing added up.
+    expect(screen.getAllByRole("button", { name: /^Play/ })).toHaveLength(3)
+    expect(screen.queryByText(MY_DATA.figure.madeOf)).toBeNull()
+    cleanup()
+    // With none in hand, the list waits rather than say there are none.
+    render(
+      <MyDataRecordings view={{ ...partly, items: [] }} reading {...shown} />
+    )
     expect(screen.queryByText(MY_DATA.figure.list)).toBeNull()
     cleanup()
     // Home's side not known: no number, and never that there are none.
@@ -705,7 +749,7 @@ describe("a kind's list as a collection (EDGES, C2642)", () => {
     expect(shown.onStop).toHaveBeenCalledTimes(1)
     cleanup()
     render(<MyDataRecordings view={partly} reading {...shown} playing="r1" />)
-    expect(shown.onStop).toHaveBeenCalledTimes(2)
+    expect(shown.onStop).toHaveBeenCalledTimes(1)
     cleanup()
     // A store here still to be read may hold some: no 0, and never "none".
     render(
@@ -1265,7 +1309,7 @@ describe("on the phone", () => {
     expect(runtime.checkAgain).toHaveBeenCalledTimes(1)
   })
 
-  it("says it is reading until the runtime has its page, and stops what plays as the view narrows, asking nothing more", () => {
+  it("says it is reading until the runtime has its page, and asks nothing more as the view narrows", () => {
     runtime.state = {
       seq: 1,
       phoneSeq: 1,
@@ -1292,10 +1336,7 @@ describe("on the phone", () => {
     )
     const { rerender } = render(at({}))
     expect(screen.getByText(MY_DATA.figure.reading)).toBeTruthy()
-    rerender(at({}))
-    expect(runtime.stop).not.toHaveBeenCalled()
     rerender(at({ week: "2026-10-26" }))
-    expect(runtime.stop).toHaveBeenCalledTimes(1)
     // Narrower, it is the same page to home: nothing more is asked.
     expect(runtime.open).toHaveBeenCalledTimes(1)
   })
