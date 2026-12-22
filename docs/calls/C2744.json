@@ -10,7 +10,7 @@
     "some-ui:.claude/skills/explainer-essay/SKILL.md",
     "some-ui:packages/video-render/src/conversation-cut.ts"
   ],
-  "chose": "A script's line may ask for a longer silence before it (`rest`, from the usual gap to 3 seconds), where a new idea or a picture needs room, and an explainer's script is retold by a fresh agent before it is voiced. A podcast keeps the rest as silence; a video shows the line's own scene through it, so a new picture is seen before it is talked over.",
+  "chose": "A script's line may ask for a longer silence before it (`rest`, from the usual gap to 3 seconds), where a new idea or a picture needs room, and an explainer's script is retold by a fresh agent before it is voiced. A podcast keeps the rest as silence; a video shows the line's own scene for all but the first 300 ms of it, so a new picture is seen before it is talked over.",
   "options": [
     "the same gap everywhere; rejected: the owner asked for room to breathe, and 350 ms is the same between a reply and a new subject",
     "pauses written into the words (dots, dashes); rejected: the voice reads them differently each time",

@@ -669,7 +669,7 @@ function picturesOf(
         picture:
           c.kind === "still"
             ? { kind: "still", source }
-            : { kind: "promo", source, ms: clipMs(from) },
+            : { kind: "promo", source, ms: clipMs(from), once: true },
       })
       continue
     }

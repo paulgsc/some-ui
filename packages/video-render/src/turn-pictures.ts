@@ -13,6 +13,9 @@
  *   over from its beginning. A scene longer than the whole clip plays it to
  *   its end and holds that frame (`outMs`).
  *
+ * - **An episode's own clip plays once** (`once`, C2745). Its changes are
+ *   timed to words, so it starts on the turn that names it and holds its last
+ *   frame rather than starting over.
  * - **A walk's last screen holds** (C2742). A turn that starts a walk of the
  *   app plays it in step with its words (`./walk-words`); one that holds it keeps the screen it ended on.
  *
@@ -43,6 +46,8 @@ export type ShownPicture =
       readonly source: string
       /** The clip's length, in ms: where it starts over. */
       readonly ms: number
+      /** Drawn for its turns (C2745): from its start on the turn that names it, then its last frame, never over again. */
+      readonly once?: true
     }
   /** Steps of an app's walk, their pictures in order, and what is said beside them where the frame has room. */
   | {
@@ -61,9 +66,10 @@ export type TurnPicture = {
 /**
  * How a promo plays on (C771: policy): a scene that would come this close
  * to the clip's end starts it over instead, so no scene ends on the clip's
- * last frame held.
+ * last frame held. One that plays `once` holds that frame, `frameMs` long at
+ * the least.
  */
-export const PROMO_POLICY = { tailMs: 200 } as const
+export const PROMO_POLICY = { tailMs: 200, frameMs: 40 } as const
 
 /** A scene in order: its turn, how long it runs, and whether it shows a card. */
 export type SceneSlot = {
@@ -148,8 +154,17 @@ export function scenePictures(
       })
       continue
     }
-    const at = played.get(held.source) ?? 0
-    const inMs = at + slot.durationMs > held.ms - PROMO_POLICY.tailMs ? 0 : at
+    const at =
+      held.once === true && mine !== undefined
+        ? 0
+        : (played.get(held.source) ?? 0)
+    const over = at + slot.durationMs > held.ms - PROMO_POLICY.tailMs
+    const inMs =
+      held.once === true
+        ? Math.max(0, Math.min(at, held.ms - PROMO_POLICY.frameMs))
+        : over
+          ? 0
+          : at
     played.set(held.source, inMs + slot.durationMs)
     out.set(slot.turn, {
       kind: "capture",

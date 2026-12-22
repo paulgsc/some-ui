@@ -118,9 +118,9 @@ const ScriptCardSchema = z.discriminatedUnion("kind", [
     push,
   }),
   /**
-   * A clip drawn for this episode, by its path from the script, that plays
-   * on while it is held (C2745): what a still is to `pic`, this is to
-   * `promo`.
+   * A clip drawn for this episode, by its path from the script (C2745): it
+   * plays once, on through the turns that hold it, then holds its last frame.
+   * What a still is to `pic`, this is to `promo`.
    */
   z.strictObject({
     kind: z.literal("clip"),
@@ -169,8 +169,8 @@ const LineSchema = z.strictObject({
   said: z.string().min(1),
   /**
    * The silence before the line, in ms, where a new idea or a picture needs
-   * longer than the usual gap (C2744); the first line has none. A video
-   * shows the line's scene through it.
+   * longer than the usual gap (C2744); the first line has none. In a
+   * video the line's scene is up for all of it but the scene before's tail.
    */
   rest: z.number().int().min(PODCAST_POLICY.gapMs).max(3_000).optional(),
   card: ScriptCardSchema.optional(),

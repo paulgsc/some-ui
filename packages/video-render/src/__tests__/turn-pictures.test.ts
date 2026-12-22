@@ -88,6 +88,33 @@ describe("scenePictures (#3827)", () => {
     expect(fits.get("t1")).not.toHaveProperty("outMs")
   })
 
+  it("plays an episode's own clip once, then holds its last frame, and again where it is named again (C2745)", () => {
+    const clip = (turn: string): TurnPicture => ({
+      turn,
+      picture: {
+        kind: "promo",
+        source: "clips/queue.mp4",
+        ms: 4_000,
+        once: true,
+      },
+    })
+    // Drawn to its turns exactly; then held past its end; then a second card.
+    const shown = scenePictures(
+      ["t1", "t2", "t3", "t4"].map((t) => slot(t, 2_000)),
+      [clip("t1"), clip("t4")]
+    )
+    const at = ["t1", "t2", "t3", "t4"].map((t) => {
+      const p = shown.get(t)
+      return p?.kind === "capture" ? [p.inMs, p.outMs ?? null] : null
+    })
+    expect(at).toEqual([
+      [0, null],
+      [2_000, null],
+      [4_000 - PROMO_POLICY.frameMs, 4_000],
+      [0, null],
+    ])
+  })
+
   it("continues a promo shown again later from where it last left off", () => {
     const shown = scenePictures(
       [slot("t1", 1_000), slot("t2", 1_000, true), slot("t3", 1_000)],

@@ -5,9 +5,10 @@
   "paths": [
     "some-ui:apps/www/tests/record/conversation-script-schema.ts",
     "some-ui:apps/www/tests/record/conversation-script.ts",
+    "some-ui:packages/video-render/src/turn-pictures.ts",
     "some-ui:docs/conversation-essays.md"
   ],
-  "chose": "An episode's own moving picture is a `clip` card: an .mp4 drawn for that episode by code, named by its path from the script, that plays on while turns hold it. It is a member of the script's card union beside `still`, and is drawn as a `promo` is, so a queue filling up or a hundred recordings coming back can move in step with the words. The code that draws it and the clip stay with the episode, outside the repo, as a still's do.",
+  "chose": "An episode's own moving picture is a `clip` card: an .mp4 drawn for that episode by code, named by its path from the script, that plays once through the turns that hold it and then holds its last frame, where a `promo` starts over. It is a member of the script's card union beside `still`, so a queue filling up or a hundred recordings coming back can move in step with the words. The code that draws it and the clip stay with the episode, outside the repo, as a still's do.",
   "options": [
     "stills only, pushed in slowly; rejected: the owner asked for pictures to anchor key moments, and a line waiting or a deadline passing is a thing that moves",
     "listing the clip in the backgrounds index and naming it as a `promo`; rejected: that index is for reusable, screened footage on Drive, and this is one episode's drawing",
