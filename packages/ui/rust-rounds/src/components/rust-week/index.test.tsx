@@ -8,8 +8,10 @@
  */
 import { RustWeek, TicketScreen } from "@rust-rounds/components/rust-week"
 import type { RustcRun } from "@rust-rounds/lib/formats"
-import type { CodeExcerpt } from "@rust-rounds/lib/formats/week"
+import { readingsFile } from "@rust-rounds/lib/formats/chapter"
+import type { CodeExcerpt, Week } from "@rust-rounds/lib/formats/week"
 import { openingOfWeek } from "@rust-rounds/lib/opening"
+import type { AskReadings } from "@rust-rounds/lib/readings"
 import { E0507, E0507_PROGRAM } from "@rust-rounds/lib/rustc-view/fixture"
 import { QUILLMOSS_WEEK } from "@rust-rounds/lib/sample-week"
 import { TALLOWBROOK_WEEK_FILE } from "@rust-rounds/lib/sample-week/tallowbrook"
@@ -620,6 +622,9 @@ describe("a take per point (RR24)", () => {
  * exercise ticked, then a pick at a fork beside its take. Each mark, tick
  * and pick is kept, and the week opens again where it was left.
  */
+// jsdom has no layout, so nothing to scroll to.
+Element.prototype.scrollIntoView = (): void => undefined
+
 describe("a ticket's flow (RR25, RR29)", () => {
   const read = readWeek(TALLOWBROOK_WEEK_FILE)
   if (!read.ok) throw new Error("the /2 sample reads")
@@ -916,6 +921,97 @@ describe("a ticket's flow (RR25, RR29)", () => {
     await settle()
     expect(copied[0]).toContain(`-b 'academy/${week.id}/no-stale-guard'`)
     expect(copied[0]).toMatch(/&& \{\npnpm exec vitest run x\n\}$/)
+    unmount()
+  })
+
+  it("opens each reading from its place, in the app, and comes back (RR39, RR40)", async () => {
+    vi.setSystemTime(new Date("2026-11-19T18:00:00Z"))
+    const url =
+      "https://doc.rust-lang.org/reference/types/closure.html#capture-modes"
+    const reading = {
+      source: "rust-reference" as const,
+      part: "The four modes",
+      why: "Each option rests on one of them.",
+      minutes: 2,
+      url,
+    }
+    const readings: NonNullable<Week["tickets"][number]["readings"]> = [
+      {
+        ...reading,
+        for: { kind: "ticket" },
+        what: "On the ticket",
+        chapter: "t-1",
+      },
+      {
+        ...reading,
+        for: { kind: "fork", fork: 2 },
+        what: "On fork 2",
+        chapter: "t-2",
+      },
+      {
+        ...reading,
+        for: { kind: "academy", item: 1 },
+        what: "On item 1",
+        chapter: "t-3",
+      },
+    ]
+    const week = {
+      ...read.week,
+      tickets: [{ ...first, readings }, ...read.week.tickets.slice(1)],
+    }
+    // Published without the last, as while a folded-in ticket's is on its way.
+    const body = readingsFile(
+      week.id,
+      ["t-1", "t-2"].map((id) => ({
+        id,
+        what: id,
+        passage: [
+          { kind: "text", text: `The passage of ${id}.`, depth: 0 },
+          { kind: "item", mark: "1.", text: "Its first item.", depth: 0 },
+          { kind: "code", code: "let c = 1;", depth: 1 },
+        ],
+        credit: "Whose it is.",
+        url,
+        plain: [`What ${id} says.`],
+      }))
+    )
+    const askReadings = vi.fn<AskReadings>(() =>
+      Promise.resolve({ kind: "file", body })
+    )
+    const phone = {
+      ...ports(inMemoryStorage()),
+      week: { ...FLOWED, week },
+      perPoint: true,
+      askReadings,
+    }
+    const { unmount } = render(<RustWeek ports={phone} />)
+    await settle()
+    const asked = askReadings.mock.calls.length
+    press(new RegExp(`^${WORDS.ticketLabel(first.id, first.title)}`))
+    expect(screen.queryByText("On item 1")).toBeNull()
+    press(/^On fork 2/)
+    expect(screen.getByText("The passage of t-2.")).toBeInTheDocument()
+    expect(screen.getByText("What t-2 says.")).toBeInTheDocument()
+    expect(screen.getByText("Whose it is.")).toBeInTheDocument()
+    expect(
+      screen.getByRole("link", { name: FLOW.readings.source })
+    ).toHaveAttribute("href", url)
+    // The step gives way whole, and is as it was on the way back.
+    expect(screen.queryByText(FLOW.read.toAcademy)).toBeNull()
+    press(FLOW.readings.back(first.id))
+    expect(screen.getByRole("button", { name: /^On fork 2/ })).toHaveFocus()
+    press(FLOW.read.toAcademy)
+    press(new RegExp(first.academy[0]?.title.slice(0, 12) ?? ""))
+    // Opening one this phone lacks asks again by itself, as Try again does.
+    press(/^On item 1/)
+    await settle()
+    expect(screen.getByText(FLOW.readings.missed)).toBeInTheDocument()
+    expect(askReadings.mock.calls.length).toBe(asked + 1)
+    press(FLOW.readings.askAgain)
+    await settle()
+    expect(askReadings.mock.calls.length).toBe(asked + 2)
+    press(FLOW.readings.back(first.id))
+    expect(screen.getByText(FLOW.exercise.clarity)).toBeInTheDocument()
     unmount()
   })
 

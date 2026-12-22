@@ -5605,6 +5605,12 @@
       "family": "what-is-kept"
     },
     {
+      "store": "phone:rust-rounds-readings",
+      "class": "cache",
+      "growth": "bounded: 2 weeks (CONTENT_CACHES.readings) of the readings published for each in paulgsc/testing (RR40, #4156), about 25 KB a week; the oldest week leaves as a new one comes in, and any can be fetched again, so none waits on home, which holds none (`some-ui:rust-rounds.readings`).",
+      "family": "what-is-kept"
+    },
+    {
       "store": "phone:rust-rounds-week-drafts",
       "class": "record",
       "growth": "bounded per week: one draft of the week's bundle by week id (the tickets left for later), written over freely, since nothing in it has left the phone; one a week (`some-ui:rust-rounds.week-drafts`).",
