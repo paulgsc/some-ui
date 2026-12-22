@@ -33,7 +33,7 @@
 
 import { execFileSync } from "node:child_process"
 import { existsSync, readFileSync } from "node:fs"
-import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises"
+import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { basename, dirname, join, resolve } from "node:path"
 import { parseArgs } from "node:util"
 import { logLineProblem, MOST_LOG_LINES } from "@some-ui/burn-ins"
@@ -82,7 +82,12 @@ import type {
   TurnCard,
   TurnPicture,
 } from "@some-ui/video-render"
-import { layAudio, nodePorts, rnnoiseModel } from "@some-ui/video-render/node"
+import {
+  layAudio,
+  levelTurn,
+  nodePorts,
+  rnnoiseModel,
+} from "@some-ui/video-render/node"
 import { z } from "zod"
 
 import { CALL_OPTIONS } from "./call-recording"
@@ -229,7 +234,7 @@ async function podcast(
     if (existsSync(join(root, turnWordsFile(tid)))) continue
     if (t.who !== "mo") {
       const heard = await readAs(HeardSchema, join(lines, `${tid}.heard.json`))
-      await copyFile(join(lines, `${tid}.wav`), join(root, turnFile(tid)))
+      await levelTurn(ports, root, join(lines, `${tid}.wav`), turnFile(tid))
       const facts = await ports.probe(turnFile(tid))
       if (facts === null) fail([`${tid}: its line can't be read`])
       const a = aligned(t.said, heard.words, facts.durationMs)
