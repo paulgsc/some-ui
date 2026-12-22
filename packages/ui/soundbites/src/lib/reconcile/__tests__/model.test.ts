@@ -245,12 +245,29 @@ describe("the takes needing attention's machine (HEARD3)", () => {
     expect(kept.state.said).toEqual({ kind: "keptMany", n: 2 })
     for (const next of [
       { type: "readAgain" },
+      { type: "entered" },
       { type: "deleted", ids: ["a"] },
+      {
+        type: "hearAgainAnswered",
+        seq: kept.state.hearAgain.asks,
+        answer: { kind: "notTaken" },
+      },
     ] satisfies ReadonlyArray<ReconcileEvent>) {
       expect(run([next], kept.state).state.said).toBeNull()
     }
-    expect(
-      run([{ type: "act", id: "a", act: "keep" }], kept.state).state.said
-    ).toBeNull()
+    // A new read of the list forgets it too.
+    const again = run([{ type: "readAgain" }], kept.state).state
+    const reread = run(
+      [
+        { type: "keptMany", n: 2 },
+        {
+          type: "takesRead",
+          seq: again.seq,
+          read: { kind: "read", page: PAGE },
+        },
+      ],
+      again
+    )
+    expect(reread.state.said).toBeNull()
   })
 })

@@ -72,9 +72,11 @@ export type ReconcileRuntime = {
   /**
    * Keeps each of `ids` as it is, one at a time through the same act as a
    * take's own Keep (C2654), and resolves with how many home kept or had
-   * nothing left to settle on, by home's answers; while another act or ask
-   * is under way it asks nothing and rejects, so the collection says the run
-   * didn't finish. Stops once the screen is left or the list is read again.
+   * nothing left to settle on, by home's answers. It rejects, so the
+   * collection says the run didn't finish, when another act or ask is under
+   * way (asking nothing) or home kept none. Stops once the screen is left
+   * or the list is read again; the collection's "Stop waiting" doesn't stop
+   * it (no stop reaches a run yet).
    */
   readonly keepMany: (ids: ReadonlyArray<string>) => Promise<number>
   /** Stops take `id` playing, if it is: its row left the screen. */
@@ -215,8 +217,8 @@ export function createReconcile(ports: ReconcilePorts): ReconcileRuntime {
       // The model took no act: nothing was asked.
       if (state.acts === asked) break
       await actSettled()
-      // The detach while it waited ends the run.
-      if (!isAttached()) break
+      // The detach while it waited ends the run, with nothing to say.
+      if (!isAttached()) return kept
       // Counted by home's answer, never by what the list shows.
       const { said } = state
       if (said?.kind === "kept" || said?.kind === "settled") {

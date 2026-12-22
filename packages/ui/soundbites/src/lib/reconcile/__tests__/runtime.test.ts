@@ -162,7 +162,7 @@ describe("Needs your attention's runtime", () => {
       const run = reconcile.keepMany(["a", "b"])
       await settle()
       detach()
-      await expect(run).rejects.toThrow()
+      await expect(run).resolves.toBe(0)
     })
   })
 })
