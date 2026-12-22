@@ -8184,6 +8184,30 @@
         }
       ],
       "checks": []
+    },
+    {
+      "id": "home-server",
+      "name": "Home's server process itself, which serves home and runs most of its workers",
+      "why": "Its shipped build aborts on a panic, so one anywhere in it ends the whole process, and Docker starts it again, usually before FileHostDown's two minutes are up: no alert says it crashed, though its own log and the dashboard's restart count do, the count without telling a deploy from a crash. The owner approved (2026-12-22, server#1186) that it leave itself a small note and report the panic once at its next start; that isn't built yet. The renders intake runs the same build, in a process of its own.",
+      "serves": [],
+      "witnesses": ["ER1"],
+      "segments": [
+        {
+          "id": "process",
+          "name": "The process that serves home and runs its workers. Ours, on home.",
+          "owner": "ours",
+          "on": "home",
+          "paths": ["server:apps/servers/file_host/src/main.rs"]
+        }
+      ],
+      "signals": [
+        {
+          "says": "A panic will be counted once at the next start (failures_total, step panicked), so HomeFailures tells Slack; a restart that was no panic will say nothing. It will miss a crash that is no panic: one out of memory is HomeOomKill's, and a segfault or an abort in a C library, whisper's say, stays unsaid.",
+          "status": "planned",
+          "tracked": "server#1186"
+        }
+      ],
+      "checks": []
     }
   ],
   "crosscutting": [
