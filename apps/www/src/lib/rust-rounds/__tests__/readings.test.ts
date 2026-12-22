@@ -3,12 +3,17 @@
  *
  * When the phone downloads the open week's readings (RR40, #4156). The
  * family: the app opened in view or not, with a week or none, a week kept
- * while it is open, and one missed, then asked again as it comes back in
+ * while it is open, several kept while an ask is out, and one missed, then asked again as it comes back in
  * view, until this phone lacks none.
  */
 import { inMemoryStorage } from "@some-ui/core-utils"
-import type { AskReadings, WeeksHeld, WeeksStore } from "@some-ui/rust-rounds"
-import { QUILLMOSS_WEEK, readingsKept } from "@some-ui/rust-rounds"
+import type {
+  AskReadings,
+  ReadingsAnswer,
+  WeeksHeld,
+  WeeksStore,
+} from "@some-ui/rust-rounds"
+import { keptWeeks, QUILLMOSS_WEEK, readingsKept } from "@some-ui/rust-rounds"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { followReadings } from "@/lib/rust-rounds/readings"
@@ -54,22 +59,11 @@ const BODY = {
   ],
 }
 
-/** A store the test keeps weeks in, as the exchange does. */
+/** The phone's own store of weeks, holding `first`. */
 function weeksStore(first: WeeksHeld): WeeksStore {
-  let held = first
-  const listeners = new Set<() => void>()
-  return {
-    held: () => held,
-    hold: (next): boolean => {
-      held = next
-      for (const listener of listeners) listener()
-      return true
-    },
-    subscribe: (listener): (() => void) => {
-      listeners.add(listener)
-      return () => void listeners.delete(listener)
-    },
-  }
+  const weeks = keptWeeks(inMemoryStorage())
+  weeks.hold(first)
+  return weeks
 }
 
 const show = (state: DocumentVisibilityState): void => {
@@ -113,11 +107,30 @@ describe("downloading the open week's readings", () => {
     expect(ask).toHaveBeenCalledExactlyOnceWith(WEEK.id)
   })
 
+  it("asks once more, not once each, for weeks kept while an ask is out", async () => {
+    let answer = (_: ReadingsAnswer): void => undefined
+    const out = new Promise<ReadingsAnswer>((resolve) => {
+      answer = resolve
+    })
+    const ask = vi
+      .fn<AskReadings>()
+      .mockReturnValueOnce(out)
+      .mockResolvedValue({ kind: "missed" })
+    const weeks = weeksStore(HELD)
+    stop = followReadings(weeks, inMemoryStorage(), ask)
+    weeks.hold(HELD)
+    weeks.hold(HELD)
+    expect(ask).toHaveBeenCalledOnce()
+    answer({ kind: "missed" })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(ask).toHaveBeenCalledTimes(2)
+  })
+
   it("asks again for one that was missed as the app comes back in view, until stopped", async () => {
     const storage = inMemoryStorage()
     const ask = vi.fn<AskReadings>().mockResolvedValue({ kind: "missed" })
     stop = followReadings(weeksStore(HELD), storage, ask)
-    await Promise.resolve()
+    await vi.advanceTimersByTimeAsync(0)
     show("hidden")
     expect(ask).toHaveBeenCalledTimes(1)
     show("visible")

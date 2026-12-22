@@ -8,6 +8,8 @@
     "some-ui:packages/ui/rust-rounds/src/components/rust-week/reading-page.tsx",
     "some-ui:packages/ui/rust-rounds/scripts/readings",
     "some-ui:apps/www/src/lib/rust-rounds/readings.ts",
+    "some-ui:apps/www/src/main.tsx",
+    "some-ui:packages/ui/rust-rounds/src/lib/weeks/index.ts",
     "some-ui:packages/core-utils/src/lib/content-cache.ts",
     "testing:rust-readings"
   ],

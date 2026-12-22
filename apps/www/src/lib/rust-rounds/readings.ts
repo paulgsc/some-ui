@@ -44,15 +44,27 @@ export function followReadings(
   storage: KeyedStorage | null = browserLocalStorage,
   ask: AskReadings = askReadings
 ): () => void {
+  // One ask at a time: an exchange keeps several weeks in a row. What was
+  // kept meanwhile is looked at once, when it ends.
+  let asking = false
+  let again = false
   const take = (): void => {
+    again = asking
+    if (asking) return
     const open = currentWeek(weeks.held().weeks, Date.now())
-    if (open !== null) void takeReadings(storage, open.week, ask)
+    if (open === null) return
+    asking = true
+    void takeReadings(storage, open.week, ask).finally(() => {
+      asking = false
+      if (again) take()
+    })
   }
   const unheard = weeks.subscribe(take)
   const unseen = onPageVisibility((hidden) => {
     if (!hidden) take()
   })
   return () => {
+    again = false
     unheard()
     unseen()
   }
