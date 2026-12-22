@@ -1,0 +1,23 @@
+{
+  "id": "C2634",
+  "made": "2026-12-22",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/tests/record/explainer.ts",
+    "some-ui:packages/video-render/essay-voice/essay_voice.py",
+    "some-ui:docs/conversation-essays.md"
+  ],
+  "chose": "Moves C2633 (and the reference half of C2631's policy) on the coordinator's review of #4120: the repo names nothing of the owner's voice, neither the take's Drive id nor its name. Which take the owner's voice is copied from, and which span of it, is the cast file in Drive, `podcast/reference/cast.json` (schema `podcast.cast/1`, written by the coordinator: the guide's engine and voice, and the owner's engine and reference as driveId, name, startSeconds and seconds), found at run time folder by folder by name with the read-only service account; the voicer refuses a cast that isn't Chatterbox's stock guide and its copy of the owner. Drive's md5 of the take is read on every run and kept beside the clip with its span and rate, so a take replaced under the same id, or a cast that names another, is fetched again; the download is checked against that md5 before it is used. The rest of C2633 stands: `--work` is refused inside any git work tree, everything made stays under it, a clip is named the reference only once whole, and a line is said again only when its words, voice, reference clip, seed or hearing model change.",
+  "options": [
+    "the take's Drive id and span as policy in explainer.ts (C2633); moved: the repo shouldn't name the owner's voice, even by a private id",
+    "the id in an environment variable; rejected: every session would need it set, and it would still name one take outside the owner's own record of the cast",
+    "a cast file in Drive, read by name at run time, with the take's md5 checked each run (chosen)"
+  ],
+  "gray": "Where the reference's identity lives, and how often it is checked, is the session's to choose; no check covers what the repo may name of the owner's voice.",
+  "undo": "Record a call that moves this one; put the reference back as policy in explainer.ts.",
+  "refs": [
+    "#4119",
+    "#4120"
+  ],
+  "moves": "C2633"
+}

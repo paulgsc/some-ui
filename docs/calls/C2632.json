@@ -1,0 +1,23 @@
+{
+  "id": "C2632",
+  "made": "2026-12-22",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/tests/record/explainer.ts",
+    "some-ui:packages/video-render/essay-voice/essay_voice.py",
+    "some-ui:docs/conversation-essays.md"
+  ],
+  "chose": "The explainer's cast is said by Chatterbox (`chatterbox-tts` 0.1.7's `ChatterboxTTS`, the original model), not Chatterbox-Turbo, which `LINE_VOICES` pins for Tin Bird (#3661, C1742): version D, the one the owner chose, was made with the original, and its voice copy is what the owner judged 'much better than the synthetic'. The script's seats keep the recorder's names: `tb` is the guide in Chatterbox's stock voice, and `sp`, the agent's sparrow in a conversation essay, is the owner's copied voice in an explainer, since an explainer has no agent seat of its own and no owner's takes. The recorder still labels `sp` as the sparrow in its timed transcript; nothing reads that label for an audio-only essay.",
+  "options": [
+    "Chatterbox-Turbo, as LINE_VOICES pins for Tin Bird; rejected: not what the owner heard and chose on 2026-12-22",
+    "a third seat (`ow`) in the recorder's script for the owner's copied voice; deferred: it reaches the recorder's speakers, the cast framing and the video stage, which tomorrow's visuals will decide",
+    "original Chatterbox, with `sp` as the owner's copied voice in an explainer (chosen)"
+  ],
+  "gray": "#4119 names Chatterbox and the D cast but not which Chatterbox model, and the script format has no seat named for the owner's copied voice.",
+  "undo": "Record a call that moves this one; change `EXPLAINER_CAST` and the voicer's model, or add a seat to the recorder's script.",
+  "refs": [
+    "#4119",
+    "#2980",
+    "#3661"
+  ]
+}
