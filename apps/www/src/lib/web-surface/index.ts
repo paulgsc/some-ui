@@ -49,6 +49,18 @@ export const WEB_PANELS: Partial<ComponentRegistry<WebPanelKey>> =
 const Nothing = (): null => null
 
 /**
+ * The promises page and the whole ledger it shows (`/assurance`); nothing
+ * where the build has no web surface.
+ */
+export const AssurancePage: ComponentType =
+  import.meta.env.VITE_DEVICE_BACKEND !== "true" &&
+  import.meta.env.VITE_PAGES_SITE !== "true" &&
+  hasAudience("web")
+    ? lazyWithPreload(() => import("./assurance/page"), "AssurancePage")
+        .Component
+    : Nothing
+
+/**
  * The extensions tour's comb, given the host's brand mark; nothing where the
  * build has no web surface.
  */
