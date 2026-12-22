@@ -252,6 +252,7 @@ describe("the takes needing attention's machine (HEARD3)", () => {
         seq: kept.state.hearAgain.asks,
         answer: { kind: "notTaken" },
       },
+      { type: "act", id: "a", act: "keep" },
     ] satisfies ReadonlyArray<ReconcileEvent>) {
       expect(run([next], kept.state).state.said).toBeNull()
     }

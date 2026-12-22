@@ -75,7 +75,7 @@ export type ReconcileRuntime = {
    * nothing left to settle on, by home's answers. It rejects, so the
    * collection says the run didn't finish, when another act or ask is under
    * way (asking nothing) or home kept none. Stops once the screen is left
-   * or the list is read again; the collection's "Stop waiting" doesn't stop
+   * (resolving with what it kept) or the list is read again; the collection's "Stop waiting" doesn't stop
    * it (no stop reaches a run yet).
    */
   readonly keepMany: (ids: ReadonlyArray<string>) => Promise<number>
