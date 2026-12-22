@@ -1,0 +1,23 @@
+{
+  "id": "C2744",
+  "made": "2026-12-22",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/tests/record/conversation-script-schema.ts",
+    "some-ui:packages/video-render/src/conversation-podcast.ts",
+    "some-ui:docs/conversation-essays.md"
+  ],
+  "chose": "A script's line may ask for a longer silence before it (`rest`, from the usual gap to 2 seconds), where a new idea starts, and an explainer's script is retold by a fresh agent before it is voiced. A rest is a podcast's only: the video stage refuses a script that has one, since its cut is laid on another clock.",
+  "options": [
+    "the same gap everywhere; rejected: the owner asked for room to breathe, and 350 ms is the same between a reply and a new subject",
+    "pauses written into the words (dots, dashes); rejected: the voice reads them differently each time",
+    "a rest on the line (chosen)"
+  ],
+  "gray": "The owner said the podcast gave no room to breathe; how long a breath is, and how to check a script reads from nothing, are Claude's.",
+  "undo": "Drop `rest` from the schema and `Rests` from laidPodcast, and the retelling from the doc and the skill.",
+  "refs": [
+    "#2980",
+    "#2231",
+    "#4136"
+  ]
+}

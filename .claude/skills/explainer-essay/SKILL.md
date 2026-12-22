@@ -21,6 +21,8 @@ to follow. The owner's own words behind every rule are on #2980.
    where the owner must see what's said (a screen in the app, a command, logs). In a guide, give each step the owner pauses to take a `pause`
    card in the script, and each screen of the app a `walk` card (the section's "The look"
    says how its walk is made). `record:explainer` ignores both without `--video`.
+   Then have a fresh agent retell the script, and fix what it can't ("Making one", "The
+   retelling").
 4. **Make it:**
 
    ```sh

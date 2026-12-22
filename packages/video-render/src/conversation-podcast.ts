@@ -220,15 +220,23 @@ export const PodcastTimedSchema = z.strictObject({
 
 export type PodcastTimed = z.infer<typeof PodcastTimedSchema>
 
+/** The silence before each turn that asks for its own, by turn: a script's `rest`. */
+export type Rests = ReadonlyMap<string, number>
+
+/** The silence before `turn`: its own rest, or `PODCAST_POLICY.gapMs`. */
+export const silenceBefore = (turn: string, rests: Rests): number =>
+  rests.get(turn) ?? PODCAST_POLICY.gapMs
+
 /**
- * The turns laid end to end in the version's order, `PODCAST_POLICY.gapMs`
- * between each: the transcript home serves, and the podcast's length; or
+ * The turns laid end to end in the version's order, the silence
+ * `silenceBefore` gives between each: the transcript home serves, and the podcast's length; or
  * which turns weren't made.
  */
 export function laidPodcast(
   version: PodcastVersion,
   voice: LineVoice,
-  made: ReadonlyArray<MadeTurn>
+  made: ReadonlyArray<MadeTurn>,
+  rests: Rests = new Map()
 ): Parsed<PodcastTimed> {
   const madeOf = new Map(made.map((m) => [m.turn, m]))
   const missing = version.turns.filter((t) => !madeOf.has(t.id))
@@ -243,7 +251,7 @@ export function laidPodcast(
   const turns = version.turns.flatMap((t, i) => {
     const m = madeOf.get(t.id)
     if (m === undefined) return []
-    at += i === 0 ? 0 : PODCAST_POLICY.gapMs
+    at += i === 0 ? 0 : silenceBefore(t.id, rests)
     const startMs = Math.round(at)
     at += m.ms
     return [

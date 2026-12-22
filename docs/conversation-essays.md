@@ -252,7 +252,12 @@ Each essay serves one goal, in one of four situations:
 2. **Pick the one thing.** Not a tour of everything. v1 surveyed a whole feature, and the
    owner "got nothing out of it".
 3. **Build the audience as you go.** Establish what the essay relies on before relying on it
-   (what Bluetooth is for here, and what "not working" means). Never assume it.
+   (what Bluetooth is for here, and what "not working" means). Never assume it. The listener
+   is the owner months from now, who has forgotten it all, so "you said" and "as you know"
+   are out, our own words ("home") are stopped on and explained, and the user story comes
+   before the exercise or the taps it leads to (the owner, on the first Rust Rounds podcast,
+   2026-12-22: "me at contemporary is not me 3 months from now"). Leave room to breathe: one
+   idea a line, and a longer `rest` before the line that starts a new one (C2744).
 4. **Motivate each new term the moment it appears:** what it is and why it matters, in a
    sentence. Never front-loaded into a monologue intro.
 5. **Declare the scope briefly:** the level of detail (user story, architecture or code), what
@@ -367,9 +372,14 @@ audio only and ignores a turn's `card`.
 `packages/video-render/essay-voice/`). `.claude/skills/explainer-essay/SKILL.md` is the order
 a session follows, from the request to the file in Drive.
 
-- **The script** is the recorder's: `{turns: [{n, who: "tb" | "sp", said, card?} | {chapter,
-  sub}]}`, numbered over said lines only; `card` (a guide's `pause` card, "The look") is
-  drawn only with `--video`. Aim for 2 to 4 minutes, about 300 to 550 words.
+- **The script** is the recorder's: `{turns: [{n, who: "tb" | "sp", said, rest?, card?} |
+  {chapter, sub}]}`, numbered over said lines only; `card` (a guide's `pause` card, "The look") is
+  drawn only with `--video`, and `rest` (the silence before a line, in ms) is a podcast's
+  only. Aim for 2 to 4 minutes, about 300 to 550 words; one that has to start from nothing
+  takes what it needs.
+- **The retelling, before the voice.** A fresh agent told nothing about the repo reads the
+  script once and retells it: each term, the story, what to do and why. Reword whatever it
+  can't retell or got wrong, and ask another. It costs a minute; a voiced line costs more.
 - **The episode** is `{title (at most 60 characters), topic (the goal in the owner's words),
   sources: ["paulgsc/some-ui@<the sha you checked>"], date, at, takes: []}`.
 - **Every line is heard back** with faster-whisper, and the recorder prints each line whose

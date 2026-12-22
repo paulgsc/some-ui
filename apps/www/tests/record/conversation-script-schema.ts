@@ -5,7 +5,7 @@
  */
 
 import { readFile } from "node:fs/promises"
-import { TITLE_MOST } from "@some-ui/video-render"
+import { PODCAST_POLICY, TITLE_MOST } from "@some-ui/video-render"
 import { z } from "zod"
 
 import { fail, jsonOr } from "./command"
@@ -158,6 +158,11 @@ const LineSchema = z.strictObject({
   /** Tin Bird, or the agent's sparrow. */
   who: z.enum(["tb", "sp"]),
   said: z.string().min(1),
+  /**
+   * The silence before the line, in ms, where a new idea needs longer than
+   * the usual gap (C2744). A podcast's only: the video stage refuses it.
+   */
+  rest: z.number().int().min(PODCAST_POLICY.gapMs).max(2_000).optional(),
   card: ScriptCardSchema.optional(),
 })
 const SpanSchema = z

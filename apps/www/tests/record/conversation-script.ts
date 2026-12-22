@@ -55,9 +55,9 @@ import {
   laidPodcast,
   parseBackgrounds,
   pngSize,
-  PODCAST_POLICY,
   replayConversation,
   shownWords,
+  silenceBefore,
   spanWords,
   turnFile,
   turnWords,
@@ -75,6 +75,7 @@ import type {
   CutList,
   MadeTurn,
   PodcastVersion,
+  Rests,
   Shot,
   TimedWord,
   TurnCard,
@@ -274,17 +275,25 @@ async function podcast(
   }
   const version = versionOf(turns)
   const made = await madeTurns(root, version)
-  const laid = laidPodcast(version, "kokoro", made)
+  const rests: Rests = new Map(
+    turns.flatMap((t) =>
+      t.who === "mo" || t.rest === undefined ? [] : [[id(t.n), t.rest]]
+    )
+  )
+  const laid = laidPodcast(version, "kokoro", made, rests)
   if (!laid.ok) fail(laid.problems)
   const ms = await layAudio(
     ports,
-    version.turns.map((t, i) => ({
-      file: turnFile(t.id),
-      pad:
-        i < version.turns.length - 1
-          ? { kind: "after" as const, ms: PODCAST_POLICY.gapMs }
-          : null,
-    })),
+    version.turns.map((t, i) => {
+      const next = version.turns.at(i + 1)
+      return {
+        file: turnFile(t.id),
+        pad:
+          next === undefined
+            ? null
+            : { kind: "after" as const, ms: silenceBefore(next.id, rests) },
+      }
+    }),
     "podcast.wav"
   )
   await writeFile(
@@ -1038,8 +1047,12 @@ async function main(): Promise<void> {
   const root = here(values.out ?? "out/conversation-script")
   await mkdir(root, { recursive: true })
   if (values.stage === "podcast") await podcast(episode, turns, root)
-  else if (values.stage === "video") await video(episode, turns, chapters, root)
-  else fail([`--stage ${String(values.stage)}: a stage is podcast or video`])
+  else if (values.stage === "video") {
+    const rested = turns.filter((t) => t.who !== "mo" && t.rest !== undefined)
+    if (rested.length > 0)
+      fail(rested.map((t) => `${id(t.n)}: a rest is a podcast's only`))
+    await video(episode, turns, chapters, root)
+  } else fail([`--stage ${String(values.stage)}: a stage is podcast or video`])
 }
 
 await runCommand(main)
