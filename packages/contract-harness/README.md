@@ -117,8 +117,8 @@ and names it in the environment: a held LeetType session file for the
 signed-in subject (`$CONTRACT_LEETYPE_FILE`, its version in
 `$CONTRACT_LEETYPE_FILE_SHA256`) and one for another subject
 (`$CONTRACT_LEETYPE_OTHER_FILE`). A contract reads them with `readSeeds`
-when its file loads, and without them it is skipped, naming the variables it
-lacks.
+when its file loads: with none set it is skipped, naming the variables it
+lacks, and with only some set the run fails.
 
 Exit code is non-zero for drift failures, failed probes and transport errors.
 Warnings do not fail the run.
