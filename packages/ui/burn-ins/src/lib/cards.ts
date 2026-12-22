@@ -38,6 +38,9 @@ export const CARD_INK = {
   window: "#0f151c",
   /** A command, a keyword. */
   key: "#9cc8e0",
+  /** What a pause card's command does, and what it doesn't (`./cheat-sheet`'s sheet-v2), each said in words too. */
+  does: "#8fd1a6",
+  doesnt: "#f0a77c",
 } as const
 
 /** When the items appear, unless an item says. */

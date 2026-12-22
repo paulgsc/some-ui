@@ -52,6 +52,29 @@ const ScriptCardSchema = z.discriminatedUnion("kind", [
       )
       .min(1),
   }),
+  /**
+   * The pause card (#2980, the owner's pick): the steps the listener pauses
+   * to take, each on its device, with what its command does and doesn't,
+   * under what they assume the listener's machine has. Drawn as the
+   * cheat-sheet burn-in's `sheet-v2`.
+   */
+  z.strictObject({
+    kind: z.literal("pause"),
+    kicker,
+    title: z.string(),
+    assumes: z.string().optional(),
+    steps: z
+      .array(
+        z.strictObject({
+          on: z.enum(["laptop", "phone"]).optional(),
+          task: z.string(),
+          command: z.string(),
+          does: z.string().optional(),
+          doesnt: z.string().optional(),
+        })
+      )
+      .min(1),
+  }),
   z.strictObject({
     kind: z.literal("flow"),
     kicker,
