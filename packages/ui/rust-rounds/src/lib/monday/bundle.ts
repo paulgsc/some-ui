@@ -17,11 +17,7 @@ import { dueAt, recordOf, weeksBetween } from "@rust-rounds/lib/decay"
 import { REFERENCES } from "@rust-rounds/lib/formats/week"
 import type { Reference, Ticket, Week } from "@rust-rounds/lib/formats/week"
 import { REAL_CODE_FROM } from "@rust-rounds/lib/formats/week-id"
-import {
-  firstHeard,
-  heardByNote,
-  readFinalRecord,
-} from "@rust-rounds/lib/monday/record"
+import { heardByNote, readFinalRecord } from "@rust-rounds/lib/monday/record"
 import type { Heard, WeekRecord } from "@rust-rounds/lib/monday/record"
 import { chooseTopics } from "@rust-rounds/lib/monday/topics"
 import type {
@@ -155,8 +151,7 @@ type Reflection = {
   readonly ticket: string
   /** What was read: the reading's title and its link; null when the week holds no such reading. */
   readonly reading: { readonly what: string; readonly url: string } | null
-  /** What home heard in it; null when home heard nothing it could make out. */
-  readonly said: string | null
+  readonly said: string
 }
 
 /** Next week's frame: what code decides before the model writes it. */
@@ -472,45 +467,38 @@ function answersOf(
 const saidOf = (hearing: Heard | undefined): string | null =>
   hearing?.hearing === "heard" ? hearing.text : null
 
-/** What the owner said on `week`'s readings (RR40) that home has heard, each with what was read. */
-export const reflectionsOf = (
-  week: Week,
-  record: Pick<WeekRecord, "reflections">,
+/**
+ * What the owner said on the readings of every week home made final, from
+ * the records `monday pull` brings (the newest four, home's index holds), as
+ * the foci are read. Each Monday is given them all, so one home heard late,
+ * or a week whose essay came late, is never missed; each names its week. One
+ * home hasn't heard, or made nothing out in, is left out.
+ */
+export const reflectionsIn = (
+  weeks: ReadonlyArray<Week>,
+  finals: ReadonlyMap<string, WeekRecord>,
   heard: ReadonlyMap<string, Heard>
 ): ReadonlyArray<Reflection> =>
-  record.reflections.flatMap(({ ticket, reading, take }) => {
-    const hearing = heard.get(take)
-    // Not heard yet: it waits for a later Monday (`heardLate`), as a focus does.
-    if (hearing === undefined) return []
-    const read = week.tickets.find(({ id }) => id === ticket)?.readings?.[
-      reading - 1
-    ]
-    return [
-      {
-        week: week.id,
-        ticket,
-        reading: read === undefined ? null : { what: read.what, url: read.url },
-        said: saidOf(hearing),
-      },
-    ]
-  })
-
-/**
- * Of a week whose essay is written, so whose reflections a Monday before
- * was given: those home first made out since `since`, when the newest week
- * opened and that Monday's run began. One said on the last evening, or away
- * from home, is read a week late and not lost, while home's index holds its
- * week; one made out in the hours between the two is given twice.
- */
-export const heardLate = (
-  record: Pick<WeekRecord, "reflections">,
-  first: ReadonlyMap<string, number>,
-  since: number
-): Pick<WeekRecord, "reflections"> => ({
-  reflections: record.reflections.filter(
-    ({ take }) => (first.get(take) ?? Number.NEGATIVE_INFINITY) >= since
-  ),
-})
+  weeks.flatMap((week) =>
+    (finals.get(week.id)?.reflections ?? []).flatMap(
+      ({ ticket, reading, take }) => {
+        const said = saidOf(heard.get(take))
+        if (said === null) return []
+        const read = week.tickets.find(({ id }) => id === ticket)?.readings?.[
+          reading - 1
+        ]
+        return [
+          {
+            week: week.id,
+            ticket,
+            reading:
+              read === undefined ? null : { what: read.what, url: read.url },
+            said,
+          },
+        ]
+      }
+    )
+  )
 
 const fullNames = (references: ReadonlyArray<Reference>): Array<string> =>
   references.map((reference) => REFERENCES[reference])
@@ -596,7 +584,6 @@ export function prepare({
   const waiting: Array<{ week: string; why: string }> = []
   const seeds: Array<Seed> = []
   const inTheWay: Array<InTheWay> = []
-  const reflections: Array<Reflection> = []
   for (const week of owed) {
     const record = finals.get(week.id)
     if (record === undefined) {
@@ -637,7 +624,6 @@ export function prepare({
         said: saidOf(heard.get(take)),
       })
     }
-    reflections.push(...reflectionsOf(week, record, heard))
     for (const paste of record.pastes) {
       seeds.push({
         week: week.id,
@@ -646,16 +632,6 @@ export function prepare({
         said: paste.note === null ? null : saidOf(heard.get(paste.note)),
       })
     }
-  }
-
-  const first = firstHeard(transcripts)
-  const since = Math.max(...weeks.map((week) => Date.parse(week.opens)))
-  for (const week of weeks) {
-    const record = finals.get(week.id)
-    if (record !== undefined && essayNames.has(week.id))
-      reflections.push(
-        ...reflectionsOf(week, heardLate(record, first, since), heard)
-      )
   }
 
   const { foci, unheardFocus } = fociToFold({
@@ -700,7 +676,7 @@ export function prepare({
       ...choice,
       unheardFocus,
       inTheWay,
-      reflections,
+      reflections: reflectionsIn(weeks, finals, heard),
       code: nextId >= REAL_CODE_FROM ? code : null,
     }
   }

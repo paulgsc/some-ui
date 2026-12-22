@@ -71,12 +71,13 @@ outside the checkout as `<run>`.
      the owner said was in the way at a step of an ended week's ticket, RR33,
      with what home heard: read it to shape next week, and never judge it,
      mark it or put it in an essay), its `reflections` (what the owner said
-     as they read one of an ended week's readings, RR40, with what was read
-     and what home heard, either `null` where there is none to give; one home
-     heard only after its own Monday comes the next: a
-     confusion, or their own account of it. Shape next
-     week by it: build on what they understood, and give what they didn't an
-     exercise or a reading. Never judge it, mark it or put it in an essay),
+     as they read the readings of the newest weeks, four at most, RR40, each
+     with its week, what was read, `null` where its week holds no such
+     reading, and what home heard: a confusion, or their own account of it.
+     A Monday before may have given you the older ones: see whether the
+     weeks since have answered them. Shape next
+     week by them: build on what they understood, and give what they didn't an
+     exercise or a reading. Never judge one, mark it or put it in an essay),
      its `focus` (what the owner asked
      the routine to focus on in a week that ended and no ticket names yet,
      RR34, each with its line and what home heard: each gets a ticket),

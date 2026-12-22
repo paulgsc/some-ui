@@ -9,7 +9,7 @@ import {
   ESSAYS_MOST,
   judgedWeek,
   openingOf,
-  reflectionsOf,
+  reflectionsIn,
   prepare,
   workedOf,
 } from "@rust-rounds/lib/monday/bundle"
@@ -585,51 +585,65 @@ describe("a take home couldn't make out (HEARD2, #3072; EH1)", () => {
     ).toBe(true)
   })
 
-  it("carries what was said on a reading to next week, by what was read, and into no essay (RR40)", () => {
+  it("gives each Monday every thought said on a reading that home made out, by its week and what was read, and no essay any (RR40)", () => {
+    const at = "2026-11-14T20:12:00.000Z"
     const said = (n: number, take: string): WeekRecord["reflections"][0] => ({
       ticket: "QM-311",
       reading: n,
-      at: "2026-11-14T20:12:00.000Z",
+      at,
       take,
       recordedAt: "2026-11-14T20:12:09.000Z",
     })
     const text = "So the borrow ends at its last use?"
-    const transcripts = [
-      ...SAMPLE_TRANSCRIPTS,
-      {
-        name: "transcript-note-two-1.json",
-        body: {
-          ...TranscriptSchema.parse(SAMPLE_TRANSCRIPTS[0]?.body),
-          note: "note-two",
-          ref: "2026-w46:QM-311:reading:2:2026-11-14T20:12:00.000Z",
-          text,
-        },
+    const heardAs = (note: string, over: object = {}): MailboxFile => ({
+      name: `transcript-${note}-1.json`,
+      body: {
+        ...TranscriptSchema.parse(SAMPLE_TRANSCRIPTS[0]?.body),
+        note,
+        ref: `2026-w46:QM-311:reading:2:${at}`,
+        text,
+        ...over,
       },
-      {
-        name: "transcript-note-one-1.json",
-        body: {
-          ...TranscriptSchema.parse(SAMPLE_TRANSCRIPTS[0]?.body),
-          note: "note-one",
-          ref: "2026-w46:QM-311:reading:1:2026-11-14T20:12:00.000Z",
-          verdict: { kind: "garbled" },
-        },
-      },
-    ]
-    const records = [
-      {
-        ...record(),
-        // The last is one home hasn't heard yet: it waits.
-        reflections: [said(2, "note-two"), said(1, "note-one"), said(3, "x")],
-      },
-    ]
+    })
+    const reflected = {
+      ...record(),
+      reflections: [
+        said(2, "note-two"),
+        said(1, "note-garbled"),
+        said(1, "note-not-yet"),
+      ],
+    }
+    const garbled = heardAs("note-garbled", { verdict: { kind: "garbled" } })
     const on = { week: "2026-w46", ticket: "QM-311" }
     // The sample week is from before readings, so it has none to name.
-    const { bundle } = samplePrepared({ records, transcripts })
+    const { bundle, history } = samplePrepared({
+      records: [reflected],
+      transcripts: [...SAMPLE_TRANSCRIPTS, heardAs("note-two"), garbled],
+    })
     expect(bundle.next?.reflections).toEqual([
       { ...on, reading: null, said: text },
-      { ...on, reading: null, said: null },
     ])
     expect(JSON.stringify(bundle.essays)).not.toContain(text)
+
+    // The Monday after, its essay written: that one again, and the one home
+    // has heard since.
+    const done = finish({ bundle, history, values: SAMPLE_VALUES, runs: RUNS })
+    if (!done.ok) throw new Error(done.problems.join("\n"))
+    const after = samplePrepared({
+      now: new Date(SAMPLE_NOW.getTime() + 7 * 24 * 60 * 60 * 1000),
+      brief: [...SAMPLE_BRIEF, ...done.files],
+      records: [reflected],
+      transcripts: [
+        ...SAMPLE_TRANSCRIPTS,
+        heardAs("note-two"),
+        garbled,
+        heardAs("note-not-yet", { text: "Late." }),
+      ],
+    })
+    expect(after.bundle.next?.reflections.map((each) => each.said)).toEqual([
+      text,
+      "Late.",
+    ])
 
     const url = "https://doc.rust-lang.org/std/"
     const week: Week = {
@@ -649,55 +663,14 @@ describe("a take home couldn't make out (HEARD2, #3072; EH1)", () => {
       })),
     }
     expect(
-      reflectionsOf(week, records[0] ?? record(), heardByNote(transcripts))
+      reflectionsIn(
+        [week],
+        new Map([[week.id, reflected]]),
+        heardByNote([heardAs("note-two")])
+      )
     ).toEqual([
       { ...on, reading: { what: "Two", url: `${url}#Two` }, said: text },
-      { ...on, reading: { what: "One", url: `${url}#One` }, said: null },
     ])
-  })
-
-  it("reads a thought home heard after its Monday the next Monday, once (RR40)", () => {
-    const at = "2026-11-15T22:00:00.000Z"
-    const take = "note-late"
-    const heardOn = (heardAt: string, n = 1, text = "Late."): MailboxFile => ({
-      name: `transcript-${take}-${n}.json`,
-      body: {
-        ...TranscriptSchema.parse(SAMPLE_TRANSCRIPTS[0]?.body),
-        note: take,
-        ref: `2026-w46:QM-311:reading:1:${at}`,
-        text,
-        heardAt,
-      },
-    })
-    const reflected = {
-      ...record(),
-      reflections: [{ ticket: "QM-311", reading: 1, at, take, recordedAt: at }],
-    }
-    const { bundle, history } = samplePrepared({ records: [reflected] })
-    // Its own Monday: home has nothing of it yet, so nothing is said of it.
-    expect(bundle.next?.reflections).toEqual([])
-    const done = finish({ bundle, history, values: SAMPLE_VALUES, runs: RUNS })
-    if (!done.ok) throw new Error(done.problems.join("\n"))
-    /** The Monday after, week 46's essay and week 47 in `brief`. */
-    const nextMonday = (
-      ...transcripts: ReadonlyArray<MailboxFile>
-    ): ReadonlyArray<string | null> =>
-      samplePrepared({
-        now: new Date(SAMPLE_NOW.getTime() + 7 * 24 * 60 * 60 * 1000),
-        brief: [...SAMPLE_BRIEF, ...done.files],
-        records: [reflected],
-        transcripts: [...SAMPLE_TRANSCRIPTS, ...transcripts],
-      }).bundle.next?.reflections.map(({ said }) => said) ?? ["no next week"]
-    const before = "2026-11-15T23:00:00.000Z"
-    const after = "2026-11-16T18:00:00.000Z"
-    expect(nextMonday()).toEqual([])
-    expect(nextMonday(heardOn(after))).toEqual(["Late."])
-    // Heard before its own Monday, that run had it.
-    expect(nextMonday(heardOn(before))).toEqual([])
-    // Heard again by a better model is no news.
-    expect(nextMonday(heardOn(before), heardOn(after, 2, "Better."))).toEqual(
-      []
-    )
   })
 
   it("seeds a pasted error without words home couldn't make out", () => {
