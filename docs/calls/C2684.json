@@ -1,0 +1,20 @@
+{
+  "id": "C2684",
+  "made": "2026-12-22",
+  "by": "claude",
+  "paths": [
+    "apps/www/src/components/studio/video-notes.tsx"
+  ],
+  "chose": "Audio plays in an <audio> element under a short band showing the file's name, which a tap plays or pauses and a long press opens the menu on (Speak a note here, Back 5 seconds). It has no zoom, no full screen and no pinch. The note a pause opens sits under the band in the page rather than over it, since there is no picture to keep in view. The strip, the position slider, the takes and the list are the video's own, unchanged. Either kind pauses when the page is hidden (VC4), which the video did not before: audio of our own may not play on behind a hidden page, and one player for both keeps the two kinds the same; the pause opens a note at that moment, as any pause does.",
+  "options": [
+    "a short band with the name; the note under it",
+    "the video's black 16:9 stage, empty",
+    "a waveform drawn from the file",
+    "audio played on behind a hidden page, the video's old way, with VC4's rule disabled for it"
+  ],
+  "gray": "How the screen looks on the phone; a waveform would be new machinery for no stated pain, and an empty stage would waste a held phone's height.",
+  "undo": "Render the audio inside the video's stage and overlay the note as for a video. Drop the onPageVisibility effect in the Player to let a video play on behind the page again.",
+  "refs": [
+    "#4125"
+  ]
+}

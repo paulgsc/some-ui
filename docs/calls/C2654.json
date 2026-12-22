@@ -1,0 +1,23 @@
+{
+  "id": "C2654",
+  "made": "2026-12-22",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/soundbites/src/lib/reconcile/kind.ts",
+    "some-ui:packages/ui/soundbites/src/lib/reconcile/runtime.ts",
+    "some-ui:packages/ui/soundbites/src/components/take-reconcile/index.tsx"
+  ],
+  "chose": "Keep is the takes needing attention's many-ready act: Select, then Keep as they are, keeps each selected take one at a time through the same act as a take's own Keep, counted by home's answers, and stops at the first home doesn't take. What it did is said once, over the list: by the collection while takes still show, by the page once the run emptied the list shown, until the list next changes. A run home kept some of ends in two notices that agree, how many were kept and why the rest weren't; one home kept none of fails, saying it didn't finish, with the page saying why. A run the owner refreshes mid-way stops, keeping what it already sent, and the list read again shows what is left. Stop waiting doesn't stop a run (the collection gives a run no stop yet): it goes on, each take leaving the list as home keeps it; the count is said only if the run empties the list (by the page), otherwise not at all. A stop for a run is the collection's follow-up. Delete stays one take at a time through My data's sheet; nothing on this page deletes many.",
+  "options": [
+    "Keep on a selection, one act at a time through the existing Keep (chosen)",
+    "Keep on a selection, every act sent at once",
+    "no Select on this page"
+  ],
+  "gray": "The owner sees Select on Needs your attention and a new button, and how a selection half kept by home is said is a choice no check settles.",
+  "undo": "Record a call that moves this one; set the attention kind's acts back to {} and drop keepMany from the reconcile runtime.",
+  "refs": [
+    "#3981",
+    "#4121",
+    "#3075"
+  ]
+}

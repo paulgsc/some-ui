@@ -1,0 +1,24 @@
+{
+  "id": "C2671",
+  "made": "2026-12-22",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/burn-ins/src/lib/cheat-sheet.ts",
+    "some-ui:packages/ui/burn-ins/src/components/stage/cheat-sheet.tsx",
+    "some-ui:apps/www/tests/record/conversation-script-schema.ts",
+    "some-ui:apps/www/tests/record/conversation-script.ts",
+    "some-ui:docs/conversation-essays.md"
+  ],
+  "chose": "The owner's pick of the explainer's look (#2980, \"go with the mix the session suggested\") lands its pause card as a second design of the existing cheat-sheet burn-in, `sheet-v2`, not a card kind of its own: the same rows, plus what the steps assume over them and, per row, its step's number and the device it happens on (\"1 · On the laptop\", or \"Step 3\" with no device) and what its command does and doesn't, each in words and in colours of their own (not the badge legend's); a plain sheet, with none of those parts, is not numbered and draws as sheet-v1 does. The card's fixed words are in the words table (`WORDS.pauseCard`), and the preview page shows sheet-v2 on a pause sample of its own (`DESIGN_SAMPLES`). `sheet-v1` refuses those parts, as `bars-v1` refuses a highlight, and draws byte for byte as before (the cards golden pin). In 16:9 a sheet-v2 row that can't sit beside its task in two columns stacks, as it does in one, since four steps with their does and doesn't lines take two columns. The script gains a `pause` card, a member of `ScriptCardSchema`'s union, that the recorder maps to sheet-v2 with the kicker PAUSE HERE. The live log while explaining, the cast's placement and pointing at footage are later slices.",
+  "options": [
+    "a new burn-in kind for the pause card; rejected: the cheat sheet already holds a task and command per row, and a second kind would copy its layout and fitting (C820)",
+    "fields on sheet-v1 drawn when given; rejected: it changes what an existing design draws, which the golden pin holds still",
+    "a second design of the cheat-sheet kind, sheet-v2 (chosen)"
+  ],
+  "gray": "Whether the pause card is a new kind or a design of the cheat sheet, and what it says (device, does, doesn't, assumes), is the session's reading of the owner's pick; no check settles it.",
+  "undo": "Record a call that moves this one; drop sheet-v2 from CHEAT_SHEET_DESIGNS and the pause card from the script's union.",
+  "refs": [
+    "#2980",
+    "#4119"
+  ]
+}

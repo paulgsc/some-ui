@@ -53,8 +53,8 @@ group("the routes a capture visits", () => {
   })
 
   it("visits the phone's pages only on the APK", () => {
-    expect(paths("apk")).toContain("/journal/takes/kept")
-    expect(paths("web")).not.toContain("/journal/takes/kept")
+    expect(paths("apk")).toContain("/journal/takes/conveyor")
+    expect(paths("web")).not.toContain("/journal/takes/conveyor")
     expect(paths("web")).toContain("/mission")
     // RR31's card stage, whose parts (`data-region`) a snip's zoom names.
     expect(paths("web")).toContain("/rust-screen")
@@ -125,7 +125,7 @@ group("a snip's names", () => {
 
   it("files an address under a flat name", () => {
     expect(slugOf("/")).toBe("front")
-    expect(slugOf("/journal/takes/kept")).toBe("journal~takes~kept")
+    expect(slugOf("/journal/takes/conveyor")).toBe("journal~takes~conveyor")
   })
 
   it("says what it shows in plain words", () => {

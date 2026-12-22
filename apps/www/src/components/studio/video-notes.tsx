@@ -1,14 +1,16 @@
 /**
- * Notes on a video file (the `file` case of episode feedback): pick an MP4
- * from the phone, watch it full screen and zoomed, and on a pause speak a
- * note through the take pattern (`TakeList`), tagged if you like. The strip
+ * Notes on a file (the `file` case of episode feedback): pick a video or an
+ * audio file from the phone, watch a video full screen and zoomed or listen
+ * to audio, and on a pause speak a note through the take pattern
+ * (`TakeList`), tagged if you like. The strip
  * along the timeline shows the notes so far by kind; the list below them
  * downloads them all as one zip. Reads `lib/episode-feedback/video-notes`'
  * snapshot and steps feedback's draft; every word is its table's. Phone
  * build only (`build.paths.ts`).
  */
-import type { JSX, MouseEvent } from "react"
+import type { JSX, MouseEvent, SyntheticEvent } from "react"
 import {
+  useCallback,
   useEffect,
   useMemo,
   useReducer,
@@ -25,6 +27,7 @@ import {
   TakeList,
   useTakePattern,
 } from "@some-ui/shared"
+import { onPageVisibility } from "@some-ui/voice-capture"
 
 import type { Category, Draft } from "@/lib/episode-feedback"
 import {
@@ -36,13 +39,15 @@ import {
 } from "@/lib/episode-feedback"
 import type {
   FileNote,
+  MediaFile,
+  MediaKind,
   StripKind,
   VideoNotes,
 } from "@/lib/episode-feedback/video-notes"
 import {
   fileNoteLine,
   fullest,
-  playVideo,
+  playMedia,
   strip,
   STRIP_KIND_WORDS,
   STRIP_KINDS,
@@ -87,13 +92,15 @@ const Legend = (): JSX.Element => (
   </ul>
 )
 
-/** The notes binned along the video, each bar stacked by kind. */
+/** The notes binned along the file, each bar stacked by kind. */
 const Strip = ({
   notes,
+  kind,
   durationMs,
   onSeek,
 }: {
   notes: ReadonlyArray<FileNote>
+  kind: MediaKind
   durationMs: number
   onSeek: (ms: number) => void
 }): JSX.Element => {
@@ -103,7 +110,7 @@ const Strip = ({
     <div
       className="flex h-10 items-end gap-0.5"
       role="group"
-      aria-label={WORDS.strip}
+      aria-label={WORDS.strip(kind)}
     >
       {bins.map((bin, i) =>
         bin.firstAtMs === null ? (
@@ -153,7 +160,7 @@ const PickButton = ({
       <input
         ref={input}
         type="file"
-        accept="video/mp4,video/*"
+        accept="video/*,audio/*"
         hidden
         onChange={(event) => {
           const file = event.target.files?.[0]
@@ -166,7 +173,7 @@ const PickButton = ({
   )
 }
 
-/** A video's notes full: its key is their download, which comes first (KEY1). */
+/** A file's notes full: its key is their download, which comes first (KEY1). */
 const refusedFor = (said: string, notes: VideoNotes): Refusal => ({
   said,
   wayOut: {
@@ -179,12 +186,14 @@ const refusedFor = (said: string, notes: VideoNotes): Refusal => ({
 /** The pause's note: what was said, its tags, and keeping it. */
 const PauseNote = ({
   draft,
+  kind,
   notes,
   recording,
   onDraft,
   onKeep,
 }: {
   draft: Extract<Draft, { kind: "open" }>
+  kind: MediaKind
   notes: VideoNotes
   /** A take under way: the note waits for it. */
   recording: boolean
@@ -211,7 +220,9 @@ const PauseNote = ({
         answers={line}
         takes={takes}
         label={WORDS.speak}
-        full={full ? refusedFor(WORDS.refused.takesFull, notes) : undefined}
+        full={
+          full ? refusedFor(WORDS.refused.takesFull(kind), notes) : undefined
+        }
       />
       <fieldset className="flex flex-col gap-2">
         <legend className="text-sm">{WORDS.tags}</legend>
@@ -239,7 +250,7 @@ const PauseNote = ({
         <RefusalNotice
           tone="danger"
           dismissible={false}
-          refusal={refusedFor(WORDS.refused.full, notes)}
+          refusal={refusedFor(WORDS.refused.full(kind), notes)}
         />
       ) : draft.refused !== null ? (
         <Notice key={draft.refused} tone="danger">
@@ -288,16 +299,20 @@ type MenuAt = { readonly x: number; readonly y: number }
 
 const Player = ({
   src,
+  file,
   notes,
   kept,
   zoom,
 }: {
   src: string
+  file: MediaFile
   notes: VideoNotes
   kept: ReadonlyArray<FileNote>
   zoom: PinchZoom
 }): JSX.Element => {
-  const video = useRef<HTMLVideoElement>(null)
+  const { kind } = file
+  /** The `<video>` or `<audio>`: either plays the same way. */
+  const media = useRef<HTMLMediaElement | null>(null)
   const stage = useRef<HTMLDivElement>(null)
   const [draft, dispatch] = useReducer(draftStep, CLOSED)
   const [playing, setPlaying] = useState(false)
@@ -310,19 +325,29 @@ const Player = ({
   const scale = useSyncExternalStore(zoom.subscribe, zoom.getSnapshot)
   const recording =
     useTakePattern(videoNoteTakes().pattern).take.kind !== "idle"
+  // Neither kind plays on behind a hidden page (VC4): it pauses there, and
+  // the pause opens a note at that moment, as any pause does.
+  useEffect(
+    () =>
+      onPageVisibility((hidden) => {
+        if (hidden) media.current?.pause()
+      }),
+    []
+  )
   useEffect(() => {
+    // Audio has no picture to pinch: its stage is never attached.
     const surface = stage.current
     return surface === null ? undefined : zoom.attach(surface)
   }, [zoom])
 
-  const now = (): number => momentOf(video.current?.currentTime ?? 0)
+  const now = (): number => momentOf(media.current?.currentTime ?? 0)
   const openNote = (): void =>
     dispatch({ type: "opened", id: crypto.randomUUID(), atMs: now() })
   /**
-   * Before the video moves on: an open note with something said or picked is
+   * Before the file moves on: an open note with something said or picked is
    * kept, and an empty one closes. False while that can't be done (a take
    * under way, or the phone refused the note, which then says why), so the
-   * video stays where the note is.
+   * file stays where the note is.
    */
   const settle = (): boolean => {
     if (draft.kind !== "open") return true
@@ -344,7 +369,7 @@ const Player = ({
   }
   /** Goes to `ms`, paused there with a note open at it. */
   const seek = (ms: number): void => {
-    const element = video.current
+    const element = media.current
     if (element === null || !settle()) return
     element.currentTime = ms / 1000
     element.pause()
@@ -352,28 +377,99 @@ const Player = ({
     dispatch({ type: "opened", id: crypto.randomUUID(), atMs: ms })
   }
   const toggle = (): void => {
-    const element = video.current
+    const element = media.current
     if (element === null) return
     if (!element.paused) element.pause()
-    else if (settle()) playVideo(element, () => setCantPlay(true))
+    else if (settle()) playMedia(element, () => setCantPlay(true))
   }
   const onContextMenu = (event: MouseEvent<HTMLButtonElement>): void => {
     event.preventDefault()
-    video.current?.pause()
+    media.current?.pause()
     const box = event.currentTarget.getBoundingClientRect()
     setMenu({ x: event.clientX - box.left, y: event.clientY - box.top })
   }
+  /** The element, held for the player's actions; one callback per mount. */
+  const bindMedia = useCallback((element: HTMLMediaElement | null): void => {
+    media.current = element
+  }, [])
+  /** What the `<video>` and the `<audio>` both say to the player. */
+  const heard = {
+    ref: bindMedia,
+    src,
+    onPlay: (): void => {
+      setPlaying(true)
+      setMenu(null)
+    },
+    onPause: (): void => {
+      setPlaying(false)
+      openNote()
+    },
+    onTimeUpdate: (event: SyntheticEvent<HTMLMediaElement>): void =>
+      setAtMs(momentOf(event.currentTarget.currentTime)),
+    onLoadedMetadata: (event: SyntheticEvent<HTMLMediaElement>): void =>
+      setDurationMs(momentOf(event.currentTarget.duration)),
+  }
+  /**
+   * A tap plays or pauses; a long press opens the menu. With `children` they
+   * name it; with none (a video's picture), its label does.
+   */
+  const tapSurface = (
+    className: string,
+    children?: JSX.Element
+  ): JSX.Element => (
+    <button
+      type="button"
+      className={className}
+      aria-label={
+        children === undefined
+          ? playing
+            ? WORDS.pause
+            : WORDS.play
+          : undefined
+      }
+      onClick={() => {
+        if (menu !== null) setMenu(null)
+        else toggle()
+      }}
+      onContextMenu={onContextMenu}
+    >
+      {children}
+    </button>
+  )
+  const pauseNote =
+    !playing && draft.kind === "open" && menu === null ? (
+      <>
+        <PauseNote
+          draft={draft}
+          kind={kind}
+          notes={notes}
+          recording={recording}
+          onDraft={dispatch}
+          onKeep={keep}
+        />
+        <Button
+          size="sm"
+          variant="outline"
+          className="mt-3"
+          disabled={recording}
+          onClick={toggle}
+        >
+          {WORDS.goOn(kind)}
+        </Button>
+      </>
+    ) : null
 
   return (
     <div
       className={cn(
-        "flex flex-col bg-black text-white",
+        "flex flex-col",
+        kind === "video" ? "bg-black text-white" : "bg-card rounded-lg border",
         full ? "fixed inset-0 z-50" : "rounded-lg"
       )}
     >
       {cantPlay && (
         <Notice tone="danger" onDismiss={() => setCantPlay(false)}>
-          {WORDS.cantPlay}
+          {WORDS.cantPlay(kind)}
         </Notice>
       )}
       {keptAt !== null && (
@@ -381,47 +477,44 @@ const Player = ({
           {WORDS.keptAt(keptAt)}
         </Notice>
       )}
-      <div className={cn("relative", full ? "min-h-0 flex-1" : "aspect-video")}>
-        {/* Only the picture is pinched: the menu and the note sit beside it. */}
-        <div
-          ref={stage}
-          data-claims-pointer="both"
-          className="absolute inset-0 overflow-hidden"
-          style={{ touchAction: "none" }}
-        >
-          {/* oxlint-disable-next-line jsx-a11y/media-has-caption -- Captions: burned into every essay this plays. */}
-          <video
-            ref={video}
-            src={src}
-            className="size-full object-contain"
-            style={{ transform: transformOf(scale) }}
-            onPlay={() => {
-              setPlaying(true)
-              setMenu(null)
-            }}
-            onPause={() => {
-              setPlaying(false)
-              openNote()
-            }}
-            onTimeUpdate={(event) =>
-              setAtMs(momentOf(event.currentTarget.currentTime))
-            }
-            onLoadedMetadata={(event) =>
-              setDurationMs(momentOf(event.currentTarget.duration))
-            }
-          />
-          {/* A tap plays or pauses; a long press opens the menu. */}
-          <button
-            type="button"
-            className="absolute inset-0"
-            aria-label={playing ? WORDS.pause : WORDS.play}
-            onClick={() => {
-              if (menu !== null) setMenu(null)
-              else toggle()
-            }}
-            onContextMenu={onContextMenu}
-          />
-        </div>
+      <div
+        className={cn(
+          "relative",
+          kind === "audio" ? "h-20" : full ? "min-h-0 flex-1" : "aspect-video"
+        )}
+      >
+        {kind === "video" ? (
+          /* Only the picture is pinched: the menu and the note sit beside it. */
+          <div
+            ref={stage}
+            data-claims-pointer="both"
+            className="absolute inset-0 overflow-hidden"
+            style={{ touchAction: "none" }}
+          >
+            {/* oxlint-disable-next-line jsx-a11y/media-has-caption -- Captions: burned into every essay this plays. */}
+            <video
+              {...heard}
+              className="size-full object-contain"
+              style={{ transform: transformOf(scale) }}
+            />
+            {tapSurface("absolute inset-0")}
+          </div>
+        ) : (
+          <>
+            {/* oxlint-disable-next-line jsx-a11y/media-has-caption, one-owner/no-local-audio -- Captions: audio's words are in the script it was read from. VC4: the owner's file, not a take, played as the video beside it is, and paused when the page is hidden (above). */}
+            <audio {...heard} />
+            {/* No picture: whether it plays, the file's name, and the position below carry it. */}
+            {tapSurface(
+              "absolute inset-0 flex items-center gap-3 px-4 text-left text-sm",
+              <>
+                <span className="shrink-0 font-semibold">
+                  {playing ? WORDS.pause : WORDS.play}
+                </span>
+                <span className="min-w-0 truncate">{file.name}</span>
+              </>
+            )}
+          </>
+        )}
         {menu !== null && (
           <div
             role="menu"
@@ -442,43 +535,34 @@ const Player = ({
                 seek(Math.max(0, now() - BACK_S * 1000))
               }}
             />
-            <MenuItem
-              label={WORDS.menu.resetZoom}
-              onChoose={() => {
-                setMenu(null)
-                zoom.reset()
-              }}
-            />
+            {kind === "video" && (
+              <MenuItem
+                label={WORDS.menu.resetZoom}
+                onChoose={() => {
+                  setMenu(null)
+                  zoom.reset()
+                }}
+              />
+            )}
           </div>
         )}
-        {!playing && draft.kind === "open" && menu === null && (
+        {kind === "video" && pauseNote !== null && (
           <div
             data-scroll-intent
             className={
               /* scroll-intent: a held phone's landscape is shorter than the note and its tags. */ "bg-background/95 text-foreground absolute inset-x-0 bottom-0 max-h-full overflow-auto p-3"
             }
           >
-            <PauseNote
-              draft={draft}
-              notes={notes}
-              recording={recording}
-              onDraft={dispatch}
-              onKeep={keep}
-            />
-            <Button
-              size="sm"
-              variant="outline"
-              className="mt-3"
-              disabled={recording}
-              onClick={toggle}
-            >
-              {WORDS.watch}
-            </Button>
+            {pauseNote}
           </div>
         )}
       </div>
+      {/* Audio's note covers no picture: it sits under the file. */}
+      {kind === "audio" && pauseNote !== null && (
+        <div className="border-t p-3">{pauseNote}</div>
+      )}
       <div className="flex flex-col gap-1 px-3 pt-2 pb-3">
-        <Strip notes={kept} durationMs={durationMs} onSeek={seek} />
+        <Strip notes={kept} kind={kind} durationMs={durationMs} onSeek={seek} />
         {kept.length > 0 && <Legend />}
         <input
           type="range"
@@ -495,47 +579,55 @@ const Player = ({
           <span className="min-w-0 flex-1 text-xs tabular-nums">
             {formatTimecode(atMs)} / {formatTimecode(durationMs)}
           </span>
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-label={WORDS.zoomIn}
-            onClick={() => zoom.step(0.5)}
-          >
-            +
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-label={WORDS.zoomOut}
-            onClick={() => zoom.step(-0.5)}
-          >
-            −
-          </Button>
-          <Button size="sm" variant="ghost" onClick={() => setFull(!full)}>
-            {full ? WORDS.leaveFullScreen : WORDS.fullScreen}
-          </Button>
+          {kind === "video" && (
+            <>
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-label={WORDS.zoomIn}
+                onClick={() => zoom.step(0.5)}
+              >
+                +
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-label={WORDS.zoomOut}
+                onClick={() => zoom.step(-0.5)}
+              >
+                −
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setFull(!full)}>
+                {full ? WORDS.leaveFullScreen : WORDS.fullScreen}
+              </Button>
+            </>
+          )}
         </div>
       </div>
     </div>
   )
 }
 
-/** The notes on this video, by moment, and the download of them all. */
+/** The notes on this file, by moment, and the download of them all. */
 const NoteList = ({
   notes,
+  kind,
   kept,
   waitingNow,
 }: {
   notes: VideoNotes
+  kind: MediaKind
   kept: ReadonlyArray<FileNote>
   waitingNow: number
 }): JSX.Element => {
   const desk = videoNoteTakes()
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="font-medium">{WORDS.list.count(kept.length)}</h2>
+      <h2 className="font-medium">{WORDS.list.count(kept.length, kind)}</h2>
       <p className="text-muted-foreground text-sm">
-        {kept.length === 0 ? WORDS.list.empty : WORDS.list.waiting(waitingNow)}
+        {kept.length === 0
+          ? WORDS.list.empty(kind)
+          : WORDS.list.waiting(waitingNow)}
       </p>
       <ul className="flex flex-col gap-2">
         {kept.map((note) => (
@@ -570,9 +662,11 @@ const NoteList = ({
       )}
       {kept.length > 0 && waitingNow === 0 && (
         <>
-          <p className="text-muted-foreground text-sm">{WORDS.restartLine}</p>
+          <p className="text-muted-foreground text-sm">
+            {WORDS.restartLine(kind)}
+          </p>
           <Button size="sm" variant="outline" onClick={notes.restart}>
-            {WORDS.restart}
+            {WORDS.restart(kind)}
           </Button>
         </>
       )}
@@ -583,16 +677,22 @@ const NoteList = ({
 /** The replacement asked about: download first, let go, or stay. */
 const Replacing = ({
   notes,
+  loaded,
+  asked,
   count,
   waitingNow,
 }: {
   notes: VideoNotes
+  /** What the file loaded now is, whose notes would go. */
+  loaded: MediaKind
+  /** What the file picked is. */
+  asked: MediaKind
   count: number
   waitingNow: number
 }): JSX.Element => (
   <section className="flex flex-col gap-2 rounded-lg border p-3">
-    <h2 className="font-medium">{WORDS.replace.title}</h2>
-    <p className="text-sm">{WORDS.replace.body(count, waitingNow)}</p>
+    <h2 className="font-medium">{WORDS.replace.title(asked)}</h2>
+    <p className="text-sm">{WORDS.replace.body(count, waitingNow, loaded)}</p>
     <Button size="sm" onClick={notes.downloadThenReplace}>
       {WORDS.replace.downloadFirst(waitingNow)}
     </Button>
@@ -600,7 +700,7 @@ const Replacing = ({
       {WORDS.replace.letGo}
     </Button>
     <Button size="sm" variant="ghost" onClick={notes.stay}>
-      {WORDS.replace.stay}
+      {WORDS.replace.stay(loaded)}
     </Button>
   </section>
 )
@@ -626,22 +726,43 @@ export const VideoNotesScreen = ({
   )
   const { working } = state
   const kept = working.kind === "working" ? working.notes : []
+  /** What the file loaded is; null while none is. */
+  const loaded = working.kind === "working" ? working.file.kind : null
+  // Nothing loaded yet says nothing of a kind; a video, as before #4125.
+  const kind = loaded ?? "video"
   const waitingNow = working.kind === "working" ? waiting(working).length : 0
   return (
     <div className="flex flex-col gap-3">
       <SendingNotice sending={sending} letGo={notes.letGoDownload} />
       {refused !== null && (
-        <Notice tone="danger">{WORDS.notSaved[refused]}</Notice>
+        <Notice tone="danger">{WORDS.notSaved[refused](loaded)}</Notice>
       )}
       {state.asking !== null && (
-        <Replacing notes={notes} count={kept.length} waitingNow={waitingNow} />
+        <Replacing
+          notes={notes}
+          loaded={kind}
+          asked={state.asking.kind}
+          count={kept.length}
+          waitingNow={waitingNow}
+        />
       )}
-      {src !== null && state.open ? (
-        <Player key={src} src={src} notes={notes} kept={kept} zoom={zoom} />
+      {src !== null && state.open && working.kind === "working" ? (
+        <Player
+          key={src}
+          src={src}
+          file={working.file}
+          notes={notes}
+          kept={kept}
+          zoom={zoom}
+        />
       ) : (
         <p className="text-muted-foreground text-sm">
           {working.kind === "working"
-            ? WORDS.pickAgain(working.video.name, working.notes.length)
+            ? WORDS.pickAgain(
+                working.file.name,
+                working.notes.length,
+                working.file.kind
+              )
             : WORDS.none}
         </p>
       )}
@@ -653,7 +774,12 @@ export const VideoNotesScreen = ({
         />
       </div>
       {working.kind === "working" && (
-        <NoteList notes={notes} kept={kept} waitingNow={waitingNow} />
+        <NoteList
+          notes={notes}
+          kind={kind}
+          kept={kept}
+          waitingNow={waitingNow}
+        />
       )}
       <p className="text-muted-foreground text-xs">{WORDS.kept}</p>
     </div>

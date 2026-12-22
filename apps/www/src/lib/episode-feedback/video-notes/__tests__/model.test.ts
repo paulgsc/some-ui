@@ -1,14 +1,15 @@
 /**
  * @vitest-environment node
  *
- * Notes on a video file: one video at a time (C1672), and a replacement
- * asked first while notes wait to be downloaded.
+ * Notes on a file, a video or audio: one file at a time (C1672),
+ * and a replacement asked first while notes wait to be downloaded.
  */
 import { describe, expect, it } from "vitest"
 
 import type { FileNote, State } from "@/lib/episode-feedback/video-notes"
 import {
   fileNoteOf,
+  mediaKindOf,
   START,
   step,
   takesGo,
@@ -16,8 +17,8 @@ import {
   WorkingSchema,
 } from "@/lib/episode-feedback/video-notes"
 
-const essay = { name: "essay.mp4", bytes: 48_000_000 }
-const other = { name: "other.mp4", bytes: 12_000_000 }
+const essay = { kind: "video", name: "essay.mp4", bytes: 48_000_000 } as const
+const other = { kind: "audio", name: "podcast.m4a", bytes: 12_000_000 } as const
 
 const note = (id: string, atMs: number): FileNote => ({
   id,
@@ -30,11 +31,39 @@ const note = (id: string, atMs: number): FileNote => ({
 const run = (...events: Array<Parameters<typeof step>[1]>): State =>
   events.reduce(step, START)
 
-describe("notes on a video file", () => {
+describe("notes on a file", () => {
+  it("tells audio from a video by its type, or by its ending with none", () => {
+    expect(mediaKindOf("audio/mpeg", "talk.mp4")).toBe("audio")
+    expect(mediaKindOf("video/mp4", "talk.mp3")).toBe("video")
+    expect(mediaKindOf("", "talk.M4A")).toBe("audio")
+    expect(mediaKindOf("", "talk.wav")).toBe("audio")
+    expect(mediaKindOf("", "essay.mp4")).toBe("video")
+    expect(mediaKindOf("application/octet-stream", "essay")).toBe("video")
+  })
+
+  it("reads a copy kept before audio as notes on a video", () => {
+    const kept = {
+      kind: "working",
+      video: { name: "essay.mp4", bytes: 48_000_000 },
+      notes: [],
+      downloaded: [],
+    }
+    expect(WorkingSchema.parse(kept)).toEqual({
+      kind: "working",
+      file: essay,
+      notes: [],
+      downloaded: [],
+    })
+    expect(WorkingSchema.safeParse({ kind: "empty" }).success).toBe(true)
+    expect(
+      WorkingSchema.safeParse({ ...kept, video: { name: "" } }).success
+    ).toBe(false)
+  })
+
   it("opens the first video picked, with no notes", () => {
     const state = run({ type: "picked", file: essay })
     expect(state).toEqual({
-      working: { kind: "working", video: essay, notes: [], downloaded: [] },
+      working: { kind: "working", file: essay, notes: [], downloaded: [] },
       open: true,
       asking: null,
     })
@@ -65,7 +94,7 @@ describe("notes on a video file", () => {
     })
   })
 
-  it("asks before another video replaces notes not downloaded", () => {
+  it("asks before another file, audio here, replaces notes not downloaded", () => {
     const kept = run(
       { type: "picked", file: essay },
       { type: "kept", note: note("a", 3000) }
@@ -76,7 +105,7 @@ describe("notes on a video file", () => {
     const replaced = step(asked, { type: "replaced" })
     expect(replaced.working).toEqual({
       kind: "working",
-      video: other,
+      file: other,
       notes: [],
       downloaded: [],
     })
@@ -95,7 +124,7 @@ describe("notes on a video file", () => {
     expect(waiting(downloaded.working)).toEqual([])
     const next = step(downloaded, { type: "picked", file: other })
     expect(next.asking).toBeNull()
-    expect(next.working.kind === "working" && next.working.video).toEqual(other)
+    expect(next.working.kind === "working" && next.working.file).toEqual(other)
   })
 
   it("counts a note kept after a download as waiting", () => {
@@ -136,7 +165,7 @@ describe("notes on a video file", () => {
     expect(
       WorkingSchema.safeParse({
         kind: "working",
-        video: essay,
+        file: essay,
         notes: [made],
         downloaded: [],
       }).success
@@ -158,7 +187,7 @@ describe("notes on a video file", () => {
     expect(step(asked, { type: "restarted" })).toBe(asked)
     expect(step(downloaded, { type: "restarted" }).working).toEqual({
       kind: "working",
-      video: essay,
+      file: essay,
       notes: [],
       downloaded: [],
     })

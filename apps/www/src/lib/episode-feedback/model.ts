@@ -123,7 +123,7 @@ export function step(draft: Draft, event: DraftEvent): Draft {
  *
  * - `episode`: a feed's episode home lists. Its notes go home, where each
  *   needs a category (home's `episode_note_repo` refuses one without).
- * - `file`: a video file loaded on the phone (`./video-notes`). Its notes
+ * - `file`: a video or audio loaded on the phone (`./video-notes`). Its notes
  *   leave only in a download, and are voice first: categories are optional
  *   tags, so a note is kept with something said or something picked.
  */

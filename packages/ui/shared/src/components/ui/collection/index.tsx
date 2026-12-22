@@ -227,7 +227,8 @@ export const Collection = <
           {ran.said}
         </Notice>
       ) : null}
-      {orders.length > 1 ? (
+      {/* With nothing to order, no order bar: only the empty line shows. */}
+      {orders.length > 1 && records.length > 0 ? (
         <div className={CHIP_BAR} role="group" aria-label={WORDS.orders}>
           {orders.map((order) => (
             <Chip

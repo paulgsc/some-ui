@@ -4,7 +4,9 @@ import { frameAt, prepare } from "@burn-ins/lib/burn-in"
 import { cardBody, ITEM } from "@burn-ins/lib/cards"
 import {
   holdsAtEveryCount,
+  COMMAND_TYPE,
   MOST_ROWS,
+  type CheatSheetDesign,
   type CheatSheetFrame,
 } from "@burn-ins/lib/cheat-sheet"
 import {
@@ -14,6 +16,7 @@ import {
   type FrameSize,
 } from "@burn-ins/lib/geometry"
 import { isFitProblem } from "@burn-ins/lib/parsed"
+import { DESIGN_SAMPLES } from "@burn-ins/lib/samples"
 import { describe, expect, it } from "vitest"
 
 /** A card's params with the stamp the renderer gives every card. */
@@ -24,19 +27,18 @@ const stamped = (params: object): object => ({
 
 const sheet = (
   params: object,
-  frame: FrameSize = LANDSCAPE
+  frame: FrameSize = LANDSCAPE,
+  design: CheatSheetDesign = "sheet-v1"
 ): ReturnType<typeof prepare> =>
-  prepare(
-    { kind: "cheat-sheet", design: "sheet-v1", params: stamped(params) },
-    frame
-  )
+  prepare({ kind: "cheat-sheet", design, params: stamped(params) }, frame)
 
 const at = (
   params: object,
   t: number,
-  frame: FrameSize = LANDSCAPE
+  frame: FrameSize = LANDSCAPE,
+  design: CheatSheetDesign = "sheet-v1"
 ): CheatSheetFrame => {
-  const p = sheet(params, frame)
+  const p = sheet(params, frame, design)
   if (!p.ok) throw new Error(p.problems.join("; "))
   const f = frameAt(p.value, t)
   if (f.kind !== "cheat-sheet") throw new Error(f.kind)
@@ -436,5 +438,173 @@ describe("the cheat-sheet card", () => {
           `the cheat-sheet burn-in (sheet-v1): row ${i} doesn't fit: 5 rows take two columns, and its command doesn't fit beside its task in one`
       )
     )
+  })
+})
+
+/** The car-and-clock essay's laptop capture, as the owner's pick draws it (#2980). */
+const LAPTOP_CAPTURE = {
+  kicker: "PAUSE HERE",
+  title: "Save the phone's log",
+  assumes:
+    "adb on the laptop, USB debugging on, the phone plugged in and allowed",
+  rows: [
+    {
+      on: "laptop",
+      task: "Empty the log",
+      command: "adb logcat -c",
+      does: "empties Android's running log, so the file starts at your try",
+      doesnt: "touch the app, its data, or its own failure log",
+    },
+    {
+      on: "laptop",
+      task: "Start saving",
+      command: "adb logcat -s SomeUI > choose.log",
+      does: "saves the app's own lines into choose.log until Ctrl-C",
+      doesnt: "send anything anywhere, or change the phone",
+    },
+    {
+      on: "phone",
+      task: "Try it again",
+      command: "Settings > My car's Bluetooth > Choose",
+    },
+    {
+      on: "laptop",
+      task: "Stop saving",
+      command: "Ctrl-C",
+      does: "ends the file, choose.log",
+    },
+  ],
+}
+
+describe("the pause card (sheet-v2)", () => {
+  it("draws what the steps assume over the rows, each row's device over its task, and what its command does and doesn't under it, in both frames", () => {
+    for (const frame of [LANDSCAPE, PORTRAIT]) {
+      const f = at(LAPTOP_CAPTURE, END, frame, "sheet-v2")
+      expect(f.assumes?.rows.join(" ")).toContain("Assumes: adb on the laptop")
+      const top = f.rows[0]?.panel.y ?? 0
+      expect(
+        (f.assumes?.box.y ?? 0) + (f.assumes?.box.height ?? 0)
+      ).toBeLessThan(top)
+      // Numbered steps, each on its device (the owner's pick, C2671).
+      expect(f.rows.map((r) => r.on?.rows.join(" "))).toEqual([
+        "1 · On the laptop",
+        "2 · On the laptop",
+        "3 · On the phone",
+        "4 · On the laptop",
+      ])
+      const first = f.rows[0]
+      expect(first?.does?.rows.join(" ")).toMatch(/^Does: empties/)
+      expect(first?.doesnt?.rows.join(" ")).toMatch(/^Doesn't: touch/)
+      // Each said in words, and the two never in the same colour.
+      expect(first?.does?.style.colour).not.toBe(first?.doesnt?.style.colour)
+      expect((first?.on?.box.y ?? 0) < (first?.task.box.y ?? 0)).toBe(true)
+      expect((first?.does?.box.y ?? 0) < (first?.doesnt?.box.y ?? 0)).toBe(true)
+      expect([f.rows[2]?.does, f.rows[2]?.doesnt]).toEqual([
+        undefined,
+        undefined,
+      ])
+      // Four steps take the 16:9 body's two columns, a long command stacked under its task.
+      const columns = new Set(f.rows.map((r) => r.panel.x))
+      expect(columns.size).toBe(frame === LANDSCAPE ? 2 : 1)
+    }
+  })
+
+  it("draws a plain sheet as sheet-v1 sets it wherever sheet-v1 draws it, and sheet-v1 refuses a pause card's parts, naming them", () => {
+    // One column, and six rows that take the 16:9 body's two.
+    const six = {
+      ...BY_HAND,
+      rows: Array.from({ length: MOST_ROWS }, (_, i) => ({
+        task: `Step ${i + 1}`,
+        command: `make step-${i + 1}`,
+        note: "A note under the whole row, from the task's edge.",
+      })),
+    }
+    for (const plain of [BY_HAND, six])
+      for (const frame of [LANDSCAPE, PORTRAIT]) {
+        if (!sheet(plain, frame).ok) continue
+        expect(at(plain, END, frame, "sheet-v2")).toEqual(at(plain, END, frame))
+      }
+    expect(new Set(at(six, END).rows.map((r) => r.panel.x)).size).toBe(2)
+    const p = sheet(LAPTOP_CAPTURE)
+    expect(p.ok ? [] : p.problems).toEqual([
+      "the cheat-sheet burn-in (sheet-v1): sheet-v1 can't draw what the steps assume, or a step's device, does or doesn't (row 1, 2, 3, 4): draw the card in sheet-v2",
+    ])
+  })
+
+  it("refuses what it assumes when it runs past two lines", () => {
+    const p = sheet(
+      { ...LAPTOP_CAPTURE, assumes: "adb on the laptop ".repeat(30) },
+      LANDSCAPE,
+      "sheet-v2"
+    )
+    expect(p.ok ? [] : p.problems).toEqual([
+      "the cheat-sheet burn-in (sheet-v2): what it assumes doesn't fit in two lines",
+    ])
+  })
+
+  it("stacks, in two columns, a row whose command can't sit beside its task, where sheet-v1 refuses it", () => {
+    const rows = [
+      {
+        task: "Reload tmux after a change to it",
+        command: "tmux source-file ~/.config/tmux/x.conf",
+      },
+      ...Array.from({ length: MOST_ROWS - 1 }, (_, i) => ({
+        task: `Task ${i + 2}`,
+        command: `make s${i + 2}`,
+      })),
+    ]
+    const v1 = sheet({ title: "Long", rows })
+    expect(v1.ok ? [] : v1.problems).toEqual([
+      "the cheat-sheet burn-in (sheet-v1): row 1 doesn't fit: 6 rows take two columns, and its command doesn't fit beside its task in one",
+    ])
+    const f = at({ title: "Long", rows }, END, LANDSCAPE, "sheet-v2")
+    expect(new Set(f.rows.map((r) => r.panel.x)).size).toBe(2)
+    const [first, second] = f.rows
+    // The first stacks, its command under its task; the rest sit side by side.
+    expect(first?.command.x).toBe(first?.task.box.x)
+    expect(first?.command.y).toBeGreaterThanOrEqual(
+      (first?.task.box.y ?? 0) + (first?.task.box.height ?? 0)
+    )
+    expect(second?.command.x).toBeGreaterThan(second?.task.box.x ?? 0)
+    // Every row's command stays inside its panel, and each row in a column
+    // starts below the one before it.
+    for (const r of f.rows) {
+      expect(r.command.x).toBeGreaterThanOrEqual(r.panel.x)
+      expect(r.command.y + COMMAND_TYPE.lineHeightPx).toBeLessThanOrEqual(
+        r.panel.y + r.panel.height
+      )
+    }
+    for (const [i, r] of f.rows.entries()) {
+      const next = f.rows[i + 1]
+      if (next?.panel.x === r.panel.x)
+        expect(next.panel.y).toBeGreaterThan(r.panel.y + r.panel.height)
+    }
+  })
+
+  it("numbers a step with no device by its number alone, and draws the preview's pause sample in both frames", () => {
+    const noDevice = {
+      title: "Steps",
+      rows: [
+        { task: "Look", command: "ls", does: "lists the folder" },
+        { task: "Read", command: "cat notes.md" },
+      ],
+    }
+    const f = at(noDevice, END, LANDSCAPE, "sheet-v2")
+    expect(f.rows.map((r) => r.on?.rows.join(" "))).toEqual([
+      "Step 1",
+      "Step 2",
+    ])
+    for (const frame of [LANDSCAPE, PORTRAIT]) {
+      const p = prepare(
+        {
+          kind: "cheat-sheet",
+          design: "sheet-v2",
+          params: DESIGN_SAMPLES["sheet-v2"],
+        },
+        frame
+      )
+      expect(p.ok ? [] : p.problems).toEqual([])
+    }
+    expect(sheet(DESIGN_SAMPLES["sheet-v2"] ?? {}).ok).toBe(false)
   })
 })

@@ -185,7 +185,7 @@ doesn't work at the level of the code, and text prompts let the project grow fas
 can know it. The essay is a deliberate slow-down. It is the same family as the essays above,
 recorded by the same `record:conversation-script` podcast stage, with three differences the
 owner chose on 2026-12-22: no takes of the owner's, two voices in place of three, and audio
-only for now.
+only unless it's a guide ("The look", below).
 
 The owner's own words for every rule below are on #2980, in the comments of 2026-12-21 and
 2026-12-22: the three situations
@@ -201,7 +201,9 @@ and the register
 opening hook
 ([7934973004](https://github.com/paulgsc/some-ui/issues/2980#issuecomment-7934973004)), and v4
 and the fourth situation
-([7935314686](https://github.com/paulgsc/some-ui/issues/2980#issuecomment-7935314686)). Read
+([7935314686](https://github.com/paulgsc/some-ui/issues/2980#issuecomment-7935314686)), and
+podcasts by default, with the visual mix for guides
+([7939010593](https://github.com/paulgsc/some-ui/issues/2980#issuecomment-7939010593)). Read
 them when a rule here is unclear. What follows is Claude's reading of them, not the owner's
 words. It was distilled from four drafts of `podcast/car-and-clock/`, which the owner
 corrected until v4 ("Yep, this is really good"), and then tested by a fresh session that made
@@ -253,8 +255,9 @@ Each essay serves one goal, in one of four situations:
    gives "a cheat sheet for where I can paste that to Claude to unblock me" (the owner, on v4):
    a ready-to-paste block in the notes, for a Claude session, that says what the owner was
    doing and asks for the help they'd need if stuck.
-10. **Show as well as tell.** For now essays are audio only, so anything to copy (commands,
-    files, steps) goes in a notes file beside the audio, and the audio says it's there.
+10. **Show as well as tell.** An essay that's audio puts anything to copy (commands, files,
+    steps) in a notes file beside the audio, and the audio says it's there. A guide shows it
+    on screen too, on its pause cards ("The look"), and keeps the notes file.
 
 ### The cast
 
@@ -273,6 +276,60 @@ is ever committed. That is the owner's never-list, which `record:explainer` hold
 work folder inside any git work tree (C2633, C2634). The model is
 the original Chatterbox, the one version D was made with (C2632).
 
+### The look
+
+**Audio or video.** An explainer that tells the owner where things stand is a podcast, audio
+only; now and then one is picked to become a video essay that shows the work. The visual mix
+below is for **guides**, where the owner needs "to be shown what is being spoken": finding
+something in the app, running a command, reading logs or a workflow (the owner, 2026-12-22,
+#2980).
+
+The owner's pick of that mix, 2026-12-22, from four prototypes (Drive
+`podcast/visual-prototypes/`): "go with the mix the session suggested" (#2980). A guide draws
+what follows. Its video isn't produced yet: `record:explainer` makes the audio only and
+ignores a turn's `card`, so a pause card written now waits for the later slices of #2980 that
+make a guide's video.
+
+- **While explaining,** the thing working: a real log or terminal capture, never a simulated
+  one (above, "What is on screen").
+- **At each pause, the pause card:** a `pause` card in the script, which the recorder draws as
+  the cheat-sheet burn-in's `sheet-v2` (C2671). Its kicker says "PAUSE HERE", and over its
+  steps it says what they assume the machine already has (`assumes`: "adb on the laptop, USB
+  debugging on, …"). Each step is numbered (once the card gives any of `assumes`, `on`, `does` or `doesnt`;
+  the number takes a line of its own, so a pause card holds fewer steps than a plain sheet)
+  and names the device it happens on (`on`: `laptop` or `phone`), the
+  task, the exact command or the taps, what the command does (`does`) and what it doesn't
+  (`doesnt`), so the owner can tell it's safe to run. Every command on it is one you ran.
+  Pointing at the app's own screen uses screened footage from `podcast/backgrounds`.
+- **The cast** only at the opening and in the question turns, off the screen at a pause.
+
+```json
+{
+  "n": 18,
+  "who": "tb",
+  "said": "Plug the phone in. The two commands are on screen…",
+  "card": {
+    "kind": "pause",
+    "title": "Save the phone's log",
+    "assumes": "adb on the laptop, USB debugging on, the phone plugged in and allowed",
+    "steps": [
+      {
+        "on": "laptop",
+        "task": "Empty the log",
+        "command": "adb logcat -c",
+        "does": "empties Android's running log",
+        "doesnt": "touch the app or its data"
+      },
+      {
+        "on": "phone",
+        "task": "Try it again",
+        "command": "Settings > My car's Bluetooth > Choose"
+      }
+    ]
+  }
+}
+```
+
 ### Making one
 
 `pnpm --filter www record:explainer --episode <episode.json> --script <script.json> --work
@@ -281,8 +338,9 @@ the original Chatterbox, the one version D was made with (C2632).
 `packages/video-render/essay-voice/`). `.claude/skills/explainer-essay/SKILL.md` is the order
 a session follows, from the request to the file in Drive.
 
-- **The script** is the recorder's: `{turns: [{n, who: "tb" | "sp", said} | {chapter, sub}]}`,
-  numbered over said lines only. Aim for 2 to 4 minutes, about 300 to 550 words.
+- **The script** is the recorder's: `{turns: [{n, who: "tb" | "sp", said, card?} | {chapter,
+  sub}]}`, numbered over said lines only; `card` (a guide's `pause` card, "The look") is
+  ignored by `record:explainer` until a guide's video is made. Aim for 2 to 4 minutes, about 300 to 550 words.
 - **The episode** is `{title (at most 60 characters), topic (the goal in the owner's words),
   sources: ["paulgsc/some-ui@<the sha you checked>"], date, at, takes: []}`.
 - **Every line is heard back** with faster-whisper, and the recorder prints each line whose

@@ -1,6 +1,7 @@
 /** @vitest-environment node */
 import type { Playback, Player } from "@some-ui/voice-capture"
 import { simulatedPage } from "@some-ui/voice-capture/testing"
+import type { ActAnswer, AttentionTake } from "@soundbites/lib/reconcile/model"
 import type { ReconcileHome } from "@soundbites/lib/reconcile/runtime"
 import { createReconcile } from "@soundbites/lib/reconcile/runtime"
 import { describe, expect, it, vi } from "vitest"
@@ -41,5 +42,127 @@ describe("Needs your attention's runtime", () => {
     expect(reconcile.getSnapshot().playback).toEqual({ kind: "quiet" })
     expect(shown.watchers()).toBe(0)
     detach()
+  })
+
+  describe("Keep on many (C2654)", () => {
+    const take = (id: string): AttentionTake => ({
+      id,
+      of: "rust-round",
+      ref: "w46:QM-311",
+      recordedAt: "2026-11-10T09:00:00.000Z",
+      heard: null,
+      verdict: {
+        kind: "nothing_said",
+        reasons: [],
+        rule: "heard-1",
+        language: null,
+      },
+      hearAgain: null,
+    })
+    const quiet: Player = {
+      play: () => ({ stop: vi.fn(), ended: new Promise(() => undefined) }),
+    }
+    const homeOf = (
+      act: ReconcileHome["act"],
+      hearAgain: ReconcileHome["hearAgain"] = () => new Promise(() => undefined)
+    ): ReconcileHome => ({
+      takes: () =>
+        Promise.resolve({
+          kind: "read",
+          page: { takes: [take("a"), take("b"), take("c")], total: 3 },
+        }),
+      audio: () => Promise.resolve(null),
+      act,
+      hearAgain,
+    })
+
+    it("counts by home's answers, and stops at the first home doesn't take", async () => {
+      const answers: Record<string, ActAnswer> = {
+        a: "kept",
+        b: "notTaken",
+        c: "kept",
+      }
+      const asked: Array<string> = []
+      const reconcile = createReconcile({
+        home: homeOf((id) => {
+          asked.push(id)
+          return Promise.resolve(answers[id] ?? "kept")
+        }),
+        player: quiet,
+      })
+      const detach = reconcile.attach()
+      await settle()
+      await expect(reconcile.keepMany(["a", "b", "c"])).resolves.toBe(1)
+      expect(asked).toEqual(["a", "b"])
+      // What home didn't take is said; the take stays.
+      expect(reconcile.getSnapshot().said).toEqual({
+        kind: "notTaken",
+        id: "b",
+      })
+      detach()
+    })
+
+    it("asks nothing, and fails, while another act or ask is out", async () => {
+      const act = vi.fn(() => new Promise<ActAnswer>(() => undefined))
+      const reconcile = createReconcile({ home: homeOf(act), player: quiet })
+      const detach = reconcile.attach()
+      await settle()
+      reconcile.dispatch({ type: "act", id: "a", act: "again" })
+      await expect(reconcile.keepMany(["b"])).rejects.toThrow()
+      expect(act).toHaveBeenCalledTimes(1)
+      detach()
+      const asking = createReconcile({
+        home: {
+          ...homeOf(act),
+          takes: () =>
+            Promise.resolve({
+              kind: "read",
+              page: {
+                takes: [
+                  {
+                    ...take("a"),
+                    hearAgain: { open: true, hearing: false, askAgainAt: null },
+                  },
+                  take("b"),
+                ],
+                total: 2,
+              },
+            }),
+        },
+        player: quiet,
+      })
+      const off = asking.attach()
+      await settle()
+      asking.dispatch({ type: "hearAgain", id: "a" })
+      expect(asking.getSnapshot().hearAgain.asking).toBe("a")
+      await expect(asking.keepMany(["b"])).rejects.toThrow()
+      expect(act).toHaveBeenCalledTimes(1)
+      off()
+    })
+
+    it("fails when home keeps none, and the page says why", async () => {
+      const reconcile = createReconcile({
+        home: homeOf(() => Promise.resolve<ActAnswer>("busy")),
+        player: quiet,
+      })
+      const detach = reconcile.attach()
+      await settle()
+      await expect(reconcile.keepMany(["a", "b"])).rejects.toThrow()
+      expect(reconcile.getSnapshot().said).toEqual({ kind: "busy", id: "a" })
+      detach()
+    })
+
+    it("ends once the screen is left while an answer is out", async () => {
+      const reconcile = createReconcile({
+        home: homeOf(() => new Promise<ActAnswer>(() => undefined)),
+        player: quiet,
+      })
+      const detach = reconcile.attach()
+      await settle()
+      const run = reconcile.keepMany(["a", "b"])
+      await settle()
+      detach()
+      await expect(run).resolves.toBe(0)
+    })
   })
 })

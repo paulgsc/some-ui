@@ -58,6 +58,7 @@ import { BRIEF_FIXTURES } from "./brief"
 import { CAST_FIXTURES } from "./cast"
 import { CLOCK_FIXTURES } from "./clock"
 import { EPISODES_FIXTURES } from "./episodes"
+import { FILE_NOTES_FIXTURES } from "./file-notes"
 import { INTERVIEW_FIXTURES } from "./interview"
 import { JOURNAL_FIXTURES } from "./journal"
 import { MY_DATA_FIXTURES } from "./my-data"
@@ -415,6 +416,8 @@ export const PHONE_FIXTURES = {
   ...EPISODES_FIXTURES,
   /** Studio's index (`./journal`, `../journal-fit.spec.ts`). */
   ...JOURNAL_FIXTURES,
+  /** Notes on audio (`./file-notes`, `../file-notes-fit.spec.ts`). */
+  ...FILE_NOTES_FIXTURES,
   /** The foyer's wings and Practice Home (`./wings`, `../wings-fit.spec.ts`). */
   ...WINGS_FIXTURES,
   /** Clock's dial (`./clock`, `../clock-fit.spec.ts`). */
