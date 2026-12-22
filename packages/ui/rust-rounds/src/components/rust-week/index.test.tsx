@@ -699,7 +699,9 @@ describe("a ticket's flow (RR25, RR29)", () => {
     const { unmount } = render(<RustWeek ports={phone} />)
     await settle()
     // The brief clears other weeks' code from the box, keeping this week's (#4117).
-    fireEvent.click(screen.getByRole("button", { name: FLOW.commands.open }))
+    fireEvent.click(
+      screen.getByRole("button", { name: FLOW.commands.openClear })
+    )
     fireEvent.click(
       screen.getByRole("button", {
         name: `${FLOW.commands.copy}: ${FLOW.commands.does.clearCheckouts}`,

@@ -489,7 +489,8 @@ function buildEssay(
   ended: EndedWeek,
   values: EssayValues,
   history: History,
-  following: Week | undefined,
+  /** The week after it; undefined when there is none, null when its own problems say why. */
+  following: Week | undefined | null,
   problems: Array<string>
 ): Essay | null {
   const before = problems.length
@@ -511,7 +512,7 @@ function buildEssay(
       `${ended.week}: the mailbox holds no week after it to say is next`
     )
   }
-  if (problems.length > before || following === undefined) return null
+  if (problems.length > before || !following) return null
   const judged: Array<Judged> = [
     ...judgedOf(history).filter((j) => j.week < ended.week),
     judgedWeek(ended.week, ended.tickets, tickets),
@@ -633,21 +634,21 @@ function academyOf(
             commit: stop.code.commit ?? given?.[stop.code.repo] ?? NO_COMMIT,
           }
           const [first, last] = ref.lines
-          const unread = Array(last - first + 1)
-            .fill("…")
-            .join("\n")
-          if (given === null)
-            return { says: stop.says, code: { ...ref, text: unread } }
           const excerpt =
-            given[ref.repo] === undefined
-              ? { ok: false as const, why: noClone(ref.repo, given) }
-              : excerptAt(ref, read)
-          if (!excerpt.ok)
+            given === null
+              ? null
+              : given[ref.repo] === undefined
+                ? { ok: false as const, why: noClone(ref.repo, given) }
+                : excerptAt(ref, read)
+          if (excerpt?.ok === false)
             problems.push(`${at}: ${codeRefName(stop.code)}: ${excerpt.why}`)
-          return {
-            says: stop.says,
-            code: { ...ref, text: excerpt.ok ? excerpt.text : unread },
-          }
+          // As many lines as it names, which `readWeek` checks.
+          const text = excerpt?.ok
+            ? excerpt.text
+            : Array(last - first + 1)
+                .fill("…")
+                .join("\n")
+          return { says: stop.says, code: { ...ref, text } }
         })
         return { ...item, stops }
       }
@@ -931,6 +932,7 @@ function buildWeek(
     references: references.length > 0 ? references : ["rust-reference"],
     rubric: "solo",
   }
+  checkBuilt(week.tickets, runs, problems)
   const reading = readWeek(week)
   if (!reading.ok) {
     problems.push(
@@ -938,7 +940,6 @@ function buildWeek(
     )
     return null
   }
-  checkBuilt(reading.week.tickets, runs, problems)
   const file = WeekV2Schema.parse(week)
   // The standing set reaches the week whole, or the week isn't put (C737).
   const standing = openingOfWeek(next.id)
@@ -1046,10 +1047,9 @@ export function finish({
       problems.push(`essays: ${ended.week} is owed an essay and has no values`)
       continue
     }
-    const following = weeks.find((w) => w.id > ended.week)
-    // Next week's own problems already say why it's missing.
-    if (following === undefined && bundle.next !== null && week === null)
-      continue
+    const following =
+      weeks.find((w) => w.id > ended.week) ??
+      (bundle.next !== null && week === null ? null : undefined)
     const essay = buildEssay(ended, given, known, following, problems)
     if (essay === null) continue
     essays.push(essay)

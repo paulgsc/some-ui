@@ -6,9 +6,8 @@
  *
  * One family, `BoxTarget`, a case per thing a step can hand the box, and
  * each case's commands a member of `BoxCommandFor`, so a new case is one
- * more member every `switch` must meet, never a module of its own. RR36's
- * checklist items (#4058) are not one yet: nothing writes or reads such an
- * item, so its shape would be a guess (C2762). The cases:
+ * more member every `switch` must meet, never a module of its own (RR36's
+ * checklist items wait on a writer and a reader, C2762):
  *
  * - **code:** real code a ticket reads (a `CodeRef`): open it in Vim at its
  *   first line, or go to it, in a checkout of that commit (`pinned`).
@@ -21,8 +20,8 @@
  *   routine's, run before the week was put, and shown whole in the bubble
  *   before it is copied.
  * - **checkouts** (#4117, C2762): the checkouts `code` made for other weeks,
- *   cleared. One the owner changed or committed in stays, and so do desk
- *   folders and what-if branches, which are the owner's work.
+ *   cleared. One that isn't as it was made stays, and so do desk folders and
+ *   what-if branches, which are the owner's work.
  *
  * Where things go on the box: everything under `${XDG_CACHE_HOME:-~/.cache}/rr`
  * (the owner's 2026-12-20 answer, as the coordinator read it: `rr` keeps its
@@ -144,19 +143,24 @@ export const codeRead = (week: Week): ReadonlyArray<Pinned> =>
   ])
 
 /**
- * Removes each `rr/<repo>@<12 of a commit>` not in `keep`. `git worktree
- * remove`, never forced, refuses one with changes and says so; one whose
- * commit moved holds commits only it names, so it is kept and said too.
+ * Removes each `rr/<repo>@<12 of a commit>` not in `keep` that is as it was
+ * made, and says what it did with each. Any other file in it, an ignored one
+ * included, or any other commit it ever stood at (its own reflog goes with
+ * it, and may be all that names a commit of the owner's) keeps it. So does
+ * the shell standing in it. `git worktree remove` is never forced.
  */
 function cleared(keep: ReadonlyArray<Pinned>): string {
   const kept = new Set(
     keep.map(({ repo, commit }) => ` ! -name '${repo}@${shortOf(commit)}'`)
   )
   return [
-    `find "${CACHE}" -maxdepth 1 -type d -name '*@????????????'${[...kept].join("")} -exec sh -c '`,
-    `for rr_w; do case "$(git -C "$rr_w" rev-parse HEAD)" in `,
-    `"${"${rr_w##*@}"}"*) git -C "${"${rr_w%@*}"}" worktree remove "$rr_w";; `,
-    `*) echo "kept $rr_w: you committed there";; esac; done' sh {} +`,
+    `[ ! -d "${CACHE}" ] || find "${CACHE}" -maxdepth 1 -type d -name '*@????????????'${[...kept].join("")} -exec sh -c '`,
+    'for rr_w; do rr_g() { git -C "$rr_w" "$@"; }; ',
+    'if rr_s="$(rr_g status --porcelain --ignored --untracked-files=all)" && [ -z "$rr_s" ] && ',
+    '! { rr_g rev-parse HEAD; rr_g log -g --format=%H; } | grep -qv "^${rr_w##*@}" && ',
+    '[ "${PWD#"$rr_w"}" = "$PWD" ] && git -C "${rr_w%@*}" worktree remove "$rr_w"; ',
+    'then echo "cleared $rr_w"; ',
+    'else echo "kept $rr_w: you are in it, or it is not as it was made"; fi; done\' sh {} +',
   ].join("")
 }
 

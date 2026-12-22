@@ -8,7 +8,7 @@
     "some-ui:packages/ui/rust-rounds/src/components/rust-week/index.tsx",
     "some-ui:packages/ui/rust-rounds/src/lib/week-play/words.ts"
   ],
-  "chose": "Clearing the box's cache (#4117) is one more `BoxCommand`, copied from the open week's brief when that week reads real code. It removes each checkout of the code at a commit the week doesn't read, with `git worktree remove` never forced: one with changes, or with commits of the owner's, stays and is named. Desk folders and what-if checkouts are never touched, since they hold the owner's work. It keeps the open week's checkouts rather than those of every week the phone holds, because the phone never lets a week go, so that rule would clear nothing; a past week's checkout is made again the next time its code is opened. RR36's checklist items do not join the family yet: nothing writes or reads one (ROUTINE.md says RR36's steps are still to be written), so the case would have a guessed shape. RR36 (#4058) adds it with its writer and reader.",
+  "chose": "Clearing the box's cache (#4117) is one more `BoxCommand`, copied from the open week's brief when that week reads real code. It removes each checkout of the code at a commit the week doesn't read, with `git worktree remove` never forced, and only when it is as it was made: any other file in it, an ignored one or a build's included, or any other commit it ever stood at, keeps it, and the command names it. That leaves a copy the owner built in on the disk, since a file git ignores may still be theirs. Desk folders and what-if checkouts are never touched, since they hold the owner's work. It keeps the open week's checkouts rather than those of every week the phone holds, because the phone never lets a week go, so that rule would clear nothing; a past week's checkout is made again the next time its code is opened. RR36's checklist items do not join the family yet: nothing writes or reads one (ROUTINE.md says RR36's steps are still to be written), so the case would have a guessed shape. RR36 (#4058) adds it with its writer and reader.",
   "options": [
     "keep the checkouts of every week the phone still holds, as #4117 words it; the phone drops no week, so nothing would ever be cleared",
     "clear by age (`find -mtime`); a checkout's date says when it was made, never whether this week reads it",
@@ -18,5 +18,10 @@
   ],
   "gray": "#4117 asked for a cleanup of what is older than the weeks still held, and the phone holds every week; what stays on the owner's box, and where the command shows, was open.",
   "undo": "Record a call that moves this one and drop the `checkouts` case, its words and its bubble on the brief.",
-  "refs": ["#4117", "#4058", "#4103", "#2231"]
+  "refs": [
+    "#4117",
+    "#4058",
+    "#4103",
+    "#2231"
+  ]
 }

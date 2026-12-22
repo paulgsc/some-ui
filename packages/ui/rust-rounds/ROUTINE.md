@@ -91,8 +91,8 @@ outside the checkout as `<run>`.
    essay's question, best fit, comparison and deep dive scenes, and next
    week's question scenes, against the video's frame (EF1) and naming any
    that runs past it and what to shorten. It answers
-   `ready` and writes them to `<run>/out`, or lists every problem of a week
-   it can read (one whose shape is wrong is told that alone first). One
+   `ready` and writes them to `<run>/out`, or lists every problem it
+   can see (values of the wrong shape are told that alone first). One
    that names a revision this checkout doesn't read (`prepare` says
    `stop:` too) isn't yours: pull main, then prepare and finish again. Fix
    exactly those problems in `values.json` and run it again. Never change the

@@ -320,55 +320,91 @@ describe("boxCommands", () => {
     )
   })
 
-  it("clears other weeks' checkouts, and keeps the week's and any the owner worked in (#4117)", () => {
-    const cache = mkdtempSync(join(tmpdir(), "r r-"))
+  it("clears other weeks' checkouts, and keeps the week's and any not as it was made (#4117)", () => {
+    const cache = mkdtempSync(join(tmpdir(), "r r@-"))
     const { dir, first } = origin(cache)
-    const origins = { "paulgsc/some-ui": dir }
-    const add = (line: string): string => {
-      writeFileSync(join(dir, "a dir", "it's.rs"), line)
-      git(dir, "commit", "-qam", line)
-      return git(dir, "rev-parse", "HEAD")
-    }
-    const [untouched, changed, committed] = [add("a\n"), add("b\n"), add("c\n")]
+    const file = join("a dir", "it's.rs")
     const checkout = (commit: string): string =>
       join(cache, "rr", `some-ui@${commit.slice(0, 12)}`)
-    for (const commit of [first, untouched, changed, committed])
+    /** A checkout of a commit of its own, then `work` done in it. */
+    const made = (work: (at: string) => void): string => {
+      writeFileSync(join(dir, file), `${String(Math.random())}\n`)
+      git(dir, "commit", "-qam", "more")
+      const commit = git(dir, "rev-parse", "HEAD")
+      goTo(commit)
+      work(checkout(commit))
+      return checkout(commit)
+    }
+    const goTo = (commit: string): string =>
       paste(
         commandFor(
           boxCommands({
             kind: "code",
-            ref: {
-              repo: "some-ui",
-              commit,
-              path: "a dir/it's.rs",
-              lines: [1, 1],
-            },
+            ref: { repo: "some-ui", commit, path: file, lines: [1, 1] },
           }),
           "goToCode"
         ),
         cache,
-        origins
+        { "paulgsc/some-ui": dir }
       )
-    writeFileSync(join(checkout(changed), "mine.rs"), "")
-    writeFileSync(join(checkout(committed), "a dir", "it's.rs"), "mine\n")
-    git(checkout(committed), "commit", "-qam", "mine")
+    const commitIn = (at: string): void => {
+      writeFileSync(join(at, file), "mine\n")
+      git(at, "commit", "-qam", "mine")
+    }
+    goTo(first)
+    const untouched = made(() => undefined)
+    const worked = [
+      made((at) => writeFileSync(join(at, file), "mine\n")),
+      made((at) => writeFileSync(join(at, "mine.rs"), "")),
+      // An ignored file, which `git worktree remove` alone would take away.
+      made((at) => {
+        writeFileSync(
+          join(cache, "rr", "some-ui", ".git", "info", "exclude"),
+          "kept.env\n"
+        )
+        writeFileSync(join(at, "kept.env"), "")
+      }),
+      made(commitIn),
+      // A commit moved back from, which only this checkout's reflog names.
+      made((at) => {
+        commitIn(at)
+        git(at, "checkout", "-q", "--detach", "HEAD~1")
+      }),
+      made((at) => rmSync(join(at, ".git"))),
+    ]
     const others = ["desk", "some-ui@academy-2027-w02-kept"].map((name) =>
       join(cache, "rr", name)
     )
     for (const other of others) mkdirSync(other)
 
-    const [clear] = boxCommands({
-      kind: "checkouts",
-      keep: [{ repo: "some-ui", commit: first }],
-    })
-    const said = pasted(clear?.command ?? "", cache, origins)
-    expect(existsSync(checkout(untouched))).toBe(false)
-    for (const kept of [first, changed, committed].map(checkout).concat(others))
-      expect(existsSync(kept)).toBe(true)
-    expect(said.stderr).toMatch(/modified or untracked/)
-    expect(said.stdout).toBe(
-      `kept ${checkout(committed)}: you committed there\n`
+    const command = commandFor(
+      boxCommands({
+        kind: "checkouts",
+        keep: [{ repo: "some-ui", commit: first }],
+      }),
+      "clearCheckouts"
     )
+    // Standing in one keeps it.
+    const standing = paste(`cd ${shellQuoted(untouched)} && ${command}`, cache)
+    expect(standing).toContain(`kept ${untouched}:`)
+    const said = paste(command, cache).trimEnd().split("\n")
+    expect(new Set(said)).toEqual(
+      new Set([
+        `cleared ${untouched}`,
+        ...worked.map(
+          (at) => `kept ${at}: you are in it, or it is not as it was made`
+        ),
+      ])
+    )
+    expect(existsSync(untouched)).toBe(false)
+    for (const kept of [checkout(first), ...worked, ...others])
+      expect(existsSync(kept)).toBe(true)
+  })
+
+  it("clears nothing, and says nothing, with no cache", () => {
+    const cache = mkdtempSync(join(tmpdir(), "rr-"))
+    const [clear] = boxCommands({ kind: "checkouts", keep: [] })
+    expect(paste(clear?.command ?? "", cache)).toBe("")
   })
 
   it("puts a starter on the desk once, and opens or runs it there", () => {

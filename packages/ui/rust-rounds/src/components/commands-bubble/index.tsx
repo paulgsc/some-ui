@@ -31,7 +31,7 @@ export const CommandsBubble = ({
     <PopoverTrigger asChild>
       <Button variant="outline" size="sm" className="self-start">
         <SquareTerminal className="size-4" aria-hidden="true" />
-        {COMMANDS.open}
+        {target.kind === "checkouts" ? COMMANDS.openClear : COMMANDS.open}
       </Button>
     </PopoverTrigger>
     <PopoverContent

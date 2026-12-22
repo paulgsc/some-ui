@@ -190,6 +190,7 @@ export function fold({
     ticketOf(ticket, values.week, heads, tried, read, problems)
   )
   const added = built.map((ticket) => ({ ...ticket, focus: values.focus }))
+  checkBuilt(added, runs, problems)
   const reading = readWeek({
     ...before.week,
     sla: [...before.week.sla, ...values.sla],
@@ -205,11 +206,6 @@ export function fold({
     }
   for (const problem of revisionProblems(before.week, reading.week))
     problems.push(`week: ${describeWeekProblem(problem)}`)
-  checkBuilt(
-    reading.week.tickets.slice(before.week.tickets.length),
-    runs,
-    problems
-  )
   const file = WeekV2Schema.safeParse(reading.week)
   if (!file.success)
     problems.push(

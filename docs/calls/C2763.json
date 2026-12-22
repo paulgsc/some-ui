@@ -1,0 +1,23 @@
+{
+  "id": "C2763",
+  "made": "2026-12-22",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/rust-rounds/src/lib/monday/held-runs.ts",
+    "some-ui:packages/ui/rust-rounds/scripts/monday.ts",
+    "some-ui:packages/ui/rust-rounds/ROUTINE.md"
+  ],
+  "chose": "A what-if that ran is not run again in the same run folder while its repository, base, patch and command stay the same, whatever its run did: passed, failed or stopped at its time. Deleting `<run>/what-ifs.json` runs them all again, which ROUTINE.md says to do after a network error. Each run is written as it ends, so a `finish` cut short keeps what it did.",
+  "options": [
+    "keep only the runs that did what the model said; a what-if said to pass that fails would then take up to 15 minutes again on every round spent on another problem",
+    "never keep one stopped at its time; the same 15 minutes each round, for the same end",
+    "keep every run until what it was run from changes (chosen)"
+  ],
+  "gray": "#4117 asked to cache each unchanged what-if's result, and left open whether a failure or a stop counts as a result.",
+  "undo": "Record a call that moves this one, and let `heldRuns` leave out the runs that should be made again.",
+  "refs": [
+    "#4117",
+    "#4104",
+    "#2231"
+  ]
+}

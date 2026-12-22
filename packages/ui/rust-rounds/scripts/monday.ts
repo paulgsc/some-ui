@@ -16,6 +16,8 @@ import { prepare } from "@rust-rounds/lib/monday/bundle"
 import type { WhatIfRun } from "@rust-rounds/lib/monday/finish"
 import { finish, programsOf, whatIfsOf } from "@rust-rounds/lib/monday/finish"
 import { fold, foldsAtOnce } from "@rust-rounds/lib/monday/fold"
+import type { AskedWhatIf } from "@rust-rounds/lib/monday/held-runs"
+import { heldRuns } from "@rust-rounds/lib/monday/held-runs"
 import { notesNamed } from "@rust-rounds/lib/monday/mailbox"
 import { indexWeeks, WeekRecordSchema } from "@rust-rounds/lib/monday/record"
 import {
@@ -274,7 +276,7 @@ const WHAT_IF_SECONDS = 15 * 60
 /** One what-if, in `work`: its base's files, its patch, then its command. */
 function tryWhatIf(
   clone: string,
-  { base, patch, run: command }: ReturnType<typeof whatIfsOf>[number],
+  { base, patch, run: command }: AskedWhatIf,
   work: string,
   run: Apart["run"]
 ): WhatIfRun {
@@ -310,40 +312,13 @@ git -c user.name=routine -c user.email=routine@localhost \\
   -c commit.gpgsign=false commit -q --no-verify -m "$2"
 `
 
-/** One what-if's run, with all it was run from: the same again is not run again. */
-const HeldRunSchema = z.strictObject({
-  item: z.string(),
-  repo: CodeRepoSchema,
-  base: z.string(),
-  patch: z.string(),
-  run: z.string(),
-  status: z.number(),
-  tail: z.string(),
-})
-type HeldRun = z.infer<typeof HeldRunSchema>
-
-/** Whether a what-if is run from what `held` was. */
-const sameRun = (
-  each: ReturnType<typeof whatIfsOf>[number],
-  held: HeldRun
-): boolean =>
-  each.repo === held.repo &&
-  each.base === held.base &&
-  each.patch === held.patch &&
-  each.run === held.run
-
-/** The runs `<run>/what-ifs.json` holds, or none when there is no such file. */
-async function heldRuns(dir: string): Promise<Array<HeldRun>> {
-  let held: unknown
+/** The body of `<run>/what-ifs.json`, or undefined when it can't be read. */
+async function heldBody(dir: string): Promise<unknown> {
   try {
-    held = await readJson(join(dir, "what-ifs.json"))
+    return await readJson(join(dir, "what-ifs.json"))
   } catch {
-    return []
+    return undefined
   }
-  const parsed = z.array(HeldRunSchema).safeParse(held)
-  if (!parsed.success)
-    fail(["what-ifs.json isn't finish's: delete it and run again"])
-  return parsed.data
 }
 
 /**
@@ -351,8 +326,8 @@ async function heldRuns(dir: string): Promise<Array<HeldRun>> {
  * the files of its base from its repository's clone (fetched when the clone
  * lacks it), its patch applied, then its command from their root, by the
  * keys `finish` reads them by. Each run is kept in `<run>/what-ifs.json` as it
- * ends, and one whose base, patch and command haven't changed since is read
- * from there, so a round that fixes something else runs none of them again.
+ * ends, and one already there isn't run again (`heldRuns`), so a round that
+ * fixes something else runs none of them.
  */
 async function tryWhatIfs(
   dir: string,
@@ -364,16 +339,11 @@ async function tryWhatIfs(
   if (week === null || week < ACADEMY_ON_CODE_FROM) return {}
   const tried: Record<string, WhatIfRun> = {}
   const asked = whatIfsOf(tickets, headsOf(code))
-  const runs = (await heldRuns(dir)).filter((held) =>
-    asked.some((each) => sameRun(each, held))
-  )
+  const runs = heldRuns(asked, await heldBody(dir))
+  const keep = (): Promise<void> =>
+    writeFile(join(dir, "what-ifs.json"), jsonText(runs))
+  await keep()
   for (const each of asked) {
-    const last = runs.find((held) => sameRun(each, held))
-    if (last !== undefined) {
-      const { status, tail } = last
-      tried[each.key] = { kind: "ran", status, tail }
-      continue
-    }
     const clone = code[each.repo]?.clone
     if (clone === undefined) {
       tried[each.key] = { kind: "notRun", why: `no clone of ${each.repo}` }
@@ -418,15 +388,18 @@ async function tryWhatIfs(
       tried[each.key] = { kind: "foreignBase", head }
       continue
     }
+    const last = runs.find(({ key }) => key === each.key)
+    if (last !== undefined) {
+      tried[each.key] = { kind: "ran", status: last.status, tail: last.tail }
+      continue
+    }
     const did = await apart(({ work, run }) =>
       tryWhatIf(clone, each, work, run)
     )
     tried[each.key] = did
     if (did.kind !== "ran") continue
-    const { key: item, repo, base, patch, run } = each
-    const { status, tail } = did
-    runs.push({ item, repo, base, patch, run, status, tail })
-    await writeFile(join(dir, "what-ifs.json"), jsonText(runs))
+    runs.push({ ...each, status: did.status, tail: did.tail })
+    await keep()
   }
   return tried
 }
