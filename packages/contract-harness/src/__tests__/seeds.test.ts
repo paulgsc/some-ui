@@ -11,14 +11,14 @@ describe("readSeeds", () => {
     })
   })
 
-  it("names each variable it lacks", () => {
-    const seeded = readSeeds(names, { CONTRACT_B: "b" })
-    expect(seeded.skip).toMatch(/\$CONTRACT_A/)
-    expect(seeded.skip).not.toMatch(/\$CONTRACT_B/)
+  it("skips, naming each variable, when none is set, an empty one included", () => {
+    const seeded = readSeeds(names, { CONTRACT_A: "" })
+    expect(seeded.skip).toMatch(/\$CONTRACT_A, \$CONTRACT_B/)
   })
 
-  it("counts an empty value as absent", () => {
-    const seeded = readSeeds(names, { CONTRACT_A: "", CONTRACT_B: "b" })
-    expect(seeded.skip).toMatch(/\$CONTRACT_A/)
+  it("throws when only some are set, naming what is missing", () => {
+    expect(() => readSeeds(names, { CONTRACT_B: "b" })).toThrow(
+      /lacks \$CONTRACT_A$/
+    )
   })
 })

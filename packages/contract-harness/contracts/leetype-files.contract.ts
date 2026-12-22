@@ -204,6 +204,8 @@ export const contracts = [
     expect: { status: 304, headers: { etag: HELD_ETAG } },
   }),
 
+  // That the other subject does hold this file is the seed's own self-test:
+  // no answer here tells it from a name nobody holds.
   defineContract({
     id: "leetype-files.file_other_subject",
     module: "leetype_files",

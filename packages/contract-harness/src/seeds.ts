@@ -6,7 +6,9 @@
  * (paulgsc/server `scripts/seed_contract_run.py`). A contract that needs one
  * reads it here when its file loads, and is skipped by name, with the
  * variables it lacks, against a server nobody seeded: the same way a
- * `session` contract is skipped without a cookie.
+ * `session` contract is skipped without a cookie. A run that sets some of
+ * them and not others is a seed that moved away from its contracts, and
+ * throws.
  */
 
 export type Seeded<TName extends string> = {
@@ -17,8 +19,9 @@ export type Seeded<TName extends string> = {
 }
 
 /**
- * Every one of `names` from `env`, or why the contracts needing them are
- * skipped. An empty value counts as absent.
+ * Every one of `names` from `env`, or, with none of them set, why the
+ * contracts needing them are skipped; throws with only some set. An empty
+ * value counts as absent.
  */
 export function readSeeds<TName extends string>(
   names: ReadonlyArray<TName>,
@@ -32,8 +35,9 @@ export function readSeeds<TName extends string>(
     else values[name] = value
   }
   if (missing.length === 0) return { values }
-  return {
-    values,
-    skip: `needs what a seeded contract run sets: ${missing.map((name) => `$${name}`).join(", ")}`,
+  const lacks = missing.map((name) => `$${name}`).join(", ")
+  if (missing.length < names.length) {
+    throw new Error(`this contract run is seeded in part: it lacks ${lacks}`)
   }
+  return { values, skip: `needs what a seeded contract run sets: ${lacks}` }
 }

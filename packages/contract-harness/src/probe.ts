@@ -228,9 +228,7 @@ export async function probeContract(
       message: `expected ${accepted.join(" or ")}, got ${response.status}`,
       detail: preview(bodyText),
     })
-  }
-
-  if (accepted.includes(response.status)) {
+  } else {
     for (const [name, expected] of Object.entries(
       contract.expect.headers ?? {}
     )) {
