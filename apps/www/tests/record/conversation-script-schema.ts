@@ -1,0 +1,140 @@
+/**
+ * What a conversation essay's script and episode files hold (#3827): the
+ * shapes `record:conversation-script` records from and `record:explainer`
+ * voices from, read once here so both read the same files the same way.
+ */
+
+import { readFile } from "node:fs/promises"
+import { TITLE_MOST } from "@some-ui/video-render"
+import { z } from "zod"
+
+import { fail, jsonOr } from "./command"
+
+/** What one episode names of itself. */
+export const EpisodeSchema = z.strictObject({
+  title: z.string().min(1).max(TITLE_MOST),
+  /** The topic, in the owner's words, as the record keeps it. */
+  topic: z.string().min(1),
+  /** The commits its cards were checked against: `owner/repo@sha`. */
+  sources: z.array(z.string().regex(/^[\w.-]+\/[\w.-]+@[0-9a-f]{7,40}$/u)),
+  date: z.iso.date(),
+  /** When the record's events are dated. */
+  at: z.iso.datetime(),
+  /** The owner's takes, by name, in the order they were given. */
+  takes: z.array(z.string().regex(/^[\w-]+$/u)),
+})
+
+export type Episode = z.infer<typeof EpisodeSchema>
+
+const kicker = z.string().optional()
+/** How far a still pushes in over its turn: 0.1 is 10%. */
+const push = z.number().gt(0).max(1).optional()
+const Value = z.strictObject({ value: z.string(), label: z.string() })
+
+/** What a turn of the script shows: a data card in the script's shorthand, or a picture. */
+const ScriptCardSchema = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.literal("terminal"),
+    kicker,
+    title: z.string().optional(),
+    lines: z.array(z.string()).min(1),
+  }),
+  z.strictObject({
+    kind: z.literal("cheat-sheet"),
+    kicker,
+    title: z.string(),
+    rows: z
+      .array(
+        z.union([
+          z.tuple([z.string(), z.string()]),
+          z.tuple([z.string(), z.string(), z.string()]),
+        ])
+      )
+      .min(1),
+  }),
+  z.strictObject({
+    kind: z.literal("flow"),
+    kicker,
+    title: z.string(),
+    nodes: z.array(z.string()).min(1),
+    /** The node this turn is at, from 0. */
+    stage: z.number().int().nonnegative().optional(),
+  }),
+  z.strictObject({
+    kind: z.literal("stat-pair"),
+    kicker,
+    title: z.string(),
+    left: Value,
+    right: Value,
+  }),
+  /**
+   * A still drawn for this episode, by its path from the script, and how far
+   * it slowly pushes in over its turn (0.1 is 10%), where a term is defined.
+   */
+  z.strictObject({
+    kind: z.literal("still"),
+    source: z.string().min(1),
+    push,
+  }),
+  /** A still of the backgrounds, by name, and its push-in, as a still's. */
+  z.strictObject({
+    kind: z.literal("pic"),
+    name: z.string().min(1),
+    push,
+  }),
+  /** A clip of the backgrounds, by name, that plays on while it is held. */
+  z.strictObject({ kind: z.literal("promo"), name: z.string().min(1) }),
+])
+
+export type ScriptCard = z.infer<typeof ScriptCardSchema>
+
+export const ChapterSchema = z.strictObject({
+  chapter: z.string().min(1),
+  sub: z.string().min(1),
+})
+const LineSchema = z.strictObject({
+  n: z.number().int().nonnegative(),
+  /** Tin Bird, or the agent's sparrow. */
+  who: z.enum(["tb", "sp"]),
+  said: z.string().min(1),
+  card: ScriptCardSchema.optional(),
+})
+const SpanSchema = z
+  .strictObject({
+    n: z.number().int().nonnegative(),
+    /** Mochi, the owner: a span of one of their takes. */
+    who: z.literal("mo"),
+    take: z.string().regex(/^[\w-]+$/u),
+    fromMs: z.number().int().nonnegative(),
+    toMs: z.number().int().positive(),
+    /** The words shown, where the hearing's spelling differs. */
+    shown: z.string().min(1).optional(),
+    card: ScriptCardSchema.optional(),
+  })
+  .refine((s) => s.fromMs < s.toMs, "a span ends after it starts")
+
+export const ScriptSchema = z.strictObject({
+  turns: z.array(z.union([ChapterSchema, LineSchema, SpanSchema])),
+})
+
+export type Turn = z.infer<typeof LineSchema> | z.infer<typeof SpanSchema>
+export type Chapter = {
+  readonly at: string
+  readonly title: string
+  readonly sub: string
+}
+
+export const id = (n: number): string => `t${String(n).padStart(3, "0")}`
+
+export async function readAs<T>(
+  schema: z.ZodType<T>,
+  file: string
+): Promise<T> {
+  const parsed = schema.safeParse(jsonOr(await readFile(file, "utf8"), file))
+  if (!parsed.success)
+    fail([
+      `${file} can't be read:`,
+      ...parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`),
+    ])
+  return parsed.data
+}
