@@ -329,21 +329,20 @@ several branches share one (owner, Nov 21, agreeing to C1021).
 - Work on the home box goes to the owner's desktop session, which reaches home over SSH (the
   owner, Dec 22, #4136, by voice: "whenever you want something in home, you basically have it do
   that … And of course you'll let me know about it"). The run record names it.
-  - Send one bounded job at a time, with the owner's words and what it must not touch, and tell
-    the owner about each. It does nothing at home that you didn't send.
+  - Write each job as a comment on the run record: one bounded job, with the owner's words and
+    what it must not touch. Tell the owner, who has the desktop session do it. It does nothing
+    at home that you didn't write there.
   - A change on home still needs what it needed before: the owner's yes where a rule asks for
     it, and a deploy still goes through the relay (above). It never reads or prints a secret;
     the owner types one in themselves.
-  - The first message is refused until the owner answers the card `confirm_repository_trust`
-    shows. Their yes limits the coordinator's session to trusted devices for good, and from
-    then on **every message a cloud session sends it is refused**
-    (`elevated_session_untrusted_device`): on Dec 22 four workers' reports went undelivered
-    for 40 minutes before the owner noticed (#4136). It can still message them and read
-    their transcripts. So tell every worker, before asking for the card, to end its turn with
-    a section headed TO COORDINATOR instead of sending one, and read those on your timer.
-  - Never call `request_computer_folder` afterwards: a session that has asked for a computer
-    can't message the others any more.
-  - If the desktop session isn't connected, give the owner a prompt to paste into it (#4026).
+  - **A coordinator never calls `confirm_repository_trust` or `request_computer_folder`** (the
+    owner, Dec 22, starting the next coordinator: "Never call confirm_repository_trust or
+    request_computer_folder"). Messaging the desktop session yourself needs the card the first
+    one shows, and the owner's yes to it limits your session to trusted devices for good. From
+    then on every message a cloud session sends you is refused
+    (`elevated_session_untrusted_device`), your transcript can't be read by your successor, and
+    your reminders don't wake you. On Dec 22 four workers' reports went undelivered for 40
+    minutes, and the run had to be handed to a fresh session (#4136).
 - When a force-push is refused and a branch carries a commit message that a later commit
   reversed, the squash keeps both messages. Say in the PR body which one stands (#4025).
 - A cloud session can't create, edit or delete a GitHub release ("not permitted for this
