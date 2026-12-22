@@ -444,20 +444,34 @@ describe("Collection", () => {
     })
 
     it.each([
-      ["reading", W.moreReading, true],
-      ["waiting", W.more, true],
-      ["away", W.more, false],
-      ["changed", W.more, false],
-    ] as const)("ends in Show more while it is %s", (state, name, off) => {
-      render(list({ more: { ...more, state } }))
-      expect(
-        screen.getByRole("button", { name }).hasAttribute("disabled")
-      ).toBe(off)
-      expect(screen.queryByText(W.moreAway) !== null).toBe(state === "away")
-      const again = screen.queryByRole("button", { name: W.readAgain })
-      expect(again !== null).toBe(state === "changed")
-      if (again !== null) fireEvent.click(again)
-      expect(more.onReadAgain).toHaveBeenCalledTimes(again === null ? 0 : 1)
+      ["reading", W.moreReading, 0, 0, null],
+      ["away", W.more, 1, 0, W.moreAway],
+      ["changed", W.readAgain, 0, 1, W.changed],
+    ] as const)(
+      "ends in one button, asking what helps while it is %s",
+      (state, name, asked, read, said) => {
+        render(list({ more: { ...more, state } }))
+        fireEvent.click(screen.getByRole("button", { name }))
+        expect(more.onMore).toHaveBeenCalledTimes(asked)
+        expect(more.onReadAgain).toHaveBeenCalledTimes(read)
+        if (said !== null) expect(screen.getByText(said)).not.toBeNull()
+      }
+    )
+
+    it("says none is here though something stands between, in the way that helps", () => {
+      const picks = { place: "gone" }
+      render(list({ view: { order: "newest", filter: null, picks } }))
+      expect(names()).toEqual(["moment m"])
+      expect(screen.getByText(W.noneUnder)).not.toBeNull()
+    })
+
+    it("lets a record that left the list go from the selection for good", () => {
+      const { rerender } = render(list())
+      fireEvent.click(screen.getByRole("button", { name: W.select }))
+      fireEvent.click(screen.getByRole("button", { name: W.selectAllShown }))
+      rerender(list({}, [ROWS[0]!]))
+      rerender(list())
+      expect(screen.getByText(W.selected(1))).not.toBeNull()
     })
 
     it("puts Show more after every row, and nothing once home has no more", () => {

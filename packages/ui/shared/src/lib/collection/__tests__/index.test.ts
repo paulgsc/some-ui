@@ -219,6 +219,39 @@ describe("groups", () => {
     expect(chip?.tapped.about).toBeNull()
   })
 
+  it("keeps each chip in its place when one is picked", () => {
+    const labels = (picks?: MixedPicks): Array<string> =>
+      mixed(picks).chips.map((chip) => chip.label)
+    expect(labels({ about: { name: "shelf" } }).slice(-3)).toEqual([
+      "GAME",
+      "WEEK",
+      "SHELF",
+    ])
+  })
+
+  it("counts a filter beside the groups under what they pick", () => {
+    const BOTH: CollectionKind<
+      Rec,
+      never,
+      "newest",
+      "refused",
+      never,
+      { id: string }
+    > = {
+      id: (r) => r.id,
+      name: (r) => r.id,
+      orders: { newest: { label: "Newest", by: (r) => r.at, desc: true } },
+      order: "newest",
+      filters: { refused: { label: "Not taken", keeps: (r) => r.refused } },
+      groups: { id: { of: (r) => r.id, key: (id) => id, label: (id) => id } },
+      edges: {},
+      acts: {},
+    }
+    const view = { order: "newest", filter: null, picks: { id: "b" } } as const
+    const both = shownOf(BOTH, RECS, view, new Set())
+    expect([both.total, both.count("refused")]).toEqual([1, 0])
+  })
+
   it("folds a value under its own heading only while its group picks nothing", () => {
     const folds = (picks?: MixedPicks): Array<string | null> =>
       mixed(picks)

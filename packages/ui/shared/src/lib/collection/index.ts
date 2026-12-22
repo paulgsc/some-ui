@@ -259,9 +259,9 @@ export type Shown<
   readonly rows: ReadonlyArray<ShownRow<R>>
   /** Each group's chips, in the groups' order. */
   readonly chips: ReadonlyArray<GroupChip<V>>
-  /** How many of all the records `filter` keeps. */
+  /** How many records `filter` keeps, under what the groups pick. */
   readonly count: (filter: F) => number
-  /** How many records there are, before any filter. */
+  /** How many records there are under what the groups pick, before any filter. */
   readonly total: number
   /** The records shown that the host draws outside the list (`elsewhere`). */
   readonly elsewhere: ReadonlyArray<R>
@@ -374,7 +374,7 @@ function readGroup<R, V extends GroupValues, K extends keyof V & string>(
       // One picked stays, to be let go, though no record here has it.
       const offered =
         group.inOrder ??
-        [now, ...records.map(valueOf)].filter((value) => value !== null)
+        [...records.map(valueOf), now].filter((value) => value !== null)
       for (const value of offered) {
         const key = group.key(value)
         if (!values.has(key)) values.set(key, value)
@@ -490,7 +490,11 @@ export function shownOf<
   })
   const choosable = rows.filter((row) => row.selectable)
   const chosen = choosable.filter((row) => row.selected).length
-  const counted = records.filter((row) => roleOf(kind, row) !== "between")
+  const counted = (
+    table.getColumn(FILTER)?.getFacetedRowModel().rows ?? []
+  ).flatMap(({ original: { record } }) =>
+    roleOf(kind, record) === "between" ? [] : [record]
+  )
   return {
     rows,
     chips: groups.flatMap((group) => {

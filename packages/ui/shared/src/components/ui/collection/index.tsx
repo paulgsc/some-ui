@@ -15,7 +15,8 @@
  * - **Home is read by the host, on a tap.** A list home pages and searches
  *   hands in `home`: what it was asked for, what its answer came to, and the
  *   taps. Nothing here reads, and nothing is asked by scrolling or a timer.
- *   Show more is last, so nothing above it moves (HS1).
+ *   Show more is the list's end, so a tap on it moves nothing over it but
+ *   what the order or a fold places there.
  * - **The words are `COLLECTION_WORDS`** and the kind's own.
  */
 import type { ComponentType, JSX, ReactNode } from "react"
@@ -84,13 +85,13 @@ export type HomeSearch = {
  * The rest of what home keeps, past the rows here:
  *
  * - `ready`: Show more asks for it;
- * - `waiting`: another read is under way first;
- * - `reading`: it is being read;
+ * - `reading`: home is being asked, for this or for the list anew, so a tap
+ *   does nothing until it answers;
  * - `away`: home didn't answer just then, so asking again may help;
  * - `changed`: the list changed on home since, so only reading it again does.
  */
 export type HomeMore = {
-  state: "ready" | "waiting" | "reading" | "away" | "changed"
+  state: "ready" | "reading" | "away" | "changed"
   onMore: () => void
   onReadAgain: () => void
 }
@@ -283,32 +284,27 @@ const SearchBox = ({ search }: { search: HomeSearch }): JSX.Element => (
 /** The list's end: Show more, and why it didn't when home didn't answer. */
 const ShowMore = ({ more }: { more: HomeMore }): JSX.Element => (
   <>
+    {/* Never gray on home's wait: it says it asks, and a tap then does nothing. */}
     <Button
       type="button"
       variant="outline"
-      disabled={more.state === "reading" || more.state === "waiting"}
-      onClick={more.onMore}
+      aria-busy={more.state === "reading"}
+      onClick={() => {
+        if (more.state === "changed") more.onReadAgain()
+        else if (more.state !== "reading") more.onMore()
+      }}
     >
-      {more.state === "reading" ? WORDS.moreReading : WORDS.more}
+      {more.state === "reading"
+        ? WORDS.moreReading
+        : more.state === "changed"
+          ? WORDS.readAgain
+          : WORDS.more}
     </Button>
     {more.state === "away" ? (
       <Notice tone="warning">{WORDS.moreAway}</Notice>
     ) : null}
     {more.state === "changed" ? (
-      <Notice tone="warning">
-        <span className="flex flex-col gap-2">
-          {WORDS.changed}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="self-start"
-            onClick={more.onReadAgain}
-          >
-            {WORDS.readAgain}
-          </Button>
-        </span>
-      </Notice>
+      <Notice tone="warning">{WORDS.changed}</Notice>
     ) : null}
   </>
 )
@@ -334,6 +330,13 @@ export const Collection = <
   const ran = useSyncExternalStore(acts.subscribe, acts.getSnapshot)
   const running = ran.kind === "running"
 
+  // One that left the list leaves the selection, so it isn't selected again
+  // should it come back.
+  const ids = new Set(records.map((record) => kind.id(record)))
+  if ([...selected].some((id) => !ids.has(id))) {
+    setSelected(new Set([...selected].filter((id) => ids.has(id))))
+  }
+
   const shown = shownOf(kind, records, view, selecting ? selected : new Set())
   const orders = keysOf(kind.orders)
   // A filter that keeps nothing isn't offered, unless it is picked.
@@ -351,11 +354,6 @@ export const Collection = <
     const plan = planAct(kind, act, shown)
     if (plan.kind === "none") return
     if (acts.run(kind.acts[act], plan.ids, runs[act])) stopSelecting()
-  }
-  /** The selection cut back to the records there now. */
-  const kept = (now: ReadonlySet<string>): ReadonlySet<string> => {
-    const ids = new Set(records.map((record) => kind.id(record)))
-    return new Set([...now].filter((id) => ids.has(id)))
   }
   const pick = (next: View<O, F, V>): void => {
     // A new filter starts the selection again; a new order keeps it.
@@ -394,7 +392,7 @@ export const Collection = <
           <SelectRow
             name={kind.name(record)}
             selected={row.selected}
-            onToggle={() => setSelected((now) => toggled(kept(now), row.id))}
+            onToggle={() => setSelected((now) => toggled(now, row.id))}
           >
             {body(record, true)}
           </SelectRow>
@@ -469,6 +467,15 @@ export const Collection = <
   )
   const live = shown.rows.filter((row) => row.fold === null)
   const folds = [...new Set(shown.rows.flatMap((row) => row.fold ?? []))]
+  /** Why no record is listed, and what shows the rest; null when one is. */
+  const none =
+    shown.elsewhere.length > 0 || shown.rows.some((r) => r.role === "record")
+      ? null
+      : records.length === 0 && !shown.chips.some((chip) => chip.picked)
+        ? props.empty
+        : view.filter !== null
+          ? WORDS.noneMatch
+          : WORDS.noneUnder
   // A lone chip, not picked, would filter nothing.
   const grouped =
     shown.chips.length > 1 || shown.chips.some((chip) => chip.picked)
@@ -599,6 +606,10 @@ export const Collection = <
           </Button>
         </div>
       ) : null}
+      {/* Over what stands between records, which may be all there is. */}
+      {props.empty === null || none === null ? null : (
+        <p className="text-muted-foreground text-sm">{none}</p>
+      )}
       {shown.rows.length > 0 ? (
         <>
           {live.length === 0 ? null : listOf(live)}
@@ -615,15 +626,7 @@ export const Collection = <
             )
           })}
         </>
-      ) : props.empty === null || shown.elsewhere.length > 0 ? null : (
-        <p className="text-muted-foreground text-sm">
-          {shown.chips.some((chip) => chip.picked)
-            ? WORDS.noneUnder
-            : records.length === 0
-              ? props.empty
-              : WORDS.noneMatch}
-        </p>
-      )}
+      ) : null}
       {home?.more == null ? null : <ShowMore more={home.more} />}
     </div>
   )

@@ -27,7 +27,7 @@ export const COLLECTION_WORDS = {
   search: "Search",
   newest: "Show the newest",
   more: "Show more",
-  moreReading: "Asking home for more…",
+  moreReading: "Asking home…",
   moreAway: "Home couldn't be reached just then. Try again in a moment.",
   /** The list changed on home since it was read: only reading it again helps. */
   changed:
