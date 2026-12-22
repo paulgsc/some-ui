@@ -1,17 +1,34 @@
+import type {
+  HomeSessionFile,
+  HomeSessionFiles,
+} from "@leetype/lib/leetype/home-files"
+import { sessionFileName } from "@leetype/lib/leetype/home-files"
+import type { Keeps, KeepsReport } from "@leetype/lib/leetype/home-files/keeps"
+import {
+  asking,
+  ended,
+  gettingOf,
+  letGo,
+  reportOf,
+  stoppedAt,
+} from "@leetype/lib/leetype/home-files/keeps"
+import { HOME_FILES_WORDS } from "@leetype/lib/leetype/home-files/words"
 import type { SessionFileFinding } from "@leetype/lib/leetype/session-file"
 import { lintSessionFile } from "@leetype/lib/leetype/session-file"
 import type { SessionFile } from "@leetype/types/session-file"
 import { SessionFileSchema } from "@leetype/types/session-file"
-import { assertNever } from "@some-ui/core-utils"
+import type { HomeRead } from "@some-ui/core-utils"
+import { assertNever, canonicalJson, jsonOf } from "@some-ui/core-utils"
 import type { PickedFileState } from "@some-ui/intent-kit"
 import { PickedFileRuntime } from "@some-ui/intent-kit"
-import type { Refusal } from "@some-ui/shared"
+import type { ManyRun, Refusal } from "@some-ui/shared"
 import { toPage } from "@some-ui/shared"
 
 /**
  * Pulling a session file onto the phone (canon v1.2, Rem. 11.7): an agent
- * writes it to Drive's LeetType/sessions (the Drive SOP), the person picks it
- * through the system picker, and the phone keeps it in its content store.
+ * writes it to Drive's LeetType/sessions (the Drive SOP) or leaves it on home
+ * (`lib/leetype/home-files`), the person picks it through the system picker
+ * or keeps it from home's list, and the phone keeps it in its content store.
  *
  * A file that does not parse is refused with the schema's message; the
  * content lint's findings (Rem. 10.3) are shown and never refuse it, since
@@ -22,8 +39,8 @@ import { toPage } from "@some-ui/shared"
  * file take a name it holds. The Drive SOP has agents put a fix up under a
  * new name, and the old one stays.
  *
- * Its lane is Drive's: the Drive copy is the record and is kept forever, so
- * the phone's copy is one more read of it. Letting the phone's copy go is
+ * The copy on Drive or on home is kept forever, so the phone's is one more
+ * read of it. Letting the phone's copy go is
  * for the session shell (#1921), which knows which files the log still
  * waits on.
  */
@@ -66,11 +83,6 @@ export type SessionFileIntake =
 
 /** How many of the schema's issues a refusal names. */
 const ISSUES_SHOWN = 3
-
-/** A picked file's name as the session log names it: no `.json`. */
-function sessionFileName(fileName: string): string {
-  return fileName.trim().replace(/\.json$/i, "")
-}
 
 /** Parses and lints a picked file; nothing here keeps it. */
 export function intakeSessionFile(
@@ -137,15 +149,58 @@ export type PickState =
       readonly findings: ReadonlyArray<SessionFileFinding>
     }
 
+/** How a keep ends: the file held, or why it isn't. */
+export type KeptState = Extract<
+  PickState,
+  { kind: "kept" | "refused" | "full" }
+>
+
+/** How a keep from home ends: `last` when the next would end the same way. */
+type Kept = KeptState & { readonly last?: boolean }
+
+/**
+ * What home holds, as last asked by a tap: `files` is null until a first
+ * list came, and stays through an ask that brought none.
+ */
+export type HomeList =
+  | { readonly kind: "unasked" }
+  | {
+      readonly kind: "asking"
+      readonly files: ReadonlyArray<HomeSessionFile> | null
+    }
+  | {
+      readonly kind: "listed"
+      readonly files: ReadonlyArray<HomeSessionFile>
+    }
+  | {
+      readonly kind: "unlisted"
+      readonly why: Exclude<HomeRead<never>["kind"], "read">
+      readonly files: ReadonlyArray<HomeSessionFile> | null
+    }
+
+/**
+ * Home's files being kept, said apart from a pick, so neither hides or stops
+ * the other: those tapped and still on their way, and once none is, what all
+ * of them came to. `seq` tells one report from the next, when both say the
+ * same.
+ */
+export type HomeKeeping = {
+  readonly getting: ReadonlyArray<HomeSessionFile>
+  readonly report: ({ readonly seq: number } & KeepsReport) | null
+}
+
 export type SessionFilePickSnapshot = {
   readonly held: HeldState
   readonly pick: PickState
+  readonly home: HomeList
+  readonly keeping: HomeKeeping
 }
 
 /** The file as the platform's picker hands it over. */
 export type PickedSessionFile = Pick<File, "name" | "size" | "text">
 
-const COULD_NOT_KEEP = "Couldn't keep that file on this phone. Try again."
+const couldNotKeep = (name: string): string =>
+  `Couldn't keep ${name} on this phone. Try again.`
 const COULD_NOT_LIST = "Couldn't read the session files on this phone."
 const COULD_NOT_OPEN = "Couldn't open that session on this phone. Try again."
 
@@ -165,7 +220,7 @@ function nextRevision(name: string): string {
 
 /** A file this phone has no room for: its key is what fills the phone. */
 const FULL = toPage(
-  "This phone is full: free some space, then pick the file again.",
+  "This phone is full: free some space, then try again.",
   "phoneStorage"
 )
 
@@ -175,7 +230,7 @@ function pickOf(
   name: string,
   title: string,
   findings: ReadonlyArray<SessionFileFinding>
-): PickState {
+): KeptState {
   switch (outcome) {
     case "name-taken": {
       return {
@@ -206,24 +261,38 @@ function pickOf(
  * The picker card's coordinator: one read in flight (`PickedFileRuntime`),
  * then its keep, and the list of held files read again whenever a keep
  * lands. A keep is never abandoned once sent, so a newer pick does not stop
- * an earlier write; `turn` only decides whose outcome the card shows, and
- * `listTurn` which list.
+ * an earlier write; `turn` only decides whose outcome the card shows,
+ * `listTurn` which list and `homeTurn` which of home's.
+ *
+ * Home is asked only by a tap: `look` for its list, `keepFromHome` and
+ * `keepManyFromHome` for the files the person chose. Every keep from home
+ * waits for the one before it, so none of them stops another.
  */
 export class SessionFilePickRuntime {
   private snapshot: SessionFilePickSnapshot = {
     held: { kind: "loading" },
     pick: { kind: "idle" },
+    home: { kind: "unasked" },
+    keeping: { getting: [], report: null },
   }
   private readonly listeners = new Set<() => void>()
   private turn = 0
   private listTurn = 0
+  private homeTurn = 0
+  /** The keeps from home under way, each after the one before. */
+  private getting: Promise<unknown> = Promise.resolve()
+  private keeps: Keeps = []
+  /** The files tapped on their own and still to come, by name. */
+  private readonly tapped = new Set<string>()
+  private reports = 0
   private stopReading: (() => void) | null = null
   private stopped = false
 
   constructor(
     private readonly store: SessionFileStore,
     private readonly now: () => Date = () => new Date(),
-    private readonly reader: PickedFileRuntime = new PickedFileRuntime()
+    private readonly reader: PickedFileRuntime = new PickedFileRuntime(),
+    private readonly home: HomeSessionFiles | null = null
   ) {}
 
   getSnapshot = (): SessionFilePickSnapshot => this.snapshot
@@ -261,7 +330,8 @@ export class SessionFilePickRuntime {
     })
     this.set({ pick: { kind: "reading" } })
     this.reader.open(file, (text) => {
-      if (turn === this.turn) this.keep(turn, file.name, text)
+      if (turn === this.turn)
+        void this.show(turn, this.keep(turn, file.name, text))
     })
   }
 
@@ -278,11 +348,15 @@ export class SessionFilePickRuntime {
     this.set({ pick: { kind: "idle" } })
   }
 
-  /** The person left: nothing in flight changes the card. */
+  /**
+   * The person left: nothing in flight changes the card. Home's files they
+   * asked to keep still come, and are on the phone when they are back.
+   */
   cancel = (): void => {
     this.stopped = true
     this.turn += 1
     this.listTurn += 1
+    this.homeTurn += 1
     this.stopReading?.()
     this.stopReading = null
     this.reader.cancel()
@@ -314,31 +388,182 @@ export class SessionFilePickRuntime {
     )
   }
 
-  private keep(turn: number, fileName: string, text: string): void {
-    const intake = intakeSessionFile(fileName, text)
-    if (!intake.ok) {
-      this.set({ pick: { kind: "refused", reason: intake.reason } })
-      return
+  /** Asks home what it holds; one ask at a time. */
+  look = (): void => {
+    const { home } = this.snapshot
+    if (this.home === null || home.kind === "asking") return
+    const files = home.kind === "unasked" ? null : home.files
+    const turn = ++this.homeTurn
+    this.set({ home: { kind: "asking", files } })
+    void this.home
+      .list(() => turn === this.homeTurn)
+      .then((read) => {
+        if (turn !== this.homeTurn) return
+        this.set({
+          home:
+            read.kind === "read"
+              ? { kind: "listed", files: read.value }
+              : { kind: "unlisted", why: read.kind, files },
+        })
+      })
+  }
+
+  /** Stop waiting on home's list: what was listed before it stays. */
+  letGoLook = (): void => {
+    const { home } = this.snapshot
+    if (home.kind !== "asking") return
+    this.homeTurn += 1
+    this.set({
+      home:
+        home.files === null
+          ? { kind: "unasked" }
+          : { kind: "listed", files: home.files },
+    })
+  }
+
+  /** Keeps one of home's files on the phone, after those asked for before it. */
+  keepFromHome = (file: HomeSessionFile): void => {
+    this.tapped.add(file.name)
+    const { keeps, added } = asking(this.keeps, [file], false)
+    this.setKeeps(keeps)
+    void this.getInTurn(added)
+  }
+
+  /** Not now while tapped files come: none still to come from home is kept. */
+  letGoKeeping = (): void => {
+    this.tapped.clear()
+    this.setKeeps(letGo(this.keeps))
+  }
+
+  /**
+   * Keeps each of home's files named, in turn, and answers how many the
+   * phone now holds. One that could not come for a reason the next would
+   * meet too (no answer, no room) ends it there, and so does `goesOn` saying
+   * no (the list's Stop, C2693), after the one in hand.
+   */
+  keepManyFromHome: ManyRun = (names, goesOn): Promise<number> => {
+    const { home } = this.snapshot
+    const listed = home.kind === "unasked" ? null : home.files
+    const { keeps, added } = asking(
+      this.keeps,
+      (listed ?? []).filter((file) => names.includes(file.name)),
+      true
+    )
+    this.setKeeps(keeps)
+    return this.getInTurn(added, goesOn)
+  }
+
+  /** Gets each of `added`, once every keep asked for before has ended. */
+  private getInTurn(
+    added: Keeps,
+    goesOn: () => boolean = () => true
+  ): Promise<number> {
+    const run = async (): Promise<number> => {
+      let kept = 0
+      let over = false
+      for (const keep of added) {
+        if (!goesOn()) {
+          // Not asked for, so none "wasn't kept": the list says they are as
+          // before. One also tapped on its own still comes.
+          const stopped = stoppedAt(this.keeps, added, this.tapped)
+          this.setKeeps(stopped.keeps)
+          void this.getInTurn(stopped.added)
+          break
+        }
+        const wanted = (): boolean => this.keeps.includes(keep)
+        if (!wanted()) continue
+        const end: Kept | { readonly kind: "skipped" } = over
+          ? { kind: "skipped" }
+          : await this.oneFromHome(keep.file, wanted)
+        if (end.kind === "kept") kept += 1
+        // Let go, or taken over, while it came: its end is no longer counted.
+        if (!wanted()) continue
+        over ||=
+          end.kind === "full" || (end.kind === "refused" && end.last === true)
+        this.tapped.delete(keep.file.name)
+        this.setKeeps(ended(this.keeps, keep, end))
+      }
+      return kept
     }
+    const ran = this.getting.then(run, run)
+    this.getting = ran
+    return ran
+  }
+
+  private setKeeps(keeps: Keeps): void {
+    this.keeps = keeps
+    const report = reportOf(keeps)
+    if (report !== null) this.reports += 1
+    this.set({
+      keeping: {
+        getting: gettingOf(keeps),
+        report: report === null ? null : { seq: this.reports, ...report },
+      },
+    })
+  }
+
+  /**
+   * One of home's files asked for and kept: what it came to, with whether a
+   * refusal is the `last` to ask for, since the next would meet it too. One
+   * no longer `wanted` once it came isn't kept.
+   */
+  private async oneFromHome(
+    file: HomeSessionFile,
+    wanted: () => boolean
+  ): Promise<Kept> {
+    const read = (await this.home?.read(file.name, wanted)) ?? {
+      kind: "unpaired" as const,
+    }
+    if (read.kind === "read" && wanted()) {
+      return this.keep(null, file.name, read.value)
+    }
+    const why = read.kind === "read" ? "busy" : read.kind
+    return {
+      kind: "refused",
+      reason: HOME_FILES_WORDS.notRead[why](file.title),
+      last: why !== "gone",
+    }
+  }
+
+  /** Shows what a keep came to, if it is still the latest. */
+  private async show(turn: number, ended: Promise<KeptState>): Promise<void> {
+    const pick = await ended
+    if (turn === this.turn) this.set({ pick })
+  }
+
+  /** Parses `text` and keeps it, saying so while `turn` is the card's. */
+  private async keep(
+    turn: number | null,
+    fileName: string,
+    text: string
+  ): Promise<KeptState> {
+    const intake = intakeSessionFile(fileName, text)
+    if (!intake.ok) return { kind: "refused", reason: intake.reason }
     const { name, file, findings } = intake
-    this.set({ pick: { kind: "keeping", name } })
-    this.store
-      .keep(
+    if (turn === this.turn) this.set({ pick: { kind: "keeping", name } })
+    try {
+      const outcome = await this.store.keep(
         { name, title: file.title, oneLine: file.oneLine, body: text },
         this.now()
       )
-      .then(
-        (outcome) => {
-          if (outcome === "kept" && !this.stopped) this.start()
-          if (turn !== this.turn) return
-          this.set({ pick: pickOf(outcome, name, file.title, findings) })
-        },
-        () => {
-          if (turn === this.turn) {
-            this.set({ pick: { kind: "refused", reason: COULD_NOT_KEEP } })
-          }
-        }
-      )
+      if (outcome === "kept" && !this.stopped) this.start()
+      const same = outcome === "name-taken" && (await this.holds(name, text))
+      return pickOf(same ? "already-held" : outcome, name, file.title, findings)
+    } catch {
+      return { kind: "refused", reason: couldNotKeep(name) }
+    }
+  }
+
+  /**
+   * The phone holds this very session as `name`, laid out otherwise: home's
+   * copy and Drive's of one file can differ in layout, never in what they say.
+   */
+  private async holds(name: string, text: string): Promise<boolean> {
+    const body = await this.store.read(name)
+    return (
+      body !== null &&
+      canonicalJson(jsonOf(body)) === canonicalJson(jsonOf(text))
+    )
   }
 
   private set(next: Partial<SessionFilePickSnapshot>): void {

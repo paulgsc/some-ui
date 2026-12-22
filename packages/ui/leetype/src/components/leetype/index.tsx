@@ -9,6 +9,7 @@ import {
   nextExercise,
   SESSION_EXERCISE_IDS,
 } from "@leetype/lib/leetype/exercises"
+import type { HomeSessionFiles } from "@leetype/lib/leetype/home-files"
 import type {
   OpenedSessionFile,
   SessionFileStore,
@@ -65,11 +66,17 @@ type LeetypeProps = {
   /**
    * Where the phone keeps session files picked from storage, and where to
    * look for them (`lib/leetype/session-file-pick`); `samples` when the
-   * store holds a viewer's samples instead, which take no picks. Phone
+   * store holds a viewer's samples instead, which take no picks; `home`
+   * while the phone is paired, whose files the card can list. Phone
    * surface only; absent, the phone surface says where its sessions come
    * from.
    */
-  sessionFiles?: { store: SessionFileStore; hint?: string; samples?: boolean }
+  sessionFiles?: {
+    store: SessionFileStore
+    hint?: string
+    samples?: boolean
+    home?: HomeSessionFiles
+  }
   /**
    * The microphone a session file's spoken answers are taken on
    * (`lib/leetype/spoken-take`). Absent, an answer can only be typed.
@@ -221,11 +228,16 @@ export const Leetype: FC<LeetypeProps> = ({
           </p>
         ) : (
           <SessionFilePicker
+            // Home's list is one pairing's: another starts the card again.
+            key={sessionFiles.home?.key ?? "unpaired"}
             store={sessionFiles.store}
             onPlay={handlePlay}
             {...(sessionFiles.hint === undefined
               ? {}
               : { hint: sessionFiles.hint })}
+            {...(sessionFiles.home === undefined
+              ? {}
+              : { home: sessionFiles.home })}
             samples={sessionFiles.samples ?? false}
             className="min-h-0 flex-1"
           />

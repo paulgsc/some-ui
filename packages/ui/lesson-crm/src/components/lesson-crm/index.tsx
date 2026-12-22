@@ -27,6 +27,7 @@ import type { Editing, Pane } from "@lesson-crm/lib/panes"
 import { editorPanes, landingPane } from "@lesson-crm/lib/panes"
 import type { LessonSource } from "@lesson-crm/lib/source"
 import { sourceFromFile, sourceFromText } from "@lesson-crm/lib/source"
+import { isIntentWorking } from "@some-ui/intent-kit"
 import { useIsMobile, useShowOnScrollUp } from "@some-ui/react-hooks"
 import { Button } from "@some-ui/shared"
 import { ConversationPreview } from "@some-ui/topik"
@@ -369,7 +370,7 @@ export const LessonCrm = ({
         tagsText={tagsText}
         // A key is the lesson's identity: fixed once stored, and held while
         // a save is on its way, so the save lands on the key it wrote.
-        keyLocked={editing.kind === "stored" || save.state.status === "working"}
+        keyLocked={editing.kind === "stored" || isIntentWorking(save.state)}
         clashes={clashes}
         onForm={(next) => setEntry((current) => ({ ...current, form: next }))}
         onTags={(typed) =>

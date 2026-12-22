@@ -55,7 +55,7 @@ export const RS1_FILE = ".github/workflows/server-route-snapshot.yml"
 // Updating this pin is the RS1 re-check: whoever changes it confirms, in the
 // same change, that the workflow still only reads and dispatches.
 const RS1_FINGERPRINT =
-  "f1f668d5edd39995e1bf23e74c7aac9d21d9124c10110c9dfaffe3f93c7d2927"
+  "2c118ae52a4c18f0057f8f05e25d3d1b9faa88e77e05103e0c4dd5650bf7e6a2"
 const SNAPSHOT_BRANCH = "bot/server-route-snapshot"
 export const RETENTION_FILE = ".github/workflows/retention.yml"
 

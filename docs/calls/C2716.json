@@ -1,0 +1,21 @@
+{
+  "id": "C2716",
+  "made": "2026-12-22",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/leetype/src/lib/leetype/home-files/index.ts",
+    "some-ui:packages/ui/leetype/src/lib/leetype/session-file-pick/index.ts",
+    "some-ui:packages/ui/leetype/src/components/session-file-picker/home-files.tsx",
+    "some-ui:apps/www/src/lib/leetype-files/home.ts"
+  ],
+  "chose": "LeetType's picker shows home's session files only after a tap on \"See what home has\", and keeps one on the phone only when the person taps Keep on it, or picks several and keeps them together. Nothing is listed or kept on its own, and no thread is guessed to be the current one: the list opens in thread order, so the next ones of a thread sit together. A file whose name the phone already holds isn't offered, and is never asked for again, so no ETag is sent. A kept file is the offline copy; there is no second cache and no cap of its own.",
+  "options": [
+    "A tap lists home's files, and Keep works on one or on many (chosen)",
+    "List home's files as LeetType opens, as Korean's routine files are",
+    "Keep the current thread's files on the phone as the list arrives, with no tap, the current thread being the newest started session's",
+    "One tap keeps a whole thread, the current thread being the one kept from last (the November draft)"
+  ],
+  "gray": "#1916 asks that the current thread play offline and that the phone list what home holds, not when home is asked, how many files a tap keeps or how the phone knows the current thread; the owner would notice each on the screen. The owner's 2026-12-22 words for policy (#2025) favour the smallest design with everything done by a tap.",
+  "undo": "Call the picker runtime's look() as the card opens, and keep the listed files of a thread from there.",
+  "refs": ["#1916", "#2025"]
+}

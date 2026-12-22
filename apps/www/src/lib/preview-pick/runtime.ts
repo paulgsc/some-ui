@@ -6,7 +6,8 @@
  * `stepPreviews` returns; the screen reads its state and calls its intents.
  */
 import { assertNever } from "@some-ui/core-utils"
-import type { HomeRead, HomeWrite } from "@some-ui/soundbites"
+import type { HomeRead } from "@some-ui/core-utils"
+import type { HomeWrite } from "@some-ui/soundbites"
 import type { ConversationEvent, PreviewPick } from "@some-ui/video-render"
 
 import type { Readable } from "@/lib/cell"

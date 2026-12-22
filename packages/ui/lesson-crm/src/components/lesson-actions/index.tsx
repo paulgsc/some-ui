@@ -1,7 +1,7 @@
 import type { JSX } from "react"
 import type { OperatorLesson } from "@lesson-crm/lib/client"
 import type { Intent } from "@some-ui/intent-kit"
-import { matchIntent } from "@some-ui/intent-kit"
+import { isIntentWorking, matchIntent } from "@some-ui/intent-kit"
 import { Button } from "@some-ui/shared"
 import { Archive, ArchiveRestore, RotateCcw, Save } from "lucide-react"
 
@@ -27,7 +27,7 @@ export const LessonActions = ({
   stored,
   onListed,
 }: LessonActionsProps): JSX.Element => {
-  const busy = save.status === "working" || listing.status === "working"
+  const busy = isIntentWorking(save) || isIntentWorking(listing)
   const saveLabel = matchIntent(save, {
     idle: () => "Save",
     working: () => "Saving…",

@@ -9,10 +9,14 @@ import type { JSX, ReactNode } from "react"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
+import type { CollectionKind } from "../../../lib/collection"
 import { declareKind } from "../../../lib/collection"
 import { COLLECTION_WORDS } from "../../../lib/collection/words"
 
+import type { FromHome } from "."
 import { Collection } from "."
+
+const W = COLLECTION_WORDS
 
 afterEach(cleanup)
 
@@ -130,7 +134,7 @@ describe("Collection", () => {
       fireEvent.click(screen.getByRole("button", { name: /Send again/ }))
       await Promise.resolve()
     })
-    expect(again).toHaveBeenCalledWith(["a"])
+    expect(again).toHaveBeenCalledWith(["a"], expect.any(Function))
     expect(screen.getByRole("status").textContent).toContain(
       "1 going home again"
     )
@@ -187,9 +191,9 @@ describe("Collection", () => {
         .getByRole("button", { name: /Send again/ })
         .hasAttribute("disabled")
     ).toBe(true)
-    fireEvent.click(
-      screen.getByRole("button", { name: COLLECTION_WORDS.letGo })
-    )
+    fireEvent.click(screen.getByRole("button", { name: W.stop }))
+    expect(screen.getByRole("status").textContent).toContain(W.stopping)
+    fireEvent.click(screen.getByRole("button", { name: W.letGo }))
     expect(screen.queryByRole("status")).toBeNull()
   })
 
@@ -247,6 +251,26 @@ describe("Collection", () => {
     expect(box.textContent).toBe("a*")
     expect(screen.getAllByTestId("aside")).toHaveLength(3)
     expect(box.querySelector("[data-testid=aside]")).toBeNull()
+  })
+
+  it("keeps room for a preview only in a list that has any", () => {
+    const rows = (preview?: () => null): JSX.Element => (
+      <Collection
+        kind={KIND}
+        records={RECS}
+        body={(r) => <Body record={r} />}
+        preview={preview}
+        runs={{ again: () => 0 }}
+        empty="Nothing yet"
+      />
+    )
+    const spaces = (): number =>
+      document.querySelectorAll("li [aria-hidden]:empty").length
+    const { rerender } = render(rows())
+    expect(spaces()).toBe(0)
+    // One that has none just now keeps its place, so the words don't move.
+    rerender(rows(() => null))
+    expect(spaces()).toBe(3)
   })
 
   it("opens the host's delete path on the selection", () => {
@@ -323,5 +347,295 @@ describe("Collection", () => {
     expect(
       screen.getByRole("link", { name: "In the week" }).getAttribute("href")
     ).toBe("/week")
+  })
+
+  describe("read from home", () => {
+    type Kept =
+      | { shape: "home"; id: string; at: number }
+      | { shape: "phone"; id: string; at: number }
+      | { shape: "moment"; id: string; at: number }
+    const KEPT: CollectionKind<
+      Kept,
+      never,
+      "newest" | "oldest",
+      never,
+      never,
+      { place: string }
+    > = {
+      id: (r) => r.id,
+      name: (r) => r.id,
+      orders: {
+        newest: { label: "Newest", by: (r) => r.at, desc: true },
+        oldest: { label: "Oldest", by: (r) => r.at, desc: false },
+      },
+      order: "newest",
+      filters: {},
+      groups: {
+        place: {
+          of: (r): string => r.shape,
+          key: (place) => place,
+          label: (place) => `On ${place}`,
+        },
+      },
+      role: (r) => (r.shape === "moment" ? "between" : "record"),
+      edges: {},
+      acts: {},
+      deletes: { applies: () => true, label: (n) => `Delete ${n}…` },
+    }
+    const ROWS: ReadonlyArray<Kept> = [
+      { shape: "home", id: "h", at: 3 },
+      { shape: "moment", id: "m", at: 2 },
+      { shape: "phone", id: "p", at: 1 },
+    ]
+    type Home = FromHome<"newest" | "oldest", never, { place: string }>
+    const search = {
+      label: "Search what you said",
+      hint: "A word",
+      draft: "brand",
+      searched: false,
+      refused: null,
+      onType: vi.fn(),
+      onSearch: vi.fn(),
+      onNewest: vi.fn(),
+    }
+    const more = {
+      state: "ready" as const,
+      onMore: vi.fn(),
+      onReadAgain: vi.fn(),
+    }
+    const list = (
+      over: Partial<Home> = {},
+      records = ROWS,
+      kind = KEPT
+    ): JSX.Element => (
+      <Collection
+        kind={kind}
+        records={records}
+        body={(r) => <span data-testid="body">{`${r.shape} ${r.id}`}</span>}
+        under={(r) => <span>{`under ${r.id}`}</span>}
+        runs={{}}
+        onDelete={vi.fn()}
+        home={{
+          view: { order: "newest", filter: null },
+          onView: vi.fn(),
+          search,
+          said: "The newest 3 of 9",
+          more,
+          ...over,
+        }}
+        empty="Nothing yet"
+      />
+    )
+
+    afterEach(() => vi.clearAllMocks())
+
+    it("asks nothing until a tap: not on showing, typing or a list growing", () => {
+      const { rerender } = render(list())
+      rerender(list({}, [...ROWS, { shape: "home", id: "h2", at: 0 }]))
+      fireEvent.change(screen.getByLabelText(search.label), {
+        target: { value: "brands" },
+      })
+      expect(search.onType).toHaveBeenCalledWith("brands")
+      expect(search.onSearch).not.toHaveBeenCalled()
+      expect(more.onMore).not.toHaveBeenCalled()
+      fireEvent.submit(screen.getByRole("search"))
+      expect(search.onSearch).toHaveBeenCalledOnce()
+      fireEvent.click(screen.getByRole("button", { name: W.more }))
+      expect(more.onMore).toHaveBeenCalledOnce()
+    })
+
+    it("hands each order and pick to the host, which holds the view", () => {
+      const onView = vi.fn()
+      render(list({ onView }))
+      fireEvent.click(screen.getByRole("button", { name: "Oldest" }))
+      expect(onView).toHaveBeenLastCalledWith({ order: "oldest", filter: null })
+      expect(names()[0]).toBe("home h")
+      fireEvent.click(screen.getByRole("button", { name: /^On phone/ }))
+      expect(onView).toHaveBeenLastCalledWith({
+        order: "newest",
+        filter: null,
+        picks: { place: "phone" },
+      })
+    })
+
+    it("offers the newest once searched, and says why a search wasn't asked", () => {
+      render(
+        list({ search: { ...search, searched: true, refused: "Too long" } })
+      )
+      expect(screen.getByRole("alert").textContent).toContain("Too long")
+      fireEvent.click(screen.getByRole("button", { name: W.newest }))
+      expect(search.onNewest).toHaveBeenCalledOnce()
+    })
+
+    it.each([
+      ["reading", W.moreReading, 0, 0, null],
+      ["away", W.more, 1, 0, W.moreAway],
+      ["changed", W.readAgain, 0, 1, W.changed],
+    ] as const)(
+      "ends in one button, asking what helps while it is %s",
+      (state, name, asked, read, said) => {
+        render(list({ more: { ...more, state } }))
+        fireEvent.click(screen.getByRole("button", { name }))
+        expect(more.onMore).toHaveBeenCalledTimes(asked)
+        expect(more.onReadAgain).toHaveBeenCalledTimes(read)
+        if (said !== null) expect(screen.getByText(said)).not.toBeNull()
+      }
+    )
+
+    it("says none is here though something stands between, in the way that helps", () => {
+      const picks = { place: "gone" }
+      render(list({ view: { order: "newest", filter: null, picks } }))
+      expect(names()).toEqual(["moment m"])
+      expect(screen.getByText(W.noneUnder)).not.toBeNull()
+    })
+
+    it("offers a lone chip only where some record lacks its value", () => {
+      const { rerender } = render(list({}, [ROWS[0]!]))
+      expect(screen.queryByRole("group", { name: W.groups })).toBeNull()
+      const some: typeof KEPT = {
+        ...KEPT,
+        groups: {
+          place: {
+            of: (r) => (r.id === "h" ? r.shape : null),
+            key: (place) => place,
+            label: (place) => place,
+          },
+        },
+      }
+      rerender(list({}, ROWS, some))
+      expect(screen.getByRole("button", { name: /^home/ })).not.toBeNull()
+    })
+
+    it("starts the selection again when a chip is picked", () => {
+      const { rerender } = render(list())
+      fireEvent.click(screen.getByRole("button", { name: W.select }))
+      fireEvent.click(screen.getByRole("button", { name: W.selectAllShown }))
+      fireEvent.click(screen.getByRole("button", { name: /^On phone/ }))
+      const picks = { place: "phone" }
+      rerender(list({ view: { order: "newest", filter: null, picks } }))
+      expect(screen.getByText(W.selected(0))).not.toBeNull()
+    })
+
+    it("lists what folds under its heading, after the rest and before Show more", () => {
+      const place = {
+        ...KEPT.groups!.place,
+        folds: (value: string): boolean => value === "home",
+      }
+      render(list({}, ROWS, { ...KEPT, groups: { place } }))
+      expect(names()).toEqual(["moment m", "phone p", "home h"])
+      expect(screen.getByRole("heading", { name: /^On home/ })).not.toBeNull()
+    })
+
+    it("draws the host's lead and what home's read came to, over the rows", () => {
+      render(
+        <Collection
+          kind={KIND}
+          records={RECS}
+          body={(r) => <Body record={r} />}
+          runs={{ again: () => 0 }}
+          lead="A recorder"
+          home={{
+            view: { order: "newest", filter: null },
+            onView: vi.fn(),
+            search: null,
+            said: "The newest 3 of 9",
+            more: null,
+          }}
+          empty={null}
+        />
+      )
+      expect(screen.getByText(/A recorder/)).not.toBeNull()
+      expect(screen.getByText(/The newest 3 of 9/)).not.toBeNull()
+    })
+
+    it("says nothing of a pick that shows none until the host can", () => {
+      const picks = { place: "gone" }
+      const picked = (empty: string | null): JSX.Element => (
+        <Collection
+          kind={KEPT}
+          records={[ROWS[0]!]}
+          body={(r) => r.id}
+          runs={{}}
+          home={{
+            view: { order: "newest", filter: null, picks },
+            onView: vi.fn(),
+            search: null,
+            said: null,
+            more: null,
+          }}
+          empty={empty}
+        />
+      )
+      const { rerender } = render(picked(null))
+      expect(screen.queryByText(W.noneUnder)).toBeNull()
+      rerender(picked("Nothing yet"))
+      expect(screen.getByText(W.noneUnder)).not.toBeNull()
+    })
+
+    it("offers no act once only what is no record is left", () => {
+      const ACTING: CollectionKind<
+        Kept,
+        never,
+        "newest" | "oldest",
+        never,
+        "again",
+        { place: string }
+      > = {
+        ...KEPT,
+        acts: { again: { ...KIND.acts.again, applies: () => true } },
+      }
+      const acting = (records: ReadonlyArray<Kept>): JSX.Element => (
+        <Collection
+          kind={ACTING}
+          records={records}
+          body={(r) => r.id}
+          runs={{ again: () => 0 }}
+          empty={null}
+        />
+      )
+      const { rerender } = render(acting(ROWS))
+      fireEvent.click(screen.getByRole("button", { name: W.select }))
+      expect(screen.getByRole("button", { name: "Send again" })).not.toBeNull()
+      rerender(acting([ROWS[1]!]))
+      expect(screen.queryByRole("button", { name: "Send again" })).toBeNull()
+    })
+
+    it("lets a record that left the list go from the selection for good", () => {
+      const { rerender } = render(list())
+      fireEvent.click(screen.getByRole("button", { name: W.select }))
+      fireEvent.click(screen.getByRole("button", { name: W.selectAllShown }))
+      rerender(list({}, [ROWS[0]!]))
+      rerender(list())
+      expect(screen.getByText(W.selected(1))).not.toBeNull()
+    })
+
+    it("puts Show more after every row, and nothing once home has no more", () => {
+      const { rerender } = render(list())
+      const last = screen.getAllByTestId("body").at(-1)!
+      expect(
+        last.compareDocumentPosition(
+          screen.getByRole("button", { name: W.more })
+        ) & Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy()
+      rerender(list({ more: null }))
+      expect(screen.queryByRole("button", { name: W.more })).toBeNull()
+    })
+
+    it("lists both shapes and what is between them, and selects only the records shown", () => {
+      const { rerender } = render(list())
+      expect(names()).toEqual(["home h", "moment m", "phone p"])
+      expect(screen.queryByText("under m")).toBeNull()
+      expect(screen.getByText("under p")).not.toBeNull()
+      fireEvent.click(screen.getByRole("button", { name: W.select }))
+      expect(screen.getAllByRole("checkbox")).toHaveLength(2)
+      fireEvent.click(screen.getByRole("button", { name: W.selectAllShown }))
+      expect(screen.getByText(W.selected(2))).not.toBeNull()
+      // A page read since is not in the selection.
+      rerender(list({}, [...ROWS, { shape: "home", id: "h2", at: 0 }]))
+      expect(screen.getByText(W.selected(2))).not.toBeNull()
+      expect(
+        screen.getByRole("button", { name: W.selectAllShown })
+      ).not.toBeNull()
+    })
   })
 })
