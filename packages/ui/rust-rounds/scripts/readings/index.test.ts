@@ -117,6 +117,12 @@ describe("publishing a week's readings", () => {
       why: expect.stringMatching(/isn't a clone of paulgsc\/testing/),
     })
     git(dir, "remote", "set-url", "origin", bare)
+    git(dir, "remote", "set-url", "--push", "origin", join(root, "other"))
+    expect(await publish(file("a-1"), dir)).toMatchObject({
+      ok: false,
+      why: expect.stringMatching(/isn't a clone of paulgsc\/testing/),
+    })
+    git(dir, "remote", "set-url", "--push", "origin", bare)
     elsewhere(readingsPath(WEEK), "{}")
     expect(await publish(file("a-1"), dir)).toMatchObject({
       ok: false,

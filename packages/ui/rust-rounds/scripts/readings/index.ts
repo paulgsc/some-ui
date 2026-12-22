@@ -142,7 +142,12 @@ export async function publish(
   clone: string
 ): Promise<Published> {
   // It pushes: never to another repository.
-  if (!TESTING.test(gitOut(clone, ["remote", "get-url", "origin"]) ?? ""))
+  if (
+    !TESTING.test(gitOut(clone, ["remote", "get-url", "origin"]) ?? "") ||
+    !TESTING.test(
+      gitOut(clone, ["remote", "get-url", "--push", "origin"]) ?? ""
+    )
+  )
     return { ok: false, why: `${clone} isn't a clone of paulgsc/testing` }
   let why = ""
   for (let tries = 0; tries < PUSH_TRIES; tries += 1) {

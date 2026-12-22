@@ -495,28 +495,21 @@ async function writeOut(
 /** The week's readings in the run's folder, until `put` publishes them. */
 const READINGS = "readings.json"
 
-/** Publishes the run's readings through `clone`, and says what came of it; true with none to publish. */
-async function publishFrom(
-  dir: string,
-  clone: string | undefined,
-  lines: Array<string>
-): Promise<boolean> {
-  if (!existsSync(join(dir, READINGS))) return true
-  const made = ReadingsFileSchema.safeParse(
-    await readJson(join(dir, READINGS)).catch((): null => {
-      // Ignored: a file that isn't JSON is said below, after what was put.
-      return null
-    })
-  )
-  const missing = made.success
-    ? "no clone of paulgsc/testing was given"
-    : `${READINGS} isn't a week's readings`
-  const done =
-    made.success && clone !== undefined
-      ? await publish(made.data, clone)
-      : ({ ok: false, why: missing } as const)
-  lines.push(done.ok ? done.said : `readings: not published: ${done.why}`)
-  return done.ok
+/** Publishes the run's readings, if it made any, through `clone`; says so, or refuses with what to do. */
+async function publishFrom(dir: string, clone?: string): Promise<void> {
+  if (!existsSync(join(dir, READINGS))) return
+  const made = ReadingsFileSchema.parse(await readJson(join(dir, READINGS)))
+  if (clone === undefined)
+    fail([
+      "readings: not published: run the same put again with `--testing <a clone of paulgsc/testing>`, which puts nothing twice",
+    ])
+  const done = await publish(made, clone)
+  if (!done.ok)
+    fail([
+      `readings: not published: ${done.why}`,
+      "run the same put again, which puts nothing twice",
+    ])
+  console.log(done.said)
 }
 
 /** Puts every file in `<run>/out` into `brief`: a week first, an answer last. */
@@ -542,14 +535,11 @@ async function putFrom(dir: string, testing?: string): Promise<void> {
     if (rank(file.name) === 0) weekIn &&= ok
     lines.push(`${file.name}: ${status}${ok ? "" : ` ${text.trim()}`}`)
   }
-  // Once the week is in, so no other week's ticket opens these.
-  const published = !weekIn || (await publishFrom(dir, testing, lines))
+  // Said before publishing, so whatever stops that, this was said.
   console.log(lines.join("\n"))
+  // Once the week is in, so no other week's ticket opens these.
+  if (weekIn) await publishFrom(dir, testing)
   if (failed) fail(["a put was refused"])
-  if (!published)
-    fail([
-      "everything is put but the week's readings: run the same put again, which puts nothing twice",
-    ])
 }
 
 await runCommand(async () => {
