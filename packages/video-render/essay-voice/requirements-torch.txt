@@ -2,5 +2,5 @@
 # PyPI serves is gigabytes larger and nothing here has a GPU. Installed
 # before requirements.txt.
 --index-url https://download.pytorch.org/whl/cpu
-torch==2.6.0+cpu
+torch==2.12.1+cpu
 torchaudio==2.6.0+cpu
