@@ -72,7 +72,7 @@ export const MANY_DOES = [
 export type ManyDoes = (typeof MANY_DOES)[number]
 
 /** A field an order reads, and its direction. */
-export type OrderField<R> = {
+type OrderField<R> = {
   /** A record with no value, or a time that can't be read (`NaN`), comes last. */
   readonly by: (record: R) => number | string | null
   /** Largest or latest first. */
@@ -98,7 +98,7 @@ export type Filter<R> = {
  * chip picked lets it go. Each chip counts the records it would show under
  * what the other groups pick.
  */
-export type FilterGroup<R, T> = {
+type FilterGroup<R, T> = {
   /** The record's value in this group; null for none. */
   readonly of: (record: R) => T | null
   /** What tells two values apart. */
@@ -239,7 +239,7 @@ export type ShownRow<R> = {
 }
 
 /** One value of a group, as its chip shows it. */
-export type GroupChip<V extends GroupValues> = {
+type GroupChip<V extends GroupValues> = {
   /** Its group and value, told apart from every other chip. */
   readonly id: string
   readonly label: string
