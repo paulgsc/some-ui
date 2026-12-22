@@ -23,6 +23,8 @@ import { readAs } from "@some-ui/core-utils"
 import type { TakePlace } from "@some-ui/voice-capture"
 import { z } from "zod"
 
+import type { AboutSources, SaidFor } from "@/lib/take-about/model"
+import { NO_SOURCES, saidFor } from "@/lib/take-about/model"
 import { UsedBySchema } from "@/lib/take-uses/model"
 import type { VoiceOut } from "@/lib/voice-home/model"
 import { VOICE_OFS } from "@/lib/voice-home/model"
@@ -390,6 +392,8 @@ export type KindItem = {
   readonly wentAt: string | null
   /** Why home didn't take it, for one only on this phone it refused; else null. */
   readonly refused: Refused | null
+  /** What it was said for, where that has a page this phone knows of; else null. */
+  readonly saidFor: SaidFor | null
 }
 
 export type KindView = {
@@ -424,14 +428,16 @@ function heardOf(note: KeptNote): Heard {
 /**
  * Kind `of`'s list, from home's reading and this phone's recordings. Home's
  * list is read only when it was asked for `of` (`listed`): one asked for
- * another kind is not this one's.
+ * another kind is not this one's. `about` is what this phone keeps of what
+ * takes were said for, which home's list doesn't say.
  */
 export function kindOf(
   of: Of,
   listed: Of | null,
   home: HomeReading,
   phone: ReadonlyArray<PhoneNote>,
-  now: Date
+  now: Date,
+  about: AboutSources = NO_SOURCES
 ): KindView {
   const homeList =
     home.kind === "read" && listed === of ? home.kept.notes : null
@@ -456,6 +462,7 @@ export function kindOf(
           deletable: note.deletable,
           wentAt: note.recordingLetGoAt,
           refused: null,
+          saidFor: saidFor(note.id, about),
         }))
       : []
   const fromPhone: ReadonlyArray<KindItem> = mine
@@ -473,6 +480,7 @@ export function kindOf(
       deletable: false,
       wentAt: null,
       refused: note.place === "refused" ? (note.refused ?? null) : null,
+      saidFor: saidFor(note.id, about),
     }))
   return {
     of,

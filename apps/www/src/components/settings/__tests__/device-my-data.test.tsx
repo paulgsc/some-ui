@@ -37,6 +37,9 @@ import {
   WHERE_WORDS,
 } from "@/lib/my-data/words"
 import { screenRefreshers } from "@/lib/pull-refresh/refreshers"
+import { takeAbout } from "@/lib/take-about"
+import type { AboutSources } from "@/lib/take-about/model"
+import { NO_SOURCES } from "@/lib/take-about/model"
 import type { TakeUse } from "@/lib/take-uses"
 import { NO_USES, USE_WORDS, whatLoses } from "@/lib/take-uses"
 import {
@@ -353,6 +356,37 @@ describe("a kind's list", () => {
   })
 })
 
+describe("what a take was said for (EDGES, C2701)", () => {
+  const drawn = (about: AboutSources): void => {
+    render(
+      <MyDataKind
+        view={kindOf("studio", "studio", HOME, [], NOW, about)}
+        playing={null}
+        unread={[]}
+        onPlay={vi.fn()}
+        onStop={vi.fn()}
+      />
+    )
+  }
+
+  it("leads a take home holds to its video, though home doesn't say which", () => {
+    drawn({
+      ...NO_SOURCES,
+      videos: new Map([
+        ["v1", { title: "The essay", scenes: [], takes: ["t1"] }],
+      ]),
+    })
+    expect(screen.getByText("The essay").getAttribute("to")).toBe(
+      "/journal/episodes/making"
+    )
+  })
+
+  it("draws no way where this phone doesn't know", () => {
+    drawn(NO_SOURCES)
+    expect(screen.queryByText("The essay")).toBeNull()
+  })
+})
+
 describe("a kind's list as a collection (EDGES, C2642)", () => {
   const refused = (id: string, at: string): KindItem => ({
     id,
@@ -365,6 +399,7 @@ describe("a kind's list as a collection (EDGES, C2642)", () => {
     deletable: false,
     wentAt: null,
     refused: { why: null, retry: true },
+    saidFor: null,
   })
   const VIEW: KindView = {
     of: "lens",
@@ -921,7 +956,15 @@ describe("on the phone", () => {
   })
 
   it("names a kind that doesn't exist, and reads nothing for it", () => {
-    render(<DeviceMyDataKind kind="probe" />)
+    render(
+      <DeviceMyDataKind
+        kind="probe"
+        about={takeAbout({
+          ideas: () => [],
+          videos: () => Promise.resolve([]),
+        })}
+      />
+    )
     expect(screen.getByText(MY_DATA.kind.unknown)).toBeTruthy()
     expect(runtime.open).not.toHaveBeenCalled()
   })
