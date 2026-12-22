@@ -25,13 +25,14 @@ describe("a capture as a live log's lines", () => {
     expect(captureTime("  no time here")).toBeNull()
   })
 
-  it("times each line from the first, after the command, a line without a time at the one above, the kept tag in the key colour", () => {
+  it("times each line from the first, after the command, a line without a time a beat after the one above, the kept tag in the key colour", () => {
     const r = captureLines(`${LOGCAT}\n`, {
       command: "adb logcat -s SomeUI",
       keep: "SomeUI",
     })
     if (!r.ok) throw new Error(r.problems.join("; "))
     const start = CAPTURE_TIMING.commandMs + CAPTURE_TIMING.firstLineMs
+    const beat = CAPTURE_TIMING.stepMs
     expect(r.lines).toEqual([
       {
         prompt: "$",
@@ -43,7 +44,10 @@ describe("a capture as a live log's lines", () => {
         keyword: "12-22 07:41:12.500 I SomeUI: device storage: opened",
         atMs: start + 500,
       },
-      { comment: "  a continuation line with no time", atMs: start + 500 },
+      {
+        comment: "  a continuation line with no time",
+        atMs: start + 500 + beat,
+      },
       {
         keyword:
           "12-22 07:41:14.000 W SomeUI: foreign-failure [car-bluetooth] refused",
@@ -57,7 +61,7 @@ describe("a capture as a live log's lines", () => {
     if (!r.ok) throw new Error(r.problems.join("; "))
     expect(r.lines.map((l) => [Object.keys(l)[0], l.atMs])).toEqual([
       ["text", CAPTURE_TIMING.commandMs],
-      ["text", CAPTURE_TIMING.commandMs],
+      ["text", CAPTURE_TIMING.commandMs + CAPTURE_TIMING.stepMs],
       ["text", CAPTURE_TIMING.commandMs + 750],
     ])
   })
@@ -71,5 +75,36 @@ describe("a capture as a live log's lines", () => {
       ok: false,
       problems: ["line 2 is timed before the line above it"],
     })
+  })
+
+  it("leaves out blank lines, naming each kept line by its number in the capture, drops a \\r and shows a tab as spaces", () => {
+    const r = captureLines("07:00:00.000 a\r\n\r\n07:00:01.000 b\tc\r\n\n\n", {
+      command: "run",
+    })
+    if (!r.ok) throw new Error(r.problems.join("; "))
+    expect(
+      r.lines.map((l) =>
+        "text" in l ? l.text : "keyword" in l ? l.keyword : ""
+      )
+    ).toEqual(["run", "07:00:00.000 a", "07:00:01.000 b    c"])
+    expect(r.numbers).toEqual([null, 1, 3])
+    expect(captureLines("\n  \n")).toEqual({
+      ok: false,
+      problems: ["lines 1 to 2 are blank: there is nothing to show"],
+    })
+  })
+
+  it("runs on past midnight, and shows lines printed together a beat apart", () => {
+    const r = captureLines(
+      "23:59:59.900 a\n00:00:00.100 b\n00:00:00.100 c\n00:00:00.100 d"
+    )
+    if (!r.ok) throw new Error(r.problems.join("; "))
+    const start = CAPTURE_TIMING.commandMs
+    expect(r.lines.map((l) => l.atMs)).toEqual([
+      start,
+      start + 200,
+      start + 200 + CAPTURE_TIMING.stepMs,
+      start + 200 + 2 * CAPTURE_TIMING.stepMs,
+    ])
   })
 })

@@ -156,9 +156,10 @@ quotes.
   (or, under 1, slower). Make the capture with a timestamping tee:
   `<command> 2>&1 | while IFS= read -r l; do printf '%s %s\n' "$(date +%H:%M:%S.%3N)" "$l"; done > run.log`.
   `adb logcat` prints its own times, so a phone's log needs no tee. The capture is the
-  episode's data and stays in its Drive folder, never the repo. The card refuses a line that
-  gives a value (`NAME=value`) or uses a character its type lacks, naming it: pick a range
-  without one.
+  episode's data and stays in its Drive folder, never the repo. Blank lines are left out, a tab shows as
+  spaces, and lines printed together show a beat apart. The recorder refuses, naming its
+  number in the capture, a line that gives a value (`NAME=value`) or uses a character the
+  card's type lacks (vitest's `✓`, say): pick a range without one.
 - **A picture stays up while people reply to it,** the owner's turns included, until the next
   picture, card or chapter. A clip held over several turns plays on rather than restarting
   (`packages/video-render/src/turn-pictures.ts`).

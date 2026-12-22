@@ -33,7 +33,10 @@
  * badge sits beside its first row and spells itself out as in v1, the
  * window keeping room for it, so no row is cut while it is open. The values rule and the
  * monospace's characters hold as in v1, so a capture that prints `NAME=value`
- * is refused, naming the line. v1 and v2 hold at most `MOST_LINES` lines; v3
+ * is refused, naming the line (`logLineProblem`, which the recorder runs on
+ * each line of a capture to name it by its own number). Rows are shown in
+ * the order of their times; lines that appear at one time and take more
+ * rows than the window holds are refused, since the first would never show. v1 and v2 hold at most `MOST_LINES` lines; v3
  * up to `MOST_LOG_LINES`.
  */
 
@@ -262,6 +265,13 @@ const typedOf = (l: Line, design: TerminalDesign): number =>
     ? [...l.keyword, ...l.text].length
     : 0
 
+/**
+ * Why a line of a live log, named `what`, can't be shown, or null: it gives
+ * a value, or has a character the monospace lacks (`./cards`' rules).
+ */
+export const logLineProblem = (what: string, text: string): string | null =>
+  wordsProblem(what, text)
+
 /** `spans` cut into rows of at most `per` characters, colours kept. */
 function wrapped(
   spans: ReadonlyArray<Span>,
@@ -283,6 +293,32 @@ function wrapped(
     }
   }
   return rows
+}
+
+/**
+ * A live log's lines as rows, each wrapped line one row per part, in the
+ * order of their times (a line listed before an earlier one is shown after
+ * it), the badge on a line's first row.
+ */
+function logRows(
+  p: TerminalParams,
+  times: ReadonlyArray<number>,
+  opens: ReadonlyArray<boolean>,
+  per: number
+): LogDrawing["rows"] {
+  return p.lines
+    .map((l, line) => ({ l, line, atMs: times[line] ?? 0 }))
+    .sort((a, b) => a.atMs - b.atMs || a.line - b.line)
+    .flatMap(({ l, line, atMs }) =>
+      wrapped(spansOf(l), per).map((spans, wrap) => ({
+        line,
+        wrap,
+        spans,
+        atMs,
+        badge: wrap === 0 ? l.badge : undefined,
+        opens: wrap === 0 && (opens[line] ?? false),
+      }))
+    )
 }
 
 export function drawTerminal(
@@ -381,18 +417,20 @@ export function drawTerminal(
         top: areaY + PAD_Y,
         pitch: logPitch,
         holds: Math.floor((areaHeight - 2 * PAD_Y) / logPitch),
-        rows: p.lines.flatMap((l, line) =>
-          wrapped(spansOf(l), per).map((spans, wrap) => ({
-            line,
-            wrap,
-            spans,
-            atMs: times[line] ?? 0,
-            badge: wrap === 0 ? l.badge : undefined,
-            opens: wrap === 0 && (opens[line] ?? false),
-          }))
-        ),
+        rows: logRows(p, times, opens, per),
       }
     : undefined
+  if (logDrawing !== undefined) {
+    // Rows that appear at one time and outrun the window: the first never show.
+    const at = new Map<number, Array<number>>()
+    for (const r of logDrawing.rows)
+      at.set(r.atMs, [...(at.get(r.atMs) ?? []), r.line])
+    for (const lines of at.values())
+      if (lines.length > logDrawing.holds)
+        problems.push(
+          `lines ${String((lines[0] ?? 0) + 1)} to ${String((lines.at(-1) ?? 0) + 1)} appear at once in ${String(lines.length)} rows, more than the window's ${String(logDrawing.holds)}: give them times apart`
+        )
+  }
   if (problems.length > 0) return { ok: false, problems }
   const top = areaY + (areaHeight - linesHeight) / 2
   const flat = (b: Box, radiusPx = 0): Panel => ({

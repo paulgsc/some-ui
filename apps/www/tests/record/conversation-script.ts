@@ -32,6 +32,7 @@ import { existsSync, readFileSync } from "node:fs"
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises"
 import { basename, dirname, join, resolve } from "node:path"
 import { parseArgs } from "node:util"
+import { logLineProblem, MOST_LOG_LINES } from "@some-ui/burn-ins"
 import { assertNever } from "@some-ui/core-utils"
 import type { HostCharacter } from "@some-ui/styles/brand/host"
 import {
@@ -343,6 +344,7 @@ function cardOf(
   switch (c.kind) {
     case "log": {
       const file = resolve(scriptDir, c.source)
+      if (!existsSync(file)) fail([`${c.source}: no capture at ${file}`])
       const read = captureLines(readFileSync(file, "utf8"), {
         ...(c.command === undefined ? {} : { command: c.command }),
         ...(c.keep === undefined ? {} : { keep: c.keep }),
@@ -351,6 +353,24 @@ function cardOf(
         ...(c.speed === undefined ? {} : { speed: c.speed }),
       })
       if (!read.ok) fail(read.problems.map((p) => `${c.source}: ${p}`))
+      // Each line checked here, so a refusal names its line in the capture.
+      const refused = read.lines.flatMap((l, i) => {
+        const n = read.numbers[i]
+        const why = logLineProblem(
+          n === null
+            ? `${c.source}'s command`
+            : `${c.source} line ${String(n)}`,
+          Object.values(l)
+            .filter((v) => typeof v === "string")
+            .join("")
+        )
+        return why === null ? [] : [why]
+      })
+      if (read.lines.length > MOST_LOG_LINES)
+        refused.push(
+          `${c.source}: ${String(read.lines.length)} lines with the command, and a live log holds ${String(MOST_LOG_LINES)}: narrow \`from\` and \`to\``
+        )
+      if (refused.length > 0) fail(refused)
       return {
         kind: "terminal",
         design: DESIGNS[c.kind],

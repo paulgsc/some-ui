@@ -6,9 +6,13 @@
  * A capture is plain text, a line per line printed. A line may start with
  * its time, `HH:MM:SS.mmm`, optionally after a `MM-DD ` date, as
  * `adb logcat` prints it and as a timestamping tee writes it
- * (`docs/conversation-essays.md`, "The look"); a line without one is shown
- * at the time of the line before it. Times run from the first line's, at
- * `speed` times real time, after the command the guide ran. A line holding
+ * (`docs/conversation-essays.md`, "What is on screen"); a line without one
+ * is shown with the line before it. Times run from the first line's, at
+ * `speed` times real time, after the command the guide ran, and past
+ * midnight; lines printed together show a beat apart (`stepMs`), so a burst
+ * scrolls by rather than arriving whole. A blank line is left out, a tab
+ * shows as spaces, and a `\r` (adb's old line ends) is dropped; each line
+ * kept is named by its number in the capture (`numbers`). A line holding
  * `keep` (the tag of the lines a guide points at, such as `SomeUI`) is drawn
  * in the key colour, the rest muted. Nothing is cut or reworded: a line the
  * card can't draw (a value, a character its type lacks) is refused by the
@@ -35,7 +39,16 @@ export type CaptureOptions = {
 }
 
 /** When the command shows, and how long after it the first line prints. */
-export const CAPTURE_TIMING = { commandMs: 600, firstLineMs: 900 } as const
+export const CAPTURE_TIMING = {
+  commandMs: 600,
+  firstLineMs: 900,
+  /** The least time between two lines shown. */
+  stepMs: 60,
+} as const
+
+const DAY_MS = 24 * 60 * 60 * 1000
+/** A time this far before the one above it is the next day's. */
+const ROLLOVER_MS = 12 * 60 * 60 * 1000
 
 const TIME = /^(?:\d\d-\d\d\s+)?(\d\d):(\d\d):(\d\d)\.(\d{3})\b/u
 
@@ -55,9 +68,18 @@ export function captureLines(
   text: string,
   o: CaptureOptions = {}
 ):
-  | { readonly ok: true; readonly lines: ReadonlyArray<LogLine> }
+  | {
+      readonly ok: true
+      readonly lines: ReadonlyArray<LogLine>
+      /** Each line's number in the capture; null for the command. */
+      readonly numbers: ReadonlyArray<number | null>
+    }
   | { readonly ok: false; readonly problems: ReadonlyArray<string> } {
-  const all = text.replace(/\r\n/gu, "\n").replace(/\n$/u, "").split("\n")
+  const all = text
+    .replace(/\r/gu, "")
+    .replace(/\n+$/u, "")
+    .split("\n")
+    .map((l) => l.replace(/\t/gu, "    "))
   const from = o.from ?? 1
   const to = o.to ?? all.length
   const speed = o.speed ?? 1
@@ -69,40 +91,56 @@ export function captureLines(
       ],
     }
   if (!(speed > 0)) return { ok: false, problems: ["speed is more than 0"] }
-  const picked = all.slice(from - 1, to)
+  const picked = all
+    .slice(from - 1, to)
+    .map((line, i) => ({ line, number: from + i }))
+    .filter(({ line }) => line.trim() !== "")
+  if (picked.length === 0)
+    return {
+      ok: false,
+      problems: [
+        `lines ${String(from)} to ${String(to)} are blank: there is nothing to show`,
+      ],
+    }
   const start =
     o.command === undefined
       ? CAPTURE_TIMING.commandMs
       : CAPTURE_TIMING.commandMs + CAPTURE_TIMING.firstLineMs
   const problems: Array<string> = []
   let first: number | null = null
-  let last = start
-  const lines = picked.map((line, i): LogLine => {
-    const at = captureTime(line)
-    if (at !== null) {
-      first ??= at
-      const ms = start + Math.round((at - first) / speed)
-      if (ms < last)
+  let before: number | null = null
+  let day = 0
+  let last = start - CAPTURE_TIMING.stepMs
+  const lines = picked.map(({ line, number }): LogLine => {
+    const read = captureTime(line)
+    let real = last
+    if (read !== null) {
+      if (before !== null && read < before - ROLLOVER_MS) day += DAY_MS
+      else if (before !== null && read < before)
         problems.push(
-          `line ${String(from + i)} is timed before the line above it`
+          `line ${String(number)} is timed before the line above it`
         )
-      last = Math.max(last, ms)
+      before = read
+      first ??= read + day
+      real = start + Math.round((read + day - first) / speed)
     }
-    const atMs = last
+    const atMs = Math.max(real, last + CAPTURE_TIMING.stepMs)
+    last = atMs
     if (o.keep === undefined) return { text: line, atMs }
     return line.includes(o.keep)
       ? { keyword: line, atMs }
       : { comment: line, atMs }
   })
   if (problems.length > 0) return { ok: false, problems }
-  return {
-    ok: true,
-    lines:
-      o.command === undefined
-        ? lines
-        : [
-            { prompt: "$", keyword: o.command, atMs: CAPTURE_TIMING.commandMs },
-            ...lines,
-          ],
-  }
+  const numbers = picked.map(({ number }) => number)
+  return o.command === undefined
+    ? { ok: true, lines, numbers }
+    : {
+        ok: true,
+        lines: [
+          { prompt: "$", keyword: o.command, atMs: CAPTURE_TIMING.commandMs },
+          ...lines,
+        ],
+        numbers: [null, ...numbers],
+      }
 }

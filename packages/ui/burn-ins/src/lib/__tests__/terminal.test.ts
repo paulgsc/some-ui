@@ -389,9 +389,11 @@ describe("the live log (terminal-v3)", () => {
     // Rows are in order, one pitch apart, and none reaches past the window.
     const ys = f.rows.map((r) => r.y)
     expect(ys).toEqual([...ys].sort((a, b) => a - b))
+    // The window is the card's body, inside the frame's margins.
+    const right = Math.max(...f.card.panels.map((b) => b.box.x + b.box.width))
     for (const r of f.rows) {
       const chars = r.spans.reduce((n, s) => n + [...s.text].length, 0)
-      expect(r.x + chars * (r.sizePx ?? 0) * 0.6).toBeLessThanOrEqual(1920)
+      expect(r.x + chars * (r.sizePx ?? 0) * 0.6).toBeLessThanOrEqual(right)
     }
   })
 
@@ -422,5 +424,31 @@ describe("the live log (terminal-v3)", () => {
     expect(
       terminal(capture(MOST_LOG_LINES + 1), LANDSCAPE, "terminal-v3").ok
     ).toBe(false)
+  })
+
+  it("shows rows in the order of their times, and refuses lines that appear at once in more rows than the window holds", () => {
+    const backwards = {
+      title: "Backwards",
+      lines: [
+        { text: "first listed", atMs: 2000 },
+        { text: "second listed", atMs: 1000 },
+      ],
+    }
+    const f = at(backwards, 3000, "terminal-v3")
+    expect(f.rows.map((r) => r.spans[0]?.text)).toEqual([
+      "second listed",
+      "first listed",
+    ])
+    const burst = {
+      title: "Burst",
+      lines: Array.from({ length: 40 }, (_, i) => ({
+        text: `line ${String(i)}`,
+        atMs: 1000,
+      })),
+    }
+    const p = terminal(burst, LANDSCAPE, "terminal-v3")
+    expect(p.ok ? [] : p.problems.join(" ")).toMatch(
+      /lines 1 to 40 appear at once in 40 rows, more than the window's \d+: give them times apart/
+    )
   })
 })
