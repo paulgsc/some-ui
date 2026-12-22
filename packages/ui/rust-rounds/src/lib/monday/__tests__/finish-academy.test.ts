@@ -106,11 +106,18 @@ const reading = {
   part: "Its first sentence",
   why: "Each option moves something.",
   url: "https://doc.rust-lang.org/nomicon/moves.html",
-  passage: "one two three four five six seven eight nine ten eleven twelve",
+  passage: { from: "one two", to: "eleven twelve" },
   plain: "In plain words.",
 }
 const library: Library = {
-  page: () => ({ kind: "page", html: `<p>${reading.passage}</p>` }),
+  page: () => ({
+    kind: "page",
+    read: (): Document => {
+      const page = document.implementation.createHTMLDocument()
+      page.body.innerHTML = "<p>one two three. Ten eleven twelve</p>"
+      return page
+    },
+  }),
   onDrive: () => ({ kind: "without" }),
 }
 

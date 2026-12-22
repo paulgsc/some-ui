@@ -156,14 +156,18 @@ export const ReadingSchema = ReadingFields.refine(inItsSource, ELSEWHERE)
 export type Reading = z.infer<typeof ReadingSchema>
 
 /**
- * A reading as the Monday routine's model writes it: the passage, copied from
- * the source, and what it says in plain words, which become its chapter.
- * Never its minutes or its chapter's link, which are code's.
+ * A reading as the Monday routine's model writes it: where the passage starts
+ * and ends on the source's page, by its words there, and what it says in
+ * plain words, which become its chapter. Never the passage itself, its
+ * minutes or its chapter's link, which are code's.
  */
 export const ReadingValuesSchema = ReadingFields.omit({
   minutes: true,
   chapter: true,
 })
-  .extend({ passage: TextSchema, plain: TextSchema })
+  .extend({
+    passage: z.strictObject({ from: TextSchema, to: TextSchema }),
+    plain: TextSchema,
+  })
   .refine(inItsSource, ELSEWHERE)
 export type ReadingValues = z.infer<typeof ReadingValuesSchema>

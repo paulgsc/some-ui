@@ -471,16 +471,19 @@ deliberation screens). Both were in place before this section reached
     `plain`.
   - `url`: the page with the anchor of the heading the passage is under. A
     page's own opening, before any heading with an anchor, takes no anchor.
-  - `passage`: 12 to 400 words copied from under that heading, word for word
-    and with nothing left out. Fetch the page and copy from it, never from
-    memory. Put code in backticks, or in a fence alone on its line; a list
-    may keep its marks. Add no other markup.
+  - `passage`: which part of that section, `{"from","to"}`: the first words
+    of the paragraph, list item or code block it starts with, and the last
+    words of the one it ends with, as the page has them (six or so each).
+    Code copies everything between, whole and in order, at most 400 words, so
+    never write the passage itself. Read the page first. A passage stays
+    under one heading, and leaves out nothing that would change its meaning.
   - `plain`: what it says, in plain words, for someone who hasn't read the
     rest, with anything the passage leans on explained.
 
-  `finish` fetches each page and refuses a link that doesn't answer or has no
-  such heading, and a passage that isn't there. It counts the minutes, and a
-  chapter takes at most 5.
+  `finish` fetches each page, and refuses a link that doesn't answer or has no
+  such heading, and a passage it can't find there. It counts the minutes, and
+  a chapter takes at most 5. Read each chapter in `<run>/reader` before it
+  goes to Drive: its passage must be the one you meant.
 
 - `seed`: on the ticket built from a pasted error, that error's `at` from
   the bundle's `seeds`. Each seed takes exactly one ticket: a small program

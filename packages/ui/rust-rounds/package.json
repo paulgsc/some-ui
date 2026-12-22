@@ -29,12 +29,14 @@
     "@some-ui/styles": "workspace:*",
     "@some-ui/video-render": "workspace:*",
     "@some-ui/voice-capture": "workspace:*",
+    "jsdom": "26.0.0",
     "lucide-react": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@some-ui/tsconfig": "workspace:*",
     "@some-ui/vite-config": "workspace:*",
+    "@types/jsdom": "^21.1.7",
     "@types/react": "^19.0.4",
     "tsx": "^4.22.4"
   },

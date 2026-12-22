@@ -74,7 +74,7 @@ const ReadingCard = ({ reading }: { reading: Reading }): JSX.Element => {
           href={reading.url}
           target="_blank"
           rel="noreferrer"
-          aria-label={READING.sourceOf(reading.what, name)}
+          aria-label={READING.sourceOf(reading.what.replaceAll("`", ""), name)}
           className="text-muted-foreground inline-flex min-h-11 items-center px-3 text-sm underline underline-offset-4"
         >
           {READING.source}

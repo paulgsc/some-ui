@@ -5,7 +5,7 @@
  * readers' folder and create nothing; the routine puts the chapters there
  * with its Drive connector.
  */
-import { createHash, createSign } from "node:crypto"
+import { createHash, createPrivateKey, createSign } from "node:crypto"
 import { mkdir, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { setTimeout } from "node:timers/promises"
@@ -15,8 +15,9 @@ import type {
   SourcePage,
   TicketReadings,
 } from "@rust-rounds/lib/monday/reader"
-import { NO_LIBRARY, readerNeeds } from "@rust-rounds/lib/monday/reader"
+import { NO_LIBRARY, chaptersOf, pagesOf } from "@rust-rounds/lib/monday/reader"
 import { fail } from "@some-ui/video-render/node"
+import { JSDOM } from "jsdom"
 import { z } from "zod"
 
 /**
@@ -50,7 +51,7 @@ const base64url = (value: unknown): string =>
   Buffer.from(JSON.stringify(value)).toString("base64url")
 
 type Answer =
-  | { readonly ok: true; readonly response: Response }
+  | { readonly ok: true; readonly text: string }
   | { readonly ok: false; readonly why: string }
 
 /** What `url` answers, asked once more when the first try got no answer or a busy one. */
@@ -63,7 +64,7 @@ async function ask(url: string, init: RequestInit = {}): Promise<Answer> {
         ...init,
         signal: AbortSignal.timeout(ANSWER_MS),
       })
-      if (response.ok) return { ok: true, response }
+      if (response.ok) return { ok: true, text: await response.text() }
       why = `it answered ${response.status}`
       if (response.status !== 429 && response.status < 500) break
     } catch (error) {
@@ -83,14 +84,26 @@ const noDrive = (why: string): never =>
 /** What Drive answers, read as JSON. */
 async function askDrive(url: string, init: RequestInit): Promise<unknown> {
   const answer = await ask(url, init)
-  return answer.ok ? answer.response.json() : noDrive(answer.why)
+  return answer.ok ? JSON.parse(answer.text) : noDrive(answer.why)
+}
+
+/** The service account `key` holds. A key that isn't one is never quoted: its own error would print part of it. */
+function accountOf(key: string): z.infer<typeof ServiceAccountSchema> {
+  try {
+    const account = ServiceAccountSchema.parse(
+      JSON.parse(Buffer.from(key, "base64").toString("utf8"))
+    )
+    createPrivateKey(account.private_key)
+    return account
+  } catch {
+    return noDrive("DRIVE_SA_KEY_B64 isn't a service account's key")
+  }
 }
 
 /** An hour's read-only token for Drive, from the service account's key. */
-async function driveToken(key: string): Promise<string> {
-  const account = ServiceAccountSchema.parse(
-    JSON.parse(Buffer.from(key, "base64").toString("utf8"))
-  )
+async function driveToken(
+  account: z.infer<typeof ServiceAccountSchema>
+): Promise<string> {
   const now = Math.floor(Date.now() / 1000)
   const claim = `${base64url({ alg: "RS256", typ: "JWT" })}.${base64url({
     iss: account.client_email,
@@ -118,7 +131,7 @@ async function readersOnDrive(): Promise<ReadonlyMap<string, string>> {
   if (READERS_FOLDER === null) return noDrive("their folder isn't made yet")
   if (key === undefined || key === "")
     return noDrive("DRIVE_SA_KEY_B64 isn't set")
-  const token = await driveToken(key)
+  const token = await driveToken(accountOf(key))
   const held = new Map<string, string>()
   let page: string | undefined
   do {
@@ -143,8 +156,9 @@ async function readersOnDrive(): Promise<ReadonlyMap<string, string>> {
 /** One page of a source, as it answers now. */
 async function sourcePage(url: string): Promise<SourcePage> {
   const answer = await ask(url)
+  // Read afresh each time: copying a passage takes the page's asides away.
   return answer.ok
-    ? { kind: "page", html: await answer.response.text() }
+    ? { kind: "page", read: () => new JSDOM(answer.text).window.document }
     : { kind: "no-answer", why: answer.why }
 }
 
@@ -163,16 +177,18 @@ export async function libraryFor(
   await rm(folder, { recursive: true, force: true })
   // `finish` refuses every reading of an earlier week: nothing to fetch.
   if (week === null || week < READINGS_FROM) return NO_LIBRARY
-  const { pages, chapters } = readerNeeds(tickets, week)
-  if (chapters.length === 0) return NO_LIBRARY
-  await mkdir(folder)
-  for (const { name, text } of chapters)
-    await writeFile(join(folder, name), text)
+  const pages = pagesOf(tickets)
+  if (pages.length === 0) return NO_LIBRARY
   const answered = new Map<string, SourcePage>()
   for (const url of pages) answered.set(url, await sourcePage(url))
+  const page: Library["page"] = (url) =>
+    answered.get(url) ?? NO_LIBRARY.page(url)
+  await mkdir(folder)
+  for (const { name, text } of chaptersOf(tickets, week, page))
+    await writeFile(join(folder, name), text)
   const onDrive = without ? null : await readersOnDrive()
   return {
-    page: (url) => answered.get(url) ?? NO_LIBRARY.page(url),
+    page,
     onDrive: ({ text }): ReturnType<Library["onDrive"]> => {
       if (onDrive === null) return { kind: "without" }
       const id = onDrive.get(createHash("md5").update(text).digest("hex"))
