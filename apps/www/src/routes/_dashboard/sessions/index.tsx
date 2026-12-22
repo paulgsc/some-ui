@@ -1,8 +1,7 @@
 import type { JSX } from "react"
 import { useState } from "react"
 import { cn, formatRelativeTime } from "@some-ui/core-utils"
-import type { Intent, IntentError } from "@some-ui/intent-kit"
-import { matchIntent } from "@some-ui/intent-kit"
+import type { IntentError } from "@some-ui/intent-kit"
 import {
   Badge,
   Button,
@@ -20,7 +19,7 @@ import { Copy, Pencil, Play, Sparkles, Trash2, X } from "lucide-react"
 
 import { MOBILE_APP } from "@/lib/build-profile"
 import { headStart } from "@/lib/head-start"
-import { useIntent, useIntentEffect } from "@/lib/intent"
+import { isIntentWorking, useIntent, useIntentEffect } from "@/lib/intent"
 import { failureOf, IntentButton, IntentFailure } from "@/lib/intent/render"
 import { matchQueryOutcome, queryOutcome } from "@/lib/query-outcome"
 import { activityTags, badgeVariantFor, IN_PROGRESS } from "@/lib/study-list"
@@ -226,15 +225,6 @@ function isBulkStatus(value: string): value is SessionStatus {
   return BULK_STATUS_OPTIONS.some((status) => status === value)
 }
 
-function isIntentPending<T>(state: Intent<T>): boolean {
-  return matchIntent(state, {
-    idle: () => false,
-    working: () => true,
-    succeeded: () => false,
-    failed: () => false,
-  })
-}
-
 const BulkActionBar = ({
   selectedIds,
   onClearSelection,
@@ -250,8 +240,8 @@ const BulkActionBar = ({
   })
   const ids = [...selectedIds]
   const isBusy =
-    isIntentPending(deleteManyIntent.state) ||
-    isIntentPending(updateStatusManyIntent.state)
+    isIntentWorking(deleteManyIntent.state) ||
+    isIntentWorking(updateStatusManyIntent.state)
 
   // Decoupled from `.start()` (`lib/intent/render/index.ts`): a *successful*
   // batch clears the selection, once.
@@ -294,7 +284,7 @@ const BulkActionBar = ({
           onPress={handleDeleteSelected}
           size="sm"
           variant="outline"
-          disabled={isIntentPending(updateStatusManyIntent.state)}
+          disabled={isIntentWorking(updateStatusManyIntent.state)}
           className="text-destructive hover:text-destructive"
           idleLabel={
             <>

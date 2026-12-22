@@ -16,8 +16,7 @@
  */
 import type { JSX, ReactNode } from "react"
 import { useState } from "react"
-import type { Intent } from "@some-ui/intent-kit"
-import { matchIntent, waiting } from "@some-ui/intent-kit"
+import { waiting } from "@some-ui/intent-kit"
 import type { ActEdge, PreviewEdge } from "@some-ui/shared"
 import {
   Badge,
@@ -34,7 +33,7 @@ import { useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { Copy, Plus, Trash2 } from "lucide-react"
 
-import { useAsyncIntent, useIntent } from "@/lib/intent"
+import { isIntentWorking, useAsyncIntent, useIntent } from "@/lib/intent"
 import { failureOf } from "@/lib/intent/render"
 import type { Reflection } from "@/lib/session-reflection"
 import {
@@ -169,15 +168,6 @@ function usePlainLetGo(session: SessionRecord): LetGoControl {
 const useLetGo: (session: SessionRecord) => LetGoControl =
   import.meta.env.VITE_DEVICE_BACKEND === "true" ? useHomeLetGo : usePlainLetGo
 
-function isWorking<T>(state: Intent<T>): boolean {
-  return matchIntent(state, {
-    idle: () => false,
-    working: () => true,
-    succeeded: () => false,
-    failed: () => false,
-  })
-}
-
 /**
  * One session's own acts, as its row had them: its menu, Duplicate, "Let it
  * go" and what each says over the list. Mounted once its menu is first
@@ -206,7 +196,7 @@ const SessionActs = ({
       }),
     { presentation: "interactive" }
   )
-  const duplicating = isWorking(duplicate.state)
+  const duplicating = isIntentWorking(duplicate.state)
   return (
     <>
       <WaitingNotice
