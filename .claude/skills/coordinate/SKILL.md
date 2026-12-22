@@ -326,9 +326,18 @@ several branches share one (owner, Nov 21, agreeing to C1021).
   dispatch-only workflow is on `main` before its first run (#4003, #4013).
 - Deploying home goes through the mailbox relay: the "Home deploy ask" scheduled task writes
   the ask, and home's relay deploys. Never ask the owner to run `make home-deploy` (#4026).
-- A cloud session can't message a session the owner runs in the desktop app on their own
-  computer, and Remote Control can't serve a folder from every Windows computer. Work for
-  such a session goes through a prompt the owner pastes into it (#4026).
+- Work on the home box goes to the owner's desktop session, which reaches home over SSH (the
+  owner, Dec 22, #4136, by voice: "whenever you want something in home, you basically have it do
+  that … And of course you'll let me know about it"). The run record names it.
+  - Send one bounded job at a time, with the owner's words and what it must not touch, and tell
+    the owner about each. It does nothing at home that you didn't send.
+  - A change on home still needs what it needed before: the owner's yes where a rule asks for
+    it, and a deploy still goes through the relay (above). It never reads or prints a secret;
+    the owner types one in themselves.
+  - The first message is refused until the owner answers the card `confirm_repository_trust`
+    shows. Never call `request_computer_folder` afterwards: a session that has asked for a
+    computer can't message the others any more.
+  - If the desktop session isn't connected, give the owner a prompt to paste into it (#4026).
 - When a force-push is refused and a branch carries a commit message that a later commit
   reversed, the squash keeps both messages. Say in the PR body which one stands (#4025).
 - A cloud session can't create, edit or delete a GitHub release ("not permitted for this
