@@ -205,6 +205,22 @@ describe("framedScene: a cut list's scene as castFraming reads it", () => {
         false
       )
     ).toEqual({ kind: "shows", card: false })
+    // A walk of the app is what a guide's viewer acts on, as a card is (C2742).
+    expect(
+      framedScene(
+        {
+          ...shot,
+          picture: {
+            kind: "composition",
+            ref: "screen-zoom",
+            variables: {},
+            files: [],
+          },
+        },
+        "mochi",
+        false
+      )
+    ).toEqual({ kind: "shows", card: true })
   })
 })
 

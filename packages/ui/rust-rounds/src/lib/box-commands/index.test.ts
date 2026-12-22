@@ -1,5 +1,6 @@
 import { execFileSync, spawnSync } from "node:child_process"
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -317,6 +318,99 @@ describe("boxCommands", () => {
     expect(git(clone, "branch", "--list", "academy/*")).toContain(
       "academy/2027-w02/kept"
     )
+  })
+
+  it("clears other weeks' checkouts, and keeps the week's and any not as it was made (#4117)", () => {
+    const cache = mkdtempSync(join(tmpdir(), "r r@-"))
+    const { dir, first } = origin(cache)
+    const file = join("a dir", "it's.rs")
+    const checkout = (commit: string): string =>
+      join(cache, "rr", `some-ui@${commit.slice(0, 12)}`)
+    /** A checkout of a commit of its own, then `work` done in it. */
+    const made = (work: (at: string) => void): string => {
+      writeFileSync(join(dir, file), `${String(Math.random())}\n`)
+      git(dir, "commit", "-qam", "more")
+      const commit = git(dir, "rev-parse", "HEAD")
+      goTo(commit)
+      work(checkout(commit))
+      return checkout(commit)
+    }
+    const goTo = (commit: string): string =>
+      paste(
+        commandFor(
+          boxCommands({
+            kind: "code",
+            ref: { repo: "some-ui", commit, path: file, lines: [1, 1] },
+          }),
+          "goToCode"
+        ),
+        cache,
+        { "paulgsc/some-ui": dir }
+      )
+    const commitIn = (at: string): void => {
+      writeFileSync(join(at, file), "mine\n")
+      git(at, "commit", "-qam", "mine")
+    }
+    goTo(first)
+    const untouched = made(() => undefined)
+    const worked = [
+      made((at) => writeFileSync(join(at, file), "mine\n")),
+      made((at) => writeFileSync(join(at, "mine.rs"), "")),
+      // An ignored file, which `git worktree remove` alone would take away.
+      made((at) => {
+        writeFileSync(
+          join(cache, "rr", "some-ui", ".git", "info", "exclude"),
+          "kept.env\n"
+        )
+        writeFileSync(join(at, "kept.env"), "")
+      }),
+      made(commitIn),
+      // A commit moved back from, which only this checkout's reflog names.
+      made((at) => {
+        commitIn(at)
+        git(at, "checkout", "-q", "--detach", "HEAD~1")
+      }),
+      made((at) => rmSync(join(at, ".git"))),
+    ]
+    const others = ["desk", "some-ui@academy-2027-w02-kept"].map((name) =>
+      join(cache, "rr", name)
+    )
+    for (const other of others) mkdirSync(other)
+
+    const command = commandFor(
+      boxCommands({
+        kind: "checkouts",
+        keep: [{ repo: "some-ui", commit: first }],
+      }),
+      "clearCheckouts"
+    )
+    // Standing in one keeps it, however the cache's path is written.
+    for (const slash of ["", "/"])
+      expect(
+        paste(
+          `cd ${shellQuoted(untouched)} && XDG_CACHE_HOME="$XDG_CACHE_HOME${slash}" && ${command}`,
+          cache
+        )
+      ).toMatch(/^kept .*: you are in it/m)
+    expect(existsSync(untouched)).toBe(true)
+    const said = paste(command, cache).trimEnd().split("\n")
+    expect(new Set(said)).toEqual(
+      new Set([
+        `cleared ${untouched}`,
+        ...worked.map(
+          (at) => `kept ${at}: you are in it, or it is not as it was made`
+        ),
+      ])
+    )
+    expect(existsSync(untouched)).toBe(false)
+    for (const kept of [checkout(first), ...worked, ...others])
+      expect(existsSync(kept)).toBe(true)
+  })
+
+  it("clears nothing, and says nothing, with no cache", () => {
+    const cache = mkdtempSync(join(tmpdir(), "rr-"))
+    const [clear] = boxCommands({ kind: "checkouts", keep: [] })
+    expect(paste(clear?.command ?? "", cache)).toBe("")
   })
 
   it("puts a starter on the desk once, and opens or runs it there", () => {

@@ -20,7 +20,7 @@
  */
 
 /** Every kind of generated exercise content a phone keeps. */
-export type ContentKind = "wordSets"
+export type ContentKind = "wordSets" | "readings"
 
 export type ContentCache = {
   /** The most the phone keeps; past it, the oldest home holds leaves. */
@@ -30,10 +30,13 @@ export type ContentCache = {
 /**
  * Each kind's cap (policy, CLAUDE.md "Policy limits move with the story").
  * Word sets: 50, the owner's, so the phone still has cards away from home
- * (#3983).
+ * (#3983). Readings: 2 weeks of Rust Rounds' chapters (#4156), the week
+ * open now and the one before, about 25 KB each. They come from where they are published, never from home, so any of
+ * them can be fetched again and none waits on home to leave.
  */
 export const CONTENT_CACHES = {
   wordSets: { cap: 50 },
+  readings: { cap: 2 },
 } as const satisfies Readonly<Record<ContentKind, ContentCache>>
 
 /**

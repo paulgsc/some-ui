@@ -340,6 +340,29 @@ describe("readWeek, a /2 week", () => {
     ])
   })
 
+  it("refuses a reading for a fork or an academy item the ticket doesn't have (RR39)", () => {
+    const reading = {
+      source: "rustonomicon" as const,
+      what: "What a move leaves behind",
+      part: "Its first paragraph",
+      why: "Each option moves something.",
+      minutes: 2,
+      chapter: "tb-101-1",
+      url: "https://doc.rust-lang.org/nomicon/checked-uninit.html",
+    }
+    const value = edited((week) => {
+      ticketOf(week, 0).readings = [
+        { ...reading, for: { kind: "fork", fork: 2 } },
+        { ...reading, for: { kind: "fork", fork: 3 } },
+        { ...reading, for: { kind: "academy", item: 9 } },
+      ]
+    })
+    expect(refused(value)).toEqual([
+      `${TB101}.readings[1].for: TB-101 has 2 forks; there is no fork 3`,
+      expect.stringMatching(/readings\[2\]\.for: .* there is no item 9$/),
+    ])
+  })
+
   it("refuses an exercise naming no word or no fork", () => {
     const value = edited((week) => {
       exerciseOf(week, 0, 0).keywords = []

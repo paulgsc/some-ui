@@ -33,6 +33,88 @@ export type ZoomOptions = {
   readonly ground?: string
 }
 
+/**
+ * What a guide says beside the app's screen (C2742, #2980), in a frame wide
+ * enough for both: which build or part it is (`kicker`), what is shown, and
+ * the taps that reach it (`way`), each by the label of the walk's step that
+ * makes it, in the walk's order. The first `made` of them come before the part
+ * shown and are marked from the start, the next `here` as the part makes each,
+ * and the rest are still to come and never marked (`wayIn` counts both).
+ */
+export type WalkAside = {
+  readonly kicker: string
+  readonly title: string
+  readonly way: ReadonlyArray<string>
+  readonly made: number
+  readonly here: number
+}
+
+/**
+ * Which of `taps` makes each label of `way`, in the walk's order, or null
+ * from the first it hasn't made. Where a label fits more than one, it is the
+ * latest that keeps the order, in the part shown or before it: the tap that
+ * led on to the next of the way, not one the walk then backed out of.
+ */
+export function wayTaps(
+  taps: ReadonlyArray<{ readonly label: string }>,
+  way: ReadonlyArray<string>
+): ReadonlyArray<number | null> {
+  let made = 0
+  for (const { label } of taps) if (label === way[made]) made += 1
+  const at: Array<number | null> = way.map(() => null)
+  let end = taps.length
+  for (let step = made - 1; step >= 0; step -= 1) {
+    do end -= 1
+    while (taps[end]?.label !== way[step])
+    at[step] = end
+  }
+  return at
+}
+
+/**
+ * How many of `way` the whole of `walk` makes before screen `from`, and how
+ * many from there up to screen `to`, as `walkSlice` cuts it; or the first
+ * label the walk never makes in that order. Counted on the whole walk, so a
+ * run-up made twice is never taken for the taps still to come.
+ */
+export function wayIn(
+  walk: WalkFile,
+  way: ReadonlyArray<string>,
+  from: number,
+  to: number
+): Pick<WalkAside, "made" | "here"> | { readonly lost: string } {
+  const start = walk.snips[from]?.atMs ?? 0
+  const end = walk.snips[to]?.atMs ?? Infinity
+  let made = 0
+  let here = 0
+  for (const [step, k] of wayTaps(walk.taps, way).entries()) {
+    const tap = k === null ? undefined : walk.taps[k]
+    if (tap === undefined) return { lost: way[step] ?? "" }
+    if (tap.atMs < start) made += 1
+    else if (tap.atMs < end) here += 1
+  }
+  return { made, here }
+}
+
+/** When, on `walk`'s own timeline, each of `aside`'s taps lands, or null. */
+export function wayTimes(
+  walk: WalkFile,
+  { way, made, here }: WalkAside
+): ReadonlyArray<number | null> {
+  const shown = wayTaps(walk.taps, way.slice(made, made + here))
+  return way.map((_, i) => {
+    if (i < made) return 0
+    const k = shown[i - made] ?? null
+    return k === null ? null : (walk.taps[k]?.atMs ?? null)
+  })
+}
+
+/** `aside` as the composition takes it, with when each of its taps lands. */
+const asideOf = (walk: WalkFile, aside: WalkAside): string => {
+  const { kicker, title, way } = aside
+  return JSON.stringify({ kicker, title, way, at: wayTimes(walk, aside) })
+}
+
 /** The look's variables, as screen-zoom declares them. */
 const lookOf = (
   foot: number,
@@ -126,14 +208,21 @@ export const wholePicture = (
  * held whole, as `wholePicture` holds a screen, showing each of the walk's
  * screens in turn on the walk's own timeline, stretched or pressed to the
  * scene's length but never faster than twice the walk's own speed (C1427):
- * past that the steps the scene has no time for are not shown. A ring
+ * past that the steps the scene has no time for are not shown (a guide's
+ * walk is fitted to its words first, `./walk-words`). A ring
  * marks where each tap lands. `files` are the walk's
  * pictures in its steps' order, under `dir` in the video's folder.
  */
 export function walkPicture(
   walk: WalkFile,
   files: ReadonlyArray<string>,
-  { dir = "walks", foot = 0, theme, ground }: ZoomOptions = {}
+  {
+    dir = "walks",
+    foot = 0,
+    theme,
+    ground,
+    aside,
+  }: ZoomOptions & { readonly aside?: WalkAside } = {}
 ): Composition {
   footOf(foot)
   const placed = files.map((file) => `${dir}/${file}`)
@@ -155,6 +244,7 @@ export function walkPicture(
         taps: walk.taps.map(({ atMs, x, y }) => ({ atMs, x, y })),
         lengthMs: walk.lengthMs,
       }),
+      ...(aside === undefined ? {} : { aside: asideOf(walk, aside) }),
       ...lookOf(foot, theme, ground),
     },
     files: placed,

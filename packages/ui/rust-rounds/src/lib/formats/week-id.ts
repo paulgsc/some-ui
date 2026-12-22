@@ -26,3 +26,10 @@ export const REAL_CODE_FROM = "2026-w53"
  * (C771), moved with the story (C2612).
  */
 export const ACADEMY_ON_CODE_FROM = "2027-w02"
+
+/**
+ * The first week whose tickets point at readings (RR39, #4153): a phone
+ * from before them refuses a week that holds one, so no week does until an
+ * APK that reads them is out. Policy (C771), moved with the story (C2751).
+ */
+export const READINGS_FROM = "2027-w02"

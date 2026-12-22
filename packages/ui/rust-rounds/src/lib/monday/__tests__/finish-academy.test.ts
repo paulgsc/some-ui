@@ -13,6 +13,7 @@ import type { CodeHeads, Prepared } from "@rust-rounds/lib/monday/bundle"
 import { prepare } from "@rust-rounds/lib/monday/bundle"
 import type { WhatIfRun } from "@rust-rounds/lib/monday/finish"
 import { finish, programsOf, whatIfsOf } from "@rust-rounds/lib/monday/finish"
+import type { Pages } from "@rust-rounds/lib/monday/reader"
 import {
   SAMPLE_BRIEF,
   SAMPLE_NOW,
@@ -97,6 +98,23 @@ const whatIf = {
   expect: "fails",
 }
 
+/** What a week from `FROM` also needs: a reading a ticket (`reader.test.ts` holds those). */
+const reading = {
+  for: { kind: "ticket" },
+  source: "rustonomicon",
+  what: "What a move leaves behind",
+  part: "Its first sentence",
+  why: "Each option moves something.",
+  url: "https://doc.rust-lang.org/nomicon/moves.html",
+  passage: { from: "one two", to: "eleven twelve" },
+  plain: ["In plain words."],
+}
+const page: Pages = () => {
+  const doc = document.implementation.createHTMLDocument()
+  doc.body.innerHTML = "<p>one two three. Ten eleven twelve</p>"
+  return { kind: "page", doc }
+}
+
 /** The sample's values with `items` before the first ticket's academy. */
 function valuesWith(items: ReadonlyArray<unknown>): unknown {
   const values = ValuesSchema.parse(SAMPLE_VALUES)
@@ -110,11 +128,12 @@ function valuesWith(items: ReadonlyArray<unknown>): unknown {
         i === 0
           ? {
               ...ticket,
+              readings: [reading],
               academy: [...items, ...ticket.academy].slice(0, 8),
               // Each week reads real code from each repository it has a clone of.
               code: [{ repo: "some-ui", path: CONFIG, lines: [1, 1] }],
             }
-          : ticket
+          : { ...ticket, readings: [reading] }
       ),
     },
   }
@@ -154,6 +173,7 @@ describe("finish, the academy on real code (RR38)", () => {
       runs: runsShifted(2),
       tried: { "TB-101/academy/2": failed },
       read,
+      page,
     })
     expect(problems(done)).toEqual([])
     const academy = WeekV2Schema.parse(weekOf(done)).tickets[0]?.academy
@@ -172,6 +192,23 @@ describe("finish, the academy on real code (RR38)", () => {
         },
       ],
     })
+    // Each ticket keeps what to read, its minutes counted, never the passage.
+    const { passage: _passage, plain: _plain, ...kept } = reading
+    expect(
+      WeekV2Schema.parse(weekOf(done)).tickets.map((t) => t.readings)
+    ).toEqual(
+      ["tb-101-1", "tb-102-1", "tb-103-1"].map((chapter) => [
+        { ...kept, minutes: 1, chapter },
+      ])
+    )
+    // The passages go to the week's published readings, one chapter each.
+    const readings = done.ok ? done.readings : null
+    expect(readings?.week).toBe(ACADEMY_ON_CODE_FROM)
+    expect(readings?.chapters.map(({ id }) => id)).toEqual([
+      "tb-101-1",
+      "tb-102-1",
+      "tb-103-1",
+    ])
     const { expect: _said, ...written } = whatIf
     expect(academy?.[1]).toEqual({
       ...written,
@@ -203,6 +240,7 @@ describe("finish, the academy on real code (RR38)", () => {
       runs: runsShifted(1),
       tried: { "TB-101/academy/1": failed },
       read,
+      page,
     })
     expect(problems(done)).toEqual([])
     expect(
@@ -220,6 +258,7 @@ describe("finish, the academy on real code (RR38)", () => {
           runs: runsShifted(1),
           tried: tried === undefined ? {} : { "TB-101/academy/1": tried },
           read,
+          page,
         })
       )
     expect(run({ kind: "ran", status: 0, tail: "" })).toEqual([
@@ -237,6 +276,64 @@ describe("finish, the academy on real code (RR38)", () => {
     ])
   })
 
+  it("says every problem of the week and its essays in one round, items refused included (#4117)", () => {
+    const values = valuesWith([
+      {
+        ...tour,
+        stops: [
+          {
+            ...tour.stops[0],
+            code: { ...tour.stops[0]?.code, path: "gone.ts" },
+          },
+        ],
+      },
+      whatIf,
+    ])
+    const said = problems(
+      finish({
+        ...sampled({ "some-ui": UI }, FROM),
+        values: { ...ValuesSchema.parse(values), essays: [] },
+        // No starter was run, so each is said by its own place, after both items.
+        runs: {},
+        tried: { "TB-101/academy/2": { kind: "notApplied", why: "no" } },
+        read,
+      })
+    )
+    for (const each of [
+      /academy item 1 .*gone\.ts/,
+      /academy item 2 .*its patch doesn't apply/,
+      /TB-101's exercise 3 .*hasn't been run with rustc/,
+      /2026-w46 is owed an essay/,
+    ])
+      expect(said).toContainEqual(expect.stringMatching(each))
+    expect(said.filter((line) => /academy item [12] /.test(line))).toHaveLength(
+      2
+    )
+  })
+
+  it("says two tickets share an id, and nothing of the runs they share (#4117)", () => {
+    const values = ValuesSchema.parse(valuesWith([whatIf]))
+    const said = problems(
+      finish({
+        ...sampled({ "some-ui": UI }, FROM),
+        values: {
+          ...values,
+          week: values.week && {
+            ...values.week,
+            tickets: values.week.tickets.map((ticket, i) =>
+              i === 1 ? { ...ticket, id: "TB-101" } : ticket
+            ),
+          },
+        },
+        runs: runsShifted(1),
+        tried: { "TB-101/academy/1": failed },
+        read,
+      })
+    )
+    expect(said).toContainEqual(expect.stringMatching(/used twice/))
+    expect(said.filter((line) => /expects|rustc/.test(line))).toEqual([])
+  })
+
   it("gives each what-if of a week its own name, which names its branch", () => {
     const done = finish({
       ...sampled({ "some-ui": UI }, FROM),
@@ -244,6 +341,7 @@ describe("finish, the academy on real code (RR38)", () => {
       runs: runsShifted(2),
       tried: { "TB-101/academy/1": failed, "TB-101/academy/2": failed },
       read,
+      page,
     })
     expect(problems(done)).toContainEqual(
       expect.stringMatching(
@@ -263,6 +361,7 @@ describe("finish, the academy on real code (RR38)", () => {
       values: valuesWith([noTries, { ...tour, decision: "the oxlint move" }]),
       runs: runsShifted(2),
       read,
+      page,
     })
     expect(problems(done)).toEqual(
       expect.arrayContaining([
@@ -288,6 +387,7 @@ describe("finish, the academy on real code (RR38)", () => {
         values: valuesWith([tour]),
         runs: runsShifted(1),
         read,
+        page,
       })
     )
     expect(before).toContainEqual(
@@ -301,6 +401,7 @@ describe("finish, the academy on real code (RR38)", () => {
         values: valuesWith([tour]),
         runs: runsShifted(1),
         read,
+        page,
       })
     )
     expect(noCode).toContainEqual(

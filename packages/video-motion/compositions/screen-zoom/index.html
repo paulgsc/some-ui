@@ -16,6 +16,11 @@
   before at its time, the walk's own timeline stretched or pressed to the
   scene's length, and a ring opens where each tap lands. Every picture is
   copied in as assets/<picture>; a tap's x and y are CSS px of the picture.
+
+  Given an `aside` (C2742, #2980, a guide's app screen), the screen is held
+  down the frame's left at its height, and beside it, clear of the captions
+  drawn in the frame's lower right, are the words that place it: a kicker, a
+  title and the taps that reach it, each marked as the walk makes it.
 -->
 <html
   lang="en"
@@ -26,6 +31,8 @@
     {"id":"scale","type":"number","label":"Its device pixels per CSS px","default":2},
     {"id":"stops","type":"string","label":"Each region to zoom to, in turn: a JSON list of {x, y, width, height} in CSS px","default":"[]"},
     {"id":"walk","type":"string","label":"A walk to play, or none: JSON {frames: [{picture, atMs}], taps: [{atMs, x, y}], lengthMs}","default":""},
+    {"id":"aside","type":"string","label":"What is said beside the screen, or none: JSON {kicker, title, way: [string], at: [ms or null]}","default":""},
+    {"id":"ink","type":"color","label":"Ink of the words beside","default":"#f4efe6"},
     {"id":"margin","type":"number","label":"CSS px kept around a region","default":24},
     {"id":"foot","type":"number","label":"Share of the frame height kept clear at its foot","default":0},
     {"id":"theme","type":"enum","label":"Theme","default":"mochi-night",
@@ -39,6 +46,16 @@
   <head>
     <meta charset="UTF-8" />
     <style>
+      @font-face {
+        font-family: Display;
+        font-weight: 800;
+        src: url("fonts/barlow-condensed-800.woff2") format("woff2");
+      }
+      @font-face {
+        font-family: Display;
+        font-weight: 600;
+        src: url("fonts/barlow-condensed-600.woff2") format("woff2");
+      }
       * {
         margin: 0;
         padding: 0;
@@ -83,6 +100,46 @@
         background: var(--ground);
         box-shadow: 0 0 0 1px color-mix(in srgb, white 12%, transparent);
       }
+      #aside {
+        position: absolute;
+        color: var(--ink);
+        font-family: Display, sans-serif;
+        font-weight: 600;
+      }
+      #kicker {
+        color: var(--accent);
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+      #title {
+        font-weight: 800;
+        line-height: 1.04;
+      }
+      .way {
+        display: flex;
+        align-items: center;
+      }
+      .way b,
+      .way b i {
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .way b {
+        position: relative;
+        flex: none;
+        border: 3px solid color-mix(in srgb, var(--ink) 45%, transparent);
+        font-weight: 800;
+      }
+      /* The number once its tap lands: over the plain one. */
+      .way b i {
+        position: absolute;
+        inset: -3px;
+        background: var(--accent);
+        color: #2a1a0c;
+        font-style: normal;
+      }
       .ring {
         position: absolute;
         border: solid var(--accent);
@@ -109,6 +166,7 @@
       <div id="room">
         <div id="camera"><img id="shot" alt="" /></div>
       </div>
+      <div id="aside"></div>
     </div>
     <script src="lib/motion.js"></script>
     <script>
@@ -134,10 +192,14 @@
       $("room").style.height = `${frameH * (1 - vars.foot)}px`
       // Where a box is shown: the room above the foot, less an edge.
       const edge = Math.round(Math.min(frameW, frameH) * 0.04)
+      // Beside words, the screen takes the frame's left (`BESIDE_CAPTIONS`
+      // in @some-ui/burn-ins starts where it ends).
+      const ASIDE_LEFT = 0.385
+      const aside = vars.aside === "" ? null : JSON.parse(vars.aside)
       const room = {
         x: edge,
         y: edge,
-        width: frameW - 2 * edge,
+        width: (aside === null ? frameW : frameW * ASIDE_LEFT) - 2 * edge,
         height: frameH * (1 - vars.foot) - 2 * edge,
       }
       /** The camera's key showing `box` (CSS px of the picture) centred in the room. */
@@ -212,6 +274,63 @@
         keys.push([L, whole])
       }
       track(camera, keys)
+
+      // The words beside: there from the first frame, so a scene can be read
+      // as soon as it opens; only each tap's mark comes in, as it lands.
+      if (aside !== null) {
+        const u = frameH / 1080
+        const box = $("aside")
+        Object.assign(box.style, {
+          left: `${frameW * ASIDE_LEFT}px`,
+          top: `${96 * u}px`,
+          width: `${frameW * (1 - ASIDE_LEFT) - 96 * u}px`,
+        })
+        const kicker = make("div", "", box)
+        kicker.id = "kicker"
+        kicker.textContent = aside.kicker
+        kicker.style.fontSize = `${34 * u}px`
+        const title = make("div", "", box)
+        title.id = "title"
+        title.textContent = aside.title
+        Object.assign(title.style, {
+          fontSize: `${76 * u}px`,
+          margin: `${8 * u}px 0 ${30 * u}px`,
+        })
+        const L0 = vars.walk === "" ? 0 : JSON.parse(vars.walk).lengthMs / 1000
+        const pace = L0 > 0 ? Math.max(L / L0, 0.5) : 1
+        aside.way.forEach((words, i) => {
+          const row = make("div", "way", box)
+          Object.assign(row.style, {
+            gap: `${20 * u}px`,
+            fontSize: `${44 * u}px`,
+            marginBottom: `${14 * u}px`,
+          })
+          const dot = make("b", "", row)
+          Object.assign(dot.style, {
+            width: `${54 * u}px`,
+            height: `${54 * u}px`,
+            fontSize: `${32 * u}px`,
+          })
+          dot.appendChild(document.createTextNode(String(i + 1)))
+          const lit = make("i", "", dot)
+          lit.textContent = String(i + 1)
+          const said = make("span", "", row)
+          said.textContent = words
+          const at = aside.at[i]
+          const t = at === null || at === undefined ? null : (at / 1000) * pace
+          track(
+            lit,
+            t === null
+              ? [[0, { opacity: 0 }]]
+              : t <= 0
+                ? [[0, {}]]
+                : [
+                    [t - 0.01, { opacity: 0, scale: 0.6 }],
+                    [t + 0.2, {}],
+                  ]
+          )
+        })
+      }
 
       // A walk, played on the screen held whole: each step's picture over
       // the one before from its time, the walk's timeline at `pace` scene

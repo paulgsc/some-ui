@@ -146,6 +146,24 @@ describe("laidPodcast: the turns end to end, on the podcast's clock", () => {
     expect(laid.value.said).toEqual({ model: "kokoro" })
   })
 
+  it("rests longer before a turn that asks, and as usual before the others", () => {
+    const laid = laidPodcast(
+      VERSION,
+      "kokoro",
+      MADE,
+      new Map([
+        ["k1", 1_500],
+        ["o1", 900],
+      ])
+    )
+    if (!laid.ok) throw new Error(laid.problems.join("\n"))
+    expect(laid.value.turns.map((t) => t.startMs)).toEqual([
+      0,
+      900 + 900,
+      900 + 900 + 2_000 + PODCAST_POLICY.gapMs,
+    ])
+  })
+
   it("lays each turn on its exact length, and ends nothing past the laid audio", () => {
     const quarters = MADE.map((m) => ({ ...m, ms: m.ms + 0.25 }))
     const laid = laidPodcast(VERSION, "kokoro", quarters)

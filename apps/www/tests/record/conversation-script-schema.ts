@@ -5,7 +5,7 @@
  */
 
 import { readFile } from "node:fs/promises"
-import { TITLE_MOST } from "@some-ui/video-render"
+import { PODCAST_POLICY, TITLE_MOST } from "@some-ui/video-render"
 import { z } from "zod"
 
 import { fail, jsonOr } from "./command"
@@ -117,11 +117,40 @@ const ScriptCardSchema = z.discriminatedUnion("kind", [
     source: z.string().min(1),
     push,
   }),
+  /**
+   * A clip drawn for this episode, by its path from the script (C2745): it
+   * plays once, on through the turns that hold it, then holds its last frame.
+   * What a still is to `pic`, this is to `promo`.
+   */
+  z.strictObject({
+    kind: z.literal("clip"),
+    source: z.string().regex(/\.mp4$/u, "an .mp4"),
+  }),
   /** A still of the backgrounds, by name, and its push-in, as a still's. */
   z.strictObject({
     kind: z.literal("pic"),
     name: z.string().min(1),
     push,
+  }),
+  /**
+   * The app itself, walked (C2742, #2980): a folder `motion walk` made, by
+   * its path from the script, and the steps of it to play, from 1, both ends
+   * kept. Beside it, which build or part it is, what is shown, and the taps
+   * that reach it from the app's front screen, each as its step's label.
+   */
+  z.strictObject({
+    kind: z.literal("walk"),
+    source: z.string().min(1),
+    steps: z
+      .tuple([z.number().int().min(1), z.number().int().min(1)])
+      .refine(([first, last]) => first <= last, {
+        error: "its first step comes before its last",
+      })
+      .optional(),
+    // Each on one line beside the phone, so none reaches the captions.
+    kicker: z.string().min(1).max(60),
+    title: z.string().min(1).max(32),
+    way: z.array(z.string().min(1).max(50)).max(6),
   }),
   /** A clip of the backgrounds, by name, that plays on while it is held. */
   z.strictObject({ kind: z.literal("promo"), name: z.string().min(1) }),
@@ -138,6 +167,12 @@ const LineSchema = z.strictObject({
   /** Tin Bird, or the agent's sparrow. */
   who: z.enum(["tb", "sp"]),
   said: z.string().min(1),
+  /**
+   * The silence before the line, in ms, where a new idea or a picture needs
+   * longer than the usual gap (C2744); the first line has none. In a
+   * video the line's scene is up for all of it but the scene before's tail.
+   */
+  rest: z.number().int().min(PODCAST_POLICY.gapMs).max(3_000).optional(),
   card: ScriptCardSchema.optional(),
 })
 const SpanSchema = z

@@ -6,10 +6,11 @@
  * snips and `walk.json` are a function of the app's build and the sample, on
  * one machine.
  *
- * One runner, three stages (C860, C1431): the same steps and the same
+ * One runner, four stages (C860, C1431, C2741): the same steps and the same
  * `walk.json`, whether the app is a built web page in a sandbox
- * (`./stage-sandbox`), the APK on an emulator (`./stage-apk`) or a throwaway
- * Grafana (`./stage-grafana`). A new stage is a new case of `StageSpec`
+ * (`./stage-sandbox`), the APK on an emulator (`./stage-apk`), the APK's own
+ * build in Chromium (`./stage-phone`) or a throwaway Grafana
+ * (`./stage-grafana`). A new stage is a new case of `StageSpec`
  * and of `openStage`'s switch, never a second runner. What a step does is a
  * closed union too (`Action`), each case handled once here.
  *
@@ -43,6 +44,8 @@ import type { ApkStageSpec } from "./stage-apk"
 import { openApkStage, WebViewNotLaidOut } from "./stage-apk"
 import type { GrafanaStageSpec } from "./stage-grafana"
 import { openGrafanaStage } from "./stage-grafana"
+import type { PhoneStageSpec } from "./stage-phone"
+import { openPhoneStage } from "./stage-phone"
 import type { SandboxStageSpec } from "./stage-sandbox"
 import { openSandboxStage } from "./stage-sandbox"
 
@@ -65,6 +68,19 @@ type Action =
   /** Type into a field, which is tapped first, as a person would. */
   | { readonly kind: "type"; readonly target: string; readonly text: string }
   | { readonly kind: "fill"; readonly target: string; readonly text: string }
+  /** Tap a control that asks for a file, and give it `file`, as a person picks one from the phone (C2741). */
+  | { readonly kind: "pick"; readonly target: string; readonly file: string }
+  /**
+   * Make a sample record through the app's own API on the page (C2741), so
+   * a screen that lists the phone's records has some; no tap is shown, and
+   * an answer that isn't a success fails the step.
+   */
+  | {
+      readonly kind: "ask"
+      readonly method: "POST" | "PATCH" | "PUT"
+      readonly path: string
+      readonly body: unknown
+    }
   /** Hold on the screen for a while of real time (a take recording), shown once it has passed. */
   | { readonly kind: "dwell"; readonly ms: number }
   /** Go to another page of the stage's own origin, a path and query (a dashboard's next panel). */
@@ -123,7 +139,11 @@ export type Step = {
 }
 
 /** Where the walk is played: a closed union, one case per stage. */
-type StageSpec = SandboxStageSpec | ApkStageSpec | GrafanaStageSpec
+type StageSpec =
+  | SandboxStageSpec
+  | ApkStageSpec
+  | PhoneStageSpec
+  | GrafanaStageSpec
 
 export type Walk = {
   readonly app: string
@@ -231,6 +251,9 @@ export type ActingStage = {
     reload(): Promise<unknown>
     goto(url: string): Promise<unknown>
     waitForTimeout(ms: number): Promise<void>
+    waitForEvent(event: "filechooser"): Promise<{
+      setFiles(file: string): Promise<void>
+    }>
     evaluate(expression: string): Promise<unknown>
   }
   readonly place: Stage["place"]
@@ -243,7 +266,7 @@ export { WalkFileSchema } from "@some-ui/video-render"
 export type { WalkFile } from "@some-ui/video-render"
 
 /** How long before a step's screen its tap lands, so the ring is seen first. */
-const TAP_LEAD_MS = 400
+export const TAP_LEAD_MS = 400
 
 /** How long an optional tap waits for its control to come. */
 const OPTIONAL_MS = 3_000
@@ -352,6 +375,9 @@ function openStage(
     case "apk": {
       return openApkStage(spec, scheme)
     }
+    case "phone": {
+      return openPhoneStage(spec, chrome(), scheme)
+    }
     case "grafana": {
       if (scheme !== undefined)
         return Promise.reject(
@@ -428,6 +454,27 @@ export async function act(
       const at = await centreOf(stage, label, action.target)
       await page.locator(action.target).first().fill(action.text)
       return at
+    }
+    case "pick": {
+      const at = await centreOf(stage, label, action.target)
+      const [chooser] = await Promise.all([
+        page.waitForEvent("filechooser"),
+        page.locator(action.target).first().click(),
+      ])
+      await chooser.setFiles(action.file)
+      return at
+    }
+    case "ask": {
+      const { method, path, body } = action
+      if (!onStage(path)) throw new Error(`${label}: ${path} leaves the stage`)
+      const status = await page.evaluate(
+        `fetch(${JSON.stringify(path)}, { method: ${JSON.stringify(method)}, headers: { "Content-Type": "application/json" }, body: ${JSON.stringify(JSON.stringify(body))} }).then((r) => r.status)`
+      )
+      if (typeof status !== "number" || status < 200 || status > 299)
+        throw new Error(
+          `${label}: ${method} ${path} answered ${String(status)}`
+        )
+      return null
     }
     case "dwell": {
       await page.waitForTimeout(action.ms)

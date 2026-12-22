@@ -24,7 +24,7 @@
  * - _Proof:_ `take-kit.test.ts` ("VC2", "VC3") runs this monitor over
  *   generated traces of the real `takeKit`; www's
  *   `lib/takes-desk/__tests__/runtime.test.ts` ("VC2", "VC3") over the real
- *   desk; www's `lib/rust-rounds/index.test.tsx` over Rust Rounds on the
+ *   desk; www's `lib/rust-rounds/__tests__/index.test.tsx` over Rust Rounds on the
  *   real desk and the simulated microphone; `TakeEndingWords` and
  *   `VOICE_NOTE_SAID` are `Record`s over every ending. `voiceNoteRuntime`
  *   dispatches the same `stepVoiceNote` the kit embeds, so it is covered

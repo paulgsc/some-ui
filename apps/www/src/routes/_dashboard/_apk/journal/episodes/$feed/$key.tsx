@@ -16,7 +16,7 @@ const Episode =
 /**
  * One episode of a feed (SFEED1, #2731): watch it, share it to YouTube and
  * save its link (ST38, FEED4), under the feed's name and the episode's days
- * or week; opened from a note's take, at the note's moment (`?at=`, TAKES2).
+ * or week; opened from a note or its take, at the note's moment (`?at=`, TAKES2).
  */
 const EpisodePage = (): JSX.Element => {
   const { feed, key }: { feed: Feed; key: string } = Route.useParams()

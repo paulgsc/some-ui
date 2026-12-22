@@ -8,8 +8,10 @@
  */
 import { RustWeek, TicketScreen } from "@rust-rounds/components/rust-week"
 import type { RustcRun } from "@rust-rounds/lib/formats"
-import type { CodeExcerpt } from "@rust-rounds/lib/formats/week"
+import { readingsFile } from "@rust-rounds/lib/formats/chapter"
+import type { CodeExcerpt, Week } from "@rust-rounds/lib/formats/week"
 import { openingOfWeek } from "@rust-rounds/lib/opening"
+import type { AskReadings } from "@rust-rounds/lib/readings"
 import { E0507, E0507_PROGRAM } from "@rust-rounds/lib/rustc-view/fixture"
 import { QUILLMOSS_WEEK } from "@rust-rounds/lib/sample-week"
 import { TALLOWBROOK_WEEK_FILE } from "@rust-rounds/lib/sample-week/tallowbrook"
@@ -24,6 +26,7 @@ import {
   weeksSent,
   weekTicks,
 } from "@rust-rounds/lib/week-play/store"
+import type { TicketStanding } from "@rust-rounds/lib/week-play/words"
 import { WEEK_WORDS } from "@rust-rounds/lib/week-play/words"
 import type { HeldWeek } from "@rust-rounds/lib/weeks"
 import { workSpans } from "@rust-rounds/lib/work-tracker/record"
@@ -234,13 +237,22 @@ describe("a week on the phone (RR13)", () => {
     press(WORDS.toReviewOf(0, 3))
     press(WORDS.back)
     await sayOn(1)
-    press(WORDS.toReview)
+    press(WORDS.back)
+    // The whole ticket said: its own line and the count agree (TC1).
+    const [ticket] = QUILLMOSS_WEEK.tickets
+    const opens = new RegExp(
+      `^${WORDS.ticketLabel(ticket?.id ?? "", ticket?.title ?? "")}`
+    )
+    const line = (): HTMLElement => screen.getByRole("button", { name: opens })
+    expect(line()).toHaveTextContent(WORDS.standing.said)
+    press(WORDS.toReviewOf(1, 3))
     press(WORDS.send(1))
     await settle()
     expect(
       screen.getByText(WORDS.sent.again(QUILLMOSS_WEEK))
     ).toBeInTheDocument()
     press(WORDS.backToWeek)
+    expect(line()).toHaveTextContent(WORDS.standing.sent)
     // Not home's yet: on this phone, until home is in reach.
     expect(
       screen.getByText(/1 of 3 answered, is on this phone\./)
@@ -253,6 +265,12 @@ describe("a week on the phone (RR13)", () => {
     if (second === undefined) throw new Error("tickets")
     press(new RegExp(`^${WORDS.ticketLabel(second.id, second.title)}`))
     await sayOn(2)
+    press(WORDS.back)
+    press(opens)
+    await sayOn(1)
+    press(WORDS.back)
+    expect(line()).toHaveTextContent(WORDS.standing.resaid)
+    press(opens)
     press(WORDS.toReview)
     press(WORDS.sendAgain(2))
     await settle()
@@ -491,6 +509,90 @@ describe("a take per point (RR24)", () => {
     ).toBeNull()
   })
 
+  it("counts a ticket answered by several points once: Sent, the brief, and read back (TC1)", async () => {
+    const storage = inMemoryStorage()
+    const simulated = simulatedPattern({
+      options: { ...ONE_TAKE, send: "on-confirm" },
+    })
+    const phone = {
+      ...ports(storage, simulated),
+      week: withPoints(3),
+      perPoint: true,
+    }
+    const { unmount } = render(<RustWeek ports={phone} />)
+    await settle()
+    const [first] = QUILLMOSS_WEEK.tickets
+    if (first === undefined) throw new Error("tickets")
+    const opens = new RegExp(`^${WORDS.ticketLabel(first.id, first.title)}`)
+    /** Says point `n`, from the brief, and comes back to it. */
+    const sayPoint = async (n: number): Promise<void> => {
+      press(opens)
+      const toVoice = screen.queryByRole("button", {
+        name: WORDS.flow.read.toVoice,
+      })
+      if (toVoice !== null) fireEvent.click(toVoice)
+      const open = screen.queryByRole("button", {
+        name: WORDS.points.open(n, `point ${n}`),
+      })
+      if (open !== null) fireEvent.click(open)
+      const card = screen.getByRole("region", {
+        name: `${first.id} · ${WORDS.flow.steps.voice}`,
+      })
+      fireEvent.click(takeButton(card))
+      await settle(2_000)
+      fireEvent.click(takeButton(card))
+      await settle()
+      press(WORDS.back)
+    }
+    const stands = (as: TicketStanding): void => {
+      expect(screen.getByRole("button", { name: opens })).toHaveTextContent(
+        WORDS.standing[as]
+      )
+    }
+    stands("open")
+    await sayPoint(2)
+    await sayPoint(3)
+    stands("said")
+    press(WORDS.toReviewOf(1, 3))
+    press(WORDS.send(2))
+    await settle()
+    expect(screen.getByText(WORDS.sent.title(1, 3))).toBeInTheDocument()
+    press(WORDS.backToWeek)
+    stands("sent")
+    expect(
+      screen.getByText(/1 of 3 answered, is on this phone\./)
+    ).toBeInTheDocument()
+    unmount()
+
+    // Home has it; then a point said again stands so, until sent.
+    const near = render(
+      <RustWeek ports={{ ...phone, homeHolds: () => true }} />
+    )
+    await settle()
+    expect(
+      screen.getByText(/^Home has your send from .*: 1 of 3 answered\.$/)
+    ).toBeInTheDocument()
+    await sayPoint(3)
+    stands("resaid")
+    near.unmount()
+
+    const at = weeksSent(storage).list()?.[0]?.at ?? ""
+    render(
+      <RustWeek
+        ports={{
+          ...phone,
+          now: () => Date.parse(QUILLMOSS_WEEK.due) + 60_000,
+          homeRecord: recordSaying(() => Promise.resolve({ kind: "sent", at })),
+        }}
+      />
+    )
+    await settle()
+    expect(
+      screen.getByText(WORDS.closed.title(QUILLMOSS_WEEK))
+    ).toBeInTheDocument()
+    expect(screen.getByText(WORDS.sent.title(1, 3))).toBeInTheDocument()
+  })
+
   it("shows the filter once a ticket has more points than fit at a glance", async () => {
     render(
       <RustWeek ports={{ ...ports(), week: withPoints(8), perPoint: true }} />
@@ -520,6 +622,9 @@ describe("a take per point (RR24)", () => {
  * exercise ticked, then a pick at a fork beside its take. Each mark, tick
  * and pick is kept, and the week opens again where it was left.
  */
+// jsdom has no layout, so nothing to scroll to.
+Element.prototype.scrollIntoView = (): void => undefined
+
 describe("a ticket's flow (RR25, RR29)", () => {
   const read = readWeek(TALLOWBROOK_WEEK_FILE)
   if (!read.ok) throw new Error("the /2 sample reads")
@@ -698,6 +803,21 @@ describe("a ticket's flow (RR25, RR29)", () => {
     }
     const { unmount } = render(<RustWeek ports={phone} />)
     await settle()
+    // The brief clears other weeks' code from the box, keeping this week's (#4117).
+    fireEvent.click(
+      screen.getByRole("button", { name: FLOW.commands.openClear })
+    )
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: `${FLOW.commands.copy}: ${FLOW.commands.does.clearCheckouts}`,
+      })
+    )
+    await settle()
+    expect(copied.splice(0)).toEqual([
+      expect.stringContaining(
+        `! -name '${excerpt.repo}@${excerpt.commit.slice(0, 12)}'`
+      ),
+    ])
     press(new RegExp(`^${WORDS.ticketLabel(first.id, first.title)}`))
     const readPage = screen.getByRole("region", {
       name: `${first.id} · ${FLOW.steps.read}`,
@@ -801,6 +921,97 @@ describe("a ticket's flow (RR25, RR29)", () => {
     await settle()
     expect(copied[0]).toContain(`-b 'academy/${week.id}/no-stale-guard'`)
     expect(copied[0]).toMatch(/&& \{\npnpm exec vitest run x\n\}$/)
+    unmount()
+  })
+
+  it("opens each reading from its place, in the app, and comes back (RR39, RR40)", async () => {
+    vi.setSystemTime(new Date("2026-11-19T18:00:00Z"))
+    const url =
+      "https://doc.rust-lang.org/reference/types/closure.html#capture-modes"
+    const reading = {
+      source: "rust-reference" as const,
+      part: "The four modes",
+      why: "Each option rests on one of them.",
+      minutes: 2,
+      url,
+    }
+    const readings: NonNullable<Week["tickets"][number]["readings"]> = [
+      {
+        ...reading,
+        for: { kind: "ticket" },
+        what: "On the ticket",
+        chapter: "t-1",
+      },
+      {
+        ...reading,
+        for: { kind: "fork", fork: 2 },
+        what: "On fork 2",
+        chapter: "t-2",
+      },
+      {
+        ...reading,
+        for: { kind: "academy", item: 1 },
+        what: "On item 1",
+        chapter: "t-3",
+      },
+    ]
+    const week = {
+      ...read.week,
+      tickets: [{ ...first, readings }, ...read.week.tickets.slice(1)],
+    }
+    // Published without the last, as while a folded-in ticket's is on its way.
+    const body = readingsFile(
+      week.id,
+      ["t-1", "t-2"].map((id) => ({
+        id,
+        what: id,
+        passage: [
+          { kind: "text", text: `The passage of ${id}.`, depth: 0 },
+          { kind: "item", mark: "1.", text: "Its first item.", depth: 0 },
+          { kind: "code", code: "let c = 1;", depth: 1 },
+        ],
+        credit: "Whose it is.",
+        url,
+        plain: [`What ${id} says.`],
+      }))
+    )
+    const askReadings = vi.fn<AskReadings>(() =>
+      Promise.resolve({ kind: "file", body })
+    )
+    const phone = {
+      ...ports(inMemoryStorage()),
+      week: { ...FLOWED, week },
+      perPoint: true,
+      askReadings,
+    }
+    const { unmount } = render(<RustWeek ports={phone} />)
+    await settle()
+    const asked = askReadings.mock.calls.length
+    press(new RegExp(`^${WORDS.ticketLabel(first.id, first.title)}`))
+    expect(screen.queryByText("On item 1")).toBeNull()
+    press(/^On fork 2/)
+    expect(screen.getByText("The passage of t-2.")).toBeInTheDocument()
+    expect(screen.getByText("What t-2 says.")).toBeInTheDocument()
+    expect(screen.getByText("Whose it is.")).toBeInTheDocument()
+    expect(
+      screen.getByRole("link", { name: FLOW.readings.source })
+    ).toHaveAttribute("href", url)
+    // The step gives way whole, and is as it was on the way back.
+    expect(screen.queryByText(FLOW.read.toAcademy)).toBeNull()
+    press(FLOW.readings.back(first.id))
+    expect(screen.getByRole("button", { name: /^On fork 2/ })).toHaveFocus()
+    press(FLOW.read.toAcademy)
+    press(new RegExp(first.academy[0]?.title.slice(0, 12) ?? ""))
+    // Opening one this phone lacks asks again by itself, as Try again does.
+    press(/^On item 1/)
+    await settle()
+    expect(screen.getByText(FLOW.readings.missed)).toBeInTheDocument()
+    expect(askReadings.mock.calls.length).toBe(asked + 1)
+    press(FLOW.readings.askAgain)
+    await settle()
+    expect(askReadings.mock.calls.length).toBe(asked + 2)
+    press(FLOW.readings.back(first.id))
+    expect(screen.getByText(FLOW.exercise.clarity)).toBeInTheDocument()
     unmount()
   })
 

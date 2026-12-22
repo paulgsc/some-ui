@@ -62,7 +62,7 @@ describe("the safe area", () => {
 
   it.each(
     THEME_IDS.flatMap((id) =>
-      (["sideline-talk", "sideline-card"] as const).map((layout) => ({
+      (["sideline-talk", "sideline-card", "beside"] as const).map((layout) => ({
         id,
         layout,
       }))
@@ -77,16 +77,20 @@ describe("the safe area", () => {
         g.layout === "ember"
       )
         throw new Error("no captions band")
+      const band =
+        g.layout === "beside"
+          ? g.regions["beside-captions"]
+          : g.regions.captions
       const theme = sizedFor(THEMES[id], g)
       const row = [{ text: "MMMM" }]
       const { box, chip } = layoutCaption([row, row], theme, g, {
         name: "WWWWWWWWWWWWWWWW",
         whose: "owner",
       })
-      expect(inside(box, g.regions.captions)).toBe(true)
+      expect(inside(box, band)).toBe(true)
       if (theme.speaker !== undefined) {
         expect(chip).toBeDefined()
-        expect(chip && inside(chip.box, g.regions.captions)).toBe(true)
+        expect(chip && inside(chip.box, band)).toBe(true)
       }
     }
   )
