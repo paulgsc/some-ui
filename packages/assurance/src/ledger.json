@@ -3466,10 +3466,12 @@
           "proof": [
             "server:apps/servers/file_host/src/clips/pass.rs#each_frame_home_lacks_is_kept_once_as_checked",
             "server:apps/servers/file_host/src/clips/pass.rs#a_walk_that_does_not_match_the_index_is_not_kept",
-            "server:apps/servers/file_host/src/clips/pass.rs#a_legacy_frame_is_held_to_its_pinned_digest"
+            "server:apps/servers/file_host/src/clips/pass.rs#a_legacy_frame_is_held_to_its_pinned_digest",
+            "server:infra/prometheus/rules/home.test.yml#ClipsStale"
           ],
           "watch": {
-            "by": "none"
+            "by": "alert",
+            "ref": "server:infra/grafana/provisioning/alerting/home-alerts.yml"
           },
           "amendments": []
         },
@@ -7438,7 +7440,7 @@
       ],
       "signals": [
         {
-          "says": "Each clips pass logs what it kept and every failure by kind (a mismatched walk, a legacy frame not its pinned bytes, a frame that isn't a PNG); nothing tells Slack yet.",
+          "says": "Each clips pass logs what it kept and every failure by kind (a mismatched walk, a legacy frame not its pinned bytes, a frame that isn't a PNG); what a pass couldn't take and asks for again is held open (failures_open, step take), and a walk rejected and removed is counted (failures_total, step walk_rejected), so HomeFailuresOpen and HomeFailures tell Slack (server#1221).",
           "status": "live",
           "ref": "server:apps/servers/file_host/src/clips.rs"
         },
@@ -7446,6 +7448,11 @@
           "says": "A walk the render worker could not run is on the phone's Renders page as failed, its whole log on home's drive.",
           "status": "live",
           "ref": "server:apps/servers/file_host/src/feeds/renders.rs"
+        },
+        {
+          "says": "Each pass stamps when it started, and ClipsStale tells Slack when none has for 2 hours: the loop stopped while its process runs (server#809).",
+          "status": "live",
+          "ref": "server:infra/prometheus/rules/home.yml"
         }
       ],
       "checks": []
