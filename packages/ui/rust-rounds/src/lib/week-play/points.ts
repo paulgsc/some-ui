@@ -71,12 +71,12 @@ export function itemOf(item: string): ItemOf {
  * what every "n of m" of a week's tickets counts.
  *
  * TC1: every line that says how many of a week's tickets are said or sent
- * counts tickets, never takes or answers. Family: the line (the brief's said
- * and sent, Sent, Read back, Practice's card before a send, after it and once
- * closed) by how a ticket is answered (whole, by one point, by several, not at
- * all). Proof: `components/rust-week/index.test.tsx` and `entry.test.ts` read
- * each line for a ticket answered by several points; the other answers are
- * read beside it, on this function.
+ * counts tickets, never takes or answers, and a ticket's own line on the
+ * brief agrees with it. Family: the line (the brief's said, sent and held,
+ * each ticket's standing, Sent, Read back, Practice's card before a send,
+ * after it and once closed) by how a ticket is answered (whole, or by
+ * several points). Proof: `components/rust-week/index.test.tsx` and
+ * `entry.test.ts` read each line both ways.
  */
 export const ticketsIn = (items: ReadonlyArray<string>): ReadonlySet<string> =>
   new Set(

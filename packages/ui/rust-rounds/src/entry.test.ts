@@ -78,7 +78,7 @@ describe("Practice Home's line for the week (RR13)", () => {
         take("2026-w46:QM-311:2"),
         take("2026-w46:QM-311"),
         take("2026-w46:QM-312:1"),
-        // None of these answers a ticket of the week.
+        // Superseded, for something else, or another week's: none counts.
         take("2026-w46:QM-313:1", { standing: "earlier" }),
         take("2026-w46:QM-313:read:friction"),
         take("2026-w46:opening:1"),

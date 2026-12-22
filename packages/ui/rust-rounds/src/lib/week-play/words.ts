@@ -151,7 +151,7 @@ export const WEEK_WORDS = {
     open: "Not said",
     said: "Said, on this phone",
     sent: "Sent",
-    resaid: "Said again, on this phone until you send",
+    resaid: "Said more since, on this phone until you send",
     unanswered: "Not answered",
   } satisfies Record<TicketStanding, string>,
   /** What a ticket's program did, in a word, once home ran it. */

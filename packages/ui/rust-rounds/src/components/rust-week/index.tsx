@@ -108,25 +108,43 @@ type Parts = {
   readonly dispatch: Dispatch
 }
 
-/** The take the last send holds for `ticket`, if it holds one. */
-const sentTake = (state: WeekState, ticket: string): string | null =>
-  state.sent?.answers.find((each) => each.ticket === ticket)?.take ?? null
+/** The takes the last send holds for `ticket`: its own, or its points' (RR24). */
+const sentTakes = (state: WeekState, ticket: string): ReadonlyArray<string> =>
+  (state.sent?.answers ?? [])
+    .filter((each) => each.ticket === ticket)
+    .map(({ take }) => take)
 
-/** Whether `ticket`'s take now is another than the one last sent. */
-const saidAgain = (state: WeekState, ticket: string): boolean => {
-  const current = currentTakeOf(state.takes, ticketLine(state.draft.id, ticket))
-  return current !== null && current.id !== sentTake(state, ticket)
-}
-
-/** Where a ticket stands: on this phone, sent, or said again since. */
-function standing(
+/** Whether `ticket`, or a point of it, has a take now that the last send lacks. */
+const saidAgain = (
   { machine, state }: Pick<Parts, "machine" | "state">,
   ticket: string
+): boolean => {
+  const sent = sentTakes(state, ticket)
+  return machine.spec.items.some((item) => {
+    if (itemOf(item).ticket !== ticket) return false
+    const current = currentTakeOf(state.takes, ticketLine(state.draft.id, item))
+    return current !== null && !sent.includes(current.id)
+  })
+}
+
+/** The tickets said, whole or by any point (RR24). */
+const ticketsSaid = ({
+  machine,
+  state,
+}: Pick<Parts, "machine" | "state">): ReadonlySet<string> =>
+  ticketsIn(
+    machine.spec.items.filter((item) => machine.answered(state, item) !== null)
+  )
+
+/** Where a ticket stands: on this phone, sent, or said more since. */
+function standing(
+  parts: Pick<Parts, "machine" | "state">,
+  ticket: string
 ): TicketStanding {
-  if (sentTake(state, ticket) === null) {
-    return machine.answered(state, ticket) === null ? "open" : "said"
+  if (sentTakes(parts.state, ticket).length === 0) {
+    return ticketsSaid(parts).has(ticket) ? "said" : "open"
   }
-  return saidAgain(state, ticket) ? "resaid" : "sent"
+  return saidAgain(parts, ticket) ? "resaid" : "sent"
 }
 
 /** What the ticket's program did, as the brief says it in a word. */
@@ -172,18 +190,10 @@ const Brief = (
     onFocus?: () => void
   }
 ): JSX.Element => {
-  const { machine, state, dispatch, held } = props
+  const { machine, dispatch, held } = props
   const { week } = held
   const { flow } = props
-  // Tickets said, whole or by any point (RR24).
-  const said = new Set(
-    machine.spec.items
-      .filter(
-        (item) =>
-          openingOf(item) === null && machine.answered(state, item) !== null
-      )
-      .map((item) => itemOf(item).ticket)
-  ).size
+  const said = ticketsSaid(props).size
   const { holds, last } = props.atHome
   const of = week.tickets.length
   return (
@@ -299,23 +309,25 @@ const TicketHead = ({
   held,
   ticket,
   n,
+  machine,
   state,
   heard,
-}: {
+}: Pick<Parts, "machine" | "state"> & {
   held: HeldWeek
   ticket: Ticket
   n: number
-  state: WeekState
   heard: WeekHeard
 }): JSX.Element => {
-  const home = sentTake(state, ticket.id)
+  const [home] = sentTakes(state, ticket.id)
   return (
     <>
       <TicketBody held={held} ticket={ticket} n={n} />
-      {home !== null && (
+      {home !== undefined && (
         <section className="flex flex-col gap-2">
           <p className="text-muted-foreground text-sm">
-            {saidAgain(state, ticket.id) ? WORDS.home.again : WORDS.home.holds}
+            {saidAgain({ machine, state }, ticket.id)
+              ? WORDS.home.again
+              : WORDS.home.holds}
           </p>
           <HeardLine words={heard[home]} />
         </section>
@@ -838,6 +850,7 @@ const Screen = (
                 held={held}
                 ticket={ticket}
                 n={n}
+                machine={props.machine}
                 state={state}
                 heard={props.heard}
               />
