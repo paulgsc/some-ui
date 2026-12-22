@@ -36,6 +36,7 @@ const byKind = MEDIA_KINDS.flatMap((kind) => [
   W.restartLine(kind),
   W.notSaved.file(kind),
   W.notSaved.restart(),
+  W.notSaved.file(null),
   W.cantPlay(kind),
   W.replace.title(kind),
   W.replace.body(3, 1, kind),

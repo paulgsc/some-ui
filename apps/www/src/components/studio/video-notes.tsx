@@ -10,6 +10,7 @@
  */
 import type { JSX, MouseEvent, SyntheticEvent } from "react"
 import {
+  useCallback,
   useEffect,
   useMemo,
   useReducer,
@@ -387,11 +388,13 @@ const Player = ({
     const box = event.currentTarget.getBoundingClientRect()
     setMenu({ x: event.clientX - box.left, y: event.clientY - box.top })
   }
+  /** The element, held for the player's actions; one callback per mount. */
+  const bindMedia = useCallback((element: HTMLMediaElement | null): void => {
+    media.current = element
+  }, [])
   /** What the `<video>` and the `<audio>` both say to the player. */
   const heard = {
-    ref: (element: HTMLMediaElement | null): void => {
-      media.current = element
-    },
+    ref: bindMedia,
     src,
     onPlay: (): void => {
       setPlaying(true)
@@ -406,19 +409,31 @@ const Player = ({
     onLoadedMetadata: (event: SyntheticEvent<HTMLMediaElement>): void =>
       setDurationMs(momentOf(event.currentTarget.duration)),
   }
-  /** A tap plays or pauses; a long press opens the menu. */
-  const tapSurface = (className: string, label?: string): JSX.Element => (
+  /**
+   * A tap plays or pauses; a long press opens the menu. With `children` they
+   * name it; with none (a video's picture), its label does.
+   */
+  const tapSurface = (
+    className: string,
+    children?: JSX.Element
+  ): JSX.Element => (
     <button
       type="button"
       className={className}
-      aria-label={playing ? WORDS.pause : WORDS.play}
+      aria-label={
+        children === undefined
+          ? playing
+            ? WORDS.pause
+            : WORDS.play
+          : undefined
+      }
       onClick={() => {
         if (menu !== null) setMenu(null)
         else toggle()
       }}
       onContextMenu={onContextMenu}
     >
-      {label}
+      {children}
     </button>
   )
   const pauseNote =
@@ -488,10 +503,15 @@ const Player = ({
           <>
             {/* oxlint-disable-next-line jsx-a11y/media-has-caption, one-owner/no-local-audio -- Captions: audio's words are in the script it was read from. VC4: the owner's file, not a take, played as the video beside it is, and paused when the page is hidden (above). */}
             <audio {...heard} />
-            {/* No picture: the file's name, and the play position below, carry it. */}
+            {/* No picture: whether it plays, the file's name, and the position below carry it. */}
             {tapSurface(
-              "absolute inset-0 truncate px-4 text-left text-sm font-medium",
-              file.name
+              "absolute inset-0 flex items-center gap-3 px-4 text-left text-sm",
+              <>
+                <span className="shrink-0 font-semibold">
+                  {playing ? WORDS.pause : WORDS.play}
+                </span>
+                <span className="min-w-0 truncate">{file.name}</span>
+              </>
             )}
           </>
         )}
@@ -706,14 +726,16 @@ export const VideoNotesScreen = ({
   )
   const { working } = state
   const kept = working.kind === "working" ? working.notes : []
+  /** What the file loaded is; null while none is. */
+  const loaded = working.kind === "working" ? working.file.kind : null
   // Nothing loaded yet says nothing of a kind; a video, as before #4125.
-  const kind = working.kind === "working" ? working.file.kind : "video"
+  const kind = loaded ?? "video"
   const waitingNow = working.kind === "working" ? waiting(working).length : 0
   return (
     <div className="flex flex-col gap-3">
       <SendingNotice sending={sending} letGo={notes.letGoDownload} />
       {refused !== null && (
-        <Notice tone="danger">{WORDS.notSaved[refused](kind)}</Notice>
+        <Notice tone="danger">{WORDS.notSaved[refused](loaded)}</Notice>
       )}
       {state.asking !== null && (
         <Replacing

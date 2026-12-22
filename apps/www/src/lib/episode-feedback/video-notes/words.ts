@@ -102,8 +102,11 @@ export const VIDEO_NOTES_WORDS = {
       `Nothing was downloaded. ${summary ?? "The phone couldn't make the zip. Try again."}`,
   },
   notSaved: {
-    file: (kind: MediaKind): string =>
-      `The phone couldn't keep the change, so this ${noun(kind)} stays. Try again.`,
+    /** `kind`: the file loaded before, null when none was. */
+    file: (kind: MediaKind | null): string =>
+      kind === null
+        ? "The phone couldn't keep this file. Try again."
+        : `The phone couldn't keep the change, so this ${noun(kind)} stays. Try again.`,
     restart: (): string =>
       "The phone couldn't start over, so these notes stay. Try again.",
   },
