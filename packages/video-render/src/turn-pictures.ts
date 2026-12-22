@@ -67,9 +67,9 @@ export type TurnPicture = {
  * How a promo plays on (C771: policy): a scene that would come this close
  * to the clip's end starts it over instead, so no scene ends on the clip's
  * last frame held. One that plays `once` holds that frame, `frameMs` long at
- * the least.
+ * the least, so a clip of 10 frames a second or more has one to hold.
  */
-export const PROMO_POLICY = { tailMs: 200, frameMs: 40 } as const
+export const PROMO_POLICY = { tailMs: 200, frameMs: 100 } as const
 
 /** A scene in order: its turn, how long it runs, and whether it shows a card. */
 export type SceneSlot = {

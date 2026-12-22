@@ -153,7 +153,7 @@ quotes.
   episode by code, by its path from the script (C2745). It plays once, on through the turns that
   hold it, then holds its last frame. Draw it to the cards window (1260x760 in
   `conversation-wide` v2) and time each change to its word on the video's clock, where a
-  scene is its line plus a lead (200 ms, or its rest less 300 ms) and a 300 ms tail. One
+  scene is its line plus a lead (200 ms, or its rest less 300 ms where that is longer) and a 300 ms tail. One
   picture for each key moment, and little else on screen. The clip and its code stay with the episode, never in the repo.
 - **Charts, code and treemaps get the screen to themselves,** with no footage behind them.
   Show real code at its commit, never a simulated terminal.

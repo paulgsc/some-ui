@@ -35,6 +35,8 @@ import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { parseArgs } from "node:util"
 
+import { CONVERSATION_POLICY } from "@some-ui/video-render"
+
 import { fail, here, runCommand } from "./command"
 import {
   EpisodeSchema,
@@ -192,6 +194,11 @@ async function main(): Promise<void> {
       ])
     return [{ id: id(row.n), voice: EXPLAINER_CAST[row.who], said: row.said }]
   })
+  // Before a line is voiced: the video stage would refuse it at the end.
+  if (lines.length > CONVERSATION_POLICY.turnsMost)
+    fail([
+      `${String(lines.length)} turns: a conversation holds at most ${String(CONVERSATION_POLICY.turnsMost)}`,
+    ])
   const owners = lines.some((l) => l.voice === "owner")
   if (owners && !process.env["DRIVE_SA_KEY_B64"])
     fail(["a line in the owner's voice needs DRIVE_SA_KEY_B64 set"])
