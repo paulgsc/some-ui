@@ -66,7 +66,6 @@ import type {
 } from "@/lib/my-data"
 import {
   isKind,
-  isWhole,
   kindOf,
   offersDelete,
   overviewOf,
@@ -580,8 +579,15 @@ export const MyDataRecordings = ({
     ofOne: of !== null,
   })
   const records = inView(figures, view.items, shows)
-  // What is counted is in hand: all of it, or all this phone's.
-  const whole = isWhole(view) || phoneAlone(shows)
+  // What is counted is in hand: this phone's, and home's where any is its.
+  const whole = unread !== null && (view.whole || phoneAlone(shows))
+  /** Why nothing is added up, once nothing more is being read. */
+  const partly =
+    unread === null
+      ? null
+      : view.home === "read"
+        ? MY_DATA.figure.partly(view.items.length, view.notes)
+        : MY_DATA.figure.notCounted
   const since = records.at(-1)?.at ?? null
   const waitsOn =
     onDelete !== undefined && view.items.some((item) => item.deletable)
@@ -672,9 +678,7 @@ export const MyDataRecordings = ({
       ) : reading ? (
         <Reading>{MY_DATA.figure.reading}</Reading>
       ) : (
-        <p className="text-muted-foreground text-sm">
-          {MY_DATA.figure.partly(view.items.length, view.notes)}
-        </p>
+        <p className="text-muted-foreground text-sm">{partly}</p>
       )}
       {!whole && reading ? null : (
         <Section title={MY_DATA.figure.list}>
@@ -700,7 +704,8 @@ export const MyDataRecordings = ({
                 ? undefined
                 : (ids): void => onDelete(of, ids)
             }
-            empty={MY_DATA.kind.empty}
+            // Of part of a list, it can't be said that there are none.
+            empty={whole ? MY_DATA.kind.empty : null}
           />
         </Section>
       )}
@@ -824,10 +829,18 @@ const RecordingsList = ({
   )
   const state = useMyData(page, note)
   const data = phoneMyData()
+  // What plays has its Stop on its row, which another view may not list.
+  const shown = pageOfView(shows)
+  useEffect(() => data.stop, [data, shown])
   const { sheet, deleting } = useDeleting()
   const takeUses = phoneTakeUses()
   const uses = useSyncExternalStore(takeUses.subscribe, takeUses.getSnapshot)
   const sources = useSyncExternalStore(about.subscribe, about.getSnapshot)
+  // Until the runtime has this page, what it holds is the last one's.
+  const mine =
+    state.page.at === "recordings" &&
+    state.page.of === of &&
+    state.page.phoneOnly === phoneOnly
   const view = kindOf(
     of,
     state.page.at === "recordings" ? state.page.of : null,
@@ -862,7 +875,9 @@ const RecordingsList = ({
         shows={shows}
         by={by}
         onBy={onBy}
-        reading={state.list === "reading"}
+        reading={
+          !mine || state.list === "reading" || state.home.kind === "reading"
+        }
         unread={unread}
         playing={state.playing}
         fetching={state.fetching}

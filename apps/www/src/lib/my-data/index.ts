@@ -63,7 +63,7 @@ import type { WordSetsPage } from "./word-sets-runtime"
 import { createWordSetsPage } from "./word-sets-runtime"
 
 export type { KindItem, Of, Overview, Where } from "./model"
-export { isKind, isWhole, kindOf, overviewOf, WHERE_ORDER } from "./model"
+export { isKind, kindOf, overviewOf, WHERE_ORDER } from "./model"
 export type { DeletableKind, DeleteSheet, Receipt } from "./deleting"
 export { offersDelete } from "./deleting"
 export type { Deleting } from "./deleting-runtime"
@@ -86,8 +86,8 @@ async function askHome(
   return reading
 }
 
-/** The most pages of home's list one page of My data reads: 50 takes each. */
-const EVERY_PAGES = 100
+/** The most pages of home's list one page of My data reads, 50 takes each: far past what home keeps, so a list with no end stops. */
+const EVERY_PAGES = 1_000
 
 /**
  * Every recording home keeps of `of`, page after page, through Takes' one

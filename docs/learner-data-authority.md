@@ -525,7 +525,7 @@ declared (checked by reading every call site and by the tests named).
   whose figure counts more than that answer lists, home's whole list of its
   kind or of every kind through Takes on home's read (`lib/take-library`'s
   `takesHome.takes`: one `GET /voice-notes/takes` a page of it, one after
-  another, at most a hundred, each time such a page opens on what it doesn't
+  another, at most a thousand, each time such a page opens on what it doesn't
   hold already or is dragged down, and none once the page went; C2779); while the link is busy with another run, which sends nothing, it
   asks again a second later, at most ten times in all; #2476, whose page
   shows home's counts), its Deleted page asking home what it deleted
@@ -811,7 +811,7 @@ declared (checked by reading every call site and by the tests named).
   or has anything but the Takes screens and My data's `askEvery`
   (`lib/my-data/index.ts`) read through its `takesHome.takes`, or `askEvery`
   read but where `lib/my-data/state.ts`'s `wantsEvery` says the page still
-  needs it, past a hundred pages, or once the page went; one that has
+  needs it, past a thousand pages, or once the page went; one that has
   `attention.ts` send anything but one `GET` of `ATTENTION_PATH` per read
   and one `POST` of `actPath(id)` per act or ask to hear again, lets anything
   but `lib/take-reconcile` and `lib/hear-again` call it, or has

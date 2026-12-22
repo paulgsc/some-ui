@@ -94,7 +94,19 @@ const FEWER = {
   ...HOME,
   kept: {
     ...HOME.kept,
-    kinds: HOME.kept.kinds.map((k) => ({ ...k, notes: 50 })),
+    // As `EVERY` adds up: a page takes apart only what matches home's counts.
+    kinds: HOME.kept.kinds.map((kind) => {
+      const its = EVERY.notes.filter((note) => note.of === kind.of)
+      return {
+        ...kind,
+        notes: its.length,
+        bytes: its.reduce(
+          (n, note) => n + (note.recordingLetGoAt === null ? note.size : 0),
+          0
+        ),
+        setAside: its.filter((note) => note.setAsideAt !== null).length,
+      }
+    }),
   },
 } satisfies HomeReading
 

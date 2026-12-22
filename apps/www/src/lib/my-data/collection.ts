@@ -11,7 +11,8 @@ import { formatSize } from "@some-ui/core-utils"
  *   episode or the spoken card it was said for (C2701) and, among several
  *   kinds, its own kind's page.
  * - **The figures** are how much room and how many, and come apart by kind,
- *   by the week it was recorded (C2780) and by where it is kept.
+ *   by the week each was recorded, by the week it reached home, as the growth
+ *   chart counts them (C2780), and by where it is kept.
  *
  * Each recording's preview (Play) and its own acts are the page's, which
  * holds the runtime. Every word is `./words`'.
@@ -49,8 +50,20 @@ export type RecordingParts = {
   readonly kind: Of
   /** The Monday of the week it was recorded, `YYYY-MM-DD`. */
   readonly week: string
+  /** The Monday of the week it reached home, or `NOT_ARRIVED`. */
+  readonly arrived: string
   readonly place: Where
 }
+
+/** The part of the recordings home doesn't hold, by when each reached it. */
+const NOT_ARRIVED = "none"
+
+const isMonday = (value: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(value)
+
+const arrivedLabel = (week: string): string =>
+  week === NOT_ARRIVED
+    ? MY_DATA.figure.notHome
+    : MY_DATA.figure.arrived(weekOf(week))
 
 export type Side = "onHome" | "notHome"
 
@@ -155,7 +168,19 @@ export const recordingsOf = (
           of: (item) => mondayOf(new Date(item.at)),
           key: ownKey,
           label: (week) => MY_DATA.figure.week(weekOf(week)),
-          is: (value): value is string => /^\d{4}-\d{2}-\d{2}$/.test(value),
+          is: (value): value is string => isMonday(value),
+          first: "last",
+        },
+        arrived: {
+          by: PARTS.arrived,
+          of: (item) =>
+            item.arrivedAt === null
+              ? NOT_ARRIVED
+              : mondayOf(new Date(item.arrivedAt)),
+          key: ownKey,
+          label: arrivedLabel,
+          is: (value): value is string =>
+            value === NOT_ARRIVED || isMonday(value),
           first: "last",
         },
         place: {
@@ -193,13 +218,14 @@ export const recordingsView = (
 
 /** What `view` counts, named: its picks, widest first, or every recording. */
 export function viewName({ filter, picks = {} }: RecordingsView): string {
-  const { kind, week, place } = picks
+  const { kind, week, arrived, place } = picks
   const said = [
     // Where it is says which side it is on.
     ...(filter === null || place != null ? [] : [MY_DATA.figure[filter]]),
     ...(place == null ? [] : [WHERE_WORDS[place]]),
     ...(kind == null ? [] : [KIND_NAMES[kind]]),
     ...(week == null ? [] : [MY_DATA.figure.week(weekOf(week))]),
+    ...(arrived == null ? [] : [arrivedLabel(arrived)]),
   ]
   return said.length === 0 ? MY_DATA.figure.every : said.join(", ")
 }
@@ -209,9 +235,12 @@ export function widerView({
   filter,
   picks = {},
 }: RecordingsView): RecordingsView | null {
-  const { kind, week, place } = picks
-  const depth = [filter, kind, week, place].filter((pick) => pick != null)
+  const { kind, week, arrived, place } = picks
+  const depth = [filter, kind, week, arrived, place].filter(
+    (pick) => pick != null
+  )
   if (depth.length <= 1) return null
+  if (arrived != null) return { filter, picks: { kind, place, week } }
   if (week != null) return { filter, picks: { kind, place } }
   if (place != null) return { filter, picks: { kind } }
   return { filter, picks: {} }

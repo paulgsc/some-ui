@@ -43,6 +43,7 @@ const ITEM: KindItem = {
   id: "t1",
   of: "studio",
   at: "2026-11-01T10:00:00.000Z",
+  arrivedAt: "2026-11-01T10:05:00.000Z",
   bytes: 120,
   where: "home",
   plays: "here",

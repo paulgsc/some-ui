@@ -11,7 +11,6 @@ import {
   overviewOf,
   readKept,
   homeNoteOf,
-  isWhole,
   needsEvery,
 } from "@/lib/my-data/model"
 
@@ -363,6 +362,7 @@ describe("a kind's list", () => {
         id: "going",
         of: "studio",
         at: "2026-11-01T09:00:00.000Z",
+        arrivedAt: null,
         bytes: 100,
         where: "going",
         plays: "here",
@@ -377,6 +377,7 @@ describe("a kind's list", () => {
         id: "on-home",
         of: "studio",
         at: "2026-10-20T09:00:00.000Z",
+        arrivedAt: "2026-10-20T09:01:00.000Z",
         bytes: 3_000,
         where: "home",
         plays: "here",
@@ -391,6 +392,7 @@ describe("a kind's list", () => {
         id: "let-go",
         of: "studio",
         at: "2026-10-15T09:00:00.000Z",
+        arrivedAt: "2026-10-15T09:01:00.000Z",
         bytes: 2_000,
         where: "home",
         plays: "home",
@@ -405,6 +407,7 @@ describe("a kind's list", () => {
         id: "aside",
         of: "studio",
         at: "2026-10-10T09:00:00.000Z",
+        arrivedAt: "2026-10-10T09:01:00.000Z",
         bytes: 3_000,
         where: "aside",
         plays: "none",
@@ -572,7 +575,11 @@ describe("home's whole list (C2779)", () => {
     expect(needsEvery(null, kept, every)).toBe(false)
     expect(needsEvery("studio", kept, every)).toBe(false)
     // Every kind's page isn't answered by one kind's list.
-    expect(needsEvery(null, kept, { of: "studio", notes })).toBe(true)
+    const both = {
+      ...kept,
+      kinds: [...kinds, { ...kinds[0], of: "lens" as const }],
+    }
+    expect(needsEvery(null, both, { of: "studio", notes })).toBe(true)
     // One more since, or one set aside since.
     const [kind] = kinds
     for (const changed of [{ notes: 3 }, { setAside: 0 }, { bytes: 2_000 }])
@@ -598,9 +605,57 @@ describe("home's whole list (C2779)", () => {
       ["b", "studio"],
       ["here", "lens"],
     ])
-    expect(isWhole(view)).toBe(true)
-    expect(isWhole(kindOf(null, null, { kind: "read", kept }, [], NOW))).toBe(
+    expect(view.whole).toBe(true)
+    expect(kindOf(null, null, { kind: "read", kept }, [], NOW).whole).toBe(
       false
     )
+  })
+
+  it("lists nothing deleted since it was read, and never calls that whole", () => {
+    const [aside, went] = notes
+    const [kind] = kinds
+    const { of: _of, ...left } = aside
+    const every = { of: null, notes }
+    // Deleted from a kind home's newest covers: only what home just said.
+    const covered = kindOf(
+      "studio",
+      "studio",
+      {
+        kind: "read",
+        kept: { ...kept, kinds: [{ ...kind, notes: 1 }], notes: [left] },
+      },
+      [],
+      NOW,
+      undefined,
+      every
+    )
+    expect(covered.items.map(({ id }) => id)).toEqual(["a"])
+    expect(covered.whole).toBe(true)
+    // Deleted from a longer one, its list not read again: only the newest.
+    const missed = kindOf(
+      "studio",
+      "studio",
+      {
+        kind: "read",
+        kept: { ...kept, kinds: [{ ...kind, notes: 3 }], notes: [left] },
+      },
+      [],
+      NOW,
+      undefined,
+      {
+        of: null,
+        notes: [aside, went, { ...went, id: "c" }, { ...went, id: "d" }],
+      }
+    )
+    expect(missed.items.map(({ id }) => id)).toEqual(["a"])
+    expect(missed.whole).toBe(false)
+  })
+
+  it("is not whole while home's side isn't known", () => {
+    for (const home of ["reading", "unreachable", "busy", "older"] as const)
+      expect(
+        kindOf("studio", "studio", { kind: home }, [note({ id: "x" })], NOW)
+          .whole
+      ).toBe(false)
   })
 })

@@ -29,13 +29,14 @@ import {
   widerView,
 } from "@/lib/my-data/collection"
 import type { KindItem } from "@/lib/my-data/model"
-import { KINDS, WHERE_ORDER } from "@/lib/my-data/model"
+import { isOnHome, KINDS, WHERE_ORDER } from "@/lib/my-data/model"
 import { KIND_NAMES, MY_DATA, WHERE_WORDS } from "@/lib/my-data/words"
 
 const item = (id: string, over: Partial<KindItem> = {}): KindItem => ({
   id,
   of: "lens",
   at: "2026-12-01T10:00:00.000Z",
+  arrivedAt: "2026-12-08T10:00:00.000Z",
   bytes: 1000,
   where: "home",
   plays: "here",
@@ -133,6 +134,9 @@ describe("the recordings' figures (C2779)", () => {
       of: KINDS[i % KINDS.length],
       where: WHERE_ORDER[(i * 7) % WHERE_ORDER.length],
       at: new Date(Date.UTC(2026, 9, 1 + ((i * 11) % 70), 9)).toISOString(),
+      arrivedAt: isOnHome(WHERE_ORDER[(i * 7) % WHERE_ORDER.length])
+        ? new Date(Date.UTC(2026, 9, 3 + ((i * 11) % 70), 9)).toISOString()
+        : null,
       bytes: 100 + i,
       wentAt: i % 9 === 0 ? "2026-12-01T00:00:00.000Z" : null,
     })
@@ -167,7 +171,7 @@ describe("the recordings' figures (C2779)", () => {
     }
     for (const filter of [null, "onHome", "notHome"] as const)
       down({ filter }, 0)
-    expect(Math.max(...seen)).toBe(3)
+    expect(Math.max(...seen)).toBe(4)
   })
 
   it("splits what is on home from what isn't, leaving none out", () => {
@@ -183,6 +187,27 @@ describe("the recordings' figures (C2779)", () => {
       (part) => part.key
     )
     expect(weeks).toEqual([...weeks].sort().reverse())
+  })
+
+  it("takes what is on home apart by the week it reached home, as the growth chart counts (C2780)", () => {
+    const late = item("late", { at: "2026-12-06T10:00:00.000Z" })
+    const [part] = partsOf(
+      RECORDINGS,
+      [late],
+      { filter: "onHome" },
+      "arrived",
+      room
+    )
+    expect(part.key).toBe("2026-12-07")
+    expect(viewName(viewOfPage(RECORDINGS, pageOfView(part.view)))).toBe(
+      `${MY_DATA.figure.onHome}, ${MY_DATA.figure.arrived("7 Dec")}`
+    )
+    const mixed = [late, item("here", { where: "phone", arrivedAt: null })]
+    expect(
+      partsOf(RECORDINGS, mixed, { filter: null }, "arrived", room).map(
+        ({ label }) => label
+      )
+    ).toContain(MY_DATA.figure.notHome)
   })
 
   it("reads a view off a link, leaving out what names nothing", () => {
@@ -208,7 +233,7 @@ describe("the recordings' figures (C2779)", () => {
       week: "2026-12-14",
     })
     expect(viewName(deep)).toBe(
-      `${MY_DATA.figure.onHome}, ${KIND_NAMES.studio}, Week of 14 Dec`
+      `${MY_DATA.figure.onHome}, ${KIND_NAMES.studio}, ${MY_DATA.figure.week("14 Dec")}`
     )
     const up = widerView(deep)
     expect(up === null ? null : viewName(up)).toBe(

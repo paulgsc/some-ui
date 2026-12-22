@@ -4,7 +4,7 @@
  * beside it; hairline grid. One series, so no legend: the title names it.
  *
  * It opens what it draws (EDGES, #4159; C2780): the recordings home keeps, by
- * the week each was recorded. The other figures are rows of
+ * the week each reached home. The other figures are rows of
  * `@some-ui/shared`'s `FigureCard`; where a recording is wears a step of one
  * hue's ramp (`WHERE_FILL`), light (only on this phone) to dark (set aside,
  * on home), with its own steps in dark mode. Both ramps pass the dataviz
@@ -70,6 +70,24 @@ function niceTop(value: number): number {
   return step * power
 }
 
+/** The chart's card, opening home's recordings while it draws any. */
+const Opens = ({
+  to,
+  children,
+}: {
+  to: boolean
+  children: ReactNode
+}): JSX.Element =>
+  to ? (
+    <CardLink asChild>
+      <RecordingsRoute view={BY_WEEK} by="arrived">
+        {children}
+      </RecordingsRoute>
+    </CardLink>
+  ) : (
+    <div className="bg-card rounded-2xl border p-3">{children}</div>
+  )
+
 export const GrowthLine = ({
   growth,
 }: {
@@ -103,77 +121,76 @@ export const GrowthLine = ({
   const labelled = [0, Math.floor((growth.length - 1) / 2), growth.length - 1]
   const lastValue = values.at(-1) ?? 0
   return (
-    <CardLink asChild>
-      <RecordingsRoute view={BY_WEEK} by="week">
-        <Titled>
-          <svg
-            viewBox={`0 0 ${W} ${H}`}
-            className="w-full"
-            role="img"
-            aria-label={`${MY_DATA.growth.title}: ${mb(last.bytes)} MB by the week of ${weekOf(last.week)}`}
-          >
-            {ticks.map((t) => (
-              <g key={t}>
-                <line
-                  x1={PAD.left}
-                  x2={W - PAD.right}
-                  y1={y(t)}
-                  y2={y(t)}
-                  className="stroke-border"
-                  strokeWidth={1}
-                />
-                <text
-                  x={PAD.left - 6}
-                  y={y(t)}
-                  textAnchor="end"
-                  dominantBaseline="middle"
-                  className="fill-muted-foreground text-[10px] tabular-nums"
-                >
-                  {Number.isInteger(t) ? t : t.toFixed(1)}
-                </text>
-              </g>
-            ))}
-            {[...new Set(labelled)].map((i) => (
+    <Opens to={last.bytes > 0}>
+      <Titled>
+        <svg
+          viewBox={`0 0 ${W} ${H}`}
+          className="w-full"
+          role="img"
+          aria-label={`${MY_DATA.growth.title}: ${mb(last.bytes)} MB by the week of ${weekOf(last.week)}`}
+        >
+          {ticks.map((t) => (
+            <g key={t}>
+              <line
+                x1={PAD.left}
+                x2={W - PAD.right}
+                y1={y(t)}
+                y2={y(t)}
+                className="stroke-border"
+                strokeWidth={1}
+              />
               <text
-                key={i}
-                x={x(i)}
-                y={H - 6}
-                textAnchor="middle"
-                className="fill-muted-foreground text-[10px]"
+                x={PAD.left - 6}
+                y={y(t)}
+                textAnchor="end"
+                dominantBaseline="middle"
+                className="fill-muted-foreground text-[10px] tabular-nums"
               >
-                {weekOf(growth[i]?.week ?? last.week)}
+                {Number.isInteger(t) ? t : t.toFixed(1)}
               </text>
-            ))}
-            <path d={area} className={MARK.fill} fillOpacity={0.1} />
-            <path
-              d={line}
-              fill="none"
-              className={MARK.stroke}
-              strokeWidth={2}
-              strokeLinejoin="round"
-              strokeLinecap="round"
-            />
-            <circle
-              cx={x(values.length - 1)}
-              cy={y(lastValue)}
-              r={4.5}
-              className={`${MARK.fill} stroke-card`}
-              strokeWidth={2}
-            />
+            </g>
+          ))}
+          {[...new Set(labelled)].map((i) => (
             <text
-              x={x(values.length - 1) + 9}
-              y={y(lastValue)}
-              dominantBaseline="middle"
-              className="fill-foreground text-[11px] tabular-nums"
+              key={i}
+              x={x(i)}
+              y={H - 6}
+              textAnchor="middle"
+              className="fill-muted-foreground text-[10px]"
             >
-              {mb(last.bytes)}
+              {weekOf(growth[i]?.week ?? last.week)}
             </text>
-          </svg>
-          <span className="text-muted-foreground block text-xs">
-            {MY_DATA.growth.phone} {MY_DATA.growth.open}
-          </span>
-        </Titled>
-      </RecordingsRoute>
-    </CardLink>
+          ))}
+          <path d={area} className={MARK.fill} fillOpacity={0.1} />
+          <path
+            d={line}
+            fill="none"
+            className={MARK.stroke}
+            strokeWidth={2}
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          />
+          <circle
+            cx={x(values.length - 1)}
+            cy={y(lastValue)}
+            r={4.5}
+            className={`${MARK.fill} stroke-card`}
+            strokeWidth={2}
+          />
+          <text
+            x={x(values.length - 1) + 9}
+            y={y(lastValue)}
+            dominantBaseline="middle"
+            className="fill-foreground text-[11px] tabular-nums"
+          >
+            {mb(last.bytes)}
+          </text>
+        </svg>
+        <span className="text-muted-foreground block text-xs">
+          {MY_DATA.growth.phone}
+          {last.bytes > 0 ? ` ${MY_DATA.growth.open}` : null}
+        </span>
+      </Titled>
+    </Opens>
   )
 }

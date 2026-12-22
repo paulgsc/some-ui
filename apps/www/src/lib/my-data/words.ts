@@ -118,9 +118,9 @@ export const MY_DATA = {
     sub: "MB kept on home, week by week",
     /** What the chart can't show, said under it. */
     phone:
-      "By the week each reached home. This phone keeps no history of its own room, so only home's is drawn.",
+      "By the week each reached home, less what you deleted. This phone keeps no history of its own room, so only home's is drawn.",
     /** What the chart opens. */
-    open: "Opens what home keeps, by the week you recorded it.",
+    open: "Opens what home keeps, week by week. What you've deleted since isn't in it.",
     empty: "Nothing has reached home yet.",
   },
   where: {
@@ -132,12 +132,22 @@ export const MY_DATA = {
     every: "All recordings",
     onHome: "Kept on home",
     notHome: "Not on home yet",
-    week: (monday: string): string => `Week of ${monday}`,
+    week: (monday: string): string => `Recorded in the week of ${monday}`,
+    arrived: (monday: string): string =>
+      `Reached home in the week of ${monday}`,
     madeOf: "What it's made of",
-    by: { kind: "By kind", week: "By week", place: "By place" },
+    by: {
+      kind: "By kind",
+      week: "By week recorded",
+      arrived: "By week it reached home",
+      place: "By place",
+    },
     list: "The recordings",
     /** While home is asked for the rest of its list. */
     reading: "Asking home for the whole list…",
+    /** Home's side isn't known: its own line, over the page, says why. */
+    notCounted:
+      "What home keeps isn't known just now, so nothing is added up. These are the ones on this phone.",
     /** Home's list came only in part, or not at all, so nothing is added up. */
     partly: (shown: number, total: number): string =>
       `Only ${String(shown)} of ${String(total)} could be listed, so what they're made of isn't shown. Drag down to try again.`,

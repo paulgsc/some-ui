@@ -75,9 +75,9 @@ const runtime = vi.hoisted(
   })
 )
 
-vi.mock("@/lib/my-data", async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  phoneMyData: (): unknown => ({
+vi.mock("@/lib/my-data", async (importOriginal) => {
+  // One runtime a page load, as the module's own is.
+  const data = {
     subscribe: (): (() => void) => () => undefined,
     getSnapshot: (): MyDataState | null => runtime.state,
     open: runtime.open,
@@ -85,8 +85,12 @@ vi.mock("@/lib/my-data", async (importOriginal) => ({
     leave: runtime.leave,
     play: runtime.play,
     checkAgain: runtime.checkAgain,
-  }),
-}))
+  }
+  return {
+    ...(await importOriginal<object>()),
+    phoneMyData: (): unknown => data,
+  }
+})
 
 // The phone's build, which carries My data's pages (the `apk` audience).
 vi.mock("@/lib/build-profile", async (importOriginal) => ({
@@ -312,7 +316,7 @@ describe("My data's overview", () => {
     expect(way(MY_DATA.tiles.recordings)).toEqual(linked({ kind: "all" }, {}))
     expect(way("Grammar lens takes")).toEqual(linked({ kind: "lens" }, {}))
     expect(way(MY_DATA.growth.title)).toEqual(
-      linked({ kind: "all" }, { show: "onHome", by: "week" })
+      linked({ kind: "all" }, { show: "onHome", by: "arrived" })
     )
     expect(way(WHERE_WORDS.aside)).toEqual(
       linked({ kind: "all" }, { place: "aside" })
@@ -481,6 +485,7 @@ describe("a kind's list as a collection (EDGES, C2642)", () => {
     id,
     of: "lens",
     at,
+    arrivedAt: null,
     bytes: 1000,
     where: "refused",
     plays: "here",
@@ -495,6 +500,7 @@ describe("a kind's list as a collection (EDGES, C2642)", () => {
     of: "lens",
     home: "read",
     notes: 3,
+    whole: true,
     items: [
       refused("r1", "2026-11-01T10:00:00.000Z"),
       refused("r2", "2026-11-01T11:00:00.000Z"),
@@ -621,10 +627,22 @@ describe("a kind's list as a collection (EDGES, C2642)", () => {
     // Each leads to its own kind's page, where it can be deleted.
     expect(screen.getAllByText("Grammar lens takes").length).toBeGreaterThan(1)
     cleanup()
-    const partly = { ...VIEW, notes: 300 }
+    const partly = { ...VIEW, notes: 300, whole: false }
     render(<MyDataRecordings view={partly} reading {...shown} />)
     expect(screen.getByText(MY_DATA.figure.reading)).toBeTruthy()
     expect(screen.queryByText(MY_DATA.figure.list)).toBeNull()
+    cleanup()
+    // Home's side not known: no number, and never that there are none.
+    render(
+      <MyDataRecordings
+        view={{ ...partly, home: "unreachable", items: [] }}
+        shows={{ filter: "onHome" }}
+        {...shown}
+      />
+    )
+    expect(screen.getByText(MY_DATA.figure.notCounted)).toBeTruthy()
+    expect(screen.queryByText(/^0/)).toBeNull()
+    expect(screen.queryByText(MY_DATA.kind.empty)).toBeNull()
     cleanup()
     // What isn't on home is all in hand, whatever home answers.
     render(
@@ -1151,6 +1169,40 @@ describe("on the phone", () => {
     expect(runtime.leave).toHaveBeenCalled()
     await screenRefreshers.checkAll()
     expect(runtime.checkAgain).toHaveBeenCalledTimes(1)
+  })
+
+  it("says it is reading until the runtime has its page, and stops what plays when the view narrows", () => {
+    runtime.state = {
+      seq: 1,
+      phoneSeq: 1,
+      page: { at: "overview" },
+      every: null,
+      list: "idle",
+      home: HOME,
+      phone: { notes: PHONE, unread: [] },
+      playing: null,
+      fetching: false,
+      missed: null,
+    }
+    const about = takeAbout({
+      ideas: () => [],
+      videos: () => Promise.resolve([]),
+    })
+    const at = (search: object): JSX.Element => (
+      <DeviceRecordings
+        kind="studio"
+        search={{ ...search }}
+        onBy={vi.fn()}
+        about={about}
+      />
+    )
+    const { rerender } = render(at({}))
+    expect(screen.getByText(MY_DATA.figure.reading)).toBeTruthy()
+    runtime.stop.mockClear()
+    rerender(at({ week: "2026-10-26" }))
+    expect(runtime.stop).toHaveBeenCalledTimes(1)
+    // Narrower, it is the same page to home: nothing more is asked.
+    expect(runtime.open).toHaveBeenCalledTimes(1)
   })
 
   it("names a kind that doesn't exist, and reads nothing for it", () => {

@@ -20,7 +20,7 @@ const ABOUT =
 /**
  * My data's recordings, as a figure counts them (MY-DATA MD2, #2476; EDGES,
  * C2779): of the kind the address names, or of every kind (`all`), narrowed
- * by `?show=`, `?week=` and `?place=` (`lib/my-data/collection`), and taken
+ * by `?show=`, `?week=`, `?arrived=` and `?place=` (`lib/my-data/collection`), and taken
  * apart by `?by=` first. `?note=<id>` opens the delete sheet on that
  * recording when home marks it deletable (MD3, #2477): the way another
  * screen's "Delete…" opens My data on a record rather than deleting it in
@@ -54,8 +54,8 @@ const RecordingsPage = (): JSX.Element => {
   )
 }
 
-const APART = ["kind", "week", "place"] as const
-const WORDS = ["note", "show", "week", "place"] as const
+const APART = ["kind", "week", "arrived", "place"] as const
+const WORDS = ["note", "show", "week", "arrived", "place"] as const
 
 type RecordingsSearch = Partial<Record<(typeof WORDS)[number], string>> & {
   by?: (typeof APART)[number]
