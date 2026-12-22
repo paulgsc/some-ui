@@ -77,6 +77,12 @@ export const KEPT_WAY_WORDS = {
   week: "Opens the week open now, or the cards when this phone has none. Earlier weeks can't be opened here yet.",
   sittings:
     "Opens the video you're making, your shows, and videos with takes still on this phone. Time spent is inside each one.",
+  /** Every recording on home, which other phones' are among. */
+  recordings: "Opens every recording home keeps, other phones' too.",
+  interviewWeeks: "Opens your past interview weeks on this phone.",
+  episodeNotes: "Opens your notes on episodes.",
+  shelf:
+    "No page lists these: keeping one more in a Korean lesson opens what you kept there.",
   noPage: "There's no page for these on this phone yet.",
   homeCant: "Home can't show these on this phone yet.",
 } as const
@@ -141,7 +147,9 @@ export const MY_DATA = {
       week: "By week recorded",
       arrived: "By week it reached home",
       place: "By place",
+      copy: "By what's on this phone",
     },
+    copy: { here: "With a copy on this phone", away: "Not on this phone" },
     list: "The recordings",
     /** What the growth chart draws, week by week, on the page it opens. */
     weekOf: (monday: string): string => `Week of ${monday}`,

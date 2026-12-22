@@ -12,7 +12,8 @@ import { formatSize } from "@some-ui/core-utils"
  *   kinds, its own kind's page.
  * - **The figures** are how much room and how many, and come apart by kind,
  *   by the week each was recorded, by the week it reached home, as the growth
- *   chart counts them (C2780), and by where it is kept.
+ *   chart counts them (C2780), by where it is kept, and by whether a copy is
+ *   on this phone, which What fills this phone counts (C2790).
  *
  * Each recording's preview (Play) and its own acts are the page's, which
  * holds the runtime. Every word is `./words`'.
@@ -53,6 +54,8 @@ export type RecordingParts = {
   /** The Monday (UTC, as home counts) of the week it reached home, or `NOT_ARRIVED`. */
   readonly arrived: string
   readonly place: Where
+  /** Whether a copy is on this phone, wherever else it is kept (C2790). */
+  readonly copy: "here" | "away"
 }
 
 /** The part of the recordings home doesn't hold, by when each reached it. */
@@ -196,6 +199,15 @@ export const recordingsOf = (
             WHERE_ORDER.some((where) => where === value),
           first: "largest",
         },
+        copy: {
+          by: PARTS.copy,
+          of: (item) => (item.plays === "here" ? "here" : "away"),
+          key: ownKey,
+          label: (copy) => MY_DATA.figure.copy[copy],
+          is: (value): value is "here" | "away" =>
+            value === "here" || value === "away",
+          first: "largest",
+        },
       },
       measures: {
         // A recording home let go takes no room; its words stay (IW14).
@@ -222,7 +234,7 @@ export const recordingsView = (
 
 /** What `view` counts, named: its picks, widest first, or every recording. */
 export function viewName({ filter, picks = {} }: RecordingsView): string {
-  const { kind, week, arrived, place } = picks
+  const { kind, week, arrived, place, copy } = picks
   const said = [
     // Where it is says which side it is on.
     ...(filter === null || place != null ? [] : [MY_DATA.figure[filter]]),
@@ -230,6 +242,7 @@ export function viewName({ filter, picks = {} }: RecordingsView): string {
     ...(kind == null ? [] : [KIND_NAMES[kind]]),
     ...(week == null ? [] : [MY_DATA.figure.week(weekOf(week))]),
     ...(arrived == null ? [] : [arrivedLabel(arrived)]),
+    ...(copy == null ? [] : [MY_DATA.figure.copy[copy]]),
   ]
   return said.length === 0 ? MY_DATA.figure.every : said.join(", ")
 }
@@ -242,7 +255,7 @@ export function widerView({ filter, picks = {} }: RecordingsView): {
   readonly view: RecordingsView
   readonly by: keyof RecordingParts
 } | null {
-  const by = (["arrived", "week", "kind", "place"] as const).find(
+  const by = (["copy", "arrived", "week", "kind", "place"] as const).find(
     (name) => picks[name] != null
   )
   if (by === undefined) return null

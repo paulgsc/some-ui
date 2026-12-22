@@ -505,14 +505,20 @@ const MadeOf = ({
   view,
   by,
   onBy,
+  phoneRead,
 }: {
   figures: ReturnType<typeof recordingsOf>
   records: ReadonlyArray<KindItem>
   view: RecordingsView
   by: keyof RecordingParts | undefined
   onBy: (by: keyof RecordingParts) => void
+  /** Every store on this phone has said what it holds. */
+  phoneRead: boolean
 }): JSX.Element | null => {
-  const groups = apartBy(figures, records, view)
+  // With a store not read yet, one of its copies would read as not here.
+  const groups = apartBy(figures, records, view).filter(
+    (name) => phoneRead || name !== "copy"
+  )
   const group = groups.find((name) => name === by) ?? groups.at(0)
   if (group === undefined) return null
   return (
@@ -643,7 +649,8 @@ export const MyDataRecordings = ({
     unread !== null &&
     unread.length > 0 &&
     records.length === 0 &&
-    !homesAlone(shows)
+    // Which of home's have a copy here waits on those stores too.
+    (!homesAlone(shows) || shows.picks?.copy != null)
   const whole = inHand && !waits
   // Home's newest show at once; with none in hand, the list waits.
   const hidden = !whole && reading && records.length === 0
@@ -752,6 +759,7 @@ export const MyDataRecordings = ({
             view={shows}
             by={by}
             onBy={onBy}
+            phoneRead={unread.length === 0}
           />
         </>
       ) : reading ? (

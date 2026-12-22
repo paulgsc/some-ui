@@ -15,7 +15,7 @@
  * the sheet asking once with "Keep it" first, what it says once home
  * answered, and the Deleted page's receipts.
  */
-import type { JSX, ReactNode } from "react"
+import type { JSX } from "react"
 import { COLLECTION_WORDS } from "@some-ui/shared"
 import type * as ReactRouterModule from "@tanstack/react-router"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
@@ -100,35 +100,11 @@ vi.mock("@/lib/build-profile", async (importOriginal) => ({
   hasAudience: (audience: string): boolean => audience === "apk",
 }))
 
-type LinkStandIn = {
-  params?: unknown
-  search?: unknown
-  children?: ReactNode
-}
-
 vi.mock(
   "@tanstack/react-router",
   async (importOriginal): Promise<typeof ReactRouterModule> => {
-    const { withPlainLink } = await import("@/test-support/router-stubs")
-    const plain = withPlainLink(
-      await importOriginal<typeof ReactRouterModule>()
-    )
-    // Its page's params and words, readable off the anchor.
-    return {
-      ...plain,
-      // oxlint-disable-next-line typescript/consistent-type-assertions -- as `withPlainLink`'s own: Link's real signature is generic over the route tree
-      Link: (({ params, search, children, ...props }: LinkStandIn) => (
-        <a
-          {...props}
-          {...{
-            params: JSON.stringify(params),
-            search: JSON.stringify(search),
-          }}
-        >
-          {children}
-        </a>
-      )) as unknown as typeof ReactRouterModule.Link,
-    }
+    const { withReadableLink } = await import("@/test-support/router-stubs")
+    return withReadableLink(await importOriginal<typeof ReactRouterModule>())
   }
 )
 
@@ -709,6 +685,30 @@ describe("a kind's list as a collection (EDGES, C2642)", () => {
     }
     expect(way(3 * 1024 * 1024)).toBeTruthy()
     expect(way(0)).toBeNull()
+  })
+
+  it("offers what's on this phone only once every store here is read (C2790)", () => {
+    const items = VIEW.items.map((item, i) => ({
+      ...item,
+      where: "home" as const,
+      plays: i === 0 ? ("here" as const) : ("home" as const),
+    }))
+    const drawn = (unread: ReadonlyArray<"studio">): Element | null => {
+      cleanup()
+      render(
+        <MyDataRecordings
+          onBy={vi.fn()}
+          view={{ ...VIEW, items }}
+          playing={null}
+          unread={unread}
+          onPlay={vi.fn()}
+          onStop={vi.fn()}
+        />
+      )
+      return screen.queryByText(MY_DATA.figure.copy.here)
+    }
+    expect(drawn(["studio"])).toBeNull()
+    expect(drawn([])).toBeTruthy()
   })
 
   it("stops a recording once Select takes its Stop off the screen", () => {

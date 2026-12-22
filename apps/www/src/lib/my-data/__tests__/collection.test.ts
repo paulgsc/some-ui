@@ -187,6 +187,27 @@ describe("the recordings' figures (C2779)", () => {
     expect(home + not).toBe(MANY.length)
   })
 
+  it("keeps to those with a copy here, whose view says so and survives its link (C2790)", () => {
+    const both = item("both")
+    const homes = item("homes", { plays: "home" })
+    const mine = item("mine", { where: "phone", arrivedAt: null })
+    const view: RecordingsView = {
+      filter: "onHome",
+      picks: { kind: "lens", copy: "here" },
+    }
+    const opened = viewOfPage(RECORDINGS, pageOfView(view))
+    expect(ids(inView(RECORDINGS, [both, homes, mine], opened))).toEqual([
+      "both",
+    ])
+    expect(viewName(opened)).toBe(
+      `${MY_DATA.figure.onHome}, ${KIND_NAMES.lens}, ${MY_DATA.figure.copy.here}`
+    )
+    expect(widerView(opened)).toEqual({
+      view: { filter: "onHome", picks: { kind: "lens" } },
+      by: "copy",
+    })
+  })
+
   it("counts no room for a recording home let go, and lists weeks latest first", () => {
     expect(room.by(item("w", { wentAt: "2026-12-01T00:00:00.000Z" }))).toBe(0)
     const weeks = partsOf(RECORDINGS, MANY, { filter: null }, "week", room).map(

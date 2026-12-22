@@ -1,6 +1,7 @@
 /**
- * My data's link to the page a kind kept for good is read on (C2776), by the
- * page `lib/my-data/kept-ways` gives it. The pages are the Android app's, so
+ * The link to the page a kind kept for good is read on (C2776), by the page
+ * `lib/my-data/kept-ways` gives it, and `lane-ways` what a record sent home
+ * leads to (C2791). The pages are the Android app's, so
  * only its build draws the link (A3).
  */
 import type { JSX, ReactNode } from "react"
@@ -10,6 +11,8 @@ import { Link } from "@tanstack/react-router"
 
 import { hasAudience } from "@/lib/build-profile"
 import type { KeptPage } from "@/lib/my-data/kept-ways"
+
+import { RecordingsRoute } from "./device-recordings-link"
 
 type KeptLinkProps = {
   page: KeptPage
@@ -69,6 +72,17 @@ export const KeptLink = forwardRef<HTMLAnchorElement, KeptLinkProps>(
       }
       case "sittings": {
         return <Link ref={ref} to="/journal/episodes/making" {...link} />
+      }
+      case "interviewWeeks": {
+        return <Link ref={ref} to="/jobs/interview/past" {...link} />
+      }
+      case "episodeNotes": {
+        return <Link ref={ref} to="/journal/feedback" {...link} />
+      }
+      case "recordings": {
+        return (
+          <RecordingsRoute ref={ref} view={{ filter: "onHome" }} {...link} />
+        )
       }
       default: {
         return assertNever(page)

@@ -29,6 +29,9 @@ export type KeptPage =
   | "rustCards"
   | "rustWeek"
   | "sittings"
+  | "interviewWeeks"
+  | "episodeNotes"
+  | "recordings"
 
 export type KeptWay =
   | (OpenEdge<KeptPage> & {

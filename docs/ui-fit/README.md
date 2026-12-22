@@ -400,7 +400,9 @@ recordings it counts, and what is kept for good. The phone page's `my-data`,
 `my-data-unpaired`, `my-data-kind` and `my-data-figure` fixtures draw it with
 every kind and the widest numbers it says, and the spec sweeps each at
 `PHONE_VIEWPORTS` with `findViolations` and a check that nothing is wider
-than the phone.
+than the phone. Beside them, `phone-room` is What fills this phone with every
+kind kept in every place, and `kept-on-home` is the cards Settings › Home and
+the sharing mark's sheet give each record sent home.
 
 ### 2i. `apps/www/tests/ui-fit/stays-put.spec.ts` (Playwright, a screen holds still while it is used)
 

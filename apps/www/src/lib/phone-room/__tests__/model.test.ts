@@ -39,10 +39,13 @@ describe("breakdownOf", () => {
     expect(b.kinds.map((k) => k.of)).toEqual(["game", "lens"])
     expect(b.kinds[1]).toEqual({
       of: "lens",
-      homeToo: { bytes: 1000, count: 1 },
-      onlyHere: { bytes: 2000, count: 1 },
-      notTaken: { bytes: 0, count: 0 },
-      notKnown: { bytes: 0, count: 0 },
+      parts: {
+        unknown: { bytes: 0, count: 0 },
+        phone: { bytes: 2000, count: 1 },
+        refused: { bytes: 0, count: 0 },
+        going: { bytes: 0, count: 0 },
+        home: { bytes: 1000, count: 1 },
+      },
       bytes: 3000,
     })
   })
@@ -74,11 +77,14 @@ it("keeps what this phone can't place yet apart, and names stores not counted", 
   )
   expect(b.kinds[0]).toEqual({
     of: "lens",
-    homeToo: { bytes: 0, count: 0 },
-    onlyHere: { bytes: 200, count: 1 },
-    // One home wouldn't take is its own count, not "only here" (#3975).
-    notTaken: { bytes: 50, count: 1 },
-    notKnown: { bytes: 300, count: 1 },
+    parts: {
+      unknown: { bytes: 300, count: 1 },
+      phone: { bytes: 0, count: 0 },
+      // One home wouldn't take is its own count, not "only here" (#3975).
+      refused: { bytes: 50, count: 1 },
+      going: { bytes: 200, count: 1 },
+      home: { bytes: 0, count: 0 },
+    },
     bytes: 550,
   })
   expect(b.uncounted).toEqual(["studio"])

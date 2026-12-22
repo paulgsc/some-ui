@@ -1,0 +1,79 @@
+/**
+ * Where each kind of a record this phone sends home leads (EDGES, #4171;
+ * C2791): a row of Settings › Home and of the header's sharing mark as a
+ * `Figure`, opening the page `./kept-ways` gives the same records, or saying
+ * why none does yet. One table over `LaneKind`, so a new kind without a way
+ * doesn't compile.
+ *
+ * Pure; `components/settings/device-kept-link.tsx` opens each page.
+ */
+import type { Figure } from "@some-ui/shared"
+
+import type { LaneKind } from "@/lib/home-link/lanes"
+import type { LaneRow } from "@/lib/home-link/words"
+
+import type { KeptPage, KeptWay } from "./kept-ways"
+import { KEPT_WAYS } from "./kept-ways"
+import { KEPT_WAY_WORDS as WORDS } from "./words"
+
+type LaneWay =
+  | KeptWay
+  /** Nothing said: Clock's own work draws its way (#3981). */
+  | { readonly kind: "none"; readonly why: null }
+
+const none = (why: string): KeptWay => ({ kind: "none", why })
+
+export const LANE_WAYS: Readonly<Record<LaneKind, LaneWay>> = {
+  sessions: KEPT_WAYS.sessions,
+  shelf: none(WORDS.shelf),
+  reflections: KEPT_WAYS.reflections,
+  prompts: KEPT_WAYS["scene-asks"],
+  aph: KEPT_WAYS.self,
+  jobs: KEPT_WAYS.jobs,
+  interviewWeeks: {
+    kind: "open",
+    page: "interviewWeeks",
+    line: WORDS.interviewWeeks,
+  },
+  voice: { kind: "open", page: "recordings", line: WORDS.recordings },
+  ideas: KEPT_WAYS.ideas,
+  episodeNotes: {
+    kind: "open",
+    page: "episodeNotes",
+    line: WORDS.episodeNotes,
+  },
+  rounds: KEPT_WAYS["rust-rounds"],
+  rustWeeks: KEPT_WAYS["rust-weeks"],
+  rustPastes: none(WORDS.noPage),
+  roundLog: KEPT_WAYS["rust-round-log"],
+  endings: none(WORDS.noPage),
+  clock: { kind: "none", why: null },
+}
+
+/** The pages that list what home keeps, so nothing of what is only here. */
+const HOMES: ReadonlySet<KeptPage> = new Set(["ideas", "recordings"])
+
+/** `row` as a figure: what it counts, and its way to them. */
+export function laneFigure({
+  kind,
+  label,
+  value,
+  on,
+  more,
+}: LaneRow): Figure<KeptPage> {
+  const way = LANE_WAYS[kind]
+  // None yet, or only here where the page lists home's: nothing to open.
+  const nothing =
+    way.kind === "open" &&
+    (on === "none" || (on === "phone" && HOMES.has(way.page)))
+  const opened = way.kind === "open" && !nothing
+  const line = [...more, ...(opened ? [way.line] : [])].join(" ")
+  return {
+    value,
+    label,
+    ...(line === "" ? {} : { line }),
+    opens: opened
+      ? { kind: "open", page: way.page }
+      : { kind: "none", why: way.kind === "none" ? way.why : null },
+  }
+}

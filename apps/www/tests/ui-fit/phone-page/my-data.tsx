@@ -3,23 +3,33 @@
  * `../my-data-fit.spec.ts`: the overview with every kind of recording and
  * the widest numbers it says, the same before home has answered, a
  * kind's list, and the Deleted page's receipts. Each is mounted under a router of its own (a root and
- * nothing else), since its rows are route links.
+ * nothing else), since its rows are route links. What fills this phone, and
+ * the rows Settings › Home and the sharing mark's sheet give each record, are
+ * beside them (#4171).
  */
 import type { JSX } from "react"
 import { MemoryRouted } from "@/test-support/memory-routed"
 import { createRootRoute } from "@tanstack/react-router"
 
+import { INITIAL_KEPT } from "@/lib/home-link/kept-model"
+import type { LaneFacts } from "@/lib/home-link/words"
+import { laneView, WORDS } from "@/lib/home-link/words"
+import { LANE_WAYS } from "@/lib/my-data/lane-ways"
 import type { EveryNote, HomeReading, PhoneNote } from "@/lib/my-data/model"
 import { kindOf, KINDS, overviewOf } from "@/lib/my-data/model"
 import type { RecordReading } from "@/lib/my-data/record"
 import { RECORD_KINDS } from "@/lib/my-data/record"
+import { breakdownOf } from "@/lib/phone-room/model"
+import type { PhoneRoom, RoomSnapshot } from "@/lib/phone-room/runtime"
 import type { AboutSources } from "@/lib/take-about/model"
 import { NO_SOURCES } from "@/lib/take-about/model"
+import { LaneFigures } from "@/components/settings/device-lane-figures"
 import {
   MyDataOverview,
   MyDataReceipts,
   MyDataRecordings,
 } from "@/components/settings/device-my-data"
+import { DevicePhoneRoom } from "@/components/settings/device-phone-room"
 
 const NOW = new Date("2026-11-02T12:00:00Z")
 const MB = 1024 * 1024
@@ -159,6 +169,58 @@ export const routed = (
   return Routed
 }
 
+/** Every kind on this phone, each kept in every place. */
+const ROOM: PhoneRoom = {
+  subscribe: () => noop,
+  getSnapshot: (
+    (snapshot: RoomSnapshot) => () =>
+      snapshot
+  )({
+    reading: {
+      kind: "read",
+      breakdown: breakdownOf(
+        { databaseBytes: 3 * MB, webViewBytes: 24 * MB, quotaBytes: 25 * MB },
+        {
+          notes: KINDS.flatMap((of, i) =>
+            (i === 0
+              ? (["home"] as const)
+              : (["phone", "going", "refused", "home", "unknown"] as const)
+            ).map((place) => ({
+              id: `${of}-${place}`,
+              of,
+              at: "2026-11-01T21:12:00.000Z",
+              bytes: 1_234_567 / (i + 1),
+              place,
+            }))
+          ),
+          unread: ["studio", "soundbite"],
+        }
+      ),
+    },
+  }),
+  refresh: () => Promise.resolve(),
+  check: () => Promise.resolve(),
+}
+
+/** Every record sent home, with many of each kind there and some not taken. */
+const FACTS: LaneFacts = {
+  held: Object.fromEntries(
+    Object.keys(LANE_WAYS).map((kind) => [kind, 12_345])
+  ),
+  refused: Object.fromEntries(
+    Object.keys(LANE_WAYS).map((kind) => [kind, 123])
+  ),
+  waiting: 0,
+  hidden: 0,
+  pulled: true,
+  known: true,
+  paired: false,
+  run: INITIAL_KEPT,
+  serves: null,
+  away: null,
+  blocked: null,
+}
+
 const noop = (): void => undefined
 
 export const MY_DATA_FIXTURES = {
@@ -212,6 +274,20 @@ export const MY_DATA_FIXTURES = {
       }}
     />
   )),
+  "phone-room": routed(
+    () => <DevicePhoneRoom room={ROOM} />,
+    "/settings/data/phone"
+  ),
+  "kept-on-home": routed(
+    () => (
+      <>
+        {Object.values(WORDS).map((lane) => (
+          <LaneFigures key={lane.title} rows={laneView(lane, FACTS).rows} />
+        ))}
+      </>
+    ),
+    "/settings/home"
+  ),
 } satisfies Record<string, () => JSX.Element>
 
 export type MyDataId = keyof typeof MY_DATA_FIXTURES
