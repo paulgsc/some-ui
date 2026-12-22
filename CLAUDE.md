@@ -1003,7 +1003,7 @@ never "sounds like good practice."
   `isolation: "worktree"`, whose worktree inside the checkout shows as untracked). A
   pushed branch looks unpushed, "no remote branch", when `origin/<branch>` doesn't resolve
   (a single-branch clone, or a push from elsewhere): create it with
-  `git fetch origin <branch>:refs/remotes/origin/<branch>`.
+  `git fetch origin +<branch>:refs/remotes/origin/<branch>` (the `+` lets it follow a force-push).
 - **Run `git diff --cached --stat` before every commit, not only `git status`.** Run it
   after staging (`git add`) — plain `git diff --stat` only shows the unstaged worktree, so
   it can miss binary corruption in content that's already staged and about to be committed.

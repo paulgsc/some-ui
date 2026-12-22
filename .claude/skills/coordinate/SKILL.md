@@ -229,6 +229,11 @@ several branches share one (owner, Nov 21, agreeing to C1021).
   the pass only asks whether each line should exist, so it is not one. A pass can be
   wrong as well (on #4025 one reported a missing `moves` that was there), so check a finding
   against the file before relaying it (#4024, #4025).
+- Give that pass the PR's head by its own ref: `git fetch origin
+  +refs/pull/<n>/head:refs/pr/<n>`, then check `git rev-parse refs/pr/<n>` against the PR's
+  head SHA. A worker rebases and force-pushes, and a refspec with no `+` refuses that update:
+  under `-q` it prints nothing and only its exit status (1) says so. On #4128 a pass then read
+  a commit from before the rebase and reported as missing three things the head had (#4121).
 - A call recorded `by: owner` holds only the owner's words. Anything the agent read into them
   is marked "Claude's reading", or moves to a `by: claude` call. Check this before the merge:
   a call's file can't change once it is on `main`, and two PRs on Dec 17 had folded the
@@ -372,7 +377,8 @@ several branches share one (owner, Nov 21, agreeing to C1021).
   way (another clone, the GitHub API), leaves it missing. Then the platform's Stop hook
   compares against `origin/HEAD`, reports the pushed commits as unpushed with "no remote
   branch", and blocks every turn's end. Create the ref with
-  `git fetch origin <branch>:refs/remotes/origin/<branch>` (#3514).
+  `git fetch origin +<branch>:refs/remotes/origin/<branch>` (#3514; the `+` lets it follow a
+  force-push).
 - Before a some-ui PR, run the whole `www` vitest suite, not only the folders you touched
   (#2814, Nov 9).
 - When your branch is settled, open it as a draft and comment `@codex review` on it (above,
