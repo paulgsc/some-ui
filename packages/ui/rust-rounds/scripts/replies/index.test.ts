@@ -87,6 +87,16 @@ const FOLDERS: Record<string, ReadonlyArray<[string, unknown]>> = {
   ],
 }
 
+/** What was read, as it is published. */
+const CHAPTER = {
+  id: "c-1",
+  what: "One",
+  passage: [{ kind: "text", text: "Words.", depth: 0 }],
+  credit: "Whose.",
+  url: "https://doc.rust-lang.org/std/",
+  plain: ["Plainly."],
+}
+
 /** Which items were read, by folder and name. */
 const read: Array<string> = []
 
@@ -104,7 +114,9 @@ const mailboxOf = (folders: typeof FOLDERS): Mailbox => ({
           items.map(async ([item, body], i) => ({
             seq: i + 1,
             name: item,
-            putAt: `2027-01-${10 + i}T00:00:00.000Z`,
+            putAt: item.includes("restored")
+              ? "2026-11-20T00:00:00.000Z"
+              : `2027-01-${10 + i}T00:00:00.000Z`,
             sha256: await sha256Hex(
               new TextEncoder().encode(JSON.stringify(body)).buffer
             ),
@@ -126,21 +138,13 @@ describe("reading a day's reflections", () => {
   })
 
   it("finds the newest hearing of each due one, and what was read", async () => {
-    const chapter = {
-      id: "c-1",
-      what: "One",
-      passage: [{ kind: "text", text: "Words.", depth: 0 }],
-      credit: "Whose.",
-      url: "https://doc.rust-lang.org/std/",
-      plain: ["Plainly."],
-    }
     const host = vi.fn((url: string) => {
       expect(url).toMatch(new RegExp(`/rust-readings/${WEEK}\\.json$`))
       return Promise.resolve(
         Response.json({
           schema: "some-ui.rust-readings/1",
           week: WEEK,
-          chapters: [chapter],
+          chapters: [CHAPTER],
         })
       )
     })
@@ -149,7 +153,7 @@ describe("reading a day's reflections", () => {
     expect(day.due).toMatchObject([
       {
         ask: stamp(1),
-        reading: { what: "One", chapter },
+        reading: { what: "One", chapter: CHAPTER },
         said: "So a borrow ends at its last use?",
       },
     ])
@@ -175,6 +179,38 @@ describe("reading a day's reflections", () => {
     expect(read.filter((each) => each.startsWith("transcript/"))).toEqual([
       "transcript/transcript-later-1.json",
     ])
+  })
+
+  it("finds one past a transcript put back from the archive, and takes the chapter a second ask gives", async () => {
+    const file = {
+      schema: "some-ui.rust-readings/1",
+      week: WEEK,
+      chapters: [CHAPTER],
+    }
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn<() => Promise<Response>>()
+        .mockRejectedValueOnce(new TypeError("fetch failed"))
+        .mockResolvedValueOnce(Response.json(file))
+    )
+    const { due } = await readDay(
+      mailboxOf({
+        ...FOLDERS,
+        transcript: [
+          ...(FOLDERS["transcript"] ?? []),
+          heard("restored-1", "2026-w47:QM-311", "From long ago."),
+        ],
+      }),
+      NOW
+    )
+    expect(due).toMatchObject([
+      {
+        said: "So a borrow ends at its last use?",
+        reading: { chapter: CHAPTER },
+      },
+    ])
+    expect(read).not.toContain("transcript/transcript-restored-1.json")
   })
 
   it("still leaves it to reply to when the published file isn't there, or can't be reached", async () => {
