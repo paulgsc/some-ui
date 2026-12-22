@@ -1,0 +1,6 @@
+# PyTorch for the explainer voicer (#4119), CPU only: the CUDA build that
+# PyPI serves is gigabytes larger and nothing here has a GPU. Installed
+# before requirements.txt.
+--index-url https://download.pytorch.org/whl/cpu
+torch==2.6.0+cpu
+torchaudio==2.6.0+cpu

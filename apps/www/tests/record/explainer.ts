@@ -1,0 +1,228 @@
+/**
+ * Makes an explainer essay's podcast from its script, on CPU, in one command
+ * (#4119): the same script `record:conversation-script` reads, voiced in the
+ * cast the owner chose (2026-12-22, version D on #2980), each line heard
+ * back, stitched by that recorder's own podcast stage, and kept as an mp3.
+ * `docs/conversation-essays.md`, "Explainer essays", is the method; this is
+ * its production half.
+ *
+ *   pnpm --filter www record:explainer --episode <episode.json> --script <script.json> --work <dir> --name <name-vN>
+ *
+ * - `--work` is where everything it makes is kept: the owner's reference
+ *   clip, each line's audio and hearing, the podcast and `<name>.mp3`. It is
+ *   refused inside the checkout, so the owner's voice never reaches the repo.
+ * - `--venv` is the Python environment (default
+ *   `~/.cache/some-ui/essay-voice`), made from the pinned requirements in
+ *   `packages/video-render/essay-voice/` when it is missing.
+ * - A line already said with the same words and voice is kept, so after a
+ *   reword only that line is said again.
+ *
+ * Needs `uv`, `python3.12`, `ffmpeg`, `ffprobe`, and `DRIVE_SA_KEY_B64` when
+ * a line is in the owner's voice.
+ */
+
+import { execFileSync } from "node:child_process"
+import { existsSync } from "node:fs"
+import { mkdir, rm, writeFile } from "node:fs/promises"
+import { homedir } from "node:os"
+import { join, relative, resolve, sep } from "node:path"
+import { fileURLToPath } from "node:url"
+import { parseArgs } from "node:util"
+
+import { fail, here, runCommand } from "./command"
+import {
+  EpisodeSchema,
+  id,
+  readAs,
+  ScriptSchema,
+} from "./conversation-script-schema"
+import type { Turn } from "./conversation-script-schema"
+
+/** A seat a script's line is said from: the guide (`tb`) or the owner (`sp`). */
+type Seat = Exclude<Turn["who"], "mo">
+
+/** The voices the voicer says a line in (`VOICES` in `essay_voice.py`). */
+type ExplainerVoice = "stock" | "owner"
+
+/**
+ * The owner's cast (2026-12-22, version D): Chatterbox's stock voice guides,
+ * and its copy of the owner's voice asks the owner's questions and says
+ * their lines.
+ */
+const EXPLAINER_CAST = {
+  tb: "stock",
+  sp: "owner",
+} as const satisfies Readonly<Record<Seat, ExplainerVoice>>
+
+/**
+ * How an explainer is voiced and heard. Policy, moved with the story
+ * (C771): the reference is the first 15 s of the owner's `quick promo
+ * intro.m4a` in Drive, fetched by id at run time and checked by md5.
+ */
+const EXPLAINER_VOICING = {
+  reference: {
+    driveId: "1Ikq8rrcBVUN2UCIi52aphIZlm_rE_aWP",
+    seconds: 15,
+    rate: 24_000,
+  },
+  seed: 7,
+  whisper: "small.en",
+  mp3Kbps: 128,
+} as const
+
+const { values } = parseArgs({
+  options: {
+    episode: { type: "string" },
+    script: { type: "string" },
+    work: { type: "string" },
+    name: { type: "string" },
+    venv: { type: "string" },
+  },
+})
+
+const VOICER = fileURLToPath(
+  new URL("../../../../packages/video-render/essay-voice/", import.meta.url)
+)
+const RECORDER = fileURLToPath(
+  new URL("conversation-script.ts", import.meta.url)
+)
+
+const run = (command: string, args: ReadonlyArray<string>): void => {
+  execFileSync(command, args, { stdio: "inherit" })
+}
+
+const inside = (dir: string, root: string): boolean => {
+  const r = relative(root, dir)
+  return r === "" || (!r.startsWith("..") && !r.startsWith(sep))
+}
+
+/** The voicer's Python, made from the pinned requirements when missing. */
+function pythonOf(venv: string): string {
+  const python = join(venv, "bin", "python")
+  if (existsSync(python)) return python
+  console.log(`making ${venv} (a few minutes, once)`)
+  run("uv", ["venv", "--python", "python3.12", venv])
+  for (const file of ["requirements-torch.txt", "requirements.txt"])
+    run("uv", ["pip", "install", "--python", python, "-r", join(VOICER, file)])
+  return python
+}
+
+async function main(): Promise<void> {
+  const { episode, script, work, name } = values
+  if (
+    episode === undefined ||
+    script === undefined ||
+    work === undefined ||
+    name === undefined
+  )
+    fail([
+      "usage: record:explainer --episode <episode.json> --script <script.json> --work <dir> --name <name-vN> [--venv <dir>]",
+    ])
+  if (!/^[\w.-]+$/u.test(name)) fail([`--name ${name}: letters, digits, . - _`])
+  const root = resolve(here(work))
+  const checkout = execFileSync("git", ["rev-parse", "--show-toplevel"], {
+    encoding: "utf8",
+  }).trim()
+  if (inside(root, checkout))
+    fail([
+      `--work ${root} is inside the checkout: the owner's voice is never kept there`,
+    ])
+  const episodePath = here(episode)
+  const scriptPath = here(script)
+  const parsed = await readAs(EpisodeSchema, episodePath)
+  if (parsed.takes.length > 0)
+    fail(["an explainer has no takes: its episode's `takes` is []"])
+  const lines = (await readAs(ScriptSchema, scriptPath)).turns.flatMap(
+    (row) => {
+      if ("chapter" in row) return []
+      if (row.who === "mo")
+        fail([
+          `${id(row.n)}: an explainer says the owner's lines in their voice (sp), from no take`,
+        ])
+      return [{ id: id(row.n), voice: EXPLAINER_CAST[row.who], said: row.said }]
+    }
+  )
+  const owners = lines.some((l) => l.voice === "owner")
+  if (owners && !process.env["DRIVE_SA_KEY_B64"])
+    fail(["a line in the owner's voice needs DRIVE_SA_KEY_B64 set"])
+
+  await mkdir(root, { recursive: true })
+  const python = pythonOf(
+    here(values.venv ?? join(homedir(), ".cache", "some-ui", "essay-voice"))
+  )
+  const voicer = join(VOICER, "essay_voice.py")
+  const reference = join(root, "reference", "owner.wav")
+  if (owners) {
+    const { driveId, seconds, rate } = EXPLAINER_VOICING.reference
+    run(python, [
+      "-I",
+      voicer,
+      "reference",
+      "--drive-id",
+      driveId,
+      "--seconds",
+      String(seconds),
+      "--rate",
+      String(rate),
+      "--out",
+      reference,
+    ])
+  }
+  const linesFile = join(root, "lines.json")
+  await writeFile(linesFile, `${JSON.stringify(lines, null, 1)}\n`)
+  run(python, [
+    "-I",
+    voicer,
+    "lines",
+    "--lines",
+    linesFile,
+    "--out",
+    join(root, "lines"),
+    ...(owners ? ["--reference", reference] : []),
+    "--seed",
+    String(EXPLAINER_VOICING.seed),
+    "--whisper",
+    EXPLAINER_VOICING.whisper,
+  ])
+
+  // The recorder keeps a turn it has already laid, so it starts afresh
+  // each time: a line said again is laid again.
+  const podcast = join(root, "podcast")
+  await rm(podcast, { recursive: true, force: true })
+  await mkdir(join(root, "takes"), { recursive: true })
+  run("pnpm", [
+    "exec",
+    "tsx",
+    RECORDER,
+    "--episode",
+    episodePath,
+    "--script",
+    scriptPath,
+    "--takes",
+    join(root, "takes"),
+    "--lines",
+    join(root, "lines"),
+    "--out",
+    podcast,
+    "--stage",
+    "podcast",
+  ])
+  const mp3 = join(root, `${name}.mp3`)
+  run("ffmpeg", [
+    "-v",
+    "error",
+    "-y",
+    "-i",
+    join(podcast, "podcast.wav"),
+    "-ac",
+    "1",
+    "-c:a",
+    "libmp3lame",
+    "-b:a",
+    `${String(EXPLAINER_VOICING.mp3Kbps)}k`,
+    mp3,
+  ])
+  console.log(`wrote ${mp3}`)
+}
+
+await runCommand(main)
