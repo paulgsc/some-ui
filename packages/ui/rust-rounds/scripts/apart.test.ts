@@ -18,7 +18,7 @@ const root = process.getuid?.() === 0
  */
 const COUNT = `cat /proc/[0-9]*/environ /proc/[0-9]*/task/*/environ 2>/dev/null | grep -zc '^RUST_ROUNDS_MADE_UP='; true`
 
-/** Whether root has a rustc, as the routine does and CI's root doesn't. */
+/** Whether there is a rustc to compile with, as the routine has. */
 const rustc = root && spawnSync("rustc", ["--version"]).status === 0
 
 describe.runIf(root)("a program run apart (PA1)", () => {
@@ -63,16 +63,21 @@ describe.runIf(root)("a program run apart (PA1)", () => {
     expect(seen).toMatch(/^NoNewPrivs:\s+1$/m)
   })
 
-  it.runIf(rustc)("can't compile one in either", async () => {
-    await apart(async ({ work, run }) => {
-      await writeFile(
-        join(work, "main.rs"),
-        'fn main() { println!("{:?}", option_env!("RUST_ROUNDS_MADE_UP")); }'
-      )
-      expect(run(["rustc", "main.rs"], 60).status).toBe(0)
-      expect(run(["./main"], 5).stdout).toBe("None\n")
-    })
-  })
+  it.runIf(rustc)(
+    "can't compile one in either",
+    async () => {
+      await apart(async ({ work, run }) => {
+        await writeFile(
+          join(work, "main.rs"),
+          'const _: () = assert!(option_env!("RUST_ROUNDS_MADE_UP").is_none());\nfn main() {}\n'
+        )
+        // Metadata alone, which needs no linker.
+        const compiled = run(["rustc", "--emit=metadata", "main.rs"], 60)
+        expect(compiled.status).toBe(0)
+      })
+    },
+    60_000
+  )
 
   it("sees a home and a /tmp of its own, and keeps its folder between runs", async () => {
     await apart(async ({ work, run }) => {
