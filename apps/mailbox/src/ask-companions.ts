@@ -18,7 +18,13 @@
  */
 
 import { askStampRefusal, stampedAt } from "./ask-shapes"
-import { isInstant, isLine, shapeRefusal, WEEK_ID } from "./shape-checks"
+import {
+  isInstant,
+  isLine,
+  LINE_BREAK,
+  shapeRefusal,
+  WEEK_ID,
+} from "./shape-checks"
 
 /** The paste a `try` ask is about, named for the ask's stamp. */
 export const RUST_PASTE_NAME = /^rust-\d{8}T\d{9}Z\.paste\.json$/
@@ -81,12 +87,20 @@ function isReply(reply: unknown): boolean {
     Array.isArray(reply) &&
     reply.length > 0 &&
     reply.length <= REPLY_PARAGRAPHS_MAX &&
-    reply.every((each) => isLine(each, REPLY_BYTES_MAX)) &&
+    reply.every(
+      (each) =>
+        isLine(each, REPLY_BYTES_MAX) &&
+        !LINE_BREAK.test(each) &&
+        // Half an emoji is no text to the reader at home, which loses it all.
+        each.isWellFormed()
+    ) &&
     new TextEncoder().encode(reply.join("")).byteLength <= REPLY_BYTES_MAX
   )
 }
 
-const ONLY_ANSWER = "an answer names its ask and what came of it, nothing more"
+const NO_AUDIO =
+  "an answer carries no audio, and no run of 256 or more letters and digits"
+const NO_DRIVE = "an answer carries no Drive link"
 
 /**
  * README, "What a put must satisfy": the paste a `try` ask is about is the
@@ -135,8 +149,8 @@ export function rustAnswerRefusal(
     body,
     text,
     ANSWER_KEYS,
-    ONLY_ANSWER,
-    ONLY_ANSWER,
+    NO_AUDIO,
+    NO_DRIVE,
     "Rust Rounds answer"
   )
   if (shape !== null) return shape

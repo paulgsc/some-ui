@@ -2282,6 +2282,11 @@ describe("what goes with a Rust Rounds ask: its paste and the routine's answer (
     outcome: "listed",
   }
   const ANSWER_NAME = "rust-answer-20261220T180501234Z.json"
+  /** The longest reply: 6 paragraphs, 4096 bytes in all, a third as many characters. */
+  const FULL_REPLY = [
+    ...Array.from({ length: 5 }, () => `${"가".repeat(227)}a`),
+    `${"가".repeat(228)}ab`,
+  ]
 
   it("home puts the paste beside the ask, and the routine reads it", async () => {
     const d = deps()
@@ -2377,13 +2382,8 @@ describe("what goes with a Rust Rounds ask: its paste and the routine's answer (
 
   it("the routine puts a reply to a reflection, up to 4096 bytes, and home reads it (RR40)", async () => {
     const d = deps()
-    const start = "You had the borrow right"
-    const replied = {
-      ...ANSWER,
-      outcome: "replied",
-      reply: [start, `${"a b ".repeat(1_024).slice(start.length, -1)}.`],
-    }
-    expect(replied.reply.join("")).toHaveLength(4_096)
+    const replied = { ...ANSWER, outcome: "replied", reply: FULL_REPLY }
+    expect(new TextEncoder().encode(FULL_REPLY.join("")).byteLength).toBe(4_096)
     expect(
       (await put(d, "brief", ANSWER_NAME, { body: JSON.stringify(replied) }))
         .status
@@ -2408,17 +2408,36 @@ describe("what goes with a Rust Rounds ask: its paste and the routine's answer (
         { ...ANSWER, outcome: "done" },
         "outcome must be folded, listed, replied or refused",
       ],
-      [{ ...ANSWER, reply: ["Yes."] }, "reply goes only with"],
+      ...["folded", "listed", "refused"].map(
+        (outcome) =>
+          [
+            { ...ANSWER, outcome, reply: ["Yes."] },
+            "reply goes only with",
+          ] as const
+      ),
+      [
+        { ...ANSWER, outcome: "replied", reply: ["ab".repeat(128)] },
+        "no run of 256",
+      ],
+      [
+        {
+          ...ANSWER,
+          outcome: "replied",
+          reply: ["See https://drive.google.com/file/d/1/view"],
+        },
+        "no Drive link",
+      ],
       [{ ...ANSWER, outcome: "replied" }, "reply must be 1 to 6 paragraphs"],
       ...[
         "Yes.",
         [],
         [" "],
         ["Two\nlines."],
+        ["Two\u2028lines."],
+        ["Half an emoji \ud83d"],
         [7],
         Array.from({ length: 7 }, () => "Yes."),
-        // Under the limit in characters, over it in bytes, across paragraphs.
-        ["소유권 ".repeat(250).trim(), "소유권 ".repeat(250).trim()],
+        [...FULL_REPLY.slice(0, 5), `${FULL_REPLY.at(-1) ?? ""}c`],
       ].map(
         (reply) =>
           [

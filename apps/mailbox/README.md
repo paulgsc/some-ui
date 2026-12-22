@@ -519,7 +519,9 @@ role, and it is the owner's call, so it is not built.
   answered, for `reading`) or `refused` (an ask it
   refused as malformed, so home stops starting it for one), with an optional `note` of one line, at most 200
   characters. `reply` is there exactly when the outcome is `replied` (C2755): 1 to 6
-  paragraphs, each one line of text, at most 4096 bytes of UTF-8 in all. The Worker checks the
+  paragraphs, each one line of text (no line break or tab, no space at either end), at most 4096
+  bytes of UTF-8 in all. As in every body, a run of 256 or more base64-like characters is refused
+  as audio, and a Drive link is refused. The Worker checks the
   answer alone, not which kind of ask it answers. The routine puts it last, once the ask is answered; home's pass lists `brief`
   every time, so it stops starting the routine for that ask (paulgsc/server#1584). Any other
   key is `422`, as is a `prompt` that is no moment on the calendar.
