@@ -151,7 +151,7 @@ describe("the takes needing attention's machine (HEARD3)", () => {
       { type: "act", id: "b", act: "again" },
     ])
     expect(effects).toEqual(["readTakes", "sendAct"])
-    expect(state.acting).toEqual({ id: "a", act: "keep" })
+    expect(state.acting).toEqual({ id: "a", act: "keep", many: false })
     const kept = run([{ type: "actAnswered", seq: 1, answer: "kept" }], state)
     expect(ids(kept.state)).toEqual(["b"])
     expect(kept.state.said).toEqual({ kind: "kept", act: "keep" })

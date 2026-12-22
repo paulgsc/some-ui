@@ -8,7 +8,7 @@
     "some-ui:packages/ui/soundbites/src/components/studio-records",
     "some-ui:packages/ui/soundbites/src/lib/studio/records.ts"
   ],
-  "chose": "Takes › What Studio keeps (MD4) was My data's list of Studio recordings a second time, the same records home keeps, grouped by video. It goes, and its tile on Takes now opens My data's Studio recordings, the collection C2642 made, where each take plays, shows what uses it and offers Try again and Delete…. What the owner sees change: the Takes › What Studio keeps screen is gone, and its tile lands on Settings › My data › Studio takes and idea answers, without the headings by video. Naming each take's video there (an up edge to it) is the follow-up, once My data's record carries it.",
+  "chose": "Takes › What Studio keeps (MD4) was My data's list of Studio recordings a second time, grouped by video: every take of the phone's videos, those home holds and those this phone hasn't sent yet. My data's Studio list holds both too: home's notes, and this phone's Studio takes not yet on home, read from Studio's store, which Studio's layout hands in before Takes' tile can be tapped (lib/my-data's readPhone, through voice-candidates). Takes' compartment pages list the unsent ones as well. It goes, and its tile on Takes now opens My data's Studio recordings, the collection C2642 made, where each take plays, shows what uses it and offers Try again and Delete…. What the owner sees change: the Takes › What Studio keeps screen is gone, and its tile lands on Settings › My data › Studio takes and idea answers, without the headings by video. What is lost is that grouping, and a take carried in without its audio, on neither home nor this phone, which What Studio keeps listed with no place and My data doesn't list. Naming each take's video there (an up edge to it) is the follow-up, once My data's record carries it.",
   "options": [
     "retire the screen, its tile opening My data's Studio collection (chosen)",
     "convert What Studio keeps into a second collection of the same records",
@@ -16,5 +16,9 @@
   ],
   "gray": "No check says which of two screens over the same records stays. The owner sees a screen go and its tile land somewhere new, and loses the grouping by video until the follow-up.",
   "undo": "Record a call that moves this one, restore StudioRecords, lib/studio/records.ts, the kept route and their tests from git history, and point the tile back at /journal/takes/kept.",
-  "refs": ["#3981", "#4121", "#2478"]
+  "refs": [
+    "#3981",
+    "#4121",
+    "#2478"
+  ]
 }

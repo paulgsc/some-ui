@@ -384,6 +384,35 @@ describe("Takes › Needs your attention (HEARD3)", () => {
     expect(screen.getByText(W.neverHeard)).toBeTruthy()
   })
 
+  it("says a Keep on many's wait once, by the collection (C2654)", async () => {
+    render(
+      <TakeReconcile
+        ports={{
+          home: home(
+            listed([FAILED, GARBLED]),
+            () => new Promise<ActAnswer>(() => undefined)
+          ),
+          player: quietPlayer,
+        }}
+        pair={null}
+        Link={Link}
+      />
+    )
+    await settle()
+    fireEvent.click(
+      screen.getByRole("button", { name: COLLECTION_WORDS.select })
+    )
+    fireEvent.click(
+      screen.getByRole("checkbox", {
+        name: COLLECTION_WORDS.selectName(takeName(GARBLED)),
+      })
+    )
+    fireEvent.click(screen.getByRole("button", { name: /Keep as they are/ }))
+    await settle()
+    expect(screen.getByText(W.many.keeping(1))).toBeTruthy()
+    expect(screen.queryByText(W.acting)).toBeNull()
+  })
+
   it("does nothing on a tap while home is told of another act", async () => {
     const onDelete = vi.fn()
     render(

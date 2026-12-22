@@ -104,6 +104,8 @@ export type ReconcileState = PlaySlice &
     readonly acting: {
       readonly id: string
       readonly act: ReconcileAct
+      /** One step of a Keep on many, whose wait the collection says. */
+      readonly many: boolean
     } | null
     /** Each act's number: an answer to an earlier one changes nothing. */
     readonly acts: number
@@ -123,7 +125,13 @@ export type ReconcileIntent =
   | { readonly type: "play"; readonly id: string }
   /** What plays stops: its row is about to leave the screen (a chip). */
   | { readonly type: "stop" }
-  | { readonly type: "act"; readonly id: string; readonly act: ReconcileAct }
+  | {
+      readonly type: "act"
+      readonly id: string
+      readonly act: ReconcileAct
+      /** A step of a Keep on many (C2654); a take's own act, absent. */
+      readonly many?: boolean | undefined
+    }
   /** The person closed what the screen said of the last act. */
   | { readonly type: "noticeDismissed" }
   /** The person closed "home can't give that take back". */
@@ -274,7 +282,11 @@ export function stepReconcile(
         state: {
           ...state,
           acts: seq,
-          acting: { id: event.id, act: event.act },
+          acting: {
+            id: event.id,
+            act: event.act,
+            many: event.many === true,
+          },
           said: null,
         },
         effects: [{ type: "sendAct", seq, id: event.id, act: event.act }],

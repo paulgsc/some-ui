@@ -299,7 +299,10 @@ const ActSaid = ({
   dispatch: Dispatch
 }): JSX.Element | null => {
   const dismiss = (): void => dispatch({ type: "noticeDismissed" })
-  if (state.acting !== null) return <Notice>{WORDS.acting}</Notice>
+  if (state.acting !== null) {
+    // A Keep on many's wait is the collection's to say: one notice.
+    return state.acting.many ? null : <Notice>{WORDS.acting}</Notice>
+  }
   const { said } = state
   if (said === null) return null
   switch (said.kind) {

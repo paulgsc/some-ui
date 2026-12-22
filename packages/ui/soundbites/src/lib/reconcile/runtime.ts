@@ -213,7 +213,7 @@ export function createReconcile(ports: ReconcilePorts): ReconcileRuntime {
       if (!attached || state.read.kind !== "read") break
       if (!listed(id)) continue
       const asked = state.acts
-      send({ type: "act", id, act: "keep" })
+      send({ type: "act", id, act: "keep", many: true })
       // The model took no act: nothing was asked.
       if (state.acts === asked) break
       await actSettled()
