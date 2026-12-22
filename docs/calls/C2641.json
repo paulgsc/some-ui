@@ -1,0 +1,20 @@
+{
+  "id": "C2641",
+  "made": "2026-12-22",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/shared/src/lib/edges",
+    "some-ui:packages/ui/shared/src/lib/collection",
+    "some-ui:packages/ui/shared/src/components/ui/collection"
+  ],
+  "chose": "Rung 2, fold in: TanStack Table (@tanstack/react-table over @tanstack/table-core, MIT, headless) runs the sort, filter and row selection under one Collection component in @some-ui/shared, and only the kind's declaration is built as ours: its edges, its sortable and filterable fields and its many-ready acts as a compile-time type, with the pure mapping to TanStack's columns and the planning of a many-ready act over a selection in lib/collection. Inward, nothing generic was there: packages/ui/shared has the Chip and CHIP_BAR a filter draws with, and CardLink, Notice and WaitingNotice, but no list, sort, filter or selection helper; core-utils and react-hooks have none; soundbites' ideas (lib/idea/on-home's SORT_BY) and the desktop sessions list (its bulk delete) each sort or select by hand for one case, and are later members of this family rather than a base to grow. The part that is ours: a node's edges and which acts may apply to many without ever discarding the record.",
+  "options": [
+    "fold in TanStack Table under one Collection component, building only the declaration (rung 2)",
+    "use react-aria's GridList or Table (Apache-2.0): accessible selection, but it brings its own press and pointer handlers, which check:gestures refuses outside the phone's four runtimes, and its own look",
+    "use a grid (AG Grid, Material React Table): it owns the DOM and its look is a desktop spreadsheet, wrong for a phone list of cards",
+    "build sort, filter and selection ourselves over Array.prototype.sort (rung 3): small today, but no evidence of a pain point with the tool, so the ladder doesn't descend"
+  ],
+  "gray": "No check or earlier call settles which library a collection stands on, and the owner sees the result on every list of their records: how sorting, filtering and choosing many look and behave on the phone.",
+  "undo": "Replace the TanStack row models in packages/ui/shared/src/lib/collection with a plain sort and filter over the declaration's fields, keep the declaration type, and drop @tanstack/react-table and @tanstack/table-core from @some-ui/shared's dependencies.",
+  "refs": ["#3981", "#4121"]
+}

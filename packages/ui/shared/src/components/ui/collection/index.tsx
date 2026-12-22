@@ -1,0 +1,389 @@
+/**
+ * A collection (EDGES, #3981): one list of one kind of record, derived from
+ * the kind's declaration (`lib/collection`'s `CollectionKind`). Its orders
+ * and filters are chips; Select turns each selectable row into a checkbox
+ * you tap; each many-ready act and the delete path run on the selection.
+ * Every record keeps its edges: its preview, its own acts, the page it opens
+ * (a `CardLink`), and what it belongs to and is related to.
+ *
+ * - **No gestures of its own.** Everything is a tap on a button or a link;
+ *   nothing here listens for touch or pointer.
+ * - **What was just done is a `Notice`** over the screen: one per act, how
+ *   many and what changed (the act's `done`), never a line in the list.
+ * - **A wait says so.** While an act runs its controls go gray and
+ *   `WaitingNotice` says the wait, with its way out (`lib/collection/runtime`).
+ * - **The words are `COLLECTION_WORDS`** and the kind's own.
+ */
+import type { ComponentType, JSX, ReactNode } from "react"
+import { useState, useSyncExternalStore } from "react"
+import { BookOpen, Check, LoaderCircle, Pause, Play, X } from "lucide-react"
+
+import type { CollectionKind, View } from "../../../lib/collection"
+import {
+  allOrNone,
+  deletable,
+  keysOf,
+  openingView,
+  planAct,
+  shownOf,
+  toggled,
+} from "../../../lib/collection"
+import type { CollectionActs, ManyRun } from "../../../lib/collection/runtime"
+import { createCollectionActs } from "../../../lib/collection/runtime"
+import { COLLECTION_WORDS } from "../../../lib/collection/words"
+import type { ActEdge, PreviewEdge } from "../../../lib/edges"
+import { cn } from "../../../lib/utils"
+import { Button } from "../button"
+import { CardLink, CardLinkBody } from "../card-link"
+import { Chip, CHIP_BAR } from "../chip"
+import { Notice } from "../notice"
+import { WaitingNotice } from "../waiting-notice"
+
+const WORDS = COLLECTION_WORDS
+
+/** The host's link to one of its pages. */
+export type PageLink<P extends string> = ComponentType<{
+  page: P
+  className?: string
+  children: ReactNode
+}>
+
+/** A kind with pages needs the host's link to them; one without, none. */
+type LinkProp<P extends string> = [P] extends [never]
+  ? { Link?: undefined }
+  : { Link: PageLink<P> }
+
+export type CollectionProps<
+  R,
+  P extends string,
+  O extends string,
+  F extends string,
+  A extends string,
+> = {
+  kind: CollectionKind<R, P, O, F, A>
+  records: ReadonlyArray<R>
+  /** A record's words, drawn the host's way. */
+  body: (record: R) => ReactNode
+  /** Its preview here, when it has one now. */
+  preview?: (record: R) => PreviewEdge | null
+  /** What can be done to this one record, right there. */
+  actsOf?: (record: R) => ReadonlyArray<ActEdge>
+  /**
+   * A part the host draws beside the record outside selection, when it draws
+   * an edge its own way (Takes' mark of what uses a take, INUSE).
+   */
+  aside?: (record: R) => ReactNode
+  /** Each many-ready act's run, by its key, so none is left out. */
+  runs: Readonly<Record<A, ManyRun>>
+  /** Opens the host's delete path on `ids`, for a kind that declares `deletes`. */
+  onDelete?: (ids: ReadonlyArray<string>) => void
+  /** Said in place of the list when there is nothing in it. */
+  empty: string
+  /** The act runtime; one per mount when not given. */
+  acts?: CollectionActs
+} & LinkProp<P>
+
+const ICON = "size-4"
+
+const PreviewButton = ({ edge }: { edge: PreviewEdge }): JSX.Element => {
+  const still = edge.how === "play" ? Play : BookOpen
+  const shown = edge.how === "play" ? Pause : X
+  const Icon = edge.busy ? LoaderCircle : edge.showing ? shown : still
+  return (
+    <Button
+      variant="outline"
+      size="icon"
+      className="size-11 shrink-0 rounded-full"
+      aria-label={edge.label}
+      aria-pressed={edge.showing}
+      aria-busy={edge.busy}
+      onClick={edge.toggle}
+    >
+      <Icon className={cn(ICON, edge.busy && "animate-spin")} aria-hidden />
+    </Button>
+  )
+}
+
+const ActButton = ({ edge }: { edge: ActEdge }): JSX.Element => (
+  <Button
+    variant={edge.danger === true ? "ghost" : "outline"}
+    size="sm"
+    className={cn(
+      "min-h-11 shrink-0",
+      edge.danger === true && "text-destructive"
+    )}
+    aria-label={edge.named}
+    onClick={edge.run}
+  >
+    {edge.label}
+  </Button>
+)
+
+/** The row's checkbox while selecting: the whole row, tapped. */
+const SelectRow = ({
+  name,
+  selected,
+  onToggle,
+  children,
+}: {
+  name: string
+  selected: boolean
+  onToggle: () => void
+  children: ReactNode
+}): JSX.Element => (
+  <button
+    type="button"
+    role="checkbox"
+    aria-checked={selected}
+    aria-label={WORDS.selectName(name)}
+    onClick={onToggle}
+    className="flex min-h-12 w-full items-center gap-3 text-left"
+  >
+    <span
+      className={cn(
+        "flex size-11 shrink-0 items-center justify-center rounded-full border",
+        selected && "bg-foreground text-background"
+      )}
+      aria-hidden
+    >
+      {selected ? <Check className={ICON} /> : null}
+    </span>
+    <span className="min-w-0 flex-1">{children}</span>
+  </button>
+)
+
+export const Collection = <
+  R,
+  P extends string,
+  O extends string,
+  F extends string,
+  A extends string,
+>(
+  props: CollectionProps<R, P, O, F, A>
+): JSX.Element => {
+  const { kind, records, body, preview, actsOf, aside, runs, onDelete, Link } =
+    props
+  const [view, setView] = useState<View<O, F>>(() => openingView(kind))
+  const [selecting, setSelecting] = useState(false)
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
+  // One runtime per mount, unless the host holds it.
+  const [own] = useState(createCollectionActs)
+  const acts = props.acts ?? own
+  const ran = useSyncExternalStore(acts.subscribe, acts.getSnapshot)
+  const running = ran.kind === "running"
+
+  const shown = shownOf(kind, records, view, selecting ? selected : new Set())
+  const orders = keysOf(kind.orders)
+  const filters = keysOf(kind.filters)
+  const choosable = shown.rows.filter((row) => row.selectable).length
+  const toDelete = onDelete === undefined ? [] : deletable(kind, shown)
+
+  const stopSelecting = (): void => {
+    setSelecting(false)
+    setSelected(new Set())
+  }
+  const runAct = (act: A): void => {
+    const plan = planAct(kind, act, shown)
+    if (plan.kind === "none") return
+    if (acts.run(kind.acts[act], plan.ids, runs[act])) stopSelecting()
+  }
+  const pick = (next: View<O, F>): void => {
+    setView(next)
+    setSelected(new Set())
+  }
+
+  const opens = (record: R): P | null => kind.edges.open?.(record) ?? null
+  const openable = Link !== undefined && records.some((r) => opens(r) !== null)
+
+  return (
+    <div className="space-y-3">
+      <WaitingNotice
+        waiting={ran.kind === "running" ? ran.waiting : null}
+        letGoLabel={WORDS.letGo}
+      />
+      {ran.kind === "ended" ? (
+        <Notice
+          key={ran.seq}
+          tone={ran.went === "failed" ? "warning" : "neutral"}
+          role={ran.went === "failed" ? "alert" : "status"}
+          onDismiss={acts.dismiss}
+        >
+          {ran.said}
+        </Notice>
+      ) : null}
+      {orders.length > 1 ? (
+        <div className={CHIP_BAR} role="group" aria-label={WORDS.orders}>
+          {orders.map((order) => (
+            <Chip
+              key={order}
+              picked={view.order === order}
+              onTap={() => pick({ ...view, order })}
+            >
+              {kind.orders[order].label}
+            </Chip>
+          ))}
+        </div>
+      ) : null}
+      {filters.length > 0 ? (
+        <div className={CHIP_BAR} role="group" aria-label={WORDS.filters}>
+          <Chip
+            picked={view.filter === null}
+            count={shown.total}
+            onTap={() => pick({ ...view, filter: null })}
+          >
+            {WORDS.all}
+          </Chip>
+          {filters.map((filter) => (
+            <Chip
+              key={filter}
+              picked={view.filter === filter}
+              count={shown.count(filter)}
+              onTap={() => pick({ ...view, filter })}
+            >
+              {kind.filters[filter].label}
+            </Chip>
+          ))}
+        </div>
+      ) : null}
+      {selecting ? (
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Button variant="outline" onClick={stopSelecting}>
+            {WORDS.done}
+          </Button>
+          <Button
+            variant="outline"
+            disabled={choosable === 0}
+            onClick={() => setSelected(allOrNone(shown))}
+          >
+            {shown.allSelected ? WORDS.selectNone : WORDS.selectAll}
+          </Button>
+          <span className="text-muted-foreground text-sm" aria-live="polite">
+            {WORDS.selected(shown.selected)}
+          </span>
+          {keysOf(kind.acts).map((act) => {
+            const plan = planAct(kind, act, shown)
+            const n = plan.kind === "run" ? plan.ids.length : 0
+            return (
+              <Button
+                key={act}
+                variant="outline"
+                disabled={n === 0 || running}
+                onClick={() => runAct(act)}
+              >
+                {kind.acts[act].label}
+                {n === 0 ? null : (
+                  <span className="tabular-nums opacity-75">{n}</span>
+                )}
+              </Button>
+            )
+          })}
+          {kind.deletes === undefined || onDelete === undefined ? null : (
+            <Button
+              variant="outline"
+              className="text-destructive"
+              disabled={toDelete.length === 0 || running}
+              onClick={() => onDelete(toDelete)}
+            >
+              {kind.deletes.label(toDelete.length)}
+            </Button>
+          )}
+        </div>
+      ) : choosable > 1 ? (
+        <div className="flex gap-2.5">
+          <Button variant="outline" onClick={() => setSelecting(true)}>
+            {WORDS.select}
+          </Button>
+        </div>
+      ) : null}
+      {records.length === 0 ? (
+        <p className="text-muted-foreground text-sm">{props.empty}</p>
+      ) : shown.rows.length === 0 ? (
+        <p className="text-muted-foreground text-sm">{WORDS.noneMatch}</p>
+      ) : (
+        <ul
+          className={
+            openable
+              ? "flex flex-col gap-2"
+              : "bg-card divide-y rounded-xl border"
+          }
+        >
+          {shown.rows.map((row) => {
+            const { record } = row
+            const page = opens(record)
+            const ups = [
+              ...(kind.edges.up?.(record) ?? []),
+              ...(kind.edges.across?.(record) ?? []),
+            ]
+            if (selecting) {
+              return (
+                <li key={row.id} className="px-3 py-2">
+                  {row.selectable ? (
+                    <SelectRow
+                      name={kind.name(record)}
+                      selected={row.selected}
+                      onToggle={() =>
+                        setSelected((now) => toggled(now, row.id))
+                      }
+                    >
+                      {body(record)}
+                    </SelectRow>
+                  ) : (
+                    <div className="flex min-h-12 items-center gap-3 opacity-60">
+                      <span className="size-11 shrink-0" aria-hidden />
+                      <span className="min-w-0 flex-1">{body(record)}</span>
+                    </div>
+                  )}
+                </li>
+              )
+            }
+            const look = preview?.(record) ?? null
+            return (
+              <li key={row.id} className="space-y-1 px-3 py-2">
+                <div className="flex min-h-12 items-center gap-3">
+                  {look === null ? (
+                    openable ? null : (
+                      <span className="size-11 shrink-0" aria-hidden />
+                    )
+                  ) : (
+                    <PreviewButton edge={look} />
+                  )}
+                  {page !== null && Link !== undefined ? (
+                    <CardLink
+                      asChild
+                      className="min-h-12 min-w-0 flex-1 px-4 py-2"
+                    >
+                      <Link page={page}>
+                        <CardLinkBody className="gap-0">
+                          {body(record)}
+                        </CardLinkBody>
+                      </Link>
+                    </CardLink>
+                  ) : (
+                    <span className="min-w-0 flex-1">{body(record)}</span>
+                  )}
+                  {aside?.(record)}
+                  {(actsOf?.(record) ?? []).map((edge) => (
+                    <ActButton key={edge.label} edge={edge} />
+                  ))}
+                </div>
+                {ups.length === 0 || Link === undefined ? null : (
+                  <div className="flex flex-wrap gap-x-3 pl-14 text-xs">
+                    {ups.map((up) => (
+                      <Link
+                        key={`${up.page}:${up.label}`}
+                        page={up.page}
+                        className="text-muted-foreground underline"
+                      >
+                        {up.label}
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </div>
+  )
+}
