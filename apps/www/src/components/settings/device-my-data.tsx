@@ -253,10 +253,9 @@ export const MyDataOverview = ({
 }): JSX.Element => {
   const Link = recordingsLink()
   // Until both sides are in, none counted isn't none.
+  const phoneCounting = unread === null || unread.length > 0
   const counting =
-    unread === null ||
-    unread.length > 0 ||
-    (overview.home !== "read" && overview.home !== "unpaired")
+    phoneCounting || (overview.home !== "read" && overview.home !== "unpaired")
   const most = Math.max(...overview.kinds.map((kind) => kind.bytes), 1)
   return (
     <div className="space-y-5">
@@ -286,7 +285,10 @@ export const MyDataOverview = ({
           figure={figureOf(
             { filter: "notHome" },
             {
-              value: formatSize(overview.phoneBytes),
+              value:
+                phoneCounting && overview.phoneBytes === 0
+                  ? MY_DATA.unknown
+                  : formatSize(overview.phoneBytes),
               label: MY_DATA.tiles.phone,
             },
             overview.phoneBytes === 0
@@ -348,10 +350,13 @@ export const MyDataOverview = ({
                   figure={figureOf(
                     { filter: null, picks: { place } },
                     {
-                      value:
-                        overview.homeBytes === null && isOnHome(place)
-                          ? MY_DATA.unknown
-                          : String(overview.where[place]),
+                      value: (
+                        isOnHome(place)
+                          ? overview.homeBytes === null
+                          : phoneCounting && overview.where[place] === 0
+                      )
+                        ? MY_DATA.unknown
+                        : String(overview.where[place]),
                       label: WHERE_WORDS[place],
                     },
                     overview.where[place] === 0
@@ -606,11 +611,15 @@ export const MyDataRecordings = ({
   // be only that, but where the page is of what home holds.
   const away = view.home !== "read" && view.home !== "reading"
   const alone = away && !phoneAlone(shows) && !homesAlone(shows)
-  const whole =
+  const inHand = unread !== null && (view.whole || phoneAlone(shows) || alone)
+  // None counted isn't none while a store here, which may hold some of what
+  // is counted, waits to be read.
+  const waits =
     unread !== null &&
-    (view.whole || phoneAlone(shows) || alone) &&
-    // None counted isn't none while a store here waits to be read.
-    (records.length > 0 || unread.length === 0)
+    unread.length > 0 &&
+    records.length === 0 &&
+    !homesAlone(shows)
+  const whole = inHand && !waits
   const hidden = !whole && reading
   // What plays has its Stop on its row: once that isn't listed, it stops.
   const lost =
@@ -621,7 +630,7 @@ export const MyDataRecordings = ({
   }, [lost, onStop])
   /** Why nothing is added up, once nothing more is being read. */
   const partly =
-    unread === null || (records.length === 0 && unread.length > 0)
+    unread === null || inHand
       ? null
       : view.home === "read"
         ? MY_DATA.figure.partly(view.items.length, view.notes)
@@ -721,7 +730,9 @@ export const MyDataRecordings = ({
       ) : reading ? (
         <Reading>{MY_DATA.figure.reading}</Reading>
       ) : (
-        <p className="text-muted-foreground text-sm">{partly}</p>
+        partly !== null && (
+          <p className="text-muted-foreground text-sm">{partly}</p>
+        )
       )}
       {hidden ? null : (
         <Section title={MY_DATA.figure.list}>

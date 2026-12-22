@@ -358,6 +358,20 @@ describe("My data's overview", () => {
     expect(screen.getByText(MY_DATA.none)).toBeTruthy()
   })
 
+  it("gives no number for this phone's while a store here is still to be read", () => {
+    const tile = (unread: ReadonlyArray<"studio">): string | null => {
+      render(
+        <MyDataOverview overview={overviewOf(HOME, [], NOW)} unread={unread} />
+      )
+      const said = screen.getByText(MY_DATA.tiles.phone).parentElement
+      const text = said?.textContent ?? null
+      cleanup()
+      return text
+    }
+    expect(tile(["studio"])).toContain(MY_DATA.unknown)
+    expect(tile([])).toContain("0 B")
+  })
+
   it("says why home's side is missing, and draws no growth without it", () => {
     render(
       <MyDataOverview overview={overviewOf({ kind: "unpaired" }, PHONE, NOW)} />
@@ -703,6 +717,26 @@ describe("a kind's list as a collection (EDGES, C2642)", () => {
     )
     expect(screen.queryByText(/^0/)).toBeNull()
     expect(screen.queryByText(MY_DATA.kind.empty)).toBeNull()
+    cleanup()
+    // Home's list not all here is still said, and what is only home's still counted.
+    render(
+      <MyDataRecordings
+        view={{ ...partly, items: [], notes: 5 }}
+        {...shown}
+        unread={["studio"]}
+      />
+    )
+    expect(screen.getByText(MY_DATA.figure.partly(0, 5))).toBeTruthy()
+    cleanup()
+    render(
+      <MyDataRecordings
+        view={{ ...VIEW, items: [] }}
+        shows={{ filter: "onHome" }}
+        {...shown}
+        unread={["studio"]}
+      />
+    )
+    expect(screen.getByText(MY_DATA.kind.empty)).toBeTruthy()
     cleanup()
     // What isn't on home is all in hand, whatever home answers.
     render(
