@@ -10,7 +10,7 @@ import type { SaidTakesRuntime } from "@rust-rounds/lib/week-play/said-takes"
 import { isOnReading } from "@rust-rounds/lib/week-play/said-takes"
 import type { WeekState } from "@rust-rounds/lib/week-play/spec"
 import {
-  REFLECTION_TAKE_WORDS,
+  reflectionTakeWords,
   WEEK_WORDS,
 } from "@rust-rounds/lib/week-play/words"
 import {
@@ -134,7 +134,15 @@ export const ReadingPage = ({
     snapshot,
     state.takes,
     isOnReading(week, ticket.id, n),
-    takes.pattern.options
+    // Every thought is the reading's own: a second never stands for the first.
+    {
+      ...takes.pattern.options,
+      takes: {
+        per: "many",
+        max: Number.POSITIVE_INFINITY,
+        full: "make-room",
+      },
+    }
   )
   return (
     <div ref={top} className="flex min-w-0 scroll-mt-4 flex-col gap-4">
@@ -204,14 +212,17 @@ export const ReadingPage = ({
           {/*
             Fixed, not sticky: the document scrolls, not the shell's body. Above
             the wing's tab bar (4.5rem tall, at max(0.75rem, the safe area)
-            from the bottom), as Game Bites' bubble is.
+            from the bottom), as Game Bites' bubble is; on its side the phone
+            has that bar at the left, and nothing at the foot.
           */}
-          <div className="bg-background fixed right-4 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+5.25rem)] z-20 rounded-full shadow-lg">
+          <div className="bg-background fixed right-4 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+5.25rem)] z-20 rounded-full shadow-lg rail:bottom-[max(0.75rem,env(safe-area-inset-bottom))]">
             <TakeButton
               view={said.button}
               // Under way, the pattern's own words, which are shorter.
               words={
-                said.button.kind === "ready" ? REFLECTION_TAKE_WORDS : undefined
+                said.button.kind === "ready"
+                  ? reflectionTakeWords(said.current.length > 0)
+                  : undefined
               }
               className="w-auto min-w-44"
               onTap={() =>

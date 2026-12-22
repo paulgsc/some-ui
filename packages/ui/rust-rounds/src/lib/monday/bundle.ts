@@ -468,6 +468,24 @@ function answersOf(
 const saidOf = (hearing: Heard | undefined): string | null =>
   hearing?.hearing === "heard" ? hearing.text : null
 
+/** What the owner said on `week`'s readings (RR40), each with what was read and what home heard. */
+export const reflectionsOf = (
+  week: Week,
+  record: WeekRecord,
+  heard: ReadonlyMap<string, Heard>
+): ReadonlyArray<Reflection> =>
+  record.reflections.map(({ ticket, reading, take }) => {
+    const read = week.tickets.find(({ id }) => id === ticket)?.readings?.[
+      reading - 1
+    ]
+    return {
+      week: week.id,
+      ticket,
+      reading: read === undefined ? null : { what: read.what, url: read.url },
+      said: saidOf(heard.get(take)),
+    }
+  })
+
 const fullNames = (references: ReadonlyArray<Reference>): Array<string> =>
   references.map((reference) => REFERENCES[reference])
 
@@ -593,17 +611,7 @@ export function prepare({
         said: saidOf(heard.get(take)),
       })
     }
-    for (const { ticket, reading, take } of record.reflections) {
-      const read = week.tickets.find(({ id }) => id === ticket)?.readings?.[
-        reading - 1
-      ]
-      reflections.push({
-        week: week.id,
-        ticket,
-        reading: read === undefined ? null : { what: read.what, url: read.url },
-        said: saidOf(heard.get(take)),
-      })
-    }
+    reflections.push(...reflectionsOf(week, record, heard))
     for (const paste of record.pastes) {
       seeds.push({
         week: week.id,

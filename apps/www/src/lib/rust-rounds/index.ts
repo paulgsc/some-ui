@@ -160,8 +160,8 @@ const POINT_TAKES_EPOCH = 20
 /**
  * Whether a week's take may go only to a home that serves this build
  * (`waitsOnServed`, C2551): one point's (RR24), an opening answer's
- * (#3269) one of what's in the way (RR33) or a reflection on a reading (RR40), whose `ref` an older home
- * refuses. A whole ticket's take and a paste's note go to any home.
+ * (#3269), one of what's in the way (RR33) or a reflection on a reading
+ * (RR40), whose `ref` an older home refuses. A whole ticket's take and a paste's note go to any home.
  */
 export function waitsOnHome(line: string): boolean {
   const of = takeOf(line)

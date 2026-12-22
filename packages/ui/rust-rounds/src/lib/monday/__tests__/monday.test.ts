@@ -2,13 +2,14 @@ import ROUTINE from "@rust-rounds-root/ROUTINE.md?raw"
 import { recordOf } from "@rust-rounds/lib/decay"
 import type { RustcRun } from "@rust-rounds/lib/formats"
 import { RustcRunSchema } from "@rust-rounds/lib/formats"
-import type { ForkOption } from "@rust-rounds/lib/formats/week"
+import type { ForkOption, Week } from "@rust-rounds/lib/formats/week"
 import { WeekV2Schema } from "@rust-rounds/lib/formats/week"
 import type { MailboxFile, Prepared } from "@rust-rounds/lib/monday/bundle"
 import {
   ESSAYS_MOST,
   judgedWeek,
   openingOf,
+  reflectionsOf,
   prepare,
   workedOf,
 } from "@rust-rounds/lib/monday/bundle"
@@ -584,28 +585,67 @@ describe("a take home couldn't make out (HEARD2, #3072; EH1)", () => {
     ).toBe(true)
   })
 
-  it("carries what was said on a reading to next week, and into no essay (RR40)", () => {
-    const { bundle } = samplePrepared({
-      records: [
-        {
-          ...record(),
-          reflections: [
-            {
-              ticket: "QM-311",
-              reading: 2,
-              at: "2026-11-14T20:12:00.000Z",
-              take: "note-311-reading",
-              recordedAt: "2026-11-14T20:12:09.000Z",
-            },
-          ],
-        },
-      ],
+  it("carries what was said on a reading to next week, by what was read, and into no essay (RR40)", () => {
+    const said = (n: number, take: string): WeekRecord["reflections"][0] => ({
+      ticket: "QM-311",
+      reading: n,
+      at: "2026-11-14T20:12:00.000Z",
+      take,
+      recordedAt: "2026-11-14T20:12:09.000Z",
     })
-    // The sample week holds no reading to name.
+    const text = "So the borrow ends at its last use?"
+    const transcripts = [
+      ...SAMPLE_TRANSCRIPTS,
+      {
+        name: "transcript-note-two-1.json",
+        body: {
+          ...TranscriptSchema.parse(SAMPLE_TRANSCRIPTS[0]?.body),
+          note: "note-two",
+          ref: "2026-w46:QM-311:reading:2:2026-11-14T20:12:00.000Z",
+          text,
+        },
+      },
+    ]
+    const records = [
+      {
+        ...record(),
+        reflections: [said(2, "note-two"), said(1, "note-one"), said(3, "x")],
+      },
+    ]
+    const on = { week: "2026-w46", ticket: "QM-311" }
+    // The sample week is from before readings, so it has none to name.
+    const { bundle } = samplePrepared({ records, transcripts })
     expect(bundle.next?.reflections).toEqual([
-      { week: "2026-w46", ticket: "QM-311", reading: null, said: null },
+      { ...on, reading: null, said: text },
+      { ...on, reading: null, said: null },
+      { ...on, reading: null, said: null },
     ])
-    expect(JSON.stringify(bundle.essays)).not.toContain("note-311-reading")
+    expect(JSON.stringify(bundle.essays)).not.toContain(text)
+
+    const url = "https://doc.rust-lang.org/std/"
+    const week: Week = {
+      ...QUILLMOSS_WEEK,
+      tickets: QUILLMOSS_WEEK.tickets.map((ticket) => ({
+        ...ticket,
+        readings: ["One", "Two"].map((what, i) => ({
+          for: { kind: "ticket" as const },
+          source: "std" as const,
+          what,
+          part: "The start",
+          why: "It's what the options rest on.",
+          minutes: 1,
+          url: `${url}#${what}`,
+          chapter: `t-${i + 1}`,
+        })),
+      })),
+    }
+    expect(
+      reflectionsOf(week, records[0] ?? record(), heardByNote(transcripts))
+    ).toEqual([
+      { ...on, reading: { what: "Two", url: `${url}#Two` }, said: text },
+      { ...on, reading: { what: "One", url: `${url}#One` }, said: null },
+      { ...on, reading: null, said: null },
+    ])
   })
 
   it("seeds a pasted error without words home couldn't make out", () => {

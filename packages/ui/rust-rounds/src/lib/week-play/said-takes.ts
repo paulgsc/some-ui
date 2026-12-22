@@ -77,6 +77,7 @@ type SaidEvent =
     }
   /** What letting `ids` go came to. */
   | { readonly type: "released"; readonly released: boolean }
+  /** Closed, or another take tapped: what it said was of the one before. */
   | { readonly type: "noticeDismissed" }
 
 type SaidEffect = {
@@ -137,7 +138,10 @@ function stepSaid(
       }
     }
     case "noticeDismissed": {
-      return { state: { notice: null }, effects: [] }
+      return {
+        state: state.notice === null ? state : { notice: null },
+        effects: [],
+      }
     }
     default: {
       return assertNever(event)
@@ -228,6 +232,7 @@ export function saidTakesRuntime(
       // Stopping is the same tap, whose line the pattern passes over; a new
       // take never supersedes an earlier.
       const at = new Date(now()).toISOString()
+      send({ type: "noticeDismissed" })
       takes.pattern.tap(saidLine(week, said, at), null)
     },
     dismiss: () => send({ type: "noticeDismissed" }),
