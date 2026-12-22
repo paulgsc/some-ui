@@ -2045,7 +2045,7 @@
           "evidence": [
             {
               "class": "structural",
-              "says": "ErrorEventMetricsLayer counts every ERROR event the log filter passes into tracing_events_total, by target alone.",
+              "says": "ErrorEventMetricsLayer counts every ERROR event into tracing_events_total, by target alone, whatever RUST_LOG keeps out of the log (server#1627).",
               "ref": "server:apps/servers/file_host/src/metrics/observability.rs"
             },
             {
@@ -8240,7 +8240,7 @@
     {
       "id": "home-server",
       "name": "Home's server process itself, which serves home and runs most of its workers",
-      "why": "Its shipped build aborts on a panic, so one anywhere in it ends the whole process, and Docker starts it again, usually before FileHostDown's two minutes are up: no alert says it crashed, though its own log and the dashboard's restart count do, the count without telling a deploy from a crash. The owner approved (2026-12-22, server#1186) that it leave itself a small note and report the panic once at its next start; that isn't built yet. The renders intake runs the same build, in a process of its own.",
+      "why": "Its shipped build aborts on a panic, so one anywhere in it ends the whole process, and Docker starts it again, usually before FileHostDown's two minutes are up, and the dashboard's restart count can't tell a deploy from a crash. So it leaves itself a small note as it panics, and reports the panic once at its next start (the owner, 2026-12-22, server#1186). The renders intake runs the same build in a process of its own, and keeps a note of its own. Home doesn't have it yet: its server image on 2026-12-22 (releases 387 and 388) was built before it.",
       "serves": [],
       "witnesses": ["ER1"],
       "segments": [
@@ -8254,9 +8254,9 @@
       ],
       "signals": [
         {
-          "says": "A panic will be counted once at the next start (failures_total, step panicked), so HomeFailures tells Slack; a restart that was no panic will say nothing. It will miss a crash that is no panic: one out of memory is HomeOomKill's, and a segfault or an abort in a C library, whisper's say, stays unsaid.",
-          "status": "planned",
-          "tracked": "server#1186"
+          "says": "A panic is counted once at the next start, once the process answers its port (failures_total, step panicked), so HomeFailures tells Slack, and the log names which process and where in the source, never the panic's message; a restart that was no panic says nothing. It misses a crash that is no panic: one out of memory is HomeOomKill's, and a segfault or an abort in a C library, whisper's say, stays unsaid. A process that ends again before Prometheus reads the count loses it.",
+          "status": "live",
+          "ref": "server:apps/servers/file_host/src/crash_note.rs"
         }
       ],
       "checks": []
