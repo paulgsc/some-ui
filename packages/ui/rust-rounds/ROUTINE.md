@@ -123,9 +123,11 @@ week's chapters in `paulgsc/testing` (RR40, #4156), which is public.
   `--testing <run>/testing`. It commits and pushes there itself. It
   publishes nothing while `rust-readings/LICENSES.md` there doesn't name
   every source quoted: their licences ask for their notice with every copy.
-- When only the publishing fails, run the same `put` again. If it still
-  fails, say so in the summary with the reason: the week is in, and each of
-  its readings opens its source instead.
+  When it says one is missing, name it in the summary, and leave that file
+  as it is: the notice is a person's to check.
+- When only the publishing fails for another reason, run the same `put`
+  again. If it still fails, say so in the summary with the reason. Either
+  way the week is in, and each of its readings opens its source instead.
 - `finish` lists a reading it left out because its source couldn't be
   reached. The week goes without it; name it in the summary.
 
@@ -477,8 +479,8 @@ deliberation screens). Both were in place before this section reached
     for this question.
   - **Give nothing away.** A reading opens beside exercises whose results are
     still hidden. So `what`, `part`, `why`, `plain` and the passage you choose
-    never say or hint which option a fork favours, what an exercise comes to
-    (a starter's `expect`, what a what-if's run shows) or the answer to one
+    never say or hint which option of a fork is the better one, what a program
+    or an exercise comes to (an `expect`, what a what-if's run shows) or the answer to one
     of its `clarity` questions. Explain the idea and leave the result to the
     owner; when a passage states it, choose another.
   - `url`: the page with the anchor of the heading the passage is under. A

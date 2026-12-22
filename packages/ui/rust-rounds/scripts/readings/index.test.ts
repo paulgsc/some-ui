@@ -148,7 +148,11 @@ describe("publishing a week's readings", () => {
         /LICENSES\.md there doesn't name The Rust standard library's documentation/
       ),
     }
-    elsewhere(LICENCES, "[book](https://doc.rust-lang.org/book/)\n")
+    // A page of it is mentioned, but it has no row of its own.
+    elsewhere(
+      LICENCES,
+      "[book](https://doc.rust-lang.org/book/) https://doc.rust-lang.org/std/vec\n"
+    )
     expect(await publish(file("a-1"), dir)).toMatchObject(refused)
     const other = clone()
     git(other, "rm", "-q", LICENCES)
@@ -156,6 +160,16 @@ describe("publishing a week's readings", () => {
     git(other, "push", "-q", "origin", "HEAD:main")
     expect(await publish(file("a-1"), dir)).toMatchObject(refused)
     elsewhere(LICENCES, "[std](https://doc.rust-lang.org/std/)\n")
+    const { chapters, ...week } = file("a-1", "b-1")
+    const two = chapters.map((chapter) =>
+      chapter.id === "a-1"
+        ? chapter
+        : { ...chapter, url: "https://doc.rust-lang.org/book/ch04-01.html" }
+    )
+    expect(await publish({ ...week, chapters: two }, dir)).toMatchObject({
+      ok: false,
+      why: expect.stringMatching(/name The Rust Programming Language: /),
+    })
     expect(await publish(file("a-1"), dir)).toMatchObject({ ok: true })
   })
 
