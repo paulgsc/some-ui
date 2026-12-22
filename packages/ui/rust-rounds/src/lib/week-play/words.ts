@@ -101,7 +101,7 @@ export type TicketStanding =
   | "open"
   | "said"
   | "sent"
-  /** Sent before, and said again since, on this phone (RR22). */
+  /** Sent before, and said more since, on this phone (RR22). */
   | "resaid"
   | "unanswered"
 
