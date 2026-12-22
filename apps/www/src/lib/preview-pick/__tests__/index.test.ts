@@ -5,7 +5,7 @@
  * while one is on its way, a change of a standing pick (sent as a move),
  * and a read overtaken by a newer one; the sample's own rules; the words.
  */
-import type { HomeRead } from "@some-ui/soundbites"
+import type { HomeRead } from "@some-ui/core-utils"
 import type { ConversationEvent } from "@some-ui/video-render"
 import { sampleTransitionsOffer } from "@some-ui/video-render"
 import { describe, expect, it } from "vitest"

@@ -13,7 +13,7 @@
  * already asks nothing.
  */
 import { assertNever } from "@some-ui/core-utils"
-import type { HomeRead } from "@some-ui/soundbites"
+import type { HomeRead } from "@some-ui/core-utils"
 import type {
   ConversationEvent,
   KeptChoice,

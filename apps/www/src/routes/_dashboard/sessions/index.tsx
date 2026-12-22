@@ -2,6 +2,7 @@ import type { JSX } from "react"
 import { useState } from "react"
 import { cn, formatRelativeTime } from "@some-ui/core-utils"
 import type { IntentError } from "@some-ui/intent-kit"
+import { isIntentWorking } from "@some-ui/intent-kit"
 import {
   Badge,
   Button,
@@ -19,7 +20,7 @@ import { Copy, Pencil, Play, Sparkles, Trash2, X } from "lucide-react"
 
 import { MOBILE_APP } from "@/lib/build-profile"
 import { headStart } from "@/lib/head-start"
-import { isIntentWorking, useIntent, useIntentEffect } from "@/lib/intent"
+import { useIntent, useIntentEffect } from "@/lib/intent"
 import { failureOf, IntentButton, IntentFailure } from "@/lib/intent/render"
 import { matchQueryOutcome, queryOutcome } from "@/lib/query-outcome"
 import { activityTags, badgeVariantFor, IN_PROGRESS } from "@/lib/study-list"

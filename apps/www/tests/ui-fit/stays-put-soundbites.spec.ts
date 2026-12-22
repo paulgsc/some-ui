@@ -14,7 +14,7 @@
  *   make an episode; for "Not today?" on a full phone, the one replaced next
  *   picked twice, Play and Stop, and a set-aside refused; for takes on home,
  *   a Play still loading, a Play home can't give back, a search refused as
- *   too long and retyped; for home's lists, a subject typed past the longest
+ *   too long and retyped, and two home answers late, finding one and none; for home's lists, a subject typed past the longest
  *   and back; for the idea shelf, Claude's question said, its words fixed
  *   and typed, and Make held while the phone's videos are read again. A tap
  *   that declares `reflows` (another screen, another step) is outside it,
@@ -24,6 +24,7 @@
  *   question after a pick, Done for now, and the idea shelf's list.
  */
 
+import type { Locator, Page } from "@playwright/test"
 import {
   button,
   picksFile,
@@ -32,7 +33,7 @@ import {
   type Tap,
 } from "@tests/layout-invariants/stays-put"
 
-import { walkEachPhone } from "./harness"
+import { happens, walkEachPhone } from "./harness"
 import { fitReviewText } from "./phone-page/studio-seed"
 
 /** Waits for `name` to be offered, so the next tap starts from a still screen. */
@@ -320,6 +321,34 @@ const SOUNDBITES: ReadonlyArray<Tap> = [
   button(/^Let it go/, "sets one aside, refused"),
 ]
 
+/** A search home takes a while to answer, then the newest again. */
+const search = (what: string, found: number): ReadonlyArray<Tap> => {
+  const target = (page: Page): Locator =>
+    page.getByRole("button", { name: /^Search$/ })
+  const list = "the list under the search box, which home answers anew"
+  return [
+    {
+      ...button(/^Search$/, `searches (${what}), and waits`),
+      grows: list,
+      target,
+    },
+    {
+      ...happens("answered", `home answers the search: it ${what}`, found),
+      grows: list,
+      target,
+    },
+    {
+      ...button("Show the newest", "goes back to the newest"),
+      grows: list,
+      target,
+    },
+    {
+      does: "types the search again",
+      act: (page) => page.getByRole("searchbox").fill("the path card"),
+    },
+  ]
+}
+
 /** Takes on home: one take loading, one home can't give back, a search too long. */
 const LIBRARY: ReadonlyArray<Tap> = [
   until("Play this take", "waits for the takes"),
@@ -343,6 +372,8 @@ const LIBRARY: ReadonlyArray<Tap> = [
     does: "brings the search back under the longest",
     act: (page) => page.getByRole("searchbox").fill("the path card"),
   },
+  ...search("finds one", 1),
+  ...search("finds none", 0),
 ]
 
 /** Home's lists: a new subject typed one past the longest, and back. */

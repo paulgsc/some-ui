@@ -11,6 +11,7 @@
 import type { JSX } from "react"
 import { useState } from "react"
 import { assertNever } from "@some-ui/core-utils"
+import { isIntentWorking } from "@some-ui/intent-kit"
 import { Button, Notice, StationStrip } from "@some-ui/shared"
 import type { AloneAsset } from "@some-ui/video-render/assets"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
@@ -178,16 +179,14 @@ const AssetBlock = ({
         <Button
           size="sm"
           className="self-start"
-          disabled={state.status === "working"}
+          disabled={isIntentWorking(state)}
           onClick={() => {
             if (view.generate === null) return
             setAskedOver(episode)
             produce.start(view.generate)
           }}
         >
-          {state.status === "working"
-            ? ASSET_WORDS.asking
-            : ASSET_WORDS.generate}
+          {isIntentWorking(state) ? ASSET_WORDS.asking : ASSET_WORDS.generate}
         </Button>
       )}
     </section>

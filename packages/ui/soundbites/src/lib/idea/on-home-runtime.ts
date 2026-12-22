@@ -5,6 +5,7 @@
  * effect into a call and each answer into an event, and decides nothing:
  * which answer still counts is `stepOnHome`'s.
  */
+import type { HomeRead } from "@some-ui/core-utils"
 import { assertNever } from "@some-ui/core-utils"
 import type { BundleTakes } from "@some-ui/voice-capture"
 import type { ReadKind, Refresh } from "@soundbites/lib/refresh"
@@ -15,7 +16,6 @@ import type { Idea } from "./model"
 import type {
   HomeIdea,
   HomeLists,
-  HomeRead,
   HomeWrite,
   ListName,
   OnHomeEffect,

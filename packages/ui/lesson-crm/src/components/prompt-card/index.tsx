@@ -4,6 +4,7 @@ import type { Reporting } from "@lesson-crm/lib/operation"
 import { useOperation } from "@lesson-crm/lib/operation"
 import { cn } from "@some-ui/core-utils"
 import type { IntentError } from "@some-ui/intent-kit"
+import { isIntentWorking } from "@some-ui/intent-kit"
 import { Button, Input, Label, Textarea } from "@some-ui/shared"
 import type { LessonFormat, TopikLevel } from "@some-ui/topik"
 import {
@@ -187,7 +188,7 @@ export const PromptCard = ({
       <Button
         variant="outline"
         className="shrink-0 gap-2 self-start"
-        disabled={copy.state.status === "working"}
+        disabled={isIntentWorking(copy.state)}
         onClick={() => copy.start(prompt)}
       >
         {copied ? (

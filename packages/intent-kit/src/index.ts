@@ -3,6 +3,7 @@ export {
   assertNever,
   failed,
   idle,
+  isIntentWorking,
   matchIntent,
   succeeded,
   working,

@@ -16,7 +16,7 @@
  */
 import type { JSX, ReactNode } from "react"
 import { useState } from "react"
-import { waiting } from "@some-ui/intent-kit"
+import { isIntentWorking, waiting } from "@some-ui/intent-kit"
 import type { ActEdge, PreviewEdge } from "@some-ui/shared"
 import {
   Badge,
@@ -32,7 +32,7 @@ import {
 import { Link } from "@tanstack/react-router"
 import { Copy, Plus, Trash2 } from "lucide-react"
 
-import { isIntentWorking, useAsyncIntent, useIntent } from "@/lib/intent"
+import { useAsyncIntent, useIntent } from "@/lib/intent"
 import { failureOf } from "@/lib/intent/render"
 import type { Reflection } from "@/lib/session-reflection"
 import {

@@ -9,7 +9,7 @@
  * the work.
  */
 import type { JSX } from "react"
-import { briefWait } from "@some-ui/intent-kit"
+import { briefWait, isIntentWorking } from "@some-ui/intent-kit"
 import { Button, WaitingNotice } from "@some-ui/shared"
 import type { HomeLinkState } from "@/lib/home-link"
 
@@ -43,7 +43,7 @@ export const SignOutQuestion = ({
     (_: undefined, signal: AbortSignal) => homeLink().unpair(signal),
     { presentation: "interactive" }
   )
-  const waitingOnHome = unpair.state.status === "working"
+  const waitingOnHome = isIntentWorking(unpair.state)
   // Home let go of, the phone still forgets its key.
   const forgetting = activity.kind === "unpairing" && !waitingOnHome
   return (

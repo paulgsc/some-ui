@@ -12,19 +12,30 @@
  *   many and what changed (the act's `done`), never a line in the list.
  * - **A wait says so.** While an act runs its controls go gray and
  *   `WaitingNotice` says the wait, with its way out (`lib/collection/runtime`).
+ * - **Home is read by the host, on a tap.** A list home pages and searches
+ *   hands in `home`: what it was asked for, what its answer came to, and the
+ *   taps. Nothing here reads, and nothing is asked by scrolling or a timer.
+ *   Show more is the list's end, so a tap on it moves nothing over it but
+ *   what the order or a fold places there.
  * - **The words are `COLLECTION_WORDS`** and the kind's own.
  */
 import type { ComponentType, JSX, ReactNode } from "react"
 import { useId, useState, useSyncExternalStore } from "react"
 import { BookOpen, Check, LoaderCircle, Pause, Play, X } from "lucide-react"
 
-import type { CollectionKind, View } from "../../../lib/collection"
+import type {
+  CollectionKind,
+  GroupValues,
+  ShownRow,
+  View,
+} from "../../../lib/collection"
 import {
   allOrNone,
   deletable,
   keysOf,
   openingView,
   planAct,
+  roleOf,
   shownOf,
   toggled,
 } from "../../../lib/collection"
@@ -36,6 +47,7 @@ import { cn } from "../../../lib/utils"
 import { Button } from "../button"
 import { CardLink, CardLinkBody } from "../card-link"
 import { Chip, CHIP_BAR } from "../chip"
+import { Input } from "../input"
 import { Notice } from "../notice"
 import { WaitingNotice } from "../waiting-notice"
 
@@ -53,19 +65,75 @@ type LinkProp<P extends string> = [P] extends [never]
   ? { Link?: undefined }
   : { Link: PageLink<P> }
 
+/** A search of home, as the host's runtime holds it. */
+export type HomeSearch = {
+  /** The box's name for a reader that can't see it, and its hint. */
+  label: string
+  hint: string
+  /** The words typed so far. */
+  draft: string
+  /** Whether the list shows a search's answer, so the newest are a tap away. */
+  searched: boolean
+  /** Why what is typed wasn't asked (too long); null when it can be. */
+  refused: string | null
+  onType: (text: string) => void
+  onSearch: () => void
+  onNewest: () => void
+}
+
+/**
+ * The rest of what home keeps, past the rows here:
+ *
+ * - `ready`: Show more asks for it;
+ * - `reading`: home is being asked, for this or for the list anew, so a tap
+ *   does nothing until it answers;
+ * - `away`: home didn't answer just then, so asking again may help;
+ * - `changed`: the list changed on home since, so only reading it again does.
+ */
+export type HomeMore = {
+  state: "ready" | "reading" | "away" | "changed"
+  onMore: () => void
+  onReadAgain: () => void
+}
+
+/**
+ * What a list read from home needs of its host, which owns the reads: the
+ * view, since home is asked for the order and some of what is picked, and
+ * what the last read came to. The rows here are those read so far.
+ */
+export type FromHome<
+  O extends string,
+  F extends string,
+  V extends GroupValues,
+> = {
+  view: View<O, F, V>
+  onView: (next: View<O, F, V>) => void
+  /** The search box; null while there is nothing to search. */
+  search: HomeSearch | null
+  /**
+   * Over the rows: which of home's records they are and which search ran, or
+   * why home's aren't here.
+   */
+  said: ReactNode
+  /** Null once home has nothing more to show. */
+  more: HomeMore | null
+}
+
 export type CollectionProps<
   R,
   P extends string,
   O extends string,
   F extends string,
   A extends string,
+  V extends GroupValues = Record<never, never>,
 > = {
-  kind: CollectionKind<R, P, O, F, A>
+  kind: CollectionKind<R, P, O, F, A, V>
   records: ReadonlyArray<R>
   /**
    * A record's words, drawn the host's way, and whether the list is
    * selecting (a line about playing it can go while it is a checkbox).
-   * Never interactive: while selecting, the row it sits in is one button.
+   * Never interactive: while selecting, the row it sits in is one button. A
+   * row between records is this alone, and may be.
    */
   body: (record: R, selecting: boolean) => ReactNode
   /** Its preview here, when it has one now. */
@@ -77,12 +145,24 @@ export type CollectionProps<
    * an edge its own way (Takes' mark of what uses a take, INUSE).
    */
   aside?: (record: R) => ReactNode
+  /**
+   * A part the host draws under the record, outside its card and outside
+   * selection: where a take stands on the conveyor, with its moves.
+   */
+  under?: (record: R) => ReactNode
+  /** What the host draws between the chips and the list: a recorder. */
+  lead?: ReactNode
+  /** For a list home pages and searches: its reads, which the host owns. */
+  home?: FromHome<O, F, V>
   /** Each many-ready act's run, by its key, so none is left out. */
   runs: Readonly<Record<A, ManyRun>>
   /** Opens the host's delete path on `ids`, for a kind that declares `deletes`. */
   onDelete?: (ids: ReadonlyArray<string>) => void
-  /** Said in place of the list when there is nothing in it. */
-  empty: string
+  /**
+   * Said in place of the list when there is nothing in it; null while that
+   * can't be said yet (home hasn't answered), or `home.said` says it.
+   */
+  empty: string | null
 } & LinkProp<P>
 
 const ICON = "size-4"
@@ -95,7 +175,8 @@ const PreviewButton = ({ edge }: { edge: PreviewEdge }): JSX.Element => {
     <Button
       variant="outline"
       size="icon"
-      className="size-11 shrink-0 rounded-full"
+      // At a tall record's top, beside its first words.
+      className="size-11 shrink-0 self-start rounded-full"
       aria-label={edge.label}
       aria-pressed={edge.showing}
       aria-busy={edge.busy}
@@ -146,7 +227,7 @@ const SelectRow = ({
     >
       <span
         className={cn(
-          "flex size-11 shrink-0 items-center justify-center rounded-full border",
+          "flex size-11 shrink-0 items-center justify-center self-start rounded-full border",
           selected && "bg-foreground text-background"
         )}
         aria-hidden
@@ -160,24 +241,102 @@ const SelectRow = ({
   )
 }
 
+/** Shown over the rows: the search of home. */
+const SearchBox = ({ search }: { search: HomeSearch }): JSX.Element => (
+  <form
+    role="search"
+    className="flex flex-col gap-2"
+    onSubmit={(event) => {
+      event.preventDefault()
+      search.onSearch()
+    }}
+  >
+    <div className="flex gap-2">
+      <Input
+        type="search"
+        aria-label={search.label}
+        placeholder={search.hint}
+        value={search.draft}
+        onChange={(event) => search.onType(event.target.value)}
+      />
+      <Button type="submit" variant="outline">
+        {WORDS.search}
+      </Button>
+    </div>
+    {search.refused === null ? null : (
+      <Notice role="alert" tone="warning">
+        {search.refused}
+      </Notice>
+    )}
+    {search.searched ? (
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="self-start"
+        onClick={search.onNewest}
+      >
+        {WORDS.newest}
+      </Button>
+    ) : null}
+  </form>
+)
+
+/** The list's end: Show more, and why it didn't when home didn't answer. */
+const ShowMore = ({ more }: { more: HomeMore }): JSX.Element => (
+  <>
+    {/* Never gray on home's wait: it says it asks, and a tap then does nothing. */}
+    <Button
+      type="button"
+      variant="outline"
+      aria-busy={more.state === "reading"}
+      onClick={() => {
+        if (more.state === "changed") more.onReadAgain()
+        else if (more.state !== "reading") more.onMore()
+      }}
+    >
+      {more.state === "reading"
+        ? WORDS.moreReading
+        : more.state === "changed"
+          ? WORDS.readAgain
+          : WORDS.more}
+    </Button>
+    {more.state === "away" ? (
+      <Notice tone="warning">{WORDS.moreAway}</Notice>
+    ) : null}
+    {more.state === "changed" ? (
+      <Notice tone="warning">{WORDS.changed}</Notice>
+    ) : null}
+  </>
+)
+
 export const Collection = <
   R,
   P extends string,
   O extends string,
   F extends string,
   A extends string,
+  V extends GroupValues = Record<never, never>,
 >(
-  props: CollectionProps<R, P, O, F, A>
+  props: CollectionProps<R, P, O, F, A, V>
 ): JSX.Element => {
-  const { kind, records, body, preview, actsOf, aside, runs, onDelete, Link } =
-    props
-  const [view, setView] = useState<View<O, F>>(() => openingView(kind))
+  const { kind, records, body, preview, actsOf, aside, under } = props
+  const { home, runs, onDelete, Link } = props
+  const [ownView, setOwnView] = useState<View<O, F, V>>(() => openingView(kind))
+  const view = home?.view ?? ownView
   const [selecting, setSelecting] = useState(false)
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   // One act runtime per mount.
   const [acts] = useState(createCollectionActs)
   const ran = useSyncExternalStore(acts.subscribe, acts.getSnapshot)
   const running = ran.kind === "running"
+
+  // One that left the list leaves the selection, so it isn't selected again
+  // should it come back.
+  const ids = new Set(records.map((record) => kind.id(record)))
+  if ([...selected].some((id) => !ids.has(id))) {
+    setSelected(new Set([...selected].filter((id) => ids.has(id))))
+  }
 
   const shown = shownOf(kind, records, view, selecting ? selected : new Set())
   const orders = keysOf(kind.orders)
@@ -197,19 +356,137 @@ export const Collection = <
     if (plan.kind === "none") return
     if (acts.run(kind.acts[act], plan.ids, runs[act])) stopSelecting()
   }
-  /** The selection cut back to the records there now. */
-  const kept = (now: ReadonlySet<string>): ReadonlySet<string> => {
-    const ids = new Set(records.map((record) => kind.id(record)))
-    return new Set([...now].filter((id) => ids.has(id)))
-  }
-  const pick = (next: View<O, F>): void => {
+  const pick = (next: View<O, F, V>): void => {
     // A new filter starts the selection again; a new order keeps it.
-    if (next.filter !== view.filter) setSelected(new Set())
-    setView(next)
+    if (next.filter !== view.filter || next.picks !== view.picks) {
+      setSelected(new Set())
+    }
+    if (home === undefined) setOwnView(next)
+    else home.onView(next)
   }
 
-  const opens = (record: R): P | null => kind.edges.open?.(record) ?? null
+  const opens = (record: R): P | null =>
+    roleOf(kind, record) === "between"
+      ? null
+      : (kind.edges.open?.(record) ?? null)
   const openable = Link !== undefined && records.some((r) => opens(r) !== null)
+
+  const rowOf = (row: ShownRow<R>): JSX.Element => {
+    const { record } = row
+    if (row.role === "between") {
+      return (
+        <li key={row.id} className="px-3 py-2">
+          {body(record, false)}
+        </li>
+      )
+    }
+    const page = opens(record)
+    const ups = [
+      ...(kind.edges.up?.(record) ?? []),
+      ...(kind.edges.across?.(record) ?? []),
+    ]
+    // While selecting, a row that can be selected is its checkbox;
+    // every other row keeps its edges, as it was.
+    if (selecting && row.selectable) {
+      return (
+        <li key={row.id} className="flex items-center gap-3 px-3 py-2">
+          <SelectRow
+            name={kind.name(record)}
+            selected={row.selected}
+            onToggle={() => setSelected((now) => toggled(now, row.id))}
+          >
+            {body(record, true)}
+          </SelectRow>
+          {/* Beside the checkbox, never in it: the aside may be a control. */}
+          {aside?.(record)}
+        </li>
+      )
+    }
+    const look = preview?.(record) ?? null
+    const owned = actsOf?.(record) ?? []
+    return (
+      <li key={row.id} className="space-y-1 px-3 py-2">
+        {/* The acts wrap under the words when they don't fit beside them. */}
+        <div className="flex min-h-12 flex-wrap items-center gap-3">
+          {look === null ? (
+            openable ? null : (
+              <span className="size-11 shrink-0 self-start" aria-hidden />
+            )
+          ) : (
+            <PreviewButton edge={look} />
+          )}
+          {page !== null && Link !== undefined ? (
+            <CardLink
+              asChild
+              className="min-h-12 min-w-0 flex-1 basis-40 px-4 py-2"
+            >
+              <Link page={page}>
+                <CardLinkBody className="gap-0">
+                  {body(record, false)}
+                </CardLinkBody>
+              </Link>
+            </CardLink>
+          ) : (
+            <span className="min-w-0 flex-1 basis-40">
+              {body(record, false)}
+            </span>
+          )}
+          {aside?.(record)}
+          {owned.length === 0 ? null : (
+            <div className="ml-auto flex max-w-full flex-wrap justify-end gap-2">
+              {owned.map((edge, i) => (
+                <ActButton key={`${String(i)}:${edge.label}`} edge={edge} />
+              ))}
+            </div>
+          )}
+        </div>
+        {ups.length === 0 || Link === undefined ? null : (
+          <div className="flex flex-wrap gap-x-3 pl-14 text-xs">
+            {ups.map((up) => (
+              <Link
+                key={`${up.page}:${up.label}`}
+                page={up.page}
+                className="text-muted-foreground underline"
+              >
+                {up.label}
+              </Link>
+            ))}
+          </div>
+        )}
+        {under?.(record)}
+      </li>
+    )
+  }
+  const listOf = (rows: ReadonlyArray<ShownRow<R>>): JSX.Element => (
+    <ul
+      className={
+        openable ? "flex flex-col gap-2" : "bg-card divide-y rounded-xl border"
+      }
+    >
+      {rows.map(rowOf)}
+    </ul>
+  )
+  const live = shown.rows.filter((row) => row.fold === null)
+  const folds = [...new Set(shown.rows.flatMap((row) => row.fold ?? []))]
+  /** Why no record is listed, and what shows the rest; null when one is. */
+  const none =
+    shown.elsewhere.length > 0 || shown.rows.some((r) => r.role === "record")
+      ? null
+      : view.filter !== null && shown.total > 0
+        ? WORDS.noneMatch
+        : shown.chips.some((chip) => chip.picked)
+          ? WORDS.noneUnder
+          : props.empty
+  // A lone chip that every record shown has would filter nothing.
+  const showing =
+    shown.elsewhere.length +
+    shown.rows.filter((row) => row.role === "record").length
+  const grouped =
+    shown.chips.length > 1 ||
+    shown.chips.some((chip) => chip.picked || chip.count < showing)
+  // Home's next answer may bring chips, or a search take them: in a list read
+  // from home their row keeps its place, so what is under it holds still (HS1).
+  const chipRow = grouped || (home !== undefined && kind.groups !== undefined)
 
   return (
     <div className="space-y-3">
@@ -227,9 +504,14 @@ export const Collection = <
           {ran.said}
         </Notice>
       ) : null}
-      {/* With nothing to order, no order bar: only the empty line shows. */}
-      {orders.length > 1 && records.length > 0 ? (
-        <div className={CHIP_BAR} role="group" aria-label={WORDS.orders}>
+      {/* With nothing to order, no order bar, unless home is asked in it. */}
+      {orders.length > 1 && (records.length > 0 || home !== undefined) ? (
+        <div
+          // One bar sticks to the top: the chips' under it, where there is one.
+          className={cn(CHIP_BAR, (filters.length > 0 || chipRow) && "static")}
+          role="group"
+          aria-label={WORDS.orders}
+        >
           {orders.map((order) => (
             <Chip
               key={order}
@@ -262,6 +544,26 @@ export const Collection = <
           ))}
         </div>
       ) : null}
+      {grouped ? (
+        <div className={CHIP_BAR} role="group" aria-label={WORDS.groups}>
+          {shown.chips.map((chip) => (
+            <Chip
+              key={chip.id}
+              picked={chip.picked}
+              count={chip.count}
+              dot={chip.dot}
+              onTap={() => pick({ ...view, picks: chip.tapped })}
+            >
+              {chip.label}
+            </Chip>
+          ))}
+        </div>
+      ) : chipRow ? (
+        <div className="h-11" aria-hidden />
+      ) : null}
+      {props.lead}
+      {home?.search == null ? null : <SearchBox search={home.search} />}
+      {home?.said}
       {selecting ? (
         <div className="flex flex-wrap items-center gap-2.5">
           <Button variant="outline" onClick={stopSelecting}>
@@ -272,14 +574,22 @@ export const Collection = <
             disabled={choosable === 0}
             onClick={() => setSelected(allOrNone(shown))}
           >
-            {shown.allSelected ? WORDS.selectNone : WORDS.selectAll}
+            {shown.allSelected
+              ? WORDS.selectNone
+              : home?.more == null
+                ? WORDS.selectAll
+                : WORDS.selectAllShown}
           </Button>
           <span className="text-muted-foreground text-sm" aria-live="polite">
             {WORDS.selected(shown.selected)}
           </span>
           {keysOf(kind.acts).map((act) => {
             // An act that applies to nothing here isn't offered.
-            if (!shown.rows.some((row) => kind.acts[act].applies(row.record)))
+            if (
+              !shown.rows.some(
+                (row) => row.selectable && kind.acts[act].applies(row.record)
+              )
+            )
               return null
             const plan = planAct(kind, act, shown)
             const n = plan.kind === "run" ? plan.ids.length : 0
@@ -315,103 +625,28 @@ export const Collection = <
           </Button>
         </div>
       ) : null}
-      {records.length === 0 ? (
-        <p className="text-muted-foreground text-sm">{props.empty}</p>
-      ) : shown.rows.length === 0 ? (
-        <p className="text-muted-foreground text-sm">{WORDS.noneMatch}</p>
-      ) : (
-        <ul
-          className={
-            openable
-              ? "flex flex-col gap-2"
-              : "bg-card divide-y rounded-xl border"
-          }
-        >
-          {shown.rows.map((row) => {
-            const { record } = row
-            const page = opens(record)
-            const ups = [
-              ...(kind.edges.up?.(record) ?? []),
-              ...(kind.edges.across?.(record) ?? []),
-            ]
-            // While selecting, a row that can be selected is its checkbox;
-            // every other row keeps its edges, as it was.
-            if (selecting && row.selectable) {
-              return (
-                <li key={row.id} className="flex items-center gap-3 px-3 py-2">
-                  <SelectRow
-                    name={kind.name(record)}
-                    selected={row.selected}
-                    onToggle={() =>
-                      setSelected((now) => toggled(kept(now), row.id))
-                    }
-                  >
-                    {body(record, true)}
-                  </SelectRow>
-                  {/* Beside the checkbox, never in it: the aside may be a control. */}
-                  {aside?.(record)}
-                </li>
-              )
-            }
-            const look = preview?.(record) ?? null
-            const owned = actsOf?.(record) ?? []
+      {/* Over what stands between records, which may be all there is. */}
+      {props.empty === null || none === null ? null : (
+        <p className="text-muted-foreground text-sm">{none}</p>
+      )}
+      {shown.rows.length > 0 ? (
+        <>
+          {live.length === 0 ? null : listOf(live)}
+          {folds.map((fold) => {
+            const folded = shown.rows.filter((row) => row.fold === fold)
             return (
-              <li key={row.id} className="space-y-1 px-3 py-2">
-                {/* The acts wrap under the words when they don't fit beside them. */}
-                <div className="flex min-h-12 flex-wrap items-center gap-3">
-                  {look === null ? (
-                    openable ? null : (
-                      <span className="size-11 shrink-0" aria-hidden />
-                    )
-                  ) : (
-                    <PreviewButton edge={look} />
-                  )}
-                  {page !== null && Link !== undefined ? (
-                    <CardLink
-                      asChild
-                      className="min-h-12 min-w-0 flex-1 basis-40 px-4 py-2"
-                    >
-                      <Link page={page}>
-                        <CardLinkBody className="gap-0">
-                          {body(record, false)}
-                        </CardLinkBody>
-                      </Link>
-                    </CardLink>
-                  ) : (
-                    <span className="min-w-0 flex-1 basis-40">
-                      {body(record, false)}
-                    </span>
-                  )}
-                  {aside?.(record)}
-                  {owned.length === 0 ? null : (
-                    <div className="ml-auto flex max-w-full flex-wrap justify-end gap-2">
-                      {owned.map((edge, i) => (
-                        <ActButton
-                          key={`${String(i)}:${edge.label}`}
-                          edge={edge}
-                        />
-                      ))}
-                    </div>
-                  )}
-                </div>
-                {ups.length === 0 || Link === undefined ? null : (
-                  <div className="flex flex-wrap gap-x-3 pl-14 text-xs">
-                    {ups.map((up) => (
-                      <Link
-                        key={`${up.page}:${up.label}`}
-                        page={up.page}
-                        className="text-muted-foreground underline"
-                      >
-                        {up.label}
-                      </Link>
-                    ))}
-                  </div>
-                )}
-              </li>
+              <section key={fold} className="flex flex-col gap-2">
+                <h2 className="text-muted-foreground flex justify-between text-xs font-bold tracking-wide uppercase">
+                  <span>{fold}</span>
+                  <span>{folded.length}</span>
+                </h2>
+                {listOf(folded)}
+              </section>
             )
           })}
-        </ul>
-      )}
+        </>
+      ) : null}
+      {home?.more == null ? null : <ShowMore more={home.more} />}
     </div>
   )
 }
