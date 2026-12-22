@@ -23,7 +23,9 @@ it is; each module's header does the same for its part:
   fits the short can be refused there, with the reason. A frame is arranged
   in one of a closed family of layouts, one per scene state (PDIP2, #3668):
   `cards`, every video's before it, and in the 16:9 video a conversation
-  essay's `sideline-talk`, `sideline-card` and `sideline-moment`. A kind
+  essay's `sideline-talk`, `sideline-card` and `sideline-moment`, the Ember
+  stage's `ember`, and `beside`, a guide's phone with its captions next to
+  it (C2742). A kind
   draws in the layouts `REGIONS_OF` names for it; a region's name keeps one
   box in every layout of a frame, so a burn-in over the whole video never
   moves between scenes, and `src/lib/clash.ts` compares by name.

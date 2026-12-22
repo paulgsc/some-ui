@@ -34,7 +34,9 @@
  * machine already has (`assumes`); on each row, over its task, its step's
  * number and the device it happens on (`on`), and under its command what the command does
  * and what it doesn't (`does`, `doesnt`), each said in words, never by
- * colour alone. `sheet-v1` refuses a sheet that gives any of them, as
+ * colour alone. A pause card with few steps is drawn larger (`GROWTH`, C2743),
+ * as large as its body holds in one column: it is read from a chair, and acted
+ * on. `sheet-v1` refuses a sheet that gives any of them, as
  * `bars-v1` refuses a highlight, and the sheet is drawn in `sheet-v2`.
  */
 
@@ -140,6 +142,15 @@ const SHEET_GAP = 40
 const NARROWEST =
   2 * PAD + BADGE_COLUMN + TASK_WIDTH + COLUMN_GAP + 10 * COMMAND_PX * 0.6
 
+/**
+ * How much larger a pause card's steps may be drawn, tried from the largest
+ * (C2743). Policy, moved with the design.
+ */
+const GROWTH: ReadonlyArray<number> = [1.7, 1.55, 1.4, 1.25, 1.1]
+
+/** The steps drawn `k` times their size, from `x`, `y`: every box in them is as laid, before it. */
+type Grown = { readonly k: number; readonly x: number; readonly y: number }
+
 type RowDrawing = {
   readonly panel: Box
   /** Where the badge's glyph sits. */
@@ -173,6 +184,8 @@ export type CheatSheetDrawing = {
   readonly rows: ReadonlyArray<RowDrawing>
   /** `sheet-v2`: what the steps assume, over the rows; there from the start. */
   readonly assumes: TextBlock | undefined
+  /** `sheet-v2`: how its assumes and rows are drawn larger; undefined as laid. */
+  readonly grown: Grown | undefined
 }
 
 type SheetRow = {
@@ -190,6 +203,7 @@ export type CheatSheetFrame = {
   readonly stamp: StampLine
   readonly rows: ReadonlyArray<SheetRow>
   readonly assumes: TextBlock | undefined
+  readonly grown: Grown | undefined
 }
 
 /** The type a command is set in. */
@@ -426,6 +440,26 @@ const pauseParts = (p: CheatSheetParams): ReadonlyArray<string> => {
   ]
 }
 
+/** What the steps assume set at the top of `body`, and the box left for the rows under it; null when it doesn't fit. */
+function assumedIn(
+  p: CheatSheetParams,
+  body: Box
+): { readonly assumes: TextBlock | undefined; readonly box: Box } | null {
+  if (p.assumes === "") return { assumes: undefined, box: body }
+  const assumes = setText(
+    `${WORDS.pauseCard.assumes} ${p.assumes}`,
+    NOTE,
+    body,
+    2
+  )
+  if (assumes === null) return null
+  const top = assumes.box.y + assumes.box.height + ROW_GAP
+  return {
+    assumes,
+    box: { ...body, y: top, height: body.height - (top - body.y) },
+  }
+}
+
 export function drawCheatSheet(
   p: CheatSheetParams,
   g: Geometry,
@@ -444,23 +478,6 @@ export function drawCheatSheet(
   const stamp = drawStamp(p.stamp, g)
   if (!stamp.ok) return stamp
   const body = cardBody(g)
-  const assumes =
-    p.assumes === ""
-      ? undefined
-      : setText(`${WORDS.pauseCard.assumes} ${p.assumes}`, NOTE, body, 2)
-  if (assumes === null)
-    return { ok: false, problems: ["what it assumes doesn't fit in two lines"] }
-  // The rows start under what the steps assume.
-  const box =
-    assumes === undefined
-      ? body
-      : {
-          ...body,
-          y: assumes.box.y + assumes.box.height + ROW_GAP,
-          height:
-            body.height -
-            (assumes.box.y + assumes.box.height + ROW_GAP - body.y),
-        }
   const times = itemTimes(p.rows.map((r) => r.atMs))
   const opens = badgesOpening(
     p.rows.map((r) => r.badge),
@@ -484,6 +501,31 @@ export function drawCheatSheet(
     }
   // A pause card numbers its steps; a plain sheet, as v1 draws it, doesn't.
   const numbered = design === "sheet-v2" && parts.length > 0
+  if (numbered)
+    for (const k of GROWTH) {
+      const under = assumedIn(p, {
+        ...body,
+        width: body.width / k,
+        height: body.height / k,
+      })
+      if (under === null) continue
+      const grown = layRows(p, [under.box], times, opens, design, numbered)
+      if (grown.problems.length > 0 || !grown.fits) continue
+      return {
+        ok: true,
+        value: {
+          heading: heading.value,
+          stamp: stamp.value,
+          rows: grown.rows,
+          assumes: under.assumes,
+          grown: { k, x: body.x, y: body.y },
+        },
+      }
+    }
+  const asLaid = assumedIn(p, body)
+  if (asLaid === null)
+    return { ok: false, problems: ["what it assumes doesn't fit in two lines"] }
+  const { assumes, box } = asLaid
   const one = layRows(p, [box], times, opens, design, numbered)
   const two = twoColumns(box)
   // One column while it holds them; else two, where the body is wide enough.
@@ -506,6 +548,7 @@ export function drawCheatSheet(
           stamp: stamp.value,
           rows: laid.rows,
           assumes,
+          grown: undefined,
         },
       }
 }
@@ -542,7 +585,13 @@ export function cheatSheetAt(d: CheatSheetDrawing, t: number): CheatSheetFrame {
       },
     ]
   })
-  return { heading: d.heading, stamp: d.stamp, rows, assumes: d.assumes }
+  return {
+    heading: d.heading,
+    stamp: d.stamp,
+    rows,
+    assumes: d.assumes,
+    grown: d.grown,
+  }
 }
 
 /** A `sheet-v2` part moved with its row, or undefined, as it was. */
@@ -553,10 +602,23 @@ const shifted = (
 ): TextBlock | undefined =>
   b === undefined ? undefined : movedBlock(b, dx, dy)
 
+/** `box` where `grown` draws it. */
+const grownBox = (box: Box, grown: Grown | undefined): Box =>
+  grown === undefined
+    ? box
+    : {
+        x: grown.x + (box.x - grown.x) * grown.k,
+        y: grown.y + (box.y - grown.y) * grown.k,
+        width: box.width * grown.k,
+        height: box.height * grown.k,
+      }
+
 /** The boxes the card covers: its heading, its rows' panels and its stamp. */
 export const cheatSheetBoxes = (f: CheatSheetFrame): ReadonlyArray<Box> => [
   ...textBoxes(f.heading),
-  ...(f.assumes === undefined ? [] : [f.assumes.box]),
-  ...f.rows.map((r) => r.panel),
+  ...[
+    ...(f.assumes === undefined ? [] : [f.assumes.box]),
+    ...f.rows.map((r) => r.panel),
+  ].map((box) => grownBox(box, f.grown)),
   f.stamp.box,
 ]

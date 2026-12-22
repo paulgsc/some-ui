@@ -133,7 +133,7 @@ describe("the frames burn-ins are drawn for", () => {
 })
 
 describe("the layouts a frame is drawn in", () => {
-  it("are the cards layout in the short, and the cards and three sideline layouts in the 16:9 video", () => {
+  it("are the cards layout in the short, and the cards, three sideline layouts, the Ember stage and beside a phone in the 16:9 video", () => {
     expect(layoutsOf(PORTRAIT)).toEqual(["cards"])
     expect(layoutsOf(LANDSCAPE)).toEqual([
       "cards",
@@ -141,6 +141,7 @@ describe("the layouts a frame is drawn in", () => {
       "sideline-card",
       "sideline-moment",
       "ember",
+      "beside",
     ])
   })
 
@@ -338,7 +339,9 @@ describe.each(FRAME_LAYOUTS)(
           ? g.regions["lower-third"]
           : g.layout === "sideline-moment" || g.layout === "ember"
             ? null
-            : g.regions.captions
+            : g.layout === "beside"
+              ? g.regions["beside-captions"]
+              : g.regions.captions
       if (band !== null) expect(inside(band, g.safeArea)).toBe(true)
     })
 

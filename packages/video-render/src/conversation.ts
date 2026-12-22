@@ -89,13 +89,14 @@ export const CONVERSATION_RECORD_SCHEMA = "some-ui.conversation/2"
 export const CONVERSATION_RECORD_SCHEMA_V1 = "some-ui.conversation/1"
 
 /**
- * How much one conversation holds: policy, moved with the story (C771, C2200).
- * Eighty turns leaves room for the host's glosses that "everything is
- * introduced before it is used" asks for, inside the thirty-minute bound.
+ * How much one conversation holds: policy, moved with the story (C771, C2200,
+ * C2746). A hundred and twenty turns leaves room for a guide that starts from
+ * nothing and answers one short question at a time, inside the thirty-minute
+ * bound, which is what keeps an essay short.
  */
 export const CONVERSATION_POLICY = {
   /** The most turns one version has. */
-  turnsMost: 80,
+  turnsMost: 120,
   /** The most points (takes) the owner gives one conversation, retakes included. */
   pointsMost: 80,
   /**

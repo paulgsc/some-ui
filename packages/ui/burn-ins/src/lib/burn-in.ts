@@ -249,6 +249,7 @@ const REGIONS_OF = {
     cards: ["lower-third"],
     "sideline-talk": ["captions"],
     "sideline-card": ["captions"],
+    beside: ["beside-captions"],
   },
   headline: { cards: ["header"] },
   card: { cards: ["header", "body"] },
@@ -677,6 +678,12 @@ export function prepare(
   const g = geometryOf(frame, layout)
   if (g.layout === "cards") return prepareCards(name, kind, b, g)
   if (g.layout === "ember") return prepareEmber(name, kind, b, g)
+  // Beside a guide's phone only the captions are drawn: its picture draws
+  // the rest (C2742).
+  if (g.layout === "beside")
+    return kind === "captions"
+      ? prepareCaptions(name, b, g)
+      : notIn(name, kind, g.layout)
   return prepareSideline(name, kind, b, g)
 }
 

@@ -21,13 +21,13 @@ import type { Stage, StageDevice, WalkViewport } from "./run"
 import { settlePage } from "./stage-sandbox"
 
 /** Where Capacitor serves the app (`apps/mobile/capacitor.config.ts`). */
-const APP = "https://localhost"
+export const APP = "https://localhost"
 
 /**
  * Public hosts the APK reads live data from; refused (the emulator has no
  * DNS) and not counted, as Snips Capture does.
  */
-const OFFLINE_BY_DESIGN = [
+export const OFFLINE_BY_DESIGN = [
   "https://api.github.com/",
   "https://raw.githubusercontent.com/",
 ]
