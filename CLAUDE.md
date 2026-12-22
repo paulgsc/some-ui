@@ -185,10 +185,13 @@ so a PR whose snapshot already reached `main` another way closes itself.
 > True when declared: the scripts' only calls that reach GitHub are one `gh pr view`
 > (a read), one `gh api` adding a reaction, and one
 > `gh workflow run routes.yml --repo paulgsc/server --ref main`; the rest is shell built-ins
-> (`set`, `if`, `[`, `exit`, one assignment) and `echo` to the log, `$GITHUB_OUTPUT` and
+> (`set`, `if`, `[`, `exit`, assignments) and `echo` to the log, `$GITHUB_OUTPUT` and
 > `$GITHUB_STEP_SUMMARY`.
-> There is no `uses:` step, and the only permissions are
+> The one `uses:` step, `actions/create-github-app-token` pinned to a commit, makes the
+> token that dispatch runs with, for `paulgsc/server` alone with Actions write, so it can't
+> write anything here; as the job ends it revokes it. The only permissions are
 > `issues: write` and `pull-requests: read` under a top-level `permissions: {}`.
+> (Re-checked 2026-12-22, when that step replaced a stored token.)
 >
 > **RS2 (not reviewable): nothing else in this repository writes the route snapshot PR.**
 > Any workflow's action or script could push that branch without naming it, so no hunk
