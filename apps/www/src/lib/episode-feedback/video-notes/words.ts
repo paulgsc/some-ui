@@ -1,9 +1,12 @@
 /**
- * What notes on a video file say: every word in one pure table, in the
- * person's terms, held by its test to no machinery.
+ * What notes on a file say: every word in one pure table, in the person's
+ * terms, held by its test to no machinery. A line about the file loaded
+ * takes its kind (`MediaKind`): a video is watched, audio listened to. Audio
+ * is never "a recording", which in Studio is a take's (ST34, C2681).
  */
 import { counted, formatTimecode } from "@some-ui/core-utils"
 
+import type { MediaKind } from "./model"
 import type { StripKind } from "./strip"
 
 /** What each colour on the strip is, by where a note's tags send it. */
@@ -16,14 +19,22 @@ export const STRIP_KIND_WORDS = {
 
 const notes = (n: number): string => counted(n, "note")
 
+/** What each kind of file is called, and what is done with it. */
+const MEDIA = {
+  video: { noun: "video", doing: "watching" },
+  audio: { noun: "audio", doing: "listening" },
+} as const satisfies Record<MediaKind, { noun: string; doing: string }>
+
+const noun = (kind: MediaKind): string => MEDIA[kind].noun
+
 export const VIDEO_NOTES_WORDS = {
-  kept: "These notes stay on this phone and leave only in the zip you download. A new video replaces this one and its notes.",
-  pick: "Pick a video",
-  pickOther: "Load another video",
-  /** After a relaunch: the notes are kept, the video isn't. */
-  pickAgain: (name: string, n: number): string =>
-    `Pick ${name} again to keep watching. Its ${notes(n)} are still here.`,
-  none: "Load a video to watch and talk over.",
+  kept: "These notes stay on this phone and leave only in the zip you download. A new video or audio file replaces this one and its notes.",
+  pick: "Pick a video or an audio file",
+  pickOther: "Load another video or audio file",
+  /** After a relaunch: the notes are kept, the file isn't. */
+  pickAgain: (name: string, n: number, kind: MediaKind): string =>
+    `Pick ${name} again to keep ${MEDIA[kind].doing}. Its ${notes(n)} are still here.`,
+  none: "Load a video or an audio file to watch or listen to, and talk over it.",
   at: (ms: number): string => `At ${formatTimecode(ms)}`,
   speak: "Speak a note",
   tags: "Tags, if you like",
@@ -31,15 +42,17 @@ export const VIDEO_NOTES_WORDS = {
   fewerTags: "Fewer tags",
   keep: "Keep the note",
   cancel: "Not now",
-  watch: "Keep watching",
+  /** The way back to the file from a pause. */
+  goOn: (kind: MediaKind): string => `Keep ${MEDIA[kind].doing}`,
   keptAt: (ms: number): string => `Note kept at ${formatTimecode(ms)}.`,
   refused: {
     unwritable:
       "The phone couldn't keep this note. What you said and picked is still here; try again.",
-    full: "This video already has two hundred notes, so the phone can't keep another. Download them, then start over on this video.",
+    full: (kind: MediaKind): string =>
+      `This ${noun(kind)} already has two hundred notes, so the phone can't keep another. Download them, then start over on this ${noun(kind)}.`,
     /** The desk keeps sixty takes, said again ones and unkept ones included. */
-    takesFull:
-      "The phone already keeps sixty takes on this video, each one said again included, so it can't keep another. Download the notes, then start over on this video.",
+    takesFull: (kind: MediaKind): string =>
+      `The phone already keeps sixty takes on this ${noun(kind)}, each one said again included, so it can't keep another. Download the notes, then start over on this ${noun(kind)}.`,
     /** The key to either refusal (KEY1): the download that comes first. */
     download: "Download the notes",
   },
@@ -47,7 +60,6 @@ export const VIDEO_NOTES_WORDS = {
     noteHere: "Speak a note here",
     back: "Back 5 seconds",
     resetZoom: "Reset zoom",
-    list: "Notes on this video",
   },
   play: "Play",
   pause: "Pause",
@@ -58,11 +70,12 @@ export const VIDEO_NOTES_WORDS = {
   /** A bar on the strip, as a screen reader says it. */
   bar: (n: number, ms: number): string =>
     `${notes(n)} from ${formatTimecode(ms)}`,
-  strip: "Your notes along the video",
+  strip: (kind: MediaKind): string => `Your notes along the ${noun(kind)}`,
   list: {
-    count: (n: number): string =>
-      n === 0 ? "No notes yet" : `${notes(n)} on this video`,
-    empty: "Pause the video and speak one.",
+    count: (n: number, kind: MediaKind): string =>
+      n === 0 ? "No notes yet" : `${notes(n)} on this ${noun(kind)}`,
+    empty: (kind: MediaKind): string =>
+      `Pause the ${noun(kind)} and speak one.`,
     waiting: (n: number): string =>
       n === 0 ? "All downloaded." : `${notes(n)} not downloaded yet.`,
     said: "Said",
@@ -70,9 +83,9 @@ export const VIDEO_NOTES_WORDS = {
   },
   download: (n: number): string => `Download all (${n})`,
   /** Once every note is downloaded: the notes and what was said go. */
-  restart: "Start over on this video",
-  restartLine:
-    "Every note here is downloaded. Starting over lets them and what you said go from this phone, and keeps the video.",
+  restart: (kind: MediaKind): string => `Start over on this ${noun(kind)}`,
+  restartLine: (kind: MediaKind): string =>
+    `Every note here is downloaded. Starting over lets them and what you said go from this phone, and keeps the ${noun(kind)}.`,
   sending: {
     making: "Making the zip…",
     sent: (n: number, left: number): string =>
@@ -89,15 +102,22 @@ export const VIDEO_NOTES_WORDS = {
       `Nothing was downloaded. ${summary ?? "The phone couldn't make the zip. Try again."}`,
   },
   notSaved: {
-    video:
-      "The phone couldn't keep the change of video, so this one stays. Try again.",
-    restart: "The phone couldn't start over, so these notes stay. Try again.",
+    /** `kind`: the file loaded before, null when none was. */
+    file: (kind: MediaKind | null): string =>
+      kind === null
+        ? "The phone couldn't keep this file. Try again."
+        : `The phone couldn't keep the change, so this ${noun(kind)} stays. Try again.`,
+    restart: (): string =>
+      "The phone couldn't start over, so these notes stay. Try again.",
   },
-  cantPlay: "The phone couldn't play this video. Try another file.",
+  cantPlay: (kind: MediaKind): string =>
+    `The phone couldn't play this ${noun(kind)}. Try another file.`,
   replace: {
-    title: "Load another video?",
-    body: (n: number, waiting: number): string =>
-      `This video and its ${notes(n)} leave the phone when another loads. ${
+    /** `kind`: the file picked, asked about. */
+    title: (kind: MediaKind): string => `Load this ${noun(kind)} instead?`,
+    /** `kind`: the file loaded now, whose notes would go. */
+    body: (n: number, waiting: number, kind: MediaKind): string =>
+      `This ${noun(kind)} and its ${notes(n)} leave the phone when another loads. ${
         waiting === 1
           ? "One hasn't been downloaded."
           : `${waiting} haven't been downloaded.`
@@ -105,6 +125,6 @@ export const VIDEO_NOTES_WORDS = {
     downloadFirst: (n: number): string =>
       n === 1 ? "Download this note first" : `Download these ${n} notes first`,
     letGo: "Let them go and load another",
-    stay: "Keep this video",
+    stay: (kind: MediaKind): string => `Keep this ${noun(kind)}`,
   },
 } as const

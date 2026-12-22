@@ -325,6 +325,7 @@ function notesOf(episode: Episode, version: PodcastVersion): Array<unknown> {
 const DESIGNS = {
   terminal: "terminal-v2",
   "cheat-sheet": "sheet-v1",
+  pause: "sheet-v2",
   flow: "flow-v1",
   "stat-pair": "pair-v1",
 } as const
@@ -366,6 +367,18 @@ function cardOf(
             command,
             ...(note === undefined ? {} : { note }),
           })),
+        },
+      }
+    }
+    case "pause": {
+      return {
+        kind: "cheat-sheet",
+        design: DESIGNS[c.kind],
+        params: {
+          kicker: c.kicker ?? "PAUSE HERE",
+          title: c.title,
+          ...(c.assumes === undefined ? {} : { assumes: c.assumes }),
+          rows: c.steps,
         },
       }
     }

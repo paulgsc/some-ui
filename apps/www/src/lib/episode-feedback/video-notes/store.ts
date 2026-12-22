@@ -1,5 +1,5 @@
 /**
- * The phone's copy of the video being worked on and its notes, in
+ * The phone's copy of the file being worked on and its notes, in
  * `localStorage` through core-utils' `openKept`/`writeKept`: a value it can't
  * read whole is copied aside, never written over. At most `VIDEO_NOTES_MAX`
  * notes: one more is refused, and the screen says so.
@@ -18,7 +18,7 @@ import { EMPTY, WorkingSchema } from "./model"
 
 const KEY = "some-ui:video-notes"
 
-/** Notes are a few hundred bytes: two hundred on one video is ample room. */
+/** Notes are a few hundred bytes: two hundred on one file is ample room. */
 export const VIDEO_NOTES_MAX = 200
 
 const read = readJson((value: unknown): Working | null => {

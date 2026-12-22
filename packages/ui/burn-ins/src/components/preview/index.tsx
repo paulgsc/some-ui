@@ -24,6 +24,7 @@ import {
   type AnyGeometry,
 } from "@burn-ins/lib/geometry"
 import {
+  DESIGN_SAMPLES,
   GAME_CARD_SAMPLES,
   SAMPLES,
   STILL_SAMPLE_MS,
@@ -58,7 +59,9 @@ const sampleOf = (
   template: GameCardTemplate
 ): Prepared => {
   const params =
-    kind === "game-card" ? GAME_CARD_SAMPLES[template] : SAMPLES[kind]
+    kind === "game-card"
+      ? GAME_CARD_SAMPLES[template]
+      : (DESIGN_SAMPLES[design] ?? SAMPLES[kind])
   const g = geometryFor(kind, design)
   const prepared = prepare({ kind, design, params }, g.frame, g.layout)
   if (!prepared.ok) throw new Error(prepared.problems.join("; "))
