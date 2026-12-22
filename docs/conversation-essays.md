@@ -275,9 +275,14 @@ the original Chatterbox, the one version D was made with (C2632).
 
 ### The look
 
-The owner's pick, 2026-12-22, from four prototypes (Drive `podcast/visual-prototypes/`):
-"go with the mix the session suggested" (#2980). An essay that's a video, not audio alone,
-draws:
+**Audio or video.** An explainer that tells the owner where things stand is a podcast, audio
+only; now and then one is picked to become a video essay that shows the work. The visual mix
+below is for **guides**, where the owner needs "to be shown what is being spoken": finding
+something in the app, running a command, reading logs or a workflow (the owner, 2026-12-22,
+#2980).
+
+The owner's pick of that mix, 2026-12-22, from four prototypes (Drive
+`podcast/visual-prototypes/`): "go with the mix the session suggested" (#2980). A guide draws:
 
 - **While explaining,** the thing working: a real log or terminal capture, never a simulated
   one (above, "What is on screen").
