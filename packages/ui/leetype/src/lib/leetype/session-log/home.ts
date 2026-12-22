@@ -25,8 +25,8 @@ export type HomeEvent =
 
 /**
  * `event` in its home form. The ticks are what the learner marked their
- * answer against the rubric with, part of the soundbite, which never goes
- * home: they stay in this log, and reach the owner's Drive in the take note.
+ * answer against the rubric with: they stay in this log, and go home in the
+ * answer's own note (HF5, #2180), which reading this log back doesn't check.
  */
 export function homeFormOf(event: SessionEvent): HomeEvent {
   if (event.type !== "spoken") return event

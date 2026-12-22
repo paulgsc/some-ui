@@ -7,7 +7,7 @@
  * the pure draft; every word is its table's. Phone build only
  * (`build.paths.ts`).
  */
-import type { JSX, RefObject } from "react"
+import type { JSX, ReactNode, RefObject } from "react"
 import { useEffect, useReducer, useState, useSyncExternalStore } from "react"
 import { dayOf, listed } from "@some-ui/core-utils"
 import {
@@ -20,6 +20,7 @@ import {
 import type { LibraryPhone } from "@some-ui/soundbites"
 import { useQuery } from "@tanstack/react-query"
 
+import { hasAudience } from "@/lib/build-profile"
 import { FEED_WORDS } from "@/lib/call-videos"
 import type { Category, Note } from "@/lib/episode-feedback"
 import {
@@ -50,6 +51,7 @@ import type { Feed } from "@/lib/feeds"
 import { libraryTakes } from "@/lib/library-takes"
 import { phoneWasBusy } from "@/lib/phone-busy"
 import { FEED_FACTS } from "@/lib/studio-index"
+import { CardRoute } from "@/components/card-route"
 
 const WORDS = FEEDBACK_WORDS
 
@@ -304,7 +306,33 @@ export const FeedbackNotes = ({ none }: { none: string }): JSX.Element => {
   )
 }
 
-const FeedbackList = ({
+/** One note's card, opening its episode where the build carries the page (A3). */
+const NoteCard = ({
+  note,
+  children,
+}: {
+  note: Note
+  children: ReactNode
+}): JSX.Element =>
+  hasAudience("apk") ? (
+    <CardRoute
+      to="/journal/episodes/$feed/$key"
+      params={{ feed: note.feed, key: note.episode }}
+      search={{ at: note.atMs }}
+    >
+      {children}
+    </CardRoute>
+  ) : (
+    <div className="bg-card border-border/60 flex flex-col gap-1 rounded-2xl border px-4 py-3">
+      {children}
+    </div>
+  )
+
+/**
+ * Every note, newest first, each opening its episode at its moment (EDGES,
+ * #3981), as a take's row in My data does (C2701).
+ */
+export const FeedbackList = ({
   notes,
   place,
 }: {
@@ -313,28 +341,29 @@ const FeedbackList = ({
 }): JSX.Element => (
   <ul className="flex flex-col gap-2">
     {[...notes].reverse().map((note) => (
-      <li
-        key={note.id}
-        className="bg-card border-border/60 flex flex-col gap-1 rounded-2xl border px-4 py-3"
-      >
-        <span className="text-base font-extrabold">
-          {FEED_FACTS[note.feed].name} ·{" "}
-          {FEED_WORDS[note.feed].label(note.episode)}
-        </span>
-        <span className="text-sm">
-          {WORDS.at(note.atMs)}:{" "}
-          {listed(note.categories.map((c) => CATEGORY_WORDS[c]))}
-        </span>
-        <span className="text-muted-foreground text-sm">
-          {WORDS.goes}:{" "}
-          {listed(
-            destinationsOf(note.categories).map((d) => DESTINATION_WORDS[d])
+      <li key={note.id}>
+        <NoteCard note={note}>
+          <span className="text-base font-extrabold">
+            {FEED_FACTS[note.feed].name} ·{" "}
+            {FEED_WORDS[note.feed].label(note.episode)}
+          </span>
+          <span className="text-sm">
+            {WORDS.at(note.atMs)}:{" "}
+            {listed(note.categories.map((c) => CATEGORY_WORDS[c]))}
+          </span>
+          <span className="text-muted-foreground text-sm">
+            {WORDS.goes}:{" "}
+            {listed(
+              destinationsOf(note.categories).map((d) => DESTINATION_WORDS[d])
+            )}
+          </span>
+          {note.take !== undefined && (
+            <span className="text-muted-foreground text-sm">
+              {WORDS.spoken}
+            </span>
           )}
-        </span>
-        {note.take !== undefined && (
-          <span className="text-muted-foreground text-sm">{WORDS.spoken}</span>
-        )}
-        <span className="text-muted-foreground text-xs">{place(note)}</span>
+          <span className="text-muted-foreground text-xs">{place(note)}</span>
+        </NoteCard>
       </li>
     ))}
   </ul>

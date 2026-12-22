@@ -26,6 +26,7 @@ import {
   weeksSent,
   weekTicks,
 } from "@rust-rounds/lib/week-play/store"
+import type { TicketStanding } from "@rust-rounds/lib/week-play/words"
 import { WEEK_WORDS } from "@rust-rounds/lib/week-play/words"
 import type { HeldWeek } from "@rust-rounds/lib/weeks"
 import { workSpans } from "@rust-rounds/lib/work-tracker/record"
@@ -236,13 +237,22 @@ describe("a week on the phone (RR13)", () => {
     press(WORDS.toReviewOf(0, 3))
     press(WORDS.back)
     await sayOn(1)
-    press(WORDS.toReview)
+    press(WORDS.back)
+    // The whole ticket said: its own line and the count agree (TC1).
+    const [ticket] = QUILLMOSS_WEEK.tickets
+    const opens = new RegExp(
+      `^${WORDS.ticketLabel(ticket?.id ?? "", ticket?.title ?? "")}`
+    )
+    const line = (): HTMLElement => screen.getByRole("button", { name: opens })
+    expect(line()).toHaveTextContent(WORDS.standing.said)
+    press(WORDS.toReviewOf(1, 3))
     press(WORDS.send(1))
     await settle()
     expect(
       screen.getByText(WORDS.sent.again(QUILLMOSS_WEEK))
     ).toBeInTheDocument()
     press(WORDS.backToWeek)
+    expect(line()).toHaveTextContent(WORDS.standing.sent)
     // Not home's yet: on this phone, until home is in reach.
     expect(
       screen.getByText(/1 of 3 answered, is on this phone\./)
@@ -255,6 +265,12 @@ describe("a week on the phone (RR13)", () => {
     if (second === undefined) throw new Error("tickets")
     press(new RegExp(`^${WORDS.ticketLabel(second.id, second.title)}`))
     await sayOn(2)
+    press(WORDS.back)
+    press(opens)
+    await sayOn(1)
+    press(WORDS.back)
+    expect(line()).toHaveTextContent(WORDS.standing.resaid)
+    press(opens)
     press(WORDS.toReview)
     press(WORDS.sendAgain(2))
     await settle()
@@ -491,6 +507,90 @@ describe("a take per point (RR24)", () => {
     expect(
       screen.queryByText(WORDS.ticketLabel(first.id, first.title))
     ).toBeNull()
+  })
+
+  it("counts a ticket answered by several points once: Sent, the brief, and read back (TC1)", async () => {
+    const storage = inMemoryStorage()
+    const simulated = simulatedPattern({
+      options: { ...ONE_TAKE, send: "on-confirm" },
+    })
+    const phone = {
+      ...ports(storage, simulated),
+      week: withPoints(3),
+      perPoint: true,
+    }
+    const { unmount } = render(<RustWeek ports={phone} />)
+    await settle()
+    const [first] = QUILLMOSS_WEEK.tickets
+    if (first === undefined) throw new Error("tickets")
+    const opens = new RegExp(`^${WORDS.ticketLabel(first.id, first.title)}`)
+    /** Says point `n`, from the brief, and comes back to it. */
+    const sayPoint = async (n: number): Promise<void> => {
+      press(opens)
+      const toVoice = screen.queryByRole("button", {
+        name: WORDS.flow.read.toVoice,
+      })
+      if (toVoice !== null) fireEvent.click(toVoice)
+      const open = screen.queryByRole("button", {
+        name: WORDS.points.open(n, `point ${n}`),
+      })
+      if (open !== null) fireEvent.click(open)
+      const card = screen.getByRole("region", {
+        name: `${first.id} · ${WORDS.flow.steps.voice}`,
+      })
+      fireEvent.click(takeButton(card))
+      await settle(2_000)
+      fireEvent.click(takeButton(card))
+      await settle()
+      press(WORDS.back)
+    }
+    const stands = (as: TicketStanding): void => {
+      expect(screen.getByRole("button", { name: opens })).toHaveTextContent(
+        WORDS.standing[as]
+      )
+    }
+    stands("open")
+    await sayPoint(2)
+    await sayPoint(3)
+    stands("said")
+    press(WORDS.toReviewOf(1, 3))
+    press(WORDS.send(2))
+    await settle()
+    expect(screen.getByText(WORDS.sent.title(1, 3))).toBeInTheDocument()
+    press(WORDS.backToWeek)
+    stands("sent")
+    expect(
+      screen.getByText(/1 of 3 answered, is on this phone\./)
+    ).toBeInTheDocument()
+    unmount()
+
+    // Home has it; then a point said again stands so, until sent.
+    const near = render(
+      <RustWeek ports={{ ...phone, homeHolds: () => true }} />
+    )
+    await settle()
+    expect(
+      screen.getByText(/^Home has your send from .*: 1 of 3 answered\.$/)
+    ).toBeInTheDocument()
+    await sayPoint(3)
+    stands("resaid")
+    near.unmount()
+
+    const at = weeksSent(storage).list()?.[0]?.at ?? ""
+    render(
+      <RustWeek
+        ports={{
+          ...phone,
+          now: () => Date.parse(QUILLMOSS_WEEK.due) + 60_000,
+          homeRecord: recordSaying(() => Promise.resolve({ kind: "sent", at })),
+        }}
+      />
+    )
+    await settle()
+    expect(
+      screen.getByText(WORDS.closed.title(QUILLMOSS_WEEK))
+    ).toBeInTheDocument()
+    expect(screen.getByText(WORDS.sent.title(1, 3))).toBeInTheDocument()
   })
 
   it("shows the filter once a ticket has more points than fit at a glance", async () => {
