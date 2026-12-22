@@ -57,7 +57,9 @@ async function transcriptsOf(
   const since = Math.min(...said) - CLOCKS_APART_MS
   for (const item of (await list(mailbox, "transcript")).reverse()) {
     if (wanted.size === 0) break
-    if (item.putAt !== undefined && Date.parse(item.putAt) < since) break
+    // Passed over, never the end: one put back from the archive comes last,
+    // with the moment it was first put.
+    if (item.putAt !== undefined && Date.parse(item.putAt) < since) continue
     const body = await get(mailbox, "transcript", item)
     const read = TranscriptSchema.safeParse(body)
     if (!read.success || !wanted.delete(read.data.ref ?? "")) continue
