@@ -1,10 +1,10 @@
 /**
  * The study list's "Let it go" in the Android app (LA8,
- * docs/learner-data-authority.md): the confirm, the tap and what the list
- * says after, one session at a time. On a paired phone the confirm says home keeps the session, and
+ * docs/learner-data-authority.md): the confirm, the tap and what the row
+ * says after. On a paired phone the confirm says home keeps the session, and
  * the tap copies it home and lets the phone's copy go only once home holds
  * it as it is (`lib/home-link/study-let-go`); anything short of that keeps
- * it here, said over the list. On a phone known to be unpaired the confirm says
+ * it here, said in the row. On a phone known to be unpaired the confirm says
  * it can't be brought back, and the tap deletes it as it always did. Every
  * word is `lib/home-link/words`' `LET_GO`.
  *
@@ -36,19 +36,16 @@ import { IntentFailure } from "@/lib/intent/render"
 import type { SessionRecord } from "@/lib/tenant"
 import { sessionsKey } from "@/lib/tenant"
 
-/**
- * What the study list needs of "Let it go": the confirm for one session, and
- * what to show. One per list, since a session is let go one at a time.
- */
+/** What a session row needs of "Let it go": the confirm, and what to show. */
 export type LetGoControl = {
-  /** Opens the confirm for `session`. */
-  readonly ask: (session: SessionRecord) => void
+  /** Opens the confirm. */
+  readonly ask: () => void
   /**
-   * What the list says, over the screen (`Notice`): working, why it stayed,
+   * What the row says, over the screen (`Notice`): working, why it stayed,
    * or a failure to retry.
    */
   readonly lines: ReactNode
-  /** The confirm sheet, rendered once in the list. */
+  /** The confirm sheet, rendered once in the row. */
   readonly sheet: ReactNode
 }
 
@@ -80,8 +77,8 @@ export function useSessionLetGo(): SessionLetGo {
   const queryClient = useQueryClient()
   const link = useHomeLink()
   const host = link.link.kind === "paired" ? hostOf(link.link.base) : "home"
-  // Said from the flow, not an effect: the phone-full offer that may start
-  // it unmounts once the list it refreshes no longer holds the session.
+  // Said from the flow, not an effect: a row unmounts once the list it
+  // refreshes no longer holds the session.
   const letGo = useAsyncIntent(
     (
       asked: { id: string; promised: LetGoPromise; host: string },
@@ -112,7 +109,7 @@ export function useSessionLetGo(): SessionLetGo {
   }
 }
 
-export function useHomeLetGo(): LetGoControl {
+export function useHomeLetGo(session: SessionRecord): LetGoControl {
   const { ask, sheet } = useConfirmSheet()
   const letGo = useSessionLetGo()
   const { host, promise } = letGo
@@ -138,7 +135,7 @@ export function useHomeLetGo(): LetGoControl {
   })
 
   return {
-    ask: (session): void => {
+    ask: (): void => {
       const promised = promise
       const asked = host
       ask({

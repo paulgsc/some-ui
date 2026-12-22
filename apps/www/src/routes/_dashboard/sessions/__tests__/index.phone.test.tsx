@@ -236,7 +236,7 @@ describe("sessions list on the phone", () => {
     )
   })
 
-  it("reads a session's reflections here, without leaving the list", () => {
+  it("reads a session's reflections here, in a sheet, without leaving the list", () => {
     reflections.keep({
       id: "r-1",
       sessionId: "session-1",
@@ -252,13 +252,10 @@ describe("sessions list on the phone", () => {
         name: "Read the reflections on Evening reading",
       })
     )
-    expect(screen.getByText("Particles again.")).toBeTruthy()
+    const sheet = screen.getByRole("dialog", { name: "Reflections" })
+    expect(within(sheet).getByText("Particles again.")).toBeTruthy()
 
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: "Close the reflections on Evening reading",
-      })
-    )
+    fireEvent.keyDown(sheet, { key: "Escape" })
     expect(screen.queryByText("Particles again.")).toBeNull()
   })
 
@@ -360,6 +357,48 @@ describe("sessions list on the phone", () => {
     expect((await screen.findByRole("alert")).textContent).toBe(
       "Couldn't reach home.example. Are you on the home network? It stays on this phone."
     )
+  })
+
+  it("lets a second session go while the first still waits, each its own", async () => {
+    rows.list = [
+      EVENING,
+      sessionRecord({ id: "session-2", name: "Bites", status: "completed" }),
+    ]
+    let release = (): void => undefined
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    vi.stubGlobal(
+      "fetch",
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === "DELETE") {
+          deletes.push(String(input))
+          await held
+        }
+        return new Response("{}", { status: 200 })
+      }
+    )
+    render(withQueryClient(<SessionsRoute />))
+
+    for (const name of ["Evening reading", "Bites"]) {
+      fireEvent.click(screen.getByRole("button", { name: `More for ${name}` }))
+      fireEvent.click(screen.getByRole("button", { name: "Let it go" }))
+      const sheet = screen.getByRole("dialog", { name: "Let this session go?" })
+      await act(async () => {
+        fireEvent.click(
+          within(sheet).getByRole("button", { name: "Let it go" })
+        )
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      })
+    }
+
+    expect(deletes).toHaveLength(2)
+    expect(deletes[0]).toContain("session-1")
+    expect(deletes[1]).toContain("session-2")
+    await act(async () => {
+      release()
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
   })
 
   it("keeps the session when the sheet is answered no", () => {

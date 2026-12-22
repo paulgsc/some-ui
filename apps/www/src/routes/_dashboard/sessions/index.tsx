@@ -1,6 +1,5 @@
 import type { JSX } from "react"
 import { useState } from "react"
-import { findActivity, summarizeConfig } from "@some-ui/activity-catalog"
 import { cn, formatRelativeTime } from "@some-ui/core-utils"
 import type { Intent, IntentError } from "@some-ui/intent-kit"
 import { matchIntent } from "@some-ui/intent-kit"
@@ -22,9 +21,9 @@ import { Copy, Pencil, Play, Sparkles, Trash2, X } from "lucide-react"
 import { MOBILE_APP } from "@/lib/build-profile"
 import { headStart } from "@/lib/head-start"
 import { useIntent, useIntentEffect } from "@/lib/intent"
-import { IntentButton, IntentFailure } from "@/lib/intent/render"
+import { failureOf, IntentButton, IntentFailure } from "@/lib/intent/render"
 import { matchQueryOutcome, queryOutcome } from "@/lib/query-outcome"
-import { badgeVariantFor } from "@/lib/study-list"
+import { activityTags, badgeVariantFor, IN_PROGRESS } from "@/lib/study-list"
 import { STATUS_LABEL } from "@/lib/study-list/words"
 import type { SessionRecord, SessionStatus } from "@/lib/tenant"
 import {
@@ -40,27 +39,6 @@ import { PaginationControls } from "@/components/pagination-controls"
 import { HandOffStrip } from "@/components/reflection/hand-off-strip"
 import { SessionReflectionsRow } from "@/components/reflection/session-reflections-row"
 import { PhoneStudyList } from "@/components/sessions/phone-study-list"
-
-/**
- * One tag per activity config (summarizeConfig), so two drafts of one
- * activity are told apart. A retired activity has nothing left to summarize.
- * The key is the position: the same activity can repeat within a session.
- */
-function activityTags(
-  session: SessionRecord
-): ReadonlyArray<{ key: string; name: string; summary: string }> {
-  return session.activities.flatMap((sessionActivity, index) => {
-    const activity = findActivity(sessionActivity.activityId)
-    if (!activity) return []
-    return [
-      {
-        key: `${sessionActivity.activityId}-${index}`,
-        name: activity.name,
-        summary: summarizeConfig(activity, sessionActivity.config),
-      },
-    ]
-  })
-}
 
 const SessionsSkeleton = (): JSX.Element => (
   <div className="space-y-3">
@@ -257,19 +235,6 @@ function isIntentPending<T>(state: Intent<T>): boolean {
   })
 }
 
-/** Named, not an inline arrow, for `react/no-unstable-nested-components`.
- * For an action with no button of its own to retry through (a status change
- * fires from a `Select`; the phone's row acts from a sheet that has closed),
- * so `IntentFailure`'s own retry control is rendered directly. */
-function failureOf<T>(state: Intent<T>): JSX.Element | null {
-  return matchIntent(state, {
-    idle: () => null,
-    working: () => null,
-    succeeded: () => null,
-    failed: (error, retry) => <IntentFailure error={error} onRetry={retry} />,
-  })
-}
-
 const BulkActionBar = ({
   selectedIds,
   onClearSelection,
@@ -355,12 +320,6 @@ const BulkActionBar = ({
   )
 }
 
-const IN_PROGRESS_STATUSES: ReadonlyArray<SessionStatus> = [
-  "active",
-  "paused",
-  "scheduled",
-]
-
 type ListProps = {
   sessions: Array<SessionRecord>
   refreshError?: { error: IntentError; retry: () => void }
@@ -440,9 +399,7 @@ const DesktopSessionsList = ({
   const byRecency = [...sessions].sort((a, b) =>
     b.updatedAt.localeCompare(a.updatedAt)
   )
-  const inProgress = byRecency.filter((s) =>
-    IN_PROGRESS_STATUSES.includes(s.status)
-  )
+  const inProgress = byRecency.filter((s) => IN_PROGRESS.includes(s.status))
   const drafts = byRecency.filter((s) => s.status === "draft")
   const completed = byRecency.filter((s) => s.status === "completed")
 

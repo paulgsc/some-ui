@@ -7,10 +7,10 @@
  *
  * - **open**: its page, the composer for a draft and the player otherwise
  *   (`StudyPage`, which the host's link opens);
- * - **preview**: its reflections, read here (the host's, which holds which
- *   are open: `lib/session-reflection/read-here`, LA16);
+ * - **preview**: its reflections, read here in a sheet (the host's:
+ *   `lib/session-reflection/read-here`, LA16);
  * - **acts**: Duplicate and "Let it go", one session at a time, from the
- *   row's menu (the host's).
+ *   row's menu (the host's, each session its own control, as each row was).
  * - **up / across**: none yet. An activity in a session has no page of its
  *   own to open, and its reflections are read here rather than on a page
  *   (the strip above the list opens all of them).
@@ -23,6 +23,7 @@
  *
  * Its words are `./words`'.
  */
+import { findActivity, summarizeConfig } from "@some-ui/activity-catalog"
 import type { CollectionKind } from "@some-ui/shared"
 import { declareKind } from "@some-ui/shared"
 
@@ -50,11 +51,33 @@ export function targetOf(page: StudyPage): StudyTarget {
   }
 }
 
-const IN_PROGRESS: ReadonlyArray<SessionStatus> = [
+/** What the list calls in progress: started, and not finished. */
+export const IN_PROGRESS: ReadonlyArray<SessionStatus> = [
   "active",
   "paused",
   "scheduled",
 ]
+
+/**
+ * One tag per activity config (summarizeConfig), so two drafts of one
+ * activity are told apart. A retired activity has nothing left to summarize.
+ * The key is the position: the same activity can repeat within a session.
+ */
+export function activityTags(
+  session: SessionRecord
+): ReadonlyArray<{ key: string; name: string; summary: string }> {
+  return session.activities.flatMap((sessionActivity, index) => {
+    const activity = findActivity(sessionActivity.activityId)
+    if (!activity) return []
+    return [
+      {
+        key: `${sessionActivity.activityId}-${index}`,
+        name: activity.name,
+        summary: summarizeConfig(activity, sessionActivity.config),
+      },
+    ]
+  })
+}
 
 /** How a session's status badge looks: in progress loudest. */
 export function badgeVariantFor(

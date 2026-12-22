@@ -975,8 +975,8 @@ declared (checked by reading every call site and by the tests named).
   `LET_GO.room.question` was given, and imports no other delete; its
   `IntentButton`'s "Try again" re-runs the same stored promise, as
   `useAsyncIntent`'s retry replays the variables it failed with), by
-  `egress-choke-points.test.ts` (only the study list's route and the offer
-  value-import `components/sessions/device-let-go`, `LET_GO_CALLERS`) and by
+  `egress-choke-points.test.ts` (only the study list,
+  `components/sessions/phone-study-list.tsx`, and the offer value-import `components/sessions/device-let-go`, `LET_GO_CALLERS`) and by
   `components/settings/__tests__/device-storage.test.tsx` (PF1: on a paired
   phone the offer says home keeps it and the session leaves on home's word
   alone; an unreachable home leaves it here, said in the offer, which stays

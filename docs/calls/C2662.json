@@ -7,13 +7,17 @@
     "some-ui:apps/www/src/lib/study-list/words.ts",
     "some-ui:apps/www/src/components/sessions/phone-study-list.tsx"
   ],
-  "chose": "On the phone, the study list's three headed sections (In progress, Drafts, Completed, each paged ten at a time) become one list with filter chips of the same names (and All, which it opens on), ordered Latest, Oldest or A to Z; it is not paged. A session's reflections are read here behind its Read button, inside its card; up and across are none yet, since an activity has no page of its own and the reflections strip above the list opens all of them. The desktop's list is unchanged.",
+  "chose": "On the phone, the study list's three headed sections (In progress, Drafts, Completed, each paged ten at a time) become one list with filter chips of the same names (and All, which it opens on), ordered Latest, Oldest or A to Z; it is not paged. A session with reflections has a Read button that opens them in a sheet over the list (outside its card, whose tap opens the session); up and across are none yet, since an activity has no page of its own and the reflections strip above the list opens all of them. Duplicate now goes gray while it copies and says so (WaitingNotice). The desktop's list is unchanged.",
   "options": [
-    "filter chips over one list, unpaged, reflections read inside the card",
+    "filter chips over one list, unpaged, reflections read in a sheet",
     "keep the three sections, each a collection",
-    "keep paging ten at a time inside the collection"
+    "keep paging ten at a time inside the collection",
+    "reflections read inline, inside the session's card"
   ],
   "gray": "The owner sees it on the Study tab: chips where the section headings were, every session in one scroll, and a Read button on a session with reflections.",
-  "undo": "Restore PhoneSessionRow and the MOBILE_APP branches of routes/_dashboard/sessions/index.tsx from git history before this call, and delete lib/study-list and components/sessions/phone-study-list.tsx.",
-  "refs": ["#3981", "#4121"]
+  "undo": "Restore routes/_dashboard/sessions/index.tsx whole from git history before this call (PhoneSessionRow and its MOBILE_APP branches, with activityTags, IN_PROGRESS_STATUSES, badgeVariantFor and STATUS_LABEL back in it), then delete lib/study-list, lib/session-reflection/read-here.ts and components/sessions/phone-study-list.tsx, and phone-study-list's entries in apps/www/oxlint.config.ts and the egress test's LET_GO_CALLERS.",
+  "refs": [
+    "#3981",
+    "#4121"
+  ]
 }
