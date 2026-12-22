@@ -93,6 +93,32 @@ describe("Collection", () => {
     expect(names()).toHaveLength(3)
   })
 
+  it("closes a preview that shows when a part-drawn list is reordered, which may hide its row", () => {
+    const stop = vi.fn()
+    render(
+      <Collection
+        kind={KIND}
+        records={RECS}
+        body={(r) => <Body record={r} />}
+        runs={{ again: () => 0 }}
+        preview={(r) => ({
+          kind: "preview",
+          how: "play",
+          label: `Play ${r.id}`,
+          showing: r.id === "a",
+          busy: false,
+          toggle: stop,
+        })}
+        atOnce={3}
+        empty="Nothing yet"
+      />
+    )
+    fireEvent.click(screen.getByRole("button", { name: "Newest" }))
+    expect(stop).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole("button", { name: "Oldest" }))
+    expect(stop).toHaveBeenCalledTimes(1)
+  })
+
   it("draws a long list a part at a time, and selects only what is shown", () => {
     const deleted = vi.fn()
     render(

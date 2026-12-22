@@ -381,6 +381,18 @@ export const Collection = <
     if (next.filter !== view.filter || next.picks !== view.picks) {
       setSelected(new Set())
     }
+    // Drawn a part at a time, the row whose preview shows may leave with the
+    // order or filter, its Stop with it: it closes.
+    const same =
+      next.order === view.order &&
+      next.filter === view.filter &&
+      next.picks === view.picks
+    if (atOnce !== undefined && !same) {
+      for (const { record } of shown.rows) {
+        const look = preview?.(record) ?? null
+        if (look?.showing === true) look.toggle()
+      }
+    }
     if (home === undefined) setOwnView(next)
     else home.onView(next)
   }
