@@ -491,6 +491,62 @@ describe("a take per point (RR24)", () => {
     ).toBeNull()
   })
 
+  it("counts a ticket answered by several points once: Sent, the brief, and read back (TC1)", async () => {
+    const storage = inMemoryStorage()
+    const simulated = simulatedPattern({
+      options: { ...ONE_TAKE, send: "on-confirm" },
+    })
+    const phone = {
+      ...ports(storage, simulated),
+      week: withPoints(3),
+      perPoint: true,
+    }
+    const { unmount } = render(<RustWeek ports={phone} />)
+    await settle()
+    const [first] = QUILLMOSS_WEEK.tickets
+    if (first === undefined) throw new Error("tickets")
+    press(new RegExp(`^${WORDS.ticketLabel(first.id, first.title)}`))
+    press(WORDS.flow.read.toVoice)
+    const card = screen.getByRole("region", {
+      name: `${first.id} · ${WORDS.flow.steps.voice}`,
+    })
+    for (const n of [2, 3]) {
+      press(WORDS.points.open(n, `point ${n}`))
+      fireEvent.click(takeButton(card))
+      await settle(2_000)
+      fireEvent.click(takeButton(card))
+      await settle()
+    }
+    press(WORDS.toReview)
+    press(WORDS.send(2))
+    await settle()
+    expect(screen.getByText(WORDS.sent.title(1, 3))).toBeInTheDocument()
+    press(WORDS.backToWeek)
+    expect(
+      screen.getByText(/1 of 3 answered, is on this phone\./)
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole("button", { name: WORDS.toReviewOf(1, 3) })
+    ).toBeInTheDocument()
+    unmount()
+
+    const at = weeksSent(storage).list()?.[0]?.at ?? ""
+    render(
+      <RustWeek
+        ports={{
+          ...phone,
+          now: () => Date.parse(QUILLMOSS_WEEK.due) + 60_000,
+          homeRecord: recordSaying(() => Promise.resolve({ kind: "sent", at })),
+        }}
+      />
+    )
+    await settle()
+    expect(
+      screen.getByText(WORDS.closed.title(QUILLMOSS_WEEK))
+    ).toBeInTheDocument()
+    expect(screen.getByText(WORDS.sent.title(1, 3))).toBeInTheDocument()
+  })
+
   it("shows the filter once a ticket has more points than fit at a glance", async () => {
     render(
       <RustWeek ports={{ ...ports(), week: withPoints(8), perPoint: true }} />

@@ -68,6 +68,47 @@ describe("Practice Home's line for the week (RR13)", () => {
     )
   })
 
+  it("counts a ticket answered by several points once, said, sent and closed (TC1)", () => {
+    const storage = inMemoryStorage()
+    keptWeeks(storage).hold({ weeks: [W46], unread: [] })
+    storage.setItem(
+      WEEK_TAKES_KEY,
+      JSON.stringify([
+        take("2026-w46:QM-311:1"),
+        take("2026-w46:QM-311:2"),
+        take("2026-w46:QM-311"),
+        take("2026-w46:QM-312:1"),
+        // None of these answers a ticket of the week.
+        take("2026-w46:QM-313:1", { standing: "earlier" }),
+        take("2026-w46:QM-313:read:friction"),
+        take("2026-w46:opening:1"),
+        take("2026-w45:QM-313:1"),
+      ])
+    )
+    expect(rustWeekEntry(storage, MID_46)?.line).toBe(
+      CARD_WORDS.open(W46.week, 2, 3)
+    )
+    weeksSent(storage).keep(() => [
+      {
+        week: "2026-w46",
+        at: "2026-11-12T00:00:00.000Z",
+        answers: [
+          { ticket: "QM-311", point: 1, take: "t", recordedAt: "x" },
+          { ticket: "QM-311", point: 2, take: "u", recordedAt: "x" },
+          { ticket: "QM-312", take: "v", recordedAt: "x" },
+        ],
+        passed: ["QM-313"],
+      },
+    ])
+    expect(rustWeekEntry(storage, MID_46)?.line).toBe(
+      CARD_WORDS.sent(W46.week, 2, 3)
+    )
+    const after = Date.parse(QUILLMOSS_WEEK.due) + 60_000
+    expect(rustWeekEntry(storage, after)?.line).toBe(
+      CARD_WORDS.closedSent(W46.week, 2, 3)
+    )
+  })
+
   it("gives a week with no company its card too (C2543)", () => {
     const { company: _company, ...ownCode } = QUILLMOSS_WEEK
     const storage = inMemoryStorage()

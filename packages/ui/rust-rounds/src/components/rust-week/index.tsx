@@ -37,6 +37,7 @@ import {
   openingItem,
   openingOf,
   pointItem,
+  ticketsIn,
 } from "@rust-rounds/lib/week-play/points"
 import type {
   OpeningRuntime,
@@ -194,8 +195,8 @@ const Brief = (
         <section className="bg-card flex flex-col gap-1 rounded-2xl p-3 text-sm">
           <p className="font-semibold">
             {holds?.at === last.at
-              ? WORDS.held(ticketsAnswered(last), of, last.at)
-              : WORDS.goesHome(ticketsAnswered(last), of, last.at)}
+              ? WORDS.held(ticketsAnswered(last.answers), of, last.at)
+              : WORDS.goesHome(ticketsAnswered(last.answers), of, last.at)}
           </p>
           <p className="text-muted-foreground">{WORDS.openUntil(week)}</p>
         </section>
@@ -488,8 +489,8 @@ const opensAt = (
 }
 
 /** How many tickets a send answers, whole or by any point. */
-const ticketsAnswered = (sent: WeekSent): number =>
-  new Set(sent.answers.map(({ ticket }) => ticket)).size
+const ticketsAnswered = (answers: WeekSent["answers"]): number =>
+  ticketsIn(answers.map(({ ticket }) => ticket)).size
 
 /** The item an answer sent answers: its ticket, or one of its points (RR24). */
 const answerItem = (answer: WeekAnswer): string =>
@@ -555,7 +556,9 @@ const ReadBack = (
         <p className="font-semibold">{WORDS.closed.title(week)}</p>
         <p className="text-muted-foreground">{WORDS.closed.line(week)}</p>
         {homeSaid ? (
-          <p>{WORDS.sent.title(answered.length, week.tickets.length)}</p>
+          <p>
+            {WORDS.sent.title(ticketsAnswered(answered), week.tickets.length)}
+          </p>
         ) : elsewhere !== null ? (
           <p>{WORDS.closed.elsewhere(elsewhere, last?.at ?? null)}</p>
         ) : last !== null ? (
@@ -634,7 +637,7 @@ const Sent = (
   return (
     <div className="flex flex-col gap-4">
       <h2 aria-live="polite" className="text-3xl font-extrabold">
-        {WORDS.sent.title(answered.length, held.week.tickets.length)}
+        {WORDS.sent.title(ticketsAnswered(answered), held.week.tickets.length)}
       </h2>
       <p className="text-muted-foreground">{WORDS.sent.line}</p>
       <p className="text-muted-foreground">{WORDS.sent.again(held.week)}</p>
