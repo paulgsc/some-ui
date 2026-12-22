@@ -38,7 +38,9 @@ export const CommandsBubble = ({
       align="start"
       className="flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-3"
     >
-      <p className="text-muted-foreground text-xs">{COMMANDS.line}</p>
+      <p className="text-muted-foreground text-xs">
+        {target.kind === "checkouts" ? COMMANDS.clearLine : COMMANDS.line}
+      </p>
       {boxCommands(target).map((each) => (
         <section key={each.for} className="flex min-w-0 flex-col gap-1">
           <p className="text-sm font-semibold">{COMMANDS.does[each.for]}</p>

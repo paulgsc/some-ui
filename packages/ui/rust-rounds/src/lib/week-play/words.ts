@@ -446,6 +446,8 @@ export const WEEK_WORDS = {
     commands: {
       open: "Commands for your box",
       line: "Paste one in your box's shell. Each makes what it needs the first time, in an rr folder in your cache, and reuses it after.",
+      clearLine:
+        "Paste it in your box's shell. Opening code from an earlier week makes its copy again.",
       copy: "Copy",
       does: {
         openCode:
@@ -456,6 +458,8 @@ export const WEEK_WORDS = {
         switchWhatIf:
           "Make its branch from the patch, on your box only, and go to it",
         runWhatIf: "Make its branch, then run what the routine ran",
+        clearCheckouts:
+          "Clear the copies of the code other weeks made. One you changed or committed in stays, and so do your desk folders and what-if branches",
       } satisfies Record<BoxCommandFor, string>,
       copied: "Copied. Paste it in your box's shell.",
       failed: "Couldn't copy it. Select the command by hand.",

@@ -1,5 +1,6 @@
 import { execFileSync, spawnSync } from "node:child_process"
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -316,6 +317,57 @@ describe("boxCommands", () => {
     expect(readFileSync(file, "utf8")).toBe("fn mine() {}\n")
     expect(git(clone, "branch", "--list", "academy/*")).toContain(
       "academy/2027-w02/kept"
+    )
+  })
+
+  it("clears other weeks' checkouts, and keeps the week's and any the owner worked in (#4117)", () => {
+    const cache = mkdtempSync(join(tmpdir(), "r r-"))
+    const { dir, first } = origin(cache)
+    const origins = { "paulgsc/some-ui": dir }
+    const add = (line: string): string => {
+      writeFileSync(join(dir, "a dir", "it's.rs"), line)
+      git(dir, "commit", "-qam", line)
+      return git(dir, "rev-parse", "HEAD")
+    }
+    const [untouched, changed, committed] = [add("a\n"), add("b\n"), add("c\n")]
+    const checkout = (commit: string): string =>
+      join(cache, "rr", `some-ui@${commit.slice(0, 12)}`)
+    for (const commit of [first, untouched, changed, committed])
+      paste(
+        commandFor(
+          boxCommands({
+            kind: "code",
+            ref: {
+              repo: "some-ui",
+              commit,
+              path: "a dir/it's.rs",
+              lines: [1, 1],
+            },
+          }),
+          "goToCode"
+        ),
+        cache,
+        origins
+      )
+    writeFileSync(join(checkout(changed), "mine.rs"), "")
+    writeFileSync(join(checkout(committed), "a dir", "it's.rs"), "mine\n")
+    git(checkout(committed), "commit", "-qam", "mine")
+    const others = ["desk", "some-ui@academy-2027-w02-kept"].map((name) =>
+      join(cache, "rr", name)
+    )
+    for (const other of others) mkdirSync(other)
+
+    const [clear] = boxCommands({
+      kind: "checkouts",
+      keep: [{ repo: "some-ui", commit: first }],
+    })
+    const said = pasted(clear?.command ?? "", cache, origins)
+    expect(existsSync(checkout(untouched))).toBe(false)
+    for (const kept of [first, changed, committed].map(checkout).concat(others))
+      expect(existsSync(kept)).toBe(true)
+    expect(said.stderr).toMatch(/modified or untracked/)
+    expect(said.stdout).toBe(
+      `kept ${checkout(committed)}: you committed there\n`
     )
   })
 

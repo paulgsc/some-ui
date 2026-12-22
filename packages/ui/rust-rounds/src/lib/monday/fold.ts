@@ -189,9 +189,7 @@ export function fold({
   const built = values.tickets.map((ticket) =>
     ticketOf(ticket, values.week, heads, tried, read, problems)
   )
-  // An academy item refused leaves the ticket short: fold stops there.
-  if (built.some(({ refused }) => refused)) return { ok: false, problems }
-  const added = built.map(({ ticket }) => ({ ...ticket, focus: values.focus }))
+  const added = built.map((ticket) => ({ ...ticket, focus: values.focus }))
   const reading = readWeek({
     ...before.week,
     sla: [...before.week.sla, ...values.sla],

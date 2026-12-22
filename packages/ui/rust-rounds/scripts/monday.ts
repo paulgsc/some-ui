@@ -310,13 +310,52 @@ git -c user.name=routine -c user.email=routine@localhost \\
   -c commit.gpgsign=false commit -q --no-verify -m "$2"
 `
 
+/** One what-if's run, with all it was run from: the same again is not run again. */
+const HeldRunSchema = z.strictObject({
+  item: z.string(),
+  repo: CodeRepoSchema,
+  base: z.string(),
+  patch: z.string(),
+  run: z.string(),
+  status: z.number(),
+  tail: z.string(),
+})
+type HeldRun = z.infer<typeof HeldRunSchema>
+
+/** Whether a what-if is run from what `held` was. */
+const sameRun = (
+  each: ReturnType<typeof whatIfsOf>[number],
+  held: HeldRun
+): boolean =>
+  each.repo === held.repo &&
+  each.base === held.base &&
+  each.patch === held.patch &&
+  each.run === held.run
+
+/** The runs `<run>/what-ifs.json` holds, or none when there is no such file. */
+async function heldRuns(dir: string): Promise<Array<HeldRun>> {
+  let held: unknown
+  try {
+    held = await readJson(join(dir, "what-ifs.json"))
+  } catch {
+    return []
+  }
+  const parsed = z.array(HeldRunSchema).safeParse(held)
+  if (!parsed.success)
+    fail(["what-ifs.json isn't finish's: delete it and run again"])
+  return parsed.data
+}
+
 /**
  * Each of the tickets' what-ifs (RR38), run as the owner's box would:
  * the files of its base from its repository's clone (fetched when the clone
  * lacks it), its patch applied, then its command from their root, by the
- * keys `finish` reads them by.
+ * keys `finish` reads them by. Each run is kept in `<run>/what-ifs.json` as it
+ * ends, and one whose base, patch and command haven't changed since is read
+ * from there, so a round that fixes something else runs none of them again.
  */
 async function tryWhatIfs(
+  dir: string,
   tickets: Parameters<typeof whatIfsOf>[0],
   code: CodeFile,
   week: string | null
@@ -324,7 +363,17 @@ async function tryWhatIfs(
   // `finish` refuses every what-if of such a week: none is worth a run.
   if (week === null || week < ACADEMY_ON_CODE_FROM) return {}
   const tried: Record<string, WhatIfRun> = {}
-  for (const each of whatIfsOf(tickets, headsOf(code))) {
+  const asked = whatIfsOf(tickets, headsOf(code))
+  const runs = (await heldRuns(dir)).filter((held) =>
+    asked.some((each) => sameRun(each, held))
+  )
+  for (const each of asked) {
+    const last = runs.find((held) => sameRun(each, held))
+    if (last !== undefined) {
+      const { status, tail } = last
+      tried[each.key] = { kind: "ran", status, tail }
+      continue
+    }
     const clone = code[each.repo]?.clone
     if (clone === undefined) {
       tried[each.key] = { kind: "notRun", why: `no clone of ${each.repo}` }
@@ -369,9 +418,15 @@ async function tryWhatIfs(
       tried[each.key] = { kind: "foreignBase", head }
       continue
     }
-    tried[each.key] = await apart(({ work, run }) =>
+    const did = await apart(({ work, run }) =>
       tryWhatIf(clone, each, work, run)
     )
+    tried[each.key] = did
+    if (did.kind !== "ran") continue
+    const { key: item, repo, base, patch, run } = each
+    const { status, tail } = did
+    runs.push({ item, repo, base, patch, run, status, tail })
+    await writeFile(join(dir, "what-ifs.json"), jsonText(runs))
   }
   return tried
 }
@@ -397,11 +452,11 @@ async function finishIn(dir: string): Promise<void> {
   await writeFile(join(dir, "runs.json"), jsonText(runs))
   const code = await codeIn(dir)
   const tried = await tryWhatIfs(
+    dir,
     parsed.success ? (parsed.data.week?.tickets ?? []) : [],
     code,
     bundle.next?.id ?? null
   )
-  await writeFile(join(dir, "what-ifs.json"), jsonText(tried))
   const finished = finish({
     bundle,
     history,
@@ -439,11 +494,11 @@ async function foldIn(
   const runs = await runPrograms(tickets)
   await writeFile(join(dir, "runs.json"), jsonText(runs))
   const tried = await tryWhatIfs(
+    dir,
     tickets,
     code,
     parsed.success ? parsed.data.week : null
   )
-  await writeFile(join(dir, "what-ifs.json"), jsonText(tried))
   const folded = fold({
     brief,
     now,

@@ -5,9 +5,10 @@
  * box: git, Vim and rustc do the work as they are.
  *
  * One family, `BoxTarget`, a case per thing a step can hand the box, and
- * each case's commands a member of `BoxCommandFor`, so a new case (RR38's
- * what-if, RR36's checklist) is one more member every `switch` must meet,
- * never a module of its own:
+ * each case's commands a member of `BoxCommandFor`, so a new case is one
+ * more member every `switch` must meet, never a module of its own. RR36's
+ * checklist items (#4058) are not one yet: nothing writes or reads such an
+ * item, so its shape would be a guess (C2762). The cases:
  *
  * - **code:** real code a ticket reads (a `CodeRef`): open it in Vim at its
  *   first line, or go to it, in a checkout of that commit (`pinned`).
@@ -19,6 +20,9 @@
  *   branch lives in rr's clone on the box alone. Its command is the
  *   routine's, run before the week was put, and shown whole in the bubble
  *   before it is copied.
+ * - **checkouts** (#4117, C2762): the checkouts `code` made for other weeks,
+ *   cleared. One the owner changed or committed in stays, and so do desk
+ *   folders and what-if branches, which are the owner's work.
  *
  * Where things go on the box: everything under `${XDG_CACHE_HOME:-~/.cache}/rr`
  * (the owner's 2026-12-20 answer, as the coordinator read it: `rr` keeps its
@@ -33,6 +37,7 @@
  * to a pattern its schema checks (a repository's name, a full commit, a
  * week's id, a ticket's key).
  */
+import type { Week } from "@rust-rounds/lib/formats/week"
 import type { CodeRef } from "@some-ui/core-utils"
 import { assertNever, CODE_REPOS } from "@some-ui/core-utils"
 
@@ -63,6 +68,14 @@ export type BoxTarget =
       /** The command that shows its answer, from the checkout's root. */
       readonly run: string
     }
+  | {
+      readonly kind: "checkouts"
+      /** The code whose checkouts stay: what the week reads (`codeRead`). */
+      readonly keep: ReadonlyArray<Pinned>
+    }
+
+/** A repository at a commit: what a checkout is of. */
+type Pinned = Pick<CodeRef, "repo" | "commit">
 
 /** What one command is for; its words are the week's (`WEEK_WORDS.flow.commands`). */
 export type BoxCommandFor =
@@ -72,6 +85,7 @@ export type BoxCommandFor =
   | "runStarter"
   | "switchWhatIf"
   | "runWhatIf"
+  | "clearCheckouts"
 
 /** One command, whole, to paste on the box. */
 export type BoxCommand = {
@@ -105,13 +119,45 @@ function toCheckout(repo: CodeRef["repo"], commit: string, as: string): string {
   ].join("")
 }
 
+/** What a checkout of `commit` is named by, after its repository. */
+const shortOf = (commit: string): string => commit.slice(0, 12)
+
 /**
  * Sets `rr_w` to a checkout of `ref`'s commit, detached,
  * `rr/<repo>@<first 12 of the commit>`, made the first time. Its status is
  * the checkout's: nonzero when it couldn't be made.
  */
-function pinned(ref: Pick<CodeRef, "repo" | "commit">): string {
-  return `${toCheckout(ref.repo, ref.commit, ref.commit.slice(0, 12))}git -C "$rr_c" worktree add -q --detach "$rr_w" ${ref.commit}; }`
+function pinned(ref: Pinned): string {
+  return `${toCheckout(ref.repo, ref.commit, shortOf(ref.commit))}git -C "$rr_c" worktree add -q --detach "$rr_w" ${ref.commit}; }`
+}
+
+/**
+ * Every commit a week's tickets and tours read code at: the checkouts its
+ * steps make, and so the ones to keep.
+ */
+export const codeRead = (week: Week): ReadonlyArray<Pinned> =>
+  week.tickets.flatMap((ticket) => [
+    ...(ticket.code ?? []),
+    ...ticket.academy.flatMap((item) =>
+      item.kind === "tour" ? item.stops.map((stop) => stop.code) : []
+    ),
+  ])
+
+/**
+ * Removes each `rr/<repo>@<12 of a commit>` not in `keep`. `git worktree
+ * remove`, never forced, refuses one with changes and says so; one whose
+ * commit moved holds commits only it names, so it is kept and said too.
+ */
+function cleared(keep: ReadonlyArray<Pinned>): string {
+  const kept = new Set(
+    keep.map(({ repo, commit }) => ` ! -name '${repo}@${shortOf(commit)}'`)
+  )
+  return [
+    `find "${CACHE}" -maxdepth 1 -type d -name '*@????????????'${[...kept].join("")} -exec sh -c '`,
+    `for rr_w; do case "$(git -C "$rr_w" rev-parse HEAD)" in `,
+    `"${"${rr_w##*@}"}"*) git -C "${"${rr_w%@*}"}" worktree remove "$rr_w";; `,
+    `*) echo "kept $rr_w: you committed there";; esac; done' sh {} +`,
+  ].join("")
 }
 
 /** A heredoc's end word, from `base`, that no line of `text` is. */
@@ -200,6 +246,9 @@ export function boxCommands(target: BoxTarget): ReadonlyArray<BoxCommand> {
           command: `${made} && cd "$rr_w" && {\n${target.run}\n}`,
         },
       ]
+    }
+    case "checkouts": {
+      return [{ for: "clearCheckouts", command: cleared(target.keep) }]
     }
     default: {
       return assertNever(target)
