@@ -29,7 +29,6 @@ import {
   useConfirmSheet,
   WaitingNotice,
 } from "@some-ui/shared"
-import { useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { Copy, Plus, Trash2 } from "lucide-react"
 
@@ -49,10 +48,9 @@ import {
   STUDY_SESSIONS,
   targetOf,
 } from "@/lib/study-list"
-import { duplicateSession } from "@/lib/study-list/duplicate"
 import { STATUS_LABEL, STUDY_LIST } from "@/lib/study-list/words"
 import type { SessionRecord } from "@/lib/tenant"
-import { sessionsKey, useDeleteSession } from "@/lib/tenant"
+import { useDeleteSession, useDuplicateSession } from "@/lib/tenant"
 import { HandOffStrip } from "@/components/reflection/hand-off-strip"
 import { ReflectionSheet } from "@/components/reflection/reflection-sheet"
 import { SessionReflectionsRow } from "@/components/reflection/session-reflections-row"
@@ -184,18 +182,15 @@ const SessionActs = ({
   onClose: () => void
 }): JSX.Element => {
   const letGo = useLetGo(session)
-  const queryClient = useQueryClient()
   // While a copy is under way, Duplicate is gray and the wait is said, with
-  // its way out: Stop waiting drops the wait and its late result (the copy
-  // still shows in the list once it is made, as the wait says), and
-  // Duplicate offers itself again.
-  const duplicate = useAsyncIntent(
-    (id: string) =>
-      duplicateSession(id, () => {
-        void queryClient.invalidateQueries({ queryKey: sessionsKey })
-      }),
-    { presentation: "interactive" }
-  )
+  // its way out: Stop waiting drops the wait and its late result, and
+  // Duplicate offers itself again. The copy still shows in the list if it
+  // is made, as the wait says: the mutation reads the list again on success,
+  // whoever still waits on it.
+  const copy = useDuplicateSession()
+  const duplicate = useAsyncIntent((id: string) => copy.mutateAsync(id), {
+    presentation: "interactive",
+  })
   const duplicating = isIntentWorking(duplicate.state)
   return (
     <>
