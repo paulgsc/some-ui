@@ -20,7 +20,7 @@
  * tint approval stand in for the owner's own, given before it is run.
  *
  *   pnpm --filter www record:conversation-script --episode <episode.json> --script <script.json> --takes <dir> --lines <dir> --out <dir> --stage podcast
- *   pnpm --filter www record:conversation-script --episode <episode.json> --script <script.json> --backgrounds <dir> --out <dir> --stage video [--cut landscape] --dist out/stage
+ *   pnpm --filter www record:conversation-script --episode <episode.json> --script <script.json> --backgrounds <dir> --out <dir> --stage video [--cut landscape] [--guide] --dist out/stage
  *
  * `--episode` is what the episode names of itself (`EpisodeSchema`), and
  * `--takes` the owner's takes (`<take>.m4a`, heard in
@@ -102,6 +102,11 @@ const { values } = parseArgs({
     out: { type: "string" },
     stage: { type: "string", default: "podcast" },
     cut: { type: "string", default: "landscape" },
+    /**
+     * A guide (#2980): the cast is drawn only in the opening and in turns
+     * that ask, and is gone at every card and other line (C2673).
+     */
+    guide: { type: "boolean", default: false },
     /** A reaction layer over the talk scenes (prototype): `ReactionSchema`. */
     reaction: { type: "string" },
     ...CALL_OPTIONS,
@@ -852,7 +857,8 @@ async function video(
   const framings = castFraming(
     scenes.map(({ shot, turn, asking }) =>
       framedScene(shot, turn === undefined ? null : CAST_OF[turn.who], asking)
-    )
+    ),
+    values.guide ? "guide" : "always"
   )
   const reactions =
     values.reaction === undefined
