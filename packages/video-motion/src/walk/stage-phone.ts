@@ -16,8 +16,8 @@
 
 import { chromium } from "playwright-core"
 
-import type { PluginAnswers } from "./native-half"
 import { nativeHalf } from "./native-half"
+import type { PluginAnswers } from "./phone"
 import type { Stage } from "./run"
 import { APP, OFFLINE_BY_DESIGN } from "./stage-apk"
 import { serve, settlePage } from "./stage-sandbox"

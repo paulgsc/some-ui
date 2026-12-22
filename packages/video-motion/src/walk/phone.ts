@@ -15,8 +15,14 @@
 
 import { z } from "zod"
 
-import { PluginAnswersSchema } from "./native-half"
 import type { Walk } from "./run"
+
+/** The answers a walk's sample gives a plugin's methods, as they are. */
+const PluginAnswersSchema = z.record(
+  z.string().min(1),
+  z.record(z.string().min(1), z.unknown())
+)
+export type PluginAnswers = z.infer<typeof PluginAnswersSchema>
 
 const words = z.string().min(1)
 
@@ -45,7 +51,9 @@ const StepSchema = z.strictObject({
   action: ActionSchema,
   until: words.optional(),
   moving: z.literal(true).optional(),
-  holdMs: z.number().int().positive(),
+  // The runner lands a tap 400 ms before its screen: held for less, it would
+  // land on the screen before that one.
+  holdMs: z.number().int().min(400),
 })
 
 const PhoneSampleSchema = z.strictObject({
@@ -65,7 +73,7 @@ const PhoneSampleSchema = z.strictObject({
   /** The stand-in home, on this machine: a real home is never asked. */
   home: z
     .url()
-    .refine((at) => new URL(at).hostname === "127.0.0.1", {
+    .refine((at) => URL.canParse(at) && new URL(at).hostname === "127.0.0.1", {
       error: "the stand-in home is on 127.0.0.1",
     })
     .default("http://127.0.0.1:8787"),

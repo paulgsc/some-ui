@@ -143,6 +143,29 @@ describe("a walk of the app (C2742)", () => {
     expect(JSON.parse(String(variables["aside"]))).toMatchObject({ at: [0] })
   })
 
+  it("never marks, while it holds, a tap out of the part the line didn't name", () => {
+    if (walk.picture.kind !== "walk") throw new Error("not a walk")
+    const { picture } = walk
+    const out = { label: "Study", atMs: 3_600, x: 1, y: 1 }
+    const shown = scenePictures(
+      [slot("t1", 4_000), slot("t2")],
+      [
+        {
+          ...walk,
+          picture: {
+            ...picture,
+            walk: { ...picture.walk, taps: [...picture.walk.taps, out] },
+            aside: { ...picture.aside, way: ["Practice", "Study"] },
+          },
+        },
+      ]
+    ).get("t2")
+    const variables = shown?.kind === "composition" ? shown.variables : {}
+    expect(JSON.parse(String(variables["aside"]))).toMatchObject({
+      at: [0, null],
+    })
+  })
+
   it("marks a tap made before the part, and never one still to come", () => {
     if (walk.picture.kind !== "walk") throw new Error("not a walk")
     const aside = {

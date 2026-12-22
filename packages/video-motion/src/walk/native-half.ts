@@ -23,17 +23,12 @@
 import { DatabaseSync } from "node:sqlite"
 import { z } from "zod"
 
+import type { PluginAnswers } from "./phone"
+
 /** What a call into the native half comes back with, across the bridge. */
 type NativeAnswer =
   | { readonly ok: true; readonly value: unknown }
   | { readonly ok: false; readonly message: string; readonly code: string }
-
-/** The answers a walk's sample gives a plugin's methods, as they are. */
-export const PluginAnswersSchema = z.record(
-  z.string().min(1),
-  z.record(z.string().min(1), z.unknown())
-)
-export type PluginAnswers = z.infer<typeof PluginAnswersSchema>
 
 const StatementSchema = z.object({
   statement: z.string(),

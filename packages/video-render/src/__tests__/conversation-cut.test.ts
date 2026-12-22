@@ -318,6 +318,37 @@ describe("conversationCutLists: a green-lit conversation as its two cuts (PDG2 d
     })
   })
 
+  it("walks the app beside its words in the 16:9 cut, and over a clear foot in the 9:16 (C2742)", () => {
+    const { cuts } = cutsOf({
+      pictures: [
+        {
+          turn: "k1",
+          picture: {
+            kind: "walk",
+            walk: {
+              schema: "some-ui.walk/1",
+              app: "study",
+              version: "abc",
+              viewport: { width: 412, height: 732, scale: 3 },
+              snips: [{ file: "snips/01.png", label: "Foyer", atMs: 0 }],
+              taps: [],
+              lengthMs: 1_000,
+            },
+            files: ["study-01.png"],
+            aside: { kicker: "New", title: "One list", way: [], made: [] },
+          },
+        },
+      ],
+    })
+    expect(cuts.landscape.shots[0]?.layout).toBe("beside")
+    expect(cuts.landscape.shots[0]?.picture).toHaveProperty("variables.aside")
+    expect(cuts.portrait.shots[0]?.layout).toBe("cards")
+    expect(cuts.portrait.shots[0]?.picture).toHaveProperty(
+      "variables.foot",
+      0.35
+    )
+  })
+
   it("refuses a conversation that isn't green-lit", () => {
     expect(
       conversationCutLists(input({ state: stateOf(GREEN_LIT.slice(0, 4)) }))

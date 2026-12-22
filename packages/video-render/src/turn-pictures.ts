@@ -84,26 +84,31 @@ export type WalkRoom = {
   readonly ground?: string
 }
 
-/** The walk's scene: played from its first screen, or held on its last. */
-function walkScene(
-  { walk, files, aside }: Extract<ShownPicture, { kind: "walk" }>,
-  starts: boolean,
-  slot: SceneSlot,
+type ShownWalk = Extract<ShownPicture, { kind: "walk" }>
+
+/** `shown` drawn in `room`. */
+const walkScene = (
+  { walk, files, aside }: ShownWalk,
   { place, ground }: WalkRoom
-): Picture {
-  const last = walk.snips.length - 1
-  // Held, its taps are over: none lands again, and each stays marked.
-  const shown = starts
-    ? walkInStep(walk, slot.words ?? [], slot.durationMs)
-    : { ...walkSlice(walk, last, last + 1), taps: [] }
-  const said = starts
-    ? aside
-    : { ...aside, made: [...aside.made, ...walk.taps.map((t) => t.label)] }
-  return walkPicture(shown, starts ? files : files.slice(last), {
+): Picture =>
+  walkPicture(walk, files, {
     dir: "pictures",
-    ...(place === "beside" ? { aside: said } : { foot: place.foot }),
+    ...(place === "beside" ? { aside } : { foot: place.foot }),
     ...(ground === undefined ? {} : { ground }),
   })
+
+/** `shown` once played: its last screen, no tap to land again, each it showed marked. */
+const rested = ({ kind, walk, files, aside }: ShownWalk): ShownWalk => {
+  const last = walk.snips.length - 1
+  return {
+    kind,
+    walk: { ...walkSlice(walk, last, last + 1), taps: [] },
+    files: files.slice(last),
+    aside: {
+      ...aside,
+      made: [...aside.made, ...walk.taps.map((t) => t.label)],
+    },
+  }
 }
 
 /** Each scene's picture, by its turn: a still as it is, a promo from where it plays, a walk played then held. */
@@ -122,7 +127,16 @@ export function scenePictures(
     else if (slot.card) held = null
     if (held === null) continue
     if (held.kind === "walk") {
-      out.set(slot.turn, walkScene(held, mine !== undefined, slot, room))
+      const { walk } = held
+      const shown: ShownWalk =
+        mine === undefined
+          ? held
+          : {
+              ...held,
+              walk: walkInStep(walk, slot.words ?? [], slot.durationMs),
+            }
+      out.set(slot.turn, walkScene(shown, room))
+      if (mine !== undefined) held = rested(shown)
       continue
     }
     if (held.kind === "still") {

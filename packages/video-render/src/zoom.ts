@@ -52,17 +52,18 @@ export type WalkAside = {
 const asideOf = (
   walk: WalkFile,
   { kicker, title, way, made }: WalkAside
-): string =>
-  JSON.stringify({
-    kicker,
-    title,
-    way,
-    at: way.map(
-      (label) =>
-        walk.taps.find((t) => t.label === label)?.atMs ??
-        (made.includes(label) ? 0 : null)
-    ),
+): string => {
+  // In the walk's order, each after the one before, so a label the way
+  // names twice is marked by the tap that is its own.
+  let next = 0
+  const at = way.map((label) => {
+    const k = walk.taps.findIndex((t, i) => i >= next && t.label === label)
+    if (k === -1) return made.includes(label) ? 0 : null
+    next = k + 1
+    return walk.taps[k]?.atMs ?? null
   })
+  return JSON.stringify({ kicker, title, way, at })
+}
 
 /** The look's variables, as screen-zoom declares them. */
 const lookOf = (

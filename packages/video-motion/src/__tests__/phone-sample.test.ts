@@ -18,7 +18,11 @@ describe("a guide's journey (C2741)", () => {
   })
 
   it("is refused a home that isn't the stand-in on this machine", () => {
-    for (const home of ["https://home.example", "http://192.168.1.20:3000"])
+    for (const home of [
+      "https://home.example",
+      "http://192.168.1.20:3000",
+      "nonsense",
+    ])
       expect(phone.sample.safeParse({ ...SAMPLE, home }).success).toBe(false)
   })
 })
