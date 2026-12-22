@@ -335,8 +335,14 @@ several branches share one (owner, Nov 21, agreeing to C1021).
     it, and a deploy still goes through the relay (above). It never reads or prints a secret;
     the owner types one in themselves.
   - The first message is refused until the owner answers the card `confirm_repository_trust`
-    shows. Never call `request_computer_folder` afterwards: a session that has asked for a
-    computer can't message the others any more.
+    shows. Their yes limits the coordinator's session to trusted devices for good, and from
+    then on **every message a cloud session sends it is refused**
+    (`elevated_session_untrusted_device`): on Dec 22 four workers' reports went undelivered
+    for 40 minutes before the owner noticed (#4136). It can still message them and read
+    their transcripts. So tell every worker, before asking for the card, to end its turn with
+    a section headed TO COORDINATOR instead of sending one, and read those on your timer.
+  - Never call `request_computer_folder` afterwards: a session that has asked for a computer
+    can't message the others any more.
   - If the desktop session isn't connected, give the owner a prompt to paste into it (#4026).
 - When a force-push is refused and a branch carries a commit message that a later commit
   reversed, the squash keeps both messages. Say in the PR body which one stands (#4025).
