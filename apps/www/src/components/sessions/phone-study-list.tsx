@@ -98,15 +98,19 @@ const StudyLink = ({
 function sessionBody(session: SessionRecord): JSX.Element {
   return (
     <span className="flex w-full min-w-0 flex-col gap-0.5">
-      <span className="flex items-center gap-2">
-        <span className="truncate font-semibold">{session.name}</span>
+      {/* The name wraps, and the badge under it when it must: a card beside
+          the row's More is narrow on a phone. */}
+      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="min-w-0 font-semibold break-words">
+          {session.name}
+        </span>
         {session.status !== "draft" && (
           <Badge variant={badgeVariantFor(session.status)}>
             {STATUS_LABEL[session.status]}
           </Badge>
         )}
       </span>
-      <span className="text-muted-foreground truncate text-sm">
+      <span className="text-muted-foreground line-clamp-2 text-sm">
         {configsOf(session)}
       </span>
       <SessionReflectionsRow

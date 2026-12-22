@@ -454,10 +454,6 @@ export type Walk = {
 }
 
 /**
- * On the phone page (`./phone-page`): no violation in the fixture's slot,
- * and nothing in the page's column wider than the phone.
- */
-/**
  * The open sheet on top fits the screen, once it has slid in: inside it,
  * nothing across. A sheet is on the overlay plane `findViolations` leaves
  * out (it skips what is fixed, not what is inside it), so it is measured as
@@ -490,6 +486,10 @@ export async function sheetFits(page: Page, where: string): Promise<void> {
   expect(box.across, `${where}: scrolls across`).toBeLessThanOrEqual(1)
 }
 
+/**
+ * On the phone page (`./phone-page`): no violation in the fixture's slot,
+ * and nothing in the page's column wider than the phone.
+ */
 export async function expectFitsPhone(
   page: Page,
   where: string

@@ -37,14 +37,19 @@ const SESSIONS: ReadonlyArray<SessionRecord> = Array.from(
         Date.UTC(2026, 11, 20, 9) - i * 3_600_000
       ).toISOString(),
       activities: [
-        { activityId: "interview", config: {} },
+        { activityId: "leetype", config: getActivity("leetype").defaultConfig },
         { activityId: "topik", config: getActivity("topik").defaultConfig },
       ],
     })
 )
 
+/** Whether this page kept them yet: once per page, never on a render. */
+let kept = false
+
 /** Kept once, when the page first draws a list that reads them. */
 function keepReflections(): void {
+  if (kept) return
+  kept = true
   const at = "2026-12-20T09:00:00.000Z"
   reflections.keep({
     id: "fit-answers",
