@@ -902,32 +902,58 @@ describe("one home for every take", () => {
     expect(screen.getByText("A moment")).toBeTruthy()
   })
 
-  it("names a game as the page opened on it does, though a bite still on the phone knows only its day", async () => {
-    render(
-      <TakeLibrary
-        ports={ports({
-          names: undefined,
-          onPhone: onPhone([
-            {
-              ...OWN,
-              of: "game",
-              ref: "401772",
-              fields: { started: "2026-11-16T20:00:00.000Z" },
-            },
-          ]),
-        })}
-        pair={null}
-        compartment="bite"
-        initialChips={{
-          topic: { key: "game:401772", label: "49ers vs Rams", asks: true },
-        }}
-      />
-    )
-    await settle()
-    expect(
-      screen.getByRole("button", { name: /^49ers vs Rams\s*2$/ })
-    ).toBeTruthy()
-  })
+  it.each([
+    ["the page opened on it does", "The late game"],
+    ["home does, with none picked", undefined],
+  ])(
+    "names a game as %s, though a bite still on the phone knows only its day",
+    async (_as, opened) => {
+      const label = opened ?? "49ers vs Rams"
+      render(
+        <TakeLibrary
+          ports={ports({
+            names: undefined,
+            home: home({
+              takes: () =>
+                Promise.resolve({
+                  kind: "read",
+                  page: {
+                    takes: [
+                      {
+                        ...BITE,
+                        fields: { ...BITE.fields, label: "49ers vs Rams" },
+                      },
+                    ],
+                    total: 1,
+                    matched: null,
+                    by: "newest",
+                  },
+                }),
+            }),
+            onPhone: onPhone([
+              {
+                ...OWN,
+                of: "game",
+                ref: "401772",
+                fields: { started: "2026-11-16T20:00:00.000Z" },
+              },
+            ]),
+          })}
+          pair={null}
+          compartment="bite"
+          initialChips={
+            opened === undefined
+              ? undefined
+              : { topic: { key: "game:401772", label: opened, asks: true } }
+          }
+        />
+      )
+      await settle()
+      expect(
+        screen.getByRole("button", { name: new RegExp(`^${label}\\s*2$`) })
+      ).toBeTruthy()
+    }
+  )
 
   it("orders newest, oldest, or by what each is about", async () => {
     render(<TakeLibrary ports={ports()} pair={null} compartment="bite" />)
