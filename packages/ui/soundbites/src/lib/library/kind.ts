@@ -6,9 +6,8 @@
  * already sorts its chips by). Pure; the words are `./words`'.
  *
  * Declared, not yet drawn: `components/take-library` still lists by hand,
- * since a collection can't yet page or search home, place rows between rows
- * (a game's moments with no bite), or hold the phone's own takes beside
- * home's. Nothing here is many-ready, since the takes' runtime has no
+ * until it moves onto the collection's paging, search and rows between
+ * records (C2691, #4133). Nothing here is many-ready, since the takes' runtime has no
  * many-record act yet (set aside, send home); a delete never is one.
  */
 import type { CollectionKind, Filter } from "@some-ui/shared"
@@ -48,12 +47,12 @@ export const HOME_TAKE_KIND: TakeKindOfHome = declareKind<LibraryTake>()({
   orders: {
     newest: {
       label: WORDS.order.newest,
-      by: (take) => take.recordedAt,
+      by: (take) => Date.parse(take.recordedAt),
       desc: true,
     },
     oldest: {
       label: WORDS.order.oldest,
-      by: (take) => take.recordedAt,
+      by: (take) => Date.parse(take.recordedAt),
       desc: false,
     },
   },
