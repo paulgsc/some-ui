@@ -1,3 +1,4 @@
+import { COLLECTION_WORDS } from "@some-ui/shared"
 import type { PatternTake, Player } from "@some-ui/voice-capture"
 import { ONE_TAKE, TAKE_WORDS } from "@some-ui/voice-capture"
 import {
@@ -31,6 +32,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 
 const W = LIBRARY_WORDS
+const C = COLLECTION_WORDS
 
 const TAKE: LibraryTake = {
   id: "t1",
@@ -140,9 +142,10 @@ describe("Takes on home (ST32)", () => {
     expect(asked).toEqual(["t1"])
     expect(screen.getByText(HEAR_AGAIN_WORDS.said.asked)).toBeTruthy()
     expect(screen.getByText(HEAR_AGAIN_WORDS.hearing)).toBeTruthy()
+    // Withdrawn while home hears it, under the line that says so.
     expect(
-      screen.getByRole("button", { name: HEAR_AGAIN_WORDS.ask })
-    ).toHaveProperty("disabled", true)
+      screen.queryByRole("button", { name: HEAR_AGAIN_WORDS.ask })
+    ).toBeNull()
   })
 
   it("says where each take is on the conveyor, in the build's words, again on each change (CONVEYOR1)", async () => {
@@ -354,7 +357,7 @@ describe("Takes on home (ST32)", () => {
         screen
           .getAllByText("The weekly call · Week of Nov 6")
           .map((each) => each.tagName)
-      ).toEqual(expect.arrayContaining(["BUTTON", "P"]))
+      ).toEqual(["BUTTON", "SPAN"])
       expect(screen.getByText(/^At 3:12 · Said /)).toBeTruthy()
       expect(screen.getByText("Pacing")).toBeTruthy()
       expect(screen.getByText("“The middle drags”")).toBeTruthy()
@@ -379,7 +382,7 @@ describe("Takes on home (ST32)", () => {
     it("filters by a chip in the top bar, each chip with its count, and folds the canned under the rest", async () => {
       render(<TakeLibrary ports={ports} pair={null} compartment="here" />)
       await settle()
-      const bar = screen.getByRole("navigation", { name: W.chips })
+      const bar = screen.getByRole("group", { name: C.groups })
       const chip = (name: RegExp): HTMLElement =>
         Array.from(bar.querySelectorAll("button")).find((button) =>
           name.test(button.textContent)
@@ -412,7 +415,7 @@ describe("Takes on home (ST32)", () => {
         />
       )
       await settle()
-      const bar = screen.getByRole("navigation", { name: W.chips })
+      const bar = screen.getByRole("group", { name: C.groups })
       const chip = (name: RegExp): HTMLElement =>
         Array.from(bar.querySelectorAll("button")).find((button) =>
           name.test(button.textContent)
@@ -481,7 +484,7 @@ describe("Takes on home (ST32)", () => {
     fireEvent.change(screen.getByLabelText(W.searchLabel), {
       target: { value: "brand" },
     })
-    fireEvent.click(screen.getByRole("button", { name: W.search }))
+    fireEvent.click(screen.getByRole("button", { name: C.search }))
     await settle()
     expect(takes).toHaveBeenLastCalledWith(
       "brand",
@@ -491,7 +494,7 @@ describe("Takes on home (ST32)", () => {
     )
     expect(screen.getByText(W.shown("words", "brand", 1, 2, 1))).toBeTruthy()
     expect(screen.queryByText(W.notHeard)).toBeNull()
-    fireEvent.click(screen.getByRole("button", { name: W.newest }))
+    fireEvent.click(screen.getByRole("button", { name: C.newest }))
     await settle()
     expect(takes).toHaveBeenLastCalledWith(
       null,
@@ -500,6 +503,37 @@ describe("Takes on home (ST32)", () => {
       expect.anything()
     )
     expect(screen.getByText(W.notHeard)).toBeTruthy()
+  })
+
+  it("shows more takes only on a tap, after those shown, until home has no more", async () => {
+    const takes = vi.fn<TakesHome["takes"]>((_q, _wanted, after) =>
+      Promise.resolve({
+        kind: "read",
+        page: {
+          takes: after === "older" ? [UNHEARD] : [TAKE],
+          total: 2,
+          matched: null,
+          by: "newest",
+          next: after === "older" ? null : "older",
+        },
+      })
+    )
+    render(
+      <TakeLibrary
+        ports={{ home: home({ takes }), player: quietPlayer }}
+        pair={null}
+      />
+    )
+    await settle()
+    expect(takes).toHaveBeenCalledTimes(1)
+    expect(screen.getByText(W.countedSoFar(1, 2))).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: C.more }))
+    await settle()
+    expect(takes).toHaveBeenCalledTimes(2)
+    expect(screen.getByText(`“${TAKE.heard!.text}”`)).toBeTruthy()
+    expect(screen.getByText(W.notHeard)).toBeTruthy()
+    expect(screen.queryByRole("button", { name: C.more })).toBeNull()
+    expect(screen.queryByText(W.countedSoFar(1, 2))).toBeNull()
   })
 
   it("says a search is too long, and asks home nothing for it", async () => {
@@ -514,7 +548,7 @@ describe("Takes on home (ST32)", () => {
     fireEvent.change(screen.getByLabelText(W.searchLabel), {
       target: { value: "é".repeat(201) },
     })
-    fireEvent.click(screen.getByRole("button", { name: W.search }))
+    fireEvent.click(screen.getByRole("button", { name: C.search }))
     await settle()
     expect(screen.getByText(W.tooLong)).toBeTruthy()
     expect(takes).toHaveBeenCalledTimes(1)
@@ -960,7 +994,7 @@ describe("one home for every take", () => {
     // The interview take home lists, the newest on home's list.
     const listed = screen
       .getAllByText(/^Week 47/)
-      .find((each) => each.tagName === "P")
+      .find((each) => each.tagName === "SPAN")
       ?.closest("li")
       ?.querySelector("button")
     fireEvent.click(listed!)
