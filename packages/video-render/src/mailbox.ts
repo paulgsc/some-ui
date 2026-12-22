@@ -37,6 +37,8 @@ export type Listed = {
   readonly seq: number
   readonly name: string
   readonly sha256: string
+  /** When it was put, as the mailbox's clock had it. */
+  readonly putAt?: string
 }
 
 const PAGE = 50
@@ -81,7 +83,12 @@ export async function list(
           `the mailbox's ${folder} listing holds an item it can't read`
         )
       }
-      items.push({ seq: item.seq, name: item.name, sha256: item.sha256 })
+      items.push({
+        seq: item.seq,
+        name: item.name,
+        sha256: item.sha256,
+        ...(typeof item.putAt === "string" ? { putAt: item.putAt } : {}),
+      })
       after = Math.max(after, item.seq)
     }
   }

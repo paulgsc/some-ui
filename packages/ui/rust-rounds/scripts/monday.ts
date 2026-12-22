@@ -23,6 +23,7 @@ import { fold, foldsAtOnce } from "@rust-rounds/lib/monday/fold"
 import type { AskedWhatIf } from "@rust-rounds/lib/monday/held-runs"
 import { heldRuns } from "@rust-rounds/lib/monday/held-runs"
 import { notesNamed } from "@rust-rounds/lib/monday/mailbox"
+import { heldBack, inPutOrder } from "@rust-rounds/lib/monday/put-order"
 import { indexWeeks, WeekRecordSchema } from "@rust-rounds/lib/monday/record"
 import { answersOf, DaySchema } from "@rust-rounds/lib/monday/reply"
 import {
@@ -62,7 +63,7 @@ const USAGE = [
   "       monday finish --from <dir>",
   "       monday fold --from <dir> [--now <instant>] [--repo <owner/repo>=<clone>]…",
   "       monday reflections --to <dir> [--now <instant>]",
-  "       monday reply --from <dir> [--now <instant>]",
+  "       monday reply --from <dir>",
   "       monday put --from <dir> [--testing <clone of paulgsc/testing>]",
 ]
 
@@ -539,7 +540,7 @@ async function reflectionsTo(dir: string, now: Date): Promise<void> {
       `${day.due.length} to reply to, ${day.later} not due yet`,
       ...day.due.map(
         ({ ask, week, ticket, reading }) =>
-          `- ${ask}: ${week}, ${ticket.id}, on "${reading.what}"${reading.chapter === null ? " (its chapter couldn't be read: rest on its link)" : ""}`
+          `- ${ask}: ${week}, ${ticket.id}, on "${reading.what}"${reading.chapter === null ? " (its chapter couldn't be read: read it at its link)" : ""}`
       ),
       ...day.refused.map(({ ask, note }) => `refused: ${ask}: ${note}`),
       ...day.waiting.map(({ ask, why }) => `waiting: ${ask}: ${why}`),
@@ -548,7 +549,7 @@ async function reflectionsTo(dir: string, now: Date): Promise<void> {
 }
 
 /** The answers to put, from `<run>/reply.json`; with nothing to reply to, none is needed. */
-async function replyFrom(dir: string, now: Date): Promise<void> {
+async function replyFrom(dir: string): Promise<void> {
   const day = DaySchema.parse(await readJson(join(dir, REFLECTIONS)))
   const replies = join(dir, "reply.json")
   if (day.due.length > 0 && !existsSync(replies))
@@ -557,8 +558,7 @@ async function replyFrom(dir: string, now: Date): Promise<void> {
     day,
     day.due.length === 0
       ? { schema: "some-ui.rust-reply-values/1", replies: [] }
-      : await readJson(replies),
-    now
+      : await readJson(replies)
   )
   if (!answers.ok)
     fail(["not ready:", ...answers.problems.map((p) => `- ${p}`)])
@@ -588,33 +588,25 @@ async function publishFrom(dir: string, clone?: string): Promise<void> {
 /** Puts every file in `<run>/out` into `brief`: a week first, an answer last. */
 async function putFrom(dir: string, testing?: string): Promise<void> {
   const mailbox = mailboxFromEnv()
-  const files = await jsonFilesIn(join(dir, "out"))
-  // An answer tells home the ask is done, so it goes once the rest is in.
-  const rank = (name: string): number =>
-    name.startsWith("rust-week-") ? 0 : name.startsWith("rust-answer-") ? 2 : 1
-  files.sort((a, b) => rank(a.name) - rank(b.name))
+  const files = inPutOrder(await jsonFilesIn(join(dir, "out")))
   const lines: Array<string> = []
-  let failed = false
-  let revisionFailed = false
-  let weekIn = true
+  const refused: Array<string> = []
   for (const file of files) {
-    // An answer says the ask is done: never over a refused revision.
-    if (revisionFailed && rank(file.name) === 2) {
+    if (heldBack(file.name, refused)) {
       lines.push(`${file.name}: not put, since a put before it was refused`)
       continue
     }
     const { status, text } = await put(mailbox, "brief", file.name, file.body)
     const ok = status === 201 || status === 200
-    failed ||= !ok
-    revisionFailed ||= !ok && rank(file.name) !== 2
-    if (rank(file.name) === 0) weekIn &&= ok
+    if (!ok) refused.push(file.name)
     lines.push(`${file.name}: ${status}${ok ? "" : ` ${text.trim()}`}`)
   }
   // Said before publishing, so whatever stops that, this was said.
   console.log(lines.join("\n"))
   // Once the week is in, so no other week's ticket opens these.
-  if (weekIn) await publishFrom(dir, testing)
-  if (failed) fail(["a put was refused"])
+  if (!refused.some((name) => name.startsWith("rust-week-")))
+    await publishFrom(dir, testing)
+  if (refused.length > 0) fail(["a put was refused"])
 }
 
 /** `--now` as given, or the clock's. */
@@ -664,7 +656,7 @@ await runCommand(async () => {
     }
     case "reply": {
       if (values.from === undefined) fail(USAGE)
-      return replyFrom(here(values.from), instantOf(values.now))
+      return replyFrom(here(values.from))
     }
     case "put": {
       if (values.from === undefined) fail(USAGE)

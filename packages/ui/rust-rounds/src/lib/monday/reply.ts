@@ -3,9 +3,10 @@
  * C2755), the on-call routine's code around the one thing the model writes.
  *
  * - `dayOf` reads the `reading` asks that are due and unanswered, and lays
- *   out each with what the owner said and what they read, so the model looks
- *   nothing up. What can't have a reply is said with why: a reflection home
- *   couldn't make out, or one on a reading its week doesn't hold, is refused;
+ *   out each with what the owner said, what they read, and the whole ticket it
+ *   was read beside, whose results a reply must not give away, so the model
+ *   looks nothing up. What can't have a reply is said with why: a reflection home
+ *   heard no words in or couldn't make out, or one on a reading its week doesn't hold, is refused;
  *   one home hasn't heard yet, or whose week this build can't see, waits,
  *   with no answer, and home starts the routine again.
  * - `answersOf` turns the model's replies into the answers to put: `replied`
@@ -38,8 +39,11 @@ type ReadingAsk = z.infer<typeof ReadingAskSchema>
 const ReflectionSchema = z.object({
   ask: AskStampSchema,
   week: z.string(),
-  ticket: z.object({ id: z.string(), title: z.string(), spec: z.string() }),
+  /** The ticket whole, its forks, program and exercises: what a reply gives nothing of away. */
+  ticket: z.looseObject({ id: z.string() }),
   reading: z.object({
+    /** Where in the ticket it is read. */
+    for: z.unknown(),
     what: z.string(),
     part: z.string(),
     why: z.string(),
@@ -51,6 +55,8 @@ const ReflectionSchema = z.object({
 })
 
 export const DaySchema = z.object({
+  /** When the asks were read: the moment every answer carries, so writing them again changes none already put. */
+  asOf: z.iso.datetime(),
   /** Each reflection owed a reply, the earliest due first. */
   due: z.array(ReflectionSchema),
   /** Asks that can have no reply, each with the note its answer carries. */
@@ -129,14 +135,21 @@ export function dayOf({
     if (heard === undefined)
       return { is: "waiting", why: "home hasn't heard it yet" }
     if (heard.hearing !== "heard")
-      return { is: "refused", note: "home couldn't make out any words in it" }
+      return {
+        is: "refused",
+        note:
+          heard.hearing === "silent"
+            ? "home heard no words in it"
+            : "home couldn't make it out",
+      }
     return {
       is: "due",
       reflection: {
         ask: prompt,
         week: of.week,
-        ticket: { id: ticket.id, title: ticket.title, spec: ticket.spec },
+        ticket,
         reading: {
+          for: reading.for,
           what: reading.what,
           part: reading.part,
           why: reading.why,
@@ -153,7 +166,13 @@ export function dayOf({
     (a, b) =>
       Date.parse(a.due) - Date.parse(b.due) || (a.prompt < b.prompt ? -1 : 1)
   )
-  const day: Day = { due: [], refused: [], waiting: [], later: 0 }
+  const day: Day = {
+    asOf: now.toISOString(),
+    due: [],
+    refused: [],
+    waiting: [],
+    later: 0,
+  }
   for (const ask of asks) {
     if (Date.parse(ask.due) > now.getTime()) {
       day.later += 1
@@ -171,8 +190,7 @@ export function dayOf({
 /** The answers to put for `day`, from the model's `replies`; or every problem at once. */
 export function answersOf(
   day: Day,
-  input: unknown,
-  now: Date
+  input: unknown
 ):
   | { readonly ok: true; readonly files: ReadonlyArray<MailboxFile> }
   | { readonly ok: false; readonly problems: ReadonlyArray<string> } {
@@ -197,14 +215,15 @@ export function answersOf(
     ),
   ]
   if (problems.length > 0) return { ok: false, problems }
+  const at = new Date(day.asOf)
   return {
     ok: true,
     files: [
       ...replies.map(({ ask, reply }) =>
-        answerFile(ask, now, { outcome: "replied", reply })
+        answerFile(ask, at, { outcome: "replied", reply })
       ),
       ...day.refused.map(({ ask, note }) =>
-        answerFile(ask, now, { outcome: "refused", note })
+        answerFile(ask, at, { outcome: "refused", note })
       ),
     ],
   }
