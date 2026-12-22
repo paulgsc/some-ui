@@ -235,6 +235,20 @@ describe("conversationCutLists: a green-lit conversation as its two cuts (PDG2 d
     expect(o1?.durationMs).toBe(200 + 1_700 + 300)
   })
 
+  it("shows a turn's scene through its rest, before its first word (C2744)", () => {
+    const { shots } = cutsOf({
+      rests: new Map([
+        ["k1", 2_000],
+        ["o1", 1_500],
+        ["k2", 400],
+      ]),
+    }).cuts.landscape
+    // The scene before ends with its 300 ms tail, so the rest is whole; the
+    // first line has none, and none is shorter than the usual lead.
+    expect(shots.map((s) => s.voiceInMs)).toEqual([200, 1_200, 200])
+    expect(shots[1]?.durationMs).toBe(1_200 + 1_700 + 300)
+  })
+
   it("tints each noted word with its latest feelings, on the word home heard", () => {
     const { cuts, unplaced } = cutsOf()
     const tinted = (

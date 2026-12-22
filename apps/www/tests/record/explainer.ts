@@ -40,7 +40,6 @@ import {
   EpisodeSchema,
   id,
   readAs,
-  restProblems,
   ScriptSchema,
 } from "./conversation-script-schema"
 import type { Turn } from "./conversation-script-schema"
@@ -185,11 +184,6 @@ async function main(): Promise<void> {
   if (parsed.takes.length > 0)
     fail(["an explainer has no takes: its episode's `takes` is []"])
   const { turns } = await readAs(ScriptSchema, scriptPath)
-  // Before a line is voiced: the video stage would refuse it at the end.
-  if (values.video) {
-    const rested = restProblems(turns)
-    if (rested.length > 0) fail(rested)
-  }
   const lines = turns.flatMap((row) => {
     if ("chapter" in row) return []
     if (row.who === "mo")

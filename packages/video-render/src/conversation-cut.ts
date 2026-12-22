@@ -34,6 +34,7 @@ import type {
   PodcastVersion,
   WordNote,
 } from "./conversation"
+import type { Rests } from "./conversation-podcast"
 import { CUT_LIST_SCHEMA, once, parseCutList } from "./cut-list"
 import type { BurnIn, CutList, Parsed, Shot, TimedWord } from "./cut-list"
 import { CUTS, type Cut } from "./cuts"
@@ -120,6 +121,8 @@ export type ConversationCutInput = {
   readonly cards?: ReadonlyArray<TurnCard>
   /** The pictures scenes start to show, each held until the next card or picture. */
   readonly pictures?: ReadonlyArray<TurnPicture>
+  /** The longer silence a turn asks for before it, as its podcast keeps (C2744). */
+  readonly rests?: Rests
   readonly stamp?: CutList["stamp"]
 }
 
@@ -264,13 +267,26 @@ function scenesOf(
   laid: ReadonlyArray<LaidTurn>,
   cards: ReadonlyArray<TurnCard>,
   pictures: ReadonlyArray<TurnPicture>,
-  ground: string
+  ground: string,
+  rests: Rests
 ): Array<Shot> {
   const cardOf = new Map(cards.map((c) => [c.turn, c.card]))
   const characterOf = new Map(version.speakers.map((s) => [s.id, s.character]))
-  const { voiceInMs, tailMs } = CONVERSATION_CUT_POLICY
+  const { tailMs } = CONVERSATION_CUT_POLICY
+  // The scene is up through its turn's rest, which the tail before it opens.
+  const voiceInOf = new Map(
+    laid.map(({ turn }, i) => [
+      turn.id,
+      Math.max(
+        CONVERSATION_CUT_POLICY.voiceInMs,
+        i === 0 ? 0 : (rests.get(turn.id) ?? 0) - tailMs
+      ),
+    ])
+  )
+  const voiceIn = (turn: string): number =>
+    voiceInOf.get(turn) ?? CONVERSATION_CUT_POLICY.voiceInMs
   const runs = (heard: HeardTurnTake): number =>
-    voiceInMs + heard.outMs - heard.inMs + tailMs
+    voiceIn(heard.turn) + heard.outMs - heard.inMs + tailMs
   const pictureOf = scenePictures(
     laid.map(({ turn, heard, words }) => ({
       turn: turn.id,
@@ -278,8 +294,8 @@ function scenesOf(
       card: cardOf.has(turn.id),
       words: words.map((w) => ({
         text: w.text,
-        startMs: voiceInMs + w.startMs - heard.inMs,
-        endMs: voiceInMs + w.endMs - heard.inMs,
+        startMs: voiceIn(turn.id) + w.startMs - heard.inMs,
+        endMs: voiceIn(turn.id) + w.endMs - heard.inMs,
       })),
     })),
     pictures,
@@ -304,7 +320,7 @@ function scenesOf(
       ...(turn.voice === "kokoro" ? { speaker: "kokoro" } : {}),
       saidBy: CHARACTER_NAMES[character],
       voice: turn.voice === "kokoro" ? "read" : "ad-lib",
-      voiceInMs,
+      voiceInMs: voiceIn(turn.id),
       overrides: {},
       burnIns: card === undefined ? [] : [card],
       // A picture is drawn where a card is: the cast floats over it (C1485).
@@ -378,7 +394,8 @@ export function conversationCutLists(
         turns,
         input.cards ?? [],
         input.pictures ?? [],
-        series.ground
+        series.ground,
+        input.rests ?? new Map()
       ),
       burnIns: [{ kind: "captions", params: {} }],
       ...(input.stamp === undefined ? {} : { stamp: input.stamp }),

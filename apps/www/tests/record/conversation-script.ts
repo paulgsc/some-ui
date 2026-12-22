@@ -92,7 +92,6 @@ import {
   EpisodeSchema,
   id,
   readAs,
-  restProblems,
   ScriptSchema,
 } from "./conversation-script-schema"
 import type {
@@ -277,11 +276,7 @@ async function podcast(
   }
   const version = versionOf(turns)
   const made = await madeTurns(root, version)
-  const rests: Rests = new Map(
-    turns.flatMap((t) =>
-      t.who === "mo" || t.rest === undefined ? [] : [[id(t.n), t.rest]]
-    )
-  )
+  const rests = restsOf(turns)
   const laid = laidPodcast(version, "kokoro", made, rests)
   if (!laid.ok) fail(laid.problems)
   const ms = await layAudio(
@@ -380,7 +375,7 @@ const DESIGNS = {
 } as const
 
 /** The card kinds that are a picture, not a data card. */
-const PICTURE_KINDS = ["still", "pic", "promo", "walk"] as const
+const PICTURE_KINDS = ["still", "clip", "pic", "promo", "walk"] as const
 type PictureKind = (typeof PICTURE_KINDS)[number]
 
 const isPicture = (
@@ -551,6 +546,14 @@ function cardsOf(
   return cards
 }
 
+/** Each line that asks for its own silence before it. */
+const restsOf = (turns: ReadonlyArray<Turn>): Rests =>
+  new Map(
+    turns.flatMap((t) =>
+      t.who === "mo" || t.rest === undefined ? [] : [[id(t.n), t.rest]]
+    )
+  )
+
 /** A clip's length, in ms. */
 const clipMs = (file: string): number =>
   Math.round(
@@ -653,11 +656,21 @@ function picturesOf(
     const c = t.card
     if (c === undefined) continue
     const turn = id(t.n)
-    if (c.kind === "still") {
+    if (c.kind === "still" || c.kind === "clip") {
       const from = resolve(scriptDir, c.source)
       const source = `pictures/${basename(from)}`
       if (!placed(turn, source, from)) continue
-      pictures.push({ turn, picture: { kind: "still", source } })
+      if (!existsSync(from)) {
+        problems.push(`${turn}: no ${c.kind} at ${from}`)
+        continue
+      }
+      pictures.push({
+        turn,
+        picture:
+          c.kind === "still"
+            ? { kind: "still", source }
+            : { kind: "promo", source, ms: clipMs(from) },
+      })
       continue
     }
     if (c.kind === "walk") {
@@ -968,6 +981,7 @@ async function video(
     heard: heardTurnTakes(made),
     cards: cardsOf(turns, chapters, dirname(here(values.script ?? "."))),
     pictures,
+    rests: restsOf(turns),
     stamp: { sources: episode.sources, date: episode.date },
   })
   if (!cuts.ok) fail(["It can't be cut:", ...cuts.problems])
@@ -1036,11 +1050,8 @@ async function main(): Promise<void> {
   const root = here(values.out ?? "out/conversation-script")
   await mkdir(root, { recursive: true })
   if (values.stage === "podcast") await podcast(episode, turns, root)
-  else if (values.stage === "video") {
-    const rested = restProblems(turns)
-    if (rested.length > 0) fail(rested)
-    await video(episode, turns, chapters, root)
-  } else fail([`--stage ${String(values.stage)}: a stage is podcast or video`])
+  else if (values.stage === "video") await video(episode, turns, chapters, root)
+  else fail([`--stage ${String(values.stage)}: a stage is podcast or video`])
 }
 
 await runCommand(main)

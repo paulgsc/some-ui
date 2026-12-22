@@ -149,6 +149,11 @@ quotes.
 - **A still can push in slowly over the turn that defines a term,** by the script naming how far
   (`push` on a `still` or `pic` card in `record:conversation-script`, 0.1 is 10%). A turn that holds the
   picture on starts it whole again.
+- **A picture of an idea can move:** a `clip` card in the script plays an .mp4 drawn for the
+  episode by code, by its path from the script (C2745), and plays on while turns hold it. Draw
+  it to the cards window (1260x760 in `conversation-wide` v2) and to the length of the turns
+  that hold it, each change timed to its word, one picture for each key moment and little else
+  on screen. The clip and its code stay with the episode, never in the repo.
 - **Charts, code and treemaps get the screen to themselves,** with no footage behind them.
   Show real code at its commit, never a simulated terminal.
 - **A live log is a real capture,** shown as it printed: a `log` card in the script names the
@@ -257,8 +262,8 @@ Each essay serves one goal, in one of four situations:
    are out, our own words ("home") are stopped on and explained, and the user story comes
    before the exercise or the taps it leads to (the owner, on the first Rust Rounds podcast,
    2026-12-22: "me at contemporary is not me 3 months from now"). Leave room to breathe: one
-   idea a line, and a longer `rest` before the line that starts a new one, in an essay that
-   stays audio (C2744; a guide's video takes none).
+   idea a line, and a longer `rest` before the line that starts a new one (C2744). In a video the
+   line's own scene is up through its rest, so a picture is seen before it is talked over.
 4. **Motivate each new term the moment it appears:** what it is and why it matters, in a
    sentence. Never front-loaded into a monologue intro.
 5. **Declare the scope briefly:** the level of detail (user story, architecture or code), what
@@ -375,8 +380,7 @@ a session follows, from the request to the file in Drive.
 
 - **The script** is the recorder's: `{turns: [{n, who: "tb" | "sp", said, rest?, card?} |
   {chapter, sub}]}`, numbered over said lines only; `card` (a guide's `pause` card, "The look") is
-  drawn only with `--video`, and `rest` (the silence before a line, in ms) is a podcast's
-  only. Aim for 2 to 4 minutes, about 300 to 550 words; one that has to start from nothing
+  drawn only with `--video`, and `rest` is the silence before a line, in ms. Aim for 2 to 4 minutes, about 300 to 550 words; one that has to start from nothing
   takes what it needs.
 - **The retelling, before the voice.** A fresh agent told nothing about the repo reads the
   script once and retells it: each term, the story, what to do and why. Reword whatever it

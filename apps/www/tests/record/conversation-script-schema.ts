@@ -117,6 +117,15 @@ const ScriptCardSchema = z.discriminatedUnion("kind", [
     source: z.string().min(1),
     push,
   }),
+  /**
+   * A clip drawn for this episode, by its path from the script, that plays
+   * on while it is held (C2745): what a still is to `pic`, this is to
+   * `promo`.
+   */
+  z.strictObject({
+    kind: z.literal("clip"),
+    source: z.string().regex(/\.mp4$/u, "an .mp4"),
+  }),
   /** A still of the backgrounds, by name, and its push-in, as a still's. */
   z.strictObject({
     kind: z.literal("pic"),
@@ -159,11 +168,11 @@ const LineSchema = z.strictObject({
   who: z.enum(["tb", "sp"]),
   said: z.string().min(1),
   /**
-   * The silence before the line, in ms, where a new idea needs longer than
-   * the usual gap (C2744); the first line has none. A podcast's only: the
-   * video stage refuses it.
+   * The silence before the line, in ms, where a new idea or a picture needs
+   * longer than the usual gap (C2744); the first line has none. A video
+   * shows the line's scene through it.
    */
-  rest: z.number().int().min(PODCAST_POLICY.gapMs).max(2_000).optional(),
+  rest: z.number().int().min(PODCAST_POLICY.gapMs).max(3_000).optional(),
   card: ScriptCardSchema.optional(),
 })
 const SpanSchema = z
@@ -192,16 +201,6 @@ export type Chapter = {
 }
 
 export const id = (n: number): string => `t${String(n).padStart(3, "0")}`
-
-/** Each line with a `rest`, which only a podcast keeps: why a video refuses it. */
-export const restProblems = (
-  rows: ReadonlyArray<z.infer<typeof ScriptSchema>["turns"][number]>
-): Array<string> =>
-  rows.flatMap((row) =>
-    "rest" in row && row.rest !== undefined
-      ? [`${id(row.n)}: a rest is a podcast's only`]
-      : []
-  )
 
 export async function readAs<T>(
   schema: z.ZodType<T>,
