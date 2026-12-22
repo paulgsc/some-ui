@@ -102,14 +102,53 @@ describe("Needs your attention's runtime", () => {
       detach()
     })
 
-    it("asks nothing, and fails, while another ask is out", async () => {
-      const act = vi.fn(() => Promise.resolve<ActAnswer>("kept"))
+    it("asks nothing, and fails, while another act or ask is out", async () => {
+      const act = vi.fn(() => new Promise<ActAnswer>(() => undefined))
       const reconcile = createReconcile({ home: homeOf(act), player: quiet })
       const detach = reconcile.attach()
       await settle()
       reconcile.dispatch({ type: "act", id: "a", act: "again" })
       await expect(reconcile.keepMany(["b"])).rejects.toThrow()
       expect(act).toHaveBeenCalledTimes(1)
+      detach()
+      const asking = createReconcile({
+        home: {
+          ...homeOf(act),
+          takes: () =>
+            Promise.resolve({
+              kind: "read",
+              page: {
+                takes: [
+                  {
+                    ...take("a"),
+                    hearAgain: { open: true, hearing: false, askAgainAt: null },
+                  },
+                  take("b"),
+                ],
+                total: 2,
+              },
+            }),
+        },
+        player: quiet,
+      })
+      const off = asking.attach()
+      await settle()
+      asking.dispatch({ type: "hearAgain", id: "a" })
+      expect(asking.getSnapshot().hearAgain.asking).toBe("a")
+      await expect(asking.keepMany(["b"])).rejects.toThrow()
+      expect(act).toHaveBeenCalledTimes(1)
+      off()
+    })
+
+    it("fails when home keeps none, and the page says why", async () => {
+      const reconcile = createReconcile({
+        home: homeOf(() => Promise.resolve<ActAnswer>("busy")),
+        player: quiet,
+      })
+      const detach = reconcile.attach()
+      await settle()
+      await expect(reconcile.keepMany(["a", "b"])).rejects.toThrow()
+      expect(reconcile.getSnapshot().said).toEqual({ kind: "busy", id: "a" })
       detach()
     })
 

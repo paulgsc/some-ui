@@ -322,10 +322,15 @@ describe("Takes › Needs your attention (HEARD3)", () => {
     render(
       <TakeReconcile
         ports={{
-          home: home(listed([FAILED, GARBLED]), (id, act) => {
-            sent.push([id, act])
-            return Promise.resolve("kept")
-          }),
+          // Home lists 2 of the 4 waiting: once both are kept, the list is
+          // gone, and the page says how many.
+          home: home(
+            { kind: "read", page: { takes: [FAILED, GARBLED], total: 4 } },
+            (id, act) => {
+              sent.push([id, act])
+              return Promise.resolve("kept")
+            }
+          ),
           player: quietPlayer,
         }}
         pair={null}
@@ -350,7 +355,7 @@ describe("Takes › Needs your attention (HEARD3)", () => {
       ["s1", "keep"],
     ])
     expect(screen.getByText(W.many.kept(2))).toBeTruthy()
-    expect(screen.getByText(W.none)).toBeTruthy()
+    expect(screen.getByText(W.noneShown(2))).toBeTruthy()
     // One notice says it: the take's own "kept" was closed.
     expect(screen.queryByText(W.done.keep)).toBeNull()
   })

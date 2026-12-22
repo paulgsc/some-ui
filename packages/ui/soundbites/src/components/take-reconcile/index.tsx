@@ -290,9 +290,12 @@ const Unread = ({
 /** What the last act came to, or that one is under way, over the list. */
 const ActSaid = ({
   state,
+  listing,
   dispatch,
 }: {
   state: ReconcileState
+  /** The list shows, and says itself what a Keep on many did. */
+  listing: boolean
   dispatch: Dispatch
 }): JSX.Element | null => {
   const dismiss = (): void => dispatch({ type: "noticeDismissed" })
@@ -305,6 +308,12 @@ const ActSaid = ({
     }
     case "settled": {
       return <Notice onDismiss={dismiss}>{WORDS.settled}</Notice>
+    }
+    case "keptMany": {
+      // Once its last take left, the list is gone and the page says it.
+      return listing ? null : (
+        <Notice onDismiss={dismiss}>{WORDS.many.kept(said.n)}</Notice>
+      )
     }
     case "notTaken":
     case "busy": {
@@ -323,13 +332,15 @@ const ActSaid = ({
 /** What was just done, or is under way, over the list. */
 const Said = ({
   state,
+  listing,
   dispatch,
 }: {
   state: ReconcileState
+  listing: boolean
   dispatch: Dispatch
 }): JSX.Element => (
   <>
-    <ActSaid state={state} dispatch={dispatch} />
+    <ActSaid state={state} listing={listing} dispatch={dispatch} />
     <HearAgainNotices
       state={state}
       onDismiss={() => dispatch({ type: "hearAgainDismissed" })}
@@ -364,15 +375,10 @@ export const TakeReconcile = ({
   const listed = page?.takes ?? []
   const takes =
     only === undefined ? listed : listed.filter(({ id }) => only.ids.has(id))
-  // The collection stays once its last take leaves while every take is
-  // listed, so what a Keep on many did is said over it, and its empty line
-  // says nothing waits.
-  const listing =
-    page !== null &&
-    (takes.length > 0 || (only === undefined && page.total === 0))
+  const listing = page !== null && takes.length > 0
   return (
     <div className="flex flex-col gap-4">
-      <Said state={state} dispatch={dispatch} />
+      <Said state={state} listing={listing} dispatch={dispatch} />
       <Unread state={state} dispatch={dispatch} pair={pair} />
       {page !== null && only?.banner}
       {/* None of them listed says none waits only when home listed all. */}
@@ -381,6 +387,12 @@ export const TakeReconcile = ({
         takes.length === 0 &&
         page.total <= listed.length &&
         only.empty}
+      {page !== null &&
+        only === undefined &&
+        takes.length === 0 &&
+        page.total === 0 && (
+          <p className="text-muted-foreground text-sm">{WORDS.none}</p>
+        )}
       {page !== null &&
         takes.length === 0 &&
         (only === undefined ? page.total > 0 : page.total > listed.length) && (

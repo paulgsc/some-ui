@@ -113,6 +113,8 @@ export type ReconcileState = PlaySlice &
       | { readonly kind: "settled" }
       | { readonly kind: "notTaken"; readonly id: string }
       | { readonly kind: "busy"; readonly id: string }
+      /** A Keep on many kept `n` (C2654). */
+      | { readonly kind: "keptMany"; readonly n: number }
       | null
   }
 
@@ -124,6 +126,8 @@ export type ReconcileIntent =
   | { readonly type: "act"; readonly id: string; readonly act: ReconcileAct }
   /** The person closed what the screen said of the last act. */
   | { readonly type: "noticeDismissed" }
+  /** A Keep on many ended, having kept `n`: what the page says once the list can't. */
+  | { readonly type: "keptMany"; readonly n: number }
   /** The person closed "home can't give that take back". */
   | { readonly type: "unplayableDismissed" }
   /** Ask home to hear the take again (#3339). */
@@ -277,6 +281,9 @@ export function stepReconcile(
     }
     case "deleted": {
       return without(state, new Set(event.ids))
+    }
+    case "keptMany": {
+      return same({ ...state, said: { kind: "keptMany", n: event.n } })
     }
     case "noticeDismissed": {
       return same({ ...state, said: null })

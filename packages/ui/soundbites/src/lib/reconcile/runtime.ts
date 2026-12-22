@@ -191,6 +191,9 @@ export function createReconcile(ports: ReconcilePorts): ReconcileRuntime {
       check()
     })
 
+  // Read through a call: an await between reads can change it.
+  const isAttached = (): boolean => attached
+
   const listed = (id: string): boolean =>
     state.read.kind === "read" &&
     state.read.page.takes.some((take) => take.id === id)
@@ -202,21 +205,36 @@ export function createReconcile(ports: ReconcilePorts): ReconcileRuntime {
       throw new Error("busy")
     }
     let kept = 0
+    let refused = false
     for (const id of ids) {
       // Left, or the list is being read again: the rest wait.
       if (!attached || state.read.kind !== "read") break
       if (!listed(id)) continue
+      const asked = state.acts
       send({ type: "act", id, act: "keep" })
+      // The model took no act: nothing was asked.
+      if (state.acts === asked) break
       await actSettled()
+      // The detach while it waited ends the run.
+      if (!isAttached()) break
       // Counted by home's answer, never by what the list shows.
       const { said } = state
-      if (said?.kind === "kept" || said?.kind === "settled") kept += 1
-      // Home didn't take it, or wasn't told: the rest wait for another try.
-      else break
+      if (said?.kind === "kept" || said?.kind === "settled") {
+        kept += 1
+      } else {
+        // Home didn't take it, or wasn't told: the rest wait for another try,
+        // and the page says why.
+        refused = true
+        break
+      }
     }
-    // The collection says how many were kept, over the list: one notice.
-    if (state.said?.kind === "kept" || state.said?.kind === "settled") {
-      send({ type: "noticeDismissed" })
+    if (kept === 0 && refused) throw new Error("not kept")
+    // One notice says how many: the take's own "kept" gives way to it.
+    if (
+      kept > 0 &&
+      (state.said?.kind === "kept" || state.said?.kind === "settled")
+    ) {
+      send({ type: "keptMany", n: kept })
     }
     return kept
   }
