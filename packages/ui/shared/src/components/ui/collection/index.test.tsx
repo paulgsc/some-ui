@@ -486,6 +486,100 @@ describe("Collection", () => {
       expect(screen.getByRole("button", { name: /^home/ })).not.toBeNull()
     })
 
+    it("starts the selection again when a chip is picked", () => {
+      const { rerender } = render(list())
+      fireEvent.click(screen.getByRole("button", { name: W.select }))
+      fireEvent.click(screen.getByRole("button", { name: W.selectAllShown }))
+      fireEvent.click(screen.getByRole("button", { name: /^On phone/ }))
+      const picks = { place: "phone" }
+      rerender(list({ view: { order: "newest", filter: null, picks } }))
+      expect(screen.getByText(W.selected(0))).not.toBeNull()
+    })
+
+    it("lists what folds under its heading, after the rest and before Show more", () => {
+      const place = {
+        ...KEPT.groups!.place,
+        folds: (value: string): boolean => value === "home",
+      }
+      render(list({}, ROWS, { ...KEPT, groups: { place } }))
+      expect(names()).toEqual(["moment m", "phone p", "home h"])
+      expect(screen.getByRole("heading", { name: /^On home/ })).not.toBeNull()
+    })
+
+    it("draws the host's lead and what home's read came to, over the rows", () => {
+      render(
+        <Collection
+          kind={KIND}
+          records={RECS}
+          body={(r) => <Body record={r} />}
+          runs={{ again: () => 0 }}
+          lead="A recorder"
+          home={{
+            view: { order: "newest", filter: null },
+            onView: vi.fn(),
+            search: null,
+            said: "The newest 3 of 9",
+            more: null,
+          }}
+          empty={null}
+        />
+      )
+      expect(screen.getByText(/A recorder/)).not.toBeNull()
+      expect(screen.getByText(/The newest 3 of 9/)).not.toBeNull()
+    })
+
+    it("says nothing of a pick that shows none until the host can", () => {
+      const picks = { place: "gone" }
+      const picked = (empty: string | null): JSX.Element => (
+        <Collection
+          kind={KEPT}
+          records={[ROWS[0]!]}
+          body={(r) => r.id}
+          runs={{}}
+          home={{
+            view: { order: "newest", filter: null, picks },
+            onView: vi.fn(),
+            search: null,
+            said: null,
+            more: null,
+          }}
+          empty={empty}
+        />
+      )
+      const { rerender } = render(picked(null))
+      expect(screen.queryByText(W.noneUnder)).toBeNull()
+      rerender(picked("Nothing yet"))
+      expect(screen.getByText(W.noneUnder)).not.toBeNull()
+    })
+
+    it("offers no act once only what is no record is left", () => {
+      const ACTING: CollectionKind<
+        Kept,
+        never,
+        "newest" | "oldest",
+        never,
+        "again",
+        { place: string }
+      > = {
+        ...KEPT,
+        acts: { again: { ...KIND.acts.again, applies: () => true } },
+      }
+      const acting = (records: ReadonlyArray<Kept>): JSX.Element => (
+        <Collection
+          kind={ACTING}
+          records={records}
+          body={(r) => r.id}
+          runs={{ again: () => 0 }}
+          empty={null}
+        />
+      )
+      const { rerender } = render(acting(ROWS))
+      fireEvent.click(screen.getByRole("button", { name: W.select }))
+      expect(screen.getByRole("button", { name: "Send again" })).not.toBeNull()
+      rerender(acting([ROWS[1]!]))
+      expect(screen.queryByRole("button", { name: "Send again" })).toBeNull()
+    })
+
     it("lets a record that left the list go from the selection for good", () => {
       const { rerender } = render(list())
       fireEvent.click(screen.getByRole("button", { name: W.select }))

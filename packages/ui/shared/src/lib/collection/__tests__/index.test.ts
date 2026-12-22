@@ -141,6 +141,7 @@ const MIXED: CollectionKind<
       of: (r): Place | null => (r.shape === "moment" ? null : r.shape),
       key: (place) => place,
       label: (place) => (place === "home" ? "On home" : "On this phone"),
+      dot: (place) => place,
       inOrder: ["phone", "home"],
     },
     about: {
@@ -250,6 +251,32 @@ describe("groups", () => {
     const view = { order: "newest", filter: null, picks: { id: "b" } } as const
     const both = shownOf(BOTH, RECS, view, new Set())
     expect([both.total, both.count("refused")]).toEqual([1, 0])
+  })
+
+  it("keeps one picked that the declared order doesn't offer, so it can be let go", () => {
+    const NARROW = {
+      ...MIXED,
+      groups: {
+        ...MIXED.groups!,
+        place: { ...MIXED.groups!.place, inOrder: ["home"] as const },
+      },
+    }
+    const picks = { place: "phone" } as const
+    const view = { order: "newest", filter: null, picks } as const
+    const chip = shownOf(NARROW, MIX, view, new Set()).chips.find(
+      ({ picked }) => picked
+    )
+    expect(chip?.tapped.place).toBeNull()
+  })
+
+  it("marks a chip with its value's dot", () => {
+    expect(mixed().chips.map(({ dot }) => dot)).toEqual([
+      "phone",
+      "home",
+      null,
+      null,
+      null,
+    ])
   })
 
   it("folds a value under its own heading only while its group picks nothing", () => {

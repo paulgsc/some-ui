@@ -371,10 +371,10 @@ function readGroup<R, V extends GroupValues, K extends keyof V & string>(
     },
     chips: (count): ReadonlyArray<GroupChip<V>> => {
       const values = new Map<string, V[K]>()
-      // One picked stays, to be let go, though no record here has it.
-      const offered =
-        group.inOrder ??
-        [...records.map(valueOf), now].filter((value) => value !== null)
+      // One picked stays, to be let go, though nothing here or offered has it.
+      const offered = [...(group.inOrder ?? records.map(valueOf)), now].filter(
+        (value) => value !== null
+      )
       for (const value of offered) {
         const key = group.key(value)
         if (!values.has(key)) values.set(key, value)

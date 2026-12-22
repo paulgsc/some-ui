@@ -471,7 +471,7 @@ export const Collection = <
   const none =
     shown.elsewhere.length > 0 || shown.rows.some((r) => r.role === "record")
       ? null
-      : view.filter !== null && records.length > 0
+      : view.filter !== null && shown.total > 0
         ? WORDS.noneMatch
         : shown.chips.some((chip) => chip.picked)
           ? WORDS.noneUnder
@@ -574,7 +574,11 @@ export const Collection = <
           </span>
           {keysOf(kind.acts).map((act) => {
             // An act that applies to nothing here isn't offered.
-            if (!shown.rows.some((row) => kind.acts[act].applies(row.record)))
+            if (
+              !shown.rows.some(
+                (row) => row.selectable && kind.acts[act].applies(row.record)
+              )
+            )
               return null
             const plan = planAct(kind, act, shown)
             const n = plan.kind === "run" ? plan.ids.length : 0

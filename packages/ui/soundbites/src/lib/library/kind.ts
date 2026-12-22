@@ -47,12 +47,12 @@ export const HOME_TAKE_KIND: TakeKindOfHome = declareKind<LibraryTake>()({
   orders: {
     newest: {
       label: WORDS.order.newest,
-      by: (take) => take.recordedAt,
+      by: (take) => Date.parse(take.recordedAt),
       desc: true,
     },
     oldest: {
       label: WORDS.order.oldest,
-      by: (take) => take.recordedAt,
+      by: (take) => Date.parse(take.recordedAt),
       desc: false,
     },
   },
