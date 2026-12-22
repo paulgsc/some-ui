@@ -52,8 +52,9 @@ const ChapterBody = ({ chapter }: { chapter: Chapter }): JSX.Element => (
     </p>
     <section className="flex flex-col gap-3 leading-relaxed">
       <h3 className="text-sm font-semibold">{READING.plain}</h3>
-      {chapter.plain.map((paragraph) => (
-        <p key={paragraph} className="[overflow-wrap:anywhere]">
+      {chapter.plain.map((paragraph, at) => (
+        // oxlint-disable-next-line react/no-array-index-key
+        <p key={at} className="[overflow-wrap:anywhere]">
           <Ticked text={paragraph} />
         </p>
       ))}
@@ -84,14 +85,19 @@ export const ReadingPage = ({
     readings.getSnapshot
   )
   const top = useRef<HTMLDivElement>(null)
-  // It opens at its top, and leaves the step where its card is.
+  const title = useRef<HTMLHeadingElement>(null)
+  // It opens at its top, asking again for what the phone lacked, and leaves
+  // the step where its card is. What has the focus moves with it.
   useEffect(() => {
+    readings.ask()
     top.current?.scrollIntoView({ block: "start" })
-    return (): void =>
-      document
-        .getElementById(cardOf(ticket.id, n))
-        ?.scrollIntoView({ block: "center" })
-  }, [ticket.id, n])
+    title.current?.focus({ preventScroll: true })
+    return (): void => {
+      const card = document.getElementById(cardOf(ticket.id, n))
+      card?.scrollIntoView({ block: "center" })
+      card?.querySelector("button")?.focus({ preventScroll: true })
+    }
+  }, [readings, ticket.id, n])
   const reading = ticket.readings?.[n - 1]
   if (reading === undefined) return null
   const chapter = chapterIn(file, reading.chapter)
@@ -102,7 +108,11 @@ export const ReadingPage = ({
         {READING.back(ticket.id)}
       </Button>
       <header className="flex flex-col gap-1">
-        <h2 className="text-2xl font-extrabold text-balance [overflow-wrap:anywhere]">
+        <h2
+          ref={title}
+          tabIndex={-1}
+          className="text-2xl font-extrabold text-balance [overflow-wrap:anywhere] outline-none"
+        >
           <Ticked text={reading.what} />
         </h2>
         <p className="text-muted-foreground text-sm [overflow-wrap:anywhere]">

@@ -9,8 +9,8 @@
  *
  * `takeReadings` fetches a week's when the phone lacks a chapter one of its
  * tickets names, a folded-in ticket's included. The Rust Rounds lane does it
- * for the weeks it holds, and an open week's screen for its own
- * (`weekReadings`).
+ * for the week open now, so it reads away from home without having been
+ * opened first, and the week's screen does it again (`weekReadings`).
  */
 import type { Chapter, ReadingsFile } from "@rust-rounds/lib/formats/chapter"
 import { ReadingsFileSchema } from "@rust-rounds/lib/formats/chapter"
@@ -19,7 +19,6 @@ import { READINGS_KEY } from "@rust-rounds/lib/play/keys"
 import type { KeyedStorage } from "@some-ui/core-utils"
 import {
   assertNever,
-  CONTENT_CACHES,
   contentRoomFor,
   createListeners,
   openKept,
@@ -78,7 +77,7 @@ const lacks = (week: Week, file: ReadingsFile | null): boolean =>
     .some(({ chapter }) => !file?.chapters.some(({ id }) => id === chapter))
 
 /** `week`'s readings, asked for and kept when this phone lacks one; what it has either way. */
-async function takeReadings(
+export async function takeReadings(
   storage: KeyedStorage | null,
   week: Week,
   ask: AskReadings
@@ -91,21 +90,6 @@ async function takeReadings(
   if (!read.success || read.data.week !== week.id) return mine
   keep(storage, read.data)
   return read.data
-}
-
-/**
- * The readings of the newest of `weeks` this phone has room for, one after
- * another: the lane's own, so a week that came from home reads anywhere.
- */
-export async function takeAllReadings(
-  storage: KeyedStorage | null,
-  weeks: ReadonlyArray<Week>,
-  ask: AskReadings
-): Promise<void> {
-  const newest = [...weeks]
-    .sort((a, b) => (a.id < b.id ? 1 : -1))
-    .slice(0, CONTENT_CACHES.readings.cap)
-  for (const week of newest) await takeReadings(storage, week, ask)
 }
 
 type WeekReadingsState = {

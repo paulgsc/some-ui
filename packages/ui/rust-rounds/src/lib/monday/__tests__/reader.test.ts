@@ -1,7 +1,7 @@
 /**
  * A week's readings (RR39, #4153), each a chapter of its published file
  * (RR40). The family: the week before or from `READINGS_FROM`; a page that
- * answers or doesn't, and holds the passage or doesn't; and a passage or a
+ * is there, isn't, or is out of reach, and holds the passage or doesn't; and a passage or a
  * chapter too long. `source-page.test.ts` holds how a passage is copied.
  */
 import type { Chapter } from "@rust-rounds/lib/formats/chapter"
@@ -15,7 +15,8 @@ import { describe, expect, it } from "vitest"
 const PAGE = "https://doc.rust-lang.org/reference/types/closure.html"
 
 const page: Pages = (url) => {
-  if (url !== PAGE) return { kind: "no-answer", why: "it answered 404" }
+  if (url === `${PAGE}?down`) return { kind: "away", why: "it answered 503" }
+  if (url !== PAGE) return { kind: "wrong", why: "it answered 404" }
   const doc = document.implementation.createHTMLDocument()
   doc.body.innerHTML = `<h2 id="modes">Modes</h2><p>The compiler tries each mode.</p><pre>let c = 1;</pre><p>${"word ".repeat(500)}end.</p>`
   return { kind: "page", doc }
@@ -44,12 +45,15 @@ function read(
 ): {
   readings: ReturnType<typeof readingsOf>
   chapters: Array<Chapter>
+  leftOut: Array<string>
   problems: Array<string>
 } {
   const problems: Array<string> = []
   const chapters: Array<Chapter> = []
-  const readings = readingsOf(of, week, { page, chapters }, problems)
-  return { readings, chapters, problems }
+  const leftOut: Array<string> = []
+  const reader = { page, chapters, leftOut }
+  const readings = readingsOf(of, week, reader, problems)
+  return { readings, chapters, leftOut, problems }
 }
 
 describe("a ticket's readings", () => {
@@ -72,16 +76,13 @@ describe("a ticket's readings", () => {
           plain,
         },
       ],
+      leftOut: [],
       problems: [],
     })
   })
 
   it.each([
-    [
-      "a page that doesn't answer",
-      { url: `${PAGE}l` },
-      /doesn't answer: it answered 404/,
-    ],
+    ["a page that isn't there", { url: `${PAGE}l` }, /: it answered 404/],
     [
       "a passage that isn't there",
       { passage: { from: "The compiler guesses", to: "1;" } },
@@ -101,7 +102,17 @@ describe("a ticket's readings", () => {
     expect(read(ticket({ ...reading, ...change }))).toEqual({
       readings: undefined,
       chapters: [],
+      leftOut: [],
       problems: [expect.stringMatching(why)],
+    })
+  })
+
+  it("are left out, and hold nothing back, when their source is out of reach", () => {
+    expect(read(ticket({ ...reading, url: `${PAGE}?down` }))).toEqual({
+      readings: undefined,
+      chapters: [],
+      leftOut: [expect.stringMatching(/it answered 503/)],
+      problems: [],
     })
   })
 
@@ -109,6 +120,7 @@ describe("a ticket's readings", () => {
     expect(read(ticket(reading), "2027-w01")).toEqual({
       readings: undefined,
       chapters: [],
+      leftOut: [],
       problems: [expect.stringMatching(/leave them out/)],
     })
     expect(read(ticket(), "2027-w01").problems).toEqual([])

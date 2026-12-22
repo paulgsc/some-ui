@@ -884,13 +884,17 @@ describe("a ticket's flow (RR25, RR29)", () => {
     // The step gives way whole, and is as it was on the way back.
     expect(screen.queryByText(FLOW.read.toAcademy)).toBeNull()
     press(FLOW.readings.back(first.id))
+    expect(screen.getByRole("button", { name: /^On fork 2/ })).toHaveFocus()
     press(FLOW.read.toAcademy)
     press(new RegExp(first.academy[0]?.title.slice(0, 12) ?? ""))
+    // Opening one this phone lacks asks again by itself, as Try again does.
     press(/^On item 1/)
+    await settle()
     expect(screen.getByText(FLOW.readings.missed)).toBeInTheDocument()
+    expect(askReadings.mock.calls.length).toBe(asked + 1)
     press(FLOW.readings.askAgain)
     await settle()
-    expect(askReadings.mock.calls.length).toBe(asked + 1)
+    expect(askReadings.mock.calls.length).toBe(asked + 2)
     press(FLOW.readings.back(first.id))
     expect(screen.getByText(FLOW.exercise.clarity)).toBeInTheDocument()
     unmount()

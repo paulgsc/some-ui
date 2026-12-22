@@ -96,8 +96,9 @@ outside the checkout as `<run>`.
    `stop:` too) isn't yours: pull main, then prepare and finish again. Fix
    exactly those problems in `values.json` and run it again. Never change the
    bundle, a fact it states or the code to get past a problem.
-5. **Put:** `pnpm monday put --from <run>`. It puts next week first, then
-   each essay, in `brief`. `201` and `200` are success. Report any other
+5. **Put:** `pnpm monday put --from <run> --testing <run>/testing`. It puts
+   next week first, then each essay, in `brief`, then publishes the week's
+   readings (below). `201` and `200` are success. Report any other
    answer in the summary and don't retry.
 6. **Summarize:** list each file put with its answer, each week `waiting`
    and why, each focus folded and its ticket, any focus left for a later
@@ -109,24 +110,21 @@ outside the checkout as `<run>`.
 ### The week's readings
 
 From 2027-w02 (`READINGS_FROM`), each ticket points at a few short readings
-(RR39, #4153). The phone opens them inside Rust Rounds, from a public file of
-the week's chapters in `paulgsc/testing` (RR40, #4156): passages of public
-sources and what they say in plain words, never anything of the owner's.
+(RR39, #4153). The phone opens them inside Rust Rounds, from a file of the
+week's chapters in `paulgsc/testing` (RR40, #4156), which is public.
 
-`finish` writes that file to `<run>/testing/rust-readings/<week>.json`.
-Publish it between Finish and Put, so no week names a chapter that isn't
-there:
-
-1. Read it: each passage must be the one you meant.
-2. Clone `paulgsc/testing` with push access (add it with `add_repo`), copy the
-   file to the same path there, and `git add` it.
-3. Run `python3 scripts/guard.py --staged` in that clone, then commit
-   (`data(rust-readings): <week>`) and push to its `main`.
-
-`put` then says whether the week's readings are published. A week is never
-held back for them: if the push fails, put the week, and say so in the
-summary with what `put` said. Push the file as soon as you can; the phone
-asks for it again each time the week is opened.
+- `finish` writes the chapters to `<run>/readings.json`. Read it before you
+  put anything: each passage must be the one you meant, and nothing in it may
+  come from what the owner said or pasted.
+- `put` publishes it once the week is in, through a clone of
+  `paulgsc/testing` that can push: add the repository with `add_repo` (push
+  access), clone it to `<run>/testing`, and give `put`
+  `--testing <run>/testing`. It commits and pushes there itself.
+- When only the publishing fails, run the same `put` again. If it still
+  fails, say so in the summary with the reason: the week is in, and each of
+  its readings opens its source instead.
+- `finish` lists a reading it left out because its source couldn't be
+  reached. The week goes without it; name it in the summary.
 
 ## What you write
 
@@ -458,7 +456,9 @@ deliberation screens). Both were in place before this section reached
 - `readings`: 1 to 4 short readings (RR39), from 2027-w02 (`READINGS_FROM`);
   `finish` refuses one before that week, and a ticket with none from it. Each
   is a snack of a primary source, a few minutes long, never a whole page or
-  book:
+  book. `what`, `part` and `plain` are published, so they speak only of the
+  source: nothing of the ticket, a pasted error or what the owner said goes
+  in them. `why` stays in the week.
   `{"for","source","what","part","why","url","passage","plain"}`.
   - `for`: where it helps: `{"kind":"ticket"}`, `{"kind":"fork","fork":1}`,
     or `{"kind":"academy","item":1}`, each by its place from 1.
@@ -484,9 +484,9 @@ deliberation screens). Both were in place before this section reached
     someone who hasn't read the rest, with anything the passage leans on
     explained. Put code in backticks, and add no other markup.
 
-  `finish` fetches each page, and refuses a link that doesn't answer or has no
-  such heading, and a passage it can't find there. It counts the minutes, and
-  a chapter takes at most 5.
+  `finish` fetches each page, and refuses a link to a page or heading that
+  isn't there and a passage it can't find. It counts the minutes, and a
+  chapter takes at most 5.
 
 - `seed`: on the ticket built from a pasted error, that error's `at` from
   the bundle's `seeds`. Each seed takes exactly one ticket: a small program
@@ -649,9 +649,8 @@ you can't see which ones the owner has started, so you change none.
    the answer alone, though it still runs your ticket: put the answer in
    step 5.
 
-5. Publish `<run>/testing`'s file as "The week's readings" says: it holds the
-   week's chapters with your ticket's added. Then
-   `pnpm monday put --from <run>`. It puts the revision, then the answer
+5. `pnpm monday put --from <run> --testing <run>/testing` ("The week's
+   readings" says how to clone it). It puts the revision, then the answer
    (`folded`), and never the answer over a revision that wasn't put. When
    a put fails, run the same `put` again from the same `<run>`: a name
    that already holds those bytes takes them again. If the revision's put

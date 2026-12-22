@@ -17,7 +17,7 @@ import {
   currentWeek,
   exchangeRustRounds,
   keptGoing,
-  takeAllReadings,
+  takeReadings,
   weekSendKey,
 } from "@some-ui/rust-rounds"
 
@@ -147,13 +147,9 @@ export async function exchangeRustRoundsLane(
   const done = await exchangeRustRounds(phoneRounds(), phoneWeeks(), send)
   if (done.kind !== "synced") return done
   // Beside the lane, never in its way: home has no part in these (RR40).
-  void takeAllReadings(
-    browserLocalStorage,
-    phoneWeeks()
-      .held()
-      .weeks.map(({ week }) => week),
-    askReadings
-  )
+  const open = currentWeek(phoneWeeks().held().weeks, Date.now())
+  if (open !== null)
+    void takeReadings(browserLocalStorage, open.week, askReadings)
   const serves = servesNow() === "fits"
   const kept = await sendRustKept(
     send,

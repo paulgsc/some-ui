@@ -85,17 +85,23 @@ const textOf = (node: Node): string =>
     ? (node.nodeValue ?? "")
     : childrenOf(node).map(textOf).join("")
 
+/** What is raised or lowered, in brackets when it is more than one term: `2^(n − 1)`. */
+const grouped = (inner: string): string =>
+  /^\w*$/.test(inner.trim()) ? inner.trim() : `(${inner.trim()})`
+
 /** A node's words as the phone draws them: code in backticks, a power as `2^29`. */
 function inline(node: Node): string {
   if (!isElement(node)) return textOf(node)
   const inner = childrenOf(node).map(inline).join("")
   if (node.tagName === "CODE")
     return inner.includes("`") ? inner : `\`${inner}\``
-  if (node.tagName === "SUP") return `^${inner}`
-  if (node.tagName === "SUB") return `_${inner}`
+  if (node.tagName === "SUP") return `^${grouped(inner)}`
+  if (node.tagName === "SUB") return `_${grouped(inner)}`
   if (node.tagName === "BR") return " "
-  if (node.tagName === "IMG")
-    return `(A picture: ${node.getAttribute("alt") ?? "not described"})`
+  if (node.tagName === "IMG") {
+    const alt = node.getAttribute("alt") ?? ""
+    return alt === "" ? "(A picture)" : `(A picture: ${alt})`
+  }
   return inner
 }
 
@@ -117,11 +123,12 @@ function drawnOf(el: Element, depth: number): Array<PassageBlock> {
     return code === "" ? [] : [{ kind: "code", code, depth }]
   }
   if (el.tagName === "TR") {
-    const text = childrenOf(el)
-      .map((cell) => lineOf([cell]))
-      .filter((cell) => cell !== "")
-      .join(" · ")
-    return text === "" ? [] : [{ kind: "text", text, depth }]
+    const cells = [...el.children].map((cell) => lineOf([cell]))
+    // A blank cell keeps its place, so none after it reads as its column's.
+    const text = cells.map((cell) => (cell === "" ? "(blank)" : cell))
+    return cells.every((cell) => cell === "")
+      ? []
+      : [{ kind: "text", text: text.join(" · "), depth }]
   }
   if (el.tagName === "BLOCKQUOTE") return insideOf(el, depth + 1)
   if (el.tagName !== "LI") return insideOf(el, depth)

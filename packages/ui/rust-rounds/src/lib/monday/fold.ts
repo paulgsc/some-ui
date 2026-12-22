@@ -20,7 +20,6 @@
  * `fold` gives the answer alone.
  */
 import type { RustcRun } from "@rust-rounds/lib/formats"
-import type { ReadingsFile } from "@rust-rounds/lib/formats/chapter"
 import { readingsFile } from "@rust-rounds/lib/formats/chapter"
 import type { Week } from "@rust-rounds/lib/formats/week"
 import {
@@ -136,7 +135,7 @@ function gate(
       week.tickets.some((ticket) => ticket.focus === values.focus)
     )
   )
-    return { done: { ok: true, files: [answer], readings: null } }
+    return { done: { ok: true, files: [answer], readings: null, leftOut: [] } }
   const opens = Date.parse(before.week.opens)
   const due = Date.parse(before.week.due)
   if (now.getTime() < opens || now.getTime() > due)
@@ -173,7 +172,6 @@ export function fold({
   heads,
   read,
   page = NO_PAGES,
-  published = null,
 }: {
   /** The mailbox's `brief` folder's weeks, as `monday pull` writes them. */
   readonly brief: ReadonlyArray<MailboxFile>
@@ -188,15 +186,13 @@ export function fold({
   readonly read: ReadFile
   /** The pages the new tickets' readings are copied from (RR39). */
   readonly page?: Pages
-  /** The open week's readings as published, which the new tickets' join (RR40). */
-  readonly published?: ReadingsFile | null
 }): Finished {
   const gated = gate(brief, now, input)
   if ("done" in gated) return gated.done
   const { values, before, newest, answer } = gated
 
   const problems: Array<string> = []
-  const reader: Reader = { page, chapters: [] }
+  const reader: Reader = { page, chapters: [], leftOut: [] }
   const built = values.tickets.map((ticket) =>
     ticketOf(ticket, values.week, heads, tried, read, reader, problems)
   )
@@ -263,13 +259,8 @@ export function fold({
     readings:
       reader.chapters.length === 0
         ? null
-        : readingsFile(values.week, [
-            // A run that published and ended before its put publishes again.
-            ...(published?.chapters ?? []).filter(
-              ({ id }) => !reader.chapters.some((made) => made.id === id)
-            ),
-            ...reader.chapters,
-          ]),
+        : readingsFile(values.week, reader.chapters),
+    leftOut: reader.leftOut,
     files: [
       { name: `rust-week-${values.week}-r${rev}.json`, body: file.data },
       answer,

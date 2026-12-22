@@ -5,14 +5,12 @@
  * between `prepare` and `finish`, and the fold's before `fold`.
  */
 import { spawnSync } from "node:child_process"
+import { existsSync } from "node:fs"
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises"
-import { dirname, join } from "node:path"
+import { join } from "node:path"
 import { parseArgs } from "node:util"
 import type { RustcRun } from "@rust-rounds/lib/formats"
-import {
-  ReadingsFileSchema,
-  readingsPath,
-} from "@rust-rounds/lib/formats/chapter"
+import { ReadingsFileSchema } from "@rust-rounds/lib/formats/chapter"
 import { CodeRepoSchema } from "@rust-rounds/lib/formats/code-ref"
 import { ACADEMY_ON_CODE_FROM } from "@rust-rounds/lib/formats/week-id"
 import type { CodeHeads, Prepared } from "@rust-rounds/lib/monday/bundle"
@@ -50,14 +48,14 @@ import { z } from "zod"
 import type { Apart } from "./apart"
 import { apart } from "./apart"
 
-import { publishedLine, publishedReadings, sourcePages } from "./readings"
+import { publish, sourcePages } from "./readings"
 
 const USAGE = [
   "usage: monday pull --to <dir>",
   "       monday prepare --from <dir> [--now <instant>] [--repo <owner/repo>=<clone>]…",
   "       monday finish --from <dir>",
   "       monday fold --from <dir> [--now <instant>] [--repo <owner/repo>=<clone>]…",
-  "       monday put --from <dir>",
+  "       monday put --from <dir> [--testing <clone of paulgsc/testing>]",
 ]
 
 /** The newest of home's Rust Rounds indexes: the greatest name, as the README says. */
@@ -463,41 +461,58 @@ async function foldIn(
     heads: headsOf(code),
     read: readerOf(code),
     page: await sourcePages(tickets, parsed.success ? parsed.data.week : null),
-    published: parsed.success
-      ? await publishedReadings(parsed.data.week)
-      : null,
   })
   if (!folded.ok) fail(["not ready:", ...folded.problems.map((p) => `- ${p}`)])
   await writeOut(dir, folded)
 }
 
 /**
- * What was made, in place of what was there, listed: the files to put in
- * `<run>/out`, and the week's readings to publish in `<run>/testing`, at
- * their path in `paulgsc/testing`.
+ * What was made, in place of what was there, listed: the files to put, in
+ * `<run>/out`, and the week's readings to publish, in `<run>/readings.json`.
  */
 async function writeOut(
   dir: string,
-  { files, readings }: Extract<Finished, { ok: true }>
+  { files, readings, leftOut }: Extract<Finished, { ok: true }>
 ): Promise<void> {
-  for (const made of ["out", "testing"])
-    await rm(join(dir, made), { recursive: true, force: true })
+  await rm(join(dir, "out"), { recursive: true, force: true })
+  await rm(join(dir, READINGS), { force: true })
   await mkdir(join(dir, "out"))
   for (const file of files) {
     await writeFile(join(dir, "out", file.name), jsonText(file.body))
   }
-  const lines = files.map((f) => `- ${f.name}`)
-  if (readings !== null) {
-    const path = readingsPath(readings.week)
-    await mkdir(dirname(join(dir, "testing", path)), { recursive: true })
-    await writeFile(join(dir, "testing", path), jsonText(readings))
-    lines.unshift(`- testing/${path}, to push to paulgsc/testing first`)
-  }
-  console.log(["ready:", ...lines].join("\n"))
+  if (readings !== null)
+    await writeFile(join(dir, READINGS), jsonText(readings))
+  console.log(
+    [
+      "ready:",
+      ...files.map((f) => `- ${f.name}`),
+      ...(readings === null ? [] : [`- ${READINGS}, for put to publish`]),
+      ...leftOut.map((each) => `left out, its source out of reach: ${each}`),
+    ].join("\n")
+  )
+}
+
+/** The week's readings in the run's folder, until `put` publishes them. */
+const READINGS = "readings.json"
+
+/** Publishes the run's readings through `clone`, and says what came of it; true with none to publish. */
+async function publishFrom(
+  dir: string,
+  clone: string | undefined,
+  lines: Array<string>
+): Promise<boolean> {
+  if (!existsSync(join(dir, READINGS))) return true
+  const made = ReadingsFileSchema.parse(await readJson(join(dir, READINGS)))
+  const done =
+    clone === undefined
+      ? ({ ok: false, why: "no clone of paulgsc/testing was given" } as const)
+      : await publish(made, clone)
+  lines.push(done.ok ? done.said : `readings: not published: ${done.why}`)
+  return done.ok
 }
 
 /** Puts every file in `<run>/out` into `brief`: a week first, an answer last. */
-async function putFrom(dir: string): Promise<void> {
+async function putFrom(dir: string, testing?: string): Promise<void> {
   const mailbox = mailboxFromEnv()
   const files = await jsonFilesIn(join(dir, "out"))
   // An answer tells home the ask is done, so it goes once the rest is in.
@@ -506,6 +521,7 @@ async function putFrom(dir: string): Promise<void> {
   files.sort((a, b) => rank(a.name) - rank(b.name))
   const lines: Array<string> = []
   let failed = false
+  let weekIn = true
   for (const file of files) {
     // An answer says the ask is done: never over a refused revision.
     if (failed && rank(file.name) === 2) {
@@ -515,14 +531,17 @@ async function putFrom(dir: string): Promise<void> {
     const { status, text } = await put(mailbox, "brief", file.name, file.body)
     const ok = status === 201 || status === 200
     failed ||= !ok
+    if (rank(file.name) === 0) weekIn &&= ok
     lines.push(`${file.name}: ${status}${ok ? "" : ` ${text.trim()}`}`)
   }
-  for (const { body } of await jsonFilesIn(
-    join(dir, "testing", "rust-readings")
-  ))
-    lines.push(await publishedLine(ReadingsFileSchema.parse(body)))
+  // Once the week is in, so no other week's ticket opens these.
+  const published = !weekIn || (await publishFrom(dir, testing, lines))
   console.log(lines.join("\n"))
   if (failed) fail(["a put was refused"])
+  if (!published)
+    fail([
+      "everything is put but the week's readings: run the same put again, which puts nothing twice",
+    ])
 }
 
 await runCommand(async () => {
@@ -533,6 +552,7 @@ await runCommand(async () => {
       from: { type: "string" },
       now: { type: "string" },
       repo: { type: "string", multiple: true },
+      testing: { type: "string" },
     },
   })
   const [command] = positionals
@@ -561,7 +581,10 @@ await runCommand(async () => {
     }
     case "put": {
       if (values.from === undefined) fail(USAGE)
-      return putFrom(here(values.from))
+      return putFrom(
+        here(values.from),
+        values.testing === undefined ? undefined : here(values.testing)
+      )
     }
     default: {
       throw new Refused(USAGE.join("\n"))

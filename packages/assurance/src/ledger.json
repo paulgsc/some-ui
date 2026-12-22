@@ -5531,7 +5531,7 @@
     {
       "store": "phone:rust-rounds-readings",
       "class": "cache",
-      "growth": "bounded: 8 weeks (CONTENT_CACHES.readings) of the readings published for each in paulgsc/testing (RR40, #4156), about 25 KB a week; the oldest week leaves as a new one comes in, and any can be fetched again, so none waits on home, which holds none (`some-ui:rust-rounds.readings`).",
+      "growth": "bounded: 2 weeks (CONTENT_CACHES.readings) of the readings published for each in paulgsc/testing (RR40, #4156), about 25 KB a week; the oldest week leaves as a new one comes in, and any can be fetched again, so none waits on home, which holds none (`some-ui:rust-rounds.readings`).",
       "family": "what-is-kept"
     },
     {

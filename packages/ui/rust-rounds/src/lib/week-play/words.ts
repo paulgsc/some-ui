@@ -454,7 +454,7 @@ export const WEEK_WORDS = {
       plain: "In plain words",
       asking: "Getting this reading…",
       missed:
-        "This reading isn't on this phone yet. It needs a connection once, then opens anywhere.",
+        "This reading isn't on this phone yet. It comes once it's published and this phone has a connection, and then opens anywhere.",
       askAgain: "Try again",
       source: "Open the source",
     },

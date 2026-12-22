@@ -27,7 +27,7 @@ c();
 <span class="boring">}
 </span></code></pre>
 <p><img alt="A stack and a heap" src="x.svg"></p><div class="grammar-hidden"><p>ClosureExpression</p></div>
-<table><tr><td>Mode</td><td>Takes</td></tr></table>
+<table><tr><td>Mode</td><td></td><td>−(2<sup>n − 1</sup>)</td></tr></table>
 Loose words, <a href="x">linked</a>.
 <blockquote><p>A note.</p></blockquote>
 <section id="method.push"><span class="rightside">1.0.0</span><h4 class="code-header">pub fn push()</h4></section>
@@ -65,7 +65,7 @@ describe("a passage copied from its source", () => {
           depth: 0,
         },
         text("(A picture: A stack and a heap)"),
-        text("Mode · Takes"),
+        text("Mode · (blank) · −(2^(n − 1))"),
         text("Loose words, linked."),
         text("A note.", 1),
       ],
@@ -79,9 +79,7 @@ describe("a passage copied from its source", () => {
     expect(why(copy("#modes", { from: "By value", to: "A note." }))).toMatch(
       /inside the one that starts "Move\. By value <always>\."/
     )
-    expect(copy("#modes", { from: "Mode Takes", to: "Mode Takes" }).ok).toBe(
-      true
-    )
+    expect(copy("#modes", { from: "Mode", to: "−(2n − 1)" }).ok).toBe(true)
     expect(copy("#modes", { from: "Immutable", to: "229." })).toEqual({
       ok: true,
       passage: [

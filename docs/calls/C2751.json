@@ -9,7 +9,7 @@
     "some-ui:packages/ui/rust-rounds/src/lib/monday/reader.ts",
     "some-ui:packages/ui/rust-rounds/src/lib/monday/source-page.ts",
     "some-ui:packages/ui/rust-rounds/src/components/rust-week/readings.tsx",
-    "some-ui:packages/ui/rust-rounds/scripts/readings.ts",
+    "some-ui:packages/ui/rust-rounds/scripts/readings",
     "some-ui:packages/ui/rust-rounds/ROUTINE.md"
   ],
   "chose": "The reach for RR39 (#4153), short readings beside each exercise and a reader for the week on Drive. Verdict: rung 2, inward: fold it into the week file home already keeps, and write only the wiring. What is ours, in one sentence: which few minutes of which source serve this week's own tickets, checked so that neither a quotation nor a link is invented. (1) A reading is one family, `Reading`: the source (a closed list), what to read, which part, why, the minutes, the link, and its place in the ticket (`ReadingPlace`: the ticket, a fork or an academy step). A ticket holds 1 to 4 as `readings`; a week's list is all of its tickets', the one list a podcast or video names. Held on the ticket, not the week, so a focus folded in brings its own. (2) Every source on the list is under MIT, MIT or Apache-2.0, or CC BY 4.0, so a passage may be quoted with attribution, which code writes; a source under other terms isn't on the list. (3) No word of a passage is the model's. It names the section by its link and the passage by its first and last words there, and code copies the blocks between from the page, as a ticket's real code is copied from its commit (RR32). `finish` refuses a link that doesn't answer or a passage it can't find. The first draft had the model write the passage and compared it with the page; two reviews kept finding text that passed the comparison and wasn't the source's. The model never writes the minutes either: code counts them. (4) A phone from before readings refuses a week that holds one (weeks are read strictly), so they start with 2027-w02 (`READINGS_FROM`), the week tours and what-ifs start, and `finish` refuses them earlier. Home reads a week loosely and needs no change. Outward: a read-later app (Readwise Reader, Omnivore, Wallabag) keeps whole pages the owner would still have to find their way in, and adds an account or a service; none can put the passage beside the ticket it serves. Where a chapter lives and opens is C2752's, then C2753's.",
@@ -22,7 +22,7 @@
     "one `Reading` family on the ticket, its passage copied by finish (chosen)"
   ],
   "gray": "The owner asked for links to snippets and a chaptered markdown on Drive, and left open where a reading lives, how it is checked, which sources count and when it may start.",
-  "undo": "Record a call that moves this one; drop `readings` from the ticket, `formats/reading.ts`, `monday/reader.ts` and `scripts/readings.ts`. A week that already holds readings needs its reader kept, or phones refuse that week.",
+  "undo": "Record a call that moves this one; drop `readings` from the ticket, `formats/reading.ts`, `monday/reader.ts` and `scripts/readings`. A week that already holds readings needs its reader kept, or phones refuse that week.",
   "refs": [
     "#4153",
     "#2231",

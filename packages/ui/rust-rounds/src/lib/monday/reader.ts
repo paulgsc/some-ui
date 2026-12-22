@@ -17,10 +17,13 @@ import { copyPassage } from "@rust-rounds/lib/monday/source-page"
 import type { WeekTicketValues } from "@rust-rounds/lib/monday/values"
 import { wordCount } from "@some-ui/video-render"
 
-/** A page of a source as it answered, or why there is none. */
+/** A page of a source as it answered. */
 export type SourcePage =
   | { readonly kind: "page"; readonly doc: Document }
-  | { readonly kind: "no-answer"; readonly why: string }
+  /** It answered that there is no such page: the link is wrong. */
+  | { readonly kind: "wrong"; readonly why: string }
+  /** The source couldn't be reached: no fault of the link's. */
+  | { readonly kind: "away"; readonly why: string }
 
 /** What this reads of a ticket as the model writes it. */
 export type TicketReadings = Pick<WeekTicketValues, "id" | "readings">
@@ -29,6 +32,8 @@ export type TicketReadings = Pick<WeekTicketValues, "id" | "readings">
 export type Reader = {
   readonly page: (url: string) => SourcePage
   readonly chapters: Array<Chapter>
+  /** Each reading the week goes without, its source out of reach. */
+  readonly leftOut: Array<string>
 }
 
 /** Every page a reading may be copied from, by its address without an anchor. */
@@ -36,7 +41,7 @@ export type Pages = Reader["page"]
 
 /** Reads no page: for a week that points at none. */
 export const NO_PAGES: Pages = () => ({
-  kind: "no-answer",
+  kind: "wrong",
   why: "it wasn't asked for",
 })
 
@@ -63,12 +68,12 @@ function chapterOf(
   reading: ReadingValues,
   ticket: string,
   n: number,
-  page: SourcePage
+  page: Exclude<SourcePage, { kind: "away" }>
 ):
   | { ok: true; chapter: Chapter; minutes: number }
   | { ok: false; why: string } {
-  if (page.kind === "no-answer")
-    return { ok: false, why: `${reading.url} doesn't answer: ${page.why}` }
+  if (page.kind === "wrong")
+    return { ok: false, why: `${reading.url}: ${page.why}` }
   const copied = copyPassage(page.doc, reading.url, reading.passage)
   if (!copied.ok) return copied
   const quoted = copied.passage
@@ -130,17 +135,17 @@ export function readingsOf(
     return undefined
   }
   const held = given.flatMap((reading, i): Array<Reading> => {
+    const at = `${ticket.id}'s reading ${i + 1} ("${reading.what}")`
+    const page = reader.page(pageOf(reading.url))
+    // A source that is down never holds a week back.
+    if (page.kind === "away") {
+      reader.leftOut.push(`${at}: ${reading.url}: ${page.why}`)
+      return []
+    }
     const { passage: _span, plain: _inTheChapter, ...rest } = reading
-    const built = chapterOf(
-      reading,
-      ticket.id,
-      i + 1,
-      reader.page(pageOf(reading.url))
-    )
+    const built = chapterOf(reading, ticket.id, i + 1, page)
     if (!built.ok) {
-      problems.push(
-        `week: ${ticket.id}'s reading ${i + 1} ("${reading.what}"): ${built.why}`
-      )
+      problems.push(`week: ${at}: ${built.why}`)
       return []
     }
     reader.chapters.push(built.chapter)

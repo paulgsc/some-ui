@@ -71,6 +71,20 @@ export const readingsFile = (
   chapters: [...chapters],
 })
 
+/** `made`'s chapters put with the week's `published` ones, each in place of one with its id. */
+export const withChapters = (
+  published: ReadingsFile | null,
+  made: ReadingsFile
+): ReadingsFile => ({
+  ...made,
+  chapters: [
+    ...(published?.chapters ?? []).filter(
+      ({ id }) => !made.chapters.some((each) => each.id === id)
+    ),
+    ...made.chapters,
+  ],
+})
+
 /** Where `week`'s readings are in `paulgsc/testing`. */
 export const readingsPath = (week: string): string =>
   `rust-readings/${week}.json`

@@ -1,7 +1,5 @@
 import type { RustcRun } from "@rust-rounds/lib/formats"
 import { RustcRunSchema } from "@rust-rounds/lib/formats"
-import type { Chapter, ReadingsFile } from "@rust-rounds/lib/formats/chapter"
-import { readingsFile } from "@rust-rounds/lib/formats/chapter"
 import type { MailboxFile } from "@rust-rounds/lib/monday/bundle"
 import { briefWeeks, prepare } from "@rust-rounds/lib/monday/bundle"
 import { finish } from "@rust-rounds/lib/monday/finish"
@@ -148,70 +146,56 @@ describe("monday fold (C2565)", () => {
     expect(done.files[0]?.name).toBe("rust-week-2026-w47-r3.json")
   })
 
-  it("adds the new ticket's chapters to the week's published readings, once however often it runs (RR40)", () => {
-    const text = (id: string): Chapter => ({
-      id,
-      what: "What",
-      passage: [{ kind: "text", text: "Words.", depth: 0 }],
-      credit: "Whose.",
-      url: "https://doc.rust-lang.org/nomicon/moves.html",
-      plain: ["Plainly."],
-    })
+  it("makes the new ticket's chapters, to join the week's published ones (RR40)", () => {
     const page: Pages = () => {
       const doc = document.implementation.createHTMLDocument()
       doc.body.innerHTML = "<p>Words.</p>"
       return { kind: "page", doc }
     }
     const body = JSON.parse(JSON.stringify(week47().body))
-    const run = (published: ReadingsFile): ReturnType<typeof fold> =>
-      folded({
-        brief: [
+    const done = folded({
+      brief: [
+        {
+          name: "rust-week-2027-w02.json",
+          body: {
+            ...body,
+            id: "2027-w02",
+            opens: "2027-01-11T00:00:00-08:00",
+            due: "2027-01-17T23:59:00-08:00",
+          },
+        },
+      ],
+      now: new Date("2027-01-13T20:00:00Z"),
+      values: valuesWith(
+        [
           {
-            name: "rust-week-2027-w02.json",
-            body: {
-              ...body,
-              id: "2027-w02",
-              opens: "2027-01-11T00:00:00-08:00",
-              due: "2027-01-17T23:59:00-08:00",
-            },
+            ...z
+              .record(z.string(), z.unknown())
+              .parse(ticketAs("TB-104", "F9")),
+            readings: [
+              {
+                for: { kind: "ticket" },
+                source: "rustonomicon",
+                what: "What",
+                part: "Part",
+                why: "Why",
+                url: "https://doc.rust-lang.org/nomicon/moves.html",
+                passage: { from: "Words.", to: "Words." },
+                plain: ["Plainly."],
+              },
+            ],
           },
         ],
-        now: new Date("2027-01-13T20:00:00Z"),
-        values: valuesWith(
-          [
-            {
-              ...z
-                .record(z.string(), z.unknown())
-                .parse(ticketAs("TB-104", "F9")),
-              readings: [
-                {
-                  for: { kind: "ticket" },
-                  source: "rustonomicon",
-                  what: "What",
-                  part: "Part",
-                  why: "Why",
-                  url: text("").url,
-                  passage: { from: "Words.", to: "Words." },
-                  plain: ["Plainly."],
-                },
-              ],
-            },
-          ],
-          STAMP,
-          FOCUS,
-          "2027-w02"
-        ),
-        page,
-        published,
-      })
-    const once = run(readingsFile("2027-w02", [text("tb-101-1")]))
-    if (!once.ok || once.readings === null)
-      throw new Error(once.ok ? "no readings" : once.problems.join("\n"))
-    expect(once.readings.chapters.map(({ id }) => id)).toEqual([
-      "tb-101-1",
-      "tb-104-1",
-    ])
-    expect(run(once.readings)).toEqual(once)
+        STAMP,
+        FOCUS,
+        "2027-w02"
+      ),
+      page,
+    })
+    expect(done).toMatchObject({
+      ok: true,
+      readings: { week: "2027-w02", chapters: [{ id: "tb-104-1" }] },
+    })
   })
 
   it("folds nothing over a newest revision this build doesn't read, which it would drop", () => {

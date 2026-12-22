@@ -11,7 +11,7 @@ import type { AskReadings } from "@rust-rounds/lib/readings"
 import {
   chapterIn,
   readingsKept,
-  takeAllReadings,
+  takeReadings,
   weekReadings,
 } from "@rust-rounds/lib/readings"
 import { TALLOWBROOK_WEEK_FILE } from "@rust-rounds/lib/sample-week/tallowbrook"
@@ -93,7 +93,7 @@ describe("a week's readings on the phone", () => {
   it("are asked for again when a folded-in ticket names a chapter they lack", async () => {
     const storage = inMemoryStorage()
     const before = week("2027-w02", "a-1")
-    await takeAllReadings(storage, [before], serves(file("2027-w02", "a-1")))
+    await takeReadings(storage, before, serves(file("2027-w02", "a-1")))
     const grown = weekReadings(
       week("2027-w02", "a-1", "b-1"),
       storage,
@@ -136,10 +136,10 @@ describe("a week's readings on the phone", () => {
     const { cap } = CONTENT_CACHES.readings
     const ids = Array.from({ length: cap + 1 }, (_, i) => `2027-w${10 + i}`)
     for (const id of ids)
-      await takeAllReadings(storage, [week(id, "a-1")], serves(file(id, "a-1")))
+      await takeReadings(storage, week(id, "a-1"), serves(file(id, "a-1")))
     expect(readingsKept(storage).map((each) => each.week)).toEqual(ids.slice(1))
     const ask = vi.fn(serves())
-    await takeAllReadings(storage, [sample.week], ask)
+    await takeReadings(storage, sample.week, ask)
     expect(ask).not.toHaveBeenCalled()
   })
 })

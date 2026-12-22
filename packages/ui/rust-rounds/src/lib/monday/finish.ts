@@ -222,6 +222,8 @@ export type Finished =
       readonly files: ReadonlyArray<BriefFile>
       /** The week's readings to publish (RR40), or null when it points at none. */
       readonly readings: ReadingsFile | null
+      /** The readings the week goes without, their sources out of reach. */
+      readonly leftOut: ReadonlyArray<string>
     }
   | { readonly ok: false; readonly problems: ReadonlyArray<string> }
 
@@ -1015,7 +1017,7 @@ export function finish({
     ({ week, rev }) =>
       `brief: the newest revision of ${week} is r${rev}, which this build doesn't read; pull main and run again`
   )
-  const reader: Reader = { page, chapters: [] }
+  const reader: Reader = { page, chapters: [], leftOut: [] }
   const built = buildWeek(bundle, values, runs, tried, read, reader, problems)
   const week = built?.held ?? null
 
@@ -1051,6 +1053,7 @@ export function finish({
       week === null || reader.chapters.length === 0
         ? null
         : readingsFile(week.id, reader.chapters),
+    leftOut: reader.leftOut,
     files: [
       ...essays.map((essay) => ({
         name: `rust-essay-${essay.week.id}.json`,

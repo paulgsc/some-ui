@@ -237,7 +237,7 @@ export const PHONE_LIMITS = {
     what: "Readings for Rust Rounds, week by week",
     standing: (count, limit) => `${count} of ${limit} weeks kept`,
     atLimit: "oldest-goes",
-    then: "The oldest week's readings leave this phone. They come back when that week needs them and this phone has a connection.",
+    then: "The oldest week's readings leave this phone. Only the week open now is read, and what leaves is still published.",
   },
   practiceDays: {
     what: "Reading-aloud days, day by day",
