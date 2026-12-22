@@ -80,6 +80,7 @@ import {
   ofCopies,
   recordingsOf,
   recordingsView,
+  partRoomOf,
   recordsOf,
   roomOf,
   sendsAgain,
@@ -529,9 +530,9 @@ const MadeOf = ({
       (phoneRead || name !== "copy") &&
       (homeRead || (name !== "arrived" && name !== "place"))
   )
-  const room = roomOf(figures, view)
   const group = groups.find((name) => name === by) ?? groups.at(0)
   if (group === undefined) return null
+  const room = partRoomOf(figures, view, group)
   return (
     <Section title={MY_DATA.figure.madeOf}>
       {groups.length < 2 ? null : (
@@ -739,11 +740,10 @@ export const MyDataRecordings = ({
   return (
     <div className="space-y-4">
       <Status
-        line={
-          away && ofCopies(shows)
-            ? MY_DATA.figure.copiesOnly
-            : homeLine(view.home)
-        }
+        line={homeLine(
+          view.home,
+          ofCopies(shows) ? "what's on this phone" : undefined
+        )}
       />
       <Status
         line={

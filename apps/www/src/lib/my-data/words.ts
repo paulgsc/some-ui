@@ -160,9 +160,6 @@ export const MY_DATA = {
     notCounted: "What home keeps isn't known just now, so nothing is added up.",
     /** The same, where this phone's are counted without it. */
     phoneOnly: "What home keeps isn't counted here.",
-    /** Over this phone's copies, while home says nothing more of them. */
-    copiesOnly:
-      "Counted from this phone alone, while home can't say more of them.",
     /** Home's list came only in part, or not at all, so nothing is added up. */
     partly: (shown: number, total: number): string =>
       `Only ${String(shown)} of ${String(total)} could be listed, so what they're made of isn't shown. Drag down to try again.`,
@@ -360,7 +357,12 @@ export const recordingsCount = (n: number): string => counted(n, "recording")
  * What the page says about home's side when it has no numbers from home,
  * or null when it has them.
  */
-export function homeLine(home: HomeReading["kind"]): string | null {
+export function homeLine(
+  home: HomeReading["kind"],
+  counted:
+    | "what isn't on home yet"
+    | "what's on this phone" = "what isn't on home yet"
+): string | null {
   switch (home) {
     case "read": {
       return null
@@ -369,16 +371,16 @@ export function homeLine(home: HomeReading["kind"]): string | null {
       return "Asking home what it keeps…"
     }
     case "unpaired": {
-      return "This phone isn't paired with home, so only what isn't on home yet is counted. Pair on Home."
+      return `This phone isn't paired with home, so only ${counted} is counted. Pair on Home.`
     }
     case "unreachable": {
-      return "Home didn't answer, so only what isn't on home yet is counted. Drag down to try again."
+      return `Home didn't answer, so only ${counted} is counted. Drag down to try again.`
     }
     case "busy": {
-      return "This phone was busy with home just then, so only what isn't on home yet is counted. Drag down to try again in a moment."
+      return `This phone was busy with home just then, so only ${counted} is counted. Drag down to try again in a moment.`
     }
     case "older": {
-      return "Home can't say what it keeps until it runs a newer version, so only what isn't on home yet is counted."
+      return `Home can't say what it keeps until it runs a newer version, so only ${counted} is counted.`
     }
     default: {
       return assertNever(home)

@@ -32,6 +32,7 @@ import { RECORD_KINDS } from "@/lib/my-data/record"
 import {
   DELETING,
   figureLine,
+  homeLine,
   itemName,
   itemWent,
   itemWhere,
@@ -723,7 +724,17 @@ describe("a kind's list as a collection (EDGES, C2642)", () => {
       arrivedAt: null,
       refused: null,
     }))
-    const drawn = (picks: RecordingsView["picks"]): void => {
+    // Two home did list, which come apart by week reached and by place.
+    const listed = copies.map((item, i) => ({
+      ...item,
+      id: `listed-${String(i)}`,
+      where: i === 0 ? ("home" as const) : ("aside" as const),
+      arrivedAt: `2026-10-0${String((i + 1) * 4)}T12:00:00.000Z`,
+    }))
+    const drawn = (
+      picks: RecordingsView["picks"],
+      over: Partial<KindView> = {}
+    ): void => {
       cleanup()
       render(
         <MyDataRecordings
@@ -734,6 +745,7 @@ describe("a kind's list as a collection (EDGES, C2642)", () => {
             whole: false,
             items: [],
             copies,
+            ...over,
           }}
           shows={{ filter: "onHome", picks: { copy: "here", ...picks } }}
           playing={null}
@@ -744,11 +756,20 @@ describe("a kind's list as a collection (EDGES, C2642)", () => {
       )
     }
     drawn({})
-    expect(screen.getByText(MY_DATA.figure.copiesOnly)).toBeTruthy()
+    const here = homeLine("unreachable", "what's on this phone")
+    expect(screen.getByText(here ?? "")).toBeTruthy()
     expect(screen.getAllByRole("button", { name: /^Play/ })).toHaveLength(2)
     expect(screen.getByText(figureLine(2, copies[0].at))).toBeTruthy()
     expect(screen.queryByText(MY_DATA.figure.phoneOnly)).toBeNull()
-    expect(screen.queryByText(MY_DATA.figure.by.arrived)).toBeNull()
+    const { arrived, place } = MY_DATA.figure.by
+    const partly = { home: "read", items: listed } as const
+    drawn({}, partly)
+    expect(screen.queryByText(arrived)).toBeNull()
+    expect(screen.queryByText(place)).toBeNull()
+    // Home having listed them all, it can say both.
+    drawn({}, { ...partly, copies: [] })
+    expect(screen.getByText(arrived)).toBeTruthy()
+    expect(screen.getByText(place)).toBeTruthy()
     // What only home's list says is never a none of this phone's.
     for (const picks of [
       { place: "aside" },
@@ -757,7 +778,7 @@ describe("a kind's list as a collection (EDGES, C2642)", () => {
     ] as const) {
       drawn(picks)
       expect(screen.getByText(MY_DATA.figure.notCounted)).toBeTruthy()
-      expect(screen.queryByText(MY_DATA.figure.copiesOnly)).toBeNull()
+      expect(screen.queryByText(here ?? "")).toBeNull()
     }
   })
 

@@ -170,7 +170,8 @@ export function stepMyData(
     }
     case "deleted": {
       const gone = new Set(event.ids)
-      // This phone's copy goes with it, never listed as one home still has.
+      // This phone's copy goes with it until this phone is read again, which
+      // finds it only where it couldn't be let go.
       const phone =
         state.phone === null
           ? null

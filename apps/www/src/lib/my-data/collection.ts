@@ -250,6 +250,22 @@ export const roomOf = (
 ): Measure<KindItem> =>
   shows.picks?.copy === "here" ? measures.here : measures.room
 
+/**
+ * The room each of `shows`' parts adds up, as the page it opens will: with a
+ * copy here, this phone's, though home let its own recording go.
+ */
+export const partRoomOf = (
+  figures: RecordingFigures,
+  shows: RecordingsView,
+  group: keyof RecordingParts
+): Measure<KindItem> => {
+  const { here } = figures.measures
+  const room = roomOf(figures, shows)
+  return group === "copy"
+    ? { ...room, by: (item) => (item.plays === "here" ? here : room).by(item) }
+    : room
+}
+
 /** The view a link names: `kind` from the page's address, the rest its words. */
 export const recordingsView = (
   kind: Of | null,
