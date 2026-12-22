@@ -202,7 +202,7 @@ export type WhatIfRun =
   | { readonly kind: "notApplied"; readonly why: string }
   /** Its `base` isn't the bundle's commit for its repository or an earlier one. */
   | { readonly kind: "foreignBase"; readonly head: string }
-  /** The command couldn't be run at all (no `timeout`, output past its buffer). */
+  /** The command couldn't be run at all (no clone or files at its base, or more output than is kept). */
   | { readonly kind: "notRun"; readonly why: string }
   | { readonly kind: "ran"; readonly status: number; readonly tail: string }
 
@@ -489,7 +489,8 @@ function buildEssay(
   ended: EndedWeek,
   values: EssayValues,
   history: History,
-  following: Week | undefined,
+  /** The week after it; undefined when there is none, null when its own problems say why. */
+  following: Week | undefined | null,
   problems: Array<string>
 ): Essay | null {
   const before = problems.length
@@ -511,7 +512,7 @@ function buildEssay(
       `${ended.week}: the mailbox holds no week after it to say is next`
     )
   }
-  if (problems.length > before || following === undefined) return null
+  if (problems.length > before || !following) return null
   const judged: Array<Judged> = [
     ...judgedOf(history).filter((j) => j.week < ended.week),
     judgedWeek(ended.week, ended.tickets, tickets),
@@ -584,7 +585,7 @@ function codeOf(
     const head = heads[at.repo]
     if (head === undefined) {
       problems.push(
-        `week: ${ticket.id}: ${codeRefName(at)}: no clone of ${CODE_REPOS[at.repo]} was given to prepare, so read only ${listed(heads)}`
+        `week: ${ticket.id}: ${codeRefName(at)}: ${noClone(at.repo, heads)}`
       )
       continue
     }
@@ -604,6 +605,11 @@ function codeOf(
  * names an earlier one), with what its run did, held to what the model
  * said it would do. Tours and what-ifs are refused before
  * `ACADEMY_ON_CODE_FROM`, and in a week that reads no real code.
+ *
+ * An item refused keeps its place, with what couldn't be read or run stood
+ * in for, so every starter after it keeps its key and the week's other
+ * problems are said in the same round. Its problem keeps the week from
+ * being put.
  */
 function academyOf(
   ticket: WeekTicketValues,
@@ -613,83 +619,61 @@ function academyOf(
   read: ReadFile,
   problems: Array<string>
 ): Array<AcademyItem> {
-  return ticket.academy.flatMap((item, i): Array<AcademyItem> => {
+  return ticket.academy.map((item, i): AcademyItem => {
     const at = `week: ${ticket.id}'s academy item ${i + 1} ("${item.title}")`
-    if (item.kind !== "tour" && item.kind !== "whatIf") return [item]
-    if (week < ACADEMY_ON_CODE_FROM) {
-      problems.push(
-        `${at}: tours and what-ifs start with ${ACADEMY_ON_CODE_FROM}; make it a starter`
-      )
-      return []
-    }
-    if (heads === null) {
-      problems.push(
-        `${at}: a week that reads no real code has no tours or what-ifs`
-      )
-      return []
-    }
     switch (item.kind) {
+      case undefined:
+      case "starter": {
+        return item
+      }
       case "tour": {
-        const stops = []
-        for (const stop of item.stops) {
-          const head = heads[stop.code.repo]
-          if (head === undefined) {
-            problems.push(
-              `${at}: ${codeRefName(stop.code)}: no clone of ${CODE_REPOS[stop.code.repo]} was given to prepare, so read only ${listed(heads)}`
-            )
-            continue
+        const given = codeFor(at, week, heads, problems)
+        const stops = item.stops.map((stop) => {
+          const ref = {
+            ...stop.code,
+            commit: stop.code.commit ?? given?.[stop.code.repo] ?? NO_COMMIT,
           }
-          const ref = { ...stop.code, commit: stop.code.commit ?? head }
-          const excerpt = excerptAt(ref, read)
-          if (excerpt.ok)
-            stops.push({
-              says: stop.says,
-              code: { ...ref, text: excerpt.text },
-            })
-          else problems.push(`${at}: ${codeRefName(stop.code)}: ${excerpt.why}`)
-        }
-        return stops.length === item.stops.length ? [{ ...item, stops }] : []
+          const [first, last] = ref.lines
+          const excerpt =
+            given === null
+              ? null
+              : given[ref.repo] === undefined
+                ? { ok: false as const, why: noClone(ref.repo, given) }
+                : excerptAt(ref, read)
+          if (excerpt?.ok === false)
+            problems.push(`${at}: ${codeRefName(stop.code)}: ${excerpt.why}`)
+          // As many lines as it names, which `readWeek` checks.
+          const text = excerpt?.ok
+            ? excerpt.text
+            : Array(last - first + 1)
+                .fill("…")
+                .join("\n")
+          return { says: stop.says, code: { ...ref, text } }
+        })
+        return { ...item, stops }
       }
       case "whatIf": {
         const { expect, base: named, ...rest } = item
-        const base = named ?? heads[item.repo]
-        if (base === undefined) {
-          problems.push(
-            `${at}: no clone of ${CODE_REPOS[item.repo]} was given to prepare, so read only ${listed(heads)}`
-          )
-          return []
+        const given = codeFor(at, week, heads, problems)
+        const base = named ?? given?.[item.repo]
+        if (given !== null && base === undefined)
+          problems.push(`${at}: ${noClone(item.repo, given)}`)
+        const ran =
+          given === null || base === undefined
+            ? null
+            : ranAsSaid(
+                at,
+                item.repo,
+                base,
+                expect,
+                tried[`${ticket.id}/academy/${i + 1}`],
+                problems
+              )
+        return {
+          ...rest,
+          base: base ?? NO_COMMIT,
+          ran: ran ?? { status: 0, tail: "" },
         }
-        const ran = tried[`${ticket.id}/academy/${i + 1}`]
-        if (ran === undefined) {
-          problems.push(`${at}: it wasn't run; run finish again`)
-          return []
-        }
-        if (ran.kind === "foreignBase") {
-          problems.push(
-            `${at}: its base ${base} isn't ${item.repo}'s commit ${ran.head} or one before it; a named base is only to apply it earlier`
-          )
-          return []
-        }
-        if (ran.kind === "notRun") {
-          problems.push(`${at}: its command couldn't be run: ${ran.why}`)
-          return []
-        }
-        if (ran.kind === "notApplied") {
-          problems.push(`${at}: its patch doesn't apply at ${base}: ${ran.why}`)
-          return []
-        }
-        const passed = ran.status === 0
-        if (passed !== (expect === "passes"))
-          problems.push(
-            `${at}: you said its run ${expect}, and it ${passed ? "passed" : `failed (exit ${ran.status})`}; fix its question, patch, run or expect`
-          )
-        const lines = ran.tail.split("\n").slice(-WHAT_IF_TAIL_LINES).join("\n")
-        // Its last bytes too, so long lines can't swell the week.
-        // A cut through a character leaves a replacement mark: drop it.
-        const tail = new TextDecoder()
-          .decode(new TextEncoder().encode(lines).slice(-WHAT_IF_TAIL_BYTES))
-          .replace(/^\uFFFD+/, "")
-        return [{ ...rest, base, ran: { status: ran.status, tail } }]
       }
       default: {
         return assertNever(item)
@@ -698,6 +682,84 @@ function academyOf(
   })
 }
 
+/** Stands for the commit of code that couldn't be read, in a week that isn't put. */
+const NO_COMMIT = "0".repeat(40)
+
+/** The commits a tour or a what-if reads at, or null and a problem when its week takes neither. */
+function codeFor(
+  at: string,
+  week: string,
+  heads: CodeHeads | null,
+  problems: Array<string>
+): CodeHeads | null {
+  if (week < ACADEMY_ON_CODE_FROM) {
+    problems.push(
+      `${at}: tours and what-ifs start with ${ACADEMY_ON_CODE_FROM}; make it a starter`
+    )
+    return null
+  }
+  if (heads === null)
+    problems.push(
+      `${at}: a week that reads no real code has no tours or what-ifs`
+    )
+  return heads
+}
+
+/**
+ * What a what-if's run did, as the week keeps it, or null when it didn't
+ * run; with a problem unless it did what the model said it does.
+ */
+function ranAsSaid(
+  at: string,
+  repo: CodeRepo,
+  base: string,
+  expect: "passes" | "fails",
+  run: WhatIfRun | undefined,
+  problems: Array<string>
+): { status: number; tail: string } | null {
+  if (run === undefined) {
+    problems.push(`${at}: it wasn't run; run finish again`)
+    return null
+  }
+  switch (run.kind) {
+    case "foreignBase": {
+      problems.push(
+        `${at}: its base ${base} isn't ${repo}'s commit ${run.head} or one before it; a named base is only to apply it earlier`
+      )
+      return null
+    }
+    case "notRun": {
+      problems.push(`${at}: its command couldn't be run: ${run.why}`)
+      return null
+    }
+    case "notApplied": {
+      problems.push(`${at}: its patch doesn't apply at ${base}: ${run.why}`)
+      return null
+    }
+    case "ran": {
+      const passed = run.status === 0
+      if (passed !== (expect === "passes"))
+        problems.push(
+          `${at}: you said its run ${expect}, and it ${passed ? "passed" : `failed (exit ${run.status})`}; fix its question, patch, run or expect`
+        )
+      const lines = run.tail.split("\n").slice(-WHAT_IF_TAIL_LINES).join("\n")
+      // Its last bytes too, so long lines can't swell the week.
+      // A cut through a character leaves a replacement mark: drop it.
+      const tail = new TextDecoder()
+        .decode(new TextEncoder().encode(lines).slice(-WHAT_IF_TAIL_BYTES))
+        .replace(/^\uFFFD+/, "")
+      return { status: run.status, tail }
+    }
+    default: {
+      return assertNever(run)
+    }
+  }
+}
+
+/** Why code of `repo` can't be read, when `prepare` was given no clone of it. */
+const noClone = (repo: CodeRepo, heads: CodeHeads): string =>
+  `no clone of ${CODE_REPOS[repo]} was given to prepare, so read only ${listed(heads)}`
+
 /** The repositories `heads` gives a commit for, as a problem names them. */
 const listed = (heads: CodeHeads): string =>
   CODE_REPO_NAMES.filter((r) => heads[r] !== undefined).join(" and ") || "none"
@@ -705,9 +767,7 @@ const listed = (heads: CodeHeads): string =>
 /**
  * A ticket as the week holds it, from its values (RR32, RR38): its real
  * code read at the commits given, its academy built (`academyOf`), and the
- * line naming its seed added to its spec. `refused` when an academy item
- * was refused, which leaves the academy short and every starter after it
- * out of its place, so the week stops at what was said.
+ * line naming its seed added to its spec.
  */
 export function ticketOf(
   values: WeekTicketValues,
@@ -716,21 +776,15 @@ export function ticketOf(
   tried: Readonly<Record<string, WhatIfRun>>,
   read: ReadFile,
   problems: Array<string>
-): { ticket: WeekV2["tickets"][number]; refused: boolean } {
+): WeekV2["tickets"][number] {
   const { seed, code: _named, academy: _items, ...rest } = values
   const code = codeOf(values, heads, read, problems)
-  const said = problems.length
   const academy = academyOf(values, week, heads, tried, read, problems)
-  const refused = problems.length > said
   const ticket =
     code === undefined ? { ...rest, academy } : { ...rest, academy, code }
-  return {
-    ticket:
-      seed === undefined
-        ? ticket
-        : { ...ticket, spec: `${ticket.spec} ${seedLine(seed)}` },
-    refused,
-  }
+  return seed === undefined
+    ? ticket
+    : { ...ticket, spec: `${ticket.spec} ${seedLine(seed)}` }
 }
 
 /**
@@ -744,7 +798,11 @@ export function checkBuilt(
   runs: Readonly<Record<string, RustcRun>>,
   problems: Array<string>
 ): void {
-  for (const { key, what, expect } of programsOf(tickets))
+  // Two tickets of one id share their runs' keys: `readWeek` says so instead.
+  const once = tickets.filter(
+    ({ id }) => tickets.filter((ticket) => ticket.id === id).length === 1
+  )
+  for (const { key, what, expect } of programsOf(once))
     checkRun(what, expect, runs[key], problems)
   for (const ticket of tickets) {
     const points = ticket.forks.map((fork) => fork.question)
@@ -760,6 +818,11 @@ export function checkBuilt(
   }
 }
 
+/**
+ * Next week as its values make it, or null when it can't be read as a week.
+ * With any problem said it isn't put, though the essays are still checked
+ * against it, so theirs are said in the same round.
+ */
 function buildWeek(
   bundle: Bundle,
   values: Values,
@@ -778,7 +841,6 @@ function buildWeek(
     problems.push(`week: ${next.id} is owed and its values are null`)
     return null
   }
-  const before = problems.length
   const given = values.week
   // A phone from before C2543 reads a company as required, so a week it may
   // still open names one; from REAL_CODE_FROM, the week is the owner's code.
@@ -855,8 +917,6 @@ function buildWeek(
         problems.push(
           `week: no ticket reads real code from ${repo}; at least one does each week`
         )
-  // Whether an academy item was refused, set as the tickets are built.
-  const refused = { any: false }
   const week = {
     schema: WEEK_SCHEMA,
     id: next.id,
@@ -870,15 +930,13 @@ function buildWeek(
     story: given.story,
     opening: openingOfWeek(next.id),
     sla: given.sla,
-    tickets: given.tickets.map((values) => {
-      const built = ticketOf(values, next.id, next.code, tried, read, problems)
-      if (built.refused) refused.any = true
-      return built.ticket
-    }),
+    tickets: given.tickets.map((values) =>
+      ticketOf(values, next.id, next.code, tried, read, problems)
+    ),
     references: references.length > 0 ? references : ["rust-reference"],
     rubric: "solo",
   }
-  if (refused.any) return null
+  checkBuilt(week.tickets, runs, problems)
   const reading = readWeek(week)
   if (!reading.ok) {
     problems.push(
@@ -886,7 +944,6 @@ function buildWeek(
     )
     return null
   }
-  checkBuilt(reading.week.tickets, runs, problems)
   const file = WeekV2Schema.parse(week)
   // The standing set reaches the week whole, or the week isn't put (C737).
   const standing = openingOfWeek(next.id)
@@ -896,7 +953,7 @@ function buildWeek(
     )
   const oversize = oversizeWeek(file)
   if (oversize !== null) problems.push(`week: ${describeWeekProblem(oversize)}`)
-  return problems.length > before ? null : { file, held: reading.week }
+  return { file, held: reading.week }
 }
 
 /** Whether rustc did with `what` what its `expect` says, as home records it. */
@@ -994,10 +1051,9 @@ export function finish({
       problems.push(`essays: ${ended.week} is owed an essay and has no values`)
       continue
     }
-    const following = weeks.find((w) => w.id > ended.week)
-    // Next week's own problems already say why it's missing.
-    if (following === undefined && bundle.next !== null && week === null)
-      continue
+    const following =
+      weeks.find((w) => w.id > ended.week) ??
+      (bundle.next !== null && week === null ? null : undefined)
     const essay = buildEssay(ended, given, known, following, problems)
     if (essay === null) continue
     essays.push(essay)

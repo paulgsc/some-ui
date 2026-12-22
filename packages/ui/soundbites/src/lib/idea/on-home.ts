@@ -30,6 +30,7 @@
  * - **Grouping and sorting are the phone's** (paulgsc/server#645): home
  *   lists newest begun first, and `groupsOf` does the rest.
  */
+import type { HomeRead } from "@some-ui/core-utils"
 import { assertNever, dayOf } from "@some-ui/core-utils"
 import type { PatternTake } from "@some-ui/voice-capture"
 
@@ -82,20 +83,6 @@ export type HomeLists = {
   readonly topics: ReadonlyArray<string>
   readonly keywords: ReadonlyArray<string>
 }
-
-/** How a read of home went. */
-export type HomeRead<T> =
-  | { readonly kind: "read"; readonly value: T }
-  /** This phone isn't paired with home: nothing was asked. */
-  | { readonly kind: "unpaired" }
-  /** Home didn't answer. */
-  | { readonly kind: "away" }
-  /** This phone stayed busy with home, so nothing was asked. */
-  | { readonly kind: "busy" }
-  /** Home answered, but keeps no ideas yet: it runs an older version. */
-  | { readonly kind: "older" }
-  /** Home answered with something this phone can't read. */
-  | { readonly kind: "unreadable" }
 
 /** How a write to home went: what home now holds, or why not. */
 export type HomeWrite<T> =

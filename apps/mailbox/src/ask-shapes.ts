@@ -65,9 +65,10 @@ export function askStampRefusal(
 
 /**
  * What a Rust Rounds ask asks of the routine: commands to test each guess a
- * chat brought back (RR36), or a focus folded into the week (RR34).
+ * chat brought back (RR36), a focus folded into the week (RR34), or a reply
+ * to a reflection said on a reading (RR40, C2755).
  */
-const RUST_ASKS: ReadonlySet<unknown> = new Set(["try", "focus"])
+const RUST_ASKS: ReadonlySet<unknown> = new Set(["try", "focus", "reading"])
 
 const RUST_ASK_KEYS: ReadonlySet<string> = new Set([
   "schema",
@@ -99,7 +100,7 @@ export function rustAskRefusal(
   if (shape !== null) return shape
   const stamped = askStampRefusal(body, name, ".prompt.json")
   if ("refusal" in stamped) return stamped.refusal
-  if (!RUST_ASKS.has(body.ask)) return "ask must be try or focus"
+  if (!RUST_ASKS.has(body.ask)) return "ask must be try, focus or reading"
   const { due } = body
   if (
     typeof due !== "string" ||

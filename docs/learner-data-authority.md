@@ -250,6 +250,7 @@ Which authority a build starts in depends on what it can reach (`Backend`):
 | Jobs record (the phone's)                                                              | on the phone, never sent          | on a paired phone, a copy on the paired home, synced while the app is open; its decisions and scouts files, each naming its voice notes by id, filed with home, which hands them to the Jobs mailbox on Cloudflare; the phone keeps its whole log (LA15)                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | Practice (the phone's)                                                                 | on the phone, never sent          | on a paired phone, its finished sessions and kept items sent while the app is open; nothing let go on its own (LA15)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | The routine's word sets and dramas (home's)                                            | not read                          | read with the account's session while Korean is open; in the Android app, from the paired home with the pairing's key while Korean is open, nothing of the phone's sent but which it opened, by name; home's answer held in memory only, and a scene's word sets joining the phone's 50 as the answer brings them (KH6, C2509; LA15)                                                                                                                                                                                                                                                                                                                                                                |
+| LeetType's session files (home's)                                                      | not read                          | in the Android app, from the paired home with the pairing's key, listed on a tap and each one read when the person keeps it on the phone, nothing of the phone's sent but the name home listed; exercise content, kept on the phone beside those picked from storage (LA8, #1916)                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | LeetType session log (the phone's)                                                     | on the phone, never sent          | its finished sessions copied to the paired home by the drain, each event without a spoken answer's ticks, read back before it counts as held; the phone keeps its whole log (LA15); for home's owner alone (its only account, or the one `MAILBOX_SUBJECT` names), home passes each finished session it holds on to the Jobs mailbox on Cloudflare, for the routine to read                                                                                                                                                                                                                                                                                                                         |
 | Studio's time log and answers (the phone's)                                            | on the phone, never sent          | each sitting's time log and its answer to how it went, copied to the paired home by the drain, the log read back before it counts as held; the phone keeps its whole log (LA15)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | Studio's ideas (the phone's)                                                           | on the phone, never sent          | on a paired phone, each idea sent whole goes to the paired home by the voice lane as one bundle (its title, subject, keywords, format, when it was begun and sent, and each answer as its take's voice note by id or its typed words), once home holds those notes; the phone keeps every idea whole (LA13, LA15)                                                                                                                                                                                                                                                                                                                                                                                   |
@@ -533,7 +534,14 @@ declared (checked by reading every call site and by the tests named).
   `PUT /ideas/:id/furnishing` of the mark, one bodiless
   `PUT /ideas/:id/set-aside` after a confirm, or one `PUT` or `DELETE` of a
   list's entry; while the link is busy with another run it asks again a
-  second later, at most ten times; ST26 (c), #2453), and Studio's Takes on
+  second later, at most ten times; ST26 (c), #2453), LeetType's picker
+  (`lib/leetype-files/home`, through `lib/home-link/leetype-files`'s
+  `keep`: one `GET /leetype/session-files` per tap of See what home has or
+  Look again, and one `GET /leetype/session-files/:name` per file the
+  person keeps, one or several picked together, one after another; sending
+  nothing of the phone's but the name home listed; while the link is busy
+  with another run it asks again a second later, at most ten times; #1916),
+  and Studio's Takes on
   home (`lib/take-library`, through `lib/home-link/takes-read`'s `keep`: one
   `GET /voice-notes/takes` each time the screen opens, Try again is
   pressed, a search is asked or Show the newest is pressed (a search left
@@ -731,7 +739,8 @@ declared (checked by reading every call site and by the tests named).
   `lib/home-link/lanes.ts` (LA15), `lib/home-link/routine.ts`,
   `lib/home-link/heard.ts`, `lib/home-link/voice-audio.ts` (RR6),
   `lib/home-link/kept-read.ts`, `lib/home-link/deleted-read.ts`,
-  `lib/home-link/idea-reads.ts`, `lib/home-link/takes-read.ts`,
+  `lib/home-link/idea-reads.ts`, `lib/home-link/leetype-files.ts`,
+  `lib/home-link/takes-read.ts`,
   `lib/home-link/attention.ts`,
   `lib/home-link/call-videos.ts`, `lib/home-link/renders.ts`,
   `lib/home-link/previews.ts`, `lib/home-link/episode-notes-read.ts`,
@@ -806,6 +815,13 @@ declared (checked by reading every call site and by the tests named).
   but on the screen opening or Try again, or write but on a tap (setting an
   idea aside only after its confirm), or `lib/idea-home` ask again but while
   the link is busy, more than ten times in all; one that has
+  `leetype-files.ts` send anything but one `GET` of the list or of
+  `sessionFilePath(name)` per ask, lets anything but
+  `lib/leetype-files/home` call it, or has `@some-ui/leetype`'s
+  `SessionFilePickRuntime` call its home's `list` but in `look`, its `read`
+  but for a file the person asked to keep (`keepFromHome`,
+  `keepManyFromHome`), or has its card (`components/session-file-picker`)
+  call `look`, `keepFromHome` or `keepManyFromHome` but on a press; one that has
   `kept-read.ts` send anything but one `GET` of `keptPath(of, note)` per ask and,
   when `of` is null, one `GET /subjects/me/kept`, lets
   anything but `lib/my-data` read it, or has `lib/my-data` ask it but when a
@@ -902,8 +918,11 @@ declared (checked by reading every call site and by the tests named).
 - _Scope:_ `apps/www/src` (the phone build), `apps/mobile/android`, and
   `packages/ui/soundbites/src/lib/idea/hearing.ts` (when the idea screen asks)
   and `packages/ui/soundbites/src/lib/idea/on-home.ts` (when Ideas on home
-  reads and writes), and `packages/ui/soundbites/src/lib/library/model.ts`
-  (when Takes on home reads and plays).
+  reads and writes), `packages/ui/soundbites/src/lib/library/model.ts`
+  (when Takes on home reads and plays), and
+  `packages/ui/leetype/src/lib/leetype/session-file-pick/index.ts` and
+  `packages/ui/leetype/src/components/session-file-picker` (when LeetType's
+  picker lists and keeps home's files).
 - _Why not enforced:_ who may reach home is, by test (`egress-choke-points`:
   `CapacitorHttp` named only in `native-http`, whose index only
   `lib/home-link/index.ts` imports as a value (its `no-answer` sibling holds
@@ -915,7 +934,11 @@ declared (checked by reading every call site and by the tests named).
   requests are the four `idea-reads.ts` sends, and only it calls that
   module; `lib/idea/__tests__/on-home.test.ts` holds that a read answers
   only the one asked last, one write goes at a time and setting an idea
-  aside asks first), and Takes on home (`lib/take-library`, whose one
+  aside asks first), and LeetType's picker (`lib/leetype-files/home`, whose
+  requests are the two `leetype-files.ts` sends, and only it calls that
+  module; `@some-ui/leetype`'s `lib/leetype/session-file-pick/index.test.ts`
+  holds that nothing is asked before a tap and one list is asked at a time),
+  and Takes on home (`lib/take-library`, whose one
   request per read is the `GET` `takes-read.ts` sends, and only it calls
   that module, and it, the voice run, My data, Needs your attention and
   the Rust Rounds route alone read `voice-audio.ts`;

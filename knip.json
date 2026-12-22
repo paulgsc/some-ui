@@ -116,7 +116,7 @@
       "entry": ["src/index.ts", "src/web-speech.ts", "src/native.ts"]
     },
     "packages/job-desk": {
-      "entry": ["src/index.ts", "src/sample.ts"]
+      "entry": ["src/index.ts", "src/routine.ts", "src/sample.ts"]
     },
     "packages/ui/playoff-delta": {
       "entry": ["src/index.ts"]
@@ -128,7 +128,8 @@
       "ignoreDependencies": ["@some-ui/contract-harness"]
     },
     "packages/ui/rust-rounds": {
-      "entry": ["src/index.ts", "src/entry.ts"]
+      "entry": ["src/index.ts", "src/entry.ts"],
+      "ignoreBinaries": ["unshare"]
     },
     "packages/ui/soundbites": {
       "entry": ["src/index.ts", "src/contract.ts", "src/fixtures.ts"]

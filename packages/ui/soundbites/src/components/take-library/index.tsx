@@ -6,42 +6,39 @@
  *
  * In compartments (TAKES3, #3069): with no `compartment`, a tile per kind of
  * take and one for all of them, each with its count; with one, that
- * compartment's takes as cards, each saying what it was said for (TAKES2,
- * `ports.about`), under a row of chips for where a take is and its station,
- * each chip with its count (`lib/library/compartments.ts`). Chips change on
- * a tap only.
+ * compartment's takes as a `Collection` of the kind `lib/library/kind.ts`
+ * declares (EDGES, C2692), each saying what it was said for (TAKES2,
+ * `ports.about`). The runtime reads home; the collection is handed what it
+ * read and sends back each tap.
  *
  * Where the build hands in the phone's own takes (`ports.phone`), a take
  * with no scene yet is recorded in Recorded here and All, on the take
- * kit's pattern (`TakeList`), and listed apart, with where each is kept,
+ * kit's pattern (`TakeList`), and listed there, with where each is kept,
  * until home holds it (`notYetHome`).
  */
 import type { JSX, ReactNode } from "react"
 import { useEffect, useState, useSyncExternalStore } from "react"
 import { assertNever, cn } from "@some-ui/core-utils"
+import type { ActEdge, HomeMore, PreviewEdge } from "@some-ui/shared"
 import {
   Button,
-  Chip,
-  CHIP_BAR,
+  Collection,
   Dot,
-  Input,
   Notice,
   Reading,
+  shownOf,
   TakeList,
 } from "@some-ui/shared"
 import type { PatternTake } from "@some-ui/voice-capture"
 import {
-  HearAgainButton,
-  HearAgainLines,
+  HearAgainNote,
+  HearAgainNotices,
 } from "@soundbites/components/hear-again"
 import { Unpaired } from "@soundbites/components/unpaired"
+import { askable, hearAgainOf } from "@soundbites/lib/hear-again/model"
+import { HEAR_AGAIN_WORDS } from "@soundbites/lib/hear-again/words"
 import type {
-  ChipGroups,
-  ChipPick,
-  Chips,
   Compartment,
-  Order,
-  Sorted,
   TakeAbout,
   TakeKind,
   TakePlace,
@@ -49,24 +46,26 @@ import type {
 import {
   aboutBoth,
   aboutOfRef,
-  anyPicked,
-  chipCounts,
   compartmentCounts,
   holdsWords,
   inCompartment,
   kindsAsked,
-  NO_CHIPS,
-  ordered,
-  ORDERS,
   STUDIO_KINDS,
   TAKE_KINDS,
-  toggled,
   topicOf,
-  underChips,
-  withGaps,
 } from "@soundbites/lib/library/compartments"
-import { statusOf } from "@soundbites/lib/library/kind"
-import type { TakeNames, TakeOf } from "@soundbites/lib/library/kinds"
+import type {
+  TakePicks,
+  TakeRow,
+  TakeView,
+  TopicGap,
+} from "@soundbites/lib/library/kind"
+import { rowId, statusOf, takesKind } from "@soundbites/lib/library/kind"
+import type {
+  TakeNames,
+  TakeOf,
+  TakeTopic,
+} from "@soundbites/lib/library/kinds"
 import { NO_NAMES, portAbout } from "@soundbites/lib/library/kinds"
 import type {
   LibraryIntent,
@@ -108,8 +107,6 @@ import {
   ShoppingBasket,
   Trophy,
 } from "lucide-react"
-
-import { PlayButton } from "./parts"
 
 const WORDS = LIBRARY_WORDS
 
@@ -153,13 +150,14 @@ export type TakeLibraryProps = {
    * The chips picked when the page opens: a wing's own view is
    * this home filtered, as Game day's way to a game's takes is. Read once.
    */
-  initialChips?: Partial<Chips> | undefined
+  initialChips?: TakePicks | undefined
   /**
    * What the topic picked holds that no take is about, each placed among
-   * the takes by when it was (`withGaps`): a game's big moments with no bite
+   * the takes by when it was: a game's big moments with no bite
    * (GWB14 D15), later a week's questions not answered. Asked only while a
-   * topic is the one chip picked and nothing is searched, with home's takes
-   * about it; none without.
+   * topic is the one chip picked, nothing is searched and home has no more
+   * takes to show (the take of any gap may be among those), with home's
+   * takes about it; none without.
    */
   gaps?:
     | ((
@@ -167,14 +165,6 @@ export type TakeLibraryProps = {
         takes: ReadonlyArray<LibraryTake>
       ) => ReadonlyArray<TopicGap>)
     | undefined
-}
-
-/** One thing a topic holds with no take: its key, when it was, its row. */
-export type TopicGap = {
-  readonly key: string
-  /** ISO-8601, as a take's `recordedAt` is. */
-  readonly at: string
-  readonly body: ReactNode
 }
 
 /**
@@ -223,24 +213,9 @@ const Mark = ({
   )
 }
 
-/** One take of home's, as the compartments sort it. */
-type HomeRow = Sorted & {
-  readonly take: LibraryTake
-  readonly about: TakeAbout
-  readonly canned: boolean
-}
-
-/** One of the phone's takes home doesn't have yet. */
-type PhoneRow = Sorted & {
-  readonly take: PatternTake
-  readonly about: TakeAbout
-}
-
-/** One of the phone's takes of another kind that home doesn't list. */
-type OwnRow = Sorted & {
-  readonly own: PhoneTake
-  readonly about: TakeAbout
-}
+type HomeRow = Extract<TakeRow, { shape: "home" }>
+/** One of the phone's, that home's list doesn't show. */
+type PhoneRow = Extract<TakeRow, { shape: "own" | "here" }>
 
 const noOwn: ReadonlyArray<PhoneTake> = []
 const noOwnSnapshot = (): ReadonlyArray<PhoneTake> => noOwn
@@ -257,6 +232,12 @@ function heardOf(take: LibraryTake): { text: string; said: boolean } {
   return text === ""
     ? { text: WORDS.silent, said: false }
     : { text, said: true }
+}
+
+/** What went from a take of home's, when its recording is gone. */
+function goneOf(take: LibraryTake): "deleted" | "let-go" | null {
+  const status = statusOf(take)
+  return status === "deleted" || status === "let-go" ? status : null
 }
 
 /** A pill on a card: where a take is (with its dot), or its station. */
@@ -288,358 +269,131 @@ const AboutTake = ({
   const detail = WORDS.detail(about)
   return (
     <>
-      <p className="text-muted-foreground flex items-center gap-1.5 text-xs font-bold tracking-wide uppercase">
+      <span className="text-muted-foreground flex items-center gap-1.5 text-xs font-bold tracking-wide uppercase">
         <Mark kind={about.kind} className="size-5 rounded-md" />
         {WORDS.kinds[about.kind].one}
-      </p>
+      </span>
       {subject !== null && (
-        <p className="text-sm font-bold break-words">{subject}</p>
+        <span className="text-sm font-bold break-words">{subject}</span>
       )}
-      <p className="text-muted-foreground text-xs">
+      <span className="text-muted-foreground text-xs">
         {[detail, WORDS.said(recordedAt)]
           .filter((part) => part !== null)
           .join(" · ")}
-      </p>
+      </span>
       {about.kind === "note" && about.picks.length > 0 && (
-        <ul className="flex flex-wrap gap-1">
+        <span role="list" className="flex flex-wrap gap-1">
           {about.picks.map((pick) => (
-            <li
+            <span
+              role="listitem"
               key={pick}
               className="bg-muted rounded-full px-2 py-0.5 text-xs"
             >
               {pick}
-            </li>
+            </span>
           ))}
-        </ul>
+        </span>
       )}
     </>
   )
 }
 
-const HomeCard = ({
-  item,
-  state,
-  stations,
-  mark,
+/**
+ * A take's words on its row: what it was said for, what home heard in it or
+ * where it waits, and where it stands. Spans throughout, since the list
+ * draws it inside one.
+ */
+const TakeBody = ({
   row,
-  dispatch,
-}: {
-  item: HomeRow
-  state: LibraryState
-  stations: LibraryStations | undefined
-  /** The build's mark for what uses it (INUSE); null for none. */
-  mark: ReactNode
-  row: TakeLibraryProps["row"]
-  dispatch: Dispatch
-}): JSX.Element => {
-  const { take, about } = item
-  const { playback } = state
-  const here = playback.kind !== "quiet" && playback.id === take.id
-  const heard = heardOf(take)
-  const standing = stations?.standing(take) ?? null
-  const gone =
-    item.status === "deleted" || item.status === "let-go" ? item.status : null
-  return (
-    <li className="bg-card border-border/50 flex flex-col gap-2 rounded-2xl border p-3">
-      <div className="flex min-w-0 items-start gap-3">
-        {gone === null && (
-          <PlayButton
-            playing={here}
-            loading={playback.kind === "loading"}
-            disabled={state.phone === "recording"}
-            onPress={() => dispatch({ type: "play", id: take.id })}
-          />
-        )}
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <AboutTake about={about} recordedAt={take.recordedAt} />
-          {gone !== null && (
-            <p className="text-muted-foreground text-sm">
-              {WORDS.letGone(gone)}
-            </p>
-          )}
-          {gone !== "deleted" && (
-            <p
-              className={
-                heard.said
-                  ? "text-sm break-words italic"
-                  : "text-muted-foreground text-sm italic"
-              }
-            >
-              {heard.said ? `“${heard.text}”` : heard.text}
-            </p>
-          )}
-          {/* Where it stands. TAKES4's "Filed as #n" joins these pills. */}
-          <div className="mt-1 flex flex-wrap gap-1.5">
-            {gone !== "deleted" && (
-              <Pill dot="home">{WORDS.onHomeSince(take.storedAt)}</Pill>
-            )}
-            {standing !== null && <Pill>{standing}</Pill>}
-            {gone !== "deleted" && mark}
-            {/* A take on the conveyor says Canned there; set aside is said
-                only of one on none (C423). */}
-            {standing === null && take.setAsideAt !== null && (
-              <Pill>{WORDS.setAside(take.setAsideAt)}</Pill>
-            )}
-          </div>
-        </div>
-      </div>
-      {gone === null && (
-        <>
-          <HearAgainButton
-            take={take}
-            state={state}
-            onAsk={() => dispatch({ type: "hearAgain", id: take.id })}
-          />
-          <HearAgainLines
-            take={take}
-            state={state}
-            onDismiss={() => dispatch({ type: "hearAgainDismissed" })}
-          />
-        </>
-      )}
-      {row?.(take)}
-      {here && playback.kind === "loading" && <Notice>{WORDS.loading}</Notice>}
-      {state.unplayable === take.id && (
-        <Notice
-          tone="danger"
-          onDismiss={() => dispatch({ type: "noticeDismissed" })}
-        >
-          {WORDS.unplayable}
-        </Notice>
-      )}
-    </li>
-  )
-}
-
-/**
- * A take of the phone's home doesn't have yet, in a compartment with no
- * recorder (a note's spoken part, said while home was out of reach): what
- * it was for and where it is. It plays from All.
- */
-const PhoneCard = ({
-  item: { take, about },
-}: {
-  item: PhoneRow
-}): JSX.Element => (
-  <li className="bg-card border-border/50 flex flex-col gap-1 rounded-2xl border p-3">
-    <AboutTake about={about} recordedAt={take.recordedAt} />
-    <div className="mt-1 flex flex-wrap gap-1.5">
-      <Pill dot="phone">{WORDS.place.phone}</Pill>
-    </div>
-  </li>
-)
-
-/**
- * One of the phone's takes of another kind that home doesn't list yet:
- * what it is about, that it is on this phone alone, and Play,
- * from the phone.
- */
-const OwnCard = ({
-  item: { own, about },
-  covers,
   state,
-  dispatch,
+  covers,
+  stations,
 }: {
-  item: OwnRow
+  row: HomeRow | PhoneRow
+  state: LibraryState
   /** What home's list covers, for what a take home holds says. */
   covers: LibraryPage["covers"]
+  stations: LibraryStations | undefined
+}): JSX.Element => (
+  <span className="flex min-w-0 flex-col gap-1">
+    <AboutTake about={row.about} recordedAt={row.take.recordedAt} />
+    {row.shape === "home" ? (
+      <HomeWords take={row.take} state={state} stations={stations} />
+    ) : (
+      <PhoneWords row={row} covers={covers} />
+    )}
+  </span>
+)
+
+const QUIET_WORDS = "text-muted-foreground text-sm italic"
+const PILLS = "mt-1 flex flex-wrap gap-1.5"
+
+/** What home heard in a take of its, and where it stands there. */
+const HomeWords = ({
+  take,
+  state,
+  stations,
+}: {
+  take: LibraryTake
   state: LibraryState
-  dispatch: Dispatch
+  stations: LibraryStations | undefined
 }): JSX.Element => {
-  const { playback } = state
-  const here = playback.kind !== "quiet" && playback.id === own.id
+  const heard = heardOf(take)
+  const standing = stations?.standing(take) ?? null
+  const gone = goneOf(take)
   return (
-    <li className="bg-card border-border/50 flex flex-col gap-2 rounded-2xl border p-3">
-      <div className="flex min-w-0 items-start gap-3">
-        <PlayButton
-          playing={here}
-          loading={playback.kind === "loading"}
-          disabled={state.phone === "recording"}
-          onPress={() => dispatch({ type: "play", id: own.id })}
-        />
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <AboutTake about={about} recordedAt={own.recordedAt} />
-          <p className="text-muted-foreground text-sm italic">
-            {own.home !== true
-              ? WORDS.waitsHere
-              : covers === "every"
-                ? WORDS.homeHasIt
-                : WORDS.homeLater}
-          </p>
-          <div className="mt-1 flex flex-wrap gap-1.5">
-            {own.home === true ? (
-              <Pill dot="home">{WORDS.place.home}</Pill>
-            ) : (
-              <Pill dot="phone">{WORDS.place.phone}</Pill>
-            )}
-          </div>
-        </div>
-      </div>
-      {state.unplayable === own.id && (
-        <Notice
-          tone="danger"
-          onDismiss={() => dispatch({ type: "noticeDismissed" })}
-        >
-          {WORDS.unplayable}
-        </Notice>
+    <>
+      {gone !== null && (
+        <span className="text-muted-foreground text-sm">
+          {WORDS.letGone(gone)}
+        </span>
       )}
-    </li>
+      {gone !== "deleted" && (
+        <span
+          className={heard.said ? "text-sm break-words italic" : QUIET_WORDS}
+        >
+          {heard.said ? `“${heard.text}”` : heard.text}
+        </span>
+      )}
+      {/* Where it stands. TAKES4's "Filed as #n" joins these pills. */}
+      <span className={PILLS}>
+        {gone !== "deleted" && (
+          <Pill dot="home">{WORDS.onHomeSince(take.storedAt)}</Pill>
+        )}
+        {standing !== null && <Pill>{standing}</Pill>}
+        {/* A take on the conveyor says Canned there; set aside is said
+            only of one on none (C423). */}
+        {standing === null && take.setAsideAt !== null && (
+          <Pill>{WORDS.setAside(take.setAsideAt)}</Pill>
+        )}
+      </span>
+      {gone === null && <HearAgainNote take={take} state={state} />}
+    </>
   )
 }
 
-const NO_GAPS: ReadonlyArray<TopicGap> = []
-
-/** When a take was said. */
-const at = (each: HomeRow | OwnRow): string =>
-  "own" in each ? each.own.recordedAt : each.take.recordedAt
-
-const Listed = ({
-  page,
-  rows,
-  gaps,
-  others,
-  compartment,
-  chips,
-  order,
-  state,
-  stations,
-  uses,
+/** Where one of the phone's takes is, that home's list doesn't show. */
+const PhoneWords = ({
   row,
-  dispatch,
+  covers,
 }: {
-  order: Order
-  /** Home's answer; null while there is none, so only the phone's show. */
-  page: LibraryPage | null
-  /** The takes in the compartment, under the chips picked, in order. */
-  rows: ReadonlyArray<HomeRow | OwnRow>
-  /** What the topic picked holds with no take, by when each was. */
-  gaps: ReadonlyArray<TopicGap>
-  /** How many of the phone's takes show above it. */
-  others: number
-  compartment: Compartment
-  chips: Chips
-  state: LibraryState
-  stations: LibraryStations | undefined
-  uses: LibraryUses | undefined
-  row: TakeLibraryProps["row"]
-  dispatch: Dispatch
-}): JSX.Element | null => {
-  if (page !== null && page.total === 0 && rows.length === 0) {
-    return <p className="text-muted-foreground text-sm">{WORDS.none}</p>
-  }
-  const card = (each: HomeRow | OwnRow): JSX.Element =>
-    "own" in each ? (
-      <OwnCard
-        key={each.own.id}
-        item={each}
-        covers={page?.covers}
-        state={state}
-        dispatch={dispatch}
-      />
-    ) : (
-      <HomeCard
-        key={each.take.id}
-        item={each}
-        state={state}
-        stations={stations}
-        mark={uses?.mark(each.take.id) ?? null}
-        row={row}
-        dispatch={dispatch}
-      />
-    )
-  const isCanned = (each: HomeRow | OwnRow): boolean =>
-    !("own" in each) && each.canned
-  // With no station picked, the canned fold under the rest (C424).
-  const fold = chips.station === null
-  const live = fold ? rows.filter((each) => !isCanned(each)) : rows
-  const canned = fold ? rows.filter(isCanned) : []
-  const shelf = canned[0]?.station ?? null
-  // Home has every take to list once no older page is left to show.
-  const listedAll = page !== null && (page.next ?? null) === null
-  const liveListed = withGaps(live, gaps, order, at, listedAll)
+  row: PhoneRow
+  covers: LibraryPage["covers"]
+}): JSX.Element => {
+  const home = row.shape === "own" && row.take.home === true
   return (
-    <div className="flex flex-col gap-3">
-      {/* What the list below holds: the screen's own content. */}
-      {page !== null && (
-        <p className="text-muted-foreground text-sm" aria-live="polite">
-          {WORDS.shown(
-            page.by,
-            state.asked,
-            page.takes.length,
-            page.total,
-            page.matched,
-            order,
-            STUDIO_KINDS.some((kind) => kind === compartment)
-          )}
-        </p>
-      )}
-      {page?.covers === "studio" && (
-        <p className="text-muted-foreground text-sm">{WORDS.studioOnly}</p>
-      )}
-      {page !== null && (page.next ?? null) !== null && (
-        <p className="text-muted-foreground text-sm">
-          {WORDS.countedSoFar(page.takes.length, page.total)}
-        </p>
-      )}
-      {rows.length === 0 &&
-        others === 0 &&
-        (page === null ? chips.place === "phone" : page.takes.length > 0) && (
-          <p className="text-muted-foreground text-sm">
-            {anyPicked(chips) ? WORDS.noneUnder : WORDS.empty(compartment)}
-          </p>
-        )}
-      {liveListed.length > 0 && (
-        <ul className="flex flex-col gap-2">
-          {liveListed.map((each) =>
-            each.kind === "take" ? (
-              card(each.row)
-            ) : (
-              <li key={`gap:${each.gap.key}`}>{each.gap.body}</li>
-            )
-          )}
-        </ul>
-      )}
-      {shelf !== null && (
-        <section className="flex flex-col gap-2">
-          <h2 className="text-muted-foreground flex justify-between text-xs font-bold tracking-wide uppercase">
-            <span>{shelf}</span>
-            <span>{canned.length}</span>
-          </h2>
-          <ul className="flex flex-col gap-2">{canned.map(card)}</ul>
-        </section>
-      )}
-      {/* Last, so nothing above moves when it is pressed (HS1). */}
-      {(page?.next ?? null) !== null && (
-        <Button
-          type="button"
-          variant="outline"
-          className="self-start"
-          disabled={state.older === "reading" || state.refreshing}
-          onClick={() => dispatch({ type: "older" })}
-        >
-          {state.older === "reading" ? WORDS.olderReading : WORDS.showOlder}
-        </Button>
-      )}
-      {state.older === "away" && (
-        <Notice tone="warning">{WORDS.olderUnread}</Notice>
-      )}
-      {state.older === "changed" && (
-        <Notice tone="warning">
-          <span className="flex flex-col gap-2">
-            {WORDS.listChanged}
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="self-start"
-              onClick={() => dispatch({ type: "readAgain" })}
-            >
-              {WORDS.readAgain}
-            </Button>
-          </span>
-        </Notice>
-      )}
-    </div>
+    <>
+      <span className={QUIET_WORDS}>
+        {!home
+          ? WORDS.waitsHere
+          : covers === "every"
+            ? WORDS.homeHasIt
+            : WORDS.homeLater}
+      </span>
+      <span className={PILLS}>
+        <Pill dot={row.place}>{WORDS.place[row.place]}</Pill>
+      </span>
+    </>
   )
 }
 
@@ -796,132 +550,6 @@ const Tiles = ({
 }
 
 /**
- * The chips in the top bar (TAKES3, TAKES20): where a take is, its station,
- * its kind (in All), what it is about and how it stands, each with how many
- * takes tapping it shows.
- */
-const ChipBar = ({
-  groups,
-  chips,
-  onChips,
-  lead,
-}: {
-  groups: ChipGroups
-  chips: Chips
-  onChips: (chips: Chips) => void
-  /** What leads the bar, before the chips: the order (TAKES20). */
-  lead?: ReactNode
-}): JSX.Element | null => {
-  const { places, stations, kinds, topics, statuses } = groups
-  const tap = (pick: ChipPick) => (): void => {
-    onChips(toggled(chips, pick))
-  }
-  const many =
-    places.length +
-    stations.length +
-    kinds.length +
-    topics.length +
-    statuses.length
-  // A lone chip, not picked, would filter nothing (the conveyor's page).
-  const filters = many >= 2 || anyPicked(chips)
-  if (!filters && lead === undefined) return null
-  return (
-    <nav aria-label={WORDS.chips} className={CHIP_BAR}>
-      {lead}
-      {filters && (
-        <>
-          {places.map(({ chip, count }) => (
-            <Chip
-              key={`place:${chip}`}
-              picked={chips.place === chip}
-              count={count}
-              dot={chip}
-              onTap={tap({ group: "place", value: chip })}
-            >
-              {WORDS.place[chip]}
-            </Chip>
-          ))}
-          {kinds.map(({ chip, count }) => (
-            <Chip
-              key={`kind:${chip}`}
-              picked={chips.kind === chip}
-              count={count}
-              dot={null}
-              onTap={tap({ group: "kind", value: chip })}
-            >
-              {WORDS.kinds[chip].many}
-            </Chip>
-          ))}
-          {topics.map(({ chip, count }) => (
-            <Chip
-              key={`topic:${chip.key}`}
-              picked={chips.topic?.key === chip.key}
-              count={count}
-              dot={null}
-              onTap={tap({ group: "topic", value: chip })}
-            >
-              {chip.label}
-            </Chip>
-          ))}
-          {statuses.map(({ chip, count }) => (
-            <Chip
-              key={`status:${chip}`}
-              picked={chips.status === chip}
-              count={count}
-              dot={null}
-              onTap={tap({ group: "status", value: chip })}
-            >
-              {WORDS.status[chip]}
-            </Chip>
-          ))}
-          {stations.map(({ chip, count }) => (
-            <Chip
-              key={`station:${chip}`}
-              picked={chips.station === chip}
-              count={count}
-              dot={null}
-              onTap={tap({ group: "station", value: chip })}
-            >
-              {chip}
-            </Chip>
-          ))}
-        </>
-      )}
-    </nav>
-  )
-}
-
-/** How the list is ordered: newest, oldest, or by what it's about. */
-const OrderBar = ({
-  order,
-  onOrder,
-}: {
-  order: Order
-  onOrder: (order: Order) => void
-}): JSX.Element => (
-  <div
-    role="group"
-    aria-label={WORDS.orderLabel}
-    className="border-border flex shrink-0 gap-1 border-r pr-2"
-  >
-    {ORDERS.map((each) => (
-      <button
-        key={each}
-        type="button"
-        aria-pressed={each === order}
-        onClick={() => onOrder(each)}
-        className={cn(
-          "h-9 shrink-0 rounded-full px-3 text-sm",
-          each === order ? "bg-foreground text-background" : "bg-card"
-        )}
-      >
-        {WORDS.order[each]}
-      </button>
-    ))}
-  </div>
-)
-
-/**
  * What a take was said for: Studio's by the build's word over its ref's;
  * every other kind through its port.
  */
@@ -968,21 +596,232 @@ function aboutWords(about: TakeAbout): ReadonlyArray<string> {
  */
 function queryOf(
   compartment: Compartment | null,
-  chips: Chips,
-  order: Order
+  { order, picks = {} }: TakeView
 ): LibraryQuery {
-  const topic = chips.topic ?? null
+  const topic = picks.topic ?? null
   return {
     kinds:
-      compartment === null ? null : kindsAsked(compartment, chips.kind ?? null),
+      compartment === null ? null : kindsAsked(compartment, picks.kind ?? null),
     about: topic?.asks === true ? topic.key : null,
     sort: order === "oldest" ? "oldest" : "newest",
   }
 }
 
 /** Whether the phone's recorder belongs in `compartment`. */
-const records = (compartment: Compartment): boolean =>
+const recordsIn = (compartment: Compartment): boolean =>
   compartment === "here" || compartment === "all"
+
+/**
+ * Each row's words, over the screen's state. Named, not an inline arrow, for
+ * `react/no-unstable-nested-components`.
+ */
+function bodyOf(
+  state: LibraryState,
+  covers: LibraryPage["covers"],
+  stations: LibraryStations | undefined
+): (row: TakeRow) => ReactNode {
+  return (row) =>
+    row.shape === "gap" ? (
+      row.gap.body
+    ) : (
+      <TakeBody row={row} state={state} covers={covers} stations={stations} />
+    )
+}
+
+/** A take's Play, here; none while the phone records, or once its audio is gone. */
+function previewOf(
+  state: LibraryState,
+  dispatch: Dispatch
+): (row: TakeRow) => PreviewEdge | null {
+  return (row) => {
+    if (state.phone === "recording") return null
+    // One recorded here plays from its recorder, in All.
+    if (row.shape === "gap" || row.shape === "here") return null
+    if (row.shape === "home" && goneOf(row.take) !== null) return null
+    const { playback } = state
+    const { id } = row.take
+    const here = playback.kind !== "quiet" && playback.id === id
+    return {
+      kind: "preview",
+      how: "play",
+      label: here ? WORDS.stop : WORDS.play,
+      showing: here,
+      busy: here && playback.kind === "loading",
+      toggle: () => dispatch({ type: "play", id }),
+    }
+  }
+}
+
+/** Under a take of home's words: the mark of what uses it, then the page's part. */
+function underOf(
+  uses: LibraryUses | undefined,
+  part: TakeLibraryProps["row"]
+): (row: TakeRow) => ReactNode {
+  return (row) =>
+    row.shape === "home" ? (
+      <>
+        {row.status !== "deleted" && (
+          // Past Play's column; drawn as nothing for no mark.
+          <div className="pl-14 empty:hidden">{uses?.mark(row.take.id)}</div>
+        )}
+        {part?.(row.take)}
+      </>
+    ) : null
+}
+
+/** Ask home to hear it again, where home will and nothing is being asked. */
+function actsOf(
+  state: LibraryState,
+  dispatch: Dispatch
+): (row: TakeRow) => ReadonlyArray<ActEdge> {
+  return (row) => {
+    if (row.shape !== "home" || goneOf(row.take) !== null) return []
+    const { take } = row
+    const hearAgain = hearAgainOf(state, take)
+    if (hearAgain === null || !askable(hearAgain)) return []
+    return [
+      {
+        kind: "act",
+        label: HEAR_AGAIN_WORDS.ask,
+        // While one ask is out the runtime takes no other, and says so.
+        run: () => dispatch({ type: "hearAgain", id: take.id }),
+      },
+    ]
+  }
+}
+
+/** Show more, as the last read of home left it; none where home has no more. */
+function moreOf(
+  state: LibraryState,
+  page: LibraryPage | null,
+  dispatch: Dispatch
+): HomeMore | null {
+  if ((page?.next ?? null) === null) return null
+  return {
+    state: state.refreshing ? "reading" : (state.older ?? "ready"),
+    onMore: () => dispatch({ type: "older" }),
+    onReadAgain: () => dispatch({ type: "readAgain" }),
+  }
+}
+
+/** Which of home's takes the list holds, and how home picked them. */
+const PageSaid = ({
+  page,
+  asked,
+  view,
+  studio,
+}: {
+  page: LibraryPage
+  asked: string | null
+  view: TakeView
+  /** One of Studio's compartments, whose count is all of Studio's takes. */
+  studio: boolean
+}): JSX.Element => (
+  <>
+    <p className="text-muted-foreground text-sm" aria-live="polite">
+      {WORDS.shown(
+        page.by,
+        asked,
+        page.takes.length,
+        page.total,
+        page.matched,
+        view.order,
+        studio
+      )}
+    </p>
+    {page.covers === "studio" && (
+      <p className="text-muted-foreground text-sm">{WORDS.studioOnly}</p>
+    )}
+    {(page.next ?? null) !== null && (
+      <p className="text-muted-foreground text-sm">
+        {WORDS.countedSoFar(page.takes.length, page.total)}
+      </p>
+    )}
+  </>
+)
+
+/** What the last tap on a take came to, or is waiting on, over the list. */
+const Said = ({
+  state,
+  fetching,
+  dispatch,
+}: {
+  state: LibraryState
+  /** The take asked to play is on its way from home. */
+  fetching: boolean
+  dispatch: Dispatch
+}): JSX.Element => (
+  <>
+    <HearAgainNotices
+      state={state}
+      onDismiss={() => dispatch({ type: "hearAgainDismissed" })}
+    />
+    {fetching && <Notice>{WORDS.loading}</Notice>}
+    {state.unplayable !== null && (
+      <Notice
+        tone="danger"
+        onDismiss={() => dispatch({ type: "noticeDismissed" })}
+      >
+        {WORDS.unplayable}
+      </Notice>
+    )}
+  </>
+)
+
+const NONE: ReadonlySet<string> = new Set()
+
+/**
+ * What `rows` are about, as their chips are offered: the one the page
+ * `opened` on first, by the takes' name for it where one has it, then each
+ * as the rows first name it.
+ */
+function topicsOf(
+  rows: ReadonlyArray<TakeRow>,
+  opened: TakeTopic | null
+): ReadonlyArray<TakeTopic> {
+  const topics = rows.flatMap(({ topic }) => topic ?? [])
+  if (opened === null) return topics
+  return [topics.find(({ key }) => key === opened.key) ?? opened, ...topics]
+}
+
+/**
+ * `rows` with one name for each topic, whoever told of it: the one the page
+ * was opened on or picked, else home's, else this phone's, which may know a
+ * game only by its day.
+ */
+function named(
+  rows: ReadonlyArray<HomeRow | PhoneRow>,
+  picked: TakeTopic | null
+): ReadonlyArray<HomeRow | PhoneRow> {
+  const topics = new Map<string, TakeTopic>()
+  const told = [
+    picked,
+    ...rows.filter(({ shape }) => shape === "home").map(({ topic }) => topic),
+    ...rows.map(({ topic }) => topic),
+  ]
+  for (const topic of told) {
+    if (topic != null && !topics.has(topic.key)) topics.set(topic.key, topic)
+  }
+  return rows.map((row) =>
+    row.topic == null
+      ? row
+      : { ...row, topic: topics.get(row.topic.key) ?? row.topic }
+  )
+}
+
+/** The view the page opens on: newest first, under the chips it opens with. */
+const openingOf = (picks: TakePicks = {}): TakeView => ({
+  order: "newest",
+  filter: null,
+  picks,
+})
+
+/** Nothing runs on many takes yet (`takesKind`). */
+const NO_RUNS = {}
+
+/** Whether any chip is picked. */
+const anyPicked = (picks: TakePicks): boolean =>
+  Object.values(picks).some((pick) => pick !== null)
 
 export const TakeLibrary = ({
   ports,
@@ -996,19 +835,12 @@ export const TakeLibrary = ({
 }: TakeLibraryProps): JSX.Element => {
   /* oxlint-disable owner-guard/no-mount-snapshot -- the runtime is made once per mount, as Studio's screens' are; the first read asks for what the page opens on */
   const [library] = useState(() =>
-    createTakeLibrary(
-      ports,
-      queryOf(compartment, { ...NO_CHIPS, ...initialChips }, "newest")
-    )
+    createTakeLibrary(ports, queryOf(compartment, openingOf(initialChips)))
   )
   /* oxlint-enable owner-guard/no-mount-snapshot */
   useEffect(() => library.attach(), [library])
   const state = useSyncExternalStore(library.subscribe, library.getSnapshot)
-  const [chips, setChips] = useState<Chips>(() => ({
-    ...NO_CHIPS,
-    ...initialChips,
-  }))
-  const [order, setOrder] = useState<Order>("newest")
+  const [view, setView] = useState<TakeView>(() => openingOf(initialChips))
   const { stations, phone, about, onPhone } = ports
   // Renders again whenever what a row's station or kind says may have changed.
   useSyncExternalStore(
@@ -1034,30 +866,26 @@ export const TakeLibrary = ({
   const { dispatch } = library
   const aboutOf = aboutWith(about, ports.names ?? NO_NAMES)
   const page = state.read.kind === "read" ? state.read.page : null
-  const homeRows: ReadonlyArray<HomeRow> = (page?.takes ?? []).map((take) => {
-    const at = stations?.station(take) ?? null
+  const homeRows = (page?.takes ?? []).map((take): HomeRow => {
     const said = aboutOf(take.id, take)
     return {
+      shape: "home",
       take,
       about: said,
       kind: said.kind,
       place: "home",
-      station: at?.name ?? null,
-      canned: at?.canned ?? false,
+      station: stations?.station(take)?.name ?? null,
       topic: topicOf(said),
       status: statusOf(take),
     }
   })
   const onHome = new Set(homeRows.map(({ take }) => take.id))
-  const phoneRows: ReadonlyArray<PhoneRow> = notYetHome(
-    phoneTakes,
-    null,
-    phone?.line ?? ""
-  )
+  const hereRows = notYetHome(phoneTakes, null, phone?.line ?? "")
     .filter((take) => !onHome.has(take.id))
-    .map((take) => {
+    .map((take): PhoneRow => {
       const said = aboutOf(take.id, { ref: null })
       return {
+        shape: "here",
         take,
         about: said,
         kind: said.kind,
@@ -1070,12 +898,13 @@ export const TakeLibrary = ({
   // Recorded on Takes itself, they are listed by the recorder (`phone`).
   const recordedHere = new Set(phoneTakes.map(({ id }) => id))
   // One home holds stays, saying so, until a read of home lists it.
-  const ownRows: ReadonlyArray<OwnRow> = ownTakes
+  const ownRows = ownTakes
     .filter(({ id }) => !onHome.has(id) && !recordedHere.has(id))
-    .map((own) => {
+    .map((own): PhoneRow => {
       const said = aboutOf(own.id, own)
       return {
-        own,
+        shape: "own",
+        take: own,
         about: said,
         kind: said.kind,
         place: own.home === true ? "home" : "phone",
@@ -1084,7 +913,6 @@ export const TakeLibrary = ({
         status: own.home === true ? undefined : "waiting",
       }
     })
-  const sorted: ReadonlyArray<Sorted> = [...phoneRows, ...ownRows, ...homeRows]
 
   if (compartment === null) {
     const listed = page?.takes.length ?? 0
@@ -1099,156 +927,141 @@ export const TakeLibrary = ({
         {page?.covers === "studio" && (
           <p className="text-muted-foreground text-sm">{WORDS.studioOnly}</p>
         )}
-        <Tiles counts={compartmentCounts(sorted)} tile={tile} />
+        <Tiles
+          counts={compartmentCounts([...hereRows, ...ownRows, ...homeRows])}
+          tile={tile}
+        />
       </div>
     )
   }
 
-  const groups = chipCounts(sorted, compartment, chips, stations?.names ?? [])
-  const shows = (each: Sorted): boolean =>
-    inCompartment(each, compartment) && underChips(each, chips)
-  const phoneShown = phoneRows.filter(shows)
-  // The phone's takes have no station, and none is on home.
-  const listsPhone = chips.place !== "home" && chips.station === null
-  // While the phone records or plays, its controls stay whatever is picked,
-  // with the take playing and none other the chips leave out.
-  const recorder =
-    phone !== undefined &&
-    records(compartment) &&
-    (listsPhone || state.phone !== "quiet")
-  const searchable = state.read.kind !== "unpaired"
+  const records = phone !== undefined && recordsIn(compartment)
+  const picks = view.picks ?? {}
   // Home searched what it heard; the phone's own are searched by what
-  // they are about, here.
-  const ownShown = ownRows.filter(
-    (each) =>
-      shows(each) &&
-      (state.asked === null || holdsWords(aboutWords(each.about), state.asked))
+  // they are about, here. The recorder keeps its own whatever is searched.
+  const found = (row: PhoneRow): boolean =>
+    state.asked === null ||
+    (row.shape === "here" && records) ||
+    holdsWords(aboutWords(row.about), state.asked)
+  const takes: ReadonlyArray<TakeRow> = named(
+    [...[...hereRows, ...ownRows].filter(found), ...homeRows].filter((row) =>
+      inCompartment(row, compartment)
+    ),
+    picks.topic ?? null
   )
-  const listedRows = ordered(
-    [...ownShown, ...homeRows.filter(shows)],
-    order,
-    at
-  )
-  // Only the topic picked, and nothing searched: then a take missing from
-  // the list is one there isn't.
-  const topic = chips.place === "phone" ? null : (chips.topic ?? null)
-  const topicGaps =
+  const kind = takesKind({
+    compartment,
+    stations: stations?.names ?? [],
+    topics: topicsOf(takes, initialChips?.topic ?? null),
+    shelf:
+      page?.takes
+        .map((take) => stations?.station(take) ?? null)
+        .find((station) => station?.canned === true)?.name ?? null,
+    recorder: records,
+  })
+  const shown = shownOf(kind, takes, view, NONE)
+  // On this phone alone, home's list says nothing.
+  const listed = picks.place === "phone" ? null : page
+  // Only the topic picked, nothing searched and every take there is to
+  // list: then a take missing from the list is one there isn't.
+  const topic = picks.topic ?? null
+  const gapRows =
     gaps !== undefined &&
     topic !== null &&
-    !anyPicked({ ...chips, topic: null }) &&
+    !anyPicked({ ...picks, topic: null }) &&
     state.asked === null &&
-    page !== null
+    listed !== null &&
+    (listed.next ?? null) === null &&
+    (listed.total > 0 || shown.rows.length > 0)
       ? gaps(
           topic.key,
-          homeRows.filter(shows).map(({ take }) => take)
-        )
-      : NO_GAPS
+          shown.rows.flatMap(({ record }) =>
+            record.shape === "home" ? [record.take] : []
+          )
+        ).map((gap): TakeRow => ({
+          shape: "gap",
+          gap,
+          topic,
+        }))
+      : []
+  const { playback } = state
+  const playing = playback.kind === "quiet" ? null : playback.id
+  // The phone's takes have no station, and none is on home.
+  const listsPhone = picks.place !== "home" && (picks.station ?? null) === null
+  const recorded = new Set(shown.elsewhere.map(rowId))
   return (
     <div className="flex flex-col gap-4">
-      <ChipBar
-        groups={groups}
-        chips={chips}
-        lead={
-          <OrderBar
-            order={order}
-            onOrder={(next) => {
-              setOrder(next)
-              dispatch({
-                type: "query",
-                query: queryOf(compartment, chips, next),
-              })
-            }}
-          />
-        }
-        onChips={(next) => {
-          // A take playing stops if its row leaves with its Stop.
-          const { playback } = state
-          const playing =
-            playback.kind === "quiet"
-              ? undefined
-              : [...homeRows, ...ownRows].find(
-                  (each) =>
-                    ("own" in each ? each.own.id : each.take.id) === playback.id
-                )
-          if (playing !== undefined && !underChips(playing, next)) {
-            dispatch({ type: "stop" })
-          }
-          setChips(next)
-          dispatch({ type: "query", query: queryOf(compartment, next, order) })
-        }}
-      />
-      {recorder && (
-        <PhoneTakes
-          phone={phone}
-          shows={(take) => {
-            // Every chip picked applies, as it does to the rows below.
-            const each = phoneRows.find((one) => one.take.id === take.id)
-            return listsPhone && each !== undefined && shows(each)
-          }}
-        />
-      )}
-      {!recorder && phoneShown.length > 0 && (
-        <ul className="flex flex-col gap-2">
-          {phoneShown.map((each) => (
-            <PhoneCard key={each.take.id} item={each} />
-          ))}
-        </ul>
-      )}
-      {searchable && chips.place !== "phone" && (
-        <form
-          role="search"
-          className="flex flex-col gap-2"
-          onSubmit={(event) => {
-            event.preventDefault()
-            dispatch({ type: "search" })
-          }}
-        >
-          <div className="flex gap-2">
-            <Input
-              type="search"
-              aria-label={WORDS.searchLabel}
-              placeholder={WORDS.searchHint}
-              value={state.draft}
-              onChange={(event) =>
-                dispatch({ type: "typed", text: event.target.value })
-              }
-            />
-            <Button type="submit" variant="outline">
-              {WORDS.search}
-            </Button>
-          </div>
-          {state.tooLong && (
-            <Notice role="alert" tone="warning">
-              {WORDS.tooLong}
-            </Notice>
-          )}
-          {state.asked !== null && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="self-start"
-              onClick={() => dispatch({ type: "newest" })}
-            >
-              {WORDS.newest}
-            </Button>
-          )}
-        </form>
-      )}
-      <Unread state={state} dispatch={dispatch} pair={pair} />
-      <Listed
-        page={chips.place === "phone" ? null : page}
-        rows={listedRows}
-        gaps={topicGaps}
-        others={phoneShown.length}
-        compartment={compartment}
-        chips={chips}
-        order={order}
+      <Said
         state={state}
-        stations={stations}
-        uses={uses}
-        row={row}
+        fetching={playback.kind === "loading" && onHome.has(playback.id)}
         dispatch={dispatch}
+      />
+      <Collection
+        kind={kind}
+        records={[...takes, ...gapRows]}
+        body={bodyOf(state, page?.covers, stations)}
+        preview={previewOf(state, dispatch)}
+        actsOf={actsOf(state, dispatch)}
+        under={underOf(uses, row)}
+        runs={NO_RUNS}
+        lead={
+          // While the phone records or plays, its controls stay whatever is
+          // picked, with the take playing and none other the chips leave out.
+          records && (listsPhone || state.phone !== "quiet") ? (
+            <PhoneTakes phone={phone} shows={({ id }) => recorded.has(id)} />
+          ) : null
+        }
+        home={{
+          view,
+          onView: (next): void => {
+            // A take playing stops if its row leaves with its Stop.
+            const stays = shownOf(kind, takes, next, NONE).rows
+            if (
+              shown.rows.some(({ id }) => id === playing) &&
+              !stays.some(({ id }) => id === playing)
+            ) {
+              dispatch({ type: "stop" })
+            }
+            setView(next)
+            dispatch({ type: "query", query: queryOf(compartment, next) })
+          },
+          search:
+            state.read.kind === "unpaired" || picks.place === "phone"
+              ? null
+              : {
+                  label: WORDS.searchLabel,
+                  hint: WORDS.searchHint,
+                  draft: state.draft,
+                  searched: state.asked !== null,
+                  refused: state.tooLong ? WORDS.tooLong : null,
+                  onType: (text) => dispatch({ type: "typed", text }),
+                  onSearch: () => dispatch({ type: "search" }),
+                  onNewest: () => dispatch({ type: "newest" }),
+                },
+          said: (
+            <>
+              <Unread state={state} dispatch={dispatch} pair={pair} />
+              {listed === null ? null : listed.total === 0 &&
+                shown.rows.length === 0 ? (
+                <p className="text-muted-foreground text-sm">{WORDS.none}</p>
+              ) : (
+                <PageSaid
+                  page={listed}
+                  asked={state.asked}
+                  view={view}
+                  studio={STUDIO_KINDS.some((studio) => studio === compartment)}
+                />
+              )}
+            </>
+          ),
+          more: moreOf(state, listed, dispatch),
+        }}
+        // Home's own answer says it listed none; the list says none is here.
+        empty={
+          (listed === null ? picks.place === "phone" : listed.takes.length > 0)
+            ? WORDS.empty(compartment)
+            : null
+        }
       />
     </div>
   )
