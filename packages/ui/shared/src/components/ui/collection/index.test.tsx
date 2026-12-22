@@ -95,6 +95,7 @@ describe("Collection", () => {
 
   it("closes a preview once its row leaves the screen, whatever took it, and never while it shows", () => {
     const stop = vi.fn()
+    const toggle = vi.fn()
     const list = (
       records: ReadonlyArray<Rec>,
       playing: string,
@@ -111,7 +112,7 @@ describe("Collection", () => {
           label: `Play ${r.id}`,
           showing: r.id === playing,
           busy: false,
-          toggle: () => undefined,
+          toggle,
           close: stop,
         })}
         atOnce={atOnce}
@@ -145,6 +146,31 @@ describe("Collection", () => {
     render(list(RECS, "a"))
     fireEvent.click(screen.getByText(COLLECTION_WORDS.select))
     expect(stop).toHaveBeenCalledTimes(3)
+    // Never by its toggle, which would start one its host had just stopped.
+    expect(toggle).not.toHaveBeenCalled()
+  })
+
+  it("leaves a preview with no close to its host when its row leaves the screen", () => {
+    const toggle = vi.fn()
+    render(
+      <Collection
+        kind={KIND}
+        records={RECS}
+        body={(r) => <Body record={r} />}
+        runs={{ again: () => 0 }}
+        preview={(r) => ({
+          kind: "preview",
+          how: "play",
+          label: `Play ${r.id}`,
+          showing: r.id === "a",
+          busy: false,
+          toggle,
+        })}
+        empty="Nothing yet"
+      />
+    )
+    fireEvent.click(screen.getByText(COLLECTION_WORDS.select))
+    expect(toggle).not.toHaveBeenCalled()
   })
 
   it("draws a long list a part at a time, and selects only what is shown", () => {

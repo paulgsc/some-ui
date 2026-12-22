@@ -56,6 +56,7 @@ import {
   MyDataReceipts,
   MyDataRecordings,
 } from "@/components/settings/device-my-data"
+import { GrowthLine } from "@/components/settings/device-my-data-charts"
 import { DeleteSheetView } from "@/components/settings/device-my-data-delete"
 
 const runtime = vi.hoisted(
@@ -676,7 +677,7 @@ describe("a kind's list as a collection (EDGES, C2642)", () => {
     ).toEqual(["Week of 2 Nov5.0 MB", "Week of 26 Oct3.0 MB"])
     drawn({ filter: null })
     expect(screen.queryByText(MY_DATA.figure.totals)).toBeNull()
-    // With its list still to come, or all of one week, they are there all the same.
+    // With its list still to come, they are there all the same.
     cleanup()
     render(
       <MyDataRecordings
@@ -691,6 +692,49 @@ describe("a kind's list as a collection (EDGES, C2642)", () => {
       />
     )
     expect(screen.getByText(MY_DATA.figure.totals)).toBeTruthy()
+  })
+
+  it("opens the growth chart while any week kept something, though home keeps nothing now", () => {
+    const way = (bytes: number): Element | null => {
+      cleanup()
+      render(
+        <GrowthLine
+          growth={[
+            { week: "2026-10-26", bytes },
+            { week: "2026-11-02", bytes: 0 },
+          ]}
+        />
+      )
+      return screen.getByText(MY_DATA.growth.title).closest("a")
+    }
+    expect(way(3 * 1024 * 1024)).toBeTruthy()
+    expect(way(0)).toBeNull()
+  })
+
+  it("stops a recording once Select takes its Stop off the screen", () => {
+    const onStop = vi.fn()
+    render(
+      <MyDataRecordings
+        onBy={vi.fn()}
+        view={{
+          ...VIEW,
+          items: VIEW.items.map((item) => ({
+            ...item,
+            where: "home" as const,
+            refused: null,
+            deletable: true,
+          })),
+        }}
+        playing={VIEW.items[0].id}
+        unread={[]}
+        onPlay={vi.fn()}
+        onStop={onStop}
+        onDelete={vi.fn()}
+      />
+    )
+    expect(onStop).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByText(COLLECTION_WORDS.select))
+    expect(onStop).toHaveBeenCalled()
   })
 
   it("takes a figure apart another way on a tap, and says it while home's list is read", () => {
