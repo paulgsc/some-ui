@@ -1,0 +1,25 @@
+{
+  "id": "C2747",
+  "made": "2026-12-22",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/video-render/src/owner-takes.ts",
+    "some-ui:packages/video-render/src/speaking.ts",
+    "some-ui:packages/video-render/src/plan.ts",
+    "some-ui:apps/www/tests/record/conversation-script.ts",
+    "some-ui:apps/www/tests/record/conversation.ts",
+    "some-ui:docs/conversation-essays.md"
+  ],
+  "chose": "Every line of a conversation is brought to -16 LUFS on its own as it is said, the loudness the owner's takes are conditioned to: the guide's and the copy of the owner's voice alike. A line whose peaks would stop it short has them limited first; one too short to measure keeps its level. It covers what both conversation recorders make, the podcast and the video cut from it.",
+  "options": [
+    "raise only the copy of the owner's voice by a fixed amount; rejected: on the next essay's lines it was about 1.8 dB quieter by its middle line and up to 5 dB on a single one, so one amount leaves some lines low and others loud",
+    "level each take in the renderer, for every kind of video; rejected for now: it would change how the weekly call and the published kinds sound, and the owner spoke of the conversation's voices",
+    "level each line as it is said (chosen)"
+  ],
+  "gray": "The owner, on the APK guide's video (2026-12-22): when it cuts to their voice, \"we need to make it a little bit louder\". How much, and against what, is Claude's reading: as loud as the guide.",
+  "undo": "Drop the `levelLine` calls in the two recorders; `conditionTake` keeps its own.",
+  "refs": [
+    "#2980",
+    "#4136"
+  ]
+}

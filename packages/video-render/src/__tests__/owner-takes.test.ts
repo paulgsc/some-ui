@@ -23,7 +23,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { TimedWord } from "@video-render/cut-list"
 import { expand, spectralGate } from "@video-render/hiss"
-import { nodePorts, rnnoiseModel } from "@video-render/node"
+import { levelTurn, nodePorts, rnnoiseModel } from "@video-render/node"
 import {
   conditionTake,
   DEFAULT_CONDITIONING,
@@ -39,6 +39,7 @@ import {
   TAKE_POLICY,
 } from "@video-render/owner-takes"
 import type { ConditionedTake, Stretch } from "@video-render/owner-takes"
+import { planMeasure, readLoudness } from "@video-render/plan"
 import { samplesOf, wavMs } from "@video-render/wav"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
@@ -1168,6 +1169,51 @@ describe("conditionTake (HOST12, HISS1)", () => {
     expect(samePath("a/./b.wav", "a//c/../b.wav")).toBe(true)
     expect(samePath("/w/a/b.wav", "a/b.wav", "/w")).toBe(true)
     expect(samePath("/x/a/b.wav", "a/b.wav", "/w")).toBe(false)
+  })
+
+  /** `name`'s loudness and length, once levelled in `root` over itself. */
+  async function levelledTurn(
+    name: string,
+    samples: Float32Array
+  ): Promise<{ readonly lufs: number; readonly ms: number | null }> {
+    const file = `turns/${name}.wav`
+    const ports = nodePorts(root)
+    await ports.mkdir("turns")
+    await writeFile(join(root, file), wavOf(samples))
+    await levelTurn(ports, root, file, file)
+    const { stderr } = await ports.ffmpeg(planMeasure(file))
+    const loudness = readLoudness(stderr)
+    expect(Number(loudness?.input_tp)).toBeLessThan(-1)
+    return {
+      lufs: Number(loudness?.input_i),
+      ms: wavMs(new Uint8Array(await readFile(join(root, file)))),
+    }
+  }
+
+  it("brings a quiet line, a loud one and a short one full of peaks to one loudness, their lengths kept (C2747)", async () => {
+    const long = takeOf(4_000, [
+      { kind: "word", fromMs: 100, toMs: 1_900 },
+      { kind: "word", fromMs: 2_100, toMs: 3_900 },
+    ])
+    // Under loudnorm's 3 s, each syllable's first 2 ms 12 dB over the rest:
+    // on its own it is left short of the loudness.
+    const short = takeOf(2_400, [
+      { kind: "word", fromMs: 100, toMs: 2_300 },
+    ]).map((x, i) => x * (i % 9_600 < 96 ? 0.8 : 0.2))
+    for (const [name, samples] of [
+      ["quiet", long.map((x) => x * 0.2)],
+      ["loud", long],
+      ["short", short],
+    ] as const) {
+      const { lufs, ms } = await levelledTurn(name, samples)
+      expect(Math.abs(lufs - TAKE_POLICY.loudnessLufs), name).toBeLessThan(1)
+      expect(ms).toBe((samples.length * 1_000) / RATE)
+    }
+  })
+
+  it("keeps a line too short to measure, rather than stop the podcast", async () => {
+    const word = takeOf(300, [{ kind: "word", fromMs: 20, toMs: 280 }])
+    expect((await levelledTurn("no", word)).ms).toBe(300)
   })
 
   /** A take conditioned twice into fresh folders: each run's output, its sum and its levels in 20 ms frames. */
