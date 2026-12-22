@@ -515,6 +515,7 @@ describe("a kind's list as a collection (EDGES, C2642)", () => {
     home: "read",
     notes: 3,
     whole: true,
+    copies: [],
     items: [
       refused("r1", "2026-11-01T10:00:00.000Z"),
       refused("r2", "2026-11-01T11:00:00.000Z"),
@@ -709,6 +710,34 @@ describe("a kind's list as a collection (EDGES, C2642)", () => {
     }
     expect(drawn(["studio"])).toBeNull()
     expect(drawn([])).toBeTruthy()
+  })
+
+  it("adds up the copies here with home silent, saying nothing of a week they reached it (C2790)", () => {
+    const [copy] = VIEW.items
+    const copies = [1, 2].map((i) => ({
+      ...copy,
+      id: `copy-${String(i)}`,
+      at: `2026-10-0${String(i * 4)}T10:00:00.000Z`,
+      where: "home" as const,
+      plays: "here" as const,
+      arrivedAt: null,
+      refused: null,
+    }))
+    render(
+      <MyDataRecordings
+        onBy={vi.fn()}
+        view={{ ...VIEW, home: "unreachable", whole: false, items: [], copies }}
+        shows={{ filter: "onHome", picks: { copy: "here" } }}
+        playing={null}
+        unread={[]}
+        onPlay={vi.fn()}
+        onStop={vi.fn()}
+      />
+    )
+    expect(screen.getAllByRole("button", { name: /^Play/ })).toHaveLength(2)
+    expect(screen.getByText(figureLine(2, copies[0].at))).toBeTruthy()
+    expect(screen.queryByText(MY_DATA.figure.phoneOnly)).toBeNull()
+    expect(screen.queryByText(MY_DATA.figure.by.arrived)).toBeNull()
   })
 
   it("stops a recording once Select takes its Stop off the screen", () => {

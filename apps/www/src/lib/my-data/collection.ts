@@ -18,11 +18,11 @@ import { formatSize } from "@some-ui/core-utils"
  * Each recording's preview (Play) and its own acts are the page's, which
  * holds the runtime. Every word is `./words`'.
  */
-import type { FigureKind, Narrowing } from "@some-ui/shared"
-import { declareFigures, ownKey, viewOfSearch } from "@some-ui/shared"
+import type { FigureKind, Measure, Narrowing } from "@some-ui/shared"
+import { declareFigures, inView, ownKey, viewOfSearch } from "@some-ui/shared"
 
 import { offersDelete } from "./deleting"
-import type { KindItem, Of, Where } from "./model"
+import type { KindItem, KindView, Of, Where } from "./model"
 import { isKind, isOnHome, mondayHereOf, mondayOf, WHERE_ORDER } from "./model"
 import type { ReceiptPage } from "./receipt-kind"
 import { kindPage } from "./receipt-kind"
@@ -81,7 +81,7 @@ export type RecordingFigures = FigureKind<
   Side,
   "again",
   RecordingParts,
-  "room" | "count"
+  "room" | "here" | "count"
 >
 
 /** Which recordings a figure counts. */
@@ -108,7 +108,7 @@ export const recordingsOf = (
     Side,
     "again",
     RecordingParts,
-    "room" | "count"
+    "room" | "here" | "count"
   >(
     {
       id: (item) => item.id,
@@ -215,6 +215,8 @@ export const recordingsOf = (
           by: (item) => (item.wentAt === null ? item.bytes : 0),
           say: formatSize,
         },
+        // The copy here takes its room, whatever home did with its own.
+        here: { by: (item) => item.bytes, say: formatSize },
         count: { by: () => 1, say: recordingsCount },
       },
     }
@@ -222,6 +224,24 @@ export const recordingsOf = (
 
 /** The recordings' figures, for what only reads a view and its parts. */
 export const RECORDINGS: RecordingFigures = recordingsOf(null)
+
+/** Whether `view` counts only what is on this phone, wherever else it is kept. */
+export const ofCopies = ({ picks }: RecordingsView): boolean =>
+  picks?.copy === "here"
+
+/** The recordings `shows` counts of those the page has in hand. */
+export const recordsOf = (
+  figures: RecordingFigures,
+  { items, copies }: Pick<KindView, "items" | "copies">,
+  shows: RecordingsView
+): ReadonlyArray<KindItem> =>
+  inView(figures, ofCopies(shows) ? [...items, ...copies] : items, shows)
+
+/** The room `shows` adds up: this phone's copies', or what is kept. */
+export const roomOf = (
+  { measures }: RecordingFigures,
+  shows: RecordingsView
+): Measure<KindItem> => (ofCopies(shows) ? measures.here : measures.room)
 
 /** The view a link names: `kind` from the page's address, the rest its words. */
 export const recordingsView = (

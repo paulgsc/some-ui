@@ -175,16 +175,18 @@ const JobsRow = (): JSX.Element => (
 
 /**
  * A refused note's line, opening it among its kind's in My data (EDGES,
- * #4171): those home didn't take, or the kind's whole page for one tried
- * again, which is no longer among those, and one whose copy was gone, which
- * may not be. Plain for one an earlier build kept without saying what it was,
- * and in a build without the page (A3).
+ * #4171): those home didn't take, or the kind's whole page for one that may
+ * not be among those: tried again, its copy gone, or one home keeps another
+ * recording for. A recording deleted where it was made stays listed here and
+ * is in neither. Plain for one an earlier build kept without saying what it
+ * was, and in a build without the page (A3).
  */
 const RefusedLine = ({ refusal }: { refusal: VoiceRefusal }): JSX.Element => {
   const { note, because, retrying } = refusal
   if (note === undefined || !hasAudience("apk"))
     return <span>{refusedLine(refusal)}</span>
-  const among = retrying !== true && because !== "gone"
+  const among =
+    retrying !== true && because !== "gone" && because !== "other-recording"
   return (
     <RecordingsRoute
       view={{

@@ -16,6 +16,7 @@ const row = (over: Partial<LaneRow>): LaneRow => ({
   label: "Finished sessions",
   value: "3 on home",
   on: "home",
+  refused: 0,
   more: [],
   ...over,
 })
@@ -35,6 +36,12 @@ describe("laneFigure", () => {
     expect(laneFigure(row({ on: "none" })).opens).toEqual(plain)
     expect(laneFigure(row({ kind: "voice", on: "phone" })).opens).toEqual(plain)
     expect(laneFigure(row({ kind: "ideas", on: "phone" })).opens).toEqual(plain)
+    // Those home didn't take are here: on this phone's page, not home's.
+    const refused = { on: "none", refused: 2 } as const
+    expect(laneFigure(row({ kind: "episodeNotes", ...refused })).opens).toEqual(
+      { kind: "open", page: "episodeNotes" }
+    )
+    expect(laneFigure(row({ kind: "ideas", ...refused })).opens).toEqual(plain)
     // This phone's own page has them, paired or not.
     expect(laneFigure(row({ on: "phone" })).opens.kind).toBe("open")
   })

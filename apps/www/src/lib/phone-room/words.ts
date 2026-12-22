@@ -65,6 +65,7 @@ export const PHONE_ROOM = {
   homeToo: "Home has them too",
   /** Ones home wouldn't take: their own page tries each again where it can. */
   refused: "Each has Try again on its page, where that can help.",
+  unknown: "This phone is still reading where they are.",
   other: {
     name: "Everything else",
     line: "What else the app keeps for itself, and recordings My data doesn't list, such as takes not sent yet (a week's, an interview's, a new idea's), a reflection still being saved, and Studio's project takes home has, which leave as you chose in Studio.",

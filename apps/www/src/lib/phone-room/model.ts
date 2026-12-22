@@ -22,6 +22,7 @@
 import type { TakePlace } from "@some-ui/voice-capture"
 
 import type { StorageUse } from "@/lib/device-backend/storage"
+import type { RecordingsView } from "@/lib/my-data/collection"
 import type { Of, PhoneNote, PhoneRead } from "@/lib/my-data/model"
 import { KINDS } from "@/lib/my-data/model"
 
@@ -36,6 +37,18 @@ export type KindRoom = {
   /** Its parts together. */
   readonly bytes: number
 }
+
+/**
+ * My data's list of `kind`'s copies on this phone, kept at `place`, or all of
+ * them (null). A copy home has too is one of home's with a copy here.
+ */
+export const viewOf = (kind: Of, place: TakePlace | null): RecordingsView =>
+  place === null || place === "home"
+    ? {
+        filter: place === null ? null : "onHome",
+        picks: { kind, copy: "here" },
+      }
+    : { filter: null, picks: { kind, place } }
 
 export type Breakdown = {
   /** The figure: the database plus the WebView's estimate. */

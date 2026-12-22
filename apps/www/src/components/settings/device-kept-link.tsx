@@ -73,8 +73,8 @@ export const KeptLink = forwardRef<HTMLAnchorElement, KeptLinkProps>(
       case "sittings": {
         return <Link ref={ref} to="/journal/episodes/making" {...link} />
       }
-      case "interviewWeeks": {
-        return <Link ref={ref} to="/jobs/interview/past" {...link} />
+      case "interviewWeek": {
+        return <Link ref={ref} to="/jobs/interview" {...link} />
       }
       case "episodeNotes": {
         return <Link ref={ref} to="/journal/feedback" {...link} />

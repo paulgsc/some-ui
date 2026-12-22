@@ -530,6 +530,8 @@ export type LaneRow = {
   readonly value: string
   /** What that says: some on home, none yet, or this phone alone. */
   readonly on: "home" | "none" | "phone"
+  /** How many home didn't take, still on this phone. */
+  readonly refused: number
   /** Said under it: what is in it, where new ones stay, how many didn't go. */
   readonly more: ReadonlyArray<string>
 }
@@ -565,6 +567,7 @@ function rowOf(row: Row, facts: LaneFacts): LaneRow {
     kind: row.kind,
     label: row.label,
     ...said,
+    refused,
     more: [
       ...(row.what === undefined ? [] : [row.what]),
       ...(!facts.paired && said.on === "home"

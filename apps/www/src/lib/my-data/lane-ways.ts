@@ -32,8 +32,8 @@ export const LANE_WAYS: Readonly<Record<LaneKind, LaneWay>> = {
   jobs: KEPT_WAYS.jobs,
   interviewWeeks: {
     kind: "open",
-    page: "interviewWeeks",
-    line: WORDS.interviewWeeks,
+    page: "interviewWeek",
+    line: WORDS.interviewWeek,
   },
   voice: { kind: "open", page: "recordings", line: WORDS.recordings },
   ideas: KEPT_WAYS.ideas,
@@ -60,12 +60,14 @@ export function laneFigure({
   value,
   on,
   more,
+  refused,
 }: LaneRow): Figure<KeptPage> {
   const way = LANE_WAYS[kind]
-  // None yet, or only here where the page lists home's: nothing to open.
+  // None yet, or none on home where the page lists home's: nothing to open.
+  // Those home didn't take are still on this phone, so its own page has them.
   const nothing =
     way.kind === "open" &&
-    (on === "none" || (on === "phone" && HOMES.has(way.page)))
+    (HOMES.has(way.page) ? on !== "home" : on === "none" && refused === 0)
   const opened = way.kind === "open" && !nothing
   const line = [...more, ...(opened ? [way.line] : [])].join(" ")
   return {

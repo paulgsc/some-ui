@@ -29,7 +29,7 @@ export type KeptPage =
   | "rustCards"
   | "rustWeek"
   | "sittings"
-  | "interviewWeeks"
+  | "interviewWeek"
   | "episodeNotes"
   | "recordings"
 

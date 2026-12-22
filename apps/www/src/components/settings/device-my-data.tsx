@@ -42,7 +42,6 @@ import {
   CHIP_BAR,
   Collection,
   FigureCard,
-  inView,
   listOfFigure,
   measured,
   Notice,
@@ -77,8 +76,11 @@ import {
 import type { RecordingParts, RecordingsView } from "@/lib/my-data/collection"
 import {
   NOT_ARRIVED,
+  ofCopies,
   recordingsOf,
   recordingsView,
+  recordsOf,
+  roomOf,
   sendsAgain,
   viewName,
   widerView,
@@ -506,6 +508,7 @@ const MadeOf = ({
   by,
   onBy,
   phoneRead,
+  homeRead,
 }: {
   figures: ReturnType<typeof recordingsOf>
   records: ReadonlyArray<KindItem>
@@ -514,11 +517,15 @@ const MadeOf = ({
   onBy: (by: keyof RecordingParts) => void
   /** Every store on this phone has said what it holds. */
   phoneRead: boolean
+  /** Home has said when each of them reached it. */
+  homeRead: boolean
 }): JSX.Element | null => {
-  // With a store not read yet, one of its copies would read as not here.
+  // With a store not read yet, one of its copies would read as not here;
+  // and a copy home hasn't listed doesn't say when it reached home.
   const groups = apartBy(figures, records, view).filter(
-    (name) => phoneRead || name !== "copy"
+    (name) => (phoneRead || name !== "copy") && (homeRead || name !== "arrived")
   )
+  const room = roomOf(figures, view)
   const group = groups.find((name) => name === by) ?? groups.at(0)
   if (group === undefined) return null
   return (
@@ -542,21 +549,19 @@ const MadeOf = ({
         </div>
       )}
       <ul className="flex flex-col gap-2">
-        {partsOf(figures, records, view, group, figures.measures.room).map(
-          (part) => (
-            <li key={part.key}>
-              <FigureCard
-                Link={recordingsLink()}
-                share={part.share}
-                figure={figureOf(part.view, {
-                  value: figures.measures.room.say(part.amount),
-                  label: part.label,
-                  line: recordingsCount(part.records.length),
-                })}
-              />
-            </li>
-          )
-        )}
+        {partsOf(figures, records, view, group, room).map((part) => (
+          <li key={part.key}>
+            <FigureCard
+              Link={recordingsLink()}
+              share={part.share}
+              figure={figureOf(part.view, {
+                value: room.say(part.amount),
+                label: part.label,
+                line: recordingsCount(part.records.length),
+              })}
+            />
+          </li>
+        ))}
       </ul>
     </Section>
   )
@@ -567,13 +572,16 @@ const AT_ONCE = 30
 
 /** The views whose recordings are all this phone's, so home's list adds none. */
 const phoneAlone = ({ filter, picks }: RecordingsView): boolean =>
-  filter === "notHome" || (picks?.place != null && !isOnHome(picks.place))
+  filter === "notHome" ||
+  picks?.copy === "here" ||
+  (picks?.place != null && !isOnHome(picks.place))
 
 /** The views whose recordings are all home's, which this phone can't count alone. */
 const homesAlone = ({ filter, picks }: RecordingsView): boolean =>
-  filter === "onHome" ||
-  (picks?.place != null && isOnHome(picks.place)) ||
-  (picks?.arrived != null && picks.arrived !== NOT_ARRIVED)
+  picks?.copy !== "here" &&
+  (filter === "onHome" ||
+    (picks?.place != null && isOnHome(picks.place)) ||
+    (picks?.arrived != null && picks.arrived !== NOT_ARRIVED))
 
 /**
  * The recordings a figure counts (C2779): the number, what it's made of, and
@@ -636,7 +644,8 @@ export const MyDataRecordings = ({
     deletes: onDelete !== undefined,
     ofOne: of !== null,
   })
-  const records = inView(figures, view.items, shows)
+  const records = recordsOf(figures, view, shows)
+  const room = roomOf(figures, shows)
   // What is counted is in hand: this phone's, and home's where any is its.
   // With home's side not known, this phone's are still counted, and said to
   // be only that, but where the page is of what home holds.
@@ -649,8 +658,7 @@ export const MyDataRecordings = ({
     unread !== null &&
     unread.length > 0 &&
     records.length === 0 &&
-    // Which of home's have a copy here waits on those stores too.
-    (!homesAlone(shows) || shows.picks?.copy != null)
+    !homesAlone(shows)
   const whole = inHand && !waits
   // Home's newest show at once; with none in hand, the list waits.
   const hidden = !whole && reading && records.length === 0
@@ -740,9 +748,7 @@ export const MyDataRecordings = ({
         <>
           <div>
             <p className="text-4xl font-semibold tabular-nums">
-              {figures.measures.room.say(
-                measured(figures.measures.room, records)
-              )}
+              {room.say(measured(room, records))}
             </p>
             <p className="text-muted-foreground text-sm">
               {figureLine(records.length, since)}
@@ -760,6 +766,7 @@ export const MyDataRecordings = ({
             by={by}
             onBy={onBy}
             phoneRead={unread.length === 0}
+            homeRead={!ofCopies(shows) || view.copies.length === 0}
           />
         </>
       ) : reading ? (

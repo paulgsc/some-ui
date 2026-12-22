@@ -79,7 +79,7 @@ export const KEPT_WAY_WORDS = {
     "Opens the video you're making, your shows, and videos with takes still on this phone. Time spent is inside each one.",
   /** Every recording on home, which other phones' are among. */
   recordings: "Opens every recording home keeps, other phones' too.",
-  interviewWeeks: "Opens your past interview weeks on this phone.",
+  interviewWeek: "Opens the interview week open now.",
   episodeNotes: "Opens your notes on episodes.",
   shelf:
     "No page lists these: keeping one more in a Korean lesson opens what you kept there.",

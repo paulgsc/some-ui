@@ -21,12 +21,13 @@ import type { TakePlace } from "@some-ui/voice-capture"
 
 import { hasAudience } from "@/lib/build-profile"
 import { using } from "@/lib/limits/words"
-import type { Of, Where } from "@/lib/my-data"
+import type { Where } from "@/lib/my-data"
 import { WHERE_ORDER } from "@/lib/my-data"
 import type { RecordingsView } from "@/lib/my-data/collection"
 import { KIND_NAMES, recordingsCount, WHERE_WORDS } from "@/lib/my-data/words"
 import type { Breakdown, KindRoom, PhoneRoom } from "@/lib/phone-room"
 import { phoneRoom } from "@/lib/phone-room"
+import { viewOf } from "@/lib/phone-room/model"
 import { LEAVES, PHONE_ROOM as W, UNCOUNTED } from "@/lib/phone-room/words"
 import { screenRefreshers } from "@/lib/pull-refresh/refreshers"
 import { KeptLink } from "@/components/settings/device-kept-link"
@@ -43,16 +44,8 @@ const placeLine = ({ of, parts }: KindRoom, place: TakePlace): string =>
     recordingsCount(parts[place].count),
     ...(place === "home" ? [LEAVES[of]] : []),
     ...(place === "refused" ? [W.refused] : []),
+    ...(place === "unknown" ? [W.unknown] : []),
   ].join(". ")
-
-/** The view of My data that lists `kind`'s copies on this phone, at `place` alone when it is given. */
-const viewOf = (kind: Of, place: TakePlace | null): RecordingsView =>
-  place === null || place === "home"
-    ? {
-        filter: place === null ? null : "onHome",
-        picks: { kind, copy: "here" },
-      }
-    : { filter: null, picks: { kind, place } }
 
 const opens = (view: RecordingsView): Figure<string>["opens"] => ({
   kind: "open",
