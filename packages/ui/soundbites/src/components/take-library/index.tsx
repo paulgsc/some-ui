@@ -61,7 +61,11 @@ import type {
   TopicGap,
 } from "@soundbites/lib/library/kind"
 import { rowId, statusOf, takesKind } from "@soundbites/lib/library/kind"
-import type { TakeNames, TakeOf } from "@soundbites/lib/library/kinds"
+import type {
+  TakeNames,
+  TakeOf,
+  TakeTopic,
+} from "@soundbites/lib/library/kinds"
 import { NO_NAMES, portAbout } from "@soundbites/lib/library/kinds"
 import type {
   LibraryIntent,
@@ -278,9 +282,10 @@ const AboutTake = ({
           .join(" · ")}
       </span>
       {about.kind === "note" && about.picks.length > 0 && (
-        <span className="flex flex-wrap gap-1">
+        <span role="list" className="flex flex-wrap gap-1">
           {about.picks.map((pick) => (
             <span
+              role="listitem"
               key={pick}
               className="bg-muted rounded-full px-2 py-0.5 text-xs"
             >
@@ -295,8 +300,8 @@ const AboutTake = ({
 
 /**
  * A take's words on its row: what it was said for, what home heard in it or
- * where it waits, and where it stands. Spans throughout, so it can sit in a
- * row's control.
+ * where it waits, and where it stands. Spans throughout, since the list
+ * draws it inside one.
  */
 const TakeBody = ({
   row,
@@ -661,12 +666,8 @@ function actsOf(
       {
         kind: "act",
         label: HEAR_AGAIN_WORDS.ask,
-        // One ask at a time: while one is out, the notice over the list says so.
-        run: (): void => {
-          if (state.hearAgain.asking === null) {
-            dispatch({ type: "hearAgain", id: take.id })
-          }
-        },
+        // While one ask is out the runtime takes no other, and says so.
+        run: () => dispatch({ type: "hearAgain", id: take.id }),
       },
     ]
   }
@@ -751,6 +752,31 @@ const Said = ({
 )
 
 const NONE: ReadonlySet<string> = new Set()
+
+/**
+ * `rows` with one name for each topic, whoever told of it: the one the page
+ * was opened on or picked, else home's, else this phone's, which may know a
+ * game only by its day.
+ */
+function named(
+  rows: ReadonlyArray<HomeRow | PhoneRow>,
+  picked: TakeTopic | null
+): ReadonlyArray<HomeRow | PhoneRow> {
+  const topics = new Map<string, TakeTopic>()
+  const told = [
+    picked,
+    ...rows.filter(({ shape }) => shape === "home").map(({ topic }) => topic),
+    ...rows.map(({ topic }) => topic),
+  ]
+  for (const topic of told) {
+    if (topic != null && !topics.has(topic.key)) topics.set(topic.key, topic)
+  }
+  return rows.map((row) =>
+    row.topic == null
+      ? row
+      : { ...row, topic: topics.get(row.topic.key) ?? row.topic }
+  )
+}
 
 /** The view the page opens on: newest first, under the chips it opens with. */
 const openingOf = (picks: TakePicks = {}): TakeView => ({
@@ -886,10 +912,12 @@ export const TakeLibrary = ({
     state.asked === null ||
     (row.shape === "here" && records) ||
     holdsWords(aboutWords(row.about), state.asked)
-  const takes: ReadonlyArray<TakeRow> = [
-    ...[...hereRows, ...ownRows].filter(found),
-    ...homeRows,
-  ].filter((row) => inCompartment(row, compartment))
+  const takes: ReadonlyArray<TakeRow> = named(
+    [...[...hereRows, ...ownRows].filter(found), ...homeRows].filter((row) =>
+      inCompartment(row, compartment)
+    ),
+    picks.topic ?? null
+  )
   const kind = takesKind({
     compartment,
     stations: stations?.names ?? [],
@@ -920,8 +948,7 @@ export const TakeLibrary = ({
         ).map((gap): TakeRow => ({
           shape: "gap",
           gap,
-          // The takes' own word for the topic, so an order by it holds both.
-          topic: shown.rows[0]?.record.topic ?? topic,
+          topic,
         }))
       : []
   const { playback } = state

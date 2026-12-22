@@ -305,11 +305,7 @@ const OnConveyor = (): JSX.Element => {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-bold">On the conveyor</h1>
-      <TakeLibrary
-        ports={CONVEYOR_PORTS}
-        pair={null}
-        row={sortingRow}
-      />
+      <TakeLibrary ports={CONVEYOR_PORTS} pair={null} row={sortingRow} />
     </div>
   )
 }

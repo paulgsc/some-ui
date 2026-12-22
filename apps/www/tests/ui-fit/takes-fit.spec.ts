@@ -1,7 +1,7 @@
 /**
  * Does Studio's Takes, in compartments, fit the phone? (TAKES3, #3069.)
  * Each fixture (`./phone-page/takes.tsx`) at each of the phone's sizes,
- * held sideways included: the tiles, a compartment's cards under the chip
+ * held sideways included: the tiles, a compartment's takes under the chip
  * bar (which scrolls sideways on its own, and nothing else may), the
  * conveyor's with each take's moves under it, and a phone not paired.
  *

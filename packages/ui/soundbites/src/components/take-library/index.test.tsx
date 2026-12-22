@@ -83,6 +83,8 @@ function home(more: Partial<TakesHome> = {}): TakesHome {
   }
 }
 
+const NO_TAKES = { takes: [], full: false }
+
 const settle = (): Promise<void> => act(() => Promise.resolve())
 
 describe("Takes on home (ST32)", () => {
@@ -868,6 +870,65 @@ describe("one home for every take", () => {
     expect(screen.queryByText("Later moment")).toBeNull()
   })
 
+  it("shows nothing the game holds with no bite while home has more takes to show, since its bite may be among them", async () => {
+    const paged = home({
+      takes: (_q, _wanted, after) =>
+        Promise.resolve({
+          kind: "read",
+          page: {
+            takes: after === "older" ? [] : [BITE],
+            total: 4,
+            matched: null,
+            by: "newest",
+            next: after === "older" ? null : "older",
+          },
+        }),
+    })
+    render(
+      <TakeLibrary
+        ports={ports({ home: paged })}
+        pair={null}
+        compartment="bite"
+        initialChips={{
+          topic: { key: "game:401772", label: "49ers vs Rams", asks: true },
+        }}
+        gaps={() => [{ key: "m1", at: BITE.recordedAt, body: "A moment" }]}
+      />
+    )
+    await settle()
+    expect(screen.queryByText("A moment")).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: C.more }))
+    await settle()
+    expect(screen.getByText("A moment")).toBeTruthy()
+  })
+
+  it("names a game as the page opened on it does, though a bite still on the phone knows only its day", async () => {
+    render(
+      <TakeLibrary
+        ports={ports({
+          names: undefined,
+          onPhone: onPhone([
+            {
+              ...OWN,
+              of: "game",
+              ref: "401772",
+              fields: { started: "2026-11-16T20:00:00.000Z" },
+            },
+          ]),
+        })}
+        pair={null}
+        compartment="bite"
+        initialChips={{
+          topic: { key: "game:401772", label: "49ers vs Rams", asks: true },
+        }}
+      />
+    )
+    await settle()
+    expect(
+      screen.getByRole("button", { name: /^49ers vs Rams\s*2$/ })
+    ).toBeTruthy()
+  })
+
   it("orders newest, oldest, or by what each is about", async () => {
     render(<TakeLibrary ports={ports()} pair={null} compartment="bite" />)
     await settle()
@@ -1002,6 +1063,36 @@ describe("one home for every take", () => {
     await settle()
     // Home's copy ("take"), not the phone's ("own").
     expect(played[0]?.size).toBe(4)
+  })
+
+  it("offers no Play on home's takes while the phone records", async () => {
+    const { pattern } = simulatedPattern({
+      options: {
+        ...ONE_TAKE,
+        takes: { per: "many", max: 40, full: "make-room" },
+      },
+    })
+    render(
+      <TakeLibrary
+        ports={ports({
+          phone: {
+            pattern,
+            line: "here",
+            getSnapshot: () => NO_TAKES,
+            subscribe: (): (() => void) => () => undefined,
+          },
+        })}
+        pair={null}
+        compartment="all"
+      />
+    )
+    await settle()
+    expect(screen.getAllByRole("button", { name: W.play })).toHaveLength(4)
+    fireEvent.click(
+      screen.getByRole("button", { name: TAKE_WORDS.buttonLabel.ready })
+    )
+    await settle()
+    expect(screen.queryByRole("button", { name: W.play })).toBeNull()
   })
 
   it("applies every chip picked to the takes recorded here, as to the rest", async () => {

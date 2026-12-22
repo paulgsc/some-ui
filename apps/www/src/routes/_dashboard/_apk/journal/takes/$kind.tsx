@@ -131,7 +131,7 @@ function missedOf(
 }
 
 /**
- * One compartment of Studio's Takes (TAKES3, #3069): its takes as cards,
+ * One compartment of Studio's Takes (TAKES3, #3069): its takes in one list,
  * each saying what it was said for (TAKES2, #3068), under chips for where
  * each is, its station, what it is about and how it stands, each with its
  * count, in the order picked (#3219). `?about=` (as home keys it,
