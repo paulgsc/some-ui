@@ -476,9 +476,13 @@ export const Collection = <
         : shown.chips.some((chip) => chip.picked)
           ? WORDS.noneUnder
           : props.empty
-  // A lone chip, not picked, would filter nothing.
+  // A lone chip that every record shown has would filter nothing.
+  const showing =
+    shown.elsewhere.length +
+    shown.rows.filter((row) => row.role === "record").length
   const grouped =
-    shown.chips.length > 1 || shown.chips.some((chip) => chip.picked)
+    shown.chips.length > 1 ||
+    shown.chips.some((chip) => chip.picked || chip.count < showing)
 
   return (
     <div className="space-y-3">

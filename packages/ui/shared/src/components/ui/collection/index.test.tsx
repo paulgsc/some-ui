@@ -383,9 +383,13 @@ describe("Collection", () => {
       onMore: vi.fn(),
       onReadAgain: vi.fn(),
     }
-    const list = (over: Partial<Home> = {}, records = ROWS): JSX.Element => (
+    const list = (
+      over: Partial<Home> = {},
+      records = ROWS,
+      kind = KEPT
+    ): JSX.Element => (
       <Collection
-        kind={KEPT}
+        kind={kind}
         records={records}
         body={(r) => <span data-testid="body">{`${r.shape} ${r.id}`}</span>}
         under={(r) => <span>{`under ${r.id}`}</span>}
@@ -463,6 +467,23 @@ describe("Collection", () => {
       render(list({ view: { order: "newest", filter: null, picks } }))
       expect(names()).toEqual(["moment m"])
       expect(screen.getByText(W.noneUnder)).not.toBeNull()
+    })
+
+    it("offers a lone chip only where some record lacks its value", () => {
+      const { rerender } = render(list({}, [ROWS[0]!]))
+      expect(screen.queryByRole("group", { name: W.groups })).toBeNull()
+      const some: typeof KEPT = {
+        ...KEPT,
+        groups: {
+          place: {
+            of: (r) => (r.id === "h" ? r.shape : null),
+            key: (place) => place,
+            label: (place) => place,
+          },
+        },
+      }
+      rerender(list({}, ROWS, some))
+      expect(screen.getByRole("button", { name: /^home/ })).not.toBeNull()
     })
 
     it("lets a record that left the list go from the selection for good", () => {
