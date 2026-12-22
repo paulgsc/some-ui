@@ -5,7 +5,7 @@
  */
 import { spawnSync } from "node:child_process"
 import { existsSync } from "node:fs"
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { setTimeout } from "node:timers/promises"
@@ -15,6 +15,7 @@ import {
   readingsPath,
   withChapters,
 } from "@rust-rounds/lib/formats/chapter"
+import { READING_SOURCES } from "@rust-rounds/lib/formats/reading"
 import { READINGS_FROM } from "@rust-rounds/lib/formats/week-id"
 import type {
   Pages,
@@ -80,6 +81,24 @@ export type Published =
   | { readonly ok: true; readonly said: string }
   | { readonly ok: false; readonly why: string }
 
+/** Whose the published passages are, and the notice each licence asks for. */
+const LICENCES = "rust-readings/LICENSES.md"
+
+/** Each source `made` quotes that the licences at `path` don't link to. */
+async function unnamedIn(
+  path: string,
+  made: ReadingsFile
+): Promise<ReadonlyArray<string>> {
+  const licences = existsSync(path) ? await readFile(path, "utf8") : ""
+  return Object.values(READING_SOURCES)
+    .filter(
+      ({ root }) =>
+        made.chapters.some(({ url }) => new URL(url).href.startsWith(root)) &&
+        !licences.includes(`(${root})`)
+    )
+    .map(({ name }) => name)
+}
+
 /** One try at it, in `tree`: a checkout of this run's own, made here. */
 async function publishIn(
   tree: string,
@@ -112,6 +131,12 @@ async function publishIn(
     : null
   if (held?.success === false)
     return { ok: false, why: `${path} there isn't a week's readings` }
+  const unnamed = await unnamedIn(join(tree, LICENCES), made)
+  if (unnamed.length > 0)
+    return {
+      ok: false,
+      why: `${LICENCES} there doesn't name ${unnamed.join(", ")}: its licence asks for its notice with every copy`,
+    }
   await mkdir(dirname(file), { recursive: true })
   await writeFile(file, jsonText(withChapters(held?.data ?? null, made)))
   const refused =

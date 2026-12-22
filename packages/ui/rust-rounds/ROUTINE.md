@@ -120,7 +120,9 @@ week's chapters in `paulgsc/testing` (RR40, #4156), which is public.
 - `put` publishes it once the week is in, through a clone of
   `paulgsc/testing` that can push: add the repository with `add_repo` (push
   access), clone it to `<run>/testing`, and give `put`
-  `--testing <run>/testing`. It commits and pushes there itself.
+  `--testing <run>/testing`. It commits and pushes there itself. It
+  publishes nothing while `rust-readings/LICENSES.md` there doesn't name
+  every source quoted: their licences ask for their notice with every copy.
 - When only the publishing fails, run the same `put` again. If it still
   fails, say so in the summary with the reason: the week is in, and each of
   its readings opens its source instead.
@@ -472,8 +474,13 @@ deliberation screens). Both were in place before this section reached
     a passage be quoted with attribution, which code writes.
   - `what`: its title, the idea in a few words. `part`: which part of the
     source, exactly ("Capture modes, the list of four"). `why`: why it matters
-    for this question. Never say or hint which option it favours, here or in
-    `plain`.
+    for this question.
+  - **Give nothing away.** A reading opens beside exercises whose results are
+    still hidden. So `what`, `part`, `why`, `plain` and the passage you choose
+    never say or hint which option a fork favours, what an exercise comes to
+    (a starter's `expect`, what a what-if's run shows) or the answer to one
+    of its `clarity` questions. Explain the idea and leave the result to the
+    owner; when a passage states it, choose another.
   - `url`: the page with the anchor of the heading the passage is under. A
     page's own opening, before any heading with an anchor, takes no anchor.
   - `passage`: which part of that section, `{"from","to"}`: the first words

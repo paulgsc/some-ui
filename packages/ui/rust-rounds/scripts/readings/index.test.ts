@@ -5,7 +5,8 @@
  * the same chapters again, another run's push since the clone was made, a
  * file there that isn't readings, a guard that refuses, or a commit that
  * can't be made, and the same try again once it's put right, a clone of
- * something else, and one with work of its own.
+ * something else, one with work of its own, and a source the licences
+ * there don't name.
  */
 import { spawnSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
@@ -22,6 +23,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { publish } from "."
 
 const WEEK = "2027-w02"
+const LICENCES = "rust-readings/LICENSES.md"
 
 const file = (...ids: Array<string>): ReadingsFile =>
   readingsFile(
@@ -83,6 +85,7 @@ describe("publishing a week's readings", () => {
     mkdirSync(bare, { recursive: true })
     git(bare, "init", "-q", "--bare", "-b", "main")
     elsewhere("scripts/guard.py", "raise SystemExit(0)\n")
+    elsewhere(LICENCES, "[std](https://doc.rust-lang.org/std/)\n")
   })
   afterEach(() => {
     vi.unstubAllEnvs()
@@ -135,6 +138,25 @@ describe("publishing a week's readings", () => {
       why: "too big",
     })
     expect(published()).toEqual(["z-1"])
+  })
+
+  it("publishes nothing until the licences there name every source quoted", async () => {
+    const dir = clone()
+    const refused = {
+      ok: false,
+      why: expect.stringMatching(
+        /LICENSES\.md there doesn't name The Rust standard library's documentation/
+      ),
+    }
+    elsewhere(LICENCES, "[book](https://doc.rust-lang.org/book/)\n")
+    expect(await publish(file("a-1"), dir)).toMatchObject(refused)
+    const other = clone()
+    git(other, "rm", "-q", LICENCES)
+    git(other, "commit", "-q", "-m", "gone")
+    git(other, "push", "-q", "origin", "HEAD:main")
+    expect(await publish(file("a-1"), dir)).toMatchObject(refused)
+    elsewhere(LICENCES, "[std](https://doc.rust-lang.org/std/)\n")
+    expect(await publish(file("a-1"), dir)).toMatchObject({ ok: true })
   })
 
   it("publishes on the next try once what stopped it is put right", async () => {

@@ -5,7 +5,7 @@
  *
  * They are content given to practise on, never the record: first in, first
  * out at their kind's cap (`CONTENT_CACHES.readings`). What leaves is still
- * published, and comes back when its week is opened with a connection.
+ * published; the phone opens only the week open now, so it isn't missed.
  *
  * `takeReadings` fetches a week's when the phone lacks a chapter one of its
  * tickets names, a folded-in ticket's included. The app does it for
