@@ -13,8 +13,8 @@
  * in its own words.
  *
  * Device build only, like this module (`build.paths.ts`): the study list
- * (`./phone-study-list`) picks `useHomeLetGo` behind an inline `import.meta.env.VITE_DEVICE_BACKEND ===
- * "true"`.
+ * (`./phone-study-list`) picks `useHomeLetGo` behind an inline
+ * `import.meta.env.VITE_DEVICE_BACKEND === "true"`.
  */
 import type { JSX, ReactNode } from "react"
 import type { Intent } from "@some-ui/intent-kit"

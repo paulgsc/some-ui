@@ -36,6 +36,14 @@ export const STUDY_LIST = {
   more: "More",
   moreFor: (name: string): string => `More for ${name}`,
   duplicate: "Duplicate",
+  /**
+   * Said while a copy is under way, named by its session: stopping the wait
+   * doesn't stop the copy.
+   */
+  duplicating: (name: string): string =>
+    `Making a copy of ${name}. If you stop waiting, it still shows in your list if it's made.`,
+  /** The wait's way out. */
+  stopWaiting: "Stop waiting",
   letGo: "Let it go",
   /** "Let it go" where sessions are not this phone's own record. */
   plain: {

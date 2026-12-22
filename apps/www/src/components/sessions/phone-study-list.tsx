@@ -16,6 +16,8 @@
  */
 import type { JSX, ReactNode } from "react"
 import { useState } from "react"
+import type { Intent } from "@some-ui/intent-kit"
+import { matchIntent, waiting } from "@some-ui/intent-kit"
 import type { ActEdge, PreviewEdge } from "@some-ui/shared"
 import {
   Badge,
@@ -26,11 +28,13 @@ import {
   SheetHeader,
   SheetTitle,
   useConfirmSheet,
+  WaitingNotice,
 } from "@some-ui/shared"
+import { useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { Copy, Plus, Trash2 } from "lucide-react"
 
-import { useIntent } from "@/lib/intent"
+import { useAsyncIntent, useIntent } from "@/lib/intent"
 import { failureOf } from "@/lib/intent/render"
 import type { Reflection } from "@/lib/session-reflection"
 import {
@@ -46,9 +50,10 @@ import {
   STUDY_SESSIONS,
   targetOf,
 } from "@/lib/study-list"
+import { duplicateSession } from "@/lib/study-list/duplicate"
 import { STATUS_LABEL, STUDY_LIST } from "@/lib/study-list/words"
 import type { SessionRecord } from "@/lib/tenant"
-import { useDeleteSession, useDuplicateSession } from "@/lib/tenant"
+import { sessionsKey, useDeleteSession } from "@/lib/tenant"
 import { HandOffStrip } from "@/components/reflection/hand-off-strip"
 import { ReflectionSheet } from "@/components/reflection/reflection-sheet"
 import { SessionReflectionsRow } from "@/components/reflection/session-reflections-row"
@@ -164,6 +169,15 @@ function usePlainLetGo(session: SessionRecord): LetGoControl {
 const useLetGo: (session: SessionRecord) => LetGoControl =
   import.meta.env.VITE_DEVICE_BACKEND === "true" ? useHomeLetGo : usePlainLetGo
 
+function isWorking<T>(state: Intent<T>): boolean {
+  return matchIntent(state, {
+    idle: () => false,
+    working: () => true,
+    succeeded: () => false,
+    failed: () => false,
+  })
+}
+
 /**
  * One session's own acts, as its row had them: its menu, Duplicate, "Let it
  * go" and what each says over the list. Mounted once its menu is first
@@ -180,13 +194,29 @@ const SessionActs = ({
   onClose: () => void
 }): JSX.Element => {
   const letGo = useLetGo(session)
-  const duplicate = useIntent(useDuplicateSession(), {
-    presentation: "interactive",
-  })
-  // Not grayed while it copies: the menu closes on the tap, so a second
-  // copy takes a second tap, and the copy has no deadline to wait out.
+  const queryClient = useQueryClient()
+  // While a copy is under way, Duplicate is gray and the wait is said, with
+  // its way out: Stop waiting drops the wait and its late result (the copy
+  // still shows in the list once it is made, as the wait says), and
+  // Duplicate offers itself again.
+  const duplicate = useAsyncIntent(
+    (id: string) =>
+      duplicateSession(id, () => {
+        void queryClient.invalidateQueries({ queryKey: sessionsKey })
+      }),
+    { presentation: "interactive" }
+  )
+  const duplicating = isWorking(duplicate.state)
   return (
     <>
+      <WaitingNotice
+        waiting={
+          duplicating
+            ? waiting(WORDS.duplicating(session.name), duplicate.letGo)
+            : null
+        }
+        letGoLabel={WORDS.stopWaiting}
+      />
       {letGo.lines}
       {failureOf(duplicate.state)}
       <Sheet
@@ -203,9 +233,10 @@ const SessionActs = ({
             <Button
               variant="ghost"
               className="h-12 justify-start gap-3 text-base"
+              disabled={duplicating}
               onClick={() => {
                 onClose()
-                duplicate.start(session.id)
+                if (!duplicating) duplicate.start(session.id)
               }}
             >
               <Copy className="size-5" aria-hidden />

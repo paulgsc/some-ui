@@ -15,6 +15,7 @@ describe("the study list's words", () => {
       ...strings(STUDY_LIST),
       ...strings(STATUS_LABEL),
       STUDY_LIST.moreFor("Evening reading"),
+      STUDY_LIST.duplicating("Evening reading"),
       STUDY_LIST.plain.question("Evening reading"),
     ]
     for (const words of all) expect(words).not.toMatch(MACHINERY)
