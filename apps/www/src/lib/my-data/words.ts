@@ -74,9 +74,9 @@ export const KEPT_WAY_WORDS = {
   self: "Opens your history, from the day tracking began.",
   korean:
     "Opens your word sets. The rest of this record can't be opened here yet.",
-  week: "Opens the newest week on this phone, or the cards when it has none. Earlier weeks can't be opened here yet.",
+  week: "Opens the week open now, or the cards when this phone has none. Earlier weeks can't be opened here yet.",
   sittings:
-    "Opens your videos made in sittings. Time spent is inside each one.",
+    "Opens the video you're making, your shows, and videos with takes still on this phone. Time spent is inside each one.",
   noPage: "There's no page for these on this phone yet.",
   homeCant: "Home can't show these on this phone yet.",
 } as const
