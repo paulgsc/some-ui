@@ -1079,7 +1079,8 @@
             "server:apps/servers/file_host/src/rust_rounds/pass.rs#a_toolchain_changed_mid_pass_keeps_nothing",
             "server:apps/servers/file_host/src/rust_rounds/pass.rs#no_runner_on_this_machine_is_not_an_error_and_every_program_waits",
             "server:apps/servers/file_host/src/rust_rounds.rs#the_lever_is_said_when_it_moves_and_not_every_pass",
-            "server:apps/servers/file_host/src/rust_rounds.rs#no_runner_is_said_once_and_its_end_once"
+            "server:apps/servers/file_host/src/rust_rounds.rs#no_runner_is_said_once_and_its_end_once",
+            "server:infra/prometheus/rules/home.test.yml#RustRoundsStale"
           ],
           "watch": {
             "by": "alert",
@@ -7072,6 +7073,11 @@
           "says": "Every program reaches an outcome of its own, kept on home, and an error reaches the owner (RC1).",
           "status": "live",
           "ref": "server:apps/servers/file_host/src/rust_rounds/pass.rs"
+        },
+        {
+          "says": "The recorder stamps each wake, paused or not, and RustRoundsStale tells Slack when it has not woken for 12 minutes: an interval, its longest pass and a minute (server#1182).",
+          "status": "live",
+          "ref": "server:infra/prometheus/rules/home.yml"
         }
       ],
       "checks": []
