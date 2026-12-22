@@ -8,9 +8,10 @@
  * published, and comes back when its week is opened with a connection.
  *
  * `takeReadings` fetches a week's when the phone lacks a chapter one of its
- * tickets names, a folded-in ticket's included. The Rust Rounds lane does it
- * for the week open now, so it reads away from home without having been
- * opened first, and the week's screen does it again (`weekReadings`).
+ * tickets names, a folded-in ticket's included. The app does it for
+ * the week open now (`followReadings`, apps/www), so it reads away from home
+ * without having been opened first, and the week's screen does it again
+ * (`weekReadings`).
  */
 import type { Chapter, ReadingsFile } from "@rust-rounds/lib/formats/chapter"
 import { ReadingsFileSchema } from "@rust-rounds/lib/formats/chapter"
