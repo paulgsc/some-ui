@@ -1,5 +1,6 @@
 import type { ChangeEvent, FC } from "react"
 import { useEffect, useState, useSyncExternalStore } from "react"
+import type { HomeSessionFiles } from "@leetype/lib/leetype/home-files"
 import type {
   OpenedSessionFile,
   PickState,
@@ -11,6 +12,9 @@ import { waiting } from "@some-ui/intent-kit"
 import { Button, Notice, RefusalNotice, WaitingNotice } from "@some-ui/shared"
 import { FolderOpen } from "lucide-react"
 
+import { Findings } from "./findings"
+import { HomeFiles } from "./home-files"
+
 type SessionFilePickerProps = {
   /** Fixed for the card's life: the runtime is made once per mount. */
   store: SessionFileStore
@@ -21,6 +25,12 @@ type SessionFilePickerProps = {
    * and the list says what it is.
    */
   samples?: boolean
+  /**
+   * The paired home's session files; absent when the phone isn't paired.
+   * Fixed for the card's life, as `store` is: a host keys the card by its
+   * `key`.
+   */
+  home?: HomeSessionFiles
   /** A held file the learner chose to play. */
   onPlay: (opened: OpenedSessionFile) => void
   className?: string
@@ -72,11 +82,19 @@ export const SessionFilePicker: FC<SessionFilePickerProps> = ({
   store,
   hint,
   samples = false,
+  home,
   onPlay,
   className,
 }) => {
-  const [runtime] = useState(() => new SessionFilePickRuntime(store))
-  const { held, pick } = useSyncExternalStore(
+  const [runtime] = useState(
+    () => new SessionFilePickRuntime(store, undefined, undefined, home)
+  )
+  const {
+    held,
+    pick,
+    home: listed,
+    keeping,
+  } = useSyncExternalStore(
     runtime.subscribe,
     runtime.getSnapshot,
     runtime.getSnapshot
@@ -155,6 +173,15 @@ export const SessionFilePicker: FC<SessionFilePickerProps> = ({
           ))}
         </ul>
       )}
+      {/* Until the phone's own list is read, which of home's it lacks isn't known. */}
+      {home !== undefined && held.kind === "ready" && (
+        <HomeFiles
+          runtime={runtime}
+          home={listed}
+          keeping={keeping}
+          held={held.files}
+        />
+      )}
       <WaitingNotice
         waiting={
           pick.kind === "reading" ? waiting(READING, runtime.letGoPick) : null
@@ -170,21 +197,8 @@ export const SessionFilePicker: FC<SessionFilePickerProps> = ({
           dismissible={settled}
         >
           <p className="text-pretty">{status}</p>
-          {pick.kind === "kept" && pick.findings.length > 0 && (
-            <details className="mt-1">
-              <summary className="cursor-pointer text-muted-foreground">
-                The content lint found something; the session still plays
-              </summary>
-              <ul className="mt-1 list-disc space-y-0.5 pl-5 text-muted-foreground">
-                {pick.findings.map((finding) => (
-                  <li
-                    key={`${finding.code} ${finding.screen} ${finding.message}`}
-                  >
-                    {finding.screen}: {finding.message}
-                  </li>
-                ))}
-              </ul>
-            </details>
+          {pick.kind === "kept" && (
+            <Findings title={pick.title} findings={pick.findings} />
           )}
         </Notice>
       )}

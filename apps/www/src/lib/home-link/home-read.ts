@@ -6,9 +6,8 @@
  * why, a `404` is a home that serves no such route yet (`older`), any other
  * status but `200`, or a body `schema` doesn't read, is `unreadable`.
  */
-import type { HomeAnswer } from "@some-ui/core-utils"
+import type { HomeAnswer, HomeRead } from "@some-ui/core-utils"
 import { readAs } from "@some-ui/core-utils"
-import type { HomeRead } from "@some-ui/soundbites"
 import type { z } from "zod"
 
 import type { Asked } from "./while-busy"

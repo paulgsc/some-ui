@@ -148,4 +148,67 @@ describe("SessionFilePicker", () => {
       await screen.findByRole("list", { name: "Sample sessions" })
     ).toBeTruthy()
   })
+
+  it("lists what home has at a tap, and keeps the ones chosen", async () => {
+    const files = ["t1-01", "t1-02", "t1-03"].map((name) => ({
+      name: `${name}.json`,
+      title: `Title ${name}`,
+      oneLine: "One line.",
+      keptAt: "2026-12-01T00:00:00.000Z",
+    }))
+    const held = [
+      {
+        name: "t1-01",
+        title: "Title t1-01",
+        oneLine: "One line.",
+        pickedAt: "2026-10-01T09:00:00.000Z",
+      },
+    ]
+    const list = vi.fn(() =>
+      Promise.resolve({ kind: "read" as const, value: files })
+    )
+    render(
+      <SessionFilePicker
+        store={{
+          list: () => Promise.resolve([...held]),
+          keep: (file): Promise<"kept"> => {
+            held.push({ ...file, pickedAt: "2026-12-02T09:00:00.000Z" })
+            return Promise.resolve("kept")
+          },
+          read: () => Promise.resolve(VALID),
+        }}
+        home={{
+          key: "pairing-1",
+          list,
+          read: () => Promise.resolve({ kind: "read", value: VALID }),
+        }}
+        onPlay={vi.fn()}
+      />
+    )
+    const look = await screen.findByRole("button", {
+      name: "See what home has",
+    })
+    expect(list).not.toHaveBeenCalled()
+    fireEvent.click(look)
+
+    // The one on this phone already isn't offered again.
+    await screen.findByRole("button", {
+      name: "Keep Title t1-02 on this phone",
+    })
+    expect(
+      screen.queryByRole("button", { name: "Keep Title t1-01 on this phone" })
+    ).toBeNull()
+
+    fireEvent.click(screen.getByRole("button", { name: "Select" }))
+    fireEvent.click(screen.getByRole("button", { name: "Select all" }))
+    fireEvent.click(screen.getByRole("button", { name: /^Keep on this phone/ }))
+    expect(
+      await screen.findByText(
+        "Kept 2 sessions on this phone. They play offline."
+      )
+    ).toBeTruthy()
+    expect(
+      await screen.findByText("Every session home listed is on this phone.")
+    ).toBeTruthy()
+  })
 })

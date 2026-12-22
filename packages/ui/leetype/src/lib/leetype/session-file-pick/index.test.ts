@@ -1,4 +1,9 @@
 import type {
+  HomeFileRead,
+  HomeSessionFile,
+  HomeSessionFiles,
+} from "@leetype/lib/leetype/home-files"
+import type {
   HeldSessionFile,
   KeepOutcome,
   PickedSessionFile,
@@ -11,7 +16,7 @@ import {
 import { AB_FIXTURES } from "@leetype/lib/leetype/session-file/__tests__/fixtures"
 import { SessionFileSchema } from "@leetype/types/session-file"
 import { PICKED_FILE_MAX_BYTES } from "@some-ui/intent-kit"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 const VALID = JSON.stringify(AB_FIXTURES[1]?.raw)
 const FILE = SessionFileSchema.parse(AB_FIXTURES[1]?.raw)
@@ -194,7 +199,7 @@ describe("SessionFilePickRuntime", () => {
     await settle()
     expect(runtime.getSnapshot().pick).toEqual({
       kind: "refused",
-      reason: "Couldn't keep that file on this phone. Try again.",
+      reason: "Couldn't keep t1 on this phone. Try again.",
     })
 
     const full = new SessionFilePickRuntime(
@@ -207,7 +212,7 @@ describe("SessionFilePickRuntime", () => {
     expect(full.getSnapshot().pick).toEqual({
       kind: "full",
       refusal: {
-        said: "This phone is full: free some space, then pick the file again.",
+        said: "This phone is full: free some space, then try again.",
         wayOut: { kind: "open", page: "phoneStorage" },
       },
     })
@@ -254,6 +259,8 @@ describe("SessionFilePickRuntime", () => {
     expect(runtime.getSnapshot()).toEqual({
       held,
       pick: { kind: "keeping", name: "third" },
+      home: { kind: "unasked" },
+      keeping: { getting: [], report: null },
     })
   })
 
@@ -267,6 +274,319 @@ describe("SessionFilePickRuntime", () => {
     expect(runtime.getSnapshot().held).toMatchObject({
       kind: "ready",
       files: [{ name: "t1" }],
+    })
+  })
+})
+
+/** A paired home over a map of files, whose reads a test can hold or refuse. */
+function homeWith(
+  answers: Readonly<Record<string, HomeFileRead | Promise<HomeFileRead>>>
+): HomeSessionFiles & { asked: Array<string>; files: Array<HomeSessionFile> } {
+  const asked: Array<string> = []
+  const files = Object.keys(answers).map((name) => ({
+    name,
+    title: `Title of ${name}`,
+    oneLine: "One line.",
+    keptAt: "2026-12-01T00:00:00.000Z",
+  }))
+  return {
+    key: "pairing-1",
+    asked,
+    files,
+    list: (): ReturnType<HomeSessionFiles["list"]> => {
+      asked.push("list")
+      return Promise.resolve({ kind: "read", value: files })
+    },
+    read: (name): Promise<HomeFileRead> => {
+      asked.push(name)
+      return Promise.resolve(answers[name] ?? { kind: "gone" })
+    },
+  }
+}
+
+const READ: HomeFileRead = { kind: "read", value: VALID }
+
+describe("home's files", () => {
+  const runtimeOver = (
+    home: HomeSessionFiles,
+    store: SessionFileStore = memoryStore()
+  ): SessionFilePickRuntime =>
+    new SessionFilePickRuntime(store, () => AT, undefined, home)
+
+  it("asks home nothing until a tap, then once while an ask is on its way", async () => {
+    const home = homeWith({ "t1-01.json": READ })
+    const runtime = runtimeOver(home)
+    runtime.start()
+    await settle()
+    expect(home.asked).toEqual([])
+    runtime.look()
+    runtime.look()
+    await settle()
+    expect(home.asked).toEqual(["list"])
+    expect(runtime.getSnapshot().home).toEqual({
+      kind: "listed",
+      files: home.files,
+    })
+  })
+
+  it("keeps what was listed when a later ask brings none, or is let go", async () => {
+    const home = homeWith({ "t1-01.json": READ })
+    const list = vi
+      .fn<HomeSessionFiles["list"]>()
+      .mockResolvedValueOnce({ kind: "read", value: home.files })
+      .mockResolvedValueOnce({ kind: "away" })
+      .mockResolvedValueOnce({ kind: "read", value: [] })
+    const runtime = runtimeOver({ ...home, list })
+    runtime.look()
+    await settle()
+    runtime.look()
+    await settle()
+    expect(runtime.getSnapshot().home).toEqual({
+      kind: "unlisted",
+      why: "away",
+      files: home.files,
+    })
+    runtime.look()
+    runtime.letGoLook()
+    await settle()
+    expect(runtime.getSnapshot().home).toEqual({
+      kind: "listed",
+      files: home.files,
+    })
+  })
+
+  const named = (
+    home: { readonly files: ReadonlyArray<HomeSessionFile> },
+    name: string
+  ): HomeSessionFile => {
+    const file = home.files.find((one) => one.name === name)
+    if (file === undefined) throw new Error(`no ${name}`)
+    return file
+  }
+  /** A read a test lets come when it says. */
+  const held = (): {
+    read: Promise<HomeFileRead>
+    come: (read: HomeFileRead) => void
+  } => {
+    let come: (read: HomeFileRead) => void = () => undefined
+    const read = new Promise<HomeFileRead>((resolve) => {
+      come = resolve
+    })
+    return { read, come: (as) => come(as) }
+  }
+
+  it("keeps one under its name, playable, and says so", async () => {
+    const store = memoryStore()
+    const home = homeWith({ "t1-01.json": READ })
+    const runtime = runtimeOver(home, store)
+    const file = named(home, "t1-01.json")
+    runtime.keepFromHome(file)
+    expect(runtime.getSnapshot().keeping).toEqual({
+      getting: [file],
+      report: null,
+    })
+    await settle()
+    expect(runtime.getSnapshot().keeping).toMatchObject({
+      getting: [],
+      report: {
+        kept: [`Kept ${FILE.title} on this phone. It plays offline.`],
+        left: [],
+      },
+    })
+    expect(store.bodies.get("t1-01")).toBe(VALID)
+    expect(runtime.getSnapshot().held).toMatchObject({
+      files: [{ name: "t1-01" }],
+    })
+  })
+
+  it("keeps every one tapped while others come, a tap twice being one, beside a pick from storage", async () => {
+    const store = memoryStore()
+    const first = held()
+    const home = homeWith({
+      "t1-01.json": first.read,
+      "t1-02.json": READ,
+      "t1-03.json": { kind: "gone" },
+    })
+    const runtime = runtimeOver(home, store)
+    for (const name of ["t1-01", "t1-02", "t1-02", "t1-03"]) {
+      runtime.keepFromHome(named(home, `${name}.json`))
+    }
+    runtime.pick(picked("t9-01.json", VALID))
+    await settle()
+    expect(runtime.getSnapshot().pick).toMatchObject({ kind: "kept" })
+    first.come(READ)
+    await settle()
+    expect(new Set(store.bodies.keys())).toEqual(
+      new Set(["t1-01", "t1-02", "t9-01"])
+    )
+    expect(home.asked).toEqual(["t1-01.json", "t1-02.json", "t1-03.json"])
+  })
+
+  it("keeps nothing of what was let go while it came, and takes the same file again", async () => {
+    const store = memoryStore()
+    const first = held()
+    const home = homeWith({ "t1-01.json": first.read, "t1-02.json": READ })
+    const runtime = runtimeOver(home, store)
+    runtime.keepFromHome(named(home, "t1-01.json"))
+    runtime.keepFromHome(named(home, "t1-02.json"))
+    await settle()
+    runtime.letGoKeeping()
+    expect(runtime.getSnapshot().keeping.getting).toEqual([])
+    // Tapped again while its first read is still out: that read isn't its.
+    runtime.keepFromHome(named(home, "t1-01.json"))
+    first.come(READ)
+    await settle()
+    expect(home.asked).toEqual(["t1-01.json", "t1-01.json"])
+    expect([...store.bodies.keys()]).toEqual(["t1-01"])
+    expect(runtime.getSnapshot().keeping.report?.kept).toHaveLength(1)
+  })
+
+  it("says once what came before the rest was let go, the late read adding nothing", async () => {
+    const late = held()
+    const home = homeWith({ "t1-01.json": READ, "t1-02.json": late.read })
+    const runtime = runtimeOver(home)
+    runtime.keepFromHome(named(home, "t1-01.json"))
+    runtime.keepFromHome(named(home, "t1-02.json"))
+    await settle()
+    runtime.letGoKeeping()
+    const said = runtime.getSnapshot().keeping.report
+    expect(said?.kept).toHaveLength(1)
+    late.come(READ)
+    await settle()
+    expect(runtime.getSnapshot().keeping.report).toBe(said)
+  })
+
+  it("counts a file tapped just before among those picked together", async () => {
+    const store = memoryStore()
+    const first = held()
+    const home = homeWith({ "t1-01.json": first.read, "t1-02.json": READ })
+    const runtime = runtimeOver(home, store)
+    runtime.look()
+    await settle()
+    runtime.keepFromHome(named(home, "t1-01.json"))
+    const many = runtime.keepManyFromHome(["t1-01.json", "t1-02.json"])
+    first.come(READ)
+    await expect(many).resolves.toBe(2)
+    expect([...store.bodies.keys()]).toEqual(["t1-01", "t1-02"])
+    // The list says how many; the report adds no line of its own.
+    expect(runtime.getSnapshot().keeping.report).toMatchObject({
+      kept: [],
+      left: [],
+    })
+  })
+
+  it("still keeps what was asked for once the person has left the card", async () => {
+    const store = memoryStore()
+    const first = held()
+    const home = homeWith({ "t1-01.json": first.read, "t1-02.json": READ })
+    const runtime = runtimeOver(home, store)
+    runtime.look()
+    await settle()
+    const many = runtime.keepManyFromHome(["t1-01.json", "t1-02.json"])
+    await settle()
+    runtime.cancel()
+    first.come(READ)
+    await expect(many).resolves.toBe(2)
+    expect([...store.bodies.keys()]).toEqual(["t1-01", "t1-02"])
+  })
+
+  it("knows the session it holds, laid out otherwise, from another under its name", async () => {
+    const store = memoryStore()
+    const home = homeWith({
+      "t1-01.json": READ,
+      "t1-02.json": {
+        kind: "read",
+        value: JSON.stringify({ ...FILE, title: "Another" }),
+      },
+    })
+    const runtime = runtimeOver(home, store)
+    for (const name of ["t1-01", "t1-02"]) {
+      await store.keep(
+        {
+          name,
+          title: FILE.title,
+          oneLine: FILE.oneLine,
+          body: JSON.stringify(JSON.parse(VALID), null, 2),
+        },
+        AT
+      )
+    }
+    runtime.keepFromHome(named(home, "t1-01.json"))
+    await settle()
+    expect(runtime.getSnapshot().keeping.report?.kept).toEqual([
+      `${FILE.title} is already on this phone.`,
+    ])
+    runtime.keepFromHome(named(home, "t1-02.json"))
+    await settle()
+    expect(runtime.getSnapshot().keeping.report?.left).toEqual([
+      expect.stringMatching(
+        /^This phone already holds a different file named t1-02\./
+      ),
+    ])
+  })
+
+  it("keeps many in turn, passing over one home lost, and one tapped beside them after", async () => {
+    const store = memoryStore()
+    const home = homeWith({
+      "t1-01.json": READ,
+      "t1-02.json": { kind: "gone" },
+      "t1-03.json": READ,
+      "t1-04.json": READ,
+    })
+    const runtime = runtimeOver(home, store)
+    runtime.look()
+    await settle()
+    const many = runtime.keepManyFromHome([
+      "t1-01.json",
+      "t1-02.json",
+      "t1-03.json",
+    ])
+    runtime.keepFromHome(named(home, "t1-04.json"))
+    await expect(many).resolves.toBe(2)
+    await settle()
+    expect([...store.bodies.keys()]).toEqual(["t1-01", "t1-03", "t1-04"])
+    expect(runtime.getSnapshot().keeping.report).toMatchObject({
+      kept: [`Kept ${FILE.title} on this phone. It plays offline.`],
+      left: ["Title of t1-02.json wasn't kept: home no longer has it."],
+    })
+  })
+
+  it("stops many at what the next would meet too: no answer, or a full phone", async () => {
+    const names = ["t1-01.json", "t1-02.json", "t1-03.json"]
+    const away = homeWith({
+      "t1-01.json": { kind: "away" },
+      "t1-02.json": READ,
+      "t1-03.json": READ,
+    })
+    const runtime = runtimeOver(away)
+    runtime.look()
+    await settle()
+    await expect(runtime.keepManyFromHome(names)).resolves.toBe(0)
+    expect(away.asked).toEqual(["list", "t1-01.json"])
+    expect(runtime.getSnapshot().keeping.report?.left).toEqual([
+      expect.stringMatching(/^Title of t1-01.json wasn't kept: home didn't/),
+      "2 more weren't kept.",
+    ])
+
+    const home = homeWith({
+      "t1-01.json": READ,
+      "t1-02.json": READ,
+      "t1-03.json": READ,
+    })
+    const full = runtimeOver(home, {
+      ...memoryStore(),
+      keep: () => Promise.resolve("full"),
+    })
+    full.look()
+    await settle()
+    await expect(full.keepManyFromHome(names)).resolves.toBe(0)
+    expect(home.asked).toEqual(["list", "t1-01.json"])
+    expect(full.getSnapshot().keeping.report).toMatchObject({
+      left: [
+        "Title of t1-01.json wasn't kept: this phone is full.",
+        "2 more weren't kept.",
+      ],
+      full: { wayOut: { page: "phoneStorage" } },
     })
   })
 })
