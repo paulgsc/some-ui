@@ -223,7 +223,13 @@ describe("the recordings' figures (C2779)", () => {
       picks: { kind: "studio", week: "2026-12-14" },
     })
     expect(
-      searchOfView(recordingsView(null, { show: "x", week: "1" }))
+      searchOfView(
+        recordingsView(null, {
+          show: "x",
+          week: "2026-99-99",
+          arrived: "2026-12-09",
+        })
+      )
     ).toEqual({})
   })
 
@@ -235,10 +241,15 @@ describe("the recordings' figures (C2779)", () => {
     expect(viewName(deep)).toBe(
       `${MY_DATA.figure.onHome}, ${KIND_NAMES.studio}, ${MY_DATA.figure.week("14 Dec")}`
     )
-    const up = widerView(deep)
-    expect(up === null ? null : viewName(up)).toBe(
-      `${MY_DATA.figure.onHome}, ${KIND_NAMES.studio}`
-    )
+    // The page over it lists the part this one was.
+    expect(widerView(deep)).toEqual({
+      view: { filter: "onHome", picks: { kind: "studio" } },
+      by: "week",
+    })
+    expect(widerView(recordingsView("studio", { place: "going" }))).toEqual({
+      view: { filter: null, picks: { place: "going" } },
+      by: "kind",
+    })
     expect(widerView({ filter: "onHome" })).toBeNull()
     expect(widerView({ filter: null, picks: { kind: "lens" } })).toBeNull()
     expect(viewName({ filter: null })).toBe(MY_DATA.figure.every)

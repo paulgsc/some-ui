@@ -237,6 +237,7 @@ export function phoneDeleting(): Deleting {
   deleting ??= createDeleting({
     deleteNotes,
     letGo: (of, ids) => {
+      phoneMyData().deleted(ids)
       for (const hear of deletedHearers) hear(ids)
       return letGoDeleted(of, ids)
     },

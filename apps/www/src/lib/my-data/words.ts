@@ -146,8 +146,9 @@ export const MY_DATA = {
     /** While home is asked for the rest of its list. */
     reading: "Asking home for the whole list…",
     /** Home's side isn't known: its own line, over the page, says why. */
-    notCounted:
-      "What home keeps isn't known just now, so nothing is added up. These are the ones on this phone.",
+    notCounted: "What home keeps isn't known just now, so nothing is added up.",
+    /** The same, where this phone's are counted without it. */
+    phoneOnly: "What home keeps isn't counted here.",
     /** Home's list came only in part, or not at all, so nothing is added up. */
     partly: (shown: number, total: number): string =>
       `Only ${String(shown)} of ${String(total)} could be listed, so what they're made of isn't shown. Drag down to try again.`,

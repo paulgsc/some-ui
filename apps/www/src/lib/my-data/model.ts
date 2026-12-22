@@ -528,6 +528,50 @@ export const needsEvery = (
   every: EveryNote | null
 ): boolean => !homeNotesOf(of, kept, every).whole
 
+/** Home's counts and newest without the recordings `ids` names, which it just deleted: `every` finds those past its newest. */
+export function withoutDeleted(
+  kept: HomeKept,
+  every: EveryNote | null,
+  of: Of | null,
+  ids: ReadonlySet<string>
+): { readonly kept: HomeKept; readonly every: EveryNote | null } {
+  const newest = of === null ? [] : (kept.notes ?? [])
+  const gone = new Map(
+    [
+      ...(every?.notes ?? []),
+      ...newest.flatMap((note) => (of === null ? [] : [{ ...note, of }])),
+    ].flatMap((note) => (ids.has(note.id) ? [[note.id, note] as const] : []))
+  )
+  return {
+    kept: {
+      ...kept,
+      kinds: kept.kinds.flatMap((kind) => {
+        const its = [...gone.values()].filter((note) => note.of === kind.of)
+        const notes = kind.notes - its.length
+        if (notes <= 0) return []
+        return [
+          {
+            ...kind,
+            notes,
+            bytes: its.reduce(
+              (n, note) => n - (note.recordingLetGoAt === null ? note.size : 0),
+              kind.bytes
+            ),
+            setAside:
+              kind.setAside -
+              its.filter((note) => note.setAsideAt !== null).length,
+          },
+        ]
+      }),
+      notes: kept.notes?.filter((note) => !ids.has(note.id)) ?? null,
+    },
+    every:
+      every === null
+        ? null
+        : { ...every, notes: every.notes.filter((note) => !ids.has(note.id)) },
+  }
+}
+
 /** What home heard in `note`: words, none (heard, and silent), or not yet. */
 function heardOf(note: KeptNote): Heard {
   if (note.heard === undefined) return { kind: "unsaid" }

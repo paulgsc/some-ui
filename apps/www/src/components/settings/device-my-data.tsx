@@ -76,6 +76,7 @@ import {
 } from "@/lib/my-data"
 import type { RecordingParts, RecordingsView } from "@/lib/my-data/collection"
 import {
+  NOT_ARRIVED,
   recordingsOf,
   recordingsView,
   sendsAgain,
@@ -250,6 +251,8 @@ export const MyDataOverview = ({
   unread?: PhoneRead["unread"] | null
 }): JSX.Element => {
   const Link = recordingsLink()
+  // Until both sides are in, none counted isn't none.
+  const counting = overview.home === "reading" || unread === null
   const most = Math.max(...overview.kinds.map((kind) => kind.bytes), 1)
   return (
     <div className="space-y-5">
@@ -291,7 +294,10 @@ export const MyDataOverview = ({
           figure={figureOf(
             { filter: null },
             {
-              value: String(overview.recordings),
+              value:
+                counting && overview.recordings === 0
+                  ? MY_DATA.unknown
+                  : String(overview.recordings),
               label: MY_DATA.tiles.recordings,
             },
             overview.recordings === 0
@@ -300,7 +306,9 @@ export const MyDataOverview = ({
       </div>
       <Section title={MY_DATA.recordings}>
         {overview.kinds.length === 0 ? (
-          <p className="text-muted-foreground text-sm">{MY_DATA.none}</p>
+          <p className="text-muted-foreground text-sm">
+            {counting ? null : MY_DATA.none}
+          </p>
         ) : (
           <ul className="flex flex-col gap-2">
             {overview.kinds.map((kind) => (
@@ -520,6 +528,13 @@ const PHONE_PLACES = WHERE_ORDER.filter(
 const phoneAlone = ({ filter, picks }: RecordingsView): boolean =>
   filter === "notHome" || PHONE_PLACES.some((place) => place === picks?.place)
 
+/** The views whose recordings are all home's, which this phone can't count alone. */
+const homesAlone = ({ filter, picks }: RecordingsView): boolean =>
+  filter === "onHome" ||
+  picks?.place === "home" ||
+  picks?.place === "aside" ||
+  (picks?.arrived != null && picks.arrived !== NOT_ARRIVED)
+
 /**
  * The recordings a figure counts (C2779): the number, what it's made of, and
  * the recordings under that, a collection (`lib/my-data`'s `recordingsOf`,
@@ -580,7 +595,19 @@ export const MyDataRecordings = ({
   })
   const records = inView(figures, view.items, shows)
   // What is counted is in hand: this phone's, and home's where any is its.
-  const whole = unread !== null && (view.whole || phoneAlone(shows))
+  // With home's side not known, this phone's are still counted, and said to
+  // be only that, but where the page is of what home holds.
+  const away = view.home !== "read" && view.home !== "reading"
+  const alone = away && !phoneAlone(shows) && !homesAlone(shows)
+  const whole = unread !== null && (view.whole || phoneAlone(shows) || alone)
+  const hidden = !whole && reading
+  // What plays has its Stop on its row: gone from the list, it stops.
+  const lost =
+    playing !== null &&
+    (hidden || !records.some((record) => record.id === playing))
+  useEffect(() => {
+    if (lost) onStop()
+  }, [lost, onStop])
   /** Why nothing is added up, once nothing more is being read. */
   const partly =
     unread === null
@@ -666,6 +693,11 @@ export const MyDataRecordings = ({
             <p className="text-muted-foreground text-sm">
               {figureLine(records.length, since)}
             </p>
+            {alone ? (
+              <p className="text-muted-foreground text-sm">
+                {MY_DATA.figure.phoneOnly}
+              </p>
+            ) : null}
           </div>
           <MadeOf
             figures={figures}
@@ -680,7 +712,7 @@ export const MyDataRecordings = ({
       ) : (
         <p className="text-muted-foreground text-sm">{partly}</p>
       )}
-      {!whole && reading ? null : (
+      {hidden ? null : (
         <Section title={MY_DATA.figure.list}>
           <Collection
             // Another view's list starts again at its first rows.
@@ -705,7 +737,7 @@ export const MyDataRecordings = ({
                 : (ids): void => onDelete(of, ids)
             }
             // Of part of a list, it can't be said that there are none.
-            empty={whole ? MY_DATA.kind.empty : null}
+            empty={whole && !alone ? MY_DATA.kind.empty : null}
           />
         </Section>
       )}
@@ -776,12 +808,12 @@ export const MyDataHeading = ({
   up = null,
 }: {
   title: string
-  up?: RecordingsView | null
+  up?: ReturnType<typeof widerView>
 }): JSX.Element => {
   const back = (
     <>
       <ChevronLeft className="size-4" aria-hidden />
-      {up === null ? MY_DATA.kind.back : viewName(up)}
+      {up === null ? MY_DATA.kind.back : viewName(up.view)}
     </>
   )
   const look =
@@ -793,7 +825,7 @@ export const MyDataHeading = ({
           {back}
         </Link>
       ) : (
-        <RecordingsRoute view={up} className={look}>
+        <RecordingsRoute view={up.view} by={up.by} className={look}>
           {back}
         </RecordingsRoute>
       )}
@@ -829,9 +861,6 @@ const RecordingsList = ({
   )
   const state = useMyData(page, note)
   const data = phoneMyData()
-  // What plays has its Stop on its row, which another view may not list.
-  const shown = pageOfView(shows)
-  useEffect(() => data.stop, [data, shown])
   const { sheet, deleting } = useDeleting()
   const takeUses = phoneTakeUses()
   const uses = useSyncExternalStore(takeUses.subscribe, takeUses.getSnapshot)

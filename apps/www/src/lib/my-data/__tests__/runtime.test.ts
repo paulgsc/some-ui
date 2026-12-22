@@ -4,6 +4,7 @@ import { simulatedPage } from "@some-ui/voice-capture/testing"
 import { describe, expect, it } from "vitest"
 
 import type { EveryNote, HomeReading, Of, PhoneRead } from "@/lib/my-data/model"
+import { kindOf } from "@/lib/my-data/model"
 import type { MyDataPorts } from "@/lib/my-data/runtime"
 import { createMyData } from "@/lib/my-data/runtime"
 import type { Page } from "@/lib/my-data/state"
@@ -264,6 +265,48 @@ describe("My data's runtime", () => {
       data.open(ALL)
       home[3]?.answer.resolve(keeps(3))
       await flush()
+      expect(every).toHaveLength(2)
+    })
+
+    it("lets go of what home deleted at once, still adding up, and asks for no list again (C2779)", async () => {
+      const { ports: p, home, every } = ports()
+      const data = createMyData(p)
+      data.open(ALL)
+      home[0]?.answer.resolve(keeps(3))
+      await flush()
+      every[0]?.answer.resolve(listOf(3))
+      await flush()
+      const unsubscribe = data.subscribe(() => undefined)
+      const shown = (): readonly [number, boolean] => {
+        const { home: now, every: list } = data.getSnapshot()
+        const view = kindOf(null, null, now, [], new Date(), undefined, list)
+        return [view.items.length, view.whole]
+      }
+      expect(shown()).toEqual([3, true])
+      data.play("h1")
+      await flush()
+      data.deleted(["h1"])
+      expect(data.getSnapshot().playing).toBeNull()
+      expect(shown()).toEqual([2, true])
+      data.refreshShown()
+      expect(shown()).toEqual([2, true])
+      home[1]?.answer.resolve(keeps(2))
+      await flush()
+      expect(every).toHaveLength(1)
+      expect(shown()).toEqual([2, true])
+      unsubscribe()
+    })
+
+    it("is read anew on a visit from My data's own page, for what home heard since", async () => {
+      const { ports: p, home, every } = ports()
+      const data = createMyData(p)
+      for (const page of [ALL, OVERVIEW, ALL]) {
+        data.open(page)
+        home.at(-1)?.answer.resolve(keeps(2))
+        await flush()
+        every.at(-1)?.answer.resolve(listOf(2))
+        await flush()
+      }
       expect(every).toHaveLength(2)
     })
 

@@ -56,9 +56,13 @@ export type RecordingParts = {
 }
 
 /** The part of the recordings home doesn't hold, by when each reached it. */
-const NOT_ARRIVED = "none"
+export const NOT_ARRIVED = "none"
 
-const isMonday = (value: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(value)
+/** Whether `value` is a Monday's date: a link may say anything. */
+function isMonday(value: string): boolean {
+  const at = Date.parse(`${value}T00:00:00Z`)
+  return !Number.isNaN(at) && mondayOf(new Date(at)) === value
+}
 
 const arrivedLabel = (week: string): string =>
   week === NOT_ARRIVED
@@ -230,18 +234,19 @@ export function viewName({ filter, picks = {} }: RecordingsView): string {
   return said.length === 0 ? MY_DATA.figure.every : said.join(", ")
 }
 
-/** `view` with its narrowest pick let go; null where My data itself is next up. */
-export function widerView({
-  filter,
-  picks = {},
-}: RecordingsView): RecordingsView | null {
-  const { kind, week, arrived, place } = picks
-  const depth = [filter, kind, week, arrived, place].filter(
-    (pick) => pick != null
+/**
+ * The page over `view`'s: its last-named pick let go, taken apart by it, so
+ * it lists the part this one was; null where My data itself is next up.
+ */
+export function widerView({ filter, picks = {} }: RecordingsView): {
+  readonly view: RecordingsView
+  readonly by: keyof RecordingParts
+} | null {
+  const by = (["arrived", "week", "kind", "place"] as const).find(
+    (name) => picks[name] != null
   )
-  if (depth.length <= 1) return null
-  if (arrived != null) return { filter, picks: { kind, place, week } }
-  if (week != null) return { filter, picks: { kind, place } }
-  if (place != null) return { filter, picks: { kind } }
-  return { filter, picks: {} }
+  if (by === undefined) return null
+  const { [by]: _last, ...rest } = picks
+  const none = Object.values(rest).every((pick) => pick == null)
+  return filter === null && none ? null : { view: { filter, picks: rest }, by }
 }

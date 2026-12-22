@@ -67,6 +67,8 @@ export type MyData = {
    * after a delete (MD3), so what went leaves it; with none, asks nothing.
    */
   readonly refreshShown: () => void
+  /** Home deleted `ids` for good: the page lets go of them at once, before it reads again. */
+  readonly deleted: (ids: ReadonlyArray<string>) => void
   /** Plays recording `id`, stopping any other. */
   readonly play: (id: string) => void
   /** Stops what is playing. */
@@ -189,6 +191,10 @@ export function createMyData(ports: MyDataPorts): MyData {
     },
     refreshShown(): void {
       if (listeners.size > 0) void read(state.page)
+    },
+    deleted(ids): void {
+      if (state.playing !== null && ids.includes(state.playing)) halt()
+      dispatch({ type: "deleted", ids })
     },
     play(id): void {
       void play(id)

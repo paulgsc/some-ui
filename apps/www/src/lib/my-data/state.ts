@@ -23,7 +23,7 @@
 import { assertNever } from "@some-ui/core-utils"
 
 import type { EveryNote, HomeReading, Of, PhoneRead } from "./model"
-import { needsEvery } from "./model"
+import { needsEvery, withoutDeleted } from "./model"
 
 /** What a page shows: the overview, or the recordings of one kind or of all. */
 export type Page =
@@ -41,7 +41,7 @@ export type MyDataState = {
   readonly phoneSeq: number
   /** The page shown. */
   readonly page: Page
-  /** Home's whole list, as last read; kept while a page deeper reads again. */
+  /** Home's whole list, as last read: kept for the pages deeper, and read anew from the overview. */
   readonly every: EveryNote | null
   /** Home's whole list for this page: not asked, being read, or it didn't all come. */
   readonly list: "idle" | "reading" | "missed"
@@ -74,6 +74,8 @@ export type MyDataEvent =
       readonly type: "asked"
       readonly page: Page
     }
+  /** Home deleted these for good: they are in nothing it says it keeps. */
+  | { readonly type: "deleted"; readonly ids: ReadonlyArray<string> }
   /** The page went: nothing it asked for is wanted. */
   | { readonly type: "left" }
   | {
@@ -133,6 +135,8 @@ export function stepMyData(
             ...seqs,
             page,
             list,
+            // A visit from the overview reads what home has heard since.
+            every: page.at === "overview" ? null : state.every,
             // A miss is said only on the kind it happened on.
             missed: null,
             home:
@@ -153,7 +157,22 @@ export function stepMyData(
         : { ...state, every: event.every, list: "idle" }
     }
     case "left": {
-      return { ...state, seq: state.seq + 1, list: "idle" }
+      return {
+        ...state,
+        seq: state.seq + 1,
+        list: "idle",
+        page: { at: "overview" },
+      }
+    }
+    case "deleted": {
+      if (state.home.kind !== "read") return state
+      const { kept, every } = withoutDeleted(
+        state.home.kept,
+        state.every,
+        state.page.at === "recordings" ? state.page.of : null,
+        new Set(event.ids)
+      )
+      return { ...state, home: { ...state.home, kept }, every }
     }
     case "phoneAsked": {
       return { ...state, phoneSeq: state.phoneSeq + 1 }
