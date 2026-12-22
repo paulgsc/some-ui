@@ -1,0 +1,49 @@
+/**
+ * A session's reflections read where the session is listed (the phone's
+ * study list, EDGES #3981): which there are to read, and each as a line, in
+ * the person's terms (`./__tests__/read-here.test.ts`). Pure: it reads the
+ * kept list it is given, and sends nothing (LA16).
+ */
+import { lengthOf } from "@/lib/format"
+
+import type { Reflection } from "./policy"
+import { inView, QUESTIONS } from "./policy"
+
+/**
+ * The reflections on `sessionId` there are to read: each in its view (a
+ * spoken one recorded again or set aside is kept, but not the session's),
+ * oldest first.
+ */
+export function readHere(
+  sessionId: string,
+  kept: ReadonlyArray<Reflection>
+): ReadonlyArray<Reflection> {
+  return kept
+    .filter((r) => r.sessionId === sessionId && inView(r))
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+}
+
+export const READ_HERE = {
+  /** Said above the lines. */
+  title: "Reflections",
+  read: (name: string): string => `Read the reflections on ${name}`,
+  close: (name: string): string => `Close the reflections on ${name}`,
+  voice: (length: string): string => `A voice note, ${length}`,
+  deleted: "A voice note, deleted for good",
+} as const
+
+/** One reflection, as a line read under its session. */
+export function reflectionLine(reflection: Reflection): string {
+  const { body } = reflection
+  if (body.kind === "answers") {
+    return QUESTIONS.flatMap((question) => {
+      const picked = body.answers[question.key]
+      const option = question.options.find(([key]) => key === picked)
+      return option === undefined ? [] : [`${question.label}: ${option[1]}`]
+    }).join(" · ")
+  }
+  if (body.kind === "text") return body.text
+  return body.deletedAt === undefined
+    ? READ_HERE.voice(lengthOf(body.durationMs))
+    : READ_HERE.deleted
+}

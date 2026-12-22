@@ -1,9 +1,11 @@
 /**
  * @vitest-environment jsdom
  *
- * The phone's sessions list (Practice's Study tab): rows that open on a tap,
- * "New" always at the top, and letting a session go through the
- * ConfirmSheet: deleted on a phone that is not paired, and on a paired one
+ * The phone's sessions list (Practice's Study tab), a collection
+ * (`components/sessions/phone-study-list`, `lib/study-list`): rows that open
+ * on a tap, filtered by where each stands, reflections read here, "New"
+ * always at the top, no selection of many, and letting a session go, one at
+ * a time, through the ConfirmSheet: deleted on a phone that is not paired, and on a paired one
  * kept on home first, staying here when home can't keep it
  * (`lib/home-link/study-let-go`, whose own test holds each end). Vitest
  * builds the `lan` profile, so the build profile is mocked to the phone's
@@ -41,6 +43,7 @@ import {
 
 import type * as BuildProfileModule from "@/lib/build-profile"
 import type { HomeLink, HomeLinkState } from "@/lib/home-link"
+import { reflections } from "@/lib/session-reflection"
 import type * as TenantModule from "@/lib/tenant"
 import type { SessionRecord } from "@/lib/tenant"
 
@@ -208,6 +211,7 @@ describe("sessions list on the phone", () => {
     render(withQueryClient(<SessionsRoute />))
 
     expect(screen.queryByRole("checkbox")).toBeNull()
+    expect(screen.queryByRole("button", { name: "Select" })).toBeNull()
     // The router stub renders `to`, not `href` (test-support/router-stubs).
     expect(screen.getByText("New").closest("a")?.getAttribute("to")).toBe(
       "/sessions/new"
@@ -215,6 +219,47 @@ describe("sessions list on the phone", () => {
     expect(
       screen.getByText("Evening reading").closest("a")?.getAttribute("to")
     ).toBe("/sessions/new")
+  })
+
+  it("filters by where a session stands, and opens one that isn't a draft in the player", () => {
+    rows.list = [
+      EVENING,
+      sessionRecord({ id: "session-2", name: "Bites", status: "completed" }),
+    ]
+    render(withQueryClient(<SessionsRoute />))
+
+    fireEvent.click(screen.getByRole("button", { name: /^Completed/ }))
+
+    expect(screen.queryByText("Evening reading")).toBeNull()
+    expect(screen.getByText("Bites").closest("a")?.getAttribute("to")).toBe(
+      "/sessions/$sessionId"
+    )
+  })
+
+  it("reads a session's reflections here, without leaving the list", () => {
+    reflections.keep({
+      id: "r-1",
+      sessionId: "session-1",
+      createdAt: new Date().toISOString(),
+      atMs: null,
+      body: { kind: "text", text: "Particles again." },
+    })
+    render(withQueryClient(<SessionsRoute />))
+    expect(screen.queryByText("Particles again.")).toBeNull()
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Read the reflections on Evening reading",
+      })
+    )
+    expect(screen.getByText("Particles again.")).toBeTruthy()
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Close the reflections on Evening reading",
+      })
+    )
+    expect(screen.queryByText("Particles again.")).toBeNull()
   })
 
   it("on a phone that is not paired, lets a session go only once the sheet is answered yes", async () => {
@@ -237,7 +282,7 @@ describe("sessions list on the phone", () => {
     expect(screen.queryByRole("alert")).toBeNull()
   })
 
-  it("says so in the row when letting it go fails, reports it, and lets it go on a retry", async () => {
+  it("says so when letting it go fails, reports it, and lets it go on a retry", async () => {
     deleteStatus = 500
     const reports: Array<string> = []
     const stop = addFailureSink((failure) => {
