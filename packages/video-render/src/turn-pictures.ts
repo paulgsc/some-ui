@@ -26,7 +26,7 @@ import { walkSlice } from "./walk"
 import type { SaidWord } from "./walk-words"
 import { walkInStep } from "./walk-words"
 import type { WalkAside } from "./zoom"
-import { walkPicture } from "./zoom"
+import { walkPicture, wayTimes } from "./zoom"
 
 /** A still's `content`: the part of its file that holds the picture. */
 type StillContent = NonNullable<Extract<Picture, { kind: "still" }>["content"]>
@@ -106,7 +106,8 @@ const rested = ({ kind, walk, files, aside }: ShownWalk): ShownWalk => {
     files: files.slice(last),
     aside: {
       ...aside,
-      made: [...aside.made, ...walk.taps.map((t) => t.label)],
+      made: wayTimes(walk, aside).filter((at) => at !== null).length,
+      here: 0,
     },
   }
 }

@@ -40,6 +40,7 @@ import {
   EpisodeSchema,
   id,
   readAs,
+  restProblems,
   ScriptSchema,
 } from "./conversation-script-schema"
 import type { Turn } from "./conversation-script-schema"
@@ -186,9 +187,8 @@ async function main(): Promise<void> {
   const { turns } = await readAs(ScriptSchema, scriptPath)
   // Before a line is voiced: the video stage would refuse it at the end.
   if (values.video) {
-    const rested = turns.filter((t) => "rest" in t && t.rest !== undefined)
-    if (rested.length > 0)
-      fail(["a `rest` is a podcast's only: drop each to make the video"])
+    const rested = restProblems(turns)
+    if (rested.length > 0) fail(rested)
   }
   const lines = turns.flatMap((row) => {
     if ("chapter" in row) return []

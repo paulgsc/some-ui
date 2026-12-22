@@ -65,7 +65,7 @@ import {
   WalkFileSchema,
   walkPictureProblem,
   walkSlice,
-  wayTaps,
+  wayIn,
   wordLevels,
 } from "@some-ui/video-render"
 import type {
@@ -92,6 +92,7 @@ import {
   EpisodeSchema,
   id,
   readAs,
+  restProblems,
   ScriptSchema,
 } from "./conversation-script-schema"
 import type {
@@ -597,11 +598,11 @@ function walkOf(
       ok: false,
       problem: `${c.source} has ${String(read.data.snips.length)} steps, not ${String(last)}`,
     }
-  const lost = wayTaps(read.data.taps, c.way).indexOf(null)
-  if (lost !== -1)
+  const marks = wayIn(read.data, c.way, first - 1, last)
+  if ("lost" in marks)
     return {
       ok: false,
-      problem: `${c.source} makes no tap called "${String(c.way[lost])}", in the order the way gives`,
+      problem: `${c.source} makes no tap called "${marks.lost}", in the order the way gives`,
     }
   const walk = walkSlice(read.data, first - 1, last)
   const from = walk.snips.map((s) => join(folder, s.file))
@@ -618,14 +619,7 @@ function walkOf(
       kind: "walk",
       walk,
       files: walk.snips.map((s) => `${basename(folder)}-${basename(s.file)}`),
-      aside: {
-        kicker: c.kicker,
-        title: c.title,
-        way: c.way,
-        made: read.data.taps
-          .filter((t) => t.atMs < (read.data.snips[first - 1]?.atMs ?? 0))
-          .map((t) => t.label),
-      },
+      aside: { kicker: c.kicker, title: c.title, way: c.way, ...marks },
     },
   }
 }
@@ -1043,9 +1037,8 @@ async function main(): Promise<void> {
   await mkdir(root, { recursive: true })
   if (values.stage === "podcast") await podcast(episode, turns, root)
   else if (values.stage === "video") {
-    const rested = turns.filter((t) => t.who !== "mo" && t.rest !== undefined)
-    if (rested.length > 0)
-      fail(rested.map((t) => `${id(t.n)}: a rest is a podcast's only`))
+    const rested = restProblems(turns)
+    if (rested.length > 0) fail(rested)
     await video(episode, turns, chapters, root)
   } else fail([`--stage ${String(values.stage)}: a stage is podcast or video`])
 }

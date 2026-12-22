@@ -37,22 +37,23 @@ export type ZoomOptions = {
  * What a guide says beside the app's screen (C2742, #2980), in a frame wide
  * enough for both: which build or part it is (`kicker`), what is shown, and
  * the taps that reach it (`way`), each by the label of the walk's step that
- * makes it, in the walk's order. One in `made` was made before the part
- * shown, and is marked from the start; one the part doesn't make at all is still to come, and is never
- * marked.
+ * makes it, in the walk's order. The first `made` of them come before the part
+ * shown and are marked from the start, the next `here` as the part makes each,
+ * and the rest are still to come and never marked (`wayIn` counts both).
  */
 export type WalkAside = {
   readonly kicker: string
   readonly title: string
   readonly way: ReadonlyArray<string>
-  readonly made: ReadonlyArray<string>
+  readonly made: number
+  readonly here: number
 }
 
 /**
  * Which of `taps` makes each label of `way`, in the walk's order, or null
  * from the first it hasn't made. Where a label fits more than one, it is the
- * latest that keeps the order: a tap made again to be shown is the one the
- * viewer sees, not the one that got the app ready.
+ * latest that keeps the order, in the part shown or before it: the tap that
+ * led on to the next of the way, not one the walk then backed out of.
  */
 export function wayTaps(
   taps: ReadonlyArray<{ readonly label: string }>,
@@ -70,16 +71,48 @@ export function wayTaps(
   return at
 }
 
-/** `aside` with when, on `walk`'s own timeline, each of its taps lands. */
-const asideOf = (
+/**
+ * How many of `way` the whole of `walk` makes before screen `from`, and how
+ * many from there up to screen `to`, as `walkSlice` cuts it; or the first
+ * label the walk never makes in that order. Counted on the whole walk, so a
+ * run-up made twice is never taken for the taps still to come.
+ */
+export function wayIn(
   walk: WalkFile,
-  { kicker, title, way, made }: WalkAside
-): string => {
-  const taps = [...made.map((label) => ({ label, atMs: 0 })), ...walk.taps]
-  const at = wayTaps(taps, way).map((k) =>
-    k === null ? null : (taps[k]?.atMs ?? null)
-  )
-  return JSON.stringify({ kicker, title, way, at })
+  way: ReadonlyArray<string>,
+  from: number,
+  to: number
+): Pick<WalkAside, "made" | "here"> | { readonly lost: string } {
+  const start = walk.snips[from]?.atMs ?? 0
+  const end = walk.snips[to]?.atMs ?? Infinity
+  let made = 0
+  let here = 0
+  for (const [step, k] of wayTaps(walk.taps, way).entries()) {
+    const tap = k === null ? undefined : walk.taps[k]
+    if (tap === undefined) return { lost: way[step] ?? "" }
+    if (tap.atMs < start) made += 1
+    else if (tap.atMs < end) here += 1
+  }
+  return { made, here }
+}
+
+/** When, on `walk`'s own timeline, each of `aside`'s taps lands, or null. */
+export function wayTimes(
+  walk: WalkFile,
+  { way, made, here }: WalkAside
+): ReadonlyArray<number | null> {
+  const shown = wayTaps(walk.taps, way.slice(made, made + here))
+  return way.map((_, i) => {
+    if (i < made) return 0
+    const k = shown[i - made] ?? null
+    return k === null ? null : (walk.taps[k]?.atMs ?? null)
+  })
+}
+
+/** `aside` as the composition takes it, with when each of its taps lands. */
+const asideOf = (walk: WalkFile, aside: WalkAside): string => {
+  const { kicker, title, way } = aside
+  return JSON.stringify({ kicker, title, way, at: wayTimes(walk, aside) })
 }
 
 /** The look's variables, as screen-zoom declares them. */

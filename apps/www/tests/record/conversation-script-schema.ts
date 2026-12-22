@@ -193,6 +193,16 @@ export type Chapter = {
 
 export const id = (n: number): string => `t${String(n).padStart(3, "0")}`
 
+/** Each line with a `rest`, which only a podcast keeps: why a video refuses it. */
+export const restProblems = (
+  rows: ReadonlyArray<z.infer<typeof ScriptSchema>["turns"][number]>
+): Array<string> =>
+  rows.flatMap((row) =>
+    "rest" in row && row.rest !== undefined
+      ? [`${id(row.n)}: a rest is a podcast's only`]
+      : []
+  )
+
 export async function readAs<T>(
   schema: z.ZodType<T>,
   file: string

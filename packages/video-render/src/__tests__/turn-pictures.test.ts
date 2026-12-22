@@ -1,6 +1,6 @@
 import { PROMO_POLICY, scenePictures } from "@video-render/turn-pictures"
 import type { SceneSlot, TurnPicture } from "@video-render/turn-pictures"
-import { wayTaps } from "@video-render/zoom"
+import { wayIn, wayTaps } from "@video-render/zoom"
 import { describe, expect, it } from "vitest"
 
 const slot = (turn: string, durationMs = 1_000, card = false): SceneSlot => ({
@@ -117,7 +117,13 @@ describe("a walk of the app (C2742)", () => {
         lengthMs: 4_000,
       },
       files: ["study-01.png", "study-02.png"],
-      aside: { kicker: "New", title: "One list", way: ["Practice"], made: [] },
+      aside: {
+        kicker: "New",
+        title: "One list",
+        way: ["Practice"],
+        made: 0,
+        here: 1,
+      },
     },
   }
   const files = (
@@ -156,7 +162,7 @@ describe("a walk of the app (C2742)", () => {
           picture: {
             ...picture,
             walk: { ...picture.walk, taps: [...picture.walk.taps, out] },
-            aside: { ...picture.aside, way: ["Practice", "Study"] },
+            aside: { ...picture.aside, way: ["Practice", "Study"], here: 2 },
           },
         },
       ]
@@ -168,12 +174,11 @@ describe("a walk of the app (C2742)", () => {
   })
 
   it.each([
-    [["Study", "Back"], "Study", [0, 0, 1_600]],
-    [["Study"], "Back", [0, 1_600, null]],
-    [[], "Study", [1_600, null, null]],
-    [["Study", "Back", "Study", "Back"], "Study", [0, 0, 1_600]],
+    [2, "Study", [0, 0, 1_600]],
+    [1, "Back", [0, 1_600, null]],
+    [0, "Study", [1_600, null, null]],
   ])(
-    "marks a label named twice by the tap that is its own, after %j",
+    "marks a label named twice by the tap that is its own, after %d",
     (made, label, at) => {
       if (walk.picture.kind !== "walk") throw new Error("not a walk")
       const { picture } = walk
@@ -192,6 +197,7 @@ describe("a walk of the app (C2742)", () => {
                 ...picture.aside,
                 way: ["Study", "Back", "Study"],
                 made,
+                here: 1,
               },
             },
           },
@@ -214,12 +220,43 @@ describe("a walk of the app (C2742)", () => {
     expect(wayTaps(taps, ["Permissions", "Settings"])).toEqual([4, null])
   })
 
+  it.each([
+    // The run-up made the whole way once: what comes after the part isn't made.
+    [["Settings", "Permissions", "Back", "Back", "Settings", "Permissions"], 4],
+    [["Settings", "Pair", "Back", "Settings", "Permissions"], 3],
+  ])("counts a way made twice by the whole walk: %j", (labels, own) => {
+    if (walk.picture.kind !== "walk") throw new Error("not a walk")
+    const made = {
+      ...walk.picture.walk,
+      snips: [0, ...labels].map((label, i) => ({
+        file: `snips/0${String(i)}.png`,
+        label: String(label),
+        atMs: i * 1_000,
+      })),
+      taps: labels.map((label, i) => ({
+        label,
+        atMs: i * 1_000 + 600,
+        x: 1,
+        y: 1,
+      })),
+      lengthMs: 8_000,
+    }
+    const way = ["Settings", "Permissions"]
+    expect(wayIn(made, way, own, own + 1)).toEqual({ made: 0, here: 1 })
+    expect(wayIn(made, way, own + 1, own + 2)).toEqual({ made: 1, here: 1 })
+    expect(wayIn(made, way, 0, own)).toEqual({ made: 0, here: 0 })
+    expect(wayIn(made, ["Permissions", "Study"], 0, 2)).toEqual({
+      lost: "Study",
+    })
+  })
+
   it("marks a tap made before the part, and never one still to come", () => {
     if (walk.picture.kind !== "walk") throw new Error("not a walk")
     const aside = {
       ...walk.picture.aside,
       way: ["Studio", "Practice", "Study"],
-      made: ["Studio"],
+      made: 1,
+      here: 1,
     }
     const shown = scenePictures(
       [slot("t1", 4_000)],
