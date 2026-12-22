@@ -22,6 +22,7 @@ const item = (id: string, over: Partial<KindItem> = {}): KindItem => ({
   deletable: false,
   wentAt: null,
   refused: null,
+  saidFor: null,
   ...over,
 })
 
@@ -72,6 +73,12 @@ describe("recordingsOf", () => {
     const shown = shownOf(kind, ITEMS, openingView(kind), new Set())
     expect(shown.count("notHome")).toBe(2)
     expect(shown.count("refused")).toBe(2)
+  })
+
+  it("belongs to what a take was said for, and to nothing where that isn't known", () => {
+    const saidFor = { label: "The essay", page: "video:v1" } as const
+    expect(kind.edges.up?.(item("said", { saidFor }))).toEqual([saidFor])
+    expect(kind.edges.up?.(OLD)).toEqual([])
   })
 
   it("sends again only what home may take now", () => {

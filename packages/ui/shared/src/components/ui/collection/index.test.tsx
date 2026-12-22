@@ -134,7 +134,7 @@ describe("Collection", () => {
       fireEvent.click(screen.getByRole("button", { name: /Send again/ }))
       await Promise.resolve()
     })
-    expect(again).toHaveBeenCalledWith(["a"])
+    expect(again).toHaveBeenCalledWith(["a"], expect.any(Function))
     expect(screen.getByRole("status").textContent).toContain(
       "1 going home again"
     )
@@ -191,9 +191,9 @@ describe("Collection", () => {
         .getByRole("button", { name: /Send again/ })
         .hasAttribute("disabled")
     ).toBe(true)
-    fireEvent.click(
-      screen.getByRole("button", { name: COLLECTION_WORDS.letGo })
-    )
+    fireEvent.click(screen.getByRole("button", { name: W.stop }))
+    expect(screen.getByRole("status").textContent).toContain(W.stopping)
+    fireEvent.click(screen.getByRole("button", { name: W.letGo }))
     expect(screen.queryByRole("status")).toBeNull()
   })
 
@@ -251,6 +251,26 @@ describe("Collection", () => {
     expect(box.textContent).toBe("a*")
     expect(screen.getAllByTestId("aside")).toHaveLength(3)
     expect(box.querySelector("[data-testid=aside]")).toBeNull()
+  })
+
+  it("keeps room for a preview only in a list that has any", () => {
+    const rows = (preview?: () => null): JSX.Element => (
+      <Collection
+        kind={KIND}
+        records={RECS}
+        body={(r) => <Body record={r} />}
+        preview={preview}
+        runs={{ again: () => 0 }}
+        empty="Nothing yet"
+      />
+    )
+    const spaces = (): number =>
+      document.querySelectorAll("li [aria-hidden]:empty").length
+    const { rerender } = render(rows())
+    expect(spaces()).toBe(0)
+    // One that has none just now keeps its place, so the words don't move.
+    rerender(rows(() => null))
+    expect(spaces()).toBe(3)
   })
 
   it("opens the host's delete path on the selection", () => {

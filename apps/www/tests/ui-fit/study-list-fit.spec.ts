@@ -48,6 +48,16 @@ test.describe("the study list fits the phone", () => {
         await expectFitsPhone(page, fixture)
         if (fixture !== "study-list") return
 
+        // A card beside Read and More keeps room for a name (#4133, item 7).
+        const widths = await page
+          .getByRole("listitem")
+          .getByRole("link")
+          .evaluateAll((cards) =>
+            cards.map((card) => card.getBoundingClientRect().width)
+          )
+        expect(widths.length).toBeGreaterThan(0)
+        expect(Math.min(...widths)).toBeGreaterThanOrEqual(208)
+
         await page.getByRole("button", { name: /^Completed/ }).click()
         await expectFitsPhone(page, `${fixture}, completed only`)
         await page.getByRole("button", { name: /^All/ }).click()

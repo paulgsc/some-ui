@@ -32,6 +32,10 @@ const said = (): Array<string> => [
   W.readAgain,
   W.failed("Send again"),
   W.letGo,
+  W.stop,
+  W.stopping,
+  W.stopped(null, 1),
+  W.stopped("2 kept.", 3),
 ]
 
 describe("COLLECTION_WORDS", () => {

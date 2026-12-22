@@ -74,6 +74,20 @@ export type HomeExchanged =
    */
   | { readonly kind: "failed"; readonly why: string }
 
+/** How a read of home went. */
+export type HomeRead<T> =
+  | { readonly kind: "read"; readonly value: T }
+  /** This phone isn't paired with home: nothing was asked. */
+  | { readonly kind: "unpaired" }
+  /** Home didn't answer. */
+  | { readonly kind: "away" }
+  /** This phone stayed busy with home, so nothing was asked. */
+  | { readonly kind: "busy" }
+  /** Home answered, but serves no such thing yet: it runs an older version. */
+  | { readonly kind: "older" }
+  /** Home answered with something this phone can't read. */
+  | { readonly kind: "unreadable" }
+
 /** A schema's `safeParse`, as zod's has it. */
 type Parser<T> = {
   safeParse: (value: unknown) => { success: true; data: T } | { success: false }

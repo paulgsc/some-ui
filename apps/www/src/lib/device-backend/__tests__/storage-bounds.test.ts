@@ -20,11 +20,9 @@ import type { StorageBudget } from "@/lib/device-backend/storage"
 import {
   budgeted,
   databaseBytes,
-  dismissPruneNotice,
   fitsBesides,
   onSaveRefused,
   OverBudgetError,
-  readPruneNotice,
 } from "@/lib/device-backend/storage"
 
 const DAY = 24 * 60 * 60 * 1000
@@ -243,10 +241,9 @@ describe("the shelf at the budget", () => {
 })
 
 describe("the phone's copy of home's rounds, dropped", () => {
-  it("goes at the start that reaches migration 7, and a notice noted before stays until shown", async () => {
-    // A phone at migration 6: home's rounds copied, a round's runs and a
-    // lesson's tag kept by the sync, and a notice of the seeded rounds an
-    // earlier start removed, not yet shown.
+  it("goes at the start that reaches migration 7", async () => {
+    // A phone at migration 6: home's rounds copied, and a round's runs and a
+    // lesson's tag kept by the sync.
     await db.exec(`
       CREATE TABLE leetype_round (id TEXT PRIMARY KEY, body TEXT NOT NULL);
       CREATE TABLE leetype_round_witness (round_id TEXT NOT NULL REFERENCES leetype_round(id) ON DELETE CASCADE);
@@ -259,25 +256,20 @@ describe("the phone's copy of home's rounds, dropped", () => {
       INSERT INTO device_home_answer (url, etag, hash, body) VALUES
         ('http://home/leetype/rounds/home-round/runs', '"runs"', NULL, '{}'),
         ('http://home/curriculum/lesson-01', '"lesson"', 'abc', NULL);
-      INSERT INTO device_storage_notice (id, rounds) VALUES (1, 2);
+      CREATE TABLE device_storage_notice (id INTEGER PRIMARY KEY);
       PRAGMA user_version = 6;
     `)
 
     backend = await openDeviceBackend(db, () => NOW, budget)
 
     const version = await one(db, "PRAGMA user_version")
-    expect(version === null ? null : num(version, "user_version")).toBe(8)
+    expect(version === null ? null : num(version, "user_version")).toBe(9)
     const left = await db.all(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND (name LIKE 'leetype_round%' OR name = 'device_round_from_home')"
     )
     expect(left).toEqual([])
     const answers = await db.all("SELECT url FROM device_home_answer")
     expect(answers).toEqual([{ url: "http://home/curriculum/lesson-01" }])
-    const notice = await readPruneNotice(db)
-    expect(notice).toEqual({ rounds: 2 })
-    if (notice === null) throw new Error("no notice")
-    await dismissPruneNotice(db, notice)
-    await expect(readPruneNotice(db)).resolves.toBeNull()
   })
 })
 
@@ -288,15 +280,38 @@ describe("the phone's presence leases, dropped", () => {
       CREATE TABLE presence_leases (subject_id TEXT NOT NULL, context_key TEXT NOT NULL, observed_at TEXT NOT NULL, PRIMARY KEY (subject_id, context_key));
       INSERT INTO presence_leases (subject_id, context_key, observed_at)
       VALUES ('device', 'session-01', '2026-12-01T00:00:00Z');
+      CREATE TABLE device_storage_notice (id INTEGER PRIMARY KEY);
       PRAGMA user_version = 7;
     `)
 
     backend = await openDeviceBackend(db, () => NOW, budget)
 
     const version = await one(db, "PRAGMA user_version")
-    expect(version === null ? null : num(version, "user_version")).toBe(8)
+    expect(version === null ? null : num(version, "user_version")).toBe(9)
     const left = await db.all(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'presence_leases'"
+    )
+    expect(left).toEqual([])
+  })
+})
+
+describe("the notice of rounds an earlier start removed, dropped", () => {
+  it("goes at the start that reaches migration 9, one not shown included", async () => {
+    await db.exec(`
+      CREATE TABLE device_storage_notice (
+          id     INTEGER PRIMARY KEY CHECK (id = 1),
+          rounds INTEGER NOT NULL
+      );
+      INSERT INTO device_storage_notice (id, rounds) VALUES (1, 2);
+      PRAGMA user_version = 8;
+    `)
+
+    backend = await openDeviceBackend(db, () => NOW, budget)
+
+    const version = await one(db, "PRAGMA user_version")
+    expect(version === null ? null : num(version, "user_version")).toBe(9)
+    const left = await db.all(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'device_storage_notice'"
     )
     expect(left).toEqual([])
   })

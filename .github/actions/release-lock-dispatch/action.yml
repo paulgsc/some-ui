@@ -10,14 +10,18 @@ description: >-
 # yet (none is, until server#790's set check lets render and www in) leaves the
 # release as it is, and the dispatch is then only a look.
 #
-# The token is SERVER_ROUTES_DISPATCH_TOKEN, the route snapshot's token on the
-# server (Actions write), which now serves this second caller too. A missing
-# token fails the step, so the owner hears the release was not asked; the
-# image is already pushed, and a dispatch of release-lock.yml by hand catches
-# up.
+# It makes its own token from the owner's GitHub App, the one the route
+# snapshot's dispatch uses (.github/workflows/server-route-snapshot.yml): for
+# paulgsc/server alone, Actions write, revoked as the job ends. With the id or
+# the key missing the step fails, so the owner hears the release was not
+# asked; the image is already pushed, and a dispatch of release-lock.yml by
+# hand catches up.
 inputs:
-  token:
-    description: "SERVER_ROUTES_DISPATCH_TOKEN"
+  client-id:
+    description: "The REPO_SYNC_APP_CLIENT_ID variable"
+    required: true
+  private-key:
+    description: "The REPO_SYNC_APP_PRIVATE_KEY secret"
     required: true
   reason:
     description: "What was published, e.g. pgathondu/www:1.2.3"
@@ -25,16 +29,36 @@ inputs:
 runs:
   using: composite
   steps:
+    # Whether each is set, never the key itself, reaches this shell.
+    - name: The app's id and key are set
+      shell: bash
+      env:
+        HAS_ID: ${{ inputs.client-id != '' }}
+        HAS_KEY: ${{ inputs.private-key != '' }}
+      run: |
+        set -euo pipefail
+        missing=""
+        if [ "$HAS_ID" != true ]; then missing="the REPO_SYNC_APP_CLIENT_ID variable"; fi
+        if [ "$HAS_KEY" != true ]; then missing="${missing:+$missing and }the REPO_SYNC_APP_PRIVATE_KEY secret"; fi
+        if [ -n "$missing" ]; then
+          echo "::error title=Release not asked::Not set: $missing. Dispatch paulgsc/server's release-lock.yml by hand."
+          exit 1
+        fi
+    - name: Make a token for paulgsc/server
+      id: app
+      uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+      with:
+        client-id: ${{ inputs.client-id }}
+        private-key: ${{ inputs.private-key }}
+        owner: paulgsc
+        repositories: server
+        permission-actions: write
     - name: Dispatch release-lock.yml
       shell: bash
       env:
-        GH_TOKEN: ${{ inputs.token }}
+        GH_TOKEN: ${{ steps.app.outputs.token }}
         REASON: ${{ inputs.reason }}
       run: |
         set -euo pipefail
-        if [ -z "$GH_TOKEN" ]; then
-          echo "::error title=Release not asked::SERVER_ROUTES_DISPATCH_TOKEN is not set; dispatch paulgsc/server's release-lock.yml by hand."
-          exit 1
-        fi
         gh workflow run release-lock.yml --repo paulgsc/server --ref main -f reason="$REASON"
         echo "Asked paulgsc/server's release-lock.yml to look: $REASON" | tee -a "$GITHUB_STEP_SUMMARY"

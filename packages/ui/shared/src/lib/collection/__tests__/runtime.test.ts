@@ -80,18 +80,95 @@ describe("createCollectionActs", () => {
     logged.mockRestore()
   })
 
-  it("says nothing of a run whose wait was let go", async () => {
+  /** Taps the way out the wait offers now. */
+  const wayOut = (acts: ReturnType<typeof createCollectionActs>): void => {
+    const now = acts.getSnapshot()
+    if (now.kind !== "running") throw new Error("not running")
+    now.waiting.letGo?.()
+  }
+
+  it("stops a run after the item in hand, and says what it did and left", async () => {
+    const acts = createCollectionActs()
+    const waits = [deferred(), deferred(), deferred()]
+    const asked: Array<string> = []
+    acts.run(ACT, ["a", "b", "c"], async (ids, goesOn) => {
+      let changed = 0
+      for (const [i, id] of ids.entries()) {
+        if (!goesOn()) break
+        asked.push(id)
+        changed += await waits[i]!.promise
+      }
+      return changed
+    })
+    waits[0]!.resolve(1)
+    await vi.waitFor(() => expect(asked).toEqual(["a", "b"]))
+    wayOut(acts)
+    expect(acts.getSnapshot()).toMatchObject({
+      stopping: true,
+      waiting: { said: COLLECTION_WORDS.stopping },
+    })
+    waits[1]!.resolve(1)
+    await vi.waitFor(() =>
+      expect(acts.getSnapshot()).toMatchObject({
+        kind: "ended",
+        went: "done",
+        said: COLLECTION_WORDS.stopped("Sent 2 home", 1),
+      })
+    )
+    expect(asked).toEqual(["a", "b"])
+  })
+
+  it("says nothing was left when the item in hand was the last", async () => {
     const acts = createCollectionActs()
     const wait = deferred()
     acts.run(ACT, ["a"], () => wait.promise)
-    const running = acts.getSnapshot()
-    if (running.kind !== "running") throw new Error("not running")
-    running.waiting.letGo?.()
+    wayOut(acts)
+    wait.resolve(1)
+    await vi.waitFor(() =>
+      expect(acts.getSnapshot()).toMatchObject({ said: "Sent 1 home" })
+    )
+  })
+
+  it("puts the last wait away on a second tap, and still says what was done", async () => {
+    const acts = createCollectionActs()
+    const wait = deferred()
+    acts.run(ACT, ["a", "b"], () => wait.promise)
+    wayOut(acts)
+    wayOut(acts)
     expect(acts.getSnapshot()).toEqual({ kind: "idle" })
     wait.resolve(1)
-    await wait.promise
+    await vi.waitFor(() =>
+      expect(acts.getSnapshot()).toMatchObject({
+        said: COLLECTION_WORDS.stopped("Sent 1 home", 1),
+      })
+    )
+  })
+
+  it("says nothing of a run put away once another started", async () => {
+    const acts = createCollectionActs()
+    const [first, second] = [deferred(), deferred()]
+    acts.run(ACT, ["a"], () => first.promise)
+    wayOut(acts)
+    wayOut(acts)
+    expect(acts.run(ACT, ["b"], () => second.promise)).toBe(true)
+    first.resolve(1)
+    await first.promise
     await Promise.resolve()
-    expect(acts.getSnapshot()).toEqual({ kind: "idle" })
+    expect(acts.getSnapshot().kind).toBe("running")
+  })
+
+  it("says a stopped run that changed none left them as before", async () => {
+    const acts = createCollectionActs()
+    const wait = deferred()
+    acts.run(ACT, ["a", "b"], () => wait.promise)
+    wayOut(acts)
+    wait.resolve(0)
+    await vi.waitFor(() =>
+      expect(acts.getSnapshot()).toMatchObject({
+        went: "done",
+        said: COLLECTION_WORDS.stopped(null, 2),
+      })
+    )
   })
 
   it("runs a host's run that answers at once", async () => {

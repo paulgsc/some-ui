@@ -9,12 +9,11 @@
  * most ten times, as My data's does, and says this phone was busy once it
  * stayed so. Phone-only (`build.paths.ts`).
  */
-import type { HomeAnswer } from "@some-ui/core-utils"
+import type { HomeAnswer, HomeRead } from "@some-ui/core-utils"
 import { readAs } from "@some-ui/core-utils"
 import type {
   HomeIdea,
   HomeLists,
-  HomeRead,
   HomeWrite,
   IdeasHome,
 } from "@some-ui/soundbites"
