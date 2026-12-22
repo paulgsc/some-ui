@@ -1,6 +1,7 @@
 /**
  * A session's reflections read where the session is listed (the phone's
- * study list, EDGES #3981): which there are to read, and each as a line, in
+ * study list, EDGES #3981) and on its reflect panel: which there are to
+ * read, and each as a line, in
  * the person's terms (`./__tests__/read-here.test.ts`). Pure: it reads the
  * kept list it is given, and sends nothing (LA16).
  */
@@ -32,17 +33,23 @@ export const READ_HERE = {
   deleted: "A voice note, deleted for good",
 } as const
 
-/** One reflection, as a line read under its session. */
+/**
+ * One reflection, as a line: a typed one quoted, the one-tap answers as
+ * "Worth it: yes · Pace: right", a spoken one by its length. The session's
+ * reflect panel lists its written ones by it too.
+ */
 export function reflectionLine(reflection: Reflection): string {
   const { body } = reflection
   if (body.kind === "answers") {
     return QUESTIONS.flatMap((question) => {
       const picked = body.answers[question.key]
-      const option = question.options.find(([key]) => key === picked)
-      return option === undefined ? [] : [`${question.label}: ${option[1]}`]
+      const label = question.options.find(([key]) => key === picked)?.[1]
+      return label === undefined
+        ? []
+        : [`${question.label}: ${label.toLowerCase()}`]
     }).join(" · ")
   }
-  if (body.kind === "text") return body.text
+  if (body.kind === "text") return `"${body.text}"`
   return body.deletedAt === undefined
     ? READ_HERE.voice(lengthOf(body.durationMs))
     : READ_HERE.deleted

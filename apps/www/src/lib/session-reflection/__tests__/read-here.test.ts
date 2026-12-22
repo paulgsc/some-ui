@@ -54,9 +54,9 @@ describe("reflections read here", () => {
         kind: "answers",
         answers: { worthwhile: "yes", difficulty: "too-hard" },
       })
-    ).toBe("Worth it: Yes · Pace: Too hard")
+    ).toBe("Worth it: yes · Pace: too hard")
     expect(said({ kind: "text", text: "Particles again." })).toBe(
-      "Particles again."
+      '"Particles again."'
     )
     expect(said(VOICE)).toMatch(/^A voice note, /)
     expect(said({ ...VOICE, deletedAt: "2026-12-02T00:00:00.000Z" })).toBe(

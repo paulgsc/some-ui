@@ -245,7 +245,7 @@ describe("sessions list on the phone", () => {
       body: { kind: "text", text: "Particles again." },
     })
     render(withQueryClient(<SessionsRoute />))
-    expect(screen.queryByText("Particles again.")).toBeNull()
+    expect(screen.queryByText('"Particles again."')).toBeNull()
 
     fireEvent.click(
       screen.getByRole("button", {
@@ -253,10 +253,10 @@ describe("sessions list on the phone", () => {
       })
     )
     const sheet = screen.getByRole("dialog", { name: "Reflections" })
-    expect(within(sheet).getByText("Particles again.")).toBeTruthy()
+    expect(within(sheet).getByText('"Particles again."')).toBeTruthy()
 
     fireEvent.keyDown(sheet, { key: "Escape" })
-    expect(screen.queryByText("Particles again.")).toBeNull()
+    expect(screen.queryByText('"Particles again."')).toBeNull()
   })
 
   it("on a phone that is not paired, lets a session go only once the sheet is answered yes", async () => {
