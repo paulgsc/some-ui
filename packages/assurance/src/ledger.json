@@ -5173,7 +5173,7 @@
     {
       "store": "phone:device_leetype_session_file",
       "class": "record",
-      "growth": "Per LeetType session file the person picks from storage (whole body kept); nothing lets them go yet (#1921), counts toward the pool.",
+      "growth": "Per LeetType session file the person picks from storage or keeps from home's list (whole body kept); nothing lets them go yet (#1921), counts toward the pool.",
       "family": "what-is-kept"
     },
     {

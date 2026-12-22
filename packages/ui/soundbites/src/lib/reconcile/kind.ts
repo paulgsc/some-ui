@@ -59,12 +59,12 @@ export const ATTENTION_KIND: AttentionKind = declareKind<AttentionTake>()({
   orders: {
     newest: {
       label: WORDS.orders.newest,
-      by: (take) => take.recordedAt,
+      by: (take) => Date.parse(take.recordedAt),
       desc: true,
     },
     oldest: {
       label: WORDS.orders.oldest,
-      by: (take) => take.recordedAt,
+      by: (take) => Date.parse(take.recordedAt),
       desc: false,
     },
   },

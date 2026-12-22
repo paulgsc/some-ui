@@ -16,6 +16,7 @@ import type {
   LibraryRead,
   LibraryStations,
   LibraryTake,
+  LibraryUses,
   TakeAbout,
   TakesHome,
 } from "@some-ui/soundbites"
@@ -24,7 +25,11 @@ import type { PatternTake, Player } from "@some-ui/voice-capture"
 import { ONE_TAKE } from "@some-ui/voice-capture"
 import { simulatedPattern } from "@some-ui/voice-capture/testing"
 
+import { createTakeConveyor } from "@/lib/take-conveyor/runtime"
+import type { TakeUse } from "@/lib/take-uses"
 import { CardAnchor } from "@/components/card-route"
+import { TakeSorting } from "@/components/studio/take-conveyor"
+import { UseMark } from "@/components/take-uses"
 
 const AT = "2026-11-14T09:00:00.000Z"
 
@@ -149,6 +154,17 @@ const stations: LibraryStations = {
   },
 }
 
+const IN_USE: ReadonlyArray<TakeUse> = [
+  { kind: "spoken", card: "sc1", title: "The week, said", part: 2 },
+]
+
+/** The long note is in use, and marked so. */
+const uses: LibraryUses = {
+  subscribe: nothingChanges,
+  getSnapshot: () => 0,
+  mark: (id) => <UseMark uses={id === "n1" ? IN_USE : []} unread={[]} />,
+}
+
 const read = (answer: LibraryRead): TakesHome => ({
   takes: (): Promise<LibraryRead> => Promise.resolve(answer),
   audio: (): Promise<Blob | null> => Promise.resolve(null),
@@ -249,6 +265,7 @@ const shown = (
         pair={<a href="/settings">Pair with home</a>}
         compartment={compartment}
         tile={tile}
+        uses={uses}
         {...(game
           ? {
               initialChips: {
@@ -268,10 +285,51 @@ const shown = (
   return Shown
 }
 
+/** Each take's place on the conveyor and its moves, kept nowhere here. */
+const conveyor = createTakeConveyor({
+  storage: null,
+  newId: () => "move",
+  now: () => AT,
+})
+
+const CONVEYOR: LibraryRead = {
+  kind: "read",
+  page: {
+    takes: TAKES.slice(0, 3).map((each) => ({
+      ...each,
+      station: "cooking",
+      stationAt: AT,
+      stationSeq: 1,
+    })),
+    total: 120,
+    matched: null,
+    by: "newest",
+    // More on home: the list ends in Show more.
+    next: "older",
+  },
+}
+
+const CONVEYOR_PORTS = { home: read(CONVEYOR), player, about }
+
+const sortingRow = (each: LibraryTake): JSX.Element => (
+  <TakeSorting take={each} conveyor={conveyor} />
+)
+
+/** Studio › Takes › On the conveyor: the list with each take's moves under it. */
+const OnConveyor = (): JSX.Element => {
+  return (
+    <div className="flex flex-col gap-4">
+      <h1 className="text-2xl font-bold">On the conveyor</h1>
+      <TakeLibrary ports={CONVEYOR_PORTS} pair={null} row={sortingRow} />
+    </div>
+  )
+}
+
 export const TAKES_FIXTURES = {
   "takes-tiles": shown(null),
   "takes-all": shown("all"),
   "takes-note": shown("note"),
+  "takes-conveyor": OnConveyor,
   "takes-unpaired": shown("here", { kind: "unpaired" }),
   // A game's bites with its big moments no bite was said about (GWB14 D15).
   "takes-game": shown(

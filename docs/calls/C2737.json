@@ -1,0 +1,21 @@
+{
+  "id": "C2737",
+  "made": "2026-12-22",
+  "by": "claude",
+  "paths": [
+    ".github/workflows/server-route-snapshot.yml",
+    ".github/actions/release-lock-dispatch/action.yml",
+    "server:.github/workflows/routes.yml"
+  ],
+  "chose": "One GitHub App, installed on some-ui and server, with the three permissions the two repositories need between them, and its key kept as a secret in both. Each run asks for a token for the one repository and the permissions its job needs. The key itself can ask for all three on both, which is more than either token it replaces could do, so it is guarded as the stronger secret.",
+  "options": [
+    "one app for both repositories: made once, one key",
+    "an app for each direction: a narrower key in each repository, and twice the setup and upkeep for the owner",
+    "keep the two tokens and renew them by hand"
+  ],
+  "gray": "The owner asked for an app so nothing has to be renewed by hand; whether that is one app or two trades the owner's setup against what a leaked key could reach, and no check or earlier decision settles it.",
+  "undo": "Make a second app, give each only the permission its direction needs, and point each repository's REPO_SYNC_APP_CLIENT_ID and REPO_SYNC_APP_PRIVATE_KEY at its own.",
+  "refs": [
+    "#4136"
+  ]
+}

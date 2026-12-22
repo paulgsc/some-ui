@@ -1,5 +1,9 @@
 import type { JSX } from "react"
-import type { SessionFileStore, SpokenTakes } from "@some-ui/leetype"
+import type {
+  HomeSessionFiles,
+  SessionFileStore,
+  SpokenTakes,
+} from "@some-ui/leetype"
 import { simulatedPattern } from "@some-ui/voice-capture/testing"
 
 import { PANELS } from "@/lib/playable"
@@ -23,6 +27,27 @@ export const STRESS_FILES: SessionFileStore = {
     ]),
   keep: () => Promise.resolve("already-held"),
   read: () => Promise.resolve(JSON.stringify(STRESS_SESSION)),
+}
+
+/** Home's session files, their words as long as a file's get; the second is gone by the time it is asked for. */
+const HOME: HomeSessionFiles = {
+  key: "fit",
+  list: () =>
+    Promise.resolve({
+      kind: "read",
+      value: [1, 2, 3].map((nth) => ({
+        name: `t12-0${String(nth)}-fit.json`,
+        title: `${STRESS_SESSION.title}, part ${String(nth)}`,
+        oneLine: STRESS_SESSION.oneLine,
+        keptAt: "2026-12-01T00:00:00.000Z",
+      })),
+    }),
+  read: (name) =>
+    Promise.resolve(
+      name.includes("-02-")
+        ? { kind: "gone" }
+        : { kind: "read", value: JSON.stringify(STRESS_SESSION) }
+    ),
 }
 
 const ROOM = { takes: [], full: false, notesFull: false }
@@ -49,7 +74,7 @@ const takes: SpokenTakes = {
 export const IncidentFixture = (): JSX.Element => (
   <Leetype
     surface="rounds"
-    sessionFiles={{ store: STRESS_FILES }}
+    sessionFiles={{ store: STRESS_FILES, home: HOME }}
     takes={takes}
   />
 )

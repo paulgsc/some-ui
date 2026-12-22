@@ -157,5 +157,6 @@ jobs:
       - name: Ask server's release to look
         uses: ./.github/actions/release-lock-dispatch
         with:
-          token: ${{ secrets.SERVER_ROUTES_DISPATCH_TOKEN }}
+          client-id: ${{ vars.REPO_SYNC_APP_CLIENT_ID }}
+          private-key: ${{ secrets.REPO_SYNC_APP_PRIVATE_KEY }}
           reason: "pgathondu/render:${{ github.sha }} published by some-ui"
