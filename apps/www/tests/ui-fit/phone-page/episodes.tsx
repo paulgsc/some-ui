@@ -2,14 +2,21 @@
  * Studio's Episodes, by week (EPISODES2, #3067), as the phone draws it, for
  * `../episodes-fit.spec.ts`: every genre mixed with the widest words a row
  * says (a long cards essay title, a week of the call in three parts, a
- * length), one genre, a feed that couldn't be read, and a phone not paired.
+ * length), one genre, a feed that couldn't be read, and a phone not paired;
+ * and the lists that lead to an episode (EDGES, #3981): the notes left on
+ * them, and My data's episodes that can be let go.
  * Each is mounted under a router of its own, since its rows are links.
  */
 import type { JSX } from "react"
 
 import type { Episode } from "@/lib/call-videos/model"
+import type { Note } from "@/lib/episode-feedback"
+import { CATEGORIES } from "@/lib/episode-feedback/model"
 import type { Chip, FeedLists } from "@/lib/episodes-feed"
 import { feedView } from "@/lib/episodes-feed"
+import { phoneCallDeleting } from "@/lib/my-data"
+import { EpisodeRow } from "@/components/settings/device-my-data-calls"
+import { FeedbackList } from "@/components/studio/episode-feedback"
 import { EpisodesView } from "@/components/studio/episodes-by-week"
 
 import { routed as routedAt } from "./my-data"
@@ -76,6 +83,16 @@ const LISTS: FeedLists = {
   },
 }
 
+const NOTES: ReadonlyArray<Note> = Array.from({ length: 6 }, (_, i) => ({
+  id: `note-${String(i)}`,
+  feed: i % 2 === 0 ? "cards-essay" : "call",
+  episode: i % 2 === 0 ? "rust-scratchpad-2026-11-14" : "2026-11-06",
+  atMs: 192_000 + i * 60_000,
+  categories: [...CATEGORIES],
+  writtenAt: "2026-11-14T09:00:00.000Z",
+  take: "take-1",
+}))
+
 const noop = (): void => undefined
 
 const shown = (lists: FeedLists, chip: Chip): (() => JSX.Element) => {
@@ -129,6 +146,27 @@ export const EPISODES_FIXTURES = {
   "episodes-unpaired": routed(
     shown({ ...LISTS, call: { kind: "unpaired" } }, "all")
   ),
+  "episodes-notes": routed(() => (
+    <FeedbackList
+      notes={NOTES}
+      place={() => "On this phone. It goes home while this phone is paired."}
+    />
+  )),
+  "episodes-let-go": routed(() => (
+    <ul className="flex flex-col gap-2">
+      {[LINK, null].map((link) => (
+        <EpisodeRow
+          key={String(link)}
+          feed="cards-essay"
+          episode={episode("rust-scratchpad-2026-11-14", {
+            link,
+            videoBytes: 1_234_567_890,
+          })}
+          deleting={phoneCallDeleting()}
+        />
+      ))}
+    </ul>
+  )),
 } satisfies Record<string, () => JSX.Element>
 
 export type EpisodesId = keyof typeof EPISODES_FIXTURES
