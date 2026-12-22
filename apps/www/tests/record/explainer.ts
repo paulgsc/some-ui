@@ -10,11 +10,11 @@
  *
  * - `--work` is where everything it makes is kept: the owner's reference
  *   clip, each line's audio and hearing, the podcast and `<name>.mp3`. It is
- *   refused inside the checkout, so the owner's voice never reaches the repo.
+ *   refused inside any git work tree, so the owner's voice never reaches a repo.
  * - `--venv` is the Python environment (default
  *   `~/.cache/some-ui/essay-voice`), made from the pinned requirements in
  *   `packages/video-render/essay-voice/` when it is missing.
- * - A line already said with the same words and voice is kept, so after a
+ * - A line already said with the same words, voice and reference is kept, so after a
  *   reword only that line is said again.
  *
  * Needs `uv`, `python3.12`, `ffmpeg`, `ffprobe`, and `DRIVE_SA_KEY_B64` when
@@ -22,10 +22,11 @@
  */
 
 import { execFileSync } from "node:child_process"
-import { existsSync } from "node:fs"
+import { createHash } from "node:crypto"
+import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs"
 import { mkdir, rm, writeFile } from "node:fs/promises"
 import { homedir } from "node:os"
-import { join, relative, resolve, sep } from "node:path"
+import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { parseArgs } from "node:util"
 
@@ -91,19 +92,41 @@ const run = (command: string, args: ReadonlyArray<string>): void => {
   execFileSync(command, args, { stdio: "inherit" })
 }
 
-const inside = (dir: string, root: string): boolean => {
-  const r = relative(root, dir)
-  return r === "" || (!r.startsWith("..") && !r.startsWith(sep))
+/**
+ * The git work tree `dir` would sit in, if any: this checkout or any other
+ * clone that could be pushed. Read from the nearest folder that exists, its
+ * links followed, since `dir` may not exist yet.
+ */
+function repoAround(dir: string): string | null {
+  let at = dir
+  while (!existsSync(at)) at = dirname(at)
+  try {
+    return execFileSync("git", ["rev-parse", "--show-toplevel"], {
+      cwd: realpathSync(at),
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim()
+  } catch {
+    return null
+  }
 }
 
 /** The voicer's Python, made from the pinned requirements when missing. */
 function pythonOf(venv: string): string {
   const python = join(venv, "bin", "python")
-  if (existsSync(python)) return python
+  const files = ["requirements-torch.txt", "requirements.txt"]
+  const pins = createHash("sha256")
+  for (const file of files) pins.update(readFileSync(join(VOICER, file)))
+  const want = pins.digest("hex")
+  // Written only once every install has finished, so a half-made venv, or
+  // one made from other pins, is installed into again.
+  const ready = join(venv, "essay-voice.pins")
+  if (existsSync(ready) && readFileSync(ready, "utf8") === want) return python
   console.log(`making ${venv} (a few minutes, once)`)
-  run("uv", ["venv", "--python", "python3.12", venv])
-  for (const file of ["requirements-torch.txt", "requirements.txt"])
+  if (!existsSync(python)) run("uv", ["venv", "--python", "python3.12", venv])
+  for (const file of files)
     run("uv", ["pip", "install", "--python", python, "-r", join(VOICER, file)])
+  writeFileSync(ready, want)
   return python
 }
 
@@ -120,12 +143,10 @@ async function main(): Promise<void> {
     ])
   if (!/^[\w.-]+$/u.test(name)) fail([`--name ${name}: letters, digits, . - _`])
   const root = resolve(here(work))
-  const checkout = execFileSync("git", ["rev-parse", "--show-toplevel"], {
-    encoding: "utf8",
-  }).trim()
-  if (inside(root, checkout))
+  const repo = repoAround(root)
+  if (repo !== null)
     fail([
-      `--work ${root} is inside the checkout: the owner's voice is never kept there`,
+      `--work ${root} is inside the git work tree ${repo}: the owner's voice is never kept in a repo`,
     ])
   const episodePath = here(episode)
   const scriptPath = here(script)

@@ -6,11 +6,11 @@
     "some-ui:apps/www/tests/record/explainer.ts",
     "some-ui:packages/video-render/essay-voice/essay_voice.py"
   ],
-  "chose": "The owner's never-list (no audio or voice of theirs in GitHub) is held where the files are made: `record:explainer` refuses a `--work` folder inside the checkout, the reference clip is fetched from Drive by id at run time with the read-only service account and kept only if its md5 matches Drive's, and everything it makes (the clip, each line, the podcast, the mp3) stays under `--work`. A said line is kept and reused while its words, voice and seed are unchanged (the key in its `heard.json`), so a reworded line is the only one said again; the recorder's podcast folder is laid afresh each run so a line said again is laid again.",
+  "chose": "The owner's never-list (no audio or voice of theirs in GitHub) is held where the files are made: `record:explainer` refuses a `--work` folder inside any git work tree (this checkout or another clone, read through links from the nearest folder that exists), the reference clip is fetched from Drive by id at run time with the read-only service account and kept only if its md5 matches Drive's, and everything it makes (the clip, each line, the podcast, the mp3) stays under `--work`. The clip is fetched again when its Drive id, length or rate change, and is named as the reference only once whole. A said line is kept and reused while its words, voice, seed, hearing model and (for the owner's voice) the reference clip's md5 are unchanged (the key in its `heard.json`, which is removed before the line is said again and written after its audio is whole), so a reworded line is the only one said again; the recorder's podcast folder is laid afresh each run so a line said again is laid again.",
   "options": [
     "a gitignored folder inside the checkout; rejected: one `git add -f` or a moved ignore rule from the owner's voice in a commit",
     "re-say every line each run; rejected: 4 to 6 times real time on CPU makes each reword cost the whole essay",
-    "refuse a work folder inside the checkout, fetch the reference by id each time it is missing, and keep lines by their words, voice and seed (chosen)"
+    "refuse a work folder inside any git work tree, fetch the reference by id when it is missing or its settings change, and keep lines by everything that made them (chosen)"
   ],
   "gray": "How the never-list is held in code, and when a line is said again, are the session's to choose; no check covers either.",
   "undo": "Record a call that moves this one; drop the refusal and the key.",

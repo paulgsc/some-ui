@@ -265,7 +265,7 @@ The owner's pick on 2026-12-22 ("version D" of the voice bake-off in
 
 The reference clip is fetched from Drive at run time and never kept in the checkout, and no
 audio of the owner's, real or copied, is ever committed. That is the owner's never-list, which
-`record:explainer` holds by refusing a work folder inside the checkout (C2633). The model is
+`record:explainer` holds by refusing a work folder inside any git work tree (C2633). The model is
 the original Chatterbox, the one version D was made with (C2632).
 
 ### Making one

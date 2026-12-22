@@ -13,7 +13,7 @@ them. Two commands:
   Chatterbox in its voice (`stock`, the model's own; or `owner`, the copy made
   from the reference), then hear it with faster-whisper, writing `<id>.wav`
   and `<id>.heard.json` beside each other. A line already said with the same
-  words, voice and seed is kept, so a reworded line is the only one said again.
+  words, voice, reference, seed and hearing model is kept, so a reworded line is the only one said again.
 
 Everything it writes goes under the folders it is given, which the entry
 point holds outside the checkout: the owner's voice never reaches the repo.
@@ -37,9 +37,13 @@ def reference(args: argparse.Namespace) -> None:
     from google.oauth2 import service_account
 
     out = Path(args.out)
-    if out.exists():
+    asked = {"driveId": args.drive_id, "seconds": args.seconds, "rate": args.rate}
+    made = out.with_suffix(".json")
+    if out.exists() and made.exists() and json.loads(made.read_text()) == asked:
         print(f"reference kept: {out.name}")
         return
+    out.unlink(missing_ok=True)
+    made.unlink(missing_ok=True)
     creds = service_account.Credentials.from_service_account_info(
         json.loads(base64.b64decode(os.environ["DRIVE_SA_KEY_B64"])),
         scopes=["https://www.googleapis.com/auth/drive.readonly"],
@@ -57,15 +61,21 @@ def reference(args: argparse.Namespace) -> None:
         sys.exit("the reference's md5 differs from Drive's; nothing kept")
     out.parent.mkdir(parents=True, exist_ok=True)
     take = out.with_suffix(".take")
+    clip = out.with_suffix(".part.wav")
     take.write_bytes(body.content)
     try:
         subprocess.run(
             ["ffmpeg", "-v", "error", "-y", "-i", str(take), "-t", str(args.seconds),
-             "-ac", "1", "-ar", str(args.rate), str(out)],
+             "-ac", "1", "-ar", str(args.rate), str(clip)],
             check=True,
         )
+        # Kept under its name only once whole, so a clip cut short is never
+        # taken for the reference.
+        clip.rename(out)
+        made.write_text(json.dumps(asked) + "\n")
     finally:
-        take.unlink()
+        take.unlink(missing_ok=True)
+        clip.unlink(missing_ok=True)
     print(f"reference kept: {out.name}, its first {args.seconds} s")
 
 
@@ -95,8 +105,21 @@ def lines(args: argparse.Namespace) -> None:
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
 
+    # The owner's copy is only as current as the clip it was made from.
+    clip = (
+        hashlib.md5(Path(args.reference).read_bytes()).hexdigest()
+        if args.reference
+        else None
+    )
+
     def key(line: dict) -> dict:
-        return {"said": line["said"], "voice": line["voice"], "seed": args.seed}
+        return {
+            "said": line["said"],
+            "voice": line["voice"],
+            "reference": clip if line["voice"] == "owner" else None,
+            "seed": args.seed,
+            "whisper": args.whisper,
+        }
 
     def kept(line: dict) -> bool:
         heard = out / f"{line['id']}.heard.json"
@@ -132,12 +155,15 @@ def lines(args: argparse.Namespace) -> None:
         model.conds = conds[line["voice"]]
         torch.manual_seed(args.seed)
         wav = model.generate(line["said"])
-        path = out / f"{line['id']}.wav"
-        soundfile.write(path, wav.squeeze(0).numpy(), model.sr)
-        words = heard_words(hearing, path)
-        (out / f"{line['id']}.heard.json").write_text(
-            json.dumps({"key": key(line), "words": words}) + "\n"
-        )
+        # Its hearing goes first and the audio is renamed in last, so a run
+        # stopped between them leaves no hearing that vouches for other audio.
+        heard = out / f"{line['id']}.heard.json"
+        heard.unlink(missing_ok=True)
+        part = out / f"{line['id']}.part.wav"
+        soundfile.write(part, wav.squeeze(0).numpy(), model.sr)
+        words = heard_words(hearing, part)
+        part.rename(out / f"{line['id']}.wav")
+        heard.write_text(json.dumps({"key": key(line), "words": words}) + "\n")
         print(f"said {line['id']} ({line['voice']}): {' '.join(w['text'] for w in words)}")
 
 
