@@ -27,16 +27,16 @@
 import type { JSX } from "react"
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { cn, formatSize } from "@some-ui/core-utils"
-import { Button, CardLink, CardLinkBody, Notice } from "@some-ui/shared"
-import { Link } from "@tanstack/react-router"
+import type { ActEdge, PreviewEdge } from "@some-ui/shared"
 import {
-  Check,
-  ChevronLeft,
-  LoaderCircle,
-  Lock,
-  Pause,
-  Play,
-} from "lucide-react"
+  Button,
+  CardLink,
+  CardLinkBody,
+  Collection,
+  Notice,
+} from "@some-ui/shared"
+import { Link } from "@tanstack/react-router"
+import { ChevronLeft, Lock } from "lucide-react"
 
 import { hasAudience } from "@/lib/build-profile"
 import type {
@@ -56,6 +56,7 @@ import {
   phoneReceipts,
   retryRefused,
 } from "@/lib/my-data"
+import { recordingsOf, sendsAgain } from "@/lib/my-data/collection"
 import type {
   KindLine as KindLineOf,
   KindView,
@@ -90,7 +91,7 @@ import {
 } from "@/lib/my-data/words"
 import { PHONE_ROOM } from "@/lib/phone-room/words"
 import { screenRefreshers } from "@/lib/pull-refresh/refreshers"
-import type { TakeUse, TakeUses, UseSource } from "@/lib/take-uses"
+import type { TakeUses } from "@/lib/take-uses"
 import { phoneTakeUses, unreadOf, usesOfTake } from "@/lib/take-uses"
 import { UseMark } from "@/components/take-uses"
 
@@ -306,160 +307,92 @@ export const MyDataOverview = ({
   )
 }
 
-/** What a row offers for deleting: nothing, "Delete…", or a box to select it. */
-type RowDelete =
-  | { readonly kind: "none" }
-  | { readonly kind: "offer"; readonly onAsk: () => void }
-  | {
-      readonly kind: "select"
-      readonly selected: boolean
-      readonly onToggle: () => void
-    }
-
-const Item = ({
+/** A recording's words: what home heard, when, how long, and where it is. */
+const RecordingBody = ({
   item,
-  playing,
-  fetching = false,
-  onPlay,
-  onStop,
-  remove = { kind: "none" },
-  uses = [],
-  unread = [],
-  onRetry,
+  selecting,
 }: {
   item: KindItem
-  /** What uses it, as this phone read it last (INUSE). */
-  uses?: ReadonlyArray<TakeUse>
-  /** The stores that read couldn't (TU1). */
-  unread?: ReadonlyArray<UseSource>
-  playing: boolean
-  /** Its audio is being read, here or from home. */
-  fetching?: boolean
-  onPlay: (id: string) => void
-  onStop: () => void
-  remove?: RowDelete
-  /** Tries again a recording home didn't take (GWB23), where that could change it. */
-  onRetry?: ((id: string) => void) | undefined
+  /** While it is a checkbox, which says nothing of playing it. */
+  selecting: boolean
 }): JSX.Element => {
-  const name = itemName(item.at)
   const heard = heardLine(item.heard, item.where)
-  const playLabel = (): string => {
-    if (!playing) return MY_DATA.kind.play(name)
-    return fetching ? MY_DATA.kind.fetching(name) : MY_DATA.kind.stop(name)
-  }
   return (
-    <li className="flex min-h-12 items-center gap-3 px-3 py-2">
-      {remove.kind === "select" ? (
-        <Button
-          variant="outline"
-          size="icon"
-          className="size-11 shrink-0 rounded-full"
-          role="checkbox"
-          aria-checked={remove.selected}
-          aria-label={DELETING.selectName(name)}
-          onClick={remove.onToggle}
-        >
-          {remove.selected ? <Check className="size-4" aria-hidden /> : null}
-        </Button>
-      ) : item.plays === "none" ? (
-        <span className="size-11 shrink-0" aria-hidden />
-      ) : (
-        <Button
-          variant="outline"
-          size="icon"
-          className="size-11 shrink-0 rounded-full"
-          aria-label={playLabel()}
-          aria-pressed={playing}
-          aria-busy={playing && fetching}
-          onClick={() => (playing ? onStop() : onPlay(item.id))}
-        >
-          {!playing ? <Play className="size-4" aria-hidden /> : null}
-          {playing && fetching ? (
-            <LoaderCircle className="size-4 animate-spin" aria-hidden />
-          ) : null}
-          {playing && !fetching ? (
-            <Pause className="size-4" aria-hidden />
-          ) : null}
-        </Button>
-      )}
-      <span className="min-w-0 flex-1">
-        {heard === null ? null : (
-          <span
-            className={cn(
-              "line-clamp-2 text-sm break-words",
-              item.heard.kind !== "words" && "text-muted-foreground italic"
-            )}
-          >
-            {heard}
-          </span>
-        )}
+    <>
+      {heard === null ? null : (
         <span
           className={cn(
-            "block tabular-nums",
-            heard === null ? "text-sm" : "text-muted-foreground text-xs"
+            "line-clamp-2 text-sm break-words",
+            item.heard.kind !== "words" && "text-muted-foreground italic"
           )}
         >
-          {itemLine(item.at, item.durationMs)}
+          {heard}
         </span>
-        {item.wentAt === null ? (
-          <span className="text-muted-foreground flex items-center gap-1.5 text-xs">
-            <span
-              className={`${WHERE_FILL[item.where]} size-2 shrink-0 rounded-full`}
-              aria-hidden
-            />
-            {itemWhere(item.where, item.bytes)}
-          </span>
-        ) : (
-          <span className="text-muted-foreground block text-xs">
-            {itemWent(
-              item.wentAt,
-              item.plays === "here",
-              item.where === "aside"
-            )}
-          </span>
+      )}
+      <span
+        className={cn(
+          "block tabular-nums",
+          heard === null ? "text-sm" : "text-muted-foreground text-xs"
         )}
-        {item.refused?.why == null ? null : (
-          <span className="text-muted-foreground block text-xs">
-            {refusedBecause(item.refused)}
-          </span>
-        )}
-        {item.plays === "none" &&
-        item.wentAt === null &&
-        remove.kind !== "select" ? (
-          <span className="text-muted-foreground block text-xs">
-            {MY_DATA.kind.noPlay}
-          </span>
-        ) : null}
+      >
+        {itemLine(item.at, item.durationMs)}
       </span>
       {item.wentAt === null ? (
-        <UseMark uses={uses} unread={unread} what={DELETING.markOf(name)} />
+        <span className="text-muted-foreground flex items-center gap-1.5 text-xs">
+          <span
+            className={`${WHERE_FILL[item.where]} size-2 shrink-0 rounded-full`}
+            aria-hidden
+          />
+          {itemWhere(item.where, item.bytes)}
+        </span>
+      ) : (
+        <span className="text-muted-foreground block text-xs">
+          {itemWent(item.wentAt, item.plays === "here", item.where === "aside")}
+        </span>
+      )}
+      {item.refused?.why == null ? null : (
+        <span className="text-muted-foreground block text-xs">
+          {refusedBecause(item.refused)}
+        </span>
+      )}
+      {item.plays === "none" && item.wentAt === null && !selecting ? (
+        <span className="text-muted-foreground block text-xs">
+          {MY_DATA.kind.noPlay}
+        </span>
       ) : null}
-      {item.refused?.retry === true && onRetry !== undefined ? (
-        <Button
-          variant="outline"
-          size="sm"
-          className="min-h-11 shrink-0"
-          aria-label={MY_DATA.kind.tryAgainName(name)}
-          onClick={() => onRetry(item.id)}
-        >
-          {MY_DATA.kind.tryAgain}
-        </Button>
-      ) : null}
-      {remove.kind === "offer" ? (
-        <Button
-          variant="ghost"
-          size="sm"
-          className="text-destructive min-h-11 shrink-0"
-          aria-label={DELETING.rowName(name)}
-          onClick={remove.onAsk}
-        >
-          {DELETING.row}
-        </Button>
-      ) : null}
-    </li>
+    </>
   )
 }
 
+/** Named, not an inline arrow, for `react/no-unstable-nested-components`. */
+function recordingBody(item: KindItem, selecting: boolean): JSX.Element {
+  return <RecordingBody item={item} selecting={selecting} />
+}
+
+/**
+ * The mark of what uses each recording still kept (INUSE), its across edge as
+ * Takes draws it. Named, not an inline arrow, for
+ * `react/no-unstable-nested-components`.
+ */
+function usesAside(
+  uses: TakeUses | null
+): (item: KindItem) => JSX.Element | null {
+  return (item: KindItem): JSX.Element | null =>
+    item.wentAt === null ? (
+      <UseMark
+        uses={uses === null ? [] : usesOfTake(uses, item.id)}
+        unread={uses === null ? [] : unreadOf(uses, [item.id])}
+        what={DELETING.markOf(itemName(item.at))}
+      />
+    ) : null
+}
+
+/**
+ * A kind's list (C2642): a collection of its recordings (`lib/my-data`'s
+ * `recordingsOf`), each with Play, what uses it, Try again where home may
+ * take it now, and Delete… where home marks it deletable; Select runs Send
+ * again or the delete sheet on many.
+ */
 export const MyDataKind = ({
   view,
   playing,
@@ -491,38 +424,61 @@ export const MyDataKind = ({
   /** Opens the delete sheet on `ids`; without it, nothing offers Delete…. */
   onDelete?: (of: DeletableKind, ids: ReadonlyArray<string>) => void
   /** Tries again a recording home didn't take (GWB23). */
-  onRetry?: ((id: string) => void) | undefined
+  onRetry?: ((ids: ReadonlyArray<string>) => void) | undefined
 }): JSX.Element => {
-  const [selecting, setSelecting] = useState(false)
-  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   const { of } = view
-  const offered =
-    onDelete === undefined
-      ? []
-      : view.items.filter((item) => offersDelete(of, item, unread))
-  const offers = new Set(offered.map((item) => item.id))
+  const kind = recordingsOf(of, unread, {
+    sends: onRetry !== undefined,
+    deletes: onDelete !== undefined,
+  })
   const waitsOn =
     onDelete !== undefined && view.items.some((item) => item.deletable)
       ? (unread?.find((store) => store === of) ?? null)
       : null
-  const chosen = [...selected].filter((id) => offers.has(id))
-  const ask = (ids: ReadonlyArray<string>): void => {
-    if (onDelete !== undefined) onDelete(of, ids)
-  }
-  const removeOf = (item: KindItem): RowDelete => {
-    if (!offers.has(item.id)) return { kind: "none" }
-    if (!selecting) return { kind: "offer", onAsk: () => ask([item.id]) }
+  const offers = (item: KindItem): boolean =>
+    onDelete !== undefined && offersDelete(of, item, unread)
+  const preview = (item: KindItem): PreviewEdge | null => {
+    if (item.plays === "none") return null
+    const name = itemName(item.at)
+    const shows = playing === item.id
     return {
-      kind: "select",
-      selected: selected.has(item.id),
-      onToggle: () =>
-        setSelected((now) => {
-          const next = new Set(now)
-          if (next.has(item.id)) next.delete(item.id)
-          else next.add(item.id)
-          return next
-        }),
+      kind: "preview",
+      how: "play",
+      label: !shows
+        ? MY_DATA.kind.play(name)
+        : fetching
+          ? MY_DATA.kind.fetching(name)
+          : MY_DATA.kind.stop(name),
+      showing: shows,
+      busy: shows && fetching,
+      toggle: () => (shows ? onStop() : onPlay(item.id)),
     }
+  }
+  const actsOf = (item: KindItem): ReadonlyArray<ActEdge> => {
+    const name = itemName(item.at)
+    return [
+      ...(sendsAgain(item) && onRetry !== undefined
+        ? [
+            {
+              kind: "act" as const,
+              label: MY_DATA.kind.tryAgain,
+              named: MY_DATA.kind.tryAgainName(name),
+              run: () => onRetry([item.id]),
+            },
+          ]
+        : []),
+      ...(offers(item)
+        ? [
+            {
+              kind: "act" as const,
+              label: DELETING.row,
+              named: DELETING.rowName(name),
+              danger: true,
+              run: () => onDelete?.(of, [item.id]),
+            },
+          ]
+        : []),
+    ]
   }
   return (
     <div className="space-y-4">
@@ -544,55 +500,24 @@ export const MyDataKind = ({
       <p className="text-muted-foreground text-sm">
         {kindLead(view.notes, view.bytes, view.since)}
       </p>
-      {offered.length > 1 || selecting ? (
-        <div className="flex gap-2.5">
-          {selecting ? (
-            <>
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setSelecting(false)
-                  setSelected(new Set())
-                }}
-              >
-                {DELETING.cancel}
-              </Button>
-              <Button
-                variant="outline"
-                className="text-destructive"
-                disabled={chosen.length === 0}
-                onClick={() => ask(chosen)}
-              >
-                {DELETING.deleteSelected(chosen.length)}
-              </Button>
-            </>
-          ) : (
-            <Button variant="outline" onClick={() => setSelecting(true)}>
-              {DELETING.select}
-            </Button>
-          )}
-        </div>
-      ) : null}
-      {view.items.length === 0 ? (
-        <p className="text-muted-foreground text-sm">{MY_DATA.kind.empty}</p>
-      ) : (
-        <ul className="bg-card divide-y rounded-xl border">
-          {view.items.map((item) => (
-            <Item
-              key={item.id}
-              item={item}
-              playing={playing === item.id}
-              fetching={fetching}
-              onPlay={onPlay}
-              onStop={onStop}
-              remove={removeOf(item)}
-              uses={uses === null ? [] : usesOfTake(uses, item.id)}
-              unread={uses === null ? [] : unreadOf(uses, [item.id])}
-              onRetry={onRetry}
-            />
-          ))}
-        </ul>
-      )}
+      <Collection
+        kind={kind}
+        records={view.items}
+        body={recordingBody}
+        preview={preview}
+        actsOf={actsOf}
+        aside={usesAside(uses)}
+        runs={{
+          again: (ids): number => {
+            onRetry?.(ids)
+            return ids.length
+          },
+        }}
+        onDelete={
+          onDelete === undefined ? undefined : (ids): void => onDelete(of, ids)
+        }
+        empty={MY_DATA.kind.empty}
+      />
       {view.items.length < view.notes ? (
         <p className="text-muted-foreground text-xs">
           {MY_DATA.kind.newest(view.items.length, view.notes)}

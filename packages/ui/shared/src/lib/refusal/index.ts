@@ -25,7 +25,7 @@
  * `ROOM_PAGE_WORDS`'s, tested for the person's terms.
  */
 
-import type { Edge } from "../edges"
+import type { ActEdge, NoEdge, OpenEdge } from "../edges"
 
 /** The pages that make room, as the host opens them. */
 export type RoomPage =
@@ -38,9 +38,7 @@ export type RoomPage =
  * A refusal's key: one of its node's edges (`../edges`, #3981), opening the
  * page that makes room or acting right there, or none, with why.
  */
-export type WayOut =
-  | Edge<RoomPage>
-  | { readonly kind: "none"; readonly why: string }
+export type WayOut = OpenEdge<RoomPage> | ActEdge | NoEdge<string>
 
 /** What is full, said, and the key that lifts it. */
 export type Refusal = {

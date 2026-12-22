@@ -12,13 +12,14 @@
  * answered, and the Deleted page's receipts.
  */
 import type { JSX } from "react"
+import { COLLECTION_WORDS } from "@some-ui/shared"
 import type * as ReactRouterModule from "@tanstack/react-router"
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import type { DeleteSheet, MyDataState, Receipt } from "@/lib/my-data"
 import { endOf } from "@/lib/my-data/deleting"
-import type { HomeReading } from "@/lib/my-data/model"
+import type { HomeReading, KindItem, KindView } from "@/lib/my-data/model"
 import { kindOf, overviewOf } from "@/lib/my-data/model"
 import type { RecordKind } from "@/lib/my-data/record"
 import { RECORD_KINDS } from "@/lib/my-data/record"
@@ -273,7 +274,7 @@ describe("a kind's list", () => {
     expect(screen.getByText(`3 kept · 3.0 MB · since ${SINCE}`)).toBeTruthy()
     expect(screen.getByText(`${WHERE_WORDS.home} · 2.0 KB`)).toBeTruthy()
     expect(screen.getByText(MY_DATA.kind.noPlay)).toBeTruthy()
-    expect(screen.queryByRole("button")).toBeNull()
+    expect(screen.queryByRole("button", { name: /^Play/ })).toBeNull()
     expect(screen.getByText(MY_DATA.kind.newest(1, 3))).toBeTruthy()
 
     cleanup()
@@ -352,6 +353,109 @@ describe("a kind's list", () => {
   })
 })
 
+describe("a kind's list as a collection (EDGES, C2642)", () => {
+  const refused = (id: string, at: string): KindItem => ({
+    id,
+    at,
+    bytes: 1000,
+    where: "refused",
+    plays: "here",
+    durationMs: null,
+    heard: { kind: "notYet" },
+    deletable: false,
+    wentAt: null,
+    refused: { why: null, retry: true },
+  })
+  const VIEW: KindView = {
+    of: "lens",
+    home: "read",
+    notes: 3,
+    bytes: 3000,
+    since: "2026-11-01T10:00:00.000Z",
+    items: [
+      refused("r1", "2026-11-01T10:00:00.000Z"),
+      refused("r2", "2026-11-01T11:00:00.000Z"),
+      { ...refused("h1", "2026-11-01T12:00:00.000Z"), refused: null },
+    ],
+  }
+
+  it("tries one again from its row, and sends many again at once, said in one notice", async () => {
+    const onRetry = vi.fn()
+    render(
+      <MyDataKind
+        view={VIEW}
+        playing={null}
+        unread={[]}
+        onPlay={vi.fn()}
+        onStop={vi.fn()}
+        onRetry={onRetry}
+      />
+    )
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: MY_DATA.kind.tryAgainName(itemName("2026-11-01T10:00:00.000Z")),
+      })
+    )
+    expect(onRetry).toHaveBeenCalledWith(["r1"])
+    onRetry.mockClear()
+    fireEvent.click(screen.getByText(COLLECTION_WORDS.select))
+    fireEvent.click(screen.getByText(COLLECTION_WORDS.selectAll))
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /^Send again/ }))
+      await Promise.resolve()
+    })
+    expect(onRetry).toHaveBeenCalledOnce()
+    expect(onRetry.mock.lastCall?.[0]).toEqual(["r2", "r1"])
+    expect(screen.getByText(MY_DATA.collection.sent(2))).toBeTruthy()
+  })
+
+  it("says its audio stays on home, but not on a row being selected", () => {
+    const onDelete = vi.fn()
+    const homeOnly: KindView = {
+      ...VIEW,
+      of: "studio",
+      items: ["d1", "d2"].map((id) => ({
+        ...refused(id, "2026-11-01T10:00:00.000Z"),
+        where: "home" as const,
+        plays: "none" as const,
+        refused: null,
+        deletable: true,
+      })),
+    }
+    render(
+      <MyDataKind
+        view={homeOnly}
+        playing={null}
+        unread={[]}
+        onPlay={vi.fn()}
+        onStop={vi.fn()}
+        onDelete={onDelete}
+      />
+    )
+    expect(screen.getAllByText(MY_DATA.kind.noPlay)).toHaveLength(2)
+    fireEvent.click(screen.getByText(COLLECTION_WORDS.select))
+    expect(screen.queryByText(MY_DATA.kind.noPlay)).toBeNull()
+  })
+
+  it("filters to what home didn't take", () => {
+    render(
+      <MyDataKind
+        view={VIEW}
+        playing={null}
+        unread={[]}
+        onPlay={vi.fn()}
+        onStop={vi.fn()}
+      />
+    )
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: new RegExp(MY_DATA.collection.refused),
+      })
+    )
+    expect(screen.getAllByRole("button", { name: /^Play/ })).toHaveLength(2)
+  })
+})
+
 describe("deleting from a kind's list (MD3)", () => {
   it("offers nothing to delete when home doesn't mark a recording deletable", () => {
     const onDelete = vi.fn()
@@ -366,7 +470,7 @@ describe("deleting from a kind's list (MD3)", () => {
       />
     )
     expect(screen.queryByText(DELETING.row)).toBeNull()
-    expect(screen.queryByText(DELETING.select)).toBeNull()
+    expect(screen.queryByText(COLLECTION_WORDS.select)).toBeNull()
   })
 
   it("keeps the row of a week's middle take home let go, with no Play or Delete, saying what stayed (IW14)", () => {
@@ -434,13 +538,13 @@ describe("deleting from a kind's list (MD3)", () => {
       },
     }
     rerender(kind(two))
-    fireEvent.click(screen.getByText(DELETING.select))
+    fireEvent.click(screen.getByText(COLLECTION_WORDS.select))
     for (const box of screen.getAllByRole("checkbox")) fireEvent.click(box)
     fireEvent.click(screen.getByText(DELETING.deleteSelected(2)))
     expect(onDelete).toHaveBeenLastCalledWith("studio", ["t1", "t2"])
-    // One went: still selecting, so Cancel stays to leave it.
+    // One went: still selecting, so Done stays to leave it.
     rerender(kind(DELETABLE))
-    fireEvent.click(screen.getByText(DELETING.cancel))
+    fireEvent.click(screen.getByText(COLLECTION_WORDS.done))
     expect(screen.getByText(DELETING.row)).toBeTruthy()
   })
 
