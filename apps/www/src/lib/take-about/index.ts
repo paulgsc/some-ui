@@ -19,9 +19,7 @@ import { titleOf } from "@/lib/studio-spoken/words"
 import { browserLocalStorage } from "@/lib/tenant/storage"
 
 import type { AboutSources, KnownIdea, KnownVideo } from "./model"
-import { aboutOf, NO_SOURCES } from "./model"
-
-export type { AboutSources } from "./model"
+import { aboutOf, NO_SOURCES, noteOf } from "./model"
 
 /**
  * This phone's ideas and videos, as Studio keeps them (soundbites'
@@ -129,7 +127,7 @@ function sourcesNow(): AboutSources {
 }
 
 /** What each take was said for, as its screens read it. */
-export type TakesAbout = LibraryAbout & {
+export type TakesAbout = Omit<LibraryAbout, "getSnapshot"> & {
   readonly getSnapshot: () => AboutSources
 }
 
@@ -150,4 +148,4 @@ export const takeAbout = (stores: AboutStores): TakesAbout => ({
 
 /** The note `take` is the spoken part of, while this phone keeps it. */
 export const noteOfTake = (take: string): Note | null =>
-  episodeFeedback.getSnapshot().find((note) => note.take === take) ?? null
+  noteOf(take, { notes: episodeFeedback.getSnapshot() }) ?? null

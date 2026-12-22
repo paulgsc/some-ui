@@ -61,8 +61,11 @@ export const NO_SOURCES: AboutSources = {
   spoken: new Map(),
 }
 
-const noteOf = (id: string, { notes }: AboutSources): Note | undefined =>
-  notes.find((each) => each.take === id)
+/** The note take `id` is the spoken part of, among `notes`. */
+export const noteOf = (
+  id: string,
+  { notes }: Pick<AboutSources, "notes">
+): Note | undefined => notes.find((each) => each.take === id)
 
 /** The episode `note` is on, by its feed's name and its own. */
 const episodeOf = (note: Note): { feed: string; episode: string } => ({

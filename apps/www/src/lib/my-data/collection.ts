@@ -5,9 +5,9 @@
  * didn't take, sends many home again at once (GWB23's Try again, on a
  * selection), and opens My data's one delete path (`./deleting`, MD3) on a
  * selection of what it offers to delete. A take's up edge is the video, the
- * episode or the spoken card it was said for (C2701). Each recording's preview (Play) and
- * its own acts are the page's, which holds the runtime. Every word is
- * `./words`'.
+ * episode or the spoken card it was said for (C2701). Each recording's
+ * preview (Play) and its own acts are the page's, which holds the runtime.
+ * Every word is `./words`'.
  */
 import type { CollectionKind } from "@some-ui/shared"
 import { declareKind } from "@some-ui/shared"

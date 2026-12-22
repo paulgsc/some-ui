@@ -3,8 +3,13 @@ import { describe, expect, it } from "vitest"
 
 import type { Note } from "@/lib/episode-feedback/model"
 
-import type { AboutSources } from "./model"
-import { aboutOf, NO_SOURCES, saidFor, targetOfPage } from "./model"
+import type { AboutSources } from "@/lib/take-about/model"
+import {
+  aboutOf,
+  NO_SOURCES,
+  saidFor,
+  targetOfPage,
+} from "@/lib/take-about/model"
 
 const NOTE: Note = {
   id: "n1",

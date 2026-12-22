@@ -392,8 +392,9 @@ function usesAside(
 /**
  * A kind's list (C2642): a collection of its recordings (`lib/my-data`'s
  * `recordingsOf`), each with Play, what uses it, the way to what it was said
- * for where this phone knows it, Try again where home may take it now, and Delete… where home marks it deletable; Select runs Send
- * again or the delete sheet on many.
+ * for where this phone knows it, Try again where home may take it now, and
+ * Delete… where home marks it deletable; Select runs Send again or the
+ * delete sheet on many.
  */
 export const MyDataKind = ({
   view,
