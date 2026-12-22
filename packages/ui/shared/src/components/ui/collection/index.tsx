@@ -142,7 +142,7 @@ export type CollectionProps<
   actsOf?: (record: R) => ReadonlyArray<ActEdge>
   /**
    * A part the host draws beside the record outside selection, when it draws
-   * an edge its own way (Takes' mark of what uses a take, INUSE).
+   * an edge its own way (My data's mark of what uses a take, INUSE).
    */
   aside?: (record: R) => ReactNode
   /**
@@ -601,6 +601,7 @@ export const Collection = <
               <Button
                 key={act}
                 variant="outline"
+                className="gap-1.5"
                 disabled={n === 0 || running}
                 onClick={() => runAct(act)}
               >
