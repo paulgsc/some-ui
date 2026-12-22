@@ -175,7 +175,8 @@ const PreviewButton = ({ edge }: { edge: PreviewEdge }): JSX.Element => {
     <Button
       variant="outline"
       size="icon"
-      className="size-11 shrink-0 rounded-full"
+      // At a tall record's top, beside its first words.
+      className="size-11 shrink-0 self-start rounded-full"
       aria-label={edge.label}
       aria-pressed={edge.showing}
       aria-busy={edge.busy}
@@ -226,7 +227,7 @@ const SelectRow = ({
     >
       <span
         className={cn(
-          "flex size-11 shrink-0 items-center justify-center rounded-full border",
+          "flex size-11 shrink-0 items-center justify-center self-start rounded-full border",
           selected && "bg-foreground text-background"
         )}
         aria-hidden
@@ -409,7 +410,7 @@ export const Collection = <
         <div className="flex min-h-12 flex-wrap items-center gap-3">
           {look === null ? (
             openable ? null : (
-              <span className="size-11 shrink-0" aria-hidden />
+              <span className="size-11 shrink-0 self-start" aria-hidden />
             )
           ) : (
             <PreviewButton edge={look} />
@@ -483,6 +484,9 @@ export const Collection = <
   const grouped =
     shown.chips.length > 1 ||
     shown.chips.some((chip) => chip.picked || chip.count < showing)
+  // Home's next answer may bring chips, or a search take them: in a list read
+  // from home their row keeps its place, so what is under it holds still (HS1).
+  const chipRow = grouped || (home !== undefined && kind.groups !== undefined)
 
   return (
     <div className="space-y-3">
@@ -502,7 +506,12 @@ export const Collection = <
       ) : null}
       {/* With nothing to order, no order bar, unless home is asked in it. */}
       {orders.length > 1 && (records.length > 0 || home !== undefined) ? (
-        <div className={CHIP_BAR} role="group" aria-label={WORDS.orders}>
+        <div
+          // One bar sticks to the top: the chips' under it, where there is one.
+          className={cn(CHIP_BAR, (filters.length > 0 || chipRow) && "static")}
+          role="group"
+          aria-label={WORDS.orders}
+        >
           {orders.map((order) => (
             <Chip
               key={order}
@@ -549,6 +558,8 @@ export const Collection = <
             </Chip>
           ))}
         </div>
+      ) : chipRow ? (
+        <div className="h-11" aria-hidden />
       ) : null}
       {props.lead}
       {home?.search == null ? null : <SearchBox search={home.search} />}

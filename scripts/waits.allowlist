@@ -101,7 +101,6 @@
 1 packages/ui/shared/src/components/ui/notice/index.tsx
 3 packages/ui/shared/src/components/ui/shelf/index.tsx
 1 packages/ui/soundbites/src/components/file-pick/index.tsx
-1 packages/ui/soundbites/src/components/hear-again/index.tsx
 1 packages/ui/soundbites/src/components/idea-bundle/index.tsx
 1 packages/ui/soundbites/src/components/idea-shelf/index.tsx
 4 packages/ui/soundbites/src/components/idea/index.tsx
@@ -111,8 +110,6 @@
 3 packages/ui/soundbites/src/components/studio/record.tsx
 1 packages/ui/soundbites/src/components/studio/start.tsx
 6 packages/ui/soundbites/src/components/studio/watch.tsx
-3 packages/ui/soundbites/src/components/take-library/index.tsx
-1 packages/ui/soundbites/src/components/take-library/parts.tsx
 2 packages/ui/topik/src/components/topik/change-material/bookshelf-grid/index.tsx
 2 packages/ui/topik/src/components/topik/change-material/change-material-dialog/index.tsx
 1 packages/ui/topik/src/components/topik/change-material/omni-search-input/index.tsx

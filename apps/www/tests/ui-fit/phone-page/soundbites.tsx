@@ -11,6 +11,7 @@ import type {
   IdeaShelfProps,
   IdeasHome,
   LibraryPage,
+  LibraryRead,
   SoundbitesProps,
   TakesHome,
 } from "@some-ui/soundbites"
@@ -35,6 +36,8 @@ import {
   simulatedPlayer,
   SPEAKING,
 } from "@some-ui/voice-capture/testing"
+
+import { useFitActions } from "./fit-actions"
 
 /**
  * The route's column (`mx-auto w-full max-w-md`), inline: this directory is
@@ -120,10 +123,36 @@ const TAKES_HOME: TakesHome = {
 }
 
 const Library = (): JSX.Element => {
-  const [ports] = useState(() => ({
-    home: TAKES_HOME,
-    player: simulatedPlayer(),
-  }))
+  // A search waits until the walk says home answered it.
+  const [{ ports, answered }] = useState(() => {
+    let answer: ((read: LibraryRead) => void) | null = null
+    return {
+      ports: {
+        home: {
+          ...TAKES_HOME,
+          takes: (q: string | null): Promise<LibraryRead> =>
+            q === null
+              ? Promise.resolve({ kind: "read", page: LIBRARY })
+              : new Promise((resolve) => {
+                  answer = resolve
+                }),
+        },
+        player: simulatedPlayer(),
+      },
+      answered: (found: number): void => {
+        answer?.({
+          kind: "read",
+          page: {
+            takes: LIBRARY.takes.slice(0, found),
+            total: 3,
+            matched: found,
+            by: "words",
+          },
+        })
+      },
+    }
+  })
+  useFitActions({ answered })
   return (
     <Column>
       <TakeLibrary ports={ports} pair={<a href="#pair">Pair</a>} />
