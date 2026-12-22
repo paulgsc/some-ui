@@ -513,20 +513,25 @@ role, and it is the owner's call, so it is not built.
   Every key is required, and any other key is `422`, as is a name that does not carry
   `prompt` and a `prompt` that is no moment on the calendar.
 - **The routine's answer to a Rust Rounds ask** is
-  `{"schema":"some-ui.rust-answer/1","prompt","at","outcome","note"?}` (C2564): the ask's stamp,
+  `{"schema":"some-ui.rust-answer/1","prompt","at","outcome","reply"?,"note"?}` (C2564): the ask's stamp,
   whose digits the name carries; when the routine answered; and what came of it, `folded` (a
-  week revised, for `focus`), `listed` (commands to try, for `try`) or `refused` (an ask it
+  week revised, for `focus`), `listed` (commands to try, for `try`), `replied` (a reflection
+  answered, for `reading`) or `refused` (an ask it
   refused as malformed, so home stops starting it for one), with an optional `note` of one line, at most 200
-  characters. The routine puts it last, once the ask is answered; home's pass lists `brief`
+  characters. `reply` is there exactly when the outcome is `replied` (C2755): 1 to 6
+  paragraphs, each one line of text, at most 4096 bytes of UTF-8 in all. The Worker checks the
+  answer alone, not which kind of ask it answers. The routine puts it last, once the ask is answered; home's pass lists `brief`
   every time, so it stops starting the routine for that ask (paulgsc/server#1584). Any other
   key is `422`, as is a `prompt` that is no moment on the calendar.
 - **A Rust Rounds ask** is `{"schema":"some-ui.rust-ask/1","prompt","ask","due","ref"}`
   (C2561): its stamp (`rust-YYYYMMDDTHHMMSSmmmZ`, which the name carries), what it asks of the
   routine (`try`: commands to test each guess a chat brought back, RR36; `focus`: a focus to
-  fold into the week, RR34), when it is due (an instant: now, or the moment the owner chose),
+  fold into the week, RR34; `reading`: a reply to a reflection said on a reading, RR40
+  [paulgsc/some-ui#4156](https://github.com/paulgsc/some-ui/issues/4156)), when it is due (an instant: now, or the moment the owner chose),
   and `ref`, the id of the record home keeps that it is about (1 to 200 letters, digits or
   `_.:-`): for `try`, the paste that brought the chat's words back, `<week>:PASTE:<at>` as its
-  take's ref names it (RR33's C2551); for `focus`, the focus take's. It carries no copy of that record or of anything the owner said: the routine reads
+  take's ref names it (RR33's C2551); for `focus`, the focus take's; for `reading`, the reflection's,
+  `<week>:<ticket>:reading:<n>:<at>`. It carries no copy of that record or of anything the owner said: the routine reads
   the record by its id. Every key is required, and any other key is `422`, as is a name that
   does not carry the body's `prompt`, a `due` before the stamp's moment or on a day the calendar
   lacks, and a `due` more than 28 days after the stamp's moment: home
@@ -922,7 +927,11 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   `rustWeekRefusal`), both put by the routine and read by home (RR34, C2564; the owner's answer
   of 2026-12-20 to the three members together, "yes to all and the audio is already there no",
   recorded on
-  [paulgsc/some-ui#2231](https://github.com/paulgsc/some-ui/issues/2231#issuecomment-7895635816)). Every request passes `authenticate` and then one of `serve`'s
+  [paulgsc/some-ui#2231](https://github.com/paulgsc/some-ui/issues/2231#issuecomment-7895635816)); and an ask may be `reading` and its answer `replied`, with the
+  `reply` (RR40, C2755; the owner's words of 2026-12-22 on
+  [paulgsc/some-ui#4156](https://github.com/paulgsc/some-ui/issues/4156): "if there is any
+  reflections in a given day within the week, home says this, and the mailbox hears it, and the
+  routine is able to pick it up"). Every request passes `authenticate` and then one of `serve`'s
   `may(grant.get | put | ask | move)` checks before anything reaches the store, and
   `GET /v1/bell` passes `authenticate` and `listen`'s `grant.listen` check before anything
   reaches the bell.
@@ -966,15 +975,15 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   job-desk's, for either), or adds `deploy` or
   `deployed` to `RECORDS`, `ASKED`, `HOME_READS` or the archive role's `move`, loosens the `interview-week` name, `interviewWeekRefusal` or `takeIdsRefusal`, loosens the `interview-week-step` name or `stepSessionRefusal` (an id other than `step-` and 1 to 64 letters, digits, `-` or `_`, a name that does not carry it, or a schema beyond `some-ui.interview-week/3`),
   loosens the `rust-…prompt.json` name or `rustAskRefusal` (a key beyond `schema`, `prompt`,
-  `ask`, `due` and `ref`, a name that does not carry `prompt`, an `ask` beyond `try` and
-  `focus`, a `due` before the stamp's moment, more than 28 days after it or on a day the
+  `ask`, `due` and `ref`, a name that does not carry `prompt`, an `ask` beyond `try`,
+  `focus` and `reading`, a `due` before the stamp's moment, more than 28 days after it or on a day the
   calendar lacks, or a `ref` looser than
   `NOTE_REF`), loosens the `rust-…paste.json` name or `rustPasteRefusal` (a key beyond
   `schema`, `prompt`, `ref` and `text`, a name that does not carry `prompt`, a `prompt` that is no
   moment on the calendar, a `ref` that is not a
   paste's line (a week's id, `:PASTE:` once, and an instant), or a `text` empty or past 20 000 characters), loosens the `rust-answer-…` name or
-  `rustAnswerRefusal` (a key beyond `schema`, `prompt`, `at`, `outcome` and `note`, a `prompt`
-  the name does not carry or that is no moment on the calendar, an `at` that is not an instant, an `outcome` beyond `folded`, `listed` and `refused`, or a `note`
+  `rustAnswerRefusal` (a key beyond `schema`, `prompt`, `at`, `outcome`, `reply` and `note`, a `prompt`
+  the name does not carry or that is no moment on the calendar, an `at` that is not an instant, an `outcome` beyond `folded`, `listed`, `replied` and `refused`, a `reply` with any other outcome than `replied`, past 6 paragraphs or 4096 bytes or with a paragraph looser than `isLine`, or a `note`
   looser than `isLine` or past 200 characters), loosens the `rust-week` name's `-rN` (an `N`
   below 2 or with a leading zero) or lets a revision carry another week's `id`,
   loosens the `job-brief` name or `jobBriefRefusal` (`brief-shapes.ts`: a key beyond
