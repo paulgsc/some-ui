@@ -107,6 +107,11 @@ describe("a day's reflections on readings", () => {
       transcripts: [heard("a", lineOn(2)), heard("b", lineOn(1))],
       chapters: (id) => (id === WEEK ? [chapter] : []),
     })
+    // The ticket whole, so a reply knows what to keep back.
+    for (const { ticket } of due)
+      expect(Object.keys(ticket)).toEqual(
+        expect.arrayContaining(["id", "forks", "program", "expect", "academy"])
+      )
     expect(
       due.map(({ ask, reading: read, said }) => [
         ask,
@@ -133,7 +138,13 @@ describe("a day's reflections on readings", () => {
         ],
         brief: [week(), { name: answerName(stamp(1)), body: {} }],
       })
-    ).toEqual({ due: [], refused: [], waiting: [], later: 1 })
+    ).toEqual({
+      asOf: NOW.toISOString(),
+      due: [],
+      refused: [],
+      waiting: [],
+      later: 1,
+    })
   })
 
   it("refuses what can have no reply, and waits on what may yet", () => {
@@ -182,8 +193,7 @@ describe("the answers to them", () => {
   it("are the reply to each, and a refusal for what can have none", () => {
     const answers = answersOf(
       two,
-      values({ ask: stamp(1), reply }, { ask: stamp(2), reply }),
-      NOW
+      values({ ask: stamp(1), reply }, { ask: stamp(2), reply })
     )
     const base = { schema: "some-ui.rust-answer/1", at: NOW.toISOString() }
     expect(answers).toEqual({
@@ -213,8 +223,7 @@ describe("the answers to them", () => {
         { ask: stamp(1), reply },
         { ask: stamp(1), reply },
         { ask: stamp(3), reply }
-      ),
-      NOW
+      )
     )
     expect(answers).toMatchObject({ ok: false })
     expect(answers.ok ? [] : answers.problems).toHaveLength(3)
@@ -228,11 +237,14 @@ describe("the answers to them", () => {
     ["a tab", ["a\tb"]],
     ["space at an end", ["Yes. "]],
     ["half an emoji", ["\ud83d"]],
+    ["a data: address", ["As in data:text/plain;base64,aGk"]],
+    ["a Drive link", ["See https://drive.google.com/file/d/1"]],
+    ["a run of 256 characters", ["ab".repeat(128)]],
     ["over 4096 bytes across paragraphs", ["가".repeat(700), "가".repeat(700)]],
   ])("refuse %s, as the mailbox does", (_, wrong) => {
-    expect(
-      answersOf(day(), values({ ask: stamp(1), reply: wrong }), NOW).ok
-    ).toBe(false)
+    expect(answersOf(day(), values({ ask: stamp(1), reply: wrong })).ok).toBe(
+      false
+    )
   })
 
   it("take a reply at its longest", () => {
@@ -243,8 +255,8 @@ describe("the answers to them", () => {
     expect(
       new TextEncoder().encode(longest.join("")).byteLength
     ).toBeLessThanOrEqual(4096)
-    expect(
-      answersOf(day(), values({ ask: stamp(1), reply: longest }), NOW).ok
-    ).toBe(true)
+    expect(answersOf(day(), values({ ask: stamp(1), reply: longest })).ok).toBe(
+      true
+    )
   })
 })

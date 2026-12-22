@@ -90,13 +90,13 @@ const FOLDERS: Record<string, ReadonlyArray<[string, unknown]>> = {
 /** Which items were read, by folder and name. */
 const read: Array<string> = []
 
-const mailbox: Mailbox = {
+const mailboxOf = (folders: typeof FOLDERS): Mailbox => ({
   url: "https://mailbox.test",
   token: "t",
-  fetch: async (url) => {
+  fetch: async (url): Promise<Response> => {
     const { pathname, searchParams } = new URL(url)
     const [, , folder = "", , name] = pathname.split("/")
-    const items = FOLDERS[folder] ?? []
+    const items = folders[folder] ?? []
     if (name === undefined) {
       const after = Number(searchParams.get("after"))
       return Response.json({
@@ -104,6 +104,7 @@ const mailbox: Mailbox = {
           items.map(async ([item, body], i) => ({
             seq: i + 1,
             name: item,
+            putAt: `2027-01-${10 + i}T00:00:00.000Z`,
             sha256: await sha256Hex(
               new TextEncoder().encode(JSON.stringify(body)).buffer
             ),
@@ -115,7 +116,8 @@ const mailbox: Mailbox = {
     const body = items.find(([item]) => item === decodeURIComponent(name))?.[1]
     return Response.json(body)
   },
-}
+})
+const mailbox = mailboxOf(FOLDERS)
 
 describe("reading a day's reflections", () => {
   afterEach(() => {
@@ -161,16 +163,28 @@ describe("reading a day's reflections", () => {
     expect(read).not.toContain("brief/digest-2027-01-12.json")
   })
 
+  it("looks for one not heard yet no further back than the day before it was said", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("no")))
+    const late = `${WEEK}:${TICKET}:reading:1:2027-01-13T12:30:00.000Z`
+    const { waiting } = await readDay(
+      mailboxOf({ ...FOLDERS, prompt: [asked(1, { ref: late })] }),
+      NOW
+    )
+    expect(waiting).toHaveLength(1)
+    // Put on the 13th; the one before it, on the 12th, is not looked at.
+    expect(read.filter((each) => each.startsWith("transcript/"))).toEqual([
+      "transcript/transcript-later-1.json",
+    ])
+  })
+
   it("still leaves it to reply to when the published file isn't there, or can't be reached", async () => {
     const host = vi
       .fn<() => Promise<Response>>()
       .mockResolvedValueOnce(new Response("404", { status: 404 }))
       .mockRejectedValueOnce(new TypeError("fetch failed"))
     vi.stubGlobal("fetch", host)
-    for (const _ of [1, 2]) {
-      const { due } = await readDay(mailbox, NOW)
-      expect(due.map(({ reading }) => reading.chapter)).toEqual([null])
-    }
+    const { due } = await readDay(mailbox, NOW)
+    expect(due.map(({ reading }) => reading.chapter)).toEqual([null])
     expect(host).toHaveBeenCalledTimes(2)
   })
 })

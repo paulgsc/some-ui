@@ -262,6 +262,14 @@ const ParagraphSchema = z
     /^(?!\p{White_Space})[^\p{Cc}\p{Zl}\p{Zp}\p{Cs}]+(?<!\p{White_Space})$/u,
     "a paragraph is one line of text: no line break or tab in it, and no space at either end"
   )
+  // What the mailbox takes for audio or a Drive link in any body
+  // (`carriesRefusal`, apps/mailbox `shape-checks.ts`).
+  .refine(
+    (text) =>
+      !/\bdata:[\w.+-]+\/[\w.+-]+[;,]|[\w+/=-]{256,}/i.test(text) &&
+      !/drive\.google\.com|docs\.google\.com\/(?:uc|open|file)/i.test(text),
+    "the mailbox refuses a data: address, a Drive link, and a run of 256 or more letters and digits with no space; say it another way"
+  )
 
 /**
  * What the on-call routine writes for a day's reflections on readings (RR40,
