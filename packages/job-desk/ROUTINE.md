@@ -57,7 +57,8 @@ couldn't do:
 
 The shapes are this package's schemas, and `src/sample.digest.json`
 is a complete digest to copy. The limits (picks per track, open picks,
-places, queries, excluded titles, posting age, the hosts the run opens) are
+places, queries, excluded titles, posting age, the hosts the run opens) and
+the odds rubric are
 `src/policy.ts`. When this file and the policy disagree, the policy wins and
 this file is the bug.
 
@@ -129,10 +130,11 @@ record (§9) and the summary (§10). Nothing ends a run before those two.
    Drive holds (the voice notes beside them aside). Don't judge that by eye:
    save the index, and the three folders' file names (list them; download
    nothing) as `{"brief":[…],"decisions":[…],"scout":[…]}`, in the scratch
-   folder, and from the repo root run:
+   folder, and from the repo root run (`pnpm install` first if `node_modules`
+   is missing):
 
    ```sh
-   pnpm --filter @some-ui/job-desk build
+   pnpm turbo run build --filter=@some-ui/job-desk
    pnpm --filter @some-ui/job-desk stands --day <today> <scratch>/index.json <scratch>/drive.json
    ```
 
@@ -491,7 +493,7 @@ lapses and frees its slot, so the queue never turns into a backlog to clear.
    from the repo root run:
 
    ```sh
-   pnpm --filter @some-ui/job-desk build
+   pnpm turbo run build --filter=@some-ui/job-desk
    pnpm --filter @some-ui/job-desk queue --day <today> <folder>/*.json
    ```
 
@@ -507,9 +509,8 @@ lapses and frees its slot, so the queue never turns into a backlog to clear.
    reached home (or, for a file only Drive holds, Drive) counts: a pick I
    decided on the phone that hasn't gone home is still open, or lapses.
 
-2. Read each open pick's posting again, as §3 reads one. When it has closed
-   (a Greenhouse or Lever 404, an Ashby `id` gone from its board), its slot
-   is free: mark it `closed` and say so in the summary. Nothing else frees a
+2. Read each open pick's posting again with `read` (§3, step 3), by its
+   `applyUrl`. When it answers `closed`, its slot is free: mark it `closed` and say so in the summary. Nothing else frees a
    slot but a lapse. A pick I took never lapses: one waiting ten days is
    mine to debrief. The run never writes a decision; only the phone does,
    and a lapse is not one.
@@ -533,10 +534,8 @@ lapses and frees its slot, so the queue never turns into a backlog to clear.
 
 Postings come from public sources that give anyone a posting's full text:
 the Greenhouse, Lever and Ashby job boards, and Hacker News's monthly "Who is
-hiring?" thread. Fetch each with an HTTPS GET (`curl`) and read the fields
-named here; never take a field from a search result's snippet or from a
-summary of a page. Fetch each Ashby board once per run, however many of its
-postings you read: one can run to megabytes. Indeed and LinkedIn are never searched: their
+hiring?" thread. Read each with `read` (step 3); never take a field from a
+search result's snippet or from a summary of a page. Indeed and LinkedIn are never searched: their
 pages refuse agents.
 
 1. **Find on the boards.** For every query in `QUERIES` (the software list,
@@ -562,57 +561,50 @@ pages refuse agents.
    post that links a posting on one of the three boards is read there, as
    that posting. A post that lists several roles is one candidate per role.
 
-3. **Read.** Read every candidate from its source:
+3. **Read.** Read every candidate from its source, all in one command, from
+   the repo root (`pnpm install` first if `node_modules` is missing). A
+   Hacker News post is read by
+   `https://news.ycombinator.com/item?id=<objectID>`:
 
-   - **Greenhouse:**
-     `https://boards-api.greenhouse.io/v1/boards/<board>/jobs/<id>`. Title
-     `title`, company `company_name`, description `content` (HTML,
-     entity-escaped), place `location.name`, posted `first_published`, apply
-     link `absolute_url`. Add `?pay_transparency=true` for pay
-     (`pay_input_ranges`, in cents).
-   - **Lever:** `https://api.lever.co/v0/postings/<company>/<id>`. Title
-     `text`, description `descriptionPlain`, `lists`, `additionalPlain` and
-     `salaryDescriptionPlain` (pay and clearance terms are often only in the
-     last two), pay `salaryRange`, places `categories.allLocations`, remote
-     when `workplaceType` is `remote`, job type `categories.commitment`,
-     posted `createdAt` (milliseconds), apply link `hostedUrl`.
-   - **Ashby:**
-     `https://api.ashbyhq.com/posting-api/job-board/<org>?includeCompensation=true`,
-     the entry with that `id`. Title `title`, description `descriptionPlain`,
-     pay `compensation.compensationTierSummary` (often null), places
-     `location` and every `secondaryLocations[].location`, remote when
-     `workplaceType` is `Remote` (never `isRemote`, which is true for most
-     hybrid roles), job type `employmentType`, posted `publishedAt`, apply
-     link `jobUrl`.
-   - **A Hacker News post:** description `comment_text` (HTML,
-     entity-escaped), posted `created_at`. Company, title and place come
-     from its first line. The apply link is the first https link the post
-     gives for applying (an email address is not one), else
-     `https://news.ycombinator.com/item?id=<objectID>`.
+   ```sh
+   pnpm turbo run build --filter=@some-ui/job-desk
+   pnpm --silent --filter @some-ui/job-desk read <link>... > <scratch>/postings.json
+   jq 'map(del(.posting.description?))' <scratch>/postings.json
+   ```
 
-   Lever and Ashby give no company name in their JSON: take it from the
-   posting page's `<title>`, with its entities decoded, never from the URL.
-   Lever's is "Company - Title", so the company is what precedes the
-   trailing " - " and title; Ashby's is "Title @ Company". Write every
-   company as it names itself, without a legal suffix (Inc., LLC, Corp.) or
-   a country (USA), so the same company reads the same from every source.
-   When a board reposts other employers' roles (Jobgether, say), the company
-   is the employer the posting is for; one that doesn't name it is dropped. `postedOn` is the
-   America/Los_Angeles day of the posted time.
+   The file holds each link's answer, in order, with every description whole,
+   so read it a few postings at a time. Its `kind` is one of:
 
-   A Greenhouse or Lever 404, or an Ashby `id` missing from its board, means
-   the posting has closed: drop it. Drop a candidate whose source can't be
-   read, or that names no company, title or place, rather than guess.
+   - **`open`:** its `posting` gives the title, company, description, places,
+     whether it is remote, job type, pay, posted time, `postedOn` (that
+     time's America/Los_Angeles day) and apply link, as the source has them.
+     `null` is what the source doesn't say; the description may. Use these
+     as they are: don't fetch the source again or correct one by eye.
+   - **`closed`:** the posting is gone: drop it.
+   - **`unreadable`,** with `why`: read those once more, in one command. Drop
+     one that still can't be read, rather than guess.
+
+   Two things are yours to read in an `open` posting:
+
+   - **A Hacker News post** is prose, so `read` leaves its title, company,
+     places, remote, job type, pay and apply link `null`. Company, title and
+     place come from its first line; drop a post that doesn't name all three.
+     Write the company as it names itself, without a legal suffix (Inc., LLC,
+     Corp.) or a country (USA), as `read` writes the boards'. The apply link
+     is the first https link the post gives for applying (an email address is
+     not one), else the post's own link.
+   - **When a board reposts other employers' roles** (Jobgether, say), the
+     company is the employer the posting is for, written the same way; one
+     that doesn't name it is dropped.
 
 4. **Keep** a posting only when one of its places is in `LOCATIONS`: remote
    and open to people in the US, or based in Berkeley, San Francisco or
-   Oakland. A posting is remote when its `workplaceType` says so or one of
-   its places does ("Remote (US)", "Open to US-based Remote"); either way
-   the region must be the US. A remote role limited to another region
-   ("Europe", "Hybrid - London") is not. Record as its `location` the
-   `LOCATIONS` entry it matched ("Remote" for `remote`), the remote one
-   first, so the same posting has one fingerprint from every source and
-   every run. Drop the other postings before counting. A scout outside
+   Oakland. A posting is remote when `read` says so (`remote`), or a Hacker
+   News post's first line does; either way the region must be the US. A
+   remote role limited to another region ("Europe", "Hybrid - London") is
+   not. Record as its `location` the `LOCATIONS` entry it matched ("Remote"
+   for `remote`), the remote one first, so the same posting has one
+   fingerprint from every source and every run. Drop the other postings before counting. A scout outside
    `LOCATIONS` is counted in `seen` and set aside by §4's rule for scouts,
    with `rule` "outside LOCATIONS".
 
@@ -623,14 +615,12 @@ distinct postings left.
 
 **Scouts.** Each new scout from step 2 is a posting I found myself, and a
 candidate like the rest, on the track and family I filed it under. When its
-link's host is one of `RUN_HOSTS`, read it there. A Hacker News link
-`…/item?id=<id>` is read through `https://hn.algolia.com/api/v1/items/<id>`,
-its `text` standing for `comment_text`, and is otherwise a Hacker News post as
-in step 3; only a top-level post under a "Who is hiring?" story is one posting,
-so the story itself or a reply is searched for as below. A link anywhere
-else can't be opened: search the boards above for its title words and company
-instead, and read the match. Count each one found in `seen`, once per
-fingerprint. When neither turns it up, its `postingText`
+link's host is one of `RUN_HOSTS`, read it with `read` (step 3), as any
+candidate; a Hacker News story or a reply answers `unreadable`, since only a
+top-level post under "Who is hiring?" is one posting, and is searched for as
+below. A link anywhere else can't be opened: search the boards above for its
+title words and company instead, and read the match. Count each one found in
+`seen`, once per fingerprint. When neither turns it up, its `postingText`
 (what I pasted) stands in for the description and its link for the apply
 link: take the company and title from that text, never a guess.
 
@@ -667,8 +657,8 @@ Set a posting aside, with a one-line `why`, when:
   (§3) can't be aged, so this rule passes it by;
 - it is part-time, an internship, fixed-term, temporary, a contract
   (Lever's "Full Time Contractor" too), gig work, or a staffing program with
-  relocation or repayment terms. Lever's `commitment` and Ashby's
-  `employmentType` say which; elsewhere the description does;
+  relocation or repayment terms. The posting's `jobType` says which, and
+  where it is `null` the description does;
 - it requires a security clearance or US citizenship. Work authorization is
   "Authorized to work in the US for any employer"; there is no clearance;
 - it asks for five or more years, or a senior, staff or lead title;
@@ -691,18 +681,42 @@ is adjacent (the same skill in another setting), and 0 otherwise. Fit is the
 total over the count, and `fitWhy` says "covers N of M requirements", counting
 the halves as covered.
 
-**Odds**, 0 to 1, the chance of a reply: start at 0.5, then
+**Odds**, 0 to 1, the chance of a reply, is worked out by code from the facts
+you read, by the rubric in `ODDS` (`src/policy.ts`); never work it out or
+adjust it by hand. Write one entry for each posting you score, scouts
+included, to `<scratch>/facts.json`:
 
-- −0.1 for each required year beyond two;
-- +0.1 if posted in the last 7 days, −0.1 if 15 to 30 days ago; nothing
-  for an undated scout (§3);
-- +0.05 if remote or within a commute of Berkeley;
-- −0.1 if a computer-science degree is required with no "or equivalent";
-  my degree is a B.S. in Mechanical Engineering;
-- clamp to between 0.02 and 0.95.
+```json
+[
+  {
+    "id": "acme|backend engineer|remote",
+    "requiredYears": 3,
+    "postedOn": "2026-12-15",
+    "location": "Remote",
+    "csDegreeRequired": false
+  }
+]
+```
 
-`oddsWhy` names the factors that moved it. Both scores are judgments until the
-outcomes calibrate them, and the digest says so by naming its reasons.
+- `id` is any name you can match the answer by, such as the fingerprint;
+- `requiredYears` is the least years the posting requires (3 for "3–5
+  years"), or `null` when it names none;
+- `postedOn` is its posted day, or `null` for an undated scout (§3);
+- `location` is the `LOCATIONS` entry it matched (§3, step 4), or `null` for a
+  scout with no place;
+- `csDegreeRequired` is `true` only when a computer-science degree is required
+  with no "or equivalent": my degree is a B.S. in Mechanical Engineering.
+
+Then, from the repo root:
+
+```sh
+pnpm --filter @some-ui/job-desk odds --day <today> <scratch>/facts.json
+```
+
+It prints each one's `odds` and `oddsWhy`, the facts it rests on: copy both
+as they are. `odds: null` is a posting too old to score, which §4 sets aside.
+Both scores are judgments until the outcomes calibrate them, and the digest
+says so by naming its reasons.
 
 Rank each track's candidates by fit × odds and take up to the track's free
 slots (§2, "The queue"), never more than `PICKS_PER_DAY`. On
@@ -886,7 +900,7 @@ shorter limit, first person, the gaps) is yours to hold.
    root (run `pnpm install` first if `node_modules` is missing):
 
    ```sh
-   pnpm --filter @some-ui/job-desk build
+   pnpm turbo run build --filter=@some-ui/job-desk
    pnpm --filter @some-ui/job-desk check <file>
    ```
 
@@ -998,7 +1012,7 @@ so it is written even when nothing else was. The shape is `JobsRunSchema` in
    root, as §8 checks the digest:
 
    ```sh
-   pnpm --filter @some-ui/job-desk build
+   pnpm turbo run build --filter=@some-ui/job-desk
    pnpm --filter @some-ui/job-desk check <scratch>/run-jobs-<stamp>.json
    ```
 
