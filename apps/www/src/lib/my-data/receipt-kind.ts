@@ -22,11 +22,15 @@ import { itemName, KIND_NAMES, RECEIPTS, wentAtClose } from "./words"
 const WORDS = RECEIPTS.collection
 const KIND_PAGE = "kind:"
 
-/** Where a receipt leads: its kind's list, or what its recording was said for. */
+/** Where a receipt or a recording leads: its kind's list, or what its recording was said for. */
 export type ReceiptPage = SaidForPage | `${typeof KIND_PAGE}${Of}`
 
 /** A receipt, and what its recording was said for, as this phone knows it. */
 export type ReceiptRow = Receipt & { readonly saidFor: SaidFor | null }
+
+/** Kind `of`'s page in My data, as an edge opens it. */
+export const kindPage = (of: Of): `${typeof KIND_PAGE}${Of}` =>
+  `${KIND_PAGE}${of}`
 
 /** Whether `page` is a kind's list. */
 const isKindPage = (page: ReceiptPage): page is `${typeof KIND_PAGE}${Of}` =>
@@ -78,9 +82,7 @@ export const RECEIPT_KIND: CollectionKind<
     up: ({ of, saidFor }) => [
       ...(saidFor === null ? [] : [saidFor]),
       // A kind only a newer home knows has no list here.
-      ...(isKind(of)
-        ? [{ label: KIND_NAMES[of], page: `${KIND_PAGE}${of}` as const }]
-        : []),
+      ...(isKind(of) ? [{ label: KIND_NAMES[of], page: kindPage(of) }] : []),
     ],
   },
   acts: {},

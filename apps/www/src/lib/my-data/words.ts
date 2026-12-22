@@ -113,38 +113,35 @@ export const MY_DATA = {
   },
   /** A tile whose number home hasn't given. */
   unknown: "–",
-  space: {
-    title: "Space by kind of recording",
-    sub: "MB, on home and this phone",
-  },
   growth: {
     title: "How it grows on home",
     sub: "MB kept on home, week by week",
     /** What the chart can't show, said under it. */
     phone:
-      "This phone keeps no history of its own room, so only home's is drawn.",
+      "By the week each reached home. This phone keeps no history of its own room, so only home's is drawn.",
+    /** What the chart opens. */
+    open: "Opens what home keeps, by the week you recorded it.",
     empty: "Nothing has reached home yet.",
   },
   where: {
     title: "Where your recordings are",
-    /** Its way to what holds this phone's, kind by kind. */
-    open: "See what isn't on home yet",
   },
-  table: { show: "Show as a table", hide: "Hide the tables" },
-  tableCaptions: {
-    kinds: "Recordings by kind",
-    growth: "How it grows on home (MB)",
-    where: "Where your recordings are",
+  recordings: "Recordings, by the room they take",
+  /** A figure's own page: the number, what it's made of, its recordings. */
+  figure: {
+    every: "All recordings",
+    onHome: "Kept on home",
+    notHome: "Not on home yet",
+    week: (monday: string): string => `Week of ${monday}`,
+    madeOf: "What it's made of",
+    by: { kind: "By kind", week: "By week", place: "By place" },
+    list: "The recordings",
+    /** While home is asked for the rest of its list. */
+    reading: "Asking home for the whole list…",
+    /** Home's list came only in part, or not at all, so nothing is added up. */
+    partly: (shown: number, total: number): string =>
+      `Only ${String(shown)} of ${String(total)} could be listed, so what they're made of isn't shown. Drag down to try again.`,
   },
-  tableHeads: {
-    kind: "Kind",
-    count: "How many",
-    mb: "MB",
-    week: "Week of",
-    home: "On home",
-    where: "Where",
-  },
-  recordings: "Recordings",
   none: "No recordings yet.",
   /** Before this phone's recordings are counted. */
   phoneReading: "Counting what's on this phone…",
@@ -181,8 +178,6 @@ export const MY_DATA = {
     oldest: "Oldest",
     largest: "Largest",
     longest: "Longest",
-    notHome: "Not on home yet",
-    refused: "Home didn't take it",
     again: "Send again",
     sending: (n: number): string =>
       n === 1
@@ -244,13 +239,9 @@ export function keptNote(record: RecordReading | undefined): string | null {
   }
 }
 
-/** The kind page's lead: `214 kept · 72.0 MB · since 12 Sep 2026`. */
-export function kindLead(
-  notes: number,
-  bytes: number,
-  since: string | null
-): string {
-  const kept = `${notes} kept · ${formatSize(bytes)}`
+/** Under a figure's number: `214 recordings · since 12 Sep 2026`. */
+export function figureLine(notes: number, since: string | null): string {
+  const kept = recordingsCount(notes)
   return since === null ? kept : `${kept} · since ${onDay(since)}`
 }
 

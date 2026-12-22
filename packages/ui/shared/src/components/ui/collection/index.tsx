@@ -159,6 +159,11 @@ export type CollectionProps<
    * once, as it mounts. Not for a list with `home`, whose host owns the view.
    */
   initialFilter?: F
+  /**
+   * How many rows it draws at first, and adds on each Show more, for a long
+   * list all in hand; every one when absent. Not for a list with `home`.
+   */
+  atOnce?: number
   /** Each many-ready act's run, by its key, so none is left out. */
   runs: Readonly<Record<A, ManyRun>>
   /** Opens the host's delete path on `ids`, for a kind that declares `deletes`. */
@@ -326,12 +331,13 @@ export const Collection = <
   props: CollectionProps<R, P, O, F, A, V>
 ): JSX.Element => {
   const { kind, records, body, preview, actsOf, aside, under } = props
-  const { home, runs, onDelete, Link, initialFilter } = props
+  const { home, runs, onDelete, Link, initialFilter, atOnce } = props
   const [ownView, setOwnView] = useState<View<O, F, V>>(() => ({
     ...openingView(kind),
     filter: initialFilter ?? null,
   }))
   const view = home?.view ?? ownView
+  const [turns, setTurns] = useState(1)
   const [selecting, setSelecting] = useState(false)
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   // One act runtime per mount.
@@ -346,7 +352,13 @@ export const Collection = <
     setSelected(new Set([...selected].filter((id) => ids.has(id))))
   }
 
-  const shown = shownOf(kind, records, view, selecting ? selected : new Set())
+  const shown = shownOf(
+    kind,
+    records,
+    view,
+    selecting ? selected : new Set(),
+    atOnce === undefined ? undefined : atOnce * turns
+  )
   const orders = keysOf(kind.orders)
   // A filter that keeps nothing isn't offered, unless it is picked.
   const filters = keysOf(kind.filters).filter(
@@ -588,7 +600,7 @@ export const Collection = <
           >
             {shown.allSelected
               ? WORDS.selectNone
-              : home?.more == null
+              : home?.more == null && shown.rest === 0
                 ? WORDS.selectAll
                 : WORDS.selectAllShown}
           </Button>
@@ -660,6 +672,16 @@ export const Collection = <
         </>
       ) : null}
       {home?.more == null ? null : <ShowMore more={home.more} />}
+      {shown.rest === 0 ? null : (
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11 w-full"
+          onClick={() => setTurns((now) => now + 1)}
+        >
+          {WORDS.more}
+        </Button>
+      )}
     </div>
   )
 }

@@ -12,6 +12,9 @@
  * - Reading again keeps what was shown until the new answer lands, so a
  *   pull doesn't blank the page. Opening another kind keeps home's counts
  *   but not its list, which was of the other kind.
+ * - A page of recordings reads home's whole list (`every`) only when home's
+ *   first answer doesn't already hold it, and what an earlier page read isn't
+ *   all home now keeps (`needsEvery`): a tap deeper asks for it no more.
  * - At most one recording plays; one that ends or fails clears only itself.
  *   Until its audio is in hand (home's copy comes over the link, MD8) it is
  *   `fetching`; one whose audio didn't come is `missed`, which the page says
@@ -19,14 +22,29 @@
  */
 import { assertNever } from "@some-ui/core-utils"
 
-import type { HomeReading, Of, PhoneRead } from "./model"
+import type { EveryNote, HomeReading, Of, PhoneRead } from "./model"
+import { needsEvery } from "./model"
+
+/** What a page shows: the overview, or the recordings of one kind or of all. */
+export type Page =
+  | { readonly at: "overview" }
+  | {
+      readonly at: "recordings"
+      readonly of: Of | null
+      /** Whether what it shows is only this phone's, so home's list isn't read. */
+      readonly phoneOnly: boolean
+    }
 
 export type MyDataState = {
   readonly seq: number
   /** The latest read of this phone's side, by itself or with home's. */
   readonly phoneSeq: number
-  /** The kind whose list is shown, or null on the overview. */
-  readonly of: Of | null
+  /** The page shown. */
+  readonly page: Page
+  /** Home's whole list, as last read; kept while a page deeper reads again. */
+  readonly every: EveryNote | null
+  /** Home's whole list for this page: not asked, being read, or it didn't all come. */
+  readonly list: "idle" | "reading" | "missed"
   readonly home: HomeReading
   /** This phone's recordings, or null until read. */
   readonly phone: PhoneRead | null
@@ -41,7 +59,9 @@ export type MyDataState = {
 export const INITIAL_MY_DATA: MyDataState = {
   seq: 0,
   phoneSeq: 0,
-  of: null,
+  page: { at: "overview" },
+  every: null,
+  list: "idle",
   home: { kind: "reading" },
   phone: null,
   playing: null,
@@ -50,13 +70,26 @@ export const INITIAL_MY_DATA: MyDataState = {
 }
 
 export type MyDataEvent =
-  | { readonly type: "asked"; readonly of: Of | null }
+  | {
+      readonly type: "asked"
+      readonly page: Page
+    }
+  /** The page went: nothing it asked for is wanted. */
+  | { readonly type: "left" }
+  | {
+      readonly type: "everyAnswered"
+      readonly seq: number
+      /** Null when it didn't come. */
+      readonly every: EveryNote | null
+    }
   /** This phone's side alone is read again: its places became known. */
   | { readonly type: "phoneAsked" }
   | {
       readonly type: "homeAnswered"
       readonly seq: number
       readonly home: HomeReading
+      /** A drag down, which reads home's whole list again though it adds up. */
+      readonly again: boolean
     }
   | {
       readonly type: "phoneRead"
@@ -69,6 +102,16 @@ export type MyDataEvent =
   | { readonly type: "missed"; readonly id: string }
   | { readonly type: "stopped"; readonly id: string }
 
+/** Whether the page shown still has home's whole list to read. */
+const wantsEvery = (
+  { page, home, list, every }: MyDataState,
+  again: boolean
+): boolean =>
+  list === "reading" &&
+  page.at === "recordings" &&
+  home.kind === "read" &&
+  needsEvery(page.of, home.kept, again ? null : every)
+
 export function stepMyData(
   state: MyDataState,
   event: MyDataEvent
@@ -76,12 +119,20 @@ export function stepMyData(
   switch (event.type) {
     case "asked": {
       const seqs = { seq: state.seq + 1, phoneSeq: state.phoneSeq + 1 }
-      return event.of === state.of
-        ? { ...state, ...seqs }
+      const { page } = event
+      const list: MyDataState["list"] =
+        page.at === "recordings" && !page.phoneOnly ? "reading" : "idle"
+      const same =
+        page.at === state.page.at &&
+        (page.at === "overview" ||
+          (state.page.at === "recordings" && page.of === state.page.of))
+      return same
+        ? { ...state, ...seqs, page, list }
         : {
             ...state,
             ...seqs,
-            of: event.of,
+            page,
+            list,
             // A miss is said only on the kind it happened on.
             missed: null,
             home:
@@ -91,7 +142,18 @@ export function stepMyData(
           }
     }
     case "homeAnswered": {
-      return event.seq === state.seq ? { ...state, home: event.home } : state
+      if (event.seq !== state.seq) return state
+      const next = { ...state, home: event.home }
+      return wantsEvery(next, event.again) ? next : { ...next, list: "idle" }
+    }
+    case "everyAnswered": {
+      if (event.seq !== state.seq) return state
+      return event.every === null
+        ? { ...state, list: "missed" }
+        : { ...state, every: event.every, list: "idle" }
+    }
+    case "left": {
+      return { ...state, seq: state.seq + 1, list: "idle" }
     }
     case "phoneAsked": {
       return { ...state, phoneSeq: state.phoneSeq + 1 }

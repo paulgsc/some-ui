@@ -7,8 +7,8 @@
 import type { Player, WatchPage } from "@some-ui/voice-capture"
 import { readWhileShown } from "@some-ui/voice-capture"
 
-import type { HomeReading, Of, PhoneRead } from "./model"
-import type { MyDataEvent, MyDataState } from "./state"
+import type { EveryNote, HomeReading, Of, PhoneRead } from "./model"
+import type { MyDataEvent, MyDataState, Page } from "./state"
 import { INITIAL_MY_DATA, stepMyData } from "./state"
 
 export type MyDataPorts = {
@@ -17,6 +17,14 @@ export type MyDataPorts = {
    * `note` names among them; never rejects.
    */
   readonly askHome: (of: Of | null, note: string | null) => Promise<HomeReading>
+  /**
+   * Every recording home keeps of `of`, or of every kind (null), while
+   * `wanted`; null when it didn't all come. Never rejects.
+   */
+  readonly askEvery: (
+    of: Of | null,
+    wanted: () => boolean
+  ) => Promise<EveryNote | null>
   /** This phone's recordings; never rejects (one it can't read is left out). */
   readonly readPhone: () => Promise<PhoneRead>
   /**
@@ -43,10 +51,12 @@ export type MyData = {
   readonly subscribe: (listener: () => void) => () => void
   readonly getSnapshot: () => MyDataState
   /**
-   * Reads what the page at `of` (null: the overview) shows, with the
-   * recording `note` names listed when another screen opened it on one.
+   * Reads what `page` shows, with the recording `note` names listed when
+   * another screen opened a kind's page on one.
    */
-  readonly open: (of: Of | null, note?: string | null) => void
+  readonly open: (page: Page, note?: string | null) => void
+  /** The page went: stops what plays, and asks home for no more of its list. */
+  readonly leave: () => void
   /**
    * Reads the shown page again, for a pull: resolves once both answered,
    * rejects when home was asked and didn't answer.
@@ -106,12 +116,18 @@ export function createMyData(ports: MyDataPorts): MyData {
     else unplaced = stop
   }
 
-  const read = async (of: Of | null): Promise<HomeReading> => {
-    dispatch({ type: "asked", of })
+  /** Reads `page`; false when home was asked and didn't answer it all. */
+  const read = async (page: Page, again = false): Promise<boolean> => {
+    dispatch({ type: "asked", page })
     const { seq } = state
+    const of = page.at === "overview" ? null : page.of
     const [home] = await Promise.all([ports.askHome(of, named), readPhone()])
-    dispatch({ type: "homeAnswered", seq, home })
-    return home
+    dispatch({ type: "homeAnswered", seq, home, again })
+    if (home.kind === "unreachable" || home.kind === "busy") return false
+    if (state.seq !== seq || state.list !== "reading") return true
+    const every = await ports.askEvery(of, () => state.seq === seq)
+    dispatch({ type: "everyAnswered", seq, every })
+    return every !== null || state.seq !== seq
   }
 
   const stop = (): void => {
@@ -160,17 +176,19 @@ export function createMyData(ports: MyDataPorts): MyData {
       }
     },
     getSnapshot: () => state,
-    open(of, note = null): void {
-      named = of === null ? null : note
-      void read(of)
+    open(page, note = null): void {
+      named = page.at === "recordings" && page.of !== null ? note : null
+      void read(page)
+    },
+    leave(): void {
+      halt()
+      dispatch({ type: "left" })
     },
     async checkAgain(): Promise<void> {
-      const home = await read(state.of)
-      if (home.kind === "unreachable" || home.kind === "busy")
-        throw new Error("home didn't answer")
+      if (!(await read(state.page, true))) throw new Error("home didn't answer")
     },
     refreshShown(): void {
-      if (listeners.size > 0) void read(state.of)
+      if (listeners.size > 0) void read(state.page)
     },
     play(id): void {
       void play(id)

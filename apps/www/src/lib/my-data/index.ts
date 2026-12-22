@@ -18,6 +18,7 @@
  * `./word-sets-runtime`, over topik's store on this phone.
  */
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
+import type { LibraryRead } from "@some-ui/soundbites"
 import { audioPlayer } from "@some-ui/voice-capture"
 
 import { feedVideos } from "@/lib/call-videos"
@@ -36,6 +37,7 @@ import { letGoDeleted } from "@/lib/home-link/voice-let-go"
 import { askWhileBusy } from "@/lib/home-link/while-busy"
 import { soundbiteKeeping } from "@/lib/soundbite-keeping"
 import { studioKeeping } from "@/lib/studio-keeping"
+import { takesHome } from "@/lib/take-library"
 import { phoneTakeUses } from "@/lib/take-uses"
 
 import type { CallDeleting } from "./call-deleting-runtime"
@@ -44,8 +46,15 @@ import type { ReceiptsReading } from "./deleting"
 import { readReceipts } from "./deleting"
 import type { Deleting } from "./deleting-runtime"
 import { createDeleting } from "./deleting-runtime"
-import type { HomeReading, Of, PhoneNote, PhoneRead } from "./model"
-import { readKept } from "./model"
+import type {
+  EveryNote,
+  HomeNote,
+  HomeReading,
+  Of,
+  PhoneNote,
+  PhoneRead,
+} from "./model"
+import { homeNoteOf, readKept } from "./model"
 import type { Receipts } from "./receipts"
 import { createReceipts } from "./receipts"
 import type { MyData } from "./runtime"
@@ -54,13 +63,13 @@ import type { WordSetsPage } from "./word-sets-runtime"
 import { createWordSetsPage } from "./word-sets-runtime"
 
 export type { KindItem, Of, Overview, Where } from "./model"
-export { isKind, kindOf, overviewOf, WHERE_ORDER } from "./model"
+export { isKind, isWhole, kindOf, overviewOf, WHERE_ORDER } from "./model"
 export type { DeletableKind, DeleteSheet, Receipt } from "./deleting"
 export { offersDelete } from "./deleting"
 export type { Deleting } from "./deleting-runtime"
 export type { Receipts, ReceiptsState } from "./receipts"
 export type { MyData } from "./runtime"
-export type { MyDataState } from "./state"
+export type { MyDataState, Page } from "./state"
 export type { WordSetsPage } from "./word-sets-runtime"
 
 async function askHome(
@@ -75,6 +84,35 @@ async function askHome(
       (reading.kept.notes ?? []).map(({ id, usedBy }) => ({ id, usedBy }))
     )
   return reading
+}
+
+/** The most pages of home's list one page of My data reads: 50 takes each. */
+const EVERY_PAGES = 100
+
+/**
+ * Every recording home keeps of `of`, page after page, through Takes' one
+ * read of them (`lib/take-library`), which tells `lib/take-uses` what each is
+ * used by. Null when a page didn't come, or home can't list every kind yet.
+ */
+async function askEvery(
+  of: Of | null,
+  wanted: () => boolean
+): Promise<EveryNote | null> {
+  const notes: Array<HomeNote> = []
+  const query = {
+    kinds: of === null ? null : [of],
+    about: null,
+    sort: "newest" as const,
+  }
+  let after: string | null = null
+  for (let asked = 0; asked < EVERY_PAGES && wanted(); asked += 1) {
+    const read: LibraryRead = await takesHome.takes(null, wanted, after, query)
+    if (read.kind !== "read" || read.page.covers !== "every") return null
+    notes.push(...read.page.takes.flatMap(homeNoteOf))
+    after = read.page.next ?? null
+    if (after === null) return { of, notes }
+  }
+  return null
 }
 
 async function askReceipts(): Promise<ReceiptsReading> {
@@ -166,6 +204,7 @@ let myData: MyData | null = null
 export function phoneMyData(): MyData {
   myData ??= createMyData({
     askHome,
+    askEvery,
     readPhone,
     placesKnown: whenPlacesKnown,
     audioOf,

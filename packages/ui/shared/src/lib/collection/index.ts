@@ -270,6 +270,8 @@ export type Shown<
   readonly elsewhere: ReadonlyArray<R>
   /** How many of the rows shown are selected. */
   readonly selected: number
+  /** How many more rows there are past those shown (`atMost`). */
+  readonly rest: number
   /** Whether every selectable row shown is selected, and there is one. */
   readonly allSelected: boolean
 }
@@ -416,7 +418,9 @@ export function shownOf<
   kind: CollectionKind<R, string, O, F, string, V>,
   records: ReadonlyArray<R>,
   view: View<NoInfer<O>, NoInfer<F>, NoInfer<V>>,
-  selected: ReadonlySet<string>
+  selected: ReadonlySet<string>,
+  /** The most rows shown, the first in the order; the rest aren't selected either. */
+  atMost = Infinity
 ): Shown<R, F, V> {
   const order = kind.orders[view.order]
   const filter = view.filter === null ? null : kind.filters[view.filter]
@@ -474,7 +478,7 @@ export function shownOf<
     },
   })
   const passing = table.getRowModel().rows
-  const rows = passing.flatMap((row): ReadonlyArray<ShownRow<R>> => {
+  const every = passing.flatMap((row): ReadonlyArray<ShownRow<R>> => {
     const { record } = row.original
     const role = roleOf(kind, record)
     if (role === "elsewhere") return []
@@ -491,6 +495,7 @@ export function shownOf<
       },
     ]
   })
+  const rows = every.slice(0, atMost)
   const choosable = rows.filter((row) => row.selectable)
   const chosen = choosable.filter((row) => row.selected).length
   const counted = (
@@ -513,6 +518,7 @@ export function shownOf<
       .map((row) => row.original.record)
       .filter((record) => roleOf(kind, record) === "elsewhere"),
     selected: chosen,
+    rest: every.length - rows.length,
     allSelected: choosable.length > 0 && chosen === choosable.length,
   }
 }

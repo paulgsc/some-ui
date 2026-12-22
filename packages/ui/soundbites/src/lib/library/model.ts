@@ -86,6 +86,10 @@ export type LibraryTake = {
   readonly size: number
   /** When the owner set it aside; null while nothing has. */
   readonly setAsideAt: string | null
+  /** How long it is, in milliseconds, as home heard it; null or absent until then. */
+  readonly durationMs?: number | null | undefined
+  /** When its recording, or all of it, went for good; null while home holds it. */
+  readonly goneAt?: string | null | undefined
   /**
    * How home keeps it: kept, set aside, its recording let go (the
    * record stays), or deleted for good with a receipt. Absent from a home

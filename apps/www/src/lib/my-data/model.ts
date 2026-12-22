@@ -20,6 +20,7 @@
  */
 import type { HomeAnswer } from "@some-ui/core-utils"
 import { readAs } from "@some-ui/core-utils"
+import type { LibraryTake } from "@some-ui/soundbites"
 import type { TakePlace } from "@some-ui/voice-capture"
 import { z } from "zod"
 
@@ -204,8 +205,12 @@ export const WHERE_ORDER: ReadonlyArray<Where> = [
   "aside",
 ]
 
+/** Whether a recording kept there is on home. */
+export const isOnHome = (where: Where): boolean =>
+  where === "home" || where === "aside"
+
 /** One kind's line: how many, how much room, since when. */
-export type KindLine = {
+type KindLine = {
   readonly of: Of
   readonly notes: number
   readonly bytes: number
@@ -368,9 +373,10 @@ export type Heard =
   | { readonly kind: "notYet" }
   | { readonly kind: "unsaid" }
 
-/** One recording in a kind's list. */
+/** One recording in My data's list. */
 export type KindItem = {
   readonly id: string
+  readonly of: Of
   /** When it was recorded, ISO 8601. */
   readonly at: string
   readonly bytes: number
@@ -397,16 +403,21 @@ export type KindItem = {
 }
 
 export type KindView = {
-  readonly of: Of
+  /** The kind listed, or null for every kind. */
+  readonly of: Of | null
   readonly home: HomeReading["kind"]
-  /** Every recording of the kind, on home and on this phone, counted once. */
+  /** Every recording listed for, on home and on this phone, counted once. */
   readonly notes: number
-  readonly bytes: number
-  /** The earliest's time, ISO 8601; null when there are none. */
-  readonly since: string | null
-  /** Newest first: home's newest and every one on this phone. */
+  /** Newest first: this phone's, and home's as far as they were read. */
   readonly items: ReadonlyArray<KindItem>
 }
+
+/**
+ * Whether `view`'s list holds every recording it counts, so what is in it
+ * can be added up and taken apart.
+ */
+export const isWhole = ({ items, notes }: KindView): boolean =>
+  items.length >= notes
 
 const playsFrom = (here: boolean, playsBack: boolean): PlaysFrom => {
   if (here) return "here"
@@ -414,6 +425,76 @@ const playsFrom = (here: boolean, playsBack: boolean): PlaysFrom => {
 }
 
 type KeptNote = NonNullable<HomeKept["notes"]>[number]
+
+/** One of home's recordings, of a named kind, as either of its reads says it. */
+export type HomeNote = KeptNote & { readonly of: Of }
+
+/**
+ * A take as home's whole list says it (`lib/take-library`): none for one
+ * deleted for good, which home no longer keeps, or of a kind this phone
+ * doesn't know. That list doesn't say which may be deleted, so none is
+ * offered; a kind's own page says it of its newest.
+ */
+export function homeNoteOf(take: LibraryTake): ReadonlyArray<HomeNote> {
+  const { of } = take
+  if (take.status === "deleted" || of === undefined || !isKind(of)) return []
+  const went =
+    take.status === "recording-let-go" ? (take.goneAt ?? take.storedAt) : null
+  return [
+    {
+      id: take.id,
+      of,
+      recordedAt: take.recordedAt,
+      storedAt: take.storedAt,
+      size: take.size,
+      setAsideAt: take.setAsideAt,
+      deletable: false,
+      durationMs: take.durationMs ?? null,
+      heard: take.heard?.text ?? null,
+      heardCut: false,
+      playsBack: went === null,
+      recordingLetGoAt: went,
+    },
+  ]
+}
+
+/**
+ * Every recording home keeps of `of`, or of every kind (null), read page by
+ * page to the end (C2779), with what became of the ones deleted left out.
+ */
+export type EveryNote = {
+  readonly of: Of | null
+  readonly notes: ReadonlyArray<HomeNote>
+}
+
+/**
+ * Whether a page of `of` has to read home's whole list: home's answer lists
+ * only a kind's newest, and what was read before (`every`) isn't all of what
+ * home now says it keeps, by each kind's count, room and set aside.
+ */
+export function needsEvery(
+  of: Of | null,
+  kept: HomeKept,
+  every: EveryNote | null
+): boolean {
+  const kinds = kept.kinds.filter((kind) => of === null || kind.of === of)
+  const total = kinds.reduce((n, kind) => n + kind.notes, 0)
+  if ((kept.notes?.length ?? 0) >= total) return false
+  if (every === null || (every.of !== null && every.of !== of)) return true
+  return kinds.some((kind) => {
+    const held = every.notes.filter((note) => note.of === kind.of)
+    const bytes = held.reduce(
+      (n, note) => n + (note.recordingLetGoAt === null ? note.size : 0),
+      0
+    )
+    const aside = held.filter((note) => note.setAsideAt !== null).length
+    return (
+      held.length !== kind.notes ||
+      bytes !== kind.bytes ||
+      aside !== kind.setAside
+    )
+  })
+}
 
 /** What home heard in `note`: words, none (heard, and silent), or not yet. */
 function heardOf(note: KeptNote): Heard {
@@ -425,50 +506,71 @@ function heardOf(note: KeptNote): Heard {
   return note.durationMs === null ? { kind: "notYet" } : { kind: "silent" }
 }
 
+/** Home's recordings of `of`, each once: its newest as home just said them, then the rest of its whole list. */
+function homeNotesOf(
+  of: Of | null,
+  listed: Of | null,
+  home: HomeReading,
+  every: EveryNote | null
+): ReadonlyArray<HomeNote> {
+  if (home.kind !== "read") return []
+  const newest =
+    of !== null && listed === of
+      ? (home.kept.notes ?? []).map((note) => ({ ...note, of }))
+      : []
+  const said = new Set(newest.map((note) => note.id))
+  const rest = (every?.notes ?? []).filter(
+    (note) => (of === null || note.of === of) && !said.has(note.id)
+  )
+  return [...newest, ...rest]
+}
+
 /**
- * Kind `of`'s list, from home's reading and this phone's recordings. Home's
- * list is read only when it was asked for `of` (`listed`): one asked for
- * another kind is not this one's. `about` is what this phone keeps of what
- * takes were said for, which home's list doesn't say.
+ * The list of kind `of`, or of every kind (null), from home's reading and
+ * this phone's recordings. Home's newest are read only when it was asked for
+ * `of` (`listed`): one asked for another kind is not this one's. `every` is
+ * home's whole list, where the page read it. `about` is what this phone keeps
+ * of what takes were said for, which home's list doesn't say.
  */
 export function kindOf(
-  of: Of,
+  of: Of | null,
   listed: Of | null,
   home: HomeReading,
   phone: ReadonlyArray<PhoneNote>,
   now: Date,
-  about: AboutSources = NO_SOURCES
+  about: AboutSources = NO_SOURCES,
+  every: EveryNote | null = null
 ): KindView {
-  const homeList =
-    home.kind === "read" && listed === of ? home.kept.notes : null
-  const onList = new Set((homeList ?? []).map((note) => note.id))
+  const homeList = homeNotesOf(of, listed, home, every)
+  const onList = new Set(homeList.map((note) => note.id))
   // A recording home lists is home's, whatever this phone last heard.
   const known = phone.map((note) =>
     onList.has(note.id) ? { ...note, place: "home" as const } : note
   )
-  const line = overviewOf(home, known, now).kinds.find((k) => k.of === of)
-  const mine = known.filter((note) => note.of === of)
+  const lines = overviewOf(home, known, now).kinds.filter(
+    (kind) => of === null || kind.of === of
+  )
+  const mine = known.filter((note) => of === null || note.of === of)
   const here = new Set(mine.map((note) => note.id))
-  const fromHome: ReadonlyArray<KindItem> =
-    homeList !== null
-      ? homeList.map((note) => ({
-          id: note.id,
-          at: note.recordedAt,
-          bytes: note.size,
-          where: note.setAsideAt === null ? "home" : "aside",
-          plays: playsFrom(here.has(note.id), note.playsBack),
-          durationMs: note.durationMs,
-          heard: heardOf(note),
-          deletable: note.deletable,
-          wentAt: note.recordingLetGoAt,
-          refused: null,
-          saidFor: saidFor(note.id, about),
-        }))
-      : []
-  const fromPhone: ReadonlyArray<KindItem> = mine
+  const fromHome = homeList.map((note): KindItem => ({
+    id: note.id,
+    of: note.of,
+    at: note.recordedAt,
+    bytes: note.size,
+    where: note.setAsideAt === null ? "home" : "aside",
+    plays: playsFrom(here.has(note.id), note.playsBack),
+    durationMs: note.durationMs,
+    heard: heardOf(note),
+    deletable: note.deletable,
+    wentAt: note.recordingLetGoAt,
+    refused: null,
+    saidFor: saidFor(note.id, about),
+  }))
+  const fromPhone = mine
     .filter((note) => note.place !== "home")
-    .map((note) => ({
+    .map((note): KindItem => ({
       id: note.id,
+      of: note.of,
       at: note.at,
       bytes: note.bytes,
       where: note.place,
@@ -485,9 +587,7 @@ export function kindOf(
   return {
     of,
     home: home.kind,
-    notes: line?.notes ?? 0,
-    bytes: line?.bytes ?? 0,
-    since: line?.since ?? null,
+    notes: lines.reduce((n, line) => n + line.notes, 0),
     items: [...fromHome, ...fromPhone].sort(
       (a, b) => Date.parse(b.at) - Date.parse(a.at)
     ),

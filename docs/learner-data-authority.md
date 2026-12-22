@@ -521,7 +521,12 @@ declared (checked by reading every call site and by the tests named).
   data page opens or is dragged down, once after a delete home answered
   with a receipt while a My data page shows (`refreshShown`, MD3), sending
   nothing of the phone's but the kind (Studio's "What Studio keeps", MD4
-  #2478, is My data's Studio page since C2651); while the link is busy with another run, which sends nothing, it
+  #2478, is My data's Studio page since C2651), and, on a page of recordings
+  whose figure counts more than that answer lists, home's whole list of its
+  kind or of every kind through Takes on home's read (`lib/take-library`'s
+  `takesHome.takes`: one `GET /voice-notes/takes` a page of it, one after
+  another, at most a hundred, each time such a page opens on what it doesn't
+  hold already or is dragged down, and none once the page went; C2779); while the link is busy with another run, which sends nothing, it
   asks again a second later, at most ten times in all; #2476, whose page
   shows home's counts), its Deleted page asking home what it deleted
   for good (through `lib/home-link/deleted-read`'s `keep`: one
@@ -802,7 +807,11 @@ declared (checked by reading every call site and by the tests named).
   newest), Show the newest, or once for the newest after one of the phone's
   takes reaches home (`arrived`) while no search is shown, or ask for audio
   but on a Play, or `lib/take-library` ask again but while the link is busy
-  and the read is still wanted, more than ten times in all; one that has
+  and the read is still wanted, more than ten times in all,
+  or has anything but the Takes screens and My data's `askEvery`
+  (`lib/my-data/index.ts`) read through its `takesHome.takes`, or `askEvery`
+  read but where `lib/my-data/state.ts`'s `wantsEvery` says the page still
+  needs it, past a hundred pages, or once the page went; one that has
   `attention.ts` send anything but one `GET` of `ATTENTION_PATH` per read
   and one `POST` of `actPath(id)` per act or ask to hear again, lets anything
   but `lib/take-reconcile` and `lib/hear-again` call it, or has
@@ -2052,15 +2061,15 @@ reaches:
   - a hunk that calls a `Deleting`'s `confirm` from anything but
     `DeleteSheetView`'s `onConfirm`, or `ask` with recordings
     `offersDelete` refuses (`components/settings/device-my-data.tsx`'s
-    `MyDataKind` and its `?note=` opening), or, on Needs your attention,
+    `MyDataRecordings` and its `?note=` opening), or, on Needs your attention,
     with more than the one take tapped or with a take `isKind` refuses;
     or a hunk to `my-data/model.ts` that makes `deletable` true where home
     didn't say so (its default, or a recording only this phone holds); or
     a hunk to `my-data/index.ts` whose `readPhone` reads a store as handed
-    in that isn't; or a hunk to `device-my-data.tsx` that hands `MyDataKind`, or
-    `KindList`'s `?note=` check, an `unread` other than this phone's read
+    in that isn't; or a hunk to `device-my-data.tsx` that hands `MyDataRecordings`, or
+    `RecordingsList`'s `?note=` check, an `unread` other than this phone's read
     (null until it is in); or a hunk to `device-my-data.tsx` that
-    makes `MyDataKind`'s `unread` optional or defaults it, or passes
+    makes `MyDataRecordings`'s `unread` optional or defaults it, or passes
     `offersDelete` anything but it; or a hunk to `voice-let-go.ts` that changes which
     kinds `readyToLetGo` waits on a handed-in store for without the same
     change to `deleting.ts`'s `WAITS_ON_STORE`; or a hunk to `voice-home/model.ts` that adds a kind to
@@ -2150,6 +2159,11 @@ reaches:
       until `KindList` has this phone's read (`unread` null before it) and
       that read says the store is handed in; a failed read names every
       store not handed in (`readPhone`).
+    - Amended for the figures' pages (C2779), read the same way:
+      `MyDataKind` is `MyDataRecordings` and `KindList` is `RecordingsList`,
+      which hands it `deleting.ask` only on one kind's page. A recording
+      known only from home's whole list is never `deletable` (`homeNoteOf`),
+      and the page of every kind offers no delete.
     - The phone's draft deletes (Studio's retake and take removal, an idea
       answer's Delete, the soundbites', lens and LeetType desks' and Rust
       Rounds' deletes, the reflection and scene voice budgets) live in

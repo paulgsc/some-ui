@@ -1,94 +1,218 @@
+import { formatSize } from "@some-ui/core-utils"
 /**
- * A kind's recordings as a collection (EDGES, #3981; C2642): My data's list
- * of one kind, declared once for `@some-ui/shared`'s `Collection`. It orders
- * by when, size and length, filters what isn't on home yet and what home
- * didn't take, sends many home again at once (GWB23's Try again, on a
- * selection), and opens My data's one delete path (`./deleting`, MD3) on a
- * selection of what it offers to delete. A take's up edge is the video, the
- * episode or the spoken card it was said for (C2701). Each recording's
- * preview (Play) and its own acts are the page's, which holds the runtime.
- * Every word is `./words`'.
+ * My data's recordings as a collection (EDGES, #3981; C2642) and what its
+ * figures count (#4159; C2779): declared once for `@some-ui/shared`, of every
+ * kind or of one.
+ *
+ * - **The list** orders by when each was recorded, how big and how long it
+ *   is, sends many home again at once (GWB23's Try again, on a selection),
+ *   and opens My data's one delete path (`./deleting`, MD3) on a selection of
+ *   what it offers to delete. A recording's up edges are the video, the
+ *   episode or the spoken card it was said for (C2701) and, among several
+ *   kinds, its own kind's page.
+ * - **The figures** are how much room and how many, and come apart by kind,
+ *   by the week it was recorded (C2780) and by where it is kept.
+ *
+ * Each recording's preview (Play) and its own acts are the page's, which
+ * holds the runtime. Every word is `./words`'.
  */
-import type { CollectionKind } from "@some-ui/shared"
-import { declareKind } from "@some-ui/shared"
-
-import type { SaidForPage } from "@/lib/take-about/model"
+import type { FigureKind, Narrowing } from "@some-ui/shared"
+import { declareFigures, ownKey, viewOfSearch } from "@some-ui/shared"
 
 import { offersDelete } from "./deleting"
-import type { KindItem, Of } from "./model"
-import { DELETING, itemName, MY_DATA } from "./words"
+import type { KindItem, Of, Where } from "./model"
+import { isKind, isOnHome, mondayOf, WHERE_ORDER } from "./model"
+import type { ReceiptPage } from "./receipt-kind"
+import { kindPage } from "./receipt-kind"
+import {
+  DELETING,
+  itemName,
+  KIND_NAMES,
+  MY_DATA,
+  recordingsCount,
+  weekOf,
+  WHERE_WORDS,
+} from "./words"
 
 const WORDS = MY_DATA.collection
+const PARTS = MY_DATA.figure.by
 
 /** Whether home took it but this phone can send it again (GWB23). */
 export const sendsAgain = (item: KindItem): boolean =>
   item.refused?.retry === true
 
-/** Whether this phone knows it isn't on home: only here, going, or refused. */
-const notHome = (item: KindItem): boolean =>
-  item.wentAt === null &&
-  (item.where === "phone" || item.where === "going" || item.where === "refused")
-
 /** When it was recorded, as an instant: ISO times may carry any offset. */
 const recordedAt = (item: KindItem): number => Date.parse(item.at)
 
-export type RecordingsKind = CollectionKind<
+/** What each group's parts are. */
+export type RecordingParts = {
+  readonly kind: Of
+  /** The Monday of the week it was recorded, `YYYY-MM-DD`. */
+  readonly week: string
+  readonly place: Where
+}
+
+export type Side = "onHome" | "notHome"
+
+export type RecordingFigures = FigureKind<
   KindItem,
-  SaidForPage,
+  ReceiptPage,
   "newest" | "oldest" | "largest" | "longest",
-  "notHome" | "refused",
-  "again"
+  Side,
+  "again",
+  RecordingParts,
+  "room" | "count"
 >
 
+/** Which recordings a figure counts. */
+export type RecordingsView = Narrowing<Side, RecordingParts>
+
 /**
- * Kind `of`'s recordings, offering the delete path on what `offersDelete`
- * passes with `unread`, the stores not handed in (null while this phone's
- * read isn't in), where the page `deletes`, and Send again where it `sends`.
+ * The recordings, offering the delete path on what `offersDelete` passes with
+ * `unread`, the stores not handed in (null while this phone's read isn't in),
+ * where the page `deletes`, and Send again where it `sends`. `ofOne`: the
+ * page is of one kind, so no recording leads to its kind's.
  */
 export const recordingsOf = (
-  of: Of,
   unread: ReadonlyArray<string> | null,
-  offers: { readonly sends: boolean; readonly deletes: boolean } = {
-    sends: true,
-    deletes: true,
-  }
-): RecordingsKind =>
-  declareKind<KindItem>()({
-    id: (item) => item.id,
-    name: (item) => WORDS.name(itemName(item.at)),
-    orders: {
-      newest: { label: WORDS.newest, by: recordedAt, desc: true },
-      oldest: { label: WORDS.oldest, by: recordedAt, desc: false },
-      largest: { label: WORDS.largest, by: (item) => item.bytes, desc: true },
-      longest: {
-        label: WORDS.longest,
-        by: (item) => item.durationMs ?? -1,
-        desc: true,
+  offers: {
+    readonly sends: boolean
+    readonly deletes: boolean
+    readonly ofOne: boolean
+  } = { sends: true, deletes: true, ofOne: true }
+): RecordingFigures =>
+  declareFigures<
+    KindItem,
+    ReceiptPage,
+    "newest" | "oldest" | "largest" | "longest",
+    Side,
+    "again",
+    RecordingParts,
+    "room" | "count"
+  >(
+    {
+      id: (item) => item.id,
+      name: (item) => WORDS.name(itemName(item.at)),
+      orders: {
+        newest: { label: WORDS.newest, by: recordedAt, desc: true },
+        oldest: { label: WORDS.oldest, by: recordedAt, desc: false },
+        largest: { label: WORDS.largest, by: (item) => item.bytes, desc: true },
+        longest: {
+          label: WORDS.longest,
+          by: (item) => item.durationMs ?? -1,
+          desc: true,
+        },
       },
-    },
-    order: "newest",
-    filters: {
-      notHome: { label: WORDS.notHome, keeps: notHome },
-      refused: { label: WORDS.refused, keeps: (item) => item.refused !== null },
-    },
-    edges: {
-      up: ({ saidFor }) => (saidFor === null ? [] : [saidFor]),
-    },
-    acts: {
-      again: {
-        does: "sendHome",
-        label: WORDS.again,
-        applies: (item) => offers.sends && sendsAgain(item),
-        doing: WORDS.sending,
-        done: WORDS.sent,
+      order: "newest",
+      filters: {
+        onHome: {
+          label: MY_DATA.figure.onHome,
+          keeps: (item) => isOnHome(item.where),
+        },
+        notHome: {
+          label: MY_DATA.figure.notHome,
+          keeps: (item) => !isOnHome(item.where),
+        },
       },
+      edges: {
+        up: ({ of, saidFor }) => [
+          ...(saidFor === null ? [] : [saidFor]),
+          ...(offers.ofOne
+            ? []
+            : [{ label: KIND_NAMES[of], page: kindPage(of) }]),
+        ],
+      },
+      acts: {
+        again: {
+          does: "sendHome",
+          label: WORDS.again,
+          applies: (item) => offers.sends && sendsAgain(item),
+          doing: WORDS.sending,
+          done: WORDS.sent,
+        },
+      },
+      ...(offers.deletes
+        ? {
+            deletes: {
+              applies: (item) => offersDelete(item.of, item, unread),
+              label: DELETING.deleteSelected,
+            },
+          }
+        : {}),
     },
-    ...(offers.deletes
-      ? {
-          deletes: {
-            applies: (item: KindItem) => offersDelete(of, item, unread),
-            label: DELETING.deleteSelected,
-          },
-        }
-      : {}),
-  })
+    {
+      parts: {
+        kind: {
+          by: PARTS.kind,
+          of: (item) => item.of,
+          key: ownKey,
+          label: (of) => KIND_NAMES[of],
+          is: isKind,
+          first: "largest",
+        },
+        week: {
+          by: PARTS.week,
+          of: (item) => mondayOf(new Date(item.at)),
+          key: ownKey,
+          label: (week) => MY_DATA.figure.week(weekOf(week)),
+          is: (value): value is string => /^\d{4}-\d{2}-\d{2}$/.test(value),
+          first: "last",
+        },
+        place: {
+          by: PARTS.place,
+          of: (item) => item.where,
+          key: ownKey,
+          label: (where) => WHERE_WORDS[where],
+          is: (value): value is Where =>
+            WHERE_ORDER.some((where) => where === value),
+          first: "largest",
+        },
+      },
+      measures: {
+        // A recording home let go takes no room; its words stay (IW14).
+        room: {
+          by: (item) => (item.wentAt === null ? item.bytes : 0),
+          say: formatSize,
+        },
+        count: { by: () => 1, say: recordingsCount },
+      },
+    }
+  )
+
+/** The recordings' figures, for what only reads a view and its parts. */
+export const RECORDINGS: RecordingFigures = recordingsOf(null)
+
+/** The view a link names: `kind` from the page's address, the rest its words. */
+export const recordingsView = (
+  kind: Of | null,
+  search: Readonly<Record<string, unknown>>
+): RecordingsView => {
+  const view = viewOfSearch(RECORDINGS, { ...search, kind: undefined })
+  return kind === null ? view : { ...view, picks: { ...view.picks, kind } }
+}
+
+/** What `view` counts, named: its picks, widest first, or every recording. */
+export function viewName({ filter, picks = {} }: RecordingsView): string {
+  const { kind, week, place } = picks
+  const said = [
+    // Where it is says which side it is on.
+    ...(filter === null || place != null ? [] : [MY_DATA.figure[filter]]),
+    ...(place == null ? [] : [WHERE_WORDS[place]]),
+    ...(kind == null ? [] : [KIND_NAMES[kind]]),
+    ...(week == null ? [] : [MY_DATA.figure.week(weekOf(week))]),
+  ]
+  return said.length === 0 ? MY_DATA.figure.every : said.join(", ")
+}
+
+/** `view` with its narrowest pick let go; null where My data itself is next up. */
+export function widerView({
+  filter,
+  picks = {},
+}: RecordingsView): RecordingsView | null {
+  const { kind, week, place } = picks
+  const depth = [filter, kind, week, place].filter((pick) => pick != null)
+  if (depth.length <= 1) return null
+  if (week != null) return { filter, picks: { kind, place } }
+  if (place != null) return { filter, picks: { kind } }
+  return { filter, picks: {} }
+}

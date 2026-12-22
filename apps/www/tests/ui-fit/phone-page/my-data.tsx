@@ -9,16 +9,16 @@ import type { JSX } from "react"
 import { MemoryRouted } from "@/test-support/memory-routed"
 import { createRootRoute } from "@tanstack/react-router"
 
-import type { HomeReading, PhoneNote } from "@/lib/my-data/model"
+import type { EveryNote, HomeReading, PhoneNote } from "@/lib/my-data/model"
 import { kindOf, KINDS, overviewOf } from "@/lib/my-data/model"
 import type { RecordReading } from "@/lib/my-data/record"
 import { RECORD_KINDS } from "@/lib/my-data/record"
 import type { AboutSources } from "@/lib/take-about/model"
 import { NO_SOURCES } from "@/lib/take-about/model"
 import {
-  MyDataKind,
   MyDataOverview,
   MyDataReceipts,
+  MyDataRecordings,
 } from "@/components/settings/device-my-data"
 
 const NOW = new Date("2026-11-02T12:00:00Z")
@@ -28,7 +28,7 @@ const MB = 1024 * 1024
 const went = (i: number): boolean => i % 12 === 4 || i % 12 === 0
 
 /** Home holding every kind, the biggest with over a thousand megabytes. */
-const HOME: HomeReading = {
+const HOME = {
   kind: "read",
   kept: {
     kinds: KINDS.map((of, i) => ({
@@ -72,7 +72,31 @@ const HOME: HomeReading = {
       recordingLetGoAt: went(i) ? "2026-10-31T00:00:00.000Z" : null,
     })),
   },
+} satisfies HomeReading
+
+/** Home's whole list, of a home keeping fifty of each kind (`FEWER`). */
+const EVERY: EveryNote = {
+  of: null,
+  notes: KINDS.flatMap((of, i) =>
+    HOME.kept.notes.map((note) => ({
+      ...note,
+      id: `${of}-${note.id}`,
+      of,
+      size: note.size * 20 * (KINDS.length - i),
+      recordedAt: new Date(
+        Date.parse(note.recordedAt) - i * 9 * 86_400_000
+      ).toISOString(),
+    }))
+  ),
 }
+
+const FEWER = {
+  ...HOME,
+  kept: {
+    ...HOME.kept,
+    kinds: HOME.kept.kinds.map((k) => ({ ...k, notes: 50 })),
+  },
+} satisfies HomeReading
 
 const PHONE: ReadonlyArray<PhoneNote> = Array.from({ length: 6 }, (_, i) => ({
   id: `phone-${i}`,
@@ -134,13 +158,25 @@ export const MY_DATA_FIXTURES = {
     <MyDataOverview overview={overviewOf({ kind: "unpaired" }, PHONE, NOW)} />
   )),
   "my-data-kind": routed(() => (
-    <MyDataKind
+    <MyDataRecordings
+      onBy={noop}
       view={kindOf("studio", "studio", HOME, PHONE, NOW, ABOUT)}
       playing="phone-0"
       unread={[]}
       onPlay={noop}
       onStop={noop}
       onDelete={noop}
+    />
+  )),
+  "my-data-figure": routed(() => (
+    <MyDataRecordings
+      onBy={noop}
+      shows={{ filter: "onHome" }}
+      view={kindOf(null, null, FEWER, PHONE, NOW, ABOUT, EVERY)}
+      playing={null}
+      unread={[]}
+      onPlay={noop}
+      onStop={noop}
     />
   )),
   "my-data-deleted": routed(() => (

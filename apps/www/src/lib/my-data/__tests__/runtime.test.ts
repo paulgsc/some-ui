@@ -3,9 +3,10 @@ import type { Playback, Player } from "@some-ui/voice-capture"
 import { simulatedPage } from "@some-ui/voice-capture/testing"
 import { describe, expect, it } from "vitest"
 
-import type { HomeReading, Of, PhoneRead } from "@/lib/my-data/model"
+import type { EveryNote, HomeReading, Of, PhoneRead } from "@/lib/my-data/model"
 import type { MyDataPorts } from "@/lib/my-data/runtime"
 import { createMyData } from "@/lib/my-data/runtime"
+import type { Page } from "@/lib/my-data/state"
 
 type Deferred<T> = { promise: Promise<T>; resolve: (value: T) => void }
 function deferred<T>(): Deferred<T> {
@@ -15,6 +16,9 @@ function deferred<T>(): Deferred<T> {
   })
   return { promise, resolve }
 }
+
+const OVERVIEW: Page = { at: "overview" }
+const STUDIO = { at: "recordings", of: "studio", phoneOnly: false } as const
 
 const flush = (): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, 0))
@@ -40,9 +44,14 @@ function ports(): {
   /** Hears the pairing become known, as the link would say it. */
   placed: Set<() => void>
   home: Array<{ of: Of | null; answer: Deferred<HomeReading> }>
+  every: Array<{ wanted: () => boolean; answer: Deferred<EveryNote | null> }>
   played: Array<{ audio: Blob; ended: Deferred<void>; stopped: boolean }>
 } {
   const home: Array<{ of: Of | null; answer: Deferred<HomeReading> }> = []
+  const every: Array<{
+    wanted: () => boolean
+    answer: Deferred<EveryNote | null>
+  }> = []
   const played: Array<{
     audio: Blob
     ended: Deferred<void>
@@ -66,6 +75,7 @@ function ports(): {
   const placed = new Set<() => void>()
   return {
     home,
+    every,
     played,
     phone,
     placed,
@@ -73,6 +83,11 @@ function ports(): {
       askHome: (of): Promise<HomeReading> => {
         const answer = deferred<HomeReading>()
         home.push({ of, answer })
+        return answer.promise
+      },
+      askEvery: (_, wanted): Promise<EveryNote | null> => {
+        const answer = deferred<EveryNote | null>()
+        every.push({ wanted, answer })
         return answer.promise
       },
       readPhone: (): Promise<PhoneRead> => {
@@ -96,14 +111,14 @@ describe("My data's runtime", () => {
   it("shows what was asked last: a late answer to an earlier read changes nothing", async () => {
     const { ports: p, home } = ports()
     const data = createMyData(p)
-    data.open(null)
-    data.open("studio")
+    data.open(OVERVIEW)
+    data.open(STUDIO)
     home[1]?.answer.resolve({ kind: "unpaired" })
     await flush()
     home[0]?.answer.resolve({ kind: "unreachable" })
     await flush()
     expect(data.getSnapshot()).toMatchObject({
-      of: "studio",
+      page: STUDIO,
       home: { kind: "unpaired" },
       phone: PHONE,
     })
@@ -112,7 +127,7 @@ describe("My data's runtime", () => {
   it("keeps what it showed while a drag down reads again, and says when home didn't answer", async () => {
     const { ports: p, home } = ports()
     const data = createMyData(p)
-    data.open(null)
+    data.open(OVERVIEW)
     const read: HomeReading = {
       kind: "read",
       kept: { kinds: [], weeks: [], notes: null },
@@ -138,12 +153,12 @@ describe("My data's runtime", () => {
     }
     phone.next = unknown
     const data = createMyData(p)
-    data.open(null)
+    data.open(OVERVIEW)
     await flush()
     expect(data.getSnapshot().phone).toEqual(unknown)
     expect(placed.size).toBe(1)
     // A read again while it waits keeps the one wait.
-    data.open(null)
+    data.open(OVERVIEW)
     await flush()
     expect(placed.size).toBe(1)
     phone.next = PHONE
@@ -157,7 +172,7 @@ describe("My data's runtime", () => {
 
   it("waits for nothing when every recording's place is known, or the pairing already is", async () => {
     const known = ports()
-    createMyData(known.ports).open(null)
+    createMyData(known.ports).open(OVERVIEW)
     await flush()
     expect(known.placed.size).toBe(0)
 
@@ -175,17 +190,128 @@ describe("My data's runtime", () => {
         return (): void => undefined
       },
     })
-    data.open(null)
+    data.open(OVERVIEW)
     await flush()
     await flush()
     expect(phone.reads).toBe(2)
     expect(data.getSnapshot().phone).toEqual(PHONE)
   })
 
+  describe("home's whole list (C2779)", () => {
+    const keeps = (notes: number): HomeReading => ({
+      kind: "read",
+      kept: {
+        kinds: [
+          {
+            of: "studio",
+            notes,
+            bytes: notes * 10,
+            setAside: 0,
+            since: "2026-10-01T09:00:00.000Z",
+          },
+        ],
+        weeks: [],
+        notes: null,
+      },
+    })
+    const listOf = (n: number): EveryNote => ({
+      of: null,
+      notes: Array.from({ length: n }, (_, i) => ({
+        id: `h${String(i)}`,
+        of: "studio" as const,
+        recordedAt: "2026-10-20T09:00:00.000Z",
+        storedAt: "2026-10-20T09:01:00.000Z",
+        size: 10,
+        setAsideAt: null,
+        deletable: false,
+        durationMs: null,
+        heard: null,
+        heardCut: false,
+        playsBack: true,
+        recordingLetGoAt: null,
+      })),
+    })
+    const ALL: Page = { at: "recordings", of: null, phoneOnly: false }
+
+    it("is read once for a page of recordings, and no more by a tap deeper while it adds up", async () => {
+      const { ports: p, home, every } = ports()
+      const data = createMyData(p)
+      data.open(OVERVIEW)
+      home[0]?.answer.resolve(keeps(2))
+      await flush()
+      expect(every).toHaveLength(0)
+
+      data.open(ALL)
+      expect(data.getSnapshot().list).toBe("reading")
+      home[1]?.answer.resolve(keeps(2))
+      await flush()
+      every[0]?.answer.resolve(listOf(2))
+      await flush()
+      expect(data.getSnapshot()).toMatchObject({
+        list: "idle",
+        every: listOf(2),
+      })
+
+      data.leave()
+      data.open(STUDIO)
+      home[2]?.answer.resolve(keeps(2))
+      await flush()
+      expect(every).toHaveLength(1)
+      expect(data.getSnapshot().list).toBe("idle")
+
+      // One more reached home since, so it no longer adds up.
+      data.leave()
+      data.open(ALL)
+      home[3]?.answer.resolve(keeps(3))
+      await flush()
+      expect(every).toHaveLength(2)
+    })
+
+    it("isn't read for a page of this phone's alone, and is read again by a drag down", async () => {
+      const { ports: p, home, every } = ports()
+      const data = createMyData(p)
+      data.open({ ...ALL, phoneOnly: true })
+      home[0]?.answer.resolve(keeps(2))
+      await flush()
+      expect(every).toHaveLength(0)
+
+      data.open(ALL)
+      home[1]?.answer.resolve(keeps(2))
+      await flush()
+      every[0]?.answer.resolve(listOf(2))
+      await flush()
+      const pulled = data.checkAgain()
+      home[2]?.answer.resolve(keeps(2))
+      await flush()
+      expect(every).toHaveLength(2)
+      every[1]?.answer.resolve(null)
+      await expect(pulled).rejects.toThrow()
+      // What was read before stays, and the miss is said.
+      expect(data.getSnapshot()).toMatchObject({
+        list: "missed",
+        every: listOf(2),
+      })
+    })
+
+    it("is asked for no further once the page went, and lands on no other page", async () => {
+      const { ports: p, home, every } = ports()
+      const data = createMyData(p)
+      data.open(ALL)
+      home[0]?.answer.resolve(keeps(2))
+      await flush()
+      expect(every[0]?.wanted()).toBe(true)
+      data.leave()
+      expect(every[0]?.wanted()).toBe(false)
+      every[0]?.answer.resolve(listOf(2))
+      await flush()
+      expect(data.getSnapshot().every).toBeNull()
+    })
+  })
+
   it("reads the shown page again after a delete only while a page shows it (MD3)", () => {
     const { ports: p, home } = ports()
     const data = createMyData(p)
-    data.open("studio")
+    data.open(STUDIO)
     data.refreshShown()
     expect(home).toHaveLength(1)
     const unsubscribe = data.subscribe(() => undefined)
@@ -277,7 +403,7 @@ describe("My data's runtime", () => {
     data.play("gone")
     await flush()
     expect(data.getSnapshot().missed).toBe("gone")
-    data.open("lens")
+    data.open({ ...STUDIO, of: "lens" })
     expect(data.getSnapshot().missed).toBeNull()
   })
 

@@ -1,0 +1,21 @@
+{
+  "id": "C2780",
+  "made": "2026-12-22",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/my-data/collection.ts",
+    "some-ui:apps/www/src/components/settings/device-my-data-charts.tsx"
+  ],
+  "chose": "A figure's weeks are the weeks its recordings were recorded in, while the growth chart keeps drawing home's room by the week each reached home, less what was deleted; the chart says so, and opens those recordings by the week you recorded them.",
+  "options": [
+    "weeks by date recorded on the page, the chart as it was, saying which is which (chosen)",
+    "draw the chart by date recorded too: it would read every recording each time My data opens, and lose the drop where something was deleted, which the owner asked the chart to show (#2477)",
+    "weeks by the date each reached home on both: this phone's own recordings would have no week"
+  ],
+  "gray": "Two dates could make a week. The coordinator suggested the date recorded for both; the chart's own history and what it would cost to read decide otherwise, and the owner may notice one week's step isn't that week's recordings.",
+  "undo": "Take storedAt for the week part in lib/my-data/collection.ts, or draw GrowthLine from the whole list's recorded dates.",
+  "refs": [
+    "#4159",
+    "#2477"
+  ]
+}

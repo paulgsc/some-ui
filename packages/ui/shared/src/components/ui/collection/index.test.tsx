@@ -93,6 +93,33 @@ describe("Collection", () => {
     expect(names()).toHaveLength(3)
   })
 
+  it("draws a long list a part at a time, and selects only what is shown", () => {
+    const deleted = vi.fn()
+    render(
+      <Collection
+        kind={{
+          ...KIND,
+          deletes: { applies: () => true, label: (n) => `Delete ${String(n)}` },
+        }}
+        records={RECS}
+        body={(r) => <Body record={r} />}
+        runs={{ again: () => 0 }}
+        onDelete={deleted}
+        atOnce={2}
+        empty="Nothing yet"
+      />
+    )
+    expect(names()).toHaveLength(2)
+    fireEvent.click(screen.getByText(COLLECTION_WORDS.select))
+    fireEvent.click(screen.getByText(COLLECTION_WORDS.selectAllShown))
+    fireEvent.click(screen.getByText("Delete 2"))
+    expect(deleted.mock.lastCall?.[0]).toHaveLength(2)
+    fireEvent.click(screen.getByText(COLLECTION_WORDS.more))
+    expect(names()).toHaveLength(3)
+    expect(screen.queryByText(COLLECTION_WORDS.more)).toBeNull()
+    expect(screen.getByText("Delete 2")).toBeTruthy()
+  })
+
   it("offers no filter that keeps nothing", () => {
     render(
       <Collection
