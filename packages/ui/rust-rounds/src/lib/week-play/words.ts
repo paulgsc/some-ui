@@ -101,7 +101,7 @@ export type TicketStanding =
   | "open"
   | "said"
   | "sent"
-  /** Sent before, and said again since, on this phone (RR22). */
+  /** Sent before, and said more since, on this phone (RR22). */
   | "resaid"
   | "unanswered"
 
@@ -151,7 +151,7 @@ export const WEEK_WORDS = {
     open: "Not said",
     said: "Said, on this phone",
     sent: "Sent",
-    resaid: "Said again, on this phone until you send",
+    resaid: "Said more since, on this phone until you send",
     unanswered: "Not answered",
   } satisfies Record<TicketStanding, string>,
   /** What a ticket's program did, in a word, once home ran it. */
@@ -446,6 +446,9 @@ export const WEEK_WORDS = {
     commands: {
       open: "Commands for your box",
       line: "Paste one in your box's shell. Each makes what it needs the first time, in an rr folder in your cache, and reuses it after.",
+      openClear: "Clear old code from your box",
+      clearLine:
+        "Paste it in your box's shell. Open code from an earlier week, and it is copied again.",
       copy: "Copy",
       does: {
         openCode:
@@ -456,6 +459,8 @@ export const WEEK_WORDS = {
         switchWhatIf:
           "Make its branch from the patch, on your box only, and go to it",
         runWhatIf: "Make its branch, then run what the routine ran",
+        clearCheckouts:
+          "Clear the copies of the code that other weeks made. A copy you worked or built in stays, and so do your desk folders and what-if branches",
       } satisfies Record<BoxCommandFor, string>,
       copied: "Copied. Paste it in your box's shell.",
       failed: "Couldn't copy it. Select the command by hand.",

@@ -18,6 +18,7 @@ import {
 import type { Title } from "./lib/play/store"
 import { entryLine, WORDS } from "./lib/play/words"
 import { CARD_WORDS } from "./lib/week-play/card-words"
+import { ticketsIn } from "./lib/week-play/points"
 
 export { WEEK_ID, weekNumber } from "./lib/formats/week-id"
 
@@ -86,17 +87,18 @@ function saidOn(storage: KeyedStorage | null, week: CardWeek): number {
     read,
     []
   ).value
-  const said = new Set(
+  const on = `${week.id}:`
+  const said = ticketsIn(
     takes.flatMap((take) =>
       isRecord(take) &&
       typeof take.line === "string" &&
+      take.line.startsWith(on) &&
       take.standing === undefined
-        ? [take.line]
+        ? [take.line.slice(on.length)]
         : []
     )
   )
-  return week.tickets.filter((ticket) => said.has(`${week.id}:${ticket}`))
-    .length
+  return week.tickets.filter((ticket) => said.has(ticket)).length
 }
 
 /**
@@ -153,7 +155,14 @@ export function rustWeekEntry(
   const closed = due < at
   const essay = closed ? week.id : null
   if (isRecord(sent) && Array.isArray(sent.answers)) {
-    const n = sent.answers.length
+    const answers: ReadonlyArray<unknown> = sent.answers
+    const n = ticketsIn(
+      answers.flatMap((answer) =>
+        isRecord(answer) && typeof answer.ticket === "string"
+          ? [answer.ticket]
+          : []
+      )
+    ).size
     return {
       line: closed
         ? CARD_WORDS.closedSent(week, n, of)

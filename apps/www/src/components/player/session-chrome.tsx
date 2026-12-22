@@ -211,8 +211,7 @@ export const SessionChrome = ({
           <Separator className="my-4" />
 
           {/* The dashboard header's contents, subordinate to the transport.
-              Right-aligned for thumb reach, and clear of the dev-only TanStack
-              devtools button in the bottom-left corner. */}
+              Right-aligned for thumb reach. */}
           <div className="flex items-center justify-end gap-2">
             <SidebarTrigger />
             <ThemeSwitcher />

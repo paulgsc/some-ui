@@ -10,7 +10,7 @@
  * - **The routine's answer to an ask** (`brief`, `some-ui.rust-answer/1`),
  *   put by the routine last, once the ask is answered, named for the ask's
  *   stamp (`rust-answer-<stamp digits>.json`): which ask, when, and what came
- *   of it. Home's pass lists `brief` every time, so it learns the ask is
+ *   of it, with the reply itself when the ask was a reflection's (RR40). Home's pass lists `brief` every time, so it learns the ask is
  *   answered and stops starting the routine for it (paulgsc/server#1584).
  *
  * - MB2: loosening either refusal is a change to what a folder takes (full
@@ -18,7 +18,13 @@
  */
 
 import { askStampRefusal, stampedAt } from "./ask-shapes"
-import { isInstant, isLine, shapeRefusal, WEEK_ID } from "./shape-checks"
+import {
+  isInstant,
+  isLine,
+  LINE_BREAK,
+  shapeRefusal,
+  WEEK_ID,
+} from "./shape-checks"
 
 /** The paste a `try` ask is about, named for the ask's stamp. */
 export const RUST_PASTE_NAME = /^rust-\d{8}T\d{9}Z\.paste\.json$/
@@ -32,8 +38,17 @@ const PASTE_MAX = 20_000
 /** The longest note on an answer, in characters. */
 const NOTE_MAX = 200
 
-/** What came of an ask: a week revised (focus), commands listed (try), or no answer it could give. */
-const OUTCOMES: ReadonlySet<unknown> = new Set(["folded", "listed", "refused"])
+/** The most paragraphs a reply to a reflection runs to, and the most bytes in all. */
+const REPLY_PARAGRAPHS_MAX = 6
+const REPLY_BYTES_MAX = 4096
+
+/** What came of an ask: a week revised (focus), commands listed (try), a reflection replied to (reading), or no answer it could give. */
+const OUTCOMES: ReadonlySet<unknown> = new Set([
+  "folded",
+  "listed",
+  "replied",
+  "refused",
+])
 
 const PASTE_KEYS: ReadonlySet<string> = new Set([
   "schema",
@@ -48,6 +63,7 @@ const ANSWER_KEYS: ReadonlySet<string> = new Set([
   "at",
   "outcome",
   "note",
+  "reply",
 ])
 
 const ONLY_PASTE = "a paste names its ask and its line, and is its text"
@@ -64,7 +80,27 @@ function isPasteLine(ref: unknown): boolean {
     isInstant(at)
   )
 }
-const ONLY_ANSWER = "an answer names its ask and what came of it, nothing more"
+
+/** A reply's words: a few paragraphs, each one line of text. */
+function isReply(reply: unknown): boolean {
+  return (
+    Array.isArray(reply) &&
+    reply.length > 0 &&
+    reply.length <= REPLY_PARAGRAPHS_MAX &&
+    reply.every(
+      (each) =>
+        isLine(each, REPLY_BYTES_MAX) &&
+        !LINE_BREAK.test(each) &&
+        // Half an emoji is no text to the reader at home, which loses it all.
+        each.isWellFormed()
+    ) &&
+    new TextEncoder().encode(reply.join("")).byteLength <= REPLY_BYTES_MAX
+  )
+}
+
+const NO_AUDIO =
+  "an answer carries no audio, and no run of 256 or more letters and digits"
+const NO_DRIVE = "an answer carries no Drive link"
 
 /**
  * README, "What a put must satisfy": the paste a `try` ask is about is the
@@ -101,8 +137,8 @@ export function rustPasteRefusal(
 
 /**
  * README, "What a put must satisfy": the routine's answer to an ask is the
- * ask's stamp, when it answered, what came of it and, if it likes, a short
- * note; nothing else.
+ * ask's stamp, when it answered, what came of it, the reply when that is
+ * what came of it and, if it likes, a short note; nothing else.
  */
 export function rustAnswerRefusal(
   body: Readonly<Record<string, unknown>>,
@@ -113,8 +149,8 @@ export function rustAnswerRefusal(
     body,
     text,
     ANSWER_KEYS,
-    ONLY_ANSWER,
-    ONLY_ANSWER,
+    NO_AUDIO,
+    NO_DRIVE,
     "Rust Rounds answer"
   )
   if (shape !== null) return shape
@@ -127,7 +163,13 @@ export function rustAnswerRefusal(
   }
   if (!isInstant(body.at)) return "at must be when the routine answered"
   if (!OUTCOMES.has(body.outcome)) {
-    return "outcome must be folded, listed or refused"
+    return "outcome must be folded, listed, replied or refused"
+  }
+  if (body.outcome === "replied" && !isReply(body.reply)) {
+    return "reply must be 1 to 6 paragraphs, each one line of text, at most 4096 bytes in all"
+  }
+  if (body.outcome !== "replied" && body.reply !== undefined) {
+    return "reply goes only with the outcome replied"
   }
   if (body.note !== undefined && !isLine(body.note, NOTE_MAX)) {
     return "note must be one line of at most 200 characters"

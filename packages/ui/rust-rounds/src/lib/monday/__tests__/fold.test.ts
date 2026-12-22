@@ -363,7 +363,7 @@ describe("monday fold (C2565)", () => {
     )
   })
 
-  it("stops at an academy item refused, as Monday's week does (RR38)", () => {
+  it("says an academy item refused, as Monday's week does (RR38)", () => {
     const ticket = z
       .looseObject({ academy: z.array(z.unknown()) })
       .parse(ticketAs("TB-104", "F9"))

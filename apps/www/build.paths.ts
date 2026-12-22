@@ -561,6 +561,16 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
       why: "the weekly call's stage and the Rust Rounds essay's, desktop recording stages for their videos: only the web door (src/lib/web-surface) binds it, and not in the Android app's build or the public site's (C1055)",
     },
     {
+      modules: [
+        "apps/www/src/lib/web-surface/assurance/**",
+        "apps/www/src/lib/assurance/**",
+        "apps/www/src/components/assurance/**",
+        "packages/assurance/**",
+      ],
+      profiles: ["lan"],
+      why: "the promises page and the ledger it shows whole (/assurance, #3828), which no screen of the Android app links to: only the web door (src/lib/web-surface) binds it, and not in the Android app's build or the public site's (C1055)",
+    },
+    {
       modules: ["apps/www/src/lib/web-surface/hangul/**"],
       profiles: ["lan"],
       why: "Hangul Honeycomb's panel, a desktop keyboard game the phone has no counterpart for: only the web door (src/lib/web-surface) binds it, and not in the Android app's build or the public site's (C1055)",
@@ -663,6 +673,11 @@ export const paths: PathRules<Profile> = definePaths<Profile>({
       profile: "lan",
       modules: ["apps/www/src/lib/web-surface/burn-ins/preview.tsx"],
       why: "the burn-ins preview renders through this; without it /burn-ins renders nothing. Also what keeps its `exclusive` rule from passing by matching nothing",
+    },
+    {
+      profile: "lan",
+      modules: ["apps/www/src/lib/web-surface/assurance/page.tsx"],
+      why: "the promises page renders through this; without it /assurance renders nothing. Also what keeps its `exclusive` rule from passing by matching nothing",
     },
     {
       profile: "lan",
