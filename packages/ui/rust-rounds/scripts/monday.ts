@@ -5,8 +5,7 @@
  * between `prepare` and `finish`, and the fold's before `fold`.
  */
 import { spawnSync } from "node:child_process"
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
-import { tmpdir } from "node:os"
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { parseArgs } from "node:util"
 import type { RustcRun } from "@rust-rounds/lib/formats"
@@ -19,7 +18,6 @@ import { finish, programsOf, whatIfsOf } from "@rust-rounds/lib/monday/finish"
 import { fold, foldsAtOnce } from "@rust-rounds/lib/monday/fold"
 import { notesNamed } from "@rust-rounds/lib/monday/mailbox"
 import { indexWeeks, WeekRecordSchema } from "@rust-rounds/lib/monday/record"
-import type { Ran } from "@rust-rounds/lib/monday/rustc"
 import {
   recorded,
   RUN_SECONDS,
@@ -27,7 +25,6 @@ import {
   toolchainOf,
 } from "@rust-rounds/lib/monday/rustc"
 import { FoldValuesSchema, ValuesSchema } from "@rust-rounds/lib/monday/values"
-import { whatIfEnv } from "@rust-rounds/lib/monday/what-if-env"
 import type { ReadFile } from "@some-ui/core-utils"
 import { CODE_REPO_NAMES, CODE_REPOS } from "@some-ui/core-utils"
 import { clonesOf, gitOut, readAt } from "@some-ui/video-render/clones"
@@ -46,6 +43,8 @@ import {
   transcriptName,
 } from "@some-ui/video-render/node"
 import { z } from "zod"
+import type { Apart } from "./apart"
+import { apart } from "./apart"
 
 const USAGE = [
   "usage: monday pull --to <dir>",
@@ -228,60 +227,94 @@ async function runPrograms(
   tickets: Parameters<typeof programsOf>[0]
 ): Promise<Record<string, RustcRun>> {
   if (tickets.length === 0) return {}
-  const version = spawnSync("rustc", ["--version"], { encoding: "utf8" })
+  const version = await apart(({ run }) =>
+    run(["rustc", "--version"], COMPILE_SECONDS)
+  )
   if (version.status !== 0)
-    fail(["rustc isn't installed: install a current stable rustc"])
+    fail([
+      "rustc didn't run: install a current stable rustc",
+      version.stderr.trim(),
+    ])
   const toolchain = toolchainOf(version.stdout)
   const runs: Record<string, RustcRun> = {}
   for (const { key, program } of programsOf(tickets)) {
-    const dir = await mkdtemp(join(tmpdir(), "rust-monday-"))
-    try {
-      await writeFile(join(dir, "main.rs"), program)
-      const compile = spawnSync(
-        "rustc",
-        ["main.rs", ...RUSTC_FLAGS, "-o", "main"],
-        { cwd: dir, encoding: "utf8" }
+    runs[key] = await apart(async ({ work, run }) => {
+      await writeFile(join(work, "main.rs"), program)
+      const compile = run(
+        ["rustc", "main.rs", ...RUSTC_FLAGS, "-o", "main"],
+        COMPILE_SECONDS
       )
-      let run: Ran["run"] = null
-      if (compile.status === 0) {
-        const ran = spawnSync(join(dir, "main"), [], {
-          cwd: dir,
-          encoding: "utf8",
-          timeout: RUN_SECONDS * 1000,
-          input: "",
-          // A panic's message only, as home's sandbox prints it.
-          env: { ...process.env, RUST_BACKTRACE: "0" },
-        })
-        run = {
-          status: ran.status,
-          timedOut:
-            ran.error !== undefined &&
-            "code" in ran.error &&
-            ran.error.code === "ETIMEDOUT",
-          stdout: ran.stdout,
-          stderr: ran.stderr,
+      // Never a compile error: an `expect` of one would take it for its own.
+      if (compile.stopped !== null)
+        return {
+          outcome: "stopped",
+          toolchain,
+          compileStderr: compile.stderr,
+          why: "time",
+          stdout: "",
+          stderr: "",
         }
-      }
-      runs[key] = recorded({
+      const ran = compile.status === 0 ? run(["./main"], RUN_SECONDS) : null
+      return recorded({
         toolchain,
-        compile: { status: compile.status, stderr: compile.stderr },
-        run,
+        compile,
+        run: ran && { ...ran, timedOut: ran.stopped === "time" },
       })
-    } finally {
-      await rm(dir, { recursive: true, force: true })
-    }
+    })
   }
   return runs
 }
 
+/** How long a program may take to compile. */
+const COMPILE_SECONDS = 60
+
 /** How long a what-if's command may run: a test run of one package, with its install. */
 const WHAT_IF_SECONDS = 15 * 60
 
+/** One what-if, in `work`: its base's files, its patch, then its command. */
+function tryWhatIf(
+  clone: string,
+  { base, patch, run: command }: ReturnType<typeof whatIfsOf>[number],
+  work: string,
+  run: Apart["run"]
+): WhatIfRun {
+  // A history of its own: the clone's is the routine's, which git refuses
+  // to read as another user.
+  const files = spawnSync(
+    "bash",
+    ["-c", COPY_OUT, "copy-out", clone, base, work],
+    { encoding: "utf8" }
+  )
+  if (files.status !== 0) return { kind: "notRun", why: files.stderr.trim() }
+  const applied = spawnSync("git", ["-C", work, "apply"], {
+    input: patch.endsWith("\n") ? patch : `${patch}\n`,
+    encoding: "utf8",
+  })
+  if (applied.status !== 0)
+    return { kind: "notApplied", why: applied.stderr.trim() }
+  // Every command's errors go with its output, not only the last's.
+  const ran = run(["bash", "-c", `exec 2>&1\n${command}`], WHAT_IF_SECONDS)
+  if (ran.stopped === "output")
+    return { kind: "notRun", why: "it printed more than is kept" }
+  return { kind: "ran", status: ran.status ?? 124, tail: ran.stdout }
+}
+
+/** A clone's files at a commit, in a repository of their own. */
+const COPY_OUT = `
+set -eo pipefail
+git -C "$1" archive "$2" | tar -x -C "$3"
+cd "$3"
+git init -q
+git add -A
+git -c user.name=routine -c user.email=routine@localhost \\
+  -c commit.gpgsign=false commit -q --no-verify -m "$2"
+`
+
 /**
  * Each of the tickets' what-ifs (RR38), run as the owner's box would:
- * a checkout of its base from its repository's clone (fetched when the
- * clone lacks it), its patch applied, then its command from the checkout's
- * root, by the keys `finish` reads them by. The checkout goes once run.
+ * the files of its base from its repository's clone (fetched when the clone
+ * lacks it), its patch applied, then its command from their root, by the
+ * keys `finish` reads them by.
  */
 async function tryWhatIfs(
   tickets: Parameters<typeof whatIfsOf>[0],
@@ -336,64 +369,9 @@ async function tryWhatIfs(
       tried[each.key] = { kind: "foreignBase", head }
       continue
     }
-    const parent = await mkdtemp(join(tmpdir(), "rust-what-if-"))
-    const dir = join(parent, "tree")
-    const added = spawnSync(
-      "git",
-      ["-C", clone, "worktree", "add", "-q", "--detach", dir, each.base],
-      { encoding: "utf8" }
+    tried[each.key] = await apart(({ work, run }) =>
+      tryWhatIf(clone, each, work, run)
     )
-    if (added.status !== 0) {
-      tried[each.key] = { kind: "notRun", why: added.stderr.trim() }
-      await rm(parent, { recursive: true, force: true })
-      continue
-    }
-    try {
-      const applied = spawnSync("git", ["-C", dir, "apply"], {
-        input: each.patch.endsWith("\n") ? each.patch : `${each.patch}\n`,
-        encoding: "utf8",
-      })
-      if (applied.status !== 0) {
-        tried[each.key] = { kind: "notApplied", why: applied.stderr.trim() }
-        continue
-      }
-      // `timeout` ends the whole process group (vitest, cargo and their
-      // children), not only bash, and answers 124 when it does; every
-      // command's errors go with its output, not only the last's.
-      const ran = spawnSync(
-        "timeout",
-        [
-          "-k",
-          "30",
-          String(WHAT_IF_SECONDS),
-          "bash",
-          "-c",
-          `exec 2>&1\n${each.run}`,
-        ],
-        {
-          cwd: dir,
-          encoding: "utf8",
-          input: "",
-          maxBuffer: 64 * 1024 * 1024,
-          // Only what a build needs: its output goes into the week, which
-          // goes to the mailbox, so nothing of the routine's own (the
-          // mailbox's token above all) is in reach of the command.
-          env: whatIfEnv(process.env),
-        }
-      )
-      if (ran.error !== undefined) {
-        tried[each.key] = { kind: "notRun", why: ran.error.message }
-        continue
-      }
-      tried[each.key] = {
-        kind: "ran",
-        status: ran.status ?? 124,
-        tail: ran.stdout,
-      }
-    } finally {
-      spawnSync("git", ["-C", clone, "worktree", "remove", "--force", dir])
-      await rm(parent, { recursive: true, force: true })
-    }
   }
   return tried
 }

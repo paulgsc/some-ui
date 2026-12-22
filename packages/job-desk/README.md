@@ -65,6 +65,14 @@ database), beside Drive. `ROUTINE.md` §0.4 says how the routine uses it, and
   lapse today (`queueOf`), and each track's free slots: a run adds picks only
   into those (`MAX_OPEN_PICKS`). A pick stays open until I pass it or debrief
   it and share that, or until it lapses, untouched for `LAPSE_DAYS` days.
+- `pnpm --filter @some-ui/job-desk read <link>...` reads each posting from its
+  board's public JSON (Greenhouse, Lever, Ashby) or Hacker News and prints one
+  shape for all four (`src/boards.ts`, `src/read-postings.ts`), or that it
+  closed, or why it couldn't be read. What a Hacker News post says of its
+  company, title and place stays the run's to read.
+- `pnpm --filter @some-ui/job-desk odds --day <today> <facts.json>` works out
+  each posting's odds and `oddsWhy` by the rubric `ODDS` in `src/policy.ts`
+  (`src/odds.ts`), from the facts the run read.
 - `pnpm --filter @some-ui/job-desk check <file>` checks any of the three files,
   or a run record, the way the phone will read it, after a build. It prints
   `[]` when the file is ready to upload. A run record is also held to its file
