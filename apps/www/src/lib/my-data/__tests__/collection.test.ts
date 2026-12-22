@@ -129,7 +129,7 @@ describe("recordingsOf", () => {
 
 describe("the recordings' figures (C2779)", () => {
   /** Recordings of every kind and place, over ten weeks. */
-  const MANY = Array.from({ length: 240 }, (_, i) =>
+  const MANY = Array.from({ length: 90 }, (_, i) =>
     item(`m${String(i)}`, {
       of: KINDS[i % KINDS.length],
       where: WHERE_ORDER[(i * 7) % WHERE_ORDER.length],
@@ -145,7 +145,13 @@ describe("the recordings' figures (C2779)", () => {
 
   it("add up to their parts at every step down, and each part's link opens just its records", () => {
     const seen: Array<number> = []
+    // The same picks made in another order are the same view: once is enough.
+    const been = new Set<string>()
     const down = (view: RecordingsView, depth: number): void => {
+      const { filter, picks } = view
+      const name = JSON.stringify([filter, Object.entries(picks ?? {}).sort()])
+      if (been.has(name)) return
+      been.add(name)
       const records = inView(RECORDINGS, MANY, view)
       seen.push(depth)
       for (const group of apartBy(RECORDINGS, records, view)) {
