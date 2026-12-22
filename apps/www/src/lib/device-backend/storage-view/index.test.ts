@@ -1,82 +1,65 @@
-/**
- * The phone's room as a pull reads it (PULL4): read again, said when it
- * could not be, and never put back by a read that lands after a newer one.
- */
-import { afterEach, describe, expect, it, vi } from "vitest"
+/** What the app offers once a save is refused, until it is settled. */
+import { beforeEach, expect, it, vi } from "vitest"
 
 const phone = vi.hoisted(
-  (): {
-    fails: boolean
-    /** Each read's room, answered when the test says (`answer`). */
-    pending: Array<(quotaBytes: number) => void>
-  } => ({ fails: false, pending: [] })
+  (): { refuse: (spare: string) => void; fails: boolean } => ({
+    refuse: () => undefined,
+    fails: false,
+  })
 )
 
 vi.mock("@/lib/device-backend/boot", () => ({
   deviceBackend: (): Promise<unknown> =>
     phone.fails
       ? Promise.reject(new Error("no database"))
-      : Promise.resolve({ context: { db: null, budget: 0 } }),
+      : Promise.resolve({ context: { db: null, now: () => 0 } }),
 }))
 vi.mock("@/lib/device-backend/storage", () => ({
-  storageUse: (): Promise<unknown> =>
-    new Promise((resolve) => {
-      phone.pending.push((quotaBytes) =>
-        resolve({ databaseBytes: 0, webViewBytes: 0, quotaBytes })
-      )
-    }),
-  readPruneNotice: (): Promise<null> => Promise.resolve(null),
-  onSaveRefused: (): void => undefined,
-  dismissPruneNotice: (): Promise<void> => Promise.resolve(),
+  storageUse: (): Promise<unknown> => Promise.resolve({ quotaBytes: 4 }),
+  onSaveRefused: (listener: (spare: string) => void): void => {
+    phone.refuse = listener
+  },
 }))
 vi.mock("@/lib/device-backend/handlers/sessions", () => ({
-  oldestRemovable: (): Promise<null> => Promise.resolve(null),
+  oldestRemovable: (
+    _db: unknown,
+    _now: number,
+    spare: string
+  ): Promise<unknown> => Promise.resolve({ id: `oldest but ${spare}` }),
 }))
 
 const { deviceStorage } = await import("@/lib/device-backend/storage-view")
 
-/** Answers the `index`th read still waiting with `quotaBytes`. */
-async function answer(index: number, quotaBytes: number): Promise<void> {
-  await vi.waitFor(() => expect(phone.pending[index]).toBeDefined())
-  phone.pending[index]?.(quotaBytes)
-}
-
-afterEach(() => {
+beforeEach(() => {
   phone.fails = false
-  phone.pending = []
+  deviceStorage.settle()
 })
 
-describe("a pull's read of the phone's room", () => {
-  it("reads it again, and shows what it read", async () => {
-    const checked = deviceStorage.check()
-    await answer(0, 3)
-    await expect(checked).resolves.toBeUndefined()
-    expect(deviceStorage.getSnapshot()?.use.quotaBytes).toBe(3)
-  })
+it("offers the session that makes room, and tells its readers, until settled", async () => {
+  const told = vi.fn()
+  const stop = deviceStorage.subscribe(told)
+  phone.refuse("the one being saved")
+  await vi.waitFor(() =>
+    expect(deviceStorage.getSnapshot()).toEqual({
+      removable: { id: "oldest but the one being saved" },
+    })
+  )
+  deviceStorage.settle()
+  expect(deviceStorage.getSnapshot()).toBeNull()
+  expect(told).toHaveBeenCalledTimes(2)
+  stop()
+})
 
-  it("measures for one asker what its own read found, a newer read in flight or not", async () => {
-    const measured = deviceStorage.measure()
-    const newer = deviceStorage.refresh()
-    await answer(1, 9)
-    await newer
-    await answer(0, 4)
-    // The shared view shows the newer read; the asker gets its own.
-    await expect(measured).resolves.toMatchObject({ quotaBytes: 4 })
-    expect(deviceStorage.getSnapshot()?.use.quotaBytes).toBe(9)
-  })
+it("still says the phone is full when no session can be found to offer", async () => {
+  phone.fails = true
+  phone.refuse("the one being saved")
+  await vi.waitFor(() =>
+    expect(deviceStorage.getSnapshot()).toEqual({ removable: null })
+  )
+})
 
-  it("says it could not read it", async () => {
-    phone.fails = true
-    await expect(deviceStorage.check()).rejects.toThrow()
-  })
-
-  it("keeps the newer room when an older read lands after it", async () => {
-    const older = deviceStorage.check()
-    const newer = deviceStorage.refresh()
-    await answer(1, 20)
-    await newer
-    await answer(0, 10)
-    await expect(older).resolves.toBeUndefined()
-    expect(deviceStorage.getSnapshot()?.use.quotaBytes).toBe(20)
-  })
+it("measures the room when asked, and rejects when it can't be read", async () => {
+  await expect(deviceStorage.measure()).resolves.toEqual({ quotaBytes: 4 })
+  phone.fails = true
+  await expect(deviceStorage.measure()).rejects.toThrow("no database")
 })

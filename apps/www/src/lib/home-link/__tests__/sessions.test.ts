@@ -105,9 +105,6 @@ vi.mock("@/lib/device-backend/handlers/sessions", async (actual) => ({
     return Promise.resolve(gone.map((s) => s.id))
   },
 }))
-vi.mock("@/lib/device-backend/storage-view", () => ({
-  deviceStorage: { refresh: (): Promise<void> => Promise.resolve() },
-}))
 vi.mock("@/lib/tenant/storage", async (actual) => {
   const real = await actual<typeof TenantStorage>()
   const current = (): KeyedStorage => {
