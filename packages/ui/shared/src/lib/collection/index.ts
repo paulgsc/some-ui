@@ -55,9 +55,9 @@ import type { DotMeaning } from "../dot-meaning"
 
 /**
  * What a many-ready act does to each record: none discards it. Each moves the
- * record or changes a mark on it (aside, archived, back, home, a flag
- * cleared), and the record, its words and its history stay: none is a
- * delete.
+ * record, changes a mark on it (aside, archived, back, home, a flag cleared)
+ * or puts a copy of it here, and the record, its words and its history stay:
+ * none is a delete.
  */
 export const MANY_DOES = [
   "setAside",
@@ -68,6 +68,9 @@ export const MANY_DOES = [
   // which marks a take fine as heard. The take, its words and its history
   // all stay.
   "keep",
+  // Puts a copy of home's record on this phone; home's stays, as LeetType's
+  // session files do.
+  "keepHere",
 ] as const
 export type ManyDoes = (typeof MANY_DOES)[number]
 

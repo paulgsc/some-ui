@@ -167,6 +167,9 @@ const HOME_LINK_CALLERS = new Set([
   // Korean reads them through.
   "components/settings/device-routine-reads.tsx",
   "components/player/device-routine-files.ts",
+  // LA8 (#1916): LeetType's picker's way to home's session files, there
+  // only while paired; it reads the link and sends nothing of its own.
+  "components/player/device-leetype-home-files.ts",
   // LA13: game day's line of what of its bites waits on the phone for home
   // (`gameOutbox`), which reads and sends nothing; and LA21: the game day's
   // live feed (`gameDayFeed`), open while the recorder watches it.
@@ -211,6 +214,10 @@ const HOME_LINK_CALLERS = new Set([
   // spoken, once asks home to hear its take next and reads its words every
   // few seconds until home has heard it.
   "lib/shop-home/index.ts",
+  // LA8 (#1916): LeetType's session files on home, listed on a tap of See
+  // what home has, and one asked for per file kept. It sends nothing of the
+  // phone's but the name home listed.
+  "lib/leetype-files/home.ts",
   // LA8 (ST32): Studio's Takes on home, which asks home for the takes it
   // keeps as the screen opens and on Try again, a search (a blank one reads
   // the newest) or Show the newest, and for one take's audio on each Play;
@@ -304,6 +311,8 @@ const KEEPERS = new Set([
   "lib/home-link/idea-reads.ts",
   "lib/home-link/preview-reads.ts",
   "lib/home-link/phrase-lookup.ts",
+  // #1916: LeetType's session files on home.
+  "lib/home-link/leetype-files.ts",
   "lib/home-link/takes-read.ts",
   "lib/home-link/attention.ts",
   "lib/home-link/call-videos.ts",
@@ -490,6 +499,13 @@ const PREVIEW_SENDS = [
 /** LA8 (KP4): the shop's look-up, and the one request it may send. */
 const LOOKUP_ASK = "lib/home-link/phrase-lookup.ts"
 const LOOKUP_SENDS = [['"POST"', '"/phrases/lookup"', "body"]]
+
+/** LA8 (#1916): LeetType's session files on home, and the two reads they are asked by. */
+const LEETYPE_FILES_READ = "lib/home-link/leetype-files.ts"
+const LEETYPE_FILES_SENDS = [
+  ['"GET"', "LIST"],
+  ['"GET"', "sessionFilePath(name)"],
+]
 
 /**
  * LA8, LA13 (MIC2): the voice lane's set-aside marks, and the one request
@@ -1271,6 +1287,19 @@ describe("LA8: the phone reaches home through one module", () => {
       "lib/home-link/hunches.ts",
       "lib/shop-home/index.ts",
     ])
+  })
+
+  it("sends nothing from LeetType's picker but its list and one file per ask, and only the picker's port asks them (#1916)", () => {
+    expect(sendCalls(LEETYPE_FILES_READ, read(LEETYPE_FILES_READ))).toEqual(
+      LEETYPE_FILES_SENDS
+    )
+    expect(read(LEETYPE_FILES_READ)).toContain('"/leetype/session-files"')
+    const callers = sourceFiles()
+      .filter((f) => !isTestFile(f))
+      .filter((f) =>
+        /from "(?:\.|@\/lib\/home-link)\/leetype-files"/.test(read(f))
+      )
+    expect(callers).toEqual(["lib/leetype-files/home.ts"])
   })
 
   it("sends nothing from Studio's Previews but its reads and a pick's approve event, and only it asks them (HOST16)", () => {
