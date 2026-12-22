@@ -9,6 +9,10 @@
  * A note's take goes home as a plain take (`take:<id>`), so home keeps no
  * link back to its note: the join is the phone's alone, and a phone that
  * no longer holds the note says only that the take was recorded (C420).
+ *
+ * `saidFor` is the take's up edge (EDGES, #3981; C2701): the page of what
+ * it was said for, found by its id alone, since each record here lists its
+ * takes by id and home's list for My data carries no ref.
  */
 import type { TakeAbout } from "@some-ui/soundbites"
 import { parseAskId, spokenPartOfLine } from "@some-ui/video-render"
@@ -16,12 +20,21 @@ import { parseAskId, spokenPartOfLine } from "@some-ui/video-render"
 import { FEED_WORDS } from "@/lib/call-videos/words"
 import type { Note } from "@/lib/episode-feedback/model"
 import { CATEGORY_WORDS } from "@/lib/episode-feedback/words"
+import type { Feed } from "@/lib/feeds"
+import { isFeed } from "@/lib/feeds"
 import { FEED_FACTS } from "@/lib/studio-index/words"
 
-/** A video on this phone: its title, and its scenes' ids in order. */
+/** A video on this phone: its title, its scenes' ids in order, and every take of it. */
 export type KnownVideo = {
   readonly title: string
   readonly scenes: ReadonlyArray<string>
+  readonly takes: ReadonlyArray<string>
+}
+
+/** A spoken card on this phone: its title, and each part's takes, in order. */
+type KnownCard = {
+  readonly title: string
+  readonly parts: ReadonlyArray<ReadonlyArray<string>>
 }
 
 /** An idea on this phone: its title, and the questions asked back of it. */
@@ -37,8 +50,8 @@ export type AboutSources = {
   readonly videos: ReadonlyMap<string, KnownVideo>
   /** By the idea's id. */
   readonly ideas: ReadonlyMap<string, KnownIdea>
-  /** Each spoken card's title on this phone, by the card's id. */
-  readonly spoken: ReadonlyMap<string, string>
+  /** By the spoken card's id. */
+  readonly spoken: ReadonlyMap<string, KnownCard>
 }
 
 export const NO_SOURCES: AboutSources = {
@@ -47,6 +60,18 @@ export const NO_SOURCES: AboutSources = {
   ideas: new Map(),
   spoken: new Map(),
 }
+
+/** The note take `id` is the spoken part of, among `notes`. */
+export const noteOf = (
+  id: string,
+  { notes }: Pick<AboutSources, "notes">
+): Note | undefined => notes.find((each) => each.take === id)
+
+/** The episode `note` is on, by its feed's name and its own. */
+const episodeOf = (note: Note): { feed: string; episode: string } => ({
+  feed: FEED_FACTS[note.feed].name,
+  episode: FEED_WORDS[note.feed].label(note.episode),
+})
 
 /**
  * What take `id` (sent home under `ref`, or not yet: null) was said for, as
@@ -57,12 +82,11 @@ export function aboutOf(
   ref: string | null,
   sources: AboutSources
 ): TakeAbout | null {
-  const note = sources.notes.find((each) => each.take === id)
+  const note = noteOf(id, sources)
   if (note !== undefined) {
     return {
       kind: "note",
-      feed: FEED_FACTS[note.feed].name,
-      episode: FEED_WORDS[note.feed].label(note.episode),
+      ...episodeOf(note),
       atMs: note.atMs,
       picks: note.categories.map((category) => CATEGORY_WORDS[category]),
     }
@@ -73,7 +97,7 @@ export function aboutOf(
     return {
       kind: "spoken",
       card: spoken.card,
-      title: sources.spoken.get(spoken.card) ?? null,
+      title: sources.spoken.get(spoken.card)?.title ?? null,
       part: spoken.part,
     }
   }
@@ -107,4 +131,66 @@ export function aboutOf(
     }
   }
   return null
+}
+
+/**
+ * The page of what a take was said for: a Studio video, a note's episode at
+ * its moment, or a spoken card's part (from 0). `targetOfPage` reads it
+ * back; the id that may hold `:` is last.
+ */
+export type SaidForPage =
+  | `video:${string}`
+  | `episode:${Feed}:${number}:${string}`
+  | `part:${number}:${string}`
+
+/** What a take was said for, as the owner names it, and its page. */
+export type SaidFor = { readonly label: string; readonly page: SaidForPage }
+
+/**
+ * What take `id` was said for, where that has a page on this phone; null
+ * when no record here lists the take, or what lists it has no page of its
+ * own (an idea).
+ */
+export function saidFor(id: string, sources: AboutSources): SaidFor | null {
+  const note = noteOf(id, sources)
+  if (note !== undefined) {
+    const { feed, episode } = episodeOf(note)
+    return {
+      label: `${feed} · ${episode}`,
+      page: `episode:${note.feed}:${note.atMs}:${note.episode}`,
+    }
+  }
+  for (const [video, { title, takes }] of sources.videos) {
+    if (takes.includes(id)) return { label: title, page: `video:${video}` }
+  }
+  for (const [card, { title, parts }] of sources.spoken) {
+    const part = parts.findIndex((takes) => takes.includes(id))
+    if (part !== -1) return { label: title, page: `part:${part}:${card}` }
+  }
+  return null
+}
+
+/** Where a page key goes, for the host's link. */
+export type SaidForTarget =
+  | { readonly kind: "video"; readonly video: string }
+  | {
+      readonly kind: "episode"
+      readonly feed: Feed
+      readonly key: string
+      readonly atMs: number
+    }
+  | { readonly kind: "part"; readonly card: string; readonly part: number }
+
+/** The target `page` names; null for a key `saidFor` never makes. */
+export function targetOfPage(page: SaidForPage): SaidForTarget | null {
+  const [kind, ...rest] = page.split(":")
+  if (kind === "video") return { kind, video: rest.join(":") }
+  if (kind === "part") {
+    const [part, ...card] = rest
+    return { kind, card: card.join(":"), part: Number(part) }
+  }
+  const [feed = "", atMs, ...key] = rest
+  return kind === "episode" && isFeed(feed)
+    ? { kind, feed, key: key.join(":"), atMs: Number(atMs) }
+    : null
 }

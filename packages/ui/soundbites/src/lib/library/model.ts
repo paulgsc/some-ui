@@ -21,7 +21,7 @@
  * - **A search home would refuse is never asked.** Blank words show the
  *   newest; more than `SEARCH_MAX` characters say so and send nothing.
  * - **A take recorded here shows on home once home has it.** The phone's
- *   own takes with no scene (`LibraryPhone`) are listed apart while home
+ *   own takes with no scene (`LibraryPhone`) are told apart while home
  *   doesn't hold them (`notYetHome`); once one reaches home (`reachedHome`),
  *   the newest are read again, as soon as nothing plays, so it shows in
  *   home's list. A search shown is left as it is.
@@ -187,7 +187,7 @@ export type LibraryPhoneSnapshot = {
 const onHome = (take: PatternTake): boolean => take.kept?.place === "home"
 
 /**
- * The phone's takes listed apart from home's: those home doesn't hold yet,
+ * The phone's takes told apart from home's: those home doesn't hold yet,
  * and the one `playing` until it stops, so its Stop stays on screen. Each
  * is listed as answering `line`, whatever it was said for (a note on an
  * episode's spoken part, SFEED6), so every take the desk keeps shows here.

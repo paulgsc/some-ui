@@ -15,12 +15,12 @@ import { playClockWords } from "@some-ui/game-scenarios"
 
 import type {
   Compartment,
-  Order,
   TakeAbout,
   TakeKind,
   TakePlace,
   TakeStatus,
 } from "./compartments"
+import type { TakeOrder } from "./kind"
 import type { AboutPortWords } from "./kinds"
 import type { LibraryBy } from "./model"
 import { SEARCH_MAX } from "./model"
@@ -71,8 +71,6 @@ export const LIBRARY_WORDS = {
   readAgain: "Try again",
   searchLabel: "Search what you said and what it was about",
   searchHint: "A word or two you said",
-  search: "Search",
-  newest: "Show the newest",
   tooLong: `A search holds at most ${SEARCH_MAX} characters.`,
   none: "Home keeps no takes yet. A take you record in Studio shows here once home has it.",
   /** Which takes the list shows, and how home picked them. */
@@ -83,7 +81,7 @@ export const LIBRARY_WORDS = {
     total: number,
     matched: number | null,
     /** The order the list is in; newest first when absent. */
-    order: Order = "newest",
+    order: TakeOrder = "newest",
     /** One of Studio's compartments, whose count is all of Studio's takes. */
     studio = false
   ): string => {
@@ -237,8 +235,6 @@ export const LIBRARY_WORDS = {
       : `None yet. ${LIBRARY_WORDS.kinds[compartment].line}`,
   /** A spoken card this phone doesn't keep, named by nothing more. */
   aSpokenCard: "A spoken card",
-  /** The chips picked show no take. */
-  noneUnder: "No take here is where you picked. Tap a chip again to show all.",
   /** What a take's card says first: what it was said for. */
   subject: (about: TakeAbout): string | null => {
     if ("parts" in about) return about.topic?.label ?? null
@@ -316,20 +312,12 @@ export const LIBRARY_WORDS = {
     status === "deleted"
       ? "Deleted for good. Home keeps a receipt of what went."
       : "Its audio was deleted. Home keeps what it heard in it.",
-  /** The next page, older than the takes shown. */
-  showOlder: "Show more takes",
-  olderReading: "Asking home for more takes…",
-  olderUnread: "Home couldn't be reached just then. Try again in a moment.",
-  /** The list changed on home since it was read: only reading it again helps. */
-  listChanged:
-    "The list changed on home since it was read. Read it again to see more.",
   /** How a list is ordered. */
   order: {
     newest: "Newest",
     oldest: "Oldest",
     topic: "By what it's about",
-  } satisfies Record<Order, string>,
-  orderLabel: "Order the takes",
+  } satisfies Record<TakeOrder, string>,
   /** The phone's own takes, of any kind, that home doesn't list. */
   waitsHere: "Only on this phone so far. It shows from home once home has it.",
   /** One home now holds, not in the list read before it went: it joins on a fresh read. */
@@ -358,8 +346,6 @@ export const LIBRARY_WORDS = {
   onHomeSince: (storedAt: string): string => `On home since ${dayAt(storedAt)}`,
   /** A topic opened by a link that didn't name it. */
   picked: "What you picked",
-  /** What a row of chips does, for a reader that can't see it. */
-  chips: "Show only the takes",
   /** The way from a note's take to its episode, at the moment it was left. */
   openEpisode: (atMs: number): string =>
     `Open the episode at ${formatTimecode(atMs)}`,

@@ -22,7 +22,7 @@ export type {
 } from "./lib/idea/hearing"
 export { homeHearing } from "./lib/idea/hearing"
 export { TakeLibrary } from "./components/take-library"
-export type { LibraryUses, TopicGap } from "./components/take-library"
+export type { LibraryUses } from "./components/take-library"
 export type {
   LibraryPage,
   LibraryQuery,
@@ -37,10 +37,10 @@ export type {
   PhoneTake,
   TakesHome,
 } from "./lib/library/runtime"
+export type { TopicGap } from "./lib/library/kind"
 export type { TakeNames, TakeOf } from "./lib/library/kinds"
 export { TAKE_OFS } from "./lib/library/kinds"
 export type {
-  Chips,
   Compartment,
   TakeAbout,
   TakeKind,

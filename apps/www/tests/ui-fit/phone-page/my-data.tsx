@@ -11,6 +11,8 @@ import { createRootRoute } from "@tanstack/react-router"
 
 import type { HomeReading, PhoneNote } from "@/lib/my-data/model"
 import { kindOf, KINDS, overviewOf } from "@/lib/my-data/model"
+import type { AboutSources } from "@/lib/take-about/model"
+import { NO_SOURCES } from "@/lib/take-about/model"
 import {
   MyDataKind,
   MyDataOverview,
@@ -77,6 +79,23 @@ const PHONE: ReadonlyArray<PhoneNote> = Array.from({ length: 6 }, (_, i) => ({
   place: i % 2 === 0 ? ("going" as const) : ("phone" as const),
 }))
 
+/** What some takes were said for: a video with a long title, and a card. */
+const ABOUT: AboutSources = {
+  ...NO_SOURCES,
+  videos: new Map([
+    [
+      "v1",
+      {
+        title:
+          "Why the second scene has to earn its turn, and what the middle of the essay is for",
+        scenes: [],
+        takes: ["home-1", "home-2", "home-4", "phone-0", "phone-1"],
+      },
+    ],
+  ]),
+  spoken: new Map([["c1", { title: "Intro", parts: [["home-0"]] }]]),
+}
+
 /** `Screen` under a router of its own, opened at `path`. */
 export const routed = (
   Screen: () => JSX.Element,
@@ -102,7 +121,7 @@ export const MY_DATA_FIXTURES = {
   )),
   "my-data-kind": routed(() => (
     <MyDataKind
-      view={kindOf("studio", "studio", HOME, PHONE, NOW)}
+      view={kindOf("studio", "studio", HOME, PHONE, NOW, ABOUT)}
       playing="phone-0"
       unread={[]}
       onPlay={noop}
