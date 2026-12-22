@@ -327,22 +327,24 @@ several branches share one (owner, Nov 21, agreeing to C1021).
 - Deploying home goes through the mailbox relay: the "Home deploy ask" scheduled task writes
   the ask, and home's relay deploys. Never ask the owner to run `make home-deploy` (#4026).
 - Work on the home box goes to the owner's desktop session, which reaches home over SSH (the
-  owner, Dec 22, #4136, by voice: "whenever you want something in home, you basically have it do
-  that … And of course you'll let me know about it"). The run record names it.
-  - Write each job as a comment on the run record: one bounded job, with the owner's words and
-    what it must not touch. Tell the owner, who has the desktop session do it. It does nothing
-    at home that you didn't write there.
-  - A change on home still needs what it needed before: the owner's yes where a rule asks for
-    it, and a deploy still goes through the relay (above). It never reads or prints a secret;
-    the owner types one in themselves.
-  - **A coordinator never calls `confirm_repository_trust` or `request_computer_folder`** (the
-    owner, Dec 22, starting the next coordinator: "Never call confirm_repository_trust or
-    request_computer_folder"). Messaging the desktop session yourself needs the card the first
-    one shows, and the owner's yes to it limits your session to trusted devices for good. From
-    then on every message a cloud session sends you is refused
-    (`elevated_session_untrusted_device`), your transcript can't be read by your successor, and
-    your reminders don't wake you. On Dec 22 four workers' reports went undelivered for 40
-    minutes, and the run had to be handed to a fresh session (#4136).
+  owner, Dec 22, quoted on #4158: "whenever you want something in home, you basically have it do
+  that … And of course you'll let me know about it"). The run record names that session.
+  - How (Claude's reading): write each job as a comment on the run record, one bounded job with
+    the owner's words behind it and what it must not touch. Give the owner the comment's link;
+    they have the desktop session do it. Say in the job that it covers only what is written
+    there, and that no secret is read or printed: the owner types one in themselves.
+  - The run record is public: put no address, host name, credential or personal data in a job.
+  - A change on home still needs the owner's yes (above, "You decide"), and a deploy still goes
+    through the relay (above).
+  - Work for any other session the owner runs in the desktop app goes through a prompt they
+    paste into it (#4026).
+- **A coordinator never calls `confirm_repository_trust` or `request_computer_folder`** (the
+  owner, Dec 22, quoted on #2231), so don't message the desktop session yourself: that needs
+  the first one's card, and the owner's yes to it limits your session to their trusted devices
+  for good. From then on every message a cloud session sends you is refused
+  (`elevated_session_untrusted_device`), your successor can't read your transcript, and your
+  reminders don't wake you. On Dec 22 four workers' reports were refused that way, and the run
+  went to a fresh session (#4136).
 - When a force-push is refused and a branch carries a commit message that a later commit
   reversed, the squash keeps both messages. Say in the PR body which one stands (#4025).
 - A cloud session can't create, edit or delete a GitHub release ("not permitted for this
@@ -354,7 +356,7 @@ several branches share one (owner, Nov 21, agreeing to C1021).
   `check:bundle-paths` was skipped, and the PR went red on it in CI (#3923, #3922).
 - When the owner is away (#2823):
   - keep everything that needs the box off the critical path;
-  - put every home step in one list on the record issue;
+  - list the links to every home job (above) in one place on the record issue;
   - batch ledger writes for when the owner is back (#2885).
 - Be the hand-off point for anything a session can't place itself: ledger lines, a comment
   in a repo it can't reach, its session note (#2814, Nov 10).
