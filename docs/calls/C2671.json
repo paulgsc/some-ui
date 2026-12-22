@@ -4,7 +4,9 @@
   "by": "claude",
   "paths": [
     "some-ui:packages/ui/burn-ins/src/lib/cheat-sheet.ts",
+    "some-ui:packages/ui/burn-ins/src/components/stage/cheat-sheet.tsx",
     "some-ui:apps/www/tests/record/conversation-script-schema.ts",
+    "some-ui:apps/www/tests/record/conversation-script.ts",
     "some-ui:docs/conversation-essays.md"
   ],
   "chose": "The owner's pick of the explainer's look (#2980, \"go with the mix the session suggested\") lands its pause card as a second design of the existing cheat-sheet burn-in, `sheet-v2`, not a card kind of its own: the same rows, plus what the steps assume over them and, per row, the device it happens on and what its command does and doesn't, each in words. `sheet-v1` refuses those parts, as `bars-v1` refuses a highlight, and draws byte for byte as before (the cards golden pin). In 16:9 a sheet-v2 row that can't sit beside its task in two columns stacks, as it does in one, since four steps with their does and doesn't lines take two columns. The script gains a `pause` card, a member of `ScriptCardSchema`'s union, that the recorder maps to sheet-v2 with the kicker PAUSE HERE. The live log while explaining, the cast's placement and pointing at footage are later slices.",

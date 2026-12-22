@@ -507,13 +507,33 @@ describe("the pause card (sheet-v2)", () => {
   })
 
   it("draws a plain sheet as sheet-v1 sets it, and sheet-v1 refuses a pause card's parts, naming them", () => {
-    const plain = at(BY_HAND, END, LANDSCAPE, "sheet-v2")
-    const v1 = at(BY_HAND, END)
-    expect(plain.rows.map((r) => r.panel)).toEqual(v1.rows.map((r) => r.panel))
-    expect(plain).toEqual(v1)
+    // One column, and six rows that take the 16:9 body's two.
+    const six = {
+      ...BY_HAND,
+      rows: Array.from({ length: MOST_ROWS }, (_, i) => ({
+        task: `Step ${i + 1}`,
+        command: `make step-${i + 1}`,
+        note: "A note under the whole row, from the task's edge.",
+      })),
+    }
+    for (const plain of [BY_HAND, six])
+      for (const frame of [LANDSCAPE, PORTRAIT]) {
+        const v1 = sheet(plain, frame)
+        const v2 = sheet(plain, frame, "sheet-v2")
+        // The same drawing, or the same refusal.
+        if (v1.ok)
+          expect(at(plain, END, frame, "sheet-v2")).toEqual(
+            at(plain, END, frame)
+          )
+        else
+          expect(v2.ok ? [] : v2.problems).toEqual(
+            v1.problems.map((m) => m.replaceAll("sheet-v1", "sheet-v2"))
+          )
+      }
+    expect(new Set(at(six, END).rows.map((r) => r.panel.x)).size).toBe(2)
     const p = sheet(LAPTOP_CAPTURE)
     expect(p.ok ? [] : p.problems).toEqual([
-      "the cheat-sheet burn-in (sheet-v1): sheet-v1 draws no what it assumes, row 1's device or what it does, row 2's device or what it does, row 3's device or what it does, row 4's device or what it does: draw the card in sheet-v2",
+      "the cheat-sheet burn-in (sheet-v1): sheet-v1 can't draw what the steps assume, or a step's device, does or doesn't (row 1, 2, 3, 4): draw the card in sheet-v2",
     ])
   })
 

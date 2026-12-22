@@ -225,7 +225,16 @@ function setRow(
   reach: number,
   column: ColumnSet
 ): Omit<RowDrawing, "opens" | "atMs"> | null {
-  const side = setRowAs(r, y, box, reach, column, false)
+  // In two columns a row sits side by side by the two-column rules;
+  // `sheet-v2`'s stacks only where it can't.
+  const side = setRowAs(
+    r,
+    y,
+    box,
+    reach,
+    column === "two-stacking" ? "two" : column,
+    false
+  )
   return (
     side ?? (column === "two" ? null : setRowAs(r, y, box, reach, column, true))
   )
@@ -395,14 +404,17 @@ export function holdsAtEveryCount(
 }
 
 /** What a sheet gives that only `sheet-v2` draws. */
-const pauseParts = (p: CheatSheetParams): ReadonlyArray<string> => [
-  ...(p.assumes === "" ? [] : ["what it assumes"]),
-  ...p.rows.flatMap((r, i) =>
-    r.on !== undefined || r.does !== "" || r.doesnt !== ""
-      ? [`row ${i + 1}'s device or what it does`]
-      : []
-  ),
-]
+const pauseParts = (p: CheatSheetParams): ReadonlyArray<string> => {
+  const rows = p.rows.flatMap((r, i) =>
+    r.on !== undefined || r.does !== "" || r.doesnt !== "" ? [i + 1] : []
+  )
+  return [
+    ...(p.assumes === "" ? [] : ["what the steps assume"]),
+    ...(rows.length === 0
+      ? []
+      : [`a step's device, does or doesn't (row ${rows.join(", ")})`]),
+  ]
+}
 
 export function drawCheatSheet(
   p: CheatSheetParams,
@@ -414,7 +426,7 @@ export function drawCheatSheet(
     return {
       ok: false,
       problems: [
-        `sheet-v1 draws no ${parts.join(", ")}: draw the card in sheet-v2`,
+        `sheet-v1 can't draw ${parts.join(", or ")}: draw the card in sheet-v2`,
       ],
     }
   const heading = cardHeading(p, g)
