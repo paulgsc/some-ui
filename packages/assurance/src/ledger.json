@@ -100,7 +100,7 @@
             },
             {
               "class": "derived",
-              "says": "Worst case while file_host answers: a dead loop or a hung pass fires at 420 s; a live loop that never passes fires at 1,080 s while the bell is down, as before the bell. Prometheus evaluates within 15 s and Grafana's rule runs within 60 s: about 495 s and 1,155 s in all. With the bell held, a loop that is alive but never passes is the timer alone failing while rings still run passes, and is told at 3,780 s; the heartbeat proves the loop alive meanwhile. What a pass does before its pickup has no deadline as a whole, so one of many slow requests can outlast 420 s and be told as stopped (server#524). The promtool tests evaluate once a minute, so they do not prove the seconds.",
+              "says": "Worst case while file_host answers: a dead loop or a hung pass fires at 420 s; a live loop that never passes fires at 1,080 s while the bell is down, as before the bell. Prometheus evaluates within 15 s and Grafana's rule runs within 60 s: about 495 s and 1,155 s in all. With the bell held, a loop that is alive but never passes is the timer alone failing while rings still run passes, and is told at 3,780 s; the heartbeat proves the loop alive meanwhile. What a pass does before its pickup has no deadline as a whole, so a pass of many slow requests can outlast 420 s and be told as stopped (server#524). The promtool tests evaluate once a minute, so they do not prove the seconds.",
               "ref": "server:infra/grafana/provisioning/alerting/home-alerts.yml"
             },
             {
@@ -6869,7 +6869,7 @@
       ],
       "signals": [
         {
-          "says": "The pass loop says it is alive every minute and each pass stamps when it started and counts its failures by kind; Slack is told within 5 minutes if the loop stops or a pass hangs, and within 20 if passes stop while the bell is down (MI3).",
+          "says": "The pass loop says it is alive every minute while idle and as a pass turns to its Snips pickup, and each pass stamps when it started and counts its failures by kind; Slack is told within about 8 minutes if the loop stops or a pass hangs, and within 20 if passes stop while the bell is down (MI3).",
           "status": "live",
           "ref": "server:apps/servers/file_host/src/metrics/mailbox.rs"
         },
