@@ -46,6 +46,25 @@ export function asking(
   }
 }
 
+/**
+ * `keeps` once the ones `asked` for together were stopped, and those `added`:
+ * one still to come goes, unless it was `tapped` on its own as well, when it
+ * comes as a tapped one.
+ */
+export function stoppedAt(
+  keeps: Keeps,
+  asked: Keeps,
+  tapped: ReadonlySet<string>
+): { readonly keeps: Keeps; readonly added: Keeps } {
+  const added = keeps
+    .filter((keep) => asked.includes(keep) && tapped.has(keep.file.name))
+    .map(({ file }) => ({ file, many: false, end: null }))
+  return {
+    keeps: [...keeps.filter((keep) => !asked.includes(keep)), ...added],
+    added,
+  }
+}
+
 /** `keeps` once `keep` came to `end`. */
 export const ended = (
   keeps: Keeps,

@@ -464,7 +464,10 @@ describe("home's files", () => {
     runtime.look()
     await settle()
     runtime.keepFromHome(named(home, "t1-01.json"))
-    const many = runtime.keepManyFromHome(["t1-01.json", "t1-02.json"])
+    const many = runtime.keepManyFromHome(
+      ["t1-01.json", "t1-02.json"],
+      () => true
+    )
     first.come(READ)
     await expect(many).resolves.toBe(2)
     expect([...store.bodies.keys()]).toEqual(["t1-01", "t1-02"])
@@ -482,13 +485,89 @@ describe("home's files", () => {
     const runtime = runtimeOver(home, store)
     runtime.look()
     await settle()
-    const many = runtime.keepManyFromHome(["t1-01.json", "t1-02.json"])
+    const many = runtime.keepManyFromHome(
+      ["t1-01.json", "t1-02.json"],
+      () => true
+    )
     await settle()
     runtime.cancel()
     first.come(READ)
     await expect(many).resolves.toBe(2)
     expect([...store.bodies.keys()]).toEqual(["t1-01", "t1-02"])
   })
+
+  it("ends many after the file in hand once stopped, and says nothing of those not asked for", async () => {
+    const store = memoryStore()
+    const first = held()
+    const home = homeWith({
+      "t1-01.json": first.read,
+      "t1-02.json": READ,
+      "t1-03.json": READ,
+    })
+    const runtime = runtimeOver(home, store)
+    runtime.look()
+    await settle()
+    let goes = true
+    const many = runtime.keepManyFromHome(
+      ["t1-01.json", "t1-02.json", "t1-03.json"],
+      () => goes
+    )
+    await settle()
+    goes = false
+    first.come(READ)
+    await expect(many).resolves.toBe(1)
+    expect([...store.bodies.keys()]).toEqual(["t1-01"])
+    expect(home.asked).toEqual(["list", "t1-01.json"])
+    expect(runtime.getSnapshot().keeping).toMatchObject({
+      getting: [],
+      report: { kept: [], left: [] },
+    })
+    // One tapped afterwards still comes.
+    runtime.keepFromHome(named(home, "t1-02.json"))
+    await settle()
+    expect([...store.bodies.keys()]).toEqual(["t1-01", "t1-02"])
+  })
+
+  it.each(["before", "during", "after the stop of"] as const)(
+    "still gets a file tapped on its own %s many, once they are stopped",
+    async (when) => {
+      const store = memoryStore()
+      const first = held()
+      const home = homeWith({
+        "t1-01.json": first.read,
+        "t1-02.json": READ,
+        "t1-03.json": READ,
+      })
+      const runtime = runtimeOver(home, store)
+      runtime.look()
+      await settle()
+      let goes = true
+      const own = when === "before" ? "t1-01.json" : "t1-03.json"
+      if (when === "before") runtime.keepFromHome(named(home, own))
+      await settle()
+      const many = runtime.keepManyFromHome(
+        ["t1-01.json", "t1-02.json", "t1-03.json"],
+        () => goes
+      )
+      await settle()
+      if (when === "during") runtime.keepFromHome(named(home, own))
+      goes = false
+      if (when === "after the stop of") runtime.keepFromHome(named(home, own))
+      first.come(READ)
+      await expect(many).resolves.toBe(when === "before" ? 0 : 1)
+      await settle()
+      expect([...store.bodies.keys()]).toEqual(
+        when === "before" ? ["t1-01"] : ["t1-01", "t1-03"]
+      )
+      expect(runtime.getSnapshot().keeping).toMatchObject({
+        getting: [],
+        report: {
+          kept: [`Kept ${FILE.title} on this phone. It plays offline.`],
+          left: [],
+        },
+      })
+    }
+  )
 
   it("knows the session it holds, laid out otherwise, from another under its name", async () => {
     const store = memoryStore()
@@ -536,11 +615,10 @@ describe("home's files", () => {
     const runtime = runtimeOver(home, store)
     runtime.look()
     await settle()
-    const many = runtime.keepManyFromHome([
-      "t1-01.json",
-      "t1-02.json",
-      "t1-03.json",
-    ])
+    const many = runtime.keepManyFromHome(
+      ["t1-01.json", "t1-02.json", "t1-03.json"],
+      () => true
+    )
     runtime.keepFromHome(named(home, "t1-04.json"))
     await expect(many).resolves.toBe(2)
     await settle()
@@ -561,7 +639,7 @@ describe("home's files", () => {
     const runtime = runtimeOver(away)
     runtime.look()
     await settle()
-    await expect(runtime.keepManyFromHome(names)).resolves.toBe(0)
+    await expect(runtime.keepManyFromHome(names, () => true)).resolves.toBe(0)
     expect(away.asked).toEqual(["list", "t1-01.json"])
     expect(runtime.getSnapshot().keeping.report?.left).toEqual([
       expect.stringMatching(/^Title of t1-01.json wasn't kept: home didn't/),
@@ -579,7 +657,7 @@ describe("home's files", () => {
     })
     full.look()
     await settle()
-    await expect(full.keepManyFromHome(names)).resolves.toBe(0)
+    await expect(full.keepManyFromHome(names, () => true)).resolves.toBe(0)
     expect(home.asked).toEqual(["list", "t1-01.json"])
     expect(full.getSnapshot().keeping.report).toMatchObject({
       left: [
