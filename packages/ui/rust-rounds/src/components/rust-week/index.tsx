@@ -39,6 +39,7 @@ import {
   openingItem,
   openingOf,
   pointItem,
+  ticketsIn,
 } from "@rust-rounds/lib/week-play/points"
 import type {
   OpeningRuntime,
@@ -109,25 +110,43 @@ type Parts = {
   readonly dispatch: Dispatch
 }
 
-/** The take the last send holds for `ticket`, if it holds one. */
-const sentTake = (state: WeekState, ticket: string): string | null =>
-  state.sent?.answers.find((each) => each.ticket === ticket)?.take ?? null
+/** The takes the last send holds for `ticket`: its own, or its points' (RR24). */
+const sentTakes = (state: WeekState, ticket: string): ReadonlyArray<string> =>
+  (state.sent?.answers ?? [])
+    .filter((each) => each.ticket === ticket)
+    .map(({ take }) => take)
 
-/** Whether `ticket`'s take now is another than the one last sent. */
-const saidAgain = (state: WeekState, ticket: string): boolean => {
-  const current = currentTakeOf(state.takes, ticketLine(state.draft.id, ticket))
-  return current !== null && current.id !== sentTake(state, ticket)
-}
-
-/** Where a ticket stands: on this phone, sent, or said again since. */
-function standing(
+/** Whether `ticket`, or a point of it, has a take now that the last send lacks. */
+const saidAgain = (
   { machine, state }: Pick<Parts, "machine" | "state">,
   ticket: string
+): boolean => {
+  const sent = sentTakes(state, ticket)
+  return machine.spec.items.some((item) => {
+    if (itemOf(item).ticket !== ticket) return false
+    const current = currentTakeOf(state.takes, ticketLine(state.draft.id, item))
+    return current !== null && !sent.includes(current.id)
+  })
+}
+
+/** The tickets said, whole or by any point (RR24). */
+const ticketsSaid = ({
+  machine,
+  state,
+}: Pick<Parts, "machine" | "state">): ReadonlySet<string> =>
+  ticketsIn(
+    machine.spec.items.filter((item) => machine.answered(state, item) !== null)
+  )
+
+/** Where a ticket stands: on this phone, sent, or said more since. */
+function standing(
+  parts: Pick<Parts, "machine" | "state">,
+  ticket: string
 ): TicketStanding {
-  if (sentTake(state, ticket) === null) {
-    return machine.answered(state, ticket) === null ? "open" : "said"
+  if (sentTakes(parts.state, ticket).length === 0) {
+    return ticketsSaid(parts).has(ticket) ? "said" : "open"
   }
-  return saidAgain(state, ticket) ? "resaid" : "sent"
+  return saidAgain(parts, ticket) ? "resaid" : "sent"
 }
 
 /** What the ticket's program did, as the brief says it in a word. */
@@ -175,18 +194,10 @@ const Brief = (
     commands: CommandsRuntime | null
   }
 ): JSX.Element => {
-  const { machine, state, dispatch, held } = props
+  const { machine, dispatch, held } = props
   const { week } = held
   const { flow } = props
-  // Tickets said, whole or by any point (RR24).
-  const said = new Set(
-    machine.spec.items
-      .filter(
-        (item) =>
-          openingOf(item) === null && machine.answered(state, item) !== null
-      )
-      .map((item) => itemOf(item).ticket)
-  ).size
+  const said = ticketsSaid(props).size
   const { holds, last } = props.atHome
   const of = week.tickets.length
   const keep = codeRead(week)
@@ -199,8 +210,8 @@ const Brief = (
         <section className="bg-card flex flex-col gap-1 rounded-2xl p-3 text-sm">
           <p className="font-semibold">
             {holds?.at === last.at
-              ? WORDS.held(ticketsAnswered(last), of, last.at)
-              : WORDS.goesHome(ticketsAnswered(last), of, last.at)}
+              ? WORDS.held(ticketsAnswered(last.answers), of, last.at)
+              : WORDS.goesHome(ticketsAnswered(last.answers), of, last.at)}
           </p>
           <p className="text-muted-foreground">{WORDS.openUntil(week)}</p>
         </section>
@@ -309,23 +320,25 @@ const TicketHead = ({
   held,
   ticket,
   n,
+  machine,
   state,
   heard,
-}: {
+}: Pick<Parts, "machine" | "state"> & {
   held: HeldWeek
   ticket: Ticket
   n: number
-  state: WeekState
   heard: WeekHeard
 }): JSX.Element => {
-  const home = sentTake(state, ticket.id)
+  const [home] = sentTakes(state, ticket.id)
   return (
     <>
       <TicketBody held={held} ticket={ticket} n={n} />
-      {home !== null && (
+      {home !== undefined && (
         <section className="flex flex-col gap-2">
           <p className="text-muted-foreground text-sm">
-            {saidAgain(state, ticket.id) ? WORDS.home.again : WORDS.home.holds}
+            {saidAgain({ machine, state }, ticket.id)
+              ? WORDS.home.again
+              : WORDS.home.holds}
           </p>
           <HeardLine words={heard[home]} />
         </section>
@@ -499,8 +512,8 @@ const opensAt = (
 }
 
 /** How many tickets a send answers, whole or by any point. */
-const ticketsAnswered = (sent: WeekSent): number =>
-  new Set(sent.answers.map(({ ticket }) => ticket)).size
+const ticketsAnswered = (answers: WeekSent["answers"]): number =>
+  ticketsIn(answers.map(({ ticket }) => ticket)).size
 
 /** The item an answer sent answers: its ticket, or one of its points (RR24). */
 const answerItem = (answer: WeekAnswer): string =>
@@ -566,7 +579,9 @@ const ReadBack = (
         <p className="font-semibold">{WORDS.closed.title(week)}</p>
         <p className="text-muted-foreground">{WORDS.closed.line(week)}</p>
         {homeSaid ? (
-          <p>{WORDS.sent.title(answered.length, week.tickets.length)}</p>
+          <p>
+            {WORDS.sent.title(ticketsAnswered(answered), week.tickets.length)}
+          </p>
         ) : elsewhere !== null ? (
           <p>{WORDS.closed.elsewhere(elsewhere, last?.at ?? null)}</p>
         ) : last !== null ? (
@@ -645,7 +660,7 @@ const Sent = (
   return (
     <div className="flex flex-col gap-4">
       <h2 aria-live="polite" className="text-3xl font-extrabold">
-        {WORDS.sent.title(answered.length, held.week.tickets.length)}
+        {WORDS.sent.title(ticketsAnswered(answered), held.week.tickets.length)}
       </h2>
       <p className="text-muted-foreground">{WORDS.sent.line}</p>
       <p className="text-muted-foreground">{WORDS.sent.again(held.week)}</p>
@@ -846,6 +861,7 @@ const Screen = (
                 held={held}
                 ticket={ticket}
                 n={n}
+                machine={props.machine}
                 state={state}
                 heard={props.heard}
               />
