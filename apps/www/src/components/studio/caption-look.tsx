@@ -7,8 +7,7 @@
  * video's scale, since the phone's build doesn't carry `@some-ui/burn-ins`'
  * recorder; a word's pop-in shows only on video.
  */
-import "@fontsource/barlow-condensed/latin-600.css"
-import "@fontsource/barlow-condensed/latin-800.css"
+import "./caption-look.css"
 
 import type { CSSProperties, JSX, ReactNode } from "react"
 import { useId, useState } from "react"
