@@ -1,0 +1,20 @@
+{
+  "id": "C2642",
+  "made": "2026-12-22",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/components/settings/device-my-data.tsx",
+    "some-ui:apps/www/src/lib/my-data/collection.ts",
+    "some-ui:packages/ui/shared/src/components/ui/collection"
+  ],
+  "chose": "The collection's first user is a kind's recordings list in Settings, My data (MyDataKind), the My data list with the most real edges: each recording previews (Play, here), is related across to what uses it (the INUSE mark), has its own Try again and Delete…, and a non-destructive act applies to many (Send again, GWB23's Try again on a selection). It orders by newest, oldest, largest and longest, and filters what isn't on home yet and what home didn't take. Selecting is Select, then a tap on the whole row (a checkbox), with Select all and Done in place of the old Cancel.",
+  "options": [
+    "a kind's recordings list (preview, across, two row acts, one many-ready act)",
+    "the Deleted page's receipts (read only: no open, preview or act)",
+    "the overview's kinds (each opens its list, nothing else)",
+    "the let-go feeds' episodes (each act is a delete step)"
+  ],
+  "gray": "No check or earlier call says which list goes first, and the owner sees the change on the page: chips over the list, Select on more than one recording, a row tapped to select it, and 'Done' where 'Cancel' was.",
+  "undo": "Restore MyDataKind's hand-built list (its Item and RowDelete, git history before this call) and DELETING.select, cancel and selectName in lib/my-data/words, and delete lib/my-data/collection.ts and MY_DATA.collection.",
+  "refs": ["#3981", "#4121"]
+}

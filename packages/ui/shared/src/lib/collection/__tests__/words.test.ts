@@ -1,0 +1,36 @@
+/** A collection's own words, in the person's terms. */
+import { describe, expect, it } from "vitest"
+
+import { COLLECTION_WORDS } from "../words"
+
+const MACHINERY =
+  /\b(grant|scope|sync\w*|server|request|response|status|error|api|http\w*|token|queue|retry|null|undefined|row|table|column|state|id)\b/i
+
+const W = COLLECTION_WORDS
+
+const said = (): Array<string> => [
+  W.all,
+  W.orders,
+  W.filters,
+  W.select,
+  W.done,
+  W.selectAll,
+  W.selectNone,
+  W.selected(0),
+  W.selected(3),
+  W.selectName("the take of 3 May"),
+  W.noneMatch,
+  W.failed("Send again"),
+  W.letGo,
+]
+
+describe("COLLECTION_WORDS", () => {
+  it("never says the machinery", () => {
+    for (const line of said()) expect(line).not.toMatch(MACHINERY)
+  })
+
+  it("says how many are selected", () => {
+    expect(COLLECTION_WORDS.selected(0)).toBe("None selected")
+    expect(COLLECTION_WORDS.selected(3)).toBe("3 selected")
+  })
+})

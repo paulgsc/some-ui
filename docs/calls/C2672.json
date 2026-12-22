@@ -1,0 +1,25 @@
+{
+  "id": "C2672",
+  "made": "2026-12-22",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/burn-ins/src/lib/terminal.ts",
+    "some-ui:packages/ui/burn-ins/src/components/stage/terminal.tsx",
+    "some-ui:packages/video-render/src/capture.ts",
+    "some-ui:apps/www/tests/record/conversation-script-schema.ts",
+    "some-ui:apps/www/tests/record/conversation-script.ts",
+    "some-ui:docs/conversation-essays.md"
+  ],
+  "chose": "The live log of the owner's pick of the explainer's look (#2980) is a third design of the existing terminal burn-in, `terminal-v3`, drawn from the same params: a smaller monospace, lines at the times a real capture gives them, a long line wrapped onto the rows under it rather than cut, the newest rows kept once the window is full, a badge as in v1; the values rule and the monospace's characters hold as in v1. v1 and v2 refuse more than 12 lines by name, and v3 holds up to 120, a policy limit. The burn-in takes no file: the script's new `log` card names a capture by its path from the script, as a `still` names its picture, and the recorder reads it through `captureLines` (@some-ui/video-render), which times each line from a leading HH:MM:SS.mmm (logcat's own, or a timestamping tee's) and puts the lines holding `keep` in the key colour. The capture lives with the episode in Drive.",
+  "options": [
+    "a new burn-in kind for a log; rejected: the terminal already draws a window of coloured lines, and a kind would copy its heading, window and checks (C820)",
+    "the burn-in reading the capture file itself; rejected: a burn-in's params are data, checked once, and files are the recorder's to resolve, as pictures are",
+    "a third design of the terminal fed by the recorder from a capture named in the script (chosen)"
+  ],
+  "gray": "How a live log is shown (scrolling, wrapping, which lines are lit) and where its capture is read is the session's reading of the owner's pick; no check settles it.",
+  "undo": "Record a call that moves this one; drop terminal-v3 from TERMINAL_DESIGNS, the log card from the script's union and capture.ts.",
+  "refs": [
+    "#2980",
+    "#4127"
+  ]
+}

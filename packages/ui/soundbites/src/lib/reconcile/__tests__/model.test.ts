@@ -151,7 +151,7 @@ describe("the takes needing attention's machine (HEARD3)", () => {
       { type: "act", id: "b", act: "again" },
     ])
     expect(effects).toEqual(["readTakes", "sendAct"])
-    expect(state.acting).toEqual({ id: "a", act: "keep" })
+    expect(state.acting).toEqual({ id: "a", act: "keep", many: false })
     const kept = run([{ type: "actAnswered", seq: 1, answer: "kept" }], state)
     expect(ids(kept.state)).toEqual(["b"])
     expect(kept.state.said).toEqual({ kind: "kept", act: "keep" })
@@ -234,5 +234,41 @@ describe("the takes needing attention's machine (HEARD3)", () => {
     const other = run([{ type: "deleted", ids: ["b"] }], playing)
     expect(other.effects).toEqual([])
     expect(other.state.playback.kind).toBe("playing")
+  })
+
+  it("says what a Keep on many kept until the list next changes (C2654)", () => {
+    const read: ReadonlyArray<ReconcileEvent> = [
+      { type: "entered" },
+      { type: "takesRead", seq: 1, read: { kind: "read", page: PAGE } },
+    ]
+    const kept = run([...read, { type: "keptMany", n: 2 }])
+    expect(kept.state.said).toEqual({ kind: "keptMany", n: 2 })
+    for (const next of [
+      { type: "readAgain" },
+      { type: "entered" },
+      { type: "deleted", ids: ["a"] },
+      {
+        type: "hearAgainAnswered",
+        seq: kept.state.hearAgain.asks,
+        answer: { kind: "notTaken" },
+      },
+      { type: "act", id: "a", act: "keep" },
+    ] satisfies ReadonlyArray<ReconcileEvent>) {
+      expect(run([next], kept.state).state.said).toBeNull()
+    }
+    // A new read of the list forgets it too.
+    const again = run([{ type: "readAgain" }], kept.state).state
+    const reread = run(
+      [
+        { type: "keptMany", n: 2 },
+        {
+          type: "takesRead",
+          seq: again.seq,
+          read: { kind: "read", page: PAGE },
+        },
+      ],
+      again
+    )
+    expect(reread.state.said).toBeNull()
   })
 })

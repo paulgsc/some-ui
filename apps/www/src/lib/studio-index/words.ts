@@ -277,13 +277,16 @@ export const STUDIO_INDEX_WORDS = {
     open: "Open",
   },
 
-  /** Notes on a video file (C1671): its page, and the way to it from Feedback. */
+  /**
+   * Notes on a file, a video or audio (C1671, #4125, C2681): its page, and the
+   * way to it from Feedback.
+   */
   videoNotes: {
-    heading: "Notes on a video",
+    heading: "Notes on a video or audio",
     intro:
-      "Load a video, watch it, and at any moment say what you think. Download the notes as one zip to share.",
-    open: "Notes on a video file",
-    openLine: "Watch a video from the phone and talk over it",
+      "Load a video or an audio file, watch or listen, and at any moment say what you think. Download the notes as one zip to share.",
+    open: "Notes on a video or audio file",
+    openLine: "Watch or listen to a file from the phone and talk over it",
   },
 
   feedback: {
@@ -329,9 +332,13 @@ export const STUDIO_INDEX_WORDS = {
   },
 
   takes: {
-    /** Under What Studio keeps (soundbites' `records.open`) on its tile. */
+    /**
+     * The tile to Studio's recordings in My data (C2651): every take, as
+     * My data lists them, where one can be let go.
+     */
+    kept: "What Studio keeps",
     keptLine:
-      "Every take, with what home holds of it, and where to let one go.",
+      "Every take, with what home holds of it, and where to let one go, in My data.",
     /** The tile to the conveyor page (CONVEYOR2), in the Android app. */
     conveyor: "Sort your takes",
     conveyorLine: "Move each take along, from In the oven to Ready for pickup.",

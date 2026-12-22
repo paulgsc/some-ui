@@ -1,8 +1,11 @@
 /**
  * @vitest-environment jsdom
  *
- * The phone's sessions list (Practice's Study tab): rows that open on a tap,
- * "New" always at the top, and letting a session go through the
+ * The phone's sessions list (Practice's Study tab), a collection
+ * (`components/sessions/phone-study-list`, `lib/study-list`): rows that open
+ * on a tap, filtered by where each stands, reflections read here, "New"
+ * always at the top, no selection of many, a copy under way said and not
+ * made twice, and letting a session go, one at a time, through the
  * ConfirmSheet: deleted on a phone that is not paired, and on a paired one
  * kept on home first, staying here when home can't keep it
  * (`lib/home-link/study-let-go`, whose own test holds each end). Vitest
@@ -41,6 +44,7 @@ import {
 
 import type * as BuildProfileModule from "@/lib/build-profile"
 import type { HomeLink, HomeLinkState } from "@/lib/home-link"
+import { reflections } from "@/lib/session-reflection"
 import type * as TenantModule from "@/lib/tenant"
 import type { SessionRecord } from "@/lib/tenant"
 
@@ -208,6 +212,7 @@ describe("sessions list on the phone", () => {
     render(withQueryClient(<SessionsRoute />))
 
     expect(screen.queryByRole("checkbox")).toBeNull()
+    expect(screen.queryByRole("button", { name: "Select" })).toBeNull()
     // The router stub renders `to`, not `href` (test-support/router-stubs).
     expect(screen.getByText("New").closest("a")?.getAttribute("to")).toBe(
       "/sessions/new"
@@ -215,6 +220,44 @@ describe("sessions list on the phone", () => {
     expect(
       screen.getByText("Evening reading").closest("a")?.getAttribute("to")
     ).toBe("/sessions/new")
+  })
+
+  it("filters by where a session stands, and opens one that isn't a draft in the player", () => {
+    rows.list = [
+      EVENING,
+      sessionRecord({ id: "session-2", name: "Bites", status: "completed" }),
+    ]
+    render(withQueryClient(<SessionsRoute />))
+
+    fireEvent.click(screen.getByRole("button", { name: /^Completed/ }))
+
+    expect(screen.queryByText("Evening reading")).toBeNull()
+    expect(screen.getByText("Bites").closest("a")?.getAttribute("to")).toBe(
+      "/sessions/$sessionId"
+    )
+  })
+
+  it("reads a session's reflections here, in a sheet, without leaving the list", () => {
+    reflections.keep({
+      id: "r-1",
+      sessionId: "session-1",
+      createdAt: new Date().toISOString(),
+      atMs: null,
+      body: { kind: "text", text: "Particles again." },
+    })
+    render(withQueryClient(<SessionsRoute />))
+    expect(screen.queryByText('"Particles again."')).toBeNull()
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Read the reflections on Evening reading",
+      })
+    )
+    const sheet = screen.getByRole("dialog", { name: "Reflections" })
+    expect(within(sheet).getByText('"Particles again."')).toBeTruthy()
+
+    fireEvent.keyDown(sheet, { key: "Escape" })
+    expect(screen.queryByText('"Particles again."')).toBeNull()
   })
 
   it("on a phone that is not paired, lets a session go only once the sheet is answered yes", async () => {
@@ -237,7 +280,7 @@ describe("sessions list on the phone", () => {
     expect(screen.queryByRole("alert")).toBeNull()
   })
 
-  it("says so in the row when letting it go fails, reports it, and lets it go on a retry", async () => {
+  it("says so when letting it go fails, reports it, and lets it go on a retry", async () => {
     deleteStatus = 500
     const reports: Array<string> = []
     const stop = addFailureSink((failure) => {
@@ -315,6 +358,98 @@ describe("sessions list on the phone", () => {
     expect((await screen.findByRole("alert")).textContent).toBe(
       "Couldn't reach home.example. Are you on the home network? It stays on this phone."
     )
+  })
+
+  it("lets a second session go while the first still waits, each its own", async () => {
+    rows.list = [
+      EVENING,
+      sessionRecord({ id: "session-2", name: "Bites", status: "completed" }),
+    ]
+    let release = (): void => undefined
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    vi.stubGlobal(
+      "fetch",
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === "DELETE") {
+          deletes.push(String(input))
+          await held
+        }
+        return new Response("{}", { status: 200 })
+      }
+    )
+    render(withQueryClient(<SessionsRoute />))
+
+    for (const name of ["Evening reading", "Bites"]) {
+      fireEvent.click(screen.getByRole("button", { name: `More for ${name}` }))
+      fireEvent.click(screen.getByRole("button", { name: "Let it go" }))
+      const sheet = screen.getByRole("dialog", { name: "Let this session go?" })
+      await act(async () => {
+        fireEvent.click(
+          within(sheet).getByRole("button", { name: "Let it go" })
+        )
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      })
+    }
+
+    expect(deletes).toHaveLength(2)
+    expect(deletes[0]).toContain("session-1")
+    expect(deletes[1]).toContain("session-2")
+    await act(async () => {
+      release()
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+  })
+
+  it("says a copy under way, makes no second while it waits, and on Stop waiting offers Duplicate again and says nothing of a late failure", async () => {
+    const copies: Array<string> = []
+    let release = (): void => undefined
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+      if (String(input).includes("duplicate")) {
+        copies.push(String(input))
+        await held
+        return new Response("{}", { status: 500 })
+      }
+      return new Response(JSON.stringify(EVENING), { status: 200 })
+    })
+    render(withQueryClient(<SessionsRoute />))
+    const more = (): void => {
+      fireEvent.click(
+        screen.getByRole("button", { name: "More for Evening reading" })
+      )
+    }
+
+    more()
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Duplicate" }))
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    expect(copies).toHaveLength(1)
+    expect(screen.getByText(/^Making a copy of Evening reading\./)).toBeTruthy()
+
+    more()
+    const again = screen.getByRole("button", { name: "Duplicate" })
+    expect(again.hasAttribute("disabled")).toBe(true)
+    fireEvent.click(again)
+    expect(copies).toHaveLength(1)
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" })
+
+    fireEvent.click(screen.getByRole("button", { name: "Stop waiting" }))
+    expect(screen.queryByText(/^Making a copy of Evening reading\./)).toBeNull()
+    more()
+    expect(
+      screen.getByRole("button", { name: "Duplicate" }).hasAttribute("disabled")
+    ).toBe(false)
+    vi.spyOn(console, "error").mockImplementation(() => undefined)
+    await act(async () => {
+      release()
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    expect(screen.queryByRole("alert")).toBeNull()
   })
 
   it("keeps the session when the sheet is answered no", () => {

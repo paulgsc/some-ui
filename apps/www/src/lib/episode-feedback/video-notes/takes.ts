@@ -1,10 +1,10 @@
 /**
- * What was said on a video file's notes, on the phone: a desk of takes on
+ * What was said on a file's notes, on the phone: a desk of takes on
  * the take pattern (`lib/takes-desk`'s `patternDesk`), one current take per
  * note (a Redo keeps the one before as earlier, D2), its line the note's
  * (`fileNoteLine`). No lane carries this desk, so every take stays on this
  * phone and leaves only in a download (C1671). Its takes go when their
- * video does (C1672). Phone-only (`build.paths.ts`).
+ * file does (C1672). Phone-only (`build.paths.ts`).
  */
 import { patternDesk, patternPort } from "@/lib/takes-desk"
 
@@ -13,7 +13,7 @@ const MAX_MS = 120_000
 
 /**
  * Sixty full takes are about 29 MB on the phone, as the library's forty of
- * three minutes are; the desk refuses one more until a new video clears it.
+ * three minutes are; the desk refuses one more until a new file clears it.
  */
 export const VIDEO_NOTE_TAKES_MAX = 60
 
@@ -33,7 +33,7 @@ export const videoNoteTakesDesk = desk
 
 let port: ReturnType<typeof patternPort> | null = null
 
-/** The takes of the notes on a video file, as the screen records them. */
+/** The takes of the notes on a file, as the screen records them. */
 export function videoNoteTakes(): ReturnType<typeof patternPort> {
   port ??= patternPort(desk)
   return port

@@ -96,7 +96,6 @@ import { Route as DashboardApkJournalTakesIndexRouteImport } from './routes/_das
 import { Route as DashboardApkJournalTakesKindRouteImport } from './routes/_dashboard/_apk/journal/takes/$kind'
 import { Route as DashboardApkJournalTakesAttentionRouteImport } from './routes/_dashboard/_apk/journal/takes/attention'
 import { Route as DashboardApkJournalTakesConveyorRouteImport } from './routes/_dashboard/_apk/journal/takes/conveyor'
-import { Route as DashboardApkJournalTakesKeptRouteImport } from './routes/_dashboard/_apk/journal/takes/kept'
 import { Route as DashboardApkJournalTemplatesIndexRouteImport } from './routes/_dashboard/_apk/journal/templates/index'
 import { Route as DashboardApkJournalTemplatesTemplateRouteImport } from './routes/_dashboard/_apk/journal/templates/$template'
 import { Route as DashboardApkJournalTemplatesReleasePromoRouteImport } from './routes/_dashboard/_apk/journal/templates/release-promo'
@@ -591,12 +590,6 @@ const DashboardApkJournalTakesConveyorRoute =
     path: '/takes/conveyor',
     getParentRoute: () => DashboardApkJournalRoute,
   } as any)
-const DashboardApkJournalTakesKeptRoute =
-  DashboardApkJournalTakesKeptRouteImport.update({
-    id: '/takes/kept',
-    path: '/takes/kept',
-    getParentRoute: () => DashboardApkJournalRoute,
-  } as any)
 const DashboardApkJournalTemplatesIndexRoute =
   DashboardApkJournalTemplatesIndexRouteImport.update({
     id: '/templates/',
@@ -796,7 +789,6 @@ export interface FileRoutesByFullPath {
   '/journal/takes/$kind': typeof DashboardApkJournalTakesKindRoute
   '/journal/takes/attention': typeof DashboardApkJournalTakesAttentionRoute
   '/journal/takes/conveyor': typeof DashboardApkJournalTakesConveyorRoute
-  '/journal/takes/kept': typeof DashboardApkJournalTakesKeptRoute
   '/journal/templates/$template': typeof DashboardApkJournalTemplatesTemplateRoute
   '/journal/templates/release-promo': typeof DashboardApkJournalTemplatesReleasePromoRoute
   '/settings/data/$kind': typeof DashboardApkSettingsDataKindRoute
@@ -898,7 +890,6 @@ export interface FileRoutesByTo {
   '/journal/takes/$kind': typeof DashboardApkJournalTakesKindRoute
   '/journal/takes/attention': typeof DashboardApkJournalTakesAttentionRoute
   '/journal/takes/conveyor': typeof DashboardApkJournalTakesConveyorRoute
-  '/journal/takes/kept': typeof DashboardApkJournalTakesKeptRoute
   '/journal/templates/$template': typeof DashboardApkJournalTemplatesTemplateRoute
   '/journal/templates/release-promo': typeof DashboardApkJournalTemplatesReleasePromoRoute
   '/settings/data/$kind': typeof DashboardApkSettingsDataKindRoute
@@ -1009,7 +1000,6 @@ export interface FileRoutesById {
   '/_dashboard/_apk/journal/takes/$kind': typeof DashboardApkJournalTakesKindRoute
   '/_dashboard/_apk/journal/takes/attention': typeof DashboardApkJournalTakesAttentionRoute
   '/_dashboard/_apk/journal/takes/conveyor': typeof DashboardApkJournalTakesConveyorRoute
-  '/_dashboard/_apk/journal/takes/kept': typeof DashboardApkJournalTakesKeptRoute
   '/_dashboard/_apk/journal/templates/$template': typeof DashboardApkJournalTemplatesTemplateRoute
   '/_dashboard/_apk/journal/templates/release-promo': typeof DashboardApkJournalTemplatesReleasePromoRoute
   '/_dashboard/_apk/settings/data/$kind': typeof DashboardApkSettingsDataKindRoute
@@ -1118,7 +1108,6 @@ export interface FileRouteTypes {
     | '/journal/takes/$kind'
     | '/journal/takes/attention'
     | '/journal/takes/conveyor'
-    | '/journal/takes/kept'
     | '/journal/templates/$template'
     | '/journal/templates/release-promo'
     | '/settings/data/$kind'
@@ -1220,7 +1209,6 @@ export interface FileRouteTypes {
     | '/journal/takes/$kind'
     | '/journal/takes/attention'
     | '/journal/takes/conveyor'
-    | '/journal/takes/kept'
     | '/journal/templates/$template'
     | '/journal/templates/release-promo'
     | '/settings/data/$kind'
@@ -1330,7 +1318,6 @@ export interface FileRouteTypes {
     | '/_dashboard/_apk/journal/takes/$kind'
     | '/_dashboard/_apk/journal/takes/attention'
     | '/_dashboard/_apk/journal/takes/conveyor'
-    | '/_dashboard/_apk/journal/takes/kept'
     | '/_dashboard/_apk/journal/templates/$template'
     | '/_dashboard/_apk/journal/templates/release-promo'
     | '/_dashboard/_apk/settings/data/$kind'
@@ -1987,13 +1974,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardApkJournalTakesConveyorRouteImport
       parentRoute: typeof DashboardApkJournalRoute
     }
-    '/_dashboard/_apk/journal/takes/kept': {
-      id: '/_dashboard/_apk/journal/takes/kept'
-      path: '/takes/kept'
-      fullPath: '/journal/takes/kept'
-      preLoaderRoute: typeof DashboardApkJournalTakesKeptRouteImport
-      parentRoute: typeof DashboardApkJournalRoute
-    }
     '/_dashboard/_apk/journal/templates/': {
       id: '/_dashboard/_apk/journal/templates/'
       path: '/templates'
@@ -2231,7 +2211,6 @@ interface DashboardApkJournalRouteChildren {
   DashboardApkJournalTakesKindRoute: typeof DashboardApkJournalTakesKindRoute
   DashboardApkJournalTakesAttentionRoute: typeof DashboardApkJournalTakesAttentionRoute
   DashboardApkJournalTakesConveyorRoute: typeof DashboardApkJournalTakesConveyorRoute
-  DashboardApkJournalTakesKeptRoute: typeof DashboardApkJournalTakesKeptRoute
   DashboardApkJournalTemplatesTemplateRoute: typeof DashboardApkJournalTemplatesTemplateRoute
   DashboardApkJournalTemplatesReleasePromoRoute: typeof DashboardApkJournalTemplatesReleasePromoRoute
   DashboardApkJournalClipsIndexRoute: typeof DashboardApkJournalClipsIndexRoute
@@ -2265,7 +2244,6 @@ const DashboardApkJournalRouteChildren: DashboardApkJournalRouteChildren = {
   DashboardApkJournalTakesAttentionRoute:
     DashboardApkJournalTakesAttentionRoute,
   DashboardApkJournalTakesConveyorRoute: DashboardApkJournalTakesConveyorRoute,
-  DashboardApkJournalTakesKeptRoute: DashboardApkJournalTakesKeptRoute,
   DashboardApkJournalTemplatesTemplateRoute:
     DashboardApkJournalTemplatesTemplateRoute,
   DashboardApkJournalTemplatesReleasePromoRoute:

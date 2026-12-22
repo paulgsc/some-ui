@@ -58,6 +58,7 @@ import { BRIEF_FIXTURES } from "./brief"
 import { CAST_FIXTURES } from "./cast"
 import { CLOCK_FIXTURES } from "./clock"
 import { EPISODES_FIXTURES } from "./episodes"
+import { FILE_NOTES_FIXTURES } from "./file-notes"
 import { INTERVIEW_FIXTURES } from "./interview"
 import { JOURNAL_FIXTURES } from "./journal"
 import { MY_DATA_FIXTURES } from "./my-data"
@@ -70,6 +71,7 @@ import { SHOP_FIXTURES } from "./shop"
 import { SIGN_IN_FIXTURES } from "./sign-in-header"
 import { hearsOnStop, SOUNDBITES_FIXTURES } from "./soundbites"
 import { FIT_CUTS, FIT_PRIMER_TEXT } from "./studio-seed"
+import { STUDY_LIST_FIXTURES } from "./study-list"
 import { TAKES_FIXTURES } from "./takes"
 import { TOPIK_FIXTURES } from "./topik"
 import { WINGS_FIXTURES } from "./wings"
@@ -414,6 +416,8 @@ export const PHONE_FIXTURES = {
   ...EPISODES_FIXTURES,
   /** Studio's index (`./journal`, `../journal-fit.spec.ts`). */
   ...JOURNAL_FIXTURES,
+  /** Notes on audio (`./file-notes`, `../file-notes-fit.spec.ts`). */
+  ...FILE_NOTES_FIXTURES,
   /** The foyer's wings and Practice Home (`./wings`, `../wings-fit.spec.ts`). */
   ...WINGS_FIXTURES,
   /** Clock's dial (`./clock`, `../clock-fit.spec.ts`). */
@@ -424,6 +428,8 @@ export const PHONE_FIXTURES = {
   ...PREVIEWS_FIXTURES,
   /** Studio's Takes, its tiles and a compartment (`./takes`, `../takes-fit.spec.ts`). */
   ...TAKES_FIXTURES,
+  /** Practice's Study tab (`./study-list`, `../study-list-fit.spec.ts`). */
+  ...STUDY_LIST_FIXTURES,
   /** Takes › Needs your attention (`./attention`, `../attention-fit.spec.ts`). */
   ...ATTENTION_FIXTURES,
   /** A next step's deck, first card and last (`./brief`, `../brief-fit.spec.ts`). */

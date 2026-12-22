@@ -186,10 +186,20 @@ export const WORDS = {
       about:
         "The same window; each command typed a character at a time behind a block cursor, and what it prints after it.",
     },
+    "terminal-v3": {
+      name: "Live log",
+      about:
+        "The same window over a real capture: its lines appear at the times the capture gives them, in a smaller monospace, wrapping rather than cut, and scroll once the window is full; the lines being pointed at in the key colour, the rest muted.",
+    },
     "sheet-v1": {
       name: "Rows",
       about:
         "A dark panel per row: the task in plain type, its command in blue monospace, a muted note under it.",
+    },
+    "sheet-v2": {
+      name: "Pause card",
+      about:
+        "The rows as a pause to act on: what the steps assume over them, the device each step is on over its task, and under its command what it does in green and what it doesn't in amber, each said in words.",
     },
     "legend-v1": {
       name: "Key",
@@ -285,7 +295,9 @@ export const WORDS = {
     | "auditorium-v1"
     | "terminal-v1"
     | "terminal-v2"
+    | "terminal-v3"
     | "sheet-v1"
+    | "sheet-v2"
     | "legend-v1"
     | "rule-v1"
     | "flow-v1"
@@ -391,6 +403,17 @@ export const WORDS = {
     gap: "known gap",
     you: "a step only you do",
   } satisfies Record<BadgeState, string>,
+  /** A pause card's fixed words (`./cheat-sheet`'s sheet-v2). */
+  pauseCard: {
+    assumes: "Assumes:",
+    does: "Does:",
+    doesnt: "Doesn't:",
+    /** A step's label: its number, and the device it happens on. */
+    step: (n: number, on?: "laptop" | "phone"): string =>
+      on === undefined
+        ? `Step ${String(n)}`
+        : `${String(n)} · ${on === "laptop" ? "On the laptop" : "On the phone"}`,
+  },
   /** The rule card's fixed words, around its sources (`./rule`). */
   rule: {
     today: "what's true today = this card",

@@ -1,0 +1,22 @@
+{
+  "id": "C2661",
+  "made": "2026-12-22",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/study-list/index.ts",
+    "some-ui:apps/www/src/components/sessions/phone-study-list.tsx",
+    "some-ui:apps/www/src/components/sessions/device-let-go.tsx"
+  ],
+  "chose": "The phone's study list declares no many-ready act, so it offers no Select. \"Let it go\" stays one session at a time, from the row's More, each session with its own control as each row had: on a paired phone home keeps the session first, but on a phone that is not paired (and in a build that can't keep a pairing) it deletes for good, so its truthful 'does' is not setAside, archive, bringBack or sendHome. A session's status change is none of those either, and finished sessions already go home on their own (the drain), so there is no send home to run on many. Whether the study list should let many sessions go at once is the owner's call.",
+  "options": [
+    "no many-ready act; Let it go one at a time, as before",
+    "Let it go as a many-ready 'sendHome' on a paired phone only (applies only while paired)",
+    "a status change ('Pause', 'Mark completed') as a many-ready act"
+  ],
+  "gray": "The discard-site ruling (docs/discard-sites.md) covers one session let go; nothing says whether it may run on a selection, and a paired-only bulk let-go would label as 'sendHome' an act whose other half deletes the phone's copy.",
+  "undo": "Add an act to STUDY_SESSIONS.acts in lib/study-list with its run in phone-study-list's runs, once the owner rules on a bulk let-go.",
+  "refs": [
+    "#3981",
+    "#4121"
+  ]
+}

@@ -39,6 +39,24 @@ const ScriptCardSchema = z.discriminatedUnion("kind", [
     title: z.string().optional(),
     lines: z.array(z.string()).min(1),
   }),
+  /**
+   * A live log (#2980, the owner's pick): a real capture, by its path from
+   * the script, shown as it printed in the terminal burn-in's `terminal-v3`.
+   * The lines holding `keep` are drawn in the key colour; `from` and `to`
+   * pick the capture's lines, counted from 1; `speed` plays it faster.
+   */
+  z.strictObject({
+    kind: z.literal("log"),
+    kicker,
+    title: z.string(),
+    bar: z.string().optional(),
+    source: z.string().min(1),
+    command: z.string().optional(),
+    keep: z.string().min(1).optional(),
+    from: z.number().int().positive().optional(),
+    to: z.number().int().positive().optional(),
+    speed: z.number().positive().optional(),
+  }),
   z.strictObject({
     kind: z.literal("cheat-sheet"),
     kicker,
@@ -49,6 +67,29 @@ const ScriptCardSchema = z.discriminatedUnion("kind", [
           z.tuple([z.string(), z.string()]),
           z.tuple([z.string(), z.string(), z.string()]),
         ])
+      )
+      .min(1),
+  }),
+  /**
+   * The pause card (#2980, the owner's pick): the steps the listener pauses
+   * to take, each on its device, with what its command does and doesn't,
+   * under what they assume the listener's machine has. Drawn as the
+   * cheat-sheet burn-in's `sheet-v2`.
+   */
+  z.strictObject({
+    kind: z.literal("pause"),
+    kicker,
+    title: z.string(),
+    assumes: z.string().optional(),
+    steps: z
+      .array(
+        z.strictObject({
+          on: z.enum(["laptop", "phone"]).optional(),
+          task: z.string(),
+          command: z.string(),
+          does: z.string().optional(),
+          doesnt: z.string().optional(),
+        })
       )
       .min(1),
   }),

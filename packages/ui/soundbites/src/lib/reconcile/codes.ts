@@ -10,8 +10,8 @@
  *   heard nothing said in is its own code. A code a newer home names that
  *   this phone doesn't know reads as its verdict's own (`garbled`,
  *   `failed`), so no take is left out for a word the phone lacks.
- * - **A take says every code it carries,** in `CODES`' order, and is
- *   listed under the first of them (C440).
+ * - **A take says every code it carries,** in `CODES`' order, and shows
+ *   under each of their chips (C2652, which moved C440's grouping).
  */
 
 import { assertNever } from "@some-ui/core-utils"
@@ -99,47 +99,4 @@ export function codesOf(
       return assertNever(verdict.kind)
     }
   }
-}
-
-/** One code's place on the page: the takes listed first under it. */
-export type CodeGroup<T> = {
-  readonly code: ProblemCode
-  readonly takes: ReadonlyArray<T>
-}
-
-/**
- * The takes needing attention, one group per code in `CODES`' order, each
- * take in the group of its first code; a take with no code is left out.
- * Each group keeps the order the takes came in.
- */
-export function groupByCode<T>(
-  takes: ReadonlyArray<T>,
-  codes: (take: T) => ReadonlyArray<ProblemCode>
-): ReadonlyArray<CodeGroup<T>> {
-  const groups = new Map<ProblemCode, Array<T>>()
-  for (const take of takes) {
-    const first = codes(take)[0]
-    if (first === undefined) continue
-    const group = groups.get(first) ?? []
-    group.push(take)
-    groups.set(first, group)
-  }
-  return CODES.flatMap((code) => {
-    const group = groups.get(code)
-    return group === undefined ? [] : [{ code, takes: group }]
-  })
-}
-
-/**
- * How many takes carry each code, for the chips: a take with two codes
- * counts under both, so tapping a chip shows as many as it says.
- */
-export function codeCounts<T>(
-  takes: ReadonlyArray<T>,
-  codes: (take: T) => ReadonlyArray<ProblemCode>
-): ReadonlyArray<{ readonly code: ProblemCode; readonly count: number }> {
-  return CODES.flatMap((code) => {
-    const count = takes.filter((take) => codes(take).includes(code)).length
-    return count === 0 ? [] : [{ code, count }]
-  })
 }

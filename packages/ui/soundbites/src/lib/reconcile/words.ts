@@ -146,13 +146,31 @@ export const RECONCILE_WORDS = {
   heardNothing: "Home heard no words.",
   neverHeard: "Home never heard it.",
   said: (recordedAt: string): string => `Said ${dayAt(recordedAt)}`,
+  /** A take named, for a screen reader: its kind, and when it was said. */
+  takeName: (kind: string, recordedAt: string): string =>
+    `${kind}, said ${dayAt(recordedAt)}`,
+  /** The orders the list offers. */
+  orders: { newest: "Newest first", oldest: "Oldest first" },
+  /** Play, here, named for a screen reader. */
+  play: (name: string): string => `Play ${name}`,
+  stop: (name: string): string => `Stop ${name}`,
+  fetching: (name: string): string => `Getting ${name} from home…`,
+  /** Keep, on many at once (C2654): what it does while it runs, and once. */
+  many: {
+    keep: "Keep as they are",
+    keeping: (n: number): string => `Telling home to keep ${takes(n)}…`,
+    kept: (n: number): string =>
+      n === 1
+        ? "1 take kept as it is. It leaves this list; home keeps what it made of it."
+        : `${takes(n)} kept as they are. They leave this list; home keeps what it made of them.`,
+  },
+  /** An act's button, named for a screen reader. */
+  actName: (act: string, name: string): string => `${act}: ${name}`,
   /**
    * What kind of take it is, by home's name for its kind; a Studio take is
    * named by what it was for (`LIBRARY_WORDS.kinds`) instead.
    */
   of: (of: string): string => (isNamed(of) ? OF_WORDS[of] : "A take"),
-  /** What a row of chips does, for a reader that can't see it. */
-  chips: "Show only the takes where",
   /** The acts, and what each keeps. */
   acts: {
     keep: "Keep it",

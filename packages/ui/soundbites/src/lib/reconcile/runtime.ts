@@ -69,6 +69,18 @@ export type ReconcileRuntime = {
   readonly dispatch: (intent: ReconcileIntent) => void
   /** The screen is showing: reads. Returns the detach, which stops playing. */
   readonly attach: () => () => void
+  /**
+   * Keeps each of `ids` as it is, one at a time through the same act as a
+   * take's own Keep (C2654), and resolves with how many home kept or had
+   * nothing left to settle on, by home's answers. It rejects, so the
+   * collection says the run didn't finish, when another act or ask is under
+   * way (asking nothing) or home kept none. Stops once the screen is left
+   * (resolving with what it kept) or the list is read again; the collection's "Stop waiting" doesn't stop
+   * it (no stop reaches a run yet).
+   */
+  readonly keepMany: (ids: ReadonlyArray<string>) => Promise<number>
+  /** Stops take `id` playing, if it is: its row left the screen. */
+  readonly hidden: (id: string) => void
 }
 
 export function createReconcile(ports: ReconcilePorts): ReconcileRuntime {
@@ -169,10 +181,78 @@ export function createReconcile(ports: ReconcilePorts): ReconcileRuntime {
     }
   }
 
+  /** Resolves once no act is under way, or the screen was left. */
+  const actSettled = (): Promise<void> =>
+    new Promise((resolve) => {
+      const check = (): void => {
+        if (state.acting !== null && attached) return
+        off()
+        resolve()
+      }
+      const off = subscribe(check)
+      check()
+    })
+
+  // Read through a call: an await between reads can change it.
+  const isAttached = (): boolean => attached
+
+  const listed = (id: string): boolean =>
+    state.read.kind === "read" &&
+    state.read.page.takes.some((take) => take.id === id)
+
+  async function keepMany(ids: ReadonlyArray<string>): Promise<number> {
+    // Another act or ask is out: nothing is asked, and the collection says
+    // the run didn't finish, never that home refused.
+    if (state.acting !== null || state.hearAgain.asking !== null) {
+      throw new Error("busy")
+    }
+    let kept = 0
+    let refused = false
+    for (const id of ids) {
+      // Left, or the list is being read again: the rest wait.
+      if (!attached || state.read.kind !== "read") break
+      if (!listed(id)) continue
+      const asked = state.acts
+      send({ type: "act", id, act: "keep", many: true })
+      // The model took no act: nothing was asked.
+      if (state.acts === asked) break
+      await actSettled()
+      // The detach while it waited ends the run, with nothing to say.
+      if (!isAttached()) return kept
+      // Counted by home's answer, never by what the list shows.
+      const { said } = state
+      if (said?.kind === "kept" || said?.kind === "settled") {
+        kept += 1
+      } else {
+        // Home didn't take it, or wasn't told: the rest wait for another try,
+        // and the page says why.
+        refused = true
+        break
+      }
+    }
+    // None kept: the collection says the run didn't finish, the page why.
+    if (kept === 0) throw new Error(refused ? "not kept" : "none asked")
+    // One notice says how many: the take's own "kept" gives way to it.
+    if (
+      kept > 0 &&
+      (state.said?.kind === "kept" || state.said?.kind === "settled")
+    ) {
+      send({ type: "keptMany", n: kept })
+    }
+    return kept
+  }
+
   return {
     getSnapshot: () => state,
     subscribe,
     dispatch: (intent) => send(intent),
+    keepMany,
+    hidden(id): void {
+      const { playback } = state
+      if (playback.kind !== "quiet" && playback.id === id) {
+        send({ type: "stop" })
+      }
+    },
     attach(): () => void {
       attached = true
       const unhear = ports.deletes?.((ids) => {
@@ -192,6 +272,8 @@ export function createReconcile(ports: ReconcilePorts): ReconcileRuntime {
         unhear?.()
         send({ type: "left" })
         attached = false
+        // A Keep on many waiting on an answer that won't come ends here.
+        for (const listener of listeners) listener()
       }
     },
   }

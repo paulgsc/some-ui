@@ -461,7 +461,7 @@ const KEPT_UNDER: Readonly<Record<Paired, TakeKept>> = {
 }
 
 /** A project's take as the take pattern's row draws it. */
-export function patternTakeOf(take: ProjectTake, paired: Paired): PatternTake {
+function patternTakeOf(take: ProjectTake, paired: Paired): PatternTake {
   return {
     id: take.id,
     answers: take.shot,
@@ -535,8 +535,8 @@ export function recordTake(
       canRedo: false,
       canLetGo: false,
       unsent: false,
-      // Delete… is the record list's (`./records`), which knows what home
-      // marks deletable.
+      // Delete… is My data's, on its Studio page (C2651), which knows what
+      // home marks deletable.
       canDelete: false,
     },
   }
