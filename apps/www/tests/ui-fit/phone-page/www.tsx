@@ -24,7 +24,7 @@ import type { PatternTake } from "@some-ui/voice-capture"
 import { simulatedPattern } from "@some-ui/voice-capture/testing"
 
 import type { RemovableSession } from "@/lib/device-backend/handlers/sessions"
-import type { DeviceStorageView } from "@/lib/device-backend/storage-view"
+import type { PhoneFull } from "@/lib/device-backend/storage-view"
 import { useHomeLink } from "@/lib/home-link"
 import type { LetGoRun } from "@/lib/home-link/study-let-go"
 import { JobsScout } from "@/components/jobs/scout"
@@ -58,8 +58,6 @@ const After = ({ names }: { names: ReadonlyArray<string> }): JSX.Element => (
   </div>
 )
 
-const STORAGE_USE = { databaseBytes: 1, webViewBytes: 1, quotaBytes: 2 }
-
 const SESSION: RemovableSession = {
   id: "fit-session",
   name: "Korean, week 44: the longest name a session is given here",
@@ -75,23 +73,18 @@ const RETRYABLE = {
 
 /**
  * The phone-full prompt where the shell mounts it, over a page's body
- * (src/routes/_dashboard.tsx), on a view and a let-go the spec moves.
+ * (src/routes/_dashboard.tsx), on a refusal and a let-go the spec moves.
  */
 const StorageFixture = (): JSX.Element => {
-  const [view, setView] = useState<DeviceStorageView | null>({
-    use: STORAGE_USE,
-    notice: null,
-    full: null,
-  })
+  const [full, setFull] = useState<PhoneFull | null>(null)
   const [state, setState] = useState<Intent<LetGoRun>>(idle<LetGoRun>())
   const refuse = (removable: RemovableSession | null): void => {
     setState(idle<LetGoRun>())
-    setView((now) => now && { ...now, full: { removable } })
+    setFull({ removable })
   }
   useFitActions({
     refuse: () => refuse(null),
     refuseOffering: () => refuse(SESSION),
-    notice: () => setView((now) => now && { ...now, notice: { rounds: 12 } }),
     stays: () =>
       setState(
         succeeded<LetGoRun>({ end: { kind: "unreachable" }, host: "home" })
@@ -101,7 +94,7 @@ const StorageFixture = (): JSX.Element => {
         failed<LetGoRun>(RETRYABLE, () => setState(working<LetGoRun>()))
       ),
   })
-  const settle = (): void => setView((now) => now && { ...now, full: null })
+  const settle = (): void => setFull(null)
   const offer = (session: RemovableSession): ReactNode => (
     <RemoveOffer
       key={session.id}
@@ -120,12 +113,7 @@ const StorageFixture = (): JSX.Element => {
   // here it opens nothing, and the prompt goes as it does in the app.
   return (
     <RoomPagesProvider open={() => undefined}>
-      <StoragePrompt
-        view={view}
-        renderOffer={offer}
-        onSettle={settle}
-        onDismiss={() => setView((now) => now && { ...now, notice: null })}
-      />
+      <StoragePrompt full={full} renderOffer={offer} onSettle={settle} />
     </RoomPagesProvider>
   )
 }

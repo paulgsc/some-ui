@@ -116,7 +116,7 @@
       "entry": ["src/index.ts", "src/web-speech.ts", "src/native.ts"]
     },
     "packages/job-desk": {
-      "entry": ["src/index.ts", "src/sample.ts"]
+      "entry": ["src/index.ts", "src/routine.ts", "src/sample.ts"]
     },
     "packages/ui/playoff-delta": {
       "entry": ["src/index.ts"]

@@ -18,9 +18,6 @@ const budget: StorageBudget = {
 vi.mock("@/lib/device-backend/boot", () => ({
   deviceBackend: (): Promise<DeviceBackend> => Promise.resolve(backend),
 }))
-vi.mock("@/lib/device-backend/storage-view", () => ({
-  deviceStorage: { refresh: (): Promise<void> => Promise.resolve() },
-}))
 
 const AT = new Date("2026-10-18T21:00:00.000Z")
 const FILE = {

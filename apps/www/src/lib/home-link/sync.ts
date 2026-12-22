@@ -12,7 +12,6 @@ import {
   syncFromHome,
 } from "@/lib/device-backend/home-sync"
 import { DeviceStorageError } from "@/lib/device-backend/sql"
-import { deviceStorage } from "@/lib/device-backend/storage-view"
 
 import { hostOf } from "./address"
 import { homeLink } from "./index"
@@ -78,10 +77,7 @@ export async function syncLessonsFrom(
     return { ok: end.kind === "busy", line }
   } finally {
     // However it ended, even part way, the app shows what it copied.
-    if (ran.yes) {
-      void deviceStorage.refresh()
-      refresh()
-    }
+    if (ran.yes) refresh()
   }
 }
 

@@ -6,7 +6,6 @@
  */
 import { deviceBackend } from "@/lib/device-backend/boot"
 import { removeUnchanged } from "@/lib/device-backend/handlers/sessions"
-import { deviceStorage } from "@/lib/device-backend/storage-view"
 import { clearDurableFailure } from "@/lib/intent/durable-failure"
 import { forgetCopies } from "@/lib/tenant/copy-receipt"
 
@@ -27,6 +26,5 @@ export async function letGoUnchanged(
   const left = await removeUnchanged(context.db, held)
   for (const id of left) clearDurableFailure(id)
   forgetCopies(left)
-  if (left.length > 0) void deviceStorage.refresh()
   return left.length
 }
