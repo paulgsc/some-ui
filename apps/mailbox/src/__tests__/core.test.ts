@@ -2282,6 +2282,11 @@ describe("what goes with a Rust Rounds ask: its paste and the routine's answer (
     outcome: "listed",
   }
   const ANSWER_NAME = "rust-answer-20261220T180501234Z.json"
+  /** The longest reply: 6 paragraphs, 4096 bytes in all, a third as many characters. */
+  const FULL_REPLY = [
+    ...Array.from({ length: 5 }, () => `${"가".repeat(227)}a`),
+    `${"가".repeat(228)}ab`,
+  ]
 
   it("home puts the paste beside the ask, and the routine reads it", async () => {
     const d = deps()
@@ -2375,6 +2380,20 @@ describe("what goes with a Rust Rounds ask: its paste and the routine's answer (
     ).toBe(201)
   })
 
+  it("the routine puts a reply to a reflection, up to 4096 bytes, and home reads it (RR40)", async () => {
+    const d = deps()
+    const replied = { ...ANSWER, outcome: "replied", reply: FULL_REPLY }
+    expect(new TextEncoder().encode(FULL_REPLY.join("")).byteLength).toBe(4_096)
+    expect(
+      (await put(d, "brief", ANSWER_NAME, { body: JSON.stringify(replied) }))
+        .status
+    ).toBe(201)
+    const read = await send(d, "GET", `/v1/brief/items/${ANSWER_NAME}`, {
+      token: HOME,
+    })
+    expect(await read.json()).toEqual(replied)
+  })
+
   it("takes only an answer's own shape", async () => {
     const d = deps()
     const shapes: ReadonlyArray<readonly [unknown, string]> = [
@@ -2387,8 +2406,45 @@ describe("what goes with a Rust Rounds ask: its paste and the routine's answer (
 
       [
         { ...ANSWER, outcome: "done" },
-        "outcome must be folded, listed or refused",
+        "outcome must be folded, listed, replied or refused",
       ],
+      ...["folded", "listed", "refused"].map(
+        (outcome) =>
+          [
+            { ...ANSWER, outcome, reply: ["Yes."] },
+            "reply goes only with",
+          ] as const
+      ),
+      [
+        { ...ANSWER, outcome: "replied", reply: ["ab".repeat(128)] },
+        "no run of 256",
+      ],
+      [
+        {
+          ...ANSWER,
+          outcome: "replied",
+          reply: ["See https://drive.google.com/file/d/1/view"],
+        },
+        "no Drive link",
+      ],
+      [{ ...ANSWER, outcome: "replied" }, "reply must be 1 to 6 paragraphs"],
+      ...[
+        "Yes.",
+        [],
+        [" "],
+        ["Two\nlines."],
+        ["Two\u2028lines."],
+        ["Half an emoji \ud83d"],
+        [7],
+        Array.from({ length: 7 }, () => "Yes."),
+        [...FULL_REPLY.slice(0, 5), `${FULL_REPLY.at(-1) ?? ""}c`],
+      ].map(
+        (reply) =>
+          [
+            { ...ANSWER, outcome: "replied", reply },
+            "reply must be 1 to 6 paragraphs",
+          ] as const
+      ),
       [{ ...ANSWER, note: "x".repeat(201) }, "note must be one line"],
     ]
     for (const [body, why] of shapes) {
@@ -2453,12 +2509,24 @@ describe("a Rust Rounds ask, the prompt family's second member (C2561)", () => {
         })
       ).status
     ).toBe(201)
+    expect(
+      (
+        await asHome(d, "rust-20270112T170530000Z.prompt.json", {
+          ...ASK,
+          prompt: "rust-20270112T170530000Z",
+          ask: "reading",
+          due: "2027-01-13T14:00:00Z",
+          ref: "2027-w02:RR-101:reading:2:2027-01-12T17:04:00.000Z",
+        })
+      ).status
+    ).toBe(201)
     const listed = await json(await send(d, "GET", "/v1/prompt/items"))
     expect(listed).toMatchObject({
       items: [
         { name: `${STAMP}.prompt.json` },
         { name: NAME },
         { name: "rust-20261220T190000000Z.prompt.json" },
+        { name: "rust-20270112T170530000Z.prompt.json" },
       ],
     })
     expect(
@@ -2474,7 +2542,7 @@ describe("a Rust Rounds ask, the prompt family's second member (C2561)", () => {
         { ...ASK, text: "the guess, copied" },
         "text is not part of a Rust Rounds ask",
       ],
-      [{ ...ASK, ask: "essay" }, "ask must be try or focus"],
+      [{ ...ASK, ask: "essay" }, "ask must be try, focus or reading"],
       [
         { ...ASK, due: "tomorrow" },
         "due must be when the routine should answer",
