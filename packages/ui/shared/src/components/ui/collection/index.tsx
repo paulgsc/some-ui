@@ -409,7 +409,7 @@ export const Collection = <
         {/* The acts wrap under the words when they don't fit beside them. */}
         <div className="flex min-h-12 flex-wrap items-center gap-3">
           {look === null ? (
-            openable ? null : (
+            openable || preview === undefined ? null : (
               <span className="size-11 shrink-0 self-start" aria-hidden />
             )
           ) : (
@@ -418,7 +418,7 @@ export const Collection = <
           {page !== null && Link !== undefined ? (
             <CardLink
               asChild
-              className="min-h-12 min-w-0 flex-1 basis-40 px-4 py-2"
+              className="min-h-12 min-w-0 flex-1 basis-52 px-4 py-2"
             >
               <Link page={page}>
                 <CardLinkBody className="gap-0">
@@ -492,7 +492,9 @@ export const Collection = <
     <div className="space-y-3">
       <WaitingNotice
         waiting={ran.kind === "running" ? ran.waiting : null}
-        letGoLabel={WORDS.letGo}
+        letGoLabel={
+          ran.kind === "running" && !ran.stopping ? WORDS.stop : WORDS.letGo
+        }
       />
       {ran.kind === "ended" ? (
         <Notice

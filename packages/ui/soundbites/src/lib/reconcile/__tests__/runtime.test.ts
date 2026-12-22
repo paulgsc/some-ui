@@ -92,7 +92,9 @@ describe("Needs your attention's runtime", () => {
       })
       const detach = reconcile.attach()
       await settle()
-      await expect(reconcile.keepMany(["a", "b", "c"])).resolves.toBe(1)
+      await expect(
+        reconcile.keepMany(["a", "b", "c"], () => true)
+      ).resolves.toBe(1)
       expect(asked).toEqual(["a", "b"])
       // What home didn't take is said; the take stays.
       expect(reconcile.getSnapshot().said).toEqual({
@@ -108,7 +110,7 @@ describe("Needs your attention's runtime", () => {
       const detach = reconcile.attach()
       await settle()
       reconcile.dispatch({ type: "act", id: "a", act: "again" })
-      await expect(reconcile.keepMany(["b"])).rejects.toThrow()
+      await expect(reconcile.keepMany(["b"], () => true)).rejects.toThrow()
       expect(act).toHaveBeenCalledTimes(1)
       detach()
       const asking = createReconcile({
@@ -135,9 +137,27 @@ describe("Needs your attention's runtime", () => {
       await settle()
       asking.dispatch({ type: "hearAgain", id: "a" })
       expect(asking.getSnapshot().hearAgain.asking).toBe("a")
-      await expect(asking.keepMany(["b"])).rejects.toThrow()
+      await expect(asking.keepMany(["b"], () => true)).rejects.toThrow()
       expect(act).toHaveBeenCalledTimes(1)
       off()
+    })
+
+    it("ends after the take in hand once it is stopped, counting it", async () => {
+      const asked: Array<string> = []
+      let goes = true
+      const reconcile = createReconcile({
+        home: homeOf((id) => {
+          asked.push(id)
+          goes = false
+          return Promise.resolve<ActAnswer>("kept")
+        }),
+        player: quiet,
+      })
+      const detach = reconcile.attach()
+      await settle()
+      await expect(reconcile.keepMany(["a", "b"], () => goes)).resolves.toBe(1)
+      expect(asked).toEqual(["a"])
+      detach()
     })
 
     it("fails when home keeps none, and the page says why", async () => {
@@ -147,7 +167,7 @@ describe("Needs your attention's runtime", () => {
       })
       const detach = reconcile.attach()
       await settle()
-      await expect(reconcile.keepMany(["a", "b"])).rejects.toThrow()
+      await expect(reconcile.keepMany(["a", "b"], () => true)).rejects.toThrow()
       expect(reconcile.getSnapshot().said).toEqual({ kind: "busy", id: "a" })
       detach()
     })
@@ -159,7 +179,7 @@ describe("Needs your attention's runtime", () => {
       })
       const detach = reconcile.attach()
       await settle()
-      const run = reconcile.keepMany(["a", "b"])
+      const run = reconcile.keepMany(["a", "b"], () => true)
       await settle()
       detach()
       await expect(run).resolves.toBe(0)

@@ -11,6 +11,7 @@
  * home deleted leaves the list.
  */
 import { assertNever } from "@some-ui/core-utils"
+import type { ManyRun } from "@some-ui/shared"
 import type { Playback, Player, WatchPage } from "@some-ui/voice-capture"
 import { readWhileShown } from "@some-ui/voice-capture"
 import type { HearAgainAnswer } from "@soundbites/lib/hear-again/model"
@@ -75,10 +76,10 @@ export type ReconcileRuntime = {
    * nothing left to settle on, by home's answers. It rejects, so the
    * collection says the run didn't finish, when another act or ask is under
    * way (asking nothing) or home kept none. Stops once the screen is left
-   * (resolving with what it kept) or the list is read again; the collection's "Stop waiting" doesn't stop
-   * it (no stop reaches a run yet).
+   * (resolving with what it kept), the list is read again, or `goesOn` says
+   * no (the collection's Stop, C2693), each after the take in hand.
    */
-  readonly keepMany: (ids: ReadonlyArray<string>) => Promise<number>
+  readonly keepMany: ManyRun
   /** Stops take `id` playing, if it is: its row left the screen. */
   readonly hidden: (id: string) => void
 }
@@ -200,7 +201,10 @@ export function createReconcile(ports: ReconcilePorts): ReconcileRuntime {
     state.read.kind === "read" &&
     state.read.page.takes.some((take) => take.id === id)
 
-  async function keepMany(ids: ReadonlyArray<string>): Promise<number> {
+  async function keepMany(
+    ids: ReadonlyArray<string>,
+    goesOn: () => boolean
+  ): Promise<number> {
     // Another act or ask is out: nothing is asked, and the collection says
     // the run didn't finish, never that home refused.
     if (state.acting !== null || state.hearAgain.asking !== null) {
@@ -209,8 +213,8 @@ export function createReconcile(ports: ReconcilePorts): ReconcileRuntime {
     let kept = 0
     let refused = false
     for (const id of ids) {
-      // Left, or the list is being read again: the rest wait.
-      if (!attached || state.read.kind !== "read") break
+      // Left, stopped, or the list is being read again: the rest wait.
+      if (!attached || !goesOn() || state.read.kind !== "read") break
       if (!listed(id)) continue
       const asked = state.acts
       send({ type: "act", id, act: "keep", many: true })
