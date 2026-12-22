@@ -15,7 +15,8 @@ to follow. The owner's own words behind every rule are on #2980.
 3. **Write the script and episode** in a scratch folder outside the checkout, as the section's
    "Making one" says: the purpose hook first, the one thing, each term motivated as it comes,
    and an ending the owner can act on. Write the notes file (`<name>-v<n>.md`): what the audio
-   says is there, every command and file name exactly.
+   says is there, every command and file name exactly, and, when the essay hands out
+   exercises, a ready-to-paste block for a Claude session in case the owner gets stuck.
 4. **Make it:**
 
    ```sh
@@ -24,7 +25,8 @@ to follow. The owner's own words behind every rule are on #2980.
    ```
 
    The first run makes the Python environment and downloads the models (several minutes); a
-   line takes 4 to 6 times its length to say. Needs `DRIVE_SA_KEY_B64` for the owner's voice.
+   line takes 4 to 6 times its length to say. Needs `DRIVE_SA_KEY_B64` for the owner's voice,
+   whose take the cast file in Drive names (`podcast/reference/cast.json`).
 
 5. **Check every line's hearing.** For each `differs` line it prints, decide by the section's
    rule: reword a near-miss that changes the meaning and run again (only reworded lines are

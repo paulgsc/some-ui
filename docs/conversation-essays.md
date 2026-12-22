@@ -249,7 +249,10 @@ Each essay serves one goal, in one of four situations:
    screen's name, the taps, a command, a file. The owner's own prompts are the model.
 9. **Always end in something to do.** Every essay leaves the owner able to act. Exercises are
    each said in a line at the end, so the ending works without the notes. Run every command
-   yourself first, and include only those that work.
+   yourself first, and include only those that work. An essay that hands out exercises also
+   gives "a cheat sheet for where I can paste that to Claude to unblock me" (the owner, on v4):
+   a ready-to-paste block in the notes, for a Claude session, that says what the owner was
+   doing and asks for the help they'd need if stuck.
 10. **Show as well as tell.** For now essays are audio only, so anything to copy (commands,
     files, steps) goes in a notes file beside the audio, and the audio says it's there.
 
@@ -259,13 +262,15 @@ The owner's pick on 2026-12-22 ("version D" of the voice bake-off in
 `podcast/car-and-clock/voice-bakeoff/`), "not perfect, but much better than the synthetic":
 
 - **The guide** (`tb` in the script): Chatterbox's stock voice. It explains and leads.
-- **The owner's voice** (`sp`): Chatterbox's copy of the owner, made from the first 15 seconds
-  of their take `quick promo intro.m4a` in Drive. It asks what the owner would ask ("what's
-  that, and why does it matter?") and says the owner's lines, written the way the owner talks.
+- **The owner's voice** (`sp`): Chatterbox's copy of the owner, made from a short span of one
+  of their takes. It asks what the owner would ask ("what's that, and why does it matter?")
+  and says the owner's lines, written the way the owner talks.
 
-The reference clip is fetched from Drive at run time and never kept in the checkout, and no
-audio of the owner's, real or copied, is ever committed. That is the owner's never-list, which
-`record:explainer` holds by refusing a work folder inside any git work tree (C2633). The model is
+Which take and which span is `podcast/reference/cast.json` in Drive (`podcast.cast/1`), read at
+run time; the repo names nothing of the owner's voice. The take's md5 is read from Drive on
+every run, so a take replaced there is fetched again. No audio of the owner's, real or copied,
+is ever committed. That is the owner's never-list, which `record:explainer` holds by refusing a
+work folder inside any git work tree (C2633, C2634). The model is
 the original Chatterbox, the one version D was made with (C2632).
 
 ### Making one

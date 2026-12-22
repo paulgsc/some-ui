@@ -5,10 +5,11 @@ The Python half of `pnpm --filter www record:explainer`
 the order of the steps and passes every value here; this file decides none of
 them. Two commands:
 
-- `reference`: fetch the owner's take from Drive by id with the service
-  account in `DRIVE_SA_KEY_B64` (read only), check its md5 against Drive's
-  `md5Checksum`, and keep its first seconds as a mono wav: the clip the
-  owner's voice is copied from.
+- `reference`: read the cast from Drive (`podcast/reference/cast.json`,
+  `podcast.cast/1`) with the service account in `DRIVE_SA_KEY_B64` (read
+  only), fetch the owner's take it names, check its md5 against Drive's
+  `md5Checksum` on every run, and keep the span the cast names as a mono wav:
+  the clip the owner's voice is copied from.
 - `lines`: for each line of a lines file (`[{id, voice, said}]`), say it with
   Chatterbox in its voice (`stock`, the model's own; or `owner`, the copy made
   from the reference), then hear it with faster-whisper, writing `<id>.wav`
@@ -31,42 +32,99 @@ from pathlib import Path
 VOICES = ("stock", "owner")
 
 
-def reference(args: argparse.Namespace) -> None:
+CAST_SCHEMA = "podcast.cast/1"
+
+
+def drive_get(headers: dict, file_id: str, params: dict):
     import requests
+
+    r = requests.get(
+        f"https://www.googleapis.com/drive/v3/files/{file_id}",
+        headers=headers,
+        params={**params, "supportsAllDrives": True},
+        timeout=300,
+    )
+    r.raise_for_status()
+    return r
+
+
+def drive_find(headers: dict, path: str) -> str:
+    """The id of the one file at `path` (`podcast/reference/cast.json`),
+    found folder by folder by name."""
+    import requests
+
+    parent = None
+    names = path.split("/")
+    for i, name in enumerate(names):
+        if "'" in name or "\\" in name:
+            sys.exit(f"{path}: a name with a quote or backslash isn't looked up")
+        q = f"name = '{name}' and trashed = false"
+        if i < len(names) - 1:
+            q += " and mimeType = 'application/vnd.google-apps.folder'"
+        if parent:
+            q += f" and '{parent}' in parents"
+        r = requests.get(
+            "https://www.googleapis.com/drive/v3/files",
+            headers=headers,
+            params={"q": q, "fields": "files(id)", "supportsAllDrives": True,
+                    "includeItemsFromAllDrives": True},
+            timeout=60,
+        )
+        r.raise_for_status()
+        found = r.json()["files"]
+        if len(found) != 1:
+            sys.exit(f"{path}: {len(found)} files named {name} where one was expected")
+        parent = found[0]["id"]
+    return parent
+
+
+def reference(args: argparse.Namespace) -> None:
+    """The clip the owner's voice is copied from, as the cast in Drive names
+    it. Drive's md5 of the take is read on every run, so a take replaced in
+    Drive, or a cast that names another, is fetched again."""
     from google.auth.transport.requests import Request
     from google.oauth2 import service_account
 
-    out = Path(args.out)
-    asked = {"driveId": args.drive_id, "seconds": args.seconds, "rate": args.rate}
-    made = out.with_suffix(".json")
-    if out.exists() and made.exists() and json.loads(made.read_text()) == asked:
-        print(f"reference kept: {out.name}")
-        return
-    out.unlink(missing_ok=True)
-    made.unlink(missing_ok=True)
     creds = service_account.Credentials.from_service_account_info(
         json.loads(base64.b64decode(os.environ["DRIVE_SA_KEY_B64"])),
         scopes=["https://www.googleapis.com/auth/drive.readonly"],
     )
     creds.refresh(Request())
     headers = {"Authorization": f"Bearer {creds.token}"}
-    api = f"https://www.googleapis.com/drive/v3/files/{args.drive_id}"
-    meta = requests.get(
-        api, headers=headers, params={"fields": "md5Checksum"}, timeout=60
-    )
-    meta.raise_for_status()
-    body = requests.get(api, headers=headers, params={"alt": "media"}, timeout=300)
-    body.raise_for_status()
-    if hashlib.md5(body.content).hexdigest() != meta.json()["md5Checksum"]:
-        sys.exit("the reference's md5 differs from Drive's; nothing kept")
+    cast = drive_get(headers, drive_find(headers, args.cast), {"alt": "media"}).json()
+    try:
+        if cast["schema"] != CAST_SCHEMA:
+            raise KeyError("schema")
+        guide, owner = cast["guide"], cast["owner"]
+        ref = {k: owner["reference"][k] for k in ("driveId", "startSeconds", "seconds")}
+    except (KeyError, TypeError):
+        sys.exit(f"{args.cast} is not {CAST_SCHEMA}")
+    if guide != {"engine": "chatterbox", "voice": "stock"} or owner.get("engine") != "chatterbox":
+        sys.exit(f"{args.cast} names a cast this voicer doesn't say: Chatterbox's stock guide and its copy of the owner")
+    md5 = drive_get(headers, ref["driveId"], {"fields": "md5Checksum"}).json().get("md5Checksum")
+    if not md5:
+        sys.exit("Drive gives no md5 for the owner's take, so it can't be checked")
+    out = Path(args.out)
+    asked = {"md5": md5, "startSeconds": ref["startSeconds"],
+             "seconds": ref["seconds"], "rate": args.rate}
+    made = out.with_suffix(".json")
+    if out.exists() and made.exists() and json.loads(made.read_text()) == asked:
+        print(f"reference kept: {out.name}, its take unchanged in Drive")
+        return
+    out.unlink(missing_ok=True)
+    made.unlink(missing_ok=True)
+    body = drive_get(headers, ref["driveId"], {"alt": "media"}).content
+    if hashlib.md5(body).hexdigest() != md5:
+        sys.exit("the take's md5 differs from Drive's; nothing kept")
     out.parent.mkdir(parents=True, exist_ok=True)
     take = out.with_suffix(".take")
     clip = out.with_suffix(".part.wav")
-    take.write_bytes(body.content)
+    take.write_bytes(body)
     try:
         subprocess.run(
-            ["ffmpeg", "-v", "error", "-y", "-i", str(take), "-t", str(args.seconds),
-             "-ac", "1", "-ar", str(args.rate), str(clip)],
+            ["ffmpeg", "-v", "error", "-y", "-ss", str(ref["startSeconds"]),
+             "-i", str(take), "-t", str(ref["seconds"]), "-ac", "1",
+             "-ar", str(args.rate), str(clip)],
             check=True,
         )
         # Kept under its name only once whole, so a clip cut short is never
@@ -76,7 +134,7 @@ def reference(args: argparse.Namespace) -> None:
     finally:
         take.unlink(missing_ok=True)
         clip.unlink(missing_ok=True)
-    print(f"reference kept: {out.name}, its first {args.seconds} s")
+    print(f"reference kept: {out.name}, {ref['seconds']} s of the owner's take")
 
 
 def heard_words(model, wav: Path) -> list[dict]:
@@ -171,8 +229,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
     ref = sub.add_parser("reference")
-    ref.add_argument("--drive-id", required=True)
-    ref.add_argument("--seconds", type=int, required=True)
+    ref.add_argument("--cast", required=True)
     ref.add_argument("--rate", type=int, required=True)
     ref.add_argument("--out", required=True)
     said = sub.add_parser("lines")

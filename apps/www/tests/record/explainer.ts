@@ -57,13 +57,13 @@ const EXPLAINER_CAST = {
 
 /**
  * How an explainer is voiced and heard. Policy, moved with the story
- * (C771): the reference is the first 15 s of the owner's `quick promo
- * intro.m4a` in Drive, fetched by id at run time and checked by md5.
+ * (C771). Which take the owner's voice is copied from, and which span of it,
+ * is the cast file in Drive, read at run time; the repo names only where it
+ * is (C2634).
  */
 const EXPLAINER_VOICING = {
   reference: {
-    driveId: "1Ikq8rrcBVUN2UCIi52aphIZlm_rE_aWP",
-    seconds: 15,
+    cast: "podcast/reference/cast.json",
     rate: 24_000,
   },
   seed: 7,
@@ -123,9 +123,31 @@ function pythonOf(venv: string): string {
   const ready = join(venv, "essay-voice.pins")
   if (existsSync(ready) && readFileSync(ready, "utf8") === want) return python
   console.log(`making ${venv} (a few minutes, once)`)
-  if (!existsSync(python)) run("uv", ["venv", "--python", "python3.12", venv])
-  for (const file of files)
-    run("uv", ["pip", "install", "--python", python, "-r", join(VOICER, file)])
+  // Made afresh, so a venv from other pins keeps nothing they dropped; a
+  // folder that holds anything but a venv is never cleared.
+  if (existsSync(venv) && !existsSync(join(venv, "pyvenv.cfg")))
+    fail([`--venv ${venv} holds something other than a venv; name another`])
+  run("uv", ["venv", "--clear", "--python", "python3.12", venv])
+  // The pins are the whole install (requirements.txt says why), so the
+  // second file is installed as listed, its packages' own declared
+  // dependencies left out.
+  run("uv", [
+    "pip",
+    "install",
+    "--python",
+    python,
+    "-r",
+    join(VOICER, files[0]),
+  ])
+  run("uv", [
+    "pip",
+    "install",
+    "--python",
+    python,
+    "--no-deps",
+    "-r",
+    join(VOICER, files[1]),
+  ])
   writeFileSync(ready, want)
   return python
 }
@@ -174,15 +196,13 @@ async function main(): Promise<void> {
   const voicer = join(VOICER, "essay_voice.py")
   const reference = join(root, "reference", "owner.wav")
   if (owners) {
-    const { driveId, seconds, rate } = EXPLAINER_VOICING.reference
+    const { cast, rate } = EXPLAINER_VOICING.reference
     run(python, [
       "-I",
       voicer,
       "reference",
-      "--drive-id",
-      driveId,
-      "--seconds",
-      String(seconds),
+      "--cast",
+      cast,
       "--rate",
       String(rate),
       "--out",
