@@ -153,6 +153,12 @@ export function createStudio(
       startRecording: ports.startRecording,
       now: ports.now,
       tickMs: TAKE_TICK_MS,
+      // Read as each take opens: the scene's own cap (FP1).
+      get maxMs() {
+        return state.activity.kind === "opening"
+          ? state.activity.capMs
+          : undefined
+      },
       deadlines: ports.takeDeadlines,
     },
     (signal) =>
