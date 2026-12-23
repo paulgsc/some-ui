@@ -5946,6 +5946,12 @@
       "family": "game-feed"
     },
     {
+      "store": "server:game_feed_state",
+      "class": "record",
+      "growth": "One row of about 100 bytes per summary kept with a 200, and one more per summary still held each time the version of the reading is raised: about 6 MB for what home holds, then a few MB a season for one team (server#1668). Append-only; past 64 MiB the owner is told, and nothing is deleted.",
+      "family": "game-feed"
+    },
+    {
       "store": "server:intervention_log",
       "class": "telemetry",
       "growth": "Per nudge the waker decides to send: one small row (JSON StudyAction), at most one per subject per REFRACTORY (20 h); grows with use, unbounded.",
