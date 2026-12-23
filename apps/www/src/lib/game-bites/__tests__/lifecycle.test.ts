@@ -19,7 +19,8 @@
  *   beside a live note: that bite, another or none (another build's), or
  *   what the shelf won't read now (GWB29, #3769).
  * - Proof: this walk, whose table allows a loss only with its page, and
- *   only as `MOVES` documents it, with a newer build's entry read at a
+ *   only as `MOVES` documents it (one home holds among them, whose record
+ *   storage refused, GWB30), with a newer build's entry read at a
  *   relaunch and checked copied aside and counted; `../__tests__/store.test.ts`'s
  *   "GB2", which holds the keeping notes too (copied aside, counted, and
  *   never written over when storage is too full to copy them, and a live
@@ -71,6 +72,7 @@ import {
   MOVES,
   placesOf,
 } from "@/lib/game-bites/lifecycle"
+import { isReady } from "@/lib/game-bites/model"
 import type { GameBites } from "@/lib/game-bites/runtime"
 import { createGameBites } from "@/lib/game-bites/runtime"
 
@@ -272,11 +274,20 @@ async function walk(seed: number, steps: number): Promise<Walk> {
         gone.add(id)
       } else if (placed.has(id) && gone.has(id))
         problems.push(`${step}: ${id} came back`)
-    // What the store offers is the union read straight from its stores.
-    const ready = page.store.ready().map(({ id }) => id)
-    const going = after.flatMap(({ kind, bite: { id } }) =>
-      kind === "on-its-way" ? [id] : []
-    )
+    // What the store offers is the union read straight from its stores:
+    // those on their way, and those held whose Undo is over (GWB30).
+    const ready = page.store
+      .ready()
+      .map(({ id }) => id)
+      .sort()
+    const going = after
+      .flatMap(({ kind, bite: each }) =>
+        kind === "on-its-way" ||
+        (["unkept", "parked", "keeping"].includes(kind) && isReady(each))
+          ? [each.id]
+          : []
+      )
+      .sort()
     if (ready.join() !== going.join())
       problems.push(
         `${step}: ready ${ready.join()} ≠ on its way ${going.join()}`
@@ -630,6 +641,9 @@ describe("where a game bite is", () => {
     expect(mayMove("unkept", "lost")).toBe(false)
     expect(mayMove("unkept", "lost", true)).toBe(true)
     expect(mayMove("parked", "lost", true)).toBe(false)
+    // One home holds stays so while the page lives (GWB30).
+    expect(mayMove("home-holds", "parked")).toBe(false)
+    expect(mayMove("home-holds", "lost")).toBe(false)
   })
 
   it("moves every bite only as the table allows, over every walk", async () => {

@@ -20,7 +20,7 @@ import { pairing } from "./index"
 import type { Candidate } from "./voice-candidates"
 import { candidates, readStores } from "./voice-candidates"
 import { oweMarks, settleMarks } from "./voice-marks-owed"
-import { reported, reportedUnkept } from "./voice-report"
+import { reported } from "./voice-report"
 
 /** What this phone can't send home, from the last copy pass. */
 export function unsendable(
@@ -61,7 +61,6 @@ async function copyAll(): Promise<CopyPass> {
   const gone = new Set<string>()
   // Those with no room for a copy, sent straight from their store (VO3).
   const straight: Array<StraightNote> = []
-  let unkeptCount = 0
   let failed = false
   const listed = await readStores()
   if (!listed) pass = passWith(pass, "fault")
@@ -87,7 +86,6 @@ async function copyAll(): Promise<CopyPass> {
       if (pairing().kind !== "paired") break
       const end = await home.copy(note, blob)
       if (end === "roomless") straight.push({ note, audio })
-      if (end === "unkept") unkeptCount += 1
       pass = passWith(pass, end)
     } catch (error) {
       if (!failed) reported(error)
@@ -96,13 +94,8 @@ async function copyAll(): Promise<CopyPass> {
     }
   }
   home.goStraight(straight)
-  if (unkeptCount > 0 && unkeptCount !== lastUnkept) reportedUnkept(unkeptCount)
-  lastUnkept = unkeptCount
   return { ...pass, gone }
 }
-
-/** How many copies the last pass found storage would not note. */
-let lastUnkept = 0
 
 let copying: Promise<void> | null = null
 let again = false

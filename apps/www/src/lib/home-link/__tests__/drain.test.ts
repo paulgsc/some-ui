@@ -22,7 +22,7 @@ import type { LensEntry } from "@/lib/home-link/lens-record"
 import { lensDigest, lensKey, lensToSend } from "@/lib/home-link/lens-record"
 import { notesOnPhone } from "@/lib/home-link/notes"
 import type { KeyedGoing } from "@/lib/home-link/sent"
-import { digestOf, readSent, SENT_KEY } from "@/lib/home-link/sent"
+import { digestOf, markOffered, readSent, SENT_KEY } from "@/lib/home-link/sent"
 import { HomeUnansweredError } from "@/lib/home-link/shelf"
 import type { PendingHunch } from "@/lib/shop-home/outbox"
 import type { CopyResult } from "@/lib/tenant/sessions-copy"
@@ -168,6 +168,25 @@ describe("the drain", () => {
     await drainHome(send, ports)
     expect(copies.at(-1)).toEqual(["s1"])
     expect(puts.at(-1)).toBe("/shelf/leetype/b")
+  })
+
+  it("tells the copy which it sends only as home lost their finish, once (SCF2)", async () => {
+    const offered: Array<Array<string>> = []
+    const { ports, send } = setup({
+      copy: (_, local, again) => {
+        offered.push([...again])
+        return Promise.resolve(copied(local.length))
+      },
+    })
+    await drainHome(send, ports)
+    markOffered(ports.storage, PAIRING, [session("s1", "t1")])
+    // The study list reads when it was made off the entry's second word.
+    expect(readSent(ports.storage, PAIRING).sessions["s1"]?.split(" ")[1]).toBe(
+      session("s1", "t1").createdAt
+    )
+    await drainHome(send, ports)
+    await drainHome(send, ports)
+    expect(offered).toEqual([[], ["s1"]])
   })
 
   it("sends an item home was too busy for again next time", async () => {

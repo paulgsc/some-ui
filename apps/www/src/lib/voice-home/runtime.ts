@@ -71,11 +71,12 @@ export type VoiceHome = {
   settled: (id: string) => boolean
   /**
    * Copies `note`'s audio for home, once, and says how that ended. A shelf
-   * with no room leaves it `roomless`, and storage that won't keep the
-   * record leaves it uncopied (`unkept`): either is tried again when the
-   * note is offered again. A refused note tried again whose copy here holds
-   * the same audio keeps that copy as it is (VO2). Throws what the shelf
-   * throws but its lack of room.
+   * with no room, or storage that won't keep the record of it, leaves it
+   * `roomless`: it goes straight from its store (VO3), and is tried again
+   * when it is offered again. A refused note tried again whose copy here
+   * holds the same audio keeps that copy as it is, and one whose copy holds
+   * other audio stays refused (`unkept`, VO2). Throws what the shelf throws
+   * but its lack of room.
    */
   copy: (note: VoiceOut, audio: Blob) => Promise<CopyEnd>
   /**
@@ -255,8 +256,11 @@ export function createVoiceHome(ports: VoiceHomePorts): VoiceHome {
           }
           return "copied"
         }
+        // Storage won't note the copy: it goes from its store, as one with
+        // no room for a copy does (VO3).
         if (kept === null) await shelf.remove([note.id])
-        return "unkept"
+        apply({ kind: "roomless", id: note.id })
+        return "roomless"
       } catch (error) {
         if (!(error instanceof ShelfFullError)) throw error
         apply({ kind: "roomless", id: note.id })

@@ -86,9 +86,15 @@ import type {
 } from "@/lib/home-link/home-copy"
 import { docView, homeDocs, isHeld } from "@/lib/home-link/home-copy"
 import type { Pairing } from "@/lib/home-link/model"
+import { offerAgain } from "@/lib/home-link/offer-again"
 import { phoneCopy } from "@/lib/home-link/phone-copy"
 import type { Sent } from "@/lib/home-link/sent"
-import { heldUnder, sentUnder, sessionsHeld } from "@/lib/home-link/sent"
+import {
+  heldUnder,
+  offeredIn,
+  sentUnder,
+  sessionsHeld,
+} from "@/lib/home-link/sent"
 import { askStudySessions } from "@/lib/home-link/sessions-read"
 import type { SessionRecord } from "@/lib/tenant"
 import { sessionsRepository } from "@/lib/tenant/queries"
@@ -123,15 +129,23 @@ const ANSWER = z
   .array(z.unknown())
   .transform((records): ReadonlyArray<Held> => records.filter(isHeld))
 
-/** Of `own`, those `sent` says home holds as they are now. */
+/**
+ * Of `own`, those `sent` says home holds as they are now; one marked to be
+ * offered again (`home-link/offer-again`) among them, so one deleted on
+ * home leaves the screen all the same.
+ */
 export function heldAsIsOf(
   own: ReadonlyArray<SessionRecord>,
   sent: Sent | null
 ): AsIs {
   if (sent === null) return {}
+  const offered = offeredIn(own, sent)
   return Object.fromEntries(
     own
-      .filter((session) => sent.sessions[session.id] === asIs(session))
+      .filter(
+        (session) =>
+          offered.has(session.id) || sent.sessions[session.id] === asIs(session)
+      )
       .map((session) => [ownKey(session), asIs(session)])
   )
 }
@@ -142,6 +156,7 @@ export const sessionsCopy = (
     DocSpec<"all">,
     | "key"
     | "ask"
+    | "heard"
     | "heldAsIs"
     | "storage"
     | "inFront"
@@ -228,6 +243,12 @@ export function studySessions(
 const copy = sessionsCopy({
   ...phoneCopy("studySessions"),
   ask: askStudySessions,
+  heard: (answer, under) =>
+    offerAgain(answer, under, {
+      own: () => sessionsRepository.list(),
+      storage: localStorageOrNull,
+      pairing,
+    }),
   heldAsIs: async (): Promise<AsIs | null> => {
     // What home holds is read before the sessions: one sent in between
     // counts as not known to be held, and shows as the phone's own.

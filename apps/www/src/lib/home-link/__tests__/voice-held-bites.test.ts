@@ -1,0 +1,275 @@
+/**
+ * @vitest-environment jsdom
+ *
+ * GWB30 (#4250): a game bite the phone had no room to keep goes home while
+ * the app is open, through the voice lane's own run, over the real bites'
+ * store and the real voice record, on a phone whose audio store, whose
+ * storage, or both refuse every write.
+ */
+import { Blob as NodeBlob } from "node:buffer"
+import type { HomeCall } from "@some-ui/core-utils"
+import type { KeptBite } from "@some-ui/game-week"
+import type { MemoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
+import { memoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
+import type { BlobShelf } from "@some-ui/voice-capture"
+import { ShelfFullError } from "@some-ui/voice-capture"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+
+import { fakeClock } from "@/test-support/fake-clock"
+import type { GameBites } from "@/lib/game-bites/runtime"
+import { createGameBites, RETRY_MS } from "@/lib/game-bites/runtime"
+import { voiceLane } from "@/lib/home-link/voice"
+import { copyRunning } from "@/lib/home-link/voice-copy"
+import { sendVoice } from "@/lib/home-link/voice-run"
+import { watchVoiceNotes } from "@/lib/home-link/voice-watch"
+import type { Encoded } from "@/lib/voice-home/home"
+import type { VoiceHome } from "@/lib/voice-home/runtime"
+import { createVoiceHome } from "@/lib/voice-home/runtime"
+
+// jsdom's Blob has no text(), which a device's has.
+vi.stubGlobal("Blob", NodeBlob)
+
+const PAIRING = "pairing-1"
+const T0 = Date.UTC(2026, 11, 23, 17)
+const HOLD_MS = 5_000
+
+const app = vi.hoisted(
+  (): { bites: GameBites | null; home: VoiceHome | null } => ({
+    bites: null,
+    home: null,
+  })
+)
+vi.mock("@/lib/game-bites", () => ({
+  phoneGameBites: (): GameBites | null => app.bites,
+}))
+vi.mock("@/lib/voice-home", () => ({
+  phoneVoiceHome: (): VoiceHome | null => app.home,
+}))
+vi.mock("@/lib/home-link", async (actual) => ({
+  ...(await actual<object>()),
+  homeLink: (): unknown => ({
+    subscribe: () => (): void => undefined,
+    getSnapshot: () => ({ link: { kind: "paired" } }),
+  }),
+  pairing: (): unknown => ({ kind: "paired", id: PAIRING }),
+}))
+vi.mock("@some-ui/topik", () => ({}))
+vi.mock("@some-ui/intent-kit", async (actual) => ({
+  ...(await actual<object>()),
+  reportFailure: vi.fn(),
+}))
+
+const FULL = {
+  audio: { audio: true, storage: false },
+  storage: { audio: false, storage: true },
+  both: { audio: true, storage: true },
+} as const
+
+/** The device: what it keeps outlives a page, and either store can be full. */
+type Device = {
+  storage: MemoryStorage
+  bites: Map<string, Blob>
+  copies: Map<string, Blob>
+  full: { audio: boolean; storage: boolean }
+}
+
+const shelfOver = (device: Device, held: Map<string, Blob>): BlobShelf => ({
+  put: (id, blob): Promise<void> => {
+    if (device.full.audio) return Promise.reject(new ShelfFullError())
+    held.set(id, blob)
+    return Promise.resolve()
+  },
+  get: (id) => Promise.resolve(held.get(id) ?? null),
+  remove: (ids): Promise<void> => {
+    for (const id of ids) held.delete(id)
+    return Promise.resolve()
+  },
+  ids: () => Promise.resolve([...held.keys()]),
+})
+
+type Page = {
+  store: GameBites
+  clock: ReturnType<typeof fakeClock>
+  say: (id: string) => Promise<unknown>
+  run: (home?: HomeCall) => Promise<unknown>
+}
+
+function open(device: Device, clock = fakeClock(T0)): Page {
+  const storage = {
+    getItem: (key: string): string | null => device.storage.getItem(key),
+    setItem: (key: string, value: string): void => {
+      if (device.full.storage)
+        throw new DOMException("full", "QuotaExceededError")
+      device.storage.setItem(key, value)
+    },
+    removeItem: (key: string): void => {
+      device.storage.removeItem(key)
+    },
+  }
+  const store = createGameBites({
+    storage,
+    shelf: shelfOver(device, device.bites),
+    now: clock.now,
+    after: clock.after,
+    onVisibility: () => (): void => undefined,
+  })
+  app.bites = store
+  app.home = createVoiceHome({
+    storage,
+    shelf: shelfOver(device, device.copies),
+    encode: async (blob): Promise<Encoded> => ({
+      base64: await blob.text(),
+      sha256: await blob.text(),
+    }),
+    now: clock.now,
+  })
+  return {
+    store,
+    clock,
+    say: (id): Promise<unknown> => {
+      const bite: KeptBite = {
+        id,
+        gameId: "401772981",
+        at: new Date(T0).toISOString(),
+        contentType: "audio/webm",
+        durationMs: 4_000,
+        fields: { how: "said-first", strip: "", watching: "1" },
+        holdUntil: clock.now() + HOLD_MS,
+      }
+      // Refused by both stores, the keep throws: the screen says so.
+      return store.keep(bite, new Blob([`audio of ${id}`])).catch(() => null)
+    },
+    run: (home = answering) => sendVoice(home, { pairing: PAIRING }),
+  }
+}
+
+/** What home holds: each note's audio by its id. */
+const onHome = new Map<string, string>()
+const answering: HomeCall = (_method, path, body) => {
+  const id = decodeURIComponent(path.split("/")[2]?.split("?")[0] ?? "")
+  const audio = typeof body === "object" ? body.base64 : ""
+  onHome.set(id, audio)
+  return Promise.resolve({
+    status: 200,
+    body: JSON.stringify({ note: { id, sha256: audio } }),
+  })
+}
+const away: HomeCall = () => Promise.reject(new Error("offline"))
+/** Lets what the store queued run. */
+const settle = async (): Promise<void> => {
+  for (let tick = 0; tick < 50; tick++) await Promise.resolve()
+}
+
+const device = (full: Device["full"]): Device => ({
+  storage: memoryStorage(),
+  bites: new Map(),
+  copies: new Map(),
+  full: { ...full },
+})
+
+beforeEach(() => {
+  onHome.clear()
+})
+
+describe.each(["audio", "storage", "both"] as const)(
+  "GWB30: a bite said on a phone whose %s is full",
+  (which) => {
+    it("goes home at the lane's next run, and leaves only once home has it", async () => {
+      const page = open(device(FULL[which]))
+      await page.say("b1")
+      page.clock.pass(HOLD_MS)
+      await settle()
+      await page.run(away).catch(() => undefined)
+      expect(onHome.size).toBe(0)
+      expect(page.store.unkept() + page.store.parked()).toBe(1)
+
+      await page.run()
+      expect(onHome.get("b1")).toBe("audio of b1")
+      const stop = watchVoiceNotes()
+      await settle()
+      stop()
+      expect([page.store.unkept(), page.store.parked()]).toEqual([0, 0])
+      expect(page.store.ready()).toEqual([])
+      expect(page.store.places()).toMatchObject([{ kind: "home-holds" }])
+    })
+
+    it("isn't sent while its Undo is open, and never once undone", async () => {
+      const page = open(device(FULL[which]))
+      await page.say("b1")
+      await page.say("b2")
+      await page.run()
+      expect(onHome.size).toBe(0)
+      expect(await page.store.undo("b2")).toBe("undone")
+      page.clock.pass(HOLD_MS)
+      await page.run()
+      expect([...onHome.keys()]).toEqual(["b1"])
+    })
+
+    it("can't be undone once its Undo closed, whatever the clock does after", async () => {
+      const page = open(device(FULL[which]))
+      await page.say("b1")
+      page.clock.pass(HOLD_MS)
+      page.clock.pass(-2 * HOLD_MS)
+      expect(await page.store.undo("b1")).toBe("on-its-way")
+      await page.run()
+      expect([...onHome.keys()]).toEqual(["b1"])
+    })
+
+    it("is kept, and sent once, when room comes before home does", async () => {
+      const phone = device(FULL[which])
+      const page = open(phone)
+      await page.say("b1")
+      page.clock.pass(HOLD_MS)
+      await page.run(away).catch(() => undefined)
+      phone.full = { audio: false, storage: false }
+      page.clock.pass(RETRY_MS)
+      await settle()
+      expect(page.store.isKept("b1")).toBe(true)
+      let sent = 0
+      const counting: HomeCall = (...call) => {
+        sent += 1
+        return answering(...call)
+      }
+      await page.run(counting)
+      await page.run(counting)
+      expect(sent).toBe(1)
+      expect(onHome.get("b1")).toBe("audio of b1")
+    })
+  }
+)
+
+it("GWB30: one saved on the shelf goes home after a relaunch, its saved copy with it", async () => {
+  const phone = device(FULL.storage)
+  await open(phone).say("b1")
+  expect([...phone.bites.keys()].sort()).toEqual(["b1", "parked:b1"])
+  const page = open(phone, fakeClock(T0 + HOLD_MS))
+  await settle()
+  await page.run()
+  expect(onHome.get("b1")).toBe("audio of b1")
+  const stop = watchVoiceNotes()
+  await settle()
+  // Storage won't note that home has it: nothing leaves the shelf yet.
+  expect(phone.bites.size).toBe(2)
+  phone.full.storage = false
+  await page.store.letGo(new Set(["b1"]))
+  stop()
+  expect(phone.bites.size).toBe(0)
+  await settle()
+  const again = open(phone, fakeClock(T0 + 2 * HOLD_MS))
+  await settle()
+  expect(again.store.places()).toMatchObject([{ kind: "home-holds" }])
+  expect(again.store.ready()).toEqual([])
+})
+
+it("GWB30: closing its Undo is enough: the lane is told there is something to send", async () => {
+  const page = open(device(FULL.both))
+  const stop = watchVoiceNotes()
+  await page.say("b1")
+  await settle()
+  expect(voiceLane.revision()).toBe(0)
+  page.clock.pass(HOLD_MS)
+  await settle()
+  await copyRunning()
+  expect(voiceLane.revision()).toBe(1)
+  stop()
+})
