@@ -67,7 +67,9 @@ export type VoiceHomePort = {
 
 /**
  * How this phone lets go of a note home answers deleted for good: home's
- * word that the owner deleted it, whose answer this phone never heard (LA8). `letGo` is the
+ * word that the owner deleted it, whose answer this phone never heard (LA8),
+ * or, of an interview take, that its recording went at its week's close,
+ * which `letGo` tells apart (IA2, `lib/home-link/went-at-close`). `letGo` is the
  * delete path's own let-go on a receipt (`letGoDeleted`), kind by kind;
  * `ready` says whether a kind's let-go can run in this launch: Studio's
  * and the soundbites' wait for their page to hand its store in, and every
