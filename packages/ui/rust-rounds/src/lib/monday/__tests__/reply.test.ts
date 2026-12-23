@@ -172,6 +172,10 @@ describe("a day's reflections on readings", () => {
         transcripts: [heard("a", lineOn(2, "2027-01-12T18:00:00.000Z"))],
       })
     ).toBe("waits")
+    // Blank words with no verdict are no hearing.
+    expect(
+      standing({ transcripts: [heard("a", lineOn(2), { text: " " })] })
+    ).toBe("waits")
     expect(standing({ brief: [] })).toBe("waits")
     // A revision this build can't read may hold the reading.
     expect(
