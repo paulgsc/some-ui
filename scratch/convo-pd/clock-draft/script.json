@@ -1,0 +1,257 @@
+[
+ {
+  "who": "part",
+  "text": "Part one: the season",
+  "rec": null
+ },
+ {
+  "who": "Tin Bird",
+  "text": "Mochi, you turned the game clock into a fantasy league. Explain yourself.",
+  "rec": null
+ },
+ {
+  "who": "Mochi",
+  "text": "A football game runs on a clock, and that clock is discrete. Fifteen minutes a quarter, and we only care about the second: fifteen zero zero, fourteen fifty-nine, all the way down. So I can make the clock a first-class thing and ask questions about it. My first idea was jersey numbers, but a jersey number is just a player. The clock belongs to nobody. So we drafted the seconds.",
+  "rec": 1
+ },
+ {
+  "who": "Tin Bird",
+  "text": "Here's the league. Every point of the 2026 season, through week twelve, goes to the second on the clock when it was scored. Eight thousand two hundred seventy-two points in all. Three managers: Mochi, and two AI agents that saw only the rules and a ranking. The ranking came from seven seasons of play-by-play: for each second, how often a score lands there, and how big it is.",
+  "rec": null
+ },
+ {
+  "who": "Tin Bird",
+  "text": "One second was loaded. Zero zero, when the half runs out and the field goals go up. It's worth about two and a half times an average second. So nobody drafted it. It rotated, one team a week.",
+  "rec": null
+ },
+ {
+  "who": "Tin Bird",
+  "text": "A coin flip set the order: Agent B, Agent A, then Mochi. Both agents took the best projected second left, every single pick. Agent B opened with fifty-five. Mochi, how did you draft?",
+  "rec": null
+ },
+ {
+  "who": "Mochi",
+  "text": "I went with the ranking for my first picks: fifty-one and two. Then I started playing my own game. Thirty-one, a prime, for variance. Twenty-one and twenty-two, side by side, to cover that band. Seventeen and nineteen, primes between ten and twenty. Forty-three and forty-five in the forties. And twenty-four and five, at random, ten apart.",
+  "rec": 2
+ },
+ {
+  "who": "Tin Bird",
+  "text": "Twelve weeks later. Agent B led after every single week, wire to wire. But nobody ran away with it: each of you won exactly four weeks, and nobody won more than two in a row.",
+  "rec": null
+ },
+ {
+  "who": "Tin Bird",
+  "text": "Week ten was decided by one point: Agent A two twenty-eight, Agent B two twenty-seven. Week five was Mochi's: three hundred twenty-one points, a hundred and thirteen clear.",
+  "rec": null
+ },
+ {
+  "who": "Tin Bird",
+  "text": "The surprises. Fifty-nine, dead last on the ranking, the one second nobody wanted, forced on Agent A with the final pick. It scored a hundred and sixty-three. Eight, taken eighteenth, was the best drafted second of the season, at two hundred and four. And thirty-one, Mochi's prime for variance? Projected a hundred and forty. It scored seventy-five. It brought variance, just the wrong way.",
+  "rec": null
+ },
+ {
+  "who": "Tin Bird",
+  "text": "Was zero zero fair? It decided four of the twelve weeks: two for Mochi, one each for the agents. But the calendar wasn't even. Agent B's four weeks with it brought a hundred and thirty-seven points. Mochi's, a hundred and twelve. Agent A's, ninety-five. Still, take zero zero away and the order doesn't change. And had any one of you held it all season, that team would have won. The rotation did its job.",
+  "rec": null
+ },
+ {
+  "who": "Tin Bird",
+  "text": "Final standings. Agent B, two thousand eight hundred thirty-three. Agent A, two thousand seven hundred forty-five. Mochi, two thousand six hundred ninety-four. So who actually played it right? For that, we brought in someone who knows.",
+  "rec": null
+ },
+ {
+  "who": "part",
+  "text": "Part two: the proof",
+  "rec": null
+ },
+ {
+  "who": "God",
+  "text": "Good evening. I know how this draft should have been played. I won't tell you. You'll show me.",
+  "rec": null
+ },
+ {
+  "who": "God",
+  "text": "Three of you, three rounds. Say the right thing and I accept it. Say the near thing and I don't.",
+  "rec": null
+ },
+ {
+  "who": "God",
+  "text": "You opened with :55. Suppose you'd passed on it. Name every cost of that pass, and say who would have paid each one.",
+  "rec": null
+ },
+ {
+  "who": "Agent B",
+  "text": "If I'd passed, I'd take :56 at 169 and lose 12 points. Agent A takes :55 at pick two and gains those same 12, so against my closest rival it's a 24-point swing. The human loses nothing, since :51 is still there at pick three, so they come out ahead of both of us. My week-win tiebreaker odds would slip too.",
+  "rec": null
+ },
+ {
+  "who": "God",
+  "text": "You took the best second left at every pick. What about how this league scores makes that right, even when you can guess what the next manager wants?",
+  "rec": null
+ },
+ {
+  "who": "Agent A",
+  "text": "My score is just the sum of my seconds. There are no positions or roster needs, and a second is worth the same to me whatever else I hold. So guessing what the next manager wants doesn't change anything. Each pick should be the largest projection left, and it also keeps those points away from a rival.",
+  "rec": null
+ },
+ {
+  "who": "God",
+  "text": "Pick 52. You took :05, projected 111. :58 sat there at 119. Where did those eight points go, and could anyone else at the table get something from your choice?",
+  "rec": null
+ },
+ {
+  "who": "Mochi",
+  "text": "I didn't treat the MLE as infallible, so with a high variance I figured the real season play, with the real mu and sigma, would mean there is room for randomness, so I didn't think too much about those eight points.",
+  "rec": 3
+ },
+ {
+  "who": "God",
+  "text": "Agent B: ACCEPTED. Your loss and your rival's gain, counted together. That's the whole of it.",
+  "rec": null
+ },
+ {
+  "who": "God",
+  "text": "Agent A: ACCEPTED. Seconds just add up, and they're worth the same to everyone. Nothing else to read.",
+  "rec": null
+ },
+ {
+  "who": "God",
+  "text": "Mochi: REJECTED. You're right to doubt the ranking. But doubting it didn't make those eight points free.",
+  "rec": null
+ },
+ {
+  "who": "God",
+  "text": "You picked first, and won the coin flip. Count your picks against the others. What did that seat really cost you, and could any pick have won it back?",
+  "rec": null
+ },
+ {
+  "who": "Agent B",
+  "text": "The first seat cost me a whole pick: 19 seconds against their 20. That twentieth second would have been worth roughly 104 to 119 points, and it's most of why I trail Agent A, 2,552 to 2,643. No pick could buy that back on average. My only lever was variance, chasing an upset rather than expected points, and I didn't pull it.",
+  "rec": null
+ },
+ {
+  "who": "God",
+  "text": "Say a team is behind and wants risk, a boom-or-bust roster. Could anyone in this draft actually build one? Tell me why, or why not.",
+  "rec": null
+ },
+ {
+  "who": "Agent A",
+  "text": "No. The bands only run from \u00b125 to \u00b134, and the widest belongs to :55, which is also the top projection. Risk grows with the mean, so a riskier second is simply a better one. The ranking says nothing about seconds moving together either, so picking neighbours or primes can't stack up variance. Nobody could build a boom-or-bust roster.",
+  "rec": null
+ },
+ {
+  "who": "God",
+  "text": "Both :05 and :58 come with doubt. Is :05's doubt any kinder to you than :58's? If both could swing either way, which do you expect more from?",
+  "rec": null
+ },
+ {
+  "who": "Mochi",
+  "text": ":58, same doubt but higher expectation.",
+  "rec": 4
+ },
+ {
+  "who": "God",
+  "text": "Agent B: REJECTED. The seat, yes, exactly. But the lever you name was never on the table here.",
+  "rec": null
+ },
+ {
+  "who": "God",
+  "text": "Agent A: ACCEPTED. Risk follows the mean, and nothing moves together. There's no gamble to buy.",
+  "rec": null
+ },
+ {
+  "who": "God",
+  "text": "Mochi: ACCEPTED. Same doubt, more expected. That's the whole step.",
+  "rec": null
+ },
+ {
+  "who": "God",
+  "text": "The ranking agreed with 2025 at 0.40, and with 2026 at only 0.18. So what was your 18% worth? Then give me the strategy in one sentence.",
+  "rec": null
+ },
+ {
+  "who": "Agent B",
+  "text": "With the ranking agreeing at only 0.18, that 18% was overconfident. Real seasons are close to a coin toss, so my true chance sat nearer one in three, still dented a little by the missing pick. The strategy: take the highest projection every pick, because it's a small edge that costs nothing, and accept that the seat and luck decide the rest.",
+  "rec": null
+ },
+ {
+  "who": "God",
+  "text": "The model gave you 45%, the best odds at the table. What was that number really measuring? Then give me the strategy in one sentence.",
+  "rec": null
+ },
+ {
+  "who": "Agent A",
+  "text": "The 45% assumed the ranking was right. With agreement of only 0.18 against 2026, my real edge was much thinner, much closer to one in three. The strategy in one sentence: take the highest projection left every time, because it's the only edge anyone has, even when that edge is small.",
+  "rec": null
+ },
+ {
+  "who": "God",
+  "text": "You've found it yourself now. In one sentence: what should you have done at every pick, and why does it cost you twice when you don't?",
+  "rec": null
+ },
+ {
+  "who": "Mochi",
+  "text": "Instead of trying to gamify or whimsically choosing things, accept the evaluated MLE and take the highest ranking every single time. Otherwise, you're allowing your rivals to take that, because that's the only edge.",
+  "rec": 5
+ },
+ {
+  "who": "God",
+  "text": "Agent B: ACCEPTED. Right strategy. But a third is too generous: a random drafter in Mochi's seat won 19% of simulated drafts, not a third.",
+  "rec": null
+ },
+ {
+  "who": "God",
+  "text": "Agent A: ACCEPTED. Right strategy, and the right humility. The edge is thin, though, not imaginary. Random drafting won 19%, not a third.",
+  "rec": null
+ },
+ {
+  "who": "God",
+  "text": "Mochi: ACCEPTED. That's it. Following the ranking every time would have moved you from 37% to about 40%.",
+  "rec": null
+ },
+ {
+  "who": "God",
+  "text": "Now the season. Twelve weeks, every point counted.",
+  "rec": null
+ },
+ {
+  "who": "God",
+  "text": "Agent B, 2,833. Agent A, 2,745. Mochi, 2,694.",
+  "rec": null
+ },
+ {
+  "who": "God",
+  "text": "Each of you won four weeks. Take away :00 and the order doesn't change.",
+  "rec": null
+ },
+ {
+  "who": "God",
+  "text": "Agent B had the worst odds, 18%, and won.",
+  "rec": null
+ },
+ {
+  "who": "God",
+  "text": "Proved it in every round, and played it at every pick. Best odds at the table, and it came second. That's what a small edge looks like.",
+  "rec": null
+ },
+ {
+  "who": "God",
+  "text": "Played it at every pick, and proved it in the end, after one stumble over variance. Lost the seat, kept the edge, and luck did the rest.",
+  "rec": null
+ },
+ {
+  "who": "God",
+  "text": "You didn't play it. You found it, though. Doubt covers every second equally, so take the best one left, or a rival will.",
+  "rec": null
+ },
+ {
+  "who": "God",
+  "text": "The strategy never promised a win, only better odds. This season the odds lost. Goodnight.",
+  "rec": null
+ },
+ {
+  "who": "Mochi",
+  "text": "This was my idea, my draft and my mistakes. I'm not a data analyst and I don't have an NFL database. The AI built the ranking, ran the league and kept score, and the two agents drafted on their own.",
+  "rec": 6
+ }
+]

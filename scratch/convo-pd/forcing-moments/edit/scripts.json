@@ -1,0 +1,470 @@
+{
+ "tin": {
+  "a1": "Mochi, you think football is closer to chess than to dice. Make the case.",
+  "a2": "Where does the chess come from? What makes football different?",
+  "b1": "Mochi, you say the clock matters more than the scoreboard. Start from the beginning.",
+  "b2": "So the tree shrinks as the game goes on. How do you know where you are in it?",
+  "b3": "Then how do you put the clock to work?",
+  "b4": "But fewer drives means more luck. Doesn't that cut both ways?",
+  "c1": "Mochi, you've got a theory about how football really works. Let's hear it.",
+  "c2": "Give me the words you'll use. And give me an example.",
+  "c3": "And where does that show up in a real game?",
+  "seam": "Mochi brought the intuition. I brought the data: eight seasons of play by play, every fourth down graded. Let's go to the tape.",
+  "k1": "Here's bet one.",
+  "k2": "Here's bet two.",
+  "k3": "Here's bet three.",
+  "k4": "Here's bet four.",
+  "k5": "On to bet five.",
+  "k6": "Here's bet six.",
+  "k7": "Here's bet seven.",
+  "k8": "Here's bet eight.",
+  "eng": "You said there's an engine. If there is, we can grade every team against it.",
+  "v_forced": "Touchdown! When going for it is the only live path, teams go ninety-six percent of the time. When the numbers say go but other paths are still open, only a third do. Forced choices get made. Open ones don't.",
+  "v_freeze": "Touchdown, with a boundary. In the fourth quarter, at the same edge, a team that's behind goes for it fifty-seven percent of the time, a team that's ahead only forty-five. In the first three quarters, there's no difference. The freeze is late.",
+  "v_clock": "Touchdown! Down two scores with two minutes left, teams came back one time in a hundred. With one minute left, zero times in a hundred and sixty-nine. The game is over before it ends.",
+  "v_engine": "Touchdown! I graded every team's fourth downs against the model, like a chess engine. The most accurate teams won almost four percent more games than the spread expected. The least accurate, four percent fewer. That's more than a win a season.",
+  "v_ot": "Flag! Under the new overtime rules, the team that knows the target won only eleven of twenty-eight. The tree explains it: if it's still tied, the first team gets the ball again. A small sample, though.",
+  "v_long": "Touchdown, for the team that's ahead. When a leading team scores a touchdown, the longer the drive took, the more it beats expectation. For everyone else, the length makes no difference.",
+  "v_flag": "Flag! When the trailing team scores a touchdown late, the leader wins less, not more. A late touchdown usually ties it or takes the lead. The clock only helps you while you're still ahead.",
+  "v_disc": "Flag! Steady teams beat the spread by about the same amount in every kind of game, short or long. Discipline helps everywhere, not more in short games. And no team gets close to three drives a half.",
+  "v_niners": "Touchdown! This season the Niners have the second fewest drives per game in the league, and still score almost twenty-nine points a game. In twenty twenty-three, fifth fewest drives, and first in scoring.",
+  "v_double": "Flag! The team that defers gets the last drive of the first half exactly half the time. Nobody's planning it. And two scores in a row at halftime are worth no more than any two scores with an empty drive between.",
+  "v_threshold": "Flag! Teams do value those points. Up six to eight late, in field goal range, they kick ninety-one percent of the time. Otherwise, seventy-seven.",
+  "v_fg": "Offsetting penalties. Early in the game, teams that kicked did about four points better than the model expected, compared with teams that went for it. It leans your way, but it's not conclusive.",
+  "q_catch": "So, is any of this new? Or is it just probability with extra steps?",
+  "v_catch": "Upon further review. For deciding, it is probability: the best choice is the one that wins most often, and a good model already reasons over your shrinking tree. But for how coaches actually decide, the shape matters. At the same edge, they go for it ninety-four percent of the time when everything else is dead, and about forty percent otherwise. They read the tree as how many times better, not how much better.",
+  "f_a": "Final: four touchdowns, one flag.",
+  "f_b": "Final: three touchdowns, two flags.",
+  "f_c": "Final: four touchdowns, three flags, one offset."
+ },
+ "cuts": {
+  "A": [
+   {
+    "id": "a1",
+    "who": "host"
+   },
+   {
+    "id": "open",
+    "who": "mochi"
+   },
+   {
+    "id": "chess",
+    "who": "mochi"
+   },
+   {
+    "id": "a2",
+    "who": "host"
+   },
+   {
+    "id": "tree",
+    "who": "mochi"
+   },
+   {
+    "id": "forcing",
+    "who": "mochi"
+   },
+   {
+    "id": "seam",
+    "who": "host"
+   },
+   {
+    "id": "k1",
+    "who": "host"
+   },
+   {
+    "id": "b_forced",
+    "who": "mochi"
+   },
+   {
+    "id": "v_forced",
+    "who": "verdict",
+    "mark": "right"
+   },
+   {
+    "id": "k2",
+    "who": "host"
+   },
+   {
+    "id": "b_freeze",
+    "who": "mochi"
+   },
+   {
+    "id": "v_freeze",
+    "who": "verdict",
+    "mark": "right"
+   },
+   {
+    "id": "k3",
+    "who": "host"
+   },
+   {
+    "id": "b_clock",
+    "who": "mochi"
+   },
+   {
+    "id": "v_clock",
+    "who": "verdict",
+    "mark": "right"
+   },
+   {
+    "id": "eng",
+    "who": "host"
+   },
+   {
+    "id": "grade",
+    "who": "mochi"
+   },
+   {
+    "id": "k4",
+    "who": "host"
+   },
+   {
+    "id": "b_engine",
+    "who": "mochi"
+   },
+   {
+    "id": "v_engine",
+    "who": "verdict",
+    "mark": "right"
+   },
+   {
+    "id": "k5",
+    "who": "host"
+   },
+   {
+    "id": "b_ot",
+    "who": "mochi"
+   },
+   {
+    "id": "v_ot",
+    "who": "verdict",
+    "mark": "wrong"
+   },
+   {
+    "id": "q_catch",
+    "who": "host"
+   },
+   {
+    "id": "catch",
+    "who": "mochi"
+   },
+   {
+    "id": "v_catch",
+    "who": "verdict"
+   },
+   {
+    "id": "note",
+    "who": "mochi"
+   },
+   {
+    "id": "f_a",
+    "who": "verdict"
+   }
+  ],
+  "B": [
+   {
+    "id": "b1",
+    "who": "host"
+   },
+   {
+    "id": "open",
+    "who": "mochi"
+   },
+   {
+    "id": "tree",
+    "who": "mochi"
+   },
+   {
+    "id": "b2",
+    "who": "host"
+   },
+   {
+    "id": "worlds1",
+    "who": "mochi"
+   },
+   {
+    "id": "worlds2",
+    "who": "mochi"
+   },
+   {
+    "id": "b3",
+    "who": "host"
+   },
+   {
+    "id": "long",
+    "who": "mochi"
+   },
+   {
+    "id": "b4",
+    "who": "host"
+   },
+   {
+    "id": "disc",
+    "who": "mochi"
+   },
+   {
+    "id": "niners",
+    "who": "mochi"
+   },
+   {
+    "id": "seam",
+    "who": "host"
+   },
+   {
+    "id": "k1",
+    "who": "host"
+   },
+   {
+    "id": "b_long",
+    "who": "mochi"
+   },
+   {
+    "id": "v_long",
+    "who": "verdict",
+    "mark": "right"
+   },
+   {
+    "id": "k2",
+    "who": "host"
+   },
+   {
+    "id": "b_flag",
+    "who": "mochi"
+   },
+   {
+    "id": "v_flag",
+    "who": "verdict",
+    "mark": "wrong"
+   },
+   {
+    "id": "k3",
+    "who": "host"
+   },
+   {
+    "id": "b_disc",
+    "who": "mochi"
+   },
+   {
+    "id": "v_disc",
+    "who": "verdict",
+    "mark": "wrong"
+   },
+   {
+    "id": "k4",
+    "who": "host"
+   },
+   {
+    "id": "b_niners",
+    "who": "mochi"
+   },
+   {
+    "id": "v_niners",
+    "who": "verdict",
+    "mark": "right"
+   },
+   {
+    "id": "k5",
+    "who": "host"
+   },
+   {
+    "id": "b_clock",
+    "who": "mochi"
+   },
+   {
+    "id": "v_clock",
+    "who": "verdict",
+    "mark": "right"
+   },
+   {
+    "id": "q_catch",
+    "who": "host"
+   },
+   {
+    "id": "catch",
+    "who": "mochi"
+   },
+   {
+    "id": "v_catch",
+    "who": "verdict"
+   },
+   {
+    "id": "note",
+    "who": "mochi"
+   },
+   {
+    "id": "f_b",
+    "who": "verdict"
+   }
+  ],
+  "C": [
+   {
+    "id": "c1",
+    "who": "host"
+   },
+   {
+    "id": "open",
+    "who": "mochi"
+   },
+   {
+    "id": "tree",
+    "who": "mochi"
+   },
+   {
+    "id": "c2",
+    "who": "host"
+   },
+   {
+    "id": "forcing",
+    "who": "mochi"
+   },
+   {
+    "id": "c3",
+    "who": "host"
+   },
+   {
+    "id": "ot",
+    "who": "mochi"
+   },
+   {
+    "id": "double",
+    "who": "mochi"
+   },
+   {
+    "id": "seam",
+    "who": "host"
+   },
+   {
+    "id": "k1",
+    "who": "host"
+   },
+   {
+    "id": "b_forced",
+    "who": "mochi"
+   },
+   {
+    "id": "v_forced",
+    "who": "verdict",
+    "mark": "right"
+   },
+   {
+    "id": "k2",
+    "who": "host"
+   },
+   {
+    "id": "b_freeze",
+    "who": "mochi"
+   },
+   {
+    "id": "v_freeze",
+    "who": "verdict",
+    "mark": "right"
+   },
+   {
+    "id": "k3",
+    "who": "host"
+   },
+   {
+    "id": "b_ot",
+    "who": "mochi"
+   },
+   {
+    "id": "v_ot",
+    "who": "verdict",
+    "mark": "wrong"
+   },
+   {
+    "id": "k4",
+    "who": "host"
+   },
+   {
+    "id": "b_double",
+    "who": "mochi"
+   },
+   {
+    "id": "v_double",
+    "who": "verdict",
+    "mark": "wrong"
+   },
+   {
+    "id": "k5",
+    "who": "host"
+   },
+   {
+    "id": "b_threshold",
+    "who": "mochi"
+   },
+   {
+    "id": "v_threshold",
+    "who": "verdict",
+    "mark": "wrong"
+   },
+   {
+    "id": "k6",
+    "who": "host"
+   },
+   {
+    "id": "b_long",
+    "who": "mochi"
+   },
+   {
+    "id": "v_long",
+    "who": "verdict",
+    "mark": "right"
+   },
+   {
+    "id": "k7",
+    "who": "host"
+   },
+   {
+    "id": "b_fg",
+    "who": "mochi"
+   },
+   {
+    "id": "v_fg",
+    "who": "verdict",
+    "mark": "split"
+   },
+   {
+    "id": "eng",
+    "who": "host"
+   },
+   {
+    "id": "grade",
+    "who": "mochi"
+   },
+   {
+    "id": "k8",
+    "who": "host"
+   },
+   {
+    "id": "b_engine",
+    "who": "mochi"
+   },
+   {
+    "id": "v_engine",
+    "who": "verdict",
+    "mark": "right"
+   },
+   {
+    "id": "q_catch",
+    "who": "host"
+   },
+   {
+    "id": "catch",
+    "who": "mochi"
+   },
+   {
+    "id": "v_catch",
+    "who": "verdict"
+   },
+   {
+    "id": "note",
+    "who": "mochi"
+   },
+   {
+    "id": "f_c",
+    "who": "verdict"
+   }
+  ]
+ }
+}

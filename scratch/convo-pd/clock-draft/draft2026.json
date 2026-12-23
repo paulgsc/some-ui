@@ -1,0 +1,449 @@
+{
+ "seed": "clock-draft-2026-12-07",
+ "order": [
+  "Agent B",
+  "Agent A",
+  "You"
+ ],
+ "zero_rotation": {
+  "Agent B": [
+   1,
+   4,
+   7,
+   10
+  ],
+  "Agent A": [
+   2,
+   5,
+   8,
+   11
+  ],
+  "You": [
+   3,
+   6,
+   9,
+   12
+  ]
+ },
+ "agents": {
+  "Agent B": "ada93ac5353751460",
+  "Agent A": "aa3e9baa12fc50f95"
+ },
+ "picks": [
+  {
+   "round": 1,
+   "pick": 1,
+   "manager": "Agent B",
+   "second": 55,
+   "why": "It is the top projection on the board, about 12 points ahead of the next second, and taking the clearest edge with the first pick is the best start I can get in a draft where most seconds sit close together."
+  },
+  {
+   "round": 1,
+   "pick": 2,
+   "manager": "Agent A",
+   "second": 56,
+   "why": "With :55 gone, :56 has the highest projection left at 169 points, and it has the second-highest share of scores in seven seasons of data, so it's the safest big number on the board."
+  },
+  {
+   "round": 1,
+   "pick": 3,
+   "manager": "You",
+   "second": 51,
+   "why": "Go with the ranking."
+  },
+  {
+   "round": 2,
+   "pick": 4,
+   "manager": "You",
+   "second": 2,
+   "why": "Go with the ranking."
+  },
+  {
+   "round": 2,
+   "pick": 5,
+   "manager": "Agent A",
+   "second": 54,
+   "why": ":54 and :14 are tied for the best projection left at 151 points, and I took :54 because more scores land on it, so its total should swing less from week to week."
+  },
+  {
+   "round": 2,
+   "pick": 6,
+   "manager": "Agent B",
+   "second": 14,
+   "why": "At 151 points, :14 is the best projection left on the board, so it's the clear pick here."
+  },
+  {
+   "round": 3,
+   "pick": 7,
+   "manager": "Agent B",
+   "second": 15,
+   "why": ":15 is next at 144, with the strongest per-score rate of what remains apart from :09, and with two picks in a row I take the two best seconds left and don't try to guess what others will take."
+  },
+  {
+   "round": 3,
+   "pick": 8,
+   "manager": "Agent A",
+   "second": 9,
+   "why": "At 143 projected points, :09 is the best second left, just ahead of a group of three at 142, so I'm taking the top spot before the tier thins out."
+  },
+  {
+   "round": 3,
+   "pick": 9,
+   "manager": "You",
+   "second": 48,
+   "why": "The ranking."
+  },
+  {
+   "round": 4,
+   "pick": 10,
+   "manager": "You",
+   "second": 31,
+   "why": "A random prime, for variance."
+  },
+  {
+   "round": 4,
+   "pick": 11,
+   "manager": "Agent A",
+   "second": 39,
+   "why": ":39 and :49 are tied for the best projection left at 142 points, and more scores land on :39 than on any other second still open, which makes it the steadier of the two."
+  },
+  {
+   "round": 4,
+   "pick": 12,
+   "manager": "Agent B",
+   "second": 49,
+   "why": "At 142, :49 is the highest projection still open, and it sits in the busy end-of-minute part of the clock where so many scores have landed."
+  },
+  {
+   "round": 5,
+   "pick": 13,
+   "manager": "Agent B",
+   "second": 40,
+   "why": ":40 is next at 141, just ahead of :12 and :34, so I take the two best seconds left again."
+  },
+  {
+   "round": 5,
+   "pick": 14,
+   "manager": "Agent A",
+   "second": 12,
+   "why": "At 139 projected points, :12 is the best second still open, a little ahead of :34 and a big group at 137."
+  },
+  {
+   "round": 5,
+   "pick": 15,
+   "manager": "You",
+   "second": 21,
+   "why": "Close numbers, to cover that band."
+  },
+  {
+   "round": 6,
+   "pick": 16,
+   "manager": "You",
+   "second": 22,
+   "why": "Close numbers, to cover that band."
+  },
+  {
+   "round": 6,
+   "pick": 17,
+   "manager": "Agent A",
+   "second": 34,
+   "why": "At 138 projected points, :34 is the best second still open, and the points per score on it are the highest of any second on the board.",
+   "correction": "Not the highest: :29's points per score are higher (5.78 against 5.76). Agent A acknowledged it at pick 20. The pick stands."
+  },
+  {
+   "round": 6,
+   "pick": 18,
+   "manager": "Agent B",
+   "second": 8,
+   "why": "Three open seconds are tied at 137 projected points, and :08 has the highest score rate of the three at 1.69%."
+  },
+  {
+   "round": 7,
+   "pick": 19,
+   "manager": "Agent B",
+   "second": 7,
+   "why": ":07 is also at 137, with the next highest score rate at 1.68%, so it is the best second left on the board."
+  },
+  {
+   "round": 7,
+   "pick": 20,
+   "manager": "Agent A",
+   "second": 1,
+   "why": "At 137 projected points, :01 is the best second still open, one point ahead of :37 and :16 at 136."
+  },
+  {
+   "round": 7,
+   "pick": 21,
+   "manager": "You",
+   "second": 37,
+   "why": "Going with the ranking."
+  },
+  {
+   "round": 8,
+   "pick": 22,
+   "manager": "You",
+   "second": 16,
+   "why": "To get in the 10-20 band."
+  },
+  {
+   "round": 8,
+   "pick": 23,
+   "manager": "Agent A",
+   "second": 38,
+   "why": "At 135 projected points, :38 is the best second still open, one point ahead of :50 and :44 at 134."
+  },
+  {
+   "round": 8,
+   "pick": 24,
+   "manager": "Agent B",
+   "second": 50,
+   "why": ":50 is tied with :44 for the best projection left at 134, and it wins the tie on score rate, 1.65% to 1.58%."
+  },
+  {
+   "round": 9,
+   "pick": 25,
+   "manager": "Agent B",
+   "second": 44,
+   "why": ":44 is at 134, ahead of the next best, :11 at 133, so it is the top second still open."
+  },
+  {
+   "round": 9,
+   "pick": 26,
+   "manager": "Agent A",
+   "second": 11,
+   "why": "At 133 projected points, :11 is the best second still open, one point ahead of :17 at 132."
+  },
+  {
+   "round": 9,
+   "pick": 27,
+   "manager": "You",
+   "second": 17,
+   "why": "Primes in the 10-20 band."
+  },
+  {
+   "round": 10,
+   "pick": 28,
+   "manager": "You",
+   "second": 19,
+   "why": "Primes in the 10-20 band."
+  },
+  {
+   "round": 10,
+   "pick": 29,
+   "manager": "Agent A",
+   "second": 32,
+   "why": "At 131 projected points, :32 is the best second still open, one point ahead of :26, :10 and :23 at 130."
+  },
+  {
+   "round": 10,
+   "pick": 30,
+   "manager": "Agent B",
+   "second": 10,
+   "why": "Three open seconds are tied for the best projection left at 130, and :10 has the highest score rate of them at 1.62%."
+  },
+  {
+   "round": 11,
+   "pick": 31,
+   "manager": "Agent B",
+   "second": 26,
+   "why": ":26 is also at 130, and its 1.58% score rate is ahead of :23's 1.52%, so it is the next best of the tied group."
+  },
+  {
+   "round": 11,
+   "pick": 32,
+   "manager": "Agent A",
+   "second": 23,
+   "why": "At 130 projected points, :23 is the best second still open, one point ahead of :06 and :53 at 129."
+  },
+  {
+   "round": 11,
+   "pick": 33,
+   "manager": "You",
+   "second": 6,
+   "why": "Highest ranking."
+  },
+  {
+   "round": 12,
+   "pick": 34,
+   "manager": "You",
+   "second": 53,
+   "why": "Highest ranking."
+  },
+  {
+   "round": 12,
+   "pick": 35,
+   "manager": "Agent A",
+   "second": 4,
+   "why": ":04, :57 and :42 are tied for the best projection left at 128 points, and more scores land on :04 than on the other two."
+  },
+  {
+   "round": 12,
+   "pick": 36,
+   "manager": "Agent B",
+   "second": 57,
+   "why": ":57 is tied with :42 for the best projection left at 128, and it wins the tie on score rate, 1.60% to 1.54%."
+  },
+  {
+   "round": 13,
+   "pick": 37,
+   "manager": "Agent B",
+   "second": 42,
+   "why": ":42 is also at 128, one point ahead of the three seconds at 127, so it is the top second still open."
+  },
+  {
+   "round": 13,
+   "pick": 38,
+   "manager": "Agent A",
+   "second": 13,
+   "why": ":13, :46 and :52 are tied for the best projection left at 127 points, and more scores land on :13 than on the other two."
+  },
+  {
+   "round": 13,
+   "pick": 39,
+   "manager": "You",
+   "second": 43,
+   "why": "Contiguous numbers in the 40-50 band."
+  },
+  {
+   "round": 14,
+   "pick": 40,
+   "manager": "You",
+   "second": 45,
+   "why": "Contiguous numbers in the 40-50 band."
+  },
+  {
+   "round": 14,
+   "pick": 41,
+   "manager": "Agent A",
+   "second": 46,
+   "why": ":46 and :52 are tied for the best projection left at 127 points with the same share of scores, and :46's points per score are slightly higher, 5.52 to 5.51."
+  },
+  {
+   "round": 14,
+   "pick": 42,
+   "manager": "Agent B",
+   "second": 52,
+   "why": "At 127, :52 is the highest projection left on the board."
+  },
+  {
+   "round": 15,
+   "pick": 43,
+   "manager": "Agent B",
+   "second": 18,
+   "why": ":18 is next at 126, two points clear of the three seconds tied at 124, so it is the best one still open."
+  },
+  {
+   "round": 15,
+   "pick": 44,
+   "manager": "Agent A",
+   "second": 41,
+   "why": ":41, :30 and :20 are tied for the best projection left at 124 points, and more scores land on :41 than on the other two."
+  },
+  {
+   "round": 15,
+   "pick": 45,
+   "manager": "You",
+   "second": 30,
+   "why": "Highest ranking."
+  },
+  {
+   "round": 16,
+   "pick": 46,
+   "manager": "You",
+   "second": 20,
+   "why": "Highest ranking."
+  },
+  {
+   "round": 16,
+   "pick": 47,
+   "manager": "Agent A",
+   "second": 47,
+   "why": "At 123 projected points, :47 is the best second still open, one point ahead of :29, :03 and :33 at 122."
+  },
+  {
+   "round": 16,
+   "pick": 48,
+   "manager": "Agent B",
+   "second": 3,
+   "why": "Three open seconds are tied for the best projection left at 122, and :03 has the highest score rate of them at 1.62%."
+  },
+  {
+   "round": 17,
+   "pick": 49,
+   "manager": "Agent B",
+   "second": 33,
+   "why": ":33 is also at 122, and its 1.52% score rate is ahead of :29's 1.40%, so it is the next best of the tied group."
+  },
+  {
+   "round": 17,
+   "pick": 50,
+   "manager": "Agent A",
+   "second": 29,
+   "why": "At 122 projected points, :29 is the best second still open, and its 5.78 points per score are the highest of all 59 seconds in the ranking."
+  },
+  {
+   "round": 17,
+   "pick": 51,
+   "manager": "You",
+   "second": 24,
+   "why": "Random, at intervals of ten."
+  },
+  {
+   "round": 18,
+   "pick": 52,
+   "manager": "You",
+   "second": 5,
+   "why": "Random, at intervals of ten."
+  },
+  {
+   "round": 18,
+   "pick": 53,
+   "manager": "Agent A",
+   "second": 27,
+   "why": "At 121 projected points, :27 is the best second still open, two points ahead of :25, :35 and :58 at 119."
+  },
+  {
+   "round": 18,
+   "pick": 54,
+   "manager": "Agent B",
+   "second": 35,
+   "why": "Three open seconds are tied for the best projection left at 119, and :35 has the highest score rate of them at 1.46%."
+  },
+  {
+   "round": 19,
+   "pick": 55,
+   "manager": "Agent B",
+   "second": 58,
+   "why": ":58 is also at 119, and its 1.41% score rate is just ahead of :25's 1.39%, so it is the best second left for my last pick."
+  },
+  {
+   "round": 19,
+   "pick": 56,
+   "manager": "Agent A",
+   "second": 25,
+   "why": "At 119 projected points, :25 is the best second still open, one point ahead of :28 at 118."
+  },
+  {
+   "round": 19,
+   "pick": 57,
+   "manager": "You",
+   "second": 28,
+   "why": "Highest ranking."
+  },
+  {
+   "round": 20,
+   "pick": 58,
+   "manager": "You",
+   "second": 36,
+   "why": "Highest ranking."
+  },
+  {
+   "round": 20,
+   "pick": 59,
+   "manager": "Agent A",
+   "second": 59,
+   "why": "The only second left: the last pick of the draft has no choice."
+  }
+ ],
+ "complete": true
+}

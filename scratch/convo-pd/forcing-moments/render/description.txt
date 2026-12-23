@@ -1,0 +1,36 @@
+Time is the first-class thing. My intuition is that an NFL game is closer to a strategy game than to a coin flip. A game is a tree of everything that could still happen; it starts enormous and shrinks as the clock runs, and the thing that moves you from the uncountable early game to the forcing late game is time, not points. I make five bets on it in my own voice, and Tin Bird, voiced by AI, calls each one against the data.
+
+The result: three touchdowns, two flags. Long scoring drives pay off for the team that's ahead, and down two scores with a minute left, 0 of 169 teams came back. But a late touchdown hurts the leader rather than helping it, and discipline helps in every kind of game, not more in short ones. Upon further review: for deciding, it is probability. How coaches actually decide follows the tree's shape, read as a ratio.
+
+Chapters
+0:00 Time is the first-class thing
+0:06 The intuition: a strategy game, not a probability problem
+0:30 Three worlds: uncountable, comprehensible, forcing
+0:57 Putting the clock to work: long drives
+1:13 Fewer drives, more luck? Discipline and the Niners
+1:36 The data
+1:45 Bet 1: a long scoring drive is worth more
+2:08 Bet 2: the trailing team's long drives help the leader
+2:33 Bet 3: disciplined teams win the short games
+3:04 Bet 4: the Niners play short games and score
+3:28 Bet 5: a leader can win on the clock
+3:55 Upon further review: is it just probability?
+4:38 Who did what
+4:50 Final: three touchdowns, two flags
+
+Who did what
+- The intuition is mine (Mochi, in my own voice). I'm not a data analyst and I don't have an NFL database.
+- The data analysis is the AI's: Claude built the win-probability model, tested each bet and wrote Tin Bird's lines.
+- Tin Bird's voice is Chatterbox-Turbo by Resemble AI (MIT licence). It marks its audio with an inaudible watermark.
+- The music is made from code for this series: no samples and no one else's recording.
+- The clock in the top corner is the video's own time left.
+
+Data and method
+- nflverse play-by-play, 2019 to 2025 regular season and playoffs, plus 2026 through week 12: 373,485 plays, 30,045 fourth downs, 46,823 drives.
+- Win probability: a gradient-boosted model trained without 2025 and tested on it (Brier 0.160, against 0.172 for nflverse's own model on the same plays). It is slightly overconfident at the extremes.
+- Bet 1: touchdown drives in quarters of drive length; "above expected" is the win rate minus the win probability when the drive began.
+- Bet 2: the trailing team (down 1 to 8) scores a 4th-quarter touchdown; the leader's win rate by the time left when that drive ended.
+- Bet 3: steadiness is a team-season's points per drive divided by its spread; it is measured in the same season, so it partly reflects the results it's tested against. Expected wins come from the point spread.
+- Bet 4: drives per team per game. Not every year: in 2020 the Niners were 29th of 32 in fewest drives.
+- Bet 5: the trailing team's last snap while down 9 to 16.
+- Review: 4th downs where going gains 5 to 10 points of win probability, by what kicking or punting still leaves. Once the ratio (how many times better going is) is in the model, a "collapsed tree" switch adds little (odds ratio 1.37, interval 0.93 to 2.01).
