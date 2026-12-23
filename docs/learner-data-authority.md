@@ -759,7 +759,7 @@ declared (checked by reading every call site and by the tests named).
   `lib/home-link/call-videos.ts`, `lib/home-link/renders.ts`,
   `lib/home-link/previews.ts`, `lib/home-link/episode-notes-read.ts`,
   `lib/home-link/cards-essays.ts`, `lib/home-link/clips.ts`,
-  `lib/home-link/aph.ts` (AR1), `lib/home-link/week-record.ts` (RR30) and
+  `lib/home-link/aph.ts` (AR1), `lib/home-link/week-record.ts` (RR30, RR40) and
   `lib/home-link/clock-read.ts` (C2253);
   one that has `clock-read.ts` send anything but one `GET` of
   `/clock/records?from=&until=` per ask, naming only the days asked about,
@@ -775,9 +775,11 @@ declared (checked by reading every call site and by the tests named).
   again but while the link is busy, or more than ten times in all),
   or lets anything but the routes `_apk/rust-rounds.tsx` and
   `_apk/jobs/interview.tsx` call `askWeekRecord`, or anything but the first
-  call `askRustWeekReplies`, or has `createRustWeek` ask for a week's replies
-  but at the moments above, with a second ask out, or while none of its
-  reflections waits on an answer (RR40); one
+  call `askRustWeekReplies`, or has `createRustWeek`, or a
+  screen calling its `replies.look`, ask for a week's replies but at the
+  moments above, with a second ask out, for any week but the open one and
+  the one before, or for one none of whose reflections waits on an answer
+  (RR40); one
   that calls its `look` from anywhere but `lib/home-link/compat-read.ts`,
   has `compat-read.ts` send anything but one `GET` of `compatPath(needs)`,
   lets anything but `lib/home-link/lanes.ts` call it, or has
@@ -942,7 +944,11 @@ declared (checked by reading every call site and by the tests named).
   `packages/ui/soundbites/src/lib/idea/hearing.ts` (when the idea screen asks)
   and `packages/ui/soundbites/src/lib/idea/on-home.ts` (when Ideas on home
   reads and writes), `packages/ui/soundbites/src/lib/library/model.ts`
-  (when Takes on home reads and plays), and
+  (when Takes on home reads and plays),
+  `packages/ui/rust-rounds/src/lib/week-play/runtime.ts`,
+  `packages/ui/rust-rounds/src/lib/replies/index.ts` and
+  `packages/ui/rust-rounds/src/components/rust-week/reading-page.tsx` (when a
+  Rust Rounds week asks for its replies), and
   `packages/ui/leetype/src/lib/leetype/session-file-pick/index.ts` and
   `packages/ui/leetype/src/components/session-file-picker` (when LeetType's
   picker lists and keeps home's files).
