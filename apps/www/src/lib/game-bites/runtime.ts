@@ -621,13 +621,14 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
       if (changed === undefined) {
         // Gone from the moment its copy starts to go; back as it was if the
         // shelf refused, the Undo refused with it.
-        const was = held
+        const at = held.indexOf(entry)
         held = held.filter((each) => each !== entry)
         parked.delete(event.id)
         try {
           await shelf.remove([`${PARKED_PREFIX}${event.id}`, event.id])
         } catch (error) {
-          held = was
+          // It alone, in its place: another's hold may have run out since.
+          held = [...held.slice(0, at), entry, ...held.slice(at)]
           parked.add(event.id)
           notify()
           throw error

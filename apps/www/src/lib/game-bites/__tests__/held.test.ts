@@ -191,6 +191,27 @@ it("wakes for one put back by an Undo the shelf refused", async () => {
   ).toEqual(["b1", "b2"])
 })
 
+it("keeps another on its way when an Undo the shelf refused is put back, whatever the clock does", async () => {
+  const phone = device()
+  phone.refuses = "all"
+  const { store, clock } = phone.open()
+  await store.keep(bite("b1", T0 + 4 * HOLD_MS), new Blob(["a"]))
+  await store.keep(bite("b2"), new Blob(["b"]))
+  const release = phone.refuseRemovals()
+  const undone = store.undo("b1").catch(() => "refused")
+  await settle()
+  clock.pass(HOLD_MS)
+  expect(store.ready().map(({ id }) => id)).toEqual(["b2"])
+  clock.pass(-2 * HOLD_MS)
+  release()
+  expect(await undone).toBe("refused")
+  expect(store.ready().map(({ id }) => id)).toEqual(["b2"])
+  expect(await store.undo("b2")).toBe("on-its-way")
+  // The one put back is as it was: held, its Undo still open.
+  expect(store.parked()).toBe(2)
+  expect(await store.undo("b1")).toBe("undone")
+})
+
 it("wakes at the hold of one found saved at launch, with nothing said of it since", async () => {
   const phone = device()
   phone.refuses = "all"
