@@ -2760,7 +2760,7 @@
     {
       "id": "repos-backed-up",
       "name": "The repositories are saved on home every night",
-      "why": "The owner asked on 2026-12-22 to be able to go back to an older main even if GitHub's is gone (some-ui#4151). Home is to save paulgsc/some-ui, server, testing and dotfiles each night: branches, tags, pull requests' commits, and issues and pull requests with their comments and reviews. The job is paulgsc/dotfiles', and server's Prometheus is to say when it fails.",
+      "why": "The owner asked on 2026-12-22 to be able to go back to an older main even if GitHub's is gone (some-ui#4151). Home is to save paulgsc/some-ui, server, testing and dotfiles each night: branches, tags, pull requests' commits, and issues and pull requests with their comments and reviews. The job is paulgsc/dotfiles', and server's Prometheus says when it fails.",
       "paths": [],
       "modules": [],
       "objectives": [
@@ -2771,18 +2771,18 @@
           "claim": "Every night home saves the branches, tags, pull request commits, issues and pull requests of my four repositories, nothing done on GitHub removes or replaces what an earlier night saved, and I'm told on Slack when a part isn't saved or the backup stops.",
           "requirement": "Each night at 02:40 home time, up to 20 minutes later (a night missed while home was off is caught up when it starts), paulgsc/some-ui, server, testing and dotfiles are each saved to /var/lib/github-backup: every branch, tag and pull request head, each new value kept beside the earlier ones, and every issue and pull request with its comments and reviews, committed each night anything changed; the job deletes no saved version. A part the last run could not save, or a repository with no main left, tells Slack about 5 minutes after that run ends, by its repository and part; 36 hours since a run last ended, held for an hour, or 36 hours with no report at all, tells Slack too.",
           "verdict": "unproven",
-          "conclusion": "Read from the job's code, which is in review (paulgsc/dotfiles#74) and not on home yet: no night has been saved there and nothing has been restored from home's copy (some-ui#4151 waits on both), and the alerts are in review on server (paulgsc/server#1632), so nothing tells Slack yet. By design it misses what comes and goes between two runs, in the code or on an issue, so a failed night widens that gap until a later one succeeds. An edit to a comment on a line of code, or to a review, is saved only once something else on that pull request changes; the text from before the edit is kept. Releases (their notes and files), wikis, Actions runs, repository settings and secrets, and images attached to issues are not saved. It is one copy on home's system disk, so it doesn't cover losing that disk and GitHub together, and it stops saving, as a failure, when that disk has under 10 GiB free.",
+          "conclusion": "Built: the job (paulgsc/dotfiles#74), which home takes on its nightly upgrade, and its three alerts (paulgsc/server#1632), tested by promtool. It is unproven until some-ui#4151 records one real night on home and one restore from home's copy; on 2026-12-23, when this was written, neither had happened. By design it misses what comes and goes between two runs, in the code or on an issue, so a failed night widens that gap until a later one succeeds. An edit to a comment on a line of code, or to a review, is saved only once something else on that pull request changes; the text from before the edit is kept. Releases (their notes and files), wikis, Actions runs, repository settings and secrets, and images attached to issues are not saved. It is one copy on home's system disk, so it doesn't cover losing that disk and GitHub together, and it stops saving, as a failure, when that disk has under 10 GiB free.",
           "tracked": "some-ui#4151",
           "evidence": [
             {
               "class": "structural",
               "says": "Each value a branch, tag or pull request head is seen at gets a saved ref of its own, only ever created, and git is told never to drop an object; each issue and pull request is a file, committed after each fetch that changed one.",
-              "ref": "https://github.com/paulgsc/dotfiles/blob/a685112f6e3bf5ec4cfe399645f2086abd475fbf/nixos/github-backup/backup.sh"
+              "ref": "https://github.com/paulgsc/dotfiles/blob/ad722fb613c992d88ec7ce5a3330576393a594c1/nixos/github-backup/backup.sh"
             },
             {
               "class": "structural",
               "says": "A test drives the job on throwaway repositories and a stand-in for GitHub's API: main is deleted, then rewritten, a branch is deleted, one issue emptied and another deleted, then the whole repository goes, reported by name while the other is still saved; the first night's main, the branch and the emptied issue are brought back from the backup, and the deleted issue's copy is still in it. The stand-in serves no reviews or comments on lines of code, so no automated test saves those. dotfiles' CI runs the test on its pull requests.",
-              "ref": "https://github.com/paulgsc/dotfiles/blob/a685112f6e3bf5ec4cfe399645f2086abd475fbf/nixos/github-backup/test.sh"
+              "ref": "https://github.com/paulgsc/dotfiles/blob/ad722fb613c992d88ec7ce5a3330576393a594c1/nixos/github-backup/test.sh"
             },
             {
               "class": "measured",
@@ -2792,16 +2792,27 @@
             {
               "class": "structural",
               "says": "A systemd timer starts the job at 02:40, up to 20 minutes later, and catches up a night missed while home was off; only root can write to the backup.",
-              "ref": "https://github.com/paulgsc/dotfiles/blob/a685112f6e3bf5ec4cfe399645f2086abd475fbf/nixos/github-backup/default.nix"
+              "ref": "https://github.com/paulgsc/dotfiles/blob/ad722fb613c992d88ec7ce5a3330576393a594c1/nixos/github-backup/default.nix"
+            },
+            {
+              "class": "measured",
+              "says": "GithubBackupFailed names each repository and part the last run could not save, 5 minutes after it ends; GithubBackupStale tells after 36 hours without a finished run and an hour to catch up, and GithubBackupMissing after 36 hours with no report at all. promtool tests each in CI, evaluated every 5 minutes, so the tests do not prove the 5 minutes to the minute.",
+              "ref": "server:infra/prometheus/rules/home.yml"
             },
             {
               "class": "unknown",
-              "says": "It has not run on home, and no restore has been tried from home's copy.",
+              "says": "On 2026-12-23 it had not run on home, and no restore had been tried from home's copy.",
               "ref": "some-ui#4151"
             }
           ],
+          "proof": [
+            "server:infra/prometheus/rules/home-backup.test.yml#a part of the GitHub backup that failed is named, and the parts saved are quiet (BK1)",
+            "server:infra/prometheus/rules/home-backup.test.yml#a GitHub backup that stopped running is stale after 36 hours and an hour to catch up (BK1)",
+            "server:infra/prometheus/rules/home-backup.test.yml#a GitHub backup that never reported is told after 36 hours, not before (BK1)"
+          ],
           "watch": {
-            "by": "none"
+            "by": "alert",
+            "ref": "server:infra/grafana/provisioning/alerting/home-alerts.yml"
           },
           "amendments": []
         }
@@ -8011,7 +8022,7 @@
       ],
       "signals": [
         {
-          "says": "Each run will report whether each part of each repository was saved, and when the run ended, and GithubBackupFailed, GithubBackupStale and GithubBackupMissing will tell Slack (paulgsc/server#1632). They will not see a run that saved less than GitHub has and still reads as saved, and nothing is told while home itself is off.",
+          "says": "Each run reports whether each part of each repository was saved, and when the run ended, and GithubBackupFailed, GithubBackupStale and GithubBackupMissing tell Slack (paulgsc/server#1632): live once home has run its first night. They will not see a run that saved less than GitHub has and still reads as saved, and nothing is told while home itself is off.",
           "status": "planned",
           "tracked": "some-ui#4151"
         }
@@ -8254,7 +8265,7 @@
     {
       "id": "home-server",
       "name": "Home's server process itself, which serves home and runs most of its workers",
-      "why": "Its shipped build aborts on a panic, so one anywhere in it ends the whole process, and Docker starts it again, usually before FileHostDown's two minutes are up, and the dashboard's restart count can't tell a deploy from a crash. So it leaves itself a small note as it panics, and reports the panic once at its next start (the owner, 2026-12-22, server#1186). The renders intake runs the same build in a process of its own, and keeps a note of its own. Home doesn't have it yet: its server image on 2026-12-22 (releases 387 and 388) was built before it.",
+      "why": "Its shipped build aborts on a panic, so one anywhere in it ends the whole process, and Docker starts it again, usually before FileHostDown's two minutes are up, and the dashboard's restart count can't tell a deploy from a crash. So it leaves itself a small note as it panics, and reports the panic once at its next start (the owner, 2026-12-22, server#1186). The renders intake runs the same build in a process of its own, and keeps a note of its own. Home's server image on 2026-12-22 (releases 387 and 388) was built before it.",
       "serves": [],
       "witnesses": ["ER1"],
       "segments": [
