@@ -1,5 +1,5 @@
 /**
- * Settings' clear of finished sessions home holds (`../clear`, LA8): it
+ * Settings' clear of finished sessions home holds (`../clear`, LA23): it
  * reads back each finished session, lets go of those home holds exactly as
  * the phone does, and says how it ended. Which sessions may leave, and that
  * home must hold one as it is, is `sessions.test.ts`'s; the lines it says

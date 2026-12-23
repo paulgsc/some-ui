@@ -139,8 +139,11 @@ const JAVA_KEY = ["ClockOutbox.java"]
 const SAID_IN_LINK = [
   "drain",
   "going",
+  "heard",
+  "kept-read",
   "practice",
   "reflections",
+  "takes-read",
   "voice",
   "voice-audio",
   "voice-candidates",
@@ -151,12 +154,23 @@ const SAID_IN_LINK = [
   "voice-run",
   "voice-watch",
 ].map((name) => `lib/home-link/${name}`)
+/** The link's modules that import one of those and hand none of it on. */
+const SAID_KEPT_IN = [
+  // Lets a week's audio go; it returns nothing.
+  "lib/home-link/phone-week-audio",
+  // Marks notes set aside, by id and when.
+  "lib/home-link/voice-marks-owed",
+  // Both take a path from `kept-read`, and answer which audio may leave.
+  "lib/home-link/week-audio",
+  "lib/home-link/went-at-close",
+]
 const SAID_READERS = [
   "components/device-home-glyph.tsx",
   "components/refused-notice.tsx",
   "components/settings/device-kept-on-home.tsx",
   "lib/idea-hearing/index.ts",
   "lib/my-data/index.ts",
+  "lib/shop-home/index.ts",
   "lib/studio-spoken/index.ts",
   "lib/take-library/index.ts",
   "lib/take-reconcile/index.ts",
@@ -274,22 +288,42 @@ function namesRecordDelete(path: string, text: string): boolean {
 }
 
 /** Every mention of `CapacitorHttp` in `text`: an import, a member, a string. */
-function nativeHttpUses(path: string, text: string): Array<string> {
+const nativeHttpUses = (path: string, text: string): Array<string> =>
+  pluginUses(path, text, "CapacitorHttp", NATIVE_HTTP)
+
+/** Every mention of the native plugin `plugin`, which only `owner` may name. */
+function pluginUses(
+  path: string,
+  text: string,
+  plugin: string,
+  owner: string
+): Array<string> {
   const found: Array<string> = []
   // oxc gives `{ CapacitorHttp }` (an import, an export, a shorthand) two
   // nodes at one place; the compiler's tree gave one.
   const seen = new Set<number>()
   const file = parse(path, text)
   walk(file, (node) => {
-    if (
-      ((node.type === "Identifier" || node.type === "JSXIdentifier") &&
-        node.name === "CapacitorHttp") ||
-      stringText(node)?.includes("CapacitorHttp") === true
-    ) {
+    // Capacitor's own is an export too, so any mention counts. The app's are
+    // reached by name alone, and a type may share it (`HomeRoute`, a kind's).
+    const named =
+      plugin === "CapacitorHttp"
+        ? ((node.type === "Identifier" || node.type === "JSXIdentifier") &&
+            node.name === plugin) ||
+          stringText(node)?.includes(plugin) === true
+        : (node.type === "MemberExpression" &&
+            !node.computed &&
+            node.property.type === "Identifier" &&
+            node.property.name === plugin) ||
+          (node.type === "Property" &&
+            node.key.type === "Identifier" &&
+            node.key.name === plugin) ||
+          stringText(node) === plugin
+    if (named) {
       if (seen.has(node.start)) return
       seen.add(node.start)
       found.push(
-        `${path}:${String(lineOf(text, node.start))} names CapacitorHttp outside ${NATIVE_HTTP} (LA22)`
+        `${path}:${String(lineOf(text, node.start))} names ${plugin} outside ${owner} (LA22)`
       )
     }
   })
@@ -673,27 +707,51 @@ describe("LA22: the pairing's key leaves the phone by one module", () => {
         )
         .sort()
     ).toEqual(CREDENTIAL_READERS)
-    expect(
-      sources.filter((f) => /["']HomeCredential["']/.test(read(f)))
-    ).toEqual(["lib/home-link/credential.ts"])
+    const owner = "lib/home-link/credential.ts"
+    const uses = (f: string): Array<string> =>
+      pluginUses(f, read(f), "HomeCredential", owner)
+    expect(sources.filter((f) => f !== owner).flatMap(uses)).toEqual([])
+    expect(uses(owner).length).toBeGreaterThan(0)
   })
 
   it("opens a native connection only through HomeRoutes, for native-http and Clock's sensed records", () => {
-    expect(sources.filter((f) => /["']HomeRoute["']/.test(read(f)))).toEqual([
-      "lib/device-backend/native-http/route.ts",
-    ])
-    const java = readdirSync(JAVA).filter((f) => f.endsWith(".java"))
+    const owner = "lib/device-backend/native-http/route.ts"
+    const uses = (f: string): Array<string> =>
+      pluginUses(f, read(f), "HomeRoute", owner)
+    expect(sources.filter((f) => f !== owner).flatMap(uses)).toEqual([])
+    expect(uses(owner).length).toBeGreaterThan(0)
+    // It takes any address and headers, so only the module that checks them
+    // may call it.
+    expect(
+      sources.filter(
+        (f) =>
+          valueImportsOf(
+            f,
+            read(f),
+            (m) => m === "lib/device-backend/native-http/route"
+          ).length > 0
+      )
+    ).toEqual([NATIVE_HTTP])
+    const java = readdirSync(JAVA, {
+      recursive: true,
+      encoding: "utf8",
+    }).filter((f) => f.endsWith(".java"))
+    // Without its comments, so a line commented out is a line gone.
+    const code = (f: string): string =>
+      readFileSync(join(JAVA, f), "utf8")
+        .replace(/\/\*[\s\S]*?\*\//g, "")
+        .replace(/^\s*\/\/.*$/gm, "")
     const naming = (what: RegExp): Array<string> =>
-      java.filter((f) => what.test(readFileSync(join(JAVA, f), "utf8"))).sort()
-    expect(naming(/openConnection\(|OkHttp|new Socket\(/)).toEqual(
+      java.filter((f) => what.test(code(f))).sort()
+    expect(naming(/openConnection\(|openStream\(|OkHttp|new Socket\(/)).toEqual(
       JAVA_CONNECTS
     )
     expect(naming(/HomeRoutes\.(?:route|send|exchange)\(/)).toEqual(JAVA_ROUTES)
     expect(naming(/HomeCredentialPlugin\.storedPairing\(/)).toEqual(JAVA_KEY)
-    expect(readFileSync(join(JAVA, "HomeRoutes.java"), "utf8")).toContain(
+    expect(code("HomeRoutes.java")).toContain(
       "connection.setInstanceFollowRedirects(false)"
     )
-    expect(readFileSync(join(JAVA, "ClockOutbox.java"), "utf8")).toContain(
+    expect(code("ClockOutbox.java")).toContain(
       'if (!base.startsWith("https://")) return;'
     )
   })
@@ -886,6 +944,15 @@ describe("LA24: a reflection goes past home only in the ways listed", () => {
         .map((f) => f.replace(/\.ts$/, ""))
         .filter((m) => !SAID_IN_LINK.includes(m))
     ).toEqual(["lib/home-link/words"])
+    // Nor may one pass on what another of them holds, unless it hands none on.
+    expect(
+      sources
+        .filter((f) => f.startsWith("lib/home-link/"))
+        .filter((f) => imports(f, (m) => SAID_IN_LINK.includes(m)))
+        .map((f) => f.replace(/\.ts$/, ""))
+        .filter((m) => !SAID_IN_LINK.includes(m))
+        .sort()
+    ).toEqual(SAID_KEPT_IN)
   })
 
   it("has no oxlint-disable of the import lists where they apply", () => {
@@ -1018,6 +1085,14 @@ describe("the checks themselves", () => {
         'import { Capacitor } from "@capacitor/core"; Capacitor.Plugins.CapacitorHttp; Capacitor.Plugins["CapacitorHttp"]'
       )
     ).toHaveLength(2)
+    expect(
+      pluginUses(
+        "x.ts",
+        'Capacitor.Plugins.HomeCredential.read(); const said = "HomeCredential was lost"',
+        "HomeCredential",
+        "y.ts"
+      )
+    ).toHaveLength(1)
     expect(
       valueImportsOf(
         "x.ts",

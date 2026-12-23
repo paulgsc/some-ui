@@ -1,8 +1,8 @@
 /**
  * The phone's link to its home server: pairing, unpairing, the sync, the
  * clear of finished sessions home holds and the study list's "Let it go",
- * one at a time, each started by a tap (LA22 and
- * LA23, docs/learner-data-authority.md); the drain of everything the
+ * one at a time, each started by a tap (whose key, LA22;
+ * what leaves the phone, LA23; docs/learner-data-authority.md); the drain of everything the
  * phone keeps (aph, the Jobs record, Practice's record, voice notes, Rust
  * Rounds' rounds, whose run also brings home's rounds and runs back), which
  * a paired phone sends on its own while the app is open (`./lanes`, LA15);

@@ -169,7 +169,7 @@ Which authority a build starts in depends on what it can reach (`Backend`):
 |                                                      | Goes to                                                 | How                                                                                                                                                                                                                                 |
 | ---------------------------------------------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Written reflections, their text alone                | the Jobs mailbox (Cloudflare), then the routine's model | home hands each on once it holds it (owner, D2 on #2174); never the one-tap answers (LA24)                                                                                                                                          |
-| Asks for the next scene, their stamp and markdown    | the same                                                | the same; the scene notes an ask names stay on home, and the routine reads home's words for them; or the clipboard, when the owner taps Copy the prompt                                                                             |
+| Asks for the next scene, their stamp and markdown    | the same                                                | the same; the scene notes an ask names stay on home, and the routine reads home's words for them                                                                                                                                    |
 | The Jobs decisions and scouts files                  | the same                                                | the phone files each with home, which hands it on                                                                                                                                                                                   |
 | Rust Rounds' asks of the routine                     | the same                                                | the ask, and the pasted error a `try` ask names; a `reading` ask names the reflection said on that week, whose words go as below                                                                                                    |
 | Notes on the weekly feeds' episodes                  | the same                                                | the note, for the feeds home hands on; the others stay on home                                                                                                                                                                      |
@@ -179,6 +179,8 @@ Which authority a build starts in depends on what it can reach (`Backend`):
 | The LeetType session log                             | the same                                                | for home's owner alone, each finished session, built from what home holds. **A spoken answer's ticks stay out of that log** for this reason: they go home on their own, as a study note, and putting them in it is the owner's call |
 | What home heard in a voice note                      | the same                                                | the words, never the audio (paulgsc/server `docs/identity.md`, invariant 19)                                                                                                                                                        |
 | What the owner shares                                | wherever they pick                                      | Android's share sheet (`lib/share-files`), on a tap; a copy, which lets nothing go                                                                                                                                                  |
+| What the owner copies                                | the clipboard, on a tap                                 | the scene's prompt; Rust Rounds' "Copy for a tutor", its log with each voice note's words; other Copy buttons                                                                                                                       |
+| Each Snips capture's list                            | the Jobs mailbox                                        | sample data, nothing of the owner's                                                                                                                                                                                                 |
 | Jobs notices                                         | Google (Firebase Messaging)                             | home sends fixed words; the phone's token goes to Google and home                                                                                                                                                                   |
 | Text read aloud                                      | whoever makes the browser's voice                       | only where that voice runs online                                                                                                                                                                                                   |
 | The asks, GitHub's public issues (the desktop web's) | nothing goes                                            | read without credentials each time Asks opens; what the owner types there stays in the tab, blanked of anything shaped like a key, until they copy it (C1096)                                                                       |
@@ -1223,12 +1225,13 @@ say is that no other path opens it:
   both send it only to the base stored with it, over `https:`, following no
   redirect. The page's is `lib/device-backend/native-http`, the one module that
   names Capacitor's native HTTP (`CapacitorHttp`) and the app's own `HomeRoute`
-  plugin, whose index only `lib/home-link/index.ts` imports as a value
-  (`homeRequest` refuses a credentialed `http:` URL). The other is Java's
-  `ClockOutbox.sendHeld`, which sends Clock's sensed records with the app
-  closed (C2254), reads the key by `HomeCredentialPlugin.storedPairing`, and
+  plugin; only `lib/home-link/index.ts` imports its index as a value, and only
+  that index its `route` (`homeRequest` refuses a credentialed `http:` URL). The other is Java's
+  `ClockOutbox.sendHeld`, which sends Clock's sensed records as they come, the
+  app open or closed (C2254), reads the key by `HomeCredentialPlugin.storedPairing`, and
   sends nothing to a base that is not `https:`. Both go out by `HomeRoutes` or
-  Capacitor's, and nothing else in the app opens a native connection. In the
+  Capacitor's, and nothing else in the app's own code opens a native
+  connection (Firebase's SDK reaches Google for Jobs notices). In the
   page, only `lib/home-link/index.ts` and `live-pairing.ts` import the key's
   port (`lib/home-link/credential`). The sync of published lessons and the ask
   whether home works with this build (`GET /compat`) carry no key.
@@ -1246,7 +1249,8 @@ say is that no other path opens it:
   pass (Android 13+).
 - _Falsified by:_ a hunk that removes or widens `NATIVE_HTTP_CALLERS`,
   `CREDENTIAL_READERS`, `JAVA_CONNECTS`, `JAVA_ROUTES` or `JAVA_KEY`, or the
-  checks of who names `CapacitorHttp` or `HomeRoute`, reads `livePairing`, asks
+  checks of who names `CapacitorHttp`, `HomeRoute` or `HomeCredential` or
+  imports `native-http/route`, reads `livePairing`, asks
   `/auth/session` or asks `/compat`, in
   `lib/serving-privacy/__tests__/egress-choke-points.test.ts`; one that passes
   `token` on a sync's `get` or on `look`, or with a URL not built from the
@@ -1293,7 +1297,8 @@ says it holds, and LA13 how a voice note gets home.
 - _Claim:_ on a paired phone, a record or recording kept for home is removed
   from the phone for home's sake only once home has answered, under the pairing
   the phone holds now or an earlier one to the same home and account (MP1,
-  `readSent` in `lib/home-link/sent.ts`), that it holds that very item: a session read back
+  `readSent` in `lib/home-link/sent.ts`), that it holds that very
+  item: for example, a session read back
   equal to the phone's (`confirmHeld`, `sameRecord`) and unchanged since
   (`letGoUnchanged`); a written reflection or an ask home answered with exactly
   as sent (`heldWritten` for `trimOffline`, `heldPrompts` for
@@ -1331,7 +1336,8 @@ says it holds, and LA13 how a voice note gets home.
   the one its question was given, or drops what that question promises
   (`LET_GO.question`, `LET_GO.room.question`); or one that widens
   `LET_GO_CALLERS`, or who may import `study-let-go`, `clear` or `let-go`, in
-  `egress-choke-points`.
+  `egress-choke-points`; or one that deletes, renames or moves anything this
+  claim names without carrying the claim to its new place.
 - _Scope:_ `apps/www/src`. A cap on what the phone keeps is not this
   invariant's: each store says its own, and may only make room with what home
   holds.
@@ -1370,7 +1376,7 @@ says it holds, and LA13 how a voice note gets home.
   or show them may import from `@/` only `REFLECTION_MAY_IMPORT`, and nothing
   from `fetch-kit` or `@capacitor`; and one in `egress-choke-points`
   (`SAID_READERS`) holds who may import the home link's modules that hold what
-  the owner said (`SAID_IN_LINK`). They guard the ways past home (the share sheet and Drive
+  the owner said (`SAID_IN_LINK`), home's words for it included. They guard the ways past home (the share sheet and Drive
   behind it, the clipboard, a downloaded file, a link, a request to a third
   party, the mailbox); they are no limit on sending to home.
 - _Falsified by:_ a hunk that removes or narrows either LA24 block in
@@ -1383,7 +1389,9 @@ says it holds, and LA13 how a voice note gets home.
   or a value built from one to such a way; one that lets `writtenToSend` pass a
   reflection whose `body.kind` is not `text`, or puts the one-tap answers in
   the body of a request home hands on; or one that passes an ask or its text to
-  anything that shares, copies or downloads it, but for "Copy the prompt".
+  anything that shares, copies or downloads it, but for "Copy the prompt"; or one that deletes,
+  renames or moves anything this claim names without carrying the claim to its
+  new place.
 - _Scope:_ `apps/www/src`. What home hands on is `paulgsc/server`'s
   (`docs/identity.md`, invariants 19, 29 and 31).
 - _Why not enforced:_ the imports are, by lint, and

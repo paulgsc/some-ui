@@ -103,7 +103,7 @@
     ],
     "passedOn": {
       "$comment": "Whether these count as 'shared' on Play's form is the owner's call (ask #3910): Play does not count a transfer to a service provider acting on the developer's behalf as sharing, and CLAUDE.md counts the Jobs mailbox and a routine's model as third parties.",
-      "jobsMailbox": "home passes written reflections' text, asks for the next scene, the Jobs decisions and scouts files, finished LeetType sessions, the words home heard in voice notes (never the audio), notes on the weekly feeds' episodes, Rust Rounds' asks with an error pasted beside one, Studio takes marked ready for pickup, and which of the routine's lessons were opened, to the Jobs mailbox on Cloudflare, where the owner's routine reads them (docs/learner-data-authority.md)",
+      "jobsMailbox": "home passes written reflections' text, asks for the next scene, the Jobs decisions and scouts files, finished LeetType sessions, the words home heard in voice notes (never the audio), notes on the weekly feeds' episodes, Rust Rounds' asks with an error pasted beside one, Studio takes marked ready for pickup, which of the routine's lessons were opened, and home's index of what the routines made (open job picks with their title, company and link, and the ids of reflections, sessions and voice notes), to the Jobs mailbox on Cloudflare, where the owner's routine reads them (docs/learner-data-authority.md)",
       "routineModel": "the owner's routine reads what the Jobs mailbox holds and hands it to its model to work on",
       "google": "Firebase Messaging's installation ID and token go to Google to deliver Jobs notices, and each notice passes through Google on its way to the phone"
     }

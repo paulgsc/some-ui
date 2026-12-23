@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  *
- * LA8 on the phone's Settings: opening it reads only the phone's own pairing
+ * LA22 and LA23 on the phone's Settings: opening it reads only the phone's own pairing
  * and sends nothing; the destination is named before any tap; signing out and
  * the clear of finished sessions home holds each take a second, deliberate
  * press, and the clear only reads home, letting go of nothing it does not
