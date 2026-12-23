@@ -15,7 +15,7 @@
  *   holds the ask that carried it, or once home holds it and it is out of the
  *   draft. Until then it counts toward the phone's `SCENE_NOTES_KEPT`; past
  *   them a new note makes room by letting go the oldest of those home holds
- *   that `letGo` would let go, and is refused while there is none (`full`).
+ *   that `letGo` would let go, and is refused while there is none (`noRoom`).
  * - **Where each note is kept**, and since when, is read from the voice
  *   lane (`kept`, MIC3).
  */
@@ -27,6 +27,7 @@ import type { SceneNote, SceneVoice, SceneVoiceSnapshot } from "@some-ui/topik"
 import type {
   BlobShelf,
   MicOwner,
+  NoRoom,
   PatternTake,
   Player,
   StartRecording,
@@ -34,9 +35,14 @@ import type {
   TakeKept,
   TakePatternOptions,
 } from "@some-ui/voice-capture"
-import { ONE_TAKE, shelveTake, takePattern } from "@some-ui/voice-capture"
+import {
+  noRoomWhile,
+  ONE_TAKE,
+  shelveTake,
+  takePattern,
+} from "@some-ui/voice-capture"
 
-import { homeHolds, makesRoom } from "@/lib/takes-desk/runtime"
+import { makesRoom, takeAtHome } from "@/lib/takes-desk/runtime"
 import type { MarkOwing } from "@/lib/voice-marks"
 import { setAsideOwing } from "@/lib/voice-marks"
 
@@ -141,19 +147,25 @@ export function createSceneVoice(ports: SceneVoicePorts): PhoneSceneVoice {
   const leaves = (note: KeptSceneNote): boolean =>
     note.prompted === true || !inDraft(note)
   /** The note a new one makes room by letting go at the phone's cap, if any. */
-  const roomFor = (): KeptSceneNote | null => {
+  const roomFor = (
+    held: (id: string) => boolean = (id) =>
+      takeAtHome(ports.kept(id)) === "held"
+  ): KeptSceneNote | null => {
     const notes = ports.notes.read()
     return makesRoom(
       notes,
       SCENE_NOTES_KEPT,
-      (id) =>
-        notes.some((note) => note.id === id && leaves(note)) &&
-        homeHolds(ports.kept(id)),
+      (id) => notes.some((note) => note.id === id && leaves(note)) && held(id),
       (note) => Date.parse(note.at ?? new Date(0).toISOString())
     )
   }
-  const full = (): boolean =>
-    ports.notes.read().length >= SCENE_NOTES_KEPT && roomFor() === null
+  const noRoom = (): NoRoom | null =>
+    ports.notes.read().length < SCENE_NOTES_KEPT
+      ? null
+      : noRoomWhile<string>(
+          (held) => roomFor(held) !== null,
+          (id) => takeAtHome(ports.kept(id))
+        )
 
   const pattern = takePattern(
     {
@@ -165,7 +177,7 @@ export function createSceneVoice(ports: SceneVoicePorts): PhoneSceneVoice {
       player: ports.player,
       // `sweepSceneVoice` clears what a failed listing leaves.
       keep: (take, _answers, supersedes, done) => {
-        if (full()) {
+        if (noRoom() !== null) {
           done({ outcome: "full" })
           return
         }
@@ -226,7 +238,7 @@ export function createSceneVoice(ports: SceneVoicePorts): PhoneSceneVoice {
         .map(({ id, durationMs, mimeType }) => ({ id, durationMs, mimeType })),
       takes: listed(notes),
       taking: pattern.getSnapshot().take.kind !== "idle",
-      full: full(),
+      noRoom: noRoom(),
     }
   }
   let snapshot = snapshotOf()

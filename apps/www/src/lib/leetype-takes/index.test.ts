@@ -2,14 +2,14 @@
  * @vitest-environment jsdom
  */
 
+import type { BlobShelf, HomeHolds } from "@some-ui/voice-capture"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import type { BlobShelf } from "@some-ui/voice-capture"
 import { memorySaving, memoryShelf } from "@some-ui/voice-capture/testing"
 
 import {
   leetypeDesk,
-  leetypeNotesHeldByHome,
+  leetypeNotesAtHome,
   spokenTakesOn,
 } from "@/lib/leetype-takes"
 
@@ -30,7 +30,7 @@ const NOTE = {
 
 beforeEach(() => {
   localStorage.clear()
-  leetypeNotesHeldByHome(() => (): boolean => false)
+  leetypeNotesAtHome(() => (): HomeHolds => "notHeld")
   shelf = memoryShelf()
   spoken = spokenTakesOn(leetypeDesk(memorySaving(shelf)))
 })
@@ -49,7 +49,10 @@ describe("phoneSpokenTakes", () => {
     for (let index = 0; index < 40; index++) {
       takes.note({ ...NOTE, typed: String(index) })
     }
-    expect(takes.getSnapshot()).toMatchObject({ full: true, notesFull: true })
+    expect(takes.getSnapshot()).toMatchObject({
+      noRoom: "untilHome",
+      noNoteRoom: "untilHome",
+    })
     takes.note({ ...NOTE, typed: "one too many" })
     const { notes } = await spoken.leetypeTakesForExport()
     expect(notes).toHaveLength(40)
@@ -71,12 +74,12 @@ describe("phoneSpokenTakes", () => {
         .filter(({ typed }) => typed === "3" || typed === "7")
         .map(({ id }) => id)
     )
-    leetypeNotesHeldByHome(
+    leetypeNotesAtHome(
       () =>
-        (id): boolean =>
-          home.has(id)
+        (id): HomeHolds =>
+          home.has(id) ? "held" : "notHeld"
     )
-    expect(takes.getSnapshot()).toMatchObject({ notesFull: false })
+    expect(takes.getSnapshot()).toMatchObject({ noNoteRoom: null })
     expect(takes.note({ ...NOTE, typed: "forty-one" })).toBe(true)
     const typed = (await spoken.leetypeTakesForExport()).notes.map(
       ({ typed: t }) => t
@@ -88,6 +91,23 @@ describe("phoneSpokenTakes", () => {
     expect(typed).toContain("0")
   })
 
+  it("says it is checking while the phone doesn't know what home holds, and lets none go (PO1, #4198)", async () => {
+    leetypeNotesAtHome(() => (): HomeHolds => "unread")
+    const takes = spoken.phoneSpokenTakes()
+    for (let index = 0; index < 40; index++) {
+      takes.note({ ...NOTE, typed: String(index) })
+    }
+    expect(takes.getSnapshot()).toMatchObject({
+      noRoom: "checking",
+      noNoteRoom: "checking",
+    })
+    expect(takes.note({ ...NOTE, typed: "one too many" })).toBe(false)
+    const { notes } = await spoken.leetypeTakesForExport()
+    expect(notes.map(({ typed }) => typed)).toContain("0")
+    leetypeNotesAtHome(() => (): HomeHolds => "held")
+    expect(takes.getSnapshot()).toMatchObject({ noRoom: null })
+  })
+
   it("tells a screen reading it when home comes to hold notes, so a full record takes an answer again (HF5)", () => {
     const takes = spoken.phoneSpokenTakes()
     for (let index = 0; index < 40; index++) {
@@ -95,13 +115,15 @@ describe("phoneSpokenTakes", () => {
     }
     const heard = vi.fn()
     const stop = takes.subscribe(heard)
-    expect(takes.getSnapshot()).toMatchObject({ notesFull: true })
-    leetypeNotesHeldByHome(() => (): boolean => true)
+    expect(takes.getSnapshot()).toMatchObject({
+      noNoteRoom: "untilHome",
+    })
+    leetypeNotesAtHome(() => (): HomeHolds => "held")
     expect(heard).toHaveBeenCalled()
-    expect(takes.getSnapshot()).toMatchObject({ notesFull: false })
+    expect(takes.getSnapshot()).toMatchObject({ noNoteRoom: null })
     stop()
     heard.mockClear()
-    leetypeNotesHeldByHome(() => (): boolean => false)
+    leetypeNotesAtHome(() => (): HomeHolds => "notHeld")
     expect(heard).not.toHaveBeenCalled()
   })
 
@@ -110,8 +132,8 @@ describe("phoneSpokenTakes", () => {
     expect(takes.getSnapshot()).toBe(takes.getSnapshot())
     expect(takes.getSnapshot()).toEqual({
       takes: [],
-      full: false,
-      notesFull: false,
+      noRoom: null,
+      noNoteRoom: null,
     })
   })
 })

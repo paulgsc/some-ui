@@ -8,8 +8,8 @@
  * The added sets are content, kept so the learner need not pick them again;
  * losing them costs the picking. They are a cache (C2415): at their cap
  * (`CONTENT_CACHES.wordSets`) the oldest home's Korean record holds as it is
- * leaves to make room (`setsLeaving`), as home hears it through
- * `wordSetsHeldByHome`. The others sit outside the belief envelope. The pace book is pacing and nothing more; the record is a count
+ * leaves to make room (`setsLeaving`), by what the host says home holds
+ * (`KoreanAtHome`). The others sit outside the belief envelope. The pace book is pacing and nothing more; the record is a count
  * shown to the learner; the unfinished set is a place in content, like the
  * handheld lesson's resume point; the tally is a row per sentence, which the
  * mark on a sentence reads. Losing
@@ -31,6 +31,8 @@ import {
   writeKept,
 } from "@some-ui/core-utils"
 import type { HomeHolds } from "@some-ui/voice-capture"
+import type { KoreanAtHome } from "@topik/lib/topik/adapter/korean-at-home"
+import { NOT_AT_HOME } from "@topik/lib/topik/adapter/korean-at-home"
 import type {
   AddedSet,
   WordSetsList,
@@ -110,10 +112,10 @@ export type ReadAloudStore = {
   saveSets: (sets: ReadonlyArray<AddedSet>) => boolean
   /**
    * Whether home's Korean record holds each set as it is now, as this phone
-   * last heard (`wordSetsHeldByHome`): only those may leave to make room.
-   * One reading per call.
+   * last heard (`KoreanAtHome`): only those held may leave to make room, and
+   * while it isn't known none does. One reading per call.
    */
-  heldByHome: () => (set: AddedSet) => boolean
+  atHome: () => (set: AddedSet) => HomeHolds
   /**
    * The words of sets that left the phone (C2416): each keeps its id, so a
    * later set can't take its pace by naming the id as another word.
@@ -213,20 +215,6 @@ const READERS = {
   tally: onJson(readTally),
 }
 
-/** Whether home holds a Korean entry as it is: none until the home link says. */
-let koreanHeldNow: () => (entry: KoreanEntry) => boolean = () => () => false
-
-/**
- * What home's Korean record holds, as it is, read back (www's home link):
- * only a set it holds may leave the phone to make room (C2415). `next` is
- * asked once per look, for a reading of what home holds then.
- */
-export function wordSetsHeldByHome(
-  next: () => (entry: KoreanEntry) => boolean
-): void {
-  koreanHeldNow = next
-}
-
 /** A word set as an entry of home's Korean record (KH3). */
 const setEntry = (set: AddedSet): KoreanEntry => ({
   kind: "set",
@@ -249,7 +237,8 @@ export function onReadAloudWritten(listener: () => void): () => void {
 }
 
 export function createReadAloudStore(
-  storage: KeyedStorage | null = localStorageOrNull()
+  storage: KeyedStorage | null = localStorageOrNull(),
+  entriesAtHome: KoreanAtHome["entries"] = NOT_AT_HOME.entries
 ): ReadAloudStore {
   const read = <T>(key: string, reader: Reader<T>, fallback: T): T =>
     openKept(storage, key, reader, fallback).value
@@ -328,9 +317,9 @@ export function createReadAloudStore(
     saveSetsKeepingWords: (next, words): boolean =>
       write(READ_ALOUD_STORAGE_KEYS.keptWords, READERS.keptWords, words) &&
       saveSets(next),
-    heldByHome: (): ((set: AddedSet) => boolean) => {
-      const held = koreanHeldNow()
-      return (set) => held(setEntry(set))
+    atHome: (): ((set: AddedSet) => HomeHolds) => {
+      const holds = entriesAtHome()
+      return (set) => holds(setEntry(set))
     },
     feedback: (): ReadAloudFeedback | null =>
       read(READ_ALOUD_STORAGE_KEYS.feedback, READERS.feedback, null),
@@ -355,24 +344,16 @@ export type PhoneWordSets = {
 
 /**
  * This phone's word sets, through the read-aloud store. `atHome` answers
- * whether home holds an entry as it is, asked for once per list: the reader's
- * own port, apart from `wordSetsHeldByHome`, whose no covers not known yet
- * so that nothing leaves early (PO1).
+ * whether home holds an entry as it is, asked for once per list.
  */
 export function phoneWordSets(
-  atHome: () => (entry: KoreanEntry) => HomeHolds,
+  atHome: KoreanAtHome["entries"],
   storage: KeyedStorage | null = localStorageOrNull()
 ): PhoneWordSets {
-  const store = createReadAloudStore(storage)
+  const store = createReadAloudStore(storage, atHome)
   return {
-    list: (): WordSetsList => {
-      const holds = atHome()
-      return wordSetsList(
-        store.sets(),
-        (set) => holds(setEntry(set)),
-        store.keptWords()
-      )
-    },
+    list: (): WordSetsList =>
+      wordSetsList(store.sets(), store.atHome(), store.keptWords()),
   }
 }
 

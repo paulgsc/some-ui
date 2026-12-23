@@ -15,7 +15,7 @@ describe("the page's words about the cap", () => {
     const lines = [
       SOUNDBITE_WORDS.fullReplaces,
       ...Object.values(SOUNDBITE_WORDS.whichGoes),
-      SOUNDBITE_WORDS.fullNoneHeld,
+      ...Object.values(SOUNDBITE_WORDS.fullNoneLeaves),
       SOUNDBITE_WORDS.unreadable,
     ]
     expect(

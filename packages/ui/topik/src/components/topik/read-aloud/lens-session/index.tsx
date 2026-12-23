@@ -6,11 +6,12 @@
 
 import type { JSX } from "react"
 import { useSyncExternalStore } from "react"
-import { RoomPageLink } from "@some-ui/shared"
 import type { TakePatternSnapshot } from "@some-ui/voice-capture"
 import { takeItemView } from "@some-ui/voice-capture"
 import { StepLayout } from "@topik/components/topik/handheld/step-layout"
 import { LensCard } from "@topik/components/topik/read-aloud/lens-card"
+import type { LensRecordRoomPort } from "@topik/components/topik/read-aloud/lens-record-room"
+import { LensRecordRoom } from "@topik/components/topik/read-aloud/lens-record-room"
 import { HeldResume } from "@topik/components/topik/read-aloud/rep-card"
 import { SessionHeader } from "@topik/components/topik/read-aloud/session-header"
 import { SetCard } from "@topik/components/topik/read-aloud/set-card"
@@ -31,8 +32,8 @@ const noPattern = (): TakePatternSnapshot | null => null
 
 export type LensSessionProps = UseLensSessionOptions & {
   short?: boolean
-  /** The record keeps no new entry until it is shared (Rem. 4.18). */
-  recordFull?: () => boolean
+  /** Whether the record has room for a new entry (Rem. 4.18). */
+  recordRoom?: LensRecordRoomPort
   /** What leaving returns to: read-aloud's start screen, unless said. */
   exitLabel?: string
 }
@@ -40,10 +41,10 @@ export type LensSessionProps = UseLensSessionOptions & {
 /** The set's tally under its headline, by catalogue entry. */
 const SummaryDetail = ({
   summary,
-  full,
+  room,
 }: {
   summary: ReturnType<typeof lensSummary>
-  full: boolean
+  room: LensRecordRoomPort | undefined
 }): JSX.Element => {
   return (
     <div
@@ -74,19 +75,14 @@ const SummaryDetail = ({
           {summary.asWritten.answered}
         </p>
       )}
-      {full && (
-        <p className="text-warning text-sm">
-          The record is full and keeps no new answers until a home this phone is
-          paired with has the ones on it. <RoomPageLink page="sendHome" />
-        </p>
-      )}
+      {room !== undefined && <LensRecordRoom record={room} />}
     </div>
   )
 }
 
 export const LensSession = ({
   short = false,
-  recordFull,
+  recordRoom,
   exitLabel = "Back to read-aloud",
   ...options
 }: LensSessionProps): JSX.Element => {
@@ -136,9 +132,7 @@ export const LensSession = ({
         <SetCard
           kind="summary"
           headline={`${summary.right} of ${summary.answered} right`}
-          detail={
-            <SummaryDetail summary={summary} full={recordFull?.() ?? false} />
-          }
+          detail={<SummaryDetail summary={summary} room={recordRoom} />}
           // The summary waits out its two minutes and then ends the session;
           // nothing counts down (Cor. 4.8).
           runKey={null}
@@ -188,7 +182,7 @@ export const LensSession = ({
                   takes.pattern.options
                 ),
                 taking: pattern.take.kind !== "idle",
-                full: kept.full,
+                noRoom: kept.noRoom,
                 onTap: () => vm.tapTake(),
                 onRedo: vm.tapTake,
                 onPlay: vm.playTake,

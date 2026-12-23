@@ -4,18 +4,18 @@
  * (HF5, #2180). Each goes home (www's drain, to home's Korean record as
  * `lens`), and nothing here lets an entry go before home holds it: no age,
  * and an export is a copy that lets none go (LG1). At the bound a new entry
- * makes room by letting go the oldest home holds as it is (`heldByHome`,
- * which the home link sets); while home holds none it is not kept, and
- * `full` says so, for the session to tell the learner. An entry written
+ * makes room by letting go the oldest home holds as it is (`KoreanAtHome`,
+ * the host's); while home holds none, or that isn't known yet, it is not
+ * kept, and `noRoom` says so, for the session to tell the learner. An entry written
  * again for the same item (its session, line and showing) replaces it: that
  * is the same item seen further, not more history. Kept only where the host
  * has the export to carry it (the phone app); nothing here reads it back but
- * that export and `full`, and each write kept is told to those listening
+ * that export and `noRoom`, and each write kept is told to those listening
  * (`onLensRecordWritten`), so the drain asks to send it.
  *
  * A failed write costs the next export that entry and nothing else
  * (Thm. 7.2), so it throws nothing (Prop. 7.2): a full quota, a private
- * window. `full` says so instead, as it does for a record it cannot read.
+ * window. `noRoom` says so instead, as it does for a record it cannot read.
  * Everything read is parsed; an entry that does not parse (another build's)
  * is left out of the export and kept as stored, and a record this build
  * cannot read at all is not written over.
@@ -28,6 +28,10 @@ import {
   readJson,
   writeKept,
 } from "@some-ui/core-utils"
+import type { NoRoom } from "@some-ui/voice-capture"
+import { noRoomWhile } from "@some-ui/voice-capture"
+import type { KoreanAtHome } from "@topik/lib/topik/adapter/korean-at-home"
+import { NOT_AT_HOME } from "@topik/lib/topik/adapter/korean-at-home"
 import type { LensRecordEntry } from "@topik/lib/topik/read-aloud/lens/record"
 import type { MistakeId } from "@topik/lib/topik/read-aloud/mistakes"
 import { isMistakeId } from "@topik/lib/topik/read-aloud/mistakes"
@@ -37,20 +41,6 @@ export const LENS_RECORD_KEY = "topik:lens-record"
 
 /** Rem. 4.18's bound: about seven hundred kilobytes of `localStorage`. */
 export const LENS_RECORD_MAX = 1000
-
-type Held = (entry: LensRecordEntry) => boolean
-
-// Home holds none until the home link says otherwise.
-let heldNow: () => Held = () => () => false
-
-/**
- * What home holds of the record, as it is, read back (www's home link): only
- * those may make room for a new entry at the bound. `next` is asked once per
- * look at the record, for a reading of what home holds then.
- */
-export function lensRecordHeldByHome(next: () => Held): void {
-  heldNow = next
-}
 
 /** Those told of each entry the record keeps (www's drain, to send it). */
 const written = new Set<() => void>()
@@ -66,6 +56,12 @@ export function onLensRecordWritten(listener: () => void): () => void {
   }
 }
 
+/**
+ * Why the record keeps no new entry: it is at its bound (`NoRoom`), or this
+ * phone's storage refuses it (`notKept`), which home has no part in.
+ */
+export type LensRecordRefusal = NoRoom | "notKept"
+
 export type LensRecordStore = {
   /**
    * Adds the entry, or replaces the one written for the same item; a new
@@ -73,10 +69,13 @@ export type LensRecordStore = {
    */
   add: (entry: LensRecordEntry) => void
   /**
-   * Whether a new entry would not be kept: the record is at its bound, or is
-   * one this build cannot write to, or the last write failed.
+   * Why a new entry would not be kept, or null when it would: the record is
+   * at its bound, or is one this build cannot write to, or the last write
+   * failed.
    */
-  full: () => boolean
+  noRoom: () => LensRecordRefusal | null
+  /** Calls `listener` whenever what home holds of the record may have moved. */
+  subscribe: (listener: () => void) => () => void
 }
 
 /** The record as the export writes it: each session's racing flag beside. */
@@ -180,11 +179,13 @@ function writeStored(
 
 /**
  * The stored entry a new one may replace at the bound: the earliest closed
- * of those home holds as they are; null while home holds none. An entry
- * this build cannot read is never one.
+ * of those home holds as they are (`held`); null while home holds none. An
+ * entry this build cannot read is never one.
  */
-function oldestHeld(stored: ReadonlyArray<unknown>): unknown {
-  const held = heldNow()
+function oldestHeld(
+  stored: ReadonlyArray<unknown>,
+  held: (entry: LensRecordEntry) => boolean
+): unknown {
   let oldest: { stored: unknown; closedAt: string } | null = null
   for (const candidate of stored) {
     const entry = parsed(candidate)
@@ -204,7 +205,8 @@ export function lensRecordKept(
 }
 
 export function createLensRecordStore(
-  storage: KeyedStorage | null = localStorageOrNull()
+  storage: KeyedStorage | null = localStorageOrNull(),
+  home: Pick<KoreanAtHome, "lens" | "subscribe"> = NOT_AT_HOME
 ): LensRecordStore {
   // The last write the storage refused (quota, privacy mode), until one lands.
   let refused = false
@@ -217,7 +219,8 @@ export function createLensRecordStore(
         return !earlier || !sameItem(earlier, entry)
       })
       if (kept.length >= LENS_RECORD_MAX) {
-        const room = oldestHeld(kept)
+        const atHome = home.lens()
+        const room = oldestHeld(kept, (e) => atHome(e) === "held")
         if (room === null) return
         kept = kept.filter((candidate) => candidate !== room)
       }
@@ -225,15 +228,16 @@ export function createLensRecordStore(
       if (refused) return
       for (const listener of written) listener()
     },
-    full: (): boolean => {
+    noRoom: (): LensRecordRefusal | null => {
       const stored = readStored(storage)
-      return (
-        refused ||
-        !stored.writable ||
-        (stored.value.length >= LENS_RECORD_MAX &&
-          oldestHeld(stored.value) === null)
+      if (refused || !stored.writable) return "notKept"
+      if (stored.value.length < LENS_RECORD_MAX) return null
+      return noRoomWhile<LensRecordEntry>(
+        (leaves) => oldestHeld(stored.value, leaves) !== null,
+        home.lens()
       )
     },
+    subscribe: home.subscribe,
   }
 }
 

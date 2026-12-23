@@ -33,7 +33,12 @@
  *   (`readAudio`) and plays home's.
  */
 import { assertNever } from "@some-ui/core-utils"
-import type { PatternTake, PlayEffect, PlaySlice } from "@some-ui/voice-capture"
+import type {
+  NoRoom,
+  PatternTake,
+  PlayEffect,
+  PlaySlice,
+} from "@some-ui/voice-capture"
 import {
   audioRead,
   played,
@@ -181,11 +186,11 @@ const sameQuery = (a: LibraryQuery, b: LibraryQuery): boolean =>
 /** The most characters a search may hold, as home takes one. */
 export const SEARCH_MAX = 200
 
-/** The phone's own takes with no scene, and whether it has room for another. */
+/** The phone's own takes with no scene, and why it keeps no other. */
 export type LibraryPhoneSnapshot = {
   readonly takes: ReadonlyArray<PatternTake>
-  /** No new take can be kept until home holds some of those kept. */
-  readonly full: boolean
+  /** Why no new take can be kept; null while there is room or it can be made. */
+  readonly noRoom: NoRoom | null
 }
 
 const onHome = (take: PatternTake): boolean => take.kept?.place === "home"

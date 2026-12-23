@@ -9,18 +9,20 @@
  * read it back, and a changed entry goes again.
  *
  * Phone to home only. What home holds, as it is, may leave the phone to make
- * room at the record's bound (topik's `lensRecordHeldByHome`, which
- * `./voice-held` hands `lensEntriesHeld`); nothing here lets anything go.
+ * room at the record's bound (topik's `KoreanAtHome`, which
+ * `components/player/device-routine-files` hands `lensEntriesAtHome`);
+ * nothing here lets anything go.
  */
 import type { HomeCall } from "@some-ui/core-utils"
 import { localStorageOrNull } from "@some-ui/core-utils"
 import type { LensRecordExport } from "@some-ui/topik"
+import type { HomeHolds } from "@some-ui/voice-capture"
 
 import { pairing } from "./index"
 import type { EachSent, LogReport } from "./leetype-log"
 import { entryCarries, sendEach } from "./leetype-log"
 import type { Sent } from "./sent"
-import { fingerprintOf, heldUnder } from "./sent"
+import { fingerprintOf, homeHolds, sentUnder } from "./sent"
 
 export type LensEntry = LensRecordExport["entries"][number]
 
@@ -70,10 +72,14 @@ export async function sendLens(
 
 /**
  * Whether the paired home holds each entry as it is now, as this phone last
- * heard: none while unpaired. One reading, made once per look at the record.
+ * heard: none while unpaired, and `unread` while the phone still reads its
+ * pairing (PO1), so none leaves then. One reading, made once per look at the record.
  */
-export function lensEntriesHeld(): (entry: LensEntry) => boolean {
-  const sent = heldUnder(localStorageOrNull(), pairing())
-  if (sent === null) return () => false
-  return (entry) => sent.lens[lensKey(entry)] === lensDigest(entry)
+export function lensEntriesAtHome(): (entry: LensEntry) => HomeHolds {
+  const sent = sentUnder(localStorageOrNull(), pairing())
+  return (entry) =>
+    homeHolds(
+      sent,
+      (memory) => memory.lens[lensKey(entry)] === lensDigest(entry)
+    )
 }

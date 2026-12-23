@@ -1,10 +1,12 @@
 import type { JSX } from "react"
+import type { KeyedStorage } from "@some-ui/core-utils"
 import type { EngagementEvent } from "@some-ui/engagement"
 import { setEngagementSink } from "@some-ui/engagement"
 import { addFailureSink } from "@some-ui/intent-kit"
 import { elsewhere } from "@some-ui/shared"
 import type { Speaker } from "@some-ui/speech"
 import { memoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
+import type { HomeHolds } from "@some-ui/voice-capture"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import {
   act,
@@ -29,11 +31,11 @@ import {
 } from "@topik/lib/topik/adapter/pasted-lesson"
 import type { PortionOrderStore } from "@topik/lib/topik/adapter/portion-order"
 import { createPortionOrderStore } from "@topik/lib/topik/adapter/portion-order"
-import type { ReadAloudStore } from "@topik/lib/topik/adapter/read-aloud-store"
-import {
-  createReadAloudStore,
-  wordSetsHeldByHome,
+import type {
+  KoreanEntry,
+  ReadAloudStore,
 } from "@topik/lib/topik/adapter/read-aloud-store"
+import { createReadAloudStore } from "@topik/lib/topik/adapter/read-aloud-store"
 import type {
   ArrivedStore,
   OpenedStore,
@@ -66,11 +68,28 @@ import {
   LEVEL_ONE_SET,
   STARTER_SET,
 } from "@topik/lib/topik/read-aloud/repo-sets"
+import { SET_WORDS } from "@topik/lib/topik/read-aloud/set-words"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import type { LessonOpening } from "."
 import { HandheldLesson } from "."
 import { fixtureMetadataRepository, fixtureTopikRepository } from "./fixture"
+
+const noneHeld = (): HomeHolds => "notHeld"
+/** What home is said to hold, read at each look, as the phone's link says it. */
+let holds: (entry: KoreanEntry) => HomeHolds = noneHeld
+const homeHolds = (held: (entry: KoreanEntry) => boolean): void => {
+  holds = (entry): HomeHolds => (held(entry) ? "held" : "notHeld")
+}
+
+/** The read-aloud store over `storage`, on a phone whose home says `holds`. */
+const storeOn = (storage: KeyedStorage): ReadAloudStore =>
+  createReadAloudStore(
+    storage,
+    () =>
+      (entry): HomeHolds =>
+        holds(entry)
+  )
 
 type RenderOptions = {
   metadataRepository?: ITopikMetadataRepository
@@ -252,7 +271,7 @@ describe("HandheldLesson", () => {
   it("has nothing to read aloud until a word set is added, and says where words come from", async () => {
     renderLesson({
       speaker: voice(() => Promise.resolve({ kind: "heard" })),
-      readAloudStore: createReadAloudStore(memoryStorage()),
+      readAloudStore: storeOn(memoryStorage()),
     })
     await writeYourOwnButton()
     expect(screen.queryByRole("button", { name: /Read aloud/ })).toBeNull()
@@ -263,7 +282,7 @@ describe("HandheldLesson", () => {
   })
 
   it("asks the grammar lens about a lens set's lines from every set as one", async () => {
-    const store = createReadAloudStore(memoryStorage())
+    const store = storeOn(memoryStorage())
     store.saveSets([
       { deck: LEVEL_ONE_SET, addedAt: "", openedAt: "", archivedAt: null },
       { deck: LEVEL_ONE_LENS_SET, addedAt: "", openedAt: "", archivedAt: null },
@@ -278,7 +297,7 @@ describe("HandheldLesson", () => {
   })
 
   it("opens the read-aloud drill at the level held, and comes back", async () => {
-    const store = createReadAloudStore(memoryStorage())
+    const store = storeOn(memoryStorage())
     store.saveSets([
       { deck: STARTER_SET, addedAt: "", openedAt: "", archivedAt: null },
       { deck: LEVEL_ONE_SET, addedAt: "", openedAt: "", archivedAt: null },
@@ -303,7 +322,7 @@ describe("HandheldLesson", () => {
   })
 
   it("adds a word set from storage: it waits at the top, says what it answers, and opens on its own words", async () => {
-    const store = createReadAloudStore(memoryStorage())
+    const store = storeOn(memoryStorage())
     renderLesson({
       speaker: voice(() => Promise.resolve({ kind: "heard" })),
       readAloudStore: store,
@@ -387,7 +406,7 @@ describe("HandheldLesson", () => {
   })
 
   it("brings what the routine left onto a full phone by letting the oldest home holds leave, and says so (KH6, C2509)", async () => {
-    const store = createReadAloudStore(memoryStorage())
+    const store = storeOn(memoryStorage())
     store.saveSets(
       Array.from({ length: 50 }, (_, index) => ({
         deck: {
@@ -400,7 +419,7 @@ describe("HandheldLesson", () => {
         archivedAt: null,
       }))
     )
-    wordSetsHeldByHome(() => (): boolean => true)
+    homeHolds((): boolean => true)
     try {
       renderLesson({
         homeSets: PAIRED,
@@ -427,7 +446,7 @@ describe("HandheldLesson", () => {
         document.querySelector('[data-slot="routine-note"]')?.textContent
       ).toContain("left this phone")
     } finally {
-      wordSetsHeldByHome(() => (): boolean => false)
+      homeHolds((): boolean => false)
     }
   })
 
@@ -446,7 +465,7 @@ describe("HandheldLesson", () => {
     }))
 
   it("brings every scene home's answer names onto the phone, an open asked for at once included (KH6)", async () => {
-    const store = createReadAloudStore(memoryStorage())
+    const store = storeOn(memoryStorage())
     renderLesson({
       homeSets: PAIRED,
       speaker: voice(() => Promise.resolve({ kind: "heard" })),
@@ -470,7 +489,7 @@ describe("HandheldLesson", () => {
   })
 
   it("brings in each scene that fits, one whole scene at a time, and never one already opened (KH6)", async () => {
-    const store = createReadAloudStore(memoryStorage())
+    const store = storeOn(memoryStorage())
     store.saveSets(fillers(48))
     const opened = createOpenedStore(memoryStorage())
     opened.markOpened("scene/scene-old.json")
@@ -499,7 +518,7 @@ describe("HandheldLesson", () => {
   })
 
   it("brings a scene in once: one that came in and left to make room stays left, whatever home's sets say (KH6)", async () => {
-    const store = createReadAloudStore(memoryStorage())
+    const store = storeOn(memoryStorage())
     const arrived = createArrivedStore(memoryStorage())
     const feed: RoutineFeed = {
       list: () => Promise.resolve([sceneNamed("scene-a.json", "a")]),
@@ -531,7 +550,7 @@ describe("HandheldLesson", () => {
   })
 
   it("leaves a scene it can't take in yet unmarked, so a later open brings it (KH6)", async () => {
-    const store = createReadAloudStore(memoryStorage())
+    const store = storeOn(memoryStorage())
     const arrived = createArrivedStore(memoryStorage())
     const named = (decks: ReadonlyArray<unknown>): RoutineFeed => ({
       list: () =>
@@ -579,7 +598,7 @@ describe("HandheldLesson", () => {
   })
 
   it("waits while a drill reads, and brings the scene in once it ends (KH6)", async () => {
-    const store = createReadAloudStore(memoryStorage())
+    const store = storeOn(memoryStorage())
     store.saveSets([
       { deck: STARTER_SET, addedAt: "a", openedAt: "a", archivedAt: null },
     ])
@@ -612,12 +631,12 @@ describe("HandheldLesson", () => {
 
   it("says nothing on screen when an arrival that makes room can't be kept, and tells the log (KH6)", async () => {
     const storage = memoryStorage()
-    const store = createReadAloudStore(storage)
+    const store = storeOn(storage)
     store.saveSets(fillers(50))
     storage.full = true
     const failures: Array<string> = []
     const stop = addFailureSink((failure) => failures.push(failure.port))
-    wordSetsHeldByHome(() => (): boolean => true)
+    homeHolds((): boolean => true)
     try {
       renderLesson({
         homeSets: PAIRED,
@@ -635,13 +654,13 @@ describe("HandheldLesson", () => {
       expect(store.sets()).toHaveLength(50)
     } finally {
       stop()
-      wordSetsHeldByHome(() => (): boolean => false)
+      homeHolds((): boolean => false)
     }
   })
 
   it("says a picked set wasn't kept when the phone couldn't keep it, and shows nothing added", async () => {
     const storage = memoryStorage()
-    const store = createReadAloudStore(storage)
+    const store = storeOn(storage)
     storage.full = true
     renderLesson({
       speaker: voice(() => Promise.resolve({ kind: "heard" })),
@@ -661,7 +680,7 @@ describe("HandheldLesson", () => {
 
   it("leaves a scene unmarked when the phone couldn't keep its sets (KH6)", async () => {
     const storage = memoryStorage()
-    const store = createReadAloudStore(storage)
+    const store = storeOn(storage)
     const arrived = createArrivedStore(memoryStorage())
     storage.full = true
     renderLesson({
@@ -685,7 +704,7 @@ describe("HandheldLesson", () => {
     try {
       renderLesson({
         speaker: voice(() => Promise.resolve({ kind: "heard" })),
-        readAloudStore: createReadAloudStore(memoryStorage()),
+        readAloudStore: storeOn(memoryStorage()),
       })
       await screen.findByText("No dramas this week yet.")
       expect(localStorage.getItem("topik:routine-answers")).toBeNull()
@@ -697,7 +716,7 @@ describe("HandheldLesson", () => {
   })
 
   it("brings nothing in where no home is paired (KH6)", async () => {
-    const store = createReadAloudStore(memoryStorage())
+    const store = storeOn(memoryStorage())
     renderLesson({
       speaker: voice(() => Promise.resolve({ kind: "heard" })),
       readAloudStore: store,
@@ -710,7 +729,7 @@ describe("HandheldLesson", () => {
   })
 
   it("leaves what the routine left on its card, saying nothing, when home holds too few to make room (KH6)", async () => {
-    const store = createReadAloudStore(memoryStorage())
+    const store = storeOn(memoryStorage())
     const before = Array.from({ length: 50 }, (_, index) => ({
       deck: { ...STARTER_SET, id: `filler-${index}`, title: `Filler ${index}` },
       addedAt: new Date(Date.UTC(2026, 0, 1, 0, index)).toISOString(),
@@ -765,7 +784,7 @@ describe("HandheldLesson", () => {
   })
 
   it("lists what the routine left as cards: a scene's read-aloud press adds the pair and reads, a drama plays, and both are marked opened", async () => {
-    const store = createReadAloudStore(memoryStorage())
+    const store = storeOn(memoryStorage())
     const opened = createOpenedStore(memoryStorage())
     const files: ReadonlyArray<RoutineFile> = [
       {
@@ -876,7 +895,7 @@ describe("HandheldLesson", () => {
   })
 
   it("adds neither set of a pair one of which can't be read, says so over the screen, and leaves it not opened", async () => {
-    const store = createReadAloudStore(memoryStorage())
+    const store = storeOn(memoryStorage())
     const opened = createOpenedStore(memoryStorage())
     renderLesson({
       speaker: voice(() => Promise.resolve({ kind: "heard" })),
@@ -907,7 +926,7 @@ describe("HandheldLesson", () => {
   })
 
   it("opens an opened pair again, leaving the sets the phone holds as they are", async () => {
-    const store = createReadAloudStore(memoryStorage())
+    const store = storeOn(memoryStorage())
     const decks = [
       routineDeck("plans-2", "Plans"),
       routineDeck("plans-2-lens", "Plans, lens"),
@@ -942,7 +961,7 @@ describe("HandheldLesson", () => {
   })
 
   it("lists the sets home keeps that left this phone, and brings one back as it opens (KH4)", async () => {
-    const store = createReadAloudStore(memoryStorage())
+    const store = storeOn(memoryStorage())
     const here = {
       deck: STARTER_SET,
       addedAt: "2026-10-01T00:00:00.000Z",
@@ -986,7 +1005,7 @@ describe("HandheldLesson", () => {
   })
 
   it("marks what is on this phone, says how near the 50 it is, and says over the list that it is away from home (KH5)", async () => {
-    const store = createReadAloudStore(memoryStorage())
+    const store = storeOn(memoryStorage())
     store.saveSets([
       {
         deck: STARTER_SET,
@@ -1056,11 +1075,11 @@ describe("HandheldLesson", () => {
   })
 
   it("lists a set that leaves while the lesson is open under its pairing alone (KH4)", async () => {
-    const store = createReadAloudStore(memoryStorage())
+    const store = storeOn(memoryStorage())
     store.saveSets([
       { deck: STARTER_SET, addedAt: "a", openedAt: "a", archivedAt: "b" },
     ])
-    wordSetsHeldByHome(() => (): boolean => true)
+    homeHolds((): boolean => true)
     try {
       const { homeSetsWith } = renderLesson({
         speaker: voice(() => Promise.resolve({ kind: "heard" })),
@@ -1090,17 +1109,17 @@ describe("HandheldLesson", () => {
         ).toBeNull()
       })
     } finally {
-      wordSetsHeldByHome(() => (): boolean => false)
+      homeHolds((): boolean => false)
     }
   })
 
   it("counts toward the 50 just what the cap counts: an archived set home holds leaves at the next add, so it isn't counted (KH5)", async () => {
-    const store = createReadAloudStore(memoryStorage())
+    const store = storeOn(memoryStorage())
     store.saveSets([
       { deck: STARTER_SET, addedAt: "a", openedAt: "a", archivedAt: null },
       { deck: LEVEL_ONE_SET, addedAt: "b", openedAt: null, archivedAt: "c" },
     ])
-    wordSetsHeldByHome(() => (): boolean => true)
+    homeHolds((): boolean => true)
     try {
       renderLesson({
         speaker: voice(() => Promise.resolve({ kind: "heard" })),
@@ -1109,12 +1128,12 @@ describe("HandheldLesson", () => {
       const card = await screen.findByRole("button", { name: /Read aloud/ })
       expect(card.textContent).toContain("1 of 50 word sets on this phone")
     } finally {
-      wordSetsHeldByHome(() => (): boolean => false)
+      homeHolds((): boolean => false)
     }
   })
 
   it("leaves an archived set out of Read aloud and Ready for you, counting it on the phone while home has no copy, and in use again once picked again", async () => {
-    const store = createReadAloudStore(memoryStorage())
+    const store = storeOn(memoryStorage())
     store.saveSets([
       { deck: STARTER_SET, addedAt: "a", openedAt: "a", archivedAt: null },
       { deck: LEVEL_ONE_SET, addedAt: "b", openedAt: null, archivedAt: "c" },
@@ -1137,7 +1156,7 @@ describe("HandheldLesson", () => {
   })
 
   it("brings a scene's archived sets back when its scene is opened again", async () => {
-    const store = createReadAloudStore(memoryStorage())
+    const store = storeOn(memoryStorage())
     const decks = [
       routineDeck("plans-2", "Plans"),
       routineDeck("plans-2-lens", "Plans, lens"),
@@ -1176,7 +1195,7 @@ describe("HandheldLesson", () => {
   })
 
   it("adds nothing past the limit while home has a copy of none of the oldest, and says so", async () => {
-    const store = createReadAloudStore(memoryStorage())
+    const store = storeOn(memoryStorage())
     const decks = [
       routineDeck("plans-2", "Plans"),
       routineDeck("plans-2-lens", "Plans, lens"),
@@ -1216,11 +1235,11 @@ describe("HandheldLesson", () => {
   })
 
   it("says a set you'd archived left, not that it made room, when home holds it", async () => {
-    const store = createReadAloudStore(memoryStorage())
+    const store = storeOn(memoryStorage())
     store.saveSets([
       { deck: STARTER_SET, addedAt: "a", openedAt: "a", archivedAt: "b" },
     ])
-    wordSetsHeldByHome(() => (): boolean => true)
+    homeHolds((): boolean => true)
     try {
       renderLesson({
         speaker: voice(() => Promise.resolve({ kind: "heard" })),
@@ -1235,12 +1254,12 @@ describe("HandheldLesson", () => {
       expect(said.textContent).not.toContain("To make room")
       expect(store.sets().map((set) => set.deck.id)).toEqual([LEVEL_ONE_SET.id])
     } finally {
-      wordSetsHeldByHome(() => (): boolean => false)
+      homeHolds((): boolean => false)
     }
   })
 
   it("lets the oldest set home has a copy of leave to make room, and keeps every pace (C2415)", async () => {
-    const store = createReadAloudStore(memoryStorage())
+    const store = storeOn(memoryStorage())
     store.saveSets(
       Array.from({ length: 50 }, (_, index) => ({
         deck: {
@@ -1258,11 +1277,7 @@ describe("HandheldLesson", () => {
     }
     const paces = store.paces()
     // filler-0 is the oldest, and home has no copy of it.
-    wordSetsHeldByHome(
-      () =>
-        (entry): boolean =>
-          entry.key !== "filler-0"
-    )
+    homeHolds((entry): boolean => entry.key !== "filler-0")
     try {
       renderLesson({
         speaker: voice(() => Promise.resolve({ kind: "heard" })),
@@ -1281,12 +1296,33 @@ describe("HandheldLesson", () => {
       expect(ids).toContain(LEVEL_ONE_SET.id)
       expect(store.paces()).toEqual(paces)
     } finally {
-      wordSetsHeldByHome(() => (): boolean => false)
+      homeHolds((): boolean => false)
     }
   })
 
+  it("says it was still checking when fifty are kept and what home holds isn't known yet, and lets none go (PO1, #4198)", async () => {
+    const store = createReadAloudStore(
+      memoryStorage(),
+      () => (): HomeHolds => "unread"
+    )
+    store.saveSets(fillers(50))
+    renderLesson({
+      speaker: voice(() => Promise.resolve({ kind: "heard" })),
+      readAloudStore: store,
+    })
+    await pickFile(NEW_WORDS, () =>
+      Promise.resolve(JSON.stringify({ schemaVersion: 1, ...LEVEL_ONE_SET }))
+    )
+    expect(
+      await screen.findByText(SET_WORDS.noRoom.checking(50), { exact: false })
+    ).toBeTruthy()
+    const ids = store.sets().map((set) => set.deck.id)
+    expect(ids).toHaveLength(50)
+    expect(ids).toContain("filler-0")
+  })
+
   it("opens a scene on its grammar lens set from the lens's own button", async () => {
-    const store = createReadAloudStore(memoryStorage())
+    const store = storeOn(memoryStorage())
     const opened = createOpenedStore(memoryStorage())
     renderLesson({
       speaker: voice(() => Promise.resolve({ kind: "heard" })),
@@ -1337,7 +1373,7 @@ describe("HandheldLesson", () => {
     })
     renderLesson({
       speaker: voice(() => Promise.resolve({ kind: "heard" })),
-      readAloudStore: createReadAloudStore(memoryStorage()),
+      readAloudStore: storeOn(memoryStorage()),
       routineFeed: {
         list: () =>
           Promise.resolve([
@@ -1385,7 +1421,7 @@ describe("HandheldLesson", () => {
   })
 
   it("adds neither set of a pair the phone has no room for, and says what it holds", async () => {
-    const store = createReadAloudStore(memoryStorage())
+    const store = storeOn(memoryStorage())
     store.saveSets(
       Array.from({ length: 49 }, (_, at) => {
         const parsed = parseReadAloudDeck(
@@ -1437,7 +1473,7 @@ describe("HandheldLesson", () => {
     let answer: (files: ReadonlyArray<RoutineFile>) => void = () => undefined
     const { feedWith } = renderLesson({
       speaker: voice(() => Promise.resolve({ kind: "heard" })),
-      readAloudStore: createReadAloudStore(memoryStorage()),
+      readAloudStore: storeOn(memoryStorage()),
       routineFeed: {
         key: "pairing-1@1",
         list: () => Promise.resolve([drama("old.json"), drama("older.json")]),
@@ -1470,7 +1506,7 @@ describe("HandheldLesson", () => {
   it("says nothing of the routine's runs until home has told this page of them (KH6)", async () => {
     renderLesson({
       speaker: voice(() => Promise.resolve({ kind: "heard" })),
-      readAloudStore: createReadAloudStore(memoryStorage()),
+      readAloudStore: storeOn(memoryStorage()),
       // Away from home, the app just opened: an answer home didn't date.
       routineFeed: createRoutineFeed(
         {
@@ -1490,7 +1526,7 @@ describe("HandheldLesson", () => {
   it("lists nothing from the routine where the host reaches no home", async () => {
     renderLesson({
       speaker: voice(() => Promise.resolve({ kind: "heard" })),
-      readAloudStore: createReadAloudStore(memoryStorage()),
+      readAloudStore: storeOn(memoryStorage()),
     })
     await screen.findByText("No dramas this week yet.")
     expect(
@@ -1500,7 +1536,7 @@ describe("HandheldLesson", () => {
 
   it("says when the routine last ran and what it left, and puts what it left on the phone (KH6)", async () => {
     const runs = createRunLog()
-    const store = createReadAloudStore(memoryStorage())
+    const store = storeOn(memoryStorage())
     const answer = {
       files: [
         {
@@ -1568,7 +1604,7 @@ describe("HandheldLesson", () => {
   })
 
   it("opens on the next lesson when asked: the routine's newest not opened, else a set on the phone not opened, away from home too", async () => {
-    const store = createReadAloudStore(memoryStorage())
+    const store = storeOn(memoryStorage())
     const atHome = {
       files: [
         {
@@ -1626,7 +1662,7 @@ describe("HandheldLesson", () => {
     renderLesson({
       homeSets: PAIRED,
       speaker: voice(() => Promise.resolve({ kind: "heard" })),
-      readAloudStore: createReadAloudStore(memoryStorage()),
+      readAloudStore: storeOn(memoryStorage()),
       initialOpen: "next",
       routineFeed: createRoutineFeed(
         {
@@ -1667,7 +1703,7 @@ describe("HandheldLesson", () => {
   it("says what a set is for and where it takes place, and opens a lens set on the lens", async () => {
     renderLesson({
       speaker: voice(() => Promise.resolve({ kind: "heard" })),
-      readAloudStore: createReadAloudStore(memoryStorage()),
+      readAloudStore: storeOn(memoryStorage()),
     })
     await pickFile(NEW_WORDS, () =>
       Promise.resolve(
@@ -1685,7 +1721,7 @@ describe("HandheldLesson", () => {
   })
 
   it("says no pace went when a set picked again drops a word never read", async () => {
-    const store = createReadAloudStore(memoryStorage())
+    const store = storeOn(memoryStorage())
     const unread = STARTER_SET.words[0]?.id ?? ""
     renderLesson({
       speaker: voice(() => Promise.resolve({ kind: "heard" })),
@@ -1713,7 +1749,7 @@ describe("HandheldLesson", () => {
   })
 
   it("keeps the paces of words no set names yet, and lets go only what a set picked again drops", async () => {
-    const store = createReadAloudStore(memoryStorage())
+    const store = storeOn(memoryStorage())
     // One starter word, and one level-one word the starter set does not name.
     const starterWord = STARTER_SET.words[0]?.id ?? ""
     const levelOneWord =
@@ -1771,7 +1807,7 @@ describe("HandheldLesson", () => {
     })
     renderLesson({
       speaker: voice(() => Promise.resolve({ kind: "heard" })),
-      readAloudStore: createReadAloudStore(memoryStorage()),
+      readAloudStore: storeOn(memoryStorage()),
       // The last drama was at TOPIK 4, and nothing listed is.
       lastDrama: holding(),
       routineFeed: {
@@ -1843,7 +1879,7 @@ describe("HandheldLesson", () => {
       STARTER_SET.lines[n]?.korean ?? ""
 
     it("serves a bite, then the next one like it, and reads aloud that sentence alone", async () => {
-      const store = createReadAloudStore(memoryStorage())
+      const store = storeOn(memoryStorage())
       store.saveSets([
         {
           deck: STARTER_SET,
