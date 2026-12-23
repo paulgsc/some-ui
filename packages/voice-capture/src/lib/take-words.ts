@@ -84,6 +84,8 @@ export type TakeWords = {
   /** Said once a take is set aside (D3), by where it is kept. */
   readonly setAside: Readonly<Record<TakePlace, string>>
   readonly unplayable: string
+  /** The same, of a take whose audio is on home and not on this phone. */
+  readonly unplayableAway: string
   /** Every way a take ends. */
   readonly ended: TakeEndingWords
 }
@@ -154,6 +156,8 @@ export const TAKE_WORDS: TakeWords = {
     unknown: "Set aside. It's on this phone.",
   },
   unplayable: "Couldn't play that take.",
+  unplayableAway:
+    "This take is on home now, not on this phone. It plays when this phone can reach home.",
   // The pattern's row offers Redo beside the take, so it says so.
   ended: {
     ...TAKE_ENDING_WORDS,
@@ -224,9 +228,6 @@ export function takeSaid(words: TakeWords, said: TakeSaid): string {
     }
     case "setAside": {
       return words.setAside[said.place]
-    }
-    case "unplayable": {
-      return words.unplayable
     }
     default: {
       return assertNever(said)

@@ -1,0 +1,19 @@
+{
+  "id": "C2813",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/takes-desk/pattern.ts",
+    "some-ui:apps/www/src/lib/home-link/voice-let-go.ts",
+    "some-ui:packages/ui/shared/src/components/patterns/take/take-row.tsx"
+  ],
+  "chose": "Claude's reading of C2812, for the takes of Rust Rounds' week and the interview week. Only a take's audio leaves the phone, and only once home says it holds that take; the take stays listed with its length and when it was said. It leaves as soon as home has it, whether or not the week is sent yet, so a question's first take, which goes home on its own, may play only from home before the Send. A take still waiting for its Send never leaves. A Play that brings nothing back says the take is on home, not on this phone, and plays when this phone can reach home. A take whose audio left reads \"On home\" even after the phone is unpaired or paired again, since it is not on the phone. No limit is put on what waits for home: these takes leave like Rust Rounds' notes do, a full phone refuses a new take and says so, and a limit would refuse takes the owner may be making away from home for days.",
+  "options": [
+    "let the audio go once home holds the take, with no limit on what waits (chosen)",
+    "keep it until the week closes, then let it go",
+    "also refuse new takes past a number of minutes waiting for home, as game bites do"
+  ],
+  "gray": "The owner agreed that the phone may delete its copy once home has it, not when in the week that is, what the screen says away from home, or whether a limit is still wanted; they would notice each.",
+  "undo": "Drop `audioLeaves` from both weeks' desks (lib/rust-rounds, lib/interview-week), or hold their `letGo` until the week's deadline; a limit joins GWR1's family (packages/ui/game-week/src/lib/room.ts).",
+  "refs": ["#3997", "#2264"]
+}

@@ -12,7 +12,8 @@
  * HF5 #2180) is told where each is kept (`keptWhere`): what home holds may
  * make room, and a pattern desk's rows say where each take is (MIC3). A desk
  * no lane tells keeps every take on this phone, and says so. A desk whose
- * audio leaves (`audioLeaves`, Rust Rounds, RR6 #2237) lets each take's
+ * audio leaves (`audioLeaves`: Rust Rounds, RR6 #2237, and both weeks'
+ * takes, #3997) lets each take's
  * audio go once home holds it (`letGo`), keeping the take listed, and hears
  * it from home after (`audioFrom`). Phone-only (`build.paths.ts`).
  */
@@ -168,7 +169,7 @@ type DeskOptions = {
   readonly from: MarkFrom | null
   /**
    * Each take's audio leaves this phone once home holds it, and is heard
-   * from home after (Rust Rounds, RR6): the take stays listed. Without it,
+   * from home after (Rust Rounds, RR6; both weeks, #3997): the take stays listed. Without it,
    * every take's audio stays until the take does.
    */
   readonly audioLeaves?: true | undefined

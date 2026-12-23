@@ -221,6 +221,11 @@ export type PatternTake = {
   readonly deletable?: true
   /** When this phone heard home deleted it for good (MD3), as an ISO time. */
   readonly deleted?: string
+  /**
+   * Its audio left this phone once home held it, so it plays from home and
+   * only where this phone can reach it (LG1); absent while it is here.
+   */
+  readonly away?: true
 }
 
 /** What plays: nothing, a take whose audio is being read, or a take playing. */

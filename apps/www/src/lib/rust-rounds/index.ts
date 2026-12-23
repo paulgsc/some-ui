@@ -75,12 +75,15 @@ const desk = patternDesk({
  * Up to three minutes a take, under home's ceiling for a note. No count of
  * its own, as the notes' desk: only the device's room refuses a take. No
  * set-aside marks: a take here is let go only by the week's Delete, Redo or
- * clean-up before Send, for good, and only while it waits.
+ * clean-up before Send, for good, and only while it waits. Once home holds a
+ * take, its audio leaves this phone, the take staying listed and playing from
+ * home after (`audioLeaves`, LG1; #3997).
  */
 const weekDesk = patternDesk({
   key: WEEK_TAKES_KEY,
   screen: "rust-rounds.week",
   from: null,
+  audioLeaves: true,
   dbName: "some-ui.rust-week-takes",
   limits: { max: Number.POSITIVE_INFINITY, maxMs: 180_000 },
   shape: { ...ONE_TAKE, send: "on-confirm" },

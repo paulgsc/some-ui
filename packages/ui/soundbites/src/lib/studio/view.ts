@@ -531,6 +531,8 @@ export function recordTake(
       take: patternTakeOf(take, state.paired),
       playing: activity.kind === "playing" && activity.take === take.id,
       canPlay: settled && take.onPhone,
+      // Studio says its own.
+      unplayable: false,
       // Recording it again is the button's ("Tap to record again").
       canRedo: false,
       canLetGo: false,
