@@ -59,20 +59,13 @@ export const PHONE_ROOM = {
   pull: "what fills this phone",
   database: {
     name: "Sessions and records",
-    line: "Your study sessions, lessons and the other records the app keeps for itself. A finished session leaves this phone when you let it go: from your study list, by clearing finished sessions in Settings, Home, or when the phone is full and offers to.",
-    open: "Open your sessions",
+    line: "Your study sessions, lessons and the other records the app keeps for itself. A finished session leaves this phone when you let it go: from your study list, by clearing finished sessions in Settings, Home, or when the phone is full and offers to. Opens your sessions.",
   },
-  homeToo: (count: number, size: string): string =>
-    `${String(count)} home has too: ${size}`,
-  onlyHere: (count: number, size: string): string =>
-    `${String(count)} only on this phone: ${size}`,
-  /** Ones home wouldn't take: their own page lists them, and tries again where it can. */
-  notTaken: (count: number, size: string): string =>
-    `${String(count)} home wouldn't take: ${size}. Their page lists them, with Try again where it can help.`,
-  notKnown: (count: number, size: string): string =>
-    `${String(count)} not placed yet, while this phone reads where they are: ${size}`,
-  /** A kind's own page in My data, where each can be played or deleted. */
-  open: "See them",
+  /** A kind's copies home has as well; its other places are My data's words. */
+  homeToo: "Home has them too",
+  /** Ones home wouldn't take: their own page tries each again where it can. */
+  refused: "Each has Try again on its page, where that can help.",
+  unknown: "This phone is still reading where they are.",
   other: {
     name: "Everything else",
     line: "What else the app keeps for itself, and recordings My data doesn't list, such as takes not sent yet (a week's, an interview's, a new idea's), a reflection still being saved, and Studio's project takes home has, which leave as you chose in Studio.",

@@ -36,8 +36,8 @@ import type { CallDeleting } from "@/lib/my-data/call-deleting-runtime"
 import { CALL_DELETING, DELETING, itemName } from "@/lib/my-data/words"
 import { EpisodesList, useFeedVideos } from "@/components/call-videos"
 import { PairHomeLink } from "@/components/pair-home-link"
-import { MyDataHeading } from "@/components/settings/device-my-data"
 import { BIG, MyDataSheet } from "@/components/settings/device-my-data-delete"
+import { MyDataHeading } from "@/components/settings/device-my-data-parts"
 
 const WORDS = CALL_DELETING
 

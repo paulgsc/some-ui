@@ -77,6 +77,13 @@ export const KEPT_WAY_WORDS = {
   week: "Opens the week open now, or the cards when this phone has none. Earlier weeks can't be opened here yet.",
   sittings:
     "Opens the video you're making, your shows, and videos with takes still on this phone. Time spent is inside each one.",
+  /** Every recording on home, which other phones' are among. */
+  recordings: "Opens every recording home keeps, other phones' too.",
+  interviewWeek: "Opens the interview week open now.",
+  episodeNotes: "Opens the notes kept on this phone.",
+  shelf:
+    "No page lists these: keeping one more in a Korean lesson opens what you kept there.",
+  notTaken: "The page of what home keeps doesn't list the ones it didn't take.",
   noPage: "There's no page for these on this phone yet.",
   homeCant: "Home can't show these on this phone yet.",
 } as const
@@ -142,6 +149,7 @@ export const MY_DATA = {
       arrived: "By week it reached home",
       place: "By place",
     },
+    copy: "With a copy on this phone",
     list: "The recordings",
     /** What the growth chart draws, week by week, on the page it opens. */
     weekOf: (monday: string): string => `Week of ${monday}`,
@@ -349,7 +357,12 @@ export const recordingsCount = (n: number): string => counted(n, "recording")
  * What the page says about home's side when it has no numbers from home,
  * or null when it has them.
  */
-export function homeLine(home: HomeReading["kind"]): string | null {
+export function homeLine(
+  home: HomeReading["kind"],
+  counted:
+    | "what isn't on home yet"
+    | "what's on this phone" = "what isn't on home yet"
+): string | null {
   switch (home) {
     case "read": {
       return null
@@ -358,16 +371,16 @@ export function homeLine(home: HomeReading["kind"]): string | null {
       return "Asking home what it keeps…"
     }
     case "unpaired": {
-      return "This phone isn't paired with home, so only what isn't on home yet is counted. Pair on Home."
+      return `This phone isn't paired with home, so only ${counted} is counted. Pair on Home.`
     }
     case "unreachable": {
-      return "Home didn't answer, so only what isn't on home yet is counted. Drag down to try again."
+      return `Home didn't answer, so only ${counted} is counted. Drag down to try again.`
     }
     case "busy": {
-      return "This phone was busy with home just then, so only what isn't on home yet is counted. Drag down to try again in a moment."
+      return `This phone was busy with home just then, so only ${counted} is counted. Drag down to try again in a moment.`
     }
     case "older": {
-      return "Home can't say what it keeps until it runs a newer version, so only what isn't on home yet is counted."
+      return `Home can't say what it keeps until it runs a newer version, so only ${counted} is counted.`
     }
     default: {
       return assertNever(home)

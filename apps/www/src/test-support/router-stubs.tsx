@@ -30,6 +30,33 @@ export function withPlainLink(
   }
 }
 
+type ReadableLink = {
+  params?: unknown
+  search?: unknown
+  children?: ReactNode
+}
+
+/** The same, with where a link goes readable off its anchor: its `params` and `search` as JSON. */
+export function withReadableLink(
+  actual: typeof ReactRouterModule
+): typeof ReactRouterModule {
+  return {
+    ...withPlainLink(actual),
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- as `withPlainLink`'s own: Link's real signature is generic over the route tree
+    Link: (({ params, search, children, ...props }: ReadableLink) => (
+      <a
+        {...props}
+        {...{
+          params: JSON.stringify(params),
+          search: JSON.stringify(search),
+        }}
+      >
+        {children}
+      </a>
+    )) as unknown as typeof ReactRouterModule.Link,
+  }
+}
+
 /** A file route's component, for rendering it directly in a test. */
 export function routeComponent(route: {
   options: { component?: unknown }

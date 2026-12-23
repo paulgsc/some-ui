@@ -1,11 +1,12 @@
 /**
  * What fills this phone (#3976), under My data: the figure Settings shows as
  * "Everything on this phone", as a table of what holds it that adds up to
- * it (`lib/phone-room`). Each row keeps its edges (#3981): a kind of
- * recording opens its own My data page, where each can be played or deleted
- * through My data's delete and its receipt, or one home wouldn't take tried
- * again; what is only on this phone opens Settings, Home, where it is sent;
- * and copies home has too are said, with how that kind's leave (`LEAVES`).
+ * it (`lib/phone-room`). Each number is a `Figure` (EDGES, #4171; C2790): a
+ * kind of recording, and each place its copies are kept, opens My data's list
+ * of just those, where each can be played or deleted through My data's delete
+ * and its receipt, or one home wouldn't take tried again. What is only on this
+ * phone also opens Settings, Home, where it is sent, and copies home has too
+ * say how that kind's leave (`LEAVES`).
  * Nothing here deletes or lets go.
  *
  * Device build only, like `lib/phone-room` (`build.paths.ts`): render it
@@ -14,77 +15,91 @@
 import type { JSX } from "react"
 import { useEffect, useSyncExternalStore } from "react"
 import { formatSize } from "@some-ui/core-utils"
-import { Reading, RoomPageLink } from "@some-ui/shared"
-import { Link } from "@tanstack/react-router"
+import type { Figure } from "@some-ui/shared"
+import { FigureCard, pageOfView, Reading, RoomPageLink } from "@some-ui/shared"
+import type { TakePlace } from "@some-ui/voice-capture"
 
 import { hasAudience } from "@/lib/build-profile"
 import { using } from "@/lib/limits/words"
-import { KIND_NAMES } from "@/lib/my-data/words"
+import type { Where } from "@/lib/my-data"
+import { WHERE_ORDER } from "@/lib/my-data"
+import type { RecordingsView } from "@/lib/my-data/collection"
+import { KIND_NAMES, recordingsCount, WHERE_WORDS } from "@/lib/my-data/words"
 import type { Breakdown, KindRoom, PhoneRoom } from "@/lib/phone-room"
 import { phoneRoom } from "@/lib/phone-room"
+import { viewOf } from "@/lib/phone-room/model"
 import { LEAVES, PHONE_ROOM as W, UNCOUNTED } from "@/lib/phone-room/words"
 import { screenRefreshers } from "@/lib/pull-refresh/refreshers"
-import { MyDataHeading } from "@/components/settings/device-my-data"
+import { KeptLink } from "@/components/settings/device-kept-link"
+import { MyDataHeading } from "@/components/settings/device-my-data-parts"
+import { recordingsLink } from "@/components/settings/device-recordings-link"
 
-const ROW = "space-y-1 px-4 py-3"
+/** What a kind's copies kept at `place` are called: home's here are second copies. */
+const placeName = (place: TakePlace): string =>
+  place === "home" ? W.homeToo : WHERE_WORDS[place]
 
-/** A row's name and its size, on one line. */
-const Head = ({
-  name,
-  bytes,
-}: {
-  name: string
-  bytes: number
-}): JSX.Element => (
-  <div className="flex items-baseline justify-between gap-3">
-    <span className="min-w-0 text-sm font-medium break-words">{name}</span>
-    <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
-      {formatSize(bytes)}
-    </span>
-  </div>
-)
+/** What `kind`'s copies at `place` leave unsaid by their number. */
+const placeLine = ({ of, parts }: KindRoom, place: TakePlace): string =>
+  [
+    recordingsCount(parts[place].count),
+    ...(place === "home" ? [LEAVES[of]] : []),
+    ...(place === "refused" ? [W.refused] : []),
+    ...(place === "unknown" ? [W.unknown] : []),
+  ].join(". ")
 
-const KindRow = ({ kind }: { kind: KindRoom }): JSX.Element => (
-  <li className={ROW}>
-    <Head name={KIND_NAMES[kind.of]} bytes={kind.bytes} />
-    {kind.onlyHere.count > 0 && (
-      <p className="text-muted-foreground text-xs">
-        {W.onlyHere(kind.onlyHere.count, formatSize(kind.onlyHere.bytes))}
-      </p>
-    )}
-    {kind.homeToo.count > 0 && (
-      <p className="text-muted-foreground text-xs">
-        {W.homeToo(kind.homeToo.count, formatSize(kind.homeToo.bytes))}
-      </p>
-    )}
-    {kind.notTaken.count > 0 && (
-      <p className="text-muted-foreground text-xs">
-        {W.notTaken(kind.notTaken.count, formatSize(kind.notTaken.bytes))}
-      </p>
-    )}
-    {kind.notKnown.count > 0 && (
-      <p className="text-muted-foreground text-xs">
-        {W.notKnown(kind.notKnown.count, formatSize(kind.notKnown.bytes))}
-      </p>
-    )}
-    {kind.homeToo.count > 0 && (
-      <p className="text-muted-foreground text-xs">{LEAVES[kind.of]}</p>
-    )}
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-      {/* My data's pages, in a build that carries them (A3). */}
-      {hasAudience("apk") ? (
-        <Link
-          to="/settings/data/$kind"
-          params={{ kind: kind.of }}
-          className="inline-flex min-h-11 items-center underline underline-offset-2"
-        >
-          {W.open}
-        </Link>
-      ) : null}
-      {kind.onlyHere.count > 0 && <RoomPageLink page="sendHome" />}
-    </div>
-  </li>
-)
+const opens = (view: RecordingsView): Figure<string>["opens"] => ({
+  kind: "open",
+  page: pageOfView(view),
+})
+
+/** A phone's own copy is never "set aside": that is home's word. */
+const isPlace = (where: Where): where is TakePlace => where !== "aside"
+
+/** One kind: its figure, and, kept in more than one place, each place's. */
+const KindRow = ({ kind }: { kind: KindRoom }): JSX.Element => {
+  const { of, parts } = kind
+  const places = WHERE_ORDER.filter(isPlace).filter(
+    (place) => parts[place].count > 0
+  )
+  const [only] = places
+  const counted = places.reduce((n, place) => n + parts[place].count, 0)
+  const alone = places.length === 1
+  return (
+    <li className="flex flex-col gap-2">
+      <FigureCard
+        Link={recordingsLink()}
+        figure={{
+          value: formatSize(kind.bytes),
+          label: KIND_NAMES[of],
+          line: alone
+            ? `${placeName(only)}: ${placeLine(kind, only)}`
+            : recordingsCount(counted),
+          opens: opens(viewOf(of, alone ? only : null)),
+        }}
+      />
+      {alone ? null : (
+        <ul className="ml-4 flex flex-col gap-2">
+          {places.map((place) => (
+            <li key={place}>
+              <FigureCard
+                Link={recordingsLink()}
+                figure={{
+                  value: formatSize(parts[place].bytes),
+                  label: placeName(place),
+                  line: placeLine(kind, place),
+                  opens: opens(viewOf(of, place)),
+                }}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+      {parts.phone.count + parts.going.count > 0 && (
+        <RoomPageLink page="sendHome" className="self-start text-sm" />
+      )}
+    </li>
+  )
+}
 
 const Table = ({ breakdown }: { breakdown: Breakdown }): JSX.Element => (
   <>
@@ -95,28 +110,34 @@ const Table = ({ breakdown }: { breakdown: Breakdown }): JSX.Element => (
       {using(formatSize(breakdown.total), formatSize(breakdown.quotaBytes))}
     </p>
     <p className="text-muted-foreground text-xs">{W.adds}</p>
-    <ul className="bg-card divide-y rounded-xl border">
-      <li className={ROW}>
-        <Head name={W.database.name} bytes={breakdown.databaseBytes} />
-        <p className="text-muted-foreground text-xs">{W.database.line}</p>
-        <Link
-          to="/sessions"
-          className="inline-flex min-h-11 items-center text-sm underline underline-offset-2"
-        >
-          {W.database.open}
-        </Link>
+    <ul className="flex flex-col gap-3">
+      <li>
+        <FigureCard
+          Link={hasAudience("apk") ? KeptLink : undefined}
+          figure={{
+            value: formatSize(breakdown.databaseBytes),
+            label: W.database.name,
+            line: W.database.line,
+            opens: { kind: "open", page: "sessions" },
+          }}
+        />
       </li>
       {breakdown.kinds.map((kind) => (
         <KindRow key={kind.of} kind={kind} />
       ))}
-      <li className={ROW}>
-        <Head name={W.other.name} bytes={breakdown.otherBytes} />
-        <p className="text-muted-foreground text-xs">{W.other.line}</p>
-        {breakdown.uncounted.map((store) => (
-          <p key={store} className="text-muted-foreground text-xs">
-            {UNCOUNTED[store]}
-          </p>
-        ))}
+      <li>
+        <FigureCard
+          Link={undefined}
+          figure={{
+            value: formatSize(breakdown.otherBytes),
+            label: W.other.name,
+            line: [
+              W.other.line,
+              ...breakdown.uncounted.map((store) => UNCOUNTED[store]),
+            ].join(" "),
+            opens: { kind: "none", why: null },
+          }}
+        />
       </li>
     </ul>
   </>

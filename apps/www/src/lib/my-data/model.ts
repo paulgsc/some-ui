@@ -426,6 +426,12 @@ export type KindView = {
   readonly whole: boolean
   /** Newest first: this phone's, and home's as far as they were read. */
   readonly items: ReadonlyArray<KindItem>
+  /**
+   * The copies on this phone of recordings home holds that home's list
+   * hasn't said, while it isn't whole: away from home, they are here all the
+   * same. Only a view of what is on this phone counts them (`recordsOf`).
+   */
+  readonly copies: ReadonlyArray<KindItem>
 }
 
 const playsFrom = (here: boolean, playsBack: boolean): PlaysFrom => {
@@ -639,25 +645,24 @@ export function kindOf(
     refused: null,
     saidFor: saidFor(note.id, about),
   }))
-  const fromPhone = mine
-    .filter((note) => note.place !== "home")
-    .map((note): KindItem => ({
-      id: note.id,
-      of: note.of,
-      at: note.at,
-      arrivedAt: null,
-      bytes: note.bytes,
-      where: note.place,
-      plays: "here",
-      durationMs: null,
-      heard: { kind: "notYet" },
-      // Only home's word makes a recording deletable: one home doesn't hold
-      // is a draft, deleted where it was made.
-      deletable: false,
-      wentAt: null,
-      refused: note.place === "refused" ? (note.refused ?? null) : null,
-      saidFor: saidFor(note.id, about),
-    }))
+  const ownItem = (note: PhoneNote): KindItem => ({
+    id: note.id,
+    of: note.of,
+    at: note.at,
+    arrivedAt: null,
+    bytes: note.bytes,
+    where: note.place,
+    plays: "here",
+    durationMs: null,
+    heard: { kind: note.place === "home" ? "unsaid" : "notYet" },
+    // Only home's word makes a recording deletable: one home doesn't hold
+    // is a draft, deleted where it was made.
+    deletable: false,
+    wentAt: null,
+    refused: note.place === "refused" ? (note.refused ?? null) : null,
+    saidFor: saidFor(note.id, about),
+  })
+  const fromPhone = mine.filter((note) => note.place !== "home").map(ownItem)
   return {
     of,
     home: home.kind,
@@ -666,5 +671,10 @@ export function kindOf(
     items: [...fromHome, ...fromPhone].sort(
       (a, b) => Date.parse(b.at) - Date.parse(a.at)
     ),
+    copies: held.whole
+      ? []
+      : mine
+          .filter((note) => note.place === "home" && !onList.has(note.id))
+          .map(ownItem),
   }
 }

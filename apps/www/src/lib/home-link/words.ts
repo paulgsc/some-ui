@@ -28,9 +28,8 @@ import type { LetGoEnd, LetGoPromise } from "./study-let-go"
 type Row = {
   readonly kind: LaneKind
   readonly label: string
-  readonly one: string
-  /** When it is not `one` and an s. */
-  readonly many?: string
+  /** What is in it, where its label can't say. */
+  readonly what?: string
 }
 
 /** One lane's own words; `SHEET` holds the ones every lane shares. */
@@ -68,23 +67,18 @@ export const WORDS: Readonly<Record<LaneId, LaneWords>> = {
       {
         kind: "sessions",
         label: "Finished sessions",
-        one: "session",
       },
       {
         kind: "shelf",
         label: "Kept shelf items",
-        one: "kept item",
       },
       {
         kind: "reflections",
         label: "Written reflections",
-        one: "written reflection",
       },
       {
         kind: "prompts",
         label: "Asks for the next scene",
-        one: "ask for the next scene",
-        many: "asks for the next scene",
       },
     ],
     waits: waits(
@@ -105,8 +99,6 @@ export const WORDS: Readonly<Record<LaneId, LaneWords>> = {
       {
         kind: "aph",
         label: "Entries and settings",
-        one: "entry",
-        many: "entries",
       },
     ],
     waits: waits("change"),
@@ -124,11 +116,10 @@ export const WORDS: Readonly<Record<LaneId, LaneWords>> = {
     markLabel: "Where the Jobs record is kept",
     title: "Jobs and home",
     rows: [
-      { kind: "jobs", label: "The record", one: "event", many: "events" },
+      { kind: "jobs", label: "Steps in the record" },
       {
         kind: "interviewWeeks",
         label: "Interview weeks you sent",
-        one: "week",
       },
     ],
     waits: waits("item"),
@@ -146,15 +137,13 @@ export const WORDS: Readonly<Record<LaneId, LaneWords>> = {
     rows: [
       {
         kind: "voice",
-        label:
-          "Spoken reflections, soundbites, lens and LeetType takes, Jobs, game, scene and Rust Rounds notes, interview takes, Studio takes",
-        one: "voice note",
+        label: "Recordings",
+        what: "Spoken reflections, soundbites, lens and LeetType takes, Jobs, game, scene and Rust Rounds notes, interview takes and Studio takes.",
       },
-      { kind: "ideas", label: "Studio ideas, each sent whole", one: "idea" },
+      { kind: "ideas", label: "Studio ideas, each sent whole" },
       {
         kind: "episodeNotes",
         label: "Notes left on episodes",
-        one: "note",
       },
     ],
     waits: waits(
@@ -173,22 +162,19 @@ export const WORDS: Readonly<Record<LaneId, LaneWords>> = {
     markLabel: "Where Rust Rounds is kept",
     title: "Rust Rounds and home",
     rows: [
-      { kind: "rustWeeks", label: "Weeks you sent", one: "week" },
+      { kind: "rustWeeks", label: "Weeks you sent" },
       {
         kind: "rustPastes",
         label: "What rustc said, pasted from your code",
-        one: "paste",
       },
-      { kind: "rounds", label: "Rounds", one: "round" },
+      { kind: "rounds", label: "Rounds" },
       {
         kind: "roundLog",
         label: "What you did on the cards, each time you opened them",
-        one: "time",
       },
       {
         kind: "prompts",
         label: "What you asked the routine for",
-        one: "ask",
       },
     ],
     waits: waits("item"),
@@ -207,7 +193,6 @@ export const WORDS: Readonly<Record<LaneId, LaneWords>> = {
       {
         kind: "endings",
         label: "How each recording ended",
-        one: "note",
       },
     ],
     waits: waits("note"),
@@ -226,8 +211,6 @@ export const WORDS: Readonly<Record<LaneId, LaneWords>> = {
       {
         kind: "clock",
         label: "What you told Clock, and each plan it made",
-        one: "entry",
-        many: "entries",
       },
     ],
     waits: waits("entry", "entries"),
@@ -539,6 +522,20 @@ export const BLOCKED_LINE: Readonly<Record<HomeBlockedReason, string>> = {
   held: "This phone isn't letting this app go online just now. The phone's settings for this app (mobile data, Wi-Fi, battery) decide that.",
 }
 
+/** One kind of a lane's record, as its row says it. */
+export type LaneRow = {
+  readonly kind: LaneKind
+  readonly label: string
+  /** How many are on home, or where it is kept when that isn't counted. */
+  readonly value: string
+  /** What that says: some on home, none yet, or this phone alone. */
+  readonly on: "home" | "none" | "phone"
+  /** How many home didn't take, still on this phone. */
+  readonly refused: number
+  /** Said under it: what is in it, where new ones stay, how many didn't go. */
+  readonly more: ReadonlyArray<string>
+}
+
 export type LaneView = {
   where: Where
   /** How the last exchange went; null when there is none to tell. */
@@ -547,39 +544,43 @@ export type LaneView = {
   word: string
   /** What the sheet says first, and the mark's spoken label. */
   line: string
-  rows: Array<{ label: string; text: string }>
+  rows: Array<LaneRow>
   /** Said under the rows. */
   notes: Array<string>
 }
 
-function rowText(row: Row, facts: LaneFacts): string {
+/** How many of `row` are on home, as far as `facts` can say. */
+function onHome(row: Row, facts: LaneFacts): Pick<LaneRow, "value" | "on"> {
   const held = facts.held[row.kind]
-  if (facts.paired) {
-    return held === undefined
-      ? "Kept on home"
-      : held > 0
-        ? `${counted(held, row.one, row.many)} on home`
-        : "Nothing on home yet"
+  if (held !== undefined && held > 0)
+    return { value: `${String(held)} on home`, on: "home" }
+  if (!facts.paired) return { value: "Only on this phone", on: "phone" }
+  return held === undefined
+    ? { value: "Kept on home", on: "home" }
+    : { value: "None on home yet", on: "none" }
+}
+
+function rowOf(row: Row, facts: LaneFacts): LaneRow {
+  const refused = facts.refused[row.kind] ?? 0
+  const said = onHome(row, facts)
+  return {
+    kind: row.kind,
+    label: row.label,
+    ...said,
+    refused,
+    more: [
+      ...(row.what === undefined ? [] : [row.what]),
+      ...(!facts.paired && said.on === "home"
+        ? ["New ones stay on this phone."]
+        : []),
+      ...(refused > 0 ? [`Home didn't take ${String(refused)}.`] : []),
+    ],
   }
-  if (held !== undefined && held > 0) {
-    return `${counted(held, row.one, row.many)} on home · new ones stay here`
-  }
-  return "Only on this phone"
 }
 
 /** How a lane is kept, in `words`, from `facts`. */
 export function laneView(words: LaneWords, facts: LaneFacts): LaneView {
-  const rows = words.rows.map((row) => {
-    const refused = facts.refused[row.kind] ?? 0
-    return {
-      label: row.label,
-      text:
-        rowText(row, facts) +
-        (refused > 0
-          ? ` · ${counted(refused, row.one, row.many)} home didn't take`
-          : ""),
-    }
-  })
+  const rows = words.rows.map((row) => rowOf(row, facts))
   const notes = [
     ...(facts.paired && facts.hidden > 0 && words.clash
       ? [words.clash(facts.hidden)]

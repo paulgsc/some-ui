@@ -1,7 +1,8 @@
 /**
  * Settings' readout of what this phone keeps on its paired home (LA15,
  * docs/learner-data-authority.md): one row per record, each kind it holds
- * and how much is on home, what waits on this phone, how the last send went
+ * and how much is on home, opening the page that reads them (EDGES, C2791;
+ * `lib/my-data/lane-ways`), what waits on this phone, how the last send went
  * (its marks, `components/sharing-marks`, which a pull moves too, PULL3) and
  * Send now; what is never sent; and, for voice notes, what this phone
  * can't send and why (LA14). Its words are
@@ -16,6 +17,7 @@
 import type { JSX, ReactNode } from "react"
 import { Button, Label } from "@some-ui/shared"
 
+import { hasAudience } from "@/lib/build-profile"
 import { dayAndTime } from "@/lib/format"
 import type { Pairing } from "@/lib/home-link"
 import { useHomeLink } from "@/lib/home-link"
@@ -47,8 +49,11 @@ import {
 } from "@/lib/home-link/words"
 import type { BoardPage, BoardRow } from "@/lib/status-board"
 import { BOARD_WORDS } from "@/lib/status-board/words"
+import type { VoiceRefusal } from "@/lib/voice-home/model"
 import { retryable } from "@/lib/voice-home/model"
 import { JobsNotices } from "@/components/settings/device-jobs-notice"
+import { LaneFigures } from "@/components/settings/device-lane-figures"
+import { RecordingsRoute } from "@/components/settings/device-recordings-link"
 import { LaneMarks } from "@/components/sharing-marks"
 
 const NO_COUNTS: LaneCounts = {
@@ -132,13 +137,7 @@ const Row = ({
       <p className="text-muted-foreground text-xs" role="status">
         {row.line}
       </p>
-      <ul className="space-y-0.5">
-        {reading.view.rows.map((r) => (
-          <li key={r.label} className="text-muted-foreground text-xs">
-            {r.label}: {r.text}
-          </li>
-        ))}
-      </ul>
+      <LaneFigures rows={reading.view.rows} />
       {[...reading.view.notes, ...row.more].map((note) => (
         <p key={note} className="text-muted-foreground text-xs">
           {note}
@@ -175,6 +174,33 @@ const JobsRow = (): JSX.Element => (
 )
 
 /**
+ * A refused note's line, opening it among its kind's in My data (EDGES,
+ * #4171): those home didn't take, or the kind's whole page for one that may
+ * not be among those: tried again, its copy gone, or one home keeps another
+ * recording for. A recording deleted where it was made stays listed here and
+ * is in neither. Plain for one an earlier build kept without saying what it
+ * was, and in a build without the page (A3).
+ */
+const RefusedLine = ({ refusal }: { refusal: VoiceRefusal }): JSX.Element => {
+  const { note, because, retrying } = refusal
+  if (note === undefined || !hasAudience("apk"))
+    return <span>{refusedLine(refusal)}</span>
+  const among =
+    retrying !== true && because !== "gone" && because !== "other-recording"
+  return (
+    <RecordingsRoute
+      view={{
+        filter: null,
+        picks: { kind: note.of, ...(among ? { place: "refused" } : {}) },
+      }}
+      className="flex min-h-11 min-w-0 items-center underline underline-offset-2"
+    >
+      {refusedLine(refusal)}
+    </RecordingsRoute>
+  )
+}
+
+/**
  * Each voice note home will never take, why, and Try again where trying
  * again can change the answer (GWB23). Nothing here deletes: a note home
  * never held is deleted where it was recorded.
@@ -191,7 +217,7 @@ const RefusedNotes = (): JSX.Element | null => {
             key={refusal.id}
             className="text-muted-foreground flex items-center justify-between gap-2 text-xs"
           >
-            <span>{refusedLine(refusal)}</span>
+            <RefusedLine refusal={refusal} />
             {!retryable(refusal) ? null : refusal.retrying ? (
               <span>{REFUSED.retrying}</span>
             ) : (

@@ -81,7 +81,10 @@ describe("My data's words", () => {
         .map((kind) => keptNote({ kind }))
         .filter((line): line is string => line !== null),
       ...(["reading", "unpaired", "unreachable", "older", "read"] as const)
-        .map(homeLine)
+        .flatMap((home) => [
+          homeLine(home),
+          homeLine(home, "what's on this phone"),
+        ])
         .filter((line): line is string => line !== null),
       MY_DATA.kind.play(itemName(AT)),
       MY_DATA.kind.stop(itemName(AT)),

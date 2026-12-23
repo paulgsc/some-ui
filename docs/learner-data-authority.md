@@ -2060,15 +2060,15 @@ reaches:
     handed in or not known yet (`WAITS_ON_STORE`, `unread`);
   - a hunk that calls a `Deleting`'s `confirm` from anything but
     `DeleteSheetView`'s `onConfirm`, or `ask` with recordings
-    `offersDelete` refuses (`components/settings/device-my-data.tsx`'s
+    `offersDelete` refuses (`components/settings/device-my-data-recordings.tsx`'s
     `MyDataRecordings` and its `?note=` opening), or, on Needs your attention,
     with more than the one take tapped or with a take `isKind` refuses;
     or a hunk to `my-data/model.ts` that makes `deletable` true where home
     didn't say so (its default, or a recording only this phone holds); or
     a hunk to `my-data/index.ts` whose `readPhone` reads a store as handed
-    in that isn't; or a hunk to `device-my-data.tsx` that hands `MyDataRecordings`, or
+    in that isn't; or a hunk to `device-my-data-recordings.tsx` that hands `MyDataRecordings`, or
     `RecordingsList`'s `?note=` check, an `unread` other than this phone's read
-    (null until it is in); or a hunk to `device-my-data.tsx` that
+    (null until it is in); or a hunk to `device-my-data-recordings.tsx` that
     makes `MyDataRecordings`'s `unread` optional or defaults it, or passes
     `offersDelete` anything but it; or a hunk to `voice-let-go.ts` that changes which
     kinds `readyToLetGo` waits on a handed-in store for without the same
@@ -2107,7 +2107,7 @@ reaches:
 - _Scope:_ `apps/www/src/lib/my-data/deleting.ts`, `deleting-runtime.ts`,
   `call-deleting.ts`, `call-deleting-runtime.ts`, `index.ts`,
   `apps/www/src/lib/home-link/delete-note.ts`,
-  `apps/www/src/components/settings/device-my-data.tsx`,
+  `apps/www/src/components/settings/device-my-data-recordings.tsx`,
   `device-my-data-delete.tsx` and `device-my-data-calls.tsx`,
   `apps/www/src/routes/_dashboard/_apk/journal/takes/attention.tsx`,
   `apps/www/src/lib/my-data/model.ts` (`deletable`),

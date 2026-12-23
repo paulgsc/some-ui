@@ -7,7 +7,8 @@
  * `./phone-page/my-data.tsx` draws, with every kind of recording and the
  * widest numbers it says: the overview, the overview before home has
  * answered, a kind's page, a figure of every kind taken apart, and the Deleted
- * page's receipts. Each must leave the page as
+ * page's receipts; What fills this phone; and what each record sent home
+ * holds there (#4171). Each must leave the page as
  * it was (the measure the panel sweep uses) and never be wider than the
  * phone.
  *
@@ -30,6 +31,8 @@ const FIXTURES: ReadonlyArray<MyDataId> = [
   "my-data-kind",
   "my-data-figure",
   "my-data-deleted",
+  "phone-room",
+  "kept-on-home",
 ]
 
 test.describe("My data fits the phone", () => {

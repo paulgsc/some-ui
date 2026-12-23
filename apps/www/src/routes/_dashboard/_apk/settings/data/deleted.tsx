@@ -3,7 +3,7 @@ import { ABOUT_STORES } from "@/routes/_dashboard/_apk/-about-stores"
 import { createFileRoute } from "@tanstack/react-router"
 
 import { takeAbout } from "@/lib/take-about"
-import { DeviceMyDataReceipts } from "@/components/settings/device-my-data"
+import { DeviceMyDataReceipts } from "@/components/settings/device-my-data-receipts"
 
 /** What each take was said for, in the Android app alone (`build.paths.ts`). */
 const ABOUT =
