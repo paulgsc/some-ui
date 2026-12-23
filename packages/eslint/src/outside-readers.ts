@@ -14,9 +14,10 @@
 // - Proof: `pnpm check:outside-readers` (`unlistedReaders`, `staleEntries`),
 //   `tests/outside-readers.test.ts`, and `scripts/run-outside-readers.ts`,
 //   which pr.yml runs.
-// - Tolerance: a path built without a relative literal isn't seen, and
-//   nothing checks that `reads` names every file a test reads. The entries
-//   were made from a record of what each test opened (#4306).
+// - Tolerance: a path is seen where one literal climbs out, so one built
+//   of single `".."`s, or with none, isn't. For a path that starts at the
+//   root, or at a folder above what the entry lists, nothing checks that `reads` names every file read. The entries were
+//   made from a record of what each test opened (#4306).
 //
 // Imports only Node's, so the scripts run with no install.
 import { posix } from "node:path"
@@ -137,18 +138,18 @@ export const OUTSIDE_READERS: ReadonlyArray<OutsideReader> = [
   ),
   elsewhere(
     "apps/www/tests/ui-fit/",
-    ["packages/some-content/prompts/"],
-    "A browser suite with its own filter in _detect-changes.yml, which the phone page's build is measured by."
+    ["packages/some-content/prompts/read-aloud-generator/sets/"],
+    "A browser suite, which its own filter in _detect-changes.yml (`ui_fit`) runs, the sets its topik spec reads included."
   ),
   elsewhere(
     "packages/engagement/src/lib/__tests__/extensions.test.ts",
     ["extensions/"],
-    "An extension's own pull request runs no Node job. A new extension that the list lacks is red on Trunk, and nothing reads the list until then."
+    "Most extensions' own pull requests run no Node job. A new extension that the list lacks is red on Trunk, and nothing reads the list until then."
   ),
   elsewhere(
     `${WWW}/landing/__tests__/show.test.ts`,
     ["CLAUDE.md"],
-    "Every edit of CLAUDE.md would start the four Node jobs for one line it quotes."
+    "It checks only that CLAUDE.md is there, and every edit of it would start the four Node jobs."
   ),
   elsewhere(
     `${WWW}/lib/game-bites/__tests__/independence.test.ts`,
@@ -174,7 +175,9 @@ export const OUTSIDE_READERS: ReadonlyArray<OutsideReader> = [
     "apps/www/tests/local-mode/",
     "packages/eslint/tests/helpers/",
     "packages/eslint/tests/oxlint-typed.lint.test.ts",
-  ].map((test) => elsewhere(test, [], OWN)),
+  ].map((test) =>
+    elsewhere(test, [`${test.split("/").slice(0, 2).join("/")}/`], OWN)
+  ),
 ]
 
 /** Whether `file` is `entry`, or under it when `entry` is a folder. */
@@ -278,12 +281,28 @@ export function outsideReads(
   })
 }
 
-/** The outside reads no entry lists. */
+/**
+ * Whether `entry` says its test reads `target`. The root, or a folder above
+ * what it lists, says only how a path starts, so the entry answers for it.
+ */
+const says = (entry: OutsideReader, target: string): boolean =>
+  target === "." ||
+  entry.reads.some(
+    (read) =>
+      covers(read, target) ||
+      covers(read, `${target}/`) ||
+      read.startsWith(`${target}/`)
+  )
+
+/** The outside reads no entry lists: its test, or what it reads. */
 export const unlistedReaders = (
   reads: ReadonlyArray<OutsideRead>,
   entries: ReadonlyArray<OutsideReader> = OUTSIDE_READERS
 ): Array<OutsideRead> =>
-  reads.filter(({ test }) => !entries.some((entry) => covers(entry.test, test)))
+  reads.filter(
+    ({ test, reads: target }) =>
+      !entries.some((entry) => covers(entry.test, test) && says(entry, target))
+  )
 
 /** The paths an entry names that aren't there. */
 export const staleEntries = (

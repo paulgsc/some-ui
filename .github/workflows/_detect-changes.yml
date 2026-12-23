@@ -155,6 +155,8 @@ jobs:
             ui_fit:
               - 'packages/ui/**'
               - 'packages/some-content-registry/**'
+              # The word sets stays-put-topik.spec.ts reads (ORD1).
+              - 'packages/some-content/prompts/read-aloud-generator/sets/**'
               - 'packages/some-styles/**'
               - 'packages/video-render/src/call*.ts'
               - 'packages/video-render/src/essay*.ts'

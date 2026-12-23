@@ -299,6 +299,10 @@ describe("CD1: each node-e2e step runs on its own flag", () => {
     ["packages/ui/topik/src/components/x.tsx", "ui_fit"],
     // A `__tests__/` helper the phone page imports (tests/ui-fit/phone-page).
     ["apps/www/src/lib/interview-week/__tests__/fixture.ts", "ui_fit"],
+    [
+      "packages/some-content/prompts/read-aloud-generator/sets/level-one.lens.json",
+      "ui_fit",
+    ],
     ["apps/www/nginx.security-headers.conf", "csp"],
     ["packages/fetch-kit/src/x.ts", "local_mode"],
     ["packages/activity-catalog/src/x.ts", "session_viewport"],

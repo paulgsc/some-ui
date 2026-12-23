@@ -34,7 +34,7 @@ const small = workspacesOf(
   ])
 )
 const TEST = "apps/a/src/x.test.ts"
-const ABSENT = ["packages/d/missing", "apps/CLAUDE.md"]
+const ABSENT = ["packages/d/missing", "apps/NOTES.md"]
 const found = (text: string): Array<string> =>
   outsideReads(TEST, text, small, (path) => !ABSENT.includes(path)).map(
     ({ reads }) => reads
@@ -51,7 +51,7 @@ describe("what counts as reading outside a workspace", () => {
     ["a template's start", "`../../../packages/d/${n}`", ["packages/d"]],
     ["a file in no workspace", '"../../../scripts/x.sh"', ["scripts/x.sh"]],
     ["the root itself", '"../../../"', ["."]],
-    ["from the workspace, where it runs", '"../../CLAUDE.md"', ["CLAUDE.md"]],
+    ["from the workspace, where it runs", '"../../NOTES.md"', ["NOTES.md"]],
     ["its own files", '"../lib/x.ts"', []],
     ["a dependency's", '"../../../packages/b/x.ts"', []],
     ["a dependency's dependency's", '"../../../packages/c/x.ts"', []],
@@ -71,9 +71,15 @@ describe("what counts as reading outside a workspace", () => {
     expect(unlistedReaders(reads, [])).toEqual(reads)
     expect(
       unlistedReaders(reads, [
-        { test: "apps/a/src/", reads: [], runs: "when-read-changes" },
+        { test: "apps/a/src/", reads: ["scripts/"], runs: "when-read-changes" },
       ])
     ).toEqual([])
+    // Listed, for something else.
+    expect(
+      unlistedReaders(reads, [
+        { test: "apps/a/src/", reads: ["docs/"], runs: "when-read-changes" },
+      ])
+    ).toEqual(reads)
   })
 
   it("names an entry's path that isn't there", () => {

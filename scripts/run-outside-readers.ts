@@ -39,7 +39,12 @@ if (run.size > 0) {
 for (const [dir, tests] of run) {
   // oxlint-disable-next-line no-console
   console.log(`[outside-readers] ${dir}: ${tests.join(", ")}`)
-  pnpm(["--filter", `./${dir}`, "exec", "vitest", "run", ...tests])
+  // Each workspace's runs, so one failure doesn't hide the next.
+  try {
+    pnpm(["--filter", `./${dir}`, "exec", "vitest", "run", ...tests])
+  } catch {
+    process.exitCode = 1
+  }
 }
 // oxlint-disable-next-line no-console
 if (run.size === 0) console.log("[outside-readers] none to run")
