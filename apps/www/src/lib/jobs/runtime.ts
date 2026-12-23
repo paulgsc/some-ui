@@ -22,6 +22,7 @@ import type {
 } from "@some-ui/voice-capture"
 import { ONE_TAKE, shelveTake, takePattern } from "@some-ui/voice-capture"
 
+import { letGoNoted } from "@/lib/sound-let-go"
 import type { MarkOwing } from "@/lib/voice-marks"
 import { setAsideOwing } from "@/lib/voice-marks"
 
@@ -102,7 +103,6 @@ export type JobsPorts = {
   storage: KeyedStorage
   audio: BlobShelf
   saving: (id: string, inFlight: boolean) => void
-  isSaving: (id: string) => boolean
   startRecording: StartRecording
   now: () => Date
   /** The local calendar day of `at`, `YYYY-MM-DD`. */
@@ -164,7 +164,7 @@ export type JobsRuntime = {
    * that, so the note and its audio stayed.
    */
   letGo: (homeHolds: ReadonlySet<string>) => boolean
-  /** Audio no note lists (the app closed mid-save). Best effort. */
+  /** Finishes letting go of audio whose removal was cut short (SWP1). */
   sweep: () => void
   /**
    * Turns one kind of notice on or off. On asks the push service for this
@@ -219,6 +219,8 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
   /** The latest ask: an earlier one's answer is stale. */
   let asks = 0
 
+  const audio = letGoNoted(() => ports.storage, "jobs", ports.audio)
+
   const voice = takePattern(
     {
       screen: "jobs.notes",
@@ -226,7 +228,6 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
       now: () => ports.now().getTime(),
       owner: ports.owner,
       player: ports.player,
-      // `sweep` clears what a failed listing leaves.
       keep: (take, owner, supersedes, done) => {
         const id = ports.newId()
         const entry = {
@@ -237,7 +238,7 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
           at: ports.now().toISOString(),
         }
         shelveTake(
-          ports,
+          { audio, saving: ports.saving },
           id,
           take,
           () => commit({ type: "voice-kept", note: entry, supersedes }),
@@ -262,7 +263,7 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
           )
         )
       },
-      audio: (id) => ports.audio.get(id),
+      audio: (id) => audio.get(id),
     },
     JOB_VOICE_OPTIONS
   )
@@ -597,20 +598,13 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
       // An entry the phone couldn't drop keeps its audio, so the voice lane
       // still finds it.
       if (!commit({ type: "voice-held", ids }, true)) return false
-      // Ignored: audio no note lists is cleared by `sweep`.
-      ports.audio.remove(ids).catch(() => undefined)
+      // Ignored: its removal is noted, so `sweep` finishes one that failed.
+      audio.remove(ids).catch(() => undefined)
       return true
     },
     sweep(): void {
-      ports.audio
-        .ids()
-        .then((stored) => {
-          const listed = new Set(state.voice.map((n) => n.id))
-          const orphans = stored.filter(
-            (id) => !listed.has(id) && !ports.isSaving(id)
-          )
-          return ports.audio.remove(orphans)
-        })
+      audio
+        .finish(() => state.voice.map((n) => n.id))
         .catch((error: unknown) => {
           reportFailure({
             port: "jobs voice sweep",

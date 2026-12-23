@@ -10,6 +10,7 @@ import {
 } from "@some-ui/voice-capture/testing"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
+import { UNREAD_RECORDS } from "@/test-support/unread-record"
 import type { ReflectionVoice } from "@/lib/reflection-voice"
 import { reflectionVoice } from "@/lib/reflection-voice"
 import { reflections } from "@/lib/session-reflection"
@@ -106,7 +107,7 @@ describe("sweepOrphans", () => {
     expect(reflections.getSnapshot().kept.map((r) => r.id)).toEqual(["v1"])
   })
 
-  it("removes audio no reflection names, and lets go of a voice note with no audio", async () => {
+  it("lets go of a voice note with no audio, and keeps audio no reflection names", async () => {
     await shelved("v2", "stray")
     voice("v2")
 
@@ -114,8 +115,37 @@ describe("sweepOrphans", () => {
     await vi.waitFor(() => {
       expect(reflections.getSnapshot().kept.map((r) => r.id)).toEqual(["v2"])
     })
-    expect(await shelf.ids()).toEqual(["v2"])
+    expect(await shelf.ids()).toEqual(["v2", "stray"])
   })
+
+  it("finishes letting go of audio whose removal failed", async () => {
+    await shelved("v1")
+    vi.spyOn(shelf, "remove").mockRejectedValueOnce(new Error("idb"))
+    expect(phone.letGoReflections(["v1"])).toBe(true)
+    phone.sweepOrphans()
+    await vi.waitFor(async () => {
+      expect(await shelf.ids()).toEqual([])
+    })
+  })
+
+  it.each(UNREAD_RECORDS)(
+    "SWP1: removes no audio while the reflections' record %s",
+    async (_, spoil) => {
+      await shelved("v1", "v2")
+      const key = "some-ui:reflections"
+      spoil(localStorage, key, `${key}:unreadable:`)
+      window.dispatchEvent(new StorageEvent("storage", { key: null }))
+      // At each start, over the record begun since at the last.
+      for (const start of [1, 2, 3]) {
+        if (start === 3) voice("v3")
+        phone.sweepOrphans()
+        await new Promise((resolve) => {
+          setTimeout(resolve, 5)
+        })
+        expect(await shelf.ids()).toEqual(["v1", "v2"])
+      }
+    }
+  )
 })
 
 describe("onAudioSettled", () => {

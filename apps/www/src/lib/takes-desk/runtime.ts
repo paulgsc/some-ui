@@ -257,7 +257,7 @@ export function createTakes(ports: TakesPorts, limits: TakeLimits): PhoneTakes {
     const stored = ports.takes.remove(ids)
     if (stored) {
       if (last && ids.includes(last.id)) last = null
-      // Ignored: audio no take names is cleared by the next sweep.
+      // Ignored: its removal is noted, so the next sweep finishes one that failed.
       ports.audio.remove(ids).catch(() => undefined)
     }
     publish()
@@ -271,7 +271,6 @@ export function createTakes(ports: TakesPorts, limits: TakeLimits): PhoneTakes {
       now: ports.now,
       owner: ports.owner,
       deadlines: ports.deadlines,
-      // The desk's sweep clears what a failed listing leaves.
       keep: (take, line, done) => {
         const id = ports.newId()
         const forItem = takingItem

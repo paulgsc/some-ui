@@ -207,6 +207,18 @@ describe("a note home deleted for good (#2579, HEARD4)", () => {
     ])
   })
 
+  it("finishes at the next start removing a deleted take's audio, keeping the take (SWP1)", async () => {
+    const { desk, shelf } = await deskOf(["a", "b"], false)
+    vi.spyOn(shelf, "remove").mockRejectedValueOnce(new Error("idb"))
+    await expect(desk.letGoDeleted(new Set(["a"]))).rejects.toThrow("idb")
+    expect((await shelf.ids()).sort()).toEqual(["a", "b"])
+    desk.sweep()
+    await vi.waitFor(async () => {
+      expect(await shelf.ids()).toEqual(["b"])
+    })
+    expect(desk.kept()).toHaveLength(2)
+  })
+
   it("marks deleted a take whose audio already left once home held it", async () => {
     const { desk, shelf } = await deskOf(["a"], true)
     desk.audioFrom(fromHome)

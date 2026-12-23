@@ -53,6 +53,9 @@ const REFLECTION_MAY_IMPORT = [
   // MIC2: Let go owes a spoken reflection's set-aside mark, its id and when,
   // in the voice lane's record (LA13); it sends nothing itself.
   "lib/voice-marks$",
+  // SWP1: notes on this phone the ids of recordings being let go; it sends
+  // nothing.
+  "lib/sound-let-go$",
   "components/reflection",
   "components/player/toggle-chips$",
 ]

@@ -18,6 +18,8 @@ import {
   NEXT_SCENE,
   sweepNotes,
 } from "@/lib/scene-voice/runtime"
+import type { SoundShelf } from "@/lib/sound-let-go"
+import { letGoNoted } from "@/lib/sound-let-go"
 import type { MarkOwing } from "@/lib/voice-marks"
 
 /** The draft's list in memory, as the phone's keeps it (`./index`). */
@@ -341,41 +343,34 @@ describe("createSceneVoice", () => {
 })
 
 describe("sweepNotes (SV1)", () => {
-  it("lets go a note whose audio never landed, and audio no note names", async () => {
-    const listed = [note("silent"), note("kept")]
-    const audio = memoryShelf()
+  const onShelf = (): SoundShelf =>
+    letGoNoted(() => null, "scene", memoryShelf())
+
+  it("lets go a note whose audio never landed, and keeps audio no note names (SWP1)", async () => {
+    const audio = onShelf()
     await audio.put("kept", new Blob(["v"]))
     await audio.put("stray", new Blob(["v"]))
     const remove = vi.fn()
-    await sweepNotes({
-      notes: memoryNotes(listed),
-      audio,
-      isSaving: () => false,
-      remove,
-    })
+    const notes = memoryNotes([note("silent"), note("kept")])
+    await sweepNotes({ notes, audio, remove })
     expect(remove).toHaveBeenCalledWith(["silent"])
-    expect(await audio.ids()).toEqual(["kept"])
+    expect(await audio.ids()).toEqual(["kept", "stray"])
   })
 
   it("never counts silent a note that lands while the shelf's ids are read", async () => {
     const listed: Array<KeptSceneNote> = []
-    const audio = memoryShelf()
-    const ids = audio.ids
+    const audio = onShelf()
     // The note's audio, then its entry, land while the ids are being read.
-    audio.ids = async (): Promise<Array<string>> => {
-      const before = await ids()
+    const ids = async (): Promise<Array<string>> => {
+      const before = await audio.ids()
       await audio.put("late", new Blob(["v"]))
       listed.push(note("late"))
       return before
     }
     const remove = vi.fn()
-    await sweepNotes({
-      notes: memoryNotes(listed),
-      audio,
-      isSaving: () => false,
-      remove,
-    })
+    const notes = memoryNotes(listed)
+    await sweepNotes({ notes, audio: { ...audio, ids }, remove })
     expect(remove).not.toHaveBeenCalled()
-    expect(await ids()).toEqual(["late"])
+    expect(await audio.ids()).toEqual(["late"])
   })
 })

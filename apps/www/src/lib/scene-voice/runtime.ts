@@ -42,6 +42,7 @@ import {
   takePattern,
 } from "@some-ui/voice-capture"
 
+import type { SoundShelf } from "@/lib/sound-let-go"
 import { makesRoom, takeAtHome } from "@/lib/takes-desk/runtime"
 import type { MarkOwing } from "@/lib/voice-marks"
 import { setAsideOwing } from "@/lib/voice-marks"
@@ -175,7 +176,6 @@ export function createSceneVoice(ports: SceneVoicePorts): PhoneSceneVoice {
       owner: ports.owner,
       deadlines: ports.deadlines,
       player: ports.player,
-      // `sweepSceneVoice` clears what a failed listing leaves.
       keep: (take, _answers, supersedes, done) => {
         if (noRoom() !== null) {
           done({ outcome: "full" })
@@ -256,8 +256,7 @@ export function createSceneVoice(ports: SceneVoicePorts): PhoneSceneVoice {
   const remove = (ids: ReadonlyArray<string>): boolean => {
     if (ids.length === 0) return true
     if (!ports.notes.remove(ids)) return false
-    // Ignored: audio no note names is cleared by the next sweep
-    // (`sweepSceneVoice`).
+    // Ignored: its removal is noted, so the next sweep finishes one that failed.
     ports.audio.remove(ids).catch(() => undefined)
     publish()
     return true
@@ -303,23 +302,18 @@ export function createSceneVoice(ports: SceneVoicePorts): PhoneSceneVoice {
  * The list is read before the shelf's ids: a note is listed only once its
  * audio is written (`shelveTake`), so every note listed then whose id the
  * shelf lacks is silent, and one that lands while the ids are read is
- * neither listed in that read nor counted silent. Audio is removed only when
- * the list read after the ids names no note for it and it is not being
- * written.
+ * neither listed in that read nor counted silent. Audio goes only when its
+ * note was let go (SWP1, `lib/sound-let-go`).
  */
 export async function sweepNotes(ports: {
   readonly notes: Pick<SceneVoicePorts["notes"], "read">
-  readonly audio: BlobShelf
-  readonly isSaving: (id: string) => boolean
+  readonly audio: SoundShelf
   /** Lets these notes go, through the runtime. */
   readonly remove: (ids: ReadonlyArray<string>) => void
 }): Promise<void> {
   const listed = ports.notes.read().map(({ id }) => id)
+  await ports.audio.finish(() => ports.notes.read().map(({ id }) => id))
   const stored = await ports.audio.ids()
   const silent = listed.filter((id) => !stored.includes(id))
   if (silent.length > 0) ports.remove(silent)
-  const named = ports.notes.read().map(({ id }) => id)
-  await ports.audio.remove(
-    stored.filter((id) => !named.includes(id) && !ports.isSaving(id))
-  )
 }
