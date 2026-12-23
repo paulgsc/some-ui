@@ -16,11 +16,11 @@
  * going). The oracle reads every report, open or closed, directly, not
  * through the code's own comparison.
  *
- * Its budget (#3958): every test here stays well inside vitest's default
- * 5 s on a CI runner, so the grids are sliced. A slice that grows past it
- * splits again, every case kept; the limit is never raised.
+ * Its budget (#3958): every test here stays well inside 5 s on a CI runner,
+ * so the grids are sliced. A slice that grows past it splits again, every
+ * case kept; the limit, this file's own below, is never raised.
  */
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import type { Answer, Change, Shows } from "@/lib/clock/correct"
 import {
@@ -46,6 +46,8 @@ import { DAY } from "@/lib/clock/types"
 import { CLOCK_WORDS } from "@/lib/clock/words"
 
 import { at, world } from "./world"
+
+vi.setConfig({ testTimeout: 5_000 })
 
 const SAT = 5
 const BASE = at(SAT, 8)

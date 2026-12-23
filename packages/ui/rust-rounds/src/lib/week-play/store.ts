@@ -68,6 +68,13 @@ export const weekDrafts = (
   week: string
 ): BundleDrafts<BundleDraft> => keptDrafts(storage, DRAFTS_KEY, week)
 
+/** A fork's decision, as a send carries it and home's record says it. */
+export const DecisionSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("option"), option: z.string() }),
+  z.object({ kind: z.literal("own") }),
+  z.object({ kind: z.literal("recommended-by-default") }),
+])
+
 const SentSchema: z.ZodType<WeekSent> = z.object({
   week: z.string(),
   at: z.string(),
@@ -84,11 +91,7 @@ const SentSchema: z.ZodType<WeekSent> = z.object({
     .array(
       z.object({
         ref: z.string(),
-        decision: z.discriminatedUnion("kind", [
-          z.object({ kind: z.literal("option"), option: z.string() }),
-          z.object({ kind: z.literal("own") }),
-          z.object({ kind: z.literal("recommended-by-default") }),
-        ]),
+        decision: DecisionSchema,
       })
     )
     .optional(),
@@ -111,11 +114,17 @@ const SentSchema: z.ZodType<WeekSent> = z.object({
         take: z.string(),
         recordedAt: z.string(),
         version: z.number().int().positive(),
-        ms: z.number().int().nonnegative(),
+        ms: z.number().int().nonnegative().optional(),
       })
     )
     .optional(),
 })
+
+/** `value` as a week sent, as home answers with one; null when it isn't one. */
+export function readSentWeek(value: unknown): WeekSent | null {
+  const parsed = SentSchema.safeParse(value)
+  return parsed.success ? parsed.data : null
+}
 
 /** The weeks sent from this phone, in `storage`, which only grow. */
 export const weeksSent = (

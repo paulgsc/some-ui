@@ -31,6 +31,7 @@ import {
   ticketPoints,
 } from "@rust-rounds/lib/week-play/points"
 import type { WeekKind, WeekState } from "@rust-rounds/lib/week-play/spec"
+import { isSent } from "@rust-rounds/lib/week-play/spec"
 import { WEEK_WORDS } from "@rust-rounds/lib/week-play/words"
 import { cn } from "@some-ui/core-utils"
 import { BundleTake, Chip, CHIP_BAR, TakeRow } from "@some-ui/shared"
@@ -100,7 +101,7 @@ export const PointTakes = (props: PointTakesProps): JSX.Element => {
     machine.answered(state, pointItem(ticket.id, n)) === "said"
   const points = ticketPoints(
     ticket.forks.map((fork) => fork.question),
-    own,
+    (n) => own(n) || isSent(state.sent, pointItem(ticket.id, n)),
     whole
   )
   const go = (n: number): void => {
@@ -239,7 +240,9 @@ export const PointTakes = (props: PointTakesProps): JSX.Element => {
                       ? WORDS.points.said
                       : whole
                         ? WORDS.points.inWhole
-                        : WORDS.points.notSaid)}
+                        : isSent(state.sent, pointItem(ticket.id, point.n))
+                          ? WORDS.points.sent
+                          : WORDS.points.notSaid)}
                 </span>
               </button>
             </li>
@@ -247,7 +250,7 @@ export const PointTakes = (props: PointTakesProps): JSX.Element => {
         )}
       </ol>
       <p className="text-muted-foreground text-xs">
-        {WORDS.points.count(counts.taken, counts.all)}
+        {WORDS.points.count(counts.taken, counts.all, state.sent !== null)}
       </p>
     </section>
   )

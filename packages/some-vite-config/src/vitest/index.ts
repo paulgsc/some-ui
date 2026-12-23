@@ -19,6 +19,35 @@ type TestPresetOptions = {
   passWithNoTests?: boolean
 }
 
+/**
+ * How long a test that names no limit has.
+ *
+ * VP1: a test here is judged by what it asserts, not by how busy its machine
+ * is. It began in `packages/video-render` with video-palette's encodes
+ * (#3222), and widened as one file after another crossed vitest's 5 s default
+ * on a loaded runner, until every workspace on these presets had it (#4200).
+ *
+ * - **Claim:** in every workspace on these presets, in apps/www and here, a
+ *   test that names no limit has 60 s; and no hung process holds video-palette's
+ *   encodes.
+ * - **Family:** the machine (idle, or a CI runner running every package's
+ *   tests at once); the workspace (each on `defineNodeTest`, each on
+ *   `defineDomTest`, apps/www's own config); the test (one that runs git, a
+ *   shell, ffmpeg or a browser, one that renders, or neither); and, for
+ *   video-palette, a process that never returns, each accent and each
+ *   alignment to the chroma grid.
+ * - **Proof:** `testTimeout` in both presets and in www's config
+ *   (`__tests__/presets.test.ts`), which vitest gives every test that names
+ *   no limit, and `PROCESS_TIMEOUT_MS` in video-render's
+ *   video-palette.test.ts, which kills a hung one.
+ * - **Tolerance:** a test slower than its limit, or a process of
+ *   video-palette's past 5 s, fails; a hook, and a test or file that names a
+ *   limit, keep their own; a real hang takes a minute to fail. The
+ *   extensions and contract-harness, whose configs are their own, keep
+ *   vitest's default (#4217).
+ */
+export const TEST_TIMEOUT_MS = 60_000
+
 const DEFAULT_INCLUDE = ["**/*.test.{ts,tsx}"]
 
 /** Pure logic: the node environment, with vitest's globals. */
@@ -32,6 +61,7 @@ export function defineNodeTest({
     test: {
       environment: "node",
       globals: true,
+      testTimeout: TEST_TIMEOUT_MS,
       include,
       ...(passWithNoTests === undefined ? {} : { passWithNoTests }),
     },
@@ -58,6 +88,7 @@ export function defineDomTest({
     test: {
       environment: "jsdom",
       globals: true,
+      testTimeout: TEST_TIMEOUT_MS,
       ...(setupFiles === undefined ? {} : { setupFiles }),
       include,
       ...(passWithNoTests === undefined ? {} : { passWithNoTests }),

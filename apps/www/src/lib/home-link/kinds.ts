@@ -44,7 +44,7 @@ export type HomeRoute =
   `${"GET" | "PUT" | "POST" | "PATCH" | "DELETE"} /${string}`
 
 /** The stories of #4050 that read a kind back. */
-type HomeStateStory = "HS2" | "HS3" | "HS5"
+type HomeStateStory = "HS3" | "HS5"
 
 /** How the phone reads home's copy of a kind back. */
 type HomeRead =
@@ -236,10 +236,9 @@ export const HOME_KINDS = {
     shape: "doc",
     writes: ["PUT /rust-weeks/:id/sent"],
     read: {
-      by: "later",
-      story: "HS2",
+      by: "exchange",
       route: "GET /rust-weeks/:id/record",
-      gap: "A week's draft sent from another phone, which this phone's next send replaces (#4049).",
+      at: "apps/www/src/lib/home-link/rust-kept.ts",
     },
     stays: null,
   },
@@ -247,10 +246,9 @@ export const HOME_KINDS = {
     shape: "doc",
     writes: ["PUT /interview-weeks/:id/sent"],
     read: {
-      by: "later",
-      story: "HS2",
+      by: "exchange",
       route: "GET /interview-weeks/:id/record",
-      gap: "A week's draft sent from another phone, which this phone's next send replaces (#4049).",
+      at: "apps/www/src/lib/home-link/interview.ts",
     },
     stays: null,
   },
