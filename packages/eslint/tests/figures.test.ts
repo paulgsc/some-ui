@@ -54,6 +54,9 @@ describe("figureSites", () => {
         <p>{a.at(a.length - 1)}</p>
         <p>{a.slice(0, a.length - 1)}</p>
         <p>{a[length]}</p>
+        <p>{b.name.substring(0, a.length - 1)}</p>
+        <p>{pick(a, i % a.length)}</p>
+        <p>{say(!a.length)}</p>
         <p>{WORDS.length(b.minutes)}</p>
       `)
     ).toBe(0)

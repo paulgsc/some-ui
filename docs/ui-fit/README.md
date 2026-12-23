@@ -615,9 +615,10 @@ in the source.
 >   opened by it. Or a hunk that rewords a `Plain:` line so it no longer says
 >   why. Or a hunk to a file listed under a `Plain:` line that takes away the
 >   list that line relies on, or swaps one counted number for another with
->   records of its own. Or a hunk to a
->   file the allowlist names that lowers its count by working the number out
->   above the JSX, or in a words function, still drawn as text. Or a hunk to
+>   records of its own. Or a hunk that lowers a
+>   file's count by putting a counted number in a form `figureSites` doesn't
+>   count (its header lists them: worked out above the JSX, in a words
+>   function, passed as a prop), still drawn as text and not by a `Figure`. Or a hunk to
 >   `packages/eslint/src/figures.ts` that narrows what `figureSites` counts or
 >   `FIGURES_CHECK` scopes, or widens `REASON`; to
 >   `packages/eslint/src/phone-sources.ts` that narrows `phoneSources`, other

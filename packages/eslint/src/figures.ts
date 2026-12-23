@@ -14,12 +14,14 @@
 // a position (`list[list.length - 1]`, `slice`, `at`) or a method named so
 // (`W.length(minutes)`, a duration).
 //
-// Known blind spots, each the reviewer's (FG1's falsifier): a number worked
+// Known blind spots, each the reviewer's (moving a counted number into one is
+// FG1's falsifier): a number worked
 // out before the JSX (`const n = takes.length`), or inside a words function
 // (`W.tally(week)`); a count that comes as a field (`week.planned`); one
 // passed as a prop (`<Tile value={…}>`, a figure's own among them); one a
 // callback returns with no element around it (`list.map((x) => x.takes.length)`);
-// a set's `.size`; a number said by another function; and
+// a set's `.size`, or `["length"]`; a number said by another function, or by
+// `counted` or `formatSize` under another name; and
 // whether a `FigureCard` opens what its number counts.
 import type { Node } from "oxc-parser"
 
@@ -37,8 +39,8 @@ const JSX_SOURCE = /\.[jt]sx$/
 /** What says a count or a size in words. */
 const SAYS_A_NUMBER: ReadonlySet<string> = new Set(["counted", "formatSize"])
 
-/** Operators whose result is still a number; the rest compare. */
-const ADDS: ReadonlySet<string> = new Set(["+", "-", "*", "/", "%"])
+/** Operators whose result still says how many; the rest compare, or `%` gives a position. */
+const ADDS: ReadonlySet<string> = new Set(["+", "-", "*", "/", "**"])
 
 /** What says nothing until it is called: a mapped list's own JSX is seen all the same. */
 const SAYS_NOTHING: ReadonlySet<string> = new Set([
@@ -47,7 +49,12 @@ const SAYS_NOTHING: ReadonlySet<string> = new Set([
 ])
 
 /** Methods whose arguments say which part to draw, not a number. */
-const PICKS: ReadonlySet<string> = new Set(["at", "slice"])
+const PICKS: ReadonlySet<string> = new Set([
+  "at",
+  "charAt",
+  "slice",
+  "substring",
+])
 
 /** A list's `.length`, or a number said in words. */
 function isNumber(node: Node): boolean {
@@ -112,7 +119,9 @@ export function figureSites(path: string, source: string): number | null {
     const says =
       node.type === "BinaryExpression"
         ? ADDS.has(node.operator)
-        : !SAYS_NOTHING.has(node.type)
+        : node.type === "UnaryExpression"
+          ? node.operator !== "!"
+          : !SAYS_NOTHING.has(node.type)
     forEachChild(node, (child) => visit(child, drawn && says))
   }
   visit(parseSource(path, source), false)
