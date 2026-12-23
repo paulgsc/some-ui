@@ -2794,6 +2794,74 @@
       ]
     },
     {
+      "id": "database-backed-up",
+      "name": "Home's database is backed up as it is written",
+      "why": "Home's database holds the record of the owner's work, and Litestream copies each change to a replica beside it, every second. Nothing checks between deploys that the copy is current, so it could stop for weeks and be found missing on the day it is needed (server#1664).",
+      "paths": [
+        "server:infra/litestream/litestream.yml",
+        "server:infra/compose/litestream.yml"
+      ],
+      "modules": [],
+      "objectives": [
+        {
+          "id": "BK2",
+          "kind": "OA6",
+          "property": "outcome",
+          "claim": "Home's database is backed up as it is written, and I'm told on Slack within an hour when that backup stops.",
+          "requirement": "While home's server runs, Litestream's replica is no more than seconds behind the database's newest transaction, except while it writes a whole new copy, with a snapshot a day kept for 3 days (C1623); an alert, tested by promtool, fires soon enough that Slack hears within an hour of the replica last being caught up, or of anything last saying whether it was, Prometheus's 15 s and Grafana's 1 min checks included, so a Litestream that stopped, hangs or can't write its replica reads as failing, not as quiet.",
+          "bound": {
+            "value": 3600,
+            "unit": "seconds",
+            "tighter": "lower"
+          },
+          "verdict": "broken",
+          "conclusion": "The copying is set up and a migrating deploy checks it, but nothing watches it in between: Litestream's metrics are not turned on and no alert says that it stopped, hangs or fell behind. Until one does, a gap in the backup may never be heard: the next deploy that brings a release up starts Litestream again, and says something only if the replica can't catch up within 15 minutes when there is a migration to apply, or if Litestream restarts while that deploy waits for it. Only a Litestream the kernel killed for memory is told at any time. Not covered, whatever the alert: the replica is on the same disk as the database, so losing that disk loses both. No restore from home's own replica is recorded; one from a test database's replica gave it back whole on 2026-11-28 (C1621).",
+          "evidence": [
+            {
+              "class": "structural",
+              "says": "Litestream runs beside home's server and copies each change to its database, every second, to a replica on the same disk.",
+              "ref": "server:infra/compose/litestream.yml"
+            },
+            {
+              "class": "structural",
+              "says": "The replica keeps a snapshot a day for 3 days, and always the newest.",
+              "ref": "server:infra/litestream/litestream.yml"
+            },
+            {
+              "class": "structural",
+              "says": "Prometheus does not scrape Litestream: its metrics listener is not turned on, and its inventory entry says its replica is checked by every migrating run and not watched between them.",
+              "ref": "server:infra/prometheus/inventory.yml"
+            },
+            {
+              "class": "structural",
+              "says": "A migration is applied only once the replica has caught up to the database: one that hasn't within 15 minutes refuses the run with nothing applied (tested: a_replica_not_caught_up_applies_nothing).",
+              "ref": "server:apps/servers/file_host/src/migrate.rs"
+            },
+            {
+              "class": "structural",
+              "says": "A deploy's migrate step starts Litestream first if it is stopped, so a gap that closes in time is never said.",
+              "ref": "server:infra/compose/file_host.yml"
+            },
+            {
+              "class": "structural",
+              "says": "HomeOomKill names any container the kernel killed a process of for memory, Litestream among them; no other alert covers it.",
+              "ref": "server:infra/prometheus/rules/home.yml"
+            },
+            {
+              "class": "unknown",
+              "says": "Whether the replica is current on home now, and whether a restore from home's own replica gives the database back, is not recorded here.",
+              "ref": "server#1664"
+            }
+          ],
+          "tracked": "server#1664",
+          "watch": {
+            "by": "none"
+          },
+          "amendments": []
+        }
+      ]
+    },
+    {
       "id": "routine-asked",
       "name": "An ask from the phone starts its routine soon",
       "why": "A Rust Rounds ask the owner makes on the phone (today a focus folded in sooner than Monday, and a thought said on a reading to reply to, RR40; a guess a chat brought back, RR36's try, joins it) waits on the 'Rust Rounds on call' routine, which has no schedule. Home keeps the ask, writes it with its due to a marker, and a ringer of its own fires the routine's API trigger, so the answer starts within minutes; a fire that fails, is refused, is rate-limited or starts runs that never answer reaches the owner (RR36, some-ui#4058; server#1584).",
@@ -8006,6 +8074,45 @@
           "says": "Each run will report whether each part of each repository was saved, and when the run ended, and GithubBackupFailed, GithubBackupStale and GithubBackupMissing will tell Slack (paulgsc/server#1632). They will not see a run that saved less than GitHub has and still reads as saved, and nothing is told while home itself is off.",
           "status": "planned",
           "tracked": "some-ui#4151"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "database-backup",
+      "name": "Home's database copied to its replica as it is written",
+      "why": "Home is the store of every record the phone sends, in one database. Litestream, used as is, copies each change to a replica within seconds, which is also the backup a migrating deploy waits on (C1620).",
+      "serves": ["database-backed-up"],
+      "witnesses": ["BK2"],
+      "segments": [
+        {
+          "id": "database",
+          "name": "Home's server writes its database, on home's drive. Ours, on home.",
+          "owner": "ours",
+          "on": "home",
+          "paths": ["server:infra/compose/file_host.yml"]
+        },
+        {
+          "id": "replica",
+          "name": "Litestream reads each change and writes the replica, its snapshots and what it lets go after 3 days, on the same disk. Someone else's, on home.",
+          "owner": "foreign",
+          "on": "home",
+          "paths": [
+            "server:infra/compose/litestream.yml",
+            "server:infra/litestream/litestream.yml"
+          ]
+        }
+      ],
+      "signals": [
+        {
+          "says": "A deploy with a migration to apply starts Litestream if it is stopped, and refuses when the replica can't catch up within 15 minutes; DeployFailed tells Slack when home started that deploy, and one started by hand says so where it ran. HomeOomKill tells Slack when the kernel kills Litestream for memory. Any other stop, hang or lag between deploys is not said.",
+          "status": "live",
+          "ref": "server:apps/servers/file_host/src/migrate.rs"
+        },
+        {
+          "says": "An alert will tell Slack when the replica stops keeping up, or when nothing says whether it does.",
+          "status": "planned",
+          "tracked": "server#1664"
         }
       ],
       "checks": []
