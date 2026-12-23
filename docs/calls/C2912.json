@@ -6,7 +6,7 @@
     "server:apps/servers/file_host/src/reconcile/prune.rs",
     "server:migrations/20261223000200_let_a_kept_summary_go.up.sql"
   ],
-  "chose": "The prune is a command run once by hand on the code of one list the owner said yes to. It makes the whole check again first and refuses any other list, deletes in transactions of 50 MB with a rest between, and stops if a bite comes meanwhile. The table itself refuses any body but a summary's that read and whose words are kept; each fetch's row stays as the receipt.",
+  "chose": "The prune is a command run once by hand on the code of one list the owner said yes to. It makes the whole check again first and refuses any other list, deletes in transactions of 50 MB with a rest between, and stops if a bite comes meanwhile. The table itself refuses any body but a summary's whose every fetch has a row saying it read; that the row is right, and that the body is on the list, is the command's check. Each fetch's row stays as the receipt.",
   "options": [
     "a command by hand, bound to one list's code (chosen)",
     "a standing rule in the server that deletes after each game",
@@ -14,7 +14,7 @@
     "a table of receipts, one row per body gone"
   ],
   "gray": "It destroys about 17 GB for good, on a yes given to totals by kind and by game and a code, not to each answer by name. The tables' refusal of every delete is loosened to let it.",
-  "undo": "Until the first body has gone, run the migration's down side, which puts the refusal and the reference back. After that it cannot be undone.",
+  "undo": "Until the command is run, nothing goes: don't run it, and put the refusal and the reference back in a new migration. For about 2 days after, the bodies can be copied back from a Litestream restore made beside the live database; once its snapshots from before the delete have gone, they are gone for good.",
   "refs": [
     "server#1668",
     "server#1698"
