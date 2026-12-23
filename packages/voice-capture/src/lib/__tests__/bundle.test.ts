@@ -435,6 +435,82 @@ describe("a spec that resends, until it closes (RR22)", () => {
     expect(both.effects).toContainEqual({ type: "deleteAll", takes: ["t2"] })
   })
 
+  describe("BD1: opening a week drops no take of another", () => {
+    const names = (id: string, takes: ReadonlyArray<string>): Sent => ({
+      id,
+      answers: takes.map((each) => ({
+        item: "QM-1",
+        take: { id: each, at: AT },
+        typed: null,
+      })),
+      passed: ["QM-2"],
+      at: AT,
+    })
+    const other = (id: string, item: Ticket, over = {}): PatternTake => ({
+      ...take(id, item),
+      answers: `w45:${item}`,
+      ...over,
+    })
+    const sends = {
+      none: [],
+      "one, of another take": [names("w45", ["s1"])],
+      "two, each of another take": [names("w45", ["s1"]), names("w45", ["s2"])],
+      "two, the later of it": [names("w45", ["s1"]), names("w45", ["u1"])],
+      "two, the first of it": [names("w45", ["u1"]), names("w45", ["s2"])],
+    }
+    const takes = {
+      "said again since": [other("u1", "QM-1")],
+      "first said since": [other("u1", "QM-2")],
+      "replaced since": [
+        other("u1", "QM-1", { standing: "earlier" }),
+        other("u2", "QM-1", { recordedAt: LATER }),
+      ],
+    }
+    for (const [sent, kept] of Object.entries(sends)) {
+      for (const [said, waiting] of Object.entries(takes)) {
+        for (const mine of [[], [sentOne]]) {
+          it(`sent ${sent}, a take ${said}, this week ${mine.length === 0 ? "unsent" : "sent"}`, () => {
+            const { effects } = again([
+              { type: "entered", at: AT },
+              opened(waiting, [...kept, ...mine]),
+              { type: "takes", takes: waiting },
+            ])
+            expect(effects).not.toContainEqual(
+              expect.objectContaining({ type: "drop" })
+            )
+          })
+        }
+      }
+    }
+
+    it("a take answers an item only the other week asks", () => {
+      const waiting = [other("u1", "QM-1", { answers: "w45:QM-9" })]
+      const { effects } = again([
+        { type: "entered", at: AT },
+        opened(waiting, [names("w45", ["s1"]), sentOne]),
+        { type: "takes", takes: waiting },
+      ])
+      expect(effects).not.toContainEqual(
+        expect.objectContaining({ type: "drop" })
+      )
+    })
+
+    it("still drops this week's own take once a newer one is kept for its answer", () => {
+      const { effects } = again([
+        { type: "entered", at: AT },
+        opened(
+          [
+            { ...take("t2", "QM-1"), standing: "earlier" },
+            { ...take("t3", "QM-1"), recordedAt: LATER },
+            other("u1", "QM-1"),
+          ],
+          [sentOne, names("w45", ["s1"])]
+        ),
+      ])
+      expect(effects).toContainEqual({ type: "drop", takes: ["t2"] })
+    })
+  })
+
   it("goes back to the week from what was just sent", () => {
     const { state } = again([
       { type: "entered", at: AT },

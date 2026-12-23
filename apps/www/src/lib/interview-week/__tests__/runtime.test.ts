@@ -24,7 +24,7 @@ import { createInterviewWeek } from "@/lib/interview-week/runtime"
 import type { InterviewAtHome, InterviewSent } from "@/lib/interview-week/spec"
 import { interviewLadder, interviewSent } from "@/lib/interview-week/store"
 
-import { fakePorts } from "./fixture"
+import { fakePorts, STEP, WEEK } from "./fixture"
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -110,6 +110,50 @@ const waiting = (on: Phone): Array<string> =>
     .sort()
 
 describe("the interview week on the phone (IW5)", () => {
+  for (const [beside, week] of [
+    ["the next week", { ...WEEK, id: "2026-w48" }],
+    ["a job step's session", { ...STEP, questions: WEEK.questions }],
+  ] as const) {
+    it(`BD1: keeps the takes said after a week's last send when ${beside}, asking the same questions, opens`, async () => {
+      const { ports, simulated } = fakePorts({ storage: inMemoryStorage() })
+      const run = createInterviewWeek(ports)
+      const leave = run.attach()
+      const say = async (item: string): Promise<void> => {
+        run.dispatch({ type: "tap", item })
+        await pass(2_000 + (item.startsWith("read:") ? CUE_SECONDS * 1000 : 0))
+        run.dispatch({ type: "tap", item })
+        await pass()
+      }
+      run.dispatch({ type: "go", index: 0 })
+      await say("conflict")
+      run.dispatch({ type: "review" })
+      run.dispatch({ type: "send" })
+      run.dispatch({ type: "back" })
+      run.dispatch({ type: "go", index: 0 })
+      await say("conflict")
+      await say("read:epic-2931")
+      leave()
+      await pass()
+      const said = simulated.store.getSnapshot().map(({ answers }) => answers)
+      expect([...said].sort()).toEqual([
+        "2026-w47:conflict",
+        "2026-w47:conflict",
+        "2026-w47:read:epic-2931",
+      ])
+
+      const other = createInterviewWeek({
+        ...ports,
+        week: { week, sha256: "b".repeat(64) },
+      })
+      const leaveOther = other.attach()
+      await pass()
+      expect(
+        simulated.store.getSnapshot().map(({ answers }) => answers)
+      ).toEqual(said)
+      leaveOther()
+    })
+  }
+
   it("keeps a read's take waiting, named by IW1's refs, until the week goes together", async () => {
     const storage = inMemoryStorage()
     const on = phone(storage)
