@@ -15,7 +15,7 @@
     "accept weaker matching for late bites"
   ],
   "gray": "The rows become the only copy of what they hold, and what they leave out is gone for good once a later change deletes the answers. The store grows without end by design, under a 64 MiB ceiling that warns and never deletes.",
-  "undo": "While the full answers are held, drop the table: they can be read again. Once they are gone it cannot be undone.",
+  "undo": "While the full answers are held, take out the code that writes and reads the table, then drop it: the answers can be read again. Once they are gone it cannot be undone.",
   "refs": [
     "server#1668",
     "server#1689",
