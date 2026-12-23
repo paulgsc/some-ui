@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest"
 import { letGoRefused } from "@/lib/home-link/went-at-close"
 import { exchangeVoice } from "@/lib/voice-home/home"
 import type { NoteAnswered, VoiceOf, VoiceOut } from "@/lib/voice-home/model"
-import { INITIAL_VOICE_HOME } from "@/lib/voice-home/model"
+import { INITIAL_VOICE_HOME, VOICE_OFS } from "@/lib/voice-home/model"
 
 const listed = (...notes: ReadonlyArray<unknown>): HomeAnswer => ({
   status: 200,
@@ -105,9 +105,10 @@ describe("IA2: an interview take home refuses as deleted for good", () => {
 
   it.each([
     ["names it as there", listed({ id: "t1", recordingLetGoAt: null })],
-    ["is too old to say", listed({ id: "t1" })],
+    ["names it without saying", listed({ id: "t1" })],
     ["lists nothing this phone can read", { status: 200, body: "{}" }],
     ["refuses", { status: 500, body: "" }],
+    ["is busy", { status: 429, body: "" }],
   ])("stays and waits for another launch when home %s", async (_why, kept) => {
     expect(await run("interview", kept)).toMatchObject({
       gone: [],
@@ -116,12 +117,15 @@ describe("IA2: an interview take home refuses as deleted for good", () => {
     })
   })
 
-  it("asks nothing for another kind, which home only refuses once deleted", async () => {
-    expect(await run("rust-round", listed(WENT))).toEqual({
-      gone: ["t1"],
-      settled: [],
-      heldBack: [],
-      asked: [],
-    })
-  })
+  it.each(VOICE_OFS.filter((of) => of !== "interview"))(
+    "asks nothing for a %s note, which home only refuses once deleted",
+    async (of) => {
+      expect(await run(of, listed(WENT))).toEqual({
+        gone: ["t1"],
+        settled: [],
+        heldBack: [],
+        asked: [],
+      })
+    }
+  )
 })

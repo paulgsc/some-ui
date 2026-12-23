@@ -10,22 +10,24 @@
  * **IA2 (promise): a recording home let go of at a week's close is never
  * deleted from this phone on home's answer to it.**
  * - _Claim:_ `letGoRefused` hands an interview take to `letGoDeleted` only
- *   once home's list of recordings, asked by that take's id, doesn't name it;
- *   one it names as let go stays on this phone and is settled, never sent
- *   again; on any other answer it waits, held back for the launch (LA8).
+ *   once home's list of recordings, asked by that take's id, doesn't name it.
+ *   One it names as let go stays on this phone and is settled under the
+ *   pairing the run goes under (HP1), never sent again under it. On any other
+ *   answer it stays, held back for the launch (LA8); on none the run ends, as
+ *   on any request home doesn't answer, and the next one tries it again.
  * - _Family:_ each way the phone can send such a take again (paired again
  *   with the same home; its record of what home holds restored from an older
  *   copy, or cleared; an answer it never heard, tried again once the week
- *   closed; the same store on a second phone of the owner's) × why home
- *   refuses it (the owner's delete, the week's close) × home's answer to the
- *   ask (named as let go, named as there, not named, from a home too old to
- *   say, unreadable, refused, none) × the kind of note. Another home, or one
- *   reset, has no receipt: it takes the take, and refuses nothing.
+ *   closed; the same store on a second phone of the owner's: each leaves it
+ *   not held under the pairing now) × why home refuses it (the owner's
+ *   delete, the week's close) × home's answer to the ask (named as let go,
+ *   named as there, not named, unreadable, refused, none, or heard after the
+ *   phone was paired with another home) × the kind of note. Another home, or
+ *   one reset, has no receipt: it takes the take, and refuses nothing.
  * - _Proof:_ `__tests__/went-at-close.test.ts` (each answer), and
  *   `__tests__/went-at-close-run.test.ts` (the voice run, over the phone's own
- *   desk and let-go, with no memory of what home held).
- * - _Tolerance:_ a home too old to be asked by a take's id lists only its
- *   newest, so an older take reads as the owner's delete.
+ *   desk, let-go and voice record: its record cleared, paired again with the
+ *   same home, and with another while home answers).
  */
 import type { HomeCall } from "@some-ui/core-utils"
 import { readAs } from "@some-ui/core-utils"
@@ -48,7 +50,7 @@ const ListSchema = z.object({
 /** How this phone lets go of a note, and settles one that stays here. */
 export type RefusedPort = {
   readonly letGo: (of: VoiceOf, ids: ReadonlyArray<string>) => Promise<boolean>
-  /** Home has the note, and this phone sends it no more. */
+  /** Home has the note, and this phone sends it there no more. */
   readonly settle: (ids: ReadonlyArray<string>) => void
 }
 

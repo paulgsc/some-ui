@@ -208,18 +208,27 @@ export async function letGoDeleted(
 /**
  * Retires the voice record's copies of notes home deleted for good, or let
  * go of the recording of (`./went-at-close`, IA2): the
- * receipt is the word of the pairing the phone holds (HP1). Unpaired, a
+ * receipt is the word of the pairing the phone holds, or of `under`, the one
+ * the answer came under (HP1). Unpaired, a
  * copy waits, and the next run's `deleted_for_good` retires it.
  */
-export function settleRefused(ids: ReadonlyArray<string>): void {
+export function settleRefused(
+  ids: ReadonlyArray<string>,
+  under: string | null = heldPairing()
+): void {
   const home = phoneVoiceHome()
-  const now = pairing()
-  if (now.kind === "paired") {
+  if (under !== null) {
     for (const id of ids) {
-      home.keeping.answered({ kind: "held", id, pairing: now.id })
+      home.keeping.answered({ kind: "held", id, pairing: under })
     }
   }
   home.drop(ids)
+}
+
+/** The pairing this phone holds now; null while it holds none. */
+function heldPairing(): string | null {
+  const now = pairing()
+  return now.kind === "paired" ? now.id : null
 }
 
 /** A store whose notes leave this phone once home holds them. */

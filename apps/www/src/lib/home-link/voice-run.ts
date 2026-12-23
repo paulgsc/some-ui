@@ -115,7 +115,10 @@ export async function sendVoice(
       letGo: (of, ids) =>
         letGoRefused(
           send,
-          { letGo: letGoDeleted, settle: settleRefused },
+          {
+            letGo: letGoDeleted,
+            settle: (went) => settleRefused(went, at.pairing),
+          },
           of,
           ids
         ),
