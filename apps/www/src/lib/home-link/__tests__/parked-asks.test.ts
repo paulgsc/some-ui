@@ -13,7 +13,8 @@
  *   answer made from it: in soundbites, voice-capture's `HomeReach` that
  *   idea hearing's `reachOf` makes of it (`unknown`, through `pairedOf`); in
  *   the two weeks and My data's word sets, voice-capture's `HomeHolds`
- *   (`unread`); in the work tracker, `EventAtHome`, which has no such member
+ *   (`unread`), and so in what a full list says, voice-capture's `NoRoom`
+ *   (`checking`); in the work tracker, `EventAtHome`, which has no such member
  *   and is asked again once the record is read. But for the Tolerance, it
  *   says nothing it would say of no pairing while it is not known. A run of the link
  *   asked for while the record is read waits for it as the link's own state
@@ -32,7 +33,10 @@
  *   Feedback's place of each note, whether home has a send of the interview
  *   week or the Rust week, which of its opening's takes home has judged,
  *   the work tracker's spans, and My data's word sets, read again once it is
- *   known, #4182); the lanes' readings, each row of
+ *   known, #4182); why a list at its cap keeps nothing new (`NoRoom`, #4198:
+ *   every take desk, the next scene's notes, LeetType's answers, the
+ *   soundbites and each one's row, the grammar-lens record and word sets
+ *   coming in); the lanes' readings, each row of
  *   them, and runs
  *   (`laneReading`, `laneExchange`, a run turned away); the Jobs cards'
  *   journeys and the morning row, on Jobs and on the status board;
@@ -46,7 +50,7 @@
  *   Studio's takes and what Studio keeps, through voice-capture's
  *   `pairedOf` and its `unknown` place. Outside it, as they say nothing of
  *   no pairing (a control that is absent until paired): `routine.ts`'s
- *   pairing port, `device-routine-files` and Studio's clip frames.
+ *   pairing port, `device-routine-files`'s two hooks and Studio's clip frames.
  * - _Proof:_ the type. `pairing()` and `usePairing()` are the only reads of
  *   the pairing `lib/home-link` exports for a screen, and a switch over the
  *   union fails to compile without `reading`. A run's end is `../model`'s
@@ -69,14 +73,27 @@
  *   run turned away and `laneExchange` (`./kept.test.ts`), idea hearing, the voice record, the game outbox's words, where a take is
  *   kept and `whenPlacesKnown` (`./voice-send.test.ts`), My data's re-read
  *   (`lib/my-data`'s runtime test), `pairedOf` and the unknown place's words
- *   (voice-capture's `not-known.test.ts`), and soundbites' Studio and
+ *   (voice-capture's `not-known.test.ts`), why a list keeps nothing new
+ *   (voice-capture's `no-room.test.ts` over every answer, whose `NoRoom` each
+ *   surface that says what home has or lacks has a table of words for, and each list's own test, "#4198"), and
+ *   soundbites' Studio and
  *   records (`record-take`, `records` and `studio` tests).
  * - _Tolerance:_ a run waits as long as the record's read, at most
  *   `./credential`'s 5 s, usually a few milliseconds. For that long too, the
- *   work tracker shows a start home refused as running, and a store at its
- *   cap says there is no room until home has what is on the phone, though
- *   home may have it; some of those lines stay until the next try, or until
- *   the screen is next drawn (#4198).
+ *   work tracker shows a start home refused as running, and a full list keeps
+ *   nothing new, though home may hold what would make room: it says it is
+ *   checking. What a full list said of something just tried stays, so it
+ *   says nothing of what home has (Studio's ideas, Rust Rounds' notes), or that it was still
+ *   checking (word sets). The voice record keeps home's word across a
+ *   launch (HP1), so a take desk and the next scene's notes (`voiceKept`)
+ *   know it during the read; a soundbite needs its record's word too, so it
+ *   isn't known until the read ends. When the launch before found no
+ *   pairing and this one finds it again, that voice word is put aside until
+ *   the read ends: for that long every reader of `voiceKept`, soundbites
+ *   included, says a take home has is kept on this phone, and a full list
+ *   that home hasn't it. A screen drawn with the app's shell itself says the
+ *   same of its takes (a soundbite apart) for that one draw, until the voice
+ *   lane's watch starts.
  *
  * Relates: widens PO1 (#3157), then moves its proof onto the type
  * (#3152). Its first Family held only the ten asks, which each awaited the
@@ -91,7 +108,9 @@
  * once, as it opened, and the work tracker heard only a run's end: neither
  * was named in the Family, and each was tested with the pairing known. My
  * data's word sets were not named either: topik's store answered them with
- * its default for letting go, none held, until it was told otherwise.
+ * its default for letting go, none held, until it was told otherwise. #4198
+ * raises it (a story): it takes out the Tolerance #4182 left, where each full list folded what home holds
+ * to a boolean `full`, and four took none held as their default until told.
  */
 import { afterEach, describe, expect, it, vi } from "vitest"
 

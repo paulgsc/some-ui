@@ -23,7 +23,7 @@ import {
   TakeNotices,
   TakeRows,
 } from "@some-ui/shared"
-import type { TakeItemView, TakePlace } from "@some-ui/voice-capture"
+import type { NoRoom, TakeItemView, TakePlace } from "@some-ui/voice-capture"
 import { StepLayout } from "@topik/components/topik/handheld/step-layout"
 import type { Tense } from "@topik/lib/topik/read-aloud/content"
 import { TENSES } from "@topik/lib/topik/read-aloud/content"
@@ -41,6 +41,7 @@ import type {
   LensOutcome,
   LensPhase,
 } from "@topik/lib/topik/read-aloud/lens/machine"
+import { LENS_NO_ROOM } from "@topik/lib/topik/read-aloud/lens/no-room-words"
 import type { LensPlaying } from "@topik/lib/topik/read-aloud/lens/runtime"
 import type { MistakeId } from "@topik/lib/topik/read-aloud/mistakes"
 import { MISTAKES } from "@topik/lib/topik/read-aloud/mistakes"
@@ -70,8 +71,8 @@ type LensCardProps = {
     view: TakeItemView
     /** A take is under way: what would sound into it waits. */
     taking: boolean
-    /** No new take can be kept until home holds some of those kept. */
-    full: boolean
+    /** Why no new take can be kept; null while there is room or it can be made. */
+    noRoom: NoRoom | null
     onTap: () => void
     onRedo: (id: string) => void
     onPlay: (id: string) => void
@@ -220,10 +221,6 @@ const ModeIcon = ({ modality }: { modality: CueModality }): JSX.Element => (
   </span>
 )
 
-/** What the phone says while it keeps no new take. */
-const TAKES_FULL =
-  "This phone has kept as many takes as it can until a home it's paired with has the ones on it."
-
 type LineTake = NonNullable<LensCardProps["take"]>
 
 /**
@@ -232,14 +229,18 @@ type LineTake = NonNullable<LensCardProps["take"]>
  * can, the button stays, disabled, and the notice says what makes room.
  */
 const LineTakeButton = ({ take }: { take: LineTake }): JSX.Element => {
-  const full = take.full && !take.taking
+  const noRoom = take.taking ? null : take.noRoom
   return (
     <div data-slot="lens-take" className="flex justify-center">
-      <TakeButton view={take.view.button} canStart={!full} onTap={take.onTap} />
+      <TakeButton
+        view={take.view.button}
+        canStart={noRoom === null}
+        onTap={take.onTap}
+      />
       <TakeNotices
         fullPage="sendHome"
         view={take.view}
-        full={full ? TAKES_FULL : undefined}
+        full={noRoom === null ? undefined : LENS_NO_ROOM.takes[noRoom]}
       />
     </div>
   )
@@ -261,7 +262,7 @@ const LineTakeRows = ({ take }: { take: LineTake }): JSX.Element => (
       view={{ ...take.view, current: [...take.view.current].reverse() }}
       onPlay={take.onPlay}
       onRedo={take.onRedo}
-      canRedo={!take.full || take.taking}
+      canRedo={take.noRoom === null || take.taking}
       onLetGo={take.onLetGo}
     />
   </section>

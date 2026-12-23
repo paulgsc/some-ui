@@ -23,7 +23,7 @@ describe("takes with no scene on the phone (ST32)", () => {
     const phone = libraryTakes()
     const first = phone.getSnapshot()
     expect(phone.getSnapshot()).toBe(first)
-    expect(first).toEqual({ takes: [], full: false })
+    expect(first).toEqual({ takes: [], noRoom: null })
     expect(libraryTakes()).toBe(phone)
   })
 })

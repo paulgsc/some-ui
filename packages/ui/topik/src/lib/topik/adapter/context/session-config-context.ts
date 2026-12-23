@@ -2,6 +2,7 @@ import { createContext, useContext } from "react"
 import type { ShelfPort } from "@some-ui/shared"
 import type { Speaker } from "@some-ui/speech"
 import type { HomeSetsFeed } from "@topik/lib/topik/adapter/home-sets"
+import type { KoreanAtHome } from "@topik/lib/topik/adapter/korean-at-home"
 import type { LensTakes } from "@topik/lib/topik/adapter/lens-takes"
 import type { SceneAsk } from "@topik/lib/topik/adapter/next-scene-ask"
 import type { RoutineFeed } from "@topik/lib/topik/adapter/routine-files"
@@ -58,6 +59,8 @@ export type SessionConfig = {
    * export (adaptive-learning canon Rem. 4.18); absent, nothing is kept.
    */
   recordsLens?: boolean
+  /** What the Android app knows home's Korean record holds; absent, nothing. */
+  koreanAtHome?: KoreanAtHome
   /** The Android app's microphone, for the grammar lens's takes (Rem. 4.16). */
   lensTakes?: LensTakes
 }

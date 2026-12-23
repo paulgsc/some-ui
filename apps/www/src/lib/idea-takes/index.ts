@@ -138,7 +138,7 @@ function ideaTakeSnapshot(snapshot: DeskSnapshot): IdeaTakeSnapshot {
             reason: ended.end === "blocked" ? snapshot.blocked : null,
             unheard: ended.unheard,
           },
-    full: snapshot.full,
+    full: snapshot.noRoom !== null,
   }
 }
 

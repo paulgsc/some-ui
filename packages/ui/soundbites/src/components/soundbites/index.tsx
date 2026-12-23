@@ -40,9 +40,9 @@ import {
   useTakePattern,
 } from "@some-ui/shared"
 import type { TakeRowView } from "@some-ui/voice-capture"
-import { takeItemView } from "@some-ui/voice-capture"
+import { noRoomWhile, takeItemView } from "@some-ui/voice-capture"
 import { describeContext, formatWhen } from "@soundbites/lib/format"
-import { homeHeld, homeHoldsNow } from "@soundbites/lib/home-held"
+import { atHomeNow, homeHeld } from "@soundbites/lib/home-held"
 import type { SoundbiteSituation } from "@soundbites/lib/machine"
 import { phonePorts } from "@soundbites/lib/phone"
 import {
@@ -152,13 +152,21 @@ export const Soundbites = ({
   const kept = library.kind === "read" ? library.kept : null
   const full = kept !== null && kept.length >= SOUNDBITE_LIMIT
   // One reading of what home holds for this render, not one per soundbite.
-  const held = homeHoldsNow()
+  const atHome = atHomeNow()
+  const held = (id: string): boolean => atHome(id) === "held"
   const replaced = kept === null ? null : nextReplaced(kept, choice, held)
   const unpicked = kept === null ? null : nextReplaced(kept, null, held)
+  // Why the next one isn't kept, while none of these may leave for it.
+  const noRoom = !full
+    ? null
+    : noRoomWhile<string>(
+        (leaves) => nextReplaced(kept, null, leaves) !== null,
+        atHome
+      )
   const bites = new Map((kept ?? []).map((bite) => [bite.id, bite]))
   const view = takeItemView(
     take,
-    patternTakes(kept ?? [], held),
+    patternTakes(kept ?? [], atHome),
     SOUNDBITE_ITEM,
     pattern.options
   )
@@ -272,8 +280,10 @@ export const Soundbites = ({
           </p>
         )}
 
-        {full && unpicked === null && (
-          <p className="text-muted-foreground text-xs">{WORDS.fullNoneHeld}</p>
+        {noRoom !== null && (
+          <p className="text-muted-foreground text-xs">
+            {WORDS.fullNoneLeaves[noRoom]}
+          </p>
         )}
 
         {library.kind === "unreadable" ? (

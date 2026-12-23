@@ -11,13 +11,13 @@
  * (`play: "latest"`), as "Mine" did.
  */
 
-import type { PatternTake, TakePattern } from "@some-ui/voice-capture"
+import type { NoRoom, PatternTake, TakePattern } from "@some-ui/voice-capture"
 
 export type LensTakeSnapshot = {
   /** The takes kept, as the take pattern lists them; the same array while nothing changed. */
   readonly takes: ReadonlyArray<PatternTake>
-  /** No new take can be kept until home holds some of those kept. */
-  readonly full: boolean
+  /** Why no new take can be kept; null while there is room or it can be made. */
+  readonly noRoom: NoRoom | null
 }
 
 export type LensTakes = {

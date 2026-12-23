@@ -249,7 +249,7 @@ describe("GenerateLesson's spoken scene", () => {
       ...draftNote("n0", 5_000, 0),
       standing: "earlier" as const,
     }
-    const draft = sceneDraft([earlier, ...notes], { full: true })
+    const draft = sceneDraft([earlier, ...notes], { noRoom: "untilHome" })
     renderGenerate({ sceneVoice: draft })
     expect(screen.getByRole("status").textContent).toMatch(
       /kept as many voice notes as it can\. One you let go makes room once a home it's paired with has it/

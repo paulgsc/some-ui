@@ -125,7 +125,7 @@ vi.mock("@/lib/soundbite-keeping", () => ({
             audio: AUDIO,
             subscribe: () => (): void => undefined,
           },
-          heldByHome: (): void => undefined,
+          atHome: (): void => undefined,
         }
       : null,
   onSoundbitesKept: () => (): void => undefined,
@@ -139,7 +139,7 @@ vi.mock("@/lib/lens-takes", () => ({
 }))
 vi.mock("@/lib/leetype-takes", () => ({
   leetypeTakesDesk: desk(() => fakes.leetype),
-  leetypeNotesHeldByHome: (): void => undefined,
+  leetypeNotesAtHome: (): void => undefined,
 }))
 vi.mock("@/lib/rust-rounds", () => ({
   rustWeekDesk: desk(() => []),
@@ -175,9 +175,7 @@ vi.mock("@/lib/scene-voice", () => ({
   sceneNotes: { read: (): Array<KeptSceneNote> => fakes.scene, audio: AUDIO },
   sceneNotesKept: (): void => undefined,
 }))
-vi.mock("@some-ui/topik", () => ({
-  lensRecordHeldByHome: (): void => undefined,
-}))
+vi.mock("@some-ui/topik", () => ({}))
 vi.mock("@/lib/voice-home", () => ({
   phoneVoiceHome: (): VoiceHome | null => fakes.home,
 }))

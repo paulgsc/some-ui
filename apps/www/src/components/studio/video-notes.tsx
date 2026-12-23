@@ -201,7 +201,10 @@ const PauseNote = ({
   onKeep: () => void
 }): JSX.Element => {
   const desk = videoNoteTakes()
-  const { takes, full } = useSyncExternalStore(desk.subscribe, desk.getSnapshot)
+  const { takes, noRoom } = useSyncExternalStore(
+    desk.subscribe,
+    desk.getSnapshot
+  )
   const [all, setAll] = useState(false)
   const line = fileNoteLine(draft.id)
   // A take under way when the note closes is kept; one playing stops.
@@ -221,7 +224,9 @@ const PauseNote = ({
         takes={takes}
         label={WORDS.speak}
         full={
-          full ? refusedFor(WORDS.refused.takesFull(kind), notes) : undefined
+          noRoom === null
+            ? undefined
+            : refusedFor(WORDS.refused.takesFull(kind), notes)
         }
       />
       <fieldset className="flex flex-col gap-2">

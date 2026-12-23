@@ -12,8 +12,9 @@
  * Phone to home only, and nothing here lets anything go: the phone reads
  * Korean from its own stores until it reads from home (KH4, #2104). What
  * home holds, as it is, may leave the phone to make room: a word set at its
- * cap (topik's `wordSetsHeldByHome`, which `./voice-held` hands
- * `koreanEntriesHeld`; C2415).
+ * cap (topik's `KoreanAtHome`, which
+ * `components/player/device-routine-files` hands
+ * `koreanEntriesAtHome`; C2415).
  */
 import type { HomeCall } from "@some-ui/core-utils"
 import { localStorageOrNull } from "@some-ui/core-utils"
@@ -24,7 +25,7 @@ import { pairing } from "./index"
 import type { EachSent, LogReport } from "./leetype-log"
 import { entryCarries, sendEach } from "./leetype-log"
 import type { Sent } from "./sent"
-import { fingerprintOf, heldUnder, homeHolds, sentUnder } from "./sent"
+import { fingerprintOf, homeHolds, sentUnder } from "./sent"
 
 /** An entry's key in `sent.korean`: its kind and its key on home. */
 export const koreanKey = ({ kind, key }: KoreanEntry): string =>
@@ -65,19 +66,9 @@ export async function sendKorean(
 
 /**
  * Whether the paired home holds each Korean entry as it is now, as this
- * phone last heard: none while unpaired, or while the pairing is still being
- * read, so nothing leaves early. One reading, made once per look.
- */
-export function koreanEntriesHeld(): (entry: KoreanEntry) => boolean {
-  const sent = heldUnder(localStorageOrNull(), pairing())
-  if (sent === null) return () => false
-  return (entry) => holdsKorean(sent, entry)
-}
-
-/**
- * The same, for a screen that says it (My data's word sets): `unread` while
- * the phone still reads its pairing, which no screen says as home not having
- * it (PO1).
+ * phone last heard: none while unpaired, and `unread` while the phone still
+ * reads its pairing, which no screen says as home not having it (PO1) and on
+ * which nothing leaves. One reading, made once per look.
  */
 export function koreanEntriesAtHome(): (entry: KoreanEntry) => HomeHolds {
   const sent = sentUnder(localStorageOrNull(), pairing())

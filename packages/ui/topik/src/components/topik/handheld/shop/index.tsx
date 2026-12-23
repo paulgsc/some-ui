@@ -83,14 +83,14 @@ const SayIt = ({
     takes.pattern.subscribe,
     takes.pattern.getSnapshot
   )
-  const { full } = useSyncExternalStore(takes.subscribe, takes.getSnapshot)
+  const { noRoom } = useSyncExternalStore(takes.subscribe, takes.getSnapshot)
   // The last take's end as the screen opened: one before is another visit's.
   const [since] = useState(() => takes.pattern.getSnapshot().ended?.seq ?? 0)
   const recording = pattern.take.kind === "recording"
-  if (full && !recording)
+  if (noRoom !== null && !recording)
     return (
       <p className="text-muted-foreground mx-1 text-sm">
-        {W.full} <RoomPageLink page="sendHome" />
+        {W.noRoom[noRoom]} <RoomPageLink page="sendHome" />
       </p>
     )
   // Why the last take this visit wasn't the hunch, in the kit's own words;

@@ -62,7 +62,7 @@ function desk(max = 40): {
       saving: () => undefined,
       now,
       newId: () => `take-${++next}`,
-      held: (id) => holds.has(id),
+      atHome: (id) => (holds.has(id) ? "held" : "notHeld"),
       owner: microphoneOwner(),
     },
     { max, maxMs: 60_000 }

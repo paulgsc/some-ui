@@ -3,13 +3,13 @@
  * (Studio's idea answers, `lib/idea-takes`): each kept take's audio on a
  * shelf and its entry in a list. The kit
  * records how each take ended. The desks on the take pattern (`./pattern`)
- * share its bounds (`makesRoom`, `homeHolds`).
+ * share its bounds (`makesRoom`, `noRoomFor`, `takeAtHome`).
  *
  * - **Bounded on its own, an offline set, and nothing evicted before home
  *   holds it** (HF5, #2180). At most `limits.max` takes, each at most
  *   `limits.maxMs`. At the most a new take makes room by letting go the
- *   oldest take home holds (`held`); with none held it is refused and
- *   `full` says so. Takes leave otherwise only by `letGo`, which
+ *   oldest take home holds (`atHome`); with none held it is refused and
+ *   `noRoom` says so. Takes leave otherwise only by `letGo`, which
  *   `takesDesk`'s sweep calls for a take whose audio never landed.
  * - **Every take's end is said** (VC2 and VC3, `@some-ui/voice-capture`'s
  *   `properties.ts`). `ended` names how each take ended and the line it was
@@ -24,7 +24,9 @@ import { makesRoomFor } from "@some-ui/core-utils"
 import { SOUNDBITE_MIN_MS } from "@some-ui/soundbites/contract"
 import type {
   BlobShelf,
+  HomeHolds,
   MicOwner,
+  NoRoom,
   RecordingFailure,
   StartRecording,
   TakeDeadlines,
@@ -34,6 +36,7 @@ import type {
   TakeView,
 } from "@some-ui/voice-capture"
 import {
+  noRoomWhile,
   shelveTake,
   TAKE_ENDING_WORDS,
   takeEndingSaid,
@@ -52,8 +55,8 @@ type KitTakeSnapshot = {
    * leaving lands after `reset`.
    */
   kept: { id: string; durationMs: number } | null
-  /** No new take can be kept until home holds some of those kept. */
-  full: boolean
+  /** Why no new take can be kept; null while there is room or it can be made. */
+  noRoom: NoRoom | null
 }
 
 /** How many takes a desk keeps, and how long each runs at most. */
@@ -122,7 +125,7 @@ export type TakesPorts = {
   now: () => number
   newId: () => string
   /** Whether home holds this take's audio, read back (`lib/home-link`). */
-  held: (id: string) => boolean
+  atHome: (id: string) => HomeHolds
   /** The phone's one microphone unless a test gives its own. */
   owner?: MicOwner | undefined
   /** The microphone's deadlines unless a test gives its own. */
@@ -164,20 +167,22 @@ export type PhoneTakes = {
   reset: () => void
   /** Lets these takes go, with their audio; says whether the list stored it. */
   letGo: (ids: ReadonlyArray<string>) => boolean
-  /** Says `full` again: what home holds has changed. */
+  /** Says `noRoom` again: what home holds has changed. */
   recount: () => void
-  /** Whether home holds take `id`, as last read back (`held`). */
+  /** Whether home holds take `id`, as last read back (`atHome`). */
   held: (id: string) => boolean
 }
 
 /**
  * Whether home holds a take, so it may make room at a desk's cap (HF5): only
  * one on home. A take going home is on this phone alone until home holds it,
- * and letting it go would lose it (MIC3). Every desk reads `held` through
- * this.
+ * and letting it go would lose it (MIC3). One whose place isn't known yet is
+ * `unread` (PO1): it leaves no sooner, and no screen says home hasn't it.
+ * Every desk reads what home holds through this.
  */
-export function homeHolds(kept: TakeKept): boolean {
-  return kept.place === "home"
+export function takeAtHome({ place }: TakeKept): HomeHolds {
+  if (place === "home") return "held"
+  return place === "unknown" ? "unread" : "notHeld"
 }
 
 /**
@@ -209,6 +214,18 @@ export function makesRoom<T extends { readonly id: string }>(
   return makesRoomFor(items, max, 1, (item) => held(item.id), at)?.[0] ?? null
 }
 
+/** Why `items` keep nothing new at `max`, by the rule `makesRoom` lets go by. */
+export const noRoomFor = <T extends { readonly id: string }>(
+  items: ReadonlyArray<T>,
+  max: number,
+  atHome: (id: string) => HomeHolds,
+  at: (item: T) => number
+): NoRoom | null =>
+  noRoomWhile<T>(
+    (leaves) => makesRoomFor(items, max, 1, leaves, at) !== null,
+    (item) => atHome(item.id)
+  )
+
 const takenAt = (take: Take): number => take.takenAt
 
 /** The kit's take as the desk's port shows it. */
@@ -229,13 +246,9 @@ export function createTakes(ports: TakesPorts, limits: TakeLimits): PhoneTakes {
   // Reset hushes the last take's outcome, which was about the item before.
   let quiet = false
 
-  const full = (): boolean => {
-    const takes = ports.takes.read()
-    return (
-      takes.length >= limits.max &&
-      makesRoom(takes, limits.max, ports.held, takenAt) === null
-    )
-  }
+  const held = (id: string): boolean => ports.atHome(id) === "held"
+  const noRoom = (): NoRoom | null =>
+    noRoomFor(ports.takes.read(), limits.max, ports.atHome, takenAt)
 
   /** Lets these takes go, with their audio; says whether the list stored it. */
   const letGo = (ids: ReadonlyArray<string>): boolean => {
@@ -263,16 +276,11 @@ export function createTakes(ports: TakesPorts, limits: TakeLimits): PhoneTakes {
         const id = ports.newId()
         const forItem = takingItem
         const durationMs = Math.round(take.durationMs)
-        if (full()) {
+        if (noRoom() !== null) {
           done({ outcome: "full" })
           return
         }
-        const room = makesRoom(
-          ports.takes.read(),
-          limits.max,
-          ports.held,
-          takenAt
-        )
+        const room = makesRoom(ports.takes.read(), limits.max, held, takenAt)
         // RM1: a room not made keeps nothing, so the list never drops a
         // take at its cap to fit this one.
         if (room !== null && !letGo([room.id])) {
@@ -319,7 +327,7 @@ export function createTakes(ports: TakesPorts, limits: TakeLimits): PhoneTakes {
           : null,
       last,
       kept,
-      full: full(),
+      noRoom: noRoom(),
       ended:
         ended === null
           ? null
@@ -349,7 +357,7 @@ export function createTakes(ports: TakesPorts, limits: TakeLimits): PhoneTakes {
       }
     },
     start: (reading): void => {
-      if (snapshot.take.kind !== "idle" || snapshot.full) return
+      if (snapshot.take.kind !== "idle" || snapshot.noRoom !== null) return
       takingItem = item
       quiet = false
       kit.start(reading)
@@ -359,9 +367,9 @@ export function createTakes(ports: TakesPorts, limits: TakeLimits): PhoneTakes {
     },
     letGo,
     recount: (): void => {
-      if (full() !== snapshot.full) publish()
+      if (noRoom() !== snapshot.noRoom) publish()
     },
-    held: (id) => ports.held(id),
+    held,
     reset: (): void => {
       item += 1
       kit.leave()

@@ -37,7 +37,11 @@ import {
   leetypeFromHome,
   useHomeSessionFiles,
 } from "./device-leetype-home-files"
-import { useHomeRoutineFiles, useHomeWordSets } from "./device-routine-files"
+import {
+  phoneKoreanAtHome,
+  useHomeRoutineFiles,
+  useHomeWordSets,
+} from "./device-routine-files"
 import { defineSceneProps, withSceneProps } from "./scene-props"
 import { useLiveLayoutEditor } from "./use-live-layout-editor"
 import { withWebOnlyNotes } from "./web-only-note"
@@ -51,6 +55,7 @@ const ON_PHONE =
   import.meta.env.VITE_DEVICE_BACKEND === "true" && runsNatively()
 const PHONE_SCENE_ASK = ON_PHONE ? sceneAsks : undefined
 const PHONE_SCENE_VOICE = ON_PHONE ? phoneSceneVoice() : undefined
+const PHONE_KOREAN_AT_HOME = ON_PHONE ? phoneKoreanAtHome : undefined
 const PHONE_LENS_TAKES = ON_PHONE ? phoneLensTakes() : undefined
 const PHONE_SPOKEN_TAKES = ON_PHONE ? phoneSpokenTakes() : undefined
 const PHONE_SESSION_FILES = ON_PHONE ? phoneSessionFiles() : undefined
@@ -200,6 +205,7 @@ export const SessionViewport = ({
           wordSetHint: ON_PHONE ? lookIn("word-set") : undefined,
           // Kept only where the study-context export carries it (Rem. 4.18).
           recordsLens: ON_PHONE,
+          koreanAtHome: PHONE_KOREAN_AT_HOME,
           lensTakes: PHONE_LENS_TAKES,
           paused,
           ...(opening ? { opening } : {}),

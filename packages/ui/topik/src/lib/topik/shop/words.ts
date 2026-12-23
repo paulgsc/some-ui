@@ -4,6 +4,7 @@
  * phrase found is shown with the parts it is built from, as the shelf has
  * them (`phrases`).
  */
+import type { NoRoom } from "@some-ui/voice-capture"
 import { conjugate } from "@topik/lib/topik/conjugation"
 import { CONSTRUCTIONS } from "@topik/lib/topik/constructions"
 import type { Phrase } from "@topik/lib/topik/phrases"
@@ -31,7 +32,12 @@ export const SHOP_WORDS = {
     "Home couldn't be reached. What you said is kept on this phone and goes to home when it's next reachable.",
   say: "Say it in English",
   stop: "Stop",
-  full: "This phone holds as many things said to the shop as it can until home has some. Type it instead.",
+  noRoom: {
+    untilHome:
+      "This phone holds as many things said to the shop as it can until home has some. Type it instead.",
+    checking:
+      "This phone holds as many things said to the shop as it can. Checking which of them home has, to make room. You can type it instead.",
+  } satisfies Readonly<Record<NoRoom, string>>,
   retry: "Try again",
   again: "Something else",
   pick: "Add to my basket",
