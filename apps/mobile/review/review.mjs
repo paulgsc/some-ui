@@ -20,7 +20,7 @@
 //
 // SDK tools come from $ANDROID_HOME (the newest build-tools, and
 // cmdline-tools/latest for apkanalyzer), as ubuntu-latest installs them.
-import { execFileSync, spawnSync } from "node:child_process"
+import { execFileSync, spawn, spawnSync } from "node:child_process"
 import {
   appendFileSync,
   existsSync,
@@ -29,9 +29,11 @@ import {
   statSync,
 } from "node:fs"
 import { join } from "node:path"
+import { createInterface } from "node:readline"
 import { inflateRawSync } from "node:zlib"
 
 import {
+  annotationReads,
   elfLoadAlignments,
   lintIssues,
   manifestFacts,
@@ -42,6 +44,7 @@ import {
   reviewErrorPage,
   reviewLint,
   reviewManifest,
+  reviewPermissionReads,
   reviewPluginConfig,
   reviewSigner,
   reviewSize,
@@ -81,6 +84,7 @@ const buildTools = join(
 )
 const tool = {
   apksigner: join(buildTools, "apksigner"),
+  dexdump: join(buildTools, "dexdump"),
   zipalign: join(buildTools, "zipalign"),
   apkanalyzer: join(sdk, "cmdline-tools", "latest", "bin", "apkanalyzer"),
 }
@@ -107,6 +111,21 @@ const need = (name) => {
     },
   ])
   return false
+}
+
+// The debug APK's dump is about 200 MB, so it is read a line at a time.
+const readsOf = async (apk) => {
+  const dump = spawn(tool.dexdump, ["-d", apk], {
+    stdio: ["ignore", "pipe", "inherit"],
+  })
+  const closed = new Promise((resolve, reject) => {
+    dump.on("error", reject)
+    dump.on("close", resolve)
+  })
+  const reads = await annotationReads(createInterface({ input: dump.stdout }))
+  const status = await closed
+  if (status !== 0) throw new Error(`dexdump failed on ${apk} (${status})`)
+  return reads
 }
 
 const facts = {}
@@ -242,6 +261,23 @@ if (need("mapping.txt") && statSync(file("mapping.txt")).size === 0) {
       message: "mapping.txt is empty: R8 did not shrink the release build.",
     },
   ])
+}
+
+// CBT3 (#4118): what R8 left of Capacitor's permission code.
+if (
+  ["debug.apk", "release.apk", "mapping.txt"].every((n) => existsSync(file(n)))
+) {
+  const [debugReads, releaseReads] = await Promise.all([
+    readsOf(file("debug.apk")),
+    readsOf(file("release.apk")),
+  ])
+  add(
+    reviewPermissionReads(
+      debugReads,
+      releaseReads,
+      readFileSync(file("mapping.txt"), "utf8")
+    )
+  )
 }
 
 if (
