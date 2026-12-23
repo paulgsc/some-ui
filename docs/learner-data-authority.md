@@ -1722,7 +1722,7 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   anything but, for each week closed on this phone's clock and not settled,
   one `GET` of its record and then at most four `GET /voice-notes/kept` a run,
   each naming one of this phone's own notes, or lets a question's audio go on
-  any word but that list's (IA1, #3997); a hunk to
+  any word but that list's (but to finish a removal that word began, once home still holds the note) (IA1, #3997); a hunk to
   `@some-ui/rust-rounds`'s `lib/kept-home` that names an item other than a
   week sent, a paste kept, a sitting of the log or an ask of its routine as
   kept, or with another body; a hunk to `@some-ui/rust-rounds`'s `lib/weeks` that

@@ -10,20 +10,26 @@
  * **IA1 (promise): a take of the interview week leaves this phone only while
  * home keeps its recording for good.**
  * - _Claim:_ a read's audio leaves once home holds it (`mayLeave`, LG1),
- *   since home lets no read go; a question's take's leaves only in
- *   `letGoQuestions`, after home's record says its week is closed and home's
- *   list of recordings, asked after that, names the take with its recording
- *   still there. Any other stays on this phone, and plays from it
- *   (C565), home refusing it later included (IA2, `./went-at-close`).
+ *   since home lets no read go; a question's take's leaves only once
+ *   `letGoQuestions` marked it, after home's record says its week is closed
+ *   and home's list of recordings, asked after that, names the take with its
+ *   recording still there. A removal cut short after that mark is finished by
+ *   `mayLeave`. Any other stays on this phone, and plays from it (C565), home
+ *   refusing it later included (IA2, `./went-at-close`).
  * - _Family:_ a take (a read's; a question's first, middle, latest) × the
  *   week (open, closed on this phone's clock alone, closed at home) × home's
  *   answer (holds the recording, let it go, doesn't name the take, unreadable,
- *   refused, none) × a take home doesn't hold yet, one still waiting for its
- *   Send × the list naming only its newest and the one asked for × a week
- *   settled before × a mark this phone couldn't keep.
+ *   refused, none) × a take home doesn't hold yet under this pairing, named
+ *   by home or not, one still waiting for its Send × the list naming only its
+ *   newest and the one asked for × a week settled before × a mark this phone
+ *   couldn't keep, a removal cut short after it, and a mark of deletion an
+ *   older build left (#4229).
  * - _Proof:_ `__tests__/interview-audio.test.ts`.
  * - _Tolerance:_ the owner's own delete for good is LA19's; and home put back
- *   from a backup older than the take holds what that backup held.
+ *   from a backup older than the take holds what that backup held. A
+ *   delete of the owner's cut short before the audio went leaves that audio
+ *   here, since its mark can't be told from #4229's. And a week with a take
+ *   home refused for good is asked about at each run.
  */
 import type { HomeCall, KeyedStorage } from "@some-ui/core-utils"
 import { readAs } from "@some-ui/core-utils"
@@ -66,9 +72,16 @@ const isRead = ({ line }: Pick<Take, "line">): boolean =>
   cardOf(placeOf(line).item) !== null
 
 /**
+ * Whether a removal `letGoQuestions` started was cut short: the take is
+ * marked as gone, and its audio may still be here. Never one marked deleted,
+ * a mark home's own let-go could once leave on the last copy (#4229).
+ */
+const cutShort = ({ onHome, deletedAt }: Take): boolean =>
+  onHome === true && deletedAt === undefined
+
+/**
  * Of the takes home `holds`, those whose audio may leave at once: the reads,
- * since home never lets one go by itself, and any marked as gone already,
- * whose removal this phone didn't finish.
+ * since home never lets one go by itself, and those `cutShort`.
  */
 export const mayLeave = (
   takes: ReadonlyArray<Take>,
@@ -76,9 +89,7 @@ export const mayLeave = (
 ): ReadonlySet<string> =>
   new Set(
     takes
-      .filter(
-        (take) => holds.has(take.id) && (isRead(take) || take.onHome === true)
-      )
+      .filter((take) => holds.has(take.id) && (isRead(take) || cutShort(take)))
       .map(({ id }) => id)
   )
 
@@ -162,6 +173,7 @@ export async function letGoQuestions(
   )
   for (const week of asking) {
     const all = mine.filter((take) => take.week === week)
-    if (all.every(({ id }) => said.has(id) && !left.has(id))) settled.add(week)
+    if (all.every(({ id }) => holds.has(id) && said.has(id) && !left.has(id)))
+      settled.add(week)
   }
 }

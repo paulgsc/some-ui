@@ -35,7 +35,7 @@ function scene(
   over: {
     closed?: boolean
     said?: Readonly<Record<string, Said>>
-    holds?: ReadonlyArray<string>
+    holds?: ReadonlySet<string>
     now?: number
     /** Home's list names only the take asked for. */
     short?: boolean
@@ -94,7 +94,7 @@ function scene(
         return Promise.resolve()
       },
     },
-    holds: new Set(over.holds ?? takes.map(({ id }) => id)),
+    holds: over.holds ?? new Set(takes.map(({ id }) => id)),
     weeks,
     storage,
     now: over.now ?? AFTER,
@@ -154,12 +154,24 @@ describe("IA1: a question's take leaves only while home keeps it for good", () =
     expect(unnamed.left()).toEqual(["first", "middle"])
 
     const going = scene(THREE, {
-      holds: ["first", "middle"],
+      holds: new Set(["first", "middle"]),
       said: { latest: "unnamed" },
     })
     await going.run()
     expect(going.left()).toEqual(["first", "middle"])
     expect(settledWeeks(going.storage).read()).toEqual([])
+  })
+
+  it("leaves the week unsettled for a take home names and this phone hasn't heard it holds, and lets it go later", async () => {
+    const holds = new Set(["first", "middle"])
+    const on = scene(THREE, { holds })
+    await on.run()
+    expect(on.left()).toEqual(["first", "middle"])
+    expect(settledWeeks(on.storage).read()).toEqual([])
+    holds.add("latest")
+    await on.run()
+    expect(on.left()).toEqual(["first", "latest", "middle"])
+    expect(settledWeeks(on.storage).read()).toEqual([WEEK.id])
   })
 
   it("asks again when this phone couldn't keep the mark", async () => {
@@ -178,6 +190,10 @@ describe("IA1: a read's take", () => {
     // A take marked as gone, its removal cut short, is tried again.
     const marked = { ...THREE[0], onHome: true as const }
     expect([...mayLeave([marked], new Set(["first"]))]).toEqual(["first"])
+    // One an older build marked deleted as home let its recording go (#4229)
+    // may be the last copy.
+    const deleted = { ...marked, deletedAt: AFTER }
+    expect([...mayLeave([deleted], new Set(["first"]))]).toEqual([])
     const on = scene(reads)
     await on.run()
     expect(on.asked).toEqual([])
