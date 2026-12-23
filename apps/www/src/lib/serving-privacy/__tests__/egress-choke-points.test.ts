@@ -255,6 +255,9 @@ const HOME_LINK_CALLERS = new Set([
   // tomorrow, each time a day opens or the app comes to the front. It sends
   // nothing of the phone's but the days.
   "lib/clock/home-records.ts",
+  // TP1: Clock's screens, which hear the app come back to the front
+  // (`home-link/visibility`); they send nothing of their own.
+  "components/clock/use-known.ts",
   // LA8 (CLK15): Clock, which asks home for the owner's `left`s of the
   // affordances it counts, a window at a time, each time a day opens. It
   // sends nothing of the phone's but the window and the affordances.
@@ -322,6 +325,8 @@ const KEEPERS = new Set([
   "lib/home-link/game-schedule.ts",
   // C2253: Clock's read of every phone's signals (the alarm).
   "lib/home-link/clock-read.ts",
+  // HS4: LeetType's and Rust Rounds' cards' sessions, from every phone.
+  "lib/home-link/logs-read.ts",
   // CLK15: Clock's read of the sittings home recorded.
   "lib/home-link/app-event-lefts.ts",
   // CLK9: Clock's read of the rows home read from a day said.
@@ -356,6 +361,15 @@ const SCHEDULE_SENDS = [['"GET"', '"/games/schedule"']]
 /** C2253: every phone's signals, and the one request it may send. */
 const SIGNALS_READ = "lib/home-link/clock-read.ts"
 const SIGNALS_SENDS = [['"GET"', "`/clock/records?${query}`"]]
+
+/** HS4: the sessions every phone sent of two logs, and the requests it may send. */
+const LOGS_READ = "lib/home-link/logs-read.ts"
+const LOGS_SENDS = [
+  ['"GET"', '"/leetype/sessions"'],
+  ['"GET"', "sessionPath(session)"],
+  ['"GET"', '"/rust-round-log/sessions"'],
+  ['"GET"', "sittingPath(id)"],
+]
 
 /** CLK15: the owner's `left`s, and the one request it may send. */
 const LEFTS_READ = "lib/home-link/app-event-lefts.ts"
@@ -1207,6 +1221,19 @@ describe("LA8: the phone reaches home through one module", () => {
         )
       )
     expect(readers).toEqual(["lib/clock/home-records.ts"])
+  })
+
+  it("sends nothing for the logs other phones played but a GET of each list and of a session it names, and only each log's copy asks it (HS4)", () => {
+    expect(sendCalls(LOGS_READ, read(LOGS_READ))).toEqual(LOGS_SENDS)
+    const readers = sourceFiles()
+      .filter((f) => !isTestFile(f))
+      .filter((f) =>
+        /from "\.\/logs-read"|from "@\/lib\/home-link\/logs-read"/.test(read(f))
+      )
+    expect(readers.sort()).toEqual([
+      "lib/home-link/leetype-copy.ts",
+      "lib/home-link/round-log-copy.ts",
+    ])
   })
 
   it("sends nothing for the sittings but one GET of the lefts, and only Clock asks it (CLK15)", () => {

@@ -33,7 +33,10 @@ import {
 } from "@/lib/topik-content"
 import { WEB_PANEL_KEYS } from "@/lib/web-surface"
 
-import { useHomeSessionFiles } from "./device-leetype-home-files"
+import {
+  leetypeFromHome,
+  useHomeSessionFiles,
+} from "./device-leetype-home-files"
 import {
   phoneKoreanAtHome,
   useHomeRoutineFiles,
@@ -90,6 +93,9 @@ const useSessionFilesFromHome =
   import.meta.env.VITE_DEVICE_BACKEND === "true"
     ? useHomeSessionFiles
     : (): undefined => undefined
+
+/** Only the app pairs with a home. */
+const LEETYPE_SESSIONS = ON_PHONE ? leetypeFromHome() : undefined
 
 /** What the player renders: the bound panels, and a note for a web one. */
 const PLAYER_PANELS = withWebOnlyNotes(PANELS, WEB_PANEL_KEYS)
@@ -206,6 +212,7 @@ export const SessionViewport = ({
         },
         leetype: {
           takes: PHONE_SPOKEN_TAKES,
+          fromHome: LEETYPE_SESSIONS,
           // Read at render, as topik's hints are.
           sessionFiles:
             PHONE_SESSION_FILES !== undefined

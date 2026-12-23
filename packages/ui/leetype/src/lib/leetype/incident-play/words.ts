@@ -1,8 +1,8 @@
 import type {
+  KnownLog,
   SessionLedger,
-  SessionLog,
 } from "@leetype/lib/leetype/session-log/model"
-import { ledgerOf } from "@leetype/lib/leetype/session-log/model"
+import { parkedNow } from "@leetype/lib/leetype/session-log/model"
 import type {
   ChoiceScreen,
   SessionFile,
@@ -94,13 +94,11 @@ export function endLines(ledger: SessionLedger, here: Here): EndLines {
   }
 }
 
-function lastSession(log: SessionLog, fileName?: string): string | null {
+/** The session of the file started last. */
+function lastSession(log: KnownLog, fileName: string): string | null {
   let found: string | null = null
   for (const event of log) {
-    if (
-      event.type === "started" &&
-      (fileName === undefined || event.file === fileName)
-    ) {
+    if (event.type === "started" && event.file === fileName) {
       found = event.session
     }
   }
@@ -108,9 +106,10 @@ function lastSession(log: SessionLog, fileName?: string): string | null {
 }
 
 /** Where the learner is in the file, said before it starts. */
-export function placeOf(log: SessionLog, here: Here): string {
+export function placeOf(log: KnownLog, here: Here): string {
   const session = lastSession(log, here.fileName)
-  if (session === null) return "You haven't played this session yet."
+  if (session === null)
+    return "You haven't played this session on this phone yet."
   const events = log.filter((event) => event.session === session)
   const ended = events.find((event) => event.type === "ended")
   if (ended?.type === "ended") {
@@ -138,19 +137,14 @@ export type ParkedRound = {
 
 /**
  * The file's rounds and takes still parked, across every session
- * (`ledgerOf`), each reachable from the first screen and at every round
+ * (`parkedNow`), each reachable from the first screen and at every round
  * boundary (Prop. 9.4 (d)).
  */
 export function parkedRounds(
-  log: SessionLog,
+  log: KnownLog,
   here: Here
 ): ReadonlyArray<ParkedRound> {
-  const session = lastSession(log)
-  if (session === null) return []
-  // The store lays the log out session by session: time orders sessions,
-  // and a stable sort keeps a session's own order where times tie.
-  const byTime = [...log].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
-  return ledgerOf(log, session).parked.flatMap(({ file, screen, reading }) => {
+  return parkedNow(log).flatMap(({ file, screen, reading }) => {
     const round = here.file.screens[screen]
     if (file !== here.fileName) return []
     if (round?.type !== "choice" && round?.type !== "record") return []
@@ -158,7 +152,7 @@ export function parkedRounds(
     // since waits on its reading again.
     let since = -1
     let readAt = -1
-    for (const [index, event] of byTime.entries()) {
+    for (const [index, event] of log.entries()) {
       if (event.file !== file) continue
       if (
         // A pointer after a correct replay is no new placement.

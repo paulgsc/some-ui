@@ -1,11 +1,12 @@
 import type { JSX } from "react"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { RustRounds, RustWeek, WEEK_WORDS } from "@some-ui/rust-rounds"
 import { Button } from "@some-ui/shared"
 import { createFileRoute, Link } from "@tanstack/react-router"
 
 import { usePlace } from "@/lib/engagement-places"
 import { askHeard } from "@/lib/home-link/heard"
+import { roundLogFromHome, watchRoundLog } from "@/lib/home-link/round-log-copy"
 import { homeHoldsWeekSend, onHomeHeard } from "@/lib/home-link/rust-kept"
 import {
   homeWeekSpans,
@@ -67,7 +68,7 @@ const PhoneRustRounds = ({
   usePlace(ON_SCREEN, "screen")
   // Made once per mount: the session and the week read them once.
   const [ports] = useState(() => ({
-    rounds: phoneRustRoundsPorts(),
+    rounds: { ...phoneRustRoundsPorts(), fromHome: roundLogFromHome },
     week: phoneRustWeekPorts({
       home: ideaHome,
       heard: askHeard,
@@ -85,6 +86,8 @@ const PhoneRustRounds = ({
       askReplies: askRustWeekReplies,
     }),
   }))
+  // The cards other phones played, asked for before the cards are opened.
+  useEffect(watchRoundLog, [])
   const [rounds, setRounds] = useState(initialCards)
   if (ports.week === null || rounds) return <RustRounds ports={ports.rounds} />
   return (

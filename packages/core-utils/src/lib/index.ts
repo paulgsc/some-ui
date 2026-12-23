@@ -63,6 +63,7 @@ export {
 } from "./home-exchange"
 export type { Kept, KeyedStorage, OpenedRecord, Salvaged } from "./storage"
 export {
+  givesWay,
   inMemoryStorage,
   jsonOf,
   localStorageOrNull,

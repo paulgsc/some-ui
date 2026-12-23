@@ -19,7 +19,7 @@ const prefixOf = (route: string): string =>
 describe("HOME_KINDS", () => {
   it("names, for each kind read back, a reader that asks its route", () => {
     const misses = Object.entries(HOME_KINDS).flatMap(([id, kind]) => {
-      if (kind.read.by === "later") return []
+      if (!("at" in kind.read)) return []
       const source = readFileSync(join(ROOT, kind.read.at), "utf8")
       return source.includes(prefixOf(kind.read.route))
         ? []
@@ -28,9 +28,11 @@ describe("HOME_KINDS", () => {
     expect(misses).toEqual([])
   })
 
-  it("says what a second phone misses until a kind is read back", () => {
+  it("says what a second phone misses until a kind is read back, and why one never is", () => {
     for (const kind of Object.values(HOME_KINDS))
-      if (kind.read.by === "later")
+      if (kind.read.by === "none")
+        expect(kind.read.why.length).toBeGreaterThan(0)
+      else if (kind.read.by === "later")
         expect(kind.read.gap.length).toBeGreaterThan(0)
   })
 })

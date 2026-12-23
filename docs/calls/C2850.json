@@ -1,0 +1,20 @@
+{
+  "id": "C2850",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/home-link/kinds.ts",
+    "some-ui:packages/ui/soundbites/src/lib/studio/time-log.ts"
+  ],
+  "chose": "Studio's sittings and its answers to how each went are never read back to a phone (HS4, #4050): kinds.ts declares both `by: none`, with why. No phone screen can show another phone's. Time spent counts only the sittings named in a video kept on this phone (`timeView`), a video doesn't cross phones (Studio refuses a project file for one this phone lacks, and a merge never takes the file's sittings), and nothing but the send home reads the answers. Home still keeps every one.",
+  "options": [
+    "Declare both read by none, with why, until a screen can show them (chosen)",
+    "Keep a copy of both on each phone now, which no screen would open",
+    "Give the videos themselves a way across phones first: a story of its own, not HS4's"
+  ],
+  "gray": "#4050 names both kinds as HS4's to read back, and its design leaves room for a kind that is never read; no check or ruling says a kind no screen shows needs no reader.",
+  "undo": "Record a call that moves this one, once a video crosses phones or a screen shows the answers: change the kind's `read` in kinds.ts to `copy` and name its reader (`./listed-copy` reads a list and then each).",
+  "refs": [
+    "#4050"
+  ]
+}
