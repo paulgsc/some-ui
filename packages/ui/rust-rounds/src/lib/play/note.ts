@@ -27,8 +27,8 @@ export type CardNote = {
 
 /**
  * The note of `line` as the pattern's parts show it: its row is `note`
- * alone, and a take that couldn't play is said by the pattern; anything
- * else said is `said`, the caller's reading of the session's.
+ * alone, which says itself when it couldn't play; what is said of the last
+ * take is `said`, the caller's reading of the session's.
  */
 function noteView(
   state: PlayState,
@@ -40,7 +40,9 @@ function noteView(
 ): TakeItemView {
   const mine = takes.filter((take) => take.id === note)
   const view = takeItemView(state.notes, mine, line, options)
-  return { ...view, said: view.said?.kind === "unplayable" ? view.said : said }
+  // One thing is said at a time.
+  const silent = view.current.some((row) => row.unplayable)
+  return { ...view, said: silent ? null : said }
 }
 
 /**

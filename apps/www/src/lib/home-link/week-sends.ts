@@ -18,7 +18,8 @@
  *   name, another phone's standing over it, goes home with that send, and is
  *   never deleted on this phone until it has (`owed`, voice-capture's
  *   `lib/bundle`).
- *   No page of a week, as it opens, says an answer its send holds wasn't said.
+ *   No page of a week, as it opens or while it is open, says an answer its
+ *   send holds wasn't said.
  * - _Family:_ kind of week (Rust Rounds, interview) × which phone sends
  *   first, and whose send is the later by its own clock × what each holds of
  *   an item (only one side, both with one take newer, both at one moment, the
@@ -29,6 +30,7 @@
  *   week whose tickets grew since a send × a pick made since the last Send
  *   × what this phone remembers of home, or lost, and a store that
  *   can't keep the join × a send landing between a phone's read and its own
+ *   × a page open as the join is kept, or not
  *   × a take owed home (let go with its Send, or not until the next opening)
  *   by what comes between (a Redo, a later Send, Delete all, a Send not kept).
  * - _Proof:_ `__tests__/week-sends.test.ts`, two phones on one home in
@@ -36,7 +38,8 @@
  *   `lib/week-play/__tests__/join.test.ts` for a week's own fields;
  *   voice-capture's `lib/__tests__/bundle.test.ts` "a take another phone's
  *   newer one stands over" for the takes owed;
- *   the two weeks' screen tests, "#4049", for what their pages say.
+ *   the two weeks' screen tests, "#4049", for what their pages say, and their
+ *   runtime tests, "#4228", for a page open as the join is kept.
  * - _Tolerance:_ what a send drops because it landed between this phone's
  *   read and its own, or because its phone runs a build from before this, or
  *   because home's record names only one opening take a question, is back once
@@ -46,8 +49,8 @@
  *   that made them. An owed take is forgotten where the phone can write neither the draft nor
  *   the take's mark, and one owed goes home with no send kept where the app
  *   dies between the two. A join over home's 16 KiB is refused, as one phone's own
- *   send that long is. A page already open when another phone's answers arrive
- *   goes on saying they weren't said until it is reopened (#4228).
+ *   send that long is. An answer to Rust Rounds' opening, which its page
+ *   reads from home's record as it opens, shows there once the page is reopened.
  *
  * paulgsc/server#1653 closes the first and the third: a send will name the
  * draft it was joined over.

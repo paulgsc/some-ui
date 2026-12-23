@@ -880,8 +880,8 @@ declared (checked by reading every call site and by the tests named).
   call `look`, `keepFromHome` or `keepManyFromHome` but on a press; one that has
   `kept-read.ts` send anything but one `GET` of `keptPath(of, note)` per ask and,
   on the overview alone, one `GET /subjects/me/kept`, lets
-  anything but `lib/my-data` read it (the voice lane names `keptPath` for a
-  request of its own, IA2), or has `lib/my-data` ask it but when a
+  anything but `lib/my-data` read it (the voice lane and both weeks' name
+  `keptPath` for a request of their own, IA1, IA2, LA15), or has `lib/my-data` ask it but when a
   My data page opens or is dragged down, or after a delete's receipt but through `refreshShown`
   (`lib/my-data/runtime.ts`), or has `refreshShown` ask while no page reads
   the snapshot, or ask again but while the link is
@@ -1625,7 +1625,8 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   home and -1 on the phone; a hunk to `lib/home-link/jobs.ts` that makes
   the lane's `revision` anything but twice the log's length, plus one while
   `noticeFiling` owes home a request, or its `exchange` anything but
-  `exchangeJobs` over the runtime's `keeping`, or its `askJobsPicks`
+  `exchangeJobsLane` (`exchangeJobs` over the runtime's `keeping`, then the
+  interview week's), or its `askJobsPicks`
   anything but `readDigests` over that `keeping` through the link's `keep`;
   a hunk that makes `lib/jobs/pull.ts`'s refresher wait on a lane's run or
   read home other than through `askJobsPicks`; a hunk to `lib/jobs` that
@@ -1713,7 +1714,8 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   `lib/home-link/rust-kept.ts` that has `exchangeRustRoundsLane` do anything
   but `exchangeRustRounds` over `phoneRounds()` and `phoneWeeks()` (the
   rounds' exchange, then, once it is synced, the weeks') and, once that is
-  synced, `sendRustKept`, or has `sendRustKept` send anything but, for each
+  synced, `sendRustKept`, then the let-go below and, once all of it is
+  synced, `sendRustSpans`, or has `sendRustKept` send anything but, for each
   open week's send `keptGoing` names, held or not, `week-sends`' one
   `GET` of the week's record and at most two `PUT`s after it, the send as it
   was made and the join (WJ1, #4049),
@@ -1723,10 +1725,22 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   one held but on home's answer carrying it as sent (a sitting, its read
   back; a week, its record holding all the send says), remember an answer anywhere but `sent.rustWeeks`,
   `sent.rustPastes`, `sent.roundLog` or `sent.prompts` under the run's
-  pairing, or let anything on the phone go; a hunk to
+  pairing, or let anything on the phone go but through
+  `letGoRustWeek` (`lib/home-link/phone-week-audio`), run once the records' exchange has
+  ended other than `forgotten` or by throwing; a hunk to
+  `lib/home-link/interview.ts` that has `exchangeJobsLane` let anything on the
+  phone go but through `letGoInterviewWeek` (`lib/home-link/phone-week-audio`), run
+  once the Jobs and interview exchanges have ended other than `forgotten` or
+  by throwing; a hunk to
   `lib/home-link/week-sends.ts` that makes `sendWeeks` ask home anything else,
   `PUT` a week whose record it hasn't read in the same turn, or do anything to
   the phone's sends but add the one that stands on home after its last; a hunk to
+  `lib/home-link/week-audio.ts` that has `letGoWeek` ask home anything but one
+  `GET` of the record of each interview week closed on this phone's clock
+  whose question's take it holds here, then at most four
+  `GET /voice-notes/kept` a run of that week's lane, each naming one of this phone's own notes, or
+  lets a take's audio go on any word but that list's in the same run (IA1,
+  #3997); a hunk to
   `@some-ui/rust-rounds`'s `lib/kept-home` that names an item other than a
   week sent, a paste kept, a sitting of the log or an ask of its routine as
   kept, or with another body; a hunk to `@some-ui/rust-rounds`'s `lib/weeks` that

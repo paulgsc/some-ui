@@ -20,9 +20,15 @@
  *   them", and under "Keep each until Drive has it too" only the one they
  *   tap "Drive has it" on, or one home says Drive has
  *   (`./on-drive`: a Build Journal session's list of Drive's takes, which
- *   home matches by SHA-256; home never reaches Drive). A Rust Rounds
- *   note's audio leaves only once home holds it, its take staying listed
- *   and marked as heard from home first (RR6, `lib/takes-desk`'s `letGo`).
+ *   home matches by SHA-256; home never reaches Drive). The audio
+ *   of a Rust Rounds note, of a take of Rust Rounds' week and of one of the
+ *   interview week leaves only once home has answered that note's `PUT` with
+ *   the SHA-256 of the very bytes this phone sent (`lib/voice-home/home.ts`'s
+ *   `exchangeVoice`), under the pairing this phone holds now (HP1), its take
+ *   staying listed and marked as heard from home first (RR6, #3997,
+ *   `lib/takes-desk`'s `letGo`); a take of either
+ *   week only once home, asked in that run, lists it with its recording still
+ *   there (IA1, `./week-audio`).
  * - _Family:_ every share kind (reflections; the study-context export with
  *   its soundbites, grammar-lens entries and takes, and LeetType answers and
  *   takes; Studio takes) and every cap that makes room (soundbites, lens
@@ -31,7 +37,9 @@
  *   the session budget's offer of the oldest finished session, "Remove
  *   it", #2422), whether the phone
  *   stores the room it makes or not (RM1, `lib/takes-desk/runtime.ts`),
- *   and the audio of each Rust Rounds note home holds (RR6),
+ *   and the audio of each Rust Rounds note (RR6) and of each take of either
+ *   week (#3997) home holds, a take still waiting for its week's Send never
+ *   among them,
  *   × every home state (held; waiting; unpaired; off the LAN, which the
  *   phone sees alike as not held; held only by the home of another
  *   pairing, a re-paired or reset one, which it sees as not held either:
@@ -66,9 +74,12 @@
  *   `lib/leetype-takes/index.test.ts` and topik's
  *   `adapter/lens-record-store/index.test.ts` (each "HF5": at the cap only
  *   one home holds makes room, and with none held the new one is refused),
- *   and for Rust Rounds' notes `lib/takes-desk/__tests__/audio-leaves.test.ts`
+ *   and for Rust Rounds' notes and both weeks' takes
+ *   `lib/takes-desk/__tests__/audio-leaves.test.ts`
  *   ("LG1 (RR6)": only a note home holds lets its audio go, its take stays
- *   listed and plays from home, and a mark not stored lets nothing go),
+ *   listed and plays from home, and a mark not stored lets nothing go) and
+ *   `lib/home-link/__tests__/week-audio-run.test.ts` ("LG1 (#3997)": each
+ *   week's desk, from home's word to a play from home),
  *   and for the session budget
  *   `components/settings/__tests__/device-storage.test.tsx` ("PF1": the
  *   offered session leaves on home's word alone, and stays when home can't
@@ -238,7 +249,8 @@ type LetsGo = { letGo: (homeHolds: ReadonlySet<string>) => unknown }
  * Hands what home now holds to each store of game bites (`lib/game-bites`),
  * Jobs voice notes, scene notes and Studio takes, whose `letGo` says which
  * of them leave this phone, and to Rust Rounds' notes, whose audio leaves
- * while each stays listed (LG1). A note set aside before Let go owed its
+ * while each stays listed (LG1). A week's takes leave in their lane's run,
+ * once home is asked again (`./week-audio`, IA1). A note set aside before Let go owed its
  * mark is owed it first (`oweMarks`).
  */
 export function letGoHeld(): void {

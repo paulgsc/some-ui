@@ -6,7 +6,9 @@
  * (`./week-sends`, #4049), one `PUT /interview-weeks/:id/sent` each. A send
  * counts as home's once home's draft holds all it says, remembered under the
  * pairing (`./sent`), so another home is sent it again. A refusal counts in
- * the run and goes again with the next. The phone lets go of nothing here.
+ * the run and goes again with the next. Last, whatever home took or refused,
+ * the audio of each take home says it keeps leaves this phone
+ * (`./week-audio`, IA1).
  */
 import type { HomeCall, HomeExchanged, KeyedStorage } from "@some-ui/core-utils"
 import type { HomeHolds } from "@some-ui/voice-capture"
@@ -29,6 +31,7 @@ import { browserLocalStorage } from "@/lib/tenant/storage"
 
 import { pairing } from "./index"
 import { emptyLogReport, sentOutcome } from "./leetype-log"
+import { letGoInterviewWeek } from "./phone-week-audio"
 import type { Sent } from "./sent"
 import {
   fingerprintOf,
@@ -113,11 +116,20 @@ async function exchangeInterview(
   )
 }
 
-/** The Jobs lane's run (`./jobs`): the Jobs record, then, once synced, the interview week. */
+/**
+ * The Jobs lane's run (`./jobs`): the Jobs record, then, once synced, the
+ * interview week; then, unless home no longer knows this phone or stopped
+ * answering, the audio of each interview take home says it keeps leaves this
+ * phone (`./week-audio`, IA1), so one record home refuses at every run holds
+ * back no recording.
+ */
 export async function exchangeJobsLane(
   send: HomeCall,
   pairing: string
 ): Promise<HomeExchanged> {
-  const done = await exchangeJobs(phoneJobs().keeping, send)
-  return done.kind === "synced" ? exchangeInterview(send, pairing) : done
+  const jobs = await exchangeJobs(phoneJobs().keeping, send)
+  const done =
+    jobs.kind === "synced" ? await exchangeInterview(send, pairing) : jobs
+  if (done.kind !== "forgotten") await letGoInterviewWeek(send, pairing)
+  return done
 }

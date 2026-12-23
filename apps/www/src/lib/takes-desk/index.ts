@@ -12,7 +12,8 @@
  * HF5 #2180) is told where each is kept (`keptWhere`): what home holds may
  * make room, and a pattern desk's rows say where each take is (MIC3). A desk
  * no lane tells keeps every take on this phone, and says so. A desk whose
- * audio leaves (`audioLeaves`, Rust Rounds, RR6 #2237) lets each take's
+ * audio leaves (`audioLeaves`: Rust Rounds, RR6 #2237, and both weeks'
+ * takes, #3997) lets each take's
  * audio go once home holds it (`letGo`), keeping the take listed, and hears
  * it from home after (`audioFrom`). Phone-only (`build.paths.ts`).
  */
@@ -76,9 +77,10 @@ export const sent = (take: Take): boolean => take.waits !== true
 /** What either desk offers besides its runtime. */
 type DeskShelf = {
   /**
-   * Finishes letting go of audio whose removal was cut short (SWP1), and
-   * lets go of a take whose audio never landed. Best effort, and nothing
-   * waits on it.
+   * Finishes letting go of audio whose removal was cut short (SWP1), but
+   * for audio that was leaving because home holds it, which only the next
+   * `letGo` finishes, and lets go of a take whose audio never landed. Best
+   * effort, and nothing waits on it.
    */
   readonly sweep: () => void
   /**
@@ -104,6 +106,8 @@ type DeskShelf = {
   readonly kept: () => ReadonlyArray<Take>
   /** How many takes the desk holds against its cap, waiting ones included. */
   readonly held: () => number
+  /** The ids of the audio on this phone. */
+  readonly stored: () => Promise<ReadonlyArray<string>>
   /** A take's audio, or null when it is gone. */
   readonly audio: (id: string) => Promise<Blob | null>
   /**
@@ -168,7 +172,7 @@ type DeskOptions = {
   readonly from: MarkFrom | null
   /**
    * Each take's audio leaves this phone once home holds it, and is heard
-   * from home after (Rust Rounds, RR6): the take stays listed. Without it,
+   * from home after (Rust Rounds, RR6; both weeks, #3997): the take stays listed. Without it,
    * every take's audio stays until the take does.
    */
   readonly audioLeaves?: true | undefined
@@ -337,7 +341,9 @@ function desk<R extends Runtime>(
    * listed and marked `onHome` first (LG1), and `deletedAt` with it when
    * given: `letGo`'s, once home holds them, and `letGoDeleted`'s, once home
    * deleted them. False when the phone could not store the mark, so
-   * nothing went.
+   * nothing went. A removal for the first isn't noted (SWP1), so no start
+   * finishes it: home may have lost the recording since (IA1). The next
+   * `letGo` does.
    */
   const release = async (
     holds: ReadonlySet<string>,
@@ -372,7 +378,9 @@ function desk<R extends Runtime>(
       return false
     runtime?.recount()
     const left = going.map(({ id }) => id).filter((id) => stored.includes(id))
-    if (left.length > 0) await audio.remove(left)
+    if (left.length > 0) {
+      await (deletedAt === undefined ? shelf.shelf() : audio).remove(left)
+    }
     return true
   }
 
@@ -422,6 +430,7 @@ function desk<R extends Runtime>(
     keptOn: (line, since): string | null => keptOn(takes.read(), line, since),
     kept: () => takes.read().filter(sent),
     held: () => takes.read().length,
+    stored: () => sound().ids(),
     audio: (id) => sound().get(id),
     keptWhere: (next): void => {
       where = next

@@ -72,7 +72,7 @@ import {
   TakeRow,
 } from "@some-ui/shared"
 import type { TakeButtonView } from "@some-ui/voice-capture"
-import { RECORDING_FAILURE_COPY, TAKE_WORDS } from "@some-ui/voice-capture"
+import { RECORDING_FAILURE_COPY } from "@some-ui/voice-capture"
 import { ArrowLeftRight, Eye, EyeOff, List, Mic, Settings2 } from "lucide-react"
 
 import { ScenarioIcon } from "./scenario-icon"
@@ -695,16 +695,13 @@ export const GameWeek = ({
             {WORDS.recentBites}
           </h2>
           <ul>
-            {recent.map(({ row, about, unplayable }) => (
+            {recent.map(({ row, about }) => (
               <TakeRow
                 key={row.take.id}
                 row={row}
                 onPlay={() => dispatch({ type: "play", id: row.take.id })}
               >
                 {about !== "" && <span className="block">{about}</span>}
-                {unplayable && (
-                  <span className="block">{TAKE_WORDS.unplayable}</span>
-                )}
               </TakeRow>
             ))}
           </ul>

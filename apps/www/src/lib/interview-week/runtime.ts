@@ -339,7 +339,11 @@ export function createInterviewWeek(
       const stopHome = bundle.subscribe(lookHome)
       const stopClimb = bundle.subscribe(climb)
       const stopFocus = bundle.subscribe(settleFocus)
-      const stopHeld = ports.onHomeHolds(lookHome)
+      const stopHeld = ports.onHomeHolds(() => {
+        // Home's sync may have joined another phone's answers (#4228).
+        bundle.refresh()
+        lookHome()
+      })
       // A closed week reads home's own record once each opening (RR30).
       if (
         ports.homeSent !== undefined &&
