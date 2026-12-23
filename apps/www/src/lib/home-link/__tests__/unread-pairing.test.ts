@@ -10,7 +10,7 @@
  */
 import { inMemoryStorage } from "@some-ui/core-utils"
 import type { WeekSent } from "@some-ui/rust-rounds"
-import { expect, it } from "vitest"
+import { expect, it, vi } from "vitest"
 
 import { homeHoldsInterviewSend } from "@/lib/home-link/interview"
 import { READING, UNPAIRED } from "@/lib/home-link/model"
@@ -54,4 +54,19 @@ it("answers what home holds once the record says which home", () => {
   expect(ask({ kind: "paired", id: "p1" })).toBe("held")
   expect(ask({ kind: "paired", id: "p2" })).toBe("notHeld")
   expect(ask(UNPAIRED)).toBe("notHeld")
+})
+
+it("tells the work tracker again once the pairing is read, once, and not after it left", async () => {
+  vi.resetModules()
+  const { onSpansHeard } = await import("@/lib/home-link/rust-spans")
+  const { pairing } = await import("@/lib/home-link")
+  const heard = vi.fn()
+  const left = vi.fn()
+  onSpansHeard(heard)
+  onSpansHeard(left)()
+  expect(pairing().kind).toBe("reading")
+  expect(heard).not.toHaveBeenCalled()
+  await vi.waitFor(() => expect(pairing().kind).toBe("unpaired"))
+  expect(heard).toHaveBeenCalledTimes(1)
+  expect(left).not.toHaveBeenCalled()
 })

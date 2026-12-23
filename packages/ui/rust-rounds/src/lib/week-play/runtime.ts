@@ -546,7 +546,6 @@ export function createRustWeek(ports: RustWeekPorts): RustWeek {
       readings.ask()
       lookHome(true)
       const stopHome = bundle.subscribe(() => lookHome())
-      const stopHeld = ports.onHomeHolds(() => lookHome(true))
       // A closed week reads home's own record once each opening (RR30): what
       // counted is home's to say, not the link's memory of it. The words of
       // the send it names are asked after. A week with an opening reads it
@@ -557,21 +556,47 @@ export function createRustWeek(ports: RustWeekPorts): RustWeek {
       // named by a send of the week home holds: only those can home's
       // record name, so its answer has judged each of them, and no other
       // (C786). The note and the send go home by separate lanes.
-      const named = new Set(
-        (sends.list() ?? [])
+      // Null while what home holds isn't read yet (PO1): read then, once the
+      // link says so, which is also when the ask below goes.
+      const askedAt = ports.now()
+      const namedNow = (): ReadonlySet<string> | null => {
+        const sent = (sends.list() ?? []).filter(
+          (each) => each.week === week.id
+        )
+        if (sent.some((each) => ports.homeHolds(each) === "unread")) return null
+        return new Set(
+          sent
+            .filter((each) => ports.homeHolds(each) === "held")
+            .flatMap((each) => (each.opening ?? []).map(({ take }) => take))
+        )
+      }
+      const heldOf = (
+        named: ReadonlySet<string>,
+        by: number
+      ): ReadonlyArray<string> =>
+        ports.takes.takes
+          .getSnapshot()
           .filter(
-            (sent) => sent.week === week.id && ports.homeHolds(sent) === "held"
+            ({ id, kept }) =>
+              kept?.place === "home" &&
+              named.has(id) &&
+              // One this phone heard of since wasn't home's as it asked.
+              (kept.since === null || Date.parse(kept.since) <= by)
           )
-          .flatMap((sent) => (sent.opening ?? []).map(({ take }) => take))
-      )
-      const held = ports.takes.takes
-        .getSnapshot()
-        .filter((take) => take.kept?.place === "home" && named.has(take.id))
-        .map((take) => take.id)
+          .map(({ id }) => id)
+      let named = namedNow()
+      const heldAsked = named === null ? null : heldOf(named, askedAt)
+      const stopHeld = ports.onHomeHolds(() => {
+        named ??= namedNow()
+        lookHome(true)
+      })
       const asking =
         ports.homeRecord !== undefined && (closed || opening !== null)
           ? ports.homeRecord(week.id).then((said) => {
-              opening?.heardHome(said.opening, held)
+              opening?.heardHome(
+                said.opening,
+                heldAsked ?? heldOf(named ?? new Set(), askedAt)
+              )
               if (!closed) return
               homeSaid = said.sent
               lookHome(true)

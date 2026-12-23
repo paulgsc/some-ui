@@ -52,6 +52,7 @@ function phone(
     now?: () => number
     homeHolds?: (sent: InterviewSent) => HomeHolds
     homeSent?: InterviewWeekPorts["homeSent"]
+    onHomeHolds?: InterviewWeekPorts["onHomeHolds"]
   } = {}
 ): Phone {
   const seen = new Set<(hidden: boolean) => void>()
@@ -187,6 +188,32 @@ describe("the interview week on the phone (IW5)", () => {
     await pass(CUE_SECONDS * 2000)
     expect(on.run.bundle.getSnapshot().busy).toBe(false)
     expect(lines(on)).toEqual([])
+  })
+
+  it("says what home holds isn't read yet, and stops once the link says it hasn't the send (PO1)", async () => {
+    let says: HomeHolds = "unread"
+    let heard = (): void => undefined
+    const on = phone(inMemoryStorage(), {
+      homeHolds: () => says,
+      onHomeHolds: (listener) => {
+        heard = listener
+        return (): void => undefined
+      },
+    })
+    on.run.dispatch({ type: "go", index: 0 })
+    await answer(on, "walk-me-through")
+    on.run.dispatch({ type: "review" })
+    on.run.dispatch({ type: "send" })
+    expect(on.run.atHome.getSnapshot()).toMatchObject({
+      holds: null,
+      unread: true,
+    })
+    says = "notHeld"
+    heard()
+    expect(on.run.atHome.getSnapshot()).toMatchObject({
+      holds: null,
+      unread: false,
+    })
   })
 
   it("stays open after a send: a card said again goes with what home holds of the rest", async () => {

@@ -893,93 +893,112 @@ describe("the hand-offs sent (RR35)", () => {
  * home's answer was on its way, stays the one in place.
  */
 describe("the opening's takes home has judged (C786)", () => {
-  it("are those home held as the phone asked, as a note and named by a send it holds, not those only queued or said since", async () => {
-    const read = readWeek(TALLOWBROOK_WEEK_FILE)
-    if (!read.ok) throw new Error("the /2 sample reads")
-    const week = {
-      ...read.week,
-      opening: openingOfWeek(TALLOWBROOK_WEEK_FILE.id),
-    }
-    const line = `${week.id}:opening:1`
-    const take = (
-      id: string,
-      kept: PatternTake["kept"],
-      waits = false
-    ): PatternTake => ({
-      id,
-      answers: line,
-      durationMs: 20_000,
-      recordedAt: "2026-11-18T08:00:00.000Z",
-      standing: "earlier",
-      kept,
-      ...(waits ? { waits: true as const } : {}),
-    })
-    let list: ReadonlyArray<PatternTake> = [
-      take("held", { place: "home", since: "2026-11-18T09:00:00.000Z" }),
-      // Its note is home, but no send home holds names it yet.
-      take("unsent", { place: "home", since: "2026-11-18T09:00:00.000Z" }),
-      take("going", { place: "going" }),
-      take("waiting", { place: "phone" }, true),
-    ]
-    const storage = inMemoryStorage()
-    const opened = (at: string, takes: ReadonlyArray<string>): WeekSent => ({
-      week: week.id,
-      at,
-      answers: [],
-      passed: [],
-      opening: takes.map((id) => ({
-        n: 1,
-        take: id,
+  it.each(["as the week opens", "while the pairing is read"])(
+    "are those home held as the phone asked, as a note and named by a send it holds, not those only queued or said since, asked %s (PO1)",
+    async (asked) => {
+      const read = readWeek(TALLOWBROOK_WEEK_FILE)
+      if (!read.ok) throw new Error("the /2 sample reads")
+      const week = {
+        ...read.week,
+        opening: openingOfWeek(TALLOWBROOK_WEEK_FILE.id),
+      }
+      const line = `${week.id}:opening:1`
+      const take = (
+        id: string,
+        kept: PatternTake["kept"],
+        waits = false
+      ): PatternTake => ({
+        id,
+        answers: line,
+        durationMs: 20_000,
         recordedAt: "2026-11-18T08:00:00.000Z",
-        version: 1,
-        ms: 20_000,
-      })),
-    })
-    const atHome = opened("2026-11-18T10:00:00.000Z", ["held", "going"])
-    weeksSent(storage).keep((kept) => [
-      ...kept,
-      atHome,
-      opened("2026-11-18T11:00:00.000Z", ["held", "going", "unsent"]),
-    ])
-    const { pattern, store } = onConfirm()
-    let answer: (record: HomeWeekRecord) => void = () => undefined
-    const runtime = createRustWeek({
-      week: { ...HELD, week },
-      takes: {
-        pattern,
-        takes: { getSnapshot: () => list, subscribe: store.subscribe },
-        discard: store.discard,
-        release: store.release,
-      },
-      storage,
-      home: { reach: () => "near", subscribe: () => (): void => undefined },
-      heard: () => Promise.resolve({ kind: "notYet" }),
-      homeHolds: (sent) => (sent.at === atHome.at ? "held" : "notHeld"),
-      onHomeHolds: () => (): void => undefined,
-      homeRecord: () =>
-        new Promise((resolve) => {
-          answer = resolve
-        }),
-      now: Date.now,
-      newId: () => "unused",
-      engage: () => undefined,
-      perPoint: true,
-      verdicts: false,
-      opening: true,
-      onVisibility: () => (): void => undefined,
-    })
-    const detach = runtime.attach()
-    // Home answers after one more take went home: it wasn't asked of it.
-    list = [...list, take("later", { place: "home", since: "x" })]
-    answer({ sent: { kind: "none" }, opening: { kind: "known", takes: [] } })
-    await pass()
-    expect(runtime.opening?.getSnapshot().home).toEqual({
-      kind: "known",
-      takes: [],
-      judged: ["held"],
-    })
-    detach()
-  })
+        standing: "earlier",
+        kept,
+        ...(waits ? { waits: true as const } : {}),
+      })
+      let unread = asked === "while the pairing is read"
+      let heard = (): void => undefined
+      let list: ReadonlyArray<PatternTake> = [
+        take("held", { place: "home", since: "2026-11-18T09:00:00.000Z" }),
+        // Its note is home, but no send home holds names it yet.
+        take("unsent", { place: "home", since: "2026-11-18T09:00:00.000Z" }),
+        take("going", { place: "going" }),
+        take("waiting", { place: "phone" }, true),
+      ]
+      const storage = inMemoryStorage()
+      const opened = (at: string, takes: ReadonlyArray<string>): WeekSent => ({
+        week: week.id,
+        at,
+        answers: [],
+        passed: [],
+        opening: takes.map((id) => ({
+          n: 1,
+          take: id,
+          recordedAt: "2026-11-18T08:00:00.000Z",
+          version: 1,
+          ms: 20_000,
+        })),
+      })
+      const atHome = opened("2026-11-18T10:00:00.000Z", ["held", "going"])
+      weeksSent(storage).keep((kept) => [
+        ...kept,
+        atHome,
+        opened("2026-11-18T11:00:00.000Z", ["held", "going", "unsent"]),
+      ])
+      const { pattern, store } = onConfirm()
+      let answer: (record: HomeWeekRecord) => void = () => undefined
+      const runtime = createRustWeek({
+        week: { ...HELD, week },
+        takes: {
+          pattern,
+          takes: { getSnapshot: () => list, subscribe: store.subscribe },
+          discard: store.discard,
+          release: store.release,
+        },
+        storage,
+        home: { reach: () => "near", subscribe: () => (): void => undefined },
+        heard: () => Promise.resolve({ kind: "notYet" }),
+        homeHolds: (sent) =>
+          unread ? "unread" : sent.at === atHome.at ? "held" : "notHeld",
+        onHomeHolds: (listener) => {
+          heard = listener
+          return (): void => undefined
+        },
+        homeRecord: () =>
+          new Promise((resolve) => {
+            answer = resolve
+          }),
+        now: () => Date.parse("2026-11-18T12:00:00.000Z"),
+        newId: () => "unused",
+        engage: () => undefined,
+        perPoint: true,
+        verdicts: false,
+        opening: true,
+        onVisibility: () => (): void => undefined,
+      })
+      const detach = runtime.attach()
+      // The phone has read its pairing, and the link says so.
+      unread = false
+      heard()
+      // Home answers after two takes went home, one a send names: neither was
+      // asked of it.
+      const since = "2026-11-18T12:00:01.000Z"
+      list = [
+        ...list.map((each) =>
+          each.id === "going" ? take("going", { place: "home", since }) : each
+        ),
+        take("later", { place: "home", since }),
+      ]
+      answer({ sent: { kind: "none" }, opening: { kind: "known", takes: [] } })
+      await pass()
+      expect(runtime.opening?.getSnapshot().home).toEqual({
+        kind: "known",
+        takes: [],
+        judged: ["held"],
+      })
+      detach()
+    }
+  )
 })
 
 describe("the opening's take played from home (VC4, #4073)", () => {

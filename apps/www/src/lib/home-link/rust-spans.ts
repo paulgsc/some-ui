@@ -28,6 +28,7 @@ import { eventKey, exchangeWorkSpans, workSpans } from "@some-ui/rust-rounds"
 import { browserLocalStorage } from "@/lib/tenant/storage"
 
 import { pairing } from "./index"
+import { whenPairingKnown } from "./pairing-known"
 import type { Sent } from "./sent"
 import { readSent, rememberSent, heldUnder } from "./sent"
 
@@ -45,10 +46,19 @@ export const spansOpenAtHome = (): OpenSpan | null | undefined => heardOpen
 export const homeWeekSpans = (week: string): ReadonlyArray<HomeSpan> =>
   heardWeeks[week] ?? []
 
-/** Calls `listener` each time a run hears home on spans. Returns the stop. */
+/**
+ * Calls `listener` each time a run hears home on spans, and once the pairing
+ * is read when it isn't yet: what home said of each is kept under it, so a
+ * start home refused reads as waiting until then (PO1). Returns the stop.
+ */
 export function onSpansHeard(listener: () => void): () => void {
   listeners.add(listener)
+  const stop =
+    pairing().kind === "reading"
+      ? whenPairingKnown(listener)
+      : (): void => undefined
   return () => {
+    stop()
     listeners.delete(listener)
   }
 }

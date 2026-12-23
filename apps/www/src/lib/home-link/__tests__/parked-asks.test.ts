@@ -52,8 +52,8 @@
  *   event; `./runtime.test.ts` holds a run parked over the read, released
  *   both ways; these tests hold each ask over its whole family (`FAMILY`),
  *   through the real link. `sentUnder` answers `unread` beside its none, so
- *   what reads a record out of it names that case (`heldUnder` where it says
- *   nothing on a screen), and `laneView` takes the union's own kind (#4182;
+ *   what reads a record out of it names that case (`heldUnder` for each reader its
+ *   comment names), and `laneView` takes the union's own kind (#4182;
  *   `./unread-pairing.test.ts`, `./words.test.ts`). A reader that folds the union to
  *   `kind === "paired"` is not held by the type, so each such reader holds
  *   its `reading` case in its own test: the waiting counts, Studio ›

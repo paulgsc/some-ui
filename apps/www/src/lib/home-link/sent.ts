@@ -224,9 +224,11 @@ export function sentUnder(
 }
 
 /**
- * The same for what isn't said of home while it is unread: a store that lets
- * go only what is held, a lane's counts (whose rows say they are checking,
- * `laneView`), and a run's watch, which runs again once it is read.
+ * The same, for a reader that treats unread as nothing held and is right to:
+ * a store that lets go only what is held; a lane's counts, whose rows say
+ * they are checking (`laneView`); a run and its watch, which run again once
+ * it is read; the work tracker, told again then (`./rust-spans`); and
+ * Studio's videos, whose reach is not known until then.
  */
 export function heldUnder(storage: Store, pairing: Pairing): Sent | null {
   const sent = sentUnder(storage, pairing)
