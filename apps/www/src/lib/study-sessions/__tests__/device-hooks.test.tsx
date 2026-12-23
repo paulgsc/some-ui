@@ -1,0 +1,127 @@
+import { sessionRecord } from "@/test-support/session-record"
+/**
+ * @vitest-environment jsdom
+ *
+ * The study screens' hooks (HS3, TWP1) over a link whose pairing is read
+ * after the sessions are: a session this phone let go stays gone, however
+ * the two land, and home is asked as a read of the screen's own (AW1).
+ */
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react"
+import { afterEach, beforeEach, expect, it, vi } from "vitest"
+
+import type { Pairing } from "@/lib/home-link"
+import type { SessionRecord } from "@/lib/tenant"
+
+type Link = {
+  state: Pairing
+  readonly listeners: Set<() => void>
+  sessions: ReadonlyArray<SessionRecord>
+  options: Array<unknown>
+}
+const link = vi.hoisted((): Link => ({
+  state: { kind: "reading" },
+  listeners: new Set(),
+  sessions: [],
+  options: [],
+}))
+
+vi.mock("@/lib/home-link/index", async () => {
+  const { useSyncExternalStore } = await import("react")
+  const subscribe = (listener: () => void): (() => void) => {
+    link.listeners.add(listener)
+    return (): void => {
+      link.listeners.delete(listener)
+    }
+  }
+  return {
+    pairing: (state: Pairing = link.state): Pairing => state,
+    usePairing: (): Pairing =>
+      useSyncExternalStore(subscribe, () => link.state),
+    homeLink: (): unknown => ({
+      subscribe,
+      keep: async (
+        run: (send: () => Promise<unknown>) => Promise<unknown>,
+        options: unknown
+      ): Promise<unknown> => {
+        link.options.push(options)
+        return {
+          kind: "done",
+          value: await run(() =>
+            Promise.resolve({
+              status: 200,
+              body: JSON.stringify(link.sessions),
+            })
+          ),
+        }
+      },
+    }),
+  }
+})
+vi.mock("@/lib/tenant/queries", () => ({
+  sessionsRepository: {
+    list: (): Promise<Array<never>> => Promise.resolve([]),
+  },
+}))
+
+const finished = (name: string, createdAt: string): SessionRecord =>
+  sessionRecord({ id: `home-${name}`, name, status: "completed", createdAt })
+
+beforeEach(() => {
+  // The page keeps one copy as it loads: each test starts a page.
+  vi.resetModules()
+  localStorage.clear()
+  link.state = { kind: "reading" }
+  link.options = []
+})
+afterEach(() => {
+  cleanup()
+  vi.unstubAllEnvs()
+})
+
+it("asks home as a session's own page opens, and lets one deleted there go from it", async () => {
+  vi.stubEnv("VITE_DEVICE_BACKEND", "true")
+  link.state = { kind: "paired", id: "p2" }
+  link.sessions = [finished("other", "2026-12-23T10:00:00.000Z")]
+  const { useHomeStudySession } = await import("@/lib/study-sessions")
+  const { result } = renderHook(() => useHomeStudySession("home-other"))
+  await waitFor(() => expect(result.current?.name).toBe("other"))
+  link.sessions = []
+  act(() => {
+    document.dispatchEvent(new Event("visibilitychange"))
+  })
+  await waitFor(() => expect(result.current).toBeNull())
+})
+
+const OWN: ReadonlyArray<SessionRecord> = []
+
+it("keeps a session let go here gone when the pairing is read after the list, and shows the rest", async () => {
+  const gone = finished("gone", "2026-12-23T09:00:00.000Z")
+  const other = finished("other", "2026-12-23T10:00:00.000Z")
+  link.sessions = [gone, other]
+  localStorage.setItem(
+    "some-ui:study-sessions-home-copy",
+    JSON.stringify({
+      held: link.sessions,
+      over: {},
+      through: null,
+      pairing: "p1",
+    })
+  )
+  const { rememberHeld } = await import("@/lib/home-link/sent")
+  rememberHeld(localStorage, { kind: "paired", id: "p1" }, [gone])
+  const { useHomeRead, useWithHome } =
+    await import("@/lib/study-sessions/device-hooks")
+  const { result } = renderHook(() => {
+    useHomeRead()
+    return useWithHome(OWN).sessions.map((s) => s.name)
+  })
+  expect(result.current).toEqual([])
+  await act(async () => {
+    link.state = { kind: "paired", id: "p1" }
+    for (const listener of [...link.listeners]) listener()
+    await Promise.resolve()
+  })
+  await waitFor(() => expect(link.options).toHaveLength(1))
+  expect(result.current).toEqual(["other"])
+  expect(link.options).toEqual([{ onItsOwn: true }])
+})

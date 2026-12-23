@@ -27,7 +27,7 @@ import { useMinuteClock } from "@/lib/clock"
 import { headStart } from "@/lib/head-start"
 import { isOfferedActivityId } from "@/lib/playable"
 import { HOME_OFFERS, studyCardOffers } from "@/lib/practice-home"
-import { matchQueryOutcome, queryOutcome } from "@/lib/query-outcome"
+import { matchQueryOutcome } from "@/lib/query-outcome"
 import {
   closedPatch,
   closingStop,
@@ -36,13 +36,9 @@ import {
   REASONS,
 } from "@/lib/session-stop"
 import { touchedToday } from "@/lib/study-nudge"
+import { useStudySessions } from "@/lib/study-sessions"
 import type { SessionRecord } from "@/lib/tenant"
-import {
-  resumableSession,
-  sessionsQuery,
-  useSessions,
-  useUpdateSession,
-} from "@/lib/tenant"
+import { resumableSession, sessionsQuery, useUpdateSession } from "@/lib/tenant"
 import { browserLocalStorage } from "@/lib/tenant/storage"
 import { StopReasons } from "@/components/player/session-stop"
 import { NextLesson } from "@/components/practice/next-lesson"
@@ -100,11 +96,10 @@ const StudyCard = ({
   visit: Visit
 }): JSX.Element => {
   const [launching, setLaunching] = useState(false)
-  const outcome = queryOutcome(useSessions())
-  const status = matchQueryOutcome(outcome, {
+  const status = matchQueryOutcome(useStudySessions(), {
     pending: (): StudyStatus => ({ kind: "pending" }),
     failed: (_error, retry): StudyStatus => ({ kind: "failed", retry }),
-    ready: (sessions, refreshError): StudyStatus => ({
+    ready: ({ sessions }, refreshError): StudyStatus => ({
       kind: "ready",
       open: resumableSession(sessions),
       today: sessions.filter(

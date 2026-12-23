@@ -32,7 +32,7 @@ const SESSION_STATUSES: ReadonlyArray<SessionStatus> = [
  * began (#519). One without them is an older or foreign shape: the list it
  * sits in is copied aside before the next write (`openKept`).
  */
-function isSessionRecord(value: unknown): value is SessionRecord {
+export function isSessionRecord(value: unknown): value is SessionRecord {
   if (typeof value !== "object" || value === null) return false
   const field = (key: keyof SessionRecord): unknown => Reflect.get(value, key)
   return (
@@ -77,6 +77,8 @@ export type CreateSessionInput = {
   activities: Array<StoredSessionActivity>
   scenes: Array<SceneConfig>
   layoutMode: "basic" | "advanced"
+  /** The session's own layout, for a copy of one that has it. */
+  layout?: SessionRecord["layout"]
   /**
    * When it was made where it was made, for a copy: `file_host` dates the
    * session by it (paulgsc/server#630), and so, for parity, does this store.
@@ -160,6 +162,7 @@ export class SessionsRepository implements SessionsStore {
       activities: input.activities,
       scenes: input.scenes,
       layoutMode: input.layoutMode,
+      ...(input.layout === undefined ? {} : { layout: input.layout }),
       totalDurationMs: totalDurationOf(input.scenes),
       createdAt: input.createdAt ?? now,
       updatedAt: now,

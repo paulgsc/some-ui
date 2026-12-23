@@ -98,7 +98,9 @@ describe("useLiveLayoutEditor: autosave durability", () => {
   const mount = (
     wrapper: ReturnType<typeof queryClientWrapper>
   ): RenderHookResult<Editor, unknown> =>
-    renderHook(() => useLiveLayoutEditor(SESSION, NO_LIFETIMES), { wrapper })
+    renderHook(() => useLiveLayoutEditor(SESSION, NO_LIFETIMES, true), {
+      wrapper,
+    })
 
   it("a debounced autosave failure renders, and survives an unmount + remount of the same session", async () => {
     stubPatch({ fail: true })
