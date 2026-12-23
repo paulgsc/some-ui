@@ -2,7 +2,7 @@
  * The study sessions home holds from every phone paired to it, read back as
  * a doc's copy (HOME-STATE HS3, #4050; `lib/home-link/kinds`'
  * `practiceSessions`, over `lib/home-link/home-copy`), so a session finished
- * on one phone shows on the other (C2840):
+ * on one phone, or on the web, shows on the other (C2840):
  *
  * - **Finished ones alone.** The phone sends a session once it is finished
  *   (`home-link/sent`'s `sessionsToSend`), so one still running, paused or a
@@ -47,7 +47,12 @@
  *   phone keeps its row and its export carries it. A copy home dated when it
  *   arrived, not when it was made (before #630), shows beside the one it was
  *   made from. The phone-full "Remove it" of a session deleted on home sends it
- *   home again first, as it says. Past `SESSIONS_COPY_MAX_BYTES`, the
+ *   home again first, as it says, and the other phone then shows it: this
+ *   phone's row may be the last copy of one home lost, so a tap doesn't let
+ *   it go unsent (C2841). A session let go while the phone's storage refuses
+ *   even what it sent shows again, as another phone's. A reflection made here
+ *   on another phone's session is kept under home's id for it, which the
+ *   phone that made the session doesn't know. Past `SESSIONS_COPY_MAX_BYTES`, the
  *   sessions made first aren't shown; home still holds them.
  *   When the phone's storage is full the copy goes whole (`copy-keys`):
  *   started again away from home, the phone shows its own alone, one deleted

@@ -791,7 +791,7 @@ declared (checked by reading every call site and by the tests named).
   ask, lets anything but `lib/study-sessions/home.ts` call it, or has
   `refreshHomeSessions` ask but as a study screen opens
   (`lib/study-sessions/device-hooks`'s `useHomeRead`, which only
-  `useStudySessions` and `useHomeStudySession` call) or the app comes back to the front (TP1);
+  `useStudySessions` and `useHomeStudySession` call) or the app comes back to the front (TWP1);
   one that has `clock-read.ts` send anything but one `GET` of
   `/clock/records?from=&until=` per ask, naming only the days asked about,
   lets anything but `lib/clock/home-records.ts` call it, or has

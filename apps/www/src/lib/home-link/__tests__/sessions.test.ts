@@ -517,7 +517,7 @@ describe("the study list's Let it go", () => {
     phone.sessions = [onPhone("a", "paused"), onPhone("b", "completed")]
     await expect(letGo("a")).resolves.toEqual({ kind: "kept-home" })
     expect(phone.sessions.map((s) => s.id)).toEqual(["b"])
-    // This phone knows home's copy for the one it let go (C2841).
+    // Asked to be remembered; `rememberHeld` keeps finished ones alone.
     expect(remembered).toEqual(["a"])
     expect(removed).toEqual([])
     expect(refreshed).toBe(1)

@@ -1,7 +1,7 @@
 /**
  * The sessions a study screen shows. In the Android app they are the
- * phone's own and, once it is paired, those every other phone finished, as
- * home last gave them (HOME-STATE HS3, #4050; `./home`); every other build
+ * phone's own and, once it is paired, those finished on another phone or on
+ * the web, as home last gave them (HOME-STATE HS3, #4050; `./home`); every other build
  * shows its own store's alone. What sends, clears or exports sessions reads
  * the phone's own instead (`lib/tenant`'s `useSessions`).
  */
