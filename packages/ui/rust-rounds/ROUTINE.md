@@ -74,7 +74,7 @@ outside the checkout as `<run>`.
      as they read the readings of the newest weeks, four at most, RR40, each
      with its week, what was read, `null` where its week holds no such
      reading, and what home heard: a confusion, or their own account of it.
-     A Monday before may have given you the older ones. For each, read its week
+     A Monday before may have given you some of these. For each, read its week
      and every later one in `<run>/brief`, each as its newest revision there
      (the highest `rust-week-<id>-r<N>.json`, or the plain name when it has
      none), to see whether a ticket already answers it, and don't answer one
@@ -96,7 +96,7 @@ outside the checkout as `<run>`.
      read from the essays already written, so this run's own answers aren't
      in it yet.
 3. **Write `<run>/values.json`** from the bundle alone, as "What you write"
-   says. The one exception is the weeks an older reflection sends you
+   says. The one exception is the weeks a reflection sends you
    to (`reflections`, above).
 4. **Finish:** `pnpm monday finish --from <run>`. It runs every program and
    every academy starter of next week with rustc (into `<run>/runs.json`), builds both files and checks them, measuring each
