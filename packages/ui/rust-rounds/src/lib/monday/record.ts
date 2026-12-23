@@ -228,7 +228,8 @@ export type Heard =
  * What home heard in each note, by the note's id: the transcript with the
  * highest `<n>` (compared as a number), since a better model's goes under a
  * new name. A file whose body isn't a transcript of the note its name carries
- * is left out.
+ * is left out, and so is one with blank words and no verdict: that note isn't
+ * heard yet.
  */
 export function heardByNote(
   files: ReadonlyArray<{ name: string; body: unknown }>
@@ -240,9 +241,10 @@ export function heardByNote(
     const { note, n } = named
     const parsed = TranscriptSchema.safeParse(file.body)
     if (!parsed.success || parsed.data.note !== note) continue
+    const hearing = hearingOf(file.body)
+    if (hearing === "heard" && parsed.data.text.trim() === "") continue
     const held = best.get(note)
     if (held === undefined || n > held.n) {
-      const hearing = hearingOf(file.body)
       best.set(note, {
         n,
         heard:
