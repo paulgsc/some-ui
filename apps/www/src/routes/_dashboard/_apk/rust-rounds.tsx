@@ -21,6 +21,7 @@ import {
   phoneRustWeekPorts,
   phoneWork,
 } from "@/lib/rust-rounds"
+import { askReadings } from "@/lib/rust-rounds/readings"
 
 /**
  * Rust Rounds on screen, its root (`@some-ui/engagement`'s `rust-rounds`
@@ -50,7 +51,8 @@ const ON_SCREEN = {
  * own record of the week (`askRustWeekRecord`, RR30, #3269) and a take of the
  * opening's audio from home (`askAudio`, RR6's read). They are handed in here, not by `lib/rust-rounds`:
  * `lib/home-link`'s voice lane imports that module, so it can't import the
- * link back.
+ * link back. A week's published readings are asked for the same way
+ * (`askReadings`, RR40), of the web and never of home.
  */
 const PhoneRustRounds = ({
   initialCards,
@@ -75,6 +77,7 @@ const PhoneRustRounds = ({
       }),
       homeRecord: askRustWeekRecord,
       homeAudio: askAudio,
+      askReadings,
     }),
   }))
   const [rounds, setRounds] = useState(initialCards)

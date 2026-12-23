@@ -59,6 +59,13 @@ function stage(
         reload: () => Promise.resolve(),
         goto: () => Promise.resolve(),
         waitForTimeout: () => Promise.resolve(),
+        waitForEvent: () =>
+          Promise.resolve({
+            setFiles: (file: string): Promise<void> => {
+              did.push(`file ${file}`)
+              return Promise.resolve()
+            },
+          }),
         evaluate: (expression) =>
           Promise.resolve(options.evaluate?.(expression) ?? null),
       },
@@ -291,5 +298,45 @@ describe("the stand-in home's network switch (C2428)", () => {
       away: false,
     })
     expect(await answers(port)).toBe(true)
+  })
+})
+
+describe("a guide's actions (C2741)", () => {
+  it("gives the file to the control tapped, shown as a tap on it", async () => {
+    const { stage: s, did } = stage()
+    const at = await act(s, "Pick", {
+      kind: "pick",
+      target: "button",
+      file: "/tmp/podcast.mp3",
+    })
+    expect(did).toContain("file /tmp/podcast.mp3")
+    expect(at).toEqual({ x: 25, y: 40 })
+  })
+
+  const seed = {
+    kind: "ask",
+    method: "POST",
+    path: "/api/sessions",
+    body: { name: "Drill" },
+  } as const
+
+  it("asks the app's own API for a sample record, and shows no tap", async () => {
+    const asked: Array<string> = []
+    const { stage: s } = stage({
+      evaluate: (expression) => {
+        asked.push(expression)
+        return 201
+      },
+    })
+    expect(await act(s, "seed", seed)).toBeNull()
+    expect(asked[0]).toContain('fetch("/api/sessions"')
+  })
+
+  it("fails the step when the app refuses the record, or the path leaves it", async () => {
+    const { stage: s } = stage({ evaluate: () => 404 })
+    await expect(act(s, "seed", seed)).rejects.toThrow("answered 404")
+    await expect(
+      act(s, "seed", { ...seed, path: "//elsewhere/x" })
+    ).rejects.toThrow("leaves the stage")
   })
 })

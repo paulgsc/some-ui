@@ -1,0 +1,121 @@
+/**
+ * The phone stage (C2741, #2980): the Android app's own build
+ * (`apps/mobile`'s `build:web`, at whatever commit it was made from) in
+ * Chromium at a phone's size, its native half played by stand-ins
+ * (`./native-half`) and home by the stand-in home
+ * (`apps/mobile/compat/stub-home.mjs`) on a story sample. A guide's screens
+ * are walked here, where no emulator runs: the page, its styles and its
+ * records are the app's own. What only Android draws (its status bar, a
+ * permission's question, the share sheet) is not here, so a walk that needs
+ * one is the APK stage's.
+ *
+ * Every request the page makes for anywhere but the app is refused, and any
+ * but the public reads the app makes by design fails the walk, so no live
+ * data, and nothing of the owner's, can reach a picture.
+ */
+
+import { chromium } from "playwright-core"
+
+import { nativeHalf } from "./native-half"
+import type { PluginAnswers } from "./phone"
+import type { Stage } from "./run"
+import { APP, OFFLINE_BY_DESIGN } from "./stage-apk"
+import { serve, settlePage } from "./stage-sandbox"
+
+/**
+ * A 16:9 phone in CSS px, and three device px to each: beside a guide's taps
+ * it is as wide as the 16:9 frame lets a phone be, so its words read large.
+ */
+const PHONE_SCREEN = { width: 412, height: 732 } as const
+const SCALE = 3
+
+export type PhoneStageSpec = {
+  readonly kind: "phone"
+  /** The folder of the app's build (`apps/www/dist` after `build:web`). */
+  readonly root: string
+  /** What the build is, as the walk says it: its commit. */
+  readonly version: string
+  /** The route the walk opens on. */
+  readonly path: string
+  /** The stand-in home. */
+  readonly home: string
+  /** The clock's time as the walk opens, running on from there. */
+  readonly at: string
+  readonly timezone: string
+  /** The plugins the sample answers for. */
+  readonly plugins: PluginAnswers
+  /** The app theme's light or dark. */
+  readonly scheme: "light" | "dark"
+}
+
+/** The name the bridge calls the runner by. */
+const BINDING = "someuiNative"
+
+export async function openPhoneStage(
+  spec: PhoneStageSpec,
+  chrome: string,
+  scheme: "light" | "dark" = spec.scheme
+): Promise<Stage> {
+  const browser = await chromium.launch({
+    executablePath: chrome,
+    args: [
+      "--use-fake-ui-for-media-stream",
+      "--use-fake-device-for-media-stream",
+    ],
+  })
+  try {
+    const context = await browser.newContext({
+      viewport: PHONE_SCREEN,
+      deviceScaleFactor: SCALE,
+      colorScheme: scheme,
+      reducedMotion: "reduce",
+      hasTouch: true,
+      isMobile: true,
+      locale: "en-US",
+      timezoneId: spec.timezone,
+      permissions: ["microphone", "clipboard-read", "clipboard-write"],
+      serviceWorkers: "block",
+    })
+    await context.clock.install({ time: new Date(spec.at) })
+    const page = await context.newPage()
+    const errors: Array<string> = []
+    page.on("pageerror", (e) => errors.push(e.message))
+    await serve(context, {
+      root: spec.root,
+      origin: APP,
+      onePage: true,
+      missing: (path) => errors.push(`${path} is not built`),
+      foreign: (url) => {
+        if (!OFFLINE_BY_DESIGN.some((host) => url.href.startsWith(host)))
+          errors.push(`${url.origin} was asked for`)
+      },
+    })
+    const native = nativeHalf(spec.home, spec.plugins)
+    await page.exposeFunction(BINDING, native.call)
+    return {
+      page,
+      version: spec.version,
+      viewport: { ...PHONE_SCREEN, scale: SCALE },
+      origin: APP,
+      place: (x, y) => ({ x, y }),
+      open: async (init): Promise<void> => {
+        await page.addInitScript({ content: native.script(BINDING) })
+        for (const content of init) await page.addInitScript({ content })
+        await page.goto(`${APP}${spec.path}`)
+      },
+      settle: (): Promise<void> => settlePage(page),
+      shoot: async (path, moving): Promise<void> => {
+        await page.screenshot({
+          path,
+          animations: moving ? "allow" : "disabled",
+          caret: "hide",
+        })
+      },
+      problems: (): ReadonlyArray<string> => errors,
+      close: () => browser.close(),
+    }
+  } catch (e) {
+    await browser.close()
+    throw e
+  }
+}

@@ -6,11 +6,12 @@
  * walkthrough --speaker` share it.
  */
 
-import { mkdir, readFile, writeFile } from "node:fs/promises"
-import { join } from "node:path"
+import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises"
+import { dirname, join } from "node:path"
 import { z } from "zod"
 
 import { TimedWordSchema } from "./cut-list"
+import { levelLine } from "./owner-takes"
 import { BITEXACT, QUIET } from "./plan"
 import type { RenderPolicy } from "./policy"
 import { fail } from "./refused"
@@ -243,6 +244,24 @@ export async function sayLines({
     process.stdout.write(`recorded ${line.file}\n`)
   }
   return takes
+}
+
+/**
+ * `said`, a line's audio, levelled (`levelLine`) into `file` in `root`, by
+ * way of `root`'s cache, so `said` may be `file` itself: every speaker of a
+ * conversation as loud as the others (C2747).
+ */
+export async function levelTurn(
+  ports: Ports,
+  root: string,
+  said: string,
+  file: string
+): Promise<void> {
+  const work = join("cache", "level", file.replace(/\.wav$/u, ""))
+  await mkdir(join(root, dirname(work)), { recursive: true })
+  const levelled = await levelLine(ports, said, work, `${work}.wav`)
+  if (!levelled.ok) fail(levelled.problems.map((p) => `${file}: ${p}`))
+  await copyFile(join(root, `${work}.wav`), join(root, file))
 }
 
 /**

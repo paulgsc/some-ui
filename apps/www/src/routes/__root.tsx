@@ -1,7 +1,6 @@
-import { TanStackDevtools } from "@tanstack/react-devtools"
+import { lazy, Suspense } from "react"
 import type { QueryClient } from "@tanstack/react-query"
 import { createRootRouteWithContext, Outlet } from "@tanstack/react-router"
-import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools"
 
 import { keepToMobileSurface } from "@/lib/app-surface"
 import { resolveSessionIfChosen } from "@/lib/auth"
@@ -15,6 +14,15 @@ import { AccountRouteGuard } from "@/components/auth/account-route-guard"
 export type RouterContext = {
   queryClient: QueryClient
 }
+
+/**
+ * The devtools, on a dev server only. Imported inside the guard: a static
+ * import's code would be stripped from a production build, but the fonts
+ * its modules name would still be written to the output (#3828).
+ */
+const Devtools = import.meta.env.DEV
+  ? lazy(() => import("@/components/devtools"))
+  : null
 
 export const Route = createRootRouteWithContext<RouterContext>()({
   beforeLoad: ({ location }) => {
@@ -30,25 +38,10 @@ export const Route = createRootRouteWithContext<RouterContext>()({
     <>
       <AccountRouteGuard />
       <Outlet />
-      {/* Vite strips this whole block (and its two devtools deps) from the
-          production bundle - without the guard it also renders on the
-          deployed GitHub Pages site, which is what happened before. */}
-      {import.meta.env.DEV && (
-        <TanStackDevtools
-          config={{
-            // Not a bottom corner: on a phone that is the tab bar, and the
-            // trigger swallowed its first tab's taps. Pinned, since the
-            // default floating trigger ignores `position`.
-            position: "top-right",
-            triggerMode: "fixed",
-          }}
-          plugins={[
-            {
-              name: "Tanstack Router",
-              render: <TanStackRouterDevtoolsPanel />,
-            },
-          ]}
-        />
+      {Devtools && (
+        <Suspense>
+          <Devtools />
+        </Suspense>
       )}
     </>
   ),

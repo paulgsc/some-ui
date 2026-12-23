@@ -123,7 +123,7 @@ quotes.
 - **The essay opens on the moderator's one-turn frame and the first chapter above,** and
   **closes on a verdict:** the moderator asks for it, the agent gives it with what to do, and
   the moderator closes in one line.
-- **Fit the policy:** at most 80 turns and 30 minutes (`turnsMost`, `mostMs`). Trimming means
+- **Fit the policy:** at most 120 turns and 30 minutes (`turnsMost`, `mostMs`). Trimming means
   fewer owner spans, not shorter answers, and never an introduction a later turn relies on.
 
 ## What is on screen
@@ -149,6 +149,12 @@ quotes.
 - **A still can push in slowly over the turn that defines a term,** by the script naming how far
   (`push` on a `still` or `pic` card in `record:conversation-script`, 0.1 is 10%). A turn that holds the
   picture on starts it whole again.
+- **A picture of an idea can move:** a `clip` card in the script plays an .mp4 drawn for the
+  episode by code, by its path from the script (C2745). It plays once, on through the turns that
+  hold it, then holds its last frame. Draw it to the cards window (1260x760 in
+  `conversation-wide` v2) and time each change to its word on the video's clock, where a
+  scene is its line plus a lead (200 ms, or its rest less 300 ms where that is longer) and a 300 ms tail. One
+  picture for each key moment, and little else on screen. The clip and its code stay with the episode, never in the repo.
 - **Charts, code and treemaps get the screen to themselves,** with no footage behind them.
   Show real code at its commit, never a simulated terminal.
 - **A live log is a real capture,** shown as it printed: a `log` card in the script names the
@@ -157,8 +163,8 @@ quotes.
   being cut, and scroll once the window is full; the lines holding `keep` (the tag the
   essay points at, such as `SomeUI`) are in the key colour, the rest muted. `command` shows
   what was run first, `from` and `to` pick the capture's lines, and `speed` plays it faster
-  (or, under 1, slower). `record:conversation-script` draws it; `record:explainer`, which makes a guide's audio, ignores it
-  for now, as it does a pause card. Make the capture with a timestamping tee:
+  (or, under 1, slower). `record:conversation-script` draws it, and so does
+  `record:explainer --video`. Make the capture with a timestamping tee:
   `<command> 2>&1 | while IFS= read -r l; do printf '%s %s\n' "$(date +%H:%M:%S.%3N)" "$l"; done > run.log`.
   `adb logcat` prints its own times, so a phone's log needs no tee. The capture is the
   episode's data and stays in its Drive folder, never the repo. Blank lines are left out, a tab shows as
@@ -179,6 +185,10 @@ quotes.
   the script. The voice model repeats words and garbles some (v1 said "Fertic" for "Verdict",
   "mevopites" for "mebibytes"). Reword the line and voice it again until the hearing matches.
   Prefer plain words to units it trips on ("twenty six megabytes").
+- **Every speaker is as loud as the others.** The recorders bring each said line to -16 LUFS on
+  its own, within about 1 dB, the guide's and the copy of the owner's voice alike (`levelTurn`,
+  C2747), as the owner's own takes are conditioned to. The owner, on the first guide's video
+  (2026-12-22): their voice should be "a little bit louder".
 - **Round real numbers when spoken,** and keep the exact ones in the description.
 - **Never show home's real telemetry or the owner's records** in a public essay.
 
@@ -252,7 +262,14 @@ Each essay serves one goal, in one of four situations:
 2. **Pick the one thing.** Not a tour of everything. v1 surveyed a whole feature, and the
    owner "got nothing out of it".
 3. **Build the audience as you go.** Establish what the essay relies on before relying on it
-   (what Bluetooth is for here, and what "not working" means). Never assume it.
+   (what Bluetooth is for here, and what "not working" means). Never assume it. The listener
+   is the owner months from now, who has forgotten it all, so "you said" and "as you know"
+   are out, our own words ("home") are stopped on and explained, and the user story comes
+   before the exercise or the taps it leads to (the owner, on the first Rust Rounds podcast,
+   2026-12-22: "me at contemporary is not me 3 months from now"). Leave room to breathe: one
+   idea a line, and a longer `rest` before the line that starts a new one (C2744). In a video the
+   line's own scene is up for all of its rest but the first 300 ms, so a picture is seen
+   before it is talked over.
 4. **Motivate each new term the moment it appears:** what it is and why it matters, in a
    sentence. Never front-loaded into a monologue intro.
 5. **Declare the scope briefly:** the level of detail (user story, architecture or code), what
@@ -304,12 +321,23 @@ something in the app, running a command, reading logs or a workflow (the owner, 
 
 The owner's pick of that mix, 2026-12-22, from four prototypes (Drive
 `podcast/visual-prototypes/`): "go with the mix the session suggested" (#2980). A guide draws
-what follows. Its video isn't produced yet: `record:explainer` makes the audio only and
-ignores a turn's `card`, so a pause or log card written now waits for the later slices of #2980 that
-make a guide's video.
+what follows, and `record:explainer --video` makes it (C2742); without `--video` it makes the
+audio only and ignores a turn's `card`.
 
 - **While explaining,** the thing working: a real log or terminal capture, never a simulated
   one (above, "What is on screen").
+- **The app's own screens:** a `walk` card, the phone at the frame's full height with the taps
+  that reach the screen listed beside it (C2742). Its walk is made first, on the app's own
+  build at the commit the guide speaks of, with sample data only (C2741): build it
+  (`pnpm --filter @some-ui/mobile build:web` in a clone at that commit), start the stand-in
+  home (`node apps/mobile/compat/stub-home.mjs --routes apps/mobile/compat/stub-routes.json
+  --routes <journey.json>`), then `pnpm --filter @some-ui/video-motion motion walk phone
+  --sample <journey.json> --out <walks/name>`. The journey (`some-ui.walk-sample/phone/1`,
+  `packages/video-motion/src/walk/phone.ts`) names the build, the clock's time, what home
+  answers and the steps; each step's `label` is what the card's `way` calls that tap, so word
+  it as the button reads. The card's `steps` pick the part a line plays: about one screen for
+  every two seconds said. What only Android draws (its settings, a share sheet) can't be
+  walked; say it on a pause card instead.
 - **At each pause, the pause card:** a `pause` card in the script, which the recorder draws as
   the cheat-sheet burn-in's `sheet-v2` (C2671). Its kicker says "PAUSE HERE", and over its
   steps it says what they assume the machine already has (`assumes`: "adb on the laptop, USB
@@ -318,7 +346,7 @@ make a guide's video.
   and names the device it happens on (`on`: `laptop` or `phone`), the
   task, the exact command or the taps, what the command does (`does`) and what it doesn't
   (`doesnt`), so the owner can tell it's safe to run. Every command on it is one you ran.
-  Pointing at the app's own screen uses screened footage from `podcast/backgrounds`.
+  A card of a few steps is drawn larger, to be read from a chair (C2743).
 - **The cast** only at the opening and in the question turns, off the screen at a pause.
 
 ```json
@@ -356,9 +384,13 @@ make a guide's video.
 `packages/video-render/essay-voice/`). `.claude/skills/explainer-essay/SKILL.md` is the order
 a session follows, from the request to the file in Drive.
 
-- **The script** is the recorder's: `{turns: [{n, who: "tb" | "sp", said, card?} | {chapter,
-  sub}]}`, numbered over said lines only; `card` (a guide's `pause` card, "The look") is
-  ignored by `record:explainer` until a guide's video is made. Aim for 2 to 4 minutes, about 300 to 550 words.
+- **The script** is the recorder's: `{turns: [{n, who: "tb" | "sp", said, rest?, card?} |
+  {chapter, sub}]}`, numbered over said lines only; `card` (a guide's `pause` card, "The look") is
+  drawn only with `--video`, and `rest` is the silence before a line, in ms. Aim for 2 to 4
+  minutes, about 300 to 550 words; one that has to start from nothing takes what it needs.
+- **The retelling, before the voice.** A fresh agent told nothing about the repo reads the
+  script once and retells it: each term, the story, what to do and why. Reword whatever it
+  can't retell or got wrong, and ask another. It costs a minute; a voiced line costs more.
 - **The episode** is `{title (at most 60 characters), topic (the goal in the owner's words),
   sources: ["paulgsc/some-ui@<the sha you checked>"], date, at, takes: []}`.
 - **Every line is heard back** with faster-whisper, and the recorder prints each line whose

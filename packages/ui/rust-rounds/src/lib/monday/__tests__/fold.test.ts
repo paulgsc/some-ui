@@ -4,6 +4,7 @@ import type { MailboxFile } from "@rust-rounds/lib/monday/bundle"
 import { briefWeeks, prepare } from "@rust-rounds/lib/monday/bundle"
 import { finish } from "@rust-rounds/lib/monday/finish"
 import { answerName, fold, foldsAtOnce } from "@rust-rounds/lib/monday/fold"
+import type { Pages } from "@rust-rounds/lib/monday/reader"
 import {
   SAMPLE_BRIEF,
   SAMPLE_NOW,
@@ -143,6 +144,58 @@ describe("monday fold (C2565)", () => {
     })
     if (!done.ok) throw new Error(done.problems.join("\n"))
     expect(done.files[0]?.name).toBe("rust-week-2026-w47-r3.json")
+  })
+
+  it("makes the new ticket's chapters, to join the week's published ones (RR40)", () => {
+    const page: Pages = () => {
+      const doc = document.implementation.createHTMLDocument()
+      doc.body.innerHTML = "<p>Words.</p>"
+      return { kind: "page", doc }
+    }
+    const body = JSON.parse(JSON.stringify(week47().body))
+    const done = folded({
+      brief: [
+        {
+          name: "rust-week-2027-w02.json",
+          body: {
+            ...body,
+            id: "2027-w02",
+            opens: "2027-01-11T00:00:00-08:00",
+            due: "2027-01-17T23:59:00-08:00",
+          },
+        },
+      ],
+      now: new Date("2027-01-13T20:00:00Z"),
+      values: valuesWith(
+        [
+          {
+            ...z
+              .record(z.string(), z.unknown())
+              .parse(ticketAs("TB-104", "F9")),
+            readings: [
+              {
+                for: { kind: "ticket" },
+                source: "rustonomicon",
+                what: "What",
+                part: "Part",
+                why: "Why",
+                url: "https://doc.rust-lang.org/nomicon/moves.html",
+                passage: { from: "Words.", to: "Words." },
+                plain: ["Plainly."],
+              },
+            ],
+          },
+        ],
+        STAMP,
+        FOCUS,
+        "2027-w02"
+      ),
+      page,
+    })
+    expect(done).toMatchObject({
+      ok: true,
+      readings: { week: "2027-w02", chapters: [{ id: "tb-104-1" }] },
+    })
   })
 
   it("folds nothing over a newest revision this build doesn't read, which it would drop", () => {
@@ -363,7 +416,7 @@ describe("monday fold (C2565)", () => {
     )
   })
 
-  it("stops at an academy item refused, as Monday's week does (RR38)", () => {
+  it("says an academy item refused, as Monday's week does (RR38)", () => {
     const ticket = z
       .looseObject({ academy: z.array(z.unknown()) })
       .parse(ticketAs("TB-104", "F9"))
