@@ -36,6 +36,9 @@ export const VIDEO_NOTES_WORDS = {
     `Pick ${name} again to keep ${MEDIA[kind].doing}. Its ${notes(n)} are still here.`,
   none: "Load a video or an audio file to watch or listen to, and talk over it.",
   at: (ms: number): string => `At ${formatTimecode(ms)}`,
+  /** Why the file stays put while a note is open (NM1), and how to move it. */
+  held: (kind: MediaKind): string =>
+    `The moment stays here until you keep the note, tap Not now or keep ${MEDIA[kind].doing}.`,
   speak: "Speak a note",
   tags: "Tags, if you like",
   moreTags: "More tags",
