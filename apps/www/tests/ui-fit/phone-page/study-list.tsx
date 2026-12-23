@@ -43,6 +43,9 @@ const SESSIONS: ReadonlyArray<SessionRecord> = Array.from(
     })
 )
 
+/** Another phone's, finished: "Morning drill 4". */
+const FROM_HOME: ReadonlySet<string> = new Set(["study-4"])
+
 /** Whether this page kept them yet: once per page, never on a render. */
 let kept = false
 
@@ -90,9 +93,11 @@ const routed = (Screen: () => JSX.Element): (() => JSX.Element) => {
 export const STUDY_LIST_FIXTURES = {
   "study-list": routed(() => {
     keepReflections()
-    return <PhoneStudyList sessions={SESSIONS} />
+    return <PhoneStudyList sessions={SESSIONS} fromHome={FROM_HOME} />
   }),
-  "study-list-empty": routed(() => <PhoneStudyList sessions={[]} />),
+  "study-list-empty": routed(() => (
+    <PhoneStudyList sessions={[]} fromHome={new Set()} />
+  )),
 } satisfies Record<string, () => JSX.Element>
 
 export type StudyListId = keyof typeof STUDY_LIST_FIXTURES

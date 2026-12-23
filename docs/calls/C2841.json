@@ -1,0 +1,20 @@
+{
+  "id": "C2841",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/study-sessions/home.ts",
+    "some-ui:apps/www/src/lib/home-link/study-let-go.ts"
+  ],
+  "chose": "What a removal of a study session means once both phones read home (HOME-STATE HS3). Let it go, the clear in Settings and the phone-full Remove it say the session leaves this phone and home keeps it, so it stays gone from this phone's screens, as before, and the other phone still shows it. A session deleted on home (the web's study list) leaves both phones' screens, and a phone that made it keeps its own row unshown, never sent again unless it changes (C2532).",
+  "options": [
+    "Gone from this phone's screens, kept on home and on the other phone (chosen)",
+    "Show it again from home's copy, since home keeps it",
+    "Hide it on every phone, which needs a mark on home"
+  ],
+  "gray": "C2532 says a doc's state is home's answer, and home still holds a session that was let go, so read literally it would come back to the list the owner just cleared it from; no ruling says which wins.",
+  "undo": "Record a call that moves this one; drop `left` from studySessions in lib/study-sessions/home.ts and home's copy shows again.",
+  "refs": [
+    "#4050"
+  ]
+}

@@ -9,5 +9,6 @@
 export const COPY_KEYS = {
   clock: "some-ui:clock-home-copy",
   leetype: "some-ui:leetype-home-copy",
+  studySessions: "some-ui:study-sessions-home-copy",
   roundLog: "some-ui:rust-rounds.home-copy",
 } as const

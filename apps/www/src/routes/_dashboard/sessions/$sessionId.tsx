@@ -12,6 +12,7 @@ import { createFileRoute, Link } from "@tanstack/react-router"
 import { headStart } from "@/lib/head-start"
 import { IntentFailure } from "@/lib/intent/render"
 import { matchQueryOutcome, queryOutcome } from "@/lib/query-outcome"
+import { useStudySessionsKnown } from "@/lib/study-sessions"
 import { sessionQuery, useSession } from "@/lib/tenant"
 import { LivePlayer } from "@/components/player/live-player"
 import type { LessonOpening } from "@/components/player/session-viewport"
@@ -81,13 +82,19 @@ export const SessionPlayer = ({
   opening?: LessonOpening
 }): JSX.Element => {
   const outcome = queryOutcome(useSession(sessionId))
+  // One another phone finished has no record here, only home's.
+  const { sessions, fromHome } = useStudySessionsKnown()
+  const elsewhere = fromHome.has(sessionId)
+    ? sessions.find((session) => session.id === sessionId)
+    : undefined
 
   return matchQueryOutcome(outcome, {
     pending: () => <PlayerSkeleton />,
     // Distinct from `SessionNotFound`: a failed read has not told us the
     // session is absent (the route-arrival Safety invariant).
     failed: (error, retry) => <PlayerFailure error={error} onRetry={retry} />,
-    ready: (session, refreshError) => {
+    ready: (own, refreshError) => {
+      const session = own ?? elsewhere
       if (!session) {
         // A cached "no session" through a failed refresh is not reconfirmed:
         // the same Safety invariant.

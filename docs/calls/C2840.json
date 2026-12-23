@@ -1,0 +1,20 @@
+{
+  "id": "C2840",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/study-sessions/home.ts",
+    "some-ui:apps/www/src/lib/home-link/kinds.ts"
+  ],
+  "chose": "Which study sessions another phone shows (HOME-STATE HS3): finished ones alone. A session that is running, paused or a draft stays with the phone it is on and shows on the other once it is finished and sent, so no two phones ever work on the same session and nothing has to settle which one's time counts. Another phone's finished session opens, and can be copied to study again, on this phone; it can't be let go here, since this phone holds nothing of it.",
+  "options": [
+    "Finished sessions alone cross (chosen)",
+    "Show a running session on the other phone, to look at only",
+    "Let either phone pick up a session the other started, the later write winning"
+  ],
+  "gray": "The owner asked that both phones see the same thing and didn't say whether a session under way counts. Only finished sessions go home on their own today, and the phone's player keeps where a session stopped on the phone it ran on, so picking one up elsewhere would start it at the wrong place.",
+  "undo": "Record a call that moves this one; have the drain send a session as it starts and stops (home-link/sent's sessionsToSend), and widen `takes` in lib/study-sessions/home.ts.",
+  "refs": [
+    "#4050"
+  ]
+}
