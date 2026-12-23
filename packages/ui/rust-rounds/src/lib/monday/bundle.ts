@@ -480,10 +480,11 @@ const saidOf = (hearing: Heard | undefined): string | null =>
  * a thought on a reading. The records are every final week home's index
  * holds (the newest four), whether or not its essay is owed, so one home
  * heard after its own Monday is read the next. One home hasn't heard, or
- * made nothing out in, is left out, never given as null. Two waits: what was
- * said about a pasted error goes with its seed the Monday its week's essay is
- * written, and a run that finds next week already in the mailbox shapes
- * nothing, so gives nothing. A focus is given until a ticket names it
+ * made nothing out in, is left out of these lists, never given as null. A
+ * pasted error seeds a ticket the Monday its week's essay is written, with
+ * what was said about it, null when home hasn't made it out: then the words
+ * follow in `pastesSaid`. A run that finds next week already in the mailbox
+ * shapes nothing, so gives nothing. A focus is given until a ticket names it
  * (`fociToFold`). Held by heard-late.test.ts, over what was said, when home
  * heard it and whether the week's essay is written.
  */

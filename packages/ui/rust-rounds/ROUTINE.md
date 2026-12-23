@@ -85,13 +85,13 @@ outside the checkout as `<run>`.
      `rust-week-<id>-r<N>.json`, or the plain name when it has none), to see
      whether a ticket already answers it, and don't answer one twice.
 
-     It also holds its `focus` (what the owner asked the routine to focus on
+     `next` also holds its `focus` (what the owner asked the routine to focus on
      in a week that ended and no ticket names yet, RR34, each with its line
      and what home heard: each gets a ticket), its `seeds` (the errors the
      owner pasted, each with what they said about it, `null` when nothing was
      said or home hasn't made it out), its `topics`, and `code`: the commit of each repository its tickets read
      real code at, or `null` before the first week that does
-     (`REAL_CODE_FROM`, 2026-w53). It is `null` when the mailbox already
+     (`REAL_CODE_FROM`, 2026-w53). `next` is `null` when the mailbox already
      holds next week.
 
    - `due`: the concepts the decay record says are due a recheck next week,
