@@ -87,6 +87,7 @@ import {
 } from "./held"
 import type { LogAdd, SessionHead } from "./log"
 import { appendToLog, holdsAdd, withHome } from "./log"
+import { cardKey, playedOf } from "./played"
 import type {
   Again,
   DeskDraft,
@@ -553,11 +554,7 @@ function enter(
 ): Step {
   const located = locate(playable(state.held), ref)
   if (located === null) return stay({ ...state, screen: { kind: "menu" } })
-  const played = logWithPending(state).sessions.some((session) =>
-    session.cards.some(
-      (event) => event.round === ref.round && event.card === ref.card
-    )
-  )
+  const played = playedOf(logWithPending(state)).lastAt.has(cardKey(ref))
   const again: Again =
     from?.round === ref.round && from.card === ref.card
       ? "same"
@@ -594,7 +591,7 @@ function moveOn(state: PlayState, at: string, menu: string | null): Step {
   // A card waiting on its note counts as played: it is not served as new.
   const ref = nextCard(
     playable(left.state.held),
-    logWithPending(left.state),
+    playedOf(logWithPending(left.state)),
     menu,
     current
   )
@@ -977,7 +974,7 @@ function onIntent(state: PlayState, event: PlayIntent & { at: string }): Step {
           notes: notesNow(state.held),
           // What home transcribed reaches the phone with RR6 (#2237).
           transcripts: new Map(),
-          findings: findingsNow(state.held, log),
+          findings: findingsNow(state.held, playedOf(log)),
         })
       )
     }

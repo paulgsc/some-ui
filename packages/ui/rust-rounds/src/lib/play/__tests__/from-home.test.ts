@@ -7,6 +7,7 @@ import type { Session } from "@rust-rounds/lib/formats"
 import { LOG_SCHEMA } from "@rust-rounds/lib/formats"
 import { keptGoing } from "@rust-rounds/lib/kept-home"
 import { newRounds } from "@rust-rounds/lib/play/held"
+import { playedOf } from "@rust-rounds/lib/play/played"
 import { createRustRounds } from "@rust-rounds/lib/play/runtime"
 import type { RustRoundsRuntime } from "@rust-rounds/lib/play/runtime"
 import { keptLog } from "@rust-rounds/lib/play/store"
@@ -69,7 +70,9 @@ const onCard = (runtime: RustRoundsRuntime): string | undefined =>
 describe("cards another phone played", () => {
   it("are not new here, and the next card is the first neither phone played", () => {
     const { runtime } = openedWith([sitting(["a", "b"])])
-    expect(newRounds([INDEXING_01], runtime.getSnapshot().log)).toEqual([])
+    expect(
+      newRounds([INDEXING_01], playedOf(runtime.getSnapshot().log))
+    ).toEqual([])
     runtime.dispatch({ type: "continue" })
     expect(onCard(runtime)).toBe("c")
   })

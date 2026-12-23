@@ -20,7 +20,6 @@ import type {
   Card,
   CardRef,
   Round,
-  RoundLog,
   RustcRun,
   TutorNotes,
 } from "@rust-rounds/lib/formats"
@@ -32,6 +31,9 @@ import {
   INDEXING_01_RUNS,
 } from "@rust-rounds/lib/worked-example"
 import { canonicalJson } from "@some-ui/core-utils"
+
+import type { Played } from "./played"
+import { cardKey } from "./played"
 
 /**
  * Why home did not take a round sent from here: it holds another round
@@ -90,9 +92,6 @@ export const NOTHING_HELD: Held = {
   notesMissing: false,
   home: NOTHING_ON_HOME,
 }
-
-/** A card's name across rounds: `indexing-01/a`. */
-export const cardKey = (ref: CardRef): string => `${ref.round}/${ref.card}`
 
 /** `ids`, then each of `more` not among them. */
 function joined(
@@ -186,12 +185,12 @@ export function notesNow(held: Held): TutorNotes {
 }
 
 /** What the next tutor hears about the round taken last. */
-export function findingsNow(held: Held, log: RoundLog): Array<Finding> {
+export function findingsNow(held: Held, played: Played): Array<Finding> {
   const last = held.rounds.at(-1)
   if (last === undefined) return []
   return [
     ...(held.notesMissing ? [{ kind: "no-tutor-notes" } as const] : []),
-    ...lintRound(last, log),
+    ...lintRound(last, played),
   ]
 }
 
@@ -240,19 +239,6 @@ function orderOf(
     )
 }
 
-/** When each card was last played, by `cardKey`. */
-function lastPlayed(log: RoundLog): Map<string, string> {
-  const played = new Map<string, string>()
-  for (const session of log.sessions) {
-    for (const event of session.cards) {
-      const key = cardKey(event)
-      const at = played.get(key)
-      if (at === undefined || event.at > at) played.set(key, event.at)
-    }
-  }
-  return played
-}
-
 /**
  * The card after `current` (Mixed when `concept` is null): the first one not
  * played yet, looking on from `current`; with every card played, the one
@@ -260,7 +246,7 @@ function lastPlayed(log: RoundLog): Map<string, string> {
  */
 export function nextCard(
   rounds: ReadonlyArray<Round>,
-  log: RoundLog,
+  played: Played,
   concept: string | null,
   current: CardRef | null
 ): CardRef | null {
@@ -273,11 +259,12 @@ export function nextCard(
   const others = onward.filter(
     (ref) => current === null || cardKey(ref) !== cardKey(current)
   )
-  const played = lastPlayed(log)
-  const fresh = others.find((ref) => !played.has(cardKey(ref)))
+  const fresh = others.find((ref) => !played.lastAt.has(cardKey(ref)))
   if (fresh !== undefined) return fresh
   const oldest = [...others].sort((a, b) =>
-    (played.get(cardKey(a)) ?? "").localeCompare(played.get(cardKey(b)) ?? "")
+    (played.lastAt.get(cardKey(a)) ?? "").localeCompare(
+      played.lastAt.get(cardKey(b)) ?? ""
+    )
   )[0]
   return oldest ?? order[0] ?? null
 }
@@ -285,12 +272,11 @@ export function nextCard(
 /** Rounds none of whose cards has been played: what is new from the tutor. */
 export function newRounds(
   rounds: ReadonlyArray<Round>,
-  log: RoundLog
+  played: Played
 ): Array<Round> {
-  const played = lastPlayed(log)
   return rounds.filter((round) =>
     round.cards.every(
-      (card) => !played.has(cardKey({ round: round.id, card: card.id }))
+      (card) => !played.lastAt.has(cardKey({ round: round.id, card: card.id }))
     )
   )
 }
@@ -298,14 +284,13 @@ export function newRounds(
 /** Refine cards not played yet: earlier notes waiting to be said again. */
 export function refinesWaiting(
   rounds: ReadonlyArray<Round>,
-  log: RoundLog
+  played: Played
 ): number {
-  const played = lastPlayed(log)
   return rounds.flatMap((round) =>
     round.cards.filter(
       (card) =>
         card.kind === "refine" &&
-        !played.has(cardKey({ round: round.id, card: card.id }))
+        !played.lastAt.has(cardKey({ round: round.id, card: card.id }))
     )
   ).length
 }

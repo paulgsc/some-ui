@@ -31,6 +31,7 @@ import {
 import type { NoRun } from "@rust-rounds/lib/play/held"
 import type { PlayIntent, PlayState } from "@rust-rounds/lib/play/machine"
 import { cardNote, deskNote } from "@rust-rounds/lib/play/note"
+import { playedOf } from "@rust-rounds/lib/play/played"
 import type { NotesPort, RustRoundsPorts } from "@rust-rounds/lib/play/runtime"
 import { createRustRounds, NO_MICROPHONE } from "@rust-rounds/lib/play/runtime"
 import type { Visit } from "@rust-rounds/lib/play/store"
@@ -346,8 +347,9 @@ const MenuScreen = ({
 }): JSX.Element => {
   const rounds = playable(state.held)
   // Only what a tutor sent: the worked example is the first round, not news.
-  const fresh = newRounds(state.held.rounds, state.log)
-  const refines = refinesWaiting(rounds, state.log)
+  const played = playedOf(state.log)
+  const fresh = newRounds(state.held.rounds, played)
+  const refines = refinesWaiting(rounds, played)
   const yours = deskConcepts(rounds)
   const { place } = state
   return (
