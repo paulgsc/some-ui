@@ -62,7 +62,11 @@ describe("Rust Rounds on the simulated microphone", () => {
       <RustRounds
         ports={{
           store: keptRounds(inMemoryStorage()),
-          notes: notesPort({ phone: () => desk.phone, keptOn: desk.keptOn }),
+          notes: notesPort({
+            phone: () => desk.phone,
+            keptOn: desk.keptOn,
+            whenRead: (then) => then(true),
+          }),
           copy: () => Promise.resolve(),
           now: Date.now,
           newId: () => `session-${(ids += 1)}`,

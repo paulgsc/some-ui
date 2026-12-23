@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 
-import type { BlobShelf, HomeHolds } from "@some-ui/voice-capture"
+import type { TakeShelf, HomeHolds } from "@some-ui/voice-capture"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { memorySaving, memoryShelf } from "@some-ui/voice-capture/testing"
@@ -14,7 +14,7 @@ import {
 } from "@/lib/leetype-takes"
 
 /** The takes' audio, in memory: jsdom has no IndexedDB. */
-let shelf: BlobShelf
+let shelf: TakeShelf
 /** The port and export over a desk on that shelf, made anew for each test. */
 let spoken: ReturnType<typeof spokenTakesOn>
 

@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 
-import type { BlobShelf } from "@some-ui/voice-capture"
+import type { TakeShelf } from "@some-ui/voice-capture"
 import {
   memorySaving,
   memoryShelf,
@@ -16,7 +16,7 @@ import { reflectionAudioFrom, reflectionVoice } from "@/lib/reflection-voice"
 import { reflections } from "@/lib/session-reflection"
 
 /** The reflections' audio, in memory: jsdom has no IndexedDB. */
-let shelf: BlobShelf
+let shelf: TakeShelf
 /** The voice reflections over that shelf, made anew for each test. */
 let phone: ReflectionVoice
 
@@ -52,7 +52,9 @@ describe("letGoReflections", () => {
     await shelved("v1")
     expect(phone.letGoReflections(["v1"])).toBe(true)
     expect(reflections.getSnapshot().kept).toEqual([])
-    expect(await shelf.ids()).toEqual([])
+    await vi.waitFor(async () => {
+      expect(await shelf.ids()).toEqual([])
+    })
   })
 
   it("keeps the audio when the phone would not store the removal", async () => {

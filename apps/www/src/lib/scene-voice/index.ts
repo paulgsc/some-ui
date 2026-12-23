@@ -8,11 +8,11 @@
 import { localStorageOrNull } from "@some-ui/core-utils"
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 import { SOUNDBITE_BITS_PER_SECOND } from "@some-ui/soundbites/contract"
-import type { TakeKept } from "@some-ui/voice-capture"
+import type { TakeKept, TakeShelf } from "@some-ui/voice-capture"
 import { micRecorder, ON_PHONE, savingShelf } from "@some-ui/voice-capture"
 
 import { asLeft, audioLeaves } from "@/lib/audio-leaves"
-import { boundedList } from "@/lib/bounded-list"
+import { heldList } from "@/lib/held-list"
 import type { SoundShelf } from "@/lib/sound-let-go"
 import { letGoNoted } from "@/lib/sound-let-go"
 
@@ -35,7 +35,28 @@ const isNote = (value: unknown): value is KeptSceneNote =>
   STANDINGS.includes(Reflect.get(value, "standing")) &&
   ["string", "undefined"].includes(typeof Reflect.get(value, "setAsideAt"))
 
-const list = boundedList("some-ui:scene-voice", SCENE_NOTES_KEPT, isNote)
+const shelf = savingShelf({
+  dbName: "some-ui.scene-voice",
+  maxBytes: SCENE_AUDIO_MAX_BYTES,
+})
+
+let onShelf: SoundShelf<TakeShelf> | null = null
+const sound = (): SoundShelf<TakeShelf> =>
+  (onShelf ??= letGoNoted(localStorageOrNull, "scene-voice", shelf.shelf()))
+
+const list = heldList({
+  key: "some-ui:scene-voice",
+  max: SCENE_NOTES_KEPT,
+  isItem: isNote,
+  // A note kept before the phone noted when sorts as the oldest.
+  at: ({ at }) => (at === undefined ? 0 : Date.parse(at)),
+  shelf: {
+    audio: () => sound(),
+    isFresh: shelf.isFresh,
+    marks: (id) => leaving.marks(id),
+  },
+  changed: () => voice?.recount(),
+})
 
 /** What a note's own mark beside its audio says, once it has left (AUL1). */
 const withLeft = (note: KeptSceneNote): KeptSceneNote =>
@@ -44,14 +65,8 @@ const withLeft = (note: KeptSceneNote): KeptSceneNote =>
 /** The notes, oldest first (the list keeps the newest first). */
 const notes: SceneVoicePorts["notes"] = {
   read: (): Array<KeptSceneNote> => list.read().map(withLeft).reverse(),
-  add: (note, supersedes): boolean =>
-    list.put(
-      note,
-      ({ id }) => id === note.id,
-      (other) =>
-        other.id === supersedes ? { ...other, standing: "earlier" } : other
-    ) !== "unwritable",
-  remove: (ids): boolean => list.remove(({ id }) => ids.includes(id)),
+  add: (item, supersedes): void => list.add({ item, supersedes }),
+  remove: list.remove,
   prompted: (ids): boolean =>
     list.update((note) =>
       ids.includes(note.id) ? { ...note, prompted: true } : note
@@ -71,15 +86,6 @@ export const keptSceneNotes = (): number =>
     .filter(({ id, onHome }) => onHome !== true && where(id).place !== "home")
     .length
 
-const shelf = savingShelf({
-  dbName: "some-ui.scene-voice",
-  maxBytes: SCENE_AUDIO_MAX_BYTES,
-})
-
-let onShelf: SoundShelf | null = null
-const sound = (): SoundShelf =>
-  (onShelf ??= letGoNoted(localStorageOrNull, "scene-voice", shelf.shelf()))
-
 /** Letting go of a note's audio while the note stays in the draft (LG1). */
 const leaving = audioLeaves({
   port: "scene voice sweep",
@@ -96,6 +102,7 @@ const leaving = audioLeaves({
     list.update((note) =>
       ids.includes(note.id) ? { ...note, onHome: true } : note
     ),
+  beside: list,
   isSaving: shelf.isSaving,
   changed: () => voice?.recount(),
   // Through the runtime, so a screen showing the draft sees it go.
@@ -153,6 +160,23 @@ export function phoneSceneVoice(): PhoneSceneVoice {
  */
 export function sweepSceneVoice(): void {
   void leaving.sweep()
+}
+
+/**
+ * Lets go of the notes `deleted` names, which home deleted for good (LA19),
+ * once a start has read the shelf, which may hold one the list lacks (KS1).
+ * False when it couldn't, or the device wouldn't store it.
+ */
+export async function letGoDeletedScene(
+  deleted: ReadonlySet<string>
+): Promise<boolean> {
+  if (!(await leaving.read())) return false
+  return phoneSceneVoice().remove(
+    notes
+      .read()
+      .map(({ id }) => id)
+      .filter((id) => deleted.has(id))
+  )
 }
 
 /**
