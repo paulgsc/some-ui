@@ -19,12 +19,14 @@ import type { CompatAsked } from "./compat-read"
 import type { HomeLinkState } from "./model"
 import { pairingIn, samePairing } from "./model"
 import type { ServesEvent, ServesState } from "./serves-model"
-import { INITIAL_SERVES, servesOf, step } from "./serves-model"
+import { homeVersionOf, INITIAL_SERVES, servesOf, step } from "./serves-model"
 
 export type ServesPorts = {
   /** One ask of home, for the version this build was made against. */
   read: () => Promise<CompatAsked>
   now: () => number
+  /** Told the version home said it runs, at each answer that names one (VO4). */
+  heard?: (version: string) => void
 }
 
 export type ServesRun = {
@@ -71,6 +73,8 @@ export function createServes(ports: ServesPorts): ServesRun {
       owed = answered.kind === "busy"
       if (answered.kind === "answered") {
         dispatch({ type: "answered", serves: servesOf(answered.answer) })
+        const version = homeVersionOf(answered.answer)
+        if (version !== null) ports.heard?.(version)
       } else if (answered.kind === "unpaired") {
         dispatch({ type: "unpaired" })
       } else {

@@ -54,6 +54,7 @@ import {
 } from "@/components/mobile-shell"
 import { PageBody } from "@/components/page-body"
 import { ProvenanceStrip } from "@/components/provenance-strip"
+import { RefusedNotice } from "@/components/refused-notice"
 import { RoomPages } from "@/components/room-pages"
 import { DeviceStoragePrompt } from "@/components/settings/device-storage"
 import { SiteLauncher } from "@/components/site-launcher"
@@ -248,6 +249,9 @@ const DashboardLayout = (): JSX.Element => {
             {/* Whether home still knows this phone, asked and said on every
             screen, the session player's included (SIGNIN1). */}
             {import.meta.env.VITE_DEVICE_BACKEND === "true" && <SignInWatch />}
+            {import.meta.env.VITE_DEVICE_BACKEND === "true" && (
+              <RefusedNotice />
+            )}
             {!bareViewport && (
               <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
                 {!MOBILE_APP && <SidebarTrigger />}

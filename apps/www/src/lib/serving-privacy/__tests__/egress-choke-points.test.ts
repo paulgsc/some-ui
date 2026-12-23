@@ -159,6 +159,8 @@ const HOME_LINK_CALLERS = new Set([
   // LA15: the drain, mounted by the app shell, the mark of a record in the
   // header, and what hands aph's lane to them.
   "components/device-home-glyph.tsx",
+  // Reads which notes home refused, to say so once (VO4); it sends nothing.
+  "components/refused-notice.tsx",
   "components/aph/device-aph-lane.tsx",
   // LA8 (SIGNIN1): the sign-in mark on every phone screen, which reads the
   // link and runs the standing watch, whose one ask is the link's `check`.
