@@ -610,7 +610,8 @@ there:
      `{"schema":"some-ui.rust-paste/1","prompt","ref","text"}`, which home
      puts with the ask, open week or not (C2564), and what home heard in its
      note from `transcript`. For `focus` it is the focus take: read what home
-     heard in it from `transcript`. For `reading` it is the reflection's take,
+     heard in it from `transcript`. Of a note's `transcript-<note>-<n>.json`,
+     the highest `<n>` is the one to read, wherever it is listed. For `reading` it is the reflection's take,
      and a command reads it for you ("Replying to reflections" below).
 
    An ask whose paste or take you can't read yet is not refused: it waits,
