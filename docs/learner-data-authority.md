@@ -1616,7 +1616,8 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   home and -1 on the phone; a hunk to `lib/home-link/jobs.ts` that makes
   the lane's `revision` anything but twice the log's length, plus one while
   `noticeFiling` owes home a request, or its `exchange` anything but
-  `exchangeJobs` over the runtime's `keeping`, or its `askJobsPicks`
+  `exchangeJobsLane` (`exchangeJobs` over the runtime's `keeping`, then the
+  interview week's), or its `askJobsPicks`
   anything but `readDigests` over that `keeping` through the link's `keep`;
   a hunk that makes `lib/jobs/pull.ts`'s refresher wait on a lane's run or
   read home other than through `askJobsPicks`; a hunk to `lib/jobs` that
@@ -1704,7 +1705,8 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   `lib/home-link/rust-kept.ts` that has `exchangeRustRoundsLane` do anything
   but `exchangeRustRounds` over `phoneRounds()` and `phoneWeeks()` (the
   rounds' exchange, then, once it is synced, the weeks') and, once that is
-  synced, `sendRustKept`, or has `sendRustKept` send anything but, for each
+  synced, `sendRustKept`, then the let-go below and, once all of it is
+  synced, `sendRustSpans`, or has `sendRustKept` send anything but, for each
   open week's send `keptGoing` names, held or not, `week-sends`' one
   `GET` of the week's record and at most two `PUT`s after it, the send as it
   was made and the join (WJ1, #4049),
@@ -1715,7 +1717,12 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   back; a week, its record holding all the send says), remember an answer anywhere but `sent.rustWeeks`,
   `sent.rustPastes`, `sent.roundLog` or `sent.prompts` under the run's
   pairing, or let anything on the phone go but through
-  `letGoRustWeek` (`lib/home-link/phone-week-audio`), after `sendRustKept` synced; a hunk to
+  `letGoRustWeek` (`lib/home-link/phone-week-audio`), run once the records' exchange has
+  ended other than `forgotten` or by throwing; a hunk to
+  `lib/home-link/interview.ts` that has `exchangeJobsLane` let anything on the
+  phone go but through `letGoInterviewWeek` (`lib/home-link/phone-week-audio`), run
+  once the Jobs and interview exchanges have ended other than `forgotten` or
+  by throwing; a hunk to
   `lib/home-link/week-sends.ts` that makes `sendWeeks` ask home anything else,
   `PUT` a week whose record it hasn't read in the same turn, or do anything to
   the phone's sends but add the one that stands on home after its last; a hunk to

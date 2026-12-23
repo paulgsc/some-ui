@@ -7,7 +7,7 @@
  * week's Send; the take stays listed, never as on this phone, whatever the
  * pairing says next; and it plays home's copy, or its row says where it is.
  */
-import type { HomeCall } from "@some-ui/core-utils"
+import type { HomeCall, HomeExchanged } from "@some-ui/core-utils"
 import type { BlobShelf } from "@some-ui/voice-capture"
 import { ON_PHONE, takeItemView } from "@some-ui/voice-capture"
 import { beforeEach, describe, expect, it, vi } from "vitest"
@@ -31,6 +31,8 @@ type Fakes = {
   held: ReadonlyArray<string>
   /** Home's copy of a take, or null while home can't be reached. */
   home: Blob | null
+  /** How the Jobs record's half of the lane ended. */
+  jobs: HomeExchanged
   readonly asked: Array<string>
 }
 
@@ -38,6 +40,7 @@ const fakes = vi.hoisted((): Fakes => ({
   shelves: new Map(),
   held: [],
   home: null,
+  jobs: { kind: "synced" },
   asked: [],
 }))
 
@@ -61,7 +64,7 @@ vi.mock("@/lib/voice-home", () => ({
 }))
 // The Jobs record's half of the lane is its own test's.
 vi.mock("@/lib/jobs/home", () => ({
-  exchangeJobs: (): Promise<unknown> => Promise.resolve({ kind: "synced" }),
+  exchangeJobs: (): Promise<unknown> => Promise.resolve(fakes.jobs),
 }))
 vi.mock("@/lib/home-link/voice-audio", () => ({
   askAudio: (id: string): Promise<Blob | null> => {
@@ -88,6 +91,7 @@ const shelfOf = (dbName: string): BlobShelf => {
 beforeEach(() => {
   fakes.held = []
   fakes.home = null
+  fakes.jobs = { kind: "synced" }
   fakes.asked.length = 0
   // jsdom plays nothing: a play starts, and lasts until it is stopped.
   URL.createObjectURL = (): string => "blob:take"
@@ -213,6 +217,111 @@ describe.each([
     })
   }
 )
+
+describe.each([
+  {
+    week: "Rust Rounds'",
+    key: "some-ui:rust-rounds.week-takes",
+    db: "some-ui.rust-week-takes",
+    line: "2026-w52:T1",
+    lane: exchangeRustRoundsLane,
+  },
+  {
+    week: "the interview",
+    key: TAKES_KEY,
+    db: "some-ui.interview-week-takes",
+    line: "2026-w52:read:home-first",
+    lane: exchangeJobsLane,
+  },
+])("IA1: a run of $week lane that doesn't sync", ({ key, db, line, lane }) => {
+  const LISTED = "/voice-notes/kept"
+  const names = homeNaming("home-has")
+  const every =
+    (status: number): HomeCall =>
+    (method, path) =>
+      path.startsWith(LISTED)
+        ? names(method, path)
+        : Promise.resolve({ status, body: "{}" })
+
+  /** Home refuses every PUT with a 422, and answers the rest. */
+  const refusingPuts: HomeCall = (method, path) =>
+    method === "PUT"
+      ? Promise.resolve({ status: 422, body: "{}" })
+      : names(method, path)
+  /** Home answers nothing but its list of recordings. */
+  const silent: HomeCall = (method, path) =>
+    path.startsWith(LISTED)
+      ? names(method, path)
+      : Promise.reject(new Error("no answer"))
+
+  it.each<{
+    what: string
+    jobs?: HomeExchanged
+    send: HomeCall
+    ends: HomeExchanged["kind"] | "throws"
+    left: ReadonlyArray<string>
+  }>([
+    {
+      what: "home refuses its lists",
+      send: every(422),
+      ends: "failed",
+      left: [],
+    },
+    {
+      what: "home refuses one record",
+      jobs: { kind: "failed", why: "home holds a different event" },
+      send: refusingPuts,
+      ends: "failed",
+      left: [],
+    },
+    {
+      what: "home no longer knows this phone",
+      send: every(401),
+      ends: "forgotten",
+      left: ["home-has"],
+    },
+    {
+      what: "home doesn't answer",
+      send: silent,
+      ends: "throws",
+      left: ["home-has"],
+    },
+  ])("leaves $left here when $what", async ({ jobs, send, ends, left }) => {
+    localStorage.clear()
+    // One paste of Rust Rounds' waits to go.
+    localStorage.setItem(
+      "some-ui:rust-rounds.week-pastes",
+      JSON.stringify([
+        {
+          week: "2026-w52",
+          at: "2026-12-22T18:00:00.000Z",
+          text: "error[E0382]",
+          note: "",
+        },
+      ])
+    )
+    const shelf = shelfOf(db)
+    await shelf.remove(await shelf.ids())
+    await shelf.put("home-has", new Blob(["home-has"]))
+    deskList(key, Number.POSITIVE_INFINITY).add(take("home-has", line))
+    fakes.held = ["home-has"]
+    fakes.jobs = jobs ?? { kind: "synced" }
+    holdOffline()
+    const asked: Array<string> = []
+    const ended = await lane((method, path, ...rest) => {
+      asked.push(path)
+      return send(method, path, ...rest)
+    }, newPairing()).then(
+      ({ kind }) => kind,
+      () => "throws"
+    )
+    expect(ended).toBe(ends)
+    expect(await shelf.ids()).toEqual(left)
+    expect(asked.some((path) => path.startsWith(LISTED))).toBe(
+      left.length === 0
+    )
+  })
+})
 
 it("lets a question's take go in the interview lane's run, once its week closed and home names it (IA1)", async () => {
   localStorage.clear()

@@ -1,6 +1,6 @@
 /**
  * The two weeks' let-go (`./week-audio`, IA1) over this phone's own desks:
- * what each week's lane runs once its sends are home.
+ * what each week's lane runs after its sends.
  */
 import type { HomeCall } from "@some-ui/core-utils"
 

@@ -31,7 +31,7 @@ export const LEAVES: Readonly<Record<Of, string>> = {
   day: CAP,
   reflection: "Those home has stay until you let them go under Reflections.",
   interview:
-    "Those home has leave this phone on their own: a script read aloud at once, an answer's takes once their week has closed. Its takes between the first and the latest stay here, since home lets those recordings go as the week closes.",
+    "Those home has leave this phone on their own: a script read aloud soon after, an answer's takes once their week has closed. Any recording home itself lets go as the week closes stays here.",
 }
 
 /** A store not open since the app started, counted in the last row until it is. */

@@ -47,6 +47,8 @@ type Over = {
   /** Home answers its list without saying whether a recording is there. */
   older?: boolean
   keepsMark?: boolean
+  /** Home stops answering from this request on, counted from 0. */
+  unansweredFrom?: number
   /** The shelf rejects, as a phone's storage can. */
   shelfFails?: "stored" | "letGo"
 }
@@ -71,6 +73,8 @@ function scene(takes: ReadonlyArray<Take>, over: Over = {}): Scene {
   const now = over.now ?? AFTER
   const send: HomeCall = (_method, path) => {
     asked.push(path)
+    if (asked.length > (over.unansweredFrom ?? Number.POSITIVE_INFINITY))
+      return Promise.reject(new Error("no answer"))
     if (path.endsWith("/record")) {
       return Promise.resolve({
         status: over.record ?? 200,
@@ -260,6 +264,19 @@ describe.each([
     }
   })
 })
+
+it.each([
+  ["its record", 0],
+  ["its first list", 1],
+  ["its second list", 2],
+])(
+  "lets nothing go when home stops answering at %s",
+  async (_what, unansweredFrom) => {
+    const on = scene(THREE, { short: true, unansweredFrom })
+    await expect(on.run()).rejects.toThrow("no answer")
+    expect(on.left()).toEqual([])
+  }
+)
 
 it("asks home for four lists a run at most, and goes on at the next", async () => {
   const many = Array.from({ length: 6 }, (_, i) =>

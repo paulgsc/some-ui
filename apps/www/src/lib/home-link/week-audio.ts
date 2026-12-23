@@ -1,7 +1,7 @@
 /**
  * When the takes of the weeks, Rust Rounds' and the interview's, may leave
- * this phone (#3997, C2812): run in each week's lane once its sends are home
- * (`./rust-kept`, `./interview`).
+ * this phone (#3997, C2812): run in each week's lane after its sends, whether
+ * home took or refused them (`./rust-kept`, `./interview`).
  *
  * That home once held a take is not enough. As an interview week becomes
  * final home lets go of the recordings between each question's first take and
@@ -24,15 +24,19 @@
  *   under this pairing, one still waiting for its Send × the list naming only
  *   its newest and the one asked for × a mark this phone couldn't keep, a
  *   removal cut short after it, and a mark of deletion an older build left
- *   (#4229), and a shelf this phone can't read or write.
+ *   (#4229), a shelf this phone can't read or write, and a record of the
+ *   lane home refuses at every run.
  * - _Proof:_ `__tests__/week-audio.test.ts` (each answer), and
  *   `__tests__/week-audio-run.test.ts` (each lane's run, over the phone's own
  *   desks).
  * - _Tolerance:_ the owner's own delete for good is LA19's; one cut short
  *   before the audio went leaves that audio here, since its mark can't be
- *   told from #4229's. One home let go of stays here under any home paired
- *   with after. And home put back from a backup after a take left
- *   holds only what that backup held.
+ *   told from #4229's, which stays too. A question's take whose week this
+ *   phone doesn't hold stays. One whose removal was cut short, and which
+ *   home has lost since, stays and plays, though its row can say it isn't on
+ *   this phone. One home let go of stays here under any home paired with
+ *   after. And home put back from a backup after a take left holds only what
+ *   that backup held.
  */
 import type { HomeCall, KeyedStorage } from "@some-ui/core-utils"
 import { readAs } from "@some-ui/core-utils"

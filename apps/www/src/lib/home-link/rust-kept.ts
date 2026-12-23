@@ -10,8 +10,8 @@
  * again. A week's send is joined with home's draft of the week before it goes,
  * and counts as home's too once that draft holds all it says (`./week-sends`,
  * #4049). A refusal counts in the run and goes again with the next, as the
- * drain's log parts do. Last, the audio of each week's take
- * home says it keeps leaves this phone (`./week-audio`, IA1).
+ * drain's log parts do. Then, whatever home took or refused, the audio of each
+ * week's take home says it keeps leaves this phone (`./week-audio`, IA1).
  */
 import type { HomeCall, HomeExchanged, KeyedStorage } from "@some-ui/core-utils"
 import { canonicalJson, isRecord, jsonOf } from "@some-ui/core-utils"
@@ -182,30 +182,39 @@ export async function sendRustKept(
 }
 
 /**
- * The Rust Rounds lane's run (`./rust-rounds`): the rounds and the weeks
- * (`exchangeRustRounds`), then, once they are synced, what goes home for
- * good, under `pairing`, then the audio of each week's take home says it
- * keeps leaves this phone (`./week-audio`, IA1), then the work tracker's
- * spans (`./rust-spans`,
- * RR26), once home serves this build: a home before them has no route for
- * them.
+ * The rounds and the weeks (`exchangeRustRounds`), then, once they are
+ * synced, what goes home for good, under `pairing`.
  */
-export async function exchangeRustRoundsLane(
+async function exchangeRecords(
   send: HomeCall,
   pairing: string
 ): Promise<HomeExchanged> {
   const done = await exchangeRustRounds(phoneRounds(), phoneWeeks(), send)
   if (done.kind !== "synced") return done
-  const serves = servesNow() === "fits"
-  const kept = await sendRustKept(
+  return sendRustKept(
     send,
-    keptGoing(browserLocalStorage, Date.now(), serves),
+    keptGoing(browserLocalStorage, Date.now(), servesNow() === "fits"),
     browserLocalStorage,
     pairing
   )
-  if (kept.kind !== "synced") return kept
-  await letGoRustWeek(send, pairing)
-  if (!serves) return kept
+}
+
+/**
+ * The Rust Rounds lane's run (`./rust-rounds`): its records
+ * (`exchangeRecords`); then, unless home no longer knows this phone or
+ * stopped answering, the audio of each week's take home says it keeps leaves this phone
+ * (`./week-audio`, IA1), so one record home refuses at every run holds back
+ * no recording; then, once the records are synced, the work tracker's spans
+ * (`./rust-spans`, RR26), once home serves this build: a home before them has
+ * no route for them.
+ */
+export async function exchangeRustRoundsLane(
+  send: HomeCall,
+  pairing: string
+): Promise<HomeExchanged> {
+  const done = await exchangeRecords(send, pairing)
+  if (done.kind !== "forgotten") await letGoRustWeek(send, pairing)
+  if (done.kind !== "synced" || servesNow() !== "fits") return done
   const week = currentWeek(phoneWeeks().held().weeks, Date.now())
   return sendRustSpans(
     send,

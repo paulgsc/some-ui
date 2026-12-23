@@ -2409,7 +2409,7 @@
             },
             {
               "class": "structural",
-              "says": "The audio of the takes of Rust Rounds' week and of the interview week leaves the phone once home keeps it for good, as Rust Rounds' notes' does (LG1 and IA1, apps/www/src/lib/home-link/__tests__/week-audio.test.ts and week-audio-run.test.ts; some-ui#3997). With home in reach, only the interview takes home let go of itself at a week's close add up on the phone. What home doesn't hold yet has no limit of its own: a phone kept away from home for long can still fill with them, and then refuses a new save, losing nothing kept.",
+              "says": "The audio of the takes of Rust Rounds' week and of the interview week leaves the phone once home keeps it for good, as Rust Rounds' notes' does (LG1 and IA1, apps/www/src/lib/home-link/__tests__/week-audio.test.ts and week-audio-run.test.ts; some-ui#3997). With home in reach and answering, the takes that still add up on the phone are chiefly the interview takes home let go of itself at a week's close; IA1 names the few others it keeps. What home doesn't hold yet has no limit of its own: a phone kept away from home for long can still fill with them, and then refuses a new save, losing nothing kept.",
               "ref": "some-ui:apps/www/src/lib/home-link/week-audio.ts"
             },
             {
