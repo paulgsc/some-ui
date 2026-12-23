@@ -1,5 +1,7 @@
+import { reportNotKept } from "@some-ui/intent-kit"
+
 import type { Stop, StopEffect, StopEvent, StopState } from "@/lib/session-stop"
-import { latestStop, step, storeEffect } from "@/lib/session-stop"
+import { isStopKept, latestStop, step, storeEffect } from "@/lib/session-stop"
 
 /** The playback a stop pauses and picks up, behind a port. */
 export type Playback = {
@@ -134,6 +136,14 @@ export function createStopRuntime(
         window.removeEventListener("pageshow", onPageShow)
         clearInterval(clock)
         leave()
+        // A tap's dialog said it; whoever left has none to read, or may not
+        // have seen the one that opened while the app was hidden.
+        if (
+          state.kind === "open" &&
+          state.stop.via === "left" &&
+          !isStopKept(state.stop)
+        )
+          reportNotKept("stopLeft")
       }
     },
   }

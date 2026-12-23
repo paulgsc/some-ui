@@ -18,6 +18,7 @@ import {
   readJson,
   writeKept,
 } from "@some-ui/core-utils"
+import { reportNotKept } from "@some-ui/intent-kit"
 import type { DramaPointStore } from "@topik/lib/topik/core/drama-runtime"
 import type { TopikMetadata } from "@topik/lib/topik/entity/topik-metadata"
 import { TopikManifestSchema } from "@topik/lib/topik/entity/topik-metadata"
@@ -92,7 +93,15 @@ export function createServedPointStore(
     set: (lessonId, point): void => {
       // Quota, privacy mode, or a slot that could not be copied aside: the
       // place is lost, and the tree still plays.
-      writeKept(storage, SERVED_DRAMA_POINT_KEY, { lessonId, point }, readHeld)
+      if (
+        !writeKept(
+          storage,
+          SERVED_DRAMA_POINT_KEY,
+          { lessonId, point },
+          readHeld
+        )
+      )
+        reportNotKept("drama")
     },
   }
 }

@@ -15,6 +15,7 @@
  *   for a take are asked once a page.
  */
 import { assertNever } from "@some-ui/core-utils"
+import { reportNotKept } from "@some-ui/intent-kit"
 import type { Prompter } from "@some-ui/shared"
 import {
   heardOf,
@@ -254,7 +255,7 @@ export function createSpokenRuntime(ports: SpokenPorts): SpokenRuntime {
     setPace(to): void {
       const next = stepPace(pace.getSnapshot(), to)
       pace.set(next)
-      ports.pace.write(next)
+      if (!ports.pace.write(next)) reportNotKept("choice")
     },
     pause: () =>
       prompter.set(stepPrompter(prompter.getSnapshot(), { type: "pause" })),

@@ -52,6 +52,7 @@ import {
   MobileSettingsLink,
   MobileWayOut,
 } from "@/components/mobile-shell"
+import { NotKeptNotice } from "@/components/not-kept-notice"
 import { PageBody } from "@/components/page-body"
 import { ProvenanceStrip } from "@/components/provenance-strip"
 import { RefusedNotice } from "@/components/refused-notice"
@@ -239,6 +240,10 @@ const DashboardLayout = (): JSX.Element => {
       {!MOBILE_APP && <DashboardSidebarContent pathname={pathname} />}
       <SidebarInset
         className={cn(
+          // A stopped session's dialog (`components/player/session-stop`) says
+          // whether it was saved at its top, where a notice would cover it:
+          // the notices wait under it until it closes.
+          "has-data-[stop-screen]:**:data-[notice-plane]:z-40",
           !isBoundedRoute && barOf(pathname) !== null && "rail:pl-[6rem]"
         )}
       >
@@ -249,6 +254,8 @@ const DashboardLayout = (): JSX.Element => {
             {/* Whether home still knows this phone, asked and said on every
             screen, the session player's included (SIGNIN1). */}
             {import.meta.env.VITE_DEVICE_BACKEND === "true" && <SignInWatch />}
+            {/* What this device wouldn't keep, from any screen (#2122). */}
+            <NotKeptNotice />
             {import.meta.env.VITE_DEVICE_BACKEND === "true" && (
               <RefusedNotice />
             )}

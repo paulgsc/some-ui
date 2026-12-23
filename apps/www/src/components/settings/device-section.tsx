@@ -12,7 +12,7 @@
 
 import type { JSX } from "react"
 import { useState } from "react"
-import { isIntentWorking } from "@some-ui/intent-kit"
+import { isIntentWorking, reportNotKept } from "@some-ui/intent-kit"
 import {
   Button,
   Input,
@@ -342,7 +342,8 @@ export const DeviceSection = (): JSX.Element => {
               state={sync.state}
               onPress={() => {
                 if (base === null) return
-                if (!paired) remember(HOME_ADDRESS_KEY, typed)
+                if (!paired && !remember(HOME_ADDRESS_KEY, typed))
+                  reportNotKept("homeAddress")
                 sync.start(base)
               }}
               disabled={
