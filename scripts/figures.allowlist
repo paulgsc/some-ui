@@ -14,10 +14,11 @@
 # This file is where FG1 is reviewed. The check counts; it does not judge.
 
 # Grandfathered: these wrote a number before FG1 landed, unread for it. Debt,
-# not a judgment that each should open: some head the list they count. #4171 to
-# #4176 name the ones that should. A count here may only fall (lower it in the
-# same change), and an entry leaves when its numbers are figures, or moves to a
-# `Plain:` group once read as having nothing to open.
+# not a judgment that each should open: some head the list they count. #4172 to
+# #4176 name most of the ones that should; the word sets' is #3982's. A count
+# here may only fall (lower it in the same change), and an entry leaves when its
+# numbers are figures, or moves to a `Plain:` group once read as having nothing
+# to open.
 2 apps/www/src/components/asks/index.tsx
 1 apps/www/src/components/call-videos.tsx
 1 apps/www/src/components/clock/index.tsx
