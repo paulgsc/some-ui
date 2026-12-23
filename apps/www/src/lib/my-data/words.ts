@@ -83,6 +83,7 @@ export const KEPT_WAY_WORDS = {
   episodeNotes: "Opens the notes kept on this phone.",
   shelf:
     "No page lists these: keeping one more in a Korean lesson opens what you kept there.",
+  notTaken: "The page of what home keeps doesn't list the ones it didn't take.",
   noPage: "There's no page for these on this phone yet.",
   homeCant: "Home can't show these on this phone yet.",
 } as const

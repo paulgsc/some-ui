@@ -21,11 +21,11 @@ type LaneWay =
   /** Nothing said: Clock's own work draws its way (#3981). */
   | { readonly kind: "none"; readonly why: null }
 
-const none = (why: string): KeptWay => ({ kind: "none", why })
+const noWay = (why: string): KeptWay => ({ kind: "none", why })
 
 export const LANE_WAYS: Readonly<Record<LaneKind, LaneWay>> = {
   sessions: KEPT_WAYS.sessions,
-  shelf: none(WORDS.shelf),
+  shelf: noWay(WORDS.shelf),
   reflections: KEPT_WAYS.reflections,
   prompts: KEPT_WAYS["scene-asks"],
   aph: KEPT_WAYS.self,
@@ -44,9 +44,9 @@ export const LANE_WAYS: Readonly<Record<LaneKind, LaneWay>> = {
   },
   rounds: KEPT_WAYS["rust-rounds"],
   rustWeeks: KEPT_WAYS["rust-weeks"],
-  rustPastes: none(WORDS.noPage),
+  rustPastes: noWay(WORDS.noPage),
   roundLog: KEPT_WAYS["rust-round-log"],
-  endings: none(WORDS.noPage),
+  endings: noWay(WORDS.noPage),
   clock: { kind: "none", why: null },
 }
 
@@ -68,6 +68,8 @@ export function laneFigure({
   const nothing =
     way.kind === "open" &&
     (HOMES.has(way.page) ? on !== "home" : on === "none" && refused === 0)
+  // Of ones home didn't take, the page of home's says nothing: that is why.
+  const none = refused > 0 ? WORDS.notTaken : null
   const opened = way.kind === "open" && !nothing
   const line = [...more, ...(opened ? [way.line] : [])].join(" ")
   return {
@@ -76,6 +78,6 @@ export function laneFigure({
     ...(line === "" ? {} : { line }),
     opens: opened
       ? { kind: "open", page: way.page }
-      : { kind: "none", why: way.kind === "none" ? way.why : null },
+      : { kind: "none", why: way.kind === "none" ? way.why : none },
   }
 }

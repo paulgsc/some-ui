@@ -41,7 +41,11 @@ describe("laneFigure", () => {
     expect(laneFigure(row({ kind: "episodeNotes", ...refused })).opens).toEqual(
       { kind: "open", page: "episodeNotes" }
     )
-    expect(laneFigure(row({ kind: "ideas", ...refused })).opens).toEqual(plain)
+    for (const on of ["none", "phone"] as const)
+      expect(laneFigure(row({ kind: "ideas", refused: 2, on })).opens).toEqual({
+        kind: "none",
+        why: KEPT_WAY_WORDS.notTaken,
+      })
     // This phone's own page has them, paired or not.
     expect(laneFigure(row({ on: "phone" })).opens.kind).toBe("open")
   })
