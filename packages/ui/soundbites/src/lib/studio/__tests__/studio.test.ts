@@ -11,7 +11,9 @@ import type {
   Take,
   TakeDeadlines,
   TurnListener,
+  StorageRoom,
 } from "@some-ui/voice-capture"
+import { setStorageRoom } from "@some-ui/voice-capture"
 import {
   simulatedMicrophone,
   simulatedPage,
@@ -48,7 +50,7 @@ import {
 } from "@soundbites/lib/studio/view"
 import { ideaAsking } from "@soundbites/lib/studio/watch"
 import { STUDIO_WORDS } from "@soundbites/lib/studio/words"
-import { describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { AT, episodeText, primer, PRIMER_TEXT, speaking } from "./fixture"
 
@@ -396,6 +398,30 @@ describe("recording a scene", () => {
     expect(memory.projects.get(before.id)).toEqual(before)
     expect(memory.audio.size).toBe(0)
     expect(runtime.getSnapshot().notice).toBe(STUDIO_WORDS.notice.full(null, 0))
+  })
+})
+
+describe("a full phone (FP1)", () => {
+  afterEach(() => setStorageRoom(null))
+
+  it("records nothing, and says so, asking room for the scene's own time", async () => {
+    const memory = memoryProjectStore()
+    const runtime = await opened(memory)
+    runtime.dispatch({ type: "recordChosen" })
+    await until(runtime, settledWrites)
+    const room = vi.fn<StorageRoom>(() => Promise.resolve(false))
+    setStorageRoom(room)
+    runtime.dispatch({ type: "recordPressed" })
+    const { activity } = runtime.getSnapshot()
+    const capMs = activity.kind === "opening" ? activity.capMs : 0
+    await until(runtime, (state) => state.blocked !== null)
+    expect(runtime.getSnapshot().blocked).toBe("full")
+    expect(memory.audio.size).toBe(0)
+    expect(capMs).toBeGreaterThan(0)
+    expect(room).toHaveBeenCalledWith(
+      Math.ceil((Math.min(capMs, 180_000) / 1_000) * 5_000),
+      "start"
+    )
   })
 })
 

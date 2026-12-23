@@ -12,14 +12,64 @@
  * Without an installed check every write fits: the web builds, and tests.
  * A check that fails to measure lets the write through: a save is not
  * refused for want of a number.
+ *
+ * **FP1: on a full phone a take is refused before it is said.**
+ *
+ * - _Claim:_ `takeRunner`, which every screen that records runs, opens no
+ *   microphone while the device has no room for the longest the take may run,
+ *   three minutes at most (`roomForTake`), and ends it `blocked`, `full`, whose words say so.
+ * - _Family:_ how much room is left (none, less than the take may need,
+ *   enough, not measurable) × the longest it may run × the take let go, or its
+ *   deadline passed, while the room is measured × the runtime (the kit's,
+ *   the pattern's, Studio's own, Game Week's).
+ * - _Proof:_ `__tests__/room.test.ts` "FP1" (the kit and the pattern over
+ *   each); Studio's `studio.test.ts` "FP1"; www's `storage-bounds.test.ts`
+ *   "FP1" (the phone's own check, which offers nothing up for a start);
+ *   `bundle.test.ts` "FP1" (a week's card says there was no room).
+ *   Game Week runs its takes through the pattern's own `takeRecording`.
+ * - _Tolerance:_ the room is measured as a take starts and claims nothing,
+ *   so room that goes while it runs, or a take that runs past three minutes
+ *   into the last of it, can still have what was said refused (#4253, still
+ *   open), as can a store that is full or fails for a reason of its own. A
+ *   take that would replace another is refused too, though what that one
+ *   frees might have been enough.
  */
-export type StorageRoom = (bytes: number) => Promise<boolean>
+export type StorageRoom = (
+  bytes: number,
+  /** A save under way, or a take about to start, which has nothing to lose. */
+  asked: "save" | "start"
+) => Promise<boolean>
 
-let room: StorageRoom = () => Promise.resolve(true)
+let room: StorageRoom | null = null
 let claimed = 0
 
-export function setStorageRoom(check: StorageRoom): void {
+/** Installs the app's check; null for none, as before one is installed. */
+export function setStorageRoom(check: StorageRoom | null): void {
   room = check
+}
+
+/**
+ * A take's bytes for each second it may run: every screen records at 32 kbps
+ * (4,000 bytes), and a quarter more for its container and a rate that runs
+ * over.
+ */
+const TAKE_BYTES_PER_SECOND = 5_000
+
+/** The longest take whose room is asked for: a longer one still starts with this much. */
+const ASKED_FOR_MS = 180_000
+
+/**
+ * Whether the device has room for a take as long as `maxMs`, or for three
+ * minutes of one that may run longer (FP1): 300 KB for a minute's, 900 KB at
+ * most. Room that can't be measured lets it start, and so does an app that
+ * installs no check, at once.
+ */
+export function roomForTake(maxMs: number): true | Promise<boolean> {
+  if (room === null) return true
+  const seconds = Math.min(maxMs, ASKED_FOR_MS) / 1_000
+  const bytes = Math.ceil(seconds * TAKE_BYTES_PER_SECOND)
+  // Not measured: a take is not refused for want of a number.
+  return room(bytes + claimed, "start").catch(() => true)
 }
 
 /** The growth of writes that passed the check and have not settled yet. */
@@ -49,9 +99,9 @@ export async function withRoom<T>(
   claimed += growth
   try {
     let fits = true
-    if (growth > 0) {
+    if (growth > 0 && room !== null) {
       try {
-        fits = await room(growth + others)
+        fits = await room(growth + others, "save")
       } catch {
         // Ignored: not measured: a save is not refused for want of a number.
       }

@@ -5,7 +5,7 @@
  * at what the database holds, so the bound is reached with a few rows.
  */
 import { openNodeSqlite } from "@/test-support/node-sqlite-driver"
-import { withRoom } from "@some-ui/voice-capture"
+import { roomForTake, setStorageRoom, withRoom } from "@some-ui/voice-capture"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { openDeviceBackend } from "@/lib/device-backend/backend"
@@ -23,6 +23,7 @@ import {
   fitsBesides,
   onSaveRefused,
   OverBudgetError,
+  roomOn,
 } from "@/lib/device-backend/storage"
 
 const DAY = 24 * 60 * 60 * 1000
@@ -192,6 +193,22 @@ describe("one budget, shared with the WebView's storage", () => {
     await expect(fitsBesides(db, budget, 600, audio(500))).resolves.toBe(false)
     stop()
     expect(spared).toEqual([null])
+  })
+
+  it("refuses a take before it starts without offering anything up (FP1)", async () => {
+    vi.stubGlobal("navigator", {
+      storage: { estimate: () => Promise.resolve({ usage: 0 }) },
+    })
+    roomOn(() => Promise.resolve(db), budget)
+    const spared: Array<string | null> = []
+    const stop = onSaveRefused((spare) => spared.push(spare))
+    quota = (await databaseBytes(db)) + 299_999
+    expect(await roomForTake(60_000)).toBe(false)
+    quota += 1
+    expect(await roomForTake(60_000)).toBe(true)
+    stop()
+    setStorageRoom(null)
+    expect(spared).toEqual([])
   })
 
   it("counts an audio write that settles while the WebView is measured", async () => {

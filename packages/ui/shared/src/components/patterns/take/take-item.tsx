@@ -118,15 +118,24 @@ export const TakeNotices = ({
   const { said } = view
   if (said === null) return null
   const line = takeSaid(words, said)
-  // A take the phone had no room for: its key is what fills the phone (KEY1).
-  if (said.kind === "ended" && said.ended.ending === "full")
-    return (
-      <RefusalNotice
-        key={sayingOf(said, line)}
-        refusal={toPage(line, fullPage)}
-        saidProps={{ "data-take-ended": said.ended.seq }}
-      />
-    )
+  if (said.kind === "ended") {
+    // A take there was no room for: the screen's own page makes some, unless
+    // the phone itself was full before it was said (KEY1, FP1).
+    const page =
+      said.ended.reason === "full"
+        ? "phoneStorage"
+        : said.ended.ending === "full"
+          ? fullPage
+          : null
+    if (page !== null)
+      return (
+        <RefusalNotice
+          key={sayingOf(said, line)}
+          refusal={toPage(line, page)}
+          saidProps={{ "data-take-ended": said.ended.seq }}
+        />
+      )
+  }
   return (
     <Notice key={sayingOf(said, line)} dismissible>
       <span

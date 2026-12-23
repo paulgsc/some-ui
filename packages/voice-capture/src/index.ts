@@ -7,7 +7,7 @@ export { onPageVisibility, readWhileShown } from "./lib/page"
 export type { StorageRoom } from "./lib/room"
 export type { TakeOutcome } from "./lib/take-outcomes"
 export { setTakeOutcomes } from "./lib/take-outcomes"
-export { claimedRoom, setStorageRoom, withRoom } from "./lib/room"
+export { claimedRoom, roomForTake, setStorageRoom, withRoom } from "./lib/room"
 export type { PlayEffect, PlaySlice, PlayStep } from "./lib/home-play"
 export {
   audioRead,

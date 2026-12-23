@@ -273,7 +273,12 @@ export function voiceNoteRuntime(
   }
 
   const take = takeRunner(
-    { startRecording: ports.startRecording, now: ports.now, tickMs: TICK_MS },
+    {
+      startRecording: ports.startRecording,
+      now: ports.now,
+      tickMs: TICK_MS,
+      maxMs: limits.maxMs,
+    },
     dispatch
   )
 
