@@ -285,6 +285,8 @@ describe("Practice's sharing mark", () => {
         screen.queryAllByText(/Pair this phone with home in Settings/)
       ).toHaveLength(0)
       expect(screen.queryByRole("button", { name: "Send now" })).toBeNull()
+      // Nor does any row say where its records are kept (#4182).
+      expect(screen.queryAllByText("Only on this phone")).toEqual([])
       await act(async () => {
         end()
         await new Promise((resolve) => setTimeout(resolve, 0))

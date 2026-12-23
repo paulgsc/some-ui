@@ -102,7 +102,7 @@ function fixturePorts(): RustWeekPorts {
     storage: inMemoryStorage(),
     home: { reach: () => "near", subscribe: () => (): void => undefined },
     heard: () => Promise.resolve({ kind: "notYet" }),
-    homeHolds: () => false,
+    homeHolds: () => "notHeld",
     onHomeHolds: () => (): void => undefined,
     now: () => NOW,
     newId: () => "fit",

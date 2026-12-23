@@ -25,7 +25,7 @@ import { browserLocalStorage } from "@/lib/tenant/storage"
 import { homeLink, usePairing } from "./index"
 import { exchangeJobsLane, interviewCounts } from "./interview"
 import type { Lane, LaneCounts } from "./lanes"
-import { fingerprintOf, sentUnder } from "./sent"
+import { fingerprintOf, heldUnder } from "./sent"
 import type { NotAnswered } from "./while-busy"
 import { answered, askWhileBusy } from "./while-busy"
 
@@ -56,7 +56,7 @@ export const jobsLane: Lane = {
     const pairing = usePairing()
     const interview = interviewCounts(
       interviewGoing(browserLocalStorage, Date.now()),
-      sentUnder(browserLocalStorage, pairing)
+      heldUnder(browserLocalStorage, pairing)
     )
     return {
       held: {

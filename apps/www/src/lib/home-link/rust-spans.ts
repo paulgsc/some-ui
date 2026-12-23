@@ -29,7 +29,7 @@ import { browserLocalStorage } from "@/lib/tenant/storage"
 
 import { pairing } from "./index"
 import type { Sent } from "./sent"
-import { readSent, rememberSent, sentUnder } from "./sent"
+import { readSent, rememberSent, heldUnder } from "./sent"
 
 /** The most weeks one run reads back. */
 const WEEK_READS = 3
@@ -73,11 +73,11 @@ export function spanAtHome(memory: Sent | null): (key: string) => EventAtHome {
 
 /** What home said of the event, under the pairing held now. */
 export const spanEventAtHome = (key: string): EventAtHome =>
-  spanAtHome(sentUnder(browserLocalStorage, pairing()))(key)
+  spanAtHome(heldUnder(browserLocalStorage, pairing()))(key)
 
 /** Each event's key and what home holds of it: the lane's revision. */
 export const spansRevision = (): string => {
-  const atHome = spanAtHome(sentUnder(browserLocalStorage, pairing()))
+  const atHome = spanAtHome(heldUnder(browserLocalStorage, pairing()))
   return (workSpans(browserLocalStorage).list() ?? [])
     .map((event) => `${eventKey(event)}@${atHome(eventKey(event))}`)
     .join("|")

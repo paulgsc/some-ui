@@ -139,12 +139,21 @@ export const latestSend = <R extends WeekSend>(
     null
   )
 
+/**
+ * Whether home holds a send, by what this phone remembers home took:
+ * `unread` while the phone hasn't read that yet (its pairing, which that
+ * memory is kept under), so no screen takes it for a send home hasn't had.
+ */
+export type HomeHolds = "held" | "notHeld" | "unread"
+
 /** A week's sends as home has them, as far as this phone knows. */
 export type SendsAtHome<R> = {
   /** The latest send home holds: what counts at the deadline; null for none. */
   readonly holds: R | null
   /** The latest send made on this phone, home's or not; null for none. */
   readonly last: R | null
+  /** What home holds isn't read yet, so `holds` being another send, or none, says nothing. */
+  readonly unread: boolean
 }
 
 /**
@@ -155,10 +164,14 @@ export type SendsAtHome<R> = {
 export function sendsAtHome<R extends WeekSend>(
   kept: ReadonlyArray<R>,
   week: string,
-  held: (sent: R) => boolean
+  held: (sent: R) => HomeHolds
 ): SendsAtHome<R> {
   const sends = kept.filter((sent) => sent.week === week)
-  return { holds: latestSend(sends.filter(held)), last: latestSend(sends) }
+  return {
+    holds: latestSend(sends.filter((sent) => held(sent) === "held")),
+    last: latestSend(sends),
+    unread: sends.some((sent) => held(sent) === "unread"),
+  }
 }
 
 /**
@@ -195,7 +208,7 @@ export type SendsAtHomeSaid<R> = SendsAtHome<R> & {
 export function sendsAtHomeSaid<R extends WeekSend>(
   kept: ReadonlyArray<R>,
   week: string,
-  held: (sent: R) => boolean,
+  held: (sent: R) => HomeHolds,
   home: HomeSent = HOME_UNKNOWN
 ): SendsAtHomeSaid<R> {
   const remembered = sendsAtHome(kept, week, held)
@@ -203,6 +216,7 @@ export function sendsAtHomeSaid<R extends WeekSend>(
     return {
       holds: null,
       last: remembered.last,
+      unread: false,
       homeSaid: true,
       elsewhere: null,
     }
@@ -213,6 +227,7 @@ export function sendsAtHomeSaid<R extends WeekSend>(
       return {
         holds: named,
         last: remembered.last,
+        unread: false,
         homeSaid: true,
         elsewhere: null,
       }
@@ -222,6 +237,7 @@ export function sendsAtHomeSaid<R extends WeekSend>(
     return {
       holds: null,
       last: remembered.last,
+      unread: false,
       homeSaid: false,
       elsewhere: home.at,
     }

@@ -226,8 +226,7 @@ export function laneReading(
     pairing: now,
     view: laneView(WORDS[id], {
       ...counts,
-      known: state.link.kind !== "reading",
-      paired: isPaired,
+      pairing: now.kind,
       run,
       serves,
       away:

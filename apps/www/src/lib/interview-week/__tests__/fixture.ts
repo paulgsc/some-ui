@@ -206,7 +206,7 @@ export function fakePorts(over: Partial<InterviewWeekPorts> = {}): {
       },
       storage: inMemoryStorage(),
       home: { reach: () => "near", subscribe: () => (): void => undefined },
-      homeHolds: () => false,
+      homeHolds: () => "notHeld",
       onHomeHolds: () => (): void => undefined,
       now: Date.now,
       newId: () => "unused",

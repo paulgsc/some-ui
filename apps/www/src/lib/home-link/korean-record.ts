@@ -23,7 +23,7 @@ import { pairing } from "./index"
 import type { EachSent, LogReport } from "./leetype-log"
 import { entryCarries, sendEach } from "./leetype-log"
 import type { Sent } from "./sent"
-import { fingerprintOf, sentUnder } from "./sent"
+import { fingerprintOf, heldUnder } from "./sent"
 
 /** An entry's key in `sent.korean`: its kind and its key on home. */
 export const koreanKey = ({ kind, key }: KoreanEntry): string =>
@@ -65,7 +65,7 @@ export async function sendKorean(
  * phone last heard: none while unpaired. One reading, made once per look.
  */
 export function koreanEntriesHeld(): (entry: KoreanEntry) => boolean {
-  const sent = sentUnder(localStorageOrNull(), pairing())
+  const sent = heldUnder(localStorageOrNull(), pairing())
   if (sent === null) return () => false
   return (entry) => sent.korean[koreanKey(entry)] === koreanDigest(entry)
 }

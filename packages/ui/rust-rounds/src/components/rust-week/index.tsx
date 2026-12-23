@@ -199,7 +199,7 @@ const Brief = (
   const { week } = held
   const { flow } = props
   const said = ticketsSaid(props).size
-  const { holds, last } = props.atHome
+  const { holds, last, unread } = props.atHome
   const of = week.tickets.length
   const keep = codeRead(week)
   return (
@@ -212,7 +212,11 @@ const Brief = (
           <p className="font-semibold">
             {holds?.at === last.at
               ? WORDS.held(ticketsAnswered(last.answers), of, last.at)
-              : WORDS.goesHome(ticketsAnswered(last.answers), of, last.at)}
+              : (unread ? WORDS.unread : WORDS.goesHome)(
+                  ticketsAnswered(last.answers),
+                  of,
+                  last.at
+                )}
           </p>
           <p className="text-muted-foreground">{WORDS.openUntil(week)}</p>
         </section>

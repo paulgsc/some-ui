@@ -10,6 +10,7 @@
  */
 import type { HomeCall, HomeExchanged } from "@some-ui/core-utils"
 import { canonicalJson, isRecord, jsonOf } from "@some-ui/core-utils"
+import type { HomeHolds } from "@some-ui/voice-capture"
 import { weekSendKey } from "@some-ui/voice-capture"
 
 import { phoneInterviews } from "@/lib/interview-week"
@@ -27,27 +28,32 @@ import { pairing } from "./index"
 import type { EachSent } from "./leetype-log"
 import { emptyLogReport, sendEach, sentOutcome } from "./leetype-log"
 import type { Sent } from "./sent"
-import { fingerprintOf, readSent, rememberSent, sentUnder } from "./sent"
+import {
+  fingerprintOf,
+  homeHolds,
+  readSent,
+  rememberSent,
+  sentUnder,
+} from "./sent"
 
 /** Whether `memory` says home holds `sent`, one send of a week, as it is. */
-const holdsInterviewSend = (
-  memory: Sent | null,
-  sent: InterviewSent
-): boolean =>
-  memory !== null &&
+const holdsInterviewSend = (memory: Sent, sent: InterviewSent): boolean =>
   memory.interviewWeeks[weekSendKey(sent)] === fingerprintOf(sent)
 
 /** `holdsInterviewSend` under the pairing this phone holds now: the week's port. */
-export const homeHoldsInterviewSend = (sent: InterviewSent): boolean => {
-  return holdsInterviewSend(sentUnder(browserLocalStorage, pairing()), sent)
-}
+export const homeHoldsInterviewSend = (sent: InterviewSent): HomeHolds =>
+  homeHolds(sentUnder(browserLocalStorage, pairing()), (memory) =>
+    holdsInterviewSend(memory, sent)
+  )
 
 /** Of the sends going now, how many home holds as they are, and how many wait. */
 export function interviewCounts(
   going: ReadonlyArray<InterviewGoing>,
   memory: Sent | null
 ): { readonly held: number; readonly waiting: number } {
-  const held = going.filter((item) => holdsInterviewSend(memory, item.wire))
+  const held = going.filter(
+    (item) => memory !== null && holdsInterviewSend(memory, item.wire)
+  )
   return { held: held.length, waiting: going.length - held.length }
 }
 

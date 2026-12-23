@@ -47,6 +47,7 @@ import type {
   Player,
   PlaySlice,
   PlayStep,
+  HomeHolds,
 } from "@some-ui/voice-capture"
 import {
   audioRead,
@@ -114,7 +115,7 @@ export type RustWeekPorts = {
    * read when the week opens, after each Send and whenever the link says it
    * heard more (`onHomeHolds`), never asked of home.
    */
-  readonly homeHolds: (sent: WeekSent) => boolean
+  readonly homeHolds: (sent: WeekSent) => HomeHolds
   /** Calls `listener` whenever what `homeHolds` answers may have changed. Returns the stop. */
   readonly onHomeHolds: (listener: () => void) => () => void
   /**
@@ -434,6 +435,7 @@ export function createRustWeek(ports: RustWeekPorts): RustWeek {
     if (
       next.holds?.at === atHome.holds?.at &&
       next.last?.at === atHome.last?.at &&
+      next.unread === atHome.unread &&
       next.homeSaid === atHome.homeSaid &&
       next.elsewhere === atHome.elsewhere
     ) {
@@ -557,7 +559,9 @@ export function createRustWeek(ports: RustWeekPorts): RustWeek {
       // (C786). The note and the send go home by separate lanes.
       const named = new Set(
         (sends.list() ?? [])
-          .filter((sent) => sent.week === week.id && ports.homeHolds(sent))
+          .filter(
+            (sent) => sent.week === week.id && ports.homeHolds(sent) === "held"
+          )
           .flatMap((sent) => (sent.opening ?? []).map(({ take }) => take))
       )
       const held = ports.takes.takes

@@ -408,11 +408,26 @@ describe("a closed interview week reads back on home's word (RR30)", () => {
       storage,
       week: { week: WEEK_2, sha256: "a".repeat(64) },
       // The link's memory: it held Saturday's send, or forgot both.
-      homeHolds: (sent) => remembers && sent.at === SAT,
+      homeHolds: (sent) => (remembers && sent.at === SAT ? "held" : "notHeld"),
       homeSent: () => Promise.resolve(said),
     })
     render(<RoutedInterview ports={() => ports} />)
   }
+
+  it("while open, says it is checking what home has, never that it isn't there (PO1)", async () => {
+    vi.setSystemTime(new Date("2026-11-21T20:00:00Z"))
+    const storage = inMemoryStorage()
+    interviewSent(storage).keep(() => [sentAt(SAT)])
+    const { ports } = fakePorts({
+      storage,
+      week: { week: WEEK_2, sha256: "a".repeat(64) },
+      homeHolds: () => "unread",
+    })
+    render(<RoutedInterview ports={() => ports} />)
+    await settle()
+    screen.getByText(WORDS.unread(1, SAT))
+    expect(screen.queryByText(WORDS.goesHome(1, SAT))).toBeNull()
+  })
 
   const text = (): string => document.body.textContent
 

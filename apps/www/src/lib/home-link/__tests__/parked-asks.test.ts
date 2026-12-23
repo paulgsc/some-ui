@@ -25,8 +25,10 @@
  *   every read through `../while-busy`'s `asked`, home's compat, takes,
  *   what home keeps, its receipts, ideas, a note's delete, an episode
  *   step's let-go, a take's words, a note's audio); what this phone knows
- *   home holds (`sentUnder`, the waiting counts over it, and Studio ›
- *   Feedback's place of each note); the lanes' readings and runs
+ *   home holds (`sentUnder`, the waiting counts over it, Studio ›
+ *   Feedback's place of each note, and whether home has a send of the
+ *   interview week or the Rust week, #4182); the lanes' readings, each row
+ *   of them, and runs
  *   (`laneReading`, `laneExchange`, a run turned away); the Jobs cards'
  *   journeys and the morning row, on Jobs and on the status board;
  *   Settings › Home's layout; the lane mark's sheet; the game outbox; idea
@@ -49,7 +51,10 @@
  *   transitions and the parked runs' release over every link state × every
  *   event; `./runtime.test.ts` holds a run parked over the read, released
  *   both ways; these tests hold each ask over its whole family (`FAMILY`),
- *   through the real link. A reader that folds the union to
+ *   through the real link. `sentUnder` answers `unread` beside its none, so
+ *   what reads a record out of it names that case (`heldUnder` where it says
+ *   nothing on a screen), and `laneView` takes the union's own kind (#4182;
+ *   `./unread-pairing.test.ts`, `./words.test.ts`). A reader that folds the union to
  *   `kind === "paired"` is not held by the type, so each such reader holds
  *   its `reading` case in its own test: the waiting counts, Studio ›
  *   Feedback (`lib/episode-feedback`), the journey and morning
@@ -68,7 +73,10 @@
  * record before asking (`pairedOnceRead`); the readers past it took the
  * answer as a boolean or an id-or-null, which had no member for not known
  * yet. The second part made the wait the link's own state, so no ask
- * awaits the record itself, and the grep that held the ten is gone.
+ * awaits the record itself, and the grep that held the ten is gone. #4182
+ * broke it: the lanes' rows and the two weeks' sends were in the Family (or
+ * read `sentUnder`, which was), but took the answer folded to a boolean or a
+ * null, and the sheet's test looked at its line and its button, not its rows.
  */
 import { afterEach, describe, expect, it, vi } from "vitest"
 

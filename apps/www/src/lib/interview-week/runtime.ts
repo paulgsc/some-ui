@@ -36,6 +36,7 @@ import type {
   BundleRuntime,
   BundleTakes,
   HomeSent,
+  HomeHolds,
 } from "@some-ui/voice-capture"
 import {
   bundleRuntime,
@@ -69,7 +70,7 @@ export type InterviewWeekPorts = {
   readonly storage: KeyedStorage | null
   readonly home: BundleHome
   /** Whether home holds this send of the week, as the link last heard; never asked of home. */
-  readonly homeHolds: (sent: InterviewSent) => boolean
+  readonly homeHolds: (sent: InterviewSent) => HomeHolds
   /** Calls `listener` whenever what `homeHolds` answers may have changed. Returns the stop. */
   readonly onHomeHolds: (listener: () => void) => () => void
   /**
@@ -157,6 +158,7 @@ export function createInterviewWeek(
     if (
       next.holds?.at === now.holds?.at &&
       next.last?.at === now.last?.at &&
+      next.unread === now.unread &&
       next.homeSaid === now.homeSaid &&
       next.elsewhere === now.elsewhere
     ) {

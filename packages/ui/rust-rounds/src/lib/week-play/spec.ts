@@ -61,6 +61,7 @@ import type {
   HomeSent,
   PatternTake,
   SendsAtHomeSaid,
+  HomeHolds,
 } from "@some-ui/voice-capture"
 import {
   bundleMachine,
@@ -224,7 +225,7 @@ export type WeekAtHome = SendsAtHomeSaid<WeekSent>
 export const weekAtHome = (
   kept: ReadonlyArray<WeekSent>,
   week: Pick<Week, "id">,
-  held: (sent: WeekSent) => boolean,
+  held: (sent: WeekSent) => HomeHolds,
   home: HomeWeekSent = HOME_UNKNOWN
 ): WeekAtHome => sendsAtHomeSaid(kept, week.id, held, home)
 

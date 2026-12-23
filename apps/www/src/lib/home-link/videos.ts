@@ -50,7 +50,7 @@ import type { KeyedSend } from "./keyed-send"
 import { sendKeyed, untakenTold } from "./keyed-send"
 import type { Pairing } from "./model"
 import type { Sent } from "./sent"
-import { fingerprintOf, readSent, rememberSent, sentUnder } from "./sent"
+import { fingerprintOf, readSent, rememberSent, heldUnder } from "./sent"
 
 /** `answer` for `video`, as `sent.videos` keeps it. */
 function entryOf(answer: VideoAnswer, video: VideoForHome): string {
@@ -322,7 +322,7 @@ export function videoAnswers(
   storage: KeyedStorage | null,
   pairing: Pairing
 ): Readonly<Record<string, VideoAnswer>> {
-  const sent = sentUnder(storage, pairing)
+  const sent = heldUnder(storage, pairing)
   if (sent === null) return {}
   return Object.fromEntries(
     known.videos.flatMap((video) => {
@@ -337,7 +337,7 @@ export function videosWaiting(
   storage: KeyedStorage | null,
   pairing: Pairing
 ): number {
-  const sent = sentUnder(storage, pairing)
+  const sent = heldUnder(storage, pairing)
   if (sent === null) return known.videos.length
   return videosToSend(known.videos, sent).length
 }
