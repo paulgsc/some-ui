@@ -7,10 +7,14 @@
  */
 import type { PhoneWordSets } from "@some-ui/topik"
 import { memoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
+import type { HomeHolds } from "@some-ui/voice-capture"
 import { describe, expect, it, vi } from "vitest"
 
 import { stepWordSets } from "@/lib/my-data/word-sets"
-import type { WordSetsPage } from "@/lib/my-data/word-sets-runtime"
+import type {
+  WordSetsPage,
+  WordSetsPorts,
+} from "@/lib/my-data/word-sets-runtime"
 import { createWordSetsPage } from "@/lib/my-data/word-sets-runtime"
 
 const set = (
@@ -39,21 +43,28 @@ const set = (
 })
 
 /** A phone holding `sets` as an older build wrote them: no `archivedAt`. */
-async function phoneWith(sets: ReadonlyArray<unknown>): Promise<PhoneWordSets> {
+async function phoneWith(
+  sets: ReadonlyArray<unknown>,
+  says: () => HomeHolds = () => "notHeld"
+): Promise<PhoneWordSets> {
   // Loaded as the page loads it: topik is a lazily loaded package.
   const { phoneWordSets } = await import("@some-ui/topik")
   const storage = memoryStorage()
   storage.map.set("topik:read-aloud-sets", JSON.stringify(sets))
-  return phoneWordSets(storage)
+  return phoneWordSets(() => says, storage)
 }
 
-function pageOver(sets: PhoneWordSets): {
+function pageOver(
+  sets: PhoneWordSets,
+  placesKnown: WordSetsPorts["placesKnown"] = () => (): void => undefined
+): {
   page: WordSetsPage
   failed: ReturnType<typeof vi.fn>
 } {
   const failed = vi.fn()
   const page = createWordSetsPage({
     open: () => Promise.resolve(sets),
+    placesKnown,
     failed,
   })
   return { page, failed }
@@ -81,7 +92,11 @@ describe("My data's Korean word sets", () => {
       false,
       true,
     ])
-    expect(state.list.sets.every((row) => !row.homeHasIt)).toBe(true)
+    expect(state.list.sets.map((row) => row.atHome)).toEqual([
+      "notHeld",
+      "notHeld",
+      "notHeld",
+    ])
     expect(failed).not.toHaveBeenCalled()
   })
 
@@ -107,6 +122,36 @@ describe("My data's Korean word sets", () => {
     ).toEqual(["b"])
   })
 
+  // PO1: before the pairing is read, no set is said to be home's or not; once
+  // it is, the page reads them again by itself, once, whatever it finds.
+  it.each(["held", "notHeld"] as const)(
+    "is not known yet while the pairing is read, then says %s by itself",
+    async (found) => {
+      let says: HomeHolds = "unread"
+      const known: Array<() => void> = []
+      const { page } = pageOver(
+        await phoneWith([set("a")], () => says),
+        (listener) => {
+          known.push(listener)
+          return (): void => undefined
+        }
+      )
+      const shown = (): ReadonlyArray<HomeHolds> => {
+        const state = page.getSnapshot()
+        return state.kind === "read"
+          ? state.list.sets.map((row) => row.atHome)
+          : []
+      }
+      await page.checkAgain()
+      await page.checkAgain()
+      expect(shown()).toEqual(["unread"])
+      expect(known).toHaveLength(1)
+      says = found
+      for (const listener of known) listener()
+      expect(shown()).toEqual([found])
+    }
+  )
+
   it("says the sets couldn't be read, reports it, and reads them on a drag down", async () => {
     const sets = await phoneWith([set("a")])
     let opens = 0
@@ -118,6 +163,7 @@ describe("My data's Korean word sets", () => {
           ? Promise.reject(new Error("no store"))
           : Promise.resolve(sets)
       },
+      placesKnown: () => (): void => undefined,
       failed,
     })
     await expect(page.checkAgain()).rejects.toThrow("no store")

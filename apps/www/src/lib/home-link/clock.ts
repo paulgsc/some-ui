@@ -12,7 +12,7 @@ import { browserLocalStorage } from "@/lib/tenant/storage"
 import { heldNow, refusedUnder, sendClockRecords } from "./clock-send"
 import { usePairing } from "./index"
 import type { Lane, LaneCounts } from "./lanes"
-import { sentUnder } from "./sent"
+import { heldUnder } from "./sent"
 
 export const clockLane: Lane = {
   id: "clock",
@@ -25,7 +25,7 @@ export const clockLane: Lane = {
     const all = useSyncExternalStore(subscribeClockRecords, clockRecords)
     // Read again whenever a run ends, which is when home's answers land.
     const pairing = usePairing()
-    const sent = sentUnder(browserLocalStorage, pairing)
+    const sent = heldUnder(browserLocalStorage, pairing)
     const isHeld = sent === null ? (): boolean => false : heldNow(sent)
     const refusedIds =
       pairing.kind === "paired" ? refusedUnder(pairing.id) : new Set<string>()

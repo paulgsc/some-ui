@@ -20,6 +20,7 @@ import type { Unsendable, VoiceRefusal } from "@/lib/voice-home/model"
 import type { ClearEnd } from "./clear"
 import type { KeptState } from "./kept-model"
 import type { LaneCounts, LaneId, LaneKind } from "./lanes"
+import type { Pairing } from "./model"
 import type { LastRead } from "./routine-model"
 import type { Serves } from "./serves-model"
 import type { LetGoEnd, LetGoPromise } from "./study-let-go"
@@ -493,10 +494,8 @@ export const LET_GO = {
 } as const
 
 export type LaneFacts = LaneCounts & {
-  /** The link has read the phone's own record of its pairing. */
-  known: boolean
-  /** The phone is paired with home, so the lane drains. */
-  paired: boolean
+  /** Whether the phone is paired with home, so the lane drains; `reading` while it reads its own record of that (PO1). */
+  pairing: Pairing["kind"]
   run: KeptState
   /** Whether home works with this version of the app (`./serves-model`). */
   serves: Serves | null
@@ -528,8 +527,8 @@ export type LaneRow = {
   readonly label: string
   /** How many are on home, or where it is kept when that isn't counted. */
   readonly value: string
-  /** What that says: some on home, none yet, or this phone alone. */
-  readonly on: "home" | "none" | "phone"
+  /** What that says: some on home, none yet, this phone alone, or not read yet. */
+  readonly on: "home" | "none" | "phone" | "unread"
   /** How many home didn't take, still on this phone. */
   readonly refused: number
   /** Said under it: what is in it, where new ones stay, how many didn't go. */
@@ -551,10 +550,13 @@ export type LaneView = {
 
 /** How many of `row` are on home, as far as `facts` can say. */
 function onHome(row: Row, facts: LaneFacts): Pick<LaneRow, "value" | "on"> {
+  // Before any count: which of them home holds is kept under the pairing.
+  if (facts.pairing === "reading") return { value: "Checking", on: "unread" }
   const held = facts.held[row.kind]
   if (held !== undefined && held > 0)
     return { value: `${String(held)} on home`, on: "home" }
-  if (!facts.paired) return { value: "Only on this phone", on: "phone" }
+  if (facts.pairing === "unpaired")
+    return { value: "Only on this phone", on: "phone" }
   return held === undefined
     ? { value: "Kept on home", on: "home" }
     : { value: "None on home yet", on: "none" }
@@ -570,7 +572,7 @@ function rowOf(row: Row, facts: LaneFacts): LaneRow {
     refused,
     more: [
       ...(row.what === undefined ? [] : [row.what]),
-      ...(!facts.paired && said.on === "home"
+      ...(facts.pairing !== "paired" && said.on === "home"
         ? ["New ones stay on this phone."]
         : []),
       ...(refused > 0 ? [`Home didn't take ${String(refused)}.`] : []),
@@ -582,10 +584,10 @@ function rowOf(row: Row, facts: LaneFacts): LaneRow {
 export function laneView(words: LaneWords, facts: LaneFacts): LaneView {
   const rows = words.rows.map((row) => rowOf(row, facts))
   const notes = [
-    ...(facts.paired && facts.hidden > 0 && words.clash
+    ...(facts.pairing === "paired" && facts.hidden > 0 && words.clash
       ? [words.clash(facts.hidden)]
       : []),
-    ...(facts.paired &&
+    ...(facts.pairing === "paired" &&
     !facts.pulled &&
     words.unread &&
     facts.run.last?.kind !== "synced"
@@ -606,10 +608,10 @@ export function laneView(words: LaneWords, facts: LaneFacts): LaneView {
     notes,
   })
 
-  if (!facts.known) {
+  if (facts.pairing === "reading") {
     return show("checking", null, "Checking", "Checking where this is kept.")
   }
-  if (!facts.paired) {
+  if (facts.pairing !== "paired") {
     const some = Object.values(facts.held).some((n) => n > 0)
     return some
       ? show("partly", null, "Partly on home", words.partly)

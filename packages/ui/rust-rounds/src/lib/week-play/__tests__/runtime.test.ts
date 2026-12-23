@@ -24,6 +24,7 @@ import type {
   BundleTakes,
   HeardAnswer,
   PatternTake,
+  HomeHolds,
 } from "@some-ui/voice-capture"
 import { ONE_TAKE } from "@some-ui/voice-capture"
 import type { SimulatedPattern } from "@some-ui/voice-capture/testing"
@@ -68,7 +69,7 @@ function phone(
   over: {
     now?: () => number
     heard?: (take: string) => Promise<HeardAnswer>
-    homeHolds?: (sent: WeekSent) => boolean
+    homeHolds?: (sent: WeekSent) => HomeHolds
     perPoint?: boolean
     verdicts?: boolean
     friction?: boolean
@@ -97,7 +98,7 @@ function phone(
     storage,
     home: { reach: () => "near", subscribe: () => (): void => undefined },
     heard,
-    homeHolds: over.homeHolds ?? ((): boolean => false),
+    homeHolds: over.homeHolds ?? ((): HomeHolds => "notHeld"),
     onHomeHolds: (listener) => {
       held.add(listener)
       return (): void => {
@@ -360,23 +361,28 @@ describe("what home has of a week (RR22, C56)", () => {
 
   it("is the latest send home holds, by instant, beside the latest made", () => {
     const kept = [second, other, first]
-    expect(weekAtHome(kept, { id: "2026-w46" }, () => true)).toEqual({
+    expect(weekAtHome(kept, { id: "2026-w46" }, () => "held")).toEqual({
       holds: second,
       last: second,
+      unread: false,
       homeSaid: false,
       elsewhere: null,
     })
     expect(
-      weekAtHome(kept, { id: "2026-w46" }, (sent) => sent === first)
+      weekAtHome(kept, { id: "2026-w46" }, (sent) =>
+        sent === first ? "held" : "notHeld"
+      )
     ).toEqual({
       holds: first,
       last: second,
+      unread: false,
       homeSaid: false,
       elsewhere: null,
     })
-    expect(weekAtHome(kept, { id: "2026-w48" }, () => true)).toEqual({
+    expect(weekAtHome(kept, { id: "2026-w48" }, () => "held")).toEqual({
       holds: null,
       last: null,
+      unread: false,
       homeSaid: false,
       elsewhere: null,
     })
@@ -405,7 +411,7 @@ describe("what home has of a week (RR22, C56)", () => {
    */
   it("lets home's own record settle it where it spoke, over the link's memory (RR30)", () => {
     const kept = [second, other, first]
-    const forgot = (): boolean => false
+    const forgot = (): HomeHolds => "notHeld"
     // Home names a send this phone kept: that one, whatever the memory says.
     expect(
       weekAtHome(kept, { id: "2026-w46" }, forgot, {
@@ -415,21 +421,23 @@ describe("what home has of a week (RR22, C56)", () => {
     ).toEqual({
       holds: first,
       last: second,
+      unread: false,
       homeSaid: true,
       elsewhere: null,
     })
     // Home holds none.
     expect(
-      weekAtHome(kept, { id: "2026-w46" }, () => true, { kind: "none" })
+      weekAtHome(kept, { id: "2026-w46" }, () => "held", { kind: "none" })
     ).toEqual({
       holds: null,
       last: second,
+      unread: false,
       homeSaid: true,
       elsewhere: null,
     })
     // A send this phone didn't keep (another device's): named, not shown,
     // whatever the link's memory holds.
-    for (const held of [forgot, (): boolean => true]) {
+    for (const held of [forgot, (): HomeHolds => "held"]) {
       expect(
         weekAtHome(kept, { id: "2026-w46" }, held, {
           kind: "sent",
@@ -438,6 +446,7 @@ describe("what home has of a week (RR22, C56)", () => {
       ).toEqual({
         holds: null,
         last: second,
+        unread: false,
         homeSaid: false,
         elsewhere: "2026-11-10T00:00:00.000Z",
       })
@@ -445,15 +454,22 @@ describe("what home has of a week (RR22, C56)", () => {
     // No word: the memory's, and home hasn't said.
     expect(
       weekAtHome(kept, { id: "2026-w46" }, forgot, { kind: "unknown" })
-    ).toEqual({ holds: null, last: second, homeSaid: false, elsewhere: null })
+    ).toEqual({
+      holds: null,
+      last: second,
+      unread: false,
+      homeSaid: false,
+      elsewhere: null,
+    })
   })
 
   it("reads again once a Send lands, from the link's word", async () => {
     const storage = inMemoryStorage()
-    const on = phone(storage, onConfirm(), { homeHolds: () => true })
+    const on = phone(storage, onConfirm(), { homeHolds: () => "held" })
     expect(on.week.atHome.getSnapshot()).toEqual({
       holds: null,
       last: null,
+      unread: false,
       homeSaid: false,
       elsewhere: null,
     })
@@ -465,6 +481,7 @@ describe("what home has of a week (RR22, C56)", () => {
     expect(on.week.atHome.getSnapshot()).toEqual({
       holds: sent,
       last: sent,
+      unread: false,
       homeSaid: false,
       elsewhere: null,
     })
@@ -473,7 +490,9 @@ describe("what home has of a week (RR22, C56)", () => {
   it("reads again when the link hears home has a send, with no new Send", async () => {
     const storage = inMemoryStorage()
     let homeHas = false
-    const on = phone(storage, onConfirm(), { homeHolds: () => homeHas })
+    const on = phone(storage, onConfirm(), {
+      homeHolds: () => (homeHas ? "held" : "notHeld"),
+    })
     on.week.bundle.dispatch({ type: "go", index: 0 })
     await say(on, "QM-311")
     on.week.bundle.dispatch({ type: "review" })
@@ -483,6 +502,26 @@ describe("what home has of a week (RR22, C56)", () => {
     homeHas = true
     on.homeHeard()
     expect(on.week.atHome.getSnapshot().holds).toEqual(sent)
+  })
+
+  it("says what home holds isn't read yet, never that home hasn't it, until the link says (PO1)", async () => {
+    const storage = inMemoryStorage()
+    let says: HomeHolds = "unread"
+    const on = phone(storage, onConfirm(), { homeHolds: () => says })
+    on.week.bundle.dispatch({ type: "go", index: 0 })
+    await say(on, "QM-311")
+    on.week.bundle.dispatch({ type: "review" })
+    on.week.bundle.dispatch({ type: "send" })
+    expect(on.week.atHome.getSnapshot()).toMatchObject({
+      holds: null,
+      unread: true,
+    })
+    says = "notHeld"
+    on.homeHeard()
+    expect(on.week.atHome.getSnapshot()).toMatchObject({
+      holds: null,
+      unread: false,
+    })
   })
 
   it("asks home for the words of the send it holds, not only the last made", async () => {
@@ -503,7 +542,7 @@ describe("what home has of a week (RR22, C56)", () => {
     first.detach()
     const [held, last] = weeksSent(storage).list() ?? []
     const again = phone(storage, simulated, {
-      homeHolds: (sent) => sent.at === held?.at,
+      homeHolds: (sent) => (sent.at === held?.at ? "held" : "notHeld"),
     })
     await pass()
     const asked: Array<unknown> = again.heard.mock.calls.map(
@@ -854,93 +893,120 @@ describe("the hand-offs sent (RR35)", () => {
  * home's answer was on its way, stays the one in place.
  */
 describe("the opening's takes home has judged (C786)", () => {
-  it("are those home held as the phone asked, as a note and named by a send it holds, not those only queued or said since", async () => {
-    const read = readWeek(TALLOWBROOK_WEEK_FILE)
-    if (!read.ok) throw new Error("the /2 sample reads")
-    const week = {
-      ...read.week,
-      opening: openingOfWeek(TALLOWBROOK_WEEK_FILE.id),
-    }
-    const line = `${week.id}:opening:1`
-    const take = (
-      id: string,
-      kept: PatternTake["kept"],
-      waits = false
-    ): PatternTake => ({
-      id,
-      answers: line,
-      durationMs: 20_000,
-      recordedAt: "2026-11-18T08:00:00.000Z",
-      standing: "earlier",
-      kept,
-      ...(waits ? { waits: true as const } : {}),
-    })
-    let list: ReadonlyArray<PatternTake> = [
-      take("held", { place: "home", since: "2026-11-18T09:00:00.000Z" }),
-      // Its note is home, but no send home holds names it yet.
-      take("unsent", { place: "home", since: "2026-11-18T09:00:00.000Z" }),
-      take("going", { place: "going" }),
-      take("waiting", { place: "phone" }, true),
-    ]
-    const storage = inMemoryStorage()
-    const opened = (at: string, takes: ReadonlyArray<string>): WeekSent => ({
-      week: week.id,
-      at,
-      answers: [],
-      passed: [],
-      opening: takes.map((id) => ({
-        n: 1,
-        take: id,
+  it.each(["as the week opens", "while the pairing is read"])(
+    "are those home held as the phone asked, as a note and named by a send it holds, not those only queued or said since, asked %s (PO1)",
+    async (asked) => {
+      const read = readWeek(TALLOWBROOK_WEEK_FILE)
+      if (!read.ok) throw new Error("the /2 sample reads")
+      const week = {
+        ...read.week,
+        opening: openingOfWeek(TALLOWBROOK_WEEK_FILE.id),
+      }
+      const line = `${week.id}:opening:1`
+      const take = (
+        id: string,
+        kept: PatternTake["kept"],
+        waits = false
+      ): PatternTake => ({
+        id,
+        answers: line,
+        durationMs: 20_000,
         recordedAt: "2026-11-18T08:00:00.000Z",
-        version: 1,
-        ms: 20_000,
-      })),
-    })
-    const atHome = opened("2026-11-18T10:00:00.000Z", ["held", "going"])
-    weeksSent(storage).keep((kept) => [
-      ...kept,
-      atHome,
-      opened("2026-11-18T11:00:00.000Z", ["held", "going", "unsent"]),
-    ])
-    const { pattern, store } = onConfirm()
-    let answer: (record: HomeWeekRecord) => void = () => undefined
-    const runtime = createRustWeek({
-      week: { ...HELD, week },
-      takes: {
-        pattern,
-        takes: { getSnapshot: () => list, subscribe: store.subscribe },
-        discard: store.discard,
-        release: store.release,
-      },
-      storage,
-      home: { reach: () => "near", subscribe: () => (): void => undefined },
-      heard: () => Promise.resolve({ kind: "notYet" }),
-      homeHolds: (sent) => sent.at === atHome.at,
-      onHomeHolds: () => (): void => undefined,
-      homeRecord: () =>
-        new Promise((resolve) => {
-          answer = resolve
-        }),
-      now: Date.now,
-      newId: () => "unused",
-      engage: () => undefined,
-      perPoint: true,
-      verdicts: false,
-      opening: true,
-      onVisibility: () => (): void => undefined,
-    })
-    const detach = runtime.attach()
-    // Home answers after one more take went home: it wasn't asked of it.
-    list = [...list, take("later", { place: "home", since: "x" })]
-    answer({ sent: { kind: "none" }, opening: { kind: "known", takes: [] } })
-    await pass()
-    expect(runtime.opening?.getSnapshot().home).toEqual({
-      kind: "known",
-      takes: [],
-      judged: ["held"],
-    })
-    detach()
-  })
+        standing: "earlier",
+        kept,
+        ...(waits ? { waits: true as const } : {}),
+      })
+      let unread = asked === "while the pairing is read"
+      let heard = (): void => undefined
+      let sentHeld = false
+      let list: ReadonlyArray<PatternTake> = [
+        take("held", { place: "home", since: "2026-11-18T09:00:00.000Z" }),
+        // Its note is home, but no send home holds names it yet.
+        take("unsent", { place: "home", since: "2026-11-18T09:00:00.000Z" }),
+        take("going", { place: "going" }),
+        take("waiting", { place: "phone" }, true),
+      ]
+      const storage = inMemoryStorage()
+      const opened = (at: string, takes: ReadonlyArray<string>): WeekSent => ({
+        week: week.id,
+        at,
+        answers: [],
+        passed: [],
+        opening: takes.map((id) => ({
+          n: 1,
+          take: id,
+          recordedAt: "2026-11-18T08:00:00.000Z",
+          version: 1,
+          ms: 20_000,
+        })),
+      })
+      const atHome = opened("2026-11-18T10:00:00.000Z", ["held", "going"])
+      weeksSent(storage).keep((kept) => [
+        ...kept,
+        atHome,
+        opened("2026-11-18T11:00:00.000Z", ["held", "going", "unsent"]),
+      ])
+      const { pattern, store } = onConfirm()
+      let answer: (record: HomeWeekRecord) => void = () => undefined
+      const runtime = createRustWeek({
+        week: { ...HELD, week },
+        takes: {
+          pattern,
+          takes: { getSnapshot: () => list, subscribe: store.subscribe },
+          discard: store.discard,
+          release: store.release,
+        },
+        storage,
+        home: { reach: () => "near", subscribe: () => (): void => undefined },
+        heard: () => Promise.resolve({ kind: "notYet" }),
+        homeHolds: (sent) =>
+          unread
+            ? "unread"
+            : sentHeld || sent.at === atHome.at
+              ? "held"
+              : "notHeld",
+        onHomeHolds: (listener) => {
+          heard = listener
+          return (): void => undefined
+        },
+        homeRecord: () =>
+          new Promise((resolve) => {
+            answer = resolve
+          }),
+        now: () => Date.parse("2026-11-18T12:00:00.000Z"),
+        newId: () => "unused",
+        engage: () => undefined,
+        perPoint: true,
+        verdicts: false,
+        opening: true,
+        onVisibility: () => (): void => undefined,
+      })
+      const detach = runtime.attach()
+      // The phone has read its pairing, and the link says so.
+      unread = false
+      heard()
+      // A send naming one more take lands after the ask: home's answer hasn't it.
+      sentHeld = true
+      heard()
+      // Home answers after two takes went home, one a send names: neither was
+      // asked of it.
+      const since = "2026-11-18T12:00:01.000Z"
+      list = [
+        ...list.map((each) =>
+          each.id === "going" ? take("going", { place: "home", since }) : each
+        ),
+        take("later", { place: "home", since }),
+      ]
+      answer({ sent: { kind: "none" }, opening: { kind: "known", takes: [] } })
+      await pass()
+      expect(runtime.opening?.getSnapshot().home).toEqual({
+        kind: "known",
+        takes: [],
+        judged: ["held"],
+      })
+      detach()
+    }
+  )
 })
 
 describe("the opening's take played from home (VC4, #4073)", () => {
@@ -969,7 +1035,7 @@ describe("the opening's take played from home (VC4, #4073)", () => {
       storage: inMemoryStorage(),
       home: { reach: () => "near", subscribe: () => (): void => undefined },
       heard: () => Promise.resolve({ kind: "notYet" }),
-      homeHolds: () => false,
+      homeHolds: () => "notHeld",
       onHomeHolds: () => (): void => undefined,
       homeRecord: () => new Promise(() => undefined),
       homeAudio: () =>

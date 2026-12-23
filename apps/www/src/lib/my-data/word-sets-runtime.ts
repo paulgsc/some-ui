@@ -4,6 +4,8 @@
  *
  * - **The store is opened once,** on the first read; a later `open` or drag
  *   down reads it again, so a set added, or one that left, since shows.
+ * - **It is read again by itself once the pairing is known,** when it was
+ *   read before that: until then no set is said to be home's or not (PO1).
  * - **Nothing here changes a set.** A set leaves only to make room for a new
  *   one, once home holds it (C2415).
  */
@@ -16,6 +18,8 @@ import { READING, stepWordSets } from "./word-sets"
 export type WordSetsPorts = {
   /** This phone's word sets; rejects when they can't be opened. */
   readonly open: () => Promise<PhoneWordSets>
+  /** Calls its listener once the pairing is known; returns the stop. */
+  readonly placesKnown: (listener: () => void) => () => void
   /** Reports a store that couldn't be opened. */
   readonly failed: (error: unknown) => void
 }
@@ -41,6 +45,9 @@ export function createWordSetsPage(ports: WordSetsPorts): WordSetsPage {
     listeners.notify()
   }
 
+  /** Whether the one wait for the pairing to be known has been asked for. */
+  let waits = false
+
   const read = async (): Promise<void> => {
     sets ??= ports.open()
     let held: PhoneWordSets
@@ -52,7 +59,14 @@ export function createWordSetsPage(ports: WordSetsPorts): WordSetsPage {
       dispatch({ type: "unread" })
       throw error
     }
-    dispatch({ type: "read", list: held.list() })
+    const list = held.list()
+    dispatch({ type: "read", list })
+    if (waits || !list.sets.some((row) => row.atHome === "unread")) return
+    waits = true
+    // Known once per page load, as this page is made: it fires once and ends.
+    ports.placesKnown(() => {
+      dispatch({ type: "read", list: held.list() })
+    })
   }
 
   return {

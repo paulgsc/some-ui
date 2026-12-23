@@ -9,6 +9,9 @@
  * and ticked, and its voice with a pick at the open fork. Each screen is
  * measured for what leaves the room the shell gives it (`expectFitsPhone`).
  *
+ * `rust-week-checking` is the brief of a week sent while the phone still
+ * reads its pairing (PO1), measured as it opens.
+ *
  * At the four sizes of `VIEWPORTS` (the APK on a tablet gets the wide
  * window too) and the two phones of `PHONE_VIEWPORTS` that `VIEWPORTS`
  * lacks.
@@ -47,6 +50,16 @@ test.describe("a week's flow fits, step by step", () => {
   PAGE.skipUnbuilt()
 
   for (const size of SIZES) {
+    test(`a sent week, checking, at ${size.name} (${size.width}x${size.height})`, async ({
+      page,
+    }) => {
+      PAGE.expectBuilt()
+      await page.setViewportSize({ width: size.width, height: size.height })
+      await page.goto(PAGE.url("rust-week-checking"), { waitUntil: "load" })
+      await expect(page.getByText(/Checking whether home has it/)).toBeVisible()
+      await expectFitsPhone(page, "the brief, checking what home has")
+    })
+
     test(`at ${size.name} (${size.width}x${size.height})`, async ({ page }) => {
       PAGE.expectBuilt()
       await page.setViewportSize({ width: size.width, height: size.height })

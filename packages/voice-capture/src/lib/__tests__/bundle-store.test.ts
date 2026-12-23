@@ -62,11 +62,24 @@ describe("a week's sends as home has them (RR22)", () => {
   ]
 
   it("holds the latest home has, beside the latest made, of that week only", () => {
-    const home = sendsAtHome(sends, "2026-w47", (sent) => sent === sends[0])
-    expect(home).toEqual({ holds: sends[0], last: sends[1] })
-    expect(sendsAtHome(sends, "2026-w49", () => true)).toEqual({
+    const home = sendsAtHome(sends, "2026-w47", (sent) =>
+      sent === sends[0] ? "held" : "notHeld"
+    )
+    expect(home).toEqual({
+      holds: sends[0],
+      last: sends[1],
+      unread: false,
+    })
+    expect(sendsAtHome(sends, "2026-w49", () => "held")).toEqual({
       holds: null,
       last: null,
+      unread: false,
+    })
+    // Not read yet: none is said to be held, nor missing.
+    expect(sendsAtHome(sends, "2026-w47", () => "unread")).toEqual({
+      holds: null,
+      last: sends[1],
+      unread: true,
     })
   })
 

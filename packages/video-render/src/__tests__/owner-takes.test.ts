@@ -1297,7 +1297,7 @@ describe("conditionTake (HOST12, HISS1)", () => {
       expect(done.words?.[0]?.startMs).toBeLessThanOrEqual(100)
     }
     expect(runs[0]?.sum).toBe(runs[1]?.sum)
-  }, 60_000)
+  })
 
   it("quiets a hissing take's pauses and edges, and keeps its words (HISS1, #3607)", async () => {
     // Phone hiss about 35 dB under the voice, start-up and stop noise
@@ -1368,5 +1368,5 @@ describe("conditionTake (HOST12, HISS1)", () => {
       ).toBeGreaterThanOrEqual(2)
     }
     expect(runs[0]?.sum).toBe(runs[1]?.sum)
-  }, 60_000)
+  })
 })

@@ -29,6 +29,7 @@
  */
 import type { AskFor, KeyedStorage, Salvaged } from "@some-ui/core-utils"
 import {
+  assertNever,
   canonicalJson,
   fnv1a,
   isRecord,
@@ -39,6 +40,7 @@ import {
   writeKept,
 } from "@some-ui/core-utils"
 import type { HomeSession } from "@some-ui/leetype"
+import type { HomeHolds } from "@some-ui/voice-capture"
 
 import type { Kept } from "@/lib/device-backend/handlers/shelf"
 import type { SessionRecord } from "@/lib/tenant/types"
@@ -197,11 +199,51 @@ const readSentRecord = onJson((parsed): Salvaged<Sent> | null => {
 
 /**
  * What this phone knows home holds under `pairing` (#3152): its record for
- * a pairing; none while the phone's record is still being read, or with no
- * pairing, since nothing is known held then.
+ * a pairing, null with no pairing, and `unread` while the phone's record of
+ * its pairing is still being read (PO1), so a caller says what that means for
+ * it: a store lets nothing go, and no screen says home hasn't something.
  */
-export function sentUnder(storage: Store, pairing: Pairing): Sent | null {
-  return pairing.kind === "paired" ? readSent(storage, pairing.id) : null
+export function sentUnder(
+  storage: Store,
+  pairing: Pairing
+): Sent | "unread" | null {
+  switch (pairing.kind) {
+    case "reading": {
+      return "unread"
+    }
+    case "unpaired": {
+      return null
+    }
+    case "paired": {
+      return readSent(storage, pairing.id)
+    }
+    default: {
+      return assertNever(pairing)
+    }
+  }
+}
+
+/**
+ * The same, for a reader that treats unread as nothing held and is right to:
+ * a store, which lets go only what is held; a lane's counts, whose rows say
+ * they are checking (`laneView`); a run and its watch, which run again once
+ * it is read; the work tracker, told again then (`./rust-spans`); and
+ * Studio's videos, whose reach is not known until then. Right for what a
+ * store lets go, not for what a screen says of it: My data's word sets ask
+ * `koreanEntriesAtHome` instead, and a full store's lines don't yet (#4198).
+ */
+export function heldUnder(storage: Store, pairing: Pairing): Sent | null {
+  const sent = sentUnder(storage, pairing)
+  return sent === "unread" ? null : sent
+}
+
+/** Whether `memory` (`sentUnder`) says home holds what `holds` looks for in it. */
+export const homeHolds = (
+  memory: ReturnType<typeof sentUnder>,
+  holds: (memory: Sent) => boolean
+): HomeHolds => {
+  if (memory === "unread") return "unread"
+  return memory !== null && holds(memory) ? "held" : "notHeld"
 }
 
 /** Where each pairing's scope is noted, as the link reads or makes it (MP1). */

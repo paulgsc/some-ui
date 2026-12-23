@@ -32,7 +32,7 @@ import type { KeyedSend } from "./keyed-send"
 import { sendKeyed, untakenTold } from "./keyed-send"
 import type { Pairing } from "./model"
 import type { Sent } from "./sent"
-import { fingerprintOf, readSent, rememberSent, sentUnder } from "./sent"
+import { fingerprintOf, readSent, rememberSent, heldUnder } from "./sent"
 
 /** How home answered for one idea, as `sent.ideas` remembers it. */
 type Answered = "held" | "refused"
@@ -153,7 +153,7 @@ export function ideasWaiting(
   readonly refused: number
 } {
   const ideas = ideaKeeping()?.forHome() ?? []
-  const sent = sentUnder(storage, pairing)
+  const sent = heldUnder(storage, pairing)
   if (sent === null) return { waiting: ideas.length, held: 0, refused: 0 }
   return {
     waiting: ideasToSend(ideas, sent).length,

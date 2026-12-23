@@ -27,7 +27,7 @@ import { usePairing } from "./index"
 import type { Lane, LaneCounts } from "./lanes"
 import { exchangeRustRoundsLane, keptCounts } from "./rust-kept"
 import { spansRevision } from "./rust-spans"
-import { fingerprintOf, sentUnder } from "./sent"
+import { fingerprintOf, heldUnder } from "./sent"
 import { onServes, servesNow } from "./serves-now"
 
 /** The counts as one value, so an unchanged record reads as the same snapshot. */
@@ -71,7 +71,7 @@ export const rustRoundsLane: Lane = {
     const [onHome = 0, refused = 0, waiting = 0] = key.split("/").map(Number)
     const kept = keptCounts(
       keptGoing(browserLocalStorage, Date.now(), servesNow() === "fits"),
-      sentUnder(browserLocalStorage, pairing)
+      heldUnder(browserLocalStorage, pairing)
     )
     return {
       held: {

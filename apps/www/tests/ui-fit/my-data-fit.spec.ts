@@ -8,7 +8,7 @@
  * widest numbers it says: the overview, the overview before home has
  * answered, a kind's page, a figure of every kind taken apart, and the Deleted
  * page's receipts; What fills this phone; and what each record sent home
- * holds there (#4171). Each must leave the page as
+ * holds there (#4171), and while the phone reads its pairing (PO1). Each must leave the page as
  * it was (the measure the panel sweep uses) and never be wider than the
  * phone.
  *
@@ -33,6 +33,7 @@ const FIXTURES: ReadonlyArray<MyDataId> = [
   "my-data-deleted",
   "phone-room",
   "kept-on-home",
+  "kept-on-home-checking",
 ]
 
 test.describe("My data fits the phone", () => {

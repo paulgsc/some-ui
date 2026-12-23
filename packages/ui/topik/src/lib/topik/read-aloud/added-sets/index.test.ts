@@ -522,7 +522,9 @@ describe("the cache: first in, first out at the limit (C2415)", () => {
       { ...added(CAFE), addedAt: "1" },
       { ...added(PLANS), addedAt: "2", archivedAt: "3" },
     ]
-    const list = wordSetsList(sets, (set) => set.deck.id === "cafe")
+    const list = wordSetsList(sets, (set) =>
+      set.deck.id === "cafe" ? "held" : "unread"
+    )
     expect(list.limit).toBe(CAP)
     expect(list.sets).toEqual([
       expect.objectContaining({
@@ -530,9 +532,9 @@ describe("the cache: first in, first out at the limit (C2415)", () => {
         title: "Plans",
         lines: 1,
         setAside: true,
-        homeHasIt: false,
+        atHome: "unread",
       }),
-      expect.objectContaining({ id: "cafe", setAside: false, homeHasIt: true }),
+      expect.objectContaining({ id: "cafe", setAside: false, atHome: "held" }),
     ])
   })
 })

@@ -25,11 +25,12 @@ import { phoneVoiceHome } from "@/lib/voice-home"
 import type { VoiceHomeState } from "@/lib/voice-home/model"
 import { keptIn, retryable } from "@/lib/voice-home/model"
 
-import { homeLink, pairing } from "./index"
+import { pairing } from "./index"
 import { koreanEntriesHeld } from "./korean-record"
 import { lensEntriesHeld } from "./lens-record"
 import type { Pairing } from "./model"
 import { notesHeld } from "./notes"
+import { whenPairingKnown } from "./pairing-known"
 import { askAudio } from "./voice-audio"
 import { reported } from "./voice-report"
 import { refusedWhy } from "./words"
@@ -91,27 +92,11 @@ export function voiceRefusal(id: string): Refused | undefined {
 }
 
 /**
- * Calls `listener` once the pairing record has been read, at once if it
- * has: from then on `voiceKept` says no take's place is `unknown` (#3152).
- * My data reads this phone's side again then, by itself. Returns the
- * unsubscribe.
+ * `whenPairingKnown`, as a reader of places says it: from then on `voiceKept`
+ * says no take's place is `unknown` (#3152). My data reads this phone's side
+ * again then, by itself.
  */
-export function whenPlacesKnown(listener: () => void): () => void {
-  const link = homeLink()
-  const known = (): boolean => pairing(link.getSnapshot()).kind !== "reading"
-  if (known()) {
-    listener()
-    return (): void => undefined
-  }
-  let heard = false
-  const stop = link.subscribe(() => {
-    if (heard || !known()) return
-    heard = true
-    stop()
-    listener()
-  })
-  return stop
-}
+export const whenPlacesKnown = whenPairingKnown
 
 /** Where a take waiting to go home is kept, by whether this phone is paired. */
 const GOING_UNDER: Readonly<Record<Pairing["kind"], TakeKept>> = {

@@ -41,8 +41,7 @@ const runs: Array<KeptState> = [
 ]
 
 const facts = (over: Partial<LaneFacts> = {}): LaneFacts => ({
-  known: true,
-  paired: false,
+  pairing: "unpaired",
   held: {},
   refused: {},
   waiting: 0,
@@ -57,13 +56,12 @@ const facts = (over: Partial<LaneFacts> = {}): LaneFacts => ({
 
 function every(): Array<LaneFacts> {
   const all: Array<LaneFacts> = []
-  for (const paired of [false, true]) {
+  for (const pairing of ["reading", "unpaired", "paired"] as const) {
     for (const held of [{}, { sessions: 3, shelf: 1, jobs: 4 }]) {
       for (const run of runs) {
         all.push(
           facts({
-            known: run !== INITIAL_KEPT,
-            paired,
+            pairing,
             held,
             refused: { shelf: 2, aph: 1, jobs: 1 },
             waiting: 3,
@@ -76,11 +74,11 @@ function every(): Array<LaneFacts> {
     }
   }
   for (const serves of ["updating", "not-yet", "too-old"] as const) {
-    all.push(facts({ paired: true, waiting: 3, serves }))
+    all.push(facts({ pairing: "paired", waiting: 3, serves }))
   }
   all.push(
     facts({
-      paired: true,
+      pairing: "paired",
       waiting: 3,
       run: { ...INITIAL_KEPT, last: { kind: "unreachable", at: 1 } },
       away: { since: Date.UTC(2026, 10, 12, 20), now: Date.UTC(2026, 10, 13) },
@@ -156,6 +154,16 @@ describe("each lane's sharing words", () => {
     ])
   })
 
+  it("says of no row where its records are, held before or not, while the pairing is read (PO1)", () => {
+    for (const lane of Object.values(WORDS))
+      for (const held of [{}, { sessions: 3, jobs: 4, voice: 2 }]) {
+        const view = laneView(lane, facts({ pairing: "reading", held }))
+        expect(view.where).toBe("checking")
+        for (const row of view.rows)
+          expect(row).toMatchObject({ value: "Checking", on: "unread" })
+      }
+  })
+
   it("says partly on home once sent and not paired now", () => {
     const view = laneView(
       WORDS.practice,
@@ -173,7 +181,7 @@ describe("each lane's sharing words", () => {
     const view = laneView(
       WORDS.practice,
       facts({
-        paired: true,
+        pairing: "paired",
         held: { sessions: 3, shelf: 1, reflections: 4, prompts: 2 },
         refused: { shelf: 2 },
         run: { ...INITIAL_KEPT, last: { kind: "synced", at: 1 } },
@@ -196,7 +204,7 @@ describe("each lane's sharing words", () => {
   it("says kept on home, with nothing to tell, before the first send", () => {
     const view = laneView(
       WORDS.jobs,
-      facts({ paired: true, held: { jobs: 0 } })
+      facts({ pairing: "paired", held: { jobs: 0 } })
     )
     expect(view).toMatchObject({
       where: "kept",
@@ -211,7 +219,7 @@ describe("each lane's sharing words", () => {
 
   it("says a fault on this phone as the phone's, not home's", () => {
     const fault = facts({
-      paired: true,
+      pairing: "paired",
       run: { ...INITIAL_KEPT, last: { kind: "failed", why: "fault" } },
     })
     expect(laneView(WORDS.jobs, fault)).toMatchObject({
@@ -227,7 +235,7 @@ describe("each lane's sharing words", () => {
   it("says a voice note this phone failed to copy as the phone's, with what waits (LA14)", () => {
     const ran = (why: string, waiting: number): LaneFacts =>
       facts({
-        paired: true,
+        pairing: "paired",
         waiting,
         run: { ...INITIAL_KEPT, last: { kind: "failed", why } },
       })
@@ -235,7 +243,7 @@ describe("each lane's sharing words", () => {
       "Something on this phone went wrong. 1 voice note, idea, episode note or video waits on this phone and goes next time."
     )
     expect(
-      laneView(WORDS.voice, facts({ paired: true, waiting: 1 })).line
+      laneView(WORDS.voice, facts({ pairing: "paired", waiting: 1 })).line
     ).toBe(
       "1 voice note, idea, episode note or video waits on this phone. It goes to home while the app is open."
     )
@@ -243,7 +251,7 @@ describe("each lane's sharing words", () => {
 
   it("says home was busy, with what waits, for every lane", () => {
     const busy = facts({
-      paired: true,
+      pairing: "paired",
       waiting: 2,
       run: { ...INITIAL_KEPT, last: { kind: "failed", why: "busy" } },
     })
@@ -270,13 +278,16 @@ describe("each lane's sharing words", () => {
     ] as const
     for (const [serves, line] of cases) {
       expect(
-        laneView(WORDS.practice, facts({ paired: true, serves, run: failed }))
+        laneView(
+          WORDS.practice,
+          facts({ pairing: "paired", serves, run: failed })
+        )
       ).toMatchObject({ where: "kept", how: serves, line })
       expect(
         laneView(
           WORDS.practice,
           facts({
-            paired: true,
+            pairing: "paired",
             serves,
             run: { ...INITIAL_KEPT, last: { kind: "unreachable", at: 1 } },
           })
@@ -286,20 +297,20 @@ describe("each lane's sharing words", () => {
         laneView(
           WORDS.practice,
           facts({
-            paired: true,
+            pairing: "paired",
             serves,
             run: { ...INITIAL_KEPT, last: { kind: "forgotten" } },
           })
         ).how
       ).toBe("forgotten")
       expect(
-        laneView(WORDS.practice, facts({ paired: false, serves })).how
+        laneView(WORDS.practice, facts({ pairing: "unpaired", serves })).how
       ).toBeNull()
     }
     expect(
       laneView(
         WORDS.practice,
-        facts({ paired: true, serves: "fits", run: failed })
+        facts({ pairing: "paired", serves: "fits", run: failed })
       ).how
     ).toBe("fault")
   })
@@ -307,7 +318,7 @@ describe("each lane's sharing words", () => {
   it("says what aph holds aside, and what it shows before home answers", () => {
     const view = laneView(
       WORDS.aph,
-      facts({ paired: true, hidden: 2, pulled: false })
+      facts({ pairing: "paired", hidden: 2, pulled: false })
     )
     expect(view.notes).toEqual([
       "2 changes waiting here clash with home's record and aren't shown.",
@@ -435,10 +446,10 @@ describe("the routine's files in Korean", () => {
   it("gives every state of the mark its own pair of marks, and every mark a state", () => {
     const last = (run: KeptRun): KeptState => ({ ...INITIAL_KEPT, last: run })
     const kept = (run: KeptState, waiting = 0): LaneFacts =>
-      facts({ paired: true, waiting, run })
+      facts({ pairing: "paired", waiting, run })
     // One of each branch `laneView` can take.
     const states: ReadonlyArray<LaneFacts> = [
-      facts({ known: false }),
+      facts({ pairing: "reading" }),
       facts(),
       facts({ held: { aph: 3 } }),
       kept(INITIAL_KEPT),
@@ -453,14 +464,14 @@ describe("the routine's files in Korean", () => {
       kept(last({ kind: "failed", why: "refused" })),
       kept(last({ kind: "failed", why: "fault" })),
       facts({
-        paired: true,
+        pairing: "paired",
         run: last({ kind: "unreachable", at: 1 }),
         blocked: "name",
       }),
       kept(last({ kind: "failed", why: "an entry" })),
-      facts({ paired: true, serves: "updating" }),
-      facts({ paired: true, serves: "not-yet" }),
-      facts({ paired: true, serves: "too-old" }),
+      facts({ pairing: "paired", serves: "updating" }),
+      facts({ pairing: "paired", serves: "not-yet" }),
+      facts({ pairing: "paired", serves: "too-old" }),
     ]
     const views = states.map((f) => laneView(WORDS.aph, f))
     const marks = views.map((v) => `${v.where} ${v.how ?? "-"}`)
@@ -476,7 +487,7 @@ describe("the routine's files in Korean", () => {
     const view = laneView(
       WORDS.jobs,
       facts({
-        paired: true,
+        pairing: "paired",
         waiting: 1,
         run: { ...INITIAL_KEPT, last: { kind: "unpaired" } },
       })
@@ -499,7 +510,7 @@ describe("away from home (AW1)", () => {
     const view = laneView(
       WORDS.practice,
       facts({
-        paired: true,
+        pairing: "paired",
         waiting: 2,
         run: unreachable,
         away: { since, now: since + 60_000 },
@@ -512,7 +523,8 @@ describe("away from home (AW1)", () => {
 
   it("says home didn't answer when the phone is not away", () => {
     expect(
-      laneView(WORDS.practice, facts({ paired: true, run: unreachable })).word
+      laneView(WORDS.practice, facts({ pairing: "paired", run: unreachable }))
+        .word
     ).toBe("No answer")
   })
 })
@@ -521,7 +533,7 @@ describe("a request that couldn't reach home, though home may be there (NA1)", (
   it("is never said as away, even within the hold, and says which it was in the person's terms", () => {
     const blocked = (reason: "name" | "trust" | "door" | "held"): LaneFacts =>
       facts({
-        paired: true,
+        pairing: "paired",
         waiting: 2,
         // A run that met it, or one the link held back for it since.
         run: { ...INITIAL_KEPT, last: { kind: "unreachable", at: 2 } },

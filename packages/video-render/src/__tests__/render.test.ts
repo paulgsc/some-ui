@@ -278,20 +278,16 @@ describe("render", () => {
     expect(written).toEqual(shotTimes)
   }, 180_000)
 
-  it.each(MUSIC_MODES)(
-    "renders the music bed %s",
-    async (music) => {
-      const cut = everyMember()
-      const done = await render(
-        { ...cut, music, shots: cut.shots.slice(0, 2) },
-        series(),
-        ports,
-        { workDir: `work-${music}`, out: `out-${music}/video.mp4` }
-      )
-      expect(done.ok ? [] : done.problems).toEqual([])
-    },
-    60_000
-  )
+  it.each(MUSIC_MODES)("renders the music bed %s", async (music) => {
+    const cut = everyMember()
+    const done = await render(
+      { ...cut, music, shots: cut.shots.slice(0, 2) },
+      series(),
+      ports,
+      { workDir: `work-${music}`, out: `out-${music}/video.mp4` }
+    )
+    expect(done.ok ? [] : done.problems).toEqual([])
+  })
 
   /** `n` scenes of footage, each in by `transition` (the first by a cut). */
   const long = (n: number, transition: "crossfade" | "cut"): CutList =>

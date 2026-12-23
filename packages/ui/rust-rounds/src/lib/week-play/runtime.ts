@@ -47,6 +47,7 @@ import type {
   Player,
   PlaySlice,
   PlayStep,
+  HomeHolds,
 } from "@some-ui/voice-capture"
 import {
   audioRead,
@@ -114,7 +115,7 @@ export type RustWeekPorts = {
    * read when the week opens, after each Send and whenever the link says it
    * heard more (`onHomeHolds`), never asked of home.
    */
-  readonly homeHolds: (sent: WeekSent) => boolean
+  readonly homeHolds: (sent: WeekSent) => HomeHolds
   /** Calls `listener` whenever what `homeHolds` answers may have changed. Returns the stop. */
   readonly onHomeHolds: (listener: () => void) => () => void
   /**
@@ -434,6 +435,7 @@ export function createRustWeek(ports: RustWeekPorts): RustWeek {
     if (
       next.holds?.at === atHome.holds?.at &&
       next.last?.at === atHome.last?.at &&
+      next.unread === atHome.unread &&
       next.homeSaid === atHome.homeSaid &&
       next.elsewhere === atHome.elsewhere
     ) {
@@ -544,7 +546,6 @@ export function createRustWeek(ports: RustWeekPorts): RustWeek {
       readings.ask()
       lookHome(true)
       const stopHome = bundle.subscribe(() => lookHome())
-      const stopHeld = ports.onHomeHolds(() => lookHome(true))
       // A closed week reads home's own record once each opening (RR30): what
       // counted is home's to say, not the link's memory of it. The words of
       // the send it names are asked after. A week with an opening reads it
@@ -555,19 +556,40 @@ export function createRustWeek(ports: RustWeekPorts): RustWeek {
       // named by a send of the week home holds: only those can home's
       // record name, so its answer has judged each of them, and no other
       // (C786). The note and the send go home by separate lanes.
-      const named = new Set(
-        (sends.list() ?? [])
-          .filter((sent) => sent.week === week.id && ports.homeHolds(sent))
-          .flatMap((sent) => (sent.opening ?? []).map(({ take }) => take))
-      )
-      const held = ports.takes.takes
-        .getSnapshot()
-        .filter((take) => take.kept?.place === "home" && named.has(take.id))
-        .map((take) => take.id)
+      // Null while what home holds isn't read yet (PO1): read then, once the
+      // link says so, which is also when the ask below goes.
+      const askedAt = ports.now()
+      const namedNow = (): ReadonlySet<string> | null => {
+        const sent = (sends.list() ?? []).filter(
+          (each) => each.week === week.id
+        )
+        if (sent.some((each) => ports.homeHolds(each) === "unread")) return null
+        return new Set(
+          sent
+            .filter((each) => ports.homeHolds(each) === "held")
+            .flatMap((each) => (each.opening ?? []).map(({ take }) => take))
+        )
+      }
+      let named = namedNow()
+      const heldAsAsked = (): ReadonlyArray<string> =>
+        ports.takes.takes
+          .getSnapshot()
+          .filter(
+            ({ id, kept }) =>
+              kept?.place === "home" &&
+              named?.has(id) === true &&
+              // One this phone heard of since wasn't home's as it asked.
+              (kept.since === null || Date.parse(kept.since) <= askedAt)
+          )
+          .map(({ id }) => id)
+      const stopHeld = ports.onHomeHolds(() => {
+        named ??= namedNow()
+        lookHome(true)
+      })
       const asking =
         ports.homeRecord !== undefined && (closed || opening !== null)
           ? ports.homeRecord(week.id).then((said) => {
-              opening?.heardHome(said.opening, held)
+              opening?.heardHome(said.opening, heldAsAsked())
               if (!closed) return
               homeSaid = said.sent
               lookHome(true)
