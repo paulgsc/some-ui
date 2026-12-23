@@ -2,6 +2,7 @@ import { inMemoryStorage } from "@some-ui/core-utils"
 import type { HomeCall, KeyedStorage } from "@some-ui/core-utils"
 import { describe, expect, it, vi } from "vitest"
 
+import { UNREAD_RECORDS } from "@/test-support/unread-record"
 import { isFile } from "@/lib/jobs/files"
 import { exchangeJobs } from "@/lib/jobs/home"
 import type { PickRef } from "@/lib/jobs/model"
@@ -9,7 +10,7 @@ import { EMPTY } from "@/lib/jobs/model"
 import { NO_NOTICE } from "@/lib/jobs/notice"
 import type { NoticeAsked, NoticePort } from "@/lib/jobs/runtime"
 import { createJobsRuntime } from "@/lib/jobs/runtime"
-import { STORAGE_KEY, writeStored } from "@/lib/jobs/stored"
+import { openStored, STORAGE_KEY, writeStored } from "@/lib/jobs/stored"
 import { draftVoice, formTakes } from "@/lib/jobs/voice-forms"
 
 import { digest, ports, run } from "./fixture"
@@ -140,6 +141,29 @@ describe("createJobsRuntime", () => {
     expect(runtime.read(ref)).toBe(false)
   })
 
+  it.each(UNREAD_RECORDS)(
+    "SWP1: removes no note's audio at a start whose record %s",
+    async (_, spoil) => {
+      const p = ports()
+      const note = { mimeType: "audio/webm", durationMs: 3_000, owner: "o" }
+      writeStored(p.storage, { ...EMPTY, voice: [{ ...note, id: "v1" }] })
+      await p.audio.put("v1", new Blob(["opus"]))
+      await p.audio.put("v2", new Blob(["opus"]))
+      spoil(p.storage, "some-ui:jobs", "some-ui:jobs:unreadable:")
+      createJobsRuntime(p).sweep()
+      await settle()
+      expect(await p.audio.ids()).toEqual(["v1", "v2"])
+      // Nor at the next, over the record begun since.
+      const begun = createJobsRuntime(p)
+      begun.open(blob(JSON.stringify(digest("2026-10-18"))))
+      await settle()
+      expect(openStored(p.storage).kind).toBe("kept")
+      createJobsRuntime(p).sweep()
+      await settle()
+      expect(await p.audio.ids()).toEqual(["v1", "v2"])
+    }
+  )
+
   it("lets a voice note's audio go on home's word alone, never on its file's filing (LG1)", async () => {
     const p = ports()
     const note = { mimeType: "audio/webm", durationMs: 3_000, owner: "o" }
@@ -178,7 +202,7 @@ describe("createJobsRuntime", () => {
     await settle()
     expect(await p.audio.ids()).toEqual(["v2"])
     expect(runtime.getSnapshot().state.voice.map((n) => n.id)).toEqual(["v2"])
-    // What nothing names any more is swept; a note still listed stays.
+    // The sweep leaves a note still listed.
     runtime.sweep()
     await settle()
     expect(await p.audio.ids()).toEqual(["v2"])

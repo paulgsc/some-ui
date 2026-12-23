@@ -147,7 +147,6 @@ export function ports(overrides: Partial<JobsPorts> = {}): JobsPorts {
     storage: inMemoryStorage(),
     audio: memoryShelf(),
     saving: () => undefined,
-    isSaving: () => false,
     startRecording: simulatedMicrophone({ now: Date.now }).startRecording,
     owner: microphoneOwner(),
     player: simulatedPlayer(),

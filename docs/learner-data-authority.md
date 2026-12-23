@@ -1135,7 +1135,8 @@ the phone, `sent` lists none before its release, and only a waiting take is
 deleted); and a take with no scene (`lib/library-takes`, ST32, #2590) as a
 Studio note named by its own id (`take:<id>`), by when it was taken. That a note's audio is copied
 once, before the record names it, that the copy goes once home holds the
-note and stays when home refused it, and that a copy nothing names is swept
+note and stays when home refused it, and that no copy is removed
+because nothing names it, only once it was let go (SWP1)
 (`lib/voice-home/__tests__/runtime.test.ts`); that a note counts as home's
 only once home answers with its SHA-256, that a replay counts as held, that
 other audio under its id or a field home won't take is a refusal kept and

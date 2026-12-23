@@ -4,6 +4,7 @@
  * where each is kept (`reflectionNotesKept`), and letting reflections go with
  * their audio. Phone-only (`build.paths.ts`).
  */
+import { localStorageOrNull } from "@some-ui/core-utils"
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 import { SOUNDBITE_BITS_PER_SECOND } from "@some-ui/soundbites/contract"
 import type {
@@ -13,7 +14,10 @@ import type {
 } from "@some-ui/voice-capture"
 import { micRecorder, ON_PHONE, savingShelf } from "@some-ui/voice-capture"
 
+import type { Reflection } from "@/lib/session-reflection"
 import { reflections } from "@/lib/session-reflection"
+import type { SoundShelf } from "@/lib/sound-let-go"
+import { letGoNoted } from "@/lib/sound-let-go"
 import { setAsideOwing } from "@/lib/voice-marks"
 
 import { REFLECTION_AUDIO_MAX_BYTES } from "./budget"
@@ -57,7 +61,7 @@ export type ReflectionVoice = {
   /**
    * Lets these go, and their audio with them; false, keeping both, if the
    * list would not store the removal. Audio that fails to go is left for
-   * `sweepOrphans`: once its reflection is gone, nothing names it.
+   * `sweepOrphans`, its removal noted (SWP1).
    */
   readonly letGoReflections: (ids: ReadonlyArray<string>) => boolean
   /**
@@ -69,11 +73,10 @@ export type ReflectionVoice = {
    */
   readonly letGoDeletedReflections: (ids: ReadonlyArray<string>) => boolean
   /**
-   * Each half without the other, cleared so the shelf and the list agree:
-   * audio no reflection names (the app closed between the two removals) or
-   * whose recording home deleted for good (`letGoDeletedReflections`), and a
-   * voice reflection whose audio never landed (its save failed, and so did
-   * taking it back out). Best effort, and nothing waits on it.
+   * Finishes letting go of audio: a removal that was cut short (SWP1), or of
+   * a recording home deleted for good (`letGoDeletedReflections`); and lets
+   * go of a voice reflection whose audio never landed (its save failed, and
+   * so did taking it back out). Best effort, and nothing waits on it.
    */
   readonly sweepOrphans: () => void
 }
@@ -101,7 +104,9 @@ export function reflectionVoice(
     if (!writing) for (const listener of settledListeners) listener()
   }
 
-  const reflectionAudio = shelf.shelf
+  let onShelf: SoundShelf | null = null
+  const reflectionAudio = (): SoundShelf =>
+    (onShelf ??= letGoNoted(localStorageOrNull, "reflections", shelf.shelf()))
 
   function phoneVoiceNote(
     sessionId: string,
@@ -167,20 +172,24 @@ export function reflectionVoice(
 
   function sweepOrphans(): void {
     const audio = reflectionAudio()
+    const gone = (r: Reflection): boolean =>
+      r.body.kind === "voice" && r.body.deletedAt !== undefined
+    const read = (): ReadonlyArray<Reflection> => reflections.getSnapshot().kept
     audio
-      .ids()
+      .finish(() =>
+        read()
+          .filter((r) => !gone(r))
+          .map((r) => r.id)
+      )
+      .then(() => audio.ids())
       .then(async (ids) => {
         // Read after the ids: a reflection kept meanwhile names its audio.
-        const { kept } = reflections.getSnapshot()
-        const named = new Set(
-          kept
-            .filter(
-              (r) => r.body.kind !== "voice" || r.body.deletedAt === undefined
-            )
-            .map((r) => r.id)
-        )
+        const kept = read()
         const stored = new Set(ids)
-        await audio.remove(ids.filter((id) => !named.has(id)))
+        // One home deleted for good, its audio still here (HEARD4).
+        await audio.remove(
+          kept.filter((r) => gone(r) && stored.has(r.id)).map((r) => r.id)
+        )
         // Saving now, or saved since the ids were read: not silent. A save
         // starts with its reflection kept, so one in `kept` is past that.
         const silent: Array<string> = []

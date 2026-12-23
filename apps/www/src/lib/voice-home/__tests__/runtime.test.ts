@@ -4,13 +4,14 @@
  * to wait, and each copy saying how it ended; a copy kept until home holds
  * its note, noting when this phone heard so (MIC3), and kept for good when
  * home refuses it; the record read back on
- * the next launch; and the sweep clearing only copies nothing names.
+ * the next launch; and the sweep clearing only copies let go.
  */
 import { memoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
 import type { BlobShelf } from "@some-ui/voice-capture"
 import { ShelfFullError } from "@some-ui/voice-capture"
 import { describe, expect, it, vi } from "vitest"
 
+import { UNREAD_RECORDS } from "@/test-support/unread-record"
 import type { Pairing } from "@/lib/home-link/model"
 import { READING } from "@/lib/home-link/model"
 import type { VoiceOut } from "@/lib/voice-home/model"
@@ -129,7 +130,7 @@ describe("the voice notes on their way home", () => {
     expect(home.getSnapshot().heldAt).toEqual({ n1: HEARD })
   })
 
-  it("reads its record back on the next launch, and sweeps only copies nothing names", async () => {
+  it("reads its record back on the next launch, and keeps every copy", async () => {
     const storage = memoryStorage()
     const s = shelf()
     const first = createVoiceHome({ storage, shelf: s, encode, now })
@@ -146,10 +147,66 @@ describe("the voice notes on their way home", () => {
     const next = createVoiceHome({ storage, shelf: s, encode, now })
     expect(next.getSnapshot()).toEqual(first.getSnapshot())
     next.sweep()
-    await vi.waitFor(() => {
-      expect([...s.held.keys()].sort()).toEqual(["n1", "n2"])
+    await new Promise((resolve) => {
+      setTimeout(resolve, 5)
     })
+    expect([...s.held.keys()].sort()).toEqual(["n1", "n2", "stray"])
   })
+
+  it("lets go at once of a copy home came to hold while it was being made", async () => {
+    const s = shelf()
+    const { put } = s
+    let room = false
+    let land = (): void => undefined
+    s.put = async (id, blob): Promise<void> => {
+      if (!room) throw new ShelfFullError()
+      await new Promise<void>((resolve) => {
+        land = resolve
+      })
+      await put(id, blob)
+    }
+    const home = createVoiceHome({
+      storage: memoryStorage(),
+      shelf: s,
+      encode,
+      now,
+    })
+    home.follow(pairing)
+    // No room for a copy: it goes straight, as a second pass tries again.
+    expect(await home.copy(note("n1"), new Blob(["a"]))).toBe("roomless")
+    room = true
+    const copying = home.copy(note("n1"), new Blob(["a"]))
+    home.keeping.answered({
+      kind: "held",
+      id: "n1",
+      pairing: PAIRING,
+    })
+    land()
+    expect(await copying).toBe("copied")
+    expect([...s.held.keys()]).toEqual([])
+  })
+
+  it.each(UNREAD_RECORDS)(
+    "SWP1: sweeps no copy at a start whose record %s",
+    async (_, spoil) => {
+      const storage = memoryStorage()
+      const s = shelf()
+      const first = createVoiceHome({ storage, shelf: s, encode, now })
+      await first.copy(note("n1"), new Blob(["a"]))
+      s.held.set("n2", new Blob(["b"]))
+      spoil(storage, "some-ui:voice-home", "some-ui:voice-home.unreadable.")
+      // Each start writes a record of its own once it knows its pairing.
+      for (const _start of [1, 2]) {
+        const next = createVoiceHome({ storage, shelf: s, encode, now })
+        next.sweep()
+        next.follow(pairing)
+        await new Promise((resolve) => {
+          setTimeout(resolve, 5)
+        })
+        expect([...s.held.keys()].sort()).toEqual(["n1", "n2"])
+      }
+    }
+  )
 
   it("counts no copy the record can't keep in storage, and lets its audio go", async () => {
     for (const storage of [
@@ -312,10 +369,12 @@ describe("a note home refused, tried again (GWB23)", () => {
     expect(next.getSnapshot().refused).toMatchObject([
       { id: "n1", retrying: true },
     ])
-    s.held.set("stray", new Blob(["z"]))
+    // One let go before, its removal cut short, goes.
+    s.held.set("gone", new Blob(["z"]))
+    storage.setItem("some-ui:sound-let-go:voice-home", '["gone","n1"]')
     next.sweep()
     await vi.waitFor(() => {
-      expect(s.held.has("stray")).toBe(false)
+      expect(s.held.has("gone")).toBe(false)
     })
     expect(s.held.has("n1")).toBe(true)
     // Its store offers it again, its fields as they are now.

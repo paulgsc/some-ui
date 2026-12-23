@@ -25,7 +25,7 @@ const desk = patternDesk({
   limits: { max: VIDEO_NOTE_TAKES_MAX, maxMs: MAX_MS },
 })
 
-/** Audio no take names, and a take whose audio never landed. */
+/** Finishes letting go of audio cut short (SWP1), and lets go of a take without any. */
 export const sweepVideoNoteTakes = desk.sweep
 
 /** The desk, for the download and the wipe (`./runtime`). */

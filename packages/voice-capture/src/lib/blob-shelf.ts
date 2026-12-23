@@ -90,7 +90,7 @@ export function blobShelf({
 /**
  * A shelf opened at its first use, once per page load, beside the ids whose
  * audio is still being written: not yet named by the list that keeps them,
- * so a sweep for orphans must pass them over.
+ * so what looks for a take without audio must pass them over.
  */
 export function savingShelf(options: { dbName: string; maxBytes: number }): {
   shelf: () => BlobShelf
