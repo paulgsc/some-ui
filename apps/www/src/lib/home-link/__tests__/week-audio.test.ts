@@ -4,16 +4,19 @@
  * LG1 (#3997): the takes of Rust Rounds' week and of the interview week, on
  * their own desks, from home's word to a play from home. Only the audio of a
  * take home holds leaves this phone, never that of one still waiting for its
- * week's Send; the take stays listed, on home, whatever the pairing says
- * next; and it plays home's copy, or its row says where it is.
+ * week's Send; the take stays listed, never as on this phone, whatever the
+ * pairing says next; and it plays home's copy, or its row says where it is.
  */
 import type { BlobShelf } from "@some-ui/voice-capture"
-import { takeItemView } from "@some-ui/voice-capture"
+import { ON_PHONE, takeItemView } from "@some-ui/voice-capture"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
+import { exchangeJobsLane } from "@/lib/home-link/interview"
 import { holdOffline } from "@/lib/home-link/voice-held"
 import { letGoHeld } from "@/lib/home-link/voice-let-go"
-import { interviewDesk } from "@/lib/interview-week"
+import { interviewDesk, phoneInterviews } from "@/lib/interview-week"
+import { fakePorts, WEEK } from "@/lib/interview-week/__tests__/fixture"
+import { createInterviewWeek } from "@/lib/interview-week/runtime"
 import { TAKES_KEY } from "@/lib/interview-week/store"
 import { rustWeekDesk } from "@/lib/rust-rounds"
 import type * as TakesDesk from "@/lib/takes-desk"
@@ -53,6 +56,10 @@ vi.mock("@/lib/voice-home", () => ({
     getSnapshot: (): unknown => ({ ...INITIAL_VOICE_HOME, held: fakes.held }),
     subscribe: () => (): void => undefined,
   }),
+}))
+// The Jobs record's half of the lane is its own test's.
+vi.mock("@/lib/jobs/home", () => ({
+  exchangeJobs: (): Promise<unknown> => Promise.resolve({ kind: "synced" }),
 }))
 vi.mock("@/lib/home-link/voice-audio", () => ({
   askAudio: (id: string): Promise<Blob | null> => {
@@ -100,7 +107,7 @@ describe.each([
     desk: interviewDesk,
     key: TAKES_KEY,
     db: "some-ui.interview-week-takes",
-    line: "2026-w52:about-you",
+    line: "2026-w52:read:home-first",
   },
 ])(
   "LG1 (#3997): the audio of $week week's takes",
@@ -162,10 +169,88 @@ describe.each([
       pattern.stopPlaying()
 
       // Unpaired or paired anew, no home is known to hold it (HP1): its audio
-      // is still not here, so the row never says it is.
+      // is still not here, which the row says (`keptSaid`).
       fakes.held = []
       holdOffline()
-      expect(row()).toMatchObject({ take: { kept: { place: "home" } } })
+      expect(row()).toMatchObject({ take: { kept: ON_PHONE, away: true } })
     })
   }
 )
+
+it("never lets a question's take go on home's first word alone (IA1)", async () => {
+  localStorage.clear()
+  const shelf = shelfOf("some-ui.interview-week-takes")
+  await shelf.put("q1", new Blob(["q1"]))
+  deskList(TAKES_KEY, Number.POSITIVE_INFINITY).add(
+    take("q1", "2026-w52:about-you")
+  )
+  fakes.held = ["q1"]
+  holdOffline()
+  letGoHeld()
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  expect(await shelf.ids()).toContain("q1")
+})
+
+it("lets a question's take go in the interview lane's run, once its week closed and home names it (IA1)", async () => {
+  localStorage.clear()
+  const shelf = shelfOf("some-ui.interview-week-takes")
+  await shelf.remove(await shelf.ids())
+  const list = deskList(TAKES_KEY, Number.POSITIVE_INFINITY)
+  for (const id of ["first", "middle"]) {
+    await shelf.put(id, new Blob([id]))
+    list.add(take(id, `${WEEK.id}:conflict`))
+  }
+  phoneInterviews().hold({ weeks: [{ week: WEEK, sha256: "s" }], unread: [] })
+  fakes.held = ["first", "middle"]
+  const said = (path: string): unknown => {
+    if (path.endsWith("/record")) return { closed: true }
+    if (path.startsWith("/voice-notes/kept")) {
+      return {
+        notes: [
+          { id: "first", playsBack: true, recordingLetGoAt: null },
+          { id: "middle", playsBack: false, recordingLetGoAt: WEEK.due },
+        ],
+      }
+    }
+    return { weeks: [] }
+  }
+  vi.setSystemTime(Date.parse(WEEK.due) + 60_000)
+  try {
+    await exchangeJobsLane(
+      (_method, path) =>
+        Promise.resolve({ status: 200, body: JSON.stringify(said(path)) }),
+      "pairing-1"
+    )
+  } finally {
+    vi.useRealTimers()
+  }
+  expect(await shelf.ids()).toEqual(["middle"])
+})
+
+it("ends Play all at a take home can't give back, so what its row says of it stands", async () => {
+  localStorage.clear()
+  const list = deskList(TAKES_KEY, Number.POSITIVE_INFINITY)
+  for (const { id } of WEEK.cards) {
+    list.add(take(id, `${WEEK.id}:read:${id}`, { onHome: true }))
+  }
+  holdOffline()
+  const desk = interviewDesk.phone()
+  desk.recount()
+  const run = createInterviewWeek(
+    fakePorts({
+      takes: desk,
+      now: () => Date.parse(WEEK.opens) + 3_600_000,
+    }).ports
+  )
+  const detach = run.attach()
+  run.dispatch({ type: "review" })
+  run.dispatch({ type: "playAll" })
+  const [first] = WEEK.cards
+  await vi.waitFor(() => {
+    expect(desk.pattern.getSnapshot().unplayable).toBe(first.id)
+  })
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  expect(fakes.asked).toEqual([first.id])
+  expect(run.bundle.getSnapshot().playAll).toBeNull()
+  detach()
+})

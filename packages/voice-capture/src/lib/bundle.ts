@@ -397,7 +397,12 @@ export type BundleEvent<K extends BundleKind> =
   | { readonly type: "takes"; readonly takes: ReadonlyArray<PatternTake> }
   | { readonly type: "busy"; readonly busy: boolean }
   | { readonly type: "ended"; readonly ended: TakeEnded }
-  | { readonly type: "playing"; readonly take: string | null }
+  | {
+      readonly type: "playing"
+      readonly take: string | null
+      /** The last Play brought no audio. */
+      readonly missed?: true
+    }
   | { readonly type: "reach"; readonly reach: HomeReach }
   | { readonly type: "draftKept"; readonly kept: boolean }
   /** Send's outcome: the record as kept, or null when it couldn't be. */
@@ -975,7 +980,8 @@ export function bundleMachine<K extends BundleKind>(
         if (state.playAll !== null) return hushed(state)
         const queue = items.flatMap((item) => {
           const take = currentTake(state, item)
-          return take === null ? [] : [take.id]
+          // One deleted for good has nothing to play.
+          return take === null || take.deleted !== undefined ? [] : [take.id]
         })
         const [first, ...rest] = queue
         if (first === undefined) return same(state)
@@ -1287,6 +1293,9 @@ export function bundleMachine<K extends BundleKind>(
         if (event.take === state.playing) return same(state)
         const next = { ...state, playing: event.take }
         // Play all: the take that played ended, so the next one plays.
+        // One that brought no audio ends it, so what its row says of it is
+        // heard, rather than each of the rest failing in turn.
+        if (event.missed === true) return same({ ...next, playAll: null })
         if (event.take === null && state.playAll !== null) {
           const [first, ...rest] = state.playAll
           return first === undefined
@@ -1451,7 +1460,10 @@ export function bundleMachine<K extends BundleKind>(
     answered,
     answeredCount,
     canPlayAll: (state: Read<K>): boolean =>
-      items.some((item) => currentTake(state, item) !== null),
+      items.some((item) => {
+        const take = currentTake(state, item)
+        return take !== null && take.deleted === undefined
+      }),
     standsBeside: (state: Read<K>, item: I): boolean =>
       typedBeside(state, item) !== null,
     missing,

@@ -213,6 +213,8 @@ function saidOf(
   // While this item's take is under way, the button says how it goes.
   if (snapshot.take.kind !== "idle" && isOf(answers, snapshot.answers))
     return null
+  // Its own row says that it couldn't play, and one thing is said at a time.
+  if (snapshot.unplayable !== null && mine(snapshot.unplayable)) return null
   if (snapshot.setAside !== null && mine(snapshot.setAside.id)) {
     return { kind: "setAside", place: snapshot.setAside.place }
   }

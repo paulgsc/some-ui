@@ -15,6 +15,7 @@ import type {
   TakeRowView,
 } from "@some-ui/voice-capture"
 import {
+  keptSaid,
   microphoneOwner,
   TAKE_ENDING_WORDS,
   TAKE_WORDS,
@@ -379,6 +380,15 @@ describe("the take button, row and list", () => {
       expect(screen.getByRole("alert")).toHaveTextContent(line)
     }
   )
+
+  it("never says a take whose audio left is on this phone", () => {
+    for (const place of ["phone", "going", "refused", "unknown"] as const) {
+      expect(keptSaid(TAKE_WORDS, { place }, true)).toBe(TAKE_WORDS.place.away)
+    }
+    expect(keptSaid(TAKE_WORDS, { place: "home", since: null }, true)).toBe(
+      TAKE_WORDS.place.home
+    )
+  })
 
   it("says a take that never left the phone is unsent, and offers Delete in Let go's place (ST26)", () => {
     const letGo = vi.fn()

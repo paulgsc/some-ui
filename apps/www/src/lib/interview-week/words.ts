@@ -405,6 +405,6 @@ export const INTERVIEW_WORDS = {
       `Home holds a send from ${weekday(at)} ${clock(at)} that isn't on this phone, so its takes can't be shown here.${mine === null ? "" : ` Your send from ${weekday(mine)} ${clock(mine)} is shown below.`}`,
     /** A send made on this phone that home's record says it didn't have by the deadline. */
     late: (at: string): string =>
-      `Your send from ${weekday(at)} ${clock(at)} didn't reach home before the deadline, so it doesn't count. It stays on this phone.`,
+      `Your send from ${weekday(at)} ${clock(at)} didn't reach home before the deadline, so it doesn't count. Its takes are kept.`,
   },
 } as const

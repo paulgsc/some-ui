@@ -103,7 +103,9 @@ export const TakeRow = ({
               take.kept !== null && (
                 <span className="text-muted-foreground">
                   {" · "}
-                  {row.unsent ? words.place.unsent : keptSaid(words, take.kept)}
+                  {row.unsent
+                    ? words.place.unsent
+                    : keptSaid(words, take.kept, take.away)}
                 </span>
               )
             )}

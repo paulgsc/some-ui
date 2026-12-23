@@ -2409,7 +2409,7 @@
             },
             {
               "class": "structural",
-              "says": "The takes of Rust Rounds' week and of the interview week leave the phone's room once home holds them, as Rust Rounds' notes do (LG1, apps/www/src/lib/home-link/__tests__/week-audio.test.ts; some-ui#3997), so with home in reach none of the three adds up on the phone. What home doesn't hold yet has no limit of its own: a phone kept away from home for long can still fill with them, and then refuses a new save, losing nothing kept.",
+              "says": "The audio of the takes of Rust Rounds' week and of the interview week leaves the phone once home keeps it for good, as Rust Rounds' notes' does (LG1 and IA1, apps/www/src/lib/home-link/__tests__/week-audio.test.ts and interview-audio.test.ts; some-ui#3997). With home in reach, only the interview takes home let go of itself at a week's close add up on the phone. What home doesn't hold yet has no limit of its own: a phone kept away from home for long can still fill with them, and then refuses a new save, losing nothing kept.",
               "ref": "some-ui:apps/www/src/lib/home-link/voice-let-go.ts"
             },
             {
@@ -5356,7 +5356,7 @@
     {
       "store": "phone:interview-week-takes",
       "class": "record",
-      "growth": "Per take on an interview week's question or read (IW5, up to three minutes at 32 kbps, ~720 KB; C735): one current take a card, waiting on the phone until the week is sent (`send: on-confirm`), then going home as an interview voice note (IW1); a card said again after a send keeps the take sent, set apart, beside the new one, so a card can hold a few; a take let go before it is sent is deleted for good; once home holds a take its audio leaves the phone (`audioLeaves`, LG1, C2812; some-ui#3997), the take staying listed and playing from home; no count of its own (max = +Infinity), so takes home does not hold yet grow until the device's measured room (withRoom, the 25 MiB pool) refuses one; none is evicted to make room (`some-ui:interview-week.takes`, `some-ui.interview-week-takes`).",
+      "growth": "Per take on an interview week's question or read (IW5, up to three minutes at 32 kbps, ~720 KB; C735): one current take a card, waiting on the phone until the week is sent (`send: on-confirm`), then going home as an interview voice note (IW1); a card said again after a send keeps the take sent, set apart, beside the new one, so a card can hold a few; a take let go before it is sent is deleted for good; a read's audio leaves the phone once home holds it, and a question's once home says it keeps the recording after the week closed (IA1) (`audioLeaves`, LG1, C2812; some-ui#3997), the take staying listed and playing from home; no count of its own (max = +Infinity), so takes home does not hold yet grow until the device's measured room (withRoom, the 25 MiB pool) refuses one; none is evicted to make room (`some-ui:interview-week.takes`, `some-ui.interview-week-takes`).",
       "family": "what-is-kept"
     },
     {

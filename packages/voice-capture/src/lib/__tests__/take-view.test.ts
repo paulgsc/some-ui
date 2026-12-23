@@ -269,6 +269,12 @@ describe("one item's takes", () => {
     })
     expect(takeItemView(aside, takes, "card-2", ONE).said).toBeNull()
     expect(takeItemView(aside, takes, "card-1", ONE).current).toEqual([])
+    // One thing is said at a time: a take that couldn't play, over what was
+    // last said of its item.
+    const both = { ...IDLE, ended: ended("short"), unplayable: "t2" }
+    expect(
+      takeItemView(both, [taken("t2", "02")], "card-1", ONE).said
+    ).toBeNull()
     const listed = [
       taken("t2", "02"),
       taken("t3", "03", { standing: "earlier" }),
@@ -364,6 +370,7 @@ function everyLine(): Array<string> {
     ...said.map((line) => takeSaid(w, line)),
     w.unplayable,
     w.unplayableAway,
+    w.place.away,
     ...REASONS.map((reason) => w.ended.blocked(reason)),
     w.elapsed(12_000, 60_000),
     w.left(48_000),

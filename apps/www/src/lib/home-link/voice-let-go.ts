@@ -22,9 +22,13 @@
  *   (`./on-drive`: a Build Journal session's list of Drive's takes, which
  *   home matches by SHA-256; home never reaches Drive). The audio
  *   of a Rust Rounds note, of a take of Rust Rounds' week and of one of the
- *   interview week leaves only once home holds it, its take staying listed
- *   and marked as heard from home first (RR6, #3997, `lib/takes-desk`'s
- *   `letGo`).
+ *   interview week leaves only once home has answered that note's `PUT` with
+ *   the SHA-256 of the very bytes this phone sent (`lib/voice-home/home.ts`'s
+ *   `exchangeVoice`), under the pairing this phone holds now (HP1), its take
+ *   staying listed and marked as heard from home first (RR6, #3997,
+ *   `lib/takes-desk`'s `letGo`); a question's take of the interview week
+ *   only once home has said it keeps the recording after the week closed
+ *   (IA1, `./interview-audio`).
  * - _Family:_ every share kind (reflections; the study-context export with
  *   its soundbites, grammar-lens entries and takes, and LeetType answers and
  *   takes; Studio takes) and every cap that makes room (soundbites, lens
@@ -73,8 +77,7 @@
  *   and for Rust Rounds' notes and both weeks' takes
  *   `lib/takes-desk/__tests__/audio-leaves.test.ts`
  *   ("LG1 (RR6)": only a note home holds lets its audio go, its take stays
- *   listed and plays from home, and a mark not stored lets nothing go; one
- *   waiting for its Send stays) and
+ *   listed and plays from home, and a mark not stored lets nothing go) and
  *   `lib/home-link/__tests__/week-audio.test.ts` ("LG1 (#3997)": each week's
  *   desk, from home's word to a play from home),
  *   and for the session budget
@@ -105,6 +108,7 @@ import { phoneVoiceHome } from "@/lib/voice-home"
 import type { VoiceOf } from "@/lib/voice-home/model"
 
 import { pairing } from "./index"
+import { mayLeave } from "./interview-audio"
 import { candidates } from "./voice-candidates"
 import { heldIds } from "./voice-held"
 import { oweMarks } from "./voice-marks-owed"
@@ -260,8 +264,9 @@ export function letGoHeld(): void {
     phoneSceneVoice(),
   ]
   for (const store of stores) void store.letGo(holds)
-  for (const desk of [rustRoundsDesk, rustWeekDesk, interviewDesk]) {
-    desk.letGo(holds).catch(reported)
-  }
+  rustRoundsDesk.letGo(holds).catch(reported)
+  rustWeekDesk.letGo(holds).catch(reported)
+  // Its questions' takes wait for the week to close (IA1).
+  interviewDesk.letGo(mayLeave(interviewDesk.kept(), holds)).catch(reported)
   studioKeeping()?.letGoHeldTakes(holds).catch(reported)
 }

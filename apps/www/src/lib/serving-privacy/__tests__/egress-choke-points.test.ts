@@ -419,6 +419,9 @@ const AUDIO_SENDS = [['"GET"', "audioPath(id)"]]
 /** IA2: what the voice lane asks of an interview take home refuses. */
 const WENT_AT_CLOSE = "lib/home-link/went-at-close.ts"
 
+/** IA1: what the interview lane asks before a question's recording leaves. */
+const INTERVIEW_AUDIO = "lib/home-link/interview-audio.ts"
+
 /** LA8, MD2: the read of what home keeps, and the one request it may send. */
 const KEPT_READ = "lib/home-link/kept-read.ts"
 const KEPT_SENDS = [
@@ -1092,7 +1095,7 @@ describe("LA8: the phone reaches home through one module", () => {
     expect(readers).toEqual(["lib/my-data/index.ts"])
   })
 
-  it("sends nothing from the read of what home keeps but one GET of /voice-notes/kept and one of /subjects/me/kept, and only My data asks it, a lane naming its path alone (MD2, MD2b, IA2)", () => {
+  it("sends nothing from the read of what home keeps but one GET of /voice-notes/kept and one of /subjects/me/kept, and only My data asks it, a lane naming its path alone (MD2, MD2b, IA1, IA2)", () => {
     expect(sendCalls(KEPT_READ, read(KEPT_READ))).toEqual(KEPT_SENDS)
     expect(read(KEPT_READ)).toContain('"/voice-notes/kept"')
     const readers = sourceFiles()
@@ -1100,11 +1103,22 @@ describe("LA8: the phone reaches home through one module", () => {
       .filter((f) =>
         /from "\.\/kept-read"|from "@\/lib\/home-link\/kept-read"/.test(read(f))
       )
-    expect(readers.sort()).toEqual([WENT_AT_CLOSE, "lib/my-data/index.ts"])
+    expect(readers.sort()).toEqual([
+      INTERVIEW_AUDIO,
+      WENT_AT_CLOSE,
+      "lib/my-data/index.ts",
+    ])
     expect(sendCalls(WENT_AT_CLOSE, read(WENT_AT_CLOSE))).toEqual([
       ['"GET"', "keptPath(of, id)"],
     ])
     expect(read(WENT_AT_CLOSE)).toContain(
+      'import { keptPath } from "./kept-read"'
+    )
+    expect(sendCalls(INTERVIEW_AUDIO, read(INTERVIEW_AUDIO)).sort()).toEqual([
+      ['"GET"', "`${weekPath(week)}/record`"],
+      ['"GET"', 'keptPath("interview", next)'],
+    ])
+    expect(read(INTERVIEW_AUDIO)).toContain(
       'import { keptPath } from "./kept-read"'
     )
   })

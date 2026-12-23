@@ -872,8 +872,8 @@ declared (checked by reading every call site and by the tests named).
   call `look`, `keepFromHome` or `keepManyFromHome` but on a press; one that has
   `kept-read.ts` send anything but one `GET` of `keptPath(of, note)` per ask and,
   on the overview alone, one `GET /subjects/me/kept`, lets
-  anything but `lib/my-data` read it (the voice lane names `keptPath` for a
-  request of its own, IA2), or has `lib/my-data` ask it but when a
+  anything but `lib/my-data` read it (the voice and interview lanes name
+  `keptPath` for a request of their own, IA1, IA2, LA15), or has `lib/my-data` ask it but when a
   My data page opens or is dragged down, or after a delete's receipt but through `refreshShown`
   (`lib/my-data/runtime.ts`), or has `refreshShown` ask while no page reads
   the snapshot, or ask again but while the link is
@@ -1718,6 +1718,11 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   `lib/home-link/week-sends.ts` that makes `sendWeeks` ask home anything else,
   `PUT` a week whose record it hasn't read in the same turn, or do anything to
   the phone's sends but add the one that stands on home after its last; a hunk to
+  `lib/home-link/interview-audio.ts` that has `letGoQuestions` ask home
+  anything but, for each week closed on this phone's clock and not settled,
+  one `GET` of its record and then at most four `GET /voice-notes/kept` a run,
+  each naming one of this phone's own notes, or lets a question's audio go on
+  any word but that list's (IA1, #3997); a hunk to
   `@some-ui/rust-rounds`'s `lib/kept-home` that names an item other than a
   week sent, a paste kept, a sitting of the log or an ask of its routine as
   kept, or with another body; a hunk to `@some-ui/rust-rounds`'s `lib/weeks` that

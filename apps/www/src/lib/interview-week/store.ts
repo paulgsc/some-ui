@@ -26,6 +26,7 @@ const WEEKS_KEY = "some-ui:interview-week.weeks"
 const DRAFTS_KEY = "some-ui:interview-week.drafts"
 export const SENT_KEY = "some-ui:interview-week.sent"
 const LADDER_KEY = "some-ui:interview-week.ladder"
+const SETTLED_KEY = "some-ui:interview-week.recordings-settled"
 const PACE_KEY = "some-ui:interview-week.band-pace"
 
 /** The desk of the week's takes (`./index`). */
@@ -131,6 +132,33 @@ export type LadderStore = {
   readonly read: () => Ladder
   /** Keeps `ladder` as the week's, beside every other week's; false when not kept. */
   readonly write: (ladder: Ladder) => boolean
+}
+
+const readSettled = readJson((value) => {
+  const parsed = z.array(z.string()).safeParse(value)
+  return parsed.success ? parsed.data : null
+})
+
+/**
+ * The closed weeks home has said, take by take, which recordings it still
+ * holds of (`lib/home-link/interview-audio`), so none is asked about again.
+ */
+export function settledWeeks(storage: KeyedStorage | null): {
+  readonly read: () => ReadonlyArray<string>
+  readonly add: (week: string) => boolean
+} {
+  const read = (): ReadonlyArray<string> =>
+    openKept(storage, SETTLED_KEY, readSettled, []).value
+  return {
+    read,
+    add: (week) =>
+      writeKept(
+        storage,
+        SETTLED_KEY,
+        [...new Set([...read(), week])],
+        readSettled
+      ),
+  }
 }
 
 /** The pace the reader set the teleprompter band to (C734), in words a minute. */

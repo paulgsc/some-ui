@@ -40,7 +40,9 @@ function noteView(
 ): TakeItemView {
   const mine = takes.filter((take) => take.id === note)
   const view = takeItemView(state.notes, mine, line, options)
-  return { ...view, said }
+  // One thing is said at a time.
+  const silent = view.current.some((row) => row.unplayable)
+  return { ...view, said: silent ? null : said }
 }
 
 /**
