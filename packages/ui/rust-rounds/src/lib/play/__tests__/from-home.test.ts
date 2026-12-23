@@ -74,6 +74,14 @@ describe("cards another phone played", () => {
     expect(onCard(runtime)).toBe("c")
   })
 
+  it("are known before the screen first shows", () => {
+    const runtime = createRustRounds({
+      ...testPorts(),
+      fromHome: () => [sitting(["a"])],
+    })
+    expect(sessions(runtime)).toHaveLength(1)
+  })
+
   it("arriving while the menu shows are taken in as the person next acts, never before", () => {
     const { runtime, gives } = openedWith([])
     const before = runtime.getSnapshot()

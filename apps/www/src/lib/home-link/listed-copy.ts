@@ -6,8 +6,9 @@
  * - A read asks for home's list, then for each session the list names that
  *   this phone neither holds itself nor has read as it is now, newest first,
  *   one request each and at most `A_READ` of them, so a phone's first read
- *   of a long history never holds the link from what the person does next;
- *   the older ones come with the next reads. `mark` is what the list says of
+ *   of a long history holds the link only briefly; the older ones come with
+ *   the next reads. One home answered for but couldn't give is asked again
+ *   after the rest, so it never keeps an older one from being read. `mark` is what the list says of
  *   a session that moves when the session grows (its count of events, its
  *   hash), so one still being played on another phone is read again once it
  *   has grown.
@@ -31,8 +32,8 @@ export type Listed = {
   readonly at: string
 }
 
-/** The most sessions one read asks for (C2853): inside the link's burst (`./pace`), with room left in it. */
-export const A_READ = 12
+/** The most sessions one read asks for (C2853): both kinds' reads together fit the link's burst (`./pace`). */
+export const A_READ = 8
 
 /**
  * The most each such copy keeps, as JSON (C2852). It shares the page's
@@ -71,6 +72,8 @@ const readMarks = (value: unknown): Marks | null =>
 
 export function listedCopy(spec: ListedSpec): HomeCopy {
   const { askList, list, askOne, one, ...ports } = spec
+  /** What home answered for and couldn't give, on this page load. */
+  const failed = new Set<string>()
   return homeCopy<Listed, Marks>({
     ...ports,
     maxBytes: ports.maxBytes ?? LISTED_MAX_BYTES,
@@ -80,12 +83,24 @@ export function listedCopy(spec: ListedSpec): HomeCopy {
       const own = ports.own()
       return read.value
         .filter(({ id, mark }) => !own.has(id) && through?.[id] !== mark)
-        .sort((a, b) => b.at.localeCompare(a.at))
+        .sort(
+          (a, b) =>
+            Number(failed.has(a.id)) - Number(failed.has(b.id)) ||
+            b.at.localeCompare(a.at)
+        )
         .slice(0, A_READ)
     },
     apart: true,
-    ask: ({ id }) => askOne(id),
-    through: ({ id, mark }, was) => ({ ...was, [id]: mark }),
+    ask: async ({ id }) => {
+      const asked = await askOne(id)
+      // Until `through` hears it was read.
+      if (asked.kind === "answered") failed.add(id)
+      return asked
+    },
+    through: ({ id, mark }, was) => {
+      failed.delete(id)
+      return { ...was, [id]: mark }
+    },
     answer: one.transform((held) => [held]),
     // Home only ever adds to a session, so the longer one is the fuller.
     grows: (held, got) => lengthOf(got) > lengthOf(held),

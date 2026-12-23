@@ -151,6 +151,24 @@ describe("listedCopy", () => {
     expect(copy.held()).toHaveLength(names.length)
   })
 
+  it("reads the older ones though the newest A_READ can't be given", async () => {
+    const w = world()
+    const names = Array.from({ length: A_READ + 3 }, (_, n) =>
+      String.fromCharCode(97 + n)
+    )
+    for (const name of names) w.home.set(name, ["1"])
+    for (const name of names.slice(3)) w.odd.set(name, 500)
+    const copy = w.open()
+    await copy.refresh()
+    expect(copy.held()).toEqual([])
+    await copy.refresh()
+    expect(shown(copy)).toEqual([
+      ["c", 1],
+      ["b", 1],
+      ["a", 1],
+    ])
+  })
+
   it("ends the read at the first it has no room for, and never asks for that one again", async () => {
     const w = world({ maxBytes: 60 })
     for (const name of ["a", "b", "c", "d", "e"]) w.home.set(name, ["1"])
