@@ -119,7 +119,9 @@ function setWithRoom(storage: KeyedStorage, key: string, text: string): void {
   try {
     storage.setItem(key, text)
   } catch (refused) {
-    const held = [...caches].some((cache) => key.startsWith(cache))
+    const held = [...caches].some(
+      (cache) => key === cache || key.startsWith(`${cache}:`)
+    )
       ? []
       : [...caches].filter((cache) => storage.getItem(cache) !== null)
     if (held.length === 0) throw refused
