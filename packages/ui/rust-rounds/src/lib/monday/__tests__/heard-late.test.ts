@@ -50,12 +50,15 @@ const SAID: Readonly<Record<string, WeekRecord>> = {
   "a focus": { ...HELD, focus: [{ at: AT, take: NOTE, recordedAt: AT }] },
 }
 
-const heardAs = (verdict: "garbled" | "nothing_said" | null): MailboxFile => ({
+const heardAs = (
+  verdict: "garbled" | "nothing_said" | null,
+  text = WORDS
+): MailboxFile => ({
   name: `transcript-${NOTE}-1.json`,
   body: {
     ...TranscriptSchema.parse(SAMPLE_TRANSCRIPTS[0]?.body),
     note: NOTE,
-    text: WORDS,
+    text,
     ...(verdict === null ? {} : { verdict: { kind: verdict } }),
   },
 })
@@ -102,12 +105,14 @@ describe("HRL1: what the owner said reaches a Monday however late home hears it"
       // An error seeds a ticket the Monday its week's essay is written, and
       // what was said about it goes with it then.
       const waits = record.pastes[0]?.note === NOTE && essay === "waiting"
-      it(`gives ${what} ${waits ? "with its error, not before," : "once"}, its week's essay ${essay}`, () => {
-        // Not heard yet, or nothing made out: in none of the four lists, not as a null either.
+      it(`gives ${what} ${waits ? "with its error, not before" : "once"}, its week's essay ${essay}`, () => {
+        // Not heard yet, nothing made out, or blank words with no verdict: in
+        // none of the four lists, not as a null either.
         for (const late of [
           [],
           [heardAs("garbled")],
           [heardAs("nothing_said")],
+          [heardAs(null, " ")],
         ])
           expect(given(record, essay, late)).toEqual({
             next: 0,
