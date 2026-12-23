@@ -28,7 +28,7 @@ import type {
   SortBy,
 } from "@soundbites/lib/idea/on-home"
 import type { ShelfNotice } from "@soundbites/lib/idea/shelf"
-import type { LetGo, LetGoChoice } from "@soundbites/lib/project/let-go"
+import type { LetGo, LetGoStanding } from "@soundbites/lib/project/let-go"
 
 /**
  * Whose idea a scene presents (ST16), as the person reads it: theirs, with
@@ -125,6 +125,10 @@ const LET_GO_CHOICE_WORDS = {
 /** What Start's "Drive has it" is called, wherever another screen names it. */
 const DRIVE_HAS_IT = "Drive has it"
 
+/** Said in the place of what a choice does, while the one kept can't be read (#4304). */
+const LET_GO_UNREAD =
+  "This phone can't read whether you chose here, so every take stays on the phone until you choose."
+
 /** What each choice does, as Start says it under the choice. */
 const LET_GO_SAYS = {
   home: "Takes leave the phone once home has them.",
@@ -136,8 +140,10 @@ const LET_GO_SAYS = {
  * holds, once the owner's choice lets them go, and what to do where they
  * wait on it (`waiting` of them).
  */
-function makingRoom(letGo: LetGoChoice, waiting: number): string {
+function makingRoom(letGo: LetGoStanding, waiting: number): string {
   const takes = plural(waiting, "take", "takes")
+  if (letGo === "unread")
+    return "This phone can't read when you want takes to leave it, so none do. On Start, choose, and the ones home has can go."
   if (waiting > 0 && letGo === "drive")
     return `Home has ${takes} still on the phone, kept until Drive has ${waiting === 1 ? "it" : "them"} too. On Start, tap “${DRIVE_HAS_IT}” on each one Drive holds.`
   if (letGo === "drive")
@@ -337,9 +343,9 @@ export const STUDIO_WORDS = {
     // oxlint-disable-next-line one-owner/no-local-take-words -- Studio says its own endings until its machine embeds the take kit (#2442)
     tooShort: "Too short to keep. Tap, talk, then tap again.",
     notKept: "That take couldn't be kept. Try again?",
-    full: (letGo: LetGoChoice, waiting: number): string =>
+    full: (letGo: LetGoStanding, waiting: number): string =>
       `No room on the phone for that take, so it wasn't kept. ${makingRoom(letGo, waiting)}`,
-    noRoom: (letGo: LetGoChoice, waiting: number): string =>
+    noRoom: (letGo: LetGoStanding, waiting: number): string =>
       `No room on the phone for another take. ${makingRoom(letGo, waiting)}`,
     spent:
       "The video's time is all used. Record a long scene again, shorter, to make room.",
@@ -395,6 +401,7 @@ export const STUDIO_WORDS = {
       "Once home has a take, it leaves the phone. You can keep each one until Drive has it too.",
     choices: LET_GO_CHOICE_WORDS,
     says: LET_GO_SAYS,
+    unread: LET_GO_UNREAD,
     change: "You can change this at any time.",
     chosen: {
       home: LET_GO_SAYS.home,
