@@ -8,6 +8,7 @@ import type { StudioProps } from "@soundbites/components/studio"
 import { Studio } from "@soundbites/components/studio"
 import { SpokenNote } from "@soundbites/components/studio/spoken-note"
 import { episodeProjectOf } from "@soundbites/fixtures"
+import { takesAtHome } from "@soundbites/lib/project/at-home"
 import { memoryProjectStore } from "@soundbites/lib/project/memory-store"
 import type { Project } from "@soundbites/lib/project/model"
 import { newProject } from "@soundbites/lib/project/model"
@@ -408,6 +409,7 @@ describe("Studio", () => {
       chosen: { path: "t1" },
     }
     const storage = inMemoryStorage()
+    takesAtHome((id) => id === "t1")
     const memory = setup(undefined, [held], PRIMER_TEXT, {
       letGo: keptLetGo(() => storage),
     })

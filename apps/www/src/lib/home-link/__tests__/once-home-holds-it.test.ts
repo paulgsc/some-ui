@@ -9,12 +9,25 @@
  */
 import { givesWay } from "@some-ui/core-utils"
 import type { BlobShelf } from "@some-ui/voice-capture"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest"
 
 import { dayTakesDesk } from "@/lib/day-takes"
+import { deletedHere } from "@/lib/home-link/deleted-here"
 import { candidates } from "@/lib/home-link/voice-candidates"
 import { tellWhereKept } from "@/lib/home-link/voice-held"
-import { letGoHeld } from "@/lib/home-link/voice-let-go"
+import {
+  letGoDeleted,
+  letGoDeletedHere,
+  letGoHeld,
+} from "@/lib/home-link/voice-let-go"
 import { hunchTakesDesk } from "@/lib/hunch-takes"
 import { ideaBundleDesk, ideaRedoDesk, ideaTakesDesk } from "@/lib/idea-takes"
 import { interviewDesk } from "@/lib/interview-week"
@@ -38,10 +51,11 @@ type Fakes = {
   readonly shelves: Map<string, BlobShelf>
   held: ReadonlyArray<string>
   /** The pairing the voice record's word is under, and the link's own now. */
-  recorded: string
+  recorded: string | null
   link:
     | { readonly kind: "paired"; readonly id: string }
     | { readonly kind: "reading" }
+    | { readonly kind: "unpaired" }
   readonly asked: Array<string>
 }
 const fakes = vi.hoisted((): Fakes => ({
@@ -62,7 +76,8 @@ vi.mock("@some-ui/voice-capture", async (actual) => {
   return {
     ...real,
     savingShelf: ({ dbName }: { dbName: string }): unknown => {
-      const shelf = memoryShelf()
+      // The device's own, so it outlives an app started again.
+      const shelf = fakes.shelves.get(dbName) ?? memoryShelf()
       fakes.shelves.set(dbName, shelf)
       return memorySaving(shelf)
     },
@@ -72,6 +87,7 @@ vi.mock("@some-ui/voice-capture", async (actual) => {
 vi.mock("@/lib/game-bites", () => ({
   phoneGameBites: (): unknown => ({
     letGo: (): Promise<boolean> => Promise.resolve(true),
+    owed: (): Array<never> => [],
     ready: () => [],
     unread: () => null,
   }),
@@ -88,6 +104,8 @@ vi.mock("@/lib/voice-home", () => ({
       held: fakes.held,
     }),
     owe: (): boolean => true,
+    drop: (): void => undefined,
+    keeping: { answered: (): void => undefined },
     subscribe: () => (): void => undefined,
   }),
 }))
@@ -470,4 +488,111 @@ it("ends a week's Play all at a take home gives none of, so what its row says of
   expect(fakes.asked).toEqual([first.id])
   expect(run.bundle.getSnapshot().playAll).toBeNull()
   detach()
+})
+
+/** Every kind's `nth`, deleted for good on home A, each store failing `fails`. */
+async function deletedAtA(
+  fails: "its audio stayed" | "its mark wasn't stored",
+  nth: number
+): Promise<{ all: ReadonlyArray<string>; mend: () => void }> {
+  await backlog()
+  const ids = new Map<VoiceOf, Array<string>>([
+    ["reflection", [`reflection-${String(nth)}`]],
+    // A project's take, whose store isn't handed in: not let go of yet.
+    ["studio", ["project-take"]],
+  ])
+  for (const { of, db } of DESKS)
+    ids.set(of, [...(ids.get(of) ?? []), `${db}-${String(nth)}`])
+  const stuck =
+    fails === "its audio stayed"
+      ? [...DESKS.map(({ db }) => db), "reflection-audio"].map((db) =>
+          vi.spyOn(shelfOf(db), "remove").mockRejectedValue(new Error("idb"))
+        )
+      : // Neither the list nor the mark beside the audio is stored.
+        [
+          ...[...DESKS.map(({ db }) => db), "reflection-audio"].map((db) =>
+            vi.spyOn(shelfOf(db), "put").mockRejectedValue(new Error("full"))
+          ),
+          vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+            throw new DOMException("full", "QuotaExceededError")
+          }),
+        ]
+  for (const [of, each] of ids) await letGoDeleted(of, each)
+  return {
+    all: [...ids.values()].flat(),
+    mend: (): void => {
+      for (const each of stuck) each.mockRestore()
+    },
+  }
+}
+
+describe("DHG1: a recording deleted for good that its store couldn't let go of", () => {
+  // A take of its own each: a store keeps in memory what has left it.
+  it.each([
+    { fails: "its audio stayed", after: "home-b", again: false, nth: 0 },
+    { fails: "its audio stayed", after: "home-b", again: true, nth: 1 },
+    { fails: "its audio stayed", after: "none", again: false, nth: 2 },
+    { fails: "its audio stayed", after: "none", again: true, nth: 3 },
+    // Nothing is stored at all, so it holds for the launch (its Tolerance).
+    { fails: "its mark wasn't stored", after: "home-b", again: false, nth: 4 },
+    { fails: "its mark wasn't stored", after: "none", again: false, nth: 5 },
+  ] as const)(
+    "of any kind is offered to no other home, and goes once it can ($fails; paired after with $after; app started again: $again)",
+    async ({ fails, after, again, nth }) => {
+      const { all, mend } = await deletedAtA(fails, nth)
+      onTestFinished(mend)
+      // Paired with another home, which holds none of them; or with none.
+      fakes.link =
+        after === "none"
+          ? { kind: "unpaired" }
+          : { kind: "paired", id: "home-b" }
+      fakes.recorded = after === "none" ? null : "home-b"
+      fakes.held = []
+      if (again) vi.resetModules()
+      // Started again, the app has nothing it held in memory.
+      const app = again
+        ? {
+            candidates: (await import("@/lib/home-link/voice-candidates"))
+              .candidates,
+            deletedHere: (await import("@/lib/home-link/deleted-here"))
+              .deletedHere,
+            letGoDeletedHere: (await import("@/lib/home-link/voice-let-go"))
+              .letGoDeletedHere,
+          }
+        : { candidates, deletedHere, letGoDeletedHere }
+      const offered = (): ReadonlyArray<string> =>
+        app
+          .candidates()
+          .filter(({ note, away }) => away !== true && all.includes(note.id))
+          .map(({ note }) => note.id)
+      expect(offered()).toEqual([])
+      expect(app.deletedHere().map(({ id }) => id)).toEqual(
+        expect.arrayContaining([...all])
+      )
+      // The rest go to that home as before.
+      expect(app.candidates().map(({ note }) => note.id)).toContain(
+        "lens-takes-9"
+      )
+
+      mend()
+      await app.letGoDeletedHere()
+      // Studio's kind waits for its store, not handed in here.
+      for (const { of, db } of DESKS)
+        if (of !== "studio")
+          expect(await shelfOf(db).get(`${db}-${String(nth)}`)).toBeNull()
+      // Unpaired, each stays noted until the next pairing.
+      if (after === "none") {
+        expect(app.deletedHere().map(({ id }) => id)).toContain(
+          `lens-takes-${String(nth)}`
+        )
+        fakes.link = { kind: "paired", id: "home-b" }
+        fakes.recorded = "home-b"
+        expect(offered()).toEqual([])
+        await app.letGoDeletedHere()
+      }
+      expect(new Set(app.deletedHere().map(({ of }) => of))).toEqual(
+        new Set(["studio"])
+      )
+    }
+  )
 })

@@ -40,7 +40,10 @@ import { keptLetGo, LET_GO_KEY } from "@soundbites/lib/studio/let-go-store"
 import { step } from "@soundbites/lib/studio/machine"
 import type { StudioPorts, StudioRuntime } from "@soundbites/lib/studio/runtime"
 import { createStudio } from "@soundbites/lib/studio/runtime"
-import { projectOf } from "@soundbites/lib/studio/selectors"
+import {
+  projectOf,
+  waiting as waitingCount,
+} from "@soundbites/lib/studio/selectors"
 import type { OriginFix, Speaking } from "@soundbites/lib/studio/state"
 import { initialStudioState } from "@soundbites/lib/studio/state"
 import { keptTimeLog } from "@soundbites/lib/studio/time-store"
@@ -49,6 +52,7 @@ import {
   showsOnPhone,
   showView,
   startView,
+  waitingView,
 } from "@soundbites/lib/studio/view"
 import { ideaAsking } from "@soundbites/lib/studio/watch"
 import { STUDIO_WORDS } from "@soundbites/lib/studio/words"
@@ -798,6 +802,77 @@ describe("a take home holds (HF11, LG1)", () => {
     })
     expect(memory.audio.has("p1:t1")).toBe(false)
     expect(memory.audio.has("p1:t2")).toBe(true)
+  })
+
+  describe("HP1: once the phone is paired with another home (#4300)", () => {
+    /** Studio on a phone whose home now holds `now`, and a call to move it. */
+    async function pairedAnew(now: Set<string>): Promise<{
+      memory: ReturnType<typeof memoryProjectStore>
+      runtime: Running
+      moved: () => void
+    }> {
+      const memory = memoryProjectStore([held()])
+      const storage = inMemoryStorage()
+      keptLetGo(() => storage).choose("drive", "2026-12-23")
+      let heard = (): void => undefined
+      const runtime = studio(memory, speaking(), "t", undefined, undefined, {
+        letGo: keptLetGo(() => storage),
+        takesHome: {
+          holds: (take) => now.has(take),
+          subscribe: (listener) => {
+            heard = listener
+            return (): void => undefined
+          },
+        },
+      })
+      await until(runtime, (state) => state.shelf.kind === "read")
+      return { memory, runtime, moved: () => heard() }
+    }
+    const waiting = (runtime: Running): ReadonlyArray<string> =>
+      waitingView(projectIn(runtime), runtime.getSnapshot().homeHas).map(
+        ({ id }) => id
+      )
+
+    it("a take only the home before held stays, whether the owner chooses home or says Drive has it, and goes once this one holds it", async () => {
+      const now = new Set<string>()
+      const { memory, runtime, moved } = await pairedAnew(now)
+      expect(waiting(runtime)).toEqual([])
+      expect(waitingCount(runtime.getSnapshot())).toBe(0)
+      runtime.dispatch({ type: "driveHasIt", project: "p1", take: "t1" })
+      await until(runtime, settledWrites)
+      expect(memory.audio.has("p1:t1")).toBe(true)
+      expect(onPhone(runtime, "t1")).toBe(true)
+      expect(runtime.getSnapshot().notice).not.toBe(
+        STUDIO_WORDS.letGo.driveLeft
+      )
+      runtime.dispatch({ type: "letGoChosen", letGo: "home" })
+      await until(runtime, (state) => state.letGo === "home")
+      await until(runtime, settledWrites)
+      expect(memory.audio.has("p1:t1")).toBe(true)
+
+      runtime.dispatch({ type: "letGoChosen", letGo: "drive" })
+      await until(runtime, (state) => state.letGo === "drive")
+      now.add("t1")
+      moved()
+      expect(waiting(runtime)).toEqual(["t1"])
+      expect(waitingCount(runtime.getSnapshot())).toBe(1)
+      runtime.dispatch({ type: "driveHasIt", project: "p1", take: "t1" })
+      await until(
+        runtime,
+        (state) => state.notice === STUDIO_WORDS.letGo.driveLeft
+      )
+      expect(memory.audio.has("p1:t1")).toBe(false)
+    })
+
+    it("a take goes on no word the pairing has left behind by the time it is written", async () => {
+      const now = new Set(["t1"])
+      const { memory, runtime } = await pairedAnew(now)
+      // Paired anew, and Studio not told yet.
+      now.clear()
+      runtime.dispatch({ type: "driveHasIt", project: "p1", take: "t1" })
+      await until(runtime, settledWrites)
+      expect(memory.audio.has("p1:t1")).toBe(true)
+    })
   })
 
   it("changed from Drive to home lets go what home holds", async () => {

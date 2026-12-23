@@ -26,6 +26,7 @@ import {
 import { renderHook } from "@testing-library/react"
 import { beforeAll, describe, expect, it, vi } from "vitest"
 
+import { forgetDeleted } from "@/lib/home-link/deleted-here"
 import type { Pairing } from "@/lib/home-link/model"
 import { readSent, rememberSent, SENT_KEY } from "@/lib/home-link/sent"
 import { retryVoiceNote, useUnsendable, voiceLane } from "@/lib/home-link/voice"
@@ -483,6 +484,38 @@ describe("the voice lane's run, after its copy pass (LA14)", () => {
     expect(renderHook(() => useUnsendable()).result.current.gone).toBe(0)
   })
 
+  it("DHG1: a copy home answers deleted for good before its store is handed in waits for no other home, isn't counted as waiting there, and reads as on this phone", async () => {
+    setUp(5, {})
+    const take = {
+      id: "deleted-take",
+      of: "studio",
+      ref: "p1:s1:deleted-take",
+      at: "2026-10-25T03:10:00.000Z",
+      contentType: "audio/webm",
+    } as const
+    await fakes.home?.copy(take, new Blob(["x"]))
+    expect(waiting()).toBe(1)
+    const sent: Array<string> = []
+    const deleted: HomeCall = (_method, path) => {
+      sent.push(path)
+      return Promise.resolve({
+        status: 409,
+        body: JSON.stringify({ error: { code: "deleted_for_good" } }),
+      })
+    }
+    // Home A's word, heard with Studio's store not handed in yet.
+    await sendVoice(deleted, { pairing: "home-a" })
+    expect(sent).toHaveLength(1)
+    // Another home: a launch later, nothing holds the copy back but the note.
+    fakes.home?.deletedHeldBack.clear()
+    expect(waiting()).toBe(0)
+    expect(voiceLane.revision()).toBe(0)
+    expect(voiceKept("deleted-take")).toEqual(ON_PHONE)
+    await sendVoice(deleted, AT_PAIRING)
+    expect(sent).toHaveLength(1)
+    forgetDeleted(["deleted-take"])
+  })
+
   it("fails as the phone's fault when a note's audio can't be read, and goes on to the next", async () => {
     setUp(5, { broken: new Error("read failed"), v2: new Blob(["b"]) })
     expect(await sendVoice(send, AT_PAIRING)).toEqual({
@@ -610,6 +643,7 @@ function handStudioIn(): void {
       return Promise.resolve(1)
     },
     letGo: () => fakes.letGo,
+    atHome: (): void => undefined,
     waitingIds: () => fakes.waitingIds,
     letGoOnDrive: (onDrive) => {
       fakes.onDrive.push([...onDrive])
