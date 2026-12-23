@@ -724,7 +724,9 @@ declared (checked by reading every call site and by the tests named).
   screens mount (AR1), a closed week's read of its record (RR30), a Rust
   Rounds week's read of its replies (RR40), Clock's
   read of every phone's signals as a Clock screen opens, the day turns or
-  the time zone changes (C2253) and the
+  the time zone changes (C2253), the study screens' read of every phone's
+  finished sessions, a read on its own, as one opens or the app comes back
+  to the front (C2840) and the
   marks' ask whether home works
   with this build is sent when the app or Settings
   opens, on resume, on a timer or on a network change: making the runtime
@@ -773,8 +775,9 @@ declared (checked by reading every call site and by the tests named).
   `lib/home-link/previews.ts`, `lib/home-link/episode-notes-read.ts`,
   `lib/home-link/cards-essays.ts`, `lib/home-link/clips.ts`,
   `lib/home-link/aph.ts` (AR1), `lib/home-link/week-record.ts` (RR30, RR40),
-  `lib/home-link/clock-read.ts` (C2253) and
-  `lib/home-link/logs-read.ts` (HS4);
+  `lib/home-link/clock-read.ts` (C2253),
+  `lib/home-link/logs-read.ts` (HS4) and
+  `lib/home-link/sessions-read.ts` (C2840);
   one that has `logs-read.ts` send anything but one `GET` of
   `/leetype/sessions`, `/leetype/sessions/:session/events`,
   `/rust-round-log/sessions` or `/rust-round-log/sessions/:id` per ask,
@@ -784,6 +787,11 @@ declared (checked by reading every call site and by the tests named).
   (`@some-ui/leetype`'s `components/leetype`) or Rust Rounds does
   (`_apk/rust-rounds.tsx`), or as the app comes back to the front while it is
   open (HS4);
+  one that has `sessions-read.ts` send anything but one `GET /sessions` per
+  ask, lets anything but `lib/study-sessions/home.ts` call it, or has
+  `refreshHomeSessions` ask but as a study screen opens
+  (`lib/study-sessions/device-hooks`'s `useHomeRead`, which only
+  `useStudySessions` and `useHomeStudySession` call) or the app comes back to the front (TWP1);
   one that has `clock-read.ts` send anything but one `GET` of
   `/clock/records?from=&until=` per ask, naming only the days asked about,
   lets anything but `lib/clock/home-records.ts` call it, or has

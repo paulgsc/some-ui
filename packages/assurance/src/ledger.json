@@ -5429,6 +5429,13 @@
       "family": "what-is-kept"
     },
     {
+      "store": "phone:study-sessions-home-copy",
+      "class": "cache",
+      "growth": "bounded: the finished study sessions home holds from every phone that this phone holds none of its own for (HOME-STATE HS3, some-ui#4050; lib/study-sessions/home over lib/home-link/home-copy, localStorage some-ui:study-sessions-home-copy), and by when it was made each of this phone's own that home no longer holds; at most SESSIONS_COPY_MAX_BYTES (512 KiB) of JSON, the sessions made first let go past it.",
+      "horizon": "each answer of home's replaces the one before; gone whole when anything else the phone keeps has no other room; what it lets go stays on home and on the phone that made it",
+      "family": "what-is-kept"
+    },
+    {
       "store": "phone:clock-season",
       "class": "cache",
       "growth": "bounded: the games of the seasons home last gave Clock (CLK8, GET /games/schedule), a few hundred bytes a game, at most one season per followed team; each answer replaces the one before.",
@@ -8232,7 +8239,7 @@
         },
         {
           "id": "copy",
-          "name": "A kind's copy of home's: what this phone lacks, a page at a time from where the last read left off, one read at a time and only in front, within its bytes. Ours.",
+          "name": "A kind's copy of home's: what this phone lacks, a page at a time from where the last read left off (a doc whole, each time), one read at a time and only in front, within its bytes. Ours.",
           "owner": "ours",
           "on": "phone",
           "paths": [
@@ -8242,7 +8249,8 @@
             "some-ui:apps/www/src/lib/home-link/phone-copy.ts",
             "some-ui:apps/www/src/lib/clock/home-records.ts",
             "some-ui:apps/www/src/lib/home-link/leetype-copy.ts",
-            "some-ui:apps/www/src/lib/home-link/round-log-copy.ts"
+            "some-ui:apps/www/src/lib/home-link/round-log-copy.ts",
+            "some-ui:apps/www/src/lib/study-sessions/home.ts"
           ]
         },
         {

@@ -419,7 +419,8 @@ export async function shareAgentExport(
         reflections: bySession.get(session.id)?.entries ?? [],
         paths: pathCounts(session.id),
       })),
-      // A deleted session's reflections, still on the phone until shared.
+      // Reflections on a session this phone holds none of: deleted or let
+      // go, or another phone's, under home's id for it.
       reflectionsWithoutSession: [...bySession]
         .filter(([id]) => !sessions.some((s) => s.id === id))
         .flatMap(([sessionId, { entries }]) =>

@@ -49,8 +49,9 @@ import {
   targetOf,
 } from "@/lib/study-list"
 import { STATUS_LABEL, STUDY_LIST } from "@/lib/study-list/words"
+import { useStudyAgain } from "@/lib/study-sessions"
 import type { SessionRecord } from "@/lib/tenant"
-import { useDeleteSession, useDuplicateSession } from "@/lib/tenant"
+import { useDeleteSession } from "@/lib/tenant"
 import { HandOffStrip } from "@/components/reflection/hand-off-strip"
 import { ReflectionSheet } from "@/components/reflection/reflection-sheet"
 import { SessionReflectionsRow } from "@/components/reflection/session-reflections-row"
@@ -174,10 +175,13 @@ const useLetGo: (session: SessionRecord) => LetGoControl =
  */
 const SessionActs = ({
   session,
+  fromHome,
   open,
   onClose,
 }: {
   session: SessionRecord
+  /** Another phone's, on this one only as home's: there is nothing here to let go. */
+  fromHome: boolean
   open: boolean
   onClose: () => void
 }): JSX.Element => {
@@ -187,10 +191,11 @@ const SessionActs = ({
   // Duplicate offers itself again. The copy still shows in the list if it
   // is made, as the wait says: the mutation reads the list again on success,
   // whoever still waits on it.
-  const copy = useDuplicateSession()
-  const duplicate = useAsyncIntent((id: string) => copy.mutateAsync(id), {
-    presentation: "interactive",
-  })
+  const copy = useStudyAgain()
+  const duplicate = useAsyncIntent(
+    (from: SessionRecord) => copy.mutateAsync(from),
+    { presentation: "interactive" }
+  )
   const duplicating = isIntentWorking(duplicate.state)
   return (
     <>
@@ -221,23 +226,25 @@ const SessionActs = ({
               disabled={duplicating}
               onClick={() => {
                 onClose()
-                if (!duplicating) duplicate.start(session.id)
+                if (!duplicating) duplicate.start(session)
               }}
             >
               <Copy className="size-5" aria-hidden />
               {WORDS.duplicate}
             </Button>
-            <Button
-              variant="ghost"
-              className="text-destructive hover:text-destructive h-12 justify-start gap-3 text-base"
-              onClick={() => {
-                onClose()
-                letGo.ask()
-              }}
-            >
-              <Trash2 className="size-5" aria-hidden />
-              {WORDS.letGo}
-            </Button>
+            {!fromHome && (
+              <Button
+                variant="ghost"
+                className="text-destructive hover:text-destructive h-12 justify-start gap-3 text-base"
+                onClick={() => {
+                  onClose()
+                  letGo.ask()
+                }}
+              >
+                <Trash2 className="size-5" aria-hidden />
+                {WORDS.letGo}
+              </Button>
+            )}
           </div>
         </SheetContent>
       </Sheet>
@@ -248,9 +255,12 @@ const SessionActs = ({
 
 export const PhoneStudyList = ({
   sessions,
+  fromHome,
   initialFilter,
 }: {
   sessions: ReadonlyArray<SessionRecord>
+  /** The ids of those another phone finished (`lib/study-sessions`). */
+  fromHome: ReadonlySet<string>
   /** The filter a link opens it under (My data's Written reflections). */
   initialFilter?: "written"
 }): JSX.Element => {
@@ -304,7 +314,7 @@ export const PhoneStudyList = ({
           </Link>
         </Button>
       </div>
-      <HandOffStrip />
+      <HandOffStrip sessions={sessions} />
       <Collection
         kind={studySessions(written)}
         initialFilter={initialFilter}
@@ -322,6 +332,7 @@ export const PhoneStudyList = ({
           <SessionActs
             key={session.id}
             session={session}
+            fromHome={fromHome.has(session.id)}
             open={menu === session.id}
             onClose={() => setMenu(null)}
           />

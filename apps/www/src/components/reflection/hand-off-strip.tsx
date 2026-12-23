@@ -11,6 +11,7 @@ import {
 } from "@/lib/session-reflection"
 import { useReflections } from "@/lib/session-reflection/use-reflections"
 
+import type { NamedSession } from "./hand-off"
 import { HandOff } from "./hand-off"
 import { ReflectionSheet } from "./reflection-sheet"
 
@@ -18,7 +19,11 @@ import { ReflectionSheet } from "./reflection-sheet"
  * The study list's reflections: how many are kept, how long the oldest has
  * waited, and the way to let them go. Absent with nothing kept.
  */
-export const HandOffStrip = (): JSX.Element | null => {
+export const HandOffStrip = ({
+  sessions,
+}: {
+  sessions: ReadonlyArray<NamedSession>
+}): JSX.Element | null => {
   const [open, setOpen] = useState(false)
   const { kept } = useReflections()
   const now = useMinuteClock().getTime()
@@ -56,7 +61,7 @@ export const HandOffStrip = (): JSX.Element | null => {
         title="Reflections"
         description={`${counts}.`}
       >
-        <HandOff />
+        <HandOff sessions={sessions} />
       </ReflectionSheet>
     </section>
   )

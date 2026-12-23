@@ -29,6 +29,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react"
 import { toast } from "sonner"
@@ -43,7 +44,7 @@ import {
 } from "vitest"
 
 import type * as BuildProfileModule from "@/lib/build-profile"
-import type { HomeLink, HomeLinkState } from "@/lib/home-link"
+import type { HomeLink, HomeLinkState, Pairing } from "@/lib/home-link"
 import { reflections } from "@/lib/session-reflection"
 import type * as TenantModule from "@/lib/tenant"
 import type { SessionRecord } from "@/lib/tenant"
@@ -61,16 +62,18 @@ const UNPAIRED: HomeLinkState = {
   parked: [],
 }
 
+const LINK = {
+  kind: "paired",
+  base: "https://home.example/api/v1",
+  id: "pairing-1",
+  notForgotten: false,
+  since: null,
+  name: null,
+  standing: { kind: "unchecked" },
+} as const
+
 const PAIRED: HomeLinkState = {
-  link: {
-    kind: "paired",
-    base: "https://home.example/api/v1",
-    id: "pairing-1",
-    notForgotten: false,
-    since: null,
-    name: null,
-    standing: { kind: "unchecked" },
-  },
+  link: LINK,
   activity: { kind: "idle" },
   drain: { kind: "idle" },
   pairFailure: null,
@@ -85,24 +88,43 @@ const PAIRED: HomeLinkState = {
 const rows = vi.hoisted((): { list: Array<SessionRecord> } => ({ list: [] }))
 
 const home = vi.hoisted(
-  (): { state: HomeLinkState | null; send: HomeCall | null } => ({
+  (): {
+    state: HomeLinkState | null
+    send: HomeCall | null
+    /** What home answers a read of every phone's sessions with. */
+    sessions: ReadonlyArray<unknown>
+  } => ({
     state: null,
     send: null,
+    sessions: [],
   })
 )
 
 vi.mock("@/lib/home-link", async () => {
   const { hostOf } = await import("@/lib/home-link/address")
+  const { pairingIn } = await import("@/lib/home-link/model")
   const current = (): HomeLinkState => {
     if (home.state === null) throw new Error("no pairing set")
     return home.state
   }
   return {
     hostOf,
+    pairing: (): Pairing => pairingIn(current()),
+    usePairing: (): Pairing => pairingIn(current()),
     useHomeLink: current,
-    homeLink: (): Pick<HomeLink, "load" | "getSnapshot" | "send"> => ({
+    homeLink: (): Pick<
+      HomeLink,
+      "load" | "getSnapshot" | "send" | "subscribe" | "keep"
+    > => ({
       load: (): Promise<void> => Promise.resolve(),
       getSnapshot: current,
+      subscribe: () => (): void => undefined,
+      keep: async (run) => ({
+        kind: "done",
+        value: await run(() =>
+          Promise.resolve({ status: 200, body: JSON.stringify(home.sessions) })
+        ),
+      }),
       send: async <T,>(
         run: (send: HomeCall) => Promise<T>
       ): Promise<{ kind: "done"; value: T }> => {
@@ -177,6 +199,7 @@ beforeEach(() => {
   vi.spyOn(Route, "useSearch").mockImplementation(() => search)
   home.state = UNPAIRED
   home.send = null
+  home.sessions = []
   vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
     if (init?.method === "DELETE") deletes.push(String(input))
     // The client reads every answer as JSON (`requestJSON`); a read of the
@@ -298,6 +321,46 @@ describe("sessions list on the phone", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /^All/ }))
     expect(screen.getByText("Morning drill")).toBeTruthy()
+  })
+
+  it("shows a session another phone finished, to open and copy, with nothing here to let go (HS3)", async () => {
+    // A pairing of its own: the page keeps its copy of home's under one.
+    home.state = {
+      ...PAIRED,
+      link: { ...LINK, id: "pairing-hs3" },
+    }
+    home.sessions = [
+      sessionRecord({
+        id: "session-from-another-phone",
+        name: "Lunch drill",
+        status: "completed",
+        createdAt: "2026-12-23T12:00:00+00:00",
+      }),
+    ]
+    const posted: Array<string> = []
+    vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === "POST")
+        posted.push(`${new URL(String(input)).pathname} ${String(init.body)}`)
+      return Promise.resolve(
+        new Response(init?.method === "POST" ? "{}" : "[]", { status: 200 })
+      )
+    })
+    render(withQueryClient(<SessionsRoute />))
+    // The phone's own first, home's beside it once it answers.
+    expect(screen.getByText("Evening reading")).toBeTruthy()
+    const row = await screen.findByText("Lunch drill")
+    expect(row.closest("a")?.getAttribute("to")).toBe("/sessions/$sessionId")
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "More for Lunch drill" })
+    )
+    expect(screen.queryByRole("button", { name: "Let it go" })).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "Duplicate" }))
+    await waitFor(() => {
+      expect(posted).toEqual([
+        expect.stringMatching(/\/sessions .*"name":"Lunch drill \(copy\)"/),
+      ])
+    })
   })
 
   it("on a phone that is not paired, lets a session go only once the sheet is answered yes", async () => {

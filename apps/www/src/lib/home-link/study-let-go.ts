@@ -26,6 +26,7 @@
  * reports it as every intent's failure is (IR1, `lib/intent/report.ts`).
  */
 import type { HomeCall } from "@some-ui/core-utils"
+import { localStorageOrNull } from "@some-ui/core-utils"
 import type { ForeignFailure } from "@some-ui/intent-kit"
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 
@@ -43,8 +44,9 @@ import type { SessionRecord } from "@/lib/tenant/types"
 import { letGoNow } from "@/lib/intent/unless-let-go"
 import { noticingBusy } from "./answers"
 import type { HomeLink, HomeLinkState } from "./index"
-import { homeLink } from "./index"
+import { homeLink, pairing } from "./index"
 import { letGoUnchanged } from "./let-go"
+import { rememberHeld } from "./sent"
 import { causedBy, copyHome, HomeForgotPhoneError, readHeld } from "./sessions"
 import { blockedOf, unanswered } from "./settle"
 
@@ -99,6 +101,11 @@ export type LetGoPorts = {
   pairing: () => Promise<Pairing>
   /** One run of the paired link: `homeLink().send`. */
   run: HomeLink["send"]
+  /**
+   * Remembers that home holds `session` as it is (`./sent`'s
+   * `rememberHeld`), in the run.
+   */
+  remember: (session: SessionRecord) => void
   /** Stops the link's run, which then ends `stopped`: `homeLink().stop`. */
   stop: () => void
   /** Lets go of what home holds, unchanged since read; how many left. */
@@ -143,6 +150,9 @@ function phonePorts(): LetGoPorts {
       return pairingIn(link.getSnapshot())
     },
     run: (r) => homeLink().send(r),
+    remember: (session): void => {
+      rememberHeld(localStorageOrNull(), pairing(), [session])
+    },
     stop: (): void => {
       homeLink().stop()
     },
@@ -305,7 +315,11 @@ async function keptHome(
   }
   signal?.addEventListener("abort", stop, { once: true })
   try {
-    const run = await ports.run((send) => copyThenRead(send, asked))
+    const run = await ports.run(async (send) => {
+      const found = await copyThenRead(send, asked)
+      if (found.held) ports.remember(asked)
+      return found
+    })
     // The link runs nothing while busy, or once the phone is unpaired.
     if (run.kind === "refused")
       return notPaired(await ports.pairing()) ?? { kind: "phone-busy" }

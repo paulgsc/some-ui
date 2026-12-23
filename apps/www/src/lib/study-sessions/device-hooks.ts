@@ -1,0 +1,50 @@
+/**
+ * The study screens' sessions in the Android app: the phone's own and home's
+ * from every other phone (`./home`). Device build only (`build.paths.ts`);
+ * `./index` picks it inline.
+ */
+import { useEffect, useMemo, useSyncExternalStore } from "react"
+
+import { usePairing } from "@/lib/home-link"
+import { whileOpen } from "@/lib/home-link/visibility"
+import type { SessionRecord } from "@/lib/tenant"
+
+import type { StudySessions } from "./home"
+import {
+  homeSession,
+  homeSessionsCopy,
+  refreshHomeSessions,
+  studySessionsUnder,
+  subscribeHomeSessions,
+} from "./home"
+
+/** `own` with home's beside it, as home last gave them. */
+export function useWithHome(own: ReadonlyArray<SessionRecord>): StudySessions {
+  const held = useSyncExternalStore(subscribeHomeSessions, homeSessionsCopy)
+  // What this phone sent is known only once its pairing is read, which can
+  // come after the list and leave the copy as it was.
+  const now = usePairing()
+  const paired = now.kind === "paired" ? now.id : null
+  return useMemo(
+    () =>
+      studySessionsUnder(
+        own,
+        held,
+        now.kind === "paired"
+          ? { kind: "paired", id: paired ?? "" }
+          : { kind: now.kind }
+      ),
+    [own, held, now.kind, paired]
+  )
+}
+
+/** The session `id` as home last gave it: another phone's, on its own page. */
+export function useSessionAtHome(id: string): SessionRecord | null {
+  const held = useSyncExternalStore(subscribeHomeSessions, homeSessionsCopy)
+  return useMemo(() => homeSession(held, id), [held, id])
+}
+
+/** Asks home for its sessions as the screen opens and as the app comes back to the front. */
+export function useHomeRead(): void {
+  useEffect(() => whileOpen(refreshHomeSessions), [])
+}

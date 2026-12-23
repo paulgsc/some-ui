@@ -17,8 +17,9 @@ import { useIntentEffect } from "@/lib/intent"
 import { IntentButton } from "@/lib/intent/render"
 import { useShareIntent } from "@/lib/share-intent"
 import { keepSoundbites } from "@/lib/soundbite-keeping"
+import { useStudySessionsKnown } from "@/lib/study-sessions"
 import type { SessionRecord, SessionStatus } from "@/lib/tenant"
-import { sessionsQuery, useSessions } from "@/lib/tenant"
+import { sessionsQuery } from "@/lib/tenant"
 import { voiceMarks } from "@/lib/voice-marks"
 import { arrived, goingOut } from "@/components/reflection/copy"
 
@@ -131,7 +132,7 @@ const SoundbitesRoute = (): JSX.Element => {
   const navigate = useNavigate()
   // Never waited on: the recording starts whether or not the list has
   // loaded, and a soundbite saved before it has notes no sessions.
-  const { data: sessions } = useSessions()
+  const { sessions } = useStudySessionsKnown()
   // The way in. Read once by the page, which keeps it until a take is
   // stored, so clearing `?say=` below does not lose it.
   const source = sourceOf(say)
@@ -162,7 +163,7 @@ const SoundbitesRoute = (): JSX.Element => {
         onAutoStart={() =>
           void navigate({ to: "/soundbites", search: {}, replace: true })
         }
-        situation={() => situationFrom(sessions ?? [])}
+        situation={() => situationFrom(sessions)}
         footer={shareFooter}
       />
     </div>

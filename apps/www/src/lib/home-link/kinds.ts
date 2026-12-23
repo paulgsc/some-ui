@@ -263,12 +263,12 @@ export const HOME_KINDS = {
       "DELETE /sessions/:id",
     ],
     read: {
-      by: "later",
-      story: "HS3",
+      by: "copy",
       route: "GET /sessions",
-      gap: "Study sessions done on another phone.",
+      at: "apps/www/src/lib/study-sessions/home.ts",
     },
-    stays: null,
+    stays:
+      "A session not finished yet (C2840): it stays with the phone it runs on until it is, so no two phones work on the same one, but two set up from one backup.",
   },
   shelf: {
     shape: "doc",
