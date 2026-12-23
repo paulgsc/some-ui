@@ -262,7 +262,7 @@ export const HOME_KINDS = {
     writes: ["POST /conversations/:id/events"],
     read: {
       by: "screen",
-      route: "GET /conversations",
+      route: "GET /conversations/:id/previews",
       at: "apps/www/src/lib/home-link/preview-reads.ts",
     },
     stays: null,
@@ -470,11 +470,11 @@ export const HOME_KINDS = {
         waits:
           "Home isn't told of a cleared tally or a dropped pace, so reading it back would restore them; and two phones write one practice record.",
         loses:
-          "A word's pace and a sentence's marks, which then read as new. Word sets and lens entries already leave at their caps once home holds them (C2506).",
+          "A word's pace and a sentence's marks, which then read as new. Word sets (C2416) and lens entries (#2180) already leave at their caps once home holds them.",
       },
       cache: {
         at: [
-          "packages/core-utils/src/lib/content-cache.ts",
+          "packages/ui/topik/src/lib/topik/read-aloud/added-sets/index.ts",
           "packages/ui/topik/src/lib/topik/adapter/lens-record-store/index.ts",
         ],
       },
