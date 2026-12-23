@@ -4,7 +4,7 @@
   "by": "claude",
   "paths": [
     "server:apps/servers/file_host/src/reconcile/prune.rs",
-    "server:migrations/20261223000200_let_a_kept_summary_go.up.sql"
+    "server:migrations/20261224000200_let_a_kept_summary_go.up.sql"
   ],
   "chose": "The prune is a command run once by hand on the code of one list the owner said yes to. It makes the whole check again first and refuses any other list, deletes in transactions of 50 MB with a rest between, and stops if a bite comes meanwhile. The table itself refuses any body but a summary's whose every fetch has a row saying it read; that the row is right, and that the body is on the list, is the command's check. Each fetch's row stays as the receipt.",
   "options": [
