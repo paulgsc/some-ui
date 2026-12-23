@@ -95,6 +95,7 @@ export function testReflections(
       now: Date.now,
       newId: () => `v${(next += 1)}`,
       kept: (id) => where(id),
+      back: () => Promise.resolve(null),
     },
     sessionId
   )

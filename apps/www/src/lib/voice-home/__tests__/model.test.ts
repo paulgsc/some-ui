@@ -545,6 +545,8 @@ describe("what home holds, by the pairing that said so (HP1, #2437)", () => {
     expect(marksDue(owed)).toEqual([{ id: "n1", at: HEARD }])
     const moved = step(owed, { kind: "paired", pairing: ANOTHER })
     expect(marksDue(moved)).toEqual([])
+    // Its audio has left this phone, so this home is asked: it may hold it.
+    expect(marksDue(moved, new Set(["n1"]))).toEqual([{ id: "n1", at: HEARD }])
     expect(step(moved, { kind: "gone", ids: ["n1"] })).toBe(moved)
     expect(marksDue(step(moved, { kind: "paired", pairing: PAIRING }))).toEqual(
       [{ id: "n1", at: HEARD }]

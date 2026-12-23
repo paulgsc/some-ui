@@ -138,12 +138,8 @@ const LET_GO_SAYS = {
  */
 function makingRoom(letGo: LetGoChoice, waiting: number): string {
   const takes = plural(waiting, "take", "takes")
-  if (waiting > 0 && letGo === null)
-    return `Home has ${takes} still on the phone, waiting on your choice. On Start, choose when takes leave the phone: “${LET_GO_CHOICE_WORDS.home}” or “${LET_GO_CHOICE_WORDS.drive}”.`
   if (waiting > 0 && letGo === "drive")
     return `Home has ${takes} still on the phone, kept until Drive has ${waiting === 1 ? "it" : "them"} too. On Start, tap “${DRIVE_HAS_IT}” on each one Drive holds.`
-  if (letGo === null)
-    return "Takes leave the phone once home holds them and you choose when. Start offers that choice once home holds a take."
   if (letGo === "drive")
     return `Takes leave the phone once home holds them and Drive has them too, when you tap “${DRIVE_HAS_IT}” or this phone hears so from home, and the room they held is free.`
   return "Takes leave the phone once home holds them, and the room they held is free."
@@ -295,7 +291,7 @@ export const STUDIO_WORDS = {
       `${plural(n, "take", "takes")} on the phone`,
     open: "Open",
     shareLine:
-      "This video's takes are on the phone. Share them with Claude so a session can hear them; they stay here until home holds them, then leave as you choose.",
+      "Share this video's takes with Claude so a session can hear them. One that has left this phone for home is fetched from there.",
     sittings: {
       record: "Record",
       watch: "Watch",
@@ -356,6 +352,8 @@ export const STUDIO_WORDS = {
     unreadableFile:
       "That couldn't be opened. Pick it again, or ask Claude for it again.",
     audioMissing: "That take's audio isn't on the phone any more.",
+    // On home alone: the take pattern's own words for it.
+    audioAway: TAKE_WORDS.unplayableAway,
     notPlayable: "That take couldn't be played.",
     behind:
       "The phone's videos couldn't be read just now, so this screen may be behind. What you record is still kept.",
@@ -384,7 +382,7 @@ export const STUDIO_WORDS = {
     cleared: (n: number): string =>
       `${plural(n, "piece", "pieces")} of your earlier video that Studio couldn't use ${n === 1 ? "was" : "were"} let go.`,
     arrived: (n: number): string =>
-      `${plural(n, "take", "takes")} in Drive too. ${n === 1 ? "It stays" : "They stay"} on the phone until home holds ${n === 1 ? "it" : "them"}, then ${n === 1 ? "leaves" : "leave"} as you choose.`,
+      `${plural(n, "take", "takes")} in Drive too. ${n === 1 ? "It stays" : "They stay"} on the phone until home holds ${n === 1 ? "it" : "them"}, then ${n === 1 ? "leaves" : "leave"}.`,
   },
 
   /**
@@ -393,9 +391,8 @@ export const STUDIO_WORDS = {
    */
   letGo: {
     heading: "When takes leave the phone",
-    intro: "Once home has a take, it can leave the phone. You choose when.",
-    ask: (n: number): string =>
-      `Home has ${plural(n, "take", "takes")} from this phone. Nothing leaves the phone until you choose when.`,
+    intro:
+      "Once home has a take, it leaves the phone. You can keep each one until Drive has it too.",
     choices: LET_GO_CHOICE_WORDS,
     says: LET_GO_SAYS,
     change: "You can change this at any time.",
@@ -445,14 +442,14 @@ export const STUDIO_WORDS = {
     sharing: "Preparing…",
     notYet: "Not yet",
     shareLine:
-      "Your video and your takes, for Claude, to Drive. They stay on this phone until home holds them, then leave as you choose.",
+      "Your video and your takes, for Claude, to Drive. They stay on this phone until home holds them, then leave.",
   },
 
   share: {
     title: "Studio takes",
     arrivedTitle: "Did they reach Drive?",
     arrivedLine:
-      "Once they're in Drive, Claude can hear them. The takes stay on this phone until home holds them, then leave as you choose.",
+      "Once they're in Drive, Claude can hear them. The takes stay on this phone until home holds them, then leave.",
     arrivedYes: "They're in Drive",
     arrivedNo: "Not yet",
   },

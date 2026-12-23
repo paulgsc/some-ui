@@ -12,7 +12,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { UNREAD_RECORDS } from "@/test-support/unread-record"
 import type { ReflectionVoice } from "@/lib/reflection-voice"
-import { reflectionVoice } from "@/lib/reflection-voice"
+import { reflectionAudioFrom, reflectionVoice } from "@/lib/reflection-voice"
 import { reflections } from "@/lib/session-reflection"
 
 /** The reflections' audio, in memory: jsdom has no IndexedDB. */
@@ -57,9 +57,7 @@ describe("letGoReflections", () => {
 
   it("keeps the audio when the phone would not store the removal", async () => {
     await shelved("v1")
-    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
-      throw new DOMException("full", "QuotaExceededError")
-    })
+    fillStorage()
     expect(phone.letGoReflections(["v1"])).toBe(false)
     vi.restoreAllMocks()
 
@@ -68,53 +66,72 @@ describe("letGoReflections", () => {
   })
 })
 
-describe("letGoDeletedReflections (HEARD4)", () => {
-  it("keeps the reflection, marked, and lets its audio go", async () => {
-    await shelved("v1")
-    expect(phone.letGoDeletedReflections(["v1", "never-kept"])).toBe(true)
-    const [kept] = reflections.getSnapshot().kept
-    expect(kept.body).toMatchObject({
-      kind: "voice",
-      deletedAt: expect.any(String),
-    })
-    expect(await shelf.ids()).toEqual([])
+/** This phone's storage takes no write until mocks are restored. */
+function fillStorage(): void {
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new DOMException("full", "QuotaExceededError")
   })
+}
 
-  it("keeps the audio when the phone would not store the mark", async () => {
-    await shelved("v1")
-    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
-      throw new DOMException("full", "QuotaExceededError")
-    })
-    expect(phone.letGoDeletedReflections(["v1"])).toBe(false)
-    vi.restoreAllMocks()
-    expect(reflections.getSnapshot().kept[0].body).not.toHaveProperty(
-      "deletedAt"
+const said = (): ReadonlyArray<unknown> =>
+  reflections
+    .getSnapshot()
+    .kept.map(({ id, body }) =>
+      body.kind === "voice"
+        ? [id, body.onHome === true, body.deletedAt !== undefined]
+        : [id]
     )
-    expect(await shelf.ids()).toEqual(["v1"])
+
+describe("a spoken reflection's audio leaving (LG1, HEARD4, AUL1)", () => {
+  it.each([
+    ["home holds", "letGo", false, false],
+    ["home holds", "letGo", false, true],
+    ["home deleted", "letGoDeleted", true, false],
+    ["home deleted", "letGoDeleted", true, true],
+  ] as const)(
+    "goes once %s it, the reflection staying (%s, deleted: %s, storage full: %s)",
+    async (_why, how, deleted, full) => {
+      await shelved("v1")
+      if (full) fillStorage()
+      await phone.audio[how](new Set(["v1", "never-kept"]))
+      expect(await phone.audio.stored()).toEqual([])
+      expect(said()).toEqual([["v1", true, deleted]])
+
+      // A later start, with room or without, never takes it for one lost.
+      phone = reflectionVoice(memorySaving(shelf))
+      await phone.audio.sweep()
+      expect(said()).toEqual([["v1", true, deleted]])
+      vi.restoreAllMocks()
+      phone = reflectionVoice(memorySaving(shelf))
+      await phone.audio.sweep()
+      expect(said()).toEqual([["v1", true, deleted]])
+    }
+  )
+
+  it("plays from home after, and its row says it isn't here", async () => {
+    await shelved("v1")
+    await phone.audio.letGo(new Set(["v1"]))
+    const asked: Array<string> = []
+    reflectionAudioFrom((id) => {
+      asked.push(id)
+      return Promise.resolve(null)
+    })
+    const takes = phone.phoneVoiceNote("s1")
+    expect(takes.getSnapshot()[0]).toMatchObject({ id: "v1", away: true })
+    takes.pattern.play("v1")
+    await vi.waitFor(() => {
+      expect(takes.pattern.getSnapshot().unplayable).toBe("v1")
+    })
+    expect(asked).toEqual(["v1"])
   })
 })
 
-describe("sweepOrphans", () => {
-  it("clears the audio of a reflection home deleted, and keeps the reflection (HEARD4)", async () => {
-    await shelved("v1")
-    expect(reflections.markDeleted(["v1"], "2026-11-16T12:00:00.000Z")).toBe(
-      true
-    )
-    phone.sweepOrphans()
-    await vi.waitFor(async () => {
-      expect(await shelf.ids()).toEqual([])
-    })
-    expect(reflections.getSnapshot().kept.map((r) => r.id)).toEqual(["v1"])
-  })
-
+describe("the sweep", () => {
   it("lets go of a voice note with no audio, and keeps audio no reflection names", async () => {
     await shelved("v2", "stray")
     voice("v2")
-
-    phone.sweepOrphans()
-    await vi.waitFor(() => {
-      expect(reflections.getSnapshot().kept.map((r) => r.id)).toEqual(["v2"])
-    })
+    await phone.audio.sweep()
+    expect(reflections.getSnapshot().kept.map((r) => r.id)).toEqual(["v2"])
     expect(await shelf.ids()).toEqual(["v2", "stray"])
   })
 
@@ -122,10 +139,8 @@ describe("sweepOrphans", () => {
     await shelved("v1")
     vi.spyOn(shelf, "remove").mockRejectedValueOnce(new Error("idb"))
     expect(phone.letGoReflections(["v1"])).toBe(true)
-    phone.sweepOrphans()
-    await vi.waitFor(async () => {
-      expect(await shelf.ids()).toEqual([])
-    })
+    await phone.audio.sweep()
+    expect(await shelf.ids()).toEqual([])
   })
 
   it.each(UNREAD_RECORDS)(
@@ -138,10 +153,7 @@ describe("sweepOrphans", () => {
       // At each start, over the record begun since at the last.
       for (const start of [1, 2, 3]) {
         if (start === 3) voice("v3")
-        phone.sweepOrphans()
-        await new Promise((resolve) => {
-          setTimeout(resolve, 5)
-        })
+        await phone.audio.sweep()
         expect(await shelf.ids()).toEqual(["v1", "v2"])
       }
     }

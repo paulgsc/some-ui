@@ -22,6 +22,7 @@ import { takePattern } from "@some-ui/voice-capture"
 
 import type { MarkOwing } from "./aside-marks"
 import { asideMarks } from "./aside-marks"
+import { audioFromHome } from "./home-held"
 import type {
   SoundbitesEffect,
   SoundbitesEvent,
@@ -156,7 +157,8 @@ export function createSoundbites(
           }
         )
       },
-      audio: (id) => ports.store.audio(id),
+      // One whose audio has left for home plays from there (LG1).
+      audio: async (id) => (await ports.store.audio(id)) ?? audioFromHome(id),
     },
     SOUNDBITE_TAKES
   )

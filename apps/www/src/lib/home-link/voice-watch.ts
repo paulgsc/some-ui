@@ -25,7 +25,7 @@ import { wireVoiceMarks } from "@/lib/voice-marks"
 import { homeLink, pairing } from "./index"
 import { onHomeVersion, onServes } from "./serves-now"
 import { copySoon } from "./voice-copy"
-import { holdOffline } from "./voice-held"
+import { tellWhereKept } from "./voice-held"
 import { letGoHeld } from "./voice-let-go"
 import { linkPairing } from "./voice-run"
 
@@ -79,7 +79,7 @@ export function watchVoiceNotes(): () => void {
       takes = true
       stores.push(studio.store.subscribe(copySoon))
     }
-    // Likewise a soundbite, once its page has handed its store in.
+    // Likewise a soundbite, once its store is handed in.
     const bites = soundbiteKeeping()
     if (stores.length > 0 && bites !== null && !saidBites) {
       saidBites = true
@@ -96,9 +96,10 @@ export function watchVoiceNotes(): () => void {
       phoneVoiceHome().unowe(id)
     },
   })
-  holdOffline()
+  tellWhereKept()
   changed()
   letGoHeld()
+  let under: string | null = null
   const stops = [
     unwire,
     phoneVoiceHome().subscribe(letGoHeld),
@@ -107,17 +108,26 @@ export function watchVoiceNotes(): () => void {
       phoneVoiceHome().homeIs(version)
       copySoon()
     }),
-    // What home holds moved: the offline sets may make room again.
-    phoneVoiceHome().subscribe(holdOffline),
-    homeLink().subscribe(holdOffline),
+    // What home holds moved: each row says so.
+    phoneVoiceHome().subscribe(tellWhereKept),
+    // The pairing read, or a new one: what home holds is known now.
+    homeLink().subscribe(() => {
+      tellWhereKept()
+      const now = pairing()
+      const id = now.kind === "paired" ? now.id : null
+      if (id === under) return
+      under = id
+      letGoHeld()
+    }),
     homeLink().subscribe(changed),
     onStudioKept(() => {
       changed()
       letGoHeld()
     }),
     onSoundbitesKept(() => {
-      holdOffline()
+      tellWhereKept()
       changed()
+      letGoHeld()
     }),
   ]
   return (): void => {

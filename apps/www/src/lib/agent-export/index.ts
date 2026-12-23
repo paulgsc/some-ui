@@ -30,7 +30,10 @@ import type {
   PracticeRecord,
   ReadAloudFeedback,
 } from "@some-ui/topik"
+import type { Missing } from "@some-ui/voice-capture"
+import { gathered } from "@some-ui/voice-capture"
 
+import { askAudio, homeHasNoSound } from "@/lib/home-link/voice-audio"
 import { foreignValue } from "@/lib/intent/foreign"
 import type { LeetypeTake, LeetypeTakeNote } from "@/lib/leetype-takes"
 import { leetypeTakesForExport } from "@/lib/leetype-takes"
@@ -55,6 +58,8 @@ import { shareFiles } from "@/lib/share-files"
 import type { SessionRecord } from "@/lib/tenant"
 import { sessionsRepository } from "@/lib/tenant/queries"
 
+type Gathered = ReturnType<typeof gathered>
+
 type SoundbiteReader = Pick<SoundbiteStore, "list" | "audio">
 
 const READ_ALOUD_PRACTICE =
@@ -74,10 +79,10 @@ const GRAMMAR_LENS = [
 ].join(" ")
 
 const LENS_TAKES =
-  "`lensTakes` are the learner's own recordings of a grammar-lens line read aloud, made after its reveal, newest first, those they kept as their reading (one they recorded again or set aside is not here): which `line`, when (`takenAt`, ms since the epoch), how long, and the audio as the file named in `file` (null: the audio could not be read). Nothing graded them. On a phone paired with the learner's home server, each also goes there, and that server keeps every one. The phone keeps at most 40, each at most 30 seconds, and lets one go only once that server has it. This file is a copy. Listen for how the line is read, beside its `grammarLens` entries. Null means the app could not read them."
+  "`lensTakes` are the learner's own recordings of a grammar-lens line read aloud, made after its reveal, newest first, those they kept as their reading (one they recorded again or set aside is not here): which `line`, when (`takenAt`, ms since the epoch), how long, and the audio as the file named in `file` (null: the audio could not be read, here or from the learner's home server). Nothing graded them. On a phone paired with that server, each goes there to be kept, and its audio then leaves the phone. The phone lists at most 40, each at most 30 seconds. This file is a copy. Listen for how the line is read, beside its `grammarLens` entries. Null means the app could not read them."
 
 const LEETYPE_ANSWERS =
-  "`leetypeAnswers` are the learner's spoken answers in LeetType's phone sessions (Def. 9.5 of docs/canon/complexity-witness-canon.typ), newest first: for each, the session file and its record screen (`file`, `screen`), the one-sentence `prompt`, the `rubric` shown only after answering, the points the learner ticked (`ticks`: their own reading of it, never a grade), and either the take's audio as the file named in `audio` (null: no take, or its audio could not be read) or, where they could not speak, the `typed` answer. `leetypeTakes` lists every take kept as an answer's, with or without an answer noted (the app closed before the ticks); one the learner recorded again or set aside is not here, nor is the note of what it answered. On a phone paired with the learner's home server, each also goes there, and that server keeps every one. The phone keeps at most 40 of each, each take at most 60 seconds, and lets one go only once that server has it. This file is a copy. The weekly review reads them: what the learner can now explain, what they still cannot, and which readings to place. Null means the app could not read them."
+  "`leetypeAnswers` are the learner's spoken answers in LeetType's phone sessions (Def. 9.5 of docs/canon/complexity-witness-canon.typ), newest first: for each, the session file and its record screen (`file`, `screen`), the one-sentence `prompt`, the `rubric` shown only after answering, the points the learner ticked (`ticks`: their own reading of it, never a grade), and either the take's audio as the file named in `audio` (null: no take, or its audio could not be read, here or from the learner's home server) or, where they could not speak, the `typed` answer. `leetypeTakes` lists every take kept as an answer's, with or without an answer noted (the app closed before the ticks); one the learner recorded again or set aside is not here, nor is the note of what it answered. On a phone paired with that server, each goes there to be kept, and a take's audio then leaves the phone. The phone lists at most 40 of each, each take at most 60 seconds. This file is a copy. The weekly review reads them: what the learner can now explain, what they still cannot, and which readings to place. Null means the app could not read them."
 
 const LEETYPE_SESSIONS =
   "`leetypeSessions` says how each LeetType session went, in the order they started, derived from the phone's session log (Prop. 9.4 of docs/canon/complexity-witness-canon.typ) and carrying none of its events: the log itself stays on the phone, which sends a copy of each finished session to a paired home, and is never here. For each: the session file (`file`), the `form` (full, or short: one incident and its take), when it started, and how it `ended` (\"declared\": it reached its end; \"left\": the learner left at a round boundary; null: neither yet). `rounds` are the rounds first picked in that session, each with its whole funnel so far, later sessions included: the first `picked` answer (correct, incorrect or abstained), whether that was a struggle (`struggled`: not correct, or slow), the readings `placed` for it after a struggle, what was done with them (`reading`: opened, saved, read or skipped, each with its reading), the returns played (`returned`, each answer with whether it was slow and whether it was `assisted`: the round's answer was shown since its last struggle, by a take's rubric, the round's worked confirmation, or the reveal of a correct, unhurried pick or return of it), and whether the round is `solved`: a correct, unhurried pick, or such a return unassisted, since its last struggle, replays included (as the phone's end screen counts parked rounds, except that an assisted return takes a round off the end screen and is still unsolved here, and a struggle left on its reveal when the app closed is unsolved here). `replays` are rounds played again after their first pick; a replay's own answer changes nothing, and the readings and returns after it join the round's funnel. `spoken` lists the spoken answers: passed, recorded or typed, and `strong` when the ticks reached what the screen asks. Null means the app could not read the log."
@@ -97,6 +102,7 @@ const ABOUT = [
   "1. How should the next lesson be shaped, given the sessions, how they went (each session's reflections) and why they stopped early (stops)?",
   "2. Where does the app get in the way on the phone: friction, blockers, anything that kept a session from happening or finishing? Soundbites are the learner speaking, often about exactly that.",
   "Each soundbite's and voice reflection's audio is a separate file, named in its `file`; a soundbite's `context.source` says what the learner tapped to record it.",
+  "A recording with no file and `onHome: true` has left the phone for the learner's home server, which keeps it, and which this phone couldn't reach for it just then: it isn't lost, and isn't in this export.",
   STOPS,
   PATHS,
   "A deleted session's counts, still on the phone, are in `pathsWithoutSession`.",
@@ -201,14 +207,16 @@ type Written = {
 
 /**
  * `kept` as written out, per session, with the voice notes' audio beside
- * them. A voice note whose audio is gone is written with `file: null`; one
+ * them, home's where it left this phone. A voice note whose audio neither
+ * gives is written with `file: null`; one
  * whose audio could not be read, or is still being saved, is left out and
  * stays on the phone, so a hand-off never lets go of what did not go out.
  */
 async function writeOut(
   kept: ReadonlyArray<Reflection>,
   sessions: ReadonlyArray<SessionRecord>,
-  exportedAt: string
+  exportedAt: string,
+  home: Gathered
 ): Promise<Written> {
   const out: Written = { bySession: new Map(), files: [], sent: [] }
   for (const reflection of inOrder(kept)) {
@@ -229,6 +237,7 @@ async function writeOut(
       out.bySession.set(sessionId, group)
     }
     let file: string | null = null
+    let whole = true
     if (reflection.body.kind === "voice") {
       if (isSaving(reflection.id)) continue
       let audio: Blob | null
@@ -237,13 +246,17 @@ async function writeOut(
       } catch {
         continue
       }
+      const { onHome, deletedAt } = reflection.body
+      const left = onHome === true && deletedAt === undefined
+      audio = await home.audio(reflection.id, audio, left)
+      whole = audio !== null || !left
       if (audio !== null) {
         file = voiceFile(group.base, reflection, reflection.body.mimeType)
         out.files.push({ name: file, data: audio })
       }
     }
     group.entries.push(written(reflection, file))
-    out.sent.push(reflection.id)
+    if (whole) out.sent.push(reflection.id)
   }
   return out
 }
@@ -354,6 +367,8 @@ type ShareResult = {
  * the question after it can say what went.
  */
 export type AgentExportResult = ShareResult & {
+  /** How many recordings are on home alone, which didn't give them now. */
+  missing: Missing
   soundbites: ReadonlyArray<string>
   lens: LensRecordExport["entries"]
   takes: ReadonlyArray<string>
@@ -373,6 +388,26 @@ export function handOff(ids: ReadonlyArray<string>, at = new Date()): void {
   if (sessionIds.length > 0) reflections.markShared(sessionIds, at)
 }
 
+type ExportTake<T> = { take: T; audio: Blob | null; read: boolean }
+
+/** `takes`, home's audio where it left this phone; unread where home gave none. */
+async function withHome<
+  T extends { id: string; onHome?: true; deletedAt?: number },
+>(
+  takes: ReadonlyArray<ExportTake<T>> | null,
+  home: Gathered
+): Promise<Array<ExportTake<T>> | null> {
+  if (takes === null) return null
+  const out: Array<ExportTake<T>> = []
+  for (const each of takes) {
+    const { take } = each
+    const left = take.onHome === true && take.deletedAt === undefined
+    const audio = await home.audio(take.id, each.audio, left)
+    out.push({ ...each, audio, read: each.read && (audio !== null || !left) })
+  }
+  return out
+}
+
 /** Opens the share sheet with everything, reflections nested per session. */
 export async function shareAgentExport(
   soundbites: SoundbiteReader,
@@ -380,12 +415,17 @@ export async function shareAgentExport(
   wait?: ShareWait
 ): Promise<AgentExportResult> {
   const audio = new Map<string, Blob>()
+  const home = gathered(askAudio, homeHasNoSound)
   // One let go (D3) is kept, but out of what an agent reads.
   const bites = (await soundbites.list()).filter(
     (bite) => bite.standing !== "set-aside"
   )
   for (const bite of bites) {
-    const blob = await soundbites.audio(bite.id)
+    const blob = await home.audio(
+      bite.id,
+      await soundbites.audio(bite.id),
+      bite.onHome === true && bite.deletedAt === undefined
+    )
     if (blob) audio.set(bite.id, blob)
   }
   const sessions = await sessionsRepository.list()
@@ -394,8 +434,12 @@ export async function shareAgentExport(
   // and stays for the next export; the other way round, the entry would go
   // and the take would stay behind.
   const lens = await grammarLens()
-  const takes = await lensTakes()
-  const leetype = await leetypeTakes()
+  const takes = await withHome(await lensTakes(), home)
+  const answers = await leetypeTakes()
+  const leetype =
+    answers === null
+      ? null
+      : { ...answers, takes: (await withHome(answers.takes, home)) ?? [] }
   const leetypeAudio = new Map(
     (leetype?.takes ?? []).flatMap(({ take, audio: blob }) =>
       blob ? [[take.id, leetypeTakeFile(take)] as const] : []
@@ -405,7 +449,8 @@ export async function shareAgentExport(
   const { bySession, files, sent } = await writeOut(
     reflections.getSnapshot().kept,
     sessions,
-    exportedAt
+    exportedAt,
+    home
   )
   const context = JSON.stringify(
     {
@@ -481,12 +526,15 @@ export async function shareAgentExport(
       wait
     ),
   })
-  // Every bite listed went out: its audio beside it, or `file: null` for
-  // audio already gone.
+  // Every bite listed went out, its audio beside it or gone for good
+  // (`file: null`), but those on home that home didn't give.
   return {
     outcome,
     sent,
-    soundbites: bites.map((bite) => bite.id),
+    missing: home.missing(),
+    soundbites: bites.flatMap(({ id, onHome }) =>
+      audio.has(id) || onHome !== true ? [id] : []
+    ),
     lens: lens?.entries ?? [],
     // Likewise every take listed, but never one whose audio could not be
     // read, which may still be on the phone, unsent.

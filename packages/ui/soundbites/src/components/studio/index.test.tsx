@@ -412,8 +412,11 @@ describe("Studio", () => {
       letGo: keptLetGo(() => storage),
     })
     const card = await screen.findByRole("region", { name: W.letGo.heading })
-    expect(card).toHaveTextContent(W.letGo.ask(1))
-    // Nothing to confirm until the owner chooses.
+    // With no choice made, once home has it is enough (#4276).
+    expect(card).toHaveTextContent(W.letGo.says.home)
+    expect(
+      screen.getByRole("button", { name: W.letGo.choices.home })
+    ).toHaveAttribute("aria-pressed", "true")
     expect(
       screen.queryByRole("button", { name: W.letGo.driveHasIt })
     ).toBeNull()

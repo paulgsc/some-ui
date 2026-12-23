@@ -362,7 +362,7 @@ export function createVoiceHome(ports: VoiceHomePorts): VoiceHome {
       if (ids.length > 0) apply({ kind: "overflow", ids })
     },
     marks: {
-      due: () => marksDue(state),
+      due: (away) => marksDue(state, away),
       answered(kind, id): void {
         apply({ kind, id })
       },

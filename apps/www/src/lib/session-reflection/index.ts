@@ -127,6 +127,32 @@ function migrateLegacy(now: number): void {
   removeRecord(storage, LEGACY_KEY)
 }
 
+/** `r` with its audio marked gone, and deleted at `deletedAt` when given. */
+function markedOnHome(r: Reflection, deletedAt?: string): Reflection {
+  const { body } = r
+  if (body.kind !== "voice") return r
+  const deletes = deletedAt !== undefined && body.deletedAt === undefined
+  return body.onHome === true && !deletes
+    ? r
+    : {
+        ...r,
+        body: { ...body, onHome: true, ...(deletes ? { deletedAt } : {}) },
+      }
+}
+
+/** What the audio's own shelf says of a row that the list doesn't (AUL1). */
+type LeftSaid = { readonly deletedAt?: number } | "here" | undefined
+
+/** `r` heard from this phone: its audio is still here, though marked gone. */
+function stillHere(r: Reflection): Reflection {
+  if (r.body.kind !== "voice") return r
+  const { onHome: _marked, ...body } = r.body
+  return { ...r, body }
+}
+
+/** `readingLeft`'s, once the voice reflections hand it in. */
+let leftOf: (id: string) => LeftSaid = () => undefined
+
 let snapshot: ReflectionsSnapshot | null = null
 const listeners = new Set<() => void>()
 
@@ -167,7 +193,21 @@ export const reflections = {
   getSnapshot(): ReflectionsSnapshot {
     if (snapshot === null) {
       migrateLegacy(Date.now())
-      snapshot = { kept: list.read(), shared: marks.read() }
+      snapshot = {
+        kept: list.read().map((r) => {
+          const left = leftOf(r.id)
+          if (left === "here") return stillHere(r)
+          return left === undefined
+            ? r
+            : markedOnHome(
+                r,
+                left.deletedAt === undefined
+                  ? undefined
+                  : new Date(left.deletedAt).toISOString()
+              )
+        }),
+        shared: marks.read(),
+      }
     }
     return snapshot
   },
@@ -219,21 +259,33 @@ export const reflections = {
   },
 
   /**
-   * Marks each spoken reflection `ids` names as one whose recording home
-   * deleted for good, at `at` (ISO 8601), keeping it (LA19, HEARD4): its
-   * audio is its module's to remove once this is stored. One marked already
-   * keeps its first time. False if the device would not store that.
+   * Marks each spoken reflection `ids` names as one whose audio may leave
+   * this phone, home holding it (LG1), or, with `deletedAt` (ISO 8601), home
+   * having deleted it for good then (LA19, HEARD4). Its audio is its
+   * module's to remove once this is stored. One marked already keeps its
+   * first time. False if the device would not store that.
    */
-  markDeleted(ids: ReadonlyArray<string>, at: string): boolean {
+  markOnHome(ids: ReadonlyArray<string>, deletedAt?: string): boolean {
     const named = new Set(ids)
-    const written = list.update((r) => {
-      if (!named.has(r.id) || r.body.kind !== "voice") return r
-      if (r.body.deletedAt !== undefined) return r
-      return { ...r, body: { ...r.body, deletedAt: at } }
-    })
+    const written = list.update((r) =>
+      named.has(r.id) ? markedOnHome(r, deletedAt) : r
+    )
     changed()
     return written
   },
+
+  /**
+   * What the list couldn't be written with yet: `left` says of a spoken
+   * reflection whose audio left whether home deleted it, and when; undefined
+   * for any other (`lib/audio-leaves`, AUL1).
+   */
+  readingLeft(next: (id: string) => LeftSaid): void {
+    leftOf = next
+    changed()
+  },
+
+  /** What `readingLeft` reads has changed. */
+  leftMoved: changed,
 
   /**
    * Removes these for good; false if the device would not store that. A

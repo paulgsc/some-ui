@@ -59,6 +59,10 @@ describe("Studio's takes on their way home", () => {
 
   it("lets the audio go from the store in the write that marks it, once the owner chose home", async () => {
     const memory = memoryProjectStore([twoTakes()])
+    // Paired with another home before the write: nothing changes.
+    expect(
+      await letGoHeldTakes(memory.store, new Set(["t2"]), "home", () => false)
+    ).toBe(0)
     expect(await letGoHeldTakes(memory.store, new Set(["t2"]), "home")).toBe(1)
     expect([...memory.audio.keys()]).toEqual(["p1:t1"])
     expect(await letGoHeldTakes(memory.store, new Set(["t2"]), "home")).toBe(0)
@@ -100,7 +104,7 @@ describe("Studio's takes on their way home", () => {
    * (the `letGoOnDrive` cases below).
    */
   it.each([
-    [null, true],
+    [null, false],
     ["home", false],
     ["drive", true],
   ] as const)(

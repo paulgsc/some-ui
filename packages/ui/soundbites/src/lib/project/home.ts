@@ -3,9 +3,9 @@
  * still on the phone and that home doesn't hold yet goes as a voice note of
  * kind `studio`, its `ref` the take, `<project>:<shot>:<take>` (paulgsc/server
  * `voice_repo`'s `Of::Studio`). Once home says it holds one, the take is
- * marked kept by home, and its audio leaves the phone in the same write only
- * if the owner's choice allows it (`./let-go`, LG1); otherwise it waits on
- * the phone, marked, for that choice.
+ * marked kept by home, and its audio leaves the phone in the same write
+ * (LG1), unless the owner chose to keep each until Drive has it too
+ * (`./let-go`): then it waits on the phone, marked.
  * Sending is the app's home link's (www `lib/home-link/voice-copy`, `voice-run`).
  */
 import type { LetGoChoice } from "./let-go"
@@ -70,19 +70,22 @@ export function heldByHome(
 }
 
 /**
- * Marks every take home holds as kept there and, where the owner's choice
- * allows it (`mayLeave`: only under "let takes go once home has them"), lets
- * its audio leave the phone, project by project, each in its own write; how
+ * Marks every take home holds as kept there and, unless the owner chose
+ * "until Drive has it too" (`mayLeave`), lets its audio leave the phone, project by project, each in its own write; how
  * many projects changed.
  */
 export async function letGoHeldTakes(
   store: ProjectStore,
   held: ReadonlySet<string>,
-  choice: LetGoChoice
+  choice: LetGoChoice,
+  /** Whether that home's word still stands: the phone can be paired anew meanwhile. */
+  stands: () => boolean = () => true
 ): Promise<number> {
   if (held.size === 0) return 0
   const leaves = (): boolean => mayLeave(choice)
-  return writeEach(store, (project) => heldByHome(project, held, leaves))
+  return writeEach(store, (project) =>
+    stands() ? heldByHome(project, held, leaves) : null
+  )
 }
 
 /**
