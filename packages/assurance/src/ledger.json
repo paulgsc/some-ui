@@ -5161,6 +5161,10 @@
       "why": "Writes Studio's sitting log and friction reports; each answers with what it kept, and the phone reads it back."
     },
     {
+      "module": "session_notes",
+      "why": "What the phone noted around a study session: a stop and its reason, how often it was opened and picked up, and the one-tap answers (some-ui#4281). Each write answers with the entry home kept, or why it kept nothing, and the phone compares it with what it sent; each read with the latest version of each."
+    },
+    {
       "module": "study_notes",
       "why": "Writes a soundbite's record or a LeetType answer's note; each answers with the SHA-256 of what it kept, and the phone checks it against what it sent."
     },
