@@ -191,6 +191,19 @@ it("IA2: lets go of one the owner deleted, which home doesn't list", async () =>
   expect(interviewDesk.kept()[0]?.deletedAt).toEqual(expect.any(Number))
 })
 
+it("IA2: one the owner deleted goes, and is sent to no home, though heard so once paired with another", async () => {
+  const old = homeThat([])
+  await run((method, path, body) => {
+    if (method === "GET") pairAs("pairing-2")
+    return old.send(method, path, body)
+  })
+  expect(await shelf().ids()).toEqual([])
+  expect(interviewDesk.kept()[0]?.deletedAt).toEqual(expect.any(Number))
+  const other = takesAll()
+  await run(other.send)
+  expect(other.puts).toEqual([])
+})
+
 it("IA2: keeps it when home doesn't answer which it was, and tries again at the next run", async () => {
   await expect(run(homeThat(null).send)).rejects.toThrow("no answer")
   expect(await shelf().ids()).toEqual([TAKE])

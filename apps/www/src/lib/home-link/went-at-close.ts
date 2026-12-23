@@ -28,6 +28,9 @@
  *   `__tests__/went-at-close-run.test.ts` (the voice run, over the phone's own
  *   desk, let-go and voice record: its record cleared, paired again with the
  *   same home, and with another while home answers).
+ * - _Tolerance:_ a take the owner deleted, heard to be so once the phone was
+ *   paired with another home, reads as held there (`letGoDeleted`): its audio
+ *   is gone from here by the owner's own act, so there is nothing to send it.
  */
 import type { HomeCall } from "@some-ui/core-utils"
 import { readAs } from "@some-ui/core-utils"
