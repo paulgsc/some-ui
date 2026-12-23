@@ -340,7 +340,9 @@ declared (checked by reading every call site and by the tests named).
   `useCopyDeviceSessions` and `copyDeviceSessionsAndRefresh`. That button says
   what will be sent and to which account, takes a second press, and copies each
   session to the account in use at most once: the receipt records the ids the
-  server answered with, and the account is asked whether it still holds them. A create
+  server answered with, and the account is asked whether it still holds them (one
+  the account holds with another finish is left as it is, and the session copied
+  beside it: SCF1, `lib/tenant/sessions-copy`). A create
   whose answer was lost is recorded before it is sent and, on the next press,
   looked for in the account (a session with the same name, layout, activities
   and scenes that no receipt entry claims and no attempt named) and adopted
@@ -690,7 +692,10 @@ declared (checked by reading every call site and by the tests named).
   The phone lets go of its own copy of each note home answered with a
   receipt (`letGoDeleted`), and of each the voice run's `PUT` finds home
   refusing as deleted for good (a `409` coded `deleted_for_good`: a delete
-  whose answer this phone never heard), by the same `letGoDeleted` once
+  whose answer this phone never heard; for an interview take, only once one
+  `GET /voice-notes/kept` naming it doesn't list it, since home refuses alike
+  one whose recording alone it let go of at its week's close, which stays
+  here, IA2, `lib/home-link/went-at-close`), by the same `letGoDeleted` once
   Studio's store is handed in, the note held back unsent until then, and
   for the rest of the launch once its let-go fails, the voice record
   keeping it waiting so a later launch tries again (`lib/voice-home/home`'s
@@ -867,7 +872,8 @@ declared (checked by reading every call site and by the tests named).
   call `look`, `keepFromHome` or `keepManyFromHome` but on a press; one that has
   `kept-read.ts` send anything but one `GET` of `keptPath(of, note)` per ask and,
   on the overview alone, one `GET /subjects/me/kept`, lets
-  anything but `lib/my-data` read it, or has `lib/my-data` ask it but when a
+  anything but `lib/my-data` read it (the voice lane names `keptPath` for a
+  request of its own, IA2), or has `lib/my-data` ask it but when a
   My data page opens or is dragged down, or after a delete's receipt but through `refreshShown`
   (`lib/my-data/runtime.ts`), or has `refreshShown` ask while no page reads
   the snapshot, or ask again but while the link is
