@@ -268,7 +268,7 @@ export const HOME_KINDS = {
       at: "apps/www/src/lib/study-sessions/home.ts",
     },
     stays:
-      "A session not finished yet (C2840): it stays with the phone it runs on until it is, so no two phones work on the same one.",
+      "A session not finished yet (C2840): it stays with the phone it runs on until it is, so no two phones work on the same one, but two set up from one backup.",
   },
   shelf: {
     shape: "doc",

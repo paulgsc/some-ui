@@ -6,12 +6,17 @@
  *
  * - **Finished ones alone.** The phone sends a session once it is finished
  *   (`home-link/sent`'s `sessionsToSend`), so one still running, paused or a
- *   draft stays with its phone, and no two phones ever work on the same one.
+ *   draft stays with its phone, and no two phones work on the same one, but
+ *   two set up from one backup.
  *   Home can hold an unfinished one (let go from a study list, or home's own
  *   proposal): it isn't shown.
  * - **One session, two ids.** Home keeps a phone's session under an id of
  *   its own, dated when the phone made it (`tenant/sessions-copy`), so
  *   `createdAt`, as an instant, says which is which.
+ * - **Finished twice, shown twice.** Two phones set up from one backup can
+ *   each finish the same session, and home keeps both (SCF1,
+ *   `tenant/sessions-copy`): when it finished is part of the key, so each
+ *   phone shows its own and the other's.
  * - **The phone's own is shown as the phone has it** (C2840). A finished
  *   session changes on home only from the web, and that change shows on a
  *   phone that holds none of its own. One deleted there leaves this phone's
@@ -35,28 +40,36 @@
  *   it and each phone's read, a read under way while the others happen ×
  *   home answering or away × the pairing (one home, still being read as the
  *   app starts, unpaired, another home).
- * - Tolerance: a screen opened while the phone is held away from home
- *   (AW1) asks nothing, and reads at the next open or return to the front.
- *   A session this phone let go before home kept when a session was made
- *   (paulgsc/server#630), or under a pairing whose memory of what
- *   was sent is gone, shows again, as another phone's; so does one let go
- *   unfinished and then finished on the web. A finished session
- *   changed on the web shows as changed on the phone that didn't make it
- *   only. Home can't tell this phone a session it lost (restored from an
- *   older backup) from one deleted, so that one leaves the screens too; the
- *   phone keeps its row and its export carries it. A copy home dated when it
- *   arrived, not when it was made (before #630), shows beside the one it was
- *   made from. The phone-full "Remove it" of a session deleted on home sends it
- *   home again first, as it says, and the other phone then shows it: this
- *   phone's row may be the last copy of one home lost, so a tap doesn't let
- *   it go unsent (C2841). A session let go while the phone's storage refuses
- *   even what it sent shows again, as another phone's. A reflection made here
- *   on another phone's session is kept under home's id for it, which the
- *   phone that made the session doesn't know. Past `SESSIONS_COPY_MAX_BYTES`, the
- *   sessions made first aren't shown; home still holds them.
- *   When the phone's storage is full the copy goes whole (`copy-keys`):
- *   started again away from home, the phone shows its own alone, one deleted
- *   on home among them, until home answers.
+ * - Tolerance: a screen opened while the phone is held away from home (AW1)
+ *   asks nothing, and reads at the next open or return to the front. A
+ *   session this phone let go before home kept when a session was made
+ *   (paulgsc/server#630), or under a pairing whose memory of what was sent
+ *   is gone, shows again, as another phone's; so does one let go unfinished
+ *   and then finished on the web, or on another phone set up from the same
+ *   backup. A finished session changed on the web shows as changed on the
+ *   phone that didn't make it only, but one finished again there shows
+ *   beside this phone's own. Of a session finished on two phones, neither
+ *   finish shows on the one that let its own go: what it sent doesn't say
+ *   which was its own. One of the two deleted on home still shows on the
+ *   phone that made it, until home lists no copy of the session, finished
+ *   or not, and shows there again if the other finish reaches home later.
+ *   Where home keeps the other phone's finish under the id this phone's own
+ *   has, this phone shows its own alone. Home can't tell this phone a
+ *   session it lost (restored from an older backup) from one deleted, so
+ *   that one leaves the screens too; the phone keeps its row and its export
+ *   carries it. A copy home dated when it arrived, not when it was made
+ *   (before #630), shows beside the one it was made from. The phone-full
+ *   "Remove it" of a session deleted on home sends it home again first, as
+ *   it says, and the other phone then shows it: this phone's row may be the
+ *   last copy of one home lost, so a tap doesn't let it go unsent (C2841).
+ *   A session let go while the phone's storage refuses even what it sent
+ *   shows again, as another phone's. A reflection made here on another
+ *   phone's session is kept under home's id for it, which the phone that
+ *   made the session doesn't know. Past `SESSIONS_COPY_MAX_BYTES`, the
+ *   sessions made first aren't shown; home still holds them. When the
+ *   phone's storage is full the copy goes whole (`copy-keys`): started
+ *   again away from home, the phone shows its own alone, one deleted on
+ *   home among them, until home answers.
  * - Proof: `__tests__/two-phones.test.ts`, and for the doc's copy itself
  *   `lib/home-link/__tests__/home-copy.test.ts`.
  */
@@ -88,12 +101,18 @@ import { isSessionRecord } from "@/lib/tenant/sessions-repository"
  */
 const SESSIONS_COPY_MAX_BYTES = 512 * 1024
 
-/** When a session was made, as one text however each side spells it. */
-const madeAt = (createdAt: unknown): string =>
-  typeof createdAt === "string" ? String(Date.parse(createdAt)) : ""
+/** An instant as one text, however each side spells it. */
+const instant = (at: unknown): string =>
+  typeof at === "string" ? String(Date.parse(at)) : ""
 
-const keyOf = (record: Held): string => madeAt(record.createdAt)
-const ownKey = (session: SessionRecord): string => madeAt(session.createdAt)
+/** The session and its finish; one not finished has none. */
+const finishKey = (createdAt: unknown, completedAt: unknown): string =>
+  `${instant(createdAt)} ${instant(completedAt)}`
+
+const keyOf = (record: Held): string =>
+  finishKey(record.createdAt, record.completedAt)
+const ownKey = (session: SessionRecord): string =>
+  finishKey(session.createdAt, session.completedAt)
 
 /** What `sent` says of `session` as it is now (`sessionsHeld`). */
 const asIs = (session: SessionRecord): string =>
@@ -136,9 +155,10 @@ export const sessionsCopy = (
     onPage: () => true,
     answer: ANSWER,
     keyOf,
+    versionOf: (key) => key.split(" ")[0] ?? "",
     same: () => true,
     takes: (record) => record.status === "completed",
-    order: (record) => Number(keyOf(record)) || 0,
+    order: (record) => Number(instant(record.createdAt)) || 0,
     maxBytes: SESSIONS_COPY_MAX_BYTES,
   })
 
@@ -170,29 +190,36 @@ export function studySessions(
   copy: DocCopy,
   sent: Sent | "unread" | null
 ): StudySessions {
+  const ownMade = new Set(own.map((session) => instant(session.createdAt)))
   // What this phone sent, by when it was made: a session of these it no
   // longer holds is one it let go.
   const sentMade = new Set(
     Object.values(sent === "unread" ? {} : (sent?.sessions ?? {})).map(
-      (entry) => madeAt(entry.split(" ")[1])
+      (entry) => instant(entry.split(" ")[1])
     )
   )
   const view = docView(own, copy, {
     keyOf,
     ownKey,
     asIs,
-    left: (record) => sent === "unread" || sentMade.has(keyOf(record)),
+    left: (record) => {
+      const made = instant(record.createdAt)
+      return sent === "unread" || (sentMade.has(made) && !ownMade.has(made))
+    },
   })
+  // A list and a session's page go by id, and the phone's own comes first.
+  const ownIds = new Set(view.own.map((session) => session.id))
   const home = view.home.flatMap((record) => {
     const session = sessionIn(record)
-    return session === null ? [] : [session]
+    return session === null || ownIds.has(session.id) ? [] : [session]
   })
   return {
     sessions:
       home.length === 0
         ? view.own
         : [...view.own, ...home].sort(
-            (a, b) => Number(ownKey(b)) - Number(ownKey(a))
+            (a, b) =>
+              Number(instant(b.createdAt)) - Number(instant(a.createdAt))
           ),
     fromHome: new Set(home.map((session) => session.id)),
   }

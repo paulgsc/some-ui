@@ -33,8 +33,10 @@ import {
   studySessions,
 } from "@/lib/study-sessions/home"
 import type { SessionRecord } from "@/lib/tenant"
+import { RECEIPT_KEY } from "@/lib/tenant/copy-receipt"
 import { createHttpSessionsRepository } from "@/lib/tenant/http-sessions-repository"
-import { copySessionsTo } from "@/lib/tenant/sessions-copy"
+import { isSessionId } from "@/lib/tenant/session-id"
+import { copySessionsTo, runTransfer } from "@/lib/tenant/sessions-copy"
 
 const BASE = "https://home.example/api/v1"
 
@@ -92,6 +94,22 @@ function made(
   }
 }
 
+/** `session` as finished at `minute` past nine instead. */
+const finishedAt = (session: SessionRecord, minute: number): SessionRecord => {
+  const at = `2026-12-23T09:${String(minute)}:00.000Z`
+  return { ...session, completedAt: at, updatedAt: at }
+}
+
+/** Home's list the other way round. */
+const backwards = (
+  answer: Awaited<ReturnType<HomeCall>>
+): Awaited<ReturnType<HomeCall>> => {
+  const list: unknown = JSON.parse(answer.body)
+  return Array.isArray(list)
+    ? { ...answer, body: JSON.stringify([...list].reverse()) }
+    : answer
+}
+
 type Phone = {
   own: Array<SessionRecord>
   /** The drain's sessions part (`home-link/drain`). */
@@ -107,7 +125,8 @@ type Phone = {
 function phone(
   name: string,
   paired: { now: Pairing } = { now: { kind: "paired", id: `${name}-1` } },
-  away = { now: false }
+  away = { now: false },
+  listsBackwards = false
 ): Phone {
   const storage = inMemoryStorage()
   const own: Array<SessionRecord> = []
@@ -125,7 +144,10 @@ function phone(
       gate = null
       waits?.asked()
       await waits?.open
-      return { kind: "answered", answer }
+      return {
+        kind: "answered",
+        answer: listsBackwards ? backwards(answer) : answer,
+      }
     },
     heldAsIs: () => Promise.resolve(heldAsIsOf(own, sent())),
     inFront: () => true,
@@ -386,6 +408,122 @@ describe("HS3: a session one phone finished shows on the other", () => {
       await copySessionsTo([made("sea", 3, status)], web, inMemoryStorage())
     await b.read()
     expect(b.sees()).toEqual(["ay", "bee", "sea"])
+  })
+
+  /**
+   * B set up from A's backup, so with A's id for a session both finished and
+   * A's record of the copy it sent: home keeps both finishes (SCF1,
+   * `tenant/sessions-copy`), each under an id of home's.
+   */
+  const finishedTwice = async (): Promise<{ a: Phone; b: Phone }> => {
+    const [a, b] = [phone("a"), phone("b")]
+    a.own.push(made("ay", 1))
+    b.own.push(finishedAt(made("ay", 1), 40))
+    await a.send()
+    const receipt = a.storage.getItem(RECEIPT_KEY)
+    expect(receipt).not.toBeNull()
+    b.storage.setItem(RECEIPT_KEY, receipt ?? "")
+    await b.send()
+    expect(await web.list()).toHaveLength(2)
+    return { a, b }
+  }
+  const finishes = (p: Phone): ReadonlyArray<string> =>
+    p
+      .view()
+      .sessions.map((s) => String(s.completedAt).slice(14, 16))
+      .sort()
+
+  it("shows both finishes of a session two phones each finished, each once, on both", async () => {
+    const { a, b } = await finishedTwice()
+    for (const p of [a, b]) {
+      expect(finishes(p)).toHaveLength(1)
+      await p.read()
+      await p.read()
+      expect(finishes(p)).toEqual(["11", "40"])
+      expect(p.view().fromHome.size).toBe(1)
+      expect(p.own).toHaveLength(1)
+    }
+    // Let go here, neither shows here: what was sent doesn't say which.
+    letGo(a, "ay")
+    expect(finishes(a)).toEqual([])
+    expect(finishes(b)).toEqual(["11", "40"])
+  })
+
+  it("keeps this phone's finish on screen where home lists only the other's, until it lists neither", async () => {
+    const { a } = await finishedTwice()
+    const mine = (await web.list()).find((s) =>
+      s.completedAt?.includes("09:11")
+    )
+    await send("DELETE", `/sessions/${String(mine?.id)}`)
+    await a.read()
+    expect(finishes(a)).toEqual(["11", "40"])
+    await deleteOnHome("ay")
+    await a.read()
+    expect(finishes(a)).toEqual([])
+    expect(a.own).toHaveLength(1)
+    // The other's reaching home later brings this one's back beside it.
+    await copySessionsTo(
+      [finishedAt(made("ay", 1), 40)],
+      web,
+      inMemoryStorage()
+    )
+    await a.read()
+    expect(finishes(a)).toEqual(["11", "40"])
+  })
+
+  it("shows a phone its own of two finishes home keeps, where the other's is under its own id", async () => {
+    // As #4231 copies: under the session's own id where home hasn't it yet.
+    const [a, b, c] = [phone("a"), phone("b"), phone("c")]
+    a.own.push(made("ay", 1))
+    b.own.push(finishedAt(made("ay", 1), 40))
+    const { id } = made("ay", 1)
+    if (!isSessionId(id)) throw new Error("no store takes this id")
+    await runTransfer(
+      { create: a.own, finish: [], alreadyThere: 0 },
+      web,
+      a.storage,
+      () => true,
+      () => id
+    )
+    await b.send()
+    expect((await web.list()).filter((s) => s.id === id)).toHaveLength(1)
+    for (const p of [a, b, c]) await p.read()
+    expect(finishes(a)).toEqual(["11", "40"])
+    // By its id, a list and a session's page would take one for the other.
+    expect(finishes(b)).toEqual(["40"])
+    expect(b.view().fromHome.size).toBe(0)
+    expect(finishes(c)).toEqual(["11", "40"])
+  })
+
+  it("shows the other phone's finish beside this one's session not finished yet", async () => {
+    const [a, b] = [phone("a"), phone("b")]
+    a.own.push(made("ay", 1, "paused"))
+    b.own.push(made("ay", 1))
+    await b.send()
+    await a.read()
+    expect(
+      a
+        .view()
+        .sessions.map((s) => s.status)
+        .sort()
+    ).toEqual(["completed", "paused"])
+  })
+
+  it("lets the sessions made first go where the copy is full, however home lists them", async () => {
+    const big = (name: string, minute: number): SessionRecord => ({
+      ...made(name, minute),
+      name: name + "x".repeat(200_000),
+    })
+    for (const session of [big("new", 9), big("old", 1), big("mid", 5)])
+      await copySessionsTo([session], web, inMemoryStorage())
+    for (const listed of [1, -1]) {
+      const b = phone(`b${String(listed)}`, undefined, undefined, listed === -1)
+      await b.read()
+      expect(b.view().sessions.map((s) => s.name.slice(0, 3))).toEqual([
+        "new",
+        "mid",
+      ])
+    }
   })
 
   it("gives a reset phone its sessions back from home", async () => {
