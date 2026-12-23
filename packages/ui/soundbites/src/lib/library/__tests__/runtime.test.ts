@@ -199,7 +199,7 @@ describe("Takes on home's runtime (ST32)", () => {
         },
         seed: [OWN],
       })
-      let snapshot: LibraryPhoneSnapshot = { takes: [OWN], full: false }
+      let snapshot: LibraryPhoneSnapshot = { takes: [OWN], noRoom: null }
       const listeners = new Set<() => void>()
       return {
         sim,
@@ -215,7 +215,7 @@ describe("Takes on home's runtime (ST32)", () => {
           },
         },
         move(takes): void {
-          snapshot = { takes, full: false }
+          snapshot = { takes, noRoom: null }
           for (const listener of listeners) listener()
         },
       }

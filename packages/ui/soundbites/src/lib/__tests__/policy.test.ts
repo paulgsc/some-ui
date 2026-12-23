@@ -96,12 +96,12 @@ describe("the byte cap", () => {
 describe("a soundbite home deleted for good (HEARD4)", () => {
   it("is listed as deleted, kept on neither", () => {
     const deleted = { ...bite("b1", 0), deletedAt: "2026-11-16T12:00:00.000Z" }
-    const [take] = patternTakes([deleted], () => true)
+    const [take] = patternTakes([deleted], () => "held")
     expect(take).toMatchObject({
       kept: null,
       deleted: "2026-11-16T12:00:00.000Z",
     })
-    expect(patternTakes([bite("b2", 0)], () => true)[0]).toMatchObject({
+    expect(patternTakes([bite("b2", 0)], () => "held")[0]).toMatchObject({
       kept: { place: "home" },
     })
   })

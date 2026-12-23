@@ -20,7 +20,7 @@ import {
   IdeasOnHome,
   keptIdeaStore,
   Soundbites,
-  soundbitesHeldByHome,
+  soundbitesAtHome,
   TakeLibrary,
 } from "@some-ui/soundbites"
 import {
@@ -29,7 +29,7 @@ import {
   memoryProjectStore,
   memorySoundbiteStore,
 } from "@some-ui/soundbites/fixtures"
-import type { Listened, TurnListener } from "@some-ui/voice-capture"
+import type { HomeHolds, Listened, TurnListener } from "@some-ui/voice-capture"
 import { microphoneOwner } from "@some-ui/voice-capture"
 import {
   simulatedMicrophone,
@@ -55,8 +55,7 @@ const Column = ({ children }: { children: ReactNode }): JSX.Element => (
  * phone with no room to write it would.
  */
 function fullPhone(): NonNullable<SoundbitesProps["ports"]> {
-  const holds = (): boolean => true
-  soundbitesHeldByHome(() => holds)
+  soundbitesAtHome(() => (): HomeHolds => "held")
   const { store } = memorySoundbiteStore(
     [1, 2, 3, 4, 5, 6].map((n) => bite(`bite-${n}`, n * 90))
   )

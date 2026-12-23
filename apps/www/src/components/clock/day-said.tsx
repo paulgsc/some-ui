@@ -32,7 +32,10 @@ export const DaySaid = ({
   onSaved: (said: string) => void
 }): JSX.Element => {
   const desk = phoneDayTakes()
-  const { takes, full } = useSyncExternalStore(desk.subscribe, desk.getSnapshot)
+  const { takes, noRoom } = useSyncExternalStore(
+    desk.subscribe,
+    desk.getSnapshot
+  )
   const runtime = phoneDayHearing()
   const hearings = useSyncExternalStore(runtime.subscribe, runtime.getSnapshot)
   const marks = useSyncExternalStore(subscribeHeardKept, heardKept)
@@ -62,7 +65,7 @@ export const DaySaid = ({
         answers={line}
         takes={takes}
         label={S.say}
-        full={full ? S.full : undefined}
+        full={noRoom === null ? undefined : S.full}
       />
       {said.map((t) => (
         <Button

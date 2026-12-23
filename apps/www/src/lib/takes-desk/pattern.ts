@@ -36,6 +36,7 @@ import { SOUNDBITE_MIN_MS } from "@some-ui/soundbites/contract"
 import type {
   BlobShelf,
   MicOwner,
+  NoRoom,
   PatternTake,
   Player,
   StartRecording,
@@ -55,7 +56,7 @@ import type { MarkFrom, MarkOwing } from "@/lib/voice-marks"
 import { setAsideOwing } from "@/lib/voice-marks"
 
 import type { Take, TakeLimits } from "./runtime"
-import { homeHolds, makesRoom } from "./runtime"
+import { makesRoom, noRoomFor, takeAtHome } from "./runtime"
 
 export type PatternTakesPorts = {
   /** The screen recording, as each take's outcome names it (CK2). */
@@ -127,14 +128,14 @@ type PatternTakes = {
 export type PatternPhone = {
   readonly pattern: TakePattern
   readonly takes: PatternTakes
-  /** No new take can be kept until home holds some of those kept. */
-  readonly full: () => boolean
+  /** Why no new take can be kept; null while there is room or it can be made. */
+  readonly noRoom: () => NoRoom | null
   /**
    * Lets these takes go, with their audio: the sweep's, for audio that never
    * landed. Says whether the list stored it.
    */
   readonly letGo: (ids: ReadonlyArray<string>) => boolean
-  /** Where takes are kept has changed: each row, and `full`. */
+  /** Where takes are kept has changed: each row, and `noRoom`. */
   readonly recount: () => void
   /**
    * Deletes these takes for good, with their audio, of those still waiting
@@ -179,7 +180,7 @@ export function createPatternTakes(
   /** Where a take is: on this phone alone while it waits for its item. */
   const keptOf = (take: Take): TakeKept =>
     take.waits === true ? ON_PHONE : ports.kept(take.id)
-  const held = (id: string): boolean => homeHolds(ports.kept(id))
+  const held = (id: string): boolean => takeAtHome(ports.kept(id)) === "held"
   const listed = (): ReadonlyArray<PatternTake> =>
     ports.takes.read().map((take): PatternTake => ({
       id: take.id,
@@ -199,13 +200,13 @@ export function createPatternTakes(
     for (const listener of listeners) listener()
   }
 
-  const full = (): boolean => {
-    const takes = ports.takes.read()
-    return (
-      takes.length >= limits.max &&
-      makesRoom(takes, limits.max, held, takenAt) === null
+  const noRoom = (): NoRoom | null =>
+    noRoomFor(
+      ports.takes.read(),
+      limits.max,
+      (id) => takeAtHome(ports.kept(id)),
+      takenAt
     )
-  }
 
   const letGo = (ids: ReadonlyArray<string>): boolean => {
     if (ids.length === 0) return true
@@ -248,7 +249,7 @@ export function createPatternTakes(
       tickMs: ports.tickMs,
       player: ports.player,
       keep: (take, answers, supersedes, done) => {
-        if (full()) {
+        if (noRoom() !== null) {
           done({ outcome: "full" })
           return
         }
@@ -324,7 +325,7 @@ export function createPatternTakes(
         }
       },
     },
-    full,
+    noRoom,
     letGo,
     recount: publish,
     discard,

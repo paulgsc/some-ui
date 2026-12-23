@@ -112,7 +112,8 @@ const P = MOCHI_NIGHT
 // synchronous child processes (an x264 encode at `-preset medium`, a decode,
 // an ffprobe). The accent case runs 4 accents, so 24 processes: 1.06-1.13 s
 // on an idle machine, 5.3 s on a CI runner running every package's tests at
-// once (#3222, twice), inside the package's 60 s (vitest.config.ts).
+// once (#3222, twice), inside the presets' 60 s
+// (`@some-ui/vite-config/vitest`).
 describe("Mochi Night through the renderer's encode", () => {
   it("is tagged BT.709, as YouTube reads HD", () => {
     expect(roundTrip(frame(P.ink, P.background, 47)).tags).toBe(

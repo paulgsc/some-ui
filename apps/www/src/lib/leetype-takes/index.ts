@@ -15,11 +15,16 @@ import type {
   SpokenTakes,
   SpokenTakeSnapshot,
 } from "@some-ui/leetype"
-import type { PatternTake, savingShelf } from "@some-ui/voice-capture"
+import type {
+  HomeHolds,
+  NoRoom,
+  PatternTake,
+  savingShelf,
+} from "@some-ui/voice-capture"
 
 import { boundedList } from "@/lib/bounded-list"
 import type { PatternDesk } from "@/lib/takes-desk"
-import { inView, makesRoom, patternDesk } from "@/lib/takes-desk"
+import { inView, makesRoom, noRoomFor, patternDesk } from "@/lib/takes-desk"
 
 export type { Take as LeetypeTake } from "@/lib/takes-desk"
 
@@ -78,8 +83,8 @@ const notes = boundedList(
   isNote
 )
 
-// Home holds none until the voice lane says otherwise (`leetypeNotesHeldByHome`).
-let notesHeld: () => (id: string) => boolean = () => () => false
+// Not known until the voice lane says (`leetypeNotesAtHome`, PO1).
+let notesAtHome: () => (id: string) => HomeHolds = () => () => "unread"
 /** Those reading the port or the notes, told when the notes or their room change. */
 const notesListeners = new Set<() => void>()
 /** Moves with each change to the notes or their room. */
@@ -89,17 +94,26 @@ const notesMoved = (): void => {
   for (const listener of notesListeners) listener()
 }
 
+const notedAt = (note: LeetypeTakeNote): number => note.notedAt
+
 /** The oldest note home holds, which a new one may replace at the cap. */
-const roomFor = (): LeetypeTakeNote | null =>
-  makesRoom(
+const roomFor = (): LeetypeTakeNote | null => {
+  const atHome = notesAtHome()
+  return makesRoom(
     notes.read(),
     LEETYPE_TAKES_MAX,
-    notesHeld(),
-    (note) => note.notedAt
+    (id) => atHome(id) === "held",
+    notedAt
   )
+}
 
-const notesFull = (): boolean =>
-  notes.read().length >= LEETYPE_TAKES_MAX && roomFor() === null
+/** Why no new note can be kept; null while there is room or it can be made. */
+const noRoomForNotes = (): NoRoom | null =>
+  noRoomFor(notes.read(), LEETYPE_TAKES_MAX, notesAtHome(), notedAt)
+
+/** Room on two lists at once: what is known of either is said first. */
+const bothRooms = (a: NoRoom | null, b: NoRoom | null): NoRoom | null =>
+  a === "untilHome" || b === "untilHome" ? "untilHome" : (a ?? b)
 
 export const sweepLeetypeTakes = desk.sweep
 
@@ -128,10 +142,10 @@ export const leetypeNotesMoved = {
  * at forty. `next` is asked once per look at the notes. A screen reading the
  * port hears it, so one that showed the notes full can take an answer again.
  */
-export function leetypeNotesHeldByHome(
-  next: () => (id: string) => boolean
+export function leetypeNotesAtHome(
+  next: () => (id: string) => HomeHolds
 ): void {
-  notesHeld = next
+  notesAtHome = next
   notesMoved()
 }
 
@@ -151,8 +165,8 @@ export function spokenTakesOn(desk: PatternDesk): {
 } {
   /**
    * The port's snapshot, made again only when the takes change or either list
-   * fills. A take needs room on both, so `full` when either is; a typed answer
-   * needs only a note, so `notesFull` alone stops it. The two part whenever a
+   * fills. A take needs room on both, so `noRoom` when either has none; a
+   * typed answer needs only a note, so `noNoteRoom` alone stops it. The two part whenever a
    * take is kept with no note: one that answered nothing (the learner moved
    * on, or the surface closed mid-take), one a Redo superseded or Let go set
    * aside, or one an export kept because it could not read its audio while
@@ -160,24 +174,20 @@ export function spokenTakesOn(desk: PatternDesk): {
    */
   function adapted(): () => SpokenTakeSnapshot {
     let from: ReadonlyArray<PatternTake> | null = null
-    let fromFull = false
-    let fromNotesFull = false
     let made: SpokenTakeSnapshot | null = null
     return () => {
       const phone = desk.phone()
       const takes = phone.takes.getSnapshot()
-      const noRoom = notesFull()
-      const full = phone.full() || noRoom
+      const noNoteRoom = noRoomForNotes()
+      const noRoom = bothRooms(phone.noRoom(), noNoteRoom)
       if (
         made === null ||
         takes !== from ||
-        full !== fromFull ||
-        noRoom !== fromNotesFull
+        noRoom !== made.noRoom ||
+        noNoteRoom !== made.noNoteRoom
       ) {
         from = takes
-        fromFull = full
-        fromNotesFull = noRoom
-        made = { takes, full, notesFull: noRoom }
+        made = { takes, noRoom, noNoteRoom }
       }
       return made
     }
@@ -199,7 +209,7 @@ export function spokenTakesOn(desk: PatternDesk): {
       },
       note: (note): boolean => {
         // Refused when full, never evicting one home does not hold.
-        if (notesFull()) return false
+        if (noRoomForNotes() !== null) return false
         const room = roomFor()
         if (room !== null && !notes.remove(({ id }) => id === room.id)) {
           return false

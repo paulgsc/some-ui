@@ -50,7 +50,7 @@ const HOME: HomeSessionFiles = {
     ),
 }
 
-const ROOM = { takes: [], full: false, notesFull: false }
+const ROOM = { takes: [], noRoom: null, noNoteRoom: null }
 
 /**
  * A microphone that is there and idle, so the record screen shows its

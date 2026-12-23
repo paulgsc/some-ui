@@ -4,7 +4,7 @@
  * the lens's options (many takes a line, the newest played), its takes in
  * memory. It answers on the timers a test fakes (`vi.useFakeTimers`).
  */
-import type { TakePatternOptions } from "@some-ui/voice-capture"
+import type { NoRoom, TakePatternOptions } from "@some-ui/voice-capture"
 import { ONE_TAKE } from "@some-ui/voice-capture"
 import type { SimulatedPattern } from "@some-ui/voice-capture/testing"
 import { simulatedPattern } from "@some-ui/voice-capture/testing"
@@ -24,7 +24,7 @@ const LENS_OPTIONS: TakePatternOptions = {
 export type TestLensTakes = LensTakes & SimulatedPattern
 
 export function lensTakes(
-  room: { readonly full: boolean } = { full: false }
+  room: { readonly noRoom: NoRoom | null } = { noRoom: null }
 ): TestLensTakes {
   const simulated = simulatedPattern({ options: LENS_OPTIONS })
   const { store } = simulated

@@ -653,3 +653,101 @@ export function reviewLint(issues, lintPolicy) {
     },
   ]
 }
+
+// ── What R8 left of Capacitor's permission code (CBT3, #4118) ─────────────
+
+/**
+ * The annotation elements the app's code reads, from `dexdump -d`'s lines:
+ * each `invoke-interface` on a class the dex declares as an annotation, as
+ * "<class>.<element>", in the dex's own (R8-renamed) names. An element's
+ * declaration is not a read, nor is a use of the annotation on a class.
+ */
+export async function annotationReads(lines) {
+  const annotations = new Set()
+  const calls = new Set()
+  let current
+  for await (const line of lines) {
+    const declared = /^ {2}Class descriptor {2}: 'L(.*);'/.exec(line)
+    if (declared) current = declared[1]
+    else if (/^ {2}Access flags .*\bANNOTATION\b/.test(line))
+      annotations.add(current)
+    else {
+      const call =
+        /: invoke-interface(?:\/range)? \{.*?\}, L([^;]+);\.([^:]+):/.exec(line)
+      if (call) calls.add(`${call[1]}.${call[2]}`)
+    }
+  }
+  const reads = [...calls].filter((call) =>
+    annotations.has(call.slice(0, call.lastIndexOf(".")))
+  )
+  return new Set(reads.map((read) => read.replaceAll("/", ".")))
+}
+
+/**
+ * The names R8's mapping.txt gives `elements` ("<class>.<element>") in the
+ * release build: element to renamed element. One with no entry (kept as it
+ * was, or removed) keeps its own name; a removed one is then read nowhere.
+ */
+export function renamedElements(mapping, elements) {
+  const renamed = new Map(elements.map((element) => [element, element]))
+  let from
+  let to
+  for (const line of mapping.split("\n")) {
+    const type = /^(\S+) -> (\S+):$/.exec(line)
+    if (type) {
+      from = type[1]
+      to = type[2]
+      continue
+    }
+    const member =
+      /^ {4}(?:[\d:]+)?\S+ ([^\s(]+)\(\)(?::[\d:]+)? -> (\S+)$/.exec(line)
+    const element = member && `${from}.${member[1]}`
+    if (element && renamed.has(element))
+      renamed.set(element, `${to}.${member[2]}`)
+  }
+  return renamed
+}
+
+/**
+ * Where Capacitor reads what a plugin declares about its permissions
+ * (Bridge.getPermissionStates, Plugin.requestPermissionForAliases). Without
+ * these reads each permission a plugin checks through Capacitor reads as not
+ * granted, and an ask puts no question up and Capacitor never answers it.
+ */
+export const PERMISSION_READS = [
+  "com.getcapacitor.annotation.CapacitorPlugin.permissions",
+  "com.getcapacitor.annotation.Permission.alias",
+  "com.getcapacitor.annotation.Permission.strings",
+]
+
+/**
+ * CBT3: the release build still reads each of PERMISSION_READS. The debug
+ * build, where R8 does not run, is the control: an element it does not read
+ * either means Capacitor moved, so the list no longer says what to check.
+ *
+ * It asks that each element is read somewhere, not in which method: R8 moves
+ * code between methods as it inlines. Capacitor's readers all go through the
+ * one annotation a PluginHandle holds, so losing it loses every read.
+ */
+export function reviewPermissionReads(debugReads, releaseReads, mapping) {
+  const renamed = renamedElements(mapping, PERMISSION_READS)
+  const out = []
+  const moved = PERMISSION_READS.filter((element) => !debugReads.has(element))
+  if (moved.length)
+    out.push({
+      level: "error",
+      check: "permission-reads",
+      message: `debug.apk does not read ${moved.join(", ")}: Capacitor's permission code moved, so PERMISSION_READS (apps/mobile/review/checks.mjs) no longer names it.`,
+    })
+  const lost = PERMISSION_READS.filter(
+    (element) =>
+      debugReads.has(element) && !releaseReads.has(renamed.get(element))
+  )
+  if (lost.length)
+    out.push({
+      level: "error",
+      check: "permission-reads",
+      message: `release.apk never reads ${lost.join(", ")}: R8 removed Capacitor's permission code, so on the phone each permission a plugin checks through Capacitor reads as off, and asking for one does nothing. Keep Capacitor's annotation types (apps/mobile/android/app/proguard-rules.pro).`,
+    })
+  return out
+}

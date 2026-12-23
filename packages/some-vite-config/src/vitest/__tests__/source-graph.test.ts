@@ -8,7 +8,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 
-import { reachedFrom } from "./source-graph.js"
+import { reachedFrom } from "@/vitest/source-graph.js"
 
 /** A tree of source files under a new directory. */
 function tree(files: Readonly<Record<string, string>>): string {

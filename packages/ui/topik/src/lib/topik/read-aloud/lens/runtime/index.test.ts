@@ -438,7 +438,7 @@ describe("createLensRuntime", () => {
   })
 
   it("starts no take while the phone has no room for one", () => {
-    const takes = lensTakes({ full: true })
+    const takes = lensTakes({ noRoom: "untilHome" })
     const { runtime, last } = harness(fakeSpeech(), takes)
     runtime.begin()
     runtime.dispatch({

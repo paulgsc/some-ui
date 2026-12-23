@@ -12,6 +12,7 @@ import {
   formatTimecode,
 } from "@some-ui/core-utils"
 import { playClockWords } from "@some-ui/game-scenarios"
+import type { NoRoom } from "@some-ui/voice-capture"
 
 import type {
   Compartment,
@@ -359,7 +360,11 @@ export const LIBRARY_WORDS = {
   recordLine:
     "An idea, a line or an aside, before there's a scene for it. It goes home, and shows in the list below once home has it.",
   recordLabel: "A take with no scene yet",
-  /** The phone holds `max` takes home doesn't have yet. */
-  phoneFull: (count: number): string =>
-    `This phone holds ${takes(count)} home doesn't have yet. Once home has some, there's room for another.`,
+  /** The phone holds `count` takes not known to be on home, and has no room for another. */
+  noRoom: {
+    untilHome: (count: number): string =>
+      `This phone holds ${takes(count)} home doesn't have yet. Once home has some, there's room for another.`,
+    checking: (count: number): string =>
+      `This phone holds ${takes(count)} and has no room for another. Checking which of them home has.`,
+  } satisfies Readonly<Record<NoRoom, (count: number) => string>>,
 } as const

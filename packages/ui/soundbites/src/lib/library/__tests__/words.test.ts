@@ -61,7 +61,7 @@ function everyWord(): Array<string> {
   const {
     shown,
     setAside,
-    phoneFull,
+    noRoom,
     kinds,
     compartmentHeading,
     counted: countedFrom,
@@ -125,8 +125,10 @@ function everyWord(): Array<string> {
       ])
     ),
     setAside(AT),
-    phoneFull(1),
-    phoneFull(40),
+    noRoom.untilHome(1),
+    noRoom.untilHome(40),
+    noRoom.checking(1),
+    noRoom.checking(40),
   ]
 }
 
@@ -157,7 +159,7 @@ describe("Takes on home's words (ST32)", () => {
   })
 
   it("say what the phone holds that home doesn't have yet when it has no room (ST32)", () => {
-    expect(LIBRARY_WORDS.phoneFull(40)).toBe(
+    expect(LIBRARY_WORDS.noRoom.untilHome(40)).toBe(
       "This phone holds 40 takes home doesn't have yet. Once home has some, there's room for another."
     )
   })

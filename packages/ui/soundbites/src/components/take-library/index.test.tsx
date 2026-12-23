@@ -1,5 +1,5 @@
 import { COLLECTION_WORDS } from "@some-ui/shared"
-import type { PatternTake, Player } from "@some-ui/voice-capture"
+import type { NoRoom, PatternTake, Player } from "@some-ui/voice-capture"
 import { ONE_TAKE, TAKE_WORDS } from "@some-ui/voice-capture"
 import {
   simulatedPage,
@@ -83,7 +83,7 @@ function home(more: Partial<TakesHome> = {}): TakesHome {
   }
 }
 
-const NO_TAKES = { takes: [], full: false }
+const NO_TAKES = { takes: [], noRoom: null }
 
 const settle = (): Promise<void> => act(() => Promise.resolve())
 
@@ -233,7 +233,7 @@ describe("Takes on home (ST32)", () => {
       ...sim.pattern.getSnapshot(),
       playback: { kind: "playing", id: "there" } as const,
     }
-    const snapshot = { takes: [reached], full: false }
+    const snapshot = { takes: [reached], noRoom: null }
     render(
       <TakeLibrary
         ports={{
@@ -448,7 +448,7 @@ describe("Takes on home (ST32)", () => {
         },
         seed: [going],
       })
-      const snapshot = { takes: [going], full: false }
+      const snapshot = { takes: [going], noRoom: null }
       render(
         <TakeLibrary
           ports={{
@@ -680,8 +680,8 @@ describe("Takes on home (ST32)", () => {
       },
       seed: takes,
     })
-    const phone = (full: boolean): LibraryPhone => {
-      const snapshot = { takes, full }
+    const phone = (noRoom: NoRoom | null): LibraryPhone => {
+      const snapshot = { takes, noRoom }
       return {
         pattern: sim.pattern,
         line: "library",
@@ -691,7 +691,7 @@ describe("Takes on home (ST32)", () => {
     }
     const { unmount } = render(
       <TakeLibrary
-        ports={{ home: home(), player: quietPlayer, phone: phone(false) }}
+        ports={{ home: home(), player: quietPlayer, phone: phone(null) }}
         pair={null}
       />
     )
@@ -712,17 +712,27 @@ describe("Takes on home (ST32)", () => {
       })
     ).toHaveLength(1)
     unmount()
-    render(
+    const { unmount: unmountFull } = render(
       <TakeLibrary
-        ports={{ home: home(), player: quietPlayer, phone: phone(true) }}
+        ports={{ home: home(), player: quietPlayer, phone: phone("untilHome") }}
         pair={null}
       />
     )
     await settle()
-    expect(screen.getByText(W.phoneFull(1))).toBeTruthy()
+    expect(screen.getByText(W.noRoom.untilHome(1))).toBeTruthy()
     expect(
       screen.getByRole("button", { name: TAKE_WORDS.buttonLabel.ready })
     ).toBeDisabled()
+    unmountFull()
+    // Which home it is paired with isn't read yet (PO1, #4198).
+    render(
+      <TakeLibrary
+        ports={{ home: home(), player: quietPlayer, phone: phone("checking") }}
+        pair={null}
+      />
+    )
+    await settle()
+    expect(screen.getByText(W.noRoom.checking(1))).toBeTruthy()
   })
 })
 
@@ -1204,7 +1214,7 @@ describe("one home for every take", () => {
       },
       seed: [takeHere],
     })
-    const recordedSnapshot = { takes: [takeHere], full: false }
+    const recordedSnapshot = { takes: [takeHere], noRoom: null }
     render(
       <TakeLibrary
         ports={ports({

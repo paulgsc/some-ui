@@ -43,7 +43,11 @@ const LEETYPE = PANELS.leetype.Component
  */
 function answerTakes(): { takes: SpokenTakes; actions: FitActions } {
   const { pattern } = simulatedPattern()
-  let room: SpokenTakeSnapshot = { takes: [], full: false, notesFull: false }
+  let room: SpokenTakeSnapshot = {
+    takes: [],
+    noRoom: null,
+    noNoteRoom: null,
+  }
   const listeners = new Set<() => void>()
   return {
     takes: {
@@ -57,7 +61,7 @@ function answerTakes(): { takes: SpokenTakes; actions: FitActions } {
     },
     actions: {
       fill: (): void => {
-        room = { ...room, full: true }
+        room = { ...room, noRoom: "untilHome" }
         for (const listener of listeners) listener()
       },
     },

@@ -6,14 +6,14 @@
  * LG1 (`./voice-let-go`): nothing is let go on a third party's word; a cap
  * makes room only with what home holds.
  */
-import type { TakeKept } from "@some-ui/voice-capture"
+import type { HomeHolds, TakeKept } from "@some-ui/voice-capture"
 import { ON_PHONE } from "@some-ui/voice-capture"
 
 import { dayTakesDesk } from "@/lib/day-takes"
 import { hunchTakesDesk } from "@/lib/hunch-takes"
 import { ideaBundleDesk, ideaRedoDesk, ideaTakesDesk } from "@/lib/idea-takes"
 import { interviewDesk } from "@/lib/interview-week"
-import { leetypeNotesHeldByHome, leetypeTakesDesk } from "@/lib/leetype-takes"
+import { leetypeNotesAtHome, leetypeTakesDesk } from "@/lib/leetype-takes"
 import { lensTakesDesk } from "@/lib/lens-takes"
 import { libraryTakesDesk } from "@/lib/library-takes"
 import type { Refused } from "@/lib/my-data/model"
@@ -21,18 +21,16 @@ import { reflectionNotesKept } from "@/lib/reflection-voice"
 import { rustRoundsDesk, rustWeekDesk } from "@/lib/rust-rounds"
 import { sceneNotesKept } from "@/lib/scene-voice"
 import { soundbiteKeeping } from "@/lib/soundbite-keeping"
+import { takeAtHome } from "@/lib/takes-desk"
 import { phoneVoiceHome } from "@/lib/voice-home"
 import type { VoiceHomeState } from "@/lib/voice-home/model"
 import { keptIn, retryable } from "@/lib/voice-home/model"
 
 import { pairing } from "./index"
-import { koreanEntriesHeld } from "./korean-record"
-import { lensEntriesHeld } from "./lens-record"
 import type { Pairing } from "./model"
-import { notesHeld } from "./notes"
+import { notesAtHome } from "./notes"
 import { whenPairingKnown } from "./pairing-known"
 import { askAudio } from "./voice-audio"
-import { reported } from "./voice-report"
 import { refusedWhy } from "./words"
 
 /** Home's held notes as a set, made again only when the list changes. */
@@ -47,8 +45,6 @@ export function heldIds(): ReadonlySet<string> {
   }
   return heldSet
 }
-
-const voiceHeld = (id: string): boolean => heldIds().has(id)
 
 /** Where each note is kept, made again only when the record changes. */
 let kept: {
@@ -106,31 +102,6 @@ const GOING_UNDER: Readonly<Record<Pairing["kind"], TakeKept>> = {
 }
 
 /**
- * Whether the grammar-lens record and the word sets have been told how to
- * read what home holds.
- */
-let koreanTold = false
-
-/**
- * Tells Korean's grammar-lens record and word sets (C2416), once, how to read
- * what home holds of them. Each reading follows the pairing on its own, so
- * once is enough, and a phone never paired loads none of topik for it.
- */
-function holdKorean(): void {
-  if (koreanTold || pairing().kind !== "paired") return
-  koreanTold = true
-  import("@some-ui/topik")
-    .then(({ lensRecordHeldByHome, wordSetsHeldByHome }) => {
-      lensRecordHeldByHome(lensEntriesHeld)
-      wordSetsHeldByHome(koreanEntriesHeld)
-    })
-    .catch((error: unknown) => {
-      koreanTold = false
-      reported(error)
-    })
-}
-
-/**
  * Hands the offline sets whose records go as study notes (`./notes`) what
  * home holds of them, read back: LeetType's answer notes by their study
  * notes, and a soundbite once home holds both its audio and its record. Each
@@ -139,10 +110,13 @@ function holdKorean(): void {
  * that run is what moves what home holds of their records.
  */
 export function holdNotes(): void {
-  leetypeNotesHeldByHome(() => notesHeld("leetype"))
-  soundbiteKeeping()?.heldByHome((): ((id: string) => boolean) => {
-    const records = notesHeld("soundbite")
-    return (id): boolean => voiceHeld(id) && records(id)
+  leetypeNotesAtHome(() => notesAtHome("leetype"))
+  soundbiteKeeping()?.atHome((): ((id: string) => HomeHolds) => {
+    const records = notesAtHome("soundbite")
+    return (id) => {
+      const audio = takeAtHome(voiceKept(id))
+      return audio === "held" ? records(id) : audio
+    }
   })
 }
 
@@ -152,8 +126,9 @@ export function holdNotes(): void {
  * Rust Rounds notes, Studio idea takes and takes with no scene by their
  * voice notes, with where each is kept (MIC3,
  * `voiceKept`), where each scene note and each spoken reflection is kept,
- * the stores of study notes (`holdNotes`), and the grammar-lens record by
- * each entry as it is now. Each reads `sent` once per look.
+ * and the stores of study notes (`holdNotes`). Korean's word sets and
+ * grammar-lens record ask for themselves (`koreanEntriesAtHome`,
+ * `lensEntriesAtHome`). Each reads `sent` once per look.
  */
 export function holdOffline(): void {
   lensTakesDesk.keptWhere(voiceKept)
@@ -171,5 +146,4 @@ export function holdOffline(): void {
   sceneNotesKept(voiceKept)
   reflectionNotesKept(voiceKept)
   holdNotes()
-  holdKorean()
 }

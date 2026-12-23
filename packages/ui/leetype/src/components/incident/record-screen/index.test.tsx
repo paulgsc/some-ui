@@ -11,6 +11,7 @@ import { AB_FIXTURES } from "@leetype/lib/leetype/session-file/__tests__/fixture
 import { createSessionLogStore } from "@leetype/lib/leetype/session-log"
 import type { PhoneTakes } from "@leetype/lib/leetype/spoken-take/__tests__/phone"
 import { phoneTakes } from "@leetype/lib/leetype/spoken-take/__tests__/phone"
+import { NO_ROOM_WORDS } from "@leetype/lib/leetype/spoken-take/words"
 import { SessionFileSchema } from "@leetype/types/session-file"
 import { memoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
 import { TAKE_WORDS } from "@some-ui/voice-capture"
@@ -166,7 +167,9 @@ describe("RecordScreenView", () => {
   })
 
   it("still takes a typed answer when only the recordings are full", () => {
-    const runtime = atTheTake(phoneTakes({ full: true, notesFull: false }))
+    const runtime = atTheTake(
+      phoneTakes({ noRoom: "untilHome", noNoteRoom: null })
+    )
     const onTyped = vi.spyOn(runtime, "dispatch")
     show(runtime)
     expect(screen.getByText(/You can still type one/)).toBeTruthy()
@@ -183,8 +186,22 @@ describe("RecordScreenView", () => {
     })
   })
 
+  it.each([
+    [{ noRoom: "checking", noNoteRoom: null }, NO_ROOM_WORDS.spokenAnswer],
+    [{ noRoom: "checking", noNoteRoom: "checking" }, NO_ROOM_WORDS.anyAnswer],
+  ] as const)(
+    "says it is checking what home has, not that home hasn't it (PO1, #4198): %o",
+    (room, words) => {
+      show(atTheTake(phoneTakes(room)))
+      expect(screen.getByText(words.checking)).toBeTruthy()
+      expect(screen.queryByText(words.untilHome)).toBeNull()
+    }
+  )
+
   it("takes no answer at all once the notes are full", () => {
-    show(atTheTake(phoneTakes({ full: true, notesFull: true })))
+    show(
+      atTheTake(phoneTakes({ noRoom: "untilHome", noNoteRoom: "untilHome" }))
+    )
     typedAnswer()
     expect(screen.getByRole("button", { name: "Done" })).toHaveProperty(
       "disabled",

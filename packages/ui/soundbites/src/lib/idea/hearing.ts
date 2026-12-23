@@ -418,7 +418,7 @@ export type IdeaTakeSnapshot = {
   readonly take: "idle" | "opening" | "recording" | "keeping"
   /** The last take to end, `seq` counting them. */
   readonly ended: (TakeEnd & { readonly seq: number }) | null
-  /** No room for another take: `start` would do nothing. */
+  /** No room for another take, whyever: `start` would do nothing. */
   readonly full: boolean
 }
 

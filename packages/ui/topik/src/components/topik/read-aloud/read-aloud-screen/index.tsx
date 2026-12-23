@@ -132,7 +132,7 @@ export const ReadAloudScreen = ({
         paused={paused}
         now={now}
         record={lensRecord?.add}
-        recordFull={lensRecord?.full}
+        recordRoom={lensRecord}
         takes={lensTakes}
         {...(deck.practice === "lens"
           ? { onExit, exitLabel: "Stop the grammar lens" }
@@ -196,7 +196,7 @@ export const ReadAloudScreen = ({
           ? undefined
           : {
               available: lensLines(lensDeck, level).length > 0,
-              full: lensRecord?.full() ?? false,
+              ...(lensRecord ? { room: lensRecord } : {}),
               onStart: () => setPractice("lens"),
             }
       }

@@ -4,6 +4,7 @@
  * categories are decision 7's fixed set (#2670), as the owner wrote them.
  */
 import { counted, dayWords, formatTimecode, listed } from "@some-ui/core-utils"
+import type { NoRoom } from "@some-ui/voice-capture"
 
 import type { Category, Destination } from "./model"
 
@@ -44,8 +45,12 @@ export const FEEDBACK_WORDS = {
   say: "Say it, if you like",
   sayLine:
     "What you say is kept with your takes and goes home like them, even if you don't keep the note. The newest take goes with the note.",
-  sayFull:
-    "The phone already keeps forty takes that haven't reached home, so it can't keep another until some do.",
+  sayNoRoom: {
+    untilHome:
+      "The phone already keeps forty takes that haven't reached home, so it can't keep another until some do.",
+    checking:
+      "The phone already keeps forty takes, so it can't keep another just now. Checking which of them home has, to make room.",
+  } satisfies Readonly<Record<NoRoom, string>>,
   /** On the Feedback page. */
   spoken: "With what you said",
   cancel: "Not now",

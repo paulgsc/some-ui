@@ -103,7 +103,7 @@ const SpokenPart = ({
   id: string
   phone: LibraryPhone
 }): JSX.Element => {
-  const { takes, full } = useSyncExternalStore(
+  const { takes, noRoom } = useSyncExternalStore(
     phone.subscribe,
     phone.getSnapshot
   )
@@ -130,7 +130,7 @@ const SpokenPart = ({
         answers={line}
         takes={takes}
         label={WORDS.say}
-        full={full ? WORDS.sayFull : undefined}
+        full={noRoom === null ? undefined : WORDS.sayNoRoom[noRoom]}
       />
       <p className="text-muted-foreground text-xs">{WORDS.sayLine}</p>
     </div>

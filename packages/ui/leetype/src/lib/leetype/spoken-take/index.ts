@@ -7,6 +7,7 @@
  * study-context export (#1934).
  */
 import type {
+  NoRoom,
   PatternTake,
   TakeItemView,
   TakePattern,
@@ -15,10 +16,10 @@ import type {
 export type SpokenTakeSnapshot = {
   /** The takes kept, as the take pattern lists them; the same array while nothing changed. */
   readonly takes: ReadonlyArray<PatternTake>
-  /** No new take can be kept until home holds some of those kept. */
-  readonly full: boolean
-  /** No answer can be kept at all, typed included, until home holds some. */
-  readonly notesFull: boolean
+  /** Why no new take can be kept; null while there is room or it can be made. */
+  readonly noRoom: NoRoom | null
+  /** Why no answer can be kept at all, typed included. */
+  readonly noNoteRoom: NoRoom | null
 }
 
 /** What a take answered, kept with it for the weekly review (#1927). */
@@ -48,8 +49,8 @@ export type SpokenTakeView = {
   readonly item: TakeItemView
   /** A take started on this screen is under way: Done waits on how it ends. */
   readonly answering: boolean
-  readonly full: boolean
-  readonly notesFull: boolean
+  readonly noRoom: NoRoom | null
+  readonly noNoteRoom: NoRoom | null
 }
 
 /** What a take answers: the record screen `screen` in session file `file`. */

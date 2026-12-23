@@ -1666,7 +1666,7 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   the lane's `revision` or its waiting count, or `videosMoved` from its
   `subscribe`; a hunk to `lib/home-link/voice-held.ts` that
   makes `holdNotes` do anything but hand LeetType's answer notes
-  (`leetypeNotesHeldByHome`) and the soundbites (their `heldByHome`) how to
+  (`leetypeNotesAtHome`) and the soundbites (their `atHome`) how to
   read what home holds of them; a hunk to `lib/home-link/leetype-log.ts` that
   lets `sendEach` count an item held on any answer but a `200` or `201` its
   `heldAs` accepts; a hunk to `lib/home-link/rust-rounds.ts` that makes the
@@ -1707,8 +1707,9 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   the tutor notes or a round home holds that is stored; a hunk to `lib/home-link/notes.ts` that counts a note held
   without home's `200` naming the SHA-256 of the bytes sent, or to
   `lib/home-link/lens-record.ts` that counts an entry held without home's
-  `200` carrying it back as sent, or makes `lensEntriesHeld` (the reading
-  of what home holds that `./voice-held` hands topik) other than `sent.lens`
+  `200` carrying it back as sent, or makes `lensEntriesAtHome` (the reading
+  of what home holds that `components/player/device-routine-files` hands
+  topik) other than `sent.lens`
   matching the entry as it is now; a hunk to
   `lib/home-link/model.ts` or `runtime.ts` that lets `pair` keep an earlier
   pairing's `id`, or lets `load` report an `id` other than the one stored
