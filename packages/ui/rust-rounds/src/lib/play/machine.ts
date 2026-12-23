@@ -86,7 +86,7 @@ import {
   runOf,
 } from "./held"
 import type { LogAdd, SessionHead } from "./log"
-import { appendToLog, holdsAdd } from "./log"
+import { appendToLog, holdsAdd, withHome } from "./log"
 import type {
   Again,
   DeskDraft,
@@ -146,6 +146,7 @@ type KeptRecord = "log" | "held" | "place"
 export type PlayState = {
   readonly screen: Screen
   readonly held: Held
+  /** Every session known: the kept log's, and those other phones played (`fromHome`). */
   readonly log: RoundLog
   readonly head: SessionHead
   /** The card on screen, not logged yet; the menu's Continue returns to it. */
@@ -239,6 +240,8 @@ type PlaySignal =
     }
   /** What plays, as stored after any write of it. */
   | { readonly type: "held"; readonly held: Held }
+  /** The sessions other phones played, each as home gave it, taken in as the person next acts. */
+  | { readonly type: "fromHome"; readonly sessions: ReadonlyArray<unknown> }
 
 /** An intent, stamped with when it happened (ISO 8601) by the runtime. */
 export type PlayEvent = (PlayIntent & { readonly at: string }) | PlaySignal
@@ -1006,6 +1009,7 @@ const SIGNALS: ReadonlySet<string> = new Set<PlaySignal["type"]>([
   "left",
   "stored",
   "held",
+  "fromHome",
 ])
 
 const isSignal = (event: PlayEvent): event is PlaySignal =>
@@ -1041,6 +1045,10 @@ export function step(state: PlayState, event: PlayEvent): Step {
       return event.held === state.held
         ? stay(state)
         : stay({ ...state, held: mergeHeld(event.held, state.held) })
+    }
+    case "fromHome": {
+      const log = withHome(state.log, event.sessions)
+      return log === state.log ? stay(state) : stay({ ...state, log })
     }
     case "stored": {
       const failed = !event.ok

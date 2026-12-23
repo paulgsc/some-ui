@@ -66,6 +66,14 @@ export type NotesPort = {
 export type RustRoundsPorts = {
   readonly store: RoundsStore
   /**
+   * The sessions other phones on the same home played, as home last gave
+   * them (HS4, #4050): the same array while nothing changed. Read as the
+   * screen shows and before each thing the person does, never between, so
+   * nothing home says moves the screen under them (C2851). Absent where no
+   * home is.
+   */
+  readonly fromHome?: () => ReadonlyArray<unknown>
+  /**
    * The microphone; null in a build that has none (the viewer's sample on
    * Pages, #2241). There a card says what it would do in place of
    * the take button, so no take ever starts, and the session reads the
@@ -134,6 +142,15 @@ export function createRustRounds(ports: RustRoundsPorts): RustRoundsRuntime {
       for (const listener of listeners) listener()
     }
     for (const effect of next.effects) run(effect)
+  }
+
+  let heardHome: ReadonlyArray<unknown> = []
+  /** Takes in what home gave of other phones' sessions since it was last read. */
+  function hearHome(): void {
+    const sessions = ports.fromHome?.() ?? heardHome
+    if (sessions === heardHome) return
+    heardHome = sessions
+    send({ type: "fromHome", sessions })
   }
 
   function run(effect: PlayEffect): void {
@@ -226,7 +243,10 @@ export function createRustRounds(ports: RustRoundsPorts): RustRoundsRuntime {
         listeners.delete(listener)
       }
     },
-    dispatch: (intent): void => send({ ...intent, at: iso(ports.now()) }),
+    dispatch(intent): void {
+      hearHome()
+      send({ ...intent, at: iso(ports.now()) })
+    },
     attach(): () => void {
       const stopNotes =
         pattern?.subscribe(() =>
@@ -268,6 +288,7 @@ export function createRustRounds(ports: RustRoundsPorts): RustRoundsRuntime {
       }
       const stopHeld = ports.store.subscribe(hear)
       hear()
+      hearHome()
       return (): void => {
         stopHeld()
         stopVisibility()

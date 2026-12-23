@@ -1,0 +1,22 @@
+{
+  "id": "C2852",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/home-link/leetype-copy.ts",
+    "some-ui:apps/www/src/lib/home-link/round-log-copy.ts"
+  ],
+  "chose": "Each phone keeps at most 512 KiB of the LeetType sessions other phones played, and 512 KiB of the cards' sittings, letting go of the ones played longest ago first (HS4, #4050). It is a copy of home's: home and the phone that played them keep every one, and neither phone's own log has a limit from this. Past it, a round another phone parked long ago shows as parked only on that phone, and a card played only in an old sitting there reads as new here.",
+  "options": [
+    "512 KiB each, the oldest first (chosen)",
+    "1 MiB each, as Clock's copy keeps, out of the few megabytes every record on the phone shares",
+    "No limit, so a long history could leave no room for this phone's own records",
+    "Keep only what the screens count (what is parked, which cards were played), a second shape of the record to keep true"
+  ],
+  "gray": "Clock's copy set a limit for itself alone; how the phone's shared space is divided is open (#2264), and the person would see an old parked round missing on one phone.",
+  "undo": "Record a call that moves this one; change MAX_BYTES in either module. What a lower limit let go comes back only when home's copy is read from the start.",
+  "refs": [
+    "#4050",
+    "#2264"
+  ]
+}

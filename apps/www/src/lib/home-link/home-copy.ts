@@ -10,8 +10,9 @@
  *   whose storage this copy shares: home still holds them.
  * - **Grow-only, by id.** A record is never edited, so the same id is the
  *   same record; one a kind says can grow (`grows`: a sitting still being
- *   played) is replaced by home's fuller one, in its place. What was kept is never let go for a later answer that
- *   lacks it: two answers land in either order to the same copy.
+ *   played) is replaced by home's fuller one, in its place. What was kept is
+ *   never let go for a later answer that lacks it: two answers land in
+ *   either order to the same copy.
  * - **Records this build can't read are kept as home gave them**, so a
  *   later build reads them without asking home again. The view is the
  *   kind's to read (`./kinds`' reader).

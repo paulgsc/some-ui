@@ -35,16 +35,22 @@ type Marks = Readonly<Record<string, string>>
 
 export type ListedSpec = Pick<
   CopySpec<Listed, Marks>,
-  "own" | "order" | "maxBytes" | "storage" | "inFront" | "pairing"
-> &
-  Pick<CopySpec<Listed, Marks>, "key" | "watchPairing"> & {
-    readonly askList: () => Promise<Asked>
-    readonly list: z.ZodType<ReadonlyArray<Listed>>
-    readonly askOne: (id: string) => Promise<Asked>
-    readonly one: z.ZodType<Held>
-    /** How much a session holds: home's fuller one stands. */
-    readonly size: (held: Held) => number
-  }
+  | "key"
+  | "own"
+  | "order"
+  | "maxBytes"
+  | "storage"
+  | "inFront"
+  | "pairing"
+  | "watchPairing"
+> & {
+  readonly askList: () => Promise<Asked>
+  readonly list: z.ZodType<ReadonlyArray<Listed>>
+  readonly askOne: (id: string) => Promise<Asked>
+  readonly one: z.ZodType<Held>
+}
+
+const lengthOf = (held: Held): number => JSON.stringify(held).length
 
 const readMarks = (value: unknown): Marks | null =>
   isRecord(value)
@@ -56,7 +62,7 @@ const readMarks = (value: unknown): Marks | null =>
     : null
 
 export function listedCopy(spec: ListedSpec): HomeCopy {
-  const { askList, list, askOne, one, size, ...ports } = spec
+  const { askList, list, askOne, one, ...ports } = spec
   return homeCopy<Listed, Marks>({
     ...ports,
     pages: async (through) => {
@@ -71,7 +77,8 @@ export function listedCopy(spec: ListedSpec): HomeCopy {
     ask: ({ id }) => askOne(id),
     through: ({ id, mark }, was) => ({ ...was, [id]: mark }),
     answer: one.transform((held) => [held]),
-    grows: (held, got) => size(got) > size(held),
+    // Home only ever adds to a session, so the longer one is the fuller.
+    grows: (held, got) => lengthOf(got) > lengthOf(held),
     // A session is one phone's whole: none of it stays with the phone that made it.
     takes: () => true,
     readThrough: readMarks,

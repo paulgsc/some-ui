@@ -5415,6 +5415,20 @@
       "family": "what-is-kept"
     },
     {
+      "store": "phone:leetype-home-copy",
+      "class": "cache",
+      "growth": "bounded: the LeetType sessions home holds from other phones (HOME-STATE HS4, some-ui#4050; lib/home-link/leetype-copy over lib/home-link/home-copy, localStorage some-ui:leetype-home-copy), never one this phone played, each as home gave it (GET /leetype/sessions/:session/events); at most 512 KiB of JSON, the sessions played longest ago let go past it, and about 60 bytes for each session read, of the newest 1,000 home lists at a read.",
+      "horizon": "grows by what home gives until the byte bound; what it lets go stays on home and on the phone that played it",
+      "family": "what-is-kept"
+    },
+    {
+      "store": "phone:round-log-home-copy",
+      "class": "cache",
+      "growth": "bounded: the sittings of Rust Rounds' cards home holds from other phones (HOME-STATE HS4, some-ui#4050; lib/home-link/round-log-copy over lib/home-link/home-copy, localStorage some-ui:rust-rounds.home-copy), never one this phone played, each at its last revision (GET /rust-round-log/sessions/:id); at most 512 KiB of JSON, the sittings started longest ago let go past it, and about 110 bytes for each sitting read.",
+      "horizon": "grows by what home gives until the byte bound; what it lets go stays on home and on the phone that played it",
+      "family": "what-is-kept"
+    },
+    {
       "store": "phone:clock-season",
       "class": "cache",
       "growth": "bounded: the games of the seasons home last gave Clock (CLK8, GET /games/schedule), a few hundred bytes a game, at most one season per followed team; each answer replaces the one before.",
@@ -8223,7 +8237,11 @@
           "on": "phone",
           "paths": [
             "some-ui:apps/www/src/lib/home-link/home-copy.ts",
-            "some-ui:apps/www/src/lib/clock/home-records.ts"
+            "some-ui:apps/www/src/lib/home-link/listed-copy.ts",
+            "some-ui:apps/www/src/lib/home-link/phone-copy.ts",
+            "some-ui:apps/www/src/lib/clock/home-records.ts",
+            "some-ui:apps/www/src/lib/home-link/leetype-copy.ts",
+            "some-ui:apps/www/src/lib/home-link/round-log-copy.ts"
           ]
         },
         {
@@ -8231,7 +8249,10 @@
           "name": "Each kind's ask of home (a GET), through the link's pace and readHome, the one policy for a read of home. Ours.",
           "owner": "ours",
           "on": "phone",
-          "paths": ["some-ui:apps/www/src/lib/home-link/home-read.ts"]
+          "paths": [
+            "some-ui:apps/www/src/lib/home-link/home-read.ts",
+            "some-ui:apps/www/src/lib/home-link/logs-read.ts"
+          ]
         }
       ],
       "signals": [

@@ -1,27 +1,17 @@
 /**
  * The session log as it goes home (paulgsc/server `leetype_log_repo`,
- * docs/identity.md invariant 18): which sessions are ready to go, and each
- * event in its home form. Pure.
+ * docs/identity.md invariant 18): which sessions are ready to go, each
+ * event in its home form, and the sessions other phones sent there, read
+ * back beside this phone's own (HS4, #4050). Pure.
  */
-import { assertNever } from "@some-ui/core-utils"
+import { assertNever, isRecord } from "@some-ui/core-utils"
 
-import type { SessionEvent, SessionLog } from "./model"
-import { byTime } from "./model"
+import type { HomeSpoken, KnownLog, SessionEvent, SessionLog } from "./model"
+import { byTime, KnownEventSchema } from "./model"
 
 type Spoken = Extract<SessionEvent, { type: "spoken" }>
-type HomeAnswer =
-  | { readonly as: "passed" }
-  | {
-      readonly as: "recorded"
-      readonly seconds: number
-      readonly strong: boolean
-    }
-  | { readonly as: "typed"; readonly strong: boolean }
-
 /** An event as home keeps it: a spoken answer comes without its `ticks`. */
-export type HomeEvent =
-  | Exclude<SessionEvent, Spoken>
-  | (Omit<Spoken, "answer"> & { readonly answer: HomeAnswer })
+export type HomeEvent = Exclude<SessionEvent, Spoken> | HomeSpoken
 
 /**
  * `event` in its home form. The ticks are what the learner marked their
@@ -78,4 +68,37 @@ export function finishedSessions(log: SessionLog): Array<HomeSession> {
       )
     })
     .map(([session, events]) => ({ session, events: events.map(homeFormOf) }))
+}
+
+/** The sessions home holds that other phones played, as a host hands them (`apps/www`). */
+export type SessionsFromHome = {
+  /** Each as home gave it: `{ session, events }`. */
+  readonly held: () => ReadonlyArray<unknown>
+  /**
+   * Asks home for them now, and each time the app comes back to the front
+   * until the returned stop runs, for those but `own`, the sessions this
+   * phone holds itself. Says nothing when home doesn't answer.
+   */
+  readonly watch: (own: () => ReadonlySet<string>) => () => void
+}
+
+/**
+ * This phone's log with every session of `held` it lacks, in the order the
+ * events happened. A session is one phone's, so one the log holds is never
+ * taken from home as well, and each counts once. An event this build can't
+ * read is passed over.
+ */
+export function withHome(
+  log: SessionLog,
+  held: ReadonlyArray<unknown>
+): KnownLog {
+  const own = new Set(log.map((event) => event.session))
+  const others = held.flatMap((each) => {
+    if (!isRecord(each) || !Array.isArray(each.events)) return []
+    return each.events.flatMap((event: unknown) => {
+      const read = KnownEventSchema.safeParse(event)
+      return read.success && !own.has(read.data.session) ? [read.data] : []
+    })
+  })
+  return byTime<KnownLog[number]>([...log, ...others])
 }

@@ -72,7 +72,6 @@ function world(over: { maxBytes?: number } = {}): {
         ),
         askOne: (id) => answer(id, { id, items: home.get(id) }),
         one: One,
-        size: (held) => One.parse(held).items.length,
         order: (held) => held.id.charCodeAt(0),
         maxBytes: over.maxBytes ?? 10_000,
       }),

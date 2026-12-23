@@ -350,7 +350,7 @@ export class IncidentPlayRuntime {
 
   /** The screens of `file` still parked, by the log. */
   private readonly parkedOf = (file: string): Array<string> =>
-    parkedNow(this.ports.log.getSnapshot().log)
+    parkedNow(this.ports.log.getSnapshot().known)
       .filter((parked) => parked.file === file)
       .map((parked) => parked.screen)
 
@@ -360,7 +360,7 @@ export class IncidentPlayRuntime {
       at,
       newId: this.ports.newId,
       parked: this.parkedOf,
-      medianMs: medianSelectionMs(this.ports.log.getSnapshot().log),
+      medianMs: medianSelectionMs(this.ports.log.getSnapshot().known),
       hiddenMs:
         this.hiddenTotal +
         (this.hiddenSince === null ? 0 : at - this.hiddenSince),

@@ -44,7 +44,7 @@ export type HomeRoute =
   `${"GET" | "PUT" | "POST" | "PATCH" | "DELETE"} /${string}`
 
 /** The stories of #4050 that read a kind back. */
-type HomeStateStory = "HS2" | "HS3" | "HS4" | "HS5"
+type HomeStateStory = "HS2" | "HS3" | "HS5"
 
 /** How the phone reads home's copy of a kind back. */
 type HomeRead =
@@ -298,10 +298,9 @@ export const HOME_KINDS = {
     shape: "log",
     writes: ["PUT /leetype/sessions/:session/events/:id"],
     read: {
-      by: "later",
-      story: "HS4",
+      by: "copy",
       route: "GET /leetype/sessions",
-      gap: "LeetType sessions typed on another phone.",
+      at: "apps/www/src/lib/home-link/leetype-copy.ts",
     },
     stays: null,
   },
@@ -329,10 +328,9 @@ export const HOME_KINDS = {
     shape: "log",
     writes: ["PUT /rust-round-log/sessions/:id"],
     read: {
-      by: "later",
-      story: "HS4",
+      by: "copy",
       route: "GET /rust-round-log/sessions",
-      gap: "Rust Rounds sittings logged on another phone.",
+      at: "apps/www/src/lib/home-link/round-log-copy.ts",
     },
     stays: null,
   },

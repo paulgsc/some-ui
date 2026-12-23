@@ -617,7 +617,15 @@ declared (checked by reading every call site and by the tests named).
   and its `keep`, a read on its own: one `GET /rust-weeks/:id/record` or
   `GET /interview-weeks/:id/record` each time a closed week opens, sending
   nothing of the phone's but the week's id, never asked again in that
-  opening; RR30), the routine's replies to what the owner said on a Rust
+  opening; RR30), the sessions other phones played of LeetType and of Rust
+  Rounds' cards (`lib/home-link/leetype-copy` and
+  `lib/home-link/round-log-copy`, over `lib/home-link/listed-copy`, through
+  `lib/home-link/logs-read`'s `keep`: one `GET /leetype/sessions` as LeetType
+  opens, or `GET /rust-round-log/sessions` as Rust Rounds opens, and again
+  each time the app comes back to the front while it is open, then one `GET`
+  of each session listed that this phone neither played nor has read as it
+  is now, sending nothing of the phone's but the id home listed; HS4, #4050),
+  the routine's replies to what the owner said on a Rust
   Rounds week's readings (`@some-ui/rust-rounds`' week, through
   `week-record`'s `askRustWeekReplies` and its `keep`, a read on its own: one
   `GET /rust-weeks/:id/replies` for each of the open week and the one before
@@ -759,8 +767,18 @@ declared (checked by reading every call site and by the tests named).
   `lib/home-link/call-videos.ts`, `lib/home-link/renders.ts`,
   `lib/home-link/previews.ts`, `lib/home-link/episode-notes-read.ts`,
   `lib/home-link/cards-essays.ts`, `lib/home-link/clips.ts`,
-  `lib/home-link/aph.ts` (AR1), `lib/home-link/week-record.ts` (RR30, RR40) and
-  `lib/home-link/clock-read.ts` (C2253);
+  `lib/home-link/aph.ts` (AR1), `lib/home-link/week-record.ts` (RR30, RR40),
+  `lib/home-link/clock-read.ts` (C2253) and
+  `lib/home-link/logs-read.ts` (HS4);
+  one that has `logs-read.ts` send anything but one `GET` of
+  `/leetype/sessions`, `/leetype/sessions/:session/events`,
+  `/rust-round-log/sessions` or `/rust-round-log/sessions/:id` per ask,
+  naming only a session home listed, lets anything but
+  `lib/home-link/leetype-copy.ts` and `lib/home-link/round-log-copy.ts` call
+  it, or has either ask but as LeetType opens on the phone
+  (`@some-ui/leetype`'s `components/leetype`) or Rust Rounds does
+  (`_apk/rust-rounds.tsx`), or as the app comes back to the front while it is
+  open (HS4);
   one that has `clock-read.ts` send anything but one `GET` of
   `/clock/records?from=&until=` per ask, naming only the days asked about,
   lets anything but `lib/clock/home-records.ts` call it, or has
@@ -888,7 +906,7 @@ declared (checked by reading every call site and by the tests named).
   sends from `createHomeLink` or `load`, or, outside LA15's watch,
   Korean's look, the idea screen's ask for a take's words, My data's
   reads, Ideas on home's reads, Takes on home's reads, Studio's feed videos'
-  list and a Rust Rounds week's replies, from a `useEffect`, a timer, a `visibilitychange` or
+  list, the logs' copies' reads (HS4) and a Rust Rounds week's replies, from a `useEffect`, a timer, a `visibilitychange` or
   `online` listener; one that retries a failed home request, or queues one
   for later, outside LA15; one that lets the clear start without its
   confirm, or drops the count or the host from that confirm; one that has
@@ -940,7 +958,9 @@ declared (checked by reading every call site and by the tests named).
   backup rule file, removes `android:fullBackupContent` or
   `android:dataExtractionRules` from the manifest, or renames
   `HomeCredentialPlugin.PREFS` without them.
-- _Scope:_ `apps/www/src` (the phone build), `apps/mobile/android`, and
+- _Scope:_ `apps/www/src` (the phone build), `apps/mobile/android`,
+  `packages/ui/leetype/src/components/leetype/index.tsx` (when LeetType asks
+  for the sessions other phones played), and
   `packages/ui/soundbites/src/lib/idea/hearing.ts` (when the idea screen asks)
   and `packages/ui/soundbites/src/lib/idea/on-home.ts` (when Ideas on home
   reads and writes), `packages/ui/soundbites/src/lib/library/model.ts`

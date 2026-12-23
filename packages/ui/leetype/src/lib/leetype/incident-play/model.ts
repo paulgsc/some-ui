@@ -1,7 +1,7 @@
 import { isRound } from "@leetype/lib/leetype/session-file"
 import type {
+  KnownLog,
   SessionEvent,
-  SessionLog,
 } from "@leetype/lib/leetype/session-log/model"
 import type {
   ChoiceScreen,
@@ -240,7 +240,7 @@ export function returnFrom(play: Play): string | null {
 }
 
 /** Median of the learner's earlier selection times, never the abstentions. */
-export function medianSelectionMs(log: SessionLog): number | null {
+export function medianSelectionMs(log: KnownLog): number | null {
   const times = log.flatMap((event) =>
     (event.type === "picked" || event.type === "returned") &&
     event.answer.response !== "abstained"
