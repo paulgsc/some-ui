@@ -139,6 +139,8 @@ const JAVA_KEY = ["ClockOutbox.java"]
  */
 const SAID_IN_LINK = [
   "attention",
+  // A day said is kept as check-ins, each with its words as the note.
+  "clock-read",
   "day-heard",
   "drain",
   "going",
@@ -173,6 +175,7 @@ const SAID_READERS = [
   "components/refused-notice.tsx",
   "components/settings/device-kept-on-home.tsx",
   "lib/clock/day-hearing-home.ts",
+  "lib/clock/home-records.ts",
   "lib/hear-again/index.ts",
   "lib/idea-hearing/index.ts",
   "lib/idea-home/index.ts",
