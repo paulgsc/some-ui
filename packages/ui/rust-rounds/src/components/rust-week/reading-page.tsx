@@ -6,8 +6,22 @@ import type { Chapter, PassageBlock } from "@rust-rounds/lib/formats/chapter"
 import type { Ticket } from "@rust-rounds/lib/formats/week"
 import type { WeekReadings } from "@rust-rounds/lib/readings"
 import { chapterIn } from "@rust-rounds/lib/readings"
-import { WEEK_WORDS } from "@rust-rounds/lib/week-play/words"
-import { Button, CodeCard } from "@some-ui/shared"
+import type { SaidTakesRuntime } from "@rust-rounds/lib/week-play/said-takes"
+import { isOnReading } from "@rust-rounds/lib/week-play/said-takes"
+import type { WeekState } from "@rust-rounds/lib/week-play/spec"
+import {
+  reflectionTakeWords,
+  WEEK_WORDS,
+} from "@rust-rounds/lib/week-play/words"
+import {
+  Button,
+  CodeCard,
+  TakeButton,
+  TakeNotices,
+  TakeRows,
+} from "@some-ui/shared"
+import type { BundleTakes, TakePatternSnapshot } from "@some-ui/voice-capture"
+import { takeItemView } from "@some-ui/voice-capture"
 import { ChevronLeft } from "lucide-react"
 
 const READING = WEEK_WORDS.flow.readings
@@ -67,17 +81,32 @@ const ChapterBody = ({ chapter }: { chapter: Chapter }): JSX.Element => (
  * it is, and what it says in plain words, from what this phone keeps. While
  * it has no copy, the page says so and offers to ask again; the source is a
  * link away either way.
+ *
+ * What the owner thinks of it is said here, as they read (`reflections`,
+ * where home keeps it): the take button floats over the foot of the screen
+ * wherever they are in the text, so nothing in it moves while it records,
+ * and what was said is listed under the text.
  */
 export const ReadingPage = ({
+  week,
   ticket,
   n,
   readings,
+  reflections,
+  state,
+  takes,
+  snapshot,
   onBack,
 }: {
+  week: string
   ticket: Ticket
   /** The reading's place in the ticket, from 1. */
   n: number
   readings: WeekReadings
+  reflections: SaidTakesRuntime | null
+  state: WeekState
+  takes: BundleTakes
+  snapshot: TakePatternSnapshot
   onBack: () => void
 }): JSX.Element | null => {
   const { file, asked } = useSyncExternalStore(
@@ -101,9 +130,30 @@ export const ReadingPage = ({
   const reading = ticket.readings?.[n - 1]
   if (reading === undefined) return null
   const chapter = chapterIn(file, reading.chapter)
+  const said = takeItemView(
+    snapshot,
+    state.takes,
+    isOnReading(week, ticket.id, n),
+    // Every thought is the reading's own: a second never stands for the first.
+    {
+      ...takes.pattern.options,
+      takes: {
+        per: "many",
+        max: Number.POSITIVE_INFINITY,
+        full: "make-room",
+      },
+    }
+  )
   return (
     <div ref={top} className="flex min-w-0 scroll-mt-4 flex-col gap-4">
-      <Button variant="ghost" size="sm" className="self-start" onClick={onBack}>
+      {/* Held while a take is under way (HS1): leaving would hide its Stop. */}
+      <Button
+        variant="ghost"
+        size="sm"
+        className="self-start"
+        disabled={state.busy}
+        onClick={onBack}
+      >
         <ChevronLeft className="size-4" aria-hidden="true" />
         {READING.back(ticket.id)}
       </Button>
@@ -118,6 +168,9 @@ export const ReadingPage = ({
         <p className="text-muted-foreground text-sm [overflow-wrap:anywhere]">
           <Ticked text={reading.why} />
         </p>
+        {reflections !== null && (
+          <p className="text-muted-foreground text-sm">{READING.reflect}</p>
+        )}
       </header>
       {chapter !== null ? (
         <ChapterBody chapter={chapter} />
@@ -139,6 +192,46 @@ export const ReadingPage = ({
       >
         {READING.source}
       </a>
+      {said.current.length > 0 && (
+        <section
+          aria-label={READING.reflections}
+          className="flex flex-col gap-2 border-t pt-3"
+        >
+          <h3 className="text-sm font-semibold">{READING.reflections}</h3>
+          <TakeRows view={said} onPlay={(take) => takes.pattern.play(take)} />
+        </section>
+      )}
+      {reflections !== null && (
+        <>
+          {/* Room to read the last of it above the button. */}
+          <div aria-hidden="true" className="h-16" />
+          {/* That it was kept is said once, as it goes home (`said.kept`). */}
+          {!(
+            said.said?.kind === "ended" && said.said.ended.ending === "kept"
+          ) && <TakeNotices view={said} fullPage="phoneStorage" />}
+          {/*
+            Fixed, not sticky: the document scrolls, not the shell's body. Above
+            the wing's tab bar (4.5rem tall, at max(0.75rem, the safe area)
+            from the bottom), as Game Bites' bubble is; on its side the phone
+            has that bar at the left, and nothing at the foot.
+          */}
+          <div className="bg-background fixed right-4 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+5.25rem)] z-20 rounded-full shadow-lg rail:bottom-[max(0.75rem,env(safe-area-inset-bottom))]">
+            <TakeButton
+              view={said.button}
+              // Under way, the pattern's own words, which are shorter.
+              words={
+                said.button.kind === "ready"
+                  ? reflectionTakeWords(said.current.length > 0)
+                  : undefined
+              }
+              className="w-auto min-w-44"
+              onTap={() =>
+                reflections.tap({ kind: "reading", ticket: ticket.id, n })
+              }
+            />
+          </div>
+        </>
+      )}
     </div>
   )
 }

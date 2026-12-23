@@ -211,8 +211,8 @@ function listed(
   // RR13: only the takes of a week sent; one still waiting is not listed.
   // RR24: a take of one point waits too until home says it serves this
   // build, since a home before the epoch refuses its ref, and a note
-  // refused is never sent again. So does a take of the opening's answer
-  // (#3269), and one of what's in the way (RR33): `waitsOnHome`.
+  // refused is never sent again. So does a take of every purpose a home may
+  // be too old for: `waitsOnHome`.
   const served = servesNow() === "fits"
   const week = rustWeekDesk
     .kept()

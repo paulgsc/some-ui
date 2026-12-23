@@ -396,7 +396,7 @@ export const WEEK_WORDS = {
     },
     /**
      * A take that goes home as soon as it is said (`./said-takes`): what's in
-     * the way at a step, or a focus.
+     * the way at a step, a focus, or a reflection on a reading.
      */
     said: {
       kept: "Kept, and on its way home, apart from your answers.",
@@ -457,6 +457,12 @@ export const WEEK_WORDS = {
         "This reading isn't on this phone yet. It comes once it's published and this phone has a connection, and then opens anywhere.",
       askAgain: "Try again",
       source: "Open the source",
+      /** A reflection said as it is read (RR40). */
+      say: "Say a thought",
+      sayAgain: "Say another",
+      reflect:
+        "Confused, or want to say it back in your own words? Say it as you read. It's kept apart from your answers, and the routine reads it when it writes what comes next.",
+      reflections: "Your thoughts on it",
     },
     /** The commands bubble (RR37, C2611): what each command for the box does. */
     commands: {
@@ -614,6 +620,20 @@ export const WEEK_WORDS = {
   /** The cards from before the weeks, until RR20 retires them. */
   rounds: "The rounds from before",
 } as const
+
+/**
+ * The take button's words at rest on an open reading (RR40), the first
+ * thought on it or another; under way, the pattern's own.
+ */
+export function reflectionTakeWords(another: boolean): TakeWords {
+  const { say, sayAgain } = WEEK_WORDS.flow.readings
+  const ready = another ? sayAgain : say
+  return {
+    ...TAKE_WORDS,
+    button: { ...TAKE_WORDS.button, ready },
+    buttonLabel: { ...TAKE_WORDS.buttonLabel, ready },
+  }
+}
 
 /**
  * The take button of the opening's answer, said its way (#3269): it

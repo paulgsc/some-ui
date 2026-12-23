@@ -156,6 +156,12 @@ export type RustWeekPorts = {
    */
   readonly friction?: boolean
   /**
+   * A reflection said on an open reading (RR40, `./said-takes`), where this
+   * build's home keeps them (`REFLECTIONS_EPOCH` in apps/www); absent or
+   * false, no reading offers one. Fixed for the week's opening.
+   */
+  readonly reflections?: boolean
+  /**
    * "Work it through with any model" (RR35, `./hand-off`): each ticket can
    * be copied for a chat, and the hand-offs go home with the week sent,
    * where this build's home keeps them (`HAND_OFFS_EPOCH` in apps/www) and
@@ -253,12 +259,16 @@ export type RustWeek = {
   readonly opening: OpeningRuntime | null
   /**
    * The takes that go home as soon as they are said (`./said-takes`): what's
-   * in the way at a step (RR33), where the flow runs, and a focus (RR34),
-   * where this build's home keeps them; else null.
+   * in the way at a step (RR33) and a reflection on a reading (RR40), where
+   * the flow runs, and a focus (RR34), where this build's home keeps them;
+   * else null.
    */
   readonly said: SaidTakesRuntime | null
-  /** Whether the week offers what's in the way at a step: where the flow runs and home keeps it. */
-  readonly offers: { readonly friction: boolean }
+  /** Whether the week offers what's in the way at a step, and a reflection on a reading: where the flow runs and home keeps it. */
+  readonly offers: {
+    readonly friction: boolean
+    readonly reflections: boolean
+  }
   /** A focus said on the week (RR34, `./focus`), where it is offered; else null. */
   readonly focus: FocusRuntime | null
   /**
@@ -383,9 +393,13 @@ export function createRustWeek(ports: RustWeekPorts): RustWeek {
     : null
   const askRoutine = ports.focus === true ? ports.askRoutine : undefined
   const offersFocus = askRoutine !== undefined
+  const offers = {
+    friction: flow !== null && ports.friction === true,
+    reflections: flow !== null && ports.reflections === true,
+  }
   const said =
-    (flow !== null && ports.friction === true) || offersFocus
-      ? saidTakesRuntime(ports.takes, week.id)
+    offers.friction || offers.reflections || offersFocus
+      ? saidTakesRuntime(ports.takes, week.id, ports.now)
       : null
   const handOff =
     flow !== null && ports.copy !== undefined && ports.copy !== null
@@ -490,7 +504,7 @@ export function createRustWeek(ports: RustWeekPorts): RustWeek {
     flow,
     opening,
     said,
-    offers: { friction: flow !== null && ports.friction === true },
+    offers,
     focus:
       askRoutine === undefined
         ? null

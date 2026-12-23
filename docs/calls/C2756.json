@@ -1,0 +1,25 @@
+{
+  "id": "C2756",
+  "made": "2026-12-22",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/rust-rounds/src/components/rust-week/reading-page.tsx",
+    "some-ui:packages/ui/rust-rounds/src/lib/week-play/take-of.ts",
+    "some-ui:packages/ui/rust-rounds/src/lib/week-play/said-takes.ts",
+    "some-ui:packages/ui/rust-rounds/src/lib/monday/bundle.ts",
+    "some-ui:packages/ui/rust-rounds/ROUTINE.md"
+  ],
+  "chose": "How a thought is said on an open reading (RR40, part 2). (1) A round-cornered button floats over the foot of the screen, clear of the tab bar, wherever the owner is in the text: \"Say a thought\", then \"Say another\". The text stays as it is while it records; the way back and playing an earlier thought wait until it stops. (2) Each thought is a take of its own, a new purpose in the week's one family of takes (`<week>:<ticket>:reading:<n>:<at>`), so none replaces another. It goes home as soon as it is said, as what's in the way at a step does, and is listed under the reading. (3) It is never an answer: no essay judges it or carries it, though #4156 as filed said the essay sees reflections too. The owner's words ask for them in \"the weekly exercise\", so Monday's routine reads it, with its week and the name of what was read, to shape the next week. Each Monday is given every thought home made out in the newest weeks its index holds, so one heard late is read a later Monday while its week is still there, and one may be read on more than one Monday. A reply within the week is C2755's.",
+  "options": [
+    "a button at the end of the text; not chosen: a thought comes in the middle, and going to the end loses the place",
+    "a bar held at the top of the screen; not chosen: what the app says lands there and covers it, and a thumb is at the foot",
+    "one take per reading, recorded again to change it; not chosen: a second thought isn't a correction of the first",
+    "the week's essay carries what was said on its readings, as #4156 first listed; not chosen: an essay is watched and answers the week's decisions, and a confusion said aloud while reading isn't one of them",
+    "a button floating over the foot, a take for each thought, and Monday's routine reading it for the next week, beside C2755's reply (chosen)"
+  ],
+  "gray": "The owner asked to record a reflection as they read, with minimal friction and without switching apps, and left where the button sits, whether a reading holds one or many, what each is called and what of the week reads it.",
+  "undo": "Record a call that moves this one and change the part that moves. The button: `ReadingPage` alone. Who reads a thought: `reflectionsIn` in `lib/monday/bundle.ts`, which an essay's bundle can carry as well. One take per thought: a new purpose in `lib/week-play/take-of`, with its line known to home first (paulgsc/server), since home refuses a ticket's line it doesn't know, and a note refused is not sent again; those already said keep their own lines.",
+  "refs": [
+    "#4156"
+  ]
+}

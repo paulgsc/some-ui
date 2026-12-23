@@ -70,7 +70,18 @@ outside the checkout as `<run>`.
    - `next`: next week's id, when it opens and is due, its `inTheWay` (what
      the owner said was in the way at a step of an ended week's ticket, RR33,
      with what home heard: read it to shape next week, and never judge it,
-     mark it or put it in an essay), its `focus` (what the owner asked
+     mark it or put it in an essay), its `reflections` (what the owner said
+     as they read the readings of the newest weeks, four at most, RR40, each
+     with its week, what was read, `null` where its week holds no such
+     reading, and what home heard: a confusion, or their own account of it.
+     A Monday before may have given you the older ones. For each, read its week
+     and every later one in `<run>/brief`, each as its newest revision there
+     (the highest `rust-week-<id>-r<N>.json`, or the plain name when it has
+     none), to see whether a ticket already answers it, and don't answer one
+     twice. Shape next week by them: build on what they understood, and give
+     what they didn't an exercise or a reading. Never judge one, mark it or
+     put it in an essay),
+     its `focus` (what the owner asked
      the routine to focus on in a week that ended and no ticket names yet,
      RR34, each with its line and what home heard: each gets a ticket),
      its `seeds` (the
@@ -85,7 +96,8 @@ outside the checkout as `<run>`.
      read from the essays already written, so this run's own answers aren't
      in it yet.
 3. **Write `<run>/values.json`** from the bundle alone, as "What you write"
-   says.
+   says. The one exception is the weeks an older reflection sends you
+   to (`reflections`, above).
 4. **Finish:** `pnpm monday finish --from <run>`. It runs every program and
    every academy starter of next week with rustc (into `<run>/runs.json`), builds both files and checks them, measuring each
    essay's question, best fit, comparison and deep dive scenes, and next

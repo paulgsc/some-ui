@@ -94,7 +94,7 @@ function desk(keeps: boolean): {
 describe("takes that go home as soon as they are said", () => {
   it("says a release it couldn't keep once, and asks again only at the next opening", () => {
     const on = desk(false)
-    const said = saidTakesRuntime(on.takes, "2026-w46")
+    const said = saidTakesRuntime(on.takes, "2026-w46", Date.now)
     const detach = said.attach()
     on.list.push(take("t1", true))
     expect(() => on.publish()).not.toThrow()
@@ -110,7 +110,7 @@ describe("takes that go home as soon as they are said", () => {
 
   it("lets go a take still being kept when the screen is left, once it is kept", () => {
     const on = desk(true)
-    const said = saidTakesRuntime(on.takes, "2026-w46")
+    const said = saidTakesRuntime(on.takes, "2026-w46", Date.now)
     const detach = said.attach()
     on.said(LINE)
     detach()
@@ -128,7 +128,7 @@ describe("takes that go home as soon as they are said", () => {
 
   it("lets go a focus kept on the desk, and never a take for an answer (RR34)", () => {
     const on = desk(true)
-    const said = saidTakesRuntime(on.takes, "2026-w46")
+    const said = saidTakesRuntime(on.takes, "2026-w46", Date.now)
     said.attach()
     on.list.push(take("point", true, "2026-w46:QM-311:2"))
     on.list.push(take("focus", true, "2026-w46:FOCUS:2026-11-19T18:00:00.000Z"))
@@ -146,7 +146,7 @@ describe("takes that go home as soon as they are said", () => {
       ...take("old", true),
       answers: "2026-w45:QM-1:voice:friction",
     })
-    const said = saidTakesRuntime(on.takes, "2026-w46")
+    const said = saidTakesRuntime(on.takes, "2026-w46", Date.now)
     expect(on.release).toHaveBeenCalledWith(["old"])
     expect(said.getSnapshot().notice).toBeNull()
   })

@@ -2,13 +2,14 @@ import ROUTINE from "@rust-rounds-root/ROUTINE.md?raw"
 import { recordOf } from "@rust-rounds/lib/decay"
 import type { RustcRun } from "@rust-rounds/lib/formats"
 import { RustcRunSchema } from "@rust-rounds/lib/formats"
-import type { ForkOption } from "@rust-rounds/lib/formats/week"
+import type { ForkOption, Week } from "@rust-rounds/lib/formats/week"
 import { WeekV2Schema } from "@rust-rounds/lib/formats/week"
 import type { MailboxFile, Prepared } from "@rust-rounds/lib/monday/bundle"
 import {
   ESSAYS_MOST,
   judgedWeek,
   openingOf,
+  reflectionsIn,
   prepare,
   workedOf,
 } from "@rust-rounds/lib/monday/bundle"
@@ -582,6 +583,115 @@ describe("a take home couldn't make out (HEARD2, #3072; EH1)", () => {
     expect(
       finish({ bundle, history, values: SAMPLE_VALUES, runs: RUNS }).ok
     ).toBe(true)
+  })
+
+  it("gives each Monday every thought said on a reading that home made out, by its week and what was read, and no essay any (RR40)", () => {
+    const at = "2026-11-14T20:12:00.000Z"
+    const said = (n: number, take: string): WeekRecord["reflections"][0] => ({
+      ticket: "QM-311",
+      reading: n,
+      at,
+      take,
+      recordedAt: "2026-11-14T20:12:09.000Z",
+    })
+    const text = "So the borrow ends at its last use?"
+    const heardAs = (note: string, over: object = {}): MailboxFile => ({
+      name: `transcript-${note}-1.json`,
+      body: {
+        ...TranscriptSchema.parse(SAMPLE_TRANSCRIPTS[0]?.body),
+        note,
+        ref: `2026-w46:QM-311:reading:2:${at}`,
+        text,
+        ...over,
+      },
+    })
+    const reflected = {
+      ...record(),
+      reflections: [
+        said(2, "note-two"),
+        said(1, "note-garbled"),
+        said(1, "note-not-yet"),
+      ],
+    }
+    const garbled = heardAs("note-garbled", { verdict: { kind: "garbled" } })
+    const on = { week: "2026-w46", ticket: "QM-311" }
+    // The sample week is from before readings, so it has none to name.
+    const { bundle, history } = samplePrepared({
+      records: [reflected],
+      transcripts: [...SAMPLE_TRANSCRIPTS, heardAs("note-two"), garbled],
+    })
+    expect(bundle.next?.reflections).toEqual([
+      { ...on, reading: null, said: text },
+    ])
+    expect(JSON.stringify(bundle.essays)).not.toContain(text)
+
+    // The Monday after, its essay written: that one again, and the one home
+    // has heard since.
+    const done = finish({ bundle, history, values: SAMPLE_VALUES, runs: RUNS })
+    if (!done.ok) throw new Error(done.problems.join("\n"))
+    const after = samplePrepared({
+      now: new Date(SAMPLE_NOW.getTime() + 7 * 24 * 60 * 60 * 1000),
+      brief: [...SAMPLE_BRIEF, ...done.files],
+      records: [reflected],
+      transcripts: [
+        ...SAMPLE_TRANSCRIPTS,
+        heardAs("note-two"),
+        garbled,
+        heardAs("note-not-yet", { text: "Late." }),
+      ],
+    })
+    expect(after.bundle.next?.reflections).toEqual([
+      { ...on, reading: null, said: text },
+      { ...on, reading: null, said: "Late." },
+    ])
+
+    const url = "https://doc.rust-lang.org/std/"
+    const week: Week = {
+      ...QUILLMOSS_WEEK,
+      tickets: QUILLMOSS_WEEK.tickets.map((ticket) => ({
+        ...ticket,
+        readings: ["One", "Two"].map((what, i) => ({
+          for: { kind: "ticket" as const },
+          source: "std" as const,
+          what,
+          part: "The start",
+          why: "It's what the options rest on.",
+          minutes: 1,
+          url: `${url}#${what}`,
+          chapter: `t-${i + 1}`,
+        })),
+      })),
+    }
+    // A week three before it is read too, and each thought names its own.
+    const older = { ...week, id: "2026-w43" }
+    expect(
+      reflectionsIn(
+        [older, week],
+        new Map([
+          [
+            older.id,
+            {
+              ...reflected,
+              week: older.id,
+              reflections: [said(1, "note-old")],
+            },
+          ],
+          [week.id, reflected],
+        ]),
+        heardByNote([
+          heardAs("note-two"),
+          heardAs("note-old", { text: "Older." }),
+        ])
+      )
+    ).toEqual([
+      {
+        week: older.id,
+        ticket: "QM-311",
+        reading: { what: "One", url: `${url}#One` },
+        said: "Older.",
+      },
+      { ...on, reading: { what: "Two", url: `${url}#Two` }, said: text },
+    ])
   })
 
   it("seeds a pasted error without words home couldn't make out", () => {
@@ -1229,7 +1339,7 @@ describe("the transcripts monday pull fetches (PN1)", () => {
           )
         : []
 
-  it("names every take and note a record holds: a ticket's, each point's own, a paste's, what was in the way, a focus", () => {
+  it("names every take and note a record holds: a ticket's, each point's own, a paste's, what was in the way, a focus, a reflection", () => {
     const held = record()
     const [first, ...rest] = held.tickets
     if (first === undefined) throw new Error("no ticket")
@@ -1276,17 +1386,31 @@ describe("the transcripts monday pull fetches (PN1)", () => {
         },
       ],
     }
+    const reflected: WeekRecord = {
+      ...held,
+      reflections: [
+        {
+          ticket: first.ticket,
+          reading: 1,
+          at: "2026-11-14T20:14:00.000Z",
+          take: "note-reading",
+          recordedAt: "2026-11-14T20:14:09.000Z",
+        },
+      ],
+    }
     for (const records of [
       [held],
       [pointed],
       [held, pointed],
       [inTheWay],
       [focused],
+      [reflected],
     ])
       expect(notesNamed(records)).toEqual(new Set(records.flatMap(named)))
     expect(notesNamed([pointed])).toContain("note-311-2")
     expect(notesNamed([inTheWay])).toContain("note-311-friction")
     expect(notesNamed([focused])).toContain("note-focus")
+    expect(notesNamed([reflected])).toContain("note-reading")
   })
 })
 

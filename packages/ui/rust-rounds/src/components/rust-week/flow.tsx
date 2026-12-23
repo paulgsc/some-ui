@@ -100,6 +100,8 @@ export type FlowPagesProps = {
   readonly opening: OpeningRuntime | null
   /** What's in the way at a step, said (RR33), where this build keeps it. */
   readonly friction: SaidTakesRuntime | null
+  /** A reflection on an open reading, said (RR40), where this build keeps it. */
+  readonly reflections: SaidTakesRuntime | null
   /** A ticket worked through with any model (RR35), where this build keeps it. */
   readonly handOff: HandOffRuntime | null
   /** The week's readings on this phone (RR40). */
@@ -825,9 +827,10 @@ export const FlowPages = (props: FlowPagesProps): JSX.Element | null => {
   if (view.reading !== null)
     return (
       <ReadingPage
+        {...props}
+        week={held.week.id}
         ticket={ticket}
         n={view.reading}
-        readings={props.readings}
         onBack={() => flow.dispatch({ type: "reading", n: null })}
       />
     )
