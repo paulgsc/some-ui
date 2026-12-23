@@ -222,6 +222,21 @@ describe.each([
     }
   )
 
+  it("keeps what stands on home when two phones send at one moment", async () => {
+    const home = weekHome()
+    const a = inMemoryStorage()
+    const b = inMemoryStorage()
+    kind.press(a, "a", "10:05", { [one]: "09:30" })
+    kind.press(b, "b", "10:05", { [one]: "09:00" })
+    for (const phone of [a, b]) await kind.run(home, phone)
+    expect(kind.last(b)).toEqual({ [one]: "a-09:30" })
+    const calls = puts(home)
+    for (const phone of [a, b, a, b]) await kind.run(home, phone)
+    expect(puts(home)).toBe(calls)
+    expect(home.writes).toBe(1)
+    expect(kind.kept(b)).toBe(2)
+  })
+
   it("keeps home's take of two made at one moment, and settles", async () => {
     const home = weekHome()
     const a = inMemoryStorage()

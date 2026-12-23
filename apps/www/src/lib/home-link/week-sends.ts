@@ -121,7 +121,8 @@ export async function sendWeeks<S extends Send, D extends Draft<S>>(
   const settle = (stands: S, mine: S): void => {
     report.held += 1
     if (!as.held(mine)) as.hear(mine)
-    if (stands.at === mine.at) return
+    // By its body: two phones can send at one moment.
+    if (same(stands, mine)) return
     as.add(stands, mine)
     as.hear(stands)
   }

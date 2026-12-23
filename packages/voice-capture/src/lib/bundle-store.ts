@@ -237,7 +237,10 @@ export function sendsAtHomeSaid<R extends WeekSend>(
     }
   }
   if (home.kind === "sent") {
-    const named = kept.find((sent) => sent.week === week && sent.at === home.at)
+    // The last kept at that moment: one joined over this phone's own can share it.
+    const named = kept
+      .filter((sent) => sent.week === week && sent.at === home.at)
+      .at(-1)
     if (named !== undefined) {
       return {
         holds: named,
