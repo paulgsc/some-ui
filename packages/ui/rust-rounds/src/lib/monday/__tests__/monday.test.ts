@@ -575,11 +575,28 @@ describe("a take home couldn't make out (HEARD2, #3072; EH1)", () => {
           ],
         },
       ],
+      transcripts: [
+        ...SAMPLE_TRANSCRIPTS,
+        {
+          name: "transcript-note-311-friction-1.json",
+          body: {
+            ...TranscriptSchema.parse(SAMPLE_TRANSCRIPTS[0]?.body),
+            note: "note-311-friction",
+            ref: "2026-w46:QM-311:academy:friction",
+            text: "The starter wouldn't build.",
+          },
+        },
+      ],
     })
     expect(bundle.next?.inTheWay).toEqual([
-      { week: "2026-w46", ticket: "QM-311", step: "academy", said: null },
+      {
+        week: "2026-w46",
+        ticket: "QM-311",
+        step: "academy",
+        said: "The starter wouldn't build.",
+      },
     ])
-    expect(JSON.stringify(bundle.essays)).not.toContain("note-311-friction")
+    expect(JSON.stringify(bundle.essays)).not.toContain("The starter wouldn't")
     expect(
       finish({ bundle, history, values: SAMPLE_VALUES, runs: RUNS }).ok
     ).toBe(true)

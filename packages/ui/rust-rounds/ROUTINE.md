@@ -67,37 +67,41 @@ outside the checkout as `<run>`.
      hasn't made the record final, or hasn't heard a take yet. A later Monday
      writes them. Never write an essay from a draft or a guess at a take. A
      take home couldn't make out never holds a week back.
-   - `next`: next week's id, when it opens and is due, its `inTheWay` (what
-     the owner said was in the way at a step of an ended week's ticket, RR33,
-     with what home heard: read it to shape next week, and never judge it,
-     mark it or put it in an essay), its `reflections` (what the owner said
-     as they read the readings of the newest weeks, four at most, RR40, each
-     with its week, what was read, `null` where its week holds no such
-     reading, and what home heard: a confusion, or their own account of it.
-     A Monday before may have given you some of these. For each, read its week
-     and every later one in `<run>/brief`, each as its newest revision there
-     (the highest `rust-week-<id>-r<N>.json`, or the plain name when it has
-     none), to see whether a ticket already answers it, and don't answer one
-     twice. Shape next week by them: build on what they understood, and give
-     what they didn't an exercise or a reading. Never judge one, mark it or
-     put it in an essay),
-     its `focus` (what the owner asked
-     the routine to focus on in a week that ended and no ticket names yet,
-     RR34, each with its line and what home heard: each gets a ticket),
-     its `seeds` (the
-     errors the owner pasted, each with what they said about it), its
-     `topics`, and `code`: the commit of each repository its tickets read
+   - `next`: next week's id, when it opens and is due, and three lists of
+     what the owner said in the newest weeks, four at most, each with its
+     week and what home heard:
+     - `inTheWay`: what was in the way at a step of a ticket (RR33);
+     - `reflections`: what they said as they read a reading (RR40), a
+       confusion or their own account of it, with what was read, `null`
+       where its week holds no such reading;
+     - `pastesSaid`: what they said about an error pasted in a week whose
+       essay is already written, with the error's text.
+
+     Shape next week by them: build on what they understood, and give what
+     they didn't, or what was in the way, an exercise or a reading. Never
+     judge one, mark it or put it in an essay. A Monday before may have given
+     you some of these. For each, read its week and every later one in
+     `<run>/brief`, each as its newest revision there (the highest
+     `rust-week-<id>-r<N>.json`, or the plain name when it has none), to see
+     whether a ticket already answers it, and don't answer one twice.
+
+     It also holds its `focus` (what the owner asked the routine to focus on
+     in a week that ended and no ticket names yet, RR34, each with its line
+     and what home heard: each gets a ticket), its `seeds` (the errors the
+     owner pasted, each with what they said about it, `null` when nothing was
+     said or home hasn't made it out), its `topics`, and `code`: the commit of each repository its tickets read
      real code at, or `null` before the first week that does
      (`REAL_CODE_FROM`, 2026-w53). It is `null` when the mailbox already
      holds next week.
+
    - `due`: the concepts the decay record says are due a recheck next week,
      and why: `decayed`, `faded` (may have faded), `not-answered` (last left
      silent) or `not-yet-known`. It is
      read from the essays already written, so this run's own answers aren't
      in it yet.
 3. **Write `<run>/values.json`** from the bundle alone, as "What you write"
-   says. The one exception is the weeks a reflection sends you
-   to (`reflections`, above).
+   says. The one exception is the weeks those three lists send
+   you to (`next`, above).
 4. **Finish:** `pnpm monday finish --from <run>`. It runs every program and
    every academy starter of next week with rustc (into `<run>/runs.json`), builds both files and checks them, measuring each
    essay's question, best fit, comparison and deep dive scenes, and next
