@@ -46,6 +46,9 @@ to follow. The owner's own words behind every rule are on #2980.
      --review <dir>/review.json
    ```
 
+   When the script plays the owner's own recordings (`mo` turns, the section's "Making one"), add
+   `--takes <folder>` with each `<take>.m4a`.
+
    For a guide, get the voice right first, then add `--video` for `<name>.mp4`. Watch the
    frames of every scene at full size before you deliver it.
 

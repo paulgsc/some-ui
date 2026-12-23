@@ -6,14 +6,17 @@
  * `docs/conversation-essays.md`, "Explainer essays", is the method; this is
  * its production half.
  *
- *   pnpm --filter www record:explainer --episode <episode.json> --script <script.json> --work <dir> --name <name-vN> --review <review.json> [--video [--backgrounds <dir>] [--brand <dir>]]
+ *   pnpm --filter www record:explainer --episode <episode.json> --script <script.json> --work <dir> --name <name-vN> --review <review.json> [--takes <dir>] [--video [--backgrounds <dir>] [--brand <dir>]]
  *
  * - `--work` is where everything it makes is kept: the owner's reference
- *   clip, each line's audio and hearing, the podcast and `<name>.mp3`. It is
+ *   clip, a copy and hearing of each take, each line's audio and hearing, the
+ *   podcast and `<name>.mp3`. It is
  *   refused inside any git work tree, so the owner's voice never reaches a repo.
  * - `--review` is the script's review (`review:essay`): nothing is voiced
  *   without one, or while a finding of it has no answer (C2986). It is kept
  *   beside the podcast as `<name>.review.json`.
+ * - `--takes` is the owner's own recordings (`<take>.m4a`), when the script
+ *   plays any (`mo`): each is heard here, and its spans laid in their own recorded voice.
  * - `--venv` is the Python environment (default
  *   `~/.cache/some-ui/essay-voice`), made from the pinned requirements in
  *   `packages/video-render/essay-voice/` when it is missing.
@@ -32,17 +35,18 @@
 import { execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs"
-import { mkdir, rename, rm, writeFile } from "node:fs/promises"
+import { copyFile, mkdir, rename, rm, writeFile } from "node:fs/promises"
 import { homedir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { parseArgs } from "node:util"
 
-import { CONVERSATION_POLICY } from "@some-ui/video-render"
+import { CONVERSATION_POLICY, spanWords } from "@some-ui/video-render"
 
 import { fail, here, runCommand } from "./command"
 import {
   EpisodeSchema,
+  HeardSchema,
   id,
   readAs,
   ScriptSchema,
@@ -89,6 +93,7 @@ const { values } = parseArgs({
     work: { type: "string" },
     name: { type: "string" },
     review: { type: "string" },
+    takes: { type: "string" },
     venv: { type: "string" },
     video: { type: "boolean", default: false },
     backgrounds: { type: "string" },
@@ -176,7 +181,7 @@ async function main(): Promise<void> {
     name === undefined
   )
     fail([
-      "usage: record:explainer --episode <episode.json> --script <script.json> --work <dir> --name <name-vN> --review <review.json> [--venv <dir>] [--video [--backgrounds <dir>] [--brand <dir>]]",
+      "usage: record:explainer --episode <episode.json> --script <script.json> --work <dir> --name <name-vN> --review <review.json> [--takes <dir>] [--venv <dir>] [--video [--backgrounds <dir>] [--brand <dir>]]",
     ])
   if (!/^[\w.-]+$/u.test(name)) fail([`--name ${name}: letters, digits, . - _`])
   const root = resolve(here(work))
@@ -188,25 +193,45 @@ async function main(): Promise<void> {
   const episodePath = here(episode)
   const scriptPath = here(script)
   const parsed = await readAs(EpisodeSchema, episodePath)
-  if (parsed.takes.length > 0)
-    fail(["an explainer has no takes: its episode's `takes` is []"])
+  const takesFrom = values.takes === undefined ? null : here(values.takes)
+  if (parsed.takes.length > 0 && takesFrom === null)
+    fail([
+      "the episode names takes of the owner's: say where they are, --takes",
+    ])
+  const recorded = parsed.takes.map((take) => ({
+    name: `${take}.m4a`,
+    from: join(takesFrom ?? "", `${take}.m4a`),
+  }))
+  const untaken = recorded.filter((take) => !existsSync(take.from))
+  if (untaken.length > 0) fail(untaken.map((take) => `no take at ${take.from}`))
   const { turns } = await readAs(ScriptSchema, scriptPath)
   const review = await reviewed(
     values.review,
     turns.flatMap((row) => ("chapter" in row ? [] : [row]))
   )
+  const spans: Array<Extract<Turn, { who: "mo" }>> = []
   const lines = turns.flatMap((row) => {
     if ("chapter" in row) return []
-    if (row.who === "mo")
-      fail([
-        `${id(row.n)}: an explainer says the owner's lines in their voice (sp), from no take`,
-      ])
+    if (row.who === "mo") {
+      if (!parsed.takes.includes(row.take))
+        fail([`${id(row.n)}: ${row.take} isn't one of the episode's takes`])
+      const again = spans.find(
+        (s) => s.take === row.take && s.fromMs < row.toMs && row.fromMs < s.toMs
+      )
+      if (again !== undefined)
+        fail([
+          `${id(row.n)}: it plays a part of ${row.take} that ${id(again.n)} plays`,
+        ])
+      spans.push(row)
+      return []
+    }
     return [{ id: id(row.n), voice: EXPLAINER_CAST[row.who], said: row.said }]
   })
   // Before a line is voiced: the video stage would refuse it at the end.
-  if (lines.length > CONVERSATION_POLICY.turnsMost)
+  const said = turns.filter((row) => !("chapter" in row)).length
+  if (said > CONVERSATION_POLICY.turnsMost)
     fail([
-      `${String(lines.length)} turns: a conversation holds at most ${String(CONVERSATION_POLICY.turnsMost)}`,
+      `${String(said)} turns: a conversation holds at most ${String(CONVERSATION_POLICY.turnsMost)}`,
     ])
   // So would a card whose file isn't there, or footage with no folder to find it in.
   if (values.video) {
@@ -237,6 +262,36 @@ async function main(): Promise<void> {
     here(values.venv ?? join(homedir(), ".cache", "some-ui", "essay-voice"))
   )
   const voicer = join(VOICER, "essay_voice.py")
+  // Before a line is voiced, so a take that can't be heard is known first. The
+  // recorder reads each take's hearing from the folder beside the takes.
+  const takes = join(root, "takes")
+  await mkdir(takes, { recursive: true })
+  for (const { name: file, from } of recorded)
+    await copyFile(from, join(takes, file))
+  if (parsed.takes.length > 0)
+    run(python, [
+      "-I",
+      voicer,
+      "hear",
+      "--takes",
+      takes,
+      "--names",
+      parsed.takes.join(","),
+      "--out",
+      join(root, "work"),
+      "--whisper",
+      EXPLAINER_VOICING.whisper,
+    ])
+  for (const { n, take, fromMs, toMs } of spans) {
+    const { words } = await readAs(
+      HeardSchema,
+      join(root, "work", `${take}.heard.json`)
+    )
+    if (spanWords(words, { fromMs, toMs }).length === 0)
+      fail([
+        `${id(n)}: nothing is said in ${take} from ${String(fromMs)} to ${String(toMs)} ms`,
+      ])
+  }
   const reference = join(root, "reference", "owner.wav")
   if (owners) {
     const { cast, rate } = EXPLAINER_VOICING.reference
@@ -273,7 +328,6 @@ async function main(): Promise<void> {
   // each time: a line said again is laid again.
   const podcast = join(root, "podcast")
   await rm(podcast, { recursive: true, force: true })
-  await mkdir(join(root, "takes"), { recursive: true })
   run("pnpm", [
     "exec",
     "tsx",
@@ -283,7 +337,7 @@ async function main(): Promise<void> {
     "--script",
     scriptPath,
     "--takes",
-    join(root, "takes"),
+    takes,
     "--lines",
     join(root, "lines"),
     "--out",

@@ -1,0 +1,15 @@
+{
+  "id": "C2958",
+  "made": "2026-12-23",
+  "by": "owner",
+  "paths": [
+    "some-ui:packages/video-render/src/cast-lines.ts",
+    "some-ui:apps/www/tests/record/conversation-script.ts"
+  ],
+  "chose": "\"water for my real voice works\" (asked: \"Does water for your real voice and a dry bubble for the copy work for you?\")",
+  "undo": "A later owner call that moves this one.",
+  "refs": [
+    "#4177",
+    "#4225"
+  ]
+}

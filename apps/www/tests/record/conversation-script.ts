@@ -171,20 +171,15 @@ const SPEAKER = { tb: "tin", sp: "sparrow" } as const
 
 /**
  * An explainer's speakers: its `sp` lines are said by the copy of the
- * owner's voice (`record:explainer`'s cast), so they are Mochi's
- * (`copiesOwner`).
+ * owner's voice (`record:explainer`'s cast), so they are Mochi's too. The
+ * owner's own takes are Mochi's in another role, only because a record has
+ * each cast member in each role once: how they are drawn is `castDuring`'s.
  */
 const GUIDE_SPEAKERS = [
   SPEAKERS[0],
   { id: "sparrow", character: "mochi", voice: { kind: "kokoro" } },
+  { ...SPEAKERS[2], role: "diver" },
 ] as const
-
-/**
- * Whether `sp` is the copy of the owner's voice: a guide none of the owner's
- * own takes is in. With one, Mochi says it, and `sp` is the agent's sparrow.
- */
-const copiesOwner = (turns: ReadonlyArray<Turn>): boolean =>
-  values.guide && turns.every((t) => t.who !== "mo")
 
 /**
  * The record's version: each line the agent's, each span the owner's, with
@@ -210,7 +205,7 @@ function versionOf(turns: ReadonlyArray<Turn>): PodcastVersion {
   )
   return {
     n: 1,
-    speakers: copiesOwner(turns) ? [...GUIDE_SPEAKERS] : [...SPEAKERS],
+    speakers: values.guide ? [...GUIDE_SPEAKERS] : [...SPEAKERS],
     turns: out,
     answers: [],
   }
@@ -751,9 +746,9 @@ const MOCHI_EMOTIONS: ReadonlySet<string> = new Set([
   "hesitation",
 ])
 
-/** Whose voice a turn is in: an `sp` line is the agent's sparrow's, unless it is the owner's copy. */
-const voiceOf = (turn: Turn, copied: boolean): CastVoice => {
-  if (turn.who === "sp") return copied ? "copy" : "other"
+/** Whose voice a turn is in: an `sp` line is the agent's sparrow's, unless it is the owner's copy, a guide's. */
+const voiceOf = (turn: Turn): CastVoice => {
+  if (turn.who === "sp") return values.guide ? "copy" : "other"
   return turn.who === "mo" ? "owner" : "agent"
 }
 
@@ -772,12 +767,11 @@ function castOf(
   turn: Turn,
   asking: boolean,
   framing: CastFraming,
-  copied: boolean,
   genre: Episode["genre"]
 ): Array<BurnIn> {
   const voiceInMs = shot.voiceInMs
   const ws = shot.take?.words ?? []
-  const voice = voiceOf(turn, copied)
+  const voice = voiceOf(turn)
   const owner = SAID_BY[voice] === "mochi"
   // Gone in every step (a guide's card, a walk): nothing of it is drawn.
   if ([...framing.mochi, ...framing["tin-owlet"]].every((f) => f.opacity === 0))
@@ -975,6 +969,12 @@ async function video(
   for (const line of cuts.value.unplaced) console.log(`untinted: ${line}`)
   await writeFile(join(root, "chapters.json"), `${JSON.stringify(chapters)}\n`)
   const turnOf = new Map(turns.map((t) => [id(t.n), t]))
+  if (turns.some((t) => t.who === "mo")) {
+    const [mochi] = castDuring("owner", false, episode.genre)
+    console.log(
+      `the owner's own takes: Mochi ${mochi.cover === undefined ? "in the water" : `behind the ${mochi.cover}`}, for a ${episode.genre} episode`
+    )
+  }
   const list = cuts.value.cuts[cut]
   // A walk leaves the cast no room, which only a guide's rule clears.
   if (!values.guide && turns.some((t) => t.card?.kind === "walk"))
@@ -983,12 +983,11 @@ async function video(
     const turn = turnOf.get(shot.id)
     return { shot, turn, asking: turn !== undefined && asks(turn) }
   })
-  const copied = copiesOwner(turns)
   const framings = castFraming(
     scenes.map(({ shot, turn, asking }) =>
       framedScene(
         shot,
-        turn === undefined ? null : SAID_BY[voiceOf(turn, copied)],
+        turn === undefined ? null : SAID_BY[voiceOf(turn)],
         asking
       )
     ),
@@ -1008,15 +1007,7 @@ async function video(
         ...pushOf(shot, turn),
         burnIns: [
           ...shot.burnIns,
-          ...castOf(
-            root,
-            shot,
-            turn,
-            asking,
-            framings[i],
-            copied,
-            episode.genre
-          ),
+          ...castOf(root, shot, turn, asking, framings[i], episode.genre),
           ...(reaction === undefined || shot.layout !== "sideline-talk"
             ? []
             : [reaction]),
