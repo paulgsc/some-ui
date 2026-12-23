@@ -186,7 +186,11 @@ silent or never heard (its `verdict`'s `kind` is `nothing_said` or `failed`):
 that note has nothing to read and never holds its reflection or prompt back.
 While another of its notes hasn't been heard, that one makes it wait, as
 below; once none does, answer it from what it says in writing and in the
-notes home did hear, never from a guess at what was said, and say in the summary that home couldn't hear it. Count it in none
+notes home did hear, never from a guess at what was said, and say in the
+summary that home couldn't hear it. One with nothing
+written either is **nothing to go on**, below. Home files its older silent notes many at a time, so one run may find many
+reflections and prompts free to answer at once: the limits of steps 3 and 7
+hold, and the rest wait for later runs. Count such a note in none
 of `voice`'s numbers: the phone says of a `missed` note that home never got
 it, and home has this one, under Takes, "Needs your attention".
 
@@ -232,8 +236,9 @@ from the mailbox has its notes in the index (step 3's `reflections`, step 7's
 `prompts`): its `notes`, each the phone's `note` id (and, for a prompt, the
 voice `file` its `notes` line names) and its newest `transcript` (`name` and
 `sha256`, or `null` while home hasn't heard it), and its `voice`. Its
-`voice.state` is `heard` (every note has a transcript, an empty one included,
-or it has none),
+`voice.state` is `heard` (every note has a transcript, or it has
+none; a transcript may be an empty one, so read each before you answer, and
+answer as above when it is),
 `waiting` (one hasn't, and its two days, from `voice.since` to `voice.until`,
 aren't over: it waits, as below) or `missed` (they are over: answer it from
 what it says in writing, as below). Don't list the `transcript` folder or work
@@ -260,8 +265,18 @@ nothing is coming back for it (this run asked none back for it, and
 `GET "$JOBS_MAILBOX_URL/v1/transcript/wanted"` lists no open ask for it: a
 note with an id by its transcript's name, and for an older drama prompt any
 open ask), stop waiting: answer the reflection or prompt from what it says in writing, and
-count it in `voice.missed`. For a prompt with nothing written
-but its notes, write the drama its request block describes.
+count it in `voice.missed`.
+
+**Nothing to go on.** When home heard none of its notes, by an empty `text`
+or because its two days are over, and nothing is written beside them:
+
+- a drama prompt still asks for something: write the drama its request block
+  describes;
+- a reflection is left. Write no scene for it, and let it use up none of step
+  3's limit. Only a reflection file in Drive can be one, since every
+  reflection in the mailbox is written. Count it in none of the run record's
+  numbers (step 12: not `found`, not `voice`), don't call the run `partly`
+  for it or name it in `problems`, and name it in the summary.
 
 If the transcript listing isn't the object 2a describes, every voice note
 waits, whatever its age, and `voice.unread` is `true`; those notes count in
