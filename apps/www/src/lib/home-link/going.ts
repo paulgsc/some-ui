@@ -27,7 +27,7 @@ import { sessionsRepository } from "@/lib/tenant/queries"
 import type { SessionRecord } from "@/lib/tenant/types"
 
 import { pairing as pairedWith } from "./index"
-import { koreanKey, koreanToSend } from "./korean-record"
+import { koreanEntries, koreanKey, koreanToSend } from "./korean-record"
 import { finishedOnPhone } from "./leetype-log"
 import type { LensEntry } from "./lens-record"
 import { lensKey, lensToSend } from "./lens-record"
@@ -210,17 +210,41 @@ export const lensGoing = (
   )
 
 /**
- * What a run carries of the rest of Korean's record (`./korean-record`,
- * KH3): the word sets, paces, tally rows and single documents.
+ * What this phone has of the rest of Korean's record that home doesn't hold
+ * as it is (`./korean-record`), for a count of what waits: the paces and
+ * tally rows a run holds back until home's are read among them. One home
+ * knows more of, where the phone had no room to keep them joined, counts here
+ * though it is never sent: too many said to wait, never too few.
  */
-export const koreanGoing = (
+export const koreanWaiting = (
   pairing: string,
   storage: KeyedStorage | null
 ): Promise<KeyedGoing<KoreanEntry>> =>
   keyedGoing(
     pairing,
     storage,
-    async () => (await import("@some-ui/topik")).readAloudForHome(),
+    async () => (await import("@some-ui/topik")).readAloudForHome(storage),
     koreanKey,
     koreanToSend
   )
+
+/**
+ * What a run carries of the rest of Korean's record (`./korean-record`,
+ * KH3): the word sets, single documents, and the paces and tally rows once
+ * home's are read (`koreanEntries`).
+ */
+export const koreanGoing = async (
+  pairing: string,
+  storage: KeyedStorage | null
+): Promise<KeyedGoing<KoreanEntry>> => {
+  const joined = await keyedGoing(
+    pairing,
+    storage,
+    () => koreanEntries(pairing, storage),
+    koreanKey,
+    koreanToSend
+  )
+  // What home holds is remembered of all the phone has, held back or not.
+  const all = await koreanWaiting(pairing, storage)
+  return joined.unread === true ? joined : { ...joined, onPhone: all.onPhone }
+}

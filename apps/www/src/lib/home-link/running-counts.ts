@@ -50,7 +50,7 @@ import { appEventsCounts } from "./app-events"
 import { clockCounts } from "./clock"
 import { episodeNotesWaiting } from "./episode-notes"
 import {
-  koreanGoing,
+  koreanWaiting,
   lensGoing,
   logGoing,
   promptsGoing,
@@ -154,7 +154,8 @@ const COUNTS: Readonly<
   },
   korean: async ({ pairing, storage }) => {
     const parts = await Promise.all([
-      koreanGoing(pairing.id, storage),
+      // Not `koreanGoing`: a pace a run still holds back waits as well.
+      koreanWaiting(pairing.id, storage),
       lensGoing(pairing.id, storage),
     ])
     return {

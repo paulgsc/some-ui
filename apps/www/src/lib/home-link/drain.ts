@@ -13,13 +13,15 @@
  * them (`holdNotes`, OS1), the grammar-lens entries home lacks as they
  * are (`./lens-record`), and the rest of Korean's record likewise
  * (`./korean-record`, KH3), and last the shop's hunches home didn't answer
- * (`./hunches`, KP4). Nothing of home's is taken in, and nothing on the
- * phone is let go but written reflections (`letGoHeld`, LA16), Studio's
- * answers home gave back (`sendStudio`, SFL1) and the asks home holds, with
- * the scene notes they named (`letGoHeldPrompts`, LA18): a
- * session leaves on home's word only by a tap, the clear in
- * Settings (`./clear`) or the study list's "Let it go" (`./study-let-go`),
- * once home has read it back.
+ * (`./hunches`, KP4). Of home's only read aloud's paces and tally rows are
+ * taken in, joined with the phone's before they go (`joinKorean`, KPT1),
+ * where a clear of the tally on the other phone takes this one's rows from
+ * before it (C2844). Nothing else on the phone is let go but written
+ * reflections (`letGoHeld`, LA16), Studio's answers home gave back
+ * (`sendStudio`, SFL1) and the asks home holds, with the scene notes they
+ * named (`letGoHeldPrompts`, LA18): a session leaves on home's word only by a
+ * tap, the clear in Settings (`./clear`) or the study list's "Let it go"
+ * (`./study-let-go`), once home has read it back.
  *
  * A part home turned away (a session's copy it answered otherwise, a full
  * shelf, a refusal, a read-back that did not
@@ -132,6 +134,8 @@ export type DrainPorts = {
   lensGoing: () => Promise<KeyedGoing<LensEntry>>
   /** The rest of Korean's record home lacks as it is, and what is on the phone (`./going`). */
   koreanGoing: () => Promise<KeyedGoing<KoreanEntry>>
+  /** Joins home's paces and tally rows with the phone's first (`./korean-record`); absent where this run needn't. */
+  joinKorean?: (send: HomeCall, report: LogReport, sent: Sent) => Promise<Sent>
   /** The pairing this run goes under (the link's id for it). */
   pairing: string
   storage: KeyedStorage | null
@@ -387,6 +391,13 @@ export async function drainHome(
     lens: lens.onPhone,
   })
   if (lensEnded !== null) return lensEnded
+  if (ports.joinKorean !== undefined) {
+    const joined = emptyLogReport()
+    sent = await ports.joinKorean(send, joined, sent)
+    if (joined.refused > 0) short ??= "refused"
+    const joinEnded = endedPart(joined)
+    if (joinEnded !== null) return joinEnded
+  }
   const korean = await ports.koreanGoing()
   const koreanEnded = await part(korean.going, sendKorean, "korean", {
     korean: korean.onPhone,

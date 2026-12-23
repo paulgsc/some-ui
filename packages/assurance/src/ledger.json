@@ -5879,8 +5879,8 @@
     {
       "store": "phone:read-aloud-pace-book",
       "class": "record",
-      "growth": "Per word with a pace; pruned to words the vocabulary still names.",
-      "horizon": "a word's pace goes when a re-picked set drops it",
+      "growth": "Per word with a pace, the other phone's too once home's are joined (some-ui#4050); a word a re-picked set drops keeps one entry saying it started over. Grows with the vocabulary the phones have been given, not with reps; no cap (`topik:read-aloud-paces`).",
+      "horizon": "a word's pace starts over when a re-picked set drops it, here or on the other phone",
       "family": "what-is-kept"
     },
     {
@@ -5900,8 +5900,8 @@
     {
       "store": "phone:read-aloud-tally",
       "class": "record",
-      "growth": "Per read-aloud sentence shown: one row (first and last shown, times shown and read); grows with the sentences the phone has been given, not with reps; no cap (`topik:read-aloud-tally`).",
-      "horizon": "only when the person clears the tally on purpose",
+      "growth": "Per read-aloud sentence shown: one row (first and last shown, times shown and read); the other phone's rows too once home's are joined (some-ui#4050); grows with the sentences the phones have been given, not with reps; no cap (`topik:read-aloud-tally`), and one time, when it was last cleared (`topik:read-aloud-tally-cleared`).",
+      "horizon": "only when the person clears the tally on purpose, on this phone or on the other, which takes this phone's only once home has kept them; home keeps every row it was sent",
       "family": "what-is-kept"
     },
     {
