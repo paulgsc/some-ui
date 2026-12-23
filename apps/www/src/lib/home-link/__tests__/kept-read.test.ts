@@ -73,7 +73,7 @@ describe("the read of what home keeps (MD2)", () => {
 
   it("asks for the record's count beside it on the overview, in the same run, whose failure keeps the recordings' answer (MD2b)", async () => {
     answer = { status: 200, body: "{}" }
-    await expect(askKept(null)).resolves.toEqual({
+    await expect(askKept(null, null, true)).resolves.toEqual({
       kind: "answered",
       answer,
       record: answer,
@@ -84,26 +84,37 @@ describe("the read of what home keeps (MD2)", () => {
     ])
     // The record's read getting no answer keeps the recordings' answer.
     recordFails = new Error("no answer")
-    await expect(askKept(null)).resolves.toEqual({
+    await expect(askKept(null, null, true)).resolves.toEqual({
       kind: "answered",
       answer,
       record: "unanswered",
     })
     // A stop still ends the whole run, to be asked again.
     recordFails = new SyncStoppedError()
-    await expect(askKept(null)).resolves.toEqual({ kind: "busy" })
+    await expect(askKept(null, null, true)).resolves.toEqual({ kind: "busy" })
   })
 
   it("asks nothing while unpaired", async () => {
     pairedNow = false
-    await expect(askKept(null)).resolves.toEqual({ kind: "unpaired" })
+    await expect(askKept(null, null, true)).resolves.toEqual({
+      kind: "unpaired",
+    })
     expect(asked).toEqual([])
   })
 
   it("says busy when the link is, and unreachable when nothing answers", async () => {
     answer = null
-    await expect(askKept(null)).resolves.toEqual({ kind: "busy" })
+    await expect(askKept(null, null, true)).resolves.toEqual({ kind: "busy" })
     answer = new Error("no answer")
-    await expect(askKept(null)).resolves.toEqual({ kind: "unreachable" })
+    await expect(askKept(null, null, true)).resolves.toEqual({
+      kind: "unreachable",
+    })
+  })
+
+  it("asks for the record's count on the overview alone, never for every kind's list (LA8)", async () => {
+    answer = { status: 200, body: "{}" }
+    asked.length = 0
+    await askKept(null)
+    expect(asked).toEqual([["GET", "/voice-notes/kept"]])
   })
 })

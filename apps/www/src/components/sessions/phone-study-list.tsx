@@ -45,7 +45,7 @@ import type { StudyPage } from "@/lib/study-list"
 import {
   activityTags,
   badgeVariantFor,
-  STUDY_SESSIONS,
+  studySessions,
   targetOf,
 } from "@/lib/study-list"
 import { STATUS_LABEL, STUDY_LIST } from "@/lib/study-list/words"
@@ -248,8 +248,11 @@ const SessionActs = ({
 
 export const PhoneStudyList = ({
   sessions,
+  initialFilter,
 }: {
   sessions: ReadonlyArray<SessionRecord>
+  /** The filter a link opens it under (My data's Written reflections). */
+  initialFilter?: "written"
 }): JSX.Element => {
   const { kept } = useReflections()
   // The session whose reflections are open here, if any.
@@ -284,6 +287,11 @@ export const PhoneStudyList = ({
     },
   ]
   const read = sessions.find((session) => session.id === reading) ?? null
+  const written = new Set(
+    sessions.flatMap(({ id }) =>
+      readHere(id, kept).some((r) => r.body.kind === "text") ? [id] : []
+    )
+  )
 
   return (
     <div className="max-w-3xl space-y-5">
@@ -298,7 +306,8 @@ export const PhoneStudyList = ({
       </div>
       <HandOffStrip />
       <Collection
-        kind={STUDY_SESSIONS}
+        kind={studySessions(written)}
+        initialFilter={initialFilter}
         records={sessions}
         body={sessionBody}
         preview={preview}

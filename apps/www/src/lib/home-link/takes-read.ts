@@ -2,7 +2,9 @@
  * The takes home keeps of this phone's owner, for Studio's Takes on home
  * (ST32; paulgsc/server `GET /voice-notes/takes`): one `GET` each time the
  * screen opens and on Try again, a search (a blank one reads the newest) or
- * Show the newest, through the link's `keep` (LA8). It sends nothing of the phone's but the search's
+ * Show the newest, and, for My data's figures, one a page of the whole list,
+ * page after page (`lib/my-data`'s `askEvery`, C2779), through the link's
+ * `keep` (LA8). It sends nothing of the phone's but the search's
  * words, when there is a search (`?q=`), the last take of a page shown
  * when the next is asked for (`?after=`), and the kinds, topic and order
  * picked (`?kind=`, `?about=`, `?sort=`). Home answers each take's id, what

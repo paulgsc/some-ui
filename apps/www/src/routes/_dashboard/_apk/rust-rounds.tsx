@@ -54,7 +54,12 @@ const ON_SCREEN = {
  * link back. A week's published readings are asked for the same way
  * (`askReadings`, RR40), of the web and never of home.
  */
-const PhoneRustRounds = (): JSX.Element => {
+const PhoneRustRounds = ({
+  initialCards,
+}: {
+  /** Whether it opens on the cards, though a week is held. */
+  initialCards: boolean
+}): JSX.Element => {
   usePlace(ON_SCREEN, "screen")
   // Made once per mount: the session and the week read them once.
   const [ports] = useState(() => ({
@@ -75,7 +80,7 @@ const PhoneRustRounds = (): JSX.Element => {
       askReadings,
     }),
   }))
-  const [rounds, setRounds] = useState(false)
+  const [rounds, setRounds] = useState(initialCards)
   if (ports.week === null || rounds) return <RustRounds ports={ports.rounds} />
   return (
     <RustWeek
@@ -90,13 +95,26 @@ const PhoneRustRounds = (): JSX.Element => {
   )
 }
 
+/** `?view=cards`: opened on the cards, as My data's Rust Rounds does (C2776). */
+type RustRoundsSearch = { view?: "cards" }
+
+const validateRustRoundsSearch = (
+  search: Record<string, unknown>
+): RustRoundsSearch => (search.view === "cards" ? { view: "cards" } : {})
+
 /**
  * The phone's alone: the flag is read inline, so other builds drop the
  * session's storage and microphone (vite-env.d.ts, VITE_DEVICE_BACKEND).
  */
-const RustRoundsRoute = (): JSX.Element | null =>
-  import.meta.env.VITE_DEVICE_BACKEND === "true" ? <PhoneRustRounds /> : null
+const RustRoundsRoute = (): JSX.Element | null => {
+  const { view } = Route.useSearch()
+  return import.meta.env.VITE_DEVICE_BACKEND === "true" ? (
+    // A session of its own for each link, so it opens where the link says.
+    <PhoneRustRounds key={view ?? "week"} initialCards={view === "cards"} />
+  ) : null
+}
 
 export const Route = createFileRoute("/_dashboard/_apk/rust-rounds")({
+  validateSearch: validateRustRoundsSearch,
   component: RustRoundsRoute,
 })

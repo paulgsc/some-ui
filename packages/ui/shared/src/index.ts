@@ -73,5 +73,27 @@ export {
   shownOf,
   toggled,
 } from "./lib/collection"
+export type {
+  Figure,
+  FigureKind,
+  Measure,
+  Narrowing,
+  Part,
+  PartGroup,
+  PartValues,
+} from "./lib/figure"
+export {
+  apartBy,
+  declareFigures,
+  inView,
+  listOfFigure,
+  measured,
+  ownKey,
+  pageOfView,
+  partsOf,
+  searchOfView,
+  viewOfPage,
+  viewOfSearch,
+} from "./lib/figure"
 export type { ManyRun } from "./lib/collection/runtime"
 export { COLLECTION_WORDS } from "./lib/collection/words"

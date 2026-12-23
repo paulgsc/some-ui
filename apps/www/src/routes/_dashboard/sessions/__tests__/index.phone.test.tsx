@@ -163,6 +163,8 @@ const SessionsRoute = routeComponent(Route)
 
 let deletes: Array<string>
 let deleteStatus = 200
+/** What the address asks the list to show (`?show=`). */
+let search: { show?: "written" } = {}
 
 const EVENING = sessionRecord({ id: "session-1", name: "Evening reading" })
 
@@ -171,6 +173,8 @@ beforeEach(() => {
   rows.list = [EVENING]
   deletes = []
   deleteStatus = 200
+  search = {}
+  vi.spyOn(Route, "useSearch").mockImplementation(() => search)
   home.state = UNPAIRED
   home.send = null
   vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
@@ -258,6 +262,42 @@ describe("sessions list on the phone", () => {
 
     fireEvent.keyDown(sheet, { key: "Escape" })
     expect(screen.queryByText('"Particles again."')).toBeNull()
+  })
+
+  it("reads the filter a link names from the address, and drops any other", () => {
+    const validate = Route.options.validateSearch
+    if (typeof validate !== "function") throw new Error("no validateSearch")
+    expect(validate({ show: "written" })).toEqual({ show: "written" })
+    expect(validate({ show: "drafts" })).toEqual({})
+  })
+
+  it("opens on the sessions with a written reflection when a link asks for them, with All a tap away (C2776)", () => {
+    rows.list = [
+      EVENING,
+      sessionRecord({ id: "session-2", name: "Morning drill" }),
+    ]
+    reflections.keep({
+      id: "r-2",
+      sessionId: "session-1",
+      createdAt: new Date().toISOString(),
+      atMs: null,
+      body: { kind: "text", text: "Particles again." },
+    })
+    // One-tap answers are no written reflection, and stay on this phone.
+    reflections.keep({
+      id: "r-3",
+      sessionId: "session-2",
+      createdAt: new Date().toISOString(),
+      atMs: null,
+      body: { kind: "answers", answers: { difficulty: "right" } },
+    })
+    search = { show: "written" }
+    render(withQueryClient(<SessionsRoute />))
+    expect(screen.getByText("Evening reading")).toBeTruthy()
+    expect(screen.queryByText("Morning drill")).toBeNull()
+
+    fireEvent.click(screen.getByRole("button", { name: /^All/ }))
+    expect(screen.getByText("Morning drill")).toBeTruthy()
   })
 
   it("on a phone that is not paired, lets a session go only once the sheet is answered yes", async () => {

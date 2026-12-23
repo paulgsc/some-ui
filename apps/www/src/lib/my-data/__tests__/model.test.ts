@@ -1,14 +1,18 @@
 /** @vitest-environment node */
-import { describe, expect, it } from "vitest"
+import type { LibraryTake } from "@some-ui/soundbites"
+import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
 import type { HomeKept, HomeReading, PhoneNote } from "@/lib/my-data/model"
 import {
   GROWTH_WEEKS,
   growthOf,
   kindOf,
+  mondayHereOf,
   mondayOf,
   overviewOf,
   readKept,
+  homeNoteOf,
+  needsEvery,
 } from "@/lib/my-data/model"
 
 const NOW = new Date("2026-11-02T12:00:00Z")
@@ -226,6 +230,25 @@ describe("how it grows on home", () => {
     expect(mondayOf(new Date("2026-11-09T00:00:00Z"))).toBe("2026-11-09")
   })
 
+  describe("where this phone is", () => {
+    // Behind UTC, so late on a Sunday here is already Monday there.
+    const zone = process.env.TZ
+    beforeAll(() => {
+      process.env.TZ = "America/Los_Angeles"
+    })
+    afterAll(() => {
+      if (zone === undefined) delete process.env.TZ
+      else process.env.TZ = zone
+    })
+
+    it("puts a recording in the week its row's day is in", () => {
+      const late = new Date("2026-11-09T07:30:00Z")
+      expect(mondayOf(late)).toBe("2026-11-09")
+      expect(mondayHereOf(late)).toBe("2026-11-02")
+      expect(mondayHereOf(new Date("2026-11-09T08:30:00Z"))).toBe("2026-11-09")
+    })
+  })
+
   it("adds up week by week, drawing a week nothing arrived level, up to this week", () => {
     expect(growthOf(KEPT.weeks, new Date("2026-11-10T12:00:00Z"))).toEqual([
       { week: "2026-10-19", bytes: 6_000 },
@@ -357,7 +380,9 @@ describe("a kind's list", () => {
     expect(view.items).toEqual([
       {
         id: "going",
+        of: "studio",
         at: "2026-11-01T09:00:00.000Z",
+        arrivedAt: null,
         bytes: 100,
         where: "going",
         plays: "here",
@@ -370,7 +395,9 @@ describe("a kind's list", () => {
       },
       {
         id: "on-home",
+        of: "studio",
         at: "2026-10-20T09:00:00.000Z",
+        arrivedAt: "2026-10-20T09:01:00.000Z",
         bytes: 3_000,
         where: "home",
         plays: "here",
@@ -383,7 +410,9 @@ describe("a kind's list", () => {
       },
       {
         id: "let-go",
+        of: "studio",
         at: "2026-10-15T09:00:00.000Z",
+        arrivedAt: "2026-10-15T09:01:00.000Z",
         bytes: 2_000,
         where: "home",
         plays: "home",
@@ -396,7 +425,9 @@ describe("a kind's list", () => {
       },
       {
         id: "aside",
+        of: "studio",
         at: "2026-10-10T09:00:00.000Z",
+        arrivedAt: "2026-10-10T09:01:00.000Z",
         bytes: 3_000,
         where: "aside",
         plays: "none",
@@ -409,7 +440,6 @@ describe("a kind's list", () => {
       },
     ])
     expect(view.notes).toBe(4)
-    expect(view.since).toBe("2026-09-12T10:00:00.000Z")
   })
 
   it("says when home let a week's middle take go, and plays it from this phone only if it is still here (IW14)", () => {
@@ -510,9 +540,141 @@ describe("a kind's list", () => {
   it("is empty for a kind there is none of", () => {
     expect(kindOf("jobs", "jobs", READ, [], NOW)).toMatchObject({
       notes: 0,
-      bytes: 0,
-      since: null,
       items: [],
     })
+  })
+})
+
+describe("home's whole list (C2779)", () => {
+  const take = (id: string, over: Partial<LibraryTake> = {}): LibraryTake => ({
+    id,
+    of: "studio",
+    ref: "v1:1:t",
+    recordedAt: "2026-10-20T09:00:00.000Z",
+    storedAt: "2026-10-20T09:01:00.000Z",
+    size: 1_000,
+    setAsideAt: null,
+    status: "kept",
+    heard: null,
+    ...over,
+  })
+  const kinds = [
+    {
+      of: "studio" as const,
+      notes: 2,
+      bytes: 1_000,
+      setAside: 1,
+      since: "2026-10-01T09:00:00.000Z",
+    },
+  ]
+  const kept = { kinds, weeks: [], notes: null }
+  const notes = [
+    ...homeNoteOf(take("a", { status: "set-aside", setAsideAt: "2026-10-21" })),
+    ...homeNoteOf(
+      take("b", {
+        status: "recording-let-go",
+        goneAt: "2026-10-25T00:00:00.000Z",
+        durationMs: 3_000,
+      })
+    ),
+  ]
+
+  it("leaves out what was deleted, and a kind this phone doesn't know", () => {
+    expect(homeNoteOf(take("x", { status: "deleted" }))).toEqual([])
+    expect(homeNoteOf(take("x", { of: "unknown" }))).toEqual([])
+    expect(notes[1]).toMatchObject({
+      playsBack: false,
+      recordingLetGoAt: "2026-10-25T00:00:00.000Z",
+      durationMs: 3_000,
+    })
+  })
+
+  it("is read only when what is in hand isn't all home says it keeps", () => {
+    const every = { notes }
+    expect(needsEvery("studio", kept, null)).toBe(true)
+    expect(needsEvery(null, kept, every)).toBe(false)
+    expect(needsEvery("studio", kept, every)).toBe(false)
+    // Every kind's page isn't answered by one kind's list.
+    const both = {
+      ...kept,
+      kinds: [...kinds, { ...kinds[0], of: "lens" as const }],
+    }
+    expect(needsEvery(null, both, { notes })).toBe(true)
+    // One more since, or one set aside since.
+    const [kind] = kinds
+    for (const changed of [{ notes: 3 }, { setAside: 0 }, { bytes: 2_000 }])
+      expect(
+        needsEvery(null, { ...kept, kinds: [{ ...kind, ...changed }] }, every)
+      ).toBe(true)
+    // Home's first answer holds all there is.
+    expect(needsEvery("lens", { ...kept, notes: [] }, null)).toBe(false)
+  })
+
+  it("lists every kind's with this phone's, each once, home's newest as just said first", () => {
+    const view = kindOf(
+      null,
+      null,
+      { kind: "read", kept },
+      [note({ id: "a" }), note({ id: "here", of: "lens" })],
+      NOW,
+      undefined,
+      { notes }
+    )
+    expect(view.items.map((item) => [item.id, item.of]).sort()).toEqual([
+      ["a", "studio"],
+      ["b", "studio"],
+      ["here", "lens"],
+    ])
+    expect(view.whole).toBe(true)
+    expect(kindOf(null, null, { kind: "read", kept }, [], NOW).whole).toBe(
+      false
+    )
+  })
+
+  it("lists nothing deleted since it was read, and never calls that whole", () => {
+    const [aside, went] = notes
+    const [kind] = kinds
+    const { of: _of, ...left } = aside
+    const every = { notes }
+    // Deleted from a kind home's newest covers: only what home just said.
+    const covered = kindOf(
+      "studio",
+      "studio",
+      {
+        kind: "read",
+        kept: { ...kept, kinds: [{ ...kind, notes: 1 }], notes: [left] },
+      },
+      [],
+      NOW,
+      undefined,
+      every
+    )
+    expect(covered.items.map(({ id }) => id)).toEqual(["a"])
+    expect(covered.whole).toBe(true)
+    // Deleted from a longer one, its list not read again: only the newest.
+    const missed = kindOf(
+      "studio",
+      "studio",
+      {
+        kind: "read",
+        kept: { ...kept, kinds: [{ ...kind, notes: 3 }], notes: [left] },
+      },
+      [],
+      NOW,
+      undefined,
+      {
+        notes: [aside, went, { ...went, id: "c" }, { ...went, id: "d" }],
+      }
+    )
+    expect(missed.items.map(({ id }) => id)).toEqual(["a"])
+    expect(missed.whole).toBe(false)
+  })
+
+  it("is not whole while home's side isn't known", () => {
+    for (const home of ["reading", "unreachable", "busy", "older"] as const)
+      expect(
+        kindOf("studio", "studio", { kind: home }, [note({ id: "x" })], NOW)
+          .whole
+      ).toBe(false)
   })
 })

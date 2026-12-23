@@ -77,6 +77,129 @@ describe("Collection", () => {
     expect(names()).toHaveLength(3)
   })
 
+  it("opens under the filter a link names, with All a tap away", () => {
+    render(
+      <Collection
+        kind={KIND}
+        records={RECS}
+        body={(r) => <Body record={r} />}
+        runs={{ again: () => 0 }}
+        initialFilter="refused"
+        empty="Nothing yet"
+      />
+    )
+    expect(names()).toEqual(["c", "a"])
+    fireEvent.click(screen.getByRole("button", { name: /^All/ }))
+    expect(names()).toHaveLength(3)
+  })
+
+  it("closes a preview once its row leaves the screen, whatever took it, and never while it shows", () => {
+    const stop = vi.fn()
+    const toggle = vi.fn()
+    const list = (
+      records: ReadonlyArray<Rec>,
+      playing: string,
+      atOnce?: number
+    ): JSX.Element => (
+      <Collection
+        kind={KIND}
+        records={records}
+        body={(r) => <Body record={r} />}
+        runs={{ again: () => 0 }}
+        preview={(r) => ({
+          kind: "preview",
+          how: "play",
+          label: `Play ${r.id}`,
+          showing: r.id === playing,
+          busy: false,
+          toggle,
+          close: stop,
+        })}
+        atOnce={atOnce}
+        empty="Nothing yet"
+      />
+    )
+    render(list(RECS, "a", 3))
+    // Every row still drawn: a new order closes nothing.
+    fireEvent.click(screen.getByRole("button", { name: "Oldest" }))
+    expect(names()).toEqual(["a", "c", "b"])
+    expect(stop).not.toHaveBeenCalled()
+    cleanup()
+
+    // Reordered past Show more.
+    render(list(RECS, "b", 2))
+    expect(stop).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole("button", { name: "Oldest" }))
+    expect(names()).toEqual(["a", "c"])
+    expect(stop).toHaveBeenCalledTimes(1)
+    cleanup()
+
+    // Pushed past it by rows read since.
+    const later = render(list(RECS, "c", 2))
+    expect(stop).toHaveBeenCalledTimes(1)
+    later.rerender(list([...RECS, { id: "d", at: 4, refused: false }], "c", 2))
+    expect(names()).toEqual(["d", "b"])
+    expect(stop).toHaveBeenCalledTimes(2)
+    cleanup()
+
+    // Its row now a checkbox.
+    render(list(RECS, "a"))
+    fireEvent.click(screen.getByText(COLLECTION_WORDS.select))
+    expect(stop).toHaveBeenCalledTimes(3)
+    // Never by its toggle, which would start one its host had just stopped.
+    expect(toggle).not.toHaveBeenCalled()
+  })
+
+  it("leaves a preview with no close to its host when its row leaves the screen", () => {
+    const toggle = vi.fn()
+    render(
+      <Collection
+        kind={KIND}
+        records={RECS}
+        body={(r) => <Body record={r} />}
+        runs={{ again: () => 0 }}
+        preview={(r) => ({
+          kind: "preview",
+          how: "play",
+          label: `Play ${r.id}`,
+          showing: r.id === "a",
+          busy: false,
+          toggle,
+        })}
+        empty="Nothing yet"
+      />
+    )
+    fireEvent.click(screen.getByText(COLLECTION_WORDS.select))
+    expect(toggle).not.toHaveBeenCalled()
+  })
+
+  it("draws a long list a part at a time, and selects only what is shown", () => {
+    const deleted = vi.fn()
+    render(
+      <Collection
+        kind={{
+          ...KIND,
+          deletes: { applies: () => true, label: (n) => `Delete ${String(n)}` },
+        }}
+        records={RECS}
+        body={(r) => <Body record={r} />}
+        runs={{ again: () => 0 }}
+        onDelete={deleted}
+        atOnce={2}
+        empty="Nothing yet"
+      />
+    )
+    expect(names()).toHaveLength(2)
+    fireEvent.click(screen.getByText(COLLECTION_WORDS.select))
+    fireEvent.click(screen.getByText(COLLECTION_WORDS.selectAllShown))
+    fireEvent.click(screen.getByText("Delete 2"))
+    expect(deleted.mock.lastCall?.[0]).toHaveLength(2)
+    fireEvent.click(screen.getByText(COLLECTION_WORDS.more))
+    expect(names()).toHaveLength(3)
+    expect(screen.queryByText(COLLECTION_WORDS.more)).toBeNull()
+    expect(screen.getByText("Delete 2")).toBeTruthy()
+  })
+
   it("offers no filter that keeps nothing", () => {
     render(
       <Collection

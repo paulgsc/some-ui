@@ -20,7 +20,7 @@
  * - **The words are `COLLECTION_WORDS`** and the kind's own.
  */
 import type { ComponentType, JSX, ReactNode } from "react"
-import { useId, useState, useSyncExternalStore } from "react"
+import { useEffect, useId, useState, useSyncExternalStore } from "react"
 import { BookOpen, Check, LoaderCircle, Pause, Play, X } from "lucide-react"
 
 import type {
@@ -154,6 +154,16 @@ export type CollectionProps<
   lead?: ReactNode
   /** For a list home pages and searches: its reads, which the host owns. */
   home?: FromHome<O, F, V>
+  /**
+   * The filter it opens under, for a link that names some of a list; read
+   * once, as it mounts. Not for a list with `home`, whose host owns the view.
+   */
+  initialFilter?: F
+  /**
+   * How many rows it draws at first, and adds on each Show more, for a long
+   * list all in hand; every one when absent. Not for a list with `home`.
+   */
+  atOnce?: number
   /** Each many-ready act's run, by its key, so none is left out. */
   runs: Readonly<Record<A, ManyRun>>
   /** Opens the host's delete path on `ids`, for a kind that declares `deletes`. */
@@ -321,9 +331,13 @@ export const Collection = <
   props: CollectionProps<R, P, O, F, A, V>
 ): JSX.Element => {
   const { kind, records, body, preview, actsOf, aside, under } = props
-  const { home, runs, onDelete, Link } = props
-  const [ownView, setOwnView] = useState<View<O, F, V>>(() => openingView(kind))
+  const { home, runs, onDelete, Link, initialFilter, atOnce } = props
+  const [ownView, setOwnView] = useState<View<O, F, V>>(() => ({
+    ...openingView(kind),
+    filter: initialFilter ?? null,
+  }))
   const view = home?.view ?? ownView
+  const [turns, setTurns] = useState(1)
   const [selecting, setSelecting] = useState(false)
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   // One act runtime per mount.
@@ -338,7 +352,13 @@ export const Collection = <
     setSelected(new Set([...selected].filter((id) => ids.has(id))))
   }
 
-  const shown = shownOf(kind, records, view, selecting ? selected : new Set())
+  const shown = shownOf(
+    kind,
+    records,
+    view,
+    selecting ? selected : new Set(),
+    atOnce === undefined ? undefined : atOnce * turns
+  )
   const orders = keysOf(kind.orders)
   // A filter that keeps nothing isn't offered, unless it is picked.
   const filters = keysOf(kind.filters).filter(
@@ -346,6 +366,30 @@ export const Collection = <
   )
   const choosable = shown.rows.filter((row) => row.selectable).length
   const toDelete = onDelete === undefined ? [] : deletable(kind, shown)
+
+  // A preview's control is on its row. Whatever took a row of these off the
+  // screen (an order, Show more's end, rows read since, the row now a
+  // checkbox), one still showing closes where its host gave a way to
+  // (`close`). A record no longer in `records` is the host's to end.
+  const drawn = new Set(
+    shown.rows
+      .filter((row) => !(selecting && row.selectable))
+      .map((row) => row.id)
+  )
+  const unseen =
+    preview === undefined
+      ? null
+      : (records
+          .filter(
+            (record) =>
+              !drawn.has(kind.id(record)) && roleOf(kind, record) === "record"
+          )
+          .map(preview)
+          .find((edge) => edge?.showing === true) ?? null)
+  useEffect(() => {
+    // oxlint-disable-next-line react-you-might-not-need-an-effect/no-pass-live-state-to-parent -- no state goes up: the host's own preview, still showing with its control off the screen, is closed; rows read since take it off with no tap to do it in
+    unseen?.close?.()
+  }, [unseen])
 
   const stopSelecting = (): void => {
     setSelecting(false)
@@ -580,7 +624,7 @@ export const Collection = <
           >
             {shown.allSelected
               ? WORDS.selectNone
-              : home?.more == null
+              : home?.more == null && shown.rest === 0
                 ? WORDS.selectAll
                 : WORDS.selectAllShown}
           </Button>
@@ -652,6 +696,16 @@ export const Collection = <
         </>
       ) : null}
       {home?.more == null ? null : <ShowMore more={home.more} />}
+      {shown.rest === 0 ? null : (
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11 w-full"
+          onClick={() => setTurns((now) => now + 1)}
+        >
+          {WORDS.more}
+        </Button>
+      )}
     </div>
   )
 }
