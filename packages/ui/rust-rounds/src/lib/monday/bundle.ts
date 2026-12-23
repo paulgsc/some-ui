@@ -141,9 +141,12 @@ type InTheWay = {
   readonly week: string
   readonly ticket: string
   readonly step: WeekRecord["friction"][number]["step"]
-  /** What home heard in it; null when home heard nothing it could make out. */
-  readonly said: string | null
+  /** What home heard in it. */
+  readonly said: string
 }
+
+/** What the owner said about an error pasted in a week whose essay is already written, as the routine reads it. */
+type PasteSaid = Seed & { readonly said: string }
 
 /** What the owner said as they read one of a ticket's readings (RR40), as the routine reads it. */
 type Reflection = {
@@ -170,10 +173,13 @@ type NextFrame = {
   readonly unheardFocus: ReadonlyArray<Omit<Focus, "said">>
   readonly seeds: ReadonlyArray<Seed>
   readonly notSeeded: ReadonlyArray<Seed>
+  /** What was said about each error pasted in a newest week whose essay is written: home may have heard it after that Monday. */
+  readonly pastesSaid: ReadonlyArray<PasteSaid>
   readonly topics: ReadonlyArray<Topic>
   /**
-   * What the owner said was in the way at a step of an ended week's ticket
-   * (RR33), with what home heard in it: never judged, never in an essay.
+   * What the owner said was in the way at a step of one of the newest
+   * weeks' tickets (RR33), with what home heard in it: never judged, never
+   * in an essay.
    */
   readonly inTheWay: ReadonlyArray<InTheWay>
   readonly reflections: ReadonlyArray<Reflection>
@@ -367,7 +373,7 @@ function answerHeard(
       kind: hearing.hearing === "silent" ? "silence" : "unheard",
       opened,
     }
-  if (hearing === undefined || hearing.text.trim() === "") return null
+  if (hearing === undefined) return null
   return { kind: "take", transcript: hearing.text }
 }
 
@@ -463,18 +469,62 @@ function answersOf(
   return { ok: true, tickets }
 }
 
-/** What the owner said about a pasted error, when home made it out. */
+/** What the owner said in a take, when home made it out. */
 const saidOf = (hearing: Heard | undefined): string | null =>
   hearing?.hearing === "heard" ? hearing.text : null
 
-/**
- * What the owner said on the readings of every week home made final, from
- * the records `monday pull` brings (the newest four, home's index holds), as
- * the foci are read. Each Monday is given them all, so one home heard late,
- * or in a week whose essay came late, is read a later Monday while the index
- * still holds its week; each names its week. One home hasn't heard, or made
- * nothing out in, is left out.
+/*
+ * HRL1: what the owner said for the routine to read, and no essay carries,
+ * is given to every Monday whose records hold its week, once home has made it
+ * out: what's in the way at a step, what was said about a pasted error, and
+ * a thought on a reading. The records are every final week home's index
+ * holds (those of the newest four past their deadline), whether or not its
+ * essay is owed, so one home heard after its own Monday is read the next.
+ * One home hasn't heard, or made nothing out in, is left out of these lists,
+ * never given as null. A pasted error seeds at most one ticket, the Monday
+ * its week's essay is written, with what was said about it, null when home
+ * hasn't made it out: then the words follow in `pastesSaid`. Until that
+ * Monday, neither the error nor what was said about it is given. A run that
+ * finds next week already in the mailbox shapes nothing, so gives nothing. A
+ * focus is given until a ticket names it (`fociToFold`). Held by
+ * heard-late.test.ts, over what was said, when home heard it and whether the
+ * week's essay is written.
  */
+
+/** What was in the way at a step of any final week (RR33), each naming its week (HRL1). */
+const inTheWayIn = (
+  weeks: ReadonlyArray<Week>,
+  finals: ReadonlyMap<string, WeekRecord>,
+  heard: ReadonlyMap<string, Heard>
+): ReadonlyArray<InTheWay> =>
+  weeks.flatMap((week) =>
+    (finals.get(week.id)?.friction ?? []).flatMap(({ ticket, step, take }) => {
+      const said = saidOf(heard.get(take))
+      return said === null ? [] : [{ week: week.id, ticket, step, said }]
+    })
+  )
+
+/**
+ * What was said about each error pasted in any final week whose essay is
+ * `written` (HRL1). Until then its errors seed no ticket, and the Monday
+ * they do, each seed carries what was said about it.
+ */
+const pastesSaidIn = (
+  weeks: ReadonlyArray<Week>,
+  finals: ReadonlyMap<string, WeekRecord>,
+  heard: ReadonlyMap<string, Heard>,
+  written: { has: (week: string) => boolean }
+): ReadonlyArray<PasteSaid> =>
+  weeks.flatMap((week) =>
+    (written.has(week.id) ? (finals.get(week.id)?.pastes ?? []) : []).flatMap(
+      ({ at, text, note }) => {
+        const said = note === null ? null : saidOf(heard.get(note))
+        return said === null ? [] : [{ week: week.id, at, text, said }]
+      }
+    )
+  )
+
+/** What the owner said on the readings of any final week (RR40), each naming its week and what was read (HRL1). */
 export const reflectionsIn = (
   weeks: ReadonlyArray<Week>,
   finals: ReadonlyMap<string, WeekRecord>,
@@ -584,7 +634,6 @@ export function prepare({
   const ended: Array<EndedWeek> = []
   const waiting: Array<{ week: string; why: string }> = []
   const seeds: Array<Seed> = []
-  const inTheWay: Array<InTheWay> = []
   for (const week of owed) {
     const record = finals.get(week.id)
     if (record === undefined) {
@@ -617,14 +666,6 @@ export function prepare({
         : {}),
       tickets: answers.tickets,
     })
-    for (const { ticket, step, take } of record.friction) {
-      inTheWay.push({
-        week: week.id,
-        ticket,
-        step,
-        said: saidOf(heard.get(take)),
-      })
-    }
     for (const paste of record.pastes) {
       seeds.push({
         week: week.id,
@@ -635,11 +676,12 @@ export function prepare({
     }
   }
 
+  const writing = new Set(ended.map((week) => week.week))
   const { foci, unheardFocus } = fociToFold({
     weeks,
     finals: [...finals.values()],
     heard,
-    ending: new Set(ended.map((week) => week.week)),
+    ending: writing,
   })
 
   const around = weekAround(now)
@@ -648,7 +690,6 @@ export function prepare({
     weeks,
     essays: [...essays.values()].map(({ essay }) => essay),
   }
-  const writing = new Set(ended.map((e) => e.week))
   const pending = new Set(
     weeks
       .filter((week) => Date.parse(week.due) < now.getTime())
@@ -676,7 +717,8 @@ export function prepare({
       due: around.due,
       ...choice,
       unheardFocus,
-      inTheWay,
+      pastesSaid: pastesSaidIn(weeks, finals, heard, essayNames),
+      inTheWay: inTheWayIn(weeks, finals, heard),
       reflections: reflectionsIn(weeks, finals, heard),
       code: nextId >= REAL_CODE_FROM ? code : null,
     }
