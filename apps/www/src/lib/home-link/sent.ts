@@ -439,6 +439,41 @@ export function rememberHeld(
   })
 }
 
+/** `heldEntryOf` for a session offered again: `createdAt` stays its second word. */
+const offeredEntryOf = (session: SessionRecord): string =>
+  `${heldEntryOf(session)} again`
+
+/**
+ * Marks under `pairing` that home lost the finish of `sessions`, so the
+ * drain's next run sends them again (`./offer-again`). A run under way, of
+ * any lane that writes this memory back whole, may undo it: the next read
+ * of home's sessions marks them again.
+ */
+export function markOffered(
+  storage: Store,
+  pairing: string,
+  sessions: ReadonlyArray<SessionRecord>
+): void {
+  if (sessions.length === 0) return
+  // Unwritten: the next read marks them again.
+  rememberSent(storage, readSent(storage, pairing), {
+    sessions: Object.fromEntries(
+      sessions.map((s) => [s.id, offeredEntryOf(s)])
+    ),
+  })
+}
+
+/** Of `sessions`, the ids of those marked offered again as they are now. */
+export const offeredIn = (
+  sessions: ReadonlyArray<SessionRecord>,
+  sent: Sent
+): ReadonlySet<string> =>
+  new Set(
+    sessions
+      .filter((s) => sent.sessions[s.id] === offeredEntryOf(s))
+      .map((s) => s.id)
+  )
+
 /**
  * A held entry for an item that goes home whole (`./reflections`,
  * `./prompts`): a bounded fingerprint of what went, its canonical JSON's

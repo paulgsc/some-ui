@@ -117,6 +117,11 @@ type ReadSpec<P, C> = {
   readonly ask: (page: P) => Promise<Asked>
   /** Home's answer to a page, read as records. */
   readonly answer: z.ZodType<ReadonlyArray<Held>>
+  /**
+   * Told each answer whole, before the copy keeps what it takes of it, and
+   * the pairing it was read under. It never throws.
+   */
+  readonly heard?: (answer: ReadonlyArray<Held>, under: string) => Promise<void>
   /** Whether the app is in front: a read starts and goes on only then. */
   readonly inFront: () => boolean
   readonly storage: () => KeyedStorage | null
@@ -461,6 +466,10 @@ function copyOf<P, C>(
       }
       // An answer heard after the pairing changed is the old home's.
       if (!still()) return
+      if (spec.heard !== undefined) {
+        await spec.heard(got.value, under.id)
+        if (!still()) return
+      }
       const was = current()
       const next = land(was, got.value)
       if (next === was) continue
