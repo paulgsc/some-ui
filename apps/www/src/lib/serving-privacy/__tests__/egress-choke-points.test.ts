@@ -120,7 +120,7 @@ const CREDENTIAL_READERS = [
 
 /**
  * LA22: the phone's Java. Who opens a connection of its own, and who reads
- * the key: Clock's sensed records go home with the app closed (C2254).
+ * the key: Clock's sensed records go home with the app open or closed (C2254).
  */
 const JAVA = resolve(
   SRC,
@@ -131,15 +131,19 @@ const JAVA_ROUTES = ["ClockOutbox.java", "HomeRoutePlugin.java"]
 const JAVA_KEY = ["ClockOutbox.java"]
 
 /**
- * LA24: the home link's modules that hold what the owner said, a reflection
- * or a recording, so handing one of these to a new module hands that on;
+ * LA24: the home link's modules that hold what the owner said, a reflection,
+ * a recording or the words home heard in one, so handing one of these to a new
+ * module hands that on;
  * and the modules outside the link that may import one. This limits what
  * comes out of the link, never what goes home by it.
  */
 const SAID_IN_LINK = [
+  "attention",
+  "day-heard",
   "drain",
   "going",
   "heard",
+  "idea-reads",
   "kept-read",
   "practice",
   "reflections",
@@ -160,7 +164,7 @@ const SAID_KEPT_IN = [
   "lib/home-link/phone-week-audio",
   // Marks notes set aside, by id and when.
   "lib/home-link/voice-marks-owed",
-  // Both take a path from `kept-read`, and answer which audio may leave.
+  // Both take only a path from `kept-read`, and let audio go or keep it.
   "lib/home-link/week-audio",
   "lib/home-link/went-at-close",
 ]
@@ -168,7 +172,10 @@ const SAID_READERS = [
   "components/device-home-glyph.tsx",
   "components/refused-notice.tsx",
   "components/settings/device-kept-on-home.tsx",
+  "lib/clock/day-hearing-home.ts",
+  "lib/hear-again/index.ts",
   "lib/idea-hearing/index.ts",
+  "lib/idea-home/index.ts",
   "lib/my-data/index.ts",
   "lib/shop-home/index.ts",
   "lib/studio-spoken/index.ts",

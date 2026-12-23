@@ -5,7 +5,7 @@
  * `AndroidManifest.xml` allows it, for the credential-free sync only.
  *
  * Nothing here decides to send: the link does (`lib/home-link`; when, LA15;
- * with which key, LA22). This module holds three rules for whatever calls it:
+ * with which key, LA22). This module holds these rules for whatever calls it:
  *
  * - **The credential travels over https only.** A request carrying `token`
  *   to an `http:` URL is refused before anything is sent.
