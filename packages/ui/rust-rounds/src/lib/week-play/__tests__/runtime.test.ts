@@ -918,6 +918,7 @@ describe("the opening's takes home has judged (C786)", () => {
       })
       let unread = asked === "while the pairing is read"
       let heard = (): void => undefined
+      let sentHeld = false
       let list: ReadonlyArray<PatternTake> = [
         take("held", { place: "home", since: "2026-11-18T09:00:00.000Z" }),
         // Its note is home, but no send home holds names it yet.
@@ -959,7 +960,11 @@ describe("the opening's takes home has judged (C786)", () => {
         home: { reach: () => "near", subscribe: () => (): void => undefined },
         heard: () => Promise.resolve({ kind: "notYet" }),
         homeHolds: (sent) =>
-          unread ? "unread" : sent.at === atHome.at ? "held" : "notHeld",
+          unread
+            ? "unread"
+            : sentHeld || sent.at === atHome.at
+              ? "held"
+              : "notHeld",
         onHomeHolds: (listener) => {
           heard = listener
           return (): void => undefined
@@ -979,6 +984,9 @@ describe("the opening's takes home has judged (C786)", () => {
       const detach = runtime.attach()
       // The phone has read its pairing, and the link says so.
       unread = false
+      heard()
+      // A send naming one more take lands after the ask: home's answer hasn't it.
+      sentHeld = true
       heard()
       // Home answers after two takes went home, one a send names: neither was
       // asked of it.

@@ -26,9 +26,10 @@
  *   what home keeps, its receipts, ideas, a note's delete, an episode
  *   step's let-go, a take's words, a note's audio); what this phone knows
  *   home holds (`sentUnder`, the waiting counts over it, Studio ›
- *   Feedback's place of each note, and whether home has a send of the
- *   interview week or the Rust week, #4182); the lanes' readings, each row
- *   of them, and runs
+ *   Feedback's place of each note, whether home has a send of the interview
+ *   week or the Rust week, which of its opening's takes home has judged,
+ *   and the work tracker's spans, #4182); the lanes' readings, each row of
+ *   them, and runs
  *   (`laneReading`, `laneExchange`, a run turned away); the Jobs cards'
  *   journeys and the morning row, on Jobs and on the status board;
  *   Settings › Home's layout; the lane mark's sheet; the game outbox; idea
@@ -54,7 +55,8 @@
  *   through the real link. `sentUnder` answers `unread` beside its none, so
  *   what reads a record out of it names that case (`heldUnder` for each reader its
  *   comment names), and `laneView` takes the union's own kind (#4182;
- *   `./unread-pairing.test.ts`, `./words.test.ts`). A reader that folds the union to
+ *   `./unread-pairing.test.ts`, `./words.test.ts`, and
+ *   the two weeks' own runtime tests). A reader that folds the union to
  *   `kind === "paired"` is not held by the type, so each such reader holds
  *   its `reading` case in its own test: the waiting counts, Studio ›
  *   Feedback (`lib/episode-feedback`), the journey and morning
@@ -77,6 +79,9 @@
  * broke it: the lanes' rows and the two weeks' sends were in the Family (or
  * read `sentUnder`, which was), but took the answer folded to a boolean or a
  * null, and the sheet's test looked at its line and its button, not its rows.
+ * Beside them, the Rust week's opening worked out which takes home had judged
+ * once, as it opened, and the work tracker heard only a run's end: neither
+ * was named in the Family, and each was tested with the pairing known.
  */
 import { afterEach, describe, expect, it, vi } from "vitest"
 

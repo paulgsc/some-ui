@@ -570,22 +570,18 @@ export function createRustWeek(ports: RustWeekPorts): RustWeek {
             .flatMap((each) => (each.opening ?? []).map(({ take }) => take))
         )
       }
-      const heldOf = (
-        named: ReadonlySet<string>,
-        by: number
-      ): ReadonlyArray<string> =>
+      let named = namedNow()
+      const heldAsAsked = (): ReadonlyArray<string> =>
         ports.takes.takes
           .getSnapshot()
           .filter(
             ({ id, kept }) =>
               kept?.place === "home" &&
-              named.has(id) &&
+              named?.has(id) === true &&
               // One this phone heard of since wasn't home's as it asked.
-              (kept.since === null || Date.parse(kept.since) <= by)
+              (kept.since === null || Date.parse(kept.since) <= askedAt)
           )
           .map(({ id }) => id)
-      let named = namedNow()
-      const heldAsked = named === null ? null : heldOf(named, askedAt)
       const stopHeld = ports.onHomeHolds(() => {
         named ??= namedNow()
         lookHome(true)
@@ -593,10 +589,7 @@ export function createRustWeek(ports: RustWeekPorts): RustWeek {
       const asking =
         ports.homeRecord !== undefined && (closed || opening !== null)
           ? ports.homeRecord(week.id).then((said) => {
-              opening?.heardHome(
-                said.opening,
-                heldAsked ?? heldOf(named ?? new Set(), askedAt)
-              )
+              opening?.heardHome(said.opening, heldAsAsked())
               if (!closed) return
               homeSaid = said.sent
               lookHome(true)
