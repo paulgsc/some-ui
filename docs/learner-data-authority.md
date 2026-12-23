@@ -1456,7 +1456,10 @@ home answers with it unchanged (`packages/ui/aph/src/lib/__tests__/sync.test.ts`
 `home.test.ts`; `lib/jobs/__tests__/home.test.ts`; `lib/home-link/__tests__/drain.test.ts`,
 which also holds that the drain sends only finished sessions and what
 changed since home last held it, lets nothing go, and stops before its next
-request; `voice-send.test.ts`, which also holds that the voice run asks
+request; `offer-again.test.ts`, which holds that a finish home lost to
+another phone's goes again, once, and that one the owner deleted there since
+the phone last sent it doesn't (SCF2, whose Tolerance names the phones that
+can't know); `voice-send.test.ts`, which also holds that the voice run asks
 home which Studio takes Drive has only under "Keep each until Drive has it
 too", HF11, and lets go only what home names, and that a Studio idea sent
 whole goes after the run's notes, once, counted waiting until home holds it;

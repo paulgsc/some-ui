@@ -55,6 +55,7 @@ import { sendReflections } from "./reflections"
 import type { KeyedGoing, Sent, Staying } from "./sent"
 import {
   fingerprintOf,
+  offeredIn,
   readSent,
   rememberSent,
   sessionsHeld,
@@ -119,7 +120,8 @@ export type DrainPorts = {
   /** The sessions copy (`./sessions`'s `copyHome`); a seam for tests. */
   copy?: (
     send: HomeCall,
-    local: ReadonlyArray<SessionRecord>
+    local: ReadonlyArray<SessionRecord>,
+    offered: ReadonlySet<string>
   ) => Promise<CopyResult>
 }
 
@@ -173,7 +175,11 @@ export async function drainHome(
   if (changed.length > 0) {
     let copy: CopyResult
     try {
-      copy = await (ports.copy ?? copyHome)(send, changed)
+      copy = await (ports.copy ?? copyHome)(
+        send,
+        changed,
+        offeredIn(changed, sent)
+      )
     } catch (error) {
       const ended = answeredCopy(error)
       if (ended === null) throw error
