@@ -110,6 +110,13 @@ export type BundleDraft<I extends string = string> = {
   readonly overtaken?: Partial<Readonly<Record<I, ReadonlyArray<string>>>>
   /** Items left to come back to, in the order they were left. */
   readonly later: ReadonlyArray<I>
+  /**
+   * Takes Send let go that its record doesn't name, another phone's newer
+   * take answering in their place (#4049): kept here before they go, so one
+   * the phone couldn't let go is let go at the next opening, and is never
+   * deleted meanwhile. Absent when there are none.
+   */
+  readonly owed?: ReadonlyArray<string>
 }
 
 /** What a bundle is about: the types its spec fills in. */
@@ -507,8 +514,8 @@ export function bundleMachine<K extends BundleKind>(
   const { items } = spec
 
   /** `draft` without its optional field `key`. */
-  function dropped(draft: D, key: "beside" | "unheard"): D {
-    const { id, at, typed, beside, unheard, overtaken, later } = draft
+  function dropped(draft: D, key: "beside" | "unheard" | "owed"): D {
+    const { id, at, typed, beside, unheard, overtaken, later, owed } = draft
     const answers: BundleDraft<I> = {
       id,
       at,
@@ -517,6 +524,7 @@ export function bundleMachine<K extends BundleKind>(
       ...(unheard === undefined || key === "unheard" ? {} : { unheard }),
       ...(overtaken === undefined ? {} : { overtaken }),
       later,
+      ...(owed === undefined || key === "owed" ? {} : { owed }),
     }
     return spec.withAnswers(draft, answers)
   }
@@ -1120,17 +1128,24 @@ export function bundleMachine<K extends BundleKind>(
         }
         return then(hushed(state), (quiet) => {
           const record = bundleRecord(quiet, event.at)
+          const named = namedBy([record])
+          // A take now that the record doesn't name, since another phone
+          // said its answer later (#4049), goes home beside it.
+          const owed = currentIds(quiet).filter((id) => !named.has(id))
+          // One an earlier Send still owes stays owed beside it.
+          const owing = [...new Set([...(quiet.draft.owed ?? []), ...owed])]
+          const draft =
+            owed.length === 0 ? quiet.draft : { ...quiet.draft, owed: owing }
           return {
-            state: quiet,
+            state: { ...quiet, draft },
             effects: [
+              ...(owed.length === 0
+                ? []
+                : [{ type: "keepDraft" as const, draft }]),
               {
                 type: "send",
                 record,
-                // A take now that the record doesn't name, since another
-                // phone said its answer later (#4049), goes home beside it.
-                takes: [
-                  ...new Set([...namedBy([record]), ...currentIds(quiet)]),
-                ],
+                takes: [...named, ...owed],
               },
             ],
           }
@@ -1202,7 +1217,7 @@ export function bundleMachine<K extends BundleKind>(
         }
         // A take a kept record names that still waits, waits on a Send that
         // kept the record and couldn't let it go: it goes now.
-        const named = namedBy(kept)
+        const named = new Set([...namedBy(kept), ...(draft?.owed ?? [])])
         const waiting = event.takes
           .filter((take) => take.waits === true && named.has(take.id))
           .map((take) => take.id)
@@ -1280,13 +1295,29 @@ export function bundleMachine<K extends BundleKind>(
       }
       case "sentKept": {
         if (event.record === null) {
-          return same({ ...state, notice: "notSent" })
+          // Nothing was sent, so no take is owed home for it; one an earlier
+          // Send owes (`recorded`) still is.
+          const { owed } = state.draft
+          if (owed === undefined) return same({ ...state, notice: "notSent" })
+          const still = owed.filter((id) => state.recorded.includes(id))
+          const draft =
+            still.length === 0
+              ? dropped(state.draft, "owed")
+              : { ...state.draft, owed: still }
+          return {
+            state: { ...state, draft, notice: "notSent" },
+            effects: [{ type: "keepDraft", draft }],
+          }
         }
         return same({
           ...state,
           screen: "sent",
           sent: event.record,
-          recorded: [...state.recorded, ...spec.named(event.record)],
+          recorded: [
+            ...state.recorded,
+            ...spec.named(event.record),
+            ...(state.draft.owed ?? []),
+          ],
           modes: {},
           index: 0,
           notice: null,
@@ -1294,14 +1325,21 @@ export function bundleMachine<K extends BundleKind>(
       }
       case "deletedAll": {
         if (!event.deleted) return same({ ...state, notice: "notDeleted" })
-        return same({
-          ...state,
-          draft: spec.fresh(event.id, event.at, state.context),
-          screen: "intro",
-          modes: {},
-          index: 0,
-          notice: "deletedAll",
-        })
+        const fresh = spec.fresh(event.id, event.at, state.context)
+        // What an earlier Send still owes home was spared, and stays owed.
+        const { owed } = state.draft
+        const draft = owed === undefined ? fresh : { ...fresh, owed }
+        return {
+          state: {
+            ...state,
+            draft,
+            screen: "intro",
+            modes: {},
+            index: 0,
+            notice: "deletedAll",
+          },
+          effects: owed === undefined ? [] : [{ type: "keepDraft", draft }],
+        }
       }
       case "deleted": {
         return same({

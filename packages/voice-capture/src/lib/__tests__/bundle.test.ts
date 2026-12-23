@@ -511,6 +511,150 @@ describe("a spec that resends, until it closes (RR22)", () => {
     })
   })
 
+  describe("a take another phone's newer one stands over (#4049)", () => {
+    // The week's record names the other phone's take of QM-1, as a join does.
+    const JOINED = bundleMachine<Kind>({
+      ...SPEC,
+      resends: true,
+      closed: (_draft, at) => at > DUE,
+      record: (draft, _answers, _passed, at) => ({
+        ...sentOne,
+        id: draft.id,
+        at,
+        answers: [
+          { item: "QM-1", take: { id: "theirs", at: LATER }, typed: null },
+        ],
+      }),
+    })
+    const joined = (
+      events: ReadonlyArray<BundleEvent<Kind>>,
+      start: BundleState<Kind> = JOINED.initial(null, "next", AT)
+    ): { state: BundleState<Kind>; effects: ReadonlyArray<unknown> } => {
+      let state = start
+      const effects: Array<unknown> = []
+      for (const event of events) {
+        const next = JOINED.stepBundle(state, event)
+        state = next.state
+        effects.push(...next.effects)
+      }
+      return { state, effects }
+    }
+    const mine = take("mine", "QM-1")
+    const record: Sent = {
+      ...sentOne,
+      answers: [
+        { item: "QM-1", take: { id: "theirs", at: LATER }, typed: null },
+      ],
+    }
+    const redo = { ...take("redo", "QM-1"), recordedAt: LATER }
+    const replaced: ReadonlyArray<PatternTake> = [
+      { ...mine, standing: "earlier" },
+      redo,
+    ]
+    const open = (): BundleState<Kind> =>
+      joined([
+        { type: "entered", at: AT },
+        opened([mine], [record]),
+        { type: "review", at: LATER },
+      ]).state
+
+    it("goes home with the Send, which is offered for it alone, its draft saying so first", () => {
+      expect(JOINED.missing(open())).toBeNull()
+      const { effects } = joined([{ type: "send", at: LATER }], open())
+      expect(effects).toEqual([
+        {
+          type: "keepDraft",
+          draft: { id: "w46", at: AT, typed: {}, later: [], owed: ["mine"] },
+        },
+        {
+          type: "send",
+          record: { ...record, at: LATER },
+          takes: ["theirs", "mine"],
+        },
+      ])
+    })
+
+    it("is never deleted when the phone couldn't let it go, and goes at the next opening", () => {
+      const sent = joined(
+        [
+          { type: "send", at: LATER },
+          { type: "sentKept", record },
+        ],
+        open()
+      ).state
+      expect(JOINED.missing(sent)).toBe("unchanged")
+      expect(
+        joined([{ type: "takes", takes: replaced }], sent).effects
+      ).toEqual([])
+      const again = joined([
+        { type: "entered", at: LATER },
+        {
+          type: "opened",
+          draft: sent.draft,
+          kept: [record],
+          takes: replaced,
+          context: null,
+          id: "fresh",
+          at: LATER,
+        },
+      ])
+      expect(again.effects).toContainEqual({ type: "settle", takes: ["mine"] })
+      expect(again.effects).not.toContainEqual(
+        expect.objectContaining({ type: "drop" })
+      )
+    })
+
+    it("stays owed when a later Send owes another, kept or not", () => {
+      const sent = joined(
+        [
+          { type: "send", at: LATER },
+          { type: "sentKept", record },
+          { type: "takes", takes: replaced },
+          { type: "back", at: LATER },
+          { type: "review", at: LATER },
+          { type: "send", at: LATER },
+        ],
+        open()
+      ).state
+      expect(sent.draft.owed).toEqual(["mine", "redo"])
+      expect(
+        joined([{ type: "sentKept", record: null }], sent).state.draft.owed
+      ).toEqual(["mine"])
+      expect(
+        joined([{ type: "sentKept", record }], sent).state.draft.owed
+      ).toEqual(["mine", "redo"])
+    })
+
+    it("stays owed, and undeleted, through Delete all", () => {
+      const { state, effects } = joined(
+        [
+          { type: "send", at: LATER },
+          { type: "sentKept", record },
+          { type: "askDeleteAll", at: LATER },
+          { type: "confirmed", at: LATER },
+          { type: "deletedAll", deleted: true, id: "next", at: LATER },
+        ],
+        open()
+      )
+      expect(effects).toContainEqual({ type: "deleteAll", takes: [] })
+      expect(state.draft.owed).toEqual(["mine"])
+      expect(effects.at(-1)).toEqual({ type: "keepDraft", draft: state.draft })
+    })
+
+    it("is owed nothing when the Send couldn't be kept, and is offered again", () => {
+      const { state, effects } = joined(
+        [
+          { type: "send", at: LATER },
+          { type: "sentKept", record: null },
+        ],
+        open()
+      )
+      expect(state.draft.owed).toBeUndefined()
+      expect(effects.at(-1)).toEqual({ type: "keepDraft", draft: state.draft })
+      expect(JOINED.missing(state)).toBeNull()
+    })
+  })
+
   it("goes back to the week from what was just sent", () => {
     const { state } = again([
       { type: "entered", at: AT },

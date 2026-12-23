@@ -34,7 +34,7 @@ const isTextMap = (value: unknown, optional = false): boolean =>
 /** Whether `value` reads as a bundle's draft, every field of it. */
 function isBundleDraft(value: unknown): value is BundleDraft {
   if (!isRecord(value)) return false
-  const { id, at, typed, beside, unheard, overtaken, later } = value
+  const { id, at, typed, beside, unheard, overtaken, later, owed } = value
   return (
     typeof id === "string" &&
     typeof at === "string" &&
@@ -43,7 +43,8 @@ function isBundleDraft(value: unknown): value is BundleDraft {
     isTextMap(unheard, true) &&
     (overtaken === undefined ||
       (isRecord(overtaken) && Object.values(overtaken).every(isStrings))) &&
-    isStrings(later)
+    isStrings(later) &&
+    (owed === undefined || isStrings(owed))
   )
 }
 

@@ -5339,7 +5339,7 @@
     {
       "store": "phone:interview-week-drafts",
       "class": "record",
-      "growth": "bounded per week: one draft of the interview week's bundle by week id (the cards left for later), written over freely, since nothing in it has left the phone; one a week (`some-ui:interview-week.drafts`).",
+      "growth": "bounded per week: one draft of the interview week's bundle by week id (the cards left for later, and any take Send let go that its record doesn't name), written over freely, since nothing in it has left the phone; one a week (`some-ui:interview-week.drafts`).",
       "family": "what-is-kept"
     },
     {
@@ -5629,7 +5629,7 @@
     {
       "store": "phone:rust-rounds-week-drafts",
       "class": "record",
-      "growth": "bounded per week: one draft of the week's bundle by week id (the tickets left for later), written over freely, since nothing in it has left the phone; one a week (`some-ui:rust-rounds.week-drafts`).",
+      "growth": "bounded per week: one draft of the week's bundle by week id (the tickets left for later, and any take Send let go that its record doesn't name), written over freely, since nothing in it has left the phone; one a week (`some-ui:rust-rounds.week-drafts`).",
       "family": "what-is-kept"
     },
     {
