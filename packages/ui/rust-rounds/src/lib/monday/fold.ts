@@ -27,6 +27,7 @@ import {
   TICKETS_MAX,
   WeekV2Schema,
 } from "@rust-rounds/lib/formats/week"
+import { answerFile, answerName } from "@rust-rounds/lib/monday/answer"
 import type { CodeHeads, MailboxFile } from "@rust-rounds/lib/monday/bundle"
 import { briefWeeks, newerRevisions } from "@rust-rounds/lib/monday/bundle"
 import type { Finished, WhatIfRun } from "@rust-rounds/lib/monday/finish"
@@ -44,16 +45,9 @@ import {
 import { takeOf } from "@rust-rounds/lib/week-play/take-of"
 import type { ReadFile } from "@some-ui/core-utils"
 
-/** The answer's schema, as the Jobs mailbox holds it (`apps/mailbox`, C2564). */
-const ANSWER_SCHEMA = "some-ui.rust-answer/1"
-
 /** What `fold` says of a week with no room for the focus (C2565). */
 const FULL =
   "the week is full: answer the ask refused, with the note 'the week is full; Monday's week takes it'"
-
-/** The name of the answer to the ask stamped `stamp`. */
-export const answerName = (stamp: string): string =>
-  `rust-answer-${stamp.replace(/^rust-/, "")}.json`
 
 /** The files to put, the revision then the answer, or every problem at once. */
 /**
@@ -72,7 +66,7 @@ type Gate =
       readonly values: FoldValues
       readonly before: { readonly rev: number; readonly week: Week }
       readonly newest: number
-      readonly answer: { readonly name: string; readonly body: unknown }
+      readonly answer: MailboxFile
     }
 
 const refuse = (problems: Array<string>): Gate => ({
@@ -120,15 +114,7 @@ function gate(
       )
     )
   const newest = held.named.get(values.week) ?? before.rev
-  const answer = {
-    name: answerName(values.ask),
-    body: {
-      schema: ANSWER_SCHEMA,
-      prompt: values.ask,
-      at: now.toISOString(),
-      outcome: "folded",
-    },
-  }
+  const answer = answerFile(values.ask, now, { outcome: "folded" })
   // Any week: a run may have folded it into last week before Monday's opened.
   if (
     [...held.weeks.values()].some(({ week }) =>

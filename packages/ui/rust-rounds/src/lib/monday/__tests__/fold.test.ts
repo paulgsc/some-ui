@@ -1,9 +1,10 @@
 import type { RustcRun } from "@rust-rounds/lib/formats"
 import { RustcRunSchema } from "@rust-rounds/lib/formats"
+import { answerName } from "@rust-rounds/lib/monday/answer"
 import type { MailboxFile } from "@rust-rounds/lib/monday/bundle"
 import { briefWeeks, prepare } from "@rust-rounds/lib/monday/bundle"
 import { finish } from "@rust-rounds/lib/monday/finish"
-import { answerName, fold, foldsAtOnce } from "@rust-rounds/lib/monday/fold"
+import { fold, foldsAtOnce } from "@rust-rounds/lib/monday/fold"
 import type { Pages } from "@rust-rounds/lib/monday/reader"
 import {
   SAMPLE_BRIEF,
