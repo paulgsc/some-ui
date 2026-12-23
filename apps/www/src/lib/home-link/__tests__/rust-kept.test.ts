@@ -1,10 +1,7 @@
 /**
  * What Rust Rounds keeps goes home (RR14, #2689), against a home kept in
  * memory that answers as paulgsc/server#763 does, with RR22's drafts
- * (#2832, the owner's call C56): a week's newest send stands in place of
- * the one before (201, then 200 replaced), the same send again is 200
- * unchanged, an older one 200 superseded with the one standing, and a
- * different body at the same `at` a 409; a paste is kept once (201, then
+ * (#2832, the owner's call C56; `./week-home`); a paste is kept once (201, then
  * 200 for the same body, 409 for another); a sitting answers with its
  * revision and reads back as sent.
  */
@@ -18,7 +15,14 @@ import {
   keptCounts,
   sendRustKept,
 } from "@/lib/home-link/rust-kept"
-import { heldCounts, readSent, rememberSent } from "@/lib/home-link/sent"
+import {
+  fingerprintOf,
+  heldCounts,
+  readSent,
+  rememberSent,
+} from "@/lib/home-link/sent"
+
+import { weekHome } from "./week-home"
 
 const WEEK_SENT: WeekSent = {
   week: "2026-w46",
@@ -35,6 +39,9 @@ const WEEK: KeptItem = {
   path: "/rust-weeks/2026-w46/sent",
   wire: WEEK_SENT,
 }
+
+/** The read of what home holds of the week, before its send goes (#4049). */
+const RECORD = "GET /rust-weeks/2026-w46/record"
 
 const PASTE: KeptItem = {
   kind: "rustPastes",
@@ -95,31 +102,6 @@ function home(): Home {
       kept.set(path, body)
       return { status: held === undefined ? 201 : 200, body: "{}" }
     }
-    if (path.endsWith("/sent")) {
-      // The week's draft: the newest send stands (RR22).
-      const atOf = (text: string): number =>
-        Date.parse(String(JSON.parse(text).at))
-      const answer = (
-        status: number,
-        change: string,
-        sent: string
-      ): HomeAnswer => ({
-        status,
-        body: JSON.stringify({ change, sent: JSON.parse(sent) }),
-      })
-      if (held === undefined) {
-        kept.set(path, body)
-        return answer(201, "added", body)
-      }
-      if (atOf(body) === atOf(held)) {
-        return held === body
-          ? answer(200, "unchanged", held)
-          : { status: 409, body: "{}" }
-      }
-      if (atOf(body) < atOf(held)) return answer(200, "superseded", held)
-      kept.set(path, body)
-      return answer(200, "replaced", body)
-    }
     if (held !== undefined && held !== body) return { status: 409, body: "{}" }
     kept.set(path, body)
     // An ask of the routine is echoed under `prompt`, a paste under `paste`.
@@ -129,15 +111,26 @@ function home(): Home {
       body: JSON.stringify({ change: "added", [echo]: JSON.parse(body) }),
     }
   }
+  const weeks = weekHome()
   const made: Home = {
     calls,
     kept,
     answer: null,
     send: (method, path, body) => {
       calls.push(`${method} ${path}`)
+      const over = made.answer?.(method, path) ?? null
+      if (
+        over === null &&
+        /^\/rust-weeks\/[^/]+\/(?:sent|record)$/.test(path)
+      ) {
+        return weeks.send(method, path, body).then((answer) => {
+          const draft = weeks.drafts.get(path.replace(/\/[^/]+$/, ""))
+          if (draft !== undefined) kept.set(WEEK.path, draft)
+          return answer
+        })
+      }
       return Promise.resolve(
-        made.answer?.(method, path) ??
-          own(method, path, typeof body === "string" ? body : "")
+        over ?? own(method, path, typeof body === "string" ? body : "")
       )
     },
   }
@@ -169,7 +162,7 @@ describe("sendRustKept", () => {
     at.calls.length = 0
     // keptGoing offers a week's latest send alone.
     await sendRustKept(at.send, [AGAIN], storage, "p1")
-    expect(at.calls).toEqual([`PUT ${AGAIN.path}`])
+    expect(at.calls).toEqual([RECORD, `PUT ${AGAIN.path}`])
     expect(at.kept.get(AGAIN.path)).toBe(canonicalJson(AGAIN.wire))
     const memory = readSent(storage, "p1")
     expect(keptCounts([AGAIN], memory)).toMatchObject({
@@ -180,17 +173,21 @@ describe("sendRustKept", () => {
     expect(holdsWeekSend(null, AGAIN_SENT)).toBe(false)
   })
 
-  it("sends a send home held under the week alone once more, which home takes as it is", async () => {
+  it("reads back a send remembered under the week alone, and knows it by its own key", async () => {
     const storage = inMemoryStorage()
     const at = home()
+    await sendRustKept(at.send, [WEEK], inMemoryStorage(), "p1")
     // The phone before RR22 remembered a week's one send under the week.
-    await sendRustKept(at.send, [{ ...WEEK, id: "2026-w46" }], storage, "p1")
+    rememberSent(storage, readSent(storage, "p1"), {
+      rustWeeks: { "2026-w46": fingerprintOf(WEEK_SENT) },
+    })
     expect(holdsWeekSend(readSent(storage, "p1"), WEEK_SENT)).toBe(true)
     at.calls.length = 0
     expect(await sendRustKept(at.send, [WEEK], storage, "p1")).toEqual({
       kind: "synced",
     })
-    expect(at.calls).toEqual([`PUT ${WEEK.path}`])
+    // Home says it holds this very send: nothing is written.
+    expect(at.calls).toEqual([RECORD, `PUT ${WEEK.path}`])
     expect(keptCounts([WEEK], readSent(storage, "p1")).rustWeeks).toBe(1)
   })
 
@@ -204,6 +201,7 @@ describe("sendRustKept", () => {
       kind: "synced",
     })
     expect(at.calls).toEqual([
+      RECORD,
       `PUT ${WEEK.path}`,
       `PUT ${PASTE.path}`,
       `PUT ${sitting(1).path}`,
@@ -221,7 +219,8 @@ describe("sendRustKept", () => {
 
     at.calls.length = 0
     await sendRustKept(at.send, going, storage, "p1")
-    expect(at.calls).toEqual([])
+    // An open week is looked at again: another phone may have sent it since.
+    expect(at.calls).toEqual([RECORD])
   })
 
   it("sends a sitting again once it grew, and everything again to another home", async () => {
@@ -231,6 +230,7 @@ describe("sendRustKept", () => {
     at.calls.length = 0
     await sendRustKept(at.send, [WEEK, sitting(2)], storage, "p1")
     expect(at.calls).toEqual([
+      RECORD,
       `PUT ${sitting(2).path}`,
       `GET ${sitting(2).path}`,
     ])
@@ -262,7 +262,7 @@ describe("sendRustKept", () => {
     at.answer = (method, path): HomeAnswer | null =>
       method === "PUT" && path === WEEK.path
         ? { status: 422, body: "{}" }
-        : method === "GET"
+        : method === "GET" && path !== RECORD.slice(4)
           ? { status: 200, body: "{}" }
           : null
     expect(
@@ -279,7 +279,7 @@ describe("sendRustKept", () => {
     at.answer = null
     at.calls.length = 0
     await sendRustKept(at.send, [WEEK, sitting(1)], storage, "p1")
-    expect(at.calls[0]).toBe(`PUT ${WEEK.path}`)
+    expect(at.calls.slice(0, 2)).toEqual([RECORD, `PUT ${WEEK.path}`])
     expect(keptCounts([WEEK], readSent(storage, "p1")).rustWeeks).toBe(1)
   })
 
