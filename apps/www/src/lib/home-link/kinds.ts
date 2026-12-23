@@ -348,7 +348,7 @@ export const HOME_KINDS = {
       by: "later",
       story: "HS5",
       route: null,
-      gap: "Asks for the routine made on another phone.",
+      gap: "Asks for the routine made on another phone, and its replies to thoughts said there.",
     },
     stays: null,
   },

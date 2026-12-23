@@ -26,8 +26,8 @@
  *   (`weekHandOffs`, RR35, C2581), every week's in one list, which only
  *   grows (`./hand-off`).
  * - **Each ask of the routine** (`roundAsks`, RR34/RR36, C2563): a focus
- *   folded in sooner than Monday (`lib/focus`), in one list, which only
- *   grows. Each goes home (`lib/kept-home`) and stays here too.
+ *   folded in sooner than Monday (`lib/focus`) or a reflection to reply to
+ *   (`lib/replies`), in one list, which only grows. Each goes home (`lib/kept-home`) and stays here too.
  */
 import type { PickMade } from "@rust-rounds/lib/decisions"
 import type { ExerciseTick, StepMark } from "@rust-rounds/lib/flow"
@@ -270,7 +270,7 @@ export function pasteStores(storage: KeyedStorage | null): PasteStores {
 
 const RoundsAskSchema: z.ZodType<RustAskBody> = z.object({
   stamp: z.string(),
-  ask: z.enum(["try", "focus"]),
+  ask: z.enum(["try", "focus", "reading"]),
   due: z.string(),
   ref: z.string(),
 })

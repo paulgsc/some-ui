@@ -1,7 +1,7 @@
 /**
  * What a take said in a week is for (C2551): the closed family of purposes
  * a week's take serves, read from its line, which is also its voice note's
- * `ref` on home (paulgsc/server `voice_repo::is_rust_round_ref`). One union,
+ * `ref` on home (paulgsc/server `voice_repo::RustRef`). One union,
  * so a new purpose is a new member the compiler walks, never a pattern of
  * its own somewhere else. A line is its week, then the bundle's item
  * (`./points`, which alone writes and reads a ticket's, a point's and an
@@ -29,7 +29,8 @@
  * - **reading:** a reflection said on reading `n` of a ticket, from 1,
  *   `<week>:<ticket>:reading:<n>:<at>` (RR40, #4156, C2755), `at` the moment
  *   it was started, so each is its own. Never an answer, as friction is; the
- *   routine reads it from the week's record. Its ticket is always there: a
+ *   routine reads it from the week's record, or through an ask for a reply
+ *   (`lib/replies`). Its ticket is always there: a
  *   line without one is no reflection (home reads it as a card's note).
  *
  * A ticket's id is capitals, digits and a dash (`QM-311`), and a week's

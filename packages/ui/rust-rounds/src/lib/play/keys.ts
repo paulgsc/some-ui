@@ -11,6 +11,8 @@ export const PLACE_KEY = "some-ui:rust-rounds.place"
 export const WEEKS_KEY = "some-ui:rust-rounds.weeks"
 /** The weeks' published readings the phone keeps (RR40, `lib/readings`). */
 export const READINGS_KEY = "some-ui:rust-rounds.readings"
+/** The routine's replies the phone keeps, the open week's and the last's (RR40, `lib/replies`). */
+export const REPLIES_KEY = "some-ui:rust-rounds.replies"
 /** The weeks sent (RR13, `lib/week-play/store`). */
 export const WEEK_SENT_KEY = "some-ui:rust-rounds.week-sent"
 /** The week's takes, on apps/www's desk (`lib/rust-rounds`'s `rustWeekDesk`). */

@@ -8,7 +8,7 @@
  *
  * - **A take names its week and ticket**: `<week>:<ticket>`, like
  *   `2026-w46:QM-311`, which is also its voice note's `ref` on home
- *   (paulgsc/server `voice_repo::is_rust_round_ref`, #723). With a take per
+ *   (paulgsc/server `voice_repo::RustRef`, #723). With a take per
  *   point (RR24, #3248, `./points`), each speak-to point is an item of its
  *   own and its take names it: `<week>:<ticket>:<n>`, from 1. A take of the
  *   whole ticket, recorded before, stays its ticket's item: it still shows,

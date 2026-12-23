@@ -20,6 +20,7 @@ import { useEffect, useId, useState, useSyncExternalStore } from "react"
 import { CommandsBubble } from "@rust-rounds/components/commands-bubble"
 import { FlowPages } from "@rust-rounds/components/rust-week/flow"
 import { FocusScreen } from "@rust-rounds/components/rust-week/focus"
+import { WeekThoughts } from "@rust-rounds/components/rust-week/thoughts"
 import { RunView } from "@rust-rounds/components/rustc-run"
 import {
   TrackedWeek,
@@ -44,6 +45,7 @@ import {
 } from "@rust-rounds/lib/week-play/points"
 import type {
   OpeningRuntime,
+  RepliesRuntime,
   RustWeekPorts,
   WeekHeard,
 } from "@rust-rounds/lib/week-play/runtime"
@@ -193,6 +195,8 @@ const Brief = (
     onFocus?: () => void
     /** Copies the command that clears other weeks' code (#4117), where the phone can copy. */
     commands: CommandsRuntime | null
+    replies: RepliesRuntime | null
+    lastWeek: HeldWeek | null
   }
 ): JSX.Element => {
   const { machine, dispatch, held } = props
@@ -274,6 +278,13 @@ const Brief = (
           </CardLink>
         ))}
       </section>
+      {props.lastWeek !== null && (
+        <WeekThoughts
+          {...props}
+          week={props.lastWeek.week}
+          title={WORDS.flow.readings.lastWeek}
+        />
+      )}
       <Button
         size="lg"
         variant={said > 0 ? "default" : "outline"}
@@ -562,6 +573,7 @@ const ReadBack = (
     heard: WeekHeard
     back: ReactNode
     atHome: WeekAtHome
+    replies: RepliesRuntime | null
   }
 ): JSX.Element => {
   const { machine, state, snapshot, takes, dispatch, held, heard } = props
@@ -596,6 +608,11 @@ const ReadBack = (
           <p className="text-muted-foreground">{WORDS.closed.late(last.at)}</p>
         )}
       </section>
+      <WeekThoughts
+        {...props}
+        week={week}
+        title={WORDS.flow.readings.thisWeek}
+      />
       <ol className="flex flex-col gap-6">
         {week.tickets.map((ticket, i) => {
           const mine = answered.filter((each) => each.ticket === ticket.id)
@@ -811,6 +828,8 @@ const Screen = (
     handOff: HandOffRuntime | null
     commands: CommandsRuntime | null
     readings: WeekReadings
+    replies: RepliesRuntime | null
+    lastWeek: HeldWeek | null
   }
 ): JSX.Element => {
   const { state, dispatch, held } = props
@@ -856,6 +875,7 @@ const Screen = (
             handOff={props.handOff}
             commands={props.commands}
             readings={props.readings}
+            replies={props.replies}
           />
         )
       }
@@ -896,10 +916,11 @@ const noFlow = (): (() => void) => () => undefined
 
 const WeekScreens = ({ ports, back, onRounds }: RustWeekProps): JSX.Element => {
   /* oxlint-disable owner-guard/no-mount-snapshot -- the runtime, and the week and takes it runs on, are made once per mount, as the idea bundle's are */
-  const [{ week, desk, held }] = useState(() => ({
+  const [{ week, desk, held, lastWeek }] = useState(() => ({
     week: createRustWeek(ports),
     desk: ports.takes,
     held: ports.week,
+    lastWeek: ports.lastWeek ?? null,
   }))
   /* oxlint-enable owner-guard/no-mount-snapshot */
   useEffect(() => week.attach(), [week])
@@ -1001,6 +1022,8 @@ const WeekScreens = ({ ports, back, onRounds }: RustWeekProps): JSX.Element => {
           handOff={week.handOff}
           commands={week.commands}
           readings={week.readings}
+          replies={week.replies}
+          lastWeek={lastWeek}
           {...(onRounds === undefined ? {} : { onRounds })}
         />
       )}

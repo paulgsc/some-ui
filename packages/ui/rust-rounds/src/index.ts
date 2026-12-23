@@ -67,8 +67,9 @@ export type { ReadingsFile } from "./lib/formats/chapter"
 export { readingsPath } from "./lib/formats/chapter"
 export type { AskReadings, ReadingsAnswer } from "./lib/readings"
 export { readingsKept, takeReadings } from "./lib/readings"
+export type { AskReplies, RepliesAnswer } from "./lib/replies"
 export type { RustWeekPorts } from "./lib/week-play/runtime"
-export { currentWeek } from "./lib/week-play/runtime"
+export { currentWeek, weekBefore } from "./lib/week-play/runtime"
 export type { WeekSent } from "./lib/week-play/spec"
 export type {
   HomeOpening,

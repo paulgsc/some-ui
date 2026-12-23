@@ -21,6 +21,7 @@ import { OPENING_UNKNOWN } from "@rust-rounds/lib/week-play/opening"
 import type { RustWeekPorts } from "@rust-rounds/lib/week-play/runtime"
 import type { HomeWeekSent } from "@rust-rounds/lib/week-play/spec"
 import {
+  roundAsks,
   weekMarks,
   weekPicks,
   weeksSent,
@@ -1300,6 +1301,191 @@ describe("any part counts (RR33)", () => {
     fireEvent.click(back())
     await open("One")
     expect(list()).toBeNull()
+  })
+
+  it("asks for a reply to each thought once, and shows it under the thought, last week's on the brief (RR40)", async () => {
+    vi.setSystemTime(new Date("2026-11-19T18:00:00Z"))
+    const [first] = read.week.tickets
+    if (first === undefined) throw new Error("the week holds no ticket")
+    const weekOf = (id: string, what: string, opens: string): HeldWeek => ({
+      ...FLOWED,
+      week: {
+        ...read.week,
+        id,
+        opens,
+        tickets: [
+          {
+            ...first,
+            readings: [
+              {
+                for: { kind: "ticket" },
+                source: "std",
+                what,
+                part: "The start",
+                why: "It's what the options rest on.",
+                minutes: 1,
+                url: "https://doc.rust-lang.org/std/",
+                chapter: "t-1",
+              },
+            ],
+          },
+          ...read.week.tickets.slice(1),
+        ],
+      },
+    })
+    const week = weekOf(read.week.id, "This one", read.week.opens)
+    const lastWeek = weekOf(
+      "2026-w46",
+      "The last one",
+      "2026-11-09T00:00:00-08:00"
+    )
+    const simulated = simulatedPattern({
+      options: { ...ONE_TAKE, send: "on-confirm" },
+    })
+    const storage = inMemoryStorage()
+    const answers = new Map<string, object>()
+    const home = vi.fn((id: string) =>
+      Promise.resolve({
+        kind: "read" as const,
+        body: {
+          week: id,
+          replies: [...answers]
+            .filter(([ref]) => ref.startsWith(id))
+            .map(([ref, came]) => ({
+              ref,
+              at: "2026-11-20T14:00:00Z",
+              ...came,
+            })),
+        },
+      })
+    )
+    const asked: Array<RustAskBody> = []
+    const phone = {
+      ...ports(storage, simulated),
+      week,
+      lastWeek,
+      perPoint: true,
+      reflections: true,
+      askRoutine: (ask: RustAskBody): boolean => {
+        asked.push(ask)
+        return roundAsks(storage).add(ask)
+      },
+      askReplies: home,
+    }
+    const openReading = async (): Promise<void> => {
+      press(new RegExp(`^${WORDS.ticketLabel(first.id, first.title)}`))
+      await settle()
+      press(/^This one/)
+      await settle()
+    }
+    const say = async (name: string): Promise<void> => {
+      press(name)
+      await settle(2_000)
+      press(TAKE_WORDS.buttonLabel.recording)
+      await settle()
+    }
+    const opened = render(<RustWeek ports={phone} />)
+    await settle()
+    // Nothing said yet: home isn't asked.
+    expect(home).not.toHaveBeenCalled()
+    await openReading()
+    await say(FLOW.readings.say)
+    await say(FLOW.readings.sayAgain)
+    const lines = simulated.store.getSnapshot().map(({ answers: on }) => on)
+    expect(asked.map(({ ask, ref }) => [ask, ref]).sort()).toEqual(
+      lines.map((on) => ["reading", on]).sort()
+    )
+    expect(asked.every(({ due }) => due === "2026-11-20T14:00:00.000Z")).toBe(
+      true
+    )
+    expect(screen.getAllByText(FLOW.readings.replyComes)).toHaveLength(2)
+    // Its card holds the line a reply's word will take (HS1).
+    press(FLOW.readings.back(first.id))
+    await settle()
+    expect(screen.getByText(FLOW.readings.card.comes)).toBeInTheDocument()
+    opened.unmount()
+
+    // The next morning: one replied to, one home couldn't make out.
+    const [one = "", two = ""] = lines
+    answers.set(one, {
+      outcome: "replied",
+      reply: ["Yes: `drop` ends it.", "Then it's free."],
+    })
+    answers.set(two, { outcome: "refused" })
+    const next = render(<RustWeek ports={phone} />)
+    await settle()
+    expect(asked).toHaveLength(2)
+    expect(home.mock.calls).toEqual([[week.week.id]])
+    press(new RegExp(`^${WORDS.ticketLabel(first.id, first.title)}`))
+    await settle()
+    expect(screen.getByText(FLOW.readings.card.replied)).toBeInTheDocument()
+    press(/^This one/)
+    await settle()
+    expect(
+      screen.getByRole("heading", { name: FLOW.readings.reply }).parentElement
+    ).toHaveTextContent("Yes: drop ends it.Then it's free.")
+    expect(screen.getByText(FLOW.readings.noReply)).toBeInTheDocument()
+    expect(screen.queryByText(FLOW.readings.replyComes)).toBeNull()
+    // Every thought answered: home isn't asked again.
+    expect(home).toHaveBeenCalledOnce()
+    next.unmount()
+
+    // A third, the screen left while it was said: kept, let go and asked
+    // about all the same.
+    const left = render(<RustWeek ports={phone} />)
+    await settle()
+    await openReading()
+    press(FLOW.readings.sayAgain)
+    await settle(2_000)
+    left.unmount()
+    await settle(2_000)
+    expect(simulated.store.getSnapshot()).toHaveLength(3)
+    expect(asked).toHaveLength(3)
+    expect(lines).not.toContain(asked[2]?.ref)
+
+    // Home is asked for it once its record of the week has answered: the
+    // link runs one request at a time.
+    home.mockClear()
+    let answerRecord = (_said: HomeWeekRecord): void => undefined
+    const record = new Promise<HomeWeekRecord>((resolve) => {
+      answerRecord = resolve
+    })
+    const busy = render(
+      <RustWeek
+        ports={{
+          ...phone,
+          opening: true,
+          week: {
+            ...week,
+            week: { ...week.week, opening: openingOfWeek(week.week.id) },
+          },
+          homeRecord: () => record,
+        }}
+      />
+    )
+    await settle()
+    expect(home).not.toHaveBeenCalled()
+    answerRecord({ sent: { kind: "unknown" }, opening: OPENING_UNKNOWN })
+    await settle()
+    expect(home).toHaveBeenCalledOnce()
+    busy.unmount()
+
+    // A week on, they are the last week's, on the open one's brief.
+    render(
+      <RustWeek
+        ports={{
+          ...phone,
+          week: weekOf("2026-w48", "Next", "2026-11-23T00:00:00-08:00"),
+          lastWeek: week,
+        }}
+      />
+    )
+    await settle()
+    const kept = screen.getByText(FLOW.readings.lastWeek).closest("details")
+    expect(kept).toHaveTextContent("Then it's free.")
+    expect(kept).toHaveTextContent(FLOW.readings.repliesHere(1))
+    expect(kept).toHaveTextContent(FLOW.readings.noReplyClosed)
+    expect(kept).not.toHaveTextContent(FLOW.readings.noReply)
   })
 
   it("says a focus, sends it home at once, and asks the routine for the cadence picked (RR34)", async () => {
