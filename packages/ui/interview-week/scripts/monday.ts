@@ -32,12 +32,15 @@ import { callsInTree } from "@some-ui/eslint-kit/calls"
 import type { Call } from "@some-ui/eslint-kit/calls"
 import type { Parsed, Rehearsal } from "@some-ui/job-desk"
 import {
+  applicationsOf,
   BRIEF_PREFIX,
   parseDecisions,
   parseJobBrief,
   parseMailEvent,
   rehearsalsOwed,
+  unnamedIn,
 } from "@some-ui/job-desk"
+import type { Listed, Mailbox } from "@some-ui/video-render/node"
 import {
   fail,
   get,
@@ -54,14 +57,26 @@ import { remadeBundle, root, routineCommand, writeOut } from "./routine"
 /** The folder the jobs record's files are pulled into, beside `brief`. */
 const JOBS = "jobs"
 
-/** The jobs record's folders besides `brief` that `rehearsalsOwed` reads. */
-const JOBS_FOLDERS = ["outcome", "decisions"] as const
+/** Home's Jobs index, of which the mailbox keeps only the latest: it says what I recorded on the phone (#4295). */
+const JOBS_INDEX = /^index-jobs-\d{8}T\d{9}Z\.json$/
+
+/** Home's Jobs index, or `null` when there is none; listed again, once, when home puts a newer one in between. */
+async function jobsIndex(mailbox: Mailbox): Promise<unknown> {
+  const read = async (): Promise<unknown> => {
+    const item = (await list(mailbox, "index")).find((one) =>
+      JOBS_INDEX.test(one.name)
+    )
+    return item === undefined ? null : get(mailbox, "index", item)
+  }
+  // Ignored: the one listed went as a newer came, so the listing is read again, and a second failure is thrown.
+  return read().catch(() => read())
+}
 
 /**
  * `brief`'s interview weeks, steps' sessions and essays (an essay's `next`
  * feeds the week's opening, IW10); the jobs record a step's session is owed
- * from (#3844): `brief`'s decks and the `outcome` and `decisions` folders;
- * and the command that reads the last week's epics.
+ * from (#3844): `brief`'s decks, the `outcome` folder, home's Jobs index, and
+ * each decisions file the index doesn't name yet; and the command that reads the last week's epics.
  */
 async function pull(dir: string): Promise<void> {
   const mailbox = mailboxFromEnv()
@@ -83,16 +98,31 @@ async function pull(dir: string): Promise<void> {
     if (ours) count += 1
     else jobs += 1
   }
-  for (const folder of JOBS_FOLDERS) {
-    await mkdir(join(dir, JOBS, folder), { recursive: true })
-    for (const item of await list(mailbox, folder)) {
-      if (!item.name.endsWith(".json")) continue
-      await writeFile(
-        join(dir, JOBS, folder, item.name),
-        jsonText(await get(mailbox, folder, item))
-      )
-      jobs += 1
-    }
+  /** `folder`'s `item`, kept under `<run>/jobs`. */
+  const keep = async (folder: string, item: Listed): Promise<void> => {
+    await writeFile(
+      join(dir, JOBS, folder, item.name),
+      jsonText(await get(mailbox, folder, item))
+    )
+    jobs += 1
+  }
+  await mkdir(join(dir, JOBS, "outcome"), { recursive: true })
+  await mkdir(join(dir, JOBS, "decisions"), { recursive: true })
+  for (const item of await list(mailbox, "outcome")) {
+    if (item.name.endsWith(".json")) await keep("outcome", item)
+  }
+  const said = await jobsIndex(mailbox)
+  if (said !== null) {
+    await writeFile(join(dir, JOBS, "index.json"), jsonText(said))
+    jobs += 1
+  }
+  const decisions = await list(mailbox, "decisions")
+  const archived = await list(mailbox, "decisions", "archived")
+  const names = [...archived, ...decisions].map((item) => item.name)
+  await writeFile(join(dir, JOBS, "decisions.json"), jsonText(names))
+  const unnamed = new Set(unnamedIn(said, names))
+  for (const item of decisions) {
+    if (unnamed.has(item.name)) await keep("decisions", item)
   }
   const { from, to } = factsWindow(pacificDay(new Date()))
   console.log(
@@ -181,13 +211,26 @@ async function rehearsalsIn(
 ): Promise<ReadonlyArray<Rehearsal>> {
   const at = join(dir, JOBS)
   const decks = await readable(join(at, "brief"), parseJobBrief)
+  const read = applicationsOf({
+    index: await readJson(join(at, "index.json")).catch(() => {
+      // Ignored: `pull` found none, which is said just below.
+      return null
+    }),
+    names: z
+      .array(z.string())
+      .parse(await readJson(join(at, "decisions.json"))),
+    files: await readable(join(at, "decisions"), parseDecisions),
+  })
+  if (!read.ok) {
+    console.error(`no step's session this run: ${read.problem}`)
+    return []
+  }
   return rehearsalsOwed({
     mail: (await readable(join(at, "outcome"), parseMailEvent)).map(
       (f) => f.file
     ),
-    decisions: (await readable(join(at, "decisions"), parseDecisions)).map(
-      (f) => f.file
-    ),
+    recorded: read.value.recorded,
+    since: read.value.since,
     held: decks.map((d) => d.name),
     briefs: decks,
     today: pacificDay(now),

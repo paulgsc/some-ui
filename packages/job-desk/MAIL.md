@@ -86,9 +86,8 @@ whether or not I picked it on the phone.
 It is a job of its own, apart from the morning jobs run (`ROUTINE.md`): its
 own scheduled task, once a day after that run, with the Gmail connector,
 the mailbox (`JOBS_MAILBOX_URL` and `JOBS_MAILBOX_TOKEN`, checked as
-`ROUTINE.md` §0.1 checks them), Drive when it has it (found and checked as
-`ROUTINE.md` §0.2 says: the `some-ui jobs` folder, and every result owned by
-my own account), and a checkout of this repo. Of the mailbox it reads what
+`ROUTINE.md` §0.1 checks them), and a checkout of this repo; it never needs
+Drive. Of the mailbox it reads what
 the phone and that run leave there, and puts nothing there but its
 files in `outcome`, its asks for archived files (`wanted`), and step 8's
 decks in `brief`. Mail is never a reason to stop the jobs run, and the
@@ -138,9 +137,11 @@ summary or any PR, but for a ready reply's address, subject and body
    `-is:starred in:inbox category:promotions`, newest first, at most 500
    messages a day (the rest wait for the next day), and read each. Trash
    each one, except one that names, anywhere in its sender, subject or
-   text, the company of anything I ever applied to: every `taken` pick in
-   any decisions file step 2 read, whatever its age, its debrief or its
-   outcome (its company is the first part of its fingerprint), and every
+   text, the company of anything I ever applied to: every fingerprint in the
+   `picked` of home's Jobs index (step 2; its company is the first part),
+   which names every posting a digest picked or a decisions file named, of
+   any age, so it spares a few companies I passed on too; every pick in
+   step 2's `picks`; and every
    confirmation recorded (step 2's `applied-…` items, of any age, and
    every company step 3 kept a confirmation of or tried to put today, by
    its `company`). Spare too, whatever company it names and however old,
@@ -155,40 +156,51 @@ summary or any PR, but for a ready reply's address, subject and body
    that names no company. Only those companies are spared: one I applied
    to with no pick and no confirmation the pass read isn't known to it.
 
-2. **My applications.** Don't rely on home's index for this (`ROUTINE.md`
-   §0.5): it carries fingerprints, not applications. List the mailbox's
-   `decisions` folder from `after=0` as `ROUTINE.md` §2 does, fetch every
-   live file in it and check each one's `sha256` against the listing, as
-   §2 does (a file that doesn't match stops the pass, as a mailbox that
-   isn't usable does); read
-   Drive's `Decisions/` too when this session has Drive, for a file the
-   mailbox has archived. An archived one neither holds is asked back
-   (`wanted`, as `ROUTINE.md` §2 does): then the pass stops here for the
-   day, trashing nothing and putting nothing, and says in the summary that
-   it waits for files on their way back. Every step after this one
-   matches mail against the whole list of applications, and a list with
-   one missing could pin a reply on the wrong job. A listing that fails, of `decisions` or of `outcome`
-   (below), or an `outcome` item that can't be fetched, ends the pass, as
-   a mailbox that isn't usable does: what it would trash depends on every
-   outcome and withdrawal being known. Unlike the jobs run, the pass never
-   goes on with Drive alone.
-   From those files:
+2. **My applications.** Home works these out from every decisions file it
+   holds, whatever its age, and leaves them in its Jobs index in the mailbox
+   (`applications`; `src/applications.ts`, C2933), so the pass never needs a
+   file the mailbox has archived. List `index` (`/v1/index/items`, from
+   `after=0`), and fetch its `index-jobs-…` item to `<scratch>/index.json`, as
+   `ROUTINE.md` §0.5 does: its `sha256` checked, the greater name of two, and
+   the listing read again, once, on a `404` (home put a newer one). List the `decisions` folder, live and archived
+   (`/v1/decisions/items` and `/v1/decisions/archived`, each from `after=0`
+   and paged as `ROUTINE.md` §2 does), and write every name, as one JSON
+   array, to `<scratch>/decisions.json`. Fetch into `<scratch>/decisions/`,
+   under its own name, each one the index's `from.decisions` doesn't name:
+   usually none, else one I shared since home last put its index. Check each of those files' `sha256` against its listing, as §2 does. Then:
 
-   - a pick's **standing decision** is the newest file's entry for its
-     fingerprint, but an `untouched` never stands over an earlier decided
-     entry (`ROUTINE.md` §2, JD1);
-   - its **debrief** is the `debrief` of the newest file whose entry for it
-     has one (a debrief carries no time of its own);
-   - its **standing outcome** is, of its outcomes less those any file's
-     `withdrawals` names, the one with the latest `on`, and on a tie the
-     latest `sent` or the newer file. Its outcomes are those every
-     decisions file gives its fingerprint and the mail outcomes: those in
+   ```sh
+   pnpm --filter @some-ui/job-desk applications <scratch>
+   ```
+
+   It prints `since`, the first day it covers (150 days back); `picks`, each
+   pick I took since then; and `recorded`, the outcomes I recorded, what I
+   took back and my answers on next steps, home's index first and then each
+   newer file. Every step after this one matches mail against the whole list
+   of applications, and a list with one missing could pin a reply on the
+   wrong job or trash what I took back. So when it stops instead (no index,
+   one that doesn't say what I applied to, a file home couldn't count whole,
+   or a listed one neither has), the pass stops here for the day, trashing
+   nothing and putting nothing, and says why in the summary. A file whose
+   `sha256` doesn't match, a listing that fails, of `index`, `decisions` or
+   `outcome` (below), or an `outcome` item that can't be fetched, ends it the
+   same way, as a mailbox that isn't usable does. An unnamed file that is
+   archived already is asked back (`wanted`, as §2 does), and the pass stops
+   for the day. From what it prints:
+
+   - a pick's **standing decision** is its `decision` (`ROUTINE.md` §2, JD1),
+     and what its **debrief** said came of applying is its `result`, `null`
+     with none;
+   - its **standing outcome** is, of its outcomes less those any
+     `withdrawals` in `recorded` names, the one with the latest `on`, and on
+     a tie the latest `sent` or the later in `recorded`. Its outcomes are
+     those `recorded` gives its fingerprint and the mail outcomes: those in
      the mailbox's `outcome` folder (ids `mail-…`, put by this pass on any
-     day, which no decisions file carries). List that folder from
+     day, which `recorded` never carries). List that folder from
      `after=0` and fetch each item. Home doesn't archive outcomes yet, and
      the pass can't list an archived one, so a change that has home
      archive them changes this step first. When `on` ties and `sent`
-     doesn't settle it (a decisions file's outcome has none), the mail
+     doesn't settle it (an outcome in `recorded` has none), the mail
      outcome wins; between two mail outcomes, the one with the greater
      `seq` in the folder's listing. Home taking an outcome into the record
      leaves it in the folder, so the listing holds every one. Only the
@@ -197,12 +209,11 @@ summary or any PR, but for a ready reply's address, subject and body
      (`src/mail.ts`): the first two read below, and `step-…` (a step steps 4 or 9
      settled) read only by `steps`.
 
-   **Records.** What I applied to is recorded two ways: a `taken` pick in
-   a decisions file (taken in any file, whatever came after), and an
+   **Records.** What I applied to is recorded two ways: a pick in
+   `picks` (taken once, whatever came after), and an
    `applied-…` item in the `outcome` folder (one a board's confirmation
-   recorded, step 3). A pick's company, title and place are its digest's
-   `posting` when step 2 fetches the digest (below), and otherwise the
-   three parts of its fingerprint; an item's are its `company`, `title`
+   recorded, step 3). A pick's company, title and place are its `posting`, and
+   when that is `null` the three parts of its fingerprint; an item's are its `company`, `title`
    and `location`.
 
    Records join into applications oldest first: a record is part of an
@@ -226,11 +237,8 @@ summary or any PR, but for a ready reply's address, subject and body
    after its day: an outcome from before it answered an earlier attempt.
 
    **Step 2's list** holds each application with, in the last 120 days, a
-   pick whose standing decision is `taken` and whose debrief's `result` is
-   `submitted`, or an `applied-…` item. For each such pick, fetch its
-   digest (`brief/items/digest-<day>.json`, Drive's `Brief/` copy for an
-   archived one; one neither holds is asked back and stops the pass, as an
-   archived decisions file does). Step 3 adds to the list the applications
+   pick whose standing decision is `taken` and whose `result` is
+   `submitted`, or an `applied-…` item. Step 3 adds to the list the applications
    it records today.
 
    Step 4 searches for every application on the list, whatever its
@@ -610,12 +618,12 @@ summary or any PR, but for a ready reply's address, subject and body
    however old it is. Code decides which (`src/finish.ts`): into a
    folder of step 7's own, `<scratch>/finish/` (empty it first if it
    exists), copy the `outcome` items step 2 fetched, and no file put today
-   (today's failures wait for tomorrow), into `outcome/` and the decisions
-   files step 2 read into `decisions/`, each under its own name. Create
-   both folders, and leave one empty only when step 2 fetched none of its
-   kind: `finish` stops on a missing folder, so a misnamed one never reads
-   as empty, and an empty `decisions/` would have step 7 trash outcomes I
-   took back.
+   (today's failures wait for tomorrow), into `outcome/`, each under its own
+   name, and `index.json`, `decisions.json` and `decisions/` as step 2 left
+   them. Create `outcome/`, and leave it empty only when step 2 fetched none:
+   `finish` stops on a missing folder, so a misnamed one never reads as
+   empty, and it stops as `applications` does when it can't tell what I took
+   back.
    Then run
 
    ```sh
@@ -624,8 +632,8 @@ summary or any PR, but for a ready reply's address, subject and body
 
    It prints the ids to finish: each kept outcome `rejected` or `viewed`,
    or `reply` with a board's note (a notice, C2435; those recorded before
-   this trash go this way, as viewed ones do), that no decisions file's
-   `withdrawals` names, and each `applied-…` item (a confirmation step 3
+   this trash go this way, as viewed ones do), that I didn't take back
+   (whatever its age), and each `applied-…` item (a confirmation step 3
    recorded, C2231; an application can't be taken back on the phone).
    Never add to it or skip one. For each, ask Gmail for that one
    message's labels by the Gmail id after `mail-`, never its text. If it is
@@ -676,17 +684,18 @@ summary or any PR, but for a ready reply's address, subject and body
    `after=0` and paged as step 2 lists a folder), and write every name, as
    one JSON array, to `<scratch>/brief.json`. Copy every `outcome` item step
    2 fetched, and each file this pass put today that the mailbox kept
-   (`201` or `200`, never one answered `409` or not at all), into `<scratch>/outcome/`,
-   and the decisions files step 2 read into `<scratch>/decisions/`, each under
-   its own name. Then:
+   (`201` or `200`, never one answered `409` or not at all), into `<scratch>/outcome/`, under its own
+   name; step 2 left what I recorded in `<scratch>`. Then:
 
    ```sh
    pnpm --filter @some-ui/job-desk owed <scratch>
    ```
 
    It prints `now`, the replies this run writes a deck for, oldest first,
-   and `later`, how many wait for a later run (`MAX_OWED_PER_RUN`). Each
-   names its `outcomeId` (`mail-<message id>`), the application's
+   and `later`, how many wait for a later run (`MAX_OWED_PER_RUN`). A reply sent before `since` (step 2)
+   is owed none, nor a day in step 9: what I said of it may no longer be listed
+   (C2961). It is the reply's age that counts, never the job's: a new
+   reply that asks something of me, about an old job, is read, kept and given its deck as any other. Each names its `outcomeId` (`mail-<message id>`), the application's
    `fingerprint` (null for a reply no application was matched to, which
    names its `company` instead) and the `outcome`. Never add to it or skip
    one. For each:
@@ -730,8 +739,8 @@ summary or any PR, but for a ready reply's address, subject and body
       figure about pay. With neither a page nor an address, `act` is null.
 
    2. **The job and the company.** With a fingerprint, take the company and
-      title as the record names them: the pick in a digest whose
-      fingerprint it is, else the application read from mail
+      title as the record names them: the `posting` of the pick
+      in step 2's `picks` with that fingerprint, else the application read from mail
       (`applied-…`), else the fingerprint's own parts. Without one, the
       entry's `company`, and the title the message names, else null. Search
       the web for the posting (the title at the company) and for the
@@ -884,8 +893,8 @@ record, not the pass's.
   was sent more than 14 days ago or within 7 days after a `reply` of that
   application kept before or read earlier in the same run; and, when the
   board has a line in `BOARD_NOTICE_NOTES`, only once the mailbox keeps
-  that outcome (`201` or `200`) and while no decisions file's `withdrawals`
-  names it, trashes that one message, never its thread and never while it
+  that outcome (`201` or `200`) and while I haven't taken that
+  outcome back, in a decisions file of any age, trashes that one message, never its thread and never while it
   is starred, in step 6 or, on a later run, in step 7, whose list
   `finishWork` (`src/finish.ts`) decides; and in steps 6 and 7 trashes no
   other `reply`, nor a notice from a board the table doesn't list (step 9
@@ -898,8 +907,10 @@ record, not the pass's.
   first, a reminder within 7 days of a kept reply, one after that, several
   in one run) × its trash, for a board the table lists (the same run, a
   later run after a failed trash or a stop, a notice kept before the trash
-  was written, a starred one, one whose outcome I took back, including
-  a `decisions/` step 7 makes empty in place of step 2's files).
+  was written, a starred one, one whose outcome I took back) × the
+  age of the decisions file that took it back or recorded the application
+  (in the mailbox, archived from it, or shared since home last put its
+  index; #4295).
 - _Falsified by_ a hunk of this file that removes, narrows or rewords step
   5's "A board's message notice" paragraph or its `reply` bullet so a
   matched notice the Claim covers (sent in the last 14 days, and not within
@@ -934,15 +945,23 @@ record, not the pass's.
   names, or leave out a kept notice, or that moves or renames it, or that removes, renames,
   moves or rewords `missingFolderProblem` so a missing folder's message no
   longer puts copying step 2's files before making it empty, or drops it
-  from `src/index.ts`'s export; of
-  `scripts/finish.mjs`, `runDir`, `parsedIn` or `requiredIn` in `scripts/run-dir.mjs`, `withdrawnIn` in
+  from `src/index.ts`'s export; of `scripts/applications.mjs`
+  or the `applications` script in `package.json` that stops it printing all
+  `applicationsIn` gives; of `src/applications.ts` that has
+  `applicationsOf` give an answer when home's index is missing or carries no
+  `applications`, names a file in `unread`, or lacks a listed file the run
+  doesn't have, or leave out a `takenBack` id, a newer file's `withdrawals`
+  or a pick either took, or that moves or renames it; of
+  `scripts/finish.mjs`, `runDir`, `parsedIn`, `requiredIn`, `namesIn` or
+  `applicationsIn` in `scripts/run-dir.mjs`, `withdrawnIn` in
   `src/step-work.ts`, the `finish` script in `package.json` or
   `src/index.ts`'s export that stops `finish` passing it every `.json`
-  file of the folder's `outcome/` and `decisions/`, or runs anything else,
+  file of the folder's `outcome/` and what `applicationsIn` reads, or runs
+  anything else,
   or that stops `requiredIn` throwing `missingFolderProblem`'s message for
   a missing folder; of
-  `src/__tests__/finish.test.ts` or `src/__tests__/outcome.test.ts` that
-  weakens or deletes a check "Why not enforced" names below; of `src/application.ts` that removes a page of
+  `src/__tests__/finish.test.ts`, `src/__tests__/applications.test.ts` or
+  `src/__tests__/outcome.test.ts` that weakens or deletes a check "Why not enforced" names below; of `src/application.ts` that removes a page of
   `BOARD_MESSAGES` for a board `BOARD_NOTICE_NOTES` lists (its deck would
   have nowhere to answer); or of `src/decisions.ts` that
   removes `reply` from `OUTCOMES`.
@@ -950,17 +969,25 @@ record, not the pass's.
   notes (`noteFindings`, `BOARD_NOTICE_NOTES`, `noticeBoardOf`) in `src/outcome.ts`,
   `src/waiting.ts` and `src/decisions.ts`; `finishWork` and
   `missingFolderProblem` in `src/finish.ts`, their export in `src/index.ts`, `scripts/finish.mjs`,
-  `runDir`, `parsedIn` and `requiredIn` in `scripts/run-dir.mjs`,
+  `scripts/applications.mjs` and its script in `package.json`,
+  `applicationsOf` in `src/applications.ts`,
+  `runDir`, `parsedIn`, `requiredIn`, `namesIn` and `applicationsIn` in
+  `scripts/run-dir.mjs`,
   `withdrawnIn` in `src/step-work.ts`, and the `finish` script in
   `package.json`; `BOARD_MESSAGES` in `src/application.ts`; and those
-  checks in `src/__tests__/finish.test.ts` and `src/__tests__/outcome.test.ts`.
-- _Why not enforced:_ the pass is a session following these words while
+  checks in `src/__tests__/finish.test.ts`,
+  `src/__tests__/applications.test.ts` and `src/__tests__/outcome.test.ts`.
+- _Why not enforced:_ what home's index says is paulgsc/server's
+  (`mailbox::index::applications`, and its tests): no hunk here can change
+  it, so no review here holds it. The pass is a session following these words while
   it reads mail. No code classifies a message, so no lint, type or test
   can see whether a message is a notice, nor that step 6 trashes it; a
   test could only re-read the schema, which already holds `reply`. A person
   checks the hunk. What code can decide is held by tests: which kept files
   step 7 finishes (`finishWork`, `finish.test.ts`), the words `finish`
-  stops with on a missing folder (`missingFolderProblem`, the same file), that no board's line is
+  stops with on a missing folder (`missingFolderProblem`, the same file), what
+  the pass knows once a decisions file has left the mailbox, and that it
+  stops when it can't know (`applicationsOf`, `applications.test.ts`), that no board's line is
   an outcome's own note, and that every board with a line has a messages
   page (`outcome.test.ts`).
 - _Tolerance:_ a notice for an application the pass doesn't know (applied
@@ -974,4 +1001,7 @@ record, not the pass's.
   later run's step 7 trashes it, and a starred one until I unstar it. A
   notice from a board `BOARD_NOTICE_NOTES` doesn't list (ZipRecruiter
   today) is recorded but stays in the inbox, and so does a notice step 5
-  left.
+  left. What I took back in a decisions file shared more than 150 days ago is
+  missed when home can't read that part of the file: home names such a file
+  only while it is younger, so that one bad entry doesn't stop the pass for
+  good (C2933), and Gmail keeps what is trashed 30 days.

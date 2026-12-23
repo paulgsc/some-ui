@@ -50,16 +50,17 @@ function auth(
   return { headers: { Authorization: `Bearer ${mailbox.token}`, ...extra } }
 }
 
-/** Every live item in `folder`, oldest first. */
+/** Every item in `folder`, oldest first: the live ones, or those it has archived. */
 export async function list(
   mailbox: Mailbox,
-  folder: string
+  folder: string,
+  which: "items" | "archived" = "items"
 ): Promise<Array<Listed>> {
   const items: Array<Listed> = []
   let after = 0
   for (;;) {
     const response = await mailbox.fetch(
-      `${mailbox.url}/v1/${folder}/items?after=${after}&limit=${PAGE}`,
+      `${mailbox.url}/v1/${folder}/${which}?after=${after}&limit=${PAGE}`,
       auth(mailbox)
     )
     if (response.status !== 200) {

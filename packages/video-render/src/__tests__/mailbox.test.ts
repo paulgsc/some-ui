@@ -59,6 +59,15 @@ describe("the routines' mailbox", () => {
     await expect(list(mailbox, "index")).rejects.toThrow("isn't a listing")
   })
 
+  it("lists what a folder has archived, every page of it", async () => {
+    const { mailbox, calls } = fakeMailbox({ "a.json": "1", "b.json": "2" })
+    expect(await list(mailbox, "brief", "archived")).toHaveLength(2)
+    expect(calls.map((c) => c.replace(/&limit=.*/, ""))).toEqual([
+      "GET https://mailbox.test/v1/brief/archived?after=0",
+      "GET https://mailbox.test/v1/brief/archived?after=2",
+    ])
+  })
+
   it("reads an item only when its bytes match the listing", async () => {
     const { mailbox } = fakeMailbox({ "a.json": '{"x":1}' })
     const item: Listed = {
