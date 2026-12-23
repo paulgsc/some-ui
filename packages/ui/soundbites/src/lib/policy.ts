@@ -8,8 +8,9 @@ import type {
 import type { Soundbite } from "./types"
 
 /**
- * At most this many soundbites are kept on the phone: an offline set (HF5,
- * #2180). A seventh replaces one home holds (one set aside first, then one a
+ * At most this many soundbites are listed on the phone (HF5, #2180), the
+ * audio of each only until home holds it (LG1, #4276). A seventh replaces
+ * the row of one home holds (one set aside first, then one a
  * Redo superseded, then the oldest listed) unless the person picked
  * another, and is refused while home holds none: nothing leaves the phone
  * before home holds it.
@@ -99,7 +100,10 @@ export function patternTakes(
     standing: bite.standing ?? "current",
     // Its recording home deleted for good is on neither (HEARD4).
     ...(bite.deletedAt === undefined
-      ? { kept: PLACE[atHome(bite.id)] }
+      ? {
+          kept: PLACE[atHome(bite.id)],
+          ...(bite.onHome === true ? { away: true as const } : {}),
+        }
       : { kept: null, deleted: bite.deletedAt }),
   }))
 }
@@ -121,7 +125,8 @@ const LEAVES_FIRST: Readonly<
  * The held ones in the order they make room: one whose recording home
  * deleted (HEARD4), held or not, since nothing of it is left to keep here;
  * then a soundbite let go (D3) before one a Redo superseded (D2), before one
- * still listed, and the oldest first within each.
+ * still listed, and the oldest first within each. One whose audio has left
+ * for home is among them whatever this phone is paired with now.
  */
 function inLeavingOrder(
   kept: ReadonlyArray<Soundbite>,
@@ -130,7 +135,10 @@ function inLeavingOrder(
   const rank = (bite: Soundbite): number =>
     bite.deletedAt === undefined ? LEAVES_FIRST[bite.standing ?? "current"] : -1
   return byNewest(
-    kept.filter((bite) => bite.deletedAt !== undefined || held(bite.id))
+    kept.filter(
+      (bite) =>
+        bite.deletedAt !== undefined || bite.onHome === true || held(bite.id)
+    )
   )
     .reverse()
     .sort((a, b) => rank(a) - rank(b))

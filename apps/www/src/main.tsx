@@ -22,7 +22,7 @@ import { sweepLeetypeTakes } from "@/lib/leetype-takes"
 import { sweepLensTakes } from "@/lib/lens-takes"
 import { sweepLibraryTakes } from "@/lib/library-takes"
 import { installPracticeEntry, markWingIcon } from "@/lib/practice-entry"
-import { sweepOrphans } from "@/lib/reflection-voice"
+import { reflectionsLeaving } from "@/lib/reflection-voice"
 import { sweepRustRoundsNotes } from "@/lib/rust-rounds"
 import { followReadings } from "@/lib/rust-rounds/readings"
 import { sweepSceneVoice } from "@/lib/scene-voice"
@@ -59,7 +59,7 @@ bootDeviceBackend()
 // with no scene, the notes on a video file, and their audio, each without
 // the other.
 if (import.meta.env.VITE_DEVICE_BACKEND === "true") {
-  sweepOrphans()
+  void reflectionsLeaving.sweep()
   sweepLensTakes()
   sweepHunchTakes()
   sweepDayTakes()

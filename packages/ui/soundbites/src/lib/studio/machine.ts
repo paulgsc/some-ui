@@ -57,9 +57,10 @@
  *   (`project/origin.ts`). It keeps nothing once another screen has changed
  *   the idea it answered, and the scene is asked again; one not kept asks
  *   again too, with any words of the owner's back where they were typed.
- * - **A take home holds leaves only as the owner chose** (HF11, LG1). The
+ * - **A take home holds leaves as the owner chose** (HF11, LG1). The
  *   choice is kept on the phone (`letGo`, `keepLetGo`) and is in force only
- *   once kept; until it is made nothing leaves. Choosing "once home has
+ *   once kept; with none made, home's word is enough (#4276), which the
+ *   home link acts on (`letGoHeldTakes`). Choosing "once home has
  *   them" lets go every take home holds (`leave`); "until Drive has it too"
  *   drops any such let-go not yet begun, and only the owner's "Drive has it"
  *   on a take (`driveHasIt`) then lets that one go.
@@ -95,7 +96,11 @@ import type { LetGo } from "@soundbites/lib/project/let-go"
 import { waitingTakes } from "@soundbites/lib/project/let-go"
 import { mergeIn } from "@soundbites/lib/project/merge"
 import type { Project } from "@soundbites/lib/project/model"
-import { latest, step as stepProject } from "@soundbites/lib/project/model"
+import {
+  canHear,
+  latest,
+  step as stepProject,
+} from "@soundbites/lib/project/model"
 import {
   capFor,
   chosenTake,
@@ -1939,7 +1944,8 @@ export function step(state: StudioState, event: StudioEvent): Step {
       if (activity.kind === "playing" && activity.take === id)
         return stopPlay(state)
       const take = project.takes.find((each) => each.id === id)
-      if (!isSettled(activity) || take?.onPhone !== true) return stay(state)
+      if (!isSettled(activity) || take === undefined || !canHear(take))
+        return stay(state)
       const seq = state.playSeq + 1
       return {
         state: {
@@ -1968,7 +1974,17 @@ export function step(state: StudioState, event: StudioEvent): Step {
 
     case "audioMissing": {
       if (!isCurrentPlay(state, event.seq)) return stay(state)
-      return stopPlay(state, WORDS.notice.audioMissing)
+      const { activity: play } = state
+      const take =
+        play.kind === "playing"
+          ? project?.takes.find((each) => each.id === play.take)
+          : undefined
+      return stopPlay(
+        state,
+        take?.onPhone === false
+          ? WORDS.notice.audioAway
+          : WORDS.notice.audioMissing
+      )
     }
 
     case "audioUnreadable": {

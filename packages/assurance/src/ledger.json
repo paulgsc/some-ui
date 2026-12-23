@@ -2409,8 +2409,8 @@
             },
             {
               "class": "structural",
-              "says": "The audio of the takes of Rust Rounds' week and of the interview week leaves the phone once home keeps it for good, as Rust Rounds' notes' does (LG1 and IA1, apps/www/src/lib/home-link/__tests__/week-audio.test.ts and week-audio-run.test.ts; some-ui#3997). With home in reach and answering, the takes that still add up on the phone are chiefly the interview takes home let go of itself at a week's close; IA1 names the few others it keeps. What home doesn't hold yet has no limit of its own: a phone kept away from home for long can still fill with them, and then refuses a new save, losing nothing kept.",
-              "ref": "some-ui:apps/www/src/lib/home-link/week-audio.ts"
+              "says": "A recording's audio leaves the phone once home holds it, for every kind, the whole backlog at the app's start and with storage full (LG1 and AUL1, apps/www/src/lib/home-link/__tests__/once-home-holds-it.test.ts; some-ui#4276). A Studio project's take stays where I chose to keep each until Drive has it too. Interview takes home doesn't hold yet have no limit of their own: a phone kept away from home for long can still fill with them, and then refuses a new save, losing nothing kept.",
+              "ref": "some-ui:apps/www/src/lib/home-link/voice-let-go.ts"
             },
             {
               "class": "structural",
@@ -5337,8 +5337,8 @@
     {
       "store": "phone:idea-takes",
       "class": "record",
-      "growth": "bounded: three desks of Studio's idea takes (answers to Claude's questions, MIC10 #2428, `some-ui:idea-takes`; a new idea's answers, ST26 #2453, `some-ui:idea-bundle-takes`; answers of an idea on home said again, #2579, `some-ui:idea-redo-takes`), each an offline set of 40 takes of <= 60 s: 40 x 60 x 4,000 = 9,600,000 B each; past 40, a new one makes room with the oldest home holds, and is refused while home holds none.",
-      "horizon": "a take leaves the phone only to make room at 40, and only once home holds it (HF5 #2180, LG1); a new idea's take waits on the phone until the idea is sent, and one deleted before Send is gone for good (owner, #2453, decision 4); an answer said again waits until its idea is sent again, and one deleted or overtaken before then is gone for good (#2579); a take whose audio never landed is swept",
+      "growth": "bounded: three desks of Studio's idea takes (answers to Claude's questions, MIC10 #2428, `some-ui:idea-takes`; a new idea's answers, ST26 #2453, `some-ui:idea-bundle-takes`; answers of an idea on home said again, #2579, `some-ui:idea-redo-takes`), each of 40 takes of <= 60 s: 40 x 60 x 4,000 = 9,600,000 B each of audio home doesn't hold; past 40, a new one makes room with the oldest row home holds, and is refused while home holds none.",
+      "horizon": "a take's audio leaves once home holds it, its row staying and playing from home (LG1, some-ui#4276), and its row only to make room at 40 (HF5 #2180); a new idea's take waits on the phone until the idea is sent, and one deleted before Send is gone for good (owner, #2453, decision 4); an answer said again waits until its idea is sent again, and one deleted or overtaken before then is gone for good (#2579); a take whose audio never landed is swept",
       "family": "what-is-kept"
     },
     {
@@ -5356,7 +5356,7 @@
     {
       "store": "phone:interview-week-takes",
       "class": "record",
-      "growth": "Per take on an interview week's question or read (IW5, up to three minutes at 32 kbps, ~720 KB; C735): one current take a card, waiting on the phone until the week is sent (`send: on-confirm`), then going home as an interview voice note (IW1); a card said again after a send keeps the take sent, set apart, beside the new one, so a card can hold a few; a take let go before it is sent is deleted for good; a read's audio leaves the phone once home, asked then, lists it, and a question's only after the week closed (IA1) (`audioLeaves`, LG1, C2812; some-ui#3997), the take staying listed and playing from home; no count of its own (max = +Infinity), so takes home does not hold yet grow until the device's measured room (withRoom, the 25 MiB pool) refuses one; none is evicted to make room (`some-ui:interview-week.takes`, `some-ui.interview-week-takes`).",
+      "growth": "Per take on an interview week's question or read (IW5, up to three minutes at 32 kbps, ~720 KB; C735): one current take a card, waiting on the phone until the week is sent (`send: on-confirm`), then going home as an interview voice note (IW1); a card said again after a send keeps the take sent, set apart, beside the new one, so a card can hold a few; a take let go before it is sent is deleted for good; its audio leaves the phone once home holds it, open week or closed, and once home says it let go of its own recording as the week closed (IA2) (LG1, C2920; some-ui#4276), the take staying listed and playing from home while home has it; no count of its own (max = +Infinity), so takes home does not hold yet grow until the device's measured room (withRoom, the 25 MiB pool) refuses one; none is evicted to make room (`some-ui:interview-week.takes`, `some-ui.interview-week-takes`).",
       "family": "what-is-kept"
     },
     {
@@ -5368,8 +5368,8 @@
     {
       "store": "phone:library-takes",
       "class": "record",
-      "growth": "bounded: the takes recorded with no scene on Takes on home (ST32 #2590, `some-ui:library-takes`), an offline set of 40 takes of <= 180 s: 40 x 180 x 4,000 = 28,800,000 B; past 40, a new one makes room with the oldest home holds, and is refused while home holds none.",
-      "horizon": "a take leaves the phone only to make room at 40, and only once home holds it (HF5 #2180, LG1), or once My data deleted it for good on home; a take whose audio never landed is swept",
+      "growth": "bounded: the takes recorded with no scene on Takes on home (ST32 #2590, `some-ui:library-takes`), 40 takes of <= 180 s: 40 x 180 x 4,000 = 28,800,000 B of audio home doesn't hold; past 40, a new one makes room with the oldest row home holds, and is refused while home holds none.",
+      "horizon": "a take's audio leaves once home holds it, its row staying and playing from home (LG1, some-ui#4276), and its row only to make room at 40 (HF5 #2180); its audio goes too once My data deleted it for good on home; a take whose audio never landed is swept",
       "family": "what-is-kept"
     },
     {
@@ -5490,8 +5490,8 @@
     {
       "store": "phone:leetype-takes",
       "class": "record",
-      "growth": "bounded: an offline set of 40 spoken answers, each <= 60 s: 40 x 60 x 4,000 = 9,600,000 B, and 40 answer notes; past 40, a new one makes room with the oldest home holds, and is refused while home holds none.",
-      "horizon": "a take, or a note, leaves the phone only to make room at 40, and only once home holds it (HF5 #2180, LG1); a study-context export is a copy; a take whose audio never landed is swept",
+      "growth": "bounded: 40 spoken answers, each <= 60 s: 40 x 60 x 4,000 = 9,600,000 B of audio home doesn't hold, and 40 answer notes; past 40, a new one makes room with the oldest row home holds, and is refused while home holds none.",
+      "horizon": "a take's audio leaves once home holds it, its row staying and playing from home (LG1, some-ui#4276); its row, or a note, only to make room at 40, and only once home holds it (HF5 #2180); a study-context export is a copy; a take whose audio never landed is swept",
       "family": "what-is-kept"
     },
     {
@@ -5504,8 +5504,8 @@
     {
       "store": "phone:lens-takes",
       "class": "record",
-      "growth": "bounded: an offline set of LENS_TAKES_MAX = 40 takes, each <= 30 s: 40 x 30 x 4,000 = 4,800,000 B; past 40, a new take makes room with the oldest home holds, and is refused while home holds none.",
-      "horizon": "a take leaves the phone only to make room at 40, and only once home holds it (HF5 #2180, LG1); a study-context export is a copy; a take whose audio never landed is swept",
+      "growth": "bounded: LENS_TAKES_MAX = 40 takes, each <= 30 s: 40 x 30 x 4,000 = 4,800,000 B of audio home doesn't hold; past 40, a new take makes room with the oldest row home holds, and is refused while home holds none.",
+      "horizon": "a take's audio leaves once home holds it, its row staying and playing from home (LG1, some-ui#4276), and its row only to make room at 40 (HF5 #2180); a study-context export is a copy; a take whose audio never landed is swept",
       "family": "what-is-kept"
     },
     {
@@ -5586,8 +5586,8 @@
     {
       "store": "phone:reflection-audio",
       "class": "record",
-      "growth": "bounded: REFLECTION_AUDIO_MAX_BYTES = 20 x 240,000 = 4,800,000 B of spoken reflections' audio; a take past it is refused (the reflection-voice budget, #2265). The reflections list beside it has no cap of its own since HF3: the offline set is the newest REFLECTION_LIMIT = 20, and past them only the written ones home does not hold (LA16).",
-      "horizon": "a written reflection past the offline set goes once home holds it (LA16); a spoken one's audio only when its person lets it go from the hand-off, asked first, since a row's Let go sets it aside, kept (D3, MIC5), and an export is a copy (LG1)",
+      "growth": "bounded: REFLECTION_AUDIO_MAX_BYTES = 20 x 240,000 = 4,800,000 B of spoken reflections' audio home doesn't hold; a take past it is refused (the reflection-voice budget, #2265). The reflections list beside it has no cap of its own since HF3: the offline set is the newest REFLECTION_LIMIT = 20, and past them only the written ones home does not hold (LA16).",
+      "horizon": "a written reflection past the offline set goes once home holds it (LA16); a spoken one's audio leaves once home holds it, the reflection staying and playing from home (LG1, some-ui#4276), or when its person lets it go from the hand-off, asked first; a row's Let go sets it aside, kept (D3, MIC5), and an export is a copy",
       "family": "what-is-kept"
     },
     {
@@ -5624,7 +5624,7 @@
     {
       "store": "phone:rust-rounds-notes",
       "class": "record",
-      "growth": "Per Rust Rounds voice note (up to a minute at 32 kbps, ~240 KB) while its audio is on the phone: each goes home (RR6, #2237), and its audio leaves once home holds it (`audioLeaves`, LG1), the note staying listed; no count of its own (max = +Infinity), so notes home does not hold yet grow until the device's measured room (withRoom, the 25 MiB pool) refuses one, which the session says on the menu and the card; none is evicted to make room (`some-ui:rust-rounds.notes`, `some-ui.rust-rounds-notes`).",
+      "growth": "Per Rust Rounds voice note (up to a minute at 32 kbps, ~240 KB) while its audio is on the phone: each goes home (RR6, #2237), and its audio leaves once home holds it (LG1), the note staying listed; no count of its own (max = +Infinity), so notes home does not hold yet grow until the device's measured room (withRoom, the 25 MiB pool) refuses one, which the session says on the menu and the card; none is evicted to make room (`some-ui:rust-rounds.notes`, `some-ui.rust-rounds-notes`).",
       "horizon": "a note's audio leaves the phone only once home holds it (RR6 #2237, LG1), and plays from home after (`GET /voice-notes/:id/audio`, the owner's D4); the note's listing stays",
       "family": "what-is-kept"
     },
@@ -5703,14 +5703,14 @@
     {
       "store": "phone:rust-rounds-week-takes",
       "class": "record",
-      "growth": "Per take on a week's ticket (RR13, up to three minutes at 32 kbps, ~720 KB): one current take a ticket, and one a pasted error's note, waiting on the phone until the week is sent or the paste kept (`send: on-confirm`), then going home as a Rust Rounds voice note; a ticket said again after a send (RR22) keeps the take sent, set apart, beside the new one, so a ticket can hold a few; a take let go before it is sent is deleted for good; once home, asked then, lists a take its audio leaves the phone (`audioLeaves`, LG1, C2812; some-ui#3997), the take staying listed and playing from home; no count of its own (max = +Infinity), so takes home does not hold yet grow until the device's measured room (withRoom, the 25 MiB pool) refuses one; none is evicted to make room (`some-ui:rust-rounds.week-takes`, `some-ui.rust-week-takes`).",
+      "growth": "Per take on a week's ticket (RR13, up to three minutes at 32 kbps, ~720 KB): one current take a ticket, and one a pasted error's note, waiting on the phone until the week is sent or the paste kept (`send: on-confirm`), then going home as a Rust Rounds voice note; a ticket said again after a send (RR22) keeps the take sent, set apart, beside the new one, so a ticket can hold a few; a take let go before it is sent is deleted for good; once home holds a take its audio leaves the phone (LG1, C2920; some-ui#4276), the take staying listed and playing from home; no count of its own (max = +Infinity), so takes home does not hold yet grow until the device's measured room (withRoom, the 25 MiB pool) refuses one; none is evicted to make room (`some-ui:rust-rounds.week-takes`, `some-ui.rust-week-takes`).",
       "family": "what-is-kept"
     },
     {
       "store": "phone:scene-voice",
       "class": "record",
-      "growth": "bounded: SCENE_NOTES_MAX = 5 notes in the draft; SCENE_NOTES_KEPT = 20 notes on the phone, those set aside or recorded again counted until home holds them; past 20 a new note makes room with the oldest home holds out of the draft, and is refused while there is none; SCENE_AUDIO_MAX_BYTES = 20 x 240,000 = 4,800,000 B (raised from 5 when Redo and Let go began keeping notes: MIC5, paulgsc/some-ui#2439 review).",
-      "horizon": "a note leaves the phone only once home holds it and holds the ask that named it, or holds it and it is out of the draft, set aside or recorded again (letGo, prompted, LA18; D2, D3); sweepSceneVoice finishes removing audio of a note let go (SWP1) and drops notes whose audio never landed; audio no note names stays",
+      "growth": "bounded: SCENE_NOTES_MAX = 5 notes in the draft; SCENE_NOTES_KEPT = 20 notes on the phone, those set aside or recorded again counted until home holds them; past 20 a new note is refused, unless one home holds out of the draft is still here, whose going the phone couldn't store; SCENE_AUDIO_MAX_BYTES = 20 x 240,000 = 4,800,000 B (raised from 5 when Redo and Let go began keeping notes: MIC5, paulgsc/some-ui#2439 review).",
+      "horizon": "a note's audio leaves once home holds it, playing from home while it is in the draft (LG1, some-ui#4276); the note only once home holds it and holds the ask that named it, or holds it and it is out of the draft, set aside or recorded again (letGo, prompted, LA18; D2, D3); sweepSceneVoice finishes removing audio of a note let go (SWP1) and drops notes whose audio never landed; audio no note names stays",
       "family": "what-is-kept"
     },
     {
@@ -5756,8 +5756,8 @@
     {
       "store": "phone:soundbites",
       "class": "record",
-      "growth": "bounded: an offline set of SOUNDBITE_LIMIT = 6 takes, each <= 1 min at 32 kbps (240,000 B), SOUNDBITES_MAX_BYTES = 1,440,000 B; a 7th replaces the oldest home holds (or the one picked of those), and is refused while home holds none.",
-      "horizon": "a soundbite leaves the phone only to make room for a 7th, and only once home holds its audio and its record (HF5 #2180, LG1); or when the person deletes it",
+      "growth": "bounded: SOUNDBITE_LIMIT = 6 takes, each <= 1 min at 32 kbps (240,000 B), SOUNDBITES_MAX_BYTES = 1,440,000 B of audio home doesn't hold; a 7th replaces the oldest home holds (or the one picked of those), and is refused while home holds none.",
+      "horizon": "a soundbite's audio leaves once home holds it and its record, its row staying and playing from home (LG1, some-ui#4276), and the row only to make room for a 7th (HF5 #2180); or when the person deletes it",
       "family": "what-is-kept"
     },
     {

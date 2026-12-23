@@ -12,7 +12,7 @@ import type {
   StudioShare,
 } from "@soundbites/components/studio/parts"
 import { shareFor, WORDS } from "@soundbites/components/studio/parts"
-import { LET_GO_CHOICES, waitingCount } from "@soundbites/lib/project/let-go"
+import { anyOnHome, LET_GO_CHOICES } from "@soundbites/lib/project/let-go"
 import type { Project } from "@soundbites/lib/project/model"
 import type { StudioIntent } from "@soundbites/lib/studio/events"
 import { isSettled } from "@soundbites/lib/studio/selectors"
@@ -21,7 +21,7 @@ import {
   othersOnPhone,
   showsOnPhone,
   startView,
-  takesOnPhone,
+  hasTakeToShare,
   waitingView,
 } from "@soundbites/lib/studio/view"
 import type { SittingKind } from "@soundbites/lib/studio/words"
@@ -100,10 +100,10 @@ const LetGoCard = ({
   project: Project | null
   dispatch: Dispatch
 }): JSX.Element | null => {
-  const waiting = waitingCount(
-    state.shelf.kind === "read" ? state.shelf.projects : []
-  )
-  if (waiting === 0 && state.letGo === null) return null
+  const projects = state.shelf.kind === "read" ? state.shelf.projects : []
+  if (state.letGo === null && !anyOnHome(projects)) return null
+  // With no choice made, a take leaves once home has it (#4276).
+  const chosen = state.letGo ?? "home"
   const takes =
     state.letGo === "drive" && project !== null ? waitingView(project) : []
   return (
@@ -123,22 +123,16 @@ const LetGoCard = ({
             key={letGo}
             size="sm"
             className="h-auto min-h-9 whitespace-normal"
-            variant={state.letGo === letGo ? "default" : "outline"}
-            aria-pressed={state.letGo === letGo}
+            variant={chosen === letGo ? "default" : "outline"}
+            aria-pressed={chosen === letGo}
             onClick={() => dispatch({ type: "letGoChosen", letGo })}
           >
             {WORDS.letGo.choices[letGo]}
           </Button>
         ))}
       </div>
-      <p>
-        {state.letGo === null
-          ? WORDS.letGo.ask(waiting)
-          : WORDS.letGo.says[state.letGo]}
-      </p>
-      {state.letGo !== null && (
-        <p className="text-muted-foreground text-xs">{WORDS.letGo.change}</p>
-      )}
+      <p>{WORDS.letGo.says[chosen]}</p>
+      <p className="text-muted-foreground text-xs">{WORDS.letGo.change}</p>
       {project !== null && takes.length > 0 && (
         <div className="space-y-2">
           <p className="text-muted-foreground text-xs font-bold">
@@ -305,7 +299,7 @@ export const Start = ({
           {ideas?.quiet}
         </nav>
       )}
-      {share !== undefined && project !== null && takesOnPhone(project) > 0 && (
+      {share !== undefined && project !== null && hasTakeToShare(project) && (
         <div className="border-border/60 space-y-2 rounded-2xl border p-3">
           <p className="text-muted-foreground text-sm">
             {WORDS.start.shareLine}

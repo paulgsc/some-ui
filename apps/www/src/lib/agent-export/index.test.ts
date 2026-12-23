@@ -19,6 +19,13 @@ const share = vi.hoisted(() =>
 const removedAudio = vi.hoisted(() => vi.fn())
 const audioRead = vi.hoisted(() => ({ fails: false }))
 
+/** Home's audio by id; none for one it doesn't give. */
+const fromHome = vi.hoisted(() => new Map<string, Blob>())
+vi.mock("@/lib/home-link/voice-audio", () => ({
+  askAudio: (id: string): Promise<Blob | null> =>
+    Promise.resolve(fromHome.get(id) ?? null),
+  homeHasNoSound: (): boolean => false,
+}))
 vi.mock("@capacitor/filesystem", () => ({
   Directory: { Cache: "CACHE" },
   Encoding: { UTF8: "utf8" },
@@ -394,5 +401,31 @@ describe("shareAgentExport", () => {
     expect(
       JSON.parse(written.get("agent-export/context.json") ?? "null")
     ).toMatchObject({ soundbites: [{ id: "b1", file: null }] })
+  })
+
+  it("fetches a recording that left this phone from home, and counts one home doesn't give, which didn't go (LG1, #4276)", async () => {
+    const away = {
+      ...soundbites,
+      list: async (): Promise<Array<Soundbite>> =>
+        (await soundbites.list()).map((bite) => ({
+          ...bite,
+          onHome: true as const,
+        })),
+      audio: (): Promise<null> => Promise.resolve(null),
+    }
+    const without = await shareAgentExport(away, NOW)
+    expect(without).toMatchObject({
+      missing: { unreached: 1, none: 0 },
+      soundbites: [],
+    })
+
+    fromHome.set("b1", new Blob(["home's"]))
+    const whole = await shareAgentExport(away, NOW)
+    expect(whole).toMatchObject({
+      missing: { unreached: 0, none: 0 },
+      soundbites: ["b1"],
+    })
+    const files = share.mock.lastCall?.[0].files ?? []
+    expect(files.some((f) => f.includes("soundbite-b1"))).toBe(true)
   })
 })

@@ -35,7 +35,7 @@ vi.mock("@/lib/home-link", () => ({
   }),
 }))
 
-const { askAudio, audioPath, readAudio } =
+const { askAudio, audioPath, homeHasNoSound, readAudio } =
   await import("@/lib/home-link/voice-audio")
 
 const BYTES = new TextEncoder().encode("opus frames")
@@ -98,8 +98,11 @@ describe("a note's audio back from home (RR6)", () => {
     expect(await askAudio("r1")).toBeNull()
     answer = { status: 404, body: "" }
     expect(await askAudio("r1")).toBeNull()
+    expect(homeHasNoSound("r1")).toBe(true)
+    // Not answered: what home said before is not what it has now.
     answer = new Error("no answer")
     expect(await askAudio("r1")).toBeNull()
+    expect(homeHasNoSound("r1")).toBe(false)
     expect(audioPath("a b")).toBe("/voice-notes/a%20b/audio")
   })
 })
