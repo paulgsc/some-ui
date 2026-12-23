@@ -574,7 +574,9 @@ what home hasn't answered that it holds, a capped cache of home's answers that c
 first out, and what only means something on that phone (`stays`). A screen that needs all of a kind's
 history needs an answer from it (a card's due time, a median), so the cache holds that answer, never
 every record, and an answer the phone doesn't have is shown as unknown. A kind that still keeps every record says so
-in its `keeps`, with what waits and what the phone would lose; that list only shrinks.
+in its `keeps`, with what waits and what the phone would lose. That list only shrinks, and a kind
+leaves it by naming the tests that show its records leave once home holds them. The check holds that
+the list doesn't grow and that those tests exist; that they show it is review's.
 
 **What home holds, the phone lets go** (owner, 2026-12-23, #4276, C2920): "It's on home, so we can
 let it go. … if something is home, then it's not kept on the phone." A recording's audio leaves the
@@ -586,10 +588,10 @@ never a set of its own the phone keeps past home's word.
 `pnpm check:home-kinds` (`scripts/check-home-kinds.ts`, rule in
 `packages/eslint/src/home-kinds.ts`; also in root `pnpm lint`) fails a write route home serves
 that no kind declares, a route the table names that home doesn't serve, a read that isn't a `GET`,
-a reader that doesn't exist, a log with a `DELETE` route (C2532), and a kind kept whole on the phone
-that the base branch doesn't keep so. So a new server write route
-fails the route snapshot's PR until its kind is declared: declare it here in its own PR first, as
-the assurance ledger's modules are placed.
+a reader or a named test that doesn't exist, a log with a `DELETE` route (C2532), and a kind kept
+whole on the phone that the base branch doesn't keep so. So a new server write route fails the route
+snapshot's PR until its kind is declared, and a kind can't be declared before home serves its route:
+land the two in one PR, the kind with the snapshot that brings its route.
 
 Held by: `pnpm check:home-kinds`
 

@@ -63,6 +63,7 @@ const asRow = (id: string, kind: HomeKind): KindRow => ({
   keepsAll: kind.keeps.own.by === "all",
   copy: typeof kind.keeps.cache === "string" ? kind.keeps.cache : null,
   cachedIn: cacheModules(kind) ?? [],
+  proof: kind.keeps.own.by === "unsent" ? kind.keeps.own.proof : null,
   unsaid: [
     ...(kind.keeps.own.by === "all"
       ? Object.entries(kind.keeps.own).flatMap(([field, said]) =>

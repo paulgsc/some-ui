@@ -27,6 +27,7 @@ const CLOCK: KindRow = {
   copy: "clock",
   cachedIn: [],
   unsaid: [],
+  proof: null,
 }
 const REFLECTIONS: KindRow = {
   id: "reflections",
@@ -37,6 +38,7 @@ const REFLECTIONS: KindRow = {
   copy: null,
   cachedIn: ["policy.ts"],
   unsaid: [],
+  proof: ["drain.test.ts"],
 }
 const NOT = {
   "POST /auth/sign-out": "Signing out.",
@@ -140,6 +142,16 @@ describe("findHomeKindDrift", () => {
     expect(drift({ baseKeepsAll: null })).toEqual([])
     expect(
       drift({ kinds: [{ ...CLOCK, keepsAll: false }, REFLECTIONS] })
+    ).toEqual([
+      "clock was kept whole on the phone at the base branch, and now names no test that shows a record leave once home holds it.",
+    ])
+    expect(
+      drift({
+        kinds: [
+          { ...CLOCK, keepsAll: false, proof: ["clock.test.tsx"] },
+          REFLECTIONS,
+        ],
+      })
     ).toEqual([])
   })
 
@@ -167,5 +179,16 @@ describe("findHomeKindDrift", () => {
     expect(
       drift({ kinds: [{ ...CLOCK, unsaid: ["loses"] }, REFLECTIONS] })
     ).toEqual(["clock leaves its loses empty."])
+  })
+
+  it("fails a kind that says its records leave and names no test that shows it", () => {
+    const proving = (proof: ReadonlyArray<string>): ReadonlyArray<string> =>
+      drift({ kinds: [CLOCK, { ...REFLECTIONS, proof }] })
+    expect(proving([])).toEqual([
+      "reflections says the phone keeps only the unsent, and names no test that shows a record leave once home holds it.",
+    ])
+    expect(proving(["drain.ts"])).toEqual([
+      "reflections proves by drain.ts that a record leaves once home holds it, which is no test here.",
+    ])
   })
 })

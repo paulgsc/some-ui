@@ -89,8 +89,11 @@ type HomeKeeps = {
   readonly own:
     /** No store of its own: each write goes at the tap. */
     | { readonly by: "nothing" }
-    /** Only what home hasn't answered that it holds, and `stays`. */
-    | { readonly by: "unsent" }
+    /**
+     * Only what home hasn't answered that it holds, and `stays`: `proof` is
+     * the tests that show a record leave once home holds it, and only then.
+     */
+    | { readonly by: "unsent"; readonly proof: ReadonlyArray<string> }
     /** What home holds too, beyond any cache it names: the debt of #4277. */
     | {
         readonly by: "all"
@@ -154,11 +157,12 @@ export const HOME_KINDS = {
       own: {
         by: "all",
         waits:
-          "A share counts events by their place in this phone's log, so the log can't lose one until a share names its events by id; and which events home holds isn't tied to a pairing.",
+          "A share counts events by their place in this phone's log, so the log can't lose one until a share names its events by id; and which events home holds isn't tied to a pairing (#4282). The briefs it reads are home's too, and nothing bounds them.",
         loses:
           "The files' and journeys' places: a decision told twice, or never.",
       },
-      cache: null,
+      // The digests and runs it reads, home's, beside the log.
+      cache: { at: ["apps/www/src/lib/jobs/model.ts"] },
     },
   },
   aph: {
@@ -171,7 +175,13 @@ export const HOME_KINDS = {
     },
     stays: null,
     keeps: {
-      own: { by: "unsent" },
+      own: {
+        by: "unsent",
+        proof: [
+          "packages/ui/aph/src/lib/__tests__/sync.test.ts",
+          "packages/ui/aph/src/lib/__tests__/home.test.ts",
+        ],
+      },
       cache: { at: ["packages/ui/aph/src/lib/home.ts"] },
     },
   },
@@ -328,7 +338,13 @@ export const HOME_KINDS = {
       at: "apps/www/src/lib/home-link/app-event-lefts.ts",
     },
     stays: null,
-    keeps: { own: { by: "unsent" }, cache: null },
+    keeps: {
+      own: {
+        by: "unsent",
+        proof: ["apps/www/src/lib/home-link/__tests__/app-events.test.ts"],
+      },
+      cache: null,
+    },
   },
   rustRounds: {
     shape: "log",
@@ -493,7 +509,7 @@ export const HOME_KINDS = {
       own: {
         by: "all",
         waits:
-          "The owner's ruling keeps this log on the phone (C2717) until a call moves it. A spoken answer's ticks are taken out before its session goes home, and go in the answer's own note; and the parked rounds and the median pick, read from every session, have to be kept as an answer.",
+          "The owner's ruling keeps this log on the phone (C2717) until their word moves it. A spoken answer's ticks are taken out before its session goes home, and go in the answer's own note; and the parked rounds and the median pick, read from every session, have to be kept as an answer.",
         loses:
           "The ticks of an answer whose note never reached home, a round parked long ago, and how long a pick took at the median.",
       },
@@ -568,7 +584,13 @@ export const HOME_KINDS = {
     stays:
       "The one-tap answers, which never go home. A spoken one's row is kept as its voice note is (`voiceNotes`).",
     keeps: {
-      own: { by: "unsent" },
+      own: {
+        by: "unsent",
+        proof: [
+          "apps/www/src/lib/home-link/__tests__/drain.test.ts",
+          "apps/www/src/lib/session-reflection/__tests__/store.test.ts",
+        ],
+      },
       cache: {
         at: ["apps/www/src/lib/session-reflection/policy.ts"],
       },
@@ -624,7 +646,14 @@ export const HOME_KINDS = {
     },
     stays: null,
     keeps: {
-      own: { by: "unsent" },
+      own: {
+        by: "unsent",
+        proof: [
+          "packages/ui/soundbites/src/lib/__tests__/policy.test.ts",
+          "apps/www/src/lib/leetype-takes/index.test.ts",
+          "apps/www/src/lib/home-link/__tests__/drain.test.ts",
+        ],
+      },
       cache: {
         at: [
           "packages/ui/soundbites/src/lib/policy.ts",

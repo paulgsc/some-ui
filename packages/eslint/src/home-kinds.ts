@@ -11,7 +11,7 @@
 // each copy of home's has one kind and each kind read back as a copy has one;
 // and no kind is kept whole on the phone that the base branch didn't keep so
 // (C2923). What it cannot hold: that a reader merges what it reads by id,
-// that a screen shows it, or that a store keeps what its kind says, which the
+// that a screen shows it, or that the test a kind names shows its records leave, which the
 // kind's own tests and review do.
 // A new write route on home fails it until it is declared: the route
 // snapshot's PR then names the kind it belongs to.
@@ -36,6 +36,8 @@ export type KindRow = {
   readonly cachedIn: ReadonlyArray<string>
   /** What the table has to say in words, and doesn't (`waits`, `loses`, an empty `at`). */
   readonly unsaid: ReadonlyArray<string>
+  /** The tests that show a record leave the phone once home holds it; null where the kind doesn't say one does. */
+  readonly proof: ReadonlyArray<string> | null
 }
 
 const WRITES = new Set(["PUT", "POST", "PATCH", "DELETE"])
@@ -87,8 +89,25 @@ export function findHomeKindDrift(input: {
     for (const path of kind.cachedIn)
       if (!input.exists(path))
         problems.push(`${kind.id} is cached in ${path}, which doesn't exist.`)
+    for (const path of kind.proof ?? [])
+      if (!/\.test\.tsx?$/.test(path) || !input.exists(path))
+        problems.push(
+          `${kind.id} proves by ${path} that a record leaves once home holds it, which is no test here.`
+        )
+    if (kind.proof?.length === 0)
+      problems.push(
+        `${kind.id} says the phone keeps only the unsent, and names no test that shows a record leave once home holds it.`
+      )
     for (const field of kind.unsaid)
       problems.push(`${kind.id} leaves its ${field} empty.`)
+    if (
+      !kind.keepsAll &&
+      kind.proof === null &&
+      input.baseKeepsAll?.has(kind.id) === true
+    )
+      problems.push(
+        `${kind.id} was kept whole on the phone at the base branch, and now names no test that shows a record leave once home holds it.`
+      )
     if (kind.keepsAll && input.baseKeepsAll?.has(kind.id) === false)
       problems.push(
         `${kind.id} keeps every record on the phone for good, which the base branch doesn't: home is the store, and a phone keeps what it hasn't sent and a capped cache (C2923).`
