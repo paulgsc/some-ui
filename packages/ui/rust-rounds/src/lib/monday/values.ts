@@ -272,8 +272,8 @@ const ParagraphSchema = z
   )
 
 /**
- * What the on-call routine writes for a day's reflections on readings (RR40,
- * C2755): one reply for each, by its ask.
+ * What the routine writes for a day's reflections on readings (RR40, C2755,
+ * C2757): one reply for each, by its ask.
  */
 export const ReplyValuesSchema = z.strictObject({
   schema: z.literal(REPLY_SCHEMA),

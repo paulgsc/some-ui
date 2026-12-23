@@ -16,6 +16,11 @@ import { readDay } from "."
 const { id: WEEK, tickets } = TALLOWBROOK_WEEK_FILE
 const TICKET = tickets[0]?.id ?? ""
 const NOW = new Date("2027-01-13T14:10:00Z")
+const DUE = {
+  now: NOW,
+  takes: "due",
+  rustcRuns: () => Promise.resolve(),
+} as const
 const REF = `${WEEK}:${TICKET}:reading:1:2027-01-12T17:00:00.000Z`
 
 const stamp = (n: number): string => `rust-20270112T17000000${n}Z`
@@ -149,7 +154,7 @@ describe("reading a day's reflections", () => {
       )
     })
     vi.stubGlobal("fetch", host)
-    const day = await readDay(mailbox, NOW)
+    const day = await readDay(mailbox, DUE)
     expect(day.due).toMatchObject([
       {
         ask: stamp(1),
@@ -172,7 +177,7 @@ describe("reading a day's reflections", () => {
     const late = `${WEEK}:${TICKET}:reading:1:2027-01-13T12:30:00.000Z`
     const { waiting } = await readDay(
       mailboxOf({ ...FOLDERS, prompt: [asked(1, { ref: late })] }),
-      NOW
+      DUE
     )
     expect(waiting).toHaveLength(1)
     // Put on the 13th; the one before it, on the 12th, is not looked at.
@@ -202,7 +207,7 @@ describe("reading a day's reflections", () => {
           heard("restored-1", "2026-w47:QM-311", "From long ago."),
         ],
       }),
-      NOW
+      DUE
     )
     expect(due).toMatchObject([
       {
@@ -219,8 +224,50 @@ describe("reading a day's reflections", () => {
       .mockResolvedValueOnce(new Response("404", { status: 404 }))
       .mockRejectedValueOnce(new TypeError("fetch failed"))
     vi.stubGlobal("fetch", host)
-    const { due } = await readDay(mailbox, NOW)
+    const { due } = await readDay(mailbox, DUE)
     expect(due.map(({ reading }) => reading.chapter)).toEqual([null])
     expect(host).toHaveBeenCalledTimes(2)
+  })
+
+  it("takes up every open one on Monday, due or not (C2757)", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("no")))
+    const early = mailboxOf({
+      ...FOLDERS,
+      prompt: [asked(2, { due: "2027-01-14T14:00:00Z" })],
+    })
+    expect(await readDay(early, DUE)).toMatchObject({ due: [], later: 1 })
+    expect(await readDay(early, { ...DUE, takes: "every" })).toMatchObject({
+      due: [{ ask: stamp(2) }],
+      later: 0,
+    })
+  })
+
+  it("replies to none and refuses none where a program can't run (C2757)", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("no")))
+    const rustcRuns = vi.fn().mockRejectedValue(new Error("nothing was run"))
+    const on = (n: number): Mailbox =>
+      mailboxOf({
+        ...FOLDERS,
+        prompt: [
+          asked(1, { ref: REF.replace("reading:1", `reading:${n}`) }),
+          asked(2),
+        ],
+      })
+    // One to reply to, and one that would be refused for its missing reading.
+    for (const n of [1, 9])
+      for (const takes of ["due", "every"] as const)
+        await expect(
+          readDay(on(n), { ...DUE, takes, rustcRuns })
+        ).rejects.toThrow("nothing was run")
+    // With none to take up, rustc isn't asked for.
+    rustcRuns.mockClear()
+    expect(
+      await readDay(mailboxOf({ ...FOLDERS, prompt: [asked(3)] }), {
+        ...DUE,
+        takes: "every",
+        rustcRuns,
+      })
+    ).toMatchObject({ due: [], refused: [], waiting: [] })
+    expect(rustcRuns).not.toHaveBeenCalled()
   })
 })

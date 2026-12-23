@@ -1,8 +1,9 @@
 /**
  * The replies to a day's reflections on readings (RR40, paulgsc/some-ui#4156;
- * C2755), the on-call routine's code around the one thing the model writes.
+ * C2755, C2757), the on-call routine's code around the one thing the model writes.
  *
- * - `dayOf` reads the `reading` asks that are due and unanswered, and lays
+ * - `dayOf` reads the `reading` asks that are unanswered and taken up now
+ *   (`takenUp`: those due, or every one on Monday), and lays
  *   out each with what the owner said, what they read, and the whole ticket it
  *   was read beside, whose results a reply must not give away, so the model
  *   looks nothing up. What can't have a reply is said with why: a reflection home
@@ -58,16 +59,23 @@ const ReflectionSchema = z.object({
 export const DaySchema = z.object({
   /** When the asks were read: the moment every answer carries, so writing them again changes none already put. */
   asOf: z.iso.datetime(),
-  /** Each reflection owed a reply, the earliest due first. */
+  /** Each reflection owed a reply now, the earliest due first. */
   due: z.array(ReflectionSchema),
   /** Asks that can have no reply, each with the note its answer carries. */
   refused: z.array(z.object({ ask: AskStampSchema, note: z.string() })),
   /** Asks that get no answer yet, and why. */
   waiting: z.array(z.object({ ask: AskStampSchema, why: z.string() })),
-  /** How many are not due yet. */
+  /** How many are left for the run at their time. */
   later: z.int(),
 })
 export type Day = z.infer<typeof DaySchema>
+
+/** Which unanswered asks a run takes up: those whose time has come, or every one, as Monday's does (C2757). */
+export type TakesUp = "due" | "every"
+
+/** Whether a run at `now` takes up an ask due at `due`. */
+export const takenUp = (due: string, takes: TakesUp, now: Date): boolean =>
+  takes === "every" || Date.parse(due) <= now.getTime()
 
 /** The asks for a reply in `prompts` that `brief` holds no answer to; any other file is passed over. */
 export const readingAsks = (
@@ -96,6 +104,7 @@ export function dayOf({
   transcripts,
   chapters,
   now,
+  takes = "due",
 }: {
   readonly prompts: ReadonlyArray<MailboxFile>
   readonly brief: ReadonlyArray<MailboxFile>
@@ -103,6 +112,7 @@ export function dayOf({
   /** A week's published chapters; none when they can't be read. */
   readonly chapters: (week: string) => ReadonlyArray<Chapter>
   readonly now: Date
+  readonly takes?: TakesUp
 }): Day {
   const held = briefWeeks(brief)
   const newer = new Set(newerRevisions(held).map(({ week }) => week))
@@ -175,7 +185,7 @@ export function dayOf({
     later: 0,
   }
   for (const ask of asks) {
-    if (Date.parse(ask.due) > now.getTime()) {
+    if (!takenUp(ask.due, takes, now)) {
       day.later += 1
       continue
     }

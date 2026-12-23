@@ -1,7 +1,7 @@
 /**
  * The Monday routine's code (RR18, paulgsc/some-ui#2693): `pull`, `prepare`,
  * `finish` and `put`, and the on-call routine's `fold` (RR34, C2565),
- * `reflections` and `reply` (RR40, C2755).
+ * `reflections` and `reply` (RR40, C2755, C2757), which Monday's run uses too.
  * `ROUTINE.md` says when each runs; the model only writes the values file
  * between `prepare` and `finish`, the fold's before `fold`, and the replies
  * between `reflections` and `reply`.
@@ -25,6 +25,7 @@ import { heldRuns } from "@rust-rounds/lib/monday/held-runs"
 import { notesNamed } from "@rust-rounds/lib/monday/mailbox"
 import { heldBack, inPutOrder } from "@rust-rounds/lib/monday/put-order"
 import { indexWeeks, WeekRecordSchema } from "@rust-rounds/lib/monday/record"
+import type { TakesUp } from "@rust-rounds/lib/monday/reply"
 import { answersOf, DaySchema } from "@rust-rounds/lib/monday/reply"
 import {
   recorded,
@@ -66,7 +67,7 @@ const USAGE = [
   "       monday prepare --from <dir> [--now <instant>] [--repo <owner/repo>=<clone>]…",
   "       monday finish --from <dir>",
   "       monday fold --from <dir> [--now <instant>] [--repo <owner/repo>=<clone>]…",
-  "       monday reflections --to <dir> [--now <instant>]",
+  "       monday reflections --to <dir> [--every] [--now <instant>]",
   "       monday reply --from <dir>",
   "       monday put --from <dir> [--testing <clone of paulgsc/testing>]",
 ]
@@ -280,6 +281,23 @@ async function runPrograms(
     })
   }
   return runs
+}
+
+/** Ends the command unless the least program compiles and runs here, apart. */
+async function rustcRuns(): Promise<void> {
+  await apart(async ({ work, run }) => {
+    await writeFile(join(work, "main.rs"), "fn main() {}\n")
+    const compile = run(
+      ["rustc", "main.rs", ...RUSTC_FLAGS, "-o", "main"],
+      COMPILE_SECONDS
+    )
+    const ran = compile.status === 0 ? run(["./main"], RUN_SECONDS) : compile
+    if (ran.status !== 0)
+      fail([
+        "nothing was run: rustc can't compile and run a program here",
+        ran.stderr.trim(),
+      ])
+  })
 }
 
 /** How long a program may take to compile. */
@@ -535,8 +553,16 @@ async function writeOut(
 const REFLECTIONS = "reflections.json"
 
 /** The day's reflections, each with what was said and what was read, into `<run>/reflections.json`. */
-async function reflectionsTo(dir: string, now: Date): Promise<void> {
-  const day = await readDay(mailboxFromEnv(), now)
+async function reflectionsTo(
+  dir: string,
+  now: Date,
+  takes: TakesUp
+): Promise<void> {
+  const day = await readDay(mailboxFromEnv(), {
+    now,
+    takes,
+    rustcRuns,
+  })
   await mkdir(dir, { recursive: true })
   await writeFile(join(dir, REFLECTIONS), jsonText(day))
   console.log(
@@ -630,6 +656,7 @@ await runCommand(async () => {
       now: { type: "string" },
       repo: { type: "string", multiple: true },
       testing: { type: "string" },
+      every: { type: "boolean" },
     },
   })
   const [command] = positionals
@@ -656,7 +683,11 @@ await runCommand(async () => {
     }
     case "reflections": {
       if (values.to === undefined) fail(USAGE)
-      return reflectionsTo(here(values.to), instantOf(values.now))
+      return reflectionsTo(
+        here(values.to),
+        instantOf(values.now),
+        values.every === true ? "every" : "due"
+      )
     }
     case "reply": {
       if (values.from === undefined) fail(USAGE)

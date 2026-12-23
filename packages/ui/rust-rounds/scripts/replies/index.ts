@@ -11,8 +11,8 @@ import {
 } from "@rust-rounds/lib/formats/chapter"
 import type { MailboxFile } from "@rust-rounds/lib/monday/bundle"
 import { TranscriptSchema } from "@rust-rounds/lib/monday/record"
-import type { Day } from "@rust-rounds/lib/monday/reply"
-import { dayOf, readingAsks } from "@rust-rounds/lib/monday/reply"
+import type { Day, TakesUp } from "@rust-rounds/lib/monday/reply"
+import { dayOf, readingAsks, takenUp } from "@rust-rounds/lib/monday/reply"
 import { takeOf } from "@rust-rounds/lib/week-play/take-of"
 import { TESTING_DATA } from "@some-ui/video-render"
 import type { Listed, Mailbox } from "@some-ui/video-render/node"
@@ -85,8 +85,24 @@ async function chaptersOf(week: string): Promise<ReadonlyArray<Chapter>> {
   return []
 }
 
-/** The day's reflections as they stand in the mailbox at `now`. */
-export async function readDay(mailbox: Mailbox, now: Date): Promise<Day> {
+/**
+ * The day's reflections as they stand in the mailbox at `now`. A reply may
+ * say how some Rust behaves, so a run that can't run a program gives none and
+ * refuses none (C2757): with any ask to take up, `rustcRuns` is asked first,
+ * and what it throws ends the read, leaving every ask open.
+ */
+export async function readDay(
+  mailbox: Mailbox,
+  {
+    now,
+    takes,
+    rustcRuns,
+  }: {
+    readonly now: Date
+    readonly takes: TakesUp
+    readonly rustcRuns: () => Promise<unknown>
+  }
+): Promise<Day> {
   const prompts = await filesOf(
     mailbox,
     "prompt",
@@ -95,9 +111,10 @@ export async function readDay(mailbox: Mailbox, now: Date): Promise<Day> {
   const inBrief = await list(mailbox, "brief")
   // An answer's name alone says its ask is answered.
   const answers = inBrief.map(({ name }) => ({ name, body: null }))
-  const due = readingAsks(prompts, answers).filter(
-    (ask) => Date.parse(ask.due) <= now.getTime()
+  const due = readingAsks(prompts, answers).filter((ask) =>
+    takenUp(ask.due, takes, now)
   )
+  if (due.length > 0) await rustcRuns()
   const transcripts = await transcriptsOf(
     mailbox,
     due.map(({ ref }) => ref)
@@ -121,5 +138,6 @@ export async function readDay(mailbox: Mailbox, now: Date): Promise<Day> {
     transcripts,
     chapters: (week) => weeks.get(week) ?? [],
     now,
+    takes,
   })
 }

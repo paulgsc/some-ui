@@ -27,9 +27,9 @@ heard in each take.
    (`curl --proto '=https' -sSf https://sh.rustup.rs | sh -s -- -y`). Home
    records with `--edition 2024 -C opt-level=0`, and so does `finish`.
    `finish` and `fold` run every program where this environment is out of
-   its reach (#4116), which needs root. If either says `nothing was run`,
-   stop: put nothing, answer no ask, and say so in the summary with what it
-   printed.
+   its reach (#4116), which needs root, and `reflections` makes sure it could
+   when a reply is owed. If any of them says `nothing was run`, stop: put
+   nothing, answer no ask, and say so in the summary with what it printed.
 3. `JOBS_MAILBOX_URL` and `JOBS_MAILBOX_TOKEN` are set in this environment.
    Never print the token, and never turn on shell tracing. If either is
    unset, stop: say so in the summary and put nothing.
@@ -113,19 +113,18 @@ outside the checkout as `<run>`.
    next week first, then each essay, in `brief`, then publishes the week's
    readings (below). `201` and `200` are success. Report any other
    answer in the summary and don't retry.
-6. **Reply to reflections,** even when nothing above was owed: any that is
-   due and still unanswered, by "Replying to reflections" under "On call",
-   in a new `<run>` of its own. Home's ringer may be off, or have given up
-   on one it heard late. A run that "Before you start" stops does none of
-   this and refuses none: each ask stays open, and a later run answers it.
-   Then go on to step 7.
+6. **Reply to reflections,** even when nothing above was owed: every one
+   still unanswered, whatever its due time, by "Replying to reflections"
+   under "On call", in a new `<run>` of its own. Home's ringer may be off, or
+   have given up on one it heard late, and Sunday's are due only after this
+   run. Then go on to step 7.
 7. **Summarize:** list each file put with its answer, each week `waiting`
    and why, each focus folded and its ticket, any focus left for a later
    Monday (`notFolded`, offered again while home's index holds its week) or
    that home heard nothing in (`unheardFocus`), any
    pasted error the bundle couldn't seed (`notSeeded`), each reflection
    replied to, refused, waiting or answered `409`, and anything you
-   skipped. If no week or essay was owed and no reflection was due, say so
+   skipped. If no week or essay was owed and no reflection was open, say so
    in one line.
 
 ### The week's readings
@@ -569,8 +568,8 @@ What starts it is only a nudge. The asks are in the mailbox, and you read them
 there:
 
 1. Run `date -u` and keep what it prints: it is when you started. Then do
-   "Before you start" above. You need rustc only if a step below runs a
-   program.
+   "Before you start" above. You need rustc if a step below runs a program,
+   and to reply to a reflection.
 2. List the mailbox's `prompt` folder (live items, paged with `after` as the
    highest `seq` seen). A Rust Rounds ask is `rust-<stamp>.prompt.json`,
    holding `{"schema":"some-ui.rust-ask/1","prompt","ask","due","ref"}`:
@@ -626,8 +625,9 @@ there:
    - each due ask waiting on its paste or take, by its stamp;
    - each ask you answered by its stamp and `ask`, and what you put (for a
      focus, the revision's name and the ticket it added);
-   - each reflection replied to, by its stamp and what was read, and each
-     refused or waiting, with the reason `reflections` printed;
+   - each reflection replied to, by its stamp and what was read (never what
+     was said or replied), and each refused or waiting, with the reason
+     `reflections` printed;
    - each focus waiting on its week, by its stamp (none open yet);
    - for each kind with no steps yet, how many of its asks are due and
      unanswered, and the stamp of the one whose `due` is latest;
@@ -703,14 +703,22 @@ you can't see which ones the owner has started, so you change none.
 ### Replying to reflections
 
 A `reading` ask is a reflection the owner said out loud while reading one of
-the week's short readings (RR40, #4156, C2755): something that confused them, a
-question, or the idea said back in their own words, to hear whether they have
-it. The phone makes every one of a day's due at 06:00 the next morning, so one
+the week's short readings (RR40, #4156, C2755, C2757): something that confused
+them, a question, or the idea said back in their own words, to hear whether
+they have it. The phone makes every one of a day's due at 06:00 the next morning, so one
 run answers them together. The reply shows under the reading on their phone.
-This needs no rustc and no clone of the server.
+This needs no clone of the server.
 
-1. `pnpm monday reflections --to <run>` into a new `<run>`. It finds the
-   asks that are due, and writes `<run>/reflections.json`: under `due`, each
+Your reply goes only into the answer in the mailbox. What they said is for
+that reply, and for Monday's `prepare`, which reads it itself. Neither ever
+goes into the summary, an issue, a commit or `paulgsc/testing`.
+
+1. `pnpm monday reflections --to <run>` into a new `<run>`; on Monday add
+   `--every`, which takes those not due yet too. With any to take up, it
+   first compiles and runs a tiny program, since a reply may say how some Rust
+   behaves. If it says `nothing was run`, reply to none and refuse none, as
+   "Before you start" says: each ask stays open, and a later run answers it.
+   Else it writes `<run>/reflections.json`: under `due`, each to reply to now,
    with what was read (its place in the ticket, title, link, passage and
    plain words), what home heard them say, and its whole ticket, so you know
    what to keep back. It also says which can have no reply, and
