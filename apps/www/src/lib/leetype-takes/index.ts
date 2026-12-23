@@ -6,7 +6,8 @@
  * text when it was typed. Both go home (HF5, #2180): each take as a voice
  * note and each note as a study note (`lib/home-link/voice-copy` and the
  * drain's `./notes`), and the study-context export carries a copy of both.
- * Each list keeps forty: past it, a new one makes room by letting go the
+ * A take's audio leaves once home holds it, its row staying (LG1, #4276).
+ * Each list keeps forty rows: past it, a new one makes room by letting go the
  * oldest home holds, and is refused while home holds none. Phone-only
  * (`build.paths.ts`).
  */

@@ -15,7 +15,7 @@ import type { SoundbitesProps } from "@soundbites/components/soundbites"
 import { Soundbites } from "@soundbites/components/soundbites"
 import { soundbitesOweMarks } from "@soundbites/lib/aside-marks"
 import { formatWhen } from "@soundbites/lib/format"
-import { soundbitesAtHome } from "@soundbites/lib/home-held"
+import { soundbiteAudioFrom, soundbitesAtHome } from "@soundbites/lib/home-held"
 import type { SoundbiteSituation } from "@soundbites/lib/machine"
 import { bite, memoryStore } from "@soundbites/lib/memory-store"
 import { TAKE_TICK_MS } from "@soundbites/lib/policy"
@@ -738,5 +738,25 @@ describe("Soundbites", () => {
     expect(await screen.findByText(W.earlier(1))).toBeInTheDocument()
     expect(kept.get("only")?.bite.standing).toBe("earlier")
     expect(kept.size).toBe(2)
+  })
+
+  it("keeps one whose audio left for home listed, and plays it from there, saying so when home gives none (LG1, #4276)", async () => {
+    const asked: Array<string> = []
+    let heard: Blob | null = null
+    soundbiteAudioFrom((id) => {
+      asked.push(id)
+      return Promise.resolve(heard)
+    })
+    homeHolds(() => true)
+    const { store, on } = setup({ kept: [bite("a", 5)] })
+    await settle(() => void store.letGoOnHome(["a"]))
+    expect(rows()).toHaveLength(1)
+    await tap(W.rowLabel(W.play, 12_000))
+    expect(await screen.findByText(W.unplayableAway)).toBeInTheDocument()
+    heard = new Blob(["home's"])
+    await tap(W.rowLabel(W.play, 12_000))
+    await waitFor(() => expect(on.player.playing()).toBe(1))
+    expect(asked).toEqual(["a", "a"])
+    soundbiteAudioFrom(() => Promise.resolve(null))
   })
 })

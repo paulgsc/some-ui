@@ -278,10 +278,12 @@ beforeAll(async () => {
         }
       },
       letGoDeleted: () => Promise.resolve(),
+      letGoOnHome: () => Promise.resolve(),
     },
     atHome: (next): void => {
       fakes.bitesHeld.push(next)
     },
+    audioFrom: () => undefined,
   })
   homeLink()
   await vi.waitFor(() => {

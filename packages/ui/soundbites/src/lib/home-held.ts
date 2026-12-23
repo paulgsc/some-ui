@@ -46,3 +46,16 @@ export const homeHeld = {
     }
   },
 }
+
+/** A soundbite's audio from home; none until the home link says how. */
+let fromHome: (id: string) => Promise<Blob | null> = () => Promise.resolve(null)
+
+/** The home link says how to hear a soundbite whose audio left this phone. */
+export function soundbiteAudioFrom(
+  next: (id: string) => Promise<Blob | null>
+): void {
+  fromHome = next
+}
+
+/** Soundbite `id`'s audio from home; null when home doesn't give it. */
+export const audioFromHome = (id: string): Promise<Blob | null> => fromHome(id)

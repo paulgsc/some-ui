@@ -418,6 +418,10 @@ export function homeHolds(take: ProjectTake): boolean {
   return take.keptBy.includes("home")
 }
 
+/** Whether take can be heard: from this phone, or from home once it left (LG1). */
+export const canHear = (take: ProjectTake): boolean =>
+  take.onPhone || (homeHolds(take) && take.deletedAt === undefined)
+
 /** Why the audio of take `id` can't leave the phone, or null if it can (LG1). */
 function letGoRefusal(project: Project, id: string): Refusal | null {
   const take = project.takes.find((each) => each.id === id)

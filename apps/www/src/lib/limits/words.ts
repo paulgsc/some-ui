@@ -76,9 +76,13 @@ const kept = (count: string, limit: string): string =>
 export const using = (count: string, limit: string): string =>
   `Using ${count} of ${limit}`
 
-/** What a recording kept until home has it does at its limit. */
-const MAKES_ROOM =
-  "A new one replaces the oldest that home already has. While home has none of them, the new one isn't kept, and the screen you record on says so."
+/** Where a store of recordings stands: only those home doesn't have count. */
+const waiting = (count: string, limit: string): string =>
+  `${count} of ${limit} waiting for home`
+
+/** What a store of recordings does at its limit. */
+const UNTIL_HOME =
+  "Each leaves this phone once home has it, so only those home doesn't have count. Past the limit, a new one isn't kept, and the screen you record on says so."
 
 /**
  * Why a row opens no page (#3976): said under it, so a row that names
@@ -137,31 +141,31 @@ export const PHONE_LIMITS = {
   },
   sceneNotes: {
     what: "Scene notes said aloud",
-    standing: kept,
-    atLimit: "makes-room",
+    standing: waiting,
+    atLimit: "refused",
     key: SEND_HOME,
-    then: "A new note replaces the oldest that home already has and the next scene no longer holds. While there is none, the new one isn't kept, and the screen you record on says so. The next scene holds up to five.",
+    then: `${UNTIL_HOME} The next scene holds up to five.`,
   },
   lensTakes: {
     what: "Grammar lens takes",
-    standing: kept,
-    atLimit: "makes-room",
+    standing: waiting,
+    atLimit: "refused",
     key: SEND_HOME,
-    then: MAKES_ROOM,
+    then: UNTIL_HOME,
   },
   hunchTakes: {
     what: "Things you said to the shop",
-    standing: kept,
-    atLimit: "makes-room",
+    standing: waiting,
+    atLimit: "refused",
     key: SEND_HOME,
-    then: MAKES_ROOM,
+    then: UNTIL_HOME,
   },
   dayTakes: {
     what: "Days you said for Clock",
-    standing: kept,
-    atLimit: "makes-room",
+    standing: waiting,
+    atLimit: "refused",
     key: SEND_HOME,
-    then: MAKES_ROOM,
+    then: UNTIL_HOME,
   },
   lensRecord: {
     what: "Grammar lens answers, line by line",
@@ -172,10 +176,10 @@ export const PHONE_LIMITS = {
   },
   leetypeTakes: {
     what: "LeetType spoken answers",
-    standing: kept,
-    atLimit: "makes-room",
+    standing: waiting,
+    atLimit: "refused",
     key: SEND_HOME,
-    then: MAKES_ROOM,
+    then: UNTIL_HOME,
   },
   leetypeNotes: {
     what: "What each LeetType answer answered",
@@ -186,31 +190,31 @@ export const PHONE_LIMITS = {
   },
   ideaTakes: {
     what: "Answers to questions about an idea",
-    standing: kept,
-    atLimit: "makes-room",
+    standing: waiting,
+    atLimit: "refused",
     key: SEND_HOME,
-    then: MAKES_ROOM,
+    then: UNTIL_HOME,
   },
   ideaBundleTakes: {
     what: "A new idea's answers",
-    standing: kept,
-    atLimit: "makes-room",
+    standing: waiting,
+    atLimit: "refused",
     key: SEND_HOME,
-    then: `${MAKES_ROOM} Answers waiting to be sent stay on this phone until you send the idea.`,
+    then: `${UNTIL_HOME} Answers waiting to be sent stay on this phone until you send the idea.`,
   },
   ideaRedoTakes: {
     what: "An idea's answers said again",
-    standing: kept,
-    atLimit: "makes-room",
+    standing: waiting,
+    atLimit: "refused",
     key: SEND_HOME,
-    then: MAKES_ROOM,
+    then: UNTIL_HOME,
   },
   libraryTakes: {
     what: "Takes with no scene yet",
-    standing: kept,
-    atLimit: "makes-room",
+    standing: waiting,
+    atLimit: "refused",
     key: SEND_HOME,
-    then: MAKES_ROOM,
+    then: UNTIL_HOME,
   },
   videoNotes: {
     what: "Notes on the video or audio you're on",

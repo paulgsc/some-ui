@@ -28,7 +28,12 @@ import { sendStationMoves } from "./take-stations"
 import { phoneVideos, sendVideos } from "./videos"
 import { candidates } from "./voice-candidates"
 import { copyPasses, copyRunning, copySoon } from "./voice-copy"
-import { letGoDeleted, readyToLetGo, settleRefused } from "./voice-let-go"
+import {
+  letGoDeleted,
+  letGoWentAtClose,
+  readyToLetGo,
+  settleRefused,
+} from "./voice-let-go"
 import { marksSendable } from "./voice-marks-owed"
 import { letGoRefused } from "./went-at-close"
 
@@ -117,6 +122,12 @@ export async function sendVoice(
           send,
           {
             letGo: letGoDeleted,
+            // Paired with another home since: this one's word is not its.
+            letGoWent: async (went) => {
+              const now = pairing()
+              if (now.kind === "paired" && now.id === at.pairing)
+                await letGoWentAtClose(went)
+            },
             settle: (went) => settleRefused(went, at.pairing),
           },
           of,

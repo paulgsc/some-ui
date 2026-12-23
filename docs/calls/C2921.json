@@ -1,0 +1,30 @@
+{
+  "id": "C2921",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/home-link/voice-let-go.ts",
+    "some-ui:apps/www/src/lib/audio-leaves/index.ts",
+    "some-ui:apps/www/src/lib/home-link/went-at-close.ts",
+    "some-ui:packages/ui/soundbites/src/lib/project/let-go.ts",
+    "some-ui:apps/www/src/routes/_dashboard/_apk/-phone-stores.ts",
+    "some-ui:apps/www/src/lib/home-link/kinds.ts"
+  ],
+  "chose": "Claude's reading of C2920 for recordings; the small text records follow in a change of their own. A recording's audio leaves the phone once home has answered that it holds that very recording (its SHA-256, under this pairing), for every kind, the whole backlog at the next start of the app, with nothing asked of home first. Its row stays, with its words and length, and plays from home. A row leaves only at its store's cap, the oldest home holds. What home hasn't confirmed, refused, or waits for its Send stays. No recording is cached on the phone, so one that has left can't be played away from home, and its Play says so. An interview take home let go of itself at its week's close leaves too, on home's word that it did, and its sound is then gone everywhere, its words staying. In Studio, a phone where no choice was made in Settings follows home's word; a choice made stands. The soundbites' and Studio's stores are opened at the app's start, so theirs leave without their page being opened. A home put back from an older backup no longer has the recordings made after it, and the phone no longer has them to send again. It moves C2813; and, for recordings, C2532's \"kept for good on the phone\" as the kinds table had it, and C565 for the phone's own copy.",
+  "options": [
+    "let the audio go on home's answer, keep the row, and cache nothing (chosen)",
+    "keep the last few recordings on the phone to play away from home",
+    "let the row go with the audio, so the lists on the phone empty as home takes things",
+    "ask home again for each recording before its copy goes"
+  ],
+  "gray": "The owner's words settle that what home holds leaves the phone. They don't say whether the row goes too, what plays away from home, whether Studio's unanswered choice still holds takes back, or what a restored home loses; they would notice each.",
+  "undo": "Give a kind's member in `LETS_GO` (lib/home-link/voice-let-go.ts) a condition of its own; audio already let go plays from home and comes back to no phone.",
+  "refs": [
+    "#4276",
+    "#4279",
+    "#4245",
+    "#3997",
+    "#2401"
+  ],
+  "moves": "C2813"
+}

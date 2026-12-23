@@ -55,6 +55,9 @@ const REFLECTION_MAY_IMPORT = [
   // SWP1: notes on this phone the ids of recordings being let go; it sends
   // nothing.
   "lib/sound-let-go$",
+  // AL1: lets a recording's audio leave this phone on home's word; it sends
+  // nothing.
+  "lib/audio-leaves$",
   "components/reflection",
   "components/player/toggle-chips$",
 ]

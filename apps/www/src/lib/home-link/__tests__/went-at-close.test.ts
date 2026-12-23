@@ -3,7 +3,7 @@
  *
  * IA2: home answers `deleted_for_good` both for a take the owner deleted and
  * for one whose recording alone it let go of as an interview week closed. The
- * phone's copy of the second is the last, and stays.
+ * phone's copy of either goes, each as what became of it (C2920).
  */
 import type { HomeAnswer, HomeCall } from "@some-ui/core-utils"
 import { describe, expect, it } from "vitest"
@@ -24,11 +24,13 @@ async function run(
   kept: HomeAnswer
 ): Promise<{
   gone: Array<string>
+  went: Array<string>
   settled: Array<string>
   heldBack: ReadonlyArray<string>
   asked: ReadonlyArray<string>
 }> {
   const gone: Array<string> = []
+  const went: Array<string> = []
   const settled: Array<string> = []
   const asked: Array<string> = []
   const heldBack = new Map<string, "unready" | "failed">()
@@ -69,6 +71,10 @@ async function run(
               gone.push(...ids)
               return Promise.resolve(true)
             },
+            letGoWent: (ids) => {
+              went.push(...ids)
+              return Promise.resolve()
+            },
             settle: (ids) => {
               settled.push(...ids)
             },
@@ -82,15 +88,16 @@ async function run(
     "p1"
   )
   expect(answers).toEqual([])
-  return { gone, settled, heldBack: [...heldBack.keys()], asked }
+  return { gone, went, settled, heldBack: [...heldBack.keys()], asked }
 }
 
 const WENT = { id: "t1", recordingLetGoAt: "2026-11-23T08:00:00.000Z" }
 
 describe("IA2: an interview take home refuses as deleted for good", () => {
-  it("stays here, sent no more, when home let only its recording go", async () => {
+  it("lets its audio go, not said deleted, and is sent no more, when home let only its recording go", async () => {
     expect(await run("interview", listed(WENT))).toEqual({
       gone: [],
+      went: ["t1"],
       settled: ["t1"],
       heldBack: [],
       asked: ["/voice-notes/kept?of=interview&note=t1"],
@@ -100,7 +107,7 @@ describe("IA2: an interview take home refuses as deleted for good", () => {
   it("goes when home doesn't name it: the owner deleted it", async () => {
     expect(
       await run("interview", listed({ ...WENT, id: "another" }))
-    ).toMatchObject({ gone: ["t1"], settled: [], heldBack: [] })
+    ).toMatchObject({ gone: ["t1"], went: [], settled: [], heldBack: [] })
   })
 
   it.each([
@@ -112,6 +119,7 @@ describe("IA2: an interview take home refuses as deleted for good", () => {
   ])("stays and waits for another launch when home %s", async (_why, kept) => {
     expect(await run("interview", kept)).toMatchObject({
       gone: [],
+      went: [],
       settled: [],
       heldBack: ["t1"],
     })
@@ -122,6 +130,7 @@ describe("IA2: an interview take home refuses as deleted for good", () => {
     async (of) => {
       expect(await run(of, listed(WENT))).toEqual({
         gone: ["t1"],
+        went: [],
         settled: [],
         heldBack: [],
         asked: [],

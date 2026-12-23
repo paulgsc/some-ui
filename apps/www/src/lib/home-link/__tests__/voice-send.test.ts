@@ -145,6 +145,11 @@ vi.mock("@/lib/reflection-voice", () => ({
   onAudioSettled: () => (): void => undefined,
   reflectionAudio: (): unknown => ({ get: () => Promise.resolve(null) }),
   reflectionNotesKept: (): void => undefined,
+  reflectionAudioFrom: (): void => undefined,
+  reflectionsLeaving: {
+    letGo: (): Promise<void> => Promise.resolve(),
+    letGoDeleted: (): Promise<void> => Promise.resolve(),
+  },
 }))
 vi.mock("@/lib/scene-voice", () => ({
   phoneSceneVoice: (): unknown => ({
@@ -157,6 +162,7 @@ vi.mock("@/lib/scene-voice", () => ({
       Promise.resolve(id === "s1" ? new Blob(["s"]) : null),
   },
   sceneNotesKept: (): void => undefined,
+  sceneNotesFrom: (): void => undefined,
 }))
 vi.mock("@/lib/voice-home", () => ({
   phoneVoiceHome: (): VoiceHome | null => fakes.home,
@@ -825,10 +831,12 @@ describe("the soundbites, once their page hands them in (HF5)", () => {
           Promise.resolve(id === "b1" ? new Blob(["bite"]) : null),
         subscribe: () => (): void => undefined,
         letGoDeleted: () => Promise.resolve(),
+        letGoOnHome: () => Promise.resolve(),
       },
       atHome: (next): void => {
         told.push(next()("b1"))
       },
+      audioFrom: () => undefined,
     })
   })
 

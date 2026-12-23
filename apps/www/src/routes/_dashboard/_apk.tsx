@@ -1,6 +1,11 @@
+import { keepPhoneStores } from "@/routes/_dashboard/_apk/-phone-stores"
 import { createFileRoute, Outlet } from "@tanstack/react-router"
 
 import { requireAudience } from "@/lib/build-profile"
+
+// As the app starts, on any screen: what home holds of Studio's takes and the
+// soundbites leaves this phone without their pages opened (LG1, #4276).
+if (import.meta.env.VITE_DEVICE_BACKEND === "true") keepPhoneStores()
 
 /**
  * Home of the Android-only pages: what needs the phone itself (microphone,

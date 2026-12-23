@@ -183,10 +183,11 @@ holds the APK to it).
   the offer says. Otherwise it is copied home first and leaves only once
   home holds it as it is; if home can't keep it, it stays, and the offer
   says why.
-- **Letting go is how the phone makes room, and it is always the person's
-  act.** The app is client first: nothing requires a server, and a paired
-  phone sends to its own home on its own (HF8), but nothing leaves the
-  phone until the person says so. On a paired phone a session leaves only
+- **Letting go is how the phone makes room.** The app is client first:
+  nothing requires a server, and a paired phone sends to its own home on its
+  own (HF8). A recording's audio leaves the phone once home holds it, and
+  plays from home after (#4276, LG1 in `apps/www/src/lib/home-link/voice-let-go.ts`);
+  a session leaves only when the person says so. On a paired phone a session leaves only
   once home holds it as the phone has it (LA8): **Clear finished sessions
   home holds** reads back the finished ones (completed, not today's:
   `mayLeavePhone`), and the study list's **Let it go** and the phone-full
@@ -927,8 +928,10 @@ list says how many are kept and how long the oldest has waited, and each
 session's card says how many it has and how old; **Let go** removes them from
 the phone (a written one home holds stays on home). A voice reflection's audio
 is on a shelf of its own (`lib/reflection-voice`), whose size is 20 takes, and
-never counts toward the soundbites' six: when that shelf is full, a new spoken
-one is refused until one is let go, and a typed one still has room. The whole
+never counts toward the soundbites' six. Each one's audio leaves that shelf once
+home holds it, and the reflection plays from home after: when the shelf is full
+of ones home doesn't hold, a new spoken one is refused until home has one or one
+is let go, and a typed one still has room. The whole
 study-context export (Soundbites) still carries reflections as a copy, and
 "They arrived" there only marks their sessions as shared: it takes nothing off
 the phone (`docs/learner-data-authority.md`, LA16).

@@ -25,7 +25,7 @@ import { wireVoiceMarks } from "@/lib/voice-marks"
 import { homeLink, pairing } from "./index"
 import { onHomeVersion, onServes } from "./serves-now"
 import { copySoon } from "./voice-copy"
-import { holdOffline } from "./voice-held"
+import { tellWhereKept } from "./voice-held"
 import { letGoHeld } from "./voice-let-go"
 import { linkPairing } from "./voice-run"
 
@@ -96,7 +96,7 @@ export function watchVoiceNotes(): () => void {
       phoneVoiceHome().unowe(id)
     },
   })
-  holdOffline()
+  tellWhereKept()
   changed()
   letGoHeld()
   const stops = [
@@ -107,17 +107,18 @@ export function watchVoiceNotes(): () => void {
       phoneVoiceHome().homeIs(version)
       copySoon()
     }),
-    // What home holds moved: the offline sets may make room again.
-    phoneVoiceHome().subscribe(holdOffline),
-    homeLink().subscribe(holdOffline),
+    // What home holds moved: each row says so.
+    phoneVoiceHome().subscribe(tellWhereKept),
+    homeLink().subscribe(tellWhereKept),
     homeLink().subscribe(changed),
     onStudioKept(() => {
       changed()
       letGoHeld()
     }),
     onSoundbitesKept(() => {
-      holdOffline()
+      tellWhereKept()
       changed()
+      letGoHeld()
     }),
   ]
   return (): void => {

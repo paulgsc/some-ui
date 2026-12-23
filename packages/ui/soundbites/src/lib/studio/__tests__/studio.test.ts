@@ -21,6 +21,7 @@ import {
   SPEAKING,
 } from "@some-ui/voice-capture/testing"
 import { episodeProjectOf } from "@soundbites/fixtures"
+import { soundbiteAudioFrom } from "@soundbites/lib/home-held"
 import {
   run,
   shot,
@@ -29,6 +30,7 @@ import {
 } from "@soundbites/lib/project/__tests__/fixture"
 import { projectFile, readProjectFile } from "@soundbites/lib/project/file"
 import { finishOf } from "@soundbites/lib/project/finish"
+import { letGoHeldTakes } from "@soundbites/lib/project/home"
 import { primerAt } from "@soundbites/lib/project/lookup"
 import { memoryProjectStore } from "@soundbites/lib/project/memory-store"
 import type { CutListShape, Project } from "@soundbites/lib/project/model"
@@ -1026,6 +1028,39 @@ describe("a sitting stopped after any take resumes on the same scene", () => {
       await until(runtime, (state) => state.activity.kind === "idle")
     }
   )
+
+  it("when a take has left for home: it plays from there, and says so when home gives none (LG1, #4276)", async () => {
+    const player = simulatedPlayer()
+    const memory = memoryProjectStore()
+    const runtime = studio(memory, speaking(), "t", undefined, undefined, {
+      player,
+    })
+    await until(runtime, (state) => state.shelf.kind === "read")
+    runtime.dispatch({ type: "primerPicked", file: new Blob([PRIMER_TEXT]) })
+    await until(
+      runtime,
+      (state) => projectOf(state) !== null && settledWrites(state)
+    )
+    runtime.dispatch({ type: "recordChosen" })
+    await recordOne(runtime)
+    const ids = projectOf(runtime.getSnapshot())?.takes.map(({ id }) => id)
+    await letGoHeldTakes(memory.store, new Set(ids), null)
+    await until(
+      runtime,
+      (state) => projectOf(state)?.takes[0]?.onPhone === false
+    )
+    let heard: Blob | null = null
+    soundbiteAudioFrom(() => Promise.resolve(heard))
+    runtime.dispatch({ type: "playPressed" })
+    await until(
+      runtime,
+      (state) => state.notice === STUDIO_WORDS.notice.audioAway
+    )
+    heard = new Blob(["home's"])
+    runtime.dispatch({ type: "playPressed" })
+    await until(runtime, () => player.playing() === 1)
+    soundbiteAudioFrom(() => Promise.resolve(null))
+  })
 
   it("when the page is hidden while a take's audio is read, and shown again before it answers: nothing plays (VC4)", async () => {
     const page = simulatedPage()

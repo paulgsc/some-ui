@@ -22,6 +22,7 @@ import {
   pairedOf,
   takeRunner,
 } from "@some-ui/voice-capture"
+import { audioFromHome } from "@soundbites/lib/home-held"
 import { TAKE_TICK_MS } from "@soundbites/lib/policy"
 import type { ProjectStore } from "@soundbites/lib/project/store"
 import { ProjectFullError } from "@soundbites/lib/project/store"
@@ -57,7 +58,7 @@ export type StudioPorts = {
   timeLog?: TimeLogStore
   /**
    * Where the owner's choice of when a take home holds leaves the phone is
-   * kept (HF11); without one no choice is kept, and no take leaves.
+   * kept (HF11); without one no choice is kept.
    */
   letGo?: LetGoStore
   /** How long the microphone may take to answer; `takeRunner`'s unless a test says. */
@@ -272,7 +273,11 @@ export function createStudio(
       }
       case "loadAudio": {
         const { seq } = effect
-        ports.store.audio(effect.project, effect.take).then(
+        // One whose audio has left for home plays from there (LG1).
+        const heard = async (): Promise<Blob | null> =>
+          (await ports.store.audio(effect.project, effect.take)) ??
+          audioFromHome(effect.take)
+        heard().then(
           (audio) =>
             send(
               audio === null

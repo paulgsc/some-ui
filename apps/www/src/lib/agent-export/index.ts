@@ -97,6 +97,7 @@ const ABOUT = [
   "1. How should the next lesson be shaped, given the sessions, how they went (each session's reflections) and why they stopped early (stops)?",
   "2. Where does the app get in the way on the phone: friction, blockers, anything that kept a session from happening or finishing? Soundbites are the learner speaking, often about exactly that.",
   "Each soundbite's and voice reflection's audio is a separate file, named in its `file`; a soundbite's `context.source` says what the learner tapped to record it.",
+  "A recording with no file and `onHome: true` has left the phone for the learner's home server, which keeps it: it isn't lost, and isn't in this export.",
   STOPS,
   PATHS,
   "A deleted session's counts, still on the phone, are in `pathsWithoutSession`.",
@@ -201,7 +202,8 @@ type Written = {
 
 /**
  * `kept` as written out, per session, with the voice notes' audio beside
- * them. A voice note whose audio is gone is written with `file: null`; one
+ * them. A voice note whose audio is gone, home holding it (`onHome`) or not,
+ * is written with `file: null`; one
  * whose audio could not be read, or is still being saved, is left out and
  * stays on the phone, so a hand-off never lets go of what did not go out.
  */

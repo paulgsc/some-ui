@@ -17,12 +17,13 @@ import { handedIn } from "@/lib/handed-in"
 /** What the lanes need of the soundbites, handed in by their page. */
 type SoundbiteKeeping = {
   /**
-   * What the lanes read of the kept soundbites, and the let-go of those home
-   * deleted for good (`letGoDeleted`, LA19, HEARD4).
+   * What the lanes read of the kept soundbites, and the let-go of the audio
+   * of those home holds (`letGoOnHome`, LG1) and of those it deleted for good
+   * (`letGoDeleted`, LA19, HEARD4).
    */
   readonly store: Pick<
     SoundbiteStore,
-    "list" | "audio" | "subscribe" | "letGoDeleted"
+    "list" | "audio" | "subscribe" | "letGoDeleted" | "letGoOnHome"
   >
   /**
    * How to read what home holds of them, audio and record both, once per
@@ -30,6 +31,8 @@ type SoundbiteKeeping = {
    * `soundbitesAtHome`).
    */
   readonly atHome: (next: () => (id: string) => HomeHolds) => void
+  /** How to hear one whose audio has left this phone (`soundbiteAudioFrom`). */
+  readonly audioFrom: (next: (id: string) => Promise<Blob | null>) => void
 }
 
 const soundbites = handedIn<SoundbiteKeeping>()

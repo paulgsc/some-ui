@@ -100,7 +100,7 @@ describe("Studio's takes on their way home", () => {
    * (the `letGoOnDrive` cases below).
    */
   it.each([
-    [null, true],
+    [null, false],
     ["home", false],
     ["drive", true],
   ] as const)(
