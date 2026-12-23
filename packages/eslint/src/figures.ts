@@ -14,6 +14,11 @@
 // a position (`list[list.length - 1]`, `slice`, `at`) or a method named so
 // (`W.length(minutes)`, a duration).
 //
+// It counts too many where a length goes to a call that says no number:
+// `Array.from({ length: a.length })`, `"x".repeat(a.length)` and
+// `a.toSpliced(a.length - 1, 1)` are a site each when drawn. List such a one
+// under `Plain:`: it counts nothing.
+//
 // Known blind spots, each the reviewer's (moving a counted number into one is
 // FG1's falsifier): a number worked
 // out before the JSX (`const n = takes.length`), or inside a words function
@@ -151,7 +156,8 @@ export const FIGURES_CHECK: CountedCheck = {
   sites: "numbers written into the screen",
   unlisted: (sites) =>
     `a phone surface that writes ${sites} number(s) of its records as text, not in ${ALLOWLIST_FILE}. A number keeps the records it counts: draw it with <FigureCard> (@some-ui/shared), opening them (FG1)`,
-  raised: "More numbers written as text: if each has nothing to open,",
+  raised:
+    "More numbers written as text: draw each that has something to open with <FigureCard>, those a Grandfathered entry already counts too. Once each one left has nothing to open,",
   staleAlso: "(or is gone, or is no longer a phone surface)",
   counted: "phone surfaces write numbers of their records",
 }

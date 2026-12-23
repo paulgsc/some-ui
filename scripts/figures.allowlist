@@ -7,18 +7,21 @@
 # group's `#` lines must include one starting `Plain:` (why the number has
 # nothing to open: its records are listed right under it, or it counts none) or
 # `Grandfathered:`. A new entry, or a raised count, goes in its own group under
-# `Plain:`; it never joins or raises the grandfathered group. The way out for a
-# number that has records is <FigureCard> (@some-ui/shared), opening them;
-# working the number out above the JSX hides it from the count and is not one.
+# `Plain:`; it never joins or raises the grandfathered group. A file has one
+# entry, so a new number in a grandfathered file waits for its old ones: open
+# those with something to open first, then move the entry under `Plain:`, true of
+# each number left. The way out for a number that has records is <FigureCard>
+# (@some-ui/shared), opening them; working the number out above the JSX hides
+# it from the count and is not one.
 #
 # This file is where FG1 is reviewed. The check counts; it does not judge.
 
 # Grandfathered: these wrote a number before FG1 landed, unread for it. Debt,
 # not a judgment that each should open: some head the list they count. #4172 to
-# #4176 name most of the ones that should; the word sets' is #3982's. A count
-# here may only fall (lower it in the same change), and an entry leaves when its
-# numbers are figures, or moves to a `Plain:` group once read as having nothing
-# to open.
+# #4176 name most of the ones that should; the word sets' is #3982's, and
+# Clock's is left to Clock's own work (#3981). A count here may only fall
+# (lower it in the same change), and an entry leaves when its numbers are
+# figures, or moves to a `Plain:` group once read as having nothing to open.
 2 apps/www/src/components/asks/index.tsx
 1 apps/www/src/components/call-videos.tsx
 1 apps/www/src/components/clock/index.tsx
