@@ -8,22 +8,26 @@ import { readFileSync } from "node:fs"
 import { test } from "node:test"
 
 import {
+  annotationReads,
   elfLoadAlignments,
   lintIssues,
   manifestFacts,
   PAGE_16K,
   parseSignerDigests,
   parseXml,
+  PERMISSION_READS,
   readZip,
   reviewElf,
   reviewErrorPage,
   reviewLint,
   reviewManifest,
+  reviewPermissionReads,
   reviewPluginConfig,
   reviewSigner,
   reviewTargetSdk,
   reviewVersionCode,
   reviewZipAlignment,
+  renamedElements,
   sizeBreakdown,
 } from "./checks.mjs"
 
@@ -496,4 +500,85 @@ test("reviewErrorPage needs the old-WebView page in the APK once a minimum is se
     assert.equal(findings.length, 1)
     assert.equal(findings[0].check, "error-page")
   }
+})
+
+// Lines as `dexdump -d` prints them: a class's header, then its code.
+const dexClass = (descriptor, flags, calls = []) => [
+  "Class #7            -",
+  `  Class descriptor  : 'L${descriptor};'`,
+  `  Access flags      : ${flags}`,
+  ...calls.map(
+    (call, i) =>
+      `0a3b2c: 7210 2f0c 0400                         |000${i}: invoke-interface {v4}, L${call}:()Ljava/lang/String; // method@0c2f`
+  ),
+]
+const ANNOTATION = "0x2601 (PUBLIC INTERFACE ABSTRACT ANNOTATION)"
+
+test("annotationReads finds the elements code reads, not those only declared", async () => {
+  const reads = await annotationReads([
+    // Read before the dex reaches the annotation's own class.
+    ...dexClass("com/getcapacitor/g", "0x0001 (PUBLIC)", [
+      "j1/b;.permissions",
+      "java/util/List;.size",
+    ]),
+    ...dexClass("j1/b", ANNOTATION),
+    // Declared, and never read.
+    ...dexClass("j1/c", ANNOTATION),
+    `      name          : 'alias'`,
+  ])
+  assert.deepEqual([...reads], ["j1.b.permissions"])
+})
+
+// R8's mapping.txt, as it reads when the annotation types are not kept.
+const renamedMapping = `com.getcapacitor.annotation.CapacitorPlugin -> j1.b:
+# {"id":"sourceFile","fileName":"CapacitorPlugin.java"}
+    java.lang.String name() -> name
+    com.getcapacitor.annotation.Permission[] permissions() -> a
+      # {"id":"com.android.tools.r8.residualsignature","signature":"()[Lj1/c;"}
+com.getcapacitor.annotation.Permission -> j1.c:
+    java.lang.String alias() -> alias
+    java.lang.String[] strings() -> strings
+com.getcapacitor.Plugin -> com.getcapacitor.d0:
+    1:3:java.lang.String alias():14:14 -> b
+`
+
+test("renamedElements follows R8's names for a class and its elements", () => {
+  assert.deepEqual(
+    [...renamedElements(renamedMapping, PERMISSION_READS).values()],
+    ["j1.b.a", "j1.c.alias", "j1.c.strings"]
+  )
+  // Kept under its own name, or absent from the mapping.
+  assert.deepEqual(
+    [...renamedElements("", PERMISSION_READS).values()],
+    PERMISSION_READS
+  )
+})
+
+test("CBT3: a release that lost any of Capacitor's permission reads fails", () => {
+  const debug = new Set(PERMISSION_READS)
+  // Kept under their own names, or read under R8's.
+  assert.deepEqual(reviewPermissionReads(debug, debug, ""), [])
+  const renamed = ["j1.b.a", "j1.c.alias", "j1.c.strings"]
+  assert.deepEqual(
+    reviewPermissionReads(debug, new Set(renamed), renamedMapping),
+    []
+  )
+  // Each one alone, then all, as R8 left them before the keep rule.
+  for (const gone of [...renamed.map((name) => [name]), renamed]) {
+    const findings = reviewPermissionReads(
+      debug,
+      new Set(renamed.filter((name) => !gone.includes(name))),
+      renamedMapping
+    )
+    assert.deepEqual(levels(findings), ["error:permission-reads"])
+    for (const [i, element] of PERMISSION_READS.entries())
+      assert.equal(
+        findings[0].message.includes(element),
+        gone.includes(renamed[i])
+      )
+  }
+  // Capacitor moved the code: neither build reads what the list names.
+  assert.deepEqual(levels(reviewPermissionReads(new Set(), new Set(), "")), [
+    "error:permission-reads",
+  ])
 })
