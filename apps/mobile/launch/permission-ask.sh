@@ -5,6 +5,10 @@
 #
 #   bash apps/mobile/launch/permission-ask.sh [<out-dir>]
 #
+# The debug build is not what the phone installs: R8 never runs on it, so a
+# pass here says nothing of what R8 left in the release (CBT3, #4118). The
+# review's permission-reads check reads that (apps/mobile/review).
+#
 # Nearby devices is revoked and its flags cleared first, so the test
 # (PermissionAskTest, androidTest) starts from a question Android will put
 # up, whatever the release run's monkey answered. Revoking ends the app's

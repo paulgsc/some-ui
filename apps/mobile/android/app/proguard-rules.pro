@@ -34,3 +34,21 @@
 -dontwarn com.google.errorprone.annotations.RestrictedApi
 -dontwarn javax.annotation.Nullable
 -dontwarn javax.annotation.concurrent.GuardedBy
+
+# Capacitor reads each plugin's annotations by reflection: which permissions
+# it declares, and which methods hear their answers. @capacitor/android 8.5.2
+# keeps the plugins and not the annotation types, so R8 took the
+# @CapacitorPlugin a PluginHandle holds for always null and removed the code
+# that read it. Every permission a plugin checks through Capacitor then read
+# as not granted, and asking for one put no question up and was never
+# answered by Capacitor (CBT3, #4118; ionic-team/capacitor#8646).
+# These are the rules @capacitor/android ships from 8.6.0: once it is there,
+# delete them (#4220). The review fails a release that lost the reads
+# (apps/mobile/review/checks.mjs, reviewPermissionReads).
+-keep @interface com.getcapacitor.annotation.** { *; }
+-keep @interface com.getcapacitor.PluginMethod { *; }
+-keep @interface com.getcapacitor.NativePlugin { *; }
+-keepclassmembers class * extends com.getcapacitor.Plugin {
+    @com.getcapacitor.annotation.ActivityCallback <methods>;
+    @com.getcapacitor.annotation.PermissionCallback <methods>;
+}
