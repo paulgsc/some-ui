@@ -32,7 +32,11 @@ import {
   RUSTC_FLAGS,
   toolchainOf,
 } from "@rust-rounds/lib/monday/rustc"
-import { FoldValuesSchema, ValuesSchema } from "@rust-rounds/lib/monday/values"
+import {
+  FoldValuesSchema,
+  REPLY_SCHEMA,
+  ValuesSchema,
+} from "@rust-rounds/lib/monday/values"
 import type { ReadFile } from "@some-ui/core-utils"
 import { CODE_REPO_NAMES, CODE_REPOS } from "@some-ui/core-utils"
 import { clonesOf, gitOut, readAt } from "@some-ui/video-render/clones"
@@ -557,7 +561,7 @@ async function replyFrom(dir: string): Promise<void> {
   const answers = answersOf(
     day,
     day.due.length === 0
-      ? { schema: "some-ui.rust-reply-values/1", replies: [] }
+      ? { schema: REPLY_SCHEMA, replies: [] }
       : await readJson(replies)
   )
   if (!answers.ok)

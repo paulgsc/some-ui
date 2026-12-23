@@ -249,7 +249,7 @@ export const FoldValuesSchema = z.strictObject({
 })
 export type FoldValues = z.infer<typeof FoldValuesSchema>
 
-const REPLY_SCHEMA = "some-ui.rust-reply-values/1"
+export const REPLY_SCHEMA = "some-ui.rust-reply-values/1"
 
 /** The most paragraphs a reply runs to, and the most bytes in all, as the mailbox holds it (`apps/mailbox`, C2755). */
 const REPLY_PARAGRAPHS_MAX = 6

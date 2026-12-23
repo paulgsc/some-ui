@@ -8,7 +8,8 @@
  *   looks nothing up. What can't have a reply is said with why: a reflection home
  *   heard no words in or couldn't make out, or one on a reading its week doesn't hold, is refused;
  *   one home hasn't heard yet, or whose week this build can't see, waits,
- *   with no answer, and home starts the routine again.
+ *   with no answer: home starts the routine again a couple of times, and
+ *   Monday's run takes up any still waiting.
  * - `answersOf` turns the model's replies into the answers to put: `replied`
  *   with the words for each, and `refused` for the rest. No other outcome is
  *   ever written for such an ask.
