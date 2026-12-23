@@ -49,6 +49,9 @@
  *   made from. The phone-full "Remove it" of a session deleted on home sends it
  *   home again first, as it says. Past `SESSIONS_COPY_MAX_BYTES`, the
  *   sessions made first aren't shown; home still holds them.
+ *   When the phone's storage is full the copy goes whole (`copy-keys`):
+ *   started again away from home, the phone shows its own alone, one deleted
+ *   on home among them, until home answers.
  * - Proof: `__tests__/two-phones.test.ts`, and for the doc's copy itself
  *   `lib/home-link/__tests__/home-copy.test.ts`.
  */
