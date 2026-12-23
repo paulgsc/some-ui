@@ -282,7 +282,7 @@ export function viewName({ filter, picks = {} }: RecordingsView): string {
 }
 
 /**
- * The page over `view`'s: its last-named pick let go, taken apart by it, so
+ * The page over `view`'s: its last-named pick but `copy` let go, taken apart by it, so
  * it lists the part this one was; null where My data itself is next up. Over
  * all of a kind's copies on this phone is the kind's whole page.
  */
