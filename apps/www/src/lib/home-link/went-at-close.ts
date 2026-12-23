@@ -1,0 +1,77 @@
+/**
+ * What a `deleted_for_good` means for a take of the interview week.
+ *
+ * Home answers it for a note the owner deleted, and also for one whose
+ * recording alone home let go of as its week closed (C560; paulgsc/server
+ * `voice_repo::delete::let_go_audio`): a receipt stands for both, and the
+ * second keeps its note and what home heard. The phone's copy of the second
+ * is then the last, and stays (C565).
+ *
+ * **IA2 (promise): a recording home let go of at a week's close is never
+ * deleted from this phone on home's answer to it.**
+ * - _Claim:_ `letGoRefused` hands an interview take to `letGoDeleted` only
+ *   once home's list of recordings, asked by that take's id, doesn't name it;
+ *   one it names as let go stays on this phone and is settled, never sent
+ *   again; on any other answer it waits, held back for the launch (LA8).
+ * - _Family:_ each way the phone can send such a take again (paired again
+ *   with the same home; its record of what home holds restored from an older
+ *   copy, or cleared; an answer it never heard, tried again once the week
+ *   closed; the same store on a second phone of the owner's) × why home
+ *   refuses it (the owner's delete, the week's close) × home's answer to the
+ *   ask (named as let go, named as there, not named, from a home too old to
+ *   say, unreadable, refused, none) × the kind of note. Another home, or one
+ *   reset, has no receipt: it takes the take, and refuses nothing.
+ * - _Proof:_ `__tests__/went-at-close.test.ts` (each answer), and
+ *   `__tests__/went-at-close-run.test.ts` (the voice run, over the phone's own
+ *   desk and let-go, with no memory of what home held).
+ * - _Tolerance:_ a home too old to be asked by a take's id lists only its
+ *   newest, so an older take reads as the owner's delete.
+ */
+import type { HomeCall } from "@some-ui/core-utils"
+import { readAs } from "@some-ui/core-utils"
+import { z } from "zod"
+
+import type { VoiceOf } from "@/lib/voice-home/model"
+
+import { keptPath } from "./kept-read"
+
+const ListSchema = z.object({
+  notes: z.array(
+    z.object({
+      id: z.string(),
+      /** When home let its recording go; null while it is there. */
+      recordingLetGoAt: z.string().nullable().optional(),
+    })
+  ),
+})
+
+/** How this phone lets go of a note, and settles one that stays here. */
+export type RefusedPort = {
+  readonly letGo: (of: VoiceOf, ids: ReadonlyArray<string>) => Promise<boolean>
+  /** Home has the note, and this phone sends it no more. */
+  readonly settle: (ids: ReadonlyArray<string>) => void
+}
+
+/** Acts on home's `deleted_for_good` for the notes `ids` (IA2); false to try again later. */
+export async function letGoRefused(
+  send: HomeCall,
+  { letGo, settle }: RefusedPort,
+  of: VoiceOf,
+  ids: ReadonlyArray<string>
+): Promise<boolean> {
+  if (of !== "interview") return letGo(of, ids)
+  let done = true
+  for (const id of ids) {
+    const answer = await send("GET", keptPath(of, id))
+    const list = answer.status === 200 ? readAs(ListSchema, answer.body) : null
+    const note = list?.notes.find((each) => each.id === id)
+    if (list !== null && note === undefined) {
+      done = (await letGo(of, [id])) && done
+    } else if (typeof note?.recordingLetGoAt === "string") {
+      settle([id])
+    } else {
+      done = false
+    }
+  }
+  return done
+}
