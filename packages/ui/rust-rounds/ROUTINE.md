@@ -113,18 +113,16 @@ outside the checkout as `<run>`.
    next week first, then each essay, in `brief`, then publishes the week's
    readings (below). `201` and `200` are success. Report any other
    answer in the summary and don't retry.
-
-   Then reply to any reflection that is due and still unanswered, by
-   "Replying to reflections" under "On call", in a new `<run>` of its own:
-   home's ringer may be off, or have given up on one it heard late. Then go
-   on to step 6, whose summary names each replied to, refused, waiting or
-   answered `409`.
-
-6. **Summarize:** list each file put with its answer, each week `waiting`
+6. **Reply to reflections,** even when nothing above was owed: any that is
+   due and still unanswered, by "Replying to reflections" under "On call",
+   in a new `<run>` of its own. Home's ringer may be off, or have given up
+   on one it heard late. Then go on to step 7.
+7. **Summarize:** list each file put with its answer, each week `waiting`
    and why, each focus folded and its ticket, any focus left for a later
    Monday (`notFolded`, offered again while home's index holds its week) or
    that home heard nothing in (`unheardFocus`), any
-   pasted error the bundle couldn't seed (`notSeeded`), and anything you
+   pasted error the bundle couldn't seed (`notSeeded`), each reflection
+   replied to, refused, waiting or answered `409`, and anything you
    skipped. If nothing was owed, say so in one line.
 
 ### The week's readings
