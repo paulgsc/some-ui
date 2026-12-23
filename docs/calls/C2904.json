@@ -6,7 +6,7 @@
     "server:apps/servers/file_host/src/reconcile/prune.rs",
     "server:apps/servers/file_host/docs/game-feed.md"
   ],
-  "chose": "The margins of what a prune of the saved ESPN answers keeps: the last 7 days, 5 minutes either side of a bite in a known game, 8 hours either side of any other, and each day's first and last scoreboard. These are only the margins: it also keeps each game's newest summary, and its newest when it last gained a play, the newest answers before each window, every summary of a game whose bites are not settled, every scoreboard too where a bite does not read, and every season and refusal. game-feed.md has the whole rule.",
+  "chose": "The margins of what a prune of the saved ESPN answers keeps: the last 7 days, 5 minutes either side of a bite in a known game, 8 hours either side of any other, and each day's first and last scoreboard. These are only the margins: it also keeps each game's newest summary, and its newest when it last gained a play, the newest scoreboard before each bite's window, and that game's newest summary before a 5-minute one, every summary of a game whose bites are not settled, every scoreboard too where a bite does not read, and every season and refusal. game-feed.md has the whole rule.",
   "options": [
     "these margins (chosen)",
     "only the answers a bite home holds reads today, with no margin",
