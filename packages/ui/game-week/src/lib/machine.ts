@@ -483,8 +483,6 @@ export type RecentBite = {
   readonly row: TakeRowView
   /** The clock it was said at, its scenario and unit, in the person's words. */
   readonly about: string
-  /** Its sound couldn't play here: the take pattern's one line about it. */
-  readonly unplayable: boolean
 }
 
 /**
@@ -518,7 +516,6 @@ export function biteView(state: GameWeekState): {
     recent: view.current.map((row) => ({
       row: { ...row, canPlay: row.canPlay && row.take.kept?.place !== "home" },
       about: about.get(row.take.id) ?? "",
-      unplayable: snapshot.unplayable === row.take.id,
     })),
   }
 }

@@ -8,6 +8,8 @@
  *   lane's desk (`./voice-held`) when a note plays whose audio is not on this
  *   phone, because it left once home held it or because a refine card
  *   brings back a note this phone never held;
+ * - a take of Rust Rounds' week or of the interview week (#3997), asked for
+ *   the same way once its audio left for home;
  * - a Studio take (ST32), asked for by Takes on home (`lib/take-library`)
  *   on each Play;
  * - any recording My data lists whose audio isn't on this phone (MD8,

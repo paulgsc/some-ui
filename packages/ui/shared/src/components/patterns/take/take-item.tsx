@@ -99,8 +99,9 @@ export type TakeNoticesProps = {
 
 /**
  * What the take pattern says over the screen: that the phone is full, or
- * what the last take came to (how it ended, a take set aside, a take that
- * couldn't play). Each can be closed, and says itself again once it is new.
+ * what the last take came to (how it ended, or a take set aside). Each can be
+ * closed, and says itself again once it is new. A take that couldn't play is
+ * said by its own row (`TakeRow`).
  */
 export const TakeNotices = ({
   view,
@@ -127,12 +128,7 @@ export const TakeNotices = ({
       />
     )
   return (
-    <Notice
-      key={sayingOf(said, line)}
-      role={said.kind === "unplayable" ? "alert" : undefined}
-      tone={said.kind === "unplayable" ? "warning" : "neutral"}
-      dismissible
-    >
+    <Notice key={sayingOf(said, line)} dismissible>
       <span
         data-take-ended={said.kind === "ended" ? said.ended.seq : undefined}
       >

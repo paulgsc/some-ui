@@ -2,7 +2,9 @@
  * Letting sound go from the phone: what each store of recordings removes it
  * through. A removal is noted in this device's storage first, and the note
  * goes once the sound has, so one that failed, or that the app closed on, is
- * finished at the next start (`finish`).
+ * finished at the next start (`finish`). One exception: a take that leaves
+ * because home holds it (`lib/takes-desk`'s `letGo`) isn't noted, and only
+ * the next `letGo` finishes it, on home's word.
  *
  * **SWP1: sound is removed only when it was let go by name.**
  *
@@ -22,7 +24,8 @@
  *   an earlier build's, which has no notes), and each store's own test over
  *   the states of `test-support/unread-record.ts`; the scene notes' over
  *   audio no note names.
- * - _Tolerance:_ sound put on the shelf that no record came to name stays
+ * - _Tolerance:_ sound put on the shelf that no record came to name, or
+ *   whose record was lost before home's word finished its leaving, stays
  *   there, taking room (#4240 lists it). So does sound let go when its note
  *   couldn't be written and its removal failed as well.
  */

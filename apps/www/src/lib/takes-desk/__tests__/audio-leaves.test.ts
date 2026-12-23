@@ -8,8 +8,9 @@
  * mark the phone could not store lets nothing go; and a take whose audio is
  * not on this phone plays from home.
  */
+import { givesWay } from "@some-ui/core-utils"
 import type { BlobShelf } from "@some-ui/voice-capture"
-import { microphoneOwner } from "@some-ui/voice-capture"
+import { microphoneOwner, setStorageRoom } from "@some-ui/voice-capture"
 import {
   memorySaving,
   memoryShelf,
@@ -18,6 +19,7 @@ import {
 } from "@some-ui/voice-capture/testing"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { UNREAD_RECORDS } from "@/test-support/unread-record"
 import type { PatternDesk } from "@/lib/takes-desk"
 import { deskList, patternDesk } from "@/lib/takes-desk"
 import { createPatternTakes } from "@/lib/takes-desk/pattern"
@@ -188,6 +190,56 @@ describe("a take whose audio is not on this phone plays from home (RR6)", () => 
   })
 })
 
+describe("a phone that is full (#3997)", () => {
+  afterEach(() => {
+    setStorageRoom(() => Promise.resolve(true))
+  })
+
+  it("lets the audio go with the app's room spent, asking for none", async () => {
+    const { desk, shelf } = await deskOf(["a", "b"], true)
+    desk.audioFrom(fromHome)
+    const room = vi.fn(() => Promise.resolve(false))
+    setStorageRoom(room)
+    await desk.letGo(new Set(["a"]))
+    expect(await shelf.ids()).toEqual(["b"])
+    expect(desk.kept().find(({ id }) => id === "a")?.onHome).toBe(true)
+    expect(room).not.toHaveBeenCalled()
+  })
+
+  it("makes room for the mark from the copies of home's records when the browser's storage is full", async () => {
+    const { desk, shelf } = await deskOf(["a", "b"], true)
+    desk.audioFrom(fromHome)
+    const cache = "audio-leaves-cache"
+    givesWay([cache])
+    localStorage.setItem(cache, "x".repeat(1_000))
+    const used = (): number =>
+      Array.from({ length: localStorage.length }, (_, at) => {
+        const key = localStorage.key(at) ?? ""
+        return key.length + (localStorage.getItem(key) ?? "").length
+      }).reduce((sum, size) => sum + size, 0)
+    const full = used()
+    const real = Storage.prototype.setItem
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (
+      this: Storage,
+      key: string,
+      value: string
+    ) {
+      const before = this.getItem(key)
+      const grows = key.length + value.length
+      if (
+        used() - (before === null ? 0 : key.length + before.length) + grows >
+        full
+      )
+        throw new DOMException("full", "QuotaExceededError")
+      real.call(this, key, value)
+    })
+    await desk.letGo(new Set(["a"]))
+    expect(await shelf.ids()).toEqual(["b"])
+    expect(desk.kept()).toHaveLength(2)
+    expect(localStorage.getItem(cache)).toBeNull()
+  })
+})
+
 describe("a note home deleted for good (#2579, HEARD4)", () => {
   it("lets its audio go on any desk, keeping the take listed and marked deleted first", async () => {
     const { desk, shelf } = await deskOf(["a", "b"], false)
@@ -218,6 +270,45 @@ describe("a note home deleted for good (#2579, HEARD4)", () => {
     })
     expect(desk.kept()).toHaveLength(2)
   })
+
+  it("finishes only on home's word a removal cut short as home held it, and one home deleted at the next start (IA1, SWP1)", async () => {
+    const { desk, shelf } = await deskOf(["held", "deleted"], true)
+    desk.audioFrom(fromHome)
+    vi.spyOn(shelf, "remove")
+      .mockRejectedValueOnce(new Error("idb"))
+      .mockRejectedValueOnce(new Error("idb"))
+    await expect(desk.letGo(new Set(["held"]))).rejects.toThrow("idb")
+    await expect(desk.letGoDeleted(new Set(["deleted"]))).rejects.toThrow("idb")
+    for (let starts = 0; starts < 2; starts += 1) {
+      desk.sweep()
+      await vi.waitFor(async () => {
+        expect(await shelf.ids()).toEqual(["held"])
+      })
+    }
+    await desk.letGo(new Set(["held"]))
+    expect(await shelf.ids()).toEqual([])
+    expect(desk.kept()).toHaveLength(2)
+  })
+
+  it.each(UNREAD_RECORDS)(
+    "finishes no removal of a take home held at a start where the list %s (IA1, SWP1)",
+    async (_what, spoil) => {
+      const { desk, shelf, key } = await deskOf(["held"], true)
+      desk.audioFrom(fromHome)
+      const removes = vi
+        .spyOn(shelf, "remove")
+        .mockRejectedValueOnce(new Error("idb"))
+      await expect(desk.letGo(new Set(["held"]))).rejects.toThrow("idb")
+      spoil(localStorage, key, `${key}.aside`)
+      const list = deskList(key, LIMITS.max)
+      // Begun again, it names nothing from before.
+      if (list.read().length > 0) list.remove(["held"])
+      desk.sweep()
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      expect(await shelf.ids()).toEqual(["held"])
+      expect(removes).toHaveBeenCalledTimes(1)
+    }
+  )
 
   it("marks deleted a take whose audio already left once home held it", async () => {
     const { desk, shelf } = await deskOf(["a"], true)

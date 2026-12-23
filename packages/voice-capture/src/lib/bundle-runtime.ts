@@ -225,7 +225,11 @@ export function bundleRuntime<K extends BundleKind>(
       send({ type: "ended", ended: now.ended })
     }
     const playing = now.playback.kind === "quiet" ? null : now.playback.id
-    send({ type: "playing", take: playing })
+    send({
+      type: "playing",
+      take: playing,
+      ...(now.unplayable === null ? {} : { missed: true as const }),
+    })
   }
 
   return {

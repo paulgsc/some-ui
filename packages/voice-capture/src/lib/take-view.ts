@@ -59,6 +59,8 @@ export type TakeRowView = {
   /** Its audio is being read or playing. */
   readonly playing: boolean
   readonly canPlay: boolean
+  /** The last Play of it brought no audio, until the next play or take: the row says so. */
+  readonly unplayable: boolean
   readonly canRedo: boolean
   readonly canLetGo: boolean
   /**
@@ -77,7 +79,6 @@ export type TakeRowView = {
 export type TakeSaid =
   | { readonly kind: "ended"; readonly ended: TakeEnded }
   | { readonly kind: "setAside"; readonly place: TakePlace }
-  | { readonly kind: "unplayable" }
 
 export type TakeItemView = {
   readonly button: TakeButtonView
@@ -212,9 +213,8 @@ function saidOf(
   // While this item's take is under way, the button says how it goes.
   if (snapshot.take.kind !== "idle" && isOf(answers, snapshot.answers))
     return null
-  if (snapshot.unplayable !== null && mine(snapshot.unplayable)) {
-    return { kind: "unplayable" }
-  }
+  // Its own row says that it couldn't play, and one thing is said at a time.
+  if (snapshot.unplayable !== null && mine(snapshot.unplayable)) return null
   if (snapshot.setAside !== null && mine(snapshot.setAside.id)) {
     return { kind: "setAside", place: snapshot.setAside.place }
   }
@@ -255,6 +255,7 @@ export function takeItemView(
       take,
       playing: playing(take),
       canPlay: quiet && (options.play === "each" || at === 0),
+      unplayable: snapshot.unplayable === take.id,
       canRedo: quiet,
       canLetGo: quiet && options.letGo !== "none",
       unsent: unsent(take),
@@ -264,6 +265,7 @@ export function takeItemView(
       take,
       playing: playing(take),
       canPlay: quiet && options.play === "each",
+      unplayable: snapshot.unplayable === take.id,
       canRedo: false,
       canLetGo: false,
       unsent: unsent(take),
