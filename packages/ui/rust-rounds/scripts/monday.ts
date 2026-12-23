@@ -1,8 +1,10 @@
 /**
  * The Monday routine's code (RR18, paulgsc/some-ui#2693): `pull`, `prepare`,
- * `finish` and `put`, and the on-call routine's `fold` (RR34, C2565).
+ * `finish` and `put`, and the on-call routine's `fold` (RR34, C2565),
+ * `reflections` and `reply` (RR40, C2755, C2757), which Monday's run uses too.
  * `ROUTINE.md` says when each runs; the model only writes the values file
- * between `prepare` and `finish`, and the fold's before `fold`.
+ * between `prepare` and `finish`, the fold's before `fold`, and the replies
+ * between `reflections` and `reply`.
  */
 import { spawnSync } from "node:child_process"
 import { existsSync } from "node:fs"
@@ -21,14 +23,21 @@ import { fold, foldsAtOnce } from "@rust-rounds/lib/monday/fold"
 import type { AskedWhatIf } from "@rust-rounds/lib/monday/held-runs"
 import { heldRuns } from "@rust-rounds/lib/monday/held-runs"
 import { notesNamed } from "@rust-rounds/lib/monday/mailbox"
+import { heldBack, inPutOrder } from "@rust-rounds/lib/monday/put-order"
 import { indexWeeks, WeekRecordSchema } from "@rust-rounds/lib/monday/record"
+import type { TakesUp } from "@rust-rounds/lib/monday/reply"
+import { answersOf, DaySchema } from "@rust-rounds/lib/monday/reply"
 import {
   recorded,
   RUN_SECONDS,
   RUSTC_FLAGS,
   toolchainOf,
 } from "@rust-rounds/lib/monday/rustc"
-import { FoldValuesSchema, ValuesSchema } from "@rust-rounds/lib/monday/values"
+import {
+  FoldValuesSchema,
+  REPLY_SCHEMA,
+  ValuesSchema,
+} from "@rust-rounds/lib/monday/values"
 import type { ReadFile } from "@some-ui/core-utils"
 import { CODE_REPO_NAMES, CODE_REPOS } from "@some-ui/core-utils"
 import { clonesOf, gitOut, readAt } from "@some-ui/video-render/clones"
@@ -51,12 +60,15 @@ import type { Apart } from "./apart"
 import { apart } from "./apart"
 
 import { publish, sourcePages } from "./readings"
+import { readDay } from "./replies"
 
 const USAGE = [
   "usage: monday pull --to <dir>",
   "       monday prepare --from <dir> [--now <instant>] [--repo <owner/repo>=<clone>]…",
   "       monday finish --from <dir>",
   "       monday fold --from <dir> [--now <instant>] [--repo <owner/repo>=<clone>]…",
+  "       monday reflections --to <dir> [--every] [--now <instant>]",
+  "       monday reply --from <dir>",
   "       monday put --from <dir> [--testing <clone of paulgsc/testing>]",
 ]
 
@@ -269,6 +281,23 @@ async function runPrograms(
     })
   }
   return runs
+}
+
+/** Ends the command unless the least program compiles and runs here, apart. */
+async function rustcRuns(): Promise<void> {
+  await apart(async ({ work, run }) => {
+    await writeFile(join(work, "main.rs"), "fn main() {}\n")
+    const compile = run(
+      ["rustc", "main.rs", ...RUSTC_FLAGS, "-o", "main"],
+      COMPILE_SECONDS
+    )
+    const ran = compile.status === 0 ? run(["./main"], RUN_SECONDS) : compile
+    if (ran.status !== 0)
+      fail([
+        "nothing was run: rustc can't compile and run a program here",
+        ran.stderr.trim(),
+      ])
+  })
 }
 
 /** How long a program may take to compile. */
@@ -520,6 +549,52 @@ async function writeOut(
   )
 }
 
+/** The day's reflections in the run's folder, from `reflections` to `reply`. */
+const REFLECTIONS = "reflections.json"
+
+/** The day's reflections, each with what was said and what was read, into `<run>/reflections.json`. */
+async function reflectionsTo(
+  dir: string,
+  now: Date,
+  takes: TakesUp
+): Promise<void> {
+  const day = await readDay(mailboxFromEnv(), {
+    now,
+    takes,
+    rustcRuns,
+  })
+  await mkdir(dir, { recursive: true })
+  await writeFile(join(dir, REFLECTIONS), jsonText(day))
+  console.log(
+    [
+      `${day.due.length} to reply to, ${day.later} not due yet`,
+      ...day.due.map(
+        ({ ask, week, ticket, reading }) =>
+          `- ${ask}: ${week}, ${ticket.id}, on "${reading.what}"${reading.chapter === null ? " (its chapter couldn't be read: read it at its link)" : ""}`
+      ),
+      ...day.refused.map(({ ask, note }) => `refused: ${ask}: ${note}`),
+      ...day.waiting.map(({ ask, why }) => `waiting: ${ask}: ${why}`),
+    ].join("\n")
+  )
+}
+
+/** The answers to put, from `<run>/reply.json`; with nothing to reply to, none is needed. */
+async function replyFrom(dir: string): Promise<void> {
+  const day = DaySchema.parse(await readJson(join(dir, REFLECTIONS)))
+  const replies = join(dir, "reply.json")
+  if (day.due.length > 0 && !existsSync(replies))
+    fail([`write ${replies} first: a reply for each of ${day.due.length}`])
+  const answers = answersOf(
+    day,
+    day.due.length === 0
+      ? { schema: REPLY_SCHEMA, replies: [] }
+      : await readJson(replies)
+  )
+  if (!answers.ok)
+    fail(["not ready:", ...answers.problems.map((p) => `- ${p}`)])
+  await writeOut(dir, { ...answers, readings: null, leftOut: [] })
+}
+
 /** The week's readings in the run's folder, until `put` publishes them. */
 const READINGS = "readings.json"
 
@@ -543,31 +618,33 @@ async function publishFrom(dir: string, clone?: string): Promise<void> {
 /** Puts every file in `<run>/out` into `brief`: a week first, an answer last. */
 async function putFrom(dir: string, testing?: string): Promise<void> {
   const mailbox = mailboxFromEnv()
-  const files = await jsonFilesIn(join(dir, "out"))
-  // An answer tells home the ask is done, so it goes once the rest is in.
-  const rank = (name: string): number =>
-    name.startsWith("rust-week-") ? 0 : name.startsWith("rust-answer-") ? 2 : 1
-  files.sort((a, b) => rank(a.name) - rank(b.name))
+  const files = inPutOrder(await jsonFilesIn(join(dir, "out")))
   const lines: Array<string> = []
-  let failed = false
-  let weekIn = true
+  const refused: Array<string> = []
   for (const file of files) {
-    // An answer says the ask is done: never over a refused revision.
-    if (failed && rank(file.name) === 2) {
+    if (heldBack(file.name, refused)) {
       lines.push(`${file.name}: not put, since a put before it was refused`)
       continue
     }
     const { status, text } = await put(mailbox, "brief", file.name, file.body)
     const ok = status === 201 || status === 200
-    failed ||= !ok
-    if (rank(file.name) === 0) weekIn &&= ok
+    if (!ok) refused.push(file.name)
     lines.push(`${file.name}: ${status}${ok ? "" : ` ${text.trim()}`}`)
   }
   // Said before publishing, so whatever stops that, this was said.
   console.log(lines.join("\n"))
   // Once the week is in, so no other week's ticket opens these.
-  if (weekIn) await publishFrom(dir, testing)
-  if (failed) fail(["a put was refused"])
+  if (!refused.some((name) => name.startsWith("rust-week-")))
+    await publishFrom(dir, testing)
+  if (refused.length > 0) fail(["a put was refused"])
+}
+
+/** `--now` as given, or the clock's. */
+function instantOf(given: string | undefined): Date {
+  const now = given === undefined ? new Date() : new Date(given)
+  if (Number.isNaN(now.getTime()))
+    fail([`--now ${given ?? ""} isn't an instant`])
+  return now
 }
 
 await runCommand(async () => {
@@ -579,6 +656,7 @@ await runCommand(async () => {
       now: { type: "string" },
       repo: { type: "string", multiple: true },
       testing: { type: "string" },
+      every: { type: "boolean" },
     },
   })
   const [command] = positionals
@@ -589,10 +667,11 @@ await runCommand(async () => {
     }
     case "prepare": {
       if (values.from === undefined) fail(USAGE)
-      const now = values.now === undefined ? new Date() : new Date(values.now)
-      if (Number.isNaN(now.getTime()))
-        fail([`--now ${values.now ?? ""} isn't an instant`])
-      return prepareIn(here(values.from), now, values.repo ?? [])
+      return prepareIn(
+        here(values.from),
+        instantOf(values.now),
+        values.repo ?? []
+      )
     }
     case "finish": {
       if (values.from === undefined) fail(USAGE)
@@ -600,10 +679,19 @@ await runCommand(async () => {
     }
     case "fold": {
       if (values.from === undefined) fail(USAGE)
-      const now = values.now === undefined ? new Date() : new Date(values.now)
-      if (Number.isNaN(now.getTime()))
-        fail([`--now ${values.now ?? ""} isn't an instant`])
-      return foldIn(here(values.from), now, values.repo ?? [])
+      return foldIn(here(values.from), instantOf(values.now), values.repo ?? [])
+    }
+    case "reflections": {
+      if (values.to === undefined) fail(USAGE)
+      return reflectionsTo(
+        here(values.to),
+        instantOf(values.now),
+        values.every === true ? "every" : "due"
+      )
+    }
+    case "reply": {
+      if (values.from === undefined) fail(USAGE)
+      return replyFrom(here(values.from))
     }
     case "put": {
       if (values.from === undefined) fail(USAGE)

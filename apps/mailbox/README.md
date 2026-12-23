@@ -517,7 +517,7 @@ role, and it is the owner's call, so it is not built.
   whose digits the name carries; when the routine answered; and what came of it, `folded` (a
   week revised, for `focus`), `listed` (commands to try, for `try`), `replied` (a reflection
   answered, for `reading`) or `refused` (an ask it
-  refused as malformed, so home stops starting it for one), with an optional `note` of one line, at most 200
+  refused as malformed or can give no answer to, so home stops starting it for one), with an optional `note` of one line, at most 200
   characters. `reply` is there exactly when the outcome is `replied` (C2755): 1 to 6
   paragraphs, each one line of text (no line break or tab, no space at either end), at most 4096
   bytes of UTF-8 in all. As in every body, a run of 256 or more base64-like characters is refused
