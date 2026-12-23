@@ -34,7 +34,7 @@ const isTextMap = (value: unknown, optional = false): boolean =>
 /** Whether `value` reads as a bundle's draft, every field of it. */
 function isBundleDraft(value: unknown): value is BundleDraft {
   if (!isRecord(value)) return false
-  const { id, at, typed, beside, unheard, overtaken, later } = value
+  const { id, at, typed, beside, unheard, overtaken, later, owed } = value
   return (
     typeof id === "string" &&
     typeof at === "string" &&
@@ -43,7 +43,8 @@ function isBundleDraft(value: unknown): value is BundleDraft {
     isTextMap(unheard, true) &&
     (overtaken === undefined ||
       (isRecord(overtaken) && Object.values(overtaken).every(isStrings))) &&
-    isStrings(later)
+    isStrings(later) &&
+    (owed === undefined || isStrings(owed))
   )
 }
 
@@ -127,17 +128,31 @@ export const isPastDue = (due: string, at: string): boolean =>
 /** How one send of a week is known, at home and on this phone: `2026-w46/<at>`. */
 export const weekSendKey = (sent: WeekSend): string => `${sent.week}/${sent.at}`
 
-/** The send of `sends` made last, by instant; null for none. */
+/**
+ * The send of `sends`, as this phone keeps them, made last; null for none.
+ * By its place, never by its `at`: the list only grows, and one joined with
+ * another phone's (`./week-join`) carries a moment that phone's clock may
+ * have put ahead of the next Send here.
+ */
 export const latestSend = <R extends WeekSend>(
   sends: ReadonlyArray<R>
-): R | null =>
-  sends.reduce<R | null>(
-    (latest, sent) =>
-      latest === null || Date.parse(sent.at) >= Date.parse(latest.at)
-        ? sent
-        : latest,
-    null
-  )
+): R | null => sends.at(-1) ?? null
+
+/**
+ * Adds `stands`, the send that stands on home in place of `mine`
+ * (`./week-join`), to the sends kept: only while `mine` is still its week's
+ * latest, so a Send made meanwhile stays the one that goes next.
+ */
+export const addStanding = <R extends WeekSend>(
+  records: BundleRecords<R>,
+  stands: R,
+  mine: R
+): void => {
+  records.keep((sends) => {
+    const last = latestSend(sends.filter(({ week }) => week === mine.week))
+    return last?.at === mine.at ? [...sends, stands] : sends
+  })
+}
 
 /**
  * Whether home holds a send, by what this phone remembers home took:
@@ -150,7 +165,7 @@ export type HomeHolds = "held" | "notHeld" | "unread"
 export type SendsAtHome<R> = {
   /** The latest send home holds: what counts at the deadline; null for none. */
   readonly holds: R | null
-  /** The latest send made on this phone, home's or not; null for none. */
+  /** The latest send this phone keeps, home's or not; null for none. */
   readonly last: R | null
   /** What home holds isn't read yet, so `holds` being another send, or none, says nothing. */
   readonly unread: boolean
@@ -222,7 +237,10 @@ export function sendsAtHomeSaid<R extends WeekSend>(
     }
   }
   if (home.kind === "sent") {
-    const named = kept.find((sent) => sent.week === week && sent.at === home.at)
+    // The last kept at that moment: one joined over this phone's own can share it.
+    const named = kept
+      .filter((sent) => sent.week === week && sent.at === home.at)
+      .at(-1)
     if (named !== undefined) {
       return {
         holds: named,

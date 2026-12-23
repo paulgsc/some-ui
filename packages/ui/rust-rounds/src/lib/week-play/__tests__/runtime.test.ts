@@ -384,8 +384,8 @@ describe("what home has of a week (RR22, C56)", () => {
   const second = send("2026-w46", "2026-11-13T20:00:00-08:00")
   const other = send("2026-w47", "2026-11-20T20:00:00.000Z")
 
-  it("is the latest send home holds, by instant, beside the latest made", () => {
-    const kept = [second, other, first]
+  it("is the latest send home holds, in the order kept, beside the latest made", () => {
+    const kept = [first, other, second]
     expect(weekAtHome(kept, { id: "2026-w46" }, () => "held")).toEqual({
       holds: second,
       last: second,
@@ -435,7 +435,7 @@ describe("what home has of a week (RR22, C56)", () => {
    *   answers its standing draft, which still names what was sent.
    */
   it("lets home's own record settle it where it spoke, over the link's memory (RR30)", () => {
-    const kept = [second, other, first]
+    const kept = [first, other, second]
     const forgot = (): HomeHolds => "notHeld"
     // Home names a send this phone kept: that one, whatever the memory says.
     expect(

@@ -68,6 +68,7 @@ import type {
 import type { SaidTakesRuntime } from "@rust-rounds/lib/week-play/said-takes"
 import { frictionLine } from "@rust-rounds/lib/week-play/said-takes"
 import type { WeekKind, WeekState } from "@rust-rounds/lib/week-play/spec"
+import { isSent } from "@rust-rounds/lib/week-play/spec"
 import type { FrictionStep } from "@rust-rounds/lib/week-play/take-of"
 import { isSaidAtOnceLine } from "@rust-rounds/lib/week-play/take-of"
 import { WEEK_WORDS } from "@rust-rounds/lib/week-play/words"
@@ -578,7 +579,8 @@ const VoicePage = (
   const forks = ticket.forks.some((fork) => fork.options.length > 0)
   const recording = pointRecording(state)
   const said = (n: number): boolean =>
-    machine.answered(state, pointItem(ticket.id, n)) === "said"
+    machine.answered(state, pointItem(ticket.id, n)) === "said" ||
+    isSent(state.sent, pointItem(ticket.id, n))
   const summary = (n: number): string | null => {
     const fork = ticket.forks[n - 1]
     if (fork === undefined || fork.options.length === 0) return null

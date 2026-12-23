@@ -7,7 +7,8 @@
  *
  * - **The latest send of each week** (`lib/week-play/store`'s
  *   `weeksSent`), as it is kept, to `PUT /rust-weeks/:id/sent`, known by
- *   its `at` (`weekSendKey`). A week is open until its deadline and can be
+ *   its `at` (`weekSendKey`), joined with home's draft of the week before it
+ *   goes (#4049, `lib/week-play/home-draft`). A week is open until its deadline and can be
  *   sent again (RR22, #2832): home keeps the latest in place of the one
  *   before, and what it holds at the deadline counts, for good (the
  *   owner's call, C56). Earlier sends stay on this phone and go nowhere.
@@ -28,6 +29,7 @@
  */
 import { LOG_SCHEMA } from "@rust-rounds/lib/formats"
 import { keptLog } from "@rust-rounds/lib/play/store"
+import type { WeekSent } from "@rust-rounds/lib/week-play/spec"
 import {
   isClosed,
   latestSend,
@@ -41,17 +43,21 @@ import {
 import { heldWeek, keptWeeks } from "@rust-rounds/lib/weeks"
 import type { KeyedStorage, RoutineAskBody } from "@some-ui/core-utils"
 
-/** One thing that goes home, by kind. */
-export type KeptItem = {
-  readonly kind: "rustWeeks" | "rustPastes" | "roundLog" | "prompts"
+type Going<Kind extends string, Wire> = {
+  readonly kind: Kind
   /**
    * Its id among its kind: the week and when it was sent
    * (`weekSendKey`), when the paste was begun, the sitting, the ask's stamp.
    */
   readonly id: string
   readonly path: string
-  readonly wire: unknown
+  readonly wire: Wire
 }
+
+/** One thing that goes home, by kind. */
+export type KeptItem =
+  | Going<"rustWeeks", WeekSent>
+  | Going<"rustPastes" | "roundLog" | "prompts", unknown>
 
 const week = (id: string): string => `/rust-weeks/${encodeURIComponent(id)}`
 

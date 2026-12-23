@@ -34,7 +34,7 @@ import type {
   BundleState,
   SendsAtHomeSaid,
 } from "@some-ui/voice-capture"
-import { bundleMachine, isPastDue } from "@some-ui/voice-capture"
+import { bundleMachine, isPastDue, joinTakes } from "@some-ui/voice-capture"
 
 import type { Rung } from "./ladder"
 
@@ -113,16 +113,54 @@ export const takesOf = (sent: InterviewSent): ReadonlyArray<string> => [
   ...sent.reads.map(({ take }) => take),
 ]
 
-/** The take `sent` holds for `item`, if it holds one. */
+/** What `sent` says of `item`: its take and when it was recorded, if it holds one. */
 export function sentTakeOf(
   sent: InterviewSent | null,
   item: string
-): string | null {
+): Taken | null {
   if (sent === null) return null
   const card = cardOf(item)
-  return card === null
-    ? (sent.answers.find(({ question }) => question === item)?.take ?? null)
-    : (sent.reads.find((read) => read.card === card)?.take ?? null)
+  return (
+    (card === null
+      ? sent.answers.find(({ question }) => question === item)
+      : sent.reads.find((read) => read.card === card)) ?? null
+  )
+}
+
+/** The ids a week asks, in its order. */
+export type Asks = {
+  readonly questions: ReadonlyArray<string>
+  readonly cards: ReadonlyArray<string>
+}
+
+/**
+ * Two sends of one week, joined (WJ1, #4049): `mine` with what `before`,
+ * home's draft or this phone's own last send, holds that it doesn't, at
+ * `mine`'s moment. The take recorded last stands (`joinTakes`), and a card is
+ * passed over only when neither side says it.
+ */
+export function joinInterviews(
+  before: InterviewSent,
+  mine: InterviewSent,
+  { questions, cards }: Asks
+): InterviewSent {
+  const answers = joinTakes(
+    before.answers,
+    mine.answers,
+    ({ question }) => question
+  )
+  const reads = joinTakes(before.reads, mine.reads, ({ card }) => card)
+  // One the week no longer asks is kept too, after the rest.
+  const asked = [...new Set([...questions, ...answers.map((a) => a.question)])]
+  const shown = [...new Set([...cards, ...reads.map((read) => read.card)])]
+  return {
+    week: mine.week,
+    at: mine.at,
+    answers: asked.flatMap((id) => answers.filter((a) => a.question === id)),
+    reads: shown.flatMap((id) => reads.filter((read) => read.card === id)),
+    passed: asked.filter((id) => !answers.some((a) => a.question === id)),
+    passedReads: shown.filter((id) => !reads.some((read) => read.card === id)),
+  }
 }
 
 function interviewSpec(week: InterviewWeek): BundleSpec<InterviewKind> {
@@ -139,35 +177,31 @@ function interviewSpec(week: InterviewWeek): BundleSpec<InterviewKind> {
       isClosed(week, at) ? "closed" : said === 0 ? "nothing" : null,
     resumesOnCards: () => false,
     record: (draft, answers, _passed, at, last): InterviewSent => {
-      // An answer carried from the last send keeps the rung it went with.
-      const said = new Map<string, Taken & { readonly rung?: Rung }>(
-        answers.flatMap(({ item, take }) =>
-          take === null ? [] : [[item, { take: take.id, recordedAt: take.at }]]
-        )
+      const none = { answers: [], reads: [], passed: [], passedReads: [] }
+      const said = answers.flatMap(({ item, take }) =>
+        take === null ? [] : [{ item, take: take.id, recordedAt: take.at }]
       )
-      // A card sent before and not said since goes again as home holds it.
-      for (const { question, ...taken } of last?.answers ?? []) {
-        if (!said.has(question)) said.set(question, taken)
-      }
-      for (const { card, ...taken } of last?.reads ?? []) {
-        if (!said.has(readItem(card))) said.set(readItem(card), taken)
-      }
-      const questions = week.questions.map(({ id }) => id)
-      const cards = week.cards.map(({ id }) => id)
-      return {
-        week: draft.id,
-        at,
-        answers: questions.flatMap((question) => {
-          const taken = said.get(question)
-          return taken === undefined ? [] : [{ question, ...taken }]
-        }),
-        reads: cards.flatMap((card) => {
-          const taken = said.get(readItem(card))
-          return taken === undefined ? [] : [{ card, ...taken }]
-        }),
-        passed: questions.filter((question) => !said.has(question)),
-        passedReads: cards.filter((card) => !said.has(readItem(card))),
-      }
+      // A card sent before and not said since goes again as it went, joined
+      // as home's draft is: the last send may hold another phone's answers.
+      return joinInterviews(
+        last ?? { week: draft.id, at, ...none },
+        {
+          week: draft.id,
+          at,
+          ...none,
+          answers: said.flatMap(({ item, ...taken }) =>
+            cardOf(item) === null ? [{ question: item, ...taken }] : []
+          ),
+          reads: said.flatMap(({ item, ...taken }) => {
+            const card = cardOf(item)
+            return card === null ? [] : [{ card, ...taken }]
+          }),
+        },
+        {
+          questions: week.questions.map(({ id }) => id),
+          cards: week.cards.map(({ id }) => id),
+        }
+      )
     },
     idOf: (sent) => sent.week,
     named: takesOf,
