@@ -1616,8 +1616,9 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   its requests `429` (unless it was forgotten or stopped); a hunk to
   `lib/home-link/lanes.ts` that runs a lane other than through the link's
   `drain`; a hunk to `lib/home-link/lane-order.ts` that asks a lane other than
-  as another starts or home answers it, or one not waiting (`isWaiting`) or,
-  asked to go first, holding no recording; a hunk to
+  through its `mayAsk` (paired, in front), or other than as another starts
+  (one waiting, `isWaiting`) or as home answers another (one that goes first,
+  its turn come and a recording held, `goesNow`); a hunk to
   `lib/home-link/runtime.ts` or `model.ts` that sends a
   request other than at its turn on the link's pace (`ask`, `personal`),
   takes a turn for one it answers busy itself, starts a drain run beside

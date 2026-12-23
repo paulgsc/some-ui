@@ -6,7 +6,7 @@
  * - AD3, HERD2: a `429`, or home's overload (`overloaded`: `503
  *   service_overloaded` with a `Retry-After` in whole seconds), is home's
  *   busy, held for `homeBusyFor` its `Retry-After`; while it lasts the link
- *   answers `HOME_BUSY` itself. `noticingBusy` tells a run that sends
+ *   answers `UNSENT_BUSY` itself. `noticingBusy` tells a run that sends
  *   through the link whether home answered any of it busy.
  * - HR1 (`__tests__/home-restart.test.ts`): a `502` or `504` is home's door
  *   answering for it (`fromHomesDoor`), thrown as no answer (`doorError`).
@@ -69,8 +69,23 @@ export function overloaded(answer: HomeAnswer): boolean {
   )
 }
 
-/** What the link answers for home while home's busy lasts: nothing was sent. */
+/** What the link answers for home's overload, which a request sent met. */
 export const HOME_BUSY: HomeAnswer = { status: 429, body: "" }
+
+/** What it answers while home's busy lasts: nothing was sent. */
+export const UNSENT_BUSY: HomeAnswer = { status: 429, body: "" }
+
+const UNSENT = new WeakSet<object>([UNSENT_BUSY])
+
+/** `error`, marked as the link's own: it turned the request away unsent. */
+export function unsent<E extends Error>(error: E): E {
+  UNSENT.add(error)
+  return error
+}
+
+/** Whether the request `outcome` (an answer or an error) ended had been sent home. */
+export const wasSent = (outcome: unknown): boolean =>
+  !(typeof outcome === "object" && outcome !== null && UNSENT.has(outcome))
 
 /** What the native log says as a blocked stretch starts (NA1). */
 export const BLOCKED_SUMMARY: Readonly<Record<HomeBlockedReason, string>> = {

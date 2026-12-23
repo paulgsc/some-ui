@@ -18,11 +18,13 @@
  *   the other's backlog is; whether recordings come once or again while the
  *   others catch up; how the first lane's run ends (synced, refused by home,
  *   home silent or busy, once or each time);
- *   whether home answers the other lane then (always, never, or from behind
+ *   whether the app is in front, or behind
+ *   meanwhile; whether home answers the other lane then (always, never, or from behind
  *   a door answering for it).
  * - _Proof:_ this file, over the real link, `./lanes`' wiring, watches and
  *   pace, on a fake clock; `drain-paced.test.ts` for a real Practice drain
- *   going on where it was stopped.
+ *   going on where it was stopped. "In any order" mixes the
+ *   dimensions at random, by seed.
  * - _Tolerance:_ the voice lane's own ideas, marks and videos go in its run,
  *   after its recordings. A lane that reads home before it sends reads again
  *   when it goes on, so stepping aside can cost those reads once more. A
@@ -33,7 +35,7 @@
 import type { FakeClock } from "@/test-support/fake-clock"
 import { fakeClock } from "@/test-support/fake-clock"
 import type { HomeAnswer, HomeExchanged } from "@some-ui/core-utils"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { HomeRequest } from "@/lib/device-backend/native-http"
 import type { HomeLink } from "@/lib/home-link/contract"
@@ -73,7 +75,19 @@ vi.mock("@/lib/home-link/index", async () => {
 const stops: Array<() => void> = []
 /** The lanes' own wiring (`./lanes`), as one launch of the app makes it. */
 let lanes: Pick<typeof LanesModule, "askLane" | "laneRun" | "watchLane">
+/** Puts the app in front, or behind another. */
+let isFront = true
+function show(front: boolean): void {
+  isFront = front
+  document.dispatchEvent(new Event("visibilitychange"))
+}
+beforeEach(() => {
+  vi.spyOn(document, "visibilityState", "get").mockImplementation(() =>
+    isFront ? "visible" : "hidden"
+  )
+})
 afterEach(() => {
+  isFront = true
   for (const stop of stops.splice(0)) stop()
   made.link = null
 })
@@ -86,7 +100,9 @@ type Home = {
   /** How it answers everything, recordings too, over `says`. */
   toAll: "busy" | "silent" | "door" | null
   /** How it answers everything but a recording. */
-  toOthers: "yes" | "silent" | "door"
+  toOthers: "yes" | "silent" | "busy" | "door"
+  /** How it answers a screen's own read. */
+  toScreen: "yes" | "busy"
 }
 
 /** A pairing's answer; no lane here reads what home answers it. */
@@ -102,10 +118,17 @@ async function openedApp(): Promise<Home> {
   vi.resetModules()
   lanes = await import("@/lib/home-link/lanes")
   const { createHomeLink } = await import("@/lib/home-link/runtime")
+  const { onHidden } = await import("@/lib/home-link/visibility")
   const { noAnswer } = await import("@/test-support/no-answer")
   const clock = fakeClock()
   made.clock = clock
-  const home: Home = { sent: [], says: "yes", toAll: null, toOthers: "yes" }
+  const home: Home = {
+    sent: [],
+    says: "yes",
+    toAll: null,
+    toOthers: "yes",
+    toScreen: "yes",
+  }
   let record: string | null = JSON.stringify({
     base: BASE,
     token: "t",
@@ -127,8 +150,10 @@ async function openedApp(): Promise<Home> {
     request: (call: HomeRequest): Promise<HomeAnswer> => {
       const item = call.url.replace(`${BASE}/`, "")
       home.sent.push(item)
-      const says =
-        home.toAll ?? (item.startsWith("voice/") ? home.says : home.toOthers)
+      const says = item.endsWith("/look")
+        ? home.toScreen
+        : (home.toAll ??
+          (item.startsWith("voice/") ? home.says : home.toOthers))
       return new Promise((resolve, reject) => {
         clock.after(1_000, () => {
           if (says === "silent") reject(noAnswer())
@@ -136,7 +161,7 @@ async function openedApp(): Promise<Home> {
         })
       })
     },
-    onHidden: () => (): void => undefined,
+    onHidden,
     now: clock.now,
     after: clock.after,
   })
@@ -210,11 +235,15 @@ function backlog(id: LaneId, count: number, isRecordings = false): Backlog {
   }
 }
 
-/** Passes time, half a second at a step, until `done` or an hour. */
+/** Passes time, from one thing owed to the next, until `done` or an hour. */
 async function until(done: () => boolean): Promise<void> {
+  const { clock } = made
+  if (clock === null) throw new Error("no clock made yet")
+  const end = clock.now() + 3_600_000
   await settle()
-  for (let n = 0; n < 2 * 3_600 && !done(); n += 1) {
-    made.clock?.pass(500)
+  while (clock.now() < end && !done()) {
+    const owed = clock.nextAt()
+    clock.pass(owed === null ? 500 : Math.max(owed - clock.now(), 0))
     await settle()
   }
   expect(done()).toBe(true)
@@ -226,11 +255,11 @@ const ofLane = (sent: ReadonlyArray<string>, id: LaneId): Array<string> =>
 /** Where a backlog's run is when a recording is made: how many it has sent. */
 const WHERE = [0, 1, 7, 25, 39] as const
 
-describe("RGF1: a recording home doesn't hold goes before what can wait", () => {
-  /** How many of the others' went from `from` until the first recording. */
-  const waitedBehind = (home: Home, from: number): number =>
-    home.sent.slice(from).findIndex((each) => each.startsWith("voice/"))
+/** How many of the others' went from `from` until the first recording. */
+const waitedBehind = (home: Home, from: number): number =>
+  home.sent.slice(from).findIndex((each) => each.startsWith("voice/"))
 
+describe("RGF1: a recording home doesn't hold goes before what can wait", () => {
   for (const at of WHERE)
     it(`goes next when another lane has sent ${String(at)} of 40, which then finishes, each once`, async () => {
       const home = await pairedHome()
@@ -512,6 +541,102 @@ describe("RGF1: a recording home doesn't hold goes before what can wait", () => 
     await until(() => practice.left() === 0)
   })
 
+  it("sends nothing while the app is behind, and goes next once it is in front", async () => {
+    const home = await pairedHome()
+    const practice = backlog("practice", 40)
+    const voice = backlog("voice", 0, true)
+    await until(() => home.sent.length >= 3)
+    show(false)
+    voice.add(5)
+    const from = home.sent.length
+    const goal = (made.clock?.now() ?? 0) + 60_000
+    await until(() => (made.clock?.now() ?? 0) >= goal)
+    expect(home.sent).toHaveLength(from)
+    show(true)
+    await until(() => voice.left() === 0)
+    expect(waitedBehind(home, from)).toBeLessThan(2)
+    await until(() => practice.left() === 0)
+  })
+
+  it("is not asked by an answer that comes once the app is behind", async () => {
+    const home = await pairedHome()
+    const practice = backlog("practice", 40)
+    const voice = backlog("voice", 0, true)
+    await until(() => home.sent.length >= 3)
+    home.says = "silent"
+    voice.add(1)
+    await until(() => ofLane(home.sent, "voice").length === 1)
+    const from = ofLane(home.sent, "practice").length
+    // Behind voice's miss, so the next answer to practice has voice asked.
+    await until(() => ofLane(home.sent, "practice").length > from)
+    show(false)
+    const runs = voice.runs()
+    await pass(30_000)
+    expect(voice.runs()).toBe(runs)
+    home.says = "yes"
+    show(true)
+    await until(() => voice.left() === 0 && practice.left() === 0)
+  })
+
+  it("loses no place to a request the link never sent, home busy to a screen meanwhile", async () => {
+    const home = await pairedHome()
+    const practice = backlog("practice", 60)
+    // Past the first burst, so a lane's request waits its turn on the pace.
+    await until(() => home.sent.length >= 45)
+    const voice = backlog("voice", 0, true)
+    voice.add(5)
+    home.toScreen = "busy"
+    await settle()
+    let isAnswered = false
+    void theLink()
+      .look("/look")
+      .then(() => {
+        isAnswered = true
+      })
+    await until(() => isAnswered)
+    home.toScreen = "yes"
+    expect(voice.left()).toBeGreaterThan(0)
+    const from = home.sent.length
+    await until(() => voice.left() === 0)
+    expect(waitedBehind(home, from)).toBe(0)
+    await until(() => practice.left() === 0)
+  })
+
+  it("leaves the others free when a tap takes the link as it waits, and goes first after it", async () => {
+    const home = await pairedHome()
+    const practice = backlog("practice", 40)
+    const voice = backlog("voice", 0, true)
+    await until(() => home.sent.length >= 3)
+    // It waits on the request under way, and the tap comes in between.
+    voice.add(2)
+    let isDone = false
+    void theLink()
+      .send((send) => send("POST", "/tap"))
+      .then(() => {
+        isDone = true
+      })
+    await until(() => isDone)
+    const from = home.sent.length
+    await until(() => voice.left() === 0)
+    expect(waitedBehind(home, from)).toBeLessThan(1)
+    await until(() => practice.left() === 0)
+    expect(theLink().getSnapshot().firstWaits).toBe(false)
+  })
+
+  it("lets no lane start between its ask and its run", async () => {
+    const home = await pairedHome()
+    const practice = backlog("practice", 20)
+    const jobs = backlog("jobs", 0)
+    const voice = backlog("voice", 0, true)
+    await until(() => home.sent.length >= 3)
+    voice.add(2)
+    const runs = jobs.runs()
+    jobs.add(5)
+    await until(() => voice.left() === 0)
+    expect(jobs.runs()).toBe(runs)
+    await until(() => jobs.left() === 0 && practice.left() === 0)
+  })
+
   it("is not asked again for another lane's run once home refused what it holds", async () => {
     const home = await pairedHome()
     home.says = "no"
@@ -536,4 +661,86 @@ describe("RGF1: a recording home doesn't hold goes before what can wait", () => 
       Array.from({ length: 10 }, (_, n) => `practice/${String(n)}`)
     )
   })
+})
+
+/** Numbers from 0 to 1, the same for the same seed. */
+function numbers(seed: number): () => number {
+  let at = seed
+  return () => {
+    at = (at * 48_271) % 2_147_483_647
+    return at / 2_147_483_647
+  }
+}
+
+/** Passes `ms`, stopping at each thing owed on the way. */
+async function pass(ms: number): Promise<void> {
+  const { clock } = made
+  if (clock === null) throw new Error("no clock made yet")
+  const goal = clock.now() + ms
+  await settle()
+  for (;;) {
+    const at = clock.nextAt()
+    if (at === null || at > goal) break
+    clock.pass(Math.max(0, at - clock.now()))
+    await settle()
+  }
+  clock.pass(goal - clock.now())
+  await settle()
+}
+
+const ANSWERS = ["yes", "yes", "silent", "busy"] as const
+
+describe("RGF1, in any order", () => {
+  it.each(Array.from({ length: 40 }, (_, n) => n + 1))(
+    "seed %i: records, recordings, taps, hiding and outages, and then home well",
+    async (seed) => {
+      const next = numbers(seed * 7_919)
+      const upTo = (most: number): number => Math.floor(next() * most)
+      const home = await pairedHome()
+      const ids = (["practice", "jobs", "clock"] as const).slice(upTo(3))
+      const others: Array<Backlog> = []
+      const voiceAt = upTo(ids.length + 1)
+      let voice: Backlog | null = null
+      for (let n = 0; n <= ids.length; n += 1) {
+        if (n === voiceAt) voice = backlog("voice", upTo(3), true)
+        const id = ids.at(n)
+        if (id !== undefined) others.push(backlog(id, upTo(20)))
+      }
+      if (voice === null) throw new Error("voice is always watched")
+      for (let moves = 0; moves < 25; moves += 1) {
+        const move = upTo(7)
+        if (move === 0) others[upTo(others.length)]?.add(1 + upTo(5))
+        else if (move === 1) voice.add(1 + upTo(2))
+        else if (move === 2) [voice, ...others][upTo(others.length + 1)]?.tap()
+        else if (move === 3) show(!isFront)
+        else if (move === 4) home.says = ANSWERS[upTo(4)] ?? "yes"
+        else if (move === 5) home.toOthers = ANSWERS[upTo(4)] ?? "yes"
+        else
+          home.toAll =
+            ([null, null, "silent", "busy"] as const)[upTo(4)] ?? null
+        await pass([0, 100, 700, 3_000, 12_000, 60_000][upTo(6)] ?? 0)
+        const { drain, firstWaits } = theLink().getSnapshot()
+        expect(firstWaits && drain.kind === "idle").toBe(false)
+      }
+      home.says = "yes"
+      home.toAll = null
+      show(true)
+      // On even seeds home first answers recordings alone, for an hour.
+      if (seed % 2 === 0) {
+        home.toOthers = "silent"
+        voice.add(1)
+        await pass(3_600_000)
+        expect(voice.left()).toBe(0)
+      }
+      home.toOthers = "yes"
+      for (const each of others) each.add(30)
+      voice.add(1)
+      const from = home.sent.length
+      await pass(1_800_000)
+      expect([voice, ...others].map((each) => each.left())).toEqual(
+        [voice, ...others].map(() => 0)
+      )
+      expect(waitedBehind(home, from)).toBeLessThan(18)
+    }
+  )
 })
