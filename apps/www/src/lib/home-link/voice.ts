@@ -36,7 +36,7 @@ import { libraryTakesDesk } from "@/lib/library-takes"
 import { rustWeekDesk } from "@/lib/rust-rounds"
 import { reflections } from "@/lib/session-reflection"
 import { phoneVoiceHome } from "@/lib/voice-home"
-import { doneWaiting, goingStraight } from "@/lib/voice-home/model"
+import { doneWaiting, goingStraight, isGone } from "@/lib/voice-home/model"
 import type {
   Unsendable,
   VoiceHomeState,
@@ -48,7 +48,7 @@ import { ideasWaiting } from "./ideas"
 import { homeLink, pairing } from "./index"
 import type { KeptState } from "./kept-model"
 import type { Lane, LaneCounts } from "./lanes"
-import { askLane, useLaneHome } from "./lanes"
+import { askLane, laneRun, useLaneHome } from "./lanes"
 import type { Pairing } from "./model"
 import { videosMoved, videosWaiting } from "./videos"
 import { candidates, storesRead } from "./voice-candidates"
@@ -193,7 +193,7 @@ export function useUnsendable(): Unsendable {
 }
 
 /**
- * The voice notes home will never take, and the owner's way to try one again
+ * The voice notes home didn't take, and the owner's way to try one again
  * (GWB23): Settings' list reads this, never the record itself.
  */
 export function useRefusals(): {
@@ -203,6 +203,34 @@ export function useRefusals(): {
   const home = phoneVoiceHome()
   const { refused } = useSyncExternalStore(home.subscribe, home.getSnapshot)
   return { refused, retry: retryVoiceNote }
+}
+
+/**
+ * The notes home didn't take whose notice the person hasn't put away, and
+ * the way to put it away (VO4); none while the lane sends, nor one going again.
+ */
+export function useRefusalsUntold(): {
+  readonly untold: ReadonlyArray<VoiceRefusal>
+  readonly told: () => void
+} {
+  const home = phoneVoiceHome()
+  const { refused, told } = useSyncExternalStore(
+    home.subscribe,
+    home.getSnapshot
+  )
+  const run = laneRun(voiceLane)
+  const { running } = useSyncExternalStore(run.subscribe, run.getSnapshot)
+  // Said once a run has ended, so a batch refused again is counted as one.
+  const untold = running
+    ? []
+    : refused.filter(
+        // The notice says each is still here, and not going.
+        (refusal) =>
+          !told.includes(refusal.id) &&
+          refusal.retrying !== true &&
+          !isGone(refusal)
+      )
+  return { untold, told: () => home.told(untold.map(({ id }) => id)) }
 }
 
 /**

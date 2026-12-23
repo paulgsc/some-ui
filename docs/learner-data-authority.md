@@ -1148,7 +1148,7 @@ because nothing names it, only once it was let go (SWP1)
 (`lib/voice-home/__tests__/runtime.test.ts`); that a note counts as home's
 only once home answers with its SHA-256, that a replay counts as held, that
 other audio under its id or a field home won't take is a refusal kept and
-never sent again unasked (the owner's Try again marks it to go once its store
+never sent again unasked but once home is another version (VO4; the owner's Try again marks it to go once its store
 offers it again, and only the same audio is copied over its copy there, VO2
 in `lib/voice-home/model.ts`), and that a body home did not get or a forgotten phone
 refuses nothing (`home.test.ts`); and that the copies' store is reached only
@@ -1385,7 +1385,8 @@ was silent, so the run ended as if all had gone.
   (`voiceLane.useCounts`) is only notes this phone can still copy or send;
   one it can never send is named with why (`unsentLines`: gone from this
   phone, as the Jobs notes let go before LG1 are; and each note home refused
-  is listed with why, VO2 in `lib/voice-home/model.ts`, GWB23), and a run whose copy pass left a
+  is listed with why, VO2 in `lib/voice-home/model.ts`, GWB23, and tried
+  again by itself once home runs another version, VO4 there), and a run whose copy pass left a
   note it could copy uncopied ends failed with why (`runEnd`: this phone's
   fault, `fault`), which `laneView` words. A note with no room for a copy is
   not uncopied: it goes straight from its store in the same run (VO3, #3975,

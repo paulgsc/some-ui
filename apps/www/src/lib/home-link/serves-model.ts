@@ -17,7 +17,7 @@
  * link's away hold (AW1) already spaces 30 s doubling to 10 minutes.
  * Never on a timer of its own.
  */
-import { assertNever, isRecord } from "@some-ui/core-utils"
+import { assertNever, isRecord, jsonOf } from "@some-ui/core-utils"
 
 /**
  * What home said of this build: it serves it (`fits`); it is fetching a
@@ -85,6 +85,22 @@ export function step(state: ServesState, event: ServesEvent): ServesState {
       return assertNever(event)
     }
   }
+}
+
+/**
+ * The version home says it runs in its answer to `/compat`: its contract
+ * epoch, the one part of it that moves when home changes. Null when the
+ * answer names none.
+ */
+export function homeVersionOf(answer: {
+  readonly status: number
+  readonly body: string
+}): string | null {
+  if (answer.status !== 200) return null
+  const body = jsonOf(answer.body)
+  if (!isRecord(body) || !isRecord(body.running)) return null
+  const { epoch } = body.running
+  return typeof epoch === "number" ? String(epoch) : null
 }
 
 /**
