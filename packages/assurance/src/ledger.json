@@ -1023,7 +1023,7 @@
           "claim": "Every program in a round home keeps reaches an outcome that is its own: its recording, the runner's refusal of it, or that it lost the runner twice.",
           "requirement": "The recorder always runs, and each pass first reads the operator's Rust Rounds recording switch (the rust-rounds admin setting, on by default) once; while it is paused the pass asks the runner nothing, and rounds and weeks are still kept and their programs wait; a switch it cannot read skips the pass, logged at ERROR and counted on operation_errors_total{operation=\"rust_rounds\"} as setting. While recording is on, each distinct program a stored round holds is queued once, and a pass asks about the waiting programs in arrival order under the runner's toolchain. A recording is kept as recorded, and a refusal of the program itself (malformed or too-large) as refused with its reason; either way the pass goes on. A runner that goes away after the whole request was sent, or does not answer within ASK_TIMEOUT (137 s, past its watchdog's job deadline of 132 s), is a loss held against the program (dropped or timed-out; a fault of the runner's machine after the program ran answers nothing, so it is one too), and the pass stops; at its DROPS (2)th loss, of either kind, the program is kept as runner-lost. A program home was too busy to judge fairly is tried again later and not counted as failed: when it ran out of time while tasks waited for a CPU for a tenth of its ask or more, or was lost then or while the kernel killed anything for memory, nothing is kept, nothing is held against it, and the pass stops, logged at INFO and not as an error. One program is excused so at most NOBODYS (3) times in a row, counted afresh when the server restarts, then judged as it comes; a busy home that can't be read excuses nothing. A program kept as recorded, refused or runner-lost is never asked again under that toolchain. Anything else is an outage that keeps nothing and holds nothing against a program: a failed toolchain ask, a runner that cannot be reached or does not take the request, a refusal as wrong-toolchain, unavailable (its machine failed before the program ran) or peer, an answer that is not one, or a recording under another toolchain. The pass stops and every program waits for the next. No socket at the runner's path when the pass asks its toolchain is no runner on this machine: a deployment fact, not an outage; the pass stops as no_runner, keeps nothing, and it is logged once at WARN when first seen and once at INFO when a socket is there again, never as an error each pass; a runner that is deployed but down leaves its socket behind, so it is an outage. Every stop but no runner on this machine, a home too busy to judge, and a deadline reached after at least one program was asked about is logged at ERROR and counted on operation_errors_total{operation=\"rust_rounds\"} by its kind, as is a storage failure. So no program holds up the queue for good, and a program is blamed only for what it did, but for one judged after its excuses ran out or while home's load can't be read.",
           "verdict": "holds",
-          "conclusion": "While recording is on, every program ends recorded, refused, or after two losses runner-lost, and an outage keeps nothing, is reported at ERROR on every pass it lasts and leaves every program for the next; while the operator has it paused, or on a machine with no runner (said once, and told by HomeFailuresOpen after about 2 hours of a program waiting), rounds are kept and their programs wait. A recorder that stops waking is told after 12 minutes by RustRoundsStale, tested by promtool: it can fire on home once home runs a server image built after server#1635; the one on 2026-12-22 (releases 387 and 388) was built before it.",
+          "conclusion": "While recording is on, every program ends recorded, refused, or after two losses runner-lost, and an outage keeps nothing, is reported at ERROR on every pass it lasts and leaves every program for the next; while the operator has it paused, or on a machine with no runner (said once, and told by HomeFailuresOpen after about 2 hours of a program waiting), rounds are kept and their programs wait. A recorder that stops waking is told after 12 minutes by RustRoundsStale, tested by promtool: home has had it since release 389, on 2026-12-23.",
           "evidence": [
             {
               "class": "measured",
@@ -2771,7 +2771,7 @@
           "claim": "Every night home saves the branches, tags, pull request commits, issues and pull requests of my four repositories, nothing done on GitHub removes or replaces what an earlier night saved, and I'm told on Slack when a part isn't saved or the backup stops.",
           "requirement": "Each night at 02:40 home time, up to 20 minutes later (a night missed while home was off is caught up when it starts), paulgsc/some-ui, server, testing and dotfiles are each saved to /var/lib/github-backup: every branch, tag and pull request head, each new value kept beside the earlier ones, and every issue and pull request with its comments and reviews, committed each night anything changed; the job deletes no saved version. A part the last run could not save, or a repository with no main left, tells Slack about 5 minutes after that run ends, by its repository and part; 36 hours since a run last ended, held for an hour, or 36 hours with no report at all, tells Slack too.",
           "verdict": "unproven",
-          "conclusion": "Built: the job (paulgsc/dotfiles#74), which home takes on its nightly upgrade, and its three alerts (paulgsc/server#1632, tested by promtool), which home takes with its next server deploy after that change. It is unproven until some-ui#4151 records one real night on home and one restore from home's copy; on 2026-12-23, when this was written, neither had happened. By design it misses what comes and goes between two runs, in the code or on an issue, so a failed night widens that gap until a later one succeeds. An edit to a comment on a line of code, or to a review, is saved only once something else on that pull request changes; the text from before the edit is kept. Releases (their notes and files), wikis, Actions runs, repository settings and secrets, and images attached to issues are not saved. It is one copy on home's system disk, so it doesn't cover losing that disk and GitHub together, and it stops saving, as a failure, when that disk has under 10 GiB free.",
+          "conclusion": "Built: the job (paulgsc/dotfiles#74), on home since its nightly upgrade of 2026-12-23, and its three alerts (paulgsc/server#1632, tested by promtool), on home since release 389, on 2026-12-23. It is unproven until some-ui#4151 records one real night on home and one restore from home's copy; on 2026-12-23, when this was written, neither had happened. By design it misses what comes and goes between two runs, in the code or on an issue, so a failed night widens that gap until a later one succeeds. An edit to a comment on a line of code, or to a review, is saved only once something else on that pull request changes; the text from before the edit is kept. Releases (their notes and files), wikis, Actions runs, repository settings and secrets, and images attached to issues are not saved. It is one copy on home's system disk, so it doesn't cover losing that disk and GitHub together, and it stops saving, as a failure, when that disk has under 10 GiB free.",
           "tracked": "some-ui#4151",
           "evidence": [
             {
@@ -2840,7 +2840,7 @@
           "claim": "A due rust- ask starts the 'Rust Rounds on call' routine within 2 minutes of its due, or the owner hears.",
           "requirement": "An alert fires, tested by promtool and sent to Slack as every home alert is, when fires fail 3 times in an hour (RoutineRingFailing), when the routine refuses the token (RoutineTokenRefused), when it rate-limits a fire (RoutineRateLimited), when an ask fired three times, each starting a session or one that may have, is still unanswered 30 minutes after the last (RoutineAskUnheard), when an ask has waited 5 minutes with no session known to have started for it, counted from its due or, while the ringer still runs, from the end of the wait it keeps for every ask after a fire that failed or timed out, so a unit or timer that stopped, a ringer that dies before counting or a routine that is down reads as failing, not as quiet (RoutineAskUnfired), and when the marker is missing or it or the ringer's own files can't be read (RoutineRingUnreadable).",
           "verdict": "unproven",
-          "conclusion": "Built (server#1592, #1596, #1591, #1636). Home has run server#1636 since 2026-12-22 (release 387), and paulgsc/dotfiles#76, which turns the ringer on, is merged: home takes it on its nightly run, expected early on 2026-12-23. The ringer then runs with the routine's address and token from ringer.sops.env in home's own server checkout, where the owner has set the token (some-ui#4136); nobody has seen it work yet. Then a due ask starts the on-call routine within about 70 to 100 seconds, or the owner's Slack is told. RoutineAskUnfired counts each due ask until a session is known to have started for it, or it is given up after three fires (RoutineAskUnheard), from its due, or from the end of the wait the ringer keeps for every ask after a fire that failed or timed out (5 to 60 minutes, 5 after a timeout), and tells after 5 minutes. A ringer that stops after a fire is heard once an ask with no session is due, and a routine that is down about 10 minutes after the fire that timed out. A marker, tick, fires or totals file that can't be read is RoutineRingUnreadable after 5 minutes. Until the ringer has first ticked, a due ask waits quietly. Not yet measured on home: no ask has been fired there.",
+          "conclusion": "Built (server#1592, #1596, #1591, #1636). Home has run server#1636 since 2026-12-22 (release 387), and the ringer itself since 2026-12-23 (paulgsc/dotfiles#76), with the routine's address and token from ringer.sops.env in home's own server checkout, where the owner has set the token (some-ui#4136): its first runs succeeded, but no real ask is known to have been fired, so nobody has seen the token work yet. A due ask starts the on-call routine within about 70 to 100 seconds, or the owner's Slack is told. RoutineAskUnfired counts each due ask until a session is known to have started for it, or it is given up after three fires (RoutineAskUnheard), from its due, or from the end of the wait the ringer keeps for every ask after a fire that failed or timed out (5 to 60 minutes, 5 after a timeout), and tells after 5 minutes. A ringer that stops after a fire is heard once an ask with no session is due, and a routine that is down about 10 minutes after the fire that timed out. A marker, tick, fires or totals file that can't be read is RoutineRingUnreadable after 5 minutes. Until the ringer has first ticked, a due ask waits quietly. Not yet measured on home: no ask has been fired there.",
           "evidence": [
             {
               "class": "structural",
@@ -2874,7 +2874,7 @@
             },
             {
               "class": "unknown",
-              "says": "No ask has been fired on home yet: the ringer is off there until home's nightly run takes paulgsc/dotfiles#76, and the delay from a fire to the session starting is Anthropic's.",
+              "says": "No ask has been fired on home yet: the ringer has run there since 2026-12-23, and the delay from a fire to the session starting is Anthropic's.",
               "ref": "server#1584"
             }
           ],
@@ -3494,7 +3494,7 @@
           "claim": "Every frame the clip index names that home should keep is kept once, as checked, and one that fails is named by kind and tried on a later pass.",
           "requirement": "Each hour home reads clips/index.json (some-ui.clip-index/1 or /2); a legacy frame is fetched and kept only if its SHA-256 is the pinned one; a walk side is rendered on the render lane and kept only if its walk.json's snips and labels equal the index's; each frame is a PNG by its magic bytes, at most 1 MiB, at most 12 a side; a held frame is never replaced, and other bytes under a held name are an error; failures counted by kind, the rest still taken.",
           "verdict": "holds",
-          "conclusion": "Shown in the pass's tests on home's SQLite and a temporary drive. A worker that starts no pass for 2 hours is told by ClipsStale, tested by promtool: it can fire on home once home runs a server image built after server#1624; the one on 2026-12-22 (releases 387 and 388) was built before it.",
+          "conclusion": "Shown in the pass's tests on home's SQLite and a temporary drive. A worker that starts no pass for 2 hours is told by ClipsStale, tested by promtool: home has had it since release 389, on 2026-12-23.",
           "evidence": [
             {
               "class": "measured",
@@ -7495,7 +7495,7 @@
           "ref": "server:apps/servers/file_host/src/clips.rs"
         },
         {
-          "says": "A walk the render worker could not run is on the phone's Renders page as failed, its whole log on home's drive.",
+          "says": "A walk the render worker could not run is on the phone's Renders page as failed, its whole log on home's drive, and is held open until one is made (failures_open, step walk_failed), so HomeFailuresOpen tells Slack after about 2 hours (server#1634).",
           "status": "live",
           "ref": "server:apps/servers/file_host/src/feeds/renders.rs"
         },
@@ -7621,6 +7621,11 @@
           "says": "Each preview's state, from the lane's job state, on Studio's Renders page and the template's page.",
           "status": "planned",
           "tracked": "some-ui#2757"
+        },
+        {
+          "says": "A prune of old previews that can't finish, so what it left stays on the drive, is held open until one does (failures_open, step prune), so HomeFailuresOpen tells Slack after about 2 hours (server#1634).",
+          "status": "live",
+          "ref": "server:apps/servers/file_host/src/previews.rs"
         }
       ],
       "checks": [
@@ -8022,7 +8027,7 @@
       ],
       "signals": [
         {
-          "says": "Each run reports whether each part of each repository was saved, and when the run ended, and GithubBackupFailed, GithubBackupStale and GithubBackupMissing tell Slack (paulgsc/server#1632): live once home has taken server#1632 and run its first night. They will not see a run that saved less than GitHub has and still reads as saved, and nothing is told while home itself is off.",
+          "says": "Each run reports whether each part of each repository was saved, and when the run ended, and GithubBackupFailed, GithubBackupStale and GithubBackupMissing tell Slack (paulgsc/server#1632): on home since release 389, and live once the job has run its first night. They will not see a run that saved less than GitHub has and still reads as saved, and nothing is told while home itself is off.",
           "status": "planned",
           "tracked": "some-ui#4151"
         }
@@ -8265,7 +8270,7 @@
     {
       "id": "home-server",
       "name": "Home's server process itself, which serves home and runs most of its workers",
-      "why": "Its shipped build aborts on a panic, so one anywhere in it ends the whole process, and Docker starts it again, usually before FileHostDown's two minutes are up, and the dashboard's restart count can't tell a deploy from a crash. So it leaves itself a small note as it panics, and reports the panic once at its next start (the owner, 2026-12-22, server#1186). The renders intake runs the same build in a process of its own, and keeps a note of its own. Home's server image on 2026-12-22 (releases 387 and 388) was built before it.",
+      "why": "Its shipped build aborts on a panic, so one anywhere in it ends the whole process, and Docker starts it again, usually before FileHostDown's two minutes are up, and the dashboard's restart count can't tell a deploy from a crash. So it leaves itself a small note as it panics, and reports the panic once at its next start (the owner, 2026-12-22, server#1186). The renders intake runs the same build in a process of its own, and keeps a note of its own. Home has had it since release 389, on 2026-12-23.",
       "serves": [],
       "witnesses": ["ER1"],
       "segments": [
