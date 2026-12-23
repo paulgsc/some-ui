@@ -4499,8 +4499,8 @@ describe("what home puts (MB7)", () => {
     )
     await refuses(
       silence,
-      { ...silence.body, of: "reflection", ref: "session-7f2a" },
-      "text must be what home heard"
+      { ...silence.body, of: "diary" },
+      "of must be reflection, jobs, scene, studio, rust-round or interview"
     )
     const { verdict: _v, ...unjudged } = silence.body
     await refuses(silence, unjudged, "text must be what home heard")
@@ -4518,6 +4518,23 @@ describe("what home puts (MB7)", () => {
       "words must be empty for a take home heard nothing in"
     )
   })
+
+  it.each(["reflection", "jobs", "scene", "studio", "rust-round", "interview"])(
+    "takes a %s note home heard nothing in, or never heard (C2956)",
+    async (of) => {
+      for (const kind of ["nothing_said", "failed"]) {
+        const response = await put(deps(), silence.folder, silence.name, {
+          token: HOME,
+          body: JSON.stringify({
+            ...silence.body,
+            of,
+            verdict: { ...verdict, kind },
+          }),
+        })
+        expect([kind, response.status]).toEqual([kind, 201])
+      }
+    }
+  )
 })
 
 describe("an outcome read from a reply (#3789)", () => {

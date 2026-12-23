@@ -181,7 +181,14 @@ Each transcript is a file in the mailbox's `transcript` folder,
 `transcript-<note>-<n>.json`, holding
 `{"schema":"some-ui.voice-transcript/1","note","of","ref","at","text","language","model","heardAt"}`:
 `note` is the phone's id for the note, and `language` is Whisper's code (`en`
-or `ko`).
+or `ko`). **One with an empty `text`** is home's answer for a note it found
+silent or never heard (its `verdict`'s `kind` is `nothing_said` or `failed`):
+that note has nothing to read and never holds its reflection or prompt back.
+While another of its notes hasn't been heard, that one makes it wait, as
+below; once none does, answer it from what it says in writing and in the
+notes home did hear, never from a guess at what was said, and say in the summary that home couldn't hear it. Count it in none
+of `voice`'s numbers: the phone says of a `missed` note that home never got
+it, and home has this one, under Takes, "Needs your attention".
 
 Once per run, list the folder, live and archived, as 2a says. Then:
 
@@ -225,7 +232,8 @@ from the mailbox has its notes in the index (step 3's `reflections`, step 7's
 `prompts`): its `notes`, each the phone's `note` id (and, for a prompt, the
 voice `file` its `notes` line names) and its newest `transcript` (`name` and
 `sha256`, or `null` while home hasn't heard it), and its `voice`. Its
-`voice.state` is `heard` (every note has a transcript, or it has none),
+`voice.state` is `heard` (every note has a transcript, an empty one included,
+or it has none),
 `waiting` (one hasn't, and its two days, from `voice.since` to `voice.until`,
 aren't over: it waits, as below) or `missed` (they are over: answer it from
 what it says in writing, as below). Don't list the `transcript` folder or work
@@ -234,7 +242,8 @@ you use" says, and check its bytes against that `sha256` as well. A missing
 one is asked back as "Archived" says, and then it waits. A reflection or
 prompt read from Drive keeps the rules above.
 
-A note home hasn't heard is one with no transcript to use (for an older drama
+A note home hasn't heard is one with no transcript at all to use (an empty one
+is an answer, above; for an older drama
 prompt, fewer distinct notes than voice files beside it), including one asked
 back this run. Its reflection or prompt waits, so what was said is read once
 home has heard it: don't answer it this run, and skip it in step 3 or 7 so it
@@ -675,6 +684,8 @@ transcript, note (`in: "feedback"`) or take ready for pickup (`in: "pickup"`)
 that didn't read, by its place in its
 list, and why; and `waiting`, the notes held back because home hasn't heard
 their spoken note yet (each waits two days at most, then is filed saying so);
+`unheard`, the answers to an ask home heard nothing in, by note, which are
+never filed as answers (the recording is under Takes, "Needs your attention");
 `answers`, the answers to put back for takes ready for pickup that an issue
 already carries (E5); and `unanswered`, such takes whose issue the filed list
 didn't say where to find, which wait for the next run. Each item names its `kind`, the `repo` it concerns, its `note`
@@ -833,10 +844,12 @@ its line and answers it again.
   states in its own words and with its own mark.
 - `voice`: what became of the voice notes in what you found ("Voice notes"):
   `waiting`, how many reflections and drama requests wait for home to hear
-  one; `missed`, how many you answered without one home never heard; and
+  one; `missed`, how many you answered without one home never heard (not one it
+  answered with an empty `text`); and
   `unread`, whether the transcript listing couldn't be read. Write it on
   every run, zeros and `false` included, so a run that says nothing of them
-  is never mistaken for one where all was heard.
+  is never mistaken for one that didn't look. A note home answered with an
+  empty `text` is in none of the three, so zeros don't say all was heard.
 - `nextBy`: compute it with `node` (`Intl` knows daylight saving), not by hand.
 
 Put it as
@@ -860,10 +873,11 @@ and is not retried.
     its answer was put), each of `answers` put (its name and issue), the items
     left for the next run, the `unanswered`
     takes,
-    the notes `waiting` for their spoken note to be heard, and each `passed`
+    the notes `waiting` for their spoken note to be heard, the `unheard`
+    answers to an ask, and each `passed`
     transcript, note or take, never what home heard in a Studio take; for each other voice note, its
-    transcript's name and `text`, or that
-    home hasn't heard it; Drive (whether this session had it, each copy made
+    transcript's name and `text`, that home couldn't hear it (an empty
+    `text`), or that home hasn't heard it; Drive (whether this session had it, each copy made
     or failed, each reflection, prompt or scene read from it because only
     Drive holds it, or, without it, what that left undone); and anything you
     skipped and why. If nothing was new anywhere, say so in
