@@ -34,11 +34,22 @@ vi.stubEnv("VITE_DEVICE_BACKEND", "true")
 const { Route } = await import("@/routes/_dashboard/_apk/jobs/interview")
 const InterviewLayout = routeComponent(Route)
 
+/** The week before, closed, with the same questions and cards by id. */
+const CLOSED = {
+  ...WEEK_2,
+  id: "2026-w46",
+  opens: "2026-11-09T00:00:00-08:00",
+  due: "2026-11-15T23:59:00-08:00",
+}
+
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] })
   vi.setSystemTime(Date.parse(WEEK_2.opens) + 1)
   heldWeeks(localStorage).hold({
-    weeks: [WEEK_2, STEP].map((week) => ({ week, sha256: "a".repeat(64) })),
+    weeks: [CLOSED, WEEK_2, STEP].map((week) => ({
+      week,
+      sha256: "a".repeat(64),
+    })),
     unread: [],
   })
 })
@@ -103,6 +114,13 @@ describe("the interview's layout (OPN1)", () => {
     cleanup()
     await opened()
     expect(questions()).toBe("/jobs/interview/questions")
+  })
+
+  it("keeps every link in the week a link named, though it has closed (C2833)", async () => {
+    await opened(CLOSED.id)
+    expect(
+      screen.getByRole("link", { name: "Its questions" }).getAttribute("href")
+    ).toBe(`/jobs/interview/questions?session=${CLOSED.id}`)
   })
 
   it("plays none in the place of one this phone doesn't have, and offers those it has", async () => {
