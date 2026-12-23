@@ -16,7 +16,7 @@ import type { HomeCall } from "@some-ui/core-utils"
 import { reportFailure } from "@some-ui/intent-kit"
 import type { Soundbite } from "@some-ui/soundbites"
 import { memoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
-import type { BlobShelf } from "@some-ui/voice-capture"
+import type { BlobShelf, HomeHolds } from "@some-ui/voice-capture"
 import {
   keptSaid,
   ON_PHONE,
@@ -183,9 +183,7 @@ vi.mock("@/lib/home-link", () => ({
       ? { kind: "paired", id: PAIRING }
       : { kind: fakes.paired },
 }))
-vi.mock("@some-ui/topik", () => ({
-  lensRecordHeldByHome: (): void => undefined,
-}))
+vi.mock("@some-ui/topik", () => ({}))
 
 /** The pairing home's record is kept under, in this test's storage. */
 const PAIRING = "pairing-1"
@@ -803,7 +801,7 @@ describe("the soundbites, once their page hands them in (HF5)", () => {
   /** What the soundbites' store answers its next list with. */
   let listed: () => Promise<Array<Soundbite>> = () => Promise.resolve([])
   /** Whether home held b1, read as each reading is handed to their page. */
-  const told: Array<boolean> = []
+  const told: Array<HomeHolds> = []
   const bite: Soundbite = {
     id: "b1",
     recordedAt: "2026-10-31T08:30:00.000Z",
@@ -827,7 +825,7 @@ describe("the soundbites, once their page hands them in (HF5)", () => {
         subscribe: () => (): void => undefined,
         letGoDeleted: () => Promise.resolve(),
       },
-      heldByHome: (next): void => {
+      atHome: (next): void => {
         told.push(next()("b1"))
       },
     })
@@ -893,8 +891,8 @@ describe("the soundbites, once their page hands them in (HF5)", () => {
     // Every reading handed before home held the audio said not held; the
     // one handed once it did says held.
     expect(told.length).toBeGreaterThan(before)
-    expect(told.slice(0, -1).every((held) => !held)).toBe(true)
-    expect(told.at(-1)).toBe(true)
+    expect(told.slice(0, -1).every((held) => held === "notHeld")).toBe(true)
+    expect(told.at(-1)).toBe("held")
   })
 })
 

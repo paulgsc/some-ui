@@ -8,6 +8,7 @@ import {
 } from "@leetype/components/incident/screen-heading"
 import type { SpokenAnswer } from "@leetype/lib/leetype/incident-play"
 import type { SpokenTakeView } from "@leetype/lib/leetype/spoken-take"
+import { NO_ROOM_WORDS } from "@leetype/lib/leetype/spoken-take/words"
 import type { SessionScreen } from "@leetype/types/session-file"
 import { rubricText } from "@leetype/types/session-file"
 import { assertNever } from "@some-ui/core-utils"
@@ -144,8 +145,8 @@ export const RecordScreenView: FC<RecordScreenProps> = ({
   const [typing, setTyping] = useState(take === null)
   const [text, setText] = useState("")
   // A take needs room for audio and a note; a typed answer, a note only.
-  const full = take?.full === true
-  const noRoom = take?.notesFull === true
+  const noRoom = take?.noRoom ?? null
+  const noNoteRoom = take?.noNoteRoom ?? null
 
   const heading = (
     <>
@@ -159,11 +160,12 @@ export const RecordScreenView: FC<RecordScreenProps> = ({
 
   // Why no take can be kept now: by the take while it shows, and over the
   // screen while typing.
-  const fullWords = !full
-    ? null
-    : noRoom
-      ? "This phone has kept as many answers as it can until a home it's paired with has the ones on it."
-      : "This phone has kept as many recorded answers as it can until a home it's paired with has the ones on it. You can still type one."
+  const fullWords =
+    noNoteRoom !== null
+      ? NO_ROOM_WORDS.anyAnswer[noNoteRoom]
+      : noRoom !== null
+        ? NO_ROOM_WORDS.spokenAnswer[noRoom]
+        : null
 
   // While the take is still to come, it says the phone filling up.
   const takeItem = (fullSaid?: string): JSX.Element | null =>
@@ -243,7 +245,7 @@ export const RecordScreenView: FC<RecordScreenProps> = ({
           />
           <Button
             className="min-h-11 self-start"
-            disabled={text.trim() === "" || noRoom}
+            disabled={text.trim() === "" || noNoteRoom !== null}
             onClick={(): void => onTyped(text.trim())}
           >
             Done

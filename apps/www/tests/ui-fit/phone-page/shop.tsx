@@ -35,7 +35,7 @@ function hunchTakes(): NonNullable<ShopPort["takes"]> {
   const phone = {
     pattern: simulated.pattern,
     takes: simulated.store,
-    full: (): boolean => false,
+    noRoom: (): null => null,
   }
   return patternPort({ phone: () => phone })
 }

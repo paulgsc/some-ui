@@ -19,9 +19,9 @@ export type PhoneTakes = SpokenTakes &
   }
 
 export function phoneTakes(
-  room: { readonly full: boolean; readonly notesFull: boolean } = {
-    full: false,
-    notesFull: false,
+  room: Pick<SpokenTakeSnapshot, "noRoom" | "noNoteRoom"> = {
+    noRoom: null,
+    noNoteRoom: null,
   }
 ): PhoneTakes {
   const { pattern, mic, player, page, store } = simulatedPattern()

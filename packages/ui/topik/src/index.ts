@@ -83,13 +83,12 @@ export {
   readAloudFeedbackForExport,
   readAloudForHome,
   readAloudPracticeRecord,
-  wordSetsHeldByHome,
 } from "./lib/topik/adapter/read-aloud-store"
 export type { ReadAloudFeedback } from "./lib/topik/read-aloud/feedback"
+export type { KoreanAtHome } from "./lib/topik/adapter/korean-at-home"
 export type { LensRecordExport } from "./lib/topik/adapter/lens-record-store"
 export {
   lensRecordForExport,
-  lensRecordHeldByHome,
   onLensRecordWritten,
 } from "./lib/topik/adapter/lens-record-store"
 export type {

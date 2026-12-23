@@ -200,7 +200,7 @@ const sim = simulatedPattern({
   seed: ON_PHONE,
 })
 
-const PHONE_SNAPSHOT = { takes: ON_PHONE, full: false }
+const PHONE_SNAPSHOT = { takes: ON_PHONE, noRoom: null }
 
 const phone: LibraryPhone = {
   pattern: sim.pattern,

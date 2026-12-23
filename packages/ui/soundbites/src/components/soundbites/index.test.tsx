@@ -1,6 +1,6 @@
 import type { JSX } from "react"
 import { StrictMode } from "react"
-import type { MicOwner } from "@some-ui/voice-capture"
+import type { HomeHolds, MicOwner } from "@some-ui/voice-capture"
 import { microphoneOwner, TAKE_WORDS } from "@some-ui/voice-capture"
 import type {
   SimulatedMicrophone,
@@ -15,7 +15,7 @@ import type { SoundbitesProps } from "@soundbites/components/soundbites"
 import { Soundbites } from "@soundbites/components/soundbites"
 import { soundbitesOweMarks } from "@soundbites/lib/aside-marks"
 import { formatWhen } from "@soundbites/lib/format"
-import { soundbitesHeldByHome } from "@soundbites/lib/home-held"
+import { soundbitesAtHome } from "@soundbites/lib/home-held"
 import type { SoundbiteSituation } from "@soundbites/lib/machine"
 import { bite, memoryStore } from "@soundbites/lib/memory-store"
 import { TAKE_TICK_MS } from "@soundbites/lib/policy"
@@ -30,7 +30,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const SITUATION: SoundbiteSituation = {
   lastSessionAt: "2026-09-29T08:00:00.000Z",
@@ -123,6 +123,14 @@ async function record(): Promise<void> {
   await tap(W.buttonLabel.recording)
 }
 
+/** The home link says which soundbites home holds. */
+const homeHolds = (held: (id: string) => boolean): void =>
+  soundbitesAtHome(
+    () =>
+      (id): HomeHolds =>
+        held(id) ? "held" : "notHeld"
+  )
+
 /** The kept soundbites' rows. */
 const rows = (): Array<HTMLElement> =>
   within(screen.getByRole("region", { name: "On this phone" })).queryAllByRole(
@@ -132,9 +140,9 @@ const rows = (): Array<HTMLElement> =>
 /** Six kept, `b0` the newest and `b5` the oldest. */
 const FULL = Array.from({ length: 6 }, (_, i) => bite(`b${i}`, i * 60))
 
+beforeEach(() => homeHolds(() => false))
 afterEach(() => {
   vi.useRealTimers()
-  soundbitesHeldByHome(() => (): boolean => false)
 })
 
 describe("Soundbites", () => {
@@ -233,7 +241,7 @@ describe("Soundbites", () => {
   })
 
   it("when full and home holds none, keeps every one and refuses the next (HF5)", async () => {
-    soundbitesHeldByHome(() => (): boolean => false)
+    homeHolds(() => false)
     const { kept } = setup({ kept: FULL })
 
     expect(
@@ -251,12 +259,25 @@ describe("Soundbites", () => {
     expect(kept.has("b5")).toBe(true)
   })
 
+  it("when full and what home holds isn't known yet, says it is checking, and lets none go (PO1, #4198)", async () => {
+    soundbitesAtHome(() => (): HomeHolds => "unread")
+    const { kept } = setup({ kept: FULL })
+
+    expect(
+      await screen.findByText(SB.fullNoneLeaves.checking)
+    ).toBeInTheDocument()
+    expect(rows()[0]).toHaveTextContent(W.place.unknown)
+    expect(rows()[0]).not.toHaveTextContent(W.place.phone)
+    await record()
+    expect(await screen.findByText(W.ended.full)).toBeInTheDocument()
+    expect(kept.size).toBe(6)
+
+    act(() => homeHolds(() => true))
+    expect(screen.getByText(SB.fullReplaces, { exact: false })).toBeVisible()
+  })
+
   it("when full, replaces the oldest home holds without asking", async () => {
-    soundbitesHeldByHome(
-      () =>
-        (id): boolean =>
-          id !== "b5"
-    )
+    homeHolds((id) => id !== "b5")
     const { kept } = setup({ kept: FULL })
 
     expect(
@@ -271,7 +292,7 @@ describe("Soundbites", () => {
   })
 
   it("replaces the one picked instead, if the person picks", async () => {
-    soundbitesHeldByHome(() => (): boolean => true)
+    homeHolds(() => true)
     const { kept } = setup({ kept: FULL })
 
     // Newest first, so the first offer is b0's; b5, the oldest, is the one
@@ -295,11 +316,7 @@ describe("Soundbites", () => {
   })
 
   it("says on each row where it is kept, and what the app noted", async () => {
-    soundbitesHeldByHome(
-      () =>
-        (id): boolean =>
-          id === "a"
-    )
+    homeHolds((id) => id === "a")
     setup({ kept: [bite("a", 5), bite("b", 10)] })
     await screen.findByText("2 of 6 kept")
     const [a, b] = rows()
@@ -650,7 +667,7 @@ describe("Soundbites", () => {
   })
 
   it("makes room at the cap from one let go before any still listed", async () => {
-    soundbitesHeldByHome(() => (): boolean => true)
+    homeHolds(() => true)
     const { kept } = setup({ kept: FULL })
 
     const [newest] = await screen.findAllByRole("button", {
@@ -676,7 +693,7 @@ describe("Soundbites", () => {
   })
 
   it("counts set-aside and earlier ones toward the six, and refuses a seventh while home holds none", async () => {
-    soundbitesHeldByHome(() => (): boolean => false)
+    homeHolds(() => false)
     const { kept } = setup({
       kept: FULL.map((each, i) =>
         i === 0
@@ -696,7 +713,7 @@ describe("Soundbites", () => {
   })
 
   it("redoes one at the cap: the oldest home holds makes room, and the redone one is kept as earlier", async () => {
-    soundbitesHeldByHome(() => (): boolean => true)
+    homeHolds(() => true)
     const { kept } = setup({ kept: FULL })
 
     const [newest] = await screen.findAllByRole("button", {

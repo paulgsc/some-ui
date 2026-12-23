@@ -13,7 +13,7 @@
  * note aside (D3).
  */
 
-import type { PatternTake, TakePattern } from "@some-ui/voice-capture"
+import type { NoRoom, PatternTake, TakePattern } from "@some-ui/voice-capture"
 
 /** A voice note in the draft. */
 export type SceneNote = { id: string; durationMs: number; mimeType: string }
@@ -26,10 +26,10 @@ export type SceneVoiceSnapshot = {
   /** A take is under way: an ask waits for it. */
   readonly taking: boolean
   /**
-   * This phone keeps no more notes until home holds some set aside or
-   * recorded again: no new take can be kept.
+   * Why this phone keeps no more notes, until home holds some set aside or
+   * recorded again; null while a new take can be kept.
    */
-  readonly full: boolean
+  readonly noRoom: NoRoom | null
 }
 
 export type SceneVoice = {

@@ -45,8 +45,10 @@ export const TURN_WORDS = {
       "This phone isn't paired with home. What you said is kept on this phone and goes home once it is paired. Type the words for now.",
     homeUnreadable:
       "Home has what you said, but this phone can't read the words it sent back. Type the words for now.",
+    // Said of what was just tried, and it stays: whether home has the ones
+    // before it may not be known yet, so it says nothing of it (PO1).
     takeFull:
-      "There's no room on this phone for another take until home has the ones before it. Type it instead.",
+      "There's no room on this phone for another take just now. A take home has makes room for the next. Type it instead.",
     takeNotKept: "Couldn't keep that take. Try again, or type it.",
   } satisfies Record<Extract<TurnNotice, string>, string>,
 } as const

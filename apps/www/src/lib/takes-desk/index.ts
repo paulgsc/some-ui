@@ -19,6 +19,8 @@
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 import { SOUNDBITE_BITS_PER_SECOND } from "@some-ui/soundbites/contract"
 import type {
+  HomeHolds,
+  NoRoom,
   PatternTake,
   Player,
   TakeKept,
@@ -38,10 +40,10 @@ import { setAsideOwing } from "@/lib/voice-marks"
 import type { DeskShape, PatternPhone, PatternTakesPorts } from "./pattern"
 import { createPatternTakes } from "./pattern"
 import type { PhoneTakes, Take, TakeLimits } from "./runtime"
-import { createTakes, homeHolds } from "./runtime"
+import { createTakes, takeAtHome } from "./runtime"
 
 export type { DeskSnapshot, PhoneTakes, Take } from "./runtime"
-export { makesRoom } from "./runtime"
+export { makesRoom, noRoomFor, takeAtHome } from "./runtime"
 
 const STANDINGS: ReadonlyArray<unknown> = [undefined, "earlier", "set-aside"]
 
@@ -268,7 +270,7 @@ function desk<R extends Runtime>(
   make: (
     ports: PatternTakesPorts & {
       readonly player: Player
-      readonly held: (id: string) => boolean
+      readonly atHome: (id: string) => HomeHolds
     }
   ) => R
 ): DeskShelf & { readonly phone: () => R } {
@@ -301,7 +303,7 @@ function desk<R extends Runtime>(
       newId: () => crypto.randomUUID(),
       kept: (id) => where(id),
       from: options.from,
-      held: (id) => homeHolds(where(id)),
+      atHome: (id) => takeAtHome(where(id)),
       back: () => back,
     })
     return runtime
@@ -444,10 +446,10 @@ export function patternDesk(options: PatternDeskOptions): PatternDesk {
   )
 }
 
-/** A pattern desk's takes and whether it is full: a screen's snapshot. */
+/** A pattern desk's takes, and why it keeps no new one: a screen's snapshot. */
 export type PatternPortSnapshot = {
   readonly takes: ReadonlyArray<PatternTake>
-  readonly full: boolean
+  readonly noRoom: NoRoom | null
 }
 
 /**
@@ -456,7 +458,7 @@ export type PatternPortSnapshot = {
  * only the desk's phone, so the phone page draws it on a simulated one.
  */
 export function patternPort(desk: {
-  readonly phone: () => Pick<PatternPhone, "pattern" | "takes" | "full">
+  readonly phone: () => Pick<PatternPhone, "pattern" | "takes" | "noRoom">
 }): {
   readonly pattern: TakePattern
   readonly getSnapshot: () => PatternPortSnapshot
@@ -468,8 +470,9 @@ export function patternPort(desk: {
     getSnapshot: (): PatternPortSnapshot => {
       const phone = desk.phone()
       const takes = phone.takes.getSnapshot()
-      const full = phone.full()
-      if (made?.takes !== takes || made.full !== full) made = { takes, full }
+      const noRoom = phone.noRoom()
+      if (made?.takes !== takes || made.noRoom !== noRoom)
+        made = { takes, noRoom }
       return made
     },
     subscribe: (listener): (() => void) =>

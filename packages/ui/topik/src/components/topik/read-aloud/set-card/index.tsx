@@ -1,8 +1,10 @@
 import type { ComponentProps, JSX, ReactNode } from "react"
 import { useEffect, useState } from "react"
 import { cn } from "@some-ui/core-utils"
-import { Button, Notice, RoomPageLink } from "@some-ui/shared"
+import { Button, Notice } from "@some-ui/shared"
 import { StepLayout } from "@topik/components/topik/handheld/step-layout"
+import type { LensRecordRoomPort } from "@topik/components/topik/read-aloud/lens-record-room"
+import { LensRecordRoom } from "@topik/components/topik/read-aloud/lens-record-room"
 import { PracticeRecordView } from "@topik/components/topik/read-aloud/practice-record"
 import { TallyClear } from "@topik/components/topik/read-aloud/tally-clear"
 import type { ReadAloudLevel } from "@topik/lib/topik/read-aloud/content"
@@ -40,7 +42,11 @@ export type SetCardProps = { short: boolean; onStop: () => void } & (
        * something for it to ask, and whether its record keeps no new answers
        * (Rem. 4.18).
        */
-      lens?: { available: boolean; full?: boolean; onStart: () => void }
+      lens?: {
+        available: boolean
+        room?: LensRecordRoomPort
+        onStart: () => void
+      }
       onStart: () => void
     }
   | {
@@ -301,12 +307,8 @@ export const SetCard = (props: SetCardProps): JSX.Element => {
                 : "Grammar lens needs lines written with likely mistakes, and this set has none at this level yet."}
             </p>
           )}
-          {props.lens?.available && props.lens.full && (
-            <p className="text-warning text-sm leading-relaxed">
-              The grammar-lens record is full and keeps no new answers until a
-              home this phone is paired with has the ones on it.{" "}
-              <RoomPageLink page="sendHome" />
-            </p>
+          {props.lens?.available && props.lens.room && (
+            <LensRecordRoom record={props.lens.room} />
           )}
           {props.record && (
             <PracticeRecordView

@@ -220,7 +220,7 @@ type PhoneRow = Extract<TakeRow, { shape: "own" | "here" }>
 const noOwn: ReadonlyArray<PhoneTake> = []
 const noOwnSnapshot = (): ReadonlyArray<PhoneTake> => noOwn
 
-const noPhone: LibraryPhoneSnapshot = { takes: [], full: false }
+const noPhone: LibraryPhoneSnapshot = { takes: [], noRoom: null }
 const unsubscribed = (): (() => void) => () => undefined
 const nothing = (): null => null
 const noPhoneSnapshot = (): LibraryPhoneSnapshot => noPhone
@@ -453,7 +453,7 @@ const PhoneTakes = ({
   phone: LibraryPhone
   shows: (take: PatternTake) => boolean
 }): JSX.Element => {
-  const { takes, full } = useSyncExternalStore(
+  const { takes, noRoom } = useSyncExternalStore(
     phone.subscribe,
     phone.getSnapshot
   )
@@ -476,7 +476,7 @@ const PhoneTakes = ({
         answers={phone.line}
         takes={here}
         label={WORDS.recordLabel}
-        full={full ? WORDS.phoneFull(here.length) : undefined}
+        full={noRoom === null ? undefined : WORDS.noRoom[noRoom](here.length)}
       />
     </section>
   )

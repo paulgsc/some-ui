@@ -13,7 +13,7 @@
 
 import { assertNever } from "@some-ui/core-utils"
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
-import type { PatternTake, TakePattern } from "@some-ui/voice-capture"
+import type { NoRoom, PatternTake, TakePattern } from "@some-ui/voice-capture"
 import { serialDispatch } from "@topik/lib/topik/read-aloud/serial-dispatch"
 import type {
   Lookup,
@@ -31,7 +31,7 @@ export type ShopTakes = Readonly<{
   pattern: TakePattern
   getSnapshot: () => Readonly<{
     takes: ReadonlyArray<PatternTake>
-    full: boolean
+    noRoom: NoRoom | null
   }>
   subscribe: (listener: () => void) => () => void
 }>

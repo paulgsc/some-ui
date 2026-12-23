@@ -12,7 +12,7 @@ import {
   onPageVisibility,
 } from "@some-ui/voice-capture"
 
-import { soundbitesHeldByHome } from "./home-held"
+import { soundbitesAtHome } from "./home-held"
 import type { BundlePorts } from "./idea/bundle-runtime"
 import { keptDraftStore, keptIdeaLists } from "./idea/draft"
 import type { IdeaPorts } from "./idea/runtime"
@@ -59,9 +59,9 @@ export function phoneSoundbiteStore(): SoundbiteStore {
  */
 export function phoneSoundbiteKeeping(): {
   readonly store: SoundbiteStore
-  readonly heldByHome: typeof soundbitesHeldByHome
+  readonly atHome: typeof soundbitesAtHome
 } {
-  return { store: phoneSoundbiteStore(), heldByHome: soundbitesHeldByHome }
+  return { store: phoneSoundbiteStore(), atHome: soundbitesAtHome }
 }
 
 export function phonePorts(): SoundbitesPorts {

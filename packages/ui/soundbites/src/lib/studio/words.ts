@@ -856,10 +856,13 @@ export const STUDIO_WORDS = {
       later: "Come back later",
       type: "Type it this once",
     },
-    /** No room for another take until home has the ones on this phone. */
+    /**
+     * No room for another take. It stays as what was just tried, so it says
+     * nothing of whether home has the ones here: it may not be known yet (PO1).
+     */
     full: {
-      title: "This phone holds as many takes as it can until home has them.",
-      line: "Nothing was kept. Type this one, or come back to it once home has the takes on this phone.",
+      title: "This phone holds as many takes as it can.",
+      line: "Nothing was kept. A take home has makes room for the next. Type this one, or come back to it later.",
       page: "sendHome",
     },
     /**
