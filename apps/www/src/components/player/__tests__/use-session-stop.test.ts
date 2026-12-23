@@ -69,6 +69,7 @@ afterEach(() => {
 describe("useSessionStop", () => {
   it("stops the orchestrator where it is, on a tap", () => {
     const { result } = renderHook(() => useSessionStop("s"))
+    act(() => result.current.stops.begin())
 
     act(() => result.current.stops.tap())
 
@@ -83,6 +84,7 @@ describe("useSessionStop", () => {
 
   it("keeps a stop on leaving the app, and drops it after a glance", () => {
     const { result } = renderHook(() => useSessionStop("s"))
+    act(() => result.current.stops.begin())
 
     setVisibility("hidden")
     expect(latestStop("s")?.via).toBe("left")

@@ -954,7 +954,8 @@ cutting study short can be read over time.
   from where it stopped, so time played adds up, and the activity starts its
   content again) or **Call it done**.
 - **Past 30 minutes**, whether the stop screen is still up, the app is
-  reopened or Practice's Home is, the session closes as it stood, dated when it
+  reopened or Practice's Home is (a scheduled session, only once it is
+  reopened itself), the session closes as it stood, dated when it
   stopped, and counts toward **Studied today**; a close whose write failed is
   retried. Practice's Home asks once, optionally, why the latest finished session was
   cut short, and its wrap reads "12 min, banked".
@@ -967,7 +968,9 @@ they cannot show: how often its screen opened unfinished, the glances, the
 taps taken back and the pick-ups (the 20 sessions counted most recently). A
 departure the app cannot see, such as a crash while on screen, leaves no stop
 and only one more open, and the session starts again from the beginning when
-reopened. A finished session played again keeps no stop on Back. The policy is
+reopened. A finished session played again keeps no stop and has no **Got to
+go**: leaving it only pauses it (C2823). A scheduled one keeps its stops from its
+first Play. The policy is
 one pure `step` in `apps/www/src/lib/session-stop`, run by `./runtime`; the
 player only forwards taps, `visibilitychange`, the page going away and its
 own closing. The desktop web keeps the same stops and offers the same

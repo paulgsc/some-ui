@@ -173,25 +173,51 @@ export function msSinceStop(stop: Stop, now: Date): number {
  * Ended at its stop, not at its end: what the wrap and Home call cut short.
  * Measured against the plan at the stop, which includes any "+5 min".
  */
-export function cutShortStop(sessionId: string): Stop | null {
-  const stop = latestStop(sessionId)
-  return (stop?.outcome === "done" || stop?.outcome === "lapsed") &&
-    !finishedNaturally(stop.elapsedMs, stop.plannedMs)
+export function cutShortStop(
+  session: Pick<SessionRecord, "id" | "finalElapsedMs">
+): Stop | null {
+  const stop = latestStop(session.id)
+  if (stop?.outcome !== "done" && stop?.outcome !== "lapsed") return null
+  if (finishedNaturally(stop.elapsedMs, stop.plannedMs)) return null
+  // `closedPatch` ends the session where it stopped. Ended elsewhere, it
+  // finished another time: set back and played again, or this was a replay's.
+  const { finalElapsedMs } = session
+  return finalElapsedMs === undefined ||
+    Math.abs(finalElapsedMs - stop.elapsedMs) < 1_000
     ? stop
     : null
+}
+
+/**
+ * Whether the session finished at `stop` or since. One set back to paused or
+ * scheduled (the sessions list) keeps its `completedAt`, and a stop from
+ * before that finish has nothing left to pick up or close.
+ */
+export function finishedSince(
+  stop: Stop,
+  { completedAt }: Pick<SessionRecord, "completedAt">
+): boolean {
+  if (!completedAt) return false
+  // A second's slack: home may keep a time to the second.
+  return Date.parse(stop.stoppedAt) - Date.parse(completedAt) < 1_000
 }
 
 /**
  * The stop an unfinished session should close at, settling it as lapsed if
  * its window has passed. A stop already settled as closed is returned too:
  * the write that should have completed its session failed, so it is retried.
+ * None for a stop the session has finished since (`finishedSince`).
  */
-export function closingStop(sessionId: string, now: Date): Stop | null {
-  const stop = latestStop(sessionId)
-  if (stop?.outcome === "open" && msSinceStop(stop, now) > PICK_UP_MS) {
+export function closingStop(
+  session: Pick<SessionRecord, "id" | "completedAt">,
+  now: Date
+): Stop | null {
+  const stop = latestStop(session.id)
+  if (stop === null || finishedSince(stop, session)) return null
+  if (stop.outcome === "open" && msSinceStop(stop, now) > PICK_UP_MS) {
     return updateStop(stop, { outcome: "lapsed", settledAt: now.toISOString() })
   }
-  return stop?.outcome === "done" || stop?.outcome === "lapsed" ? stop : null
+  return stop.outcome === "done" || stop.outcome === "lapsed" ? stop : null
 }
 
 /** The session write that closes it where `stop` left it. */
