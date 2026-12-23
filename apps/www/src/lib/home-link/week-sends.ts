@@ -17,7 +17,8 @@
  *   nothing new to say stop sending; and a take here that a send doesn't
  *   name, another phone's standing over it, goes home with that send, and is
  *   never deleted on this phone until it has (`owed`, voice-capture's
- *   `lib/bundle`). No page of a week says an answer its send holds wasn't said.
+ *   `lib/bundle`).
+ *   No page of a week, as it opens, says an answer its send holds wasn't said.
  * - _Family:_ kind of week (Rust Rounds, interview) × which phone sends
  *   first, and whose send is the later by its own clock × what each holds of
  *   an item (only one side, both with one take newer, both at one moment, the
@@ -45,7 +46,8 @@
  *   that made them. An owed take is forgotten where the phone can write neither the draft nor
  *   the take's mark, and one owed goes home with no send kept where the app
  *   dies between the two. A join over home's 16 KiB is refused, as one phone's own
- *   send that long is.
+ *   send that long is. A page already open when another phone's answers arrive
+ *   goes on saying they weren't said until it is reopened (#4228).
  *
  * paulgsc/server#1653 closes the first and the third: a send will name the
  * draft it was joined over.
