@@ -5635,6 +5635,13 @@
       "family": "what-is-kept"
     },
     {
+      "store": "phone:episode-notes-home-copy",
+      "class": "cache",
+      "growth": "bounded: the notes on the feeds' episodes home holds from every phone, this one's among them (HOME-STATE, some-ui#4269; lib/episode-feedback/home-notes over lib/home-link/home-copy, localStorage some-ui:episode-notes-home-copy), each as home gave it (GET /feeds/:feed/notes), about 250 bytes; at most 128 KiB of JSON (`COPIES.episodeNotes`), the notes written first let go past it.",
+      "horizon": "each answer of home's for a feed replaces the one before; gone whole when anything else the phone keeps has no other room; what it lets go stays on home and on the phone that left it",
+      "family": "what-is-kept"
+    },
+    {
       "store": "phone:idea-draft",
       "class": "cache",
       "growth": "One new idea before it is sent (ST26, #2453): its title (at most 80 characters), subject, keywords, format, the questions left for later and any answer typed because voice didn't work (at most 1,000 characters each), a few KB; overwritten on each change (`some-ui:studio:idea-draft`).",

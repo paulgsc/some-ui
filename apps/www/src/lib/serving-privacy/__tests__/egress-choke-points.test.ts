@@ -286,10 +286,10 @@ const HOME_LINK_CALLERS = new Set([
   // LA8 (CARDS7): a cards essay's page, which asks for its video a part at a
   // time on Watch. It sends nothing of its own.
   "lib/cards-essay-video/index.ts",
-  // LA8 (SFEED6): Studio's Feedback page, which asks home for the notes it
-  // keeps on each feed's episodes. It sends nothing of its own: the notes go
+  // LA8 (SFEED6, #4269): what Studio's Feedback page and an episode's page
+  // show of the notes home keeps on each feed's episodes, asked of home. It sends nothing of its own: the notes go
   // home on the voice lane's run (`lib/home-link/episode-notes`).
-  "lib/episode-feedback/home-read.ts",
+  "lib/episode-feedback/home-notes.ts",
   // LA8 (clips, server#801): Studio's clip page, which reads whether this
   // phone is paired with home, and the read of each frame home keeps, asked
   // whole when the page shows it. Neither sends anything of the phone's.
@@ -1204,7 +1204,7 @@ describe("LA8: the phone reaches home through one module", () => {
     ])
   })
 
-  it("sends nothing from Studio's Feedback page but one GET of a feed's notes, and only the page's read asks it (SFEED6)", () => {
+  it("sends nothing to show the notes on episodes but one GET of a feed's notes, and only their copy asks it (SFEED6, #4269)", () => {
     expect(sendCalls(NOTES_READ, read(NOTES_READ))).toEqual(NOTES_SENDS)
     const readers = sourceFiles()
       .filter((f) => !isTestFile(f))
@@ -1213,7 +1213,7 @@ describe("LA8: the phone reaches home through one module", () => {
           read(f)
         )
       )
-    expect(readers).toEqual(["lib/episode-feedback/home-read.ts"])
+    expect(readers).toEqual(["lib/episode-feedback/home-notes.ts"])
   })
 
   it("sends nothing from Studio › Renders but one GET of /renders, and only Studio › Renders asks it (SFEED13)", () => {

@@ -299,6 +299,44 @@ describe("homeCopy", () => {
     expect(copy.held()).toEqual([])
   })
 
+  it("says how the last read ended, once to its readers until it differs, and nothing of one stopped here", async () => {
+    pairAs({ kind: "paired", id: "p1" })
+    let answers: Asked = { kind: "unreachable" }
+    const copy = copyOver({
+      asked: [],
+      release: () => undefined,
+      ask: () => Promise.resolve(answers),
+    })
+    let told = 0
+    const stop = copy.subscribe(() => {
+      told += 1
+    })
+    expect(copy.ended()).toBeNull()
+    await copy.refresh()
+    const away = copy.ended()
+    expect(away).toEqual({ kind: "away", passed: [] })
+    const before = told
+    await copy.refresh()
+    expect(copy.ended()).toBe(away)
+    expect(told).toBe(before)
+    answers = { kind: "answered", answer: { status: 404, body: "" } }
+    await copy.refresh()
+    expect(copy.ended()?.kind).toBe("older")
+    answers = {
+      kind: "answered",
+      answer: { status: 200, body: JSON.stringify({ records: [] }) },
+    }
+    await copy.refresh()
+    expect(copy.ended()?.kind).toBe("read")
+    // Another pairing's end is not this one's, and with no home there is no read.
+    pairAs({ kind: "paired", id: "p2" })
+    expect(copy.ended()).toBeNull()
+    pairAs({ kind: "unpaired" })
+    expect(copy.ended()?.kind).toBe("unpaired")
+    pairAs({ kind: "paired", id: "p1" })
+    stop()
+  })
+
   it("keeps what it read for the next start", async () => {
     const storage = inMemoryStorage()
     const home = slowHome([[rec("a")], []])

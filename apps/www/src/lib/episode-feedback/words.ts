@@ -67,7 +67,11 @@ export const FEEDBACK_WORDS = {
   /** The episode page's count of its notes. */
   onThis: (n: number): string => `${counted(n, "note")} on this episode`,
   /** Where every note is kept, on the Feedback page. */
-  kept: "Every note stays on this phone, and each goes home on its own while the phone is paired.",
+  kept: "Every note you left, on this phone or another on the same home. One left here goes home on its own while this phone is paired.",
+  /** Before home has been heard, with none kept here. */
+  reading: "Looking for your notes on home…",
+  /** What a drag down reads, as "Couldn't check … just now" says it. */
+  pull: "your notes",
   /** The day home stored a note, as its place says since when. */
   day: dayWords,
   /** Why the page says nothing of home. */
@@ -81,8 +85,8 @@ export const FEEDBACK_WORDS = {
      */
     notYet: (names: ReadonlyArray<string>): string =>
       `Home doesn't keep notes on ${listed(names.map(inSentence))} yet, so those wait on this phone until home runs a newer version.`,
-    away: "Home didn't answer, so this is what the phone knows of it.",
-    busy: "This phone was busy with home just then, so this is what the phone knows of it. Drag down to try again.",
+    away: "Home didn't answer, so this is what the phone last knew of it.",
+    busy: "This phone was busy with home just then, so this is what the phone last knew of it. Drag down to try again.",
   },
   goes: "Where it goes",
 } as const
