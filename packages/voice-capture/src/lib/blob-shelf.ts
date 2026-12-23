@@ -158,14 +158,14 @@ export function blobShelf({
 }
 
 /**
- * A shelf opened at its first use, once per page load, beside the ids whose
- * audio is still being written: not yet named by the list that keeps them,
- * so what looks for a take without audio must pass them over.
+ * A shelf opened at its first use, once per page load, beside the ids this
+ * page load wrote: their list may not be saved with them yet, so a start
+ * reading the shelf passes them over (KS1).
  */
 export function savingShelf(options: { dbName: string; maxBytes: number }): {
   shelf: () => TakeShelf
-  saving: (id: string, inFlight: boolean) => void
-  isSaving: (id: string) => boolean
+  /** Marks `id` as one this page load is writing. */
+  saving: (id: string) => void
   /** Whether this page load wrote the id's audio, or is writing it. */
   isFresh: (id: string) => boolean
 } {
@@ -174,23 +174,17 @@ export function savingShelf(options: { dbName: string; maxBytes: number }): {
 }
 
 /**
- * `savingShelf` over the shelf `shelf` gives: what is being written is
- * tracked beside it. The kit's testing entry gives one in memory
+ * `savingShelf` over the shelf `shelf` gives: what this page load wrote
+ * is tracked beside it. The kit's testing entry gives one in memory
  * (`memorySaving`), so a test runs this same tracker.
  */
 export function savingOver(
   shelf: () => TakeShelf
 ): ReturnType<typeof savingShelf> {
-  const inFlight = new Set<string>()
   const fresh = new Set<string>()
   return {
     shelf,
-    saving: (id, writing): void => {
-      fresh.add(id)
-      if (writing) inFlight.add(id)
-      else inFlight.delete(id)
-    },
-    isSaving: (id) => inFlight.has(id),
+    saving: (id): void => void fresh.add(id),
     isFresh: (id) => fresh.has(id),
   }
 }

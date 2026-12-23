@@ -110,7 +110,7 @@ export type JobsPorts = {
   marks?: MarkOwing | undefined
   storage: KeyedStorage
   audio: TakeShelf
-  saving: (id: string, inFlight: boolean) => void
+  saving: (id: string) => void
   /** Whether this page load put the note's audio on the shelf. */
   isFresh: (id: string) => boolean
   startRecording: StartRecording

@@ -16,13 +16,14 @@
  *   read, the app closed between the two writes, or killed before the device
  *   saved the list), what is done to it since (said again, set aside, sent,
  *   let go, held by home) and whether the list was saved with that, when it
- *   is listed (at the next write that fits,
+ *   is listed (with a later change that fits,
  *   at a later start), and the store (a takes desk of either kind, the scene
- *   notes, Jobs).
+ *   notes, Jobs, the spoken reflections, whose list holds written ones too).
  * - _Proof:_ `__tests__/take-shelf.test.ts` (what a start finds and clears);
  *   www's `held-list/__tests__` (each reason, over each change, and a start
  *   between), and each store's own test: `takes-desk/__tests__/unlisted.test.ts`,
- *   `scene-voice/runtime.test.ts`, `jobs/__tests__/runtime.test.ts`.
+ *   `scene-voice/runtime.test.ts`, `jobs/__tests__/runtime.test.ts`,
+ *   `reflection-voice/__tests__/index.test.ts`.
  * - _Tolerance:_ audio the shelf itself refused was never stored (#4224). An
  *   entry is cleared at the first start that finds its take listed; a page
  *   loaded again without the app closing counts as one, so a kill in the
@@ -40,8 +41,8 @@
  *   note in Jobs goes with its audio once home holds it, so a kill before
  *   that was saved can show the one it was said again for as current again;
  *   on a phone without the room to say that one is earlier, it waits.
- *   The reflections and Game Week's bites keep their record first, and share
- *   the loss of a kill before it was saved (#4247).
+ *   Game Week's bites keep their record first, and share the loss of a kill
+ *   before it was saved (#4247).
  */
 import type { TakeShelf } from "./blob-shelf"
 import { ShelfFullError } from "./blob-shelf"
@@ -51,12 +52,12 @@ import type { KeepResult } from "./take-kit"
 /**
  * Keeps a take: its audio on `audio` with its `entry` beside it, then `list`
  * shows it. `done` hears how it ended: kept, or the shelf refused the audio.
- * `saving` marks the audio in flight.
+ * `saving` marks the id as this run's before it is written.
  */
 export function shelveTake(
   ports: {
     readonly audio: TakeShelf
-    readonly saving: (id: string, inFlight: boolean) => void
+    readonly saving: (id: string) => void
   },
   id: string,
   take: Take,
@@ -64,15 +65,13 @@ export function shelveTake(
   list: () => void,
   done: (result: KeepResult) => void
 ): void {
-  ports.saving(id, true)
+  ports.saving(id)
   ports.audio.put(id, take.blob, entry).then(
     () => {
       list()
-      ports.saving(id, false)
       done({ outcome: "kept", id })
     },
     (error: unknown) => {
-      ports.saving(id, false)
       done({ outcome: error instanceof ShelfFullError ? "full" : "failed" })
     }
   )

@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { asLeft, audioLeaves } from "@/lib/audio-leaves"
 import type { HeldList } from "@/lib/held-list"
-import { heldList } from "@/lib/held-list"
+import { heldList, onItem } from "@/lib/held-list"
 import { fillStorage } from "@/lib/held-list/__tests__/storage-quota"
 import type { SoundShelf } from "@/lib/sound-let-go"
 import { letGoNoted } from "@/lib/sound-let-go"
@@ -42,6 +42,7 @@ function store(max = 10): HeldList<Item> {
     max,
     isItem,
     at: ({ at }) => at,
+    stands: onItem(),
     shelf: { audio: sound, isFresh: () => false },
   })
 }
@@ -486,6 +487,7 @@ describe("a take whose audio left for home, killed before the list was saved (KS
       max: 10,
       isItem,
       at: ({ at }) => at,
+      stands: onItem<Item>(),
       shelf: {
         audio: sound,
         isFresh: () => false,
@@ -507,7 +509,6 @@ describe("a take whose audio left for home, killed before the list was saved (KS
           ids.includes(item.id) ? { ...item, onHome: true } : item
         ),
       beside: list,
-      isSaving: () => false,
       changed: () => undefined,
       drop: (ids) => void list.remove(ids),
     })

@@ -279,7 +279,7 @@ export function memoryShelf({
 
 /**
  * `savingShelf`'s shape over `shelf` (a `memoryShelf` unless a test gives its
- * own), for a store that takes its shelf as a seam: what it is told is being
+ * own), for a store that takes its shelf as a seam: what it is told is
  * written is tracked by `savingShelf`'s own tracker (MIC7c, #2447).
  */
 export function memorySaving(
