@@ -421,19 +421,21 @@ export function sessionsHeld(
 }
 
 /**
- * Remembers under `pairing` that home holds `session` as it is, when a let
- * go sent it and read it back, as the drain remembers what it sends: so this
- * phone's screens know home's copy for the one it let go (C2841). A finished
- * one alone: no other crosses.
+ * Remembers under `pairing` that home holds each of `sessions` as it is,
+ * when a let go or the clear read them back, as the drain remembers what it
+ * sends: so this phone's screens know home's copy for one it let go (C2841).
+ * Finished ones alone, as the drain sends. Called in that run of the link,
+ * beside which no drain writes.
  */
-export function rememberLetGo(
+export function rememberHeld(
   storage: Store,
   pairing: Pairing,
-  session: SessionRecord
+  sessions: ReadonlyArray<SessionRecord>
 ): void {
-  if (pairing.kind !== "paired" || session.status !== "completed") return
+  const finished = sessions.filter((s) => s.status === "completed")
+  if (pairing.kind !== "paired" || finished.length === 0) return
   rememberSent(storage, readSent(storage, pairing.id), {
-    sessions: sessionsHeld([session]),
+    sessions: sessionsHeld(finished),
   })
 }
 

@@ -12,6 +12,8 @@
  * decides when a finished session may leave (CLAUDE.md, "Never lose the
  * record").
  */
+import { localStorageOrNull } from "@some-ui/core-utils"
+
 import { mayLeavePhone } from "@/lib/device-backend/handlers/sessions"
 import { SyncStoppedError } from "@/lib/device-backend/home-sync"
 import { sessionsRepository } from "@/lib/tenant/queries"
@@ -20,8 +22,9 @@ import { emptyHeldReport } from "@/lib/tenant/sessions-copy"
 import type { SessionRecord } from "@/lib/tenant/types"
 
 import type { HomeLink } from "./index"
-import { homeLink } from "./index"
+import { homeLink, pairing } from "./index"
 import { letGoUnchanged } from "./let-go"
+import { rememberHeld } from "./sent"
 import { causedBy, HomeForgotPhoneError, readHeld } from "./sessions"
 
 /** How a clear ended, for its line (`./words`' `CLEAR.ended`). */
@@ -41,6 +44,8 @@ export type ClearPorts = {
   sessions: () => Promise<ReadonlyArray<SessionRecord>>
   /** One read of the paired link: `homeLink().send`. */
   run: HomeLink["send"]
+  /** Remembers that home holds these as they are (`./sent`'s `rememberHeld`), in the run. */
+  remember: (sessions: ReadonlyArray<SessionRecord>) => void
   /** Lets go of what home holds, unchanged since read; how many left. */
   letGo: (sessions: ReadonlyArray<SessionRecord>) => Promise<number>
 }
@@ -49,6 +54,9 @@ function phonePorts(): ClearPorts {
   return {
     sessions: () => sessionsRepository.list(),
     run: (r) => homeLink().send(r),
+    remember: (sessions): void => {
+      rememberHeld(localStorageOrNull(), pairing(), sessions)
+    },
     letGo: letGoUnchanged,
   }
 }
@@ -82,7 +90,11 @@ export async function clearHeld(
   const held: HeldReport = emptyHeldReport()
   let read: { ended: unknown; busy: boolean }
   try {
-    const run = await ports.run((send) => readHeld(send, leaving, held))
+    const run = await ports.run(async (send) => {
+      const found = await readHeld(send, leaving, held)
+      ports.remember(leaving.filter((s) => held.held.includes(s.id)))
+      return found
+    })
     if (run.kind === "refused") return { kind: "busy" }
     if (run.kind === "stopped") return { kind: "stopped" }
     read = run.value

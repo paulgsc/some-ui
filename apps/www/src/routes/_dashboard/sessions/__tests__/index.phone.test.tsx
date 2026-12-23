@@ -110,6 +110,7 @@ vi.mock("@/lib/home-link", async () => {
   return {
     hostOf,
     pairing: (): Pairing => pairingIn(current()),
+    usePairing: (): Pairing => pairingIn(current()),
     useHomeLink: current,
     homeLink: (): Pick<
       HomeLink,

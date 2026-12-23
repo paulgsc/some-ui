@@ -725,8 +725,8 @@ declared (checked by reading every call site and by the tests named).
   Rounds week's read of its replies (RR40), Clock's
   read of every phone's signals as a Clock screen opens, the day turns or
   the time zone changes (C2253), the study screens' read of every phone's
-  finished sessions as one opens or the app comes back to the front
-  (C2840) and the
+  finished sessions, a read on its own, as one opens or the app comes back
+  to the front (C2840) and the
   marks' ask whether home works
   with this build is sent when the app or Settings
   opens, on resume, on a timer or on a network change: making the runtime

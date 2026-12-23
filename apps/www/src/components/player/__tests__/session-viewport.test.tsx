@@ -71,4 +71,21 @@ describe("SessionViewport and the session context", () => {
 
     expect(screen.getByTestId("context").textContent).toBe("none/false")
   })
+
+  it("offers no layout to edit on a session this phone keeps no record of", () => {
+    render(
+      withQueryClient(
+        <SessionViewport
+          session={sessionRecord({ status: "completed" })}
+          readOnly
+        />
+      )
+    )
+    expect(screen.queryByText(/edit layout/i)).toBeNull()
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "{" }))
+    })
+    render(<Context />)
+    expect(screen.getByTestId("context").textContent).toBe("session-1/false")
+  })
 })

@@ -19,7 +19,7 @@ import { createDeviceFetch } from "@/lib/device-backend/interceptor"
 import type { Pairing } from "@/lib/home-link/model"
 import {
   readSent,
-  rememberLetGo,
+  rememberHeld,
   rememberSent,
   sessionsHeld,
   sessionsToSend,
@@ -353,7 +353,7 @@ describe("HS3: a session one phone finished shows on the other", () => {
     // Let it go sends it, reads it back and remembers it, then lets it go.
     a.own.push(lunch)
     await copySessionsTo([lunch], web, a.storage)
-    rememberLetGo(a.storage, paired.now, lunch)
+    rememberHeld(a.storage, paired.now, [lunch])
     letGo(a, "lunch")
     b.own.push(made("bee", 2))
     await b.send()
@@ -371,8 +371,13 @@ describe("HS3: a session one phone finished shows on the other", () => {
     await copySessionsTo([made("ay")], web, inMemoryStorage())
     await copySessionsTo([made("ay")], web, inMemoryStorage())
     expect(await web.list()).toHaveLength(2)
+    // One not finished, whichever home lists last, hides neither.
+    for (const status of ["paused", "completed"] as const)
+      await copySessionsTo([made("bee", 2, status)], web, inMemoryStorage())
+    for (const status of ["completed", "paused"] as const)
+      await copySessionsTo([made("sea", 3, status)], web, inMemoryStorage())
     await b.read()
-    expect(b.sees()).toEqual(["ay"])
+    expect(b.sees()).toEqual(["ay", "bee", "sea"])
   })
 
   it("gives a reset phone its sessions back from home", async () => {

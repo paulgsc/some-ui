@@ -5,8 +5,8 @@
  */
 import { useEffect, useMemo, useSyncExternalStore } from "react"
 
-import { pairing, useHomeLink } from "@/lib/home-link"
-import { onFront } from "@/lib/home-link/visibility"
+import { usePairing } from "@/lib/home-link"
+import { whileOpen } from "@/lib/home-link/visibility"
 import type { SessionRecord } from "@/lib/tenant"
 
 import type { StudySessions } from "./home"
@@ -23,9 +23,19 @@ export function useWithHome(own: ReadonlyArray<SessionRecord>): StudySessions {
   const held = useSyncExternalStore(subscribeHomeSessions, homeSessionsCopy)
   // What this phone sent is known only once its pairing is read, which can
   // come after the list and leave the copy as it was.
-  const link = useHomeLink()
-  const under = useMemo(() => pairing(link), [link])
-  return useMemo(() => studySessionsUnder(own, held, under), [own, held, under])
+  const now = usePairing()
+  const paired = now.kind === "paired" ? now.id : null
+  return useMemo(
+    () =>
+      studySessionsUnder(
+        own,
+        held,
+        now.kind === "paired"
+          ? { kind: "paired", id: paired ?? "" }
+          : { kind: now.kind }
+      ),
+    [own, held, now.kind, paired]
+  )
 }
 
 /** The session `id` as home last gave it: another phone's, on its own page. */
@@ -36,11 +46,5 @@ export function useSessionAtHome(id: string): SessionRecord | null {
 
 /** Asks home for its sessions as the screen opens and as the app comes back to the front. */
 export function useHomeRead(): void {
-  useEffect(() => {
-    const refresh = (): void => {
-      void refreshHomeSessions()
-    }
-    refresh()
-    return onFront(refresh)
-  }, [])
+  useEffect(() => whileOpen(refreshHomeSessions), [])
 }

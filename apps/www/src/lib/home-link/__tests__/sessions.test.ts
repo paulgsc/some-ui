@@ -22,6 +22,7 @@ import type * as ShelfHandlers from "@/lib/device-backend/handlers/shelf"
 import { SyncStoppedError } from "@/lib/device-backend/home-sync"
 import type { DeviceBackend } from "@/lib/device-backend/interceptor"
 import { createDeviceFetch } from "@/lib/device-backend/interceptor"
+import type { ClearPorts } from "@/lib/home-link/clear"
 import { clearHeld } from "@/lib/home-link/clear"
 import { drainHome } from "@/lib/home-link/drain"
 import { letGoUnchanged } from "@/lib/home-link/let-go"
@@ -291,7 +292,8 @@ describe("letting the phone's copies go once home holds them", () => {
 
   /** Settings' clear, over the phone's sessions and the link's `send`. */
   const clear = (
-    refresh: () => void = () => undefined
+    refresh: () => void = () => undefined,
+    remember: ClearPorts["remember"] = () => undefined
   ): ReturnType<typeof clearHeld> =>
     clearHeld(refresh, NOW, {
       sessions: () => Promise.resolve([...phone.sessions]),
@@ -299,8 +301,21 @@ describe("letting the phone's copies go once home holds them", () => {
         if (phone.send === null) throw new Error("no send")
         return { kind: "done", value: await r(phone.send) }
       },
+      remember,
       letGo: letGoUnchanged,
     })
+
+  it("remembers what the clear read back as home's, though no drain did (C2841)", async () => {
+    phone.sessions = [onPhone("a", "completed"), onPhone("b", "completed")]
+    // A drain that ended partway: home holds one, and nothing remembers it.
+    await copy([onPhone("a", "completed")])
+    const remembered: Array<string> = []
+    await clear(undefined, (held) => {
+      remembered.push(...held.map((s) => s.id))
+    })
+    expect(phone.sessions.map((s) => s.id)).toEqual(["b"])
+    expect(remembered).toEqual(["a"])
+  })
 
   it("drains finished sessions, and the clear lets go of those home holds and what the phone kept about them, keeping unfinished and today's", async () => {
     phone.sessions = [
