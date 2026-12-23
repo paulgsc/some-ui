@@ -1072,6 +1072,89 @@ describe("which video Studio opens on (OPN1)", () => {
     }
   )
 
+  it.each([
+    ["others left", both.slice(1)],
+    ["none left", []],
+  ])(
+    "never leaves the microphone on, or a take playing, for a video gone from a later read, %s",
+    (_, left) => {
+      const read = (
+        state: StudioState,
+        projects: ReadonlyArray<Project>
+      ): ReturnType<typeof step> =>
+        step(state, {
+          type: "listed",
+          seq: state.readSeq,
+          projects: [...projects],
+          notices: [],
+          roomBytes: 1_000_000_000,
+        })
+      const shown = read(initialStudioState("older"), both).state
+      const record = step(shown, { type: "recordChosen", at: AT }).state
+      const opening = step(
+        { ...record, inFlight: null },
+        { type: "recordPressed", at: AT }
+      ).state
+      expect(opening.activity.kind).toBe("opening")
+      const recording = step(opening, { type: "micOpened", at: 0 }).state
+      expect(recording.activity.kind).toBe("recording")
+
+      // Under way: ended there, to be kept or said lost.
+      const ended = read(recording, left)
+      expect(ended.state.screen).toEqual({ kind: "start" })
+      expect(ended.state.activity).toMatchObject({
+        kind: "saving",
+        project: "older",
+      })
+      expect(ended.effects).toContainEqual({ type: "finishTake" })
+      // Still opening: let go at once.
+      const early = read(opening, left)
+      expect(early.state.activity.kind).toBe("idle")
+      expect(early.effects).toContainEqual({ type: "discardTake" })
+      // A note being said on Watch: no longer listened to.
+      const watching: StudioState = {
+        ...record,
+        inFlight: null,
+        screen: {
+          kind: "watch",
+          video: null,
+          review: null,
+          atMs: 0,
+          answered: [],
+          listen: "available",
+          speaking: {
+            seq: 1,
+            atMs: 0,
+            for: "note",
+            phase: "listening",
+            ready: true,
+            words: "It drags",
+          },
+          origin: null,
+          asking: null,
+          startAt: null,
+        },
+      }
+      const unheard = read(watching, left)
+      expect(unheard.state.screen).toEqual({ kind: "start" })
+      expect(unheard.effects).toContainEqual({ type: "cancelListening" })
+      expect(read(watching, both).effects).toEqual([])
+      // Playing: stopped.
+      const playing = read(
+        {
+          ...record,
+          inFlight: null,
+          activity: { kind: "playing", take: "t1", seq: 1 },
+        },
+        left
+      )
+      expect(playing.state.activity.kind).toBe("idle")
+      expect(playing.effects).toContainEqual({ type: "stopPlayback" })
+      // One still here goes on.
+      expect(read(recording, both).state.activity.kind).toBe("recording")
+    }
+  )
+
   it("lists every video to pick from, those with no take on the phone too", () => {
     expect(
       othersOnPhone(both, null)

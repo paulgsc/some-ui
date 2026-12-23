@@ -46,6 +46,8 @@
  *   (OPN1). When a read lands without the one asked for (`?project=`) or on
  *   screen, none opens (`notFound`): Start says so and lists the phone's
  *   videos, until one is opened. Record is never a tap from another video.
+ *   A take or a spoken note under way on one that went ends with its screen,
+ *   as on leaving.
  * - **One activity at a time.** Playing, opening the microphone, recording
  *   and keeping a take are arms of one union.
  * - **A scene runs its take and a breath.** Keeping a take writes, in the
@@ -722,6 +724,33 @@ function stopPlay(state: StudioState, notice?: string): Step {
   }
 }
 
+/**
+ * `state`, moved to Start from `screen` since its video went: Start has no
+ * Stop, so what played or listened there ends, as when the page is left. A
+ * microphone still opening is let go at once.
+ */
+function endedWith(state: StudioState, screen: StudioScreen): Step {
+  const speaking = screen.kind === "watch" ? screen.speaking : null
+  const ended: Step =
+    state.activity.kind === "playing"
+      ? stopPlay(state)
+      : state.activity.kind === "opening"
+        ? {
+            state: { ...state, activity: { kind: "idle" } },
+            effects: [{ type: "discardTake" }],
+          }
+        : finishRecording(state)
+  return {
+    state: ended.state,
+    effects: [
+      ...(speaking !== null && stillHearing(speaking)
+        ? [{ type: "cancelListening" } as const]
+        : []),
+      ...ended.effects,
+    ],
+  }
+}
+
 function isCurrentPlay(state: StudioState, seq: number): boolean {
   return state.activity.kind === "playing" && state.activity.seq === seq
 }
@@ -974,11 +1003,13 @@ export function step(state: StudioState, event: StudioEvent): Step {
         current
       )
       const answered = answers(state, event.seq)
+      const ended = missing ? endedWith(shown, screen) : stay(shown)
       // Shown, so the store may let them go.
       return then(
         {
-          state: answered ? { ...shown, checking: null } : shown,
+          state: answered ? { ...ended.state, checking: null } : ended.state,
           effects: [
+            ...ended.effects,
             ...(keys.length === 0 ? [] : [{ type: "forget" as const, keys }]),
             ...(answered ? [{ type: "checked" as const, ok: true }] : []),
           ],
