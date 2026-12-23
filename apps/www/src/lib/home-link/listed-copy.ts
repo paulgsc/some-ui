@@ -39,7 +39,8 @@ export const A_READ = 8
 
 /**
  * The most each such copy keeps, as JSON (C2852). It shares the page's
- * storage with this phone's own logs, which it must never crowd out.
+ * storage with this phone's own logs, and goes whole when one of them needs
+ * the room (`./copy-keys`).
  */
 const LISTED_MAX_BYTES = 512 * 1024
 

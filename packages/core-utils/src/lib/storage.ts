@@ -11,8 +11,9 @@
  * - storage that throws (a private window, blocked site data), or a value
  *   that could not be copied aside (a full quota), opens `unreadable`, and
  *   the store writes nothing over it;
- * - a write the storage refuses (full) is reported, and leaves the value
- *   that was there as it was.
+ * - a write the storage refuses (full) is made once more after every cache
+ *   named by `givesWay` is let go, and if it is refused again it is reported,
+ *   and leaves the value that was there as it was.
  *
  * Most stores open through `openKept` and write through `writeKept`, which
  * name the moved-aside copies `<key>:unreadable:<n>`. `no-raw-storage`
@@ -100,6 +101,32 @@ export function jsonOf(raw: string): unknown {
   }
 }
 
+/** The keys of caches whose values another store keeps (`givesWay`). */
+const caches = new Set<string>()
+
+/**
+ * Names `keys` as caches: what another store keeps (home's copy of a record,
+ * `apps/www`'s `lib/home-link/copy-keys`), let go whole when storage refuses
+ * a record for want of room. A cache's own write lets go of nothing.
+ */
+export function givesWay(keys: Iterable<string>): void {
+  for (const key of keys) caches.add(key)
+}
+
+/** Sets `key`, letting the caches go and trying once more if it is refused; throws if it still is. */
+function setWithRoom(storage: KeyedStorage, key: string, text: string): void {
+  try {
+    storage.setItem(key, text)
+  } catch (refused) {
+    const held = caches.has(key)
+      ? []
+      : [...caches].filter((cache) => storage.getItem(cache) !== null)
+    if (held.length === 0) throw refused
+    for (const cache of held) storage.removeItem(cache)
+    storage.setItem(key, text)
+  }
+}
+
 /**
  * Copies `raw` to the first free `<prefix><n>` key, unless a slot already
  * holds it (a launch that could not write over it finds it again); false if
@@ -118,7 +145,7 @@ export function quarantine(
       n += 1
       held = storage.getItem(`${prefix}${n}`)
     }
-    storage.setItem(`${prefix}${n}`, raw)
+    setWithRoom(storage, `${prefix}${n}`, raw)
     return true
   } catch {
     return false
@@ -334,7 +361,8 @@ export function writeKept(
 
 /**
  * Writes `text` to `key`; false when `parse` could not read it back (so the
- * next launch would quarantine it) or the storage refused it.
+ * next launch would quarantine it) or the storage refused it, the caches
+ * let go (`givesWay`).
  */
 export function writeRecord(
   storage: KeyedStorage,
@@ -344,7 +372,7 @@ export function writeRecord(
 ): boolean {
   if (parse(text) === null) return false
   try {
-    storage.setItem(key, text)
+    setWithRoom(storage, key, text)
     return true
   } catch {
     return false

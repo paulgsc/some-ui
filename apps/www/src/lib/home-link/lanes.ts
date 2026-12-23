@@ -13,10 +13,12 @@
  */
 import { useEffect, useSyncExternalStore } from "react"
 import type { HomeCall, HomeExchanged } from "@some-ui/core-utils"
+import { givesWay } from "@some-ui/core-utils"
 
 import type { Refresher } from "@/lib/pull-refresh/refreshers"
 import { screenRefreshers } from "@/lib/pull-refresh/refreshers"
 
+import { COPY_KEYS } from "./copy-keys"
 import { homeLink, LINK_CLOCK, pairing, useHomeLink } from "./index"
 import type { KeptState } from "./kept-model"
 import type { Kept, KeptPorts } from "./kept-runtime"
@@ -32,6 +34,9 @@ import { servesRun } from "./serves-now"
 import { inFront } from "./visibility"
 import type { LaneView } from "./words"
 import { laneView, WORDS } from "./words"
+
+// The phone's own record comes before its copies of home's (C2852).
+givesWay(Object.values(COPY_KEYS))
 
 export type LaneId =
   | "practice"

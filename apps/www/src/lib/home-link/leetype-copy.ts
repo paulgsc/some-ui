@@ -12,7 +12,7 @@ import type { HomeCopy } from "./home-copy"
 import type { ListedPorts } from "./listed-copy"
 import { listedCopy } from "./listed-copy"
 import { askLeetypeSession, askLeetypeSessions } from "./logs-read"
-import { PHONE_COPY } from "./phone-copy"
+import { phoneCopy } from "./phone-copy"
 import { whileOpen } from "./visibility"
 
 /** `GET /leetype/sessions`: at most the newest thousand. */
@@ -56,8 +56,7 @@ export function leetypeFromHome(): SessionsFromHome {
   // This phone's own, as LeetType's log says once it is open.
   let own: () => ReadonlySet<string> = () => new Set()
   const copy = leetypeCopy({
-    ...PHONE_COPY,
-    key: "some-ui:leetype-home-copy",
+    ...phoneCopy("leetype"),
     askList: askLeetypeSessions,
     askOne: askLeetypeSession,
     own: () => own(),

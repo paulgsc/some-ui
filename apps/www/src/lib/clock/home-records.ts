@@ -73,7 +73,7 @@ import { dayOf } from "@/lib/clock/types"
 import { askClockRecords } from "@/lib/home-link/clock-read"
 import type { CopySpec, Held, HomeCopy } from "@/lib/home-link/home-copy"
 import { homeCopy, isHeld } from "@/lib/home-link/home-copy"
-import { PHONE_COPY } from "@/lib/home-link/phone-copy"
+import { phoneCopy } from "@/lib/home-link/phone-copy"
 
 /** 2026-11-01, before Clock's first record (#3705): where a first read starts. */
 export const CLOCK_BEGAN: Day = 1035
@@ -94,7 +94,7 @@ const AHEAD = DAYS_A_PAGE - READ_AGAIN - 1
 /**
  * The most this copy keeps, as JSON: about four thousand records, a few
  * months of another phone's. It shares the page's storage with Clock's own
- * record, which it must never crowd out.
+ * record, and goes whole when that has no other room (`copy-keys`).
  */
 const HOME_COPY_MAX_BYTES = 1024 * 1024
 
@@ -173,8 +173,7 @@ const RETIRED_KEY = "some-ui:clock-signals-heard"
 localStorageOrNull()?.removeItem(RETIRED_KEY)
 
 const home = clockCopy({
-  ...PHONE_COPY,
-  key: "some-ui:clock-home-copy",
+  ...phoneCopy("clock"),
   ask: ([from, until]) => askClockRecords(from, until),
   own: () => new Set(clockRecords().map((r) => r.id)),
   today: () => dayOf(minuteOf(new Date())),

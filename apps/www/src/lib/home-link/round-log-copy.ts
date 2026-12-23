@@ -17,7 +17,7 @@ import type { HomeCopy } from "./home-copy"
 import type { ListedPorts } from "./listed-copy"
 import { listedCopy } from "./listed-copy"
 import { askRoundSitting, askRoundSittings } from "./logs-read"
-import { PHONE_COPY } from "./phone-copy"
+import { phoneCopy } from "./phone-copy"
 import { whileOpen } from "./visibility"
 
 /** `GET /rust-round-log/sessions`: every sitting, by its last revision. */
@@ -49,8 +49,7 @@ export const roundLogCopy = (ports: ListedPorts): HomeCopy =>
   })
 
 const copy = roundLogCopy({
-  ...PHONE_COPY,
-  key: "some-ui:rust-rounds.home-copy",
+  ...phoneCopy("roundLog"),
   askList: askRoundSittings,
   askOne: askRoundSitting,
   own: () =>

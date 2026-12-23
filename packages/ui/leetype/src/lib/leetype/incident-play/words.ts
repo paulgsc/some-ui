@@ -108,7 +108,8 @@ function lastSession(log: KnownLog, fileName: string): string | null {
 /** Where the learner is in the file, said before it starts. */
 export function placeOf(log: KnownLog, here: Here): string {
   const session = lastSession(log, here.fileName)
-  if (session === null) return "You haven't played this session yet."
+  if (session === null)
+    return "You haven't played this session on this phone yet."
   const events = log.filter((event) => event.session === session)
   const ended = events.find((event) => event.type === "ended")
   if (ended?.type === "ended") {

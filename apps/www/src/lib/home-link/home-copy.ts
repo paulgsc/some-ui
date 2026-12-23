@@ -7,7 +7,9 @@
  *   kept twice, and one another phone's copy does not take as its own
  *   (`takes`, the kind's `stays`) is not kept at all. Past `maxBytes` the
  *   oldest (`order`) go from the copy, never from the phone's own record,
- *   whose storage this copy shares: home still holds them.
+ *   whose storage this copy shares: home still holds them. When that record
+ *   has no other room, the whole copy goes (`./copy-keys`), and the next
+ *   start reads it again.
  * - **Grow-only, by id.** A record is never edited, so the same id is the
  *   same record; one a kind says can grow (`grows`: a sitting still being
  *   played) is replaced by home's fuller one, in its place. What was kept is
@@ -29,7 +31,7 @@
  *   reads (not paired, away, busy, older, unreadable) ends the read there,
  *   and the next one starts where it ended. Where each page stands alone
  *   (`apart`: one session each, newest first), one home can't give is
- *   passed over and asked again by the next read, and the first the copy
+ *   passed over, for `pages` to ask again by a later read, and the first the copy
  *   has no room for ends the read, since the rest are older.
  * - **Home's, under the pairing it was read under.** A copy names the
  *   pairing it came from, and shows nothing once the phone is unpaired or
@@ -85,7 +87,7 @@ const NONE: ReadonlyArray<Held> = []
 export type CopySpec<P, C> = {
   /** The page's storage key. */
   readonly key: string
-  /** What to ask, oldest first, from where the last read left off. */
+  /** What to ask, in order, from where the last read left off: oldest first, but newest first where `apart`. */
   readonly pages: (
     through: C | null
   ) => ReadonlyArray<P> | Promise<ReadonlyArray<P>>

@@ -150,6 +150,8 @@ describe("known: this phone's sessions and home's", () => {
     )
     store.append(started("b", 5))
     store.append(ended("b", 6))
+    const { known } = store.getSnapshot()
+    expect(new Set(known.map((e) => e.session))).toEqual(new Set(["a", "b"]))
     expect(JSON.parse(storage.map.get(INDEX_KEY) ?? "")).toEqual({
       v: 1,
       sessions: ["b"],
