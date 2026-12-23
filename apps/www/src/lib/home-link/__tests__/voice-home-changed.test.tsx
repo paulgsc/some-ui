@@ -183,6 +183,31 @@ it("sends again, once home is another version, what the last one refused, across
   expect(app.home?.getSnapshot()).toMatchObject({ held: ["b1"], refused: [] })
 })
 
+it("goes after the app is opened again, when its new try got no answer", async () => {
+  const [storage, shelf] = [memoryStorage(), memoryShelf()]
+  app.bites = [bite]
+  open(storage, shelf)
+  await front()
+  await run(homeTaking(OLD).send)
+  app.epoch = 44
+  await front()
+  const silent: HomeCall = () => Promise.reject(new Error("no answer"))
+  await expect(run(silent)).rejects.toThrow("no answer")
+  expect(app.home?.getSnapshot().held).toEqual([])
+
+  open(storage, shelf)
+  await front()
+  const fixed = homeTaking(FIXED)
+  await run(fixed.send)
+  await run(fixed.send)
+  expect(fixed.asked).toEqual(["b1"])
+  expect(app.home?.getSnapshot()).toMatchObject({
+    held: ["b1"],
+    refused: [],
+    waiting: [],
+  })
+})
+
 it("tries once more under each version that still can't read it, and keeps it refused", async () => {
   app.bites = [bite]
   open(memoryStorage())
