@@ -35,7 +35,7 @@ vi.mock("@/lib/home-link/index", async () => {
   }
   return {
     pairing: (state: Pairing = link.state): Pairing => state,
-    useHomeLink: (): Pairing =>
+    usePairing: (): Pairing =>
       useSyncExternalStore(subscribe, () => link.state),
     homeLink: (): unknown => ({
       subscribe,
@@ -88,8 +88,8 @@ it("keeps a session let go here gone when the pairing is read after the list, an
       pairing: "p1",
     })
   )
-  const { rememberLetGo } = await import("@/lib/home-link/sent")
-  rememberLetGo(localStorage, { kind: "paired", id: "p1" }, gone)
+  const { rememberHeld } = await import("@/lib/home-link/sent")
+  rememberHeld(localStorage, { kind: "paired", id: "p1" }, [gone])
   const { useHomeRead, useWithHome } =
     await import("@/lib/study-sessions/device-hooks")
   const { result } = renderHook(() => {

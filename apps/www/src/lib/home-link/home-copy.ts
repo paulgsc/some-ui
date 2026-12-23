@@ -234,13 +234,12 @@ export function withAnswer<P>(
       spec.same(record, heldAsIs[key])
     )
   }
+  // Of two it takes under one key, home's last alone.
+  const taken = new Map(answer.filter(spec.takes).map((r) => [keyOf(r), r]))
   const held = within(
     [
       ...copy.held.filter((r) => !onPage(page, keyOf(r))),
-      // Of two records under one key, home's last alone.
-      ...answer.filter(
-        (r) => given.get(keyOf(r)) === r && spec.takes(r) && !isSame(keyOf(r))
-      ),
+      ...[...taken].flatMap(([key, r]) => (isSame(key) ? [] : [r])),
     ],
     spec
   )

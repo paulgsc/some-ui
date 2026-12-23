@@ -46,7 +46,7 @@ import { noticingBusy } from "./answers"
 import type { HomeLink, HomeLinkState } from "./index"
 import { homeLink, pairing } from "./index"
 import { letGoUnchanged } from "./let-go"
-import { rememberLetGo } from "./sent"
+import { rememberHeld } from "./sent"
 import { causedBy, copyHome, HomeForgotPhoneError, readHeld } from "./sessions"
 import { blockedOf, unanswered } from "./settle"
 
@@ -103,7 +103,7 @@ export type LetGoPorts = {
   run: HomeLink["send"]
   /**
    * Remembers that home holds `session` as it is (`./sent`'s
-   * `rememberLetGo`). Called in the run, beside which no drain writes.
+   * `rememberHeld`), in the run.
    */
   remember: (session: SessionRecord) => void
   /** Stops the link's run, which then ends `stopped`: `homeLink().stop`. */
@@ -151,7 +151,7 @@ function phonePorts(): LetGoPorts {
     },
     run: (r) => homeLink().send(r),
     remember: (session): void => {
-      rememberLetGo(localStorageOrNull(), pairing(), session)
+      rememberHeld(localStorageOrNull(), pairing(), [session])
     },
     stop: (): void => {
       homeLink().stop()

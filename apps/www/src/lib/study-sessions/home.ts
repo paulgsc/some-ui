@@ -35,9 +35,12 @@
  *   it and each phone's read, a read under way while the others happen ×
  *   home answering or away × the pairing (one home, still being read as the
  *   app starts, unpaired, another home).
- * - Tolerance: a session this phone let go before home kept when a session
- *   was made (paulgsc/server#630), or under a pairing whose memory of what
- *   was sent is gone, shows again, as another phone's. A finished session
+ * - Tolerance: a screen opened while the phone is held away from home
+ *   (AW1) asks nothing, and reads at the next open or return to the front.
+ *   A session this phone let go before home kept when a session was made
+ *   (paulgsc/server#630), or under a pairing whose memory of what
+ *   was sent is gone, shows again, as another phone's; so does one let go
+ *   unfinished and then finished on the web. A finished session
  *   changed on the web shows as changed on the phone that didn't make it
  *   only. Home can't tell this phone a session it lost (restored from an
  *   older backup) from one deleted, so that one leaves the screens too; the
