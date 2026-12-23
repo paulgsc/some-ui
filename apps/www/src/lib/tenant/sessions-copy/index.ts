@@ -405,7 +405,7 @@ export type CopyResult = {
 /**
  * Copy the Android app's own sessions (`local`) into the account `remote`
  * answers for: its paired home. Call it from one place, the Home server
- * block's confirmed copy (`lib/home-link/sessions`, LA2 and LA8). The plan
+ * block's confirmed copy (`lib/home-link/sessions`, LA2 and LA23). The plan
  * and receipt are the browser's, so a second press sends nothing new. No
  * lock and no authority: the phone's link runs one thing at a time, and the
  * pairing is the account. Each create names its id.

@@ -692,8 +692,9 @@ builds it.
 Home is the owner's own store and the source of truth; the phone shows it
 (`docs/learner-data-authority.md`). **Settings → This phone → Home server** is
 where the phone is paired and unpaired, and where the published lessons are
-synced, each on a tap. Once paired, the phone sends what it keeps on its own
-(below, and LA15) while the app is in front, and never in the background.
+synced, each on a tap. Once paired, the app sends what it keeps on its own
+(below, and LA15) while it is in front. Clock's sensed records (the alarm and
+phone use) also go with the app closed (`ClockOutbox`, C2254).
 
 Unpaired, it has an address field (for example `192.168.1.10:3000`) and
 **Sync lessons from home**. Paired, it says where the phone is signed in, with

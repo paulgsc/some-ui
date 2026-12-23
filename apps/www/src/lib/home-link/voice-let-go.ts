@@ -188,7 +188,7 @@ export function readyToLetGo(of: VoiceOf): boolean {
  * an answer this phone never heard goes as a held one does, and any
  * set-aside mark still owed for one is dropped, since home holds no note to
  * mark now; until then the copy waits, so the voice run sends it again and
- * home's `deleted_for_good` brings it back here (LA8). Resolves false when
+ * home's `deleted_for_good` brings it back here (LA23). Resolves false when
  * the kind's store isn't handed in (`readyToLetGo`), a store couldn't store
  * its mark, or the write failed (that said to the native log); never
  * rejects. Its callers are `lib/my-data`'s delete, on home's receipt, and

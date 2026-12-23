@@ -12,7 +12,7 @@
  * kept, and sent again only when asked or once home changes (VO4). A `422` naming only the body means the bytes
  * did not arrive (Android 7's native request sends none): not the note's
  * fault, so it ends the exchange and the note waits.
- * A `409` coded `deleted_for_good` is let go instead (`DeletedPort`, LA8).
+ * A `409` coded `deleted_for_good` is let go instead (`DeletedPort`, LA23).
  *
  * **VO1 (promise): a note home fails on holds back no note behind it.**
  * - _Claim:_ in `exchangeVoice`, a note home answers otherwise (a status
@@ -68,7 +68,7 @@ export type VoiceHomePort = {
 
 /**
  * How this phone lets go of a note home answers deleted for good: home's
- * word that the owner deleted it, whose answer this phone never heard (LA8),
+ * word that the owner deleted it, whose answer this phone never heard (LA23),
  * or, of an interview take, that its recording went at its week's close,
  * which `letGo` tells apart (IA2, `lib/home-link/went-at-close`). `letGo` is the
  * delete path's own let-go on a receipt (`letGoDeleted`), kind by kind;

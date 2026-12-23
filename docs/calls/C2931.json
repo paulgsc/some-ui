@@ -6,7 +6,7 @@
     "some-ui:apps/www/oxlint.config.ts",
     "some-ui:docs/learner-data-authority.md"
   ],
-  "chose": "The lint that says which modules may import a reflection stays, for what it does past home (LA24): it is the only thing that stops a new module reading a reflection and handing it to the share sheet, the clipboard, a download, a link, a third party or the Jobs mailbox. A guard on those doors alone was weighed and is looser: a new module could read a reflection and hand it on through a helper no door check sees. It is no limit on sending to home, and touches no kind but reflections. The one-tap answers may go home, and never on from it.",
+  "chose": "The lint that says which modules may import a reflection stays, for what it does past home (LA24): it is the only thing that stops a new module reading a reflection and handing it to the share sheet, the clipboard, a download, a link, a third party or the Jobs mailbox. A guard on those doors alone was weighed and is looser: a new module could read a reflection and hand it on through a helper no door check sees. For the same reason a test pins which modules outside the home link may import its modules that hold what the owner said (SAID_READERS): the link re-exposes them, and the old list of its callers was what stopped a new one. Neither is a limit on sending to home, and this touches no kind but reflections and recordings. The one-tap answers may go home, and never on from it.",
   "options": [
     "Keep the import lists, with their reason moved to what lies past home (chosen)",
     "Pin who may open each way past home, and let any module read a reflection",

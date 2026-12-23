@@ -112,6 +112,58 @@ const LET_GO_CALLERS = [
   "components/settings/device-storage.tsx",
 ]
 
+/** LA22: who may read the pairing's key off the phone's sealed record. */
+const CREDENTIAL_READERS = [
+  "lib/home-link/index.ts",
+  "lib/home-link/live-pairing.ts",
+]
+
+/**
+ * LA22: the phone's Java. Who opens a connection of its own, and who reads
+ * the key: Clock's sensed records go home with the app closed (C2254).
+ */
+const JAVA = resolve(
+  SRC,
+  "../../mobile/android/app/src/main/java/dev/paulgsc/someui"
+)
+const JAVA_CONNECTS = ["HomeRoutes.java"]
+const JAVA_ROUTES = ["ClockOutbox.java", "HomeRoutePlugin.java"]
+const JAVA_KEY = ["ClockOutbox.java"]
+
+/**
+ * LA24: the home link's modules that hold what the owner said, a reflection
+ * or a recording, so handing one of these to a new module hands that on;
+ * and the modules outside the link that may import one. This limits what
+ * comes out of the link, never what goes home by it.
+ */
+const SAID_IN_LINK = [
+  "drain",
+  "going",
+  "practice",
+  "reflections",
+  "voice",
+  "voice-audio",
+  "voice-candidates",
+  "voice-copy",
+  "voice-held",
+  "voice-let-go",
+  "voice-out",
+  "voice-run",
+  "voice-watch",
+].map((name) => `lib/home-link/${name}`)
+const SAID_READERS = [
+  "components/device-home-glyph.tsx",
+  "components/refused-notice.tsx",
+  "components/settings/device-kept-on-home.tsx",
+  "lib/idea-hearing/index.ts",
+  "lib/my-data/index.ts",
+  "lib/studio-spoken/index.ts",
+  "lib/take-library/index.ts",
+  "lib/take-reconcile/index.ts",
+  "routes/_dashboard/_apk/game-week.tsx",
+  "routes/_dashboard/_apk/rust-rounds.tsx",
+]
+
 /** LA22, #2843: whether home works with this build, asked without the key. */
 const COMPAT_READ = "lib/home-link/compat-read.ts"
 
@@ -593,6 +645,59 @@ describe("LA22: the pairing's key leaves the phone by one module", () => {
     ).toEqual(LET_GO_CALLERS)
   })
 
+  it("runs a let-go or the clear only from what asks first (LA23)", () => {
+    const importers = (module: string): Array<string> =>
+      sources
+        .filter((f) => valueImportsOf(f, read(f), (m) => m === module).length)
+        .sort()
+    expect(importers("lib/home-link/study-let-go")).toEqual([
+      "components/sessions/device-let-go.tsx",
+      "components/settings/device-storage.tsx",
+    ])
+    expect(importers("lib/home-link/clear")).toEqual([
+      "components/settings/device-section.tsx",
+    ])
+    expect(importers("lib/home-link/let-go")).toEqual([
+      "lib/home-link/clear.ts",
+      "lib/home-link/study-let-go.ts",
+    ])
+  })
+
+  it("reads the pairing's key only for the link and the game day's socket", () => {
+    expect(
+      sources
+        .filter(
+          (f) =>
+            valueImportsOf(f, read(f), (m) => m === "lib/home-link/credential")
+              .length
+        )
+        .sort()
+    ).toEqual(CREDENTIAL_READERS)
+    expect(
+      sources.filter((f) => /["']HomeCredential["']/.test(read(f)))
+    ).toEqual(["lib/home-link/credential.ts"])
+  })
+
+  it("opens a native connection only through HomeRoutes, for native-http and Clock's sensed records", () => {
+    expect(sources.filter((f) => /["']HomeRoute["']/.test(read(f)))).toEqual([
+      "lib/device-backend/native-http/route.ts",
+    ])
+    const java = readdirSync(JAVA).filter((f) => f.endsWith(".java"))
+    const naming = (what: RegExp): Array<string> =>
+      java.filter((f) => what.test(readFileSync(join(JAVA, f), "utf8"))).sort()
+    expect(naming(/openConnection\(|OkHttp|new Socket\(/)).toEqual(
+      JAVA_CONNECTS
+    )
+    expect(naming(/HomeRoutes\.(?:route|send|exchange)\(/)).toEqual(JAVA_ROUTES)
+    expect(naming(/HomeCredentialPlugin\.storedPairing\(/)).toEqual(JAVA_KEY)
+    expect(readFileSync(join(JAVA, "HomeRoutes.java"), "utf8")).toContain(
+      "connection.setInstanceFollowRedirects(false)"
+    )
+    expect(readFileSync(join(JAVA, "ClockOutbox.java"), "utf8")).toContain(
+      'if (!base.startsWith("https://")) return;'
+    )
+  })
+
   it("runs the link's drain only from the lanes' wiring (LA15)", () => {
     const drains = (f: string): boolean => /\.drain\(/.test(read(f))
     expect(sources.filter((f) => reachesLink(f) && drains(f))).toEqual([
@@ -706,6 +811,19 @@ describe("LA24: a reflection goes past home only in the ways listed", () => {
       'import { exchangeJobs } from "@/lib/jobs/home"\nexchangeJobs(reflections)\n',
   }
 
+  it("stops a reflection module from importing any way past home", () => {
+    // A download or a link needs no import: LA24's falsifier holds those.
+    const modules = Object.fromEntries(
+      Object.entries(WAYS)
+        .filter(([, opens]) => opens.startsWith("import"))
+        .map(([way, opens]) => [
+          `src/lib/session-reflection/${way}.ts`,
+          `const reflections: Array<never> = []\n${opens}`,
+        ])
+    )
+    expect(stopped(modules)).toEqual(Object.keys(modules).sort())
+  })
+
   it("stops a new module that reads a reflection beside any way past home", () => {
     const modules = Object.fromEntries(
       Object.entries(WAYS).map(([way, opens]) => [
@@ -721,8 +839,11 @@ describe("LA24: a reflection goes past home only in the ways listed", () => {
       "src/lib/home-link/new-sender.ts": `${READS}void reflections\n`,
       "src/lib/new-reader/index.ts":
         'export { reflections } from "@/lib/session-reflection"\n',
-      "src/lib/new-lazy-reader/index.ts":
+      "src/lib/new-voice-reader/index.ts":
         'export * from "@/lib/reflection-voice"\n',
+      "src/lib/new-drawer/index.ts":
+        'export * from "@/components/reflection/reflect-panel"\n',
+      "src/lib/new-exporter/index.ts": 'export * from "@/lib/agent-export"\n',
     }
     expect(stopped(modules)).toEqual(Object.keys(modules).sort())
   })
@@ -741,16 +862,55 @@ describe("LA24: a reflection goes past home only in the ways listed", () => {
     ).toEqual([native, share, third].sort())
   })
 
+  it("hands what the owner said out of the home link only to the modules named", () => {
+    const sources = sourceFiles().filter((f) => !isTestFile(f))
+    const read = (f: string): string => readFileSync(join(SRC, f), "utf8")
+    const imports = (f: string, held: (module: string) => boolean): boolean =>
+      valueImportsOf(f, read(f), held).length > 0
+    expect(
+      sources
+        .filter((f) => !f.startsWith("lib/home-link/"))
+        .filter((f) => imports(f, (m) => SAID_IN_LINK.includes(m)))
+        .sort()
+    ).toEqual(SAID_READERS)
+    // A module of the link that reads a reflection is one of those held;
+    // `words` takes a sentence from the policy, never a reflection.
+    expect(
+      sources
+        .filter((f) => f.startsWith("lib/home-link/"))
+        .filter((f) =>
+          imports(f, (m) =>
+            /^lib\/(?:session-reflection|reflection-voice)/.test(m)
+          )
+        )
+        .map((f) => f.replace(/\.ts$/, ""))
+        .filter((m) => !SAID_IN_LINK.includes(m))
+    ).toEqual(["lib/home-link/words"])
+  })
+
   it("has no oxlint-disable of the import lists where they apply", () => {
-    // `no-restricted-imports` holds A4 and the parent-relative ban too, so
-    // only a line naming a reflection module counts.
+    // `no-restricted-imports` holds A4 and the parent-relative ban too, so a
+    // disable counts only in a file that holds or names a reflection.
+    const reflects =
+      /(?:session-reflection|reflection-voice|components\/reflection|agent-export)/
     const problems = sourceFiles()
       .filter((f) => !isTestFile(f))
-      .filter((f) =>
-        /(?:ox|es)lint-disable[^\n]*no-restricted-imports[^\n]*\n[^\n]*(?:session-reflection|reflection-voice|components\/reflection|agent-export)/.test(
-          readFileSync(join(SRC, f), "utf8")
+      .filter((f) => {
+        const text = readFileSync(join(SRC, f), "utf8")
+        return (
+          (reflects.test(f) || reflects.test(text)) &&
+          text
+            .split("\n")
+            .some(
+              (line) =>
+                /(?:ox|es)lint-disable(?:-next-line|-line)?\s*(?:\*\/|--|$)/.test(
+                  line
+                ) ||
+                (/(?:ox|es)lint-disable/.test(line) &&
+                  line.includes("no-restricted-imports"))
+            )
         )
-      )
+      })
     expect(problems).toEqual([])
   })
 

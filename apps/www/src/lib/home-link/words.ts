@@ -348,7 +348,7 @@ export function refusedLine(refusal: VoiceRefusal): string {
 
 /** Settings' Home server block, once paired: what home is, and when things go. The kinds are `./kinds`', and what doesn't go is `KEPT_ON_HOME.never`. */
 export const HOME_BLOCK = {
-  lead: "Home is where your record is kept. What this phone keeps goes there on its own while the app is open; aph goes while it is open, and a Studio idea once you send it. Rust Rounds also brings home's rounds and their runs here. Nothing leaves this phone until home has read it back. Dragging a page down from its top sends what waits and checks home again.",
+  lead: "Home is where your record is kept. What this phone keeps goes there on its own while the app is open, and what Clock senses even while it's closed; aph goes while it is open, and a Studio idea once you send it. Rust Rounds also brings home's rounds and their runs here. Nothing leaves this phone until home has read it back. Dragging a page down from its top sends what waits and checks home again.",
 } as const
 
 /** The way from Settings to the Cooking page on home's web app (C1163). */

@@ -16,7 +16,7 @@ export const askStamp = (askFor: AskFor, at: Date): string =>
 /**
  * The body every writer puts home at `PUT /routine/prompts/:stamp`, one
  * type for the one home kind `prompts` (C2563): the reflections routine's
- * ask for the next scene (its stamp and markdown, LA18), or the Rust Rounds
+ * ask for the next scene (its stamp and markdown, LA23), or the Rust Rounds
  * routine's ask (what it asks, when it is due, and the take or paste it is
  * about, never a copy of it; C2561). Home tells them apart by the stamp;
  * the compiler, by their keys.

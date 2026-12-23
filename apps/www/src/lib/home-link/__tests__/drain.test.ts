@@ -681,7 +681,7 @@ describe("the drain's LeetType and Studio parts", () => {
   })
 })
 
-describe("the drain's written reflections (LA16)", () => {
+describe("the drain's written reflections (LA23)", () => {
   const LINE = {
     id: "r1",
     sessionId: "s1",
@@ -840,7 +840,7 @@ describe("the drain's hunches home didn't answer (KP4)", () => {
   })
 })
 
-describe("the drain's asks for the next scene (LA18)", () => {
+describe("the drain's asks for the next scene (LA23)", () => {
   const ASK = {
     stamp: "drama-20261031T071503120Z",
     at: "2026-10-31T07:15:03.120Z",

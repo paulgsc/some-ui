@@ -18,7 +18,7 @@
   "permissions": {
     "$comment": "Every permission in the merged manifest, each with its reason and its Data safety answer (what Play's Data safety form records for it, https://support.google.com/googleplay/android-developer/answer/10787469). None needs a Permissions Declaration Form (Play's list, answer 9888170, checked 2026-12-13); a restricted one also carries a playDeclaration. The phone's Settings › Permissions table (apps/www/src/lib/phone-permissions/table.ts) names exactly these keys (pnpm check:phone-permissions).",
     "android.permission.INTERNET": {
-      "reason": "The Home server block (Settings -> This phone; www lib/home-link, LA22): the sync from home fetches lessons from the LAN file_host, and pairing, unpairing, sending the shelf and copying sessions (each after a confirm naming the count and the host) reach the person's own home server, each on a tap.",
+      "reason": "The Home server block (Settings -> This phone; www lib/home-link, LA22): the sync from home fetches lessons from the LAN file_host, and pairing and unpairing reach the person's own home server, each on a tap; once paired, what the phone keeps goes there on its own (LA15).",
       "dataSafety": "Collects nothing itself. It carries everything the phone keeps to the person's own home server while the phone is paired (LA15, docs/learner-data-authority.md), which is declared by data type in \"dataSafetyForm\" below, not by permission."
     },
     "android.permission.RECORD_AUDIO": {
@@ -103,7 +103,7 @@
     ],
     "passedOn": {
       "$comment": "Whether these count as 'shared' on Play's form is the owner's call (ask #3910): Play does not count a transfer to a service provider acting on the developer's behalf as sharing, and CLAUDE.md counts the Jobs mailbox and a routine's model as third parties.",
-      "jobsMailbox": "home passes written reflections' text, asks for the next scene, the Jobs decisions and scouts files, and finished LeetType sessions to the Jobs mailbox on Cloudflare, where the owner's routine reads them (docs/learner-data-authority.md)",
+      "jobsMailbox": "home passes written reflections' text, asks for the next scene, the Jobs decisions and scouts files, finished LeetType sessions, the words home heard in voice notes (never the audio), notes on the weekly feeds' episodes, Rust Rounds' asks with an error pasted beside one, Studio takes marked ready for pickup, and which of the routine's lessons were opened, to the Jobs mailbox on Cloudflare, where the owner's routine reads them (docs/learner-data-authority.md)",
       "routineModel": "the owner's routine reads what the Jobs mailbox holds and hands it to its model to work on",
       "google": "Firebase Messaging's installation ID and token go to Google to deliver Jobs notices, and each notice passes through Google on its way to the phone"
     }

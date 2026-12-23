@@ -5,7 +5,7 @@
  *
  * When a save is refused, the offer to remove the oldest finished session
  * is the study list's let-go asked in its own words (`useSessionLetGo`,
- * LA8): on a paired phone "Remove it" copies the session home and lets it
+ * LA23): on a paired phone "Remove it" copies the session home and lets it
  * go only once home holds it as it is, and otherwise it stays, said in the
  * offer (PF1, `__tests__/device-storage.test.tsx`). On a phone known to be
  * unpaired it is deleted, after an offer that says it can't be brought back.

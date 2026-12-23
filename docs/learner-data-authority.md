@@ -169,8 +169,13 @@ Which authority a build starts in depends on what it can reach (`Backend`):
 |                                                      | Goes to                                                 | How                                                                                                                                                                                                                                 |
 | ---------------------------------------------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Written reflections, their text alone                | the Jobs mailbox (Cloudflare), then the routine's model | home hands each on once it holds it (owner, D2 on #2174); never the one-tap answers (LA24)                                                                                                                                          |
-| Asks for the next scene, their stamp and markdown    | the same                                                | the same; the scene notes an ask names stay on home, and the routine reads home's words for them                                                                                                                                    |
+| Asks for the next scene, their stamp and markdown    | the same                                                | the same; the scene notes an ask names stay on home, and the routine reads home's words for them; or the clipboard, when the owner taps Copy the prompt                                                                             |
 | The Jobs decisions and scouts files                  | the same                                                | the phone files each with home, which hands it on                                                                                                                                                                                   |
+| Rust Rounds' asks of the routine                     | the same                                                | the ask, and the pasted error a `try` ask names; a `reading` ask names the reflection said on that week, whose words go as below                                                                                                    |
+| Notes on the weekly feeds' episodes                  | the same                                                | the note, for the feeds home hands on; the others stay on home                                                                                                                                                                      |
+| A Studio take moved to ready for pickup              | the same                                                | which take and its words, never the audio                                                                                                                                                                                           |
+| Which of the routine's lessons were opened           | the same                                                | their names                                                                                                                                                                                                                         |
+| Home's bookkeeping for the routines                  | the same                                                | the index of what they made and what came of it                                                                                                                                                                                     |
 | The LeetType session log                             | the same                                                | for home's owner alone, each finished session, built from what home holds. **A spoken answer's ticks stay out of that log** for this reason: they go home on their own, as a study note, and putting them in it is the owner's call |
 | What home heard in a voice note                      | the same                                                | the words, never the audio (paulgsc/server `docs/identity.md`, invariant 19)                                                                                                                                                        |
 | What the owner shares                                | wherever they pick                                      | Android's share sheet (`lib/share-files`), on a tap; a copy, which lets nothing go                                                                                                                                                  |
@@ -178,7 +183,8 @@ Which authority a build starts in depends on what it can reach (`Backend`):
 | Text read aloud                                      | whoever makes the browser's voice                       | only where that voice runs online                                                                                                                                                                                                   |
 | The asks, GitHub's public issues (the desktop web's) | nothing goes                                            | read without credentials each time Asks opens; what the owner types there stays in the tab, blanked of anything shaped like a key, until they copy it (C1096)                                                                       |
 
-What home keeps and hands on in full is `paulgsc/server` `docs/identity.md`. A
+The whole of what home hands on, folder by folder, is `paulgsc/server`
+`docs/identity.md`, invariant 19. A
 new kind going home says nothing about going further: whether home may hand it
 on is asked of the owner.
 
@@ -416,9 +422,8 @@ out, on the owner's screen and a viewer's.
   as its minimum). A written reflection now goes home through the drain and
   is kept there for good, so "reaches no server" no longer describes the code,
   and the share sheet that was its one way out (`shareReflections`, the
-  arrival question, the reflections Drive folder) is gone. LA16 carries what
-  still holds: what may send a reflection, what the one-tap answers and spoken
-  reflections do, and the import allowlists.
+  arrival question, the reflections Drive folder) is gone. LA23 and LA24
+  carry what still holds.
 
 ### LA8 (retired): the phone reaches its home server through one module, and lets go only on a tap
 
@@ -495,7 +500,7 @@ to be recorded and when; a grammar-lens take by its line, and a LeetType
 take by its session file and screen (`<file>:<screen>`), each by when it was
 taken (HF5, #2180); and a Studio idea answer's take (`lib/idea-takes`) as a
 Studio note by what it answers (`idea:<idea>:<question>`), by when it was
-taken (MIC10, #2428), its words then read back by the idea screen (LA8); a
+taken (MIC10, #2428), its words then read back by the idea screen; a
 new idea's take (ST26, #2453) the same way, but only once the whole idea is
 sent (`lib/takes-desk/__tests__/pattern.test.ts`, "ST26": a take waits on
 the phone, `sent` lists none before its release, and only a waiting take is
@@ -536,7 +541,7 @@ only from the lane's hook and the scene notes read for home only there
   only once home holds its note. Letting a note
   go where it was recorded never removes its copy, and the drama's draft
   lets a scene note go on home's word only once home holds the ask that
-  named it too (`prompted`, which only LA18's `letGoHeldPrompts` sets).
+  named it too (`prompted`, which only LA23's `letGoHeldPrompts` sets).
   A note is set aside only once its mark is owed in the voice-home record
   as storage keeps it: every Let go (`standing: "set-aside"`; a Redo's
   `earlier` owes none) goes through `lib/voice-marks`' `setAsideOwing`,
@@ -611,7 +616,7 @@ only from the lane's hook and the scene notes read for home only there
   reach a take a kept idea names, or ask to drop one before the kept ideas
   are read;
   a hunk to `lib/scene-voice/runtime.ts` that lets `letGo` remove a scene note that
-  is not `prompted` (an ask home holds named it, LA18) or that home does not
+  is not `prompted` (an ask home holds named it, LA23) or that home does not
   hold; a hunk to
   `apps/www/src/lib/serving-privacy/__tests__/egress-choke-points.test.ts`
   that widens the files it pins as naming `copySoon`, `copyRunning`,
@@ -780,8 +785,10 @@ was silent, so the run ended as if all had gone.
 
 ### LA15: a paired phone drains what it keeps to home on its own, at the moments its person is using the app
 
-Everything the phone keeps for home goes through one wiring
-(`lib/home-link/lanes.ts`). A lane declares its exchange, how its record moves
+Everything the page keeps for home goes through one wiring
+(`lib/home-link/lanes.ts`). Clock's sensed records alone have a second way:
+Java sends each as the phone senses it, the app open or closed (`ClockOutbox`,
+C2254), and this invariant doesn't reach it. A lane declares its exchange, how its record moves
 and its sheet's counts; every lane shares the runtime (`kept-runtime.ts`), the
 watch (`kept-watch.ts`) and the app shell's mounting of it
 (`components/device-home-glyph.tsx`'s `HomeLanes`, on every screen of the
@@ -793,7 +800,7 @@ lane makes are its module's, held by the tests beside it
 (`lib/home-link/__tests__/`, `packages/ui/aph/src/lib/__tests__/`,
 `packages/ui/rust-rounds/src/lib/`). What may leave the phone is LA23.
 
-This invariant is about work, not about what home may know: it keeps the phone
+This invariant is about work, not about what home may know: it keeps the page
 from asking while nobody uses it, from asking twice at once, and from pressing
 a home that is busy or away. A story that wants another moment (an open screen
 that hears of the other phone's change, #4277) changes it for that reason
@@ -808,7 +815,8 @@ alone.
   freeing up after another run turned the lane's away, home's busy ending
   after home turned it away (AD3), or the link's hold away from home ending
   after a run found no answer (AW1, `lib/home-link/away.ts`); from `askLane`,
-  which only a Send now button calls; or, for a pull (a drag down from the top
+  which only a Send now button and a refused note's Try again
+  (`retryVoiceNote`) call; or, for a pull (a drag down from the top
   of a page, PULL3), from `pullKept`, which only `homeRefresher`
   (`lib/home-link/pull.ts`) calls, for each lane `useLaneHome` watches, one at a
   time, and once more for a lane whose run the link turned away. A pull lets
@@ -823,7 +831,8 @@ alone.
   link refuses a request once the phone stops or goes to the background; a run
   is over only once every request it started has settled; and one that ends
   part way keeps what home took and never sends it again. A failed request is
-  not retried: the next moment is the next try. A Jobs screen's pull reads the
+  not retried by the link: the next moment is the next try (`native-http` asks
+  another network once when a request never reached home, NA2). A Jobs screen's pull reads the
   morning's picks as the person's own read, never waiting on a lane's run
   (`askJobsPicks`, JP1). Korean's looks at home's lists are read by topik's own
   query, on the lesson mounting and the app coming back to the front, never on
@@ -850,7 +859,7 @@ alone.
   calls `askKept` from anywhere but `askLane`, runs a lane other than through
   the link's `drain`, makes `paired` anything but the link holding a pairing,
   or adds a lane to `watched` anywhere but that effect or leaves it there past
-  the cleanup; one that calls `askLane` other than from a button's `onClick`;
+  the cleanup; one that calls `askLane` other than from a button's press;
   one that mounts `HomeLanes` anywhere but `routes/_dashboard.tsx` in the
   device build, a watch (`useLaneHome`, `useVoiceHome`) or `useHomePull`
   anywhere but `HomeLanes`, drops a lane from it, or mounts `DeviceAphLane`
@@ -887,7 +896,8 @@ alone.
   app is a reading of intent: a test sees a listener, not why it is there.
   Narrowed for #4278 to when a run goes, by reading each caller again:
   `watchKept` only in `useLaneHome`'s effect; `askKept` in `watchKept` and
-  `askLane`; `askLane` only in a Send now's `onClick`; `drain` only in
+  `askLane`; `askLane` only in a Send now's `onClick` and
+  `retryVoiceNote`; `drain` only in
   `lanes.ts`. What each lane sends, which it also listed, is `kinds.ts`' and
   the lanes' own tests', so it no longer has to be kept in step here (#4204,
   #4257).
@@ -1207,15 +1217,22 @@ say is that no other path opens it:
   and only while Game day shows) until the pairing changes; `4401` reaches
   it only on a socket already open.
 
-### LA22: the pairing's key goes only to the paired home, over https, through one module
+### LA22: the pairing's key goes only to the paired home, over https
 
-- _Claim:_ in the Android app, native HTTP (`CapacitorHttp`) is named only in
-  `lib/device-backend/native-http`, whose index only `lib/home-link/index.ts`
-  imports as a value, so the phone has one native way out and it leads home.
-  The key a pairing gives is sent only to the base stored with it, over
-  `https:` (`homeRequest` refuses a credentialed `http:` URL), with no redirect
-  followed; the sync of published lessons and the ask whether home works with
-  this build (`GET /compat`) carry no key. The game day's socket reads the key
+- _Claim:_ in the Android app, two HTTP senders use the key a pairing gives, and
+  both send it only to the base stored with it, over `https:`, following no
+  redirect. The page's is `lib/device-backend/native-http`, the one module that
+  names Capacitor's native HTTP (`CapacitorHttp`) and the app's own `HomeRoute`
+  plugin, whose index only `lib/home-link/index.ts` imports as a value
+  (`homeRequest` refuses a credentialed `http:` URL). The other is Java's
+  `ClockOutbox.sendHeld`, which sends Clock's sensed records with the app
+  closed (C2254), reads the key by `HomeCredentialPlugin.storedPairing`, and
+  sends nothing to a base that is not `https:`. Both go out by `HomeRoutes` or
+  Capacitor's, and nothing else in the app opens a native connection. In the
+  page, only `lib/home-link/index.ts` and `live-pairing.ts` import the key's
+  port (`lib/home-link/credential`). The sync of published lessons and the ask
+  whether home works with this build (`GET /compat`) carry no key.
+  The game day's socket reads the key
   through `livePairing` alone and offers it only in the handshake's
   subprotocols (LA21). The phone is paired only by the pairing form
   (`components/settings/device-pair-form.tsx`), whose button names the host,
@@ -1227,14 +1244,18 @@ say is that no other path opens it:
   by the manifest), and deleted on a read, with its own Keystore key, only when
   it cannot be read and the Keystore does not mark the fault as one that may
   pass (Android 13+).
-- _Falsified by:_ a hunk that removes or widens `NATIVE_HTTP_CALLERS`, or the
-  checks of who names `CapacitorHttp`, reads `livePairing`, asks `/auth/session`
-  or asks `/compat`, in
+- _Falsified by:_ a hunk that removes or widens `NATIVE_HTTP_CALLERS`,
+  `CREDENTIAL_READERS`, `JAVA_CONNECTS`, `JAVA_ROUTES` or `JAVA_KEY`, or the
+  checks of who names `CapacitorHttp` or `HomeRoute`, reads `livePairing`, asks
+  `/auth/session` or asks `/compat`, in
   `lib/serving-privacy/__tests__/egress-choke-points.test.ts`; one that passes
   `token` on a sync's `get` or on `look`, or with a URL not built from the
   stored pairing's `base` (or, in `pair`, the address being paired); one that
-  removes `homeRequest`'s `https:` check or its `disableRedirects`; one that
-  calls `pair` from anywhere but the pairing form's own press, has that form
+  removes `homeRequest`'s `https:` check or its `disableRedirects`,
+  `ClockOutbox.sendHeld`'s `https:` check, or `HomeRoutes`'
+  `setInstanceFollowRedirects(false)`, or has `sendHeld` build its address from
+  anything but the stored base; one that has `credential.ts` hand the key to
+  anything but its port's caller; one that calls `pair` from anywhere but the pairing form's own press, has that form
   send a name the owner did not type (a default, the device's model), or
   removes the host from its button; one that lets `unpair` keep the key when
   the request fails, or report the phone unpaired when forgetting it failed;
@@ -1255,12 +1276,13 @@ say is that no other path opens it:
   `apps/www/src/lib/device-backend/native-http`,
   `apps/www/src/components/settings/device-pair-form.tsx`,
   `apps/mobile/android`.
-- _Why not enforced:_ who names the native module and who reads the key for a
-  request are held by `egress-choke-points`, and the runtime's half by
-  `lib/home-link/__tests__/runtime.test.ts`. The Java half, the backup rules
+- _Why not enforced:_ who names the native modules, who reads the key and
+  the two Java lines above are held by `egress-choke-points`, and the runtime's half by
+  `lib/home-link/__tests__/runtime.test.ts`. The Keystore's half, the backup rules
   and that a form's name is the owner's own typing are not seen by any test or
-  lint here. Held when declared: moved from LA8 without change, and re-read
-  against `pair`'s one caller, `homeRequest`, and `livePairing`'s one reader.
+  lint here. Held when declared: moved from LA8, which missed the Java sender,
+  by reading `pair`'s one caller, `homeRequest`, `livePairing`'s one reader,
+  `sendHeld`'s three callers and every `openConnection`.
 
 ### LA23: nothing leaves the phone before home has it
 
@@ -1269,8 +1291,9 @@ The one place this is stated for every kind. LG1
 says it holds, and LA13 how a voice note gets home.
 
 - _Claim:_ on a paired phone, a record or recording kept for home is removed
-  from the phone for home's sake only once home, under the pairing the phone
-  holds now, has answered that it holds that very item: a session read back
+  from the phone for home's sake only once home has answered, under the pairing
+  the phone holds now or an earlier one to the same home and account (MP1,
+  `readSent` in `lib/home-link/sent.ts`), that it holds that very item: a session read back
   equal to the phone's (`confirmHeld`, `sameRecord`) and unchanged since
   (`letGoUnchanged`); a written reflection or an ask home answered with exactly
   as sent (`heldWritten` for `trimOffline`, `heldPrompts` for
@@ -1278,12 +1301,13 @@ says it holds, and LA13 how a voice note gets home.
   it or it is out of the draft; and a recording by the SHA-256 home answered
   with (LG1). The other removals are the owner's own act: a delete home
   answered with a receipt or refuses as `deleted_for_good` (`letGoDeleted`,
-  LA19), a draft's delete before it was sent, a reflection they let go of,
+  LA19), a draft's delete or a game bite's Undo before it was sent, a reflection they
+  let go of,
   and, on a phone known to be unpaired, a session whose confirm said it can't
   be brought back (`promiseOf`).
 - _Falsified by:_ a hunk that removes something from a store of a kind
   `kinds.ts` declares, for room or because it was sent, without home's answer
-  for that item under this pairing; one that makes `confirmHeld` write, or
+  for that item under a pairing the claim names; one that makes `confirmHeld` write, or
   `sameRecord` compare less than a copy carries; one that lets the clear or
   the study list's let-go remove a session `confirmHeld` did not report held,
   or any but the ones named; one that widens `mayLeavePhone` to a session not
@@ -1298,8 +1322,16 @@ says it holds, and LA13 how a voice note gets home.
   answer that does not carry it back as sent; one that has `letGoDeleted`
   called for a note home neither gave a receipt for nor refused as
   `deleted_for_good`, or drops a note's record of home's copy before every
-  store has let go; or one that lets `readSent` return one pairing's record
-  for another.
+  store has let go; one that lets `readSent` return a record kept under a
+  pairing to another home or account, or where home named no account; one that
+  lets `pair` keep an earlier pairing's `id`, or `load` report an `id` other
+  than the one stored with the key; one that lets the clear start without its
+  confirm, or drops the count or the host from it; one that starts "Let it go"
+  or "Remove it" from anything but its own press, passes a promise other than
+  the one its question was given, or drops what that question promises
+  (`LET_GO.question`, `LET_GO.room.question`); or one that widens
+  `LET_GO_CALLERS`, or who may import `study-let-go`, `clear` or `let-go`, in
+  `egress-choke-points`.
 - _Scope:_ `apps/www/src`. A cap on what the phone keeps is not this
   invariant's: each store says its own, and may only make room with what home
   holds.
@@ -1309,9 +1341,10 @@ says it holds, and LA13 how a voice note gets home.
   `voice-send.test.ts`; `lib/session-reflection/__tests__/policy.test.ts`;
   `lib/scene-ask/index.test.ts`; `lib/scene-voice/runtime.test.ts`;
   `components/settings/__tests__/device-storage.test.tsx`), and who starts a
-  session's let-go by `egress-choke-points` (`LET_GO_CALLERS`). That no new
+  session's let-go or the clear by `egress-choke-points`. That no new
   store removes an item on its own is an open set no test or lint can see.
-  Held when declared: gathered from LA8, LA16 and LA18 without change.
+  Held when declared: gathered from LA8, LA15, LA16 and LA18, and its
+  pairing clause reworded for MP1, which they didn't say.
 - _Tolerance:_ a list `docs/discard-sites.md` records as dropping its oldest
   at a cap whatever home holds, until #2122 settles it; and what LA13's
   Tolerance names of a note let go before it was
@@ -1326,15 +1359,18 @@ says it holds, and LA13 how a voice note gets home.
   for the next scene (`lib/scene-ask`) go past home only so: a written
   reflection's text and an ask's markdown by the Jobs mailbox, which home fills
   from `PUT /routine/reflections/:id` and `PUT /routine/prompts/:stamp`; what
-  home heard in a spoken one, by the same mailbox; and a reflection in the
-  study-context export the owner shares (`lib/agent-export`). **The one-tap
+  home heard in a spoken one, by the same mailbox; an ask's prompt when the
+  owner taps "Copy the prompt" (topik's `generate-lesson`); and a reflection in
+  the study-context export the owner shares (`lib/agent-export`). **The one-tap
   answers may go home, and must not go on from it** to the mailbox or a
   routine: they go home only by a route home does not hand on, never in a
   written reflection's body, an ask, a Jobs file or a LeetType event. Two lists
   in `apps/www/oxlint.config.ts` hold where a reflection can travel: only the
   modules in `REFLECTION_IMPORTERS` may import one, and the modules that hold
   or show them may import from `@/` only `REFLECTION_MAY_IMPORT`, and nothing
-  from `fetch-kit`. They guard the ways past home (the share sheet and Drive
+  from `fetch-kit` or `@capacitor`; and one in `egress-choke-points`
+  (`SAID_READERS`) holds who may import the home link's modules that hold what
+  the owner said (`SAID_IN_LINK`). They guard the ways past home (the share sheet and Drive
   behind it, the clipboard, a downloaded file, a link, a request to a third
   party, the mailbox); they are no limit on sending to home.
 - _Falsified by:_ a hunk that removes or narrows either LA24 block in
@@ -1342,7 +1378,8 @@ says it holds, and LA13 how a voice note gets home.
   `REFLECTION_MODULES`, or disables `no-restricted-imports` in a file either
   covers; one that adds a name to `REFLECTION_MAY_IMPORT` or
   `REFLECTION_IMPORTERS` for a module that opens a way past home this claim
-  does not list; one, in a module either list names, that passes a reflection
+  does not list, or to `SAID_READERS` for one, or that takes one from
+  `SAID_IN_LINK`; one, in a module any of these lists names, that passes a reflection
   or a value built from one to such a way; one that lets `writtenToSend` pass a
   reflection whose `body.kind` is not `text`, or puts the one-tap answers in
   the body of a request home hands on; or one that passes an ask or its text to
@@ -1350,8 +1387,10 @@ says it holds, and LA13 how a voice note gets home.
 - _Scope:_ `apps/www/src`. What home hands on is `paulgsc/server`'s
   (`docs/identity.md`, invariants 19, 29 and 31).
 - _Why not enforced:_ the imports are, by lint, and
-  `egress-choke-points` ("LA24") runs that lint over a module that reads a
-  reflection beside each way past home, and over the drain's own path. Where a
+  `egress-choke-points` ("LA24") runs that lint over new readers, over a
+  reflection module importing each way past home that is an import, and over
+  the drain's own part, and holds the home link's list. A download or a link
+  needs no import, and where a
   value goes once an allowed module holds it is data flow, which neither sees.
   Held when declared, by reading each allowed module: `lib/agent-export` alone
   hands a reflection to a share, and `lib/scene-ask` imports nothing that

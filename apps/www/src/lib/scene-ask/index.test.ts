@@ -1,5 +1,5 @@
 /**
- * The phone's asks for the next scene (LA18): every ask home does not hold
+ * The phone's asks for the next scene (LA23): every ask home does not hold
  * stays, with no limit, and none is replaced; one home holds goes once a
  * newer ask is kept, the newest staying, as its stamp and time only, to say
  * so; and what the screen says is in the person's terms.
