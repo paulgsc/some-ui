@@ -153,7 +153,7 @@ export function leetypeNotesAtHome(
 /** The study-context export's notes and takes. */
 export type LeetypeExport = {
   notes: Array<LeetypeTakeNote>
-  takes: Awaited<ReturnType<PatternDesk["forExport"]>>
+  takes: ReturnType<PatternDesk["forExport"]>
 }
 
 /**
@@ -162,7 +162,7 @@ export type LeetypeExport = {
  */
 export function spokenTakesOn(desk: PatternDesk): {
   readonly phoneSpokenTakes: () => SpokenTakes
-  readonly leetypeTakesForExport: () => Promise<LeetypeExport>
+  readonly leetypeTakesForExport: () => LeetypeExport
 } {
   /**
    * The port's snapshot, made again only when the takes change or either list
@@ -231,7 +231,7 @@ export function spokenTakesOn(desk: PatternDesk): {
    * those in view. A take recorded again or set aside is out of what routines
    * read (D2, D3), and so is the note of what it answered.
    */
-  async function leetypeTakesForExport(): Promise<LeetypeExport> {
+  function leetypeTakesForExport(): LeetypeExport {
     const aside = new Set(
       desk
         .kept()
@@ -242,7 +242,7 @@ export function spokenTakesOn(desk: PatternDesk): {
       notes: notes
         .read()
         .filter((note) => note.take === null || !aside.has(note.take)),
-      takes: await desk.forExport(),
+      takes: desk.forExport(),
     }
   }
 

@@ -33,7 +33,7 @@ function takesManifest(
       kind: "build-journal-takes",
       version: 1,
       about:
-        "Voice takes for one Build Journal video, recorded on the phone in Studio. Cuts play in this order; each chosen take's audio is the file named in `take.file` (sent with this share, or with an earlier one), and a cut with `take: null` was not recorded. `take.sha256` is the SHA-256 of the file sent with this share (null when it went with an earlier one), and `take.homeNote` the voice note home keeps it as. project.json holds every revision, note, take and sitting.",
+        "Voice takes for one Build Journal video, recorded on the phone in Studio. Cuts play in this order; each chosen take's audio is the file named in `take.file` (sent with this share, or with an earlier one), and a cut with `take: null` was not recorded. `take.sha256` is the SHA-256 of the file sent with this share (null when this share doesn't carry it: it went with an earlier one, or its audio couldn't be had this time), and `take.homeNote` the voice note home keeps it as. project.json holds every revision, note, take and sitting.",
       title: latest(project).cutList.title,
       project: project.id,
       rev: latest(project).rev,
@@ -85,15 +85,14 @@ export async function studioFiles(
 ): Promise<{
   files: Array<StudioFile>
   sent: Array<string>
-  /** How many takes are on home alone, which didn't give them now. */
+  /** What neither the phone nor home gave (SHL1): said on the screen. */
   missing: Missing
 }> {
   const home = gathered(fromHome, homeHasNone)
   const audio: Array<{ take: ProjectTake; blob: Blob | null }> = []
   // One at a time: home answers one ask of this phone's at once.
   for (const take of project.takes.filter(canHear)) {
-    const here = await store.audio(project.id, take.id)
-    const blob = await home.audio(take.id, here, !take.onPhone)
+    const blob = await home.audio(take.id, store.audio(project.id, take.id))
     audio.push({ take, blob })
   }
   const sending = audio.filter(

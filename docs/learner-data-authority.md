@@ -854,8 +854,8 @@ declared (checked by reading every call site and by the tests named).
   lane (`voice-held.ts`), My data (`lib/my-data`, MD8), `lib/take-library`,
   `lib/take-reconcile` (HEARD3), the Rust Rounds route (an opening's
   take on Play, #3269) and the study-context export (`lib/agent-export`, on
-  its Share, one `GET` for each recording that left this phone, none after
-  two in a row home gave none of; #4276) read `lib/home-link/voice-audio.ts`, or has `@some-ui/soundbites`' `stepLibrary`
+  its Share, one `GET` for each recording this phone has no audio of as it is read, none after
+  two in a row home didn't answer for; #4276, SHL1) read `lib/home-link/voice-audio.ts`, or has `@some-ui/soundbites`' `stepLibrary`
   read but on the screen opening, Try again, a search (a blank one reads the
   newest), Show the newest, or once for the newest after one of the phone's
   takes reaches home (`arrived`) while no search is shown, or ask for audio
