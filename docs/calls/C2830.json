@@ -1,0 +1,25 @@
+{
+  "id": "C2830",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/soundbites/src/lib/studio/machine.ts",
+    "some-ui:packages/ui/soundbites/src/components/studio/start.tsx",
+    "some-ui:apps/www/src/lib/interview-week/sessions.ts",
+    "some-ui:apps/www/src/components/jobs/interview/not-held.tsx",
+    "some-ui:apps/www/src/routes/_dashboard/_apk/jobs/interview.tsx"
+  ],
+  "chose": "A link to a Studio video or an interview this phone doesn't have opens none in its place. The page says this phone couldn't find it, and lists the videos it has, or the interviews still open, to pick from. It opened the video worked on last, or this week's interview, where Record is one tap away: a notice over that is easy to miss, and the first tap on Record clears it, so a line could be said into the wrong video.",
+  "options": [
+    "open none, say so, and list what can be opened (chosen)",
+    "open what the page opens by itself, with a notice naming it: Record stays one tap away in a video nobody asked for",
+    "draw no link where this phone doesn't hold what it opens: every page with such a link would have to read the phone's videos and weeks first, and an address kept or typed would still open the wrong one"
+  ],
+  "gray": "Opening another video without a word was wrong, but what to show instead is not settled by a check or an earlier call, and the owner sees it.",
+  "undo": "In the machine's `listed`, fall back to `currentOf` when the video asked for isn't there; in `sessionToPlay`, fall through when the chosen one isn't held; drop the `lost` arm of Start and not-held.tsx.",
+  "refs": [
+    "#3402",
+    "#4193",
+    "#3844"
+  ]
+}

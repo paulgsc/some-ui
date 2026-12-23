@@ -42,6 +42,10 @@
  *   the others and opens any of them, so each one's takes can be shared and
  *   let go. An old Journal episode Studio can't move is no video: its notice
  *   says the room it takes, each time Studio opens.
+ * - **A video asked for that isn't here is never swapped for another**
+ *   (OPN1). When a read lands without the one asked for (`?project=`) or on
+ *   screen, none opens (`notFound`): Start says so and lists the phone's
+ *   videos, until one is opened. Record is never a tap from another video.
  * - **One activity at a time.** Playing, opening the microphone, recording
  *   and keeping a take are arms of one union.
  * - **A scene runs its take and a breath.** Keeping a take writes, in the
@@ -655,6 +659,7 @@ function withProjects(
     ...state,
     shelf: { kind: "read", projects },
     current: shown?.id ?? null,
+    notFound: state.notFound && shown === null,
     screen: placed(state.screen, shown),
   }
 }
@@ -947,20 +952,31 @@ export function step(state: StudioState, event: StudioEvent): Step {
         ? event.notices.filter((each) => !state.said.includes(each.key))
         : []
       const keys = onView ? event.notices.map((each) => each.key) : []
+      // The one asked for, or on screen, isn't here: none opens in its place.
+      const missing = state.current !== null && !kept
+      const current = kept
+        ? state.current
+        : missing || state.notFound
+          ? null
+          : (currentOf(event.projects)?.id ?? null)
       const shown = withProjects(
         {
           ...state,
+          notFound: missing || state.notFound,
+          screen: missing ? { kind: "start" } : screen,
           roomBytes: event.roomBytes,
           said: [...state.said, ...fresh.map((each) => each.key)],
-          notice:
-            fresh.length === 0
-              ? state.notice
-              : [...fresh.map((each) => each.text), state.notice]
-                  .filter(Boolean)
-                  .join(" "),
+          notice: [
+            // With videos to pick from, Start says it over the list.
+            missing && event.projects.length === 0 ? WORDS.start.notFound : "",
+            ...fresh.map((each) => each.text),
+            state.notice,
+          ]
+            .filter(Boolean)
+            .join(" "),
         },
         event.projects,
-        kept ? state.current : (currentOf(event.projects)?.id ?? null)
+        current
       )
       const answered = answers(state, event.seq)
       // Shown, so the store may let them go.

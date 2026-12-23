@@ -42,9 +42,14 @@ import type { StudioPorts, StudioRuntime } from "@soundbites/lib/studio/runtime"
 import { createStudio } from "@soundbites/lib/studio/runtime"
 import {
   projectOf,
+  unpicked,
   waiting as waitingCount,
 } from "@soundbites/lib/studio/selectors"
-import type { OriginFix, Speaking } from "@soundbites/lib/studio/state"
+import type {
+  OriginFix,
+  Speaking,
+  StudioState,
+} from "@soundbites/lib/studio/state"
 import { initialStudioState } from "@soundbites/lib/studio/state"
 import { keptTimeLog } from "@soundbites/lib/studio/time-store"
 import {
@@ -975,31 +980,93 @@ describe("what Claude sent that doesn't read as scenes", () => {
   )
 })
 
-describe("which video Studio opens on", () => {
-  it("is the one asked for when it is on the phone, else the one touched last (ST19)", () => {
-    const made = (id: string, at: string): Project =>
-      newProject(id, {
-        author: "claude",
-        message: "Primer",
-        at,
-        cutList: cutListOf(primer()),
-        primer: primer(),
-      }).project
-    const projects = [
-      made("older", AT),
-      made("newer", "2026-10-31T09:00:00.000Z"),
-    ]
-    const opensOn = (open?: string): string | null =>
-      step(initialStudioState(open), {
-        type: "listed",
-        seq: 0,
-        projects,
-        notices: [],
-        roomBytes: 0,
-      }).state.current
-    expect(opensOn("older")).toBe("older")
-    expect(opensOn()).toBe("newer")
-    expect(opensOn("gone")).toBe("newer")
+describe("which video Studio opens on (OPN1)", () => {
+  const made = (id: string, at: string): Project =>
+    newProject(id, {
+      author: "claude",
+      message: "Primer",
+      at,
+      cutList: { ...cutListOf(primer()), title: `The ${id} one` },
+      primer: primer(),
+    }).project
+  const both = [made("older", AT), made("newer", "2026-10-31T09:00:00.000Z")]
+  const listed = (
+    state: StudioState,
+    projects: ReadonlyArray<Project>,
+    notices: ReadonlyArray<{ key: number; text: string }> = []
+  ): StudioState =>
+    step(state, {
+      type: "listed",
+      seq: state.readSeq,
+      projects: [...projects],
+      notices: [...notices],
+      roomBytes: 0,
+    }).state
+  const opensOn = (
+    open: string | undefined,
+    projects: ReadonlyArray<Project>
+  ): { current: string | null; notice: string } => {
+    const { current, notice } = listed(initialStudioState(open), projects)
+    return { current, notice }
+  }
+  const { notFound } = STUDIO_WORDS.start
+
+  it("is the one asked for when it is on the phone, and the one touched last when none is (ST19)", () => {
+    expect(opensOn("older", both)).toEqual({ current: "older", notice: "" })
+    expect(opensOn(undefined, both)).toEqual({ current: "newer", notice: "" })
+    expect(opensOn(undefined, [])).toEqual({ current: null, notice: "" })
+    // The one asked for alone here, and none asked for on a later read.
+    const alone = both.slice(0, 1)
+    expect(opensOn("older", alone)).toEqual({ current: "older", notice: "" })
+    const none = listed(initialStudioState(), [])
+    expect(listed(none, both).current).toBe("newer")
+  })
+
+  it("opens none when the one asked for isn't on the phone, whatever later reads bring", () => {
+    const gone = listed(initialStudioState("gone"), both)
+    expect(gone.current).toBeNull()
+    expect(unpicked(gone)).toBe(true)
+    expect(step(gone, { type: "recordChosen", at: AT }).state.screen).toEqual({
+      kind: "start",
+    })
+    const next = listed(gone, both)
+    expect(next.current).toBeNull()
+    const picked = step(next, {
+      type: "projectOpened",
+      project: "older",
+      at: AT,
+    })
+    expect(listed(picked.state, both).current).toBe("older")
+  })
+
+  it("says so over an empty Start when the phone has no video at all", () => {
+    expect(opensOn("gone", [])).toEqual({ current: null, notice: notFound })
+    // Nor does one that reaches the phone later open by itself.
+    const none = listed(initialStudioState("gone"), [])
+    const later = listed(none, both)
+    expect(later.current).toBeNull()
+    expect(unpicked(later)).toBe(true)
+  })
+
+  it("opens none when the one on screen is gone from a later read", () => {
+    const shown = listed(initialStudioState("older"), both)
+    const recording = step(shown, { type: "recordChosen", at: AT }).state
+    const gone = listed({ ...recording, inFlight: null }, both.slice(1))
+    expect(gone.current).toBeNull()
+    expect(gone.screen).toEqual({ kind: "start" })
+    const last = listed({ ...recording, inFlight: null }, [])
+    expect(last.current).toBeNull()
+    expect(last.screen).toEqual({ kind: "start" })
+    expect(last.notice).toBe(notFound)
+  })
+
+  it("lists every video to pick from, those with no take on the phone too", () => {
+    expect(
+      othersOnPhone(both, null)
+        .map(({ id }) => id)
+        .sort()
+    ).toEqual(["newer", "older"])
+    expect(othersOnPhone(both, "older")).toEqual([])
   })
 })
 

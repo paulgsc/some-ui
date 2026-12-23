@@ -5,12 +5,15 @@
  * clock that holds still inside the week, so it never reads back as closed.
  */
 import type { JSX } from "react"
+import { MemoryRouted } from "@/test-support/memory-routed"
 import type { InterviewWeek } from "@some-ui/interview-week"
+import { createRootRoute } from "@tanstack/react-router"
 
-import { fakePorts, WEEK_2 } from "@/lib/interview-week/__tests__/fixture"
+import { fakePorts, STEP, WEEK_2 } from "@/lib/interview-week/__tests__/fixture"
 import type { InterviewWeekPorts } from "@/lib/interview-week/runtime"
 import type { InterviewSent } from "@/lib/interview-week/spec"
 import { RoutedInterview } from "@/components/jobs/interview/__tests__/routed"
+import { NotHeld } from "@/components/jobs/interview/not-held"
 import type { PastWeeksProps } from "@/components/jobs/interview/past"
 
 const NOW = Date.parse("2026-11-17T18:00:00Z")
@@ -64,6 +67,17 @@ const Interview = (): JSX.Element => (
   <RoutedInterview ports={ports} past={PAST} />
 )
 
+/** What a link to a session this phone doesn't have opens (OPN1). */
+const NotHeldPage = (): JSX.Element => <NotHeld others={[WEEK_2, STEP]} />
+
+const InterviewNotHeld = (): JSX.Element => (
+  <MemoryRouted
+    initialTree={() => createRootRoute({ component: NotHeldPage })}
+    initialPath="/"
+  />
+)
+
 export const INTERVIEW_FIXTURES = {
+  "interview-not-held": InterviewNotHeld,
   interview: Interview,
 } satisfies Record<string, () => JSX.Element>

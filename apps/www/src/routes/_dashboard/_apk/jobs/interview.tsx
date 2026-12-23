@@ -10,6 +10,7 @@ import { ideaHome } from "@/lib/idea-hearing"
 import { phoneInterviewPorts, phoneOtherSessions } from "@/lib/interview-week"
 import { interviewPlaceOf } from "@/lib/interview-week/places"
 import { INTERVIEW_PLACES } from "@/lib/jobs/offers"
+import { NotHeld } from "@/components/jobs/interview/not-held"
 import { WithOthers } from "@/components/jobs/interview/others"
 import {
   InterviewWeekRuntime,
@@ -54,8 +55,10 @@ const PhoneInterview = ({
     )
   )
   const [others] = useState(() =>
-    ports === null ? [] : phoneOtherSessions(ports.week.week.id)
+    phoneOtherSessions(ports?.week.week.id ?? null)
   )
+  if (ports === null && initialSession !== null)
+    return <NotHeld others={others} />
   return ports === null ? (
     <NoInterviewWeek />
   ) : (
@@ -72,7 +75,8 @@ const PhoneInterview = ({
  * The phone's alone: the flag is read inline, so other builds drop the
  * week's storage and microphone (vite-env.d.ts, VITE_DEVICE_BACKEND). A
  * real step's session (#3844) is chosen by the search's `session`; each
- * session mounts its own runtime.
+ * session mounts its own runtime, and one this phone doesn't hold plays none
+ * (OPN1).
  */
 const InterviewLayout = (): JSX.Element | null => {
   const { session } = Route.useSearch()
