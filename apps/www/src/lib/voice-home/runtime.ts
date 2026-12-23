@@ -99,6 +99,13 @@ export type VoiceHome = {
    * it stays refused, as before the ask. Nothing for any other note.
    */
   unretry: (id: string) => void
+  /**
+   * Home said which version it runs: each note another one refused for its
+   * fields is tried again, as `retry` does (VO4).
+   */
+  homeIs: (version: string) => void
+  /** The person put away the notice that home didn't take `ids`. */
+  told: (ids: ReadonlyArray<string>) => void
   /** What `./home`'s exchange reads and answers through. */
   keeping: VoiceHomePort
   /** The notes home answered deleted for good that this launch holds back. */
@@ -192,6 +199,8 @@ export function createVoiceHome(ports: VoiceHomePorts): VoiceHome {
   }
 
   const copying = new Set<string>()
+  /** Why notes were refused, as the log has it this launch. */
+  const logged = new Set<string>()
   /** The notes going straight from their own store (VO3), by id. */
   let straight: ReadonlyMap<string, StraightNote> = new Map()
   /** Those still to send (`goingStraight`), each with its store's audio. */
@@ -274,6 +283,12 @@ export function createVoiceHome(ports: VoiceHomePorts): VoiceHome {
     unretry(id): void {
       apply({ kind: "unretried", id })
     },
+    homeIs(version): void {
+      apply({ kind: "home-is", version })
+    },
+    told(ids): void {
+      apply({ kind: "told", ids })
+    },
     deletedHeldBack: new Map(),
     keeping: {
       // Each copy waiting, then each note going straight from its store.
@@ -309,6 +324,18 @@ export function createVoiceHome(ports: VoiceHomePorts): VoiceHome {
             ? { ...answer, at: new Date(ports.now()).toISOString() }
             : answer
         )
+        // The row says why in words; the log, home's own (#4250), once a
+        // launch for each reason: a batch refused alike is one line.
+        if (answer.kind === "refused" && !logged.has(answer.why)) {
+          logged.add(answer.why)
+          reportFailure({
+            port: "voice notes (one that won't go home)",
+            error: {
+              ...toIntentError(new Error(answer.why)),
+              summary: `A ${answer.note?.of ?? "voice"} note won't go home: ${answer.why}`,
+            },
+          })
+        }
         // Only once this pairing's home holds it (HP1).
         if (answer.kind === "held" && state.held.includes(answer.id)) {
           // Ignored: its removal is noted, so `sweep` finishes one that failed.

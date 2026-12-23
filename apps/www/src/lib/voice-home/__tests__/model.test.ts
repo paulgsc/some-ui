@@ -222,6 +222,8 @@ describe("the record of voice notes on their way home", () => {
       ],
       roomless: [],
       aside: NO_ASIDE,
+      home: null,
+      told: [],
     })
     expect(settled(refused, "n2")).toBe(true)
     expect(copied(refused, OTHER)).toBe(refused)
@@ -307,6 +309,8 @@ describe("the record of voice notes on their way home", () => {
       heldAt: {},
       others: {},
       aside: NO_ASIDE,
+      home: null,
+      told: [],
     })
   })
 })
@@ -610,6 +614,77 @@ describe("what home holds, by the pairing that said so (HP1, #2437)", () => {
     ]) {
       expect([raw, parseVoiceHome(raw)]).toEqual([raw, null])
     }
+  })
+})
+
+describe("VO4: a refusal, once home is another version", () => {
+  const refusedBy = (
+    because: RefusalKind | undefined,
+    by: string | undefined
+  ): VoiceHomeState => ({
+    ...PAIRED,
+    refused: [
+      {
+        id: NOTE.id,
+        why: "x",
+        ...(because === undefined ? {} : { because }),
+        ...(by === undefined ? {} : { by }),
+      },
+    ],
+  })
+  const hears = (state: VoiceHomeState, version: string): boolean =>
+    stepVoiceHome(state, { kind: "home-is", version }).refused[0]?.retrying ===
+    true
+
+  it("goes again only for its fields or no kind kept, and only under another version than refused it", () => {
+    for (const because of [...REFUSAL_KINDS, undefined])
+      for (const by of ["43", "44", undefined])
+        expect([because, by, hears(refusedBy(because, by), "44")].join()).toBe(
+          [
+            because,
+            by,
+            (because === "fields" || because === undefined) && by !== "44",
+          ].join()
+        )
+  })
+
+  it("leaves one whose recording is gone, though an earlier build kept no kind", () => {
+    const gone = {
+      ...PAIRED,
+      refused: [{ id: NOTE.id, why: "its recording is gone from this phone" }],
+    }
+    expect(hears(gone, "44")).toBe(false)
+  })
+
+  it("changes nothing when the same version says so again", () => {
+    const heard = stepVoiceHome(refusedBy("fields", "44"), {
+      kind: "home-is",
+      version: "44",
+    })
+    expect(stepVoiceHome(heard, { kind: "home-is", version: "44" })).toBe(heard)
+  })
+
+  it("reads back the version and who was told, and a record from before either", () => {
+    const told = stepVoiceHome(
+      { ...refusedBy("fields", "43"), home: "43" },
+      { kind: "told", ids: [NOTE.id] }
+    )
+    expect(parseVoiceHome(JSON.stringify(told))).toEqual(told)
+    const { home: _home, told: _told, ...before } = told
+    expect(parseVoiceHome(JSON.stringify(before))).toMatchObject({
+      home: null,
+      told: [],
+    })
+    // Home holding it at last leaves nothing to remember.
+    expect(
+      stepVoiceHome(
+        stepVoiceHome(stepVoiceHome(told, { kind: "home-is", version: "44" }), {
+          kind: "roomless",
+          id: NOTE.id,
+        }),
+        { kind: "held", id: NOTE.id, at: HEARD, pairing: PAIRING }
+      ).told
+    ).toEqual([])
   })
 })
 
