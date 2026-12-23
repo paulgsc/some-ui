@@ -70,7 +70,7 @@ const BUNDLE: BundleWords = {
   full: {
     title: "This phone has no room left for another take.",
     line: "Nothing was kept. Make room on this phone, then come back to it.",
-    // The desk has no count and keeps its audio once home has it: only the
+    // The desk has no count and lets nothing go to make room: only the
     // phone's room refuses a take, so its room is the key.
     page: "phoneStorage",
   },

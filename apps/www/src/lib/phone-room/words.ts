@@ -20,7 +20,7 @@ export const LEAVES: Readonly<Record<Of, string>> = {
   scene:
     "Those home has leave this phone on their own, but for those still in the draft of a scene not asked for yet.",
   "rust-round":
-    "A card's notes leave this phone on their own once home has them. A week's takes stay.",
+    "Those home has leave this phone on their own, a card's notes and a week's takes alike.",
   studio:
     "Idea answers and takes with no scene yet stay until their room is full. Then the oldest home has makes room.",
   soundbite:
@@ -31,7 +31,7 @@ export const LEAVES: Readonly<Record<Of, string>> = {
   day: CAP,
   reflection: "Those home has stay until you let them go under Reflections.",
   interview:
-    "Those home has stay on this phone: nothing lets them go, but one home couldn't hear can be deleted in My data.",
+    "Those home has leave this phone on their own: a script read aloud at once, an answer's takes once their week has closed. Its takes between the first and the latest stay here, since home lets those recordings go as the week closes.",
 }
 
 /** A store not open since the app started, counted in the last row until it is. */

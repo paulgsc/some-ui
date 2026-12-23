@@ -26,7 +26,8 @@
  *   older build left (#4229).
  * - _Proof:_ `__tests__/interview-audio.test.ts`.
  * - _Tolerance:_ the owner's own delete for good is LA19's; and home put back
- *   from a backup older than the take holds what that backup held. A
+ *   from a backup older than the take, or than its week's close, holds what
+ *   that backup held and may let a take go anew. A
  *   delete of the owner's cut short before the audio went leaves that audio
  *   here, since its mark can't be told from #4229's. And a week with a take
  *   home refused for good is asked about at each run.
