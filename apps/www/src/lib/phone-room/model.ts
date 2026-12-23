@@ -10,7 +10,8 @@
  * - **the database**: sessions, curriculum and the other records the app's
  *   own store keeps, measured exactly;
  * - **each kind of recording**, from My data's read of this phone's copies
- *   (`PhoneRead`), split by where each is kept (`PART_OF`);
+ *   (`PhoneRead`), split by where each is kept, the same places My data's
+ *   list has, so each part opens just its recordings (EDGES, C2790);
  * - **everything else in the WebView**: the rest of what the browser counts,
  *   what is left of its estimate once the recordings are taken out, never
  *   below nothing.
@@ -21,36 +22,33 @@
 import type { TakePlace } from "@some-ui/voice-capture"
 
 import type { StorageUse } from "@/lib/device-backend/storage"
+import type { RecordingsView } from "@/lib/my-data/collection"
 import type { Of, PhoneNote, PhoneRead } from "@/lib/my-data/model"
 import { KINDS } from "@/lib/my-data/model"
 
 /** A share of a kind's copies: their bytes, and how many. */
 type Part = { readonly bytes: number; readonly count: number }
 
-/** The parts a kind's copies split into, by where each is kept. */
-type PartName = "homeToo" | "onlyHere" | "notTaken" | "notKnown"
-
-/**
- * Where each place puts a copy: home has it too; only on this phone, here
- * or on its way home; one home wouldn't take (#3975), which its own page
- * lists, with Try again where that can help; or not placed yet, while the
- * pairing record is read.
- * Exhaustive, so a new place is placed here before it compiles.
- */
-const PART_OF: Readonly<Record<TakePlace, PartName>> = {
-  home: "homeToo",
-  phone: "onlyHere",
-  going: "onlyHere",
-  refused: "notTaken",
-  unknown: "notKnown",
-}
-
 /** One kind of recording on this phone. */
-export type KindRoom = Readonly<Record<PartName, Part>> & {
+export type KindRoom = {
   readonly of: Of
+  /** Its copies by where each is kept, as My data's places are. */
+  readonly parts: Readonly<Record<TakePlace, Part>>
   /** Its parts together. */
   readonly bytes: number
 }
+
+/**
+ * My data's list of `kind`'s copies on this phone, kept at `place`, or all of
+ * them (null). A copy home has too is one of home's with a copy here.
+ */
+export const viewOf = (kind: Of, place: TakePlace | null): RecordingsView =>
+  place === null || place === "home"
+    ? {
+        filter: place === null ? null : "onHome",
+        picks: { kind, copy: "here" },
+      }
+    : { filter: null, picks: { kind, place } }
 
 export type Breakdown = {
   /** The figure: the database plus the WebView's estimate. */
@@ -73,17 +71,20 @@ export function breakdownOf(use: StorageUse, phone: PhoneRead): Breakdown {
   const found = KINDS.flatMap((of): ReadonlyArray<KindRoom> => {
     const mine = phone.notes.filter((note) => note.of === of)
     if (mine.length === 0) return []
-    const part = (name: PartName): Part => {
-      const these = mine.filter((note) => PART_OF[note.place] === name)
+    const part = (place: TakePlace): Part => {
+      const these = mine.filter((note) => note.place === place)
       return { bytes: sumOf(these), count: these.length }
     }
     return [
       {
         of,
-        homeToo: part("homeToo"),
-        onlyHere: part("onlyHere"),
-        notTaken: part("notTaken"),
-        notKnown: part("notKnown"),
+        parts: {
+          unknown: part("unknown"),
+          phone: part("phone"),
+          refused: part("refused"),
+          going: part("going"),
+          home: part("home"),
+        },
         bytes: sumOf(mine),
       },
     ]

@@ -7,6 +7,7 @@
  * status page's rows for the same records (#2165) come from here too. Each
  * row's marks move with its record's runs, a pull's included (PULL3).
  */
+import type * as ReactRouterModule from "@tanstack/react-router"
 import {
   act,
   cleanup,
@@ -56,6 +57,19 @@ const home = vi.hoisted(
     voiceAnswers: true,
     watchVoice: null,
   })
+)
+
+// The phone's build, which carries the pages these open.
+vi.mock("@/lib/build-profile", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  hasAudience: (audience: string): boolean => audience === "apk",
+}))
+vi.mock(
+  "@tanstack/react-router",
+  async (importOriginal): Promise<typeof ReactRouterModule> => {
+    const { withReadableLink } = await import("@/test-support/router-stubs")
+    return withReadableLink(await importOriginal<typeof ReactRouterModule>())
+  }
 )
 
 vi.mock("@/lib/device-backend/native-http", () => ({
@@ -199,7 +213,7 @@ describe("what this phone keeps on home", () => {
     // routine for), how each recording ended
     // and Clock's record.
     expect(
-      screen.getAllByText(/: Kept on home$|: Nothing on home yet$/)
+      screen.getAllByText(/^Kept on home$|^None on home yet$/)
     ).toHaveLength(17)
     expect(home.sent).toEqual([])
   })
@@ -207,7 +221,7 @@ describe("what this phone keeps on home", () => {
   it("says everything is only on this phone while it isn't paired", async () => {
     home.record = null
     await mount()
-    expect(screen.getAllByText(/: Only on this phone$/)).toHaveLength(17)
+    expect(screen.getAllByText(/^Only on this phone$/)).toHaveLength(17)
     expect(sendable()).toEqual([])
     expect(home.sent).toEqual([])
   })
@@ -263,6 +277,16 @@ describe("what this phone keeps on home", () => {
     expect(
       screen.getByText(/home couldn't read what it's about\.$/)
     ).toBeTruthy()
+    // Each opens its kind in My data: those home didn't take, or, tried
+    // again, all of them, since it isn't among those any more.
+    const ways = screen
+      .getAllByText(/^A game bite recorded/)
+      .map((line) => [line.getAttribute("params"), line.getAttribute("search")])
+    expect(ways).toEqual([
+      ['{"kind":"game"}', '{"place":"refused"}'],
+      ['{"kind":"game"}', '{"place":"refused"}'],
+      ['{"kind":"game"}', "{}"],
+    ])
     const tryAgain = screen.getAllByRole("button", { name: "Try again" })
     // A note longer than home keeps would be refused again, and one tried
     // again already says it goes with the next send.

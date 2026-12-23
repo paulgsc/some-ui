@@ -106,7 +106,7 @@ describe("createPhoneRoom", () => {
     await settle()
     const { reading } = room.getSnapshot()
     expect(
-      reading.kind === "read" && reading.breakdown.kinds[0]?.homeToo.count
+      reading.kind === "read" && reading.breakdown.kinds[0]?.parts.home.count
     ).toBe(1)
   })
 })

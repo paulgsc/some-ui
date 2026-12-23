@@ -119,7 +119,7 @@ describe("each lane's sharing words", () => {
         return [
           view.word,
           view.line,
-          ...view.rows.map((row) => row.text),
+          ...view.rows.flatMap((row) => [row.label, row.value, ...row.more]),
           ...view.notes,
         ]
       })
@@ -148,7 +148,7 @@ describe("each lane's sharing words", () => {
     const view = laneView(WORDS.practice, facts({ waiting: 2 }))
     expect(view).toMatchObject({ where: "phone", how: null })
     expect(view.line).toContain("Pair this phone with home")
-    expect(view.rows.map((row) => row.text)).toEqual([
+    expect(view.rows.map((row) => row.value)).toEqual([
       "Only on this phone",
       "Only on this phone",
       "Only on this phone",
@@ -162,7 +162,11 @@ describe("each lane's sharing words", () => {
       facts({ held: { sessions: 3, shelf: 0 } })
     )
     expect(view).toMatchObject({ where: "partly", how: null })
-    expect(view.rows[0]?.text).toBe("3 sessions on home · new ones stay here")
+    expect(view.rows[0]).toMatchObject({
+      value: "3 on home",
+      on: "home",
+      more: ["New ones stay on this phone."],
+    })
   })
 
   it("says on home, and how much, when paired and nothing waits", () => {
@@ -180,12 +184,13 @@ describe("each lane's sharing words", () => {
       how: "current",
       word: "On home",
     })
-    expect(view.rows.map((row) => row.text)).toEqual([
-      "3 sessions on home",
-      "1 kept item on home · 2 kept items home didn't take",
-      "4 written reflections on home",
-      "2 asks for the next scene on home",
+    expect(view.rows.map((row) => row.value)).toEqual([
+      "3 on home",
+      "1 on home",
+      "4 on home",
+      "2 on home",
     ])
+    expect(view.rows[1]?.more).toEqual(["Home didn't take 2."])
   })
 
   it("says kept on home, with nothing to tell, before the first send", () => {
@@ -198,7 +203,10 @@ describe("each lane's sharing words", () => {
       how: null,
       word: "Kept on home",
     })
-    expect(view.rows[0]?.text).toBe("Nothing on home yet")
+    expect(view.rows[0]).toMatchObject({
+      value: "None on home yet",
+      on: "none",
+    })
   })
 
   it("says a fault on this phone as the phone's, not home's", () => {

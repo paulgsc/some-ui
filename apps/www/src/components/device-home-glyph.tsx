@@ -6,7 +6,8 @@
  * Rust Rounds' rounds go
  * from any wing, and aph's once its screens hand its store in. A record's
  * mark, in the header while its wing shows, says where it is kept, at a
- * glance, and opens a sheet with what is on home, what waits and Send now;
+ * glance, and opens a sheet with what is on home, each opening its own page
+ * (EDGES, C2791), what waits and Send now;
  * it sends nothing of its own. The mark is a fixed-size icon, so the gear
  * beside it never moves as the lane's state changes (HS1); a send that
  * didn't go is said in a `Notice`, and the rest shows on the mark's tone
@@ -17,10 +18,12 @@
 import type { JSX } from "react"
 import { useState } from "react"
 import { cn } from "@some-ui/core-utils"
+import type { PageLink } from "@some-ui/shared"
 import {
   Button,
   Notice,
   Sheet,
+  SheetClose,
   SheetContent,
   SheetDescription,
   SheetHeader,
@@ -47,8 +50,11 @@ import { practiceLane } from "@/lib/home-link/practice"
 import { rustRoundsLane } from "@/lib/home-link/rust-rounds"
 import { useVoiceHome } from "@/lib/home-link/voice"
 import { SHEET, WORDS } from "@/lib/home-link/words"
+import type { KeptPage } from "@/lib/my-data/kept-ways"
 import { HOW_TROUBLE } from "@/lib/sharing-marks"
 import type { WingId } from "@/lib/wings"
+import { KeptLink } from "@/components/settings/device-kept-link"
+import { LaneFigures } from "@/components/settings/device-lane-figures"
 import {
   HowMark,
   SharingLegend,
@@ -58,6 +64,13 @@ import {
 } from "@/components/sharing-marks"
 
 const BIG = "h-12 rounded-2xl text-base"
+
+/** A kind's page, opened as the sheet closes: the header outlives the page under it. */
+const SheetKeptLink: PageLink<KeptPage> = (props) => (
+  <SheetClose asChild>
+    <KeptLink {...props} />
+  </SheetClose>
+)
 
 const LaneMark = ({ lane }: { lane: Lane }): JSX.Element => {
   const { run, pairing, view, sendNow } = useLaneView(lane)
@@ -125,14 +138,7 @@ const LaneMark = ({ lane }: { lane: Lane }): JSX.Element => {
             </SheetDescription>
           </SheetHeader>
           <div className="mt-4 flex flex-col gap-3">
-            <dl className="divide-y rounded-2xl border text-sm">
-              {view.rows.map((row) => (
-                <div key={row.label} className="space-y-0.5 p-3">
-                  <dt className="font-medium">{row.label}</dt>
-                  <dd className="text-muted-foreground">{row.text}</dd>
-                </div>
-              ))}
-            </dl>
+            <LaneFigures rows={view.rows} Link={SheetKeptLink} />
             {view.notes.map((note) => (
               <p key={note} className="text-muted-foreground text-sm">
                 {note}

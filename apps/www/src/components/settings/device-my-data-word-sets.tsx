@@ -15,7 +15,7 @@ import type { WordSetRow } from "@some-ui/topik"
 import { phoneWordSetsPage } from "@/lib/my-data"
 import { WORD_SETS } from "@/lib/my-data/words"
 import { screenRefreshers } from "@/lib/pull-refresh/refreshers"
-import { MyDataHeading } from "@/components/settings/device-my-data"
+import { MyDataHeading } from "@/components/settings/device-my-data-parts"
 
 const WORDS = WORD_SETS
 

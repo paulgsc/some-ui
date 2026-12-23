@@ -1,0 +1,24 @@
+{
+  "id": "C2790",
+  "made": "2026-12-22",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/phone-room",
+    "some-ui:apps/www/src/components/settings/device-phone-room.tsx",
+    "some-ui:apps/www/src/lib/my-data/collection.ts"
+  ],
+  "chose": "What fills this phone splits each kind of recording by places My data lists: not known yet, only on this phone, home didn't take it, going home, and home has them too. So each number opens My data's list of just those recordings, but for one home knows more about than this phone does yet. \"Only on this phone\" used to add in the ones going home, which My data counts apart. A kind whose copies are all in one place opens that place's list. For copies home has too, and for the whole figure of a kind kept in more than one place, it opens My data's recordings narrowed to those with a copy on this phone, as What fills this phone counts them. That view lists them even when home is silent, and adds up the room the copies take here. My data offers no split by it: Studio can keep a take here after home has it, which this phone's count puts under everything else, so \"not on this phone\" could be untrue. This moves two parts of C2406: the split into what home has too and what is only on this phone, and that a kind opens its whole My data page. The rest of C2406 stands.",
+  "options": [
+    "split by My data's own places, and list the copies on this phone (chosen)",
+    "keep the four counts and open the kind's whole page, where the number isn't found again",
+    "keep the four counts and open the nearest view, which lists a different number of recordings",
+    "a list of this phone's copies made for this page alone, a second list of the same recordings"
+  ],
+  "gray": "The issue names the counts and where they lead, not that two of them count something My data doesn't list. The owner sees one count become two.",
+  "undo": "Restore lib/phone-room and device-phone-room.tsx from git history before this call, and drop `copy` and what reads it from lib/my-data/collection.ts.",
+  "refs": [
+    "#3981",
+    "#4171"
+  ],
+  "moves": "C2406"
+}

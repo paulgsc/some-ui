@@ -12,16 +12,17 @@ import { formatSize } from "@some-ui/core-utils"
  *   kinds, its own kind's page.
  * - **The figures** are how much room and how many, and come apart by kind,
  *   by the week each was recorded, by the week it reached home, as the growth
- *   chart counts them (C2780), and by where it is kept.
+ *   chart counts them (C2780), and by where it is kept. What fills this phone
+ *   also opens just those with a copy here (C2790).
  *
  * Each recording's preview (Play) and its own acts are the page's, which
  * holds the runtime. Every word is `./words`'.
  */
-import type { FigureKind, Narrowing } from "@some-ui/shared"
-import { declareFigures, ownKey, viewOfSearch } from "@some-ui/shared"
+import type { FigureKind, Measure, Narrowing } from "@some-ui/shared"
+import { declareFigures, inView, ownKey, viewOfSearch } from "@some-ui/shared"
 
 import { offersDelete } from "./deleting"
-import type { KindItem, Of, Where } from "./model"
+import type { KindItem, KindView, Of, Where } from "./model"
 import { isKind, isOnHome, mondayHereOf, mondayOf, WHERE_ORDER } from "./model"
 import type { ReceiptPage } from "./receipt-kind"
 import { kindPage } from "./receipt-kind"
@@ -53,7 +54,16 @@ export type RecordingParts = {
   /** The Monday (UTC, as home counts) of the week it reached home, or `NOT_ARRIVED`. */
   readonly arrived: string
   readonly place: Where
+  /**
+   * Whether this phone's read lists a copy, wherever else it is kept (C2790):
+   * picked by What fills this phone alone, and never a way a figure comes
+   * apart, since that read leaves out copies Studio keeps after home has them.
+   */
+  readonly copy: "here" | "away"
 }
+
+/** The ways a figure comes apart on the page. */
+export type PartName = Exclude<keyof RecordingParts, "copy">
 
 /** The part of the recordings home doesn't hold, by when each reached it. */
 export const NOT_ARRIVED = "none"
@@ -78,7 +88,7 @@ export type RecordingFigures = FigureKind<
   Side,
   "again",
   RecordingParts,
-  "room" | "count"
+  "room" | "here" | "count"
 >
 
 /** Which recordings a figure counts. */
@@ -105,7 +115,7 @@ export const recordingsOf = (
     Side,
     "again",
     RecordingParts,
-    "room" | "count"
+    "room" | "here" | "count"
   >(
     {
       id: (item) => item.id,
@@ -196,6 +206,15 @@ export const recordingsOf = (
             WHERE_ORDER.some((where) => where === value),
           first: "largest",
         },
+        copy: {
+          by: MY_DATA.figure.copy,
+          of: (item) => (item.plays === "here" ? "here" : "away"),
+          key: ownKey,
+          label: () => MY_DATA.figure.copy,
+          // No link names the ones without: they can't be told for sure.
+          is: (value): value is "here" => value === "here",
+          first: "largest",
+        },
       },
       measures: {
         // A recording home let go takes no room; its words stay (IW14).
@@ -203,6 +222,8 @@ export const recordingsOf = (
           by: (item) => (item.wentAt === null ? item.bytes : 0),
           say: formatSize,
         },
+        // The copy here takes its room, whatever home did with its own.
+        here: { by: (item) => item.bytes, say: formatSize },
         count: { by: () => 1, say: recordingsCount },
       },
     }
@@ -210,6 +231,31 @@ export const recordingsOf = (
 
 /** The recordings' figures, for what only reads a view and its parts. */
 export const RECORDINGS: RecordingFigures = recordingsOf(null)
+
+/**
+ * Whether `view` counts this phone's copies, which this phone can count
+ * alone: not one that also picks when each reached home, or whether home set
+ * it aside, which only home's list says.
+ */
+export const ofCopies = ({ picks }: RecordingsView): boolean =>
+  picks?.copy === "here" &&
+  picks.arrived == null &&
+  (picks.place == null || !isOnHome(picks.place))
+
+/** The recordings `shows` counts of those the page has in hand. */
+export const recordsOf = (
+  figures: RecordingFigures,
+  { items, copies }: Pick<KindView, "items" | "copies">,
+  shows: RecordingsView
+): ReadonlyArray<KindItem> =>
+  inView(figures, ofCopies(shows) ? [...items, ...copies] : items, shows)
+
+/** The room `shows` adds up: this phone's copies', or what is kept. */
+export const roomOf = (
+  { measures }: RecordingFigures,
+  shows: RecordingsView
+): Measure<KindItem> =>
+  shows.picks?.copy === "here" ? measures.here : measures.room
 
 /** The view a link names: `kind` from the page's address, the rest its words. */
 export const recordingsView = (
@@ -222,7 +268,7 @@ export const recordingsView = (
 
 /** What `view` counts, named: its picks, widest first, or every recording. */
 export function viewName({ filter, picks = {} }: RecordingsView): string {
-  const { kind, week, arrived, place } = picks
+  const { kind, week, arrived, place, copy } = picks
   const said = [
     // Where it is says which side it is on.
     ...(filter === null || place != null ? [] : [MY_DATA.figure[filter]]),
@@ -230,23 +276,35 @@ export function viewName({ filter, picks = {} }: RecordingsView): string {
     ...(kind == null ? [] : [KIND_NAMES[kind]]),
     ...(week == null ? [] : [MY_DATA.figure.week(weekOf(week))]),
     ...(arrived == null ? [] : [arrivedLabel(arrived)]),
+    ...(copy == null ? [] : [MY_DATA.figure.copy]),
   ]
   return said.length === 0 ? MY_DATA.figure.every : said.join(", ")
 }
 
 /**
- * The page over `view`'s: its last-named pick let go, taken apart by it, so
- * it lists the part this one was; null where My data itself is next up.
+ * The page over `view`'s: its last-named pick but `copy` let go, taken apart by it, so
+ * it lists the part this one was; null where My data itself is next up. Over
+ * all of a kind's copies on this phone is the kind's whole page.
  */
 export function widerView({ filter, picks = {} }: RecordingsView): {
   readonly view: RecordingsView
-  readonly by: keyof RecordingParts
+  readonly by?: PartName
 } | null {
-  const by = (["arrived", "week", "kind", "place"] as const).find(
-    (name) => picks[name] != null
-  )
-  if (by === undefined) return null
-  const { [by]: _last, ...rest } = picks
+  const copies = picks.copy != null
+  const by = (
+    copies
+      ? (["arrived", "week", "place"] as const)
+      : (["arrived", "week", "kind", "place"] as const)
+  ).find((name) => picks[name] != null)
+  const gone = by ?? (copies ? "copy" : undefined)
+  if (gone === undefined) return null
+  const { [gone]: _last, ...rest } = picks
+  const kept = gone === "copy" ? null : filter
   const none = Object.values(rest).every((pick) => pick == null)
-  return filter === null && none ? null : { view: { filter, picks: rest }, by }
+  return kept === null && none
+    ? null
+    : {
+        view: { filter: kept, picks: rest },
+        ...(by === undefined ? {} : { by }),
+      }
 }

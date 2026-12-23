@@ -83,6 +83,12 @@ const SESSION = sessionRecord({
   updatedAt: "2026-10-18T10:00:00.000Z",
 })
 
+// The phone's build, which carries the pages the sheet's rows open.
+vi.mock("@/lib/build-profile", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  hasAudience: (audience: string): boolean => audience === "apk",
+}))
+
 vi.mock("@/lib/device-backend/native-http", () => ({
   homeRequest: (
     call: NativeCall
@@ -249,6 +255,18 @@ describe("Practice's sharing mark", () => {
       screen.getAllByText(/Pair this phone with home in Settings/).length
     ).toBeGreaterThan(0)
     expect(screen.queryByRole("button", { name: "Send now" })).toBeNull()
+  })
+
+  it("opens what a row counts, closing the sheet over it (C2791)", async () => {
+    home.credential = null
+    await mount()
+    fireEvent.click(mark())
+    const row = screen.getByText("Finished sessions").closest("a")
+    expect(row?.getAttribute("to")).toBe("/sessions")
+    // No page lists the kept items, and it says so.
+    expect(screen.getByText("Kept shelf items").closest("a")).toBeNull()
+    if (row !== null) fireEvent.click(row)
+    expect(screen.queryByRole("dialog")).toBeNull()
   })
 
   it("says neither pair first nor Send now while the pairing record is read, then what it finds (PO1)", async () => {

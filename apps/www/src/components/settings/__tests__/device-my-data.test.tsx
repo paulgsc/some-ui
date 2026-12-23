@@ -15,7 +15,7 @@
  * the sheet asking once with "Keep it" first, what it says once home
  * answered, and the Deleted page's receipts.
  */
-import type { JSX, ReactNode } from "react"
+import type { JSX } from "react"
 import { COLLECTION_WORDS } from "@some-ui/shared"
 import type * as ReactRouterModule from "@tanstack/react-router"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
@@ -23,6 +23,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 import type { DeleteSheet, MyDataState, Receipt } from "@/lib/my-data"
 import type { RecordingsView } from "@/lib/my-data/collection"
+import { NOT_ARRIVED } from "@/lib/my-data/collection"
 import { endOf } from "@/lib/my-data/deleting"
 import { KEPT_WAYS } from "@/lib/my-data/kept-ways"
 import type { HomeReading, KindItem, KindView } from "@/lib/my-data/model"
@@ -32,6 +33,7 @@ import { RECORD_KINDS } from "@/lib/my-data/record"
 import {
   DELETING,
   figureLine,
+  homeLine,
   itemName,
   itemWent,
   itemWhere,
@@ -51,13 +53,15 @@ import type { TakeUse } from "@/lib/take-uses"
 import { NO_USES, USE_WORDS, whatLoses } from "@/lib/take-uses"
 import {
   DeviceMyData,
-  DeviceRecordings,
   MyDataOverview,
-  MyDataReceipts,
-  MyDataRecordings,
 } from "@/components/settings/device-my-data"
 import { GrowthLine } from "@/components/settings/device-my-data-charts"
 import { DeleteSheetView } from "@/components/settings/device-my-data-delete"
+import { MyDataReceipts } from "@/components/settings/device-my-data-receipts"
+import {
+  DeviceRecordings,
+  MyDataRecordings,
+} from "@/components/settings/device-my-data-recordings"
 
 const runtime = vi.hoisted(
   (): {
@@ -100,35 +104,11 @@ vi.mock("@/lib/build-profile", async (importOriginal) => ({
   hasAudience: (audience: string): boolean => audience === "apk",
 }))
 
-type LinkStandIn = {
-  params?: unknown
-  search?: unknown
-  children?: ReactNode
-}
-
 vi.mock(
   "@tanstack/react-router",
   async (importOriginal): Promise<typeof ReactRouterModule> => {
-    const { withPlainLink } = await import("@/test-support/router-stubs")
-    const plain = withPlainLink(
-      await importOriginal<typeof ReactRouterModule>()
-    )
-    // Its page's params and words, readable off the anchor.
-    return {
-      ...plain,
-      // oxlint-disable-next-line typescript/consistent-type-assertions -- as `withPlainLink`'s own: Link's real signature is generic over the route tree
-      Link: (({ params, search, children, ...props }: LinkStandIn) => (
-        <a
-          {...props}
-          {...{
-            params: JSON.stringify(params),
-            search: JSON.stringify(search),
-          }}
-        >
-          {children}
-        </a>
-      )) as unknown as typeof ReactRouterModule.Link,
-    }
+    const { withReadableLink } = await import("@/test-support/router-stubs")
+    return withReadableLink(await importOriginal<typeof ReactRouterModule>())
   }
 )
 
@@ -539,6 +519,7 @@ describe("a kind's list as a collection (EDGES, C2642)", () => {
     home: "read",
     notes: 3,
     whole: true,
+    copies: [],
     items: [
       refused("r1", "2026-11-01T10:00:00.000Z"),
       refused("r2", "2026-11-01T11:00:00.000Z"),
@@ -709,6 +690,93 @@ describe("a kind's list as a collection (EDGES, C2642)", () => {
     }
     expect(way(3 * 1024 * 1024)).toBeTruthy()
     expect(way(0)).toBeNull()
+  })
+
+  it("never says which aren't on this phone, which it can't tell of Studio's (C2790)", () => {
+    const items = VIEW.items.map((item, i) => ({
+      ...item,
+      where: "home" as const,
+      plays: i === 0 ? ("here" as const) : ("home" as const),
+    }))
+    render(
+      <MyDataRecordings
+        onBy={vi.fn()}
+        view={{ ...VIEW, items }}
+        playing={null}
+        unread={[]}
+        onPlay={vi.fn()}
+        onStop={vi.fn()}
+      />
+    )
+    expect(screen.queryByText(MY_DATA.figure.copy)).toBeNull()
+  })
+
+  it("adds up the copies here with home silent, saying nothing of a week they reached it (C2790)", () => {
+    const [copy] = VIEW.items
+    const copies = [1, 2].map((i) => ({
+      ...copy,
+      id: `copy-${String(i)}`,
+      at: `2026-10-0${String(i * 4)}T10:00:00.000Z`,
+      where: "home" as const,
+      plays: "here" as const,
+      arrivedAt: null,
+      refused: null,
+    }))
+    // Two home did list, which come apart by week reached and by place.
+    const listed = copies.map((item, i) => ({
+      ...item,
+      id: `listed-${String(i)}`,
+      where: i === 0 ? ("home" as const) : ("aside" as const),
+      arrivedAt: `2026-10-0${String((i + 1) * 4)}T12:00:00.000Z`,
+    }))
+    const drawn = (
+      picks: RecordingsView["picks"],
+      over: Partial<KindView> = {}
+    ): void => {
+      cleanup()
+      render(
+        <MyDataRecordings
+          onBy={vi.fn()}
+          view={{
+            ...VIEW,
+            home: "unreachable",
+            whole: false,
+            items: [],
+            copies,
+            ...over,
+          }}
+          shows={{ filter: "onHome", picks: { copy: "here", ...picks } }}
+          playing={null}
+          unread={[]}
+          onPlay={vi.fn()}
+          onStop={vi.fn()}
+        />
+      )
+    }
+    drawn({})
+    const here = homeLine("unreachable", "what's on this phone")
+    expect(screen.getByText(here ?? "")).toBeTruthy()
+    expect(screen.getAllByRole("button", { name: /^Play/ })).toHaveLength(2)
+    expect(screen.getByText(figureLine(2, copies[0].at))).toBeTruthy()
+    expect(screen.queryByText(MY_DATA.figure.phoneOnly)).toBeNull()
+    const { arrived, place } = MY_DATA.figure.by
+    const partly = { home: "read", items: listed } as const
+    drawn({}, partly)
+    expect(screen.queryByText(arrived)).toBeNull()
+    expect(screen.queryByText(place)).toBeNull()
+    // Home having listed them all, it can say both.
+    drawn({}, { ...partly, copies: [] })
+    expect(screen.getByText(arrived)).toBeTruthy()
+    expect(screen.getByText(place)).toBeTruthy()
+    // What only home's list says is never a none of this phone's.
+    for (const picks of [
+      { place: "aside" },
+      { arrived: "2026-10-26" },
+    ] as const) {
+      drawn(picks)
+      expect(screen.getByText(MY_DATA.figure.notCounted)).toBeTruthy()
+      expect(screen.queryByText(here ?? "")).toBeNull()
+    }
   })
 
   it("stops a recording once Select takes its Stop off the screen", () => {
@@ -1398,6 +1466,12 @@ describe("on the phone", () => {
     rerender(at({ week: "2026-10-26" }))
     // Narrower, it is the same page to home: nothing more is asked.
     expect(runtime.open).toHaveBeenCalledTimes(1)
+    // What hasn't reached home is this phone's alone: home's list isn't read.
+    rerender(at({ arrived: NOT_ARRIVED }))
+    expect(runtime.open).toHaveBeenLastCalledWith(
+      { at: "recordings", of: "studio", phoneOnly: true },
+      null
+    )
   })
 
   it("names a kind that doesn't exist, and reads nothing for it", () => {

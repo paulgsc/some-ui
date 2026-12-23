@@ -1,0 +1,24 @@
+{
+  "id": "C2791",
+  "made": "2026-12-22",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/my-data/lane-ways.ts",
+    "some-ui:apps/www/src/lib/home-link/words.ts",
+    "some-ui:apps/www/src/components/settings/device-lane-figures.tsx",
+    "some-ui:apps/www/src/components/device-home-glyph.tsx"
+  ],
+  "chose": "In Settings › Home and in the sheet of a wing's sharing mark, each kind of a record sent home is a card with its count, where this phone has one, opening the page My data already gives the same records (C2776), or, for interview weeks you sent and notes on episodes, their own page, with a line saying what of them opens there: a count is what this phone knows home holds, and most pages show this phone's own. Voice recordings open every recording home keeps, other phones' too. A count of none opens nothing, but for this phone's own page where home didn't take some; and a page of what home keeps opens only from a count of some. Kept shelf items, pastes of what rustc said, card opens, notes of how recordings ended and what was asked for say why nothing opens. Clock's row stays plain and gives no reason, since Clock's own work is on hold.",
+  "options": [
+    "My data's pages for the same records, each saying what of them opens (chosen)",
+    "open only the rows whose page lists exactly the records counted, which leaves nearly every row dead until home serves its lists (#4050)",
+    "open My data's overview from every row"
+  ],
+  "gray": "The owner settled that a figure opens what it counts. Most of these pages can't list home's records yet, and whether to open the nearest honest page or none is not settled by a check or an earlier call.",
+  "undo": "Draw the rows as text again in device-kept-on-home.tsx and device-home-glyph.tsx, and drop lib/my-data/lane-ways.ts and device-lane-figures.tsx.",
+  "refs": [
+    "#3981",
+    "#4050",
+    "#4171"
+  ]
+}
