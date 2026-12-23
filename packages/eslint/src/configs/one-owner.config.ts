@@ -59,6 +59,7 @@ export const takeEndingLeads = [
   "The microphone is off for Some UI",
   "Another app is using the microphone",
   "Another screen is recording",
+  "This phone is full, so nothing was recorded",
   "This phone's web view can't record audio",
   "The microphone didn't start",
 ]
