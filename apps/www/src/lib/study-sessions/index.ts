@@ -60,10 +60,13 @@ export function useStudySessions(): QueryOutcome<StudySessions> {
 
 /**
  * The session `id` another phone finished, as home last gave it, for a page
- * whose own store holds none; null in a build with no home.
+ * whose own store holds none; null in a build with no home. The page asks
+ * home as the list does, so one deleted there while it is open leaves it.
  */
-export const useHomeStudySession = (id: string): SessionRecord | null =>
-  useAtHome(id)
+export function useHomeStudySession(id: string): SessionRecord | null {
+  useRead()
+  return useAtHome(id)
+}
 
 /**
  * A copy of `session` to study again, on this phone: of one it holds as the

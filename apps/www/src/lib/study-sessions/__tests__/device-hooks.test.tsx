@@ -73,6 +73,21 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
+it("asks home as a session's own page opens, and lets one deleted there go from it", async () => {
+  vi.stubEnv("VITE_DEVICE_BACKEND", "true")
+  link.state = { kind: "paired", id: "p2" }
+  link.sessions = [finished("other", "2026-12-23T10:00:00.000Z")]
+  const { useHomeStudySession } = await import("@/lib/study-sessions")
+  const { result } = renderHook(() => useHomeStudySession("home-other"))
+  await waitFor(() => expect(result.current?.name).toBe("other"))
+  link.sessions = []
+  act(() => {
+    document.dispatchEvent(new Event("visibilitychange"))
+  })
+  await waitFor(() => expect(result.current).toBeNull())
+  vi.unstubAllEnvs()
+})
+
 const OWN: ReadonlyArray<SessionRecord> = []
 
 it("keeps a session let go here gone when the pairing is read after the list, and shows the rest", async () => {
