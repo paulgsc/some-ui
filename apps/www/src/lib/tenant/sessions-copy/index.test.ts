@@ -191,20 +191,142 @@ describe("a phone's copy names each create's id", () => {
     expect(there.held.get(left[0].id)).toEqual(left[0])
   })
 
-  it("names a new id once home refuses one", async () => {
+  /** A session under an id every store takes, as the phone mints them. */
+  const OWN = { ...SESSION, id: "session-0123456789abcdef" }
+
+  it("keeps the session's own id on home (C2875)", async () => {
     const there = home({ named: true })
-    const taken = there.create
+    const receipt = inMemoryStorage()
+    await copySessionsTo([OWN], there, receipt)
+    expect([...there.held.keys()]).toEqual([OWN.id])
+    await copySessionsTo([OWN], there, receipt)
+    expect(there.creates).toEqual([OWN.id])
+  })
+
+  it("leaves a session copied before under another id where it is", async () => {
+    const receipt = inMemoryStorage()
+    receipt.setItem(
+      RECEIPT_KEY,
+      JSON.stringify({
+        [OWN.id]: [
+          { remoteId: "session-made-by-an-older-build", complete: true },
+        ],
+      })
+    )
+    const there = home({ named: true })
+    const before = { ...OWN, id: "session-made-by-an-older-build" }
+    there.held.set(before.id, before)
+    const again = await copySessionsTo([OWN], there, receipt)
+    expect(again.alreadyThere).toBe(1)
+    expect(there.creates).toEqual([])
+    expect([...there.held.keys()]).toEqual([before.id])
+  })
+
+  it("names a fresh id at once where another account holds the session's own", async () => {
+    const there = home({ named: true })
+    const { create } = there
     there.create = (input): Promise<SessionRecord> => {
-      there.create = taken
+      if (input.id !== OWN.id) return create(input)
       there.creates.push(input.id)
       return Promise.reject(new FileHostResponseError(409, "/sessions", null))
     }
     const receipt = inMemoryStorage()
-    await copySessionsTo([SESSION], there, receipt)
-    await copySessionsTo([SESSION], there, receipt)
+    const { outcome } = await copySessionsTo([OWN], there, receipt)
+    expect(outcome).toEqual({ kind: "copied", copied: 1 })
+    expect(there.creates).toEqual([OWN.id, expect.stringMatching(/^session-/)])
+    expect([...there.held.keys()]).toEqual([there.creates[1]])
+    await copySessionsTo([OWN], there, receipt)
     expect(there.creates).toHaveLength(2)
-    expect(there.creates[1]).not.toBe(there.creates[0])
-    expect(there.held.size).toBe(1)
+  })
+
+  const MINE: SessionRecord = {
+    ...OWN,
+    status: "completed",
+    completedAt: "2026-10-14T20:00:00.000Z",
+    finalElapsedMs: 100_000,
+  }
+
+  it.each([
+    [
+      "finished otherwise",
+      { status: "completed", completedAt: "2026-10-14T10:00:00.000Z" },
+    ],
+    ["let go unfinished", { status: "active", name: "Edited there" }],
+    [
+      "still a draft, its plan changed",
+      { status: "draft", name: "Edited there" },
+    ],
+  ] as const)(
+    "never writes over another phone's session under the same id, %s",
+    async (_, change) => {
+      for (const attempts of [
+        [],
+        [{ remoteId: null, complete: false, named: OWN.id }],
+      ]) {
+        const there = home({ named: true })
+        const theirs = { ...OWN, ...change }
+        there.held.set(OWN.id, theirs)
+        const receipt = inMemoryStorage()
+        receipt.setItem(RECEIPT_KEY, JSON.stringify({ [OWN.id]: attempts }))
+        await copySessionsTo([MINE], there, receipt)
+        await copySessionsTo([MINE], there, receipt)
+        expect(there.held.get(OWN.id)).toEqual(theirs)
+        expect(there.held.size).toBe(2)
+        const [, mine] = [...there.held.values()]
+        expect(mine).toMatchObject({ name: OWN.name, status: "completed" })
+      }
+    }
+  )
+
+  it("copies again one changed here since a create whose answer was lost", async () => {
+    const there = home({ named: true, lose: 1 })
+    const receipt = inMemoryStorage()
+    await copySessionsTo([MINE], there, receipt)
+    const renamed = { ...MINE, name: "Renamed" }
+    for (let runs = 0; runs < 3; runs++)
+      await copySessionsTo([renamed], there, receipt)
+    // The draft that create made stays, unfinished: no screen shows it.
+    expect(
+      [...there.held.values()].map(({ name, status }) => [name, status])
+    ).toEqual([
+      [OWN.name, "draft"],
+      ["Renamed", "completed"],
+    ])
+  })
+
+  it("leaves the draft its unanswered create made once another phone changes it, after the plan", async () => {
+    const there = home({ named: true })
+    const ahead = { ...OWN, id: "session-ahead-0123456789", name: "Ahead" }
+    there.held.set(ahead.id, { ...ahead, status: "draft" })
+    there.held.set(OWN.id, { ...OWN, status: "draft" })
+    const theirs = { ...OWN, status: "active", name: "Edited there" } as const
+    const { update } = there
+    there.update = (id, patch): Promise<SessionRecord> => {
+      if (id === ahead.id) there.held.set(OWN.id, theirs)
+      return update(id, patch)
+    }
+    const receipt = inMemoryStorage()
+    receipt.setItem(
+      RECEIPT_KEY,
+      JSON.stringify({
+        [ahead.id]: [{ remoteId: ahead.id, complete: false }],
+        [OWN.id]: [{ remoteId: null, complete: false, named: OWN.id }],
+      })
+    )
+    await copySessionsTo([ahead, MINE], there, receipt)
+    expect(there.held.get(OWN.id)).toEqual(theirs)
+    expect(there.held.size).toBe(3)
+  })
+
+  it("asks once and no more on any other refusal", async () => {
+    const there = home({ named: true })
+    there.create = (input): Promise<SessionRecord> => {
+      there.creates.push(input.id)
+      return Promise.reject(new FileHostResponseError(422, "/sessions", null))
+    }
+    const { outcome } = await copySessionsTo([OWN], there, inMemoryStorage())
+    expect(outcome.kind).toBe("partial")
+    expect(there.creates).toEqual([OWN.id])
   })
 })
 
@@ -299,7 +421,9 @@ describe("SCF1: a copy never writes over another phone's finish of the same sess
     }
   )
 
-  it.each(FOUND)(
+  // What only an unanswered create's id finds is its own while still as that
+  // create made it (C2875's cases below), so it is not among these.
+  it.each(FOUND.slice(1))(
     "still catches up its own finish, found as %s",
     async (_, copies) => {
       const [there, receipt] = world({ ...MINE, id: COPY }, copies)

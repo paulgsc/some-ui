@@ -54,6 +54,8 @@ describe("parseRoutineRuns", () => {
       })
     ).toEqual({
       at: AT,
+      listed: [],
+      opened: [],
       runs: [
         {
           name: "run-reflections-20261024T160208Z.json",
@@ -138,6 +140,8 @@ describe("parseRoutineRuns, beside the jobs routine", () => {
 describe("createRunLog", () => {
   const answer = (at: string, ...starts: Array<string>): RunsAnswer => ({
     at,
+    listed: [],
+    opened: [],
     runs: starts.map((startedAt) => ({
       name: `run-${startedAt}.json`,
       startedAt,
@@ -163,6 +167,43 @@ describe("createRunLog", () => {
       "2026-10-23T16:00:00Z",
     ])
     expect(held.lookedAt).toBe(AT)
+  })
+
+  it("holds what any phone opened, only added to, and what home listed last (HS5)", () => {
+    const log = createRunLog()
+    let told = 0
+    log.subscribe(() => {
+      told += 1
+    })
+    const said = (
+      at: string,
+      files: ReadonlyArray<string>,
+      opened?: unknown
+    ): void => {
+      const read = parseRoutineRuns({
+        files: files.map((name) => ({ folder: "scene", name, file: {} })),
+        runs: [],
+        at,
+        ...(opened === undefined ? {} : { opened }),
+      })
+      if (read !== null) log.keep("home", read)
+    }
+    said("2026-10-23T18:00:00.000Z", ["a.json"], ["scene/a.json"])
+    said(AT, ["b.json", "c.json"], ["scene/b.json"])
+    expect(told).toBe(2)
+    // An older answer moves the list back nowhere, and what it opened stays.
+    said("2026-10-22T18:00:00.000Z", ["a.json"], ["scene/z.json"])
+    const held = log.held("home")
+    expect([...held.listed]).toEqual(["scene/b.json", "scene/c.json"])
+    expect([...held.opened].sort()).toEqual([
+      "scene/a.json",
+      "scene/b.json",
+      "scene/z.json",
+    ])
+    // A home from before it said, or one that says something else: none more.
+    said(AT, ["b.json", "c.json"])
+    said(AT, ["b.json", "c.json"], "scene/q.json")
+    expect(log.held("home")).toBe(held)
   })
 
   it("keeps nothing on the device: a new page holds no run (KH6)", () => {
@@ -193,6 +234,11 @@ describe("createRunLog", () => {
     log.keep("a", answer(AT, "2026-10-24T16:00:00Z"))
     expect(log.held("a")).toBe(first)
     expect(told).toBe(1)
-    expect(log.held("b")).toEqual({ runs: [], lookedAt: null })
+    expect(log.held("b")).toEqual({
+      runs: [],
+      listed: new Set(),
+      opened: new Set(),
+      lookedAt: null,
+    })
   })
 })

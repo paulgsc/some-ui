@@ -67,7 +67,7 @@ export const KEPT_WAY_WORDS = {
     "Opens this phone's and the newest from another, but for those you let go here.",
   rounds: "Opens the cards of these rounds, and of rounds from another phone.",
   reflections:
-    "Opens the study sessions with a written one still on this phone.",
+    "Opens the study sessions here with a written one. Those on other sessions open below the list.",
   ideas: "Opens the ones home keeps, but for those you set aside.",
   jobs: "Opens your applications and what came of each. Home counts every step.",
   self: "Opens your history, from the day tracking began.",

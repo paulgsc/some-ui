@@ -37,6 +37,7 @@ import {
   HearAgainNotices,
 } from "@soundbites/components/hear-again"
 import { Unpaired } from "@soundbites/components/unpaired"
+import { describeContext } from "@soundbites/lib/format"
 import { askable, hearAgainOf } from "@soundbites/lib/hear-again/model"
 import { HEAR_AGAIN_WORDS } from "@soundbites/lib/hear-again/words"
 import type {
@@ -84,6 +85,7 @@ import type {
 import { notYetHome } from "@soundbites/lib/library/model"
 import type {
   LibraryAbout,
+  LibraryNoted,
   LibraryPhone,
   LibraryPorts,
   LibraryStations,
@@ -236,6 +238,8 @@ const placeOfRow = (row: PhoneRow): RecordPlace =>
 const noOwn: ReadonlyArray<PhoneTake> = []
 const noOwnSnapshot = (): ReadonlyArray<PhoneTake> => noOwn
 
+const noNoted: ReturnType<LibraryNoted["getSnapshot"]> = new Map()
+const noNotes = (): typeof noNoted => noNoted
 const noPhone: LibraryPhoneSnapshot = { takes: [], noRoom: null }
 const unsubscribed = (): (() => void) => () => undefined
 const nothing = (): null => null
@@ -583,10 +587,15 @@ const Tiles = ({
 
 /**
  * What a take was said for: Studio's by the build's word over its ref's;
- * every other kind through its port.
+ * every other kind through its port, a soundbite's with what its phone noted
+ * beside it in place of what its ref says of its start.
  */
 const aboutWith =
-  (about: LibraryAbout | undefined, names: TakeNames) =>
+  (
+    about: LibraryAbout | undefined,
+    names: TakeNames,
+    noted: ReturnType<LibraryNoted["getSnapshot"]>
+  ) =>
   (
     id: string,
     told: {
@@ -605,7 +614,12 @@ const aboutWith =
             names,
             ABOUT_WORDS
           )
-    if (ported !== null) return ported
+    if (ported !== null) {
+      const note = told.of === "soundbite" ? noted.get(id) : undefined
+      return note === undefined
+        ? ported
+        : { ...ported, parts: [describeContext(note.context, note.recordedAt)] }
+    }
     return aboutBoth(
       ref === null ? { kind: "here" } : aboutOfRef(ref),
       about?.about(id, ref) ?? null
@@ -906,8 +920,17 @@ export const TakeLibrary = ({
     onPhone?.subscribe ?? unsubscribed,
     onPhone?.getSnapshot ?? noOwnSnapshot
   )
+  // Read only where soundbites are listed.
+  const notes =
+    compartment === "soundbite" || compartment === "all"
+      ? ports.noted
+      : undefined
+  const noted = useSyncExternalStore(
+    notes?.subscribe ?? unsubscribed,
+    notes?.getSnapshot ?? noNotes
+  )
   const { dispatch } = library
-  const aboutOf = aboutWith(about, ports.names ?? NO_NAMES)
+  const aboutOf = aboutWith(about, ports.names ?? NO_NAMES, noted)
   const page = state.read.kind === "read" ? state.read.page : null
   const placeOnHome = (take: LibraryTake): RecordPlace =>
     onPhone?.placeOf(take) ?? { at: "home", since: take.storedAt }

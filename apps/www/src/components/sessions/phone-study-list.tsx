@@ -40,7 +40,10 @@ import {
   readHere,
   reflectionLine,
 } from "@/lib/session-reflection/read-here"
-import { useReflections } from "@/lib/session-reflection/use-reflections"
+import {
+  useReflections,
+  useReflectionsFromHome,
+} from "@/lib/session-reflection/use-reflections"
 import type { StudyPage } from "@/lib/study-list"
 import {
   activityTags,
@@ -52,6 +55,7 @@ import { STATUS_LABEL, STUDY_LIST } from "@/lib/study-list/words"
 import { useStudyAgain } from "@/lib/study-sessions"
 import type { SessionRecord } from "@/lib/tenant"
 import { useDeleteSession } from "@/lib/tenant"
+import { ReflectionsElsewhere } from "@/components/reflection/elsewhere"
 import { HandOffStrip } from "@/components/reflection/hand-off-strip"
 import { ReflectionSheet } from "@/components/reflection/reflection-sheet"
 import { SessionReflectionsRow } from "@/components/reflection/session-reflections-row"
@@ -264,7 +268,8 @@ export const PhoneStudyList = ({
   /** The filter a link opens it under (My data's Written reflections). */
   initialFilter?: "written"
 }): JSX.Element => {
-  const { kept } = useReflections()
+  useReflectionsFromHome()
+  const { read: reflections } = useReflections()
   // The session whose reflections are open here, if any.
   const [reading, setReading] = useState<string | null>(null)
   // Each session whose menu was opened, by id, and the one open now.
@@ -272,7 +277,7 @@ export const PhoneStudyList = ({
   const [menu, setMenu] = useState<string | null>(null)
 
   const preview = (session: SessionRecord): PreviewEdge | null => {
-    if (readHere(session.id, kept).length === 0) return null
+    if (readHere(session.id, reflections).length === 0) return null
     const showing = reading === session.id
     return {
       kind: "preview",
@@ -299,7 +304,7 @@ export const PhoneStudyList = ({
   const read = sessions.find((session) => session.id === reading) ?? null
   const written = new Set(
     sessions.flatMap(({ id }) =>
-      readHere(id, kept).some((r) => r.body.kind === "text") ? [id] : []
+      readHere(id, reflections).some((r) => r.body.kind === "text") ? [id] : []
     )
   )
 
@@ -326,6 +331,8 @@ export const PhoneStudyList = ({
         empty={WORDS.empty}
         Link={StudyLink}
       />
+      {/* Under the list, so one home's answer brings moves no session (HS1). */}
+      <ReflectionsElsewhere sessions={sessions} />
       {sessions
         .filter((session) => acted.has(session.id))
         .map((session) => (
@@ -345,7 +352,9 @@ export const PhoneStudyList = ({
         title={READ_HERE.title}
         description={read?.name ?? ""}
       >
-        <ReadHere reflections={read === null ? [] : readHere(read.id, kept)} />
+        <ReadHere
+          reflections={read === null ? [] : readHere(read.id, reflections)}
+        />
       </ReflectionSheet>
     </div>
   )
