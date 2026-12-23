@@ -1,6 +1,7 @@
 import { microphoneOwner } from "@voice-capture/lib/owner"
 import type { Recording, Take } from "@voice-capture/lib/recorder"
 import { claimedRoom, setStorageRoom, withRoom } from "@voice-capture/lib/room"
+import type { TakeDeadlines } from "@voice-capture/lib/take"
 import type { TakeEnded } from "@voice-capture/lib/take-kit"
 import {
   TAKE_ENDING_WORDS,
@@ -8,7 +9,7 @@ import {
   takeKit,
 } from "@voice-capture/lib/take-kit"
 import { ONE_TAKE, takePattern } from "@voice-capture/lib/take-pattern"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 afterEach(() => {
   setStorageRoom(null)
@@ -88,7 +89,8 @@ describe("withRoom", () => {
 /** A runtime on a microphone that opens at once; `opened` counts openings. */
 function driven(
   over: "kit" | "pattern",
-  maxMs: number
+  maxMs: number,
+  deadlines?: TakeDeadlines
 ): {
   readonly opened: () => number
   readonly tap: () => void
@@ -113,6 +115,7 @@ function driven(
     },
     now: Date.now,
     owner: microphoneOwner(),
+    deadlines,
   }
   const limits = { minMs: 1_000, maxMs }
   if (over === "kit") {
@@ -189,6 +192,31 @@ describe.each(["kit", "pattern"] as const)(
     it("starts when the room can't be measured", async () => {
       setStorageRoom(() => Promise.reject(new Error("no database")))
       const take = driven(over, 60_000)
+      take.tap()
+      await settle()
+      expect(take.opened()).toBe(1)
+    })
+
+    it("opens nothing once its deadline passed while the room was measured, and frees the microphone", async () => {
+      let measured: (fits: boolean) => void = () => undefined
+      setStorageRoom(
+        () =>
+          new Promise((resolve) => {
+            measured = resolve
+          })
+      )
+      const take = driven(over, 60_000, { openMs: 20, finishMs: 20 })
+      take.tap()
+      await vi.waitFor(() => {
+        expect(take.ended()).toMatchObject({
+          ending: "blocked",
+          reason: "failed",
+        })
+      })
+      measured(true)
+      await settle()
+      expect(take.opened()).toBe(0)
+      setStorageRoom(null)
       take.tap()
       await settle()
       expect(take.opened()).toBe(1)
