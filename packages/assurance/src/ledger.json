@@ -5736,8 +5736,8 @@
     {
       "store": "phone:session-stops",
       "class": "record",
-      "growth": "bounded: STOP_LIMIT = 20 newest stops and 20 sessions' path counts (boundedList).",
-      "horizon": "older than the 20 newest are dropped",
+      "growth": "unbounded: every session stopped early (about 280 bytes each) and every session's path counts (about 120 bytes each), in localStorage some-ui:session-stops and some-ui:session-paths; at four sessions a day, each stopped once or twice, at most about 0.8 MB a year. Home is to take both (some-ui#4281), and the phone then keeps only what it hasn't sent and a small cache.",
+      "horizon": "none until home holds them",
       "family": "what-is-kept"
     },
     {
