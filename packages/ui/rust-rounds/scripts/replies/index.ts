@@ -42,8 +42,8 @@ async function filesOf(
  * The transcripts of the takes `refs` name, newest first until each is
  * found: only a transcript's body says what it was said on, and a better
  * model's comes after the one before, unless the one before was put back
- * from the archive, which takes none until it is 30 days old. None put before the earliest was said
- * is looked at.
+ * from the archive, which takes none until it is 30 days old. None put
+ * before the earliest was said is looked at.
  */
 async function transcriptsOf(
   mailbox: Mailbox,
