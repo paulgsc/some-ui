@@ -34,6 +34,13 @@ export function isCount(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 1
 }
 
+/** `EventIdSchema` in job-desk: the phone's and home's id for an event. */
+export const EVENT_ID = /^[A-Za-z0-9_-]{1,64}$/
+/** `FingerprintSchema` in job-desk. */
+export const FINGERPRINT = /^[^|]+\|[^|]+\|[^|]+$/
+/** A Jobs decisions file's name, as the `decisions` folder takes it. */
+export const DECISIONS_NAME = /^decisions-\d{4}-\d{2}-\d{2}(-\d+)?\.json$/
+
 export const AUDIO_KEY =
   /audio|sound|wav|webm|ogg|opus|m4a|mp3|base64|bytes|blob/i
 export const DRIVE_KEY = /drive|file_?id/i

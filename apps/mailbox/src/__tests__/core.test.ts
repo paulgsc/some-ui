@@ -1794,7 +1794,8 @@ describe("home's indexes", () => {
         "a day the calendar lacks",
         { ...applications, outcomes: [{ ...outcome, on: "2026-02-30" }] },
       ],
-      ["an id that is none", { ...applications, takenBack: [{ id: "x" }] }],
+      ["words where an id goes", { ...applications, takenBack: ["Dana said"] }],
+      ["words where a file goes", { ...applications, unread: ["my note"] }],
       [
         "a count of words",
         { ...applications, calibration: [{ ...band, heard: { Dana: 1 } }] },
@@ -1804,6 +1805,33 @@ describe("home's indexes", () => {
         { ...applications, calibration: [{ ...band, tenth: 10 }] },
       ],
     ])("refuses %s", async (_what, value) => {
+      expect((await asked(value))[0]).toBe(422)
+    })
+
+    it.each([
+      ["picks", pick, { day: "soon" }],
+      ["picks", pick, { pickId: "Dana said" }],
+      ["picks", pick, { fingerprint: "Dana said" }],
+      ["picks", pick, { result: "Dana said" }],
+      ["picks", pick, { posting: { ...pick.posting, title: "a\nb" } }],
+      ["picks", pick, { posting: { ...pick.posting, location: "" } }],
+      [
+        "picks",
+        pick,
+        { posting: { ...pick.posting, company: `${"ab ".repeat(100)}c` } },
+      ],
+      ["outcomes", outcome, { id: "Dana said" }],
+      ["outcomes", outcome, { fingerprint: "Dana said" }],
+      ["answers", answer, { id: "Dana said" }],
+      ["answers", answer, { outcomeId: "Dana said" }],
+      ["answers", answer, { at: "2026-11-05" }],
+      ["answers", answer, { answer: "Dana said" }],
+      ["answers", answer, { on: "Dana said" }],
+      ["calibration", band, { track: "Dana said" }],
+      ["calibration", band, { score: "Dana said" }],
+      ["calibration", band, { sent: 0 }],
+    ] as const)("holds %s to its shape: %#", async (part, entry, wrong) => {
+      const value = { ...applications, [part]: [{ ...entry, ...wrong }] }
       expect((await asked(value))[0]).toBe(422)
     })
   })

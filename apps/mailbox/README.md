@@ -414,18 +414,21 @@ role, and it is the owner's call, so it is not built.
   works it out from every decisions file it holds, so a routine doesn't need the files the
   mailbox has archived
   (`{"since","unread","picks","outcomes","answers","takenBack","calibration"}`). `since` is the
-  first day its lists cover, 150 days back; `unread` names each decisions file home couldn't
-  count whole. From `since` on: each pick any file took
+  first day its lists cover, 150 days back; `unread` names each decisions file shared since then
+  that home couldn't count whole. From `since` on: each pick any file took
   (`{"day","pickId","fingerprint","decision","result","posting"}`: the decision that stands,
   the result its debrief gave or `null`, and its `{"company","title","location"}`, or `null`
   when home can't read its digest), each outcome I recorded and didn't take back
-  (`{"id","fingerprint","event","on"}`), and the answer that stands for each next step
+  (`{"id","fingerprint","event","on"}`, in the order I shared them, so of two on one day the
+  later stands), and the answer that stands for each next step
   (`{"id","outcomeId","at","answer","on"}`). For good: `takenBack`, the id of each outcome read
   from mail that I took back. And `calibration`, how the scores did over the whole record, with
   no job named (`{"track","score","tenth","sent","heard"}`: of the applications whose `fit` or
-  `odds` fell in that tenth, how many were sent, and how many had each outcome). The Worker
-  holds each entry to exactly those keys and to closed sets of words, so no note, reason or
-  debrief of mine can be in one. A home from before it sends an index without `applications`,
+  `odds` fell in that tenth, how many were sent, and how many had each outcome). `picks`
+  is no list of every company I applied to: `picked`, above, names them for good. The Worker
+  holds each entry to exactly those keys, each id, name and posting's part to its shape (a part
+  is one line of at most 300 characters) and every other word to a closed set, so there is no
+  place in one for a note, a reason or a debrief of mine. A home from before it sends an index without `applications`,
   which the Worker takes.
   `packages/job-desk/ROUTINE.md` says how the routine reads it. The Worker holds it to a `day`
   that is a calendar day (`YYYY-MM-DD`, and `2026-02-30` is not one), a `validThrough` that is
@@ -694,8 +697,8 @@ role, and it is the owner's call, so it is not built.
   for two rounds, and the ten-round draft was 140 KB. A Jobs index grows with what it names
   for good (`from` and `picked`: a file name or a fingerprint, tens of bytes, for every file
   and pick), so a few hundred bytes a day; its `applications` holds 150 days of them, at about
-  300 bytes a pick and 150 an outcome or answer, and beyond that only an id for each mail
-  outcome I took back; only the latest is kept, and home puts none over
+  300 bytes a pick and 150 an outcome or answer, and beyond that an id for each mail
+  outcome I took back and at most forty rows of counts; only the latest is kept, and home puts none over
   the cap. A reflections index grows with the bases answered (tens of bytes each) and the
   distinct word ids the decks use (about 35 bytes each, a few new ones per scene), so about
   1 KB a day; the rest of it is bounded by what still waits. The call index grows by about
@@ -1211,7 +1214,7 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   server keep that 150-day list of jobs you applied to on Cloudflare, so the daily mail check
   keeps working?", the owner answered "Yes, it's okay for both", this and a second question):_
   a jobs index may carry `applications` (`C2933`), whose every entry is held to exactly its
-  keys and closed words; no role, folder or other index changed; and `core.test.ts` pins that
+  keys, its ids and names to their shapes and its other words to closed sets; no role, folder or other index changed; and `core.test.ts` pins that
   a note, a reason, a debrief, a link or a score on a pick is refused.
 
 **MB3: No token reaches the repo or a log.**

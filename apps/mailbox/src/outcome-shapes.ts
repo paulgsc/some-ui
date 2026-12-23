@@ -25,7 +25,13 @@
  *   text: README.md, "Gray-area invariants").
  */
 
-import { isCalendarDay, isLine, shapeRefusal } from "./shape-checks"
+import {
+  EVENT_ID,
+  FINGERPRINT,
+  isCalendarDay,
+  isLine,
+  shapeRefusal,
+} from "./shape-checks"
 
 /** `outcome-<id>.json`, the id the body carries. */
 export const OUTCOME_NAME = /^outcome-[A-Za-z0-9_-]{1,64}\.json$/
@@ -51,10 +57,6 @@ const OUTCOMES: ReadonlySet<unknown> = new Set([
   "no-reply-30d",
 ])
 
-/** `EventIdSchema` in job-desk: the phone's and home's id for an event. */
-const EVENT_ID = /^[A-Za-z0-9_-]{1,64}$/
-/** `FingerprintSchema` in job-desk. */
-const FINGERPRINT = /^[^|]+\|[^|]+\|[^|]+$/
 /** `SENT` in job-desk: an instant in UTC, to the second or finer. */
 const SENT =
   /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,9})?Z$/

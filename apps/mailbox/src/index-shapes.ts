@@ -9,10 +9,14 @@
 
 import {
   DATA_URI,
+  DECISIONS_NAME,
   DRIVE_LINK,
+  EVENT_ID,
+  FINGERPRINT,
   isCalendarDay,
   isCount,
   isInstant,
+  isLine,
   isRecord,
   SHA256_HEX,
   shapeRefusal,
@@ -104,7 +108,18 @@ type EntryRules = {
   readonly keys: Readonly<Record<string, Holds>>
 }
 
-const isText: Holds = (value) => typeof value === "string" && value !== ""
+const matches =
+  (shape: RegExp): Holds =>
+  (value) =>
+    typeof value === "string" && shape.test(value)
+/** An event's id. */
+const isId = matches(EVENT_ID)
+const isFingerprint = matches(FINGERPRINT)
+/** `IdSchema` in job-desk: a pick's id within its digest. */
+const isPickId = matches(/^[a-z0-9][a-z0-9-]{2,40}$/)
+/** Most characters of a posting's company, title or place; home sends no posting with a longer one. */
+const POSTING_PART_MAX = 300
+const isPostingPart: Holds = (value) => isLine(value, POSTING_PART_MAX)
 const isOneOf = (...words: ReadonlyArray<string | number>): Holds => {
   const known: ReadonlySet<unknown> = new Set(words)
   return (value) => known.has(value)
@@ -140,7 +155,11 @@ const EVENTS = [
 /** A pick's posting; a pick whose digest home can't read has none. */
 const POSTING: EntryRules = {
   what: "posting",
-  keys: { company: isText, title: isText, location: isText },
+  keys: {
+    company: isPostingPart,
+    title: isPostingPart,
+    location: isPostingPart,
+  },
 }
 
 /** How many applications had each outcome, those none had left out. */
@@ -156,8 +175,8 @@ const APPLICATIONS = {
     what: "pick",
     keys: {
       day: isCalendarDay,
-      pickId: isText,
-      fingerprint: isText,
+      pickId: isPickId,
+      fingerprint: isFingerprint,
       decision: isOneOf("taken", "passed", "archived", "untouched"),
       result: orNull(isOneOf("submitted", "gave-up", "closed")),
       posting: orNull((value) => entryRefusal(value, POSTING) === null),
@@ -166,8 +185,8 @@ const APPLICATIONS = {
   outcomes: {
     what: "outcome",
     keys: {
-      id: isText,
-      fingerprint: isText,
+      id: isId,
+      fingerprint: isFingerprint,
       event: isOneOf(...EVENTS),
       on: isCalendarDay,
     },
@@ -175,8 +194,8 @@ const APPLICATIONS = {
   answers: {
     what: "answer",
     keys: {
-      id: isText,
-      outcomeId: isText,
+      id: isId,
+      outcomeId: isId,
       at: isInstant,
       answer: isOneOf("scheduled", "done", "no-go", "go"),
       on: orNull(isCalendarDay),
@@ -194,20 +213,24 @@ const APPLICATIONS = {
   },
 } as const satisfies Record<string, EntryRules>
 
-/** Those of `applications` that are lists of names or ids. */
-const APPLICATION_NAMES = ["unread", "takenBack"] as const
+/** Those of `applications` that are lists of names: of files, and of outcomes read from mail. */
+const APPLICATION_NAMES = {
+  unread: matches(DECISIONS_NAME),
+  takenBack: isId,
+} as const satisfies Record<string, Holds>
 const APPLICATION_PARTS = [
   "since",
   ...Object.keys(APPLICATIONS),
-  ...APPLICATION_NAMES,
+  ...Object.keys(APPLICATION_NAMES),
 ]
 
 /**
  * The jobs index's `applications` (paulgsc/some-ui#4295): what the owner
  * applied to in the last 150 days and how each went, as home works it out
- * from every decisions file it holds. Each entry is exactly its keys, and
- * what isn't a name or an id is one of a closed set, so none of the owner's
- * words (a note, a reason, a debrief's `what`) can ride along.
+ * from every decisions file it holds. Each entry is exactly its keys: an id,
+ * a name or a posting's part held to its shape, a day, a number, or a word of
+ * a closed set. None is a place for the owner's words (a note, a reason, a
+ * debrief's `what`).
  */
 function applicationsRefusal(value: unknown): string | null {
   if (!isRecord(value)) return "applications must be an object"
@@ -217,9 +240,9 @@ function applicationsRefusal(value: unknown): string | null {
   if (!isCalendarDay(value.since)) {
     return "applications' since must be the first day it covers"
   }
-  for (const part of APPLICATION_NAMES) {
+  for (const [part, holds] of Object.entries<Holds>(APPLICATION_NAMES)) {
     const names = value[part]
-    if (!Array.isArray(names) || !names.every(isText)) {
+    if (!Array.isArray(names) || !names.every(holds)) {
       return `applications' ${part} must be a list of names`
     }
   }
