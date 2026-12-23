@@ -117,7 +117,7 @@ describe("standingOf", () => {
     expect(standingOf(unit("lastDrama"), { kept: null, limit: 30 })).toBe(
       PHONE_LIMITS.lastDrama.nothing("30 days")
     )
-    expect(standingOf(unit("stops"), { kept: null, limit: 20 })).toBe(
+    expect(standingOf(unit("shelfKorean"), { kept: null, limit: 20 })).toBe(
       "0 of 20 kept"
     )
   })

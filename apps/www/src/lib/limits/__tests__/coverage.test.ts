@@ -227,7 +227,9 @@ describe("every limit in code has a row", () => {
 
   it("scans the stores", () => {
     expect(found.size).toBeGreaterThan(30)
-    expect(found).toContain("apps/www/src/lib/session-stop/index.ts#STOP_LIMIT")
+    expect(found).toContain(
+      "apps/www/src/lib/session-reflection/index.ts#SHARED_LIMIT"
+    )
   })
 
   it("shows each bound it finds, or says why not", () => {
