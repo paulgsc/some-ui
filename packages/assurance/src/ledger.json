@@ -2796,7 +2796,7 @@
     {
       "id": "routine-asked",
       "name": "An ask from the phone starts its routine soon",
-      "why": "A Rust Rounds ask the owner makes on the phone (today a focus folded in sooner than Monday; a guess a chat brought back, RR36's try, joins it) waits on the 'Rust Rounds on call' routine, which has no schedule. Home keeps the ask, writes it with its due to a marker, and a ringer of its own fires the routine's API trigger, so the answer starts within minutes; a fire that fails, is refused, is rate-limited or starts runs that never answer reaches the owner (RR36, some-ui#4058; server#1584).",
+      "why": "A Rust Rounds ask the owner makes on the phone (today a focus folded in sooner than Monday, and a thought said on a reading to reply to, RR40; a guess a chat brought back, RR36's try, joins it) waits on the 'Rust Rounds on call' routine, which has no schedule. Home keeps the ask, writes it with its due to a marker, and a ringer of its own fires the routine's API trigger, so the answer starts within minutes; a fire that fails, is refused, is rate-limited or starts runs that never answer reaches the owner (RR36, some-ui#4058; server#1584).",
       "paths": [
         "some-ui:packages/ui/rust-rounds/src/lib/kept-home/index.ts",
         "some-ui:apps/www/src/lib/home-link/rust-kept.ts",
@@ -5621,6 +5621,12 @@
       "family": "what-is-kept"
     },
     {
+      "store": "phone:rust-rounds-replies",
+      "class": "cache",
+      "growth": "bounded: the routine's replies to what was said on the readings of two weeks, the open one and the week just before it (RR40, C2758), each at most 4096 bytes of words with the thought's line and when; any other week's leave as an answer of home's is kept, and home holds every reply, so none waits on home (`some-ui:rust-rounds.replies`).",
+      "family": "what-is-kept"
+    },
+    {
       "store": "phone:rust-rounds-week-drafts",
       "class": "record",
       "growth": "bounded per week: one draft of the week's bundle by week id (the tickets left for later), written over freely, since nothing in it has left the phone; one a week (`some-ui:rust-rounds.week-drafts`).",
@@ -5691,7 +5697,7 @@
     {
       "store": "phone:rust-rounds.asks",
       "class": "record",
-      "growth": "Per ask of the Rust Rounds routine the phone makes (RR34, C2563): its stamp, what it asks, when it is due and the take it is about, a few hundred bytes each, one for each focus folded in sooner than Monday; no cap (`some-ui:rust-rounds.asks`).",
+      "growth": "Per ask of the Rust Rounds routine the phone makes (RR34, C2563): its stamp, what it asks, when it is due and the take it is about, a few hundred bytes each, one for each focus folded in sooner than Monday and one for each thought said on a reading (RR40); no cap (`some-ui:rust-rounds.asks`).",
       "horizon": "kept for good, and sent home once (Rust Rounds' kept-home lane); a list that only grows, as the pastes kept are",
       "family": "what-is-kept"
     },

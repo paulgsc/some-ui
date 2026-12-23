@@ -780,7 +780,7 @@ declared (checked by reading every call site and by the tests named).
   moments above, with a second ask out, for any week but the open one and
   the one before, or for one none of whose reflections waits on an answer
   (RR40); one
-  that calls its `look` from anywhere but `lib/home-link/compat-read.ts`,
+  that calls the link's `look` from anywhere but `lib/home-link/compat-read.ts`,
   has `compat-read.ts` send anything but one `GET` of `compatPath(needs)`,
   lets anything but `lib/home-link/lanes.ts` call it, or has
   `lib/home-link/serves` ask but at the moments above, with a second ask
@@ -1682,10 +1682,11 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   names that the run's pairing's `sent` does not hold as it is now, count
   one held but on home's answer carrying it as sent (a sitting, its read
   back), remember an answer anywhere but `sent.rustWeeks`,
-  `sent.rustPastes` or `sent.roundLog` under the run's pairing, or let
-  anything on the phone go; a hunk to `@some-ui/rust-rounds`'s
-  `lib/kept-home` that names an item other than a week sent, a paste kept or
-  a sitting of the log as kept, or with another body; a hunk to `@some-ui/rust-rounds`'s `lib/weeks` that
+  `sent.rustPastes`, `sent.roundLog` or `sent.prompts` under the run's
+  pairing, or let anything on the phone go; a hunk to
+  `@some-ui/rust-rounds`'s `lib/kept-home` that names an item other than a
+  week sent, a paste kept, a sitting of the log or an ask of its routine as
+  kept, or with another body; a hunk to `@some-ui/rust-rounds`'s `lib/weeks` that
   sends anything but one `GET /rust-weeks` and at most
   `WEEK_READS_PER_EXCHANGE` `GET`s of a week `weeksToRead` names, writes a
   week other than through its store's `hold`, or rewrites a week the phone

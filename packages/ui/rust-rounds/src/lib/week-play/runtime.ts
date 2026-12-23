@@ -28,7 +28,13 @@ import { replyAsk, weekReplies } from "@rust-rounds/lib/replies"
 import type { HeldWeek } from "@rust-rounds/lib/weeks"
 import type { WorkPorts } from "@rust-rounds/lib/work-tracker/runtime"
 import type { KeyedStorage, RustAskBody } from "@some-ui/core-utils"
-import { createListeners, assertNever, weekOpenNow } from "@some-ui/core-utils"
+import {
+  addDays,
+  assertNever,
+  createListeners,
+  pacificDay,
+  weekOpenNow,
+} from "@some-ui/core-utils"
 import type { EngagementEvent } from "@some-ui/engagement"
 import type { Prompter } from "@some-ui/shared"
 import {
@@ -953,12 +959,18 @@ export const currentWeek = (
   at: number
 ): HeldWeek | null => weekOpenNow(weeks, ({ week }) => week.opens, at)
 
-/** The newest week this phone holds from before `week`; null when it holds none. */
+/**
+ * The week just before `week`, where this phone holds it; else null. After a
+ * week with none this is null: the last one held was shown, with its replies,
+ * until `week` opened.
+ */
 export const weekBefore = (
   weeks: ReadonlyArray<HeldWeek>,
   week: HeldWeek
-): HeldWeek | null =>
-  weeks
-    .filter((each) => Date.parse(each.week.opens) < Date.parse(week.week.opens))
-    .sort((a, b) => Date.parse(b.week.opens) - Date.parse(a.week.opens))[0] ??
-  null
+): HeldWeek | null => {
+  const monday = addDays(pacificDay(new Date(week.week.opens)), -7)
+  return (
+    weeks.find((each) => pacificDay(new Date(each.week.opens)) === monday) ??
+    null
+  )
+}
