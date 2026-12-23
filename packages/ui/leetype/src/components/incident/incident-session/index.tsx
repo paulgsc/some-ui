@@ -31,6 +31,7 @@ import {
   createSessionLogStore,
   ledgerOf,
 } from "@leetype/lib/leetype/session-log"
+import type { SessionsFromHome } from "@leetype/lib/leetype/session-log"
 import type { SessionFile } from "@leetype/types/session-file"
 import { assertNever, cn } from "@some-ui/core-utils"
 import { engage } from "@some-ui/engagement"
@@ -42,6 +43,8 @@ type IncidentSessionProps = {
   file: SessionFile
   /** Read once, at mount: the runtime is made once per session. */
   ports?: Partial<IncidentPlayPorts>
+  /** The sessions other phones played, read once, at mount (`session-log`'s `known`). */
+  fromHome?: SessionsFromHome
   /** The most the host's time leaves, in minutes: the length is no longer. */
   limitMinutes?: number
   /** The learner is done with an ended session: by its end screen, or by leaving. */
@@ -63,13 +66,15 @@ export const IncidentSession: FC<IncidentSessionProps> = ({
   fileName,
   file,
   ports,
+  fromHome,
   limitMinutes,
   onEnd,
   onBack,
   className,
 }) => {
   const [{ runtime, log }] = useState(() => {
-    const kept = ports?.log ?? createSessionLogStore()
+    const kept =
+      ports?.log ?? createSessionLogStore(undefined, fromHome?.held())
     return {
       log: kept,
       runtime: new IncidentPlayRuntime({
@@ -99,7 +104,7 @@ export const IncidentSession: FC<IncidentSessionProps> = ({
 
   const limit = limitMinutes === undefined ? {} : { limitMinutes }
   const here = { fileName, file }
-  const kept = log.getSnapshot().log
+  const kept = log.getSnapshot().known
   const parked = parkedRounds(kept, here)
   // Taken before its reading was read, a return is asked for (Prop. 9.4 (d)).
   const taken = (
@@ -148,7 +153,7 @@ export const IncidentSession: FC<IncidentSessionProps> = ({
       return (
         <div className="flex flex-col gap-4">
           <SessionEnd
-            lines={endLines(ledgerOf(log.getSnapshot().log, play.session), {
+            lines={endLines(ledgerOf(log.getSnapshot().known, play.session), {
               fileName,
               file,
             })}

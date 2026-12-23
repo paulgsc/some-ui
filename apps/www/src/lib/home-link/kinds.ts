@@ -16,7 +16,9 @@
  * every write route is one kind's or named in `NOT_KINDS`, every route
  * named is one home serves, every read is a `GET`, and every module named
  * as a reader exists. A kind read back by no reader yet says which story of
- * #4050 reads it (`later`); its list is the family's debt.
+ * #4050 reads it (`later`); its list is the family's debt. One no phone
+ * screen shows is read by none (`none`), with why: a copy nobody opens is
+ * not kept (C2850).
  *
  * The contract every kind keeps (C2532):
  *
@@ -42,7 +44,7 @@ export type HomeRoute =
   `${"GET" | "PUT" | "POST" | "PATCH" | "DELETE"} /${string}`
 
 /** The stories of #4050 that read a kind back. */
-type HomeStateStory = "HS3" | "HS4" | "HS5"
+type HomeStateStory = "HS3" | "HS5"
 
 /** How the phone reads home's copy of a kind back. */
 type HomeRead =
@@ -58,6 +60,12 @@ type HomeRead =
       readonly story: HomeStateStory
       readonly route: HomeRoute | null
       readonly gap: string
+    }
+  /** Never read back: no phone screen shows it, and why; the route home serves it by, if any (C2850). */
+  | {
+      readonly by: "none"
+      readonly route: HomeRoute | null
+      readonly why: string
     }
 
 export type HomeKind = {
@@ -288,10 +296,9 @@ export const HOME_KINDS = {
     shape: "log",
     writes: ["PUT /leetype/sessions/:session/events/:id"],
     read: {
-      by: "later",
-      story: "HS4",
+      by: "copy",
       route: "GET /leetype/sessions",
-      gap: "LeetType sessions typed on another phone.",
+      at: "apps/www/src/lib/home-link/leetype-copy.ts",
     },
     stays: null,
   },
@@ -299,10 +306,9 @@ export const HOME_KINDS = {
     shape: "log",
     writes: ["PUT /studio/sittings/:sitting/events/:id"],
     read: {
-      by: "later",
-      story: "HS4",
+      by: "none",
       route: "GET /studio/sittings",
-      gap: "Studio sittings on another phone.",
+      why: "Time spent counts the sittings of a video kept on this phone, and a video doesn't cross phones: a sitting on another phone's video has no page here.",
     },
     stays: null,
   },
@@ -310,10 +316,9 @@ export const HOME_KINDS = {
     shape: "log",
     writes: ["PUT /studio/friction/:id"],
     read: {
-      by: "later",
-      story: "HS4",
+      by: "none",
       route: "GET /studio/friction",
-      gap: "Studio friction noted on another phone.",
+      why: "No screen shows how a sitting went: Studio asks once as it closes, and the answer is for home.",
     },
     stays: null,
   },
@@ -321,10 +326,9 @@ export const HOME_KINDS = {
     shape: "log",
     writes: ["PUT /rust-round-log/sessions/:id"],
     read: {
-      by: "later",
-      story: "HS4",
+      by: "copy",
       route: "GET /rust-round-log/sessions",
-      gap: "Rust Rounds sittings logged on another phone.",
+      at: "apps/www/src/lib/home-link/round-log-copy.ts",
     },
     stays: null,
   },

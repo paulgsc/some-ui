@@ -22,6 +22,7 @@ export type {
   SessionLog,
   SessionLogSnapshot,
   SessionLogStore,
+  SessionsFromHome,
   SessionSummary,
 } from "./lib/leetype/session-log"
 // Session files picked from storage (Rem. 11.7): the store a host provides.
