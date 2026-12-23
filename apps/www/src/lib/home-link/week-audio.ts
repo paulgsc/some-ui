@@ -23,15 +23,18 @@
  *   not named, unreadable, refused, none) × a take home doesn't hold yet
  *   under this pairing, one still waiting for its Send × the list naming only
  *   its newest and the one asked for × a mark this phone couldn't keep, a
- *   removal cut short after it, and a mark of deletion an older build left
- *   (#4229), a shelf this phone can't read or write, and a record of the
+ *   removal cut short after it (which no start finishes, whatever became of
+ *   the list: `lib/takes-desk`'s `letGo`), a mark of deletion an older build
+ *   left (#4229), a shelf this phone can't read or write, and a record of the
  *   lane home refuses at every run.
  * - _Proof:_ `__tests__/week-audio.test.ts` (each answer), and
  *   `__tests__/week-audio-run.test.ts` (each lane's run, over the phone's own
- *   desks).
+ *   desks); `lib/takes-desk/__tests__/audio-leaves.test.ts` (a removal cut
+ *   short, at the next start).
  * - _Tolerance:_ the owner's own delete for good is LA19's; one cut short
- *   before the audio went leaves that audio here, since its mark can't be
- *   told from #4229's, which stays too. A question's take whose week this
+ *   is finished at the next start (SWP1), but one an older build cut short,
+ *   which noted nothing, leaves its audio here, since its mark can't be told
+ *   from #4229's, which stays too. A question's take whose week this
  *   phone doesn't hold stays. One whose removal was cut short, and which
  *   home has lost since, stays and plays, though its row can say it isn't on
  *   this phone. One home let go of stays here under any home paired with
@@ -113,7 +116,7 @@ export type WeekAudio = {
 }
 
 /** `waitsFor` a week still open here: not asked about. */
-export const OPEN = "open"
+const OPEN = "open"
 
 /** The week an interview take waits for: a question's, once closed here. */
 export const questionWaits =

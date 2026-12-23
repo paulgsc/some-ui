@@ -77,9 +77,10 @@ export const sent = (take: Take): boolean => take.waits !== true
 /** What either desk offers besides its runtime. */
 type DeskShelf = {
   /**
-   * Finishes letting go of audio whose removal was cut short (SWP1), and
-   * lets go of a take whose audio never landed. Best effort, and nothing
-   * waits on it.
+   * Finishes letting go of audio whose removal was cut short (SWP1), but
+   * for audio that was leaving because home holds it, which only the next
+   * `letGo` finishes, and lets go of a take whose audio never landed. Best
+   * effort, and nothing waits on it.
    */
   readonly sweep: () => void
   /**
@@ -340,7 +341,9 @@ function desk<R extends Runtime>(
    * listed and marked `onHome` first (LG1), and `deletedAt` with it when
    * given: `letGo`'s, once home holds them, and `letGoDeleted`'s, once home
    * deleted them. False when the phone could not store the mark, so
-   * nothing went.
+   * nothing went. A removal for the first isn't noted (SWP1), so no start
+   * finishes it: home may have lost the recording since (IA1). The next
+   * `letGo` does.
    */
   const release = async (
     holds: ReadonlySet<string>,
@@ -375,7 +378,9 @@ function desk<R extends Runtime>(
       return false
     runtime?.recount()
     const left = going.map(({ id }) => id).filter((id) => stored.includes(id))
-    if (left.length > 0) await audio.remove(left)
+    if (left.length > 0) {
+      await (deletedAt === undefined ? shelf.shelf() : audio).remove(left)
+    }
     return true
   }
 
