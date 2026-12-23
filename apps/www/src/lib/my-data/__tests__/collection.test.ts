@@ -205,6 +205,9 @@ describe("the recordings' figures (C2779)", () => {
     expect(widerView(opened)).toEqual({
       view: { filter: null, picks: { kind: "lens" } },
     })
+    // A week of them goes back to them, not to every copy of that week.
+    const week = { ...view, picks: { ...view.picks, week: "2026-11-30" } }
+    expect(widerView(week)).toEqual({ view, by: "week" })
   })
 
   it("counts no room for a recording home let go, and lists weeks latest first", () => {

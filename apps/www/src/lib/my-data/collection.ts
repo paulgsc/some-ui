@@ -284,22 +284,27 @@ export function viewName({ filter, picks = {} }: RecordingsView): string {
 /**
  * The page over `view`'s: its last-named pick let go, taken apart by it, so
  * it lists the part this one was; null where My data itself is next up. Over
- * this phone's copies is their kind's whole page.
+ * all of a kind's copies on this phone is the kind's whole page.
  */
 export function widerView({ filter, picks = {} }: RecordingsView): {
   readonly view: RecordingsView
   readonly by?: PartName
 } | null {
-  const { copy, ...others } = picks
-  if (copy != null)
-    return Object.values(others).every((pick) => pick == null)
-      ? null
-      : { view: { filter: null, picks: others } }
-  const by = (["arrived", "week", "kind", "place"] as const).find(
-    (name) => picks[name] != null
-  )
-  if (by === undefined) return null
-  const { [by]: _last, ...rest } = picks
+  const copies = picks.copy != null
+  const by = (
+    copies
+      ? (["arrived", "week", "place"] as const)
+      : (["arrived", "week", "kind", "place"] as const)
+  ).find((name) => picks[name] != null)
+  const gone = by ?? (copies ? "copy" : undefined)
+  if (gone === undefined) return null
+  const { [gone]: _last, ...rest } = picks
+  const kept = gone === "copy" ? null : filter
   const none = Object.values(rest).every((pick) => pick == null)
-  return filter === null && none ? null : { view: { filter, picks: rest }, by }
+  return kept === null && none
+    ? null
+    : {
+        view: { filter: kept, picks: rest },
+        ...(by === undefined ? {} : { by }),
+      }
 }

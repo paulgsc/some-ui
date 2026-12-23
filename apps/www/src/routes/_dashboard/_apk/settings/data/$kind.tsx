@@ -55,7 +55,7 @@ const RecordingsPage = (): JSX.Element => {
 }
 
 const APART = ["kind", "week", "arrived", "place"] as const
-const WORDS = ["note", "show", "week", "arrived", "place"] as const
+const WORDS = ["note", "show", "week", "arrived", "place", "copy"] as const
 
 type RecordingsSearch = Partial<Record<(typeof WORDS)[number], string>> & {
   by?: (typeof APART)[number]
