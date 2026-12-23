@@ -564,6 +564,30 @@ export async function shelfToSend(
 }
 
 /**
+ * Forgets that home held or refused this phone's own `key`, as the owner
+ * removes it: an entry of an older build's names the bytes alone, so the
+ * same lesson kept again before the next run would read as one home has.
+ */
+export function forgetShelfItem(
+  storage: Store,
+  pairing: string,
+  key: string
+): void {
+  const sent = readSent(storage, pairing)
+  const but = (
+    entries: Readonly<Record<string, string>>
+  ): Record<string, string> =>
+    Object.fromEntries(Object.entries(entries).filter(([name]) => name !== key))
+  // Unwritten, the next run lets it go with the row (`./drain`).
+  writeKept(
+    storage,
+    SENT_KEY,
+    { ...sent, shelf: but(sent.shelf), refused: but(sent.refused) },
+    readSentRecord
+  )
+}
+
+/**
  * How many sessions, kept items, written reflections and asks for the next
  * scene this phone knows home holds, and kept items home refused.
  */

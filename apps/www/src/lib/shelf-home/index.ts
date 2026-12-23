@@ -70,7 +70,7 @@ import { askHome } from "@/lib/home-link/home-read"
 import { whenPairingKnown } from "@/lib/home-link/pairing-known"
 import { phoneCopy } from "@/lib/home-link/phone-copy"
 import type { Sent } from "@/lib/home-link/sent"
-import { heldUnder } from "@/lib/home-link/sent"
+import { forgetShelfItem, heldUnder } from "@/lib/home-link/sent"
 import { askShelf, askShelfItem } from "@/lib/home-link/shelf-read"
 import type { Removal } from "@/lib/home-link/shelf-removals"
 import {
@@ -275,6 +275,10 @@ export function shelfWithHome(ports: ShelfPorts): ShelfPort {
         // Home's was removed: a row of this phone's under its name is another
         // item, on no screen, and stays.
         if (!view.own.includes(item)) return
+        await own.remove(key)
+        // Not before: a run between would send again what is being removed.
+        forgetShelfItem(ports.storage(), under, `topik/${key}`)
+        return
       }
       await own.remove(key)
     },

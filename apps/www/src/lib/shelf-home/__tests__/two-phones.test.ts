@@ -42,6 +42,8 @@ const fetchOf = (backend: DeviceBackend): typeof fetch =>
 
 let home: DeviceBackend
 let asked: Array<string>
+/** Runs once, as home's next answer to a DELETE is on its way back. */
+let deleting: (() => Promise<void>) | null = null
 const send: HomeCall = async (method, path, given) => {
   asked.push(`${method} ${path}`)
   const response = await fetchOf(home)(`${BASE}${path}`, {
@@ -50,6 +52,11 @@ const send: HomeCall = async (method, path, given) => {
       ? { body: given, headers: { "content-type": "application/json" } }
       : {}),
   })
+  if (method === "DELETE") {
+    const run = deleting
+    deleting = null
+    await run?.()
+  }
   return {
     status: response.status,
     body: response.status === 204 ? "" : await response.text(),
@@ -455,6 +462,24 @@ describe("HS3: Korean's shelf across two phones", () => {
     expect(await onHome()).toEqual(["cafe {}"])
     expect(await a.sees()).toEqual(["cafe"])
     expect(await b.sees()).toEqual(["cafe"])
+  })
+
+  it("sends one removed and kept again while home answers the removal, though an older build remembered its bytes alone", async () => {
+    const a = await phone("a")
+    await a.shelf.keep("cafe", "{}")
+    await settle(a)
+    const sent = readSent(a.storage, "a")
+    rememberSent(a.storage, sent, {
+      shelf: { "topik/cafe": sent.shelf["topik/cafe"]?.split(" ")[0] ?? "" },
+    })
+    await a.removes("cafe")
+    deleting = async (): Promise<void> => {
+      await a.shelf.keep("cafe", "{}")
+    }
+    await settle(a)
+    await settle(a)
+    expect(await onHome()).toEqual(["cafe {}"])
+    expect(await a.sees()).toEqual(["cafe"])
   })
 
   it("isn't undone by a phone updated later, whose older build remembered the bytes alone", async () => {
