@@ -4,8 +4,8 @@
  * The voice lane's run end to end over fake stores (LA14): a copy pass, then
  * the exchange. A note whose audio is gone fails no run and stops counting
  * as waiting; one with no room fails the run as the phone's lack of room,
- * still waits, and goes once there is room; one the phone fails to copy,
- * or whose record storage won't keep, fails the run as the phone's fault;
+ * still waits, and goes once there is room; one the phone fails to copy
+ * fails the run as the phone's fault;
  * a Jobs note let go once its share arrived is never offered; a store
  * that can't be listed holds back none of the others; the soundbites hear
  * again what home holds once the voice lane holds a bite's audio (OS1); and
@@ -487,7 +487,7 @@ describe("the voice lane's run, after its copy pass (LA14)", () => {
     expect(waiting()).toBe(1)
   })
 
-  it("fails as the phone's fault when storage won't keep a copy's record, and the note still waits", async () => {
+  it("VO3 (#4250): sends straight from its store a note whose copy storage won't note", async () => {
     const storage = {
       ...memoryStorage(),
       setItem: (): void => {
@@ -495,11 +495,12 @@ describe("the voice lane's run, after its copy pass (LA14)", () => {
       },
     }
     setUp(5, { v1: new Blob(["a"]) }, { storage })
-    expect(await sendVoice(send, AT_PAIRING)).toEqual({
-      kind: "failed",
-      why: "fault",
+    expect(await sendVoice(send, AT_PAIRING)).toEqual({ kind: "synced" })
+    expect(fakes.home?.getSnapshot()).toMatchObject({
+      held: ["v1"],
+      roomless: [],
     })
-    expect(waiting()).toBe(1)
+    expect(waiting()).toBe(0)
   })
 
   it("MIC3: says a note is kept on this phone, going home while its copy waits and the phone is paired, then on home since this phone heard so; one no lane carries stays kept on this phone", async () => {
