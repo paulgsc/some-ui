@@ -1,10 +1,10 @@
-import { describe, expect, it } from "vitest"
 /**
  * @vitest-environment node
  *
  * SFEED6 (#2745), #4269: the notes home keeps on a feed's episodes
  * (`GET /feeds/:feed/notes`), read and laid beside this phone's.
  */
+import { describe, expect, it } from "vitest"
 import type { Held } from "@/lib/home-link/home-copy"
 
 import type { Note } from "@/lib/episode-feedback"

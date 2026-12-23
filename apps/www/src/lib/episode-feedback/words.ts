@@ -64,8 +64,13 @@ export const FEEDBACK_WORDS = {
     fullWhy: "Every note is kept for good, so none goes to make room.",
   },
   keptHere: "Note kept on this phone.",
-  /** The episode page's count of its notes. */
-  onThis: (n: number): string => `${counted(n, "note")} on this episode`,
+  /** The episode page's count of its notes; `isAll` once home was heard. */
+  onThis: (n: number, isAll: boolean): string => {
+    if (isAll) return `${counted(n, "note")} on this episode`
+    return n === 0
+      ? "Your notes on this episode aren't known yet"
+      : `At least ${counted(n, "note")} on this episode`
+  },
   /** Where every note is kept, on the Feedback page. */
   kept: "Every note you left, on this phone or another on the same home. One left here goes home on its own while this phone is paired.",
   /** Before home has been heard, with none kept here. */

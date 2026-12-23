@@ -241,7 +241,7 @@ export const HOME_KINDS = {
       own: {
         by: "all",
         waits:
-          "Home's answer shows every note (#4269); letting go of one home answered it holds is the next step, with the coordinator's word.",
+          "Home's answer shows every note (#4269); letting go of one home answered it holds is #4277's next step for it.",
         loses:
           "Away from home, the notes past the copy's bytes, and which note a spoken take was said for.",
       },

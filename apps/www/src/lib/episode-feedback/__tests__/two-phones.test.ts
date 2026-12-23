@@ -218,6 +218,10 @@ describe("EN1: a note left on one phone shows on the other", () => {
     b.own.push(note("bee", 2))
     await b.read()
     expect(b.sees()).toEqual(["ay", "bee"])
+    // The app starting, its pairing not read yet: what it kept still shows.
+    b.paired.now = { kind: "reading" }
+    expect(b.sees()).toEqual(["ay", "bee"])
+    expect(b.ended()).toBeNull()
     b.paired.now = { kind: "unpaired" }
     expect(b.sees()).toEqual(["bee"])
     expect(b.ended()?.kind).toBe("unpaired")

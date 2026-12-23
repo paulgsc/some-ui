@@ -25,7 +25,10 @@ const all = [
   ...strings(DESTINATION_WORDS),
   ...strings(FEEDBACK_WORDS),
   ...[0, 1, 134_000, 3_725_000].map(FEEDBACK_WORDS.at),
-  ...[1, 2].map(FEEDBACK_WORDS.onThis),
+  ...[0, 1, 2].flatMap((n) => [
+    FEEDBACK_WORDS.onThis(n, true),
+    FEEDBACK_WORDS.onThis(n, false),
+  ]),
   FEEDBACK_WORDS.day("2026-11-14T03:01:00.000Z", "2026-11-14"),
   FEEDBACK_WORDS.day("2025-11-14T03:01:00.000Z", "2026-11-14"),
   FEEDBACK_WORDS.home.notYet(["Cards essays", "The Rust Rounds essay"]),

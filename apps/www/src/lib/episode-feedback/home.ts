@@ -1,4 +1,3 @@
-import { z } from "zod"
 /**
  * The notes home keeps on the feeds' episodes (SFEED6, #2745), as the phone
  * reads them (#4269): `GET /feeds/:feed/notes` for each feed (paulgsc/server
@@ -6,6 +5,7 @@ import { z } from "zod"
  * gave it (`./home-notes`). What each answer comes to is pure, so every
  * answer is held by a test.
  */
+import { z } from "zod"
 
 import type { Feed } from "@/lib/feeds"
 import { FEEDS } from "@/lib/feeds"
@@ -52,7 +52,7 @@ export function everyNote(
 ): EveryNote {
   const home = held.flatMap((record) => noteFromHome(record) ?? [])
   const byId = new Map(
-    [...own, ...home.map(({ note }) => note)].map((note) => [note.id, note])
+    [...home.map(({ note }) => note), ...own].map((note) => [note.id, note])
   )
   return {
     notes: [...byId.values()].sort(

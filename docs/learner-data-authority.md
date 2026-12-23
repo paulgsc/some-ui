@@ -620,8 +620,8 @@ declared (checked by reading every call site and by the tests named).
   SFEED12, #2757), Studio's Feedback page and an episode's page
   (`lib/episode-feedback/home-notes`, through
   `lib/home-link/episode-notes-read`'s `keep`: one `GET /feeds/:feed/notes`
-  per feed as either page opens, as the app comes back to the front with one
-  open and on a drag down, sending nothing of the phone's, asking again a
+  per feed as Feedback opens or an episode's video is ready to play, as the
+  app comes back to the front with one open and on a drag down, sending nothing of the phone's, asking again a
   second later while the link is busy, at most ten times and not once the
   app has left the front; SFEED6, #2745, #4269), aph's screens
   (`components/aph/device-aph-lane.tsx`, through `lib/home-link/aph`'s

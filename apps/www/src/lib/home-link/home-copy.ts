@@ -264,13 +264,16 @@ export function withAnswer<P>(
   }
   // Of two it takes under one key, home's last alone.
   const taken = new Map(answer.filter(spec.takes).map((r) => [keyOf(r), r]))
-  const held = within(
-    [
-      ...copy.held.filter((r) => !onPage(page, keyOf(r))),
-      ...[...taken].flatMap(([key, r]) => (isSame(key) ? [] : [r])),
-    ],
-    spec
-  )
+  const fresh = new Map([...taken].filter(([key]) => !isSame(key)))
+  // Each in the place it had, so an answer that moves nothing changes nothing.
+  const placed = copy.held.flatMap((r) => {
+    const key = keyOf(r)
+    if (!onPage(page, key)) return [r]
+    const now = fresh.get(key)
+    fresh.delete(key)
+    return now === undefined ? [] : [now]
+  })
+  const held = within([...placed, ...fresh.values()], spec)
   const stays = new Set(held.map(keyOf))
   const versionOf = spec.versionOf ?? ((key: string): string => key)
   const listed = new Set([...given.keys()].map(versionOf))

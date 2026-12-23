@@ -51,6 +51,7 @@ import {
   episodeNotesMoved,
   homeNotes,
   notesAnswered,
+  wasHeard,
   watchNotes,
 } from "@/lib/episode-feedback/home-notes"
 import type { Feed } from "@/lib/feeds"
@@ -169,6 +170,7 @@ export const EpisodeNote = ({
   const { draft } = useSyncExternalStore(player.subscribe, player.getSnapshot)
   const [kept, setKept] = useState(0)
   const notes = notesOn(useEveryNote().notes, feed, episode)
+  const end = useSyncExternalStore(homeNotes.subscribe, homeNotes.ended)
   const phone = libraryTakes()
   // A take under way: the note waits for it, so it can name it.
   const recording = useTakePattern(phone.pattern).take.kind !== "idle"
@@ -189,7 +191,7 @@ export const EpisodeNote = ({
         </Notice>
       )}
       <p className="text-muted-foreground text-sm">
-        {WORDS.onThis(notes.length)}
+        {WORDS.onThis(notes.length, wasHeard(end, feed))}
       </p>
       {draft.kind === "closed" ? (
         <Button size="sm" variant="outline" onClick={player.noteHere}>
@@ -315,10 +317,9 @@ export const FeedbackNotes = ({ none }: { none: string }): JSX.Element => {
   const line = homeLine(end, notes)
   if (notes.length === 0) {
     // None is said only once home was heard, or there is no home to ask.
-    const isKnown = end?.kind === "read" || end?.kind === "unpaired"
     return (
       <p className="text-muted-foreground text-sm">
-        {isKnown ? none : (line ?? WORDS.reading)}
+        {wasHeard(end) ? none : (line ?? WORDS.reading)}
       </p>
     )
   }

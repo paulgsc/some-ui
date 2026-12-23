@@ -9,6 +9,7 @@ import { cleanup, render, screen } from "@testing-library/react"
 import { afterEach, expect, it, vi } from "vitest"
 
 import { episodeFeedback, FEEDBACK_WORDS } from "@/lib/episode-feedback"
+import { FEEDS } from "@/lib/feeds"
 import type { Pairing } from "@/lib/home-link"
 import type { Asked } from "@/lib/home-link/while-busy"
 
@@ -38,6 +39,8 @@ vi.mock("@/lib/home-link/episode-notes-read", () => ({
   askEpisodeNotes: (feed: string): Promise<Asked> => link.ask(feed),
 }))
 
+const { homeNotes, wasHeard } =
+  await import("@/lib/episode-feedback/home-notes")
 const { FeedbackNotes } = await import("@/components/studio/episode-feedback")
 
 const NOTE = {
@@ -74,6 +77,16 @@ it("says it is looking, then why it can't, and none only once home says so", asy
   })
   expect(screen.queryByText(NONE)).toBeNull()
   page.unmount()
+  // Home answering with nothing this phone can read is no "none" either.
+  link.ask = (): Promise<Asked> =>
+    Promise.resolve({ kind: "answered", answer: { status: 500, body: "" } })
+  const unread = render(<FeedbackNotes none={NONE} />)
+  await vi.waitFor(() => {
+    expect(homeNotes.ended()?.passed).toHaveLength(FEEDS.length)
+  })
+  expect(screen.getByText(FEEDBACK_WORDS.home.away)).toBeTruthy()
+  expect(screen.queryByText(NONE)).toBeNull()
+  unread.unmount()
   link.ask = answers([])
   render(<FeedbackNotes none={NONE} />)
   expect(await screen.findByText(NONE)).toBeTruthy()
@@ -103,4 +116,17 @@ it("lists the other phone's note beside this phone's, each saying where it is", 
   expect(rows[0]).toMatch(/Too long.*Only on home · Since /)
   expect(rows[1]).toMatch(/Pacing/)
   expect(rows[1]).toContain("Only on this phone · It goes home on its own.")
+})
+
+it("counts an episode's notes as all there are only once home was heard on its feed", () => {
+  const passed = [{ page: "report", kind: "unreadable" }] as const
+  expect(wasHeard(null, "call")).toBe(false)
+  expect(wasHeard({ kind: "away", passed: [] }, "call")).toBe(false)
+  expect(wasHeard({ kind: "read", passed }, "call")).toBe(true)
+  expect(wasHeard({ kind: "read", passed }, "report")).toBe(false)
+  expect(wasHeard({ kind: "read", passed })).toBe(false)
+  expect(
+    wasHeard({ kind: "read", passed: [{ page: "call", kind: "older" }] })
+  ).toBe(true)
+  expect(wasHeard({ kind: "unpaired", passed: [] })).toBe(true)
 })

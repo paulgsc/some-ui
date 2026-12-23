@@ -92,13 +92,25 @@ export const homeNotes = notesCopy({
   ask: askEpisodeNotes,
 })
 
+/**
+ * Whether the last read heard home on `feed` (every feed, absent): what a
+ * screen shows of its notes is then all there are. A feed home keeps no
+ * notes on yet was heard, and so was everything with no home to ask.
+ */
+export const wasHeard = (end: NotesEnd | null, feed?: Feed): boolean =>
+  end?.kind === "unpaired" ||
+  (end?.kind === "read" &&
+    !end.passed.some(
+      ({ page, kind }) =>
+        kind === "unreadable" && (feed === undefined || page === feed)
+    ))
+
 /** What a drag down reads again while a screen shows notes. */
 const notesRefresher: Refresher = {
   what: FEEDBACK_WORDS.pull,
   checkAgain: async () => {
     await homeNotes.refresh()
-    const kind = homeNotes.ended()?.kind
-    if (kind !== "read" && kind !== "unpaired")
+    if (!wasHeard(homeNotes.ended()))
       throw new Error("home's notes couldn't be read just now")
   },
 }
