@@ -46,6 +46,10 @@ export const RecordingsRoute = forwardRef<
 RecordingsRoute.displayName = "RecordingsRoute"
 
 /** The same by a figure's page (`pageOfView`), for `FigureCard`. */
-export const RecordingsLink: PageLink<string> = ({ page, ...link }) => (
+const RecordingsLink: PageLink<string> = ({ page, ...link }) => (
   <RecordingsRoute view={viewOfPage(RECORDINGS, page)} {...link} />
 )
+
+/** `RecordingsLink` in the build that carries the page; elsewhere none (A3). */
+export const recordingsLink = (): PageLink<string> | undefined =>
+  hasAudience("apk") ? RecordingsLink : undefined

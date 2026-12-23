@@ -4,7 +4,7 @@ import { keepStudioUseStores } from "@/routes/_dashboard/_apk/-studio-use-stores
 import { createFileRoute } from "@tanstack/react-router"
 
 import { takeAbout } from "@/lib/take-about"
-import { DeviceRecordings } from "@/components/settings/device-my-data"
+import { DeviceRecordings } from "@/components/settings/device-my-data-recordings"
 
 // Studio's stores for what uses each take (INUSE): an `if` statement, which
 // the route's code splitting keeps in both its chunks; an expression

@@ -23,6 +23,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 import type { DeleteSheet, MyDataState, Receipt } from "@/lib/my-data"
 import type { RecordingsView } from "@/lib/my-data/collection"
+import { NOT_ARRIVED } from "@/lib/my-data/collection"
 import { endOf } from "@/lib/my-data/deleting"
 import { KEPT_WAYS } from "@/lib/my-data/kept-ways"
 import type { HomeReading, KindItem, KindView } from "@/lib/my-data/model"
@@ -52,13 +53,15 @@ import type { TakeUse } from "@/lib/take-uses"
 import { NO_USES, USE_WORDS, whatLoses } from "@/lib/take-uses"
 import {
   DeviceMyData,
-  DeviceRecordings,
   MyDataOverview,
-  MyDataReceipts,
-  MyDataRecordings,
 } from "@/components/settings/device-my-data"
 import { GrowthLine } from "@/components/settings/device-my-data-charts"
 import { DeleteSheetView } from "@/components/settings/device-my-data-delete"
+import { MyDataReceipts } from "@/components/settings/device-my-data-receipts"
+import {
+  DeviceRecordings,
+  MyDataRecordings,
+} from "@/components/settings/device-my-data-recordings"
 
 const runtime = vi.hoisted(
   (): {
@@ -1469,6 +1472,12 @@ describe("on the phone", () => {
     rerender(at({ week: "2026-10-26" }))
     // Narrower, it is the same page to home: nothing more is asked.
     expect(runtime.open).toHaveBeenCalledTimes(1)
+    // What hasn't reached home is this phone's alone: home's list isn't read.
+    rerender(at({ arrived: NOT_ARRIVED }))
+    expect(runtime.open).toHaveBeenLastCalledWith(
+      { at: "recordings", of: "studio", phoneOnly: true },
+      null
+    )
   })
 
   it("names a kind that doesn't exist, and reads nothing for it", () => {

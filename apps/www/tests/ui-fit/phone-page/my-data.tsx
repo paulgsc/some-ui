@@ -24,11 +24,9 @@ import type { PhoneRoom, RoomSnapshot } from "@/lib/phone-room/runtime"
 import type { AboutSources } from "@/lib/take-about/model"
 import { NO_SOURCES } from "@/lib/take-about/model"
 import { LaneFigures } from "@/components/settings/device-lane-figures"
-import {
-  MyDataOverview,
-  MyDataReceipts,
-  MyDataRecordings,
-} from "@/components/settings/device-my-data"
+import { MyDataOverview } from "@/components/settings/device-my-data"
+import { MyDataReceipts } from "@/components/settings/device-my-data-receipts"
+import { MyDataRecordings } from "@/components/settings/device-my-data-recordings"
 import { DevicePhoneRoom } from "@/components/settings/device-phone-room"
 
 const NOW = new Date("2026-11-02T12:00:00Z")

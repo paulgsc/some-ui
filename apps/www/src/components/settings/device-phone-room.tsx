@@ -15,7 +15,7 @@
 import type { JSX } from "react"
 import { useEffect, useSyncExternalStore } from "react"
 import { formatSize } from "@some-ui/core-utils"
-import type { Figure, PageLink } from "@some-ui/shared"
+import type { Figure } from "@some-ui/shared"
 import { FigureCard, pageOfView, Reading, RoomPageLink } from "@some-ui/shared"
 import type { TakePlace } from "@some-ui/voice-capture"
 
@@ -31,8 +31,8 @@ import { viewOf } from "@/lib/phone-room/model"
 import { LEAVES, PHONE_ROOM as W, UNCOUNTED } from "@/lib/phone-room/words"
 import { screenRefreshers } from "@/lib/pull-refresh/refreshers"
 import { KeptLink } from "@/components/settings/device-kept-link"
-import { MyDataHeading } from "@/components/settings/device-my-data"
-import { RecordingsLink } from "@/components/settings/device-recordings-link"
+import { MyDataHeading } from "@/components/settings/device-my-data-parts"
+import { recordingsLink } from "@/components/settings/device-recordings-link"
 
 /** What a kind's copies kept at `place` are called: home's here are second copies. */
 const placeName = (place: TakePlace): string =>
@@ -51,10 +51,6 @@ const opens = (view: RecordingsView): Figure<string>["opens"] => ({
   kind: "open",
   page: pageOfView(view),
 })
-
-/** My data's pages, in a build that carries them (A3). */
-const recordingsLink = (): PageLink<string> | undefined =>
-  hasAudience("apk") ? RecordingsLink : undefined
 
 /** A phone's own copy is never "set aside": that is home's word. */
 const isPlace = (where: Where): where is TakePlace => where !== "aside"
