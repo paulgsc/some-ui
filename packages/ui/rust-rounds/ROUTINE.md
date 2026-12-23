@@ -116,14 +116,16 @@ outside the checkout as `<run>`.
 6. **Reply to reflections,** even when nothing above was owed: any that is
    due and still unanswered, by "Replying to reflections" under "On call",
    in a new `<run>` of its own. Home's ringer may be off, or have given up
-   on one it heard late. Then go on to step 7.
+   on one it heard late. A run that "Before you start" stops does none of
+   this. Then go on to step 7.
 7. **Summarize:** list each file put with its answer, each week `waiting`
    and why, each focus folded and its ticket, any focus left for a later
    Monday (`notFolded`, offered again while home's index holds its week) or
    that home heard nothing in (`unheardFocus`), any
    pasted error the bundle couldn't seed (`notSeeded`), each reflection
    replied to, refused, waiting or answered `409`, and anything you
-   skipped. If nothing was owed, say so in one line.
+   skipped. If no week or essay was owed and no reflection was due, say so
+   in one line.
 
 ### The week's readings
 
@@ -712,7 +714,7 @@ This needs no rustc and no clone of the server.
    plain words), what home heard them say, and its whole ticket, so you know
    what to keep back. It also says which can have no reply, and
    which wait because home hasn't heard them yet: leave both to the
-   commands. With none due and none refused, stop here.
+   commands. With none due and none refused, skip the steps below.
 2. Write `<run>/reply.json`, one reply for each in `due`:
    `{"schema":"some-ui.rust-reply-values/1","replies":[{"ask","reply":["…"]}]}`,
    `ask` its stamp. What home heard is speech: it holds slips and misheard
