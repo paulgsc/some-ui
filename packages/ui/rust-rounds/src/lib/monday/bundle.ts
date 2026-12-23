@@ -469,7 +469,7 @@ function answersOf(
   return { ok: true, tickets }
 }
 
-/** What the owner said about a pasted error, when home made it out. */
+/** What the owner said in a take, when home made it out. */
 const saidOf = (hearing: Heard | undefined): string | null =>
   hearing?.hearing === "heard" ? hearing.text : null
 
@@ -480,9 +480,12 @@ const saidOf = (hearing: Heard | undefined): string | null =>
  * a thought on a reading. The records are every final week home's index
  * holds (the newest four), whether or not its essay is owed, so one home
  * heard after its own Monday is read the next. One home hasn't heard, or
- * made nothing out in, is left out. A focus is given until a ticket names it (`fociToFold`). Held by
- * heard-late.test.ts, over what was said, when home heard it and whether the
- * week's essay is written.
+ * made nothing out in, is left out, never given as null. Two waits: what was
+ * said about a pasted error goes with its seed the Monday its week's essay is
+ * written, and a run that finds next week already in the mailbox shapes
+ * nothing, so gives nothing. A focus is given until a ticket names it
+ * (`fociToFold`). Held by heard-late.test.ts, over what was said, when home
+ * heard it and whether the week's essay is written.
  */
 
 /** What was in the way at a step of any final week (RR33), each naming its week (HRL1). */

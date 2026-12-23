@@ -23,7 +23,11 @@ const AT = "2026-11-14T20:12:00.000Z"
 const WORDS = "What the owner said, whenever home heard it."
 const NOTE = "note-late"
 
-const HELD: WeekRecord = WeekRecordSchema.parse(SAMPLE_RECORDS[0])
+/** The sample week's record with nothing said but its answers. */
+const HELD: WeekRecord = {
+  ...WeekRecordSchema.parse(SAMPLE_RECORDS[0]),
+  pastes: [],
+}
 
 /** The week's record with one thing said in `note-late`, for each kind no essay carries. */
 const SAID: Readonly<Record<string, WeekRecord>> = {
@@ -46,7 +50,7 @@ const SAID: Readonly<Record<string, WeekRecord>> = {
   "a focus": { ...HELD, focus: [{ at: AT, take: NOTE, recordedAt: AT }] },
 }
 
-const heardAs = (verdict: "garbled" | null): MailboxFile => ({
+const heardAs = (verdict: "garbled" | "nothing_said" | null): MailboxFile => ({
   name: `transcript-${NOTE}-1.json`,
   body: {
     ...TranscriptSchema.parse(SAMPLE_TRANSCRIPTS[0]?.body),
@@ -66,12 +70,12 @@ const ESSAY = {
   waiting: { brief: SAMPLE_BRIEF, transcripts: SAMPLE_TRANSCRIPTS.slice(1) },
 } as const
 
-/** How many times a run gives the words: in next week's frame, and in an essay's part. */
+/** How many times a run gives the words, in next week's frame and in an essay's part, and what it lists as said, words or not. */
 const given = (
   record: WeekRecord,
   essay: keyof typeof ESSAY,
   late: ReadonlyArray<MailboxFile>
-): { next: number; essays: number } => {
+): { next: number; essays: number; listed: number } => {
   const { brief, transcripts } = ESSAY[essay]
   const { bundle } = prepare({
     now: SAMPLE_NOW,
@@ -84,7 +88,12 @@ const given = (
   expect(bundle.waiting.length).toBe(essay === "waiting" ? 1 : 0)
   const times = (of: unknown): number =>
     JSON.stringify(of).split(WORDS).length - 1
-  return { next: times(bundle.next), essays: times(bundle.essays) }
+  const { inTheWay, pastesSaid, reflections, focus } = bundle.next
+  return {
+    next: times(bundle.next),
+    essays: times(bundle.essays),
+    listed: [inTheWay, pastesSaid, reflections, focus].flat().length,
+  }
 }
 
 describe("HRL1: what the owner said reaches a Monday however late home hears it", () => {
@@ -94,14 +103,23 @@ describe("HRL1: what the owner said reaches a Monday however late home hears it"
       // what was said about it goes with it then.
       const waits = record.pastes[0]?.note === NOTE && essay === "waiting"
       it(`gives ${what} ${waits ? "with its error, not before," : "once"}, its week's essay ${essay}`, () => {
-        expect(given(record, essay, [])).toEqual({ next: 0, essays: 0 })
-        expect(given(record, essay, [heardAs("garbled")])).toEqual({
-          next: 0,
-          essays: 0,
-        })
+        // Not heard yet, or nothing made out: not listed at all, never as a null.
+        for (const late of [
+          [],
+          [heardAs("garbled")],
+          [heardAs("nothing_said")],
+        ])
+          expect(given(record, essay, late)).toEqual({
+            next: 0,
+            essays: 0,
+            listed: 0,
+          })
+        // A seed carries what was said about it, on the seed itself.
+        const seeded = record.pastes[0]?.note === NOTE && essay === "owed"
         expect(given(record, essay, [heardAs(null)])).toEqual({
           next: waits ? 0 : 1,
           essays: 0,
+          listed: waits || seeded ? 0 : 1,
         })
       })
     }
