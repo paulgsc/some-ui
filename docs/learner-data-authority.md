@@ -624,7 +624,7 @@ declared (checked by reading every call site and by the tests named).
   opens, or `GET /rust-round-log/sessions` as Rust Rounds opens, and again
   each time the app comes back to the front while it is open, then one `GET`
   of each session listed that this phone neither played nor has read as it
-  is now, sending nothing of the phone's but the id home listed; HS4, #4050),
+  is now, at most `A_READ` a read, held while home is away (AW1), sending nothing of the phone's but the id home listed; HS4, #4050),
   the routine's replies to what the owner said on a Rust
   Rounds week's readings (`@some-ui/rust-rounds`' week, through
   `week-record`'s `askRustWeekReplies` and its `keep`, a read on its own: one

@@ -29,6 +29,7 @@ import { homeRefresher } from "./pull"
 import { servesRefresher, watchServes } from "./serves"
 import type { Serves } from "./serves-model"
 import { servesRun } from "./serves-now"
+import { inFront } from "./visibility"
 import type { LaneView } from "./words"
 import { laneView, WORDS } from "./words"
 
@@ -110,8 +111,7 @@ const LINK_PORTS: Omit<KeptPorts, "exchange"> = {
   pairing: () => pairing(),
   homeBusy: busyNow,
   stopping: () => drainStopping(homeLink().getSnapshot()),
-  inFront: () =>
-    typeof document === "undefined" || document.visibilityState === "visible",
+  inFront,
   now: LINK_CLOCK.now,
 }
 

@@ -68,7 +68,7 @@ export type RustRoundsPorts = {
   /**
    * The sessions other phones on the same home played, as home last gave
    * them (HS4, #4050): the same array while nothing changed. Read as the
-   * screen shows and before each thing the person does, never between, so
+   * session opens and before each thing the person does, never between, so
    * nothing home says moves the screen under them (C2851). Absent where no
    * home is.
    */
@@ -235,6 +235,9 @@ export function createRustRounds(ports: RustRoundsPorts): RustRoundsRuntime {
     }
   }
 
+  // Before the first paint, so the menu opens on what both phones played.
+  hearHome()
+
   return {
     getSnapshot: () => state,
     subscribe(listener): () => void {
@@ -288,7 +291,6 @@ export function createRustRounds(ports: RustRoundsPorts): RustRoundsRuntime {
       }
       const stopHeld = ports.store.subscribe(hear)
       hear()
-      hearHome()
       return (): void => {
         stopHeld()
         stopVisibility()

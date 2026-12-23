@@ -17,6 +17,13 @@ export function onFront(
   return () => doc.removeEventListener("visibilitychange", changed)
 }
 
+/** Runs `refresh` now and each time the app comes back to the front, until the returned stop. */
+export function whileOpen(refresh: () => Promise<void>): () => void {
+  const again = (): void => void refresh()
+  again()
+  return onFront(again)
+}
+
 /**
  * The app going to the background, for the runtime's stop (LA8): a sync
  * that starts while the app is already hidden (it went there while the

@@ -160,7 +160,7 @@ export type HomeSpoken = z.infer<typeof HomeSpokenSchema>
 /** An event this phone knows: its own, or one home gave of another phone's. */
 export const KnownEventSchema = z.union([SessionEventSchema, HomeSpokenSchema])
 type KnownEvent = z.infer<typeof KnownEventSchema>
-/** What the screens read: every session known, whichever phone played it. */
+/** What the screens read: every session known, whichever phone played it, in time order. */
 export type KnownLog = ReadonlyArray<KnownEvent>
 
 /** `log` in the order its events happened: the store lays it out session by session. */

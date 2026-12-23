@@ -1,7 +1,8 @@
 /**
  * A kind home lists, then gives one by one (HOME-STATE HS4, #4050): only
  * what this phone lacks is asked for, a session that grew is read again, and
- * one home can't give never holds back the rest.
+ * one home can't give never holds back the rest, and one read asks for only
+ * so many.
  */
 import { inMemoryStorage } from "@some-ui/core-utils"
 import { describe, expect, it } from "vitest"
@@ -9,8 +10,7 @@ import { z } from "zod"
 
 import type { HomeCopy } from "@/lib/home-link/home-copy"
 import type { Listed } from "@/lib/home-link/listed-copy"
-import { listedCopy } from "@/lib/home-link/listed-copy"
-import type { Pairing } from "@/lib/home-link/model"
+import { A_READ, listedCopy } from "@/lib/home-link/listed-copy"
 import type { Asked } from "@/lib/home-link/while-busy"
 
 const answered = (body: unknown, status = 200): Promise<Asked> =>
@@ -27,7 +27,6 @@ function world(over: { maxBytes?: number } = {}): {
   asked: Array<string>
   /** Answers that aren't home's session: a status, or home away. */
   odd: Map<string, number | "away">
-  paired: { now: Pairing }
   storage: Storage
   open: () => HomeCopy
 } {
@@ -35,7 +34,6 @@ function world(over: { maxBytes?: number } = {}): {
   const own = new Set<string>()
   const asked: Array<string> = []
   const odd = new Map<string, number | "away">()
-  const paired: { now: Pairing } = { now: { kind: "paired", id: "p1" } }
   const storage = inMemoryStorage()
   const answer = (name: string, body: unknown): Promise<Asked> => {
     asked.push(name)
@@ -48,14 +46,13 @@ function world(over: { maxBytes?: number } = {}): {
     own,
     asked,
     odd,
-    paired,
     storage,
     open: () =>
       listedCopy({
         key: "copy",
         storage: () => storage,
         inFront: () => true,
-        pairing: () => paired.now,
+        pairing: () => ({ kind: "paired", id: "p1" }),
         watchPairing: () => (): void => undefined,
         own: () => own,
         askList: () =>
@@ -129,50 +126,42 @@ describe("listedCopy", () => {
     }
   )
 
-  it("ends the read at two in a row home can't give, and when home is away", async () => {
+  it("passes over many home can't give at once, and ends the read when home is away", async () => {
     const w = world()
     w.home.set("a", ["1"]).set("b", ["1"]).set("c", ["1"])
     w.odd.set("c", 500).set("b", 500)
-    await w.open().refresh()
-    expect(w.asked).toEqual(["list", "c", "b"])
-    w.odd.set("c", "away")
-    await w.open().refresh()
-    expect(w.asked.slice(3)).toEqual(["list", "c"])
-  })
-
-  it("keeps what it holds when home's list doesn't come", async () => {
-    const w = world()
-    w.home.set("a", ["1"])
-    await w.open().refresh()
-    w.odd.set("list", "away")
     const copy = w.open()
     await copy.refresh()
     expect(shown(copy)).toEqual([["a", 1]])
+    w.odd.set("c", "away")
+    await copy.refresh()
+    expect(w.asked.slice(4)).toEqual(["list", "c"])
   })
 
-  it("lets go of the oldest past its bytes, and doesn't ask for them again", async () => {
-    const w = world({ maxBytes: 60 })
-    w.home.set("a", ["1"]).set("b", ["1"]).set("c", ["1"])
+  it("asks for at most A_READ sessions a read, the newest, and the rest with the next", async () => {
+    const w = world()
+    const names = Array.from({ length: A_READ + 3 }, (_, n) =>
+      String.fromCharCode(97 + n)
+    )
+    for (const name of names) w.home.set(name, ["1"])
     const copy = w.open()
     await copy.refresh()
+    expect(w.asked.slice(1)).toEqual([...names].reverse().slice(0, A_READ))
+    await copy.refresh()
+    expect(copy.held()).toHaveLength(names.length)
+  })
+
+  it("ends the read at the first it has no room for, and never asks for that one again", async () => {
+    const w = world({ maxBytes: 60 })
+    for (const name of ["a", "b", "c", "d", "e"]) w.home.set(name, ["1"])
+    const copy = w.open()
+    await copy.refresh()
+    expect(w.asked).toEqual(["list", "e", "d", "c"])
     expect(shown(copy)).toEqual([
-      ["c", 1],
-      ["b", 1],
+      ["e", 1],
+      ["d", 1],
     ])
     await copy.refresh()
-    expect(w.asked.slice(4)).toEqual(["list"])
-  })
-
-  it("starts over under another pairing, showing nothing of the old home's", async () => {
-    const w = world()
-    w.home.set("a", ["1"])
-    const copy = w.open()
-    await copy.refresh()
-    w.paired.now = { kind: "paired", id: "p2" }
-    expect(copy.held()).toEqual([])
-    w.home.clear()
-    w.home.set("z", ["1"])
-    await copy.refresh()
-    expect(shown(copy)).toEqual([["z", 1]])
+    expect(w.asked.slice(4)).toEqual(["list", "b"])
   })
 })

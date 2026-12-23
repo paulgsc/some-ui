@@ -10,6 +10,9 @@ import { homeLink } from "./index"
 import type { Asked } from "./while-busy"
 import { asked } from "./while-busy"
 
+/** Asked as a screen opens, not by the person: held while home is away (AW1). */
+const ON_ITS_OWN = { onItsOwn: true } as const
+
 const sessionPath = (session: string): string =>
   `/leetype/sessions/${encodeURIComponent(session)}/events`
 
@@ -18,18 +21,27 @@ const sittingPath = (id: string): string =>
 
 /** Asks home once for its list of LeetType's sessions; never rejects. */
 export const askLeetypeSessions = (): Promise<Asked> =>
-  asked(() => homeLink().keep((send) => send("GET", "/leetype/sessions")))
+  asked(() =>
+    homeLink().keep((send) => send("GET", "/leetype/sessions"), ON_ITS_OWN)
+  )
 
 /** Asks home once for one LeetType session; never rejects. */
 export const askLeetypeSession = (session: string): Promise<Asked> =>
-  asked(() => homeLink().keep((send) => send("GET", sessionPath(session))))
+  asked(() =>
+    homeLink().keep((send) => send("GET", sessionPath(session)), ON_ITS_OWN)
+  )
 
 /** Asks home once for its list of the cards' sittings; never rejects. */
 export const askRoundSittings = (): Promise<Asked> =>
   asked(() =>
-    homeLink().keep((send) => send("GET", "/rust-round-log/sessions"))
+    homeLink().keep(
+      (send) => send("GET", "/rust-round-log/sessions"),
+      ON_ITS_OWN
+    )
   )
 
 /** Asks home once for one sitting; never rejects. */
 export const askRoundSitting = (id: string): Promise<Asked> =>
-  asked(() => homeLink().keep((send) => send("GET", sittingPath(id))))
+  asked(() =>
+    homeLink().keep((send) => send("GET", sittingPath(id)), ON_ITS_OWN)
+  )

@@ -1,7 +1,7 @@
 import type { KeyedStorage } from "@some-ui/core-utils"
 import { localStorageOrNull } from "@some-ui/core-utils"
 
-import { withHome } from "./home"
+import { eventsFromHome, withHome } from "./home"
 import type { KnownLog, SessionEvent, SessionLog } from "./model"
 import { SessionEventSchema } from "./model"
 import { appendStored, openStored } from "./stored"
@@ -67,9 +67,10 @@ export function createSessionLogStore(
   const opened = storage ? openStored(storage) : null
   const sessions = new Map(opened ?? [])
   const writable = opened === null ? null : storage
+  const others = eventsFromHome(fromHome)
   const kept = (): SessionLogSnapshot => {
     const log = [...sessions.values()].flat()
-    return { log, known: withHome(log, fromHome), problem: null }
+    return { log, known: withHome(log, others), problem: null }
   }
   let snapshot = kept()
   const listeners = new Set<() => void>()

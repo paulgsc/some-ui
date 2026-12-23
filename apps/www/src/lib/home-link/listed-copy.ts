@@ -5,13 +5,14 @@
  *
  * - A read asks for home's list, then for each session the list names that
  *   this phone neither holds itself nor has read as it is now, newest first,
- *   one request each. `mark` is what the list says of a session that moves
- *   when the session grows (its count of events, its hash), so one still
- *   being played on another phone is read again once it has grown, and one
- *   that hasn't costs nothing.
+ *   one request each and at most `A_READ` of them, so a phone's first read
+ *   of a long history never holds the link from what the person does next;
+ *   the older ones come with the next reads. `mark` is what the list says of
+ *   a session that moves when the session grows (its count of events, its
+ *   hash), so one still being played on another phone is read again once it
+ *   has grown.
  * - Each session read is remembered by its mark even past the bytes the copy
- *   keeps, so what the copy let go is not asked for at every read.
- * - One home can't give is passed over (`apart`).
+ *   keeps, so what the copy let go is not asked for again.
  */
 import { isRecord } from "@some-ui/core-utils"
 import type { z } from "zod"
@@ -26,29 +27,36 @@ export type Listed = {
   readonly id: string
   /** Moves when the session grows. */
   readonly mark: string
-  /** When it was last added to, or started: what orders the reads. */
+  /** When it was played: the newest is read first. */
   readonly at: string
 }
+
+/** The most sessions one read asks for (C2853): inside the link's burst (`./pace`), with room left in it. */
+export const A_READ = 12
+
+/**
+ * The most each such copy keeps, as JSON (C2852). It shares the page's
+ * storage with this phone's own logs, which it must never crowd out.
+ */
+const LISTED_MAX_BYTES = 512 * 1024
 
 /** Each session read, by its id: the mark it had. */
 type Marks = Readonly<Record<string, string>>
 
 export type ListedSpec = Pick<
   CopySpec<Listed, Marks>,
-  | "key"
-  | "own"
-  | "order"
-  | "maxBytes"
-  | "storage"
-  | "inFront"
-  | "pairing"
-  | "watchPairing"
+  "key" | "own" | "order" | "storage" | "inFront" | "pairing" | "watchPairing"
 > & {
   readonly askList: () => Promise<Asked>
   readonly list: z.ZodType<ReadonlyArray<Listed>>
   readonly askOne: (id: string) => Promise<Asked>
   readonly one: z.ZodType<Held>
+  /** The bytes the copy keeps, for a test. */
+  readonly maxBytes?: number
 }
+
+/** What the app, or a test, hands a kind's copy: all but what the kind says itself. */
+export type ListedPorts = Omit<ListedSpec, "list" | "one" | "order">
 
 const lengthOf = (held: Held): number => JSON.stringify(held).length
 
@@ -65,6 +73,7 @@ export function listedCopy(spec: ListedSpec): HomeCopy {
   const { askList, list, askOne, one, ...ports } = spec
   return homeCopy<Listed, Marks>({
     ...ports,
+    maxBytes: ports.maxBytes ?? LISTED_MAX_BYTES,
     pages: async (through) => {
       const read = await readHome(askList, list, ports.inFront)
       if (read.kind !== "read") return []
@@ -72,6 +81,7 @@ export function listedCopy(spec: ListedSpec): HomeCopy {
       return read.value
         .filter(({ id, mark }) => !own.has(id) && through?.[id] !== mark)
         .sort((a, b) => b.at.localeCompare(a.at))
+        .slice(0, A_READ)
     },
     apart: true,
     ask: ({ id }) => askOne(id),

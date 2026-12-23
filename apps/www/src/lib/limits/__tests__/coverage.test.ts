@@ -47,10 +47,8 @@ const NOT_SHOWN: Readonly<Record<string, string>> = {
   "apps/www/src/lib/clock/record.ts#MAX_APPS":
     "A bound on one stretch of phone use (C2256): a stretch naming more than 24 apps doesn't read, as home holds none, and the phone names at most the 24 it used most (UsageSignal.MAX_APPS). Not a bound on how many stretches are kept.",
   "apps/www/src/lib/clock/usage.ts#USAGE_DAYS": TIME,
-  "apps/www/src/lib/home-link/leetype-copy.ts#MAX_BYTES":
-    "The phone's copy of the LeetType sessions other phones played (HS4, C2852): never the record, which home and the phone that played each keep.",
-  "apps/www/src/lib/home-link/round-log-copy.ts#MAX_BYTES":
-    "The phone's copy of the sittings other phones played of Rust Rounds' cards (HS4, C2852): never the record, which home and the phone that played each keep.",
+  "apps/www/src/lib/home-link/listed-copy.ts#LISTED_MAX_BYTES":
+    "The phone's copies of the LeetType sessions and Rust Rounds sittings other phones played (HS4, C2852): never the record, which home and the phone that played each keep.",
   "apps/www/src/lib/clock/home-records.ts#HOME_COPY_MAX_BYTES":
     "The phone's copy of what home holds of Clock that this phone lacks (TP1, HS1): never the record, which home and the phone that made each keep; Clock's own row shows this phone's.",
   "apps/www/src/lib/clock/record.ts#WORD_MAX":

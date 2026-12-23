@@ -2,7 +2,7 @@ import type {
   KnownLog,
   SessionLedger,
 } from "@leetype/lib/leetype/session-log/model"
-import { byTime, parkedNow } from "@leetype/lib/leetype/session-log/model"
+import { parkedNow } from "@leetype/lib/leetype/session-log/model"
 import type {
   ChoiceScreen,
   SessionFile,
@@ -94,7 +94,7 @@ export function endLines(ledger: SessionLedger, here: Here): EndLines {
   }
 }
 
-/** The session of the file started last: `log` is in the order it happened. */
+/** The session of the file started last. */
 function lastSession(log: KnownLog, fileName: string): string | null {
   let found: string | null = null
   for (const event of log) {
@@ -143,9 +143,6 @@ export function parkedRounds(
   log: KnownLog,
   here: Here
 ): ReadonlyArray<ParkedRound> {
-  // The store lays the log out session by session: time orders sessions,
-  // and a stable sort keeps a session's own order where times tie.
-  const events = byTime(log)
   return parkedNow(log).flatMap(({ file, screen, reading }) => {
     const round = here.file.screens[screen]
     if (file !== here.fileName) return []
@@ -154,7 +151,7 @@ export function parkedRounds(
     // since waits on its reading again.
     let since = -1
     let readAt = -1
-    for (const [index, event] of events.entries()) {
+    for (const [index, event] of log.entries()) {
       if (event.file !== file) continue
       if (
         // A pointer after a correct replay is no new placement.

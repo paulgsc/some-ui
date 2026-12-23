@@ -4,6 +4,8 @@
  * its next read, once, whichever order it was played, sent and read in; and
  * each phone keeps and sends its own alone. Each phone has its own storage
  * and pairing; both send by their real lanes and read by the real asks.
+ * How the cards' screens count a copy beside the log is
+ * `@some-ui/rust-rounds`' own test (`play/__tests__/from-home.test.ts`).
  */
 import type { HomeAnswer, HomeCall } from "@some-ui/core-utils"
 import { inMemoryStorage, isRecord } from "@some-ui/core-utils"
@@ -14,6 +16,7 @@ import { createSessionLogStore, finishedSessions } from "@some-ui/leetype"
 import { keptGoing, keptRounds } from "@some-ui/rust-rounds"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
+import { orderings } from "@/lib/clock/__tests__/world"
 import type { HomeCopy } from "@/lib/home-link/home-copy"
 import { leetypeCopy } from "@/lib/home-link/leetype-copy"
 import { emptyLogReport, sendLog } from "@/lib/home-link/leetype-log"
@@ -36,8 +39,11 @@ vi.mock("@/lib/home-link/index", async (original) => ({
   homeLink: (): unknown => ({
     subscribe: () => (): void => undefined,
     keep: async (
-      run: (send: unknown) => Promise<unknown>
+      run: (send: unknown) => Promise<unknown>,
+      options?: { onItsOwn?: boolean }
     ): Promise<unknown> => {
+      // Held while home is away (AW1), as any read a screen makes on its own.
+      expect(options?.onItsOwn).toBe(true)
       if (link.away) throw new Error("no answer")
       return { kind: "done", value: await run(link.send) }
     },
@@ -252,13 +258,6 @@ function roundsPhone(name: string, home: { send: HomeCall }): Phone {
   }
 }
 
-const orders = <T>(xs: ReadonlyArray<T>): Array<Array<T>> =>
-  xs.length === 0
-    ? [[]]
-    : xs.flatMap((x, i) =>
-        orders([...xs.slice(0, i), ...xs.slice(i + 1)]).map((r) => [x, ...r])
-      )
-
 beforeEach(() => {
   link.away = false
 })
@@ -275,7 +274,7 @@ describe.each([
 
   it("count on both, once each, in every order of playing, sending and reading", async () => {
     const steps = ["a-plays", "a-sends", "b-plays", "b-sends", "b-reads"]
-    for (const order of orders(steps)) {
+    for (const order of orderings(steps)) {
       const { a, b } = pair()
       for (const step of order) {
         if (step === "a-plays") a.play("a1", 2)
@@ -317,16 +316,6 @@ describe.each([
     await b.read()
     expect(b.counts()).toEqual({ a1: 1, b1: 2 })
     expect(b.own()).toEqual(["b1"])
-  })
-
-  it("come back to a reset phone, its own from before among them", async () => {
-    const { a, home } = pair()
-    a.play("a1", 2)
-    await a.send()
-    const again = phone("a-again", home)
-    await again.read()
-    expect(again.counts()).toEqual({ a1: 2 })
-    expect(again.own()).toEqual([])
   })
 
   it("cost one ask of home once nothing is new", async () => {

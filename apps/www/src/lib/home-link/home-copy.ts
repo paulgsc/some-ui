@@ -28,8 +28,9 @@
  *   so this copy classifies no answer itself. Anything but a page `answer`
  *   reads (not paired, away, busy, older, unreadable) ends the read there,
  *   and the next one starts where it ended. Where each page stands alone
- *   (`apart`: one session each), one home can't give is passed over and
- *   asked again by the next read; two in a row end this one.
+ *   (`apart`: one session each, newest first), one home can't give is
+ *   passed over and asked again by the next read, and the first the copy
+ *   has no room for ends the read, since the rest are older.
  * - **Home's, under the pairing it was read under.** A copy names the
  *   pairing it came from, and shows nothing once the phone is unpaired or
  *   paired again (with another home, a reset one, or after the account was
@@ -243,7 +244,6 @@ export function homeCopy<P, C>(spec: CopySpec<P, C>): HomeCopy {
     }
     const asking = spec.pages(current().through)
     const pages = asking instanceof Promise ? await asking : asking
-    let missed = false
     for (const page of pages) {
       if (!still() || !spec.inFront()) return
       const got = await readHome(
@@ -253,11 +253,9 @@ export function homeCopy<P, C>(spec: CopySpec<P, C>): HomeCopy {
       )
       if (got.kind !== "read") {
         const isPassable = got.kind === "unreadable" || got.kind === "older"
-        if (spec.apart !== true || missed || !isPassable) return
-        missed = true
+        if (spec.apart !== true || !isPassable) return
         continue
       }
-      missed = false
       // An answer heard after the pairing changed is the old home's.
       if (!still()) return
       const was = current()
@@ -273,6 +271,9 @@ export function homeCopy<P, C>(spec: CopySpec<P, C>): HomeCopy {
       writeKept(spec.storage(), spec.key, next, read)
       copy = next
       listeners.notify()
+      if (spec.apart !== true) continue
+      const held = new Set(next.held.map((r) => r.id))
+      if (got.value.some((r) => !held.has(r.id))) return
     }
   }
   let running: Promise<void> | null = null

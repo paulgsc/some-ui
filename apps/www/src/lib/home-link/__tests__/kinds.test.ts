@@ -19,7 +19,7 @@ const prefixOf = (route: string): string =>
 describe("HOME_KINDS", () => {
   it("names, for each kind read back, a reader that asks its route", () => {
     const misses = Object.entries(HOME_KINDS).flatMap(([id, kind]) => {
-      if (kind.read.by === "later" || kind.read.by === "none") return []
+      if (!("at" in kind.read)) return []
       const source = readFileSync(join(ROOT, kind.read.at), "utf8")
       return source.includes(prefixOf(kind.read.route))
         ? []

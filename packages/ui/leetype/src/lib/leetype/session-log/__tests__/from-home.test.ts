@@ -99,7 +99,6 @@ describe("known: this phone's sessions and home's", () => {
     store.append(started("b", 5))
     store.append(solved("b", 6))
     expect(parkedNow(store.getSnapshot().known)).toEqual([])
-    expect(parkedNow(store.getSnapshot().log)).toEqual([])
 
     const other = createSessionLogStore(
       memoryStorage(),

@@ -27,9 +27,9 @@ const asRow = (id: string, kind: HomeKind): KindRow => ({
   shape: kind.shape,
   writes: kind.writes,
   read:
-    kind.read.by === "later" || kind.read.by === "none"
-      ? { route: kind.read.route, at: null }
-      : { route: kind.read.route, at: kind.read.at },
+    "at" in kind.read
+      ? { route: kind.read.route, at: kind.read.at }
+      : { route: kind.read.route, at: null },
 })
 
 const kinds = Object.entries(HOME_KINDS).map(([id, kind]) => asRow(id, kind))

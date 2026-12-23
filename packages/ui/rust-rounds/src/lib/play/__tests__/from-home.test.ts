@@ -107,6 +107,23 @@ describe("cards another phone played", () => {
     expect(ports.copied[0]).toContain("#### indexing-01, card b")
   })
 
+  it("leave a round this phone never took to be taken here, though the other played it", () => {
+    const round = { ...INDEXING_01, id: "indexing-02" }
+    const played = sitting(["a"])
+    const text = JSON.stringify(played).replaceAll("indexing-01", round.id)
+    const { runtime } = openedWith([JSON.parse(text)])
+    runtime.dispatch({ type: "tutor" })
+    runtime.dispatch({
+      type: "reply",
+      text: `\`\`\`json\n${JSON.stringify(round)}\n\`\`\``,
+    })
+    runtime.dispatch({ type: "takeReply" })
+    expect(runtime.getSnapshot().screen).toMatchObject({
+      kind: "tutor",
+      answer: { kind: "taken" },
+    })
+  })
+
   it("are never kept in this phone's log, nor sent home as its own", () => {
     const { ports, runtime } = openedWith([sitting(["a"])])
     runtime.dispatch({ type: "continue" })

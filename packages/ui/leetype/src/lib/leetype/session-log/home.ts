@@ -82,23 +82,26 @@ export type SessionsFromHome = {
   readonly watch: (own: () => ReadonlySet<string>) => () => void
 }
 
+/** The events of `held`, each as home gave it; one this build can't read is passed over. */
+export const eventsFromHome = (held: ReadonlyArray<unknown>): KnownLog =>
+  held.flatMap((each) =>
+    isRecord(each) && Array.isArray(each.events)
+      ? each.events.flatMap((event: unknown) => {
+          const read = KnownEventSchema.safeParse(event)
+          return read.success ? [read.data] : []
+        })
+      : []
+  )
+
 /**
- * This phone's log with every session of `held` it lacks, in the order the
- * events happened. A session is one phone's, so one the log holds is never
- * taken from home as well, and each counts once. An event this build can't
- * read is passed over.
+ * This phone's log with every session of `fromHome` it lacks, in the order
+ * the events happened. A session is one phone's, so one the log holds is
+ * never taken from home as well, and each counts once.
  */
-export function withHome(
-  log: SessionLog,
-  held: ReadonlyArray<unknown>
-): KnownLog {
+export function withHome(log: SessionLog, fromHome: KnownLog): KnownLog {
   const own = new Set(log.map((event) => event.session))
-  const others = held.flatMap((each) => {
-    if (!isRecord(each) || !Array.isArray(each.events)) return []
-    return each.events.flatMap((event: unknown) => {
-      const read = KnownEventSchema.safeParse(event)
-      return read.success && !own.has(read.data.session) ? [read.data] : []
-    })
-  })
-  return byTime<KnownLog[number]>([...log, ...others])
+  return byTime([
+    ...log,
+    ...fromHome.filter((event) => !own.has(event.session)),
+  ])
 }

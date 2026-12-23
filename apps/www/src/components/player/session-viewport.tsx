@@ -89,10 +89,7 @@ const useSessionFilesFromHome =
     ? useHomeSessionFiles
     : (): undefined => undefined
 
-/**
- * The LeetType sessions other phones on this home played (HS4, #4050); only
- * the app pairs with a home.
- */
+/** Only the app pairs with a home. */
 const LEETYPE_SESSIONS = ON_PHONE ? leetypeFromHome() : undefined
 
 /** What the player renders: the bound panels, and a note for a web one. */

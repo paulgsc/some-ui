@@ -179,11 +179,14 @@ function canonical(value: unknown): string {
  * id it names, and the lint checks a refine card's note against it. `held`
  * is the rounds already on the phone: the same round again is
  * `alreadyHeld`, and another round under one of their ids is refused.
+ * `playedHere` is the log without what other phones played: a round only
+ * another phone took and played is still this phone's to take.
  */
 export function intakeReply(
   reply: string,
   log: RoundLog,
-  held: ReadonlyArray<Round> = []
+  held: ReadonlyArray<Round> = [],
+  playedHere: RoundLog = log
 ): ReplyIntake {
   const objects = objectsIn(reply)
   const rounds = objects.filter((object) => shapeOf(object) === "round")
@@ -223,7 +226,11 @@ export function intakeReply(
     violations.push(
       `round id: "${same.id}" is a round already on the phone with other cards; give this round a new id, never reused.`
     )
-  } else if (!again && round.success && roundsPlayed(log).has(round.data.id)) {
+  } else if (
+    !again &&
+    round.success &&
+    roundsPlayed(playedHere).has(round.data.id)
+  ) {
     violations.push(
       `round id: "${round.data.id}" is a round the log already played; give this round a new id, never reused.`
     )
