@@ -7,9 +7,9 @@
  *   kept twice, and one another phone's copy does not take as its own
  *   (`takes`, the kind's `stays`) is not kept at all. Past `maxBytes` the
  *   oldest (`order`) go from the copy, never from the phone's own record,
- *   whose storage this copy shares: home still holds them. When that record
- *   has no other room, the whole copy goes (`./copy-keys`), and the next
- *   start reads it again.
+ *   whose storage this copy shares: home still holds them. When what
+ *   else the phone keeps has no other room, the whole copy goes
+ *   (`./copy-keys`), and the next start reads from the beginning.
  * - **Grow-only, by id.** A record is never edited, so the same id is the
  *   same record; one a kind says can grow (`grows`: a sitting still being
  *   played) is replaced by home's fuller one, in its place. What was kept is

@@ -234,6 +234,7 @@ describe("givesWay", () => {
     s.setItem("own", "123456")
     s.setItem("cache-a", "1234")
     expect(writeRecord(s, "cache-b", "12", text)).toBe(false)
+    expect(writeRecord(s, "cache-b:unreadable:1", "12", text)).toBe(false)
     expect(s.getItem("cache-a")).toBe("1234")
     expect(writeRecord(s, "own", "12345678901", text)).toBe(false)
     expect(s.getItem("own")).toBe("123456")

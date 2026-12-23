@@ -35,7 +35,7 @@ import { inFront } from "./visibility"
 import type { LaneView } from "./words"
 import { laneView, WORDS } from "./words"
 
-// The phone's own record comes before its copies of home's (C2852).
+// What else the phone keeps comes before its copies of home's (C2852).
 givesWay(Object.values(COPY_KEYS))
 
 export type LaneId =

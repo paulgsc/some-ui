@@ -107,7 +107,8 @@ const caches = new Set<string>()
 /**
  * Names `keys` as caches: what another store keeps (home's copy of a record,
  * `apps/www`'s `lib/home-link/copy-keys`), let go whole when storage refuses
- * a record for want of room. A cache's own write lets go of nothing.
+ * any other write made here for want of room. A cache's own write, or the
+ * copy put aside of one that can't be read, lets go of nothing.
  */
 export function givesWay(keys: Iterable<string>): void {
   for (const key of keys) caches.add(key)
@@ -118,7 +119,7 @@ function setWithRoom(storage: KeyedStorage, key: string, text: string): void {
   try {
     storage.setItem(key, text)
   } catch (refused) {
-    const held = caches.has(key)
+    const held = [...caches].some((cache) => key.startsWith(cache))
       ? []
       : [...caches].filter((cache) => storage.getItem(cache) !== null)
     if (held.length === 0) throw refused

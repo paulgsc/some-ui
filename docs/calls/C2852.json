@@ -7,7 +7,7 @@
     "some-ui:apps/www/src/lib/home-link/copy-keys.ts",
     "some-ui:packages/core-utils/src/lib/storage.ts"
   ],
-  "chose": "Each phone keeps at most 512 KiB of the LeetType sessions other phones played, and 512 KiB of the cards' sittings, letting go of the ones played longest ago first (HS4, #4050). It is a copy of home's: home and the phone that played them keep every one, and neither phone's own log has a limit from this: when this phone's own record has no other room, these copies and Clock's go whole, and home is read again at the next start. Past it, a round another phone parked long ago shows as parked only on that phone, and a card played only in an old sitting there reads as new here.",
+  "chose": "Each phone keeps at most 512 KiB of the LeetType sessions other phones played, and 512 KiB of the cards' sittings, letting go of the ones played longest ago first (HS4, #4050). It is a copy of home's: home and the phone that played them keep every one, and neither phone's own log has a limit from this: when this phone's own record, or anything else it keeps, has no other room, these copies and Clock's go whole and are read again from the start at the next one, 8 sessions a read (C2853), so an old parked round can be missing for a few openings. Past it, a round another phone parked long ago shows as parked only on that phone, and a card played only in an old sitting there reads as new here.",
   "options": [
     "512 KiB each, the oldest first (chosen)",
     "1 MiB each, as Clock's copy keeps, out of the few megabytes every record on the phone shares",
