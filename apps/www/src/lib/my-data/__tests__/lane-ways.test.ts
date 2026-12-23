@@ -46,8 +46,12 @@ describe("laneFigure", () => {
         kind: "none",
         why: KEPT_WAY_WORDS.notTaken,
       })
-    // This phone's own page has them, paired or not.
+    // This phone's own page has them, paired or not, or not known yet.
     expect(laneFigure(row({ on: "phone" })).opens.kind).toBe("open")
+    expect(laneFigure(row({ on: "unread" })).opens.kind).toBe("open")
+    expect(laneFigure(row({ kind: "voice", on: "unread" })).opens).toEqual(
+      plain
+    )
   })
 
   it("says why where no page lists them, whatever home holds", () => {
