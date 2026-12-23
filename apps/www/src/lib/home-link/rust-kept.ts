@@ -7,19 +7,25 @@
  * (`./rust-rounds`). A week, a paste or an ask counts as home's once home's answer
  * carries it exactly as sent, a sitting once it reads back the same; each is
  * remembered under the pairing (`./sent`), so another home is sent all of it
- * again. A refusal counts in the run and goes again with the next, as the
+ * again. A week's send is joined with home's draft of the week before it goes
+ * (`./week-sends`, #4049). A refusal counts in the run and goes again with the next, as the
  * drain's log parts do. The phone lets go of nothing here.
  */
 import type { HomeCall, HomeExchanged, KeyedStorage } from "@some-ui/core-utils"
 import { canonicalJson, isRecord, jsonOf } from "@some-ui/core-utils"
-import type { KeptItem, WeekSent } from "@some-ui/rust-rounds"
+import type { HomeDraft, KeptItem, WeekSent } from "@some-ui/rust-rounds"
 import {
   currentWeek,
   exchangeRustRounds,
+  homeDraft,
+  joinHomeDraft,
   keptGoing,
+  readSentWeek,
   weekSendKey,
+  weeksSent,
 } from "@some-ui/rust-rounds"
 import type { HomeHolds } from "@some-ui/voice-capture"
+import { addStanding } from "@some-ui/voice-capture"
 
 import { phoneRounds, phoneWeeks } from "@/lib/rust-rounds"
 import { browserLocalStorage } from "@/lib/tenant/storage"
@@ -38,6 +44,7 @@ import {
 } from "./sent"
 import { servesNow } from "./serves-now"
 import { answerOrEnd } from "./shelf"
+import { sendWeeks } from "./week-sends"
 
 /** Whether `sent` says home holds `item` as it is now. */
 const heldNow = (sent: Sent, item: KeptItem): boolean =>
@@ -91,14 +98,15 @@ export const onHomeHeard = (listener: () => void): (() => void) =>
 
 /** The key home's answer to a PUT holds the item under, where it echoes one. */
 const ECHO = {
-  rustWeeks: "sent",
   rustPastes: "paste",
   prompts: "prompt",
 } as const
 
 /**
  * Sends each item of `going` home does not hold as it is now (the module's
- * rules). Throws `HomeUnansweredError` when home does not answer.
+ * rules): the weeks first, each joined with home's draft of it
+ * (`./week-sends`), then the rest. Throws `HomeUnansweredError` when home
+ * does not answer.
  */
 export async function sendRustKept(
   send: HomeCall,
@@ -107,7 +115,9 @@ export async function sendRustKept(
   pairing: string
 ): Promise<HomeExchanged> {
   const sent = readSent(storage, pairing)
-  const waiting = going.filter((item) => !heldNow(sent, item))
+  const waiting = going.filter(
+    (item) => item.kind !== "rustWeeks" && !heldNow(sent, item)
+  )
   const report = emptyLogReport()
   const keyOf = (item: KeptItem): string => `${item.kind}/${item.id}`
   const byKey = new Map(waiting.map((item) => [keyOf(item), item]))
@@ -122,19 +132,41 @@ export async function sendRustKept(
         if (canonicalJson(jsonOf(back.body)) !== text) return null
       } else {
         const answer = jsonOf(body)
-        if (!isRecord(answer)) return null
+        if (!isRecord(answer) || item.kind === "rustWeeks") return null
         if (canonicalJson(answer[ECHO[item.kind]]) !== text) return null
       }
       return [keyOf(item), fingerprintOf(item.wire)]
     },
   }
+  const weeks: Record<string, string> = {}
+  const holds = (week: WeekSent): boolean =>
+    weeks[weekSendKey(week)] === fingerprintOf(week) ||
+    sent.rustWeeks[weekSendKey(week)] === fingerprintOf(week)
   try {
+    await sendWeeks<WeekSent, HomeDraft>(
+      going.flatMap((item) => (item.kind === "rustWeeks" ? [item.wire] : [])),
+      {
+        path: (week) => `/rust-weeks/${encodeURIComponent(week)}`,
+        draft: homeDraft,
+        join: (draft, theirs, mine, held) =>
+          joinHomeDraft(storage, draft, theirs, mine, held),
+        read: readSentWeek,
+        held: holds,
+        hear: (week) => {
+          weeks[weekSendKey(week)] = fingerprintOf(week)
+        },
+        add: (stands, mine) => addStanding(weeksSent(storage), stands, mine),
+      },
+      send,
+      report
+    )
+    if (report.forgotten || report.unreachable) return sentOutcome(report)
     await sendEach(waiting, each, send, report, (key, digest) => {
       const item = byKey.get(key)
       if (item !== undefined) (held[item.kind] ??= {})[item.id] = digest
     })
   } finally {
-    rememberSent(storage, sent, held)
+    rememberSent(storage, sent, { ...held, rustWeeks: weeks })
   }
   return sentOutcome(report)
 }

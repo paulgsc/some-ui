@@ -1677,13 +1677,20 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   `lib/home-link/rust-kept.ts` that has `exchangeRustRoundsLane` do anything
   but `exchangeRustRounds` over `phoneRounds()` and `phoneWeeks()` (the
   rounds' exchange, then, once it is synced, the weeks') and, once that is
-  synced, `sendRustKept`, or has `sendRustKept` send anything but one `PUT`
-  (and, for a card-log sitting, one `GET` back) of each item `keptGoing`
+  synced, `sendRustKept`, or has `sendRustKept` send anything but, for each
+  open week's send `keptGoing` names, held or not, `week-sends`' one
+  `GET` of the week's record and at most two `PUT`s after it, the send as it
+  was made and the join (WJ1, #4049),
+  and one `PUT` (and, for a card-log sitting, one `GET` back) of each other
+  item `keptGoing`
   names that the run's pairing's `sent` does not hold as it is now, count
   one held but on home's answer carrying it as sent (a sitting, its read
-  back), remember an answer anywhere but `sent.rustWeeks`,
+  back; a week, its record holding all the send says), remember an answer anywhere but `sent.rustWeeks`,
   `sent.rustPastes`, `sent.roundLog` or `sent.prompts` under the run's
   pairing, or let anything on the phone go; a hunk to
+  `lib/home-link/week-sends.ts` that makes `sendWeeks` ask home anything else,
+  `PUT` a week whose record it hasn't read in the same turn, or do anything to
+  the phone's sends but add the one that stands on home after its last; a hunk to
   `@some-ui/rust-rounds`'s `lib/kept-home` that names an item other than a
   week sent, a paste kept, a sitting of the log or an ask of its routine as
   kept, or with another body; a hunk to `@some-ui/rust-rounds`'s `lib/weeks` that

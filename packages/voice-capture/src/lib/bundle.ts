@@ -534,6 +534,10 @@ export function bundleMachine<K extends BundleKind>(
     return currentTakeOf(state.takes, spec.answersOf(state.draft.id, item))
   }
 
+  /** The take that answers each item now, by id. */
+  const currentIds = (state: Read<K>): ReadonlyArray<string> =>
+    items.flatMap((item) => currentTake(state, item)?.id ?? [])
+
   /** Every take answering `item`, whatever its standing. */
   function takesOf(state: Read<K>, item: I): ReadonlyArray<PatternTake> {
     const answers = spec.answersOf(state.draft.id, item)
@@ -656,7 +660,8 @@ export function bundleMachine<K extends BundleKind>(
    * then, sending again, something changed since the last Send.
    */
   function missing(
-    state: Pick<State, "draft" | "takes" | "at"> & Partial<Pick<State, "sent">>
+    state: Pick<State, "draft" | "takes" | "at"> &
+      Partial<Pick<State, "sent" | "recorded">>
   ): Missing<K> {
     const own = spec.missing(state.draft, state.at, answeredCount(state))
     if (own !== null) return own
@@ -671,6 +676,13 @@ export function bundleMachine<K extends BundleKind>(
       ...spec.named(record),
       ...(spec.carries?.(record) ?? []),
     ]
+    // A take now that no send named, one another phone's stands over, still
+    // has to go home.
+    const waits = items.some((item) => {
+      const take = currentTake(state, item)
+      return take?.waits === true && !(state.recorded ?? []).includes(take.id)
+    })
+    if (waits) return null
     const had = new Set(said(last))
     const has = said(next)
     return has.length === had.size && has.every((each) => had.has(each))
@@ -1110,7 +1122,17 @@ export function bundleMachine<K extends BundleKind>(
           const record = bundleRecord(quiet, event.at)
           return {
             state: quiet,
-            effects: [{ type: "send", record, takes: [...namedBy([record])] }],
+            effects: [
+              {
+                type: "send",
+                record,
+                // A take now that the record doesn't name, since another
+                // phone said its answer later (#4049), goes home beside it.
+                takes: [
+                  ...new Set([...namedBy([record]), ...currentIds(quiet)]),
+                ],
+              },
+            ],
           }
         })
       }

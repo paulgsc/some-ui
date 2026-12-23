@@ -525,6 +525,56 @@ describe("a take per point (RR24)", () => {
     ).toBeNull()
   })
 
+  it("sends home a take another phone's newer one stands over, and names no take here as home's (#4049)", async () => {
+    const storage = inMemoryStorage()
+    const simulated = simulatedPattern({
+      options: { ...ONE_TAKE, send: "on-confirm" },
+    })
+    const [first] = QUILLMOSS_WEEK.tickets
+    if (first === undefined) throw new Error("tickets")
+    const opens = new RegExp(`^${WORDS.ticketLabel(first.id, first.title)}`)
+    const before = render(<RustWeek ports={ports(storage, simulated)} />)
+    await settle()
+    press(opens)
+    const card = screen.getByRole("region", {
+      name: WORDS.cardOf(1, 3),
+    })
+    fireEvent.click(takeButton(card))
+    await settle(2_000)
+    fireEvent.click(takeButton(card))
+    await settle()
+    before.unmount()
+    // The week as home and this phone joined it: a newer take, said elsewhere.
+    const at = new Date(Date.now() + 60_000).toISOString()
+    weeksSent(storage).keep(() => [
+      {
+        week: QUILLMOSS_WEEK.id,
+        at,
+        answers: [{ ticket: first.id, take: "theirs", recordedAt: at }],
+        passed: QUILLMOSS_WEEK.tickets.slice(1).map(({ id }) => id),
+      },
+    ])
+    render(<RustWeek ports={ports(storage, simulated)} />)
+    await settle()
+    const line = (): HTMLElement => screen.getByRole("button", { name: opens })
+    // The take here hasn't gone, though home has a newer one of its ticket.
+    expect(line()).toHaveTextContent(WORDS.standing.resaid)
+    press(opens)
+    expect(screen.getByText(WORDS.home.elsewhere)).toBeInTheDocument()
+    expect(screen.queryByText(WORDS.home.holds)).toBeNull()
+    press(WORDS.toReview)
+    press(WORDS.sendAgain(1))
+    await settle()
+    expect(
+      simulated.store.getSnapshot().filter(({ waits }) => waits === true)
+    ).toEqual([])
+    expect(weeksSent(storage).list()?.at(-1)?.answers).toMatchObject([
+      { ticket: first.id, take: "theirs" },
+    ])
+    press(WORDS.backToWeek)
+    expect(line()).toHaveTextContent(WORDS.standing.sent)
+  })
+
   it("counts a ticket answered by several points once: Sent, the brief, and read back (TC1)", async () => {
     const storage = inMemoryStorage()
     const simulated = simulatedPattern({

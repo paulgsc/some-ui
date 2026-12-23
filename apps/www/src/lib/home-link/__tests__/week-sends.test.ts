@@ -1,0 +1,653 @@
+/**
+ * Two phones paired to one home answer the same week (WJ1, #4049), for each
+ * kind of week, over a home in memory that keeps one draft of it (`./week-home`).
+ */
+import type {
+  HomeAnswer,
+  HomeExchanged,
+  KeyedStorage,
+} from "@some-ui/core-utils"
+import { inMemoryStorage } from "@some-ui/core-utils"
+import type { WeekSent } from "@some-ui/rust-rounds"
+import { keptGoing, weeksSent } from "@some-ui/rust-rounds"
+import { describe, expect, it } from "vitest"
+
+import { sendInterviews } from "@/lib/home-link/interview"
+import { holdsWeekSend, sendRustKept } from "@/lib/home-link/rust-kept"
+import { readSent, SENT_KEY } from "@/lib/home-link/sent"
+import { interviewGoing } from "@/lib/interview-week/home"
+import type { InterviewSent } from "@/lib/interview-week/spec"
+import { interviewSent } from "@/lib/interview-week/store"
+
+import type { WeekHome } from "./week-home"
+import { weekHome } from "./week-home"
+
+const NOW = Date.parse("2026-11-19T00:00:00.000Z")
+
+/** `10:05` on the week's Wednesday. */
+const t = (clock: string): string => `2026-11-18T${clock}:00.000Z`
+
+/** What a phone says: each item's take, by when it was recorded. */
+type Says = Readonly<Record<string, string>>
+
+type Kind = {
+  readonly route: string
+  /** Three items, the last of the kind's other shape (a point, a read). */
+  readonly items: readonly [string, string, string]
+  /** Send pressed at `at`, holding `says`, each take named by its phone. */
+  readonly press: (
+    storage: KeyedStorage,
+    phone: string,
+    at: string,
+    says: Says
+  ) => void
+  readonly run: (home: WeekHome, on: KeyedStorage) => Promise<HomeExchanged>
+  /** Each item's take in home's draft. */
+  readonly onHome: (home: WeekHome) => Readonly<Record<string, string>>
+  /** How many sends the phone keeps. */
+  readonly kept: (storage: KeyedStorage) => number
+  /** Each item's take in the last send the phone keeps. */
+  readonly last: (storage: KeyedStorage) => Readonly<Record<string, string>>
+}
+
+const takeName = (phone: string, recorded: string): string =>
+  `${phone}-${recorded}`
+
+const taken = (
+  phone: string,
+  recorded: string
+): { take: string; recordedAt: string } => ({
+  take: takeName(phone, recorded),
+  recordedAt: t(recorded),
+})
+
+const rustTakes = (sent: WeekSent | undefined): Record<string, string> =>
+  Object.fromEntries(
+    (sent?.answers ?? []).map((answer): [string, string] => [
+      answer.point === undefined
+        ? answer.ticket
+        : `${answer.ticket}:${answer.point}`,
+      answer.take,
+    ])
+  )
+
+const interviewTakes = (
+  sent: InterviewSent | undefined
+): Record<string, string> =>
+  Object.fromEntries([
+    ...(sent?.answers ?? []).map(({ question, take }): [string, string] => [
+      question,
+      take,
+    ]),
+    ...(sent?.reads ?? []).map(({ card, take }): [string, string] => [
+      `read:${card}`,
+      take,
+    ]),
+  ])
+
+type Decided = NonNullable<WeekSent["verdicts"]>[number]["decision"]
+type PickedOption = Extract<Decided, { kind: "option" }>
+
+/** Home's draft of the week of Rust Rounds. */
+const draftOf = (home: WeekHome): WeekSent => {
+  const draft: WeekSent = JSON.parse(home.drafts.get(RUST.route) ?? "{}")
+  return draft
+}
+
+/** Home's draft of the interview week. */
+const interviewDraftOf = (home: WeekHome): InterviewSent => {
+  const draft: InterviewSent = JSON.parse(
+    home.drafts.get(INTERVIEW.route) ?? "{}"
+  )
+  return draft
+}
+
+const RUST: Kind = {
+  route: "/rust-weeks/2026-w47",
+  items: ["QM-311", "QM-312", "QM-313:2"],
+  press: (storage, phone, at, says) => {
+    const answers = Object.entries(says).map(([item, recorded]) => {
+      const [ticket = "", ...points] = item.split(":")
+      return {
+        ticket,
+        ...(points.length === 0 ? {} : { point: Number(points[0]) }),
+        ...taken(phone, recorded),
+      }
+    })
+    const said = new Set(answers.map(({ ticket }) => ticket))
+    weeksSent(storage).keep((all) => [
+      ...all,
+      {
+        week: "2026-w47",
+        at: t(at),
+        answers,
+        passed: ["QM-311", "QM-312", "QM-313"].filter((id) => !said.has(id)),
+      },
+    ])
+  },
+  run: (home, on) =>
+    sendRustKept(home.send, keptGoing(on, NOW, true), on, "p1"),
+  onHome: (home) => rustTakes(draftOf(home)),
+  kept: (storage) => weeksSent(storage).list()?.length ?? 0,
+  last: (storage) => rustTakes(weeksSent(storage).list()?.at(-1)),
+}
+
+const INTERVIEW: Kind = {
+  route: "/interview-weeks/2026-w47",
+  items: ["conflict", "why-now", "read:epic-2931"],
+  press: (storage, phone, at, says) => {
+    const entries = Object.entries(says)
+    interviewSent(storage).keep((all) => [
+      ...all,
+      {
+        week: "2026-w47",
+        at: t(at),
+        answers: entries.flatMap(([item, recorded]) =>
+          item.startsWith("read:")
+            ? []
+            : [{ question: item, ...taken(phone, recorded) }]
+        ),
+        reads: entries.flatMap(([item, recorded]) =>
+          item.startsWith("read:")
+            ? [{ card: item.slice(5), ...taken(phone, recorded) }]
+            : []
+        ),
+        passed: ["conflict", "why-now"].filter((id) => !(id in says)),
+        passedReads: ["epic-2931", "rs1"].filter(
+          (id) => !(`read:${id}` in says)
+        ),
+      },
+    ])
+  },
+  run: (home, on) =>
+    sendInterviews(home.send, interviewGoing(on, NOW), on, "p1"),
+  onHome: (home) => interviewTakes(interviewDraftOf(home)),
+  kept: (storage) => interviewSent(storage).list()?.length ?? 0,
+  last: (storage) => interviewTakes(interviewSent(storage).list()?.at(-1)),
+}
+
+const puts = (home: WeekHome): number =>
+  home.calls.filter((call) => call.startsWith("PUT")).length
+
+describe.each([
+  ["Rust Rounds", RUST],
+  ["the interview", INTERVIEW],
+])("WJ1: a week of %s answered on two phones", (_name, kind) => {
+  const [one, two, three] = kind.items
+
+  // Each phone answers its own item and both answer `two`; whichever's take
+  // of `two` is newer stands, whoever sends first and whoever's clock leads.
+  it.each([
+    ["a", "10:05", "10:07"],
+    ["a", "10:07", "10:05"],
+    ["a", "10:05", "10:05"],
+    ["b", "10:05", "10:07"],
+    ["b", "10:07", "10:05"],
+  ])(
+    "keeps every answer when %s sends first, a at %s and b at %s",
+    async (first, atA, atB) => {
+      const home = weekHome()
+      const phones = { a: inMemoryStorage(), b: inMemoryStorage() }
+      kind.press(phones.a, "a", atA, { [one]: "09:00", [two]: "09:30" })
+      kind.press(phones.b, "b", atB, { [two]: "09:40", [three]: "09:10" })
+      const order = first === "a" ? [phones.a, phones.b] : [phones.b, phones.a]
+      for (const phone of order) {
+        expect(await kind.run(home, phone)).toEqual({ kind: "synced" })
+      }
+      const all = {
+        [one]: "a-09:00",
+        [two]: "b-09:40",
+        [three]: "b-09:10",
+      }
+      expect(kind.onHome(home)).toEqual(all)
+
+      // Run in turn with nothing new to say, they settle: each reads what
+      // the other sent once, then nothing is sent, home's draft never
+      // changes, both keep the whole week, and neither list grows further.
+      const { writes } = home
+      await kind.run(home, phones.a)
+      await kind.run(home, phones.b)
+      const sent = puts(home)
+      expect(home.writes).toBe(writes)
+      for (let i = 0; i < 4; i += 1) {
+        await kind.run(home, phones.a)
+        await kind.run(home, phones.b)
+      }
+      expect(puts(home)).toBe(sent)
+      expect(kind.onHome(home)).toEqual(all)
+      expect(kind.last(phones.a)).toEqual(all)
+      expect(kind.last(phones.b)).toEqual(all)
+      expect(kind.kept(phones.a)).toBeLessThanOrEqual(2)
+      expect(kind.kept(phones.b)).toBeLessThanOrEqual(2)
+    }
+  )
+
+  it("keeps home's take of two made at one moment, and settles", async () => {
+    const home = weekHome()
+    const a = inMemoryStorage()
+    const b = inMemoryStorage()
+    kind.press(a, "a", "10:05", { [one]: "09:00" })
+    kind.press(b, "b", "10:07", { [one]: "09:00" })
+    for (const phone of [a, b, a, b]) await kind.run(home, phone)
+    expect(kind.onHome(home)).toEqual({ [one]: "a-09:00" })
+    expect(home.writes).toBe(1)
+  })
+
+  it("puts back what a send landing between its read and its own dropped", async () => {
+    const home = weekHome()
+    const a = inMemoryStorage()
+    const b = inMemoryStorage()
+    kind.press(a, "a", "10:05", { [one]: "09:00" })
+    kind.press(b, "b", "10:07", { [two]: "09:10" })
+    // Both read an empty draft; a's lands first, and b's replaces it.
+    let landed: Promise<unknown> = Promise.resolve()
+    home.onRead = (): void => {
+      landed = kind.run(home, a)
+    }
+    await kind.run(home, b)
+    await landed
+    for (const phone of [a, b, a, b]) await kind.run(home, phone)
+    expect(kind.onHome(home)).toEqual({ [one]: "a-09:00", [two]: "b-09:10" })
+  })
+
+  it("carries a later Send here though the other phone's clock is ahead", async () => {
+    const home = weekHome()
+    const a = inMemoryStorage()
+    const b = inMemoryStorage()
+    kind.press(b, "b", "10:14", { [two]: "09:10" })
+    kind.press(a, "a", "10:05", { [one]: "09:00" })
+    await kind.run(home, b)
+    await kind.run(home, a)
+    kind.press(a, "a", "10:10", { [one]: "09:00", [three]: "10:09" })
+    await kind.run(home, a)
+    expect(kind.onHome(home)).toEqual({
+      [one]: "a-09:00",
+      [two]: "b-09:10",
+      [three]: "a-10:09",
+    })
+  })
+
+  it.each([
+    ["can't be read", { status: 200, body: '{"sent":7}' }],
+    ["is refused", { status: 500, body: "{}" }],
+  ])("sends nothing over a record that %s, and goes again", async (_, said) => {
+    const home = weekHome()
+    const a = inMemoryStorage()
+    kind.press(a, "a", "10:05", { [one]: "09:00" })
+    home.answer = (method): typeof said | null =>
+      method === "GET" ? said : null
+    expect(await kind.run(home, a)).toEqual({ kind: "failed", why: "refused" })
+    expect(puts(home)).toBe(0)
+    home.answer = null
+    expect(await kind.run(home, a)).toEqual({ kind: "synced" })
+    expect(kind.onHome(home)).toEqual({ [one]: "a-09:00" })
+  })
+})
+
+describe.each([
+  ["Rust Rounds", RUST, "some-ui:rust-rounds.week-sent"],
+  ["the interview", INTERVIEW, "some-ui:interview-week.sent"],
+])("WJ1: a phone that remembers or keeps less, %s", (_name, kind, key) => {
+  const [one, two] = kind.items
+
+  /** Two phones' answers on home, each phone having run once. */
+  const joined = async (): Promise<{
+    home: WeekHome
+    a: KeyedStorage
+    b: KeyedStorage
+  }> => {
+    const home = weekHome()
+    const a = inMemoryStorage()
+    const b = inMemoryStorage()
+    kind.press(a, "a", "10:05", { [one]: "09:00" })
+    kind.press(b, "b", "10:07", { [two]: "09:10" })
+    await kind.run(home, a)
+    await kind.run(home, b)
+    return { home, a, b }
+  }
+  const all = { [one]: "a-09:00", [two]: "b-09:10" }
+
+  it("changes nothing on home when what it remembers of home is lost each run", async () => {
+    const { home, a, b } = await joined()
+    await kind.run(home, a)
+    const draft = home.drafts.get(kind.route)
+    for (let i = 0; i < 3; i += 1) {
+      for (const phone of [a, b]) {
+        phone.removeItem(SENT_KEY)
+        expect(await kind.run(home, phone)).toEqual({ kind: "synced" })
+      }
+    }
+    expect(home.drafts.get(kind.route)).toBe(draft)
+    expect(kind.kept(a)).toBe(2)
+    expect(kind.kept(b)).toBe(2)
+  })
+
+  it("changes nothing on home when it can't keep what stands there", async () => {
+    const { home, a, b } = await joined()
+    const full: KeyedStorage = {
+      getItem: (of) => a.getItem(of),
+      removeItem: (of) => a.removeItem(of),
+      setItem: (of, value) => {
+        if (of === key) throw new DOMException("full", "QuotaExceededError")
+        a.setItem(of, value)
+      },
+    }
+    for (const phone of [full, b, full, b]) {
+      expect(await kind.run(home, phone)).toEqual({ kind: "synced" })
+    }
+    expect(kind.onHome(home)).toEqual(all)
+    expect(kind.last(a)).toEqual({ [one]: "a-09:00" })
+  })
+
+  it("sends nothing when home doesn't answer its read, or has closed the week", async () => {
+    const home = weekHome()
+    const a = inMemoryStorage()
+    kind.press(a, "a", "10:05", { [one]: "09:00" })
+    home.answer = (): HomeAnswer => ({ status: 429, body: "{}" })
+    await expect(kind.run(home, a)).rejects.toThrow("did not answer")
+    home.answer = null
+    home.closed = true
+    await kind.run(home, a)
+    expect(puts(home)).toBe(0)
+  })
+})
+
+describe("WJ1: a week of Rust Rounds' own fields", () => {
+  it("joins over the record when home refuses the phone's own send", async () => {
+    const home = weekHome()
+    const a = inMemoryStorage()
+    const b = inMemoryStorage()
+    RUST.press(a, "a", "10:05", { "QM-311": "09:00" })
+    RUST.press(b, "b", "10:07", { "QM-312": "09:10" })
+    await RUST.run(home, b)
+    let refusals = 0
+    home.answer = (method): HomeAnswer | null => {
+      if (method !== "PUT" || refusals > 0) return null
+      refusals += 1
+      return { status: 422, body: "{}" }
+    }
+    expect(await RUST.run(home, a)).toEqual({ kind: "synced" })
+    expect(refusals).toBe(1)
+    expect(RUST.onHome(home)).toEqual({
+      "QM-311": "a-09:00",
+      "QM-312": "b-09:10",
+    })
+  })
+
+  it("brings back an older opening take home's record doesn't name", async () => {
+    const home = weekHome()
+    const a = inMemoryStorage()
+    const b = inMemoryStorage()
+    const opened = (
+      phone: string,
+      ...at: ReadonlyArray<string>
+    ): NonNullable<WeekSent["opening"]> =>
+      at.map((clock) => ({
+        n: 1,
+        ...taken(phone, clock),
+        version: 2,
+        ms: 1_000,
+      }))
+    RUST.press(a, "a", "10:05", { "QM-311": "09:00" })
+    RUST.press(b, "b", "10:07", { "QM-312": "09:10" })
+    const withOpening = (
+      storage: KeyedStorage,
+      opening: NonNullable<WeekSent["opening"]>
+    ): void => {
+      const [sent] = weeksSent(storage).list() ?? []
+      storage.setItem(
+        "some-ui:rust-rounds.week-sent",
+        JSON.stringify([{ ...sent, opening }])
+      )
+    }
+    withOpening(a, opened("a", "08:00", "08:10"))
+    withOpening(b, opened("b", "08:05", "08:20"))
+    for (const phone of [a, b, a, b]) await RUST.run(home, phone)
+    const settled = home.drafts.get(RUST.route)
+    expect(draftOf(home).opening?.map(({ take }) => take)).toEqual([
+      "a-08:00",
+      "b-08:05",
+      "a-08:10",
+      "b-08:20",
+    ])
+    for (const phone of [a, b, a]) await RUST.run(home, phone)
+    expect(home.drafts.get(RUST.route)).toBe(settled)
+  })
+
+  it("never trades a fork's decision between two phones: the pick made last stands", async () => {
+    const home = weekHome()
+    const phones = { a: inMemoryStorage(), b: inMemoryStorage() }
+    const ref = "2026-w47:QM-311:1:verdict"
+    const repick = (on: "a" | "b", at: string, option: string): void => {
+      const storage = phones[on]
+      const key = "some-ui:rust-rounds.week-picks"
+      const before: Array<unknown> = JSON.parse(storage.getItem(key) ?? "[]")
+      const pick: PickedOption = { kind: "option", option }
+      const made = { week: "2026-w47", ticket: "QM-311", fork: 1, pick }
+      storage.setItem(key, JSON.stringify([...before, { ...made, at: t(at) }]))
+    }
+    const decide = (on: "a" | "b", at: string, option: string): void => {
+      repick(on, at, option)
+      const storage = phones[on]
+      const pick: PickedOption = { kind: "option", option }
+      weeksSent(storage).keep((all) => [
+        ...all,
+        {
+          week: "2026-w47",
+          at: t(at),
+          answers: [{ ticket: "QM-311", ...taken("a", "09:00") }],
+          passed: ["QM-312", "QM-313"],
+          verdicts: [{ ref, decision: pick }],
+        },
+      ])
+    }
+    const stands = async (): Promise<unknown> => {
+      for (let i = 0; i < 3; i += 1) {
+        await RUST.run(home, phones.a)
+        await RUST.run(home, phones.b)
+      }
+      const sent = puts(home)
+      await RUST.run(home, phones.a)
+      await RUST.run(home, phones.b)
+      expect(puts(home)).toBe(sent)
+      const draft = draftOf(home)
+      return draft.verdicts?.[0]?.decision
+    }
+    decide("a", "10:00", "A")
+    expect(await stands()).toEqual({ kind: "option", option: "A" })
+    decide("b", "10:10", "B")
+    expect(await stands()).toEqual({ kind: "option", option: "B" })
+    decide("a", "10:20", "A")
+    expect(await stands()).toEqual({ kind: "option", option: "A" })
+    decide("b", "10:30", "C")
+    decide("a", "10:29", "D")
+    expect(await stands()).toEqual({ kind: "option", option: "C" })
+
+    // Each owner taps another option and back, and presses nothing: no send
+    // carries it, so nothing is traded.
+    repick("a", "11:00", "D")
+    repick("b", "11:01", "C")
+    const { writes } = home
+    expect(await stands()).toEqual({ kind: "option", option: "C" })
+    expect(home.writes).toBe(writes)
+  })
+
+  it("keeps the later decision when the week gains a ticket after a phone's own send", async () => {
+    const home = weekHome()
+    const phones = { a: inMemoryStorage(), b: inMemoryStorage() }
+    const decide = async (
+      on: "a" | "b",
+      at: string,
+      option: string
+    ): Promise<void> => {
+      const pick: PickedOption = { kind: "option", option }
+      const made = { week: "2026-w47", ticket: "QM-311", fork: 1, pick }
+      const key = "some-ui:rust-rounds.week-picks"
+      const before: Array<unknown> = JSON.parse(phones[on].getItem(key) ?? "[]")
+      phones[on].setItem(
+        key,
+        JSON.stringify([...before, { ...made, at: t(at) }])
+      )
+      weeksSent(phones[on]).keep((all) => [
+        ...all,
+        {
+          week: "2026-w47",
+          at: t(at),
+          answers: [{ ticket: "QM-311", ...taken("a", "09:00") }],
+          passed: home.tickets.filter((ticket) => ticket !== "QM-311"),
+          verdicts: [{ ref: "2026-w47:QM-311:1:verdict", decision: pick }],
+        },
+      ])
+      await RUST.run(home, phones[on])
+    }
+    await decide("a", "10:00", "B")
+    await decide("a", "10:10", "A")
+    home.tickets = [...home.tickets, "QM-314"]
+    await decide("b", "10:30", "B")
+    for (const phone of [phones.a, phones.b, phones.a]) {
+      await RUST.run(home, phone)
+    }
+    expect(draftOf(home).verdicts?.[0]?.decision).toEqual({
+      kind: "option",
+      option: "B",
+    })
+  })
+
+  it("never trades a decision each phone sent before, picked again since", async () => {
+    const home = weekHome()
+    const phones = { a: inMemoryStorage(), b: inMemoryStorage() }
+    for (const [on, at, option] of [
+      ["a", "10:00", "A"],
+      ["b", "10:01", "B"],
+    ] as const) {
+      const decision: PickedOption = { kind: "option", option }
+      RUST.press(phones[on], on, at, { "QM-311": "09:00" })
+      const [sent] = weeksSent(phones[on]).list() ?? []
+      const ref = "2026-w47:QM-311:1:verdict"
+      phones[on].setItem(
+        "some-ui:rust-rounds.week-sent",
+        JSON.stringify([{ ...sent, verdicts: [{ ref, decision }] }])
+      )
+      phones[on].setItem(
+        "some-ui:rust-rounds.week-picks",
+        JSON.stringify(
+          ["09:00", "12:00"].map((clock) => ({
+            week: "2026-w47",
+            ticket: "QM-311",
+            fork: 1,
+            pick: decision,
+            at: t(clock),
+          }))
+        )
+      )
+    }
+    for (let i = 0; i < 5; i += 1) {
+      await RUST.run(home, phones.a)
+      await RUST.run(home, phones.b)
+    }
+    expect(home.writes).toBeLessThanOrEqual(2)
+    expect(RUST.kept(phones.a)).toBeLessThanOrEqual(2)
+    expect(RUST.kept(phones.b)).toBeLessThanOrEqual(2)
+  })
+
+  it.each([
+    ["another phone's draft", true],
+    ["none", false],
+  ])(
+    "takes home a send made before the week gained a ticket, over %s",
+    async (_, theirs) => {
+      const home = weekHome()
+      const a = inMemoryStorage()
+      const b = inMemoryStorage()
+      RUST.press(a, "a", "10:00", { "QM-311": "09:00" })
+      home.tickets = [...home.tickets, "QM-314"]
+      if (theirs) {
+        weeksSent(b).keep(() => [
+          {
+            week: "2026-w47",
+            at: t("10:30"),
+            answers: [{ ticket: "QM-314", ...taken("b", "10:20") }],
+            passed: ["QM-311", "QM-312", "QM-313"],
+          },
+        ])
+        await RUST.run(home, b)
+      }
+      expect(await RUST.run(home, a)).toEqual({ kind: "synced" })
+      expect(RUST.onHome(home)).toEqual({
+        "QM-311": "a-09:00",
+        ...(theirs ? { "QM-314": "b-10:20" } : {}),
+      })
+      const { writes } = home
+      for (const phone of [b, a, b, a]) await RUST.run(home, phone)
+      expect(home.writes).toBe(writes)
+    }
+  )
+
+  it("keeps both phones' decisions, hand-offs and opening takes, and settles", async () => {
+    const home = weekHome()
+    const a = inMemoryStorage()
+    const b = inMemoryStorage()
+    const base = (phone: string, at: string): WeekSent => ({
+      week: "2026-w47",
+      at: t(at),
+      answers: [{ ticket: "QM-311", ...taken(phone, "09:00") }],
+      passed: ["QM-312", "QM-313"],
+    })
+    const own: Decided = { kind: "own" }
+    const byDefault: Decided = { kind: "recommended-by-default" }
+    const ref = (fork: number): string => `2026-w47:QM-311:${fork}:verdict`
+    const opened = (
+      take: string,
+      at: string
+    ): NonNullable<WeekSent["opening"]>[number] => ({
+      n: 1,
+      take,
+      recordedAt: t(at),
+      version: 2,
+      ms: 1_000,
+    })
+    weeksSent(a).keep(() => [
+      {
+        ...base("a", "10:05"),
+        verdicts: [
+          { ref: ref(1), decision: own },
+          { ref: ref(2), decision: byDefault },
+        ],
+        opening: [opened("a-open", "08:00")],
+        handOffs: [{ ticket: "QM-311", purpose: "partner", at: t("08:10") }],
+      },
+    ])
+    weeksSent(b).keep(() => [
+      {
+        ...base("b", "10:07"),
+        verdicts: [
+          { ref: ref(1), decision: byDefault },
+          { ref: ref(2), decision: own },
+        ],
+        opening: [opened("b-open", "08:05")],
+        handOffs: [{ ticket: "QM-312", purpose: "partner", at: t("08:20") }],
+      },
+    ])
+    for (const phone of [a, b, a, b, a]) await RUST.run(home, phone)
+    const stands = draftOf(home)
+    expect(stands.verdicts).toEqual([
+      { ref: ref(1), decision: own },
+      { ref: ref(2), decision: own },
+    ])
+    expect(stands.handOffs?.map(({ ticket }) => ticket)).toEqual([
+      "QM-311",
+      "QM-312",
+    ])
+    expect(stands.opening?.map(({ take }) => take)).toEqual([
+      "a-open",
+      "b-open",
+    ])
+    expect(home.writes).toBe(2)
+    const memory = readSent(a, "p1")
+    const kept = weeksSent(a).list() ?? []
+    expect(kept.map((sent) => holdsWeekSend(memory, sent))).toEqual([
+      true,
+      true,
+    ])
+  })
+})

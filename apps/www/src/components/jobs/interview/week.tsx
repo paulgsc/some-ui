@@ -373,7 +373,7 @@ const SentList = ({
   return (
     <ol className="flex flex-col gap-3">
       {itemsOf(week).map((item) => {
-        const take = sentTakeOf(sent, item)
+        const take = sentTakeOf(sent, item)?.take ?? null
         const row = rowOf(viewOf(held, item), take)
         return (
           <li key={item} className="flex flex-col gap-2">

@@ -191,6 +191,7 @@ export type {
   SendsAtHomeSaid,
 } from "./lib/bundle-store"
 export {
+  addStanding,
   isPastDue,
   keptDrafts,
   keptRecords,
@@ -200,4 +201,5 @@ export {
   sendsAtHomeSaid,
   weekSendKey,
 } from "./lib/bundle-store"
+export { joinTakes, justAfter, recordedAfter } from "./lib/week-join"
 export type { HeardAnswer, NotHeard } from "./lib/heard"

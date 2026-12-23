@@ -89,7 +89,11 @@ import type {
   TakePatternSnapshot,
   TakeRowView,
 } from "@some-ui/voice-capture"
-import { currentTakeOf, takeItemView } from "@some-ui/voice-capture"
+import {
+  currentTakeOf,
+  recordedAfter,
+  takeItemView,
+} from "@some-ui/voice-capture"
 import { ChevronLeft } from "lucide-react"
 
 const WORDS = WEEK_WORDS
@@ -113,24 +117,51 @@ type Parts = {
   readonly dispatch: Dispatch
 }
 
-/** The takes the last send holds for `ticket`: its own, or its points' (RR24). */
-const sentTakes = (state: WeekState, ticket: string): ReadonlyArray<string> =>
-  (state.sent?.answers ?? [])
-    .filter((each) => each.ticket === ticket)
-    .map(({ take }) => take)
+/** The item an answer sent answers: its ticket, or one of its points (RR24). */
+const answerItem = (answer: WeekAnswer): string =>
+  answer.point === undefined
+    ? answer.ticket
+    : pointItem(answer.ticket, answer.point)
 
-/** Whether `ticket`, or a point of it, has a take now that the last send lacks. */
+/** The answers the last send holds for `ticket`: its own, or its points' (RR24). */
+const sentAnswers = (
+  state: WeekState,
+  ticket: string
+): ReadonlyArray<WeekAnswer> =>
+  (state.sent?.answers ?? []).filter((each) => each.ticket === ticket)
+
+/**
+ * Whether `ticket`, or a point of it, has a take now that the last send lacks:
+ * never one older than the take sent, which another phone said since (#4049).
+ */
 const saidAgain = (
   { machine, state }: Pick<Parts, "machine" | "state">,
   ticket: string
 ): boolean => {
-  const sent = sentTakes(state, ticket)
+  const sent = sentAnswers(state, ticket)
   return machine.spec.items.some((item) => {
     if (itemOf(item).ticket !== ticket) return false
     const current = currentTakeOf(state.takes, ticketLine(state.draft.id, item))
-    return current !== null && !sent.includes(current.id)
+    if (current === null) return false
+    const went = sent.find((answer) => answerItem(answer) === item)
+    return (
+      went === undefined ||
+      (went.take !== current.id && recordedAfter(current, went))
+    )
   })
 }
+
+/** Whether `ticket`, or a point of it, has a take now that hasn't gone home. */
+const waitsHere = (
+  { machine, state }: Pick<Parts, "machine" | "state">,
+  ticket: string
+): boolean =>
+  machine.spec.items.some(
+    (item) =>
+      itemOf(item).ticket === ticket &&
+      currentTakeOf(state.takes, ticketLine(state.draft.id, item))?.waits ===
+        true
+  )
 
 /** The tickets said, whole or by any point (RR24). */
 const ticketsSaid = ({
@@ -146,10 +177,12 @@ function standing(
   parts: Pick<Parts, "machine" | "state">,
   ticket: string
 ): TicketStanding {
-  if (sentTakes(parts.state, ticket).length === 0) {
+  if (sentAnswers(parts.state, ticket).length === 0) {
     return ticketsSaid(parts).has(ticket) ? "said" : "open"
   }
-  return saidAgain(parts, ticket) ? "resaid" : "sent"
+  return saidAgain(parts, ticket) || waitsHere(parts, ticket)
+    ? "resaid"
+    : "sent"
 }
 
 /** What the ticket's program did, as the brief says it in a word. */
@@ -345,7 +378,7 @@ const TicketHead = ({
   n: number
   heard: WeekHeard
 }): JSX.Element => {
-  const [home] = sentTakes(state, ticket.id)
+  const [home] = sentAnswers(state, ticket.id)
   return (
     <>
       <TicketBody held={held} ticket={ticket} n={n} />
@@ -354,9 +387,11 @@ const TicketHead = ({
           <p className="text-muted-foreground text-sm">
             {saidAgain({ machine, state }, ticket.id)
               ? WORDS.home.again
-              : WORDS.home.holds}
+              : state.takes.some(({ id }) => id === home.take)
+                ? WORDS.home.holds
+                : WORDS.home.elsewhere}
           </p>
-          <HeardLine words={heard[home]} />
+          <HeardLine words={heard[home.take]} />
         </section>
       )}
       <h3 className="text-lg font-bold">{WORDS.guideOn(ticket.id)}</h3>
@@ -530,12 +565,6 @@ const opensAt = (
 /** How many tickets a send answers, whole or by any point. */
 const ticketsAnswered = (answers: WeekSent["answers"]): number =>
   ticketsIn(answers.map(({ ticket }) => ticket)).size
-
-/** The item an answer sent answers: its ticket, or one of its points (RR24). */
-const answerItem = (answer: WeekAnswer): string =>
-  answer.point === undefined
-    ? answer.ticket
-    : pointItem(answer.ticket, answer.point)
 
 /** Which point a take sent answers, above it; nothing for the whole ticket. */
 const PointLine = ({

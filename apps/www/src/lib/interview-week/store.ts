@@ -94,6 +94,12 @@ const SentSchema: z.ZodType<InterviewSent> = z.object({
   passedReads: z.array(z.string()),
 })
 
+/** `value` as a week sent, as home answers with one; null when it isn't one. */
+export function readInterviewSent(value: unknown): InterviewSent | null {
+  const parsed = SentSchema.safeParse(value)
+  return parsed.success ? parsed.data : null
+}
+
 /** The weeks sent from this phone, in `storage`, which only grow. */
 export const interviewSent = (
   storage: KeyedStorage | null

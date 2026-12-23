@@ -28,7 +28,8 @@
  *   sent, in place of the one before, and what it holds at `due` is what
  *   counts, for good. So each Send holds the whole week: a ticket sent
  *   before and not said since goes again with the take home already holds
- *   (`record`'s `last`), and sending again needs something changed. At
+ *   (`record`'s `last`, joined by `./join`), and sending again needs
+ *   something changed. At
  *   `due` the week closes: nothing records or sends, and the screen reads
  *   back what home held then (`weekAtHome`).
  * - **No typing.** A ticket's answer is spoken; when voice doesn't come
@@ -44,12 +45,13 @@
 import type { Decision, DecisionsSent } from "@rust-rounds/lib/decisions"
 import type { Week } from "@rust-rounds/lib/formats/week"
 import type { WeekHandOff } from "@rust-rounds/lib/week-play/hand-off-record"
+import type { Picked } from "@rust-rounds/lib/week-play/join"
+import { joinWeeks, verdictRef } from "@rust-rounds/lib/week-play/join"
 import { openingTakeSent } from "@rust-rounds/lib/week-play/opening"
 import {
   itemOf,
   openingItem,
   openingOf,
-  pointItem,
   weekItems,
 } from "@rust-rounds/lib/week-play/points"
 import { ticketLine } from "@rust-rounds/lib/week-play/take-of"
@@ -110,7 +112,7 @@ export type WeekSent = {
   readonly handOffs?: ReadonlyArray<WeekHandOff>
 }
 
-/** One opening take as sent: its question, from 1, and how long it runs, in whole ms. */
+/** One opening take as sent: its question, from 1, and how long it runs, in whole ms, where the phone that said it told. */
 export type OpeningSent = {
   readonly n: number
   readonly take: string
@@ -118,7 +120,7 @@ export type OpeningSent = {
   readonly recordedAt: string
   /** The version of the opening its words answer. */
   readonly version: number
-  readonly ms: number
+  readonly ms?: number
 }
 
 /** The opening a week's spec records takes for: its version and how many questions. */
@@ -130,14 +132,10 @@ export type OpeningSpec = { readonly version: number; readonly count: number }
  * shape is the essay's `DecisionSchema` (video-render, RR29), less an own
  * option's words, which are the fork's take.
  */
-type WeekVerdict = {
+export type WeekVerdict = {
   readonly ref: string
   readonly decision: Decision
 }
-
-/** The ref a fork's decision is sent under: `2026-w47:TB-101:1:verdict`. */
-const verdictRef = (week: string, ticket: string, fork: number): string =>
-  `${ticketLine(week, pointItem(ticket, fork))}:verdict`
 
 /**
  * What a send carries besides its takes, as lines, to tell a change: the
@@ -191,16 +189,6 @@ export type WeekKind = {
 
 export type WeekState = BundleState<WeekKind>
 
-/** The order answers go in: by ticket, the whole ticket's first, then by point. */
-const answerOrder = (week: Week, answer: WeekAnswer): number =>
-  week.tickets.findIndex(({ id }) => id === answer.ticket) * 1_000 +
-  (answer.point ?? 0)
-
-const answerKey = (answer: Pick<WeekAnswer, "ticket" | "point">): string =>
-  answer.point === undefined
-    ? answer.ticket
-    : pointItem(answer.ticket, answer.point)
-
 /** Whether `at` is past the week's deadline. */
 export const isClosed = (week: Pick<Week, "due">, at: string): boolean =>
   isPastDue(week.due, at)
@@ -229,6 +217,8 @@ export const weekAtHome = (
   home: HomeWeekSent = HOME_UNKNOWN
 ): WeekAtHome => sendsAtHomeSaid(kept, week.id, held, home)
 
+const NOTHING_PICKED: Picked = { pickedAt: () => null, stoodBy: () => null }
+
 /** What the week's spec reads besides the week, each optional. */
 export type WeekSpecOptions = {
   /** A take per speak-to point (RR24), else per ticket. */
@@ -240,6 +230,8 @@ export type WeekSpecOptions = {
    * and this build's home keeps them; null otherwise.
    */
   readonly opening?: OpeningSpec | null
+  /** When the decisions at the week's forks were made, read at Send (`./join`). */
+  readonly picked?: () => Picked
   /** The takes on this phone answering `line`, whatever their standing. */
   readonly takesOf?: (line: string) => ReadonlyArray<PatternTake>
   /** The week's hand-offs to a chat, read at Send (RR35); null where home keeps none. */
@@ -261,6 +253,7 @@ function weekSpec(
     opening = null,
     takesOf = (): ReadonlyArray<PatternTake> => [],
     handOffs = null,
+    picked = (): Picked => NOTHING_PICKED,
   }: WeekSpecOptions
 ): BundleSpec<WeekKind> {
   return {
@@ -278,60 +271,40 @@ function weekSpec(
     record: (draft, answers, _passed, at, last): WeekSent => {
       // Every take of each question said this week (the owner's call,
       // C783: "Every take you record goes home with the send, and only the
-      // newest is used"), and those an earlier send named, each once.
-      const opened = new Map<string, OpeningSent>()
-      for (const earlier of last?.opening ?? [])
-        opened.set(earlier.take, earlier)
-      for (let n = 1; n <= (opening?.count ?? 0); n += 1) {
-        for (const take of takesOf(ticketLine(draft.id, openingItem(n)))) {
-          if (opening === null || opened.has(take.id)) continue
-          opened.set(take.id, openingTakeSent(n, take, opening.version))
-        }
-      }
-      const openingSent = [...opened.values()].sort(
-        (a, b) =>
-          a.n - b.n ||
-          (a.recordedAt < b.recordedAt
-            ? -1
-            : a.recordedAt > b.recordedAt
-              ? 1
-              : 0)
+      // newest is used").
+      const opened: ReadonlyArray<OpeningSent> =
+        opening === null
+          ? []
+          : Array.from({ length: opening.count }, (_, i) => i + 1).flatMap(
+              (n) =>
+                takesOf(ticketLine(draft.id, openingItem(n))).map((take) =>
+                  openingTakeSent(n, take, opening.version)
+                )
+            )
+      const said = answers.flatMap(({ item, take }): Array<WeekAnswer> => {
+        if (take === null || openingOf(item) !== null) return []
+        const { ticket, point } = itemOf(item)
+        return point === null
+          ? [{ ticket, take: take.id, recordedAt: take.at }]
+          : [{ ticket, point, take: take.id, recordedAt: take.at }]
+      })
+      // What was sent before and not said since goes again, joined as home's
+      // draft is (`./join`): the last send may hold another phone's answers.
+      return joinWeeks(
+        last ?? { week: draft.id, at, answers: [], passed: [] },
+        {
+          week: draft.id,
+          at,
+          answers: said,
+          passed: [],
+          verdicts:
+            decisions === null ? [] : weekVerdicts(draft.id, decisions()),
+          opening: opened,
+          handOffs: handOffs === null ? [] : handOffs(),
+        },
+        week.tickets.map(({ id }) => id),
+        picked()
       )
-      const said = new Map<string, WeekAnswer>(
-        answers.flatMap(({ item, take }) => {
-          if (take === null || openingOf(item) !== null) return []
-          const { ticket, point } = itemOf(item)
-          const answer: WeekAnswer =
-            point === null
-              ? { ticket, take: take.id, recordedAt: take.at }
-              : { ticket, point, take: take.id, recordedAt: take.at }
-          return [[item, answer]]
-        })
-      )
-      // A ticket, or point, sent before and not said since goes again as
-      // home holds it.
-      for (const earlier of last?.answers ?? []) {
-        const key = answerKey(earlier)
-        if (!said.has(key)) said.set(key, earlier)
-      }
-      const sent = [...said.values()].sort(
-        (a, b) => answerOrder(week, a) - answerOrder(week, b)
-      )
-      const answered = new Set(sent.map(({ ticket }) => ticket))
-      const verdicts =
-        decisions === null ? [] : weekVerdicts(draft.id, decisions())
-      const handedOff = handOffs === null ? [] : handOffs()
-      return {
-        week: draft.id,
-        at,
-        answers: sent,
-        passed: week.tickets
-          .map(({ id }) => id)
-          .filter((ticket) => !answered.has(ticket)),
-        ...(verdicts.length === 0 ? {} : { verdicts }),
-        ...(openingSent.length === 0 ? {} : { opening: openingSent }),
-        ...(handedOff.length === 0 ? {} : { handOffs: handedOff }),
-      }
     },
     idOf: (sent) => sent.week,
     named: (sent) => [
