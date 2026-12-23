@@ -12,8 +12,9 @@
  * (`front`), the person pulling the screen down (`pull`), and a route this
  * build calls answered not found other than as home's JSON error, which
  * means home lacks the route (`missing`), at most once a `MISSING_GAP`;
- * and, while home said it is updating, home heard again after a stretch it
- * didn't answer, or that stretch's hold ending (`back`, HR1), which the
+ * and, while home said it is updating or the last ask found no answer, home
+ * heard again after a stretch it didn't answer, or that stretch's hold
+ * ending (`back`, HR1), which the
  * link's away hold (AW1) already spaces 30 s doubling to 10 minutes.
  * Never on a timer of its own.
  */
