@@ -67,11 +67,16 @@ const finished = (name: string, createdAt: string): SessionRecord =>
   sessionRecord({ id: `home-${name}`, name, status: "completed", createdAt })
 
 beforeEach(() => {
+  // The page keeps one copy as it loads: each test starts a page.
+  vi.resetModules()
   localStorage.clear()
   link.state = { kind: "reading" }
   link.options = []
 })
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.unstubAllEnvs()
+})
 
 it("asks home as a session's own page opens, and lets one deleted there go from it", async () => {
   vi.stubEnv("VITE_DEVICE_BACKEND", "true")
@@ -85,7 +90,6 @@ it("asks home as a session's own page opens, and lets one deleted there go from 
     document.dispatchEvent(new Event("visibilitychange"))
   })
   await waitFor(() => expect(result.current).toBeNull())
-  vi.unstubAllEnvs()
 })
 
 const OWN: ReadonlyArray<SessionRecord> = []

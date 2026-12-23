@@ -5432,7 +5432,7 @@
       "store": "phone:study-sessions-home-copy",
       "class": "cache",
       "growth": "bounded: the finished study sessions home holds from every phone that this phone holds none of its own for (HOME-STATE HS3, some-ui#4050; lib/study-sessions/home over lib/home-link/home-copy, localStorage some-ui:study-sessions-home-copy), and by when it was made each of this phone's own that home no longer holds; at most SESSIONS_COPY_MAX_BYTES (512 KiB) of JSON, the sessions made first let go past it.",
-      "horizon": "each answer of home's replaces the one before; what it lets go stays on home and on the phone that made it",
+      "horizon": "each answer of home's replaces the one before; gone whole when anything else the phone keeps has no other room; what it lets go stays on home and on the phone that made it",
       "family": "what-is-kept"
     },
     {
