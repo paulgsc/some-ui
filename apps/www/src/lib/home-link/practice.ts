@@ -60,6 +60,7 @@ import { promptsToSend } from "./prompts"
 import { writtenToSend } from "./reflections"
 import type { Sent } from "./sent"
 import { heldCounts, logToSend, heldUnder, sessionsToSend } from "./sent"
+import { onShelfRemoval, removalsWaiting, sendRemovals } from "./shelf-removals"
 import type { StudioReport } from "./studio-log"
 import { studioToSend } from "./studio-log"
 import { holdNotes } from "./voice-held"
@@ -74,7 +75,11 @@ const SESSIONS_HASH = JSON.stringify(sessionsKey).slice(0, -1)
 const isSessionsQuery = (hash: string): boolean =>
   hash.startsWith(SESSIONS_HASH)
 
+/** Moves with each keep, and each removal for home to hear of. */
 let shelfKeeps = 0
+onShelfRemoval(() => {
+  shelfKeeps += 1
+})
 onKept(() => {
   shelfKeeps += 1
 })
@@ -85,6 +90,8 @@ export const practiceLane: Lane = {
     const storage = localStorageOrNull()
     return drainHome(send, {
       read: readPhone,
+      sendRemovals: (call, report) =>
+        sendRemovals(call, report, storage, pairing),
       logGoing: () => logGoing(pairing, storage),
       studioGoing: () => studioGoing(pairing, storage),
       reflectionsGoing: () => reflectionsGoing(pairing, storage),
@@ -126,6 +133,7 @@ export const practiceLane: Lane = {
     ),
   subscribe(listener): () => void {
     const unsubscribeShelf = onKept(listener)
+    const unsubscribeRemovals = onShelfRemoval(listener)
     const unsubscribeReflections = reflections.subscribe(listener)
     const unsubscribeAsks = sceneAsks.subscribe(listener)
     const unsubscribeHunches = hunchOutbox.subscribe(listener)
@@ -137,6 +145,7 @@ export const practiceLane: Lane = {
     })
     return () => {
       unsubscribeShelf()
+      unsubscribeRemovals()
       unsubscribeReflections()
       unsubscribeAsks()
       unsubscribeHunches()
@@ -191,6 +200,7 @@ export const practiceLane: Lane = {
             lensToSend(lens, held).length +
             logToSend(leetype, held).length +
             studioWaiting(studioReports, held) +
+            removalsWaiting(localStorageOrNull(), held.pairing) +
             hunches),
       hidden: 0,
       pulled: true,
