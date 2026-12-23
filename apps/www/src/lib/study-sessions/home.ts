@@ -65,7 +65,7 @@
  *   A session let go while the phone's storage refuses even what it sent
  *   shows again, as another phone's. A reflection made here on another
  *   phone's session is kept under home's id for it, which the phone that
- *   made the session doesn't know. Past `SESSIONS_COPY_MAX_BYTES`, the
+ *   made the session doesn't know. Past its bytes (`COPIES.studySessions`), the
  *   sessions made first aren't shown; home still holds them. When the
  *   phone's storage is full the copy goes whole (`copy-keys`): started
  *   again away from home, the phone shows its own alone, one deleted on
@@ -77,6 +77,7 @@ import { isRecord, localStorageOrNull } from "@some-ui/core-utils"
 import { z } from "zod"
 
 import { pairing } from "@/lib/home-link"
+import { COPIES } from "@/lib/home-link/copy-keys"
 import type {
   AsIs,
   DocCopy,
@@ -99,13 +100,6 @@ import { askStudySessions } from "@/lib/home-link/sessions-read"
 import type { SessionRecord } from "@/lib/tenant"
 import { sessionsRepository } from "@/lib/tenant/queries"
 import { isSessionRecord } from "@/lib/tenant/sessions-repository"
-
-/**
- * The most this copy keeps, as JSON: a hundred finished sessions or more.
- * It shares the page's storage with the owner's own records, and goes whole
- * when they have no other room (`copy-keys`).
- */
-const SESSIONS_COPY_MAX_BYTES = 512 * 1024
 
 /** An instant as one text, however each side spells it. */
 const instant = (at: unknown): string =>
@@ -174,7 +168,7 @@ export const sessionsCopy = (
     same: () => true,
     takes: (record) => record.status === "completed",
     order: (record) => Number(instant(record.createdAt)) || 0,
-    maxBytes: SESSIONS_COPY_MAX_BYTES,
+    maxBytes: COPIES.studySessions.bytes,
   })
 
 /**
