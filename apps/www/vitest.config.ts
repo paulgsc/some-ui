@@ -1,4 +1,5 @@
 import { resolve } from "node:path"
+import { TEST_TIMEOUT_MS } from "@some-ui/vite-config/vitest"
 import { defineConfig } from "vitest/config"
 
 import { buildAudiencePlugin } from "./build.profiles.ts"
@@ -12,6 +13,8 @@ export default defineConfig({
   // without the import-gate check (gated-route tests sit outside the gate).
   plugins: [buildAudiencePlugin({ checkGates: false })],
   test: {
+    // VP1: a loaded CI runner fits in it.
+    testTimeout: TEST_TIMEOUT_MS,
     include: ["src/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}"],
   },
   resolve: {

@@ -8,7 +8,10 @@ import {
   onLensRecordWritten,
 } from "@topik/lib/topik/adapter/lens-record-store"
 import type { LensRecordEntry } from "@topik/lib/topik/read-aloud/lens/record"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
+
+// Not VP1's minute: a setup that costs a write an entry must still fail (LR1).
+vi.setConfig({ testTimeout: 5_000 })
 
 const DAY = 24 * 60 * 60 * 1000
 const NOW = Date.UTC(2026, 9, 17)
@@ -48,7 +51,7 @@ const entry = (
  * - Proof: this fixture. Filling the record with a thousand adds rewrote the
  *   whole record each time, quadratic in the bound: 15.7 s on a busy CI host,
  *   past even a raised timeout. Seeded, each test runs a handful of adds, well
- *   inside vitest's 5 s default.
+ *   inside this file's 5 s.
  */
 function atTheBound(oldest: string): ReturnType<typeof memoryStorage> {
   const entries = [
