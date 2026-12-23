@@ -159,6 +159,12 @@ export type DocSpec<P> = Omit<ReadSpec<P, null>, "pages" | "readThrough"> &
     readonly pages: ReadonlyArray<P>
     /** The key by which home's record and the phone's own are one. */
     readonly keyOf: (record: Held) => string
+    /**
+     * What `key` is one version of, where home can keep several: an own
+     * record is let go by home only once it lists none of them. Absent, a
+     * key is its own.
+     */
+    readonly versionOf?: (key: string) => string
     /** Whether `page` is where home gives the record under `key`. */
     readonly onPage: (page: P, key: string) => boolean
     /**
@@ -222,7 +228,7 @@ export function withAnswer<P>(
   page: P,
   answer: ReadonlyArray<Held>,
   heldAsIs: AsIs,
-  spec: KeepSpec & Pick<DocSpec<P>, "keyOf" | "onPage" | "same">
+  spec: KeepSpec & Pick<DocSpec<P>, "keyOf" | "onPage" | "same" | "versionOf">
 ): Copy<null> {
   const { keyOf, onPage } = spec
   const given = new Map(answer.map((r) => [keyOf(r), r]))
@@ -244,6 +250,8 @@ export function withAnswer<P>(
     spec
   )
   const stays = new Set(held.map(keyOf))
+  const versionOf = spec.versionOf ?? ((key: string): string => key)
+  const listed = new Set([...given.keys()].map(versionOf))
   const over = Object.fromEntries([
     ...Object.entries(copy.over).filter(([key]) => !onPage(page, key)),
     ...Object.entries(heldAsIs).filter(
@@ -251,7 +259,8 @@ export function withAnswer<P>(
         // Home's other version stands over the phone's only while the copy
         // keeps it: one it doesn't take, or let go for room, leaves the
         // phone's own showing.
-        onPage(page, key) && (given.has(key) ? stays.has(key) : true)
+        onPage(page, key) &&
+        (given.has(key) ? stays.has(key) : !listed.has(versionOf(key)))
     ),
   ])
   const next: Copy<null> = {
