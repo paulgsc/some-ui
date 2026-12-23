@@ -12,7 +12,7 @@ import { searchOfView, viewOfPage } from "@some-ui/shared"
 import { Link } from "@tanstack/react-router"
 
 import { hasAudience } from "@/lib/build-profile"
-import type { RecordingParts, RecordingsView } from "@/lib/my-data/collection"
+import type { PartName, RecordingsView } from "@/lib/my-data/collection"
 import { RECORDINGS } from "@/lib/my-data/collection"
 
 /** The page's address for every kind of recording. */
@@ -21,7 +21,7 @@ export const EVERY_KIND = "all"
 type RecordingsRouteProps = {
   view: RecordingsView
   /** What the page takes its figure apart by first. */
-  by?: keyof RecordingParts | undefined
+  by?: PartName | undefined
   className?: string | undefined
   children?: ReactNode
 }

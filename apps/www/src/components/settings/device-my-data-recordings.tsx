@@ -52,13 +52,12 @@ import {
   phoneMyData,
   retryRefused,
 } from "@/lib/my-data"
-import type { RecordingParts, RecordingsView } from "@/lib/my-data/collection"
+import type { PartName, RecordingsView } from "@/lib/my-data/collection"
 import {
   NOT_ARRIVED,
   ofCopies,
   recordingsOf,
   recordingsView,
-  partRoomOf,
   recordsOf,
   roomOf,
   sendsAgain,
@@ -210,30 +209,24 @@ const MadeOf = ({
   view,
   by,
   onBy,
-  phoneRead,
   homeRead,
 }: {
   figures: ReturnType<typeof recordingsOf>
   records: ReadonlyArray<KindItem>
   view: RecordingsView
-  by: keyof RecordingParts | undefined
-  onBy: (by: keyof RecordingParts) => void
-  /** Every store on this phone has said what it holds. */
-  phoneRead: boolean
+  by: PartName | undefined
+  onBy: (by: PartName) => void
   /** Home has said when each of them reached it, and which it set aside. */
   homeRead: boolean
 }): JSX.Element | null => {
-  // With a store not read yet, one of its copies would read as not here;
-  // and a copy home hasn't listed doesn't say when it reached home, or
-  // whether it was set aside there.
-  const groups = apartBy(figures, records, view).filter(
-    (name) =>
-      (phoneRead || name !== "copy") &&
-      (homeRead || (name !== "arrived" && name !== "place"))
-  )
+  // A copy home hasn't listed doesn't say when it reached home, or whether
+  // it was set aside there.
+  const groups = apartBy(figures, records, view)
+    .filter((name) => name !== "copy")
+    .filter((name) => homeRead || (name !== "arrived" && name !== "place"))
   const group = groups.find((name) => name === by) ?? groups.at(0)
   if (group === undefined) return null
-  const room = partRoomOf(figures, view, group)
+  const room = roomOf(figures, view)
   return (
     <Section title={MY_DATA.figure.madeOf}>
       {groups.length < 2 ? null : (
@@ -289,7 +282,6 @@ const homesAlone = (view: RecordingsView): boolean => {
   return (
     !ofCopies(view) &&
     (filter === "onHome" ||
-      picks?.copy === "away" ||
       (picks?.place != null && isOnHome(picks.place)) ||
       (picks?.arrived != null && picks.arrived !== NOT_ARRIVED))
   )
@@ -324,8 +316,8 @@ export const MyDataRecordings = ({
   /** Which of the recordings the page's figure counts. */
   shows?: RecordingsView
   /** What it is taken apart by; the first it can be when absent. */
-  by?: keyof RecordingParts | undefined
-  onBy: (by: keyof RecordingParts) => void
+  by?: PartName | undefined
+  onBy: (by: PartName) => void
   /** Home's room by the end of each week, as the growth chart draws it. */
   growth?: Overview["growth"]
   /** Home's whole list is being read. */
@@ -482,7 +474,6 @@ export const MyDataRecordings = ({
             view={shows}
             by={by}
             onBy={onBy}
-            phoneRead={unread.length === 0}
             homeRead={!ofCopies(shows) || view.copies.length === 0}
           />
         </>
@@ -535,8 +526,8 @@ type RecordingsAddress = {
   /** The recordings listed: a kind's, or every kind's (null). */
   of: Of | null
   view: RecordingsView
-  by?: keyof RecordingParts | undefined
-  onBy: (by: keyof RecordingParts) => void
+  by?: PartName | undefined
+  onBy: (by: PartName) => void
   note?: string | undefined
 }
 
@@ -643,8 +634,8 @@ export const DeviceRecordings = ({
   kind: string
   /** The rest of the view, as the link's words say it. */
   search: Readonly<Record<string, unknown>>
-  by?: keyof RecordingParts | undefined
-  onBy: (by: keyof RecordingParts) => void
+  by?: PartName | undefined
+  onBy: (by: PartName) => void
   note?: string | undefined
   /** What each take was said for, as this phone knows it. */
   about: TakesAbout

@@ -12,8 +12,8 @@ import { formatSize } from "@some-ui/core-utils"
  *   kinds, its own kind's page.
  * - **The figures** are how much room and how many, and come apart by kind,
  *   by the week each was recorded, by the week it reached home, as the growth
- *   chart counts them (C2780), by where it is kept, and by whether a copy is
- *   on this phone, which What fills this phone counts (C2790).
+ *   chart counts them (C2780), and by where it is kept. What fills this phone
+ *   also opens just those with a copy here (C2790).
  *
  * Each recording's preview (Play) and its own acts are the page's, which
  * holds the runtime. Every word is `./words`'.
@@ -54,9 +54,16 @@ export type RecordingParts = {
   /** The Monday (UTC, as home counts) of the week it reached home, or `NOT_ARRIVED`. */
   readonly arrived: string
   readonly place: Where
-  /** Whether a copy is on this phone, wherever else it is kept (C2790). */
+  /**
+   * Whether this phone's read lists a copy, wherever else it is kept (C2790):
+   * picked by What fills this phone alone, and never a way a figure comes
+   * apart, since that read leaves out copies Studio keeps after home has them.
+   */
   readonly copy: "here" | "away"
 }
+
+/** The ways a figure comes apart on the page. */
+export type PartName = Exclude<keyof RecordingParts, "copy">
 
 /** The part of the recordings home doesn't hold, by when each reached it. */
 export const NOT_ARRIVED = "none"
@@ -200,12 +207,12 @@ export const recordingsOf = (
           first: "largest",
         },
         copy: {
-          by: PARTS.copy,
+          by: MY_DATA.figure.copy,
           of: (item) => (item.plays === "here" ? "here" : "away"),
           key: ownKey,
-          label: (copy) => MY_DATA.figure.copy[copy],
-          is: (value): value is "here" | "away" =>
-            value === "here" || value === "away",
+          label: () => MY_DATA.figure.copy,
+          // No link names the ones without: they can't be told for sure.
+          is: (value): value is "here" => value === "here",
           first: "largest",
         },
       },
@@ -250,22 +257,6 @@ export const roomOf = (
 ): Measure<KindItem> =>
   shows.picks?.copy === "here" ? measures.here : measures.room
 
-/**
- * The room each of `shows`' parts adds up, as the page it opens will: with a
- * copy here, this phone's, though home let its own recording go.
- */
-export const partRoomOf = (
-  figures: RecordingFigures,
-  shows: RecordingsView,
-  group: keyof RecordingParts
-): Measure<KindItem> => {
-  const { here } = figures.measures
-  const room = roomOf(figures, shows)
-  return group === "copy"
-    ? { ...room, by: (item) => (item.plays === "here" ? here : room).by(item) }
-    : room
-}
-
 /** The view a link names: `kind` from the page's address, the rest its words. */
 export const recordingsView = (
   kind: Of | null,
@@ -285,20 +276,26 @@ export function viewName({ filter, picks = {} }: RecordingsView): string {
     ...(kind == null ? [] : [KIND_NAMES[kind]]),
     ...(week == null ? [] : [MY_DATA.figure.week(weekOf(week))]),
     ...(arrived == null ? [] : [arrivedLabel(arrived)]),
-    ...(copy == null ? [] : [MY_DATA.figure.copy[copy]]),
+    ...(copy == null ? [] : [MY_DATA.figure.copy]),
   ]
   return said.length === 0 ? MY_DATA.figure.every : said.join(", ")
 }
 
 /**
  * The page over `view`'s: its last-named pick let go, taken apart by it, so
- * it lists the part this one was; null where My data itself is next up.
+ * it lists the part this one was; null where My data itself is next up. Over
+ * this phone's copies is their kind's whole page.
  */
 export function widerView({ filter, picks = {} }: RecordingsView): {
   readonly view: RecordingsView
-  readonly by: keyof RecordingParts
+  readonly by?: PartName
 } | null {
-  const by = (["copy", "arrived", "week", "kind", "place"] as const).find(
+  const { copy, ...others } = picks
+  if (copy != null)
+    return Object.values(others).every((pick) => pick == null)
+      ? null
+      : { view: { filter: null, picks: others } }
+  const by = (["arrived", "week", "kind", "place"] as const).find(
     (name) => picks[name] != null
   )
   if (by === undefined) return null

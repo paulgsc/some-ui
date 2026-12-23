@@ -24,9 +24,7 @@ import type { RecordingsView } from "@/lib/my-data/collection"
 import {
   RECORDINGS,
   recordingsOf,
-  partRoomOf,
   recordingsView,
-  roomOf,
   viewName,
   widerView,
 } from "@/lib/my-data/collection"
@@ -202,30 +200,11 @@ describe("the recordings' figures (C2779)", () => {
       "both",
     ])
     expect(viewName(opened)).toBe(
-      `${MY_DATA.figure.onHome}, ${KIND_NAMES.lens}, ${MY_DATA.figure.copy.here}`
+      `${MY_DATA.figure.onHome}, ${KIND_NAMES.lens}, ${MY_DATA.figure.copy}`
     )
     expect(widerView(opened)).toEqual({
-      view: { filter: "onHome", picks: { kind: "lens" } },
-      by: "copy",
+      view: { filter: null, picks: { kind: "lens" } },
     })
-  })
-
-  it("adds up a part with a copy here as the page it opens does, its recording let go on home (C2790)", () => {
-    const records = [
-      item("went", { wentAt: "2026-12-01T00:00:00.000Z" }),
-      item("homes", { plays: "home" }),
-    ]
-    const all: RecordingsView = { filter: null }
-    for (const part of partsOf(
-      RECORDINGS,
-      records,
-      all,
-      "copy",
-      partRoomOf(RECORDINGS, all, "copy")
-    )) {
-      expect(part.amount).toBe(1000)
-      expect(measured(roomOf(RECORDINGS, part.view), part.records)).toBe(1000)
-    }
   })
 
   it("counts no room for a recording home let go, and lists weeks latest first", () => {

@@ -692,28 +692,23 @@ describe("a kind's list as a collection (EDGES, C2642)", () => {
     expect(way(0)).toBeNull()
   })
 
-  it("offers what's on this phone only once every store here is read (C2790)", () => {
+  it("never says which aren't on this phone, which it can't tell of Studio's (C2790)", () => {
     const items = VIEW.items.map((item, i) => ({
       ...item,
       where: "home" as const,
       plays: i === 0 ? ("here" as const) : ("home" as const),
     }))
-    const drawn = (unread: ReadonlyArray<"studio">): Element | null => {
-      cleanup()
-      render(
-        <MyDataRecordings
-          onBy={vi.fn()}
-          view={{ ...VIEW, items }}
-          playing={null}
-          unread={unread}
-          onPlay={vi.fn()}
-          onStop={vi.fn()}
-        />
-      )
-      return screen.queryByText(MY_DATA.figure.copy.here)
-    }
-    expect(drawn(["studio"])).toBeNull()
-    expect(drawn([])).toBeTruthy()
+    render(
+      <MyDataRecordings
+        onBy={vi.fn()}
+        view={{ ...VIEW, items }}
+        playing={null}
+        unread={[]}
+        onPlay={vi.fn()}
+        onStop={vi.fn()}
+      />
+    )
+    expect(screen.queryByText(MY_DATA.figure.copy)).toBeNull()
   })
 
   it("adds up the copies here with home silent, saying nothing of a week they reached it (C2790)", () => {
@@ -777,7 +772,6 @@ describe("a kind's list as a collection (EDGES, C2642)", () => {
     for (const picks of [
       { place: "aside" },
       { arrived: "2026-10-26" },
-      { copy: "away" },
     ] as const) {
       drawn(picks)
       expect(screen.getByText(MY_DATA.figure.notCounted)).toBeTruthy()
