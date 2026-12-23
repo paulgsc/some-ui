@@ -68,7 +68,15 @@ export function roomForTake(maxMs: number): true | Promise<boolean> {
   if (room === null) return true
   const seconds = Math.min(maxMs, ASKED_FOR_MS) / 1_000
   const bytes = Math.ceil(seconds * TAKE_BYTES_PER_SECOND)
-  // Not measured: a take is not refused for want of a number.
+  return roomFor(bytes)
+}
+
+/**
+ * Whether the device has room for `bytes` more now, asked as a start is, so
+ * nobody is told the phone is full; true where it can't be measured.
+ */
+export async function roomFor(bytes: number): Promise<boolean> {
+  if (room === null) return true
   return room(bytes + claimed, "start").catch(() => true)
 }
 
