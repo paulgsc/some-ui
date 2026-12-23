@@ -117,7 +117,8 @@ outside the checkout as `<run>`.
    due and still unanswered, by "Replying to reflections" under "On call",
    in a new `<run>` of its own. Home's ringer may be off, or have given up
    on one it heard late. A run that "Before you start" stops does none of
-   this. Then go on to step 7.
+   this and refuses none: each ask stays open, and a later run answers it.
+   Then go on to step 7.
 7. **Summarize:** list each file put with its answer, each week `waiting`
    and why, each focus folded and its ticket, any focus left for a later
    Monday (`notFolded`, offered again while home's index holds its week) or
