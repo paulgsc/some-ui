@@ -128,8 +128,8 @@ type DeskShelf = {
    * on any desk: home deleted those notes for good (#2579), so nothing is
    * to be heard of them again. The take stays listed and is marked `onHome`
    * and `deletedAt` first (LG1). A take still waiting for its item is a
-   * draft and is never named by a receipt. Resolves false when the phone
-   * could not store the mark, so the audio stayed.
+   * draft and is never named by a receipt. Resolves true, or rejects when
+   * the phone could store the mark nowhere, so the audio stayed.
    */
   readonly letGoDeleted: (deleted: ReadonlySet<string>) => Promise<boolean>
   /** Where a take whose audio is not on this phone is heard from: home's. */
@@ -272,6 +272,31 @@ export function keptOn(
   )
 }
 
+/**
+ * What says a take's audio left for home where the list couldn't be written
+ * with it (IA3): an empty blob on the take's own shelf, which removing the
+ * audio makes the room for. Its id says all: the take's, and when home
+ * deleted it, if that is why it left.
+ */
+const LEFT = "left:"
+const leftId = (id: string, deletedAt?: number): string =>
+  `${LEFT}${deletedAt === undefined ? "" : String(deletedAt)}:${id}`
+
+/**
+ * The take `stored`, an id on the shelf, says left; null for a take's own
+ * audio. One written otherwise still says its take left, so it stays listed.
+ */
+function leftOf(
+  stored: string
+): { readonly id: string; readonly deletedAt?: number } | null {
+  if (!stored.startsWith(LEFT)) return null
+  const rest = stored.slice(LEFT.length)
+  const at = rest.indexOf(":")
+  const id = rest.slice(at + 1)
+  const deletedAt = Number(rest.slice(0, Math.max(at, 0)))
+  return deletedAt > 0 ? { id, deletedAt } : { id }
+}
+
 function desk<R extends Runtime>(
   options: DeskOptions,
   make: (
@@ -281,7 +306,17 @@ function desk<R extends Runtime>(
     }
   ) => R
 ): DeskShelf & { readonly phone: () => R } {
-  const takes = deskList(options.key, options.limits.max)
+  const list = deskList(options.key, options.limits.max)
+  /** Takes whose audio left, which the list couldn't be written with (`LEFT`). */
+  const left = new Map<string, { readonly deletedAt?: number }>()
+  const takes: DeskList = {
+    ...list,
+    read: () =>
+      list.read().map((take) => {
+        const went = left.get(take.id)
+        return went === undefined ? take : { ...take, onHome: true, ...went }
+      }),
+  }
   // Nothing keeps it free; the device's measured budget (`withRoom`) still
   // refuses a take the phone has no room for.
   const shelf =
@@ -336,11 +371,64 @@ function desk<R extends Runtime>(
     return stored
   }
 
+  /** The ids of the audio here, once what left is read from beside it. */
+  const audioHere = async (): Promise<ReadonlyArray<string>> => {
+    const here: Array<string> = []
+    for (const stored of await sound().ids()) {
+      const went = leftOf(stored)
+      if (went === null) {
+        here.push(stored)
+        continue
+      }
+      const { id, ...how } = went
+      left.set(id, { ...left.get(id), ...how })
+    }
+    return here
+  }
+
+  /** Writes what left into the list, once it can be, and takes it off the shelf. */
+  const settleLeft = async (): Promise<void> => {
+    if (left.size === 0) return
+    const settled = [...left].filter(([id, { deletedAt }]) =>
+      takes.markOnHome([id], deletedAt)
+    )
+    for (const [id] of settled) left.delete(id)
+    // Ignored: left on the shelf, one says again what the list does.
+    await shelf
+      .shelf()
+      .remove(
+        settled.flatMap(([id, { deletedAt }]) =>
+          deletedAt === undefined
+            ? [leftId(id)]
+            : [leftId(id), leftId(id, deletedAt)]
+        )
+      )
+      .catch(() => undefined)
+  }
+
+  /**
+   * Marks these takes as heard from home, in the list or, where storage
+   * has no room for that, beside their audio (IA3).
+   */
+  const mark = async (
+    ids: ReadonlyArray<string>,
+    deletedAt?: number
+  ): Promise<void> => {
+    if (takes.markOnHome(ids, deletedAt)) return
+    for (const id of ids) {
+      await shelf.shelf().put(leftId(id, deletedAt), new Blob([]))
+      left.set(id, {
+        ...left.get(id),
+        ...(deletedAt === undefined ? {} : { deletedAt }),
+      })
+    }
+  }
+
   /**
    * Lets the audio of each sent take `holds` names go, keeping the take
    * listed and marked `onHome` first (LG1), and `deletedAt` with it when
    * given: `letGo`'s, once home holds them, and `letGoDeleted`'s, once home
-   * deleted them. False when the phone could not store the mark, so
+   * deleted them. Rejects when the phone could store the mark nowhere, so
    * nothing went. A removal for the first isn't noted (SWP1), so no start
    * finishes it: home may have lost the recording since (IA1). The next
    * `letGo` does.
@@ -348,14 +436,14 @@ function desk<R extends Runtime>(
   const release = async (
     holds: ReadonlySet<string>,
     deletedAt?: number
-  ): Promise<boolean> => {
-    const named = takes
-      .read()
-      .filter((take) => take.waits !== true && holds.has(take.id))
+  ): Promise<void> => {
+    const names = (): ReadonlyArray<Take> =>
+      takes.read().filter((take) => take.waits !== true && holds.has(take.id))
     // Nothing named: the shelf isn't opened.
-    if (named.length === 0) return true
-    const audio = sound()
-    const stored = await audio.ids()
+    if (names().length === 0) return
+    const stored = await audioHere()
+    // Read again, with what the shelf says left.
+    const named = names()
     const unmarkedOf = (take: Take): boolean =>
       take.onHome !== true ||
       (deletedAt !== undefined && take.deletedAt === undefined)
@@ -364,24 +452,21 @@ function desk<R extends Runtime>(
     const going = named.filter(
       (take) => unmarkedOf(take) || stored.includes(take.id)
     )
-    if (going.length === 0) return true
+    if (going.length === 0) return
     // LG1: the mark first, so audio is never gone from a take that still
-    // reads as this phone's alone; a mark not stored lets nothing go.
+    // reads as this phone's alone; one kept nowhere throws, and nothing goes.
     const unmarked = going.filter(unmarkedOf)
-    if (
-      unmarked.length > 0 &&
-      !takes.markOnHome(
+    if (unmarked.length > 0)
+      await mark(
         unmarked.map(({ id }) => id),
         deletedAt
       )
-    )
-      return false
     runtime?.recount()
-    const left = going.map(({ id }) => id).filter((id) => stored.includes(id))
-    if (left.length > 0) {
-      await (deletedAt === undefined ? shelf.shelf() : audio).remove(left)
+    const here = going.map(({ id }) => id).filter((id) => stored.includes(id))
+    if (here.length > 0) {
+      await (deletedAt === undefined ? shelf.shelf() : sound()).remove(here)
     }
-    return true
+    await settleLeft()
   }
 
   return {
@@ -391,19 +476,27 @@ function desk<R extends Runtime>(
       // Listed first: a take that lands meanwhile is then neither listed
       // here nor silent.
       const listed = takes.read()
-      audio
+      // First, what left is read from beside the audio (IA3).
+      audioHere()
         // One heard from home, or deleted by it, is listed without its audio.
-        .finish(() =>
-          takes.read().flatMap(({ id, onHome }) => (onHome ? [] : [id]))
+        .then(() =>
+          audio.finish(() =>
+            takes.read().flatMap(({ id, onHome }) => (onHome ? [] : [id]))
+          )
         )
-        .then(() => audio.ids())
+        .then(audioHere)
         .then((stored) => {
           // A take heard from home is not silent: its audio left on purpose.
+          const away = new Set(
+            takes.read().flatMap(({ id, onHome }) => (onHome ? [id] : []))
+          )
           const silent = listed
-            .filter(({ id, onHome }) => onHome !== true && !stored.includes(id))
             .map(({ id }) => id)
+            .filter((id) => !away.has(id) && !stored.includes(id))
+          if (left.size > 0) runtime?.recount()
           // Through the runtime, so a screen showing the takes sees them go.
           if (silent.length > 0) phone().letGo(silent)
+          return settleLeft()
         })
         .catch((error: unknown) => {
           reportFailure({
@@ -430,7 +523,7 @@ function desk<R extends Runtime>(
     keptOn: (line, since): string | null => keptOn(takes.read(), line, since),
     kept: () => takes.read().filter(sent),
     held: () => takes.read().length,
-    stored: () => sound().ids(),
+    stored: audioHere,
     audio: (id) => sound().get(id),
     keptWhere: (next): void => {
       where = next
@@ -438,10 +531,12 @@ function desk<R extends Runtime>(
     },
     letGo: async (holds): Promise<void> => {
       if (options.audioLeaves !== true || back === null) return
-      // A mark not stored is tried again on the next pass.
       await release(holds)
     },
-    letGoDeleted: (deleted) => release(deleted, Date.now()),
+    letGoDeleted: async (deleted): Promise<boolean> => {
+      await release(deleted, Date.now())
+      return true
+    },
     audioFrom: (next): void => {
       back = next
     },

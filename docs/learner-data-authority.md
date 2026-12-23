@@ -1736,9 +1736,11 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   `PUT` a week whose record it hasn't read in the same turn, or do anything to
   the phone's sends but add the one that stands on home after its last; a hunk to
   `lib/home-link/week-audio.ts` that has `letGoWeek` ask home anything but one
-  `GET` of the record of each interview week closed on this phone's clock
-  whose question's take it holds here, then at most four
-  `GET /voice-notes/kept` a run of that week's lane, each naming one of this phone's own notes, or
+  `GET` of the record of each interview week closed on this phone's clock, or
+  not held here, whose question's take it holds here, then more
+  `GET /voice-notes/kept` a run of that week's lane than takes still to be
+  answered, each naming one of this phone's own notes no list of that run has
+  answered for, or
   lets a take's audio go on any word but that list's in the same run (IA1,
   #3997); a hunk to
   `@some-ui/rust-rounds`'s `lib/kept-home` that names an item other than a

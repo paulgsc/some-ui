@@ -25,7 +25,7 @@ function run(
   return letGoWeek(
     {
       ...week,
-      holds: heldIds(),
+      holds: heldIds,
       storage: browserLocalStorage,
       passed,
     },

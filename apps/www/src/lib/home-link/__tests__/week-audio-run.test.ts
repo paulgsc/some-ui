@@ -8,6 +8,7 @@
  * pairing says next; and it plays home's copy, or its row says where it is.
  */
 import type { HomeCall, HomeExchanged } from "@some-ui/core-utils"
+import { givesWay } from "@some-ui/core-utils"
 import type { BlobShelf } from "@some-ui/voice-capture"
 import { ON_PHONE, takeItemView } from "@some-ui/voice-capture"
 import { beforeEach, describe, expect, it, vi } from "vitest"
@@ -357,6 +358,89 @@ it("lets a question's take go in the interview lane's run, once its week closed 
     vi.useRealTimers()
   }
   expect(await shelf.ids()).toEqual(["middle"])
+})
+
+describe("IA3: the interview week's lane on a full phone, or with more takes than home lists", () => {
+  /** Fills this device's storage to its last character. */
+  const fill = (): void => {
+    for (let size = 4_000_000; size >= 1;) {
+      try {
+        const had = localStorage.getItem("filling") ?? ""
+        localStorage.setItem("filling", had + "x".repeat(size))
+      } catch {
+        size = Math.floor(size / 2)
+      }
+    }
+  }
+  const CACHE = "week-audio-run-cache"
+
+  /** Home lists its newest 50, and the one asked for. */
+  const homeListing =
+    (ids: ReadonlyArray<string>): HomeCall =>
+    (_method, path) => {
+      const asked = new URLSearchParams(path.split("?")[1]).get("note")
+      const listed = [...new Set([...ids.slice(0, 50), asked])]
+      return Promise.resolve({
+        status: 200,
+        body: JSON.stringify(
+          path.endsWith("/record")
+            ? { closed: true }
+            : path.startsWith("/voice-notes/kept")
+              ? {
+                  notes: listed.map((id) => ({
+                    id,
+                    playsBack: true,
+                    recordingLetGoAt: null,
+                  })),
+                }
+              : { weeks: [] }
+        ),
+      })
+    }
+
+  it.each<{ what: string; takes: number; held?: false; full?: () => void }>([
+    { what: "room", takes: 3 },
+    { what: "room, and 120 takes", takes: 120 },
+    { what: "a week this phone doesn't hold", takes: 3, held: false },
+    {
+      what: "storage full with a copy of home's to drop",
+      takes: 3,
+      full: (): void => {
+        givesWay([CACHE])
+        localStorage.setItem(CACHE, "x".repeat(1_000))
+        fill()
+      },
+    },
+    { what: "storage full with none to drop", takes: 3, full: fill },
+  ])("lets every take home keeps go in one run: $what", async (on) => {
+    localStorage.clear()
+    const shelf = shelfOf("some-ui.interview-week-takes")
+    await shelf.remove(await shelf.ids())
+    const ids = Array.from({ length: on.takes }, (_, i) => `t${String(i)}`)
+    const list = deskList(TAKES_KEY, Number.POSITIVE_INFINITY)
+    for (const id of ids) {
+      await shelf.put(id, new Blob([id]))
+      list.add(take(id, `${WEEK.id}:conflict`))
+    }
+    phoneInterviews().hold({
+      weeks: on.held === false ? [] : [{ week: WEEK, sha256: "s" }],
+      unread: [],
+    })
+    fakes.held = ids
+    holdOffline()
+    on.full?.()
+    vi.setSystemTime(Date.parse(WEEK.due) + 60_000)
+    try {
+      await exchangeJobsLane(homeListing(ids), newPairing())
+    } finally {
+      vi.useRealTimers()
+    }
+    expect(await interviewDesk.stored()).toEqual([])
+    const kept = interviewDesk.kept()
+    expect(kept).toHaveLength(on.takes)
+    expect(kept.every(({ onHome }) => onHome === true)).toBe(true)
+    localStorage.clear()
+  })
 })
 
 it("ends Play all at a take home can't give back, so what its row says of it stands", async () => {

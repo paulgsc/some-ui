@@ -34,12 +34,36 @@
  * - _Tolerance:_ the owner's own delete for good is LA19's; one cut short
  *   is finished at the next start (SWP1), but one an older build cut short,
  *   which noted nothing, leaves its audio here, since its mark can't be told
- *   from #4229's, which stays too. A question's take whose week this
- *   phone doesn't hold stays. One whose removal was cut short, and which
+ *   from #4229's, which stays too. One whose removal was cut short, and which
  *   home has lost since, stays and plays, though its row can say it isn't on
  *   this phone. One home let go of stays here under any home paired with
  *   after. And home put back from a backup after a take left holds only what
  *   that backup held.
+ *
+ * **IA3 (promise): a week's take home keeps for good leaves this phone in one
+ * run, however full the phone is and however many there are.**
+ * - _Claim:_ a run of a week's lane that home answers to its end lets go of
+ *   the audio of every take IA1 allows, and a run cut short of each home had
+ *   listed by then. It asks one record of each closed question's week, then
+ *   one list for each take still to be answered at most, each list answering
+ *   at least the one it names; it ends at the first answer that gives no
+ *   list, and once the pairing moves. The mark that it left goes in the desk's list or, where
+ *   storage has no room for it, beside the audio (`lib/takes-desk`).
+ * - _Family:_ this device's storage (room, full with home's copies to drop,
+ *   full with none) × the audio's room (some, none) × how many takes against
+ *   the newest home lists (fewer, more) × an interview question's week (held
+ *   here, not held) × the run (answered to its end, cut short, the pairing
+ *   moved) × the app closed between the mark and the audio's removal × a start
+ *   between, with the storage still full or not.
+ * - _Proof:_ `__tests__/week-audio-run.test.ts` "IA3" (the lane over the
+ *   phone's own desk and storage), `__tests__/week-audio.test.ts` (the lists,
+ *   a run cut short, a week not held here), and
+ *   `lib/takes-desk/__tests__/audio-leaves.test.ts` "IA3" (the mark, across
+ *   starts).
+ * - _Tolerance:_ what IA1 keeps here stays, an answer's takes until its week
+ *   closes among them. A take home came to hold in this launch leaves in the
+ *   lane's next run. With no storage of either kind to be written, nothing
+ *   leaves.
  */
 import type { HomeCall, KeyedStorage } from "@some-ui/core-utils"
 import { readAs } from "@some-ui/core-utils"
@@ -53,9 +77,6 @@ import { wentAtHome } from "@/lib/interview-week/store"
 import type { Take } from "@/lib/takes-desk"
 
 import { keptPath } from "./kept-read"
-
-/** How many times one run asks home for its list, at most. */
-const LISTS_PER_RUN = 4
 
 const RecordSchema = z.object({ closed: z.boolean() })
 
@@ -103,22 +124,25 @@ export type WeekAudio = {
     readonly stored: () => Promise<ReadonlyArray<string>>
     readonly letGo: (homeHolds: ReadonlySet<string>) => Promise<void>
   }
-  /** What home holds, under this pairing (HP1). */
-  readonly holds: ReadonlySet<string>
+  /** What home holds under the pairing this phone holds now (HP1), as it stands. */
+  readonly holds: () => ReadonlySet<string>
   /**
    * The interview week whose close at home a take waits for: null for none,
    * and `"open"` while this phone's clock has it open.
    */
   readonly waitsFor: (take: Take) => string | null
   readonly storage: KeyedStorage | null
-  /** Takes home didn't name, never asked about again in this launch. */
+  /** Takes home didn't name, or let go of, never asked about again in this launch. */
   readonly passed: Set<string>
 }
 
 /** `waitsFor` a week still open here: not asked about. */
 const OPEN = "open"
 
-/** The week an interview take waits for: a question's, once closed here. */
+/**
+ * The week an interview take waits for: a question's, once closed here. A
+ * week this phone doesn't hold is home's alone to say.
+ */
 export const questionWaits =
   (held: InterviewsHeld, now: number) =>
   ({ line }: Pick<Take, "line">): string | null => {
@@ -126,7 +150,7 @@ export const questionWaits =
     if (cardOf(line.slice(at + 1)) !== null) return null
     const id = line.slice(0, at)
     const week = held.weeks.find((each) => each.week.id === id)?.week
-    return week !== undefined && isClosed(week, new Date(now).toISOString())
+    return week === undefined || isClosed(week, new Date(now).toISOString())
       ? id
       : OPEN
   }
@@ -139,27 +163,35 @@ async function closedAtHome(send: HomeCall, week: string): Promise<boolean> {
   )
 }
 
-/** Home's word on each of `ids`, as far as its lists went in this run. */
-async function askListed(
+/**
+ * Home's word on each of `ids`, a list at a time: its newest, and the first
+ * it hasn't spoken of yet. Ends once it has of every one, or gives no list.
+ */
+async function* askListed(
   send: HomeCall,
   of: WeekAudio["of"],
   ids: ReadonlyArray<string>
-): Promise<ReadonlyMap<string, Said>> {
-  const said = new Map<string, Said>()
-  for (let lists = 0; lists < LISTS_PER_RUN; lists += 1) {
-    const next = ids.find((id) => !said.has(id))
-    if (next === undefined) break
+): AsyncGenerator<ReadonlyMap<string, Said>, void> {
+  let left = ids
+  while (left.length > 0) {
+    const [next] = left
     const answer = await send("GET", keptPath(of, next))
     const list = answer.status === 200 ? readAs(ListSchema, answer.body) : null
-    if (list === null) break
+    if (list === null) return
+    // Nothing says its recording is there, unless the list does.
+    const said = new Map<string, Said>([[next, "unnamed"]])
     for (const note of list.notes) {
       if (note.recordingLetGoAt !== null) said.set(note.id, "went")
       else if (note.playsBack) said.set(note.id, "there")
     }
-    // Nothing says its recording is there.
-    if (!said.has(next)) said.set(next, "unnamed")
+    yield new Map(
+      left.flatMap((id) => {
+        const word = said.get(id)
+        return word === undefined ? [] : [[id, word] as const]
+      })
+    )
+    left = left.filter((id) => !said.has(id))
   }
-  return said
 }
 
 /**
@@ -171,6 +203,7 @@ export async function letGoWeek(
   send: HomeCall
 ): Promise<void> {
   const { of, desk, holds, waitsFor, storage, passed } = week
+  const held = holds()
   const went = wentAtHome(storage)
   const known = new Set(went.read())
   const open = desk
@@ -178,7 +211,7 @@ export async function letGoWeek(
     .filter(
       ({ id, deletedAt }) =>
         deletedAt === undefined &&
-        holds.has(id) &&
+        held.has(id) &&
         !known.has(id) &&
         !passed.has(id)
     )
@@ -199,10 +232,25 @@ export async function letGoWeek(
     }
     leaving.push(take.id)
   }
-  const said = await askListed(send, of, leaving)
-  for (const id of leaving) if (said.get(id) === "unnamed") passed.add(id)
-  went.add(leaving.filter((id) => said.get(id) === "went"))
-  const there = new Set(leaving.filter((id) => said.get(id) === "there"))
-  // One not removed is tried again at the next run.
-  if (there.size > 0) await desk.letGo(there).catch(reported)
+  // Each list's go before the next is asked for, so a run cut short keeps
+  // what it did.
+  for await (const said of askListed(send, of, leaving)) {
+    const saying = (word: Said): ReadonlyArray<string> =>
+      [...said].flatMap(([id, each]) => (each === word ? [id] : []))
+    const lost = saying("went")
+    went.add(lost)
+    for (const id of [...saying("unnamed"), ...lost]) passed.add(id)
+    // Unpaired, or paired anew, while it answered: none reads as held now.
+    const now = holds()
+    if (!leaving.some((id) => now.has(id))) return
+    const there = new Set(saying("there").filter((id) => now.has(id)))
+    if (there.size === 0) continue
+    try {
+      await desk.letGo(there)
+    } catch (error) {
+      // This phone's storage failed: tried again at the next run.
+      reported(error)
+      return
+    }
+  }
 }

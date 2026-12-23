@@ -46,7 +46,13 @@ type Over = {
   list?: number
   /** Home answers its list without saying whether a recording is there. */
   older?: boolean
+  /** Home's list can't be read from this request on, counted from 1. */
+  listFailsFrom?: number
+  /** Called with how many requests home has had, before it answers. */
+  onAsked?: (asked: number) => void
   keepsMark?: boolean
+  /** This phone holds the take's week. */
+  weekHeld?: boolean
   /** Home stops answering from this request on, counted from 0. */
   unansweredFrom?: number
   /** The shelf rejects, as a phone's storage can. */
@@ -70,9 +76,11 @@ function scene(takes: ReadonlyArray<Take>, over: Over = {}): Scene {
   const asked: Array<string> = []
   const storage = inMemoryStorage()
   const passed = new Set<string>()
+  const every = new Set(takes.map(({ id }) => id))
   const now = over.now ?? AFTER
   const send: HomeCall = (_method, path) => {
     asked.push(path)
+    over.onAsked?.(asked.length)
     if (asked.length > (over.unansweredFrom ?? Number.POSITIVE_INFINITY))
       return Promise.reject(new Error("no answer"))
     if (path.endsWith("/record")) {
@@ -95,7 +103,10 @@ function scene(takes: ReadonlyArray<Take>, over: Over = {}): Scene {
             }),
       }))
     return Promise.resolve({
-      status: over.list ?? 200,
+      status:
+        asked.length >= (over.listFailsFrom ?? Number.POSITIVE_INFINITY)
+          ? 500
+          : (over.list ?? 200),
       body: JSON.stringify({ kinds: [], weeks: [], notes }),
     })
   }
@@ -121,12 +132,16 @@ function scene(takes: ReadonlyArray<Take>, over: Over = {}): Scene {
         return Promise.resolve()
       },
     },
-    holds: over.holds ?? new Set(takes.map(({ id }) => id)),
+    holds: () => over.holds ?? every,
     waitsFor:
       over.of === "rust-round"
         ? (): null => null
         : questionWaits(
-            { weeks: [{ week: WEEK, sha256: "s" }], unread: [] },
+            {
+              weeks:
+                over.weekHeld === false ? [] : [{ week: WEEK, sha256: "s" }],
+              unread: [],
+            },
             now
           ),
     storage,
@@ -266,26 +281,79 @@ describe.each([
 })
 
 it.each([
-  ["its record", 0],
-  ["its first list", 1],
-  ["its second list", 2],
+  ["its record", 0, []],
+  ["its first list", 1, []],
+  ["its second list", 2, ["first"]],
 ])(
-  "lets nothing go when home stops answering at %s",
-  async (_what, unansweredFrom) => {
+  "lets go of what home had listed, and no more, when it stops answering at %s (IA3)",
+  async (_what, unansweredFrom, left) => {
     const on = scene(THREE, { short: true, unansweredFrom })
     await expect(on.run()).rejects.toThrow("no answer")
-    expect(on.left()).toEqual([])
+    expect(on.left()).toEqual(left)
   }
 )
 
-it("asks home for four lists a run at most, and goes on at the next", async () => {
-  const many = Array.from({ length: 6 }, (_, i) =>
+it("asks home until it has spoken of every take, each older than its newest by name (IA3)", async () => {
+  const many = Array.from({ length: 60 }, (_, i) =>
     take(`t${i}`, "read:epic-2931")
   )
   const on = scene(many, { short: true })
   await on.run()
-  expect(on.asked).toHaveLength(4)
-  expect(on.left()).toHaveLength(4)
+  expect(on.left()).toHaveLength(60)
+  expect(on.asked).toHaveLength(60)
+  // All in one list: asked for once.
+  const few = scene(many)
+  await few.run()
+  expect(few.left()).toHaveLength(60)
+  expect(few.asked).toHaveLength(1)
+})
+
+it.each([
+  [true, ["first", "latest"]],
+  [false, []],
+])(
+  "asks home of a week this phone doesn't hold, whose takes leave only once it closed (closed: %s) (IA3)",
+  async (closed, left) => {
+    const on = scene(THREE, {
+      weekHeld: false,
+      closed,
+      said: { middle: "gone" },
+    })
+    await on.run()
+    expect(on.left()).toEqual(left)
+    expect(on.asked[0]).toBe(`/interview-weeks/${WEEK.id}/record`)
+  }
+)
+
+it("asks once a launch of a take home let go of when this phone can't note it", async () => {
+  const on = scene(THREE, { said: { middle: "gone" }, short: true })
+  on.storage.setItem = (): void => {
+    throw new Error("full")
+  }
   await on.run()
-  expect(on.left()).toHaveLength(6)
+  on.asked.length = 0
+  await on.run()
+  expect(on.asked).toEqual([])
+})
+
+it("lets nothing go, and asks no more, once the pairing moves while home answers (IA3)", async () => {
+  const holds = new Set(THREE.map(({ id }) => id))
+  const on = scene(THREE, {
+    short: true,
+    holds,
+    onAsked: (asked) => {
+      // Unpaired as the second list is on its way.
+      if (asked === 3) holds.clear()
+    },
+  })
+  await on.run()
+  expect(on.left()).toEqual(["first"])
+  expect(on.asked).toHaveLength(3)
+})
+
+it("ends at the first list it can't read, keeping what left before (IA3)", async () => {
+  const on = scene(THREE, { short: true, listFailsFrom: 3 })
+  await on.run()
+  expect(on.left()).toEqual(["first"])
+  expect(on.asked).toHaveLength(3)
 })

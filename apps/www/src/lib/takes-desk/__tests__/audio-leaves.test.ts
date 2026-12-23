@@ -5,7 +5,7 @@
  * Rounds' notes), only a take home holds lets its audio go, and only once
  * a way to hear it from home is wired; its take stays listed, marked as
  * heard from home before the audio goes, so no sweep reads it as lost; a
- * mark the phone could not store lets nothing go; and a take whose audio is
+ * mark the phone could store nowhere lets nothing go; and a take whose audio is
  * not on this phone plays from home.
  */
 import { givesWay } from "@some-ui/core-utils"
@@ -41,25 +41,40 @@ let made = 0
 async function deskOf(
   ids: ReadonlyArray<string>,
   audioLeaves: boolean
-): Promise<{ desk: PatternDesk; shelf: BlobShelf; key: string }> {
+): Promise<{
+  desk: PatternDesk
+  shelf: BlobShelf
+  key: string
+  /** The desk as another start of the app makes it. */
+  again: () => PatternDesk
+}> {
   made += 1
   const key = `audio-leaves-${String(made)}`
   const shelf = memoryShelf()
-  const desk = patternDesk({
-    key,
-    screen: "test",
-    dbName: key,
-    from: "rust-round",
-    limits: LIMITS,
-    ...(audioLeaves ? { audioLeaves: true as const } : {}),
-    shelf: memorySaving(shelf),
-  })
+  const again = (): PatternDesk =>
+    patternDesk({
+      key,
+      screen: "test",
+      dbName: key,
+      from: "rust-round",
+      limits: LIMITS,
+      ...(audioLeaves ? { audioLeaves: true as const } : {}),
+      shelf: memorySaving(shelf),
+    })
+  const desk = again()
   const list = deskList(key, LIMITS.max)
   for (const id of ids) {
     await shelf.put(id, new Blob([id]))
     list.add(take(id))
   }
-  return { desk, shelf, key }
+  return { desk, shelf, key, again }
+}
+
+/** This device's storage takes no write from now on, until mocks are restored. */
+function fillStorage(): void {
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new DOMException("full", "QuotaExceededError")
+  })
 }
 
 const fromHome = (): Promise<Blob | null> =>
@@ -106,14 +121,14 @@ describe("LG1 (RR6): a Rust Rounds note's audio leaves only once home holds it",
     expect(desk.kept()[0]?.onHome).toBeUndefined()
   })
 
-  it("lets nothing go when the phone could not store the mark", async () => {
+  it("lets nothing go when the phone could store the mark nowhere", async () => {
     const { desk, shelf } = await deskOf(["a"], true)
     desk.audioFrom(fromHome)
-    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
-      throw new Error("full")
-    })
-    await desk.letGo(new Set(["a"]))
-    expect(await shelf.ids()).toEqual(["a"])
+    fillStorage()
+    vi.spyOn(shelf, "put").mockRejectedValue(new Error("idb"))
+    await expect(desk.letGo(new Set(["a"]))).rejects.toThrow("idb")
+    expect(await desk.stored()).toEqual(["a"])
+    expect(desk.kept()[0]?.onHome).toBeUndefined()
   })
 
   it("keeps a take heard from home through the sweep, and lets one whose audio never landed go", async () => {
@@ -325,12 +340,137 @@ describe("a note home deleted for good (#2579, HEARD4)", () => {
       deleted: expect.any(String),
     })
   })
-  it("says it let nothing go when the phone could not store the mark", async () => {
+  it("says it let nothing go when the phone could store the mark nowhere", async () => {
     const { desk, shelf } = await deskOf(["a"], false)
-    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
-      throw new Error("full")
+    fillStorage()
+    vi.spyOn(shelf, "put").mockRejectedValue(new Error("idb"))
+    await expect(desk.letGoDeleted(new Set(["a"]))).rejects.toThrow("idb")
+    expect(await desk.stored()).toEqual(["a"])
+  })
+})
+
+describe("IA3: this device's storage full, with no copy of home's to drop", () => {
+  const how = {
+    held: (desk: PatternDesk, id: string): Promise<unknown> =>
+      desk.letGo(new Set([id])),
+    deleted: (desk: PatternDesk, id: string): Promise<unknown> =>
+      desk.letGoDeleted(new Set([id])),
+  } as const
+  const said = (desk: PatternDesk): ReadonlyArray<unknown> =>
+    desk
+      .kept()
+      .map(({ id, onHome, deletedAt }) => [
+        id,
+        onHome ?? false,
+        deletedAt !== undefined,
+      ])
+
+  it.each(["held", "deleted"] as const)(
+    "lets the audio of a take go (%s), which still reads so after a start, and is written once there is room",
+    async (why) => {
+      const { desk, shelf, again } = await deskOf(["a", "b"], true)
+      desk.audioFrom(fromHome)
+      fillStorage()
+      await how[why](desk, "a")
+      const after = [
+        ["b", false, false],
+        ["a", true, why === "deleted"],
+      ]
+      expect(await desk.stored()).toEqual(["b"])
+      expect(said(desk)).toEqual(after)
+
+      // A start, the storage still full: not taken for one lost.
+      const next = again()
+      next.sweep()
+      await vi.waitFor(() => {
+        expect(said(next)).toEqual(after)
+      })
+      await new Promise((resolve) => setTimeout(resolve, 5))
+      expect(said(next)).toEqual(after)
+
+      // Another, with room: the list says it, and the shelf no longer has to.
+      vi.restoreAllMocks()
+      const last = again()
+      last.sweep()
+      await vi.waitFor(async () => {
+        expect(await shelf.ids()).toEqual(["b"])
+      })
+      expect(said(last)).toEqual(after)
+      expect(said(again())).toEqual(after)
+    }
+  )
+
+  it("says a take that had left for home was deleted since", async () => {
+    const { desk, shelf, again } = await deskOf(["a"], true)
+    desk.audioFrom(fromHome)
+    fillStorage()
+    await desk.letGo(new Set(["a"]))
+    await desk.letGoDeleted(new Set(["a"]))
+    expect(said(desk)).toEqual([["a", true, true]])
+    vi.restoreAllMocks()
+    const next = again()
+    next.sweep()
+    await vi.waitFor(async () => {
+      expect(await shelf.ids()).toEqual([])
     })
-    expect(await desk.letGoDeleted(new Set(["a"]))).toBe(false)
-    expect(await shelf.ids()).toEqual(["a"])
+    expect(said(next)).toEqual([["a", true, true]])
+  })
+
+  it("keeps the audio of one the app closed on, or whose removal failed, after the mark, until home's next word", async () => {
+    const { desk, shelf, again } = await deskOf(["a"], true)
+    desk.audioFrom(fromHome)
+    fillStorage()
+    vi.spyOn(shelf, "remove").mockRejectedValueOnce(new Error("idb"))
+    await expect(desk.letGo(new Set(["a"]))).rejects.toThrow("idb")
+    const next = again()
+    next.audioFrom(fromHome)
+    next.sweep()
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    expect(await next.stored()).toEqual(["a"])
+    await next.letGo(new Set(["a"]))
+    expect(await next.stored()).toEqual([])
+    expect(said(next)).toEqual([["a", true, false]])
+  })
+
+  it("lists a take whose mark it can't read, or can't look for", async () => {
+    const { shelf, again } = await deskOf(["a", "b"], true)
+    await shelf.remove(["a", "b"])
+    await shelf.put("left:a", new Blob([]))
+    await shelf.put("left:later-words:b", new Blob([]))
+    const next = again()
+    next.sweep()
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    expect(said(next)).toEqual([
+      ["b", true, false],
+      ["a", true, false],
+    ])
+
+    const other = await deskOf(["c"], true)
+    vi.spyOn(other.shelf, "ids").mockRejectedValue(new Error("idb"))
+    other.desk.sweep()
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    expect(other.desk.kept().map(({ id }) => id)).toEqual(["c"])
+  })
+
+  it("finishes at the next start the removal of one home deleted, its mark beside the audio (SWP1)", async () => {
+    const { desk, shelf, key, again } = await deskOf(["a"], false)
+    const real = Storage.prototype.setItem
+    // Room for the removal's note, and none for the list.
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (
+      this: Storage,
+      at: string,
+      value: string
+    ) {
+      if (at === key) throw new DOMException("full", "QuotaExceededError")
+      real.call(this, at, value)
+    })
+    vi.spyOn(shelf, "remove").mockRejectedValueOnce(new Error("idb"))
+    await expect(desk.letGoDeleted(new Set(["a"]))).rejects.toThrow("idb")
+    const next = again()
+    next.sweep()
+    await vi.waitFor(async () => {
+      expect(await next.stored()).toEqual([])
+    })
+    expect(said(next)).toEqual([["a", true, true]])
   })
 })
