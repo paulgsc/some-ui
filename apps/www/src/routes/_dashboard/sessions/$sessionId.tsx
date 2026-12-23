@@ -12,7 +12,7 @@ import { createFileRoute, Link } from "@tanstack/react-router"
 import { headStart } from "@/lib/head-start"
 import { IntentFailure } from "@/lib/intent/render"
 import { matchQueryOutcome, queryOutcome } from "@/lib/query-outcome"
-import { useStudySessionsKnown } from "@/lib/study-sessions"
+import { useHomeStudySession } from "@/lib/study-sessions"
 import { sessionQuery, useSession } from "@/lib/tenant"
 import { LivePlayer } from "@/components/player/live-player"
 import type { LessonOpening } from "@/components/player/session-viewport"
@@ -83,10 +83,7 @@ export const SessionPlayer = ({
 }): JSX.Element => {
   const outcome = queryOutcome(useSession(sessionId))
   // One another phone finished has no record here, only home's.
-  const { sessions, fromHome } = useStudySessionsKnown()
-  const elsewhere = fromHome.has(sessionId)
-    ? sessions.find((session) => session.id === sessionId)
-    : undefined
+  const elsewhere = useHomeStudySession(sessionId)
 
   return matchQueryOutcome(outcome, {
     pending: () => <PlayerSkeleton />,
@@ -135,6 +132,7 @@ export const SessionPlayer = ({
             <LivePlayer
               key={session.id}
               session={session}
+              readOnly={own === null}
               {...(opening ? { initialOpening: opening } : {})}
             />
           </div>

@@ -28,6 +28,8 @@ import { WindDownNudge } from "./wind-down-nudge"
 
 type LivePlayerProps = {
   session: SessionRecord
+  /** This phone keeps no record of it (another phone's), so its layout can't be edited. */
+  readOnly?: boolean
   /**
    * Made by "Next lesson" or "Pick a portion" (`components/practice/
    * next-lesson`): where the lesson opens.
@@ -42,6 +44,7 @@ type LivePlayerProps = {
  */
 export const LivePlayer = ({
   session,
+  readOnly = false,
   initialOpening,
 }: LivePlayerProps): JSX.Element => {
   const configure = useOrchestratorStore((s) => s.configure)
@@ -157,6 +160,7 @@ export const LivePlayer = ({
         )}
         <SessionViewport
           session={session}
+          readOnly={readOnly}
           {...(initialOpening ? { opening: initialOpening } : {})}
         />
         {!isMobile && <WindDownNudge className="self-center" />}

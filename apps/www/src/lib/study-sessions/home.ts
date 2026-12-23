@@ -12,10 +12,10 @@
  * - **One session, two ids.** Home keeps a phone's session under an id of
  *   its own, dated when the phone made it (`tenant/sessions-copy`), so
  *   `createdAt`, as an instant, says which is which.
- * - **The phone's own is shown as the phone has it.** A finished session
- *   changes on home only from the web; that change shows there. One deleted
- *   there leaves this phone's screens too, while the phone keeps its row
- *   (C2532).
+ * - **The phone's own is shown as the phone has it** (C2840). A finished
+ *   session changes on home only from the web, and that change shows on a
+ *   phone that holds none of its own. One deleted there leaves this phone's
+ *   screens too, while the phone keeps its row (C2532).
  * - **One let go here stays gone here.** Home keeps it, and another phone
  *   still shows it.
  *
@@ -33,12 +33,17 @@
  * - Family: which phone made it (this one, another, one reset) × the order
  *   of its finish, its send, its let go, its deletion on home, a change to
  *   it and each phone's read, a read under way while the others happen ×
- *   home answering or away × the pairing (one home, unpaired, another home).
+ *   home answering or away × the pairing (one home, still being read as the
+ *   app starts, unpaired, another home).
  * - Tolerance: a session this phone let go before home kept when a session
  *   was made (paulgsc/server#630), or under a pairing whose memory of what
  *   was sent is gone, shows again, as another phone's. A finished session
  *   changed on the web shows as changed on the phone that didn't make it
- *   only. The phone-full "Remove it" of a session deleted on home sends it
+ *   only. Home can't tell this phone a session it lost (restored from an
+ *   older backup) from one deleted, so that one leaves the screens too; the
+ *   phone keeps its row and its export carries it. A copy home dated when it
+ *   arrived, not when it was made (before #630), shows beside the one it was
+ *   made from. The phone-full "Remove it" of a session deleted on home sends it
  *   home again first, as it says. Past `SESSIONS_COPY_MAX_BYTES`, the
  *   sessions made first aren't shown; home still holds them.
  * - Proof: `__tests__/two-phones.test.ts`, and for the doc's copy itself
@@ -56,9 +61,10 @@ import type {
   HomeDocs,
 } from "@/lib/home-link/home-copy"
 import { docView, homeDocs, isHeld } from "@/lib/home-link/home-copy"
+import type { Pairing } from "@/lib/home-link/model"
 import { phoneCopy } from "@/lib/home-link/phone-copy"
 import type { Sent } from "@/lib/home-link/sent"
-import { heldUnder, sessionsHeld } from "@/lib/home-link/sent"
+import { heldUnder, sentUnder, sessionsHeld } from "@/lib/home-link/sent"
 import { askStudySessions } from "@/lib/home-link/sessions-read"
 import type { SessionRecord } from "@/lib/tenant"
 import { sessionsRepository } from "@/lib/tenant/queries"
@@ -143,24 +149,28 @@ export type StudySessions = {
   readonly fromHome: ReadonlySet<string>
 }
 
-/** `own` and what `copy` holds beside it, as above; `sent` is what this phone knows home holds. */
+/**
+ * `own` and what `copy` holds beside it, as above; `sent` is what this phone
+ * knows home holds. While that is `unread` (the app starting), nothing says
+ * which of home's this phone let go, so none of home's shows yet.
+ */
 export function studySessions(
   own: ReadonlyArray<SessionRecord>,
   copy: DocCopy,
-  sent: Sent | null
+  sent: Sent | "unread" | null
 ): StudySessions {
   // What this phone sent, by when it was made: a session of these it no
   // longer holds is one it let go.
   const sentMade = new Set(
-    Object.values(sent?.sessions ?? {}).map((entry) =>
-      madeAt(entry.split(" ")[1])
+    Object.values(sent === "unread" ? {} : (sent?.sessions ?? {})).map(
+      (entry) => madeAt(entry.split(" ")[1])
     )
   )
   const view = docView(own, copy, {
     keyOf,
     ownKey,
     asIs,
-    left: (record) => sentMade.has(keyOf(record)),
+    left: (record) => sent === "unread" || sentMade.has(keyOf(record)),
   })
   const home = view.home.flatMap((record) => {
     const session = sessionIn(record)
@@ -198,9 +208,16 @@ export const subscribeHomeSessions = copy.subscribe
 /** Asks home for its study sessions, once at a time, as above. */
 export const refreshHomeSessions = copy.refresh
 
-/** `studySessions` over what this phone knows now. */
-export const studySessionsNow = (
+/** `studySessions` over what this phone knows home holds `under` its pairing. */
+export const studySessionsUnder = (
   own: ReadonlyArray<SessionRecord>,
-  held: DocCopy
+  held: DocCopy,
+  under: Pairing
 ): StudySessions =>
-  studySessions(own, held, heldUnder(localStorageOrNull(), pairing()))
+  studySessions(own, held, sentUnder(localStorageOrNull(), under))
+
+/** Home's session `id`, as `held` gives it, or null. */
+export function homeSession(held: DocCopy, id: string): SessionRecord | null {
+  const record = held.held.find((r) => r.id === id)
+  return record === undefined ? null : sessionIn(record)
+}

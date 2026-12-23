@@ -60,10 +60,13 @@ type LiveLayoutEditor = {
  */
 export function useLiveLayoutEditor(
   session: SessionRecord,
-  activeLifetimes: Array<ActiveLifetime>
+  activeLifetimes: Array<ActiveLifetime>,
+  editable: boolean
 ): LiveLayoutEditor {
   const baseline = useSessionLayout(session)
-  const [editMode, toggleHotkey] = useEditModeHotkey(activeLifetimes.length > 0)
+  const [editMode, toggleHotkey] = useEditModeHotkey(
+    editable && activeLifetimes.length > 0
+  )
   const [tree, setTree] = useState<LayoutNode<SlotId>>(baseline)
   const [bindOverrides, setBindOverrides] = useState<Record<SlotId, string>>({})
   const updateIntent = useIntent(useUpdateSession(), {

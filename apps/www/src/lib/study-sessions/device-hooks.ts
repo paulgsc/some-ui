@@ -5,21 +5,33 @@
  */
 import { useEffect, useMemo, useSyncExternalStore } from "react"
 
+import { pairing, useHomeLink } from "@/lib/home-link"
 import { onFront } from "@/lib/home-link/visibility"
 import type { SessionRecord } from "@/lib/tenant"
 
 import type { StudySessions } from "./home"
 import {
+  homeSession,
   homeSessionsCopy,
   refreshHomeSessions,
-  studySessionsNow,
+  studySessionsUnder,
   subscribeHomeSessions,
 } from "./home"
 
 /** `own` with home's beside it, as home last gave them. */
 export function useWithHome(own: ReadonlyArray<SessionRecord>): StudySessions {
   const held = useSyncExternalStore(subscribeHomeSessions, homeSessionsCopy)
-  return useMemo(() => studySessionsNow(own, held), [own, held])
+  // What this phone sent is known only once its pairing is read, which can
+  // come after the list and leave the copy as it was.
+  const link = useHomeLink()
+  const under = useMemo(() => pairing(link), [link])
+  return useMemo(() => studySessionsUnder(own, held, under), [own, held, under])
+}
+
+/** The session `id` as home last gave it: another phone's, on its own page. */
+export function useSessionAtHome(id: string): SessionRecord | null {
+  const held = useSyncExternalStore(subscribeHomeSessions, homeSessionsCopy)
+  return useMemo(() => homeSession(held, id), [held, id])
 }
 
 /** Asks home for its sessions as the screen opens and as the app comes back to the front. */
