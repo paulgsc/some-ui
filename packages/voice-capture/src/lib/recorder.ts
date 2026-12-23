@@ -23,6 +23,8 @@ export type RecordingFailure =
   | "busy"
   /** Another screen of this app is recording (`owner.ts`). */
   | "elsewhere"
+  /** The device has no room to keep the longest the take may run (FP1). */
+  | "full"
   | "failed"
 
 /** What to tell the person when the microphone refuses, in their words. */
@@ -31,6 +33,7 @@ export const RECORDING_FAILURE_COPY: Record<RecordingFailure, string> = {
     "The microphone is off for Some UI. Turn it on under Android Settings → Apps → Some UI → Permissions → Microphone, then try again.",
   busy: "Another app is using the microphone. Try again once it lets go.",
   elsewhere: "Another screen is recording. Stop that one, then try again.",
+  full: "This phone is full, so nothing was recorded. Make some room first, then try again.",
   unsupported: "This phone's web view can't record audio.",
   failed: "The microphone didn't start. Try again.",
 }
@@ -41,6 +44,7 @@ const KIND: Record<RecordingFailure, IntentErrorKind> = {
   denied: "rejected",
   busy: "unreachable",
   elsewhere: "unreachable",
+  full: "rejected",
   unsupported: "unavailable",
   failed: "unknown",
 }
@@ -56,7 +60,16 @@ export class RecordingError extends Error {
 }
 
 /** What a finished recording hands back. */
-export type Take = { blob: Blob; mimeType: string; durationMs: number }
+export type Take = {
+  blob: Blob
+  mimeType: string
+  durationMs: number
+  /**
+   * When it was said, in milliseconds since the epoch, once it is kept later
+   * than it ended (`./held-takes`); absent otherwise.
+   */
+  saidAt?: number
+}
 
 /** A recording in progress. */
 export type Recording = {

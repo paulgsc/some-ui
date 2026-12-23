@@ -4,7 +4,8 @@
  * all on one simulated microphone and one owner. A tap is a click on the
  * rendered take button, whether a take is under way is read from the button,
  * and each ending is read from the notice the screen says it in, on a plane
- * of its own (`NoticeLayer`) so each screen's is told apart. VC2 and
+ * of its own (`NoticeLayer`) so each screen's is told apart; one held is the
+ * app's to say (FP1), and is read from the pattern. VC2 and
  * VC3 (`@some-ui/voice-capture`, `lib/properties.ts`) must hold on every
  * trace, so no ending is silent on screen and the microphone is never left
  * open by the parts.
@@ -12,7 +13,11 @@
 import type { JSX } from "react"
 import { useSyncExternalStore } from "react"
 import type { TakePattern, TakePatternOptions } from "@some-ui/voice-capture"
-import { takePattern } from "@some-ui/voice-capture"
+import {
+  TAKE_ENDING_WORDS,
+  takeEndingSaid,
+  takePattern,
+} from "@some-ui/voice-capture"
 import type {
   MemoryTakes,
   ScenarioBuild,
@@ -62,6 +67,17 @@ function renderedScreen(
     root.querySelector<HTMLButtonElement>("button[data-take]")
   let last: ReturnType<ScenarioScreen["ended"]> = null
   const read = (): void => {
+    const { ended: now } = pattern.getSnapshot()
+    // One held is said by the app over every screen, never by the parts (FP1).
+    if (now?.held === true && now.seq !== last?.seq) {
+      last = {
+        seq: now.seq,
+        said: takeEndingSaid(TAKE_ENDING_WORDS, now),
+        ending: now.ending,
+        id: null,
+      }
+      return
+    }
     const line = root.querySelector("[data-take-ended]")
     const seq = Number(line?.getAttribute("data-take-ended") ?? 0)
     if (line === null || seq === last?.seq) return

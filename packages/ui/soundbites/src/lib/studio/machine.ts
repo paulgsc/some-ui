@@ -1792,6 +1792,16 @@ export function step(state: StudioState, event: StudioEvent): Step {
       const pending = state.inFlight
       if (pending === null) return stay(state)
       // Nothing of it was kept; the store is as it was, and the queue goes on.
+      if (event.held === true) {
+        // The app says it, over any screen, with its ways on (FP1).
+        const idle = {
+          ...state,
+          inFlight: null,
+          activity: { kind: "idle" as const },
+          notice: "",
+        }
+        return then(closeSettled(idle, pending, null), pump)
+      }
       const notice = refusedNotice(state, pending, event.reason)
       return then(
         then(

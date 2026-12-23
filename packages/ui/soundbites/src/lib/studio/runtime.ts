@@ -17,6 +17,7 @@ import type {
 } from "@some-ui/voice-capture"
 // oxlint-disable-next-line one-owner/no-local-microphone -- Studio runs its own take until its machine embeds the take kit (#2442)
 import {
+  heldTakes,
   NO_HOME,
   NO_LISTENER,
   pairedOf,
@@ -153,6 +154,12 @@ export function createStudio(
       startRecording: ports.startRecording,
       now: ports.now,
       tickMs: TAKE_TICK_MS,
+      // Read as each take opens: the scene's own cap (FP1).
+      get maxMs() {
+        return state.activity.kind === "opening"
+          ? state.activity.capMs
+          : undefined
+      },
       deadlines: ports.takeDeadlines,
     },
     (signal) =>
@@ -237,13 +244,32 @@ export function createStudio(
         return
       }
       case "write": {
-        ports.store.update(effect.project, effect.change, effect.audio).then(
+        const { project, change, audio } = effect
+        const write = (): ReturnType<ProjectStore["update"]> =>
+          ports.store.update(project, change, audio)
+        const why = (error: unknown): "full" | "failed" =>
+          error instanceof ProjectFullError ? "full" : "failed"
+        write().then(
           (written) => send({ type: "written", written }),
-          (error: unknown) =>
-            send({
-              type: "writeFailed",
-              reason: error instanceof ProjectFullError ? "full" : "failed",
+          (error: unknown) => {
+            const reason = why(error)
+            if (audio === undefined) {
+              send({ type: "writeFailed", reason })
+              return
+            }
+            // FP1: a take's audio is held until it is kept or thrown away.
+            heldTakes.hold(reason, (done) => {
+              write().then(
+                () => {
+                  done("kept")
+                  // Ignored: a read that fails says so on the screen itself.
+                  checkAgain().catch(() => undefined)
+                },
+                (again: unknown) => done(why(again))
+              )
             })
+            send({ type: "writeFailed", reason, held: true })
+          }
         )
         return
       }

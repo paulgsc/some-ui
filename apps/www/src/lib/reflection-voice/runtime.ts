@@ -119,7 +119,7 @@ export function createVoiceNote(
         const kept = ports.keep({
           id,
           sessionId,
-          createdAt: new Date(ports.now()).toISOString(),
+          createdAt: new Date(take.saidAt ?? ports.now()).toISOString(),
           atMs: startedAt,
           body: {
             kind: "voice",

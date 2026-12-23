@@ -171,7 +171,12 @@ type StudioSignal =
   /** What the home link knows of the videos handed to it, now (ST33). */
   | { readonly type: "videosHeard"; readonly videos: HomeVideos }
   | { readonly type: "written"; readonly written: Written }
-  | { readonly type: "writeFailed"; readonly reason: "full" | "failed" }
+  | {
+      readonly type: "writeFailed"
+      readonly reason: "full" | "failed"
+      /** The take's audio is held until the person chooses (FP1). */
+      readonly held?: true
+    }
   | { readonly type: "reported" }
   | { readonly type: "reportFailed" }
   | { readonly type: "letGoKept"; readonly letGo: LetGo }

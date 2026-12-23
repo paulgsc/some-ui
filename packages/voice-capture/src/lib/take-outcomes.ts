@@ -43,7 +43,8 @@ function takeOutcomeOf(
   after: TakeKitState
 ): TakeOutcome | null {
   const { ended } = after
-  if (ended === null || ended === before.ended) return null
+  // One kept later (FP1) is the same ending, told already.
+  if (ended === null || ended.seq === before.ended?.seq) return null
   return {
     screen,
     ended,

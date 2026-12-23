@@ -1,0 +1,24 @@
+{
+  "id": "C2814",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/voice-capture/src/lib/room.ts",
+    "some-ui:packages/voice-capture/src/lib/held-takes.ts",
+    "some-ui:apps/www/src/components/held-takes.tsx"
+  ],
+  "chose": "On a full phone, a recording is refused before it starts when the phone has no room for the longest it may run, counted at 5,000 bytes a second: about 0.3 MB for a minute's take and 0.9 MB for a week's three-minute one, of the app's 25 MB. What was said and still can't be kept is held in the app's memory and said over every screen, with Keep it, the page that makes room, and Throw it away, which asks once more. Keep it tries again only when tapped. Closing the app loses what is held, and the notice says so.",
+  "options": [
+    "Refuse only when nothing at all fits, and end a take at what fits: the person is cut off mid-sentence at a moment they can't foresee.",
+    "Refuse with no room for the longest take (chosen): a few seconds' take may be refused with a little room left, but one that starts almost always fits.",
+    "Try again by itself as room is made: the owner would not know whether it was kept without looking.",
+    "Give each store a limit of its own, as Game Week's bites have (C2410): it refuses takes while the phone has room."
+  ],
+  "gray": "The issue asked for a refusal before recording and nothing dropped without the person choosing so. How much room is enough, and what holds a take until they choose, were not settled.",
+  "undo": "The room asked for is TAKE_BYTES_PER_SECOND and roomForTake in packages/voice-capture/src/lib/room.ts; what is held is held-takes.ts beside it, and its notice apps/www/src/components/held-takes.tsx.",
+  "refs": [
+    "#4253",
+    "#3997",
+    "#4224"
+  ]
+}

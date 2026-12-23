@@ -4,7 +4,11 @@ import type {
   StartRecording,
   TakeKept,
 } from "@some-ui/voice-capture"
-import { microphoneOwner, TAKE_ENDING_WORDS } from "@some-ui/voice-capture"
+import {
+  heldTakes,
+  microphoneOwner,
+  TAKE_ENDING_WORDS,
+} from "@some-ui/voice-capture"
 import type {
   ScenarioBuild,
   ScenarioPhone,
@@ -14,6 +18,7 @@ import {
   assertTakeProperties,
   simulatedMicrophone,
   SPEAKING,
+  throwHeldAway,
 } from "@some-ui/voice-capture/testing"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -103,6 +108,8 @@ const kept = (id: string, takenAt: number): Take => ({
   durationMs: 3_000,
   mimeType: "audio/webm",
 })
+
+afterEach(throwHeldAway)
 
 describe("createTakes", () => {
   it("says a kept take it didn't hear, measured below the floor (D4)", async () => {
@@ -322,7 +329,8 @@ describe("createTakes", () => {
     takes.stop()
     await settle()
     expect(p.audio.put).not.toHaveBeenCalled()
-    expect(takes.getSnapshot().said).toMatch(/no room/i)
+    expect(takes.getSnapshot().said).toMatch(/held while the app stays open/)
+    expect(heldTakes.getSnapshot()).toMatchObject([{ why: "full" }])
   })
 })
 

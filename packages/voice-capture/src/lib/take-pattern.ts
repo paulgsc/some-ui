@@ -68,6 +68,7 @@
  */
 import { assertNever } from "@some-ui/core-utils"
 
+import { keepOrHold } from "./held-takes"
 import { onPageVisibility } from "./page"
 import type { Player, WatchPage } from "./player"
 import { audioPlayer } from "./player"
@@ -307,6 +308,8 @@ export type TakePatternEvent =
   | { readonly type: "played"; readonly play: number }
   | TakeSignal
   | { readonly type: "kept"; readonly result: KeepResult }
+  /** The held take that ended `seq` is kept after all, under `id` (FP1). */
+  | { readonly type: "keptLater"; readonly seq: number; readonly id: string }
 
 export type TakePatternEffect =
   | Exclude<TakeKitEffect, { type: "keep" }>
@@ -356,7 +359,7 @@ function withKit(
   )
   // A take that ended, kept or not, supersedes nothing further, and a tap
   // that started nothing supersedes nothing at all.
-  const ended = next.state.ended !== state.kit.ended
+  const ended = next.state.ended?.seq !== state.kit.ended?.seq
   const supersedes =
     !ended && underway(next.state, options.limits) ? state.supersedes : null
   if (next.state === state.kit && supersedes === state.supersedes) {
@@ -487,7 +490,8 @@ export function stepTakePattern(
     case "ticked":
     case "taken":
     case "takeFailed":
-    case "kept": {
+    case "kept":
+    case "keptLater": {
       return withKit(state, event, options)
     }
     default: {
@@ -659,7 +663,10 @@ export function takeRecording(
   ports: Pick<
     TakePatternPorts,
     "startRecording" | "now" | "tickMs" | "deadlines" | "owner"
-  >,
+  > & {
+    /** The longest a take may run, for the room it needs (FP1); a minute unless given. */
+    readonly maxMs?: number | undefined
+  },
   signal: (signal: TakeSignal) => void
 ): { readonly run: (effect: TakeEffect) => void } {
   return takeRunner(
@@ -667,6 +674,7 @@ export function takeRecording(
       startRecording: ports.startRecording,
       now: ports.now,
       tickMs: ports.tickMs ?? TICK_MS,
+      maxMs: ports.maxMs,
       deadlines: ports.deadlines,
       owner: ports.owner,
     },
@@ -720,20 +728,31 @@ export function takePattern(
     watchWhileTaking()
   }
 
-  const runner = takeRecording(ports, dispatch)
+  const runner = takeRecording(
+    { ...ports, maxMs: options.limits.maxMs },
+    dispatch
+  )
 
   const playback = takePlayback(ports, dispatch)
 
   const run = (effect: TakePatternEffect): void => {
     switch (effect.type) {
       case "keep": {
-        let answered = false
-        ports.keep(effect.take, effect.answers, effect.supersedes, (result) => {
-          // Once: a second answer is for nobody.
-          if (answered) return
-          answered = true
-          dispatch({ type: "kept", result })
-        })
+        const { answers, supersedes } = effect
+        const take = { ...effect.take, saidAt: ports.now() }
+        let seq = 0
+        let first = true
+        keepOrHold(
+          (done) => {
+            ports.keep(first ? effect.take : take, answers, supersedes, done)
+            first = false
+          },
+          (result) => {
+            dispatch({ type: "kept", result })
+            seq = state.kit.ended?.seq ?? 0
+          },
+          (id) => dispatch({ type: "keptLater", seq, id })
+        )
         return
       }
       case "setAside": {

@@ -43,6 +43,7 @@ export type {
 export {
   memorySaving,
   memoryShelf,
+  throwHeldAway,
   memoryTakes,
   simulatedPage,
   simulatedPattern,

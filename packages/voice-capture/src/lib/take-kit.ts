@@ -21,6 +21,7 @@
  */
 import { assertNever } from "@some-ui/core-utils"
 
+import { keepOrHold } from "./held-takes"
 import type { MicOwner } from "./owner"
 import type { RecordingFailure, StartRecording, Take } from "./recorder"
 import { RECORDING_FAILURE_COPY } from "./recorder"
@@ -51,6 +52,11 @@ export type TakeEnded = {
   readonly id: string | null
   /** Why the microphone refused it, when `ending` is `blocked`. */
   readonly reason: RecordingFailure | null
+  /**
+   * Not kept, and its audio held in memory until the person keeps it or
+   * throws it away (FP1, `./held-takes`): the app says so, over any screen.
+   */
+  readonly held?: true
   /** D4: kept, measured (`Recording.metered`), and never reached `HEARD_FLOOR`. */
   readonly unheard: boolean
 }
@@ -90,7 +96,11 @@ export type TakeKitState = {
 /** What `keep` answers: the take's id once kept, or why it was not. */
 export type KeepResult =
   | { readonly outcome: "kept"; readonly id: string }
-  | { readonly outcome: Extract<VoiceNoteOutcome, "full" | "failed"> }
+  | {
+      readonly outcome: Extract<VoiceNoteOutcome, "full" | "failed">
+      /** Its audio is held (`./held-takes`), as the runtimes answer. */
+      readonly held?: true
+    }
 
 export type TakeKitEvent =
   | {
@@ -111,6 +121,8 @@ export type TakeKitEvent =
   | { readonly type: "left" }
   | TakeSignal
   | { readonly type: "kept"; readonly result: KeepResult }
+  /** The held take that ended `seq` is kept after all, under `id` (FP1). */
+  | { readonly type: "keptLater"; readonly seq: number; readonly id: string }
 
 export type TakeKitEffect =
   | Exclude<VoiceNoteEffect, { type: "save" }>
@@ -142,9 +154,20 @@ export function stepTakeKit(
   event: TakeKitEvent,
   limits: TakeLimits
 ): Next {
+  if (event.type === "keptLater") {
+    const { ended } = state
+    // A take that has ended since says its own ending.
+    if (ended?.seq !== event.seq) return { state, effects: [] }
+    const { held: _held, ...rest } = ended
+    return {
+      state: { ...state, ended: { ...rest, ending: "kept", id: event.id } },
+      effects: [],
+    }
+  }
   const busy = underway(state.note)
   let { answers, keptId, peak, startedAt, readyMs, durationMs } = state
   let noteEvent: VoiceNoteEvent
+  let held = false
   switch (event.type) {
     case "start":
     case "tap": {
@@ -165,6 +188,7 @@ export function stepTakeKit(
     case "kept": {
       const { result } = event
       keptId = result.outcome === "kept" ? result.id : null
+      held = result.outcome !== "kept" && result.held === true
       noteEvent = { type: "saved", outcome: result.outcome }
       break
     }
@@ -212,6 +236,7 @@ export function stepTakeKit(
           ending,
           id: ending === "kept" ? keptId : null,
           reason: next.state.kind === "blocked" ? next.state.reason : null,
+          ...(held ? { held: true as const } : {}),
           unheard: ending === "kept" && peak !== null && peak < HEARD_FLOOR,
         }
   if (
@@ -303,6 +328,10 @@ export const TAKE_ENDING_WORDS: TakeEndingWords = {
   unheard: "Kept, but I didn't hear you. Try it again.",
 }
 
+/** Said of a take not kept and held (FP1), whatever screen it was said on. */
+const HELD_SAID =
+  "Not kept yet. It's held while the app stays open, until you keep it or throw it away."
+
 /** How `ended` is said in `words`. */
 export function takeEndingSaid(
   words: TakeEndingWords,
@@ -310,6 +339,7 @@ export function takeEndingSaid(
 ): string {
   if (ended.ending === "blocked") return words.blocked(ended.reason ?? "failed")
   if (ended.unheard) return words.unheard
+  if (ended.held === true) return HELD_SAID
   return words[ended.ending]
 }
 
@@ -387,12 +417,20 @@ export function takeKit(ports: TakeKitPorts, limits: TakeLimits): TakeKit {
     }
     for (const effect of next.effects) {
       if (effect.type === "keep") {
-        let answered = false
-        ports.keep(effect.take, effect.answers, (result) => {
-          if (answered) return
-          answered = true
-          dispatch({ type: "kept", result })
-        })
+        const take = { ...effect.take, saidAt: ports.now() }
+        let seq = 0
+        let first = true
+        keepOrHold(
+          (done) => {
+            ports.keep(first ? effect.take : take, effect.answers, done)
+            first = false
+          },
+          (result) => {
+            dispatch({ type: "kept", result })
+            seq = state.ended?.seq ?? 0
+          },
+          (id) => dispatch({ type: "keptLater", seq, id })
+        )
       } else {
         runner.run(effect)
       }
@@ -404,6 +442,7 @@ export function takeKit(ports: TakeKitPorts, limits: TakeLimits): TakeKit {
       startRecording: ports.startRecording,
       now: ports.now,
       tickMs: ports.tickMs ?? TICK_MS,
+      maxMs: limits.maxMs,
       deadlines: ports.deadlines,
       owner: ports.owner,
     },

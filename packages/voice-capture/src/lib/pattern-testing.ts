@@ -10,6 +10,7 @@
  */
 import type { BlobShelf, savingShelf } from "./blob-shelf"
 import { savingOver, ShelfFullError } from "./blob-shelf"
+import { heldTakes } from "./held-takes"
 import { microphoneOwner } from "./owner"
 import type { Playback, Player, WatchPage } from "./player"
 import type { Take } from "./recorder"
@@ -247,6 +248,11 @@ export function memoryShelf({
     },
     ids: () => Promise.resolve([...audio.keys()]),
   }
+}
+
+/** Throws away every take held (FP1), so one test's never reaches the next. */
+export function throwHeldAway(): void {
+  for (const { id } of heldTakes.getSnapshot()) heldTakes.discard(id)
 }
 
 /**

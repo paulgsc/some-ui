@@ -193,7 +193,7 @@ export function createSceneVoice(ports: SceneVoicePorts): PhoneSceneVoice {
           id,
           durationMs: Math.round(take.durationMs),
           mimeType: take.mimeType,
-          at: new Date(ports.now()).toISOString(),
+          at: new Date(take.saidAt ?? ports.now()).toISOString(),
         }
         shelveTake(
           ports,

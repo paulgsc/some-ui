@@ -121,7 +121,7 @@ export function createSoundbites(
       keep: (take, _answers, supersedes, done) => {
         const { bite, replace } = keptBite(state, take, {
           id: ports.newId(),
-          at: new Date(ports.now()).toISOString(),
+          at: new Date(take.saidAt ?? ports.now()).toISOString(),
           situation: readSituation(),
         })
         ports.store.save(bite, take.blob, replace, supersedes).then(

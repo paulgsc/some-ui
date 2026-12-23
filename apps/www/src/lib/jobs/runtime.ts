@@ -235,7 +235,7 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
           mimeType: take.mimeType,
           durationMs: Math.round(take.durationMs),
           owner,
-          at: ports.now().toISOString(),
+          at: new Date(take.saidAt ?? ports.now()).toISOString(),
         }
         shelveTake(
           { audio, saving: ports.saving },

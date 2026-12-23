@@ -15,11 +15,31 @@
  */
 export type StorageRoom = (bytes: number) => Promise<boolean>
 
-let room: StorageRoom = () => Promise.resolve(true)
+let room: StorageRoom | null = null
 let claimed = 0
 
 export function setStorageRoom(check: StorageRoom): void {
   room = check
+}
+
+/**
+ * A take's bytes for each second it may run: every screen records at 32 kbps
+ * (4,000 bytes), and a quarter more for its container and a rate that runs
+ * over.
+ */
+const TAKE_BYTES_PER_SECOND = 5_000
+
+/**
+ * Whether the device has room for a take as long as `maxMs`, asked before it
+ * starts (FP1, `./held-takes`): 300 KB for a minute's. It claims nothing, so
+ * room can still go while the take runs. Room that can't be measured lets it
+ * start, and so does an app that installs no check, at once.
+ */
+export function roomForTake(maxMs: number): true | Promise<boolean> {
+  if (room === null) return true
+  const bytes = Math.ceil((maxMs / 1_000) * TAKE_BYTES_PER_SECOND)
+  // Not measured: a take is not refused for want of a number.
+  return room(bytes + claimed).catch(() => true)
 }
 
 /** The growth of writes that passed the check and have not settled yet. */
@@ -49,7 +69,7 @@ export async function withRoom<T>(
   claimed += growth
   try {
     let fits = true
-    if (growth > 0) {
+    if (growth > 0 && room !== null) {
       try {
         fits = await room(growth + others)
       } catch {

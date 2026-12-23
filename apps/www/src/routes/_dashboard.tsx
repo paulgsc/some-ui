@@ -45,6 +45,7 @@ import { AccountUnavailableBanner } from "@/components/auth/account-unavailable-
 import { ClockSensing } from "@/components/clock/sensing"
 import { DeviceHomeGlyph, HomeLanes } from "@/components/device-home-glyph"
 import { SignInMark, SignInWatch } from "@/components/device-sign-in-mark"
+import { HeldTakesNotice } from "@/components/held-takes"
 import { LocIndicator } from "@/components/loc/loc-indicator"
 import {
   barOf,
@@ -248,6 +249,8 @@ const DashboardLayout = (): JSX.Element => {
             {/* Whether home still knows this phone, asked and said on every
             screen, the session player's included (SIGNIN1). */}
             {import.meta.env.VITE_DEVICE_BACKEND === "true" && <SignInWatch />}
+            {/* What was said and isn't kept yet, from any screen (FP1). */}
+            <HeldTakesNotice />
             {!bareViewport && (
               <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
                 {!MOBILE_APP && <SidebarTrigger />}

@@ -12,11 +12,13 @@ import type {
   TakeDeadlines,
   TurnListener,
 } from "@some-ui/voice-capture"
+import { heldTakes } from "@some-ui/voice-capture"
 import {
   simulatedMicrophone,
   simulatedPage,
   simulatedPlayer,
   SPEAKING,
+  throwHeldAway,
 } from "@some-ui/voice-capture/testing"
 import { episodeProjectOf } from "@soundbites/fixtures"
 import {
@@ -48,9 +50,11 @@ import {
 } from "@soundbites/lib/studio/view"
 import { ideaAsking } from "@soundbites/lib/studio/watch"
 import { STUDIO_WORDS } from "@soundbites/lib/studio/words"
-import { describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { AT, episodeText, primer, PRIMER_TEXT, speaking } from "./fixture"
+
+afterEach(throwHeldAway)
 
 const NOW = Date.UTC(2026, 9, 30, 10)
 
@@ -378,7 +382,7 @@ describe("recording a scene", () => {
     expect(runtime.getSnapshot().activity.kind).toBe("idle")
   })
 
-  it("refused for room as it is kept keeps nothing of it, and says what to do", async () => {
+  it("refused for room as it is kept is held, not dropped, and kept once there is room (FP1)", async () => {
     // Room for ten seconds as read, but this take came out larger.
     const memory = memoryProjectStore([], 40_000)
     const runtime = studio(memory, speaking(4_000, 50_000))
@@ -391,11 +395,20 @@ describe("recording a scene", () => {
     runtime.dispatch({ type: "recordChosen" })
     await until(runtime, settledWrites)
     const before = projectIn(runtime)
+    // The same store, once room is made.
+    const roomy = memoryProjectStore([before])
     await recordOne(runtime)
     expect(projectIn(runtime)).toEqual(before)
     expect(memory.projects.get(before.id)).toEqual(before)
     expect(memory.audio.size).toBe(0)
-    expect(runtime.getSnapshot().notice).toBe(STUDIO_WORDS.notice.full(null, 0))
+    const [held] = heldTakes.getSnapshot()
+    expect(held).toMatchObject({ why: "full", trying: false })
+    vi.spyOn(memory.store, "update").mockImplementationOnce(
+      (project, change, audio) => roomy.store.update(project, change, audio)
+    )
+    heldTakes.keep(held?.id ?? 0)
+    await vi.waitFor(() => expect(heldTakes.getSnapshot()).toEqual([]))
+    expect(roomy.audio.size).toBe(1)
   })
 })
 
@@ -1125,7 +1138,7 @@ describe("two screens at once", () => {
     expect(runtime.getSnapshot().stale).toBe(false)
   })
 
-  it("a take refused after the screen went away is said by the next Start", async () => {
+  it("a take refused after the screen went away is held (FP1)", async () => {
     const memory = memoryProjectStore()
     const first = await opened(memory)
     first.dispatch({ type: "recordChosen" })
@@ -1136,11 +1149,11 @@ describe("two screens at once", () => {
     first.detach()
     await until(first, (state) => state.activity.kind === "idle")
     memory.gate.hold = null
-    expect([...memory.notices.values()]).toEqual([STUDIO_WORDS.notice.notKept])
-    const next = studio(memory, speaking(), "u")
-    await until(next, (state) => state.shelf.kind === "read")
-    expect(next.getSnapshot().notice).toBe(STUDIO_WORDS.notice.notKept)
-    await vi.waitFor(() => expect(memory.notices.size).toBe(0))
+    const [held] = heldTakes.getSnapshot()
+    expect(held).toMatchObject({ why: "failed" })
+    heldTakes.keep(held?.id ?? 0)
+    await vi.waitFor(() => expect(heldTakes.getSnapshot()).toEqual([]))
+    expect(memory.audio.size).toBe(1)
   })
 })
 
@@ -1275,7 +1288,7 @@ describe("what the screen says reached Drive", () => {
     await until(runtime, (s) => s.notice === STUDIO_WORDS.notice.arrived(1))
   })
 
-  it("a refused take's notice stays when the sitting closes after it", async () => {
+  it("a refused take is held when the sitting closes after it (FP1)", async () => {
     const memory = memoryProjectStore([], 40_000)
     const runtime = studio(memory, speaking(4_000, 50_000))
     await until(runtime, (state) => state.shelf.kind === "read")
@@ -1290,7 +1303,7 @@ describe("what the screen says reached Drive", () => {
     await until(runtime, (state) => state.activity.kind === "recording")
     runtime.dispatch({ type: "doneForNowPressed" })
     await until(runtime, (state) => state.closed !== "saving")
-    expect(runtime.getSnapshot().notice).toBe(STUDIO_WORDS.notice.full(null, 0))
+    expect(heldTakes.getSnapshot()).toHaveLength(1)
   })
 })
 

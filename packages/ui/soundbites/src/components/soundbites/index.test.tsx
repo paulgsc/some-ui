@@ -1,7 +1,7 @@
 import type { JSX } from "react"
 import { StrictMode } from "react"
 import type { HomeHolds, MicOwner } from "@some-ui/voice-capture"
-import { microphoneOwner, TAKE_WORDS } from "@some-ui/voice-capture"
+import { heldTakes, microphoneOwner, TAKE_WORDS } from "@some-ui/voice-capture"
 import type {
   SimulatedMicrophone,
   SimulatedPlayer,
@@ -10,6 +10,7 @@ import {
   simulatedMicrophone,
   simulatedPlayer,
   SPEAKING,
+  throwHeldAway,
 } from "@some-ui/voice-capture/testing"
 import type { SoundbitesProps } from "@soundbites/components/soundbites"
 import { Soundbites } from "@soundbites/components/soundbites"
@@ -142,6 +143,7 @@ const FULL = Array.from({ length: 6 }, (_, i) => bite(`b${i}`, i * 60))
 
 beforeEach(() => homeHolds(() => false))
 afterEach(() => {
+  throwHeldAway()
   vi.useRealTimers()
 })
 
@@ -254,7 +256,8 @@ describe("Soundbites", () => {
     ).toBeNull()
     await record()
 
-    expect(await screen.findByText(W.ended.full)).toBeInTheDocument()
+    // Not dropped: the app holds it until they choose (FP1).
+    await waitFor(() => expect(heldTakes.getSnapshot()).toHaveLength(1))
     expect(kept.size).toBe(6)
     expect(kept.has("b5")).toBe(true)
   })
@@ -269,7 +272,8 @@ describe("Soundbites", () => {
     expect(rows()[0]).toHaveTextContent(W.place.unknown)
     expect(rows()[0]).not.toHaveTextContent(W.place.phone)
     await record()
-    expect(await screen.findByText(W.ended.full)).toBeInTheDocument()
+    // Not dropped: the app holds it until they choose (FP1).
+    await waitFor(() => expect(heldTakes.getSnapshot()).toHaveLength(1))
     expect(kept.size).toBe(6)
 
     act(() => homeHolds(() => true))
@@ -379,7 +383,7 @@ describe("Soundbites", () => {
     )
 
     await record()
-    expect(await screen.findByText(W.ended.failed)).toBeInTheDocument()
+    await waitFor(() => expect(heldTakes.getSnapshot()).toHaveLength(1))
     expect(kept.size).toBe(0)
 
     await record()
@@ -707,7 +711,8 @@ describe("Soundbites", () => {
 
     await record()
 
-    expect(await screen.findByText(W.ended.full)).toBeInTheDocument()
+    // Not dropped: the app holds it until they choose (FP1).
+    await waitFor(() => expect(heldTakes.getSnapshot()).toHaveLength(1))
     expect(kept.size).toBe(6)
     expect(kept.get("b0")?.bite.standing).toBe("set-aside")
   })

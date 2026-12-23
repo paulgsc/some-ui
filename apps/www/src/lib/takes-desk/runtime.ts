@@ -294,7 +294,7 @@ export function createTakes(ports: TakesPorts, limits: TakeLimits): PhoneTakes {
             const listed = ports.takes.add({
               id,
               line,
-              takenAt: ports.now(),
+              takenAt: take.saidAt ?? ports.now(),
               durationMs,
               mimeType: take.mimeType,
             })

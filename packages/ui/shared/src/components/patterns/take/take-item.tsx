@@ -117,9 +117,14 @@ export const TakeNotices = ({
     )
   const { said } = view
   if (said === null) return null
+  // The app says it over every screen, with its ways on (FP1).
+  if (said.kind === "ended" && said.ended.held === true) return null
   const line = takeSaid(words, said)
-  // A take the phone had no room for: its key is what fills the phone (KEY1).
-  if (said.kind === "ended" && said.ended.ending === "full")
+  // The phone had no room for a take: its key is what fills the phone (KEY1).
+  if (
+    said.kind === "ended" &&
+    (said.ended.ending === "full" || said.ended.reason === "full")
+  )
     return (
       <RefusalNotice
         key={sayingOf(said, line)}

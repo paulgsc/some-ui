@@ -273,7 +273,7 @@ export function createPatternTakes(
               {
                 id,
                 line: answers,
-                takenAt: ports.now(),
+                takenAt: take.saidAt ?? ports.now(),
                 durationMs: Math.round(take.durationMs),
                 mimeType: take.mimeType,
                 ...(holds ? { waits: true as const } : {}),
