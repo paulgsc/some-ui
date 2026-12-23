@@ -215,7 +215,7 @@ recorded by the same `record:conversation-script` podcast stage, with three diff
 owner chose on 2026-12-22: no takes of the owner's, two voices in place of three, and audio
 only unless it's a guide ("The look", below).
 
-The owner's own words for every rule below are on #2980, in the comments of 2026-12-21 and
+The owner's own words for every rule below, but where a rule links its own, are on #2980, in the comments of 2026-12-21 and
 2026-12-22: the three situations
 ([7932552905](https://github.com/paulgsc/some-ui/issues/2980#issuecomment-7932552905)), what
 "human digestible" means
@@ -257,13 +257,14 @@ Each essay serves one goal, in one of four situations:
 
 ### The rules for human digestible
 
-1. **Open on the thing, not on the listener.** The first lines say what was made or what
-   happened, and the question the essay answers, in few words. "You're listening to this
-   because you want to …", and any variation of it, is retired as an opening: "an
-   anti-pattern. We want to avoid that" (the owner, 2026-12-23, on the vector podcast's version
-   2, [8004120771](https://github.com/paulgsc/some-ui/issues/4168#issuecomment-8004120771),
-   C2835). What the retired line was for still holds: within the first half minute, a replay
-   tells the owner whether it's the one they want.
+1. **Never open on the listener.** "You're listening to this because you want to …", and any
+   variation of it, is retired as an opening: "an anti-pattern. We want to avoid that" (the
+   owner, 2026-12-23, on the vector podcast's version 2,
+   [8004120771](https://github.com/paulgsc/some-ui/issues/4168#issuecomment-8004120771),
+   C2835). Claude's reading of what to open on instead: the thing itself, in few words. That is
+   what was made, what happened, or, for a how-to, what it gets done, and the question the essay
+   answers. What the retired line was for still holds: a replay tells the owner at once whether
+   it's the one they want.
 2. **Pick the one thing.** Not a tour of everything. v1 surveyed a whole feature, and the
    owner "got nothing out of it".
 3. **Build the audience as you go.** Establish what the essay relies on before relying on it

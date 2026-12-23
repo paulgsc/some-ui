@@ -6,16 +6,15 @@ description: Make an explainer essay, the owner's short audio podcast that walks
 # explainer-essay
 
 The rules are `docs/conversation-essays.md`, "Explainer essays". This file is only the order
-to follow. The owner's own words behind every rule are on #2980.
+to follow. The owner's own words behind every rule are on #2980, but where a rule links its own.
 
 1. **Read the section** in full, and the #2980 comments it links when a rule is unclear. Name
    the essay's goal in one line, in the owner's words, and which of the four situations it is.
 2. **Gather what it explains** from the code at `main` (note the sha), and run every command
    the essay will hand the owner. Keep only those that work.
 3. **Write the script and episode** in a scratch folder outside the checkout, as the section's
-   "Making one" says: the opening first (its rule 1, never "You're listening to this because"), the one
-   thing, each term motivated as it comes,
-   and an ending the owner can act on. Write the notes file (`<name>-v<n>.md`): what the audio
+   "Making one" says: the opening first (its rule 1, never "You're listening to this
+   because"), the one thing, each term motivated as it comes, and an ending the owner can act on. Write the notes file (`<name>-v<n>.md`): what the audio
    says is there, every command and file name exactly, for an essay about a Rust Rounds week
    the readings its file lists (each ticket's `readings`, #4153) and no others, and, when the essay hands out
    exercises, a ready-to-paste block for a Claude session in case the owner gets stuck.
