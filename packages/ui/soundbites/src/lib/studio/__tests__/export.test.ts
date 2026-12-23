@@ -73,6 +73,7 @@ describe("a project shared with Claude", () => {
       Promise.resolve(id === "t2" ? new Blob(["home's"]) : null)
     )
     expect(written.sent).toEqual(["t2"])
+    expect(written.missing).toEqual({ unreached: 1, none: 0 })
     expect(written.files.map((file) => file.name)).toContain("miss-t2.webm")
   })
 

@@ -98,7 +98,9 @@ describe("LG1 (RR6): a Rust Rounds note's audio leaves only once home holds it",
     desk.audioFrom(fromHome)
     vi.spyOn(shelf, "remove").mockRejectedValueOnce(new Error("closed"))
     await expect(desk.letGo(new Set(["a"]))).rejects.toThrow("closed")
-    expect(desk.kept()[0]?.onHome).toBe(true)
+    // Its audio is here, so its row is this phone's still, and counted.
+    expect(desk.kept()[0]?.onHome).toBeUndefined()
+    expect(desk.held()).toBe(1)
     await desk.letGo(new Set(["a"]))
     expect(await desk.stored()).toEqual([])
   })

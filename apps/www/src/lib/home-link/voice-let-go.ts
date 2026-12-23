@@ -16,7 +16,8 @@
  *   total map over the kinds; nothing is asked of home first. Home holds one
  *   once it has answered that note's `PUT` with the SHA-256 of the very bytes
  *   this phone sent (`lib/voice-home/home.ts`'s `exchangeVoice`), under the
- *   pairing this phone holds now (HP1). A take waiting for its Send never
+ *   pairing this phone holds now (HP1). Paired anew
+ *   before the audio went, it stays. A take waiting for its Send never
  *   leaves. Of most kinds the audio goes and the row stays, playing from
  *   home (`lib/audio-leaves`, AUL1); a Jobs note, a game bite and a scene note
  *   out of its draft go whole; a soundbite's audio waits for home to hold its
@@ -62,9 +63,13 @@
  *   `components/settings/__tests__/device-storage.test.tsx` ("PF1").
  * - _Tolerance:_ on a phone known to be unpaired, the session budget's
  *   offer deletes the session on the person's yes, after saying it can't be
- *   brought back: there is no home, so no one's word but theirs (PF1). Home
- *   put back from a backup older than a recording no longer has it, and the
- *   phone doesn't either (C2921). A recording can't be played out of home's
+ *   brought back: there is no home, so no one's word but theirs (PF1). Home's
+ *   word is remembered, not asked for again: no one read of home says all it
+ *   holds. Home put back from a backup older than a recording no longer has
+ *   it, and the phone doesn't either, the backlog's first pass included
+ *   (C2921). A Studio take kept until Drive has it notes that a home held it,
+ *   not which: once paired with another, the owner's own tap lets it go
+ *   though this one lacks it (#4300). A recording can't be played out of home's
  *   reach, and its Play says so.
  *
  * **IA1 (retired): a week's take leaves this phone only while home keeps its
@@ -75,6 +80,7 @@
  */
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 
+import type { Stands } from "@/lib/audio-leaves"
 import { dayTakesDesk } from "@/lib/day-takes"
 import { phoneGameBites } from "@/lib/game-bites"
 import { hunchTakesDesk } from "@/lib/hunch-takes"
@@ -102,7 +108,10 @@ import { reported } from "./voice-report"
 
 /** A store that lets its recordings' audio go, by id: a desk, the reflections. */
 type Leaving = {
-  readonly letGo: (homeHolds: ReadonlySet<string>) => Promise<void>
+  readonly letGo: (
+    homeHolds: ReadonlySet<string>,
+    stands?: Stands
+  ) => Promise<void>
   readonly letGoDeleted: (deleted: ReadonlySet<string>) => Promise<void>
 }
 
@@ -129,11 +138,14 @@ async function onEach(
 
 const eachLetsGo =
   (of: keyof typeof LEAVING): LetsGo =>
-  (homeHolds) =>
-    onEach(LEAVING[of], (store) => store.letGo(homeHolds))
+  (homeHolds, stands) =>
+    onEach(LEAVING[of], (store) => store.letGo(homeHolds, stands))
 
-/** Lets go of this phone's copies of one kind's notes home holds. */
-type LetsGo = (homeHolds: ReadonlySet<string>) => Promise<unknown>
+/** Lets go of this phone's copies of one kind's notes home holds, while that word stands. */
+type LetsGo = (
+  homeHolds: ReadonlySet<string>,
+  stands: Stands
+) => Promise<unknown>
 
 /**
  * How each kind's recordings leave this phone once home holds them (LG1,
@@ -144,9 +156,9 @@ type LetsGo = (homeHolds: ReadonlySet<string>) => Promise<unknown>
  */
 const LETS_GO: Readonly<Record<VoiceOf, LetsGo>> = {
   // A project's takes as the owner chose in Studio's settings, if they did.
-  studio: async (homeHolds) => {
-    await studioKeeping()?.letGoHeldTakes(homeHolds)
-    await eachLetsGo("studio")(homeHolds)
+  studio: async (homeHolds, stands) => {
+    await studioKeeping()?.letGoHeldTakes(homeHolds, stands)
+    await eachLetsGo("studio")(homeHolds, stands)
   },
   "rust-round": eachLetsGo("rust-round"),
   interview: eachLetsGo("interview"),
@@ -156,17 +168,17 @@ const LETS_GO: Readonly<Record<VoiceOf, LetsGo>> = {
   leetype: eachLetsGo("leetype"),
   reflection: eachLetsGo("reflection"),
   // Once home holds its record as well: a seventh takes the row's place.
-  soundbite: async (homeHolds) => {
+  soundbite: async (homeHolds, stands) => {
     const record = notesAtHome("soundbite")
     const both = [...homeHolds].filter((id) => record(id) === "held")
-    await soundbiteKeeping()?.store.letGoOnHome(both)
+    await soundbiteKeeping()?.store.letGoOnHome(both, stands)
   },
   jobs: (homeHolds) => Promise.resolve(phoneJobs().letGo(homeHolds)),
-  scene: (homeHolds) => {
-    phoneSceneVoice().letGo(homeHolds)
+  scene: (homeHolds, stands) => {
+    phoneSceneVoice().letGo(homeHolds, stands)
     return Promise.resolve()
   },
-  game: (homeHolds) => phoneGameBites().letGo(homeHolds),
+  game: (homeHolds, stands) => phoneGameBites().letGo(homeHolds, stands),
 }
 
 /** Lets go of this phone's copies of one kind's notes that `deleted` names. */
@@ -303,12 +315,30 @@ export function letGoHeld(): void {
   // Home holds nothing on a phone that never sent: build no store for it.
   if (holds.size === 0) return
   oweMarks(candidates())
-  for (const of of VOICE_OFS) LETS_GO[of](holds).catch(reported)
+  const under = heldPairing()
+  const stands = (): boolean => heldPairing() === under
+  for (const of of VOICE_OFS) LETS_GO[of](holds, stands).catch(reported)
 }
 
 /**
  * Lets go of the interview takes `ids`, whose recording home says it let go
- * of itself as their week closed (C560, C2920; `./went-at-close`, IA2).
+ * of itself as their week closed (C560, C2920; `./went-at-close`, IA2), while
+ * that home's word `stands`: paired with another since, they stay for it to
+ * be sent. False when they couldn't be let go.
  */
-export const letGoWentAtClose = (ids: ReadonlyArray<string>): Promise<void> =>
-  onEach(LEAVING.interview, (store) => store.letGo(new Set(ids)))
+export async function letGoWentAtClose(
+  ids: ReadonlyArray<string>,
+  stands: Stands
+): Promise<boolean> {
+  try {
+    await onEach(LEAVING.interview, (store) =>
+      store.letGo(new Set(ids), stands)
+    )
+    // Its sound is on neither now: its row says so, and offers no Play.
+    if (stands()) interviewDesk.soundless(ids)
+    return true
+  } catch (error) {
+    reported(error)
+    return false
+  }
+}

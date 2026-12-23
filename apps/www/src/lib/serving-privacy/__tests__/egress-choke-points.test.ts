@@ -202,6 +202,9 @@ const HOME_LINK_CALLERS = new Set([
   // LA8 (MY-DATA MD2): My data, which reads the recordings the voice lane
   // lists and where each is kept, and asks home what it keeps.
   "lib/my-data/index.ts",
+  // LA8 (#4276): the study-context export, which asks home for the audio of
+  // each recording that left this phone, on its Share alone.
+  "lib/agent-export/index.ts",
   // LA8 (ST26 c): Studio's Ideas on home, which asks home for the ideas and
   // their lists as the screen opens or is asked again, and writes a mark or a
   // list's entry on a tap.
@@ -1378,7 +1381,7 @@ describe("LA8: the phone reaches home through one module", () => {
     expect(callers).toEqual(["lib/preview-home/index.ts"])
   })
 
-  it("sends nothing from the read of a note's audio but one GET of /voice-notes/:id/audio, and only the voice lane, Takes on home, Needs your attention, My data, Rust Rounds' opening and Studio's Spoken read it (RR6, ST32, MD8, HEARD3, #3269, W5)", () => {
+  it("sends nothing from the read of a note's audio but one GET of /voice-notes/:id/audio, and only the voice lane, Takes on home, Needs your attention, My data, Rust Rounds' opening, Studio's Spoken and the study-context export read it (RR6, ST32, MD8, HEARD3, #3269, W5)", () => {
     expect(sendCalls(AUDIO_READ, read(AUDIO_READ))).toEqual(AUDIO_SENDS)
     const readers = sourceFiles()
       .filter((f) => !isTestFile(f))
@@ -1388,6 +1391,7 @@ describe("LA8: the phone reaches home through one module", () => {
         )
       )
     expect(readers).toEqual([
+      "lib/agent-export/index.ts",
       "lib/home-link/voice-held.ts",
       "lib/my-data/index.ts",
       "lib/studio-spoken/index.ts",

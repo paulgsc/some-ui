@@ -12,6 +12,7 @@ import type { BlobShelf } from "@some-ui/voice-capture"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { dayTakesDesk } from "@/lib/day-takes"
+import { candidates } from "@/lib/home-link/voice-candidates"
 import { tellWhereKept } from "@/lib/home-link/voice-held"
 import { letGoHeld } from "@/lib/home-link/voice-let-go"
 import { hunchTakesDesk } from "@/lib/hunch-takes"
@@ -25,7 +26,7 @@ import { lensTakesDesk } from "@/lib/lens-takes"
 import { libraryTakesDesk } from "@/lib/library-takes"
 import { reflectionsLeaving } from "@/lib/reflection-voice"
 import { rustRoundsDesk, rustWeekDesk } from "@/lib/rust-rounds"
-import { sceneNotes } from "@/lib/scene-voice"
+import { phoneSceneVoice, sceneNotes } from "@/lib/scene-voice"
 import { reflections } from "@/lib/session-reflection"
 import type { PatternDesk, Take } from "@/lib/takes-desk"
 import { deskList } from "@/lib/takes-desk"
@@ -36,11 +37,18 @@ type Fakes = {
   /** Each shelf in memory, by its database. */
   readonly shelves: Map<string, BlobShelf>
   held: ReadonlyArray<string>
+  /** The pairing the voice record's word is under, and the link's own now. */
+  recorded: string
+  link:
+    | { readonly kind: "paired"; readonly id: string }
+    | { readonly kind: "reading" }
   readonly asked: Array<string>
 }
 const fakes = vi.hoisted((): Fakes => ({
   shelves: new Map(),
   held: [],
+  recorded: "home-a",
+  link: { kind: "paired", id: "home-a" },
   asked: [],
 }))
 
@@ -68,9 +76,18 @@ vi.mock("@/lib/game-bites", () => ({
     unread: () => null,
   }),
 }))
+vi.mock("@/lib/home-link", async (actual) => ({
+  ...(await actual<object>()),
+  pairing: (): unknown => fakes.link,
+}))
 vi.mock("@/lib/voice-home", () => ({
   phoneVoiceHome: (): unknown => ({
-    getSnapshot: (): unknown => ({ ...INITIAL_VOICE_HOME, held: fakes.held }),
+    getSnapshot: (): unknown => ({
+      ...INITIAL_VOICE_HOME,
+      pairing: fakes.recorded,
+      held: fakes.held,
+    }),
+    owe: (): boolean => true,
     subscribe: () => (): void => undefined,
   }),
 }))
@@ -79,6 +96,7 @@ vi.mock("@/lib/home-link/voice-audio", () => ({
     fakes.asked.push(id)
     return Promise.resolve(null)
   },
+  homeHasNoSound: (): boolean => false,
 }))
 
 /** Every desk the lane carries: its kind, its list and how many it holds here. */
@@ -268,6 +286,8 @@ const EXPECTED = [
 
 beforeEach(() => {
   localStorage.clear()
+  fakes.link = { kind: "paired", id: "home-a" }
+  fakes.recorded = "home-a"
   fakes.asked.length = 0
   window.dispatchEvent(new StorageEvent("storage", { key: null }))
 })
@@ -333,6 +353,74 @@ it("LG1: with nothing held under this pairing, nothing leaves", async () => {
   letGoHeld()
   await new Promise((resolve) => setTimeout(resolve, 20))
   expect([...(await stillHere())].sort()).toEqual(all)
+})
+
+it.each([
+  { what: "is still being read", link: { kind: "reading" } },
+  { what: "is another home's", link: { kind: "paired", id: "home-b" } },
+] as const)(
+  "LG1: nothing leaves on what home A held while the pairing $what (HP1)",
+  async ({ link }) => {
+    await backlog()
+    const all = [...(await stillHere())].sort()
+    // Storage was full as the phone was paired with B: the record names A yet.
+    fakes.link = link
+    tellWhereKept()
+    letGoHeld()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect([...(await stillHere())].sort()).toEqual(all)
+    // Nor does a cap take A's word: none is known held.
+    expect(lensTakesDesk.held()).toBe(40)
+  }
+)
+
+describe("LG1: a removal that fails (AUL1)", () => {
+  it("tries a scene note's again only on home's next word, never in a loop", async () => {
+    await backlog()
+    const shelf = shelfOf("scene-voice")
+    const removing = vi
+      .spyOn(shelf, "remove")
+      .mockRejectedValue(new Error("idb"))
+    const stop = phoneSceneVoice().subscribe(letGoHeld)
+    tellWhereKept()
+    letGoHeld()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(removing.mock.calls.length).toBeLessThan(5)
+    stop()
+    removing.mockRestore()
+  })
+
+  it("leaves the recording owed to the home paired with next, and lost to no let-go before it has it", async () => {
+    await backlog()
+    const scene = vi
+      .spyOn(shelfOf("scene-voice"), "remove")
+      .mockRejectedValue(new Error("idb"))
+    const lens = vi
+      .spyOn(shelfOf("lens-takes"), "remove")
+      .mockRejectedValue(new Error("idb"))
+    tellWhereKept()
+    letGoHeld()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    scene.mockRestore()
+    lens.mockRestore()
+
+    // Paired with another home, which holds none of them.
+    fakes.link = { kind: "paired", id: "home-b" }
+    fakes.recorded = "home-b"
+    fakes.held = ["another"]
+    phoneSceneVoice().letGoScene()
+    letGoHeld()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(sceneNotes.read().map(({ id }) => id)).toContain("draft")
+    expect(await sceneNotes.audio("draft")).not.toBeNull()
+    expect(await lensTakesDesk.audio("lens-takes-0")).not.toBeNull()
+    // Each is offered to it, none taken for one that has left.
+    const offered = new Map(
+      candidates().map(({ note, away }) => [note.id, away === true])
+    )
+    expect(offered.get("draft")).toBe(false)
+    expect(offered.get("lens-takes-0")).toBe(false)
+  })
 })
 
 it("a take whose audio left is asked of home at each play, and says so when home gives none", async () => {

@@ -79,7 +79,7 @@ export function watchVoiceNotes(): () => void {
       takes = true
       stores.push(studio.store.subscribe(copySoon))
     }
-    // Likewise a soundbite, once its page has handed its store in.
+    // Likewise a soundbite, once its store is handed in.
     const bites = soundbiteKeeping()
     if (stores.length > 0 && bites !== null && !saidBites) {
       saidBites = true
@@ -99,6 +99,7 @@ export function watchVoiceNotes(): () => void {
   tellWhereKept()
   changed()
   letGoHeld()
+  let under: string | null = null
   const stops = [
     unwire,
     phoneVoiceHome().subscribe(letGoHeld),
@@ -109,7 +110,15 @@ export function watchVoiceNotes(): () => void {
     }),
     // What home holds moved: each row says so.
     phoneVoiceHome().subscribe(tellWhereKept),
-    homeLink().subscribe(tellWhereKept),
+    // The pairing read, or a new one: what home holds is known now.
+    homeLink().subscribe(() => {
+      tellWhereKept()
+      const now = pairing()
+      const id = now.kind === "paired" ? now.id : null
+      if (id === under) return
+      under = id
+      letGoHeld()
+    }),
     homeLink().subscribe(changed),
     onStudioKept(() => {
       changed()

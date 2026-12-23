@@ -126,13 +126,15 @@
  * its set-aside mark (`aside`, MIC2 #2372): owed at Let go, before the
  * standing is written (`lib/voice-marks`), with when, and kept even after
  * the note leaves this phone, until home takes the mark or never can. Home
- * takes it only for a note it holds (`marksDue`).
+ * takes it only for a note it holds (`marksDue`), and is asked again while it
+ * doesn't, for one whose audio has left this phone and can't be sent anew.
  *
  * **HP1: home's word that it holds a note counts only under the pairing
  * that said it.**
  *
  * - _Claim:_ in this record, a note reads as held (`held`, `heldAt`,
- *   `settled`, `keptIn`, `marksDue`, and through them every store that lets
+ *   `settled`, `keptIn`, `marksDue` but for a note whose audio has left
+ *   this phone, which this home may hold all the same, and through them every store that lets
  *   audio go on what home holds, LG1) only if home said it holds that note
  *   under the pairing this phone holds now; while the phone is unpaired none
  *   reads as held, and what an earlier pairing's home said is kept, never
@@ -158,7 +160,9 @@
  * - _Tolerance:_ a record written before HP1 noted no pairing: what it says
  *   home holds is taken as the word of the first pairing this phone is seen
  *   under after it, or, when it is first seen unpaired, kept as no
- *   pairing's word (C288); while the link is still read it reads as held. A phone re-paired
+ *   pairing's word (C288); while the link is still read
+ *   the record reads as held, which no store may let go on
+ *   (`lib/home-link/voice-held`'s `wordStands`). A phone re-paired
  *   with another home before that build reads the old home's word as the
  *   new one's. Until the voice lane hands the record the
  *   home link's pairing (`follow`: at the app shell's mount, or a run), it
@@ -441,7 +445,8 @@ export type VoiceHomeEvent =
  * (`lib/home-link/set-aside`): the marks due, and home's answer for good.
  */
 export type AsidePort = {
-  readonly due: () => ReadonlyArray<AsideMark>
+  /** Those due, and those owed for the notes `away` names. */
+  readonly due: (away?: ReadonlySet<string>) => ReadonlyArray<AsideMark>
   readonly answered: (kind: "marked" | "unmarkable", id: string) => void
 }
 
@@ -530,12 +535,17 @@ export function keptIn(state: VoiceHomeState): (id: string) => TakeKept {
 }
 
 /**
- * The marks home can take now: those owed for a note it holds, oldest
- * first. A mark for a note home does not hold yet waits for it.
+ * The marks home can take now: those owed for a note it holds, or whose
+ * audio is on this phone no more (`away`), so that home can't come to hold
+ * it from here; oldest first. A mark for a note home does not hold yet waits
+ * for it.
  */
-export function marksDue(state: VoiceHomeState): ReadonlyArray<AsideMark> {
+export function marksDue(
+  state: VoiceHomeState,
+  away: ReadonlySet<string> = new Set()
+): ReadonlyArray<AsideMark> {
   const held = new Set(state.held)
-  return state.aside.owed.filter((mark) => held.has(mark.id))
+  return state.aside.owed.filter(({ id }) => held.has(id) || away.has(id))
 }
 
 /** `aside` with the mark for `id` no longer owed. */

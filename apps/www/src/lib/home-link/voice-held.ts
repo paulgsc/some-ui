@@ -32,15 +32,30 @@ import { pairing } from "./index"
 import type { Pairing } from "./model"
 import { notesAtHome } from "./notes"
 import { whenPairingKnown } from "./pairing-known"
-import { askAudio } from "./voice-audio"
+import { askAudio, homeHasNoSound } from "./voice-audio"
 import { refusedWhy } from "./words"
 
 /** Home's held notes as a set, made again only when the list changes. */
 let heldFrom: ReadonlyArray<string> | null = null
 let heldSet: ReadonlySet<string> = new Set()
+const NONE: ReadonlySet<string> = new Set()
 
+/**
+ * Whether the voice record's word is that of the home this phone is known to
+ * be paired with now (HP1). While the pairing is read, or before the record
+ * follows it, what is stored can be another home's word: where storage was
+ * full as the pairing changed, the record still names the one before.
+ */
+function wordStands(state: VoiceHomeState): boolean {
+  const now = pairing()
+  return now.kind === "paired" && now.id === state.pairing
+}
+
+/** What the home paired with now is known to hold; none until that is known. */
 export function heldIds(): ReadonlySet<string> {
-  const { held } = phoneVoiceHome().getSnapshot()
+  const state = phoneVoiceHome().getSnapshot()
+  const { held } = state
+  if (!wordStands(state)) return NONE
   if (held !== heldFrom) {
     heldFrom = held
     heldSet = new Set(held)
@@ -65,6 +80,8 @@ export function voiceKept(id: string): TakeKept {
   const state = phoneVoiceHome().getSnapshot()
   if (kept?.from !== state) kept = { from: state, of: keptIn(state) }
   const where = kept.of(id)
+  // Another home's word, or not known to be this one's: no cap may trust it.
+  if (where.place === "home" && !wordStands(state)) return { place: "unknown" }
   if (where.place !== "going") return where
   // Going home only on a paired phone; on this phone, saying nothing of
   // home, while the pairing record is read (PO1, #3157).
@@ -134,13 +151,13 @@ export function holdNotes(): void {
 export function tellWhereKept(): void {
   for (const desk of DESKS) {
     desk.keptWhere(voiceKept)
-    desk.audioFrom(askAudio)
+    desk.audioFrom(askAudio, homeHasNoSound)
   }
   sceneNotesKept(voiceKept)
   sceneNotesFrom(askAudio)
   reflectionNotesKept(voiceKept)
   reflectionAudioFrom(askAudio)
-  soundbiteKeeping()?.audioFrom(askAudio)
+  soundbiteKeeping()?.audioFrom(askAudio, homeHasNoSound)
   holdNotes()
 }
 

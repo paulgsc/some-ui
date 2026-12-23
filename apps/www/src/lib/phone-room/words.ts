@@ -22,16 +22,16 @@ export const LEAVES: Readonly<Record<Of, string>> = {
   hunch: ONCE_HOME_HAS,
   day: ONCE_HOME_HAS,
   reflection: ONCE_HOME_HAS,
-  interview: ONCE_HOME_HAS,
+  interview: `${ONCE_HOME_HAS} When a week closes, home lets the sound go of a question's takes between its first and its latest. What it heard in them stays.`,
 }
 
-/** A store not open since the app started, counted in the last row until it is. */
+/** A store this phone couldn't open as the app started, counted in the last row until it is. */
 export const UNCOUNTED: Readonly<Record<PhoneRead["unread"][number], string>> =
   {
     studio:
-      "Studio's project takes home doesn't have yet are counted here until you open Studio once since the app started.",
+      "Studio's project takes home doesn't have yet are counted here: this phone hasn't opened them yet.",
     soundbite:
-      "Soundbites are counted here until you open Soundbites once since the app started.",
+      "Soundbites are counted here: this phone hasn't opened them yet.",
   }
 
 export const PHONE_ROOM = {

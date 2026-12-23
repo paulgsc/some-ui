@@ -2,26 +2,31 @@
  * A recording's audio leaving this phone while its row stays: what the takes
  * desks, the spoken reflections and the scene notes all let audio go through,
  * on home's word that it holds it (LG1, `lib/home-link/voice-let-go`) or that
- * it was deleted for good (LA19). The row is marked first, so audio is never
- * gone from one that still reads as this phone's alone: beside the audio, in
- * the same database, and in the store's own list. The first stands where the
- * list has no room for it, and where the app is killed before the device
- * saved the list's last write.
+ * it was deleted for good (LA19). A mark goes beside the audio first, in the
+ * same database, so a row whose audio went is never taken for one whose audio
+ * never landed: where the list has no room, and where the app is killed
+ * before the device saved the list's last write. The list says a row is on
+ * home only once its audio has gone, so a removal cut short leaves the row as
+ * it was: still this phone's, sent and counted as any other, whatever home it
+ * is paired with next (HP1). One home deleted is marked before its audio
+ * goes, and its removal finished at the next start.
  *
  * **AUL1 (promise): audio home's word lets go leaves however full the phone
  * is, and its row stays.**
  *
  * - _Claim:_ `letGo` and `letGoDeleted` remove the audio of every row they
  *   are given that may leave, once a mark beside the audio, or the store's
- *   list, says it left. The mark goes into the list as soon as that can be
- *   written, and stays until a start finds the list saved with it. A row
- *   whose audio left is never taken for one whose audio never landed
- *   (`sweep`).
+ *   list, says it leaves, and for `letGo` only while home's word still
+ *   stands. The mark goes into the list as soon as that can be written, and
+ *   stays until a start finds the list saved with it. A row whose audio left
+ *   is never taken for one whose audio never landed (`sweep`), and one whose
+ *   audio is still here never reads as on home for a mark alone.
  * - _Family:_ this device's storage (room, full with copies of home's to
  *   drop, full with none, unreadable) × the audio's room (some, none) × why
  *   it goes (held, deleted, held and then deleted) × how many go at once ×
  *   the app closed, or a write failed, between the mark, the list's write and
- *   the removal × the list's write lost to a kill × a start after, the
+ *   the removal × home's word standing or not by the time the audio would
+ *   go (paired again) × the list's write lost to a kill × a start after, the
  *   storage still full or not × the store
  *   (a takes desk, the reflections, the scene notes).
  * - _Proof:_ `__tests__/index.test.ts` (each state, over rows in memory), and
@@ -31,7 +36,10 @@
  *   caller hears so. A removal cut short on home's word that it holds the
  *   audio is finished on that word again, at the next launch (SWP1). A page
  *   loaded again without the app closing counts as a start, so a kill in the
- *   seconds after it can still lose what the list said. The
+ *   seconds after it can still lose what the list said. Where the shelf
+ *   takes no mark and the list does, or an earlier build marked the list
+ *   first, a removal cut short is seen once the next start has read the
+ *   shelf, moments later; until then its row reads as on home. The
  *   soundbites and Studio's takes keep row and audio in one database, and
  *   mark both in one write of their own.
  *
@@ -61,6 +69,20 @@ type Left = {
   readonly deletedAt?: number
 }
 
+/** Whether home's word that it holds these still stands (HP1). */
+export type Stands = () => boolean
+
+/** `item` as the shelf has it: heard from home, or here though it was marked. */
+export function asLeft<T extends { readonly onHome?: true }>(
+  item: T,
+  said: ReturnType<AudioLeaves["left"]>
+): Omit<T, "onHome"> & { readonly onHome?: true } {
+  if (said === undefined) return item
+  if (said !== "here") return { ...item, onHome: true, ...said }
+  const { onHome: _marked, ...here } = item
+  return here
+}
+
 export type AudioLeavesPorts = {
   /** What names the store in the native log. */
   readonly port: string
@@ -84,14 +106,23 @@ export type AudioLeavesPorts = {
 }
 
 export type AudioLeaves = {
-  /** What the audio's own mark says of `id`, which the list doesn't yet. */
-  readonly left: (id: string) => Left | undefined
+  /**
+   * What the shelf says of `id` that the list doesn't: its audio left
+   * (`Left`), or is still here though the list says it left ("here").
+   */
+  readonly left: (id: string) => Left | "here" | undefined
   /** The ids of the audio on this phone. */
   readonly stored: () => Promise<ReadonlyArray<string>>
   /** The rows of these ids went from the list: their audio and marks go. */
   readonly remove: (ids: ReadonlyArray<string>) => Promise<void>
-  /** Lets go of the audio of each row home holds. Rejects when it stays. */
-  readonly letGo: (homeHolds: ReadonlySet<string>) => Promise<void>
+  /**
+   * Lets go of the audio of each row home holds, while that word `stands`
+   * (it does unless given). Rejects when it couldn't.
+   */
+  readonly letGo: (
+    homeHolds: ReadonlySet<string>,
+    stands?: Stands
+  ) => Promise<void>
   /** The same, of each row home deleted for good, marked so. */
   readonly letGoDeleted: (deleted: ReadonlySet<string>) => Promise<void>
   /**
@@ -126,12 +157,31 @@ function leftOf(stored: string): { id: string; left: Left } | null {
 }
 
 export function audioLeaves(ports: AudioLeavesPorts): AudioLeaves {
+  /** Rows whose audio left, by a mark beside where it was. */
   const left = new Map<string, Left>()
+  /** Ids marked beside their audio, which is still here: a removal cut short. */
+  const leaving = new Map<string, Left>()
+  /** Rows the list says are on home whose audio is here. */
+  const here = new Set<string>()
 
-  /** The rows, with what is marked beside the audio. */
+  /**
+   * One at a time: a start reading the shelf while a pass takes audio off it
+   * would otherwise read as here what has just gone.
+   */
+  let last: Promise<unknown> = Promise.resolve()
+  const inTurn = <T>(act: () => Promise<T>): Promise<T> => {
+    const run = last.then(act)
+    // Ignored: the caller hears it; the next one only waits for its end.
+    last = run.catch(() => undefined)
+    return run
+  }
+
+  /** The rows, with what the shelf says of them. */
   const rows = (): ReadonlyArray<AudioRow> =>
     ports.rows().map((row) => {
       const went = left.get(row.id)
+      if (went === undefined && here.has(row.id) && !row.deleted)
+        return { ...row, onHome: false }
       return went === undefined
         ? row
         : {
@@ -142,18 +192,34 @@ export function audioLeaves(ports: AudioLeavesPorts): AudioLeaves {
     })
 
   const stored = async (): Promise<ReadonlyArray<string>> => {
-    const here: Array<string> = []
+    const audio: Array<string> = []
+    const marks = new Map<string, Left>()
     for (const id of await ports.shelf().ids()) {
       const went = leftOf(id)
-      if (went === null) here.push(id)
-      else left.set(went.id, { ...left.get(went.id), ...went.left })
+      if (went === null) audio.push(id)
+      else marks.set(went.id, { ...marks.get(went.id), ...went.left })
     }
-    return here
+    const has = new Set(audio)
+    for (const id of left.keys()) if (has.has(id)) left.delete(id)
+    for (const [id, went] of marks) {
+      if (has.has(id)) {
+        leaving.set(id, { ...leaving.get(id), ...went })
+        left.delete(id)
+      } else {
+        leaving.delete(id)
+        left.set(id, { ...left.get(id), ...went })
+      }
+    }
+    here.clear()
+    for (const { id, onHome } of ports.rows())
+      if (onHome && has.has(id)) here.add(id)
+    return audio
   }
 
   /**
-   * Marks these rows beside the audio, then in the list. Rejects when
-   * neither could be written.
+   * Marks these rows beside the audio, then, those home deleted, in the
+   * list. Where the shelf takes no mark the list says it instead; rejects
+   * when neither could.
    */
   const mark = async (
     ids: ReadonlyArray<string>,
@@ -164,13 +230,19 @@ export function audioLeaves(ports: AudioLeavesPorts): AudioLeaves {
     try {
       for (const id of ids) {
         await ports.shelf().put(leftId(id, deletedAt), new Blob([]))
-        left.set(id, {
+        leaving.set(id, {
           ...left.get(id),
+          ...leaving.get(id),
           ...(deletedAt === undefined ? {} : { deletedAt }),
         })
       }
     } catch (error) {
       failed = { error }
+    }
+    if (deletedAt === undefined) {
+      if (failed === null) return
+      // The list says it before the audio goes: until it has, each is here.
+      for (const id of ids) here.add(id)
     }
     if (!ports.mark(ids, deletedAt) && failed !== null) throw failed.error
   }
@@ -202,7 +274,7 @@ export function audioLeaves(ports: AudioLeavesPorts): AudioLeaves {
 
   /** The ids `id`'s marks are kept under. */
   const marksOf = (id: string): ReadonlyArray<string> => {
-    const deletedAt = left.get(id)?.deletedAt
+    const deletedAt = (left.get(id) ?? leaving.get(id))?.deletedAt
     return deletedAt === undefined
       ? [leftId(id)]
       : [leftId(id), leftId(id, deletedAt)]
@@ -210,30 +282,48 @@ export function audioLeaves(ports: AudioLeavesPorts): AudioLeaves {
 
   const release = async (
     named: ReadonlySet<string>,
+    stands: Stands,
     deletedAt?: number
   ): Promise<void> => {
     const going = (): ReadonlyArray<AudioRow> =>
       rows().filter((row) => row.waits !== true && named.has(row.id))
-    // Nothing named: the shelf isn't opened.
-    if (going().length === 0) return
-    const here = new Set(await stored())
-    const unmarked = (row: AudioRow): boolean =>
-      !row.onHome || (deletedAt !== undefined && !row.deleted)
-    // Read again after the wait. One marked earlier whose audio is still
-    // here goes on this pass: its removal was cut short.
-    const now = going().filter((row) => unmarked(row) || here.has(row.id))
+    // Nothing named, or no longer on this word: the shelf isn't opened.
+    if (going().length === 0 || !stands()) return
+    const audio = new Set(await stored())
+    // Read again after the wait. One home deleted before whose audio is
+    // still here goes on this pass: its removal was cut short.
+    const now = going().filter(
+      (row) =>
+        !row.onHome ||
+        audio.has(row.id) ||
+        (deletedAt !== undefined && !row.deleted)
+    )
     if (now.length === 0) return
+    const ids = now.map(({ id }) => id)
     await mark(
-      now.filter(unmarked).map(({ id }) => id),
+      now
+        .filter((row) => deletedAt === undefined || !row.deleted)
+        .map(({ id }) => id),
       deletedAt
     )
-    ports.changed()
-    const leaving = now.map(({ id }) => id).filter((id) => here.has(id))
+    if (deletedAt !== undefined) ports.changed()
+    // Marking many takes a while, and the phone may be paired anew by now.
+    // Its audio stays, and its row reads as it did.
+    if (!stands()) return
+    const leaves = ids.filter((id) => audio.has(id))
     // On home's word that it holds them, not noted: no start finishes it.
-    if (leaving.length > 0)
+    if (leaves.length > 0)
       await (deletedAt === undefined ? ports.shelf() : ports.sound()).remove(
-        leaving
+        leaves
       )
+    for (const id of ids) {
+      left.set(id, leaving.get(id) ?? left.get(id) ?? {})
+      leaving.delete(id)
+      here.delete(id)
+    }
+    // Only now, its audio gone. Unwritten, the mark beside it says it.
+    if (deletedAt === undefined) ports.mark(ids)
+    ports.changed()
   }
 
   const start = async (): Promise<void> => {
@@ -241,22 +331,37 @@ export function audioLeaves(ports: AudioLeavesPorts): AudioLeaves {
     const saved = ports.rows()
     const listed = new Set(saved.map(({ id }) => id))
     await stored()
+    if (leaving.size > 0 || here.size > 0) ports.changed()
     // One on home, or deleted by it, is listed without its audio.
     await ports
       .sound()
       .finish(() => rows().flatMap(({ id, onHome }) => (onHome ? [] : [id])))
-    const here = new Set(await stored())
+    const audio = new Set(await stored())
+    // One home deleted, its audio still here.
+    const deleted = rows()
+      .filter(
+        ({ id, deleted: gone }) =>
+          audio.has(id) && (gone || leaving.get(id)?.deletedAt !== undefined)
+      )
+      .map(({ id }) => id)
+    await ports.sound().remove(deleted)
+    for (const id of deleted) {
+      left.set(id, leaving.get(id) ?? {})
+      leaving.delete(id)
+      here.delete(id)
+    }
+    // One cut short as home held it stays as it was: its mark says nothing now.
+    const stale = [...leaving.keys()].filter((id) => listed.has(id))
+    if (stale.length > 0) {
+      const marks = stale.flatMap(marksOf)
+      for (const id of stale) leaving.delete(id)
+      await ports.shelf().remove(marks)
+    }
     if (left.size > 0) ports.changed()
     const now = rows()
-    // One home deleted, its audio still here.
-    await ports
-      .sound()
-      .remove(
-        now.filter((row) => row.deleted && here.has(row.id)).map(({ id }) => id)
-      )
     const silent: Array<string> = []
     for (const { id, onHome } of now) {
-      if (onHome || here.has(id) || !listed.has(id)) continue
+      if (onHome || audio.has(id) || !listed.has(id)) continue
       if (ports.isSaving(id)) continue
       // Written since the ids were read, where a row comes before its audio.
       if ((await ports.shelf().get(id)) === null) silent.push(id)
@@ -266,18 +371,26 @@ export function audioLeaves(ports: AudioLeavesPorts): AudioLeaves {
   }
 
   return {
-    left: (id) => left.get(id),
-    stored,
+    left: (id) => left.get(id) ?? (here.has(id) ? "here" : undefined),
+    stored: () => inTurn(stored),
     remove: async (ids): Promise<void> => {
-      const marks = ids.filter((id) => left.has(id)).flatMap(marksOf)
+      const marks = ids
+        .filter((id) => left.has(id) || leaving.has(id))
+        .flatMap(marksOf)
       await ports.sound().remove(ids)
       if (marks.length > 0) await ports.shelf().remove(marks)
-      for (const id of ids) left.delete(id)
+      for (const id of ids) {
+        left.delete(id)
+        leaving.delete(id)
+        here.delete(id)
+      }
     },
-    letGo: (homeHolds) => release(homeHolds),
-    letGoDeleted: (deleted) => release(deleted, Date.now()),
+    letGo: (homeHolds, stands = (): boolean => true) =>
+      inTurn(() => release(homeHolds, stands)),
+    letGoDeleted: (deleted) =>
+      inTurn(() => release(deleted, () => true, Date.now())),
     sweep: () =>
-      start().catch((error: unknown) => {
+      inTurn(start).catch((error: unknown) => {
         reportFailure({ port: ports.port, error: toIntentError(error) })
       }),
   }

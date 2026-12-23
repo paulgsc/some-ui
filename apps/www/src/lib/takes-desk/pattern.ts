@@ -191,6 +191,9 @@ export function createPatternTakes(
         ? {
             kept: keptOf(take),
             ...(take.onHome === true ? { away: true as const } : {}),
+            ...(take.onHome === true && take.soundless === true
+              ? { soundless: true as const }
+              : {}),
           }
         : { kept: null, deleted: new Date(take.deletedAt).toISOString() }),
       ...(take.waits === true ? { waits: true as const } : {}),

@@ -33,7 +33,8 @@ import {
   savingShelf,
 } from "@some-ui/voice-capture"
 
-import { audioLeaves } from "@/lib/audio-leaves"
+import type { Stands } from "@/lib/audio-leaves"
+import { asLeft, audioLeaves } from "@/lib/audio-leaves"
 import { boundedList } from "@/lib/bounded-list"
 import type { SoundShelf } from "@/lib/sound-let-go"
 import { letGoNoted } from "@/lib/sound-let-go"
@@ -62,6 +63,7 @@ const isTake = (value: unknown): value is Take =>
   ["undefined", "number"].includes(typeof Reflect.get(value, "setAsideAt")) &&
   ["undefined", "true"].includes(String(Reflect.get(value, "waits"))) &&
   ["undefined", "true"].includes(String(Reflect.get(value, "onHome"))) &&
+  ["undefined", "true"].includes(String(Reflect.get(value, "soundless"))) &&
   ["undefined", "number"].includes(typeof Reflect.get(value, "deletedAt"))
 
 /** Whether a take is in its item's view: neither recorded again nor set aside. */
@@ -116,10 +118,14 @@ type DeskShelf = {
   readonly keptWhere: (where: (id: string) => TakeKept) => void
   /**
    * Lets the audio of each sent take `homeHolds` names go from this phone,
-   * keeping the take listed and marked `onHome` first (LG1). Rejects when
-   * the phone could store the mark nowhere, so the audio stayed.
+   * keeping the take listed, marked `onHome` once it has gone (LG1), while
+   * that word `stands`. Rejects when the phone could store the mark nowhere,
+   * so the audio stayed.
    */
-  readonly letGo: (homeHolds: ReadonlySet<string>) => Promise<void>
+  readonly letGo: (
+    homeHolds: ReadonlySet<string>,
+    stands?: Stands
+  ) => Promise<void>
   /**
    * Lets the audio of each sent take `deleted` names go from this phone,
    * on any desk: home deleted those notes for good (#2579), so nothing is
@@ -129,8 +135,16 @@ type DeskShelf = {
    * mark nowhere, so the audio stayed.
    */
   readonly letGoDeleted: (deleted: ReadonlySet<string>) => Promise<void>
-  /** Where a take whose audio is not on this phone is heard from: home's. */
-  readonly audioFrom: (back: (id: string) => Promise<Blob | null>) => void
+  /**
+   * Where a take whose audio is not on this phone is heard from: home's; and
+   * whether home answered that it has no sound for one.
+   */
+  readonly audioFrom: (
+    back: (id: string) => Promise<Blob | null>,
+    none?: (id: string) => boolean
+  ) => void
+  /** Home has the sound of these no more, though it held them: their rows say so. */
+  readonly soundless: (ids: ReadonlyArray<string>) => void
   /**
    * Sets aside take `id`, one already sent (it no longer `waits`), at `at`
    * (ISO 8601), with its set-aside mark owed under the desk's `from`
@@ -198,6 +212,8 @@ type DeskList = PatternTakesPorts["takes"] & {
     ids: ReadonlyArray<string>,
     deletedAt?: number
   ) => boolean
+  /** Marks these takes' sound as gone from home too; says whether it stored. */
+  readonly markSoundless: (ids: ReadonlyArray<string>) => boolean
 }
 
 /** The desk's list in `localStorage` under `key`, at most `max` takes long. */
@@ -215,6 +231,12 @@ export function deskList(key: string, max: number): DeskList {
           ? take
           : { ...take, onHome: true, ...deleted }
       }),
+    markSoundless: (ids): boolean =>
+      list.update((take) =>
+        ids.includes(take.id) && take.soundless !== true
+          ? { ...take, soundless: true }
+          : take
+      ),
     read: list.read,
     add: (take, supersedes): boolean =>
       list.put(
@@ -303,12 +325,14 @@ function desk<R extends Runtime>(
     // Through the runtime, so a screen showing the takes sees them go.
     drop: (ids) => phone().letGo(ids),
   })
+  /** Those a Play was answered so of, or the list had no room to say it of: for this launch. */
+  const gone = new Set<string>()
   const takes: DeskList = {
     ...list,
     read: () =>
       list.read().map((take) => {
-        const left = audio.left(take.id)
-        return left === undefined ? take : { ...take, onHome: true, ...left }
+        const read = asLeft(take, audio.left(take.id))
+        return gone.has(take.id) ? { ...read, soundless: true } : read
       }),
   }
 
@@ -316,6 +340,10 @@ function desk<R extends Runtime>(
   let where: (id: string) => TakeKept = () => ON_PHONE
   // No way back from home until the lane wires one (`audioFrom`).
   let back: ((id: string) => Promise<Blob | null>) | null = null
+  const soundless = (ids: ReadonlyArray<string>): void => {
+    if (!list.markSoundless(ids)) for (const id of ids) gone.add(id)
+    runtime?.recount()
+  }
   let runtime: R | null = null
   const phone = (): R => {
     runtime ??= make({
@@ -386,9 +414,23 @@ function desk<R extends Runtime>(
     },
     letGo: audio.letGo,
     letGoDeleted: audio.letGoDeleted,
-    audioFrom: (next): void => {
-      back = next
+    audioFrom: (next, none): void => {
+      back = async (id): Promise<Blob | null> => {
+        const blob = await next(id)
+        // Home held it, and answers it has no sound for it now. Not kept: a
+        // home put back can have it again, so the next launch asks anew.
+        if (
+          blob === null &&
+          none?.(id) === true &&
+          where(id).place === "home"
+        ) {
+          gone.add(id)
+          runtime?.recount()
+        }
+        return blob
+      }
     },
+    soundless,
     setAsideSent: (id, at) => setAsideWhere(id, at, sent),
     setAsideWaiting: (id, at) => setAsideWhere(id, at, (each) => !sent(each)),
   }

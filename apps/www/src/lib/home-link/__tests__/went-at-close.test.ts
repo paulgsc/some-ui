@@ -21,7 +21,8 @@ const listed = (...notes: ReadonlyArray<unknown>): HomeAnswer => ({
 /** One run of the lane with a take home refuses as deleted for good. */
 async function run(
   of: VoiceOf,
-  kept: HomeAnswer
+  kept: HomeAnswer,
+  goes = true
 ): Promise<{
   gone: Array<string>
   went: Array<string>
@@ -73,7 +74,7 @@ async function run(
             },
             letGoWent: (ids) => {
               went.push(...ids)
-              return Promise.resolve()
+              return Promise.resolve(goes)
             },
             settle: (ids) => {
               settled.push(...ids)
@@ -101,6 +102,14 @@ describe("IA2: an interview take home refuses as deleted for good", () => {
       settled: ["t1"],
       heldBack: [],
       asked: ["/voice-notes/kept?of=interview&note=t1"],
+    })
+  })
+
+  it("waits for another launch, the run going on, when its audio couldn't go", async () => {
+    expect(await run("interview", listed(WENT), false)).toMatchObject({
+      went: ["t1"],
+      settled: [],
+      heldBack: ["t1"],
     })
   })
 

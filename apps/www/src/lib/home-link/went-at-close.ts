@@ -57,7 +57,8 @@ const ListSchema = z.object({
 export type RefusedPort = {
   readonly letGo: (of: VoiceOf, ids: ReadonlyArray<string>) => Promise<boolean>
   /** Lets go of takes home let the recording of go itself. */
-  readonly letGoWent: (ids: ReadonlyArray<string>) => Promise<void>
+  /** False when it couldn't, so they stay. */
+  readonly letGoWent: (ids: ReadonlyArray<string>) => Promise<boolean>
   /** Home has the note, and this phone sends it there no more. */
   readonly settle: (ids: ReadonlyArray<string>) => void
 }
@@ -78,8 +79,10 @@ export async function letGoRefused(
     if (list !== null && note === undefined) {
       done = (await letGo(of, [id])) && done
     } else if (typeof note?.recordingLetGoAt === "string") {
-      await letGoWent([id])
-      settle([id])
+      // Couldn't be let go now: it stays, held back for the launch.
+      const gone = await letGoWent([id])
+      if (gone) settle([id])
+      done = gone && done
     } else {
       done = false
     }

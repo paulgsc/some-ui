@@ -56,9 +56,13 @@ export type SoundbiteStore = {
   /**
    * Lets the audio of each soundbite `ids` names go, home holding it and its
    * record (LG1), marking it on home in the same write: it stays listed, and
-   * plays from home. Rejects, changing nothing, if the write fails.
+   * plays from home. Nothing goes once that word no longer `stands`.
+   * Rejects, changing nothing, if the write fails.
    */
-  letGoOnHome: (ids: ReadonlyArray<string>) => Promise<void>
+  letGoOnHome: (
+    ids: ReadonlyArray<string>,
+    stands?: () => boolean
+  ) => Promise<void>
   /**
    * Calls `listener` after each write commits, on this page, so a page
    * showing the list can re-read it. Returns an unsubscribe.
@@ -232,13 +236,13 @@ export function indexedDbSoundbiteStore(): SoundbiteStore {
       changed()
     },
 
-    async letGoOnHome(ids): Promise<void> {
+    async letGoOnHome(ids, stands): Promise<void> {
       if (ids.length === 0) return
       const db = await connect()
       const named = (
         await allKept(db.transaction(META, "readonly").objectStore(META))
       ).filter((row) => ids.includes(row.id) && row.onHome !== true)
-      if (named.length === 0) return
+      if (named.length === 0 || stands?.() === false) return
       const tx = db.transaction([META, AUDIO], "readwrite")
       const meta = tx.objectStore(META)
       const audios = tx.objectStore(AUDIO)

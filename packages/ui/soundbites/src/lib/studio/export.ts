@@ -6,7 +6,9 @@
  * names it (`takeFile`).
  */
 import { sha256Hex } from "@some-ui/core-utils"
-import { audioFromHome } from "@soundbites/lib/home-held"
+import type { Missing } from "@some-ui/voice-capture"
+import { gathered } from "@some-ui/voice-capture"
+import { audioFromHome, homeHasNone } from "@soundbites/lib/home-held"
 import { projectFile } from "@soundbites/lib/project/file"
 import type { Project, ProjectTake } from "@soundbites/lib/project/model"
 import { canHear, latest } from "@soundbites/lib/project/model"
@@ -83,12 +85,16 @@ export async function studioFiles(
 ): Promise<{
   files: Array<StudioFile>
   sent: Array<string>
+  /** How many takes are on home alone, which didn't give them now. */
+  missing: Missing
 }> {
+  const home = gathered(fromHome, homeHasNone)
   const audio: Array<{ take: ProjectTake; blob: Blob | null }> = []
   // One at a time: home answers one ask of this phone's at once.
   for (const take of project.takes.filter(canHear)) {
     const here = await store.audio(project.id, take.id)
-    audio.push({ take, blob: here ?? (await fromHome(take.id)) })
+    const blob = await home.audio(take.id, here, !take.onPhone)
+    audio.push({ take, blob })
   }
   const sending = audio.filter(
     (each): each is { take: ProjectTake; blob: Blob } => each.blob !== null
@@ -114,5 +120,6 @@ export async function studioFiles(
       })),
     ],
     sent: sending.map((each) => each.take.id),
+    missing: home.missing(),
   }
 }

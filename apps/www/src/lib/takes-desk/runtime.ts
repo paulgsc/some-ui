@@ -92,11 +92,11 @@ export type Take = {
    */
   waits?: true
   /**
-   * True once the take's audio may leave this phone, so no sweep reads it as
+   * True once the take's audio has left this phone, so no sweep reads it as
    * lost: once home holds it, the take then heard from home (LG1, #4276), or
    * once home deleted it for good (`letGoDeleted`, #2579), the take then
-   * heard from nowhere. Written before the audio goes and never after;
-   * absent otherwise.
+   * heard from nowhere. Written once the audio has gone, or, of one home
+   * deleted, just before (`lib/audio-leaves`); absent otherwise.
    */
   onHome?: true
   /**
@@ -105,6 +105,12 @@ export type Take = {
    * it, and never again; absent otherwise.
    */
   deletedAt?: number
+  /**
+   * True once home said it let its recording go: an interview take's, as its
+   * week closed (C560), or, for a launch, one it answered it has no sound for. Its row says so, and
+   * it plays from nowhere.
+   */
+  soundless?: true
 }
 
 export type TakesPorts = {

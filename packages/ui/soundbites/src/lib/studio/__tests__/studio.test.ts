@@ -36,7 +36,7 @@ import { memoryProjectStore } from "@soundbites/lib/project/memory-store"
 import type { CutListShape, Project } from "@soundbites/lib/project/model"
 import { latest, newProject } from "@soundbites/lib/project/model"
 import { cutListOf, TAIL_MS } from "@soundbites/lib/project/script"
-import { keptLetGo } from "@soundbites/lib/studio/let-go-store"
+import { keptLetGo, LET_GO_KEY } from "@soundbites/lib/studio/let-go-store"
 import { step } from "@soundbites/lib/studio/machine"
 import type { StudioPorts, StudioRuntime } from "@soundbites/lib/studio/runtime"
 import { createStudio } from "@soundbites/lib/studio/runtime"
@@ -702,6 +702,26 @@ describe("takes that arrived in Drive", () => {
 })
 
 describe("a take home holds (HF11, LG1)", () => {
+  it("waits while the owner's choice can't be read, which isn't none made", () => {
+    const storage = inMemoryStorage()
+    expect(keptLetGo(() => storage).unread()).toBe(false)
+    const broken = {
+      ...storage,
+      getItem: (): string | null => {
+        throw new Error("closed")
+      },
+    }
+    expect(keptLetGo(() => broken).unread()).toBe(true)
+    expect(keptLetGo(() => null).unread()).toBe(true)
+    // Nor one another build wrote, or that is damaged: choosing again settles it.
+    for (const raw of ["not json", '[{"letGo":"later","at":"x"}]', '{"a":1}']) {
+      storage.setItem(LET_GO_KEY, raw)
+      expect(keptLetGo(() => storage).unread()).toBe(true)
+    }
+    expect(keptLetGo(() => storage).choose("drive", "2026-12-23")).toBe(true)
+    expect(keptLetGo(() => storage).unread()).toBe(false)
+  })
+
   /** p1: home holds t1 (scene 1), and t2 (scene 2) only the phone has. */
   function held(): Project {
     return run(

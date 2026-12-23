@@ -291,7 +291,7 @@ export const STUDIO_WORDS = {
       `${plural(n, "take", "takes")} on the phone`,
     open: "Open",
     shareLine:
-      "This video's takes are on the phone. Share them with Claude so a session can hear them; they stay here until home holds them, then leave.",
+      "Share this video's takes with Claude so a session can hear them. One that has left this phone for home is fetched from there.",
     sittings: {
       record: "Record",
       watch: "Watch",
@@ -382,7 +382,7 @@ export const STUDIO_WORDS = {
     cleared: (n: number): string =>
       `${plural(n, "piece", "pieces")} of your earlier video that Studio couldn't use ${n === 1 ? "was" : "were"} let go.`,
     arrived: (n: number): string =>
-      `${plural(n, "take", "takes")} in Drive too. ${n === 1 ? "It stays" : "They stay"} on the phone until home holds ${n === 1 ? "it" : "them"}, then ${n === 1 ? "leaves" : "leave"} as you choose.`,
+      `${plural(n, "take", "takes")} in Drive too. ${n === 1 ? "It stays" : "They stay"} on the phone until home holds ${n === 1 ? "it" : "them"}, then ${n === 1 ? "leaves" : "leave"}.`,
   },
 
   /**

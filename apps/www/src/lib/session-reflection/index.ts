@@ -140,9 +140,18 @@ function markedOnHome(r: Reflection, deletedAt?: string): Reflection {
       }
 }
 
+/** What the audio's own shelf says of a row that the list doesn't (AUL1). */
+type LeftSaid = { readonly deletedAt?: number } | "here" | undefined
+
+/** `r` heard from this phone: its audio is still here, though marked gone. */
+function stillHere(r: Reflection): Reflection {
+  if (r.body.kind !== "voice") return r
+  const { onHome: _marked, ...body } = r.body
+  return { ...r, body }
+}
+
 /** `readingLeft`'s, once the voice reflections hand it in. */
-let leftOf: (id: string) => { readonly deletedAt?: number } | undefined = () =>
-  undefined
+let leftOf: (id: string) => LeftSaid = () => undefined
 
 let snapshot: ReflectionsSnapshot | null = null
 const listeners = new Set<() => void>()
@@ -187,6 +196,7 @@ export const reflections = {
       snapshot = {
         kept: list.read().map((r) => {
           const left = leftOf(r.id)
+          if (left === "here") return stillHere(r)
           return left === undefined
             ? r
             : markedOnHome(
@@ -269,9 +279,7 @@ export const reflections = {
    * reflection whose audio left whether home deleted it, and when; undefined
    * for any other (`lib/audio-leaves`, AUL1).
    */
-  readingLeft(
-    next: (id: string) => { readonly deletedAt?: number } | undefined
-  ): void {
+  readingLeft(next: (id: string) => LeftSaid): void {
     leftOf = next
     changed()
   },

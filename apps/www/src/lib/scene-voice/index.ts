@@ -11,7 +11,7 @@ import { SOUNDBITE_BITS_PER_SECOND } from "@some-ui/soundbites/contract"
 import type { TakeKept } from "@some-ui/voice-capture"
 import { micRecorder, ON_PHONE, savingShelf } from "@some-ui/voice-capture"
 
-import { audioLeaves } from "@/lib/audio-leaves"
+import { asLeft, audioLeaves } from "@/lib/audio-leaves"
 import { boundedList } from "@/lib/bounded-list"
 import type { SoundShelf } from "@/lib/sound-let-go"
 import { letGoNoted } from "@/lib/sound-let-go"
@@ -39,7 +39,7 @@ const list = boundedList("some-ui:scene-voice", SCENE_NOTES_KEPT, isNote)
 
 /** What a note's own mark beside its audio says, once it has left (AUL1). */
 const withLeft = (note: KeptSceneNote): KeptSceneNote =>
-  leaving.left(note.id) === undefined ? note : { ...note, onHome: true }
+  asLeft(note, leaving.left(note.id))
 
 /** The notes, oldest first (the list keeps the newest first). */
 const notes: SceneVoicePorts["notes"] = {
@@ -134,8 +134,8 @@ export function phoneSceneVoice(): PhoneSceneVoice {
     now: () => Date.now(),
     newId: () => crypto.randomUUID(),
     kept: (id) => where(id),
-    letGoAudio: (homeHolds) =>
-      void leaving.letGo(homeHolds).catch((error: unknown) => {
+    letGoAudio: (homeHolds, stands) =>
+      void leaving.letGo(homeHolds, stands).catch((error: unknown) => {
         reportFailure({
           port: "scene voice (audio home has)",
           error: toIntentError(error),

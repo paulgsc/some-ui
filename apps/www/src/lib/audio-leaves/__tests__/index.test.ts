@@ -84,6 +84,7 @@ async function phone(
     shown: () =>
       on.list.map(({ id, onHome, deleted }) => {
         const left = leaves.left(id)
+        if (left === "here") return [id, false, deleted] as const
         return [
           id,
           onHome || left !== undefined,
@@ -153,6 +154,13 @@ describe.each(["held", "deleted"] as const)("AUL1: a row home %s", (why) => {
       await on.start()
       // One home deleted is finished at once; one it holds may be its last.
       expect(await on.leaves.stored()).toEqual(why === "held" ? ["a"] : [])
+      // Its audio here, its row reads as this phone's: whatever home it is
+      // paired with next is sent it, and no cap takes it for one home holds.
+      if (why === "held") {
+        expect(on.shown()).toEqual([["a", false, false]])
+        expect(on.list).toEqual([row("a")])
+        expect(await on.shelf.ids()).toEqual(["a"])
+      }
       await go[why](on, "a")
       expect(await on.leaves.stored()).toEqual([])
       expect(on.shown()).toEqual([went])
@@ -175,6 +183,61 @@ describe.each(["held", "deleted"] as const)("AUL1: a row home %s", (why) => {
     expect(await on.leaves.stored()).toEqual([])
     expect(on.shown()).toEqual([went])
   })
+})
+
+it("AUL1: audio stays, and its row as it was, when home's word no longer stands once it is marked", async () => {
+  const on = await phone([row("a")])
+  let stands = true
+  const { put } = on.shelf
+  // Paired anew while the marks are written.
+  vi.spyOn(on.shelf, "put").mockImplementation(async (id, blob) => {
+    stands = false
+    await put(id, blob)
+  })
+  await on.leaves.letGo(new Set(["a"]), () => stands)
+  expect(await on.leaves.stored()).toEqual(["a"])
+  expect(on.shown()).toEqual([["a", false, false]])
+  await on.start()
+  expect(on.shown()).toEqual([["a", false, false]])
+})
+
+it("AUL1: a row an earlier build marked, or marked in the list alone, reads as here while its audio is", async () => {
+  const on = await phone([row("a", { onHome: true }), row("b")])
+  await on.start()
+  expect(on.shown()).toEqual([
+    ["a", false, false],
+    ["b", false, false],
+  ])
+  expect(await on.leaves.stored()).toEqual(["a", "b"])
+  await on.leaves.letGo(new Set(["a"]))
+  expect(on.shown()[0]).toEqual(["a", true, false])
+  expect(await on.leaves.stored()).toEqual(["b"])
+})
+
+it.each(["paired anew", "removal fails"] as const)(
+  "AUL1: a row marked in the list alone reads as here while its audio is, at once (%s)",
+  async (how) => {
+    const on = await phone([row("a")])
+    vi.spyOn(on.shelf, "put").mockRejectedValue(new Error("idb"))
+    let asked = 0
+    if (how === "removal fails")
+      vi.spyOn(on.shelf, "remove").mockRejectedValueOnce(new Error("idb"))
+    await on.leaves
+      // Standing as the pass begins, and no more once it has marked.
+      .letGo(new Set(["a"]), () => how !== "paired anew" || (asked += 1) === 1)
+      .catch(() => undefined)
+    expect(await on.shelf.ids()).toEqual(["a"])
+    expect(on.shown()).toEqual([["a", false, false]])
+  }
+)
+
+it("AUL1: a start reading the shelf while a pass takes audio off it reads none that went as here", async () => {
+  const on = await phone([row("a"), row("b")])
+  await Promise.all([on.leaves.sweep(), on.leaves.letGo(new Set(["a"]))])
+  expect(on.shown()).toEqual([
+    ["a", true, false],
+    ["b", false, false],
+  ])
 })
 
 it("AUL1: a row that waits keeps its audio, whatever home says of it", async () => {

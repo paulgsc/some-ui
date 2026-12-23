@@ -49,13 +49,22 @@ export const homeHeld = {
 
 /** A soundbite's audio from home; none until the home link says how. */
 let fromHome: (id: string) => Promise<Blob | null> = () => Promise.resolve(null)
+let noSound: (id: string) => boolean = () => false
 
-/** The home link says how to hear a soundbite whose audio left this phone. */
+/**
+ * The home link says how to hear a soundbite whose audio left this phone, and
+ * whether home answered, when last asked, that it has no sound for one.
+ */
 export function soundbiteAudioFrom(
-  next: (id: string) => Promise<Blob | null>
+  next: (id: string) => Promise<Blob | null>,
+  none: (id: string) => boolean = () => false
 ): void {
   fromHome = next
+  noSound = none
 }
+
+/** Whether home answered, when last asked, that it has no sound for `id`. */
+export const homeHasNone = (id: string): boolean => noSound(id)
 
 /** Soundbite `id`'s audio from home; null when home doesn't give it. */
 export const audioFromHome = (id: string): Promise<Blob | null> => fromHome(id)

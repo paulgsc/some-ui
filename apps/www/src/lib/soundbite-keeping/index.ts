@@ -32,7 +32,10 @@ type SoundbiteKeeping = {
    */
   readonly atHome: (next: () => (id: string) => HomeHolds) => void
   /** How to hear one whose audio has left this phone (`soundbiteAudioFrom`). */
-  readonly audioFrom: (next: (id: string) => Promise<Blob | null>) => void
+  readonly audioFrom: (
+    next: (id: string) => Promise<Blob | null>,
+    none?: (id: string) => boolean
+  ) => void
 }
 
 const soundbites = handedIn<SoundbiteKeeping>()

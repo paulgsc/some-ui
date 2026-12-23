@@ -152,7 +152,10 @@ export type StudioKeeping = {
    * Marks each take home holds (`held`) as kept there, and lets the audio of
    * each the owner's choice allows leave the phone (HF11, LG1).
    */
-  readonly letGoHeldTakes: (held: ReadonlySet<string>) => Promise<number>
+  readonly letGoHeldTakes: (
+    held: ReadonlySet<string>,
+    stands?: () => boolean
+  ) => Promise<number>
   /**
    * Lets the audio of each take home deleted for good leave the phone, on
    * home's receipt alone (MY-DATA MD3).
@@ -187,14 +190,25 @@ export function phoneStudioKeeping(): StudioKeeping {
     store,
     timeLog: () => keptTimeLog().read(),
     notesForHome,
-    // As the owner chose, read at each let-go (HF11, LG1): none before.
-    letGoHeldTakes: (held) => letGoHeldTakes(store, held, keptLetGo().read()),
+    // As the owner chose, read at each let-go (HF11, LG1): with no choice
+    // made, on home's word; with one that can't be read, none leaves.
+    letGoHeldTakes: (held, stands): Promise<number> => {
+      const choice = keptLetGo()
+      return choice.unread()
+        ? Promise.resolve(0)
+        : letGoHeldTakes(store, held, choice.read(), stands)
+    },
     // Home's receipt for a take My data deleted (MD3): whatever the choice.
     letGoDeletedTakes: (deleted) => letGoDeletedTakes(store, deleted),
     letGo: () => keptLetGo().read(),
     waitingIds,
     // Home's word that Drive has a take too (HF11), as the owner chose.
-    letGoOnDrive: (onDrive) => letGoOnDrive(store, onDrive, keptLetGo().read()),
+    letGoOnDrive: (onDrive): Promise<number> => {
+      const choice = keptLetGo()
+      return choice.unread()
+        ? Promise.resolve(0)
+        : letGoOnDrive(store, onDrive, choice.read())
+    },
     sittingKey,
     videosForHome,
   }

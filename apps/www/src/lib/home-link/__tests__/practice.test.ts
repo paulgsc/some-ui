@@ -121,6 +121,7 @@ vi.mock("@/lib/voice-home", () => ({
   phoneVoiceHome: (): unknown => ({
     getSnapshot: (): unknown => ({
       waiting: [],
+      pairing: PAIRING,
       held: fakes.voiceHeld,
       heldAt: {},
       refused: [],
@@ -162,6 +163,9 @@ vi.mock("@some-ui/topik", () => ({
 
 /** The pairing's id, for a credential stored before ids: its base. */
 const PAIRING = "https://home.example/api/v1"
+
+/** The soundbites whose audio their store was asked to let go. */
+const bitesLeft: Array<string> = []
 
 const BITE: Soundbite = {
   id: "b1",
@@ -278,7 +282,10 @@ beforeAll(async () => {
         }
       },
       letGoDeleted: () => Promise.resolve(),
-      letGoOnHome: () => Promise.resolve(),
+      letGoOnHome: (ids): Promise<void> => {
+        bitesLeft.push(...ids)
+        return Promise.resolve()
+      },
     },
     atHome: (next): void => {
       fakes.bitesHeld.push(next)
@@ -435,6 +442,8 @@ describe("Practice's lane, for HF5's records", () => {
       ).resolves.toEqual({ kind: "synced" })
     })
     expect(puts).toContain("/study-notes/soundbite/b1")
+    // Its record landed after its audio: it leaves now, not at a later start.
+    expect(bitesLeft).toContain("b1")
     expect(puts.filter((p) => p.startsWith("/study-notes/leetype/"))).toEqual(
       leetypeNotes().map((n) => `/study-notes/leetype/${n.id}`)
     )

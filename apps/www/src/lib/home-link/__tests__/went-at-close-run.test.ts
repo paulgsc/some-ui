@@ -10,6 +10,7 @@
 import type { HomeCall } from "@some-ui/core-utils"
 import { memoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
 import type { BlobShelf } from "@some-ui/voice-capture"
+import { ONE_TAKE, takeItemView } from "@some-ui/voice-capture"
 import { memoryShelf } from "@some-ui/voice-capture/testing"
 import { beforeEach, expect, it, vi } from "vitest"
 
@@ -219,4 +220,29 @@ it("IA2: keeps it when home doesn't answer which it was, and tries again at the 
   expect(home.puts).toHaveLength(1)
   expect(await interviewDesk.stored()).toEqual([])
   expect(fakes.home?.getSnapshot().waiting).toEqual([])
+})
+
+it("IA2: one whose audio can't be let go holds up no recording behind it", async () => {
+  // Neither storage takes a mark.
+  const noMark = vi.spyOn(shelf(), "put").mockRejectedValue(new Error("idb"))
+  const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new DOMException("full", "QuotaExceededError")
+  })
+  const home = homeThat(went())
+  await expect(run(home.send)).resolves.toMatchObject({ kind: "synced" })
+  expect(await shelf().ids()).toEqual([TAKE])
+  noMark.mockRestore()
+  full.mockRestore()
+})
+
+it("IA2: the row of one home let go of says its sound is gone, and offers no Play", async () => {
+  await run(homeThat(went()).send)
+  const row = takeItemView(
+    interviewDesk.phone().pattern.getSnapshot(),
+    interviewDesk.phone().takes.getSnapshot(),
+    "2026-w47:conflict",
+    ONE_TAKE
+  ).current[0]
+  expect(row.take.soundless).toBe(true)
+  expect(row.canPlay).toBe(false)
 })
