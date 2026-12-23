@@ -617,7 +617,15 @@ declared (checked by reading every call site and by the tests named).
   and its `keep`, a read on its own: one `GET /rust-weeks/:id/record` or
   `GET /interview-weeks/:id/record` each time a closed week opens, sending
   nothing of the phone's but the week's id, never asked again in that
-  opening; RR30), and Studio's Finish
+  opening; RR30), the routine's replies to what the owner said on a Rust
+  Rounds week's readings (`@some-ui/rust-rounds`' week, through
+  `week-record`'s `askRustWeekReplies` and its `keep`, a read on its own: one
+  `GET /rust-weeks/:id/replies` for each of the open week and the one before
+  with a reflection asked about and not yet answered here, as the week
+  opens, each time the app comes back to the foreground while it shows, and
+  as a reading opens, one ask at a time, sending nothing of the phone's but
+  the week's id, asking again a second later while the link is busy, at most
+  ten times; RR40, #4156), and Studio's Finish
   (`routes/_dashboard/_apk/journal/episodes/making.tsx`, ST33), which hands the voice
   lane a video kept for home to make and hears what home answered and lists
   of it through `lib/home-link/studio-videos`, sending nothing of its own,
@@ -700,7 +708,8 @@ declared (checked by reading every call site and by the tests named).
   Nothing but the drain, Korean's look, the idea screen's ask for a
   take's words, My data's reads, Ideas on home's reads, Takes on home's
   reads, Studio's feed videos' list, aph's read of its record as its
-  screens mount (AR1), a closed week's read of its record (RR30), Clock's
+  screens mount (AR1), a closed week's read of its record (RR30), a Rust
+  Rounds week's read of its replies (RR40), Clock's
   read of every phone's signals as a Clock screen opens, the day turns or
   the time zone changes (C2253) and the
   marks' ask whether home works
@@ -750,7 +759,7 @@ declared (checked by reading every call site and by the tests named).
   `lib/home-link/call-videos.ts`, `lib/home-link/renders.ts`,
   `lib/home-link/previews.ts`, `lib/home-link/episode-notes-read.ts`,
   `lib/home-link/cards-essays.ts`, `lib/home-link/clips.ts`,
-  `lib/home-link/aph.ts` (AR1), `lib/home-link/week-record.ts` (RR30) and
+  `lib/home-link/aph.ts` (AR1), `lib/home-link/week-record.ts` (RR30, RR40) and
   `lib/home-link/clock-read.ts` (C2253);
   one that has `clock-read.ts` send anything but one `GET` of
   `/clock/records?from=&until=` per ask, naming only the days asked about,
@@ -761,10 +770,17 @@ declared (checked by reading every call site and by the tests named).
   one that has the `read` `aph.ts` hands its
   `keep` send anything but one `GET /aph`, or lets anything but
   `components/aph/device-aph-lane.tsx` call `readAphOnOpen`; one that has
-  `week-record.ts` send anything but one `GET` of `weekRecordPath(of, week)`,
+  `week-record.ts` send anything but one `GET` of `weekRecordPath(of, week)`
+  or, in `askRustWeekReplies`, one of `weekRepliesPath(week)` per ask (asked
+  again but while the link is busy, or more than ten times in all),
   or lets anything but the routes `_apk/rust-rounds.tsx` and
-  `_apk/jobs/interview.tsx` call `askWeekRecord`; one
-  that calls its `look` from anywhere but `lib/home-link/compat-read.ts`,
+  `_apk/jobs/interview.tsx` call `askWeekRecord`, or anything but the first
+  call `askRustWeekReplies`, or has `createRustWeek`, or a
+  screen calling its `replies.look`, ask for a week's replies but at the
+  moments above, with a second ask out, for any week but the open one and
+  the one before, or for one none of whose reflections waits on an answer
+  (RR40); one
+  that calls the link's `look` from anywhere but `lib/home-link/compat-read.ts`,
   has `compat-read.ts` send anything but one `GET` of `compatPath(needs)`,
   lets anything but `lib/home-link/lanes.ts` call it, or has
   `lib/home-link/serves` ask but at the moments above, with a second ask
@@ -871,8 +887,8 @@ declared (checked by reading every call site and by the tests named).
   `homeLink()` method that sends, `sendVideos` or `phoneVideos`; one that
   sends from `createHomeLink` or `load`, or, outside LA15's watch,
   Korean's look, the idea screen's ask for a take's words, My data's
-  reads, Ideas on home's reads, Takes on home's reads and Studio's feed videos'
-  list, from a `useEffect`, a timer, a `visibilitychange` or
+  reads, Ideas on home's reads, Takes on home's reads, Studio's feed videos'
+  list and a Rust Rounds week's replies, from a `useEffect`, a timer, a `visibilitychange` or
   `online` listener; one that retries a failed home request, or queues one
   for later, outside LA15; one that lets the clear start without its
   confirm, or drops the count or the host from that confirm; one that has
@@ -928,7 +944,11 @@ declared (checked by reading every call site and by the tests named).
   `packages/ui/soundbites/src/lib/idea/hearing.ts` (when the idea screen asks)
   and `packages/ui/soundbites/src/lib/idea/on-home.ts` (when Ideas on home
   reads and writes), `packages/ui/soundbites/src/lib/library/model.ts`
-  (when Takes on home reads and plays), and
+  (when Takes on home reads and plays),
+  `packages/ui/rust-rounds/src/lib/week-play/runtime.ts`,
+  `packages/ui/rust-rounds/src/lib/replies/index.ts` and
+  `packages/ui/rust-rounds/src/components/rust-week/reading-page.tsx` (when a
+  Rust Rounds week asks for its replies), and
   `packages/ui/leetype/src/lib/leetype/session-file-pick/index.ts` and
   `packages/ui/leetype/src/components/session-file-picker` (when LeetType's
   picker lists and keeps home's files).
@@ -1662,10 +1682,11 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   names that the run's pairing's `sent` does not hold as it is now, count
   one held but on home's answer carrying it as sent (a sitting, its read
   back), remember an answer anywhere but `sent.rustWeeks`,
-  `sent.rustPastes` or `sent.roundLog` under the run's pairing, or let
-  anything on the phone go; a hunk to `@some-ui/rust-rounds`'s
-  `lib/kept-home` that names an item other than a week sent, a paste kept or
-  a sitting of the log as kept, or with another body; a hunk to `@some-ui/rust-rounds`'s `lib/weeks` that
+  `sent.rustPastes`, `sent.roundLog` or `sent.prompts` under the run's
+  pairing, or let anything on the phone go; a hunk to
+  `@some-ui/rust-rounds`'s `lib/kept-home` that names an item other than a
+  week sent, a paste kept, a sitting of the log or an ask of its routine as
+  kept, or with another body; a hunk to `@some-ui/rust-rounds`'s `lib/weeks` that
   sends anything but one `GET /rust-weeks` and at most
   `WEEK_READS_PER_EXCHANGE` `GET`s of a week `weeksToRead` names, writes a
   week other than through its store's `hold`, or rewrites a week the phone

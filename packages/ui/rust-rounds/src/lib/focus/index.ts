@@ -33,8 +33,14 @@ export type Cadence = (typeof CADENCES)[number]
 /** How long after Fold it in a focus folded in "in 6 hours" is due. */
 const FOLD_AFTER_MS = 6 * 60 * 60 * 1000
 
-/** The hour on the owner's clock a focus folded in "tomorrow" is due. */
+/** The hour on the owner's clock what is asked for the next morning is due. */
 const TOMORROW_HOUR = 6
+
+/** 06:00 the day after `said` (ISO 8601), on the owner's clock: when a focus folded in "tomorrow" and a reflection's reply (C2755) are due. */
+export function nextMorning(said: string): string {
+  const day = addDays(pacificDay(new Date(said)), 1)
+  return new Date(pacificInstant(day, TOMORROW_HOUR, 0)).toISOString()
+}
 
 /**
  * When a focus folded in at `folded` (ISO 8601) on `cadence` is due, or
@@ -46,8 +52,7 @@ export function dueOf(cadence: Cadence, folded: string): string | null {
       return new Date(Date.parse(folded) + FOLD_AFTER_MS).toISOString()
     }
     case "tomorrow": {
-      const day = addDays(pacificDay(new Date(folded)), 1)
-      return new Date(pacificInstant(day, TOMORROW_HOUR, 0)).toISOString()
+      return nextMorning(folded)
     }
     case "monday": {
       return null

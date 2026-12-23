@@ -17,17 +17,27 @@
  * `@some-ui/rust-rounds`' `lib/week-play/opening`. A home before contract
  * epoch 25 sends no `opening`, and says nothing of it; an `opening` that
  * doesn't read leaves only it unheard.
+ *
+ * The routine's replies to what was said on the week's readings (RR40,
+ * #4156; `GET /rust-weeks/:id/replies`, contract epoch 45) are read the same
+ * way (`askRustWeekReplies`), and `@some-ui/rust-rounds`' `lib/replies` reads
+ * the body. Anything but a `200` in JSON is missed, and asked again later.
  */
 import type { HomeAnswer } from "@some-ui/core-utils"
 import { readAs } from "@some-ui/core-utils"
-import type { HomeOpening, HomeWeekRecord } from "@some-ui/rust-rounds"
+import type {
+  AskReplies,
+  HomeOpening,
+  HomeWeekRecord,
+  RepliesAnswer,
+} from "@some-ui/rust-rounds"
 import { OPENING_UNKNOWN } from "@some-ui/rust-rounds"
 import type { HomeSent } from "@some-ui/voice-capture"
 import { HOME_UNKNOWN } from "@some-ui/voice-capture"
 import { z } from "zod"
 
 import { homeLink } from "./index"
-import { answered } from "./while-busy"
+import { answered, asked, askWhileBusy } from "./while-busy"
 
 /** The weeks home keeps a record of, by their routes' prefix. */
 export type WeekRecords = "rust-weeks" | "interview-weeks"
@@ -116,4 +126,32 @@ export async function askRustWeekRecord(week: string): Promise<HomeWeekRecord> {
     })
   )
   return said.kind === "read" ? said.record : RUST_UNKNOWN
+}
+
+/** The read of the routine's replies to what was said on week `week`'s readings. */
+export const weekRepliesPath = (week: string): string =>
+  `/rust-weeks/${encodeURIComponent(week)}/replies`
+
+/** Home's answer to it: its body, or missed for anything but a `200` in JSON. */
+export function readReplies(answer: HomeAnswer): RepliesAnswer {
+  const body = answer.status === 200 ? readAs(z.unknown(), answer.body) : null
+  return body === null ? { kind: "missed" } : { kind: "read", body }
+}
+
+/**
+ * Home's replies for Rust Rounds week `week`; never rejects. Asked again
+ * while the link is busy with another run (`./while-busy`), since a week
+ * opening may ask for its record and its takes' words too.
+ */
+export const askRustWeekReplies: AskReplies = async (week) => {
+  const said = await askWhileBusy(() =>
+    asked(() =>
+      homeLink().keep((send) => send("GET", weekRepliesPath(week)), {
+        onItsOwn: true,
+      })
+    )
+  )
+  return said.kind === "answered"
+    ? readReplies(said.answer)
+    : { kind: "missed" }
 }

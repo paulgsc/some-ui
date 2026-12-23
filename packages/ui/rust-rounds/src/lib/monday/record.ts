@@ -15,7 +15,7 @@
  *   `<week>:PASTE:<at>`, and what's in the way at a step
  *   `<week>:<ticket>:<step>:friction`, and a reflection on reading n
  *   `<week>:<ticket>:reading:<n>:<at>` (RR33, RR40; `lib/week-play/take-of`,
- *   paulgsc/server `voice_repo::is_rust_round_ref`).
+ *   paulgsc/server `voice_repo::RustRef`).
  */
 import { WEEK_ID } from "@rust-rounds/lib/formats/week"
 import { FRICTION_STEPS } from "@rust-rounds/lib/week-play/take-of"

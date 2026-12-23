@@ -21,7 +21,7 @@
  * - **Each sitting of the card-era log** (`some-ui.rust-round-log/1`), to
  *   `PUT /rust-round-log/sessions/:id`, again whenever the cards add to it.
  * - **Each ask of the routine** (`roundAsks`, C2563): a focus folded in
- *   sooner than Monday (RR34), to `PUT /routine/prompts/:stamp`, the same
+ *   sooner than Monday (RR34) or a reflection to reply to (RR40), to `PUT /routine/prompts/:stamp`, the same
  *   home kind as a drama prompt (`prompts`), waiting like a week sent by
  *   points until home serves this build, since a home before it refuses
  *   the stamp.

@@ -5,7 +5,7 @@
  * sample week on the phone. This walks it by its own buttons, as the owner
  * would: the brief, then TB-101's read (the constraints by id, the program,
  * rustc's E0507, both forks' options and what there is to read), a reading opened and a thought
- * said on it, its academy, an exercise opened
+ * said on it, its reply, its academy, an exercise opened
  * and ticked, and its voice with a pick at the open fork. Each screen is
  * measured for what leaves the room the shell gives it (`expectFitsPhone`).
  *
@@ -71,6 +71,15 @@ test.describe("a week's flow fits, step by step", () => {
       ).toBeVisible()
       await expectFitsPhone(page, "the brief")
 
+      // Sunday's thought, answered on Monday, a week on (RR40).
+      const lastWeek = page.getByText("Last week's thoughts")
+      await lastWeek.click()
+      await expect(
+        page.getByRole("heading", { name: "The reply" })
+      ).toBeVisible()
+      await expectFitsPhone(page, "the brief, last week's thoughts open")
+      await lastWeek.click()
+
       await page
         .getByRole("button", { name: /^TB-101 · Print each queued/ })
         .click()
@@ -109,6 +118,19 @@ test.describe("a week's flow fits, step by step", () => {
       )
       await expectFitsPhone(page, "a reading, a thought kept")
       await page.getByRole("button", { name: "Back to TB-101" }).click()
+
+      // Opened again, each thought has what came of it under it (RR40).
+      const card = page
+        .getByRole("button", { name: /^What the borrow checker keeps/ })
+        .first()
+      await card.click()
+      await expect(
+        thoughts.getByRole("heading", { name: "The reply" })
+      ).toBeVisible()
+      await expectFitsPhone(page, "a reading, a reply")
+      await page.getByRole("button", { name: "Back to TB-101" }).click()
+      await expect(card).toContainText("A reply is here")
+      await expectFitsPhone(page, "a reading's card, a reply here")
 
       await page.getByRole("button", { name: "On to the academy" }).click()
       await expect(

@@ -1,27 +1,24 @@
 import type { JSX } from "react"
 import { useEffect, useRef, useSyncExternalStore } from "react"
 import { cardOf } from "@rust-rounds/components/rust-week/readings"
+import {
+  Thoughts,
+  thoughtsOn,
+} from "@rust-rounds/components/rust-week/thoughts"
 import { Ticked } from "@rust-rounds/components/rust-week/ticked"
 import type { Chapter, PassageBlock } from "@rust-rounds/lib/formats/chapter"
 import type { Ticket } from "@rust-rounds/lib/formats/week"
 import type { WeekReadings } from "@rust-rounds/lib/readings"
 import { chapterIn } from "@rust-rounds/lib/readings"
+import type { RepliesRuntime } from "@rust-rounds/lib/week-play/runtime"
 import type { SaidTakesRuntime } from "@rust-rounds/lib/week-play/said-takes"
-import { isOnReading } from "@rust-rounds/lib/week-play/said-takes"
 import type { WeekState } from "@rust-rounds/lib/week-play/spec"
 import {
   reflectionTakeWords,
   WEEK_WORDS,
 } from "@rust-rounds/lib/week-play/words"
-import {
-  Button,
-  CodeCard,
-  TakeButton,
-  TakeNotices,
-  TakeRows,
-} from "@some-ui/shared"
+import { Button, CodeCard, TakeButton, TakeNotices } from "@some-ui/shared"
 import type { BundleTakes, TakePatternSnapshot } from "@some-ui/voice-capture"
-import { takeItemView } from "@some-ui/voice-capture"
 import { ChevronLeft } from "lucide-react"
 
 const READING = WEEK_WORDS.flow.readings
@@ -85,7 +82,8 @@ const ChapterBody = ({ chapter }: { chapter: Chapter }): JSX.Element => (
  * What the owner thinks of it is said here, as they read (`reflections`,
  * where home keeps it): the take button floats over the foot of the screen
  * wherever they are in the text, so nothing in it moves while it records,
- * and what was said is listed under the text.
+ * and what was said is listed under the text, each with the routine's reply
+ * to it (`replies`), once it has come.
  */
 export const ReadingPage = ({
   week,
@@ -93,6 +91,7 @@ export const ReadingPage = ({
   n,
   readings,
   reflections,
+  replies,
   state,
   takes,
   snapshot,
@@ -104,6 +103,7 @@ export const ReadingPage = ({
   n: number
   readings: WeekReadings
   reflections: SaidTakesRuntime | null
+  replies: RepliesRuntime | null
   state: WeekState
   takes: BundleTakes
   snapshot: TakePatternSnapshot
@@ -119,6 +119,7 @@ export const ReadingPage = ({
   // the step where its card is. What has the focus moves with it.
   useEffect(() => {
     readings.ask()
+    replies?.look()
     top.current?.scrollIntoView({ block: "start" })
     title.current?.focus({ preventScroll: true })
     return (): void => {
@@ -126,23 +127,15 @@ export const ReadingPage = ({
       card?.scrollIntoView({ block: "center" })
       card?.querySelector("button")?.focus({ preventScroll: true })
     }
-  }, [readings, ticket.id, n])
+  }, [readings, replies, ticket.id, n])
   const reading = ticket.readings?.[n - 1]
   if (reading === undefined) return null
   const chapter = chapterIn(file, reading.chapter)
-  const said = takeItemView(
+  const said = thoughtsOn(
+    { week, ticket: ticket.id, n },
     snapshot,
-    state.takes,
-    isOnReading(week, ticket.id, n),
-    // Every thought is the reading's own: a second never stands for the first.
-    {
-      ...takes.pattern.options,
-      takes: {
-        per: "many",
-        max: Number.POSITIVE_INFINITY,
-        full: "make-room",
-      },
-    }
+    state,
+    takes
   )
   return (
     <div ref={top} className="flex min-w-0 scroll-mt-4 flex-col gap-4">
@@ -169,7 +162,9 @@ export const ReadingPage = ({
           <Ticked text={reading.why} />
         </p>
         {reflections !== null && (
-          <p className="text-muted-foreground text-sm">{READING.reflect}</p>
+          <p className="text-muted-foreground text-sm">
+            {replies === null ? READING.reflect : READING.reflectReplied}
+          </p>
         )}
       </header>
       {chapter !== null ? (
@@ -198,7 +193,7 @@ export const ReadingPage = ({
           className="flex flex-col gap-2 border-t pt-3"
         >
           <h3 className="text-sm font-semibold">{READING.reflections}</h3>
-          <TakeRows view={said} onPlay={(take) => takes.pattern.play(take)} />
+          <Thoughts view={said} takes={takes} replies={replies} open />
         </section>
       )}
       {reflections !== null && (

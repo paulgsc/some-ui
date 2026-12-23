@@ -465,7 +465,28 @@ export const WEEK_WORDS = {
       sayAgain: "Say another",
       reflect:
         "Confused, or want to say it back in your own words? Say it as you read. It's kept apart from your answers, and the routine reads it when it writes what comes next.",
+      /** The same, where the routine replies (RR40). */
+      reflectReplied:
+        "Confused, or want to say it back in your own words? Say it as you read. It's kept apart from your answers. A reply comes here, usually the next morning, and the routine reads it when it writes what comes next.",
       reflections: "Your thoughts on it",
+      reply: "The reply",
+      replyComes: "A reply comes here, usually the morning after you say it.",
+      /** Refused: home heard no words in it, or couldn't make them out. */
+      noReply:
+        "Home couldn't make this one out, so no reply comes. Say it again if you'd like one.",
+      /** The same, on a week that has closed. */
+      noReplyClosed: "Home couldn't make this one out, so no reply comes.",
+      repliesHere: (n: number): string =>
+        n === 1 ? "1 reply" : `${n} replies`,
+      /** The last week's thoughts, on the open week's front page. */
+      lastWeek: "Last week's thoughts",
+      thisWeek: "Your thoughts",
+      /** On a reading's card, once something was said on it: one line each. */
+      card: {
+        replied: "A reply is here",
+        comes: "A reply comes here",
+        none: "No reply comes",
+      },
     },
     /** The commands bubble (RR37, C2611): what each command for the box does. */
     commands: {

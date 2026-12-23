@@ -23,10 +23,18 @@ import type {
   WeekReadings,
 } from "@rust-rounds/lib/readings"
 import { weekReadings } from "@rust-rounds/lib/readings"
+import type { AskReplies, WeekReplies } from "@rust-rounds/lib/replies"
+import { replyAsk, weekReplies } from "@rust-rounds/lib/replies"
 import type { HeldWeek } from "@rust-rounds/lib/weeks"
 import type { WorkPorts } from "@rust-rounds/lib/work-tracker/runtime"
 import type { KeyedStorage, RustAskBody } from "@some-ui/core-utils"
-import { assertNever, weekOpenNow } from "@some-ui/core-utils"
+import {
+  addDays,
+  assertNever,
+  createListeners,
+  pacificDay,
+  weekOpenNow,
+} from "@some-ui/core-utils"
 import type { EngagementEvent } from "@some-ui/engagement"
 import type { Prompter } from "@some-ui/shared"
 import {
@@ -93,12 +101,13 @@ import {
   heardWords,
   ofWeek,
   pasteStores,
+  roundAsks,
   weekDrafts,
   weekHandOffs,
   weekPicks,
   weeksSent,
 } from "./store"
-import { isSaidAtOnceLine, ticketLine } from "./take-of"
+import { isSaidAtOnceLine, takeOf, ticketLine } from "./take-of"
 
 export type RustWeekPorts = {
   /** The week to play: the one this phone holds that is open now. */
@@ -189,6 +198,19 @@ export type RustWeekPorts = {
    * this phone keeps.
    */
   readonly askReadings?: AskReadings
+  /**
+   * Asks home for the routine's replies to a week's reflections (RR40,
+   * `lib/replies`), where this build's home serves them (`REPLIES_EPOCH` in
+   * apps/www); never rejects. With `askRoutine` and `reflections`, each
+   * reflection said is asked about; absent, none is, and none is shown.
+   */
+  readonly askReplies?: AskReplies
+  /**
+   * The week before the open one, where this phone holds it: Sunday's
+   * reflections are answered once the next week is open (RR40), so the week
+   * shows the replies to the last one's.
+   */
+  readonly lastWeek?: HeldWeek | null
   /** Note `take`'s audio from home (MD8's read), asked once; never rejects. */
   readonly homeAudio?: (take: string) => Promise<Blob | null>
   /** What plays a take from home. */
@@ -285,8 +307,28 @@ export type RustWeek = {
   readonly commands: CommandsRuntime | null
   /** The week's readings on this phone (RR40). */
   readonly readings: WeekReadings
+  /**
+   * The routine's replies to the reflections said on them (RR40), where they
+   * are offered and this build's home serves them; else null.
+   */
+  readonly replies: RepliesRuntime | null
   /** The screen is showing. Returns the detach. */
   readonly attach: () => () => void
+}
+
+/** The week's reflections asked about, and what came of each (`lib/replies`). */
+export type RepliesView = {
+  /** What came of each reflection answered, by its line. */
+  readonly answered: ReturnType<WeekReplies["getSnapshot"]>
+  /** The lines of the reflections a reply has been asked for. */
+  readonly asked: ReadonlySet<string>
+}
+
+export type RepliesRuntime = {
+  readonly getSnapshot: () => RepliesView
+  readonly subscribe: (listener: () => void) => () => void
+  /** Asks home for what came of those still without an answer. */
+  readonly look: () => void
 }
 
 /** Each take's words, or what home last said of them this opening. */
@@ -398,9 +440,22 @@ export function createRustWeek(ports: RustWeekPorts): RustWeek {
     friction: flow !== null && ports.friction === true,
     reflections: flow !== null && ports.reflections === true,
   }
+  const replies =
+    offers.reflections &&
+    ports.askRoutine !== undefined &&
+    ports.askReplies !== undefined
+      ? repliesRuntime(
+          [week.id, ...(ports.lastWeek ? [ports.lastWeek.week.id] : [])],
+          ports,
+          ports.askRoutine,
+          ports.askReplies
+        )
+      : null
   const said =
     offers.friction || offers.reflections || offersFocus
-      ? saidTakesRuntime(ports.takes, week.id, ports.now)
+      ? saidTakesRuntime(ports.takes, week.id, ports.now, () =>
+          replies?.askEach()
+        )
       : null
   const handOff =
     flow !== null && ports.copy !== undefined && ports.copy !== null
@@ -514,6 +569,7 @@ export function createRustWeek(ports: RustWeekPorts): RustWeek {
     handOff,
     commands,
     readings,
+    replies,
     paste: pasteRuntime(
       ports.takes,
       pasteStores(ports.storage),
@@ -595,9 +651,20 @@ export function createRustWeek(ports: RustWeekPorts): RustWeek {
               lookHome(true)
             })
           : Promise.resolve()
-      void asking.then(askSent)
+      // The replies last, once in view (said at once), then each time the
+      // app is back in view: the link runs one request at a time.
+      let stopSeen = (): void => undefined
+      let shown = true
+      void asking.then(askSent).then(() => {
+        if (!shown) return
+        stopSeen = ports.onVisibility((hidden) => {
+          if (!hidden) replies?.look()
+        })
+      })
       const stopOpening = opening?.attach() ?? ((): void => undefined)
       const stopSaid = said?.attach() ?? ((): void => undefined)
+      // Those that went before this build asked, or that it couldn't keep.
+      replies?.askEach()
       // Leaving a question, by Use this one or a swipe, stops what plays.
       let at = flow?.getSnapshot().at
       const stopPaging =
@@ -674,6 +741,8 @@ export function createRustWeek(ports: RustWeekPorts): RustWeek {
         stopPaging()
         stopOpening()
         stopSaid()
+        shown = false
+        stopSeen()
         stopKept()
         stopFollow()
         stopOpens()
@@ -681,6 +750,61 @@ export function createRustWeek(ports: RustWeekPorts): RustWeek {
         stopHome()
         detach()
       }
+    },
+  }
+}
+
+/**
+ * The reflections of `weeks` on this phone's desk and the routine's replies
+ * to them: each let go to go home is asked about, once (`replyAsk`), whenever
+ * it was said, and home is asked what came of those still waiting (`look`).
+ * An ask the phone couldn't keep is made again as the week next opens, or as
+ * another thought goes.
+ */
+function repliesRuntime(
+  weeks: ReadonlyArray<string>,
+  ports: Pick<RustWeekPorts, "takes" | "storage">,
+  askRoutine: (ask: RustAskBody) => boolean,
+  askReplies: AskReplies
+): RepliesRuntime & { readonly askEach: () => void } {
+  const replies = weekReplies(weeks, ports.storage, askReplies)
+  const listeners = createListeners()
+  let state: RepliesView = {
+    answered: replies.getSnapshot(),
+    asked: new Set(
+      roundAsks(ports.storage)
+        .list()
+        .filter((each) => each.ask === "reading")
+        .map((each) => each.ref)
+    ),
+  }
+  const set = (next: RepliesView): void => {
+    state = next
+    listeners.notify()
+  }
+  replies.subscribe(() => set({ ...state, answered: replies.getSnapshot() }))
+  /** The lines of `weeks`' reflections that went home and are still there. */
+  const gone = (): ReadonlyArray<string> =>
+    ports.takes.takes
+      .getSnapshot()
+      .filter(
+        ({ answers, waits, deleted }) =>
+          waits !== true &&
+          deleted === undefined &&
+          weeks.includes(takeOf(answers)?.week ?? "")
+      )
+      .map(({ answers }) => answers)
+  return {
+    getSnapshot: () => state,
+    subscribe: listeners.add,
+    look: () => replies.ask(gone().filter((line) => state.asked.has(line))),
+    askEach(): void {
+      const asked = gone().filter((line) => {
+        const about = state.asked.has(line) ? null : replyAsk(line)
+        return about !== null && askRoutine(about)
+      })
+      if (asked.length > 0)
+        set({ ...state, asked: new Set([...state.asked, ...asked]) })
     },
   }
 }
@@ -834,3 +958,19 @@ export const currentWeek = (
   weeks: ReadonlyArray<HeldWeek>,
   at: number
 ): HeldWeek | null => weekOpenNow(weeks, ({ week }) => week.opens, at)
+
+/**
+ * The week just before `week`, where this phone holds it; else null. After a
+ * week with none this is null: the last one held was shown, with its replies,
+ * until `week` opened.
+ */
+export const weekBefore = (
+  weeks: ReadonlyArray<HeldWeek>,
+  week: HeldWeek
+): HeldWeek | null => {
+  const monday = addDays(pacificDay(new Date(week.week.opens)), -7)
+  return (
+    weeks.find((each) => pacificDay(new Date(each.week.opens)) === monday) ??
+    null
+  )
+}

@@ -9,7 +9,7 @@ import { rustWeekEntry } from "@rust-rounds/entry"
 import { WEEK_TAKES_KEY } from "@rust-rounds/lib/play/keys"
 import { QUILLMOSS_WEEK } from "@rust-rounds/lib/sample-week"
 import { CARD_WORDS } from "@rust-rounds/lib/week-play/card-words"
-import { currentWeek } from "@rust-rounds/lib/week-play/runtime"
+import { currentWeek, weekBefore } from "@rust-rounds/lib/week-play/runtime"
 import { weeksSent } from "@rust-rounds/lib/week-play/store"
 import type { HeldWeek } from "@rust-rounds/lib/weeks"
 import { keptWeeks } from "@rust-rounds/lib/weeks"
@@ -36,6 +36,34 @@ const take = (line: string, over: object = {}): object => ({
   mimeType: "audio/webm",
   waits: true,
   ...over,
+})
+
+describe("the week just before (RR40, C2758)", () => {
+  it("is the calendar week before, whatever order they are held in", () => {
+    expect(weekBefore([W47, W46], W47)).toBe(W46)
+    expect(weekBefore([W46, W47], W47)).toBe(W46)
+  })
+
+  it("is none when that week isn't held: an older one is not last week", () => {
+    const w48 = held("2026-w48", "2026-11-23T00:00:00-08:00")
+    expect(weekBefore([w48, W46], w48)).toBeNull()
+    expect(weekBefore([W47, W46], W46)).toBeNull()
+  })
+
+  it("crosses a change of the clocks, either way", () => {
+    const w44 = held("2026-w44", "2026-10-26T00:00:00-07:00")
+    const w45 = held("2026-w45", "2026-11-02T00:00:00-08:00")
+    expect(weekBefore([w45, w44], w45)).toBe(w44)
+    const w10 = held("2026-w10", "2026-03-02T00:00:00-08:00")
+    const w11 = held("2026-w11", "2026-03-09T00:00:00-07:00")
+    expect(weekBefore([w11, w10], w11)).toBe(w10)
+  })
+
+  it("crosses the year, a year of 53 weeks too", () => {
+    const w53 = held("2026-w53", "2026-12-28T00:00:00-08:00")
+    const w01 = held("2027-w01", "2027-01-04T00:00:00-08:00")
+    expect(weekBefore([w01, w53], w01)).toBe(w53)
+  })
 })
 
 describe("Practice Home's line for the week (RR13)", () => {
