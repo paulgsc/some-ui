@@ -98,6 +98,8 @@ export type BundleRuntime<K extends BundleKind> = {
   readonly getSnapshot: () => BundleState<K>
   readonly subscribe: (listener: () => void) => () => void
   readonly dispatch: (intent: BundleIntent<K>) => void
+  /** The records kept may have grown other than by Send: reads them again. */
+  readonly refresh: () => void
   /** The screen is showing. Returns the detach. */
   readonly attach: () => () => void
 }
@@ -240,6 +242,7 @@ export function bundleRuntime<K extends BundleKind>(
           ? { type: "another", at: at(), id: ports.newId() }
           : { ...intent, at: at() }
       ),
+    refresh: () => send({ type: "recordsKept", kept: ports.records.list() }),
     attach(): () => void {
       seen = pattern.getSnapshot()
       const stops = [

@@ -399,22 +399,24 @@ export const TakeOn = ({
     )
   }
   return (
-    <BundleTake
-      machine={run.machine}
-      state={state}
-      takes={takes}
-      snapshot={snapshot}
-      dispatch={rung === null ? run.dispatch : run.dispatchOn(rung)}
-      words={WORDS}
-      item={item}
-      counting={cue.kind === "counting" && cue.item === item ? cue.left : null}
-      head={
-        <>
-          {head}
-          <HomeLine held={held} item={item} />
-        </>
-      }
-    />
+    <>
+      <BundleTake
+        machine={run.machine}
+        state={state}
+        takes={takes}
+        snapshot={snapshot}
+        dispatch={rung === null ? run.dispatch : run.dispatchOn(rung)}
+        words={WORDS}
+        item={item}
+        counting={
+          cue.kind === "counting" && cue.item === item ? cue.left : null
+        }
+        head={head}
+      />
+      {/* Under the take: home's sync can bring it while a take is under way
+        (#4228), and nothing above it may move then (HS1). */}
+      <HomeLine held={held} item={item} />
+    </>
   )
 }
 
