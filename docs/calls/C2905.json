@@ -1,0 +1,24 @@
+{
+  "id": "C2905",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/episode-feedback/held-player.ts",
+    "some-ui:apps/www/src/components/studio/video-notes.tsx",
+    "some-ui:apps/www/src/components/studio/episode-feedback.tsx",
+    "some-ui:apps/www/src/components/call-videos.tsx"
+  ],
+  "chose": "While a note is open, the bar and the strip of a file are gray and do nothing, and an episode's video has no bar of its own; a line under the note's time says how it goes on. Once a note is put away, moving the bar only moves the file: it opens no note. \"Speak a note here\", under the bar, leaves one wherever the file is, playing or not. Moving the bar while it plays keeps it playing, short of its end, and a file that runs out, played or dragged to its end, stops there and opens no note by itself, as it did.",
+  "options": [
+    "hold the bar while a note is open, and ask for a note after a move (chosen)",
+    "let the bar move and keep the note's time as it was, so the bar and the note say two times",
+    "open a note at each place the bar is moved to, as before: the first touch of a drag would take the moment and hold the bar there"
+  ],
+  "gray": "The owner said the pause is a lock and the bar can't move. How it moves again after Not now, and whether a move opens a note, was not said.",
+  "undo": "Have `goTo` in held-player open a note at the place moved to, and drop the `held` prop from the bar and the strip.",
+  "refs": [
+    "#4259",
+    "#2745",
+    "#4125"
+  ]
+}

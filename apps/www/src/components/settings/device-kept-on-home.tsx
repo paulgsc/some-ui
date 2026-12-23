@@ -201,7 +201,7 @@ const RefusedLine = ({ refusal }: { refusal: VoiceRefusal }): JSX.Element => {
 }
 
 /**
- * Each voice note home will never take, why, and Try again where trying
+ * Each voice note home didn't take, why, and Try again where trying
  * again can change the answer (GWB23). Nothing here deletes: a note home
  * never held is deleted where it was recorded.
  */

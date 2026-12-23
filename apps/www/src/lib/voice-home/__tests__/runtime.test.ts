@@ -220,7 +220,7 @@ describe("the voice notes on their way home", () => {
     ]) {
       const s = shelf()
       const home = createVoiceHome({ storage, shelf: s, encode, now })
-      expect(await home.copy(note("n1"), new Blob(["a"]))).toBe("unkept")
+      expect(await home.copy(note("n1"), new Blob(["a"]))).toBe("roomless")
       expect(home.getSnapshot().waiting).toEqual([])
       expect(home.settled("n1")).toBe(false)
       expect(s.held.size).toBe(0)
@@ -384,7 +384,7 @@ describe("a note home refused, tried again (GWB23)", () => {
     expect(next.getSnapshot().waiting).toEqual([offered])
   })
 
-  it("keeps a refusal's copy when the record of trying it again can't be kept", async () => {
+  it("keeps a refusal's copy, and sends it straight, when the record of trying it again can't be kept (VO3)", async () => {
     const s = shelf()
     const backing = memoryStorage()
     let full = false
@@ -405,9 +405,18 @@ describe("a note home refused, tried again (GWB23)", () => {
     })
     home.retry("n1")
     full = true
-    await expect(home.copy(note("n1"), new Blob(["a"]))).resolves.toBe("unkept")
+    await expect(home.copy(note("n1"), new Blob(["a"]))).resolves.toBe(
+      "roomless"
+    )
     await expect(s.held.get("n1")?.text()).resolves.toBe("a")
     expect(home.getSnapshot().refused.map(({ id }) => id)).toEqual(["n1"])
+    home.goStraight([
+      {
+        note: note("n1"),
+        audio: (): Promise<Blob> => Promise.resolve(new Blob(["a"])),
+      },
+    ])
+    expect(home.keeping.state().waiting.map(({ id }) => id)).toEqual(["n1"])
   })
 
   it("waits with the copy it kept, the same audio, on a shelf with no room for another", async () => {

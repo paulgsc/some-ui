@@ -880,8 +880,8 @@ declared (checked by reading every call site and by the tests named).
   call `look`, `keepFromHome` or `keepManyFromHome` but on a press; one that has
   `kept-read.ts` send anything but one `GET` of `keptPath(of, note)` per ask and,
   on the overview alone, one `GET /subjects/me/kept`, lets
-  anything but `lib/my-data` read it (the voice lane names `keptPath` for a
-  request of its own, IA2), or has `lib/my-data` ask it but when a
+  anything but `lib/my-data` read it (the voice lane and both weeks' name
+  `keptPath` for a request of their own, IA1, IA2, LA15), or has `lib/my-data` ask it but when a
   My data page opens or is dragged down, or after a delete's receipt but through `refreshShown`
   (`lib/my-data/runtime.ts`), or has `refreshShown` ask while no page reads
   the snapshot, or ask again but while the link is
@@ -1148,7 +1148,7 @@ because nothing names it, only once it was let go (SWP1)
 (`lib/voice-home/__tests__/runtime.test.ts`); that a note counts as home's
 only once home answers with its SHA-256, that a replay counts as held, that
 other audio under its id or a field home won't take is a refusal kept and
-never sent again unasked (the owner's Try again marks it to go once its store
+never sent again unasked but once home is another version (VO4; the owner's Try again marks it to go once its store
 offers it again, and only the same audio is copied over its copy there, VO2
 in `lib/voice-home/model.ts`), and that a body home did not get or a forgotten phone
 refuses nothing (`home.test.ts`); and that the copies' store is reached only
@@ -1385,10 +1385,11 @@ was silent, so the run ended as if all had gone.
   (`voiceLane.useCounts`) is only notes this phone can still copy or send;
   one it can never send is named with why (`unsentLines`: gone from this
   phone, as the Jobs notes let go before LG1 are; and each note home refused
-  is listed with why, VO2 in `lib/voice-home/model.ts`, GWB23), and a run whose copy pass left a
+  is listed with why, VO2 in `lib/voice-home/model.ts`, GWB23, and tried
+  again by itself once home runs another version, VO4 there), and a run whose copy pass left a
   note it could copy uncopied ends failed with why (`runEnd`: this phone's
-  fault, `fault`), which `laneView` words. A note with no room for a copy is
-  not uncopied: it goes straight from its store in the same run (VO3, #3975,
+  fault, `fault`), which `laneView` words. A note with no room for a copy,
+  or whose copy's record storage won't keep, is not uncopied: it goes straight from its store in the same run (VO3, #3975,
   which retired the run's "No room" end, since room only came once home held
   what the run could not send).
 - _Family:_ every source state of a note: still on the phone; a Jobs note a
@@ -1403,8 +1404,8 @@ was silent, so the run ended as if all had gone.
   settled); `lib/home-link/__tests__/voice-send.test.ts`
   (`sendVoice` and the lane's count over fake stores: a gone note fails no
   run and stops waiting, a note with no room for a copy goes straight and
-  fails nothing ("VO3"), a
-  read that throws or storage that won't keep the record fails it as the
+  fails nothing, and so does one whose copy storage won't note ("VO3"), a
+  read that throws fails it as the
   phone's fault and the pass goes on, and a Jobs note whose audio is gone is
   named gone; each before any run and after one; and "VO2": a refused note
   stays listed and is never named gone, tried again or not);
@@ -1627,7 +1628,8 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   home and -1 on the phone; a hunk to `lib/home-link/jobs.ts` that makes
   the lane's `revision` anything but twice the log's length, plus one while
   `noticeFiling` owes home a request, or its `exchange` anything but
-  `exchangeJobs` over the runtime's `keeping`, or its `askJobsPicks`
+  `exchangeJobsLane` (`exchangeJobs` over the runtime's `keeping`, then the
+  interview week's), or its `askJobsPicks`
   anything but `readDigests` over that `keeping` through the link's `keep`;
   a hunk that makes `lib/jobs/pull.ts`'s refresher wait on a lane's run or
   read home other than through `askJobsPicks`; a hunk to `lib/jobs` that
@@ -1715,7 +1717,8 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   `lib/home-link/rust-kept.ts` that has `exchangeRustRoundsLane` do anything
   but `exchangeRustRounds` over `phoneRounds()` and `phoneWeeks()` (the
   rounds' exchange, then, once it is synced, the weeks') and, once that is
-  synced, `sendRustKept`, or has `sendRustKept` send anything but, for each
+  synced, `sendRustKept`, then the let-go below and, once all of it is
+  synced, `sendRustSpans`, or has `sendRustKept` send anything but, for each
   open week's send `keptGoing` names, held or not, `week-sends`' one
   `GET` of the week's record and at most two `PUT`s after it, the send as it
   was made and the join (WJ1, #4049),
@@ -1725,10 +1728,22 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   one held but on home's answer carrying it as sent (a sitting, its read
   back; a week, its record holding all the send says), remember an answer anywhere but `sent.rustWeeks`,
   `sent.rustPastes`, `sent.roundLog` or `sent.prompts` under the run's
-  pairing, or let anything on the phone go; a hunk to
+  pairing, or let anything on the phone go but through
+  `letGoRustWeek` (`lib/home-link/phone-week-audio`), run once the records' exchange has
+  ended other than `forgotten` or by throwing; a hunk to
+  `lib/home-link/interview.ts` that has `exchangeJobsLane` let anything on the
+  phone go but through `letGoInterviewWeek` (`lib/home-link/phone-week-audio`), run
+  once the Jobs and interview exchanges have ended other than `forgotten` or
+  by throwing; a hunk to
   `lib/home-link/week-sends.ts` that makes `sendWeeks` ask home anything else,
   `PUT` a week whose record it hasn't read in the same turn, or do anything to
   the phone's sends but add the one that stands on home after its last; a hunk to
+  `lib/home-link/week-audio.ts` that has `letGoWeek` ask home anything but one
+  `GET` of the record of each interview week closed on this phone's clock
+  whose question's take it holds here, then at most four
+  `GET /voice-notes/kept` a run of that week's lane, each naming one of this phone's own notes, or
+  lets a take's audio go on any word but that list's in the same run (IA1,
+  #3997); a hunk to
   `@some-ui/rust-rounds`'s `lib/kept-home` that names an item other than a
   week sent, a paste kept, a sitting of the log or an ask of its routine as
   kept, or with another body; a hunk to `@some-ui/rust-rounds`'s `lib/weeks` that

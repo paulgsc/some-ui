@@ -130,6 +130,21 @@ describe("the bundle machine, over a spec of its own", () => {
     expect(state.index).toBe(1)
   })
 
+  it.each([{ ending: "full" }, { ending: "blocked", reason: "full" }] as const)(
+    "says there was no room, before it was said or after ($ending) (FP1)",
+    (over) => {
+      const { state } = run([
+        { type: "entered", at: AT },
+        opened(),
+        { type: "ended", ended: ended({ ...over, id: null }) },
+      ])
+      expect(MACHINE.cardView(state, "QM-1", false)).toEqual({
+        kind: "failed",
+        full: true,
+      })
+    }
+  )
+
   it("offers no typing when the spec offers none", () => {
     const failed = run([
       { type: "entered", at: AT },
@@ -433,6 +448,65 @@ describe("a spec that resends, until it closes (RR22)", () => {
     )
     expect(both.effects).toContainEqual({ type: "deleteTakes", takes: ["t2"] })
     expect(both.effects).toContainEqual({ type: "deleteAll", takes: ["t2"] })
+  })
+
+  describe("records kept while the page is open (#4228)", () => {
+    const joined: Sent = {
+      ...sentOne,
+      at: LATER,
+      passed: [],
+    }
+    const stepped = (
+      state: BundleState<Kind>,
+      kept: ReadonlyArray<Sent> | null
+    ): BundleState<Kind> => {
+      const next = AGAIN.stepBundle(state, { type: "recordsKept", kept })
+      expect(next.effects).toEqual([])
+      return next.state
+    }
+    const open = (screen: BundleState<Kind>["screen"]): BundleState<Kind> => ({
+      ...AGAIN.stepBundle(
+        AGAIN.stepBundle(AGAIN.initial(null, "next", AT), {
+          type: "entered",
+          at: AT,
+        }).state,
+        opened([], [sentOne])
+      ).state,
+      screen,
+    })
+
+    it.each(["intro", "cards", "review", "sent"] as const)(
+      "shows the last of its own on %s, a take under way or not, and nothing else moves",
+      (screen) => {
+        for (const busy of [false, true]) {
+          const before = { ...open(screen), busy }
+          const after = stepped(before, [
+            sentOne,
+            joined,
+            { ...sentOne, id: "w47" },
+          ])
+          expect(after).toEqual({
+            ...before,
+            sent: joined,
+            recorded: after.recorded,
+          })
+          expect(after.recorded).toEqual(
+            expect.arrayContaining([...before.recorded])
+          )
+        }
+      }
+    )
+
+    it("changes nothing with nothing new, nothing of its own or nothing readable, or before the page has opened", () => {
+      const now = open("cards")
+      expect(stepped(now, [sentOne])).toBe(now)
+      expect(stepped(now, [{ ...joined, id: "w47" }])).toBe(now)
+      expect(stepped(now, null)).toBe(now)
+      for (const screen of ["loading", "unreadable"] as const) {
+        const before = open(screen)
+        expect(stepped(before, [sentOne, joined])).toBe(before)
+      }
+    })
   })
 
   describe("BD1: opening a week drops no take of another", () => {

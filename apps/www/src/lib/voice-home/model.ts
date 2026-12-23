@@ -10,7 +10,7 @@
  * and `refused` loses a note only once the owner asked to try it again
  * (`retried`) and its store offered it again (`copied`), or, with no room
  * for a copy, home answered it sent straight (VO3), so a note is never
- * sent twice unasked. A copy pass says
+ * sent twice unasked, but once home is another version (VO4). A copy pass says
  * what it could not copy (`CopyPass`), and the run after it says why
  * (`runEnd`, LA14).
  *
@@ -52,8 +52,8 @@
  *   send, to be tried once it is.
  *
  * **VO3 (promise): a phone too full for a copy still sends home (#3975).**
- * - _Claim:_ a note the copy pass could not copy for want of room
- *   (`roomless`), whichever store lists it, is sent home in the same run
+ * - _Claim:_ a note the copy pass could not copy for want of room, or as
+ *   storage won't keep the record of its copy (#4250; `roomless`), whichever store lists it, is sent home in the same run
  *   straight from that store (`./runtime`'s `goStraight`), reads as going
  *   home on a paired phone, and leaves `roomless` for `held` (then its
  *   store lets it go, LG1), `refused` (its row says home didn't take it,
@@ -61,7 +61,8 @@
  *   a copy once there is room, its store having no recording of it, or a
  *   Try again set back; never failing the run for room, since room is what
  *   sending it frees, and asking for a run as a copy waiting does.
- * - _Family:_ the room for a copy (none, or some) × each store the lane
+ * - _Family:_ the room for a copy (none, or some) × storage for its
+ *   record (none, or some) × each store the lane
  *   lists, once it lists the note (every `VoiceOf`: the pass and the
  *   exchange never read the kind; when each store is listed is
  *   `lib/home-link/voice-candidates`' own, and VO2's Tolerance)
@@ -92,6 +93,33 @@
  *   Try again, which home answers as held. Home's held word settles only a
  *   note sent to it again, never a refusal alone (a delete's receipt sends
  *   that word too).
+ *
+ * **VO4 (promise): a note home couldn't read goes again once home changes
+ * (#4250).**
+ * - _Claim:_ a note home refused for its fields (`because: "fields"`, or no
+ *   kind, from an earlier build), of any `VoiceOf`, is tried again without
+ *   being asked (`home-is`) when this phone hears home run another version
+ *   than the one last heard as it refused, once for each change heard; a
+ *   refusal for any other reason is not. As with Try again, it stays refused
+ *   until its store offers it, and its copy here is kept throughout. The
+ *   app says once, for each note home didn't take, that it didn't.
+ * - _Family:_ the refusal's kind (each of `REFUSAL_KINDS`, none) × the
+ *   version that refused it (the one heard now, another, none noted) ×
+ *   home's answer to the new try (held, refused again, none) × a store that
+ *   lists the note, only once read, or no longer × room for a copy or none
+ *   × the app closed in between.
+ * - _Proof:_ `__tests__/model.test.ts` "VO4", and through the lane's own run
+ *   `lib/home-link/__tests__/voice-home-changed.test.tsx`.
+ * - _Tolerance:_ the version is the contract epoch home answers `/compat`
+ *   with, asked as the app starts, comes back or is pulled: a home changed
+ *   without a new epoch is not noticed, and Try again is then the way. One
+ *   whose store isn't read at that moment is tried at a later hearing. A
+ *   home that still can't read a note costs one send of it per change; so
+ *   does one refused before any version was heard, or by a home that changed
+ *   since it was last heard. One refused by a home put back to an older
+ *   version, unheard, waits for the next new one. With storage too full to
+ *   keep the record of one going, it goes straight (VO3), and is sent again
+ *   after a restart if home's answer couldn't be kept either.
  *
  * A note the owner let go where it was recorded (D3, epic #2368) owes home
  * its set-aside mark (`aside`, MIC2 #2372): owed at Let go, before the
@@ -217,9 +245,15 @@ export type VoiceRefusal = {
   readonly note?: VoiceOut
   /**
    * The owner asked to try it again (`retried`): no longer settled, so its
-   * store offers it again, and it waits once copied.
+   * store offers it again, and it waits once copied. The phone asks too,
+   * once home changes (VO4).
    */
   readonly retrying?: true
+  /**
+   * The version of home that refused it, as this phone had last heard it
+   * (VO4); none when it had heard none, or an earlier build kept it.
+   */
+  readonly by?: string
 }
 
 /**
@@ -300,6 +334,13 @@ export type VoiceHomeState = {
   readonly roomless: ReadonlyArray<string>
   /** Set-aside marks owed to home, and those it took (MIC2). */
   readonly aside: AsideState
+  /** The version of home last heard (`home-is`, VO4); null before any. */
+  readonly home: string | null
+  /**
+   * The notes whose notice that home didn't take them the person put away
+   * (VO4), kept while one goes again; dropped once home holds it.
+   */
+  readonly told: ReadonlyArray<string>
 }
 
 export const INITIAL_VOICE_HOME: VoiceHomeState = {
@@ -311,6 +352,8 @@ export const INITIAL_VOICE_HOME: VoiceHomeState = {
   refused: [],
   roomless: [],
   aside: NO_ASIDE,
+  home: null,
+  told: [],
 }
 
 /** What home said of a note: it holds it, under `pairing` (HP1), or it never will. */
@@ -363,6 +406,10 @@ export type VoiceHomeEvent =
    * the ask.
    */
   | { readonly kind: "unretried"; readonly id: string }
+  /** Home said which version it runs (VO4). */
+  | { readonly kind: "home-is"; readonly version: string }
+  /** The person put away the notice that home didn't take these notes. */
+  | { readonly kind: "told"; readonly ids: ReadonlyArray<string> }
   /** The owner set this note aside at `at`, kept in `from`. */
   | {
       readonly kind: "aside"
@@ -419,6 +466,21 @@ export function doneWaiting(
  */
 export const retryable = (refusal: VoiceRefusal): boolean =>
   refusal.because !== "too-long"
+
+/** Said of a note whose recording is gone (`./home`), kind or none. */
+export const GONE_WHY = "its recording is gone from this phone"
+
+/** Whether `refusal`'s recording is gone from this phone, as either build kept it. */
+export const isGone = (refusal: VoiceRefusal): boolean =>
+  refusal.because === "gone" || refusal.why === GONE_WHY
+
+/**
+ * Whether another version of home could take a note this one refused (VO4):
+ * one refused for its fields, or by an earlier build that kept no kind.
+ */
+const homeCouldLearn = (refusal: VoiceRefusal): boolean =>
+  refusal.because === "fields" ||
+  (refusal.because === undefined && !isGone(refusal))
 
 /**
  * The notes going home straight from their own store (VO3): no room for a
@@ -593,6 +655,7 @@ export function stepVoiceHome(
             waiting,
             roomless,
             refused: earlier,
+            told: without(state.told, event.id),
             ...merged(
               { held: state.held, heldAt: state.heldAt },
               { held: [event.id], heldAt: { [event.id]: event.at } }
@@ -609,6 +672,7 @@ export function stepVoiceHome(
                 why: event.why,
                 because: event.because,
                 note: copied ?? event.note,
+                ...(state.home === null ? {} : { by: state.home }),
               },
             ],
             // A note home will never hold can never take its mark.
@@ -643,6 +707,26 @@ export function stepVoiceHome(
         // Refused again as it was: nothing goes straight for it (VO3).
         roomless: without(state.roomless, event.id),
       }
+    }
+    case "home-is": {
+      const { version } = event
+      const goes = (each: VoiceRefusal): boolean =>
+        each.retrying !== true && each.by !== version && homeCouldLearn(each)
+      if (state.home === version && !state.refused.some(goes)) return state
+      return {
+        ...state,
+        home: version,
+        // As `retried`: each stays refused until its store offers it again.
+        refused: state.refused.map((each) =>
+          goes(each) ? { ...each, retrying: true } : each
+        ),
+      }
+    }
+    case "told": {
+      const news = event.ids.filter((id) => !state.told.includes(id))
+      return news.length === 0
+        ? state
+        : { ...state, told: [...state.told, ...news] }
     }
     case "aside": {
       const { owed, answered } = state.aside
@@ -715,8 +799,9 @@ export function stepVoiceHome(
 
 /**
  * How copying one note for home ended (`./runtime`'s `copy`): copied (or
- * already), no room on the copies' shelf, so it goes straight from its own
- * store (VO3), or storage that would not keep the record naming it.
+ * already), no room for the copy or for the record naming it, so it goes
+ * straight from its own store (VO3), or refused still, other audio being
+ * kept under its id (VO2).
  */
 export type CopyEnd = "copied" | "roomless" | "unkept"
 
@@ -724,7 +809,7 @@ export type CopyEnd = "copied" | "roomless" | "unkept"
 export type CopyPass = {
   /** Notes whose audio is gone from this phone: they can never go home. */
   readonly gone: ReadonlySet<string>
-  /** Notes this phone failed to copy: storage that would not keep, or an error. */
+  /** Notes this phone failed to copy: other audio under its id, or an error. */
   readonly faults: number
 }
 
@@ -849,7 +934,8 @@ function isRefusal(value: unknown): value is KeptRefusal {
     isString(value.id) &&
     isString(value.why) &&
     (value.because === undefined || isString(value.because)) &&
-    (value.retrying === undefined || value.retrying === true)
+    (value.retrying === undefined || value.retrying === true) &&
+    (value.by === undefined || isString(value.by))
   )
 }
 
@@ -929,5 +1015,7 @@ export function parseVoiceHome(raw: string): VoiceHomeState | null {
     refused: value.refused.map(refusalOf),
     roomless: value.roomless,
     aside,
+    home: isString(value.home) ? value.home : null,
+    told: Array.isArray(value.told) ? value.told.filter(isString) : [],
   }
 }

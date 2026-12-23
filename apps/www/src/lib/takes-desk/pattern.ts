@@ -28,7 +28,7 @@
  *   owner's ruling on #2265), and nothing else: one already sent is never
  *   deleted here.
  * - **A take whose audio is not on this phone is heard from home** (`back`,
- *   Rust Rounds, RR6 #2237): one whose audio left once home held it, or an
+ *   Rust Rounds, RR6 #2237, and both weeks', #3997): one whose audio left once home held it, or an
  *   earlier note a refine card brings back. With no `back`, or none home
  *   gives, it can't play, and the pattern says so.
  */
@@ -190,7 +190,10 @@ export function createPatternTakes(
       standing: take.standing ?? "current",
       // One home deleted is on neither, and says so (LA19).
       ...(take.deletedAt === undefined
-        ? { kept: keptOf(take) }
+        ? {
+            kept: keptOf(take),
+            ...(take.onHome === true ? { away: true as const } : {}),
+          }
         : { kept: null, deleted: new Date(take.deletedAt).toISOString() }),
       ...(take.waits === true ? { waits: true as const } : {}),
     }))

@@ -15,6 +15,8 @@ import type {
   TakeRowView,
 } from "@some-ui/voice-capture"
 import {
+  setStorageRoom,
+  keptSaid,
   microphoneOwner,
   TAKE_ENDING_WORDS,
   TAKE_WORDS,
@@ -278,6 +280,7 @@ describe("the take button, row and list", () => {
             canPlay: false,
             canRedo: false,
             canLetGo: false,
+            unplayable: false,
             unsent: false,
             canDelete: false,
           }}
@@ -304,6 +307,7 @@ describe("the take button, row and list", () => {
       canPlay: false,
       canRedo: false,
       canLetGo: false,
+      unplayable: false,
       unsent: false,
       canDelete: true,
     }
@@ -340,6 +344,53 @@ describe("the take button, row and list", () => {
     ).toBeDisabled()
   })
 
+  it.each([
+    [undefined, TAKE_WORDS.unplayable],
+    [true as const, TAKE_WORDS.unplayableAway],
+  ])(
+    "says over the screen that its Play brought nothing, and that it is on home when its audio left (away: %s)",
+    (away, line) => {
+      const row = (unplayable: boolean): JSX.Element => (
+        <ul>
+          <TakeRow
+            row={{
+              take: {
+                id: "t1",
+                answers: "card-1",
+                durationMs: 4_000,
+                recordedAt: "2026-11-01T09:00:00.000Z",
+                standing: "current",
+                kept: { place: "home", since: null },
+                ...(away === undefined ? {} : { away }),
+              },
+              playing: false,
+              canPlay: true,
+              canRedo: false,
+              canLetGo: false,
+              unplayable,
+              unsent: false,
+              canDelete: false,
+            }}
+            onPlay={() => undefined}
+          />
+        </ul>
+      )
+      const { rerender } = render(row(false))
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+      rerender(row(true))
+      expect(screen.getByRole("alert")).toHaveTextContent(line)
+    }
+  )
+
+  it("never says a take whose audio left is on this phone", () => {
+    for (const place of ["phone", "going", "refused", "unknown"] as const) {
+      expect(keptSaid(TAKE_WORDS, { place }, true)).toBe(TAKE_WORDS.place.away)
+    }
+    expect(keptSaid(TAKE_WORDS, { place: "home", since: null }, true)).toBe(
+      TAKE_WORDS.place.home
+    )
+  })
+
   it("says a take that never left the phone is unsent, and offers Delete in Let go's place (ST26)", () => {
     const letGo = vi.fn()
     render(
@@ -358,6 +409,7 @@ describe("the take button, row and list", () => {
             canPlay: true,
             canRedo: true,
             canLetGo: true,
+            unplayable: false,
             unsent: true,
             canDelete: false,
           }}
@@ -378,6 +430,28 @@ describe("the take button, row and list", () => {
       })
     )
     expect(letGo).toHaveBeenCalledOnce()
+  })
+
+  it("opens what fills the phone when the phone is full before a take, whatever page the screen names (FP1)", async () => {
+    setStorageRoom(() => Promise.resolve(false))
+    const { pattern, store } = screenOn(phone(), ONE, [])
+    render(
+      <TakeList
+        fullPage="sendHome"
+        pattern={pattern}
+        answers="card-1"
+        takes={store.getSnapshot()}
+      />
+    )
+    fireEvent.click(screen.getByRole("button", { name: W.buttonLabel.ready }))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100)
+    })
+    setStorageRoom(null)
+    const said = screen.getByRole("status")
+    expect(said).toHaveTextContent(W.ended.blocked("full"))
+    expect(said).toHaveTextContent(ROOM_PAGE_WORDS.phoneStorage.where)
+    expect(said).not.toHaveTextContent(ROOM_PAGE_WORDS.sendHome.where)
   })
 
   it("says the screen's full words over the screen, keeps the button and Redo disabled, and still plays and lets go every take", async () => {

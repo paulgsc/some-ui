@@ -99,8 +99,9 @@ export type TakeNoticesProps = {
 
 /**
  * What the take pattern says over the screen: that the phone is full, or
- * what the last take came to (how it ended, a take set aside, a take that
- * couldn't play). Each can be closed, and says itself again once it is new.
+ * what the last take came to (how it ended, or a take set aside). Each can be
+ * closed, and says itself again once it is new. A take that couldn't play is
+ * said by its own row (`TakeRow`).
  */
 export const TakeNotices = ({
   view,
@@ -117,22 +118,26 @@ export const TakeNotices = ({
   const { said } = view
   if (said === null) return null
   const line = takeSaid(words, said)
-  // A take the phone had no room for: its key is what fills the phone (KEY1).
-  if (said.kind === "ended" && said.ended.ending === "full")
-    return (
-      <RefusalNotice
-        key={sayingOf(said, line)}
-        refusal={toPage(line, fullPage)}
-        saidProps={{ "data-take-ended": said.ended.seq }}
-      />
-    )
+  if (said.kind === "ended") {
+    // A take there was no room for: the screen's own page makes some, unless
+    // the phone itself was full before it was said (KEY1, FP1).
+    const page =
+      said.ended.reason === "full"
+        ? "phoneStorage"
+        : said.ended.ending === "full"
+          ? fullPage
+          : null
+    if (page !== null)
+      return (
+        <RefusalNotice
+          key={sayingOf(said, line)}
+          refusal={toPage(line, page)}
+          saidProps={{ "data-take-ended": said.ended.seq }}
+        />
+      )
+  }
   return (
-    <Notice
-      key={sayingOf(said, line)}
-      role={said.kind === "unplayable" ? "alert" : undefined}
-      tone={said.kind === "unplayable" ? "warning" : "neutral"}
-      dismissible
-    >
+    <Notice key={sayingOf(said, line)} dismissible>
       <span
         data-take-ended={said.kind === "ended" ? said.ended.seq : undefined}
       >

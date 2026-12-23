@@ -326,9 +326,9 @@ describe("keeping a bite (GW3, GW4)", () => {
         row: {
           take: { id: "b1", durationMs: 4_000, kept: { place: "going" } },
           canPlay: true,
+          unplayable: false,
         },
         about: "Q3 8:42 · Third and long",
-        unplayable: false,
       },
     ])
     const asked = step(kept, { type: "play", id: "b1" })

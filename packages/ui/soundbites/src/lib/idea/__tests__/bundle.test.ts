@@ -898,6 +898,36 @@ describe("a new idea as one bundle (ST26)", () => {
       expect(next.effects).toEqual([{ type: "play", take: "t333" }])
     })
 
+    it("ends at a take that brings no audio, so what is said of it stands", () => {
+      const review = run(
+        [tap({ type: "review" })],
+        onQuestions({}, [take("t1", "what"), take("t333", "picture")])
+      ).state
+      const missed = run(
+        [
+          tap({ type: "playAll" }),
+          { type: "playing", take: "t1" },
+          { type: "playing", take: null, missed: true },
+        ],
+        review
+      )
+      expect(missed.effects).toEqual([{ type: "play", take: "t1" }])
+      expect(missed.state.playAll).toBeNull()
+    })
+
+    it("passes over a take deleted for good, which has nothing to play", () => {
+      const review = run(
+        [tap({ type: "review" })],
+        onQuestions({}, [
+          { ...take("t1", "what"), deleted: AT },
+          take("t333", "picture"),
+        ])
+      ).state
+      expect(run([tap({ type: "playAll" })], review).effects).toEqual([
+        { type: "play", take: "t333" },
+      ])
+    })
+
     it("stops on Stop, or on any other play", () => {
       const review = run(
         [tap({ type: "review" })],

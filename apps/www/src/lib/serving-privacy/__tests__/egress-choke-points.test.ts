@@ -159,6 +159,8 @@ const HOME_LINK_CALLERS = new Set([
   // LA15: the drain, mounted by the app shell, the mark of a record in the
   // header, and what hands aph's lane to them.
   "components/device-home-glyph.tsx",
+  // Reads which notes home refused, to say so once (VO4); it sends nothing.
+  "components/refused-notice.tsx",
   "components/aph/device-aph-lane.tsx",
   // LA8 (SIGNIN1): the sign-in mark on every phone screen, which reads the
   // link and runs the standing watch, whose one ask is the link's `check`.
@@ -429,6 +431,9 @@ const AUDIO_SENDS = [['"GET"', "audioPath(id)"]]
 
 /** IA2: what the voice lane asks of an interview take home refuses. */
 const WENT_AT_CLOSE = "lib/home-link/went-at-close.ts"
+
+/** IA1: what each week's lane asks before a take's recording leaves. */
+const WEEK_AUDIO = "lib/home-link/week-audio.ts"
 
 /** LA8, MD2: the read of what home keeps, and the one request it may send. */
 const KEPT_READ = "lib/home-link/kept-read.ts"
@@ -1103,7 +1108,7 @@ describe("LA8: the phone reaches home through one module", () => {
     expect(readers).toEqual(["lib/my-data/index.ts"])
   })
 
-  it("sends nothing from the read of what home keeps but one GET of /voice-notes/kept and one of /subjects/me/kept, and only My data asks it, a lane naming its path alone (MD2, MD2b, IA2)", () => {
+  it("sends nothing from the read of what home keeps but one GET of /voice-notes/kept and one of /subjects/me/kept, and only My data asks it, a lane naming its path alone (MD2, MD2b, IA1, IA2)", () => {
     expect(sendCalls(KEPT_READ, read(KEPT_READ))).toEqual(KEPT_SENDS)
     expect(read(KEPT_READ)).toContain('"/voice-notes/kept"')
     const readers = sourceFiles()
@@ -1111,13 +1116,22 @@ describe("LA8: the phone reaches home through one module", () => {
       .filter((f) =>
         /from "\.\/kept-read"|from "@\/lib\/home-link\/kept-read"/.test(read(f))
       )
-    expect(readers.sort()).toEqual([WENT_AT_CLOSE, "lib/my-data/index.ts"])
+    expect(readers.sort()).toEqual([
+      WEEK_AUDIO,
+      WENT_AT_CLOSE,
+      "lib/my-data/index.ts",
+    ])
     expect(sendCalls(WENT_AT_CLOSE, read(WENT_AT_CLOSE))).toEqual([
       ['"GET"', "keptPath(of, id)"],
     ])
     expect(read(WENT_AT_CLOSE)).toContain(
       'import { keptPath } from "./kept-read"'
     )
+    expect(sendCalls(WEEK_AUDIO, read(WEEK_AUDIO)).sort()).toEqual([
+      ['"GET"', "`${weekPath(week)}/record`"],
+      ['"GET"', "keptPath(of, next)"],
+    ])
+    expect(read(WEEK_AUDIO)).toContain('import { keptPath } from "./kept-read"')
   })
 
   it("sends nothing from the read of the takes home keeps but one GET of /voice-notes/takes, and only Takes on home reads it (ST32)", () => {
