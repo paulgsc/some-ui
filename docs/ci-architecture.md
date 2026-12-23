@@ -41,6 +41,14 @@ which Repo guards runs on every PR. Under paths-filter's default
 not name, so `pnpm check:workflows` fails one; a filter leaves files out with
 a positive extglob instead (`crates/**/!(*.md)`).
 
+Turbo selects a test by its workspace and what that depends on, so it misses one
+that reads another workspace's files, or the root's, as they are (#4306). ORD1
+(`packages/eslint/src/outside-readers.ts`) lists each such test with the files it
+reads: `scripts/run-outside-readers.ts` runs it in the unit-test job when one of
+them changes, or its entry says why Trunk, or another job, is enough.
+`pnpm check:outside-readers` fails a test that reads out and isn't listed. A
+dependency the workspace can declare comes first, since turbo then sees it.
+
 Each has one aggregate check, judged by `re-actors/alls-green` (#1952):
 
 - **CI Gate** is the one check branch protection requires. Every job votes;
