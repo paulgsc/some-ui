@@ -1,0 +1,15 @@
+{
+  "id": "C2835",
+  "made": "2026-12-23",
+  "by": "owner",
+  "paths": [
+    "docs/conversation-essays.md",
+    ".claude/skills/explainer-essay/SKILL.md"
+  ],
+  "chose": "The owner, 2026-12-23, by voice on version 2 of the vector podcast: \"That hook is not good. Also, it seems like we've kind of descended on 'you're listening to this' … pattern all the time, which is an anti-pattern. We want to avoid that.\"",
+  "undo": "Put the purpose hook's wording back as rule 1 of docs/conversation-essays.md's \"The rules for human digestible\".",
+  "refs": [
+    "#4168",
+    "#2980"
+  ]
+}

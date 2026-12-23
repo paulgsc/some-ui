@@ -13,7 +13,8 @@ to follow. The owner's own words behind every rule are on #2980.
 2. **Gather what it explains** from the code at `main` (note the sha), and run every command
    the essay will hand the owner. Keep only those that work.
 3. **Write the script and episode** in a scratch folder outside the checkout, as the section's
-   "Making one" says: the purpose hook first, the one thing, each term motivated as it comes,
+   "Making one" says: the opening first (its rule 1, never "You're listening to this because"), the one
+   thing, each term motivated as it comes,
    and an ending the owner can act on. Write the notes file (`<name>-v<n>.md`): what the audio
    says is there, every command and file name exactly, for an essay about a Rust Rounds week
    the readings its file lists (each ticket's `readings`, #4153) and no others, and, when the essay hands out
