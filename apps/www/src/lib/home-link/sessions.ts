@@ -63,15 +63,19 @@ export function causedBy(
  * Copies `local` home through `send`, reading home only to plan the copy,
  * and confirms nothing: the drain's half (`./drain`), which never lets a
  * phone session go, and the first half of the study list's "Let it go"
- * (`./study-let-go`), which reads back before it does.
+ * (`./study-let-go`), which reads back before it does. `offered` are those
+ * sent only because home lost their finish (`./offer-again`).
  */
 export function copyHome(
   send: HomeCall,
-  local: ReadonlyArray<SessionRecord>
+  local: ReadonlyArray<SessionRecord>,
+  offered?: ReadonlySet<string>
 ): Promise<CopyResult> {
   return copySessionsTo(
     local,
-    createHttpSessionsRepository(homeTransport(send))
+    createHttpSessionsRepository(homeTransport(send)),
+    undefined,
+    offered
   )
 }
 

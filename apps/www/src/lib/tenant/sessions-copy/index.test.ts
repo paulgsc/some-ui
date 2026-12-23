@@ -310,6 +310,33 @@ describe("SCF1: a copy never writes over another phone's finish of the same sess
   )
 })
 
+describe("SCF2: a session offered again, whose last copy left the account", () => {
+  const GONE = { remoteId: "home-deleted", complete: true }
+  const run = async (
+    copies: ReadonlyArray<unknown>,
+    offered?: ReadonlySet<string>
+  ): Promise<number> => {
+    const there = home({ named: true })
+    there.held.set("home-half", { ...SESSION, id: "home-half", name: "Half" })
+    const receipt = inMemoryStorage()
+    receipt.setItem(RECEIPT_KEY, JSON.stringify({ [SESSION.id]: copies }))
+    const { outcome } = await copySessionsTo([SESSION], there, receipt, offered)
+    expect(outcome.kind).toBe("copied")
+    return outcome.kind === "copied" ? outcome.copied : -1
+  }
+
+  it("sends nothing, though any other session is copied again", async () => {
+    expect(await run([GONE], new Set([SESSION.id]))).toBe(0)
+    expect(await run([GONE], new Set(["another"]))).toBe(1)
+    expect(await run([GONE])).toBe(1)
+  })
+
+  it("still finishes a copy left half made", async () => {
+    const half = { remoteId: "home-half", complete: false }
+    expect(await run([half, GONE], new Set([SESSION.id]))).toBe(1)
+  })
+})
+
 describe("SCF1: a session not finished here whose copy finished in the account", () => {
   it("leaves the finish, and copies this one beside it once", async () => {
     const there = home({ named: true })

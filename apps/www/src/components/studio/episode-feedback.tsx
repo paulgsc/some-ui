@@ -7,8 +7,8 @@
  * the pure draft; every word is its table's. Phone build only
  * (`build.paths.ts`).
  */
-import type { JSX, ReactNode, RefObject } from "react"
-import { useEffect, useReducer, useState, useSyncExternalStore } from "react"
+import type { JSX, ReactNode } from "react"
+import { useEffect, useState, useSyncExternalStore } from "react"
 import { dayOf, listed } from "@some-ui/core-utils"
 import {
   Button,
@@ -22,23 +22,20 @@ import { useQuery } from "@tanstack/react-query"
 
 import { hasAudience } from "@/lib/build-profile"
 import { FEED_WORDS } from "@/lib/call-videos"
-import type { Category, Note } from "@/lib/episode-feedback"
+import type { Category, HeldPlayer, Note } from "@/lib/episode-feedback"
 import {
   CATEGORY_WORDS,
-  CLOSED,
   DESTINATION_WORDS,
   destinationsOf,
   episodeFeedback,
   FEEDBACK_WORDS,
   keepable,
-  momentOf,
   noteOf,
   notesOn,
   SAID,
   SHOWN,
   spokenLine,
   spokenTakeOf,
-  step,
 } from "@/lib/episode-feedback"
 import { waitingFeeds } from "@/lib/episode-feedback/home"
 import type { HomeNotesOutcome } from "@/lib/episode-feedback/home-query"
@@ -138,19 +135,19 @@ const SpokenPart = ({
 }
 
 /**
- * The note control under `feed`'s episode `episode`, reading the moment from
- * `video` when it opens.
+ * The note control under `feed`'s episode `episode`, whose video `player`
+ * moves, and holds at the note's moment while it is open (NM1).
  */
 export const EpisodeNote = ({
   feed,
   episode,
-  video,
+  player,
 }: {
   feed: Feed
   episode: string
-  video: RefObject<HTMLVideoElement | null>
+  player: HeldPlayer
 }): JSX.Element => {
-  const [draft, dispatch] = useReducer(step, CLOSED)
+  const { draft } = useSyncExternalStore(player.subscribe, player.getSnapshot)
   const [kept, setKept] = useState(0)
   const notes = notesOn(useEpisodeNotes(), feed, episode)
   const phone = libraryTakes()
@@ -162,7 +159,7 @@ export const EpisodeNote = ({
     const note = noteOf(draft, { feed, episode }, { now: new Date(), take })
     if (note === null) return
     const came = episodeFeedback.keep(note)
-    dispatch({ type: "kept", came })
+    player.note({ type: "kept", came })
     if (came === "kept") setKept((n) => n + 1)
   }
   return (
@@ -176,35 +173,27 @@ export const EpisodeNote = ({
         {WORDS.onThis(notes.length)}
       </p>
       {draft.kind === "closed" ? (
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => {
-            video.current?.pause()
-            dispatch({
-              type: "opened",
-              id: crypto.randomUUID(),
-              atMs: momentOf(video.current?.currentTime ?? 0),
-            })
-          }}
-        >
+        <Button size="sm" variant="outline" onClick={player.noteHere}>
           {WORDS.leave}
         </Button>
       ) : (
         <section className="flex flex-col gap-3 rounded-lg border p-3">
-          <h3 className="font-medium">{WORDS.at(draft.atMs)}</h3>
+          <div>
+            <h3 className="font-medium">{WORDS.at(draft.atMs)}</h3>
+            <p className="text-muted-foreground text-xs">{WORDS.held}</p>
+          </div>
           <p className="text-muted-foreground text-sm">{WORDS.pick}</p>
           <Choices
             label={WORDS.said}
             categories={SAID}
             picked={draft.picked}
-            onToggle={(category) => dispatch({ type: "toggled", category })}
+            onToggle={(category) => player.note({ type: "toggled", category })}
           />
           <Choices
             label={WORDS.shown}
             categories={SHOWN}
             picked={draft.picked}
-            onToggle={(category) => dispatch({ type: "toggled", category })}
+            onToggle={(category) => player.note({ type: "toggled", category })}
           />
           <SpokenPart id={draft.id} phone={phone} />
           {draft.refused === "full" ? (
@@ -232,7 +221,7 @@ export const EpisodeNote = ({
             <Button
               size="sm"
               variant="ghost"
-              onClick={() => dispatch({ type: "cancelled" })}
+              onClick={() => player.note({ type: "cancelled" })}
             >
               {WORDS.cancel}
             </Button>

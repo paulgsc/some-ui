@@ -95,6 +95,7 @@ export const TAKE_WENT = {
   "blocked-unsupported": "failed",
   "blocked-busy": "failed",
   "blocked-elsewhere": "stopped",
+  "blocked-full": "failed",
   "blocked-failed": "failed",
 } as const satisfies Record<string, Went>
 

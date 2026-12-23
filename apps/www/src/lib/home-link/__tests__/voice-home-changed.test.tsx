@@ -208,6 +208,24 @@ it("goes after the app is opened again, when its new try got no answer", async (
   })
 })
 
+it("goes though storage takes no record of it going (VO3)", async () => {
+  const storage = memoryStorage()
+  app.bites = [bite, { ...bite, id: "b2" }]
+  open(storage)
+  await front()
+  await run(homeTaking(OLD).send)
+  storage.full = true
+  app.epoch = 44
+  await front()
+  const fixed = homeTaking(FIXED)
+  await run(fixed.send)
+  expect(fixed.asked).toEqual(["b1", "b2"])
+  expect(app.home?.getSnapshot()).toMatchObject({
+    held: ["b1", "b2"],
+    refused: [],
+  })
+})
+
 it("tries once more under each version that still can't read it, and keeps it refused", async () => {
   app.bites = [bite]
   open(memoryStorage())

@@ -916,7 +916,8 @@ export function bundleMachine<K extends BundleKind>(
         return same(
           withMode(state, item, {
             kind: "failed",
-            full: ended.ending === "full",
+            // Before it was said (FP1) or after: no room either way.
+            full: ended.ending === "full" || ended.reason === "full",
           })
         )
       }

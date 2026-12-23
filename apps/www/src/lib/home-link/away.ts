@@ -15,7 +15,8 @@
  *   `__tests__/home-restart.test.ts`), the link tells it once (`report`, as the stretch
  *   starts) and, until home answers, sends nothing the phone starts on its
  *   own (a lane's drain, a screen's read on its own, home's word on itself,
- *   Game day's socket) but one try each hold, `holdMs` doubling from 30 s to
+ *   Game day's socket) but one try each hold, and beside it the ask of
+ *   home's word on itself while that went unanswered (HR1), `holdMs` doubling from 30 s to
  *   10 minutes; a network change, a pull or Send now lets the next try go at
  *   once (a network change starts the stretch's tries over; a pull or Send
  *   now keeps them, so the next silence holds as long as they say, HERD1),

@@ -52,8 +52,8 @@
  *   send, to be tried once it is.
  *
  * **VO3 (promise): a phone too full for a copy still sends home (#3975).**
- * - _Claim:_ a note the copy pass could not copy for want of room
- *   (`roomless`), whichever store lists it, is sent home in the same run
+ * - _Claim:_ a note the copy pass could not copy for want of room, or as
+ *   storage won't keep the record of its copy (#4250; `roomless`), whichever store lists it, is sent home in the same run
  *   straight from that store (`./runtime`'s `goStraight`), reads as going
  *   home on a paired phone, and leaves `roomless` for `held` (then its
  *   store lets it go, LG1), `refused` (its row says home didn't take it,
@@ -61,7 +61,8 @@
  *   a copy once there is room, its store having no recording of it, or a
  *   Try again set back; never failing the run for room, since room is what
  *   sending it frees, and asking for a run as a copy waiting does.
- * - _Family:_ the room for a copy (none, or some) × each store the lane
+ * - _Family:_ the room for a copy (none, or some) × storage for its
+ *   record (none, or some) × each store the lane
  *   lists, once it lists the note (every `VoiceOf`: the pass and the
  *   exchange never read the kind; when each store is listed is
  *   `lib/home-link/voice-candidates`' own, and VO2's Tolerance)
@@ -110,14 +111,16 @@
  * - _Proof:_ `__tests__/model.test.ts` "VO4", and through the lane's own run
  *   `lib/home-link/__tests__/voice-home-changed.test.tsx`.
  * - _Tolerance:_ the version is the contract epoch home answers `/compat`
- *   with, asked as the app starts, comes back or is pulled: a home changed
+ *   with, asked as the app starts, comes back or is pulled, and again once
+ *   home is back when that ask found no answer (HR1): a home changed
  *   without a new epoch is not noticed, and Try again is then the way. One
  *   whose store isn't read at that moment is tried at a later hearing. A
  *   home that still can't read a note costs one send of it per change; so
  *   does one refused before any version was heard, or by a home that changed
  *   since it was last heard. One refused by a home put back to an older
  *   version, unheard, waits for the next new one. With storage too full to
- *   keep the record of a whole batch, they wait until there is room.
+ *   keep the record of one going, it goes straight (VO3), and is sent again
+ *   after a restart if home's answer couldn't be kept either.
  *
  * A note the owner let go where it was recorded (D3, epic #2368) owes home
  * its set-aside mark (`aside`, MIC2 #2372): owed at Let go, before the
@@ -797,8 +800,9 @@ export function stepVoiceHome(
 
 /**
  * How copying one note for home ended (`./runtime`'s `copy`): copied (or
- * already), no room on the copies' shelf, so it goes straight from its own
- * store (VO3), or storage that would not keep the record naming it.
+ * already), no room for the copy or for the record naming it, so it goes
+ * straight from its own store (VO3), or refused still, other audio being
+ * kept under its id (VO2).
  */
 export type CopyEnd = "copied" | "roomless" | "unkept"
 
@@ -806,7 +810,7 @@ export type CopyEnd = "copied" | "roomless" | "unkept"
 export type CopyPass = {
   /** Notes whose audio is gone from this phone: they can never go home. */
   readonly gone: ReadonlySet<string>
-  /** Notes this phone failed to copy: storage that would not keep, or an error. */
+  /** Notes this phone failed to copy: other audio under its id, or an error. */
   readonly faults: number
 }
 

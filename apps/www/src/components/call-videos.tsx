@@ -43,6 +43,7 @@ import {
   standing,
 } from "@/lib/call-videos/model"
 import { cutTitle } from "@/lib/call-videos/words"
+import { createHeldPlayer, isHeld } from "@/lib/episode-feedback"
 import { isLinked } from "@/lib/feeds"
 import { screenRefreshers } from "@/lib/pull-refresh/refreshers"
 import { ShareToYouTube } from "@/components/call-videos-share"
@@ -100,7 +101,13 @@ const Watching = ({
   /** Where the video starts, from its start: a note's moment (TAKES2). */
   startAt?: number | undefined
 }): JSX.Element => {
-  const video = useRef<HTMLVideoElement>(null)
+  // Holds the video at a note's moment while the note is open (NM1).
+  const [player] = useState(() =>
+    createHeldPlayer({ onPause: false, newId: () => crypto.randomUUID() })
+  )
+  const held = isHeld(
+    useSyncExternalStore(player.subscribe, player.getSnapshot)
+  )
   // Where the last cut played to, and whether it was playing, so turning
   // the phone to a cut it keeps goes on from there.
   const played = useRef({ seconds: 0, playing: false })
@@ -115,9 +122,9 @@ const Watching = ({
         {/* oxlint-disable-next-line jsx-a11y/media-has-caption -- the words are drawn on screen (the call's in every scene, Playoff Delta's where its shape draws captions), and home makes no caption file */}
         <video
           key={cut ?? "video"}
-          ref={video}
+          ref={player.attach}
           src={startAt === undefined ? fetch.src : atMoment(fetch.src, startAt)}
-          controls
+          controls={!held}
           playsInline
           className="w-full rounded-lg"
           onTimeUpdate={(event) => {
@@ -156,7 +163,7 @@ const Watching = ({
           </div>
         )}
         <ShareToYouTube episodeKey={episode.key} cut={cut} videos={videos} />
-        <EpisodeNote feed={feed} episode={episode.key} video={video} />
+        <EpisodeNote feed={feed} episode={episode.key} player={player} />
       </div>
     )
   }

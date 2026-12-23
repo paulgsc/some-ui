@@ -38,6 +38,8 @@ export const FEEDBACK_WORDS = {
   /** On an episode's page, under its video. */
   leave: "Leave a note here",
   at: (ms: number): string => `At ${formatTimecode(ms)}`,
+  /** Why the video stays put while a note is open (NM1), and how to move it. */
+  held: "The video stays here until you keep the note or tap Not now.",
   said: "What it said",
   shown: "How it looked or sounded",
   pick: "Pick what the note is about. Each goes where it belongs.",

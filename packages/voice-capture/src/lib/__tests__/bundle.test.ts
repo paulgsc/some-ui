@@ -130,6 +130,21 @@ describe("the bundle machine, over a spec of its own", () => {
     expect(state.index).toBe(1)
   })
 
+  it.each([{ ending: "full" }, { ending: "blocked", reason: "full" }] as const)(
+    "says there was no room, before it was said or after ($ending) (FP1)",
+    (over) => {
+      const { state } = run([
+        { type: "entered", at: AT },
+        opened(),
+        { type: "ended", ended: ended({ ...over, id: null }) },
+      ])
+      expect(MACHINE.cardView(state, "QM-1", false)).toEqual({
+        kind: "failed",
+        full: true,
+      })
+    }
+  )
+
   it("offers no typing when the spec offers none", () => {
     const failed = run([
       { type: "entered", at: AT },

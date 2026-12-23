@@ -659,7 +659,10 @@ export function takeRecording(
   ports: Pick<
     TakePatternPorts,
     "startRecording" | "now" | "tickMs" | "deadlines" | "owner"
-  >,
+  > & {
+    /** The longest a take may run, for the room it needs (FP1); a minute unless given. */
+    readonly maxMs?: number | undefined
+  },
   signal: (signal: TakeSignal) => void
 ): { readonly run: (effect: TakeEffect) => void } {
   return takeRunner(
@@ -667,6 +670,7 @@ export function takeRecording(
       startRecording: ports.startRecording,
       now: ports.now,
       tickMs: ports.tickMs ?? TICK_MS,
+      maxMs: ports.maxMs,
       deadlines: ports.deadlines,
       owner: ports.owner,
     },
@@ -720,7 +724,10 @@ export function takePattern(
     watchWhileTaking()
   }
 
-  const runner = takeRecording(ports, dispatch)
+  const runner = takeRecording(
+    { ...ports, maxMs: options.limits.maxMs },
+    dispatch
+  )
 
   const playback = takePlayback(ports, dispatch)
 

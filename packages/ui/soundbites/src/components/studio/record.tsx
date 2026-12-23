@@ -5,7 +5,15 @@
  */
 import type { JSX } from "react"
 import { cn } from "@some-ui/core-utils"
-import { Button, Notice, TakeButton, TakeRow, usePager } from "@some-ui/shared"
+import {
+  Button,
+  Notice,
+  RefusalNotice,
+  TakeButton,
+  TakeRow,
+  toPage,
+  usePager,
+} from "@some-ui/shared"
 import type { Dispatch } from "@soundbites/components/studio/parts"
 import { WORDS } from "@soundbites/components/studio/parts"
 import { lengthFor } from "@soundbites/lib/project/script"
@@ -169,17 +177,27 @@ export const Record = ({
           {state.notice}
         </Notice>
       )}
-      {state.blocked !== null && activity.kind === "idle" && (
-        <Notice
-          key={state.blocked}
-          tone="danger"
+      {state.blocked === "full" && activity.kind === "idle" && (
+        <RefusalNotice
+          refusal={toPage(WORDS.record.blocked("full"), "phoneStorage")}
           onDismiss={() =>
             dispatch({ type: "noticeDismissed", what: "blocked" })
           }
-        >
-          {WORDS.record.blocked(state.blocked)}
-        </Notice>
+        />
       )}
+      {state.blocked !== null &&
+        state.blocked !== "full" &&
+        activity.kind === "idle" && (
+          <Notice
+            key={state.blocked}
+            tone="danger"
+            onDismiss={() =>
+              dispatch({ type: "noticeDismissed", what: "blocked" })
+            }
+          >
+            {WORDS.record.blocked(state.blocked)}
+          </Notice>
+        )}
     </section>
   )
 }

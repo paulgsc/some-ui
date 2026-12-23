@@ -89,6 +89,7 @@ const REFUSALS: {
 } = {
   denied: "denied",
   busy: "busy",
+  full: "full",
   unsupported: "unsupported",
   failed: "failed",
 }
