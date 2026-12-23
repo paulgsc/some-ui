@@ -50,10 +50,13 @@ describe("the week just before (RR40, C2758)", () => {
     expect(weekBefore([W47, W46], W46)).toBeNull()
   })
 
-  it("crosses a change of the clocks", () => {
+  it("crosses a change of the clocks, either way", () => {
     const w44 = held("2026-w44", "2026-10-26T00:00:00-07:00")
     const w45 = held("2026-w45", "2026-11-02T00:00:00-08:00")
     expect(weekBefore([w45, w44], w45)).toBe(w44)
+    const w10 = held("2026-w10", "2026-03-02T00:00:00-08:00")
+    const w11 = held("2026-w11", "2026-03-09T00:00:00-07:00")
+    expect(weekBefore([w11, w10], w11)).toBe(w10)
   })
 
   it("crosses the year, a year of 53 weeks too", () => {
