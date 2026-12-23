@@ -22,10 +22,11 @@ import {
   stepAway,
 } from "@/lib/home-link/away"
 import type { LivePorts, LiveWire } from "@/lib/home-link/live"
-import { liveFeed, OPEN_MS, PING_MS, QUIET_MS } from "@/lib/home-link/live"
+import { liveFeed } from "@/lib/home-link/live"
 import type { LiveSocketEvents } from "@/lib/home-link/live-socket"
 import type { Pairing } from "@/lib/home-link/model"
 import { UNPAIRED } from "@/lib/home-link/model"
+import { OPEN_MS, PING_MS, QUIET_MS } from "@/lib/home-link/socket-machine"
 
 /**
  * The messages as plain JSON of what each one reads as: the recorder's own
@@ -151,6 +152,7 @@ function harness(paired = true): Harness {
     },
     pairingId: () => state.pairingId,
     held: () => heldAway(away, now),
+    releases: () => 0,
     reached: () => toLink({ type: "answered" }),
     open: (url, token, on) => {
       const socket: Socket = { url, token, on, sent: [], closed: false }

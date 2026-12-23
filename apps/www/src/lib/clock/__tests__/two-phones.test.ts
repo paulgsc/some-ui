@@ -1,3 +1,4 @@
+import { movedWorld } from "@/test-support/moved-world"
 /**
  * TP1 (#4048, HOME-STATE HS1), Clock's half: two phones, each with its own
  * storage, its own link and its own records, against one home. What one
@@ -24,6 +25,7 @@ import { utcInstantOf } from "@/lib/clock/time"
 import type { Day } from "@/lib/clock/types"
 import { sendClockRecords } from "@/lib/home-link/clock-send"
 import type { Pairing } from "@/lib/home-link/model"
+import { EVERY_MS } from "@/lib/home-link/moved"
 import type { Asked } from "@/lib/home-link/while-busy"
 
 import { ONE_OF_EACH } from "./one-of-each"
@@ -429,5 +431,27 @@ describe("TP1: a record one phone sends home reaches the other's screens", () =>
     expect(pagesOf(TODAY + 40, TODAY)).toEqual([[TODAY - 9, TODAY + 52]])
     // A day after the last read is still one page.
     expect(pagesOf(TODAY - 1, TODAY)).toEqual([[TODAY - 10, TODAY + 52]])
+  })
+})
+
+describe("HS8 (#4277): what one phone marks shows on the other's open screen", () => {
+  it("shows A's check-in on B's open Clock within seconds, with B touching nothing", async () => {
+    const home = oneHome()
+    const live = movedWorld()
+    const a = phone("a", home)
+    const b = phone("b", home)
+    live.phone("b").moved.watch("clock", () => void b.read())
+    await b.read()
+    await live.advance(EVERY_MS * 2)
+    const idle = home.asked.length
+    a.say(saidOn("a1", TODAY, 9))
+    await a.send()
+    live.wrote("a", "PUT /clock/records/:id")
+    await live.advance(EVERY_MS)
+    expect(b.sees()).toEqual([String(at(TODAY, 9))])
+    expect(home.asked).toHaveLength(idle + 1)
+    // And nothing more is asked while neither marks anything.
+    await live.advance(10 * 60_000)
+    expect(home.asked).toHaveLength(idle + 1)
   })
 })

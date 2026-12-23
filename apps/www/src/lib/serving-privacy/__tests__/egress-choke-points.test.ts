@@ -74,12 +74,13 @@
  *   two delete runtimes call it, once a run each
  *   (docs/learner-data-authority.md holds the rest).
  *
- * - **LA21: the game day's live socket is the phone's one other way home.**
- *   Native HTTP has no socket, so `lib/home-link/live-socket` is the one
- *   file that names `WebSocket` (an LA1 exemption), only `lib/home-link/live`
+ * - **LA21: a socket is the phone's one other way home.**
+ *   Native HTTP has none, so `lib/home-link/live-socket` is the one file that
+ *   names `WebSocket` (an LA1 exemption), only `lib/home-link/socket-runtime`
  *   opens it and reads the pairing's token for it (`livePairing`, in
- *   `lib/home-link/live-pairing`), and only
- *   the Game day route wires that feed (`gameDayFeed`).
+ *   `lib/home-link/live-pairing`), for two runtimes: Game day's feed
+ *   (`gameDayFeed`), which only its route wires, and the watch for what moved
+ *   on home (`createMoved`), which only `whileOpen` makes.
  *
  * The last group feeds the checks known-bad sources, so a check that stopped
  * looking cannot stay green.
@@ -115,15 +116,17 @@ const SRC = resolve(dirname(fileURLToPath(import.meta.url)), "../../..")
 /** LA21: the one module that opens a socket to the home server. */
 const LIVE_SOCKET = "lib/home-link/live-socket.ts"
 
-/** LA21: who may open the live socket, read the token for it, and wire it. */
+/** LA21: who may open a socket and read the token for it, for whom, and who wires Game day's. */
+const SOCKET_RUNTIME = "lib/home-link/socket-runtime.ts"
 const LIVE_RUNTIME = "lib/home-link/live.ts"
+const MOVED_RUNTIME = "lib/home-link/moved.ts"
 const LIVE_FEED_CALLERS = ["routes/_dashboard/_apk/game-week.tsx"]
 
 /** Files that are the choke point, or stub the network on purpose. */
 const NETWORK_EXEMPT = new Set([
   "lib/file-host-config/client.ts",
   "lib/device-backend/interceptor/index.ts",
-  // LA21: the game day's live socket, the phone's one WebSocket to home.
+  // LA21: the one module that opens a WebSocket to home.
   LIVE_SOCKET,
 ])
 
@@ -1502,25 +1505,33 @@ describe("LA8: the phone reaches home through one module", () => {
   })
 })
 
-describe("LA21: the game day's live socket opens from one feed", () => {
+describe("LA21: a socket to home opens from one runtime", () => {
   const sources = sourceFiles().filter((f) => !isTestFile(f))
   const read = (f: string): string => readFileSync(join(SRC, f), "utf8")
   const names = (f: string, name: string): boolean =>
     new RegExp(`\\b${name}\\b`).test(read(f))
 
-  it("opens the socket only from the feed, and wires the feed only from Game day", () => {
+  it("opens one only in the runtime, for Game day's feed and the watch, each wired from one place", () => {
     const outside = sources.filter((f) => f !== LIVE_SOCKET)
     expect(
-      outside.filter((f) => f !== LIVE_RUNTIME && names(f, "openLiveSocket"))
+      outside.filter((f) => f !== SOCKET_RUNTIME && names(f, "openLiveSocket"))
     ).toEqual([])
     expect(
       sources.filter(
         (f) =>
-          f !== LIVE_RUNTIME &&
+          f !== SOCKET_RUNTIME &&
           f !== "lib/home-link/live-pairing.ts" &&
           names(f, "livePairing")
       )
     ).toEqual([])
+    expect(
+      sources.filter((f) => names(f, "phoneSocket") && f !== SOCKET_RUNTIME)
+    ).toEqual([LIVE_RUNTIME, MOVED_RUNTIME])
+    expect(
+      sources.filter(
+        (f) => names(f, "createMoved") && !f.startsWith("test-support/")
+      )
+    ).toEqual([MOVED_RUNTIME])
     expect(
       sources.filter(
         (f) =>
@@ -1535,8 +1546,8 @@ describe("LA21: the game day's live socket opens from one feed", () => {
     expect(
       networkGlobalUses(LIVE_SOCKET, read(LIVE_SOCKET)).length
     ).toBeGreaterThan(0)
-    expect(names(LIVE_RUNTIME, "openLiveSocket")).toBe(true)
-    expect(names(LIVE_RUNTIME, "livePairing")).toBe(true)
+    expect(names(SOCKET_RUNTIME, "openLiveSocket")).toBe(true)
+    expect(names(SOCKET_RUNTIME, "livePairing")).toBe(true)
     for (const caller of LIVE_FEED_CALLERS) {
       expect(names(caller, "gameDayFeed")).toBe(true)
     }

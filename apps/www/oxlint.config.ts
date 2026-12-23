@@ -169,7 +169,7 @@ export default defineConfig(
       files: [
         "src/lib/file-host-config/client.ts",
         "src/lib/device-backend/interceptor/index.ts",
-        // LA21: the game day's live socket, the phone's one WebSocket to home.
+        // LA21: the one module that opens a WebSocket to home.
         "src/lib/home-link/live-socket.ts",
         "src/test-support/**",
         "src/**/__tests__/**",
