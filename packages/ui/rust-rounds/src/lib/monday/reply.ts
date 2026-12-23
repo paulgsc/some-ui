@@ -1,6 +1,6 @@
 /**
  * The replies to a day's reflections on readings (RR40, paulgsc/some-ui#4156;
- * C2755, C2757), the on-call routine's code around the one thing the model writes.
+ * C2755, C2757), the routine's code around the one thing the model writes.
  *
  * - `dayOf` reads the `reading` asks that are unanswered and taken up now
  *   (`takenUp`: those due, or every one on Monday), and lays
