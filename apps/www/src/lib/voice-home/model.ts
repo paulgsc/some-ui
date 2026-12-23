@@ -110,7 +110,8 @@
  * - _Proof:_ `__tests__/model.test.ts` "VO4", and through the lane's own run
  *   `lib/home-link/__tests__/voice-home-changed.test.tsx`.
  * - _Tolerance:_ the version is the contract epoch home answers `/compat`
- *   with, asked as the app starts, comes back or is pulled: a home changed
+ *   with, asked as the app starts, comes back or is pulled, and again once
+ *   home is back when that ask found no answer (HR1): a home changed
  *   without a new epoch is not noticed, and Try again is then the way. One
  *   whose store isn't read at that moment is tried at a later hearing. A
  *   home that still can't read a note costs one send of it per change; so
