@@ -5,8 +5,8 @@
  * most `TRIES` times in all, then says this phone was busy (#3155). My
  * data, Ideas on home, Takes on home, Needs your attention, Studio's feed
  * videos, a cards essay, a clip's frames, Studio's Feedback notes, Studio ›
- * Renders (and the status board's row of it) and a template's preview read
- * through it.
+ * Renders (and the status board's row of it), a template's preview and a
+ * Rust Rounds week's replies read through it.
  * Asks nothing of its own: `ask` is the caller's one request, and `asked`
  * turns one run of the link's `keep` into what a read says.
  */

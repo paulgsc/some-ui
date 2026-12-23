@@ -338,7 +338,7 @@ const keptAtOnce = createListeners()
 /**
  * Calls `listener` each time this phone keeps something that should go home
  * at once: a start or a close the work tracker keeps (RR26), or an ask of
- * the routine (RR34, C2563), whose point is that the routine starts soon.
+ * the routine (RR34, C2563; RR40), so home has it by the time it is due.
  * The Rust Rounds lane's ask for a run. Returns the stop.
  */
 export const onKeptAtOnce = (listener: () => void): (() => void) =>

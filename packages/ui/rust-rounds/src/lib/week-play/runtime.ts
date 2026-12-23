@@ -28,7 +28,7 @@ import { replyAsk, weekReplies } from "@rust-rounds/lib/replies"
 import type { HeldWeek } from "@rust-rounds/lib/weeks"
 import type { WorkPorts } from "@rust-rounds/lib/work-tracker/runtime"
 import type { KeyedStorage, RustAskBody } from "@some-ui/core-utils"
-import { assertNever, weekOpenNow } from "@some-ui/core-utils"
+import { createListeners, assertNever, weekOpenNow } from "@some-ui/core-utils"
 import type { EngagementEvent } from "@some-ui/engagement"
 import type { Prompter } from "@some-ui/shared"
 import {
@@ -310,9 +310,16 @@ export type RustWeek = {
 }
 
 /** The week's reflections asked about, and what came of each (`lib/replies`). */
-export type RepliesRuntime = Omit<WeekReplies, "ask"> & {
-  /** Whether a reply to the reflection on `line` has been asked for. */
-  readonly awaits: (line: string) => boolean
+export type RepliesView = {
+  /** What came of each reflection answered, by its line. */
+  readonly answered: ReturnType<WeekReplies["getSnapshot"]>
+  /** The lines of the reflections a reply has been asked for. */
+  readonly asked: ReadonlySet<string>
+}
+
+export type RepliesRuntime = {
+  readonly getSnapshot: () => RepliesView
+  readonly subscribe: (listener: () => void) => () => void
   /** Asks home for what came of those still without an answer. */
   readonly look: () => void
 }
@@ -426,9 +433,22 @@ export function createRustWeek(ports: RustWeekPorts): RustWeek {
     friction: flow !== null && ports.friction === true,
     reflections: flow !== null && ports.reflections === true,
   }
+  const replies =
+    offers.reflections &&
+    ports.askRoutine !== undefined &&
+    ports.askReplies !== undefined
+      ? repliesRuntime(
+          [week.id, ...(ports.lastWeek ? [ports.lastWeek.week.id] : [])],
+          ports,
+          ports.askRoutine,
+          ports.askReplies
+        )
+      : null
   const said =
     offers.friction || offers.reflections || offersFocus
-      ? saidTakesRuntime(ports.takes, week.id, ports.now)
+      ? saidTakesRuntime(ports.takes, week.id, ports.now, () =>
+          replies?.askEach()
+        )
       : null
   const handOff =
     flow !== null && ports.copy !== undefined && ports.copy !== null
@@ -449,17 +469,6 @@ export function createRustWeek(ports: RustWeekPorts): RustWeek {
     ports.askReadings ??
       ((): Promise<ReadingsAnswer> => Promise.resolve({ kind: "missed" }))
   )
-  const replies =
-    offers.reflections &&
-    ports.askRoutine !== undefined &&
-    ports.askReplies !== undefined
-      ? repliesRuntime(
-          [week.id, ...(ports.lastWeek ? [ports.lastWeek.week.id] : [])],
-          ports,
-          ports.askRoutine,
-          ports.askReplies
-        )
-      : null
   const readAtHome = (): WeekAtHome =>
     weekAtHome(sends.list() ?? [], week, ports.homeHolds, homeSaid)
   let atHome = readAtHome()
@@ -614,10 +623,20 @@ export function createRustWeek(ports: RustWeekPorts): RustWeek {
               lookHome(true)
             })
           : Promise.resolve()
-      void asking.then(askSent)
+      // The replies last, once in view (said at once), then each time the
+      // app is back in view: the link runs one request at a time.
+      let stopSeen = (): void => undefined
+      let shown = true
+      void asking.then(askSent).then(() => {
+        if (!shown) return
+        stopSeen = ports.onVisibility((hidden) => {
+          if (!hidden) replies?.look()
+        })
+      })
       const stopOpening = opening?.attach() ?? ((): void => undefined)
       const stopSaid = said?.attach() ?? ((): void => undefined)
-      const stopReplies = replies?.attach() ?? ((): void => undefined)
+      // Those that went before this build asked, or that it couldn't keep.
+      replies?.askEach()
       // Leaving a question, by Use this one or a swipe, stops what plays.
       let at = flow?.getSnapshot().at
       const stopPaging =
@@ -694,7 +713,8 @@ export function createRustWeek(ports: RustWeekPorts): RustWeek {
         stopPaging()
         stopOpening()
         stopSaid()
-        stopReplies()
+        shown = false
+        stopSeen()
         stopKept()
         stopFollow()
         stopOpens()
@@ -707,58 +727,56 @@ export function createRustWeek(ports: RustWeekPorts): RustWeek {
 }
 
 /**
- * The reflections on this phone's desk and the routine's replies to them:
- * each let go to go home is asked about, once (`replyAsk`), whenever it was
- * said, and home is asked what came of those of `weeks` as the week opens and
- * as the app comes back in view. An ask the phone couldn't keep is made again at the
- * desk's next change.
+ * The reflections of `weeks` on this phone's desk and the routine's replies
+ * to them: each let go to go home is asked about, once (`replyAsk`), whenever
+ * it was said, and home is asked what came of those still waiting (`look`).
+ * An ask the phone couldn't keep is made again as the week next opens, or as
+ * another thought goes.
  */
 function repliesRuntime(
   weeks: ReadonlyArray<string>,
-  ports: Pick<RustWeekPorts, "takes" | "storage" | "onVisibility">,
+  ports: Pick<RustWeekPorts, "takes" | "storage">,
   askRoutine: (ask: RustAskBody) => boolean,
   askReplies: AskReplies
-): RepliesRuntime & { readonly attach: () => () => void } {
-  const { ask, ...replies } = weekReplies(weeks, ports.storage, askReplies)
-  const asked = new Set(
-    roundAsks(ports.storage)
-      .list()
-      .filter((each) => each.ask === "reading")
-      .map((each) => each.ref)
-  )
-  const askEach = (): void => {
-    for (const { answers, waits, deleted } of ports.takes.takes.getSnapshot()) {
-      const out = waits === true || deleted !== undefined
-      if (out || asked.has(answers)) continue
-      const about = replyAsk(answers)
-      if (about !== null && askRoutine(about)) asked.add(answers)
-    }
+): RepliesRuntime & { readonly askEach: () => void } {
+  const replies = weekReplies(weeks, ports.storage, askReplies)
+  const listeners = createListeners()
+  let state: RepliesView = {
+    answered: replies.getSnapshot(),
+    asked: new Set(
+      roundAsks(ports.storage)
+        .list()
+        .filter((each) => each.ask === "reading")
+        .map((each) => each.ref)
+    ),
   }
-  const look = (): void => {
-    const here = new Set(
-      ports.takes.takes.getSnapshot().map((take) => take.answers)
-    )
-    ask(
-      [...asked].filter(
-        (line) => here.has(line) && weeks.includes(takeOf(line)?.week ?? "")
+  const set = (next: RepliesView): void => {
+    state = next
+    listeners.notify()
+  }
+  replies.subscribe(() => set({ ...state, answered: replies.getSnapshot() }))
+  /** The lines of `weeks`' reflections that went home and are still there. */
+  const gone = (): ReadonlyArray<string> =>
+    ports.takes.takes
+      .getSnapshot()
+      .filter(
+        ({ answers, waits, deleted }) =>
+          waits !== true &&
+          deleted === undefined &&
+          weeks.includes(takeOf(answers)?.week ?? "")
       )
-    )
-  }
+      .map(({ answers }) => answers)
   return {
-    ...replies,
-    awaits: (line) => asked.has(line),
-    look,
-    attach(): () => void {
-      askEach()
-      look()
-      const stopTakes = ports.takes.takes.subscribe(askEach)
-      const stopSeen = ports.onVisibility((hidden) => {
-        if (!hidden) look()
+    getSnapshot: () => state,
+    subscribe: listeners.add,
+    look: () => replies.ask(gone().filter((line) => state.asked.has(line))),
+    askEach(): void {
+      const asked = gone().filter((line) => {
+        const about = state.asked.has(line) ? null : replyAsk(line)
+        return about !== null && askRoutine(about)
       })
-      return (): void => {
-        stopTakes()
-        stopSeen()
-      }
+      if (asked.length > 0)
+        set({ ...state, asked: new Set([...state.asked, ...asked]) })
     },
   }
 }

@@ -37,7 +37,7 @@ import { HOME_UNKNOWN } from "@some-ui/voice-capture"
 import { z } from "zod"
 
 import { homeLink } from "./index"
-import { answered } from "./while-busy"
+import { answered, asked, askWhileBusy } from "./while-busy"
 
 /** The weeks home keeps a record of, by their routes' prefix. */
 export type WeekRecords = "rust-weeks" | "interview-weeks"
@@ -138,14 +138,20 @@ export function readReplies(answer: HomeAnswer): RepliesAnswer {
   return body === null ? { kind: "missed" } : { kind: "read", body }
 }
 
-/** Home's replies for Rust Rounds week `week`, asked once; never rejects. */
+/**
+ * Home's replies for Rust Rounds week `week`; never rejects. Asked again
+ * while the link is busy with another run (`./while-busy`), since a week
+ * opening may ask for its record and its takes' words too.
+ */
 export const askRustWeekReplies: AskReplies = async (week) => {
-  const said = await answered(
-    () =>
+  const said = await askWhileBusy(() =>
+    asked(() =>
       homeLink().keep((send) => send("GET", weekRepliesPath(week)), {
         onItsOwn: true,
-      }),
-    readReplies
+      })
+    )
   )
-  return said.kind === "read" ? said : { kind: "missed" }
+  return said.kind === "answered"
+    ? readReplies(said.answer)
+    : { kind: "missed" }
 }

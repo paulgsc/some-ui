@@ -59,10 +59,10 @@ test.describe("a week's flow fits, step by step", () => {
       await expectFitsPhone(page, "the brief")
 
       // Sunday's thought, answered on Monday, a week on (RR40).
-      const lastWeek = page.getByText("Last week's thoughts on what you read")
+      const lastWeek = page.getByText("Last week's thoughts")
       await lastWeek.click()
       await expect(
-        page.getByRole("region", { name: "The reply" })
+        page.getByRole("heading", { name: "The reply" })
       ).toBeVisible()
       await expectFitsPhone(page, "the brief, last week's thoughts open")
       await lastWeek.click()
@@ -112,11 +112,11 @@ test.describe("a week's flow fits, step by step", () => {
         .first()
       await card.click()
       await expect(
-        thoughts.getByRole("region", { name: "The reply" })
+        thoughts.getByRole("heading", { name: "The reply" })
       ).toBeVisible()
       await expectFitsPhone(page, "a reading, a reply")
       await page.getByRole("button", { name: "Back to TB-101" }).click()
-      await expect(card).toContainText("A reply to your thought is here")
+      await expect(card).toContainText("A reply is here")
       await expectFitsPhone(page, "a reading's card, a reply here")
 
       await page.getByRole("button", { name: "On to the academy" }).click()

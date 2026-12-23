@@ -1388,6 +1388,10 @@ describe("any part counts (RR33)", () => {
       true
     )
     expect(screen.getAllByText(FLOW.readings.replyComes)).toHaveLength(2)
+    // Its card holds the line a reply's word will take (HS1).
+    press(FLOW.readings.back(first.id))
+    await settle()
+    expect(screen.getByText(FLOW.readings.card.comes)).toBeInTheDocument()
     opened.unmount()
 
     // The next morning: one replied to, one home couldn't make out.
@@ -1403,17 +1407,57 @@ describe("any part counts (RR33)", () => {
     expect(home.mock.calls).toEqual([[week.week.id]])
     press(new RegExp(`^${WORDS.ticketLabel(first.id, first.title)}`))
     await settle()
-    expect(screen.getByText(FLOW.readings.replied)).toBeInTheDocument()
+    expect(screen.getByText(FLOW.readings.card.replied)).toBeInTheDocument()
     press(/^This one/)
     await settle()
     expect(
-      screen.getByRole("region", { name: FLOW.readings.reply })
+      screen.getByRole("heading", { name: FLOW.readings.reply }).parentElement
     ).toHaveTextContent("Yes: drop ends it.Then it's free.")
     expect(screen.getByText(FLOW.readings.noReply)).toBeInTheDocument()
     expect(screen.queryByText(FLOW.readings.replyComes)).toBeNull()
     // Every thought answered: home isn't asked again.
     expect(home).toHaveBeenCalledOnce()
     next.unmount()
+
+    // A third, the screen left while it was said: kept, let go and asked
+    // about all the same.
+    const left = render(<RustWeek ports={phone} />)
+    await settle()
+    await openReading()
+    press(FLOW.readings.sayAgain)
+    await settle(2_000)
+    left.unmount()
+    await settle(2_000)
+    expect(simulated.store.getSnapshot()).toHaveLength(3)
+    expect(asked).toHaveLength(3)
+    expect(lines).not.toContain(asked[2]?.ref)
+
+    // Home is asked for it once its record of the week has answered: the
+    // link runs one request at a time.
+    home.mockClear()
+    let answerRecord = (_said: HomeWeekRecord): void => undefined
+    const record = new Promise<HomeWeekRecord>((resolve) => {
+      answerRecord = resolve
+    })
+    const busy = render(
+      <RustWeek
+        ports={{
+          ...phone,
+          opening: true,
+          week: {
+            ...week,
+            week: { ...week.week, opening: openingOfWeek(week.week.id) },
+          },
+          homeRecord: () => record,
+        }}
+      />
+    )
+    await settle()
+    expect(home).not.toHaveBeenCalled()
+    answerRecord({ sent: { kind: "unknown" }, opening: OPENING_UNKNOWN })
+    await settle()
+    expect(home).toHaveBeenCalledOnce()
+    busy.unmount()
 
     // A week on, they are the last week's, on the open one's brief.
     render(

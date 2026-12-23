@@ -36,7 +36,7 @@ import { ReadingPage } from "@rust-rounds/components/rust-week/reading-page"
 import { Readings } from "@rust-rounds/components/rust-week/readings"
 import { RealCode } from "@rust-rounds/components/rust-week/real-code"
 import {
-  hasReply,
+  cardSays,
   useReplies,
 } from "@rust-rounds/components/rust-week/thoughts"
 import { Ticked } from "@rust-rounds/components/rust-week/ticked"
@@ -183,12 +183,13 @@ const Constraints = ({
 const Forks = ({
   ticket,
   onRead,
-  replied,
+  says,
 }: {
   ticket: Ticket
   /** Opens reading `n` of the ticket. */
   onRead: (n: number) => void
-  replied: (n: number) => boolean
+  /** What reading `n`'s card says of a reply (`cardSays`). */
+  says: (n: number) => string | null
 }): JSX.Element => (
   <section className="flex flex-col gap-3">
     <h3 className="text-sm font-semibold">{FLOW.read.forks}</h3>
@@ -240,7 +241,7 @@ const Forks = ({
           ticket={ticket}
           at={{ kind: "fork", fork: i + 1 }}
           onOpen={onRead}
-          replied={replied}
+          says={says}
         />
       </article>
     ))}
@@ -253,14 +254,15 @@ const ReadPage = ({
   flow,
   handOff,
   commands,
-  replied,
+  says,
 }: {
   held: HeldWeek
   ticket: Ticket
   flow: FlowRuntime
   handOff: HandOffRuntime | null
   commands: CommandsRuntime | null
-  replied: (n: number) => boolean
+  /** What reading `n`'s card says of a reply (`cardSays`). */
+  says: (n: number) => string | null
 }): JSX.Element => {
   const run = held.runs[ticket.id] ?? null
   const span =
@@ -292,10 +294,10 @@ const ReadPage = ({
         ticket={ticket}
         at={{ kind: "ticket" }}
         onOpen={toRead}
-        replied={replied}
+        says={says}
       />
       {forks ? (
-        <Forks ticket={ticket} onRead={toRead} replied={replied} />
+        <Forks ticket={ticket} onRead={toRead} says={says} />
       ) : (
         <section className="flex flex-col gap-1">
           <h3 className="text-sm font-semibold">{WORDS.speakTo}</h3>
@@ -430,7 +432,7 @@ const ExercisePage = ({
   view,
   commands,
   week,
-  replied,
+  says,
 }: {
   ticket: Ticket
   n: number
@@ -439,7 +441,8 @@ const ExercisePage = ({
   commands: CommandsRuntime | null
   /** The week's id, which names the exercise's desk folder. */
   week: string
-  replied: (n: number) => boolean
+  /** What reading `n`'s card says of a reply (`cardSays`). */
+  says: (n: number) => string | null
 }): JSX.Element | null => {
   const exercise = ticket.academy[n - 1]
   if (exercise === undefined) return null
@@ -516,7 +519,7 @@ const ExercisePage = ({
         ticket={ticket}
         at={{ kind: "academy", item: n }}
         onOpen={(reading) => flow.dispatch({ type: "reading", n: reading })}
-        replied={replied}
+        says={says}
       />
       <section className="flex flex-col gap-1">
         <h4 className="text-sm font-semibold">{FLOW.exercise.clarity}</h4>
@@ -771,7 +774,7 @@ const StepRow = ({
 export const FlowPages = (props: FlowPagesProps): JSX.Element | null => {
   const { state, held, flow } = props
   const view = useSyncExternalStore(flow.subscribe, flow.getSnapshot)
-  const answered = useReplies(props.replies)
+  const replies = useReplies(props.replies)
   const { steps, at } = view
   // Any take under way, a point's or what's in the way, has the page to
   // itself: the header and the pager recede.
@@ -847,11 +850,11 @@ export const FlowPages = (props: FlowPagesProps): JSX.Element | null => {
   if (step === undefined || ticket === undefined || step.step === "opening") {
     return null
   }
-  const replied = (reading: number): boolean =>
-    hasReply(
+  const says = (reading: number): string | null =>
+    cardSays(
       { week: held.week.id, ticket: ticket.id, n: reading },
       state,
-      answered
+      replies
     )
   if (view.reading !== null)
     return (
@@ -898,7 +901,7 @@ export const FlowPages = (props: FlowPagesProps): JSX.Element | null => {
             flow={flow}
             handOff={props.handOff}
             commands={props.commands}
-            replied={replied}
+            says={says}
           />
         )}
         {step.step === "academy" &&
@@ -912,7 +915,7 @@ export const FlowPages = (props: FlowPagesProps): JSX.Element | null => {
               view={view}
               commands={props.commands}
               week={held.week.id}
-              replied={replied}
+              says={says}
             />
           ))}
         {step.step === "voice" && (

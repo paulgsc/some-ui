@@ -181,7 +181,9 @@ export function saidTakesRuntime(
   takes: BundleTakes,
   week: string,
   /** Milliseconds since the epoch. */
-  now: () => number
+  now: () => number,
+  /** Called each time takes were let go home, the screen since left or not. */
+  gone: () => void = () => undefined
 ): SaidTakesRuntime {
   let state: SaidState = { notice: null }
   const listeners = createListeners()
@@ -207,7 +209,8 @@ export function saidTakesRuntime(
       } finally {
         releasing = false
       }
-      if (!released) refused = new Set([...refused, ...effect.ids])
+      if (released) gone()
+      else refused = new Set([...refused, ...effect.ids])
       // A take let go as the week opens is one an earlier opening owed:
       // nothing was just said, so nothing is said over the screen.
       if (!effect.quiet || !released) send({ type: "released", released })

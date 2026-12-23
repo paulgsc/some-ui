@@ -476,10 +476,14 @@ export const WEEK_WORDS = {
       repliesHere: (n: number): string =>
         n === 1 ? "1 reply" : `${n} replies`,
       /** The last week's thoughts, on the open week's front page. */
-      lastWeek: "Last week's thoughts on what you read",
-      thisWeek: "Your thoughts on what you read",
-      /** On a reading's card. */
-      replied: "A reply to your thought is here",
+      lastWeek: "Last week's thoughts",
+      thisWeek: "Your thoughts",
+      /** On a reading's card, once something was said on it: one line each. */
+      card: {
+        replied: "A reply is here",
+        comes: "A reply comes here",
+        none: "No reply comes",
+      },
     },
     /** The commands bubble (RR37, C2611): what each command for the box does. */
     commands: {

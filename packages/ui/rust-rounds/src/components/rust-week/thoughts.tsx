@@ -3,7 +3,10 @@ import { useSyncExternalStore } from "react"
 import { Ticked } from "@rust-rounds/components/rust-week/ticked"
 import type { Week } from "@rust-rounds/lib/formats/week"
 import type { Reply } from "@rust-rounds/lib/replies"
-import type { RepliesRuntime } from "@rust-rounds/lib/week-play/runtime"
+import type {
+  RepliesRuntime,
+  RepliesView,
+} from "@rust-rounds/lib/week-play/runtime"
 import { isOnReading } from "@rust-rounds/lib/week-play/said-takes"
 import type { WeekState } from "@rust-rounds/lib/week-play/spec"
 import { WEEK_WORDS } from "@rust-rounds/lib/week-play/words"
@@ -17,16 +20,14 @@ import { takeItemView } from "@some-ui/voice-capture"
 
 const READING = WEEK_WORDS.flow.readings
 
-const NONE: ReadonlyMap<string, Reply> = new Map()
+const NONE: RepliesView = { answered: new Map(), asked: new Set() }
 const never = (): (() => void) => () => undefined
 
-/** What came of each reflection answered, by its line; none where no reply is offered. */
-export const useReplies = (
-  replies: RepliesRuntime | null
-): ReadonlyMap<string, Reply> =>
+/** What was asked about and what came of each; nothing where no reply is offered. */
+export const useReplies = (replies: RepliesRuntime | null): RepliesView =>
   useSyncExternalStore(
     replies?.subscribe ?? never,
-    replies?.getSnapshot ?? ((): ReadonlyMap<string, Reply> => NONE)
+    replies?.getSnapshot ?? ((): RepliesView => NONE)
   )
 
 /** What was said on reading `n` of `week`'s `ticket`: every thought its own, so a second never stands for the first. */
@@ -41,19 +42,27 @@ export const thoughtsOn = (
     takes: { per: "many", max: Number.POSITIVE_INFINITY, full: "make-room" },
   })
 
-/** Whether a thought here on reading `n` of `week`'s `ticket` has its reply. */
-export const hasReply = (
+/**
+ * What a reading's card says of the thoughts here on it: a reply is here, one
+ * is to come, or none comes; null while none was asked for. It keeps one line
+ * from the asking on, so nothing under the card moves as a reply lands (HS1).
+ */
+export const cardSays = (
   { week, ticket, n }: { week: string; ticket: string; n: number },
   state: WeekState,
-  answered: ReadonlyMap<string, Reply>
-): boolean => {
+  { answered, asked }: RepliesView
+): string | null => {
   const here = isOnReading(week, ticket, n)
-  return state.takes.some(
-    ({ answers, deleted }) =>
-      deleted === undefined &&
-      here(answers) &&
-      answered.get(answers)?.outcome === "replied"
-  )
+  const lines = state.takes
+    .filter(({ answers, deleted }) => deleted === undefined && here(answers))
+    .map(({ answers }) => answers)
+    .filter((line) => asked.has(line) || answered.has(line))
+  if (lines.length === 0) return null
+  if (lines.some((line) => answered.get(line)?.outcome === "replied"))
+    return READING.card.replied
+  return lines.some((line) => !answered.has(line))
+    ? READING.card.comes
+    : READING.card.none
 }
 
 /** The reply to one thought, that none comes, or that one is to come. */
@@ -68,10 +77,7 @@ const ReplyTo = ({
 }): JSX.Element | null => {
   if (reply?.outcome === "replied")
     return (
-      <section
-        aria-label={READING.reply}
-        className="border-brand flex min-w-0 flex-col gap-2 border-l-4 pl-3 text-sm leading-relaxed"
-      >
+      <div className="border-brand flex min-w-0 flex-col gap-2 border-l-4 pl-3 text-sm leading-relaxed">
         <h4 className="font-semibold">{READING.reply}</h4>
         {reply.reply.map((paragraph, at) => (
           // A reply never changes, so its place names a paragraph.
@@ -80,7 +86,7 @@ const ReplyTo = ({
             <Ticked text={paragraph} />
           </p>
         ))}
-      </section>
+      </div>
     )
   if (reply?.outcome === "refused")
     return (
@@ -106,7 +112,7 @@ export const Thoughts = ({
   /** Whether another thought can be said on the reading. */
   open: boolean
 }): JSX.Element => {
-  const answered = useReplies(replies)
+  const { answered, asked } = useReplies(replies)
   return (
     <div className="flex flex-col gap-5">
       {view.current.map((row) => (
@@ -119,7 +125,7 @@ export const Thoughts = ({
           {row.take.deleted === undefined && (
             <ReplyTo
               reply={answered.get(row.take.answers)}
-              awaited={replies?.awaits(row.take.answers) === true}
+              awaited={asked.has(row.take.answers)}
               open={open}
             />
           )}
@@ -150,7 +156,7 @@ export const WeekThoughts = ({
   takes: BundleTakes
   replies: RepliesRuntime | null
 }): JSX.Element | null => {
-  const answered = useReplies(replies)
+  const { answered } = useReplies(replies)
   if (replies === null) return null
   const said = week.tickets.flatMap((ticket) =>
     (ticket.readings ?? []).flatMap((reading, i) => {
