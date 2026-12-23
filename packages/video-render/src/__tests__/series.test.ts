@@ -402,5 +402,5 @@ describe("a series' intro and outro", () => {
       ["S1", 400],
       ["S2", 2400],
     ])
-  }, 60_000)
+  })
 })

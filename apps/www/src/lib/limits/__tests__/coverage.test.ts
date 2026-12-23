@@ -117,6 +117,9 @@ const NOT_SHOWN: Readonly<Record<string, string>> = {
     ONE_ITEM,
   "packages/ui/rust-rounds/src/lib/week-check/index.ts#WEEK_V2_MAX_BYTES":
     ONE_ITEM,
+  "packages/ui/rust-rounds/src/lib/monday/values.ts#REPLY_PARAGRAPHS_MAX":
+    ONE_ITEM,
+  "packages/ui/rust-rounds/src/lib/monday/values.ts#REPLY_BYTES_MAX": ONE_ITEM,
   "packages/ui/rust-rounds/src/lib/week-play/paste.ts#PASTE_MAX": ONE_ITEM,
   "packages/ui/soundbites/src/lib/idea/model.ts#TITLE_MAX": ONE_ITEM,
   "packages/ui/soundbites/src/lib/idea/model.ts#TYPED_MAX": ONE_ITEM,
