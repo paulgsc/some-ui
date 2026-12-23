@@ -91,6 +91,7 @@ export class HttpSessionsRepository implements SessionsStore {
         activities: input.activities,
         scenes: input.scenes,
         layoutMode: input.layoutMode,
+        ...(input.layout === undefined ? {} : { layout: input.layout }),
         createdAt: input.createdAt,
       }),
     })

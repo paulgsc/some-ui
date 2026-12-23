@@ -22,16 +22,16 @@ import { MOBILE_APP } from "@/lib/build-profile"
 import { headStart } from "@/lib/head-start"
 import { useIntent, useIntentEffect } from "@/lib/intent"
 import { failureOf, IntentButton, IntentFailure } from "@/lib/intent/render"
-import { matchQueryOutcome, queryOutcome } from "@/lib/query-outcome"
+import { matchQueryOutcome } from "@/lib/query-outcome"
 import { activityTags, badgeVariantFor, IN_PROGRESS } from "@/lib/study-list"
 import { STATUS_LABEL } from "@/lib/study-list/words"
+import { useStudySessions } from "@/lib/study-sessions"
 import type { SessionRecord, SessionStatus } from "@/lib/tenant"
 import {
   sessionsQuery,
   useDeleteManySessions,
   useDeleteSession,
   useDuplicateSession,
-  useSessions,
   useUpdateStatusManySessions,
 } from "@/lib/tenant"
 import { usePagination } from "@/hooks/use-pagination"
@@ -312,7 +312,9 @@ const BulkActionBar = ({
 }
 
 type ListProps = {
-  sessions: Array<SessionRecord>
+  sessions: ReadonlyArray<SessionRecord>
+  /** The ids of those another phone finished (`lib/study-sessions`). */
+  fromHome: ReadonlySet<string>
   refreshError?: { error: IntentError; retry: () => void }
 }
 
@@ -326,12 +328,14 @@ const validateSessionsSearch = (
 /** The phone's list under the filter a link names: a list of its own for each. */
 const PhoneSessions = ({
   sessions,
-}: Pick<ListProps, "sessions">): JSX.Element => {
+  fromHome,
+}: Pick<ListProps, "sessions" | "fromHome">): JSX.Element => {
   const { show } = Route.useSearch()
   return (
     <PhoneStudyList
       key={show ?? "all"}
       sessions={sessions}
+      fromHome={fromHome}
       initialFilter={show}
     />
   )
@@ -353,7 +357,7 @@ const SessionsList = (props: ListProps): JSX.Element =>
           onRetry={props.refreshError.retry}
         />
       )}
-      <PhoneSessions sessions={props.sessions} />
+      <PhoneSessions sessions={props.sessions} fromHome={props.fromHome} />
     </div>
   ) : (
     <DesktopSessionsList {...props} />
@@ -393,7 +397,7 @@ const DesktopSessionsList = ({
           />
         )}
         {/* Reflections outlive a deleted session and still hold slots. */}
-        <HandOffStrip />
+        <HandOffStrip sessions={sessions} />
         <Card>
           <CardContent className="text-muted-foreground flex flex-col items-center gap-2 py-10 text-center text-sm">
             <Sparkles className="size-6" />
@@ -425,7 +429,7 @@ const DesktopSessionsList = ({
           onRetry={refreshError.retry}
         />
       )}
-      <HandOffStrip />
+      <HandOffStrip sessions={sessions} />
       {selectedIds.size > 0 && (
         <BulkActionBar
           selectedIds={selectedIds}
@@ -454,17 +458,14 @@ const DesktopSessionsList = ({
   )
 }
 
-const SessionsOutcome = (): JSX.Element => {
-  const outcome = queryOutcome(useSessions())
-
-  return matchQueryOutcome(outcome, {
+const SessionsOutcome = (): JSX.Element =>
+  matchQueryOutcome(useStudySessions(), {
     pending: () => <SessionsSkeleton />,
     failed: (error, retry) => <IntentFailure error={error} onRetry={retry} />,
-    ready: (sessions, refreshError) => (
-      <SessionsList sessions={sessions} refreshError={refreshError} />
+    ready: (shown, refreshError) => (
+      <SessionsList {...shown} refreshError={refreshError} />
     ),
   })
-}
 
 const SessionsRoute = (): JSX.Element => <SessionsOutcome />
 

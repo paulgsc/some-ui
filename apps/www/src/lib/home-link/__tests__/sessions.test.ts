@@ -446,8 +446,10 @@ describe("the study list's Let it go", () => {
   let removed: Array<string>
   let refreshed: number
   let reported: Array<string>
+  let remembered: Array<string>
 
   beforeEach(() => {
+    remembered = []
     removed = []
     refreshed = 0
     reported = []
@@ -476,6 +478,9 @@ describe("the study list's Let it go", () => {
           return { kind: "done", value: await r(phone.send) }
         },
         letGo: letGoUnchanged,
+        remember: (session) => {
+          remembered.push(session.id)
+        },
         stop: () => undefined,
         remove: (asked) => {
           removed.push(asked)
@@ -497,6 +502,8 @@ describe("the study list's Let it go", () => {
     phone.sessions = [onPhone("a", "paused"), onPhone("b", "completed")]
     await expect(letGo("a")).resolves.toEqual({ kind: "kept-home" })
     expect(phone.sessions.map((s) => s.id)).toEqual(["b"])
+    // This phone knows home's copy for the one it let go (C2841).
+    expect(remembered).toEqual(["a"])
     expect(removed).toEqual([])
     expect(refreshed).toBe(1)
     // Home holds it as the phone did, and only it: nothing else went.

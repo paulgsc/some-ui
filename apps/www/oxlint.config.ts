@@ -49,7 +49,6 @@ const REFLECTION_MAY_IMPORT = [
   "lib/clock",
   "lib/format",
   "lib/intent",
-  "lib/tenant$",
   // MIC2: Let go owes a spoken reflection's set-aside mark, its id and when,
   // in the voice lane's record (LA13); it sends nothing itself.
   "lib/voice-marks$",
@@ -195,13 +194,6 @@ export default defineConfig(
         "no-restricted-imports": [
           "error",
           {
-            paths: [
-              {
-                name: "@/lib/tenant",
-                allowImportNames: ["useSessions"],
-                message: REFLECTION_GUARD,
-              },
-            ],
             patterns: [
               parentRelativeImportPattern,
               compiledPackageStyleImportBanPattern,

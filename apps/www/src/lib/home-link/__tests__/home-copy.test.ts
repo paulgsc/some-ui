@@ -8,9 +8,11 @@ import { z } from "zod"
 
 import type { Copy, Held, HomeCopy } from "@/lib/home-link/home-copy"
 import {
+  docView,
   EMPTY_COPY,
   homeCopy,
   isHeld,
+  withAnswer,
   withPage,
 } from "@/lib/home-link/home-copy"
 import type { Pairing } from "@/lib/home-link/model"
@@ -76,6 +78,88 @@ describe("withPage", () => {
     const place = new Map(many.map((r, i) => [r.id, i]))
     const places = kept.held.map((r) => place.get(r.id) ?? -1)
     expect(places).toEqual([...places].sort((a, b) => a - b))
+  })
+})
+
+/** A doc's copy (HS3): home's answer is its state (C2532). */
+describe("withAnswer and docView", () => {
+  /** Home's record of `kind/id`, at version `v`. */
+  const doc = (id: string, v: string, at = 0): Held => ({ id, v, at })
+  const DOC = {
+    takes: (r: Held): boolean => r.v !== "stays",
+    keyOf: (r: Held): string => r.id,
+    onPage: (page: string, key: string): boolean => key.startsWith(page),
+    same: (r: Held, asIs: string): boolean => r.v === asIs,
+    order: SPEC.order,
+    maxBytes: 10_000,
+  }
+  const mine = (id: string, v: string): { id: string; v: string } => ({ id, v })
+  const view = (
+    own: ReadonlyArray<{ id: string; v: string }>,
+    copy: Copy<null>,
+    left: ReadonlyArray<string> = []
+  ): ReadonlyArray<string> => {
+    const shown = docView(own, copy, {
+      keyOf: DOC.keyOf,
+      ownKey: (o) => o.id,
+      asIs: (o) => o.v,
+      left: (r) => left.includes(r.id),
+    })
+    return [
+      ...shown.own.map((o) => `mine:${o.id}@${o.v}`),
+      ...shown.home.map((r) => `home:${r.id}@${String(r.v)}`),
+    ]
+  }
+
+  it("follows home's version of what the phone sent and hasn't changed, and never one of its own edits", () => {
+    const copy = withAnswer(
+      EMPTY_COPY,
+      "a",
+      [doc("a1", "2"), doc("a2", "1"), doc("a3", "9")],
+      // a3 was edited and not sent when home was asked, so isn't here.
+      { a1: "1", a2: "1" },
+      DOC
+    )
+    expect(
+      view([mine("a1", "1"), mine("a2", "1"), mine("a3", "8")], copy)
+    ).toEqual(["mine:a2@1", "mine:a3@8", "home:a1@2"])
+    // Edited since: the phone's own again, until home answers once more.
+    expect(view([mine("a1", "3")], copy)).toContain("mine:a1@3")
+    expect(view([mine("a1", "3")], copy)).not.toContain("home:a1@2")
+  })
+
+  it("lets go of what home no longer holds, page by page", () => {
+    const both = withAnswer(
+      withAnswer(EMPTY_COPY, "a", [doc("a1", "1")], {}, DOC),
+      "b",
+      [doc("b1", "1")],
+      {},
+      DOC
+    )
+    expect(view([], both)).toEqual(["home:a1@1", "home:b1@1"])
+    const gone = withAnswer(both, "a", [], { a2: "1", b2: "1" }, DOC)
+    expect(view([mine("a2", "1"), mine("b2", "1")], gone)).toEqual([
+      "mine:b2@1",
+      "home:b1@1",
+    ])
+    expect(withAnswer(gone, "a", [], { a2: "1" }, DOC)).toBe(gone)
+  })
+
+  it("doesn't show again what this phone let go", () => {
+    const copy = withAnswer(EMPTY_COPY, "a", [doc("a1", "1")], {}, DOC)
+    expect(view([], copy, ["a1"])).toEqual([])
+  })
+
+  it("leaves the phone's own showing when home's version isn't taken or finds no room", () => {
+    const held = { a1: "1" }
+    const own = [mine("a1", "1")]
+    const stays = withAnswer(EMPTY_COPY, "a", [doc("a1", "stays")], held, DOC)
+    expect(view(own, stays)).toEqual(["mine:a1@1"])
+    const full = withAnswer(EMPTY_COPY, "a", [doc("a1", "2")], held, {
+      ...DOC,
+      maxBytes: 1,
+    })
+    expect(view(own, full)).toEqual(["mine:a1@1"])
   })
 })
 

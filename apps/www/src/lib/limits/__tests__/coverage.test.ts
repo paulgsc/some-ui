@@ -51,6 +51,8 @@ const NOT_SHOWN: Readonly<Record<string, string>> = {
     "The phone's copies of the LeetType sessions and Rust Rounds sittings other phones played (HS4, C2852): never the record, which home and the phone that played each keep.",
   "apps/www/src/lib/clock/home-records.ts#HOME_COPY_MAX_BYTES":
     "The phone's copy of what home holds of Clock that this phone lacks (TP1, HS1): never the record, which home and the phone that made each keep; Clock's own row shows this phone's.",
+  "apps/www/src/lib/study-sessions/home.ts#SESSIONS_COPY_MAX_BYTES":
+    "The phone's copy of the finished study sessions home holds that this phone lacks (HS3): never the record, which home and the phone that made each keep.",
   "apps/www/src/lib/clock/record.ts#WORD_MAX":
     "Home's own bound on one word of a Clock record (paulgsc/server MAX_WORD_UNITS): an id, a mode's path, and a mode's name, said by the refusal that meets it (MODE_WORDS, long-name). A bound on one word, not on how much is kept.",
   "apps/www/src/lib/clock/mode-basket.ts#RING_MAX":

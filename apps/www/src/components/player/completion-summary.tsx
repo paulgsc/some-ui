@@ -20,8 +20,8 @@ import { formatDurationMs } from "@/lib/format"
 import { useIntent, useIntentEffect } from "@/lib/intent"
 import { IntentButton } from "@/lib/intent/render"
 import { cutShortStop } from "@/lib/session-stop"
+import { useStudyAgain } from "@/lib/study-sessions"
 import type { SessionRecord } from "@/lib/tenant"
-import { useDuplicateSession } from "@/lib/tenant"
 import { finishedNaturally as endedInLead } from "@/lib/wind-down"
 import { ActivityIcon } from "@/components/activity-icon"
 import { ReflectPanel } from "@/components/reflection/reflect-panel"
@@ -36,7 +36,7 @@ export const CompletionSummary = ({
   session,
 }: CompletionSummaryProps): JSX.Element => {
   const navigate = useNavigate()
-  const replayIntent = useIntent(useDuplicateSession(), {
+  const replayIntent = useIntent(useStudyAgain(), {
     presentation: "interactive",
   })
   const finalElapsedMs = session.finalElapsedMs ?? session.totalDurationMs
@@ -53,7 +53,7 @@ export const CompletionSummary = ({
   })
 
   const handleReplay = (): void => {
-    replayIntent.start(session.id)
+    replayIntent.start(session)
   }
 
   return (
