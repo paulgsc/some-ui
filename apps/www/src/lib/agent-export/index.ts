@@ -8,7 +8,7 @@
  * read-aloud practice record) and every recording beside it. The
  * reflections that went out read as shared once the person says they arrived
  * (`handOff`). Written reflections reach the routine from home through the
- * Jobs mailbox (LA16).
+ * Jobs mailbox (LA24).
  *
  * The `agent` case of the hand-off family (`HandOff`, `@some-ui/core-utils`,
  * RR35), whose return is "it arrived" (`handOff`), not which model read it.

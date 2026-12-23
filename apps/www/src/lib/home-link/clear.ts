@@ -1,6 +1,6 @@
 /**
  * One of the two taps that let something leave this phone for home's sake
- * (LA8, docs/learner-data-authority.md): Settings' "Clear finished sessions
+ * (LA23, docs/learner-data-authority.md): Settings' "Clear finished sessions
  * home holds"; the other is the study list's "Let it go" of one session
  * (`./study-let-go`). It reads each finished session (`mayLeavePhone`: completed, not
  * today's) back from home (`./sessions`' `readHeld`) and lets go of those

@@ -8,7 +8,7 @@
  * Each carries its session's ID, and one older than `STALE_AFTER_MS` reads as
  * stale.
  *
- * Home keeps the written ones (LA16, docs/learner-data-authority.md): the
+ * Home keeps the written ones (LA23, docs/learner-data-authority.md): the
  * phone keeps an offline set, the newest `REFLECTION_LIMIT`, and past it only
  * what home does not hold yet. So a new reflection is never refused for lack
  * of room (`admit`), and one leaves on its own only once it is past the

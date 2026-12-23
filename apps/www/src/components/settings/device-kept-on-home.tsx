@@ -11,8 +11,7 @@
  * reads how that is going (`useLaneView`).
  *
  * The status page's rows for the same records come from here too
- * (`useLaneRows`), each row the one `laneRow` makes: LA8 lets only the
- * modules on its allowlist read the lanes, and this is one.
+ * (`useLaneRows`), each row the one `laneRow` makes.
  */
 import type { JSX, ReactNode } from "react"
 import { Button, Label } from "@some-ui/shared"

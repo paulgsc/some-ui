@@ -5,7 +5,7 @@
  * `AndroidManifest.xml` allows it, for the credential-free sync only.
  *
  * Nothing here decides to send: every call starts from a tap (the sync, the
- * pairing and what it lets the phone send; `lib/home-link`, LA8). This module
+ * pairing and what it lets the phone send; `lib/home-link`, LA22). This module
  * holds three rules for whatever calls it:
  *
  * - **The credential travels over https only.** A request carrying `token`

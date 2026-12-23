@@ -5,8 +5,7 @@
  * last look went. Its words are `lib/home-link/words`'s alone; it sends
  * nothing. Korean's own list reads home
  * (`components/player/device-routine-files.ts`). The status page's row for
- * that look comes from here too (`useLookRow`): LA8 lets only the modules
- * on its allowlist read the home link, and this is one.
+ * that look comes from here too (`useLookRow`).
  */
 import type { JSX } from "react"
 import { useSyncExternalStore } from "react"

@@ -15,7 +15,7 @@
  *   pairing, shares it. A look the link turns away (it is busy with another
  *   send) is said nowhere and answers what was held.
  * - **Never rejects, never asks home again.** The app's query retries a
- *   rejection, and LA8 allows no retry, so every way a read ends resolves:
+ *   rejection, and LA15 allows no retry, so every way a read ends resolves:
  *   a refusal, home's silence or a fault on this phone is said in `last`,
  *   and the answer is the last one read under the same pairing. Only a look
  *   this phone's own link turned away for another send asks again, through

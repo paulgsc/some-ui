@@ -3,7 +3,7 @@
  * study list, EDGES #3981) and on its reflect panel: which there are to
  * read, and each as a line, in
  * the person's terms (`./__tests__/read-here.test.ts`). Pure: it reads the
- * kept list it is given, and sends nothing (LA16).
+ * kept list it is given, and sends nothing (LA24).
  */
 import { lengthOf } from "@/lib/format"
 

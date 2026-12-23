@@ -2,7 +2,7 @@
  * The home link's contract, types only: the ports `./runtime`'s
  * `createHomeLink` is handed (`HomeLinkPorts`, the credential's among them)
  * and the link it hands out (`HomeLink`), whose methods' comments say what
- * each may send (LA8, docs/learner-data-authority.md). The runtime is the
+ * each may send (LA15 and LA22, docs/learner-data-authority.md). The runtime is the
  * one implementation; nothing here sends.
  */
 import type { HomeAnswer, HomeCall } from "@some-ui/core-utils"

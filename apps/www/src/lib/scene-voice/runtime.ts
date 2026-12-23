@@ -2,7 +2,7 @@
  * Topik's `SceneVoice` port on the take pattern (`@some-ui/voice-capture`'s
  * `takePattern`): each kept take a note of the draft, its audio on a shelf
  * and its entry in a list, with when it was kept (`at`), which home is told
- * it by (LA13), whether an ask home holds carried it (`prompted`, LA18), and
+ * it by (LA13), whether an ask home holds carried it (`prompted`, LA23), and
  * where it stands in the draft (`standing`).
  *
  * - **Up to `SCENE_NOTES_MAX` notes in the draft**, beside each other, each
@@ -69,7 +69,7 @@ export type KeptSceneNote = SceneNote & {
 
 /** Topik's port, and what the voice lane and the drain tell it. */
 export type PhoneSceneVoice = SceneVoice & {
-  /** An ask home holds carried these notes (`lib/home-link/going`, LA18). */
+  /** An ask home holds carried these notes (`lib/home-link/going`, LA23). */
   prompted: (ids: ReadonlyArray<string>) => void
   /** Where notes are kept has changed: each row says it again. */
   recount: () => void

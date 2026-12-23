@@ -25,7 +25,7 @@ export function whileOpen(refresh: () => Promise<void>): () => void {
 }
 
 /**
- * The app going to the background, for the runtime's stop (LA8): a sync
+ * The app going to the background, for the runtime's stop (LA15): a sync
  * that starts while the app is already hidden (it went there while the
  * phone's database opened) is stopped at once, not at the next change.
  */

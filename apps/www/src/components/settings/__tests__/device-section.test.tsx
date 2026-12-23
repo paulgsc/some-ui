@@ -186,7 +186,7 @@ describe("DeviceSection's Home server block", () => {
     await open()
     expect(screen.getByText("Signed in to home at home.example.")).toBeTruthy()
     expect(
-      screen.getByText(/goes to home on its own while the app is open/i)
+      screen.getByText(/goes there on its own while the app is open/i)
     ).toBeTruthy()
     expect(home.sent).toEqual([])
   })
