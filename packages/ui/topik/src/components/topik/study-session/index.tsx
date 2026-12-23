@@ -40,6 +40,7 @@ import {
   isShort,
   useElementBox,
 } from "@topik/lib/topik/adapter/hooks/use-surface"
+import type { KoreanAtHome } from "@topik/lib/topik/adapter/korean-at-home"
 import type { LensTakes } from "@topik/lib/topik/adapter/lens-takes"
 import type { SceneAsk } from "@topik/lib/topik/adapter/next-scene-ask"
 import type { RoutineFilesPort } from "@topik/lib/topik/adapter/routine-files"
@@ -127,6 +128,11 @@ export type KoreanStudyPageProps = {
    * export (adaptive-learning canon Rem. 4.18); absent, nothing is kept.
    */
   recordsLens?: boolean
+  /**
+   * What the Android app knows its paired home's Korean record holds
+   * (`KoreanAtHome`): what may leave the phone to make room. Absent, nothing.
+   */
+  koreanAtHome?: KoreanAtHome
   /**
    * The Android app's microphone, for the grammar lens's takes
    * (`LensTakes`, Rem. 4.16); absent, none is offered.
@@ -259,6 +265,7 @@ export const KoreanStudyPage = ({
   sceneFileHint,
   wordSetHint,
   recordsLens,
+  koreanAtHome,
   lensTakes,
   appearance = "inherit",
   surface = "auto",
@@ -297,6 +304,7 @@ export const KoreanStudyPage = ({
       ...(sceneFileHint ? { sceneFileHint } : {}),
       ...(wordSetHint ? { wordSetHint } : {}),
       ...(recordsLens ? { recordsLens } : {}),
+      ...(koreanAtHome ? { koreanAtHome } : {}),
       ...(lensTakes ? { lensTakes } : {}),
       ...(loadTreeManifest && loadTopik
         ? { treeFeed: createTreeFeed(loadTreeManifest, loadTopik) }
@@ -319,6 +327,7 @@ export const KoreanStudyPage = ({
       sceneFileHint,
       wordSetHint,
       recordsLens,
+      koreanAtHome,
       lensTakes,
     ]
   )

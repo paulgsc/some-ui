@@ -20,6 +20,7 @@ import type { JSX } from "react"
 import { useState } from "react"
 import { Button } from "@some-ui/shared"
 import { StepLayout } from "@topik/components/topik/handheld/step-layout"
+import type { LensRecordRoomPort } from "@topik/components/topik/read-aloud/lens-record-room"
 import { PoolNote } from "@topik/components/topik/read-aloud/pool-note"
 import {
   HeldResume,
@@ -53,7 +54,7 @@ export type ReadAloudSessionProps = UseReadAloudOptions & {
   /** The practice record to show on the start screen, and today's key. */
   record?: { record: PracticeRecord; today: string }
   /** The grammar-lens session's start, offered beside read-aloud's when given. */
-  lens?: { available: boolean; full?: boolean; onStart: () => void }
+  lens?: { available: boolean; room?: LensRecordRoomPort; onStart: () => void }
   /** The sitting's two answers, asked for once the sitting is over. */
   feedback?: Extract<SetCardProps, { kind: "sitting-over" }>["feedback"]
   /**

@@ -375,7 +375,7 @@ export function createLensRuntime(
         pattern.tap(item.lineId)
         return
       }
-      if (port.getSnapshot().full) return
+      if (port.getSnapshot().noRoom !== null) return
       stopSpeech()
       publish()
       const unfollow = follow(port, state.cursor)

@@ -1,4 +1,9 @@
-import type { PatternTake, TakePatternOptions } from "@some-ui/voice-capture"
+import type {
+  HomeHolds,
+  PatternTake,
+  TakeKept,
+  TakePatternOptions,
+} from "@some-ui/voice-capture"
 
 import type { Soundbite } from "./types"
 
@@ -70,14 +75,21 @@ export const SOUNDBITE_TAKES: TakePatternOptions = {
   clock: "left",
 }
 
+const PLACE: Readonly<Record<HomeHolds, TakeKept>> = {
+  held: { place: "home", since: null },
+  notHeld: { place: "phone" },
+  unread: { place: "unknown" },
+}
+
 /**
  * The kept soundbites as the take pattern lists them: on home once home
- * holds one (audio and record both, `held`), on this phone until then. The
- * phone isn't told when home took them in, so not since when.
+ * holds one (audio and record both), on this phone until then, and on this
+ * phone with nothing said of home while that isn't known (PO1). The phone
+ * isn't told when home took them in, so not since when.
  */
 export function patternTakes(
   kept: ReadonlyArray<Soundbite>,
-  held: (id: string) => boolean
+  atHome: (id: string) => HomeHolds
 ): Array<PatternTake> {
   return kept.map((bite) => ({
     id: bite.id,
@@ -87,11 +99,7 @@ export function patternTakes(
     standing: bite.standing ?? "current",
     // Its recording home deleted for good is on neither (HEARD4).
     ...(bite.deletedAt === undefined
-      ? {
-          kept: held(bite.id)
-            ? ({ place: "home", since: null } as const)
-            : ({ place: "phone" } as const),
-        }
+      ? { kept: PLACE[atHome(bite.id)] }
       : { kept: null, deleted: bite.deletedAt }),
   }))
 }

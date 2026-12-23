@@ -72,6 +72,12 @@ const TEXT_INPUT: Question = {
   explanation: "A common, polite phrase of gratitude.",
 }
 
+/** A grammar-lens record at its cap, home holding none of it. */
+const FULL_RECORD = {
+  noRoom: () => "untilHome" as const,
+  subscribe: () => (): void => undefined,
+}
+
 const noop = (): void => undefined
 
 /**
@@ -508,7 +514,7 @@ export const PANEL_FIXTURES = {
         today: "2026-10-21",
         onClear: () => true,
       }}
-      lens={{ available: true, full: true, onStart: noop }}
+      lens={{ available: true, room: FULL_RECORD, onStart: noop }}
       short={short}
       onStart={noop}
       onStop={noop}

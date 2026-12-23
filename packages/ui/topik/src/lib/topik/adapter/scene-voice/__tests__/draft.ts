@@ -4,7 +4,7 @@
  * scene's options (many notes beside each other), its notes in memory. It
  * answers on the timers a test fakes.
  */
-import type { PatternTake } from "@some-ui/voice-capture"
+import type { NoRoom, PatternTake } from "@some-ui/voice-capture"
 import { ONE_TAKE } from "@some-ui/voice-capture"
 import type { SimulatedPattern } from "@some-ui/voice-capture/testing"
 import { simulatedPattern } from "@some-ui/voice-capture/testing"
@@ -35,7 +35,7 @@ export type TestDraft = SceneVoice & Omit<SimulatedPattern, "keeping">
 
 export function sceneDraft(
   seed: ReadonlyArray<PatternTake> = [],
-  room: { readonly full: boolean } = { full: false }
+  room: { readonly noRoom: NoRoom | null } = { noRoom: null }
 ): TestDraft {
   const simulated = simulatedPattern({
     options: { ...ONE_TAKE, takes: { per: "many", max: 5, full: "refuse" } },
@@ -62,7 +62,7 @@ export function sceneDraft(
           })),
         takes,
         taking: now,
-        full: room.full,
+        noRoom: room.noRoom,
       }
     }
     return snapshot

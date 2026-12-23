@@ -2,6 +2,7 @@ import { takeButton } from "@some-ui/voice-capture/testing"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { LensSession } from "@topik/components/topik/read-aloud/lens-session"
 import { lensTakes } from "@topik/lib/topik/adapter/lens-takes/__tests__/takes"
+import { LENS_NO_ROOM } from "@topik/lib/topik/read-aloud/lens/no-room-words"
 import type { LensRecordEntry } from "@topik/lib/topik/read-aloud/lens/record"
 import { MISTAKES } from "@topik/lib/topik/read-aloud/mistakes"
 import { REPO_LENS } from "@topik/lib/topik/read-aloud/repo-sets"
@@ -90,7 +91,10 @@ describe("LensSession", () => {
         level={1}
         speech={null}
         seedKey={() => "full"}
-        recordFull={() => true}
+        recordRoom={{
+          noRoom: () => "untilHome",
+          subscribe: () => (): void => undefined,
+        }}
         onExit={() => undefined}
       />
     )
@@ -264,31 +268,34 @@ describe("LensSession", () => {
     ])
   })
 
-  it("starts no take once the takes are full, and says how room is made (Rem. 4.16)", () => {
-    const takes = lensTakes({ full: true })
-    render(
-      <LensSession
-        deck={REPO_LENS}
-        level={1}
-        speech={null}
-        seedKey={() => "takes"}
-        onExit={() => undefined}
-        takes={takes}
-      />
-    )
-    while (
-      document
-        .querySelector('[data-slot="lens-card"]')
-        ?.getAttribute("data-phase") !== "reveal"
-    ) {
-      answerCard()
+  it.each(["untilHome", "checking"] as const)(
+    "starts no take once the takes are full, and says why (Rem. 4.16): %s",
+    (noRoom) => {
+      const takes = lensTakes({ noRoom })
+      render(
+        <LensSession
+          deck={REPO_LENS}
+          level={1}
+          speech={null}
+          seedKey={() => "takes"}
+          onExit={() => undefined}
+          takes={takes}
+        />
+      )
+      while (
+        document
+          .querySelector('[data-slot="lens-card"]')
+          ?.getAttribute("data-phase") !== "reveal"
+      ) {
+        answerCard()
+      }
+      // The button stays in its place, disabled.
+      expect(
+        document.querySelector<HTMLButtonElement>("[data-take]")?.disabled
+      ).toBe(true)
+      expect(screen.getByRole("status").textContent).toContain(
+        LENS_NO_ROOM.takes[noRoom]
+      )
     }
-    // The button stays in its place, disabled.
-    expect(
-      document.querySelector<HTMLButtonElement>("[data-take]")?.disabled
-    ).toBe(true)
-    expect(screen.getByRole("status").textContent).toMatch(
-      /kept as many takes as it can until a home it's paired with has/i
-    )
-  })
+  )
 })

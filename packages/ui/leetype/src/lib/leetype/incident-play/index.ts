@@ -329,7 +329,7 @@ export class IncidentPlayRuntime {
     const same = from.every((input, at) => input === this.takeFrom[at])
     if (same && this.snapshot.take !== null) return this.snapshot.take
     this.takeFrom = from
-    const { takes: kept, full, notesFull } = spoken
+    const { takes: kept, noRoom, noNoteRoom } = spoken
     // Only this visit's takes are this answer's: the same screen played
     // another time answers afresh.
     const view = takeItemView(
@@ -345,7 +345,7 @@ export class IncidentPlayRuntime {
         : view
     const answering =
       this.takingFor === play.screen && pattern.take.kind !== "idle"
-    return { item, answering, full, notesFull }
+    return { item, answering, noRoom, noNoteRoom }
   }
 
   /** The screens of `file` still parked, by the log. */

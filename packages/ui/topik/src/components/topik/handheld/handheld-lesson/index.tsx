@@ -41,6 +41,7 @@ import type { PlaceOf } from "@some-ui/engagement"
 import { pageVisit, watchVisit } from "@some-ui/engagement"
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 import { Button, KeepOnShelf, KeptShelf, toPage } from "@some-ui/shared"
+import { noRoomWhile } from "@some-ui/voice-capture"
 import { AskScene } from "@topik/components/topik/handheld/ask-scene"
 import { CastSheet } from "@topik/components/topik/handheld/cast-sheet"
 import { DramaLesson } from "@topik/components/topik/handheld/drama-lesson"
@@ -233,6 +234,12 @@ function setCardsOf(
   })
 }
 
+/** Whether home is known to hold a set, so it may leave: one reading. */
+const heldAtHome = (store: ReadAloudStore): ((set: AddedSet) => boolean) => {
+  const atHome = store.atHome()
+  return (set) => atHome(set) === "held"
+}
+
 /** Where the handheld lesson opens (`HandheldLesson`'s `initialOpen`). */
 export type LessonOpening = "next" | "menu"
 
@@ -274,6 +281,7 @@ export const HandheldLesson = ({
     sceneFileHint,
     wordSetHint,
     recordsLens,
+    koreanAtHome,
     lensTakes,
   } = useSessionConfig()
   const draft = useSceneVoice(sceneVoice)
@@ -321,9 +329,14 @@ export const HandheldLesson = ({
     }
   }
   const leaveServed = (): void => setServedKey(null)
-  const [readAloud] = useState(() => readAloudStore ?? createReadAloudStore())
+  const [readAloud] = useState(
+    () =>
+      readAloudStore ?? createReadAloudStore(undefined, koreanAtHome?.entries)
+  )
   // Made once; whether it is kept is the host's call, at each render.
-  const [lensRecord] = useState(createLensRecordStore)
+  const [lensRecord] = useState(() =>
+    createLensRecordStore(undefined, koreanAtHome)
+  )
   const [added, setAdded] = useState(() => readAloud.sets())
   // The words of sets that left the phone, each id still its own (C2416).
   const [keptWords, setKeptWords] = useState(() => readAloud.keptWords())
@@ -379,19 +392,24 @@ export const HandheldLesson = ({
     const fresh = [...incoming].filter(
       (id) => !added.some((set) => set.deck.id === id)
     ).length
-    const leaving = setsLeaving(
-      added,
-      fresh,
-      new Set([...incoming, ...keep]),
-      readAloud.heldByHome()
-    )
+    const atHome = readAloud.atHome()
+    const leavingWith = (
+      leaves: (set: AddedSet) => boolean
+    ): ReturnType<typeof setsLeaving> =>
+      setsLeaving(added, fresh, new Set([...incoming, ...keep]), leaves)
+    const leaving = leavingWith(heldAtHome(readAloud))
     if (leaving === null) {
       if (arriving) return null
+      const why =
+        noRoomWhile<AddedSet>(
+          (leaves) => leavingWith(leaves) !== null,
+          atHome
+        ) ?? "untilHome"
       say({
         // The way out is home's copy: Settings › Home, pairing or Send now.
         tone: "full",
         refusal: toPage(
-          SET_WORDS.noRoom(CONTENT_CACHES.wordSets.cap),
+          SET_WORDS.noRoom[why](CONTENT_CACHES.wordSets.cap),
           "sendHome"
         ),
       })
@@ -988,7 +1006,7 @@ export const HandheldLesson = ({
         }
         addedSets={inUse.length}
         // Just what the cap counts (`countedUnderCap`), so the two agree.
-        onPhoneSets={countedUnderCap(added, readAloud.heldByHome()).rest.length}
+        onPhoneSets={countedUnderCap(added, heldAtHome(readAloud)).rest.length}
         readySets={setCardsOf(readyOnList, resolved.sets)}
         {...(homeSets
           ? {

@@ -9,7 +9,7 @@
  * (`./voice-copy`).
  *
  * Phone to home only. What home holds is what may leave the phone to make
- * room at a store's cap (`notesHeld`, which `./voice-held` hands the stores);
+ * room at a store's cap (`notesAtHome`, which `./voice-held` hands the stores);
  * nothing here lets anything go.
  */
 import type { HomeCall } from "@some-ui/core-utils"
@@ -20,6 +20,7 @@ import {
   sha256Hex,
 } from "@some-ui/core-utils"
 import type { Soundbite } from "@some-ui/soundbites"
+import type { HomeHolds } from "@some-ui/voice-capture"
 
 import type { LeetypeTakeNote } from "@/lib/leetype-takes"
 
@@ -27,7 +28,7 @@ import { pairing } from "./index"
 import type { EachSent, LogReport } from "./leetype-log"
 import { sendEach } from "./leetype-log"
 import type { Sent } from "./sent"
-import { heldUnder } from "./sent"
+import { homeHolds, sentUnder } from "./sent"
 
 /** What home's `PUT /study-notes/:kind/:id` takes as `kind`. */
 export type NoteKind = "soundbite" | "leetype"
@@ -114,8 +115,7 @@ export async function sendNotes(
  * Whether the paired home holds each note of `kind`, as this phone last
  * heard: none while unpaired. One reading, made once per look at a store.
  */
-export function notesHeld(kind: NoteKind): (id: string) => boolean {
-  const sent = heldUnder(localStorageOrNull(), pairing())
-  if (sent === null) return () => false
-  return (id) => noteKey(kind, id) in sent.notes
+export function notesAtHome(kind: NoteKind): (id: string) => HomeHolds {
+  const sent = sentUnder(localStorageOrNull(), pairing())
+  return (id) => homeHolds(sent, (memory) => noteKey(kind, id) in memory.notes)
 }

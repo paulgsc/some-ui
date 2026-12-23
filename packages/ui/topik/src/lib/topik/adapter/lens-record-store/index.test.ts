@@ -1,14 +1,15 @@
 import { memoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
+import type { HomeHolds } from "@some-ui/voice-capture"
+import { NOT_AT_HOME } from "@topik/lib/topik/adapter/korean-at-home"
 import {
   createLensRecordStore,
   LENS_RECORD_KEY,
   LENS_RECORD_MAX,
   lensRecordForExport,
-  lensRecordHeldByHome,
   onLensRecordWritten,
 } from "@topik/lib/topik/adapter/lens-record-store"
 import type { LensRecordEntry } from "@topik/lib/topik/read-aloud/lens/record"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 // Not VP1's minute: a setup that costs a write an entry must still fail (LR1).
 vi.setConfig({ testTimeout: 5_000 })
@@ -66,14 +67,10 @@ function atTheBound(oldest: string): ReturnType<typeof memoryStorage> {
 }
 
 describe("the lens record store", () => {
-  afterEach(() => {
-    lensRecordHeldByHome(() => (): boolean => false)
-  })
-
   it("keeps every entry however old, and none past the bound while home holds none", () => {
     const storage = atTheBound("old")
     const store = createLensRecordStore(storage)
-    expect(store.full()).toBe(true)
+    expect(store.noRoom()).toBe("untilHome")
     store.add(entry(NOW, { line: "refused" }))
     // A rewrite of an item already kept still lands.
     store.add(entry(NOW - 1, { line: "l1", right: false }))
@@ -86,13 +83,14 @@ describe("the lens record store", () => {
 
   it("makes room at the bound with the earliest entry home holds, and only one it holds (HF5)", () => {
     const storage = atTheBound("oldest")
-    const store = createLensRecordStore(storage)
-    lensRecordHeldByHome(
-      () =>
-        (e): boolean =>
-          e.line === "l5" || e.line === "l9"
-    )
-    expect(store.full()).toBe(false)
+    const store = createLensRecordStore(storage, {
+      ...NOT_AT_HOME,
+      lens:
+        () =>
+        (e): HomeHolds =>
+          e.line === "l5" || e.line === "l9" ? "held" : "notHeld",
+    })
+    expect(store.noRoom()).toBeNull()
     store.add(entry(NOW, { line: "new" }))
     const lines = lensRecordForExport(storage).entries.map((e) => e.line)
     expect(lines).toHaveLength(LENS_RECORD_MAX)
@@ -100,6 +98,24 @@ describe("the lens record store", () => {
     expect(lines).toContain("oldest")
     expect(lines).not.toContain("l9")
     expect(lines).toContain("l5")
+  })
+
+  it("says it is checking while it isn't known what home holds, and lets none go (PO1, #4198)", () => {
+    const storage = atTheBound("oldest")
+    let holds: HomeHolds = "unread"
+    const store = createLensRecordStore(storage, {
+      ...NOT_AT_HOME,
+      lens: () => (): HomeHolds => holds,
+    })
+    expect(store.noRoom()).toBe("checking")
+    store.add(entry(NOW, { line: "new" }))
+    const lines = lensRecordForExport(storage).entries.map((e) => e.line)
+    expect(lines).toContain("oldest")
+    expect(lines).not.toContain("new")
+    holds = "held"
+    expect(store.noRoom()).toBeNull()
+    holds = "notHeld"
+    expect(store.noRoom()).toBe("untilHome")
   })
 
   it("replaces an entry written again for the same item", () => {
@@ -155,19 +171,19 @@ describe("the lens record store", () => {
     const storage = memoryStorage()
     storage.map.set(LENS_RECORD_KEY, '{"version":2,"entries":[]}')
     storage.full = true
-    expect(createLensRecordStore(storage).full()).toBe(true)
+    expect(createLensRecordStore(storage).noRoom()).toBe("notKept")
     storage.full = false
-    expect(createLensRecordStore(storage).full()).toBe(false)
+    expect(createLensRecordStore(storage).noRoom()).toBeNull()
     // Not full only because the copy aside landed.
     expect(storage.map.get(`${LENS_RECORD_KEY}:unreadable:1`)).toBe(
       '{"version":2,"entries":[]}'
     )
     storage.map.clear()
     const store = createLensRecordStore(storage)
-    expect(store.full()).toBe(false)
+    expect(store.noRoom()).toBeNull()
     storage.full = true
     store.add(entry(NOW))
-    expect(store.full()).toBe(true)
+    expect(store.noRoom()).toBe("notKept")
   })
 
   it("exports no entry with a field it does not know", () => {
