@@ -21,7 +21,8 @@
  * - **Nothing leaves before Send.** Each take is kept on the take pattern
  *   with `send: "on-confirm"`, waiting on the phone; Send adds the record,
  *   whole and dated, to the records kept, and only then lets go the takes it
- *   names (`send`'s `release`), and only those (`settle` too).
+ *   names, and each answer's take now that a record joined with another
+ *   phone's doesn't (`owed`), and only those (`send`'s `release`, `settle`).
  * - **One take per answer before Send.** Saying an answer again replaces
  *   its take: once the new one is kept, the one it replaced, which never
  *   left the phone, is deleted for good (`drop`). So, when the screen

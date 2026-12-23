@@ -40,7 +40,6 @@ import {
   itemOf,
   openingItem,
   openingOf,
-  pointItem,
   ticketsIn,
 } from "@rust-rounds/lib/week-play/points"
 import type {
@@ -58,7 +57,7 @@ import type {
   WeekSent,
   WeekState,
 } from "@rust-rounds/lib/week-play/spec"
-import { isClosed } from "@rust-rounds/lib/week-play/spec"
+import { answerItem, isClosed, isSent } from "@rust-rounds/lib/week-play/spec"
 import { ticketLine } from "@rust-rounds/lib/week-play/take-of"
 import type { TicketStanding } from "@rust-rounds/lib/week-play/words"
 import { WEEK_WORDS } from "@rust-rounds/lib/week-play/words"
@@ -117,12 +116,6 @@ type Parts = {
   readonly dispatch: Dispatch
 }
 
-/** The item an answer sent answers: its ticket, or one of its points (RR24). */
-const answerItem = (answer: WeekAnswer): string =>
-  answer.point === undefined
-    ? answer.ticket
-    : pointItem(answer.ticket, answer.point)
-
 /** The answers the last send holds for `ticket`: its own, or its points' (RR24). */
 const sentAnswers = (
   state: WeekState,
@@ -156,20 +149,23 @@ const waitsHere = (
   { machine, state }: Pick<Parts, "machine" | "state">,
   ticket: string
 ): boolean =>
-  machine.spec.items.some(
-    (item) =>
-      itemOf(item).ticket === ticket &&
-      currentTakeOf(state.takes, ticketLine(state.draft.id, item))?.waits ===
-        true
-  )
+  machine.spec.items.some((item) => {
+    if (itemOf(item).ticket !== ticket) return false
+    const take = currentTakeOf(state.takes, ticketLine(state.draft.id, item))
+    // One a send let go that the phone couldn't mark goes on its own.
+    return take?.waits === true && !state.recorded.includes(take.id)
+  })
 
-/** The tickets said, whole or by any point (RR24). */
+/** The tickets said, whole or by any point (RR24), here or in what was sent (#4049). */
 const ticketsSaid = ({
   machine,
   state,
 }: Pick<Parts, "machine" | "state">): ReadonlySet<string> =>
   ticketsIn(
-    machine.spec.items.filter((item) => machine.answered(state, item) !== null)
+    machine.spec.items.filter(
+      (item) =>
+        machine.answered(state, item) !== null || isSent(state.sent, item)
+    )
   )
 
 /** Where a ticket stands: on this phone, sent, or said more since. */
@@ -540,7 +536,13 @@ const Review = (props: Parts & { held: HeldWeek }): JSX.Element => {
       label={label}
       shown={(id, said) => !perPoint || said || itemOf(id).point !== null}
       redoes={(id) => !perPoint || itemOf(id).point !== null}
-      notSaid={() => WORDS.review.notSaid}
+      notSaid={(id) =>
+        machine.answered(state, itemOf(id).ticket) === "said"
+          ? WORDS.points.inWhole
+          : isSent(state.sent, id)
+            ? WORDS.closed.unplayable
+            : WORDS.review.notSaid
+      }
       beforeSend={
         notNear !== null && (
           <p className="text-muted-foreground text-center text-sm">{notNear}</p>
@@ -653,41 +655,42 @@ const ReadBack = (
                 n={i + 1}
                 tracked={false}
               />
-              {mine.length === 0 ? (
-                <p className="text-muted-foreground text-sm">
-                  {WORDS.sent.notAnswered}
-                </p>
-              ) : (
-                mine.map((answer) => {
-                  const row = sentRow(
-                    takeItemView(
-                      snapshot,
-                      state.takes,
-                      machine.answersOf(state, answerItem(answer)),
-                      takes.pattern.options
-                    ),
-                    answer.take
+              {mine.length === 0
+                ? // Home's send isn't here, nor any of this phone's: said above.
+                  (elsewhere === null || last !== null) && (
+                    <p className="text-muted-foreground text-sm">
+                      {WORDS.sent.notAnswered}
+                    </p>
                   )
-                  return (
-                    <div key={answer.take} className="flex flex-col gap-2">
-                      <PointLine ticket={ticket} answer={answer} />
-                      {row === undefined ? (
-                        <p className="text-muted-foreground text-sm">
-                          {WORDS.closed.unplayable}
-                        </p>
-                      ) : (
-                        <TakeRow
-                          row={{ ...row, canRedo: false, canLetGo: false }}
-                          onPlay={() =>
-                            dispatch({ type: "play", take: row.take.id })
-                          }
-                        />
-                      )}
-                      <HeardLine words={heard[answer.take]} />
-                    </div>
-                  )
-                })
-              )}
+                : mine.map((answer) => {
+                    const row = sentRow(
+                      takeItemView(
+                        snapshot,
+                        state.takes,
+                        machine.answersOf(state, answerItem(answer)),
+                        takes.pattern.options
+                      ),
+                      answer.take
+                    )
+                    return (
+                      <div key={answer.take} className="flex flex-col gap-2">
+                        <PointLine ticket={ticket} answer={answer} />
+                        {row === undefined ? (
+                          <p className="text-muted-foreground text-sm">
+                            {WORDS.closed.unplayable}
+                          </p>
+                        ) : (
+                          <TakeRow
+                            row={{ ...row, canRedo: false, canLetGo: false }}
+                            onPlay={() =>
+                              dispatch({ type: "play", take: row.take.id })
+                            }
+                          />
+                        )}
+                        <HeardLine words={heard[answer.take]} />
+                      </div>
+                    )
+                  })}
             </li>
           )
         })}
@@ -744,7 +747,11 @@ const Sent = (
                   return (
                     <div key={answer.take} className="flex flex-col gap-2">
                       <PointLine ticket={ticket} answer={answer} />
-                      {row !== undefined && (
+                      {row === undefined ? (
+                        <p className="text-muted-foreground text-sm">
+                          {WORDS.closed.unplayable}
+                        </p>
+                      ) : (
                         <TakeRow
                           row={row}
                           onPlay={() =>

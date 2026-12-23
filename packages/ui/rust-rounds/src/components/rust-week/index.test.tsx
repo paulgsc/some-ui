@@ -513,7 +513,9 @@ describe("a take per point (RR24)", () => {
     expect(
       screen.getByRole("button", { name: WORDS.points.open(2, "point 2") })
     ).toHaveTextContent(WORDS.points.said)
-    expect(screen.getByText(WORDS.points.count(1, 3))).toBeInTheDocument()
+    expect(
+      screen.getByText(WORDS.points.count(1, 3, false))
+    ).toBeInTheDocument()
 
     press(WORDS.toReview)
     expect(
@@ -523,6 +525,42 @@ describe("a take per point (RR24)", () => {
     expect(
       screen.queryByText(WORDS.ticketLabel(first.id, first.title))
     ).toBeNull()
+  })
+
+  it("says each point of a ticket said whole here is in that take, in the look over", async () => {
+    const storage = inMemoryStorage()
+    const simulated = simulatedPattern({
+      options: { ...ONE_TAKE, send: "on-confirm" },
+    })
+    const [first] = QUILLMOSS_WEEK.tickets
+    if (first === undefined) throw new Error("tickets")
+    // Said whole and sent, as before takes went point by point (RR24).
+    const before = render(<RustWeek ports={ports(storage, simulated)} />)
+    await settle()
+    press(new RegExp(`^${WORDS.ticketLabel(first.id, first.title)}`))
+    const card = screen.getByRole("region", { name: WORDS.cardOf(1, 3) })
+    fireEvent.click(takeButton(card))
+    await settle(2_000)
+    fireEvent.click(takeButton(card))
+    await settle()
+    press(WORDS.toReview)
+    press(WORDS.send(1))
+    await settle()
+    before.unmount()
+
+    render(
+      <RustWeek
+        ports={{
+          ...ports(storage, simulated),
+          week: withPoints(3),
+          perPoint: true,
+        }}
+      />
+    )
+    await settle()
+    press(WORDS.toReviewOf(1, 3))
+    expect(screen.getAllByText(WORDS.points.inWhole)).toHaveLength(3)
+    expect(screen.queryByText(WORDS.closed.unplayable)).toBeNull()
   })
 
   it("sends home a take another phone's newer one stands over, and names no take here as home's (#4049)", async () => {
@@ -571,8 +609,86 @@ describe("a take per point (RR24)", () => {
     expect(weeksSent(storage).list()?.at(-1)?.answers).toMatchObject([
       { ticket: first.id, take: "theirs" },
     ])
+    expect(screen.getByText(WORDS.closed.unplayable)).toBeInTheDocument()
     press(WORDS.backToWeek)
     expect(line()).toHaveTextContent(WORDS.standing.sent)
+  })
+
+  it("reads each point of a ticket another phone answered whole as sent (#4049)", async () => {
+    const storage = inMemoryStorage()
+    const [first] = QUILLMOSS_WEEK.tickets
+    if (first === undefined) throw new Error("tickets")
+    const at = new Date(Date.now()).toISOString()
+    weeksSent(storage).keep(() => [
+      {
+        week: QUILLMOSS_WEEK.id,
+        at,
+        answers: [{ ticket: first.id, take: "theirs", recordedAt: at }],
+        passed: QUILLMOSS_WEEK.tickets.slice(1).map(({ id }) => id),
+      },
+    ])
+    const simulated = simulatedPattern({
+      options: { ...ONE_TAKE, send: "on-confirm" },
+    })
+    render(
+      <RustWeek
+        ports={{
+          ...ports(storage, simulated),
+          week: withPoints(3),
+          perPoint: true,
+        }}
+      />
+    )
+    await settle()
+    press(new RegExp(`^${WORDS.ticketLabel(first.id, first.title)}`))
+    const toVoice = screen.queryByRole("button", {
+      name: WORDS.flow.read.toVoice,
+    })
+    if (toVoice !== null) fireEvent.click(toVoice)
+    expect(screen.queryByText(WORDS.points.notSaid)).toBeNull()
+    screen.getByText(WORDS.points.count(3, 3, true))
+  })
+
+  it("never says a point another phone answered wasn't said: its card, the count and the look over (#4049)", async () => {
+    const storage = inMemoryStorage()
+    const simulated = simulatedPattern({
+      options: { ...ONE_TAKE, send: "on-confirm" },
+    })
+    const [first] = QUILLMOSS_WEEK.tickets
+    if (first === undefined) throw new Error("tickets")
+    const at = new Date(Date.now()).toISOString()
+    weeksSent(storage).keep(() => [
+      {
+        week: QUILLMOSS_WEEK.id,
+        at,
+        answers: [
+          { ticket: first.id, point: 2, take: "theirs", recordedAt: at },
+        ],
+        passed: QUILLMOSS_WEEK.tickets.slice(1).map(({ id }) => id),
+      },
+    ])
+    render(
+      <RustWeek
+        ports={{
+          ...ports(storage, simulated),
+          week: withPoints(3),
+          perPoint: true,
+        }}
+      />
+    )
+    await settle()
+    press(new RegExp(`^${WORDS.ticketLabel(first.id, first.title)}`))
+    const toVoice = screen.queryByRole("button", {
+      name: WORDS.flow.read.toVoice,
+    })
+    if (toVoice !== null) fireEvent.click(toVoice)
+    expect(
+      screen.getByRole("button", { name: WORDS.points.open(2, "point 2") })
+    ).toHaveTextContent(WORDS.points.sent)
+    screen.getByText(WORDS.points.count(1, 3, true))
+    press(WORDS.back)
+    press(WORDS.toReviewOf(1, 3))
+    expect(screen.getAllByText(WORDS.closed.unplayable)).toHaveLength(1)
   })
 
   it("counts a ticket answered by several points once: Sent, the brief, and read back (TC1)", async () => {

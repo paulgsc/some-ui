@@ -52,6 +52,7 @@ import {
   itemOf,
   openingItem,
   openingOf,
+  pointItem,
   weekItems,
 } from "@rust-rounds/lib/week-play/points"
 import { ticketLine } from "@rust-rounds/lib/week-play/take-of"
@@ -188,6 +189,27 @@ export type WeekKind = {
 }
 
 export type WeekState = BundleState<WeekKind>
+
+/** The item an answer sent answers: its ticket, or one of its points (RR24). */
+export const answerItem = (answer: WeekAnswer): string =>
+  answer.point === undefined
+    ? answer.ticket
+    : pointItem(answer.ticket, answer.point)
+
+/**
+ * Whether `sent` holds a take for `item`, said on this phone or another
+ * (#4049); one of the whole ticket answers each of its points (RR24).
+ */
+export const isSent = (sent: WeekSent | null, item: string): boolean => {
+  if (sent === null) return false
+  const n = openingOf(item)
+  if (n !== null) return (sent.opening ?? []).some((each) => each.n === n)
+  const of = itemOf(item)
+  return sent.answers.some(
+    ({ ticket, point }) =>
+      ticket === of.ticket && (point ?? of.point) === of.point
+  )
+}
 
 /** Whether `at` is past the week's deadline. */
 export const isClosed = (week: Pick<Week, "due">, at: string): boolean =>

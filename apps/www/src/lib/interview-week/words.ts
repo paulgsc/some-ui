@@ -344,7 +344,7 @@ export const INTERVIEW_WORDS = {
     again:
       "You sent an earlier take for this. The one here goes when you send again.",
     /** The take sent is another phone's, or one this phone no longer has (#4049). */
-    elsewhere: "Home has a take for this that isn't on this phone.",
+    elsewhere: "The take sent for this isn't on this phone.",
   },
   /** After Send. */
   sent: {

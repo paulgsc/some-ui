@@ -7,8 +7,9 @@
  * (`./rust-rounds`). A week, a paste or an ask counts as home's once home's answer
  * carries it exactly as sent, a sitting once it reads back the same; each is
  * remembered under the pairing (`./sent`), so another home is sent all of it
- * again. A week's send is joined with home's draft of the week before it goes
- * (`./week-sends`, #4049). A refusal counts in the run and goes again with the next, as the
+ * again. A week's send is joined with home's draft of the week before it goes,
+ * and counts as home's too once that draft holds all it says (`./week-sends`,
+ * #4049). A refusal counts in the run and goes again with the next, as the
  * drain's log parts do. The phone lets go of nothing here.
  */
 import type { HomeCall, HomeExchanged, KeyedStorage } from "@some-ui/core-utils"
@@ -151,6 +152,13 @@ export async function sendRustKept(
         join: (draft, theirs, mine, held) =>
           joinHomeDraft(storage, draft, theirs, mine, held),
         read: readSentWeek,
+        moments: ({ answers, opening, handOffs }) => [
+          ...[...answers, ...(opening ?? [])].map((take) => take.recordedAt),
+          ...(handOffs ?? []).flatMap(({ at, cameBack }) => [
+            at,
+            ...(cameBack === undefined ? [] : [cameBack.at]),
+          ]),
+        ],
         held: holds,
         hear: (week) => {
           weeks[weekSendKey(week)] = fingerprintOf(week)

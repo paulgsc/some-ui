@@ -101,7 +101,7 @@ function open(
 const conflict = WEEK_2.questions[1]
 
 describe("the interview week's pages on the phone (IW8)", () => {
-  it("says home has a take that isn't on this phone, said on another (#4049)", async () => {
+  it("says the take sent isn't on this phone, said on another, on its page and once sent (#4049)", async () => {
     const storage = inMemoryStorage()
     interviewSent(storage).keep(() => [
       {
@@ -130,6 +130,32 @@ describe("the interview week's pages on the phone (IW8)", () => {
     await follow(new RegExp(WORDS.step.cues.name))
     screen.getByText(WORDS.home.elsewhere)
     expect(screen.queryByText(WORDS.home.holds)).toBeNull()
+
+    // Another question said here, then the week sent again: the list says
+    // which take isn't here, and never "Not said." of it.
+    cleanup()
+    render(
+      <RoutedInterview
+        ports={() => ports}
+        path="/jobs/interview/q/why-now/say?rung=cues"
+      />
+    )
+    await settle()
+    await say()
+    cleanup()
+    render(<RoutedInterview ports={() => ports} />)
+    await settle()
+    await press(WORDS.toReview)
+    screen.getByText(WORDS.home.elsewhere)
+    expect(screen.getAllByText(WORDS.review.notSaid)).toHaveLength(
+      WEEK_2.questions.length + WEEK_2.cards.length - 2
+    )
+    await press(WORDS.sendAgain(2))
+    screen.getByText(WORDS.sent.title(2))
+    screen.getByText(WORDS.home.elsewhere)
+    expect(screen.getAllByText(WORDS.sent.notSaid)).toHaveLength(
+      WEEK_2.questions.length + WEEK_2.cards.length - 2
+    )
   })
 
   it("climbs today's question, then reads a card and sends the week home", async () => {

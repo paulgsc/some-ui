@@ -339,6 +339,29 @@ describe.each([
     expect(kind.last(a)).toEqual({ [one]: "a-09:00" })
   })
 
+  it.each([
+    ["no draft", false],
+    ["an earlier one", true],
+  ])(
+    "goes to a home with %s though it names a take later than itself",
+    async (_, earlier) => {
+      const home = weekHome()
+      if (earlier) {
+        const b = inMemoryStorage()
+        kind.press(b, "b", "09:30", { [two]: "08:00" })
+        await kind.run(home, b)
+        home.writes = 0
+      }
+      const a = inMemoryStorage()
+      // As said on a phone whose clock is ahead, and carried here by a join.
+      kind.press(a, "b", "10:05", { [one]: "11:00", [two]: "09:00" })
+      expect(await kind.run(home, a)).toEqual({ kind: "synced" })
+      expect(kind.onHome(home)).toEqual({ [one]: "b-11:00", [two]: "b-09:00" })
+      await kind.run(home, a)
+      expect(home.writes).toBe(1)
+    }
+  )
+
   it("sends nothing when home doesn't answer its read, or has closed the week", async () => {
     const home = weekHome()
     const a = inMemoryStorage()

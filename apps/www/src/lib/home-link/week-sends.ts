@@ -13,8 +13,11 @@
  *   carries every ticket, point,
  *   question, card, hand-off and decided fork home's draft held then, each
  *   with the take recorded last; a phone whose answers another send dropped
- *   puts them back at its next run while the week is open; and two phones
- *   with nothing new to say stop sending.
+ *   puts them back at its next run while the week is open; two phones with
+ *   nothing new to say stop sending; and a take here that a send doesn't
+ *   name, another phone's standing over it, goes home with that send, and is
+ *   never deleted on this phone until it has (`owed`, voice-capture's
+ *   `lib/bundle`). No page of a week says an answer its send holds wasn't said.
  * - _Family:_ kind of week (Rust Rounds, interview) × which phone sends
  *   first, and whose send is the later by its own clock × what each holds of
  *   an item (only one side, both with one take newer, both at one moment, the
@@ -24,17 +27,24 @@
  *   answer) and to the phone's own send (its draft whole, or refused) × a
  *   week whose tickets grew since a send × a pick made since the last Send
  *   × what this phone remembers of home, or lost, and a store that
- *   can't keep the join × a send landing between a phone's read and its own.
+ *   can't keep the join × a send landing between a phone's read and its own
+ *   × a take owed home (let go with its Send, or not until the next opening)
+ *   by what comes between (a Redo, a later Send, Delete all, a Send not kept).
  * - _Proof:_ `__tests__/week-sends.test.ts`, two phones on one home in
  *   memory, for both kinds; `@some-ui/rust-rounds`'
- *   `lib/week-play/__tests__/join.test.ts` for a week's own fields.
+ *   `lib/week-play/__tests__/join.test.ts` for a week's own fields;
+ *   voice-capture's `lib/__tests__/bundle.test.ts` "a take another phone's
+ *   newer one stands over" for the takes owed;
+ *   the two weeks' screen tests, "#4049", for what their pages say.
  * - _Tolerance:_ what a send drops because it landed between this phone's
  *   read and its own, or because its phone runs a build from before this, or
  *   because home's record names only one opening take a question, is back once
  *   the phone that said it next runs; after the deadline it is not. A
  *   decision so dropped is not put back, since home holding another then
  *   reads as one made since. Takes are ordered by the clocks of the phones
- *   that made them. A join over home's 16 KiB is refused, as one phone's own
+ *   that made them. An owed take is forgotten where the phone can write neither the draft nor
+ *   the take's mark, and one owed goes home with no send kept where the app
+ *   dies between the two. A join over home's 16 KiB is refused, as one phone's own
  *   send that long is.
  *
  * paulgsc/server#1653 closes the first and the third: a send will name the
@@ -81,6 +91,8 @@ export type WeekSends<S extends Send, D extends Draft<S>> = {
   readonly read: (sent: unknown) => S | null
   /** `mine` joined over home's `sent`, at `mine`'s moment; `held`, whether home had `mine` already. */
   readonly join: (draft: D, sent: S, mine: S, held: boolean) => S
+  /** Every moment `sent` names besides its own: home refuses a send older than one. */
+  readonly moments: (sent: S) => ReadonlyArray<string>
   /** Whether this phone remembers home holding `sent`. */
   readonly held: (sent: S) => boolean
   /** Remembers that home holds `sent`. */
@@ -185,6 +197,13 @@ export async function sendWeeks<S extends Send, D extends Draft<S>>(
           ? mine
           : { ...joined, at: justAfter(sent.at, mine.at) }
     }
+    // A take from a phone whose clock was ahead can be later than the send
+    // that carries it, which home would refuse at every run.
+    const { at } = next
+    const ahead = as
+      .moments(next)
+      .filter((moment) => Date.parse(moment) > Date.parse(at))
+    if (ahead.length > 0) next = { ...next, at: ahead.reduce(justAfter) }
     const stands = await put(path, next)
     if (report.forgotten || report.unreachable) return
     if (stands === null) continue

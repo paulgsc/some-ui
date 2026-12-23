@@ -107,6 +107,11 @@ function recordOf(
 export function weekHome(): WeekHome {
   const drafts = new Map<string, string>()
   const put = (week: string, body: string): HomeAnswer => {
+    // `read_sent`: no take is recorded after its send.
+    const { answers: said }: WeekSent = JSON.parse(body)
+    if (said.some(({ recordedAt }) => Date.parse(recordedAt) > atOf(body))) {
+      return { status: 422, body: "{}" }
+    }
     // `read_sent`: a send names each of the week's tickets, before its moment
     // is looked at.
     if (week.startsWith("/rust-weeks/")) {

@@ -3,8 +3,8 @@
  * record, the weeks home holds come to this phone
  * (`lib/interview-week/home`'s `exchangeInterviewWeeks`), then the latest send
  * of each open week goes home, joined with home's draft of the week
- * (`./week-sends`, #4049), one `PUT /interview-weeks/:id/sent` each. A send counts as home's once home's answer carries it
- * exactly as sent (`{change, sent}`, paulgsc/server#847), remembered under the
+ * (`./week-sends`, #4049), one `PUT /interview-weeks/:id/sent` each. A send
+ * counts as home's once home's draft holds all it says, remembered under the
  * pairing (`./sent`), so another home is sent it again. A refusal counts in
  * the run and goes again with the next. The phone lets go of nothing here.
  */
@@ -78,6 +78,8 @@ export async function sendInterviews(
         draft: interviewDraft,
         join: ({ asks }, theirs, mine) => joinInterviews(theirs, mine, asks),
         read: readInterviewSent,
+        moments: ({ answers, reads }) =>
+          [...answers, ...reads].map((take) => take.recordedAt),
         held: (sent) =>
           heard[weekSendKey(sent)] === fingerprintOf(sent) ||
           holdsInterviewSend(memory, sent),

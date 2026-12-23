@@ -101,7 +101,10 @@ export type TicketStanding =
   | "open"
   | "said"
   | "sent"
-  /** Sent before, and said more since, on this phone (RR22). */
+  /**
+   * Sent before, with a take on this phone that hasn't gone: said since
+   * (RR22), or before a newer one from another phone (#4049).
+   */
   | "resaid"
   | "unanswered"
 
@@ -151,7 +154,7 @@ export const WEEK_WORDS = {
     open: "Not said",
     said: "Said, on this phone",
     sent: "Sent",
-    resaid: "Said more since, on this phone until you send",
+    resaid: "Sent, with another take on this phone until you send",
     unanswered: "Not answered",
   } satisfies Record<TicketStanding, string>,
   /** What a ticket's program did, in a word, once home ran it. */
@@ -177,14 +180,17 @@ export const WEEK_WORDS = {
     unsaidFirst: "Unsaid first",
     /** A point with no take; RR29 (#3257) words it "Going with the recommended". */
     notSaid: "Not said",
+    /** Sent, by a take that isn't on this phone (#4049). */
+    sent: "Sent",
     inWhole: "In the whole take",
     /** A point's line, folded: its number, for assistive tech. */
     open: (n: number, to: string): string => `Point ${n}: ${to}`,
     whole: "One take for the whole ticket",
     wholeLine:
       "Recorded before takes went point by point. Home weighs it as one take for the whole ticket, as before.",
-    count: (said: number, of: number): string =>
-      `${said} of ${of} ${of === 1 ? "point" : "points"} said · all on this phone until you send`,
+    /** `sent`, once the week was: some of them are home's then. */
+    count: (said: number, of: number, sent: boolean): string =>
+      `${said} of ${of} ${of === 1 ? "point" : "points"} said${sent ? "" : " · all on this phone until you send"}`,
     pointOf: (n: number, of: number): string => `Point ${n} of ${of}`,
     others: (n: number): string => `${n} other ${n === 1 ? "point" : "points"}`,
     opensAgain: "Opens again when you stop",
@@ -237,7 +243,7 @@ export const WEEK_WORDS = {
     again:
       "You sent an earlier take for this ticket. The one here goes when you send again.",
     /** The take sent is another phone's, or one this phone no longer has (#4049). */
-    elsewhere: "Home has a take for this ticket that isn't on this phone.",
+    elsewhere: "The take sent for this ticket isn't on this phone.",
   },
   /** After Send. */
   sent: {
