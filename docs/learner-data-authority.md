@@ -798,7 +798,8 @@ declared (checked by reading every call site and by the tests named).
   or of `/shelf/topik/:key` per ask, lets anything but
   `lib/shelf-home/index.ts` call it, or has that ask but as a screen showing
   the shelf opens, as the app comes back to the front, or, for a kept body,
-  on the tap that plays it;
+  after that read, once for each the phone doesn't cache, or on the tap that
+  plays it;
   one that has `logs-read.ts` send anything but one `GET` of
   `/leetype/sessions`, `/leetype/sessions/:session/events`,
   `/rust-round-log/sessions` or `/rust-round-log/sessions/:id` per ask,

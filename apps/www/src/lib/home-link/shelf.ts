@@ -1,8 +1,8 @@
 /**
  * The shelf part of the one drain (`./drain`, LA15): what this phone kept,
  * copied to the paired home's shelf (paulgsc/server `handlers/shelf.rs`),
- * one PUT per item (LA8), and the phone keeps its own: kept items are for
- * studying again, not an archive. What the owner removed by hand goes before
+ * one PUT per item (LA8). Once home lists an item, the phone keeps it only in
+ * its cache of home's (`lib/shelf-home/settle`). What the owner removed by hand goes before
  * it (`./shelf-removals`), and what home holds is read back by the shelf
  * itself (`lib/shelf-home`).
  *

@@ -22,7 +22,7 @@ export function koreanPorts(
     Promise.resolve({ going: [], onPhone: () => true })
   return {
     sendRemovals: () => Promise.resolve(),
-    read: () => Promise.resolve({ local: [], kept: [] }),
+    read: () => Promise.resolve({ local: [], kept: [], cached: [] }),
     logGoing: () => Promise.resolve([]),
     studioGoing: () => Promise.resolve(NO_STUDIO),
     reflectionsGoing: () => [],

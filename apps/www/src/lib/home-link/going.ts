@@ -17,6 +17,7 @@ import type { KoreanEntry } from "@some-ui/topik"
 import { deviceBackend } from "@/lib/device-backend/boot"
 import type { Kept } from "@/lib/device-backend/handlers/shelf"
 import { everyKept } from "@/lib/device-backend/handlers/shelf"
+import { everyCached } from "@/lib/device-backend/shelf-cache"
 import type { PendingAsk } from "@/lib/scene-ask"
 import { sceneAsks } from "@/lib/scene-ask"
 import { phoneSceneVoice } from "@/lib/scene-voice"
@@ -50,10 +51,14 @@ import {
 export async function readPhone(): Promise<{
   local: Array<SessionRecord>
   kept: Array<Kept>
+  cached: ReadonlyArray<string>
 }> {
   const local = await sessionsRepository.list()
   const { context } = await deviceBackend()
-  return { local, kept: await everyKept(context.db) }
+  // The phone's own first: an item moving to the cache between the two reads
+  // is in both.
+  const kept = await everyKept(context.db)
+  return { local, kept, cached: await everyCached(context.db) }
 }
 
 /**

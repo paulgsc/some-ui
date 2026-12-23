@@ -91,7 +91,7 @@ export const SIGN_OUT = {
   button: "Sign out of home",
   ask: (host: string): string => `Sign out of home at ${host}?`,
   keeps: [
-    "This phone keeps everything it holds.",
+    "This phone keeps what you made on it. Korean lessons home already has leave this phone's list, and come back once it pairs with this home again.",
     "Home keeps everything already sent to it.",
     "From now on, what you do stays on this phone until it pairs again.",
   ],

@@ -280,7 +280,7 @@ describe("DeviceSection's Home server block", () => {
     expect(home.sent).toEqual([])
     expect(screen.getByText("Sign out of home at home.example?")).toBeTruthy()
     expect(
-      screen.getByText("This phone keeps everything it holds.")
+      screen.getByText(/^This phone keeps what you made on it\./)
     ).toBeTruthy()
     expect(
       screen.getByText("Home keeps everything already sent to it.")

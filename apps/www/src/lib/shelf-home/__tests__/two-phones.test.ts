@@ -17,9 +17,15 @@ import { openDeviceBackend } from "@/lib/device-backend/backend"
 import { everyKept } from "@/lib/device-backend/handlers/shelf"
 import type { DeviceBackend } from "@/lib/device-backend/interceptor"
 import { createDeviceFetch } from "@/lib/device-backend/interceptor"
+import { everyCached, shelfCache } from "@/lib/device-backend/shelf-cache"
 import { drainHome } from "@/lib/home-link/drain"
 import { readSent, rememberSent } from "@/lib/home-link/sent"
-import { removalsWaiting, sendRemovals } from "@/lib/home-link/shelf-removals"
+import {
+  noteRemoved,
+  removalsUnder,
+  removalsWaiting,
+  sendRemovals,
+} from "@/lib/home-link/shelf-removals"
 import { NO_STUDIO } from "@/lib/home-link/studio-log"
 import { createShelfClient } from "@/lib/shelf-client"
 import {
@@ -28,6 +34,7 @@ import {
   shelfHeldAsIs,
   shelfWithHome,
 } from "@/lib/shelf-home"
+import { createSettler } from "@/lib/shelf-home/settle"
 
 const BASE = "https://home.example/api/v1"
 let clock = Date.parse("2026-12-23T18:00:00Z")
@@ -79,30 +86,70 @@ type Phone = {
   drain: () => ReturnType<typeof drainHome>
   read: () => Promise<void>
   sees: () => Promise<ReadonlyArray<string>>
-  /** The rows this phone's own database holds. */
+  /** What it caches of home's, bodies included. */
+  cached: () => Promise<ReadonlyArray<string>>
+  /** What it keeps that home doesn't hold: its own rows. */
   rows: () => Promise<ReadonlyArray<string>>
   waiting: () => number
   storage: ReturnType<typeof inMemoryStorage>
+  backend: DeviceBackend
+  link: {
+    isAway: boolean
+    /** Runs once, as home's next kept body is on its way back. */
+    meanwhile: (() => Promise<void>) | null
+    /** Runs once, as home's next list is on its way back. */
+    listing: (() => Promise<void>) | null
+  }
 }
 
-async function phone(pairing: string | null): Promise<Phone> {
-  const backend = await open()
-  const storage = inMemoryStorage()
+/** A phone paired as `pairing`; `was`, the same phone before, its app started again or paired anew. */
+async function phone(pairing: string | null, was?: Phone): Promise<Phone> {
+  const backend = was?.backend ?? (await open())
+  const storage = was?.storage ?? inMemoryStorage()
+  const link: Phone["link"] = {
+    isAway: false,
+    meanwhile: null,
+    listing: null,
+  }
   const transport = fetchOf(backend)
   const own = createShelfClient("topik", (route, init) =>
     transport(`${BASE}${route}`, init)
   )
   if (own === undefined) throw new Error("no shelf")
   const id = pairing ?? "none"
+  const cache = shelfCache(() => Promise.resolve(backend.context))
+  const bodyAtHome = async (key: string): Promise<string | null> => {
+    if (link.isAway) return null
+    const answer = await send("GET", `/shelf/topik/${key}`)
+    const run = link.meanwhile
+    link.meanwhile = null
+    await run?.()
+    return answer.status === 200 ? answer.body : null
+  }
+  const settler = createSettler({
+    cache,
+    own: async () => (await own.list()).items,
+    removals: (under) => removalsUnder(storage, under),
+    bodyAtHome,
+  })
   const copy = shelfCopy({
     key: "copy",
     storage: () => storage,
-    ask: async () => ({
-      kind: "answered",
-      answer: await send("GET", "/shelf/topik"),
-    }),
+    ask: async () => {
+      if (link.isAway) return { kind: "unreachable" }
+      const answer = await send("GET", "/shelf/topik")
+      const run = link.listing
+      link.listing = null
+      await run?.()
+      return { kind: "answered", answer }
+    },
+    heard: settler.heard,
     heldAsIs: async () =>
-      shelfHeldAsIs((await own.list()).items, readSent(storage, id)),
+      shelfHeldAsIs(
+        (await own.list()).items,
+        readSent(storage, id),
+        pairing === null ? [] : await cache.items(id)
+      ),
     inFront: () => true,
     pairing: () =>
       pairing === null ? { kind: "unpaired" } : { kind: "paired", id },
@@ -113,21 +160,24 @@ async function phone(pairing: string | null): Promise<Phone> {
     storage: () => storage,
     pairing: () => Promise.resolve(pairing),
     copy,
-    body: async (key) => {
-      const answer = await send("GET", `/shelf/topik/${key}`)
-      if (answer.status !== 200) throw new Error("not given")
-      const body: unknown = JSON.parse(answer.body)
-      return body
-    },
+    cache,
+    settler,
+    body: bodyAtHome,
     removal: (key) => (pairing === null ? null : removeEverywhere(key)),
   })
   return {
     shelf,
+    backend,
+    link,
     removes: async (key): Promise<void> => {
       const row = (await shelf.list()).items.find((item) => item.key === key)
       await shelf.remove(key, row?.contentHash ?? "")
     },
-    read: copy.refresh,
+    read: async (): Promise<void> => {
+      await copy.refresh()
+      await settler.read()
+    },
+    cached: async () => (await cache.items(id)).map((item) => item.key),
     sees: async () => (await shelf.list()).items.map((item) => item.key).sort(),
     rows: async () => (await everyKept(backend.context.db)).map((k) => k.key),
     waiting: () => removalsWaiting(storage, id),
@@ -140,6 +190,7 @@ async function phone(pairing: string | null): Promise<Phone> {
         read: async () => ({
           local: [],
           kept: await everyKept(backend.context.db),
+          cached: await everyCached(backend.context.db),
         }),
         logGoing: () => Promise.resolve([]),
         studioGoing: () => Promise.resolve(NO_STUDIO),
@@ -165,6 +216,223 @@ const settle = async (...phones: ReadonlyArray<Phone>): Promise<void> => {
   for (const p of phones) await p.read()
 }
 
+describe("HS8: the phone keeps what home doesn't hold, and a cache of what it does", () => {
+  it("never lets a kept item go before home has answered that it holds it, whatever comes first", async () => {
+    const steps = ["reads", "sends", "other reads", "other sends"] as const
+    for (const order of orderings<(typeof steps)[number]>(steps)) {
+      const said = order.join(", ")
+      home = await open()
+      const [a, b] = [await phone("a"), await phone("b")]
+      await a.shelf.keep("cafe", '{"v":1}')
+      await b.shelf.keep("park", '{"v":2}')
+      let isSent = false
+      for (const step of order) {
+        const p = step.startsWith("other") ? b : a
+        await (step.endsWith("sends") ? p.drain() : p.read())
+        isSent ||= step === "sends"
+        expect(await a.shelf.read("cafe"), said).toEqual({ v: 1 })
+        const here = [await a.rows(), await a.cached()].map((keys) =>
+          keys.includes("cafe")
+        )
+        // In one place at any moment, and its own until home answered.
+        expect(here.filter(Boolean), said).toHaveLength(1)
+        if (!isSent) expect(here[0], said).toBe(true)
+      }
+      await settle(a, b)
+      expect(await a.rows(), said).toEqual([])
+      expect([...(await b.cached())].sort(), said).toEqual(["cafe", "park"])
+    }
+  })
+
+  it("plays every kept item away from home, the other phone's too, and reads each from home once", async () => {
+    const [a, b] = [await phone("a"), await phone("b")]
+    await b.shelf.keep("cafe", '{"v":1}')
+    await settle(b, a)
+    await a.read()
+    expect(asked.filter((ask) => ask === "GET /shelf/topik/cafe")).toHaveLength(
+      1
+    )
+    asked = []
+    expect(await a.shelf.read("cafe")).toEqual({ v: 1 })
+    expect(asked).toEqual([])
+  })
+
+  it("leaves on home a body that isn't what home's list says it is", async () => {
+    const [a, b] = [await phone("a"), await phone("b")]
+    await b.shelf.keep("cafe", '{"v":1}')
+    await b.drain()
+    await home.context.db.run("UPDATE learner_shelf SET body = ?", ["{}"])
+    await a.read()
+    expect(await a.sees()).toEqual(["cafe"])
+    expect(await a.cached()).toEqual([])
+  })
+
+  it("never shows, or keeps, one removed by hand while its body is read; and kept again, it stays", async () => {
+    const [a, b] = [await phone("a"), await phone("b")]
+    await b.shelf.keep("cafe", "{}")
+    await b.drain()
+    a.link.meanwhile = (): Promise<void> => a.removes("cafe")
+    await a.read()
+    expect(await a.cached()).toEqual([])
+    expect(await a.sees()).toEqual([])
+    await a.read()
+    expect(await a.sees()).toEqual([])
+    // Not listed, so keeping it again is a keep of its own, not "unchanged".
+    await a.shelf.keep("cafe", "{}")
+    expect(a.waiting()).toBe(0)
+    await settle(a, b)
+    expect(await onHome()).toEqual(["cafe {}"])
+    expect(await a.sees()).toEqual(["cafe"])
+  })
+
+  it("removes one whichever moment it moves to the cache, and after an app closed halfway", async () => {
+    for (let ticks = 0; ticks < 120; ticks += 1) {
+      home = await open()
+      const a = await phone("a")
+      await a.shelf.keep("cafe", "{}")
+      await a.drain()
+      const reading = a.read()
+      for (let i = 0; i < ticks; i += 1) await Promise.resolve()
+      await a.removes("cafe")
+      await reading
+      expect(await a.sees(), String(ticks)).toEqual([])
+      await settle(a)
+      expect(await onHome(), String(ticks)).toEqual([])
+      expect([await a.rows(), await a.cached()], String(ticks)).toEqual([
+        [],
+        [],
+      ])
+    }
+    const a = await phone("a")
+    await a.shelf.keep("cafe", "{}")
+    await settle(a)
+    const item = (await a.shelf.list()).items.find(({ key }) => key === "cafe")
+    if (item === undefined) throw new Error("it is cached")
+    // The removal was noted, and the app closed before the cache let it go.
+    noteRemoved(a.storage, "a", item, true)
+    const again = await phone("a", a)
+    expect(await again.sees()).toEqual([])
+    await again.read()
+    expect(await again.cached()).toEqual([])
+  })
+
+  it("keeps, and sends, one removed and kept again while an older list of home's is on its way", async () => {
+    const a = await phone("a")
+    await a.shelf.keep("cafe", "{}")
+    await settle(a)
+    a.link.listing = async (): Promise<void> => {
+      await a.removes("cafe")
+      await a.drain()
+      await a.shelf.keep("cafe", "{}")
+    }
+    await a.read()
+    expect(await a.rows()).toEqual(["cafe"])
+    await settle(a)
+    await a.read()
+    expect(await onHome()).toEqual(["cafe {}"])
+    expect(await a.sees()).toEqual(["cafe"])
+  })
+
+  it("keeps one kept again as its own while home still lists what is being removed", async () => {
+    const a = await phone("a")
+    await a.shelf.keep("cafe", "{}")
+    await settle(a)
+    await a.removes("cafe")
+    await a.shelf.keep("cafe", "{}")
+    // Home lists the removed one yet, with the same bytes.
+    await a.read()
+    expect(await a.rows()).toEqual(["cafe"])
+    await settle(a)
+    expect(await a.cached()).toEqual(["cafe"])
+    expect(await onHome()).toEqual(["cafe {}"])
+  })
+
+  it("shows the newer keep of a name, not what an older pairing cached under it", async () => {
+    const a = await phone("a")
+    await a.shelf.keep("cafe", '{"v":1}')
+    await settle(a)
+    const away = await phone(null, a)
+    await away.shelf.keep("cafe", '{"v":2}')
+    home = await open()
+    const anew = await phone("anew", away)
+    for (let i = 0; i < 3; i += 1) {
+      await settle(anew)
+      expect(await anew.shelf.read("cafe")).toEqual({ v: 2 })
+    }
+    expect(await onHome()).toEqual(['cafe {"v":2}'])
+  })
+
+  it("moves nothing on what it remembers alone, home not answering", async () => {
+    const a = await phone("a")
+    await a.shelf.keep("cafe", "{}")
+    await a.drain()
+    a.link.isAway = true
+    await a.read()
+    expect(await a.rows()).toEqual(["cafe"])
+    // Home lost it, and answers: the phone's own stays, unsent as home sees it.
+    home = await open()
+    a.link.isAway = false
+    await a.read()
+    expect(await a.rows()).toEqual(["cafe"])
+  })
+
+  it("sends a home that doesn't have them the items cached under another pairing, and keeps the ones it has", async () => {
+    const a = await phone("a")
+    await a.shelf.keep("cafe", "{}")
+    await a.shelf.keep("park", "{}")
+    await settle(a)
+    expect(await a.rows()).toEqual([])
+    // Another home, holding one of the two.
+    home = await open()
+    const other = await phone("other")
+    await other.shelf.keep("park", "{}")
+    await other.drain()
+    const anew = await phone("anew", a)
+    anew.link.isAway = true
+    await anew.read()
+    // Nothing goes before that home has answered.
+    expect(
+      await a.backend.context.db.all("SELECT key FROM device_shelf_copy")
+    ).toHaveLength(2)
+    anew.link.isAway = false
+    await anew.read()
+    expect(await anew.rows()).toEqual(["cafe"])
+    expect(await anew.cached()).toEqual(["park"])
+    await settle(anew)
+    expect([...(await onHome())].sort()).toEqual(["cafe {}", "park {}"])
+  })
+
+  it("asks for a body it has no room for once, until the app starts again", async () => {
+    const [a, b] = [await phone("a"), await phone("b")]
+    await b.shelf.keep("cafe", '{"v":1}')
+    await b.drain()
+    a.backend.context.budget = { quotaBytes: 1 }
+    await a.read()
+    await a.read()
+    expect(asked.filter((ask) => ask === "GET /shelf/topik/cafe")).toHaveLength(
+      1
+    )
+    expect(await a.sees()).toEqual(["cafe"])
+    expect(await a.shelf.read("cafe")).toEqual({ v: 1 })
+  })
+
+  it("lets go of what home no longer lists", async () => {
+    const [a, b] = [await phone("a"), await phone("b")]
+    await a.shelf.keep("cafe", "{}")
+    await a.shelf.keep("park", "{}")
+    await settle(a, b)
+    await b.removes("cafe")
+    await settle(b, a)
+    expect(await a.cached()).toEqual(["park"])
+    await b.removes("park")
+    await b.drain()
+    // Away from home since: A still plays it until it hears.
+    expect(await a.shelf.read("park")).toEqual({})
+    await a.read()
+    expect(await a.cached()).toEqual([])
+  })
+})
+
 describe("HS3: Korean's shelf across two phones", () => {
   it("shows and plays on one phone what the other kept", async () => {
     const [a, b] = [await phone("a"), await phone("b")]
@@ -177,8 +445,16 @@ describe("HS3: Korean's shelf across two phones", () => {
     asked = []
     expect(await a.shelf.read("cafe")).toEqual({ at: "the cafe" })
     expect(asked).toEqual([])
-    // Neither phone took the other's into its own database.
-    expect(await b.rows()).toEqual(["picnic"])
+    // Home holds both, so neither phone keeps one of its own; both are cached.
+    for (const p of [a, b]) {
+      expect(await p.rows()).toEqual([])
+      expect([...(await p.cached())].sort()).toEqual(["cafe", "picnic"])
+      // What Settings counts of its own on home still counts it.
+      await p.drain()
+      expect(
+        Object.keys(readSent(p.storage, p === a ? "a" : "b").shelf)
+      ).toHaveLength(1)
+    }
   })
 
   it("holds a removal on home and both phones, whichever phone made it and in every order", async () => {
@@ -219,8 +495,9 @@ describe("HS3: Korean's shelf across two phones", () => {
   it("removes what shows alone, never this phone's own of that name an older build sent over", async () => {
     const a = await phone("a")
     await a.shelf.keep("cafe", '{"v":1}')
-    await settle(a)
-    // As an older build on the other phone did: home holds its item instead.
+    await a.drain()
+    // As an older build on the other phone did, before A read home again:
+    // home holds its item instead.
     await send("PUT", "/shelf/topik/cafe", '{"v":2}')
     await a.read()
     expect(await a.shelf.read("cafe")).toEqual({ v: 2 })
@@ -283,8 +560,8 @@ describe("HS3: Korean's shelf across two phones", () => {
     await b.removes("cafe")
     await settle(b, a)
     expect(await a.sees()).toEqual([])
-    expect(await a.rows()).toEqual(["cafe"])
-    // A still has the row; keeping it again is a keep of its own.
+    expect(await a.rows()).toEqual([])
+    expect(await a.cached()).toEqual([])
     await a.shelf.keep("cafe", "{}")
     expect(await a.sees()).toEqual(["cafe"])
     await settle(a, b)

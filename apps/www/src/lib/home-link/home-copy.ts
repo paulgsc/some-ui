@@ -158,8 +158,17 @@ export type CopySpec<P, C> = ReadSpec<P, C> &
   }
 
 /** What a doc's copy is told about it. */
-export type DocSpec<P> = Omit<ReadSpec<P, null>, "pages" | "readThrough"> &
+export type DocSpec<P> = Omit<
+  ReadSpec<P, null>,
+  "pages" | "readThrough" | "heard"
+> &
   KeepSpec & {
+    /** Told each answer, as a log's is, and the `heldAsIs` taken before it was asked for. */
+    readonly heard?: (
+      answer: ReadonlyArray<Held>,
+      under: string,
+      heldAsIs: AsIs
+    ) => Promise<void>
     /** Every page of the kind: a doc is read whole, each time. */
     readonly pages: ReadonlyArray<P>
     /** The key by which home's record and the phone's own are one. */
@@ -354,10 +363,24 @@ export function homeCopy<P, C>(spec: CopySpec<P, C>): HomeCopy {
 
 /** A doc's copy, kept under `spec.key`. */
 export function homeDocs<P>(spec: DocSpec<P>): HomeDocs {
+  const { heard, ...rest } = spec
+  // One read runs at a time, so this is the one the answer being heard is of.
+  let before: AsIs = {}
   const { shown, subscribe, refresh } = copyOf<P, null>(
-    { ...spec, pages: () => spec.pages, readThrough: () => null },
+    {
+      ...rest,
+      ...(heard === undefined
+        ? {}
+        : {
+            heard: (answer, under): Promise<void> =>
+              heard(answer, under, before),
+          }),
+      pages: () => spec.pages,
+      readThrough: () => null,
+    },
     async (page) => {
       const heldAsIs = await spec.heldAsIs()
+      before = heldAsIs ?? {}
       return heldAsIs === null
         ? null
         : (was, answer): Copy<null> =>

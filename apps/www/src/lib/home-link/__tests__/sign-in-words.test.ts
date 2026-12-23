@@ -168,7 +168,9 @@ describe("the sign-in mark's words", () => {
       // Neither deletes anything, so neither says it does.
       expect(word).not.toMatch(/\bdelet|\berase|\bremov|\bwipe/i)
     }
-    expect(SIGN_OUT.keeps.join(" ")).toMatch(/this phone keeps everything/i)
+    expect(SIGN_OUT.keeps.join(" ")).toMatch(
+      /this phone keeps what you made on it/i
+    )
     expect(SIGN_OUT.keeps.join(" ")).toMatch(/home keeps everything/i)
   })
 })
