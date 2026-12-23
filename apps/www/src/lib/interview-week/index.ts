@@ -13,8 +13,8 @@
  * No set-aside marks: a take here is let go only by the week's Delete, Redo
  * or clean-up before Send, for good, and only while it waits. A take's
  * audio leaves this phone while home keeps it for good, a read's once home
- * holds it and a question's once its week has closed
- * (`lib/home-link/interview-audio`, IA1; #3997), the take staying listed and
+ * lists it and a question's once its week has closed
+ * (`lib/home-link/week-audio`, IA1; #3997), the take staying listed and
  * playing from home after (`audioLeaves`, LG1).
  */
 import type { InterviewWeek } from "@some-ui/interview-week"

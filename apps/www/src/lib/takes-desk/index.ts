@@ -105,6 +105,8 @@ type DeskShelf = {
   readonly kept: () => ReadonlyArray<Take>
   /** How many takes the desk holds against its cap, waiting ones included. */
   readonly held: () => number
+  /** The ids of the audio on this phone. */
+  readonly stored: () => Promise<ReadonlyArray<string>>
   /** A take's audio, or null when it is gone. */
   readonly audio: (id: string) => Promise<Blob | null>
   /**
@@ -423,6 +425,7 @@ function desk<R extends Runtime>(
     keptOn: (line, since): string | null => keptOn(takes.read(), line, since),
     kept: () => takes.read().filter(sent),
     held: () => takes.read().length,
+    stored: () => sound().ids(),
     audio: (id) => sound().get(id),
     keptWhere: (next): void => {
       where = next

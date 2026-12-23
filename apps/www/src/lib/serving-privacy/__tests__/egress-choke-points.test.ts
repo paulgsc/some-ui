@@ -419,8 +419,8 @@ const AUDIO_SENDS = [['"GET"', "audioPath(id)"]]
 /** IA2: what the voice lane asks of an interview take home refuses. */
 const WENT_AT_CLOSE = "lib/home-link/went-at-close.ts"
 
-/** IA1: what the interview lane asks before a question's recording leaves. */
-const INTERVIEW_AUDIO = "lib/home-link/interview-audio.ts"
+/** IA1: what each week's lane asks before a take's recording leaves. */
+const WEEK_AUDIO = "lib/home-link/week-audio.ts"
 
 /** LA8, MD2: the read of what home keeps, and the one request it may send. */
 const KEPT_READ = "lib/home-link/kept-read.ts"
@@ -1104,7 +1104,7 @@ describe("LA8: the phone reaches home through one module", () => {
         /from "\.\/kept-read"|from "@\/lib\/home-link\/kept-read"/.test(read(f))
       )
     expect(readers.sort()).toEqual([
-      INTERVIEW_AUDIO,
+      WEEK_AUDIO,
       WENT_AT_CLOSE,
       "lib/my-data/index.ts",
     ])
@@ -1114,13 +1114,11 @@ describe("LA8: the phone reaches home through one module", () => {
     expect(read(WENT_AT_CLOSE)).toContain(
       'import { keptPath } from "./kept-read"'
     )
-    expect(sendCalls(INTERVIEW_AUDIO, read(INTERVIEW_AUDIO)).sort()).toEqual([
+    expect(sendCalls(WEEK_AUDIO, read(WEEK_AUDIO)).sort()).toEqual([
       ['"GET"', "`${weekPath(week)}/record`"],
-      ['"GET"', 'keptPath("interview", next)'],
+      ['"GET"', "keptPath(of, next)"],
     ])
-    expect(read(INTERVIEW_AUDIO)).toContain(
-      'import { keptPath } from "./kept-read"'
-    )
+    expect(read(WEEK_AUDIO)).toContain('import { keptPath } from "./kept-read"')
   })
 
   it("sends nothing from the read of the takes home keeps but one GET of /voice-notes/takes, and only Takes on home reads it (ST32)", () => {

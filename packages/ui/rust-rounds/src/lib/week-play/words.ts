@@ -216,7 +216,7 @@ export const WEEK_WORDS = {
     unchanged:
       "Home already holds the week as it is. Say a ticket, or say one again, to send it again.",
     closed:
-      "The week closed at its deadline, so these takes can't count. They stay on this phone.",
+      "The week closed at its deadline, so these takes can't count. They are kept.",
   },
   /** Why the week is kept rather than sent, where home is out of reach. */
   notNear: {

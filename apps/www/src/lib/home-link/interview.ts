@@ -6,14 +6,14 @@
  * (`./week-sends`, #4049), one `PUT /interview-weeks/:id/sent` each. A send
  * counts as home's once home's draft holds all it says, remembered under the
  * pairing (`./sent`), so another home is sent it again. A refusal counts in
- * the run and goes again with the next. Last, the audio of a closed week's
- * takes home says it keeps leaves this phone (`./interview-audio`, IA1).
+ * the run and goes again with the next. Last, the audio of each take
+ * home says it keeps leaves this phone (`./week-audio`, IA1).
  */
 import type { HomeCall, HomeExchanged, KeyedStorage } from "@some-ui/core-utils"
 import type { HomeHolds } from "@some-ui/voice-capture"
 import { addStanding, weekSendKey } from "@some-ui/voice-capture"
 
-import { interviewDesk, phoneInterviews } from "@/lib/interview-week"
+import { phoneInterviews } from "@/lib/interview-week"
 import type { InterviewDraft, InterviewGoing } from "@/lib/interview-week/home"
 import {
   exchangeInterviewWeeks,
@@ -29,8 +29,8 @@ import { exchangeJobs } from "@/lib/jobs/home"
 import { browserLocalStorage } from "@/lib/tenant/storage"
 
 import { pairing } from "./index"
-import { letGoQuestions } from "./interview-audio"
 import { emptyLogReport, sentOutcome } from "./leetype-log"
+import { letGoInterviewWeek } from "./phone-week-audio"
 import type { Sent } from "./sent"
 import {
   fingerprintOf,
@@ -39,7 +39,6 @@ import {
   rememberSent,
   sentUnder,
 } from "./sent"
-import { heldIds } from "./voice-held"
 import { sendWeeks } from "./week-sends"
 
 /** Whether `memory` says home holds `sent`, one send of a week, as it is. */
@@ -115,16 +114,7 @@ async function exchangeInterview(
     pairing
   )
   if (sent.kind === "synced") {
-    await letGoQuestions(
-      {
-        desk: interviewDesk,
-        holds: heldIds(),
-        weeks: phoneInterviews().held(),
-        storage: browserLocalStorage,
-        now: Date.now(),
-      },
-      send
-    )
+    await letGoInterviewWeek(send, pairing)
   }
   return sent
 }

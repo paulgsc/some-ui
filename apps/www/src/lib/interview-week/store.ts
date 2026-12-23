@@ -26,7 +26,7 @@ const WEEKS_KEY = "some-ui:interview-week.weeks"
 const DRAFTS_KEY = "some-ui:interview-week.drafts"
 export const SENT_KEY = "some-ui:interview-week.sent"
 const LADDER_KEY = "some-ui:interview-week.ladder"
-const SETTLED_KEY = "some-ui:interview-week.recordings-settled"
+const WENT_KEY = "some-ui:interview-week.recordings-went"
 const PACE_KEY = "some-ui:interview-week.band-pace"
 
 /** The desk of the week's takes (`./index`). */
@@ -134,30 +134,29 @@ export type LadderStore = {
   readonly write: (ladder: Ladder) => boolean
 }
 
-const readSettled = readJson((value) => {
+const readWent = readJson((value) => {
   const parsed = z.array(z.string()).safeParse(value)
   return parsed.success ? parsed.data : null
 })
 
 /**
- * The closed weeks home has said, take by take, which recordings it still
- * holds of (`lib/home-link/interview-audio`), so none is asked about again.
+ * The takes home has said it let the recordings of go
+ * (`lib/home-link/week-audio`, C560), which stay on this phone and are never
+ * asked about again.
  */
-export function settledWeeks(storage: KeyedStorage | null): {
+export function wentAtHome(storage: KeyedStorage | null): {
   readonly read: () => ReadonlyArray<string>
-  readonly add: (week: string) => boolean
+  readonly add: (ids: ReadonlyArray<string>) => void
 } {
   const read = (): ReadonlyArray<string> =>
-    openKept(storage, SETTLED_KEY, readSettled, []).value
+    openKept(storage, WENT_KEY, readWent, []).value
   return {
     read,
-    add: (week) =>
-      writeKept(
-        storage,
-        SETTLED_KEY,
-        [...new Set([...read(), week])],
-        readSettled
-      ),
+    // Ignored: one not kept is asked about again at the next run.
+    add: (ids): void => {
+      if (ids.length === 0) return
+      writeKept(storage, WENT_KEY, [...new Set([...read(), ...ids])], readWent)
+    },
   }
 }
 

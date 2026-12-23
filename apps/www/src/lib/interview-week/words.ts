@@ -319,7 +319,7 @@ export const INTERVIEW_WORDS = {
     unchanged:
       "Home already holds the week as it is. Say a card, or say one again, to send it again.",
     closed:
-      "The week closed at its deadline, so these takes can't count. They stay on this phone.",
+      "The week closed at its deadline, so these takes can't count. They are kept.",
   },
   notNear: {
     away: "Home is out of reach. The takes are kept here and go home when you're back in reach.",

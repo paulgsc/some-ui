@@ -10,7 +10,8 @@
  * again. A week's send is joined with home's draft of the week before it goes,
  * and counts as home's too once that draft holds all it says (`./week-sends`,
  * #4049). A refusal counts in the run and goes again with the next, as the
- * drain's log parts do. The phone lets go of nothing here.
+ * drain's log parts do. Last, the audio of each week's take
+ * home says it keeps leaves this phone (`./week-audio`, IA1).
  */
 import type { HomeCall, HomeExchanged, KeyedStorage } from "@some-ui/core-utils"
 import { canonicalJson, isRecord, jsonOf } from "@some-ui/core-utils"
@@ -34,6 +35,7 @@ import { browserLocalStorage } from "@/lib/tenant/storage"
 import { homeLink, pairing } from "./index"
 import type { EachSent } from "./leetype-log"
 import { emptyLogReport, sendEach, sentOutcome } from "./leetype-log"
+import { letGoRustWeek } from "./phone-week-audio"
 import { sendRustSpans } from "./rust-spans"
 import type { Sent } from "./sent"
 import {
@@ -182,7 +184,9 @@ export async function sendRustKept(
 /**
  * The Rust Rounds lane's run (`./rust-rounds`): the rounds and the weeks
  * (`exchangeRustRounds`), then, once they are synced, what goes home for
- * good, under `pairing`, then the work tracker's spans (`./rust-spans`,
+ * good, under `pairing`, then the audio of each week's take home says it
+ * keeps leaves this phone (`./week-audio`, IA1), then the work tracker's
+ * spans (`./rust-spans`,
  * RR26), once home serves this build: a home before them has no route for
  * them.
  */
@@ -199,7 +203,9 @@ export async function exchangeRustRoundsLane(
     browserLocalStorage,
     pairing
   )
-  if (kept.kind !== "synced" || !serves) return kept
+  if (kept.kind !== "synced") return kept
+  await letGoRustWeek(send, pairing)
+  if (!serves) return kept
   const week = currentWeek(phoneWeeks().held().weeks, Date.now())
   return sendRustSpans(
     send,
