@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 
-import type { BlobShelf } from "@some-ui/voice-capture"
+import type { TakeShelf } from "@some-ui/voice-capture"
 import { memorySaving, memoryShelf } from "@some-ui/voice-capture/testing"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -11,7 +11,7 @@ import { lensDesk } from "@/lib/lens-takes"
 import type { PatternDesk } from "@/lib/takes-desk"
 
 /** The audio on the desk's shelf, in memory. */
-let shelf: BlobShelf
+let shelf: TakeShelf
 /** The ids whose read fails. */
 const unreadable = new Set<string>()
 /** The desk over that shelf, made anew for each test. */

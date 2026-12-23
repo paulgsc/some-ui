@@ -216,6 +216,132 @@ describe("createJobsRuntime", () => {
     expect(runtime.getSnapshot().state.log).toHaveLength(logged)
   })
 
+  it("KS1: keeps a note its record has no room for as any other, and finds it at the next start", async () => {
+    vi.useFakeTimers()
+    try {
+      const memory = inMemoryStorage()
+      let full = false
+      const p = ports({
+        now: () => new Date(Date.now()),
+        storage: {
+          ...memory,
+          setItem: (key, value) => {
+            if (full) throw new DOMException("full", "QuotaExceededError")
+            memory.setItem(key, value)
+          },
+        },
+      })
+      const ids = ({
+        getSnapshot,
+      }: ReturnType<typeof createJobsRuntime>): ReadonlyArray<
+        ReadonlyArray<string | undefined>
+      > => getSnapshot().state.voice.map(({ id, standing }) => [id, standing])
+      const runtime = createJobsRuntime(p)
+      const talk = async (supersedes: string | null): Promise<void> => {
+        runtime.voice.tap("o", supersedes)
+        await vi.advanceTimersByTimeAsync(3_000)
+        runtime.voice.tap("o")
+        await vi.advanceTimersByTimeAsync(0)
+      }
+      await talk(null)
+      full = true
+      await talk("id1")
+      expect(runtime.voice.getSnapshot().ended?.ending).toBe("kept")
+      expect(runtime.getSnapshot().problem).toBeNull()
+      const both = [
+        ["id1", "earlier"],
+        ["id2", undefined],
+      ]
+      expect(ids(runtime)).toEqual(both)
+      // The app closed before anything more was kept.
+      full = false
+      const next = createJobsRuntime(p)
+      expect(ids(next)).toEqual([["id1", undefined]])
+      next.sweep()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(ids(next)).toEqual(both)
+      expect(ids(createJobsRuntime(p))).toEqual(both)
+      // Let go, it doesn't come back, though its removal fails for a while.
+      const { remove } = p.audio
+      vi.spyOn(globalThis.console, "error").mockImplementation(() => undefined)
+      p.audio.remove = (): Promise<never> => Promise.reject(new Error("idb"))
+      expect(next.letGo(new Set(["id2"]))).toBe(true)
+      await vi.advanceTimersByTimeAsync(0)
+      const still = createJobsRuntime(p)
+      still.sweep()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(ids(still)).toEqual([["id1", "earlier"]])
+      p.audio.remove = remove
+      const last = createJobsRuntime(p)
+      last.sweep()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(ids(last)).toEqual([["id1", "earlier"]])
+      expect(await p.audio.ids()).toEqual(["id1"])
+      expect(await p.audio.unlisted()).toEqual([])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it.each([
+    ["a", "b", "c"],
+    ["c", "b", "a"],
+    ["b", "c", "a"],
+  ])(
+    "KS1: finds a note said twice again as it was, whatever order the shelf gives them (%s, %s, %s)",
+    async (...order) => {
+      const p = ports()
+      const said = ["a", "b", "c"]
+      for (const id of order) {
+        const n = said.indexOf(id)
+        const item = {
+          id,
+          mimeType: "audio/webm",
+          durationMs: 3_000,
+          owner: "o",
+          // The phone's clock may have stood still, or gone back.
+          at: `2026-12-23T12:00:0${String(2 - n)}.000Z`,
+        }
+        const entry = { item, supersedes: said[n - 1] ?? null }
+        await p.audio.put(id, new Blob([id]), entry)
+      }
+      const runtime = createJobsRuntime(p)
+      runtime.sweep()
+      await vi.waitFor(() => {
+        const { voice } = runtime.getSnapshot().state
+        expect(voice.map(({ id, standing }) => [id, standing])).toEqual([
+          ["a", "earlier"],
+          ["b", "earlier"],
+          ["c", undefined],
+        ])
+      })
+    }
+  )
+
+  it("KS1: lets go of a note home deleted for good that only the shelf has, once that is read", async () => {
+    vi.spyOn(globalThis.console, "error").mockImplementation(() => undefined)
+    const p = ports()
+    const item = {
+      id: "a",
+      mimeType: "audio/webm",
+      durationMs: 3_000,
+      owner: "o",
+      at: "2026-12-23T12:00:00.000Z",
+    }
+    await p.audio.put("a", new Blob(["a"]), { item, supersedes: null })
+    const { ids } = p.audio
+    let isShut = true
+    p.audio.ids = (): Promise<Array<string>> =>
+      isShut ? Promise.reject(new Error("idb")) : ids()
+    const runtime = createJobsRuntime(p)
+    expect(await runtime.letGoDeleted(new Set(["a"]))).toBe(false)
+    isShut = false
+    expect(await runtime.letGoDeleted(new Set(["a"]))).toBe(true)
+    await vi.waitFor(async () => expect(await ids()).toEqual([]))
+    expect(await p.audio.unlisted()).toEqual([])
+    expect(runtime.getSnapshot().state.voice).toEqual([])
+  })
+
   it("keeps a form's voice note under its owner, and Redo and Let go keep every note out of the draft (D2, D3)", async () => {
     vi.useFakeTimers()
     try {

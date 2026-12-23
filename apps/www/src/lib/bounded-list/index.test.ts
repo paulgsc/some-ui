@@ -30,15 +30,6 @@ describe("boundedList", () => {
     expect(list.read()).toEqual([4, 3])
   })
 
-  it("rewrites the others in the same write as a put", () => {
-    list.put(1, is(1))
-    list.put(2, is(2))
-    const setItem = vi.spyOn(Storage.prototype, "setItem")
-    list.put(5, is(5), (other) => other * 10)
-    expect(setItem).toHaveBeenCalledOnce()
-    expect(list.read()).toEqual([5, 20, 10])
-  })
-
   it("says at-limit from the put that fills the list, before the oldest goes", () => {
     expect([1, 2].map((n) => list.put(n, is(n)))).toEqual(["kept", "kept"])
     expect(list.put(3, is(3))).toBe("at-limit")
@@ -55,8 +46,12 @@ describe("boundedList", () => {
       throw new DOMException("full", "QuotaExceededError")
     })
     expect(list.put(2, is(2))).toBe("unwritable")
+    expect(list.replace([3, 4])).toBe(false)
     expect(list.remove(is(1))).toBe(false)
     expect(list.read()).toEqual([1])
+    vi.restoreAllMocks()
+    expect(list.replace([3, 4])).toBe(true)
+    expect(list.read()).toEqual([3, 4])
   })
 
   // Copying an unreadable list aside is KR1's (lib/__tests__/kept-records.test.ts).

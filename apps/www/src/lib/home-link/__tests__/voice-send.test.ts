@@ -40,8 +40,10 @@ import { sendVoice } from "@/lib/home-link/voice-run"
 import { watchVoiceNotes } from "@/lib/home-link/voice-watch"
 import { REFUSED } from "@/lib/home-link/words"
 import { keepIdeas } from "@/lib/idea-keeping"
+import { ideaBundleDesk, ideaRedoDesk, ideaTakesDesk } from "@/lib/idea-takes"
 import type { JobEvent, JobsState } from "@/lib/jobs/model"
 import { EMPTY } from "@/lib/jobs/model"
+import { libraryTakesDesk } from "@/lib/library-takes"
 import { keepSoundbites } from "@/lib/soundbite-keeping"
 import { keepStudio } from "@/lib/studio-keeping"
 import type { StationMove } from "@/lib/take-conveyor/model"
@@ -93,9 +95,10 @@ vi.mock("@/lib/jobs", () => ({
   phoneJobs: (): unknown => ({
     getSnapshot: () => fakes.jobs,
     subscribe: () => (): void => undefined,
-    letGo: (named: ReadonlySet<string>): boolean => {
+    letGo: (): boolean => true,
+    letGoDeleted: (named: ReadonlySet<string>): Promise<boolean> => {
       fakes.deleted.push([...named])
-      return !fakes.deleteFails
+      return Promise.resolve(!fakes.deleteFails)
     },
   }),
   jobVoiceAudio: (): unknown => ({
@@ -583,6 +586,14 @@ let studioLists: ReadonlyArray<string> = ["t1"]
  * yet. `keepStudio` has no undo, so every test after sees it too.
  */
 function handStudioIn(): void {
+  // Studio's other desks, whose shelves nothing here opens, hold none of it.
+  for (const desk of [
+    ideaTakesDesk,
+    ideaBundleDesk,
+    ideaRedoDesk,
+    libraryTakesDesk,
+  ])
+    vi.spyOn(desk, "letGoDeleted").mockResolvedValue(undefined)
   const take = new Blob(["take"])
   keepStudio({
     store: {

@@ -39,10 +39,12 @@ export function boundedList<T>(
 ): {
   read: () => Array<T>
   /**
-   * Puts `item` first, replacing the one `same` matches, and rewrites the
-   * others with `others` in the same write, dropping the oldest past `limit`.
+   * Puts `item` first, replacing the one `same` matches, dropping the oldest
+   * past `limit`.
    */
-  put: (item: T, same: (other: T) => boolean, others?: (other: T) => T) => Put
+  put: (item: T, same: (other: T) => boolean) => Put
+  /** Writes `items`, as many as `limit`, in place of the list's. */
+  replace: (items: ReadonlyArray<T>) => boolean
   remove: (same: (other: T) => boolean) => boolean
   /** Rewrites each item in place, keeping the order. Says whether it stored. */
   update: (change: (item: T) => T) => boolean
@@ -58,16 +60,12 @@ export function boundedList<T>(
     write(next(open().value))
   return {
     read: () => open().value,
-    put: (item, same, others = (other): T => other): Put => {
-      const next = [
-        item,
-        ...open()
-          .value.filter((x) => !same(x))
-          .map(others),
-      ]
+    put: (item, same): Put => {
+      const next = [item, ...open().value.filter((x) => !same(x))]
       if (!write(next)) return "unwritable"
       return next.length >= limit ? "at-limit" : "kept"
     },
+    replace: (next) => write([...next]),
     remove: (same) => change((kept) => kept.filter((x) => !same(x))),
     update: (each) => change((kept) => kept.map(each)),
   }

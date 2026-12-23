@@ -599,10 +599,16 @@
               "class": "structural",
               "says": "The property suite runs VC2's monitor over every generated trace of the scenario family, on the real kit and the real pattern.",
               "ref": "some-ui:packages/voice-capture/src/lib/properties.ts#VC2"
+            },
+            {
+              "class": "structural",
+              "says": "A take whose audio reached the phone's shelf is kept with what it answers beside it, whether or not its list could be written, and is found at every later start until it is let go.",
+              "ref": "some-ui:packages/voice-capture/src/lib/take-shelf.ts#KS1"
             }
           ],
           "proof": [
-            "some-ui:packages/voice-capture/src/lib/__tests__/take-kit.test.ts#VC2"
+            "some-ui:packages/voice-capture/src/lib/__tests__/take-kit.test.ts#VC2",
+            "some-ui:packages/voice-capture/src/lib/__tests__/take-shelf.test.ts#KS1"
           ],
           "watch": {
             "by": "none"

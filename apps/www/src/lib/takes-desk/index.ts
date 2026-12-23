@@ -19,6 +19,7 @@
 import { localStorageOrNull } from "@some-ui/core-utils"
 import { SOUNDBITE_BITS_PER_SECOND } from "@some-ui/soundbites/contract"
 import type {
+  TakeShelf,
   HomeHolds,
   NoRoom,
   PatternTake,
@@ -35,7 +36,8 @@ import {
 
 import type { Stands } from "@/lib/audio-leaves"
 import { asLeft, audioLeaves } from "@/lib/audio-leaves"
-import { boundedList } from "@/lib/bounded-list"
+import type { HeldList } from "@/lib/held-list"
+import { heldList } from "@/lib/held-list"
 import type { SoundShelf } from "@/lib/sound-let-go"
 import { letGoNoted } from "@/lib/sound-let-go"
 import type { MarkFrom } from "@/lib/voice-marks"
@@ -78,9 +80,9 @@ export const sent = (take: Take): boolean => take.waits !== true
 /** What either desk offers besides its runtime. */
 type DeskShelf = {
   /**
-   * Finishes letting go of audio whose removal was cut short, and lets go
-   * of a take whose audio never landed (`lib/audio-leaves`). Best effort,
-   * and nothing waits on it.
+   * Finishes letting go of audio whose removal was cut short, finds the
+   * takes the list lacks (KS1), and lets go of one whose audio never landed
+   * (`lib/audio-leaves`). Best effort, and nothing waits on it.
    */
   readonly sweep: () => void
   /**
@@ -94,6 +96,13 @@ type DeskShelf = {
   readonly forExport: () => Promise<
     Array<{ take: Take; audio: Blob | null; read: boolean }>
   >
+  /**
+   * Calls `then` with true once the desk's start has read what is beside the
+   * audio (KS1): at once when it has. With false when it couldn't; the next
+   * call has it try again. Until then a take the app was closed on may be
+   * missing from the takes.
+   */
+  readonly whenRead: (then: (read: boolean) => void) => void
   /**
    * The take kept on `line` at or after `since` (ms since the epoch), the
    * earliest such; null when this phone holds none.
@@ -131,8 +140,8 @@ type DeskShelf = {
    * on any desk: home deleted those notes for good (#2579), so nothing is
    * to be heard of them again. The take stays listed and is marked `onHome`
    * and `deletedAt` first (LG1). A take still waiting for its item is a
-   * draft and is never named by a receipt. Rejects when the phone could store the
-   * mark nowhere, so the audio stayed.
+   * draft and is never named by a receipt. Rejects when the phone could store
+   * the mark nowhere, or not read its shelf, so the audio stayed.
    */
   readonly letGoDeleted: (deleted: ReadonlySet<string>) => Promise<void>
   /**
@@ -202,23 +211,39 @@ type Runtime = {
 }
 
 /** A desk's list: the pattern's, and the mark that a take's audio left. */
-type DeskList = PatternTakesPorts["takes"] & {
-  /**
-   * Marks these takes as heard from home (`onHome`), once each, and with
-   * `deletedAt` as deleted by home then, once each. Says whether the device
-   * stored it.
-   */
-  readonly markOnHome: (
-    ids: ReadonlyArray<string>,
-    deletedAt?: number
-  ) => boolean
-  /** Marks these takes' sound as gone from home too; says whether it stored. */
-  readonly markSoundless: (ids: ReadonlyArray<string>) => boolean
-}
+type DeskList = PatternTakesPorts["takes"] &
+  Pick<HeldList<Take>, "entry" | "listed" | "open"> & {
+    /**
+     * Marks these takes as heard from home (`onHome`), once each, and with
+     * `deletedAt` as deleted by home then, once each. Says whether the device
+     * stored it.
+     */
+    readonly markOnHome: (
+      ids: ReadonlyArray<string>,
+      deletedAt?: number
+    ) => boolean
+    /** Marks these takes' sound as gone from home too; says whether it stored. */
+    readonly markSoundless: (ids: ReadonlyArray<string>) => boolean
+  }
 
-/** The desk's list in `localStorage` under `key`, at most `max` takes long. */
-export function deskList(key: string, max: number): DeskList {
-  const list = boundedList(key, max, isTake)
+/**
+ * The desk's list in `localStorage` under `key`, at most `max` takes long, and
+ * the takes it lacks beside their audio on `shelf` (`lib/held-list`).
+ */
+export function deskList(
+  key: string,
+  max: number,
+  shelf: Parameters<typeof heldList<Take>>[0]["shelf"],
+  changed?: () => void
+): DeskList {
+  const list = heldList({
+    key,
+    max,
+    isItem: isTake,
+    at: ({ takenAt }) => takenAt,
+    shelf,
+    changed,
+  })
   return {
     markOnHome: (ids, deletedAt): boolean =>
       list.update((take) => {
@@ -238,14 +263,12 @@ export function deskList(key: string, max: number): DeskList {
           : take
       ),
     read: list.read,
-    add: (take, supersedes): boolean =>
-      list.put(
-        take,
-        ({ id }) => id === take.id,
-        (other) =>
-          other.id === supersedes ? { ...other, standing: "earlier" } : other
-      ) !== "unwritable",
-    remove: (ids): boolean => list.remove(({ id }) => ids.includes(id)),
+    add: (take, supersedes = null): void =>
+      list.add({ item: take, supersedes }),
+    remove: list.remove,
+    entry: list.entry,
+    listed: list.listed,
+    open: list.open,
     // Only a take that never left the phone can be deleted for good (ST26):
     // this is the one place that holds it.
     discard: (ids): ReadonlyArray<string> | null => {
@@ -254,7 +277,7 @@ export function deskList(key: string, max: number): DeskList {
         .filter(({ id, waits }) => waits === true && ids.includes(id))
         .map(({ id }) => id)
       if (waiting.length === 0) return []
-      return list.remove(({ id }) => waiting.includes(id)) ? waiting : null
+      return list.remove(waiting) ? waiting : null
     },
     release: (ids): boolean =>
       list.update((take) => {
@@ -294,7 +317,6 @@ function desk<R extends Runtime>(
     }
   ) => R
 ): DeskShelf & { readonly phone: () => R } {
-  const list = deskList(options.key, options.limits.max)
   // Nothing keeps it free; the device's measured budget (`withRoom`) still
   // refuses a take the phone has no room for.
   const shelf =
@@ -304,10 +326,20 @@ function desk<R extends Runtime>(
       maxBytes: maxBytes(options.limits),
     })
 
-  let onShelf: SoundShelf | null = null
-  const sound = (): SoundShelf =>
+  let onShelf: SoundShelf<TakeShelf> | null = null
+  const sound = (): SoundShelf<TakeShelf> =>
     (onShelf ??= letGoNoted(localStorageOrNull, options.key, shelf.shelf()))
 
+  const list = deskList(
+    options.key,
+    options.limits.max,
+    {
+      audio: sound,
+      isFresh: shelf.isFresh,
+      marks: (id) => audio.marks(id),
+    },
+    () => runtime?.recount()
+  )
   const audio = audioLeaves({
     port: "takes desk sweep",
     sound,
@@ -320,6 +352,7 @@ function desk<R extends Runtime>(
         waits: !sent(take),
       })),
     mark: list.markOnHome,
+    beside: list,
     isSaving: shelf.isSaving,
     changed: () => runtime?.recount(),
     // Through the runtime, so a screen showing the takes sees them go.
@@ -384,6 +417,10 @@ function desk<R extends Runtime>(
   return {
     phone,
     sweep: () => void audio.sweep(),
+    whenRead: (then): void => {
+      if (audio.isRead()) then(true)
+      else void audio.read().then(then)
+    },
     forExport: (): ReturnType<DeskShelf["forExport"]> => {
       return Promise.all(
         takes

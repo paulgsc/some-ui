@@ -198,8 +198,10 @@ describe("GB2: a record with entries this build can't read", () => {
   const settle = async (): Promise<void> => {
     for (let i = 0; i < 20; i += 1) await Promise.resolve()
   }
-  const open = (storage: KeyedStorage, shelf = memoryShelf()): GameBites =>
-    createGameBites({ storage, shelf, ...world().ports })
+  const open = (
+    storage: KeyedStorage,
+    shelf: BlobShelf = memoryShelf()
+  ): GameBites => createGameBites({ storage, shelf, ...world().ports })
 
   it("keeps every bite it can read, and sets the rest aside, copied whole first", async () => {
     const storage = memoryStorage()

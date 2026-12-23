@@ -7,7 +7,7 @@
  * The scan reads the stores' code (`apps/www/src/lib` and each
  * `packages/ui/<pkg>/src/lib`) for the three shapes a bound takes there:
  *
- * - the limit a `boundedList(key, limit, …)` is given;
+ * - the limit a `boundedList(key, limit, …)` or `heldList({ max })` is given;
  * - the `maxBytes` an audio shelf (`savingShelf`, `blobShelf`) is given,
  *   unless it is uncapped (`Number.POSITIVE_INFINITY`);
  * - a constant named as a bound: `MAX_…`, or ending `_LIMIT`, `_KEPT`,
@@ -57,6 +57,8 @@ const NOT_SHOWN: Readonly<Record<string, string>> = {
     "Home's own bound on one word of a Clock record (paulgsc/server MAX_WORD_UNITS): an id, a mode's path, and a mode's name, said by the refusal that meets it (MODE_WORDS, long-name). A bound on one word, not on how much is kept.",
   "apps/www/src/lib/clock/mode-basket.ts#RING_MAX":
     "How many modes a ring of Clock's dial holds: the shape of the tree in code, not a bound on what is kept.",
+  "apps/www/src/lib/held-list/index.ts#max":
+    "The limit its store gives it, listed where the store does.",
   "apps/www/src/lib/takes-desk/index.ts#max": DESK,
   "apps/www/src/lib/takes-desk/index.ts#maxBytes(options.limits)": DESK,
   "apps/www/src/lib/take-conveyor/model.ts#LABELS_MAX": ONE_ITEM,
@@ -167,6 +169,7 @@ const NOT_SHOWN: Readonly<Record<string, string>> = {
 const NAMED =
   /^(?:export )?const ((?:MAX_[A-Z0-9_]+)|(?:[A-Z][A-Z0-9_]*(?:_LIMIT|_KEPT|_CAP|_BUDGET|_DAYS|_TTL_MS|_MAX|_MAX_BYTES)))\b/gm
 const LISTED = /\bboundedList\(\s*[^,]+?,\s*([\w.]+)/g
+const HELD = /\bheldList\(\{[^}]*?\b(?:max:\s*)?((?<=max:\s*)[\w.]+|max),/g
 const SHELVED =
   /\b(?:savingShelf|blobShelf)\(\{[^}]*?maxBytes:\s*([\w.]+(?:\([^)]*\))?)/g
 
@@ -209,7 +212,7 @@ function boundsInCode(): Set<string> {
   for (const file of scannedDirs().flatMap(sourceFiles)) {
     const text = readFileSync(file, "utf8")
     const path = relative(ROOT, file)
-    for (const pattern of [NAMED, LISTED, SHELVED]) {
+    for (const pattern of [NAMED, LISTED, HELD, SHELVED]) {
       for (const match of text.matchAll(pattern)) {
         const name = match[1]
         if (name !== "Number.POSITIVE_INFINITY") {

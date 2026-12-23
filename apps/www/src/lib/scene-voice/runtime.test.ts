@@ -1,12 +1,16 @@
-import type { TakeKept } from "@some-ui/voice-capture"
+/** @vitest-environment jsdom */
+import type * as VoiceCapture from "@some-ui/voice-capture"
+import type { TakeKept, TakeShelf } from "@some-ui/voice-capture"
 import { microphoneOwner } from "@some-ui/voice-capture"
 import {
+  memorySaving,
   memoryShelf,
   simulatedMicrophone,
   simulatedPlayer,
 } from "@some-ui/voice-capture/testing"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import type * as SceneVoice from "@/lib/scene-voice"
 import { SCENE_NOTES_KEPT, SCENE_NOTES_MAX } from "@/lib/scene-voice/budget"
 import type {
   KeptSceneNote,
@@ -15,6 +19,23 @@ import type {
 } from "@/lib/scene-voice/runtime"
 import { createSceneVoice, NEXT_SCENE } from "@/lib/scene-voice/runtime"
 import type { MarkOwing } from "@/lib/voice-marks"
+
+// The phone's own shelf, in memory, for the one test over `./index`, which
+// makes its own: the package is the real one but for where its sound sits.
+const onPhone = vi.hoisted((): { shelf: TakeShelf | null } => ({ shelf: null }))
+// oxlint-disable-next-line one-owner/no-hand-written-microphone -- the real package and its microphone owner; only the shelf is `memorySaving`.
+vi.mock("@some-ui/voice-capture", async (actual) => {
+  const real = await actual<typeof VoiceCapture>()
+  return {
+    ...real,
+    savingShelf: (
+      options: Parameters<typeof real.savingShelf>[0]
+    ): ReturnType<typeof real.savingShelf> =>
+      onPhone.shelf === null
+        ? real.savingShelf(options)
+        : memorySaving(onPhone.shelf),
+  }
+})
 
 /** The draft's list in memory, as the phone's keeps it (`./index`). */
 function memoryNotes(
@@ -30,13 +51,14 @@ function memoryNotes(
   }
   return {
     read: () => [...listed],
-    add: (note, supersedes): boolean =>
+    add: (note, supersedes): void => {
       write([
         ...listed.map((other): KeptSceneNote =>
           other.id === supersedes ? { ...other, standing: "earlier" } : other
         ),
         note,
-      ]),
+      ])
+    },
     remove: (ids): boolean =>
       removes() && write(listed.filter(({ id }) => !ids.includes(id))),
     prompted: (ids): boolean =>
@@ -351,11 +373,77 @@ describe("createSceneVoice", () => {
     expect(listed.map(({ id }) => id)).toContain("aside-0")
     expect(await audio.ids()).toEqual([])
   })
+})
 
-  it("takes the audio back out when its entry cannot be listed", async () => {
-    const { voice, audio } = phone([], { stores: false })
-    await talk(voice)
-    expect(await audio.ids()).toEqual([])
-    expect(voice.pattern.getSnapshot().ended?.ending).toBe("failed")
+it("KS1: finds a note said again before the app was killed, and keeps one said on a full phone", async () => {
+  vi.useRealTimers()
+  const note = (id: string, second: number): KeptSceneNote => ({
+    id,
+    durationMs: 3_000,
+    mimeType: "audio/webm",
+    at: new Date(Date.UTC(2026, 11, 23, 12, 0, second)).toISOString(),
   })
+  const KEY = "some-ui:scene-voice"
+  localStorage.setItem(KEY, JSON.stringify([note("a", 0)]))
+  const shelf = memoryShelf()
+  onPhone.shelf = shelf
+  await shelf.put("a", new Blob(["a"]))
+  await shelf.put("b", new Blob(["b"]), { item: note("b", 1), supersedes: "a" })
+  const reopen = async (): Promise<typeof SceneVoice> => {
+    vi.resetModules()
+    const opened = await import("@/lib/scene-voice")
+    opened.sweepSceneVoice()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    return opened
+  }
+  const read = ({
+    sceneNotes,
+  }: typeof SceneVoice): ReadonlyArray<ReadonlyArray<unknown>> =>
+    sceneNotes.read().map(({ id, standing }) => [id, standing])
+  const both = [
+    ["a", "earlier"],
+    ["b", undefined],
+  ]
+  // No room to list it: shown all the same, and found by the next start too.
+  const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new DOMException("full", "QuotaExceededError")
+  })
+  expect(read(await reopen())).toEqual(both)
+  full.mockRestore()
+  const again = await reopen()
+  expect(read(again)).toEqual(both)
+  expect(await again.sceneNotes.audio("b")).not.toBeNull()
+  expect(localStorage.getItem(KEY)).toContain('"b"')
+
+  // Home deleted one for good that only the shelf has: gone once it is read.
+  await shelf.put("c", new Blob(["c"]), {
+    item: note("c", 2),
+    supersedes: null,
+  })
+  vi.resetModules()
+  const last = await import("@/lib/scene-voice")
+  expect(await last.letGoDeletedScene(new Set(["c"]))).toBe(true)
+  expect(read(last)).toEqual(both)
+  await vi.waitFor(async () => {
+    expect(await shelf.ids()).toEqual(["a", "b"])
+  })
+
+  // Deleted too while the mark that its sound left is being written.
+  const { put } = shelf
+  const writes: Array<() => void> = []
+  shelf.put = async (...args): Promise<void> => {
+    await new Promise<void>((resolve) => writes.push(resolve))
+    await put(...args)
+  }
+  last.phoneSceneVoice().letGo(new Set(["b"]))
+  await vi.waitFor(() => {
+    expect(writes).toHaveLength(1)
+  })
+  expect(await last.letGoDeletedScene(new Set(["b"]))).toBe(true)
+  writes[0]?.()
+  await vi.waitFor(async () => {
+    expect(await shelf.ids()).toEqual(["a"])
+  })
+  expect(read(await reopen())).toEqual([["a", "earlier"]])
+  onPhone.shelf = null
 })

@@ -1,0 +1,349 @@
+/**
+ * A phone store's takes (KS1, `@some-ui/voice-capture`'s `take-shelf.ts`): the
+ * list in `localStorage` (`lib/bounded-list`) and, among them, each take that
+ * list lacks, whose entry sits beside its audio on the shelf. One list to
+ * read and change; a change is written to the list whole, so the takes it
+ * lacks go in with the first write that fits; until then a change to those it
+ * has is written alone.
+ */
+import { reportFailure, toIntentError } from "@some-ui/intent-kit"
+import type { savingShelf, TakeShelf } from "@some-ui/voice-capture"
+import { openShelf } from "@some-ui/voice-capture"
+
+import { leftOf } from "@/lib/audio-leaves"
+import { boundedList } from "@/lib/bounded-list"
+import type { SoundShelf } from "@/lib/sound-let-go"
+
+/** What a mark's id starts with, where a take's is its own. */
+const MARK = "replaced:"
+
+type HeldItem = {
+  readonly id: string
+  readonly standing?: "earlier" | "set-aside" | undefined
+  /** When it was set aside. */
+  readonly setAsideAt?: unknown
+  /** It waits for its Send, so its audio hasn't left. */
+  readonly waits?: true | undefined
+}
+
+/** What is written beside a take's audio: the take, and the one it supersedes. */
+export type HeldEntry<T> = {
+  readonly item: T
+  readonly supersedes: string | null
+}
+
+export type HeldList<T> = {
+  /** Newest first. */
+  readonly read: () => Array<T>
+  /** Adds a take whose audio and entry are on the shelf. */
+  readonly add: (entry: HeldEntry<T>) => void
+  /** False, removing none, when the device wouldn't store it. */
+  readonly remove: (ids: ReadonlyArray<string>) => boolean
+  /** Changes each item, all or none; false when the device wouldn't store it. */
+  readonly update: (change: (item: T) => T) => boolean
+  /**
+   * Take `id` as it reads now, for the mark beside its audio as that leaves
+   * (`lib/audio-leaves`): a start finds it there where the list lacks it, or
+   * was not saved with what became of it.
+   */
+  readonly entry: (id: string) => HeldEntry<T> | undefined
+  /** The takes the list itself has, whatever sits on the shelf. */
+  readonly listed: () => ReadonlySet<string>
+  /** What a start finds beside the audio (`openShelf`); the ids with audio. */
+  readonly open: () => Promise<ReadonlySet<string>>
+}
+
+export function heldList<T extends HeldItem>({
+  key,
+  max,
+  isItem,
+  at,
+  shelf,
+  changed = (): void => undefined,
+}: {
+  readonly key: string
+  readonly max: number
+  readonly isItem: (value: unknown) => value is T
+  /** When an item was said, ms since the epoch. */
+  readonly at: (item: T) => number
+  readonly shelf: {
+    readonly audio: () => SoundShelf<TakeShelf>
+    readonly isFresh: ReturnType<typeof savingShelf>["isFresh"]
+    /** The ids of the marks beside where a take's audio is or was. */
+    readonly marks?: (id: string) => ReadonlyArray<string>
+  }
+  /** A start found takes the list lacks, or had otherwise. */
+  readonly changed?: () => void
+}): HeldList<T> {
+  const list = boundedList(key, max, isItem)
+  let held: ReadonlyArray<HeldEntry<T>> = []
+  /** Takes superseded by one let go since, as the shelf's marks say. */
+  let replaced: ReadonlyArray<string> = []
+  /**
+   * Takes this page load gave the list, each with the one it supersedes: the
+   * list may not be saved with them yet.
+   */
+  const joined = new Map<string, string | null>()
+  /** Takes let go in this page load: nothing on the shelf brings one back. */
+  const gone = new Set<string>()
+  /** Listed takes as they were when their audio left, which the list missed. */
+  let restored: ReadonlyMap<string, T> = new Map()
+
+  /** The list as this page load found it: what it says since may not be saved. */
+  let found: ReadonlyMap<string, T> | null = null
+  const atFirst = (): ReadonlyMap<string, T> =>
+    (found ??= new Map(list.read().map((item) => [item.id, item])))
+
+  const listing = (): Array<T> => {
+    atFirst()
+    return list.read().map((item) => restored.get(item.id) ?? item)
+  }
+
+  const lacked = (listed: ReadonlyArray<T>): ReadonlyArray<HeldEntry<T>> =>
+    held.filter(({ item }) => !listed.some(({ id }) => id === item.id))
+
+  /**
+   * The takes something said since superseded, still here or let go. Two may
+   * supersede one, where a start couldn't read the first: the later stands.
+   */
+  const again = (listed: ReadonlyArray<T>): ReadonlySet<string | null> => {
+    const more = lacked(listed)
+    const isOvertaken = (entry: HeldEntry<T>): boolean =>
+      entry.supersedes !== null &&
+      more.some(
+        ({ item, supersedes }) =>
+          supersedes === entry.supersedes && at(item) > at(entry.item)
+      )
+    return new Set([
+      ...replaced,
+      ...more.map(({ supersedes }) => supersedes),
+      ...more.filter(isOvertaken).map(({ item }) => item.id),
+    ])
+  }
+
+  const read = (): Array<T> => {
+    const listed = listing()
+    const more = lacked(listed)
+    if (more.length === 0 && replaced.length === 0) return listed
+    const superseded = again(listed)
+    return [...more.map(({ item }) => item), ...listed]
+      .map((item) =>
+        item.standing === undefined && superseded.has(item.id)
+          ? { ...item, standing: "earlier" as const }
+          : item
+      )
+      .sort((a, b) => at(b) - at(a))
+  }
+
+  /**
+   * Stores `next`: whole as the list, which then lacks none of it, or, where
+   * that doesn't fit, only the takes the list has, or those without the
+   * standing `read` gave them, which it gives them again. Past `max` the
+   * whole isn't tried: the list would drop its oldest. False when none was
+   * stored.
+   */
+  const stored = (next: ReadonlyArray<T>): boolean => {
+    if (next.length <= max && list.replace(next)) {
+      for (const { item, supersedes } of held) joined.set(item.id, supersedes)
+      held = []
+      restored = new Map()
+      return true
+    }
+    const was = list.read()
+    const superseded = again(was)
+    const own = next.filter(({ id }) => was.some((each) => each.id === id))
+    const bare = own.map((item) => {
+      const before = was.find(({ id }) => id === item.id)
+      return before?.standing === undefined &&
+        item.standing === "earlier" &&
+        superseded.has(item.id)
+        ? { ...item, standing: undefined }
+        : item
+    })
+    const tried = new Set(next.length <= max ? [JSON.stringify(next)] : [])
+    const fits = [own, bare].some((each) => {
+      const text = JSON.stringify(each)
+      if (text === JSON.stringify(was)) return true
+      if (tried.has(text)) return false
+      tried.add(text)
+      return list.replace(each)
+    })
+    if (fits) restored = new Map()
+    return fits
+  }
+
+  const failed = (error: unknown): void =>
+    reportFailure({
+      port: "a take's entry beside its audio",
+      error: toIntentError(error),
+    })
+
+  /** What take `id` supersedes, where the list may not be saved with it. */
+  const over = (id: string): string | null =>
+    held.find(({ item }) => item.id === id)?.supersedes ??
+    joined.get(id) ??
+    null
+
+  /** Once `ids` are let go: what each superseded stays so. */
+  const letGo = (ids: ReadonlyArray<string>): void => {
+    for (const id of ids) {
+      const target = over(id)
+      if (target === null) continue
+      replaced = [...replaced, target]
+      shelf.audio().mark(`${MARK}${id}`, { replaced: target }).catch(failed)
+    }
+  }
+
+  return {
+    read,
+    add(entry): void {
+      held = [...held, entry]
+      stored(read())
+    },
+    remove(ids): boolean {
+      const going = new Set(ids)
+      const had = list.read().some(({ id }) => going.has(id))
+      const next = read().filter(({ id }) => !going.has(id))
+      if (!stored(next) && had) return false
+      letGo(ids)
+      for (const id of ids) gone.add(id)
+      held = held.filter(({ item }) => !going.has(item.id))
+      return true
+    },
+    update(change): boolean {
+      const now = read()
+      const next = now.map(change)
+      const moved = new Map(
+        next.flatMap((item, n) => (item === now[n] ? [] : [[item.id, item]]))
+      )
+      if (!stored(next) && list.read().some(({ id }) => moved.has(id)))
+        return false
+      held = held.map((entry) => {
+        const item = moved.get(entry.item.id)
+        if (item === undefined) return entry
+        const noted = { ...entry, item }
+        for (const at of [item.id, ...(shelf.marks?.(item.id) ?? [])])
+          shelf.audio().note(at, noted).catch(failed)
+        return noted
+      })
+      return true
+    },
+    entry(id): HeldEntry<T> | undefined {
+      const item = read().find((each) => each.id === id)
+      return item === undefined ? undefined : { item, supersedes: over(id) }
+    },
+    listed: () => new Set(list.read().map(({ id }) => id)),
+    async open(): Promise<ReadonlySet<string>> {
+      const here: Array<HeldEntry<T>> = []
+      const marks: Array<{ id: string; target: string }> = []
+      const left: Array<HeldEntry<T>> = []
+      const saved = atFirst()
+      const audio = shelf.audio()
+      const withAudio = await openShelf({
+        audio,
+        named: () => saved.keys(),
+        // One let go, its removal not done yet, isn't shown again.
+        fresh: (at) => {
+          const id = leftOf(at)?.id ?? at
+          return (
+            shelf.isFresh(id) || joined.has(id) || audio.owed().includes(at)
+          )
+        },
+        hold: (value, id) => {
+          const entry = entryOf(value, isItem)
+          const mark = leftOf(id)
+          if (entry === null) return
+          if (mark === null) here.push(entry)
+          else left.push(entry)
+        },
+        marked: (id, value) => {
+          const target: unknown = Reflect.get(Object(value), "replaced")
+          if (id.startsWith(MARK) && typeof target === "string")
+            marks.push({ id, target })
+        },
+      })
+      // One that left, then was deleted, has two marks, either the later.
+      const went = new Map<string, HeldEntry<T>>()
+      for (const entry of left) {
+        const { id } = entry.item
+        const other = went.get(id)
+        went.set(
+          id,
+          other === undefined
+            ? entry
+            : { ...entry, item: broughtBack(entry.item, other.item) }
+        )
+      }
+      restored = new Map([
+        ...restored,
+        ...[...went.values()].flatMap(({ item }): Array<[string, T]> => {
+          const now = list.read().find(({ id }) => id === item.id)
+          return now === undefined ? [] : [[item.id, broughtBack(item, now)]]
+        }),
+      ])
+      const shown = new Set(read().map(({ id }) => id))
+      const more = [...went.values(), ...here].filter(({ item }) => {
+        if (shown.has(item.id) || gone.has(item.id)) return false
+        shown.add(item.id)
+        return true
+      })
+      held = [...held, ...more]
+      // A mark is done with once the list was saved with its take's standing,
+      // which one this page gave may not be yet, or the take is nowhere; a
+      // list that names nothing may be one that can't be read.
+      const done = marks.filter(
+        ({ target }) =>
+          !replaced.includes(target) &&
+          (saved.get(target)?.standing !== undefined ||
+            (saved.size > 0 &&
+              !saved.has(target) &&
+              !withAudio.has(target) &&
+              !shown.has(target)))
+      )
+      replaced = [
+        ...new Set([
+          ...replaced,
+          ...marks.filter((mark) => !done.includes(mark)).map((m) => m.target),
+        ]),
+      ]
+      const back = more.length > 0 || restored.size > 0
+      if (held.length > 0 || restored.size > 0 || replaced.length > 0)
+        stored(read())
+      if (back || replaced.length > 0) changed()
+      await audio.listed(done.map(({ id }) => id)).catch(failed)
+      return withAudio
+    },
+  }
+}
+
+/**
+ * `went`, a take as its audio left, and what `row`, the list's, says of it
+ * besides: a take only gains what it says, whichever was written last, but
+ * for waiting for its Send, which one whose audio left no longer does. A
+ * standing only moves on (current, earlier, set aside), so the further of
+ * the two is the later.
+ */
+function broughtBack<T extends HeldItem>(went: T, row: T): T {
+  const further =
+    row.standing === "set-aside"
+      ? went.standing !== "set-aside"
+      : row.standing === "earlier" && went.standing === undefined
+  const { waits: _sent, ...said } = row
+  const both = { ...said, ...went }
+  return further
+    ? { ...both, standing: row.standing, setAsideAt: row.setAsideAt }
+    : both
+}
+
+/** An entry as it was put beside its audio; null when this build can't read it. */
+function entryOf<T>(
+  value: unknown,
+  isItem: (value: unknown) => value is T
+): HeldEntry<T> | null {
+  if (typeof value !== "object" || value === null) return null
+  const item: unknown = Reflect.get(value, "item")
+  const supersedes: unknown = Reflect.get(value, "supersedes")
+  return isItem(item)
+    ? { item, supersedes: typeof supersedes === "string" ? supersedes : null }
+    : null
+}

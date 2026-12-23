@@ -156,6 +156,7 @@ const DEVICE_MODULES = [
   "apps/www/src/lib/hear-again/**",
   "apps/www/src/lib/audio-leaves/**",
   "apps/www/src/lib/sound-let-go/**",
+  "apps/www/src/lib/held-list/**",
   "apps/www/src/lib/takes-desk/**",
   "apps/www/src/lib/template-preview/**",
   "apps/www/src/lib/cards-essay-video/**",
