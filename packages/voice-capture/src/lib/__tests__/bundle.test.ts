@@ -435,6 +435,65 @@ describe("a spec that resends, until it closes (RR22)", () => {
     expect(both.effects).toContainEqual({ type: "deleteAll", takes: ["t2"] })
   })
 
+  describe("records kept while the page is open (#4228)", () => {
+    const joined: Sent = {
+      ...sentOne,
+      at: LATER,
+      passed: [],
+    }
+    const stepped = (
+      state: BundleState<Kind>,
+      kept: ReadonlyArray<Sent> | null
+    ): BundleState<Kind> => {
+      const next = AGAIN.stepBundle(state, { type: "recordsKept", kept })
+      expect(next.effects).toEqual([])
+      return next.state
+    }
+    const open = (screen: BundleState<Kind>["screen"]): BundleState<Kind> => ({
+      ...AGAIN.stepBundle(
+        AGAIN.stepBundle(AGAIN.initial(null, "next", AT), {
+          type: "entered",
+          at: AT,
+        }).state,
+        opened([], [sentOne])
+      ).state,
+      screen,
+    })
+
+    it.each(["intro", "cards", "review", "sent"] as const)(
+      "shows the last of its own on %s, a take under way or not, and nothing else moves",
+      (screen) => {
+        for (const busy of [false, true]) {
+          const before = { ...open(screen), busy }
+          const after = stepped(before, [
+            sentOne,
+            joined,
+            { ...sentOne, id: "w47" },
+          ])
+          expect(after).toEqual({
+            ...before,
+            sent: joined,
+            recorded: after.recorded,
+          })
+          expect(after.recorded).toEqual(
+            expect.arrayContaining([...before.recorded])
+          )
+        }
+      }
+    )
+
+    it("changes nothing with nothing new, nothing of its own or nothing readable, or before the page has opened", () => {
+      const now = open("cards")
+      expect(stepped(now, [sentOne])).toBe(now)
+      expect(stepped(now, [{ ...joined, id: "w47" }])).toBe(now)
+      expect(stepped(now, null)).toBe(now)
+      for (const screen of ["loading", "unreadable"] as const) {
+        const before = open(screen)
+        expect(stepped(before, [sentOne, joined])).toBe(before)
+      }
+    })
+  })
+
   describe("BD1: opening a week drops no take of another", () => {
     const names = (id: string, takes: ReadonlyArray<string>): Sent => ({
       id,

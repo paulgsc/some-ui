@@ -128,7 +128,13 @@ describe("the interview week's pages on the phone (IW8)", () => {
     await follow(new RegExp(`^${WORDS.questions}`))
     await follow(new RegExp(`^${WORDS.today(WORDS.questionLabel(2))}`))
     await follow(new RegExp(WORDS.step.cues.name))
-    screen.getByText(WORDS.home.elsewhere)
+    // Under the button: it can come while a take is under way (#4228), and
+    // may not push the button then (HS1).
+    expect(
+      screen
+        .getByRole("button", { name: TAKE_WORDS.buttonLabel.ready })
+        .compareDocumentPosition(screen.getByText(WORDS.home.elsewhere))
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     expect(screen.queryByText(WORDS.home.holds)).toBeNull()
 
     // Another question said here, then the week sent again: the list says

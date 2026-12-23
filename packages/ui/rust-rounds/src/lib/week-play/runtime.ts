@@ -642,6 +642,8 @@ export function createRustWeek(ports: RustWeekPorts): RustWeek {
           .map(({ id }) => id)
       const stopHeld = ports.onHomeHolds(() => {
         named ??= namedNow()
+        // Home's sync may have joined another phone's answers (#4228).
+        bundle.refresh()
         lookHome(true)
       })
       const asking =
