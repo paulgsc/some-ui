@@ -7,11 +7,12 @@
  *   this phone neither holds itself nor has read as it is now, newest first,
  *   one request each and at most `A_READ` of them, so a phone's first read
  *   of a long history holds the link only briefly; the older ones come with
- *   the next reads. One home answered for but couldn't give is asked again
- *   after the rest, so it never keeps an older one from being read. `mark` is what the list says of
- *   a session that moves when the session grows (its count of events, its
- *   hash), so one still being played on another phone is read again once it
- *   has grown.
+ *   the next reads. `mark` is what the list says of a session that moves
+ *   when the session grows (its count of events, its hash), so one still
+ *   being played on another phone is read again once it has grown.
+ * - One home couldn't give is passed over, and on this page load each read
+ *   asks again for one such, the one asked longest ago, so they never keep
+ *   the rest from being read. Home saying it is busy ends the read.
  * - Each session read is remembered by its mark even past the bytes the copy
  *   keeps, so what the copy let go is not asked for again.
  */
@@ -22,6 +23,7 @@ import type { CopySpec, Held, HomeCopy } from "./home-copy"
 import { homeCopy } from "./home-copy"
 import { readHome } from "./home-read"
 import type { Asked } from "./while-busy"
+import { BUSY } from "./while-busy"
 
 /** What home's list says of one session. */
 export type Listed = {
@@ -72,7 +74,7 @@ const readMarks = (value: unknown): Marks | null =>
 
 export function listedCopy(spec: ListedSpec): HomeCopy {
   const { askList, list, askOne, one, ...ports } = spec
-  /** What home answered for and couldn't give, on this page load. */
+  /** What home couldn't give on this page load, the one asked longest ago first. */
   const failed = new Set<string>()
   return homeCopy<Listed, Marks>({
     ...ports,
@@ -81,20 +83,30 @@ export function listedCopy(spec: ListedSpec): HomeCopy {
       const read = await readHome(askList, list, ports.inFront)
       if (read.kind !== "read") return []
       const own = ports.own()
-      return read.value
+      const lacking = read.value
         .filter(({ id, mark }) => !own.has(id) && through?.[id] !== mark)
-        .sort(
-          (a, b) =>
-            Number(failed.has(a.id)) - Number(failed.has(b.id)) ||
-            b.at.localeCompare(a.at)
-        )
-        .slice(0, A_READ)
+        .sort((a, b) => b.at.localeCompare(a.at))
+      const again = [...failed].find((id) =>
+        lacking.some((each) => each.id === id)
+      )
+      const next = new Set(
+        lacking
+          .filter(({ id }) => !failed.has(id))
+          .slice(0, again === undefined ? A_READ : A_READ - 1)
+          .map(({ id }) => id)
+      )
+      // Newest first still, so the first with no room leaves only older ones.
+      return lacking.filter(({ id }) => id === again || next.has(id))
     },
     apart: true,
     ask: async ({ id }) => {
       const asked = await askOne(id)
+      if (asked.kind !== "answered") return asked
+      // Home asks to be left alone: nothing more is asked in this read.
+      if (BUSY.has(asked.answer.status)) return { kind: "unreachable" }
       // Until `through` hears it was read.
-      if (asked.kind === "answered") failed.add(id)
+      failed.delete(id)
+      failed.add(id)
       return asked
     },
     through: ({ id, mark }, was) => {

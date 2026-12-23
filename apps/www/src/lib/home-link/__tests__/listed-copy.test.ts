@@ -169,6 +169,31 @@ describe("listedCopy", () => {
     ])
   })
 
+  it("ends the read when home is busy, and starts the next with that one", async () => {
+    const w = world()
+    w.home.set("a", ["1"]).set("b", ["1"]).set("c", ["1"])
+    w.odd.set("b", 429)
+    const copy = w.open()
+    await copy.refresh()
+    expect(w.asked).toEqual(["list", "c", "b"])
+    w.odd.clear()
+    await copy.refresh()
+    expect(w.asked.slice(3)).toEqual(["list", "b", "a"])
+  })
+
+  it("asks first for a new session that failed once, though the copy is full", async () => {
+    const w = world({ maxBytes: 60 })
+    for (const name of ["a", "b", "c", "d", "e"]) w.home.set(name, ["1"])
+    const copy = w.open()
+    await copy.refresh()
+    w.home.set("z", ["1"])
+    w.odd.set("z", 500)
+    await copy.refresh()
+    w.odd.clear()
+    await copy.refresh()
+    expect(copy.held().map(({ id }) => id)).toContain("z")
+  })
+
   it("ends the read at the first it has no room for, and never asks for that one again", async () => {
     const w = world({ maxBytes: 60 })
     for (const name of ["a", "b", "c", "d", "e"]) w.home.set(name, ["1"])
