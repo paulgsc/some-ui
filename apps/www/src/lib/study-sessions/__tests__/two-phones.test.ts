@@ -19,6 +19,7 @@ import { createDeviceFetch } from "@/lib/device-backend/interceptor"
 import type { Pairing } from "@/lib/home-link/model"
 import {
   readSent,
+  rememberLetGo,
   rememberSent,
   sessionsHeld,
   sessionsToSend,
@@ -342,6 +343,36 @@ describe("HS3: a session one phone finished shows on the other", () => {
     )
     await a.read()
     expect(a.sees()).toEqual(["ay"])
+  })
+
+  it("knows one let go that the drain never sent, and shows none of home's while the pairing is read", async () => {
+    const paired: { now: Pairing } = { now: { kind: "paired", id: "a-1" } }
+    const a = phone("a", paired)
+    const b = phone("b")
+    const lunch = made("lunch")
+    // Let it go sends it, reads it back and remembers it, then lets it go.
+    a.own.push(lunch)
+    await copySessionsTo([lunch], web, a.storage)
+    rememberLetGo(a.storage, paired.now, lunch)
+    letGo(a, "lunch")
+    b.own.push(made("bee", 2))
+    await b.send()
+    await a.read()
+    await b.read()
+    expect(a.sees()).toEqual(["bee"])
+    expect(b.sees()).toEqual(["bee", "lunch"])
+    // The app starting: the copy is there, and what it let go isn't known.
+    const { held, over } = { held: [{ ...made("lunch") }], over: {} }
+    expect(studySessions([], { held, over }, "unread").sessions).toEqual([])
+  })
+
+  it("shows a session home holds twice once", async () => {
+    const b = phone("b")
+    await copySessionsTo([made("ay")], web, inMemoryStorage())
+    await copySessionsTo([made("ay")], web, inMemoryStorage())
+    expect(await web.list()).toHaveLength(2)
+    await b.read()
+    expect(b.sees()).toEqual(["ay"])
   })
 
   it("gives a reset phone its sessions back from home", async () => {

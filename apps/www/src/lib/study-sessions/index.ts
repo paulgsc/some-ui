@@ -15,7 +15,7 @@ import type { SessionRecord } from "@/lib/tenant"
 import { sessionsKey, useSessions } from "@/lib/tenant"
 import { sessionsRepository } from "@/lib/tenant/queries"
 
-import { useHomeRead, useWithHome } from "./device-hooks"
+import { useHomeRead, useSessionAtHome, useWithHome } from "./device-hooks"
 import type { StudySessions } from "./home"
 
 const NONE: ReadonlyArray<SessionRecord> = []
@@ -27,6 +27,10 @@ const useOwnAlone = (own: ReadonlyArray<SessionRecord>): StudySessions =>
 /** Picked inline, so no other build ships the Android app's. */
 const useBeside: typeof useWithHome =
   import.meta.env.VITE_DEVICE_BACKEND === "true" ? useWithHome : useOwnAlone
+const useAtHome: typeof useSessionAtHome =
+  import.meta.env.VITE_DEVICE_BACKEND === "true"
+    ? useSessionAtHome
+    : (): null => null
 const useRead: () => void =
   import.meta.env.VITE_DEVICE_BACKEND === "true"
     ? useHomeRead
@@ -53,6 +57,13 @@ export function useStudySessions(): QueryOutcome<StudySessions> {
   const beside = useBeside(own.status === "ready" ? own.value : NONE)
   return own.status === "ready" ? { ...own, value: beside } : own
 }
+
+/**
+ * The session `id` another phone finished, as home last gave it, for a page
+ * whose own store holds none; null in a build with no home.
+ */
+export const useHomeStudySession = (id: string): SessionRecord | null =>
+  useAtHome(id)
 
 /**
  * A copy of `session` to study again, on this phone: of one it holds as the

@@ -46,7 +46,7 @@ import { noticingBusy } from "./answers"
 import type { HomeLink, HomeLinkState } from "./index"
 import { homeLink, pairing } from "./index"
 import { letGoUnchanged } from "./let-go"
-import { readSent, rememberSent, sessionsHeld } from "./sent"
+import { rememberLetGo } from "./sent"
 import { causedBy, copyHome, HomeForgotPhoneError, readHeld } from "./sessions"
 import { blockedOf, unanswered } from "./settle"
 
@@ -102,10 +102,8 @@ export type LetGoPorts = {
   /** One run of the paired link: `homeLink().send`. */
   run: HomeLink["send"]
   /**
-   * Remembers that home holds `session` as it is, as the drain does what it
-   * sends (`./sent`), so this phone's screens know home's copy for the one
-   * it let go (C2841). A finished one alone: no other crosses. Called in
-   * the run, beside which no drain writes.
+   * Remembers that home holds `session` as it is (`./sent`'s
+   * `rememberLetGo`). Called in the run, beside which no drain writes.
    */
   remember: (session: SessionRecord) => void
   /** Stops the link's run, which then ends `stopped`: `homeLink().stop`. */
@@ -153,12 +151,7 @@ function phonePorts(): LetGoPorts {
     },
     run: (r) => homeLink().send(r),
     remember: (session): void => {
-      const under = pairing()
-      if (under.kind !== "paired" || session.status !== "completed") return
-      const storage = localStorageOrNull()
-      rememberSent(storage, readSent(storage, under.id), {
-        sessions: sessionsHeld([session]),
-      })
+      rememberLetGo(localStorageOrNull(), pairing(), session)
     },
     stop: (): void => {
       homeLink().stop()

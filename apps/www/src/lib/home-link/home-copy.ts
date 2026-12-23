@@ -237,7 +237,10 @@ export function withAnswer<P>(
   const held = within(
     [
       ...copy.held.filter((r) => !onPage(page, keyOf(r))),
-      ...answer.filter((r) => spec.takes(r) && !isSame(keyOf(r))),
+      // Of two records under one key, home's last alone.
+      ...answer.filter(
+        (r) => given.get(keyOf(r)) === r && spec.takes(r) && !isSame(keyOf(r))
+      ),
     ],
     spec
   )
