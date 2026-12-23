@@ -37,30 +37,31 @@ export type Listed = {
 /** The most sessions one read asks for (C2853): both kinds' reads together fit the link's burst (`./pace`). */
 export const A_READ = 8
 
-/**
- * The most each such copy keeps, as JSON (C2852). It shares the page's
- * storage with this phone's own logs, and goes whole when one of them needs
- * the room (`./copy-keys`).
- */
-const LISTED_MAX_BYTES = 512 * 1024
-
 /** Each session read, by its id: the mark it had. */
 type Marks = Readonly<Record<string, string>>
 
 export type ListedSpec = Pick<
   CopySpec<Listed, Marks>,
-  "key" | "own" | "order" | "storage" | "inFront" | "pairing" | "watchPairing"
+  | "key"
+  | "own"
+  | "order"
+  | "maxBytes"
+  | "storage"
+  | "inFront"
+  | "pairing"
+  | "watchPairing"
 > & {
   readonly askList: () => Promise<Asked>
   readonly list: z.ZodType<ReadonlyArray<Listed>>
   readonly askOne: (id: string) => Promise<Asked>
   readonly one: z.ZodType<Held>
-  /** The bytes the copy keeps, for a test. */
-  readonly maxBytes?: number
 }
 
 /** What the app, or a test, hands a kind's copy: all but what the kind says itself. */
-export type ListedPorts = Omit<ListedSpec, "list" | "one" | "order">
+export type ListedPorts = Omit<
+  ListedSpec,
+  "list" | "one" | "order" | "maxBytes"
+>
 
 const lengthOf = (held: Held): number => JSON.stringify(held).length
 
@@ -79,7 +80,6 @@ export function listedCopy(spec: ListedSpec): HomeCopy {
   const failed = new Set<string>()
   return homeCopy<Listed, Marks>({
     ...ports,
-    maxBytes: ports.maxBytes ?? LISTED_MAX_BYTES,
     pages: async (through) => {
       const read = await readHome(askList, list, ports.inFront)
       if (read.kind !== "read") return []

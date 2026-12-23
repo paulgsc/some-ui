@@ -7,9 +7,10 @@
  *
  * Each kind names the routes it writes, how the phone reads home's copy
  * back (`HomeRead`), whether it is a log (a grow-only set by id) or a doc
- * (home's version, any edit not sent yet laid over it), and what of it
- * stays with the phone that made it. `NOT_KINDS` names every other write
- * route home serves, with why it is no record the phone reads back.
+ * (home's version, any edit not sent yet laid over it), what of it
+ * stays with the phone that made it, and what the phone keeps of it
+ * (`HomeKeeps`). `NOT_KINDS` names every other write route home serves, with
+ * why it is no record the phone reads back.
  *
  * `pnpm check:home-kinds` (`packages/eslint/src/home-kinds.ts`) holds the
  * table to home's routes (`packages/contract-harness/routes.server.json`):
@@ -18,10 +19,19 @@
  * as a reader exists. A kind read back by no reader yet says which story of
  * #4050 reads it (`later`); its list is the family's debt. One no phone
  * screen shows is read by none (`none`), with why: a copy nobody opens is
- * not kept (C2850).
+ * not kept (C2850). And no kind is newly kept whole for good on the phone
+ * (`all`): that list only shrinks from the base branch's.
  *
- * The contract every kind keeps (C2532):
+ * The contract every kind keeps (C2532, C2923):
  *
+ * - **Home is the source of truth, and the phone keeps three things** (the
+ *   owner, 2026-12-23, C2922): what home hasn't answered that it holds, a
+ *   capped cache of home's answers, and what only means something on this
+ *   phone (`stays`). A screen shows home's answer with the unsent laid over
+ *   it. A screen that needs all of a kind's history needs an answer from it,
+ *   and the cache holds that, never every record (`./copy-keys`' `holds`). A
+ *   kind that doesn't yet says so (`all`), with what waits and what the phone
+ *   would lose; #4277 empties that list.
  * - **A log is never deleted from.** A record of a log is kept for good on
  *   home, so the copies merge as a grow-only set by id. A
  *   kind whose records can be deleted, let go or moved on home (My data's
@@ -32,16 +42,18 @@
  * - **An outbox never lets go of what it hasn't sent.** The phone's own
  *   store of a kind is its outbox: at a cap it refuses a new record and
  *   says so (as Clock's does, C1752), and never evicts one home doesn't
- *   hold yet. A cache beside it (home's copy, a digest, a window of reads)
- *   may let go of what home holds.
+ *   hold yet. Home holds one once it answered with that very record, under
+ *   the pairing the phone has now. A cache beside it (home's copy, a digest,
+ *   a window of reads) may let go of what home holds.
  * - **A recording leaves the phone once home holds it** (the owner, #4276:
  *   "It's on home, so we can let it go", C2920): its audio, for every kind,
  *   by the one rule of `./voice-let-go` (LG1). The small records beside it
  *   follow kind by kind.
  *
  * Pure data: the check reads it with Node's type stripping, so it imports
- * nothing.
+ * types alone.
  */
+import type { CopyId } from "./copy-keys"
 
 /** A route as home's route table names it: a method and a path. */
 export type HomeRoute =
@@ -72,6 +84,29 @@ type HomeRead =
       readonly why: string
     }
 
+/** What the phone itself keeps of a kind. */
+type HomeKeeps = {
+  readonly own:
+    /** No store of its own: each write goes at the tap. */
+    | { readonly by: "nothing" }
+    /** Only what home hasn't answered that it holds, and `stays`. */
+    | { readonly by: "unsent" }
+    /** What home holds too, beyond any cache it names: the debt of #4277. */
+    | {
+        readonly by: "all"
+        /** What has to come before the phone lets go of what home holds. */
+        readonly waits: string
+        /** What the phone would lose today if it did. */
+        readonly loses: string
+      }
+  /**
+   * Its cache of what home holds, whose records may leave: a copy of home's
+   * (`./copy-keys`), or the modules that keep it, which say what bounds it;
+   * null when it has none.
+   */
+  readonly cache: CopyId | { readonly at: ReadonlyArray<string> } | null
+}
+
 export type HomeKind = {
   /** A log is a grow-only set by id, never deleted from; a doc is home's version with what waits laid over it. */
   readonly shape: "log" | "doc"
@@ -79,6 +114,7 @@ export type HomeKind = {
   readonly read: HomeRead
   /** What of it another phone does not take as its own, and why; null when all of it does. */
   readonly stays: string | null
+  readonly keeps: HomeKeeps
 }
 
 export const HOME_KINDS = {
@@ -92,6 +128,16 @@ export const HOME_KINDS = {
     },
     stays:
       "A stretch a phone sensed of its own place, its link to home (C2533): a phone left at home says nothing of where the owner is. The car's Bluetooth crosses: it senses the owner.",
+    keeps: {
+      own: {
+        by: "all",
+        waits:
+          "What Clock's policy and modes need of every tune, answer and set of modes ever kept has to be kept as an answer; and a record let go has to pass into the copy, since a later read asks home for the last days alone.",
+        loses:
+          "This phone's own sensed stretches, which its copy of home's takes from no phone, and what Clock learned from the oldest records.",
+      },
+      cache: "clock",
+    },
   },
   jobs: {
     shape: "log",
@@ -104,6 +150,16 @@ export const HOME_KINDS = {
     },
     stays:
       "A share another phone made vouches for nothing here (`home.unvouched`): it counts events by their place in that phone's log, not this one's.",
+    keeps: {
+      own: {
+        by: "all",
+        waits:
+          "A share counts events by their place in this phone's log, so the log can't lose one until a share names its events by id; and which events home holds isn't tied to a pairing.",
+        loses:
+          "The files' and journeys' places: a decision told twice, or never.",
+      },
+      cache: null,
+    },
   },
   aph: {
     shape: "doc",
@@ -114,6 +170,10 @@ export const HOME_KINDS = {
       at: "packages/ui/aph/src/lib/sync.ts",
     },
     stays: null,
+    keeps: {
+      own: { by: "unsent" },
+      cache: { at: ["packages/ui/aph/src/lib/home.ts"] },
+    },
   },
   ideas: {
     shape: "doc",
@@ -128,6 +188,16 @@ export const HOME_KINDS = {
       at: "apps/www/src/lib/home-link/idea-reads.ts",
     },
     stays: null,
+    keeps: {
+      own: {
+        by: "all",
+        waits:
+          "Home is sent an idea's words, not Claude's questions and primers nor each earlier wording; and home's answer is matched by its name and title alone. An idea not sent whole stays.",
+        loses:
+          "Claude's questions, the answers to them and its primers, and every earlier wording.",
+      },
+      cache: null,
+    },
   },
   ideaLists: {
     shape: "doc",
@@ -143,6 +213,10 @@ export const HOME_KINDS = {
       at: "apps/www/src/lib/home-link/idea-reads.ts",
     },
     stays: null,
+    keeps: {
+      own: { by: "nothing" },
+      cache: { at: ["packages/ui/soundbites/src/lib/idea/draft.ts"] },
+    },
   },
   episodeNotes: {
     shape: "log",
@@ -153,6 +227,16 @@ export const HOME_KINDS = {
       at: "apps/www/src/lib/home-link/episode-notes-read.ts",
     },
     stays: null,
+    keeps: {
+      own: {
+        by: "all",
+        waits:
+          "Feedback lists this phone's notes and reads only when home stored each (#4269).",
+        loses:
+          "The page's older notes, and which note a spoken take was said for.",
+      },
+      cache: null,
+    },
   },
   feedVideos: {
     shape: "doc",
@@ -168,16 +252,21 @@ export const HOME_KINDS = {
       at: "apps/www/src/lib/home-link/call-videos.ts",
     },
     stays: null,
+    keeps: {
+      own: { by: "nothing" },
+      cache: { at: ["apps/www/src/lib/call-videos/files.ts"] },
+    },
   },
   conversations: {
     shape: "log",
     writes: ["POST /conversations/:id/events"],
     read: {
       by: "screen",
-      route: "GET /conversations/:id",
+      route: "GET /conversations",
       at: "apps/www/src/lib/home-link/preview-reads.ts",
     },
     stays: null,
+    keeps: { own: { by: "nothing" }, cache: null },
   },
   voiceNotes: {
     shape: "doc",
@@ -195,6 +284,21 @@ export const HOME_KINDS = {
       at: "apps/www/src/lib/home-link/takes-read.ts",
     },
     stays: null,
+    keeps: {
+      own: {
+        by: "all",
+        waits:
+          "Recordings leave by their own story (#4276); a desk still finds a take by its row.",
+        loses:
+          "Which take a Redo replaced, which home isn't told, and the line a desk finds a take by.",
+      },
+      cache: {
+        at: [
+          "apps/www/src/lib/takes-desk/pattern.ts",
+          "apps/www/src/lib/home-link/voice-let-go.ts",
+        ],
+      },
+    },
   },
   studioVideos: {
     shape: "doc",
@@ -205,6 +309,15 @@ export const HOME_KINDS = {
       at: "apps/www/src/lib/home-link/videos.ts",
     },
     stays: null,
+    keeps: {
+      own: {
+        by: "all",
+        waits:
+          "The record is the Studio project, and home is sent only what a queued video is made from, which it never gives back.",
+        loses: "The project: its revisions, notes, takes chosen and sittings.",
+      },
+      cache: null,
+    },
   },
   appEvents: {
     shape: "log",
@@ -215,6 +328,7 @@ export const HOME_KINDS = {
       at: "apps/www/src/lib/home-link/app-event-lefts.ts",
     },
     stays: null,
+    keeps: { own: { by: "unsent" }, cache: null },
   },
   rustRounds: {
     shape: "log",
@@ -225,6 +339,16 @@ export const HOME_KINDS = {
       at: "packages/ui/rust-rounds/src/lib/home/index.ts",
     },
     stays: null,
+    keeps: {
+      own: {
+        by: "all",
+        waits:
+          "The tutor's notes never go home, and which rounds home holds isn't tied to a pairing.",
+        loses:
+          "The tutor's notes, and the cards of a round played away from home.",
+      },
+      cache: null,
+    },
   },
   workSpans: {
     shape: "log",
@@ -235,6 +359,15 @@ export const HOME_KINDS = {
       at: "packages/ui/rust-rounds/src/lib/work-tracker/home.ts",
     },
     stays: null,
+    keeps: {
+      own: {
+        by: "all",
+        waits:
+          "Nothing but the letting go: home gives a week's spans whole. One home refused stays.",
+        loses: "The week's time away from home.",
+      },
+      cache: null,
+    },
   },
   rustWeekSends: {
     shape: "doc",
@@ -245,6 +378,15 @@ export const HOME_KINDS = {
       at: "apps/www/src/lib/home-link/rust-kept.ts",
     },
     stays: null,
+    keeps: {
+      own: {
+        by: "all",
+        waits:
+          "Home keeps a week's standing send alone, and which week a take went home with is read from every send. One that missed its deadline never goes, so it stays.",
+        loses: "Each send a later one replaced.",
+      },
+      cache: null,
+    },
   },
   interviewWeekSends: {
     shape: "doc",
@@ -255,6 +397,15 @@ export const HOME_KINDS = {
       at: "apps/www/src/lib/home-link/interview.ts",
     },
     stays: null,
+    keeps: {
+      own: {
+        by: "all",
+        waits:
+          "Home keeps a week's standing send alone, and Past weeks reads this phone's sends. One that missed its deadline never goes, so it stays.",
+        loses: "Each send a later one replaced, and a past week's sent line.",
+      },
+      cache: null,
+    },
   },
   practiceSessions: {
     shape: "doc",
@@ -273,6 +424,16 @@ export const HOME_KINDS = {
     },
     stays:
       "A session not finished yet (C2840): it stays with the phone it runs on until it is, so no two phones work on the same one, but two set up from one backup.",
+    keeps: {
+      own: {
+        by: "all",
+        waits:
+          "A session this phone sent and no longer holds is left out of its own list, and its reflections and stops name it by this phone's id, which home doesn't keep.",
+        loses:
+          "The session from its own list, and its reflections' place beside it.",
+      },
+      cache: "studySessions",
+    },
   },
   shelf: {
     shape: "doc",
@@ -284,6 +445,14 @@ export const HOME_KINDS = {
       gap: "What another phone kept to study again.",
     },
     stays: null,
+    keeps: {
+      own: {
+        by: "all",
+        waits: "Home's shelf isn't read yet, nor told of a removal (#4235).",
+        loses: "A lesson kept to study again, away from home.",
+      },
+      cache: null,
+    },
   },
   korean: {
     shape: "doc",
@@ -295,6 +464,21 @@ export const HOME_KINDS = {
       gap: "Korean's word sets, paces, tallies and lens entries kept on another phone (KH4, #2104).",
     },
     stays: null,
+    keeps: {
+      own: {
+        by: "all",
+        waits:
+          "Home isn't told of a cleared tally or a dropped pace, so reading it back would restore them; and two phones write one practice record.",
+        loses:
+          "A word's pace and a sentence's marks, which then read as new. Word sets and lens entries already leave at their caps once home holds them (C2506).",
+      },
+      cache: {
+        at: [
+          "packages/core-utils/src/lib/content-cache.ts",
+          "packages/ui/topik/src/lib/topik/adapter/lens-record-store/index.ts",
+        ],
+      },
+    },
   },
   leetype: {
     shape: "log",
@@ -305,6 +489,16 @@ export const HOME_KINDS = {
       at: "apps/www/src/lib/home-link/leetype-copy.ts",
     },
     stays: null,
+    keeps: {
+      own: {
+        by: "all",
+        waits:
+          "The owner's ruling keeps this log on the phone (C2717) until a call moves it. A spoken answer's ticks are taken out before its session goes home, and go in the answer's own note; and the parked rounds and the median pick, read from every session, have to be kept as an answer.",
+        loses:
+          "The ticks of an answer whose note never reached home, a round parked long ago, and how long a pick took at the median.",
+      },
+      cache: "leetype",
+    },
   },
   studioSittings: {
     shape: "log",
@@ -315,6 +509,15 @@ export const HOME_KINDS = {
       why: "Time spent counts the sittings of a video kept on this phone, and a video doesn't cross phones: a sitting on another phone's video has no page here.",
     },
     stays: null,
+    keeps: {
+      own: {
+        by: "all",
+        waits:
+          "Home isn't told which video a sitting belongs to, and Time spent folds them all.",
+        loses: "Time spent on a video.",
+      },
+      cache: null,
+    },
   },
   studioFriction: {
     shape: "log",
@@ -325,6 +528,14 @@ export const HOME_KINDS = {
       why: "No screen shows how a sitting went: Studio asks once as it closes, and the answer is for home.",
     },
     stays: null,
+    keeps: {
+      own: {
+        by: "all",
+        waits: "Nothing but the letting go: no screen shows one.",
+        loses: "The guard against asking twice how a sitting went.",
+      },
+      cache: null,
+    },
   },
   roundLog: {
     shape: "log",
@@ -335,6 +546,15 @@ export const HOME_KINDS = {
       at: "apps/www/src/lib/home-link/round-log-copy.ts",
     },
     stays: null,
+    keeps: {
+      own: {
+        by: "all",
+        waits:
+          "When each card was last played, which orders the cards, has to be kept as an answer; and a sitting let go would come back as another phone's.",
+        loses: "When a card was last played, which then reads as new.",
+      },
+      cache: "roundLog",
+    },
   },
   reflections: {
     shape: "log",
@@ -345,7 +565,14 @@ export const HOME_KINDS = {
       route: null,
       gap: "Reflections said on another phone.",
     },
-    stays: null,
+    stays:
+      "The one-tap answers, which never go home. A spoken one's row is kept as its voice note is (`voiceNotes`).",
+    keeps: {
+      own: { by: "unsent" },
+      cache: {
+        at: ["apps/www/src/lib/session-reflection/policy.ts"],
+      },
+    },
   },
   prompts: {
     shape: "log",
@@ -357,6 +584,15 @@ export const HOME_KINDS = {
       gap: "Asks for the routine made on another phone, and its replies to thoughts said there.",
     },
     stays: null,
+    keeps: {
+      own: {
+        by: "all",
+        waits:
+          "The scene asks already leave once home holds them; Rust Rounds' asks are kept to tell one already made.",
+        loses: "Which Rust Rounds asks were made.",
+      },
+      cache: null,
+    },
   },
   routineOpened: {
     shape: "doc",
@@ -368,6 +604,14 @@ export const HOME_KINDS = {
       gap: "Which of the routine's lessons another phone opened.",
     },
     stays: null,
+    keeps: {
+      own: {
+        by: "all",
+        waits: "Nothing says home took the list, and home never gives it back.",
+        loses: "Which lessons were opened, so one would show as new.",
+      },
+      cache: null,
+    },
   },
   studyNotes: {
     shape: "log",
@@ -379,6 +623,15 @@ export const HOME_KINDS = {
       gap: "Study notes written on another phone.",
     },
     stays: null,
+    keeps: {
+      own: { by: "unsent" },
+      cache: {
+        at: [
+          "packages/ui/soundbites/src/lib/policy.ts",
+          "apps/www/src/lib/leetype-takes/index.ts",
+        ],
+      },
+    },
   },
   rustPastes: {
     shape: "log",
@@ -390,6 +643,15 @@ export const HOME_KINDS = {
       gap: "Errors pasted into a week on another phone.",
     },
     stays: null,
+    keeps: {
+      own: {
+        by: "all",
+        waits:
+          "Its note goes home on its own, and is settled from the paste kept here.",
+        loses: "The paste a note still waiting belongs to.",
+      },
+      cache: null,
+    },
   },
 } as const satisfies Readonly<Record<string, HomeKind>>
 

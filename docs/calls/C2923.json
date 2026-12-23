@@ -1,0 +1,23 @@
+{
+  "id": "C2923",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/home-link/kinds.ts",
+    "some-ui:apps/www/src/lib/home-link/copy-keys.ts",
+    "some-ui:packages/eslint/src/home-kinds.ts"
+  ],
+  "chose": "How C2922 reads for every kind of record (HS8, #4277). The phone keeps what home hasn't answered that it holds (that very record, under the pairing the phone has now), a capped cache of home's answers, first in, first out, and what only means something on that phone. A screen that needs all of a kind's history (a card's due time, a median, the parked rounds) is given an answer, not the records: home's, or a small fold over the records home confirmed with the point it was folded to, with what isn't sent laid over it; one the phone hasn't says it doesn't know, never new or zero. This moves the part of C2532's contract that a log's record is kept for good on the phone too; the rest of C2532 stands: a log is never deleted from on home, a deletable kind is a doc, and an outbox never lets go of what it hasn't sent. It doesn't move the owner's C2717, which keeps LeetType's session log on the phone, nor C1752, under which nothing of Clock leaves it: each waits on a call of its own. Nothing leaves a phone by this call: a kind still kept whole says so in kinds.ts, with what waits and what would be lost, and check:home-kinds lets that list only shrink.",
+  "options": [
+    "Unsent, plus a small cache of records or of an answer from all of them (chosen)",
+    "A cache sized to hold every record where a screen needs them all, which is the store again under another name",
+    "Every kind the same small window of records, which away from home shows an old card as new"
+  ],
+  "gray": "The owner said few slots that cycle out; they didn't say what a screen that needs the whole history shows away from home, which the owner would notice as a card or a figure that is wrong, or missing.",
+  "undo": "Record a call that moves this one; restore C2532's contract in kinds.ts and drop `keeps` and its check.",
+  "refs": [
+    "#4277",
+    "#4050"
+  ],
+  "moves": "C2532"
+}

@@ -569,6 +569,13 @@ made it. A screen shows home's record and what this phone hasn't sent yet, never
 alone. A kind no reader reads yet names the story of #4050 that will (`later`), and that list is
 the debt; one no phone screen shows is read by none (`none`), with why.
 
+The phone keeps three things of a kind and nothing else (owner, 2026-12-23, #4277; C2922, C2923):
+what home hasn't answered that it holds, a capped cache of home's answers that cycles out, first in,
+first out, and what only means something on that phone (`stays`). A screen that needs all of a kind's
+history needs an answer from it (a card's due time, a median), so the cache holds that answer, never
+every record, and an answer the phone doesn't have is shown as unknown. A kind that still keeps every record says so
+in its `keeps`, with what waits and what the phone would lose; that list only shrinks.
+
 **What home holds, the phone lets go** (owner, 2026-12-23, #4276, C2920): "It's on home, so we can
 let it go. … if something is home, then it's not kept on the phone." A recording's audio leaves the
 phone once home answers that it holds that very recording, for every kind, by the one total map in
@@ -579,7 +586,8 @@ never a set of its own the phone keeps past home's word.
 `pnpm check:home-kinds` (`scripts/check-home-kinds.ts`, rule in
 `packages/eslint/src/home-kinds.ts`; also in root `pnpm lint`) fails a write route home serves
 that no kind declares, a route the table names that home doesn't serve, a read that isn't a `GET`,
-a reader that doesn't exist, and a log with a `DELETE` route (C2532). So a new server write route
+a reader that doesn't exist, a log with a `DELETE` route (C2532), and a kind kept whole on the phone
+that the base branch doesn't keep so. So a new server write route
 fails the route snapshot's PR until its kind is declared: declare it here in its own PR first, as
 the assurance ledger's modules are placed.
 
