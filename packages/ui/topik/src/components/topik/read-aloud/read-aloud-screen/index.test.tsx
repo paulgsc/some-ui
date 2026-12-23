@@ -1,13 +1,17 @@
 import type { KeyedStorage } from "@some-ui/core-utils"
+import { createListeners } from "@some-ui/core-utils"
+import { ROOM_PAGE_WORDS } from "@some-ui/shared"
 import type { Speaker, SpeechOutcome } from "@some-ui/speech"
 import { memoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { ReadAloudScreen } from "@topik/components/topik/read-aloud/read-aloud-screen"
+import type { LensRecordRefusal } from "@topik/lib/topik/adapter/lens-record-store"
 import type { ReadAloudStore } from "@topik/lib/topik/adapter/read-aloud-store"
 import {
   createReadAloudStore,
   READ_ALOUD_STORAGE_KEYS,
 } from "@topik/lib/topik/adapter/read-aloud-store"
+import { LENS_NO_ROOM } from "@topik/lib/topik/read-aloud/lens/no-room-words"
 import {
   REPO_SETS as DECK,
   LEVEL_ONE_LENS_SET,
@@ -190,8 +194,15 @@ describe("ReadAloudScreen", () => {
     expect(screen.getByRole("button", { name: /^read aloud$/i })).toBeTruthy()
   })
 
-  it("says on its start screen when the lens record keeps no new answers (Rem. 4.18)", () => {
-    const full = vi.fn(() => false)
+  it("says on its start screen why the lens record keeps no new answers, and follows it by itself (Rem. 4.18, PO1)", () => {
+    let why: LensRecordRefusal | null = null
+    const listeners = createListeners()
+    const now = (next: LensRecordRefusal | null): void => {
+      act(() => {
+        why = next
+        listeners.notify()
+      })
+    }
     render(
       <ReadAloudScreen
         topikLevel={1}
@@ -199,15 +210,30 @@ describe("ReadAloudScreen", () => {
         deck={DECK}
         lensDeck={REPO_LENS}
         store={createReadAloudStore(memoryStorage())}
-        lensRecord={{ add: () => undefined, full }}
+        lensRecord={{
+          add: () => undefined,
+          noRoom: () => why,
+          subscribe: listeners.add,
+        }}
         onExit={() => undefined}
       />
     )
-    expect(screen.queryByText(/record is full/i)).toBeNull()
-    full.mockReturnValue(true)
-    fireEvent.click(screen.getByRole("button", { name: /grammar lens/i }))
-    fireEvent.click(screen.getByRole("button", { name: /back to read-aloud/i }))
-    expect(screen.getByText(/record is full/i)).toBeTruthy()
+    const line = (): string | undefined =>
+      document.querySelector('[data-slot="lens-record-room"]')?.textContent
+    expect(line()).toBeUndefined()
+    // Which home the phone is paired with isn't read yet.
+    now("checking")
+    expect(line()).toContain(LENS_NO_ROOM.record.checking)
+    expect(line()).not.toContain("until a home")
+    now("untilHome")
+    expect(line()).toContain(LENS_NO_ROOM.record.untilHome)
+    expect(line()).toContain(ROOM_PAGE_WORDS.sendHome.where)
+    // Home has no part in a record this phone couldn't write.
+    now("notKept")
+    expect(line()).toContain(LENS_NO_ROOM.record.notKept)
+    expect(line()).toContain(ROOM_PAGE_WORDS.phoneStorage.where)
+    now(null)
+    expect(line()).toBeUndefined()
   })
 
   it("offers the grammar lens where nothing can speak (Cor. 4.8)", () => {

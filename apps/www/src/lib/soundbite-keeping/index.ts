@@ -10,6 +10,7 @@
  * the next send after it has.
  */
 import type { SoundbiteStore } from "@some-ui/soundbites"
+import type { HomeHolds } from "@some-ui/voice-capture"
 
 import { handedIn } from "@/lib/handed-in"
 
@@ -26,9 +27,9 @@ type SoundbiteKeeping = {
   /**
    * How to read what home holds of them, audio and record both, once per
    * look: those may make room for a new one at the cap (soundbites'
-   * `soundbitesHeldByHome`).
+   * `soundbitesAtHome`).
    */
-  readonly heldByHome: (next: () => (id: string) => boolean) => void
+  readonly atHome: (next: () => (id: string) => HomeHolds) => void
 }
 
 const soundbites = handedIn<SoundbiteKeeping>()

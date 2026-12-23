@@ -7,6 +7,7 @@
  */
 
 import { counted } from "@some-ui/core-utils"
+import type { NoRoom } from "@some-ui/voice-capture"
 
 /** One set's coming in, as the note says it. */
 export type SetsAdded = {
@@ -59,9 +60,13 @@ export const SET_WORDS = {
       paceGone(pacesGone),
     ].join("")
   },
-  /** Nothing came in: home holds too few of the sets that could leave. */
-  noRoom: (limit: number): string =>
-    `This phone keeps ${String(limit)} word sets, and home doesn't have the latest copy yet of enough of the ones you aren't opening now to let some go, so nothing was added. Once home has the latest copies of more of them, adding sets lets the oldest of those leave to make room.`,
+  /** Nothing came in: home holds too few of the sets that could leave, or that isn't known yet. */
+  noRoom: {
+    untilHome: (limit: number): string =>
+      `This phone keeps ${String(limit)} word sets, and home doesn't have the latest copy yet of enough of the ones you aren't opening now to let some go, so nothing was added. Once home has the latest copies of more of them, adding sets lets the oldest of those leave to make room.`,
+    checking: (limit: number): string =>
+      `This phone keeps ${String(limit)} word sets and was still checking which of them home has, so nothing was added. Try again in a moment.`,
+  } satisfies Readonly<Record<NoRoom, (limit: number) => string>>,
   /** Nothing came in: the phone couldn't keep the change. */
   notKept: "This phone couldn't keep that just now, so nothing was added.",
   /** The sets home keeps that left this phone (KH4): their heading. */

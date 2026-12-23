@@ -146,7 +146,7 @@ describe("createSceneVoice", () => {
     await talk(voice)
     expect(await audio.ids()).toEqual(["n1", "n2"])
     expect(ids(voice)).toEqual(["n1", "n2"])
-    expect(voice.getSnapshot()).toMatchObject({ taking: false, full: false })
+    expect(voice.getSnapshot()).toMatchObject({ taking: false, noRoom: null })
     expect(voice.pattern.getSnapshot().ended?.ending).toBe("kept")
     // When it was kept, for home (LA13).
     expect(listed[0]?.at).toMatch(/^\d{4}-\d\d-\d\dT/)
@@ -266,7 +266,7 @@ describe("createSceneVoice", () => {
     await talk(voice, 4_000, "n3")
     await talk(voice, 4_000, "n4")
     expect(ids(voice)).toEqual(["n1", "n2", "n5"])
-    expect(voice.getSnapshot().full).toBe(false)
+    expect(voice.getSnapshot().noRoom).toBeNull()
     await talk(voice)
     await talk(voice)
     expect(ids(voice)).toHaveLength(SCENE_NOTES_MAX)
@@ -284,11 +284,18 @@ describe("createSceneVoice", () => {
       })
     )
     const home = new Set<string>()
+    let read = false
     const { voice, listed } = phone([note("draft"), ...aside], {
       kept: (id) =>
-        home.has(id) ? { place: "home", since: null } : { place: "going" },
+        home.has(id)
+          ? { place: "home", since: null }
+          : { place: read ? "going" : "unknown" },
     })
-    expect(voice.getSnapshot()).toMatchObject({ full: true })
+    // Which home the phone is paired with isn't read yet (PO1, #4198).
+    expect(voice.getSnapshot()).toMatchObject({ noRoom: "checking" })
+    read = true
+    voice.recount()
+    expect(voice.getSnapshot()).toMatchObject({ noRoom: "untilHome" })
     await talk(voice)
     expect(voice.pattern.getSnapshot().ended?.ending).toBe("full")
     expect(listed).toHaveLength(SCENE_NOTES_KEPT)
@@ -296,7 +303,7 @@ describe("createSceneVoice", () => {
     // the draft makes room, the oldest.
     home.add("aside-3").add("aside-1").add("draft")
     voice.recount()
-    expect(voice.getSnapshot().full).toBe(false)
+    expect(voice.getSnapshot().noRoom).toBeNull()
     await talk(voice)
     expect(voice.pattern.getSnapshot().ended?.ending).toBe("kept")
     expect(listed.map(({ id }) => id)).not.toContain("aside-1")
@@ -317,7 +324,7 @@ describe("createSceneVoice", () => {
       kept: (id) =>
         id === "aside-0" ? { place: "home", since: null } : { place: "going" },
     })
-    expect(voice.getSnapshot().full).toBe(false)
+    expect(voice.getSnapshot().noRoom).toBeNull()
     await talk(voice)
     expect(voice.pattern.getSnapshot().ended?.ending).toBe("failed")
     expect(listed).toHaveLength(SCENE_NOTES_KEPT)

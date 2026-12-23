@@ -4,6 +4,8 @@
  * (CLAUDE.md, "State in the person's terms"); a take's own words are the
  * take pattern's (`TAKE_WORDS`).
  */
+import type { NoRoom } from "@some-ui/voice-capture"
+
 import type { Soundbite } from "./types"
 
 /** Why the next one replaces the one it does: that one's standing. */
@@ -18,8 +20,13 @@ export const SOUNDBITE_WORDS = {
     earlier: ", an earlier take",
     current: ", the oldest home has",
   } satisfies Readonly<Record<ReplacedBy, string>>,
-  fullNoneHeld:
-    "Full. These stay on this phone until a home it's paired with has them, and then your next one replaces one home has: one you set aside first, then an earlier take, then the oldest.",
+  /** Full, and none of these may leave for the next one. */
+  fullNoneLeaves: {
+    untilHome:
+      "Full. These stay on this phone until a home it's paired with has them, and then your next one replaces one home has: one you set aside first, then an earlier take, then the oldest.",
+    checking:
+      "Full. Checking which of these home has, so your next one can replace one of those.",
+  } satisfies Readonly<Record<NoRoom, string>>,
   unreadable:
     "Couldn't read what's on this phone. If it is full, your next one replaces one home has, or isn't kept while home has none.",
 } as const

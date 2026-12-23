@@ -220,7 +220,7 @@ describe("createPatternTakes", () => {
   it("refuses a take at its cap while home holds none, letting none go", async () => {
     const on = desk(1)
     await take(on, "a")
-    expect(on.phone.full()).toBe(true)
+    expect(on.phone.noRoom()).toBe("untilHome")
     await take(on, "b")
     expect(on.phone.pattern.getSnapshot().ended).toMatchObject({
       answers: "b",
@@ -235,7 +235,7 @@ describe("createPatternTakes", () => {
     on.home.copied("n1")
     on.phone.recount()
     expect(on.phone.takes.getSnapshot()[0]?.kept).toEqual({ place: "going" })
-    expect(on.phone.full()).toBe(true)
+    expect(on.phone.noRoom()).toBe("untilHome")
     await take(on, "b")
     expect(on.phone.pattern.getSnapshot().ended).toMatchObject({
       answers: "b",
@@ -251,7 +251,7 @@ describe("createPatternTakes", () => {
     await take(on, "b")
     on.home.held("n1")
     on.phone.recount()
-    expect(on.phone.full()).toBe(false)
+    expect(on.phone.noRoom()).toBeNull()
     await take(on, "c")
     expect(on.listed().map(({ id }) => id)).toEqual(["n3", "n2"])
     expect((await on.shelf.ids()).sort()).toEqual(["n2", "n3"])

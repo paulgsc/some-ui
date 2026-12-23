@@ -1,13 +1,17 @@
 /**
- * Korean's way to what the reflections routine left on the paired home, and
- * to the word sets home's Korean record keeps (KH4), in the Android app (LA15, docs/learner-data-authority.md): a port only while
+ * Korean's way to what the reflections routine left on the paired home, to
+ * the word sets home's Korean record keeps (KH4), and to what this phone
+ * knows that record holds (PO1, #4198), in the Android app (LA15, docs/learner-data-authority.md): a port only while
  * the phone is paired, keyed by the pairing, so a new pairing starts with
  * nothing listed. Phone-only (`build.paths.ts`); `session-viewport.tsx`
  * reaches them only in the device build.
  */
 import { useMemo } from "react"
+import type { KoreanAtHome } from "@some-ui/topik"
 
-import { useHomeLink } from "@/lib/home-link"
+import { homeLink, useHomeLink } from "@/lib/home-link"
+import { koreanEntriesAtHome } from "@/lib/home-link/korean-record"
+import { lensEntriesAtHome } from "@/lib/home-link/lens-record"
 import { routineReads } from "@/lib/home-link/routine"
 
 /** As `@some-ui/topik`'s `RoutineFilesPort`, which this is handed as. */
@@ -63,4 +67,17 @@ export function useHomeWordSets(): HomeSetsPort | undefined {
         : { key, list: () => reads.list(), away: isAway },
     [key, reads, isAway]
   )
+}
+
+/**
+ * What this phone knows its paired home's Korean record holds: what may
+ * leave the phone to make room, and what a full list says. It asks home
+ * nothing. Handed in with the lesson's other ports, so topik is never
+ * without the answer, and `unread` while the pairing is still being read.
+ */
+export const phoneKoreanAtHome: KoreanAtHome = {
+  entries: koreanEntriesAtHome,
+  lens: lensEntriesAtHome,
+  // The link says when the pairing is read, and as each run of it ends.
+  subscribe: (listener) => homeLink().subscribe(listener),
 }

@@ -10,7 +10,6 @@ import {
   plainKey,
   READ_ALOUD_STORAGE_KEYS,
   readAloudForHome,
-  wordSetsHeldByHome,
 } from "@topik/lib/topik/adapter/read-aloud-store"
 import { homeSet, storedSet } from "@topik/lib/topik/read-aloud/added-sets"
 import { emptyRecord } from "@topik/lib/topik/read-aloud/records"
@@ -158,26 +157,32 @@ describe("the read-aloud store", () => {
     )
   })
 
-  it("holds a set as home holds it: none until the home link says (C2415)", () => {
+  it("says of a set what the host says home holds of the very entry sent (C2415)", () => {
     const storage = memoryStorage()
-    const store = createReadAloudStore(storage)
-    store.saveSets([SET])
-    expect(store.heldByHome()(SET)).toBe(false)
+    createReadAloudStore(storage).saveSets([SET])
+    // A host with no home: none is held, so none leaves.
+    expect(createReadAloudStore(storage).atHome()(SET)).toBe("notHeld")
 
     // Home's word is about the very entry the drain sends.
     const sent = readAloudForHome(storage).find((entry) => entry.kind === "set")
     expect(sent?.body).toEqual(homeSet(SET))
-    const same = (entry: KoreanEntry): boolean =>
-      entry.kind === sent?.kind &&
-      entry.key === sent.key &&
-      JSON.stringify(entry.body) === JSON.stringify(sent.body)
-    wordSetsHeldByHome(() => same)
-    try {
-      expect(store.heldByHome()(SET)).toBe(true)
-      expect(store.heldByHome()({ ...SET, openedAt: "later" })).toBe(false)
-    } finally {
-      wordSetsHeldByHome(() => (): boolean => false)
-    }
+    const store = createReadAloudStore(
+      storage,
+      () =>
+        (entry): HomeHolds =>
+          entry.kind === sent?.kind &&
+          entry.key === sent.key &&
+          JSON.stringify(entry.body) === JSON.stringify(sent.body)
+            ? "held"
+            : "notHeld"
+    )
+    expect(store.atHome()(SET)).toBe("held")
+    expect(store.atHome()({ ...SET, openedAt: "later" })).toBe("notHeld")
+    expect(
+      createReadAloudStore(storage, () => (): HomeHolds => "unread").atHome()(
+        SET
+      )
+    ).toBe("unread")
   })
 
   it("lists a set by what its reader says of the very entry sent, not known yet too", () => {

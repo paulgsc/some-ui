@@ -201,3 +201,5 @@ export {
   weekSendKey,
 } from "./lib/bundle-store"
 export type { HeardAnswer, NotHeard } from "./lib/heard"
+export type { NoRoom } from "./lib/no-room"
+export { noRoomWhile } from "./lib/no-room"

@@ -2,6 +2,7 @@ import type {
   BlobShelf,
   ObservedEnding,
   StartRecording,
+  TakeKept,
 } from "@some-ui/voice-capture"
 import { microphoneOwner, TAKE_ENDING_WORDS } from "@some-ui/voice-capture"
 import type {
@@ -17,7 +18,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { Take, TakesPorts } from "@/lib/takes-desk/runtime"
-import { createTakes, homeHolds } from "@/lib/takes-desk/runtime"
+import { createTakes, takeAtHome } from "@/lib/takes-desk/runtime"
 import type { VoiceOut } from "@/lib/voice-home/model"
 import {
   INITIAL_VOICE_HOME,
@@ -57,7 +58,7 @@ function ports(listed: Array<Take> = []): TakesPorts & {
     listed,
     audio,
     home,
-    held: (id) => home.has(id),
+    atHome: (id) => (home.has(id) ? "held" : "notHeld"),
     startRecording: speaking(),
     takes: {
       read: () => [...listed],
@@ -183,7 +184,7 @@ describe("createTakes", () => {
     )
     const p = ports(full)
     const takes = createTakes(p, LIMITS)
-    expect(takes.getSnapshot().full).toBe(true)
+    expect(takes.getSnapshot().noRoom).toBe("untilHome")
     takes.start("school-bus")
     await settle()
     expect(takes.getSnapshot().take.kind).toBe("idle")
@@ -192,7 +193,7 @@ describe("createTakes", () => {
     expect(p.listed).toHaveLength(LENS_TAKES_MAX)
     takes.letGo(["old-0", "old-1"])
     expect(p.audio.remove).toHaveBeenCalledWith(["old-0", "old-1"])
-    expect(takes.getSnapshot().full).toBe(false)
+    expect(takes.getSnapshot().noRoom).toBeNull()
     await take(takes)
     expect(p.listed[0]?.id).toBe("t1")
     expect(p.listed).toHaveLength(LENS_TAKES_MAX - 1)
@@ -220,12 +221,12 @@ describe("createTakes", () => {
     )
     const where = keptIn(lane)
     expect(where("old-0")).toEqual({ place: "going" })
-    // As the desk reads `held` from where each take is (`../index`).
+    // As the desk reads `atHome` from where each take is (`../index`).
     const takes = createTakes(
-      { ...p, held: (id) => homeHolds(where(id)) },
+      { ...p, atHome: (id) => takeAtHome(where(id)) },
       LIMITS
     )
-    expect(takes.getSnapshot().full).toBe(true)
+    expect(takes.getSnapshot().noRoom).toBe("untilHome")
     takes.start("school-bus")
     await settle()
     expect(takes.getSnapshot().take.kind).toBe("idle")
@@ -241,9 +242,9 @@ describe("createTakes", () => {
     const p = ports(full)
     const takes = createTakes(p, LIMITS)
     p.home.add("old-2").add("old-5")
-    expect(takes.getSnapshot().full).toBe(true)
+    expect(takes.getSnapshot().noRoom).toBe("untilHome")
     takes.recount()
-    expect(takes.getSnapshot().full).toBe(false)
+    expect(takes.getSnapshot().noRoom).toBeNull()
     await take(takes)
     // old-5 is older than old-2: it goes, and nothing home lacks.
     expect(p.audio.remove).toHaveBeenCalledWith(["old-5"])
@@ -268,6 +269,28 @@ describe("createTakes", () => {
     expect(p.listed.map(({ id }) => id)).toEqual(full.map(({ id }) => id))
   })
 
+  it("at forty, says it is checking while where its takes are isn't known, keeping none and letting none go (PO1, #4198)", async () => {
+    const p = ports(
+      Array.from({ length: LENS_TAKES_MAX }, (_, index) =>
+        kept(`old-${index}`, NOW - index)
+      )
+    )
+    let where: TakeKept = { place: "unknown" }
+    const takes = createTakes({ ...p, atHome: () => takeAtHome(where) }, LIMITS)
+    expect(takes.getSnapshot().noRoom).toBe("checking")
+    takes.start("school-bus")
+    await settle()
+    expect(takes.getSnapshot().take.kind).toBe("idle")
+    expect(p.listed).toHaveLength(LENS_TAKES_MAX)
+    // Known: it says so by itself.
+    where = { place: "going" }
+    takes.recount()
+    expect(takes.getSnapshot().noRoom).toBe("untilHome")
+    where = { place: "home", since: null }
+    takes.recount()
+    expect(takes.getSnapshot().noRoom).toBeNull()
+  })
+
   it("is full once a kept take is the fortieth", async () => {
     const p = ports(
       Array.from({ length: LENS_TAKES_MAX - 1 }, (_, index) =>
@@ -275,9 +298,9 @@ describe("createTakes", () => {
       )
     )
     const takes = createTakes(p, LIMITS)
-    expect(takes.getSnapshot().full).toBe(false)
+    expect(takes.getSnapshot().noRoom).toBeNull()
     await take(takes)
-    expect(takes.getSnapshot().full).toBe(true)
+    expect(takes.getSnapshot().noRoom).toBe("untilHome")
   })
 
   it("keeps a take's audio when the phone would not store its letting go", () => {

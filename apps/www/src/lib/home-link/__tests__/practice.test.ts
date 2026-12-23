@@ -20,6 +20,7 @@ import type {
   Soundbite,
   TimeEvent,
 } from "@some-ui/soundbites"
+import type { HomeHolds } from "@some-ui/voice-capture"
 import { act, renderHook } from "@testing-library/react"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 
@@ -29,7 +30,7 @@ import type { Kept } from "@/lib/home-link/kept-runtime"
 import { watchKept } from "@/lib/home-link/kept-watch"
 import type { LensEntry } from "@/lib/home-link/lens-record"
 import { lensDigest, lensKey } from "@/lib/home-link/lens-record"
-import { notesHeld } from "@/lib/home-link/notes"
+import { notesAtHome } from "@/lib/home-link/notes"
 import { practiceLane } from "@/lib/home-link/practice"
 import {
   digestOf,
@@ -39,7 +40,7 @@ import {
 } from "@/lib/home-link/sent"
 import {
   leetypeNotes,
-  leetypeNotesHeldByHome,
+  leetypeNotesAtHome,
   phoneSpokenTakes,
 } from "@/lib/leetype-takes"
 import { hunchOutbox } from "@/lib/shop-home/outbox"
@@ -54,7 +55,7 @@ const fakes = vi.hoisted(
     lensHeard: Set<() => void>
     readAloudHeard: Set<() => void>
     /** Each reading of what home holds the soundbites' page was handed. */
-    bitesHeld: Array<() => (id: string) => boolean>
+    bitesHeld: Array<() => (id: string) => HomeHolds>
     /** The voice notes home holds, as the voice lane last heard. */
     voiceHeld: Array<string>
     /** LeetType's finished sessions, as its log reads now. */
@@ -118,7 +119,13 @@ vi.mock("@/lib/home-link/going", () => ({
 }))
 vi.mock("@/lib/voice-home", () => ({
   phoneVoiceHome: (): unknown => ({
-    getSnapshot: (): unknown => ({ held: fakes.voiceHeld }),
+    getSnapshot: (): unknown => ({
+      waiting: [],
+      held: fakes.voiceHeld,
+      heldAt: {},
+      refused: [],
+      roomless: [],
+    }),
   }),
 }))
 vi.mock("@/lib/tenant", () => ({
@@ -272,7 +279,7 @@ beforeAll(async () => {
       },
       letGoDeleted: () => Promise.resolve(),
     },
-    heldByHome: (next): void => {
+    atHome: (next): void => {
       fakes.bitesHeld.push(next)
     },
   })
@@ -383,7 +390,7 @@ describe("Practice's lane, for HF5's records", () => {
     // Home holds nothing yet, and the voice lane has told the stores how to
     // read what home holds, as its watch does on starting.
     localStorage.removeItem(SENT_KEY)
-    leetypeNotesHeldByHome(() => notesHeld("leetype"))
+    leetypeNotesAtHome(() => notesAtHome("leetype"))
     fakes.bites = [BITE]
     fakes.voiceHeld = ["b1"]
     const note = (): boolean =>
@@ -405,7 +412,7 @@ describe("Practice's lane, for HF5's records", () => {
     const shown = renderHook(() =>
       useSyncExternalStore(port.subscribe, port.getSnapshot)
     )
-    expect(shown.result.current.notesFull).toBe(true)
+    expect(shown.result.current.noNoteRoom).toBe("untilHome")
     const toldBefore = fakes.bitesHeld.length
 
     const puts: Array<string> = []
@@ -431,7 +438,7 @@ describe("Practice's lane, for HF5's records", () => {
     )
 
     // The answers' screen heard it, so one more is taken again.
-    expect(shown.result.current.notesFull).toBe(false)
+    expect(shown.result.current.noNoteRoom).toBeNull()
     let noted = false
     act(() => {
       noted = note()
@@ -441,9 +448,9 @@ describe("Practice's lane, for HF5's records", () => {
     // The soundbites' page was told again: home holds b1's audio and record.
     expect(fakes.bitesHeld.length).toBe(toldBefore + 1)
     const held = fakes.bitesHeld.at(-1)
-    expect(held?.()("b1")).toBe(true)
+    expect(held?.()("b1")).toBe("held")
     fakes.voiceHeld = []
-    expect(held?.()("b1")).toBe(false)
+    expect(held?.()("b1")).toBe("notHeld")
     shown.unmount()
   })
 
