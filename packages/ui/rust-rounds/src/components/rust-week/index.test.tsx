@@ -39,7 +39,11 @@ import { inMemoryStorage } from "@some-ui/core-utils"
 import { parseRegionRef } from "@some-ui/video-render"
 import type { Playback } from "@some-ui/voice-capture"
 import { ONE_TAKE, TAKE_WORDS } from "@some-ui/voice-capture"
-import { simulatedPattern, takeButton } from "@some-ui/voice-capture/testing"
+import {
+  simulatedPage,
+  simulatedPattern,
+  takeButton,
+} from "@some-ui/voice-capture/testing"
 import { act, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -1450,6 +1454,7 @@ describe("any part counts (RR33)", () => {
     const record = new Promise<HomeWeekRecord>((resolve) => {
       answerRecord = resolve
     })
+    const page = simulatedPage()
     const busy = render(
       <RustWeek
         ports={{
@@ -1460,6 +1465,7 @@ describe("any part counts (RR33)", () => {
             week: { ...week.week, opening: openingOfWeek(week.week.id) },
           },
           homeRecord: () => record,
+          onVisibility: page.watch,
         }}
       />
     )
@@ -1468,7 +1474,34 @@ describe("any part counts (RR33)", () => {
     answerRecord({ sent: { kind: "unknown" }, opening: OPENING_UNKNOWN })
     await settle()
     expect(home).toHaveBeenCalledOnce()
+    // It waits still: asked again as the app comes back in view, never as
+    // it leaves, and not once the screen is gone.
+    page.hide()
+    await settle()
+    expect(home).toHaveBeenCalledOnce()
+    page.show()
+    await settle()
+    expect(home).toHaveBeenCalledTimes(2)
     busy.unmount()
+    page.hide()
+    page.show()
+    await settle()
+    expect(home).toHaveBeenCalledTimes(2)
+
+    // Closed, with no new week open yet, it shows its own.
+    const closed = render(
+      <RustWeek
+        ports={{
+          ...phone,
+          now: () => Date.parse(week.week.due) + 60_000,
+        }}
+      />
+    )
+    await settle()
+    expect(
+      screen.getByText(FLOW.readings.thisWeek).closest("details")
+    ).toHaveTextContent("Then it's free.")
+    closed.unmount()
 
     // A week on, they are the last week's, on the open one's brief.
     render(

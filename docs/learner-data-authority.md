@@ -617,7 +617,15 @@ declared (checked by reading every call site and by the tests named).
   and its `keep`, a read on its own: one `GET /rust-weeks/:id/record` or
   `GET /interview-weeks/:id/record` each time a closed week opens, sending
   nothing of the phone's but the week's id, never asked again in that
-  opening; RR30), and Studio's Finish
+  opening; RR30), the routine's replies to what the owner said on a Rust
+  Rounds week's readings (`@some-ui/rust-rounds`' week, through
+  `week-record`'s `askRustWeekReplies` and its `keep`, a read on its own: one
+  `GET /rust-weeks/:id/replies` for each of the open week and the one before
+  with a reflection asked about and not yet answered here, as the week
+  opens, each time the app comes back to the foreground while it shows, and
+  as a reading opens, one ask at a time, sending nothing of the phone's but
+  the week's id, asking again a second later while the link is busy, at most
+  ten times; RR40, #4156), and Studio's Finish
   (`routes/_dashboard/_apk/journal/episodes/making.tsx`, ST33), which hands the voice
   lane a video kept for home to make and hears what home answered and lists
   of it through `lib/home-link/studio-videos`, sending nothing of its own,
@@ -700,7 +708,8 @@ declared (checked by reading every call site and by the tests named).
   Nothing but the drain, Korean's look, the idea screen's ask for a
   take's words, My data's reads, Ideas on home's reads, Takes on home's
   reads, Studio's feed videos' list, aph's read of its record as its
-  screens mount (AR1), a closed week's read of its record (RR30), Clock's
+  screens mount (AR1), a closed week's read of its record (RR30), a Rust
+  Rounds week's read of its replies (RR40), Clock's
   read of every phone's signals as a Clock screen opens, the day turns or
   the time zone changes (C2253) and the
   marks' ask whether home works
@@ -761,9 +770,14 @@ declared (checked by reading every call site and by the tests named).
   one that has the `read` `aph.ts` hands its
   `keep` send anything but one `GET /aph`, or lets anything but
   `components/aph/device-aph-lane.tsx` call `readAphOnOpen`; one that has
-  `week-record.ts` send anything but one `GET` of `weekRecordPath(of, week)`,
+  `week-record.ts` send anything but one `GET` of `weekRecordPath(of, week)`
+  or, in `askRustWeekReplies`, one of `weekRepliesPath(week)` per ask (asked
+  again but while the link is busy, or more than ten times in all),
   or lets anything but the routes `_apk/rust-rounds.tsx` and
-  `_apk/jobs/interview.tsx` call `askWeekRecord`; one
+  `_apk/jobs/interview.tsx` call `askWeekRecord`, or anything but the first
+  call `askRustWeekReplies`, or has `createRustWeek` ask for a week's replies
+  but at the moments above, with a second ask out, or while none of its
+  reflections waits on an answer (RR40); one
   that calls its `look` from anywhere but `lib/home-link/compat-read.ts`,
   has `compat-read.ts` send anything but one `GET` of `compatPath(needs)`,
   lets anything but `lib/home-link/lanes.ts` call it, or has
@@ -871,8 +885,8 @@ declared (checked by reading every call site and by the tests named).
   `homeLink()` method that sends, `sendVideos` or `phoneVideos`; one that
   sends from `createHomeLink` or `load`, or, outside LA15's watch,
   Korean's look, the idea screen's ask for a take's words, My data's
-  reads, Ideas on home's reads, Takes on home's reads and Studio's feed videos'
-  list, from a `useEffect`, a timer, a `visibilitychange` or
+  reads, Ideas on home's reads, Takes on home's reads, Studio's feed videos'
+  list and a Rust Rounds week's replies, from a `useEffect`, a timer, a `visibilitychange` or
   `online` listener; one that retries a failed home request, or queues one
   for later, outside LA15; one that lets the clear start without its
   confirm, or drops the count or the host from that confirm; one that has
