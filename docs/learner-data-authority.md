@@ -485,8 +485,12 @@ declared (checked by reading every call site and by the tests named).
   socket, which native HTTP cannot carry, is LA21's), and, but for the drain
   of what this phone keeps (LA15: aph, the Jobs record, Practice's record,
   Rust Rounds' rounds, whose run also reads home's rounds and their runs
-  back, voice notes, the notes of how each take ended (CK2, one
-  `PUT /app-events/:id` each, `lib/home-link/app-events-send.ts`), through
+  back and, once home serves this build, the work tracker's spans, by one
+  `GET /rust-work-spans?week=` for each of at most three weeks
+  (`lib/home-link/rust-spans.ts`, RR26), voice notes, what this
+  phone saw happen as it ran (how a take ended, how a practice was reached,
+  whether what was offered was used; CK2, ENG2, one `PUT /app-events/:id` each,
+  `lib/home-link/app-events-send.ts`), through
   `lib/home-link/lanes`, whose voice run also reads,
   by one `GET /voice-notes/on-drive` per 100 waiting takes in
   `lib/home-link/on-drive.ts`, which
@@ -499,7 +503,20 @@ declared (checked by reading every call site and by the tests named).
   `PUT /studio/videos/:video/queued/:rev` per Studio video kept for home to
   make that home doesn't hold or hasn't refused as it is, then one
   `GET /studio/videos` while any is kept, in `lib/home-link/videos.ts`,
-  ST33) and Korean's look at the
+  ST33, and by one `GET /voice-notes/:id/station` of a take whose move home
+  says was made from where the take no longer stands, in
+  `lib/home-link/take-stations.ts`, CONVEYOR1; the Jobs record's run also
+  reads the interview weeks home holds that this phone lacks,
+  `lib/interview-week/home.ts`, IW5, and Rust Rounds' its own weeks the phone
+  lacks, that home changed, or with a ticket still waiting on its run,
+  `@some-ui/rust-rounds`'s `lib/weeks`; and before a week's send, Rust Rounds'
+  or the interview's, goes, its run reads that week's record, by one
+  `GET /rust-weeks/:id/record` or `GET /interview-weeks/:id/record`,
+  `lib/home-link/week-sends.ts`, WJ1; and before a week's recording leaves
+  the phone, the same lanes ask whether home has it, by one
+  `GET /interview-weeks/:id/record` of each interview week closed on this
+  phone's clock that a question's take waits on and at most four `GET /voice-notes/kept` a run,
+  `lib/home-link/week-audio.ts`, IA1) and Korean's look at the
   routine's files (`lib/home-link/routine`, one `GET /routine/files` per
   look and one `PUT /routine/opened` of names per open, started by the
   lesson's own query and the open) and at the word sets home's Korean
@@ -1430,8 +1447,16 @@ make (ST33, each as the DNA its Finish mark keeps, which the voice lane
 carries after its set-aside marks, the notes their takes name gone before),
 and the rounds pasted in Rust Rounds, whose run also brings
 home's rounds and the runs home recorded back to the phone, RR4b, and then
-the weeks home holds with theirs, which the phone only reads, RR13, and the
-notes of how each take ended, CK2, `app-events.ts`) goes
+the weeks home holds with theirs, which the phone only reads, RR13, then
+what Rust Rounds keeps for good (RR14) and the starts and closes its work
+tracker kept, whose weeks it then reads back (RR26); the interview week's
+sends, which the Jobs lane carries after the Jobs record and the weeks home
+holds (IW5); the notes left on the feeds' episodes (SFEED6) and each move of
+a Studio take along the conveyor (CONVEYOR1), which the voice lane carries
+after the ideas and after the videos; and what this phone saw happen
+as it ran: how each take ended, how a practice was reached and whether what
+a screen offered was used, by the code's own names, never a word or a sound
+of theirs (CK2 and ENG2, `app-events.ts`)) goes
 through one wiring (`lib/home-link/lanes.ts`):
 each declares its lane (its exchange, how its record moves, its sheet's
 counts; `aph.ts`, `jobs.ts`, `practice.ts`, `voice.ts`), and every lane
@@ -1486,8 +1511,13 @@ can say is when a run is asked for. Rust Rounds' lane
 (`rust-rounds.ts`) is held by `packages/ui/rust-rounds/src/lib/home/index.test.ts`,
 `packages/ui/rust-rounds/src/lib/weeks/index.test.ts`,
 `packages/ui/rust-rounds/src/lib/kept-home/index.test.ts`,
-`lib/home-link/__tests__/rust-kept.test.ts`
-and `components/__tests__/device-home-glyph.test.tsx`.
+`packages/ui/rust-rounds/src/lib/work-tracker/__tests__/home.test.ts`,
+`lib/home-link/__tests__/rust-kept.test.ts`,
+`lib/home-link/__tests__/rust-spans.test.ts`
+and `components/__tests__/device-home-glyph.test.tsx`; a week's send, of
+either kind, by `lib/home-link/__tests__/week-sends.test.ts` (WJ1); the notes
+on episodes by `episode-notes.test.ts` beside it, and the take moves by
+`take-stations.test.ts`.
 
 - _Claim:_ `askKept` and `pullKept` (`lib/home-link/kept-watch.ts`) ask for
   a run of a lane only while the phone is paired and the document is
@@ -1622,11 +1652,24 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   makes the lane's `exchange` do more than make the switch and run aph's
   exchange, or its `revision` anything but the store's `edits` while on
   home and -1 on the phone; a hunk to `lib/home-link/jobs.ts` that makes
-  the lane's `revision` anything but twice the log's length, plus one while
-  `noticeFiling` owes home a request, or its `exchange` anything but
-  `exchangeJobsLane` (`exchangeJobs` over the runtime's `keeping`, then the
-  interview week's), or its `askJobsPicks`
-  anything but `readDigests` over that `keeping` through the link's `keep`;
+  the lane's `revision` anything but a fingerprint of twice the log's
+  length, plus one while `noticeFiling` owes home a request, and of what
+  `interviewGoing` names as it is now, or its `exchange` anything but
+  `exchangeJobsLane`, or its `askJobsPicks`
+  anything but `readDigests` over the runtime's `keeping` through the link's `keep`;
+  a hunk to `lib/home-link/interview.ts` that has `exchangeJobsLane` do
+  anything but `exchangeJobs` over the runtime's `keeping` and, once that is
+  synced, `exchangeInterviewWeeks` and, once that is, `sendInterviews`, then
+  the let-go below, or
+  has `sendInterviews` send anything but what `sendWeeks` sends of each
+  week's send `interviewGoing` names (below), remember an answer anywhere
+  but `sent.interviewWeeks` under the run's pairing, or let anything on the
+  phone go; a hunk to `lib/interview-week/home.ts` that has
+  `exchangeInterviewWeeks` send anything but one `GET /interview-weeks` and
+  at most `WEEK_READS_PER_EXCHANGE` `GET`s of a week the phone lacks, write
+  a week other than through its store's `hold`, or rewrite one the phone
+  holds, or has `interviewGoing` name a send other than the latest of a week,
+  or one of a week this phone knows has closed;
   a hunk that makes `lib/jobs/pull.ts`'s refresher wait on a lane's run or
   read home other than through `askJobsPicks`; a hunk to `lib/jobs` that
   reads home's digests anywhere but in `exchangeJobs` and `readDigests`
@@ -1669,18 +1712,39 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   lane's `revision`; or to `lib/leetype-takes` that keeps
   or lets go of a note without moving `leetypeNotesMoved`; a hunk to `lib/home-link/drain.ts` that takes home's copy in,
   lets a phone session go, lets anything else go but through `letGoHeld`
-  (LA16) and `letGoHeldPrompts` (LA18), or confirms what home holds
+  (LA16), `letGoHeldPrompts` (LA18) and `hunchesAnswered` (KP4), or confirms what home holds
   (`confirmHeld`), or sends other than through `copyHome`, `sendKept`,
   `sendLog`, `sendStudio`, `sendReflections` (LA16), `sendPrompts` (LA18),
-  `sendNotes`, `sendLens` and `sendKorean`; a hunk to `lib/home-link/ideas.ts` that sends
-  anything but one `PUT /ideas/:id` of each bundle `ideasToSend` names,
+  `sendNotes`, `sendLens`, `sendKorean` and `sendHunches`; a hunk to `lib/home-link/hunches.ts` whose
+  `sendHunches` sends anything but one `POST /phrases/lookup` of each hunch
+  `hunchesGoing` names, with the body `lookupBody` makes (the hunch's words
+  and its name), or counts one answered on anything but a `200` or
+  refused on anything but a `422`; a hunk to `lib/shop-home/outbox.ts` that
+  lets go of a hunch home hasn't answered, a refused one included; a hunk to
+  `lib/home-link/ideas.ts` whose
+  `sendIdeas` sends anything but one `PUT /ideas/:id` of each bundle `ideasToSend` names,
   counts an idea held on any answer but a `200` that `carriesBack` accepts,
   remembers an answer anywhere but `sent.ideas` under the run's pairing, or
   lets anything on the phone go; a hunk to `lib/home-link/voice-run.ts`
-  that has `sendVoice` send the ideas before `exchangeVoice` synced, or
-  drops them from its run; a hunk to `lib/home-link/voice.ts` that drops
-  the ideas waiting from the lane's `revision` or its waiting count, or
-  `ideasMoved` from its `subscribe`; a hunk to `lib/idea-keeping` that has
+  that has `sendVoice` send the ideas before `exchangeVoice` synced, the
+  notes on episodes before the ideas synced, or the take moves before the
+  videos synced, or drops any of them from its run; a hunk to
+  `lib/home-link/episode-notes.ts` whose `sendEpisodeNotes` sends anything
+  but one `PUT /feeds/:feed/notes/:id` of each note kept that home hasn't answered
+  for, as the phone keeps it, counts a note held on any answer but a `200`
+  that `carriesBack` accepts, remembers an answer anywhere but
+  `sent.episodeNotes` under the run's pairing, or lets anything on the phone
+  go; a hunk to `lib/home-link/take-stations.ts` whose `sendStationMoves` sends
+  anything but one `POST /voice-notes/:id/station` of each move `due` names, oldest first,
+  with the body `stationBody` makes, and, after a `409`, one `GET` of that
+  take's station, counts a move held on any answer but a `200` that
+  `carriesBack` accepts or a history that holds it, settles one otherwise
+  than as `refused` (a `422` not of its time alone), `off` (home's own `404`)
+  or `stale` (that `GET`), or tells an answer anywhere but the port's
+  `answered`, whose record is `lib/take-conveyor`'s; a hunk to `lib/home-link/voice.ts` that drops
+  the ideas or the notes on episodes waiting from the lane's `revision` or
+  its waiting count, or `ideasMoved`, `episodeFeedback` or
+  `episodeNotesMoved` from its `subscribe`; a hunk to `lib/idea-keeping` that has
   `sendingStore` keep anything its store would not, or keep a change
   without `ideaMoved`, or a hunk to `routes/_dashboard/_apk/journal/idea.tsx`
   that hands the new idea's screen an ideas store other than
@@ -1688,7 +1752,7 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   `sendKeyed` send anything but one `PUT` of each item's `path` and `body`,
   in order, call `answered` with `held` on any answer but a `200` its
   `kept` accepts, or go on past a `401`; a hunk to `lib/home-link/videos.ts`
-  that sends anything but one `PUT /studio/videos/:video/queued/:rev` of
+  whose `sendVideos` sends anything but one `PUT /studio/videos/:video/queued/:rev` of
   each video `videosToSend` names, with the body its mark keeps
   (`VideoForHome`'s `body`), then, while any is known and the run goes on,
   one `GET /studio/videos`, counts a video held on any answer but a `200`
@@ -1705,16 +1769,29 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   (`leetypeNotesAtHome`) and the soundbites (their `atHome`) how to
   read what home holds of them; a hunk to `lib/home-link/leetype-log.ts` that
   lets `sendEach` count an item held on any answer but a `200` or `201` its
-  `heldAs` accepts; a hunk to `lib/home-link/rust-rounds.ts` that makes the
+  `heldAs` accepts; a hunk to `lib/home-link/app-events.ts` that makes the
+  lane's `revision` or `subscribe` anything but the app events' store's, or
+  its `exchange` anything but `exchangeAppEvents`; a hunk to
+  `lib/home-link/app-events-send.ts` that has `exchangeAppEvents` send
+  anything but one `PUT /app-events/:id` of each event waiting (`sendWhole`),
+  oldest first, or let go of one but on home's answer carrying it as sent; a
+  hunk to `lib/home-link/rust-rounds.ts` that makes the
   lane's `revision` anything but a fingerprint of `roundsTaken` of what plays
-  (the rounds taken on this phone, never one taken from home) and of what
-  `keptGoing` names as it is now, its `subscribe` anything but the store's,
-  or its `exchange` anything but `exchangeRustRoundsLane`; a hunk to
+  (the rounds taken on this phone, never one taken from home), of what
+  `keptGoing` names as it is now, and of `spansRevision` (each start and
+  close the work tracker kept, with what home said of it), its `subscribe`
+  anything but the store's, home's word on whether it serves this build
+  (`onServes`) and `onKeptAtOnce`, or its `exchange` anything but
+  `exchangeRustRoundsLane`; a hunk to `lib/rust-rounds/index.ts` that tells
+  `onKeptAtOnce`'s listeners of anything but a start or a close the work
+  tracker kept or an ask of the routine kept, or keeps one without telling
+  them; a hunk to
   `lib/home-link/rust-kept.ts` that has `exchangeRustRoundsLane` do anything
   but `exchangeRustRounds` over `phoneRounds()` and `phoneWeeks()` (the
   rounds' exchange, then, once it is synced, the weeks') and, once that is
-  synced, `sendRustKept`, then the let-go below and, once all of it is
-  synced, `sendRustSpans`, or has `sendRustKept` send anything but, for each
+  synced, `sendRustKept`, then the let-go below and, once all of the
+  exchange is synced and only while home serves this build, `sendRustSpans`,
+  or has `sendRustKept` send anything but, for each
   open week's send `keptGoing` names, held or not, `week-sends`' one
   `GET` of the week's record and at most two `PUT`s after it, the send as it
   was made and the join (WJ1, #4049),
@@ -1731,6 +1808,22 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   phone go but through `letGoInterviewWeek` (`lib/home-link/phone-week-audio`), run
   once the Jobs and interview exchanges have ended other than `forgotten` or
   by throwing; a hunk to
+  `lib/home-link/rust-spans.ts` that has `sendRustSpans` send anything but
+  through `exchangeWorkSpans`, over the events the work tracker kept, ask
+  back any week but the current one (`currentWeek`) and those of the events
+  still waiting as the run began, at most `WEEK_READS`, keep what home said
+  of an event anywhere but in `sent.rustSpans` under the run's pairing or as
+  anything but `held` or `refused`, keep the weeks and the span open now it
+  read back anywhere but in memory for the page load, or let anything on the
+  phone go; a hunk to
+  `@some-ui/rust-rounds`'s `lib/work-tracker/home.ts` that sends anything
+  but one `POST /rust-work-spans/start` or `/close` of each start or close
+  home has neither held nor refused, as it was kept and in that order, a
+  close only once home holds its start or where its start isn't on this
+  phone, then one `GET /rust-work-spans?week=` of each week asked for,
+  counts one held but on home's answer carrying the same span with the same
+  moment, or counts one refused but on a `409` that names no open span, or a
+  close whose start is; a hunk to
   `lib/home-link/week-sends.ts` that makes `sendWeeks` ask home anything else,
   `PUT` a week whose record it hasn't read in the same turn, or do anything to
   the phone's sends but add the one that stands on home after its last; a hunk to
@@ -1745,8 +1838,10 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   kept, or with another body; a hunk to `@some-ui/rust-rounds`'s `lib/weeks` that
   sends anything but one `GET /rust-weeks` and at most
   `WEEK_READS_PER_EXCHANGE` `GET`s of a week `weeksToRead` names, writes a
-  week other than through its store's `hold`, or rewrites a week the phone
-  holds; a hunk to `@some-ui/rust-rounds`'s `lib/home` that sends
+  week other than through its store's `hold`, or replaces a week the phone
+  holds with anything but a revision of it that `revisionProblems` finds
+  nothing wrong with (C2565), or drops a run it holds; a hunk to
+  `@some-ui/rust-rounds`'s `lib/home` that sends
   anything but one `PUT` of a round `roundsToSend` names, one
   `GET /rust-rounds` and at most `READS_PER_EXCHANGE` `GET`s of a round
   `roundsToRead` names, or that writes what plays other than through its
@@ -1832,9 +1927,27 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   `apps/www/src/routes/_dashboard/_apk/journal/idea.tsx`,
   `packages/ui/leetype/src/lib/leetype/session-log/index.ts`,
   `packages/ui/leetype/src/lib/leetype/session-log/home.ts`,
+  `apps/www/src/lib/home-link/interview.ts`,
+  `apps/www/src/lib/interview-week/home.ts`,
+  `apps/www/src/lib/home-link/voice-run.ts`,
+  `apps/www/src/lib/home-link/hunches.ts`,
+  `apps/www/src/lib/home-link/phrase-lookup.ts`,
+  `apps/www/src/lib/shop-home/outbox.ts`,
+  `apps/www/src/lib/home-link/episode-notes.ts`,
+  `apps/www/src/lib/home-link/take-stations.ts`,
+  `apps/www/src/lib/home-link/app-events.ts`,
+  `apps/www/src/lib/home-link/app-events-send.ts`,
   `apps/www/src/lib/home-link/rust-rounds.ts`,
+  `apps/www/src/lib/home-link/rust-kept.ts`,
+  `apps/www/src/lib/home-link/rust-spans.ts`,
+  `apps/www/src/lib/home-link/week-sends.ts`,
+  `apps/www/src/lib/home-link/week-audio.ts`,
+  `apps/www/src/lib/home-link/phone-week-audio.ts`,
+  `apps/www/src/lib/rust-rounds/index.ts`,
   `packages/ui/rust-rounds/src/lib/home/index.ts`,
   `packages/ui/rust-rounds/src/lib/weeks/index.ts`,
+  `packages/ui/rust-rounds/src/lib/kept-home/index.ts`,
+  `packages/ui/rust-rounds/src/lib/work-tracker/home.ts`,
   `packages/ui/rust-rounds/src/lib/play/store.ts`,
   `packages/ui/rust-rounds/src/lib/play/held.ts`.
 - _Why not enforced:_ whether a moment is one where the person is using the
@@ -1879,7 +1992,16 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   Studio's projects read only on their hand-in, their store's `subscribe`
   and a run's `going`; and the lane's revision and count reading
   `videosWaiting`, which `videosMoved` (a video handed over or read, or
-  home's answer remembered or list read) tells.
+  home's answer remembered or list read) tells. Amended for #4204, which
+  found the text behind the code, by reading every lane but Clock's: the
+  work tracker's spans in Rust Rounds' lane, the interview week in the Jobs
+  record's, the notes on episodes and the take moves in the voice lane, and
+  the shop's hunches in the drain, each sent since its own story, and what
+  the app events' lane sends. That every function `lib/home-link` exports
+  that is handed the link's `send` is named here, or listed in the test with
+  why not, is held since (`egress-choke-points`, "names every sender"); that
+  what is said of each is true is not, nor is a sender outside that folder
+  seen. Clock's lane (`clock.ts`, #4257) is still to be named.
 - _Tolerance:_ Studio's time log tells no one of a write, so a screen
   entered or left in Studio asks for no run, and Practice's waiting count
   shows it from the count's next redraw (#2425). Rust Rounds: a round home

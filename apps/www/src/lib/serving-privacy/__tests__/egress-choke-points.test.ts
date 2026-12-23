@@ -112,6 +112,22 @@ vi.setConfig({ testTimeout: 30_000 })
 /** apps/www/src/lib/serving-privacy/__tests__ -> apps/www/src. */
 const SRC = resolve(dirname(fileURLToPath(import.meta.url)), "../../..")
 
+/**
+ * Functions `lib/home-link` hands the link's `send` that LA15 doesn't name:
+ * what a sender it does name is made of (`answerOrEnd`, `homeTransport`,
+ * `noticingBusy`), reads LA8 names, by name or by their module (`readHeld`,
+ * `askOnDrive`, `letGoRefused`), and Clock's, which is #4257.
+ */
+const UNNAMED_SENDERS = [
+  "answerOrEnd",
+  "askOnDrive",
+  "homeTransport",
+  "letGoRefused",
+  "noticingBusy",
+  "readHeld",
+  "sendClockRecords",
+]
+
 /** LA21: the one module that opens a socket to the home server. */
 const LIVE_SOCKET = "lib/home-link/live-socket.ts"
 
@@ -1031,6 +1047,33 @@ describe("LA8: the phone reaches home through one module", () => {
           drains(f)
       )
     ).toEqual(["lib/home-link/lanes.ts"])
+  })
+
+  it("names every sender of what this phone keeps in LA15 (#4204)", () => {
+    const doc = readFileSync(
+      join(SRC, "../../../docs/learner-data-authority.md"),
+      "utf8"
+    )
+    const la15 = doc.slice(doc.indexOf("### LA15:"), doc.indexOf("### LA16:"))
+    /** Each export's name and its parameters, as the formatter lays them out. */
+    const signatures = (text: string): Array<[string, string]> =>
+      text.split(/^export /m).flatMap((part): Array<[string, string]> => {
+        const name = /^(?:async function|function|const) (\w+)/.exec(part)?.[1]
+        const [line = ""] = part.split("\n")
+        const parameters = line.endsWith("(")
+          ? (part.split(/^\)/m)[0] ?? "")
+          : line
+        return name === undefined ? [] : [[name, parameters]]
+      })
+    const senders = sources
+      .filter((f) => f.startsWith("lib/home-link/"))
+      .flatMap((f) => signatures(read(f)))
+      .filter(([, parameters]) => /: HomeCall\b/.test(parameters))
+      .map(([name]) => name)
+    expect(senders).toContain("sendRustSpans")
+    expect(
+      senders.filter((name) => !new RegExp(`\\b${name}\\b`).test(la15)).sort()
+    ).toEqual(UNNAMED_SENDERS)
   })
 
   it("calls the link's keep only from the drain and Korean's look (LA15)", () => {
