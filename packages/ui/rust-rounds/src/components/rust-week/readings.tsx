@@ -28,11 +28,14 @@ export const Readings = ({
   ticket,
   at,
   onOpen,
+  replied,
 }: {
   ticket: Ticket
   at: ReadingPlace
   /** Opens reading `n` of the ticket, from 1. */
   onOpen: (n: number) => void
+  /** Whether a reply to a thought said on reading `n` is here (RR40). */
+  replied: (n: number) => boolean
 }): JSX.Element | null => {
   const here = (ticket.readings ?? []).flatMap((reading, i) =>
     isFor(reading.for, at) ? [{ reading, n: i + 1 }] : []
@@ -62,6 +65,11 @@ export const Readings = ({
                   <span className="text-sm [overflow-wrap:anywhere]">
                     <Ticked text={reading.why} />
                   </span>
+                  {replied(n) && (
+                    <span className="text-sm font-semibold">
+                      {READING.replied}
+                    </span>
+                  )}
                 </CardLinkBody>
               </button>
             </CardLink>

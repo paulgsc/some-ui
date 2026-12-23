@@ -14,7 +14,10 @@ import {
   spansOpenAtHome,
 } from "@/lib/home-link/rust-spans"
 import { askAudio } from "@/lib/home-link/voice-audio"
-import { askRustWeekRecord } from "@/lib/home-link/week-record"
+import {
+  askRustWeekRecord,
+  askRustWeekReplies,
+} from "@/lib/home-link/week-record"
 import { ideaHome } from "@/lib/idea-hearing"
 import {
   phoneRustRoundsPorts,
@@ -48,7 +51,8 @@ const ON_SCREEN = {
  * whether home holds a send of the week, from what the link last heard
  * (`homeHoldsWeekSend`, RR22), never asking home, and what home last said
  * of the work tracker's spans (`lib/home-link/rust-spans`, RR26), home's
- * own record of the week (`askRustWeekRecord`, RR30, #3269) and a take of the
+ * own record of the week (`askRustWeekRecord`, RR30, #3269), the routine's
+ * replies to what was said on its readings (`askRustWeekReplies`, RR40) and a take of the
  * opening's audio from home (`askAudio`, RR6's read). They are handed in here, not by `lib/rust-rounds`:
  * `lib/home-link`'s voice lane imports that module, so it can't import the
  * link back. A week's published readings are asked for the same way
@@ -78,6 +82,7 @@ const PhoneRustRounds = ({
       homeRecord: askRustWeekRecord,
       homeAudio: askAudio,
       askReadings,
+      askReplies: askRustWeekReplies,
     }),
   }))
   const [rounds, setRounds] = useState(initialCards)

@@ -25,7 +25,7 @@ export type RoutineAskBody =
   | { readonly stamp: string; readonly text: string }
   | {
       readonly stamp: string
-      readonly ask: "try" | "focus"
+      readonly ask: "try" | "focus" | "reading"
       /** When the routine should answer it, ISO 8601 in UTC to the millisecond. */
       readonly due: string
       /** The line of the take or paste it is about. */

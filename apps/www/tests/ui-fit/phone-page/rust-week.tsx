@@ -46,6 +46,13 @@ const WEEK: NonNullable<RustWeekPorts["week"]> = {
   },
 }
 
+/** The week before, with a thought said on its Sunday, answered on Monday. */
+const LAST_WEEK: NonNullable<RustWeekPorts["week"]> = {
+  ...WEEK,
+  week: { ...WEEK.week, id: "2026-w46", opens: "2026-11-09T00:00:00-08:00" },
+}
+const LAST_THOUGHT = `${LAST_WEEK.week.id}:TB-101:reading:1:2026-11-15T22:10:00.000Z`
+
 /** Its readings as published: each shape a passage draws, in and out. */
 const READINGS = {
   schema: "some-ui.rust-readings/1",
@@ -87,12 +94,30 @@ const READINGS = {
 /** Midweek, while the sample week is open. */
 const NOW = Date.parse("2026-11-19T18:00:00Z")
 
+/** A reply of two paragraphs, one with code wider than a phone. */
+const REPLY = [
+  "Yes: a move takes every permission from the path it moves out of, so nothing may read it after.",
+  "The paper's word for what is left is none at all: `let to: &String = &queue[i].address;` only borrows, so the queue keeps the string once `to` is last used.",
+]
+
 function fixturePorts(): RustWeekPorts {
+  const asked: Array<string> = []
   const { pattern, store } = simulatedPattern({
     options: { ...ONE_TAKE, send: "on-confirm" },
+    seed: [
+      {
+        id: "last-week",
+        answers: LAST_THOUGHT,
+        durationMs: 9_000,
+        recordedAt: "2026-11-15T22:10:09.000Z",
+        standing: "current",
+        kept: { place: "home", since: null },
+      },
+    ],
   })
   return {
     week: WEEK,
+    lastWeek: LAST_WEEK,
     takes: {
       pattern,
       takes: { getSnapshot: store.getSnapshot, subscribe: store.subscribe },
@@ -104,7 +129,8 @@ function fixturePorts(): RustWeekPorts {
     heard: () => Promise.resolve({ kind: "notYet" }),
     homeHolds: () => false,
     onHomeHolds: () => (): void => undefined,
-    now: () => NOW,
+    // It ticks, so each thought is said at a moment of its own.
+    now: () => NOW + Math.floor(performance.now()),
     newId: () => "fit",
     onVisibility: (listener) => {
       listener(false)
@@ -114,6 +140,28 @@ function fixturePorts(): RustWeekPorts {
     perPoint: true,
     reflections: true,
     askReadings: () => Promise.resolve({ kind: "file", body: READINGS }),
+    askRoutine: (ask): boolean => {
+      asked.push(ask.ref)
+      return true
+    },
+    // The first thought is replied to, and any other couldn't be made out.
+    askReplies: (week) =>
+      Promise.resolve({
+        kind: "read",
+        body: {
+          week,
+          replies: (week === WEEK.week.id
+            ? asked.filter((ref) => ref !== LAST_THOUGHT)
+            : [LAST_THOUGHT]
+          ).map((ref, at) => ({
+            ref,
+            at: "2026-11-20T14:03:00.000Z",
+            ...(at === 0
+              ? { outcome: "replied", reply: REPLY }
+              : { outcome: "refused" }),
+          })),
+        },
+      }),
     verdicts: false,
   }
 }

@@ -40,6 +40,7 @@ import {
   roundAsks,
   takeOf,
   waitsOnServed,
+  weekBefore,
   WEEK_TAKES_KEY,
   workSpans,
 } from "@some-ui/rust-rounds"
@@ -254,6 +255,20 @@ const REFLECTIONS_EPOCH = 44
 const RECORDS_REFLECTIONS = SNAPSHOT_EPOCH >= REFLECTIONS_EPOCH
 
 /**
+ * The contract epoch from which home takes an ask for a reply to a
+ * reflection and serves the routine's replies (RR40, #4156;
+ * paulgsc/server#1643): an ask of kind `reading`, and
+ * `GET /rust-weeks/:id/replies`. A home before it refuses the ask, so a
+ * build asks for one only once its route snapshot says home serves this
+ * epoch, and the ask waits on the phone until home says it serves this build
+ * (`@some-ui/rust-rounds`' `keptGoing`).
+ */
+const REPLIES_EPOCH = 45
+
+/** Whether this build asks for replies: its snapshot's epoch is new enough. */
+const ASKS_REPLIES = SNAPSHOT_EPOCH >= REPLIES_EPOCH
+
+/**
  * The week's ports (RR13), with the week open now among those this phone
  * holds, or null while it holds none; `home` and `heard` are handed in by
  * the route, which may reach home and, for a week's published readings
@@ -270,14 +285,19 @@ export function phoneRustWeekPorts(
     | "homeRecord"
     | "homeAudio"
     | "askReadings"
+    | "askReplies"
   >
 ): RustWeekPorts | null {
-  const week = currentWeek(phoneWeeks().held().weeks, Date.now())
+  const { weeks: held } = phoneWeeks().held()
+  const week = currentWeek(held, Date.now())
+  const { askReplies, ...others } = reach
   return week === null
     ? null
     : {
-        ...reach,
+        ...others,
+        ...(ASKS_REPLIES && askReplies !== undefined ? { askReplies } : {}),
         week,
+        lastWeek: weekBefore(held, week),
         takes: weekDesk.phone(),
         storage: browserLocalStorage,
         now: () => Date.now(),

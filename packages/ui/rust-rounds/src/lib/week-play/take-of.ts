@@ -1,7 +1,7 @@
 /**
  * What a take said in a week is for (C2551): the closed family of purposes
  * a week's take serves, read from its line, which is also its voice note's
- * `ref` on home (paulgsc/server `voice_repo::is_rust_round_ref`). One union,
+ * `ref` on home (paulgsc/server `voice_repo::RustRef`). One union,
  * so a new purpose is a new member the compiler walks, never a pattern of
  * its own somewhere else. A line is its week, then the bundle's item
  * (`./points`, which alone writes and reads a ticket's, a point's and an

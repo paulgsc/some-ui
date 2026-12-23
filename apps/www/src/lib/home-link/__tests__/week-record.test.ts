@@ -2,13 +2,16 @@
  * RR30: a closed week (Rust Rounds', the interview's) reads what home's own record says was sent
  * (`GET /rust-weeks/:id/record`, `GET /interview-weeks/:id/record`), and says nothing of home it didn't hear.
  * #3269: a Rust Rounds week with an opening reads which take each question plays.
+ * RR40: a week's replies to what was said on its readings are read, or missed.
  */
 import { describe, expect, it } from "vitest"
 
 import {
   readOpening,
+  readReplies,
   readWeekRecord,
   weekRecordPath,
+  weekRepliesPath,
 } from "@/lib/home-link/week-record"
 
 const ok = (body: unknown): { status: number; body: string } => ({
@@ -99,5 +102,23 @@ describe("home's record of a week (RR30)", () => {
       expect(readWeekRecord(odd)).toEqual({ kind: "unknown" })
       expect(readOpening(odd)).toEqual({ kind: "unknown" })
     }
+  })
+})
+
+describe("the routine's replies to a week's reflections (RR40)", () => {
+  it("asks them by the week, and hands on what home says", () => {
+    expect(weekRepliesPath("2027-w02")).toBe("/rust-weeks/2027-w02/replies")
+    const body = { week: "2027-w02", replies: [] }
+    expect(readReplies(ok(body))).toEqual({ kind: "read", body })
+  })
+
+  it("misses any other answer, a home from before them included", () => {
+    for (const odd of [
+      { status: 404, body: JSON.stringify({ error: "not found" }) },
+      { status: 429, body: "" },
+      { status: 500, body: "" },
+      { status: 200, body: "not json" },
+    ])
+      expect(readReplies(odd)).toEqual({ kind: "missed" })
   })
 })

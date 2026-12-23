@@ -1,0 +1,26 @@
+{
+  "id": "C2758",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/rust-rounds/src/lib/replies",
+    "some-ui:packages/ui/rust-rounds/src/lib/week-play/runtime.ts",
+    "some-ui:packages/ui/rust-rounds/src/components/rust-week/thoughts.tsx",
+    "some-ui:packages/ui/rust-rounds/src/components/rust-week/readings.tsx",
+    "some-ui:apps/www/src/lib/home-link/week-record.ts",
+    "some-ui:apps/www/src/lib/rust-rounds/index.ts"
+  ],
+  "chose": "How the phone asks for the routine's replies and shows them (RR40, part 3). (1) Every thought said on a reading is asked about, on its own, as it goes home, with nothing to tap: the ask is made of the thought's own line, so making it again makes the same ask, and it is due at 06:00 the next morning (C2755). Thoughts said before the phone could ask are asked about the first time the week opens after. (2) The reply stands under the thought it answers, in the reading, and a reading's card says when one is here. Until it comes, a line says one is coming, usually the next morning. (3) A thought answered `refused` (C2757) says home couldn't make it out and, while the week is open, offers to say it again. (4) Since Sunday's thoughts are answered on Monday, when a new week is open, the open week's front page holds the last week's thoughts with their replies, folded, with how many replies came. (5) The phone keeps the replies of those two weeks, so they read away from home, and asks home for more only while a thought waits. It shows the replies to thoughts it holds itself, and none for one deleted.",
+  "options": [
+    "a button on each thought that asks for a reply; not chosen: the owner asked for minimal friction as they read, and C2755 already asks for each",
+    "a notification when a reply comes; not chosen: the owner asked for no more than an answer once a day, and it waits where they were reading",
+    "a page of its own for every reply; not chosen: a reply is read beside the thought and the text it is about",
+    "last week's replies left out; not chosen: whatever was said on a Sunday would never be seen answered",
+    "under each thought, asked for on its own, with last week's folded on the front page (chosen)"
+  ],
+  "gray": "The owner asked for the routine to answer a reflection once a day and for it to come back to the phone; how it is asked for, where it shows, what is said while it waits or when none comes, and what happens to a Sunday's were left open.",
+  "undo": "Record a call that moves this one and change the part that moves. The asking: `repliesRuntime` in `lib/week-play/runtime.ts`. Where replies show: `components/rust-week/thoughts.tsx` and its uses. Asks already sent are still answered, and home keeps the answers.",
+  "refs": [
+    "#4156"
+  ]
+}
