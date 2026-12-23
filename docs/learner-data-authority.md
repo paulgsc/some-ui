@@ -2267,8 +2267,9 @@ was true when declared (MD5, #2479), by the reading listed under LA19's
 
 Two screens' needs hold a WebSocket to the paired home. The recorder's offers
 come from home while home has them (GWB4, #2078; the owner chose a WebSocket,
-push and pull, on 2026-10-25). And a screen that shows a home-owned kind hears
-that another phone's write moved it, and reads it again (HS8, #4277, C2924).
+push and pull, on 2026-10-25). And Clock and the study
+sessions' screens hear that another phone's write moved their kind, and read it
+again (HS8, #4277, C2924).
 Native HTTP has no socket, so the one module that opens one is
 `lib/home-link/live-socket.ts` (an LA1 exemption), called only by
 `lib/home-link/socket-runtime.ts`, which alone reads the pairing's token for it
@@ -2318,14 +2319,12 @@ say is that no other path opens one:
   refuses; one to `live-machine.ts` that calls `connect` but for the 4400 rule,
   widens that rule beyond a hello with a `lastSeq`, returns a `hello` from
   anywhere but `hello`, keeps `offer` when an opening ended, or removes the
-  `seq` check in `heard`; one to `moved-machine.ts` that sends anything but
-  `PING_TEXT`, or puts data of the phone's in it; one that changes
+  `seq` check in `heard`; one to `live.ts` or `moved.ts` that sends on the socket other than Game day's `hello` (in `run`) and the `ping` each hands `createSocket`, or that does not `stop` the socket as the last screen's watch goes; one to `moved-machine.ts` or `moved.ts` that has the watch say anything but `PING_TEXT`, or puts data of the phone's in it; one that changes
   `linkAfterClose`, `triesAgain` or `retryDelayMs` (`live-model.ts`), or the
   watch's `retryMs`, to retry sooner or after `update` or `unpaired`; one to
   `socket-runtime.ts` that opens a socket, sends on it or arms a timer other
   than in `run` for the matching effect (or `send`, for Game day's `hello`), or
-  drops `stop`'s `unwatch` or its unsubscribes, or feeds `home` other than from
-  the link's own hold; a hunk to `live-socket.ts` that removes the `wss:` check,
+  drops `stop`'s `unwatch` or its unsubscribes, or feeds `home` other than from the link's own hold, or `back` other than from a rise in the link's `awayReleases`; a hunk to `live-socket.ts` that removes the `wss:` check,
   sends the token anywhere but the offered subprotocols, or reports a close it
   asked for; a hunk to `routes/_dashboard/_apk/game-week.tsx` that calls
   `gameDayFeed` outside `PhoneGameWeek`'s ports or in the development branch; a
@@ -2379,9 +2378,9 @@ say is that no other path opens one:
   keeps to home on its own, since home is the owner's own store (LA15), and
   Korean reads the routine's files from it. Game day holds a live socket to
   home while it shows (LA21); what it says there (the mode, the game, which
-  games the owner is watching) decides home's offer and is kept nowhere. A
-  screen that shows a home-owned kind holds one too, and says nothing of the
-  phone's there: it hears which kind the other phone just wrote. The share sheet and an online
+  games the owner is watching) decides home's offer and is kept nowhere. Clock and
+  the study sessions' screens hold one too, and say nothing of the phone's
+  there: they hear which kind the other phone just wrote. The share sheet and an online
   browser voice reach beyond home, and the share sheet's "arrived" is the
   receiver's copy, not home's (HF1, #2176).
 - **The server's side.** What `file_host` stores and logs is

@@ -23,6 +23,8 @@ type PhoneSocket = {
   readonly hide: (isHidden: boolean) => void
   /** Another request of this phone's found home there again after a silence. */
   readonly back: () => void
+  /** The phone's record of its pairing is still being read, as the app starts. */
+  readonly reading: () => void
   /** The pairing changes: null unpairs it. */
   readonly pair: (id: string | null) => void
   /** Its sockets home hasn't closed and it hasn't let go. */
@@ -151,6 +153,9 @@ export function movedWorld(): MovedWorld {
         back: (): void => {
           releases += 1
           relink()
+        },
+        reading: (): void => {
+          pairing = { kind: "reading" }
         },
         pair: (id): void => {
           pairing = id === null ? { kind: "unpaired" } : { kind: "paired", id }

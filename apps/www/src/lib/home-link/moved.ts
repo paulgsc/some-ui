@@ -14,8 +14,12 @@
  * - **At most one read each `EVERY_MS` for a watch.** The other phone
  *   sending a long backlog is told as it goes, and this phone's requests
  *   share one pace (`./pace`); what moved meanwhile is read once at the end
- *   of the wait. A watch counts from its own first read, so opening the
- *   socket reads once more after it, not twice at once.
+ *   of the wait. The screen's own reads count too, so a socket opening just
+ *   after one reads once more at the end of the wait, not twice at once.
+ * - **For a kind a screen shows as it comes in, by one ask.** LeetType's and
+ *   Rust Rounds' sittings are read a list and then one by one, at most eight
+ *   a read (C2853), and are taken in only
+ *   as a session opens or the person next acts (C2851), so their screens read as they open and come to the front, and hold no watch.
  *
  * What it does not carry: what home writes itself (a recording heard, a
  * video made), and a write from a browser. Those show as a screen opens.
@@ -48,15 +52,21 @@ export type MovedPorts = SocketPorts & {
 type Watch = {
   readonly kind: KindId
   readonly read: () => void
-  /** When it was last told to read, or began, having just read. */
+  /** When it last read, or began. */
   at: number
   /** Cancels the read waiting for `EVERY_MS` to pass; null with none. */
   waiting: (() => void) | null
 }
 
+type Watching = {
+  /** The screen's own read, now: what the watch would have asked next waits for it. */
+  readonly readNow: () => void
+  readonly stop: () => void
+}
+
 export type Moved = {
-  /** Calls `read` when `kind` may have moved on home, until the returned stop. */
-  readonly watch: (kind: KindId, read: () => void) => () => void
+  /** Calls `read` when `kind` may have moved on home, until stopped. */
+  readonly watch: (kind: KindId, read: () => void) => Watching
 }
 
 export function createMoved(ports: MovedPorts): Moved {
@@ -70,6 +80,7 @@ export function createMoved(ports: MovedPorts): Moved {
   })
 
   const read = (watch: Watch): void => {
+    watch.waiting?.()
     watch.waiting = null
     watch.at = ports.now()
     watch.read()
@@ -118,7 +129,7 @@ export function createMoved(ports: MovedPorts): Moved {
   }
 
   return {
-    watch: (kind, readKind): (() => void) => {
+    watch: (kind, readKind): Watching => {
       const watch: Watch = {
         kind,
         read: readKind,
@@ -127,9 +138,12 @@ export function createMoved(ports: MovedPorts): Moved {
       }
       watches.add(watch)
       if (watches.size === 1) socket.start()
-      return (): void => {
-        watch.waiting?.()
-        if (watches.delete(watch) && watches.size === 0) socket.stop()
+      return {
+        readNow: () => read(watch),
+        stop: (): void => {
+          watch.waiting?.()
+          if (watches.delete(watch) && watches.size === 0) socket.stop()
+        },
       }
     },
   }
@@ -172,13 +186,13 @@ export function whileOpen(
   kind: KindId,
   refresh: () => Promise<void>
 ): () => void {
-  const stop = whileFront(refresh)
   // Only the phone pairs with home.
-  if (!MOBILE_APP) return stop
+  if (!MOBILE_APP) return whileFront(refresh)
   phone ??= createMoved(phonePorts())
-  const unwatch = phone.watch(kind, () => void refresh())
+  const watching = phone.watch(kind, () => void refresh())
+  const stop = whileFront(watching.readNow)
   return () => {
-    unwatch()
     stop()
+    watching.stop()
   }
 }

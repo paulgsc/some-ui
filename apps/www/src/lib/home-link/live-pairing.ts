@@ -5,7 +5,7 @@ import { parsePairing } from "./settle"
 /**
  * The pairing this phone holds, as the game day's live socket opens with it
  * (LA21): the API base and the token, or null unpaired. A page cannot set
- * `Authorization` on a socket, so `./live` hands the token to
+ * `Authorization` on a socket, so `./socket-runtime` hands the token to
  * `./live-socket` itself; nothing else calls this.
  */
 export async function livePairing(): Promise<{

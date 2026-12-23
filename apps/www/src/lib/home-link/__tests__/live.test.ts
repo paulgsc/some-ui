@@ -107,6 +107,8 @@ type Harness = {
   hide: (hidden: boolean) => void
   relink: () => void
   setNow: (to: number) => void
+  /** Another request of the phone's found home there again after a silence. */
+  back: () => void
   /** A request of the link's finds no answer: a stretch away begins (AW1). */
   silence: () => void
 }
@@ -129,6 +131,7 @@ function harness(paired = true): Harness {
   }
   // The home link's hold away from home (AW1), as `./away` steps it.
   let away: Away | null = null
+  let releases = 0
   const toLink = (event: AwayEvent): void => {
     const next = stepAway(away, event)
     if (next === away) return
@@ -152,7 +155,7 @@ function harness(paired = true): Harness {
     },
     pairingId: () => state.pairingId,
     held: () => heldAway(away, now),
-    releases: () => 0,
+    releases: () => releases,
     reached: () => toLink({ type: "answered" }),
     open: (url, token, on) => {
       const socket: Socket = { url, token, on, sent: [], closed: false }
@@ -212,6 +215,10 @@ function harness(paired = true): Harness {
     },
     setNow: (to): void => {
       now = to
+    },
+    back: (): void => {
+      releases += 1
+      for (const listener of linkListeners) listener()
     },
     silence: (): void => toLink({ type: "unanswered", now }),
   }
@@ -336,6 +343,44 @@ describe("liveFeed", () => {
     h.sockets[2].on.closed(1006)
     await h.advance(1_000)
     expect(h.sockets).toHaveLength(4)
+  })
+
+  it("tries again at once when home is heard again, and only while a try waits", async () => {
+    const h = harness()
+    await watched(h)
+    h.sockets[0].on.opened()
+    // An open socket needs no other.
+    h.back()
+    await h.advance(0)
+    expect(h.sockets).toHaveLength(1)
+    // Two drops, so the next try is two seconds off.
+    h.sockets[0].on.closed(1006)
+    await h.advance(1_000)
+    h.sockets[1].on.closed(1006)
+    await h.advance(500)
+    expect(h.sockets).toHaveLength(2)
+    h.back()
+    await h.advance(0)
+    expect(h.sockets).toHaveLength(3)
+    // Its own wait was dropped with it: one try, not two.
+    await h.advance(3_000)
+    expect(h.sockets).toHaveLength(3)
+  })
+
+  it("asks for nothing on home being heard again when hidden, or once it has stopped trying", async () => {
+    for (const end of [
+      (h: Harness): void => h.hide(true),
+      (h: Harness): void => h.sockets[0].on.closed(4426),
+      (h: Harness): void => h.sockets[0].on.closed(4401),
+    ]) {
+      const h = harness()
+      await watched(h)
+      h.sockets[0].on.opened()
+      end(h)
+      h.back()
+      await h.advance(60_000)
+      expect(h.sockets).toHaveLength(1)
+    }
   })
 
   it("stops trying when this build can't read home, or the phone isn't paired", async () => {

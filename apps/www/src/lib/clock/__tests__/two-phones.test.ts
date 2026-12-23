@@ -435,7 +435,7 @@ describe("TP1: a record one phone sends home reaches the other's screens", () =>
 })
 
 describe("HS8 (#4277): what one phone marks shows on the other's open screen", () => {
-  it("shows A's check-in on B's open Clock within seconds, with B touching nothing", async () => {
+  it("B, told that Clock moved, reads A's check-in within seconds, by one ask", async () => {
     const home = oneHome()
     const live = movedWorld()
     const a = phone("a", home)
