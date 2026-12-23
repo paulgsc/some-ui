@@ -14,7 +14,7 @@
     "a table of receipts, one row per body gone"
   ],
   "gray": "It destroys about 17 GB for good, on a yes given to totals by kind and by game and a code, not to each answer by name. The tables' refusal of every delete is loosened to let it.",
-  "undo": "Until the command is run, nothing goes: don't run it, and put the refusal and the reference back in a new migration. For about 2 days after, the bodies can be copied back from a Litestream restore made beside the live database; once its snapshots from before the delete have gone, they are gone for good.",
+  "undo": "Until the command is run, nothing goes: don't run it, and put the refusal and the reference back in a new migration. For about 2 days after, the bodies can be copied back from a Litestream restore made beside the live database, which hasn't been tried and needs room for a second copy of it; once its snapshots from before the delete have gone, they are gone for good.",
   "refs": [
     "server#1668",
     "server#1698"
