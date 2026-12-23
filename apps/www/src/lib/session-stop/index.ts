@@ -1,4 +1,9 @@
 import { assertNever } from "@some-ui/core-utils"
+import {
+  reportFailure,
+  reportNotKept,
+  toIntentError,
+} from "@some-ui/intent-kit"
 
 import { boundedList } from "@/lib/bounded-list"
 import type { SessionRecord } from "@/lib/tenant"
@@ -132,6 +137,9 @@ export function allStops(): Array<Stop> {
   return store.read()
 }
 
+/** Whether this device kept `stop`: its own dialog says when it didn't. */
+export const isStopKept = (stop: Stop): boolean => store.read().some(same(stop))
+
 export function latestStop(sessionId: string): Stop | null {
   return store.read().find((s) => s.sessionId === sessionId) ?? null
 }
@@ -144,8 +152,15 @@ export function updateStop(
   stop: Stop,
   patch: Partial<Pick<Stop, "reason" | "reasonFrom" | "outcome" | "settledAt">>
 ): Stop {
-  const next = { ...(store.read().find(same(stop)) ?? stop), ...patch }
-  store.put(next, same(next))
+  const kept = store.read().find(same(stop))
+  const next = { ...(kept ?? stop), ...patch }
+  if (store.put(next, same(next)) === "unwritable") {
+    if (patch.reason !== undefined) reportNotKept("stopReason")
+    else if (kept !== undefined) reportNotKept("stopEnd")
+    // Left and never kept: past its time no dialog opens to say so.
+    else if (stop.via === "left" && patch.outcome === "lapsed")
+      reportNotKept("stopLeft")
+  }
   return next
 }
 
@@ -354,12 +369,23 @@ export function storeEffect(effect: StopEffect): void {
       takenBack: 0,
       pickUps: 0,
     }
-    paths.put(
+    const kept = paths.put(
       { ...was, [path]: was[path] + 1 },
       (p) => p.sessionId === sessionId
     )
+    if (kept === "unwritable") reportNotKept("usage")
   }
-  if (effect.kind === "save") store.put(effect.stop, same(effect.stop))
+  if (
+    effect.kind === "save" &&
+    store.put(effect.stop, same(effect.stop)) === "unwritable"
+  ) {
+    // Said where the person is: the stop's dialog, in place of "Saved"
+    // (`isStopKept`), or the shell once the player is gone (`./runtime`).
+    reportFailure({
+      port: "session stop (save)",
+      error: toIntentError(new Error("storage refused the write")),
+    })
+  }
   if (effect.kind === "forget") store.remove(same(effect.stop))
   if (effect.kind === "settle") {
     updateStop(effect.stop, { outcome: effect.outcome, settledAt: effect.at })

@@ -17,6 +17,7 @@ import {
   quarantine,
   removeRecord,
 } from "@some-ui/core-utils"
+import { reportNotKept } from "@some-ui/intent-kit"
 
 import { boundedList } from "@/lib/bounded-list"
 
@@ -259,12 +260,14 @@ export const reflections = {
 
   /** These sessions' reflections went out in the whole export's share. */
   markShared(sessionIds: ReadonlyArray<string>, at: Date = new Date()): void {
-    for (const sessionId of new Set(sessionIds)) {
-      marks.put(
-        { sessionId, sharedAt: at.toISOString() },
-        (m) => m.sessionId === sessionId
-      )
-    }
+    const refused = [...new Set(sessionIds)].filter(
+      (sessionId) =>
+        marks.put(
+          { sessionId, sharedAt: at.toISOString() },
+          (m) => m.sessionId === sessionId
+        ) === "unwritable"
+    )
+    if (refused.length > 0) reportNotKept("shared")
     changed()
   },
 }

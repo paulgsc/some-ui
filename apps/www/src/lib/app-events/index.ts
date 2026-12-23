@@ -35,6 +35,7 @@ import {
   PIPELINES,
   setEngagementSink,
 } from "@some-ui/engagement"
+import { reportNotKept } from "@some-ui/intent-kit"
 import type { TakeOutcome } from "@some-ui/voice-capture"
 import { setTakeOutcomes } from "@some-ui/voice-capture"
 
@@ -187,11 +188,16 @@ export function subscribeAppEvents(listener: () => void): () => void {
   }
 }
 
-/** Keeps `event` to wait for home; false when full or storage refuses. */
+/**
+ * Keeps `event` to wait for home; false when full, which Settings › Status
+ * says (`STATUS_LIMITS.appEvents`), or when storage refuses, which is told.
+ */
 export function keepAppEvent(event: AppEvent): boolean {
   if (appEventsWaiting().length >= APP_EVENTS_WAITING) return false
-  if (waiting.put(event, (other) => other.id === event.id) === "unwritable")
+  if (waiting.put(event, (other) => other.id === event.id) === "unwritable") {
+    reportNotKept("usage")
     return false
+  }
   changed()
   return true
 }
@@ -216,7 +222,12 @@ export function recordEngagement(
 ): boolean {
   const checked = checkEvent(event, PIPELINES)
   if (!checked.ok) return false
-  return keepAppEvent({ ...checked.event, family: "engagement", id, build })
+  return keepAppEvent({
+    ...checked.event,
+    family: "engagement",
+    id,
+    build,
+  })
 }
 
 let installed = false

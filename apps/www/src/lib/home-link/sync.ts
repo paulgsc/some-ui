@@ -57,10 +57,13 @@ export async function syncLessonsFrom(
       return { ok: true, line: syncLine({ kind: "stopped" }) }
     }
     const line = syncLine({ kind: "done", report: outcome.value })
-    remember(
-      LAST_SYNC_KEY,
-      `${new Date().toLocaleString()} · ${host} · ${line}`
-    )
+    const at = new Date().toLocaleString()
+    // The line itself is on screen now; only the next visit lacks it.
+    if (!remember(LAST_SYNC_KEY, `${at} · ${host} · ${line}`))
+      reportFailure({
+        port: "home server (last sync's line)",
+        error: toIntentError(new Error("storage refused the write")),
+      })
     return skippedOf(outcome.value) > 0
       ? { ok: true, line, full: true }
       : { ok: true, line }

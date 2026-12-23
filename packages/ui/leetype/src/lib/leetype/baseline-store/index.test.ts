@@ -1,4 +1,6 @@
-import { beforeEach, describe, expect, it } from "vitest"
+import type { NotKept } from "@some-ui/intent-kit"
+import { onNotKept } from "@some-ui/intent-kit"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import {
   blendBaseline,
@@ -58,6 +60,26 @@ describe("persistence", () => {
     saveBaseline({ wpm: 80, dispersion: 5, samples: 9, updatedAt: 1 })
     clearBaseline()
     expect(loadBaseline()).toBeNull()
+  })
+})
+
+describe("a baseline this device won't keep (#2122)", () => {
+  it("is told once, and the next round starts from the one kept", () => {
+    const told: Array<NotKept> = []
+    const stop = onNotKept((thing) => told.push(thing))
+    vi.spyOn(globalThis.console, "error").mockImplementation(() => undefined)
+    const kept = { wpm: 50, dispersion: 9, samples: 1, updatedAt: 1 }
+    saveBaseline(kept)
+    expect(told).toEqual([])
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError")
+    })
+    saveBaseline({ ...kept, wpm: 60 })
+    saveBaseline({ ...kept, wpm: 70 })
+    vi.restoreAllMocks()
+    expect(told).toEqual(["typingSpeed"])
+    expect(loadBaseline()).toEqual(kept)
+    stop()
   })
 })
 

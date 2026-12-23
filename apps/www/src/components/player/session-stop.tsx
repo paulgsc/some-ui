@@ -1,5 +1,5 @@
 import type { JSX } from "react"
-import { useEffect, useId, useRef, useState } from "react"
+import { useEffect, useId, useReducer, useRef, useState } from "react"
 import { cn, formatRelativeTime, formatTimecode } from "@some-ui/core-utils"
 import { Button } from "@some-ui/shared"
 import { Link } from "@tanstack/react-router"
@@ -20,6 +20,7 @@ import { useMinuteClock } from "@/lib/clock"
 import { formatDurationMs } from "@/lib/format"
 import type { Reason, Stop } from "@/lib/session-stop"
 import {
+  isStopKept,
   msSinceStop,
   PICK_UP_MS,
   REASONS,
@@ -41,9 +42,12 @@ const ICONS: Record<Reason, LucideIcon> = {
 export const StopReasons = ({
   stop,
   from,
+  onPicked,
 }: {
   stop: Stop
   from: NonNullable<Stop["reasonFrom"]>
+  /** The stop's record was written again, with its reason. */
+  onPicked?: () => void
 }): JSX.Element => {
   const headingId = useId()
   const [picked, setPicked] = useState<Reason | null | undefined>(undefined)
@@ -51,6 +55,7 @@ export const StopReasons = ({
   const pick = (next: Reason | null): void => {
     updateStop(stop, { reason: next, reasonFrom: next ? from : null })
     setPicked(next)
+    onPicked?.()
   }
 
   return (
@@ -92,6 +97,9 @@ export const StopScreen = ({
   className?: string
 }): JSX.Element => {
   const titleId = useId()
+  // Picking a reason writes the whole stop again, so it may be kept by then.
+  const [, readAgain] = useReducer((n: number) => n + 1, 0)
+  const kept = isStopKept(stop)
   const dialogRef = useRef<HTMLDivElement>(null)
   useEffect(() => dialogRef.current?.focus(), [])
   const windowLeft = PICK_UP_MS - msSinceStop(stop, useMinuteClock())
@@ -100,6 +108,7 @@ export const StopScreen = ({
       key={stop.stoppedAt}
       stop={stop}
       from={returning ? "return" : "stop"}
+      onPicked={readAgain}
     />
   )
 
@@ -122,12 +131,16 @@ export const StopScreen = ({
         {returning ? (
           <p className="text-muted-foreground text-sm font-medium">
             {formatRelativeTime(stop.stoppedAt)}
+            {!kept &&
+              ". This device couldn't keep the place, so pick up now or it's gone."}
           </p>
-        ) : (
+        ) : kept ? (
           <p className="text-success flex items-center gap-1.5 text-sm font-semibold">
             <Check aria-hidden className="size-4" strokeWidth={3} />
             Saved
           </p>
+        ) : (
+          <p className="text-warning text-sm font-semibold">Not saved</p>
         )}
         <h2 id={titleId} className="text-2xl font-bold tracking-tight">
           {returning ? "You stopped at" : "Stopped at"}{" "}
@@ -135,7 +148,9 @@ export const StopScreen = ({
         </h2>
         {!returning && (
           <p className="text-muted-foreground">
-            Go. You can pick this up in the next {formatDurationMs(PICK_UP_MS)}.
+            {kept
+              ? `Go. You can pick this up in the next ${formatDurationMs(PICK_UP_MS)}.`
+              : "This device couldn't keep where you stopped. Once you go, it can't take you back to this place."}
           </p>
         )}
       </header>

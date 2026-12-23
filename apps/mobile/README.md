@@ -931,9 +931,9 @@ Each stop is one record (the newest 20 kept on this phone) so that what keeps
 cutting study short can be read over time.
 
 - **Got to go** sits in the strip above the activity (until the wind-down's
-  **Wrap up** takes over). One tap pauses the session and keeps the stop,
-  with six optional reasons, **Go**, and **Oops, keep going**, which forgets
-  a mis-tap.
+  **Wrap up** takes over). One tap pauses the session and keeps the stop
+  (or says this phone couldn't), with six optional reasons, **Go**, and
+  **Oops, keep going**, which forgets a mis-tap.
 - **Leaving** mid-session is a stop too, with nothing to tap: the app going
   to the background or being closed, or Back or a link in the app closing the
   session's screen. Back within a minute it was a glance, and is forgotten,

@@ -14,9 +14,9 @@
  * handheld lesson's resume point; the tally is a row per sentence, which the
  * mark on a sentence reads. Losing
  * any of them costs exactly that and nothing else (Thm. 7.2), which is why
- * every failure below is silent: eviction, a full quota, a private window.
- * Only the answers and the tally say whether the phone kept them, since the
- * learner is told. Everything read is parsed, not trusted, through
+ * no failure below stops the drill: a full quota, a private window. The
+ * answers, the tally and the sets say whether the phone kept them, for their
+ * screen to say; the rest is told once by the app's shell (`reportNotKept`). Everything read is parsed, not trusted, through
  * core-utils' `openKept`: a document an older build wrote, or one that does
  * not parse, is copied aside under `<key>:unreadable:` before anything is
  * written over it, and nothing is written over one that could not be. Nothing
@@ -30,6 +30,7 @@ import {
   openKept,
   writeKept,
 } from "@some-ui/core-utils"
+import { reportNotKept } from "@some-ui/intent-kit"
 import type { HomeHolds } from "@some-ui/voice-capture"
 import type { KoreanAtHome } from "@topik/lib/topik/adapter/korean-at-home"
 import { NOT_AT_HOME } from "@topik/lib/topik/adapter/korean-at-home"
@@ -258,6 +259,11 @@ export function createReadAloudStore(
     return kept
   }
 
+  /** The same, for what no screen says of itself: the shell tells it. */
+  const note = <T>(key: string, reader: Reader<T>, value: unknown): void => {
+    if (!write(key, reader, value)) reportNotKept("readAloud")
+  }
+
   const paces = (): PaceBook =>
     read(READ_ALOUD_STORAGE_KEYS.paces, READERS.paces, {})
   const record = (): PracticeRecord =>
@@ -270,13 +276,13 @@ export function createReadAloudStore(
   return {
     paces,
     savePace: (wordId, pace): void => {
-      write(READ_ALOUD_STORAGE_KEYS.paces, READERS.paces, {
+      note(READ_ALOUD_STORAGE_KEYS.paces, READERS.paces, {
         ...paces(),
         [wordId]: pace,
       })
     },
     prunePaces: (wordIds): void => {
-      write(
+      note(
         READ_ALOUD_STORAGE_KEYS.paces,
         READERS.paces,
         prunePaceBook(paces(), wordIds)
@@ -288,7 +294,7 @@ export function createReadAloudStore(
         event.type === "rep"
           ? addRep(record(), day, event.creditMs)
           : addSet(record(), day)
-      write(READ_ALOUD_STORAGE_KEYS.record, READERS.record, next)
+      note(READ_ALOUD_STORAGE_KEYS.record, READERS.record, next)
       return next
     },
     progress: (level, deckId): SetProgress | null => {
@@ -302,7 +308,7 @@ export function createReadAloudStore(
         : null
     },
     saveProgress: (level, deckId, progress): void => {
-      write(
+      note(
         READ_ALOUD_STORAGE_KEYS.progress,
         READERS.progress,
         progress && progress.queue.length > 0

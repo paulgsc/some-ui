@@ -39,7 +39,11 @@ import {
 import { assertNever, cn, dayOf, CONTENT_CACHES } from "@some-ui/core-utils"
 import type { PlaceOf } from "@some-ui/engagement"
 import { pageVisit, watchVisit } from "@some-ui/engagement"
-import { reportFailure, toIntentError } from "@some-ui/intent-kit"
+import {
+  reportFailure,
+  reportNotKept,
+  toIntentError,
+} from "@some-ui/intent-kit"
 import { Button, KeepOnShelf, KeptShelf, toPage } from "@some-ui/shared"
 import { noRoomWhile } from "@some-ui/voice-capture"
 import { AskScene } from "@topik/components/topik/handheld/ask-scene"
@@ -200,7 +204,7 @@ type HandheldLessonProps = {
  * mode): the owner asked for nothing, so it is said to the log, not the
  * screen, and the scene is tried again next time (C2509).
  */
-function reportNotKept(): void {
+function reportArrivalNotKept(): void {
   reportFailure({
     port: "word sets (routine arrival)",
     error: {
@@ -362,7 +366,7 @@ export const HandheldLesson = ({
   const inUse = useMemo(() => setsInUse(added), [added])
   const [setNote, setSetNote] = useState<StorageNote | null>(null)
   const keepSets = (next: typeof added): void => {
-    readAloud.saveSets(next)
+    if (!readAloud.saveSets(next)) reportNotKept("opened")
     setAdded(next)
   }
   // Each text through the intake in turn, onto what the phone holds: all of
@@ -438,7 +442,7 @@ export const HandheldLesson = ({
       const words = wordsKeptAfter(next, ids, keptWords)
       next = withoutSets(next, ids)
       if (!readAloud.saveSetsKeepingWords(next, words)) {
-        if (arriving) reportNotKept()
+        if (arriving) reportArrivalNotKept()
         else say({ tone: "problem", text: SET_WORDS.notKept })
         return null
       }
@@ -459,7 +463,7 @@ export const HandheldLesson = ({
       if (!readAloud.saveSets(next)) {
         // Not kept: nothing shows as added, and a scene brought in is tried
         // again next time (C2509).
-        if (arriving) reportNotKept()
+        if (arriving) reportArrivalNotKept()
         else say({ tone: "problem", text: SET_WORDS.notKept })
         return null
       }

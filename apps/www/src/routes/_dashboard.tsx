@@ -52,6 +52,7 @@ import {
   MobileSettingsLink,
   MobileWayOut,
 } from "@/components/mobile-shell"
+import { NotKeptNotice } from "@/components/not-kept-notice"
 import { PageBody } from "@/components/page-body"
 import { ProvenanceStrip } from "@/components/provenance-strip"
 import { RoomPages } from "@/components/room-pages"
@@ -248,6 +249,8 @@ const DashboardLayout = (): JSX.Element => {
             {/* Whether home still knows this phone, asked and said on every
             screen, the session player's included (SIGNIN1). */}
             {import.meta.env.VITE_DEVICE_BACKEND === "true" && <SignInWatch />}
+            {/* What this device wouldn't keep, from any screen (#2122). */}
+            <NotKeptNotice />
             {!bareViewport && (
               <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
                 {!MOBILE_APP && <SidebarTrigger />}
