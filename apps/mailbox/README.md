@@ -424,11 +424,9 @@ role, and it is the owner's call, so it is not built.
   (`{"id","outcomeId","at","answer","on"}`). For good: `takenBack`, the id of each outcome read
   from mail that I took back. And `calibration`, how the scores did over the whole record, with
   no job named (`{"track","score","tenth","sent","heard"}`: of the applications whose `fit` or
-  `odds` fell in that tenth, how many were sent, and how many had each outcome). `picks`
-  is no list of every company I applied to: `picked`, above, names them for good. The Worker
+  `odds` fell in that tenth, how many were sent, and how many had each outcome). `picks` is no list of every company I applied to: `picked`, above, names every one a digest picked or a decisions file named, for good, and the `outcome` folder's `applied-…` files the rest. The Worker
   holds each entry to exactly those keys, each id, name and posting's part to its shape (a part
-  is one line of at most 300 characters) and every other word to a closed set, so there is no
-  place in one for a note, a reason or a debrief of mine. A home from before it sends an index without `applications`,
+  is one line of at most 300 characters) and every other word to a closed set, so there is no place in one for a note, a reason or a debrief of mine (it reads the parsed body, so a key given twice counts by its last value; home writes each once). A home from before it sends an index without `applications`,
   which the Worker takes.
   `packages/job-desk/ROUTINE.md` says how the routine reads it. The Worker holds it to a `day`
   that is a calendar day (`YYYY-MM-DD`, and `2026-02-30` is not one), a `validThrough` that is
