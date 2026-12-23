@@ -15,6 +15,7 @@ import type {
   TakeRowView,
 } from "@some-ui/voice-capture"
 import {
+  setStorageRoom,
   keptSaid,
   microphoneOwner,
   TAKE_ENDING_WORDS,
@@ -429,6 +430,28 @@ describe("the take button, row and list", () => {
       })
     )
     expect(letGo).toHaveBeenCalledOnce()
+  })
+
+  it("opens what fills the phone when the phone is full before a take, whatever page the screen names (FP1)", async () => {
+    setStorageRoom(() => Promise.resolve(false))
+    const { pattern, store } = screenOn(phone(), ONE, [])
+    render(
+      <TakeList
+        fullPage="sendHome"
+        pattern={pattern}
+        answers="card-1"
+        takes={store.getSnapshot()}
+      />
+    )
+    fireEvent.click(screen.getByRole("button", { name: W.buttonLabel.ready }))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100)
+    })
+    setStorageRoom(null)
+    const said = screen.getByRole("status")
+    expect(said).toHaveTextContent(W.ended.blocked("full"))
+    expect(said).toHaveTextContent(ROOM_PAGE_WORDS.phoneStorage.where)
+    expect(said).not.toHaveTextContent(ROOM_PAGE_WORDS.sendHome.where)
   })
 
   it("says the screen's full words over the screen, keeps the button and Redo disabled, and still plays and lets go every take", async () => {

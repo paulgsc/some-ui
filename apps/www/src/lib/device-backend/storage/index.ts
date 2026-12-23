@@ -105,18 +105,20 @@ export async function budgeted<T>(
 
 /**
  * Whether `bytes` more of WebView storage fit beside the database and what
- * the WebView already holds; a refusal asks the person to make room, as a
- * refused database save does.
+ * the WebView already holds; a refused save asks the person to make room, as
+ * a refused database save does. A take refused before it starts lost
+ * nothing, so its own screen says it, and nothing is offered up (FP1).
  */
 export async function fitsBesides(
   db: SqlDriver,
   budget: StorageBudget,
   bytes: number,
-  besides: () => Promise<number> = webViewBytes
+  besides: () => Promise<number> = webViewBytes,
+  asked: "save" | "start" = "save"
 ): Promise<boolean> {
   const held = (await databaseBytes(db)) + (await besides())
   if (held + bytes <= budget.quotaBytes) return true
-  for (const listener of refusals) listener(null)
+  if (asked === "save") for (const listener of refusals) listener(null)
   return false
 }
 
@@ -128,7 +130,9 @@ export function roomOn(
   db: () => Promise<SqlDriver>,
   budget: StorageBudget
 ): void {
-  setStorageRoom(async (bytes) => fitsBesides(await db(), budget, bytes))
+  setStorageRoom(async (bytes, asked) =>
+    fitsBesides(await db(), budget, bytes, webViewBytes, asked)
+  )
 }
 
 /** `db` with every transaction `budgeted`: for callers that own theirs. */
