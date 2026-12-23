@@ -684,7 +684,10 @@ declared (checked by reading every call site and by the tests named).
   The phone lets go of its own copy of each note home answered with a
   receipt (`letGoDeleted`), and of each the voice run's `PUT` finds home
   refusing as deleted for good (a `409` coded `deleted_for_good`: a delete
-  whose answer this phone never heard), by the same `letGoDeleted` once
+  whose answer this phone never heard; for an interview take, only once one
+  `GET /voice-notes/kept` naming it doesn't list it, since home refuses alike
+  one whose recording alone it let go of at its week's close, which stays
+  here, IA2, `lib/home-link/went-at-close`), by the same `letGoDeleted` once
   Studio's store is handed in, the note held back unsent until then, and
   for the rest of the launch once its let-go fails, the voice record
   keeping it waiting so a later launch tries again (`lib/voice-home/home`'s
@@ -851,7 +854,8 @@ declared (checked by reading every call site and by the tests named).
   call `look`, `keepFromHome` or `keepManyFromHome` but on a press; one that has
   `kept-read.ts` send anything but one `GET` of `keptPath(of, note)` per ask and,
   on the overview alone, one `GET /subjects/me/kept`, lets
-  anything but `lib/my-data` read it, or has `lib/my-data` ask it but when a
+  anything but `lib/my-data` read it (the voice lane names `keptPath` for a
+  request of its own, IA2), or has `lib/my-data` ask it but when a
   My data page opens or is dragged down, or after a delete's receipt but through `refreshShown`
   (`lib/my-data/runtime.ts`), or has `refreshShown` ask while no page reads
   the snapshot, or ask again but while the link is
@@ -1679,13 +1683,20 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   `lib/home-link/rust-kept.ts` that has `exchangeRustRoundsLane` do anything
   but `exchangeRustRounds` over `phoneRounds()` and `phoneWeeks()` (the
   rounds' exchange, then, once it is synced, the weeks') and, once that is
-  synced, `sendRustKept`, or has `sendRustKept` send anything but one `PUT`
-  (and, for a card-log sitting, one `GET` back) of each item `keptGoing`
+  synced, `sendRustKept`, or has `sendRustKept` send anything but, for each
+  open week's send `keptGoing` names, held or not, `week-sends`' one
+  `GET` of the week's record and at most two `PUT`s after it, the send as it
+  was made and the join (WJ1, #4049),
+  and one `PUT` (and, for a card-log sitting, one `GET` back) of each other
+  item `keptGoing`
   names that the run's pairing's `sent` does not hold as it is now, count
   one held but on home's answer carrying it as sent (a sitting, its read
-  back), remember an answer anywhere but `sent.rustWeeks`,
+  back; a week, its record holding all the send says), remember an answer anywhere but `sent.rustWeeks`,
   `sent.rustPastes`, `sent.roundLog` or `sent.prompts` under the run's
   pairing, or let anything on the phone go; a hunk to
+  `lib/home-link/week-sends.ts` that makes `sendWeeks` ask home anything else,
+  `PUT` a week whose record it hasn't read in the same turn, or do anything to
+  the phone's sends but add the one that stands on home after its last; a hunk to
   `@some-ui/rust-rounds`'s `lib/kept-home` that names an item other than a
   week sent, a paste kept, a sitting of the log or an ask of its routine as
   kept, or with another body; a hunk to `@some-ui/rust-rounds`'s `lib/weeks` that

@@ -104,7 +104,7 @@ describe("the record Send keeps", () => {
     expect(again.answers.map(({ take: t }) => t)).toEqual(["t1", "t3"])
     expect(again.reads.map(({ take: t }) => t)).toEqual(["t2"])
     expect(again.passed).toEqual(["walk-me-through", "decision-c266"])
-    expect(sentTakeOf(again, "read:epic-2931")).toBe("t2")
+    expect(sentTakeOf(again, "read:epic-2931")?.take).toBe("t2")
     expect(sentTakeOf(again, "walk-me-through")).toBeNull()
   })
 })

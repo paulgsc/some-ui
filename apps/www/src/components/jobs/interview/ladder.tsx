@@ -12,7 +12,7 @@ import { useEffect } from "react"
 import type { Question, WorkSource } from "@some-ui/interview-week"
 import { workSourceKey } from "@some-ui/interview-week"
 import { bandOf, BundleTake, TakeRow, Teleprompter } from "@some-ui/shared"
-import { TAKE_WORDS } from "@some-ui/voice-capture"
+import { recordedAfter, TAKE_WORDS } from "@some-ui/voice-capture"
 import { ChevronLeft } from "lucide-react"
 
 import type { Rung, SayRung, Step } from "@/lib/interview-week/ladder"
@@ -366,7 +366,11 @@ const HomeLine = ({
   const now = currentOf(held, item)
   return (
     <p className="text-muted-foreground text-sm">
-      {now !== null && now.id !== sent ? WORDS.home.again : WORDS.home.holds}
+      {now !== null && now.id !== sent.take && recordedAfter(now, sent)
+        ? WORDS.home.again
+        : state.takes.some(({ id }) => id === sent.take)
+          ? WORDS.home.holds
+          : WORDS.home.elsewhere}
     </p>
   )
 }

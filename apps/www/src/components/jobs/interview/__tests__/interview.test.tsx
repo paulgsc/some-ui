@@ -101,6 +101,63 @@ function open(
 const conflict = WEEK_2.questions[1]
 
 describe("the interview week's pages on the phone (IW8)", () => {
+  it("says the take sent isn't on this phone, said on another, on its page and once sent (#4049)", async () => {
+    const storage = inMemoryStorage()
+    interviewSent(storage).keep(() => [
+      {
+        week: WEEK_2.id,
+        at: "2026-11-17T17:00:00.000Z",
+        answers: [
+          {
+            question: "conflict",
+            take: "theirs",
+            recordedAt: "2026-11-17T16:59:00.000Z",
+          },
+        ],
+        reads: [],
+        passed: [],
+        passedReads: [],
+      },
+    ])
+    const { ports } = fakePorts({
+      storage,
+      week: { week: WEEK_2, sha256: "a".repeat(64) },
+    })
+    render(<RoutedInterview ports={() => ports} />)
+    await settle()
+    await follow(new RegExp(`^${WORDS.questions}`))
+    await follow(new RegExp(`^${WORDS.today(WORDS.questionLabel(2))}`))
+    await follow(new RegExp(WORDS.step.cues.name))
+    screen.getByText(WORDS.home.elsewhere)
+    expect(screen.queryByText(WORDS.home.holds)).toBeNull()
+
+    // Another question said here, then the week sent again: the list says
+    // which take isn't here, and never "Not said." of it.
+    cleanup()
+    render(
+      <RoutedInterview
+        ports={() => ports}
+        path="/jobs/interview/q/why-now/say?rung=cues"
+      />
+    )
+    await settle()
+    await say()
+    cleanup()
+    render(<RoutedInterview ports={() => ports} />)
+    await settle()
+    await press(WORDS.toReview)
+    screen.getByText(WORDS.home.elsewhere)
+    expect(screen.getAllByText(WORDS.review.notSaid)).toHaveLength(
+      WEEK_2.questions.length + WEEK_2.cards.length - 2
+    )
+    await press(WORDS.sendAgain(2))
+    screen.getByText(WORDS.sent.title(2))
+    screen.getByText(WORDS.home.elsewhere)
+    expect(screen.getAllByText(WORDS.sent.notSaid)).toHaveLength(
+      WEEK_2.questions.length + WEEK_2.cards.length - 2
+    )
+  })
+
   it("climbs today's question, then reads a card and sends the week home", async () => {
     open()
     await settle()

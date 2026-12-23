@@ -12,7 +12,8 @@
  *   is the one kept; a week the phone can't read is not read again.
  * - **The sends** (`interviewGoing`): the latest send of each week, to
  *   `PUT /interview-weeks/:id/sent`, known by its `at` (voice-capture's
- *   `weekSendKey`), as `./spec` says how a week resends. Nothing goes once the week's deadline has passed
+ *   `weekSendKey`), as `./spec` says how a week resends, joined with home's
+ *   draft of the week first (`interviewDraft`, `lib/home-link/week-sends`). Nothing goes once the week's deadline has passed
  *   on this phone's clock, since home refuses it then. Earlier sends stay on
  *   this phone and go nowhere.
  */
@@ -22,14 +23,16 @@ import { readWeek } from "@some-ui/interview-week"
 import { latestSend, weekSendKey } from "@some-ui/voice-capture"
 import { z } from "zod"
 
-import type { InterviewSent } from "./spec"
+import { RUNGS } from "./ladder"
+import type { Asks, InterviewSent } from "./spec"
 import { isClosed } from "./spec"
 import type { HeldInterview, InterviewsHeld, InterviewsStore } from "./store"
 import { heldWeeks, interviewSent } from "./store"
 
 const WEEKS_PATH = "/interview-weeks"
 
-const weekPath = (id: string): string =>
+/** A week's own route, which its record and its send follow. */
+export const weekPath = (id: string): string =>
   `${WEEKS_PATH}/${encodeURIComponent(id)}`
 
 /** How many weeks one exchange reads from home, at most. */
@@ -102,6 +105,84 @@ export async function exchangeInterviewWeeks(
   return failed === null
     ? { kind: "synced" }
     : unexpectedAnswer("an interview week", failed)
+}
+
+const TakenAtHome = {
+  take: z.string().nullable(),
+  recordedAt: z.string().nullable(),
+}
+
+const RecordSchema = z.object({
+  closed: z.boolean(),
+  sent: z.object({ at: z.string() }).nullable(),
+  questions: z.array(
+    z.object({
+      question: z.string(),
+      ...TakenAtHome,
+      rung: z.enum(RUNGS).nullish(),
+    })
+  ),
+  cards: z.array(z.object({ card: z.string(), ...TakenAtHome })),
+})
+
+/** A week as home's record has it: what it asks, and the send that stands, null when home holds none. */
+export type InterviewDraft = {
+  readonly asks: Asks
+  /** Home's clock is past the deadline. */
+  readonly closed: boolean
+  readonly sent: InterviewSent | null
+}
+
+/**
+ * Home's draft of week `week`, read back from its record's `body`
+ * (paulgsc/server `GET /interview-weeks/:id/record`, `InterviewRecord`), so
+ * the phone joins it with its own before it sends (WJ1, #4049); null for one
+ * this phone can't read.
+ */
+export function interviewDraft(
+  week: string,
+  body: string
+): InterviewDraft | null {
+  const record = readAs(RecordSchema, body)
+  if (record === null) return null
+  const asks: Asks = {
+    questions: record.questions.map(({ question }) => question),
+    cards: record.cards.map(({ card }) => card),
+  }
+  const { closed } = record
+  if (record.sent === null) return { asks, closed, sent: null }
+  const answers = record.questions.flatMap(
+    ({ question, take, recordedAt, rung }) =>
+      take === null || recordedAt === null
+        ? []
+        : [
+            {
+              question,
+              take,
+              recordedAt,
+              ...(rung === null || rung === undefined ? {} : { rung }),
+            },
+          ]
+  )
+  const reads = record.cards.flatMap(({ card, take, recordedAt }) =>
+    take === null || recordedAt === null ? [] : [{ card, take, recordedAt }]
+  )
+  return {
+    asks,
+    closed,
+    sent: {
+      week,
+      at: record.sent.at,
+      answers,
+      reads,
+      passed: asks.questions.filter(
+        (id) => !answers.some(({ question }) => question === id)
+      ),
+      passedReads: asks.cards.filter(
+        (id) => !reads.some(({ card }) => card === id)
+      ),
+    },
+  }
 }
 
 /** A send that goes home: where, and the body it goes as. */

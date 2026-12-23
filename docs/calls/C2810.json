@@ -1,0 +1,22 @@
+{
+  "id": "C2810",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "packages/ui/rust-rounds/src/lib/week-play/join.ts",
+    "apps/www/src/lib/home-link/week-sends.ts"
+  ],
+  "chose": "Two phones answer one Rust Rounds week and pick differently at the same fork: which decision goes in the week's record (WJ1). A pick stands over a fork left alone. Between two picks, this phone's stands when it was made after the other was known to stand, or when the take beside it, whose words say why, is the newer one; otherwise the one home already holds stays. The pick that doesn't stand stays in its own phone's list, so nothing picked is lost, but the week's page keeps showing this phone's own pick while another stands on home, and tapping that same pick again changes nothing: the owner picks another option first, then theirs.",
+  "options": [
+    "The pick known to be newer, else the one with the newer take, else home's (chosen)",
+    "Whichever phone sends last",
+    "Home's always",
+    "Add a time to each decision, which home's format would have to take first"
+  ],
+  "gray": "A decision goes home with no time, so newest wins can't be read from it, and the owner sees the result in the week's record and its essay.",
+  "undo": "Record a call that moves this one; change `stands` in join.ts, or give a decision a time once home takes one.",
+  "refs": [
+    "#4049",
+    "#4050"
+  ]
+}

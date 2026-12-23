@@ -75,6 +75,7 @@ import { focusRuntime } from "./focus"
 import type { HandOffRuntime } from "./hand-off"
 import { handOffRuntime, handOffsOf } from "./hand-off"
 import type { WeekHandOff } from "./hand-off-record"
+import { pickedIn } from "./home-draft"
 import type { HomeOpening, HomeWeekRecord } from "./opening"
 import { hereTake, inPlace, OPENING_UNKNOWN, openingPlace } from "./opening"
 import { ticketOpens } from "./opens"
@@ -338,6 +339,7 @@ export function createRustWeek(ports: RustWeekPorts): RustWeek {
   const { week } = ports.week
   const picks = weekPicks(ports.storage)
   const handOffsKept = weekHandOffs(ports.storage)
+  const sends = weeksSent(ports.storage)
   const openingSpec: OpeningSpec | null =
     ports.opening === true && week.opening !== undefined
       ? {
@@ -350,6 +352,7 @@ export function createRustWeek(ports: RustWeekPorts): RustWeek {
     decisions: ports.verdicts
       ? (): DecisionsSent => atSend(week, ofWeek(picks.list() ?? [], week.id))
       : null,
+    picked: () => pickedIn(ports.storage, week.id),
     opening: openingSpec,
     takesOf: (line) =>
       ports.takes.takes.getSnapshot().filter((take) => take.answers === line),
@@ -362,14 +365,13 @@ export function createRustWeek(ports: RustWeekPorts): RustWeek {
   const bundle = bundleRuntime(machine, {
     takes: ports.takes,
     drafts: weekDrafts(ports.storage, week.id),
-    records: weeksSent(ports.storage),
+    records: sends,
     context: () => null,
     home: ports.home,
     now: ports.now,
     newId: ports.newId,
     onVisibility: ports.onVisibility,
   })
-  const sends = weeksSent(ports.storage)
   // What home's own record said this opening (RR30).
   let homeSaid: HomeWeekSent = HOME_UNKNOWN
   /**
