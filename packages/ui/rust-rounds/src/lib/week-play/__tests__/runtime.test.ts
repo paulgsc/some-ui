@@ -203,6 +203,31 @@ describe("a week on the phone (RR13)", () => {
     })
   })
 
+  it("BD1: keeps a take said after a week's last send when the next week, asking the same ticket, opens", async () => {
+    const storage = inMemoryStorage()
+    const simulated = onConfirm()
+    const first = phone(storage, simulated)
+    first.week.bundle.dispatch({ type: "go", index: 0 })
+    await say(first, "QM-311")
+    first.week.bundle.dispatch({ type: "review" })
+    first.week.bundle.dispatch({ type: "send" })
+    await pass()
+    first.week.bundle.dispatch({ type: "back" })
+    first.week.bundle.dispatch({ type: "go", index: 0 })
+    await say(first, "QM-311")
+    await say(first, "QM-312")
+    first.detach()
+    const said = simulated.store.getSnapshot().map(({ id }) => id)
+    expect(said).toHaveLength(3)
+
+    const next = phone(storage, simulated, {
+      held: { ...HELD, week: { ...HELD.week, id: "2026-w47" } },
+    })
+    await pass()
+    expect(simulated.store.getSnapshot().map(({ id }) => id)).toEqual(said)
+    next.detach()
+  })
+
   it("asks for each take's words one after another, as home's link runs them", async () => {
     const storage = inMemoryStorage()
     const simulated = onConfirm()

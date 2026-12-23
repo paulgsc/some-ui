@@ -26,7 +26,7 @@
  *   its take: once the new one is kept, the one it replaced, which never
  *   left the phone, is deleted for good (`drop`). So, when the screen
  *   opens, is a waiting take of a kept record that the record doesn't name
- *   (a Send cut short). A take is deleted only on the word of what owns its
+ *   (a Send cut short), but where the spec `resends` (BD1, `droppable`). A take is deleted only on the word of what owns its
  *   record, read whole: one whose record nothing readable holds (a draft or
  *   a record set aside as unreadable) keeps waiting, never guessed at.
  * - **Deleting before Send is gone for good, and asks first** (the owner's
@@ -423,8 +423,8 @@ export type BundleEffect<K extends BundleKind> =
   | { readonly type: "deleteTakes"; readonly takes: ReadonlyArray<string> }
   /**
    * Deletes, for good and saying nothing, waiting takes nothing will send:
-   * replaced by a newer take of their answer, or of a kept record that
-   * doesn't name them.
+   * replaced by a newer take of their answer, or, unless the spec
+   * `resends` (BD1), of a kept record that doesn't name them.
    */
   | { readonly type: "drop"; readonly takes: ReadonlyArray<string> }
   /** Deletes the draft and every take it has, for good. */
@@ -550,6 +550,23 @@ export function bundleMachine<K extends BundleKind>(
    * with `kept`, each kept record's takes it doesn't name. A take whose
    * record neither owns keeps waiting: its draft or record may only have
    * been unreadable. None already asked for.
+   *
+   * **BD1 (promise): opening a draft that `resends` drops no take of another
+   * draft.**
+   * - _Claim:_ where the spec `resends`, a `drop` names only takes of the
+   *   draft open, each replaced by a newer take kept for its answer. A draft
+   *   sent can still be said into and sent again, so its records don't say
+   *   which of its takes will go: only its own opening does.
+   * - _Family:_ the other draft's takes (said again after its send, first
+   *   said after it, replaced since) × its sends kept (none, one, several, the
+   *   take named by the first, by a later one, by none) × the item's id (the
+   *   same in both drafts, or one's alone) × which is open (a week after it,
+   *   a job step's session beside it, the week itself) × kind of week (Rust
+   *   Rounds, interview).
+   * - _Proof:_ `__tests__/bundle.test.ts` "BD1" over the machine; each kind's
+   *   own runtime in `@some-ui/rust-rounds`'
+   *   `lib/week-play/__tests__/runtime.test.ts` and apps/www's
+   *   `lib/interview-week/__tests__/runtime.test.ts`, "BD1".
    */
   function droppable(
     state: Pick<State, "draft" | "takes" | "dropping" | "recorded">,
@@ -562,6 +579,8 @@ export function bundleMachine<K extends BundleKind>(
         }
         const item = itemOf(state.draft.id, take.answers)
         if (item !== null) return currentTake(state, item)?.id !== take.id
+        // BD1: only its own opening says what becomes of it.
+        if (spec.resends) return false
         const owner = kept?.find(
           (record) => itemOf(spec.idOf(record), take.answers) !== null
         )
