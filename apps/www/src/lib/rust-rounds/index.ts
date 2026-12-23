@@ -86,7 +86,7 @@ const weekDesk = patternDesk({
   shape: { ...ONE_TAKE, send: "on-confirm" },
 })
 
-/** Audio no note or take names, and one whose audio never landed. */
+/** Finishes letting go of audio cut short (SWP1), and lets go of a take without any. */
 export function sweepRustRoundsNotes(): void {
   desk.sweep()
   weekDesk.sweep()

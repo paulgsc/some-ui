@@ -5,12 +5,15 @@
  * holds them. One runtime per page load, so the draft and a take under way
  * outlive the screen that shows them. Phone-only (`build.paths.ts`).
  */
+import { localStorageOrNull } from "@some-ui/core-utils"
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 import { SOUNDBITE_BITS_PER_SECOND } from "@some-ui/soundbites/contract"
 import type { TakeKept } from "@some-ui/voice-capture"
 import { micRecorder, ON_PHONE, savingShelf } from "@some-ui/voice-capture"
 
 import { boundedList } from "@/lib/bounded-list"
+import type { SoundShelf } from "@/lib/sound-let-go"
+import { letGoNoted } from "@/lib/sound-let-go"
 
 import { SCENE_AUDIO_MAX_BYTES, SCENE_NOTES_KEPT } from "./budget"
 import type { KeptSceneNote, PhoneSceneVoice, SceneVoicePorts } from "./runtime"
@@ -64,6 +67,10 @@ const shelf = savingShelf({
   maxBytes: SCENE_AUDIO_MAX_BYTES,
 })
 
+let onShelf: SoundShelf | null = null
+const sound = (): SoundShelf =>
+  (onShelf ??= letGoNoted(localStorageOrNull, "scene-voice", shelf.shelf()))
+
 let voice: PhoneSceneVoice | null = null
 // On this phone until the voice lane says otherwise.
 let where: (id: string) => TakeKept = () => ON_PHONE
@@ -80,7 +87,7 @@ export function sceneNotesKept(next: (id: string) => TakeKept): void {
 export function phoneSceneVoice(): PhoneSceneVoice {
   voice ??= createSceneVoice({
     startRecording: micRecorder({ bitsPerSecond: SOUNDBITE_BITS_PER_SECOND }),
-    audio: shelf.shelf(),
+    audio: sound(),
     notes,
     saving: shelf.saving,
     now: () => Date.now(),
@@ -91,16 +98,14 @@ export function phoneSceneVoice(): PhoneSceneVoice {
 }
 
 /**
- * Each half without the other (`sweepNotes`, SV1): audio no note names (the
- * app closed between writing it and listing it), and a note whose audio
- * never landed, let go through the runtime so a screen showing the draft
- * sees it go. Best effort, and nothing waits on it.
+ * Finishes letting go of audio whose removal was cut short (SWP1), and lets
+ * go of a note whose audio never landed (`sweepNotes`, SV1), through the
+ * runtime so a screen showing the draft sees it go. Best effort, and nothing waits on it.
  */
 export function sweepSceneVoice(): void {
   sweepNotes({
     notes,
-    audio: shelf.shelf(),
-    isSaving: shelf.isSaving,
+    audio: sound(),
     remove: (ids) => phoneSceneVoice().remove(ids),
   }).catch((error: unknown) => {
     reportFailure({ port: "scene voice sweep", error: toIntentError(error) })
@@ -115,5 +120,5 @@ export function sweepSceneVoice(): void {
  */
 export const sceneNotes = {
   read: notes.read,
-  audio: (id: string): Promise<Blob | null> => shelf.shelf().get(id),
+  audio: (id: string): Promise<Blob | null> => sound().get(id),
 }

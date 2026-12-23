@@ -16,6 +16,7 @@
  * audio go once home holds it (`letGo`), keeping the take listed, and hears
  * it from home after (`audioFrom`). Phone-only (`build.paths.ts`).
  */
+import { localStorageOrNull } from "@some-ui/core-utils"
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 import { SOUNDBITE_BITS_PER_SECOND } from "@some-ui/soundbites/contract"
 import type {
@@ -34,6 +35,8 @@ import {
 } from "@some-ui/voice-capture"
 
 import { boundedList } from "@/lib/bounded-list"
+import type { SoundShelf } from "@/lib/sound-let-go"
+import { letGoNoted } from "@/lib/sound-let-go"
 import type { MarkFrom } from "@/lib/voice-marks"
 import { setAsideOwing } from "@/lib/voice-marks"
 
@@ -73,9 +76,9 @@ export const sent = (take: Take): boolean => take.waits !== true
 /** What either desk offers besides its runtime. */
 type DeskShelf = {
   /**
-   * Each half without the other: audio no take names (the app closed
-   * between writing it and listing it), and a take whose audio never
-   * landed. Best effort, and nothing waits on it.
+   * Finishes letting go of audio whose removal was cut short (SWP1), and
+   * lets go of a take whose audio never landed. Best effort, and nothing
+   * waits on it.
    */
   readonly sweep: () => void
   /**
@@ -284,6 +287,10 @@ function desk<R extends Runtime>(
       maxBytes: maxBytes(options.limits),
     })
 
+  let onShelf: SoundShelf | null = null
+  const sound = (): SoundShelf =>
+    (onShelf ??= letGoNoted(localStorageOrNull, options.key, shelf.shelf()))
+
   // On this phone until the voice notes' lane says otherwise.
   let where: (id: string) => TakeKept = () => ON_PHONE
   // No way back from home until the lane wires one (`audioFrom`).
@@ -295,7 +302,7 @@ function desk<R extends Runtime>(
       startRecording: micRecorder({
         bitsPerSecond: SOUNDBITE_BITS_PER_SECOND,
       }),
-      audio: shelf.shelf(),
+      audio: sound(),
       takes,
       saving: shelf.saving,
       player: audioPlayer,
@@ -341,7 +348,7 @@ function desk<R extends Runtime>(
       .filter((take) => take.waits !== true && holds.has(take.id))
     // Nothing named: the shelf isn't opened.
     if (named.length === 0) return true
-    const audio = shelf.shelf()
+    const audio = sound()
     const stored = await audio.ids()
     const unmarkedOf = (take: Take): boolean =>
       take.onHome !== true ||
@@ -372,23 +379,23 @@ function desk<R extends Runtime>(
   return {
     phone,
     sweep: (): void => {
-      const audio = shelf.shelf()
+      const audio = sound()
       // Listed first: a take that lands meanwhile is then neither listed
       // here nor silent.
       const listed = takes.read()
       audio
-        .ids()
-        .then(async (stored) => {
+        // One heard from home, or deleted by it, is listed without its audio.
+        .finish(() =>
+          takes.read().flatMap(({ id, onHome }) => (onHome ? [] : [id]))
+        )
+        .then(() => audio.ids())
+        .then((stored) => {
           // A take heard from home is not silent: its audio left on purpose.
           const silent = listed
             .filter(({ id, onHome }) => onHome !== true && !stored.includes(id))
             .map(({ id }) => id)
           // Through the runtime, so a screen showing the takes sees them go.
           if (silent.length > 0) phone().letGo(silent)
-          const kept = takes.read().map(({ id }) => id)
-          await audio.remove(
-            stored.filter((id) => !kept.includes(id) && !shelf.isSaving(id))
-          )
         })
         .catch((error: unknown) => {
           reportFailure({
@@ -398,7 +405,7 @@ function desk<R extends Runtime>(
         })
     },
     forExport: (): ReturnType<DeskShelf["forExport"]> => {
-      const audio = shelf.shelf()
+      const audio = sound()
       return Promise.all(
         takes
           .read()
@@ -415,7 +422,7 @@ function desk<R extends Runtime>(
     keptOn: (line, since): string | null => keptOn(takes.read(), line, since),
     kept: () => takes.read().filter(sent),
     held: () => takes.read().length,
-    audio: (id) => shelf.shelf().get(id),
+    audio: (id) => sound().get(id),
     keptWhere: (next): void => {
       where = next
       runtime?.recount()

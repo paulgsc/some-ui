@@ -154,6 +154,7 @@ const DEVICE_MODULES = [
   "apps/www/src/lib/take-reconcile/**",
   "apps/www/src/lib/take-uses/**",
   "apps/www/src/lib/hear-again/**",
+  "apps/www/src/lib/sound-let-go/**",
   "apps/www/src/lib/takes-desk/**",
   "apps/www/src/lib/template-preview/**",
   "apps/www/src/lib/cards-essay-video/**",

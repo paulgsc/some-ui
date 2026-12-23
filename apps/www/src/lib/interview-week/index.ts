@@ -37,7 +37,7 @@ const desk = patternDesk({
 /** The week's desk, for the copy home (`lib/home-link/voice-copy`). */
 export const interviewDesk = desk
 
-/** Audio no take names, and one whose audio never landed. */
+/** Finishes letting go of audio cut short (SWP1), and lets go of a take without any. */
 export function sweepInterviewTakes(): void {
   desk.sweep()
 }

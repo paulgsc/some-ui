@@ -213,7 +213,7 @@ export function createPatternTakes(
     // The list first: audio whose entry stays would leave a silent take.
     const stored = ports.takes.remove(ids)
     if (stored) {
-      // Ignored: audio no take names is cleared by the next sweep.
+      // Ignored: its removal is noted, so the next sweep finishes one that failed.
       ports.audio.remove(ids).catch(() => undefined)
     }
     publish()
@@ -225,7 +225,7 @@ export function createPatternTakes(
     // audio goes only for those.
     const removed = ports.takes.discard(ids)
     if (removed !== null && removed.length > 0) {
-      // Ignored: audio no take names is cleared by the next sweep.
+      // Ignored: its removal is noted, so the next sweep finishes one that failed.
       ports.audio.remove(removed).catch(() => undefined)
     }
     publish()
