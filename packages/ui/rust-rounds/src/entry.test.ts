@@ -81,6 +81,7 @@ describe("Practice Home's line for the week (RR13)", () => {
         // Superseded, for something else, or another week's: none counts.
         take("2026-w46:QM-313:1", { standing: "earlier" }),
         take("2026-w46:QM-313:read:friction"),
+        take("2026-w46:QM-313:reading:1:2026-11-11T18:00:00.000Z"),
         take("2026-w46:opening:1"),
         take("2026-w45:QM-313:1"),
       ])

@@ -145,6 +145,15 @@ type InTheWay = {
   readonly said: string | null
 }
 
+/** What the owner said as they read one of a ticket's readings (RR40), as the routine reads it. */
+type Reflection = {
+  readonly week: string
+  readonly ticket: string
+  /** What was read: the reading's title and its link; null when the week holds no such reading. */
+  readonly reading: { readonly what: string; readonly url: string } | null
+  readonly said: string
+}
+
 /** Next week's frame: what code decides before the model writes it. */
 type NextFrame = {
   readonly id: string
@@ -167,6 +176,7 @@ type NextFrame = {
    * (RR33), with what home heard in it: never judged, never in an essay.
    */
   readonly inTheWay: ReadonlyArray<InTheWay>
+  readonly reflections: ReadonlyArray<Reflection>
   /**
    * Real code (RR32): the commit of each repository its tickets read, as the
    * clones stood at `prepare`; at least one ticket reads each. `null` before
@@ -457,6 +467,40 @@ function answersOf(
 const saidOf = (hearing: Heard | undefined): string | null =>
   hearing?.hearing === "heard" ? hearing.text : null
 
+/**
+ * What the owner said on the readings of every week home made final, from
+ * the records `monday pull` brings (the newest four, home's index holds), as
+ * the foci are read. Each Monday is given them all, so one home heard late,
+ * or in a week whose essay came late, is read a later Monday while the index
+ * still holds its week; each names its week. One home hasn't heard, or made
+ * nothing out in, is left out.
+ */
+export const reflectionsIn = (
+  weeks: ReadonlyArray<Week>,
+  finals: ReadonlyMap<string, WeekRecord>,
+  heard: ReadonlyMap<string, Heard>
+): ReadonlyArray<Reflection> =>
+  weeks.flatMap((week) =>
+    (finals.get(week.id)?.reflections ?? []).flatMap(
+      ({ ticket, reading, take }) => {
+        const said = saidOf(heard.get(take))
+        if (said === null) return []
+        const read = week.tickets.find(({ id }) => id === ticket)?.readings?.[
+          reading - 1
+        ]
+        return [
+          {
+            week: week.id,
+            ticket,
+            reading:
+              read === undefined ? null : { what: read.what, url: read.url },
+            said,
+          },
+        ]
+      }
+    )
+  )
+
 const fullNames = (references: ReadonlyArray<Reference>): Array<string> =>
   references.map((reference) => REFERENCES[reference])
 
@@ -518,7 +562,7 @@ export function prepare({
   readonly now: Date
   /** The mailbox's `brief` folder's weeks and essays. */
   readonly brief: ReadonlyArray<MailboxFile>
-  /** Home's records of the weeks owed an essay, as home gave them. */
+  /** Every final record `monday pull` brought, as home gave them. */
   readonly records: ReadonlyArray<unknown>
   /** The mailbox's `transcript` folder's files. */
   readonly transcripts: ReadonlyArray<MailboxFile>
@@ -633,6 +677,7 @@ export function prepare({
       ...choice,
       unheardFocus,
       inTheWay,
+      reflections: reflectionsIn(weeks, finals, heard),
       code: nextId >= REAL_CODE_FROM ? code : null,
     }
   }

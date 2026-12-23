@@ -106,6 +106,16 @@ export function deletesInMyData(
   )
 }
 
+/**
+ * Which lines an item's takes answer: its one line, or, where each of its
+ * takes has a line of its own (a reflection said on a reading), whether a
+ * line is the item's.
+ */
+type ItemLines = string | ((line: string) => boolean)
+
+const isOf = (lines: ItemLines, line: string | null): boolean =>
+  line !== null && (typeof lines === "string" ? line === lines : lines(line))
+
 function newestFirst(a: PatternTake, b: PatternTake): number {
   if (a.recordedAt === b.recordedAt) return 0
   return a.recordedAt < b.recordedAt ? 1 : -1
@@ -133,11 +143,13 @@ export function currentTakeOf<T extends PatternTake>(
  */
 function split(
   takes: ReadonlyArray<PatternTake>,
-  answers: string,
+  answers: ItemLines,
   options: TakePatternOptions
 ): { current: Array<PatternTake>; earlier: Array<PatternTake> } {
   const mine = takes
-    .filter((take) => take.answers === answers && take.standing !== "set-aside")
+    .filter(
+      (take) => isOf(answers, take.answers) && take.standing !== "set-aside"
+    )
     .sort(newestFirst)
   const current = mine.filter((take) => take.standing === "current")
   const earlier = mine.filter((take) => take.standing === "earlier")
@@ -152,12 +164,12 @@ function split(
 
 function buttonOf(
   snapshot: TakePatternSnapshot,
-  answers: string,
+  answers: ItemLines,
   current: ReadonlyArray<PatternTake>,
   options: TakePatternOptions
 ): TakeButtonView {
   const { take } = snapshot
-  if (take.kind !== "idle" && snapshot.answers !== answers) {
+  if (take.kind !== "idle" && !isOf(answers, snapshot.answers)) {
     return { kind: "elsewhere" }
   }
   switch (take.kind) {
@@ -194,11 +206,12 @@ function buttonOf(
 
 function saidOf(
   snapshot: TakePatternSnapshot,
-  answers: string,
+  answers: ItemLines,
   mine: (id: string) => boolean
 ): TakeSaid | null {
   // While this item's take is under way, the button says how it goes.
-  if (snapshot.take.kind !== "idle" && snapshot.answers === answers) return null
+  if (snapshot.take.kind !== "idle" && isOf(answers, snapshot.answers))
+    return null
   if (snapshot.unplayable !== null && mine(snapshot.unplayable)) {
     return { kind: "unplayable" }
   }
@@ -206,7 +219,7 @@ function saidOf(
     return { kind: "setAside", place: snapshot.setAside.place }
   }
   const { ended } = snapshot
-  if (ended !== null && ended.answers === answers)
+  if (ended !== null && isOf(answers, ended.answers))
     return { kind: "ended", ended }
   return null
 }
@@ -215,7 +228,7 @@ function saidOf(
 export function takeItemView(
   snapshot: TakePatternSnapshot,
   takes: ReadonlyArray<PatternTake>,
-  answers: string,
+  answers: ItemLines,
   options: TakePatternOptions
 ): TakeItemView {
   const { current, earlier } = split(takes, answers, options)
@@ -225,7 +238,7 @@ export function takeItemView(
   const playing = (take: PatternTake): boolean =>
     playback.kind !== "quiet" && playback.id === take.id
   const ids = new Set(
-    takes.filter((take) => take.answers === answers).map((take) => take.id)
+    takes.filter((take) => isOf(answers, take.answers)).map((take) => take.id)
   )
   // Released (sent), a take on this phone no longer waits: it has left.
   const unsent = (take: PatternTake): boolean =>
