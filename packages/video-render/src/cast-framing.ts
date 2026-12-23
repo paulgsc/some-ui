@@ -12,7 +12,7 @@
  *
  * A guide (#2980, the owner's pick of the explainer's look; C2673) keeps the
  * screen for what the owner acts on: its cast is there (`CastPresence`
- * "guide") only in the opening, every scene before its first card (footage
+ * "guide") only in the opening, every scene before its first card or walk of the app (footage
  * or a picture included), and in a talk scene that asks (a question asked
  * over a card leaves the card the screen), and gone (opacity 0) in every
  * other scene, framed there as it would be. A guide with no card keeps its
@@ -41,7 +41,7 @@ export type CastPresence = "always" | "guide"
 export type FramedScene =
   | {
       readonly kind: "shows"
-      /** Whether it is a card drawn over the scene (a burn-in), not a picture or footage. */
+      /** Whether it is a card drawn over the scene (a burn-in) or a walk of the app, not a picture or footage: what a guide's viewer acts on. */
       readonly card: boolean
     }
   | {
@@ -154,7 +154,10 @@ export function framedScene(
   asks: boolean
 ): FramedScene {
   return shot.picture.kind !== "card" || shot.burnIns.length > 0
-    ? { kind: "shows", card: shot.burnIns.length > 0 }
+    ? {
+        kind: "shows",
+        card: shot.burnIns.length > 0 || shot.picture.kind === "composition",
+      }
     : {
         kind: "talk",
         speaker,

@@ -1,0 +1,22 @@
+{
+  "id": "C2778",
+  "made": "2026-12-22",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/my-data/receipt-kind.ts",
+    "some-ui:apps/www/src/components/settings/device-my-data.tsx",
+    "some-ui:apps/www/src/components/said-for-link.tsx"
+  ],
+  "chose": "The Deleted page is a collection: it orders by newest, oldest and largest, and filters what you deleted from what went with its week. A receipt leads to its kind's list and, where a record on this phone still names the recording, to the video, episode or spoken card it was said for. It has no page of its own, no act, and nothing to select.",
+  "options": [
+    "its kind's list, and what it was said for where this phone knows it (chosen)",
+    "its kind's list alone",
+    "a page for each receipt, which would say what its row says already"
+  ],
+  "gray": "The recording a receipt names is gone, so what it should lead to is a choice, and C2642 had passed over the receipts as \"read only: no open, preview or act\".",
+  "undo": "Restore MyDataReceipts' plain list and delete receipt-kind.ts, ReceiptLink and RECEIPTS.collection.",
+  "refs": [
+    "#3981",
+    "#4159"
+  ]
+}

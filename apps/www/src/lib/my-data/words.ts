@@ -61,6 +61,26 @@ export const KEPT_FOR_GOOD: Readonly<Record<RecordKind, string>> = {
   "studio-log": "Studio's log",
 }
 
+/**
+ * What a kind's way out (`./kept-ways`) leaves unsaid by its name: what of
+ * the kind opens there, or why nothing does yet.
+ */
+export const KEPT_WAY_WORDS = {
+  onThisPhone: "Opens the ones on this phone.",
+  reflections:
+    "Opens the study sessions with a written one still on this phone.",
+  ideas: "Opens the ones home keeps, but for those you set aside.",
+  jobs: "Opens your applications and what came of each. Home counts every step.",
+  self: "Opens your history, from the day tracking began.",
+  korean:
+    "Opens your word sets. The rest of this record can't be opened here yet.",
+  week: "Opens the week open now, or the cards when this phone has none. Earlier weeks can't be opened here yet.",
+  sittings:
+    "Opens the video you're making, your shows, and videos with takes still on this phone. Time spent is inside each one.",
+  noPage: "There's no page for these on this phone yet.",
+  homeCant: "Home can't show these on this phone yet.",
+} as const
+
 const day = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   month: "short",
@@ -93,36 +113,49 @@ export const MY_DATA = {
   },
   /** A tile whose number home hasn't given. */
   unknown: "–",
-  space: {
-    title: "Space by kind of recording",
-    sub: "MB, on home and this phone",
-  },
   growth: {
     title: "How it grows on home",
     sub: "MB kept on home, week by week",
     /** What the chart can't show, said under it. */
     phone:
-      "This phone keeps no history of its own room, so only home's is drawn.",
+      "By the week each reached home, less what you deleted. This phone keeps no history of its own room, so only home's is drawn.",
+    /** What the chart opens. */
+    open: "Opens what home keeps, week by week, with each week's total. What you've deleted since isn't in it.",
     empty: "Nothing has reached home yet.",
   },
   where: {
     title: "Where your recordings are",
   },
-  table: { show: "Show as a table", hide: "Hide the tables" },
-  tableCaptions: {
-    kinds: "Recordings by kind",
-    growth: "How it grows on home (MB)",
-    where: "Where your recordings are",
+  recordings: "Recordings, by the room they take",
+  /** A figure's own page: the number, what it's made of, its recordings. */
+  figure: {
+    every: "All recordings",
+    onHome: "Kept on home",
+    notHome: "Not on home yet",
+    week: (monday: string): string => `Recorded in the week of ${monday}`,
+    arrived: (monday: string): string =>
+      `Reached home in the week of ${monday}`,
+    madeOf: "What it's made of",
+    by: {
+      kind: "By kind",
+      week: "By week recorded",
+      arrived: "By week it reached home",
+      place: "By place",
+    },
+    list: "The recordings",
+    /** What the growth chart draws, week by week, on the page it opens. */
+    weekOf: (monday: string): string => `Week of ${monday}`,
+    totals: "Kept on home by the end of each week",
+    /** While home is asked for the rest of its list. */
+    reading: "Asking home for the whole list…",
+    /** Home's side isn't known: its own line, over the page, says why. */
+    notCounted: "What home keeps isn't known just now, so nothing is added up.",
+    /** The same, where this phone's are counted without it. */
+    phoneOnly: "What home keeps isn't counted here.",
+    /** Home's list came only in part, or not at all, so nothing is added up. */
+    partly: (shown: number, total: number): string =>
+      `Only ${String(shown)} of ${String(total)} could be listed, so what they're made of isn't shown. Drag down to try again.`,
   },
-  tableHeads: {
-    kind: "Kind",
-    count: "How many",
-    mb: "MB",
-    week: "Week of",
-    home: "On home",
-    where: "Where",
-  },
-  recordings: "Recordings",
   none: "No recordings yet.",
   /** Before this phone's recordings are counted. */
   phoneReading: "Counting what's on this phone…",
@@ -159,8 +192,6 @@ export const MY_DATA = {
     oldest: "Oldest",
     largest: "Largest",
     longest: "Longest",
-    notHome: "Not on home yet",
-    refused: "Home didn't take it",
     again: "Send again",
     sending: (n: number): string =>
       n === 1
@@ -222,13 +253,9 @@ export function keptNote(record: RecordReading | undefined): string | null {
   }
 }
 
-/** The kind page's lead: `214 kept · 72.0 MB · since 12 Sep 2026`. */
-export function kindLead(
-  notes: number,
-  bytes: number,
-  since: string | null
-): string {
-  const kept = `${notes} kept · ${formatSize(bytes)}`
+/** Under a figure's number: `214 recordings · since 12 Sep 2026`. */
+export function figureLine(notes: number, since: string | null): string {
+  const kept = recordingsCount(notes)
   return since === null ? kept : `${kept} · since ${onDay(since)}`
 }
 
@@ -589,6 +616,14 @@ export const RECEIPTS = {
   closedLine: (at: string): string => `Went when its week closed, ${at}`,
   wentLine: (went: string): string => `Went: ${went}`,
   stayedLine: (stayed: string): string => `Stayed: ${stayed}`,
+  /** The receipts as a collection (EDGES, #3981). */
+  collection: {
+    newest: "Newest",
+    oldest: "Oldest",
+    largest: "Largest",
+    byYou: "You deleted",
+    atClose: "Went with its week",
+  },
 } as const
 
 /** What the Deleted page says when it has no receipts from home, or null. */

@@ -1,0 +1,25 @@
+{
+  "id": "C2779",
+  "made": "2026-12-22",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/shared/src/lib/figure",
+    "some-ui:packages/ui/shared/src/components/ui/figure",
+    "some-ui:apps/www/src/lib/my-data",
+    "some-ui:apps/www/src/components/settings/device-my-data.tsx"
+  ],
+  "chose": "A number a screen shows is a view of a collection (its filter and picks) and a measure of what the view keeps, so the number, what it is made of and the list under it read one narrowing and can't disagree. On My data each figure, kind, place and the growth chart opens one page: the number again, what it's made of, then the recordings; a part opens the same page, narrowed once more, and the view is in the link. The owner agreed to this order from the prototype (#4159, 2026-12-22). To add up what home's first answer doesn't hold in full, that page reads home's whole list through Takes' existing read; `lib/my-data/state.ts` says when. While the list in hand doesn't match home's counts, the page adds up nothing from it. The list of kinds and the chart of their room are one list. The tables go: each kind's and each place's number is on its row, and what home kept by the end of each week is on the page the growth chart opens. This moves C2642's two filters, Not on home yet and Home didn't take it, which are now the figure's own view and its place; the rest of C2642 stands.",
+  "options": [
+    "one page shape, breakdown first with the records under it, over the whole list (chosen; the order is the owner's)",
+    "go straight to the records, with no breakdown",
+    "take home's counts for the numbers and only the newest 50 for the list, which could disagree and can't break down a kind by week",
+    "a new read on home that adds up each view, which waits on the server (#4050)"
+  ],
+  "gray": "The owner settled the order. How the number and the list are kept the same, what is read from home for it, and what the page says when only part of it came, are not settled by a check or an earlier call.",
+  "undo": "Restore Tile, SpaceBars, WhereBar and MyDataTables in the settings components, and MyDataKind with recordingsOf's two filters, from git history before this call, and drop lib/figure, FigureCard and askEvery.",
+  "refs": [
+    "#3981",
+    "#4159"
+  ],
+  "moves": "C2642"
+}

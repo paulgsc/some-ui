@@ -34,13 +34,14 @@ import type {
   PodcastVersion,
   WordNote,
 } from "./conversation"
+import type { Rests } from "./conversation-podcast"
 import { CUT_LIST_SCHEMA, once, parseCutList } from "./cut-list"
 import type { BurnIn, CutList, Parsed, Shot, TimedWord } from "./cut-list"
 import { CUTS, type Cut } from "./cuts"
 import { tokenized } from "./heard"
 import type { Series } from "./series"
 import { CARD_KINDS } from "./stamp"
-import { scenePictures, type TurnPicture } from "./turn-pictures"
+import { scenePictures, type TurnPicture, type WalkRoom } from "./turn-pictures"
 
 /** A feeling a word carries (`EmotionNoteSchema`). */
 type EmotionName = NonNullable<TimedWord["notes"]>[number]["emotion"]
@@ -66,14 +67,21 @@ export const CUT_FRAMES = {
 
 /**
  * The layout a scene is drawn in, by its cut and whether it shows a data
- * card: the sideline only for a landscape scene that talks (C1740).
+ * card or walks the app: the sideline only for a landscape scene that talks
+ * (C1740), the phone beside its words only where the frame is wide (C2742).
  */
 export const CUT_LAYOUTS = {
-  portrait: { talk: "cards", card: "cards" },
-  landscape: { talk: "sideline-talk", card: "cards" },
+  portrait: { talk: "cards", card: "cards", walk: "cards" },
+  landscape: { talk: "sideline-talk", card: "cards", walk: "beside" },
 } as const satisfies Readonly<
-  Record<Cut, Readonly<Record<"talk" | "card", string>>>
+  Record<Cut, Readonly<Record<"talk" | "card" | "walk", string>>>
 >
+
+/** Where each cut draws a walk (`./turn-pictures`): the 9:16 keeps its foot, the lower third down, for captions. */
+const WALK_ROOM = {
+  portrait: { foot: 0.35 },
+  landscape: "beside",
+} as const satisfies Readonly<Record<Cut, WalkRoom["place"]>>
 
 /**
  * How a turn's scene is timed: its take starts `voiceInMs` after the scene
@@ -113,6 +121,8 @@ export type ConversationCutInput = {
   readonly cards?: ReadonlyArray<TurnCard>
   /** The pictures scenes start to show, each held until the next card or picture. */
   readonly pictures?: ReadonlyArray<TurnPicture>
+  /** The longer silence a turn asks for before it, as its podcast keeps (C2744). */
+  readonly rests?: Rests
   readonly stamp?: CutList["stamp"]
 }
 
@@ -256,20 +266,40 @@ function scenesOf(
   version: PodcastVersion,
   laid: ReadonlyArray<LaidTurn>,
   cards: ReadonlyArray<TurnCard>,
-  pictures: ReadonlyArray<TurnPicture>
+  pictures: ReadonlyArray<TurnPicture>,
+  ground: string,
+  rests: Rests
 ): Array<Shot> {
   const cardOf = new Map(cards.map((c) => [c.turn, c.card]))
   const characterOf = new Map(version.speakers.map((s) => [s.id, s.character]))
-  const { voiceInMs, tailMs } = CONVERSATION_CUT_POLICY
+  const { tailMs } = CONVERSATION_CUT_POLICY
+  // The scene is up through its turn's rest, which the tail before it opens.
+  const voiceInOf = new Map(
+    laid.map(({ turn }, i) => [
+      turn.id,
+      Math.max(
+        CONVERSATION_CUT_POLICY.voiceInMs,
+        i === 0 ? 0 : (rests.get(turn.id) ?? 0) - tailMs
+      ),
+    ])
+  )
+  const voiceIn = (turn: string): number =>
+    voiceInOf.get(turn) ?? CONVERSATION_CUT_POLICY.voiceInMs
   const runs = (heard: HeardTurnTake): number =>
-    voiceInMs + heard.outMs - heard.inMs + tailMs
+    voiceIn(heard.turn) + heard.outMs - heard.inMs + tailMs
   const pictureOf = scenePictures(
-    laid.map(({ turn, heard }) => ({
+    laid.map(({ turn, heard, words }) => ({
       turn: turn.id,
       durationMs: runs(heard),
       card: cardOf.has(turn.id),
+      words: words.map((w) => ({
+        text: w.text,
+        startMs: voiceIn(turn.id) + w.startMs - heard.inMs,
+        endMs: voiceIn(turn.id) + w.endMs - heard.inMs,
+      })),
     })),
-    pictures
+    pictures,
+    { place: WALK_ROOM[cut], ground }
   )
   return laid.flatMap(({ turn, heard, words }) => {
     // A version's every turn names one of its speakers (`speaker-unknown`).
@@ -290,13 +320,17 @@ function scenesOf(
       ...(turn.voice === "kokoro" ? { speaker: "kokoro" } : {}),
       saidBy: CHARACTER_NAMES[character],
       voice: turn.voice === "kokoro" ? "read" : "ad-lib",
-      voiceInMs,
+      voiceInMs: voiceIn(turn.id),
       overrides: {},
       burnIns: card === undefined ? [] : [card],
       // A picture is drawn where a card is: the cast floats over it (C1485).
       layout:
         CUT_LAYOUTS[cut][
-          card === undefined && picture === undefined ? "talk" : "card"
+          card === undefined && picture === undefined
+            ? "talk"
+            : picture?.kind === "composition"
+              ? "walk"
+              : "card"
         ],
       idea:
         turn.voice === "owner"
@@ -359,7 +393,9 @@ export function conversationCutLists(
         version,
         turns,
         input.cards ?? [],
-        input.pictures ?? []
+        input.pictures ?? [],
+        series.ground,
+        input.rests ?? new Map()
       ),
       burnIns: [{ kind: "captions", params: {} }],
       ...(input.stamp === undefined ? {} : { stamp: input.stamp }),

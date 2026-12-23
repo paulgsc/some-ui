@@ -132,7 +132,8 @@ const ASKS: ReadonlyArray<{
   },
   {
     name: "what home keeps",
-    ask: async () => (await import("@/lib/home-link/kept-read")).askKept(null),
+    ask: async () =>
+      (await import("@/lib/home-link/kept-read")).askKept(null, null, true),
   },
   {
     name: "home's receipts",

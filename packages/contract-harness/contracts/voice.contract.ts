@@ -354,6 +354,10 @@ const TakesSchema = z.object({
       storedAt: z.string(),
       size: z.number().int(),
       setAsideAt: z.string().nullable(),
+      // How long it is and when its recording went, for My data's figures
+      // (some-ui#4159): optional, as a home before them says neither.
+      durationMs: z.number().int().nullable().optional(),
+      receipt: z.object({ deletedAt: z.string() }).nullable().optional(),
       heard: z
         .object({
           text: z.string(),

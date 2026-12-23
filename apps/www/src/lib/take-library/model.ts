@@ -118,6 +118,20 @@ const TakeSchema = z.object({
   storedAt: z.string().min(1),
   size: z.number().int().nonnegative(),
   setAsideAt: z.string().min(1).nullable(),
+  // How long it is, once home heard it; a home before it says nothing.
+  durationMs: z
+    .number()
+    .int()
+    .nonnegative()
+    .nullable()
+    .optional()
+    .catch(undefined),
+  // When its recording went, or all of it, as its receipt says.
+  receipt: z
+    .object({ deletedAt: z.string().min(1) })
+    .nullable()
+    .optional()
+    .catch(undefined),
   heard: z
     .object({
       text: z.string(),
@@ -204,12 +218,14 @@ function asTake({
   about,
   ref,
   usedBy: _usedBy,
+  receipt,
   ...take
 }: ReadTake): LibraryPage["takes"][number] {
   return {
     ...take,
     of: kind,
     ref: ref ?? "",
+    goneAt: receipt?.deletedAt ?? null,
     ...(kind === "game" ? { fields: gameFields(about) } : {}),
   }
 }

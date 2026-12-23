@@ -5,8 +5,9 @@
  * (`./phone-page`, built under the Android app's profile) at the phone's
  * sizes (`PHONE_VIEWPORTS`, 780x390 among them), in each state
  * `./phone-page/my-data.tsx` draws, with every kind of recording and the
- * widest numbers it says: the overview, its tables shown, the overview
- * before home has answered, and a kind's list. Each must leave the page as
+ * widest numbers it says: the overview, the overview before home has
+ * answered, a kind's page, a figure of every kind taken apart, and the Deleted
+ * page's receipts. Each must leave the page as
  * it was (the measure the panel sweep uses) and never be wider than the
  * phone.
  *
@@ -27,6 +28,8 @@ const FIXTURES: ReadonlyArray<MyDataId> = [
   "my-data",
   "my-data-unpaired",
   "my-data-kind",
+  "my-data-figure",
+  "my-data-deleted",
 ]
 
 test.describe("My data fits the phone", () => {
@@ -45,12 +48,6 @@ test.describe("My data fits the phone", () => {
         await expect(page.locator("[data-fit-slot] li").first()).toBeVisible()
         expect(errors, errors.join("\n")).toEqual([])
         await expectFitsPhone(page, fixture)
-
-        if (fixture === "my-data") {
-          await page.getByRole("button", { name: "Show as a table" }).click()
-          await expect(page.getByRole("table")).toHaveCount(3)
-          await expectFitsPhone(page, `${fixture} with its tables`)
-        }
       })
     }
   }

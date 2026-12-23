@@ -1,0 +1,23 @@
+{
+  "id": "C2741",
+  "made": "2026-12-22",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/video-motion/src/walk/stage-phone.ts",
+    "some-ui:packages/video-motion/src/walk/native-half.ts",
+    "some-ui:packages/video-motion/src/walk/phone.ts",
+    "some-ui:packages/video-motion/src/walk/run.ts"
+  ],
+  "chose": "A guide's app screens are a new stage of the walk family, `phone`, not a recorder of their own: the Android app's own build, made at whatever commit the guide speaks of, opened in Chromium at a 412x732 screen, with its native half played by stand-ins (a real SQLite in memory, home as the stand-in home on sample data, a fresh install's notices). A plugin with no stand-in refuses, as a build without it does, so a screen that needs one is not filmed. The journey is the episode's data (`some-ui.walk-sample/phone/1`), kept with the episode, never a walk in the repo, since a guide shows its screens once.",
+  "options": [
+    "the ui-fit phone page's fixtures; rejected: they mount one screen without the app's shell or its navigation, so the taps to reach it can't be shown",
+    "the APK stage on an emulator; rejected for a guide made in a cloud session, which has none, and kept for what only Android draws",
+    "a new stage of the walk family on the app's own build (chosen)"
+  ],
+  "gray": "How near to the phone a guide's pictures have to be, and what may stand in for the rest, is a judgment no check settles, and the owner sees the result.",
+  "undo": "Record a call that moves this one; drop the phone stage, its stand-ins and the `phone` walk.",
+  "refs": [
+    "#2980",
+    "#4136"
+  ]
+}

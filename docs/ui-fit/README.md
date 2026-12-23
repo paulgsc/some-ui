@@ -395,11 +395,12 @@ tapped. It sweeps `PHONE_VIEWPORTS` and a narrow phone on its side
 ### 2h. `apps/www/tests/ui-fit/my-data-fit.spec.ts` (Playwright, My data)
 
 My data (MY-DATA MD2) is the phone's page of what you keep: three figures,
-three charts, each kind of recording, and a kind's list. The phone page's
-`my-data`, `my-data-unpaired` and `my-data-kind` fixtures draw it with every
-kind and the widest numbers it says, and the spec sweeps each at
+each kind of recording, how it grows and where they are, each opening the
+recordings it counts, and what is kept for good. The phone page's `my-data`,
+`my-data-unpaired`, `my-data-kind` and `my-data-figure` fixtures draw it with
+every kind and the widest numbers it says, and the spec sweeps each at
 `PHONE_VIEWPORTS` with `findViolations` and a check that nothing is wider
-than the phone, once more with the tables shown.
+than the phone.
 
 ### 2i. `apps/www/tests/ui-fit/stays-put.spec.ts` (Playwright, a screen holds still while it is used)
 

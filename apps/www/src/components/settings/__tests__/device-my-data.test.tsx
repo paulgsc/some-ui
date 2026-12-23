@@ -7,24 +7,31 @@
  * good with home's count of each (MD2b, #2519). What the numbers are is
  * `lib/my-data`'s, held by its tests.
  *
+ * What it names leads to it (EDGES, #4159): each kind kept for good to its
+ * page or a plain why not, the figures and charts to the list that answers
+ * them, and a receipt to its kind's list and what it was said for.
+ *
  * Deleting (MD3, #2477): Delete… only on a recording home marks deletable,
  * the sheet asking once with "Keep it" first, what it says once home
  * answered, and the Deleted page's receipts.
  */
-import type { JSX } from "react"
+import type { JSX, ReactNode } from "react"
 import { COLLECTION_WORDS } from "@some-ui/shared"
 import type * as ReactRouterModule from "@tanstack/react-router"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import type { DeleteSheet, MyDataState, Receipt } from "@/lib/my-data"
+import type { RecordingsView } from "@/lib/my-data/collection"
 import { endOf } from "@/lib/my-data/deleting"
+import { KEPT_WAYS } from "@/lib/my-data/kept-ways"
 import type { HomeReading, KindItem, KindView } from "@/lib/my-data/model"
 import { kindOf, overviewOf } from "@/lib/my-data/model"
 import type { RecordKind } from "@/lib/my-data/record"
 import { RECORD_KINDS } from "@/lib/my-data/record"
 import {
   DELETING,
+  figureLine,
   itemName,
   itemWent,
   itemWhere,
@@ -44,11 +51,12 @@ import type { TakeUse } from "@/lib/take-uses"
 import { NO_USES, USE_WORDS, whatLoses } from "@/lib/take-uses"
 import {
   DeviceMyData,
-  DeviceMyDataKind,
-  MyDataKind,
+  DeviceRecordings,
   MyDataOverview,
   MyDataReceipts,
+  MyDataRecordings,
 } from "@/components/settings/device-my-data"
+import { GrowthLine } from "@/components/settings/device-my-data-charts"
 import { DeleteSheetView } from "@/components/settings/device-my-data-delete"
 
 const runtime = vi.hoisted(
@@ -56,28 +64,35 @@ const runtime = vi.hoisted(
     state: MyDataState | null
     open: ReturnType<typeof vi.fn>
     stop: ReturnType<typeof vi.fn>
+    leave: ReturnType<typeof vi.fn>
     play: ReturnType<typeof vi.fn>
     checkAgain: ReturnType<typeof vi.fn<() => Promise<void>>>
   } => ({
     state: null,
     open: vi.fn(),
     stop: vi.fn(),
+    leave: vi.fn(),
     play: vi.fn(),
     checkAgain: vi.fn(() => Promise.resolve()),
   })
 )
 
-vi.mock("@/lib/my-data", async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  phoneMyData: (): unknown => ({
+vi.mock("@/lib/my-data", async (importOriginal) => {
+  // One runtime a page load, as the module's own is.
+  const data = {
     subscribe: (): (() => void) => () => undefined,
     getSnapshot: (): MyDataState | null => runtime.state,
     open: runtime.open,
     stop: runtime.stop,
+    leave: runtime.leave,
     play: runtime.play,
     checkAgain: runtime.checkAgain,
-  }),
-}))
+  }
+  return {
+    ...(await importOriginal<object>()),
+    phoneMyData: (): unknown => data,
+  }
+})
 
 // The phone's build, which carries My data's pages (the `apk` audience).
 vi.mock("@/lib/build-profile", async (importOriginal) => ({
@@ -85,11 +100,35 @@ vi.mock("@/lib/build-profile", async (importOriginal) => ({
   hasAudience: (audience: string): boolean => audience === "apk",
 }))
 
+type LinkStandIn = {
+  params?: unknown
+  search?: unknown
+  children?: ReactNode
+}
+
 vi.mock(
   "@tanstack/react-router",
   async (importOriginal): Promise<typeof ReactRouterModule> => {
     const { withPlainLink } = await import("@/test-support/router-stubs")
-    return withPlainLink(await importOriginal<typeof ReactRouterModule>())
+    const plain = withPlainLink(
+      await importOriginal<typeof ReactRouterModule>()
+    )
+    // Its page's params and words, readable off the anchor.
+    return {
+      ...plain,
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- as `withPlainLink`'s own: Link's real signature is generic over the route tree
+      Link: (({ params, search, children, ...props }: LinkStandIn) => (
+        <a
+          {...props}
+          {...{
+            params: JSON.stringify(params),
+            search: JSON.stringify(search),
+          }}
+        >
+          {children}
+        </a>
+      )) as unknown as typeof ReactRouterModule.Link,
+    }
   }
 )
 
@@ -191,15 +230,11 @@ describe("My data's overview", () => {
     render(<MyDataOverview overview={overviewOf(HOME, PHONE, NOW)} />)
     const homeTile = screen.getByText(MY_DATA.tiles.home).parentElement
     expect(homeTile?.textContent).toContain("3.0 MB")
-    expect(screen.getByText(MY_DATA.space.title)).toBeTruthy()
     expect(screen.getByText(MY_DATA.growth.title)).toBeTruthy()
     expect(screen.getByText(MY_DATA.where.title)).toBeTruthy()
     // The kind rows are links (a plain anchor here, holding its `to`).
     const kindRow = (name: string): HTMLElement | null =>
-      screen
-        .getAllByText(name)
-        .map((text) => text.closest("a"))
-        .find((anchor) => anchor !== null) ?? null
+      screen.getByText(name).closest("a")
     const studio = kindRow("Studio takes and idea answers")
     expect(studio?.getAttribute("to")).toBe("/settings/data/$kind")
     expect(studio?.textContent).toContain(`since ${SINCE}`)
@@ -231,6 +266,66 @@ describe("My data's overview", () => {
     expect(row("jobs")).toContain(MY_DATA.keptNone)
   })
 
+  it("leads from each kind kept for good to its page, or says why it can't, plain (C2776)", () => {
+    render(<MyDataOverview overview={overviewOf(HOME, PHONE, NOW)} />)
+    const row = (kind: RecordKind): HTMLElement | null =>
+      screen.getByText(KEPT_FOR_GOOD[kind]).closest("li")
+    const to = RECORD_KINDS.map((kind) => [
+      kind,
+      row(kind)?.querySelector("a")?.getAttribute("to") ?? null,
+    ])
+    expect(Object.fromEntries(to)).toEqual({
+      sessions: "/sessions",
+      reflections: "/sessions",
+      ideas: "/journal/ideas",
+      practice: null,
+      korean: "/settings/data/word-sets",
+      jobs: "/jobs/record",
+      self: "/aph/history",
+      leetype: null,
+      "rust-rounds": "/rust-rounds",
+      "rust-weeks": "/rust-rounds",
+      "rust-round-log": null,
+      "scene-asks": null,
+      "studio-log": "/journal/episodes/making",
+    })
+    for (const kind of RECORD_KINDS) {
+      const way = KEPT_WAYS[kind]
+      expect(row(kind)?.textContent).toContain(
+        way.kind === "none" ? way.why : way.line
+      )
+    }
+  })
+
+  it("opens each figure, kind, place and the chart on what it counts, and a zero on nothing (C2779)", () => {
+    render(<MyDataOverview overview={overviewOf(HOME, PHONE, NOW)} />)
+    const way = (label: string): unknown => {
+      const link = screen.getByText(label).closest("a")
+      return link === null
+        ? null
+        : [link.getAttribute("params"), link.getAttribute("search")]
+    }
+    const linked = (params: object, search: object): Array<string> => [
+      JSON.stringify(params),
+      JSON.stringify(search),
+    ]
+    expect(way(MY_DATA.tiles.home)).toEqual(
+      linked({ kind: "all" }, { show: "onHome" })
+    )
+    expect(way(MY_DATA.tiles.phone)).toEqual(
+      linked({ kind: "all" }, { show: "notHome" })
+    )
+    expect(way(MY_DATA.tiles.recordings)).toEqual(linked({ kind: "all" }, {}))
+    expect(way("Grammar lens takes")).toEqual(linked({ kind: "lens" }, {}))
+    expect(way(MY_DATA.growth.title)).toEqual(
+      linked({ kind: "all" }, { show: "onHome", by: "arrived" })
+    )
+    expect(way(WHERE_WORDS.aside)).toEqual(
+      linked({ kind: "all" }, { place: "aside" })
+    )
+    expect(way(WHERE_WORDS.refused)).toBeNull()
+  })
+
   it("says when home can't count the record yet", () => {
     render(
       <MyDataOverview
@@ -244,11 +339,39 @@ describe("My data's overview", () => {
     expect(screen.queryByText(MY_DATA.keptNone)).toBeNull()
   })
 
-  it("shows every number as a table on asking", () => {
-    render(<MyDataOverview overview={overviewOf(HOME, PHONE, NOW)} />)
-    expect(screen.queryByRole("table")).toBeNull()
-    fireEvent.click(screen.getByRole("button", { name: MY_DATA.table.show }))
-    expect(screen.getAllByRole("table")).toHaveLength(3)
+  it("never says there are none while home can't be reached", () => {
+    render(
+      <MyDataOverview overview={overviewOf({ kind: "unreachable" }, [], NOW)} />
+    )
+    expect(screen.queryByText(MY_DATA.none)).toBeNull()
+    cleanup()
+    render(
+      <MyDataOverview
+        overview={overviewOf({ kind: "unreachable" }, PHONE, NOW)}
+      />
+    )
+    expect(
+      screen.getByText(WHERE_WORDS.home).closest("li")?.textContent
+    ).toContain(MY_DATA.unknown)
+    cleanup()
+    render(
+      <MyDataOverview overview={overviewOf({ kind: "unpaired" }, [], NOW)} />
+    )
+    expect(screen.getByText(MY_DATA.none)).toBeTruthy()
+  })
+
+  it("gives no number for this phone's while a store here is still to be read", () => {
+    const tile = (unread: ReadonlyArray<"studio">): string | null => {
+      render(
+        <MyDataOverview overview={overviewOf(HOME, [], NOW)} unread={unread} />
+      )
+      const said = screen.getByText(MY_DATA.tiles.phone).parentElement
+      const text = said?.textContent ?? null
+      cleanup()
+      return text
+    }
+    expect(tile(["studio"])).toContain(MY_DATA.unknown)
+    expect(tile([])).toContain("0 B")
   })
 
   it("says why home's side is missing, and draws no growth without it", () => {
@@ -257,7 +380,8 @@ describe("My data's overview", () => {
     )
     expect(screen.getByRole("status").textContent).toContain("isn't paired")
     expect(screen.queryByText(MY_DATA.growth.title)).toBeNull()
-    expect(screen.getByText(MY_DATA.unknown)).toBeTruthy()
+    // Its tile, and the two places on home.
+    expect(screen.getAllByText(MY_DATA.unknown)).toHaveLength(3)
   })
 })
 
@@ -266,7 +390,8 @@ describe("a kind's list", () => {
     const onPlay = vi.fn()
     const view = kindOf("studio", "studio", HOME, [], NOW)
     render(
-      <MyDataKind
+      <MyDataRecordings
+        onBy={vi.fn()}
         view={view}
         playing={null}
         unread={[]}
@@ -274,16 +399,18 @@ describe("a kind's list", () => {
         onStop={vi.fn()}
       />
     )
-    expect(screen.getByText(`3 kept · 3.0 MB · since ${SINCE}`)).toBeTruthy()
     expect(screen.getByText(`${WHERE_WORDS.home} · 2.0 KB`)).toBeTruthy()
     expect(screen.getByText(MY_DATA.kind.noPlay)).toBeTruthy()
     expect(screen.queryByRole("button", { name: /^Play/ })).toBeNull()
-    expect(screen.getByText(MY_DATA.kind.newest(1, 3))).toBeTruthy()
+    // Home's whole list didn't come, so nothing is added up from part of it.
+    expect(screen.getByText(MY_DATA.figure.partly(1, 3))).toBeTruthy()
+    expect(screen.queryByText(MY_DATA.figure.madeOf)).toBeNull()
 
     cleanup()
     const lens = kindOf("lens", "lens", HOME, PHONE, NOW)
     render(
-      <MyDataKind
+      <MyDataRecordings
+        onBy={vi.fn()}
         view={lens}
         playing={null}
         unread={[]}
@@ -314,7 +441,8 @@ describe("a kind's list", () => {
     }
     const view = kindOf("studio", "studio", heard, [], NOW)
     const { rerender } = render(
-      <MyDataKind
+      <MyDataRecordings
+        onBy={vi.fn()}
         view={view}
         playing={null}
         unread={[]}
@@ -329,7 +457,8 @@ describe("a kind's list", () => {
     expect(onPlay).toHaveBeenCalledWith("t1")
 
     rerender(
-      <MyDataKind
+      <MyDataRecordings
+        onBy={vi.fn()}
         view={view}
         playing="t1"
         unread={[]}
@@ -343,7 +472,8 @@ describe("a kind's list", () => {
     ).toBeTruthy()
 
     rerender(
-      <MyDataKind
+      <MyDataRecordings
+        onBy={vi.fn()}
         view={view}
         playing={null}
         unread={[]}
@@ -359,7 +489,8 @@ describe("a kind's list", () => {
 describe("what a take was said for (EDGES, C2701)", () => {
   const drawn = (about: AboutSources): void => {
     render(
-      <MyDataKind
+      <MyDataRecordings
+        onBy={vi.fn()}
         view={kindOf("studio", "studio", HOME, [], NOW, about)}
         playing={null}
         unread={[]}
@@ -390,7 +521,9 @@ describe("what a take was said for (EDGES, C2701)", () => {
 describe("a kind's list as a collection (EDGES, C2642)", () => {
   const refused = (id: string, at: string): KindItem => ({
     id,
+    of: "lens",
     at,
+    arrivedAt: null,
     bytes: 1000,
     where: "refused",
     plays: "here",
@@ -405,19 +538,23 @@ describe("a kind's list as a collection (EDGES, C2642)", () => {
     of: "lens",
     home: "read",
     notes: 3,
-    bytes: 3000,
-    since: "2026-11-01T10:00:00.000Z",
+    whole: true,
     items: [
       refused("r1", "2026-11-01T10:00:00.000Z"),
       refused("r2", "2026-11-01T11:00:00.000Z"),
-      { ...refused("h1", "2026-11-01T12:00:00.000Z"), refused: null },
+      {
+        ...refused("h1", "2026-11-01T12:00:00.000Z"),
+        where: "home",
+        refused: null,
+      },
     ],
   }
 
   it("tries one again from its row, and sends many again at once, said in one notice", async () => {
     const onRetry = vi.fn()
     render(
-      <MyDataKind
+      <MyDataRecordings
+        onBy={vi.fn()}
         view={VIEW}
         playing={null}
         unread={[]}
@@ -458,7 +595,8 @@ describe("a kind's list as a collection (EDGES, C2642)", () => {
       })),
     }
     render(
-      <MyDataKind
+      <MyDataRecordings
+        onBy={vi.fn()}
         view={homeOnly}
         playing={null}
         unread={[]}
@@ -472,9 +610,11 @@ describe("a kind's list as a collection (EDGES, C2642)", () => {
     expect(screen.queryByText(MY_DATA.kind.noPlay)).toBeNull()
   })
 
-  it("filters to what home didn't take", () => {
+  it("gives the number, what it's made of, and just its recordings under that (C2779)", () => {
+    const onBy = vi.fn()
     render(
-      <MyDataKind
+      <MyDataRecordings
+        onBy={onBy}
         view={VIEW}
         playing={null}
         unread={[]}
@@ -482,12 +622,235 @@ describe("a kind's list as a collection (EDGES, C2642)", () => {
         onStop={vi.fn()}
       />
     )
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: new RegExp(MY_DATA.collection.refused),
-      })
+    expect(screen.getByText(figureLine(3, VIEW.items[0].at))).toBeTruthy()
+    const part = screen.getByText(WHERE_WORDS.refused).closest("a")
+    expect(part?.getAttribute("search")).toBe('{"place":"refused"}')
+    expect(part?.textContent).toContain("2 recordings")
+    cleanup()
+    render(
+      <MyDataRecordings
+        onBy={onBy}
+        view={VIEW}
+        shows={{ filter: null, picks: { place: "refused" } }}
+        playing={null}
+        unread={[]}
+        onPlay={vi.fn()}
+        onStop={vi.fn()}
+      />
     )
     expect(screen.getAllByRole("button", { name: /^Play/ })).toHaveLength(2)
+    expect(screen.getByText(figureLine(2, VIEW.items[0].at))).toBeTruthy()
+    // Nothing more to take it apart by.
+    expect(screen.queryByText(MY_DATA.figure.madeOf)).toBeNull()
+  })
+
+  it("gives what home kept by the end of each week on the growth chart's page, and nowhere else (C2779)", () => {
+    const growth = [
+      { week: "2026-10-26", bytes: 3 * 1024 * 1024 },
+      { week: "2026-11-02", bytes: 5 * 1024 * 1024 },
+    ]
+    const items = VIEW.items.map((item, i) => ({
+      ...item,
+      where: "home" as const,
+      arrivedAt: `2026-1${String(i % 2)}-29T10:00:00.000Z`,
+    }))
+    const drawn = (shows: RecordingsView): void => {
+      cleanup()
+      render(
+        <MyDataRecordings
+          view={{ ...VIEW, items }}
+          shows={shows}
+          by="arrived"
+          growth={growth}
+          onBy={vi.fn()}
+          playing={null}
+          unread={[]}
+          onPlay={vi.fn()}
+          onStop={vi.fn()}
+        />
+      )
+    }
+    drawn({ filter: "onHome" })
+    const totals = screen.getByText(MY_DATA.figure.totals).closest("details")
+    expect(
+      [...(totals?.querySelectorAll("li") ?? [])].map((li) => li.textContent)
+    ).toEqual(["Week of 2 Nov5.0 MB", "Week of 26 Oct3.0 MB"])
+    drawn({ filter: null })
+    expect(screen.queryByText(MY_DATA.figure.totals)).toBeNull()
+    // With its list still to come, they are there all the same.
+    cleanup()
+    render(
+      <MyDataRecordings
+        view={{ ...VIEW, items: [], notes: 60, whole: false }}
+        shows={{ filter: "onHome" }}
+        growth={growth}
+        onBy={vi.fn()}
+        playing={null}
+        unread={[]}
+        onPlay={vi.fn()}
+        onStop={vi.fn()}
+      />
+    )
+    expect(screen.getByText(MY_DATA.figure.totals)).toBeTruthy()
+  })
+
+  it("opens the growth chart while any week kept something, though home keeps nothing now", () => {
+    const way = (bytes: number): Element | null => {
+      cleanup()
+      render(
+        <GrowthLine
+          growth={[
+            { week: "2026-10-26", bytes },
+            { week: "2026-11-02", bytes: 0 },
+          ]}
+        />
+      )
+      return screen.getByText(MY_DATA.growth.title).closest("a")
+    }
+    expect(way(3 * 1024 * 1024)).toBeTruthy()
+    expect(way(0)).toBeNull()
+  })
+
+  it("stops a recording once Select takes its Stop off the screen", () => {
+    const onStop = vi.fn()
+    render(
+      <MyDataRecordings
+        onBy={vi.fn()}
+        view={{
+          ...VIEW,
+          items: VIEW.items.map((item) => ({
+            ...item,
+            where: "home" as const,
+            refused: null,
+            deletable: true,
+          })),
+        }}
+        playing={VIEW.items[0].id}
+        unread={[]}
+        onPlay={vi.fn()}
+        onStop={onStop}
+        onDelete={vi.fn()}
+      />
+    )
+    expect(onStop).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByText(COLLECTION_WORDS.select))
+    expect(onStop).toHaveBeenCalled()
+  })
+
+  it("takes a figure apart another way on a tap, and says it while home's list is read", () => {
+    const onBy = vi.fn()
+    const items = VIEW.items.map((item, i) => ({
+      ...item,
+      of: i === 0 ? ("studio" as const) : item.of,
+    }))
+    const shown = {
+      playing: null,
+      unread: [],
+      onPlay: vi.fn(),
+      onStop: vi.fn(),
+      onBy,
+    }
+    render(<MyDataRecordings view={{ ...VIEW, of: null, items }} {...shown} />)
+    fireEvent.click(
+      screen.getByRole("button", { name: MY_DATA.figure.by.place })
+    )
+    expect(onBy).toHaveBeenCalledWith("place")
+    // Each leads to its own kind's page, where it can be deleted.
+    expect(screen.getAllByText("Grammar lens takes").length).toBeGreaterThan(1)
+    cleanup()
+    const partly = { ...VIEW, notes: 300, whole: false }
+    render(<MyDataRecordings view={partly} reading {...shown} />)
+    expect(screen.getByText(MY_DATA.figure.reading)).toBeTruthy()
+    // Home's newest are in hand, and show at once, with nothing added up.
+    expect(screen.getAllByRole("button", { name: /^Play/ })).toHaveLength(3)
+    expect(screen.queryByText(MY_DATA.figure.madeOf)).toBeNull()
+    cleanup()
+    // With none in hand, the list waits rather than say there are none.
+    render(
+      <MyDataRecordings view={{ ...partly, items: [] }} reading {...shown} />
+    )
+    expect(screen.queryByText(MY_DATA.figure.list)).toBeNull()
+    cleanup()
+    // Home's side not known: no number, and never that there are none.
+    render(
+      <MyDataRecordings
+        view={{ ...partly, home: "unreachable", items: [] }}
+        shows={{ filter: "onHome" }}
+        {...shown}
+      />
+    )
+    expect(screen.getByText(MY_DATA.figure.notCounted)).toBeTruthy()
+    expect(screen.queryByText(/^0/)).toBeNull()
+    expect(screen.queryByText(MY_DATA.kind.empty)).toBeNull()
+    cleanup()
+    // A phone never paired still counts its own, and says it's only those.
+    render(
+      <MyDataRecordings
+        view={{ ...VIEW, whole: false, home: "unpaired" }}
+        {...shown}
+      />
+    )
+    expect(screen.getByText(figureLine(3, VIEW.items[0].at))).toBeTruthy()
+    expect(screen.getByText(MY_DATA.figure.phoneOnly)).toBeTruthy()
+    cleanup()
+    // What plays stops once its row isn't listed, and not while it is.
+    render(<MyDataRecordings view={VIEW} {...shown} playing="r1" />)
+    expect(shown.onStop).not.toHaveBeenCalled()
+    cleanup()
+    const others = VIEW.items.filter(({ id }) => id !== "r1")
+    render(
+      <MyDataRecordings
+        view={{ ...VIEW, items: others }}
+        {...shown}
+        playing="r1"
+      />
+    )
+    expect(shown.onStop).toHaveBeenCalledTimes(1)
+    cleanup()
+    render(<MyDataRecordings view={partly} reading {...shown} playing="r1" />)
+    expect(shown.onStop).toHaveBeenCalledTimes(1)
+    cleanup()
+    // A store here still to be read may hold some: no 0, and never "none".
+    render(
+      <MyDataRecordings
+        view={{ ...VIEW, items: [] }}
+        {...shown}
+        unread={["studio"]}
+      />
+    )
+    expect(screen.queryByText(/^0/)).toBeNull()
+    expect(screen.queryByText(MY_DATA.kind.empty)).toBeNull()
+    cleanup()
+    // Home's list not all here is still said, and what is only home's still counted.
+    render(
+      <MyDataRecordings
+        view={{ ...partly, items: [], notes: 5 }}
+        {...shown}
+        unread={["studio"]}
+      />
+    )
+    expect(screen.getByText(MY_DATA.figure.partly(0, 5))).toBeTruthy()
+    cleanup()
+    render(
+      <MyDataRecordings
+        view={{ ...VIEW, items: [] }}
+        shows={{ filter: "onHome" }}
+        {...shown}
+        unread={["studio"]}
+      />
+    )
+    expect(screen.getByText(MY_DATA.kind.empty)).toBeTruthy()
+    cleanup()
+    // What isn't on home is all in hand, whatever home answers.
+    render(
+      <MyDataRecordings
+        view={partly}
+        shows={{ filter: "notHome" }}
+        reading
+        {...shown}
+      />
+    )
+    expect(screen.getByText(figureLine(2, VIEW.items[0].at))).toBeTruthy()
   })
 })
 
@@ -495,7 +858,8 @@ describe("deleting from a kind's list (MD3)", () => {
   it("offers nothing to delete when home doesn't mark a recording deletable", () => {
     const onDelete = vi.fn()
     render(
-      <MyDataKind
+      <MyDataRecordings
+        onBy={vi.fn()}
         view={kindOf("studio", "studio", HOME, [], NOW)}
         playing={null}
         unread={[]}
@@ -533,7 +897,8 @@ describe("deleting from a kind's list (MD3)", () => {
       },
     }
     render(
-      <MyDataKind
+      <MyDataRecordings
+        onBy={vi.fn()}
         view={kindOf("interview", "interview", home, [], NOW)}
         playing={null}
         unread={[]}
@@ -551,7 +916,8 @@ describe("deleting from a kind's list (MD3)", () => {
   it("offers Delete… on what home marks deletable, opening the sheet on it, and Select on several until it is cancelled", () => {
     const onDelete = vi.fn()
     const kind = (home: HomeReading): JSX.Element => (
-      <MyDataKind
+      <MyDataRecordings
+        onBy={vi.fn()}
         view={kindOf("studio", "studio", home, [], NOW)}
         playing={null}
         unread={[]}
@@ -585,7 +951,8 @@ describe("deleting from a kind's list (MD3)", () => {
 
   it("offers nothing while Studio's store isn't handed in, and says why", () => {
     render(
-      <MyDataKind
+      <MyDataRecordings
+        onBy={vi.fn()}
         view={kindOf("studio", "studio", DELETABLE, [], NOW)}
         playing={null}
         onPlay={vi.fn()}
@@ -600,7 +967,8 @@ describe("deleting from a kind's list (MD3)", () => {
 
   it("offers no Studio row while this phone's read isn't in, and says it is reading", () => {
     render(
-      <MyDataKind
+      <MyDataRecordings
+        onBy={vi.fn()}
         view={kindOf("studio", "studio", DELETABLE, [], NOW)}
         playing={null}
         onPlay={vi.fn()}
@@ -615,7 +983,8 @@ describe("deleting from a kind's list (MD3)", () => {
 
   it("offers a kind that waits on no store while this phone's read isn't in", () => {
     render(
-      <MyDataKind
+      <MyDataRecordings
+        onBy={vi.fn()}
         view={kindOf("reflection", "reflection", DELETABLE, [], NOW)}
         playing={null}
         onPlay={vi.fn()}
@@ -649,7 +1018,8 @@ describe("deleting from a kind's list (MD3)", () => {
       as: "answer",
     }
     render(
-      <MyDataKind
+      <MyDataRecordings
+        onBy={vi.fn()}
         view={view}
         playing={null}
         unread={[]}
@@ -676,7 +1046,8 @@ describe("deleting from a kind's list (MD3)", () => {
 
   it("marks every row distinctly when a store couldn't be read, and never as unused (TU1)", () => {
     render(
-      <MyDataKind
+      <MyDataRecordings
+        onBy={vi.fn()}
         view={kindOf("reflection", "reflection", DELETABLE, [], NOW)}
         playing={null}
         unread={[]}
@@ -696,7 +1067,8 @@ describe("deleting from a kind's list (MD3)", () => {
   it("offers Delete… on a take of another kind home marks deletable (HEARD5)", () => {
     const onDelete = vi.fn()
     render(
-      <MyDataKind
+      <MyDataRecordings
+        onBy={vi.fn()}
         view={kindOf("reflection", "reflection", DELETABLE, [], NOW)}
         playing={null}
         unread={[]}
@@ -931,12 +1303,53 @@ describe("the Deleted page (MD3)", () => {
   })
 })
 
+describe("a receipt's edges (C2778)", () => {
+  const show = (receipts: ReadonlyArray<Receipt>): void => {
+    render(
+      <MyDataReceipts
+        about={{
+          ...NO_SOURCES,
+          videos: new Map([
+            ["v1", { title: "The turn", scenes: [], takes: ["t1"] }],
+          ]),
+        }}
+        state={{
+          seq: 1,
+          reading: { kind: "read", receipts, total: receipts.length },
+        }}
+      />
+    )
+  }
+
+  it("lead to what it was said for, where this phone knows it, and to its kind's list", () => {
+    show([RECEIPT])
+    expect(screen.getByText("The turn").getAttribute("to")).toBe(
+      "/journal/episodes/making"
+    )
+    expect(
+      screen.getByText("Studio takes and idea answers").getAttribute("to")
+    ).toBe("/settings/data/$kind")
+  })
+
+  it("are none for a kind this phone doesn't know, and nothing on the page deletes or selects", () => {
+    show([{ ...RECEIPT, id: "t2", of: "hologram" }])
+    expect(screen.queryByRole("link")).toBeNull()
+    expect(document.querySelector("li a")).toBeNull()
+    expect(
+      screen.queryByRole("button", { name: COLLECTION_WORDS.select })
+    ).toBeNull()
+    expect(screen.queryByText(DELETING.row)).toBeNull()
+  })
+})
+
 describe("on the phone", () => {
   it("reads the page on opening, is read again by a drag down, and stops playing on leaving", async () => {
     runtime.state = {
       seq: 1,
       phoneSeq: 1,
-      of: null,
+      page: { at: "overview" },
+      every: null,
+      list: "idle",
       home: HOME,
       phone: { notes: PHONE, unread: ["studio"] },
       playing: null,
@@ -944,21 +1357,55 @@ describe("on the phone", () => {
       missed: null,
     }
     const { unmount } = render(<DeviceMyData />)
-    expect(runtime.open).toHaveBeenCalledWith(null, null)
+    expect(runtime.open).toHaveBeenCalledWith({ at: "overview" }, null)
     // Studio's recordings on this phone aren't counted until it opens.
     expect(screen.getByText(/Studio hasn't been opened/)).toBeTruthy()
     await expect(screenRefreshers.checkAll()).resolves.toEqual([])
     expect(runtime.checkAgain).toHaveBeenCalledTimes(1)
     unmount()
-    expect(runtime.stop).toHaveBeenCalled()
+    expect(runtime.leave).toHaveBeenCalled()
     await screenRefreshers.checkAll()
     expect(runtime.checkAgain).toHaveBeenCalledTimes(1)
   })
 
+  it("says it is reading until the runtime has its page, and asks nothing more as the view narrows", () => {
+    runtime.state = {
+      seq: 1,
+      phoneSeq: 1,
+      page: { at: "overview" },
+      every: null,
+      list: "idle",
+      home: HOME,
+      phone: { notes: PHONE, unread: [] },
+      playing: null,
+      fetching: false,
+      missed: null,
+    }
+    const about = takeAbout({
+      ideas: () => [],
+      videos: () => Promise.resolve([]),
+    })
+    const at = (search: object): JSX.Element => (
+      <DeviceRecordings
+        kind="studio"
+        search={{ ...search }}
+        onBy={vi.fn()}
+        about={about}
+      />
+    )
+    const { rerender } = render(at({}))
+    expect(screen.getByText(MY_DATA.figure.reading)).toBeTruthy()
+    rerender(at({ week: "2026-10-26" }))
+    // Narrower, it is the same page to home: nothing more is asked.
+    expect(runtime.open).toHaveBeenCalledTimes(1)
+  })
+
   it("names a kind that doesn't exist, and reads nothing for it", () => {
     render(
-      <DeviceMyDataKind
+      <DeviceRecordings
         kind="probe"
+        search={{}}
+        onBy={vi.fn()}
         about={takeAbout({
           ideas: () => [],
           videos: () => Promise.resolve([]),

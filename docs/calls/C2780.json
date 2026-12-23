@@ -1,0 +1,21 @@
+{
+  "id": "C2780",
+  "made": "2026-12-22",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/my-data/collection.ts",
+    "some-ui:apps/www/src/components/settings/device-my-data-charts.tsx"
+  ],
+  "chose": "The growth chart counts home's room by the week each recording reached home, less what was deleted, and the page it opens takes those recordings apart by that same week, in words that say so. A week in which something later deleted had arrived shows less there than the chart drew at the time, and the chart says what was deleted isn't in it. The page also comes apart by the week each was recorded.",
+  "options": [
+    "both by the week it reached home, with the week recorded beside it (chosen)",
+    "the chart by arrival and its page by date recorded: a week's step could open a different number of recordings",
+    "both by date recorded: it would read every recording each time My data opens, and lose the drop in the week something was deleted"
+  ],
+  "gray": "Two dates could make a week, and the owner sees which: a recording made on Sunday often reaches home on Monday. The owner ruled that a delete never rewrites the chart's past weeks (#2473, 2026-11-04, item 4); that the drop therefore shows in the week of the delete is Claude's reading.",
+  "undo": "Drop the `arrived` part from lib/my-data/collection.ts and open the chart by `week`.",
+  "refs": [
+    "#4159",
+    "#2473"
+  ]
+}

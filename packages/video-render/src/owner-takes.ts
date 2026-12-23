@@ -46,12 +46,15 @@ import type { Parsed, TimedWord } from "./cut-list"
 import { expand, spectralGate } from "./hiss"
 import {
   loudnessAt,
+  PEAK_DB,
   planCondition,
   planLevel,
+  planPeaks,
   planMeasure,
   planRnnoise,
   readLoudness,
 } from "./plan"
+import type { Loudness } from "./plan"
 import type { Ports } from "./render"
 import { SAMPLE_RATE, wavOf } from "./synth"
 import { samplesOf } from "./wav"
@@ -836,6 +839,72 @@ export type ConditionedTake = {
   readonly words: ReadonlyArray<TimedWord> | null
 }
 
+/** `file`'s loudness against `lufs`, or null when ffmpeg can't say. */
+async function loudnessOf(
+  ports: Pick<Ports, "ffmpeg">,
+  file: string,
+  lufs: number
+): Promise<Loudness | null> {
+  const measured = await ports.ffmpeg(planMeasure(file, loudnessAt(lufs)))
+  return measured.ok ? readLoudness(measured.stderr) : null
+}
+
+/** `file` measured, then brought to `lufs` into `out`: the owner's take as it is conditioned, and the last step of `levelLine`. */
+async function brought(
+  ports: Pick<Ports, "ffmpeg">,
+  file: string,
+  out: string,
+  lufs: number
+): Promise<Parsed<null>> {
+  const loudness = await loudnessOf(ports, file, lufs)
+  if (loudness === null)
+    return { ok: false, problems: ["its loudness wasn't measured"] }
+  const levelled = await ports.ffmpeg(
+    planLevel(file, loudness, out, loudnessAt(lufs))
+  )
+  return levelled.ok
+    ? { ok: true, value: null }
+    : { ok: false, problems: [levelled.stderr] }
+}
+
+/** How a said line is levelled: its peaks this far under what the gain leaves, tried this often. */
+const LINE_POLICY = { underDb: 0.3, passes: 2 } as const
+
+/**
+ * A said line of a conversation brought to the loudness of the owner's
+ * conditioned takes, into `out`, its length kept (C2747): an agent's line, or
+ * the copy of the owner's voice. A short line's peaks can stop loudnorm short
+ * of the loudness (one stayed 2.8 dB under), so they are limited first to what
+ * the gain leaves room for. `work` names the files it makes on the way. A
+ * line too short to measure (about 0.4 s) or silent keeps its level.
+ */
+export async function levelLine(
+  ports: Pick<Ports, "ffmpeg">,
+  file: string,
+  work: string,
+  out: string
+): Promise<Parsed<null>> {
+  const lufs = TAKE_POLICY.loudnessLufs
+  let from = file
+  for (let pass = 1; pass <= LINE_POLICY.passes; pass++) {
+    const loudness = await loudnessOf(ports, from, lufs)
+    if (loudness === null)
+      return { ok: false, problems: ["its loudness wasn't measured"] }
+    const has = Number(loudness.input_i)
+    const measurable = Number.isFinite(has)
+    const room = measurable ? PEAK_DB - (lufs - has) : PEAK_DB
+    if (measurable && Number(loudness.input_tp) <= room) break
+    const limited = measurable ? `${work}-${String(pass)}.wav` : out
+    const ran = await ports.ffmpeg(
+      planPeaks(from, room - LINE_POLICY.underDb, limited)
+    )
+    if (!ran.ok) return { ok: false, problems: [ran.stderr] }
+    if (!measurable) return { ok: true, value: null }
+    from = limited
+  }
+  return brought(ports, from, out, lufs)
+}
+
 /**
  * One turn's take conditioned into `out`: denoised by RNNoise, screened,
  * bounded to its span, its long silences shortened, sped up and brought to
@@ -886,7 +955,6 @@ export async function conditionTake(
   const within = boundedTo(screened, take.span, policy)
   if (within.toMs <= within.fromMs) return failed("nothing in it is voiced")
   const kept = keptStretches(screened, within, policy)
-  const target = loudnessAt(conditioning.loudnessLufs)
   const cut = await ports.ffmpeg(
     planCondition(
       denoised,
@@ -900,14 +968,13 @@ export async function conditionTake(
     )
   )
   if (!cut.ok) return failed(cut.stderr)
-  const measured = await ports.ffmpeg(planMeasure(raw, target))
-  const loudness = readLoudness(measured.stderr)
-  if (!measured.ok || loudness === null)
-    return failed("its loudness wasn't measured")
-  const levelled = await ports.ffmpeg(
-    planLevel(raw, loudness, levelledFile, target)
+  const levelled = await brought(
+    ports,
+    raw,
+    levelledFile,
+    conditioning.loudnessLufs
   )
-  if (!levelled.ok) return failed(levelled.stderr)
+  if (!levelled.ok) return failed(levelled.problems.join("; "))
   const level = samplesOf(
     (await ports.readBytes(levelledFile)) ?? new Uint8Array()
   )

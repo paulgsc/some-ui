@@ -52,6 +52,12 @@ export type PreviewEdge = {
   readonly showing: boolean
   readonly busy: boolean
   readonly toggle: () => void
+  /**
+   * Ends it, and does nothing once it has ended: what a collection calls when
+   * the row its control is on leaves the screen while it shows. Absent where
+   * the host ends it itself (Takes' runtimes).
+   */
+  readonly close?: () => void
 }
 
 /** What it belongs to, opened. */

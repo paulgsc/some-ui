@@ -20,14 +20,19 @@ to follow. The owner's own words behind every rule are on #2980.
    exercises, a ready-to-paste block for a Claude session in case the owner gets stuck.
    An essay is audio (a few are later picked to become video essays) unless it's a guide,
    where the owner must see what's said (a screen in the app, a command, logs). In a guide, give each step the owner pauses to take a `pause`
-   card in the script (the section's "The look"); `record:explainer` ignores it until a
-   guide's video is made.
+   card in the script, and each screen of the app a `walk` card (the section's "The look"
+   says how its walk is made). `record:explainer` ignores both without `--video`.
+   Then have a fresh agent retell the script, and fix what it can't ("Making one", "The
+   retelling").
 4. **Make it:**
 
    ```sh
    pnpm --filter www record:explainer --episode <dir>/episode.json \
      --script <dir>/script.json --work <dir>/work --name <episode>-v<n>
    ```
+
+   For a guide, get the voice right first, then add `--video` for `<name>.mp4`. Watch the
+   frames of every scene at full size before you deliver it.
 
    The first run makes the Python environment and downloads the models (several minutes); a
    line takes 4 to 6 times its length to say. Needs `DRIVE_SA_KEY_B64` for the owner's voice,
@@ -37,7 +42,7 @@ to follow. The owner's own words behind every rule are on #2980.
    rule: reword a near-miss that changes the meaning and run again (only reworded lines are
    said again), and leave one that doesn't. The hearing is the only check a session has, so
    the report says no one has listened yet.
-6. **Deliver** to Drive `podcast/<episode>/`: the mp3, the notes (`text/markdown`) and the
+6. **Deliver** to Drive `podcast/<episode>/`: the mp3 (or a guide's mp4), the notes (`text/markdown`) and the
    script (`application/json`), conversion off. Read the `drive-sop` skill first; an mp3 over
    about 7 MB goes through its "A file too big for the connector". **Never** put the owner's
    reference, a line, the podcast or the mp3 in GitHub, in any form.
