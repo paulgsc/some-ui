@@ -1388,8 +1388,8 @@ was silent, so the run ended as if all had gone.
   is listed with why, VO2 in `lib/voice-home/model.ts`, GWB23, and tried
   again by itself once home runs another version, VO4 there), and a run whose copy pass left a
   note it could copy uncopied ends failed with why (`runEnd`: this phone's
-  fault, `fault`), which `laneView` words. A note with no room for a copy is
-  not uncopied: it goes straight from its store in the same run (VO3, #3975,
+  fault, `fault`), which `laneView` words. A note with no room for a copy,
+  or whose copy's record storage won't keep, is not uncopied: it goes straight from its store in the same run (VO3, #3975,
   which retired the run's "No room" end, since room only came once home held
   what the run could not send).
 - _Family:_ every source state of a note: still on the phone; a Jobs note a
@@ -1404,8 +1404,8 @@ was silent, so the run ended as if all had gone.
   settled); `lib/home-link/__tests__/voice-send.test.ts`
   (`sendVoice` and the lane's count over fake stores: a gone note fails no
   run and stops waiting, a note with no room for a copy goes straight and
-  fails nothing ("VO3"), a
-  read that throws or storage that won't keep the record fails it as the
+  fails nothing, and so does one whose copy storage won't note ("VO3"), a
+  read that throws fails it as the
   phone's fault and the pass goes on, and a Jobs note whose audio is gone is
   named gone; each before any run and after one; and "VO2": a refused note
   stays listed and is never named gone, tried again or not);

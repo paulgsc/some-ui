@@ -83,8 +83,8 @@ async function letGoOnHomesWord(send: HomeCall): Promise<void> {
 
 /**
  * The voice lane's exchange: a copy pass first, so a note the watch could
- * not copy yet (storage that would not keep its record) is tried again, and
- * one with no room for a copy is handed over to go straight from its store
+ * not copy yet is tried again, and one with no room for a copy, or for the
+ * record of it, is handed over to go straight from its store
  * (VO3), then each copy waiting sent (`exchangeVoice`), then, once that
  * synced, home's word on which Studio takes Drive has (`letGoOnHomesWord`),
  * each Studio idea sent whole that home doesn't hold (`sendIdeas`, ST26),
