@@ -35,7 +35,7 @@ import type { KeyedSend } from "./keyed-send"
 import { sendKeyed, untakenTold } from "./keyed-send"
 import type { Pairing } from "./model"
 import type { Sent } from "./sent"
-import { readSent, rememberSent, sentUnder } from "./sent"
+import { readSent, rememberSent, heldUnder } from "./sent"
 
 /** How home answered for one note, as `sent.episodeNotes` remembers it. */
 type Answered = "held" | "refused"
@@ -156,7 +156,7 @@ export function episodeNotesWaiting(
   readonly refused: ReadonlySet<string>
 } {
   const notes = episodeFeedback.getSnapshot()
-  const known = sentUnder(storage, pairing)
+  const known = heldUnder(storage, pairing)
   if (known === null)
     return { waiting: notes.length, held: new Set(), refused: new Set() }
   const sent = known.episodeNotes

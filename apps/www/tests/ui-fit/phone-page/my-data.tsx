@@ -211,8 +211,7 @@ const FACTS: LaneFacts = {
   waiting: 0,
   hidden: 0,
   pulled: true,
-  known: true,
-  paired: false,
+  pairing: "unpaired",
   run: INITIAL_KEPT,
   serves: null,
   away: null,
@@ -220,6 +219,19 @@ const FACTS: LaneFacts = {
 }
 
 const noop = (): void => undefined
+
+/** What Settings › Home says of every record, under `facts`. */
+const keptOnHome = (facts: LaneFacts): (() => JSX.Element) =>
+  routed(
+    () => (
+      <>
+        {Object.values(WORDS).map((lane) => (
+          <LaneFigures key={lane.title} rows={laneView(lane, facts).rows} />
+        ))}
+      </>
+    ),
+    "/settings/home"
+  )
 
 export const MY_DATA_FIXTURES = {
   "my-data": routed(() => (
@@ -276,16 +288,9 @@ export const MY_DATA_FIXTURES = {
     () => <DevicePhoneRoom room={ROOM} />,
     "/settings/data/phone"
   ),
-  "kept-on-home": routed(
-    () => (
-      <>
-        {Object.values(WORDS).map((lane) => (
-          <LaneFigures key={lane.title} rows={laneView(lane, FACTS).rows} />
-        ))}
-      </>
-    ),
-    "/settings/home"
-  ),
+  "kept-on-home": keptOnHome(FACTS),
+  // While the phone still reads its pairing (PO1): each row is checking.
+  "kept-on-home-checking": keptOnHome({ ...FACTS, pairing: "reading" }),
 } satisfies Record<string, () => JSX.Element>
 
 export type MyDataId = keyof typeof MY_DATA_FIXTURES

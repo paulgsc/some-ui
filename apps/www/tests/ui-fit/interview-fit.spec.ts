@@ -121,6 +121,7 @@ test.describe("the interview week fits the phone", () => {
       await page.getByRole("button", { name: /^Send to home/ }).click()
       await page.getByRole("button", { name: "Back to the week" }).click()
       await expect(page.getByText(/is what counts/)).toBeVisible()
+      await expect(page.getByText(/Checking whether home has it/)).toBeVisible()
       await expectFitsPhone(page, "the Interview page, a sent week")
     })
   }

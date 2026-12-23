@@ -27,7 +27,7 @@ import { pairing } from "./index"
 import type { EachSent, LogReport } from "./leetype-log"
 import { sendEach } from "./leetype-log"
 import type { Sent } from "./sent"
-import { sentUnder } from "./sent"
+import { heldUnder } from "./sent"
 
 /** What home's `PUT /study-notes/:kind/:id` takes as `kind`. */
 export type NoteKind = "soundbite" | "leetype"
@@ -115,7 +115,7 @@ export async function sendNotes(
  * heard: none while unpaired. One reading, made once per look at a store.
  */
 export function notesHeld(kind: NoteKind): (id: string) => boolean {
-  const sent = sentUnder(localStorageOrNull(), pairing())
+  const sent = heldUnder(localStorageOrNull(), pairing())
   if (sent === null) return () => false
   return (id) => noteKey(kind, id) in sent.notes
 }

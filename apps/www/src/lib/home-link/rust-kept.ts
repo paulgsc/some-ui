@@ -19,6 +19,7 @@ import {
   keptGoing,
   weekSendKey,
 } from "@some-ui/rust-rounds"
+import type { HomeHolds } from "@some-ui/voice-capture"
 
 import { phoneRounds, phoneWeeks } from "@/lib/rust-rounds"
 import { browserLocalStorage } from "@/lib/tenant/storage"
@@ -28,7 +29,13 @@ import type { EachSent } from "./leetype-log"
 import { emptyLogReport, sendEach, sentOutcome } from "./leetype-log"
 import { sendRustSpans } from "./rust-spans"
 import type { Sent } from "./sent"
-import { fingerprintOf, readSent, rememberSent, sentUnder } from "./sent"
+import {
+  fingerprintOf,
+  homeHolds,
+  readSent,
+  rememberSent,
+  sentUnder,
+} from "./sent"
 import { servesNow } from "./serves-now"
 import { answerOrEnd } from "./shelf"
 
@@ -70,9 +77,10 @@ export function holdsWeekSend(memory: Sent | null, sent: WeekSent): boolean {
 }
 
 /** `holdsWeekSend` under the pairing this phone holds now: the week's port. */
-export const homeHoldsWeekSend = (sent: WeekSent): boolean => {
-  return holdsWeekSend(sentUnder(browserLocalStorage, pairing()), sent)
-}
+export const homeHoldsWeekSend = (sent: WeekSent): HomeHolds =>
+  homeHolds(sentUnder(browserLocalStorage, pairing()), (memory) =>
+    holdsWeekSend(memory, sent)
+  )
 
 /**
  * Calls `listener` each time the link changes, when what home holds of a

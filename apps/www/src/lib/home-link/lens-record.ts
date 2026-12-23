@@ -20,7 +20,7 @@ import { pairing } from "./index"
 import type { EachSent, LogReport } from "./leetype-log"
 import { entryCarries, sendEach } from "./leetype-log"
 import type { Sent } from "./sent"
-import { fingerprintOf, sentUnder } from "./sent"
+import { fingerprintOf, heldUnder } from "./sent"
 
 export type LensEntry = LensRecordExport["entries"][number]
 
@@ -73,7 +73,7 @@ export async function sendLens(
  * heard: none while unpaired. One reading, made once per look at the record.
  */
 export function lensEntriesHeld(): (entry: LensEntry) => boolean {
-  const sent = sentUnder(localStorageOrNull(), pairing())
+  const sent = heldUnder(localStorageOrNull(), pairing())
   if (sent === null) return () => false
   return (entry) => sent.lens[lensKey(entry)] === lensDigest(entry)
 }

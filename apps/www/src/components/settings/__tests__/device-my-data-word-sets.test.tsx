@@ -1,3 +1,4 @@
+import type { HomeHolds } from "@some-ui/voice-capture"
 /**
  * @vitest-environment jsdom
  *
@@ -7,10 +8,17 @@
  * set (C2415).
  */
 import { cleanup, render, screen } from "@testing-library/react"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { WORD_SETS } from "@/lib/my-data/words"
 import { DeviceMyDataWordSets } from "@/components/settings/device-my-data-word-sets"
+
+// What this phone knows home holds of each set, as the page asks for it.
+const home = vi.hoisted((): { says: HomeHolds } => ({ says: "notHeld" }))
+vi.mock("@/lib/home-link/korean-record", async (original) => ({
+  ...(await original<object>()),
+  koreanEntriesAtHome: () => (): HomeHolds => home.says,
+}))
 
 const set = (
   id: string,
@@ -40,6 +48,7 @@ const set = (
 afterEach(() => {
   cleanup()
   localStorage.clear()
+  home.says = "notHeld"
 })
 
 describe("My data's Korean word sets page", () => {
@@ -61,6 +70,24 @@ describe("My data's Korean word sets page", () => {
     expect(screen.getAllByText(WORD_SETS.notHome)).toHaveLength(2)
     expect(screen.queryByRole("button")).toBeNull()
   })
+
+  it.each([
+    ["unread", 1, 0],
+    ["held", 0, 0],
+  ] as const)(
+    "never says home hasn't a set it holds, or may (%s)",
+    async (says, checking, notHome) => {
+      home.says = says
+      localStorage.setItem(
+        "topik:read-aloud-sets",
+        JSON.stringify([set("a", null)])
+      )
+      render(<DeviceMyDataWordSets />)
+      expect(await screen.findByText(WORD_SETS.kept(1, 50))).toBeTruthy()
+      expect(screen.queryAllByText(WORD_SETS.checking)).toHaveLength(checking)
+      expect(screen.queryAllByText(WORD_SETS.notHome)).toHaveLength(notHome)
+    }
+  )
 
   it("says there are none yet when the phone keeps none", async () => {
     render(<DeviceMyDataWordSets />)

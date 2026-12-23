@@ -257,7 +257,10 @@ const UnderWay = ({ held }: { held: Interview }): JSX.Element => {
           <p className="font-semibold">
             {atHome.holds?.at === atHome.last.at
               ? WORDS.held(takesOf(atHome.last).length, atHome.last.at)
-              : WORDS.goesHome(takesOf(atHome.last).length, atHome.last.at)}
+              : (atHome.unread ? WORDS.unread : WORDS.goesHome)(
+                  takesOf(atHome.last).length,
+                  atHome.last.at
+                )}
           </p>
           <p className="text-muted-foreground">{WORDS.openUntil(week)}</p>
         </section>

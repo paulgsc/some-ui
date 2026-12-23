@@ -10,7 +10,7 @@ import type { KeyedStorage } from "@some-ui/core-utils"
 import { inMemoryStorage } from "@some-ui/core-utils"
 import type { Prompter } from "@some-ui/shared"
 import { DEFAULT_PACE_WPM } from "@some-ui/shared"
-import type { HomeSent } from "@some-ui/voice-capture"
+import type { HomeSent, HomeHolds } from "@some-ui/voice-capture"
 import type { SimulatedPattern } from "@some-ui/voice-capture/testing"
 import { SPEAKING } from "@some-ui/voice-capture/testing"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -50,8 +50,9 @@ function phone(
   storage: KeyedStorage,
   over: {
     now?: () => number
-    homeHolds?: (sent: InterviewSent) => boolean
+    homeHolds?: (sent: InterviewSent) => HomeHolds
     homeSent?: InterviewWeekPorts["homeSent"]
+    onHomeHolds?: InterviewWeekPorts["onHomeHolds"]
   } = {}
 ): Phone {
   const seen = new Set<(hidden: boolean) => void>()
@@ -189,9 +190,35 @@ describe("the interview week on the phone (IW5)", () => {
     expect(lines(on)).toEqual([])
   })
 
+  it("says what home holds isn't read yet, and stops once the link says it hasn't the send (PO1)", async () => {
+    let says: HomeHolds = "unread"
+    let heard = (): void => undefined
+    const on = phone(inMemoryStorage(), {
+      homeHolds: () => says,
+      onHomeHolds: (listener) => {
+        heard = listener
+        return (): void => undefined
+      },
+    })
+    on.run.dispatch({ type: "go", index: 0 })
+    await answer(on, "walk-me-through")
+    on.run.dispatch({ type: "review" })
+    on.run.dispatch({ type: "send" })
+    expect(on.run.atHome.getSnapshot()).toMatchObject({
+      holds: null,
+      unread: true,
+    })
+    says = "notHeld"
+    heard()
+    expect(on.run.atHome.getSnapshot()).toMatchObject({
+      holds: null,
+      unread: false,
+    })
+  })
+
   it("stays open after a send: a card said again goes with what home holds of the rest", async () => {
     const storage = inMemoryStorage()
-    const on = phone(storage, { homeHolds: () => true })
+    const on = phone(storage, { homeHolds: () => "held" })
     on.run.dispatch({ type: "go", index: 0 })
     await answer(on, "walk-me-through")
     await answer(on, "why-now")
@@ -434,7 +461,7 @@ describe("a question's ladder on the phone (IW8)", () => {
 
   it("keeps each answer's rung in the send, and never rewrites one kept before", async () => {
     const storage = inMemoryStorage()
-    const on = phone(storage, { homeHolds: () => true })
+    const on = phone(storage, { homeHolds: () => "held" })
     const leave = on.run.focus("conflict")
     const cues = on.run.dispatchOn("cues")
     cues({ type: "tap", item: "conflict" })
@@ -540,7 +567,7 @@ describe("a closed week reads home's own record (RR30)", () => {
     vi.setSystemTime(new Date("2026-11-23T09:00:00Z"))
     const home = said(at)
     const on = phone(storage, {
-      homeHolds: () => false,
+      homeHolds: () => "notHeld",
       homeSent:
         home === null
           ? undefined

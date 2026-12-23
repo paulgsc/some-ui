@@ -225,6 +225,9 @@ export const WEEK_WORDS = {
   /** Sent from this phone, and home hasn't had it yet. */
   goesHome: (n: number, of: number, at: string): string =>
     `Your send from ${weekday(at)} ${clock(at)}, ${n} of ${of} answered, is on this phone. It goes home when you're in reach.`,
+  /** Sent from this phone, while the phone reads whether home had it (PO1). */
+  unread: (n: number, of: number, at: string): string =>
+    `Your send from ${weekday(at)} ${clock(at)}: ${n} of ${of} answered. Checking whether home has it.`,
   openUntil: (week: Pick<Week, "due">): string =>
     `What home has at ${weekday(week.due)} ${clock(week.due)} is what counts, and is kept for good. Until then you can answer any ticket, say one again and send the week again.`,
   backToWeek: "Back to the week",

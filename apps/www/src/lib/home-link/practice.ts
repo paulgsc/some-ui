@@ -59,7 +59,7 @@ import { practiceRead, watchPracticeStores } from "./practice-reads"
 import { promptsToSend } from "./prompts"
 import { writtenToSend } from "./reflections"
 import type { Sent } from "./sent"
-import { heldCounts, logToSend, sentUnder, sessionsToSend } from "./sent"
+import { heldCounts, logToSend, heldUnder, sessionsToSend } from "./sent"
 import type { StudioReport } from "./studio-log"
 import { studioToSend } from "./studio-log"
 import { holdNotes } from "./voice-held"
@@ -209,7 +209,7 @@ function studioWaiting(
 
 /** What this phone knows the paired home holds; nothing when unpaired. */
 function heldByHome(link: HomeLinkState): Sent | null {
-  return sentUnder(localStorageOrNull(), pairing(link))
+  return heldUnder(localStorageOrNull(), pairing(link))
 }
 
 /** Of `sessions`, how many finished ones the paired home does not hold as they are. */

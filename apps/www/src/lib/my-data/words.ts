@@ -752,4 +752,6 @@ export const WORD_SETS = {
    * was. It stays until home has it as it is.
    */
   notHome: "Home doesn't have its latest copy yet, so it stays on this phone.",
+  /** While the phone reads its own pairing (PO1): neither is known. */
+  checking: "Checking whether home has its latest copy.",
 } as const

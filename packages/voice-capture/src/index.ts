@@ -184,7 +184,12 @@ export type {
   BundleTakes,
 } from "./lib/bundle-runtime"
 export { bundleRuntime, NO_HOME } from "./lib/bundle-runtime"
-export type { HomeSent, SendsAtHome, SendsAtHomeSaid } from "./lib/bundle-store"
+export type {
+  HomeHolds,
+  HomeSent,
+  SendsAtHome,
+  SendsAtHomeSaid,
+} from "./lib/bundle-store"
 export {
   isPastDue,
   keptDrafts,

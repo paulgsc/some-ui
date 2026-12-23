@@ -83,7 +83,7 @@ function ports(
     options: { ...ONE_TAKE, send: "on-confirm" },
   }),
   now: () => number = Date.now,
-  homeHolds: RustWeekPorts["homeHolds"] = (): boolean => false
+  homeHolds: RustWeekPorts["homeHolds"] = () => "notHeld"
 ): RustWeekPorts {
   const { pattern, store } = simulated
   return {
@@ -202,8 +202,19 @@ describe("a week on the phone (RR13)", () => {
     expect(screen.getByText(WORDS.sent.later)).toBeInTheDocument()
     expect(screen.getAllByText(WORDS.sent.notAnswered)).toHaveLength(2)
     unmount()
+    // Opened while the phone still reads what home has: neither said to be
+    // home's, nor only here (PO1).
+    const unread = render(
+      <RustWeek ports={{ ...phone, homeHolds: () => "unread" }} />
+    )
+    await settle()
+    expect(
+      screen.getByText(/1 of 3 answered\. Checking whether home has it\.$/)
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/is on this phone/)).toBeNull()
+    unread.unmount()
     // Home has had the send since (RR22).
-    render(<RustWeek ports={{ ...phone, homeHolds: () => true }} />)
+    render(<RustWeek ports={{ ...phone, homeHolds: () => "held" }} />)
     await settle()
     // Still open: the brief, with what home has and where each ticket stands.
     expect(
@@ -307,7 +318,7 @@ describe("a week on the phone (RR13)", () => {
               storage,
               simulated,
               () => after,
-              () => false
+              () => "notHeld"
             ),
             ...(homeSent === undefined
               ? {}
@@ -377,7 +388,7 @@ describe("a week on the phone (RR13)", () => {
             storage,
             simulated,
             () => after,
-            () => true
+            () => "held"
           ),
           homeRecord: recordSaying(() =>
             Promise.resolve({ kind: "sent", at: sentAt ?? "" })
@@ -566,7 +577,7 @@ describe("a take per point (RR24)", () => {
 
     // Home has it; then a point said again stands so, until sent.
     const near = render(
-      <RustWeek ports={{ ...phone, homeHolds: () => true }} />
+      <RustWeek ports={{ ...phone, homeHolds: () => "held" }} />
     )
     await settle()
     expect(

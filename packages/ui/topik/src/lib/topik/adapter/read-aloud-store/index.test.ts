@@ -1,6 +1,8 @@
 import { CONTENT_CACHES } from "@some-ui/core-utils"
 import type { KeyedStorage } from "@some-ui/core-utils"
 import { memoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
+import type { HomeHolds } from "@some-ui/voice-capture"
+import type { KoreanEntry } from "@topik/lib/topik/adapter/read-aloud-store"
 import {
   createReadAloudStore,
   onReadAloudWritten,
@@ -14,7 +16,7 @@ import { homeSet, storedSet } from "@topik/lib/topik/read-aloud/added-sets"
 import { emptyRecord } from "@topik/lib/topik/read-aloud/records"
 import type { SetProgress } from "@topik/lib/topik/read-aloud/set-machine"
 import { noteRead, noteShown } from "@topik/lib/topik/read-aloud/tally"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 const refusing: KeyedStorage = {
   getItem: (): string | null => {
@@ -161,27 +163,34 @@ describe("the read-aloud store", () => {
     const store = createReadAloudStore(storage)
     store.saveSets([SET])
     expect(store.heldByHome()(SET)).toBe(false)
-    expect(phoneWordSets(storage).list().sets[0]?.homeHasIt).toBe(false)
 
     // Home's word is about the very entry the drain sends.
     const sent = readAloudForHome(storage).find((entry) => entry.kind === "set")
     expect(sent?.body).toEqual(homeSet(SET))
-    wordSetsHeldByHome(
-      () =>
-        (entry): boolean =>
-          entry.kind === sent?.kind &&
-          entry.key === sent.key &&
-          JSON.stringify(entry.body) === JSON.stringify(sent.body)
-    )
+    const same = (entry: KoreanEntry): boolean =>
+      entry.kind === sent?.kind &&
+      entry.key === sent.key &&
+      JSON.stringify(entry.body) === JSON.stringify(sent.body)
+    wordSetsHeldByHome(() => same)
     try {
       expect(store.heldByHome()(SET)).toBe(true)
       expect(store.heldByHome()({ ...SET, openedAt: "later" })).toBe(false)
-      expect(phoneWordSets(storage).list()).toMatchObject({
-        limit: CONTENT_CACHES.wordSets.cap,
-        sets: [{ id: SET.deck.id, homeHasIt: true }],
-      })
     } finally {
       wordSetsHeldByHome(() => (): boolean => false)
+    }
+  })
+
+  it("lists a set by what its reader says of the very entry sent, not known yet too", () => {
+    const storage = memoryStorage()
+    createReadAloudStore(storage).saveSets([SET])
+    const sent = readAloudForHome(storage).find((entry) => entry.kind === "set")
+    for (const says of ["held", "notHeld", "unread"] as const) {
+      const asked = vi.fn((_: KoreanEntry): HomeHolds => says)
+      expect(phoneWordSets(() => asked, storage).list()).toMatchObject({
+        limit: CONTENT_CACHES.wordSets.cap,
+        sets: [{ id: SET.deck.id, atHome: says }],
+      })
+      expect(asked).toHaveBeenCalledExactlyOnceWith(sent)
     }
   })
 

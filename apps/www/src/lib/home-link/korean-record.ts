@@ -18,12 +18,13 @@
 import type { HomeCall } from "@some-ui/core-utils"
 import { localStorageOrNull } from "@some-ui/core-utils"
 import type { KoreanEntry } from "@some-ui/topik"
+import type { HomeHolds } from "@some-ui/voice-capture"
 
 import { pairing } from "./index"
 import type { EachSent, LogReport } from "./leetype-log"
 import { entryCarries, sendEach } from "./leetype-log"
 import type { Sent } from "./sent"
-import { fingerprintOf, sentUnder } from "./sent"
+import { fingerprintOf, heldUnder, homeHolds, sentUnder } from "./sent"
 
 /** An entry's key in `sent.korean`: its kind and its key on home. */
 export const koreanKey = ({ kind, key }: KoreanEntry): string =>
@@ -31,14 +32,16 @@ export const koreanKey = ({ kind, key }: KoreanEntry): string =>
 
 const koreanDigest = ({ body }: KoreanEntry): string => fingerprintOf(body)
 
+/** Whether `sent` says home holds the entry as it is now. */
+const holdsKorean = (sent: Sent, entry: KoreanEntry): boolean =>
+  sent.korean[koreanKey(entry)] === koreanDigest(entry)
+
 /** The entries home does not hold as they are now. */
 export function koreanToSend(
   entries: ReadonlyArray<KoreanEntry>,
   sent: Sent
 ): Array<KoreanEntry> {
-  return entries.filter(
-    (entry) => sent.korean[koreanKey(entry)] !== koreanDigest(entry)
-  )
+  return entries.filter((entry) => !holdsKorean(sent, entry))
 }
 
 const KOREAN_SENT: EachSent<KoreanEntry> = {
@@ -62,10 +65,21 @@ export async function sendKorean(
 
 /**
  * Whether the paired home holds each Korean entry as it is now, as this
- * phone last heard: none while unpaired. One reading, made once per look.
+ * phone last heard: none while unpaired, or while the pairing is still being
+ * read, so nothing leaves early. One reading, made once per look.
  */
 export function koreanEntriesHeld(): (entry: KoreanEntry) => boolean {
-  const sent = sentUnder(localStorageOrNull(), pairing())
+  const sent = heldUnder(localStorageOrNull(), pairing())
   if (sent === null) return () => false
-  return (entry) => sent.korean[koreanKey(entry)] === koreanDigest(entry)
+  return (entry) => holdsKorean(sent, entry)
+}
+
+/**
+ * The same, for a screen that says it (My data's word sets): `unread` while
+ * the phone still reads its pairing, which no screen says as home not having
+ * it (PO1).
+ */
+export function koreanEntriesAtHome(): (entry: KoreanEntry) => HomeHolds {
+  const sent = sentUnder(localStorageOrNull(), pairing())
+  return (entry) => homeHolds(sent, (memory) => holdsKorean(memory, entry))
 }

@@ -25,6 +25,7 @@ import { feedVideos } from "@/lib/call-videos"
 import { deleteCallStep, deleteNotes } from "@/lib/home-link/delete-note"
 import { askDeleted } from "@/lib/home-link/deleted-read"
 import { askKept } from "@/lib/home-link/kept-read"
+import { koreanEntriesAtHome } from "@/lib/home-link/korean-record"
 import { retryVoiceNote } from "@/lib/home-link/voice"
 import { askAudio } from "@/lib/home-link/voice-audio"
 import { recordingsOnPhone } from "@/lib/home-link/voice-candidates"
@@ -294,7 +295,9 @@ let wordSets: WordSetsPage | null = null
  */
 export function phoneWordSetsPage(): WordSetsPage {
   wordSets ??= createWordSetsPage({
-    open: async () => (await import("@some-ui/topik")).phoneWordSets(),
+    open: async () =>
+      (await import("@some-ui/topik")).phoneWordSets(koreanEntriesAtHome),
+    placesKnown: whenPlacesKnown,
     failed: (error) => {
       reportFailure({
         port: "my data: this phone's word sets",

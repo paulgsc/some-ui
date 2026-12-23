@@ -332,6 +332,9 @@ export const INTERVIEW_WORDS = {
     `Home has your send from ${weekday(at)} ${clock(at)}: ${takes(n)}.`,
   goesHome: (n: number, at: string): string =>
     `Your send from ${weekday(at)} ${clock(at)}, ${takes(n)}, is on this phone. It goes home when you're in reach.`,
+  /** While the phone reads whether home had it (PO1). */
+  unread: (n: number, at: string): string =>
+    `Your send from ${weekday(at)} ${clock(at)}: ${takes(n)}. Checking whether home has it.`,
   openUntil: (week: Pick<InterviewWeek, "due">): string =>
     `The send home has by ${weekday(week.due)} ${clock(week.due)} is what counts, and is kept for good. Until then you can say any card, say one again and send the week again.`,
   backToWeek: "Back to the week",

@@ -9,10 +9,13 @@
  *
  * - _Claim:_ each reader named in the Family reads whether this phone is
  *   paired as `../model`'s `Pairing` (`pairing()`, `usePairing()`,
- *   `pairingIn`), whose `reading` member stands for not known yet, or, in
- *   soundbites, as voice-capture's `HomeReach` that idea hearing's
- *   `reachOf` makes of it (`unknown`, through `pairedOf`), and says nothing
- *   it would say of no pairing while it is not known. A run of the link
+ *   `pairingIn`), whose `reading` member stands for not known yet, or as an
+ *   answer made from it: in soundbites, voice-capture's `HomeReach` that
+ *   idea hearing's `reachOf` makes of it (`unknown`, through `pairedOf`); in
+ *   the two weeks and My data's word sets, voice-capture's `HomeHolds`
+ *   (`unread`); in the work tracker, `EventAtHome`, which has no such member
+ *   and is asked again once the record is read. But for the Tolerance, it
+ *   says nothing it would say of no pairing while it is not known. A run of the link
  *   asked for while the record is read waits for it as the link's own state
  *   (`../model`'s `parked`), and is then started, or turned away, against
  *   the link as the read left it, so no run's end says anything of a
@@ -25,8 +28,12 @@
  *   every read through `../while-busy`'s `asked`, home's compat, takes,
  *   what home keeps, its receipts, ideas, a note's delete, an episode
  *   step's let-go, a take's words, a note's audio); what this phone knows
- *   home holds (`sentUnder`, the waiting counts over it, and Studio ›
- *   Feedback's place of each note); the lanes' readings and runs
+ *   home holds (`sentUnder`, the waiting counts over it, Studio ›
+ *   Feedback's place of each note, whether home has a send of the interview
+ *   week or the Rust week, which of its opening's takes home has judged,
+ *   the work tracker's spans, and My data's word sets, read again once it is
+ *   known, #4182); the lanes' readings, each row of
+ *   them, and runs
  *   (`laneReading`, `laneExchange`, a run turned away); the Jobs cards'
  *   journeys and the morning row, on Jobs and on the status board;
  *   Settings › Home's layout; the lane mark's sheet; the game outbox; idea
@@ -49,7 +56,11 @@
  *   transitions and the parked runs' release over every link state × every
  *   event; `./runtime.test.ts` holds a run parked over the read, released
  *   both ways; these tests hold each ask over its whole family (`FAMILY`),
- *   through the real link. A reader that folds the union to
+ *   through the real link. `sentUnder` answers `unread` beside its none, so
+ *   what reads a record out of it names that case (`heldUnder` for each reader its
+ *   comment names), and `laneView` takes the union's own kind (#4182;
+ *   `./unread-pairing.test.ts`, `./words.test.ts`, the two weeks' own
+ *   runtime tests, and `lib/my-data`'s word sets test). A reader that folds the union to
  *   `kind === "paired"` is not held by the type, so each such reader holds
  *   its `reading` case in its own test: the waiting counts, Studio ›
  *   Feedback (`lib/episode-feedback`), the journey and morning
@@ -61,14 +72,26 @@
  *   (voice-capture's `not-known.test.ts`), and soundbites' Studio and
  *   records (`record-take`, `records` and `studio` tests).
  * - _Tolerance:_ a run waits as long as the record's read, at most
- *   `./credential`'s 5 s, usually a few milliseconds.
+ *   `./credential`'s 5 s, usually a few milliseconds. For that long too, the
+ *   work tracker shows a start home refused as running, and a store at its
+ *   cap says there is no room until home has what is on the phone, though
+ *   home may have it; some of those lines stay until the next try, or until
+ *   the screen is next drawn (#4198).
  *
  * Relates: widens PO1 (#3157), then moves its proof onto the type
  * (#3152). Its first Family held only the ten asks, which each awaited the
  * record before asking (`pairedOnceRead`); the readers past it took the
  * answer as a boolean or an id-or-null, which had no member for not known
  * yet. The second part made the wait the link's own state, so no ask
- * awaits the record itself, and the grep that held the ten is gone.
+ * awaits the record itself, and the grep that held the ten is gone. #4182
+ * broke it: the lanes' rows and the two weeks' sends were in the Family (or
+ * read `sentUnder`, which was), but took the answer folded to a boolean or a
+ * null, and the sheet's test looked at its line and its button, not its rows.
+ * Beside them, the Rust week's opening worked out which takes home had judged
+ * once, as it opened, and the work tracker heard only a run's end: neither
+ * was named in the Family, and each was tested with the pairing known. My
+ * data's word sets were not named either: topik's store answered them with
+ * its default for letting go, none held, until it was told otherwise.
  */
 import { afterEach, describe, expect, it, vi } from "vitest"
 
