@@ -366,6 +366,14 @@ describe("HS3: a session one phone finished shows on the other", () => {
     expect(studySessions([], { held, over }, "unread").sessions).toEqual([])
   })
 
+  it("remembers no unfinished session as let go", () => {
+    const storage = inMemoryStorage()
+    rememberHeld(storage, { kind: "paired", id: "a-1" }, [
+      made("paused", 1, "paused"),
+    ])
+    expect(readSent(storage, "a-1").sessions).toEqual({})
+  })
+
   it("shows a session home holds twice once", async () => {
     const b = phone("b")
     await copySessionsTo([made("ay")], web, inMemoryStorage())
