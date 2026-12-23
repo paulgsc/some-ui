@@ -10,7 +10,7 @@ import { inMemoryStorage } from "@some-ui/core-utils"
 import { describe, expect, it } from "vitest"
 
 import { FileHostResponseError } from "@/lib/file-host-config/client"
-import { forgetCopies } from "@/lib/tenant/copy-receipt"
+import { forgetCopies, RECEIPT_KEY } from "@/lib/tenant/copy-receipt"
 import {
   confirmHeld,
   copySessionsTo,
@@ -205,6 +205,128 @@ describe("a phone's copy names each create's id", () => {
     expect(there.creates).toHaveLength(2)
     expect(there.creates[1]).not.toBe(there.creates[0])
     expect(there.held.size).toBe(1)
+  })
+})
+
+describe("SCF1: a copy never writes over another phone's finish of the same session", () => {
+  const COPY = "session-made-from-one-backup"
+  const finishedAt = (hour: number, finalElapsedMs: number): SessionRecord => ({
+    ...SESSION,
+    status: "completed",
+    completedAt: `2026-10-14T${String(hour)}:00:00.000Z`,
+    finalElapsedMs,
+  })
+  const MINE = finishedAt(20, 100_000)
+  /** Home holding `there`, and the receipt this phone's session has. */
+  const world = (
+    there: SessionRecord,
+    copies: ReadonlyArray<unknown>
+  ): [Home, ReturnType<typeof inMemoryStorage>] => {
+    const at = home({ named: true })
+    at.held.set(there.id, there)
+    const receipt = inMemoryStorage()
+    receipt.setItem(RECEIPT_KEY, JSON.stringify({ [SESSION.id]: copies }))
+    return [at, receipt]
+  }
+
+  const FOUND = [
+    [
+      "the id an unanswered create named",
+      [{ remoteId: null, complete: false, named: COPY }],
+    ],
+    ["a complete copy", [{ remoteId: COPY, complete: true }]],
+    ["a copy never finished", [{ remoteId: COPY, complete: false }]],
+    [
+      "its content, after a create that never landed",
+      [{ remoteId: null, complete: false, named: "session-fresh-0123456789" }],
+    ],
+  ] as const
+
+  const OTHERWISE = [
+    ["finished at another time, as long", finishedAt(10, 100_000)],
+    ["finished at the same time, longer", finishedAt(20, 500_000)],
+    ["finished at another time, longer", finishedAt(10, 500_000)],
+  ] as const
+
+  it.each(
+    FOUND.flatMap(([found, copies]) =>
+      OTHERWISE.map(([how, there]) => [found, how, copies, there] as const)
+    )
+  )("found as %s, %s", async (_found, _how, copies, finished) => {
+    const theirs = { ...finished, id: COPY }
+    const [there, receipt] = world(theirs, copies)
+    for (let runs = 0; runs < 3; runs++)
+      await copySessionsTo([MINE], there, receipt)
+    expect(there.held.get(COPY)).toEqual(theirs)
+    const [, mine, ...more] = [...there.held.values()]
+    expect(mine).toMatchObject({
+      completedAt: MINE.completedAt,
+      finalElapsedMs: MINE.finalElapsedMs,
+    })
+    expect(more).toEqual([])
+    const report = emptyHeldReport()
+    await confirmHeld([MINE], there, report, receipt)
+    expect(report.held).toEqual([SESSION.id])
+  })
+
+  it.each(FOUND)(
+    "that reached home after the plan, found as %s",
+    async (_, copies) => {
+      const theirs = { ...finishedAt(10, 500_000), id: COPY }
+      const [there, receipt] = world({ ...SESSION, id: COPY }, copies)
+      // One queued ahead of it: the other phone finishes while it is copied.
+      const ahead = { ...SESSION, id: "local-ahead", name: "Ahead" }
+      there.held.set("home-ahead", { ...ahead, id: "home-ahead" })
+      receipt.setItem(
+        RECEIPT_KEY,
+        JSON.stringify({
+          [SESSION.id]: copies,
+          [ahead.id]: [{ remoteId: "home-ahead", complete: false }],
+        })
+      )
+      const { update } = there
+      there.update = (id, patch): Promise<SessionRecord> => {
+        if (id === "home-ahead") there.held.set(COPY, theirs)
+        return update(id, patch)
+      }
+      for (let runs = 0; runs < 2; runs++)
+        await copySessionsTo([ahead, MINE], there, receipt)
+      expect(there.held.get(COPY)).toEqual(theirs)
+      expect(there.held.size).toBe(3)
+      const report = emptyHeldReport()
+      await confirmHeld([MINE], there, report, receipt)
+      expect(report.held).toEqual([SESSION.id])
+    }
+  )
+
+  it.each(FOUND)(
+    "still catches up its own finish, found as %s",
+    async (_, copies) => {
+      const [there, receipt] = world({ ...MINE, id: COPY }, copies)
+      const now = { ...MINE, totalDurationMs: 700_000 }
+      await copySessionsTo([now], there, receipt)
+      expect([...there.held.values()]).toEqual([{ ...now, id: COPY }])
+    }
+  )
+})
+
+describe("SCF1: a session not finished here whose copy finished in the account", () => {
+  it("leaves the finish, and copies this one beside it once", async () => {
+    const there = home({ named: true })
+    const receipt = inMemoryStorage()
+    await copySessionsTo([SESSION], there, receipt)
+    const [id] = [...there.held.keys()]
+    const finished: SessionRecord = {
+      ...there.held.get(id)!,
+      status: "completed",
+      completedAt: "2026-10-14T10:00:00.000Z",
+      finalElapsedMs: 500_000,
+    }
+    there.held.set(id, finished)
+    for (let runs = 0; runs < 3; runs++)
+      await copySessionsTo([SESSION], there, receipt)
+    expect(there.held.get(id)).toEqual(finished)
+    expect(there.held.size).toBe(2)
   })
 })
 

@@ -340,7 +340,9 @@ declared (checked by reading every call site and by the tests named).
   `useCopyDeviceSessions` and `copyDeviceSessionsAndRefresh`. That button says
   what will be sent and to which account, takes a second press, and copies each
   session to the account in use at most once: the receipt records the ids the
-  server answered with, and the account is asked whether it still holds them. A create
+  server answered with, and the account is asked whether it still holds them (one
+  the account holds with another finish is left as it is, and the session copied
+  beside it: SCF1, `lib/tenant/sessions-copy`). A create
   whose answer was lost is recorded before it is sent and, on the next press,
   looked for in the account (a session with the same name, layout, activities
   and scenes that no receipt entry claims and no attempt named) and adopted
