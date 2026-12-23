@@ -567,7 +567,7 @@ state is server-side." Every record the phone sends home is a kind declared once
 read as its screen opens), whether it is a log or a doc, and what of it stays with the phone that
 made it. A screen shows home's record and what this phone hasn't sent yet, never this phone's
 alone. A kind no reader reads yet names the story of #4050 that will (`later`), and that list is
-the debt. `pnpm check:home-kinds` (`scripts/check-home-kinds.ts`, rule in
+the debt; one no phone screen shows is read by none (`none`), with why. `pnpm check:home-kinds` (`scripts/check-home-kinds.ts`, rule in
 `packages/eslint/src/home-kinds.ts`; also in root `pnpm lint`) fails a write route home serves
 that no kind declares, a route the table names that home doesn't serve, a read that isn't a `GET`,
 a reader that doesn't exist, and a log with a `DELETE` route (C2532). So a new server write route

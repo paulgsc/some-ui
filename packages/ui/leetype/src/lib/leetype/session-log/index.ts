@@ -1,7 +1,8 @@
 import type { KeyedStorage } from "@some-ui/core-utils"
 import { localStorageOrNull } from "@some-ui/core-utils"
 
-import type { SessionEvent, SessionLog } from "./model"
+import { eventsFromHome, withHome } from "./home"
+import type { KnownLog, SessionEvent, SessionLog } from "./model"
 import { SessionEventSchema } from "./model"
 import { appendStored, openStored } from "./stored"
 
@@ -12,7 +13,7 @@ export type {
   SessionSummary,
 } from "./model"
 export { ledgerOf, summariesOf } from "./model"
-export type { HomeEvent, HomeSession } from "./home"
+export type { HomeEvent, HomeSession, SessionsFromHome } from "./home"
 export { finishedSessions } from "./home"
 
 /**
@@ -23,9 +24,15 @@ export { finishedSessions } from "./home"
  * was not kept and no refusal passes unseen. The snapshot is what was kept
  * when the store opened plus this store's own appends; one store serves the
  * app, and another's appends to other sessions show from the next open.
+ *
+ * Beside it, `known` is what the screens count from: the log and the
+ * sessions other phones sent home (`fromHome`, `./home`'s `withHome`), as
+ * they stood when the store opened, so nothing moves under a session being
+ * played (C2851). They are only read: `log` alone is kept and goes home.
  */
 export type SessionLogSnapshot = {
   readonly log: SessionLog
+  readonly known: KnownLog
   readonly problem: string | null
 }
 
@@ -54,15 +61,18 @@ export type SessionLogStore = {
 }
 
 export function createSessionLogStore(
-  storage: KeyedStorage | null = localStorageOrNull()
+  storage: KeyedStorage | null = localStorageOrNull(),
+  fromHome: ReadonlyArray<unknown> = []
 ): SessionLogStore {
   const opened = storage ? openStored(storage) : null
   const sessions = new Map(opened ?? [])
   const writable = opened === null ? null : storage
-  let snapshot: SessionLogSnapshot = {
-    log: [...sessions.values()].flat(),
-    problem: null,
+  const others = eventsFromHome(fromHome)
+  const kept = (): SessionLogSnapshot => {
+    const log = [...sessions.values()].flat()
+    return { log, known: withHome(log, others), problem: null }
   }
+  let snapshot = kept()
   const listeners = new Set<() => void>()
   const publish = (next: SessionLogSnapshot): void => {
     snapshot = next
@@ -78,7 +88,7 @@ export function createSessionLogStore(
     readOnly: writable === null,
     append: (event): boolean => {
       const refuse = (problem: string): false => {
-        publish({ log: snapshot.log, problem })
+        publish({ ...snapshot, problem })
         return false
       }
       if (writable === null) {
@@ -98,7 +108,7 @@ export function createSessionLogStore(
         )
       }
       sessions.set(event.session, events)
-      publish({ log: [...sessions.values()].flat(), problem: null })
+      publish(kept())
       for (const listener of logged) listener(event)
       return true
     },

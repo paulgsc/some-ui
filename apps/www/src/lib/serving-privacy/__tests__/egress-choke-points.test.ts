@@ -255,6 +255,14 @@ const HOME_LINK_CALLERS = new Set([
   // tomorrow, each time a day opens or the app comes to the front. It sends
   // nothing of the phone's but the days.
   "lib/clock/home-records.ts",
+  // TP1: Clock's screens, which hear the app come back to the front
+  // (`home-link/visibility`); they send nothing of their own.
+  "components/clock/use-known.ts",
+  // LA8 (HS3, C2840): the study screens, which ask home for every phone's
+  // study sessions as one opens or the app comes to the front. They send
+  // nothing of the phone's; the hooks hear the app come back to the front.
+  "lib/study-sessions/home.ts",
+  "lib/study-sessions/device-hooks.ts",
   // LA8 (CLK15): Clock, which asks home for the owner's `left`s of the
   // affordances it counts, a window at a time, each time a day opens. It
   // sends nothing of the phone's but the window and the affordances.
@@ -322,6 +330,10 @@ const KEEPERS = new Set([
   "lib/home-link/game-schedule.ts",
   // C2253: Clock's read of every phone's signals (the alarm).
   "lib/home-link/clock-read.ts",
+  // HS4: LeetType's and Rust Rounds' cards' sessions, from every phone.
+  "lib/home-link/logs-read.ts",
+  // C2840: the study screens' read of every phone's finished sessions.
+  "lib/home-link/sessions-read.ts",
   // CLK15: Clock's read of the sittings home recorded.
   "lib/home-link/app-event-lefts.ts",
   // CLK9: Clock's read of the rows home read from a day said.
@@ -356,6 +368,19 @@ const SCHEDULE_SENDS = [['"GET"', '"/games/schedule"']]
 /** C2253: every phone's signals, and the one request it may send. */
 const SIGNALS_READ = "lib/home-link/clock-read.ts"
 const SIGNALS_SENDS = [['"GET"', "`/clock/records?${query}`"]]
+
+/** HS4: the sessions every phone sent of two logs, and the requests it may send. */
+const LOGS_READ = "lib/home-link/logs-read.ts"
+const LOGS_SENDS = [
+  ['"GET"', '"/leetype/sessions"'],
+  ['"GET"', "sessionPath(session)"],
+  ['"GET"', '"/rust-round-log/sessions"'],
+  ['"GET"', "sittingPath(id)"],
+]
+
+/** C2840: every phone's finished sessions, and the one request it may send. */
+const SESSIONS_READ = "lib/home-link/sessions-read.ts"
+const SESSIONS_SENDS = [['"GET"', '"/sessions"']]
 
 /** CLK15: the owner's `left`s, and the one request it may send. */
 const LEFTS_READ = "lib/home-link/app-event-lefts.ts"
@@ -401,6 +426,9 @@ const FAST_TRACK_SENDS = [['"POST"', "fastTrackPath(id)"]]
  */
 const AUDIO_READ = "lib/home-link/voice-audio.ts"
 const AUDIO_SENDS = [['"GET"', "audioPath(id)"]]
+
+/** IA2: what the voice lane asks of an interview take home refuses. */
+const WENT_AT_CLOSE = "lib/home-link/went-at-close.ts"
 
 /** LA8, MD2: the read of what home keeps, and the one request it may send. */
 const KEPT_READ = "lib/home-link/kept-read.ts"
@@ -1075,7 +1103,7 @@ describe("LA8: the phone reaches home through one module", () => {
     expect(readers).toEqual(["lib/my-data/index.ts"])
   })
 
-  it("sends nothing from the read of what home keeps but one GET of /voice-notes/kept and one of /subjects/me/kept, and only My data reads it (MD2, MD2b)", () => {
+  it("sends nothing from the read of what home keeps but one GET of /voice-notes/kept and one of /subjects/me/kept, and only My data asks it, a lane naming its path alone (MD2, MD2b, IA2)", () => {
     expect(sendCalls(KEPT_READ, read(KEPT_READ))).toEqual(KEPT_SENDS)
     expect(read(KEPT_READ)).toContain('"/voice-notes/kept"')
     const readers = sourceFiles()
@@ -1083,7 +1111,13 @@ describe("LA8: the phone reaches home through one module", () => {
       .filter((f) =>
         /from "\.\/kept-read"|from "@\/lib\/home-link\/kept-read"/.test(read(f))
       )
-    expect(readers).toEqual(["lib/my-data/index.ts"])
+    expect(readers.sort()).toEqual([WENT_AT_CLOSE, "lib/my-data/index.ts"])
+    expect(sendCalls(WENT_AT_CLOSE, read(WENT_AT_CLOSE))).toEqual([
+      ['"GET"', "keptPath(of, id)"],
+    ])
+    expect(read(WENT_AT_CLOSE)).toContain(
+      'import { keptPath } from "./kept-read"'
+    )
   })
 
   it("sends nothing from the read of the takes home keeps but one GET of /voice-notes/takes, and only Takes on home reads it (ST32)", () => {
@@ -1198,6 +1232,33 @@ describe("LA8: the phone reaches home through one module", () => {
         )
       )
     expect(readers).toEqual(["lib/clock/home-records.ts"])
+  })
+
+  it("sends nothing for the logs other phones played but a GET of each list and of a session it names, and only each log's copy asks it (HS4)", () => {
+    expect(sendCalls(LOGS_READ, read(LOGS_READ))).toEqual(LOGS_SENDS)
+    const readers = sourceFiles()
+      .filter((f) => !isTestFile(f))
+      .filter((f) =>
+        /from "\.\/logs-read"|from "@\/lib\/home-link\/logs-read"/.test(read(f))
+      )
+    expect(readers.sort()).toEqual([
+      "lib/home-link/leetype-copy.ts",
+      "lib/home-link/round-log-copy.ts",
+    ])
+  })
+
+  it("sends nothing for every phone's sessions but one GET of them, and only the study screens' copy asks it (C2840)", () => {
+    expect(sendCalls(SESSIONS_READ, read(SESSIONS_READ))).toEqual(
+      SESSIONS_SENDS
+    )
+    const readers = sourceFiles()
+      .filter((f) => !isTestFile(f))
+      .filter((f) =>
+        /from "\.\/sessions-read"|from "@\/lib\/home-link\/sessions-read"/.test(
+          read(f)
+        )
+      )
+    expect(readers).toEqual(["lib/study-sessions/home.ts"])
   })
 
   it("sends nothing for the sittings but one GET of the lefts, and only Clock asks it (CLK15)", () => {

@@ -1,0 +1,20 @@
+{
+  "id": "C2853",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/home-link/listed-copy.ts",
+    "some-ui:packages/ui/rust-rounds/src/lib/play/machine.ts"
+  ],
+  "chose": "A read of what other phones played asks home for at most 8 sessions, the newest first (HS4, #4050). A phone new to a long history has the latest 8 the first time LeetType or Rust Rounds opens, and up to 8 more each time it opens or the app comes back to the front, until the copy is full (C2852). So a read takes a moment, up to about 20 seconds when the phone has just asked home for a lot else, or minutes while home has asked it to slow down, during which a tap that needs home can be told the phone is busy. What the cards' tutor is told, and what is new or next, count both phones' cards; whether a round's id was already used counts this phone's alone, so a round only the other phone took can still be taken here; a different round under an id only the other phone used would be taken too, its cards counted as played.",
+  "options": [
+    "8 a read, the newest first, the rest with the next reads (chosen)",
+    "Every session in one read: with 60 on home, about 80 seconds in which a tap that needs home is told the phone is busy",
+    "A new route on home that gives many sessions in one answer (#4050's HS6), once real use shows this is slow"
+  ],
+  "gray": "C2530 says when a phone reads home, not how much at once; the person would see an old parked round come back some openings later than a recent one.",
+  "undo": "Record a call that moves this one; change A_READ in listed-copy.ts, or read by a cursor once home serves one.",
+  "refs": [
+    "#4050"
+  ]
+}

@@ -8,7 +8,6 @@ import { useMinuteClock } from "@/lib/clock"
 import { bySession, describeAge, inView } from "@/lib/session-reflection"
 import type { Reflection } from "@/lib/session-reflection"
 import { useReflections } from "@/lib/session-reflection/use-reflections"
-import { useSessions } from "@/lib/tenant"
 
 import { letGo } from "./let-go"
 
@@ -22,15 +21,22 @@ function counts(reflections: ReadonlyArray<Reflection>): string {
   return `${counted(reflections.length, "reflection")}${aside === 0 ? "" : `, ${String(aside)} set aside`}`
 }
 
+/** What Let go reads of a study session: its name, and its page. */
+export type NamedSession = { readonly id: string; readonly name: string }
+
 /**
  * Every session holding reflections, the longest-waiting first, its name
  * opening it, each to share (on the phone) or let go: what makes room once
  * all the slots are taken.
  */
-export const HandOff = (): JSX.Element | null => {
+export const HandOff = ({
+  sessions,
+}: {
+  /** The study list's sessions, which name each group. */
+  sessions: ReadonlyArray<NamedSession>
+}): JSX.Element | null => {
   const { kept } = useReflections()
   const now = useMinuteClock().getTime()
-  const { data: sessions } = useSessions()
   const { ask, sheet } = useConfirmSheet()
   const groups = bySession(kept, now)
   if (groups.length === 0) return null
@@ -71,7 +77,7 @@ export const HandOff = (): JSX.Element | null => {
       <p className="text-muted-foreground text-sm">Oldest first</p>
       <ul className="flex flex-col gap-2">
         {groups.map((group) => {
-          const session = sessions?.find((s) => s.id === group.sessionId)
+          const session = sessions.find((s) => s.id === group.sessionId)
           const name = session?.name ?? "A deleted session"
           return (
             <li

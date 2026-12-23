@@ -1,5 +1,5 @@
 import type { FC } from "react"
-import { useCallback, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import type { ExercisePickerBadge } from "@leetype/components/exercise-picker"
 import { ExercisePicker } from "@leetype/components/exercise-picker"
 import { IncidentSession } from "@leetype/components/incident/incident-session"
@@ -14,6 +14,8 @@ import type {
   OpenedSessionFile,
   SessionFileStore,
 } from "@leetype/lib/leetype/session-file-pick"
+import type { SessionsFromHome } from "@leetype/lib/leetype/session-log"
+import { ownSessions } from "@leetype/lib/leetype/session-log/stored"
 import type { SpokenTakes } from "@leetype/lib/leetype/spoken-take"
 import type { Exercise } from "@leetype/types/exercise"
 import type {
@@ -82,6 +84,12 @@ type LeetypeProps = {
    * (`lib/leetype/spoken-take`). Absent, an answer can only be typed.
    */
   takes?: SpokenTakes
+  /**
+   * The sessions other phones on the same home played, asked for as the
+   * phone surface opens, so a file opens where the person left it on either
+   * phone (HS4, #4050). Phone surface only; one object for the host's life.
+   */
+  fromHome?: SessionsFromHome
 }
 
 /**
@@ -136,6 +144,7 @@ export const Leetype: FC<LeetypeProps> = ({
   exerciseBadges,
   sessionFiles,
   takes,
+  fromHome,
 }) => {
   const isMobile = useIsMobile()
   const resolved =
@@ -150,6 +159,10 @@ export const Leetype: FC<LeetypeProps> = ({
   const [mountedAt] = useState(() => performance.now())
 
   const playsRounds = resolved === "rounds"
+  useEffect(
+    () => (playsRounds ? fromHome?.watch(ownSessions) : undefined),
+    [playsRounds, fromHome]
+  )
 
   // Snapshotted once at selection: recomputing per render would keep
   // shrinking the child's `sessionDurationMs` and re-anchor its clock.
@@ -203,6 +216,7 @@ export const Leetype: FC<LeetypeProps> = ({
           file={playing.file}
           limitMinutes={playing.limitMinutes}
           {...(takes === undefined ? {} : { ports: { takes } })}
+          {...(fromHome === undefined ? {} : { fromHome })}
           onEnd={(): void => {
             setPlaying(null)
             onSessionComplete?.()

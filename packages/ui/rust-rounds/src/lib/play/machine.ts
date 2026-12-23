@@ -86,7 +86,7 @@ import {
   runOf,
 } from "./held"
 import type { LogAdd, SessionHead } from "./log"
-import { appendToLog, holdsAdd } from "./log"
+import { appendToLog, holdsAdd, withHome } from "./log"
 import type {
   Again,
   DeskDraft,
@@ -146,7 +146,10 @@ type KeptRecord = "log" | "held" | "place"
 export type PlayState = {
   readonly screen: Screen
   readonly held: Held
+  /** Every session known: the kept log's, and those other phones played (`fromHome`). */
   readonly log: RoundLog
+  /** The sessions of `log` that other phones played, by id. */
+  readonly elsewhere: ReadonlySet<string>
   readonly head: SessionHead
   /** The card on screen, not logged yet; the menu's Continue returns to it. */
   readonly place: Place | null
@@ -239,6 +242,8 @@ type PlaySignal =
     }
   /** What plays, as stored after any write of it. */
   | { readonly type: "held"; readonly held: Held }
+  /** The sessions other phones played, each as home gave it. */
+  | { readonly type: "fromHome"; readonly sessions: ReadonlyArray<unknown> }
 
 /** An intent, stamped with when it happened (ISO 8601) by the runtime. */
 export type PlayEvent = (PlayIntent & { readonly at: string }) | PlaySignal
@@ -327,6 +332,7 @@ export function initialState(
     },
     held: opened.held,
     log: opened.log,
+    elsewhere: new Set(),
     head,
     place,
     notes,
@@ -841,7 +847,10 @@ function takeReply(state: PlayState, reply: string): Step {
     screen: { kind: "tutor", reply, answer: value },
   })
   if (reply.trim() === "") return stay(answer({ kind: "empty" }))
-  const taken = intakeReply(reply, state.log, playable(state.held))
+  const taken = intakeReply(reply, state.log, playable(state.held), {
+    ...state.log,
+    sessions: state.log.sessions.filter(({ id }) => !state.elsewhere.has(id)),
+  })
   if (!taken.ok) {
     return stay(answer({ kind: "refused", fixRequest: taken.fixRequest }))
   }
@@ -1006,6 +1015,7 @@ const SIGNALS: ReadonlySet<string> = new Set<PlaySignal["type"]>([
   "left",
   "stored",
   "held",
+  "fromHome",
 ])
 
 const isSignal = (event: PlayEvent): event is PlaySignal =>
@@ -1041,6 +1051,16 @@ export function step(state: PlayState, event: PlayEvent): Step {
       return event.held === state.held
         ? stay(state)
         : stay({ ...state, held: mergeHeld(event.held, state.held) })
+    }
+    case "fromHome": {
+      const log = withHome(state.log, event.sessions)
+      if (log === state.log) return stay(state)
+      const before = new Set(state.log.sessions.map(({ id }) => id))
+      const elsewhere = new Set([
+        ...state.elsewhere,
+        ...log.sessions.flatMap(({ id }) => (before.has(id) ? [] : [id])),
+      ])
+      return stay({ ...state, log, elsewhere })
     }
     case "stored": {
       const failed = !event.ok
