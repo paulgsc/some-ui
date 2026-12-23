@@ -1654,6 +1654,160 @@ describe("home's indexes", () => {
     ).toBe(201)
   })
 
+  describe("a jobs index's applications (#4295)", () => {
+    const pick = {
+      day: "2026-10-30",
+      pickId: "tid-7f2a",
+      fingerprint: "tidewater|backend engineer|remote",
+      decision: "taken",
+      result: "submitted",
+      posting: {
+        company: "Tidewater",
+        title: "Backend Engineer",
+        location: "Remote",
+      },
+    }
+    const outcome = {
+      id: "ev-9",
+      fingerprint: pick.fingerprint,
+      event: "screen",
+      on: "2026-11-04",
+    }
+    const answer = {
+      id: "ev-11",
+      outcomeId: "ev-9",
+      at: "2026-11-05T17:00:00Z",
+      answer: "scheduled",
+      on: "2026-11-09",
+    }
+    const band = {
+      track: "software",
+      score: "odds",
+      tenth: 3,
+      sent: 4,
+      heard: { screen: 1, rejected: 2 },
+    }
+    const applications = {
+      since: "2026-06-03",
+      unread: ["decisions-2026-10-30.json"],
+      picks: [pick],
+      outcomes: [outcome],
+      answers: [answer],
+      takenBack: ["mail-19a2b3"],
+      calibration: [band],
+    }
+    const asked = async (value: unknown): Promise<[number, unknown]> => {
+      const body = JSON.stringify({ ...JOBS, applications: value })
+      const response = await asHome(deps(), NAME, body)
+      return [response.status, await json(response)]
+    }
+
+    it("takes them, and what a pick or an answer may leave unsaid", async () => {
+      for (const value of [
+        applications,
+        {
+          since: "2026-06-03",
+          unread: [],
+          picks: [],
+          outcomes: [],
+          answers: [],
+          takenBack: [],
+          calibration: [],
+        },
+        {
+          ...applications,
+          picks: [{ ...pick, decision: "passed", result: null, posting: null }],
+          answers: [{ ...answer, answer: "no-go", on: null }],
+          calibration: [{ ...band, tenth: 0, heard: {} }],
+        },
+      ]) {
+        expect((await asked(value))[0]).toBe(201)
+      }
+    })
+
+    it.each([
+      ["a pick's note", { picks: [{ ...pick, note: "Dana" }] }, "pick"],
+      [
+        "a pick's debrief",
+        { picks: [{ ...pick, debrief: { what: "Dana" } }] },
+        "pick",
+      ],
+      [
+        "an outcome's note",
+        { outcomes: [{ ...outcome, note: "Dana" }] },
+        "outcome",
+      ],
+      [
+        "an answer's note",
+        { answers: [{ ...answer, note: "Dana" }] },
+        "answer",
+      ],
+      [
+        "an answer's reason",
+        { answers: [{ ...answer, reason: "pay" }] },
+        "answer",
+      ],
+      [
+        "a job in a count",
+        { calibration: [{ ...band, company: "Dana" }] },
+        "band",
+      ],
+    ])("carries none of the owner's words: %s", async (_what, part, entry) => {
+      const [status, why] = await asked({ ...applications, ...part })
+      expect(status).toBe(422)
+      expect(why).toEqual({
+        error: expect.stringMatching(
+          new RegExp(`^applications: each ${entry} is its .* nothing else$`)
+        ),
+      })
+      expect(JSON.stringify(why)).not.toMatch(/note|Dana|debrief|reason/)
+    })
+
+    it.each([
+      ["picks that are no list", { ...applications, picks: {} }],
+      ["a missing part", { ...applications, calibration: undefined }],
+      ["no first day", { ...applications, since: undefined }],
+      ["a part it lacks", { ...applications, disagreements: [] }],
+      ["no object", []],
+      ["null", null],
+      [
+        "a posting's link",
+        {
+          ...applications,
+          picks: [{ ...pick, posting: { ...pick.posting, applyUrl: "x" } }],
+        },
+      ],
+      ["a pick's score", { ...applications, picks: [{ ...pick, odds: 0.35 }] }],
+      [
+        "a decision the record lacks",
+        { ...applications, picks: [{ ...pick, decision: "maybe" }] },
+      ],
+      [
+        "a pick with no result said",
+        { ...applications, picks: [{ ...pick, result: undefined }] },
+      ],
+      [
+        "words where an outcome goes",
+        { ...applications, outcomes: [{ ...outcome, event: "Dana called" }] },
+      ],
+      [
+        "a day the calendar lacks",
+        { ...applications, outcomes: [{ ...outcome, on: "2026-02-30" }] },
+      ],
+      ["an id that is none", { ...applications, takenBack: [{ id: "x" }] }],
+      [
+        "a count of words",
+        { ...applications, calibration: [{ ...band, heard: { Dana: 1 } }] },
+      ],
+      [
+        "a tenth past nine",
+        { ...applications, calibration: [{ ...band, tenth: 10 }] },
+      ],
+    ])("refuses %s", async (_what, value) => {
+      expect((await asked(value))[0]).toBe(422)
+    })
+  })
+
   it("is never archived, listed as archived or asked for", async () => {
     const d = deps()
     expect((await asHome(d, NAME)).status).toBe(201)

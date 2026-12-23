@@ -11,6 +11,7 @@ import {
   DATA_URI,
   DRIVE_LINK,
   isCalendarDay,
+  isCount,
   isInstant,
   isRecord,
   SHA256_HEX,
@@ -31,7 +32,13 @@ const JOBS_INDEX_KEYS: ReadonlySet<string> = new Set([
   "new",
   "notes",
   "picked",
+  "applications",
 ])
+/**
+ * What a jobs index may leave out: `applications` (paulgsc/some-ui#4295),
+ * which a home from before it doesn't send.
+ */
+const JOBS_INDEX_OPTIONAL: ReadonlySet<string> = new Set(["applications"])
 /** The keys of a `some-ui.routine-index/1` body for the reflections routine; any other is refused. */
 const REFLECTIONS_INDEX_KEYS: ReadonlySet<string> = new Set([
   "schema",
@@ -89,6 +96,144 @@ const asOfRefusal = (body: Readonly<Record<string, unknown>>): string | null =>
     ? "asOf must be when home last took in what the index counts"
     : null
 
+/** What a value in an application's part of the jobs index is held to. */
+type Holds = (value: unknown) => boolean
+/** One part's entries: what an entry is called, and each key with what it holds. */
+type EntryRules = {
+  readonly what: string
+  readonly keys: Readonly<Record<string, Holds>>
+}
+
+const isText: Holds = (value) => typeof value === "string" && value !== ""
+const isOneOf = (...words: ReadonlyArray<string | number>): Holds => {
+  const known: ReadonlySet<unknown> = new Set(words)
+  return (value) => known.has(value)
+}
+const orNull =
+  (holds: Holds): Holds =>
+  (value) =>
+    value === null || holds(value)
+
+/** Why an entry is not exactly its keys, each holding what it may; or `null`. */
+function entryRefusal(entry: unknown, rules: EntryRules): string | null {
+  const keys = Object.keys(rules.keys)
+  if (!isRecord(entry)) return `each ${rules.what} must be an object`
+  // Never the key itself: a refusal carries nothing of the body (home logs it).
+  if (Object.keys(entry).some((key) => !Object.hasOwn(rules.keys, key))) {
+    return `each ${rules.what} is its ${listed(keys)}, and nothing else`
+  }
+  const wrong = keys.find((key) => rules.keys[key]?.(entry[key]) !== true)
+  return wrong === undefined ? null : `each ${rules.what}'s ${wrong} is wrong`
+}
+
+/** What came of an application: `OUTCOMES` in job-desk's `decisions.ts`. */
+const EVENTS = [
+  "viewed",
+  "reply",
+  "screen",
+  "interview",
+  "offer",
+  "rejected",
+  "no-reply-30d",
+] as const
+
+/** A pick's posting; a pick whose digest home can't read has none. */
+const POSTING: EntryRules = {
+  what: "posting",
+  keys: { company: isText, title: isText, location: isText },
+}
+
+/** How many applications had each outcome, those none had left out. */
+const isHeard: Holds = (value) =>
+  isRecord(value) &&
+  Object.entries(value).every(
+    ([event, count]) => isOneOf(...EVENTS)(event) && isCount(count)
+  )
+
+/** The lists of a jobs index's `applications`, each of one kind of entry. */
+const APPLICATIONS = {
+  picks: {
+    what: "pick",
+    keys: {
+      day: isCalendarDay,
+      pickId: isText,
+      fingerprint: isText,
+      decision: isOneOf("taken", "passed", "archived", "untouched"),
+      result: orNull(isOneOf("submitted", "gave-up", "closed")),
+      posting: orNull((value) => entryRefusal(value, POSTING) === null),
+    },
+  },
+  outcomes: {
+    what: "outcome",
+    keys: {
+      id: isText,
+      fingerprint: isText,
+      event: isOneOf(...EVENTS),
+      on: isCalendarDay,
+    },
+  },
+  answers: {
+    what: "answer",
+    keys: {
+      id: isText,
+      outcomeId: isText,
+      at: isInstant,
+      answer: isOneOf("scheduled", "done", "no-go", "go"),
+      on: orNull(isCalendarDay),
+    },
+  },
+  calibration: {
+    what: "band",
+    keys: {
+      track: isOneOf("software", "adjacent"),
+      score: isOneOf("fit", "odds"),
+      tenth: isOneOf(0, 1, 2, 3, 4, 5, 6, 7, 8, 9),
+      sent: isCount,
+      heard: isHeard,
+    },
+  },
+} as const satisfies Record<string, EntryRules>
+
+/** Those of `applications` that are lists of names or ids. */
+const APPLICATION_NAMES = ["unread", "takenBack"] as const
+const APPLICATION_PARTS = [
+  "since",
+  ...Object.keys(APPLICATIONS),
+  ...APPLICATION_NAMES,
+]
+
+/**
+ * The jobs index's `applications` (paulgsc/some-ui#4295): what the owner
+ * applied to in the last 150 days and how each went, as home works it out
+ * from every decisions file it holds. Each entry is exactly its keys, and
+ * what isn't a name or an id is one of a closed set, so none of the owner's
+ * words (a note, a reason, a debrief's `what`) can ride along.
+ */
+function applicationsRefusal(value: unknown): string | null {
+  if (!isRecord(value)) return "applications must be an object"
+  if (Object.keys(value).some((key) => !APPLICATION_PARTS.includes(key))) {
+    return `applications is its ${listed(APPLICATION_PARTS)}, and nothing else`
+  }
+  if (!isCalendarDay(value.since)) {
+    return "applications' since must be the first day it covers"
+  }
+  for (const part of APPLICATION_NAMES) {
+    const names = value[part]
+    if (!Array.isArray(names) || !names.every(isText)) {
+      return `applications' ${part} must be a list of names`
+    }
+  }
+  for (const [part, rules] of Object.entries<EntryRules>(APPLICATIONS)) {
+    const entries = value[part]
+    if (!Array.isArray(entries)) return `applications' ${part} must be a list`
+    for (const entry of entries.values()) {
+      const why = entryRefusal(entry, rules)
+      if (why !== null) return `applications: ${why}`
+    }
+  }
+  return null
+}
+
 /** The jobs index: a day, the last day its queue holds, and its parts. */
 const jobsShape: IndexShape = (body) => {
   if (!isCalendarDay(body.day)) return "day must be the day the index is for"
@@ -100,7 +245,8 @@ const jobsShape: IndexShape = (body) => {
   }
   return (
     asOfRefusal(body) ??
-    shapeOf(["from", "queue", "new"], ["skipped", "notes", "picked"], body)
+    shapeOf(["from", "queue", "new"], ["skipped", "notes", "picked"], body) ??
+    ("applications" in body ? applicationsRefusal(body.applications) : null)
   )
 }
 
@@ -269,6 +415,8 @@ const rustScanned = (
 /** One routine's index: its keys, its shape, and the text the scan reads. */
 type IndexRules = {
   readonly keys: ReadonlySet<string>
+  /** Those of `keys` a body may leave out; none when absent. */
+  readonly optional?: ReadonlySet<string>
   readonly shape: IndexShape
   /** The text the scan for audio and Drive reads; the body as sent when absent. */
   readonly scanned?: (
@@ -279,7 +427,11 @@ type IndexRules = {
 
 /** The routines home computes an index for (README, "What a put must satisfy"), each with its keys and shape. */
 const INDEX_ROUTINES = {
-  jobs: { keys: JOBS_INDEX_KEYS, shape: jobsShape },
+  jobs: {
+    keys: JOBS_INDEX_KEYS,
+    optional: JOBS_INDEX_OPTIONAL,
+    shape: jobsShape,
+  },
   reflections: { keys: REFLECTIONS_INDEX_KEYS, shape: reflectionsShape },
   call: { keys: CALL_INDEX_KEYS, shape: callShape },
   rust: { keys: WEEKLY_INDEX_KEYS, shape: rustShape, scanned: rustScanned },
@@ -318,7 +470,9 @@ export function indexRefusal(
   if (!name.startsWith(`index-${String(body.routine)}-`)) {
     return "the name must carry the body's routine"
   }
-  const missing = [...routine.keys].find((key) => !(key in body))
+  const missing = [...routine.keys].find(
+    (key) => !(key in body) && routine.optional?.has(key) !== true
+  )
   if (missing !== undefined) return `the ${what} carries ${missing}`
   return routine.shape(body)
 }

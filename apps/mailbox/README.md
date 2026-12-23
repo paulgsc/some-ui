@@ -395,7 +395,7 @@ role, and it is the owner's call, so it is not built.
   no other, a name that carries the body's `routine`, and no audio or Drive link, by the same
   tests as a transcript, each refusal with its reason (`an index carries no audio` or
   `an index names no Drive file`). The Jobs index is
-  `{"schema":"some-ui.routine-index/1","routine":"jobs","day","validThrough","asOf","from","skipped","queue","new","notes","picked"}`:
+  `{"schema":"some-ui.routine-index/1","routine":"jobs","day","validThrough","asOf","from","skipped","queue","new","notes","picked","applications"}`:
   `day`, the day in America/Los_Angeles home computed it on; `validThrough`, the last day its
   queue holds with nothing new arriving (the day before the first open pick no decision answers
   would lapse), or `null` when no open pick can lapse, so it stands from `day` through
@@ -409,7 +409,24 @@ role, and it is the owner's call, so it is not built.
   file some digest read already carried (`{"decisions":[{"name","repeats"}],"scout":[{"name","answered"}]}`);
   `notes`, each voice note a file names that no digest lists in `notesDone`, with the phone's id
   for it and the name and SHA-256 of its newest transcript here (`[{"file","in","note","transcript"}]`);
-  and `picked`, every posting a digest picked or a decisions file names, by fingerprint.
+  `picked`, every posting a digest picked or a decisions file names, by fingerprint; and
+  `applications` (paulgsc/some-ui#4295), what I applied to lately and how each went, as home
+  works it out from every decisions file it holds, so a routine doesn't need the files the
+  mailbox has archived
+  (`{"since","unread","picks","outcomes","answers","takenBack","calibration"}`). `since` is the
+  first day its lists cover, 150 days back; `unread` names each decisions file home couldn't
+  count whole. From `since` on: each pick any file took
+  (`{"day","pickId","fingerprint","decision","result","posting"}`: the decision that stands,
+  the result its debrief gave or `null`, and its `{"company","title","location"}`, or `null`
+  when home can't read its digest), each outcome I recorded and didn't take back
+  (`{"id","fingerprint","event","on"}`), and the answer that stands for each next step
+  (`{"id","outcomeId","at","answer","on"}`). For good: `takenBack`, the id of each outcome read
+  from mail that I took back. And `calibration`, how the scores did over the whole record, with
+  no job named (`{"track","score","tenth","sent","heard"}`: of the applications whose `fit` or
+  `odds` fell in that tenth, how many were sent, and how many had each outcome). The Worker
+  holds each entry to exactly those keys and to closed sets of words, so no note, reason or
+  debrief of mine can be in one. A home from before it sends an index without `applications`,
+  which the Worker takes.
   `packages/job-desk/ROUTINE.md` says how the routine reads it. The Worker holds it to a `day`
   that is a calendar day (`YYYY-MM-DD`, and `2026-02-30` is not one), a `validThrough` that is
   a calendar day no earlier than `day` or `null`, an `asOf` that is an instant or `null`,
@@ -676,7 +693,9 @@ role, and it is the owner's call, so it is not built.
   files are under 20 KB, except LeetType session files: Thread 1's first file is 30 KB
   for two rounds, and the ten-round draft was 140 KB. A Jobs index grows with what it names
   for good (`from` and `picked`: a file name or a fingerprint, tens of bytes, for every file
-  and pick), so a few hundred bytes a day; only the latest is kept, and home puts none over
+  and pick), so a few hundred bytes a day; its `applications` holds 150 days of them, at about
+  300 bytes a pick and 150 an outcome or answer, and beyond that only an id for each mail
+  outcome I took back; only the latest is kept, and home puts none over
   the cap. A reflections index grows with the bases answered (tens of bytes each) and the
   distinct word ids the decks use (about 35 bytes each, a few new ones per scene), so about
   1 KB a day; the rest of it is bounded by what still waits. The call index grows by about
@@ -1188,6 +1207,12 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   `some-ui.interview-week/3` and `stepSessionRefusal` (its id the name's, its ids as a week's
   through `takeIdsRefusal`); `core.test.ts`' "a real step's mock interview session rides
   brief" pins one taken and each refusal.
+  _Checked at the applications amendment (2026-12-23, `C2932`: asked "Is it OK to have your
+  server keep that 150-day list of jobs you applied to on Cloudflare, so the daily mail check
+  keeps working?", the owner answered "Yes, it's okay for both", this and a second question):_
+  a jobs index may carry `applications` (`C2933`), whose every entry is held to exactly its
+  keys and closed words; no role, folder or other index changed; and `core.test.ts` pins that
+  a note, a reason, a debrief, a link or a score on a pick is refused.
 
 **MB3: No token reaches the repo or a log.**
 

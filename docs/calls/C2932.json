@@ -1,0 +1,17 @@
+{
+  "id": "C2932",
+  "made": "2026-12-23",
+  "by": "owner",
+  "paths": [
+    "apps/mailbox/src/index-shapes.ts",
+    "apps/mailbox/README.md",
+    "packages/job-desk/MAIL.md",
+    "packages/job-desk/ROUTINE.md",
+    "server:apps/servers/file_host/src/mailbox/index/applications.rs"
+  ],
+  "chose": "Asked: \"Is it OK to have your server keep that 150-day list of jobs you applied to on Cloudflare, so the daily mail check keeps working?\" The owner, 2026-12-23, answering this and a second question together: \"Yes, it's okay for both.\"",
+  "undo": "Drop `applications` from home's index and from the Worker's keys (C2933); the next index then holds none of it.",
+  "refs": [
+    "#4295"
+  ]
+}
