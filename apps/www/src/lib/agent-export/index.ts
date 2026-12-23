@@ -36,6 +36,7 @@ import type { LeetypeTake, LeetypeTakeNote } from "@/lib/leetype-takes"
 import { leetypeTakesForExport } from "@/lib/leetype-takes"
 import type { LensTake } from "@/lib/lens-takes"
 import { lensTakesForExport } from "@/lib/lens-takes"
+import { tellAtLimit } from "@/lib/not-kept"
 import { isSaving, reflectionAudio } from "@/lib/reflection-voice"
 import type { Reflection } from "@/lib/session-reflection"
 import {
@@ -86,10 +87,10 @@ const LEETYPE_ROUND_LEDGER =
   "`leetypeRoundLedger` is what an earlier build kept about Def. 1.7 rounds (the round ledger, retired with those rounds in some-ui #1941), exactly as stored and still on the phone so that it is not lost; null when the phone holds none or could not read it."
 
 const STOPS =
-  '`stops` are the times a session was stopped before its end, each with when (`stoppedAt`), how far in (`elapsedMs` of `plannedMs`, in `scene`), `via` a tap on "Got to go" or leaving (`left`: the app went to the background, or Android\'s back button or a link in the app closed the session\'s screen), the optional `reason` (`legend` reads it) and where it was given (`reasonFrom`), and `outcome` (open, resumed, done or lapsed, as of `settledAt`). Not every departure is a stop: one the learner was back from within a minute (a glance), and a tap taken back before leaving ("Oops, keep going"), are deleted, and `paths` counts them instead. Only the newest 20 stops are kept, so an older session can show none.'
+  '`stops` are the times a session was stopped before its end, each with when (`stoppedAt`), how far in (`elapsedMs` of `plannedMs`, in `scene`), `via` a tap on "Got to go" or leaving (`left`: the app went to the background, or Android\'s back button or a link in the app closed the session\'s screen), the optional `reason` (`legend` reads it) and where it was given (`reasonFrom`), and `outcome` (open, resumed, done or lapsed, as of `settledAt`). Not every departure is a stop: one the learner was back from within a minute (a glance), and a tap taken back before leaving ("Oops, keep going"), are deleted, and `paths` counts them instead. Every stop is kept, but until December 2026 only the newest 20 were, so an older session can show none.'
 
 const PATHS =
-  '`paths` counts, for one session, what the stops cannot show: `opens`, how many times the session\'s screen opened while it was unfinished, the first time included (more than one means it was left and reopened); `glances`, departures the learner was back from within a minute; `takenBack`, "Got to go" taps taken back before leaving ("Oops, keep going"); and `pickUps`, stops picked up again (each also reads `resumed` while its stop is kept). They are counted from the first app version that counted them, and kept for the 20 sessions counted most recently; null means none were counted for that session, or it was dropped for 20 newer ones. A departure the app could not see (the app crashing while on screen) leaves no stop and no glance, only one more `opens` once the session is reopened, and it then starts from the beginning.'
+  '`paths` counts, for one session, what the stops cannot show: `opens`, how many times the session\'s screen opened while it was unfinished, the first time included (more than one means it was left and reopened); `glances`, departures the learner was back from within a minute; `takenBack`, "Got to go" taps taken back before leaving ("Oops, keep going"); and `pickUps`, stops picked up again (each also reads `resumed` while its stop is kept). They are counted from the first app version that counted them, and all of them are kept, but until December 2026 only those of the 20 sessions counted most recently were; null means none were counted for that session, or they were dropped then. A departure the app could not see (the app crashing while on screen) leaves no stop and no glance, only one more `opens` once the session is reopened, and it then starts from the beginning.'
 
 const ABOUT = [
   "Exported from the some-ui study app on the learner's phone, for an agent helping them.",
@@ -363,13 +364,18 @@ export type AgentExportResult = ShareResult & {
   }
 }
 
-/** The person says these arrived: their sessions read as shared. */
-export function handOff(ids: ReadonlyArray<string>, at = new Date()): void {
+/** The sessions these reflections are of. */
+function sessionsOf(ids: ReadonlyArray<string>): Array<string> {
   const sent = new Set(ids)
-  const sessionIds = reflections
+  return reflections
     .getSnapshot()
     .kept.filter((r) => sent.has(r.id))
     .map((r) => r.sessionId)
+}
+
+/** The person says these arrived: their sessions read as shared. */
+export function handOff(ids: ReadonlyArray<string>, at = new Date()): void {
+  const sessionIds = sessionsOf(ids)
   if (sessionIds.length > 0) reflections.markShared(sessionIds, at)
 }
 
@@ -481,6 +487,9 @@ export async function shareAgentExport(
       wait
     ),
   })
+  // Before the person says they arrived, which marks them (`handOff`).
+  if (outcome === "shared" && reflections.sharingFills(sessionsOf(sent)))
+    tellAtLimit("sharedFull")
   // Every bite listed went out: its audio beside it, or `file: null` for
   // audio already gone.
   return {

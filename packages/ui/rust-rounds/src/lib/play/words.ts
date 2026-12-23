@@ -55,7 +55,7 @@ export const WORDS = {
   // It stays until a note is kept, and home may hold notes this phone hasn't
   // read of yet, so it says nothing of whether home has them (PO1).
   noRoom:
-    "This phone has no room for another voice note just now. Notes home has make room here. Every card still plays.",
+    "This phone has no room for another voice note just now. Once home has a note, that note can make room for the next. Every card still plays.",
   earlierNote: "Your earlier note",
   playEarlier: "Play your earlier note",
   stopEarlier: "Stop",

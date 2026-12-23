@@ -15,6 +15,8 @@ import {
 
 import type { StopEvent, StopState } from "@/lib/session-stop"
 import {
+  allPathCounts,
+  allStops,
   closedPatch,
   closingStop,
   cutShortStop,
@@ -194,6 +196,17 @@ describe("stored stops", () => {
     })
     expect(pathCounts("b")?.opens).toBe(1)
     expect(pathCounts("c")).toBeNull()
+  })
+
+  it("keeps every stop and every session's counts, far past the 20 it once kept (C2822)", () => {
+    const ids = Array.from({ length: 100 }, (_, n) => `s${String(n)}`)
+    for (const sessionId of ids) {
+      seedStop(stopRecord(0, { sessionId }))
+      storeEffect({ kind: "count", sessionId, path: "opens" })
+    }
+    expect(allStops().map((stop) => stop.sessionId)).toEqual([...ids].reverse())
+    expect(allPathCounts()).toHaveLength(ids.length)
+    expect(latestStop("s0")?.sessionId).toBe("s0")
   })
 
   it('is cut short against the plan at the stop, "+5 min" included', () => {

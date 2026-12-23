@@ -13,9 +13,9 @@ import { finishedNaturally } from "@/lib/wind-down"
  * A session stopped before its end, by "Got to go" or by leaving it (the app
  * hidden on the phone, or, on either surface, Back or a link taking its
  * screen away or the page going away): one record per stop, kept the moment
- * it happens, its reason optional. The newest `STOP_LIMIT` stay on this
- * device (`apps/mobile/README.md`, "A session cut short still closes"),
- * beside each session's `PathCounts`.
+ * it happens, its reason optional. Every one stays on this device (C2822;
+ * `apps/mobile/README.md`, "A session cut short still closes"), beside each
+ * session's `PathCounts`: no copy of either goes home.
  *
  * `step` is the whole policy: what a tap, leaving, coming back and the clock
  * mean for a stop. `./runtime` runs its effects over `./playback`; React only
@@ -62,12 +62,10 @@ export type Stop = {
 export const PICK_UP_MS = 30 * 60_000
 /** Back within this after leaving: a glance, not a stop. */
 export const GLANCE_MS = 60_000
-/** Stops kept, and sessions whose paths are counted: the oldest goes past it. */
-export const STOP_LIMIT = 20
 
 const store = boundedList(
   "some-ui:session-stops",
-  STOP_LIMIT,
+  Number.POSITIVE_INFINITY,
   (value): value is Stop => {
     if (typeof value !== "object" || value === null) return false
     const field = (key: keyof Stop): unknown => Reflect.get(value, key)
@@ -84,8 +82,8 @@ const store = boundedList(
 
 /**
  * How often a session took each path that leaves no stop of its own, or
- * whose stop may since have been dropped. Counted as the machine takes it,
- * for the export; nothing in the app reads them back.
+ * whose stop is gone: until C2822 only the newest 20 were kept. Counted as
+ * the machine takes it, for the export; nothing in the app reads them back.
  */
 export type PathCounts = {
   sessionId: string
@@ -110,7 +108,7 @@ const PATHS = [
 
 const paths = boundedList(
   "some-ui:session-paths",
-  STOP_LIMIT,
+  Number.POSITIVE_INFINITY,
   (value): value is PathCounts =>
     typeof value === "object" &&
     value !== null &&

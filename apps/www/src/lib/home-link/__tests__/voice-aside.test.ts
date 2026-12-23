@@ -17,15 +17,21 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { Pairing } from "@/lib/home-link/model"
 import { setAsidePath } from "@/lib/home-link/set-aside"
+import { settleMarks } from "@/lib/home-link/voice-marks-owed"
 import { asideAt } from "@/lib/home-link/voice-out"
 import { sendVoice } from "@/lib/home-link/voice-run"
 import { watchVoiceNotes } from "@/lib/home-link/voice-watch"
 import type { JobsState, VoiceNote } from "@/lib/jobs/model"
 import { EMPTY } from "@/lib/jobs/model"
+import { AT_LIMIT_WORDS } from "@/lib/not-kept/words"
 import type { KeptSceneNote } from "@/lib/scene-voice"
 import type { Reflection } from "@/lib/session-reflection/policy"
 import type { Take } from "@/lib/takes-desk"
-import { ASIDE_OWED_MAX, INITIAL_VOICE_HOME } from "@/lib/voice-home/model"
+import {
+  ASIDE_OWED_MAX,
+  ASIDE_OWED_TOLD,
+  INITIAL_VOICE_HOME,
+} from "@/lib/voice-home/model"
 import type { VoiceHome } from "@/lib/voice-home/runtime"
 import { createVoiceHome } from "@/lib/voice-home/runtime"
 import { setAsideOwing, voiceMarks } from "@/lib/voice-marks"
@@ -71,6 +77,8 @@ const fakes = vi.hoisted(
     linked: Set<() => void>
     /** Whether the soundbites page has handed its store in this launch. */
     bitesHanded: boolean
+    /** Each list told full, with how many marks were owed right then. */
+    told: Array<{ list: string; owed: number }>
   } => ({
     home: null,
     reflections: [],
@@ -86,8 +94,16 @@ const fakes = vi.hoisted(
     paired: true,
     linked: new Set(),
     bitesHanded: true,
+    told: [],
   })
 )
+
+vi.mock("@/lib/not-kept", () => ({
+  tellAtLimit: (list: string): void => {
+    const owed = fakes.home?.getSnapshot().aside.owed.length ?? 0
+    fakes.told.push({ list, owed })
+  },
+}))
 
 // The conveyor's moves (CONVEYOR1) are `../take-stations`' to test: none owed here.
 vi.mock("@/lib/take-conveyor", () => ({
@@ -175,7 +191,6 @@ vi.mock("@/lib/scene-voice", () => ({
   sceneNotes: { read: (): Array<KeptSceneNote> => fakes.scene, audio: AUDIO },
   sceneNotesKept: (): void => undefined,
 }))
-vi.mock("@some-ui/topik", () => ({}))
 vi.mock("@/lib/voice-home", () => ({
   phoneVoiceHome: (): VoiceHome | null => fakes.home,
 }))
@@ -397,6 +412,7 @@ beforeEach(() => {
   fakes.reflections = []
   fakes.jobs = EMPTY
   fakes.bites = []
+  fakes.told = []
   fakes.lens = []
   fakes.leetype = []
   fakes.rust = []
@@ -655,6 +671,34 @@ describe("home's set-aside mark on a note let go on the phone (MIC2)", () => {
     expect(fakes.home?.getSnapshot().aside.owed).toEqual([])
   })
 
+  it.each([
+    [ASIDE_OWED_TOLD - 1, []],
+    [ASIDE_OWED_TOLD, ["setAsideFull"]],
+  ])("with %i marks owed, tells %j before any goes (#2122)", (count, told) => {
+    const ids = Array.from({ length: count }, (_, n) => `gone-${String(n)}`)
+    const storage = memoryStorage()
+    storage.setItem(
+      "some-ui:voice-home",
+      JSON.stringify({
+        ...INITIAL_VOICE_HOME,
+        held: ids,
+        aside: {
+          owed: ids.map((id) => ({ id, at: LET_GO, from: "scene" })),
+          answered: [],
+        },
+      })
+    )
+    fakes.home = createVoiceHome({
+      storage,
+      shelf: shelf(),
+      encode: () => Promise.resolve({ base64: "", sha256: "s" }),
+      now: Date.now,
+    })
+    settleMarks([])
+    expect(fakes.told.map(({ list }) => list)).toEqual(told)
+    expect(fakes.home.getSnapshot().aside.owed).toHaveLength(count)
+  })
+
   it("keeps at most ASIDE_OWED_MAX marks of notes that left the phone while home answers every one 404, dropping the oldest, and never one whose note is on the phone", async () => {
     const left = Array.from(
       { length: ASIDE_OWED_MAX + 20 },
@@ -696,6 +740,10 @@ describe("home's set-aside mark on a note let go on the phone (MIC2)", () => {
     expect(owed[0]).toBe("s-kept")
     expect(owed.slice(1)).toEqual(left.slice(-(ASIDE_OWED_MAX - 1)))
     expect(marksIn(heard)).toHaveLength(ASIDE_OWED_MAX)
+    // The person is told before any goes (#2122), in words of these bounds.
+    expect(fakes.told[0]).toEqual({ list: "setAsideFull", owed: held.length })
+    for (const bound of [ASIDE_OWED_MAX, ASIDE_OWED_TOLD])
+      expect(AT_LIMIT_WORDS.setAsideFull).toContain(` ${String(bound)}`)
   })
 
   it("owes nothing, tells no one and steps no further when storage refuses every write, a note set aside before marks were owed listed (Codex on #2451)", async () => {

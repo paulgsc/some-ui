@@ -1,0 +1,23 @@
+{
+  "id": "C2821",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/not-kept",
+    "some-ui:apps/www/src/lib/agent-export/index.ts",
+    "some-ui:apps/www/src/lib/home-link/voice-marks-owed.ts",
+    "some-ui:apps/www/src/lib/limits"
+  ],
+  "chose": "When a list is full, or nearly, and new items take the oldest ones' places, a line over the screen says so before one goes, once until the app is opened again: which sessions' reflections you shared, and the recordings you set aside that home hasn't been told of (from 450 of 500, since several can wait at once). The lists that lose nothing by it say it on Settings' limits alone: job digests and the morning runs' records (home keeps every one), and reading aloud's days (your totals keep every day).",
+  "options": [
+    "a line over the screen where something of the owner's goes for good, Settings' limits for the rest (chosen)",
+    "a line over the screen for every list, so a full phone says several each day about records home still has",
+    "Settings' limits alone, so a shared note or a set-aside mark goes without a word unless you look there"
+  ],
+  "gray": "#2122 asks that each list say so before it drops its oldest, and not where or how often. Most of these lists stay full once they are, so saying it each time would be said for good.",
+  "undo": "Call or drop tellAtLimit where the list is written; its words are AT_LIMIT_WORDS in apps/www/src/lib/not-kept/words.ts.",
+  "refs": [
+    "#2122",
+    "#2107"
+  ]
+}

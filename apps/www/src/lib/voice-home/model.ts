@@ -288,6 +288,12 @@ export const ASIDE_ANSWERED_MAX = 1000
  */
 export const ASIDE_OWED_MAX = 500
 
+/**
+ * From this many owed, the person is told the oldest may go (#2122): short of
+ * the cap, since one settling can add more than one.
+ */
+export const ASIDE_OWED_TOLD = 450
+
 /** Set-aside marks on their way home, and those home answered for good. */
 export type AsideState = {
   /** Owed, oldest first: each sent once home holds its note. */

@@ -9,7 +9,7 @@ import { act, cleanup, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { MACHINERY } from "@/lib/home-link/__tests__/machinery"
-import { NOT_KEPT_WORDS } from "@/lib/not-kept/words"
+import { AT_LIMIT_WORDS, NOT_KEPT_WORDS } from "@/lib/not-kept/words"
 
 beforeEach(() => {
   // What is told once is told once a page: each test is a fresh one.
@@ -256,5 +256,31 @@ describe("the shell's notice", () => {
   it("has words for each, in the person's terms", () => {
     for (const said of Object.values(NOT_KEPT_WORDS))
       expect(said.match(MACHINERY)).toBeNull()
+  })
+})
+
+describe("a list whose oldest goes next (#2122, C2821)", () => {
+  const said = async (): Promise<ReadonlyArray<string>> =>
+    (await import("@/lib/not-kept")).notKeptSaid.getSnapshot()
+
+  it("says a share would fill or pass the marks kept, however many go at once", async () => {
+    const { reflections, SHARED_LIMIT } =
+      await import("@/lib/session-reflection")
+    const ids = (from: number, to: number): Array<string> =>
+      Array.from({ length: to - from }, (_, n) => `s${String(from + n)}`)
+    reflections.markShared(ids(0, SHARED_LIMIT - 5))
+    expect(reflections.sharingFills(ids(0, SHARED_LIMIT - 1))).toBe(false)
+    expect(reflections.sharingFills(ids(0, SHARED_LIMIT))).toBe(true)
+    expect(reflections.sharingFills(ids(90, 100))).toBe(true)
+    expect(AT_LIMIT_WORDS.sharedFull).toContain(` ${String(SHARED_LIMIT)} `)
+  })
+
+  it("is said once a page", async () => {
+    const { closeNotKept, tellAtLimit } = await import("@/lib/not-kept")
+    tellAtLimit("sharedFull")
+    expect(await said()).toEqual(["sharedFull"])
+    closeNotKept("sharedFull")
+    tellAtLimit("sharedFull")
+    expect(await said()).toEqual([])
   })
 })

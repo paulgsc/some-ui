@@ -77,8 +77,6 @@ const NOT_SHOWN: Readonly<Record<string, string>> = {
     "Studio's takes: its own screen shows the time used against its budget.",
   "apps/www/src/lib/voice-home/model.ts#ASIDE_ANSWERED_MAX":
     "Which set-aside notes home has answered: forgetting one costs one more ask of home, never a mark.",
-  "apps/www/src/lib/voice-home/model.ts#ASIDE_OWED_MAX":
-    "Marks owed home that a note was set aside, once the note has left the phone: what it drops is SM3's (#2122), not a record the person keeps.",
   "packages/ui/soundbites/src/lib/policy.ts#SOUNDBITE_TAKE_MAX_BYTES": ONE_ITEM,
   "apps/www/src/lib/leetype-takes/index.ts#MAX_MS": ONE_ITEM,
   "apps/www/src/lib/idea-takes/index.ts#MAX_MS": ONE_ITEM,
@@ -227,7 +225,9 @@ describe("every limit in code has a row", () => {
 
   it("scans the stores", () => {
     expect(found.size).toBeGreaterThan(30)
-    expect(found).toContain("apps/www/src/lib/session-stop/index.ts#STOP_LIMIT")
+    expect(found).toContain(
+      "apps/www/src/lib/session-reflection/index.ts#SHARED_LIMIT"
+    )
   })
 
   it("shows each bound it finds, or says why not", () => {

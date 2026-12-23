@@ -183,7 +183,6 @@ vi.mock("@/lib/home-link", () => ({
       ? { kind: "paired", id: PAIRING }
       : { kind: fakes.paired },
 }))
-vi.mock("@some-ui/topik", () => ({}))
 
 /** The pairing home's record is kept under, in this test's storage. */
 const PAIRING = "pairing-1"

@@ -89,6 +89,8 @@ export const NO_PAGE = {
   notHere: "Its page is in the app on the phone.",
   lensRecord:
     "No page lists these yet: each answer shows in its grammar lens session.",
+  setAsideOwed:
+    "No page lists these: each goes from here once home has been told.",
   readings: "No page lists these: each opens from its ticket in Rust Rounds.",
   practiceDays:
     "No page lists these yet: your reading-aloud totals count every day.",
@@ -133,7 +135,7 @@ export const PHONE_LIMITS = {
     what: "Which reflections you shared",
     standing: (count, limit) => `${count} of ${limit} remembered`,
     atLimit: "oldest-goes",
-    then: "When another is shared, the oldest share's note on its card goes. The reflection stays.",
+    then: "When another is shared, the oldest share's note on its card goes. No reflection is deleted.",
   },
   sceneNotes: {
     what: "Scene notes said aloud",
@@ -260,18 +262,6 @@ export const PHONE_LIMITS = {
     key: { kind: "none", why: NO_PAGE.shelfKorean },
     then: "Another isn't kept until you remove one. Keeping the same one again replaces it.",
   },
-  stops: {
-    what: "Sessions you stopped early",
-    standing: kept,
-    atLimit: "oldest-goes",
-    then: "When another is stopped, the oldest goes.",
-  },
-  sessionPaths: {
-    what: "How each session was opened and picked up",
-    standing: (count, limit) => `${count} of ${limit} sessions counted`,
-    atLimit: "oldest-goes",
-    then: "When another session is counted, the oldest one's counts go.",
-  },
   jobDigests: {
     what: "Job digests",
     standing: (count, limit) =>
@@ -302,6 +292,13 @@ export const HOME_LIMITS = {
     // Nothing is turned away past it (#3980), so no key: nothing to lift.
     atLimit: "goes-straight",
     then: "Past it, a note isn't copied here: it goes home straight from the screen it was recorded on, and is kept there as before.",
+  },
+  setAsideOwed: {
+    what: "Recordings you set aside that home hasn't been told of",
+    standing: (count, limit) =>
+      `${count} waiting. Past ${limit}, the oldest ones go`,
+    atLimit: "oldest-goes",
+    then: "When another waits, home is no longer told of the oldest whose recording has left this phone, so it may go on using that one. None whose recording is still here goes.",
   },
 } as const satisfies Readonly<Record<string, LimitWords>>
 

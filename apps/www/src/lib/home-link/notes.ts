@@ -113,7 +113,7 @@ export async function sendNotes(
 
 /**
  * Whether the paired home holds each note of `kind`, as this phone last
- * heard: none while unpaired. One reading, made once per look at a store.
+ * heard: none while unpaired, `unread` while the pairing is still being read. One reading, made once per look at a store.
  */
 export function notesAtHome(kind: NoteKind): (id: string) => HomeHolds {
   const sent = sentUnder(localStorageOrNull(), pairing())

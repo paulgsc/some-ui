@@ -1,0 +1,23 @@
+{
+  "id": "C2822",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/session-stop/index.ts",
+    "some-ui:apps/www/src/lib/limits",
+    "some-ui:docs/discard-sites.md"
+  ],
+  "chose": "The phone keeps every session you stopped or left, with why, and how each session was opened and picked up. Both lists used to keep 20 and drop the oldest. The other lists with a limit still drop their oldest, and say so first where something goes for good.",
+  "options": [
+    "keep every stop and every session's counts, and leave the other lists as they are (chosen)",
+    "leave every list as it was: the oldest goes, said first",
+    "refuse the new one in every list, and say it wasn't kept"
+  ],
+  "gray": "It follows CLAUDE.md's \"Never lose the record\", but the owner hasn't ruled on this list. Refusing the new one would lose today's stop instead of an old one, and no copy of either list goes home. A stop is about 240 bytes, so a thousand take about 240 KB of the phone's browser storage.",
+  "undo": "Give the two boundedLists in apps/www/src/lib/session-stop/index.ts a limit again, with rows on Settings' limits. Stops past it would then be dropped at the next one kept, so copy them somewhere first.",
+  "refs": [
+    "#2122",
+    "#2107",
+    "#2265"
+  ]
+}

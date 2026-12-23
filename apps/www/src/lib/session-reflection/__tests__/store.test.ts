@@ -5,7 +5,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { Reflection } from "@/lib/session-reflection"
-import { REFLECTION_LIMIT, reflections } from "@/lib/session-reflection"
+import {
+  REFLECTION_LIMIT,
+  reflections,
+  SHARED_LIMIT,
+} from "@/lib/session-reflection"
 
 function line(id: string, sessionId = "s1"): Reflection {
   return {
@@ -106,8 +110,16 @@ describe("reflections", () => {
   it("remembers which sessions were shared", () => {
     reflections.markShared(["s1", "s1", "s2"], new Date("2026-10-10T21:42:00Z"))
     expect(reflections.getSnapshot().shared).toEqual([
-      { sessionId: "s2", sharedAt: "2026-10-10T21:42:00.000Z" },
       { sessionId: "s1", sharedAt: "2026-10-10T21:42:00.000Z" },
+      { sessionId: "s2", sharedAt: "2026-10-10T21:42:00.000Z" },
     ])
+  })
+
+  it("keeps the newest sessions' marks when one share passes the limit", () => {
+    const ids = Array.from({ length: SHARED_LIMIT + 10 }, (_, n) => `m${n}`)
+    reflections.markShared(ids)
+    expect(reflections.getSnapshot().shared.map((m) => m.sessionId)).toEqual(
+      ids.slice(0, SHARED_LIMIT)
+    )
   })
 })

@@ -457,30 +457,6 @@ export const LIMIT_ROWS: ReadonlyArray<LimitRow> = [
     read: () => shelfCount("topik"),
   },
   {
-    id: "stops",
-    concern: "phone",
-    words: PHONE_LIMITS.stops,
-    unit: "count",
-    opens: page("/sessions"),
-    sources: [`${WWW}/session-stop/index.ts#STOP_LIMIT`],
-    read: async (): Promise<LimitCount> => {
-      const { allStops, STOP_LIMIT } = await import("@/lib/session-stop")
-      return { kept: allStops().length, limit: STOP_LIMIT }
-    },
-  },
-  {
-    id: "sessionPaths",
-    concern: "phone",
-    words: PHONE_LIMITS.sessionPaths,
-    unit: "count",
-    opens: page("/sessions"),
-    sources: [`${WWW}/session-stop/index.ts#STOP_LIMIT`],
-    read: async (): Promise<LimitCount> => {
-      const { allPathCounts, STOP_LIMIT } = await import("@/lib/session-stop")
-      return { kept: allPathCounts().length, limit: STOP_LIMIT }
-    },
-  },
-  {
     id: "jobDigests",
     concern: "phone",
     words: PHONE_LIMITS.jobDigests,
@@ -538,6 +514,24 @@ export const LIMIT_ROWS: ReadonlyArray<LimitRow> = [
       return {
         kept: await shelfBytes(voiceHomeAudio()),
         limit: VOICE_HOME_MAX_BYTES,
+      }
+    },
+  },
+  {
+    id: "setAsideOwed",
+    concern: "home",
+    words: HOME_LIMITS.setAsideOwed,
+    unit: "count",
+    opens: none("setAsideOwed"),
+    sources: [`${WWW}/voice-home/model.ts#ASIDE_OWED_MAX`],
+    read: async (): Promise<LimitCount> => {
+      const [{ phoneVoiceHome }, { ASIDE_OWED_MAX }] = await Promise.all([
+        import("@/lib/voice-home"),
+        import("@/lib/voice-home/model"),
+      ])
+      return {
+        kept: phoneVoiceHome().getSnapshot().aside.owed.length,
+        limit: ASIDE_OWED_MAX,
       }
     },
   },

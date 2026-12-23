@@ -8,8 +8,9 @@ import type { Soundbite } from "@some-ui/soundbites"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { handOff, shareAgentExport } from "@/lib/agent-export"
+import { notKeptSaid } from "@/lib/not-kept"
 import type { Reflection } from "@/lib/session-reflection"
-import { reflections } from "@/lib/session-reflection"
+import { reflections, SHARED_LIMIT } from "@/lib/session-reflection"
 import { storeEffect } from "@/lib/session-stop"
 
 const written = vi.hoisted(() => new Map<string, string>())
@@ -330,6 +331,18 @@ describe("shareAgentExport", () => {
     expect(reflections.getSnapshot().shared.map((m) => m.sessionId)).toContain(
       S1
     )
+  })
+
+  it("says the shared marks are about to pass their limit before any is made (#2122)", async () => {
+    const other = (n: number): string => `other-${String(n)}`
+    reflections.markShared(
+      Array.from({ length: SHARED_LIMIT - 1 }, (_, n) => other(n))
+    )
+    const { sent } = await shareAgentExport(soundbites, NOW)
+    expect(sent.length).toBeGreaterThan(0)
+    expect(notKeptSaid.getSnapshot()).toEqual(["sharedFull"])
+    const marked = reflections.getSnapshot().shared.map((m) => m.sessionId)
+    expect(marked).toContain(other(0))
   })
 
   // AE1: a recording's file names its session apart from every other's.

@@ -1,7 +1,8 @@
 /**
  * What the app says when this device wouldn't keep something its own screen
- * has no place to say (#2122): what isn't kept, and what that means for the
- * person. One pure table, in the person's terms.
+ * has no place to say, or when a list has no room left and its oldest goes
+ * next (#2122): what it is, and what that means for the person. Pure tables,
+ * in the person's terms.
  */
 import type { NotKept } from "@some-ui/intent-kit"
 
@@ -34,3 +35,20 @@ export const NOT_KEPT_WORDS: Readonly<Record<NotKept, string>> = {
   usage:
     "This device couldn't keep its notes on how the app is used. Nothing you made is affected.",
 }
+
+/**
+ * Each full list whose oldest goes next, said before one does.
+ * The other lists that drop their oldest lose nothing home or a total doesn't
+ * keep, or hold the app's own counts: Settings' limits say those (C2821).
+ */
+export type AtLimit = "sharedFull" | "setAsideFull"
+
+export const AT_LIMIT_WORDS: Readonly<Record<AtLimit, string>> = {
+  sharedFull:
+    "This device remembers the last 50 sessions whose reflections you shared. Past that, the oldest stop saying shared on their cards. No reflection is deleted.",
+  setAsideFull:
+    "Home hasn't been told yet of at least 450 recordings you set aside. Past 500, it is never told of the oldest ones that have left this device, so it may go on using them.",
+}
+
+/** The words for anything the shell says. */
+export const SAID_WORDS = { ...NOT_KEPT_WORDS, ...AT_LIMIT_WORDS }

@@ -9,10 +9,10 @@
  * whether that matters.
  *
  * A `put` at the limit makes room by dropping the oldest, so it answers
- * `at-limit` (`Put`) from the write that fills the list on. The aim is that
- * each caller says so before the first one goes, or says why it never
- * reaches the limit (paulgsc/some-ui#2122, SM3); session stops, path counts
- * and shared marks don't yet. `limit` is at least 1.
+ * `at-limit` (`Put`) from the write that fills the list on. Each caller says
+ * so before the first one goes (`lib/not-kept`'s `tellAtLimit`), or leaves it
+ * to the list's row on Settings' limits (C2821;
+ * paulgsc/some-ui#2122, SM3). `limit` is at least 1.
  */
 import type { Kept } from "@some-ui/core-utils"
 import {

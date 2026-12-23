@@ -258,15 +258,30 @@ export const reflections = {
     changed()
   },
 
-  /** These sessions' reflections went out in the whole export's share. */
+  /**
+   * Whether marking these sessions shared leaves the list with no room, or
+   * takes the oldest marks' places.
+   */
+  sharingFills(sessionIds: ReadonlyArray<string>): boolean {
+    const marked = marks.read().map((m) => m.sessionId)
+    return new Set([...marked, ...sessionIds]).size >= SHARED_LIMIT
+  },
+
+  /**
+   * These sessions' reflections went out in the whole export's share. Given
+   * newest first, as the list is, and marked from the oldest, so that past
+   * `SHARED_LIMIT` the oldest marks are the ones that go.
+   */
   markShared(sessionIds: ReadonlyArray<string>, at: Date = new Date()): void {
-    const refused = [...new Set(sessionIds)].filter(
-      (sessionId) =>
-        marks.put(
-          { sessionId, sharedAt: at.toISOString() },
-          (m) => m.sessionId === sessionId
-        ) === "unwritable"
-    )
+    const refused = [...new Set(sessionIds)]
+      .reverse()
+      .filter(
+        (sessionId) =>
+          marks.put(
+            { sessionId, sharedAt: at.toISOString() },
+            (m) => m.sessionId === sessionId
+          ) === "unwritable"
+      )
     if (refused.length > 0) reportNotKept("shared")
     changed()
   },

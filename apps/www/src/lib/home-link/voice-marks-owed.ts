@@ -16,9 +16,10 @@
  * `earlier` take owes none: home has no such mark, and an earlier take is
  * still the owner's record.
  */
+import { tellAtLimit } from "@/lib/not-kept"
 import { phoneVoiceHome } from "@/lib/voice-home"
 import type { AsideMark } from "@/lib/voice-home/model"
-import { ASIDE_OWED_MAX } from "@/lib/voice-home/model"
+import { ASIDE_OWED_MAX, ASIDE_OWED_TOLD } from "@/lib/voice-home/model"
 
 import type { Candidate } from "./voice-candidates"
 import { readNow } from "./voice-candidates"
@@ -60,7 +61,8 @@ function standingsRead(
  * whose copy neither waits nor is held is forgotten, since it left the
  * phone before home had it and no mark of it can be taken; and past
  * `ASIDE_OWED_MAX`, the oldest marks of notes that left the phone are
- * dropped, so a home that never takes a mark leaves the record bounded.
+ * dropped, so a home that never takes a mark leaves the record bounded. The
+ * shell says so before that, from `ASIDE_OWED_TOLD` (`tellAtLimit`).
  */
 export function settleMarks(listed: ReadonlyArray<Candidate>): void {
   const home = phoneVoiceHome()
@@ -78,6 +80,7 @@ export function settleMarks(listed: ReadonlyArray<Candidate>): void {
   // holding them or not: a home without the set-aside route never takes
   // one. A mark whose note is on the phone, or waits to go home, stays.
   const kept = home.getSnapshot()
+  if (kept.aside.owed.length >= ASIDE_OWED_TOLD) tellAtLimit("setAsideFull")
   const over = kept.aside.owed.length - ASIDE_OWED_MAX
   if (over <= 0) return
   const waiting = new Set(kept.waiting.map((note) => note.id))
