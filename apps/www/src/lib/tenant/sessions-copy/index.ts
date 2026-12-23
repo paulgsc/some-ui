@@ -9,12 +9,13 @@
  * **Per account.** The device never learns an account's id, so the receipt
  * records the ids minted for each device session's copies, and asks the
  * account in use: `GET /sessions/:id` answers 404 for another account's
- * session. A second press for one account copies nothing new; a press under
- * another account copies again.
+ * session. A second press for one account copies nothing new, but as SCF1
+ * says; a press under another account copies again.
  *
  * **Kept current.** A copy is made once, but a session can move on after it
  * (planned when copied, finished later; renamed). A press that finds the
- * account's copy no longer matching the device patches it to match, so the
+ * account's copy no longer matching the device patches it to match (one that
+ * finished otherwise is left, SCF1), so the
  * account never keeps a stale one and the phone can let its own go.
  *
  * **Dated where it was made.** A create sends the session's `createdAt`,
@@ -42,6 +43,32 @@
  * copy. A home that predates paulgsc/server#630 dates a copy on arrival, so
  * there a lost create is made again: a duplicate, never another session's
  * record patched over.
+ *
+ * **Never over another phone's finish.** A phone set up from another's
+ * backup holds its sessions and its receipt, so both can finish one session
+ * and find one copy: a copy finished otherwise is left, and this device's
+ * session copied beside it.
+ *
+ * SCF1 (promise):
+ * - Claim: a copy never writes over a session in the account that finished
+ *   (`completedAt`, `finalElapsedMs`) otherwise than the device's session it
+ *   is made from; and once the receipt names that session's own copy, no
+ *   later copy makes another unless one of the two finishes otherwise after
+ *   it.
+ * - Family: how the account's session is found (a complete receipt entry, an
+ *   incomplete one, the id an unanswered create named, the account's answer
+ *   to a create, by content) × what differs there (when it finished, how
+ *   long it ran, both, anything else) × when the other finish reaches the
+ *   account (before the plan, between it and the write) × how often it is
+ *   copied.
+ * - Tolerance: one that hasn't finished in the account is caught up,
+ *   whichever phone changed it last. A finish that reaches the account
+ *   between the last read of its session and the write that follows at once
+ *   is written over: only the account could refuse that write (#4242). A
+ *   session finished again here after its copy is kept twice; so is one not
+ *   finished here whose copy was finished in the account, once each time a
+ *   copy finishes there and it is copied again.
+ * - Proof: "SCF1" in `index.test.ts`.
  *
  * It deletes nothing, locally or remotely. The receipt is
  * `lib/tenant/copy-receipt`'s, which forgets a session's entries once it has
@@ -91,6 +118,17 @@ export type TransferOutcome =
   | { readonly kind: "not-on-account" }
   /** Another tab is copying right now; nothing was planned or sent. */
   | { readonly kind: "busy" }
+
+/**
+ * Whether `there`, a session of the account the receipt or its content says
+ * is `session`'s copy, finished otherwise than `session` did (SCF1). Any
+ * other difference (a rename, a finish not sent yet) is this device's to
+ * catch up.
+ */
+const isTaken = (session: SessionRecord, there: SessionRecord): boolean =>
+  there.completedAt != null &&
+  (!sameStamp(session.completedAt, there.completedAt) ||
+    (session.finalElapsedMs ?? null) !== (there.finalElapsedMs ?? null))
 
 /** What `create` is given, which is what a copy made from it still carries. */
 function sameContent(a: SessionRecord, b: SessionRecord): boolean {
@@ -148,7 +186,7 @@ export async function planTransfer(
         continue
       }
       const there = await remote.get(copy.remoteId)
-      if (there === null) continue
+      if (there === null || isTaken(session, there)) continue
       if (copy.complete) {
         if (sameRecord(session, there)) complete = true
         else unfinished = copy.remoteId
@@ -158,7 +196,8 @@ export async function planTransfer(
     }
     if (!complete && unfinished === null && own !== undefined) {
       // A create named its id and nobody heard back: home holds it, or not.
-      if (!claimed.has(own) && (await remote.get(own)) !== null) {
+      const there = claimed.has(own) ? null : await remote.get(own)
+      if (there !== null && !isTaken(session, there)) {
         claimed.add(own)
         unfinished = own
       }
@@ -171,6 +210,7 @@ export async function planTransfer(
         (candidate) =>
           !claimed.has(candidate.id) &&
           !named.has(candidate.id) &&
+          !isTaken(session, candidate) &&
           sameContent(session, candidate) &&
           // A session is dated where it was made (#630), so this is never
           // the copy of another session with the same plan, one that has
@@ -285,13 +325,51 @@ export async function runTransfer(
     return named
   }
 
-  /** The server answered with an error status: nothing was created. */
-  const answeredNo = (localId: string): void => {
+  /** The attempt is over: refused, or answered with another's session. */
+  const forgetAttempt = (localId: string): void => {
     write(localId, (known) => known.filter((copy) => copy.remoteId !== null))
+  }
+
+  /** One create, its attempt kept until home answers. */
+  const create = async (session: SessionRecord): Promise<SessionRecord> => {
+    const named = attempting(session.id)
+    try {
+      return await remote.create({
+        ...(named === undefined ? {} : { id: named }),
+        name: session.name,
+        activities: session.activities,
+        scenes: session.scenes,
+        layoutMode: session.layoutMode,
+        createdAt: session.createdAt,
+      })
+    } catch (error) {
+      if (error instanceof FileHostResponseError) forgetAttempt(session.id)
+      throw error
+    }
+  }
+
+  /** `session` copied under an id of its own. */
+  const copyNew = async (session: SessionRecord): Promise<void> => {
+    let created = await create(session)
+    if (isTaken(session, created)) {
+      // Home answers a create under an id it holds with what it holds.
+      forgetAttempt(session.id)
+      created = await create(session)
+    }
+    // Written before the patch: a failure after this finishes this copy next
+    // time instead of creating a second.
+    remember(session.id, { remoteId: created.id, complete: false })
+    if (!isCurrent()) throw new StaleAuthorityError("a transfer")
+    await remote.update(created.id, restoration(session))
+    remember(session.id, { remoteId: created.id, complete: true })
   }
 
   const steps: Array<() => Promise<void>> = [
     ...plan.finish.map(({ session, remoteId }) => async (): Promise<void> => {
+      // Read again: every step ahead of this one ran since the plan read it.
+      const there = await remote.get(remoteId)
+      if (!isCurrent()) throw new StaleAuthorityError("a transfer")
+      if (there !== null && isTaken(session, there)) return copyNew(session)
       // Adopted from the account's list, left unfinished by an earlier try,
       // or changed on the device since: it is this device session's copy
       // from here on, and now holds what the device does.
@@ -299,29 +377,7 @@ export async function runTransfer(
       await remote.update(remoteId, caughtUp(session))
       remember(session.id, { remoteId, complete: true })
     }),
-    ...plan.create.map((session) => async (): Promise<void> => {
-      const named = attempting(session.id)
-      let created: SessionRecord
-      try {
-        created = await remote.create({
-          ...(named === undefined ? {} : { id: named }),
-          name: session.name,
-          activities: session.activities,
-          scenes: session.scenes,
-          layoutMode: session.layoutMode,
-          createdAt: session.createdAt,
-        })
-      } catch (error) {
-        if (error instanceof FileHostResponseError) answeredNo(session.id)
-        throw error
-      }
-      // Written before the patch: a failure after this finishes this copy next
-      // time instead of creating a second.
-      remember(session.id, { remoteId: created.id, complete: false })
-      if (!isCurrent()) throw new StaleAuthorityError("a transfer")
-      await remote.update(created.id, restoration(session))
-      remember(session.id, { remoteId: created.id, complete: true })
-    }),
+    ...plan.create.map((session) => (): Promise<void> => copyNew(session)),
   ]
 
   for (const step of steps) {

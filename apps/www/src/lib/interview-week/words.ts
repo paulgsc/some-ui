@@ -70,7 +70,7 @@ const BUNDLE: BundleWords = {
   full: {
     title: "This phone has no room left for another take.",
     line: "Nothing was kept. Make room on this phone, then come back to it.",
-    // The desk has no count and keeps its audio once home has it: only the
+    // The desk has no count and lets nothing go to make room: only the
     // phone's room refuses a take, so its room is the key.
     page: "phoneStorage",
   },
@@ -319,7 +319,7 @@ export const INTERVIEW_WORDS = {
     unchanged:
       "Home already holds the week as it is. Say a card, or say one again, to send it again.",
     closed:
-      "The week closed at its deadline, so these takes can't count. They stay on this phone.",
+      "The week closed at its deadline, so these takes can't count. They are kept.",
   },
   notNear: {
     away: "Home is out of reach. The takes are kept here and go home when you're back in reach.",
@@ -343,6 +343,8 @@ export const INTERVIEW_WORDS = {
     holds: "This is the take you sent for this.",
     again:
       "You sent an earlier take for this. The one here goes when you send again.",
+    /** The take sent is another phone's, or one this phone no longer has (#4049). */
+    elsewhere: "The take sent for this isn't on this phone.",
   },
   /** After Send. */
   sent: {
@@ -403,6 +405,6 @@ export const INTERVIEW_WORDS = {
       `Home holds a send from ${weekday(at)} ${clock(at)} that isn't on this phone, so its takes can't be shown here.${mine === null ? "" : ` Your send from ${weekday(mine)} ${clock(mine)} is shown below.`}`,
     /** A send made on this phone that home's record says it didn't have by the deadline. */
     late: (at: string): string =>
-      `Your send from ${weekday(at)} ${clock(at)} didn't reach home before the deadline, so it doesn't count. It stays on this phone.`,
+      `Your send from ${weekday(at)} ${clock(at)} didn't reach home before the deadline, so it doesn't count. Its takes are kept.`,
   },
 } as const

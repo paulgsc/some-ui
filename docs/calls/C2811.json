@@ -1,0 +1,19 @@
+{
+  "id": "C2811",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "apps/www/src/lib/home-link/week-sends.ts",
+    "packages/voice-capture/src/lib/week-join.ts"
+  ],
+  "chose": "A phone that can't read home's record of an open week sends nothing of that week, and tries again at its next run (WJ1). The week's screen keeps saying the send is on this phone.",
+  "options": [
+    "Send nothing until home's record reads (chosen)",
+    "Send this phone's own answers anyway, which replaces whatever another phone sent"
+  ],
+  "gray": "Near a deadline, waiting can leave this phone's answers out of the final record; sending without looking can drop the other phone's. The owner would notice either.",
+  "undo": "Record a call that moves this one; have `sendWeeks` send `mine` when the record doesn't read.",
+  "refs": [
+    "#4049"
+  ]
+}

@@ -9,7 +9,7 @@
  * home's only once that hash is the phone's. A replay is answered
  * `unchanged`, so a note sent twice leaves one note on home. A `409` (other
  * audio under that id) or a `422` naming the note's fields is a refusal,
- * kept and never sent again. A `422` naming only the body means the bytes
+ * kept, and sent again only when asked or once home changes (VO4). A `422` naming only the body means the bytes
  * did not arrive (Android 7's native request sends none): not the note's
  * fault, so it ends the exchange and the note waits.
  * A `409` coded `deleted_for_good` is let go instead (`DeletedPort`, LA8).
@@ -48,6 +48,7 @@ import type { HomeCall, HomeExchanged } from "@some-ui/core-utils"
 import { readAs, refusalOf, unexpectedAnswer } from "@some-ui/core-utils"
 import { z } from "zod"
 
+import { GONE_WHY } from "./model"
 import type { NoteAnswered, VoiceHomeState, VoiceOf, VoiceOut } from "./model"
 
 /** Home's ceiling for one note (`voice_repo::NOTE_CEILING`). */
@@ -67,7 +68,9 @@ export type VoiceHomePort = {
 
 /**
  * How this phone lets go of a note home answers deleted for good: home's
- * word that the owner deleted it, whose answer this phone never heard (LA8). `letGo` is the
+ * word that the owner deleted it, whose answer this phone never heard (LA8),
+ * or, of an interview take, that its recording went at its week's close,
+ * which `letGo` tells apart (IA2, `lib/home-link/went-at-close`). `letGo` is the
  * delete path's own let-go on a receipt (`letGoDeleted`), kind by kind;
  * `ready` says whether a kind's let-go can run in this launch: Studio's
  * and the soundbites' wait for their page to hand its store in, and every
@@ -138,7 +141,7 @@ export async function exchangeVoice(
         kind: "refused",
         id: note.id,
         note,
-        why: "its recording is gone from this phone",
+        why: GONE_WHY,
         because: "gone",
       })
       continue

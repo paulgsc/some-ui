@@ -123,7 +123,7 @@ describe("IncidentSession", () => {
     )
     expect(screen.getByText(FILE.title)).toBeTruthy()
     expect(
-      screen.getByText("You haven't played this session yet.")
+      screen.getByText("You haven't played this session on this phone yet.")
     ).toBeTruthy()
     expect(
       screen.getByRole("button", {

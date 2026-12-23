@@ -21,7 +21,8 @@
  * - **Nothing leaves before Send.** Each take is kept on the take pattern
  *   with `send: "on-confirm"`, waiting on the phone; Send adds the record,
  *   whole and dated, to the records kept, and only then lets go the takes it
- *   names (`send`'s `release`), and only those (`settle` too).
+ *   names, and each answer's take now that a record joined with another
+ *   phone's doesn't (`owed`), and only those (`send`'s `release`, `settle`).
  * - **One take per answer before Send.** Saying an answer again replaces
  *   its take: once the new one is kept, the one it replaced, which never
  *   left the phone, is deleted for good (`drop`). So, when the screen
@@ -71,7 +72,7 @@
  *   again needs something changed (`unchanged`). Once `closed`, nothing
  *   records, edits, deletes or sends: the screen reads back what was sent.
  */
-import { assertNever } from "@some-ui/core-utils"
+import { assertNever, canonicalJson } from "@some-ui/core-utils"
 
 import type { TakeEnded } from "./take-kit"
 import type { PatternTake } from "./take-pattern"
@@ -110,6 +111,13 @@ export type BundleDraft<I extends string = string> = {
   readonly overtaken?: Partial<Readonly<Record<I, ReadonlyArray<string>>>>
   /** Items left to come back to, in the order they were left. */
   readonly later: ReadonlyArray<I>
+  /**
+   * Takes Send let go that its record doesn't name, another phone's newer
+   * take answering in their place (#4049): kept here before they go, so one
+   * the phone couldn't let go is let go at the next opening, and is never
+   * deleted meanwhile. Absent when there are none.
+   */
+  readonly owed?: ReadonlyArray<string>
 }
 
 /** What a bundle is about: the types its spec fills in. */
@@ -389,11 +397,21 @@ export type BundleEvent<K extends BundleKind> =
   | { readonly type: "takes"; readonly takes: ReadonlyArray<PatternTake> }
   | { readonly type: "busy"; readonly busy: boolean }
   | { readonly type: "ended"; readonly ended: TakeEnded }
-  | { readonly type: "playing"; readonly take: string | null }
+  | {
+      readonly type: "playing"
+      readonly take: string | null
+      /** The last Play brought no audio. */
+      readonly missed?: true
+    }
   | { readonly type: "reach"; readonly reach: HomeReach }
   | { readonly type: "draftKept"; readonly kept: boolean }
   /** Send's outcome: the record as kept, or null when it couldn't be. */
   | { readonly type: "sentKept"; readonly record: K["record"] | null }
+  /** The records kept, read again: home's sync may have added one; null when they can't be read. */
+  | {
+      readonly type: "recordsKept"
+      readonly kept: ReadonlyArray<K["record"]> | null
+    }
   /** Delete all's outcome, with the next draft's id. */
   | ({
       readonly type: "deletedAll"
@@ -507,8 +525,8 @@ export function bundleMachine<K extends BundleKind>(
   const { items } = spec
 
   /** `draft` without its optional field `key`. */
-  function dropped(draft: D, key: "beside" | "unheard"): D {
-    const { id, at, typed, beside, unheard, overtaken, later } = draft
+  function dropped(draft: D, key: "beside" | "unheard" | "owed"): D {
+    const { id, at, typed, beside, unheard, overtaken, later, owed } = draft
     const answers: BundleDraft<I> = {
       id,
       at,
@@ -517,6 +535,7 @@ export function bundleMachine<K extends BundleKind>(
       ...(unheard === undefined || key === "unheard" ? {} : { unheard }),
       ...(overtaken === undefined ? {} : { overtaken }),
       later,
+      ...(owed === undefined || key === "owed" ? {} : { owed }),
     }
     return spec.withAnswers(draft, answers)
   }
@@ -533,6 +552,17 @@ export function bundleMachine<K extends BundleKind>(
   function currentTake(state: Read<K>, item: I): PatternTake | null {
     return currentTakeOf(state.takes, spec.answersOf(state.draft.id, item))
   }
+
+  /** The last of `kept` named by the draft `id`; null for none. */
+  const lastUnder = (
+    kept: ReadonlyArray<K["record"]>,
+    id: string
+  ): K["record"] | null =>
+    [...kept].reverse().find((record) => spec.idOf(record) === id) ?? null
+
+  /** The take that answers each item now, by id. */
+  const currentIds = (state: Read<K>): ReadonlyArray<string> =>
+    items.flatMap((item) => currentTake(state, item)?.id ?? [])
 
   /** Every take answering `item`, whatever its standing. */
   function takesOf(state: Read<K>, item: I): ReadonlyArray<PatternTake> {
@@ -656,7 +686,8 @@ export function bundleMachine<K extends BundleKind>(
    * then, sending again, something changed since the last Send.
    */
   function missing(
-    state: Pick<State, "draft" | "takes" | "at"> & Partial<Pick<State, "sent">>
+    state: Pick<State, "draft" | "takes" | "at"> &
+      Partial<Pick<State, "sent" | "recorded">>
   ): Missing<K> {
     const own = spec.missing(state.draft, state.at, answeredCount(state))
     if (own !== null) return own
@@ -671,6 +702,13 @@ export function bundleMachine<K extends BundleKind>(
       ...spec.named(record),
       ...(spec.carries?.(record) ?? []),
     ]
+    // A take now that no send named, one another phone's stands over, still
+    // has to go home.
+    const waits = items.some((item) => {
+      const take = currentTake(state, item)
+      return take?.waits === true && !(state.recorded ?? []).includes(take.id)
+    })
+    if (waits) return null
     const had = new Set(said(last))
     const has = said(next)
     return has.length === had.size && has.every((each) => had.has(each))
@@ -942,7 +980,8 @@ export function bundleMachine<K extends BundleKind>(
         if (state.playAll !== null) return hushed(state)
         const queue = items.flatMap((item) => {
           const take = currentTake(state, item)
-          return take === null ? [] : [take.id]
+          // One deleted for good has nothing to play.
+          return take === null || take.deleted !== undefined ? [] : [take.id]
         })
         const [first, ...rest] = queue
         if (first === undefined) return same(state)
@@ -1108,9 +1147,26 @@ export function bundleMachine<K extends BundleKind>(
         }
         return then(hushed(state), (quiet) => {
           const record = bundleRecord(quiet, event.at)
+          const named = namedBy([record])
+          // A take now that the record doesn't name, since another phone
+          // said its answer later (#4049), goes home beside it.
+          const owed = currentIds(quiet).filter((id) => !named.has(id))
+          // One an earlier Send still owes stays owed beside it.
+          const owing = [...new Set([...(quiet.draft.owed ?? []), ...owed])]
+          const draft =
+            owed.length === 0 ? quiet.draft : { ...quiet.draft, owed: owing }
           return {
-            state: quiet,
-            effects: [{ type: "send", record, takes: [...namedBy([record])] }],
+            state: { ...quiet, draft },
+            effects: [
+              ...(owed.length === 0
+                ? []
+                : [{ type: "keepDraft" as const, draft }]),
+              {
+                type: "send",
+                record,
+                takes: [...named, ...owed],
+              },
+            ],
           }
         })
       }
@@ -1180,15 +1236,13 @@ export function bundleMachine<K extends BundleKind>(
         }
         // A take a kept record names that still waits, waits on a Send that
         // kept the record and couldn't let it go: it goes now.
-        const named = namedBy(kept)
+        const named = new Set([...namedBy(kept), ...(draft?.owed ?? [])])
         const waiting = event.takes
           .filter((take) => take.waits === true && named.has(take.id))
           .map((take) => take.id)
         const settle: ReadonlyArray<Effect> =
           waiting.length === 0 ? [] : [{ type: "settle", takes: waiting }]
         const fresh = spec.fresh(event.id, event.at, context)
-        const lastUnder = (id: string): K["record"] | null =>
-          [...kept].reverse().find((record) => spec.idOf(record) === id) ?? null
         // Sent before the screen could clear it, the draft goes, unless it
         // stays open to be sent again.
         const sent =
@@ -1199,9 +1253,9 @@ export function bundleMachine<K extends BundleKind>(
         // A fresh draft already sent opens on what was sent; one that
         // resends opens on the screen before the cards, the last Send beside it.
         const done = spec.resends
-          ? lastUnder((resumed ?? fresh).id)
+          ? lastUnder(kept, (resumed ?? fresh).id)
           : resumed === null
-            ? lastUnder(fresh.id)
+            ? lastUnder(kept, fresh.id)
             : null
         const opened: State = {
           ...state,
@@ -1239,6 +1293,9 @@ export function bundleMachine<K extends BundleKind>(
         if (event.take === state.playing) return same(state)
         const next = { ...state, playing: event.take }
         // Play all: the take that played ended, so the next one plays.
+        // One that brought no audio ends it, so what its row says of it is
+        // heard, rather than each of the rest failing in turn.
+        if (event.missed === true) return same({ ...next, playAll: null })
         if (event.take === null && state.playAll !== null) {
           const [first, ...rest] = state.playAll
           return first === undefined
@@ -1258,28 +1315,69 @@ export function bundleMachine<K extends BundleKind>(
       }
       case "sentKept": {
         if (event.record === null) {
-          return same({ ...state, notice: "notSent" })
+          // Nothing was sent, so no take is owed home for it; one an earlier
+          // Send owes (`recorded`) still is.
+          const { owed } = state.draft
+          if (owed === undefined) return same({ ...state, notice: "notSent" })
+          const still = owed.filter((id) => state.recorded.includes(id))
+          const draft =
+            still.length === 0
+              ? dropped(state.draft, "owed")
+              : { ...state.draft, owed: still }
+          return {
+            state: { ...state, draft, notice: "notSent" },
+            effects: [{ type: "keepDraft", draft }],
+          }
         }
         return same({
           ...state,
           screen: "sent",
           sent: event.record,
-          recorded: [...state.recorded, ...spec.named(event.record)],
+          recorded: [
+            ...state.recorded,
+            ...spec.named(event.record),
+            ...(state.draft.owed ?? []),
+          ],
           modes: {},
           index: 0,
           notice: null,
         })
       }
-      case "deletedAll": {
-        if (!event.deleted) return same({ ...state, notice: "notDeleted" })
+      case "recordsKept": {
+        // The last send of this draft, joined with another phone's while the
+        // screen was open (#4228). Only what was sent changes: never the
+        // draft, a take or the screen.
+        const { screen, draft, sent } = state
+        if (!spec.resends || screen === "loading" || screen === "unreadable") {
+          return same(state)
+        }
+        const last = lastUnder(event.kept ?? [], draft.id)
+        if (last === null || canonicalJson(last) === canonicalJson(sent)) {
+          return same(state)
+        }
         return same({
           ...state,
-          draft: spec.fresh(event.id, event.at, state.context),
-          screen: "intro",
-          modes: {},
-          index: 0,
-          notice: "deletedAll",
+          sent: last,
+          recorded: [...new Set([...state.recorded, ...spec.named(last)])],
         })
+      }
+      case "deletedAll": {
+        if (!event.deleted) return same({ ...state, notice: "notDeleted" })
+        const fresh = spec.fresh(event.id, event.at, state.context)
+        // What an earlier Send still owes home was spared, and stays owed.
+        const { owed } = state.draft
+        const draft = owed === undefined ? fresh : { ...fresh, owed }
+        return {
+          state: {
+            ...state,
+            draft,
+            screen: "intro",
+            modes: {},
+            index: 0,
+            notice: "deletedAll",
+          },
+          effects: owed === undefined ? [] : [{ type: "keepDraft", draft }],
+        }
       }
       case "deleted": {
         return same({
@@ -1362,7 +1460,10 @@ export function bundleMachine<K extends BundleKind>(
     answered,
     answeredCount,
     canPlayAll: (state: Read<K>): boolean =>
-      items.some((item) => currentTake(state, item) !== null),
+      items.some((item) => {
+        const take = currentTake(state, item)
+        return take !== null && take.deleted === undefined
+      }),
     standsBeside: (state: Read<K>, item: I): boolean =>
       typedBeside(state, item) !== null,
     missing,

@@ -48,7 +48,7 @@ const BUNDLE: BundleWords = {
   full: {
     title: "This phone has no room left for another take.",
     line: "Nothing was kept. Make room on this phone, then come back to it.",
-    // The desk has no count and keeps its audio once home has it: only the
+    // The desk has no count and lets nothing go to make room: only the
     // phone's room refuses a take, so its room is the key.
     page: "phoneStorage",
   },
@@ -101,7 +101,10 @@ export type TicketStanding =
   | "open"
   | "said"
   | "sent"
-  /** Sent before, and said more since, on this phone (RR22). */
+  /**
+   * Sent before, with a take on this phone that hasn't gone: said since
+   * (RR22), or before a newer one from another phone (#4049).
+   */
   | "resaid"
   | "unanswered"
 
@@ -151,7 +154,7 @@ export const WEEK_WORDS = {
     open: "Not said",
     said: "Said, on this phone",
     sent: "Sent",
-    resaid: "Said more since, on this phone until you send",
+    resaid: "Sent, with another take on this phone until you send",
     unanswered: "Not answered",
   } satisfies Record<TicketStanding, string>,
   /** What a ticket's program did, in a word, once home ran it. */
@@ -177,14 +180,17 @@ export const WEEK_WORDS = {
     unsaidFirst: "Unsaid first",
     /** A point with no take; RR29 (#3257) words it "Going with the recommended". */
     notSaid: "Not said",
+    /** Sent, by a take that isn't on this phone (#4049). */
+    sent: "Sent",
     inWhole: "In the whole take",
     /** A point's line, folded: its number, for assistive tech. */
     open: (n: number, to: string): string => `Point ${n}: ${to}`,
     whole: "One take for the whole ticket",
     wholeLine:
       "Recorded before takes went point by point. Home weighs it as one take for the whole ticket, as before.",
-    count: (said: number, of: number): string =>
-      `${said} of ${of} ${of === 1 ? "point" : "points"} said · all on this phone until you send`,
+    /** `sent`, once the week was: some of them are home's then. */
+    count: (said: number, of: number, sent: boolean): string =>
+      `${said} of ${of} ${of === 1 ? "point" : "points"} said${sent ? "" : " · all on this phone until you send"}`,
     pointOf: (n: number, of: number): string => `Point ${n} of ${of}`,
     others: (n: number): string => `${n} other ${n === 1 ? "point" : "points"}`,
     opensAgain: "Opens again when you stop",
@@ -210,7 +216,7 @@ export const WEEK_WORDS = {
     unchanged:
       "Home already holds the week as it is. Say a ticket, or say one again, to send it again.",
     closed:
-      "The week closed at its deadline, so these takes can't count. They stay on this phone.",
+      "The week closed at its deadline, so these takes can't count. They are kept.",
   },
   /** Why the week is kept rather than sent, where home is out of reach. */
   notNear: {
@@ -236,6 +242,8 @@ export const WEEK_WORDS = {
     holds: "This is the take you sent for this ticket.",
     again:
       "You sent an earlier take for this ticket. The one here goes when you send again.",
+    /** The take sent is another phone's, or one this phone no longer has (#4049). */
+    elsewhere: "The take sent for this ticket isn't on this phone.",
   },
   /** After Send. */
   sent: {
@@ -271,7 +279,7 @@ export const WEEK_WORDS = {
       `Home holds a send from ${weekday(at)} ${clock(at)} that isn't on this phone, so its takes can't be shown here.${mine === null ? "" : ` Your send from ${weekday(mine)} ${clock(mine)} is shown below.`}`,
     /** A send made on this phone that home's record says it didn't have by the deadline. */
     late: (at: string): string =>
-      `Your send from ${weekday(at)} ${clock(at)} didn't reach home before the deadline, so it doesn't count. It stays on this phone.`,
+      `Your send from ${weekday(at)} ${clock(at)} didn't reach home before the deadline, so it doesn't count. Its takes are kept.`,
     unplayable: "This take isn't on this phone to play.",
   },
   card: CARD_WORDS,

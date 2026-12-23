@@ -28,8 +28,9 @@ import { sendStationMoves } from "./take-stations"
 import { phoneVideos, sendVideos } from "./videos"
 import { candidates } from "./voice-candidates"
 import { copyPasses, copyRunning, copySoon } from "./voice-copy"
-import { letGoDeleted, readyToLetGo } from "./voice-let-go"
+import { letGoDeleted, readyToLetGo, settleRefused } from "./voice-let-go"
 import { marksSendable } from "./voice-marks-owed"
+import { letGoRefused } from "./went-at-close"
 
 /**
  * The pairing this phone holds, as the voice record follows it (HP1,
@@ -110,7 +111,17 @@ export async function sendVoice(
     home.keeping,
     send,
     {
-      letGo: letGoDeleted,
+      // Home refuses a take it let go of at a week's close alike (IA2).
+      letGo: (of, ids) =>
+        letGoRefused(
+          send,
+          {
+            letGo: letGoDeleted,
+            settle: (went) => settleRefused(went, at.pairing),
+          },
+          of,
+          ids
+        ),
       ready: readyToLetGo,
       heldBack: home.deletedHeldBack,
     },

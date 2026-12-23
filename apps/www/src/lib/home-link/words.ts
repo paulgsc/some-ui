@@ -271,8 +271,36 @@ export const REFUSED = {
     "other-recording": "home keeps another recording under its name.",
     fields: "home couldn't read what it's about.",
   },
+  /** The same, naming what home couldn't read (`fieldsRefused`). */
+  fieldsNamed: (what: ReadonlyArray<string>): string =>
+    `home couldn't read ${what.join(" or ")}.`,
+  /** Each thing a note says of itself, by home's name for it (`why`). */
+  fields: {
+    of: "what kind of recording it is",
+    ref: "what it was recorded for",
+    at: "when it was recorded",
+    contentType: "its kind of sound file",
+    how: "how it was said",
+    scenario: "which moment it's about",
+    seq: "the number of the offer that was on screen",
+    strip: "the score that was on screen",
+    context: "the detail that was on screen",
+    watching: "whether you were watching",
+    started: "when you started talking",
+    offset: "how far this phone's clock is from home's",
+    mode: "how much the screen was set to show",
+    catalog: "which list of moments it's from",
+    unit: "which unit it's about",
+    unitSide: "which team it's about",
+    tz: "this phone's time zone",
+  },
   /** An earlier build's refusal, or a kind this build doesn't know. */
   unknownBecause: "home didn't take it.",
+  /** Said over any screen, once for each, until put away (VO4). */
+  notice: (n: number): string =>
+    `Home didn't take ${counted(n, "recording")}. ${n === 1 ? "It stays" : "They stay"} on this phone.`,
+  /** The notice's way to them. */
+  see: (n: number): string => (n === 1 ? "See it" : "See them"),
   tryAgain: "Try again",
   /** Tried again: it goes with the next send, copied or straight from where it was recorded. */
   retrying: "Goes again with the next send.",
@@ -280,8 +308,28 @@ export const REFUSED = {
     "Each stays listed here. To remove a recording for good, delete it where you recorded it.",
 } as const
 
+const FIELD_WORDS: ReadonlyMap<string, string> = new Map(
+  Object.entries(REFUSED.fields)
+)
+
+/**
+ * What home couldn't read of a note it refused for its fields, from home's
+ * own reason (`why`, "<field> <what is wrong>; …"), in the person's terms;
+ * one this build has no words for is left out.
+ */
+const fieldsRefused = ({ why }: VoiceRefusal): ReadonlyArray<string> => [
+  ...new Set(
+    why.split("; ").flatMap((each) => {
+      const words = FIELD_WORDS.get(each.split(" ")[0] ?? "")
+      return words === undefined ? [] : [words]
+    })
+  ),
+]
+
 /** Why home didn't take a note, in the person's terms. */
 export function refusedWhy(refusal: VoiceRefusal): string {
+  const what = refusal.because === "fields" ? fieldsRefused(refusal) : []
+  if (what.length > 0) return REFUSED.fieldsNamed(what)
   return refusal.because === undefined
     ? REFUSED.unknownBecause
     : REFUSED.because[refusal.because]

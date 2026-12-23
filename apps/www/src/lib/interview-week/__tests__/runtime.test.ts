@@ -11,6 +11,7 @@ import { inMemoryStorage } from "@some-ui/core-utils"
 import type { Prompter } from "@some-ui/shared"
 import { DEFAULT_PACE_WPM } from "@some-ui/shared"
 import type { HomeSent, HomeHolds } from "@some-ui/voice-capture"
+import { addStanding } from "@some-ui/voice-capture"
 import type { SimulatedPattern } from "@some-ui/voice-capture/testing"
 import { SPEAKING } from "@some-ui/voice-capture/testing"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -258,6 +259,60 @@ describe("the interview week on the phone (IW5)", () => {
       holds: null,
       unread: false,
     })
+  })
+
+  it("shows on the page open what the other phone answered, as home's sync keeps it, and moves nothing else (#4228)", async () => {
+    const storage = inMemoryStorage()
+    let heard = (): void => undefined
+    const on = phone(storage, {
+      onHomeHolds: (listener) => {
+        heard = listener
+        return (): void => undefined
+      },
+    })
+    on.run.dispatch({ type: "go", index: 0 })
+    await answer(on, "walk-me-through")
+    on.run.dispatch({ type: "review" })
+    on.run.dispatch({ type: "send" })
+    on.run.dispatch({ type: "back" })
+    await pass(60_000)
+    on.run.dispatch({ type: "go", index: 2 })
+    await answer(on, "why-now")
+    on.run.dispatch({ type: "review" })
+
+    const [mine] = interviewSent(storage).list() ?? []
+    const conflict = {
+      question: "conflict",
+      take: "theirs",
+      recordedAt: mine.at,
+    }
+    const joined = {
+      ...mine,
+      answers: [...mine.answers, conflict],
+      passed: mine.passed.filter((id) => id !== "conflict"),
+    }
+    addStanding(interviewSent(storage), joined, mine)
+    const before = on.run.bundle.getSnapshot()
+    heard()
+    const after = on.run.bundle.getSnapshot()
+    expect(after.sent).toEqual(joined)
+    expect(after).toEqual({
+      ...before,
+      sent: joined,
+      recorded: after.recorded,
+    })
+    expect(after.recorded).toEqual([...before.recorded, "theirs"])
+    // Heard again with nothing new, nothing is published.
+    heard()
+    expect(on.run.bundle.getSnapshot()).toBe(after)
+
+    on.run.dispatch({ type: "send" })
+    const last = interviewSent(storage).list()?.at(-1)
+    expect(last?.answers.map(({ question }) => question).sort()).toEqual([
+      "conflict",
+      "walk-me-through",
+      "why-now",
+    ])
   })
 
   it("stays open after a send: a card said again goes with what home holds of the rest", async () => {

@@ -33,7 +33,10 @@ import {
 } from "@/lib/topik-content"
 import { WEB_PANEL_KEYS } from "@/lib/web-surface"
 
-import { useHomeSessionFiles } from "./device-leetype-home-files"
+import {
+  leetypeFromHome,
+  useHomeSessionFiles,
+} from "./device-leetype-home-files"
 import {
   phoneKoreanAtHome,
   useHomeRoutineFiles,
@@ -91,6 +94,9 @@ const useSessionFilesFromHome =
     ? useHomeSessionFiles
     : (): undefined => undefined
 
+/** Only the app pairs with a home. */
+const LEETYPE_SESSIONS = ON_PHONE ? leetypeFromHome() : undefined
+
 /** What the player renders: the bound panels, and a note for a web one. */
 const PLAYER_PANELS = withWebOnlyNotes(PANELS, WEB_PANEL_KEYS)
 
@@ -104,11 +110,14 @@ export type LessonOpening = "next" | "menu"
 
 type SessionViewportProps = {
   session: SessionRecord
+  /** No layout editing: there is no record here to keep it in. */
+  readOnly?: boolean
   opening?: LessonOpening
 }
 
 export const SessionViewport = ({
   session,
+  readOnly = false,
   opening,
 }: SessionViewportProps): JSX.Element => {
   const activeLifetimes = useSceneLifetimes()
@@ -128,7 +137,7 @@ export const SessionViewport = ({
     onBind,
     onLeafResize,
     autosaveStatus,
-  } = useLiveLayoutEditor(session, activeLifetimes)
+  } = useLiveLayoutEditor(session, activeLifetimes, !readOnly)
 
   // The only layer with write authority over which session is live and
   // whether the editor needs exclusive control; a panel that cares reads them.
@@ -206,6 +215,7 @@ export const SessionViewport = ({
         },
         leetype: {
           takes: PHONE_SPOKEN_TAKES,
+          fromHome: LEETYPE_SESSIONS,
           // Read at render, as topik's hints are.
           sessionFiles:
             PHONE_SESSION_FILES !== undefined
@@ -228,7 +238,7 @@ export const SessionViewport = ({
     [effectiveLifetimes, sceneProps]
   )
 
-  const editable = !isMobile
+  const editable = !isMobile && !readOnly
 
   return (
     <div
@@ -251,7 +261,7 @@ export const SessionViewport = ({
             activeLifetimes={renderedLifetimes}
             componentRegistry={PLAYER_PANELS}
             collapseUnbound={editable ? !editMode : true}
-            onLeafResize={onLeafResize}
+            onLeafResize={readOnly ? undefined : onLeafResize}
           />
 
           {editable && editMode && (

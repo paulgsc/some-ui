@@ -94,7 +94,7 @@ export type Take = {
   /**
    * True once the take's audio may leave this phone, so no sweep reads it as
    * lost: on a desk whose audio leaves once home holds it (`audioLeaves`,
-   * Rust Rounds, RR6), once home holds it, the take then heard from home;
+   * Rust Rounds, RR6; both weeks, #3997), once home holds it, the take then heard from home;
    * on any desk, once home deleted it for good (`letGoDeleted`,
    * #2579), the take then heard from nowhere. Written before the audio goes
    * and never after; absent otherwise.
@@ -257,7 +257,7 @@ export function createTakes(ports: TakesPorts, limits: TakeLimits): PhoneTakes {
     const stored = ports.takes.remove(ids)
     if (stored) {
       if (last && ids.includes(last.id)) last = null
-      // Ignored: audio no take names is cleared by the next sweep.
+      // Ignored: its removal is noted, so the next sweep finishes one that failed.
       ports.audio.remove(ids).catch(() => undefined)
     }
     publish()
@@ -271,7 +271,6 @@ export function createTakes(ports: TakesPorts, limits: TakeLimits): PhoneTakes {
       now: ports.now,
       owner: ports.owner,
       deadlines: ports.deadlines,
-      // The desk's sweep clears what a failed listing leaves.
       keep: (take, line, done) => {
         const id = ports.newId()
         const forItem = takingItem

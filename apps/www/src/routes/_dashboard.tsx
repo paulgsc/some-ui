@@ -55,6 +55,7 @@ import {
 import { NotKeptNotice } from "@/components/not-kept-notice"
 import { PageBody } from "@/components/page-body"
 import { ProvenanceStrip } from "@/components/provenance-strip"
+import { RefusedNotice } from "@/components/refused-notice"
 import { RoomPages } from "@/components/room-pages"
 import { DeviceStoragePrompt } from "@/components/settings/device-storage"
 import { SiteLauncher } from "@/components/site-launcher"
@@ -255,6 +256,9 @@ const DashboardLayout = (): JSX.Element => {
             {import.meta.env.VITE_DEVICE_BACKEND === "true" && <SignInWatch />}
             {/* What this device wouldn't keep, from any screen (#2122). */}
             <NotKeptNotice />
+            {import.meta.env.VITE_DEVICE_BACKEND === "true" && (
+              <RefusedNotice />
+            )}
             {!bareViewport && (
               <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
                 {!MOBILE_APP && <SidebarTrigger />}

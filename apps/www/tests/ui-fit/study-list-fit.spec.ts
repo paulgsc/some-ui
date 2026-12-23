@@ -75,6 +75,22 @@ test.describe("the study list fits the phone", () => {
           .click()
         await expect(page.getByRole("dialog")).toBeVisible()
         await sheetFits(page, `${fixture}, its menu`)
+        await expect(
+          page.getByRole("button", { name: "Let it go" })
+        ).toBeVisible()
+        await page.keyboard.press("Escape")
+        await expect(page.getByRole("dialog")).toHaveCount(0)
+
+        // Another phone's: a copy to study again, and nothing here to let go.
+        await page
+          .getByRole("button", { name: /^More for Morning drill 4$/ })
+          .click()
+        await expect(
+          page.getByRole("button", { name: "Duplicate" })
+        ).toBeVisible()
+        await expect(
+          page.getByRole("button", { name: "Let it go" })
+        ).toHaveCount(0)
       })
     }
   }

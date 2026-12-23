@@ -6,7 +6,7 @@
  * once that record is in storage: otherwise the copy goes and the note is
  * offered again while its own screen still has it. A copy goes once home
  * holds its note: the copy of a note home refused stays, since it may be
- * the only one. `sweep` clears a copy the record never named.
+ * the only one. `sweep` finishes letting go of a copy (SWP1).
  *
  * The same record keeps the set-aside marks owed to home (`owe`, MIC2) and
  * hands the ones due to `lib/home-link/set-aside` (`marks`). A mark storage
@@ -24,6 +24,7 @@ import type { BlobShelf } from "@some-ui/voice-capture"
 import { ShelfFullError } from "@some-ui/voice-capture"
 
 import type { Pairing } from "@/lib/home-link/model"
+import { letGoNoted } from "@/lib/sound-let-go"
 
 import type { DeletedPort, Encoded, VoiceHomePort } from "./home"
 import type {
@@ -98,6 +99,13 @@ export type VoiceHome = {
    * it stays refused, as before the ask. Nothing for any other note.
    */
   unretry: (id: string) => void
+  /**
+   * Home said which version it runs: each note another one refused for its
+   * fields is tried again, as `retry` does (VO4).
+   */
+  homeIs: (version: string) => void
+  /** The person put away the notice that home didn't take `ids`. */
+  told: (ids: ReadonlyArray<string>) => void
   /** What `./home`'s exchange reads and answers through. */
   keeping: VoiceHomePort
   /** The notes home answered deleted for good that this launch holds back. */
@@ -124,7 +132,7 @@ export type VoiceHome = {
   drop: (ids: ReadonlyArray<string>) => void
   /** What `lib/home-link/set-aside`'s marks read and answer through. */
   marks: AsidePort
-  /** Clears copies the record names neither waiting nor refused. Best effort. */
+  /** Finishes letting go of copies whose removal was cut short (SWP1). */
   sweep: () => void
   /**
    * Follows the pairing `pairing` says, from now on (HP1): the home link's
@@ -150,7 +158,8 @@ function owes(record: VoiceHomeState, id: string): boolean {
 }
 
 export function createVoiceHome(ports: VoiceHomePorts): VoiceHome {
-  const { storage, shelf } = ports
+  const { storage } = ports
+  const shelf = letGoNoted(() => storage, "voice-home", ports.shelf)
   const opened =
     storage === null
       ? null
@@ -178,7 +187,7 @@ export function createVoiceHome(ports: VoiceHomePorts): VoiceHome {
       writable &&
       writeRecord(storage, STORAGE_KEY, JSON.stringify(next), parseVoiceHome)
     // A copy the record cannot name for good is no copy: a later launch
-    // would sweep it while the person may have let the note go. A mark the
+    // would never send it, though the person may have let the note go. A mark the
     // record cannot keep is owed nowhere, and Let go sets nothing aside.
     if (!kept && (event.kind === "copied" || event.kind === "aside")) {
       return false
@@ -190,6 +199,8 @@ export function createVoiceHome(ports: VoiceHomePorts): VoiceHome {
   }
 
   const copying = new Set<string>()
+  /** Why notes were refused, as the log has it this launch. */
+  const logged = new Set<string>()
   /** The notes going straight from their own store (VO3), by id. */
   let straight: ReadonlyMap<string, StraightNote> = new Map()
   /** Those still to send (`goingStraight`), each with its store's audio. */
@@ -236,7 +247,14 @@ export function createVoiceHome(ports: VoiceHomePorts): VoiceHome {
         // The same audio a refusal's copy already holds is that copy: never
         // written again, nor taken away when the record can't be kept.
         if (kept === null) await shelf.put(note.id, audio)
-        if (apply({ kind: "copied", note })) return "copied"
+        if (apply({ kind: "copied", note })) {
+          // Home came to hold it while this copy was made: it goes at once.
+          if (state.held.includes(note.id)) {
+            // Ignored: its removal is noted, so `sweep` finishes one that failed.
+            await shelf.remove([note.id]).catch(() => undefined)
+          }
+          return "copied"
+        }
         if (kept === null) await shelf.remove([note.id])
         return "unkept"
       } catch (error) {
@@ -264,6 +282,12 @@ export function createVoiceHome(ports: VoiceHomePorts): VoiceHome {
     },
     unretry(id): void {
       apply({ kind: "unretried", id })
+    },
+    homeIs(version): void {
+      apply({ kind: "home-is", version })
+    },
+    told(ids): void {
+      apply({ kind: "told", ids })
     },
     deletedHeldBack: new Map(),
     keeping: {
@@ -300,10 +324,21 @@ export function createVoiceHome(ports: VoiceHomePorts): VoiceHome {
             ? { ...answer, at: new Date(ports.now()).toISOString() }
             : answer
         )
+        // The row says why in words; the log, home's own (#4250), once a
+        // launch for each reason: a batch refused alike is one line.
+        if (answer.kind === "refused" && !logged.has(answer.why)) {
+          logged.add(answer.why)
+          reportFailure({
+            port: "voice notes (one that won't go home)",
+            error: {
+              ...toIntentError(new Error(answer.why)),
+              summary: `A ${answer.note?.of ?? "voice"} note won't go home: ${answer.why}`,
+            },
+          })
+        }
         // Only once this pairing's home holds it (HP1).
         if (answer.kind === "held" && state.held.includes(answer.id)) {
-          // Ignored: a copy home holds is named by no record once this step
-          // is kept, so the next `sweep` clears one that fails to go.
+          // Ignored: its removal is noted, so `sweep` finishes one that failed.
           shelf.remove([answer.id]).catch(() => undefined)
         }
       },
@@ -345,15 +380,10 @@ export function createVoiceHome(ports: VoiceHomePorts): VoiceHome {
     },
     sweep(): void {
       shelf
-        .ids()
-        .then((ids) => {
-          const named = new Set(
-            [...state.waiting, ...state.refused].map(({ id }) => id)
-          )
-          return shelf.remove(
-            ids.filter((id) => !named.has(id) && !copying.has(id))
-          )
-        })
+        .finish(() => [
+          ...[...state.waiting, ...state.refused].map(({ id }) => id),
+          ...copying,
+        ])
         .catch((error: unknown) => {
           reportFailure({
             port: "voice copy sweep",

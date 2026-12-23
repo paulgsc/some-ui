@@ -340,7 +340,9 @@ declared (checked by reading every call site and by the tests named).
   `useCopyDeviceSessions` and `copyDeviceSessionsAndRefresh`. That button says
   what will be sent and to which account, takes a second press, and copies each
   session to the account in use at most once: the receipt records the ids the
-  server answered with, and the account is asked whether it still holds them. A create
+  server answered with, and the account is asked whether it still holds them (one
+  the account holds with another finish is left as it is, and the session copied
+  beside it: SCF1, `lib/tenant/sessions-copy`). A create
   whose answer was lost is recorded before it is sent and, on the next press,
   looked for in the account (a session with the same name, layout, activities
   and scenes that no receipt entry claims and no attempt named) and adopted
@@ -617,7 +619,15 @@ declared (checked by reading every call site and by the tests named).
   and its `keep`, a read on its own: one `GET /rust-weeks/:id/record` or
   `GET /interview-weeks/:id/record` each time a closed week opens, sending
   nothing of the phone's but the week's id, never asked again in that
-  opening; RR30), the routine's replies to what the owner said on a Rust
+  opening; RR30), the sessions other phones played of LeetType and of Rust
+  Rounds' cards (`lib/home-link/leetype-copy` and
+  `lib/home-link/round-log-copy`, over `lib/home-link/listed-copy`, through
+  `lib/home-link/logs-read`'s `keep`: one `GET /leetype/sessions` as LeetType
+  opens, or `GET /rust-round-log/sessions` as Rust Rounds opens, and again
+  each time the app comes back to the front while it is open, then one `GET`
+  of each session listed that this phone neither played nor has read as it
+  is now, at most `A_READ` a read, held while home is away (AW1), sending nothing of the phone's but the id home listed; HS4, #4050),
+  the routine's replies to what the owner said on a Rust
   Rounds week's readings (`@some-ui/rust-rounds`' week, through
   `week-record`'s `askRustWeekReplies` and its `keep`, a read on its own: one
   `GET /rust-weeks/:id/replies` for each of the open week and the one before
@@ -682,7 +692,10 @@ declared (checked by reading every call site and by the tests named).
   The phone lets go of its own copy of each note home answered with a
   receipt (`letGoDeleted`), and of each the voice run's `PUT` finds home
   refusing as deleted for good (a `409` coded `deleted_for_good`: a delete
-  whose answer this phone never heard), by the same `letGoDeleted` once
+  whose answer this phone never heard; for an interview take, only once one
+  `GET /voice-notes/kept` naming it doesn't list it, since home refuses alike
+  one whose recording alone it let go of at its week's close, which stays
+  here, IA2, `lib/home-link/went-at-close`), by the same `letGoDeleted` once
   Studio's store is handed in, the note held back unsent until then, and
   for the rest of the launch once its let-go fails, the voice record
   keeping it waiting so a later launch tries again (`lib/voice-home/home`'s
@@ -711,7 +724,9 @@ declared (checked by reading every call site and by the tests named).
   screens mount (AR1), a closed week's read of its record (RR30), a Rust
   Rounds week's read of its replies (RR40), Clock's
   read of every phone's signals as a Clock screen opens, the day turns or
-  the time zone changes (C2253) and the
+  the time zone changes (C2253), the study screens' read of every phone's
+  finished sessions, a read on its own, as one opens or the app comes back
+  to the front (C2840) and the
   marks' ask whether home works
   with this build is sent when the app or Settings
   opens, on resume, on a timer or on a network change: making the runtime
@@ -759,8 +774,24 @@ declared (checked by reading every call site and by the tests named).
   `lib/home-link/call-videos.ts`, `lib/home-link/renders.ts`,
   `lib/home-link/previews.ts`, `lib/home-link/episode-notes-read.ts`,
   `lib/home-link/cards-essays.ts`, `lib/home-link/clips.ts`,
-  `lib/home-link/aph.ts` (AR1), `lib/home-link/week-record.ts` (RR30, RR40) and
-  `lib/home-link/clock-read.ts` (C2253);
+  `lib/home-link/aph.ts` (AR1), `lib/home-link/week-record.ts` (RR30, RR40),
+  `lib/home-link/clock-read.ts` (C2253),
+  `lib/home-link/logs-read.ts` (HS4) and
+  `lib/home-link/sessions-read.ts` (C2840);
+  one that has `logs-read.ts` send anything but one `GET` of
+  `/leetype/sessions`, `/leetype/sessions/:session/events`,
+  `/rust-round-log/sessions` or `/rust-round-log/sessions/:id` per ask,
+  naming only a session home listed, lets anything but
+  `lib/home-link/leetype-copy.ts` and `lib/home-link/round-log-copy.ts` call
+  it, or has either ask but as LeetType opens on the phone
+  (`@some-ui/leetype`'s `components/leetype`) or Rust Rounds does
+  (`_apk/rust-rounds.tsx`), or as the app comes back to the front while it is
+  open (HS4);
+  one that has `sessions-read.ts` send anything but one `GET /sessions` per
+  ask, lets anything but `lib/study-sessions/home.ts` call it, or has
+  `refreshHomeSessions` ask but as a study screen opens
+  (`lib/study-sessions/device-hooks`'s `useHomeRead`, which only
+  `useStudySessions` and `useHomeStudySession` call) or the app comes back to the front (TWP1);
   one that has `clock-read.ts` send anything but one `GET` of
   `/clock/records?from=&until=` per ask, naming only the days asked about,
   lets anything but `lib/clock/home-records.ts` call it, or has
@@ -849,7 +880,8 @@ declared (checked by reading every call site and by the tests named).
   call `look`, `keepFromHome` or `keepManyFromHome` but on a press; one that has
   `kept-read.ts` send anything but one `GET` of `keptPath(of, note)` per ask and,
   on the overview alone, one `GET /subjects/me/kept`, lets
-  anything but `lib/my-data` read it, or has `lib/my-data` ask it but when a
+  anything but `lib/my-data` read it (the voice lane and both weeks' name
+  `keptPath` for a request of their own, IA1, IA2, LA15), or has `lib/my-data` ask it but when a
   My data page opens or is dragged down, or after a delete's receipt but through `refreshShown`
   (`lib/my-data/runtime.ts`), or has `refreshShown` ask while no page reads
   the snapshot, or ask again but while the link is
@@ -888,7 +920,7 @@ declared (checked by reading every call site and by the tests named).
   sends from `createHomeLink` or `load`, or, outside LA15's watch,
   Korean's look, the idea screen's ask for a take's words, My data's
   reads, Ideas on home's reads, Takes on home's reads, Studio's feed videos'
-  list and a Rust Rounds week's replies, from a `useEffect`, a timer, a `visibilitychange` or
+  list, the logs' copies' reads (HS4) and a Rust Rounds week's replies, from a `useEffect`, a timer, a `visibilitychange` or
   `online` listener; one that retries a failed home request, or queues one
   for later, outside LA15; one that lets the clear start without its
   confirm, or drops the count or the host from that confirm; one that has
@@ -940,7 +972,9 @@ declared (checked by reading every call site and by the tests named).
   backup rule file, removes `android:fullBackupContent` or
   `android:dataExtractionRules` from the manifest, or renames
   `HomeCredentialPlugin.PREFS` without them.
-- _Scope:_ `apps/www/src` (the phone build), `apps/mobile/android`, and
+- _Scope:_ `apps/www/src` (the phone build), `apps/mobile/android`,
+  `packages/ui/leetype/src/components/leetype/index.tsx` (when LeetType asks
+  for the sessions other phones played), and
   `packages/ui/soundbites/src/lib/idea/hearing.ts` (when the idea screen asks)
   and `packages/ui/soundbites/src/lib/idea/on-home.ts` (when Ideas on home
   reads and writes), `packages/ui/soundbites/src/lib/library/model.ts`
@@ -1109,11 +1143,12 @@ the phone, `sent` lists none before its release, and only a waiting take is
 deleted); and a take with no scene (`lib/library-takes`, ST32, #2590) as a
 Studio note named by its own id (`take:<id>`), by when it was taken. That a note's audio is copied
 once, before the record names it, that the copy goes once home holds the
-note and stays when home refused it, and that a copy nothing names is swept
+note and stays when home refused it, and that no copy is removed
+because nothing names it, only once it was let go (SWP1)
 (`lib/voice-home/__tests__/runtime.test.ts`); that a note counts as home's
 only once home answers with its SHA-256, that a replay counts as held, that
 other audio under its id or a field home won't take is a refusal kept and
-never sent again unasked (the owner's Try again marks it to go once its store
+never sent again unasked but once home is another version (VO4; the owner's Try again marks it to go once its store
 offers it again, and only the same audio is copied over its copy there, VO2
 in `lib/voice-home/model.ts`), and that a body home did not get or a forgotten phone
 refuses nothing (`home.test.ts`); and that the copies' store is reached only
@@ -1350,7 +1385,8 @@ was silent, so the run ended as if all had gone.
   (`voiceLane.useCounts`) is only notes this phone can still copy or send;
   one it can never send is named with why (`unsentLines`: gone from this
   phone, as the Jobs notes let go before LG1 are; and each note home refused
-  is listed with why, VO2 in `lib/voice-home/model.ts`, GWB23), and a run whose copy pass left a
+  is listed with why, VO2 in `lib/voice-home/model.ts`, GWB23, and tried
+  again by itself once home runs another version, VO4 there), and a run whose copy pass left a
   note it could copy uncopied ends failed with why (`runEnd`: this phone's
   fault, `fault`), which `laneView` words. A note with no room for a copy is
   not uncopied: it goes straight from its store in the same run (VO3, #3975,
@@ -1589,7 +1625,8 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   home and -1 on the phone; a hunk to `lib/home-link/jobs.ts` that makes
   the lane's `revision` anything but twice the log's length, plus one while
   `noticeFiling` owes home a request, or its `exchange` anything but
-  `exchangeJobs` over the runtime's `keeping`, or its `askJobsPicks`
+  `exchangeJobsLane` (`exchangeJobs` over the runtime's `keeping`, then the
+  interview week's), or its `askJobsPicks`
   anything but `readDigests` over that `keeping` through the link's `keep`;
   a hunk that makes `lib/jobs/pull.ts`'s refresher wait on a lane's run or
   read home other than through `askJobsPicks`; a hunk to `lib/jobs` that
@@ -1677,13 +1714,33 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   `lib/home-link/rust-kept.ts` that has `exchangeRustRoundsLane` do anything
   but `exchangeRustRounds` over `phoneRounds()` and `phoneWeeks()` (the
   rounds' exchange, then, once it is synced, the weeks') and, once that is
-  synced, `sendRustKept`, or has `sendRustKept` send anything but one `PUT`
-  (and, for a card-log sitting, one `GET` back) of each item `keptGoing`
+  synced, `sendRustKept`, then the let-go below and, once all of it is
+  synced, `sendRustSpans`, or has `sendRustKept` send anything but, for each
+  open week's send `keptGoing` names, held or not, `week-sends`' one
+  `GET` of the week's record and at most two `PUT`s after it, the send as it
+  was made and the join (WJ1, #4049),
+  and one `PUT` (and, for a card-log sitting, one `GET` back) of each other
+  item `keptGoing`
   names that the run's pairing's `sent` does not hold as it is now, count
   one held but on home's answer carrying it as sent (a sitting, its read
-  back), remember an answer anywhere but `sent.rustWeeks`,
+  back; a week, its record holding all the send says), remember an answer anywhere but `sent.rustWeeks`,
   `sent.rustPastes`, `sent.roundLog` or `sent.prompts` under the run's
-  pairing, or let anything on the phone go; a hunk to
+  pairing, or let anything on the phone go but through
+  `letGoRustWeek` (`lib/home-link/phone-week-audio`), run once the records' exchange has
+  ended other than `forgotten` or by throwing; a hunk to
+  `lib/home-link/interview.ts` that has `exchangeJobsLane` let anything on the
+  phone go but through `letGoInterviewWeek` (`lib/home-link/phone-week-audio`), run
+  once the Jobs and interview exchanges have ended other than `forgotten` or
+  by throwing; a hunk to
+  `lib/home-link/week-sends.ts` that makes `sendWeeks` ask home anything else,
+  `PUT` a week whose record it hasn't read in the same turn, or do anything to
+  the phone's sends but add the one that stands on home after its last; a hunk to
+  `lib/home-link/week-audio.ts` that has `letGoWeek` ask home anything but one
+  `GET` of the record of each interview week closed on this phone's clock
+  whose question's take it holds here, then at most four
+  `GET /voice-notes/kept` a run of that week's lane, each naming one of this phone's own notes, or
+  lets a take's audio go on any word but that list's in the same run (IA1,
+  #3997); a hunk to
   `@some-ui/rust-rounds`'s `lib/kept-home` that names an item other than a
   week sent, a paste kept, a sitting of the log or an ask of its routine as
   kept, or with another body; a hunk to `@some-ui/rust-rounds`'s `lib/weeks` that

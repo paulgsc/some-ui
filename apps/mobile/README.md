@@ -540,6 +540,16 @@ Fails the run:
   checked 2026-12-13; C2252).
 - **The release build.** It is not debuggable, R8 ran (a non-empty
   `mapping.txt`), and it builds.
+- **What R8 left of Capacitor's permissions (CBT3, #4118).** Capacitor learns
+  which permissions a plugin declares by reading its `@CapacitorPlugin`
+  annotation. The rules `@capacitor/android` 8.5.2 ships don't keep the
+  annotation types, so until `proguard-rules.pro` kept them R8 removed those
+  reads from the release build: each permission a plugin checks through
+  Capacitor read as off, and asking for one did nothing. The debug build kept
+  them, so the permission test, which runs that build, passed. The review
+  disassembles both APKs and fails when the release no longer reads a
+  plugin's declared permissions. That shows the code is there, not that a
+  phone asks. Capacitor ships the rules itself from 8.6.0 (#4220).
 
 Reported only: size, with a per-directory breakdown (warns over 25 MiB), and
 Android Lint (gated once `policy.json` sets `lint.gate`).
@@ -1135,7 +1145,9 @@ offline, in any language whose voice data is installed (#1625):
   does not audit `<queries>`; the restricted kind, `QUERY_ALL_PACKAGES`,
   stays in `restrictedPermissions`.
 - **R8:** Capacitor's consumer rules keep every `@CapacitorPlugin` class,
-  the app's own included, so `proguard-rules.pro` needs nothing.
+  the app's own included, so the plugin needs no rule of its own. The
+  annotation types Capacitor reads are kept by ours ("The release build",
+  under Play readiness).
 - **CI** checks the plugin reached the bundle (`mobile-apk.yml`), since it
   arrives through a dynamic import behind `VITE_DEVICE_BACKEND`. It cannot
   hear anything: whether a lesson actually speaks is checked on the phone.

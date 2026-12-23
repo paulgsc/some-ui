@@ -339,6 +339,9 @@ const Review = ({ held }: { held: Interview }): JSX.Element => {
           <p className="text-muted-foreground text-sm">{WORDS.review.kept}</p>
         }
         label={(item) => labelOf(week, item)}
+        notSaid={(item) =>
+          sentTakeOf(state.sent, item) === null ? null : WORDS.home.elsewhere
+        }
         beforeSend={
           notNear !== null && (
             <p className="text-muted-foreground text-center text-sm">
@@ -359,7 +362,10 @@ const Review = ({ held }: { held: Interview }): JSX.Element => {
 const rowOf = (view: TakeItemView, take: string | null): TakeRowView | null =>
   [...view.current, ...view.earlier].find((row) => row.take.id === take) ?? null
 
-/** Each card with the take `sent` holds for it, playable, or "Not said.". */
+/**
+ * Each card with the take `sent` holds for it, playable where this phone has
+ * it, or "Not said.": never that of one said on another phone (#4049).
+ */
 const SentList = ({
   held,
   sent,
@@ -373,14 +379,14 @@ const SentList = ({
   return (
     <ol className="flex flex-col gap-3">
       {itemsOf(week).map((item) => {
-        const take = sentTakeOf(sent, item)
+        const take = sentTakeOf(sent, item)?.take ?? null
         const row = rowOf(viewOf(held, item), take)
         return (
           <li key={item} className="flex flex-col gap-2">
             <p className="text-sm font-semibold">{labelOf(week, item)}</p>
-            {take === null || row === null ? (
+            {row === null ? (
               <p className="text-muted-foreground text-sm">
-                {WORDS.sent.notSaid}
+                {take === null ? WORDS.sent.notSaid : WORDS.home.elsewhere}
               </p>
             ) : (
               <TakeRow
@@ -440,7 +446,10 @@ const ReadBack = ({ held }: { held: Interview }): JSX.Element => {
           <p className="text-muted-foreground">{WORDS.closed.late(last.at)}</p>
         )}
       </section>
-      <SentList held={held} sent={shown} readOnly />
+      {/* Home's send isn't here, nor any of this phone's: nothing to list. */}
+      {(elsewhere === null || last !== null) && (
+        <SentList held={held} sent={shown} readOnly />
+      )}
       <OtherPractice />
       <PastLink />
     </div>

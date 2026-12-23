@@ -2,31 +2,36 @@
  * The interview week's half of the Jobs lane (IW5, `./jobs`): after the Jobs
  * record, the weeks home holds come to this phone
  * (`lib/interview-week/home`'s `exchangeInterviewWeeks`), then the latest send
- * of each open week goes home, one `PUT /interview-weeks/:id/sent` each
- * through `sendEach`. A send counts as home's once home's answer carries it
- * exactly as sent (`{change, sent}`, paulgsc/server#847), remembered under the
+ * of each open week goes home, joined with home's draft of the week
+ * (`./week-sends`, #4049), one `PUT /interview-weeks/:id/sent` each. A send
+ * counts as home's once home's draft holds all it says, remembered under the
  * pairing (`./sent`), so another home is sent it again. A refusal counts in
- * the run and goes again with the next. The phone lets go of nothing here.
+ * the run and goes again with the next. Last, whatever home took or refused,
+ * the audio of each take home says it keeps leaves this phone
+ * (`./week-audio`, IA1).
  */
-import type { HomeCall, HomeExchanged } from "@some-ui/core-utils"
-import { canonicalJson, isRecord, jsonOf } from "@some-ui/core-utils"
+import type { HomeCall, HomeExchanged, KeyedStorage } from "@some-ui/core-utils"
 import type { HomeHolds } from "@some-ui/voice-capture"
-import { weekSendKey } from "@some-ui/voice-capture"
+import { addStanding, weekSendKey } from "@some-ui/voice-capture"
 
 import { phoneInterviews } from "@/lib/interview-week"
-import type { InterviewGoing } from "@/lib/interview-week/home"
+import type { InterviewDraft, InterviewGoing } from "@/lib/interview-week/home"
 import {
   exchangeInterviewWeeks,
+  interviewDraft,
   interviewGoing,
+  weekPath,
 } from "@/lib/interview-week/home"
 import type { InterviewSent } from "@/lib/interview-week/spec"
+import { joinInterviews } from "@/lib/interview-week/spec"
+import { interviewSent, readInterviewSent } from "@/lib/interview-week/store"
 import { phoneJobs } from "@/lib/jobs"
 import { exchangeJobs } from "@/lib/jobs/home"
 import { browserLocalStorage } from "@/lib/tenant/storage"
 
 import { pairing } from "./index"
-import type { EachSent } from "./leetype-log"
-import { emptyLogReport, sendEach, sentOutcome } from "./leetype-log"
+import { emptyLogReport, sentOutcome } from "./leetype-log"
+import { letGoInterviewWeek } from "./phone-week-audio"
 import type { Sent } from "./sent"
 import {
   fingerprintOf,
@@ -35,6 +40,7 @@ import {
   rememberSent,
   sentUnder,
 } from "./sent"
+import { sendWeeks } from "./week-sends"
 
 /** Whether `memory` says home holds `sent`, one send of a week, as it is. */
 const holdsInterviewSend = (memory: Sent, sent: InterviewSent): boolean =>
@@ -57,34 +63,40 @@ export function interviewCounts(
   return { held: held.length, waiting: going.length - held.length }
 }
 
-/** Sends each of `going` home does not hold as it is now (the module's rules). */
-async function sendInterviews(
+/** Takes each of `going` home, joined with home's draft of its week (`./week-sends`). */
+export async function sendInterviews(
   send: HomeCall,
   going: ReadonlyArray<InterviewGoing>,
+  storage: KeyedStorage | null,
   pairing: string
 ): Promise<HomeExchanged> {
-  const memory = readSent(browserLocalStorage, pairing)
-  const waiting = going.filter((item) => !holdsInterviewSend(memory, item.wire))
+  const memory = readSent(storage, pairing)
   const report = emptyLogReport()
-  const held: Record<string, string> = {}
-  const each: EachSent<InterviewGoing> = {
-    path: (item) => item.path,
-    body: (item) => item.wire,
-    heldAs: (item, text, body) => {
-      const answer = jsonOf(body)
-      return Promise.resolve(
-        isRecord(answer) && canonicalJson(answer.sent) === text
-          ? ([item.id, fingerprintOf(item.wire)] as const)
-          : null
-      )
-    },
-  }
+  const heard: Record<string, string> = {}
   try {
-    await sendEach(waiting, each, send, report, (key, digest) => {
-      held[key] = digest
-    })
+    await sendWeeks<InterviewSent, InterviewDraft>(
+      going.map(({ wire }) => wire),
+      {
+        path: weekPath,
+        draft: interviewDraft,
+        join: ({ asks }, theirs, mine) => joinInterviews(theirs, mine, asks),
+        read: readInterviewSent,
+        moments: ({ answers, reads }) =>
+          [...answers, ...reads].map((take) => take.recordedAt),
+        held: (sent) =>
+          heard[weekSendKey(sent)] === fingerprintOf(sent) ||
+          holdsInterviewSend(memory, sent),
+        hear: (sent) => {
+          heard[weekSendKey(sent)] = fingerprintOf(sent)
+        },
+        add: (stands, mine) =>
+          addStanding(interviewSent(storage), stands, mine),
+      },
+      send,
+      report
+    )
   } finally {
-    rememberSent(browserLocalStorage, memory, { interviewWeeks: held })
+    rememberSent(storage, memory, { interviewWeeks: heard })
   }
   return sentOutcome(report)
 }
@@ -99,15 +111,25 @@ async function exchangeInterview(
   return sendInterviews(
     send,
     interviewGoing(browserLocalStorage, Date.now()),
+    browserLocalStorage,
     pairing
   )
 }
 
-/** The Jobs lane's run (`./jobs`): the Jobs record, then, once synced, the interview week. */
+/**
+ * The Jobs lane's run (`./jobs`): the Jobs record, then, once synced, the
+ * interview week; then, unless home no longer knows this phone or stopped
+ * answering, the audio of each interview take home says it keeps leaves this
+ * phone (`./week-audio`, IA1), so one record home refuses at every run holds
+ * back no recording.
+ */
 export async function exchangeJobsLane(
   send: HomeCall,
   pairing: string
 ): Promise<HomeExchanged> {
-  const done = await exchangeJobs(phoneJobs().keeping, send)
-  return done.kind === "synced" ? exchangeInterview(send, pairing) : done
+  const jobs = await exchangeJobs(phoneJobs().keeping, send)
+  const done =
+    jobs.kind === "synced" ? await exchangeInterview(send, pairing) : jobs
+  if (done.kind !== "forgotten") await letGoInterviewWeek(send, pairing)
+  return done
 }

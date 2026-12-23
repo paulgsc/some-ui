@@ -2409,6 +2409,11 @@
             },
             {
               "class": "structural",
+              "says": "The audio of the takes of Rust Rounds' week and of the interview week leaves the phone once home keeps it for good, as Rust Rounds' notes' does (LG1 and IA1, apps/www/src/lib/home-link/__tests__/week-audio.test.ts and week-audio-run.test.ts; some-ui#3997). With home in reach and answering, the takes that still add up on the phone are chiefly the interview takes home let go of itself at a week's close; IA1 names the few others it keeps. What home doesn't hold yet has no limit of its own: a phone kept away from home for long can still fill with them, and then refuses a new save, losing nothing kept.",
+              "ref": "some-ui:apps/www/src/lib/home-link/week-audio.ts"
+            },
+            {
+              "class": "structural",
               "says": "The phone's audio caps add up to about 2.22 times the 25 MiB pool before Studio's two desks of idea takes (9,600,000 B each: answers to Claude's questions since MIC10, a new idea's answers since ST26), and about 2.95 times with them; voice-home's alone (24 MB) is about 91% of it; a save past the pool is refused, so nothing is lost, but one store can leave the others no room.",
               "ref": "some-ui:apps/www/src/lib/device-backend/storage/index.ts"
             },
@@ -5339,19 +5344,19 @@
     {
       "store": "phone:interview-week-drafts",
       "class": "record",
-      "growth": "bounded per week: one draft of the interview week's bundle by week id (the cards left for later), written over freely, since nothing in it has left the phone; one a week (`some-ui:interview-week.drafts`).",
+      "growth": "bounded per week: one draft of the interview week's bundle by week id (the cards left for later, and any take Send let go that its record doesn't name), written over freely, since nothing in it has left the phone; one a week (`some-ui:interview-week.drafts`).",
       "family": "what-is-kept"
     },
     {
       "store": "phone:interview-week-sent",
       "class": "record",
-      "growth": "Per send of an interview week from the phone (IW5, #2936): when, each question's and card's take id, and those not said; only grows (a change that drops or rewrites one is refused); a week stays open until its deadline and can be sent again, so a few a week, no cap; the phone keeps every send, and only each week's latest goes home (`PUT /interview-weeks/:id/sent`, `lib/home-link/interview`), none once the week has closed (`some-ui:interview-week.sent`).",
+      "growth": "Per send of an interview week from the phone (IW5, #2936): when, each question's and card's take id, and those not said; only grows (a change that drops or rewrites one is refused); a week stays open until its deadline and can be sent again, so a few a week, no cap; the phone keeps every send, and only each week's latest goes home, joined with home's draft of the week first (`PUT /interview-weeks/:id/sent`, `lib/home-link/week-sends`, WJ1); the joined send is kept too, one more only when another phone's changed it, none once the week has closed (`some-ui:interview-week.sent`).",
       "family": "what-is-kept"
     },
     {
       "store": "phone:interview-week-takes",
       "class": "record",
-      "growth": "Per take on an interview week's question or read (IW5, up to three minutes at 32 kbps, ~720 KB; C735): one current take a card, waiting on the phone until the week is sent (`send: on-confirm`), then going home as an interview voice note (IW1); a card said again after a send keeps the take sent, set apart, beside the new one, so a card can hold a few; a take let go before it is sent is deleted for good; no count of its own (max = +Infinity), so takes grow until the device's measured room (withRoom, the 25 MiB pool) refuses one; none is evicted to make room (`some-ui:interview-week.takes`, `some-ui.interview-week-takes`).",
+      "growth": "Per take on an interview week's question or read (IW5, up to three minutes at 32 kbps, ~720 KB; C735): one current take a card, waiting on the phone until the week is sent (`send: on-confirm`), then going home as an interview voice note (IW1); a card said again after a send keeps the take sent, set apart, beside the new one, so a card can hold a few; a take let go before it is sent is deleted for good; a read's audio leaves the phone once home, asked then, lists it, and a question's only after the week closed (IA1) (`audioLeaves`, LG1, C2812; some-ui#3997), the take staying listed and playing from home; no count of its own (max = +Infinity), so takes home does not hold yet grow until the device's measured room (withRoom, the 25 MiB pool) refuses one; none is evicted to make room (`some-ui:interview-week.takes`, `some-ui.interview-week-takes`).",
       "family": "what-is-kept"
     },
     {
@@ -5411,7 +5416,28 @@
       "store": "phone:clock-home-copy",
       "class": "cache",
       "growth": "bounded: the Clock records home holds from every phone that this phone lacks (HOME-STATE HS1, some-ui#4050; lib/clock/home-records over lib/home-link/home-copy, localStorage some-ui:clock-home-copy), never this phone's own nor a stretch another phone sensed, read from the day Clock began and then from a week before the last day read (GET /clock/records); at most HOME_COPY_MAX_BYTES (1 MiB) of JSON, the records about the oldest days let go past it. It replaces some-ui:clock-signals-heard, which the module removes as it loads.",
-      "horizon": "grows by what home gives until the byte bound; what it lets go stays on home and on the phone that made it",
+      "horizon": "grows by what home gives until the byte bound; what it lets go stays on home and on the phone that made it; gone whole when anything else the phone keeps has no other room",
+      "family": "what-is-kept"
+    },
+    {
+      "store": "phone:leetype-home-copy",
+      "class": "cache",
+      "growth": "bounded: the LeetType sessions home holds from other phones (HOME-STATE HS4, some-ui#4050; lib/home-link/leetype-copy over lib/home-link/home-copy, localStorage some-ui:leetype-home-copy), never one this phone played, each as home gave it (GET /leetype/sessions/:session/events); at most LISTED_MAX_BYTES (512 KiB) of JSON, the sessions played longest ago let go past it, and about 60 bytes for each session read, of the newest 1,000 home lists at a read.",
+      "horizon": "grows by what home gives until the byte bound; what it lets go stays on home and on the phone that played it; gone whole when anything else the phone keeps has no other room",
+      "family": "what-is-kept"
+    },
+    {
+      "store": "phone:round-log-home-copy",
+      "class": "cache",
+      "growth": "bounded: the sittings of Rust Rounds' cards home holds from other phones (HOME-STATE HS4, some-ui#4050; lib/home-link/round-log-copy over lib/home-link/home-copy, localStorage some-ui:rust-rounds.home-copy), never one this phone played, each at its last revision (GET /rust-round-log/sessions/:id); at most LISTED_MAX_BYTES (512 KiB) of JSON, the sittings started longest ago let go past it, and about 110 bytes for each sitting read.",
+      "horizon": "grows by what home gives until the byte bound; what it lets go stays on home and on the phone that played it; gone whole when anything else the phone keeps has no other room",
+      "family": "what-is-kept"
+    },
+    {
+      "store": "phone:study-sessions-home-copy",
+      "class": "cache",
+      "growth": "bounded: the finished study sessions home holds from every phone that this phone holds none of its own for (HOME-STATE HS3, some-ui#4050; lib/study-sessions/home over lib/home-link/home-copy, localStorage some-ui:study-sessions-home-copy), and by when it was made each of this phone's own that home no longer holds; at most SESSIONS_COPY_MAX_BYTES (512 KiB) of JSON, the sessions made first let go past it.",
+      "horizon": "each answer of home's replaces the one before; gone whole when anything else the phone keeps has no other room; what it lets go stays on home and on the phone that made it",
       "family": "what-is-kept"
     },
     {
@@ -5629,13 +5655,13 @@
     {
       "store": "phone:rust-rounds-week-drafts",
       "class": "record",
-      "growth": "bounded per week: one draft of the week's bundle by week id (the tickets left for later), written over freely, since nothing in it has left the phone; one a week (`some-ui:rust-rounds.week-drafts`).",
+      "growth": "bounded per week: one draft of the week's bundle by week id (the tickets left for later, and any take Send let go that its record doesn't name), written over freely, since nothing in it has left the phone; one a week (`some-ui:rust-rounds.week-drafts`).",
       "family": "what-is-kept"
     },
     {
       "store": "phone:rust-rounds-week-sent",
       "class": "record",
-      "growth": "Per send of a week from the phone (RR13; RR22, #2832): when, each ticket's take id, the tickets not said and, where home keeps them (RR29, #3257; contract epoch 24), the decision at each fork with options, named <week>:<ticket>:<n>:verdict, and, where home keeps them (#3269; contract epoch 25), every take of the essay's opening said that week (C783: each goes home, and home plays the newest), each with its question, the opening's version and how long it runs; only grows (a change that drops or rewrites one is refused); a week stays open until its deadline and can be sent again, so a few a week, no cap; the phone keeps every send, and only each week's latest goes home (RR14, `lib/kept-home`), none once the week has closed (`some-ui:rust-rounds.week-sent`).",
+      "growth": "Per send of a week from the phone (RR13; RR22, #2832): when, each ticket's take id, the tickets not said and, where home keeps them (RR29, #3257; contract epoch 24), the decision at each fork with options, named <week>:<ticket>:<n>:verdict, and, where home keeps them (#3269; contract epoch 25), every take of the essay's opening said that week (C783: each goes home, and home plays the newest), each with its question, the opening's version and how long it runs; only grows (a change that drops or rewrites one is refused); a week stays open until its deadline and can be sent again, so a few a week, no cap; the phone keeps every send, and only each week's latest goes home (RR14, `lib/kept-home`), joined with home's draft of the week first (apps/www `lib/home-link/week-sends`, WJ1); the joined send is kept too, one more only when another phone's changed it, none once the week has closed (`some-ui:rust-rounds.week-sent`).",
       "family": "what-is-kept"
     },
     {
@@ -5677,14 +5703,14 @@
     {
       "store": "phone:rust-rounds-week-takes",
       "class": "record",
-      "growth": "Per take on a week's ticket (RR13, up to three minutes at 32 kbps, ~720 KB): one current take a ticket, and one a pasted error's note, waiting on the phone until the week is sent or the paste kept (`send: on-confirm`), then going home as a Rust Rounds voice note; a ticket said again after a send (RR22) keeps the take sent, set apart, beside the new one, so a ticket can hold a few; a take let go before it is sent is deleted for good; no count of its own (max = +Infinity), so takes grow until the device's measured room (withRoom, the 25 MiB pool) refuses one; none is evicted to make room (`some-ui:rust-rounds.week-takes`, `some-ui.rust-week-takes`).",
+      "growth": "Per take on a week's ticket (RR13, up to three minutes at 32 kbps, ~720 KB): one current take a ticket, and one a pasted error's note, waiting on the phone until the week is sent or the paste kept (`send: on-confirm`), then going home as a Rust Rounds voice note; a ticket said again after a send (RR22) keeps the take sent, set apart, beside the new one, so a ticket can hold a few; a take let go before it is sent is deleted for good; once home, asked then, lists a take its audio leaves the phone (`audioLeaves`, LG1, C2812; some-ui#3997), the take staying listed and playing from home; no count of its own (max = +Infinity), so takes home does not hold yet grow until the device's measured room (withRoom, the 25 MiB pool) refuses one; none is evicted to make room (`some-ui:rust-rounds.week-takes`, `some-ui.rust-week-takes`).",
       "family": "what-is-kept"
     },
     {
       "store": "phone:scene-voice",
       "class": "record",
       "growth": "bounded: SCENE_NOTES_MAX = 5 notes in the draft; SCENE_NOTES_KEPT = 20 notes on the phone, those set aside or recorded again counted until home holds them; past 20 a new note makes room with the oldest home holds out of the draft, and is refused while there is none; SCENE_AUDIO_MAX_BYTES = 20 x 240,000 = 4,800,000 B (raised from 5 when Redo and Let go began keeping notes: MIC5, paulgsc/some-ui#2439 review).",
-      "horizon": "a note leaves the phone only once home holds it and holds the ask that named it, or holds it and it is out of the draft, set aside or recorded again (letGo, prompted, LA18; D2, D3); sweepSceneVoice drops audio no note names and notes whose audio never landed",
+      "horizon": "a note leaves the phone only once home holds it and holds the ask that named it, or holds it and it is out of the draft, set aside or recorded again (letGo, prompted, LA18; D2, D3); sweepSceneVoice finishes removing audio of a note let go (SWP1) and drops notes whose audio never landed; audio no note names stays",
       "family": "what-is-kept"
     },
     {
@@ -8218,12 +8244,18 @@
         },
         {
           "id": "copy",
-          "name": "A kind's copy of home's: what this phone lacks, a page at a time from where the last read left off, one read at a time and only in front, within its bytes. Ours.",
+          "name": "A kind's copy of home's: what this phone lacks, a page at a time from where the last read left off (a doc whole, each time), one read at a time and only in front, within its bytes. Ours.",
           "owner": "ours",
           "on": "phone",
           "paths": [
             "some-ui:apps/www/src/lib/home-link/home-copy.ts",
-            "some-ui:apps/www/src/lib/clock/home-records.ts"
+            "some-ui:apps/www/src/lib/home-link/listed-copy.ts",
+            "some-ui:apps/www/src/lib/home-link/copy-keys.ts",
+            "some-ui:apps/www/src/lib/home-link/phone-copy.ts",
+            "some-ui:apps/www/src/lib/clock/home-records.ts",
+            "some-ui:apps/www/src/lib/home-link/leetype-copy.ts",
+            "some-ui:apps/www/src/lib/home-link/round-log-copy.ts",
+            "some-ui:apps/www/src/lib/study-sessions/home.ts"
           ]
         },
         {
@@ -8231,7 +8263,10 @@
           "name": "Each kind's ask of home (a GET), through the link's pace and readHome, the one policy for a read of home. Ours.",
           "owner": "ours",
           "on": "phone",
-          "paths": ["some-ui:apps/www/src/lib/home-link/home-read.ts"]
+          "paths": [
+            "some-ui:apps/www/src/lib/home-link/home-read.ts",
+            "some-ui:apps/www/src/lib/home-link/logs-read.ts"
+          ]
         }
       ],
       "signals": [

@@ -30,7 +30,7 @@ import {
   showTestNudge,
   subscribeNudgeAsking,
 } from "@/lib/study-nudge/permission"
-import { useSessions } from "@/lib/tenant"
+import { useStudySessionsKnown } from "@/lib/study-sessions"
 
 function clampHour(raw: string, fallback: number): number {
   const value = Number.parseInt(raw, 10)
@@ -58,12 +58,12 @@ const StatusLine = ({
 }: {
   preferences: NudgePreferences
 }): JSX.Element => {
-  const { data: sessions } = useSessions()
+  const { sessions } = useStudySessionsKnown()
 
   // oxlint-disable-next-line react/purity -- the clock read at render on purpose; Oxlint's port counts `new Date()`, which eslint-plugin-react-hooks did not (C2193)
   const now = new Date()
   const decision = decideNudge({
-    sessions: sessions ?? [],
+    sessions,
     now,
     pageVisible: false,
     lastNudgeAt: null,

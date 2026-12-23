@@ -421,6 +421,25 @@ export function sessionsHeld(
 }
 
 /**
+ * Remembers under `pairing` that home holds each of `sessions` as it is,
+ * when a let go or the clear read them back, as the drain remembers what it
+ * sends: so this phone's screens know home's copy for one it let go (C2841).
+ * Finished ones alone, as the drain sends. Called in that run of the link,
+ * beside which no drain writes.
+ */
+export function rememberHeld(
+  storage: Store,
+  pairing: Pairing,
+  sessions: ReadonlyArray<SessionRecord>
+): void {
+  const finished = sessions.filter((s) => s.status === "completed")
+  if (pairing.kind !== "paired" || finished.length === 0) return
+  rememberSent(storage, readSent(storage, pairing.id), {
+    sessions: sessionsHeld(finished),
+  })
+}
+
+/**
  * A held entry for an item that goes home whole (`./reflections`,
  * `./prompts`): a bounded fingerprint of what went, its canonical JSON's
  * length and FNV-1a.

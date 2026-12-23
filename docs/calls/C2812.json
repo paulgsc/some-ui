@@ -1,0 +1,17 @@
+{
+  "id": "C2812",
+  "made": "2026-12-23",
+  "by": "owner",
+  "paths": [
+    "some-ui:apps/www/src/lib/rust-rounds/index.ts",
+    "some-ui:apps/www/src/lib/interview-week/index.ts",
+    "some-ui:docs/discard-sites.md"
+  ],
+  "chose": "The owner (2026-12-23, relayed by the coordinator), verbatim: \"The phone syncing is not a priority that much, meaning I just want it working, so go with the recommendations for all blockers.\" It answered, among the questions put to them, \"Once home has a weekly recording, may the phone delete its own copy and play it from home?\", whose recommendation was yes, with the catch given: away from home it can't be played back.",
+  "options": [
+    "yes: the phone lets its copy go once home has it, and plays home's (recommended)",
+    "no: the phone keeps its copy too"
+  ],
+  "undo": "Record a call that moves this one; drop `audioLeaves` from both weeks' desks. Audio already gone from the phone stays on home.",
+  "refs": ["#3997", "#4193"]
+}

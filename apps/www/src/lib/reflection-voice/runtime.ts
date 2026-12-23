@@ -111,8 +111,7 @@ export function createVoiceNote(
        * The reflection first, so it holds its slot (or says there is none),
        * then its audio; audio that cannot be kept takes the reflection back
        * out. In that order, audio on the shelf always has a reflection
-       * naming it, and `sweepOrphans` can never remove a take still being
-       * saved. Only a take kept supersedes: one whose audio fails leaves the
+       * naming it. Only a take kept supersedes: one whose audio fails leaves the
        * earlier take as it was.
        */
       keep: (take, _answers, supersedes, done) => {

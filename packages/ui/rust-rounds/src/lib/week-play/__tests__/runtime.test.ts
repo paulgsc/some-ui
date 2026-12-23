@@ -26,7 +26,7 @@ import type {
   PatternTake,
   HomeHolds,
 } from "@some-ui/voice-capture"
-import { ONE_TAKE } from "@some-ui/voice-capture"
+import { addStanding, ONE_TAKE } from "@some-ui/voice-capture"
 import type { SimulatedPattern } from "@some-ui/voice-capture/testing"
 import { simulatedPage, simulatedPattern } from "@some-ui/voice-capture/testing"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -164,6 +164,55 @@ describe("a week on the phone (RR13)", () => {
     ])
     expect(on.release).toHaveBeenCalledTimes(1)
     expect(on.week.bundle.getSnapshot().screen).toBe("sent")
+  })
+
+  it("shows on the page open what the other phone answered, as home's sync keeps it, and moves nothing else (#4228)", async () => {
+    const storage = inMemoryStorage()
+    const on = phone(storage, onConfirm())
+    on.week.bundle.dispatch({ type: "go", index: 0 })
+    await say(on, "QM-311")
+    // Nothing sent: nothing kept to show.
+    const unsent = on.week.bundle.getSnapshot()
+    on.homeHeard()
+    expect(on.week.bundle.getSnapshot()).toBe(unsent)
+
+    on.week.bundle.dispatch({ type: "review" })
+    on.week.bundle.dispatch({ type: "send" })
+    on.week.bundle.dispatch({ type: "back" })
+    await pass(60_000)
+    on.week.bundle.dispatch({ type: "go", index: 1 })
+    await say(on, "QM-312")
+    on.week.bundle.dispatch({ type: "review" })
+
+    const [mine] = weeksSent(storage).list() ?? []
+    if (mine === undefined) throw new Error("the week was sent")
+    const joined: WeekSent = {
+      ...mine,
+      answers: [
+        ...mine.answers,
+        { ticket: "QM-313", take: "theirs", recordedAt: mine.at },
+      ],
+      passed: mine.passed.filter((id) => id !== "QM-313"),
+    }
+    addStanding(weeksSent(storage), joined, mine)
+    const before = on.week.bundle.getSnapshot()
+    on.homeHeard()
+    const after = on.week.bundle.getSnapshot()
+    expect(after).toEqual({
+      ...before,
+      sent: joined,
+      recorded: [...before.recorded, "theirs"],
+    })
+    on.homeHeard()
+    expect(on.week.bundle.getSnapshot()).toBe(after)
+
+    on.week.bundle.dispatch({ type: "send" })
+    const last = weeksSent(storage).list()?.at(-1)
+    expect(last?.answers.map(({ ticket }) => ticket)).toEqual([
+      "QM-311",
+      "QM-312",
+      "QM-313",
+    ])
   })
 
   it("opens a week sent on its brief, beside what was sent, and asks home once an opening for each take's words", async () => {
@@ -384,8 +433,8 @@ describe("what home has of a week (RR22, C56)", () => {
   const second = send("2026-w46", "2026-11-13T20:00:00-08:00")
   const other = send("2026-w47", "2026-11-20T20:00:00.000Z")
 
-  it("is the latest send home holds, by instant, beside the latest made", () => {
-    const kept = [second, other, first]
+  it("is the latest send home holds, in the order kept, beside the latest made", () => {
+    const kept = [first, other, second]
     expect(weekAtHome(kept, { id: "2026-w46" }, () => "held")).toEqual({
       holds: second,
       last: second,
@@ -435,7 +484,7 @@ describe("what home has of a week (RR22, C56)", () => {
    *   answers its standing draft, which still names what was sent.
    */
   it("lets home's own record settle it where it spoke, over the link's memory (RR30)", () => {
-    const kept = [second, other, first]
+    const kept = [first, other, second]
     const forgot = (): HomeHolds => "notHeld"
     // Home names a send this phone kept: that one, whatever the memory says.
     expect(

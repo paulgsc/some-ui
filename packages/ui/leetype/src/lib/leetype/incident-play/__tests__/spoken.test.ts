@@ -158,6 +158,7 @@ describe("a spoken answer", () => {
         canPlay: true,
         canRedo: true,
         canLetGo: true,
+        unplayable: false,
         unsent: false,
       }),
     ])

@@ -1,0 +1,20 @@
+{
+  "id": "C2915",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/components/refused-notice.tsx",
+    "some-ui:apps/www/src/lib/voice-home/model.ts"
+  ],
+  "chose": "When home doesn't take a recording, the app says so over whatever screen is open: how many, that they stay on this phone, and a way to the list of them in My data. It is said once a send has ended, once for each recording, until it is put away, and not again when a new version of home still can't take the same one. The app tries each one home couldn't read again by itself once each time home changes, so nobody has to tap Try again after home is fixed (#4250).",
+  "options": [
+    "A notice over any screen, once for each recording (chosen)",
+    "Only on the screen it was recorded on: the game screen said so already, and 78 bites sat for ten days",
+    "Say it again after each version of home that still can't take it"
+  ],
+  "gray": "#4250 asks that the person be told in a place they'd see; which place, and how often, no rule settles.",
+  "undo": "Record a call that moves this one; take RefusedNotice out of routes/_dashboard.tsx, or drop `told` from the voice record to say it each time.",
+  "refs": [
+    "#4250"
+  ]
+}

@@ -36,7 +36,9 @@ function keep(id: string, sessionId: string, createdAt: string): void {
 
 describe("HandOffStrip", () => {
   it("is absent with nothing kept", () => {
-    const { container } = render(withQueryClient(<HandOffStrip />))
+    const { container } = render(
+      withQueryClient(<HandOffStrip sessions={[]} />)
+    )
     expect(container.textContent).toBe("")
   })
 
@@ -44,7 +46,7 @@ describe("HandOffStrip", () => {
     keep("a", "s1", new Date().toISOString())
     keep("b", "s2", new Date().toISOString())
 
-    render(withQueryClient(<HandOffStrip />))
+    render(withQueryClient(<HandOffStrip sessions={[]} />))
 
     expect(screen.getByText(/2 kept · oldest today/)).toBeTruthy()
   })
@@ -71,7 +73,7 @@ describe("HandOff", () => {
     reflections.standAside("v1", "set-aside")
     reflections.standAside("v2", "earlier")
 
-    render(withQueryClient(<HandOff />))
+    render(withQueryClient(<HandOff sessions={[]} />))
 
     expect(screen.getByText(/3 reflections, 2 set aside ·/)).toBeTruthy()
     fireEvent.click(

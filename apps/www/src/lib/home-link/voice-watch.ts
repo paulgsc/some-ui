@@ -23,7 +23,7 @@ import { phoneVoiceHome } from "@/lib/voice-home"
 import { wireVoiceMarks } from "@/lib/voice-marks"
 
 import { homeLink, pairing } from "./index"
-import { onServes } from "./serves-now"
+import { onHomeVersion, onServes } from "./serves-now"
 import { copySoon } from "./voice-copy"
 import { holdOffline } from "./voice-held"
 import { letGoHeld } from "./voice-let-go"
@@ -102,6 +102,11 @@ export function watchVoiceNotes(): () => void {
   const stops = [
     unwire,
     phoneVoiceHome().subscribe(letGoHeld),
+    // Another version of home may read what the last one couldn't (VO4).
+    onHomeVersion((version) => {
+      phoneVoiceHome().homeIs(version)
+      copySoon()
+    }),
     // What home holds moved: the offline sets may make room again.
     phoneVoiceHome().subscribe(holdOffline),
     homeLink().subscribe(holdOffline),

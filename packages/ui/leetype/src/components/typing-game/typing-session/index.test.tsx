@@ -436,7 +436,7 @@ describe("the warm-up", () => {
     typeStep(input, passageLength)
     await screen.findByText("Step 0.", {}, { timeout: 10000 })
     expect(screen.queryByText(/Warm up/i)).not.toBeInTheDocument()
-  }, 15000)
+  })
 
   it("is skipped entirely once a baseline is stored", async () => {
     await startSession({ exercise: EXERCISE })
