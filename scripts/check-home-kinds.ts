@@ -27,7 +27,7 @@ const asRow = (id: string, kind: HomeKind): KindRow => ({
   shape: kind.shape,
   writes: kind.writes,
   read:
-    kind.read.by === "later"
+    kind.read.by === "later" || kind.read.by === "none"
       ? { route: kind.read.route, at: null }
       : { route: kind.read.route, at: kind.read.at },
 })
@@ -51,6 +51,9 @@ const problems = findHomeKindDrift({
   served: snapshot.routes.map((r) => `${r.method} ${r.path}`),
   exists: (path) => existsSync(join(root, path)),
 })
+const none = Object.entries(HOME_KINDS).flatMap(([id, kind]) =>
+  kind.read.by === "none" ? [id] : []
+)
 const later = Object.entries(HOME_KINDS).flatMap(([id, kind]) =>
   kind.read.by === "later" ? [`${id} (${kind.read.story})`] : []
 )
@@ -64,6 +67,6 @@ if (problems.length > 0) {
   process.exitCode = 1
 } else {
   process.stdout.write(
-    `[home-kinds] ok (${kinds.length} kinds; not read back yet: ${later.join(", ")})\n`
+    `[home-kinds] ok (${kinds.length} kinds; not read back yet: ${later.join(", ")}; shown by no phone screen: ${none.join(", ")})\n`
   )
 }

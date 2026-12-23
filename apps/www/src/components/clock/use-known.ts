@@ -13,7 +13,6 @@ import type { Known } from "@/lib/clock/fold"
 import { fold, withHome } from "@/lib/clock/fold"
 import {
   homeRecords,
-  onFront,
   refreshHomeRecords,
   subscribeHomeRecords,
 } from "@/lib/clock/home-records"
@@ -34,6 +33,7 @@ import { minuteOf } from "@/lib/clock/time"
 import { policyOf } from "@/lib/clock/tune"
 import type { Minute } from "@/lib/clock/types"
 import { dayOf } from "@/lib/clock/types"
+import { onFront } from "@/lib/home-link/visibility"
 
 export function useClockKnown(): {
   readonly now: Minute

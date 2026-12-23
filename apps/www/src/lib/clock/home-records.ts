@@ -70,10 +70,10 @@ import { clockRecords } from "@/lib/clock/records"
 import { minuteOf } from "@/lib/clock/time"
 import type { Day } from "@/lib/clock/types"
 import { dayOf } from "@/lib/clock/types"
-import { homeLink, pairing } from "@/lib/home-link"
 import { askClockRecords } from "@/lib/home-link/clock-read"
 import type { CopySpec, Held, HomeCopy } from "@/lib/home-link/home-copy"
 import { homeCopy, isHeld } from "@/lib/home-link/home-copy"
+import { PHONE_COPY } from "@/lib/home-link/phone-copy"
 
 /** 2026-11-01, before Clock's first record (#3705): where a first read starts. */
 export const CLOCK_BEGAN: Day = 1035
@@ -173,15 +173,11 @@ const RETIRED_KEY = "some-ui:clock-signals-heard"
 localStorageOrNull()?.removeItem(RETIRED_KEY)
 
 const home = clockCopy({
+  ...PHONE_COPY,
   key: "some-ui:clock-home-copy",
-  storage: localStorageOrNull,
   ask: ([from, until]) => askClockRecords(from, until),
   own: () => new Set(clockRecords().map((r) => r.id)),
   today: () => dayOf(minuteOf(new Date())),
-  inFront: () =>
-    typeof document === "undefined" || document.visibilityState === "visible",
-  pairing: () => pairing(),
-  watchPairing: (listener) => homeLink().subscribe(listener),
 })
 
 let seen: ReadonlyArray<Held> | null = null
@@ -201,18 +197,3 @@ export const subscribeHomeRecords = home.subscribe
 
 /** Asks home for what it holds since the last read and keeps what this phone lacks (TP1). */
 export const refreshHomeRecords = home.refresh
-
-/**
- * The app coming back to the front, for what a Clock screen reads of home
- * when it shows again (TP1); not called for the state it is in now.
- */
-export function onFront(
-  listener: () => void,
-  doc: Document = document
-): () => void {
-  const changed = (): void => {
-    if (doc.visibilityState === "visible") listener()
-  }
-  doc.addEventListener("visibilitychange", changed)
-  return () => doc.removeEventListener("visibilitychange", changed)
-}

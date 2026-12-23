@@ -9,7 +9,8 @@
  *   oldest (`order`) go from the copy, never from the phone's own record,
  *   whose storage this copy shares: home still holds them.
  * - **Grow-only, by id.** A record is never edited, so the same id is the
- *   same record, and what was kept is never let go for a later answer that
+ *   same record; one a kind says can grow (`grows`: a sitting still being
+ *   played) is replaced by home's fuller one, in its place. What was kept is never let go for a later answer that
  *   lacks it: two answers land in either order to the same copy.
  * - **Records this build can't read are kept as home gave them**, so a
  *   later build reads them without asking home again. The view is the
@@ -25,7 +26,9 @@
  *   read by `readHome` (`./home-read`), the one policy for a read of home,
  *   so this copy classifies no answer itself. Anything but a page `answer`
  *   reads (not paired, away, busy, older, unreadable) ends the read there,
- *   and the next one starts where it ended.
+ *   and the next one starts where it ended. Where each page stands alone
+ *   (`apart`: one session each), one home can't give is passed over and
+ *   asked again by the next read; two in a row end this one.
  * - **Home's, under the pairing it was read under.** A copy names the
  *   pairing it came from, and shows nothing once the phone is unpaired or
  *   paired again (with another home, a reset one, or after the account was
@@ -81,7 +84,11 @@ export type CopySpec<P, C> = {
   /** The page's storage key. */
   readonly key: string
   /** What to ask, oldest first, from where the last read left off. */
-  readonly pages: (through: C | null) => ReadonlyArray<P>
+  readonly pages: (
+    through: C | null
+  ) => ReadonlyArray<P> | Promise<ReadonlyArray<P>>
+  /** Whether each page stands alone, as above; absent, each follows the last. */
+  readonly apart?: boolean
   readonly ask: (page: P) => Promise<Asked>
   /** Where a read of `page` leaves off. */
   readonly through: (page: P, was: C | null) => C
@@ -93,6 +100,8 @@ export type CopySpec<P, C> = {
   readonly takes: (record: Held) => boolean
   /** The ids of the records this phone holds itself. */
   readonly own: () => ReadonlySet<string>
+  /** Whether home's `got` holds more than the copy's `held` of the same id; absent, a record never grows. */
+  readonly grows?: (held: Held, got: Held) => boolean
   /** Which go first past `maxBytes`: the lowest. */
   readonly order: (record: Held) => number
   readonly maxBytes: number
@@ -117,20 +126,29 @@ export function withPage<C>(
   copy: Copy<C>,
   page: ReadonlyArray<Held>,
   through: C,
-  spec: Pick<CopySpec<unknown, C>, "takes" | "own" | "order" | "maxBytes">
+  spec: Pick<
+    CopySpec<unknown, C>,
+    "takes" | "own" | "grows" | "order" | "maxBytes"
+  >
 ): Copy<C> {
   const own = spec.own()
   const ids = new Set(copy.held.map((r) => r.id))
+  const got = new Map(page.map((r) => [r.id, r]))
   const lacking = page.filter((r) => {
     if (ids.has(r.id) || own.has(r.id) || !spec.takes(r)) return false
     ids.add(r.id)
     return true
   })
   // What this phone came to hold itself since is no longer the copy's.
-  const kept = copy.held.filter((r) => !own.has(r.id))
+  const others = copy.held.filter((r) => !own.has(r.id))
+  const kept = others.map((r) => {
+    const now = got.get(r.id)
+    return now !== undefined && spec.grows?.(r, now) === true ? now : r
+  })
   if (
     lacking.length === 0 &&
     kept.length === copy.held.length &&
+    kept.every((r, i) => r === others[i]) &&
     JSON.stringify(through) === JSON.stringify(copy.through)
   )
     return copy
@@ -222,14 +240,23 @@ export function homeCopy<P, C>(spec: CopySpec<P, C>): HomeCopy {
       const now = spec.pairing()
       return now.kind === "paired" && now.id === under.id
     }
-    for (const page of spec.pages(current().through)) {
+    const asking = spec.pages(current().through)
+    const pages = asking instanceof Promise ? await asking : asking
+    let missed = false
+    for (const page of pages) {
       if (!still() || !spec.inFront()) return
       const got = await readHome(
         () => spec.ask(page),
         spec.answer,
         spec.inFront
       )
-      if (got.kind !== "read") return
+      if (got.kind !== "read") {
+        const isPassable = got.kind === "unreadable" || got.kind === "older"
+        if (spec.apart !== true || missed || !isPassable) return
+        missed = true
+        continue
+      }
+      missed = false
       // An answer heard after the pairing changed is the old home's.
       if (!still()) return
       const was = current()
