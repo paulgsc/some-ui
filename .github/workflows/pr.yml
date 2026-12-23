@@ -749,6 +749,12 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
         run: nix develop .#ci --command node scripts/check-card-links.ts --base "origin/$BASE_REF"
+      # FG1 (docs/ui-fit/README.md, "2l"): the same kind of count, over numbers
+      # of its records a phone surface writes as text, with no way to them.
+      - name: Check that a number opens what it counts
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: nix develop .#ci --command node scripts/check-figures.ts --base "origin/$BASE_REF"
       # SN1 (docs/monorepo-boundaries.md, "Inside a React package"): the same
       # kind of count, over listener sets written by hand beside core-utils'
       # createListeners.

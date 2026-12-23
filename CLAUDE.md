@@ -341,6 +341,16 @@ phone source that `scripts/card-links.allowlist` does not list.
 
 Held by: `pnpm check:card-links`
 
+**A number opens what it counts** (FG1, #3981). The owner (2026-12-22): "if something is a vector, it
+should remain a vector." On the phone, a number drawn from records (a count, a total, a bar) is a
+`Figure` (`@some-ui/shared`), drawn by `FigureCard`: a view of a collection and what it adds up, so the
+number, what it's made of and the list it opens read the same records. One that opens nothing says why.
+`pnpm check:figures` (`scripts/check-figures.ts`, rule in `packages/eslint/src/figures.ts`; also in root
+`pnpm lint`) fails a `.length`, `counted(…)` or `formatSize(…)` a phone screen draws as text that
+`scripts/figures.allowlist` does not list. It sees only those, in the JSX; the rest stays review's.
+
+Held by: `pnpm check:figures`
+
 ## Vestiges
 
 A workspace earns its place only while something live points to it: an app, a shipped

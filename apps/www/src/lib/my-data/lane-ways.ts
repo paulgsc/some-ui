@@ -63,7 +63,8 @@ export function laneFigure({
   refused,
 }: LaneRow): Figure<KeptPage> {
   const way = LANE_WAYS[kind]
-  // None yet, or none on home where the page lists home's: nothing to open.
+  // None yet, or none on home, or not known yet (PO1), where the page lists
+  // home's: nothing to open.
   // Those home didn't take are still on this phone, so its own page has them.
   const nothing =
     way.kind === "open" &&

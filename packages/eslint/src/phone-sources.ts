@@ -1,6 +1,7 @@
 // The phone's sources, for the checks that hold a rule only where the phone
 // shows it (GES5 in `./gestures.ts`, HS3 in `./stays-put.ts`, WT1 in
-// `./waits.ts`, CDL1 in `./card-links.ts`, and `./assets.ts`): `apps/www/src`
+// `./waits.ts`, CDL1 in `./card-links.ts`, FG1 in `./figures.ts`, and
+// `./assets.ts`): `apps/www/src`
 // and every workspace under `packages/`, except a workspace whose
 // `someUi.audience` is `web` or `lan` (neither is in the Android app's build),
 // www's `lan` gate and `web` door, this kit, tests, and the desktop-only files
@@ -13,8 +14,8 @@ import { workspaceRootOf } from "./vestiges.ts"
  * phone, each with why (CLAUDE.md, "The phone and the desktop web are
  * separate surfaces": a sweep says where it skips a desktop-only file). The
  * why names, by path, the file that holds the split keeping it off a phone,
- * and the components between, which HS3's, CDL1's and WT1's falsifiers check
- * (docs/ui-fit/README.md 2j defines a justified entry for all three).
+ * and the components between, which HS3's, CDL1's, FG1's and WT1's falsifiers
+ * check (docs/ui-fit/README.md 2j defines a justified entry for all four).
  */
 const DESKTOP_ONLY: ReadonlyMap<string, string> = new Map([
   [
