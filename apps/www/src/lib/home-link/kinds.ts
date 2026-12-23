@@ -298,14 +298,14 @@ export const HOME_KINDS = {
       own: {
         by: "all",
         waits:
-          "Recordings leave by their own story (#4276); a desk still finds a take by its row.",
+          "Each recording's audio leaves once home holds it (LG1; a Studio take as the owner chose). A Jobs note and a scene note out of its draft go whole; every other row stays, since a desk finds a take by it.",
         loses:
           "Which take a Redo replaced, which home isn't told, and the line a desk finds a take by.",
       },
       cache: {
         at: [
           "apps/www/src/lib/takes-desk/pattern.ts",
-          "apps/www/src/lib/home-link/voice-let-go.ts",
+          "apps/www/src/lib/takes-desk/runtime.ts",
         ],
       },
     },
