@@ -966,12 +966,7 @@ export function step(state: StudioState, event: StudioEvent): Step {
           screen: missing ? { kind: "start" } : screen,
           roomBytes: event.roomBytes,
           said: [...state.said, ...fresh.map((each) => each.key)],
-          notice: [
-            // With videos to pick from, Start says it over the list.
-            missing && event.projects.length === 0 ? WORDS.start.notFound : "",
-            ...fresh.map((each) => each.text),
-            state.notice,
-          ]
+          notice: [...fresh.map((each) => each.text), state.notice]
             .filter(Boolean)
             .join(" "),
         },

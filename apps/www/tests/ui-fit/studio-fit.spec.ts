@@ -86,6 +86,17 @@ const WALKS: Record<
       },
     },
   ],
+  "studio-not-found-empty": [
+    {
+      screen: "Start with no video, saying the one asked for isn't here",
+      go: async (page): Promise<void> => {
+        await page
+          .getByText("couldn't find that video")
+          .waitFor({ timeout: 10_000 })
+        await page.getByRole("link", { name: /^New idea/ }).waitFor()
+      },
+    },
+  ],
   "studio-not-found": [
     {
       screen: "Start, saying the video asked for isn't here",

@@ -217,10 +217,12 @@ export const Start = ({
         </h2>
         <p className="text-muted-foreground text-sm">
           {view?.standing ??
-            (lost ? WORDS.start.notFoundLine : WORDS.start.emptyLine)}
+            (lost && held.length > 0
+              ? WORDS.start.notFoundLine
+              : WORDS.start.emptyLine)}
         </p>
       </header>
-      {view === null && !lost && (
+      {view === null && held.length === 0 && (
         <Steps newIdea={newIdea?.big} ideas={ideas?.step} />
       )}
       {view?.made != null && (
@@ -308,7 +310,7 @@ export const Start = ({
           {ideas?.quiet}
         </nav>
       )}
-      {lost && (
+      {lost && held.length > 0 && (
         <nav className="flex gap-4 text-sm">
           {newIdea?.quiet}
           {ideas?.quiet}

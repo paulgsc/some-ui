@@ -1009,7 +1009,6 @@ describe("which video Studio opens on (OPN1)", () => {
     const { current, notice } = listed(initialStudioState(open), projects)
     return { current, notice }
   }
-  const { notFound } = STUDIO_WORDS.start
 
   it("is the one asked for when it is on the phone, and the one touched last when none is (ST19)", () => {
     expect(opensOn("older", both)).toEqual({ current: "older", notice: "" })
@@ -1039,26 +1038,39 @@ describe("which video Studio opens on (OPN1)", () => {
     expect(listed(picked.state, both).current).toBe("older")
   })
 
-  it("says so over an empty Start when the phone has no video at all", () => {
-    expect(opensOn("gone", [])).toEqual({ current: null, notice: notFound })
-    // Nor does one that reaches the phone later open by itself.
-    const none = listed(initialStudioState("gone"), [])
-    const later = listed(none, both)
-    expect(later.current).toBeNull()
-    expect(unpicked(later)).toBe(true)
+  it("goes on saying so whatever each later read holds, and opens none that comes", () => {
+    const reads = [[], both, both.slice(1)]
+    for (const first of reads)
+      for (const second of reads)
+        for (const third of reads) {
+          const states = [first, second, third].reduce<Array<StudioState>>(
+            (seen, read) => [
+              ...seen,
+              listed(seen.at(-1) ?? initialStudioState("gone"), read),
+            ],
+            []
+          )
+          for (const state of states) {
+            expect(state.current).toBeNull()
+            expect(unpicked(state)).toBe(true)
+          }
+        }
   })
 
-  it("opens none when the one on screen is gone from a later read", () => {
-    const shown = listed(initialStudioState("older"), both)
-    const recording = step(shown, { type: "recordChosen", at: AT }).state
-    const gone = listed({ ...recording, inFlight: null }, both.slice(1))
-    expect(gone.current).toBeNull()
-    expect(gone.screen).toEqual({ kind: "start" })
-    const last = listed({ ...recording, inFlight: null }, [])
-    expect(last.current).toBeNull()
-    expect(last.screen).toEqual({ kind: "start" })
-    expect(last.notice).toBe(notFound)
-  })
+  it.each([
+    ["others left", both.slice(1)],
+    ["none left", []],
+  ])(
+    "opens none when the one on screen is gone from a later read, %s",
+    (_, left) => {
+      const shown = listed(initialStudioState("older"), both)
+      const recording = step(shown, { type: "recordChosen", at: AT }).state
+      const gone = listed({ ...recording, inFlight: null }, left)
+      expect(gone.current).toBeNull()
+      expect(gone.screen).toEqual({ kind: "start" })
+      expect(unpicked(gone)).toBe(true)
+    }
+  )
 
   it("lists every video to pick from, those with no take on the phone too", () => {
     expect(

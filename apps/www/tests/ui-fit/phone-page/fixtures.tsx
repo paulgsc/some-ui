@@ -371,6 +371,7 @@ const STUDIO_FIXTURES = {
   "studio-fresh": studioOn([FRESH]),
   /** A link to a video this phone doesn't have (OPN1). */
   "studio-not-found": studioOn([FRESH], undefined, "gone"),
+  "studio-not-found-empty": studioOn([], undefined, "gone"),
   "studio-taken": studioOn([TAKEN]),
   "studio-reviewed": studioOn([REVIEWED]),
   "studio-held": studioOn([HELD]),
