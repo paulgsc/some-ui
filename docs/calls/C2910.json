@@ -3,7 +3,7 @@
   "made": "2026-12-23",
   "by": "claude",
   "paths": [
-    "server:migrations/20261223000100_create_game_feed_state.up.sql",
+    "server:migrations/20261224000100_create_game_feed_state.up.sql",
     "server:crates/db/game_feed/src/standing.rs",
     "server:apps/servers/file_host/docs/game-feed.md"
   ],
