@@ -70,6 +70,8 @@ import {
   SheetTitle,
   TakeButton,
   TakeRow,
+  RefusalNotice,
+  toPage,
 } from "@some-ui/shared"
 import type { TakeButtonView } from "@some-ui/voice-capture"
 import { RECORDING_FAILURE_COPY } from "@some-ui/voice-capture"
@@ -708,10 +710,16 @@ export const GameWeek = ({
         </section>
       )}
 
-      {blocked !== null && (
-        <Notice key={blocked} tone="danger" dismissible>
-          {RECORDING_FAILURE_COPY[blocked]}
-        </Notice>
+      {blocked === "full" ? (
+        <RefusalNotice
+          refusal={toPage(RECORDING_FAILURE_COPY.full, "phoneStorage")}
+        />
+      ) : (
+        blocked !== null && (
+          <Notice key={blocked} tone="danger" dismissible>
+            {RECORDING_FAILURE_COPY[blocked]}
+          </Notice>
+        )
       )}
 
       {outboxWords !== "" && (

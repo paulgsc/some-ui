@@ -23,6 +23,8 @@ export type RecordingFailure =
   | "busy"
   /** Another screen of this app is recording (`owner.ts`). */
   | "elsewhere"
+  /** The device has no room for the longest the take may run (FP1, `./room`). */
+  | "full"
   | "failed"
 
 /** What to tell the person when the microphone refuses, in their words. */
@@ -31,6 +33,7 @@ export const RECORDING_FAILURE_COPY: Record<RecordingFailure, string> = {
     "The microphone is off for Some UI. Turn it on under Android Settings → Apps → Some UI → Permissions → Microphone, then try again.",
   busy: "Another app is using the microphone. Try again once it lets go.",
   elsewhere: "Another screen is recording. Stop that one, then try again.",
+  full: "This phone is full, so nothing was recorded. Make room under Settings, My data, What fills this phone, then try again.",
   unsupported: "This phone's web view can't record audio.",
   failed: "The microphone didn't start. Try again.",
 }
@@ -41,6 +44,7 @@ const KIND: Record<RecordingFailure, IntentErrorKind> = {
   denied: "rejected",
   busy: "unreachable",
   elsewhere: "unreachable",
+  full: "rejected",
   unsupported: "unavailable",
   failed: "unknown",
 }

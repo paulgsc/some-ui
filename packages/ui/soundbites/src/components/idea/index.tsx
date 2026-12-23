@@ -213,6 +213,11 @@ const Ask = ({
           tone="neutral"
           refusal={toPage(turnNoticeSaid(notice), "sendHome")}
         />
+      ) : typeof notice === "object" && notice?.refused === "full" ? (
+        // The phone itself is full, before anything was said (FP1).
+        <RefusalNotice
+          refusal={toPage(turnNoticeSaid(notice), "phoneStorage")}
+        />
       ) : notice !== null ? (
         <Notice>{turnNoticeSaid(notice)}</Notice>
       ) : null}
