@@ -178,7 +178,7 @@ describe("a write this device refuses (#2122)", () => {
     turn("visible")
     expect(away.getState().kind).toBe("closed")
     leaveAway()
-    expect(told.filter((each) => each !== "usage")).toEqual(["stopLeft"])
+    expect(told.filter((each) => each !== "usage")).toEqual(["stopLapsed"])
 
     // Hidden, then its screen gone while nobody looked (another wing's icon).
     told.length = 0
@@ -198,6 +198,19 @@ describe("a write this device refuses (#2122)", () => {
     again.tap()
     leaveAgain()
     expect(told.filter((each) => each !== "usage")).toEqual([])
+  })
+
+  it("is told of the account choice this browser won't remember", async () => {
+    const { onNotKept } = await import("@some-ui/intent-kit")
+    const { browserPorts } = await import("@/lib/authority/singleton")
+    const told: Array<string> = []
+    onNotKept((each) => told.push(each))
+    browserPorts().writeChoice("local")
+    expect(told).toEqual([])
+    refuseWrites()
+    browserPorts().writeChoice("account")
+    browserPorts(null).writeChoice("account")
+    expect(told).toEqual(["choice", "choice"])
   })
 
   it("isn't told of a pairing noted by itself, which nobody chose", async () => {

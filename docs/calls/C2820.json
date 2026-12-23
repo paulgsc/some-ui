@@ -7,7 +7,7 @@
     "some-ui:apps/www/src/lib/not-kept",
     "some-ui:apps/www/src/components/not-kept-notice.tsx"
   ],
-  "chose": "When this phone wouldn't keep something, a line over the screen says so. It is said each time for leaving a session, saying why they stopped, sharing reflections, typing home's address, answering the welcome, and choosing the theme, a sound, an order or a pace. It is said once until the app is opened again for what is written again and again as the app is used, some of it by a tap: how a stopped session ended, reading aloud's paces, counts and place, the place in a drama, what they said of it as it ended (written at each letter), what was opened, typing speed, and how the app was used.",
+  "chose": "When this phone wouldn't keep something, a line over the screen says so. It is said each time for leaving a session (its place, or the note of it once it was too late to pick up), saying why they stopped, sharing reflections, typing home's address, answering the welcome, and choosing the theme, a sound, an order, a pace, where the app keeps things (this browser or an account) or how the résumé is laid out. It is said once until the app is opened again for what is written again and again as the app is used, some of it by a tap: how a stopped session ended, reading aloud's paces, counts and place, the place in a drama, what they said of it as it ended (written at each letter), what was opened, typing speed, and how the app was used.",
   "options": [
     "each time for an answer or a choice, once for what is written again and again (chosen)",
     "each time for everything, so a full phone would say it at nearly every word read aloud",

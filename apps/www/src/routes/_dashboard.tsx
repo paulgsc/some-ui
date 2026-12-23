@@ -239,6 +239,10 @@ const DashboardLayout = (): JSX.Element => {
       {!MOBILE_APP && <DashboardSidebarContent pathname={pathname} />}
       <SidebarInset
         className={cn(
+          // A stopped session's dialog (`components/player/session-stop`) says
+          // whether it was saved at its top, where a notice would cover it:
+          // the notices wait under it until it closes.
+          "has-data-[stop-screen]:**:data-[notice-plane]:z-40",
           !isBoundedRoute && barOf(pathname) !== null && "rail:pl-[6rem]"
         )}
       >

@@ -18,8 +18,10 @@ import { toIntentError } from "./intent-error"
  * and again as the app is used, which a full phone would refuse as often.
  */
 const TOLD = {
-  /** Where a session was left: its screen went, or it was away too long. */
+  /** Where a session was left, as its screen went. */
   stopLeft: "each",
+  /** That a session was left, once it was away too long to pick up. */
+  stopLapsed: "each",
   /** Why a session was stopped. */
   stopReason: "each",
   /** That a stopped session was picked up, or closed, by a tap or by time. */
@@ -30,7 +32,7 @@ const TOLD = {
   homeAddress: "each",
   /** What was answered to the welcome, or on signing out. */
   welcome: "each",
-  /** How the person likes something: the theme, a sound, an order, a pace. */
+  /** What the person chose: the theme, a sound, an order, a pace, an account. */
   choice: "each",
   /** Read aloud's paces, its day counts and the set left unfinished. */
   readAloud: "once",

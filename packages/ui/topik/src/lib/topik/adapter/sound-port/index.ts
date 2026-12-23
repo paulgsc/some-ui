@@ -29,8 +29,8 @@ import type {
   ForeignVerdict,
 } from "@some-ui/intent-kit"
 import {
-  ForeignDeadlineError,
   callForeign,
+  ForeignDeadlineError,
   reportFailure,
   reportNotKept,
 } from "@some-ui/intent-kit"

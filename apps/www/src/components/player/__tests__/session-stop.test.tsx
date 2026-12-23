@@ -43,7 +43,7 @@ it("says it wasn't saved, and what going now costs, when this device refused it"
   expect(screen.queryByText("Saved")).toBeNull()
   expect(screen.getByText("Not saved")).toBeTruthy()
   expect(screen.queryByText(/You can pick this up/)).toBeNull()
-  expect(screen.getByText(/can't take you back to this place/)).toBeTruthy()
+  expect(screen.getByText(/only while this screen stays open/)).toBeTruthy()
 })
 
 it("says on coming back that the place wasn't kept, while it can still be picked up", () => {
@@ -51,12 +51,12 @@ it("says on coming back that the place wasn't kept, while it can still be picked
   const { rerender } = render(
     <StopScreen stop={stop} returning onPickUp={noop} onDone={noop} />
   )
-  expect(screen.getByText(/pick up now or it's gone/)).toBeTruthy()
+  expect(screen.getByText(/only while this screen stays open/)).toBeTruthy()
   seedStop(stop)
   rerender(
     <StopScreen stop={{ ...stop }} returning onPickUp={noop} onDone={noop} />
   )
-  expect(screen.queryByText(/pick up now or it's gone/)).toBeNull()
+  expect(screen.queryByText(/only while this screen stays open/)).toBeNull()
 })
 
 it("says Saved once picking a reason has kept the stop after all", () => {

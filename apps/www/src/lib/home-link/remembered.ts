@@ -2,7 +2,9 @@
  * What the phone keeps of its home between visits (Settings › Home's block,
  * and the welcome, which starts from its address): the typed
  * address and the last sync's and shelf send's lines. Empty
- * when storage refuses; a write it refuses is said by its caller.
+ * when storage refuses. A write it refuses is said by its caller where the
+ * person chose what it holds; one noted by itself (a pairing seen, a sync's
+ * line) is not.
  */
 import { localStorageOrNull } from "@some-ui/core-utils"
 

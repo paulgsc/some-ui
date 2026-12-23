@@ -222,12 +222,7 @@ export function recordEngagement(
 ): boolean {
   const checked = checkEvent(event, PIPELINES)
   if (!checked.ok) return false
-  return keepAppEvent({
-    ...checked.event,
-    family: "engagement",
-    id,
-    build,
-  })
+  return keepAppEvent({ ...checked.event, family: "engagement", id, build })
 }
 
 let installed = false

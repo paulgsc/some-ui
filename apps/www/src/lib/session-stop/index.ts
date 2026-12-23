@@ -157,9 +157,10 @@ export function updateStop(
   if (store.put(next, same(next)) === "unwritable") {
     if (patch.reason !== undefined) reportNotKept("stopReason")
     else if (kept !== undefined) reportNotKept("stopEnd")
-    // Left and never kept: past its time no dialog opens to say so.
+    // Left and never kept: past its time no dialog opens to say so. The
+    // session still ends where it was left; only the note of it is lost.
     else if (stop.via === "left" && patch.outcome === "lapsed")
-      reportNotKept("stopLeft")
+      reportNotKept("stopLapsed")
   }
   return next
 }

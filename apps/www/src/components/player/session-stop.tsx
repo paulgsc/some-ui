@@ -120,6 +120,8 @@ export const StopScreen = ({
       aria-labelledby={titleId}
       tabIndex={-1}
       data-scroll-intent="short-landscape"
+      // The shell puts its notices under this while it is open.
+      data-stop-screen=""
       className={cn(
         // scroll-intent: short-landscape — fits a portrait phone whole; a
         // phone held sideways (390px tall) scrolls rather than clipping Go.
@@ -132,7 +134,7 @@ export const StopScreen = ({
           <p className="text-muted-foreground text-sm font-medium">
             {formatRelativeTime(stop.stoppedAt)}
             {!kept &&
-              ". This device couldn't keep the place, so pick up now or it's gone."}
+              ". This device couldn't keep the place, so you can pick up only while this screen stays open."}
           </p>
         ) : kept ? (
           <p className="text-success flex items-center gap-1.5 text-sm font-semibold">
@@ -150,7 +152,7 @@ export const StopScreen = ({
           <p className="text-muted-foreground">
             {kept
               ? `Go. You can pick this up in the next ${formatDurationMs(PICK_UP_MS)}.`
-              : "This device couldn't keep where you stopped. Once you go, it can't take you back to this place."}
+              : `This device couldn't keep where you stopped. For the next ${formatDurationMs(PICK_UP_MS)}, it can take you back only while this screen stays open.`}
           </p>
         )}
       </header>

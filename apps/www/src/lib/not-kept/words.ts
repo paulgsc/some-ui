@@ -8,6 +8,8 @@ import type { NotKept } from "@some-ui/intent-kit"
 export const NOT_KEPT_WORDS: Readonly<Record<NotKept, string>> = {
   stopLeft:
     "This device couldn't keep where you left that session, so it can't take you back to that place.",
+  stopLapsed:
+    "This device couldn't keep its note that you left that session partway.",
   stopReason: "This device couldn't keep that answer about what came up.",
   stopEnd:
     "This device couldn't note what became of the session you stopped, so what it says of that stop may be out of date.",
@@ -24,7 +26,7 @@ export const NOT_KEPT_WORDS: Readonly<Record<NotKept, string>> = {
   drama:
     "This device couldn't keep your place in the drama, or that you played it.",
   dramaReview:
-    "This device couldn't keep what you said about the drama, so the next prompt may go without it.",
+    "This device couldn't keep what you said about the drama, or that you played it, so the next prompt may go without both.",
   opened:
     "This device couldn't note what you opened, so it may show as new again.",
   typingSpeed:
