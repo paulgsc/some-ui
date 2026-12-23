@@ -13,6 +13,10 @@ import type { WeekSent } from "@some-ui/rust-rounds"
 import { expect, it, vi } from "vitest"
 
 import { homeHoldsInterviewSend } from "@/lib/home-link/interview"
+import {
+  koreanEntriesAtHome,
+  koreanEntriesHeld,
+} from "@/lib/home-link/korean-record"
 import { READING, UNPAIRED } from "@/lib/home-link/model"
 import { holdsWeekSend, homeHoldsWeekSend } from "@/lib/home-link/rust-kept"
 import {
@@ -39,6 +43,10 @@ it("answers unread before the record is read, as a page opens", () => {
   // Nothing in this page has asked the phone for its pairing.
   expect(homeHoldsWeekSend(WEEK)).toBe("unread")
   expect(homeHoldsInterviewSend(INTERVIEW)).toBe("unread")
+  // A word set isn't said to be only here, and none leaves this phone.
+  const set = { kind: "set", key: "cafe", body: {} } as const
+  expect(koreanEntriesAtHome()(set)).toBe("unread")
+  expect(koreanEntriesHeld()(set)).toBe(false)
 })
 
 it("answers what home holds once the record says which home", () => {

@@ -65,7 +65,7 @@ import { MY_DATA_FIXTURES } from "./my-data"
 import { PREVIEWS_FIXTURES } from "./previews"
 import { PULL_FIXTURES } from "./pull"
 import { ROUNDS_FIXTURES } from "./rounds"
-import { RustWeekFixture } from "./rust-week"
+import { RustWeekCheckingFixture, RustWeekFixture } from "./rust-week"
 import { SettingsBar } from "./settings-bar"
 import { SHOP_FIXTURES } from "./shop"
 import { SIGN_IN_FIXTURES } from "./sign-in-header"
@@ -442,6 +442,7 @@ export const PHONE_FIXTURES = {
   ...ROUNDS_FIXTURES,
   /** A week of Rust Rounds and its flow (`./rust-week`, `../rust-week-fit.spec.ts`). */
   "rust-week": RustWeekFixture,
+  "rust-week-checking": RustWeekCheckingFixture,
   /** The handheld lesson (`./topik`, `../stays-put-topik.spec.ts`). */
   ...TOPIK_FIXTURES,
   /** KPLAY's shop and its door (`./shop`, `../shop-fit.spec.ts`). */

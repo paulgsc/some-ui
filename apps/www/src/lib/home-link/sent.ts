@@ -225,10 +225,12 @@ export function sentUnder(
 
 /**
  * The same, for a reader that treats unread as nothing held and is right to:
- * a store that lets go only what is held; a lane's counts, whose rows say
+ * a store, which lets go only what is held; a lane's counts, whose rows say
  * they are checking (`laneView`); a run and its watch, which run again once
  * it is read; the work tracker, told again then (`./rust-spans`); and
- * Studio's videos, whose reach is not known until then.
+ * Studio's videos, whose reach is not known until then. Right for what a
+ * store lets go, not for what a screen says of it: My data's word sets ask
+ * `koreanEntriesAtHome` instead, and a full store's lines don't yet (#4198).
  */
 export function heldUnder(storage: Store, pairing: Pairing): Sent | null {
   const sent = sentUnder(storage, pairing)

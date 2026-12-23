@@ -30,6 +30,7 @@ import {
   openKept,
   writeKept,
 } from "@some-ui/core-utils"
+import type { HomeHolds } from "@some-ui/voice-capture"
 import type {
   AddedSet,
   WordSetsList,
@@ -352,14 +353,26 @@ export type PhoneWordSets = {
   readonly list: () => WordSetsList
 }
 
-/** This phone's word sets, through the read-aloud store. */
+/**
+ * This phone's word sets, through the read-aloud store. `atHome` answers
+ * whether home holds an entry as it is, asked for once per list: the reader's
+ * own port, apart from `wordSetsHeldByHome`, whose no covers not known yet
+ * so that nothing leaves early (PO1).
+ */
 export function phoneWordSets(
+  atHome: () => (entry: KoreanEntry) => HomeHolds,
   storage: KeyedStorage | null = localStorageOrNull()
 ): PhoneWordSets {
   const store = createReadAloudStore(storage)
   return {
-    list: () =>
-      wordSetsList(store.sets(), store.heldByHome(), store.keptWords()),
+    list: (): WordSetsList => {
+      const holds = atHome()
+      return wordSetsList(
+        store.sets(),
+        (set) => holds(setEntry(set)),
+        store.keptWords()
+      )
+    },
   }
 }
 

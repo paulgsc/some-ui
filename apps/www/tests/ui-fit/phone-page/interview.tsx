@@ -20,6 +20,8 @@ const ports = (): InterviewWeekPorts =>
     week: { week: WEEK_2, sha256: "a".repeat(64) },
     now: () => NOW,
     onVisibility: () => (): void => undefined,
+    // The phone still reads its pairing: a sent week says it is checking (PO1).
+    homeHolds: () => "unread",
     // The cue holds at its first second, so the fit is measured while it counts.
     every: () => (): void => undefined,
   }).ports

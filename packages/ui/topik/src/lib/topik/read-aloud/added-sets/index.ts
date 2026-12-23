@@ -37,6 +37,7 @@ import {
   jsonValues,
   type Salvaged,
 } from "@some-ui/core-utils"
+import type { HomeHolds } from "@some-ui/voice-capture"
 import type {
   ReadAloudDeck,
   ReadAloudLevel,
@@ -374,8 +375,8 @@ export type WordSetRow = {
   readonly setAside: boolean
   /** The lines it reads, as the drill reads them. */
   readonly lines: number
-  /** Whether home holds it as it is, so it may leave to make room. */
-  readonly homeHasIt: boolean
+  /** Whether home holds it as it is; `unread` while that isn't known yet. */
+  readonly atHome: HomeHolds
 }
 
 /** Every set the phone keeps, as My data lists them (MD7). */
@@ -385,10 +386,10 @@ export type WordSetsList = {
   readonly limit: number
 }
 
-/** `added` as My data lists it, with what home holds of it (`held`). */
+/** `added` as My data lists it, with whether home holds each (`atHome`). */
 export function wordSetsList(
   added: ReadonlyArray<AddedSet>,
-  held: (set: AddedSet) => boolean,
+  atHome: (set: AddedSet) => HomeHolds,
   keptWords: ReadonlyArray<ReadAloudWord> = []
 ): WordSetsList {
   const { sets } = resolveSets(added, keptWords)
@@ -401,7 +402,7 @@ export function wordSetsList(
         openedAt: set.openedAt,
         setAside: set.archivedAt !== null,
         lines: sets.get(set.deck.id)?.lines.length ?? 0,
-        homeHasIt: held(set),
+        atHome: atHome(set),
       }))
       .sort((a, b) => b.addedAt.localeCompare(a.addedAt)),
     limit: CONTENT_CACHES.wordSets.cap,

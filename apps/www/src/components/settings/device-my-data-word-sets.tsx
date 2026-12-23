@@ -19,6 +19,13 @@ import { MyDataHeading } from "@/components/settings/device-my-data-parts"
 
 const WORDS = WORD_SETS
 
+/** What a set's row says of home's copy; nothing once home has it. */
+const AT_HOME: Readonly<Record<WordSetRow["atHome"], string | null>> = {
+  held: null,
+  notHeld: WORDS.notHome,
+  unread: WORDS.checking,
+}
+
 const SetRow = ({ row }: { row: WordSetRow }): JSX.Element => (
   <li className="flex flex-col gap-1 p-3">
     <span className="text-sm font-medium break-words">{row.title}</span>
@@ -32,8 +39,10 @@ const SetRow = ({ row }: { row: WordSetRow }): JSX.Element => (
     {row.setAside ? (
       <span className="text-muted-foreground text-xs">{WORDS.setAside}</span>
     ) : null}
-    {row.homeHasIt ? null : (
-      <span className="text-muted-foreground text-xs">{WORDS.notHome}</span>
+    {AT_HOME[row.atHome] === null ? null : (
+      <span className="text-muted-foreground text-xs">
+        {AT_HOME[row.atHome]}
+      </span>
     )}
   </li>
 )

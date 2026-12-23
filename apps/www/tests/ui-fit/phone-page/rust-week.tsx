@@ -10,7 +10,7 @@ import type { JSX } from "react"
 import { useState } from "react"
 import { inMemoryStorage } from "@some-ui/core-utils"
 import type { RustWeekPorts } from "@some-ui/rust-rounds"
-import { RustWeek, TALLOWBROOK_HELD } from "@some-ui/rust-rounds"
+import { RustWeek, TALLOWBROOK_HELD, weeksSent } from "@some-ui/rust-rounds"
 import { ONE_TAKE } from "@some-ui/voice-capture"
 import { simulatedPattern } from "@some-ui/voice-capture/testing"
 
@@ -120,5 +120,24 @@ function fixturePorts(): RustWeekPorts {
 
 export const RustWeekFixture = (): JSX.Element => {
   const [ports] = useState(fixturePorts)
+  return <RustWeek ports={ports} />
+}
+
+/** The brief of a week sent, while the phone still reads its pairing (PO1). */
+function checkingPorts(): RustWeekPorts {
+  const ports = fixturePorts()
+  weeksSent(ports.storage).keep(() => [
+    {
+      week: WEEK.week.id,
+      at: "2026-11-18T22:58:00.000Z",
+      answers: [],
+      passed: [],
+    },
+  ])
+  return { ...ports, homeHolds: () => "unread" }
+}
+
+export const RustWeekCheckingFixture = (): JSX.Element => {
+  const [ports] = useState(checkingPorts)
   return <RustWeek ports={ports} />
 }
