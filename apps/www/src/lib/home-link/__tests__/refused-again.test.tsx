@@ -113,7 +113,7 @@ function home(takes: boolean): Home {
                 spans: [],
                 open: isOpen ? TABLET : null,
               }
-            : { videos: [] }
+            : { videos: [], items: [] }
         )
       }
       wrote.push(path)
@@ -311,10 +311,11 @@ async function launch(): Promise<Launch> {
     send: {
       shelf: (send: HomeCall): Promise<HomeExchanged> =>
         drain.drainHome(send, {
+          sendRemovals: () => Promise.resolve(),
           read: () =>
             Promise.resolve({
               local: [],
-              kept: [{ activity: "topik", key: "k", body: "[]" }],
+              kept: [{ activity: "topik", key: "k", body: "[]", savedAt: AT }],
             }),
           logGoing: () => Promise.resolve([]),
           studioGoing: () => Promise.resolve({ sittings: [], reports: [] }),
