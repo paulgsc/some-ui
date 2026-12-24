@@ -248,6 +248,7 @@ async function launch(): Promise<Launch> {
     letGoHeldTakes: () => Promise.resolve(0),
     letGoDeletedTakes: () => Promise.resolve(0),
     letGo: () => null,
+    keeps: () => undefined,
     atHome: (): void => undefined,
     waitingIds: () => [],
     letGoOnDrive: () => Promise.resolve(0),

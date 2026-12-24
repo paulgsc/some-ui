@@ -27,6 +27,7 @@ const WORDS: ReadonlyArray<HomeWord> = [
 const KEEPS: ReadonlyArray<Keeps | null> = [
   "leaving",
   "drive",
+  "unsure",
   "away",
   "every",
   null,
@@ -112,6 +113,18 @@ describe("where a record is", () => {
           place.why.until === null)
       expect(placeWhy(place) === null).toBe(unsaid)
     }
+  })
+
+  it("says since when home has it, where a screen has words for a time", () => {
+    const when = (iso: string): string => iso.slice(0, 10)
+    const said = (since: string | null, here: boolean): string | null =>
+      placeWhy(
+        placeOf({ says: "has", since }, here, () => "leaving"),
+        when
+      )
+    expect(said(SINCE, false)).toMatch(/^There since 2026-12-24\. /)
+    expect(said(SINCE, true)).toMatch(/^On home since 2026-12-24\. /)
+    expect(said(null, false)).not.toMatch(/since/)
   })
 
   it("gives home's own reason for one it didn't take", () => {

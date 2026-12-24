@@ -339,6 +339,9 @@ describe("the phone's takes of every kind reaching home", () => {
       ref: "401772",
       recordedAt: "2026-11-16T21:00:00.000Z",
       home,
+      place: home
+        ? { at: "home", since: null }
+        : { at: "phone", why: { says: "going" } },
       audio: () => Promise.resolve(null),
     })
     let snapshot: ReadonlyArray<PhoneTake> = [
@@ -360,6 +363,7 @@ describe("the phone's takes of every kind reaching home", () => {
           }
         },
         getSnapshot: () => snapshot,
+        placeOf: () => ({ at: "home", since: null }),
       },
     })
     const detach = library.attach()

@@ -51,6 +51,8 @@ export type Keeps =
   | "leaving"
   /** The owner's choice in Studio: until Drive has it too (HF11). */
   | "drive"
+  /** That choice, where this phone can't read it: none leaves (#4304). */
+  | "unsure"
   /** One of the few this phone keeps for away from home. */
   | "away"
   /** This phone keeps every record of its kind for now (`HOME_KINDS`' `all`). */
@@ -71,7 +73,7 @@ export type RecordPlace =
         { readonly says: "lost" | "going" | "not-yet" | "refused" }
       >
     }
-  /** It left for a home this phone has no word from now: another it was paired with, or none. */
+  /** It left for home, and this phone has no word now that home has it: paired with another since, or with none, or home lost its sound before the app started. */
   | { readonly at: "sent" }
   /** On neither: home has no sound for it, and this phone's own left. */
   | { readonly at: "gone" }
@@ -135,7 +137,9 @@ export const PLACE_WORDS: Readonly<Record<PlaceName, string>> = {
 
 const KEEPS_WORDS: Readonly<Record<Keeps, string>> = {
   leaving: "It leaves this phone soon.",
-  drive: "It stays here until Drive has it too, as you chose in Studio.",
+  drive: "It stays until Drive has it too, as you chose.",
+  unsure:
+    "It stays, since this phone can't read your choice of when takes leave.",
   away: "One of the few this phone keeps for when you're away from home.",
   every: "This phone keeps all of these for now.",
 }
@@ -149,22 +153,37 @@ const UNTIL_WORDS: Readonly<Record<Until, string>> = {
 /** Where a record is, in a few words, for its row. */
 export const placeSaid = ({ at }: RecordPlace): string => PLACE_WORDS[at]
 
-/** The line under it: why it is there, or what that means. Null when there is no more to say. */
-export function placeWhy(place: RecordPlace): string | null {
+/**
+ * The line under it: why it is there, or what that means, and, where `when`
+ * says a time in the screen's words, since when home has it. Null when there
+ * is no more to say.
+ */
+export function placeWhy(
+  place: RecordPlace,
+  when?: (iso: string) => string
+): string | null {
+  const since =
+    (place.at === "home" || place.at === "both") && place.since !== null
+      ? (when?.(place.since) ?? null)
+      : null
   switch (place.at) {
     case "home": {
-      return "This phone can reach it on home's network."
+      return since === null
+        ? "It needs home's network."
+        : `There since ${since}. It needs home's network.`
     }
     case "both": {
-      return place.keeps === null
-        ? "It should have left this phone by now."
-        : KEEPS_WORDS[place.keeps]
+      const why =
+        place.keeps === null
+          ? "It should have left this phone by now."
+          : KEEPS_WORDS[place.keeps]
+      return since === null ? why : `On home since ${since}. ${why}`
     }
     case "phone": {
       return phoneWhy(place.why)
     }
     case "sent": {
-      return "This phone can't ask the home that has it."
+      return "This phone can't tell if home still has it."
     }
     case "gone": {
       return "Home has no sound for it, and neither does this phone."
@@ -194,7 +213,7 @@ function phoneWhy(
         : `Home didn't take it, because ${why.because}`
     }
     case "lost": {
-      return "Home has its sound no more."
+      return "Home lost its sound, so it goes there again."
     }
     default: {
       return assertNever(why)

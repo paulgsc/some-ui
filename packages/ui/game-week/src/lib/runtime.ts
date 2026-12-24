@@ -48,6 +48,8 @@ export type GameWeekPorts = {
    * against the limit for want of it.
    */
   doneWaiting: DoneWaitingPort
+  /** The bites home answered it has no sound for (OHS1); absent, none is known. */
+  noSound?: DoneWaitingPort | undefined
   feed: FeedPort
   prefs: PrefsPort
   /** Milliseconds since the epoch. */

@@ -8,7 +8,8 @@
  */
 import type { JSX, ReactNode } from "react"
 import { useEffect, useState, useSyncExternalStore } from "react"
-import { cn } from "@some-ui/core-utils"
+import type { RecordPlace } from "@some-ui/core-utils"
+import { cn, placeSaid } from "@some-ui/core-utils"
 import {
   bandOf,
   Button,
@@ -269,16 +270,18 @@ const heardLine = (answer: HeardAnswer | undefined): string | null => {
   return null
 }
 
-const whereLine = (answer: HeardAnswer | undefined): string | null => {
+/** Where a take is, in a few words: as its desk says, else as home answered. */
+const whereLine = (
+  place: RecordPlace | null,
+  answer: HeardAnswer | undefined
+): string | null => {
+  if (place !== null) return placeSaid(place)
   // A 200 home sent, read or not, means home holds the take (HA1).
-  if (
-    answer?.kind === "heard" ||
+  return answer?.kind === "heard" ||
     answer?.kind === "notYet" ||
     answer?.kind === "unreadable"
-  )
-    return WORDS.where.home
-  if (answer?.kind === "notHeld") return WORDS.where.phone
-  return null
+    ? placeSaid({ at: "home", since: null })
+    : null
 }
 
 /** One part's takes, newest first: play and use; none ever let go here. */
@@ -298,6 +301,8 @@ const PartTakes = ({
     runtime.heard.subscribe,
     runtime.heard.getSnapshot
   )
+  // Where each is moves as it goes home.
+  useSyncExternalStore(runtime.takes.subscribe, runtime.takes.getSnapshot)
   const { playback, unplayable } = useSyncExternalStore(
     runtime.play.subscribe,
     runtime.play.getSnapshot
@@ -317,7 +322,7 @@ const PartTakes = ({
           .map(({ take, at }) => {
             const answer = heard[take]
             const said = heardLine(answer)
-            const where = whereLine(answer)
+            const where = whereLine(runtime.placeOf(take), answer)
             const unheard = answer?.kind === "heard" && answer.text === ""
             const using = part.using === take
             const mine = playback.kind !== "quiet" && playback.id === take

@@ -39,6 +39,7 @@ import {
 import type { ModeId } from "@game-week/lib/modes"
 import { MODE_RULES, MODES } from "@game-week/lib/modes"
 import type { OutboxPort } from "@game-week/lib/ports"
+import { NONE_DONE_WAITING } from "@game-week/lib/ports"
 import { quietFill } from "@game-week/lib/quiet"
 import type { RankedEntry } from "@game-week/lib/ranked"
 import { otherSide, TIERS } from "@game-week/lib/ranked"
@@ -555,6 +556,8 @@ export const GameWeek = ({
   useEffect(() => runtime.attach(), [runtime])
   const state = useSyncExternalStore(runtime.subscribe, runtime.getSnapshot)
   const waiting = useSyncExternalStore(outbox.subscribe, outbox.getSnapshot)
+  const { subscribe, getSnapshot } = ports.noSound ?? NONE_DONE_WAITING
+  const noSound = useSyncExternalStore(subscribe, getSnapshot)
   const [panel, setPanel] = useState<Panel>("none")
   const { dispatch } = runtime
   const { activity, now } = state
@@ -586,7 +589,7 @@ export const GameWeek = ({
   const blocked = activity.kind === "idle" ? state.blocked : null
   // The bite as the take pattern's parts show it: its button while it
   // records, and the game's newest bites kept, as rows (GWB14).
-  const bite = biteView(state)
+  const bite = biteView(state, { noSound, sending: waiting.sending })
   const { recent } = bite
 
   return (

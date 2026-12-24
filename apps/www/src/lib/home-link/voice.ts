@@ -45,6 +45,7 @@ import type {
 
 import { withoutDeleted } from "./deleted-here"
 import { episodeNotesMoved, episodeNotesWaiting } from "./episode-notes"
+import { lackedNow, onHomeSound } from "./home-sound"
 import { ideasWaiting } from "./ideas"
 import { homeLink, pairing } from "./index"
 import type { KeptState } from "./kept-model"
@@ -416,6 +417,18 @@ export const gameDoneWaiting: DoneWaitingPort = {
       phoneVoiceHome().subscribe(listener),
       copyPasses.subscribe(listener),
     ]
+    return (): void => {
+      for (const stop of stops) stop()
+    }
+  },
+}
+
+/** The bites home answered it has no sound for (OHS1), for the game week's rows. */
+export const gameNoSound: DoneWaitingPort = {
+  getSnapshot: lackedNow,
+  // One sent again from this phone, home has once more (HLS1).
+  subscribe: (listener) => {
+    const stops = [onHomeSound(listener), phoneVoiceHome().subscribe(listener)]
     return (): void => {
       for (const stop of stops) stop()
     }

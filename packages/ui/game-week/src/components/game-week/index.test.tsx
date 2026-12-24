@@ -12,6 +12,7 @@ import {
   TIER_TITLES,
   WORDS,
 } from "@game-week/lib/words"
+import { PLACE_WORDS } from "@some-ui/core-utils"
 import {
   microphoneOwner,
   TAKE_ENDING_WORDS,
@@ -181,9 +182,7 @@ describe("GameWeek", () => {
       name: TAKE_WORDS.rowLabel(TAKE_WORDS.play, 3_000),
     })
     expect(play).toBeEnabled()
-    expect(play.closest("li")).toHaveTextContent(
-      `0:03 · ${TAKE_WORDS.place.going}`
-    )
+    expect(play.closest("li")).toHaveTextContent(`0:03 · ${PLACE_WORDS.phone}`)
     expect(screen.getByRole("button", { name: WORDS.undo })).toBeTruthy()
   })
 
@@ -262,18 +261,38 @@ describe("GameWeek", () => {
     await settle()
     expect(screen.getByText(NOTICES.notKept)).toBeTruthy()
     expect(playOnRow()).toBeNull()
-    expect(
-      screen.queryByText(TAKE_WORDS.place.going, { exact: false })
-    ).toBeNull()
+    expect(screen.queryByText(PLACE_WORDS.phone, { exact: false })).toBeNull()
     expect(screen.getByRole("button", { name: WORDS.undo })).toBeTruthy()
   })
 
-  it("says the bite is on home once home holds it, with nothing to play here", async () => {
+  it("says the bite is on home once home holds it, with nothing to play here, and that its sound is gone once home has none (OHS1, #4328)", async () => {
     const on = phone()
-    render(<GameWeek ports={on.ports} outbox={outbox} />)
+    const listeners = new Set<() => void>()
+    const noSound = {
+      now: new Set<string>(),
+      say(ids: ReadonlyArray<string>): void {
+        noSound.now = new Set(ids)
+        for (const listener of listeners) listener()
+      },
+    }
+    render(
+      <GameWeek
+        ports={{
+          ...on.ports,
+          noSound: {
+            getSnapshot: () => noSound.now,
+            subscribe: (listener) => {
+              listeners.add(listener)
+              return (): void => void listeners.delete(listener)
+            },
+          },
+        }}
+        outbox={outbox}
+      />
+    )
     fireEvent.click(await sayTheCard())
     await settle()
-    expect(playOnRow()?.closest("li")).toHaveTextContent(TAKE_WORDS.place.going)
+    expect(playOnRow()?.closest("li")).toHaveTextContent(PLACE_WORDS.phone)
     // Under the recorder, among the game's newest bites (GWB14).
     expect(screen.getByText(WORDS.recentBites)).toBeTruthy()
     on.store.bites = on.store.bites.map((bite) => ({
@@ -284,10 +303,11 @@ describe("GameWeek", () => {
     const play = playOnRow()
     expect(play).toBeDisabled()
     expect(play?.closest("li")).toHaveTextContent(
-      TAKE_WORDS.place.homeSince(
-        TAKE_WORDS.when(new Date(NOW + 60_000).toISOString())
-      )
+      `${PLACE_WORDS.home}There since ${TAKE_WORDS.when(new Date(NOW + 60_000).toISOString())}`
     )
+    // Home, asked for it on another screen, answered it has no sound for it.
+    act(() => noSound.say([...on.store.bites.map(({ id }) => id)]))
+    expect(play?.closest("li")).toHaveTextContent(PLACE_WORDS.gone)
   })
 
   it("away from home, keeps the week it had, says so, and still lets me say it first", () => {

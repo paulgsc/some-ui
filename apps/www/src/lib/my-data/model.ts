@@ -200,6 +200,13 @@ export const placeHere = ({
 }: Pick<PhoneNote, "word" | "keeps">): RecordPlace =>
   placeOf(word, true, () => keeps)
 
+/**
+ * Whether home lists it. One home lost the sound of it lists no more, since
+ * it keeps a recording and its sound together (HLS1): the copy here is only
+ * here, and one not here has left the list (#4328).
+ */
+const homeLists = ({ word }: PhoneNote): boolean => word.says === "has"
+
 /** Whether a copy of one of home's `of` is on this phone; null while the store that would say isn't open. */
 const hereOf = (
   phone: PhoneRead | null,
@@ -321,7 +328,7 @@ export function overviewOf(
 ): Overview {
   const kept = home.kind === "read" ? home.kept : null
   const mine = phone?.notes ?? []
-  const lacked = mine.filter((note) => note.word.says !== "has")
+  const lacked = mine.filter((note) => !homeLists(note))
   // Home's count has those it holds; with none, the copies here are counted.
   const waiting = kept === null ? mine : lacked
   const lines = new Map<Of, KindLine>()
@@ -343,11 +350,11 @@ export function overviewOf(
             notes: 1,
             bytes: note.bytes,
             since: note.at,
-            phoneOnly: note.word.says !== "has",
+            phoneOnly: !homeLists(note),
           }
         : {
             ...line,
-            phoneOnly: line.phoneOnly && note.word.says !== "has",
+            phoneOnly: line.phoneOnly && !homeLists(note),
             notes: line.notes + 1,
             bytes: line.bytes + note.bytes,
             since: earlier(line.since, note.at),
@@ -370,13 +377,12 @@ export function overviewOf(
       places.checking += notes
       continue
     }
-    const copies = mine.filter(
-      (note) => note.of === of && note.word.says === "has"
-    ).length
     // Home's own count says how many there are, whatever this phone last heard.
-    const both = Math.min(notes, copies)
-    places.both += both
-    places.home += notes - both
+    const copies = mine
+      .filter((note) => note.of === of && homeLists(note))
+      .slice(0, notes)
+    for (const note of copies) places[placeHere(note).at] += 1
+    places.home += notes - copies.length
   }
   return {
     home: home.kind,
@@ -405,7 +411,7 @@ type PlaysFrom = "here" | "home" | "none"
  * What home heard in a recording (MD8): its words, that it heard none,
  * nothing yet, or `unsaid` when home (an older one) didn't say.
  */
-export type Heard =
+type Heard =
   | {
       readonly kind: "words"
       readonly text: string
@@ -660,7 +666,7 @@ export function kindOf(
   const onList = new Set(homeList.map((note) => note.id))
   // A recording home lists is home's, whatever this phone last heard.
   const known = (phone?.notes ?? []).map((note): PhoneNote =>
-    onList.has(note.id) && note.word.says !== "has"
+    onList.has(note.id) && !homeLists(note)
       ? { ...note, word: { says: "has", since: null } }
       : note
   )
@@ -710,10 +716,10 @@ export function kindOf(
     saidFor: saidFor(note.id, about),
   })
   const held = mine
-    .filter((note) => note.word.says === "has" && !onList.has(note.id))
+    .filter((note) => homeLists(note) && !onList.has(note.id))
     .map(ownItem)
   const fromPhone = [
-    ...mine.filter((note) => note.word.says !== "has").map(ownItem),
+    ...mine.filter((note) => !homeLists(note)).map(ownItem),
     ...(home.kind === "read" ? [] : held),
   ]
   return {

@@ -179,10 +179,7 @@ const LETS_GO: Readonly<Record<VoiceOf, LetsGo>> = {
     await soundbiteKeeping()?.store.letGoOnHome(both, stands)
   },
   jobs: (homeHolds) => Promise.resolve(phoneJobs().letGo(homeHolds)),
-  scene: (homeHolds, stands) => {
-    phoneSceneVoice().letGo(homeHolds, stands)
-    return Promise.resolve()
-  },
+  scene: (homeHolds, stands) => phoneSceneVoice().letGo(homeHolds, stands),
   game: (homeHolds, stands) => phoneGameBites().letGo(homeHolds, stands),
 }
 

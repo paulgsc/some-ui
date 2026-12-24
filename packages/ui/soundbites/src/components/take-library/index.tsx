@@ -18,7 +18,8 @@
  */
 import type { JSX, ReactNode } from "react"
 import { useEffect, useState, useSyncExternalStore } from "react"
-import { assertNever, cn } from "@some-ui/core-utils"
+import type { RecordPlace } from "@some-ui/core-utils"
+import { assertNever, cn, placeSaid, placeWhy } from "@some-ui/core-utils"
 import type { ActEdge, HomeMore, PreviewEdge } from "@some-ui/shared"
 import {
   Button,
@@ -30,6 +31,7 @@ import {
   TakeList,
 } from "@some-ui/shared"
 import type { PatternTake } from "@some-ui/voice-capture"
+import { placeOfTake } from "@some-ui/voice-capture"
 import {
   HearAgainNote,
   HearAgainNotices,
@@ -41,7 +43,6 @@ import type {
   Compartment,
   TakeAbout,
   TakeKind,
-  TakePlace,
 } from "@soundbites/lib/library/compartments"
 import {
   aboutBoth,
@@ -60,7 +61,12 @@ import type {
   TakeView,
   TopicGap,
 } from "@soundbites/lib/library/kind"
-import { rowId, statusOf, takesKind } from "@soundbites/lib/library/kind"
+import {
+  placeDot,
+  rowId,
+  statusOf,
+  takesKind,
+} from "@soundbites/lib/library/kind"
 import type {
   TakeNames,
   TakeOf,
@@ -84,7 +90,11 @@ import type {
   PhoneTake,
 } from "@soundbites/lib/library/runtime"
 import { createTakeLibrary } from "@soundbites/lib/library/runtime"
-import { ABOUT_WORDS, LIBRARY_WORDS } from "@soundbites/lib/library/words"
+import {
+  ABOUT_WORDS,
+  dayAt,
+  LIBRARY_WORDS,
+} from "@soundbites/lib/library/words"
 import type { LucideIcon } from "lucide-react"
 import {
   AudioLines,
@@ -217,6 +227,12 @@ type HomeRow = Extract<TakeRow, { shape: "home" }>
 /** One of the phone's, that home's list doesn't show. */
 type PhoneRow = Extract<TakeRow, { shape: "own" | "here" }>
 
+/** Where one of the phone's own is; one whose sound this phone never had is home's to say. */
+const placeOfRow = (row: PhoneRow): RecordPlace =>
+  row.shape === "own"
+    ? row.take.place
+    : (placeOfTake(row.take) ?? { at: "checking" })
+
 const noOwn: ReadonlyArray<PhoneTake> = []
 const noOwnSnapshot = (): ReadonlyArray<PhoneTake> => noOwn
 
@@ -245,7 +261,7 @@ const Pill = ({
   dot,
   children,
 }: {
-  dot?: TakePlace | undefined
+  dot?: ReturnType<typeof placeDot> | undefined
   children: ReactNode
 }): JSX.Element => (
   <span className="border-border bg-background inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs">
@@ -307,18 +323,25 @@ const TakeBody = ({
   row,
   state,
   covers,
+  placeOnHome,
   stations,
 }: {
   row: HomeRow | PhoneRow
   state: LibraryState
   /** What home's list covers, for what a take home holds says. */
   covers: LibraryPage["covers"]
+  placeOnHome: (take: LibraryTake) => RecordPlace
   stations: LibraryStations | undefined
 }): JSX.Element => (
   <span className="flex min-w-0 flex-col gap-1">
     <AboutTake about={row.about} recordedAt={row.take.recordedAt} />
     {row.shape === "home" ? (
-      <HomeWords take={row.take} state={state} stations={stations} />
+      <HomeWords
+        take={row.take}
+        state={state}
+        place={placeOnHome(row.take)}
+        stations={stations}
+      />
     ) : (
       <PhoneWords row={row} covers={covers} />
     )}
@@ -332,10 +355,12 @@ const PILLS = "mt-1 flex flex-wrap gap-1.5"
 const HomeWords = ({
   take,
   state,
+  place,
   stations,
 }: {
   take: LibraryTake
   state: LibraryState
+  place: RecordPlace
   stations: LibraryStations | undefined
 }): JSX.Element => {
   const heard = heardOf(take)
@@ -358,7 +383,7 @@ const HomeWords = ({
       {/* Where it stands. TAKES4's "Filed as #n" joins these pills. */}
       <span className={PILLS}>
         {gone !== "deleted" && (
-          <Pill dot="home">{WORDS.onHomeSince(take.storedAt)}</Pill>
+          <Pill dot={placeDot(place.at)}>{placeSaid(place)}</Pill>
         )}
         {standing !== null && <Pill>{standing}</Pill>}
         {/* A take on the conveyor says Canned there; set aside is said
@@ -367,9 +392,16 @@ const HomeWords = ({
           <Pill>{WORDS.setAside(take.setAsideAt)}</Pill>
         )}
       </span>
+      {gone === null && <PlaceWhy place={place} />}
       {gone === null && <HearAgainNote take={take} state={state} />}
     </>
   )
+}
+
+/** Why a take is where it is, and since when home has it. */
+const PlaceWhy = ({ place }: { place: RecordPlace }): JSX.Element | null => {
+  const why = placeWhy(place, dayAt)
+  return why === null ? null : <span className={QUIET_WORDS}>{why}</span>
 }
 
 /** Where one of the phone's takes is, that home's list doesn't show. */
@@ -380,19 +412,19 @@ const PhoneWords = ({
   row: PhoneRow
   covers: LibraryPage["covers"]
 }): JSX.Element => {
-  const home = row.shape === "own" && row.take.home === true
+  const place = placeOfRow(row)
+  const home = place.at === "both" || place.at === "home"
   return (
     <>
-      <span className={QUIET_WORDS}>
-        {!home
-          ? WORDS.waitsHere
-          : covers === "every"
-            ? WORDS.homeHasIt
-            : WORDS.homeLater}
-      </span>
+      {home && (
+        <span className={QUIET_WORDS}>
+          {covers === "every" ? WORDS.homeHasIt : WORDS.homeLater}
+        </span>
+      )}
       <span className={PILLS}>
-        <Pill dot={row.place}>{WORDS.place[row.place]}</Pill>
+        <Pill dot={placeDot(place.at)}>{placeSaid(place)}</Pill>
       </span>
+      <PlaceWhy place={place} />
     </>
   )
 }
@@ -618,13 +650,20 @@ const recordsIn = (compartment: Compartment): boolean =>
 function bodyOf(
   state: LibraryState,
   covers: LibraryPage["covers"],
+  placeOnHome: (take: LibraryTake) => RecordPlace,
   stations: LibraryStations | undefined
 ): (row: TakeRow) => ReactNode {
   return (row) =>
     row.shape === "gap" ? (
       row.gap.body
     ) : (
-      <TakeBody row={row} state={state} covers={covers} stations={stations} />
+      <TakeBody
+        row={row}
+        state={state}
+        covers={covers}
+        placeOnHome={placeOnHome}
+        stations={stations}
+      />
     )
 }
 
@@ -866,6 +905,8 @@ export const TakeLibrary = ({
   const { dispatch } = library
   const aboutOf = aboutWith(about, ports.names ?? NO_NAMES)
   const page = state.read.kind === "read" ? state.read.page : null
+  const placeOnHome = (take: LibraryTake): RecordPlace =>
+    onPhone?.placeOf(take) ?? { at: "home", since: take.storedAt }
   const homeRows = (page?.takes ?? []).map((take): HomeRow => {
     const said = aboutOf(take.id, take)
     return {
@@ -873,7 +914,8 @@ export const TakeLibrary = ({
       take,
       about: said,
       kind: said.kind,
-      place: "home",
+      // Deleted for good, it is in no place, as its row says.
+      place: goneOf(take) === "deleted" ? null : placeOnHome(take).at,
       station: stations?.station(take)?.name ?? null,
       topic: topicOf(said),
       status: statusOf(take),
@@ -889,7 +931,7 @@ export const TakeLibrary = ({
         take,
         about: said,
         kind: said.kind,
-        place: "phone",
+        place: (placeOfTake(take) ?? { at: "checking" }).at,
         station: null,
         topic: topicOf(said),
         status: "waiting",
@@ -907,7 +949,7 @@ export const TakeLibrary = ({
         take: own,
         about: said,
         kind: said.kind,
-        place: own.home === true ? "home" : "phone",
+        place: own.place.at,
         station: null,
         topic: topicOf(said),
         status: own.home === true ? undefined : "waiting",
@@ -999,7 +1041,7 @@ export const TakeLibrary = ({
       <Collection
         kind={kind}
         records={[...takes, ...gapRows]}
-        body={bodyOf(state, page?.covers, stations)}
+        body={bodyOf(state, page?.covers, placeOnHome, stations)}
         preview={previewOf(state, dispatch)}
         actsOf={actsOf(state, dispatch)}
         under={underOf(uses, row)}

@@ -143,7 +143,10 @@ const PHONE: ReadonlyArray<PhoneNote> = Array.from({ length: 6 }, (_, i) => ({
   word: PHONE_WORDS[i % PHONE_WORDS.length],
   keeps: "leaving" as const,
 }))
-const READ_HERE: PhoneRead = { notes: PHONE, unread: [] }
+const READ_HERE: PhoneRead = {
+  notes: PHONE,
+  unread: [],
+}
 
 /** Home holding many of every kind kept for good. */
 const RECORD: RecordReading = {

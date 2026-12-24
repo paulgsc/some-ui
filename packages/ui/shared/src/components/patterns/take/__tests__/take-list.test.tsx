@@ -1,3 +1,5 @@
+import type { JSX } from "react"
+import { useSyncExternalStore } from "react"
 /**
  * The take pattern's parts, rendered over the real pattern
  * runtime, the real take kit, `takeRunner` and the phone's one-microphone
@@ -5,8 +7,7 @@
  * standing in (`@some-ui/voice-capture/testing`). Every line asserted is the
  * pattern's own words, so a screen built on the parts says the same.
  */
-import type { JSX } from "react"
-import { useSyncExternalStore } from "react"
+import { PLACE_WORDS } from "@some-ui/core-utils"
 import type {
   MicOwner,
   PatternTake,
@@ -16,7 +17,6 @@ import type {
 } from "@some-ui/voice-capture"
 import {
   setStorageRoom,
-  keptSaid,
   microphoneOwner,
   TAKE_ENDING_WORDS,
   TAKE_WORDS,
@@ -157,7 +157,7 @@ describe("the take button, row and list", () => {
     await pass(0)
     expect(screen.getByText(TAKE_ENDING_WORDS.kept)).toBeInTheDocument()
     expect(screen.getByRole("listitem")).toHaveTextContent(
-      `0:02 · ${W.place.phone}`
+      `0:02 · ${PLACE_WORDS.phone}`
     )
     expect(takeButton()).toHaveTextContent(W.button.again)
     expect(on.mic.open()).toBe(0)
@@ -194,9 +194,11 @@ describe("the take button, row and list", () => {
     expect(
       screen.getAllByRole("listitem").map((row) => row.textContent)
     ).toEqual([
-      expect.stringContaining(W.place.homeSince(W.when(since))),
-      expect.stringContaining(W.place.going),
-      expect.stringContaining(W.place.phone),
+      expect.stringContaining(
+        `${PLACE_WORDS.both}On home since ${W.when(since)}`
+      ),
+      expect.stringContaining("It goes home on its own."),
+      expect.stringContaining(PLACE_WORDS.phone),
     ])
   })
 
@@ -335,7 +337,7 @@ describe("the take button, row and list", () => {
       </ul>
     )
     expect(screen.getByRole("listitem")).toHaveTextContent(
-      TAKE_WORDS.place.deleted(TAKE_WORDS.when(deleted))
+      TAKE_WORDS.deleted(TAKE_WORDS.when(deleted))
     )
     expect(
       screen.getByRole("button", {
@@ -382,15 +384,6 @@ describe("the take button, row and list", () => {
     }
   )
 
-  it("never says a take whose audio left is on this phone", () => {
-    for (const place of ["phone", "going", "refused", "unknown"] as const) {
-      expect(keptSaid(TAKE_WORDS, { place }, true)).toBe(TAKE_WORDS.place.away)
-    }
-    expect(keptSaid(TAKE_WORDS, { place: "home", since: null }, true)).toBe(
-      TAKE_WORDS.place.home
-    )
-  })
-
   it("says a take that never left the phone is unsent, and offers Delete in Let go's place (ST26)", () => {
     const letGo = vi.fn()
     render(
@@ -404,6 +397,7 @@ describe("the take button, row and list", () => {
               recordedAt: "2026-11-01T09:00:00.000Z",
               standing: "current",
               kept: { place: "phone" },
+              waits: true,
             },
             playing: false,
             canPlay: true,
@@ -419,7 +413,7 @@ describe("the take button, row and list", () => {
       </ul>
     )
     expect(screen.getByRole("listitem")).toHaveTextContent(
-      TAKE_WORDS.place.unsent
+      `${PLACE_WORDS.phone}It goes home once you send it.`
     )
     expect(
       screen.queryByRole("button", { name: /Let it go/ })

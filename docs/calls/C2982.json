@@ -1,0 +1,26 @@
+{
+  "id": "C2982",
+  "made": "2026-12-24",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/shared/src/components/patterns/take/take-row.tsx",
+    "some-ui:packages/voice-capture/src/lib/take-pattern.ts",
+    "some-ui:packages/ui/soundbites/src/components/take-library/index.tsx",
+    "some-ui:packages/ui/soundbites/src/lib/library/kind.ts",
+    "some-ui:apps/www/src/components/studio/episode-feedback.tsx",
+    "some-ui:apps/www/src/components/studio/spoken.tsx"
+  ],
+  "chose": "Every take's row says its place in C2980's words, with a line under it for why it is there and since when home has it, so each row is one line taller than before. The line keeps its room while there is nothing to say in it. In Takes, the chips that said On this phone and On home are Only on this phone, On home and this phone and Only on home, with Sent home, Its sound is gone or Checking shown only while a take is there; this moves that part of C2692. A note under Feedback says On home and this phone, since this phone keeps every one, and a take under Spoken says its place alone. Once home answers it has no sound for a recording, Takes and a game's bites say its sound is gone, as the other rows do; My data, which lists what home keeps, asks home for its list again, and home lists it no more. A game's bite home didn't take, or on a phone that isn't paired, doesn't say it goes home. How far an episode is (On home, On YouTube), where a feed's work is kept and how a whole lane stands in Settings, Home keep their own words, since none of them is where one record is.",
+  "options": [
+    "the place on the row and why under it, everywhere (chosen)",
+    "the place alone, with why only in My data",
+    "two chips in Takes, on this phone or on home, with a take on both under each"
+  ],
+  "gray": "The issue asks for one table on every screen; how much of it each row has room for, and which words that only look like places keep theirs, no rule settles.",
+  "undo": "Record a call that moves this one, and restore the row and Takes' chips from git history before it.",
+  "refs": [
+    "#4348",
+    "#4328"
+  ],
+  "moves": "C2692"
+}

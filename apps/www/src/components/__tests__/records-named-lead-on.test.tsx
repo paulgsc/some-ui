@@ -58,7 +58,12 @@ const NOTE: Note = {
 
 describe("a record another screen names", () => {
   it("a note opens its episode at its moment", async () => {
-    show(() => <FeedbackList notes={[NOTE]} place={() => "On home"} />)
+    show(() => (
+      <FeedbackList
+        notes={[NOTE]}
+        word={() => ({ says: "has", since: null })}
+      />
+    ))
     const card = await screen.findByRole("link")
     expect(card.getAttribute("href")).toBe(
       "/journal/episodes/call/2026-11-06?at=192000"

@@ -31,6 +31,7 @@ import {
   waitingIds,
 } from "./project/home"
 import type { LetGoChoice } from "./project/let-go"
+import { letGoKeeps } from "./project/let-go"
 import type { Project, Sitting } from "./project/model"
 import type { ProjectStore } from "./project/store"
 import { indexedDbProjectStore } from "./project/store"
@@ -167,6 +168,8 @@ export type StudioKeeping = {
   readonly atHome: typeof takesAtHome
   /** The owner's choice of when a take home holds leaves the phone, as kept. */
   readonly letGo: () => LetGoChoice
+  /** The rule that choice keeps a take home holds here by, if any (`letGoKeeps`). */
+  readonly keeps: () => ReturnType<typeof letGoKeeps>
   /** The ids of the takes home holds that are still on the phone. */
   readonly waitingIds: (
     projects: ReadonlyArray<Project>
@@ -211,6 +214,10 @@ export function phoneStudioKeeping(): StudioKeeping {
     letGoDeletedTakes: (deleted) => letGoDeletedTakes(store, deleted),
     atHome: takesAtHome,
     letGo: () => keptLetGo().read(),
+    keeps: (): ReturnType<typeof letGoKeeps> => {
+      const choice = keptLetGo()
+      return letGoKeeps(choice.unread() ? "unread" : choice.read())
+    },
     waitingIds,
     // Home's word that Drive has a take too (HF11), as the owner chose.
     letGoOnDrive: (onDrive): Promise<number> => {

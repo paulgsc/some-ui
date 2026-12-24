@@ -51,9 +51,9 @@ describe("every recording on this phone, for My data", () => {
   })
 
   it("reads Studio's takes and the soundbites now, with no copy pass, and keeps a Rust Rounds note no card names", async () => {
-    const choice: { is: string | null } = { is: null }
+    const choice: { is: string | undefined } = { is: undefined }
     stores.studio = {
-      letGo: (): string | null => choice.is,
+      keeps: (): string | undefined => choice.is,
       store: {
         list: (): Promise<Array<unknown>> => Promise.resolve([]),
         audio: (): Promise<Blob | null> => Promise.resolve(new Blob(["s"])),

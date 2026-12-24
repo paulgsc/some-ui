@@ -47,6 +47,7 @@ import type {
   Take,
   TakeButtonView,
   TakeEnded,
+  TakeKept,
   TakeKitView,
   TakePatternEffect,
   TakePatternEvent,
@@ -56,6 +57,7 @@ import type {
 } from "@some-ui/voice-capture"
 import {
   initialTakePattern,
+  ON_PHONE,
   stepTakePattern,
   takeItemView,
   takeKitView,
@@ -462,8 +464,27 @@ function takeOf(state: GameWeekState): TakeKitView {
   return takeKitView(state.takes.kit, BITE_LIMITS)
 }
 
+/** What a bite's row needs of home beside the store's own word. */
+export type BitesHome = {
+  /** Those home answered it has no sound for (OHS1). */
+  readonly noSound: ReadonlySet<string>
+  /** Whether this phone sends bites home at all; null while not known yet. */
+  readonly sending: boolean | null
+}
+
+/** Where a bite home doesn't hold yet is kept: going, only while it will go. */
+function waitsIn(sending: boolean | null, done: boolean): TakeKept {
+  if (sending === null) return { place: "unknown" }
+  return sending && !done ? { place: "going" } : ON_PHONE
+}
+
 /** A bite the store keeps, as a take of the pattern. */
-function asPatternTake(bite: StoredBite): PatternTake {
+function asPatternTake(
+  bite: StoredBite,
+  { noSound, sending }: BitesHome,
+  /** Those that wait for home no more (GWR1). */
+  done: ReadonlySet<string>
+): PatternTake {
   return {
     id: bite.id,
     answers: BITE_ITEM,
@@ -472,9 +493,14 @@ function asPatternTake(bite: StoredBite): PatternTake {
     standing: "current",
     kept:
       bite.homeSince === undefined
-        ? // On this phone, waiting there until home holds it.
-          { place: "going" }
-        : { place: "home", since: new Date(bite.homeSince).toISOString() },
+        ? waitsIn(sending, done.has(bite.id))
+        : {
+            place: "home",
+            since: new Date(bite.homeSince).toISOString(),
+            ...(noSound.has(bite.id) ? { soundless: true as const } : {}),
+          },
+    // Its sound leaves as home's word comes (#2080).
+    ...(bite.homeSince === undefined ? {} : { away: true as const }),
   }
 }
 
@@ -492,7 +518,10 @@ export type RecentBite = {
  * holds a bite's sound once it holds the bite, and the phone lets it go then,
  * so a bite on home has nothing to play here.
  */
-export function biteView(state: GameWeekState): {
+export function biteView(
+  state: GameWeekState,
+  home: BitesHome = { noSound: NO_BITES, sending: true }
+): {
   readonly button: TakeButtonView
   readonly recent: ReadonlyArray<RecentBite>
 } {
@@ -506,7 +535,7 @@ export function biteView(state: GameWeekState): {
   const snapshot = takePatternSnapshot(state.takes, BITE_TAKES)
   const view = takeItemView(
     snapshot,
-    recent.map(asPatternTake),
+    recent.map((each) => asPatternTake(each, home, state.doneWaiting)),
     BITE_ITEM,
     BITE_TAKES
   )

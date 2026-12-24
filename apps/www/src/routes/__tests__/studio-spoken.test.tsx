@@ -147,7 +147,9 @@ describe("Studio's Spoken", () => {
     expect(runtime.cards.getSnapshot()[0]?.parts[0]?.using).toBe(
       first.dataset.spokenTake
     )
-    expect(within(first).getByText(/Take 1 · on home · Using/u)).toBeTruthy()
+    expect(
+      within(first).getByText(/Take 1 · Only on home · Using/u)
+    ).toBeTruthy()
   })
 
   it("offers no Use this one on a take home couldn't hear", async () => {
@@ -180,7 +182,7 @@ describe("Studio's Spoken", () => {
     await say(sim, id, 1)
     const [row] = document.querySelectorAll("[data-spoken-take]")
     if (!(row instanceof HTMLElement)) throw new Error("no take")
-    expect(within(row).getByText(/Take 1 · on home/u)).toBeTruthy()
+    expect(within(row).getByText(/Take 1 · Only on home/u)).toBeTruthy()
     expect(screen.queryByText(W.heard.none)).toBeNull()
     expect(screen.queryByText(W.heard.waiting)).toBeNull()
   })

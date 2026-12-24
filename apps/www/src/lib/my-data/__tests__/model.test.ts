@@ -1,4 +1,5 @@
 /** @vitest-environment node */
+import { PLACES } from "@some-ui/core-utils"
 import type { LibraryTake } from "@some-ui/soundbites"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
@@ -218,6 +219,15 @@ describe("the overview", () => {
     const away = overviewOf({ kind: "unreachable" }, read(notes), NOW)
     expect(away.places).toMatchObject({ both: 2, phone: 1, checking: 1 })
     expect(away.overstay).toBe(1)
+  })
+
+  it("counts one here whose sound home lost as this phone's alone, and nothing for one not here, which home lists no more (#4328, HLS1)", () => {
+    // Home put back from an older backup: neither is on its list.
+    const lost = note({ id: "lost", word: { says: "lost" } })
+    const view = overviewOf(READ, read([lost]), NOW)
+    expect(view.places).toMatchObject({ gone: 0, phone: 1, home: 5 })
+    expect(view.recordings).toBe(6)
+    expect(view.phoneBytes).toBe(lost.bytes)
   })
 
   it("never says only on home while the store that may have a copy isn't open (#4348)", () => {
@@ -680,6 +690,44 @@ describe("home's whole list (C2779)", () => {
     expect(kindOf(null, null, { kind: "read", kept }, read(), NOW).whole).toBe(
       false
     )
+  })
+
+  it("lists in each place just as many as the overview counts there, whatever home and this phone say (#4348)", () => {
+    const words: ReadonlyArray<PhoneNote["word"]> = [
+      ...Object.values(WORD),
+      { says: "lost" },
+    ]
+    // `a`, which home lists, and one it doesn't, of its kind and of another.
+    const heres = words.flatMap((word) => [
+      ...(word.says === "has"
+        ? [[note({ id: "a", word })]]
+        : [
+            [note({ id: "x", word })],
+            [note({ id: "x", word, of: "lens" })],
+            [note({ id: "a", word: WORD.has }), note({ id: "x", word })],
+          ]),
+    ])
+    for (const home of [
+      { kind: "read", kept },
+      { kind: "unreachable" },
+    ] satisfies ReadonlyArray<HomeReading>)
+      for (const phone of [
+        ...heres.map((mine) => read(mine)),
+        ...heres.map((mine) => read(mine, ["soundbite"])),
+        read(),
+        read([], ["studio"]),
+        null,
+      ]) {
+        const { places } = overviewOf(home, phone, NOW)
+        const { items } = kindOf(null, null, home, phone, NOW, undefined, {
+          notes,
+        })
+        for (const at of PLACES)
+          expect(
+            items.filter(({ place }) => place.at === at).length,
+            `${at}: ${JSON.stringify(phone)}`
+          ).toBe(places[at])
+      }
   })
 
   it("lists nothing deleted since it was read, and never calls that whole", () => {

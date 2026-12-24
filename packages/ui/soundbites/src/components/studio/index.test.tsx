@@ -1,4 +1,4 @@
-import { inMemoryStorage } from "@some-ui/core-utils"
+import { inMemoryStorage, PLACE_WORDS } from "@some-ui/core-utils"
 import { REVIEW_SCHEMA } from "@some-ui/video-render"
 import { parseEpisode } from "@some-ui/video-render/testing"
 import type { HomeHolds, Playback } from "@some-ui/voice-capture"
@@ -478,7 +478,7 @@ describe("Studio", () => {
     lacks = true
     act(() => soundbitesAtHome(() => (): HomeHolds => "held"))
     expect(play).toBeDisabled()
-    expect(play.closest("li")).toHaveTextContent(TAKE_WORDS.place.soundless)
+    expect(play.closest("li")).toHaveTextContent(PLACE_WORDS.gone)
     soundbiteAudioFrom(() => Promise.resolve(null))
   })
 

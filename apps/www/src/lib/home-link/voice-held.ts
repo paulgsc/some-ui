@@ -111,7 +111,9 @@ export function homeWord(id: string): HomeWord {
   const until = under === "unpaired" ? ("paired" as const) : null
   switch (kept.place) {
     case "home": {
-      return { says: "has", since: kept.since }
+      return kept.soundless === true
+        ? { says: "lost" }
+        : { says: "has", since: kept.since }
     }
     case "going": {
       return { says: "going" }
@@ -120,7 +122,9 @@ export function homeWord(id: string): HomeWord {
       return { says: "refused", because: voiceRefusal(id)?.why ?? null }
     }
     case "phone": {
-      return { says: "not-yet", until }
+      return kept.soundless === true
+        ? { says: "lost" }
+        : { says: "not-yet", until }
     }
     case "unknown": {
       // Once the pairing is known, what's left is another home's word.

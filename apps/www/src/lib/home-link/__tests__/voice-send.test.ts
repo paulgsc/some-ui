@@ -17,23 +17,19 @@ import { reportFailure } from "@some-ui/intent-kit"
 import type { Soundbite } from "@some-ui/soundbites"
 import { memoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
 import type { BlobShelf, HomeHolds } from "@some-ui/voice-capture"
-import {
-  keptSaid,
-  ON_PHONE,
-  ShelfFullError,
-  TAKE_WORDS,
-} from "@some-ui/voice-capture"
+import { ON_PHONE, ShelfFullError } from "@some-ui/voice-capture"
 import { renderHook } from "@testing-library/react"
 import { beforeAll, describe, expect, it, vi } from "vitest"
 
 import { forgetDeleted } from "@/lib/home-link/deleted-here"
-import { heardOfSound, pairedAs } from "@/lib/home-link/home-sound"
+import { heardOfSound, lackedNow, pairedAs } from "@/lib/home-link/home-sound"
 import type { Pairing } from "@/lib/home-link/model"
 import { readSent, rememberSent, SENT_KEY } from "@/lib/home-link/sent"
 import { retryVoiceNote, useUnsendable, voiceLane } from "@/lib/home-link/voice"
 import { storesRead } from "@/lib/home-link/voice-candidates"
 import {
   heldIds,
+  homeWord,
   tellWhereKept,
   voiceKept,
   voiceRefusal,
@@ -158,7 +154,7 @@ vi.mock("@/lib/reflection-voice", () => ({
 vi.mock("@/lib/scene-voice", () => ({
   phoneSceneVoice: (): unknown => ({
     subscribe: () => (): void => undefined,
-    letGo: (): void => undefined,
+    letGo: (): Promise<void> => Promise.resolve(),
   }),
   sceneNotes: {
     read: (): unknown => fakes.scene,
@@ -443,7 +439,7 @@ describe("the voice lane's run, after its copy pass (LA14)", () => {
     expect(fakes.home?.getSnapshot().refused).toMatchObject([
       { id: "v1", because: "fields", note: { id: "v1", of: "jobs" } },
     ])
-    expect(keptSaid(TAKE_WORDS, voiceKept("v1"))).toBe(TAKE_WORDS.place.refused)
+    expect(voiceKept("v1")).toEqual({ place: "refused" })
     // What My data says of it, and its Try again (#3975).
     expect(voiceRefusal("v1")).toEqual({
       why: REFUSED.because.fields,
@@ -549,23 +545,22 @@ describe("the voice lane's run, after its copy pass (LA14)", () => {
   it("MIC3: says a note is kept on this phone, going home while its copy waits and the phone is paired, then on home since this phone heard so; one no lane carries stays kept on this phone", async () => {
     const heard = "2026-11-01T09:15:00.000Z"
     setUp(5, { v1: new Blob(["a"]) }, { now: () => Date.parse(heard) })
-    const said = (id: string): string => keptSaid(TAKE_WORDS, voiceKept(id))
-    expect(said("v1")).toBe(TAKE_WORDS.place.phone)
+    expect(voiceKept("v1")).toEqual(ON_PHONE)
+    expect(homeWord("v1")).toEqual({ says: "not-yet", until: null })
 
     const busy: HomeCall = () => Promise.resolve({ status: 503, body: "" })
     expect((await sendVoice(busy, AT_PAIRING)).kind).toBe("failed")
-    expect(said("v1")).toBe(TAKE_WORDS.place.going)
+    expect(homeWord("v1")).toEqual({ says: "going" })
     // Unpaired, its copy goes nowhere: kept here until paired again.
     fakes.paired = "unpaired"
-    expect(said("v1")).toBe(TAKE_WORDS.place.phone)
+    expect(homeWord("v1")).toEqual({ says: "not-yet", until: "paired" })
     // While the pairing record is read, on this phone, and nothing said of
     // home (PO1, #3157).
     fakes.paired = "reading"
     expect(voiceKept("v1")).toEqual({ place: "unknown" })
-    expect(said("v1")).toBe(TAKE_WORDS.place.unknown)
-    expect(said("v1")).not.toMatch(/home/i)
+    expect(homeWord("v1")).toEqual({ says: "unread" })
     fakes.paired = "paired"
-    expect(said("v1")).toBe(TAKE_WORDS.place.going)
+    expect(homeWord("v1")).toEqual({ says: "going" })
 
     // My data hears the pairing become known (#3152), once, and from
     // then on every take's place is known.
@@ -597,9 +592,9 @@ describe("the voice lane's run, after its copy pass (LA14)", () => {
 
     expect(await sendVoice(send, AT_PAIRING)).toEqual({ kind: "synced" })
     expect(voiceKept("v1")).toEqual({ place: "home", since: heard })
-    expect(said("v1")).toBe(TAKE_WORDS.place.homeSince(TAKE_WORDS.when(heard)))
+    expect(homeWord("v1")).toEqual({ says: "has", since: heard })
     // Rust Rounds' notes go home in no lane yet (RR6, #2237).
-    expect(said("rust-rounds-note")).toBe(TAKE_WORDS.place.phone)
+    expect(voiceKept("rust-rounds-note")).toEqual(ON_PHONE)
   })
 
   it("offers a Jobs note whose share arrived like any other, and names it gone when its audio is (LG1)", async () => {
@@ -649,6 +644,7 @@ function handStudioIn(): void {
       return Promise.resolve(1)
     },
     letGo: () => fakes.letGo,
+    keeps: () => (fakes.letGo === "drive" ? "drive" : undefined),
     atHome: (holds): void => {
       studioHolds = holds
     },
@@ -839,6 +835,10 @@ describe("Studio's takes, once its route hands them in (ST12)", () => {
     // its choice, its change or Drive's word lets a take go.
     expect(heldIds().has("t1")).toBe(false)
     expect(heldIds().has("t2")).toBe(true)
+    // Its rows say so, wherever they are (#4348).
+    expect(homeWord("t1")).toEqual({ says: "lost" })
+    expect([...lackedNow()]).toEqual(["t1"])
+    expect(lackedNow()).toBe(lackedNow())
     expect([studioHolds("t1"), studioHolds("t2")]).toEqual([false, true])
 
     expect(await sendVoice(sending, AT_PAIRING)).toEqual({ kind: "synced" })
@@ -846,6 +846,8 @@ describe("Studio's takes, once its route hands them in (ST12)", () => {
     expect(heldIds().has("t1")).toBe(true)
     expect(studioHolds("t1")).toBe(true)
     expect(voiceKept("t1")).toMatchObject({ place: "home" })
+    expect(homeWord("t1")).toMatchObject({ says: "has" })
+    expect([...lackedNow()]).toEqual([])
     studioLists = ["t1"]
   })
 })

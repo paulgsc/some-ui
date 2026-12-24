@@ -346,8 +346,9 @@ export async function recordingsOnPhone(): Promise<{
               studio.store.audio(project, note.id),
           }))
   // The owner's choice in Studio, which is of a project's takes alone (HF11).
-  const untilDrive = new Set(
-    studio?.letGo() === "drive" ? takes.map(({ note }) => note.id) : []
+  const stays = studio?.keeps()
+  const byChoice = new Set(
+    stays === undefined ? [] : takes.map(({ note }) => note.id)
   )
   if (studio === null) unread.push("studio")
   const kept = soundbiteKeeping()
@@ -383,7 +384,7 @@ export async function recordingsOnPhone(): Promise<{
       at: note.at,
       audio,
       ...(away === true ? { away } : {}),
-      ...(untilDrive.has(note.id) ? { keeps: "drive" as const } : {}),
+      ...(stays !== undefined && byChoice.has(note.id) ? { keeps: stays } : {}),
     })),
     ...unnamed,
   ]

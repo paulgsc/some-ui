@@ -1,6 +1,7 @@
 import type { JSX, ReactNode } from "react"
+import { placeSaid, placeWhy } from "@some-ui/core-utils"
 import type { TakeRowView } from "@some-ui/voice-capture"
-import { isSoundless, keptSaid, TAKE_WORDS } from "@some-ui/voice-capture"
+import { isSoundless, placeOfTake, TAKE_WORDS } from "@some-ui/voice-capture"
 import { Pause, Play } from "lucide-react"
 
 import { cn } from "../../../lib/utils"
@@ -58,6 +59,7 @@ export const TakeRow = ({
 }: TakeRowProps): JSX.Element => {
   const words = TAKE_WORDS
   const { take } = row
+  const place = placeOfTake(take)
   const action = row.playing ? words.stop : words.play
   const letGo = row.unsent ? words.discard : words.letGo
   return (
@@ -101,19 +103,23 @@ export const TakeRow = ({
             {take.deleted !== undefined ? (
               <span className="text-muted-foreground">
                 {" · "}
-                {words.place.deleted(words.when(take.deleted))}
+                {words.deleted(words.when(take.deleted))}
               </span>
             ) : (
-              take.kept !== null && (
+              place !== null && (
                 <span className="text-muted-foreground">
                   {" · "}
-                  {row.unsent
-                    ? words.place.unsent
-                    : keptSaid(words, take.kept, take.away, isSoundless(take))}
+                  {placeSaid(place)}
                 </span>
               )
             )}
           </p>
+          {/* Its line stays while there is nothing to say in it (HS1). */}
+          {place !== null && (
+            <p className="text-muted-foreground min-h-4 truncate text-xs">
+              {placeWhy(place, words.when)}
+            </p>
+          )}
           {children !== undefined && (
             <div className="text-muted-foreground truncate text-xs">
               {children}

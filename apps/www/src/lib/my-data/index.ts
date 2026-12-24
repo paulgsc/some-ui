@@ -26,6 +26,7 @@ import { feedVideos } from "@/lib/call-videos"
 import { deleteCallStep, deleteNotes } from "@/lib/home-link/delete-note"
 import { noteDeleted } from "@/lib/home-link/deleted-here"
 import { askDeleted } from "@/lib/home-link/deleted-read"
+import { onHomeSound } from "@/lib/home-link/home-sound"
 import { askKept } from "@/lib/home-link/kept-read"
 import { koreanEntriesAtHome } from "@/lib/home-link/korean-record"
 import { retryVoiceNote } from "@/lib/home-link/voice"
@@ -212,7 +213,8 @@ let myData: MyData | null = null
 
 /** Made on first use, so importing this module reads nothing. */
 export function phoneMyData(): MyData {
-  myData ??= createMyData({
+  if (myData !== null) return myData
+  myData = createMyData({
     askHome,
     askEvery,
     readPhone,
@@ -220,6 +222,9 @@ export function phoneMyData(): MyData {
     audioOf,
     player: audioPlayer,
   })
+  // One home lost the sound of is off its list now (#4328).
+  // Lifetime: the page load, which this runtime is made once for.
+  onHomeSound(() => phoneMyData().refreshShown())
   return myData
 }
 

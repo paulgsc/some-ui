@@ -1,3 +1,9 @@
+import { RustRounds } from "@rust-rounds/components/rust-rounds"
+import { testPorts } from "@rust-rounds/lib/play/__tests__/ports"
+import { NOTHING_ON_HOME } from "@rust-rounds/lib/play/held"
+import { keptRounds } from "@rust-rounds/lib/play/store"
+import { runHeading, WORDS } from "@rust-rounds/lib/play/words"
+import { INDEXING_01, INDEXING_01_RUNS } from "@rust-rounds/lib/worked-example"
 /**
  * The session's screens (#2235): a walk through every screen choosing Skip
  * and Next only, the worked example's rustc results shown as printed, a
@@ -6,13 +12,7 @@
  * offers is enabled: nothing waits on a choice. The microphone is the
  * simulated one every screen's tests share, on faked timers.
  */
-import { RustRounds } from "@rust-rounds/components/rust-rounds"
-import { testPorts } from "@rust-rounds/lib/play/__tests__/ports"
-import { NOTHING_ON_HOME } from "@rust-rounds/lib/play/held"
-import { keptRounds } from "@rust-rounds/lib/play/store"
-import { runHeading, WORDS } from "@rust-rounds/lib/play/words"
-import { INDEXING_01, INDEXING_01_RUNS } from "@rust-rounds/lib/worked-example"
-import { inMemoryStorage } from "@some-ui/core-utils"
+import { inMemoryStorage, PLACE_WORDS } from "@some-ui/core-utils"
 import { TAKE_WORDS } from "@some-ui/voice-capture"
 import { SPEAKING, takeButton as take } from "@some-ui/voice-capture/testing"
 import { act, fireEvent, render, screen } from "@testing-library/react"
@@ -152,9 +152,7 @@ describe("Rust Rounds on the phone", () => {
     press(TAKE_WORDS.buttonLabel.recording)
     await settle()
     expect(screen.getByText(TAKE_WORDS.ended.kept)).toBeInTheDocument()
-    expect(
-      screen.getByText(new RegExp(TAKE_WORDS.place.phone))
-    ).toBeInTheDocument()
+    expect(screen.getByText(new RegExp(PLACE_WORDS.phone))).toBeInTheDocument()
     press(TAKE_WORDS.rowLabel(TAKE_WORDS.play, 3_000))
     await settle()
     expect(ports.notes.player.playing()).toBe(1)

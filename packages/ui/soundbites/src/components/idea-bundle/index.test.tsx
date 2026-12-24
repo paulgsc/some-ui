@@ -6,7 +6,7 @@
  * The swipe is driven with synthetic touches through the shared pager, which
  * prove what it moves, not a phone's touch (CK7, #2386).
  */
-import { inMemoryStorage } from "@some-ui/core-utils"
+import { inMemoryStorage, PLACE_WORDS } from "@some-ui/core-utils"
 import { ONE_TAKE, TAKE_WORDS } from "@some-ui/voice-capture"
 import type { HomeReach } from "@some-ui/voice-capture"
 import { simulatedPattern, SPEAKING } from "@some-ui/voice-capture/testing"
@@ -176,7 +176,7 @@ describe("New idea, one bundle (ST26)", () => {
     await pass()
     toQuestions()
     await say()
-    expect(card()).toHaveTextContent(TAKE_WORDS.place.unsent)
+    expect(card()).toHaveTextContent(PLACE_WORDS.phone)
     expect(
       screen.getByRole("button", { name: /^Play the take of/ })
     ).toBeEnabled()

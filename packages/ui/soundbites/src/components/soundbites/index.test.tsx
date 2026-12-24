@@ -1,5 +1,6 @@
 import type { JSX } from "react"
 import { StrictMode } from "react"
+import { PLACE_WORDS } from "@some-ui/core-utils"
 import type { HomeHolds, MicOwner } from "@some-ui/voice-capture"
 import { microphoneOwner, TAKE_WORDS } from "@some-ui/voice-capture"
 import type {
@@ -169,7 +170,7 @@ describe("Soundbites", () => {
     })
     expect(await screen.findByText("1 of 6 kept")).toBeVisible()
     expect(rows()).toHaveLength(1)
-    expect(rows()[0]).toHaveTextContent(`0:05 · ${W.place.phone}`)
+    expect(rows()[0]).toHaveTextContent(`0:05 · ${PLACE_WORDS.phone}`)
     expect(screen.getByText("settled")).toBeInTheDocument()
     expect(on.mic.open()).toBe(0)
   })
@@ -266,8 +267,8 @@ describe("Soundbites", () => {
     expect(
       await screen.findByText(SB.fullNoneLeaves.checking)
     ).toBeInTheDocument()
-    expect(rows()[0]).toHaveTextContent(W.place.unknown)
-    expect(rows()[0]).not.toHaveTextContent(W.place.phone)
+    expect(rows()[0]).toHaveTextContent(PLACE_WORDS.checking)
+    expect(rows()[0]).not.toHaveTextContent(PLACE_WORDS.phone)
     await record()
     expect(await screen.findByText(W.ended.full)).toBeInTheDocument()
     expect(kept.size).toBe(6)
@@ -320,9 +321,9 @@ describe("Soundbites", () => {
     setup({ kept: [bite("a", 5), bite("b", 10)] })
     await screen.findByText("2 of 6 kept")
     const [a, b] = rows()
-    expect(a).toHaveTextContent(`0:12 · ${W.place.home}`)
+    expect(a).toHaveTextContent(`0:12 · ${PLACE_WORDS.both}`)
     expect(a).toHaveTextContent("No sessions yet")
-    expect(b).toHaveTextContent(`0:12 · ${W.place.phone}`)
+    expect(b).toHaveTextContent(`0:12 · ${PLACE_WORDS.phone}`)
   })
 
   it("keeps what was said when the screen goes away mid-take", async () => {
@@ -772,14 +773,14 @@ describe("Soundbites", () => {
     await settle(() => void store.letGoOnHome(["a", "b"]))
     const play = (row: number): HTMLElement | undefined =>
       rows()[row]?.querySelector("button") ?? undefined
-    expect(rows()[0]).not.toHaveTextContent(W.place.soundless)
+    expect(rows()[0]).not.toHaveTextContent(PLACE_WORDS.gone)
     expect(play(0)).toBeEnabled()
     // As the home link says it: what home holds is told again.
     lacked = "a"
     act(() => homeHolds(() => true))
-    expect(rows()[0]).toHaveTextContent(W.place.soundless)
+    expect(rows()[0]).toHaveTextContent(PLACE_WORDS.gone)
     expect(play(0)).toBeDisabled()
-    expect(rows()[1]).not.toHaveTextContent(W.place.soundless)
+    expect(rows()[1]).not.toHaveTextContent(PLACE_WORDS.gone)
     expect(play(1)).toBeEnabled()
     soundbiteAudioFrom(() => Promise.resolve(null))
   })
