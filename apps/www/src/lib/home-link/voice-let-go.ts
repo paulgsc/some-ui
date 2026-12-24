@@ -352,21 +352,30 @@ export function letGoHeld(): void {
   for (const of of VOICE_OFS) {
     // Not of a kind with a store still to open: its copies weren't tried.
     const all = readyToLetGo(of)
+    // Read as this starts: one whose record home gets meanwhile isn't said to
+    // have stayed.
+    const record = of === "soundbite" ? notesAtHome(of) : null
     void LETS_GO[of](holds, stands)
       .catch(reported)
       .then(() => {
-        if (all && stands()) ended.set(of, holds)
+        if (all && stands())
+          ended.set(
+            of,
+            record === null
+              ? holds
+              : new Set([...holds].filter((id) => record(id) === "held"))
+          )
       })
   }
 }
 
-/** What home held as each kind's last let-go ended. */
+/** What home held whole as each kind's last let-go began, once it has ended. */
 const ended = new Map<VoiceOf, ReadonlySet<string>>()
 
 /**
  * The rule that keeps a copy of a recording home has on this phone (#4348):
- * `keeps`, where its store has one; else none, since it leaves on its own
- * (LG1). Null once a let-go that knew home had it has ended, as read here,
+ * `keeps`, where its store has one; a soundbite's record, until home has that
+ * too (SBP1); else none, since it leaves on its own (LG1). Null once a let-go that knew home had it has ended, as read here,
  * before the copies are: one listed after that should have left.
  */
 export function keptHereBy(): (note: {
@@ -378,8 +387,9 @@ export function keptHereBy(): (note: {
   return ({ of, id, keeps }) => {
     if (keeps !== undefined) return keeps
     // A soundbite's audio waits for home to have its record too.
-    const waits = of === "soundbite" && notesAtHome("soundbite")(id) !== "held"
-    return over.get(of)?.has(id) === true && !waits ? null : "leaving"
+    if (of === "soundbite" && notesAtHome("soundbite")(id) !== "held")
+      return "noted"
+    return over.get(of)?.has(id) === true ? null : "leaving"
   }
 }
 

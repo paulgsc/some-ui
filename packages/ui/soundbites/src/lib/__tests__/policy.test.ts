@@ -1,3 +1,4 @@
+import type { TakeKept } from "@some-ui/voice-capture"
 import { bite } from "@soundbites/lib/memory-store"
 import {
   byNewest,
@@ -59,16 +60,11 @@ describe("the cap", () => {
     )
     expect(displacedBy(kept, null, () => false)).toBeNull()
     expect(displacedBy(left, null, () => false)).toEqual(["b2"])
-    expect(patternTakes(left, () => "notHeld")[2]).toMatchObject({ away: true })
-  })
-
-  it("OHS1, HLS1: says of one home held that home has no sound for it, once home answered so, and never that home holds it", () => {
-    const lacks = (id: string): boolean => id === "b1"
-    const said = (atHome: "held" | "notHeld"): ReadonlyArray<unknown> =>
-      patternTakes(kept(2), () => atHome, lacks).map((take) => take.kept)
-    const lost = { place: "phone", soundless: true }
-    expect(said("held")).toEqual([{ place: "home", since: null }, lost])
-    expect(said("notHeld")).toEqual([{ place: "phone" }, lost])
+    expect(
+      patternTakes(left, () => ({ place: "phone" }), all)[2]
+    ).toMatchObject({
+      away: true,
+    })
   })
 
   it("lets none go and refuses the next while home holds none (HF5)", () => {
@@ -115,12 +111,13 @@ describe("the byte cap", () => {
 describe("a soundbite home deleted for good (HEARD4)", () => {
   it("is listed as deleted, kept on neither", () => {
     const deleted = { ...bite("b1", 0), deletedAt: "2026-11-16T12:00:00.000Z" }
-    const [take] = patternTakes([deleted], () => "held")
+    const onHome = (): TakeKept => ({ place: "home", since: null })
+    const [take] = patternTakes([deleted], onHome, () => true)
     expect(take).toMatchObject({
       kept: null,
       deleted: "2026-11-16T12:00:00.000Z",
     })
-    expect(patternTakes([bite("b2", 0)], () => "held")[0]).toMatchObject({
+    expect(patternTakes([bite("b2", 0)], onHome, () => true)[0]).toMatchObject({
       kept: { place: "home" },
     })
   })

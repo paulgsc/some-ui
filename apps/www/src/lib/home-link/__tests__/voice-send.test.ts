@@ -16,7 +16,7 @@ import type { HomeAnswer, HomeCall } from "@some-ui/core-utils"
 import { reportFailure } from "@some-ui/intent-kit"
 import type { IdeaForHome, Soundbite, VideoForHome } from "@some-ui/soundbites"
 import { memoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
-import type { BlobShelf, HomeHolds } from "@some-ui/voice-capture"
+import type { BlobShelf, HomeHolds, TakeKept } from "@some-ui/voice-capture"
 import { ON_PHONE, placeOfTake, ShelfFullError } from "@some-ui/voice-capture"
 import { renderHook } from "@testing-library/react"
 import { beforeAll, describe, expect, it, vi } from "vitest"
@@ -954,6 +954,8 @@ describe("the soundbites, once their page hands them in (HF5)", () => {
   const told: Array<HomeHolds> = []
   /** How their page asks whether home has no sound for one (OHS1). */
   let lacksSound: ((id: string) => boolean) | undefined
+  /** Where their page's rows say each is (SBP1). */
+  let biteKept: (id: string) => TakeKept = () => ({ place: "unknown" })
   /** The bites whose audio their store was asked to let go. */
   const left: Array<string> = []
   const bite: Soundbite = {
@@ -986,6 +988,9 @@ describe("the soundbites, once their page hands them in (HF5)", () => {
       atHome: (next): void => {
         told.push(next()("b1"))
       },
+      keptWhere: (next): void => {
+        biteKept = next
+      },
       audioFrom: (_next, _none, lacks): void => {
         lacksSound = lacks
       },
@@ -1015,8 +1020,10 @@ describe("the soundbites, once their page hands them in (HF5)", () => {
     expect(await sendVoice(send, AT_PAIRING)).toEqual({ kind: "synced" })
     tellWhereKept()
     expect(lacksSound?.("b1")).toBe(false)
+    expect(biteKept("b1")).toMatchObject({ place: "home" })
     heardOfSound(pairedAs(), "b1", false)
     expect(lacksSound?.("b1")).toBe(true)
+    expect(biteKept("b1")).toEqual({ place: "phone", soundless: true })
     heardOfSound(pairedAs(), "b1", true)
     expect(lacksSound?.("b1")).toBe(false)
   })

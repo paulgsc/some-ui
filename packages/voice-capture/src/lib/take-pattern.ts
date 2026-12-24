@@ -259,8 +259,9 @@ export type PatternTake = {
  *   (its Play, a share, another screen) × home's answers in order (none, given,
  *   none given at all) × the pairing changing (another home's word, HP1).
  * - _Proof:_ `__tests__/take-view.test.ts`, www's `lib/home-link/__tests__`
- *   (`voice-audio.test.ts`, `once-home-holds-it.test.ts`), soundbites'
- *   `lib/__tests__/policy.test.ts` and `lib/studio/__tests__/record-take.test.ts`;
+ *   (`voice-audio.test.ts`, `once-home-holds-it.test.ts`, and of the
+ *   soundbites `soundbite-place.test.tsx`), soundbites'
+ *   `lib/studio/__tests__/record-take.test.ts`;
  *   of Takes and Spoken, soundbites' `components/take-library/index.test.tsx`
  *   and www's `routes/__tests__/studio-spoken.test.tsx`.
  * - _Tolerance:_ a Studio take that left under an

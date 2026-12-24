@@ -49,6 +49,8 @@ export type Until =
 export type Keeps =
   /** None: it leaves on its own, soon (LG1). */
   | "leaving"
+  /** Until home has what was noted with it too: a soundbite's (SBP1). */
+  | "noted"
   /** The owner's choice in Studio: until Drive has it too (HF11). */
   | "drive"
   /** That choice, where this phone can't read it: none leaves (#4304). */
@@ -135,6 +137,7 @@ export const PLACE_WORDS: Readonly<Record<PlaceName, string>> = {
 
 const KEEPS_WORDS: Readonly<Record<Keeps, string>> = {
   leaving: "It leaves this phone soon.",
+  noted: "It stays until home has what's noted with it too.",
   drive: "It stays until Drive has it too, as you chose.",
   unsure: "It stays: your choice in Studio can't be read.",
   every: "This phone keeps all of these for now.",

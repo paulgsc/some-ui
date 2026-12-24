@@ -12,6 +12,14 @@
  *
  *   pnpm --filter www build:fit
  *   pnpm --filter www test:ui-fit tests/ui-fit/take-pattern-fit.spec.ts
+ *
+ * The app draws in the device's own font, and CI's runner draws in a wider one
+ * than a cloud session, so a line that just fits here can fail there. Run it in
+ * the wider case too, with `FONTCONFIG_FILE` naming `./wide-font.conf` by its
+ * full path (any spec here takes it):
+ *
+ *   FONTCONFIG_FILE="$PWD/apps/www/tests/ui-fit/wide-font.conf" \
+ *     pnpm --filter www test:ui-fit tests/ui-fit/take-pattern-fit.spec.ts
  */
 
 import { expect, test, type Page } from "@playwright/test"

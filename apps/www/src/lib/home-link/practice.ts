@@ -127,7 +127,7 @@ export const practiceLane: Lane = {
           .kept()
           .map((p) => `${p.stamp}@${p.held === true ? "held" : "kept"}`),
         ...hunchOutbox.going().map((h) => `hunch:${h.hunch}`),
-        // A note never changes on the phone (`./notes`), so its id says it.
+        // What was noted never changes on the phone (`./notes`), so its id says it.
         ...practiceRead.getSnapshot().bites.map((b) => `bite:${b.id}`),
         ...leetypeNotes().map((n) => `note:${n.id}`),
         practiceRead.getSnapshot().lensAsIs,

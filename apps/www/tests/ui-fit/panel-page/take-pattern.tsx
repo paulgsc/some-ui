@@ -57,7 +57,11 @@ const SEED: ReadonlyArray<PatternTake> = [
     kept: { place: "home", since: "2026-12-31T23:59:00.000Z" },
     keeps: "drive",
   }),
-  take("b3", "line", 6, { durationMs: 600 }),
+  take("b3", "line", 6, {
+    kept: { place: "home", since: "2026-12-31T23:59:00.000Z" },
+    keeps: "noted",
+    durationMs: 600,
+  }),
 ]
 
 type Screen = {

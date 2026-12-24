@@ -26,6 +26,7 @@ const WORDS: ReadonlyArray<HomeWord> = [
 ]
 const KEEPS: ReadonlyArray<Keeps | null> = [
   "leaving",
+  "noted",
   "drive",
   "unsure",
   "every",
