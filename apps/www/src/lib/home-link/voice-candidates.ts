@@ -50,6 +50,7 @@ import {
   sceneNote,
   soundbiteNote,
 } from "./voice-out"
+import { reported } from "./voice-report"
 
 /**
  * One note on this phone that could go home, where its audio is, and, for
@@ -94,6 +95,9 @@ export const storesRead = {
  */
 let soundbitesFresh = false
 
+/** Whether Studio's takes were read in the last copy pass (`ownAudio`). */
+let studioFresh = false
+
 async function readSoundbites(): Promise<void> {
   const kept = soundbiteKeeping()
   if (kept === null) return
@@ -133,6 +137,7 @@ async function readStudio(): Promise<void> {
       note: { ...note, of: "studio" },
       audio: (): Promise<Blob | null> => store.audio(project, note.id),
     }))
+  studioFresh = true
   wasRead()
 }
 
@@ -144,6 +149,36 @@ export function candidates(): Array<Candidate> {
   return deleted.size === 0
     ? all
     : all.filter(({ note }) => !deleted.has(note.id))
+}
+
+/**
+ * Whether `of`'s store said, in the last copy pass, every note it has: not
+ * one whose page hasn't handed it in or that couldn't be listed, nor a Rust
+ * Rounds take held back until home says it serves this build (`waitsOnHome`).
+ */
+function saysAll(of: VoiceOut["of"]): boolean {
+  if (of === "studio") return studioFresh
+  if (of === "soundbite") return soundbitesFresh
+  return of !== "rust-round" || servesNow() === "fits"
+}
+
+/**
+ * The audio of `note` in the store it was recorded in, for one with no copy
+ * waiting (VO5, `lib/voice-home/home`): null when it has none, undefined
+ * while that can't be read.
+ */
+export async function ownAudio(
+  note: VoiceOut
+): Promise<Blob | null | undefined> {
+  const from = candidates().find((each) => each.note.id === note.id)
+  if (from?.away === true) return null
+  try {
+    const audio = (await from?.audio()) ?? null
+    return audio === null && !saysAll(note.of) ? undefined : audio
+  } catch (error) {
+    reported(error)
+    return undefined
+  }
 }
 
 /**
@@ -427,6 +462,7 @@ function unreadSource(source: string, error: unknown): void {
  */
 export function readStores(): Promise<boolean> {
   soundbitesFresh = false
+  studioFresh = false
   return readEach(
     [
       { source: "Studio takes", read: readStudio },

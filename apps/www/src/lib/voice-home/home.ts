@@ -46,6 +46,38 @@
  *
  * A `429` (home busy) ends the exchange at once, as before: every request
  * after it would be answered busy.
+ *
+ * **VO5 (promise): a recording is said to be gone only once home, asked,
+ * doesn't have it.**
+ * - _Claim:_ in `exchangeVoice`, a note with no copy on the shelf goes from
+ *   the store it was recorded in, where that has its audio still. One whose
+ *   audio is in neither is refused as gone only when home, asked for it by
+ *   id, answers with a list that lacks it, and never while its store can't
+ *   be read. Listed, its copy stops waiting and nothing more: a list names
+ *   no SHA-256, so it is not held on it. On any other answer it waits
+ *   and is tried again next run, holding nothing behind it back, but for
+ *   what ends the exchange as it does for a note sent: a `401`, a `429`, or
+ *   no answer at all, after which it is asked of last (ITEM1). A note whose own
+ *   store has lost its audio, never copied, is counted as gone in Settings
+ *   on the same word alone (`lib/home-link/still-on-home`).
+ * - _Family:_ why the copy is gone (it left on home's word, whose own
+ *   record storage refused before the app closed; it was lost) × its own
+ *   store (has the audio, has none, can't be read) × where
+ *   it is said (the copy waiting, the copy pass's count) × home's answer
+ *   (listed, not listed, unreadable, refused, none) × the kind of note × the
+ *   notes behind it × the pairing changing as home answers.
+ * - _Proof:_ the "VO5" tests in `__tests__/home.test.ts` and
+ *   `__tests__/model.test.ts`, and in `lib/home-link/__tests__`
+ *   `still-on-home.test.ts` (home's answers) and `voice-send.test.ts` (the
+ *   lane's own run, and Settings' count).
+ * - _Tolerance:_ one home let the recording go of, or lost the audio of, is
+ *   listed all the same; a Play of its row says it has no sound. One an
+ *   earlier build refused as gone stays refused. Only Studio's and the
+ *   soundbites' stores say they couldn't be read: another kind's record lost
+ *   whole reads as empty, and a Rust Rounds take whose line names no card is
+ *   not looked for, so either can be said gone with its audio here. One home lists, set aside
+ *   with that mark still owed, can lose the mark where no store lists it any
+ *   more (#4322).
  */
 import type {
   HomeCall,
@@ -113,6 +145,24 @@ export type DeletedPort = {
   readonly heldBack: Map<string, "unready" | "failed">
 }
 
+/**
+ * Whether home has a note, asked by id (VO5); the status it answered with
+ * when that gave no list this phone can read.
+ */
+export type AskHome = (
+  note: VoiceOut
+) => Promise<boolean | { readonly status: number }>
+
+/** Where a recording this phone has no copy of on its shelf may be (VO5). */
+export type Elsewhere = {
+  /**
+   * Its audio in the store it was recorded in; null when that has none, and
+   * undefined while it can't be read (one not handed in yet, a failed read).
+   */
+  readonly own: (note: VoiceOut) => Promise<Blob | null | undefined>
+  readonly home: AskHome
+}
+
 /** Whether `deleted` holds `note` back from this run. */
 function heldBack(deleted: DeletedPort, note: VoiceOut): boolean {
   const why = deleted.heldBack.get(note.id)
@@ -154,7 +204,8 @@ export function exchangeVoice(
   port: VoiceHomePort,
   send: HomeCall,
   deleted: DeletedPort,
-  pairing: string
+  pairing: string,
+  elsewhere: Elsewhere
 ): Promise<HomeExchanged> {
   return eachInTurn(
     port.turns,
@@ -169,8 +220,28 @@ export function exchangeVoice(
         port.answered({ kind: "refused", id: note.id, note, why, because })
         return PASSED
       }
-      const blob = await port.audio(note.id)
-      if (blob === null) return refuse(GONE_WHY, "gone")
+      // With no copy here, its own store can have it still (VO5).
+      const blob = (await port.audio(note.id)) ?? (await elsewhere.own(note))
+      if (blob === null || blob === undefined) {
+        // It may have left on home's word, whose record was lost (VO5).
+        const had = await elsewhere.home(note)
+        if (typeof had !== "boolean") {
+          if (had.status === 401) return FORGOTTEN_HERE
+          // No answer to a note sent, so any other but a `429` fails no run.
+          return had.status === 429
+            ? unexpectedOf("a voice note", 429)
+            : { kind: "waits" }
+        }
+        if (had) {
+          port.answered({ kind: "listed", id: note.id, pairing })
+          return PASSED
+        }
+        // Its store isn't read yet, or another home's word, which says
+        // nothing of the one paired with now (HP1).
+        if (blob === undefined || port.state().pairing !== pairing)
+          return { kind: "waits" }
+        return refuse(GONE_WHY, "gone")
+      }
       if (blob.size > NOTE_CEILING) {
         return refuse("longer than home keeps", "too-long")
       }

@@ -479,6 +479,14 @@ describe("how a run ends after a copy pass (LA14)", () => {
 })
 
 describe("what home holds, by the pairing that said so (HP1, #2437)", () => {
+  it("VO5: home listing a note takes its copy out of what waits, never as held, and another pairing's home's word changes nothing", () => {
+    const waiting = copied(PAIRED, NOTE)
+    const listed = (pairing: string): VoiceHomeState =>
+      stepVoiceHome(waiting, { kind: "listed", id: NOTE.id, pairing })
+    expect(listed(ANOTHER)).toBe(waiting)
+    expect(listed(PAIRING)).toEqual({ ...waiting, waiting: [] })
+  })
+
   const step = (
     state: VoiceHomeState,
     ...events: ReadonlyArray<Parameters<typeof stepVoiceHome>[1]>

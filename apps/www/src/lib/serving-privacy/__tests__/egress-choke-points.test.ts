@@ -432,6 +432,9 @@ const FAST_TRACK_SENDS = [['"POST"', "fastTrackPath(id)"]]
 const AUDIO_READ = "lib/home-link/voice-audio.ts"
 const AUDIO_SENDS = [['"GET"', "audioPath(id)"]]
 
+/** VO5: what the voice lane asks of a note this phone has no audio of. */
+const STILL_ON_HOME = "lib/home-link/still-on-home.ts"
+
 /** IA2: what the voice lane asks of an interview take home refuses. */
 const WENT_AT_CLOSE = "lib/home-link/went-at-close.ts"
 
@@ -1116,7 +1119,14 @@ describe("LA8: the phone reaches home through one module", () => {
       .filter((f) =>
         /from "\.\/kept-read"|from "@\/lib\/home-link\/kept-read"/.test(read(f))
       )
-    expect(readers.sort()).toEqual([WENT_AT_CLOSE, "lib/my-data/index.ts"])
+    expect(readers.sort()).toEqual([
+      STILL_ON_HOME,
+      WENT_AT_CLOSE,
+      "lib/my-data/index.ts",
+    ])
+    expect(sendCalls(STILL_ON_HOME, read(STILL_ON_HOME))).toEqual([
+      ['"GET"', "keptPath(of, id)"],
+    ])
     expect(sendCalls(WENT_AT_CLOSE, read(WENT_AT_CLOSE))).toEqual([
       ['"GET"', "keptPath(of, id)"],
     ])

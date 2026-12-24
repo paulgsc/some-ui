@@ -31,6 +31,7 @@ import { forgetDeleted } from "@/lib/home-link/deleted-here"
 import type { Pairing } from "@/lib/home-link/model"
 import { readSent, rememberSent, SENT_KEY } from "@/lib/home-link/sent"
 import { retryVoiceNote, useUnsendable, voiceLane } from "@/lib/home-link/voice"
+import type { ownAudio } from "@/lib/home-link/voice-candidates"
 import { storesRead } from "@/lib/home-link/voice-candidates"
 import {
   voiceKept,
@@ -47,6 +48,7 @@ import { EMPTY } from "@/lib/jobs/model"
 import { keepSoundbites } from "@/lib/soundbite-keeping"
 import { keepStudio } from "@/lib/studio-keeping"
 import type { StationMove } from "@/lib/take-conveyor/model"
+import type { VoiceOut } from "@/lib/voice-home/model"
 import type { VoiceHome } from "@/lib/voice-home/runtime"
 import { createVoiceHome } from "@/lib/voice-home/runtime"
 
@@ -60,6 +62,7 @@ const fakes = vi.hoisted(
       durationMs: number
       mimeType: string
       at: string
+      onHome?: boolean
     }>
     /** Studio's choice and its waiting takes, as its route hands them in. */
     letGo: "home" | "drive" | null
@@ -281,8 +284,11 @@ function record(
   }
 }
 
-/** Home, holding each note it is sent. */
-const send: HomeCall = (_method, path) => {
+/** Home, holding each note it is sent, and listing none when asked (VO5). */
+const send: HomeCall = (method, path) => {
+  if (method === "GET") {
+    return Promise.resolve({ status: 200, body: JSON.stringify({ notes: [] }) })
+  }
   const id = decodeURIComponent(path.split("/")[2]?.split("?")[0] ?? "")
   return Promise.resolve({
     status: 200,
@@ -347,7 +353,8 @@ describe("the voice lane's run, after its copy pass (LA14)", () => {
     setUp(0, { v1: new Blob(["a"]), gone: null, v3: new Blob(["c"]) })
     const sent: Array<string> = []
     const sending: HomeCall = (method, path, body) => {
-      sent.push(decodeURIComponent(path.split("/")[2]?.split("?")[0] ?? ""))
+      if (method !== "GET")
+        sent.push(decodeURIComponent(path.split("/")[2]?.split("?")[0] ?? ""))
       return send(method, path, body)
     }
     expect(voiceKept("v1")).toEqual(ON_PHONE)
@@ -520,6 +527,41 @@ describe("the voice lane's run, after its copy pass (LA14)", () => {
     forgetDeleted(["deleted-take"])
   })
 
+  it("VO5: a copy whose recording left on home's word, that word lost as the app closed, waits no more and is never said to be gone", async () => {
+    setUp(5, { v1: new Blob(["a"]) })
+    const home = fakes.home
+    if (home === null) throw new Error("no home")
+    // Its copy waits, and the audio of both is gone, as after the app closed
+    // with storage too full to keep what home had answered.
+    await home.copy(
+      {
+        id: "left",
+        of: "jobs",
+        ref: "2026-10-25:pick-1",
+        at: "2026-10-25T03:10:00.000Z",
+        contentType: "audio/webm",
+      },
+      new Blob(["x"])
+    )
+    const read = vi.spyOn(home.keeping, "audio").mockResolvedValueOnce(null)
+    const asked: Array<string> = []
+    const listing: HomeCall = (method, path, body) => {
+      if (method !== "GET") return send(method, path, body)
+      asked.push(path)
+      return Promise.resolve({
+        status: 200,
+        body: JSON.stringify({ notes: [{ id: "left" }] }),
+      })
+    }
+    expect(await sendVoice(listing, AT_PAIRING)).toEqual({ kind: "synced" })
+    read.mockRestore()
+    expect(asked).toEqual(["/voice-notes/kept?of=jobs&note=left"])
+    const now = home.getSnapshot()
+    expect(now.waiting).toEqual([])
+    expect(now.refused).toEqual([])
+    expect(now.held).toEqual(["v1"])
+  })
+
   it("fails as the phone's fault when a note's audio can't be read, and goes on to the next", async () => {
     setUp(5, { broken: new Error("read failed"), v2: new Blob(["b"]) })
     expect(await sendVoice(send, AT_PAIRING)).toEqual({
@@ -604,16 +646,35 @@ describe("the voice lane's run, after its copy pass (LA14)", () => {
 
   it("offers a Jobs note whose share arrived like any other, and names it gone when its audio is (LG1)", async () => {
     setUp(5, { r1: null, r2: null }, { arrived: true })
-    expect(await sendVoice(send, AT_PAIRING)).toEqual({ kind: "synced" })
+    const gone = (): number =>
+      renderHook(() => useUnsendable()).result.current.gone
+    // Nothing is said while home gives no answer, and it is asked again (VO5).
+    const answering =
+      (status: number): HomeCall =>
+      (method, path, body) =>
+        method === "GET"
+          ? Promise.resolve({
+              status,
+              body: JSON.stringify({ notes: [{ id: "r2" }] }),
+            })
+          : send(method, path, body)
+    await sendVoice(answering(503), AT_PAIRING)
     expect(waiting()).toBe(0)
-    expect(renderHook(() => useUnsendable()).result.current).toEqual({
-      gone: 2,
+    expect(gone()).toBe(0)
+    expect(voiceLane.revision()).toBe(2)
+    // Home has r2, and lacks r1.
+    expect(await sendVoice(answering(200), AT_PAIRING)).toEqual({
+      kind: "synced",
     })
+    expect(gone()).toBe(1)
+    expect(voiceLane.revision()).toBe(0)
   })
 })
 
 /** The takes Studio's store lists, as a test sets them. */
 let studioLists: ReadonlyArray<string> = ["t1"]
+/** Whether Studio's store fails to list its takes. */
+let studioUnread = false
 
 /**
  * Hands Studio's store in, as its route does: one take, t1, home doesn't hold
@@ -623,7 +684,10 @@ function handStudioIn(): void {
   const take = new Blob(["take"])
   keepStudio({
     store: {
-      list: () => Promise.resolve([]),
+      list: () =>
+        studioUnread
+          ? Promise.reject(new Error("unread"))
+          : Promise.resolve([]),
       audio: (project: string, asked: string) =>
         Promise.resolve(
           project === "p1" && studioLists.includes(asked) ? take : null
@@ -681,6 +745,82 @@ describe("a run's notes, over several runs (VO1)", () => {
   })
 })
 
+describe("a recording's own store, as a new launch finds it (VO5)", () => {
+  /** The lane of a launch no page has handed a store to yet. */
+  async function launch(): Promise<{
+    run: typeof sendVoice
+    own: typeof ownAudio
+  }> {
+    vi.resetModules()
+    return {
+      run: (await import("@/lib/home-link/voice-run")).sendVoice,
+      own: (await import("@/lib/home-link/voice-candidates")).ownAudio,
+    }
+  }
+  const noteOf = (id: string, of: VoiceOut["of"]): VoiceOut => ({
+    id,
+    of,
+    ref: "r",
+    at: "2026-10-29T08:00:00.000Z",
+    contentType: "audio/webm",
+  })
+
+  it("VO5: says a store has no recording only where it could say so", async () => {
+    setUp(5, { v1: new Blob(["a"]), broken: new Error("read failed") })
+    const { own } = await launch()
+    // Not handed in, and a Rust Rounds take home may be too old to be sent.
+    expect(await own(noteOf("b1", "soundbite"))).toBeUndefined()
+    expect(await own(noteOf("t1", "studio"))).toBeUndefined()
+    expect(await own(noteOf("w1", "rust-round"))).toBeUndefined()
+    // Its read failed.
+    expect(await own(noteOf("broken", "jobs"))).toBeUndefined()
+    expect(await own(noteOf("v1", "jobs"))).toBeInstanceOf(Blob)
+    expect(await own(noteOf("none", "jobs"))).toBeNull()
+    // One that left once home held it is never sent again (LG1).
+    fakes.scene = [
+      { id: "s1", durationMs: 1, mimeType: "audio/webm", at: "", onHome: true },
+    ]
+    expect(await own(noteOf("s1", "scene"))).toBeNull()
+  })
+
+  it("VO5: a move of a take that waits for Studio's store waits with it", async () => {
+    const storage = memoryStorage()
+    setUp(5, {}, { storage })
+    await fakes.home?.copy(noteOf("t5", "studio"), new Blob(["take"]))
+    // The record keeps it waiting; the shelf has no copy of it any more.
+    setUp(5, {}, { storage })
+    conveyor.owed = [
+      {
+        move: "m-t5",
+        take: "t5",
+        from: "canned",
+        to: "cooking",
+        at: "2026-10-29T09:00:00.000Z",
+        seq: 0,
+        labels: null,
+        comment: null,
+      },
+    ]
+    const { run } = await launch()
+    const asked: Array<string> = []
+    const recording: HomeCall = (method, path, init) => {
+      asked.push(path)
+      return send(method, path, init)
+    }
+    try {
+      expect(await run(recording, AT_PAIRING)).toEqual({ kind: "synced" })
+      expect(asked).toEqual(["/voice-notes/kept?of=studio&note=t5"])
+      expect(fakes.home?.getSnapshot()).toMatchObject({
+        refused: [],
+        waiting: [{ id: "t5" }],
+      })
+    } finally {
+      conveyor.owed = []
+      conveyor.answered = []
+    }
+  })
+})
+
 describe("Studio's takes, once its route hands them in (ST12)", () => {
   it("are counted waiting once read, copied for home as studio notes, and not counted once held", async () => {
     setUp(5, {})
@@ -728,6 +868,45 @@ describe("Studio's takes, once its route hands them in (ST12)", () => {
     }
     expect(home.getSnapshot()).toMatchObject({ refused: [], held: ["t7"] })
   })
+
+  it.each([
+    { read: true, held: ["t5"], waiting: [] },
+    { read: false, held: [], waiting: ["t5"] },
+  ])(
+    "VO5: a take whose copy is gone goes from Studio's own store, and is never said gone while that can't be read (read: $read)",
+    async ({ read, held, waiting: still }) => {
+      const storage = memoryStorage()
+      setUp(5, {}, { storage })
+      handStudioIn()
+      await fakes.home?.copy(
+        {
+          id: "t5",
+          of: "studio",
+          ref: "p1:s1:t5",
+          at: "2026-10-29T08:00:00.000Z",
+          contentType: "audio/webm",
+        },
+        new Blob(["take"])
+      )
+      // The record keeps it waiting; the shelf has no copy of it any more.
+      setUp(5, {}, { storage })
+      studioUnread = !read
+      if (read) studioLists = ["t5"]
+      try {
+        const run = sendVoice(send, AT_PAIRING)
+        // The videos' step reads the same list, and ends the run on it.
+        if (read) await run
+        else await expect(run).rejects.toThrow("unread")
+      } finally {
+        studioUnread = false
+        studioLists = ["t1"]
+      }
+      const now = fakes.home?.getSnapshot()
+      expect(now?.refused).toEqual([])
+      expect(now?.held).toEqual(held)
+      expect(now?.waiting.map(({ id }) => id)).toEqual(still)
+    }
+  )
 
   it("MD3: home's receipt retires a copy still waiting for an answer this phone never heard, and lets Studio's take go", async () => {
     setUp(5, {})

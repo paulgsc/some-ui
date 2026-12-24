@@ -51,9 +51,10 @@ import type { KeptState } from "./kept-model"
 import type { Lane, LaneCounts } from "./lanes"
 import { askLane, laneRun, useLaneHome } from "./lanes"
 import type { Pairing } from "./model"
+import { homeHas, homeSaid } from "./still-on-home"
 import { videosMoved, videosWaiting } from "./videos"
 import { candidates, storesRead } from "./voice-candidates"
-import { copyPasses, unsendable } from "./voice-copy"
+import { copyPasses, goneUnasked, unsendable } from "./voice-copy"
 import { sendVoice } from "./voice-run"
 import { watchVoiceNotes } from "./voice-watch"
 
@@ -91,13 +92,15 @@ export const voiceLane: Lane = {
   // A mark owed for a note set aside (MIC2), a Studio idea sent whole
   // (ST26), a note on an episode (SFEED6) and a video kept for home to make
   // (ST33) are something to send too, and so is a note going straight
-  // from its store for want of room for a copy (VO3).
+  // from its store for want of room for a copy (VO3), and one whose audio is
+  // gone, to ask home for (VO5).
   revision: () => {
     const state = sendable(phoneVoiceHome().getSnapshot())
     const { waiting, aside } = state
     return (
       waiting.length +
       goingStraight(state).length +
+      goneUnasked().length +
       aside.owed.length +
       ideasNow().waiting +
       episodeNotesNow().waiting +
@@ -107,6 +110,7 @@ export const voiceLane: Lane = {
   subscribe: (listener) => {
     const stops = [
       phoneVoiceHome().subscribe(listener),
+      copyPasses.subscribe(listener),
       ideasMoved.subscribe(listener),
       episodeFeedback.subscribe(listener),
       episodeNotesMoved.subscribe(listener),
@@ -209,7 +213,10 @@ export function useUnsendable(): Unsendable {
     copyPasses.subscribe,
     copyPasses.getSnapshot
   )
-  return unsendable(pass, home.settled)
+  useSyncExternalStore(homeSaid.subscribe, homeSaid.getSnapshot)
+  // The pairing home's word is read under: a change of it moves the record
+  // above too (HP1).
+  return unsendable(pass, home.settled, (id) => homeHas(pairing(), id))
 }
 
 /**
