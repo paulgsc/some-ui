@@ -17,9 +17,8 @@ import {
   parseCallWeek,
 } from "@video-render/call"
 import type { CallScene, CallWeek } from "@video-render/call"
-import { readPinned } from "@video-render/node"
+import { NOV_6_WEEK, PINNED_LIMIT_MS, readPinned } from "@video-render/pinned"
 import { estimatedMs } from "@video-render/stills"
-import { NOV_6_WEEK } from "@video-render/testing"
 import { beforeAll, describe, expect, it } from "vitest"
 
 let nov6: CallWeek | null = null
@@ -27,7 +26,7 @@ let nov6: CallWeek | null = null
 beforeAll(async () => {
   const raw = await readPinned(NOV_6_WEEK)
   if (raw !== null) nov6 = CallWeekSchema.parse(raw)
-}, 60_000)
+}, PINNED_LIMIT_MS)
 
 function edited(week: CallWeek, change: (draft: CallWeek) => void): CallWeek {
   const draft = structuredClone<CallWeek>(week)
