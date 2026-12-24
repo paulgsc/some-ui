@@ -8752,7 +8752,7 @@
         },
         {
           "id": "moved",
-          "name": "The watch for what another phone just wrote to home (HS8, some-ui#4277): one socket while one of Clock's screens or the study sessions' is open and in front, which says the routes written and nothing of the records; the screen then reads its kind again, at most once each 5 seconds. Ours.",
+          "name": "The watch for what another phone just wrote to home (HS8, some-ui#4277): one socket while a screen that shows Clock (the foyer among them) or the study sessions (Practice Home among them) is open and in front, which says the routes written and nothing of the records; the screen then reads its kind again, at most once each 5 seconds. Ours.",
           "owner": "ours",
           "on": "phone",
           "paths": [

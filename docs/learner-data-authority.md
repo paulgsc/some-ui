@@ -755,10 +755,12 @@ declared (checked by reading every call site and by the tests named).
   reads, Studio's feed videos' list, aph's read of its record as its
   screens mount (AR1), a closed week's read of its record (RR30), a Rust
   Rounds week's read of its replies (RR40), Clock's
-  read of every phone's signals as a Clock screen opens, the day turns or
-  the time zone changes (C2253), the study screens' read of every phone's
-  finished sessions, a read on its own, as one opens or the app comes back
-  to the front (C2840) and the
+  read of every phone's signals as a Clock screen opens, the day turns, the
+  time zone changes (C2253) or, while one is open, home says another phone
+  wrote one (LA21), the study screens' read of every phone's
+  finished sessions, a read on its own, as one opens, the app comes back
+  to the front (C2840) or, while one is open, home says another phone wrote
+  one (LA21) and the
   marks' ask whether home works
   with this build is sent when the app or Settings
   opens, on resume, on a timer or on a network change: making the runtime
@@ -836,13 +838,16 @@ declared (checked by reading every call site and by the tests named).
   ask, lets anything but `lib/study-sessions/home.ts` call it, or has
   `refreshHomeSessions` ask but as a study screen opens
   (`lib/study-sessions/device-hooks`'s `useHomeRead`, which only
-  `useStudySessions` and `useHomeStudySession` call) or the app comes back to the front (TWP1);
+  `useStudySessions` and `useHomeStudySession` call), the app comes back to
+  the front (TWP1) or, while one is open, home's socket opens or says another
+  phone wrote one (LA21);
   one that has `clock-read.ts` send anything but one `GET` of
   `/clock/records?from=&until=` per ask, naming only the days asked about,
   lets anything but `lib/clock/home-records.ts` call it, or has
   `refreshHomeRecords` ask but as a Clock screen opens
-  (`components/clock/use-known.ts`), the day turns, the time zone changes
-  or the app comes back to the front (TP1);
+  (`components/clock/use-known.ts`), the day turns, the time zone changes,
+  the app comes back to the front (TP1) or, while one is open, home's socket
+  opens or says another phone wrote one (LA21);
   one that has the `read` `aph.ts` hands its
   `keep` send anything but one `GET /aph`, or lets anything but
   `components/aph/device-aph-lane.tsx` call `readAphOnOpen`; one that has
@@ -2386,8 +2391,9 @@ was true when declared (MD5, #2479), by the reading listed under LA19's
 
 Two screens' needs hold a WebSocket to the paired home. The recorder's offers
 come from home while home has them (GWB4, #2078; the owner chose a WebSocket,
-push and pull, on 2026-10-25). And Clock and the study
-sessions' screens hear that another phone's write moved their kind, and read it
+push and pull, on 2026-10-25). And the screens that show Clock (the
+foyer's line among them) or the study sessions (Practice Home among them)
+hear that another phone's write moved their kind, and read it
 again (HS8, #4277, C2924).
 Native HTTP has no socket, so the one module that opens one is
 `lib/home-link/live-socket.ts` (an LA1 exemption), called only by

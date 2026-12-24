@@ -3,7 +3,7 @@ import { nativeCredential } from "./credential"
 import { parsePairing } from "./settle"
 
 /**
- * The pairing this phone holds, as the game day's live socket opens with it
+ * The pairing this phone holds, as each socket to home opens with it
  * (LA21): the API base and the token, or null unpaired. A page cannot set
  * `Authorization` on a socket, so `./socket-runtime` hands the token to
  * `./live-socket` itself; nothing else calls this.

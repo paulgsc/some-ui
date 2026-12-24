@@ -1,6 +1,7 @@
 /**
- * An open screen catches up with the other phone (HS8, #4277): while Clock's
- * screens or the study sessions' are open and in front, this phone holds one
+ * An open screen catches up with the other phone (HS8, #4277): while a
+ * screen that shows Clock (the foyer's line among them) or the study sessions
+ * (Practice Home among them) is open and in front, this phone holds one
  * socket to its paired home, which says when another phone's write moved
  * their kind (`./moved-machine`); the screen then reads that kind as it does
  * when it opens. The words of a record never come this way, only which

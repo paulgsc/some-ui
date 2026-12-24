@@ -42,7 +42,9 @@
  *   `__tests__/words.test.ts` for the line.
  * - _Tolerance:_ the phone cannot tell off the home network from home being
  *   down on it, so either is one stretch, told once; a network change the
- *   WebView does not announce (`online`) waits for the hold.
+ *   WebView does not announce (`online`) waits for the hold. A socket that
+ *   finds no home starts no hold itself: between holds, with nothing else to
+ *   ask, it tries on its own growing wait (LA21, `./socket-machine`).
  */
 import { assertNever } from "@some-ui/core-utils"
 

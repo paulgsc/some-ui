@@ -171,7 +171,7 @@ describe("the watch for what moved on home", () => {
     expect(phone.open()).toHaveLength(1)
   })
 
-  it("while the link holds the phone away from home, tries only as each hold ends, and tells it when home answers (AW1)", async () => {
+  it("tries nothing while the link holds the phone away from home, once as a hold ends, and tells it when home answers (AW1)", async () => {
     const home = movedWorld()
     home.reachable(false)
     const phone = home.phone("b")

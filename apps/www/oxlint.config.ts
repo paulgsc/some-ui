@@ -169,7 +169,7 @@ export default defineConfig(
     {
       // The files that are the choke point: the account/ceremony transport,
       // the Android build's wrapper that answers `file_host` routes from the
-      // device's own database, and the game day's live socket. Tests stub the
+      // device's own database, and the socket to home. Tests stub the
       // network on purpose.
       files: [
         "src/lib/file-host-config/client.ts",
