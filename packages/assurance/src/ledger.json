@@ -2549,8 +2549,8 @@
           "property": "work",
           "claim": "A table that states a size it is meant to stay under tells me when it passes that size, and nothing is deleted for it.",
           "requirement": "A table's ceiling, where it has one, is a size in bytes stated in home's code (storage::CEILINGS); a cap on rows, or on one account's records, is not one. When the day's measuring finds a table past its ceiling, and while home's server answers Prometheus, an alert, tested by promtool, names it in Slack for about an hour, and again for the hour from 17:00 UTC each Monday while it is still past. One found past at a later measuring, within a week of another being past, is first told on a Monday, the next one home is on for at that hour, and so is one that goes back under and past again within the week. Either ends early if a measuring finds the table back under, or its ceiling is raised; the hour ending does not say so. It never stands all along, which would spend SR1's 7.2 hours a month. It never deletes anything: what to do is the owner's to say. It is heard at the next measuring, so a table can pass by about a day's growth first. While no day is measured, a table already past is still told on Mondays, and one that passes meanwhile is not told until a day is measured. A restart, or an outage of less than about a week, is not told as new; a longer one is, once home is back. One newly found past as home comes back is told then, if none was in the week before. A server that stops answering is FileHostDown's to tell. A table that states no ceiling is not covered, and nothing says so.",
-          "verdict": "unproven",
-          "conclusion": "One table has a ceiling: game_feed_state, which keeps a small row of what each saved game summary said, at 64 MiB. It was expected to start at about 6 MB. Every other table stays without one until it is given its own; the voice notes' \"about 20 GB\" is a plan in a migration's comment, which nothing checks. The alert is in home's code with its tests, and one state is open: home exports the stored sizes again only when its first check after a restart ends, so one that takes over 15 minutes breaks off an hour of telling while the table is still past. How long that check takes on home is not timed. On home the alert works from the first release that carries it (server#1689, merged on 2026-12-24), once home has measured a day on that release: as read on 2026-12-23, home had measured no day since about the start of 2026-12-13 (UTC), and no day measured with the fix (server#1665) has been read yet. That days go unmeasured is KP11's to tell.",
+          "verdict": "holds",
+          "conclusion": "One table has a ceiling: game_feed_state, which keeps a small row of what each saved game summary said, at 64 MiB. It was expected to start at about 6 MB. Every other table stays without one until it is given its own; the voice notes' \"about 20 GB\" is a plan in a migration's comment, which nothing checks. Home runs the alert since release 403 and, since release 405 on 2026-12-24, exports the stored sizes as it starts, so a slow first check no longer breaks a telling off (server#1728). If that first read of them fails, which logs an error, they come back only when the first check ends. No day home measured since 2026-12-13 has been read yet, and until one is, game_feed_state has no measured size to compare. That days go unmeasured is KP11's to tell.",
           "evidence": [
             {
               "class": "structural",
@@ -2564,7 +2564,7 @@
             },
             {
               "class": "structural",
-              "says": "Read from the code, with no test of its own: the running server exports the ceilings as it starts, and after every check, failed ones too, the newest stored sizes again, which is why a table already past is still told on Mondays while no day is measured.",
+              "says": "The running server exports the stored sizes as it starts, before its first check (tested). That it exports the ceilings then too, and the newest stored sizes after every later check, failed ones too, is read from the code: it is why a table already past is still told on Mondays while no day is measured.",
               "ref": "server:apps/servers/file_host/src/storage.rs"
             },
             {
@@ -2588,7 +2588,19 @@
             "ref": "server:infra/grafana/provisioning/alerting/home-alerts.yml"
           },
           "amendments": [],
-          "tracked": "server#1668"
+          "proof": [
+            "server:apps/servers/file_host/src/storage.rs#the_gauges_reach_the_scrape",
+            "server:apps/servers/file_host/src/storage.rs#a_start_tells_the_stored_sizes_before_its_first_check",
+            "server:infra/prometheus/rules/home-ceiling.test.yml#a table past the most it was meant to hold is told once, then on Mondays while it is (KP12)",
+            "server:infra/prometheus/rules/home-ceiling.test.yml#a second table past its own in the same week is told on the Monday (KP12)",
+            "server:infra/prometheus/rules/home-ceiling.test.yml#a table back under and past again within the week waits for Monday, and after a week is told anew (KP12)",
+            "server:infra/prometheus/rules/home-ceiling.test.yml#a restart in the first hour neither ends the telling nor starts it again (KP12)",
+            "server:infra/prometheus/rules/home-ceiling.test.yml#a table found past as home comes back is told then (KP12)",
+            "server:infra/prometheus/rules/home-ceiling.test.yml#an outage of over a week with a table past is told anew when home is back (KP12)",
+            "server:infra/prometheus/rules/home-ceiling.test.yml#a ceiling raised above the table ends it, in the first hour and on a Monday (KP12)",
+            "server:infra/prometheus/rules/home-ceiling.test.yml#a table back under during Monday's hour ends it (KP12)",
+            "server:infra/prometheus/rules/home-ceiling.test.yml#a raised ceiling holds from its first reading, not once the old one is forgotten (KP12)"
+          ]
         }
       ]
     },
