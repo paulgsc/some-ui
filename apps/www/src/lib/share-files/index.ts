@@ -57,6 +57,25 @@ export type ShareWait = {
   readonly onBehind?: () => void
 }
 
+/**
+ * `wait`, which also runs `say` as the sheet opens: never for a share let go
+ * of before that, nor one whose files couldn't be written.
+ */
+export function atSheet(
+  wait: ShareWait | undefined,
+  say: () => void
+): ShareWait {
+  return {
+    // Nobody can let go of a share asked for with no `wait`.
+    signal: new AbortController().signal,
+    ...wait,
+    onSheet: (): void => {
+      say()
+      wait?.onSheet()
+    },
+  }
+}
+
 /** Thrown inside native work the person let go of, before its next step. */
 class LetGoBeforeNative extends Error {
   constructor() {

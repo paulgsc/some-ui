@@ -18,15 +18,16 @@ import { givesWay } from "@some-ui/core-utils"
 import type { Refresher } from "@/lib/pull-refresh/refreshers"
 import { screenRefreshers } from "@/lib/pull-refresh/refreshers"
 
-import { COPY_KEYS } from "./copy-keys"
+import { COPIES } from "./copy-keys"
 import { homeLink, LINK_CLOCK, pairing, useHomeLink } from "./index"
 import type { KeptState } from "./kept-model"
 import type { Kept, KeptPorts } from "./kept-runtime"
 import { createKept, laneExchange } from "./kept-runtime"
 import type { KeptRecord } from "./kept-watch"
 import { askKept, watchKept } from "./kept-watch"
+import { createLaneOrder } from "./lane-order"
 import type { HomeLinkState, Pairing } from "./model"
-import { drainStopping, homeBusy } from "./model"
+import { awayHeld, drainStopping, homeBusy, linkOpen } from "./model"
 import { homeRefresher } from "./pull"
 import { servesRefresher, watchServes } from "./serves"
 import type { Serves } from "./serves-model"
@@ -36,7 +37,7 @@ import type { LaneView } from "./words"
 import { laneView, WORDS } from "./words"
 
 // What else the phone keeps comes before its copies of home's (C2852).
-givesWay(Object.values(COPY_KEYS))
+givesWay(Object.values(COPIES).map(({ key }) => key))
 
 export type LaneId =
   | "practice"
@@ -88,6 +89,11 @@ export type Lane = {
     send: HomeCall,
     at: { pairing: string }
   ) => Promise<HomeExchanged>
+  /**
+   * Whether it holds recordings home doesn't (RGF1): then its run goes before
+   * every other lane's, one under way included, which goes on after it.
+   */
+  readonly goesFirst?: () => boolean
   /** Moves when this phone changes what the lane would send. */
   readonly revision: () => number
   readonly subscribe: (listener: () => void) => () => void
@@ -111,14 +117,22 @@ export function busyNow(): boolean {
 }
 
 /** How every run here reaches home: through the link's drain, one at a time. */
-const LINK_PORTS: Omit<KeptPorts, "exchange"> = {
-  keep: (run) => homeLink().drain(run),
+const LINK_PORTS: Omit<KeptPorts, "exchange" | "keep"> = {
   pairing: () => pairing(),
   homeBusy: busyNow,
   stopping: () => drainStopping(homeLink().getSnapshot()),
   inFront,
   now: LINK_CLOCK.now,
 }
+
+/** Which lane goes first (RGF1). */
+const order = createLaneOrder({
+  go: (run) => homeLink().drain(run),
+  goFirst: (run) => homeLink().drain(run, { first: true }),
+  open: () => linkOpen(homeLink().getSnapshot(), LINK_CLOCK.now()),
+  busy: busyNow,
+  held: () => awayHeld(homeLink().getSnapshot(), LINK_CLOCK.now()),
+})
 
 /** One runtime per lane per page load, over the first `lane` handed in. */
 function wire(lane: Lane): Wired {
@@ -128,6 +142,7 @@ function wire(lane: Lane): Wired {
     record: { revision: lane.revision, subscribe: lane.subscribe },
     sending: createKept({
       ...LINK_PORTS,
+      keep: order.keep(lane),
       exchange: laneExchange(lane, () => pairing()),
     }),
   }
@@ -135,20 +150,22 @@ function wire(lane: Lane): Wired {
   return made
 }
 
-/**
- * How draining `lane` to home is going, and, while mounted, its watch: the
- * runs asked for at the moments LA15 names.
- */
+/** Asks for `lane`'s runs at the moments LA15 names, in its order, until stopped. */
+export function watchLane(lane: Lane): () => void {
+  const { record, sending } = wire(lane)
+  const leave = order.watch(lane, sending)
+  const unwatch = watchKept(record, sending)
+  watched.add(sending)
+  return () => {
+    watched.delete(sending)
+    unwatch()
+    leave()
+  }
+}
+
+/** How draining `lane` to home is going, and, while mounted, its watch. */
 export function useLaneHome(lane: Lane): KeptState {
-  useEffect(() => {
-    const { record, sending } = wire(lane)
-    const unwatch = watchKept(record, sending)
-    watched.add(sending)
-    return (): void => {
-      watched.delete(sending)
-      unwatch()
-    }
-  }, [lane])
+  useEffect(() => watchLane(lane), [lane])
   return useLaneRun(lane)
 }
 

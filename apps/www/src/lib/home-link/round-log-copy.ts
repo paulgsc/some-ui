@@ -13,6 +13,7 @@ import { z } from "zod"
 
 import { phoneRounds } from "@/lib/rust-rounds"
 
+import { COPIES } from "./copy-keys"
 import type { HomeCopy } from "./home-copy"
 import type { ListedPorts } from "./listed-copy"
 import { listedCopy } from "./listed-copy"
@@ -44,6 +45,7 @@ export const roundLogCopy = (ports: ListedPorts): HomeCopy =>
     ...ports,
     list: LIST,
     one: ONE,
+    maxBytes: COPIES.roundLog.bytes,
     order: ({ startedAt }) =>
       typeof startedAt === "string" ? Date.parse(startedAt) || 0 : 0,
   })

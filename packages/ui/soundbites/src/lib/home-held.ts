@@ -46,3 +46,32 @@ export const homeHeld = {
     }
   },
 }
+
+/** A soundbite's audio from home; none until the home link says how. */
+let fromHome: (id: string) => Promise<Blob | null> = () => Promise.resolve(null)
+let noSound: (id: string) => boolean = () => false
+let lacks: (id: string) => boolean = () => false
+
+/**
+ * The home link says how to hear a soundbite whose audio left this phone, and
+ * whether home answered, when last asked, that it has no sound for one; and,
+ * for what a row says (OHS1), whether it has answered so and not given it since.
+ */
+export function soundbiteAudioFrom(
+  next: (id: string) => Promise<Blob | null>,
+  none: (id: string) => boolean = () => false,
+  lacked: (id: string) => boolean = () => false
+): void {
+  fromHome = next
+  noSound = none
+  lacks = lacked
+}
+
+/** Whether home answered, when last asked, that it has no sound for `id`. */
+export const homeHasNone = (id: string): boolean => noSound(id)
+
+/** Whether home answered it has no sound for `id`, as a row says it (OHS1). */
+export const homeLacks = (id: string): boolean => lacks(id)
+
+/** Soundbite `id`'s audio from home; null when home doesn't give it. */
+export const audioFromHome = (id: string): Promise<Blob | null> => fromHome(id)

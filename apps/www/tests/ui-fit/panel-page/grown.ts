@@ -46,6 +46,12 @@ export const WORDS_WITH_CODE: ReadonlyArray<string> = WORDS.flatMap((w, i) =>
   i % 7 === 3 ? ["`Vec<&'a str>`", w] : i % 7 === 5 ? ["`MmWw`'s", w] : [w]
 )
 
+/** `make`, run at the first call and its answer kept for the rest. */
+export function once<T extends object>(make: () => T): () => T {
+  let made: T | null = null
+  return () => (made ??= make())
+}
+
 /** A copy of `base` changed by `change`, read back by `parse`. */
 export function edited<T>(
   base: T,

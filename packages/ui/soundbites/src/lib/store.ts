@@ -40,7 +40,7 @@ export type SoundbiteStore = {
   ) => Promise<void>
   /**
    * Sets `id` aside (D3) at `at` (ISO 8601): out of the page's list, still
-   * kept, audio and all, until home holds it and a seventh makes room
+   * kept, until home holds it and a seventh makes room
    * (`./policy`). One set aside already keeps its first time.
    */
   setAside: (id: string, at: string) => Promise<void>
@@ -53,6 +53,16 @@ export type SoundbiteStore = {
    * the write fails.
    */
   letGoDeleted: (ids: ReadonlyArray<string>, at: string) => Promise<void>
+  /**
+   * Lets the audio of each soundbite `ids` names go, home holding it and its
+   * record (LG1), marking it on home in the same write: it stays listed, and
+   * plays from home. Nothing goes once that word no longer `stands`.
+   * Rejects, changing nothing, if the write fails.
+   */
+  letGoOnHome: (
+    ids: ReadonlyArray<string>,
+    stands?: () => boolean
+  ) => Promise<void>
   /**
    * Calls `listener` after each write commits, on this page, so a page
    * showing the list can re-read it. Returns an unsubscribe.
@@ -220,6 +230,26 @@ export function indexedDbSoundbiteStore(): SoundbiteStore {
         const row: unknown = await result(meta.get(id))
         if (!isSoundbite(row)) continue
         if (row.deletedAt === undefined) meta.put({ ...row, deletedAt: at })
+        audios.delete(id)
+      }
+      await done(tx)
+      changed()
+    },
+
+    async letGoOnHome(ids, stands): Promise<void> {
+      if (ids.length === 0) return
+      const db = await connect()
+      const named = (
+        await allKept(db.transaction(META, "readonly").objectStore(META))
+      ).filter((row) => ids.includes(row.id) && row.onHome !== true)
+      if (named.length === 0 || stands?.() === false) return
+      const tx = db.transaction([META, AUDIO], "readwrite")
+      const meta = tx.objectStore(META)
+      const audios = tx.objectStore(AUDIO)
+      for (const { id } of named) {
+        const row: unknown = await result(meta.get(id))
+        if (!isSoundbite(row)) continue
+        meta.put({ ...row, onHome: true })
         audios.delete(id)
       }
       await done(tx)

@@ -12,7 +12,7 @@ import { addFailureSink } from "@some-ui/intent-kit"
 import type { BlobShelf } from "@some-ui/voice-capture"
 import { ShelfFullError } from "@some-ui/voice-capture"
 import { memoryShelf } from "@some-ui/voice-capture/testing"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import {
   isMark,
@@ -1252,6 +1252,62 @@ describe("createGameBites", () => {
       id: "b1",
       homeSince: T0 + 1,
     })
+  })
+
+  it.each([true, false])(
+    "HP1: a bite home A held, whose audio stayed, waits for home B to hold it, and is offered to it (app started again: %s, #4300)",
+    async (restarted) => {
+      const clock = world()
+      const storage = memoryStorage()
+      const shelf = memoryShelf()
+      const blocked: BlobShelf = {
+        ...shelf,
+        remove: () => Promise.reject(new Error("blocked")),
+      }
+      let store = createGameBites({ storage, shelf: blocked, ...clock.ports })
+      await store.keep(bite("b1"), new Blob(["x"]))
+      await store.release("b1")
+      await clock.advance(1)
+      expect(await store.letGo(new Set(["b1"]))).toBe(false)
+      if (restarted) store = createGameBites({ storage, shelf, ...clock.ports })
+      // Known as the app starts, though B holds nothing yet.
+      if (restarted)
+        await vi.waitFor(() => {
+          expect(store.owed().map(({ id }) => id)).toEqual(["b1"])
+        })
+      // B holds another note, and not this one.
+      await store.letGo(new Set(["another"]))
+      expect(await shelf.ids()).toEqual(["b1"])
+      expect(store.owed().map(({ id }) => id)).toEqual(["b1"])
+      if (!restarted) return
+      await store.letGo(new Set(["b1"]))
+      expect(await shelf.ids()).toEqual([])
+      expect(store.owed()).toEqual([])
+    }
+  )
+
+  it("HP1: a phone paired anew while the shelf is read lets nothing go on the home before's word", async () => {
+    const clock = world()
+    const shelf = memoryShelf()
+    let paired = "A"
+    const store = createGameBites({
+      storage: memoryStorage(),
+      shelf: {
+        ...shelf,
+        ids: () => {
+          paired = "B"
+          return shelf.ids()
+        },
+      },
+      ...clock.ports,
+    })
+    await store.keep(bite("b1"), new Blob(["x"]))
+    await store.release("b1")
+    await clock.advance(1)
+    paired = "A"
+    expect(await store.letGo(new Set(["b1"]), () => paired === "A")).toBe(false)
+    expect(await shelf.ids()).toEqual(["b1"])
+    expect(store.owed().map(({ id }) => id)).toEqual(["b1"])
   })
 
   it("keeps the record of a bite home holds, even if the clock goes back", async () => {

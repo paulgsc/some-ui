@@ -18,6 +18,7 @@ import type { AsidePort } from "@/lib/voice-home/model"
 import { NO_PASS, runEnd } from "@/lib/voice-home/model"
 import type { PairingPort } from "@/lib/voice-home/runtime"
 
+import { noteDeleted, withoutDeleted } from "./deleted-here"
 import { phoneEpisodeNotes, sendEpisodeNotes } from "./episode-notes"
 import { phoneIdeas, sendIdeas } from "./ideas"
 import { homeLink, pairing } from "./index"
@@ -28,7 +29,12 @@ import { sendStationMoves } from "./take-stations"
 import { phoneVideos, sendVideos } from "./videos"
 import { candidates } from "./voice-candidates"
 import { copyPasses, copyRunning, copySoon } from "./voice-copy"
-import { letGoDeleted, readyToLetGo, settleRefused } from "./voice-let-go"
+import {
+  letGoDeleted,
+  letGoWentAtClose,
+  readyToLetGo,
+  settleRefused,
+} from "./voice-let-go"
 import { marksSendable } from "./voice-marks-owed"
 import { letGoRefused } from "./went-at-close"
 
@@ -60,8 +66,7 @@ function unheard(error: unknown): void {
  * Under "Keep each until Drive has it too", asks home which of the Studio
  * takes it holds, still on this phone, a Build Journal session found in
  * Drive (`./on-drive`, HF11), and lets those go, as the owner's choice allows (LG1). Under any
- * other choice it asks nothing: "once home has them" lets them go already,
- * and before a choice none leaves. What it cannot read lets nothing go, and
+ * other choice, or none, it asks nothing: home holding them lets them go already. What it cannot read lets nothing go, and
  * the run it rides ends as its notes did.
  */
 async function letGoOnHomesWord(send: HomeCall): Promise<void> {
@@ -108,7 +113,11 @@ export async function sendVoice(
   const pass = running === null ? NO_PASS : copyPasses.getSnapshot()
   const home = phoneVoiceHome()
   const exchanged = await exchangeVoice(
-    home.keeping,
+    // Never one another home deleted for good (DHG1).
+    {
+      ...home.keeping,
+      state: () => withoutDeleted(home.keeping.state(), at.pairing),
+    },
     send,
     {
       // Home refuses a take it let go of at a week's close alike (IA2).
@@ -116,13 +125,22 @@ export async function sendVoice(
         letGoRefused(
           send,
           {
-            letGo: letGoDeleted,
+            letGo: (kind, gone) => letGoDeleted(kind, gone, at.pairing),
+            // Paired with another home since: this one's word is not its.
+            letGoWent: (went) =>
+              letGoWentAtClose(went, () => {
+                const now = pairing()
+                return now.kind === "paired" && now.id === at.pairing
+              }),
             settle: (went) => settleRefused(went, at.pairing),
           },
           of,
           ids
         ),
       ready: readyToLetGo,
+      note: (kind, id) => {
+        noteDeleted(kind, [id], at.pairing)
+      },
       heldBack: home.deletedHeldBack,
     },
     at.pairing
@@ -139,9 +157,15 @@ export async function sendVoice(
     send
   )
   if (notes.kind !== "synced") return runEnd(pass, notes)
-  const sendable = marksSendable(candidates())
+  const listed = candidates()
+  const sendable = marksSendable(listed)
+  // One whose audio has left has none to send again, so a home it is paired
+  // with anew is never told of it, and may hold it all the same: ask.
+  const away = new Set(
+    listed.filter((each) => each.away === true).map(({ note }) => note.id)
+  )
   const marks: AsidePort = {
-    due: () => home.marks.due().filter(sendable),
+    due: () => home.marks.due(away).filter(sendable),
     answered: home.marks.answered,
   }
   const marked = await markSetAside(marks, send)
