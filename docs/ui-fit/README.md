@@ -664,6 +664,12 @@ the panel page and the phone page and runs every ui-fit spec, as
 www's build config (the list is in `pr.yml`), the root `package.json` or
 `pnpm-lock.yaml`.
 
+The step runs a Playwright worker per core (`--workers=100%`), one spec file to a
+worker, so a spec serves its own page (`serveFitPage`) and shares no port or file
+with another. A spec that draws many inputs on one fixture (CF1, EF1, EF2) moves the
+page's `#<name>` instead of loading it again: the fixture generates its inputs once
+(`panel-page/drawn-name.ts`).
+
 ### 4. Review
 
 The remaining judgement calls — is this tab split natural, is this dialog the
