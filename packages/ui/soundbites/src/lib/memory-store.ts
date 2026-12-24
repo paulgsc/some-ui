@@ -52,7 +52,9 @@ export function memoryStore(initial: ReadonlyArray<Soundbite> = []): {
         const each = kept.get(id)
         // One home deleted for good keeps no audio (HEARD4).
         return Promise.resolve(
-          each === undefined || each.bite.deletedAt !== undefined
+          each === undefined ||
+            each.bite.deletedAt !== undefined ||
+            each.bite.onHome === true
             ? null
             : each.audio
         )
@@ -90,6 +92,15 @@ export function memoryStore(initial: ReadonlyArray<Soundbite> = []): {
             ...each,
             bite: { ...each.bite, deletedAt: each.bite.deletedAt ?? at },
           })
+        }
+        changed()
+        return Promise.resolve()
+      },
+      letGoOnHome: (ids): Promise<void> => {
+        for (const id of ids) {
+          const each = kept.get(id)
+          if (each !== undefined)
+            kept.set(id, { ...each, bite: { ...each.bite, onHome: true } })
         }
         changed()
         return Promise.resolve()

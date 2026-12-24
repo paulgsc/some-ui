@@ -321,6 +321,8 @@ describe("exchangeRounds", () => {
         ])
       }
     }
+    // The old one, still waiting on its runs, keeps one place in the first.
+    await exchangeRounds(store, at.send)
     await exchangeRounds(store, at.send)
     expect(store.held().home.fetched).toHaveLength(READS_PER_EXCHANGE + 1)
 
@@ -358,6 +360,45 @@ describe("exchangeRounds", () => {
     await exchangeRounds(store, at.send)
     expect(at.calls).not.toContain("GET /rust-rounds/broken-01")
     expect(store.held().home.fetched).toHaveLength(READS_PER_EXCHANGE + 5)
+  })
+
+  it("TRN1: reads the round behind a full page of rounds home can't give", async () => {
+    const there = home()
+    const store = keptRounds(inMemoryStorage())
+    there.rounds.set(PASTED.id, PASTED)
+    for (let n = 0; n < READS_PER_EXCHANGE; n += 1)
+      there.rounds.set(`stuck-${n}`, { ...INDEXING_01, id: `stuck-${n}` })
+    there.answer = (_method, path): HomeAnswer | null =>
+      path.startsWith("/rust-rounds/stuck-") ? { status: 500, body: "" } : null
+    const holds = (): boolean =>
+      playable(store.held()).some(({ id }) => id === PASTED.id)
+    await exchangeRounds(store, there.send)
+    expect(holds()).toBe(false)
+    await exchangeRounds(store, there.send)
+    expect(holds()).toBe(true)
+  })
+
+  it("TRN1: a round home never answers for, or is busy at, is the last the next exchange asks for", async () => {
+    for (const status of [null, 429]) {
+      const there = home()
+      const store = keptRounds(inMemoryStorage())
+      there.rounds.set(PASTED.id, PASTED)
+      there.rounds.set("stuck", { ...INDEXING_01, id: "stuck" })
+      there.answer = (_method, path): HomeAnswer | null => {
+        if (path !== "/rust-rounds/stuck") return null
+        if (status === null) throw new Error("no answer")
+        return { status, body: "" }
+      }
+      const run = async (): Promise<unknown> =>
+        exchangeRounds(store, there.send).catch(() => null)
+      await run()
+      there.calls.length = 0
+      await run()
+      expect(there.calls.at(-1)).toBe("GET /rust-rounds/stuck")
+      expect(playable(store.held()).some(({ id }) => id === PASTED.id)).toBe(
+        true
+      )
+    }
   })
 
   it("does not read again a round it sent whose answer it couldn't read", async () => {

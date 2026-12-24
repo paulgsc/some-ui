@@ -14,7 +14,7 @@ export const NOT_KEPT_WORDS: Readonly<Record<NotKept, string>> = {
   stopEnd:
     "This device couldn't note what became of the session you stopped, so what it says of that stop may be out of date.",
   shared:
-    "This device couldn't note all of those as shared, so a card may not say so. The reflections are still here.",
+    "This device couldn't note all of those as shared, so a card may not say so. The reflections themselves haven't changed.",
   homeAddress:
     "This device couldn't keep that address for home, so you may have to type it again.",
   welcome:

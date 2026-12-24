@@ -12,13 +12,14 @@ import {
   onPageVisibility,
 } from "@some-ui/voice-capture"
 
-import { soundbitesAtHome } from "./home-held"
+import { soundbiteAudioFrom, soundbitesAtHome } from "./home-held"
 import type { BundlePorts } from "./idea/bundle-runtime"
 import { keptDraftStore, keptIdeaLists } from "./idea/draft"
 import type { IdeaPorts } from "./idea/runtime"
 import type { ShelfPorts } from "./idea/shelf-runtime"
 import { keptIdeaStore } from "./idea/store"
 import { SOUNDBITE_BITS_PER_SECOND } from "./policy"
+import { takesAtHome, takesHome } from "./project/at-home"
 import type { VideoForHome } from "./project/dna"
 import { videosForHome } from "./project/dna"
 import type { StudioNote } from "./project/home"
@@ -60,8 +61,13 @@ export function phoneSoundbiteStore(): SoundbiteStore {
 export function phoneSoundbiteKeeping(): {
   readonly store: SoundbiteStore
   readonly atHome: typeof soundbitesAtHome
+  readonly audioFrom: typeof soundbiteAudioFrom
 } {
-  return { store: phoneSoundbiteStore(), atHome: soundbitesAtHome }
+  return {
+    store: phoneSoundbiteStore(),
+    atHome: soundbitesAtHome,
+    audioFrom: soundbiteAudioFrom,
+  }
 }
 
 export function phonePorts(): SoundbitesPorts {
@@ -92,6 +98,7 @@ export function phoneStudioPorts(): StudioPorts {
     onVisibility: onPageVisibility,
     timeLog: keptTimeLog(),
     letGo: keptLetGo(),
+    takesHome,
   }
 }
 
@@ -136,7 +143,7 @@ export type StudioKeeping = {
   /** What the lanes read of Studio's projects. */
   readonly store: Pick<
     ProjectStore,
-    "list" | "audio" | "friction" | "subscribe"
+    "list" | "audio" | "friction" | "letGoFriction" | "subscribe"
   >
   /** The time log as kept on the phone. */
   readonly timeLog: () => ReadonlyArray<TimeEvent>
@@ -147,12 +154,17 @@ export type StudioKeeping = {
    * Marks each take home holds (`held`) as kept there, and lets the audio of
    * each the owner's choice allows leave the phone (HF11, LG1).
    */
-  readonly letGoHeldTakes: (held: ReadonlySet<string>) => Promise<number>
+  readonly letGoHeldTakes: (
+    held: ReadonlySet<string>,
+    stands?: () => boolean
+  ) => Promise<number>
   /**
    * Lets the audio of each take home deleted for good leave the phone, on
    * home's receipt alone (MY-DATA MD3).
    */
   readonly letGoDeletedTakes: (deleted: ReadonlySet<string>) => Promise<number>
+  /** Says which takes the home paired with now holds, and again on each move (HP1). */
+  readonly atHome: typeof takesAtHome
   /** The owner's choice of when a take home holds leaves the phone, as kept. */
   readonly letGo: () => LetGoChoice
   /** The ids of the takes home holds that are still on the phone. */
@@ -182,14 +194,31 @@ export function phoneStudioKeeping(): StudioKeeping {
     store,
     timeLog: () => keptTimeLog().read(),
     notesForHome,
-    // As the owner chose, read at each let-go (HF11, LG1): none before.
-    letGoHeldTakes: (held) => letGoHeldTakes(store, held, keptLetGo().read()),
+    // As the owner chose, read at each let-go (HF11, LG1): with no choice
+    // made, on home's word; with one that can't be read, none leaves.
+    letGoHeldTakes: (held, stands): Promise<number> => {
+      const choice = keptLetGo()
+      // Noted as home's all the same, so the choice made next has them to act
+      // on (#4304).
+      return letGoHeldTakes(
+        store,
+        held,
+        choice.unread() ? "drive" : choice.read(),
+        stands
+      )
+    },
     // Home's receipt for a take My data deleted (MD3): whatever the choice.
     letGoDeletedTakes: (deleted) => letGoDeletedTakes(store, deleted),
+    atHome: takesAtHome,
     letGo: () => keptLetGo().read(),
     waitingIds,
     // Home's word that Drive has a take too (HF11), as the owner chose.
-    letGoOnDrive: (onDrive) => letGoOnDrive(store, onDrive, keptLetGo().read()),
+    letGoOnDrive: (onDrive): Promise<number> => {
+      const choice = keptLetGo()
+      return choice.unread()
+        ? Promise.resolve(0)
+        : letGoOnDrive(store, onDrive, choice.read(), takesHome.holds)
+    },
     sittingKey,
     videosForHome,
   }

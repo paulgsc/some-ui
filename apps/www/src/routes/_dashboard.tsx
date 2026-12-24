@@ -51,11 +51,15 @@ import {
   MobileNav,
   MobileSettingsLink,
   MobileWayOut,
+  WING_BAR_ROOM,
 } from "@/components/mobile-shell"
 import { NotKeptNotice } from "@/components/not-kept-notice"
 import { PageBody } from "@/components/page-body"
 import { ProvenanceStrip } from "@/components/provenance-strip"
-import { RefusedNotice } from "@/components/refused-notice"
+import {
+  RefusedNotice,
+  RefusedRecordsNotice,
+} from "@/components/refused-notice"
 import { RoomPages } from "@/components/room-pages"
 import { DeviceStoragePrompt } from "@/components/settings/device-storage"
 import { SiteLauncher } from "@/components/site-launcher"
@@ -201,6 +205,7 @@ const DashboardLayout = (): JSX.Element => {
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   })
+  const href = useRouterState({ select: (state) => state.location.href })
   const wing = wingOf(pathname)
   const isViewportRoute = isViewportPath(pathname)
   const isMobile = useIsMobile()
@@ -244,6 +249,7 @@ const DashboardLayout = (): JSX.Element => {
           // whether it was saved at its top, where a notice would cover it:
           // the notices wait under it until it closes.
           "has-data-[stop-screen]:**:data-[notice-plane]:z-40",
+          MOBILE_APP && WING_BAR_ROOM,
           !isBoundedRoute && barOf(pathname) !== null && "rail:pl-[6rem]"
         )}
       >
@@ -257,7 +263,10 @@ const DashboardLayout = (): JSX.Element => {
             {/* What this device wouldn't keep, from any screen (#2122). */}
             <NotKeptNotice />
             {import.meta.env.VITE_DEVICE_BACKEND === "true" && (
-              <RefusedNotice />
+              <>
+                <RefusedNotice />
+                <RefusedRecordsNotice />
+              </>
             )}
             {!bareViewport && (
               <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
@@ -311,7 +320,9 @@ const DashboardLayout = (): JSX.Element => {
             </PageBody>
             {/* A persistent bar may not paint over a bounded surface
             (docs/session-viewport/05-the-mobile-shell.md §4). */}
-            {MOBILE_APP && !isBoundedRoute && <MobileNav pathname={pathname} />}
+            {MOBILE_APP && !isBoundedRoute && (
+              <MobileNav pathname={pathname} href={href} />
+            )}
           </RoomPages>
         </NoticeLayer>
       </SidebarInset>

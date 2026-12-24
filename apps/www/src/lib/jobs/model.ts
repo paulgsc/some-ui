@@ -269,13 +269,18 @@ export type HomeRefusal = { id: string; why: string }
 type JobsHome = {
   /** The events home answered it holds, by id. */
   held: ReadonlyArray<string>
-  /** The events home refused: kept here, and not sent again. */
+  /** The events home refused: kept here, and not sent again until home changes. */
   refused: ReadonlyArray<HomeRefusal>
   /**
    * The decisions and scouts files home refused, by name: left to the share
-   * sheet, and never filed with home again.
+   * sheet, and not filed with home again until it changes.
    */
   refusedFiles: ReadonlyArray<string>
+  /**
+   * The version of home that refused those: another one is offered them
+   * again (RFA1, `lib/home-link/sent`). Null before any was heard.
+   */
+  refusedBy: string | null
   /**
    * When home last answered which digests it holds, even with none new:
    * whether this phone has heard from home since the morning run
@@ -366,6 +371,7 @@ export const EMPTY: JobsState = {
     held: [],
     refused: [],
     refusedFiles: [],
+    refusedBy: null,
     lookedAt: null,
     runs: null,
     notice: NO_NOTICE,
@@ -460,6 +466,8 @@ export type JobsAction =
        */
       whole: boolean
     }
+  /** Home said which version it runs: what another refused goes again (RFA1). */
+  | { type: "home-is"; version: string }
   /** Home refused the file of this name (`./home`). */
   | { type: "file-refused"; name: string }
   /** Home holds another file under this name, another phone's (`./home`, TP1). */
@@ -866,6 +874,18 @@ export function step(state: JobsState, action: JobsAction): JobsState {
           ...state.home,
           held: [...state.home.held, ...held],
           refused: [...state.home.refused, ...refused],
+        },
+      }
+    }
+    case "home-is": {
+      if (state.home.refusedBy === action.version) return state
+      return {
+        ...state,
+        home: {
+          ...state.home,
+          refused: [],
+          refusedFiles: [],
+          refusedBy: action.version,
         },
       }
     }

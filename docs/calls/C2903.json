@@ -1,0 +1,21 @@
+{
+  "id": "C2903",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "server:infra/prometheus/rules/home.yml",
+    "server:infra/grafana/dashboards/lib/daily-sample.libsonnet"
+  ],
+  "chose": "One missed day is not told: STORAGE's sampled panels say no data once the last sample is over 50 hours old, which is a whole day missed and the next overdue, and the owner is told an hour after that.",
+  "options": [
+    "wait until a second day is overdue, 50 hours (chosen)",
+    "one missed day",
+    "never, as before: old figures stay drawn as today's"
+  ],
+  "gray": "It decides how long an old figure may pass for today's. One failed day already logs an error.",
+  "undo": "Change 180000 in StorageSampleStale and in daily-sample.libsonnet together.",
+  "refs": [
+    "server#1665",
+    "server#1677"
+  ]
+}
