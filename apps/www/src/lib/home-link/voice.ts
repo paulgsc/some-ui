@@ -159,9 +159,11 @@ export const voiceLane: Lane = {
       copyPasses.subscribe,
       copyPasses.getSnapshot
     )
-    // A note whose audio is gone can't go, so it isn't waiting (LA14).
+    // A note whose audio is gone can't go, so it isn't waiting (LA14); nor is
+    // one whose audio has left for home (LG1).
     const onPhone = candidates().filter(
-      ({ note }) => !home.settled(note.id) && !gone.has(note.id)
+      ({ note, away }) =>
+        away !== true && !home.settled(note.id) && !gone.has(note.id)
     )
     const sent = ideasNow()
     const notes = episodeNotesNow()

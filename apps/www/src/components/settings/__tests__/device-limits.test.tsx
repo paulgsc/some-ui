@@ -107,14 +107,14 @@ it("shows each limit, where it stands, and what happens at it", async () => {
   expect(await screen.findByText("12 of 50 kept")).toBeTruthy()
   expect(screen.getByText(PHONE_LIMITS.wordSets.what)).toBeTruthy()
   expect(screen.getByText(PHONE_LIMITS.wordSets.then)).toBeTruthy()
-  expect(screen.getAllByText(WHAT_HAPPENS["makes-room"])).toHaveLength(2)
-  expect(screen.getAllByText(WHAT_HAPPENS.refused)).toHaveLength(2)
+  expect(screen.getAllByText(WHAT_HAPPENS["makes-room"])).toHaveLength(1)
+  expect(screen.getAllByText(WHAT_HAPPENS.refused)).toHaveLength(3)
   expect(screen.getByText("Couldn't count this just now.")).toBeTruthy()
 })
 
 it("gives a limit that turns things away its key once it is reached (KEY1)", async () => {
   render(<DeviceLimits concern="phone" />)
-  expect(await screen.findByText("40 of 40 kept")).toBeTruthy()
+  expect(await screen.findByText("40 of 40 waiting for home")).toBeTruthy()
   // Under a host that opens no pages, the key says where the page is.
   expect(screen.getByText(elsewhere("sendHome"))).toBeTruthy()
   // A size refuses before it is reached: near it, its key shows.

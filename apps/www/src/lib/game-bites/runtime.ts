@@ -138,7 +138,10 @@ export type GameBites = BiteStore & {
    * those home deleted for good, which it held first (LA19). False when the
    * record or the shelf refused, said to the log; the next call tries again.
    */
-  letGo: (homeHolds: ReadonlySet<string>) => Promise<boolean>
+  letGo: (
+    homeHolds: ReadonlySet<string>,
+    stands?: () => boolean
+  ) => Promise<boolean>
   /** Bites the phone could not keep yet, held only in this page load's memory: closing the app loses them. */
   unkept: () => number
   /** Bites storage refused, saved on the shelf with their audio until a try keeps them. */
@@ -933,8 +936,11 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
         isReady(bite) && !bites.some(({ id }) => id === bite.id) ? [bite] : []
       ),
     ],
-    letGo: (homeHolds) =>
-      inTurn(() => letGoNow(homeHolds)).catch((error: unknown) => {
+    letGo: (homeHolds, stands = (): boolean => true) =>
+      // Its turn can come once the phone is paired anew: that word is no more.
+      inTurn(() =>
+        stands() ? letGoNow(homeHolds) : Promise.resolve(false)
+      ).catch((error: unknown) => {
         reportFailure({
           port: "game bites (let go once home holds them)",
           error: toIntentError(error),

@@ -226,6 +226,8 @@ export type PatternTake = {
    * only where this phone can reach it (LG1); absent while it is here.
    */
   readonly away?: true
+  /** Of one `away`: home has its sound no more either, so nothing plays it. */
+  readonly soundless?: true
 }
 
 /** What plays: nothing, a take whose audio is being read, or a take playing. */

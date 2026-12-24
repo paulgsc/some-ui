@@ -1,11 +1,13 @@
 /**
  * A Studio video's files out through Android's share sheet, for Claude:
- * `project.json`, `takes.json` and each take's audio still on the phone
+ * `project.json`, `takes.json` and each take's audio, home's where it left the phone
  * (`@some-ui/soundbites`, `studioFiles`). The person picks where they go
  * (Drive, say), and once they say the files arrived, the takes that went out
  * are marked as kept by Drive too. An idea goes out the same way, as its
  * text alone (`shareIdea`, ST19). Phone-only (`build.paths.ts`).
  */
+import type { Missing } from "@some-ui/voice-capture"
+
 import { foreignValue } from "@/lib/intent/foreign"
 import type { SharedFile, ShareWait } from "@/lib/share-files"
 import { shareFiles } from "@/lib/share-files"
@@ -14,6 +16,8 @@ import { shareFiles } from "@/lib/share-files"
 export type StudioShare = {
   outcome: "shared" | "cancelled"
   sent: ReadonlyArray<string>
+  /** How many takes home has and didn't give now: they didn't go. */
+  missing: Missing
 }
 
 /**
@@ -28,6 +32,7 @@ export async function shareStudio(
   ) => Promise<{
     files: ReadonlyArray<SharedFile>
     sent: ReadonlyArray<string>
+    missing: Missing
   }>,
   title: string,
   now: () => Date = () => new Date(),
@@ -40,7 +45,7 @@ export async function shareStudio(
   const outcome = await foreignValue({
     outcome: shareFiles("journal-takes", title, written.files, wait),
   })
-  return { outcome, sent: written.sent }
+  return { outcome, sent: written.sent, missing: written.missing }
 }
 
 /**

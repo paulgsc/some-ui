@@ -25,7 +25,7 @@
  *   that changed on the way never play as the note;
  * - anything else (`404` for a note home doesn't hold, or holds of a kind it
  *   gives no audio back for; a body that doesn't read; bytes whose hash
- *   differs), a link busy with another run, an unpaired phone or no answer:
+ *   differs), a link still busy after asking again a while, an unpaired phone or no answer:
  *   none, and the note can't play now, which the screen says.
  */
 import type { HomeAnswer } from "@some-ui/core-utils"
@@ -33,7 +33,7 @@ import { readAs, sha256Hex } from "@some-ui/core-utils"
 import { z } from "zod"
 
 import { homeLink } from "./index"
-import { answered } from "./while-busy"
+import { answered, askWhileBusy } from "./while-busy"
 
 const NoteAudio = z.object({
   id: z.string(),
@@ -80,11 +80,24 @@ async function checkedAudio(audio: HomeAudio): Promise<Blob | null> {
     : null
 }
 
-/** Note `id`'s audio from home, asked once; never rejects. */
+/** The notes home answered it has no sound for, when last asked. */
+const soundless = new Set<string>()
+
+/** Whether home answered, when last asked for it, that it has no sound for `id`. */
+export const homeHasNoSound = (id: string): boolean => soundless.has(id)
+
+/** Note `id`'s audio from home, asked again while the link is busy; never rejects. */
 export async function askAudio(id: string): Promise<Blob | null> {
-  const said = await answered(
-    () => homeLink().keep((send) => send("GET", audioPath(id))),
-    (answer) => ({ kind: "answered" as const, audio: readAudio(answer, id) })
+  // An ask that ends unanswered says nothing of what home has.
+  soundless.delete(id)
+  const said = await askWhileBusy(() =>
+    answered(
+      () => homeLink().keep((send) => send("GET", audioPath(id))),
+      (answer) => {
+        if (answer.status === 404) soundless.add(id)
+        return { kind: "answered" as const, audio: readAudio(answer, id) }
+      }
+    )
   )
   if (said.kind !== "answered" || said.audio === null) return null
   // Ignored: bytes this phone can't hash are no audio to play.

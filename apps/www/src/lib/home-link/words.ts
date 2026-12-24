@@ -155,7 +155,7 @@ export const WORDS: Readonly<Record<LaneId, LaneWords>> = {
     partly:
       "Some voice notes are on home. New ones stay on this phone until it is paired again.",
     footnote:
-      "Home keeps every recording and turns it into text for the morning routines. This phone keeps a note until home has it, even after you let it go here.",
+      "Home keeps every recording and turns it into text for the morning routines. This phone keeps a note until home has it, even after you let it go here, and then plays it from home.",
     clash: null,
     unread: null,
   },

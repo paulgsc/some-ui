@@ -69,7 +69,11 @@ export const TakeRow = ({
     >
       {row.unplayable && (
         <Notice role="alert" tone="warning" dismissible>
-          {take.away === true ? words.unplayableAway : words.unplayable}
+          {take.soundless === true
+            ? words.unplayableSoundless
+            : take.away === true
+              ? words.unplayableAway
+              : words.unplayable}
         </Notice>
       )}
       <div className="flex min-w-0 items-center gap-3">
@@ -105,7 +109,7 @@ export const TakeRow = ({
                   {" · "}
                   {row.unsent
                     ? words.place.unsent
-                    : keptSaid(words, take.kept, take.away)}
+                    : keptSaid(words, take.kept, take.away, take.soundless)}
                 </span>
               )
             )}

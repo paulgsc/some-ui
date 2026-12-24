@@ -68,9 +68,10 @@ async function copyAll(): Promise<CopyPass> {
   oweMarks(all)
   settleMarks(all)
   if (listed) settleRetries(all)
-  for (const { note, audio } of all) {
+  for (const { note, audio, away } of all) {
     if (pairing().kind !== "paired") break
-    if (home.settled(note.id)) continue
+    // One whose audio has left for home has none here to copy (LG1).
+    if (home.settled(note.id) || away === true) continue
     try {
       const blob = await audio()
       if (blob === null) {

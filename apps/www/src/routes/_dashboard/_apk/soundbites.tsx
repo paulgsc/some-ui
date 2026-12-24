@@ -1,6 +1,6 @@
 import type { JSX } from "react"
-import { useEffect } from "react"
-import { useConfirmSheet } from "@some-ui/shared"
+import { useEffect, useState } from "react"
+import { Notice, useConfirmSheet } from "@some-ui/shared"
 import type { SoundbiteSituation, SoundbiteSource } from "@some-ui/soundbites"
 import {
   phoneSoundbiteKeeping,
@@ -8,6 +8,7 @@ import {
   Soundbites,
   soundbitesOweMarks,
 } from "@some-ui/soundbites"
+import { missingSaid, NONE_MISSING } from "@some-ui/voice-capture"
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
 
 import { handOff, shareAgentExport } from "@/lib/agent-export"
@@ -82,7 +83,10 @@ const ShareWithAgent = ({ taking }: { taking: boolean }): JSX.Element => {
     shareAgentExport(phoneSoundbiteStore(), undefined, wait)
   )
   const { ask, sheet } = useConfirmSheet()
+  const [missing, setMissing] = useState(NONE_MISSING)
+  const without = missingSaid(missing)
   useIntentEffect(share, (result) => {
+    setMissing(result.missing)
     const going = goingOut({
       reflections: result.sent.length,
       soundbites: result.soundbites.length,
@@ -99,12 +103,16 @@ const ShareWithAgent = ({ taking }: { taking: boolean }): JSX.Element => {
       <p className="text-muted-foreground text-sm">
         Your sessions with their reflections, soundbites, stop reasons,
         grammar-lens answers and takes, and LeetType answers and takes, as files
-        for an agent to read. You pick where they go. It&apos;s a copy: nothing
-        leaves this phone for it.
+        for an agent to read, with the recordings home has fetched from there.
+        You pick where they go. It&apos;s a copy: nothing leaves this phone for
+        it.
       </p>
       <IntentButton
         state={share.state}
-        onPress={() => share.start(undefined)}
+        onPress={() => {
+          setMissing(NONE_MISSING)
+          share.start(undefined)
+        }}
         disabled={taking}
         variant="outline"
         size="sm"
@@ -113,6 +121,11 @@ const ShareWithAgent = ({ taking }: { taking: boolean }): JSX.Element => {
         wait={{ letGo: share.letGo, said: share.waitingSaid("Preparing...") }}
       />
       {share.said}
+      {without !== null && (
+        <Notice tone="warning" dismissible>
+          {without}
+        </Notice>
+      )}
       {sheet}
     </section>
   )

@@ -567,7 +567,16 @@ state is server-side." Every record the phone sends home is a kind declared once
 read as its screen opens), whether it is a log or a doc, and what of it stays with the phone that
 made it. A screen shows home's record and what this phone hasn't sent yet, never this phone's
 alone. A kind no reader reads yet names the story of #4050 that will (`later`), and that list is
-the debt; one no phone screen shows is read by none (`none`), with why. `pnpm check:home-kinds` (`scripts/check-home-kinds.ts`, rule in
+the debt; one no phone screen shows is read by none (`none`), with why.
+
+**What home holds, the phone lets go** (owner, 2026-12-23, #4276, C2920): "It's on home, so we can
+let it go. … if something is home, then it's not kept on the phone." A recording's audio leaves the
+phone once home answers that it holds that very recording, for every kind, by the one total map in
+`apps/www/src/lib/home-link/voice-let-go.ts` (LG1), and plays from home after. What home hasn't
+confirmed, or waits for its Send, never leaves. So a new kind of recording takes a member there,
+never a set of its own the phone keeps past home's word.
+
+`pnpm check:home-kinds` (`scripts/check-home-kinds.ts`, rule in
 `packages/eslint/src/home-kinds.ts`; also in root `pnpm lint`) fails a write route home serves
 that no kind declares, a route the table names that home doesn't serve, a read that isn't a `GET`,
 a reader that doesn't exist, and a log with a `DELETE` route (C2532). So a new server write route
