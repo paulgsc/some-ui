@@ -752,7 +752,7 @@ export const GameWeek = ({
           aria-label={WORDS.everyScenario}
           aria-haspopup="dialog"
           aria-expanded={panel === "legend"}
-          className="bg-background text-foreground focus-visible:ring-ring fixed right-4 above-wing-bar z-20 flex size-14 items-center justify-center rounded-full border shadow-lg focus-visible:ring-2 focus-visible:outline-none active:scale-95"
+          className="bg-background text-foreground focus-visible:ring-ring fixed right-4 above-wing-bar transition-[bottom] motion-reduce:transition-none z-20 flex size-14 items-center justify-center rounded-full border shadow-lg focus-visible:ring-2 focus-visible:outline-none active:scale-95"
         >
           <List className="size-6" aria-hidden />
         </button>

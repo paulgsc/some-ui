@@ -64,13 +64,6 @@
   bottom: calc(
     max(0.75rem, env(safe-area-inset-bottom)) + var(--wing-bar-room, 0rem)
   );
-  transition: bottom 150ms var(--default-transition-timing-function);
-
-  @media (prefers-reduced-motion: reduce) {
-    & {
-      transition: none;
-    }
-  }
 }
 
 @theme inline {
