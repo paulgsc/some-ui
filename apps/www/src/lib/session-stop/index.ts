@@ -13,9 +13,9 @@ import { finishedNaturally } from "@/lib/wind-down"
  * A session stopped before its end, by "Got to go" or by leaving it (the app
  * hidden on the phone, or, on either surface, Back or a link taking its
  * screen away or the page going away): one record per stop, kept the moment
- * it happens, its reason optional. The newest `STOP_LIMIT` stay on this
- * device (`apps/mobile/README.md`, "A session cut short still closes"),
- * beside each session's `PathCounts`.
+ * it happens, its reason optional. Every one stays on this device
+ * (`apps/mobile/README.md`, "A session cut short still closes"), beside each
+ * session's `PathCounts`.
  *
  * `step` is the whole policy: what a tap, leaving, coming back and the clock
  * mean for a stop. `./runtime` runs its effects over `./playback`; React only
@@ -24,6 +24,17 @@ import { finishedNaturally } from "@/lib/wind-down"
  * SS1: a stopped session's clock stays put, and so does one behind the open
  * reflection drawer; each resume goes on from where it was left, and the
  * session closes with the time it played (`__tests__/stop-resume.test.ts`).
+ *
+ * SS3 (promise, Change-Kind: defect, #4281):
+ * - Claim: a stop, once kept, and what each session counted stay on this
+ *   device however many come after, until home holds them; only its own
+ *   glance or tap taken back forgets a stop.
+ * - Family: how many are kept (past any number) × what is written after (a
+ *   stop, its reason, its end, another's forgetting, a count) × which list
+ *   (the stops, the counts).
+ * - Tolerance: a write the storage refuses, being full, isn't kept; what is
+ *   kept already stays. What a build before this one dropped is gone.
+ * - Proof: `__tests__/index.test.ts`, "SS3".
  */
 
 export const REASONS = [
@@ -62,12 +73,10 @@ export type Stop = {
 export const PICK_UP_MS = 30 * 60_000
 /** Back within this after leaving: a glance, not a stop. */
 export const GLANCE_MS = 60_000
-/** Stops kept, and sessions whose paths are counted: the oldest goes past it. */
-export const STOP_LIMIT = 20
-
 const store = boundedList(
   "some-ui:session-stops",
-  STOP_LIMIT,
+  // Home has no copy of either list yet, so neither drops anything (SS3).
+  Number.POSITIVE_INFINITY,
   (value): value is Stop => {
     if (typeof value !== "object" || value === null) return false
     const field = (key: keyof Stop): unknown => Reflect.get(value, key)
@@ -83,8 +92,8 @@ const store = boundedList(
 )
 
 /**
- * How often a session took each path that leaves no stop of its own, or
- * whose stop may since have been dropped. Counted as the machine takes it,
+ * How often a session took each path that leaves no stop of its own, and
+ * how often it was picked up. Counted as the machine takes it,
  * for the export; nothing in the app reads them back.
  */
 export type PathCounts = {
@@ -95,7 +104,7 @@ export type PathCounts = {
   glances: number
   /** "Oops, keep going" just after "Got to go": the stop was forgotten. */
   takenBack: number
-  /** Picked up after a stop, which then reads "resumed" while it is kept. */
+  /** Picked up after a stop, which then reads "resumed". */
   pickUps: number
 }
 
@@ -110,7 +119,7 @@ const PATHS = [
 
 const paths = boundedList(
   "some-ui:session-paths",
-  STOP_LIMIT,
+  Number.POSITIVE_INFINITY,
   (value): value is PathCounts =>
     typeof value === "object" &&
     value !== null &&

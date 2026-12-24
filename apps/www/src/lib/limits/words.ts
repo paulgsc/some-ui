@@ -264,18 +264,6 @@ export const PHONE_LIMITS = {
     key: { kind: "none", why: NO_PAGE.shelfKorean },
     then: "Another isn't kept until you remove one. Keeping the same one again replaces it.",
   },
-  stops: {
-    what: "Sessions you stopped early",
-    standing: kept,
-    atLimit: "oldest-goes",
-    then: "When another is stopped, the oldest goes.",
-  },
-  sessionPaths: {
-    what: "How each session was opened and picked up",
-    standing: (count, limit) => `${count} of ${limit} sessions counted`,
-    atLimit: "oldest-goes",
-    then: "When another session is counted, the oldest one's counts go.",
-  },
   jobDigests: {
     what: "Job digests",
     standing: (count, limit) =>
