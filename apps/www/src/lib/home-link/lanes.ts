@@ -18,7 +18,7 @@ import { givesWay } from "@some-ui/core-utils"
 import type { Refresher } from "@/lib/pull-refresh/refreshers"
 import { screenRefreshers } from "@/lib/pull-refresh/refreshers"
 
-import { COPY_KEYS } from "./copy-keys"
+import { COPIES } from "./copy-keys"
 import { homeLink, LINK_CLOCK, pairing, useHomeLink } from "./index"
 import type { KeptState } from "./kept-model"
 import type { Kept, KeptPorts } from "./kept-runtime"
@@ -37,7 +37,7 @@ import type { LaneView } from "./words"
 import { laneView, WORDS } from "./words"
 
 // What else the phone keeps comes before its copies of home's (C2852).
-givesWay(Object.values(COPY_KEYS))
+givesWay(Object.values(COPIES).map(({ key }) => key))
 
 export type LaneId =
   | "practice"

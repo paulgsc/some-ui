@@ -940,7 +940,7 @@ the phone (`docs/learner-data-authority.md`, LA16).
 
 Real life interrupts, and often there is no time to say so. Stopping never
 asks anything; the reason is optional, can come later, and may never come.
-Each stop is one record (the newest 20 kept on this phone) so that what keeps
+Each stop is one record, every one kept on this phone, so that what keeps
 cutting study short can be read over time.
 
 - **Got to go** sits in the strip above the activity (until the wind-down's
@@ -967,7 +967,7 @@ leaving, the reason and where it was given (the stop, the return, the wrap or
 Practice's Home), how it ended (picked up, called done or lapsed) and when, which says
 how long the person was away. Beside the records, each session counts what
 they cannot show: how often its screen opened unfinished, the glances, the
-taps taken back and the pick-ups (the 20 sessions counted most recently). A
+taps taken back and the pick-ups. A
 departure the app cannot see, such as a crash while on screen, leaves no stop
 and only one more open, and the session starts again from the beginning when
 reopened. A finished session played again keeps no stop on Back. The policy is
