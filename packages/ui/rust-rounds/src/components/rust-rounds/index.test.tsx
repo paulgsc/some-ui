@@ -1,9 +1,3 @@
-import { RustRounds } from "@rust-rounds/components/rust-rounds"
-import { testPorts } from "@rust-rounds/lib/play/__tests__/ports"
-import { NOTHING_ON_HOME } from "@rust-rounds/lib/play/held"
-import { keptRounds } from "@rust-rounds/lib/play/store"
-import { runHeading, WORDS } from "@rust-rounds/lib/play/words"
-import { INDEXING_01, INDEXING_01_RUNS } from "@rust-rounds/lib/worked-example"
 /**
  * The session's screens (#2235): a walk through every screen choosing Skip
  * and Next only, the worked example's rustc results shown as printed, a
@@ -12,6 +6,13 @@ import { INDEXING_01, INDEXING_01_RUNS } from "@rust-rounds/lib/worked-example"
  * offers is enabled: nothing waits on a choice. The microphone is the
  * simulated one every screen's tests share, on faked timers.
  */
+
+import { RustRounds } from "@rust-rounds/components/rust-rounds"
+import { testPorts } from "@rust-rounds/lib/play/__tests__/ports"
+import { NOTHING_ON_HOME } from "@rust-rounds/lib/play/held"
+import { keptRounds } from "@rust-rounds/lib/play/store"
+import { runHeading, WORDS } from "@rust-rounds/lib/play/words"
+import { INDEXING_01, INDEXING_01_RUNS } from "@rust-rounds/lib/worked-example"
 import { inMemoryStorage, PLACE_WORDS } from "@some-ui/core-utils"
 import { TAKE_WORDS } from "@some-ui/voice-capture"
 import { SPEAKING, takeButton as take } from "@some-ui/voice-capture/testing"

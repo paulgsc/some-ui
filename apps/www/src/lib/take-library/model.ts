@@ -273,7 +273,7 @@ export function phoneTakesOf(
   },
   /** Where one is, given whether this phone has its sound (#4348). */
   place: (
-    note: Pick<OnPhone, "id" | "of" | "keeps">,
+    note: Pick<OnPhone, "id" | "of" | "keeps" | "staysHere">,
     here: boolean
   ) => RecordPlace
 ): ReadonlyArray<PhoneTake> {

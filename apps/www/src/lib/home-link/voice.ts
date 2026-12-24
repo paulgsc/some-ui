@@ -18,10 +18,12 @@ import type {
   OutboxPort,
   OutboxView,
   StoredBite,
+  BitesKeptPort,
   DoneWaitingPort,
   Unread,
 } from "@some-ui/game-week"
 
+import type { TakeKept } from "@some-ui/voice-capture"
 import { dayTakesDesk } from "@/lib/day-takes"
 import { episodeFeedback } from "@/lib/episode-feedback"
 import { phoneGameBites } from "@/lib/game-bites"
@@ -45,7 +47,7 @@ import type {
 
 import { withoutDeleted } from "./deleted-here"
 import { episodeNotesMoved, episodeNotesWaiting } from "./episode-notes"
-import { lackedNow, onHomeSound } from "./home-sound"
+import { lackedNow, onHomeSound, pairedAs } from "./home-sound"
 import { ideasWaiting } from "./ideas"
 import { homeLink, pairing } from "./index"
 import type { KeptState } from "./kept-model"
@@ -55,6 +57,7 @@ import type { Pairing } from "./model"
 import { videosMoved, videosWaiting } from "./videos"
 import { candidates, storesRead } from "./voice-candidates"
 import { copyPasses, unsendable } from "./voice-copy"
+import { voiceKept } from "./voice-held"
 import { sendVoice } from "./voice-run"
 import { watchVoiceNotes } from "./voice-watch"
 
@@ -423,12 +426,41 @@ export const gameDoneWaiting: DoneWaitingPort = {
   },
 }
 
-/** The bites home answered it has no sound for (OHS1), for the game week's rows. */
-export const gameNoSound: DoneWaitingPort = {
-  getSnapshot: lackedNow,
-  // One sent again from this phone, home has once more (HLS1).
+let bitesKept: (id: string) => TakeKept | null = voiceKept
+/** What `bitesKept` was made for. */
+let bitesKeptOf: ReadonlyArray<unknown> = []
+
+/**
+ * Where each game bite is kept, for the game week's rows (#4348): as every
+ * recording's row says it, or on neither once the last copy pass found its
+ * recording gone from here and home doesn't have it.
+ */
+export const gameKept: BitesKeptPort = {
+  getSnapshot: () => {
+    const { gone } = copyPasses.getSnapshot()
+    const now = [
+      phoneVoiceHome().getSnapshot(),
+      gone,
+      pairing().kind,
+      pairedAs(),
+      lackedNow(),
+    ]
+    if (now.some((each, at) => each !== bitesKeptOf[at])) {
+      bitesKeptOf = now
+      bitesKept = (id): TakeKept | null => {
+        const kept = voiceKept(id)
+        return kept.place !== "home" && gone.has(id) ? null : kept
+      }
+    }
+    return bitesKept
+  },
   subscribe: (listener) => {
-    const stops = [onHomeSound(listener), phoneVoiceHome().subscribe(listener)]
+    const stops = [
+      onHomeSound(listener),
+      phoneVoiceHome().subscribe(listener),
+      homeLink().subscribe(listener),
+      copyPasses.subscribe(listener),
+    ]
     return (): void => {
       for (const stop of stops) stop()
     }

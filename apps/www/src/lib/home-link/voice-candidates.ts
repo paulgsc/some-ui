@@ -317,6 +317,8 @@ export type OnPhone = {
   readonly away?: boolean
   /** The rule that keeps its copy here once home has it, where it isn't LG1's (#4348). */
   readonly keeps?: Keeps
+  /** It names nothing home could hold it for, so no run sends it. */
+  readonly staysHere?: true
 }
 
 /**
@@ -374,6 +376,7 @@ export async function recordingsOnPhone(): Promise<{
       at: new Date(take.takenAt).toISOString(),
       audio: (): Promise<Blob | null> => rustRoundsDesk.audio(take.id),
       away: take.onHome === true,
+      staysHere: true,
     }))
   const notes: ReadonlyArray<OnPhone> = [
     ...listed(takes, bites).map(({ note, audio, away }) => ({

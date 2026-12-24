@@ -19,9 +19,11 @@ import {
 } from "@game-week/lib/machine"
 import { MODE_RULES } from "@game-week/lib/modes"
 import type { StoredBite } from "@game-week/lib/ports"
-import { INITIAL_PREFS, NO_BITES } from "@game-week/lib/ports"
+import { INITIAL_PREFS } from "@game-week/lib/ports"
 import { BITES_WAITING_MS_MAX } from "@game-week/lib/room"
 import { atLimitLine, NOTICES } from "@game-week/lib/words"
+import type { TakeKept } from "@some-ui/voice-capture"
+import { placeOfTake } from "@some-ui/voice-capture"
 import { describe, expect, it } from "vitest"
 
 import { FEED, here, KICKOFF, run, T0, take } from "./fixture"
@@ -331,17 +333,21 @@ describe("keeping a bite (GW3, GW4)", () => {
         about: "Q3 8:42 · Third and long",
       },
     ])
-    // It says it goes home only while it will (#4348).
-    const place = (sending: boolean | null, from = kept): unknown =>
-      biteView(from, { noSound: NO_BITES, sending }).recent[0]?.row.take.kept
-        ?.place
-    expect([true, false, null].map((each) => place(each))).toEqual([
-      "going",
-      "phone",
-      "unknown",
-    ])
-    const refused = step(kept, { type: "doneWaiting", ids: new Set(["b1"]) })
-    expect(place(true, refused.state)).toBe("phone")
+    // Each is said to be where the phone's record of it says (#4348).
+    const said = (now: TakeKept | null): unknown => {
+      const row = biteView(kept, () => now).recent[0]?.row
+      return [
+        row === undefined ? null : placeOfTake(row.take)?.at,
+        row?.canPlay,
+      ]
+    }
+    expect(said({ place: "refused" })).toEqual(["phone", true])
+    expect(said({ place: "phone" })).toEqual(["phone", true])
+    expect(said({ place: "unknown" })).toEqual(["checking", true])
+    // Home has it, though the store hasn't noted so yet.
+    expect(said({ place: "home", since: null })).toEqual(["both", true])
+    // Its recording is on neither.
+    expect(said(null)).toEqual(["gone", false])
     const asked = step(kept, { type: "play", id: "b1" })
     expect(asked.effects).toEqual([{ type: "loadAudio", id: "b1", play: 1 }])
     const playing = step(asked.state, {

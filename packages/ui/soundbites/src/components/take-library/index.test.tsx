@@ -1159,6 +1159,30 @@ describe("one home for every take", () => {
     expect(count("here")).toBe("0")
   })
 
+  it("OHS1: offers no Play of a take whose sound is gone, home's or the phone's own", async () => {
+    render(
+      <TakeLibrary
+        ports={{
+          home: home(),
+          player: quietPlayer,
+          onPhone: {
+            ...onPhone([{ ...OWN, home: true, place: { at: "gone" } }]),
+            placeOf: ({ id, storedAt }) =>
+              id === TAKE.id ? { at: "gone" } : { at: "home", since: storedAt },
+          },
+        }}
+        pair={null}
+        compartment="all"
+      />
+    )
+    await settle()
+    expect(
+      screen.getAllByText(PLACE_WORDS.gone, { selector: "li *" })
+    ).toHaveLength(2)
+    // The other take of home's alone.
+    expect(screen.getAllByRole("button", { name: W.play })).toHaveLength(1)
+  })
+
   it("keeps a take that reached home showing until home's list has it, and plays a take home lists from home", async () => {
     const played: Array<Blob> = []
     render(

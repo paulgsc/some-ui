@@ -51,7 +51,7 @@ const WAITS_ON_STORE: ReadonlyArray<Of> = ["studio", "soundbite"]
 /**
  * Whether My data offers "Delete…" on `item` of kind `of`: home marks it
  * deletable, and this phone can let go of its own copy. `unread` names the
- * stores not handed in this run, or is null while this phone's read isn't in.
+ * stores not handed in this run (`all` when this phone couldn't read any), or is null while this phone's read isn't in.
  */
 export function offersDelete(
   of: Of,
@@ -60,7 +60,7 @@ export function offersDelete(
 ): boolean {
   if (!item.deletable) return false
   if (!WAITS_ON_STORE.includes(of)) return true
-  return unread !== null && !unread.includes(of)
+  return unread !== null && !unread.includes(of) && !unread.includes("all")
 }
 
 const ReceiptSchema = z.object({

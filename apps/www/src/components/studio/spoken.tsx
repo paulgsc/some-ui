@@ -322,7 +322,8 @@ const PartTakes = ({
           .map(({ take, at }) => {
             const answer = heard[take]
             const said = heardLine(answer)
-            const where = whereLine(runtime.placeOf(take), answer)
+            const place = runtime.placeOf(take)
+            const where = whereLine(place, answer)
             const unheard = answer?.kind === "heard" && answer.text === ""
             const using = part.using === take
             const mine = playback.kind !== "quiet" && playback.id === take
@@ -335,14 +336,17 @@ const PartTakes = ({
                   using ? "border-brand border-2" : "border-border"
                 )}
               >
-                <Button
-                  variant="outline"
-                  size="sm"
-                  aria-pressed={mine && playback.kind === "playing"}
-                  onClick={() => runtime.toggle(take)}
-                >
-                  {mine ? WORDS.stop : WORDS.play}
-                </Button>
+                {/* Home answered it has no sound for it (OHS1). */}
+                {place?.at !== "gone" && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    aria-pressed={mine && playback.kind === "playing"}
+                    onClick={() => runtime.toggle(take)}
+                  >
+                    {mine ? WORDS.stop : WORDS.play}
+                  </Button>
+                )}
                 <div className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
                   <span className="font-semibold">
                     {[

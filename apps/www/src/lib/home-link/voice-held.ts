@@ -138,6 +138,16 @@ export function homeWord(id: string): HomeWord {
   }
 }
 
+/** `homeWord` of a recording this phone lists, which may be one that never goes. */
+export const homeWordOf = ({
+  id,
+  staysHere,
+}: {
+  readonly id: string
+  readonly staysHere?: true
+}): HomeWord =>
+  staysHere === true ? { says: "not-yet", until: null } : homeWord(id)
+
 /**
  * Why home didn't take note `id` (GWB23, #3975), in the person's terms as
  * Settings' list says it (`refusedWhy`), and whether Try again could change

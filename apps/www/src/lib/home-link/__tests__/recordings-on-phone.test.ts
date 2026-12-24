@@ -98,6 +98,11 @@ describe("every recording on this phone, for My data", () => {
       { id: "note-1", of: "rust-round", at: "2026-11-01T11:00:00.000Z" },
     ])
     await expect(notes[0]?.audio()).resolves.toBeInstanceOf(Blob)
+    expect(notes.map(({ staysHere }) => staysHere)).toEqual([
+      undefined,
+      undefined,
+      true,
+    ])
     // Only Studio's takes wait on a choice, once the owner made it (#4348).
     expect(notes.map(({ keeps }) => keeps)).toEqual([
       undefined,

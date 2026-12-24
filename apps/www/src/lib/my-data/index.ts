@@ -33,14 +33,12 @@ import { retryVoiceNote } from "@/lib/home-link/voice"
 import { askAudio } from "@/lib/home-link/voice-audio"
 import { recordingsOnPhone } from "@/lib/home-link/voice-candidates"
 import {
-  homeWord,
+  homeWordOf,
   voiceRefusal,
   whenPlacesKnown,
 } from "@/lib/home-link/voice-held"
 import { keptHereBy, letGoDeleted } from "@/lib/home-link/voice-let-go"
 import { askWhileBusy } from "@/lib/home-link/while-busy"
-import { soundbiteKeeping } from "@/lib/soundbite-keeping"
-import { studioKeeping } from "@/lib/studio-keeping"
 import { takesHome } from "@/lib/take-library"
 import { phoneTakeUses } from "@/lib/take-uses"
 
@@ -152,22 +150,16 @@ export async function readPhone(): Promise<PhoneRead> {
         error: toIntentError(error),
       })
       // Unread for deleting too: no store's copy is let go unknown.
-      return {
-        notes: [],
-        unread: [
-          ...(studioKeeping() === null ? (["studio"] as const) : []),
-          ...(soundbiteKeeping() === null ? (["soundbite"] as const) : []),
-        ],
-      }
+      return { notes: [], unread: ["all" as const] }
     }
   )
   const read = await Promise.all(
     notes.map(async (note): Promise<PhoneNote | null> => {
       const { id, of, at, audio } = note
       const blob = await audio()
-        // Ignored: a recording whose audio this phone can't read isn't
-        // counted this time; the next open or drag down reads it again.
-        .catch(() => null)
+        // Ignored: one whose audio this phone can't read says Checking; the
+        // next open or drag down reads it again.
+        .catch(() => "unread" as const)
       if (blob === null) return null
       // Where every screen's row says it is (MIC3): not known yet while
       // the pairing record is read, which the runtime reads again after
@@ -179,8 +171,9 @@ export async function readPhone(): Promise<PhoneRead> {
         at,
         // IndexedDB hands back a handle whose size is known without its
         // bytes being read.
-        bytes: blob.size,
-        word: homeWord(id),
+        bytes: blob === "unread" ? 0 : blob.size,
+        ...(blob === "unread" ? { unreadable: true as const } : {}),
+        word: homeWordOf(note),
         keeps: keptBy(note),
         ...(refused === undefined ? {} : { refused }),
       }

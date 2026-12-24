@@ -1,5 +1,3 @@
-import type { PlaceName } from "@some-ui/core-utils"
-import { formatSize, PLACE_WORDS, PLACES } from "@some-ui/core-utils"
 /**
  * My data's recordings as a collection (EDGES, #3981; C2642) and what its
  * figures count (#4159; C2779): declared once for `@some-ui/shared`, of every
@@ -19,6 +17,9 @@ import { formatSize, PLACE_WORDS, PLACES } from "@some-ui/core-utils"
  * Each recording's preview (Play) and its own acts are the page's, which
  * holds the runtime. Every word is `./words`'.
  */
+
+import type { PlaceName } from "@some-ui/core-utils"
+import { formatSize, PLACE_WORDS, PLACES } from "@some-ui/core-utils"
 import type { FigureKind, Measure, Narrowing } from "@some-ui/shared"
 import { declareFigures, inView, ownKey, viewOfSearch } from "@some-ui/shared"
 

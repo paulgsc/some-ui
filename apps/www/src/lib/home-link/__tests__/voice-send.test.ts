@@ -25,7 +25,12 @@ import { forgetDeleted } from "@/lib/home-link/deleted-here"
 import { heardOfSound, lackedNow, pairedAs } from "@/lib/home-link/home-sound"
 import type { Pairing } from "@/lib/home-link/model"
 import { readSent, rememberSent, SENT_KEY } from "@/lib/home-link/sent"
-import { retryVoiceNote, useUnsendable, voiceLane } from "@/lib/home-link/voice"
+import {
+  gameKept,
+  retryVoiceNote,
+  useUnsendable,
+  voiceLane,
+} from "@/lib/home-link/voice"
 import { storesRead } from "@/lib/home-link/voice-candidates"
 import {
   heldIds,
@@ -604,6 +609,8 @@ describe("the voice lane's run, after its copy pass (LA14)", () => {
     expect(renderHook(() => useUnsendable()).result.current).toEqual({
       gone: 2,
     })
+    // On neither: a game's row says its sound is gone (#4348).
+    expect(gameKept.getSnapshot()("r1")).toBeNull()
   })
 })
 
@@ -839,6 +846,10 @@ describe("Studio's takes, once its route hands them in (ST12)", () => {
     expect(homeWord("t1")).toEqual({ says: "lost" })
     expect([...lackedNow()]).toEqual(["t1"])
     expect(lackedNow()).toBe(lackedNow())
+    const kept = gameKept.getSnapshot()
+    expect(kept("t1")).toEqual({ place: "phone", soundless: true })
+    expect(kept("t2")).toMatchObject({ place: "home" })
+    expect(gameKept.getSnapshot()).toBe(kept)
     expect([studioHolds("t1"), studioHolds("t2")]).toEqual([false, true])
 
     expect(await sendVoice(sending, AT_PAIRING)).toEqual({ kind: "synced" })
@@ -848,6 +859,8 @@ describe("Studio's takes, once its route hands them in (ST12)", () => {
     expect(voiceKept("t1")).toMatchObject({ place: "home" })
     expect(homeWord("t1")).toMatchObject({ says: "has" })
     expect([...lackedNow()]).toEqual([])
+    expect(gameKept.getSnapshot()).not.toBe(kept)
+    expect(gameKept.getSnapshot()("t1")).toMatchObject({ place: "home" })
     studioLists = ["t1"]
   })
 })

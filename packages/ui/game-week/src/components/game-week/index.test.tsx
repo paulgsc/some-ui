@@ -13,6 +13,7 @@ import {
   WORDS,
 } from "@game-week/lib/words"
 import { PLACE_WORDS } from "@some-ui/core-utils"
+import type { TakeKept } from "@some-ui/voice-capture"
 import {
   microphoneOwner,
   TAKE_ENDING_WORDS,
@@ -268,10 +269,10 @@ describe("GameWeek", () => {
   it("says the bite is on home once home holds it, with nothing to play here, and that its sound is gone once home has none (OHS1, #4328)", async () => {
     const on = phone()
     const listeners = new Set<() => void>()
-    const noSound = {
-      now: new Set<string>(),
-      say(ids: ReadonlyArray<string>): void {
-        noSound.now = new Set(ids)
+    const kept = {
+      now: (_id: string): TakeKept => ({ place: "going" }),
+      say(now: TakeKept): void {
+        kept.now = (): TakeKept => now
         for (const listener of listeners) listener()
       },
     }
@@ -279,8 +280,8 @@ describe("GameWeek", () => {
       <GameWeek
         ports={{
           ...on.ports,
-          noSound: {
-            getSnapshot: () => noSound.now,
+          kept: {
+            getSnapshot: () => kept.now,
             subscribe: (listener) => {
               listeners.add(listener)
               return (): void => void listeners.delete(listener)
@@ -303,11 +304,15 @@ describe("GameWeek", () => {
     const play = playOnRow()
     expect(play).toBeDisabled()
     expect(play?.closest("li")).toHaveTextContent(
-      `${PLACE_WORDS.home}There since ${TAKE_WORDS.when(new Date(NOW + 60_000).toISOString())}`
+      `${PLACE_WORDS.home}Plays only on home's network. On home since ${TAKE_WORDS.when(new Date(NOW + 60_000).toISOString())}`
     )
     // Home, asked for it on another screen, answered it has no sound for it.
-    act(() => noSound.say([...on.store.bites.map(({ id }) => id)]))
-    expect(play?.closest("li")).toHaveTextContent(PLACE_WORDS.gone)
+    act(() => kept.say({ place: "phone", soundless: true }))
+    const row = play?.closest("li")
+    expect(row).toHaveTextContent(PLACE_WORDS.gone)
+    // Paired with another home, which was never sent it (HP1).
+    act(() => kept.say({ place: "phone" }))
+    expect(row).toHaveTextContent(PLACE_WORDS.sent)
   })
 
   it("away from home, keeps the week it had, says so, and still lets me say it first", () => {

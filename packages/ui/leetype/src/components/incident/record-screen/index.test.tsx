@@ -1,3 +1,9 @@
+/**
+ * The record screen on the take pattern's parts: the take's row once it is
+ * the answer, and typing and passing beside it. The take's view is the play
+ * runtime's, over the simulated microphone every screen's tests share.
+ */
+
 import type { JSX } from "react"
 import { useSyncExternalStore } from "react"
 import { RecordScreenView } from "@leetype/components/incident/record-screen"
@@ -8,11 +14,6 @@ import type { PhoneTakes } from "@leetype/lib/leetype/spoken-take/__tests__/phon
 import { phoneTakes } from "@leetype/lib/leetype/spoken-take/__tests__/phone"
 import { NO_ROOM_WORDS } from "@leetype/lib/leetype/spoken-take/words"
 import { SessionFileSchema } from "@leetype/types/session-file"
-/**
- * The record screen on the take pattern's parts: the take's row once it is
- * the answer, and typing and passing beside it. The take's view is the play
- * runtime's, over the simulated microphone every screen's tests share.
- */
 import { PLACE_WORDS } from "@some-ui/core-utils"
 import { memoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
 import { TAKE_WORDS } from "@some-ui/voice-capture"

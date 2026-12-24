@@ -1,5 +1,3 @@
-import type { JSX } from "react"
-import { useSyncExternalStore } from "react"
 /**
  * The take pattern's parts, rendered over the real pattern
  * runtime, the real take kit, `takeRunner` and the phone's one-microphone
@@ -7,6 +5,9 @@ import { useSyncExternalStore } from "react"
  * standing in (`@some-ui/voice-capture/testing`). Every line asserted is the
  * pattern's own words, so a screen built on the parts says the same.
  */
+
+import type { JSX } from "react"
+import { useSyncExternalStore } from "react"
 import { PLACE_WORDS } from "@some-ui/core-utils"
 import type {
   MicOwner,
@@ -195,7 +196,7 @@ describe("the take button, row and list", () => {
       screen.getAllByRole("listitem").map((row) => row.textContent)
     ).toEqual([
       expect.stringContaining(
-        `${PLACE_WORDS.both}On home since ${W.when(since)}`
+        `${PLACE_WORDS.both}It leaves this phone soon. On home since ${W.when(since)}.`
       ),
       expect.stringContaining("It goes home on its own."),
       expect.stringContaining(PLACE_WORDS.phone),

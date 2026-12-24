@@ -132,11 +132,11 @@ export const MyDataOverview = ({
     (place) =>
       ["home", "both", "phone"].includes(place) || overview.places[place] > 0
   )
-  // What is only on home is home's to say; the rest, this phone's.
+  // One counted there is there; that none is takes both sides to say, for
+  // what is only on home, and this phone's for the rest.
   const known = (place: PlaceName): boolean =>
-    place === "home"
-      ? overview.homeBytes !== null
-      : !phoneCounting || overview.places[place] > 0
+    overview.places[place] > 0 ||
+    (!phoneCounting && (place !== "home" || overview.homeBytes !== null))
   const most = Math.max(...overview.kinds.map((kind) => kind.bytes), 1)
   return (
     <div className="space-y-5">
@@ -294,7 +294,7 @@ export const DeviceMyData = (): JSX.Element => {
   return (
     <MyDataOverview
       // oxlint-disable-next-line react/purity -- the clock read at render on purpose; Oxlint's port counts `new Date()`, which eslint-plugin-react-hooks did not (C2193)
-      overview={overviewOf(state.home, state.phone, new Date())}
+      overview={overviewOf(state.home, state.phone, new Date(), state.every)}
       record={state.home.kind === "read" ? state.home.record : undefined}
       unread={state.phone?.unread ?? null}
     />

@@ -45,13 +45,27 @@ async function expectFits(page: Page, state: string): Promise<void> {
         ? [element.textContent]
         : []
     )
+    // Why each take is where it is reads whole, not cut off (#4348).
+    const whys = Array.from(
+      column.querySelectorAll<HTMLElement>("[data-take-why]")
+    )
+    const cut = whys.flatMap((element) =>
+      element.scrollHeight > element.clientHeight + 1 ||
+      element.scrollWidth > element.clientWidth + 1
+        ? [element.textContent]
+        : []
+    )
     return {
+      whys: whys.length,
+      cut,
       wide,
       over: column.scrollWidth - column.clientWidth,
       windowScrollX: window.scrollX,
     }
   })
   expect(fit.wide, `${state}: wider than the phone`).toEqual([])
+  expect(fit.whys, `${state}: no reasons drawn`).toBeGreaterThan(0)
+  expect(fit.cut, `${state}: a reason cut off`).toEqual([])
   expect(fit.over, `${state}: scrolls sideways`).toBeLessThanOrEqual(0)
   expect(fit.windowScrollX).toBe(0)
 }

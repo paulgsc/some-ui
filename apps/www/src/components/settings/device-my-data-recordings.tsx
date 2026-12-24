@@ -357,7 +357,8 @@ export const MyDataRecordings = ({
     unread !== null &&
     unread.length > 0 &&
     records.length === 0 &&
-    !homesAlone(shows)
+    // That none is only on home takes this phone's side too.
+    (!homesAlone(shows) || shows.picks?.place === "home")
   const whole = inHand && !waits
   // Home's newest show at once; with none in hand, the list waits.
   const hidden = !whole && reading && records.length === 0
@@ -378,7 +379,9 @@ export const MyDataRecordings = ({
   const since = records.at(-1)?.at ?? null
   const waitsOn =
     onDelete !== undefined && view.items.some((item) => item.deletable)
-      ? (unread?.find((store) => store === of) ?? null)
+      ? (unread?.flatMap((store) =>
+          store !== "all" && store === of ? [store] : []
+        )[0] ?? null)
       : null
   const offers = (item: KindItem): boolean =>
     onDelete !== undefined && offersDelete(item.of, item, unread)
@@ -563,7 +566,9 @@ const RecordingsList = ({
   const unread =
     state.phone === null
       ? null
-      : state.phone.unread.filter((store) => of === null || store === of)
+      : state.phone.unread.filter(
+          (store) => of === null || store === of || store === "all"
+        )
   // `?note=` opens the sheet on that recording once, when it offers Delete….
   const opened = useRef<string | null>(null)
   const named = view.items.find((item) => item.id === note)

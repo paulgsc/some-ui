@@ -1,4 +1,3 @@
-import type { ReactNode } from "react"
 /**
  * The takes Takes lists, as one kind (EDGES, #3981; C2692): the declaration
  * `components/take-library`'s `Collection` derives its chips, orders and
@@ -17,6 +16,8 @@ import type { ReactNode } from "react"
  * Nothing here is many-ready, since the takes' runtime has no many-record
  * act yet (set aside, send home); a delete never is one.
  */
+
+import type { ReactNode } from "react"
 import type { PlaceName } from "@some-ui/core-utils"
 import { PLACE_WORDS } from "@some-ui/core-utils"
 import type { CollectionKind, Picks, RowRole, View } from "@some-ui/shared"

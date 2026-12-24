@@ -17,7 +17,7 @@ import { FEED_WORDS } from "@/lib/call-videos/words"
 import { lengthOf } from "@/lib/format"
 
 import type { DeletableKind, Receipt, ReceiptsReading } from "./deleting"
-import type { HomeReading, KindItem, Of } from "./model"
+import type { HomeReading, KindItem, Of, PhoneRead } from "./model"
 import { isKind, isOnHome } from "./model"
 import type { RecordHeld, RecordKind, RecordReading } from "./record"
 
@@ -171,6 +171,8 @@ export const MY_DATA = {
   none: "No recordings yet.",
   /** Before this phone's recordings are counted. */
   phoneReading: "Counting what's on this phone…",
+  phoneUnread:
+    "Couldn't read the recordings on this phone just now, so they aren't counted. Drag down to try again.",
   /** What a drag down reads again, for its "Couldn't check … just now". */
   pullWhat: "what home keeps",
   keptTitle: "Kept for good",
@@ -352,10 +354,11 @@ const STORE_PAGES = { studio: "Studio", soundbite: "Soundbites" } as const
  * Which of this phone's recordings aren't counted yet, and why: a page
  * hands its recordings in when it opens.
  */
-export function unreadLine(
-  unread: ReadonlyArray<"studio" | "soundbite">
-): string | null {
-  const pages = unread.map((store) => STORE_PAGES[store])
+export function unreadLine(unread: PhoneRead["unread"]): string | null {
+  if (unread.includes("all")) return MY_DATA.phoneUnread
+  const pages = unread.flatMap((store) =>
+    store === "all" ? [] : [STORE_PAGES[store]]
+  )
   if (pages.length === 0) return null
   const named = pages.join(" and ")
   return `${named} ${pages.length === 1 ? "hasn't" : "haven't"} been opened since the app started, so ${pages.length === 1 ? "its" : "their"} recordings on this phone aren't counted yet.`

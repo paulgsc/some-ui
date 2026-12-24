@@ -677,6 +677,8 @@ function previewOf(
     // One recorded here plays from its recorder, in All.
     if (row.shape === "gap" || row.shape === "here") return null
     if (row.shape === "home" && goneOf(row.take) !== null) return null
+    // Home answered it has no sound for it, and neither has this phone (OHS1).
+    if (row.place === "gone") return null
     const { playback } = state
     const { id } = row.take
     const here = playback.kind !== "quiet" && playback.id === id
@@ -715,6 +717,8 @@ function actsOf(
 ): (row: TakeRow) => ReadonlyArray<ActEdge> {
   return (row) => {
     if (row.shape !== "home" || goneOf(row.take) !== null) return []
+    // Nothing for home to hear.
+    if (row.place === "gone") return []
     const { take } = row
     const hearAgain = hearAgainOf(state, take)
     if (hearAgain === null || !askable(hearAgain)) return []

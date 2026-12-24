@@ -165,6 +165,8 @@ export type PhoneNote = {
   /** When it was recorded, ISO 8601. */
   readonly at: string
   readonly bytes: number
+  /** This phone couldn't read its audio, so whether it is here isn't known. */
+  readonly unreadable?: true
   /** What home has said of it; `unread` while the pairing record is read (#3152). */
   readonly word: HomeWord
   /** The rule that keeps its copy here once home has it; null for none. */
@@ -183,22 +185,26 @@ export type Refused = {
   readonly retry: boolean
 }
 
+/** The stores a page hands in as it opens (Studio's and the soundbites'). */
+export type HandedIn = "studio" | "soundbite"
+
 /**
  * This phone's recordings as read, and the stores not handed in yet in this
- * run of the app, whose recordings are not among them (Studio's and the
- * soundbites' pages hand theirs in).
+ * run of the app, whose recordings are not among them; `all` when this phone
+ * couldn't read them, so none of them is.
  */
 export type PhoneRead = {
   readonly notes: ReadonlyArray<PhoneNote>
-  readonly unread: ReadonlyArray<"studio" | "soundbite">
+  readonly unread: ReadonlyArray<HandedIn | "all">
 }
 
 /** Where a recording on this phone is, by home's word of it. */
 export const placeHere = ({
+  unreadable,
   word,
   keeps,
-}: Pick<PhoneNote, "word" | "keeps">): RecordPlace =>
-  placeOf(word, true, () => keeps)
+}: Pick<PhoneNote, "unreadable" | "word" | "keeps">): RecordPlace =>
+  placeOf(word, unreadable === true ? null : true, () => keeps)
 
 /**
  * Whether home lists it. One home lost the sound of it lists no more, since
@@ -207,15 +213,42 @@ export const placeHere = ({
  */
 const homeLists = ({ word }: PhoneNote): boolean => word.says === "has"
 
-/** Whether a copy of one of home's `of` is on this phone; null while the store that would say isn't open. */
+/**
+ * This phone's notes with home's word on each as home's list says it, which
+ * is newer than what this phone last heard: `ids`, those it names, `whole`
+ * when that is all it keeps of kind `of` (null: of every kind). One this
+ * phone was told home has and that whole list doesn't name (home put back
+ * from an older backup, say) is only here, for all home says.
+ */
+const asListed = (
+  notes: ReadonlyArray<PhoneNote>,
+  of: Of | null,
+  { ids, whole }: { readonly ids: ReadonlySet<string>; readonly whole: boolean }
+): ReadonlyArray<PhoneNote> =>
+  notes.map((note) => {
+    if (ids.has(note.id))
+      return homeLists(note)
+        ? note
+        : { ...note, word: { says: "has", since: null } }
+    return whole && homeLists(note) && (of === null || note.of === of)
+      ? { ...note, word: { says: "not-yet", until: null } }
+      : note
+  })
+
+/** Whether a copy of one of home's `of` is on this phone; null while that isn't known. */
 const hereOf = (
   phone: PhoneRead | null,
   of: Of,
   copy: PhoneNote | undefined
 ): boolean | null =>
-  phone === null || phone.unread.some((store) => store === of)
+  phone === null ||
+  phone.unread.some((store) => store === of || store === "all")
     ? null
-    : copy !== undefined
+    : copy === undefined
+      ? false
+      : copy.unreadable === true
+        ? null
+        : true
 
 /** Whether home has it: on its list, or said so to this phone. */
 export const isOnHome = ({
@@ -320,14 +353,25 @@ export function growthOf(
 const earlier = (a: string, b: string): string =>
   Date.parse(a) <= Date.parse(b) ? a : b
 
-/** What the page shows, from home's reading and this phone's recordings. */
+/**
+ * What the page shows, from home's reading and this phone's recordings.
+ * `every` is home's whole list, where the page read it.
+ */
 export function overviewOf(
   home: HomeReading,
   phone: PhoneRead | null,
-  now: Date
+  now: Date,
+  every: EveryNote | null = null
 ): Overview {
   const kept = home.kind === "read" ? home.kept : null
-  const mine = phone?.notes ?? []
+  const mine =
+    kept === null
+      ? (phone?.notes ?? [])
+      : asListed(
+          phone?.notes ?? [],
+          null,
+          idsOf(homeNotesOf(null, kept, every))
+        )
   const lacked = mine.filter((note) => !homeLists(note))
   // Home's count has those it holds; with none, the copies here are counted.
   const waiting = kept === null ? mine : lacked
@@ -577,6 +621,23 @@ function homeNotesOf(
   }
 }
 
+/** Which recordings a list of home's names. */
+const idsOf = ({
+  notes,
+  whole,
+}: ReturnType<typeof homeNotesOf>): {
+  readonly ids: ReadonlySet<string>
+  readonly whole: boolean
+} => ({ ids: new Set(notes.map(({ id }) => id)), whole })
+
+/**
+ * Whether this phone holds any recording of `of` (null: of any kind). Home's
+ * whole list then says of each whether home has it, whatever this phone last
+ * heard (#4348).
+ */
+export const holdsAny = (phone: PhoneRead | null, of: Of | null): boolean =>
+  phone?.notes.some((note) => of === null || note.of === of) === true
+
 /** Whether a page of `of` has home's whole list still to read. */
 export const needsEvery = (
   of: Of | null,
@@ -663,13 +724,9 @@ export function kindOf(
         )
       : { notes: [], whole: false }
   const homeList = list.notes
-  const onList = new Set(homeList.map((note) => note.id))
-  // A recording home lists is home's, whatever this phone last heard.
-  const known = (phone?.notes ?? []).map((note): PhoneNote =>
-    onList.has(note.id) && !homeLists(note)
-      ? { ...note, word: { says: "has", since: null } }
-      : note
-  )
+  const listing = idsOf(list)
+  const onList = listing.ids
+  const known = asListed(phone?.notes ?? [], of, listing)
   const lines = overviewOf(
     home,
     phone === null ? null : { ...phone, notes: known },

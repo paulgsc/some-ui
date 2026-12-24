@@ -53,8 +53,6 @@ export type Keeps =
   | "drive"
   /** That choice, where this phone can't read it: none leaves (#4304). */
   | "unsure"
-  /** One of the few this phone keeps for away from home. */
-  | "away"
   /** This phone keeps every record of its kind for now (`HOME_KINDS`' `all`). */
   | "every"
 
@@ -138,9 +136,7 @@ export const PLACE_WORDS: Readonly<Record<PlaceName, string>> = {
 const KEEPS_WORDS: Readonly<Record<Keeps, string>> = {
   leaving: "It leaves this phone soon.",
   drive: "It stays until Drive has it too, as you chose.",
-  unsure:
-    "It stays, since this phone can't read your choice of when takes leave.",
-  away: "One of the few this phone keeps for when you're away from home.",
+  unsure: "It stays: this phone can't read when takes may leave.",
   every: "This phone keeps all of these for now.",
 }
 
@@ -154,9 +150,10 @@ const UNTIL_WORDS: Readonly<Record<Until, string>> = {
 export const placeSaid = ({ at }: RecordPlace): string => PLACE_WORDS[at]
 
 /**
- * The line under it: why it is there, or what that means, and, where `when`
- * says a time in the screen's words, since when home has it. Null when there
- * is no more to say.
+ * The line under it: why it is there, or what that means, then, where `when`
+ * says a time in the screen's words, since when home has it. The reason is
+ * first, so a row short of room cuts the time. Null when there is no more to
+ * say.
  */
 export function placeWhy(
   place: RecordPlace,
@@ -166,18 +163,17 @@ export function placeWhy(
     (place.at === "home" || place.at === "both") && place.since !== null
       ? (when?.(place.since) ?? null)
       : null
+  const then = since === null ? "" : ` On home since ${since}.`
   switch (place.at) {
     case "home": {
-      return since === null
-        ? "It needs home's network."
-        : `There since ${since}. It needs home's network.`
+      return `Plays only on home's network.${then}`
     }
     case "both": {
       const why =
         place.keeps === null
           ? "It should have left this phone by now."
           : KEEPS_WORDS[place.keeps]
-      return since === null ? why : `On home since ${since}. ${why}`
+      return why + then
     }
     case "phone": {
       return phoneWhy(place.why)

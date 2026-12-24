@@ -23,7 +23,7 @@ import type { PlaceName } from "@some-ui/core-utils"
 
 import type { StorageUse } from "@/lib/device-backend/storage"
 import type { RecordingsView } from "@/lib/my-data/collection"
-import type { Of, PhoneNote, PhoneRead } from "@/lib/my-data/model"
+import type { HandedIn, Of, PhoneNote, PhoneRead } from "@/lib/my-data/model"
 import { KINDS, placeHere } from "@/lib/my-data/model"
 
 /** A share of a kind's copies: their bytes, and how many. */
@@ -72,7 +72,7 @@ export type Breakdown = {
   /** The rest of the WebView's estimate, past what the recordings hold. */
   readonly otherBytes: number
   /** Stores not open yet, whose recordings are in `otherBytes`. */
-  readonly uncounted: PhoneRead["unread"]
+  readonly uncounted: ReadonlyArray<HandedIn>
 }
 
 const sumOf = (notes: ReadonlyArray<PhoneNote>): number =>
@@ -106,6 +106,6 @@ export function breakdownOf(use: StorageUse, phone: PhoneRead): Breakdown {
     databaseBytes: use.databaseBytes,
     kinds: [...found].sort((a, b) => b.bytes - a.bytes),
     otherBytes: Math.max(0, use.webViewBytes - sumOf(phone.notes)),
-    uncounted: phone.unread,
+    uncounted: phone.unread.filter((store) => store !== "all"),
   }
 }

@@ -31,7 +31,12 @@ import type {
   GameWeekState,
 } from "./machine"
 import { homeChoice, initialState, step } from "./machine"
-import type { BiteStore, PrefsPort, DoneWaitingPort } from "./ports"
+import type {
+  BitesKeptPort,
+  BiteStore,
+  PrefsPort,
+  DoneWaitingPort,
+} from "./ports"
 
 /** How often a bite's clock and level are read while it records. */
 const TAKE_TICK_MS = 100
@@ -48,8 +53,8 @@ export type GameWeekPorts = {
    * against the limit for want of it.
    */
   doneWaiting: DoneWaitingPort
-  /** The bites home answered it has no sound for (OHS1); absent, none is known. */
-  noSound?: DoneWaitingPort | undefined
+  /** Where each bite is kept (#4348); absent, each waits to go home. */
+  kept?: BitesKeptPort | undefined
   feed: FeedPort
   prefs: PrefsPort
   /** Milliseconds since the epoch. */

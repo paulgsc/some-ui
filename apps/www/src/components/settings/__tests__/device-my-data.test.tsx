@@ -28,7 +28,12 @@ import type { RecordingsView } from "@/lib/my-data/collection"
 import { NOT_ARRIVED } from "@/lib/my-data/collection"
 import { endOf } from "@/lib/my-data/deleting"
 import { KEPT_WAYS } from "@/lib/my-data/kept-ways"
-import type { HomeReading, KindItem, KindView } from "@/lib/my-data/model"
+import type {
+  HomeReading,
+  KindItem,
+  KindView,
+  PhoneRead,
+} from "@/lib/my-data/model"
 import { kindOf, overviewOf } from "@/lib/my-data/model"
 import type { RecordKind } from "@/lib/my-data/record"
 import { RECORD_KINDS } from "@/lib/my-data/record"
@@ -347,6 +352,30 @@ describe("My data's overview", () => {
       />
     )
     expect(screen.getByText(MY_DATA.none)).toBeTruthy()
+  })
+
+  it("gives no number for only on home until both sides are read, and says when this phone's couldn't be (#4348)", () => {
+    const onHome = (unread: PhoneRead["unread"] | null): string | null => {
+      render(
+        <MyDataOverview
+          overview={overviewOf(
+            HOME,
+            unread === null ? null : read([], unread),
+            NOW
+          )}
+          unread={unread}
+        />
+      )
+      const text =
+        screen.getByText(PLACE_WORDS.home).closest("li")?.textContent ?? null
+      if (unread?.includes("all") === true)
+        expect(screen.getByText(MY_DATA.phoneUnread)).toBeTruthy()
+      cleanup()
+      return text
+    }
+    expect(onHome(null)).toContain(MY_DATA.unknown)
+    expect(onHome(["all"])).toContain(MY_DATA.unknown)
+    expect(onHome([])).not.toContain(MY_DATA.unknown)
   })
 
   it("gives no number for this phone's while a store here is still to be read", () => {
@@ -1437,6 +1466,7 @@ describe("on the phone", () => {
       phoneSeq: 1,
       page: { at: "overview" },
       every: null,
+      old: false,
       list: "idle",
       home: HOME,
       phone: read(PHONE, ["studio"]),
@@ -1462,6 +1492,7 @@ describe("on the phone", () => {
       phoneSeq: 1,
       page: { at: "overview" },
       every: null,
+      old: false,
       list: "idle",
       home: HOME,
       phone: read(PHONE),

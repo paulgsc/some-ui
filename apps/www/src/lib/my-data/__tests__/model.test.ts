@@ -230,6 +230,18 @@ describe("the overview", () => {
     expect(view.phoneBytes).toBe(lost.bytes)
   })
 
+  it("never says only on home while this phone couldn't read its recordings, or that one (#4348)", () => {
+    expect(overviewOf(READ, read([], ["all"]), NOW).places).toMatchObject({
+      checking: 5,
+      home: 0,
+    })
+    const one = note({ id: "a", word: WORD.has, unreadable: true })
+    expect(overviewOf(READ, read([one]), NOW).places).toMatchObject({
+      checking: 1,
+      home: 4,
+    })
+  })
+
   it("never says only on home while the store that may have a copy isn't open (#4348)", () => {
     const { places } = overviewOf(READ, read([], ["studio"]), NOW)
     expect(places).toMatchObject({ checking: 3, home: 2, both: 0 })
@@ -706,6 +718,10 @@ describe("home's whole list (C2779)", () => {
             [note({ id: "x", word, of: "lens" })],
             [note({ id: "a", word: WORD.has }), note({ id: "x", word })],
           ]),
+      // One this phone couldn't read, listed by home or not.
+      [note({ id: "a", word, unreadable: true })],
+      // One it was told home has, that home's list doesn't name.
+      [note({ id: "x", word: WORD.has }), note({ id: "a", word: WORD.has })],
     ])
     for (const home of [
       { kind: "read", kept },
@@ -716,9 +732,10 @@ describe("home's whole list (C2779)", () => {
         ...heres.map((mine) => read(mine, ["soundbite"])),
         read(),
         read([], ["studio"]),
+        read([], ["all"]),
         null,
       ]) {
-        const { places } = overviewOf(home, phone, NOW)
+        const { places } = overviewOf(home, phone, NOW, { notes })
         const { items } = kindOf(null, null, home, phone, NOW, undefined, {
           notes,
         })
@@ -728,6 +745,17 @@ describe("home's whole list (C2779)", () => {
             `${at}: ${JSON.stringify(phone)}`
           ).toBe(places[at])
       }
+  })
+
+  it("says one this phone was told home has, that home's whole list doesn't name, is only here (#4348)", () => {
+    const home: HomeReading = { kind: "read", kept }
+    const phone = read([note({ id: "x", word: WORD.has })])
+    const view = overviewOf(home, phone, NOW, { notes })
+    expect(view.places).toMatchObject({ phone: 1, both: 0, home: 2 })
+    const { items } = kindOf(null, null, home, phone, NOW, undefined, { notes })
+    expect(items.find(({ id }) => id === "x")?.place.at).toBe("phone")
+    // Its list not all read, this phone's word stands.
+    expect(overviewOf(home, phone, NOW).places).toMatchObject({ both: 1 })
   })
 
   it("lists nothing deleted since it was read, and never calls that whole", () => {

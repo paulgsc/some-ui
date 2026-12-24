@@ -187,6 +187,18 @@ describe("Studio's Spoken", () => {
     expect(screen.queryByText(W.heard.waiting)).toBeNull()
   })
 
+  it("OHS1: offers no Play of a take whose sound is gone", async () => {
+    const { runtime, sim } = spokenPhone({ placeOf: () => ({ at: "gone" }) })
+    const id =
+      runtime.keep(
+        parseCard(PASTED) ?? { title: "", category: "introduction", parts: [] }
+      ) ?? ""
+    render(<SpokenPartPage runtime={runtime} id={id} n={1} />)
+    await say(sim, id, 1)
+    expect(screen.getByText(/Take 1 · Its sound is gone/u)).toBeTruthy()
+    expect(screen.queryByRole("button", { name: W.play })).toBeNull()
+  })
+
   it("shows the essay's copy of the card on its page", () => {
     const { runtime } = spokenPhone()
     const id =

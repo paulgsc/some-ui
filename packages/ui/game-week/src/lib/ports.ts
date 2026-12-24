@@ -6,6 +6,7 @@
 import type { KeyedStorage } from "@some-ui/core-utils"
 import { isRecord, openRecord, writeRecord } from "@some-ui/core-utils"
 import { reportNotKept } from "@some-ui/intent-kit"
+import type { TakeKept } from "@some-ui/voice-capture"
 
 import type { KeptBite } from "./bite"
 import type { ModeId } from "./modes"
@@ -142,6 +143,27 @@ export const NO_BITES: ReadonlySet<string> = new Set()
 /** No bite done waiting, ever: for a screen with no home (the fit page, tests). */
 export const NONE_DONE_WAITING: DoneWaitingPort = {
   getSnapshot: () => NO_BITES,
+  subscribe: () => (): void => undefined,
+}
+
+/**
+ * Where each bite the store hasn't stamped as home's is kept, as home's word
+ * reaches this phone; null for one whose recording is on neither. Of one it
+ * has stamped, whether home lost its sound since (OHS1), or it was another
+ * home's (HP1). The
+ * snapshot is a new function each time one moves.
+ */
+export type BitesKeptPort = {
+  getSnapshot: () => (id: string) => TakeKept | null
+  subscribe: (listener: () => void) => () => void
+}
+
+const WAITS_HERE: TakeKept = { place: "going" }
+const waitsHere = (): TakeKept => WAITS_HERE
+
+/** Every bite waits to go home: for a screen with no home (the fit page, tests). */
+export const ALL_WAIT: BitesKeptPort = {
+  getSnapshot: () => waitsHere,
   subscribe: () => (): void => undefined,
 }
 

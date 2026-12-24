@@ -79,7 +79,7 @@ import type {
 import type { ModeId } from "./modes"
 import { BITE_LIMITS, MODE_RULES, pregameFrom } from "./modes"
 import type { Prefs, StoredBite } from "./ports"
-import { NO_BITES } from "./ports"
+import { ALL_WAIT, NO_BITES } from "./ports"
 import type { Quiet } from "./quiet"
 import { hear, NOT_HEARD, quietEnough } from "./quiet"
 import type { RankedEntry } from "./ranked"
@@ -464,45 +464,45 @@ function takeOf(state: GameWeekState): TakeKitView {
   return takeKitView(state.takes.kit, BITE_LIMITS)
 }
 
-/** What a bite's row needs of home beside the store's own word. */
-export type BitesHome = {
-  /** Those home answered it has no sound for (OHS1). */
-  readonly noSound: ReadonlySet<string>
-  /** Whether this phone sends bites home at all; null while not known yet. */
-  readonly sending: boolean | null
-}
+/** Whether home answered it has no sound for one kept as `said` (OHS1). */
+const homeLost = (said: TakeKept | null): boolean =>
+  said !== null && "soundless" in said && said.soundless === true
 
-/** Where a bite home doesn't hold yet is kept: going, only while it will go. */
-function waitsIn(sending: boolean | null, done: boolean): TakeKept {
-  if (sending === null) return { place: "unknown" }
-  return sending && !done ? { place: "going" } : ON_PHONE
+/** Where a bite is kept, and whether its sound has left this phone. */
+function keptOf(
+  { homeSince }: StoredBite,
+  said: TakeKept | null
+): Pick<PatternTake, "kept" | "away" | "soundless"> {
+  // Sent to a home this phone isn't paired with now (HP1).
+  if (homeSince !== undefined && said?.place === "phone" && !homeLost(said))
+    return { kept: said, away: true }
+  if (homeSince !== undefined)
+    return {
+      kept: {
+        place: "home",
+        since: new Date(homeSince).toISOString(),
+        ...(homeLost(said) ? { soundless: true as const } : {}),
+      },
+      // Its sound leaves as home's word comes (#2080).
+      away: true,
+    }
+  // Its recording is on neither.
+  if (said === null) return { kept: ON_PHONE, away: true, soundless: true }
+  return { kept: said }
 }
 
 /** A bite the store keeps, as a take of the pattern. */
-function asPatternTake(
+const asPatternTake = (
   bite: StoredBite,
-  { noSound, sending }: BitesHome,
-  /** Those that wait for home no more (GWR1). */
-  done: ReadonlySet<string>
-): PatternTake {
-  return {
-    id: bite.id,
-    answers: BITE_ITEM,
-    durationMs: bite.durationMs,
-    recordedAt: bite.at,
-    standing: "current",
-    kept:
-      bite.homeSince === undefined
-        ? waitsIn(sending, done.has(bite.id))
-        : {
-            place: "home",
-            since: new Date(bite.homeSince).toISOString(),
-            ...(noSound.has(bite.id) ? { soundless: true as const } : {}),
-          },
-    // Its sound leaves as home's word comes (#2080).
-    ...(bite.homeSince === undefined ? {} : { away: true as const }),
-  }
-}
+  said: TakeKept | null
+): PatternTake => ({
+  id: bite.id,
+  answers: BITE_ITEM,
+  durationMs: bite.durationMs,
+  recordedAt: bite.at,
+  standing: "current",
+  ...keptOf(bite, said),
+})
 
 /** One of the game's bites under the recorder: its row, and what it was about. */
 export type RecentBite = {
@@ -520,7 +520,8 @@ export type RecentBite = {
  */
 export function biteView(
   state: GameWeekState,
-  home: BitesHome = { noSound: NO_BITES, sending: true }
+  /** Where each is kept (`BitesKeptPort`). */
+  kept: (id: string) => TakeKept | null = ALL_WAIT.getSnapshot()
 ): {
   readonly button: TakeButtonView
   readonly recent: ReadonlyArray<RecentBite>
@@ -535,7 +536,7 @@ export function biteView(
   const snapshot = takePatternSnapshot(state.takes, BITE_TAKES)
   const view = takeItemView(
     snapshot,
-    recent.map((each) => asPatternTake(each, home, state.doneWaiting)),
+    recent.map((each) => asPatternTake(each, kept(each.id))),
     BITE_ITEM,
     BITE_TAKES
   )
@@ -543,7 +544,7 @@ export function biteView(
   return {
     button: view.button,
     recent: view.current.map((row) => ({
-      row: { ...row, canPlay: row.canPlay && row.take.kept?.place !== "home" },
+      row: { ...row, canPlay: row.canPlay && row.take.away !== true },
       about: about.get(row.take.id) ?? "",
     })),
   }

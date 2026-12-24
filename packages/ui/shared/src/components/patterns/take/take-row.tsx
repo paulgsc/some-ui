@@ -114,9 +114,13 @@ export const TakeRow = ({
               )
             )}
           </p>
-          {/* Its line stays while there is nothing to say in it (HS1). */}
+          {/* Two lines, the most a reason takes at 360px, kept while there is
+              less to say, so the row keeps its height (HS1). */}
           {place !== null && (
-            <p className="text-muted-foreground min-h-4 truncate text-xs">
+            <p
+              data-take-why
+              className="text-muted-foreground line-clamp-2 min-h-8 text-xs"
+            >
               {placeWhy(place, words.when)}
             </p>
           )}

@@ -470,7 +470,7 @@ describe("the take pattern's words", () => {
     ])
     expect(said({ kept: { place: "home", since }, away: true })).toEqual([
       "Only on home",
-      `There since ${w.when(since)}. It needs home's network.`,
+      `Plays only on home's network. On home since ${w.when(since)}.`,
     ])
     expect(said({ kept: { place: "phone" }, waits: true })[1]).toMatch(
       /once you send it/

@@ -3,7 +3,7 @@
  * test can hold every line to `CLAUDE.md`'s "State in the person's terms".
  * Sizes and counts arrive formatted.
  */
-import type { Of, PhoneRead } from "@/lib/my-data/model"
+import type { HandedIn, Of } from "@/lib/my-data/model"
 
 /** Every recording but what an owner's own choice in Studio keeps (LG1, #4276). */
 const ONCE_HOME_HAS =
@@ -26,13 +26,11 @@ export const LEAVES: Readonly<Record<Of, string>> = {
 }
 
 /** A store this phone couldn't open as the app started, counted in the last row until it is. */
-export const UNCOUNTED: Readonly<Record<PhoneRead["unread"][number], string>> =
-  {
-    studio:
-      "Studio's project takes are counted here: this phone hasn't opened them yet.",
-    soundbite:
-      "Soundbites are counted here: this phone hasn't opened them yet.",
-  }
+export const UNCOUNTED: Readonly<Record<HandedIn, string>> = {
+  studio:
+    "Studio's project takes are counted here: this phone hasn't opened them yet.",
+  soundbite: "Soundbites are counted here: this phone hasn't opened them yet.",
+}
 
 export const PHONE_ROOM = {
   title: "What fills this phone",
@@ -55,10 +53,10 @@ export const PHONE_ROOM = {
   /** Ones home wouldn't take: their own page tries each again where it can. */
   refused: (n: number): string =>
     `Home didn't take ${String(n)} of them: each has Try again on its page, where that can help`,
-  checking: "This phone is still reading where they are",
+  checking: "This phone can't tell yet where they are",
   other: {
     name: "Everything else",
-    line: "What else the app keeps for itself, and recordings My data doesn't list, such as takes not sent yet (a week's, an interview's, a new idea's), and a reflection still being saved.",
+    line: "What else the app keeps for itself, any recording this phone couldn't read, and recordings My data doesn't list, such as takes not sent yet (a week's, an interview's, a new idea's), and a reflection still being saved.",
   },
   /** My data's way to this page. */
   row: "What fills this phone",

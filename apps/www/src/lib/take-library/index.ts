@@ -28,7 +28,7 @@ import { askAudio } from "@/lib/home-link/voice-audio"
 import { recordingsOnPhone } from "@/lib/home-link/voice-candidates"
 import { copyPasses } from "@/lib/home-link/voice-copy"
 import {
-  homeWord,
+  homeWordOf,
   voiceKept,
   whenPlacesKnown,
 } from "@/lib/home-link/voice-held"
@@ -82,7 +82,7 @@ export function phoneOnlyTakes(): LibraryOnPhone {
           phoneGameBites().getSnapshot(),
           (id) => voiceKept(id).place === "home",
           { bite: (id) => phoneGameBites().audio(id), home: askAudio },
-          (note, here) => placeOf(homeWord(note.id), here, () => keptBy(note))
+          (note, here) => placeOf(homeWordOf(note), here, () => keptBy(note))
         )
         mineRead =
           unread === null

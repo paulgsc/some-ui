@@ -254,13 +254,15 @@ export type PatternTake = {
  *   the app starts again. Nothing is let go on that answer.
  * - _Family:_ each list on the take pattern whose takes leave for home (the
  *   desks, reflections, scene notes, soundbites, Studio's scenes, a game
- *   week's bites), and of what home lists (Takes; My data, which asks home
+ *   week's bites), a Spoken card's part, and of what home lists (Takes; My data, which asks home
  *   for its list again, where it is no more; #4328) × who asked
  *   (its Play, a share, another screen) × home's answers in order (none, given,
  *   none given at all) × the pairing changing (another home's word, HP1).
  * - _Proof:_ `__tests__/take-view.test.ts`, www's `lib/home-link/__tests__`
  *   (`voice-audio.test.ts`, `once-home-holds-it.test.ts`), soundbites'
- *   `lib/__tests__/policy.test.ts` and `lib/studio/__tests__/record-take.test.ts`.
+ *   `lib/__tests__/policy.test.ts` and `lib/studio/__tests__/record-take.test.ts`;
+ *   of Takes and Spoken, soundbites' `components/take-library/index.test.tsx`
+ *   and www's `routes/__tests__/studio-spoken.test.tsx`.
  * - _Tolerance:_ a Studio take that left under an
  *   earlier pairing goes on saying so too: its project's stamp doesn't say
  *   which home has it.
