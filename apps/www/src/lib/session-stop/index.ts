@@ -1,4 +1,4 @@
-import { assertNever } from "@some-ui/core-utils"
+import { assertNever, createListeners } from "@some-ui/core-utils"
 import {
   reportFailure,
   reportNotKept,
@@ -13,9 +13,10 @@ import { finishedNaturally } from "@/lib/wind-down"
  * A session stopped before its end, by "Got to go" or by leaving it (the app
  * hidden on the phone, or, on either surface, Back or a link taking its
  * screen away or the page going away): one record per stop, kept the moment
- * it happens, its reason optional. Every one stays on this device
- * (`apps/mobile/README.md`, "A session cut short still closes"), beside each
- * session's `PathCounts`.
+ * it happens, its reason optional, beside each session's `PathCounts`. A
+ * paired phone sends both home (`lib/home-link/session-notes`) and keeps the
+ * newest `NOTES_KEPT` of what home holds (`apps/mobile/README.md`, "A session
+ * cut short still closes").
  *
  * `step` is the whole policy: what a tap, leaving, coming back and the clock
  * mean for a stop. `./runtime` runs its effects over `./playback`; React only
@@ -27,14 +28,17 @@ import { finishedNaturally } from "@/lib/wind-down"
  *
  * SS3 (promise, Change-Kind: defect, #4281):
  * - Claim: a stop, once kept, and what each session counted stay on this
- *   device however many come after, until home holds them; only its own
- *   glance or tap taken back forgets a stop.
+ *   device however many come after, until home holds them as they are; only
+ *   its own glance or tap taken back forgets a stop, and a session's counts
+ *   stay while the session is on this device, since they are added to.
  * - Family: how many are kept (past any number) × what is written after (a
  *   stop, its reason, its end, another's forgetting, a count) × which list
- *   (the stops, the counts).
+ *   (the stops, the counts) × whether home holds it as it is, as it was, or
+ *   not at all × whether its session is still on this device.
  * - Tolerance: a write the storage refuses, being full, isn't kept; what is
  *   kept already stays. What a build before this one dropped is gone.
- * - Proof: `__tests__/index.test.ts`, "SS3".
+ * - Proof: `__tests__/index.test.ts`, "SS3", and
+ *   `lib/home-link/__tests__/session-notes.test.ts` for what home holds.
  */
 
 export const REASONS = [
@@ -75,7 +79,7 @@ export const PICK_UP_MS = 30 * 60_000
 export const GLANCE_MS = 60_000
 const store = boundedList(
   "some-ui:session-stops",
-  // Home has no copy of either list yet, so neither drops anything (SS3).
+  // Neither list drops anything by itself (SS3): `letGoNotes` alone does.
   Number.POSITIVE_INFINITY,
   (value): value is Stop => {
     if (typeof value !== "object" || value === null) return false
@@ -136,6 +140,56 @@ export function pathCounts(sessionId: string): PathCounts | null {
   return paths.read().find((p) => p.sessionId === sessionId) ?? null
 }
 
+/**
+ * How many stops and how many sessions' counts this phone keeps once home
+ * holds them, the newest: a week or two, for the wrap, Practice's Home and
+ * the shares (C2927).
+ */
+export const NOTES_KEPT = 50
+
+const listeners = createListeners()
+let writes = 0
+function changed(): void {
+  writes += 1
+  listeners.notify()
+}
+
+/** Moves each time a stop or a count is written or let go. */
+export const stopsMoved = {
+  subscribe: listeners.add,
+  getSnapshot: (): number => writes,
+}
+
+/**
+ * Lets go of the stops and the counts past the newest `NOTES_KEPT` of each
+ * that `held` says home holds as they are now. The counts of a session still
+ * on this device (`onPhone`) stay: opened again, it adds to them.
+ */
+export function letGoNotes(
+  held: {
+    readonly stop: (stop: Stop) => boolean
+    readonly paths: (counts: PathCounts) => boolean
+  },
+  onPhone: (sessionId: string) => boolean
+): void {
+  const olderStops = store
+    .read()
+    .sort((a, b) => b.stoppedAt.localeCompare(a.stoppedAt))
+    .slice(NOTES_KEPT)
+    .filter(held.stop)
+  const olderPaths = paths
+    .read()
+    .slice(NOTES_KEPT)
+    .filter((p) => !onPhone(p.sessionId) && held.paths(p))
+  if (olderStops.length > 0)
+    store.remove((s) => olderStops.some((gone) => same(gone)(s)))
+  if (olderPaths.length > 0) {
+    const gone = new Set(olderPaths.map((p) => p.sessionId))
+    paths.remove((p) => gone.has(p.sessionId))
+  }
+  if (olderStops.length + olderPaths.length > 0) changed()
+}
+
 const same =
   (a: Stop) =>
   (b: Stop): boolean =>
@@ -171,6 +225,7 @@ export function updateStop(
     else if (stop.via === "left" && patch.outcome === "lapsed")
       reportNotKept("stopLapsed")
   }
+  changed()
   return next
 }
 
@@ -399,5 +454,12 @@ export function storeEffect(effect: StopEffect): void {
   if (effect.kind === "forget") store.remove(same(effect.stop))
   if (effect.kind === "settle") {
     updateStop(effect.stop, { outcome: effect.outcome, settledAt: effect.at })
+    return
   }
+  if (
+    effect.kind === "count" ||
+    effect.kind === "save" ||
+    effect.kind === "forget"
+  )
+    changed()
 }

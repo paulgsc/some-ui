@@ -10,9 +10,10 @@
  *
  * Home keeps the written ones (LA16, docs/learner-data-authority.md): the
  * phone keeps an offline set, the newest `REFLECTION_LIMIT`, and past it only
- * what home does not hold yet. So a new reflection is never refused for lack
- * of room (`admit`), and one leaves on its own only once it is past the
- * offline set and home holds it (`beyondOffline`).
+ * what home does not hold yet, the one-tap answers among them (C2927). So a
+ * new reflection is never refused for lack of room (`admit`), and one leaves
+ * on its own only once it is past the offline set and home holds it
+ * (`beyondOffline`).
  */
 
 export const QUESTIONS = [
@@ -56,7 +57,7 @@ export type Answers = Partial<Record<QuestionKey, string>>
 export const REFLECTION_LIMIT = 20
 
 /** What the phone keeps of them, in the person's terms: true paired or not. */
-export const OFFLINE_SET_WORDS = `This phone keeps your newest ${String(REFLECTION_LIMIT)} reflections, and older written ones until home has them.`
+export const OFFLINE_SET_WORDS = `This phone keeps your newest ${String(REFLECTION_LIMIT)} reflections, and older written ones and answers until home has them.`
 
 /** The most characters one typed line holds; home takes no more. */
 export const REFLECTION_TEXT_MAX = 10_000
@@ -65,7 +66,11 @@ export const REFLECTION_TEXT_MAX = 10_000
 export const STALE_AFTER_MS = 7 * 24 * 60 * 60_000
 
 type ReflectionBody =
-  | { kind: "answers"; answers: Answers }
+  /**
+   * `cleared` once every answer was taken back: kept with none, out of every
+   * view, only until home hears it.
+   */
+  | { kind: "answers"; answers: Answers; cleared?: true }
   | { kind: "text"; text: string }
   /** The audio is kept beside it, under the reflection's `id`. */
   | {
@@ -118,20 +123,28 @@ export function admit(
 
 /**
  * The ids of the reflections past the offline set (the newest `limit`, by
- * when each was said) that `held` names: what may leave the phone, since
- * home holds each. Nothing home does not hold is ever among them.
+ * when each was said), and of the answers taken back, that `held` names: what
+ * may leave the phone, since home holds each. Nothing home does not hold is ever among them.
  */
 export function beyondOffline(
   kept: ReadonlyArray<Reflection>,
   held: ReadonlySet<string>,
   limit = REFLECTION_LIMIT
 ): Array<string> {
-  return [...kept]
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    .slice(limit)
+  return [
+    ...kept
+      .filter((r) => !isCleared(r))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .slice(limit),
+    ...kept.filter(isCleared),
+  ]
     .filter((r) => held.has(r.id))
     .map((r) => r.id)
 }
+
+/** Whether `reflection` is a set of answers taken back, waiting for home to hear it. */
+export const isCleared = ({ body }: Reflection): boolean =>
+  body.kind === "answers" && body.cleared === true
 
 /**
  * Whether a reflection is in its session's view: every written one, and a
@@ -157,7 +170,7 @@ export function answersOf(
 
 /**
  * Sets `sessionId`'s answers. Its one set is replaced in place; clearing
- * every answer lets the set go.
+ * every answer leaves it empty (`isCleared`), so home hears it was.
  */
 export function withAnswers(
   kept: ReadonlyArray<Reflection>,
@@ -167,15 +180,18 @@ export function withAnswers(
 ): Array<Reflection> {
   const existing = answersOf(kept, sessionId)
   const given = clean(answers)
-  if (Object.keys(given).length === 0) {
-    return kept.filter((r) => r.id !== existing?.id)
-  }
+  const isEmpty = Object.keys(given).length === 0
+  if (isEmpty && existing === null) return [...kept]
   return admit(kept, {
     id: existing?.id ?? made.id,
     sessionId,
     createdAt: made.createdAt,
     atMs: made.atMs,
-    body: { kind: "answers", answers: given },
+    body: {
+      kind: "answers",
+      answers: given,
+      ...(isEmpty ? { cleared: true as const } : {}),
+    },
   })
 }
 
@@ -259,7 +275,8 @@ function bodyOf(value: unknown): ReflectionBody | null {
   const kind = field("kind")
   if (kind === "answers") {
     const answers = clean(field("answers"))
-    return Object.keys(answers).length > 0 ? { kind, answers } : null
+    if (Object.keys(answers).length > 0) return { kind, answers }
+    return field("cleared") === true ? { kind, answers, cleared: true } : null
   }
   if (kind === "text") {
     const text = field("text")

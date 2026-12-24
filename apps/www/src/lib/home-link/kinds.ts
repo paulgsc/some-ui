@@ -583,7 +583,7 @@ export const HOME_KINDS = {
       gap: "Reflections said on another phone.",
     },
     stays:
-      "The one-tap answers, which never go home. A spoken one's row is kept as its voice note is (`voiceNotes`).",
+      "The one-tap answers, which go as what is noted around a session (`sessionNotes`). A spoken one's row is kept as its voice note is (`voiceNotes`).",
     keeps: {
       own: {
         by: "unsent",
@@ -634,6 +634,30 @@ export const HOME_KINDS = {
         loses: "Which lessons were opened, so one would show as new.",
       },
       cache: null,
+    },
+  },
+  sessionNotes: {
+    // Each version is kept, but a note's last is its state.
+    shape: "doc",
+    writes: ["PUT /session-notes/:kind/:key"],
+    read: {
+      by: "later",
+      story: "HS5",
+      route: "GET /session-notes/:kind",
+      gap: "When and why a session on another phone was stopped, how often it was opened, and the quick answers given there.",
+    },
+    stays: "A stop still open, and the counts of a session being played.",
+    keeps: {
+      own: {
+        by: "unsent",
+        proof: ["apps/www/src/lib/home-link/__tests__/session-notes.test.ts"],
+      },
+      cache: {
+        at: [
+          "apps/www/src/lib/session-stop/index.ts",
+          "apps/www/src/lib/session-reflection/policy.ts",
+        ],
+      },
     },
   },
   studyNotes: {

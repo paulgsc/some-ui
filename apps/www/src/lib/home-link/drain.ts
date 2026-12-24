@@ -13,8 +13,10 @@
  * them (`holdNotes`, OS1), the grammar-lens entries home lacks as they
  * are (`./lens-record`), and the rest of Korean's record likewise
  * (`./korean-record`, KH3), and last the shop's hunches home didn't answer
- * (`./hunches`, KP4). Nothing of home's is taken in, and nothing on the
- * phone is let go but written reflections (`letGoHeld`, LA16), Studio's
+ * (`./hunches`, KP4). What is noted around a session goes after the asks
+ * (`./session-notes`, #4281). Nothing of home's is taken in, and nothing on the
+ * phone is let go but written reflections (`letGoHeld`, LA16), what is noted
+ * around a session (`letGoHeldSessionNotes`, SS3, LA16), Studio's
  * answers home gave back (`sendStudio`, SFL1) and the asks home holds, with
  * the scene notes they named (`letGoHeldPrompts`, LA18): a
  * session leaves on home's word only by a tap, the clear in
@@ -78,6 +80,8 @@ import {
   shelfKeyOf,
   shelfToSend,
 } from "./sent"
+import type { SessionNote } from "./session-notes"
+import { sendSessionNotes } from "./session-notes"
 import { causedBy, copyHome, HomeForgotPhoneError } from "./sessions"
 import type { SendReport } from "./shelf"
 import { emptyReport, endedPart, sendKept, withoutReplacing } from "./shelf"
@@ -113,6 +117,18 @@ export type DrainPorts = {
    * they named as carried by them (`./going`'s `letGoHeldPrompts`).
    */
   letGoHeldPrompts: (sent: Sent) => void
+  /**
+   * What is noted around the sessions, `local` this phone's, that home lacks
+   * under `pairing`, and which is on the phone (`./going`).
+   */
+  sessionNotesGoing: (
+    local: ReadonlyArray<SessionRecord>
+  ) => KeyedGoing<SessionNote>
+  /** Lets go of the older of those `sent` says home holds (`./going`). */
+  letGoHeldSessionNotes: (
+    sent: Sent,
+    local: ReadonlyArray<SessionRecord>
+  ) => void
   /** The shop's hunches home didn't answer (`lib/shop-home`'s outbox). */
   hunchesGoing: () => ReadonlyArray<PendingHunch>
   /** Home answered these hunches, and refused those: the outbox hears it. */
@@ -295,7 +311,8 @@ export async function drainHome(
       | "prompts"
       | "notes"
       | "lens"
-      | "korean",
+      | "korean"
+      | "sessionNotes",
     stays: Staying = {}
   ): Promise<HomeExchanged | null> => {
     const log = emptyLogReport()
@@ -369,6 +386,18 @@ export async function drainHome(
     // done, stopped, or thrown partway.
     ports.letGoHeld(sent)
     ports.letGoHeldPrompts(sent)
+  }
+  const around = ports.sessionNotesGoing(local)
+  try {
+    const aroundEnded = await part(
+      around.going,
+      sendSessionNotes,
+      "sessionNotes",
+      { sessionNotes: around.onPhone }
+    )
+    if (aroundEnded !== null) return aroundEnded
+  } finally {
+    ports.letGoHeldSessionNotes(sent, local)
   }
   const notes = await ports.notesGoing()
   let notesEnded: HomeExchanged | null

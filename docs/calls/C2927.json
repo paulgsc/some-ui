@@ -1,0 +1,25 @@
+{
+  "id": "C2927",
+  "made": "2026-12-24",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/home-link/session-notes.ts",
+    "some-ui:apps/www/src/lib/home-link/kinds.ts",
+    "some-ui:apps/www/src/lib/session-stop/index.ts",
+    "some-ui:apps/www/src/lib/session-reflection/policy.ts"
+  ],
+  "chose": "What a phone notes around a study session goes home (#4281, #4277): each stop and its reason, how often the session was opened and picked up, and the owner's answers to the three quick questions, which until now stayed on the phone and Settings listed under Never sent. They go as one kind, to home alone, never on to the mailbox or a routine. A stop goes once it has settled, a session's counts once it isn't being played, the answers as given; each again when it changes, and answers all taken back go as none. Home keeps every version. The phone keeps the newest 50 stops and 50 sessions' counts, and the answers in the reflections' newest 20; an older one leaves once home holds it as it is. A session's counts and answers stay as long as the session is on the phone, since adding to them later would start again from nothing and home would show the smaller figure. Opened under home's name for it on another phone, a session's counts are that phone's own.",
+  "options": [
+    "Send all three as one kind, and let the older ones leave once home holds them (chosen)",
+    "Send the stops and counts, and keep the answers on the phone as Settings said",
+    "Send them, and keep every one on the phone too"
+  ],
+  "gray": "The owner said what is home isn't kept on the phone (C2922), and never ruled on the quick answers, which the app told them stay on the phone. They would notice a line gone from Never sent, and that an old session's stops are missing from what they share from the phone.",
+  "undo": "Take the part out of the drain and the kind out of kinds.ts, put the line back under Never sent, and lift NOTES_KEPT; home keeps what it was sent.",
+  "refs": [
+    "#4281",
+    "#4277",
+    "#4050",
+    "server#1699"
+  ]
+}

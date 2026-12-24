@@ -58,6 +58,7 @@ const KIND_WORDS: Readonly<Record<RunningKind, Noun>> = {
   roundLog: ["sitting with the Rust cards", "sittings with the Rust cards"],
   reflections: ["written reflection", "written reflections"],
   prompts: ["ask for the routine", "asks for the routine"],
+  sessionNotes: ["note around a session", "notes around sessions"],
   studyNotes: ["study note", "study notes"],
   hunches: ["hunch from the shop", "hunches from the shop"],
   rustPastes: ["paste from your Rust code", "pastes from your Rust code"],

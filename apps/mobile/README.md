@@ -923,7 +923,8 @@ phone keeps an offline set, its newest 20 reflections (`REFLECTION_LIMIT`,
 `lib/session-reflection`), and past it only the written ones home does not
 hold yet: one leaves the phone on its own only once it is past the set and
 home holds it. A spoken reflection goes home as its voice note, and the one-tap
-answers stay on the phone. One older than a week reads as **stale**. The study
+answers with what is noted around their session (below), to home alone: they
+stay while their session is on the phone. One older than a week reads as **stale**. The study
 list says how many are kept and how long the oldest has waited, and each
 session's card says how many it has and how old; **Let go** removes them from
 the phone (a written one home holds stays on home). A voice reflection's audio
@@ -940,8 +941,8 @@ the phone (`docs/learner-data-authority.md`, LA16).
 
 Real life interrupts, and often there is no time to say so. Stopping never
 asks anything; the reason is optional, can come later, and may never come.
-Each stop is one record, every one kept on this phone, so that what keeps
-cutting study short can be read over time.
+Each stop is one record, kept for good on home and here until home has it, so
+that what keeps cutting study short can be read over time.
 
 - **Got to go** sits in the strip above the activity (until the wind-down's
   **Wrap up** takes over). One tap pauses the session and keeps the stop
@@ -978,12 +979,16 @@ pick-up, except that a hidden tab is not a stop there: the session plays on,
 and that time counts. However often a session stops and resumes, on either,
 its clock stands still while it is stopped and goes on from where it
 stopped, so the time it closes with is the time played (promise SS1,
-`__tests__/stop-resume.test.ts` there). The app sends them, and the counts,
-nowhere: they leave the
-phone in what the person shares (both shares in `lib/agent-export` carry
-them) and, as WebView storage, in Android's backup ("What the phone keeps",
-PD3), and they never reach the home server: reading them across devices
-needs them on the session record, a server migration.
+`__tests__/stop-resume.test.ts` there). A paired phone sends each stop once it
+has settled, a session's counts once it isn't being played, and its one-tap
+answers, to home (`lib/home-link/session-notes`, one PUT each), and again when
+one changes. Home keeps every version and hands none to the mailbox. The phone
+keeps the newest 50 stops, and 50 sessions' counts (`NOTES_KEPT`), and past
+them what home does not hold as it is, or, for the counts, those of a session
+still on the phone. No screen on another phone shows them yet. They also leave
+in what the person shares (both shares in `lib/agent-export` carry the ones on
+this phone) and, as WebView storage, in Android's backup ("What the phone
+keeps", PD3).
 
 ## aph: my figure, their figure, and the goal
 

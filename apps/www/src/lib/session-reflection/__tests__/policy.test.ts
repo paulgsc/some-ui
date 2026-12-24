@@ -103,9 +103,11 @@ describe("withAnswers", () => {
     })
   })
 
-  it("lets the set go once every answer is cleared, and drops unknown answers", () => {
+  it("keeps the set empty once every answer is taken back, for home to hear, and drops unknown answers", () => {
     const first = withAnswers([], "s1", { enthusiasm: "keen" }, made)
-    expect(withAnswers(first, "s1", {}, made)).toEqual([])
+    expect(withAnswers(first, "s1", {}, made)).toEqual([
+      { ...first[0], body: { kind: "answers", answers: {}, cleared: true } },
+    ])
     expect(withAnswers([], "s1", { enthusiasm: "sleepy" }, made)).toEqual([])
   })
 })

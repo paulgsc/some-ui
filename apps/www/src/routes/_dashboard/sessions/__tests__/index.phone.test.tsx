@@ -308,7 +308,7 @@ describe("sessions list on the phone", () => {
       atMs: null,
       body: { kind: "text", text: "Particles again." },
     })
-    // One-tap answers are no written reflection, and stay on this phone.
+    // One-tap answers are no written reflection.
     reflections.keep({
       id: "r-3",
       sessionId: "session-2",

@@ -21,6 +21,8 @@ import type { PendingAsk } from "@/lib/scene-ask"
 import { sceneAsks } from "@/lib/scene-ask"
 import { phoneSceneVoice } from "@/lib/scene-voice"
 import { reflections } from "@/lib/session-reflection"
+import { isCleared } from "@/lib/session-reflection/policy"
+import { allPathCounts, allStops, letGoNotes } from "@/lib/session-stop"
 import { soundbiteKeeping } from "@/lib/soundbite-keeping"
 import { studioKeeping } from "@/lib/studio-keeping"
 import { sessionsRepository } from "@/lib/tenant/queries"
@@ -38,6 +40,13 @@ import type { Written } from "./reflections"
 import { heldWritten, writtenToSend } from "./reflections"
 import type { KeyedGoing, Sent } from "./sent"
 import { logToSend, readSent } from "./sent"
+import type { SessionNote, SessionNotesHere } from "./session-notes"
+import {
+  sessionNoteKey,
+  sessionNotesHeld,
+  sessionNotesOf,
+  sessionNotesToSend,
+} from "./session-notes"
 import type { StudioGoing } from "./studio-log"
 import {
   letGoReports,
@@ -112,11 +121,64 @@ export function reflectionsGoing(
 
 /**
  * Lets go of the written reflections past the offline set that `sent` says
- * home holds as they are (LA16). The one-tap answers and spoken
- * reflections stay; so does every one home does not hold.
+ * home holds as they are (LA16). Spoken reflections stay, and so does every
+ * one home does not hold; the one-tap answers are `letGoHeldSessionNotes`'.
  */
 export function letGoHeldReflections(sent: Sent): void {
   reflections.trimOffline(heldWritten(reflections.getSnapshot().kept, sent))
+}
+
+/** What this phone keeps noted around its sessions (`./session-notes`). */
+export const sessionNotesHere = (
+  sessions: ReadonlyArray<SessionRecord> | null
+): SessionNotesHere => ({
+  stops: allStops(),
+  paths: allPathCounts(),
+  answers: reflections.answerSets(),
+  sessions,
+})
+
+/**
+ * What a run under `pairing` carries of what is noted around `sessions`: what
+ * home neither holds nor refused as it is now. Reads only this phone.
+ */
+export function sessionNotesGoing(
+  pairing: string,
+  storage: KeyedStorage | null,
+  sessions: ReadonlyArray<SessionRecord>
+): KeyedGoing<SessionNote> {
+  const notes = sessionNotesOf(sessionNotesHere(sessions))
+  const keys = new Set(notes.map(sessionNoteKey))
+  return {
+    going: sessionNotesToSend(notes, readSent(storage, pairing)),
+    onPhone: (key) => keys.has(key),
+  }
+}
+
+/**
+ * Lets go of what is noted around a session that `sent` says home holds as it
+ * is: the stops and counts past the newest (`letGoNotes`, SS3), and the
+ * one-tap answers past the offline set (LA16). A session's counts and answers
+ * stay while it is one of `sessions`, this phone's, since either can still
+ * change and home is sent them whole; its answers all taken back don't.
+ */
+export function letGoHeldSessionNotes(
+  sent: Sent,
+  sessions: ReadonlyArray<SessionRecord>
+): void {
+  const here = sessionNotesHere(sessions)
+  const held = sessionNotesHeld(here, sent)
+  const ids = new Set(sessions.map((session) => session.id))
+  const onPhone = (sessionId: string): boolean => ids.has(sessionId)
+  letGoNotes(held, onPhone)
+  reflections.trimOffline(
+    new Set(
+      here.answers
+        .filter((r) => held.answers.has(r.id))
+        .filter((r) => isCleared(r) || !onPhone(r.sessionId))
+        .map((r) => r.id)
+    )
+  )
 }
 
 /**

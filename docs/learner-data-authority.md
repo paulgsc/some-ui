@@ -244,7 +244,7 @@ Which authority a build starts in depends on what it can reach (`Backend`):
 | This device's sessions                                                                 | stay here                         | copied only by "Copy to my account", per account, after a confirmation; the phone's finished ones, to its paired home, by the drain (LA15), and one of any status by the study list's "Let it go"; freed from the phone on home's word only by "Clear finished sessions home holds", that "Let it go" and "Remove it" when full, each reading home's copy back first (LA8)                                                                                                                                                                                                                                                                                                                          |
 | `/presence/lease`                                                                      | never                             | never: retired with the web nudge (#3691, #3690)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `/signals`, push subscription                                                          | never                             | never: retired with the web nudge (#3691)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| Reflections                                                                            | on the device, never sent         | on a paired phone, each written one sent to home by the drain and kept there, which hands its text to the Jobs mailbox for the routine; a spoken one's audio as its voice note; the one-tap answers never sent; the phone keeps its newest 20, and past them only the written ones home does not hold (LA13, LA16)                                                                                                                                                                                                                                                                                                                                                                                  |
+| Reflections                                                                            | on the device, never sent         | on a paired phone, each written one sent to home by the drain and kept there, which hands its text to the Jobs mailbox for the routine; a spoken one's audio as its voice note; the one-tap answers with what is noted around their session, to home alone (C2927); the phone keeps its newest 20, and past them only the written ones and answers home does not hold (LA13, LA16)                                                                                                                                                                                                                                                                                                                  |
 | Asks for the next scene (the phone's)                                                  | on the phone, never sent          | on a paired phone, each ask sent to home by the drain and kept there, which hands its prompt to the Jobs mailbox for the routine; the scene notes it names go as voice notes; the phone keeps each until home holds it, and the newest after (LA18)                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Voice notes (the phone's)                                                              | on the phone, never sent          | on a paired phone, each spoken reflection, Jobs voice note an event names, game bite, Studio take, Studio idea answer's take (a new idea's once it is sent, ST26), scene note, soundbite, grammar-lens take and LeetType take copied and sent to the paired home while the app is open, the copy kept until home holds it (LA13, LA15); one let go on the phone marked set aside on home once home holds it (MIC2); home's words for an idea answer's take read back while the idea screen shows it (LA8); one home marks deletable deleted for good only by My data's "Delete for good", the phone letting go of its copy on home's receipt, or on home refusing it as deleted for good (MD3, LA8) |
 | Soundbites' records, LeetType's answer notes and the grammar-lens record (the phone's) | on the phone, never sent          | on a paired phone, each sent to the paired home by the drain and counted as held only when home names or carries back its bytes; the phone keeps six soundbites, forty notes and a thousand lens entries, making room only with what home holds (LA15)                                                                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -1446,7 +1446,7 @@ was silent, so the run ended as if all had gone.
 ### LA15: a paired phone drains what it keeps to home on its own, at the moments its person is using the app
 
 Everything the phone keeps for home (aph, the Jobs record, Practice's
-record with its written reflections, asks for the next scene, the shop's
+record with its written reflections, asks for the next scene, what is noted around a session (`session-notes.ts`), the shop's
 hunches home didn't answer (KP4), the soundbites' records, LeetType's answer notes, the grammar-lens record and
 the rest of read aloud's Korean record (KH3), voice notes, Studio's ideas
 sent whole (ST26, which the voice lane carries after the notes their
@@ -1963,13 +1963,18 @@ What no test can say is where a reflection goes once an allowed module holds it:
   (`sendReflections` in `lib/home-link/reflections.ts`, through `sendWhole`
   in `leetype-log.ts`, one `PUT /routine/reflections/:id` each, from
   `drainHome` alone), or as a spoken
-  one's voice note and its set-aside mark (LA13); the one-tap answers reach no server; nothing else
+  one's voice note and its set-aside mark (LA13), or as a session's one-tap
+  answers, by `sendSessionNotes` (`lib/home-link/session-notes.ts`, one
+  `PUT /session-notes/answers/:key` each, from `drainHome` alone), which home
+  hands to no one; nothing else
   passes one to anything that sends to `file_host` or writes a session, a
   signal or the device backend's database; and a reflection leaves the phone
   without its person's own let go only through the store's `trimOffline`,
-  called only from `drainHome`'s `letGoHeld` port, in the `finally` after
-  that part, with the
-  ids `heldWritten` reads from what home answered (`sent.reflections`). Two
+  called only from `drainHome`'s `letGoHeld` and `letGoHeldSessionNotes`
+  ports, each in the `finally` after its part, with the ids `heldWritten` or
+  `sessionNotesHeld` reads from what home answered (`sent.reflections`,
+  `sent.sessionNotes`), and the answers of a session still on this phone
+  never but once all taken back. Two
   allowlists in `apps/www/oxlint.config.ts` bound where one can travel: the
   modules that hold or show reflections (`REFLECTION_MODULES`) import from
   `@/` only what `REFLECTION_MAY_IMPORT` names and nothing from `fetch-kit`;
@@ -1984,20 +1989,29 @@ What no test can say is where a reflection goes once an allowed module holds it:
   the module it names against the claim); a hunk, in a module either list
   names, that passes a reflection or a value built from one to a call that
   sends to `file_host` or writes a session, a signal or the device backend's
-  database, other than `sendReflections`' `PUT` and LA13's voice lane; a
+  database, other than `sendReflections`' `PUT`, `sendSessionNotes`' `PUT` of
+  the one-tap answers and LA13's voice lane; a
   hunk that calls `wireVoiceMarks` anywhere but `watchVoiceNotes`; a hunk
   to `lib/home-link/reflections.ts`, or to `sendWhole` or `heldBy` in
   `lib/home-link/leetype-log.ts`, that sends anything but a `text`
   reflection, whole as kept, or by another method or path, or lets `held`
   hear one home's answer does not hold exactly as sent; a hunk to
-  `lib/home-link/drain.ts` that calls `sendReflections` or `letGoHeld` from
-  anywhere else, passes `letGoHeld` anything but the run's own `sent`, or
-  moves the call out of the `finally`; a
+  `lib/home-link/session-notes.ts`, or to `sendEach` or `entryCarries` in
+  `leetype-log.ts`, that sends anything of a reflection but its one-tap
+  answers, by another method or path, or remembers as held one home's answer
+  does not carry as sent; a hunk to
+  `lib/home-link/drain.ts` that calls `sendReflections`, `sendSessionNotes`, `letGoHeld` or
+  `letGoHeldSessionNotes` from
+  anywhere else, passes either anything but the run's own `sent` and
+  sessions, or moves a call out of its `finally`; a
   hunk to `lib/home-link/going.ts` that has `letGoHeldReflections` pass
   `trimOffline` anything but `heldWritten` over the store's own list and that
-  `sent`; a hunk that calls `trimOffline` anywhere but there; or a hunk to
+  `sent`, or `letGoHeldSessionNotes` pass it an id `sessionNotesHeld` over
+  those did not name, or the answers of a session on this phone not all taken
+  back; a hunk that calls `trimOffline` anywhere but there; or a hunk to
   `lib/session-reflection/policy.ts` or `index.ts` that lets `admit` refuse
-  or drop another, lets `beyondOffline` name one inside the newest `limit` or
+  or drop another, lets `beyondOffline` name one inside the newest `limit`
+  (but answers all taken back, `isCleared`) or
   one `held` does not name, gives the list a limit of its own, or lets
   `trimOffline` remove anything `beyondOffline` did not name.
 - _Scope:_ `apps/www/src`. The whole study-context export's share

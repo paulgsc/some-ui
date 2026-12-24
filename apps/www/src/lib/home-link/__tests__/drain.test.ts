@@ -24,6 +24,7 @@ import { lensDigest, lensKey, lensToSend } from "@/lib/home-link/lens-record"
 import { notesOnPhone } from "@/lib/home-link/notes"
 import type { KeyedGoing } from "@/lib/home-link/sent"
 import { digestOf, markOffered, readSent, SENT_KEY } from "@/lib/home-link/sent"
+import type { SessionNote } from "@/lib/home-link/session-notes"
 import { HomeUnansweredError } from "@/lib/home-link/shelf"
 import type { StudioGoing } from "@/lib/home-link/studio-log"
 import { NO_STUDIO } from "@/lib/home-link/studio-log"
@@ -96,6 +97,8 @@ function setup(
     letGoHeld?: DrainPorts["letGoHeld"]
     prompts?: DrainPorts["promptsGoing"]
     letGoHeldPrompts?: DrainPorts["letGoHeldPrompts"]
+    sessionNotes?: DrainPorts["sessionNotesGoing"]
+    letGoHeldSessionNotes?: DrainPorts["letGoHeldSessionNotes"]
     hunchesGoing?: DrainPorts["hunchesGoing"]
     hunchesAnswered?: DrainPorts["hunchesAnswered"]
     notes?: DrainPorts["notesGoing"]
@@ -136,6 +139,11 @@ function setup(
     letGoHeld: over.letGoHeld ?? ((): void => undefined),
     promptsGoing: over.prompts ?? ((): Array<never> => []),
     letGoHeldPrompts: over.letGoHeldPrompts ?? ((): void => undefined),
+    sessionNotesGoing:
+      over.sessionNotes ??
+      ((): KeyedGoing<never> => ({ going: [], onPhone: () => true })),
+    letGoHeldSessionNotes:
+      over.letGoHeldSessionNotes ?? ((): void => undefined),
     hunchesGoing: over.hunchesGoing ?? ((): Array<PendingHunch> => []),
     hunchesAnswered: over.hunchesAnswered ?? ((): void => undefined),
     notesGoing: over.notes ?? nothingGoing,
@@ -1034,5 +1042,59 @@ describe("the drain's asks for the next scene (LA18)", () => {
     }
     await expect(drainHome(send, ports)).rejects.toThrow(HomeUnansweredError)
     expect(lets).toEqual([{ [ASK.stamp]: expect.any(String) }])
+  })
+})
+
+describe("the drain's notes around a session (C2927)", () => {
+  const note = (sessionId: string): SessionNote => ({
+    kind: "paths",
+    key: sessionId,
+    note: { sessionId },
+    sessionCreatedAt: null,
+  })
+  const echo = (sessionId: string): HomeAnswer => ({
+    status: 200,
+    body: JSON.stringify({ change: "added", entry: { body: { sessionId } } }),
+  })
+  const LINE: KeyedGoing<SessionNote> = {
+    going: [note("s1"), note("s2")],
+    onPhone: () => true,
+  }
+
+  it("lets go by what home held, however the part ends, given this phone's sessions", async () => {
+    const lets: Array<unknown> = []
+    const local = [session("s1", "t1")]
+    const { ports } = setup({
+      kept: [],
+      local,
+      sessionNotes: () => LINE,
+      letGoHeldSessionNotes: (sent, sessions) => {
+        lets.push([Object.keys(sent.sessionNotes), sessions])
+      },
+    })
+    let calls = 0
+    const send: HomeCall = () => {
+      calls += 1
+      return calls === 1
+        ? Promise.resolve(echo("s1"))
+        : Promise.reject(noAnswer())
+    }
+    await expect(drainHome(send, ports)).rejects.toThrow(HomeUnansweredError)
+    expect(lets).toEqual([[["paths/s1"], local]])
+  })
+
+  it("goes on to what follows, and isn't short, when home keeps none yet", async () => {
+    const answered: Array<ReadonlySet<string>> = []
+    const { ports, send, puts } = setup({
+      kept: [],
+      answers: [{ status: 404, body: "" }],
+      sessionNotes: () => LINE,
+      hunchesAnswered: (hunches) => {
+        answered.push(hunches)
+      },
+    })
+    await expect(drainHome(send, ports)).resolves.toEqual({ kind: "synced" })
+    expect(puts).toEqual(["/session-notes/paths/s1"])
+    expect(answered).toHaveLength(1)
   })
 })

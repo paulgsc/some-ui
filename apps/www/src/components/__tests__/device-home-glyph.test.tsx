@@ -120,6 +120,14 @@ vi.mock("@/lib/home-link/going", () => ({
   letGoHeldReflections: (): void => undefined,
   promptsGoing: (): Array<never> => [],
   letGoHeldPrompts: (): void => undefined,
+  sessionNotesHere: (): object => ({
+    stops: [],
+    paths: [],
+    answers: [],
+    sessions: [],
+  }),
+  sessionNotesGoing: (): object => ({ going: [], onPhone: () => true }),
+  letGoHeldSessionNotes: (): void => undefined,
   notesGoing: (): Promise<unknown> =>
     Promise.resolve({ going: [], onPhone: () => true }),
   lensGoing: (): Promise<unknown> =>
@@ -249,7 +257,7 @@ describe("Practice's sharing mark", () => {
     await act(() => Promise.resolve())
     expect(home.sent).toEqual([])
     fireEvent.click(mark())
-    expect(screen.getAllByText("Only on this phone")).toHaveLength(4)
+    expect(screen.getAllByText("Only on this phone")).toHaveLength(5)
     expect(
       screen.getAllByText(/Pair this phone with home in Settings/).length
     ).toBeGreaterThan(0)

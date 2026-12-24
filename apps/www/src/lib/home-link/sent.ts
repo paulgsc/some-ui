@@ -22,7 +22,8 @@
  *
  * **RFA1 (promise): what home refused goes again once home changes (#4252).**
  * - _Claim:_ a kept shelf item, Studio idea, note on an episode, Studio video,
- *   closed work span, Jobs event or file, shop's hunch, or note of how the
+ *   closed work span, Jobs event or file, shop's hunch, note around a study
+ *   session (`./session-notes`), or note of how the
  *   app was used (`./app-events`) home refused, still on this phone, is offered again
  *   without being asked once this phone hears home run another version than
  *   the one last heard as it was refused, once for each version; until then
@@ -39,7 +40,7 @@
  *   × the notice read or put away while their lane runs or not × marks of
  *   being told up to the cap, or past it.
  * - _Proof:_ `__tests__/refused-again.test.tsx`, `__tests__/app-events.test.ts`
- *   (the app events under another home), and over their own stores
+ *   (the app events under another home), `__tests__/session-notes.test.ts`, and over their own stores
  *   (#4311) `lib/jobs/__tests__/model.test.ts` and
  *   `lib/shop-home/__tests__/outbox.test.ts`; VO4 is the voice notes' own
  *   (`lib/voice-home/model.ts`).
@@ -123,6 +124,8 @@ export type Sent = {
   readonly clock: Readonly<Record<string, string>>
   /** `refused` for each app event home didn't take, by id (`./app-events`), while it is on the phone. */
   readonly appEvents: Readonly<Record<string, string>>
+  /** Each note around a session (`./session-notes`), by `<kind>/<key>`: its fingerprint as home holds it, or `refused` and that. */
+  readonly sessionNotes: Readonly<Record<string, string>>
 }
 
 type Store = KeyedStorage | null
@@ -152,6 +155,7 @@ const emptyFor = (pairing: string, scope: string | null): Sent => ({
   events: {},
   clock: {},
   appEvents: {},
+  sessionNotes: {},
 })
 
 /** The string entries of `value`, and whether every entry was one. */
@@ -197,6 +201,7 @@ const readSentRecord = onJson((parsed): Salvaged<Sent> | null => {
   const events = stringsOf(parsed.events)
   const clock = stringsOf(parsed.clock)
   const appEvents = stringsOf(parsed.appEvents)
+  const sessionNotes = stringsOf(parsed.sessionNotes)
   return {
     value: {
       pairing: parsed.pairing,
@@ -226,6 +231,7 @@ const readSentRecord = onJson((parsed): Salvaged<Sent> | null => {
       events: events.value,
       clock: clock.value,
       appEvents: appEvents.value,
+      sessionNotes: sessionNotes.value,
     },
     whole: [
       refusedTold,
@@ -250,6 +256,7 @@ const readSentRecord = onJson((parsed): Salvaged<Sent> | null => {
       events,
       clock,
       appEvents,
+      sessionNotes,
     ].every((kind) => kind.whole),
   }
 })
@@ -373,6 +380,7 @@ export const refusesAny = (sent: Sent): { shelf: boolean; rest: boolean } => ({
     sent.videos,
     sent.rustSpans,
     sent.appEvents,
+    sent.sessionNotes,
   ].some(refusals),
 })
 
@@ -396,6 +404,7 @@ function underHome(sent: Sent, version: string | null): Sent {
     episodeNotes: answered(sent.episodeNotes),
     videos: answered(sent.videos),
     appEvents: answered(sent.appEvents),
+    sessionNotes: answered(sent.sessionNotes),
     // Still refused to the tracker, which would read it as open (`./rust-spans`).
     rustSpans: Object.fromEntries(
       Object.entries(sent.rustSpans).map(([key, word]) => [
@@ -440,6 +449,7 @@ export type Staying = {
   readonly korean?: (key: string) => boolean
   readonly events?: (key: string) => boolean
   readonly appEvents?: (key: string) => boolean
+  readonly sessionNotes?: (key: string) => boolean
   readonly refusedTold?: (key: string) => boolean
 }
 
@@ -513,6 +523,10 @@ export function rememberSent(
     appEvents: keptOnly(
       { ...sent.appEvents, ...more.appEvents },
       stays.appEvents
+    ),
+    sessionNotes: keptOnly(
+      { ...sent.sessionNotes, ...more.sessionNotes },
+      stays.sessionNotes
     ),
   }
   // Unwritten (full): the next send carries these again, and home says

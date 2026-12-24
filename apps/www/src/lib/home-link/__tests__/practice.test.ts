@@ -105,6 +105,14 @@ vi.mock("@/lib/home-link/going", () => ({
   letGoHeldReflections: (): void => undefined,
   promptsGoing: (): Array<never> => [],
   letGoHeldPrompts: (): void => undefined,
+  sessionNotesHere: (): object => ({
+    stops: [],
+    paths: [],
+    answers: [],
+    sessions: [],
+  }),
+  sessionNotesGoing: (): object => ({ going: [], onPhone: () => true }),
+  letGoHeldSessionNotes: (): void => undefined,
   notesGoing: async (pairing: string): Promise<unknown> => {
     const { leetypeNotes: answers } = await import("@/lib/leetype-takes")
     const { notesOf, notesToSend } = await import("@/lib/home-link/notes")

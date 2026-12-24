@@ -30,6 +30,7 @@ import { leetypeNotes, leetypeNotesMoved } from "@/lib/leetype-takes"
 import { sceneAsks } from "@/lib/scene-ask"
 import { reflections } from "@/lib/session-reflection"
 import { useReflections } from "@/lib/session-reflection/use-reflections"
+import { stopsMoved } from "@/lib/session-stop"
 import { onKept } from "@/lib/shelf-client"
 import { hunchOutbox } from "@/lib/shop-home/outbox"
 import { studioKeeping } from "@/lib/studio-keeping"
@@ -48,6 +49,9 @@ import {
   promptsGoing,
   readPhone,
   reflectionsGoing,
+  sessionNotesGoing,
+  sessionNotesHere,
+  letGoHeldSessionNotes,
   studioGoing,
 } from "./going"
 import { homeVersion } from "./home-version"
@@ -59,10 +63,23 @@ import { notesOf, notesToSend } from "./notes"
 import { practiceRead, watchPracticeStores } from "./practice-reads"
 import { promptsToSend } from "./prompts"
 import { writtenToSend } from "./reflections"
-import { shelfAgain } from "./refused-again"
+import { refusedAgain, shelfAgain } from "./refused-again"
 import type { Sent } from "./sent"
-import { heldCounts, logToSend, heldUnder, sessionsToSend } from "./sent"
+import {
+  fingerprintOf,
+  heldCounts,
+  logToSend,
+  heldUnder,
+  sessionsToSend,
+} from "./sent"
 import { onHomeVersion } from "./serves-now"
+import {
+  isNoteHeld,
+  sessionNoteKey,
+  sessionNotesOf,
+  sessionNotesRefused,
+  sessionNotesToSend,
+} from "./session-notes"
 import { onShelfRemoval, removalsWaiting, sendRemovals } from "./shelf-removals"
 import type { StudioReport } from "./studio-log"
 import { studioToSend } from "./studio-log"
@@ -70,8 +87,16 @@ import { holdNotes } from "./voice-held"
 import { letGoHeld } from "./voice-let-go"
 
 function cachedSessions(): ReadonlyArray<SessionRecord> {
-  return queryClient.getQueryData<Array<SessionRecord>>(sessionsKey) ?? []
+  return sessionsRead() ?? []
 }
+
+/** This phone's sessions as the app last read them; null before it has. */
+const sessionsRead = (): ReadonlyArray<SessionRecord> | null =>
+  queryClient.getQueryData<Array<SessionRecord>>(sessionsKey) ?? null
+
+/** What is noted around the sessions and has settled (`./session-notes`). */
+export const settledNotes = (): ReturnType<typeof sessionNotesOf> =>
+  sessionNotesOf(sessionNotesHere(sessionsRead()))
 
 /** The sessions list's key and every key under it, as React Query hashes them. */
 const SESSIONS_HASH = JSON.stringify(sessionsKey).slice(0, -1)
@@ -101,6 +126,8 @@ export const practiceLane: Lane = {
       letGoHeld: letGoHeldReflections,
       promptsGoing: () => promptsGoing(pairing, storage),
       letGoHeldPrompts,
+      sessionNotesGoing: (local) => sessionNotesGoing(pairing, storage, local),
+      letGoHeldSessionNotes,
       hunchesGoing: hunchOutbox.going,
       hunchesAnswered: hunchOutbox.answered,
       notesGoing: () => notesGoing(pairing, storage),
@@ -120,9 +147,13 @@ export const practiceLane: Lane = {
       [
         shelfKeeps,
         shelfAgain.getSnapshot(),
+        refusedAgain.getSnapshot(),
         practiceRead.getSnapshot().studioWrites,
         ...cachedSessions().map((s) => `${s.id}@${s.updatedAt}`),
         ...reflections.getSnapshot().kept.map((r) => `${r.id}@${r.createdAt}`),
+        ...settledNotes().map(
+          (note) => `${sessionNoteKey(note)}@${fingerprintOf(note.note)}`
+        ),
         ...sceneAsks
           .kept()
           .map((p) => `${p.stamp}@${p.held === true ? "held" : "kept"}`),
@@ -139,6 +170,8 @@ export const practiceLane: Lane = {
     const unsubscribeShelf = onKept(listener)
     const unsubscribeRemovals = onShelfRemoval(listener)
     const unsubscribeAgain = shelfAgain.subscribe(listener)
+    const unsubscribeRefused = refusedAgain.subscribe(listener)
+    const unsubscribeNoted = stopsMoved.subscribe(listener)
     const unsubscribeReflections = reflections.subscribe(listener)
     const unsubscribeAsks = sceneAsks.subscribe(listener)
     const unsubscribeHunches = hunchOutbox.subscribe(listener)
@@ -158,6 +191,8 @@ export const practiceLane: Lane = {
       unsubscribeShelf()
       unsubscribeRemovals()
       unsubscribeAgain()
+      unsubscribeRefused()
+      unsubscribeNoted()
       unsubscribeReflections()
       unsubscribeAsks()
       unsubscribeHunches()
@@ -178,6 +213,10 @@ export const practiceLane: Lane = {
     // Read again whenever an ask is kept or let go.
     useSyncExternalStore(sceneAsks.subscribe, sceneAsks.getSnapshot)
     const asked = sceneAsks.kept()
+    // Read again whenever a stop, a count or a refusal of one moves.
+    useSyncExternalStore(refusedAgain.subscribe, refusedAgain.getSnapshot)
+    useSyncExternalStore(stopsMoved.subscribe, stopsMoved.getSnapshot)
+    const around = sessionNotesOf(sessionNotesHere(sessions ?? null))
     // Read again whenever what `./practice-reads` last read moves.
     const { bites, lens, leetype, studioReports } = useSyncExternalStore(
       practiceRead.subscribe,
@@ -195,7 +234,13 @@ export const practiceLane: Lane = {
     )
     const counts =
       held === null
-        ? { sessions: 0, shelf: 0, refused: 0, reflections: 0, prompts: 0 }
+        ? {
+            sessions: 0,
+            shelf: 0,
+            refused: 0,
+            reflections: 0,
+            prompts: 0,
+          }
         : heldCounts(held)
     return {
       held: {
@@ -203,14 +248,24 @@ export const practiceLane: Lane = {
         shelf: counts.shelf,
         reflections: counts.reflections,
         prompts: counts.prompts,
+        // Some leave this phone once home holds them, so how many home has
+        // isn't known here, only whether it has any.
+        ...(held !== null && Object.values(held.sessionNotes).some(isNoteHeld)
+          ? {}
+          : { sessionNotes: 0 }),
       },
-      refused: { shelf: counts.refused },
+      refused: {
+        shelf: counts.refused,
+        sessionNotes:
+          held === null ? 0 : sessionNotesRefused(around, held).length,
+      },
       waiting:
         (sessions === undefined ? 0 : sessionsWaiting(sessions, link)) +
         (held === null
           ? 0
           : writtenToSend(kept, held).length +
             promptsToSend(asked, held).length +
+            sessionNotesToSend(around, held).length +
             notesToSend(notesOf(bites, leetypeNotes()), held).length +
             lensToSend(lens, held).length +
             logToSend(leetype, held).length +

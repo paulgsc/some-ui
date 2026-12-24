@@ -7,7 +7,8 @@
  * LA16 (docs/learner-data-authority.md): nothing here reaches a server. A
  * written reflection goes home through the drain (`lib/home-link/reflections`),
  * which tells this store what home holds (`trimOffline`); a spoken one goes as
- * its voice note (LA13), and the one-tap answers stay here. The import guard
+ * its voice note (LA13), and the one-tap answers among what is noted around a
+ * session (`lib/home-link/session-notes`). The import guard
  * is `oxlint.config.ts`.
  */
 import {
@@ -27,6 +28,7 @@ import {
   answersOf,
   beyondOffline,
   fromLegacy,
+  isCleared,
   parseReflection,
   STALE_AFTER_MS,
   withAnswers,
@@ -150,6 +152,9 @@ function stillHere(r: Reflection): Reflection {
   return { ...r, body }
 }
 
+/** The list without the answers taken back, which no view shows. */
+const inUse = (): Array<Reflection> => list.read().filter((r) => !isCleared(r))
+
 /** `readingLeft`'s, once the voice reflections hand it in. */
 let leftOf: (id: string) => LeftSaid = () => undefined
 
@@ -194,7 +199,7 @@ export const reflections = {
     if (snapshot === null) {
       migrateLegacy(Date.now())
       snapshot = {
-        kept: list.read().map((r) => {
+        kept: inUse().map((r) => {
           const left = leftOf(r.id)
           if (left === "here") return stillHere(r)
           return left === undefined
@@ -217,7 +222,12 @@ export const reflections = {
     return put(admit(list.read(), reflection), reflection.id)
   },
 
-  /** Sets a session's one-tap answers; all cleared lets the set go. */
+  /** Every session's one-tap answers, those taken back among them, for home to hear. */
+  answerSets(): Array<Reflection> {
+    return list.read().filter((r) => r.body.kind === "answers")
+  },
+
+  /** Sets a session's one-tap answers; all cleared, no view shows the set. */
   setAnswers(
     sessionId: string,
     answers: Answers,
@@ -301,7 +311,7 @@ export const reflections = {
   /**
    * Lets go of the reflections past the offline set that `held` names,
    * which home holds as they are (LA16; the drain alone calls it, with the
-   * written reflections home read back).
+   * written reflections, and then the answers, home read back).
    */
   trimOffline(held: ReadonlySet<string>): void {
     const gone = new Set(beyondOffline(list.read(), held))

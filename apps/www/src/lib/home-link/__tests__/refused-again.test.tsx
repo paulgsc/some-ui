@@ -312,6 +312,8 @@ async function launch(): Promise<Launch> {
       letGoHeld: () => undefined,
       promptsGoing: () => [],
       letGoHeldPrompts: () => undefined,
+      sessionNotesGoing: () => ({ going: [], onPhone: () => true }),
+      letGoHeldSessionNotes: () => undefined,
       hunchesGoing: () => (going.hunches ? shop.hunchOutbox.going() : []),
       hunchesAnswered: shop.hunchOutbox.answered,
       notesGoing: () => Promise.resolve({ going: [], onPhone: () => true }),

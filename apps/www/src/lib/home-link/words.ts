@@ -82,15 +82,20 @@ export const WORDS: Readonly<Record<LaneId, LaneWords>> = {
         kind: "prompts",
         label: "Asks for the next scene",
       },
+      {
+        kind: "sessionNotes",
+        label: "Notes around sessions",
+        what: "When a session was stopped and why, how often it was opened and picked up, and your answers to the three quick questions.",
+      },
     ],
     waits: waits(
-      "session, reflection or ask",
-      "sessions, reflections and asks"
+      "session, reflection, note or ask",
+      "sessions, reflections, notes and asks"
     ),
     phoneOnly: `Practice is only on this phone. ${PAIR}`,
     partly:
       "Some of Practice is on home. New sessions stay on this phone until it is paired again.",
-    footnote: `Finished sessions, kept items, LeetType sessions and spoken answers, Studio sittings, soundbites, written reflections and asks for the next scene go to home while the app is open. An ask, and how you said a Studio sitting went, leave this phone once home has them. A finished session leaves this phone only when you clear it in Settings, once home has it. ${OFFLINE_SET_WORDS} Your answers to the three quick questions stay on this phone.`,
+    footnote: `Finished sessions, kept items, LeetType sessions and spoken answers, Studio sittings, soundbites, written reflections, asks for the next scene, and when you stopped a session, how often you opened it and your answers to the three quick questions go to home while the app is open. An ask, and how you said a Studio sitting went, leave this phone once home has them. A finished session leaves this phone only when you clear it in Settings, once home has it. ${OFFLINE_SET_WORDS}`,
     clash: null,
     unread: null,
   },
@@ -323,6 +328,7 @@ export const REFUSED_RECORDS = {
     videos: ["Studio video"],
     spans: ["stretch of work", "stretches of work"],
     jobs: ["entry in your Jobs record", "entries in your Jobs record"],
+    sessionNotes: ["note around a session", "notes around sessions"],
     hunches: ["hunch from the shop", "hunches from the shop"],
     appEvents: [
       "note of how the app was used",
@@ -380,7 +386,7 @@ export function refusedLine(refusal: VoiceRefusal): string {
 
 /** Settings' Home server block, once paired: what goes, and when. */
 export const HOME_BLOCK = {
-  lead: "Everything this phone keeps goes to home on its own while the app is open: finished sessions, kept items, LeetType sessions and spoken answers, Studio sittings, soundbites, written reflections, asks for the next scene, the Jobs record, voice notes, the Studio ideas you send, the notes you leave on episodes, rounds you paste in Rust Rounds, notes of how the app was used, and aph while it is open. Rust Rounds also brings home's rounds and their runs here. Nothing leaves this phone until home has read it back. Dragging a page down from its top sends what waits and checks home again. This phone also tells home its version of the app and how it is running, in names and numbers only: what waits, what home didn't take, what this phone couldn't count or keep, how full it is, which permissions are off and how often something went wrong.",
+  lead: "Everything this phone keeps goes to home on its own while the app is open: finished sessions, kept items, LeetType sessions and spoken answers, Studio sittings, soundbites, written reflections, asks for the next scene, when you stopped a session and your quick answers about it, the Jobs record, voice notes, the Studio ideas you send, the notes you leave on episodes, rounds you paste in Rust Rounds, notes of how the app was used, and aph while it is open. Rust Rounds also brings home's rounds and their runs here. Nothing leaves this phone until home has read it back. Dragging a page down from its top sends what waits and checks home again. This phone also tells home its version of the app and how it is running, in names and numbers only: what waits, what home didn't take, what this phone couldn't count or keep, how full it is, which permissions are off and how often something went wrong.",
 } as const
 
 /** The way from Settings to the Cooking page on home's web app (C1163). */
@@ -410,10 +416,6 @@ export const KEPT_ON_HOME = {
     {
       label: "Lessons and dramas home publishes",
       text: "Come from home when you ask for them. Nothing goes the other way.",
-    },
-    {
-      label: "Your answers to the three quick questions after a session",
-      text: "Stay on this phone.",
     },
     {
       label: "What you set in Settings, and your profile",

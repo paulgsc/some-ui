@@ -90,6 +90,8 @@ const REFLECTION_IMPORTERS = [
   "src/lib/home-link/reflections.ts",
   "src/lib/home-link/going.ts",
   "src/lib/home-link/practice.ts",
+  // LA16: the drain sends the one-tap answers with what is noted around a session.
+  "src/lib/home-link/session-notes.ts",
   // Practice's footnote says the offline set in the strip's own words.
   "src/lib/home-link/words.ts",
   // The limits page counts the kept reflections and their audio's bytes,
@@ -118,7 +120,7 @@ const DOOR_PATTERN = {
 }
 
 const REFLECTION_GUARD =
-  "A written reflection goes home only through the drain (lib/home-link/reflections), a spoken one only as its voice note, and the one-tap answers never: never by another server transport or a session record. See docs/learner-data-authority.md, LA16."
+  "A written reflection goes home only through the drain (lib/home-link/reflections), a spoken one only as its voice note, and the one-tap answers only with what is noted around a session (lib/home-link/session-notes): never by another server transport or a session record. See docs/learner-data-authority.md, LA16."
 
 export default defineConfig(
   appsRecommended,

@@ -58,6 +58,10 @@ export const ACCOUNT_ERASES = {
       text: "Each reflection you typed about a session and your phone sent home, word for word, with when you wrote it.",
     },
     {
+      label: "Notes around your sessions",
+      text: "When each session was stopped and the reason you picked, how often it was opened and picked up, and your answers to the three quick questions, every change to them included.",
+    },
+    {
       label: "Asks for the next scene",
       text: "Each next scene you asked for and your phone sent home, word for word, with when you asked.",
     },

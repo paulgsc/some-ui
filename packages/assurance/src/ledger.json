@@ -5309,7 +5309,7 @@
     },
     {
       "module": "session_notes",
-      "why": "What the phone noted around a study session: a stop and its reason, how often it was opened and picked up, and the one-tap answers (some-ui#4281). Each write answers with the entry home kept, or why it kept nothing, so the phone that sends one can compare it with what it sent; each read with the latest version of each. No phone sends one yet."
+      "why": "What the phone noted around a study session: a stop and its reason, how often it was opened and picked up, and the one-tap answers (some-ui#4281). Each write answers with the entry home kept, or why it kept nothing, so the phone that sends one can compare it with what it sent; each read with the latest version of each. The phone sends each once it has settled, and counts it as home's only when the answer carries it as sent (home-link's session-notes)."
     },
     {
       "module": "study_notes",
@@ -5914,8 +5914,8 @@
     {
       "store": "phone:session-stops",
       "class": "record",
-      "growth": "unbounded: every session stopped early (about 280 bytes each) and every session's path counts (about 120 bytes each), in localStorage some-ui:session-stops and some-ui:session-paths; at four sessions a day, each stopped once or twice, at most about 0.8 MB a year. Home is to take both (some-ui#4281), and the phone then keeps only what it hasn't sent and a small cache.",
-      "horizon": "none until home holds them",
+      "growth": "A stop is about 280 bytes and a session's path counts about 120, in localStorage some-ui:session-stops and some-ui:session-paths: the newest 50 of each, those home doesn't hold as they are, and the counts of every session still on the phone; about 20 KB on a paired phone with a few dozen sessions. On one never paired both grow without bound, at most about 0.8 MB a year at four sessions a day.",
+      "horizon": "past the newest 50, once home holds it as it is (some-ui#4281, SS3); a session's counts once it has also left the phone",
       "family": "what-is-kept"
     },
     {
