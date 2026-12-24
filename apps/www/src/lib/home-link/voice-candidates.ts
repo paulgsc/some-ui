@@ -297,7 +297,7 @@ function listed(
       aside: asideAt(take),
       away: take.onHome === true,
     }))
-  // IW5: only the takes of a week sent; one still waiting is not listed.
+  // IW20: only the takes that went; one its page still holds is not listed.
   const interview = interviewDesk.kept().map((take) => ({
     note: lineNote("interview")(take),
     audio: (): Promise<Blob | null> => interviewDesk.audio(take.id),

@@ -15,6 +15,7 @@ import {
   NOTHING_PLAYED,
   READING_HOME,
   UNHEARD,
+  withElsewhere,
 } from "@rust-rounds/lib/play/played"
 import { keptRounds } from "@rust-rounds/lib/play/store"
 import { runHeading, WORDS } from "@rust-rounds/lib/play/words"
@@ -22,7 +23,7 @@ import { INDEXING_01, INDEXING_01_RUNS } from "@rust-rounds/lib/worked-example"
 import { inMemoryStorage, PLACE_WORDS } from "@some-ui/core-utils"
 import { TAKE_WORDS } from "@some-ui/voice-capture"
 import { SPEAKING, takeButton as take } from "@some-ui/voice-capture/testing"
-import { act, fireEvent, render, screen } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const press = (name: string | RegExp): void => {
@@ -265,6 +266,37 @@ describe("Rust Rounds on the phone", () => {
       expect(screen.getByText(WORDS.playedNotKnown)).toBeInTheDocument()
     }
   )
+
+  it("says on the tutor's page when what was played is not all in the copy", () => {
+    const show = (played: Played): void => {
+      const ports = testPorts()
+      render(
+        <RustRounds
+          ports={{
+            ...ports,
+            playedAtHome: {
+              getSnapshot: (): Played => played,
+              subscribe: () => (): void => undefined,
+            },
+          }}
+        />
+      )
+      press(WORDS.tutor)
+    }
+    const { some, unknown } = WORDS.copyLeavesOut
+    show({ ...NOTHING_PLAYED, notes: new Set(["note-far"]) })
+    expect(screen.getByText(some)).toBeInTheDocument()
+    cleanup()
+    show(UNHEARD)
+    expect(screen.getByText(unknown)).toBeInTheDocument()
+    cleanup()
+    show(withElsewhere(NOTHING_PLAYED))
+    expect(screen.getByText(some)).toBeInTheDocument()
+    cleanup()
+    show(NOTHING_PLAYED)
+    expect(screen.queryByText(some)).toBeNull()
+    expect(screen.queryByText(unknown)).toBeNull()
+  })
 
   it("says nothing of what is new until the phone knows whether it has a home, then says it untouched", () => {
     const ports = testPorts()

@@ -59,6 +59,8 @@ type Phone = PlayedCopy & {
   /** What home answers this phone from now on; null when it doesn't. */
   readonly home: (answer: (() => HomeAnswer) | null) => void
   readonly pair: (pairing: Pairing) => void
+  /** Whether sittings of its own left for a home it isn't paired with now. */
+  readonly elsewhere: (is: boolean) => void
   /** Its pairing is there, and can't be read just now. */
   readonly unread: () => void
   /** The app closed and opened again on the same storage. */
@@ -71,10 +73,12 @@ function phone(first: (() => HomeAnswer) | null, maxBytes?: number): Phone {
   const storage: KeyedStorage = inMemoryStorage()
   let answer = first
   let pairing = PAIRED
+  let gone = false
   let isUnread = false
   const heard = new Set<() => void>()
   const open = (): PlayedCopy =>
     roundPlayedCopy({
+      isElsewhere: () => gone,
       key: "played",
       storage: () => storage,
       inFront: () => true,
@@ -106,6 +110,9 @@ function phone(first: (() => HomeAnswer) | null, maxBytes?: number): Phone {
       pairing = { kind: "unpaired" }
       isUnread = true
       for (const listener of heard) listener()
+    },
+    elsewhere: (is): void => {
+      gone = is
     },
     reopened: open,
   }
@@ -170,6 +177,26 @@ describe("what home says was played", () => {
     expect(a.getSnapshot()).toBe(NOTHING_PLAYED)
     a.pair({ kind: "paired", id: "two" })
     expect(a.getSnapshot()).toBe(UNHEARD)
+  })
+
+  it("says some is elsewhere once sittings left for a home it isn't paired with, with no home or another", async () => {
+    const home = oneHome()
+    const a = phone(home.answer)
+    a.elsewhere(true)
+    a.pair({ kind: "unpaired" })
+    const missing = { cards: "elsewhere", names: "elsewhere" }
+    expect(a.getSnapshot()).toEqual({ ...NOTHING_PLAYED, missing })
+    expect(a.getSnapshot()).toBe(a.getSnapshot())
+    a.pair({ kind: "paired", id: "two" })
+    expect(a.getSnapshot()).toBe(UNHEARD)
+    home.take({ card: "a", lastAt: at(1) })
+    await a.refresh()
+    expect(a.getSnapshot().lastAt.size).toBe(1)
+    expect(a.getSnapshot().missing).toEqual(missing)
+    // What this home says stands alone for what may leave for it.
+    expect(a.heard().missing).toEqual({ cards: null, names: null })
+    a.elsewhere(false)
+    expect(a.getSnapshot()).toBe(a.heard())
     // Until the pairing is read, the kept answer may be another home's.
     a.pair({ kind: "reading" })
     expect(a.getSnapshot()).toBe(READING_HOME)

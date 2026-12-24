@@ -128,7 +128,7 @@ export const WORDS: Readonly<Record<LaneId, LaneWords>> = {
       },
       {
         kind: "interviewWeeks",
-        label: "Interview weeks you sent",
+        label: "Interview weeks you said something in",
       },
     ],
     waits: waits("item"),
@@ -136,7 +136,7 @@ export const WORDS: Readonly<Record<LaneId, LaneWords>> = {
     partly:
       "Some of the Jobs record is on home. New events stay on this phone until it is paired again.",
     footnote:
-      "This phone keeps its whole record. Its voice notes go to home too, and its decisions and scouts go to the morning run through home. Each interview week you send goes to home, which keeps the takes and which questions and reads you answered; what home has at the week's deadline is kept for good. Home's interview weeks come to this phone.",
+      "This phone keeps its whole record. Its voice notes go to home too, and its decisions and scouts go to the morning run through home. What you say in an interview week goes to home on its own: the takes, and which questions and reads you answered; what home has at the week's deadline is kept for good. Home's interview weeks come to this phone.",
     clash: null,
     unread: null,
   },
@@ -193,7 +193,7 @@ export const WORDS: Readonly<Record<LaneId, LaneWords>> = {
     partly:
       "Some of Rust Rounds is on home. What you send or paste stays on this phone until it is paired again.",
     footnote:
-      "Each week you send goes to home, which keeps it for good: which tickets you answered and when. A week you didn't send by its deadline is kept there as not answered, and the takes you said for it stay on this phone. Each paste of what rustc said, what you did on the cards, and each round you paste go too, and home runs each round's programs through rustc and keeps what it printed. Each time you ask the routine to fold a focus in sooner than Monday, that ask goes home too, and home starts the routine when it is due. This phone keeps its own copy of all of it.",
+      "Each week you send goes to home, which keeps it for good: which tickets you answered and when. A week you didn't send by its deadline is kept there as not answered, and the takes you said for it stay on this phone. Each paste of what rustc said, what you did on the cards, and each round you paste go too, and home runs each round's programs through rustc and keeps what it printed. Each time you ask the routine to fold a focus in sooner than Monday, that ask goes home too, and home starts the routine when it is due. What you did on the cards leaves this phone once home has it, and the last of it is kept here to read away from home. This phone keeps its own copy of the rest.",
     clash: null,
     unread: null,
   },

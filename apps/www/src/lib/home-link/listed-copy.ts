@@ -14,7 +14,9 @@
  *   asks again for one such, the one asked longest ago, so they never keep
  *   the rest from being read. Home saying it is busy ends the read.
  * - Each session read is remembered by its mark even past the bytes the copy
- *   keeps, so what the copy let go is not asked for again.
+ *   keeps, so what the copy let go is not asked for again; nor is one this
+ *   phone played, taken in as it left it (`adopt`), until the copy itself
+ *   has gone and is read from the start.
  */
 import { BUSY, createTurns, isRecord } from "@some-ui/core-utils"
 import type { z } from "zod"
@@ -52,6 +54,8 @@ export type ListedSpec = Pick<
 > & {
   readonly askList: () => Promise<Asked>
   readonly list: z.ZodType<ReadonlyArray<Listed>>
+  /** Told each list home gives, under the pairing it was asked under. */
+  readonly listed?: (all: ReadonlyArray<Listed>, under: string) => void
   readonly askOne: (id: string) => Promise<Asked>
   readonly one: z.ZodType<Held>
 }
@@ -61,6 +65,14 @@ export type ListedPorts = Omit<
   ListedSpec,
   "list" | "one" | "order" | "maxBytes"
 >
+
+/**
+ * The mark of a session this phone played, taken in as it left (`adopt`):
+ * home held it as it was then, and only this phone would have added to it. A
+ * phone put back from an older backup may have had less of it than home; what
+ * it lacked is read once the copy is.
+ */
+const OURS = "ours"
 
 const lengthOf = (held: Held): number => JSON.stringify(held).length
 
@@ -74,17 +86,29 @@ const readMarks = (value: unknown): Marks | null =>
     : null
 
 export function listedCopy(spec: ListedSpec): HomeCopy {
-  const { askList, list, askOne, one, ...ports } = spec
+  const { askList, list, listed, askOne, one, ...ports } = spec
   /** What home couldn't give on this page load gives way to the rest (TRN1). */
   const turns = createTurns(A_READ, 1)
   return homeCopy<Listed, Marks>({
     ...ports,
     pages: async (through) => {
+      const under = ports.pairing()
       const read = await readHome(askList, list, ports.inFront)
       if (read.kind !== "read") return []
+      const now = ports.pairing()
+      if (
+        listed !== undefined &&
+        under.kind === "paired" &&
+        now.kind === "paired" &&
+        under.id === now.id
+      )
+        listed(read.value, under.id)
       const own = ports.own()
       const lacking = read.value
-        .filter(({ id, mark }) => !own.has(id) && through?.[id] !== mark)
+        .filter(
+          ({ id, mark }) =>
+            !own.has(id) && through?.[id] !== mark && through?.[id] !== OURS
+        )
         .sort((a, b) => b.at.localeCompare(a.at))
       const next = new Set(turns.next(lacking.map(({ id }) => id)))
       // Newest first still, so the first with no room leaves only older ones.
@@ -104,6 +128,10 @@ export function listedCopy(spec: ListedSpec): HomeCopy {
       turns.had(id)
       return { ...was, [id]: mark }
     },
+    adopted: (records, was) => ({
+      ...was,
+      ...Object.fromEntries(records.map(({ id }) => [id, OURS])),
+    }),
     answer: one.transform((held) => [held]),
     // Home only ever adds to a session, so the longer one is the fuller.
     grows: (held, got) => lengthOf(got) > lengthOf(held),

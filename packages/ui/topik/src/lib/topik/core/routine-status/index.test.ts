@@ -36,6 +36,7 @@ const run = (over: Partial<RoutineRun> = {}): RoutineRun => ({
   added: [SCENE, DRAMA],
   problems: [],
   voice: null,
+  spoken: null,
   nextBy: null,
   ...over,
 })
@@ -212,6 +213,48 @@ describe("what the routine's mark says", () => {
   it("has heard of nothing before home first tells of a run", () => {
     expect(shapeOf(UNHEARD)).toBe("unheard")
     expect(shapeOf(held([]))).toBe("unheard")
+  })
+
+  it("says why a done run may have found nothing, never that there was nothing (RB2)", () => {
+    const why =
+      "Home hadn't caught up, so any session you only spoke about waits for the next run."
+    const view = routineView(
+      held([
+        run({
+          added: [],
+          found: { reflections: 0, prompts: 0 },
+          problems: [why],
+        }),
+      ]),
+      new Set(),
+      NOW,
+      TODAY
+    )
+    expect(view.shape).toBe("rested")
+    expect(view.line).toMatch(/ and found nothing to answer\. Home hadn't/)
+    expect(view.line.endsWith(why)).toBe(true)
+    expect(view.line).not.toMatch(/there were none/)
+  })
+
+  it("never says a done run found nothing when it found something and added nothing", () => {
+    const line = (problems: Array<string>): string =>
+      routineView(held([run({ added: [], problems })]), new Set(), NOW, TODAY)
+        .line
+    expect(line([])).toMatch(/ and added nothing new\.$/)
+    expect(line(["An issue couldn't be filed."])).toMatch(
+      / and added nothing new\. An issue couldn't be filed\.$/
+    )
+  })
+
+  it("says of each run what became of the reflections only spoken (RB2)", () => {
+    const line = (answered: number, left: number): string =>
+      runLine(run({ spoken: { answered, left } }), TODAY)
+    expect(line(2, 1)).toMatch(
+      / 3 reflections were only spoken: 2 answered, 1 left for a later run\.$/
+    )
+    expect(line(1, 0)).toMatch(/ 1 reflection was only spoken: answered\.$/)
+    expect(line(0, 2)).toMatch(/only spoken: left for a later run\.$/)
+    expect(line(0, 0)).toBe(runLine(run(), TODAY))
   })
 
   it("says each run as what it found and added", () => {

@@ -18,6 +18,7 @@ const WORDS: ReadonlyArray<HomeWord> = [
   { says: "going" },
   { says: "not-yet", until: "paired" },
   { says: "not-yet", until: "sent" },
+  { says: "not-yet", until: "left" },
   { says: "not-yet", until: "newer-home" },
   { says: "not-yet", until: null },
   { says: "refused", because: "it's longer than home keeps." },

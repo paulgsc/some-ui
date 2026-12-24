@@ -26,7 +26,7 @@ export type RoutineShape =
   | "fresh"
   /** It ran and everything it added is opened. */
   | "opened"
-  /** It ran and had nothing to answer. */
+  /** It ran and added nothing new. */
   | "rested"
   /** No run is known yet. */
   | "unheard"
@@ -140,7 +140,7 @@ export const ROUTINE_WORDS = {
   shapes: {
     fresh: "Something new it left that you haven't opened.",
     opened: "It ran, and you've opened everything it left that's still here.",
-    rested: "It ran with nothing to answer.",
+    rested: "It ran and added nothing new.",
     quiet: "Home has no word of a run since one was due.",
     partly: "Its last run answered some of what it found and left the rest.",
     stopped: "Its last run ended early.",
@@ -265,6 +265,19 @@ export function routineView(
     }
   }
   if (last.added.length === 0) {
+    // What it couldn't do may be why it found nothing (RB2), so that is said;
+    // and what it found and put before adds nothing either.
+    const why = last.problems.at(0)
+    const foundNothing = foundOf(last.found) === null
+    if (why !== undefined || !foundNothing) {
+      const did = foundNothing ? "found nothing to answer" : "added nothing new"
+      return {
+        shape: "rested",
+        word: "Nothing new",
+        line: `The routine ran ${when(last.startedAt, today)} and ${did}.${why === undefined ? "" : ` ${why}`}`,
+        voice,
+      }
+    }
     return {
       shape: "rested",
       word: "Nothing new",
@@ -278,6 +291,22 @@ export function routineView(
     line: `You've opened everything the routine left that's still here. It last ran ${when(last.startedAt, today)}.`,
     voice,
   }
+}
+
+/** What became of the reflections only spoken, or nothing when the run found none or didn't say. */
+function spokenOf({ spoken }: RoutineRun): string {
+  if (spoken === null) return ""
+  const { answered, left } = spoken
+  const all = answered + left
+  if (all === 0) return ""
+  const were = all === 1 ? "was" : "were"
+  const of =
+    left === 0
+      ? "answered"
+      : answered === 0
+        ? "left for a later run"
+        : `${answered} answered, ${left} left for a later run`
+  return ` ${counted(all, "reflection")} ${were} only spoken: ${of}.`
 }
 
 /** One run, as its history row says it. */
@@ -298,5 +327,5 @@ export function runLine(run: RoutineRun, today: string): string {
       : run.outcome === "stopped"
         ? " It stopped early."
         : " Some of it couldn't be done."
-  return `${when(run.startedAt, today)}. ${added}${outcome}${problems}`
+  return `${when(run.startedAt, today)}. ${added}${spokenOf(run)}${outcome}${problems}`
 }

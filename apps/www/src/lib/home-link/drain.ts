@@ -64,6 +64,8 @@ import type { SessionRecord } from "@/lib/tenant/types"
 
 import { sendHunches } from "./hunches"
 import { sendKorean } from "./korean-record"
+import type { Answers } from "./leave-on-answer"
+import { leaveOnAnswer } from "./leave-on-answer"
 import type { LogReport, TakenEvents } from "./leetype-log"
 import { emptyLogReport, sendLog } from "./leetype-log"
 import type { LensEntry } from "./lens-record"
@@ -132,7 +134,7 @@ export type DrainPorts = {
   ) => KeyedGoing<SessionNote>
   /** Lets go of the older of those home answered, in this run, that it holds (`./session-notes`). */
   letGoHeldSessionNotes: (
-    answers: Sent["sessionNotes"],
+    answers: Answers,
     local: ReadonlyArray<SessionRecord>
   ) => void
   /** The shop's hunches home didn't answer (`lib/shop-home`'s outbox). */
@@ -396,33 +398,31 @@ export async function drainHome(
     ports.letGoHeldPrompts(sent)
   }
   const around = ports.sessionNotesGoing(local)
-  // What home held of one that goes again is forgotten first: if this answer
-  // never comes, home may have either (`./session-notes`).
   const again = new Set(around.going.map(sessionNoteKey))
-  if (Object.keys(sent.sessionNotes).some((key) => again.has(key))) {
-    sent = rememberSent(
-      ports.storage,
-      sent,
-      {},
-      { sessionNotes: (key) => !again.has(key) }
-    )
-  }
-  const answers: Record<string, string> = {}
-  try {
-    const aroundEnded = await part(
-      around.going,
-      (going, call, log, answered) =>
-        sendSessionNotes(going, call, log, (key, said) => {
-          answers[key] = said
-          answered(key, said)
-        }),
-      "sessionNotes",
-      { sessionNotes: around.onPhone }
-    )
-    if (aroundEnded !== null) return aroundEnded
-  } finally {
-    ports.letGoHeldSessionNotes(answers, local)
-  }
+  const aroundEnded = await leaveOnAnswer({
+    forget: () => {
+      if (!Object.keys(sent.sessionNotes).some((key) => again.has(key))) return
+      sent = rememberSent(
+        ports.storage,
+        sent,
+        {},
+        { sessionNotes: (key) => !again.has(key) }
+      )
+    },
+    send: (heard) =>
+      part(
+        around.going,
+        (going, call, log, answered) =>
+          sendSessionNotes(going, call, log, (key, said) => {
+            heard(key, said)
+            answered(key, said)
+          }),
+        "sessionNotes",
+        { sessionNotes: around.onPhone }
+      ),
+    letGo: (answers) => ports.letGoHeldSessionNotes(answers, local),
+  })
+  if (aroundEnded !== null) return aroundEnded
   const notes = await ports.notesGoing()
   let notesEnded: HomeExchanged | null
   try {

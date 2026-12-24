@@ -5,12 +5,14 @@
  * `keptGoing`), one PUT each
  * through `sendEach`, after the rounds and the weeks in the Rust Rounds lane
  * (`./rust-rounds`). A week, a paste or an ask counts as home's once home's answer
- * carries it exactly as sent, a sitting once it reads back the same; each is
+ * carries it exactly as sent, a sitting once it reads back the same, or going on
+ * from it on a phone put back from an older backup; each is
  * remembered under the pairing (`./sent`), so another home is sent all of it
  * again. A week's send is joined with home's draft of the week before it goes,
  * and counts as home's too once that draft holds all it says (`./week-sends`,
  * #4049). A refusal counts in the run and goes again with the next, as the
- * drain's log parts do. The phone lets go of nothing here.
+ * drain's log parts do. The phone lets go of nothing here: a sitting home
+ * holds leaves by `./sittings-let-go`.
  */
 import type { HomeCall, HomeExchanged, KeyedStorage } from "@some-ui/core-utils"
 import {
@@ -20,14 +22,21 @@ import {
   isRecord,
   jsonOf,
 } from "@some-ui/core-utils"
-import type { HomeDraft, KeptItem, WeekSent } from "@some-ui/rust-rounds"
+import type {
+  HomeDraft,
+  KeptItem,
+  Session,
+  WeekSent,
+} from "@some-ui/rust-rounds"
 import {
   currentWeek,
   exchangeRustRounds,
   homeDraft,
+  isEarlier,
   joinHomeDraft,
   keptGoing,
   readSentWeek,
+  sittingItem,
   weekSendKey,
   weeksSent,
 } from "@some-ui/rust-rounds"
@@ -38,7 +47,7 @@ import { phoneRounds, phoneWeeks } from "@/lib/rust-rounds"
 import { browserLocalStorage } from "@/lib/tenant/storage"
 
 import { homeLink, pairing } from "./index"
-import type { EachSent } from "./leetype-log"
+import type { EachSent, LogReport } from "./leetype-log"
 import { emptyLogReport, sendEach, sentOutcome } from "./leetype-log"
 import { sendRustSpans } from "./rust-spans"
 import type { Sent } from "./sent"
@@ -51,7 +60,14 @@ import { sendWeeks } from "./week-sends"
 export const heldNow = (sent: Sent, item: KeptItem): boolean =>
   sent[item.kind][item.id] === fingerprintOf(item.wire)
 
-/** Of each kind, how many home holds as they are now, and how many wait. */
+/** Whether `sent` says home holds this very version of a sitting. */
+export const heldSitting = (sent: Sent, session: Session): boolean =>
+  heldNow(sent, sittingItem(session))
+
+/**
+ * Of each kind, how many home holds as they are now, and how many wait. The
+ * sittings that left this phone for home (`./sittings-let-go`) count too.
+ */
 export function keptCounts(
   going: ReadonlyArray<KeptItem>,
   sent: Sent | null
@@ -62,6 +78,11 @@ export function keptCounts(
     const isHeld = sent !== null && heldNow(sent, item)
     counts[isHeld ? "held" : "waiting"][item.kind] += 1
   }
+  const here = new Set(
+    going.flatMap(({ kind, id }) => (kind === "roundLog" ? [id] : []))
+  )
+  for (const id of Object.keys(sent?.roundLog ?? {}))
+    if (!here.has(id)) counts.held.roundLog += 1
   return counts
 }
 
@@ -98,6 +119,65 @@ const ECHO = {
   prompts: "prompt",
 } as const
 
+const keyOf = (item: KeptItem): string => `${item.kind}/${item.id}`
+
+/** How each but a week's send goes, and when home's answer says it holds it. */
+const sentAs = (send: HomeCall, report: LogReport): EachSent<KeptItem> => ({
+  path: (item) => item.path,
+  body: (item) => item.wire,
+  heldAs: async (
+    item,
+    text,
+    body
+  ): Promise<readonly [string, string] | null> => {
+    if (item.kind === "roundLog") {
+      const back = await answerOrEnd(send, report, "GET", item.path)
+      if (back?.status !== 200) return null
+      if (canonicalJson(jsonOf(back.body)) !== text) return null
+    } else {
+      const answer = jsonOf(body)
+      if (!isRecord(answer) || item.kind === "rustWeeks") return null
+      if (canonicalJson(answer[ECHO[item.kind]]) !== text) return null
+    }
+    return [keyOf(item), fingerprintOf(item.wire)]
+  },
+  // Home's log never goes back, so an earlier version is refused: a phone
+  // itself put back has one, and home holds all there is in it.
+  heldAlready: async (
+    item,
+    _text,
+    call,
+    into
+  ): Promise<readonly [string, string] | null> => {
+    if (item.kind !== "roundLog") return null
+    const back = await answerOrEnd(call, into, "GET", item.path)
+    return back?.status === 200 && isEarlier(item.wire, jsonOf(back.body))
+      ? [keyOf(item), fingerprintOf(item.wire)]
+      : null
+  },
+})
+
+/**
+ * Sends `sitting` again, held or not, by `sendEach`; `held` hears what
+ * `./sent` knows it by once home gives it back as this phone has it, or going
+ * on from that (LG2).
+ */
+export const askSitting = (
+  sitting: Session,
+  send: HomeCall,
+  report: LogReport,
+  held: (said: string) => void
+): Promise<void> =>
+  sendEach(
+    [sittingItem(sitting)],
+    sentAs(send, report),
+    send,
+    report,
+    (_key, said) => {
+      held(said)
+    }
+  )
+
 /**
  * Sends each item of `going` home does not hold as it is now (the module's
  * rules): the weeks first, each joined with home's draft of it
@@ -116,25 +196,8 @@ export async function sendRustKept(
     (item) => item.kind !== "rustWeeks" && !heldNow(sent, item)
   )
   const report = emptyLogReport()
-  const keyOf = (item: KeptItem): string => `${item.kind}/${item.id}`
   const byKey = new Map(waiting.map((item) => [keyOf(item), item]))
   const held: Partial<Record<KeptItem["kind"], Record<string, string>>> = {}
-  const each: EachSent<KeptItem> = {
-    path: (item) => item.path,
-    body: (item) => item.wire,
-    heldAs: async (item, text, body) => {
-      if (item.kind === "roundLog") {
-        const back = await answerOrEnd(send, report, "GET", item.path)
-        if (back?.status !== 200) return null
-        if (canonicalJson(jsonOf(back.body)) !== text) return null
-      } else {
-        const answer = jsonOf(body)
-        if (!isRecord(answer) || item.kind === "rustWeeks") return null
-        if (canonicalJson(answer[ECHO[item.kind]]) !== text) return null
-      }
-      return [keyOf(item), fingerprintOf(item.wire)]
-    },
-  }
   const weeks: Record<string, string> = {}
   const holds = (week: WeekSent): boolean =>
     weeks[weekSendKey(week)] === fingerprintOf(week) ||
@@ -166,10 +229,16 @@ export async function sendRustKept(
       report
     )
     if (report.forgotten || report.unreachable) return sentOutcome(report)
-    await sendEach(waiting, each, send, report, (key, digest) => {
-      const item = byKey.get(key)
-      if (item !== undefined) (held[item.kind] ??= {})[item.id] = digest
-    })
+    await sendEach(
+      waiting,
+      sentAs(send, report),
+      send,
+      report,
+      (key, digest) => {
+        const item = byKey.get(key)
+        if (item !== undefined) (held[item.kind] ??= {})[item.id] = digest
+      }
+    )
   } finally {
     rememberSent(storage, sent, { ...held, rustWeeks: weeks })
   }
