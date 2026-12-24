@@ -6,6 +6,7 @@
  * phone's copy of either goes, each as what became of it (C2920).
  */
 import type { HomeAnswer, HomeCall } from "@some-ui/core-utils"
+import { createTurns } from "@some-ui/core-utils"
 import { describe, expect, it } from "vitest"
 
 import { letGoRefused } from "@/lib/home-link/went-at-close"
@@ -57,6 +58,7 @@ async function run(
     {
       state: () => ({ ...INITIAL_VOICE_HOME, waiting: [note] }),
       audio: () => Promise.resolve(new Blob(["a"])),
+      turns: createTurns(Infinity),
       encode: () => Promise.resolve({ base64: "", sha256: "s" }),
       answered: (answer) => {
         answers.push(answer)
@@ -87,7 +89,8 @@ async function run(
       note: () => undefined,
       heldBack,
     },
-    "p1"
+    "p1",
+    { own: () => Promise.resolve(null), home: () => Promise.resolve(false) }
   )
   expect(answers).toEqual([])
   return { gone, went, settled, heldBack: [...heldBack.keys()], asked }

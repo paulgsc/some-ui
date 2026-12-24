@@ -139,7 +139,7 @@ export const ROUTINE_WORDS = {
   /** Each shape, as the legend says it. */
   shapes: {
     fresh: "Something new it left that you haven't opened.",
-    opened: "It ran, and you've opened all it left.",
+    opened: "It ran, and you've opened everything it left that's still here.",
     rested: "It ran with nothing to answer.",
     quiet: "Home has no word of a run since one was due.",
     partly: "Its last run answered some of what it found and left the rest.",
@@ -194,7 +194,11 @@ function voiceOf(run: RoutineRun): ReadonlyArray<VoiceView> {
   })
 }
 
-/** What the mark says now, given what the phone holds and has opened. */
+/**
+ * What the mark says now, given what the phone holds and has opened itself:
+ * what any of the learner's phones opened, as home says, is opened too, and
+ * only a lesson home still lists is new, since no other can be opened.
+ */
 export function routineView(
   held: HeldRuns,
   opened: ReadonlySet<string>,
@@ -248,7 +252,10 @@ export function routineView(
   }
   const waiting = held.runs
     .flatMap((run) => run.added)
-    .filter((file) => !opened.has(routineKey(file.folder, file.name)))
+    .filter((file) => {
+      const key = routineKey(file.folder, file.name)
+      return held.listed.has(key) && !opened.has(key) && !held.opened.has(key)
+    })
   if (waiting.length > 0) {
     return {
       shape: "fresh",
@@ -268,7 +275,7 @@ export function routineView(
   return {
     shape: "opened",
     word: "All opened",
-    line: `You've opened all the routine left. It last ran ${when(last.startedAt, today)}.`,
+    line: `You've opened everything the routine left that's still here. It last ran ${when(last.startedAt, today)}.`,
     voice,
   }
 }

@@ -1,3 +1,5 @@
+import { fnv1a } from "./seeded-random"
+
 /**
  * `1 session`, `3 sessions`: a count with its noun, plural past one; an
  * irregular plural is passed (`counted(n, "entry", "entries")`).
@@ -58,4 +60,14 @@ export function canonicalJson(value: unknown): string {
       .join(",")}}`
   }
   return value === undefined ? "null" : JSON.stringify(value)
+}
+
+/**
+ * A bounded fingerprint of `value` as JSON: its canonical JSON's length and
+ * FNV-1a. Two values that say the same have one, whatever order their keys
+ * are in. To tell what changed, never to vouch for it: it is no digest.
+ */
+export function fingerprintOf(value: unknown): string {
+  const json = canonicalJson(value)
+  return `${String(json.length)}:${String(fnv1a(json))}`
 }

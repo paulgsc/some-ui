@@ -55,7 +55,7 @@ export function rehearsalsOwed(
   readonly later: number
 } {
   const withdrawn = withdrawnIn(input)
-  const answers = standingAnswers(input.decisions.flatMap((d) => d.nextSteps))
+  const answers = standingAnswers(input.recorded.flatMap((d) => d.nextSteps))
   // The first settlement of a step stands, as home keeps it (`stepWork`).
   const settled = new Map<string, JobStep>()
   for (const e of input.mail) {

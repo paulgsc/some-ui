@@ -11,6 +11,8 @@
  *
  * A take home does not hold never leaves, whatever the choice (`letGoRefusal` in `./model`).
  */
+import type { Keeps } from "@some-ui/core-utils"
+
 import { sameJson } from "./lookup"
 import type { Project, ProjectEvent, ProjectTake } from "./model"
 import { homeHolds, step } from "./model"
@@ -23,6 +25,21 @@ export type LetGo = (typeof LET_GO_CHOICES)[number]
 
 /** The choice as kept: null until the owner makes it. */
 export type LetGoChoice = LetGo | null
+
+/**
+ * The choice as Studio stands on it: `unread` where this phone can't read
+ * whether one is kept, or what it is, which isn't none made. No take leaves on it, and Start
+ * asks for it again (#4304).
+ */
+export type LetGoStanding = LetGoChoice | "unread"
+
+/** The rule by which `choice` keeps a take here once home has it; undefined for none. */
+export function letGoKeeps(
+  choice: LetGoStanding
+): Extract<Keeps, "drive" | "unsure"> | undefined {
+  if (choice === "unread") return "unsure"
+  return choice === "drive" ? "drive" : undefined
+}
 
 /**
  * Whether a take home holds may leave the phone on home's word alone: unless

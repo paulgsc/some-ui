@@ -8,7 +8,8 @@
  * never does; and each row stays and plays from home.
  */
 import { givesWay } from "@some-ui/core-utils"
-import type { BlobShelf } from "@some-ui/voice-capture"
+import type { BlobShelf, PatternTake } from "@some-ui/voice-capture"
+import { isSoundless } from "@some-ui/voice-capture"
 import {
   afterEach,
   beforeEach,
@@ -24,10 +25,12 @@ import { deletedHere } from "@/lib/home-link/deleted-here"
 import { candidates } from "@/lib/home-link/voice-candidates"
 import { tellWhereKept } from "@/lib/home-link/voice-held"
 import {
+  keptHereBy,
   letGoDeleted,
   letGoDeletedHere,
   letGoHeld,
 } from "@/lib/home-link/voice-let-go"
+import { watchVoiceNotes } from "@/lib/home-link/voice-watch"
 import { hunchTakesDesk } from "@/lib/hunch-takes"
 import { ideaBundleDesk, ideaRedoDesk, ideaTakesDesk } from "@/lib/idea-takes"
 import { interviewDesk } from "@/lib/interview-week"
@@ -37,7 +40,7 @@ import { TAKES_KEY } from "@/lib/interview-week/store"
 import { leetypeTakesDesk } from "@/lib/leetype-takes"
 import { lensTakesDesk } from "@/lib/lens-takes"
 import { libraryTakesDesk } from "@/lib/library-takes"
-import { reflectionsLeaving } from "@/lib/reflection-voice"
+import { phoneVoiceNote, reflectionsLeaving } from "@/lib/reflection-voice"
 import { rustRoundsDesk, rustWeekDesk } from "@/lib/rust-rounds"
 import { phoneSceneVoice, sceneNotes } from "@/lib/scene-voice"
 import { reflections } from "@/lib/session-reflection"
@@ -57,6 +60,10 @@ type Fakes = {
     | { readonly kind: "reading" }
     | { readonly kind: "unpaired" }
   readonly asked: Array<string>
+  /** Those home answered it has no sound for. */
+  lacked: ReadonlyArray<string>
+  /** Tells whoever listens that home answered of a sound. */
+  heard: () => void
 }
 const fakes = vi.hoisted((): Fakes => ({
   shelves: new Map(),
@@ -64,6 +71,8 @@ const fakes = vi.hoisted((): Fakes => ({
   recorded: "home-a",
   link: { kind: "paired", id: "home-a" },
   asked: [],
+  lacked: [],
+  heard: () => undefined,
 }))
 
 // Every store's shelf in memory: jsdom has no IndexedDB. The desks, the
@@ -90,6 +99,7 @@ vi.mock("@/lib/game-bites", () => ({
     owed: (): Array<never> => [],
     ready: () => [],
     unread: () => null,
+    subscribe: () => (): void => undefined,
   }),
 }))
 vi.mock("@/lib/home-link", async (actual) => ({
@@ -101,11 +111,16 @@ vi.mock("@/lib/voice-home", () => ({
     getSnapshot: (): unknown => ({
       ...INITIAL_VOICE_HOME,
       pairing: fakes.recorded,
-      held: fakes.held,
+      // One home lost the sound of is held no more (HLS1).
+      held: fakes.held.filter((id) => !fakes.lacked.includes(id)),
+      lost: Object.fromEntries(fakes.lacked.map((id) => [id, null])),
     }),
     owe: (): boolean => true,
     drop: (): void => undefined,
     keeping: { answered: (): void => undefined },
+    follow: (): void => undefined,
+    settled: (): boolean => true,
+    goStraight: (): void => undefined,
     subscribe: () => (): void => undefined,
   }),
 }))
@@ -116,11 +131,20 @@ vi.mock("@/lib/home-link/voice-audio", () => ({
   },
   homeHasNoSound: (): boolean => false,
 }))
+vi.mock("@/lib/home-link/home-sound", () => ({
+  onHomeSound: (listener: () => void): (() => void) => {
+    fakes.heard = listener
+    return () => undefined
+  },
+  homeLacksSound: (id: string): boolean => fakes.lacked.includes(id),
+}))
 
 /** Every desk the lane carries: its kind, its list and how many it holds here. */
 const DESKS: ReadonlyArray<{
   readonly of: VoiceOf
   readonly desk: Pick<PatternDesk, "kept" | "stored" | "sweep">
+  /** Its rows as the screen draws them; none for the idea answers, on the kit alone. */
+  readonly rows?: () => ReadonlyArray<PatternTake>
   readonly key: string
   readonly db: string
   readonly many: number
@@ -128,6 +152,7 @@ const DESKS: ReadonlyArray<{
   {
     of: "lens",
     desk: lensTakesDesk,
+    rows: () => lensTakesDesk.phone().takes.getSnapshot(),
     key: "lens-takes",
     db: "lens-takes",
     many: 38,
@@ -135,6 +160,7 @@ const DESKS: ReadonlyArray<{
   {
     of: "hunch",
     desk: hunchTakesDesk,
+    rows: () => hunchTakesDesk.phone().takes.getSnapshot(),
     key: "hunch-takes",
     db: "hunch-takes",
     many: 38,
@@ -142,6 +168,7 @@ const DESKS: ReadonlyArray<{
   {
     of: "day",
     desk: dayTakesDesk,
+    rows: () => dayTakesDesk.phone().takes.getSnapshot(),
     key: "day-takes",
     db: "day-takes",
     many: 38,
@@ -149,6 +176,7 @@ const DESKS: ReadonlyArray<{
   {
     of: "leetype",
     desk: leetypeTakesDesk,
+    rows: () => leetypeTakesDesk.phone().takes.getSnapshot(),
     key: "leetype-takes",
     db: "leetype-takes",
     many: 38,
@@ -163,6 +191,7 @@ const DESKS: ReadonlyArray<{
   {
     of: "studio",
     desk: ideaBundleDesk,
+    rows: () => ideaBundleDesk.phone().takes.getSnapshot(),
     key: "idea-bundle-takes",
     db: "idea-bundle-takes",
     many: 20,
@@ -170,6 +199,7 @@ const DESKS: ReadonlyArray<{
   {
     of: "studio",
     desk: ideaRedoDesk,
+    rows: () => ideaRedoDesk.phone().takes.getSnapshot(),
     key: "idea-redo-takes",
     db: "idea-redo-takes",
     many: 20,
@@ -177,6 +207,7 @@ const DESKS: ReadonlyArray<{
   {
     of: "studio",
     desk: libraryTakesDesk,
+    rows: () => libraryTakesDesk.phone().takes.getSnapshot(),
     key: "library-takes",
     db: "library-takes",
     many: 38,
@@ -184,6 +215,7 @@ const DESKS: ReadonlyArray<{
   {
     of: "rust-round",
     desk: rustRoundsDesk,
+    rows: () => rustRoundsDesk.phone().takes.getSnapshot(),
     key: "rust-rounds.notes",
     db: "rust-rounds-notes",
     many: 60,
@@ -191,6 +223,7 @@ const DESKS: ReadonlyArray<{
   {
     of: "rust-round",
     desk: rustWeekDesk,
+    rows: () => rustWeekDesk.phone().takes.getSnapshot(),
     key: "rust-rounds.week-takes",
     db: "rust-week-takes",
     many: 60,
@@ -198,6 +231,7 @@ const DESKS: ReadonlyArray<{
   {
     of: "interview",
     desk: interviewDesk,
+    rows: () => interviewDesk.phone().takes.getSnapshot(),
     key: TAKES_KEY.slice("some-ui:".length),
     db: "interview-week-takes",
     many: 120,
@@ -307,6 +341,7 @@ beforeEach(() => {
   fakes.link = { kind: "paired", id: "home-a" }
   fakes.recorded = "home-a"
   fakes.asked.length = 0
+  fakes.lacked = []
   window.dispatchEvent(new StorageEvent("storage", { key: null }))
 })
 afterEach(() => {
@@ -391,6 +426,23 @@ it.each([
     expect(lensTakesDesk.held()).toBe(40)
   }
 )
+
+it("HLS1: a let-go under way stops for one home answers it has no sound for, and starts again without it", async () => {
+  await backlog()
+  tellWhereKept()
+  letGoHeld()
+  // Home answers while each store is still reading its shelf.
+  const lost = DESKS.map(({ db }) => `${db}-0`)
+  fakes.lacked = lost
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  expect(await stillHere()).toEqual(expect.arrayContaining(lost))
+  letGoHeld()
+  await vi.waitFor(async () => {
+    expect([...(await stillHere())].sort()).toEqual(
+      [...EXPECTED, ...lost].sort()
+    )
+  })
+})
 
 describe("LG1: a removal that fails (AUL1)", () => {
   it("tries a scene note's again only on home's next word, never in a loop", async () => {
@@ -488,6 +540,44 @@ it("ends a week's Play all at a take home gives none of, so what its row says of
   expect(fakes.asked).toEqual([first.id])
   expect(run.bundle.getSnapshot().playAll).toBeNull()
   detach()
+})
+
+it("OHS1: each kind's row says its sound is gone once home answered so, and that it is on home again once home gives it", async () => {
+  await backlog()
+  tellWhereKept()
+  letGoHeld()
+  await vi.waitFor(async () => {
+    expect([...(await stillHere())].sort()).toEqual(EXPECTED)
+  })
+  const spoken = phoneVoiceNote("s1", () => Promise.reject(new Error("no mic")))
+  const stop = spoken.subscribe(() => undefined)
+  const rows = (): ReadonlyArray<PatternTake> => [
+    ...DESKS.flatMap((desk) => desk.rows?.() ?? []),
+    ...spoken.getSnapshot(),
+    ...phoneSceneVoice().getSnapshot().takes,
+  ]
+  const lacked = [
+    ...DESKS.flatMap(({ db, rows: own }) => (own ? [`${db}-0`] : [])),
+    "reflection-0",
+    "draft",
+  ].sort()
+  const saidGone = (): ReadonlyArray<string> =>
+    rows()
+      .filter(isSoundless)
+      .map(({ id }) => id)
+      .sort()
+  expect(saidGone()).toEqual([])
+  // As the app runs: home's answer reaches every row by itself.
+  const unwatch = watchVoiceNotes()
+  // One whose sound is still here is not: this phone plays it.
+  fakes.lacked = [...lacked, "draft-unheld"]
+  fakes.heard()
+  expect(saidGone()).toEqual(lacked)
+  fakes.lacked = []
+  fakes.heard()
+  expect(saidGone()).toEqual([])
+  unwatch()
+  stop()
 })
 
 /** Every kind's `nth`, deleted for good on home A, each store failing `fails`. */
@@ -595,4 +685,25 @@ describe("DHG1: a recording deleted for good that its store couldn't let go of",
       )
     }
   )
+})
+
+describe("a copy still here of what home has (#4348)", () => {
+  it("leaves soon until a let-go that knew home has it ended, and has no rule after", async () => {
+    fakes.held = ["stuck"]
+    const before = keptHereBy()
+    letGoHeld()
+    await vi.waitFor(() => {
+      expect(keptHereBy()({ of: "lens", id: "stuck" })).toBeNull()
+    })
+    // One read before that let-go ended isn't said to have stayed.
+    expect(before({ of: "lens", id: "stuck" })).toBe("leaving")
+    expect(keptHereBy()({ of: "lens", id: "newer" })).toBe("leaving")
+    // Their stores aren't handed in here, so their copies weren't tried.
+    expect(keptHereBy()({ of: "studio", id: "stuck" })).toBe("leaving")
+    // One whose record home doesn't have yet stays for that (SBP1).
+    expect(keptHereBy()({ of: "soundbite", id: "stuck" })).toBe("noted")
+    expect(keptHereBy()({ of: "lens", id: "stuck", keeps: "drive" })).toBe(
+      "drive"
+    )
+  })
 })

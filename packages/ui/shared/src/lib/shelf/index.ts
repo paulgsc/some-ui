@@ -31,8 +31,11 @@ import { sha256Hex } from "@some-ui/core-utils"
 export type ShelfItem = { key: string; contentHash: string; savedAt: string }
 
 export type ShelfPort = {
-  /** This learner's kept items, and how many the shelf holds at most. */
-  list(): Promise<{ items: Array<ShelfItem>; cap: number }>
+  /**
+   * This learner's kept items, how many the shelf holds at most, and how many
+   * more are kept but wait to show (absent, none).
+   */
+  list(): Promise<{ items: Array<ShelfItem>; cap: number; waiting?: number }>
   /** A kept body, parsed but unchecked. */
   read(key: string): Promise<unknown>
   /**

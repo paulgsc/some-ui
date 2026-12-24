@@ -5,13 +5,11 @@
  * there when tapped, and each day's name opening it on Today while Today
  * reaches it.
  */
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { act, fireEvent, render, screen } from "@testing-library/react"
+import { describe, expect, it, vi } from "vitest"
 
 import { CLOCK_WORDS } from "@/lib/clock/words"
 import { ClockWeek } from "@/components/clock/week"
-
-afterEach(cleanup)
 
 /** The week's seven day buttons, named by their date. */
 const dayButtons = (): Array<HTMLElement> =>

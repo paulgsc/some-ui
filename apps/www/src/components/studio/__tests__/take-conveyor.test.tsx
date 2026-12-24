@@ -8,15 +8,8 @@
  */
 import { inMemoryStorage } from "@some-ui/core-utils"
 import type { LibraryTake } from "@some-ui/soundbites"
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from "@testing-library/react"
-import { afterEach, describe, expect, it } from "vitest"
+import { act, fireEvent, render, screen, within } from "@testing-library/react"
+import { describe, expect, it } from "vitest"
 
 import type { TakeConveyor } from "@/lib/take-conveyor/runtime"
 import { createTakeConveyor } from "@/lib/take-conveyor/runtime"
@@ -54,8 +47,6 @@ const current = (): string | null =>
     .getAllByRole("listitem")
     .find((item) => item.getAttribute("aria-current") === "step")
     ?.textContent ?? null
-
-afterEach(cleanup)
 
 /** Each station's button, in its fixed place, and whether it may be tapped. */
 const buttons = (): ReadonlyArray<readonly [string | null, boolean]> =>

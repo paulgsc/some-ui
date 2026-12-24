@@ -1,0 +1,23 @@
+{
+  "id": "C2824",
+  "made": "2026-12-24",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/core-utils/src/lib/record-place.ts",
+    "some-ui:apps/www/src/lib/home-link/voice-let-go.ts",
+    "some-ui:packages/ui/soundbites/src/lib/policy.ts",
+    "some-ui:packages/ui/soundbites/src/lib/words.ts"
+  ],
+  "chose": "A soundbite's row on its own page says where its recording is, as Takes and My data do. A soundbite leaves the phone only once home also has what was noted with it, so once home has its recording, and until it has that too, its row says On home and this phone, and all three say why it stays: until home has what's noted with it too. The line above a full list says the same: home has to have one in full, its sound and what's noted with it. The list is headed Your soundbites, since some of them are on home alone.",
+  "options": [
+    "the place is the recording's, and the reason under it and the line about room say what else home needs (chosen)",
+    "say Only on this phone in Takes and My data too until home has both",
+    "a place of its own for a recording home has without what was noted with it"
+  ],
+  "gray": "The owner said one record must say one place (#4348), not whether what was noted with a soundbite counts toward it; they would notice the heading and the line when the list is full.",
+  "undo": "Take noted out of Keeps and keptHereBy, and give patternTakes back the word that needs both on home, and the heading and the lines in words.ts their earlier text, from git history before this call.",
+  "refs": [
+    "#4370",
+    "#4348"
+  ]
+}

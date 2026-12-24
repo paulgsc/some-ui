@@ -1,6 +1,6 @@
 /** @vitest-environment node */
-import { srtTime, toSrt } from "@burn-ins/lib/captions/srt"
-import type { Caption } from "@burn-ins/lib/captions/timing"
+import { srtTime, subtitles, toSrt } from "@burn-ins/lib/captions/srt"
+import type { Caption, TimedWord } from "@burn-ins/lib/captions/timing"
 import { describe, expect, it } from "vitest"
 
 describe("the subtitle file", () => {
@@ -44,5 +44,24 @@ describe("the subtitle file", () => {
       ].join("\n")
     )
     expect(toSrt([])).toBe("")
+  })
+})
+
+describe("a whole video's subtitles", () => {
+  it("have every line's words, in order, each at its own time", () => {
+    const word = (text: string, startMs: number): TimedWord => ({
+      text,
+      startMs,
+      endMs: startMs + 200,
+    })
+    const srt = subtitles(
+      [
+        { words: [word("Start", 3000), word("first.", 3300)] },
+        { words: [word("Then", 9000), word("red.", 9300)] },
+      ],
+      { width: 1920, height: 1080 }
+    )
+    expect(srt).toContain("00:00:03,000 --> 00:00:04,000\nStart first.")
+    expect(srt).toContain("00:00:09,000 --> 00:00:10,000\nThen red.")
   })
 })

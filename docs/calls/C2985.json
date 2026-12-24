@@ -1,0 +1,23 @@
+{
+  "id": "C2985",
+  "made": "2026-12-24",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/video-render/src/essay-review.ts",
+    "some-ui:apps/www/tests/record/review-essay.ts",
+    "some-ui:docs/conversation-essays.md",
+    "some-ui:.claude/skills/explainer-essay/SKILL.md"
+  ],
+  "chose": "Every essay's script is reviewed by fresh model listeners before it is voiced: five each hear nothing, a quarter from the start, middle or end, or all of it, and answer questions written from the essay's goal; five markers read the whole for what repeats, overloads, is about itself, strays or could go; what three of five say, or the scores show, is a finding. Rent is a quarter's gain over the whole's, with what a listener already knew taken off. One command runs it, each listener a clean run with no tools and none of this repository's instructions.",
+  "options": [
+    "a session starts listeners by hand from a page of prose; rejected: it is easy to skip and to write up from one's own view, and a session's subagents are given this repository's instructions, so they aren't fresh",
+    "a published summary-evaluation tool; rejected: those found measure whether an answer is in a text, not what a listener gains from part of it over the whole, and none marks repeats or overload",
+    "one command that runs the listeners and writes the review as data (chosen)"
+  ],
+  "gray": "The owner asked for the review and kept it (2026-12-24, #4291). How many listeners, which shares, what counts as a finding and that rent is a ratio of gains are Claude's choices; the trial behind them is two versions of one essay.",
+  "undo": "Record a call that moves this one; remove `review:essay`, `essay-review.ts`, the doc's \"The review\" and the skill's step.",
+  "refs": [
+    "#4291",
+    "#2980"
+  ]
+}

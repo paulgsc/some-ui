@@ -145,6 +145,25 @@ describe("withAnswer and docView", () => {
     expect(withAnswer(gone, "a", [], { a2: "1" }, DOC)).toBe(gone)
   })
 
+  it("is the same copy where an answer moves nothing, whichever page it is to", () => {
+    const pages = [
+      ["a", [doc("a1", "1"), doc("a2", "1")]],
+      ["b", [doc("b1", "1")]],
+    ] as const
+    const read = (from: Copy<null>): Copy<null> =>
+      pages.reduce<Copy<null>>(
+        (copy, [page, answer]) => withAnswer(copy, page, answer, {}, DOC),
+        from
+      )
+    const once = read(EMPTY_COPY)
+    expect(read(once)).toBe(once)
+    const moved = withAnswer(once, "a", [doc("a2", "2")], {}, DOC)
+    expect(moved.held.map((r) => `${r.id}@${String(r.v)}`)).toEqual([
+      "a2@2",
+      "b1@1",
+    ])
+  })
+
   it("doesn't show again what this phone let go", () => {
     const copy = withAnswer(EMPTY_COPY, "a", [doc("a1", "1")], {}, DOC)
     expect(view([], copy, ["a1"])).toEqual([])
@@ -297,6 +316,52 @@ describe("homeCopy", () => {
     // Nothing of what came back was kept under the pairing it was asked by.
     pairAs({ kind: "paired", id: "p1" })
     expect(copy.held()).toEqual([])
+  })
+
+  it("says how the last read ended, once to its readers until it differs, and nothing of one stopped here", async () => {
+    pairAs({ kind: "paired", id: "p1" })
+    let answers: Asked = { kind: "unreachable" }
+    const copy = copyOver({
+      asked: [],
+      release: () => undefined,
+      ask: () => Promise.resolve(answers),
+    })
+    let told = 0
+    const stop = copy.subscribe(() => {
+      told += 1
+    })
+    expect(copy.ended()).toBeNull()
+    await copy.refresh()
+    const away = copy.ended()
+    expect(away).toEqual({ kind: "away", passed: [], lacks: [] })
+    const before = told
+    await copy.refresh()
+    expect(copy.ended()).toBe(away)
+    expect(told).toBe(before)
+    answers = { kind: "answered", answer: { status: 404, body: "" } }
+    await copy.refresh()
+    expect(copy.ended()?.kind).toBe("older")
+    answers = {
+      kind: "answered",
+      answer: { status: 200, body: JSON.stringify({ records: [] }) },
+    }
+    await copy.refresh()
+    expect(copy.ended()?.kind).toBe("read")
+    // Stopped by the app going to the background: the last end stands.
+    const read = copy.ended()
+    answers = { kind: "unreachable" }
+    const stopped = copy.refresh()
+    front.now = false
+    await stopped
+    front.now = true
+    expect(copy.ended()).toBe(read)
+    // Another pairing's end is not this one's, and with no home there is no read.
+    pairAs({ kind: "paired", id: "p2" })
+    expect(copy.ended()).toBeNull()
+    pairAs({ kind: "unpaired" })
+    expect(copy.ended()?.kind).toBe("unpaired")
+    pairAs({ kind: "paired", id: "p1" })
+    stop()
   })
 
   it("keeps what it read for the next start", async () => {

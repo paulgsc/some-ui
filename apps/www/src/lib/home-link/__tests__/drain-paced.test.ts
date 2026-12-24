@@ -24,6 +24,7 @@ import type { HomeLinkState, Pairing } from "@/lib/home-link/model"
 import { writtenToSend } from "@/lib/home-link/reflections"
 import { createHomeLink } from "@/lib/home-link/runtime"
 import { digestOf, logToSend, readSent } from "@/lib/home-link/sent"
+import { NO_STUDIO } from "@/lib/home-link/studio-log"
 
 const BASE = "https://home.example/api/v1"
 const PAIRING = "p"
@@ -213,7 +214,7 @@ function practiceLane(
     Promise.resolve({ going: [], onPhone: () => true })
   const ports: DrainPorts = {
     sendRemovals: () => Promise.resolve(),
-    read: () => Promise.resolve({ local: [], kept: [] }),
+    read: () => Promise.resolve({ local: [], kept: [], cached: [] }),
     logGoing: () =>
       Promise.resolve(
         going.session === undefined
@@ -226,14 +227,16 @@ function practiceLane(
         sitting === undefined ||
         readSent(storage, PAIRING).studio[sitting.name] === digestOf(sitting)
       return Promise.resolve({
+        ...NO_STUDIO,
         sittings: held ? [] : [sitting],
-        reports: [],
       })
     },
     reflectionsGoing: () => writtenToSend([LINE], readSent(storage, PAIRING)),
     letGoHeld: () => undefined,
     promptsGoing: () => [],
     letGoHeldPrompts: () => undefined,
+    sessionNotesGoing: () => ({ going: [], onPhone: () => true }),
+    letGoHeldSessionNotes: () => undefined,
     hunchesGoing: () => [],
     hunchesAnswered: () => undefined,
     notesGoing: nothing,

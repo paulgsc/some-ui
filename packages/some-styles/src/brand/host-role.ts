@@ -3,15 +3,17 @@
  * gives it: two layers over a cast drawing, each a pure function of the
  * beat and t, drawn after the emotion's loop has posed the figure.
  *
- * - **A role has a look**, composed from three closed sets (C1540): a
- *   *theme* (a palette swap over the character's named colours), a
- *   *costume* (pieces worn on the character's anchors: a tie at the neck,
- *   a cap on the crown) and an optional *prop* held at its side (a
- *   clipboard, a microphone). Roles are keyed by character, so a role is a
- *   member of one character's set; today both have the same five. A new
- *   role is a new member of `ROLES` and an entry in `ROLE_LOOKS`; a new
- *   piece is a member of `COSTUME_PIECES` or `PROPS` and its drawing here,
- *   which the compiler asks for. Never a module of its own (C830).
+ * - **A role has a look**, composed from closed sets (C1540): a *theme* (a
+ *   palette swap over the character's named colours), a *costume* (pieces
+ *   worn on the character's anchors: a tie at the neck, a cap on the
+ *   crown), an optional *prop* held at its side (a clipboard, a
+ *   microphone) and an optional *stage* it plays on, held in its bubble
+ *   (the water, `./host-stage`). Roles are keyed by character, so a role is
+ *   a member of one character's set: both have the same five, and Mochi,
+ *   the owner, alone dives (#4177). A new role is a new member of `ROLES`
+ *   and an entry in `ROLE_LOOKS`; a new piece is a member of
+ *   `COSTUME_PIECES` or `PROPS` and its drawing here, which the compiler
+ *   asks for. Never a module of its own (C830).
  * - **A feeling has a colour** (C1541): some emotions tint the character
  *   (flushed when angry, pale when anxious, a glow when happy, wan when
  *   hungry). The tint is not a theme: it mixes the role's own colours
@@ -76,7 +78,7 @@ type SlotOf<C extends Who> = NamedColours[C]
  */
 export const ROLES = {
   "tin-owlet": ["default", "analyst", "coach", "fan", "presenter"],
-  mochi: ["default", "analyst", "coach", "fan", "presenter"],
+  mochi: ["default", "analyst", "coach", "fan", "presenter", "diver"],
 } as const satisfies Record<Who, ReadonlyArray<string>>
 
 export type RoleOf<C extends Who> = (typeof ROLES)[C][number]
@@ -98,12 +100,22 @@ export const COSTUME_PIECES = [
   "cap",
   "whistle",
   "scarf",
+  "air-tanks",
+  "dive-mask",
 ] as const
 export type CostumePiece = (typeof COSTUME_PIECES)[number]
 
 /** What a character can hold at its side. */
 export const PROPS = ["clipboard", "microphone", "pennant"] as const
 export type Prop = (typeof PROPS)[number]
+
+/**
+ * Where a character plays (#3591, #4177): a layer of its own around it, held
+ * in its bubble and drawn in `./host-stage`. A new stage is a member here
+ * and its drawing there, which the compiler asks for.
+ */
+export const STAGES = ["water"] as const
+export type Stage = (typeof STAGES)[number]
 
 /**
  * What a character hides behind (#3659): the owner's tapering voice as a
@@ -138,11 +150,12 @@ export const coverOf = (genre: Genre): Cover | null => GENRE_COVERS[genre]
  */
 export const HIDING_TINT = { toward: "#fff1a0", amount: 0.6 } as const
 
-/** A role's look: its theme, what it wears, and what it holds, if anything. */
+/** A role's look: its theme, what it wears, and what it holds and where it plays, if anything. */
 export type RoleLookOf<C extends Who> = {
   readonly theme: ThemeOf<C>
   readonly costume: ReadonlyArray<CostumePiece>
   readonly prop?: Prop
+  readonly stage?: Stage
 }
 
 /** Each character's roles, dressed (C1540): the owner's to move. */
@@ -162,6 +175,11 @@ export const ROLE_LOOKS: {
     coach: { theme: "field", costume: ["cap", "whistle"] },
     fan: { theme: "team", costume: ["scarf"], prop: "pennant" },
     presenter: { theme: "honey", costume: ["bow-tie"], prop: "microphone" },
+    diver: {
+      theme: "honey",
+      costume: ["air-tanks", "dive-mask"],
+      stage: "water",
+    },
   },
 }
 
@@ -434,8 +452,8 @@ export function mixHex(a: string, b: string, e: number): string {
 
 // ---- Costume and props: pieces worn on named anchors ----
 
-/** Where a piece is worn: the top of the head, the neck, and the side a hand holds at. */
-type Anchor = "crown" | "neck" | "hand"
+/** Where a piece is worn: the top of the head, the face, the neck, the back, and the side a hand holds at. */
+type Anchor = "crown" | "face" | "neck" | "back" | "hand"
 
 /** Each character's anchors in the 96 box, and how large a piece is drawn there. */
 const ANCHORS: {
@@ -446,12 +464,16 @@ const ANCHORS: {
   // The mochi's hexagon: its flat top at y 26, its mouth at 66, its right side at 74.
   mochi: {
     crown: { x: 48, y: 27, scale: 1 },
+    face: { x: 48, y: 57, scale: 1 },
+    back: { x: 48, y: 56, scale: 1 },
     neck: { x: 48, y: 70, scale: 0.8 },
     hand: { x: 75, y: 66, scale: 1 },
   },
   // The owlet's dome tops out at 16 between its tufts; its chest line is at 60.
   "tin-owlet": {
     crown: { x: 48, y: 18, scale: 1.05 },
+    face: { x: 48, y: 44, scale: 1 },
+    back: { x: 48, y: 52, scale: 1 },
     neck: { x: 48, y: 59.5, scale: 0.85 },
     hand: { x: 71, y: 66, scale: 0.95 },
   },
@@ -463,6 +485,8 @@ const PIECE_ANCHOR: Readonly<Record<CostumePiece, Anchor>> = {
   cap: "crown",
   whistle: "neck",
   scarf: "neck",
+  "air-tanks": "back",
+  "dive-mask": "face",
 }
 
 /** The cloth a costume is cut from, and the hand a prop is held by. */
@@ -472,12 +496,19 @@ type Cloth = {
   readonly hand: string
 }
 
+/** The mask's glass: wide at the eyes, narrower at the chin, clear of both. */
+const MASK_GLASS =
+  "M-12 -13.6H12Q20.4 -13.6 20 -4.6Q19.4 13.8 0 13.8Q-19.4 13.8 -20 -4.6Q-20.4 -13.6 -12 -13.6Z"
+
 const stroke = (width: number): Readonly<Record<string, string | number>> => ({
   stroke: INK,
   "stroke-width": width,
   "stroke-linejoin": "round",
   "stroke-linecap": "round",
 })
+
+/** The pieces worn behind the body, which hides the rest of them. */
+const BEHIND: ReadonlySet<CostumePiece> = new Set(["air-tanks"])
 
 /** Each piece, drawn about its anchor at 0 0. */
 const PIECES: Readonly<
@@ -584,7 +615,106 @@ const PIECES: Readonly<
       "stroke-width": 1.1,
     }),
   ],
+  "air-tanks": () => [tank(-27, -7), tank(27, 7)],
+  /**
+   * A mask over the whole face, its glass clear: the eyes, brows and mouth
+   * show and move under it. Its valve is at the lower right, where the
+   * breath leaves (`./host-stage`), with a hose over the shoulder.
+   */
+  "dive-mask": () => [
+    el("path", {
+      d: "M-26 -3Q-22 -5 -19 -4M26 -3Q22 -5 19 -4",
+      fill: "none",
+      stroke: DIVE.rubber,
+      "stroke-width": 4,
+      "stroke-linecap": "round",
+    }),
+    el("path", {
+      d: "M17 11Q30 13 29 -4Q28.4 -15 24.5 -21Q25 -27 30 -25",
+      fill: "none",
+      stroke: DIVE.rubber,
+      "stroke-width": 3,
+      "stroke-linecap": "round",
+    }),
+    el("path", {
+      d: MASK_GLASS,
+      fill: "#c8f1ff",
+      "fill-opacity": 0.16,
+      stroke: DIVE.rubber,
+      "stroke-width": 3.4,
+    }),
+    el("path", {
+      d: MASK_GLASS,
+      fill: "none",
+      stroke: DIVE.edge,
+      "stroke-width": 1.1,
+    }),
+    el("path", {
+      d: "M-15.5 -5L-10.5 -11.2M-15.6 0L-6.2 -11.6",
+      stroke: "#ffffff",
+      "stroke-width": 1.5,
+      "stroke-linecap": "round",
+      opacity: 0.55,
+    }),
+    el("circle", {
+      cx: 15,
+      cy: 11.5,
+      r: 4.2,
+      fill: DIVE.rubber,
+      ...stroke(0.7),
+    }),
+    el("path", {
+      d: "M12.8 10.4H17.2M12.8 12.6H17.2",
+      stroke: DIVE.edge,
+      "stroke-width": 0.9,
+      "stroke-linecap": "round",
+    }),
+  ],
 }
+
+/** The diver's own rubber, metal and glass, whatever its theme. */
+const DIVE = {
+  rubber: "#17324c",
+  edge: "#48c3d6",
+  metal: "#c9d3dc",
+  tank: "#e2574c",
+  tankShade: "#a8322c",
+} as const
+
+/** One air tank at its own tilt, its valve on top. */
+const tank = (x: number, tilt: number): CastNode =>
+  el("g", { transform: `translate(${num(x)} 0) rotate(${num(tilt)})` }, [
+    el("rect", {
+      x: -2,
+      y: -25,
+      width: 4,
+      height: 6,
+      rx: 1,
+      fill: DIVE.metal,
+      ...stroke(0.7),
+    }),
+    el("rect", {
+      x: -6.5,
+      y: -20,
+      width: 13,
+      height: 40,
+      rx: 6,
+      fill: DIVE.tank,
+      ...stroke(0.9),
+    }),
+    el("path", {
+      d: "M-6.5 -7H6.5M-6.5 9H6.5",
+      stroke: DIVE.tankShade,
+      "stroke-width": 2.4,
+    }),
+    el("path", {
+      d: "M-3.4 -14V14",
+      stroke: "#ffffff",
+      "stroke-width": 1.6,
+      "stroke-linecap": "round",
+      opacity: 0.45,
+    }),
+  ])
 
 /** The hand a prop is held by: a nub of the character's own colour. */
 const hand = (colour: string): CastNode =>
@@ -689,42 +819,60 @@ const HAND_SLOT: { readonly [C in Who]: SlotOf<C> } = {
   "tin-owlet": "mid",
 }
 
-/** What `who` wears and holds for `look`, as nodes for its figure. */
+/** What `who` wears and holds for `look`, as nodes for its figure: behind its body, and over it. */
 function dressing<C extends Who>(
   who: C,
   look: RoleLookOf<C>
-): ReadonlyArray<CastNode> {
+): {
+  readonly under: ReadonlyArray<CastNode>
+  readonly over: ReadonlyArray<CastNode>
+} {
   const own = paletteOf(who, HOME_THEME[who])
   const { accent, trim } = paletteOf(who, look.theme)
   const anchors = ANCHORS[who]
   const handSlot: SlotOf<C> = HAND_SLOT[who]
   const cloth: Cloth = { accent, trim, hand: own.slots[handSlot] }
-  const pieces = look.costume.map((piece) =>
-    worn(`costume-${piece}`, anchors[PIECE_ANCHOR[piece]], PIECES[piece](cloth))
-  )
-  return look.prop === undefined
-    ? pieces
-    : [
-        ...pieces,
+  const pieces = (behind: boolean): ReadonlyArray<CastNode> =>
+    look.costume
+      .filter((piece) => BEHIND.has(piece) === behind)
+      .map((piece) =>
         worn(
-          `prop-${look.prop}`,
-          anchors.hand,
-          PROP_DRAWINGS[look.prop](cloth)
-        ),
-      ]
+          `costume-${piece}`,
+          anchors[PIECE_ANCHOR[piece]],
+          PIECES[piece](cloth)
+        )
+      )
+  const held =
+    look.prop === undefined
+      ? []
+      : [
+          worn(
+            `prop-${look.prop}`,
+            anchors.hand,
+            PROP_DRAWINGS[look.prop](cloth)
+          ),
+        ]
+  return { under: pieces(true), over: [...pieces(false), ...held] }
 }
 
-/** `nodes` with `extra` drawn last inside every node named `part`. */
+/** `nodes` with `under` drawn first and `over` last inside every node named `part`. */
 const within = (
   nodes: ReadonlyArray<CastNode>,
   part: string,
-  extra: ReadonlyArray<CastNode>
+  extra: ReturnType<typeof dressing>
 ): ReadonlyArray<CastNode> =>
-  extra.length === 0
+  extra.under.length + extra.over.length === 0
     ? nodes
     : nodes.map((node) =>
         node.attrs["data-part"] === part
-          ? { ...node, children: [...(node.children ?? []), ...extra] }
+          ? {
+              ...node,
+              children: [
+                ...extra.under,
+                ...(node.children ?? []),
+                ...extra.over,
+              ],
+            }
           : node.children === undefined
             ? node
             : { ...node, children: within(node.children, part, extra) }

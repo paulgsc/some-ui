@@ -7,6 +7,8 @@
 import { openNodeSqlite } from "@/test-support/node-sqlite-driver"
 import { roomForTake, setStorageRoom, withRoom } from "@some-ui/voice-capture"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import type { ShelfCache } from "@/lib/device-backend/shelf-cache"
+import { shelfCache } from "@/lib/device-backend/shelf-cache"
 
 import { openDeviceBackend } from "@/lib/device-backend/backend"
 import {
@@ -257,6 +259,29 @@ describe("the shelf at the budget", () => {
   })
 })
 
+describe("Korean's shelf cached from home (#4277)", () => {
+  it("leaves on home what the phone, or the cache, has no room for", async () => {
+    const item = (key: string): Parameters<ShelfCache["keep"]>[1] => ({
+      key,
+      contentHash: key,
+      savedAt: "2026-12-23T09:00:00.000Z",
+    })
+    const cache = (quotaBytes: number): ShelfCache =>
+      shelfCache(() => Promise.resolve({ db, budget: { quotaBytes } }))
+    expect(await cache(1).keep("p1", item("big"), "x".repeat(50_000))).toBe(
+      false
+    )
+    const roomy = cache(100 * 1024 * 1024)
+    const body = "x".repeat(256 * 1024)
+    for (let i = 0; i < 20; i += 1)
+      expect(await roomy.keep("p1", item(`k${String(i)}`), body)).toBe(true)
+    expect(await roomy.keep("p1", item("more"), body)).toBe(false)
+    expect(await roomy.items("p1")).toHaveLength(20)
+    // Another pairing's is not this one's.
+    expect(await roomy.items("p2")).toEqual([])
+  })
+})
+
 describe("the phone's copy of home's rounds, dropped", () => {
   it("goes at the start that reaches migration 7", async () => {
     // A phone at migration 6: home's rounds copied, and a round's runs and a
@@ -280,7 +305,7 @@ describe("the phone's copy of home's rounds, dropped", () => {
     backend = await openDeviceBackend(db, () => NOW, budget)
 
     const version = await one(db, "PRAGMA user_version")
-    expect(version === null ? null : num(version, "user_version")).toBe(9)
+    expect(version === null ? null : num(version, "user_version")).toBe(10)
     const left = await db.all(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND (name LIKE 'leetype_round%' OR name = 'device_round_from_home')"
     )
@@ -304,7 +329,7 @@ describe("the phone's presence leases, dropped", () => {
     backend = await openDeviceBackend(db, () => NOW, budget)
 
     const version = await one(db, "PRAGMA user_version")
-    expect(version === null ? null : num(version, "user_version")).toBe(9)
+    expect(version === null ? null : num(version, "user_version")).toBe(10)
     const left = await db.all(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'presence_leases'"
     )
@@ -326,7 +351,7 @@ describe("the notice of rounds an earlier start removed, dropped", () => {
     backend = await openDeviceBackend(db, () => NOW, budget)
 
     const version = await one(db, "PRAGMA user_version")
-    expect(version === null ? null : num(version, "user_version")).toBe(9)
+    expect(version === null ? null : num(version, "user_version")).toBe(10)
     const left = await db.all(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'device_storage_notice'"
     )

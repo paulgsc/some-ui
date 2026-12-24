@@ -49,7 +49,11 @@ export const LivePlayer = ({
 }: LivePlayerProps): JSX.Element => {
   const configure = useOrchestratorStore((s) => s.configure)
   const start = useOrchestratorStore((s) => s.start)
-  const { state: stop, stops, hold } = useSessionStop(session.id)
+  const {
+    state: stop,
+    stops,
+    hold,
+  } = useSessionStop(session.id, session.createdAt)
   const closedAt = stop.kind === "closed" ? stop.stop : null
   // Until this mount's configure resolves, the app-wide store still holds
   // the previous session's terminal mode.

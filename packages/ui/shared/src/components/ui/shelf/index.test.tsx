@@ -83,3 +83,33 @@ it("removes only the row that was tapped, and says so where it changed while ask
   expect(shelf.remove).toHaveBeenCalledWith("cafe", "h")
   expect(await screen.findByText(/cafe has changed since/)).toBeTruthy()
 })
+
+it("says how many more wait, and nothing where none do", async () => {
+  const shelf = shelfOf()
+  render(<KeptShelf shelf={shelf} words={WORDS} />)
+  expect(await screen.findByText("1 / 20")).toBeTruthy()
+  cleanup()
+  const full: ShelfPort = {
+    ...shelf,
+    list: async () => ({ ...(await shelf.list()), waiting: 3 }),
+  }
+  render(<KeptShelf shelf={full} words={WORDS} />)
+  expect(await screen.findByText("1 / 20, 3 more waiting")).toBeTruthy()
+  cleanup()
+  // Listed past what it holds at most, they wait all the same.
+  const over: ShelfPort = {
+    ...full,
+    list: () =>
+      Promise.resolve({
+        items: Array.from({ length: 38 }, (_, i) => ({
+          key: `k${String(i)}`,
+          contentHash: "h",
+          savedAt: "2026-12-23T09:00:00.000Z",
+        })),
+        cap: 20,
+        waiting: 2,
+      }),
+  }
+  render(<KeptShelf shelf={over} words={WORDS} />)
+  expect(await screen.findByText("20 / 20, 20 more waiting")).toBeTruthy()
+})

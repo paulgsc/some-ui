@@ -21,15 +21,43 @@ to follow. The owner's own words behind every rule are on #2980.
    An essay is audio (a few are later picked to become video essays) unless it's a guide,
    where the owner must see what's said (a screen in the app, a command, logs). In a guide, give each step the owner pauses to take a `pause`
    card in the script, and each screen of the app a `walk` card (the section's "The look"
-   says how its walk is made). `record:explainer` ignores both without `--video`.
+   says how its walk is made), and give the guide's other lines something to look at: a real
+   screen or a plain list first, and a `key` card only for a statement worth remembering. A card stays
+   up over the lines after it. Tin Bird has no captions, so a line with nothing on screen is refused, as is
+   a card on a character's first line or on a chapter's opening line, which has the chapter's (the
+   doc's "What is on screen"). `record:explainer` ignores cards without `--video`.
    Then have a fresh agent retell the script, and fix what it can't ("Making one", "The
    retelling").
-4. **Make it:**
+4. **Review the script, before any voice** (the section's "The review"). Write the plan from the
+   goal line at step 1, before the script: what the essay sets out to do, and about 12 questions
+   with the facts that answer them. Then:
+
+   ```sh
+   pnpm --filter www review:essay --plan <dir>/plan.json --script <dir>/script.json \
+     --out <dir>/review.json --listener <a small model> --marker <a larger one>
+   ```
+
+   For a guide, or a script that plays the owner's own recordings, run step 5's command first, without
+   `--review` (a guide's with `--video`, and `--backgrounds` if it names any). It refuses a guide that
+   can't be staged and stops at the missing review with nothing voiced. If the script plays takes, it
+   hears them first and prints the folder their hearings are in: add that folder here as `--heard`.
+
+   Answer every finding in `<dir>/review.json` (`answer: {did, why}`): cut it, change it, or keep
+   it and say why. A line the owner asked for is kept, unless they say otherwise.
+   Deliver the review with the script (`<name>.review.json` in the work folder), and give the
+   scores, what you cut and what you kept in the report.
+
+5. **Make it:**
 
    ```sh
    pnpm --filter www record:explainer --episode <dir>/episode.json \
-     --script <dir>/script.json --work <dir>/work --name <episode>-v<n>
+     --script <dir>/script.json --work <dir>/work --name <episode>-v<n> \
+     --review <dir>/review.json
    ```
+
+   When the script plays the owner's own recordings (`mo` turns, the section's "Making one"), add
+   `--takes <folder>` with each `<take>.m4a`. Every recording of the owner's is a `mo` turn, never
+   a kept `sp` line, and a lone sniff in one is silenced in a copy first (the section says why).
 
    For a guide, get the voice right first, then add `--video` for `<name>.mp4`. Watch the
    frames of every scene at full size before you deliver it.
@@ -38,15 +66,15 @@ to follow. The owner's own words behind every rule are on #2980.
    line takes 4 to 6 times its length to say. Needs `DRIVE_SA_KEY_B64` for the owner's voice,
    whose take the cast file in Drive names (`podcast/reference/cast.json`).
 
-5. **Check every line's hearing.** For each `differs` line it prints, decide by the section's
+6. **Check every line's hearing.** For each `differs` line it prints, decide by the section's
    rule: reword a near-miss that changes the meaning and run again (only reworded lines are
    said again), and leave one that doesn't. The hearing is the only check a session has, so
    the report says no one has listened yet.
-6. **Deliver** to Drive `podcast/<episode>/`: the mp3 (or a guide's mp4), the notes (`text/markdown`) and the
-   script (`application/json`), conversion off. Read the `drive-sop` skill first; an mp3 over
+7. **Deliver** to Drive `podcast/<episode>/`: the mp3 (or a guide's mp4 and its subtitles, `<name>.srt`), the notes (`text/markdown`), the
+   script and its review (both `application/json`), conversion off. Read the `drive-sop` skill first; an mp3 over
    about 7 MB goes through its "A file too big for the connector". **Never** put the owner's
    reference, a line, the podcast or the mp3 in GitHub, in any form.
-7. **Report** to the owner: the goal line, the Drive links, the length, which lines were
+8. **Report** to the owner: the goal line, the Drive links, the length, which lines were
    reworded for the hearing, and any `differs` line left as it is and why.
 
 A rule that failed the essay (the owner's verdict, or what you found) is fixed in the section

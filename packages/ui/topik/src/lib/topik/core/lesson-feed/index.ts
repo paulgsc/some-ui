@@ -52,7 +52,7 @@ export type LessonItem = {
   /** `comedy`, `everyday`: a key `setGenreKo` names. */
   genre: string | undefined
   premise: string | undefined
-  /** Opened on this phone before. */
+  /** Opened before, on this phone or, as home says, another. */
   opened: boolean
   /** A scene's sets, read-aloud first; none for a drama, which plays. */
   sessions: ReadonlyArray<LessonSession>

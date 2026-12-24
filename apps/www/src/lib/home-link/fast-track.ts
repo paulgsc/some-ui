@@ -5,8 +5,9 @@
  * isn't kept waiting behind other takes, through the link's `keep` (LA8). It
  * sends nothing of the phone's but the note's id.
  */
+import { BUSY } from "@some-ui/core-utils"
 import { homeLink } from "./index"
-import { answered, BUSY } from "./while-busy"
+import { answered } from "./while-busy"
 
 export type FastTracked = "asked" | "notHeld" | "busy" | "unreachable"
 

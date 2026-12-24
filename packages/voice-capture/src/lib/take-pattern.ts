@@ -66,7 +66,8 @@
  *   playing: moving between the pages of one layout (Interview week's) is
  *   not leaving it.
  */
-import { assertNever } from "@some-ui/core-utils"
+import type { HomeWord, Keeps, RecordPlace } from "@some-ui/core-utils"
+import { assertNever, placeOf } from "@some-ui/core-utils"
 
 import { onPageVisibility } from "./page"
 import type { Player, WatchPage } from "./player"
@@ -170,8 +171,11 @@ export type TakePlace = "phone" | "going" | "refused" | "home" | "unknown"
  * nowhere stays `phone`: nothing here says it will go.
  */
 export type TakeKept =
-  /** On this phone alone. */
-  | { readonly place: "phone" }
+  /**
+   * On this phone alone. `soundless`: home held it, and answered since that it
+   * has no sound for it (OHS1), so one whose own sound left is gone.
+   */
+  | { readonly place: "phone"; readonly soundless?: true }
   /** On this phone, waiting to go home: its copy, or itself where there is no room for one. */
   | { readonly place: "going" }
   /** On this phone, home having said it won't take it, until it is tried again. */
@@ -185,6 +189,11 @@ export type TakeKept =
        * null when it heard before it noted when.
        */
       readonly since: string | null
+      /**
+       * Home, asked for its sound this launch, answered it has none (OHS1):
+       * one whose own sound has left this phone is said to be gone.
+       */
+      readonly soundless?: true
     }
 
 /** A take on this phone alone: where every take starts. */
@@ -226,8 +235,95 @@ export type PatternTake = {
    * only where this phone can reach it (LG1); absent while it is here.
    */
   readonly away?: true
-  /** Of one `away`: home has its sound no more either, so nothing plays it. */
+  /**
+   * Of one `away`: its store keeps that home let its sound go for good (IW14).
+   * What home answered this launch alone is `kept`'s; `isSoundless` reads both.
+   */
   readonly soundless?: true
+  /** The rule that keeps its audio here once home has it, where it isn't that it leaves on its own (LG1). */
+  readonly keeps?: Keeps
+}
+
+/**
+ * **OHS1 (promise): no row says a take is on home once home has answered it
+ * has no sound for it.**
+ *
+ * - _Claim:_ once the home that holds a take answers an ask for its sound that
+ *   it has none, and this phone's own has left, the take's row says its sound is gone rather
+ *   than that it is on home, and offers no Play, until home gives the sound or
+ *   the app starts again. Nothing is let go on that answer.
+ * - _Family:_ each list on the take pattern whose takes leave for home (the
+ *   desks, reflections, scene notes, soundbites, Studio's scenes, a game
+ *   week's bites), a Spoken card's part, and of what home lists (Takes; My data, which asks home
+ *   for its list again, where it is no more; #4328) × who asked
+ *   (its Play, a share, another screen) × home's answers in order (none, given,
+ *   none given at all) × the pairing changing (another home's word, HP1).
+ * - _Proof:_ `__tests__/take-view.test.ts`, www's `lib/home-link/__tests__`
+ *   (`voice-audio.test.ts`, `once-home-holds-it.test.ts`, and of the
+ *   soundbites `soundbite-place.test.tsx`), soundbites'
+ *   `lib/studio/__tests__/record-take.test.ts`;
+ *   of Takes and Spoken, soundbites' `components/take-library/index.test.tsx`
+ *   and www's `routes/__tests__/studio-spoken.test.tsx`.
+ * - _Tolerance:_ a Studio take that left under an
+ *   earlier pairing goes on saying so too: its project's stamp doesn't say
+ *   which home has it.
+ */
+export function isSoundless(
+  take: Pick<PatternTake, "away" | "kept" | "soundless">
+): boolean {
+  return (
+    take.away === true &&
+    (take.soundless === true ||
+      ((take.kept?.place === "home" || take.kept?.place === "phone") &&
+        take.kept.soundless === true))
+  )
+}
+
+/** What home has said of a take whose own row says `kept`. */
+function wordOf(kept: TakeKept, waits: boolean): HomeWord {
+  if (waits) return { says: "not-yet", until: "sent" }
+  switch (kept.place) {
+    case "home": {
+      return kept.soundless === true
+        ? { says: "lost" }
+        : { says: "has", since: kept.since }
+    }
+    case "going": {
+      return { says: "going" }
+    }
+    case "refused": {
+      return { says: "refused", because: null }
+    }
+    case "phone": {
+      return kept.soundless === true
+        ? { says: "lost" }
+        : { says: "not-yet", until: null }
+    }
+    case "unknown": {
+      return { says: "unread" }
+    }
+    default: {
+      return assertNever(kept)
+    }
+  }
+}
+
+/**
+ * Where a take is, as every record says it (`@some-ui/core-utils`' table,
+ * #4348); null for one on neither this phone nor home, whose row says no
+ * place, and for one deleted for good. One whose audio left is never said to
+ * be here, whatever `kept` can say of home now.
+ */
+export function placeOfTake(take: PatternTake): RecordPlace | null {
+  const { kept } = take
+  if (kept === null || take.deleted !== undefined) return null
+  if (isSoundless(take)) return { at: "gone" }
+  const away = take.away === true
+  return placeOf(
+    wordOf(kept, take.waits === true),
+    !away,
+    () => take.keeps ?? "leaving"
+  )
 }
 
 /** What plays: nothing, a take whose audio is being read, or a take playing. */

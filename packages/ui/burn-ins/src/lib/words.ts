@@ -196,6 +196,11 @@ export const WORDS = {
       about:
         "A dark panel per row: the task in plain type, its command in blue monospace, a muted note under it.",
     },
+    "key-v1": {
+      name: "Key phrase",
+      about:
+        "A key phrase or statement alone in the middle of the screen, as large as it fits.",
+    },
     "sheet-v2": {
       name: "Pause card",
       about:
@@ -297,6 +302,7 @@ export const WORDS = {
     | "terminal-v2"
     | "terminal-v3"
     | "sheet-v1"
+    | "key-v1"
     | "sheet-v2"
     | "legend-v1"
     | "rule-v1"

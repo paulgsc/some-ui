@@ -35,11 +35,13 @@ export const TAKE_CONVEYOR_WORDS = {
   /** Where a take stands, said on its row. */
   standing: (standing: TakeStanding): string => {
     const name = STATIONS[standing.station]
+    const since =
+      standing.at === null ? name : `${name} since ${dayAt(standing.at)}`
     const where = standing.going
       ? `${name}. Home hasn't taken this move yet.`
-      : standing.at === null
-        ? name
-        : `${name} since ${dayAt(standing.at)}`
+      : standing.unpicked === true
+        ? `${since}. It was ready for 30 days and no pickup took it, so home put it back. Move it to ${STATIONS["ready-for-pickup"]} to try again.`
+        : since
     const { missed } = standing
     if (missed === null) return where
     const to = STATIONS[missed.to]
