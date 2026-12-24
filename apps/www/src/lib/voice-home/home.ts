@@ -53,8 +53,10 @@
  *   the store it was recorded in, where that has its audio still. One whose
  *   audio is in neither is refused as gone only when home, asked for it by
  *   id, answers with a list that lacks it, or has answered it has no sound
- *   for it and not been heard to take it since (HLS1), and never while its store can't
- *   be read. Listed, its copy stops waiting and nothing more: a list names
+ *   for it and not been heard to take it since (HLS1), and never while its
+ *   store can't be read. Listed, its copy stops waiting, once home has taken
+ *   any set-aside mark owed for it, or answered that it can't read when it
+ *   was set aside (`422`, #4322), and nothing more: a list names
  *   no SHA-256, so it is not held on it. On any other answer it waits
  *   and is tried again next run, holding nothing behind it back, but for
  *   what ends the exchange as it does for a note sent: a `401`, a `429`, or
@@ -68,7 +70,8 @@
  *   it is said (the copy waiting, the copy pass's count, a game's row) × home's answer
  *   (listed, not listed, unreadable, refused, none; its sound lost before,
  *   HLS1) × the kind of note × the
- *   notes behind it × the pairing changing as home answers.
+ *   notes behind it × the pairing changing as home answers × a set-aside mark
+ *   owed for it or not, taken or not before the app closes.
  * - _Proof:_ the "VO5" tests in `__tests__/home.test.ts` and
  *   `__tests__/model.test.ts`, and in `lib/home-link/__tests__`
  *   `still-on-home.test.ts` (home's answers) and `voice-send.test.ts` (the
@@ -85,9 +88,11 @@
  *   its list can name one it has no sound for. Only Studio's and the
  *   soundbites' stores say they couldn't be read: another kind's record lost
  *   whole reads as empty, and a Rust Rounds take whose line names no card is
- *   not looked for, so either can be said gone with its audio here. One home lists, set aside
- *   with that mark still owed, can lose the mark where no store lists it any
- *   more (#4322).
+ *   not looked for, so either can be said gone with its audio here. A home
+ *   that lists one and neither takes nor refuses its set-aside mark leaves it waiting,
+ *   and the voice lane keeps its place ahead of the others (`goesFirst`) for
+ *   as long. One set aside after home listed it loses its mark if its row
+ *   leaves the phone before the next run, and so does one said to be gone.
  */
 import type {
   HomeCall,

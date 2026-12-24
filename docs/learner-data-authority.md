@@ -497,7 +497,7 @@ declared (checked by reading every call site and by the tests named).
   Studio takes home holds it knows Drive holds too, HF11, and sends, by one
   bodiless `PUT /voice-notes/:id/set-aside` per mark due in
   `lib/home-link/set-aside.ts`, home's set-aside mark for each note let go
-  on the phone that home holds, MIC2, and by one `PUT /ideas/:id` per
+  on the phone that home holds or listed (VO5), MIC2, and by one `PUT /ideas/:id` per
   Studio idea sent whole that home doesn't hold as it is, in
   `lib/home-link/ideas.ts`, ST26, and by one
   `PUT /studio/videos/:video/queued/:rev` per Studio video kept for home to
@@ -1196,7 +1196,8 @@ only from the lane's hook and the scene notes read for home only there
   word on which Studio takes Drive has, HF11, which does not change the
   run's end, then, whether or not the exchange failed (STEP1, core-utils'
   `steps`), one `markSetAside` over the store's `marks`, home's set-aside
-  mark for each note let go on the phone that home holds, MIC2, and one
+  mark for each note let go on the phone that home holds, or that it listed
+  as it was asked for it (VO5), whose copy then waits no more, MIC2, and one
   `sendVideos`, Studio's videos kept for home to make, ST33, and last asks home
   for each note its own store has lost the audio of (VO5); the run ends as
   the first of these that failed did, read with the pass's by `runEnd`), and a copy goes
@@ -1211,8 +1212,9 @@ only from the lane's hook and the scene notes read for home only there
   when storage refused it and then holds it nowhere), before the store
   writes the standing, writes nothing when it can't, and takes the mark
   back when that write fails. Whether home holds the note yet, and whether
-  the phone is paired, do not matter: `marksDue` sends a mark only once
-  home holds its note. So no exit that lets a held note go needs a check of
+  the phone is paired, do not matter: a mark goes only once
+  home holds its note or listed it (VO5), or its audio has left this phone
+  (`marksDue`). So no exit that lets a held note go needs a check of
   its own. The stores with Let go are spoken reflections, Jobs notes, scene
   notes, soundbites (through `soundbitesOweMarks`), and lens, LeetType
   and Rust Rounds takes (Rust Rounds' since its notes go home, RR6, `from`
@@ -1450,8 +1452,9 @@ was silent, so the run ended as if all had gone.
 - _Tolerance:_ a pass under way when Send now is pressed is the one the run
   waits on, so a note changed during it is counted by the next run. A copy
   whose audio is gone counts as waiting until home answers whether it has
-  the recording (VO5), and its row, where it still has one, until the copy
-  pass after that.
+  the recording and, where it does, takes or refuses any set-aside mark
+  owed for it (VO5); and so does its row, where it still has one, until the
+  copy pass after that.
 
 ### LA15: a paired phone drains what it keeps to home on its own, at the moments its person is using the app
 
