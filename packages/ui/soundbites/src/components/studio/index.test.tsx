@@ -1,13 +1,14 @@
 import { inMemoryStorage } from "@some-ui/core-utils"
 import { REVIEW_SCHEMA } from "@some-ui/video-render"
 import { parseEpisode } from "@some-ui/video-render/testing"
-import type { Playback } from "@some-ui/voice-capture"
+import type { HomeHolds, Playback } from "@some-ui/voice-capture"
 import { TAKE_WORDS } from "@some-ui/voice-capture"
 import { simulatedMicrophone, SPEAKING } from "@some-ui/voice-capture/testing"
 import type { StudioProps } from "@soundbites/components/studio"
 import { Studio } from "@soundbites/components/studio"
 import { SpokenNote } from "@soundbites/components/studio/spoken-note"
 import { episodeProjectOf } from "@soundbites/fixtures"
+import { soundbiteAudioFrom, soundbitesAtHome } from "@soundbites/lib/home-held"
 import { takesAtHome } from "@soundbites/lib/project/at-home"
 import { memoryProjectStore } from "@soundbites/lib/project/memory-store"
 import type { Project } from "@soundbites/lib/project/model"
@@ -434,6 +435,51 @@ describe("Studio", () => {
     expect(await screen.findByText(W.letGo.driveLeft)).toBeInTheDocument()
     expect(memory.audio.has("held:t1")).toBe(false)
     expect(keptLetGo(() => storage).read()).toBe("drive")
+  })
+
+  it("OHS1: says a scene's take has no sound left once home answers so, with no Play of it", async () => {
+    const video = newProject("gone", {
+      author: "claude",
+      message: "Primer",
+      at: "2026-10-29T09:00:00.000Z",
+      cutList: cutListOf(primer()),
+      primer: primer(),
+    }).project
+    const [shot] = cutListOf(primer()).shots
+    if (shot === undefined) throw new Error("the primer has no scene")
+    const left: Project = {
+      ...video,
+      takes: [
+        {
+          id: "t1",
+          shot: shot.id,
+          recordedAt: "2026-10-29T09:05:00.000Z",
+          durationMs: 4_000,
+          mimeType: "audio/webm",
+          keptBy: ["home"],
+          onPhone: false,
+        },
+      ],
+      chosen: { [shot.id]: "t1" },
+    }
+    let lacks = false
+    soundbiteAudioFrom(
+      () => Promise.resolve(null),
+      undefined,
+      () => lacks
+    )
+    setup(undefined, [left])
+    fireEvent.click(await screen.findByRole("button", { name: /^Record/ }))
+    const play = await screen.findByRole("button", {
+      name: TAKE_WORDS.rowLabel(TAKE_WORDS.play, 4_000),
+    })
+    expect(play).toBeEnabled()
+    // As the home link says it: what home holds is told again.
+    lacks = true
+    act(() => soundbitesAtHome(() => (): HomeHolds => "held"))
+    expect(play).toBeDisabled()
+    expect(play.closest("li")).toHaveTextContent(TAKE_WORDS.place.soundless)
+    soundbiteAudioFrom(() => Promise.resolve(null))
   })
 
   it("shows a choice it can't read as neither, though home holds nothing, and asks for it again (#4304)", async () => {

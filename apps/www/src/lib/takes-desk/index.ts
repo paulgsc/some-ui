@@ -136,13 +136,10 @@ type DeskShelf = {
    */
   readonly letGoDeleted: (deleted: ReadonlySet<string>) => Promise<void>
   /**
-   * Where a take whose audio is not on this phone is heard from: home's; and
-   * whether home answered that it has no sound for one.
+   * Where a take whose audio is not on this phone is heard from: home's. One
+   * home answers it has no sound for says so by `keptWhere` (OHS1).
    */
-  readonly audioFrom: (
-    back: (id: string) => Promise<Blob | null>,
-    none?: (id: string) => boolean
-  ) => void
+  readonly audioFrom: (back: (id: string) => Promise<Blob | null>) => void
   /** Home has the sound of these no more, though it held them: their rows say so. */
   readonly soundless: (ids: ReadonlyArray<string>) => void
   /**
@@ -325,7 +322,7 @@ function desk<R extends Runtime>(
     // Through the runtime, so a screen showing the takes sees them go.
     drop: (ids) => phone().letGo(ids),
   })
-  /** Those a Play was answered so of, or the list had no room to say it of: for this launch. */
+  /** Those the list had no room to say it of: for this launch. */
   const gone = new Set<string>()
   const takes: DeskList = {
     ...list,
@@ -405,21 +402,8 @@ function desk<R extends Runtime>(
     },
     letGo: audio.letGo,
     letGoDeleted: audio.letGoDeleted,
-    audioFrom: (next, none): void => {
-      back = async (id): Promise<Blob | null> => {
-        const blob = await next(id)
-        // Home held it, and answers it has no sound for it now. Not kept: a
-        // home put back can have it again, so the next launch asks anew.
-        if (
-          blob === null &&
-          none?.(id) === true &&
-          where(id).place === "home"
-        ) {
-          gone.add(id)
-          runtime?.recount()
-        }
-        return blob
-      }
+    audioFrom: (next): void => {
+      back = next
     },
     soundless,
     setAsideSent: (id, at) => setAsideWhere(id, at, sent),

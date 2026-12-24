@@ -15,7 +15,7 @@ import type {
   TakePatternSnapshot,
   TakePlace,
 } from "./take-pattern"
-import { discards } from "./take-pattern"
+import { discards, isSoundless } from "./take-pattern"
 
 /** The last stretch of a take, when the button warns that time is nearly up. */
 export const NEARLY_UP_MS = 10_000
@@ -265,9 +265,7 @@ export function takeItemView(
       take,
       playing: playing(take),
       canPlay:
-        quiet &&
-        take.soundless !== true &&
-        (options.play === "each" || at === 0),
+        quiet && !isSoundless(take) && (options.play === "each" || at === 0),
       unplayable: snapshot.unplayable === take.id,
       canRedo: quiet,
       canLetGo: quiet && options.letGo !== "none",
@@ -277,7 +275,7 @@ export function takeItemView(
     earlier: earlier.map((take) => ({
       take,
       playing: playing(take),
-      canPlay: quiet && take.soundless !== true && options.play === "each",
+      canPlay: quiet && !isSoundless(take) && options.play === "each",
       unplayable: snapshot.unplayable === take.id,
       canRedo: false,
       canLetGo: false,
