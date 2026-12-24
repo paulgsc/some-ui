@@ -107,8 +107,8 @@ export type Take = {
   deletedAt?: number
   /**
    * True once home said it let its recording go: an interview take's, as its
-   * week closed (C560), or, for a launch, one it answered it has no sound for. Its row says so, and
-   * it plays from nowhere.
+   * week closed (C560). Its row says so, and it plays from nowhere. One home
+   * only answers it has no sound for says so by where it is kept (OHS1).
    */
   soundless?: true
 }

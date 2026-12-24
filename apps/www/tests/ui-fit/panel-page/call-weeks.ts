@@ -8,7 +8,7 @@ import {
 } from "@some-ui/video-render"
 import type { CallWeek } from "@some-ui/video-render"
 
-import { edited as editedBy, grown as grownBy, prose } from "./grown"
+import { edited as editedBy, grown as grownBy, once, prose } from "./grown"
 
 /**
  * The weeks `../call-fit.spec.ts` draws (CF1), beside the one it hands the
@@ -73,7 +73,7 @@ const grown = (
   })
 
 /** Each free text of the sample's items, each grown to its limit. */
-export function atTheLimit(): ReadonlyArray<CallWeek> {
+export const atTheLimit = once((): ReadonlyArray<CallWeek> => {
   const base = sample()
   return [
     grown(base, (w, words) => {
@@ -102,4 +102,4 @@ export function atTheLimit(): ReadonlyArray<CallWeek> {
       for (const batch of w.done) batch.title = words
     }),
   ]
-}
+})

@@ -5,7 +5,8 @@
  *
  * Each gives way to whatever else the phone keeps when its storage is full
  * (core-utils' `givesWay`): home still holds what a copy did, and it is read
- * again from the start, a session list `A_READ` at a time (`./listed-copy`).
+ * again from the start, a session list `A_READ` at a time (`./listed-copy`);
+ * of the work tracker's weeks, only those its lane still asks for.
  * `./lanes`, which the app's shell loads, names them so before any screen
  * that keeps a copy is opened.
  */
@@ -42,9 +43,21 @@ export const COPIES = {
     bytes: 512 * 1024,
     holds: "newest",
   },
+  shelf: {
+    key: "some-ui:shelf-home-copy",
+    // Home's list alone: twenty items of a couple of hundred bytes, with room.
+    bytes: 16 * 1024,
+    holds: "newest",
+  },
   roundLog: {
     key: "some-ui:rust-rounds.home-copy",
     bytes: 512 * 1024, // C2852
+    holds: "newest",
+  },
+  workWeeks: {
+    key: "some-ui:rust-rounds.work-weeks",
+    // About 190 spans: the open week with room to spare, and those before it.
+    bytes: 64 * 1024,
     holds: "newest",
   },
 } as const satisfies Readonly<Record<string, PhoneCopy>>

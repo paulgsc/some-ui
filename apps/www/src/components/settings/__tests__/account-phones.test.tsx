@@ -18,6 +18,7 @@ import { afterEach, describe, expect, it } from "vitest"
 
 import { refusalOf } from "@/lib/auth/phones/home"
 import type { Phone } from "@/lib/auth/phones/model"
+import type { RunningSeen } from "@/lib/auth/phones/running-words"
 import type { PhonesPorts } from "@/lib/auth/phones/runtime"
 import { createPhones } from "@/lib/auth/phones/runtime"
 import { FileHostResponseError } from "@/lib/file-host-config/client"
@@ -73,8 +74,15 @@ const PIXEL: Phone = {
   pairedOn: "2026-11-03",
   name: "Pixel",
   renewedAt: Date.UTC(2026, 10, 17, 9),
+  running: null,
 }
-const OLD: Phone = { id: "b", pairedOn: null, name: null, renewedAt: 1 }
+const OLD: Phone = {
+  id: "b",
+  pairedOn: null,
+  name: null,
+  renewedAt: 1,
+  running: null,
+}
 
 const list = (): HTMLElement =>
   screen.getByRole("list", { name: "Paired phones" })
@@ -92,6 +100,55 @@ describe("the lan web's paired phones", () => {
     expect(screen.getByText("Paired Nov 3 · Used Nov 17 or later")).toBeTruthy()
     expect(screen.getByText(/^Paired before home kept the day · /)).toBeTruthy()
     expect(home.asked).toEqual(["list"])
+  })
+
+  it("says how each phone is running, and which has the older app", async () => {
+    const seen: RunningSeen = {
+      build: "3a6669cb".padEnd(40, "0"),
+      builtAt: "2026-12-23T12:00:00Z",
+      waiting: { "voiceNotes:game": 78, practiceSessions: 1 },
+      refused: {},
+      uncounted: [],
+      room: { usedPercent: 30, notKept: [] },
+      off: [],
+      failures: {},
+      changedOn: "2026-12-24",
+    }
+    const home = fakeHome([
+      { ...PIXEL, running: seen },
+      {
+        ...OLD,
+        running: {
+          ...seen,
+          build: "b".repeat(40),
+          builtAt: "2026-12-24T12:00:00Z",
+          waiting: {},
+        },
+      },
+      { ...OLD, id: "c", name: "Tablet" },
+    ])
+    render(<AccountPhones make={() => createPhones(home.ports)} />)
+    const row = (name: string): HTMLElement => {
+      const found = within(list()).getByText(name).closest("li")
+      if (found === null) throw new Error(`no row for ${name}`)
+      return found
+    }
+    await screen.findByText("Pixel")
+    expect(
+      within(row("Pixel")).getByText(
+        /^App version 3a6669c, older than on another of your phones$/
+      )
+    ).toBeTruthy()
+    expect(
+      within(row("Pixel")).getByText(
+        "Waiting to come home: 78 game bites and 1 finished session."
+      )
+    ).toBeTruthy()
+    expect(row("Unnamed phone").textContent).not.toMatch(/older/)
+    expect(
+      within(row("Unnamed phone")).getByText("Nothing waits to come home.")
+    ).toBeTruthy()
+    expect(within(row("Tablet")).getByText(/hasn't said which/)).toBeTruthy()
   })
 
   it("signs a phone out only after the confirm, and updates the list", async () => {

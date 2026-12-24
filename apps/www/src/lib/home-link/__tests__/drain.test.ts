@@ -12,6 +12,7 @@ import type { KoreanEntry } from "@some-ui/topik"
 import { memoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
 import { describe, expect, it } from "vitest"
 
+import type { Kept } from "@/lib/device-backend/handlers/shelf"
 import { SyncStoppedError } from "@/lib/device-backend/home-sync"
 import { FileHostUnreachableError } from "@/lib/file-host-config"
 import { FileHostResponseError } from "@/lib/file-host-config/client"
@@ -24,6 +25,8 @@ import { notesOnPhone } from "@/lib/home-link/notes"
 import type { KeyedGoing } from "@/lib/home-link/sent"
 import { digestOf, markOffered, readSent, SENT_KEY } from "@/lib/home-link/sent"
 import { HomeUnansweredError } from "@/lib/home-link/shelf"
+import type { StudioGoing } from "@/lib/home-link/studio-log"
+import { NO_STUDIO } from "@/lib/home-link/studio-log"
 import type { PendingHunch } from "@/lib/shop-home/outbox"
 import type { CopyResult } from "@/lib/tenant/sessions-copy"
 import { SessionNotFoundError } from "@/lib/tenant/sessions-repository"
@@ -44,8 +47,8 @@ const session = (
 ): SessionRecord => sessionRecord({ id, updatedAt, status })
 
 const KEPT = [
-  { activity: "topik", key: "a", body: '{"a":1}' },
-  { activity: "leetype", key: "b", body: "[]" },
+  { activity: "topik", key: "a", body: '{"a":1}', savedAt: "t" },
+  { activity: "leetype", key: "b", body: "[]", savedAt: "t" },
 ]
 
 /** One sitting of Studio's time log, just opened, and its answer. */
@@ -84,7 +87,7 @@ const copied = (n: number): CopyResult => ({
 function setup(
   over: {
     local?: ReadonlyArray<SessionRecord>
-    kept?: ReadonlyArray<{ activity: string; key: string; body: string }>
+    kept?: ReadonlyArray<Kept>
     answers?: Array<HomeAnswer>
     copy?: DrainPorts["copy"]
     log?: DrainPorts["logGoing"]
@@ -110,6 +113,9 @@ function setup(
   const copies: Array<Array<string>> = []
   const answers = over.answers ?? []
   const send: HomeCall = (method, path) => {
+    // Home's shelf, read before anything is sent there: nothing on it.
+    if (method === "GET" && path.startsWith("/shelf/"))
+      return Promise.resolve({ status: 200, body: '{"items":[]}' })
     expect(method).toBe("PUT")
     puts.push(path)
     return Promise.resolve(
@@ -117,6 +123,7 @@ function setup(
     )
   }
   const ports: DrainPorts = {
+    sendRemovals: (): Promise<void> => Promise.resolve(),
     read: () =>
       Promise.resolve({
         local: over.local ?? [session("s1", "t1"), session("s2", "t1")],
@@ -124,9 +131,7 @@ function setup(
       }),
     logGoing: over.log ?? ((): Promise<Array<never>> => Promise.resolve([])),
     studioGoing:
-      over.studio ??
-      ((): Promise<{ sittings: []; reports: [] }> =>
-        Promise.resolve({ sittings: [], reports: [] })),
+      over.studio ?? ((): Promise<StudioGoing> => Promise.resolve(NO_STUDIO)),
     reflectionsGoing: over.reflections ?? ((): Array<never> => []),
     letGoHeld: over.letGoHeld ?? ((): void => undefined),
     promptsGoing: over.prompts ?? ((): Array<never> => []),
@@ -283,13 +288,28 @@ describe("the drain", () => {
     let stopped = false
     const sendThenStop: HomeCall = (method, path, body) => {
       if (stopped) return Promise.reject(new SyncStoppedError())
-      stopped = true
+      // At the first item sent: home's list, read before it, isn't one.
+      stopped = method === "PUT"
       return send(method, path, body)
     }
     await expect(drainHome(sendThenStop, ports)).rejects.toBeInstanceOf(
       SyncStoppedError
     )
     expect(puts).toEqual(["/shelf/topik/a"])
+  })
+
+  it("sends nothing to Korean's shelf when its list can't be read, and goes on with the rest", async () => {
+    const { ports, puts } = setup({ local: [] })
+    const unlisted: HomeCall = (method, path) => {
+      if (method === "PUT") puts.push(path)
+      return Promise.resolve({ status: 500, body: "" })
+    }
+    await expect(drainHome(unlisted, ports)).resolves.toEqual({
+      kind: "failed",
+      why: "refused",
+    })
+    expect(puts).toEqual(["/shelf/leetype/b"])
+    expect(readSent(ports.storage, PAIRING).shelf).toEqual({})
   })
 
   it("starts from nothing under another pairing", async () => {
@@ -353,8 +373,16 @@ function fullHome(
   const calls: Array<[string, string]> = []
   const send: HomeCall = (method, path, body) => {
     calls.push([method, path])
-    if (path.startsWith("/shelf/") || path.startsWith("/studio/friction/")) {
+    if (method === "GET" && path.startsWith("/shelf/"))
+      return Promise.resolve({ status: 200, body: '{"items":[]}' })
+    if (path.startsWith("/shelf/"))
       return Promise.resolve({ status: 200, body: '{"change":"kept"}' })
+    if (path.startsWith("/studio/friction/")) {
+      const report: unknown = JSON.parse(typeof body === "string" ? body : "{}")
+      return Promise.resolve({
+        status: 200,
+        body: JSON.stringify({ change: "added", report }),
+      })
     }
     return logs.send(method, path, body)
   }
@@ -443,14 +471,19 @@ describe("the drain's LeetType and Studio parts", () => {
   it("sends LeetType and Studio when home's shelf is full, then says the shelf was", async () => {
     const h = fullHome()
     const shelfFull: HomeCall = (method, path, body) =>
-      path.startsWith("/shelf/")
+      method === "PUT" && path.startsWith("/shelf/")
         ? Promise.resolve({ status: 409, body: "" })
         : h.send(method, path, body)
     const { ports } = setup({
       local: [],
       kept: [KEPT[0]],
       log: () => Promise.resolve([leetypeSession("a")]),
-      studio: () => Promise.resolve({ sittings: [SITTING], reports: [REPORT] }),
+      studio: () =>
+        Promise.resolve({
+          ...NO_STUDIO,
+          sittings: [SITTING],
+          reports: [REPORT],
+        }),
     })
     await expect(drainHome(shelfFull, ports)).resolves.toEqual({
       kind: "failed",
@@ -463,7 +496,7 @@ describe("the drain's LeetType and Studio parts", () => {
     const sent = readSent(ports.storage, PAIRING)
     expect(sent.shelf).toEqual({})
     expect(Object.keys(sent.leetype)).toEqual(["a"])
-    expect(Object.keys(sent.studio)).toHaveLength(2)
+    expect(Object.keys(sent.studio)).toEqual([SITTING.name])
   })
 
   it("puts LeetType after a clean sessions copy and shelf, and remembers what home read back", async () => {
@@ -474,7 +507,10 @@ describe("the drain's LeetType and Studio parts", () => {
       log: () => Promise.resolve([leetypeSession("a")]),
     })
     await expect(drainHome(h.send, ports)).resolves.toEqual({ kind: "synced" })
-    expect(h.calls[0]?.[1]).toBe("/shelf/topik/a")
+    expect(h.calls.slice(0, 2)).toEqual([
+      ["GET", "/shelf/topik"],
+      ["PUT", "/shelf/topik/a"],
+    ])
     expect(logPuts(h.calls)).toEqual([
       "/leetype/sessions/a/events/a-1",
       "/leetype/sessions/a/events/a-2",
@@ -490,7 +526,12 @@ describe("the drain's LeetType and Studio parts", () => {
       local: [],
       kept: [],
       log: () => Promise.resolve([leetypeSession("a")]),
-      studio: () => Promise.resolve({ sittings: [SITTING], reports: [REPORT] }),
+      studio: () =>
+        Promise.resolve({
+          ...NO_STUDIO,
+          sittings: [SITTING],
+          reports: [REPORT],
+        }),
     })
     await expect(drainHome(h.send, ports)).resolves.toEqual({ kind: "synced" })
     expect(
@@ -504,7 +545,6 @@ describe("the drain's LeetType and Studio parts", () => {
     ])
     expect(readSent(ports.storage, PAIRING).studio).toEqual({
       [SITTING.name]: digestOf(SITTING),
-      [`report:${REPORT.id}`]: expect.any(String),
     })
   })
 

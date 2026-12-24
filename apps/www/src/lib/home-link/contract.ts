@@ -148,6 +148,14 @@ export type HomeLink = {
    */
   look: (path: string) => Promise<Run<HomeAnswer>>
   /**
+   * One `PUT` of `body` to the paired home with the key, on the drain's turn
+   * of the pace and holding no activity, so it goes beside a lane that is
+   * stuck and takes no screen's or tap's place (#4345). Only `./running`
+   * calls it. `refused` when unpaired, forgotten or pairing; `stopped` when
+   * its turn was let go; throws when home doesn't answer or is held away.
+   */
+  tell: (path: string, body: string) => Promise<Run<HomeAnswer>>
+  /**
    * Calls `listener` each time a request with the credential is answered
    * not found other than as home's JSON error, which is how home answers a
    * route it doesn't have (`./serves`); returns an unsubscribe.

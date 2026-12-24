@@ -69,6 +69,9 @@ export function onNotKept(listener: (thing: NotKept) => void): () => void {
   }
 }
 
+/** What this device wouldn't keep since the app opened, each once. */
+export const notKeptSoFar = (): ReadonlyArray<NotKept> => [...told]
+
 /** This device wouldn't keep `thing`: logged, and told to the person. */
 export function reportNotKept(thing: NotKept): void {
   if (TOLD[thing] === "once" && told.has(thing)) return

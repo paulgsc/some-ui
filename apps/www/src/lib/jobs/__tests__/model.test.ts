@@ -383,6 +383,35 @@ describe("a file home refused", () => {
       refused
     )
   })
+
+  it("forgets what home refused once under each other version of home (RFA1)", () => {
+    const log = record(opened, { type: "taken", ...ref() })
+    const id = log.log[0]?.id ?? ""
+    const refuse = (state: JobsState): JobsState =>
+      step(
+        step(state, {
+          type: "home-answered",
+          held: [],
+          refused: [{ id, why: "x" }],
+        }),
+        { type: "file-refused", name: "decisions-1.json" }
+      )
+    const before = refuse(log)
+    const heard = step(before, { type: "home-is", version: "43" })
+    expect(heard.home).toMatchObject({
+      refused: [],
+      refusedFiles: [],
+      refusedBy: "43",
+    })
+    expect(heard.log).toBe(before.log)
+    const again = refuse(heard)
+    expect(step(again, { type: "home-is", version: "43" })).toBe(again)
+    expect(again.home.refused).toHaveLength(1)
+    expect(step(again, { type: "home-is", version: "44" }).home).toMatchObject({
+      refused: [],
+      refusedFiles: [],
+    })
+  })
 })
 
 describe("progressOf", () => {

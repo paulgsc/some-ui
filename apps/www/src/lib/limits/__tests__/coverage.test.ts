@@ -59,6 +59,8 @@ const NOT_SHOWN: Readonly<Record<string, string>> = {
   [`${COPY_KEYS}#COPIES.leetype`]: COPY,
   [`${COPY_KEYS}#COPIES.studySessions`]: COPY,
   [`${COPY_KEYS}#COPIES.roundLog`]: COPY,
+  [`${COPY_KEYS}#COPIES.workWeeks`]: COPY,
+  [`${COPY_KEYS}#COPIES.shelf`]: COPY,
   "apps/www/src/lib/clock/record.ts#WORD_MAX":
     "Home's own bound on one word of a Clock record (paulgsc/server MAX_WORD_UNITS): an id, a mode's path, and a mode's name, said by the refusal that meets it (MODE_WORDS, long-name). A bound on one word, not on how much is kept.",
   "apps/www/src/lib/clock/mode-basket.ts#RING_MAX":

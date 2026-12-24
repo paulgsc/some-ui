@@ -225,6 +225,15 @@ export type Heard =
   | { readonly hearing: "unheard" }
 
 /**
+ * Why nothing can be written from `what` yet: the live transcripts hold no
+ * words for it. Home may not have heard it, or its words left the mailbox
+ * after 30 days (paulgsc/server#850), and then the routine asks for them back
+ * (ROUTINE.md, `waiting`).
+ */
+export const noWordsFor = (what: string): string =>
+  `the mailbox has no words for ${what}: home hasn't heard it yet, or they left after 30 days`
+
+/**
  * What home heard in each note, by the note's id: the transcript with the
  * highest `<n>` (compared as a number), since a better model's goes under a
  * new name. A file whose body isn't a transcript of the note its name carries

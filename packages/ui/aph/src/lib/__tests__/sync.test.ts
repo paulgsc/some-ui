@@ -152,6 +152,18 @@ describe("an exchange with home", () => {
     expect(home.requests).toEqual(["GET /aph"])
   })
 
+  it("counts a refused entry among the unsent, beside one still waiting (WOR1)", async () => {
+    const store = keptOnHome()
+    const home = fakeHome({
+      refuse: new Set(["b"]),
+      fail: (n) => (n === 3 ? new Stopped() : null),
+    })
+    await expect(exchangeWithHome(store, home.send)).rejects.toBeInstanceOf(
+      Stopped
+    )
+    expect(store.where()).toMatchObject({ unsent: 2, refused: [{ id: "b" }] })
+  })
+
   it("lets go of nothing when home does not answer", async () => {
     const store = keptOnHome()
     const home = fakeHome({ fail: () => new Error("no route to host") })
