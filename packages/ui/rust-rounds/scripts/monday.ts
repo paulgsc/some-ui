@@ -91,8 +91,8 @@ async function pull(dir: string): Promise<void> {
     .at(-1)
   const weeks =
     index === undefined ? [] : indexWeeks(await get(mailbox, "index", index))
-  for (const week of weeks) {
-    await writeFile(join(dir, "records", `${week.week}.json`), jsonText(week))
+  for (const { week, record } of weeks) {
+    await writeFile(join(dir, "records", `${week}.json`), jsonText(record))
   }
   let briefCount = 0
   for (const item of await list(mailbox, "brief")) {
@@ -119,7 +119,7 @@ async function pull(dir: string): Promise<void> {
     heard += 1
   }
   console.log(
-    `pulled ${briefCount} weeks, essays and answers, ${weeks.length} final records${index === undefined ? " (home has put no Rust Rounds index yet)" : ""}, ${heard} transcripts of ${wanted.size} notes`
+    `pulled ${briefCount} weeks, essays and answers, ${weeks.length} records${index === undefined ? " (home has put no Rust Rounds index yet)" : ""}, ${heard} transcripts of ${wanted.size} notes`
   )
 }
 
@@ -212,6 +212,10 @@ async function prepareIn(
     [
       `essays to write: ${bundle.essays.map((e) => e.week).join(", ") || "none"}`,
       ...bundle.waiting.map((w) => `waiting: ${w.week}, ${w.why}`),
+      ...bundle.gone.map(
+        (week) =>
+          `won't be written: ${week}, as home's index no longer lists its record`
+      ),
       ...(bundle.next?.focus ?? []).map((f) => `focus to fold: ${f.line}`),
       ...(bundle.next?.notFolded ?? []).map(
         (f) => `focus for a later Monday: ${f.line}`
