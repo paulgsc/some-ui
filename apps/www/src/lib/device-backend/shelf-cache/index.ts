@@ -10,6 +10,8 @@
  * pairing whose home listed it; what another pairing cached and this one's
  * home lacks waits here too while the phone's own twenty are full.
  */
+import { createListeners } from "@some-ui/core-utils"
+
 import { DEVICE_SUBJECT } from "@/lib/device-backend/common"
 import { SHELF_CAP } from "@/lib/device-backend/handlers/shelf"
 import type { DeviceContext } from "@/lib/device-backend/router"
@@ -42,6 +44,11 @@ export async function everyCached(
   const rows = await db.all("SELECT key FROM device_shelf_copy ORDER BY key")
   return rows.map((row) => `${ACTIVITY}/${text(row, "key")}`)
 }
+
+const ownMoves = createListeners()
+
+/** Hears the phone's own kept items change by one moving to the cache, or back from it. */
+export const onOwnMoved = ownMoves.add
 
 export type ShelfCache = {
   /** What it holds under `pairing`. */
@@ -92,7 +99,8 @@ export function shelfCache(
       for (const row of others) {
         const item = itemOf(row)
         const at = [text(row, "pairing"), item.key]
-        const into = holds(item)
+        const isHeld = holds(item)
+        const into = isHeld
           ? {
               sql: `${INTO} SELECT ?, key, content_hash, saved_at, body FROM device_shelf_copy WHERE pairing = ? AND key = ?`,
               params: [pairing, ...at],
@@ -120,14 +128,16 @@ export function shelfCache(
                 SHELF_CAP,
               ],
             }
-        await db.transaction(async () => {
+        const isMoved = await db.transaction(async () => {
           const { changes } = await db.run(into.sql, into.params)
           if (changes > 0)
             await db.run(
               "DELETE FROM device_shelf_copy WHERE pairing = ? AND key = ?",
               at
             )
+          return changes > 0
         })
+        if (isMoved && !isHeld) ownMoves.notify()
       }
     },
     waiting: async (pairing): Promise<ReadonlyArray<Item>> => {
@@ -158,14 +168,16 @@ export function shelfCache(
       ]
       const IS_IT =
         "subject_id = ? AND activity_id = ? AND key = ? AND content_hash = ? AND saved_at = ?"
-      await db.transaction(async () => {
+      const isMoved = await db.transaction(async () => {
         const { changes } = await db.run(
           `${INTO} SELECT ?, key, content_hash, saved_at, body FROM learner_shelf WHERE ${IS_IT}`,
           [pairing, ...own]
         )
         if (changes > 0)
           await db.run(`DELETE FROM learner_shelf WHERE ${IS_IT}`, own)
+        return changes > 0
       })
+      if (isMoved) ownMoves.notify()
     },
     keep: async (pairing, item, body): Promise<boolean> => {
       const { db, budget } = await context()

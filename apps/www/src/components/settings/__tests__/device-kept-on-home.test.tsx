@@ -89,6 +89,7 @@ vi.mock("@/lib/home-link/credential", () => ({
   },
 }))
 vi.mock("@/lib/home-link/going", () => ({
+  shelfOnPhone: (): Promise<unknown> => Promise.resolve({}),
   readPhone: (): Promise<unknown> =>
     Promise.resolve({ local: [], kept: [], cached: [] }),
   logGoing: (): Promise<Array<never>> => Promise.resolve([]),

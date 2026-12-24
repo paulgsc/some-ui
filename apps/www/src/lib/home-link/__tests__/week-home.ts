@@ -1,7 +1,7 @@
 /**
  * A home in memory that keeps a week's sends as paulgsc/server does, for the
  * tests of what goes home: one draft of each week, replaced whole by a later
- * send (`rust_round_repo::draft::put_draft`), and the week's record read back
+ * send, or by one that names it (`rust_round_repo::draft::put_draft`), and the week's record read back
  * from it (`rust_week_record::week_record`, `interview_weeks::week_record`).
  */
 import type { HomeAnswer, HomeCall } from "@some-ui/core-utils"
@@ -10,7 +10,7 @@ import type { WeekSent } from "@some-ui/rust-rounds"
 import type { InterviewSent } from "@/lib/interview-week/spec"
 
 export type WeekHome = {
-  readonly send: HomeCall
+  send: HomeCall
   /** Each call, as `METHOD /path`, in order. */
   readonly calls: Array<string>
   /** The draft kept of each week, by the week's route. */
@@ -25,6 +25,10 @@ export type WeekHome = {
   tickets: ReadonlyArray<string>
   /** Runs once a record has been read, before its reader sends. */
   onRead: (() => void) | null
+  /** Runs before each `PUT` is taken, as another phone's landing first would. */
+  onPut: (() => void) | null
+  /** Home is from before a send named its draft: it reads no `over`. */
+  older: boolean
 }
 
 const QUESTIONS = ["conflict", "why-now"]
@@ -106,7 +110,7 @@ function recordOf(
 
 export function weekHome(): WeekHome {
   const drafts = new Map<string, string>()
-  const put = (week: string, body: string): HomeAnswer => {
+  const put = (week: string, body: string, over: string | null): HomeAnswer => {
     // `read_sent`: no take is recorded after its send.
     const { answers: said }: WeekSent = JSON.parse(body)
     if (said.some(({ recordedAt }) => Date.parse(recordedAt) > atOf(body))) {
@@ -130,10 +134,21 @@ export function weekHome(): WeekHome {
       status,
       body: JSON.stringify({ change, sent: JSON.parse(sent) }),
     })
+    // `put_draft`: this very send first, then the draft it names, then its moment.
+    if (held === body) return answer(200, "unchanged", held)
+    const stands = held === undefined ? null : atOf(held)
+    if (
+      over !== null &&
+      stands !== (over === "none" ? null : Date.parse(over))
+    ) {
+      const sent: unknown = held === undefined ? null : JSON.parse(held)
+      return {
+        status: 412,
+        body: JSON.stringify({ error: { code: "precondition_failed" }, sent }),
+      }
+    }
     if (held !== undefined && atOf(body) === atOf(held)) {
-      return held === body
-        ? answer(200, "unchanged", held)
-        : { status: 409, body: "{}" }
+      return { status: 409, body: "{}" }
     }
     if (held !== undefined && atOf(body) < atOf(held)) {
       return answer(200, "superseded", held)
@@ -165,13 +180,20 @@ export function weekHome(): WeekHome {
     closed: false,
     tickets: ["QM-311", "QM-312", "QM-313"],
     onRead: null,
-    send: (method, path, body) => {
-      home.calls.push(`${method} ${path}`)
-      const over = home.answer?.(method, path) ?? null
-      if (over !== null) return Promise.resolve(over)
+    onPut: null,
+    older: false,
+    send: (method, asked, body) => {
+      home.calls.push(`${method} ${asked}`)
+      const [path = "", query = ""] = asked.split("?")
+      const instead = home.answer?.(method, path) ?? null
+      if (instead !== null) return Promise.resolve(instead)
       const week = path.replace(/\/(?:sent|record)$/, "")
       if (method === "PUT") {
-        return Promise.resolve(put(week, typeof body === "string" ? body : ""))
+        home.onPut?.()
+        const over = home.older ? null : new URLSearchParams(query).get("over")
+        return Promise.resolve(
+          put(week, typeof body === "string" ? body : "", over)
+        )
       }
       const answer = record(week)
       const read = home.onRead

@@ -55,17 +55,12 @@ export const heldNow = (sent: Sent, item: KeptItem): boolean =>
 export function keptCounts(
   going: ReadonlyArray<KeptItem>,
   sent: Sent | null
-): Record<KeptItem["kind"], number> & { waiting: number } {
-  const counts = {
-    rustWeeks: 0,
-    rustPastes: 0,
-    roundLog: 0,
-    prompts: 0,
-    waiting: 0,
-  }
+): Record<"held" | "waiting", Record<KeptItem["kind"], number>> {
+  const none = { rustWeeks: 0, rustPastes: 0, roundLog: 0, prompts: 0 }
+  const counts = { held: { ...none }, waiting: { ...none } }
   for (const item of going) {
-    if (sent !== null && heldNow(sent, item)) counts[item.kind] += 1
-    else counts.waiting += 1
+    const isHeld = sent !== null && heldNow(sent, item)
+    counts[isHeld ? "held" : "waiting"][item.kind] += 1
   }
   return counts
 }
@@ -106,14 +101,15 @@ const ECHO = {
 /**
  * Sends each item of `going` home does not hold as it is now (the module's
  * rules): the weeks first, each joined with home's draft of it
- * (`./week-sends`), then the rest. Throws `HomeUnansweredError` when home
+ * (`./week-sends`; `serves`, home serves this build), then the rest. Throws `HomeUnansweredError` when home
  * does not answer.
  */
 export async function sendRustKept(
   send: HomeCall,
   going: ReadonlyArray<KeptItem>,
   storage: KeyedStorage | null,
-  pairing: string
+  pairing: string,
+  serves = servesNow() === "fits"
 ): Promise<HomeExchanged> {
   const sent = readSent(storage, pairing)
   const waiting = going.filter(
@@ -164,6 +160,7 @@ export async function sendRustKept(
           weeks[weekSendKey(week)] = fingerprintOf(week)
         },
         add: (stands, mine) => addStanding(weeksSent(storage), stands, mine),
+        takesOver: serves,
       },
       send,
       report

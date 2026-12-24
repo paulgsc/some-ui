@@ -321,7 +321,9 @@ function setUp(
 }
 
 const waiting = (): number =>
-  renderHook(() => voiceLane.useCounts()).result.current.waiting
+  Object.values(
+    renderHook(() => voiceLane.useCounts()).result.current.waiting
+  ).reduce((sum, n) => sum + n, 0)
 const refusedCount = (): number | undefined =>
   renderHook(() => voiceLane.useCounts()).result.current.refused.voice
 

@@ -646,7 +646,7 @@ export const shelfKeyOf = (item: Kept): string => `${item.activity}/${item.key}`
  * A shelf-held entry for each of `items`: its bytes' digest and when they
  * were kept, to tell an edit, and one removed everywhere and kept again.
  */
-async function shelfHeld(
+export async function shelfHeld(
   items: ReadonlyArray<Kept>
 ): Promise<Record<string, string>> {
   const held: Array<[string, string]> = await Promise.all(
@@ -678,6 +678,27 @@ export async function shelfToSend(
   turnedAway: ReadonlyArray<string>
 }> {
   const digests = await shelfHeld(kept)
+  const keys = kept.map(shelfKeyOf)
+  const { held, turnedAway } = shelfAnswers(digests, sent)
+  const settled = new Set(refused === "again" ? held : [...held, ...turnedAway])
+  return {
+    changed: kept.filter((item) => !settled.has(shelfKeyOf(item))),
+    digests,
+    held: Object.fromEntries(
+      keys.filter((key) => held.includes(key)).map((key) => [key, digests[key]])
+    ),
+    turnedAway,
+  }
+}
+
+/** Of kept items by their `digests` (`shelfHeld`), the keys of those home holds, and of those it refused, as they are now. */
+export function shelfAnswers(
+  digests: Readonly<Record<string, string>>,
+  sent: Sent
+): {
+  readonly held: ReadonlyArray<string>
+  readonly turnedAway: ReadonlyArray<string>
+} {
   // An entry of an older build's names the bytes alone. It is not sent again:
   // home may have let the item go since, by a removal on another phone.
   const isIn = (
@@ -685,22 +706,9 @@ export async function shelfToSend(
     key: string
   ): boolean =>
     entries[key] === digests[key] || entries[key] === digests[key].split(" ")[0]
-  const keys = kept.map(shelfKeyOf)
-  const changed = kept.filter((item) => {
-    const key = shelfKeyOf(item)
-    return (
-      !isIn(sent.shelf, key) &&
-      (refused === "again" || !isIn(sent.refused, key))
-    )
-  })
+  const keys = Object.keys(digests)
   return {
-    changed,
-    digests,
-    held: Object.fromEntries(
-      keys
-        .filter((key) => isIn(sent.shelf, key))
-        .map((key) => [key, digests[key]])
-    ),
+    held: keys.filter((key) => isIn(sent.shelf, key)),
     turnedAway: keys.filter(
       (key) => !isIn(sent.shelf, key) && isIn(sent.refused, key)
     ),

@@ -89,10 +89,7 @@ export const WORDS: Readonly<Record<LaneId, LaneWords>> = {
       },
       { kind: "hunches", label: "Hunches from the shop" },
     ],
-    waits: waits(
-      "session, reflection, note or ask",
-      "sessions, reflections, notes and asks"
-    ),
+    waits: waits("item"),
     phoneOnly: `Practice is only on this phone. ${PAIR}`,
     partly:
       "Some of Practice is on home. New sessions stay on this phone until it is paired again.",

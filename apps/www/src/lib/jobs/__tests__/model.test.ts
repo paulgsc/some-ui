@@ -907,13 +907,14 @@ describe("digests home holds (fetched)", () => {
     const logged = record(opened, { type: "taken", ...ref() })
     const state = fetch(logged, "2026-10-19")
     const { digests: _d, current: _c, firstOpened: _f, ...rest } = state
-    const { log, briefs, voice, home, carried } = logged
+    const { log, briefs, voice, home, carried, untouched } = logged
     expect(rest).toEqual({
       log,
       briefs,
       voice,
       home: { ...home, lookedAt: FETCHED_AT },
       carried,
+      untouched,
     })
   })
 
