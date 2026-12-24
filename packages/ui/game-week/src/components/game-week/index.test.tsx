@@ -312,7 +312,7 @@ describe("GameWeek", () => {
     say({ kept: at, here: false })
     expect(play).toBeDisabled()
     expect(row).toHaveTextContent(
-      `${PLACE_WORDS.home}Plays only on home's network. On home since ${TAKE_WORDS.when(new Date(NOW + 60_000).toISOString())}`
+      `${PLACE_WORDS.home}Plays only on home's network. On home since ${TAKE_WORDS.day(new Date(NOW + 60_000).toISOString())}`
     )
     // Home, asked for it on another screen, answered it has no sound for it.
     say({ kept: { place: "phone", soundless: true }, here: false })

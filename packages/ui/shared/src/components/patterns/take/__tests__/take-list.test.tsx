@@ -196,7 +196,7 @@ describe("the take button, row and list", () => {
       screen.getAllByRole("listitem").map((row) => row.textContent)
     ).toEqual([
       expect.stringContaining(
-        `${PLACE_WORDS.both}It leaves this phone soon. On home since ${W.when(since)}.`
+        `${PLACE_WORDS.both}It leaves this phone soon. On home since ${W.day(since)}.`
       ),
       expect.stringContaining("It goes home on its own."),
       expect.stringContaining(PLACE_WORDS.phone),

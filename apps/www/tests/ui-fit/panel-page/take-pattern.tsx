@@ -47,7 +47,7 @@ const SEED: ReadonlyArray<PatternTake> = [
     kept: { place: "home", since: null },
   }),
   take("a3", "card", 3, { kept: { place: "going" } }),
-  // The longest reasons, each with the day and time since.
+  // The longest reasons, each with the day since.
   take("b1", "line", 4, {
     kept: { place: "home", since: "2026-12-31T23:59:00.000Z" },
     keeps: "unsure",

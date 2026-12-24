@@ -460,7 +460,7 @@ describe("the take pattern's words", () => {
       const place = placeOfTake(taken("t1", "01", over))
       return place === null
         ? [null]
-        : [placeSaid(place), placeWhy(place, w.when)]
+        : [placeSaid(place), placeWhy(place, w.day)]
     }
     expect(KEPT.map((kept) => said({ kept })[0])).toEqual([
       "Only on this phone",
@@ -470,7 +470,7 @@ describe("the take pattern's words", () => {
     ])
     expect(said({ kept: { place: "home", since }, away: true })).toEqual([
       "Only on home",
-      `Plays only on home's network. On home since ${w.when(since)}.`,
+      `Plays only on home's network. On home since ${w.day(since)}.`,
     ])
     expect(said({ kept: { place: "phone" }, waits: true })[1]).toMatch(
       /once you send it/

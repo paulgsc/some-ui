@@ -114,14 +114,15 @@ export const TakeRow = ({
               )
             )}
           </p>
-          {/* Two lines, the most a reason takes at 360px, kept while there is
-              less to say, so the row keeps its height (HS1). */}
+          {/* Two lines, the most a reason and its day take at 360px, in a font
+              a tenth wider than usual too, kept while there is less to say, so
+              the row keeps its height (HS1). */}
           {place !== null && (
             <p
               data-take-why
               className="text-muted-foreground line-clamp-2 min-h-8 text-xs"
             >
-              {placeWhy(place, words.when)}
+              {placeWhy(place, words.day)}
             </p>
           )}
           {children !== undefined && (

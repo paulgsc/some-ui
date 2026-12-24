@@ -7,7 +7,12 @@
  * item's words around the parts (what the take answers), never its own
  * "Too short" or "Kept": those are `ended`, the shared `TAKE_ENDING_WORDS`.
  */
-import { assertNever, formatTimecode } from "@some-ui/core-utils"
+import {
+  assertNever,
+  dayOf,
+  formatDay,
+  formatTimecode,
+} from "@some-ui/core-utils"
 
 import type { TakeEndingWords } from "./take-kit"
 import { TAKE_ENDING_WORDS, takeEndingSaid } from "./take-kit"
@@ -49,6 +54,8 @@ export type TakeWords = {
   readonly deleted: (when: string) => string
   /** A moment, as a row says it: its day and time. */
   readonly when: (iso: string) => string
+  /** The day of a moment: all a row has room for beside why a take is there. */
+  readonly day: (iso: string) => string
   readonly play: string
   readonly stop: string
   readonly redo: string
@@ -115,6 +122,7 @@ export const TAKE_WORDS: TakeWords = {
       hour: "numeric",
       minute: "2-digit",
     }),
+  day: (iso) => formatDay(dayOf(new Date(iso))),
   play: "Play",
   stop: "Stop",
   redo: "Redo",
