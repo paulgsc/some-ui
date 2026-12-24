@@ -45,6 +45,13 @@
   }
 }
 
+/* Every other window, where the wing bar runs along the bottom. */
+@custom-variant upright {
+  @media not ((orientation: landscape) and (max-height: 479px)) {
+    @slot;
+  }
+}
+
 @theme inline {
   --breakpoint-3xl: 1600px;
   --breakpoint-4xl: 2000px;

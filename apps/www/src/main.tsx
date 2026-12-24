@@ -9,6 +9,7 @@ import { queryClient } from "@/providers/tanstack-query"
 import { createRouter, RouterProvider } from "@tanstack/react-router"
 import ReactDOM from "react-dom/client"
 
+import { MOBILE_APP } from "@/lib/build-profile"
 import { sweepDayTakes } from "@/lib/day-takes"
 import { seedDemo } from "@/lib/demo"
 import { bootDeviceBackend } from "@/lib/device-backend/boot"
@@ -85,6 +86,10 @@ const router = createRouter({
   context: { queryClient },
   defaultPreload: "intent",
   scrollRestoration: true,
+  // On the phone a page opens where it was left, with no glide there (the
+  // stylesheet's `scroll-smooth`): the wing bar would read one as a person
+  // scrolling down, and leave (components/mobile-shell).
+  scrollRestorationBehavior: MOBILE_APP ? "instant" : "auto",
   defaultStructuralSharing: true,
   // Zero: React Query owns caching. Loaders call `headStart`, which skips
   // a fresh query and dedupes one in flight.

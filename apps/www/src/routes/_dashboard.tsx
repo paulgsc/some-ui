@@ -51,6 +51,7 @@ import {
   MobileNav,
   MobileSettingsLink,
   MobileWayOut,
+  WING_BAR_ROOM,
 } from "@/components/mobile-shell"
 import { NotKeptNotice } from "@/components/not-kept-notice"
 import { PageBody } from "@/components/page-body"
@@ -247,6 +248,7 @@ const DashboardLayout = (): JSX.Element => {
           // whether it was saved at its top, where a notice would cover it:
           // the notices wait under it until it closes.
           "has-data-[stop-screen]:**:data-[notice-plane]:z-40",
+          MOBILE_APP && WING_BAR_ROOM,
           !isBoundedRoute && barOf(pathname) !== null && "rail:pl-[6rem]"
         )}
       >
