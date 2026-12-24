@@ -28,10 +28,11 @@ import { homeLink, pairing } from "./index"
 import { askOnDrive } from "./on-drive"
 import { markSetAside } from "./set-aside"
 import { blockedOf, unanswered } from "./settle"
+import { askHomeOf, askOfGone } from "./still-on-home"
 import { sendStationMoves } from "./take-stations"
 import { phoneVideos, sendVideos } from "./videos"
-import { candidates } from "./voice-candidates"
-import { copyPasses, copyRunning, copySoon } from "./voice-copy"
+import { candidates, ownAudio } from "./voice-candidates"
+import { copyPasses, copyRunning, copySoon, goneUnasked } from "./voice-copy"
 import {
   letGoDeleted,
   letGoWentAtClose,
@@ -119,7 +120,7 @@ function marksDueNow(): AsidePort {
  * home to make (`sendVideos`, ST33), whose takes name notes too, then each
  * move of a Studio take along the conveyor (`sendStationMoves`, CONVEYOR1).
  * One naming a note home doesn't hold yet is answered so, and goes again on a
- * later run; a move of a take whose note or mark a failed step left behind
+ * later run; a move of a take whose note or mark a step left behind
  * waits with it. The run ends as the first of these that failed did. A run that sent all it had still fails,
  * saying why, if that pass left a note it could copy uncopied (`runEnd`,
  * LA14).
@@ -134,12 +135,13 @@ export async function sendVoice(
   if (running !== null) await running
   const pass = running === null ? NO_PASS : copyPasses.getSnapshot()
   const home = phoneVoiceHome()
+  const ask = askHomeOf(send, at.pairing)
   // Never one another home deleted for good (DHG1).
   const keeping: VoiceHomePort = {
     ...home.keeping,
     state: () => withoutDeleted(home.keeping.state(), at.pairing),
   }
-  // The takes a failed step left behind: a move of one waits, since home
+  // The takes the steps before left behind: a move of one waits, since home
   // drops a move of a take it doesn't hold, and files one ready for pickup
   // that it hasn't heard was set aside.
   const leftBehind = new Set<string>()
@@ -171,10 +173,11 @@ export async function sendVoice(
         },
         heldBack: home.deletedHeldBack,
       },
-      at.pairing
+      at.pairing,
+      { own: ownAudio, home: ask }
     )
-    if (ended.kind === "failed")
-      for (const { id } of keeping.state().waiting) leftBehind.add(id)
+    // One can wait though the step synced: its store isn't read yet (VO5).
+    for (const { id } of keeping.state().waiting) leftBehind.add(id)
     return ended
   }
   const marksGo = async (): Promise<HomeExchanged> => {
@@ -208,6 +211,11 @@ export async function sendVoice(
       (): Promise<HomeExchanged> =>
         sendVideos(phoneVideos(localStorageOrNull(), at.pairing), send),
       (): Promise<HomeExchanged> => sendStationMoves(moves, send),
+      // After all that is sent, so asking of these holds none of it up (VO5).
+      async (): Promise<HomeExchanged> => {
+        await askOfGone(goneUnasked(), ask)
+        return { kind: "synced" }
+      },
     ])
   )
 }
