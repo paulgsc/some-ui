@@ -578,11 +578,11 @@ export const HOME_KINDS = {
     stays: null,
     keeps: {
       own: {
-        by: "all",
-        waits:
-          "Home's hourly second copy; and a sitting let go would come back as another phone's.",
-        loses:
-          "The sittings a tutor is given, past the newest its copy of home's has room for.",
+        by: "unsent",
+        proof: [
+          "apps/www/src/lib/home-link/__tests__/sittings-let-go.test.ts",
+          "packages/ui/rust-rounds/src/lib/play/__tests__/let-go.test.ts",
+        ],
       },
       cache: "roundLog",
       answer: {

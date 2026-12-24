@@ -68,6 +68,10 @@ export function heldIds(): ReadonlySet<string> {
   return heldSet
 }
 
+/** Calls `listener` each time what home holds of the notes may have moved; returns the stop. */
+export const onVoiceHeld = (listener: () => void): (() => void) =>
+  phoneVoiceHome().subscribe(listener)
+
 /** Where each note is kept, made again only when the record changes. */
 let kept: {
   readonly from: VoiceHomeState

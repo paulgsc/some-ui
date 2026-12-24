@@ -642,12 +642,17 @@ declared (checked by reading every call site and by the tests named).
   `lib/home-link/logs-read`'s `keep`: one `GET /leetype/sessions` as LeetType
   opens, or `GET /rust-round-log/sessions` as Rust Rounds opens, and again
   each time the app comes back to the front while it is open, then one `GET`
-  of each session listed that this phone neither played nor has read as it
-  is now, at most `A_READ` a read, held while home is away (AW1), sending nothing of the phone's but the id home listed; HS4, #4050;
+  of each session listed that this phone neither holds in its own log, nor
+  took in as it left that, nor has read as it is now, at most `A_READ` a read, held while home is away (AW1), sending nothing of the phone's but the id home listed; HS4, #4050;
+  and one of each sitting this phone sent and still holds whose version home
+  lists under another hash (`lib/home-link/sittings-offer`, LG2);
   and, as Rust Rounds opens and comes back the same way, one
   `GET /rust-round-log/played` through `lib/home-link/round-played-copy`,
-  what home's sittings say was played, sending nothing of the phone's; HS8,
-  #4277),
+  what home's sittings say was played, sending nothing of the phone's, and
+  again as the app starts, as the pairing is read and as the Rust Rounds
+  lane's run ends, on any screen but only in front and only while a sitting
+  home holds waits for that answer to leave the phone
+  (`lib/home-link/sittings-let-go`, LG2); HS8, #4277),
   the written reflections home holds from every phone
   (`lib/home-link/reflections-copy`, through `logs-read`'s `keep`: one
   `GET /routine/reflections` as the phone's study list or a session's reflect
@@ -831,7 +836,10 @@ declared (checked by reading every call site and by the tests named).
   ask but as LeetType opens on the phone
   (`@some-ui/leetype`'s `components/leetype`) or Rust Rounds does
   (`_apk/rust-rounds.tsx`), or as the app comes back to the front while it is
-  open (HS4, HS8);
+  open (HS4, HS8), but for `/rust-round-log/played`, which
+  `lib/home-link/sittings-let-go` may have asked in front as the app starts,
+  as the pairing is read or as the lane's run ends, while a sitting home holds
+  waits for it (LG2);
   one that has `sessions-read.ts` send anything but one `GET /sessions` per
   ask, lets anything but `lib/study-sessions/home.ts` call it, or has
   `refreshHomeSessions` ask but as a study screen opens
@@ -1806,12 +1814,22 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   read what home holds of them; a hunk to `lib/home-link/leetype-log.ts` that
   lets `sendEach` count an item held on any answer but a `200` or `201` its
   `heldAs` accepts, or a `409` its `heldAlready` does; a hunk that gives any
-  `EachSent` but `lib/home-link/notes.ts`'s a `heldAlready`, or has that one
-  hold anything but a soundbite's record; a hunk to `lib/home-link/rust-rounds.ts` that makes the
+  `EachSent` but `lib/home-link/notes.ts`'s or
+  `lib/home-link/rust-kept.ts`'s a `heldAlready`, or has the first hold
+  anything but a soundbite's record, or the second anything but a card-log
+  sitting home reads back going on from the one sent; a hunk to `lib/home-link/rust-rounds.ts` that makes the
   lane's `revision` anything but a fingerprint of `roundsTaken` of what plays
-  (the rounds taken on this phone, never one taken from home) and of what
-  `keptGoing` names as it is now, its `subscribe` anything but the store's,
-  or its `exchange` anything but `exchangeRustRoundsLane`; a hunk to
+  (the rounds taken on this phone, never one taken from home), of what
+  `keptGoing` names as it is now, of the tracker's spans (`spansRevision`),
+  of how often one home lost was offered again (`offersMade`) and of which
+  sittings may leave (`sittingsLeaving`), its `subscribe` anything but the
+  store's, home saying it serves this build, what is kept to go at once
+  (`onKeptAtOnce`), those sittings' watch and a refused span going again, or
+  its `exchange` anything but `exchangeRustRoundsLane` and, after it unless
+  home stopped answering (STEP1), `leaveSittings`; a hunk to
+  `lib/home-link/sittings-let-go.ts` that has `leaveSittings` send anything
+  but one `PUT` and one `GET` back of each of at most `ASKED_A_RUN` sittings
+  that may leave (`askSitting`, LG2); a hunk to
   `lib/home-link/rust-kept.ts` that has `exchangeRustRoundsLane` do anything
   but `exchangeRustRounds` over `phoneRounds()` and `phoneWeeks()` (the
   rounds' exchange, then the weeks'), then `sendRustKept`, then
@@ -1824,9 +1842,11 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   item `keptGoing`
   names that the run's pairing's `sent` does not hold as it is now, count
   one held but on home's answer carrying it as sent (a sitting, its read
-  back; a week, its record holding all the send says), remember an answer anywhere but `sent.rustWeeks`,
+  back, as sent or going on from it; a week, its record holding all the send says), remember an answer anywhere but `sent.rustWeeks`,
   `sent.rustPastes`, `sent.roundLog` or `sent.prompts` under the run's
-  pairing, or let anything on the phone go; a hunk to
+  pairing, or let anything on the phone go; a hunk that has this lane let go
+  of anything but a sitting of the cards' log, or of one other than as LG2
+  says (`lib/home-link/sittings-let-go`); a hunk to
   `lib/home-link/week-sends.ts` that makes `sendWeeks` ask home anything else,
   `PUT` a week whose record it hasn't read in the same turn, or do anything to
   the phone's sends but add the one that stands on home after its last; a hunk to

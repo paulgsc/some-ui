@@ -5754,8 +5754,8 @@
     {
       "store": "phone:round-log-home-copy",
       "class": "cache",
-      "growth": "bounded: the sittings of Rust Rounds' cards home holds from other phones (HOME-STATE HS4, some-ui#4050; lib/home-link/round-log-copy over lib/home-link/home-copy, localStorage some-ui:rust-rounds.home-copy), never one this phone played, each at its last revision (GET /rust-round-log/sessions/:id); at most 512 KiB of JSON (`COPIES.roundLog`), the sittings started longest ago let go past it, and about 110 bytes for each sitting read.",
-      "horizon": "grows by what home gives until the byte bound; what it lets go stays on home and on the phone that played it; gone whole when anything else the phone keeps has no other room",
+      "growth": "bounded: the sittings of Rust Rounds' cards home holds from other phones, and this phone's own once they leave its log (HOME-STATE HS4, some-ui#4050; HS8, some-ui#4277; lib/home-link/round-log-copy over lib/home-link/home-copy, localStorage some-ui:rust-rounds.home-copy), never one still in this phone's log, each at its last revision (GET /rust-round-log/sessions/:id); at most 512 KiB of JSON (`COPIES.roundLog`), the sittings started longest ago let go past it, and about 110 bytes for each sitting read, or 50 for one of this phone's own taken in as it left.",
+      "horizon": "grows by what home gives until the byte bound; what it lets go stays on home, and on another phone that played it until it leaves that phone's log too; gone whole when anything else the phone keeps has no other room",
       "family": "what-is-kept"
     },
     {
@@ -5991,7 +5991,14 @@
     {
       "store": "phone:rust-rounds-log",
       "class": "record",
-      "growth": "Per card played in Rust Rounds: one event (pick, note id, rustc's recorded run as printed, up to ~4 KB), per pin, and per error pasted from the desk (the text as pasted and a note id, RR4c); append-only, nothing logged is rewritten; each sitting goes home as it is kept and again as it grows (RR14, #2689, `lib/kept-home`), and the phone keeps its own copy; no cap (`some-ui:rust-rounds.log`).",
+      "growth": "Per card played in Rust Rounds: one event (pick, note id, rustc's recorded run as printed, up to ~4 KB), per pin, and per error pasted from the desk (the text as pasted and a note id, RR4c); append-only, nothing logged is rewritten; each sitting goes home as it is kept and again as it grows (RR14, #2689, `lib/kept-home`), and leaves the phone once home, asked again as it leaves, holds it as it is and nothing more of it is to come (at most 20 a run; LG2, `apps/www/src/lib/home-link/sittings-let-go`; HS8, some-ui#4277), into the phone's bounded copy of home's (`phone:round-log-home-copy`); what home doesn't hold never leaves, and has no cap (`some-ui:rust-rounds.log`).",
+      "family": "what-is-kept"
+    },
+    {
+      "store": "phone:rust-rounds-let-go",
+      "class": "cache",
+      "growth": "bounded: for each home the sittings of Rust Rounds' cards have left this phone for, the pairing and the id of one of them (HOME-STATE HS8, some-ui#4277; LG2, localStorage some-ui:rust-rounds.let-go), so a phone unpaired or paired with another home says some of what was played is elsewhere; about 80 bytes a home.",
+      "horizon": "one entry for each home paired with while a sitting left, folded into one when home's list says two pairings were the same home",
       "family": "what-is-kept"
     },
     {
@@ -8721,7 +8728,7 @@
         },
         {
           "id": "copy",
-          "name": "A kind's copy of home's: what this phone lacks, a page at a time from where the last read left off (a doc whole, each time), one read at a time and only in front, within its bytes. The work tracker's weeks are kept whole instead, as its lane's run reads them (work-weeks-copy), and so is what was played of Rust Rounds' cards, home's one answer over every sitting, this phone's own included (round-played-copy). Ours.",
+          "name": "A kind's copy of home's: what this phone lacks, a page at a time from where the last read left off (a doc whole, each time), one read at a time and only in front, within its bytes. The work tracker's weeks are kept whole instead, as its lane's run reads them (work-weeks-copy), and what was played of Rust Rounds' cards is read whole each time, home's one answer over every sitting, this phone's own included, and kept within its bytes (round-played-copy). Ours.",
           "owner": "ours",
           "on": "phone",
           "paths": [

@@ -26,9 +26,10 @@ export const cardKey = (ref: CardRef): string => `${ref.round}/${ref.card}`
 /**
  * Why what isn't here may still have been played: the phone is still reading
  * whether it has a home (`reading`, a moment as the app starts), home hasn't
- * told it yet (`unheard`), or told it more than it has room for (`no-room`).
+ * told it yet (`unheard`), or told it more than it has room for (`no-room`); or some
+ * of it is at a home the phone isn't paired with now (`elsewhere`).
  */
-export type Missing = "reading" | "unheard" | "no-room"
+export type Missing = "reading" | "unheard" | "no-room" | "elsewhere"
 
 export type Played = {
   /** When each card was last played, by `cardKey`, as its event wrote it. */
@@ -105,6 +106,33 @@ export const READING_HOME: Played = {
   ...NOTHING_PLAYED,
   missing: { cards: "reading", names: "reading" },
 }
+
+/**
+ * Whether home's answer, as kept, says all `session` does of what was
+ * played, but for what the phone had no room to keep of it.
+ */
+export function playedCovers(answer: Played, session: Session): boolean {
+  const { lastAt, notes, pastes } = playedIn([session])
+  const { cards, names } = answer.missing
+  const areNamed =
+    names === "no-room" ||
+    ([...notes].every((note) => answer.notes.has(note)) &&
+      [...pastes].every((at) => answer.pastes.has(at)))
+  return (
+    (cards === null || cards === "no-room") &&
+    areNamed &&
+    [...lastAt].every(([key, at]) => {
+      const last = answer.lastAt.get(key)
+      return last === undefined ? cards === "no-room" : last >= at
+    })
+  )
+}
+
+/** `answer`, on a phone some of whose plays are at another home than it says it of. */
+export const withElsewhere = (answer: Played): Played => ({
+  ...answer,
+  missing: { cards: "elsewhere", names: "elsewhere" },
+})
 
 /** Whether `played` holds something `log` doesn't: a sitting `log` lacks. */
 export function playedBeyond(played: Played, log: Played): boolean {

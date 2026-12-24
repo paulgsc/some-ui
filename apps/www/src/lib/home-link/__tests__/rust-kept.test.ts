@@ -245,6 +245,25 @@ describe("sendRustKept", () => {
     expect(other.calls.filter((call) => call.startsWith("PUT"))).toHaveLength(2)
   })
 
+  it("counts a sitting home has more of as held, read once and not sent again", async () => {
+    const storage = inMemoryStorage()
+    const at = home()
+    at.kept.set(sitting(1).path, canonicalJson(sitting(2).wire))
+    const calls: Array<string> = []
+    // Home's log only grows: an earlier version is refused.
+    const send: HomeCall = (method, path, body) => {
+      calls.push(`${method} ${path}`)
+      return method === "PUT"
+        ? Promise.resolve({ status: 409, body: "{}" })
+        : at.send(method, path, body)
+    }
+    expect(await sendRustKept(send, [sitting(1)], storage, "p1")).toEqual({
+      kind: "synced",
+    })
+    await sendRustKept(send, [sitting(1)], storage, "p1")
+    expect(calls).toEqual([`PUT ${sitting(1).path}`, `GET ${sitting(1).path}`])
+  })
+
   it("counts a Rust ask home holds on Rust Rounds' readout, never as an ask for the next scene (C2563)", async () => {
     const storage = inMemoryStorage()
     const at = home()

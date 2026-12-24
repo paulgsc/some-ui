@@ -65,6 +65,7 @@ import type {
 } from "@rust-rounds/lib/formats"
 import { expectMatches, SLUG } from "@rust-rounds/lib/formats"
 import { intakeReply } from "@rust-rounds/lib/intake"
+import type { LeftOut } from "@rust-rounds/lib/tutor-copy"
 import { copyForTutor } from "@rust-rounds/lib/tutor-copy"
 import type { CopySignal, CopyState as HandCopy } from "@some-ui/core-utils"
 import { assertNever, settleCopy, startCopy } from "@some-ui/core-utils"
@@ -154,9 +155,9 @@ type KeptRecord = "log" | "held" | "place"
 export type PlayState = {
   readonly screen: Screen
   readonly held: Held
-  /** Every session known: the kept log's, and those other phones played (`fromHome`). */
+  /** Every session known: the kept log's, and those only home has (`fromHome`). */
   readonly log: RoundLog
-  /** The sessions of `log` that other phones played, by id. */
+  /** The sessions of `log` the kept log lacks, by id: other phones', and its own that left. */
   readonly elsewhere: ReadonlySet<string>
   /** What home says was played, over every sitting it holds (`fromHome`). */
   readonly atHome: Played
@@ -252,7 +253,7 @@ type PlaySignal =
     }
   /** What plays, as stored after any write of it. */
   | { readonly type: "held"; readonly held: Held }
-  /** The sessions other phones played, each as home gave it, and what home says was played. */
+  /** The sessions the kept log lacks, each as home gave it, and what home says was played. */
   | {
       readonly type: "fromHome"
       readonly sessions: ReadonlyArray<unknown>
@@ -565,6 +566,15 @@ function logWithPending(state: PlayState): RoundLog {
  */
 export const playedNow = (state: PlayState): Played =>
   joinPlayed(state.atHome, playedOf(logWithPending(state)))
+
+/** Whether a tutor's copy, made now, lacks sittings home holds. */
+export function leftOutOf(state: PlayState): LeftOut {
+  const played = playedNow(state)
+  if (playedBeyond(played, playedOf(logWithPending(state)))) return "some"
+  const { cards, names } = played.missing
+  if (cards === "elsewhere") return "some"
+  return cards === null && names === null ? "none" : "unknown"
+}
 
 /** Puts `ref` on screen, fresh; `from` is the card it was reached from. */
 function enter(
@@ -993,11 +1003,7 @@ function onIntent(state: PlayState, event: PlayIntent & { at: string }): Step {
         "log",
         copyForTutor({
           log,
-          leftOut: playedBeyond(played, playedOf(log))
-            ? "some"
-            : played.missing.cards === null && played.missing.names === null
-              ? "none"
-              : "unknown",
+          leftOut: leftOutOf(state),
           rounds: playable(state.held),
           notes: notesNow(state.held),
           // What home transcribed reaches the phone with RR6 (#2237).

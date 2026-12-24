@@ -180,7 +180,7 @@ function canonical(value: unknown): string {
  * id it names, and the lint checks a refine card's note against it. `held`
  * is the rounds already on the phone: the same round again is
  * `alreadyHeld`, and another round under one of their ids is refused.
- * `playedHere` is the log without what other phones played: a round only
+ * `playedHere` is the log without the sessions only home has: a round only
  * another phone took and played is still this phone's to take.
  */
 export function intakeReply(
