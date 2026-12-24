@@ -6,7 +6,8 @@
  *
  * A note's audio is copied here while the phone is paired with home,
  * so letting it go from the screen it was recorded on never loses it before
- * home has it. The copy goes once home holds the note; `held` only grows,
+ * home has it. The copy goes once home holds the note; `held` loses a note
+ * only once home answers it has no sound for it (HLS1),
  * and `refused` loses a note only once the owner asked to try it again
  * (`retried`) and its store offered it again (`copied`), or, with no room
  * for a copy, home answered it sent straight (VO3), so a note is never
@@ -177,6 +178,45 @@
  *   record's held word and stay across a change of pairing (#2955). A build
  *   before HP1, installed over this one, reads no `others` and its first
  *   write drops them.
+ *
+ * **HLS1: a recording home answered it has no sound for is not held, so
+ * nothing lets this phone's copy go, and it goes home again.**
+ *
+ * - _Claim:_ once the home paired with now, asked for the sound of a note it
+ *   held, answers that it has none, the note reads as not held here (`held`,
+ *   `settled`, `keptIn`, `marksDue`), across a restart, until that home
+ *   gives the sound or takes the note again (one it refused when sent again
+ *   stays refused, whatever sound it gives). So a copy still on this phone
+ *   is offered and sent as any other is, its set-aside mark too, and every
+ *   way a sound leaves on "home has it" passes it by: each reads `held`, and
+ *   a let-go under way stops at its next look (`voice-let-go`'s `stands`).
+ * - _Family:_ every way a sound, or a row with one, leaves on home's word
+ *   (every kind's own let-go, Studio's choice, its change, "Drive has it" tapped
+ *   or heard from home, a cap that makes room) × home's answers in order
+ *   (none, given, none given at all; held again, refused) × the pairing
+ *   changing × a restart.
+ * - _Proof:_ `__tests__/model.test.ts` and `runtime.test.ts` ("HLS1"): the
+ *   record over the answers, the pairings and a restart;
+ *   `lib/home-link/__tests__/voice-send.test.ts` ("HLS1"): what every
+ *   kind's let-go, a cap and Studio are told home holds, and the second send;
+ *   `once-home-holds-it.test.ts` ("HLS1"): a let-go under way, over the
+ *   desks' own stores;
+ *   `studio.test.ts` in soundbites ("HP1") and `once-home-holds-it.test.ts`
+ *   hold that each store lets go by what this record says.
+ * - _Why a second send is enough:_ home stores a note and its sound in one
+ *   write and never the one alone (paulgsc/server `voice_repo::put_note`), so
+ *   one it has no sound for it doesn't have (put back from an older backup),
+ *   and it stores it anew. The two it let go of on purpose, one deleted for
+ *   good and a closed week's middle take, it answers `deleted_for_good`,
+ *   which leaves as before (LA8, IA2).
+ * - _Tolerance:_ home isn't asked before a sound leaves: one lost and never
+ *   asked for since still reads as held (C2921). The answer is remembered for
+ *   the launch alone while storage takes no write; a home asked again
+ *   says so again. An earlier build installed over this one reads what is
+ *   lost as not held either. A let-go past its last look as the answer comes
+ *   still ends. And a home put back from a backup older than a "Delete for
+ *   good" has lost that receipt too, so a copy that deletion hadn't yet
+ *   reached is stored there again, to be deleted anew.
  */
 import type { HomeExchanged } from "@some-ui/core-utils"
 import { assertNever, isRecord } from "@some-ui/core-utils"
@@ -316,6 +356,12 @@ export const NO_ASIDE: AsideState = { owed: [], answered: [] }
 type Holding = {
   readonly held: ReadonlyArray<string>
   readonly heldAt: Readonly<Record<string, string>>
+  /**
+   * What that home held once, and answered since that it has no sound for
+   * (HLS1), each with when it was first heard held, or null: no longer in
+   * `held`, until home gives the sound or takes the note again.
+   */
+  readonly lost?: Readonly<Record<string, string | null>>
 }
 
 export type VoiceHomeState = {
@@ -334,6 +380,8 @@ export type VoiceHomeState = {
    * none, and nothing here guesses one.
    */
   readonly heldAt: Readonly<Record<string, string>>
+  /** What the home of `pairing` held once and has no sound for now (HLS1). */
+  readonly lost?: Holding["lost"]
   /** What each other pairing's home holds, by pairing id (HP1). */
   readonly others: Readonly<Record<string, Holding>>
   /** What home will never hold, with why. */
@@ -369,7 +417,13 @@ export const INITIAL_VOICE_HOME: VoiceHomeState = {
 
 /** What home said of a note: it holds it, under `pairing` (HP1), or it never will. */
 export type NoteAnswered =
-  | { readonly kind: "held"; readonly id: string; readonly pairing: string }
+  | {
+      readonly kind: "held"
+      readonly id: string
+      readonly pairing: string
+      /** Settled by home's receipt that it is deleted for good, not stored. */
+      readonly deleted?: true
+    }
   | {
       readonly kind: "refused"
       readonly id: string
@@ -395,6 +449,16 @@ export type VoiceHomeEvent =
       readonly kind: "held"
       readonly id: string
       readonly at: string
+      readonly pairing: string
+      readonly deleted?: true
+    }
+  /**
+   * The home of `pairing`, asked for the sound of a note it held, answered
+   * that it has none, or gave it (HLS1).
+   */
+  | {
+      readonly kind: "no-sound" | "sound"
+      readonly id: string
       readonly pairing: string
     }
   /** The phone holds this pairing now, or none (HP1). */
@@ -566,11 +630,35 @@ const without = (
 /** `a` with what `b` holds after it, each note once, its first time kept. */
 function merged(a: Holding, b: Holding): Holding {
   const seen = new Set(a.held)
+  const held = [...a.held, ...b.held.filter((id) => !seen.has(id))]
   return {
-    held: [...a.held, ...b.held.filter((id) => !seen.has(id))],
+    held,
     heldAt: { ...b.heldAt, ...a.heldAt },
+    ...lostBut({ ...b.lost, ...a.lost }, new Set(held)),
   }
 }
+
+/** `lost` without `ids`, or nothing when that leaves none. */
+function lostBut(
+  lost: NonNullable<Holding["lost"]>,
+  ids: ReadonlySet<string>
+): Pick<Holding, "lost"> {
+  const left = Object.entries(lost).filter(([id]) => !ids.has(id))
+  return left.length === 0 ? {} : { lost: Object.fromEntries(left) }
+}
+
+/** What the home of `state.pairing` holds, as one value. */
+const holdingNow = ({ held, heldAt, lost }: Holding): Holding =>
+  lost === undefined ? { held, heldAt } : { held, heldAt, lost }
+
+/** `state` with `holding` in place of what it held. */
+function withHolding(state: VoiceHomeState, holding: Holding): VoiceHomeState {
+  const { lost: _was, ...rest } = state
+  return { ...rest, ...holding }
+}
+
+const holdsNone = ({ held, lost }: Holding): boolean =>
+  held.length === 0 && lost === undefined
 
 /**
  * Where an earlier build's word goes when the first pairing this phone is
@@ -589,27 +677,25 @@ function repaired(
   pairing: string | null
 ): VoiceHomeState {
   if (pairing === null && state.pairing === null) {
-    if (state.held.length === 0) return state
+    if (holdsNone(state)) return state
     return {
-      ...state,
-      held: [],
-      heldAt: {},
+      ...withHolding(state, { held: [], heldAt: {} }),
       others: {
         ...state.others,
         [UNKNOWN_PAIRING]: merged(
           state.others[UNKNOWN_PAIRING] ?? { held: [], heldAt: {} },
-          { held: state.held, heldAt: state.heldAt }
+          holdingNow(state)
         ),
       },
     }
   }
   if (pairing === state.pairing) return state
-  const current: Holding = { held: state.held, heldAt: state.heldAt }
+  const current = holdingNow(state)
   const others: Record<string, Holding> = { ...state.others }
   let next: Holding = { held: [], heldAt: {} }
   if (state.pairing === null) {
     next = current
-  } else if (current.held.length > 0) {
+  } else if (!holdsNone(current)) {
     others[state.pairing] = Object.hasOwn(others, state.pairing)
       ? merged(others[state.pairing], current)
       : current
@@ -618,7 +704,7 @@ function repaired(
     next = merged(others[pairing], next)
     delete others[pairing]
   }
-  return { ...state, pairing, held: next.held, heldAt: next.heldAt, others }
+  return { ...withHolding(state, next), pairing, others }
 }
 
 export function stepVoiceHome(
@@ -650,6 +736,30 @@ export function stepVoiceHome(
     case "paired": {
       return repaired(state, event.pairing)
     }
+    case "no-sound": {
+      if (event.pairing !== state.pairing || !state.held.includes(event.id))
+        return state
+      const { [event.id]: _since, ...heldAt } = state.heldAt
+      return {
+        ...state,
+        held: without(state.held, event.id),
+        heldAt,
+        lost: { ...state.lost, [event.id]: state.heldAt[event.id] ?? null },
+      }
+    }
+    case "sound": {
+      const since = state.lost?.[event.id]
+      if (event.pairing !== state.pairing || since === undefined) return state
+      // Sent again and refused: the sound home gives isn't this copy's.
+      if (state.refused.some(({ id }) => id === event.id)) return state
+      return withHolding(
+        state,
+        merged(holdingNow(state), {
+          held: [event.id],
+          heldAt: since === null ? {} : { [event.id]: since },
+        })
+      )
+    }
     case "held":
     case "refused": {
       const copied = state.waiting.find((note) => note.id === event.id)
@@ -666,17 +776,31 @@ export function stepVoiceHome(
       // A refusal tried again and sent straight, with no copy to offer it
       // again (VO2, VO3): home's new word replaces it.
       const earlier = state.refused.filter(({ id }) => id !== event.id)
+      // Stored anew, home has no mark on it, whatever it took before (HLS1);
+      // one deleted for good takes none.
+      const anew =
+        event.kind === "held" &&
+        event.deleted !== true &&
+        Object.hasOwn(state.lost ?? {}, event.id)
       return event.kind === "held"
         ? {
-            ...state,
+            ...withHolding(
+              state,
+              merged(holdingNow(state), {
+                held: [event.id],
+                heldAt: { [event.id]: event.at },
+              })
+            ),
             waiting,
             roomless,
             refused: earlier,
             told: without(state.told, event.id),
-            ...merged(
-              { held: state.held, heldAt: state.heldAt },
-              { held: [event.id], heldAt: { [event.id]: event.at } }
-            ),
+            aside: anew
+              ? {
+                  ...state.aside,
+                  answered: without(state.aside.answered, event.id),
+                }
+              : state.aside,
           }
         : {
             ...state,
@@ -769,11 +893,13 @@ export function stepVoiceHome(
     }
     case "gone": {
       const gone = new Set(event.ids)
-      // A mark is owed to whichever home holds its note, this pairing's or not.
-      const held = new Set([
-        ...state.held,
-        ...Object.values(state.others).flatMap((holding) => holding.held),
-      ])
+      // A mark is owed to whichever home holds its note, this pairing's or
+      // not, or held it: it may give the sound after all.
+      const held = new Set(
+        [holdingNow(state), ...Object.values(state.others)].flatMap(
+          (holding) => [...holding.held, ...Object.keys(holding.lost ?? {})]
+        )
+      )
       const waiting = new Set(state.waiting.map((note) => note.id))
       const owed = state.aside.owed.filter(
         (mark) =>
@@ -920,7 +1046,18 @@ function holdingOf(value: unknown): Holding | null {
     return null
   }
   const heldAt = heldAtOf(value.heldAt)
-  return heldAt === null ? null : { held: value.held, heldAt }
+  if (heldAt === null) return null
+  // A record kept before home could be heard to lose one says none lost.
+  const lost = isRecord(value.lost)
+    ? Object.entries(value.lost).flatMap(([id, since]) =>
+        since === null || isString(since) ? [[id, since] as const] : []
+      )
+    : []
+  return {
+    held: value.held,
+    heldAt,
+    ...lostBut(Object.fromEntries(lost), new Set(value.held)),
+  }
 }
 
 /** The record's `others`, or none for one written before HP1. */
@@ -1026,8 +1163,7 @@ export function parseVoiceHome(raw: string): VoiceHomeState | null {
   return {
     waiting: value.waiting,
     pairing,
-    held: holding.held,
-    heldAt: holding.heldAt,
+    ...holding,
     others,
     refused: value.refused.map(refusalOf),
     roomless: value.roomless,

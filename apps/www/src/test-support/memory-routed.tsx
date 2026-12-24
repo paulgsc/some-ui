@@ -10,22 +10,27 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router"
+import type { PAGE_SCROLL } from "@/lib/page-scroll"
 
 export type MemoryRoutedProps = {
   /** The tree, made once, on mount. */
   initialTree: () => AnyRoute
   /** Where it opens. */
   initialPath: string
+  /** Keep each page's scroll, as the app does; off when left out. */
+  initialScroll?: typeof PAGE_SCROLL
 }
 
 export const MemoryRouted = ({
   initialTree,
   initialPath,
+  initialScroll,
 }: MemoryRoutedProps): JSX.Element => {
   const [router] = useState(() =>
     createRouter({
       routeTree: initialTree(),
       history: createMemoryHistory({ initialEntries: [initialPath] }),
+      ...initialScroll,
     })
   )
   return <RouterProvider router={router} />
