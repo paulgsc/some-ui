@@ -19,8 +19,8 @@
  * - _Claim:_ `weekTime` counts once each answered span of the week that this
  *   phone's record or home's read of the week names, by home's close where it
  *   was read, else by this phone's own unless home refused it. The week of a
- *   span answered here is read back in the run in which home takes the
- *   answer, if home answers that run's reads (`./home`).
+ *   span another device started, answered here, is read back in the run in
+ *   which home takes the answer, if home answers that read (`./home`).
  * - _Family:_ where it was started (here, another device) × where it was
  *   answered (here, another device, both, not yet) × what home was last read
  *   to hold of it (nothing, the start, the close) × what home refused (nothing,
@@ -32,7 +32,7 @@
  * - _Tolerance:_ a span another device started isn't counted until home is
  *   read for its week, nor once the phone no longer has that read. A week no
  *   longer open is read for that only in the run in which home takes this
- *   phone's answer: not if that run's reads fail, nor when another device's
+ *   phone's answer: not if that read fails, nor when another device's
  *   answer stands instead.
  */
 import type { WorkStep } from "@rust-rounds/lib/work-tracker"

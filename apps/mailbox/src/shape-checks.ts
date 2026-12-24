@@ -30,9 +30,27 @@ export function isLine(value: unknown, max: number): value is string {
   )
 }
 
+/** Most characters of a posting's company, title or place; home sends no posting with a longer one. */
+const POSTING_PART_MAX = 300
+
+/** A posting's company, title or place: one line. */
+export const isPostingPart = (value: unknown): value is string =>
+  isLine(value, POSTING_PART_MAX) && !LINE_BREAK.test(value)
+
+/** `fingerprint()` in job-desk: a posting's three parts, each held as they are. */
+export function isFingerprint(value: unknown): value is string {
+  const parts = typeof value === "string" ? value.split("|") : []
+  return parts.length === 3 && parts.every(isPostingPart)
+}
+
 export function isCount(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 1
 }
+
+/** `EventIdSchema` in job-desk: the phone's and home's id for an event. */
+export const EVENT_ID = /^[A-Za-z0-9_-]{1,64}$/
+/** A Jobs decisions file's name, as the `decisions` folder takes it. */
+export const DECISIONS_NAME = /^decisions-\d{4}-\d{2}-\d{2}(-\d+)?\.json$/
 
 export const AUDIO_KEY =
   /audio|sound|wav|webm|ogg|opus|m4a|mp3|base64|bytes|blob/i

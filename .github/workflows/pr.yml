@@ -62,15 +62,15 @@ jobs:
   # Only runs if Node/TS/CSS files or CI config changed.
   # turbo --filter=...[HEAD^1] scopes work to changed packages + dependents.
   #
-  # Four jobs that run in parallel, not one. As a single job every step ran
+  # Five jobs that run in parallel, not one. As a single job every step ran
   # in series (about 11.5 min on #1673), though none needs another's result.
-  # Each job repeats the setup and the affected build below (~2.5 min: there
-  # is no remote turbo cache to share it), so the wall time is the slowest
-  # job instead of the sum. That setup and build is one composite action,
-  # .github/actions/node-ci-setup, so the four cannot drift onto different
-  # builds. CI Gate requires all four. Each reads the repo and nothing else,
-  # so its token is read-only (mobile-apk.yml runs the same setup and build
-  # on `contents: read`).
+  # Each job repeats the setup and the affected build below (~2 min: there
+  # is no remote turbo cache to share it), except that node-motion builds only
+  # what it renders. So the wall time is the slowest job instead of the sum.
+  # That setup is one composite action, .github/actions/node-ci-setup, so the
+  # jobs cannot drift onto different builds. CI Gate requires all five. Each reads
+  # the repo and nothing else, so its token is read-only (mobile-apk.yml runs
+  # the same setup and build on `contents: read`).
   node-checks:
     name: Node CI / typecheck & repo checks
     needs: changes
@@ -84,7 +84,7 @@ jobs:
           # turbo --filter=[HEAD^1] needs the parent commit to diff against.
           fetch-depth: 2
 
-      # Nix, the install and the affected build, shared by all four jobs.
+      # Nix, the install and the affected build, shared by four of the jobs.
       - uses: ./.github/actions/node-ci-setup
 
       # Same filter set as node-ci-setup's build, so the `^build` these tasks now
@@ -180,7 +180,7 @@ jobs:
         with:
           # turbo --filter=[HEAD^1] needs the parent commit to diff against.
           fetch-depth: 2
-      # Nix, the install and the affected build, shared by all four jobs.
+      # Nix, the install and the affected build, shared by four of the jobs.
       - uses: ./.github/actions/node-ci-setup
 
       - name: Lint (affected packages)
@@ -217,7 +217,7 @@ jobs:
         with:
           # turbo --filter=[HEAD^1] needs the parent commit to diff against.
           fetch-depth: 2
-      # Nix, the install and the affected build, shared by all four jobs.
+      # Nix, the install and the affected build, shared by four of the jobs.
       - uses: ./.github/actions/node-ci-setup
 
       - name: Test (affected packages)
@@ -268,11 +268,12 @@ jobs:
 
   # Each step runs when its name is in `e2e` (_detect-changes.yml holds every
   # step's paths), and the job only when one is: a run with no step to
-  # execute would still pay for the setup and affected build.
+  # execute would still pay for the setup and affected build. `motion` is
+  # node-motion's, below.
   node-e2e:
     name: Node CI / e2e
     needs: changes
-    if: needs.changes.outputs.e2e != '[]'
+    if: needs.changes.outputs.e2e != '[]' && needs.changes.outputs.e2e != '["motion"]'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -281,7 +282,7 @@ jobs:
         with:
           # turbo --filter=[HEAD^1] needs the parent commit to diff against.
           fetch-depth: 2
-      # Nix, the install and the affected build, shared by all four jobs.
+      # Nix, the install and the affected build, shared by four of the jobs.
       - uses: ./.github/actions/node-ci-setup
 
       # public/sw.js is the one file in apps/www that nothing else checks: a
@@ -323,11 +324,14 @@ jobs:
 
           nix develop .#ci --command pnpm --filter www build:fit
           nix develop .#ci --command pnpm --filter www build:fit-phone
+          # A worker per core: each spec serves its page on a port of its own.
+          # playwright.config.ts's one worker stays for the suites on a fixed
+          # port (local-mode's 3000, composer's 5173).
           # Run both, then fail on either: a nix failure must not hide
           # whether the call's frame held.
           status=0
           nix develop .#ci-playwright --command \
-            pnpm --filter www test:e2e \
+            pnpm --filter www test:e2e --workers=100% \
               tests/ui-fit/panel-fit.spec.ts \
               tests/ui-fit/launcher-fit.spec.ts \
               tests/ui-fit/exercise-shell-fit.spec.ts \
@@ -362,6 +366,7 @@ jobs:
               tests/ui-fit/rust-week-fit.spec.ts \
               tests/ui-fit/sign-in-fit.spec.ts \
               tests/ui-fit/takes-fit.spec.ts \
+              tests/ui-fit/wing-bar-fit.spec.ts \
               tests/ui-fit/wings-fit.spec.ts \
               tests/ui-fit/work-tracker-fit.spec.ts || status=$?
 
@@ -375,7 +380,7 @@ jobs:
             --user "$(id -u):$(id -g)" \
             -v "$PWD:$PWD" -w "$PWD/apps/www" "$image" \
             node_modules/.bin/playwright test --config playwright.config.ts \
-              --trace off tests/ui-fit/call-fit.spec.ts \
+              --trace off --workers=100% tests/ui-fit/call-fit.spec.ts \
               tests/ui-fit/essay-fit.spec.ts \
               tests/ui-fit/interview-essay-fit.spec.ts || status=$?
           exit "$status"
@@ -453,7 +458,8 @@ jobs:
         if: contains(fromJSON(needs.changes.outputs.e2e), 'composer')
         run: |
           nix develop .#ci-playwright --command pnpm --filter www test:e2e \
-            tests/composer/pager.spec.ts
+            tests/composer/pager.spec.ts \
+            tests/composer/tab-bar.spec.ts
 
       # The burn-in recorder (STUDIO ST15, #2273): nothing else drives the page
       # the renderer records from. What it checks is in the spec's header. The
@@ -468,12 +474,48 @@ jobs:
             tests/record/short.spec.ts tests/record/thumbnail.spec.ts \
             tests/record/asset.spec.ts
 
+      # MIC9 (#2379): the real recorder (packages/voice-capture's recorder.ts:
+      # getUserMedia, MediaRecorder, the level meter), which every other test
+      # replaces. Chromium plays a committed clip as its microphone, the page
+      # plays each case on the real take kit and then on the simulated
+      # microphone, and a case fails when the two end differently. Its page
+      # is its own Vite build, so only voice-capture's dependencies are built
+      # here.
+      # The spec path is passed, per "scoped test:e2e invocations" above.
+      # Uploads nothing.
+      - name: E2E — the real recorder agrees with the simulated microphone (voice-capture)
+        if: contains(fromJSON(needs.changes.outputs.e2e), 'mic')
+        run: |
+          nix develop .#ci --command pnpm turbo run build \
+            --filter='@some-ui/voice-capture^...' \
+            --concurrency=100%
+          nix develop .#ci-playwright --command \
+            pnpm --filter @some-ui/voice-capture test:e2e \
+              tests/real-microphone/real-microphone.spec.ts
+
+  # HyperFrames' renders, apart from node-e2e's steps: about seven minutes,
+  # on a third of the runs that reach node-e2e, and compared byte for byte, so
+  # they get a runner of their own rather than a share of a busy one.
+  node-motion:
+    name: Node CI / motion renders
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.e2e), 'motion')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # No affected build: the step builds the one package graph it renders.
+      - uses: ./.github/actions/node-ci-setup
+        with:
+          build: none
+          resume-assets: "false"
+
       # HYPER1 (#2724): HyperFrames draws a composition to the same bytes
       # twice with the pins in packages/video-motion/src/pin.ts, on the nix
       # shell's Chromium and ffmpeg. Uploads nothing. Five runs; one that
       # differs prints where, per frame (#2739).
       - name: E2E — HyperFrames renders the same bytes twice (video-motion)
-        if: contains(fromJSON(needs.changes.outputs.e2e), 'motion')
         run: |
           nix develop .#ci --command pnpm turbo run build \
             --filter='@some-ui/video-motion^...' \
@@ -496,7 +538,7 @@ jobs:
           data="$RUNNER_TEMP/promo-data"
           mkdir -p "$data"
           for file in release sample; do
-            curl -fsSL -o "$data/$file.json" \
+            curl -fsSL --retry 2 --retry-delay 15 -o "$data/$file.json" \
               "https://raw.githubusercontent.com/paulgsc/testing/853627e77d31499e81d16b3f48d9ae77b3237f46/promo/suspender-ledger/0.3.1/$file.json"
           done
           # HYPER4 (#2727): its series pins the sound kit, made here as
@@ -505,25 +547,6 @@ jobs:
             pnpm --filter @some-ui/video-render render sounds --out "$RUNNER_TEMP/brand/sounds"
           nix develop .#ci-playwright --command \
             pnpm --filter @some-ui/video-motion motion promo "$data" --out "$RUNNER_TEMP/promo" --brand "$RUNNER_TEMP/brand" --prove
-
-      # MIC9 (#2379): the real recorder (packages/voice-capture's recorder.ts:
-      # getUserMedia, MediaRecorder, the level meter), which every other test
-      # replaces. Chromium plays a committed clip as its microphone, the page
-      # plays each case on the real take kit and then on the simulated
-      # microphone, and a case fails when the two end differently. Its page
-      # is its own Vite build, so only voice-capture's dependencies are built
-      # here.
-      # The spec path is passed, per "scoped test:e2e invocations" above.
-      # Uploads nothing.
-      - name: E2E — the real recorder agrees with the simulated microphone (voice-capture)
-        if: contains(fromJSON(needs.changes.outputs.e2e), 'mic')
-        run: |
-          nix develop .#ci --command pnpm turbo run build \
-            --filter='@some-ui/voice-capture^...' \
-            --concurrency=100%
-          nix develop .#ci-playwright --command \
-            pnpm --filter @some-ui/voice-capture test:e2e \
-              tests/real-microphone/real-microphone.spec.ts
 
   # ── The render image's build (RI3) ───────────────────────────────────
   # infra/render/build.sh, the Dockerfile's whole build, from the Dockerfile's
@@ -796,6 +819,7 @@ jobs:
         node-lint,
         node-test,
         node-e2e,
+        node-motion,
         render-stage,
         deny,
         guards,
@@ -812,4 +836,4 @@ jobs:
       - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
           jobs: ${{ toJSON(needs) }}
-          allowed-skips: rust, node-checks, node-lint, node-test, node-e2e, render-stage, deny
+          allowed-skips: rust, node-checks, node-lint, node-test, node-e2e, node-motion, render-stage, deny

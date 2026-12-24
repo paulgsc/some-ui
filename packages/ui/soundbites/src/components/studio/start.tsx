@@ -102,10 +102,13 @@ const LetGoCard = ({
 }): JSX.Element | null => {
   const projects = state.shelf.kind === "read" ? state.shelf.projects : []
   if (state.letGo === null && !anyOnHome(projects)) return null
-  // With no choice made, a take leaves once home has it (#4276).
-  const chosen = state.letGo ?? "home"
+  // With no choice made, a take leaves once home has it (#4276). One that
+  // can't be read is neither: none leaves until the owner chooses (#4304).
+  const chosen = state.letGo === "unread" ? null : (state.letGo ?? "home")
   const takes =
-    state.letGo === "drive" && project !== null ? waitingView(project) : []
+    state.letGo === "drive" && project !== null
+      ? waitingView(project, state.homeHas)
+      : []
   return (
     <section
       aria-label={WORDS.letGo.heading}
@@ -131,7 +134,7 @@ const LetGoCard = ({
           </Button>
         ))}
       </div>
-      <p>{WORDS.letGo.says[chosen]}</p>
+      <p>{chosen === null ? WORDS.letGo.unread : WORDS.letGo.says[chosen]}</p>
       <p className="text-muted-foreground text-xs">{WORDS.letGo.change}</p>
       {project !== null && takes.length > 0 && (
         <div className="space-y-2">

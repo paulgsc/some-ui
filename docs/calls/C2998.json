@@ -1,0 +1,14 @@
+{
+  "id": "C2998",
+  "made": "2026-12-24",
+  "by": "owner",
+  "paths": [
+    "apps/mailbox/src/index-shapes.ts",
+    "apps/mailbox/README.md"
+  ],
+  "chose": "Asked: \"Is it OK for your home to keep each phone's current version, and to post that small status note (versions and counts only) to the online mailbox so I can check things myself?\" The owner, 2026-12-24: \"yes, home can keep each phone's version and share the counts\"",
+  "undo": "Take `phones` out of the Worker's index routines, and have home put no such note.",
+  "refs": [
+    "#4345"
+  ]
+}

@@ -6,6 +6,7 @@
  * deleted for good let go, and a stopped choice the end of it.
  */
 import type { HomeAnswer, HomeBytes, HomeCall } from "@some-ui/core-utils"
+import { createTurns } from "@some-ui/core-utils"
 import { describe, expect, it } from "vitest"
 
 import type { DeletedPort, VoiceHomePort } from "@/lib/voice-home/home"
@@ -36,6 +37,7 @@ function port(
   )
   return {
     current: () => state,
+    turns: createTurns(Infinity),
     state: () => state,
     audio: (id) => Promise.resolve(audio(id)),
     encode: async (blob): Promise<{ base64: string; sha256: string }> => {
@@ -95,13 +97,13 @@ const allReady = (): boolean => true
 function exchange(
   p: VoiceHomePort,
   send: HomeCall,
-  deleted: DeletedPort = {
+  deleted: Omit<DeletedPort, "note"> & Partial<Pick<DeletedPort, "note">> = {
     letGo: () => Promise.resolve(true),
     ready: beforeStudio,
     heldBack: new Map(),
   }
 ): ReturnType<typeof exchangeVoice> {
-  return exchangeVoice(p, send, deleted, PAIRING)
+  return exchangeVoice(p, send, { note: () => undefined, ...deleted }, PAIRING)
 }
 
 /** Home's refusal of a note the owner deleted for good from My data. */
@@ -388,6 +390,25 @@ describe("sending voice notes home", () => {
     expect(p.current().waiting).toHaveLength(3)
   })
 
+  it("VO1: sends the note behind two failing ones on the next run, before them", async () => {
+    const p = port([note("n1"), note("n2"), note("n3")])
+    const { send, sent } = home((id, body) =>
+      id === "n3"
+        ? {
+            status: 200,
+            body: JSON.stringify({
+              note: { id, sha256: `sha-of-${atob(body.base64)}` },
+            }),
+          }
+        : { status: 500, body: "" }
+    )
+    await exchange(p, send)
+    expect(sent).toHaveLength(2)
+    await expect(exchange(p, send)).resolves.toMatchObject({ kind: "failed" })
+    expect(sent[2]?.path).toMatch(/^\/voice-notes\/n3\?/)
+    expect(p.current().held).toEqual(["n3"])
+  })
+
   it("refuses, without sending, a note whose copy is gone or longer than home keeps", async () => {
     const big = new Blob([new Uint8Array(NOTE_CEILING + 1)])
     const p = port([note("gone"), note("big")], (id) =>
@@ -451,11 +472,17 @@ describe("sending voice notes home", () => {
           }
     const before = home(answer)
     const never = (): Promise<boolean> => Promise.reject(new Error("asked"))
+    const noted: Array<string> = []
     await exchange(p, before.send, {
       letGo: never,
       ready: beforeStudio,
+      note: (of, id) => {
+        noted.push(`${of} ${id}`)
+      },
       heldBack,
     })
+    // Noted at once, so no other home is sent it meanwhile (DHG1).
+    expect(noted).toEqual(["studio t1"])
     expect(before.sent.map(({ path }) => path.split("?")[0])).toEqual([
       "/voice-notes/t1",
       "/voice-notes/n2",

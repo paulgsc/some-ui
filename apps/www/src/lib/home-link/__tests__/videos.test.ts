@@ -56,6 +56,7 @@ const studio: StudioKeeping = {
     list: () => Promise.resolve([]),
     audio: () => Promise.resolve(null),
     friction: () => Promise.resolve([]),
+    letGoFriction: () => Promise.resolve(),
     subscribe: () => (): void => undefined,
   },
   timeLog: () => [],
@@ -63,6 +64,7 @@ const studio: StudioKeeping = {
   letGoHeldTakes: () => Promise.resolve(0),
   letGoDeletedTakes: () => Promise.resolve(0),
   letGo: () => null,
+  atHome: (): void => undefined,
   waitingIds: () => [],
   letGoOnDrive: () => Promise.resolve(0),
   sittingKey: () => "s",
@@ -275,7 +277,19 @@ describe("Studio's videos made on home (ST33)", () => {
         )
       ).kind
     ).toBe("failed")
-    expect(videosWaiting(storage, pairedAs("p1"))).toBe(2)
+    // Only the one home failed at still waits (ITEM1).
+    expect(videosWaiting(storage, pairedAs("p1"))).toBe(1)
+  })
+
+  it("STEP1: reads where each video stands though home fails at one, and still ends failed", async () => {
+    kept = [video("w3")]
+    const sent: Array<[string, string, unknown]> = []
+    const ended = await sendVideos(
+      phoneVideos(memoryStorage(), "p1"),
+      home({ "/studio/videos/w3/queued/1": { status: 500 } }, sent)
+    )
+    expect(ended.kind).toBe("failed")
+    expect(sent.at(-1)?.slice(0, 2)).toEqual(["GET", "/studio/videos"])
   })
 
   it("ends the run on a list it can't read, and says nothing of a home with no list", async () => {

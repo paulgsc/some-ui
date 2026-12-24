@@ -10,6 +10,7 @@ import { afterEach, expect, it, vi } from "vitest"
 
 import {
   FAILURE_LOG_CAP,
+  FAILURE_TALLY_KEY,
   failureLogSnapshot,
   installFailureLog,
   keepFailure,
@@ -62,4 +63,23 @@ it("keeps every reported failure once installed, and says so to a reader", () =>
   expect(failureLogSnapshot().map((entry) => entry.line)).toEqual([
     expect.stringContaining("rejected: Pick a portion"),
   ])
+})
+
+it("counts every failure by its kind across launches, and on past what storage takes", async () => {
+  localStorage.setItem(
+    FAILURE_TALLY_KEY,
+    JSON.stringify({ rejected: 3, unknown: "many", stranger: 9 })
+  )
+  vi.resetModules()
+  const { countFailure, failureTally } = await import("@/lib/failure-log")
+  expect(failureTally()).toEqual({ rejected: 3 })
+  countFailure(failure("one more"))
+  expect(JSON.parse(localStorage.getItem(FAILURE_TALLY_KEY) ?? "")).toEqual({
+    rejected: 4,
+  })
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new DOMException("full", "QuotaExceededError")
+  })
+  countFailure(failure("and one"))
+  expect(failureTally()).toEqual({ rejected: 5 })
 })

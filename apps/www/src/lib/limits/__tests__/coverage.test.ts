@@ -59,6 +59,8 @@ const NOT_SHOWN: Readonly<Record<string, string>> = {
   [`${COPY_KEYS}#COPIES.leetype`]: COPY,
   [`${COPY_KEYS}#COPIES.studySessions`]: COPY,
   [`${COPY_KEYS}#COPIES.roundLog`]: COPY,
+  [`${COPY_KEYS}#COPIES.workWeeks`]: COPY,
+  [`${COPY_KEYS}#COPIES.shelf`]: COPY,
   "apps/www/src/lib/clock/record.ts#WORD_MAX":
     "Home's own bound on one word of a Clock record (paulgsc/server MAX_WORD_UNITS): an id, a mode's path, and a mode's name, said by the refusal that meets it (MODE_WORDS, long-name). A bound on one word, not on how much is kept.",
   "apps/www/src/lib/clock/mode-basket.ts#RING_MAX":
@@ -81,6 +83,10 @@ const NOT_SHOWN: Readonly<Record<string, string>> = {
     "Soundbites' room for audio: six full minutes, which its count of six shows on its own screen.",
   "packages/ui/soundbites/src/lib/policy.ts#JOURNAL_TAKES_MAX_BYTES":
     "Studio's takes: its own screen shows the time used against its budget.",
+  "apps/www/src/lib/home-link/deleted-here.ts#DELETED_HERE_MAX":
+    "Which recordings deleted for good this phone still has a copy of to let go (DHG1): each goes with its copy, and 5,000 is far past what a phone holds. Never a record the person keeps.",
+  "apps/www/src/lib/home-link/refused-records.ts#TOLD_CAP":
+    "Which refusals of home's the app has said once: forgetting one means being told again, never a record the person keeps.",
   "apps/www/src/lib/voice-home/model.ts#ASIDE_ANSWERED_MAX":
     "Which set-aside notes home has answered: forgetting one costs one more ask of home, never a mark.",
   "apps/www/src/lib/voice-home/model.ts#ASIDE_OWED_MAX":

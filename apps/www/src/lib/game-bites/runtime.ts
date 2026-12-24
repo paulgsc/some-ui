@@ -133,6 +133,12 @@ export type GameBites = BiteStore & {
    */
   ready: () => ReadonlyArray<KeptBite>
   /**
+   * Those a home had whose audio is still here, once this page load has read
+   * the shelf: the home paired with now may not be that one, so they are
+   * offered to it as well (HP1, #4300). The lane skips what it holds.
+   */
+  owed: () => ReadonlyArray<KeptBite>
+  /**
    * Notes since when home holds each of `homeHolds` this record has on its way,
    * then lets the audio of every bite home holds go: also the let-go of
    * those home deleted for good, which it held first (LA19). False when the
@@ -201,9 +207,9 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
   const letGone = new Set<string>()
   /**
    * The bites whose audio is on the shelf, once this page load has read it
-   * (`recover` when it has notes to match, `letGo` when a bite is due to
-   * go); kept as it puts and removes. Null until then, so a bite home holds
-   * reads its audio unread.
+   * (as it starts, when it has notes to match or a home held a bite, or
+   * `letGo`, when a home held one); kept as it puts and removes. Null until
+   * then, so a bite home holds reads its audio unread.
    */
   let shelved: Set<string> | null = null
 
@@ -861,7 +867,10 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
    * record: what home holds is then held here no more, and nothing leaves
    * the shelf.
    */
-  async function letGoNow(homeHolds: ReadonlySet<string>): Promise<boolean> {
+  async function letGoNow(
+    homeHolds: ReadonlySet<string>,
+    stands: () => boolean
+  ): Promise<boolean> {
     const arrived = held.filter(
       ({ bite }) => isReady(bite) && homeHolds.has(bite.id)
     )
@@ -883,11 +892,23 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
     apply({ kind: "home-holds", ids: homeHolds })
     // Whatever storage refused before goes with this, or nothing is let go.
     if (isAhead) writeBites(bites)
-    const due = bites.filter(
+    // The stamp says a home had it, not which: only one the home paired with
+    // now holds goes (HP1, #4300).
+    const stamped = bites.filter(
       (bite) => bite.homeSince !== undefined && !letGone.has(bite.id)
     )
-    if (due.length === 0) return true
+    if (stamped.length === 0) return true
     const onIt = await readShelf()
+    // The phone can be paired anew while the shelf is read (HP1).
+    // One still here is the new home's to be sent (`owed`).
+    if (!stands()) {
+      notify()
+      return false
+    }
+    for (const { id } of stamped) if (!onIt.has(id)) letGone.add(id)
+    const due = stamped.filter(({ id }) => homeHolds.has(id))
+    // Any other still here is this home's to be sent (`owed`).
+    if (stamped.some(({ id }) => onIt.has(id) && !homeHolds.has(id))) notify()
     // With its saved copy, for one that was held from here (GWB20): any
     // other copy is another build's, left as found.
     const ids = due
@@ -905,6 +926,17 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
     await recover().catch((error: unknown) => {
       reportFailure({ port: "game bites recover", error: toIntentError(error) })
     })
+    // One a home had can still be here, and owed to the home paired with now
+    // (`owed`): only the shelf says so, whatever this home holds (#4300).
+    if (shelved === null && bites.some((bite) => bite.homeSince !== undefined))
+      await readShelf()
+        .then(notify)
+        .catch((error: unknown) => {
+          reportFailure({
+            port: "game bites (still here)",
+            error: toIntentError(error),
+          })
+        })
     // Whether or not recovery failed, the launch notes what is on its way:
     // a page opened hidden has no page coming back to do it.
     settleHolds()
@@ -936,10 +968,15 @@ export function createGameBites(ports: GameBitesPorts): GameBites {
         isReady(bite) && !bites.some(({ id }) => id === bite.id) ? [bite] : []
       ),
     ],
+    owed: () =>
+      bites.filter(
+        ({ id, homeSince }) =>
+          homeSince !== undefined && shelved?.has(id) === true
+      ),
     letGo: (homeHolds, stands = (): boolean => true) =>
       // Its turn can come once the phone is paired anew: that word is no more.
       inTurn(() =>
-        stands() ? letGoNow(homeHolds) : Promise.resolve(false)
+        stands() ? letGoNow(homeHolds, stands) : Promise.resolve(false)
       ).catch((error: unknown) => {
         reportFailure({
           port: "game bites (let go once home holds them)",

@@ -17,7 +17,11 @@ import { dueAt, recordOf, weeksBetween } from "@rust-rounds/lib/decay"
 import { REFERENCES } from "@rust-rounds/lib/formats/week"
 import type { Reference, Ticket, Week } from "@rust-rounds/lib/formats/week"
 import { REAL_CODE_FROM } from "@rust-rounds/lib/formats/week-id"
-import { heardByNote, readFinalRecord } from "@rust-rounds/lib/monday/record"
+import {
+  heardByNote,
+  noWordsFor,
+  readFinalRecord,
+} from "@rust-rounds/lib/monday/record"
 import type { Heard, WeekRecord } from "@rust-rounds/lib/monday/record"
 import { chooseTopics } from "@rust-rounds/lib/monday/topics"
 import type {
@@ -210,10 +214,14 @@ export type Bundle = {
    * lists them. Said each run until the week's file leaves the mailbox.
    */
   readonly gone: ReadonlyArray<string>
-  /** Weeks owed an essay that can't be written this run, and why, in the owner's terms. */
+  /**
+   * Weeks owed an essay that can't be written this run, and why, in the
+   * owner's terms, with every take of the week the mailbox has no words for.
+   */
   readonly waiting: ReadonlyArray<{
     readonly week: string
     readonly why: string
+    readonly takes: ReadonlyArray<string>
   }>
   /** Next week's frame, or null when the mailbox already holds it. */
   readonly next: NextFrame | null
@@ -420,7 +428,7 @@ export function openingOf(
     if (read === null)
       return {
         ok: false,
-        why: `home hasn't heard the take on the opening's question ${n} yet`,
+        why: noWordsFor(`the take on the opening's question ${n}`),
       }
     if (read.kind === "take")
       exchanges.push({ n, ask, transcript: read.transcript, take: take.take })
@@ -452,7 +460,7 @@ function answersOf(
       if (read === null) {
         return {
           ok: false,
-          why: `home hasn't heard the take on point ${own.point} of ${ticket.id} yet`,
+          why: noWordsFor(`the take on point ${own.point} of ${ticket.id}`),
         }
       }
       points.push({ point: own.point, answer: read })
@@ -474,13 +482,33 @@ function answersOf(
     if (read === null) {
       return {
         ok: false,
-        why: `home hasn't heard the take on ${ticket.id} yet`,
+        why: noWordsFor(`the take on ${ticket.id}`),
       }
     }
     tickets.push({ ...ticket, answer: read, points, worked })
   }
   return { ok: true, tickets }
 }
+
+/**
+ * Every take the week's essay or its seeds read that the live transcripts hold
+ * no words for. An opening answer may be an earlier week's take (C736).
+ */
+export const wordless = (
+  week: Week,
+  record: WeekRecord,
+  heard: ReadonlyMap<string, Heard>
+): ReadonlyArray<string> =>
+  [
+    ...record.tickets.flatMap((t) => [
+      ...(t.take === null ? [] : [t.take]),
+      ...t.points.map((point) => point.take),
+    ]),
+    ...record.opening
+      .filter((t) => t.version === week.opening?.version)
+      .map((t) => t.take),
+    ...record.pastes.flatMap(({ note }) => (note === null ? [] : [note])),
+  ].filter((take) => !heard.has(take))
 
 /** What the owner said in a take, when home made it out. */
 const saidOf = (hearing: Heard | undefined): string | null =>
@@ -499,7 +527,9 @@ const saidOf = (hearing: Heard | undefined): string | null =>
  * hasn't made it out: then the words follow in `pastesSaid`. Until that
  * Monday, neither the error nor what was said about it is given. A run that
  * finds next week already in the mailbox shapes nothing, so gives nothing. A
- * focus is given until a ticket names it (`fociToFold`). Held by
+ * focus is given until a ticket names it (`fociToFold`). One exception: words
+ * leave the mailbox after 30 days (server#850), so after a missed Monday the
+ * oldest week's can be gone, and are left out as if not heard. Held by
  * heard-late.test.ts, over what was said, when home heard it and whether the
  * week's essay is written.
  */
@@ -657,7 +687,7 @@ export function prepare({
     weeks.filter((week) => week.id > id).length
   const ended: Array<EndedWeek> = []
   const gone: Array<string> = []
-  const waiting: Array<{ week: string; why: string }> = []
+  const waiting: Array<Bundle["waiting"][number]> = []
   const seeds: Array<Seed> = []
   for (const week of owed) {
     const record = finals.get(week.id)
@@ -673,17 +703,26 @@ export function prepare({
       waiting.push({
         week: week.id,
         why: refused.get(week.id) ?? "home's final record of it isn't here",
+        takes: [],
       })
       continue
     }
     const answers = answersOf(week, record, heard)
     if (!answers.ok) {
-      waiting.push({ week: week.id, why: answers.why })
+      waiting.push({
+        week: week.id,
+        why: answers.why,
+        takes: wordless(week, record, heard),
+      })
       continue
     }
     const opening = openingOf(week, record, heard)
     if (!opening.ok) {
-      waiting.push({ week: week.id, why: opening.why })
+      waiting.push({
+        week: week.id,
+        why: opening.why,
+        takes: wordless(week, record, heard),
+      })
       continue
     }
     // Ready, and left for the next run.
