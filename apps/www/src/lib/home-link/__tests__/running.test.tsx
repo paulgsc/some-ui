@@ -140,7 +140,7 @@ describe("home told how this phone is running", () => {
     expect(beside).toEqual(["idle, draining"])
     // Nothing of a recording but its kind and how many.
     expect(JSON.stringify(report)).not.toMatch(/bite-|401772981|said/)
-  }, 20_000)
+  })
 
   it("arrives on a phone that can keep nothing more", async () => {
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
@@ -148,7 +148,7 @@ describe("home told how this phone is running", () => {
     })
     await openApp(0)
     await vi.waitFor(() => expect(reports()).toHaveLength(1), 10_000)
-  }, 20_000)
+  })
 })
 
 /** A link whose state the test moves, and a teller that counts. */

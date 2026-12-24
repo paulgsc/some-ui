@@ -1,6 +1,6 @@
 /**
  * Rust Rounds' lane (RR4b, #2347; LA15): `exchangeRounds` in
- * `@some-ui/rust-rounds`'s `lib/home`, then, once the rounds are synced, the
+ * `@some-ui/rust-rounds`'s `lib/home`, then the
  * weeks home holds (`lib/weeks`, RR13 #2688), which the phone only reads
  * (`exchangeRustRounds`), then what Rust Rounds keeps that goes home for
  * good (`./rust-kept`, RR14 #2689), through the one wiring (`./lanes`).

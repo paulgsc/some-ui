@@ -43,6 +43,8 @@
 // filter on for every non-Markdown change. The positive extglob
 // (`crates/**/!(*.md)`) says what such a line meant.
 //
+// Turbo filters (EXB1): no line builds what depends on a folder's packages.
+//
 // Deliberately lexical, like test-layout.ts: a YAML parser would need an
 // install for a check that otherwise runs on bare Node. So each rule accepts a
 // closed shape and fails the rest, rather than listing shapes it rejects.
@@ -145,6 +147,11 @@ export type WorkflowViolation =
     }
   | {
       readonly kind: "pathsFilterUnreadable"
+      readonly file: string
+      readonly line: number
+    }
+  | {
+      readonly kind: "dependentsFilter"
       readonly file: string
       readonly line: number
     }
@@ -571,6 +578,34 @@ export function findInlineInstallViolations(
   return violations
 }
 
+/**
+ * **EXB1: no workflow asks turbo for what depends on a folder's packages.**
+ * Turbo's dots select dependents before a package and dependencies after it,
+ * so `...{./extensions/*}` built www and the résumé in Extension CI, and a
+ * busy font host failed an extension's check over fonts it never used.
+ * - _Family:_ each workflow and composite action × a word with dots before a
+ *   folder (`...{./a}`, `...^{./a}`, `..../a`) × its quotes × its flag, on the
+ *   same line or the one above.
+ * - _Proof:_ this check, over every tracked workflow file, and its tests.
+ * - _Tolerance:_ what a change reaches (`...[<ref>]`, `...{./a}[<ref>]`) is
+ *   meant that way. A filter by a package's name, or one that only leaves
+ *   packages out, is not read.
+ */
+const DEPENDENTS_OF_FOLDER = /(?:^|[\s"'=])\.\.\.\^?(?:\{[^}]*\}(?!\[)|\.\.?\/)/
+
+export function findDependentsFilterViolations(
+  file: string,
+  text: string
+): Array<WorkflowViolation> {
+  return text
+    .split(/\r?\n/)
+    .flatMap((line, index) =>
+      DEPENDENTS_OF_FOLDER.test(line.replace(/(?:^|\s)#.*$/, ""))
+        ? [{ kind: "dependentsFilter" as const, file, line: index + 1 }]
+        : []
+    )
+}
+
 // A build-push step uploads a build record as an artifact unless told not to.
 export function findBuildRecordViolations(
   file: string,
@@ -992,6 +1027,9 @@ export function describeWorkflowViolation(v: WorkflowViolation): string {
     }
     case "pathsFilterUnreadable": {
       return `${v.file}:${v.line}: dorny/paths-filter step is written in a form this check cannot read. Write it as a block mapping with \`filters: |\` in its \`with:\` map (CD1).`
+    }
+    case "dependentsFilter": {
+      return `${v.file}:${v.line}: this filter builds what depends on the folder's packages, not what they depend on (EXB1). Put the dots after it: \`{./folder}^...\`.`
     }
     case "inlineInstall": {
       return `${v.file}:${v.line}: installs inline. Use \`./.github/actions/node-ci-setup\` (with \`build: none\` if the job builds its own), or put a \`# Why not node-ci-setup: <reason>\` line directly above the step.`

@@ -403,7 +403,7 @@ describe.each(FRAME_LAYOUTS)(
           if (!inside(box, sidebar))
             outside.push(`${t} ms: ${JSON.stringify(box)}`)
       expect(outside).toEqual([])
-    }, 30_000)
+    })
 
     it("keeps the preview mark in the band a stage leaves for captions", () => {
       if (layout !== "cards") return

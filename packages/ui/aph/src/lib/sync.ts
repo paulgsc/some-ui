@@ -8,23 +8,31 @@
  * In order:
  *
  * 1. the settings, when they changed here (`PUT /aph/settings`): home checks
- *    entries against its settings, so an exchange whose settings home did
- *    not take ends there;
+ *    entries against its settings, so when it did not take them no entry
+ *    goes;
  * 2. each waiting entry, once (`PUT /aph/entries/:id`): home answers with
  *    the entry as it now holds it, and the store lets go of its own copy
  *    only when that is the same entry, still unchanged here. A `422` is the
- *    entry refused, with why, and kept on the phone;
- * 3. home's whole record (`GET /aph`), shown from then on.
+ *    entry refused, with why, and kept on the phone. One home fails at keeps
+ *    the ones after it: a later one can need it (one plain entry stands at a
+ *    day's checkpoint), and home would refuse it before it;
+ * 3. home's whole record (`GET /aph`), shown from then on, whether or not all
+ *    of that went (STEP1, core-utils' `steps`).
  *
  * What an exchange learned is handed to the store as it ends, however it
  * ends: a throw part way (a stop, no answer) keeps what home already
  * confirmed, and everything else waiting.
  */
 import type { HomeCall, HomeExchanged } from "@some-ui/core-utils"
-import { readAs, refusalOf, unexpectedAnswer } from "@some-ui/core-utils"
+import {
+  inSteps,
+  readAs,
+  refusalOf,
+  unexpectedAnswer,
+} from "@some-ui/core-utils"
 import { z } from "zod"
 
-import type { HomeHeld, Receipt } from "./home"
+import type { HomeHeld, Outbox, Receipt } from "./home"
 import type { AphStore } from "./store"
 import { EntrySchema, HeldSchema, SettingsSchema } from "./stored"
 
@@ -48,14 +56,12 @@ async function readHome(send: HomeCall): Promise<HomeHeld | HomeExchanged> {
   return record
 }
 
-async function exchange(
-  store: AphStore,
+/** Steps 1 and 2. */
+async function sendOut(
+  box: Outbox,
   send: HomeCall,
   learned: Learned
 ): Promise<HomeExchanged> {
-  const box = store.outbox()
-  if (box === null) return { kind: "synced" }
-
   if (box.settings !== null) {
     const answer = await send(
       "PUT",
@@ -93,7 +99,15 @@ async function exchange(
     }
     learned.held.push(held)
   }
+  return { kind: "synced" }
+}
 
+/** Step 3. */
+async function readBack(
+  store: AphStore,
+  send: HomeCall,
+  learned: Learned
+): Promise<HomeExchanged> {
   const record = await readHome(send)
   if ("kind" in record) return record
   // First, so what home just took is no longer laid over its record.
@@ -105,6 +119,19 @@ async function exchange(
     return { kind: "failed", why: "home's record breaks one of aph's rules" }
   }
   return { kind: "synced" }
+}
+
+async function exchange(
+  store: AphStore,
+  send: HomeCall,
+  learned: Learned
+): Promise<HomeExchanged> {
+  const box = store.outbox()
+  if (box === null) return { kind: "synced" }
+  return inSteps([
+    (): Promise<HomeExchanged> => sendOut(box, send, learned),
+    (): Promise<HomeExchanged> => readBack(store, send, learned),
+  ])
 }
 
 /** Steps 1 to 3 through `send`. Throws what `send` throws. */

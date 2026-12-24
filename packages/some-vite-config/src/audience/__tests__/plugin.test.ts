@@ -188,10 +188,9 @@ async function buildApp(
   }
 }
 
-// Each case runs a real vite build over a fixture workspace: well past the
-// default 5s on a loaded CI runner, so the budget is set here rather than in
-// the package-wide vitest.config.ts.
-describe("audiencePlugin", { timeout: 30_000 }, () => {
+// Each case runs a real vite build over a fixture workspace: well past 5 s on
+// a loaded CI runner.
+describe("audiencePlugin", () => {
   it("bundles a workspace whose audience the profile carries", async () => {
     const { code, css } = await buildApp("lan")
 
@@ -265,38 +264,34 @@ describe("audiencePlugin", { timeout: 30_000 }, () => {
 // above), or by a fresh one, as when vitest's module cache serves the
 // importer already transformed (#2502); under the profile that cached it, or
 // another, which the cache must not serve it to.
-describe(
-  "AU1: a stub loads without the resolveId that made it",
-  { timeout: 30_000 },
-  () => {
-    async function loadFresh(profile: string, id: string): Promise<unknown> {
-      const server = await createServer({
-        root: join(root, "app"),
-        logLevel: "silent",
-        configFile: false,
-        server: { middlewareMode: true, ws: false },
-        plugins: [audiencePlugin(optionsFor(profile))],
-      })
-      try {
-        const loaded = await server.environments.client.pluginContainer.load(id)
-        return typeof loaded === "object" && loaded !== null
-          ? loaded.code
-          : loaded
-      } finally {
-        await server.close()
-      }
+describe("AU1: a stub loads without the resolveId that made it", () => {
+  async function loadFresh(profile: string, id: string): Promise<unknown> {
+    const server = await createServer({
+      root: join(root, "app"),
+      logLevel: "silent",
+      configFile: false,
+      server: { middlewareMode: true, ws: false },
+      plugins: [audiencePlugin(optionsFor(profile))],
+    })
+    try {
+      const loaded = await server.environments.client.pluginContainer.load(id)
+      return typeof loaded === "object" && loaded !== null
+        ? loaded.code
+        : loaded
+    } finally {
+      await server.close()
     }
-
-    it("rebuilds the stub of a workspace the profile leaves out, as resolveId made it", async () => {
-      const rebuilt = await loadFresh("pages", "\0audience-stub:@fx/lan-panel")
-
-      expect(rebuilt).toBe((await buildApp("pages")).stubs[0])
-    })
-
-    it("keeps each profile's transforms apart in vitest's cache, which is keyed by plugin name", () => {
-      expect(audiencePlugin(optionsFor("pages")).name).not.toBe(
-        audiencePlugin(optionsFor("lan")).name
-      )
-    })
   }
-)
+
+  it("rebuilds the stub of a workspace the profile leaves out, as resolveId made it", async () => {
+    const rebuilt = await loadFresh("pages", "\0audience-stub:@fx/lan-panel")
+
+    expect(rebuilt).toBe((await buildApp("pages")).stubs[0])
+  })
+
+  it("keeps each profile's transforms apart in vitest's cache, which is keyed by plugin name", () => {
+    expect(audiencePlugin(optionsFor("pages")).name).not.toBe(
+      audiencePlugin(optionsFor("lan")).name
+    )
+  })
+})
