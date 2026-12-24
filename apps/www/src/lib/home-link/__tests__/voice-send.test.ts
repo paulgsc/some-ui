@@ -671,6 +671,29 @@ function handStudioIn(): void {
   })
 }
 
+describe("a run's notes, over several runs (VO1)", () => {
+  it("VO1: sends the note behind two home fails at on the next run, before them", async () => {
+    setUp(5, {
+      f1: new Blob(["a"]),
+      f2: new Blob(["b"]),
+      f3: new Blob(["c"]),
+    })
+    const asked: Array<string> = []
+    const failing: HomeCall = (method, path, init) => {
+      const id = path.split("/")[2]?.split("?")[0] ?? ""
+      asked.push(id)
+      return id === "f1" || id === "f2"
+        ? Promise.resolve({ status: 500, body: "" })
+        : send(method, path, init)
+    }
+    await sendVoice(failing, AT_PAIRING)
+    expect(asked).toEqual(["f1", "f2"])
+    await sendVoice(failing, AT_PAIRING)
+    expect(asked[2]).toBe("f3")
+    expect(fakes.home?.getSnapshot().held).toContain("f3")
+  })
+})
+
 describe("Studio's takes, once its route hands them in (ST12)", () => {
   it("are counted waiting once read, copied for home as studio notes, and not counted once held", async () => {
     setUp(5, {})

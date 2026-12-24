@@ -121,6 +121,30 @@ describe("the record on this phone", () => {
   })
 })
 
+describe("the weeks read back", () => {
+  it("a week home can't give keeps none of the others, and the read ends failed", async () => {
+    const send: HomeCall = (_method, path) =>
+      Promise.resolve(
+        path.endsWith("2026-w48")
+          ? answer(500, {})
+          : answer(200, {
+              week: "2026-w47",
+              spans: [homeSpan(true)],
+              open: null,
+            })
+      )
+    const done = await exchangeWorkSpans(send, [], () => "held", [
+      "2026-w48",
+      "2026-w47",
+    ])
+    expect(done.exchanged).toEqual({
+      kind: "failed",
+      why: "the work spans: home answered 500",
+    })
+    expect(Object.keys(done.weeks)).toEqual(["2026-w47"])
+  })
+})
+
 describe("home's answers, read once", () => {
   it.each<[string, SpanEvent, HomeAnswer, string]>([
     [

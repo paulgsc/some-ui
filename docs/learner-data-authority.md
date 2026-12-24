@@ -1189,7 +1189,7 @@ only from the lane's hook and the scene notes read for home only there
   only `useVoiceHome`'s effect starts, and from the lane's exchange,
   `sendVoice`); the lane's runs are asked for as LA15 says, its
   exchange is `sendVoice` (a copy pass, then `exchangeVoice` over the
-  store's `keeping`, its end read with the pass's by `runEnd`, LA14, then,
+  store's `keeping`, less what another home deleted (DHG1), its end read with the pass's by `runEnd`, LA14, then,
   only once that exchange is `synced`, one `letGoOnHomesWord(send)`, home's
   word on which Studio takes Drive has, HF11, which does not change the
   run's end, then, whether or not the exchange failed (STEP1, core-utils'
@@ -1289,7 +1289,8 @@ only from the lane's hook and the scene notes read for home only there
   after its audio is read), starts
   `copySoon` from anything but `watchVoiceNotes`, its subscriptions and
   `sendVoice`, or makes `sendVoice` anything but a copy pass, then
-  `exchangeVoice` over `phoneVoiceHome().keeping`, then, only after a
+  `exchangeVoice` over `phoneVoiceHome().keeping`, less what another home
+  deleted (DHG1), then, only after a
   `synced` exchange, one `letGoOnHomesWord(send)`, then, however the
   exchange failed, one `markSetAside` over the same store's `marks` and one
   `sendVideos`, whose ends only `inSteps` and `runEnd` may change (so
@@ -1733,7 +1734,7 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   that hands the new idea's screen an ideas store other than
   `sendingStore`'s; a hunk to `lib/home-link/keyed-send.ts` that has
   `sendKeyed` send anything but one `PUT` of each item's `path` and `body`,
-  in order, call `answered` with `held` on any answer but a `200` its
+  in `eachInTurn`'s order, call `answered` with `held` on any answer but a `200` its
   `kept` accepts, or go on past a `401`; a hunk to `lib/home-link/videos.ts`
   that sends anything but one `PUT /studio/videos/:video/queued/:rev` of
   each video `videosToSend` names, with the body its mark keeps
