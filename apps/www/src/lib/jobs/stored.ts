@@ -342,6 +342,8 @@ const StoredSchema = z.object({
     }),
   // A record kept before shares noted where they began has none.
   carried: z.record(z.string(), z.number()).default({}),
+  // One kept before #4388 goes by when each file was filed.
+  untouched: z.record(z.string(), z.array(z.string())).default({}),
 })
 
 /**
@@ -387,6 +389,7 @@ const parseFor =
         voice,
         home,
         carried,
+        untouched,
       } = stored.data
       const listed = BriefCount.safeParse(json).data?.briefs.length ?? 0
       const unreadByAnother =
@@ -410,6 +413,7 @@ const parseFor =
         voice,
         home: reread,
         carried,
+        untouched,
       }
     } catch {
       return null

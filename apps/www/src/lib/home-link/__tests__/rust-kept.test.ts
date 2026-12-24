@@ -165,8 +165,8 @@ describe("sendRustKept", () => {
     expect(at.kept.get(AGAIN.path)).toBe(canonicalJson(AGAIN.wire))
     const memory = readSent(storage, "p1")
     expect(keptCounts([AGAIN], memory)).toMatchObject({
-      rustWeeks: 1,
-      waiting: 0,
+      held: { rustWeeks: 1 },
+      waiting: { rustWeeks: 0 },
     })
     expect(holdsWeekSend(memory, AGAIN_SENT)).toBe(true)
     expect(holdsWeekSend(null, AGAIN_SENT)).toBe(false)
@@ -187,14 +187,23 @@ describe("sendRustKept", () => {
     })
     // Home says it holds this very send: nothing is written.
     expect(at.calls).toEqual([RECORD, `PUT ${WEEK.path}`])
-    expect(keptCounts([WEEK], readSent(storage, "p1")).rustWeeks).toBe(1)
+    expect(keptCounts([WEEK], readSent(storage, "p1")).held.rustWeeks).toBe(1)
   })
 
   it("sends each item once, counting it home's only once home carries it", async () => {
     const storage = inMemoryStorage()
     const at = home()
     const going = [WEEK, PASTE, sitting(1), ASK]
-    expect(keptCounts(going, readSent(storage, "p1")).waiting).toBe(4)
+    const [one, none] = [1, 0].map((n) => ({
+      rustWeeks: n,
+      rustPastes: n,
+      roundLog: n,
+      prompts: n,
+    }))
+    expect(keptCounts(going, readSent(storage, "p1"))).toEqual({
+      held: none,
+      waiting: one,
+    })
 
     expect(await sendRustKept(at.send, going, storage, "p1")).toEqual({
       kind: "synced",
@@ -209,11 +218,8 @@ describe("sendRustKept", () => {
     ])
     expect(at.kept.get(WEEK.path)).toBe(canonicalJson(WEEK.wire))
     expect(keptCounts(going, readSent(storage, "p1"))).toEqual({
-      rustWeeks: 1,
-      rustPastes: 1,
-      roundLog: 1,
-      prompts: 1,
-      waiting: 0,
+      held: one,
+      waiting: none,
     })
 
     at.calls.length = 0
@@ -239,6 +245,25 @@ describe("sendRustKept", () => {
     expect(other.calls.filter((call) => call.startsWith("PUT"))).toHaveLength(2)
   })
 
+  it("counts a sitting home has more of as held, read once and not sent again", async () => {
+    const storage = inMemoryStorage()
+    const at = home()
+    at.kept.set(sitting(1).path, canonicalJson(sitting(2).wire))
+    const calls: Array<string> = []
+    // Home's log only grows: an earlier version is refused.
+    const send: HomeCall = (method, path, body) => {
+      calls.push(`${method} ${path}`)
+      return method === "PUT"
+        ? Promise.resolve({ status: 409, body: "{}" })
+        : at.send(method, path, body)
+    }
+    expect(await sendRustKept(send, [sitting(1)], storage, "p1")).toEqual({
+      kind: "synced",
+    })
+    await sendRustKept(send, [sitting(1)], storage, "p1")
+    expect(calls).toEqual([`PUT ${sitting(1).path}`, `GET ${sitting(1).path}`])
+  })
+
   it("counts a Rust ask home holds on Rust Rounds' readout, never as an ask for the next scene (C2563)", async () => {
     const storage = inMemoryStorage()
     const at = home()
@@ -247,7 +272,7 @@ describe("sendRustKept", () => {
     })
     await sendRustKept(at.send, [ASK], storage, "p1")
     const sent = readSent(storage, "p1")
-    expect(keptCounts([ASK], sent).prompts).toBe(1)
+    expect(keptCounts([ASK], sent).held.prompts).toBe(1)
     expect(heldCounts(sent).prompts).toBe(1)
     expect(Object.keys(sent.prompts).sort()).toEqual([
       "drama-20261111T070000000Z",
@@ -268,18 +293,15 @@ describe("sendRustKept", () => {
       await sendRustKept(at.send, [WEEK, sitting(1)], storage, "p1")
     ).toEqual({ kind: "failed", why: "refused" })
     expect(keptCounts([WEEK, sitting(1)], readSent(storage, "p1"))).toEqual({
-      prompts: 0,
-      rustWeeks: 0,
-      rustPastes: 0,
-      roundLog: 0,
-      waiting: 2,
+      held: { prompts: 0, rustWeeks: 0, rustPastes: 0, roundLog: 0 },
+      waiting: { prompts: 0, rustWeeks: 1, rustPastes: 0, roundLog: 1 },
     })
 
     at.answer = null
     at.calls.length = 0
     await sendRustKept(at.send, [WEEK, sitting(1)], storage, "p1")
     expect(at.calls.slice(0, 2)).toEqual([RECORD, `PUT ${WEEK.path}`])
-    expect(keptCounts([WEEK], readSent(storage, "p1")).rustWeeks).toBe(1)
+    expect(keptCounts([WEEK], readSent(storage, "p1")).held.rustWeeks).toBe(1)
   })
 
   it("stops at a sitting's read-back home no longer answers for this phone", async () => {

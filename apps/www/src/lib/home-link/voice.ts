@@ -51,7 +51,7 @@ import { lackedNow, onHomeSound, pairedAs } from "./home-sound"
 import { ideasWaiting } from "./ideas"
 import { homeLink, pairing } from "./index"
 import type { KeptState } from "./kept-model"
-import type { Lane, LaneCounts } from "./lanes"
+import type { LaneKindCounts, LaneOf } from "./lanes"
 import { askLane, laneRun, useLaneHome } from "./lanes"
 import type { Pairing } from "./model"
 import { homeHas, homeSaid } from "./still-on-home"
@@ -85,19 +85,16 @@ export const sendable = (state: VoiceHomeState): VoiceHomeState => {
  * The notes on this phone still to be copied for home, `gone` being those
  * whose recording the last copy pass didn't find: one whose audio is gone
  * can't go, so it isn't waiting (LA14); nor is one whose audio has left for
- * home (LG1). `served` as `candidates` takes it.
+ * home (LG1). One home is too old for yet waits all the same (WOR1).
  */
-export const notCopied = (
-  gone: ReadonlySet<string>,
-  served?: boolean
-): Array<Candidate> => {
+export const notCopied = (gone: ReadonlySet<string>): Array<Candidate> => {
   const { settled } = phoneVoiceHome()
-  return candidates(served).filter(
+  return candidates(true).filter(
     ({ note, away }) => away !== true && !settled(note.id) && !gone.has(note.id)
   )
 }
 
-export const voiceLane: Lane = {
+export const voiceLane: LaneOf<"voice"> = {
   id: "voice",
   exchange: sendVoice,
   // Only for a recording: its ideas, marks and videos can wait their turn. One
@@ -142,7 +139,7 @@ export const voiceLane: Lane = {
       for (const stop of stops) stop()
     }
   },
-  useCounts: (): LaneCounts => {
+  useCounts: (): LaneKindCounts<"voice"> => {
     const home = phoneVoiceHome()
     const state = useSyncExternalStore(home.subscribe, home.getSnapshot)
     // An idea sent, or home coming to hold one (ST26); a video kept for
@@ -183,7 +180,7 @@ export const voiceLane: Lane = {
     // A week's takes, released by its Send (RR13).
     const week = rustWeekDesk.phone().takes
     useSyncExternalStore(week.subscribe, week.getSnapshot)
-    // An interview week's takes, released by its Send (IW5).
+    // An interview week's takes, each released as it goes (IW20).
     const interview = interviewDesk.phone().takes
     useSyncExternalStore(interview.subscribe, interview.getSnapshot)
     const library = libraryTakesDesk.phone().takes
@@ -212,12 +209,12 @@ export const voiceLane: Lane = {
         videos: videos.refused,
       },
       // A note not copied yet is no safer than one copied and not sent.
-      waiting:
-        sendable(state).waiting.length +
-        onPhone.length +
-        sent.waiting +
-        notes.waiting +
-        videos.waiting,
+      waiting: {
+        voiceNotes: sendable(state).waiting.length + onPhone.length,
+        ideas: sent.waiting,
+        episodeNotes: notes.waiting,
+        studioVideos: videos.waiting,
+      },
       hidden: 0,
       pulled: true,
     }

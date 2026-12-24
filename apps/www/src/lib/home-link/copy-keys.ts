@@ -72,6 +72,12 @@ export const COPIES = {
     bytes: 512 * 1024,
     holds: "newest",
   },
+  roundPlayed: {
+    key: "some-ui:rust-rounds.home-played",
+    // About 2,400 sittings with a note on each of ten cards.
+    bytes: 1024 * 1024,
+    holds: "answer",
+  },
 } as const satisfies Readonly<Record<string, PhoneCopy>>
 
 export type CopyId = keyof typeof COPIES

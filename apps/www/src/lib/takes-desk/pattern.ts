@@ -155,7 +155,7 @@ const takenAt = (take: Take): number => take.takenAt
  * `ONE_TAKE`'s unless a desk says.
  */
 export type DeskShape = Pick<TakePatternOptions, "takes" | "play" | "send"> &
-  Partial<Pick<TakePatternOptions, "letGo">>
+  Partial<Pick<TakePatternOptions, "letGo" | "waitsFor">>
 
 /** The pattern options a desk records under: its shape, and its cap on a take. */
 export function deskPatternOptions(
@@ -196,7 +196,14 @@ export function createPatternTakes(
               : {}),
           }
         : { kept: null, deleted: new Date(take.deletedAt).toISOString() }),
-      ...(take.waits === true ? { waits: true as const } : {}),
+      ...(take.waits === true
+        ? {
+            waits: true as const,
+            ...(shape.waitsFor === undefined
+              ? {}
+              : { waitsFor: shape.waitsFor }),
+          }
+        : {}),
     }))
   let snapshot = listed()
   const publish = (): void => {

@@ -3,7 +3,7 @@
  * record, the weeks home holds come to this phone
  * (`lib/interview-week/home`'s `exchangeInterviewWeeks`), then the latest send
  * of each open week goes home, joined with home's draft of the week
- * (`./week-sends`, #4049), one `PUT /interview-weeks/:id/sent` each. A send
+ * (`./week-sends`, #4049), by `PUT /interview-weeks/:id/sent`. A send
  * counts as home's once home's draft holds all it says, remembered under the
  * pairing (`./sent`), so another home is sent it again. A refusal counts in
  * the run and goes again with the next. The phone lets go of nothing here.
@@ -13,7 +13,7 @@ import { fingerprintOf, inSteps } from "@some-ui/core-utils"
 import type { HomeHolds } from "@some-ui/voice-capture"
 import { addStanding, weekSendKey } from "@some-ui/voice-capture"
 
-import { phoneInterviews } from "@/lib/interview-week"
+import { phoneInterviews, sendWaitingInterviews } from "@/lib/interview-week"
 import type { InterviewDraft, InterviewGoing } from "@/lib/interview-week/home"
 import {
   exchangeInterviewWeeks,
@@ -32,6 +32,7 @@ import { pairing } from "./index"
 import { emptyLogReport, sentOutcome } from "./leetype-log"
 import type { Sent } from "./sent"
 import { homeHolds, readSent, rememberSent, sentUnder } from "./sent"
+import { servesNow } from "./serves-now"
 import { sendWeeks } from "./week-sends"
 
 /** Whether `memory` says home holds `sent`, one send of a week, as it is. */
@@ -44,23 +45,35 @@ export const homeHoldsInterviewSend = (sent: InterviewSent): HomeHolds =>
     holdsInterviewSend(memory, sent)
   )
 
-/** Of the sends going now, how many home holds as they are, and how many wait. */
+/**
+ * Of the weeks said on this phone, how many home holds as they are, and how
+ * many wait: `toGo`, the weeks with a take still to go home (IW20,
+ * `interviewsToGo`), and those whose send home doesn't hold, each once.
+ */
 export function interviewCounts(
   going: ReadonlyArray<InterviewGoing>,
-  memory: Sent | null
+  memory: Sent | null,
+  toGo: ReadonlyArray<string>
 ): { readonly held: number; readonly waiting: number } {
-  const held = going.filter(
-    (item) => memory !== null && holdsInterviewSend(memory, item.wire)
-  )
-  return { held: held.length, waiting: going.length - held.length }
+  const waiting = new Set(toGo)
+  for (const { wire } of going) {
+    if (memory === null || !holdsInterviewSend(memory, wire)) {
+      waiting.add(wire.week)
+    }
+  }
+  return {
+    held: going.filter(({ wire }) => !waiting.has(wire.week)).length,
+    waiting: waiting.size,
+  }
 }
 
-/** Takes each of `going` home, joined with home's draft of its week (`./week-sends`). */
+/** Takes each of `going` home, joined with home's draft of its week (`./week-sends`); `serves`, home serves this build. */
 export async function sendInterviews(
   send: HomeCall,
   going: ReadonlyArray<InterviewGoing>,
   storage: KeyedStorage | null,
-  pairing: string
+  pairing: string,
+  serves = servesNow() === "fits"
 ): Promise<HomeExchanged> {
   const memory = readSent(storage, pairing)
   const report = emptyLogReport()
@@ -83,6 +96,7 @@ export async function sendInterviews(
         },
         add: (stands, mine) =>
           addStanding(interviewSent(storage), stands, mine),
+        takesOver: serves,
       },
       send,
       report
@@ -94,15 +108,17 @@ export async function sendInterviews(
 }
 
 /**
- * The Jobs lane's run (`./jobs`), under `pairing`: the Jobs record, then the
- * interview week's weeks, then its sends. None needs one before it (STEP1,
- * core-utils' `steps`): a send waits for no other failure, since home refuses
- * it once its week's deadline has passed.
+ * The Jobs lane's run (`./jobs`), under `pairing`: what an interview week
+ * still has waiting is let go (IW20), then the Jobs record, then the interview
+ * week's weeks, then its sends. None needs one before it (STEP1, core-utils'
+ * `steps`): a send waits for no other failure, since home refuses it once its
+ * week's deadline has passed.
  */
 export async function exchangeJobsLane(
   send: HomeCall,
   pairing: string
 ): Promise<HomeExchanged> {
+  sendWaitingInterviews()
   return inSteps([
     (): Promise<HomeExchanged> => exchangeJobs(phoneJobs().keeping, send),
     (): Promise<HomeExchanged> =>

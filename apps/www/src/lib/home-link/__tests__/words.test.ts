@@ -287,7 +287,7 @@ describe("each lane's sharing words", () => {
       where: "kept",
       how: "busy",
       word: "Home busy",
-      line: "Home is busy right now. 2 sessions, reflections, notes and asks wait on this phone and go next time.",
+      line: "Home is busy right now. 2 items wait on this phone and go next time.",
     })
     expect(laneView(WORDS.aph, busy).line).toBe(
       "Home is busy right now. 2 changes wait on this phone and go next time."

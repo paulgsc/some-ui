@@ -476,6 +476,7 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
               },
               stamp: shared,
               since: file.since,
+              untouched: file.untouched,
             },
             {
               event: { type: "arrived", shareId: shared.id },

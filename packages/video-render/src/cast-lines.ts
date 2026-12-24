@@ -33,6 +33,17 @@ export const SAID_BY = {
   other: null,
 } as const satisfies Readonly<Record<CastVoice, HostCharacter | null>>
 
+/**
+ * Whether the words of a line in each voice are drawn (C2965): Tin Bird's are
+ * not, since it is clear without them; its key phrase is a card instead.
+ */
+export const CAPTIONED = {
+  owner: true,
+  copy: true,
+  agent: false,
+  other: true,
+} as const satisfies Readonly<Record<CastVoice, boolean>>
+
 /** One of the cast while a line is said, but its framing and its words. */
 type During<C extends HostCharacter> = {
   readonly character: C

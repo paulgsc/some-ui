@@ -136,7 +136,7 @@ export type EachSent<T> = {
     body: string
   ) => Promise<readonly [string, string] | null>
   /**
-   * For a kind home keeps once, never replacing it (`409`): the item's key
+   * For a kind home doesn't take every version of (`409`): the item's key
    * and digest for `held`, when home already holds all there is of it to
    * keep; null when it doesn't, or can't say, and the refusal stands. One
    * that home doesn't answer says so in `report`, which ends the run.

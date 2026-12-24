@@ -37,7 +37,8 @@ import { answerOrEnd } from "./shelf"
 export const koreanKey = ({ kind, key }: KoreanEntry): string =>
   `${kind}/${key}`
 
-const koreanDigest = ({ body }: KoreanEntry): string => fingerprintOf(body)
+export const koreanDigest = ({ body }: KoreanEntry): string =>
+  fingerprintOf(body)
 
 /** Whether `sent` says home holds the entry as it is now. */
 const holdsKorean = (sent: Sent, entry: KoreanEntry): boolean =>

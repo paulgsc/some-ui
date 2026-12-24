@@ -4,7 +4,7 @@
  * The week is the phone's alone, so it is swept on the phone page
  * (`./phone-page`, built under the Android app's profile) at the phone's
  * sizes (`PHONE_VIEWPORTS`, the phone held sideways among them), each page
- * of it (IW8, IW15, IW16): the Interview page fresh, under way and sent,
+ * of it (IW8, IW15, IW16): the Interview page fresh and under way,
  * Questions, a question and its ladder, the study page, the answer read
  * aloud while its cue counts, a take said from cues, Scripts and a read's
  * page, how a week goes, and the look over. Each must leave the page
@@ -82,13 +82,24 @@ test.describe("the interview week fits the phone", () => {
       const card = page.locator("[data-card]")
       await expect(card).toBeVisible()
       await expectFitsPhone(page, "a take said from cues")
-      // A take, so the week is under way: no cue counts on this rung.
-      await card.locator("[data-take]").click()
-      // The phone's own cap, as "A take stops at 3 min" says (IW18, C735).
-      await expect(card.getByText(/ \/ 3:00$/)).toBeVisible()
-      await page.waitForTimeout(1_500)
-      await card.locator("[data-take]").click()
-      await expect(card.getByText(/goes home on its own/)).toBeVisible()
+      // Two takes, so the week is under way: a question's first goes home at
+      // once, the next waits on its page. No cue counts on this rung.
+      for (const _ of ["first", "next"]) {
+        await card.locator("[data-take]").click()
+        // The phone's own cap, as "A take stops at 3 min" says (IW18, C735).
+        await expect(card.getByText(/ \/ 3:00$/)).toBeVisible()
+        await page.waitForTimeout(1_500)
+        await card.locator("[data-take]").click()
+        await expect(card.getByText(/ \/ 3:00$/)).toBeHidden()
+      }
+      // It goes once its page is left, and can be deleted until then (IW20).
+      await expect(
+        page.getByText(/goes home when you leave this page/)
+      ).toBeVisible()
+      await expect(
+        page.getByText("It goes home once you leave its page.")
+      ).toBeVisible()
+      await expectFitsPhone(page, "a take just said, still on its page")
 
       await page.getByRole("link", { name: "The question" }).click()
       await page.getByRole("link", { name: "Questions" }).click()
@@ -114,15 +125,14 @@ test.describe("the interview week fits the phone", () => {
       await expectFitsPhone(page, "past weeks, each essay where it is")
 
       await page.getByRole("link", { name: "Interview" }).click()
-      await page
-        .getByRole("button", { name: "Look it over before sending" })
-        .click()
+      await page.getByRole("button", { name: "Look it over" }).click()
       await expectFitsPhone(page, "the look over")
-      await page.getByRole("button", { name: /^Send to home/ }).click()
-      await page.getByRole("button", { name: "Back to the week" }).click()
+      await page.getByRole("button", { name: "Back" }).click()
       await expect(page.getByText(/is what counts/)).toBeVisible()
-      await expect(page.getByText(/Checking whether home has it/)).toBeVisible()
-      await expectFitsPhone(page, "the Interview page, a sent week")
+      await expect(
+        page.getByText(/Checking whether home has noted them/)
+      ).toBeVisible()
+      await expectFitsPhone(page, "the Interview page, takes said")
     })
   }
 })

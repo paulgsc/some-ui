@@ -31,6 +31,7 @@ vi.mock("@/lib/jobs/home", () => ({
     asked(send, "/jobs"),
 }))
 vi.mock("@/lib/interview-week", () => ({
+  sendWaitingInterviews: (): void => undefined,
   phoneInterviews: (): InterviewsStore => heldWeeks(phone.storage),
 }))
 vi.mock("@/lib/rust-rounds", () => ({

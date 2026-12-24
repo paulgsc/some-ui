@@ -39,6 +39,20 @@ export const HeardSchema = z.object({
 const kicker = z.string().optional()
 /** How far a still pushes in over its turn: 0.1 is 10%. */
 const push = z.number().gt(0).max(1).optional()
+/** The longest key phrase, in characters: past it, it is a sentence to read. Policy (C771). */
+const KEY_MOST = 70
+/**
+ * Where whoever says the line points, each way from 0 to 1 across the frame,
+ * at what is on screen, its own or held on (C2967); on the word `on`, or the
+ * line's first.
+ */
+const point = z
+  .strictObject({
+    x: z.number().min(0).max(1),
+    y: z.number().min(0).max(1),
+    on: z.string().trim().min(1).optional(),
+  })
+  .optional()
 const Value = z.strictObject({ value: z.string(), label: z.string() })
 
 /** What a turn of the script shows: a data card in the script's shorthand, or a picture. */
@@ -66,6 +80,16 @@ const ScriptCardSchema = z.discriminatedUnion("kind", [
     from: z.number().int().positive().optional(),
     to: z.number().int().positive().optional(),
     speed: z.number().positive().optional(),
+  }),
+  /**
+   * A key phrase or statement in the middle of the screen (C2966): what the
+   * guide's line comes down to, in as few words as say it.
+   */
+  z.strictObject({
+    kind: z.literal("key"),
+    kicker,
+    words: z.string().trim().min(1).max(KEY_MOST),
+    note: z.string().optional(),
   }),
   z.strictObject({
     kind: z.literal("cheat-sheet"),
@@ -168,7 +192,7 @@ const ScriptCardSchema = z.discriminatedUnion("kind", [
 
 export type ScriptCard = z.infer<typeof ScriptCardSchema>
 
-export const ChapterSchema = z.strictObject({
+const ChapterSchema = z.strictObject({
   chapter: z.string().min(1),
   sub: z.string().min(1),
 })
@@ -184,6 +208,7 @@ const LineSchema = z.strictObject({
    */
   rest: z.number().int().min(PODCAST_POLICY.gapMs).max(3_000).optional(),
   card: ScriptCardSchema.optional(),
+  point,
 })
 const SpanSchema = z
   .strictObject({
@@ -196,6 +221,7 @@ const SpanSchema = z
     /** The words shown, where the hearing's spelling differs. */
     shown: z.string().min(1).optional(),
     card: ScriptCardSchema.optional(),
+    point,
   })
   .refine((s) => s.fromMs < s.toMs, "a span ends after it starts")
 
@@ -204,13 +230,9 @@ export const ScriptSchema = z.strictObject({
 })
 
 export type Turn = z.infer<typeof LineSchema> | z.infer<typeof SpanSchema>
-export type Chapter = {
-  readonly at: string
-  readonly title: string
-  readonly sub: string
-}
+export type { OpenedChapter as Chapter } from "@some-ui/video-render"
 
-export const id = (n: number): string => `t${String(n).padStart(3, "0")}`
+export { lineId as id } from "@some-ui/video-render"
 
 export async function readAs<T>(
   schema: z.ZodType<T>,

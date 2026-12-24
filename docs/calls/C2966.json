@@ -1,0 +1,27 @@
+{
+  "id": "C2966",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/video-render/src/cast-reason.ts",
+    "some-ui:packages/video-render/src/cast-framing.ts",
+    "some-ui:packages/video-render/src/conversation-cut.ts",
+    "some-ui:apps/www/tests/record/conversation-script.ts",
+    "some-ui:docs/conversation-essays.md"
+  ],
+  "moves": "C2673",
+  "chose": "How C2965, the owner's words, is read into a rule. A line's scene has one closed reason: introduce, exchange, point or none. The script already says three of them: each character's first line introduces it, with the speaker in close-up; an owner's line that shows nothing of its own, the line that answers one and a question put to them are an exchange, with the speaker at a medium shot out of its bubble, and each at the corner of its stage nearer the other, or at its own corner in the 9:16, where they share one area (the owner, shown a still of it, 2026-12-23: \"Yes, the closer spacing works\"); and any other line leaves the screen to its card, picture or walk. Only the author can say where to point. An introduction shows nothing else, so a chapter card due on it moves to the next line (refused if that one has a card of its own; not shown for a chapter of introductions alone), and a card written on it is refused. An introduction or an exchange ends the card or picture held before it; otherwise a card now holds over the lines after it as a picture does. This moves C2673, a guide's own rule of when its cast is there, and C2420's step in to a close-up part way through a long line, whose closer shot is now the introduction's.",
+  "options": [
+    "a closed reason per line, read from the script except where to point (chosen)",
+    "the cast in every scene, as #4236 first had it; the owner said it isn't needed",
+    "C2673's rule back, gone wherever there is a card; rejected: it has no pointing and no exchange",
+    "a reason written on every line by the author; rejected: a script that already says it could then contradict it"
+  ],
+  "gray": "What counts as an exchange, how much larger a speaker is, and what an introduction may share the screen with are readings of the owner's words that they see on screen.",
+  "undo": "Record a call that moves this one, and change `castReasons` and `castFramings`, the two functions that hold it.",
+  "refs": [
+    "#2980",
+    "#4177",
+    "#4236"
+  ]
+}

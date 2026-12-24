@@ -3,9 +3,8 @@
  * home didn't take, read outside React for the phone's report
  * (`./running`, #4345). One reader for each kind the phone keeps its own of,
  * by a total map, so a new kind says how it is counted before it compiles.
- * Each asks what the lane that sends it asks (`xToSend`, a lane's counts),
- * but counts what waits for a newer home too, which a lane leaves out until
- * home serves this build, and leaves out a refused recording that is gone.
+ * Each asks what the lane that sends it asks (`xToSend`, a lane's counts), but
+ * leaves out a refused recording that is gone.
  *
  * A kind whose store says it can't be read whole just now (its screens
  * haven't handed it in, it won't open, it hangs) is said uncounted, never as
@@ -27,6 +26,7 @@ import {
 
 import { clockRecords } from "@/lib/clock/records"
 import { ideaKeeping } from "@/lib/idea-keeping"
+import { interviewsToGo } from "@/lib/interview-week"
 import { interviewGoing } from "@/lib/interview-week/home"
 import { phoneJobs } from "@/lib/jobs"
 import { filesCounts } from "@/lib/jobs/files"
@@ -146,7 +146,11 @@ const COUNTS: Readonly<
       ? UNREAD
       : { waiting: rustKept("rustWeeks", at) },
   interviewWeekSends: ({ storage, sent }) => ({
-    waiting: interviewCounts(interviewGoing(storage, Date.now()), sent).waiting,
+    waiting: interviewCounts(
+      interviewGoing(storage, Date.now()),
+      sent,
+      interviewsToGo()
+    ).waiting,
   }),
   practiceSessions: async ({ phone, sent }) => ({
     waiting: sessionsToSend((await phone()).local, sent).length,
@@ -229,7 +233,7 @@ function voiceCounts(): ReadonlyMap<VoiceOf, Counted> {
     return found
   }
   for (const note of waiting) of(note.of).waiting += 1
-  for (const { note } of notCopied(copyPasses.getSnapshot().gone, true)) {
+  for (const { note } of notCopied(copyPasses.getSnapshot().gone)) {
     of(note.of).waiting += 1
   }
   // A refusal an earlier build kept names no note: what it was said for is
