@@ -5,16 +5,8 @@
  * one asks home for the sittings it recorded, and what home gave joins the
  * practice Clock counts.
  */
-import { act, cleanup, renderHook } from "@testing-library/react"
-import {
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  onTestFinished,
-  vi,
-} from "vitest"
+import { act, renderHook } from "@testing-library/react"
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest"
 
 import type { LeftsAsk } from "@/lib/home-link/app-event-lefts"
 import type { Asked } from "@/lib/home-link/while-busy"
@@ -57,8 +49,6 @@ beforeEach(() => {
     },
   ]
 })
-afterEach(cleanup)
-
 describe("CLS3: a Clock screen counts the practice home recorded", () => {
   it("asks home as it opens, and folds the sittings into what Clock knows", async () => {
     const { useClockKnown } = await import("@/components/clock/use-known")

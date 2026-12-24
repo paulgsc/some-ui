@@ -17,6 +17,7 @@ import {
   findCacheViolations,
   findChangesetsPairingViolations,
   findDependentsFilterViolations,
+  findIgnoredPnpmSettingViolations,
   findInlineInstallViolations,
   findPathsFilterViolations,
   findPrCommitHookViolations,
@@ -406,7 +407,7 @@ describe("findCacheViolations", () => {
     const text = steps(
       "      - uses: actions/cache@v6",
       "        with:",
-      "          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}",
+      "          key: cargo-registry-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}",
       "      - uses: actions/cache/restore@v6",
       "        with:",
       "          key: cargo-target-${{ runner.os }}-x"
@@ -463,7 +464,7 @@ describe("findCacheActionViolations (CRL1)", () => {
   it.each([
     "- uses: actions/cache@55cc834 # v6.1.0",
     "- uses: actions/cache/restore@v6",
-    "- uses: ./.github/actions/pnpm-cache",
+    "- uses: ./.github/actions/cargo-cache",
     "- uses: actions/checkout@v7 # no cache",
     "# - uses: DeterminateSystems/magic-nix-cache-action@v15",
     "- run: echo 'uses: a/b-cache@v1'",
@@ -471,6 +472,28 @@ describe("findCacheActionViolations (CRL1)", () => {
     "- uses: docker://alpine:3",
   ])("accepts %s", (line) => {
     expect(findCacheActionViolations(F, steps(`      ${line}`))).toEqual([])
+  })
+})
+
+describe("findIgnoredPnpmSettingViolations (PNV1)", () => {
+  it.each([
+    '- run: echo "npm_config_store_dir=/x" >> "$GITHUB_ENV"',
+    "- env: { npm_config_store_dir: /x }",
+    "  NPM_CONFIG_REGISTRY: https://example.com",
+    "- run: npm_config_store_dir=/x pnpm install",
+  ])("reports %s", (line) => {
+    expect(findIgnoredPnpmSettingViolations(F, steps(`      ${line}`))).toEqual(
+      [{ kind: "ignoredPnpmSetting", file: F, line: 4 }]
+    )
+  })
+
+  it.each([
+    "- run: pnpm_config_store_dir=/x pnpm install",
+    "- run: pnpm install # not npm_config_store_dir",
+  ])("accepts %s", (line) => {
+    expect(findIgnoredPnpmSettingViolations(F, steps(`      ${line}`))).toEqual(
+      []
+    )
   })
 })
 

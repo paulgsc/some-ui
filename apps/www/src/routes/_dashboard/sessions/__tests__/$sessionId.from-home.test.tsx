@@ -8,7 +8,7 @@ import type { JSX } from "react"
 import { cachedQueryResult, withQueryClient } from "@/test-support/query-client"
 import { sessionRecord } from "@/test-support/session-record"
 import { cleanup, render, screen } from "@testing-library/react"
-import { afterEach, expect, it, vi } from "vitest"
+import { expect, it, vi } from "vitest"
 
 import type * as StudySessionsModule from "@/lib/study-sessions"
 import type * as TenantModule from "@/lib/tenant"
@@ -43,8 +43,6 @@ vi.mock(
 
 const { SessionPlayer } =
   await import("@/routes/_dashboard/sessions/$sessionId")
-
-afterEach(cleanup)
 
 it("opens home's where this phone holds none, and this phone's where it does", () => {
   render(withQueryClient(<SessionPlayer sessionId="session-1" />))

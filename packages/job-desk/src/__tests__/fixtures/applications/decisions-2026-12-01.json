@@ -1,0 +1,85 @@
+{
+  "schema": "some-ui.job-decisions/1",
+  "day": "2026-12-01",
+  "digestDay": "2026-12-01",
+  "sharedAt": "2026-12-01T20:00:00Z",
+  "picks": [
+    {
+      "day": "2026-12-01",
+      "pickId": "acme",
+      "fingerprint": "acme|analyst|remote",
+      "id": "e-acme-taken",
+      "decision": "taken",
+      "reasons": [],
+      "note": "",
+      "voice": [],
+      "debrief": {
+        "id": "b-acme-gave-up",
+        "minutes": null,
+        "friction": null,
+        "frictionChips": [],
+        "what": "",
+        "voice": [],
+        "result": "gave-up"
+      },
+      "fit": []
+    },
+    {
+      "day": "2026-12-01",
+      "pickId": "globex",
+      "fingerprint": "globex|analyst|remote",
+      "id": "e-globex-taken",
+      "decision": "taken",
+      "reasons": [],
+      "note": "",
+      "voice": [],
+      "debrief": null,
+      "fit": []
+    },
+    {
+      "day": "2026-12-01",
+      "pickId": "initech",
+      "fingerprint": "initech|analyst|remote",
+      "id": "e-initech-passed",
+      "decision": "passed",
+      "reasons": [],
+      "note": "",
+      "voice": [],
+      "debrief": null,
+      "fit": []
+    },
+    {
+      "day": "2026-12-01",
+      "pickId": "hooli",
+      "fingerprint": "hooli|analyst|remote",
+      "id": null,
+      "decision": "untouched",
+      "reasons": [],
+      "note": "",
+      "voice": [],
+      "debrief": null,
+      "fit": []
+    }
+  ],
+  "notes": {},
+  "disagreements": [],
+  "outcomes": [
+    {
+      "id": "o-1",
+      "fingerprint": "acme|analyst|remote",
+      "event": "screen",
+      "on": "2026-12-01",
+      "note": ""
+    }
+  ],
+  "withdrawals": [],
+  "nextSteps": [
+    {
+      "id": "a-1",
+      "outcomeId": "mail-1",
+      "at": "2026-12-01T19:00:00Z",
+      "answer": "scheduled",
+      "on": "2026-12-04"
+    }
+  ]
+}

@@ -5,8 +5,8 @@
  * waits on and holds "Not now", which lets go of the wait and brings the
  * button back.
  */
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { act, fireEvent, render, screen } from "@testing-library/react"
+import { describe, expect, it, vi } from "vitest"
 
 import { PERMISSIONS_WORDS, waitWords } from "@/lib/phone-permissions/words"
 import { PhonePermissions } from "@/components/settings/phone-permissions"
@@ -36,8 +36,6 @@ vi.mock("@/lib/phone-permissions", async () => {
       runtime,
   }
 })
-
-afterEach(cleanup)
 
 describe("Settings › Permissions", () => {
   it("says what Turn on waits on, and lets go of it on Not now", async () => {
