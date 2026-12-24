@@ -152,6 +152,7 @@ describe("each lane's sharing words", () => {
       "Only on this phone",
       "Only on this phone",
       "Only on this phone",
+      "Only on this phone",
     ])
   })
 
@@ -220,7 +221,9 @@ describe("each lane's sharing words", () => {
       "1 on home",
       "4 on home",
       "2 on home",
-      // Not counted: some leave this phone once home holds them.
+      // Not counted: the notes around sessions, some of which leave this phone
+      // once home holds them, and the shop's hunches.
+      "Kept on home",
       "Kept on home",
     ])
     expect(view.rows[1]?.more).toEqual(["Home didn't take 2."])

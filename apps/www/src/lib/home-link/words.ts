@@ -87,6 +87,7 @@ export const WORDS: Readonly<Record<LaneId, LaneWords>> = {
         label: "Notes around sessions",
         what: "When a session was stopped and why, and how often it was opened and picked up.",
       },
+      { kind: "hunches", label: "Hunches from the shop" },
     ],
     waits: waits(
       "session, reflection, note or ask",
@@ -152,6 +153,7 @@ export const WORDS: Readonly<Record<LaneId, LaneWords>> = {
         kind: "episodeNotes",
         label: "Notes left on episodes",
       },
+      { kind: "videos", label: "Studio videos for home to make" },
     ],
     waits: waits(
       "voice note, idea, episode note or video",
@@ -183,6 +185,7 @@ export const WORDS: Readonly<Record<LaneId, LaneWords>> = {
         kind: "prompts",
         label: "What you asked the routine for",
       },
+      { kind: "workSpans", label: "Stretches of work you timed" },
     ],
     waits: waits("item"),
     phoneOnly: `Rust Rounds is only on this phone, and its rounds have no runs from home. ${PAIR}`,

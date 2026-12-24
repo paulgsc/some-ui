@@ -1923,7 +1923,7 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   `markSetAside`, through `sendKeyed`, which the ideas' part shares;
   Studio's projects read only on their hand-in, their store's `subscribe`
   and a run's `going`; and the lane's revision and count reading
-  `videosWaiting`, which `videosMoved` (a video handed over or read, or
+  `videosCounts`, which `videosMoved` (a video handed over or read, or
   home's answer remembered or list read) tells. Amended for STEP1 (#4340) by
   reading each lane of several steps: the same requests in the same order,
   each step now asked however the one before it failed, but Drive's word,

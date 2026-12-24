@@ -240,7 +240,7 @@ the shortest life that works, and nothing recreated leaves its old copy behind.
 - **Every artifact and cache belongs to a family** in `packages/eslint/src/retention.ts`:
   one state machine, each family an instance with its `keep` (validated generations kept
   per lineage, 0 for one consumed inside its run), its TTL, and for caches a scope
-  (`per-ref`, `shared` for content-addressed entries such as the Nix store, `pool` for
+  (`per-ref`, `shared` for the same content on every ref, `pool` for
   Docker's layer blobs). A generation is validated when its run succeeds; the machine
   keeps the newest `keep`, deletes only what is older than a validated one, and drops
   every cache on a ref that is no longer live. `.github/workflows/retention.yml` runs it
@@ -250,6 +250,14 @@ the shortest life that works, and nothing recreated leaves its old copy behind.
   TTL or whose workflow its family does not list, and a kept family's workflow
   `retention.yml` does not run after. A new family is a new entry there, not a new
   prune job.
+- **A step that caches uses `actions/cache`,** one entry for a whole folder (CRL1, #4396).
+  GitHub refuses every cache request past 1,500 downloads or 200 uploads a minute, for the
+  whole repository, and a refusal reads as "not found". An action that keeps an entry per
+  item, as the Nix store's did, spends that for every other job, so the Nix store isn't
+  cached: `pnpm check:workflows` fails a caching action of another name.
+
+  Held by: `pnpm check:workflows`
+
 - **Before shortening something to one day, name the path that breaks and its
   recovery** in the comment above the step. The usual one is "Re-run failed jobs" more
   than a day later, which finds no artifact: the recovery is a fresh run or the
@@ -1083,10 +1091,8 @@ never "sounds like good practice."
   must wait for the re-run, whereas no run at all on a diff outside the workflow's path filter
   (a docs-only PR, say — `changes / Detect Changed Paths` succeeds and the downstream jobs
   report `skipped`) is correct and not something to wait for. `extension.yml`'s own `on:` block
-  is the authoritative filter list. Related: a job can sit `in_progress` for ~10min in a
-  `Post Run .../nix-setup` teardown step long after every substantive step passed;
-  `list_workflow_jobs` shows step-level state, but still wait for the job itself to complete,
-  since a post-step failure can mark it red.
+  is the authoritative filter list. Wait for the job itself to complete, not its last
+  substantive step: a failing post step can mark it red.
 
 ## Multi-session relay work
 
