@@ -638,16 +638,28 @@ describe("a pull (PULL3)", () => {
       Promise.resolve({ status: 503, body: "" })
     await mount()
     await waitFor(() => expect(howOf(mark())).toBe("failed"))
-    // The watch's first runs, each one request home fails, are over.
-    await waitFor(() => expect(new Set(sentSince(0)).size).toBe(3))
+    // The watch's first runs, each step one request home fails, are over.
+    await waitFor(() => expect(new Set(sentSince(0)).size).toBe(5))
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
     const before = home.sent.length
     const { PULL_HOME } = await import("@/lib/home-link/words")
     expect(await pull()).toEqual([PULL_HOME.what])
-    // One run each: Practice's sessions, the Jobs record, Rust Rounds'.
-    expect(sentSince(before).sort()).toEqual(
-      ["/api/v1/jobs", "/api/v1/rust-rounds", "/api/v1/sessions"].sort()
-    )
+    // One run each, and each step of it asked once, however the one before it
+    // failed (STEP1): Practice's sessions; the Jobs record, its runs and its
+    // briefs, then the interview weeks; Rust Rounds' rounds, then its weeks.
+    const asked = home.sent
+      .slice(before)
+      .map(({ url }) => new URL(url).pathname.replace("/api/v1", ""))
+      .filter((path) => path !== "/compat")
+    expect(asked[0]).toMatch(/^\/sessions\//)
+    expect(asked.slice(1)).toEqual([
+      "/jobs",
+      "/jobs/runs",
+      "/jobs/briefs",
+      "/interview-weeks",
+      "/rust-rounds",
+      "/rust-weeks",
+    ])
     expect(howOf(mark())).toBe("failed")
   })
 
