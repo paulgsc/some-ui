@@ -22,12 +22,14 @@ import {
 import { rustRoundsDesk, rustWeekDesk } from "@/lib/rust-rounds"
 import { sceneNotesFrom, sceneNotesKept } from "@/lib/scene-voice"
 import { soundbiteKeeping } from "@/lib/soundbite-keeping"
+import { studioKeeping } from "@/lib/studio-keeping"
 import type { PatternDesk } from "@/lib/takes-desk"
 import { takeAtHome } from "@/lib/takes-desk"
 import { phoneVoiceHome } from "@/lib/voice-home"
 import type { VoiceHomeState } from "@/lib/voice-home/model"
 import { keptIn, retryable } from "@/lib/voice-home/model"
 
+import { keptUnlessDeleted } from "./deleted-here"
 import { pairing } from "./index"
 import type { Pairing } from "./model"
 import { notesAtHome } from "./notes"
@@ -85,7 +87,12 @@ export function voiceKept(id: string): TakeKept {
   if (where.place !== "going") return where
   // Going home only on a paired phone; on this phone, saying nothing of
   // home, while the pairing record is read (PO1, #3157).
-  return GOING_UNDER[pairing().kind]
+  const now = pairing()
+  return keptUnlessDeleted(
+    GOING_UNDER[now.kind],
+    id,
+    now.kind === "paired" ? now.id : null
+  )
 }
 
 /**
@@ -158,6 +165,7 @@ export function tellWhereKept(): void {
   reflectionNotesKept(voiceKept)
   reflectionAudioFrom(askAudio)
   soundbiteKeeping()?.audioFrom(askAudio, homeHasNoSound)
+  studioKeeping()?.atHome((id) => voiceKept(id).place === "home")
   holdNotes()
 }
 

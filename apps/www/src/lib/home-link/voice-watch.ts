@@ -26,7 +26,7 @@ import { homeLink, pairing } from "./index"
 import { onHomeVersion, onServes } from "./serves-now"
 import { copySoon } from "./voice-copy"
 import { tellWhereKept } from "./voice-held"
-import { letGoHeld } from "./voice-let-go"
+import { letGoDeletedHere, letGoHeld } from "./voice-let-go"
 import { linkPairing } from "./voice-run"
 
 /**
@@ -99,6 +99,7 @@ export function watchVoiceNotes(): () => void {
   tellWhereKept()
   changed()
   letGoHeld()
+  void letGoDeletedHere()
   let under: string | null = null
   const stops = [
     unwire,
@@ -118,16 +119,20 @@ export function watchVoiceNotes(): () => void {
       if (id === under) return
       under = id
       letGoHeld()
+      void letGoDeletedHere()
     }),
     homeLink().subscribe(changed),
     onStudioKept(() => {
+      tellWhereKept()
       changed()
       letGoHeld()
+      void letGoDeletedHere()
     }),
     onSoundbitesKept(() => {
       tellWhereKept()
       changed()
       letGoHeld()
+      void letGoDeletedHere()
     }),
   ]
   return (): void => {
