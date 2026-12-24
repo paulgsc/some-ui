@@ -122,5 +122,7 @@ export {
   systemClock,
 } from "./progress"
 export * from "./ask-stamp"
+export type { Step } from "./steps"
+export { inSteps, onceSynced } from "./steps"
 export type { Turns } from "./turns"
 export { createTurns, turnsByOwner } from "./turns"

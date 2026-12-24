@@ -9,6 +9,7 @@
  * the run and goes again with the next. The phone lets go of nothing here.
  */
 import type { HomeCall, HomeExchanged, KeyedStorage } from "@some-ui/core-utils"
+import { inSteps } from "@some-ui/core-utils"
 import type { HomeHolds } from "@some-ui/voice-capture"
 import { addStanding, weekSendKey } from "@some-ui/voice-capture"
 
@@ -98,26 +99,26 @@ export async function sendInterviews(
   return sentOutcome(report)
 }
 
-/** The interview week's run, under `pairing`: its weeks, then its sends. */
-async function exchangeInterview(
-  send: HomeCall,
-  pairing: string
-): Promise<HomeExchanged> {
-  const done = await exchangeInterviewWeeks(phoneInterviews(), send)
-  if (done.kind !== "synced") return done
-  return sendInterviews(
-    send,
-    interviewGoing(browserLocalStorage, Date.now()),
-    browserLocalStorage,
-    pairing
-  )
-}
-
-/** The Jobs lane's run (`./jobs`): the Jobs record, then, once synced, the interview week. */
+/**
+ * The Jobs lane's run (`./jobs`), under `pairing`: the Jobs record, then the
+ * interview week's weeks, then its sends. None needs one before it (STEP1,
+ * core-utils' `steps`): a send waits for no other failure, since home refuses
+ * it once its week's deadline has passed.
+ */
 export async function exchangeJobsLane(
   send: HomeCall,
   pairing: string
 ): Promise<HomeExchanged> {
-  const done = await exchangeJobs(phoneJobs().keeping, send)
-  return done.kind === "synced" ? exchangeInterview(send, pairing) : done
+  return inSteps([
+    (): Promise<HomeExchanged> => exchangeJobs(phoneJobs().keeping, send),
+    (): Promise<HomeExchanged> =>
+      exchangeInterviewWeeks(phoneInterviews(), send),
+    (): Promise<HomeExchanged> =>
+      sendInterviews(
+        send,
+        interviewGoing(browserLocalStorage, Date.now()),
+        browserLocalStorage,
+        pairing
+      ),
+  ])
 }

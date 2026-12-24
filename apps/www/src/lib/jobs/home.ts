@@ -28,8 +28,8 @@
  *   record kept before JR1) × whether home's copy holds anything it lacks
  *   × who made what it lacks (this record before it began again; another
  *   phone, its shares and their arrivals included).
- * - Tolerance: an exchange that fails before step 2 files nothing either,
- *   and reads the whole copy next time. A share made before the read
+ * - Tolerance: an exchange whose step 2 fails files nothing either, and
+ *   reads the whole copy next time. A share made before the read
  *   carried nothing the journey can place (JB2's "a restored log"): until
  *   the next file arrives, what came back and the record's own events since
  *   home's last share read as not yet sent. On a home two phones share,
@@ -102,8 +102,14 @@
  * What an exchange learned is handed over as it ends, however it ends: a
  * throw part way (a stop, no answer) keeps what home already confirmed.
  */
-import type { HomeCall, HomeExchanged } from "@some-ui/core-utils"
-import { readAs, refusalOf, unexpectedAnswer } from "@some-ui/core-utils"
+import type { HomeCall, HomeExchanged, Step } from "@some-ui/core-utils"
+import {
+  inSteps,
+  onceSynced,
+  readAs,
+  refusalOf,
+  unexpectedAnswer,
+} from "@some-ui/core-utils"
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 import type { Digest, JobsRun } from "@some-ui/job-desk"
 import { DigestSchema, JobBriefSchema, JobsRunSchema } from "@some-ui/job-desk"
@@ -527,17 +533,21 @@ async function exchange(
   send: HomeCall,
   learned: Learned
 ): Promise<HomeExchanged> {
-  const sent = await sendEvents(keeping, send, learned)
-  if (sent !== null) return sent
-  const read = await readRecord(keeping, send)
-  if (read !== null) return read
-  const filed = await fileOutgoing(keeping, send)
-  if (filed !== null) return filed
-  const told = await fileNotice(keeping, send)
-  if (told !== null) return told
-  const digests = await readDigests(keeping, send)
-  if (digests !== null) return digests
-  return (await readBriefs(keeping, send)) ?? { kind: "synced" }
+  const step =
+    (run: () => Promise<HomeExchanged | null>): Step =>
+    async () =>
+      (await run()) ?? { kind: "synced" }
+  return inSteps([
+    step(() => sendEvents(keeping, send, learned)),
+    // No file goes before home's whole copy is read (JR1).
+    onceSynced(
+      step(() => readRecord(keeping, send)),
+      step(() => fileOutgoing(keeping, send))
+    ),
+    step(() => fileNotice(keeping, send)),
+    step(() => readDigests(keeping, send)),
+    step(() => readBriefs(keeping, send)),
+  ])
 }
 
 /** Steps 1 to 5 through `send`. Throws what `send` throws. */

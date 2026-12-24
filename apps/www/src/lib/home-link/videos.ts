@@ -32,10 +32,16 @@
  * - `404`: a home that doesn't keep videos yet, so every one waits, said to
  *   the native log once a launch;
  * - `401`: home no longer knows this phone, and the run ends there;
- * - anything else ends the run, each video still waiting.
+ * - anything else ends the sends, each video still waiting, and home's list
+ *   is read all the same (STEP1, core-utils' `steps`).
  */
 import type { HomeCall, HomeExchanged, KeyedStorage } from "@some-ui/core-utils"
-import { isRecord, jsonOf, unexpectedAnswer } from "@some-ui/core-utils"
+import {
+  inSteps,
+  isRecord,
+  jsonOf,
+  unexpectedAnswer,
+} from "@some-ui/core-utils"
 import type {
   HomeVideo,
   StudioKeeping,
@@ -182,10 +188,22 @@ export async function sendVideos(
       untaken(video.key, status)
     },
   }
-  const sent = await sendKeyed(await port.going(), how, send)
-  // A home that keeps no videos yet has no list either.
-  if (sent.kind !== "synced" || home.keepsNone) return sent
-  if (known.videos.length === 0) return { kind: "synced" }
+  const going = await port.going()
+  return inSteps([
+    (): Promise<HomeExchanged> => sendKeyed(going, how, send),
+    async (): Promise<HomeExchanged> =>
+      // A home that keeps no videos yet has no list either.
+      home.keepsNone || known.videos.length === 0
+        ? { kind: "synced" }
+        : readList(port, send),
+  ])
+}
+
+/** Home's list of the videos kept for it, into `port`. */
+async function readList(
+  port: VideosPort,
+  send: HomeCall
+): Promise<HomeExchanged> {
   const list = await send("GET", VIDEOS_PATH)
   if (list.status === 401) return { kind: "forgotten" }
   if (list.status === 404) return { kind: "synced" }

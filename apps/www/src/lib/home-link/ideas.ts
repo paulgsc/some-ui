@@ -20,7 +20,7 @@
  * - `404`: a home that doesn't keep ideas yet, so every idea waits, said to
  *   the native log once a launch;
  * - `401`: home no longer knows this phone, and the run ends there;
- * - anything else ends the run, each idea still waiting.
+ * - anything else ends the ideas, each still waiting.
  */
 import type { HomeCall, HomeExchanged, KeyedStorage } from "@some-ui/core-utils"
 import { isRecord, jsonOf } from "@some-ui/core-utils"

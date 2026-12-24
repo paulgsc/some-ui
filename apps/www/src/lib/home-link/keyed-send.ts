@@ -14,7 +14,7 @@
  * - `404`: a home that keeps none of these yet, so every one waits, said to
  *   the native log once a launch, and the run goes on to what follows;
  * - `401`: home no longer knows this phone, and the run ends there;
- * - anything else ends the run, each record still waiting.
+ * - anything else ends these, each record still waiting.
  */
 import type { HomeCall, HomeExchanged } from "@some-ui/core-utils"
 import { isRecord, jsonOf, unexpectedAnswer } from "@some-ui/core-utils"

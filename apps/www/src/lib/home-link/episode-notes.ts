@@ -22,10 +22,11 @@
  *   that feed's notes wait (the other feeds' still go), said to the native
  *   log once a launch;
  * - `401`: home no longer knows this phone, and the run ends there;
- * - anything else ends the run, each note still waiting.
+ * - anything else ends that feed's notes, each still waiting, and the other
+ *   feeds' still go (STEP1, core-utils' `steps`).
  */
 import type { HomeCall, HomeExchanged, KeyedStorage } from "@some-ui/core-utils"
-import { isRecord, jsonOf } from "@some-ui/core-utils"
+import { inSteps, isRecord, jsonOf } from "@some-ui/core-utils"
 
 import type { Note } from "@/lib/episode-feedback"
 import { episodeFeedback } from "@/lib/episode-feedback"
@@ -111,15 +112,16 @@ export async function sendEpisodeNotes(
 ): Promise<HomeExchanged> {
   const going = port.going()
   const how = notesSent(port)
-  for (const feed of FEEDS) {
-    const ended = await sendKeyed(
-      going.filter((note) => note.feed === feed),
-      how,
-      send
+  return inSteps(
+    FEEDS.map(
+      (feed) => () =>
+        sendKeyed(
+          going.filter((note) => note.feed === feed),
+          how,
+          send
+        )
     )
-    if (ended.kind !== "synced") return ended
-  }
-  return { kind: "synced" }
+  )
 }
 
 /** The kept notes home has answered for under `pairing` neither way yet. */

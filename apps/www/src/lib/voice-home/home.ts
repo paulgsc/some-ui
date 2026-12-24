@@ -35,11 +35,9 @@
  * - _Tolerance:_ two failing notes with no held note between them hold back
  *   the notes behind them, so a home that is down costs one extra request,
  *   not one per note; when the failures are the notes' own, every run ends
- *   at the same pair, and the notes behind wait until either goes. And a
- *   run whose exchange failed sends nothing after it
- *   (`lib/home-link/voice-run`: Drive's word, ideas, episode notes,
- *   set-aside marks, videos, conveyor moves) until a run's notes all go
- *   (#3722).
+ *   at the same pair, and the notes behind wait until either goes. What the
+ *   run sends after the notes goes either way (STEP1, core-utils' `steps`),
+ *   but Drive's word, which lets takes go, waits for a run whose notes all go.
  *
  * A `429` (home busy) ends the exchange at once, as before: every request
  * after it would be answered busy.
