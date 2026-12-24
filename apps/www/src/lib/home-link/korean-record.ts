@@ -20,7 +20,7 @@
  * `koreanEntriesAtHome`; C2415).
  */
 import type { HomeCall, KeyedStorage } from "@some-ui/core-utils"
-import { localStorageOrNull, readAs } from "@some-ui/core-utils"
+import { fingerprintOf, localStorageOrNull, readAs } from "@some-ui/core-utils"
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 import type { KoreanEntry } from "@some-ui/topik"
 import type { HomeHolds } from "@some-ui/voice-capture"
@@ -30,7 +30,7 @@ import { pairing } from "./index"
 import type { EachSent, LogReport } from "./leetype-log"
 import { emptyLogReport, entryCarries, sendEach } from "./leetype-log"
 import type { Sent } from "./sent"
-import { fingerprintOf, homeHolds, rememberSent, sentUnder } from "./sent"
+import { homeHolds, rememberSent, sentUnder } from "./sent"
 import { answerOrEnd } from "./shelf"
 
 /** An entry's key in `sent.korean`: its kind and its key on home. */

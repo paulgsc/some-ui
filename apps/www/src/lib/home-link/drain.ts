@@ -43,6 +43,7 @@ import type {
 import {
   createTurns,
   eachInTurn,
+  fingerprintOf,
   unexpectedAnswer,
   WENT,
 } from "@some-ui/core-utils"
@@ -74,7 +75,6 @@ import type { Written } from "./reflections"
 import { sendReflections } from "./reflections"
 import type { KeyedGoing, Sent, Staying } from "./sent"
 import {
-  fingerprintOf,
   offeredIn,
   readSent,
   rememberSent,

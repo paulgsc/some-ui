@@ -7,7 +7,7 @@
  * with it before it is filed, so the routine never reads one the phone
  * could not.
  */
-import { extensionOf } from "@some-ui/core-utils"
+import { extensionOf, fingerprintOf } from "@some-ui/core-utils"
 import type { Decisions, Scouts } from "@some-ui/job-desk"
 import {
   decisionsFileName,
@@ -17,7 +17,14 @@ import {
 } from "@some-ui/job-desk"
 
 import type { JobEvent, JobsState, ShareKind, VoiceNote } from "./model"
-import { deliveredThrough, sharesOn, untouchedReported } from "./sent"
+import { refusedFile } from "./model"
+import {
+  deliveredThrough,
+  filedShares,
+  homeOutbox,
+  sharesOn,
+  untouchedReported,
+} from "./sent"
 import {
   debriefOf,
   decisionOf,
@@ -30,6 +37,12 @@ import { carriesPickVoice } from "./voice-forms"
 export type OutgoingFile = {
   kind: ShareKind
   name: string
+  /**
+   * What it says, whatever it is called and whenever it was made: a file
+   * home refused is known by it (`isRefusedFile`), since the name moves with
+   * the day, and a scouts file's with the second.
+   */
+  says: string
   json: string
   /** Where in the log what it covers begins. */
   since: number
@@ -220,6 +233,7 @@ export function decisionsFile(
   return {
     kind: "decisions",
     name: freeName(state, day),
+    says: fingerprintOf({ ...file, day: "", digestDay: "", sharedAt: "" }),
     json: JSON.stringify(file, null, 2),
     since: deliveredThrough(state, "decisions"),
     through: state.log.length,
@@ -260,6 +274,7 @@ export function scoutsFile(state: JobsState, at: Date): Outgoing {
   return {
     kind: "scouts",
     name: scoutsFileName(stamp),
+    says: fingerprintOf({ ...file, sharedAt: "" }),
     json: JSON.stringify(file, null, 2),
     since: deliveredThrough(state, "scouts"),
     through: state.log.length,
@@ -291,4 +306,32 @@ function unshareable(
 /** Whether `outgoing` is a file to file. */
 export function isFile(outgoing: Outgoing): outgoing is OutgoingFile {
   return outgoing !== null && !("problem" in outgoing)
+}
+
+/** Whether home, as it is now, refused a file of this kind that says the same. */
+export const isRefusedFile = (
+  { home }: JobsState,
+  { kind, says }: OutgoingFile
+): boolean => home.refusedFiles.includes(refusedFile(kind, says))
+
+/**
+ * Of the files of the record for the morning run: how many were filed with
+ * home, by this phone or another, and of `files`, those an exchange would
+ * file now, how many wait and how many home refused. One waits only once
+ * home has the steps it is made of, which are counted till then.
+ */
+export function filesCounts(
+  state: JobsState,
+  files: ReadonlyArray<OutgoingFile>
+): {
+  readonly held: number
+  readonly waiting: number
+  readonly refused: number
+} {
+  const refused = files.filter((file) => isRefusedFile(state, file)).length
+  return {
+    held: filedShares(state),
+    waiting: homeOutbox(state).length > 0 ? 0 : files.length - refused,
+    refused,
+  }
 }

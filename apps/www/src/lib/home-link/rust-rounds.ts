@@ -17,7 +17,7 @@
  * kept.
  */
 import { useSyncExternalStore } from "react"
-import { fnv1a } from "@some-ui/core-utils"
+import { fingerprintOf, fnv1a } from "@some-ui/core-utils"
 import { keptGoing, roundsCounts, roundsTaken } from "@some-ui/rust-rounds"
 
 import { onKeptAtOnce, phoneRounds } from "@/lib/rust-rounds"
@@ -28,7 +28,7 @@ import type { Lane, LaneCounts } from "./lanes"
 import { refusedAgain } from "./refused-again"
 import { exchangeRustRoundsLane, keptCounts } from "./rust-kept"
 import { spansCounts, spansRevision } from "./rust-spans"
-import { fingerprintOf, heldUnder } from "./sent"
+import { heldUnder } from "./sent"
 import { onServes, servesNow } from "./serves-now"
 
 /** The counts as one value, so an unchanged record reads as the same snapshot. */

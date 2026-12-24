@@ -206,7 +206,9 @@ sending it:
 - every owner span ends on a complete thought;
 - no moderator line answers anything;
 - every agent claim names what it measured;
-- every synthetic line was heard back and matches.
+- every synthetic line was heard back and matches;
+- its script was reviewed before it was voiced, and every finding answered ("The review", under
+  "Explainer essays"): the podcast stage refuses one that wasn't.
 
 ## Explainer essays
 
@@ -382,7 +384,7 @@ audio only and ignores a turn's `card`.
 ### Making one
 
 `pnpm --filter www record:explainer --episode <episode.json> --script <script.json> --work
-<dir outside the checkout> --name <name-vN>` goes from the script to an mp3 on CPU
+<dir outside the checkout> --name <name-vN> --review <review.json>` goes from the script to an mp3 on CPU
 (`apps/www/tests/record/explainer.ts`; its Python half and pinned packages are
 `packages/video-render/essay-voice/`). `.claude/skills/explainer-essay/SKILL.md` is the order
 a session follows, from the request to the file in Drive.
@@ -402,6 +404,43 @@ a session follows, from the request to the file in Drive.
   again. Leave one that doesn't ("were" heard as "are"), or that differs only in spelling.
 - **Delivery** is the mp3, the notes (`.md`) and the script, in Drive `podcast/<episode>/`,
   per the Drive SOP (`.claude/skills/drive-sop/SKILL.md`).
+
+### The review
+
+Every essay's script is reviewed before any of its lines is voiced, while a cut costs nothing. The owner,
+2026-12-24, on keeping it for every essay after a first trial: "Yes and all three, especially the
+essay check. I think we failed to run them on some of the videos that are already on YouTube, but
+it's fine." What they asked it to catch, in their words, is on #4291: the same thing said again,
+a run-on with nothing small to keep, time that doesn't pay its rent, a purpose or promise that
+isn't clear or isn't kept, and time spent on the essay's own making.
+
+- **The plan comes from the goal, before the script.** It names the goal, what the essay sets out
+  to do, and about 12 questions, half of them a new case rather than recall, each with the facts
+  that answer it and how many are needed (`EssayReviewPlanSchema`,
+  `packages/video-render/src/essay-review.ts`). Questions written from the script only find that
+  the script says what it says.
+- **`review:essay` runs it** (`apps/www/tests/record/review-essay.ts`). Fresh small models hear
+  nothing, a quarter from the start, the middle or the end, or all of it, and answer. A larger
+  model marks the answers without being told what was heard. Others read the whole script and flag
+  what repeats, says too much at once, is about the essay itself, leaves the subject or could go.
+  Others say what they took it to be for after a minute, and whether it did what it set out to.
+- **Rent** is what a quarter taught over what the whole taught, with what a listener who heard
+  nothing knew taken off. A quarter near 1 means the rest added nothing the questions can see. The
+  same script's scores move by about 0.1 from one run to the next, so read a smaller gap as none.
+- **A finding is what three of five say,** or what the scores show. Each is answered in the
+  review's file: `cut`, `changed`, or `kept` and why. Kept is a real answer: the review can't
+  tell a line someone chose, or a story or a breath, from one that doesn't pay.
+- **The recorders hold it** (C2986). `record:explainer` refuses before it voices a line, and
+  `record:conversation-script`'s podcast stage, whose lines were voiced beforehand, before it lays
+  one: a script with no review, with a finding nobody answered, or with more than 15% of its words
+  new since. A line reworded for the voice, moved or cut needs no new review. They trust what the
+  file says: whether an answer is true is the maker's to hold.
+- **What it can't do.** The listeners are models: they don't tire or lose the thread, so they are
+  weak evidence on a run-on, and they hear no voice, sound or picture. They can't say what is
+  missing, or that a command isn't one the owner uses. In its trial, on two versions of one essay,
+  it found the one run-on the owner had marked and none of the three things they wanted added;
+  and padding moved no score, so only the markers can see it. A reading is one datum. The owner's
+  ear decides.
 
 ### Known snags
 

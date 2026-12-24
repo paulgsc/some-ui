@@ -57,6 +57,7 @@ export type LaneKind =
   | "sessionNotes"
   | "aph"
   | "jobs"
+  | "jobFiles"
   | "voice"
   | "ideas"
   | "episodeNotes"

@@ -126,6 +126,10 @@ export const WORDS: Readonly<Record<LaneId, LaneWords>> = {
     rows: [
       { kind: "jobs", label: "Steps in the record" },
       {
+        kind: "jobFiles",
+        label: "Decisions and scouts for the morning run",
+      },
+      {
         kind: "interviewWeeks",
         label: "Interview weeks you sent",
       },

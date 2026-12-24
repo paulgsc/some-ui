@@ -14,7 +14,7 @@
  * nothing here lets anything go.
  */
 import type { HomeCall } from "@some-ui/core-utils"
-import { localStorageOrNull } from "@some-ui/core-utils"
+import { fingerprintOf, localStorageOrNull } from "@some-ui/core-utils"
 import type { LensRecordExport } from "@some-ui/topik"
 import type { HomeHolds } from "@some-ui/voice-capture"
 
@@ -22,7 +22,7 @@ import { pairing } from "./index"
 import type { EachSent, LogReport } from "./leetype-log"
 import { entryCarries, sendEach } from "./leetype-log"
 import type { Sent } from "./sent"
-import { fingerprintOf, homeHolds, sentUnder } from "./sent"
+import { homeHolds, sentUnder } from "./sent"
 
 export type LensEntry = LensRecordExport["entries"][number]
 

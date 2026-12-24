@@ -9,7 +9,7 @@
  * the run and goes again with the next. The phone lets go of nothing here.
  */
 import type { HomeCall, HomeExchanged, KeyedStorage } from "@some-ui/core-utils"
-import { inSteps } from "@some-ui/core-utils"
+import { fingerprintOf, inSteps } from "@some-ui/core-utils"
 import type { HomeHolds } from "@some-ui/voice-capture"
 import { addStanding, weekSendKey } from "@some-ui/voice-capture"
 
@@ -31,13 +31,7 @@ import { browserLocalStorage } from "@/lib/tenant/storage"
 import { pairing } from "./index"
 import { emptyLogReport, sentOutcome } from "./leetype-log"
 import type { Sent } from "./sent"
-import {
-  fingerprintOf,
-  homeHolds,
-  readSent,
-  rememberSent,
-  sentUnder,
-} from "./sent"
+import { homeHolds, readSent, rememberSent, sentUnder } from "./sent"
 import { sendWeeks } from "./week-sends"
 
 /** Whether `memory` says home holds `sent`, one send of a week, as it is. */

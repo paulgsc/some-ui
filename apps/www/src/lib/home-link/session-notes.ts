@@ -27,6 +27,7 @@
  *   once a launch, and the rest of the drain goes on.
  */
 import type { HomeCall, KeyedStorage } from "@some-ui/core-utils"
+import { fingerprintOf } from "@some-ui/core-utils"
 
 import type { PathCounts, SessionMatch, Stop } from "@/lib/session-stop"
 import {
@@ -44,7 +45,7 @@ import { untakenTold } from "./keyed-send"
 import type { EachSent, LogReport } from "./leetype-log"
 import { entryCarries, sendEach } from "./leetype-log"
 import type { KeyedGoing, Sent } from "./sent"
-import { fingerprintOf, readSent } from "./sent"
+import { readSent } from "./sent"
 
 /** One note as home is told it: `note` is the phone's own record. */
 export type SessionNote = {

@@ -5,6 +5,7 @@
  * themselves: what waits, what home didn't take, and what it can't count.
  */
 import { WEEK_SENT_KEY } from "@some-ui/rust-rounds"
+import { renderHook } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { biteOf } from "./phone-stores"
@@ -282,6 +283,70 @@ describe("what waits on this phone, by kind", () => {
     hunchOutbox.answered(new Set(), new Set(["shop/2"]))
     const { waiting, refused } = await runningCounts(PAIRED)
     expect([waiting.hunches, refused.hunches]).toEqual([1, 1])
+  })
+
+  it("counts a file of the Jobs record as waiting once home has its steps, or as refused, as the lane does (WOR1)", async () => {
+    const { phoneJobs } = await import("@/lib/jobs")
+    const { isFile } = await import("@/lib/jobs/files")
+    const { jobsLane } = await import("@/lib/home-link/jobs")
+    const { runningCounts } = await import("@/lib/home-link/running-counts")
+    const jobs = phoneJobs()
+    /** Waiting and refused, by the lane, then by the report. */
+    const counts = async (): Promise<unknown> => {
+      const { result, unmount } = renderHook(() => jobsLane.useCounts())
+      const { waiting, refused } = result.current
+      unmount()
+      const report = await runningCounts(PAIRED)
+      return [
+        [waiting, refused.jobFiles],
+        [report.waiting.jobs ?? 0, report.refused.jobs ?? 0],
+      ]
+    }
+    jobs.record({
+      type: "scout",
+      voice: [],
+      scout: {
+        id: "scout-1",
+        track: "adjacent",
+        family: "data",
+        postingText: null,
+        url: "https://jobs.example/1",
+        title: "Software engineer",
+        why: "Close to home",
+      },
+    })
+    const step = jobs.getSnapshot().state.log[0]?.id ?? ""
+    // The step waits, and its file with it, counted once.
+    expect(await counts()).toEqual([
+      [1, 0],
+      [1, 0],
+    ])
+    jobs.keeping.answered([step], [])
+    expect(await counts()).toEqual([
+      [1, 0],
+      [1, 0],
+    ])
+    // Owed or no more, with no step added, it moves the lane, once for each.
+    const owed = jobsLane.revision()
+    const file = jobs.keeping.outgoing("scouts")
+    if (!isFile(file)) throw new Error("no file")
+    jobs.keeping.fileRefused(file)
+    const aside = jobsLane.revision()
+    expect(aside).not.toBe(owed)
+    jobs.homeIs("44")
+    expect(jobsLane.revision()).toBe(owed)
+    jobs.keeping.fileRefused(file)
+    expect(jobsLane.revision()).toBe(aside)
+    expect(await counts()).toEqual([
+      [0, 1],
+      [0, 1],
+    ])
+    jobs.keeping.filed("scouts", file)
+    // Filing adds two steps of the record, which wait themselves.
+    expect(await counts()).toEqual([
+      [2, 0],
+      [2, 0],
+    ])
   })
 
   it("waits for no store that hangs past its time", async () => {
