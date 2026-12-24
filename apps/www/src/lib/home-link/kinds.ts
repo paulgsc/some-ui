@@ -739,6 +739,8 @@ export const NOT_KINDS: Readonly<Partial<Record<HomeRoute, string>>> = {
   "POST /push/test": NUDGE,
   "PUT /jobs/notice": AUTH,
   "DELETE /jobs/notice": AUTH,
+  "PUT /phone/running":
+    "How this phone is running (#4345): its version and counts, written over, no record the owner makes.",
   "POST /presence/lease": NUDGE,
   "POST /tabs": BROWSER,
   "POST /tabs/batch": BROWSER,
