@@ -65,10 +65,27 @@ outside the checkout as `<run>`.
      1, with what home heard in that take. A ticket answered only point by
      point has the answer `by-points`: no take of the whole ticket.
    - `waiting`: weeks owed an essay that can't be written yet, and why: home
-     hasn't made the record final, or hasn't heard a take yet, and a later
-     Monday writes them. A record this checkout can't read says so too: pull
+     hasn't made the record final, or the mailbox has no words for a take. A
+     later Monday writes them. A record this checkout can't read says so too: pull
      `main` and run again, and if it still can't, say so in the summary. Never write an essay from a draft or a guess at a take. A
      take home couldn't make out never holds a week back.
+     Their takes are listed (`takes`). For each, look for its
+     `transcript-<take>-<n>.json` in the mailbox's archived list
+     (`GET "$JOBS_MAILBOX_URL/v1/transcript/archived"`, 50 a page, on by
+     `after=<seq>`; each request here carries
+     `Authorization: Bearer $JOBS_MAILBOX_TOKEN`). One there was heard, and its words left after 30 days:
+     ask for each `<n>` back
+     (`PUT "$JOBS_MAILBOX_URL/v1/transcript/wanted/<name>"`, no body). Home
+     usually puts them back within a minute. Ask for each
+     by name (`GET "$JOBS_MAILBOX_URL/v1/transcript/items/<name>"`: `200` once
+     it is back, `410` until then) for up to ten minutes,
+     then run steps 1 and 2 again into a new folder, with `--repo` still
+     naming the clone in the first, and go on from that one:
+     a week is in home's index about four weeks, so by the next run it may
+     be gone. The opening's takes are often an earlier week's (C736), so
+     this is the usual way it happens. If they aren't back by then, go on
+     without that week. A take not in the archived list home hasn't heard,
+     or the owner set it aside. Say in the summary which it was.
    - `gone`: weeks whose essay won't be written, as four newer weeks have
      pushed their record out of home's index. Name each in the summary as an
      essay that was missed.
