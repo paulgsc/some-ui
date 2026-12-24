@@ -249,8 +249,13 @@ async function main(): Promise<void> {
     })
     if (missing.length > 0) fail(missing)
   }
+  // A script that plays takes, run with no review yet, is heard first: that is
+  // what its review reads. Any other is refused here, before anything is made.
+  const speech = turns.flatMap((row) => ("chapter" in row ? [] : [row]))
+  const hearFirst = values.review === undefined && parsed.takes.length > 0
+  const cleared = hearFirst ? null : await reviewed(values.review, speech)
   const owners = lines.some((l) => l.voice === "owner")
-  if (owners && !process.env["DRIVE_SA_KEY_B64"])
+  if (owners && !hearFirst && !process.env["DRIVE_SA_KEY_B64"])
     fail(["a line in the owner's voice needs DRIVE_SA_KEY_B64 set"])
 
   await mkdir(root, { recursive: true })
@@ -258,8 +263,7 @@ async function main(): Promise<void> {
     here(values.venv ?? join(homedir(), ".cache", "some-ui", "essay-voice"))
   )
   const voicer = join(VOICER, "essay_voice.py")
-  // Before the review is asked for, since `review:essay` reads what a take says
-  // from its hearing. The recorder reads it from the folder beside the takes.
+  // Before a line is voiced, so a take that can't be heard is known first. The recorder reads each take's hearing from the folder beside the takes.
   const takes = join(root, "takes")
   const hearings = join(root, "work")
   await mkdir(takes, { recursive: true })
@@ -291,10 +295,7 @@ async function main(): Promise<void> {
         `${id(n)}: nothing is said in ${take} from ${String(fromMs)} to ${String(toMs)} ms`,
       ])
   }
-  const review = await reviewed(
-    values.review,
-    turns.flatMap((row) => ("chapter" in row ? [] : [row]))
-  )
+  const review = cleared ?? (await reviewed(values.review, speech))
   const reviewFile = join(root, `${name}.review.json`)
   await writeFile(reviewFile, `${JSON.stringify(review, null, 1)}\n`)
   const reference = join(root, "reference", "owner.wav")
