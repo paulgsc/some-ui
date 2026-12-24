@@ -21,7 +21,7 @@ const CLOCK: KindRow = {
   read: {
     route: "GET /clock/records",
     at: "apps/www/src/lib/clock/home-records.ts",
-    isCopy: true,
+    copied: "always",
   },
   keepsAll: true,
   copy: "clock",
@@ -33,7 +33,7 @@ const REFLECTIONS: KindRow = {
   id: "reflections",
   shape: "log",
   writes: ["PUT /routine/reflections/:id"],
-  read: { route: null, at: null, isCopy: false },
+  read: { route: null, at: null, copied: "never" },
   keepsAll: false,
   copy: null,
   cachedIn: ["policy.ts"],
@@ -85,7 +85,11 @@ describe("findHomeKindDrift", () => {
   it("fails a read that isn't a GET home serves, and a reader that doesn't exist", () => {
     const wrong: KindRow = {
       ...CLOCK,
-      read: { route: "PUT /clock/records/:id", at: "gone.ts", isCopy: true },
+      read: {
+        route: "PUT /clock/records/:id",
+        at: "gone.ts",
+        copied: "always",
+      },
     }
     expect(
       drift({
@@ -98,7 +102,7 @@ describe("findHomeKindDrift", () => {
     ])
     const unserved: KindRow = {
       ...CLOCK,
-      read: { route: "GET /clock", at: null, isCopy: true },
+      read: { route: "GET /clock", at: null, copied: "always" },
     }
     expect(drift({ kinds: [unserved, REFLECTIONS] })).toEqual([
       "clock reads by GET /clock, which home doesn't serve.",
@@ -170,6 +174,17 @@ describe("findHomeKindDrift", () => {
     ).toEqual([
       "clock is read back as a copy, but its cache names none in COPIES.",
     ])
+  })
+
+  it("lets a kind read in its lane's exchange keep a copy, or none", () => {
+    const read = { ...CLOCK.read, copied: "may" as const }
+    expect(drift({ kinds: [{ ...CLOCK, read }, REFLECTIONS] })).toEqual([])
+    expect(
+      drift({
+        kinds: [{ ...CLOCK, read, copy: null }, REFLECTIONS],
+        copies: [],
+      })
+    ).toEqual([])
   })
 
   it("fails a cache kept in a module that doesn't exist, and a kind that leaves unsaid what it must say", () => {

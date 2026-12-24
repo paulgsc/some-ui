@@ -46,7 +46,8 @@ const ClosedSchema = z.object({
   keptAt: z.string(),
 })
 
-const HomeSpanSchema = z.object({
+/** A span as home's answers carry it, and as a phone keeps one. */
+export const HomeSpanSchema = z.object({
   id: z.string(),
   week: z.string(),
   ticket: z.string(),

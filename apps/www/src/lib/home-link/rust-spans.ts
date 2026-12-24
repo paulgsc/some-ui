@@ -13,10 +13,10 @@
  * Lost, it only means sending again, which home answers as unchanged, or
  * refuses the same way. The phone lets go of nothing here.
  *
- * What home last said of the weeks and of the span open now lives for the
- * page load: the tracker reads it (`spansOpenAtHome`, undefined until a run
- * has heard it with nothing of this phone's waiting) and so does the week's
- * time (`homeWeekSpans`).
+ * What home last said of the span open now lives for the page load: the
+ * tracker reads it (`spansOpenAtHome`, undefined until a run has heard it
+ * with nothing of this phone's waiting). What it said of the weeks is kept
+ * (`./work-weeks-copy`), for the week's time (`homeWeekSpans`).
  */
 import type { HomeCall, HomeExchanged, KeyedStorage } from "@some-ui/core-utils"
 import type {
@@ -35,20 +35,20 @@ import type { Pairing } from "./model"
 import { whenPairingKnown } from "./pairing-known"
 import type { Sent } from "./sent"
 import { readSent, rememberSent, heldUnder } from "./sent"
+import { homeWeekIn, keepHomeWeeks } from "./work-weeks-copy"
 
 /** The most weeks one run reads back. */
 const WEEK_READS = 3
 
-let heardWeeks: Readonly<Record<string, ReadonlyArray<HomeSpan>>> = {}
 let heardOpen: OpenSpan | null | undefined
 const listeners = new Set<() => void>()
 
 /** The span home holds open, once a run heard it with nothing waiting. */
 export const spansOpenAtHome = (): OpenSpan | null | undefined => heardOpen
 
-/** Week `week`'s spans as home last said, this page load. */
+/** Week `week`'s spans as home last said, under the pairing held now. */
 export const homeWeekSpans = (week: string): ReadonlyArray<HomeSpan> =>
-  heardWeeks[week] ?? []
+  homeWeekIn(browserLocalStorage, pairing(), week)
 
 /**
  * Calls `listener` each time a run hears home on spans, and once the pairing
@@ -168,7 +168,7 @@ export async function sendRustSpans(
     if (Object.keys(said).length > 0) {
       rememberSent(storage, readSent(storage, pairing), { rustSpans: said })
     }
-    heardWeeks = { ...heardWeeks, ...done.weeks }
+    keepHomeWeeks(storage, pairing, done.weeks)
     return done
   }
 
@@ -180,17 +180,23 @@ export async function sendRustSpans(
   const weeks = weeksToRead(events, orAgain, current)
   const offered = events.filter((event) => again(eventKey(event)))
   let isFree = false
-  if (offered.length > 0) {
-    const { exchanged, open } = await run(() => "held", weeks.slice(0, 1))
-    if (exchanged.kind === "forgotten") return exchanged
-    // Unread, `open` is undefined: only what is new goes. One of its own left
-    // open is what a close still to go is for.
-    isFree = open === null || offered.some((event) => event.id === open?.id)
+  try {
+    if (offered.length > 0) {
+      const { exchanged, open } = await run(() => "held", weeks.slice(0, 1))
+      if (exchanged.kind === "forgotten") return exchanged
+      // Unread, `open` is undefined: only what is new goes. One of its own left
+      // open is what a close still to go is for.
+      isFree = open === null || offered.some((event) => event.id === open?.id)
+    }
+    const done = await run(isFree ? orAgain : atHome, weeks)
+    heardOpen = done.open
+    return done.exchanged
+  } finally {
+    // Told once, however the run ends, and only with what is open known: told
+    // between a start held and that, the tracker would read nothing as open
+    // and drop the owner's answer.
+    for (const listener of listeners) listener()
   }
-  const done = await run(isFree ? orAgain : atHome, weeks)
-  heardOpen = done.open
-  for (const listener of listeners) listener()
-  return done.exchanged
 }
 
 /**

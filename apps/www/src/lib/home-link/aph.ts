@@ -57,21 +57,28 @@ function editsOf(where: AphWhere): number {
 let lane: Lane | null = null
 let phoneStore: AphStore | null = null
 
-/** What `store` holds that home hasn't confirmed, and what home didn't take. */
-function countsOf({ where, get }: AphStore): {
-  readonly refused: number
-  readonly waiting: number
-} {
-  const now = where()
-  return now.kind === "home"
-    ? { refused: now.refused.length, waiting: now.unsent }
+/**
+ * Of aph's `entries`, kept as `where` says: how many changes wait for home,
+ * and how many it didn't take. One sum for the lane's mark and the phone's
+ * report (`./running-counts`), each change in one of the two (WOR1).
+ */
+function countsOf(
+  where: AphWhere,
+  { entries }: ReturnType<AphStore["get"]>
+): { readonly refused: number; readonly waiting: number } {
+  return where.kind === "home"
+    ? {
+        refused: where.refused.length,
+        // The store counts a refused change among the unsent.
+        waiting: where.unsent - where.refused.length,
+      }
     : // On the phone, every entry waits for the first run.
-      { refused: 0, waiting: get().entries.length }
+      { refused: 0, waiting: entries.length }
 }
 
 /** `countsOf` this phone's aph; null until its screens have opened (`aphLane`). */
 export const aphOnPhone = (): ReturnType<typeof countsOf> | null =>
-  phoneStore === null ? null : countsOf(phoneStore)
+  phoneStore === null ? null : countsOf(phoneStore.where(), phoneStore.get())
 
 /** aph's lane, over the first `aph` handed in. */
 export function aphLane(aph: AphKeeping): Lane {
@@ -94,13 +101,13 @@ function declared({ store, ...aph }: AphKeeping): Lane {
     subscribe: store.subscribe,
     useCounts: (): LaneCounts => {
       const where = useSyncExternalStore(store.subscribe, store.where)
-      const { entries } = useSyncExternalStore(store.subscribe, store.get)
+      const kept = useSyncExternalStore(store.subscribe, store.get)
+      const { waiting, refused } = countsOf(where, kept)
       const home = where.kind === "home" ? where : null
       return {
         held: {},
-        refused: { aph: home?.refused.length ?? 0 },
-        // On the phone, every entry waits for the first run.
-        waiting: home?.unsent ?? entries.length,
+        refused: { aph: refused },
+        waiting,
         hidden: home?.hidden ?? 0,
         pulled: home?.pulled ?? true,
       }

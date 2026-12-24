@@ -75,7 +75,7 @@ export type LaneCounts = {
   readonly refused: Readonly<Partial<Record<LaneKind, number>>>
   /** What home does not hold as it is now. */
   readonly waiting: number
-  /** Waiting changes that clash with home's record, so not shown (aph). */
+  /** Changes, waiting or refused, that clash with home's record, so not shown (aph). */
   readonly hidden: number
   /** Home's record has been read since the app opened (aph). */
   readonly pulled: boolean
