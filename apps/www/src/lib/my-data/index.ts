@@ -23,6 +23,7 @@ import { audioPlayer } from "@some-ui/voice-capture"
 
 import { feedVideos } from "@/lib/call-videos"
 import { deleteCallStep, deleteNotes } from "@/lib/home-link/delete-note"
+import { noteDeleted } from "@/lib/home-link/deleted-here"
 import { askDeleted } from "@/lib/home-link/deleted-read"
 import { askKept } from "@/lib/home-link/kept-read"
 import { koreanEntriesAtHome } from "@/lib/home-link/korean-record"
@@ -241,6 +242,9 @@ export function hearDeletes(
 export function phoneDeleting(): Deleting {
   deleting ??= createDeleting({
     deleteNotes,
+    note: (of, id, under) => {
+      noteDeleted(of, [id], under)
+    },
     letGo: (of, ids) => {
       phoneMyData().deleted(ids)
       for (const hear of deletedHearers) hear(ids)

@@ -82,6 +82,11 @@ const PLACE: Readonly<Record<HomeHolds, TakeKept>> = {
   unread: { place: "unknown" },
 }
 
+const placeOf = (holds: HomeHolds, lacks: boolean): TakeKept =>
+  lacks && holds !== "unread"
+    ? { place: "phone", soundless: true }
+    : PLACE[holds]
+
 /**
  * The kept soundbites as the take pattern lists them: on home once home
  * holds one (audio and record both), on this phone until then, and on this
@@ -90,7 +95,9 @@ const PLACE: Readonly<Record<HomeHolds, TakeKept>> = {
  */
 export function patternTakes(
   kept: ReadonlyArray<Soundbite>,
-  atHome: (id: string) => HomeHolds
+  atHome: (id: string) => HomeHolds,
+  /** Whether home answered it has no sound for one (OHS1). */
+  lacks: (id: string) => boolean = (): boolean => false
 ): Array<PatternTake> {
   return kept.map((bite) => ({
     id: bite.id,
@@ -101,7 +108,7 @@ export function patternTakes(
     // Its recording home deleted for good is on neither (HEARD4).
     ...(bite.deletedAt === undefined
       ? {
-          kept: PLACE[atHome(bite.id)],
+          kept: placeOf(atHome(bite.id), lacks(bite.id)),
           ...(bite.onHome === true ? { away: true as const } : {}),
         }
       : { kept: null, deleted: bite.deletedAt }),

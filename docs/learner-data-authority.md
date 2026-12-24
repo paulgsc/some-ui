@@ -255,7 +255,7 @@ Which authority a build starts in depends on what it can reach (`Backend`):
 | The routine's word sets and dramas (home's)                                            | not read                          | read with the account's session while Korean is open; in the Android app, from the paired home with the pairing's key while Korean is open, nothing of the phone's sent but which it opened, by name; home's answer held in memory only, and a scene's word sets joining the phone's 50 as the answer brings them (KH6, C2509; LA15)                                                                                                                                                                                                                                                                                                                                                                |
 | LeetType's session files (home's)                                                      | not read                          | in the Android app, from the paired home with the pairing's key, listed on a tap and each one read when the person keeps it on the phone, nothing of the phone's sent but the name home listed; exercise content, kept on the phone beside those picked from storage (LA8, #1916)                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | LeetType session log (the phone's)                                                     | on the phone, never sent          | its finished sessions copied to the paired home by the drain, each event without a spoken answer's ticks, read back before it counts as held; the phone keeps its whole log (LA15); for home's owner alone (its only account, or the one `MAILBOX_SUBJECT` names), home passes each finished session it holds on to the Jobs mailbox on Cloudflare, for the routine to read                                                                                                                                                                                                                                                                                                                         |
-| Studio's time log and answers (the phone's)                                            | on the phone, never sent          | each sitting's time log and its answer to how it went, copied to the paired home by the drain, the log read back before it counts as held; the phone keeps its whole log (LA15)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Studio's time log and answers (the phone's)                                            | on the phone, never sent          | each sitting's time log and its answer to how it went, copied to the paired home by the drain, the log read back before it counts as held; the phone keeps its whole time log, and an answer until home gives it back (SFL1; LA15)                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | Studio's ideas (the phone's)                                                           | on the phone, never sent          | on a paired phone, each idea sent whole goes to the paired home by the voice lane as one bundle (its title, subject, keywords, format, when it was begun and sent, and each answer as its take's voice note by id or its typed words), once home holds those notes; the phone keeps every idea whole (LA13, LA15)                                                                                                                                                                                                                                                                                                                                                                                   |
 | The asks (GitHub's public issues)                                                      | not read                          | on the home network's desktop web (Asks, account-only), read from GitHub's public list of open `ask` issues each time Asks opens, without credentials; what the owner ticks, chooses or pastes there stays in that tab, blanked of anything shaped like a key, and leaves only when they copy it (C1096)                                                                                                                                                                                                                                                                                                                                                                                            |
 | Speech                                                                                 | the browser's own voice           | the browser's own voice                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
@@ -721,7 +721,8 @@ declared (checked by reading every call site and by the tests named).
   (`useSessionLetGo`) of the one session it offers, the oldest finished one
   (`oldestRemovable`), started on its press after an offer that says what
   it promises (`LET_GO.room.question`). Nothing on home is deleted but by
-  My data's "Delete for good".
+  My data's "Delete for good" and, for something kept on Korean's shelf, its
+  own Remove (LA19).
   Nothing but the drain, Korean's look, the idea screen's ask for a
   take's words, My data's reads, Ideas on home's reads, Takes on home's
   reads, Studio's feed videos' list, aph's read of its record as its
@@ -780,8 +781,14 @@ declared (checked by reading every call site and by the tests named).
   `lib/home-link/cards-essays.ts`, `lib/home-link/clips.ts`,
   `lib/home-link/aph.ts` (AR1), `lib/home-link/week-record.ts` (RR30, RR40),
   `lib/home-link/clock-read.ts` (C2253),
-  `lib/home-link/logs-read.ts` (HS4) and
-  `lib/home-link/sessions-read.ts` (C2840);
+  `lib/home-link/logs-read.ts` (HS4),
+  `lib/home-link/sessions-read.ts` (C2840) and
+  `lib/home-link/shelf-read.ts` (C2842);
+  one that has `shelf-read.ts` send anything but one `GET` of `/shelf/topik`
+  or of `/shelf/topik/:key` per ask, lets anything but
+  `lib/shelf-home/index.ts` call it, or has that ask but as a screen showing
+  the shelf opens, as the app comes back to the front, or, for a kept body,
+  on the tap that plays it;
   one that has `logs-read.ts` send anything but one `GET` of
   `/leetype/sessions`, `/leetype/sessions/:session/events`,
   `/rust-round-log/sessions` or `/rust-round-log/sessions/:id` per ask,
@@ -1450,7 +1457,8 @@ is no choice: a paired phone drains, and the only taps that let anything leave
 the phone on home's word are LA8's clear, the study list's "Let it
 go" and the phone-full offer's "Remove it" (what goes on its own once home holds it, as
 aph's changes and the written reflections past the offline set do, is each
-record's own invariant: LA16 for reflections, LA18 for asks). Korean's look at the routine's files
+record's own invariant: LA16 for reflections, LA18 for asks, SFL1 for how a
+Studio sitting went). Korean's look at the routine's files
 (`routine.ts`) is read the same way, by the lesson's own query, and so is
 its look at the word sets home's Korean record keeps (`"korean-sets"`, KH4),
 listed as "Kept on home" when they left this phone.
@@ -1461,7 +1469,7 @@ requests each exchange makes and that an entry leaves the phone only once
 home answers with it unchanged (`packages/ui/aph/src/lib/__tests__/sync.test.ts`,
 `home.test.ts`; `lib/jobs/__tests__/home.test.ts`; `lib/home-link/__tests__/drain.test.ts`,
 which also holds that the drain sends only finished sessions and what
-changed since home last held it, lets nothing go, and stops before its next
+changed since home last held it, lets no session go, and stops before its next
 request; `offer-again.test.ts`, which holds that a finish home lost to
 another phone's goes again, once, and that one the owner deleted there since
 the phone last sent it doesn't (SCF2, whose Tolerance names the phones that
@@ -1641,7 +1649,8 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   exchange, or its `revision` anything but the store's `edits` while on
   home and -1 on the phone; a hunk to `lib/home-link/jobs.ts` that makes
   the lane's `revision` anything but twice the log's length, plus one while
-  `noticeFiling` owes home a request, or its `exchange` anything but `exchangeJobsLane` (`exchangeJobs` over the runtime's `keeping`, then
+  `noticeFiling` owes home a request, with how often what home refused went
+  again (RFA1), or its `exchange` anything but `exchangeJobsLane` (`exchangeJobs` over the runtime's `keeping`, then
   the interview week's), or its `askJobsPicks`
   anything but `readDigests` over that `keeping` through the link's `keep`;
   a hunk that makes `lib/jobs/pull.ts`'s refresher wait on a lane's run or
@@ -1686,7 +1695,8 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   lane's `revision`; or to `lib/leetype-takes` that keeps
   or lets go of a note without moving `leetypeNotesMoved`; a hunk to `lib/home-link/drain.ts` that takes home's copy in,
   lets a phone session go, lets anything else go but through `letGoHeld`
-  (LA16) and `letGoHeldPrompts` (LA18), or confirms what home holds
+  (LA16), `sendStudio` (a sitting's answer home gave back, SFL1) and
+  `letGoHeldPrompts` (LA18), or confirms what home holds
   (`confirmHeld`), or sends other than through `copyHome`, `sendKept`,
   `sendLog`, `sendStudio`, `sendReflections` (LA16), `sendPrompts` (LA18),
   `sendNotes`, `sendLens` and `sendKorean`; a hunk to `lib/home-link/ideas.ts` that sends
@@ -2069,6 +2079,12 @@ still being made that hasn't gone home (a retake, an unsent idea answer's
 Delete), is deleted where it was made, and that delete is the phone's
 alone.
 
+What is kept on Korean's shelf is content to study again, not a record, and
+has a Remove of its own: the owner (2026-12-23, #4050), asked whether removing
+a saved lesson or round on one phone should delete it from home and the other
+phone, for good, answered "go with the recommendations for all blockers", and
+the recommendation was yes (C2842, C2843).
+
 What is enforced by test, in
 `apps/www/src/lib/serving-privacy/__tests__/egress-choke-points.test.ts`
 ("LA19 (MD5)"):
@@ -2077,7 +2093,9 @@ What is enforced by test, in
   `lib/home-link/delete-note.ts` sends a `DELETE`: one of `deletePath(id)`
   per note, and one of `callStepPath(feed, key, step)` per confirm of a
   feed episode's step, a week of the call or of Playoff Delta (ST38, #2661;
-  FEED4: the episode's video, then the rest of its folder).
+  FEED4: the episode's video, then the rest of its folder). The one other
+  sender is `lib/home-link/shelf-removals.ts`: one `/shelf/topik/:key` for
+  each item removed by hand.
 - A request whose method isn't written where it is sent comes from one of
   five pinned callers, none of which can send a `DELETE` to a record: the
   Jobs notice's `/jobs/notice`, `noticingBusy`'s pass-through, the
@@ -2184,12 +2202,20 @@ reaches:
     egress test's `HOME_LINK_CALLERS` lists;
   - a hunk that reaches the link's `send` under a name other than `send`,
     which the checks above read by name;
+  - for Korean's shelf (C2842, C2843), a hunk that has `shelf-home`'s
+    `remove` called from anything but `KeptShelf`'s Remove (`list.remove`,
+    `@some-ui/shared`'s `components/ui/shelf`), or without its sheet where
+    `removal` has words; that keeps a removal of anything but the item the
+    list shows; or that has `sendRemovals` send one whose bytes home's list
+    doesn't hold;
   - a hunk that narrows or deletes the "LA19 (MD5)" checks, or widens
-    their allowlists (`DELETE_SEND`, `DELETE_SENDS`,
+    their allowlists (`DELETE_SEND`, `DELETE_SENDS`, `REMOVAL_SEND`,
     `VARIABLE_METHOD_SENDS`, `DELETE_WIRING`).
 - _Scope:_ `apps/www/src/lib/my-data/deleting.ts`, `deleting-runtime.ts`,
   `call-deleting.ts`, `call-deleting-runtime.ts`, `index.ts`,
-  `apps/www/src/lib/home-link/delete-note.ts`,
+  `apps/www/src/lib/home-link/delete-note.ts`, `shelf-removals.ts`,
+  `apps/www/src/lib/shelf-home/index.ts`,
+  `packages/ui/shared/src/components/ui/shelf/index.tsx`,
   `apps/www/src/components/settings/device-my-data-recordings.tsx`,
   `device-my-data-delete.tsx` and `device-my-data-calls.tsx`,
   `apps/www/src/routes/_dashboard/_apk/journal/takes/attention.tsx`,
@@ -2261,7 +2287,8 @@ changed file or a named file can settle it, so a reviewer should neither
 flag nor clear a diff on it. LA19's falsifier holds the part a hunk shows
 (the draft's own file). What is mechanical is held by test: LA8's checks
 (only `lib/home-link` and the egress test's `HOME_LINK_CALLERS` import the
-link) and LA19's (only `lib/home-link/delete-note.ts` sends a `DELETE`, only
+link) and LA19's (only `lib/home-link/delete-note.ts` sends a `DELETE`, but
+for `shelf-removals.ts` and an item of Korean's shelf, only
 My data's two delete runtimes call it, and no other source names a `DELETE`
 beside a `/voice-notes/`, `/call/videos/` or `/feeds/` path), so no chain can delete a record on home. It
 was true when declared (MD5, #2479), by the reading listed under LA19's

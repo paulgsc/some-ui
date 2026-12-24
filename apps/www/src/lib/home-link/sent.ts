@@ -3,7 +3,7 @@
  * carries only what changed since: each finished session's `updatedAt` and
  * `createdAt` as it was copied (`heldEntryOf`), each kept shelf item's digest as home answered for it,
  * each LeetType session's digest as home read it back (`./leetype-log`),
- * each Studio sitting's and answer's (`./studio-log`), each written
+ * each Studio sitting's (`./studio-log`), each written
  * reflection's as home answered it (`./reflections`), each ask for the next
  * scene's as home answered it (`./prompts`), and each of Rust Rounds' asks of
  * its routine likewise under the same `prompts` (`./rust-kept`, C2563), each
@@ -18,7 +18,35 @@
  * said of each work span event (`./rust-spans`), each Clock record as home
  * answered it (`./clock-send`), the events of a log home took
  * (`events`, `./leetype-log`'s `TakenEvents`), and the digests home refused, so the drain does not offer an unchanged refused item again
- * (it goes once its bytes change). Kept for one pairing (`pairing`, the
+ * (it goes once its bytes change, or once home is another version, RFA1).
+ *
+ * **RFA1 (promise): what home refused goes again once home changes (#4252).**
+ * - _Claim:_ a kept shelf item, Studio idea, note on an episode, Studio video,
+ *   closed work span, Jobs event or file, or shop's hunch home refused, still on this phone, is offered again
+ *   without being asked once this phone hears home run another version than
+ *   the one last heard as it was refused, once for each version; until then
+ *   not at all while unchanged. It is kept here throughout, and the app says
+ *   once, for each, that home didn't take it (`./refused-records`). A Jobs
+ *   file's own card says it instead (`lib/jobs/journey`).
+ * - _Family:_ the kind (each of those) × the version that refused it (the one
+ *   heard now, another, none noted) × home's answer to the new try (held,
+ *   refused again, none) × the app closed in between or not × another lane's
+ *   run writing this record as the version is heard × a shelf item's name
+ *   given to another since it was refused (#4343).
+ * - _Proof:_ `__tests__/refused-again.test.tsx`, and over their own stores
+ *   (#4311) `lib/jobs/__tests__/model.test.ts` and
+ *   `lib/shop-home/__tests__/outbox.test.ts`; VO4 is the voice notes' own
+ *   (`lib/voice-home/model.ts`).
+ * - _Tolerance:_ VO4's: the version is the contract epoch, heard as the app
+ *   starts, comes back or is pulled, so a home changed without a new one is
+ *   not noticed. A record refused before any version was heard, or by a run
+ *   under way as one is, goes once more under it. A span started and never
+ *   closed here stays refused: home would hold it open. One closed here
+ *   waits while home has another open. A kept shelf item waits while home
+ *   holds something else under its name, or its list can't be read: no phone
+ *   sends over what another kept (`./shelf`'s `withoutReplacing`).
+ *
+ * Kept for one pairing (`pairing`, the
  * link's id for it), and for its scope (`scope`, home's address and the
  * account home names at pairing, C751): another pairing starts from
  * nothing, unless it is to the same home and account (`readSent`, MP1), as
@@ -45,6 +73,7 @@ import type { HomeHolds } from "@some-ui/voice-capture"
 import type { Kept } from "@/lib/device-backend/handlers/shelf"
 import type { SessionRecord } from "@/lib/tenant/types"
 
+import { homeVersion } from "./home-version"
 import type { Pairing } from "./model"
 
 export const SENT_KEY = "some-ui.home.sent.v1"
@@ -53,6 +82,10 @@ export type Sent = {
   readonly pairing: string
   /** Home's address and the account home named at pairing (C751); absent when home named none. */
   readonly scope?: string
+  /** The version of home last heard as this was read (RFA1): what refused what is refused here. */
+  readonly home?: string
+  /** What home didn't take that the person was told of, by `<kind>/<id>`, a shelf item's with its bytes' digest (`./refused-records`). */
+  readonly refusedTold: Readonly<Record<string, string>>
   readonly sessions: Readonly<Record<string, string>>
   readonly shelf: Readonly<Record<string, string>>
   readonly refused: Readonly<Record<string, string>>
@@ -70,7 +103,7 @@ export type Sent = {
   readonly interviewWeeks: Readonly<Record<string, string>>
   readonly rustPastes: Readonly<Record<string, string>>
   readonly roundLog: Readonly<Record<string, string>>
-  /** What home said of each work span event (RR26), `held` or `refused`. */
+  /** What home said of each work span event (RR26): `held`, `refused`, or `again`, refused and to be offered again (RFA1). */
   readonly rustSpans: Readonly<Record<string, string>>
   readonly events: Readonly<Record<string, string>>
   /** Clock's records home holds, by id (`./clock`). */
@@ -82,6 +115,7 @@ type Store = KeyedStorage | null
 const emptyFor = (pairing: string, scope: string | null): Sent => ({
   pairing,
   ...(scope === null ? {} : { scope }),
+  refusedTold: {},
   sessions: {},
   shelf: {},
   refused: {},
@@ -125,6 +159,7 @@ function stringsOf(value: unknown): Salvaged<Record<string, string>> {
  */
 const readSentRecord = onJson((parsed): Salvaged<Sent> | null => {
   if (!isRecord(parsed) || typeof parsed.pairing !== "string") return null
+  const refusedTold = stringsOf(parsed.refusedTold)
   const sessions = stringsOf(parsed.sessions)
   const shelf = stringsOf(parsed.shelf)
   const refused = stringsOf(parsed.refused)
@@ -151,6 +186,8 @@ const readSentRecord = onJson((parsed): Salvaged<Sent> | null => {
       ...(typeof parsed.scope === "string" && parsed.scope !== ""
         ? { scope: parsed.scope }
         : {}),
+      ...(typeof parsed.home === "string" ? { home: parsed.home } : {}),
+      refusedTold: refusedTold.value,
       sessions: sessions.value,
       shelf: shelf.value,
       refused: refused.value,
@@ -173,6 +210,7 @@ const readSentRecord = onJson((parsed): Salvaged<Sent> | null => {
       clock: clock.value,
     },
     whole: [
+      refusedTold,
       sessions,
       shelf,
       refused,
@@ -297,6 +335,55 @@ function scopeOfPairing(storage: Store, id: string): string | null {
  * backup restored, kept by another pairing of the same scope, is this one's.
  */
 export function readSent(storage: Store, pairing: string): Sent {
+  return underHome(readUnder(storage, pairing), homeVersion())
+}
+
+/** Whether `word`, home's answer for one record, is a refusal of it. */
+const isRefusal = (word: string): boolean =>
+  word === "refused" || word.startsWith("refused ")
+
+const refusals = (record: Readonly<Record<string, string>>): boolean =>
+  Object.values(record).some(isRefusal)
+
+/** Whether `sent` remembers a refusal: of a kept shelf item, or of the rest. */
+export const refusesAny = (sent: Sent): { shelf: boolean; rest: boolean } => ({
+  shelf: Object.keys(sent.refused).length > 0,
+  rest: [sent.ideas, sent.episodeNotes, sent.videos, sent.rustSpans].some(
+    refusals
+  ),
+})
+
+/**
+ * `sent` as it stands with home at `version` (RFA1): what another version
+ * refused reads as not offered yet. Read so each time, so a run that began
+ * before the version was heard, and writes back what it read, undoes nothing:
+ * the version that refused goes with it.
+ */
+function underHome(sent: Sent, version: string | null): Sent {
+  if (version === null || sent.home === version) return sent
+  const answered = (
+    record: Readonly<Record<string, string>>
+  ): Record<string, string> =>
+    keptOnly(record, (key) => !isRefusal(record[key] ?? ""))
+  return {
+    ...sent,
+    home: version,
+    refused: {},
+    ideas: answered(sent.ideas),
+    episodeNotes: answered(sent.episodeNotes),
+    videos: answered(sent.videos),
+    // Still refused to the tracker, which would read it as open (`./rust-spans`).
+    rustSpans: Object.fromEntries(
+      Object.entries(sent.rustSpans).map(([key, word]) => [
+        key,
+        isRefusal(word) ? "again" : word,
+      ])
+    ),
+  }
+}
+
+/** The record as kept, whichever version of home refused what it did. */
+function readUnder(storage: Store, pairing: string): Sent {
   const sent = openKept<Sent | null>(storage, SENT_KEY, readSentRecord, null)
   const scope = scopeOfPairing(storage, pairing)
   const value = sent.value
@@ -330,10 +417,10 @@ export type Staying = {
 
 /** `record` with only the keys `stays` keeps; all of them without it. */
 function keptOnly(
-  record: Record<string, string>,
+  record: Readonly<Record<string, string>>,
   stays: ((key: string) => boolean) | undefined
 ): Record<string, string> {
-  if (stays === undefined) return record
+  if (stays === undefined) return { ...record }
   return Object.fromEntries(
     Object.entries(record).filter(([key]) => stays(key))
   )
@@ -365,6 +452,13 @@ export function rememberSent(
   const next: Sent = {
     pairing: sent.pairing,
     ...(sent.scope === undefined ? {} : { scope: sent.scope }),
+    ...(sent.home === undefined ? {} : { home: sent.home }),
+    // As kept now, not as `sent` was read: the person may put a notice away
+    // while a run that read it earlier goes on.
+    refusedTold: {
+      ...readUnder(storage, sent.pairing).refusedTold,
+      ...more.refusedTold,
+    },
     sessions: { ...sent.sessions, ...more.sessions },
     shelf: { ...without(sent.shelf, more.refused), ...more.shelf },
     refused: { ...without(sent.refused, more.shelf), ...more.refused },
@@ -504,12 +598,18 @@ export function logToSend(
 
 export const shelfKeyOf = (item: Kept): string => `${item.activity}/${item.key}`
 
-/** A shelf-held entry for each of `items`: its bytes' digest, to tell an edit. */
+/**
+ * A shelf-held entry for each of `items`: its bytes' digest and when they
+ * were kept, to tell an edit, and one removed everywhere and kept again.
+ */
 async function shelfHeld(
   items: ReadonlyArray<Kept>
 ): Promise<Record<string, string>> {
   const held: Array<[string, string]> = await Promise.all(
-    items.map(async (item) => [shelfKeyOf(item), await sha256Hex(item.body)])
+    items.map(async (item) => [
+      shelfKeyOf(item),
+      `${await sha256Hex(item.body)} ${item.savedAt}`,
+    ])
   )
   return Object.fromEntries(held)
 }
@@ -518,22 +618,68 @@ async function shelfHeld(
  * The kept items home does not hold as they are now, with every item's
  * digest (`shelfHeld`), to remember home's answers by. An item home refused
  * as it is now is left out too, unless `refused` says to offer it again,
- * which the drain does not: a refused item goes once its bytes change.
+ * which the drain does not: a refused item goes once its bytes change, or
+ * once home is another version (RFA1).
  */
 export async function shelfToSend(
   kept: ReadonlyArray<Kept>,
   sent: Sent,
   refused: "skip" | "again" = "skip"
-): Promise<{ changed: Array<Kept>; digests: Record<string, string> }> {
+): Promise<{
+  changed: Array<Kept>
+  digests: Record<string, string>
+  /** What an older build remembered as held by its bytes alone, as it is remembered now. */
+  held: Record<string, string>
+}> {
   const digests = await shelfHeld(kept)
+  // An entry of an older build's names the bytes alone. It is not sent again:
+  // home may have let the item go since, by a removal on another phone.
+  const isIn = (
+    entries: Readonly<Record<string, string>>,
+    key: string
+  ): boolean =>
+    entries[key] === digests[key] || entries[key] === digests[key].split(" ")[0]
+  const keys = kept.map(shelfKeyOf)
   const changed = kept.filter((item) => {
     const key = shelfKeyOf(item)
     return (
-      sent.shelf[key] !== digests[key] &&
-      (refused === "again" || sent.refused[key] !== digests[key])
+      !isIn(sent.shelf, key) &&
+      (refused === "again" || !isIn(sent.refused, key))
     )
   })
-  return { changed, digests }
+  return {
+    changed,
+    digests,
+    held: Object.fromEntries(
+      keys
+        .filter((key) => isIn(sent.shelf, key))
+        .map((key) => [key, digests[key]])
+    ),
+  }
+}
+
+/**
+ * Forgets that home held or refused this phone's own `key`, as the owner
+ * removes it: an entry of an older build's names the bytes alone, so the
+ * same lesson kept again before the next run would read as one home has.
+ */
+export function forgetShelfItem(
+  storage: Store,
+  pairing: string,
+  key: string
+): void {
+  const sent = readSent(storage, pairing)
+  const but = (
+    entries: Readonly<Record<string, string>>
+  ): Record<string, string> =>
+    Object.fromEntries(Object.entries(entries).filter(([name]) => name !== key))
+  // Unwritten, the next run lets it go with the row (`./drain`).
+  writeKept(
+    storage,
+    SENT_KEY,
+    { ...sent, shelf: but(sent.shelf), refused: but(sent.refused) },
+    readSentRecord
+  )
 }
 
 /**

@@ -22,19 +22,33 @@ import { noticeFiling } from "@/lib/jobs/notice"
 import { heldSent, homeOutbox } from "@/lib/jobs/sent"
 import { browserLocalStorage } from "@/lib/tenant/storage"
 
+import { homeVersion } from "./home-version"
 import { homeLink, usePairing } from "./index"
 import { exchangeJobsLane, interviewCounts } from "./interview"
 import type { Lane, LaneCounts } from "./lanes"
 import { fingerprintOf, heldUnder } from "./sent"
+import { onHomeVersion } from "./serves-now"
 import type { NotAnswered } from "./while-busy"
 import { answered, askWhileBusy } from "./while-busy"
+
+/** How often what home refused has gone again, this page load (RFA1). */
+let offeredAgain = 0
+
+/** Home runs `version`: what another version of it refused goes again. */
+function homeIs(version: string): void {
+  const jobs = phoneJobs()
+  const { home } = jobs.keeping.state()
+  const isRefused = home.refused.length + home.refusedFiles.length > 0
+  if (isRefused && home.refusedBy !== version) offeredAgain += 1
+  jobs.homeIs(version)
+}
 
 export const jobsLane: Lane = {
   id: "jobs",
   exchange: (send, { pairing }) => exchangeJobsLane(send, pairing),
   // The log's length doubled, so a notice filing coming owed or settling
   // never lands on the value of another log length; then each interview
-  // week's send going, as it is.
+  // week's send going, as it is, and what home refused going again.
   revision: () => {
     const { state } = phoneJobs().getSnapshot()
     const log =
@@ -42,13 +56,26 @@ export const jobsLane: Lane = {
     return fnv1a(
       [
         String(log),
+        String(offeredAgain),
         ...interviewGoing(browserLocalStorage, Date.now()).map(
           (item) => `${item.id}@${fingerprintOf(item.wire)}`
         ),
       ].join("|")
     )
   },
-  subscribe: (listener) => phoneJobs().subscribe(listener),
+  subscribe: (listener) => {
+    const jobs = phoneJobs().subscribe(listener)
+    const version = homeVersion()
+    if (version !== null) homeIs(version)
+    // A listener of its own, so another watch leaving takes only its own.
+    const heard = onHomeVersion((now) => {
+      homeIs(now)
+    })
+    return () => {
+      jobs()
+      heard()
+    }
+  },
   useCounts: (): LaneCounts => {
     const jobs = phoneJobs()
     const { state } = useSyncExternalStore(jobs.subscribe, jobs.getSnapshot)
