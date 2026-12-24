@@ -13,9 +13,10 @@
  * 2. each waiting entry, once (`PUT /aph/entries/:id`): home answers with
  *    the entry as it now holds it, and the store lets go of its own copy
  *    only when that is the same entry, still unchanged here. A `422` is the
- *    entry refused, with why, and kept on the phone. One home fails at keeps
- *    the ones after it: a later one can need it (one plain entry stands at a
- *    day's checkpoint), and home would refuse it before it;
+ *    entry refused, with why, and kept on the phone, to go again once home
+ *    runs another version (RFA1). One home fails at keeps the ones after it:
+ *    a later one can need it (one plain entry stands at a day's checkpoint),
+ *    and home would refuse it before it;
  * 3. home's whole record (`GET /aph`), shown from then on, whether or not all
  *    of that went (STEP1, core-utils' `steps`).
  *
@@ -139,7 +140,8 @@ export async function exchangeWithHome(
   store: AphStore,
   send: HomeCall
 ): Promise<HomeExchanged> {
-  const learned: Learned = { settings: null, held: [], refused: [] }
+  const by = store.outbox()?.by ?? null
+  const learned: Learned = { settings: null, held: [], refused: [], by }
   try {
     return await exchange(store, send, learned)
   } finally {
