@@ -192,11 +192,11 @@
             "tighter": "lower"
           },
           "verdict": "broken",
-          "conclusion": "Each request has a 30-second limit but the pass has none: at today's constants a full pass may make up to 935 mailbox calls, about 7.8 hours of waiting in the worst case.",
+          "conclusion": "Each request has a 30-second limit but the pass has none: at today's constants a full pass may make up to 936 mailbox calls, about 7.8 hours of waiting in the worst case.",
           "evidence": [
             {
               "class": "derived",
-              "says": "Inbound 7 folders × (10 pages + 20 gets) = 210, outbound 20, the routines' indexes 5 puts (jobs, reflections, call, rust and interview), restore 10 folders × (1 + 50) = 510, archive 15 folders × 10 pages + 20 × (get + archive) = 190: 935 calls, × 30 s = 28,050 s. Filing transcripts, pickups and LeetType logs makes no call; what it files shares outbound's 20, as drama prompts and episode notes do. Archiving lists the folders of reflections, prompts, episode notes, pickups and their answers only once one is due, and restore walks the 10 folders the routine can ask back (paulgsc/some-ui#2178, #2179). The build-journal session's lists of Drive's takes ride brief, sharing inbound's listing and its 20 gets (paulgsc/some-ui#2401). Not counted: the Jobs notice and the Snips pickup that follow in the same turn of the loop.",
+              "says": "Inbound 7 folders × (10 pages + 20 gets) = 210, outbound 20, the routines' indexes 6 puts (jobs, reflections, call, rust, interview and phones), restore 10 folders × (1 + 50) = 510, archive 15 folders × 10 pages + 20 × (get + archive) = 190: 936 calls, × 30 s = 28,080 s. Filing transcripts, pickups and LeetType logs makes no call; what it files shares outbound's 20, as drama prompts and episode notes do. Archiving lists the folders of reflections, prompts, episode notes, pickups and their answers only once one is due, and restore walks the 10 folders the routine can ask back (paulgsc/some-ui#2178, #2179). The build-journal session's lists of Drive's takes ride brief, sharing inbound's listing and its 20 gets (paulgsc/some-ui#2401). Not counted: the Jobs notice and the Snips pickup that follow in the same turn of the loop.",
               "ref": "server:apps/servers/file_host/src/mailbox/pass.rs"
             }
           ],
