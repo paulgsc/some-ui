@@ -130,6 +130,8 @@ test.describe("the wing bar leaves a page that is being read", () => {
         .getByRole("button", { name: "Other view" })
         .dispatchEvent("click")
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
+      await scroll(page, 600)
+      await expect(bar).toHaveCSS("opacity", "0")
       await back.dispatchEvent("click")
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(left)
       await expect(bar).toHaveCSS("opacity", "1")
