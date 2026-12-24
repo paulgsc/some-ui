@@ -376,7 +376,7 @@ export function refusedLine(refusal: VoiceRefusal): string {
 
 /** Settings' Home server block, once paired: what goes, and when. */
 export const HOME_BLOCK = {
-  lead: "Everything this phone keeps goes to home on its own while the app is open: finished sessions, kept items, LeetType sessions and spoken answers, Studio sittings, soundbites, written reflections, asks for the next scene, the Jobs record, voice notes, the Studio ideas you send, the notes you leave on episodes, rounds you paste in Rust Rounds, a note of how each recording ended, and aph while it is open. Rust Rounds also brings home's rounds and their runs here. Nothing leaves this phone until home has read it back. Dragging a page down from its top sends what waits and checks home again.",
+  lead: "Everything this phone keeps goes to home on its own while the app is open: finished sessions, kept items, LeetType sessions and spoken answers, Studio sittings, soundbites, written reflections, asks for the next scene, the Jobs record, voice notes, the Studio ideas you send, the notes you leave on episodes, rounds you paste in Rust Rounds, a note of how each recording ended, and aph while it is open. Rust Rounds also brings home's rounds and their runs here. Nothing leaves this phone until home has read it back. Dragging a page down from its top sends what waits and checks home again. This phone also tells home its version of the app and how it is running, in names and numbers only: what waits, what home didn't take, what this phone couldn't count or keep, how full it is, which permissions are off and how often something went wrong.",
 } as const
 
 /** The way from Settings to the Cooking page on home's web app (C1163). */

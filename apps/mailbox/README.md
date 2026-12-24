@@ -378,9 +378,9 @@ role, and it is the owner's call, so it is not built.
   numbers and languages it was judged on: `speechMs` whole milliseconds, each other number
   `null` where home kept none, the detected `language` `""` where it kept none, and
   `expectedLanguage` `null` for a kind said in no one language. Every key is required and no other is taken.
-  `verdict` is `null` for a transcript kept before verdicts were, and may be absent. A Rust Rounds
-  or interview take home found silent (`nothing_said`) or never heard (`failed`) is filed with `text` `""`, `language`
-  `null` and `words` empty, so the week's routine stops waiting for it; any other transcript
+  `verdict` is `null` for a transcript kept before verdicts were, and may be absent. A note of any
+  kind that home found silent (`nothing_said`) or never heard (`failed`) is filed with `text` `""`, `language`
+  `null` and `words` empty, so the routine that waits for it stops (C2956); any other transcript
   needs text and a language. `src/__tests__/fixtures/home-mailbox-bodies.snapshot.json` holds
   one body of each shape home's mailbox pass puts, and every one must be taken (MB7). Unlike the other folders, the Worker holds this
   shape itself, because the one thing a transcript must never be is audio: a body with any
@@ -397,11 +397,12 @@ role, and it is the owner's call, so it is not built.
   copy. Home puts a new one only when something it counts arrives or a moment the index
   carries passes (for the Jobs index, an open pick lapsing): a new day alone moves nothing
   else, so a day with neither puts none. Its `routine` names the routine, as the file's
-  name does: `jobs`, `reflections`, `call` or `rust`. The Worker holds every index to its routine's keys and
+  name does: `jobs`, `reflections`, `call`, `rust` or `interview`, or `phones` for the phones' note,
+  which no routine reads. The Worker holds every index to its routine's keys and
   no other, a name that carries the body's `routine`, and no audio or Drive link, by the same
   tests as a transcript, each refusal with its reason (`an index carries no audio` or
   `an index names no Drive file`). The Jobs index is
-  `{"schema":"some-ui.routine-index/1","routine":"jobs","day","validThrough","asOf","from","skipped","queue","new","notes","picked"}`:
+  `{"schema":"some-ui.routine-index/1","routine":"jobs","day","validThrough","asOf","from","skipped","queue","new","notes","picked","applications"}`:
   `day`, the day in America/Los_Angeles home computed it on; `validThrough`, the last day its
   queue holds with nothing new arriving (the day before the first open pick no decision answers
   would lapse), or `null` when no open pick can lapse, so it stands from `day` through
@@ -415,7 +416,25 @@ role, and it is the owner's call, so it is not built.
   file some digest read already carried (`{"decisions":[{"name","repeats"}],"scout":[{"name","answered"}]}`);
   `notes`, each voice note a file names that no digest lists in `notesDone`, with the phone's id
   for it and the name and SHA-256 of its newest transcript here (`[{"file","in","note","transcript"}]`);
-  and `picked`, every posting a digest picked or a decisions file names, by fingerprint.
+  `picked`, every posting a digest picked or a decisions file names, by fingerprint; and
+  `applications` (paulgsc/some-ui#4295), what I applied to lately and how each went, as home
+  works it out from every decisions file it holds, so a routine doesn't need the files the
+  mailbox has archived
+  (`{"since","unread","picks","outcomes","answers","takenBack","calibration"}`). `since` is the
+  first day its lists cover, 150 days back; `unread` names each decisions file shared since then
+  that home couldn't count whole. From `since` on: each pick any file took
+  (`{"day","pickId","fingerprint","decision","result","posting"}`: the decision that stands,
+  the result its debrief gave or `null`, and its `{"company","title","location"}`, or `null`
+  when home can't read its digest), each outcome I recorded and didn't take back
+  (`{"id","fingerprint","event","on"}`, in the order I shared them, so of two on one day the
+  later stands), and the answer that stands for each next step
+  (`{"id","outcomeId","at","answer","on"}`). For good: `takenBack`, the id of each outcome read
+  from mail that I took back. And `calibration`, how the scores did over the whole record, with
+  no job named (`{"track","score","tenth","sent","heard"}`: of the applications whose `fit` or
+  `odds` fell in that tenth, how many were sent, and how many had each outcome). `picks` is no list of every company I applied to: `picked`, above, names every one a digest picked or a decisions file named, for good, and the `outcome` folder's `applied-…` files the rest. The Worker
+  holds each entry to exactly those keys, each id, name and posting's part to its shape (a part
+  is one line of at most 300 characters, and a fingerprint is three of them) and every other word to a closed set, so the only text one takes is a posting's company, title and place, and no key in it is for a note, a reason or a debrief of mine (it reads the parsed body, so a key given twice counts by its last value; home writes each once). A home from before it sends an index without `applications`,
+  which the Worker takes.
   `packages/job-desk/ROUTINE.md` says how the routine reads it. The Worker holds it to a `day`
   that is a calendar day (`YYYY-MM-DD`, and `2026-02-30` is not one), a `validThrough` that is
   a calendar day no earlier than `day` or `null`, an `asOf` that is an instant or `null`,
@@ -486,6 +505,19 @@ role, and it is the owner's call, so it is not built.
   Worker holds it as it holds the Rust Rounds index, with `questions`, `cards`, `unanswered`
   and `unread` lists in place of `tickets` and `pastes`. It carries no text the owner typed, so
   the whole body is scanned for encoded bytes.
+  The phones' note is
+  `{"schema":"some-ui.routine-index/1","routine":"phones","home","phones":[{"phone","build"}],"recordings":{"<kind>":{"held","waiting","refused"}}}`
+  (paulgsc/some-ui#4345): `home`, the commit home runs; `phones`, each phone paired with home, by
+  its number alone (1, 2 and so on, in order), and the commit its app was built from, or `null`
+  when it hasn't said; and `recordings`, for each kind of voice note, how many home holds, how
+  many still wait on a phone, and how many home refused and a phone still keeps, all phones
+  together. No routine reads it: it is there so a session that can't reach home can see what the
+  phones and home are running, and whether something is stuck. Home puts it when it changes.
+  Versions and counts are all I agreed to, so the Worker refuses every other key at any depth, a
+  phone's name, a day or a moment included. It holds each version to a commit's 40 hex digits (a
+  phone's may be `null`), the phones to at most 32, each kind to those home keeps (a new kind
+  needs a deploy here first), and each count to a whole number from 0. And since it keeps the
+  bytes as sent, it takes them only as `JSON.stringify` writes that body, with no key given twice.
 - **A written reflection** is `{"schema":"some-ui.reflection/1","reflection","session","at","text"}`:
   the phone's id for it (which the name carries), the session it is about (the phone's id for
   it, as a reflection transcript's `ref` names it), when it was written, and the typed line.
@@ -627,7 +659,8 @@ role, and it is the owner's call, so it is not built.
   `{"schema":"some-ui.job-outcome/1","id","fingerprint","outcome","on","sent","note"}`
   (`JobOutcomeSchema` in `@some-ui/job-desk`, which `src/outcome-shapes.ts` mirrors, since the
   Worker imports no workspace package): the event's id, which the name carries; the
-  application's fingerprint, as the decisions file names it; one of the record's outcomes
+  application's fingerprint, as the decisions file names it (three parts, each one line of at
+  most 300 characters); one of the record's outcomes
   (`viewed`, `reply`, `screen`, `interview`, `offer`, `rejected`, `no-reply-30d`); the day the
   reply was sent in America/Los_Angeles and the instant in UTC; and a note of at most 200
   characters the run writes itself, which may be empty. No other key is taken, so the email's
@@ -682,7 +715,9 @@ role, and it is the owner's call, so it is not built.
   files are under 20 KB, except LeetType session files: Thread 1's first file is 30 KB
   for two rounds, and the ten-round draft was 140 KB. A Jobs index grows with what it names
   for good (`from` and `picked`: a file name or a fingerprint, tens of bytes, for every file
-  and pick), so a few hundred bytes a day; only the latest is kept, and home puts none over
+  and pick), so a few hundred bytes a day; its `applications` holds 150 days of them, at about
+  300 bytes a pick and 150 an outcome or answer, and beyond that an id for each mail
+  outcome I took back and at most forty rows of counts; only the latest is kept, and home puts none over
   the cap. A reflections index grows with the bases answered (tens of bytes each) and the
   distinct word ids the decks use (about 35 bytes each, a few new ones per scene), so about
   1 KB a day; the rest of it is bounded by what still waits. The call index grows by about
@@ -967,7 +1002,7 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   `serial`, `commit`, `at`, `outcome` and `reason` in a record, a serial the name does not
   carry, or an outcome beyond `ready`, `rolled-back`, `stuck` and `refused`), loosens the
   `outcome` name or `outcomeRefusal` (`outcome-shapes.ts`: a key beyond `schema`, `id`,
-  `fingerprint`, `outcome`, `on`, `sent` and `note`, a name that does not carry `id`, an id, fingerprint, `on` or `sent` looser than job-desk's, an outcome beyond job-desk's `OUTCOMES`, or a note past 200 characters), loosens the
+  `fingerprint`, `outcome`, `on`, `sent` and `note`, a name that does not carry `id`, an id, `on` or `sent` looser than job-desk's, a fingerprint that is not three parts, each one line of at most 300 characters, an outcome beyond job-desk's `OUTCOMES`, or a note past 200 characters), loosens the
   `applied` name or `applicationRefusal` (a key beyond `schema`, `id`, `fingerprint`, `company`,
   `title`, `location`, `board`, `on`, `sent` and `note`, a fingerprint that is not the three
   parts' own, a board beyond job-desk's `BOARDS`, a part past 200 characters or held looser
@@ -1194,6 +1229,18 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   `some-ui.interview-week/3` and `stepSessionRefusal` (its id the name's, its ids as a week's
   through `takeIdsRefusal`); `core.test.ts`' "a real step's mock interview session rides
   brief" pins one taken and each refusal.
+  _Checked at the applications amendment (2026-12-23, `C2932`: asked "Is it OK to have your
+  server keep that 150-day list of jobs you applied to on Cloudflare, so the daily mail check
+  keeps working?", the owner answered "Yes, it's okay for both", this and a second question):_
+  a jobs index may carry `applications` (`C2933`), whose every entry is held to exactly its
+  keys, its ids and names to their shapes and its other words to closed sets; no role, folder or other index changed; and `core.test.ts` pins that
+  a note, a reason, a debrief, a link or a score on a pick is refused.
+  _Checked at the phones' note amendment (2026-12-24, `C2998`, paulgsc/some-ui#4345: asked "Is it OK for
+  your home to keep each phone's current version, and to post that small status note (versions
+  and counts only) to the online mailbox so I can check things myself?", the owner answered "yes,
+  home can keep each phone's version and share the counts"):_ `ROLES` is unchanged; `index` takes
+  one more routine, `phones`, whose every key is a version or a count (`phonesShape`); and
+  `core.test.ts`' "the phones' note" pins one taken and each refusal.
 
 **MB3: No token reaches the repo or a log.**
 

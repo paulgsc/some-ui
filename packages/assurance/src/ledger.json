@@ -5350,7 +5350,7 @@
     {
       "store": "mailbox:item",
       "class": "cache",
-      "growth": "Per file the routine or home puts (folders brief, decisions, scout, scene, drama, run, opened, leetype, leetype-log, transcript, index, reflection, prompt, feedback, pickup, picked, snips, deploy, deployed, outcome), body <= MAX_BODY_BYTES = 1,048,576; a few KB a day per README (a snip list is one per capture run home fetches, its manifest without whitespace, about 1 to 2 KB a snip, about 200 KB for the 101 snips of the first capture, and a capture runs only when the owner dispatches one, paulgsc/some-ui#3116; a written reflection is its typed line, its session and when, paulgsc/some-ui#2178; a drama prompt about 40 KB per ask, its text at most 256 KiB, paulgsc/some-ui#2179; a list of the takes Drive holds about 78 B a take, at most 10,000 takes, one per build-journal session that lists Drive's takes folder, in brief, paulgsc/some-ui#2401; a deploy ask or a deploy record a few hundred bytes, one per ask and one per deploy home runs, paulgsc/some-ui#3677); bytes leave once archived (those the horizon names stay). Home's index (index) is one per routine (jobs, reflections, call, rust, interview), the latest only: putting a new one drops the one before of its routine in the same write, and it is never archived (owner, paulgsc/server#509). The reflections index grows by about 1 KB a day (the bases answered and the distinct word ids its decks use); the rest of it is bounded by what still waits. The call index grows by about 100 B a week (one week's days and hash). The rust index holds at most the newest 4 final weeks' records, a few KB each plus their pastes (each at most 20,000 characters), under the 1 MiB cap. The interview index likewise holds at most the newest 4 final interview weeks' records (some-ui#2935, paulgsc/server#847).",
+      "growth": "Per file the routine or home puts (folders brief, decisions, scout, scene, drama, run, opened, leetype, leetype-log, transcript, index, reflection, prompt, feedback, pickup, picked, snips, deploy, deployed, outcome), body <= MAX_BODY_BYTES = 1,048,576; a few KB a day per README (a snip list is one per capture run home fetches, its manifest without whitespace, about 1 to 2 KB a snip, about 200 KB for the 101 snips of the first capture, and a capture runs only when the owner dispatches one, paulgsc/some-ui#3116; a written reflection is its typed line, its session and when, paulgsc/some-ui#2178; a drama prompt about 40 KB per ask, its text at most 256 KiB, paulgsc/some-ui#2179; a list of the takes Drive holds about 78 B a take, at most 10,000 takes, one per build-journal session that lists Drive's takes folder, in brief, paulgsc/some-ui#2401; a deploy ask or a deploy record a few hundred bytes, one per ask and one per deploy home runs, paulgsc/some-ui#3677); bytes leave once archived (those the horizon names stay). Home's index (index) is one per routine (jobs, reflections, call, rust, interview) and the phones' note (paulgsc/some-ui#4345), the latest only: putting a new one drops the one before of its routine in the same write, and it is never archived (owner, paulgsc/server#509). The reflections index grows by about 1 KB a day (the bases answered and the distinct word ids its decks use); the rest of it is bounded by what still waits. The call index grows by about 100 B a week (one week's days and hash). The rust index holds at most the newest 4 final weeks' records, a few KB each plus their pastes (each at most 20,000 characters), under the 1 MiB cap. The interview index likewise holds at most the newest 4 final interview weeks' records (some-ui#2935, paulgsc/server#847).",
       "horizon": "a file's bytes are deleted once it has been live >= 30 days (ARCHIVE_MIN_AGE_DAYS) and home has archived them (home waits 30 days for transcript, reflection, prompt, pickup and picked, C2934, and MAILBOX_ARCHIVE_DAYS, >= 30, for the rest, a note in feedback among them while home can't tell whether the routine filed it, C2955, paulgsc/server#1713, each with an hour more); metadata moves to `archived`. Files in outcome are not archived yet and stay live. Files in snips are never archived and stay live: home keeps no copy of what a capture can make again (C946). Files in deploy and deployed are never archived and stay live, so a rolled-back deploy stays in sight (C1701, paulgsc/some-ui#3677). An index's row and bytes go when home puts a newer one of its routine, with no `archived` row.",
       "family": "routine-to-home"
     },
@@ -5421,8 +5421,14 @@
     {
       "store": "phone:failure-log",
       "class": "telemetry",
-      "growth": "bounded: the newest 200 failures this phone reported, each one line with its time (`some-ui.failure-log.v1`).",
+      "growth": "bounded: the newest 200 failures this phone reported, each one line with its time (`some-ui.failure-log.v1`), and one count for each of the four kinds of failure (`some-ui.failure-tally.v1`).",
       "horizon": "the oldest line goes when the 201st is kept (lib/failure-log `keepFailure`; owner, 2026-10-30, docs/discard-sites.md)",
+      "family": "what-is-kept"
+    },
+    {
+      "store": "phone:phone-running",
+      "class": "telemetry",
+      "growth": "bounded: one value, written over: how this phone was running as home last kept it, and for which pairing (`some-ui:phone-running`, lib/phone-running). Lost, home is told again.",
       "family": "what-is-kept"
     },
     {
@@ -8451,6 +8457,67 @@
           "says": "A read home doesn't answer leaves the last copy, and the next screen open or return to the front reads again; nothing is said, since the copy is home's and the screen still shows the phone's own.",
           "status": "live",
           "ref": "some-ui:apps/www/src/lib/home-link/home-copy.ts"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "id": "phone-running",
+      "name": "A phone tells home how it is running",
+      "why": "Home can't miss what it never heard of: 78 game bites waited on one phone for ten days (some-ui#4345). Each paired phone tells home its version of the app, what waits and was refused, and what it can't do, so the owner sees both phones in one list.",
+      "serves": [],
+      "witnesses": [],
+      "segments": [
+        {
+          "id": "report",
+          "name": "The phone reads its own stores for the report, each part for 20 seconds at most, and one it can't read is said as unknown. Ours.",
+          "owner": "ours",
+          "on": "phone",
+          "paths": [
+            "some-ui:apps/www/src/lib/phone-running",
+            "some-ui:apps/www/src/lib/home-link/running-counts.ts"
+          ]
+        },
+        {
+          "id": "tell",
+          "name": "It goes as the app opens, is paired or comes to the front, and once the drain has been quiet ten seconds, only where it changed, beside the drain and never as the try that looks for home. One home didn't answer goes once home answers something else or is done being busy, and one it failed at, at the next of those moments; one home refused, at the next launch or version of home. Ours.",
+          "owner": "ours",
+          "on": "phone",
+          "paths": ["some-ui:apps/www/src/lib/home-link/running.ts"]
+        },
+        {
+          "id": "home-network",
+          "name": "The phone reaches home over the home network, as the paired phone.",
+          "owner": "network",
+          "on": "between",
+          "paths": []
+        },
+        {
+          "id": "kept",
+          "name": "Home keeps each phone's last report beside its pairing and gives it with the list of phones. Ours, on home.",
+          "owner": "ours",
+          "on": "home",
+          "paths": [
+            "server:apps/servers/file_host/src/routes/phone.rs",
+            "server:apps/servers/file_host/src/routes/auth.rs"
+          ]
+        },
+        {
+          "id": "list",
+          "name": "The lan web's Settings, Account draws each phone's report, and which has the older app. Ours.",
+          "owner": "ours",
+          "on": "browser",
+          "paths": [
+            "some-ui:apps/www/src/lib/auth/phones",
+            "some-ui:apps/www/src/components/settings/account-phones.tsx"
+          ]
+        }
+      ],
+      "signals": [
+        {
+          "says": "Each phone's row says what it last told home and the day that last changed, or that it has told nothing. It misses a phone whose reports stopped: an unchanged report and one that never came look the same but for when the phone was last used.",
+          "status": "live",
+          "ref": "some-ui:apps/www/src/components/settings/account-phones.tsx"
         }
       ],
       "checks": []

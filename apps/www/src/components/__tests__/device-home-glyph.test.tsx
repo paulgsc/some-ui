@@ -581,12 +581,14 @@ async function pull(): Promise<ReadonlyArray<string>> {
   return unread
 }
 
-/** What the drain sent since `from`: the shell's ask of `/compat` is not a lane's. */
+const RUNNING = "/api/v1/phone"
+
+/** What the drain sent since `from`: the shell's ask of `/compat` and its report of how the phone runs are not a lane's. */
 const sentSince = (from: number): Array<string> =>
   home.sent
     .slice(from)
     .map((call) => new URL(call.url).pathname.split("/").slice(0, 4).join("/"))
-    .filter((path) => path !== "/compat")
+    .filter((path) => path !== "/compat" && path !== RUNNING)
 
 describe("a pull (PULL3)", () => {
   it("is up to date when home answers every lane, which take the one link in turn", async () => {
@@ -660,6 +662,10 @@ describe("a pull (PULL3)", () => {
     expect(await pull()).toEqual([PULL_HOME.what])
     // The pull lets the hold go: one try finds no answer, and holds the rest.
     expect(sentSince(before)).toHaveLength(1)
+    // How the phone runs is never what looks for home (#4345).
+    expect(
+      home.sent.slice(before).filter(({ url }) => url.includes(RUNNING))
+    ).toEqual([])
     expect(howOf(mark())).toBe("no-answer")
   })
 

@@ -1,7 +1,8 @@
 /**
  * The phones paired with this account, on the lan web's Settings › Account
  * (SIGNIN7, #3095): each by its name, when it paired and when it was last
- * used, with Rename and Sign out. Signing one out asks first and says what
+ * used, and how it is running as it last told home (its version of the app,
+ * and what waits on it, #4345), with Rename and Sign out. Signing one out asks first and says what
  * stays: the phone keeps what it holds, and home keeps what it sent. The
  * list, and which answer counts, is `lib/auth/phones`'; this draws it.
  * Nothing shows where there is no home to ask (Pages).
@@ -12,6 +13,7 @@ import { Button, Input, Label, Notice, Reading } from "@some-ui/shared"
 
 import type { Phone, PhonesState } from "@/lib/auth/phones/model"
 import { phonesOf } from "@/lib/auth/phones/model"
+import { besideOf, RUNNING } from "@/lib/auth/phones/running-words"
 import type { Phones } from "@/lib/auth/phones/runtime"
 import { phoneName, PHONES } from "@/lib/auth/phones/words"
 import { typedName } from "@/lib/phone-name"
@@ -22,6 +24,36 @@ import { typedName } from "@/lib/phone-name"
  */
 const takeFocus = (node: HTMLElement | null): void => {
   node?.focus()
+}
+
+/** How `phone` is running, as it last told home (#4345), beside the others of `all`. */
+const PhoneRunning = ({
+  phone,
+  all,
+}: {
+  phone: Phone
+  all: ReadonlyArray<Phone>
+}): JSX.Element => {
+  const { running } = phone
+  const others = all.flatMap((each) =>
+    each.id === phone.id || each.running === null ? [] : [each.running]
+  )
+  const lines =
+    running === null
+      ? [RUNNING.untold]
+      : [
+          RUNNING.version(running, besideOf(running, others)),
+          ...RUNNING.lines(running),
+        ]
+  return (
+    <div className="text-muted-foreground mt-1 space-y-0.5 text-xs">
+      {lines.map((line) => (
+        <p key={line} className="break-words">
+          {line}
+        </p>
+      ))}
+    </div>
+  )
 }
 
 const PhoneRow = ({
@@ -103,6 +135,7 @@ const PhoneRow = ({
         <p className="text-muted-foreground text-xs">
           {PHONES.paired(phone.pairedOn)} · {PHONES.used(phone.renewedAt)}
         </p>
+        <PhoneRunning phone={phone} all={phonesOf(state.list) ?? []} />
       </div>
       {mine && (doing.kind === "confirming" || doing.kind === "signingOut") ? (
         <div className="space-y-2">

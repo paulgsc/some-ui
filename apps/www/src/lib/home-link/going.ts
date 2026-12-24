@@ -192,7 +192,7 @@ async function keyedGoing<T>(
     }
   } catch {
     // Unread: any entry `sent` remembers may still be on the phone.
-    return { going: [], onPhone: () => true }
+    return { going: [], onPhone: () => true, unread: true }
   }
 }
 
