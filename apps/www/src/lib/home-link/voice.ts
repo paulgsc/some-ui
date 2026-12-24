@@ -18,12 +18,12 @@ import type {
   OutboxPort,
   OutboxView,
   StoredBite,
+  BiteKept,
   BitesKeptPort,
   DoneWaitingPort,
   Unread,
 } from "@some-ui/game-week"
 
-import type { TakeKept } from "@some-ui/voice-capture"
 import { dayTakesDesk } from "@/lib/day-takes"
 import { episodeFeedback } from "@/lib/episode-feedback"
 import { phoneGameBites } from "@/lib/game-bites"
@@ -426,30 +426,46 @@ export const gameDoneWaiting: DoneWaitingPort = {
   },
 }
 
-let bitesKept: (id: string) => TakeKept | null = voiceKept
+let bitesKept: ((id: string) => BiteKept) | null = null
 /** What `bitesKept` was made for. */
 let bitesKeptOf: ReadonlyArray<unknown> = []
 
 /**
  * Where each game bite is kept, for the game week's rows (#4348): as every
- * recording's row says it, or on neither once the last copy pass found its
- * recording gone from here and home doesn't have it.
+ * recording's row says it, and whether its sound is here. Of one stamped as
+ * home's its shelf says so; any other is here until the last copy pass found
+ * its recording gone.
  */
 export const gameKept: BitesKeptPort = {
   getSnapshot: () => {
     const { gone } = copyPasses.getSnapshot()
+    const bites = phoneGameBites()
+    const stamped = new Map(
+      bites
+        .getSnapshot()
+        .flatMap(({ id, homeSince }) =>
+          homeSince === undefined ? [] : [[id, bites.shelved(id)] as const]
+        )
+    )
     const now = [
       phoneVoiceHome().getSnapshot(),
       gone,
       pairing().kind,
       pairedAs(),
       lackedNow(),
+      JSON.stringify([...stamped]),
     ]
-    if (now.some((each, at) => each !== bitesKeptOf[at])) {
+    if (
+      bitesKept === null ||
+      now.some((each, at) => each !== bitesKeptOf[at])
+    ) {
       bitesKeptOf = now
-      bitesKept = (id): TakeKept | null => {
-        const kept = voiceKept(id)
-        return kept.place !== "home" && gone.has(id) ? null : kept
+      bitesKept = (id): BiteKept => {
+        const here = stamped.get(id)
+        return {
+          kept: voiceKept(id),
+          here: here === undefined ? !gone.has(id) : here,
+        }
       }
     }
     return bitesKept
@@ -457,6 +473,7 @@ export const gameKept: BitesKeptPort = {
   subscribe: (listener) => {
     const stops = [
       onHomeSound(listener),
+      phoneGameBites().subscribe(listener),
       phoneVoiceHome().subscribe(listener),
       homeLink().subscribe(listener),
       copyPasses.subscribe(listener),

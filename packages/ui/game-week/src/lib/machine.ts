@@ -47,7 +47,6 @@ import type {
   Take,
   TakeButtonView,
   TakeEnded,
-  TakeKept,
   TakeKitView,
   TakePatternEffect,
   TakePatternEvent,
@@ -57,7 +56,6 @@ import type {
 } from "@some-ui/voice-capture"
 import {
   initialTakePattern,
-  ON_PHONE,
   stepTakePattern,
   takeItemView,
   takeKitView,
@@ -78,7 +76,7 @@ import type {
 } from "./feed"
 import type { ModeId } from "./modes"
 import { BITE_LIMITS, MODE_RULES, pregameFrom } from "./modes"
-import type { Prefs, StoredBite } from "./ports"
+import type { BiteKept, Prefs, StoredBite } from "./ports"
 import { NO_BITES } from "./ports"
 import type { Quiet } from "./quiet"
 import { hear, NOT_HEARD, quietEnough } from "./quiet"
@@ -464,45 +462,34 @@ function takeOf(state: GameWeekState): TakeKitView {
   return takeKitView(state.takes.kit, BITE_LIMITS)
 }
 
-/** Whether home answered it has no sound for one kept as `said` (OHS1). */
-const homeLost = (said: TakeKept | null): boolean =>
-  said !== null && "soundless" in said && said.soundless === true
-
-/** Where the store alone says a bite is: on home once stamped, else on its way. */
-const asStored = ({ homeSince }: StoredBite): TakeKept =>
-  homeSince === undefined ? { place: "going" } : { place: "home", since: null }
+/** Where the store alone says a bite is: on home once stamped, else here on its way. */
+const asStored = ({ homeSince }: StoredBite): BiteKept =>
+  homeSince === undefined
+    ? { kept: { place: "going" }, here: true }
+    : { kept: { place: "home", since: null }, here: false }
 
 /** Where a bite is kept, and whether its sound has left this phone. */
 function keptOf(
   { homeSince }: StoredBite,
-  said: TakeKept | null
+  { kept, here }: BiteKept
 ): Pick<PatternTake, "kept" | "away" | "soundless"> {
-  // Going to the home paired with since, or refused by it: its sound never left.
-  if (said?.place === "going" || said?.place === "refused")
-    return { kept: said }
-  // Sent to a home this phone isn't paired with now (HP1).
-  if (homeSince !== undefined && said?.place === "phone" && !homeLost(said))
-    return { kept: said, away: true }
-  if (homeSince !== undefined)
-    return {
-      kept: {
-        place: "home",
-        since: new Date(homeSince).toISOString(),
-        ...(homeLost(said) ? { soundless: true as const } : {}),
-      },
-      // Its sound leaves as home's word comes (#2080).
-      away: true,
-    }
-  // Its recording is on neither.
-  if (said === null) return { kept: ON_PHONE, away: true, soundless: true }
-  return { kept: said }
+  const said =
+    kept.place === "home" && homeSince !== undefined
+      ? { ...kept, since: new Date(homeSince).toISOString() }
+      : kept
+  if (here === null) return { kept: { place: "unknown" } }
+  if (here) return { kept: said }
+  // Never on home, nor here: its recording is on neither.
+  const lost = homeSince === undefined && kept.place !== "home"
+  return {
+    kept: said,
+    away: true,
+    ...(lost ? { soundless: true as const } : {}),
+  }
 }
 
 /** A bite the store keeps, as a take of the pattern. */
-const asPatternTake = (
-  bite: StoredBite,
-  said: TakeKept | null
-): PatternTake => ({
+const asPatternTake = (bite: StoredBite, said: BiteKept): PatternTake => ({
   id: bite.id,
   answers: BITE_ITEM,
   durationMs: bite.durationMs,
@@ -528,7 +515,7 @@ export type RecentBite = {
 export function biteView(
   state: GameWeekState,
   /** Where each is kept (`BitesKeptPort`); absent, as the store says alone. */
-  kept?: ((id: string) => TakeKept | null) | undefined
+  kept?: ((id: string) => BiteKept) | undefined
 ): {
   readonly button: TakeButtonView
   readonly recent: ReadonlyArray<RecentBite>

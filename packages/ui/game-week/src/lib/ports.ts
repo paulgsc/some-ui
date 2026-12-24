@@ -146,15 +146,19 @@ export const NONE_DONE_WAITING: DoneWaitingPort = {
   subscribe: () => (): void => undefined,
 }
 
+/** Where a bite is kept: what home's word makes of it, and whether its sound is on this phone. */
+export type BiteKept = {
+  readonly kept: TakeKept
+  /** Null while its store hasn't read whether it is. */
+  readonly here: boolean | null
+}
+
 /**
- * Where each bite the store hasn't stamped as home's is kept, as home's word
- * reaches this phone; null for one whose recording is on neither. Of one it
- * has stamped, whether home lost its sound since (OHS1), or it was another
- * home's (HP1). The
- * snapshot is a new function each time one moves.
+ * Where each bite is kept, as home's word reaches this phone and as its store
+ * has its sound (#4348). The snapshot is a new function each time one moves.
  */
 export type BitesKeptPort = {
-  getSnapshot: () => (id: string) => TakeKept | null
+  getSnapshot: () => (id: string) => BiteKept
   subscribe: (listener: () => void) => () => void
 }
 

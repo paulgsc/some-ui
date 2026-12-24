@@ -333,9 +333,9 @@ describe("keeping a bite (GW3, GW4)", () => {
         about: "Q3 8:42 · Third and long",
       },
     ])
-    // Each is said to be where the phone's record of it says (#4348).
-    const said = (now: TakeKept | null): unknown => {
-      const row = biteView(kept, () => now).recent[0]?.row
+    // Each is said to be where home's word and its sound here make it (#4348).
+    const said = (word: TakeKept, here: boolean | null = true): unknown => {
+      const row = biteView(kept, () => ({ kept: word, here })).recent[0]?.row
       return [
         row === undefined ? null : placeOfTake(row.take)?.at,
         row?.canPlay,
@@ -346,8 +346,13 @@ describe("keeping a bite (GW3, GW4)", () => {
     expect(said({ place: "unknown" })).toEqual(["checking", true])
     // Home has it, though the store hasn't noted so yet.
     expect(said({ place: "home", since: null })).toEqual(["both", true])
+    // Not read yet whether its sound is still here.
+    expect(said({ place: "home", since: null }, null)).toEqual([
+      "checking",
+      true,
+    ])
     // Its recording is on neither.
-    expect(said(null)).toEqual(["gone", false])
+    expect(said({ place: "phone" }, false)).toEqual(["gone", false])
     const asked = step(kept, { type: "play", id: "b1" })
     expect(asked.effects).toEqual([{ type: "loadAudio", id: "b1", play: 1 }])
     const playing = step(asked.state, {

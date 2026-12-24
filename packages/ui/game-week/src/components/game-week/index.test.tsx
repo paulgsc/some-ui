@@ -1,6 +1,6 @@
 import type { FeedPort } from "@game-week/lib/feed"
 import { fixtureFeed } from "@game-week/lib/fixture-feed"
-import type { OutboxPort, StoredBite } from "@game-week/lib/ports"
+import type { BiteKept, OutboxPort, StoredBite } from "@game-week/lib/ports"
 import { NONE_DONE_WAITING, storedPrefs } from "@game-week/lib/ports"
 import { BITES_WAITING_MS_MAX } from "@game-week/lib/room"
 import type { GameWeekPorts } from "@game-week/lib/runtime"
@@ -13,8 +13,8 @@ import {
   WORDS,
 } from "@game-week/lib/words"
 import { PLACE_WORDS } from "@some-ui/core-utils"
-import type { TakeKept } from "@some-ui/voice-capture"
 import {
+  ON_PHONE,
   microphoneOwner,
   TAKE_ENDING_WORDS,
   TAKE_WORDS,
@@ -270,9 +270,9 @@ describe("GameWeek", () => {
     const on = phone()
     const listeners = new Set<() => void>()
     const kept = {
-      now: (_id: string): TakeKept => ({ place: "going" }),
-      say(now: TakeKept): void {
-        kept.now = (): TakeKept => now
+      now: (_id: string): BiteKept => ({ kept: ON_PHONE, here: true }),
+      say(now: BiteKept): void {
+        kept.now = (): BiteKept => now
         for (const listener of listeners) listener()
       },
     }
@@ -296,28 +296,32 @@ describe("GameWeek", () => {
     expect(playOnRow()?.closest("li")).toHaveTextContent(PLACE_WORDS.phone)
     // Under the recorder, among the game's newest bites (GWB14).
     expect(screen.getByText(WORDS.recentBites)).toBeTruthy()
+    const say = (now: BiteKept): void => act(() => kept.say(now))
+    const at = { place: "home", since: null } as const
     on.store.bites = on.store.bites.map((bite) => ({
       ...bite,
       homeSince: NOW + 60_000,
     }))
-    act(() => {
-      on.store.changed()
-      kept.say({ place: "home", since: null })
-    })
+    act(() => on.store.changed())
+    // Its sound is still here, its let-go under way or having failed.
+    say({ kept: at, here: true })
     const play = playOnRow()
+    const row = play?.closest("li")
+    expect(play).toBeEnabled()
+    expect(row).toHaveTextContent(PLACE_WORDS.both)
+    say({ kept: at, here: false })
     expect(play).toBeDisabled()
-    expect(play?.closest("li")).toHaveTextContent(
+    expect(row).toHaveTextContent(
       `${PLACE_WORDS.home}Plays only on home's network. On home since ${TAKE_WORDS.when(new Date(NOW + 60_000).toISOString())}`
     )
     // Home, asked for it on another screen, answered it has no sound for it.
-    act(() => kept.say({ place: "phone", soundless: true }))
-    const row = play?.closest("li")
+    say({ kept: { place: "phone", soundless: true }, here: false })
     expect(row).toHaveTextContent(PLACE_WORDS.gone)
     // Paired with another home, which was never sent it (HP1).
-    act(() => kept.say({ place: "phone" }))
+    say({ kept: ON_PHONE, here: false })
     expect(row).toHaveTextContent(PLACE_WORDS.sent)
-    // Still here, its let-go having failed, and going to that home.
-    act(() => kept.say({ place: "going" }))
+    // Still here, and going to that home.
+    say({ kept: { place: "going" }, here: true })
     expect(row).toHaveTextContent(PLACE_WORDS.phone)
   })
 

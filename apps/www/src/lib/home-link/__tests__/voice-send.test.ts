@@ -610,7 +610,7 @@ describe("the voice lane's run, after its copy pass (LA14)", () => {
       gone: 2,
     })
     // On neither: a game's row says its sound is gone (#4348).
-    expect(gameKept.getSnapshot()("r1")).toBeNull()
+    expect(gameKept.getSnapshot()("r1").here).toBe(false)
   })
 })
 
@@ -847,8 +847,8 @@ describe("Studio's takes, once its route hands them in (ST12)", () => {
     expect([...lackedNow()]).toEqual(["t1"])
     expect(lackedNow()).toBe(lackedNow())
     const kept = gameKept.getSnapshot()
-    expect(kept("t1")).toEqual({ place: "phone", soundless: true })
-    expect(kept("t2")).toMatchObject({ place: "home" })
+    expect(kept("t1").kept).toEqual({ place: "phone", soundless: true })
+    expect(kept("t2").kept).toMatchObject({ place: "home" })
     expect(gameKept.getSnapshot()).toBe(kept)
     expect([studioHolds("t1"), studioHolds("t2")]).toEqual([false, true])
 
@@ -860,7 +860,7 @@ describe("Studio's takes, once its route hands them in (ST12)", () => {
     expect(homeWord("t1")).toMatchObject({ says: "has" })
     expect([...lackedNow()]).toEqual([])
     expect(gameKept.getSnapshot()).not.toBe(kept)
-    expect(gameKept.getSnapshot()("t1")).toMatchObject({ place: "home" })
+    expect(gameKept.getSnapshot()("t1").kept).toMatchObject({ place: "home" })
     studioLists = ["t1"]
   })
 })
