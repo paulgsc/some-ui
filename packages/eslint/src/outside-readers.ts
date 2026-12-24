@@ -120,6 +120,8 @@ export const OUTSIDE_READERS: ReadonlyArray<OutsideReader> = [
     "apps/www/src/",
     "packages/ui/",
   ]),
+  // Whose words say where a recording is (C2980).
+  when("packages/eslint/tests/place-words.test.ts", [`${WWW}/`, "packages/"]),
 
   elsewhere(
     "packages/eslint/tests/extension-sign-inputs.test.ts",
