@@ -391,7 +391,8 @@ role, and it is the owner's call, so it is not built.
   copy. Home puts a new one only when something it counts arrives or a moment the index
   carries passes (for the Jobs index, an open pick lapsing): a new day alone moves nothing
   else, so a day with neither puts none. Its `routine` names the routine, as the file's
-  name does: `jobs`, `reflections`, `call` or `rust`. The Worker holds every index to its routine's keys and
+  name does: `jobs`, `reflections`, `call`, `rust` or `interview`, or `phones` for the phones' note,
+  which no routine reads. The Worker holds every index to its routine's keys and
   no other, a name that carries the body's `routine`, and no audio or Drive link, by the same
   tests as a transcript, each refusal with its reason (`an index carries no audio` or
   `an index names no Drive file`). The Jobs index is
@@ -498,6 +499,19 @@ role, and it is the owner's call, so it is not built.
   Worker holds it as it holds the Rust Rounds index, with `questions`, `cards`, `unanswered`
   and `unread` lists in place of `tickets` and `pastes`. It carries no text the owner typed, so
   the whole body is scanned for encoded bytes.
+  The phones' note is
+  `{"schema":"some-ui.routine-index/1","routine":"phones","home","phones":[{"phone","build"}],"recordings":{"<kind>":{"held","waiting","refused"}}}`
+  (paulgsc/some-ui#4345): `home`, the commit home runs; `phones`, each phone paired with home, by
+  its number alone (1, 2 and so on, in order), and the commit its app was built from, or `null`
+  when it hasn't said; and `recordings`, for each kind of voice note, how many home holds, how
+  many still wait on a phone, and how many home refused and a phone still keeps, all phones
+  together. No routine reads it: it is there so a session that can't reach home can see what the
+  phones and home are running, and whether something is stuck. Home puts it when it changes.
+  Versions and counts are all I agreed to, so the Worker refuses every other key at any depth, a
+  phone's name, a day or a moment included. It holds each version to a commit's 40 hex digits (a
+  phone's may be `null`), the phones to at most 32, each kind to those home keeps (a new kind
+  needs a deploy here first), and each count to a whole number from 0. And since it keeps the
+  bytes as sent, it takes them only as `JSON.stringify` writes that body, with no key given twice.
 - **A written reflection** is `{"schema":"some-ui.reflection/1","reflection","session","at","text"}`:
   the phone's id for it (which the name carries), the session it is about (the phone's id for
   it, as a reflection transcript's `ref` names it), when it was written, and the typed line.
@@ -1214,6 +1228,12 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   a jobs index may carry `applications` (`C2933`), whose every entry is held to exactly its
   keys, its ids and names to their shapes and its other words to closed sets; no role, folder or other index changed; and `core.test.ts` pins that
   a note, a reason, a debrief, a link or a score on a pick is refused.
+  _Checked at the phones' note amendment (2026-12-24, paulgsc/some-ui#4345: asked "Is it OK for
+  your home to keep each phone's current version, and to post that small status note (versions
+  and counts only) to the online mailbox so I can check things myself?", the owner answered "yes,
+  home can keep each phone's version and share the counts"):_ `ROLES` is unchanged; `index` takes
+  one more routine, `phones`, whose every key is a version or a count (`phonesShape`); and
+  `core.test.ts`' "the phones' note" pins one taken and each refusal.
 
 **MB3: No token reaches the repo or a log.**
 

@@ -1594,7 +1594,8 @@ describe("home's indexes", () => {
       return json(response)
     }
     expect(await refused({ ...JOBS, routine: "topik" })).toEqual({
-      error: "routine must be jobs or reflections or call or rust or interview",
+      error:
+        "routine must be jobs or reflections or call or rust or interview or phones",
     })
     expect(await refused(JOBS, "index-topik-20261031T144502118Z.json")).toEqual(
       { error: "the name must carry the body's routine" }
@@ -2292,6 +2293,177 @@ describe("home's interview week index (IW4)", () => {
         })
       ).status
     ).toBe(422)
+  })
+})
+
+describe("the phones' note, in the index folder (#4345)", () => {
+  const COMMIT = "0f90e178d2a14c5be7739a1c6f0de4482b95aa31"
+  const PHONE = { phone: 1, build: COMMIT }
+  const NOTE = {
+    schema: "some-ui.routine-index/1",
+    routine: "phones",
+    home: COMMIT,
+    phones: [PHONE, { phone: 2, build: null }],
+    recordings: {
+      game: { held: 12, waiting: 78, refused: 0 },
+      "rust-round": { held: 0, waiting: 0, refused: 1 },
+    },
+  }
+  const asSent = (
+    body: string,
+    name = "index-phones-20261224T090000000Z.json"
+  ): Promise<Response> => put(deps(), "index", name, { token: HOME, body })
+  const GAME = NOTE.recordings.game
+
+  it("home puts it, with no phone paired and nothing recorded, and with every kind home keeps", async () => {
+    const kinds =
+      "reflection jobs scene game studio soundbite lens leetype rust-round interview hunch day"
+    for (const body of [
+      NOTE,
+      { ...NOTE, phones: [], recordings: {} },
+      {
+        ...NOTE,
+        recordings: Object.fromEntries(
+          kinds.split(" ").map((kind) => [kind, GAME])
+        ),
+      },
+    ]) {
+      expect((await asSent(JSON.stringify(body))).status).toBe(201)
+    }
+  })
+
+  const KEYS = "each phone is its phone and build, and nothing else"
+  const TALLY = "each kind of recording is its held, waiting and refused"
+  const recording = (tally: unknown): unknown => ({
+    ...NOTE,
+    recordings: { game: tally },
+  })
+  it.each([
+    [
+      "a day",
+      { ...NOTE, asOf: "2026-12-24T09:00:00.000Z" },
+      "asOf is not part of a phones index",
+    ],
+    ["no home", { ...NOTE, home: undefined }, "the phones index carries home"],
+    [
+      "a home that is no commit",
+      { ...NOTE, home: "release 186" },
+      "home must be the commit home runs",
+    ],
+    ["a phone's name", { ...NOTE, phones: [{ ...PHONE, name: "x" }] }, KEYS],
+    [
+      "phones as an object",
+      { ...NOTE, phones: { name: "x" } },
+      "phones must be a list",
+    ],
+    [
+      "a build that is no commit",
+      { ...NOTE, phones: [{ ...PHONE, build: "" }] },
+      "each phone's build is wrong",
+    ],
+    [
+      "a phone with no build named",
+      { ...NOTE, phones: [{ phone: 1 }] },
+      "each phone's build is wrong",
+    ],
+    [
+      "a phone numbered out of turn",
+      { ...NOTE, phones: [{ ...PHONE, phone: 2 }] },
+      "each phone's phone is wrong",
+    ],
+    [
+      "one phone twice",
+      { ...NOTE, phones: [PHONE, PHONE] },
+      "each phone's phone is wrong",
+    ],
+    [
+      "more phones than home pairs",
+      {
+        ...NOTE,
+        phones: Array.from({ length: 33 }, (_, i) => ({
+          ...PHONE,
+          phone: i + 1,
+        })),
+      },
+      "phones are at most 32",
+    ],
+    [
+      "recordings as a list",
+      { ...NOTE, recordings: [] },
+      "recordings must be an object",
+    ],
+    [
+      "no recordings",
+      { ...NOTE, recordings: null },
+      "recordings must be an object",
+    ],
+    [
+      "words as a kind",
+      { ...NOTE, recordings: { "my-mic-clips": GAME } },
+      "each kind of recording is one home keeps",
+    ],
+    [
+      "a count of another name",
+      recording({ ...GAME, last: 3 }),
+      `${TALLY}, and nothing else`,
+    ],
+    [
+      "a count left out",
+      recording({ held: 1, waiting: 0 }),
+      "each kind of recording's refused is wrong",
+    ],
+    ["no counts", recording(null), "each kind of recording must be an object"],
+    [
+      "a count under 0",
+      recording({ ...GAME, held: -1 }),
+      "each kind of recording's held is wrong",
+    ],
+    [
+      "part of a count",
+      recording({ ...GAME, held: 1.5 }),
+      "each kind of recording's held is wrong",
+    ],
+    [
+      "a count in words",
+      recording({ ...GAME, held: "twelve" }),
+      "each kind of recording's held is wrong",
+    ],
+  ])(
+    "refuses %s: versions and counts, and nothing else",
+    async (_, body, error) => {
+      const answer = await asSent(JSON.stringify(body))
+      expect(answer.status).toBe(422)
+      expect(await json(answer)).toEqual({ error })
+    }
+  )
+
+  it("refuses text the body it reads to doesn't show, since the bytes sent are the bytes kept", async () => {
+    const text = JSON.stringify(NOTE)
+    const said = {
+      error: "a phones index is written as JSON.stringify writes it",
+    }
+    for (const [was, now] of [
+      ['"home":', '"home":"any words","home":'],
+      ['{"phone":1,', '{"phone":1,"build":"any words",'],
+      ['"game":', '"game":{"title":"any words"},"game":'],
+      ['"held":12', '"held":12.000'],
+      ['"phones":', ' "phones":'],
+    ] as const) {
+      expect(text).toContain(was)
+      const answer = await asSent(text.replace(was, now))
+      expect(answer.status, now).toBe(422)
+      expect(await json(answer), now).toEqual(said)
+    }
+  })
+
+  it("refuses it under another routine's name", async () => {
+    const answer = await asSent(
+      JSON.stringify(NOTE),
+      "index-jobs-20261224T090000000Z.json"
+    )
+    expect(await json(answer)).toEqual({
+      error: "the name must carry the body's routine",
+    })
   })
 })
 

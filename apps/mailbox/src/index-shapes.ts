@@ -8,6 +8,7 @@
  */
 
 import {
+  COMMIT,
   DATA_URI,
   DECISIONS_NAME,
   DRIVE_LINK,
@@ -73,13 +74,46 @@ const WEEKLY_INDEX_KEYS: ReadonlySet<string> = new Set([
   "asOf",
   "weeks",
 ])
+/** The keys of a `some-ui.routine-index/1` body for the phones' note; any other is refused. */
+const PHONES_INDEX_KEYS: ReadonlySet<string> = new Set([
+  "schema",
+  "routine",
+  "home",
+  "phones",
+  "recordings",
+])
+/** Most phones one note names; home pairs fewer. */
+const PHONES_MAX = 32
+/**
+ * What a recording is said for, as home names it (paulgsc/server
+ * `voice_repo::Of`). A closed set, so a kind can't carry a word of its own: a
+ * new one needs a deploy here before home counts it in the note.
+ */
+const RECORDING_KINDS: ReadonlySet<string> = new Set([
+  "reflection",
+  "jobs",
+  "scene",
+  "game",
+  "studio",
+  "soundbite",
+  "lens",
+  "leetype",
+  "rust-round",
+  "interview",
+  "hunch",
+  "day",
+])
 /** Most characters of one pasted error, as home keeps it (paulgsc/server `rust_round_repo::sent::PASTE_MAX_CHARS`). */
 const PASTE_MAX_CHARS = 20_000
 const NO_AUDIO_INDEX = "an index carries no audio: home keeps the audio"
 const NO_DRIVE_INDEX = "an index names no Drive file"
 
 /** One routine's index shape past its keys: why it is refused, or `null`. */
-type IndexShape = (body: Readonly<Record<string, unknown>>) => string | null
+type IndexShape = (
+  body: Readonly<Record<string, unknown>>,
+  /** The body as sent, which is what the Worker keeps. */
+  text: string
+) => string | null
 
 function shapeOf(
   objects: ReadonlyArray<string>,
@@ -435,6 +469,57 @@ const rustScanned = (
     text
   )
 
+const isCommit = matches(COMMIT)
+/** How many, none included. */
+const isTally: Holds = (value) => value === 0 || isCount(value)
+
+/** One kind's recordings, of every phone together. */
+const TALLY: EntryRules = {
+  what: "kind of recording",
+  keys: { held: isTally, waiting: isTally, refused: isTally },
+}
+
+/**
+ * The phones' note (paulgsc/some-ui#4345): the version home runs, each paired
+ * phone's by its number alone, and how many recordings of each kind home
+ * holds, wait on a phone, or were refused. The owner allowed versions and
+ * counts and nothing else (2026-12-24), so every key, at any depth, is one of
+ * these: no phone's name, no day or moment, no record's title or id. The
+ * bytes sent are the bytes kept, so they must be exactly what the body says:
+ * a key given twice, of which only the last is read, or a number spelled
+ * longer than it is, could carry something else.
+ */
+const phonesShape: IndexShape = (body, text) => {
+  if (text !== JSON.stringify(body)) {
+    return "a phones index is written as JSON.stringify writes it"
+  }
+  if (!isCommit(body.home)) return "home must be the commit home runs"
+  const parts = shapeOf(["recordings"], ["phones"], body)
+  if (parts !== null) return parts
+  const listedPhones: unknown = body.phones
+  const phones: ReadonlyArray<unknown> = Array.isArray(listedPhones)
+    ? listedPhones
+    : []
+  if (phones.length > PHONES_MAX) return `phones are at most ${PHONES_MAX}`
+  for (const [at, phone] of phones.entries()) {
+    const why = entryRefusal(phone, {
+      what: "phone",
+      // Null for a phone that hasn't said, or a build made with no checkout.
+      keys: { phone: (value) => value === at + 1, build: orNull(isCommit) },
+    })
+    if (why !== null) return why
+  }
+  const kinds = Object.entries(isRecord(body.recordings) ? body.recordings : {})
+  for (const [kind, tally] of kinds) {
+    if (!RECORDING_KINDS.has(kind)) {
+      return "each kind of recording is one home keeps"
+    }
+    const why = entryRefusal(tally, TALLY)
+    if (why !== null) return why
+  }
+  return null
+}
+
 /** One routine's index: its keys, its shape, and the text the scan reads. */
 type IndexRules = {
   readonly keys: ReadonlySet<string>
@@ -459,6 +544,7 @@ const INDEX_ROUTINES = {
   call: { keys: CALL_INDEX_KEYS, shape: callShape },
   rust: { keys: WEEKLY_INDEX_KEYS, shape: rustShape, scanned: rustScanned },
   interview: { keys: WEEKLY_INDEX_KEYS, shape: interviewShape },
+  phones: { keys: PHONES_INDEX_KEYS, shape: phonesShape },
 } as const satisfies Record<string, IndexRules>
 
 type IndexRoutine = keyof typeof INDEX_ROUTINES
@@ -497,5 +583,5 @@ export function indexRefusal(
     (key) => !(key in body) && routine.optional?.has(key) !== true
   )
   if (missing !== undefined) return `the ${what} carries ${missing}`
-  return routine.shape(body)
+  return routine.shape(body, text)
 }
