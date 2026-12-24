@@ -700,7 +700,8 @@ describe("a copy still here of what home has (#4348)", () => {
     expect(keptHereBy()({ of: "lens", id: "newer" })).toBe("leaving")
     // Their stores aren't handed in here, so their copies weren't tried.
     expect(keptHereBy()({ of: "studio", id: "stuck" })).toBe("leaving")
-    expect(keptHereBy()({ of: "soundbite", id: "stuck" })).toBe("leaving")
+    // One whose record home doesn't have yet stays for that (SBP1).
+    expect(keptHereBy()({ of: "soundbite", id: "stuck" })).toBe("noted")
     expect(keptHereBy()({ of: "lens", id: "stuck", keeps: "drive" })).toBe(
       "drive"
     )

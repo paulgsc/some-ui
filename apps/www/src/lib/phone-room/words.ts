@@ -16,7 +16,7 @@ export const LEAVES: Readonly<Record<Of, string>> = {
   scene: ONCE_HOME_HAS,
   "rust-round": ONCE_HOME_HAS,
   studio: `${ONCE_HOME_HAS} If you chose in Studio to keep a video's takes until Drive has them, those stay until then.`,
-  soundbite: ONCE_HOME_HAS,
+  soundbite: `${ONCE_HOME_HAS} Each stays until home has what's noted with it too.`,
   lens: ONCE_HOME_HAS,
   leetype: ONCE_HOME_HAS,
   hunch: ONCE_HOME_HAS,

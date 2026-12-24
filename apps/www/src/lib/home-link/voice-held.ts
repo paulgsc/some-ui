@@ -182,7 +182,8 @@ const GOING_UNDER: Readonly<Record<Pairing["kind"], TakeKept>> = {
 /**
  * Hands the stores whose records go as study notes (`./notes`) what
  * home holds of them, read back: LeetType's answer notes by their study
- * notes, and a soundbite once home holds both its audio and its record. Each
+ * notes, and a soundbite once home holds both its audio and its record, which
+ * is what lets it leave, never what its row says of where it is (SBP1). Each
  * store tells its screen, so a "full" line drawn before home held any clears
  * (OS1, #2408). Practice's drain calls it once its notes part ends, since
  * that run is what moves what home holds of their records.
@@ -216,7 +217,9 @@ export function tellWhereKept(): void {
   sceneNotesFrom(askAudio)
   reflectionNotesKept(voiceKept)
   reflectionAudioFrom(askAudio)
-  soundbiteKeeping()?.audioFrom(askAudio, homeHasNoSound, homeLacksSound)
+  const bites = soundbiteKeeping()
+  bites?.keptWhere(voiceKept)
+  bites?.audioFrom(askAudio, homeHasNoSound, homeLacksSound)
   studioKeeping()?.atHome((id) => voiceKept(id).place === "home")
   holdNotes()
 }

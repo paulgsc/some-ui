@@ -293,6 +293,7 @@ beforeAll(async () => {
     atHome: (next): void => {
       fakes.bitesHeld.push(next)
     },
+    keptWhere: (): void => undefined,
     audioFrom: () => undefined,
   })
   homeLink()

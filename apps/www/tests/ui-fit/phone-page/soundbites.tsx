@@ -21,6 +21,7 @@ import {
   keptIdeaStore,
   Soundbites,
   soundbitesAtHome,
+  soundbitesKeptWhere,
   TakeLibrary,
 } from "@some-ui/soundbites"
 import {
@@ -56,6 +57,7 @@ const Column = ({ children }: { children: ReactNode }): JSX.Element => (
  */
 function fullPhone(): NonNullable<SoundbitesProps["ports"]> {
   soundbitesAtHome(() => (): HomeHolds => "held")
+  soundbitesKeptWhere(() => ({ place: "home", since: null }))
   const { store } = memorySoundbiteStore(
     [1, 2, 3, 4, 5, 6].map((n) => bite(`bite-${n}`, n * 90))
   )
