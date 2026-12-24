@@ -444,7 +444,7 @@ export const HOME_KINDS = {
       own: {
         by: "all",
         waits:
-          "A session this phone sent and no longer holds is left out of its own list, and its reflections and stops name it by this phone's id, which home doesn't keep.",
+          "A session this phone sent and no longer holds is left out of its own list, and its reflections name it by this phone's id, which home doesn't keep.",
         loses:
           "The session from its own list, and its reflections' place beside it.",
       },
@@ -634,6 +634,31 @@ export const HOME_KINDS = {
         loses: "Which lessons were opened, so one would show as new.",
       },
       cache: null,
+    },
+  },
+  // Its cache is bounded by the sessions on this phone, whose notes stay with
+  // them (their own `all`, until #4363), the newest few beside, and the
+  // counts of a session home gave this phone no id for (C2927).
+  sessionNotes: {
+    // Each version is kept, but a note's last is its state.
+    shape: "doc",
+    writes: ["PUT /session-notes/:kind/:key"],
+    read: {
+      by: "later",
+      story: "HS5",
+      route: "GET /session-notes/:kind",
+      gap: "When and why a session on another phone was stopped, and how often it was opened.",
+    },
+    stays:
+      "A stop still open, and the counts of a session neither finished nor cut short. The route takes the one-tap answers too, which stay here (LA16).",
+    keeps: {
+      own: {
+        by: "unsent",
+        proof: ["apps/www/src/lib/home-link/__tests__/session-notes.test.ts"],
+      },
+      cache: {
+        at: ["apps/www/src/lib/session-stop/index.ts"],
+      },
     },
   },
   studyNotes: {

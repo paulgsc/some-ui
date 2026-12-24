@@ -1446,7 +1446,8 @@ was silent, so the run ended as if all had gone.
 ### LA15: a paired phone drains what it keeps to home on its own, at the moments its person is using the app
 
 Everything the phone keeps for home (aph, the Jobs record, Practice's
-record with its written reflections, asks for the next scene, the shop's
+record with its written reflections, asks for the next scene, each session's
+stops and path counts (`session-notes.ts`, #4281), the shop's
 hunches home didn't answer (KP4), the soundbites' records, LeetType's answer notes, the grammar-lens record and
 the rest of read aloud's Korean record (KH3), voice notes, Studio's ideas
 sent whole (ST26, which the voice lane carries after the notes their
@@ -1468,7 +1469,8 @@ is no choice: a paired phone drains, and the only taps that let anything leave
 the phone on home's word are LA8's clear, the study list's "Let it
 go" and the phone-full offer's "Remove it" (what goes on its own once home holds it, as
 aph's changes and the written reflections past the offline set do, is each
-record's own invariant: LA16 for reflections, LA18 for asks, SFL1 for how a
+record's own invariant: LA16 for reflections, LA18 for asks,
+SS3 for a session's stops and path counts, SFL1 for how a
 Studio sitting went). Korean's look at the routine's files
 (`routine.ts`) is read the same way, by the lesson's own query, and so is
 its look at the word sets home's Korean record keeps (`"korean-sets"`, KH4),

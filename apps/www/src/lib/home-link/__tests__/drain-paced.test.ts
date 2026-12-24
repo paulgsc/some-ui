@@ -235,6 +235,8 @@ function practiceLane(
     letGoHeld: () => undefined,
     promptsGoing: () => [],
     letGoHeldPrompts: () => undefined,
+    sessionNotesGoing: () => ({ going: [], onPhone: () => true }),
+    letGoHeldSessionNotes: () => undefined,
     hunchesGoing: () => [],
     hunchesAnswered: () => undefined,
     notesGoing: nothing,

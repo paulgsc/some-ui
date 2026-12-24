@@ -1,0 +1,24 @@
+{
+  "id": "C2927",
+  "made": "2026-12-24",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/home-link/session-notes.ts",
+    "some-ui:apps/www/src/lib/home-link/kinds.ts",
+    "some-ui:apps/www/src/lib/session-stop/index.ts"
+  ],
+  "chose": "What a phone notes around a study session goes home (#4281, #4277): each stop with its reason, and how often the session was opened, glanced away from and picked up. They go as one kind, to home alone, never on to the mailbox or a routine; the owner's answers to the three quick questions don't go. A stop goes once it has settled, and one left open past its 30 minutes lapses first; a session's counts go once it is finished, cut short or gone from the phone; each again when it changes. Each names its session by when it was made and home's own ids for it. Home keeps every version. The phone keeps those of every session still on it, whatever home doesn't hold as it is, and of sessions that have left the newest 50 stops and 50 counts, with the counts of any session home gave this phone no id for (another phone's played again here, or one deleted before home had it), since those may be added to again. A phone that isn't paired lets none go. Two phones that both count one session under home's name for it take each other's place as home's latest, and home keeps each version.",
+  "options": [
+    "Keep the notes of every session on the phone, and the newest 50 of those that left (chosen)",
+    "Keep the newest 50 whatever their session, so an old session's page stops saying it was cut short",
+    "Send them, and keep every one on the phone too"
+  ],
+  "gray": "The owner said what is home isn't kept on the phone (C2922), and not how many of these stay. They would notice that the stops of a session long gone are missing from what they share from the phone.",
+  "undo": "Take the part out of the drain and the kind out of kinds.ts, and lift NOTES_KEPT; home keeps what it was sent.",
+  "refs": [
+    "#4281",
+    "#4277",
+    "#4050",
+    "server#1699"
+  ]
+}

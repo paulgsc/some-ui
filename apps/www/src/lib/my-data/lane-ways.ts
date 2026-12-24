@@ -28,6 +28,7 @@ export const LANE_WAYS: Readonly<Record<LaneKind, LaneWay>> = {
   shelf: noWay(WORDS.shelf),
   reflections: KEPT_WAYS.reflections,
   prompts: KEPT_WAYS["scene-asks"],
+  sessionNotes: noWay(WORDS.noPage),
   aph: KEPT_WAYS.self,
   jobs: KEPT_WAYS.jobs,
   interviewWeeks: {

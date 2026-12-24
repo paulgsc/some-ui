@@ -37,6 +37,7 @@ describe("what deleting the account says", () => {
       "LeetType sessions",
       "Korean's word sets and reading records",
       "Written reflections",
+      "Notes around your sessions",
       "Asks for the next scene",
       "Notes on the feeds' episodes",
       "Conversation essays' records",

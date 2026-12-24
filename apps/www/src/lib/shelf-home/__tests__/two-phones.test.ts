@@ -147,6 +147,8 @@ async function phone(pairing: string | null): Promise<Phone> {
         letGoHeld: () => undefined,
         promptsGoing: () => [],
         letGoHeldPrompts: () => undefined,
+        sessionNotesGoing: () => ({ going: [], onPhone: () => true }),
+        letGoHeldSessionNotes: () => undefined,
         hunchesGoing: () => [],
         hunchesAnswered: () => undefined,
         notesGoing: nothing,

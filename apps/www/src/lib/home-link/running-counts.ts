@@ -66,6 +66,11 @@ import { heldNow } from "./rust-kept"
 import { spansWaiting, spansRefused } from "./rust-spans"
 import type { Sent } from "./sent"
 import { readSent, sessionsToSend, shelfToSend } from "./sent"
+import {
+  sessionNotesOf,
+  sessionNotesRefused,
+  sessionNotesToSend,
+} from "./session-notes"
 import { removalsWaiting } from "./shelf-removals"
 import { videoAnswers, videosKnown, videosWaiting } from "./videos"
 import { notCopied, sendable } from "./voice"
@@ -196,6 +201,13 @@ const COUNTS: Readonly<
       promptsGoing(at.pairing.id, at.storage).length + rustKept("prompts", at),
     ...(roundAsks(at.storage).readable() ? {} : { partly: true }),
   }),
+  sessionNotes: async ({ phone, sent }) => {
+    const notes = sessionNotesOf((await phone()).local)
+    return {
+      waiting: sessionNotesToSend(notes, sent).length,
+      refused: sessionNotesRefused(notes, sent).length,
+    }
+  },
   studyNotes: async ({ sent }) => {
     const kept = soundbiteKeeping()
     const bites = kept === null ? null : await kept.store.list()

@@ -3,7 +3,7 @@
 export const API_BASE_PATH = "/api/v1";
 
 /** The server contract epoch this snapshot is (file_host's `contract::CONTRACT_EPOCH`). */
-export const SERVER_CONTRACT_EPOCH = 46;
+export const SERVER_CONTRACT_EPOCH = 49;
 /** The lowest epoch that server still serves (`contract::OLDEST_SUPPORTED`). */
 export const SERVER_OLDEST_SUPPORTED = 1;
 
@@ -104,6 +104,7 @@ export type ServerRoute =
   | "/api/v1/routine/files"
   | "/api/v1/routine/opened"
   | "/api/v1/routine/prompts/:stamp"
+  | "/api/v1/routine/reflections"
   | "/api/v1/routine/reflections/:id"
   | "/api/v1/rust-round-log/sessions"
   | "/api/v1/rust-round-log/sessions/:id"
@@ -118,6 +119,8 @@ export type ServerRoute =
   | "/api/v1/rust-work-spans"
   | "/api/v1/rust-work-spans/close"
   | "/api/v1/rust-work-spans/start"
+  | "/api/v1/session-notes/:kind"
+  | "/api/v1/session-notes/:kind/:key"
   | "/api/v1/sessions"
   | "/api/v1/sessions/:id"
   | "/api/v1/sessions/:id/duplicate"
@@ -133,6 +136,7 @@ export type ServerRoute =
   | "/api/v1/studio/videos"
   | "/api/v1/studio/videos/:video/queued/:rev"
   | "/api/v1/study-notes/:kind/:id"
+  | "/api/v1/study-notes/soundbite"
   | "/api/v1/subjects/me/kept"
   | "/api/v1/subjects/me/stats"
   | "/api/v1/sync/:collection/batch"
