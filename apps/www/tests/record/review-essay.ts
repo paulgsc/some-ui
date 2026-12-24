@@ -261,7 +261,11 @@ async function main(): Promise<void> {
   const lines = await linesOf(script)
   const outOfOrder = lines.filter((l, i) => i > 0 && l.n <= lines[i - 1].n)
   if (outOfOrder.length > 0)
-    fail(outOfOrder.map((l) => `line ${String(l.n)} is out of order`))
+    fail(
+      outOfOrder.map(
+        (l) => `line ${String(l.n)}: number the lines upwards, each once`
+      )
+    )
   // Answers are somebody's work: a second review goes beside them.
   if (
     existsSync(here(out)) &&

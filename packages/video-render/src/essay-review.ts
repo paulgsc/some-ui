@@ -374,22 +374,31 @@ export function readHeard(
   }
 }
 
+/** Each word of a line after its first, with the word before it. */
+const pairsOf = (said: string): Array<string> => {
+  const words = wordsOf(said)
+  return words.slice(1).map((w, i) => `${words[i] ?? ""} ${w}`)
+}
+
 /**
- * How many of the words of `now` the reviewed script hasn't got: each of its
- * words answers for one. So a line moved, cut, joined to its neighbour or
- * reworded costs only its own new words, and a line said a second time costs
- * all of them. Words taken out cost nothing, since taking them out is what a
- * review asks for.
+ * How many words of `now` follow a word they didn't follow in the reviewed
+ * script: each pair it has answers for one. So a line moved or cut costs
+ * nothing, one joined to its neighbour costs a word, one reworded about two
+ * for each word changed, and one said a second time nearly all of its words.
+ * Pairs, not words, or the common words of a line cut would answer for new
+ * ones elsewhere. Words taken out cost nothing, since taking them out is what
+ * a review asks for.
  */
 export function newWords(
   reviewed: ReadonlyArray<string>,
   now: ReadonlyArray<string>
 ): number {
   const left = new Map<string, number>()
-  for (const w of reviewed.flatMap(wordsOf)) left.set(w, (left.get(w) ?? 0) + 1)
-  return now.flatMap(wordsOf).filter((w) => {
-    const has = left.get(w) ?? 0
-    if (has > 0) left.set(w, has - 1)
+  for (const pair of reviewed.flatMap(pairsOf))
+    left.set(pair, (left.get(pair) ?? 0) + 1)
+  return now.flatMap(pairsOf).filter((pair) => {
+    const has = left.get(pair) ?? 0
+    if (has > 0) left.set(pair, has - 1)
     return has === 0
   }).length
 }
@@ -397,11 +406,13 @@ export function newWords(
 const saidOf = (lines: ReadonlyArray<ScriptSpeech>): Array<string> =>
   lines.flatMap((l) => ("said" in l ? [l.said] : []))
 
-/** The reviewed span of a take that holds all of `span`, if any does. */
-const reviewedSpan = (
+type Span = Extract<ScriptSpeech, { take: string }>
+
+/** The reviewed spans that hold all of `span`. */
+const holding = (
   review: EssayReview,
-  span: Extract<ScriptSpeech, { take: string }>
-): Extract<EssayReview["lines"][number], { take: string }> | undefined =>
+  span: Span
+): Array<Extract<EssayReview["lines"][number], { take: string }>> =>
   review.lines.flatMap((r) =>
     "take" in r &&
     r.take === span.take &&
@@ -409,7 +420,10 @@ const reviewedSpan = (
     span.toMs <= r.toMs
       ? [r]
       : []
-  )[0]
+  )
+
+const overlap = (a: Span, b: Span): boolean =>
+  a.take === b.take && a.fromMs < b.toMs && b.fromMs < a.toMs
 
 /** Every reason the script that speaks `now` can't be voiced on `review`. */
 export function reviewProblems(
@@ -418,9 +432,10 @@ export function reviewProblems(
 ): Array<string> {
   const most = ESSAY_REVIEW_POLICY.newWordsMost
   // A span cut short counts for the share of its words it still plays.
-  const recorded = now.reduce((sum, l) => {
-    const held = "said" in l ? undefined : reviewedSpan(review, l)
-    return "said" in l || held === undefined
+  const spans = now.flatMap((l) => ("take" in l ? [l] : []))
+  const recorded = spans.reduce((sum, l) => {
+    const held = holding(review, l).at(0)
+    return held === undefined
       ? sum
       : sum + (held.words * (l.toMs - l.fromMs)) / (held.toMs - held.fromMs)
   }, 0)
@@ -434,11 +449,13 @@ export function reviewProblems(
           `${percent(fresh)} of the script's words are new since its review, past ${percent(most)}: review it again`,
         ]
       : []),
-    ...now.flatMap((l) =>
-      "said" in l || reviewedSpan(review, l) !== undefined
+    // Played as often as it was reviewed, and no more.
+    ...spans.flatMap((l) =>
+      spans.filter((other) => overlap(l, other)).length <=
+      holding(review, l).length
         ? []
         : [
-            `${l.take} from ${String(l.fromMs)} to ${String(l.toMs)} ms isn't in what was reviewed: review it again`,
+            `${l.take} from ${String(l.fromMs)} to ${String(l.toMs)} ms isn't in what was reviewed, or plays again: review it again`,
           ]
     ),
     ...review.findings.flatMap((f) =>

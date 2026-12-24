@@ -190,6 +190,13 @@ describe("whether a script can be voiced on its review", () => {
   it("can't play more of a take than was reviewed, and can play less", () => {
     const span = { take: "note-01", fromMs: 2_000, toMs: 8_000 }
     expect(reviewProblems(REVIEW, [span])).toEqual([])
+    // Twice is more, though two halves are not.
+    expect(reviewProblems(REVIEW, [span, span])).not.toEqual([])
+    const halves = [
+      { ...span, toMs: 5_000 },
+      { ...span, fromMs: 5_000 },
+    ]
+    expect(reviewProblems(REVIEW, halves)).toEqual([])
     expect(reviewProblems(REVIEW, [{ ...span, toMs: 9_500 }])).toHaveLength(1)
     expect(reviewProblems(REVIEW, [{ ...span, take: "note-02" }])).toHaveLength(
       1
@@ -217,7 +224,9 @@ describe("whether a script can be voiced on its review", () => {
   })
 
   it("can't once its lines are said over again", () => {
-    expect(reviewProblems(long, [...long.lines, ...long.lines])).toHaveLength(1)
+    expect(
+      reviewProblems({ ...REVIEW, lines: more }, [...more, ...more])
+    ).toHaveLength(1)
   })
 
   it("counts the owner's own words in the whole a new line is a share of", () => {
@@ -235,8 +244,16 @@ describe("whether a script can be voiced on its review", () => {
     ).toHaveLength(1)
   })
 
-  it("counts a line joined to another as nothing new", () => {
-    expect(newWords(["one two", "three four"], ["one two three four"])).toBe(0)
+  it("can't cut lines to pay for new ones made of the same common words", () => {
+    const reviewed = ["the cat is on the mat", "is the dog in the house"]
+    expect(newWords(reviewed, ["the cat is on the mat"])).toBe(0)
+    expect(
+      newWords(reviewed, ["the cat is on the mat", "in the dog is the cat"])
+    ).toBe(2)
+  })
+
+  it("counts a line joined to another as one new word", () => {
+    expect(newWords(["one two", "three four"], ["one two three four"])).toBe(1)
   })
 })
 
