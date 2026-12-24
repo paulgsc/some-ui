@@ -97,8 +97,12 @@ export function withBadgesSeen(
   return shots.map((s, i) => {
     const before = [...seen]
     const ends = s.burnIns.map((b) => revealEnds(b.params))
+    // A card held on from the scene before (`fromMs`) is part way through.
+    const heldFor = s.burnIns.map((b) => b.fromMs ?? 0)
     const finished = ends
-      .flatMap((e) => [...e])
+      .flatMap((e, k) =>
+        [...e].map(([state, end]) => [state, end - (heldFor[k] ?? 0)] as const)
+      )
       .filter(([, end]) => end <= (shownMs[i] ?? 0))
       .sort(([, a], [, b]) => a - b)
     for (const [state] of finished) seen.add(state)

@@ -57,6 +57,9 @@ export const LANDSCAPE = { width: 1920, height: 1080 } as const
  * - `beside`: a guide's app screen (C2742, #2980): the phone the scene's own
  *   picture holds down the left at the frame's height, and the words and
  *   captions beside it, so neither covers the other.
+ * - `cast-cards`: a conversation essay's card with a character who points at
+ *   it (C2967): the cards layout's header and body whole, and a place for each
+ *   of the cast either side of the captions under them, so it covers neither.
  *
  * A scene names its layout, and a series version names the one its scenes
  * take unless they say otherwise (`@some-ui/video-render`), so a published
@@ -69,6 +72,7 @@ export const LAYOUTS = [
   "sideline-moment",
   "ember",
   "beside",
+  "cast-cards",
 ] as const
 export type Layout = (typeof LAYOUTS)[number]
 
@@ -97,6 +101,13 @@ type RegionsIn = {
   readonly "sideline-moment": "title-bar" | "close-up"
   readonly ember: "sidebar"
   readonly beside: "beside-captions" | "foot"
+  readonly "cast-cards":
+    | "header"
+    | "body"
+    | "cast-left"
+    | "cast-captions"
+    | "cast-right"
+    | "foot"
 }
 
 /** The bands a burn-in may draw in, in layout `L`. */
@@ -119,7 +130,7 @@ export type AnyGeometry = { [L in Layout]: Geometry<L> }[Layout]
 /** The layouts a conversation essay's sideline is drawn in. */
 export type SidelineGeometry = Exclude<
   AnyGeometry,
-  Geometry | Geometry<"ember"> | Geometry<"beside">
+  Geometry | Geometry<"ember"> | Geometry<"beside"> | Geometry<"cast-cards">
 >
 
 /** The Ember stage's frame: the fire, the cast and the sky are drawn under it. */
@@ -367,6 +378,30 @@ const BESIDE_CAPTIONS: Box = {
   width: CAPTIONS.x + CAPTIONS.width - 740,
 }
 
+/**
+ * Where the cast stands under a data card (C2967): the two ends of the lower
+ * third, as large as it floats in the cards layout, with the captions
+ * between them.
+ */
+const CAST_PX = 228
+const CAST_GAP = 16
+const LANDSCAPE_THIRD = LANDSCAPE_GEOMETRY.regions["lower-third"]
+const CAST_LEFT: Box = {
+  x: LANDSCAPE_THIRD.x,
+  y: LANDSCAPE_THIRD.y + LANDSCAPE_THIRD.height - CAST_PX,
+  width: CAST_PX,
+  height: CAST_PX,
+}
+const CAST_RIGHT: Box = {
+  ...CAST_LEFT,
+  x: LANDSCAPE_THIRD.x + LANDSCAPE_THIRD.width - CAST_PX,
+}
+const CAST_CAPTIONS: Box = {
+  ...LANDSCAPE_THIRD,
+  x: CAST_LEFT.x + CAST_PX + CAST_GAP,
+  width: LANDSCAPE_THIRD.width - 2 * (CAST_PX + CAST_GAP),
+}
+
 const sideline = <L extends Exclude<Layout, "cards">>(
   layout: L,
   regions: Readonly<Record<RegionOf<L>, Box>>
@@ -406,6 +441,14 @@ const GEOMETRIES: ReadonlyArray<AnyGeometry> = [
   sideline("ember", { sidebar: EMBER_SIDEBAR }),
   sideline("beside", {
     "beside-captions": BESIDE_CAPTIONS,
+    foot: LANDSCAPE_GEOMETRY.regions.foot,
+  }),
+  sideline("cast-cards", {
+    header: LANDSCAPE_GEOMETRY.regions.header,
+    body: LANDSCAPE_GEOMETRY.regions.body,
+    "cast-left": CAST_LEFT,
+    "cast-captions": CAST_CAPTIONS,
+    "cast-right": CAST_RIGHT,
     foot: LANDSCAPE_GEOMETRY.regions.foot,
   }),
 ]

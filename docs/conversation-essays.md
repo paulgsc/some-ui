@@ -128,23 +128,50 @@ quotes.
 
 ## What is on screen
 
-- **The cast is always visible, and framed as the scene asks** (`castFraming`,
-  `packages/video-render/src/cast-framing.ts`, C2420, #3994). Over a picture or a card the two
-  speakers yield to it and float in the bottom corners, in circles (C1548). In talk, who speaks
-  is closer than who listens: the essay's first talk scene, and the first after a picture or
-  card, opens on a long shot; a question holds at a medium, so the listener's reaction stays in
-  view; any other line starts at a medium and punches in to a close-up on a long turn; where the
-  two share one area (the cards layout), the listener steps aside for that close-up alone. Never pin one shot for every scene: that was
-  #3994. A guide is the exception (#2980, the owner's pick of the explainer's look):
-  recorded with `--guide`, its cast is drawn only in the opening (everything before the first
-  card, footage included) and in a line that asks with nothing else on screen, and is gone at
-  every card or picture (a question asked over one too) and in every other line, so nothing covers what the owner acts on (C2673). A
-  guide with no card keeps its cast throughout.
+- **A character is on screen for a reason** (`castReasons`, `packages/video-render/src/cast-reason.ts`,
+  C2965 to C2969). The owner's idiom behind it (2026-12-23, by voice): "the brain responds to
+  change, right? To delta. … if we have this pattern of like just having the characters always
+  there in that particular cinematographic shot, you quickly learn blindness to it, and it also
+  stops emulating liveliness. Instead, if the characters show up here and there, especially when
+  they want to be emphatic, and especially when they want to gesture to something you should be
+  pointing to, your brain notices a change". The same can happen to the reasons, so don't
+  have someone point in every line. Each line's scene has one, read from the script:
+  - **Introduce:** each character's first line. Both are there, and the one who speaks is in
+    close-up; in the 9:16 cut, where the close-up fills the area they share, only the one who
+    speaks is there. That line shows nothing else, and a chapter card due on it moves to the next
+    line, which then has no card of its own.
+  - **Exchange:** the owner's lines (their recording or its copy) that show nothing of their own,
+    the line that answers one, and a question put to them. Both are there, the one who speaks
+    larger and out of its bubble, each at the corner nearer the other, or in the 9:16 cut each at its own corner. The water is a bubble of its own, so Mochi keeps it.
+  - **Point:** the script's author sets it, `"point": {"x": 0.7, "y": 0.5, "on": "total"}` on a
+    line, the place across the whole 16:9 frame and the word it is pointed at on. Whoever says the
+    line stands beside what is shown, out of its bubble, and on that word looks at the place and points, from the side nearer to it, or for a place in the
+    middle third from the side across from the last point's, unless its body would hide the wing from there and the other side is better. The sparrow is never on screen, so its lines
+    don't point. No one stands beside a walk,
+    whose own taps are marked, and in the 9:16 cut nobody points: what is shown has the screen.
+  - **None:** the card, the picture or the walk has the screen to itself.
+
+  The recorder prints how often the characters come on screen, and names four or more entrances
+  in a row that look the same (`castRhythm`). It is a count for the author to judge, never a refusal.
+
+- **Tin Bird has no captions; its key phrase is a card** (the owner, 2026-12-23, C2965). Mochi
+  keeps them, for the recordings and the copy alike, and so does the agent's sparrow (`CAPTIONED`,
+  one table for both cuts). What Tin Bird's line comes down to goes in the middle of the screen: `{"kind": "key", "words": "Healthy is not the
+  same as working"}`, at most 70 characters. The words are the script author's to choose, and only a
+  statement worth remembering gets one. The
+  recorder leaves `<cut>.srt` beside the video, with every voice's words, for a viewer who turns
+  subtitles on.
+- **No line is heard over an empty screen,** the sparrow's included, nor Tin Bird for more than
+  30 s over one unchanging picture (`BARE_VOICE_POLICY`, `packages/video-render/src/cast-reason.ts`).
+  The recorder refuses the script and names the lines, the empty screens before anything is
+  voiced for a guide, and before the cut for any other. A walk counts from the end of the line that plays it, a clip from its last frame and a
+  live log from its last line; a promo that starts over always moves.
 - **The picture says whose voice it is.** While the owner's own recording plays, Mochi is in the
   water with the tank; the copy of their voice is the plain Mochi (the owner, 2026-12-23: "water
   for my real voice works", C2958). A sports episode (`genre: "playoff-delta"`) keeps Mochi behind
   the tackling dummy for their recordings (C1674, C2960).
-- **The owner's app footage plays behind motivating moments only:** the opening, the owner's
+- **The owner's app footage plays behind motivating moments only:** right after the characters are
+  introduced, the owner's
   turns about why the app matters, and the part about the app as a whole. Footage comes from
   `podcast/backgrounds` on Drive: its `index.json` (schema `podcast.backgrounds/1`,
   `packages/video-render/src/backgrounds.ts`) says what each clip shows and that it was
@@ -175,8 +202,9 @@ quotes.
   spaces, and lines printed together show a beat apart. The recorder refuses, naming its
   number in the capture, a line that gives a value (`NAME=value`) or uses a character the
   card's type lacks (vitest's `✓`, say): pick a range without one.
-- **A picture stays up while people reply to it,** the owner's turns included, until the next
-  picture, card or chapter. A clip held over several turns plays on rather than restarting
+- **A card or picture stays up** over the lines after it, until the next picture, card or chapter,
+  or until the cast has the screen (an introduction or an exchange). To keep a still or a card up
+  while the owner replies to it, name it again on their line. A clip held over several turns plays on rather than restarting
   (`packages/video-render/src/turn-pictures.ts`).
 - **Every still sits in the area the cast and captions leave clear.** The renderer does this
   from the series version's window for the cards layout, the one a picture is drawn in
@@ -356,7 +384,8 @@ audio only and ignores a turn's `card`.
   task, the exact command or the taps, what the command does (`does`) and what it doesn't
   (`doesnt`), so the owner can tell it's safe to run. Every command on it is one you ran.
   A card of a few steps is drawn larger, to be read from a chair (C2743).
-- **The cast** only at the opening and in the question turns, off the screen at a pause.
+- **The cast** where it has a reason to be there (above, "What is on screen"), never over a pause
+  card or a walk unless the script has someone point at the card.
 
 ```json
 {
@@ -394,7 +423,7 @@ audio only and ignores a turn's `card`.
 a session follows, from the request to the file in Drive.
 
 - **The script** is the recorder's: `{turns: [{n, who: "tb" | "sp", said, rest?, card?} |
-  {chapter, sub}]}`, numbered over said lines only; `card` (a guide's `pause` card, "The look") is
+  {chapter, sub}]}`, numbered over said lines only; `card` and `point` ("What is on screen") are
   drawn only with `--video`, and `rest` is the silence before a line, in ms. Aim for 2 to 4
   minutes, about 300 to 550 words; one that has to start from nothing takes what it needs.
 - **The owner's own recordings** are played by a turn of its own, `{n, who: "mo", take, fromMs,
@@ -414,7 +443,7 @@ a session follows, from the request to the file in Drive.
   words differ from what was heard. Reword and run again any near-miss that changes the
   meaning ("car in Settings" heard as "current settings"); only the reworded lines are said
   again. Leave one that doesn't ("were" heard as "are"), or that differs only in spelling.
-- **Delivery** is the mp3, the notes (`.md`) and the script, in Drive `podcast/<episode>/`,
+- **Delivery** is the mp3 (a guide's mp4 and its `.srt`), the notes (`.md`), the script and its review, in Drive `podcast/<episode>/`,
   per the Drive SOP (`.claude/skills/drive-sop/SKILL.md`).
 
 ### The review
@@ -438,7 +467,8 @@ isn't clear or isn't kept, and time spent on the essay's own making.
   Others say what they took it to be for after a minute, and whether it did what it set out to.
   It reads a recording of the owner's (a `mo` turn) by its `shown` words or its hearing: run
   `record:explainer` once without `--review`, which hears the takes and stops, and pass the folder
-  it prints as `--heard`.
+  it prints as `--heard`. Do that with `--video` for any guide, takes or none, so what it can't
+  stage is refused before the review is paid for.
 - **Rent** is what a quarter taught over what the whole taught, with what a listener who heard
   nothing knew taken off. A quarter near 1 means the rest added nothing the questions can see. The
   same script's scores move by about 0.1 from one run to the next, so read a smaller gap as none.
