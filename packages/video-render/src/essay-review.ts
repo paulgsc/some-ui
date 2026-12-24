@@ -12,17 +12,12 @@
  *   added nothing the questions can see.
  * - **Findings** are what most of the markers say, or what the scores show,
  *   never one reader's view. Each waits on an answer: cut, changed, or kept
- *   and why. Keeping is a real answer: a review can't tell a line someone
- *   chose from one that doesn't pay.
+ *   and why.
  *
- * Models, not people: they don't tire or lose the thread, they hear nothing,
- * and they can't miss what isn't there (`docs/conversation-essays.md`, "The
- * review").
+ * `docs/conversation-essays.md`, "The review", is the method, and says what
+ * it can't do.
  */
 import { z } from "zod"
-
-import type { Parsed } from "./cut-list"
-import { problemsOf } from "./cut-list"
 
 export const ESSAY_REVIEW_SCHEMA = "some-ui.essay-review/1"
 
@@ -161,14 +156,6 @@ export const EssayReviewSchema = z.strictObject({
   findings: z.array(FindingSchema),
 })
 export type EssayReview = z.infer<typeof EssayReviewSchema>
-
-/** The review in `raw`, or every reason it can't be read. */
-export function parseEssayReview(raw: unknown): Parsed<EssayReview> {
-  const parsed = EssayReviewSchema.safeParse(raw)
-  return parsed.success
-    ? { ok: true, value: parsed.data }
-    : { ok: false, problems: problemsOf(parsed.error, "essay review") }
-}
 
 const wordsOf = (said: string): Array<string> =>
   said.toLowerCase().match(/[\p{L}\p{N}']+/gu) ?? []
@@ -410,16 +397,33 @@ export function newWords(
 const saidOf = (lines: ReadonlyArray<ScriptSpeech>): Array<string> =>
   lines.flatMap((l) => ("said" in l ? [l.said] : []))
 
+/** The reviewed span of a take that holds all of `span`, if any does. */
+const reviewedSpan = (
+  review: EssayReview,
+  span: Extract<ScriptSpeech, { take: string }>
+): Extract<EssayReview["lines"][number], { take: string }> | undefined =>
+  review.lines.flatMap((r) =>
+    "take" in r &&
+    r.take === span.take &&
+    r.fromMs <= span.fromMs &&
+    span.toMs <= r.toMs
+      ? [r]
+      : []
+  )[0]
+
 /** Every reason the script that speaks `now` can't be voiced on `review`. */
 export function reviewProblems(
   review: EssayReview,
   now: ReadonlyArray<ScriptSpeech>
 ): Array<string> {
   const most = ESSAY_REVIEW_POLICY.newWordsMost
-  const recorded = review.lines.reduce(
-    (sum, l) => sum + ("said" in l ? 0 : l.words),
-    0
-  )
+  // A span cut short counts for the share of its words it still plays.
+  const recorded = now.reduce((sum, l) => {
+    const held = "said" in l ? undefined : reviewedSpan(review, l)
+    return "said" in l || held === undefined
+      ? sum
+      : sum + (held.words * (l.toMs - l.fromMs)) / (held.toMs - held.fromMs)
+  }, 0)
   const total = saidOf(now).flatMap(wordsOf).length + recorded
   const fresh =
     total === 0 ? 0 : newWords(saidOf(review.lines), saidOf(now)) / total
@@ -431,14 +435,7 @@ export function reviewProblems(
         ]
       : []),
     ...now.flatMap((l) =>
-      "said" in l ||
-      review.lines.some(
-        (r) =>
-          "take" in r &&
-          r.take === l.take &&
-          r.fromMs <= l.fromMs &&
-          l.toMs <= r.toMs
-      )
+      "said" in l || reviewedSpan(review, l) !== undefined
         ? []
         : [
             `${l.take} from ${String(l.fromMs)} to ${String(l.toMs)} ms isn't in what was reviewed: review it again`,

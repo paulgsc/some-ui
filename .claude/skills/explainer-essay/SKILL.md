@@ -34,8 +34,7 @@ to follow. The owner's own words behind every rule are on #2980.
    ```
 
    Answer every finding in `<dir>/review.json` (`answer: {did, why}`): cut it, change it, or keep
-   it and say why. A line the owner asked for is kept, unless they say otherwise. The recorder
-   refuses a script with no review, one with an unanswered finding, and one much reworded since.
+   it and say why. A line the owner asked for is kept, unless they say otherwise.
    Deliver the review with the script (`<name>.review.json` in the work folder), and give the
    scores, what you cut and what you kept in the report.
 

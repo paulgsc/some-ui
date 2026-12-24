@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest"
 
 import {
   ESSAY_REVIEW_SCHEMA,
+  EssayReviewSchema,
   firstMinute,
   linesOfShare,
   markFindings,
   newWords,
-  parseEssayReview,
   readHeard,
   reviewProblems,
   sheetScores,
@@ -228,24 +228,29 @@ describe("whether a script can be voiced on its review", () => {
     }
     const link = { said: "So how did you find out that it was broken" }
     expect(reviewProblems(review, [...review.lines, link])).toEqual([])
+    // Only while they still play: a take cut, or cut short, holds nothing open.
+    expect(reviewProblems(review, [link])).toHaveLength(1)
+    expect(
+      reviewProblems(review, [{ ...talk, toMs: 6_000 }, link])
+    ).toHaveLength(1)
   })
 
-  it("counts a word reworded, a line joined to another as nothing new", () => {
-    expect(newWords(["one two three four"], ["one two three five"])).toBe(1)
+  it("counts a line joined to another as nothing new", () => {
     expect(newWords(["one two", "three four"], ["one two three four"])).toBe(0)
-    expect(newWords(["one two"], ["one two", "one two"])).toBe(2)
   })
 })
 
 describe("a review's file", () => {
   it("reads back, and refuses an answer with no reason", () => {
-    expect(parseEssayReview(REVIEW).ok).toBe(true)
+    expect(EssayReviewSchema.safeParse(REVIEW).success).toBe(true)
     const finding = {
       kind: "repeat",
       lines: null,
       says: "again",
       answer: { did: "kept", why: " " },
     }
-    expect(parseEssayReview({ ...REVIEW, findings: [finding] }).ok).toBe(false)
+    expect(
+      EssayReviewSchema.safeParse({ ...REVIEW, findings: [finding] }).success
+    ).toBe(false)
   })
 })

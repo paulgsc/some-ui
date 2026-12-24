@@ -21,7 +21,7 @@
  */
 import { execFile } from "node:child_process"
 import { existsSync } from "node:fs"
-import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises"
+import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { setTimeout as pause } from "node:timers/promises"
@@ -50,7 +50,7 @@ import type {
 import { z } from "zod"
 
 import { fail, here, runCommand } from "./command"
-import { readAs, ScriptSchema } from "./conversation-script-schema"
+import { HeardSchema, readAs, ScriptSchema } from "./conversation-script-schema"
 import { spokenOf } from "./review-gate"
 
 const { values } = parseArgs({
@@ -76,12 +76,6 @@ const LISTENER =
   "You are an ordinary person taking part in a listening test. You know everyday things, but nothing about the subject except what you are given. Be honest about what you don't know."
 const MARKER =
   "You are a careful, plain-spoken reader. You mark strictly and evenly, and you flag what truly bothers you and no more."
-
-const HeardWords = z.object({
-  words: z.array(
-    z.object({ text: z.string(), startMs: z.number(), endMs: z.number() })
-  ),
-})
 
 type Asker = (who: "listener" | "marker", prompt: string) => Promise<string>
 
@@ -242,7 +236,7 @@ async function linesOf(script: string): Promise<Array<ReviewedLine>> {
           `${String(row.n)}: it plays ${row.take} and shows no words: say where the take's hearing is, --heard`,
         ])
       const file = join(here(values.heard), `${row.take}.heard.json`)
-      words = spanWords((await readAs(HeardWords, file)).words, row)
+      words = spanWords((await readAs(HeardSchema, file)).words, row)
         .map((w) => w.text.trim())
         .join(" ")
     }
@@ -278,7 +272,6 @@ async function main(): Promise<void> {
     fail([`${out} holds answers already: name another file for this review`])
   const empty = await mkdtemp(join(tmpdir(), "essay-review-"))
   try {
-    if ((await readdir(empty)).length > 0) fail([`${empty} isn't empty`])
     const ask = asker({ listener, marker }, empty)
     const each = <T>(make: () => Promise<T>): Promise<Array<T>> =>
       Promise.all(

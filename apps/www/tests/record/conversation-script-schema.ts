@@ -26,6 +26,13 @@ export const EpisodeSchema = z.strictObject({
 
 export type Episode = z.infer<typeof EpisodeSchema>
 
+/** A line's or a take's hearing: its words, timed into it. */
+export const HeardSchema = z.object({
+  words: z.array(
+    z.object({ text: z.string(), startMs: z.number(), endMs: z.number() })
+  ),
+})
+
 const kicker = z.string().optional()
 /** How far a still pushes in over its turn: 0.1 is 10%. */
 const push = z.number().gt(0).max(1).optional()

@@ -100,6 +100,7 @@ import { fail, here, jsonOr, runCommand } from "./command"
 import { conversationSeries, renderConversationCuts } from "./conversation-cuts"
 import {
   EpisodeSchema,
+  HeardSchema,
   id,
   readAs,
   ScriptSchema,
@@ -212,12 +213,6 @@ function versionOf(turns: ReadonlyArray<Turn>): PodcastVersion {
     answers: [],
   }
 }
-
-const HeardSchema = z.object({
-  words: z.array(
-    z.object({ text: z.string(), startMs: z.number(), endMs: z.number() })
-  ),
-})
 
 /** The podcast stage: each line from its take said beforehand, each span conditioned. */
 async function podcast(
