@@ -19,7 +19,7 @@ import {
   PRIMER_TEXT,
   speaking,
 } from "@soundbites/lib/studio/__tests__/fixture"
-import { keptLetGo } from "@soundbites/lib/studio/let-go-store"
+import { keptLetGo, LET_GO_KEY } from "@soundbites/lib/studio/let-go-store"
 import type { StudioPorts } from "@soundbites/lib/studio/runtime"
 import { STUDIO_WORDS } from "@soundbites/lib/studio/words"
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
@@ -434,6 +434,28 @@ describe("Studio", () => {
     expect(await screen.findByText(W.letGo.driveLeft)).toBeInTheDocument()
     expect(memory.audio.has("held:t1")).toBe(false)
     expect(keptLetGo(() => storage).read()).toBe("drive")
+  })
+
+  it("shows a choice it can't read as neither, though home holds nothing, and asks for it again (#4304)", async () => {
+    const storage = inMemoryStorage()
+    storage.setItem(LET_GO_KEY, "not json")
+    const video = newProject("p", {
+      author: "claude",
+      message: "Primer",
+      at: "2026-10-29T09:00:00.000Z",
+      cutList: cutListOf(primer()),
+      primer: primer(),
+    }).project
+    setup(undefined, [video], PRIMER_TEXT, { letGo: keptLetGo(() => storage) })
+    expect(await screen.findByText(W.letGo.unread)).toBeInTheDocument()
+    for (const name of Object.values(W.letGo.choices))
+      expect(screen.getByRole("button", { name })).toHaveAttribute(
+        "aria-pressed",
+        "false"
+      )
+    fireEvent.click(screen.getByRole("button", { name: W.letGo.choices.drive }))
+    expect(await screen.findByText(W.letGo.says.drive)).toBeInTheDocument()
+    expect(screen.queryByText(W.letGo.unread)).toBeNull()
   })
 
   it("lists the other videos holding takes on the phone, and opens one", async () => {
