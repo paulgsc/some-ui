@@ -301,7 +301,7 @@ declared (checked by reading every call site and by the tests named).
   `XMLHttpRequest`, `WebSocket`, `EventSource`, `navigator.sendBeacon`) are
   restricted by lint in `apps/www/src` except in the files that are the choke
   point: `lib/file-host-config/client.ts` and `lib/device-backend/interceptor/index.ts`,
-  and, for the phone's game day alone, `lib/home-link/live-socket.ts` (LA21),
+  and, for the phone's sockets to home, `lib/home-link/live-socket.ts` (LA21),
   which reaches the paired home, never the account's backend, and carries no
   session, signal, presence, shelf item or push subscription.
 - _Falsified by:_ a hunk that adds a `fetch`, `XMLHttpRequest`, `WebSocket`,
@@ -487,8 +487,8 @@ declared (checked by reading every call site and by the tests named).
 
 - _Claim:_ in the Android app, every request to the home server goes through
   `lib/device-backend/native-http` (the one module that names
-  `CapacitorHttp`), which only `lib/home-link` calls (the game day's live
-  socket, which native HTTP cannot carry, is LA21's), and, but for the drain
+  `CapacitorHttp`), which only `lib/home-link` calls (its sockets,
+  which native HTTP cannot carry, are LA21's), and, but for the drain
   of what this phone keeps (LA15: aph, the Jobs record, Practice's record,
   Rust Rounds' rounds, whose run also reads home's rounds and their runs
   back, voice notes, the notes of how the app was used (CK2, one
@@ -760,10 +760,12 @@ declared (checked by reading every call site and by the tests named).
   reads, Studio's feed videos' list, aph's read of its record as its
   screens mount (AR1), a closed week's read of its record (RR30), a Rust
   Rounds week's read of its replies (RR40), Clock's
-  read of every phone's signals as a Clock screen opens, the day turns or
-  the time zone changes (C2253), the study screens' read of every phone's
-  finished sessions, a read on its own, as one opens or the app comes back
-  to the front (C2840) and the
+  read of every phone's signals as a Clock screen opens, the day turns, the
+  time zone changes (C2253), the app comes back to the front (TP1) or, while
+  one is open, home's socket opens or says another phone wrote one (LA21), the study screens' read of every phone's
+  finished sessions, a read on its own, as one opens, the app comes back
+  to the front (C2840) or, while one is open, home's socket opens or says
+  another phone wrote one (LA21) and the
   marks' ask whether home works
   with this build is sent when the app or Settings
   opens, on resume, on a timer or on a network change: making the runtime
@@ -844,13 +846,16 @@ declared (checked by reading every call site and by the tests named).
   ask, lets anything but `lib/study-sessions/home.ts` call it, or has
   `refreshHomeSessions` ask but as a study screen opens
   (`lib/study-sessions/device-hooks`'s `useHomeRead`, which only
-  `useStudySessions` and `useHomeStudySession` call) or the app comes back to the front (TWP1);
+  `useStudySessions` and `useHomeStudySession` call), the app comes back to
+  the front (TWP1) or, while one is open, home's socket opens or says another
+  phone wrote one (LA21);
   one that has `clock-read.ts` send anything but one `GET` of
   `/clock/records?from=&until=` per ask, naming only the days asked about,
   lets anything but `lib/clock/home-records.ts` call it, or has
   `refreshHomeRecords` ask but as a Clock screen opens
-  (`components/clock/use-known.ts`), the day turns, the time zone changes
-  or the app comes back to the front (TP1);
+  (`components/clock/use-known.ts`), the day turns, the time zone changes,
+  the app comes back to the front (TP1) or, while one is open, home's socket
+  opens or says another phone wrote one (LA21);
   one that has the `read` `aph.ts` hands its
   `keep` send anything but one `GET /aph`, or lets anything but
   `components/aph/device-aph-lane.tsx` call `readAphOnOpen`; one that has
@@ -2406,85 +2411,96 @@ beside a `/voice-notes/`, `/call/videos/` or `/feeds/` path), so no chain can de
 was true when declared (MD5, #2479), by the reading listed under LA19's
 "Held when declared". Tracked: #2473, the MY-DATA epic.
 
-### LA21: the game day's live socket is open only while Game day watches it, in front, paired
+### LA21: a socket to home is open only while a screen watches it, in front, paired
 
-The recorder's offers come from home while home has them (GWB4, #2078; the
-owner chose a WebSocket, push and pull, on 2026-10-25). Native HTTP has no
-socket, so the phone's one WebSocket to home is `lib/home-link/live-socket.ts`
-(an LA1 exemption), opened only by `lib/home-link/live.ts`, which alone reads
-the pairing's token for it (`livePairing`, `lib/home-link/live-pairing.ts`);
-only the Game day route wires that feed (`gameDayFeed`). When the socket opens,
-what it sends and when it gives up is the pure machine
-`lib/home-link/live-machine.ts` (`step`); `live.ts` is the runtime that runs
-its effects. Who reaches each of those is enforced by
-`lib/serving-privacy/__tests__/egress-choke-points.test.ts`; the machine over
-every stale event and the 4400 rule by `lib/home-link/__tests__/live-machine.test.ts`;
-how the feed opens, pulls, drops a stale offer, tries again and stops by
-`lib/home-link/__tests__/live.test.ts`; the messages by
+Two screens' needs hold a WebSocket to the paired home. The recorder's offers
+come from home while home has them (GWB4, #2078; the owner chose a WebSocket,
+push and pull, on 2026-10-25). And the screens that show Clock (the
+foyer's line among them) or the study sessions (Practice Home among them)
+hear that another phone's write moved their kind, and read it
+again (HS8, #4277, C2924).
+Native HTTP has no socket, so the one module that opens one is
+`lib/home-link/live-socket.ts` (an LA1 exemption), called only by
+`lib/home-link/socket-runtime.ts`, which alone reads the pairing's token for it
+(`livePairing`, `lib/home-link/live-pairing.ts`). Only the Game day route wires
+the feed (`gameDayFeed`), and only `whileWatched` (`lib/home-link/moved.ts`) the
+watch. When a socket opens, how it is known to be alive and when it gives up is
+one pure machine, `lib/home-link/socket-machine.ts` (`socketStep`);
+`live-machine.ts` and `moved-machine.ts` add what each says and hears. Who
+reaches each of those is enforced by
+`lib/serving-privacy/__tests__/egress-choke-points.test.ts`; the machine by
+`lib/home-link/__tests__/live-machine.test.ts` and `moved.test.ts` there; how
+the feed opens, pulls, drops a stale offer, tries again and stops by
+`lib/home-link/__tests__/live.test.ts`; Game day's messages by
 `packages/ui/game-week/src/lib/__tests__/live-wire.test.ts`. What no test can
-say is that no other path opens it:
+say is that no other path opens one:
 
-- _Claim:_ `step` (`lib/home-link/live-machine.ts`) asks for a socket
-  (`read-pairing`) only from `connect`, which opens nothing unless the
-  recorder watches the feed, the page is visible and no socket is open or
-  being made; it opens one (`open`) only for a pairing whose base is `https:`
-  (`liveUrl` turns it into `wss:`; `openLiveSocket` refuses any other
-  scheme); it sends only a `hello` (once home accepts the socket, and on each
-  `choose` while open) and a `ping` every `PING_MS`; it drops the offer on
-  every close, on `QUIET_MS` with nothing from home or `OPEN_MS` with no
-  socket open, ignores an offer numbered no later than the last and every
-  event from an earlier opening; it asks for no socket while the home link
-  holds the phone away from home (`held`, AW1, `lib/home-link/away.ts`), and
-  tells the link (`reached`) when a socket opens; it tries again only after
-  a close that leaves it `away`: after `retryDelayMs` while the link holds
-  nothing, or once the link's hold ends (`home`) while it does, or at once
-  after a `4400` that
-  followed a hello with a `lastSeq` (with the `lastSeq` forgotten), and
-  after `update` or `unpaired` not until the pairing changes, the app comes
-  back to the front or Game day is opened again; `liveFeed` (`live.ts`) opens, sends and arms timers only as
-  `step`'s effects say; and the Game day route makes the feed with
-  `gameDayFeed` only in the device build's non-development branch.
-- _Falsified by:_ a hunk to `lib/home-link/live-machine.ts` that returns a
+- _Claim:_ `socketStep` asks for a socket (`read-pairing`) only from `connect`,
+  which opens nothing unless a screen watches, the page is visible, no socket is
+  open or being made and the home link does not hold the phone away from home
+  (`held`, AW1, `lib/home-link/away.ts`); it opens one (`open`) only for a
+  pairing whose base is `https:` (`liveUrl` turns it into `wss:`;
+  `openLiveSocket` refuses any other scheme); a socket is over on `QUIET_MS`
+  with nothing from home or `OPEN_MS` without opening, and an event from an
+  earlier opening changes nothing; it tells the link (`reached`) when one opens;
+  it tries again only after a close that leaves it `away`, after the socket's
+  own `retryMs` or at once when home is heard again (`back`) while the link
+  holds nothing, or once the link's hold ends (`home`) while it does, and after
+  `update` or `unpaired` not until the pairing changes, the app comes back to
+  the front or a first screen watches again. Game day's machine adds one try, at
+  once after a `4400` that followed a hello with a `lastSeq` (with the `lastSeq`
+  forgotten); it sends only a `hello` (once home accepts the socket, and on each
+  `choose` while open) and a `ping` every `PING_MS`, drops the offer whenever an
+  opening ends, and ignores an offer numbered no later than the last. The watch
+  sends only a `ping`, with no data of the phone's. `socket-runtime.ts` opens,
+  sends and arms timers only as an effect says; and the Game day route makes the
+  feed with `gameDayFeed` only in the device build's non-development branch, as
+  `whileWatched` makes the watch only in the Android app's.
+- _Falsified by:_ a hunk to `lib/home-link/socket-machine.ts` that returns a
   `read-pairing` effect from anything but `connect`, or calls `connect` from
   anything but `watch`, the shown branch of `visibility`, `relinked` (on a
-  changed pairing), the `retry` timer, the 4400 rule or `home` (the link's
-  hold ending); that weakens `connect`'s guard, its `held` check included;
-  that arms the `retry` timer while the link holds the phone away; that returns a `hello` or `ping` effect from anywhere but
-  `hello`, `opened` and the `ping` timer; that keeps `offer` across `end`,
-  removes the `seq` check in `heard` or the `stale` check in `step`, or
-  removes or lengthens the quiet timer or the opening one (`OPEN_MS`); that retries after a close
-  `triesAgain` refuses other than by the 4400 rule, or widens that rule beyond
-  a hello with a `lastSeq`; or that changes `linkAfterClose`, `triesAgain` or
-  `retryDelayMs` (`live-model.ts`) to retry sooner or after `update` or
-  `unpaired`; a hunk to `lib/home-link/live.ts` that opens a socket, sends on
-  it or arms a timer other than in `run` for the matching effect, or drops
-  `stop`'s `unwatch` or its unsubscribes, or feeds `home` other than from
-  the link's own hold (`gameDayFeed`'s `held`); a hunk to `live-socket.ts` that
-  removes the `wss:` check, sends the token anywhere but the offered
-  subprotocols, or reports a close it asked for; a hunk to
-  `routes/_dashboard/_apk/game-week.tsx` that calls `gameDayFeed` outside
-  `PhoneGameWeek`'s ports or in the development branch; a hunk that widens the
-  LA21 allowlists in the egress test; or a hunk that deletes, renames or moves
-  any file, function or constant this claim names without carrying the claim
-  to its new place.
-- _Scope:_ `apps/www/src/lib/home-link/live.ts`, `live-machine.ts`,
-  `live-model.ts`, `live-socket.ts`, `live-pairing.ts`,
+  changed pairing), the `retry` timer, `home` (the link's hold ending) or `back`
+  (while a try waits); that weakens `connect`'s guard, its `held` check
+  included; that arms the `retry` timer while the link holds the phone away;
+  that returns a `ping` effect from anywhere but `opened` and the `ping` timer;
+  that removes the `isStale` check, or removes or lengthens the quiet timer or
+  the opening one (`OPEN_MS`); or that retries after a close `triesAgain`
+  refuses; one to `live-machine.ts` that calls `connect` but for the 4400 rule,
+  widens that rule beyond a hello with a `lastSeq`, returns a `hello` from
+  anywhere but `hello`, keeps `offer` when an opening ended, or removes the
+  `seq` check in `heard`; one to `live.ts` or `moved.ts` that sends on the socket other than Game day's `hello` (in `run`) and the `ping` each hands `createSocket`, or that does not `stop` the socket as the last screen's watch goes; one to `moved-machine.ts` or `moved.ts` that has the watch say anything but `PING_TEXT`, or puts data of the phone's in it; one that changes
+  `linkAfterClose`, `triesAgain` or `retryDelayMs` (`live-model.ts`), or the
+  watch's `retryMs`, to retry sooner or after `update` or `unpaired`; one to
+  `socket-runtime.ts` that opens a socket, sends on it or arms a timer other
+  than in `run` for the matching effect (or `send`, for Game day's `hello`), or
+  drops `stop`'s `unwatch` or its unsubscribes, or feeds `home` other than from the link's own hold, or `back` other than from a rise in the link's `awayReleases`; a hunk to `live-socket.ts` that removes the `wss:` check,
+  sends the token anywhere but the offered subprotocols, or reports a close it
+  asked for; a hunk to `routes/_dashboard/_apk/game-week.tsx` that calls
+  `gameDayFeed` outside `PhoneGameWeek`'s ports or in the development branch; a
+  hunk to `moved.ts` that makes the watch outside `whileWatched` or without its
+  `MOBILE_APP` check; a hunk that widens the LA21 allowlists in the egress test;
+  or a hunk that deletes, renames or moves any file, function or constant this
+  claim names without carrying the claim to its new place.
+- _Scope:_ `apps/www/src/lib/home-link/socket-machine.ts`, `socket-runtime.ts`,
+  `live.ts`, `live-machine.ts`, `live-model.ts`, `live-socket.ts`,
+  `live-pairing.ts`, `moved.ts`, `moved-machine.ts`,
   `apps/www/src/routes/_dashboard/_apk/game-week.tsx`.
-- _Why not enforced:_ the tests drive the machine and the runtime with a fake
-  socket and clock and see what they do in the states they name; whether a
-  new event or effect opens the socket at a moment the person is not on Game
-  day is a reading of intent no test or lint can make. Held when declared, by
+- _Why not enforced:_ the tests drive the machines and the runtimes with a fake
+  socket and clock and see what they do in the states they name; whether a new
+  event or effect opens a socket at a moment no such screen is open is a reading
+  of intent no test or lint can make. Held when amended for HS8 (#4277), by
   reading every call: `connect` from `watch`, `visibility`, `relinked`, the
-  `retry` timer, `closed`'s 4400 rule and `home` (amended for AW1, #2928); `hello` effects only from `hello`
-  (called by `choose` and `opened`); `ping` effects only from `opened` and the
-  `ping` timer; `socket.send` and `ports.open` only in `run`; `gameDayFeed`
-  only in `gameWeekPorts`'s non-`DEV` branch. One limit, stated rather
-  than held: home refuses a revoked session's upgrade with a 401 or 403,
-  which a page sees only as close 1006, so a phone that still holds a
-  pairing home has ended reads it as `away` and keeps trying (at most every
-  30 s, or one try each of the link's holds while it holds the phone away,
-  and only while Game day shows) until the pairing changes; `4401` reaches
-  it only on a socket already open.
+  `retry` timer, `home` and `back` in `socket-machine.ts`, and from `closed`'s
+  4400 rule in `live-machine.ts`; `hello` effects only from `hello` (called by
+  `choose` and `opened`); `ping` effects only from `opened` and the `ping`
+  timer; `ports.open` only in `run`; `gameDayFeed` only in `gameWeekPorts`'s
+  non-`DEV` branch; `createMoved` only in `whileWatched`. One limit, stated rather
+  than held: home refuses a revoked session's upgrade with a 401 or 403, and a
+  home too old to serve the watch with a 404, which a page sees only as close
+  1006, so the phone reads either as `away` and keeps trying (Game day at most
+  every 30 s, the watch at most every 5 minutes, or one try each of the link's
+  holds while it holds the phone away, and only while such a screen shows)
+  until the pairing changes; `4401` reaches it only on a socket already open.
 
 ## Not covered, on purpose
 
@@ -2511,7 +2527,9 @@ say is that no other path opens it:
   keeps to home on its own, since home is the owner's own store (LA15), and
   Korean reads the routine's files from it. Game day holds a live socket to
   home while it shows (LA21); what it says there (the mode, the game, which
-  games the owner is watching) decides home's offer and is kept nowhere. The share sheet and an online
+  games the owner is watching) decides home's offer and is kept nowhere. Clock and
+  the study sessions' screens hold one too, and say nothing of the phone's
+  there: they hear which kind the other phone just wrote. The share sheet and an online
   browser voice reach beyond home, and the share sheet's "arrived" is the
   receiver's copy, not home's (HF1, #2176).
 - **The server's side.** What `file_host` stores and logs is

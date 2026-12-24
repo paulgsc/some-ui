@@ -28,7 +28,8 @@
  *   still shows it.
  *
  * Asked of home each time a study screen opens or the app comes back to the
- * front (`refreshHomeSessions`), and kept on the phone, so a screen opened
+ * front, and while one is open as home tells of another phone's write
+ * (`refreshHomeSessions`), and kept on the phone, so a screen opened
  * away from home shows what home last gave. The send, the clear and the
  * export read the phone's own store, never this.
  *

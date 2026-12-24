@@ -1,0 +1,24 @@
+{
+  "id": "C2924",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/home-link/moved.ts",
+    "some-ui:apps/www/src/lib/home-link/moved-machine.ts",
+    "some-ui:apps/www/src/lib/home-link/socket-machine.ts",
+    "server:apps/servers/file_host/src/websocket"
+  ],
+  "chose": "An open screen catches up with the other phone by a socket (HS8, #4277), the live channel C2530 left for when real use showed the reads weren't enough: the owner marked Clock's \"doing now\" on one phone on 2026-12-23 and didn't see it on the other. While a screen that shows Clock or the study sessions is open and in front, the foyer and Practice Home among them, the phone holds one socket to home (`/ws/moved`), and home says by which routes another phone just wrote, never which record or what it says; the screen then reads that kind as it does when it opens, at most once each five seconds. The reads as a screen opens and as the app comes to the front stay, so a missed message costs a wait and nothing else. Only Clock's records and the study sessions listen for now. LeetType's and Rust Rounds' sittings don't: a read of those is up to nine asks (C2853) and is taken in only as a session opens or the person next acts (C2851), so it would cost home much for little. This also ends one part of C205, which the owner agreed to on 2026-11-13: the phone's way to home over a WebSocket was for Game day alone, and is now for this too. The rest of C205 stands: one module opens a socket, under LA21. Home's own writes (a recording heard, a video made) aren't told yet, and show when a screen opens.",
+  "options": [
+    "A socket that says which kind moved, and the screen reads it (chosen)",
+    "Each open screen asks home on a timer: a request every few seconds from each phone, though almost nothing moves, out of a budget of one each two seconds",
+    "The socket carries the records themselves: faster by one read, but a second way in for every kind, with its own order and gaps to settle"
+  ],
+  "gray": "The owner asked that the phones agree; how soon, and at what cost to home and the battery, wasn't said, and they would notice either a wait or a phone that runs warm.",
+  "undo": "Record a call that moves this one; have whileWatched's callers use visibility.ts's whileOpen, and drop moved.ts, moved-machine.ts and kinds-written.ts.",
+  "refs": [
+    "#4277",
+    "#4050"
+  ],
+  "moves": "C2530"
+}

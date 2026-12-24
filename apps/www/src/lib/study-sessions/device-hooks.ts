@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useSyncExternalStore } from "react"
 
 import { usePairing } from "@/lib/home-link"
-import { whileOpen } from "@/lib/home-link/visibility"
+import { whileWatched } from "@/lib/home-link/moved"
 import type { SessionRecord } from "@/lib/tenant"
 
 import type { StudySessions } from "./home"
@@ -46,7 +46,7 @@ export function useSessionAtHome(id: string): SessionRecord | null {
   return sessions.find((session) => session.id === id) ?? null
 }
 
-/** Asks home for its sessions as the screen opens and as the app comes back to the front. */
+/** Asks home for its sessions as the screen opens, as the app comes back to the front, and when home tells of another phone's write of one. */
 export function useHomeRead(): void {
-  useEffect(() => whileOpen(refreshHomeSessions), [])
+  useEffect(() => whileWatched("practiceSessions", refreshHomeSessions), [])
 }

@@ -170,7 +170,7 @@ export type HomeLink = {
   lookAgain: () => void
   /**
    * Tells the link home answered a way to it other than a request (Game
-   * day's live socket, LA21), ending a stretch away as an answer would.
+   * day's live socket, or the one that says what another phone wrote, LA21), ending a stretch away as an answer would.
    */
   answered: () => void
 }
