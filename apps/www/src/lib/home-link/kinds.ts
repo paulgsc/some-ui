@@ -455,19 +455,20 @@ export const HOME_KINDS = {
     shape: "doc",
     writes: ["PUT /shelf/:activity/:key", "DELETE /shelf/:activity/:key"],
     read: {
-      by: "later",
-      story: "HS3",
+      by: "copy",
       route: "GET /shelf/:activity",
-      gap: "What another phone kept to study again.",
+      at: "apps/www/src/lib/shelf-home/index.ts",
+      // Korean's: no phone screen keeps a LeetType round.
     },
     stays: null,
     keeps: {
       own: {
         by: "all",
-        waits: "Home's shelf isn't read yet, nor told of a removal (#4235).",
+        waits:
+          "The copy is home's list alone: a lesson kept plays away from home only from the phone's own row until the bodies are cached too (#4298).",
         loses: "A lesson kept to study again, away from home.",
       },
-      cache: null,
+      cache: "shelf",
     },
   },
   korean: {

@@ -1231,6 +1231,10 @@ export function step(state: StudioState, event: StudioEvent): Step {
       }
     }
 
+    case "homeSaid": {
+      return stay({ ...state, homeHas: event.holds })
+    }
+
     case "paired": {
       return state.paired === event.paired
         ? stay(state)

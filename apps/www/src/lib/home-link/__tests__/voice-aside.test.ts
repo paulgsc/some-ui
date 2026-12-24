@@ -163,6 +163,7 @@ vi.mock("@/lib/library-takes", () => ({
 }))
 vi.mock("@/lib/game-bites", () => ({
   phoneGameBites: (): unknown => ({
+    owed: (): Array<never> => [],
     ready: (): Array<never> => [],
     audio: AUDIO,
     subscribe: () => (): void => undefined,
