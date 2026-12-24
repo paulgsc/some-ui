@@ -22,7 +22,6 @@ runs:
   using: composite
   steps:
     - uses: ./.github/actions/nix-setup
-    - uses: ./.github/actions/pnpm-cache
 
     - name: Install dependencies
       shell: bash
