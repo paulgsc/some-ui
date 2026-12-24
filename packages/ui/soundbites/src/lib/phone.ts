@@ -198,9 +198,14 @@ export function phoneStudioKeeping(): StudioKeeping {
     // made, on home's word; with one that can't be read, none leaves.
     letGoHeldTakes: (held, stands): Promise<number> => {
       const choice = keptLetGo()
-      return choice.unread()
-        ? Promise.resolve(0)
-        : letGoHeldTakes(store, held, choice.read(), stands)
+      // Noted as home's all the same, so the choice made next has them to act
+      // on (#4304).
+      return letGoHeldTakes(
+        store,
+        held,
+        choice.unread() ? "drive" : choice.read(),
+        stands
+      )
     },
     // Home's receipt for a take My data deleted (MD3): whatever the choice.
     letGoDeletedTakes: (deleted) => letGoDeletedTakes(store, deleted),
