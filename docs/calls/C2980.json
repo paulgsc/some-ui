@@ -1,0 +1,20 @@
+{
+  "id": "C2980",
+  "made": "2026-12-24",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/core-utils/src/lib/record-place.ts"
+  ],
+  "chose": "Where a record is kept is said from two facts, whether home has it and whether this phone does, by one type and one table for every kind. A row says Only on home, On home and this phone, Only on this phone, or Checking, with why under it. Two more places are said as they are: Sent home, not on this phone, for one that left for a home this phone isn't paired with now, so it never says Checking for good; and Its sound is gone, for one neither has the sound of. Set aside is said beside the place. A copy still here with no rule to keep it says it should have left by now, and is counted. While a store on this phone isn't open yet, its records say Checking, since whether a copy is here isn't known.",
+  "options": [
+    "two facts in one union, with one table of words (chosen)",
+    "keep one value for home's side and add a mark for a copy here, which each screen says in its own words",
+    "say Checking for one sent to a home this phone isn't paired with now, though nothing is being checked"
+  ],
+  "gray": "The owner said the places are hard to tell apart, not which words say them; they would notice each on every list of what they keep.",
+  "undo": "Remove record-place.ts and give each screen its own words back from git history before this call.",
+  "refs": [
+    "#4348",
+    "#4276"
+  ]
+}
