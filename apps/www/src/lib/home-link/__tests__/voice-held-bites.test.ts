@@ -283,10 +283,12 @@ it("GWB30: closing its Undo is enough: the lane is told there is something to se
   await page.say("b1")
   await settle()
   expect(voiceLane.revision()).toBe(0)
+  expect(voiceLane.goesFirst?.()).toBe(false)
   page.clock.pass(HOLD_MS)
   await settle()
   await copyRunning()
   expect(voiceLane.revision()).toBe(1)
+  expect(voiceLane.goesFirst?.()).toBe(true)
   stop()
 })
 

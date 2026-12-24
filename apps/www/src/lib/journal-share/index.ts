@@ -10,14 +10,12 @@ import type { Missing } from "@some-ui/voice-capture"
 
 import { foreignValue } from "@/lib/intent/foreign"
 import type { SharedFile, ShareWait } from "@/lib/share-files"
-import { shareFiles } from "@/lib/share-files"
+import { atSheet, shareFiles } from "@/lib/share-files"
 
 /** `sent`: the takes that went out, the only ones the person may say arrived. */
 export type StudioShare = {
   outcome: "shared" | "cancelled"
   sent: ReadonlyArray<string>
-  /** How many takes home has and didn't give now: they didn't go. */
-  missing: Missing
 }
 
 /**
@@ -36,16 +34,23 @@ export async function shareStudio(
   }>,
   title: string,
   now: () => Date = () => new Date(),
-  wait?: ShareWait
+  wait?: ShareWait,
+  /** Told what it goes without as its sheet opens, however that then ends (SHL1). */
+  opening?: (missing: Missing) => void
 ): Promise<StudioShare> {
   const written = await files(
     now().toISOString(),
     Intl.DateTimeFormat().resolvedOptions().timeZone
   )
   const outcome = await foreignValue({
-    outcome: shareFiles("journal-takes", title, written.files, wait),
+    outcome: shareFiles(
+      "journal-takes",
+      title,
+      written.files,
+      atSheet(wait, () => opening?.(written.missing))
+    ),
   })
-  return { outcome, sent: written.sent, missing: written.missing }
+  return { outcome, sent: written.sent }
 }
 
 /**

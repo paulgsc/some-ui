@@ -457,30 +457,6 @@ export const LIMIT_ROWS: ReadonlyArray<LimitRow> = [
     read: () => shelfCount("topik"),
   },
   {
-    id: "stops",
-    concern: "phone",
-    words: PHONE_LIMITS.stops,
-    unit: "count",
-    opens: page("/sessions"),
-    sources: [`${WWW}/session-stop/index.ts#STOP_LIMIT`],
-    read: async (): Promise<LimitCount> => {
-      const { allStops, STOP_LIMIT } = await import("@/lib/session-stop")
-      return { kept: allStops().length, limit: STOP_LIMIT }
-    },
-  },
-  {
-    id: "sessionPaths",
-    concern: "phone",
-    words: PHONE_LIMITS.sessionPaths,
-    unit: "count",
-    opens: page("/sessions"),
-    sources: [`${WWW}/session-stop/index.ts#STOP_LIMIT`],
-    read: async (): Promise<LimitCount> => {
-      const { allPathCounts, STOP_LIMIT } = await import("@/lib/session-stop")
-      return { kept: allPathCounts().length, limit: STOP_LIMIT }
-    },
-  },
-  {
     id: "jobDigests",
     concern: "phone",
     words: PHONE_LIMITS.jobDigests,
