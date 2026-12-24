@@ -39,7 +39,7 @@ import { assertNever, fenced, handOffTitle } from "@some-ui/core-utils"
  * one case: a sitting with no note or paste, each of its cards played again
  * since, leaves nothing in home's answer to tell it by.
  */
-type LeftOut = "none" | "some" | "unknown"
+export type LeftOut = "none" | "some" | "unknown"
 
 export type TutorCopyInput = {
   log: RoundLog

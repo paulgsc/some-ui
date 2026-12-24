@@ -1,9 +1,11 @@
 /**
- * KR1 (`@some-ui/vite-config/vitest/kept-records`) over Rust Rounds' three
+ * KR1 (`@some-ui/vite-config/vitest/kept-records`) over Rust Rounds' four
  * records, opened and written as the session does: the log (appended to
- * what is stored), what plays, and the card left on screen.
+ * what is stored), what plays, the card left on screen, and the homes
+ * sittings left the phone for.
  */
 import { NOTHING_HELD } from "@rust-rounds/lib/play/held"
+import { LET_GO_KEY } from "@rust-rounds/lib/play/keys"
 import type { Place } from "@rust-rounds/lib/play/store"
 import {
   HELD_KEY,
@@ -78,6 +80,16 @@ const stores: ReadonlyArray<KeptStore> = [
         const { place, taking, pending } = keptRounds(storage).open()
         return { place, taking, pending }
       },
+    }),
+  },
+  {
+    name: "the homes sittings left this phone for",
+    key: LET_GO_KEY,
+    older: "true",
+    open: (storage): KeptHandle => ({
+      write: (): unknown =>
+        keptRounds(storage).noteLeft("p1", new Set(["one"])),
+      read: (): unknown => keptRounds(storage).leftFor(),
     }),
   },
 ]

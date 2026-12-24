@@ -56,10 +56,13 @@ export type { Played, PlayedAnswer } from "./lib/play/played"
 export {
   keptPlayed,
   NOTHING_PLAYED,
+  playedCovers,
   READING_HOME,
   readPlayed,
   UNHEARD,
+  withElsewhere,
 } from "./lib/play/played"
+export { isEarlier } from "./lib/play/log"
 export type { TutorCopyInput } from "./lib/tutor-copy"
 export { copyForTutor } from "./lib/tutor-copy"
 export {
@@ -102,7 +105,7 @@ export { exchangeRounds, roundsCounts, roundsTaken } from "./lib/home"
 export type { HeldWeek, WeeksHeld, WeeksStore } from "./lib/weeks"
 export { exchangeRustRounds, heldFromHome, keptWeeks } from "./lib/weeks"
 export type { KeptItem } from "./lib/kept-home"
-export { keptGoing } from "./lib/kept-home"
+export { keptGoing, sittingItem } from "./lib/kept-home"
 export { homeRef } from "./lib/play/home-ref"
 export type { NotesPort, RustRoundsPorts } from "./lib/play/runtime"
 export type { RoundsStore } from "./lib/play/store"

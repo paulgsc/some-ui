@@ -170,6 +170,12 @@ export type CopySpec<P, C> = ReadSpec<P, C> &
     readonly through: (page: P, was: C | null) => C
     /** The ids of the records this phone holds itself. */
     readonly own: () => ReadonlySet<string>
+    /**
+     * Where a read leaves off once `records` of this phone's own were taken
+     * in as they left it (`adopt`), so they aren't asked for; absent, as
+     * before.
+     */
+    readonly adopted?: (records: ReadonlyArray<Held>, was: C | null) => C
     /** Whether home's `got` holds more than the copy's `held` of the same id; absent, a record never grows. */
     readonly grows?: (held: Held, got: Held) => boolean
   }
@@ -395,16 +401,25 @@ export type HomeCopy<P = unknown> = {
   readonly sweep: (ids: ReadonlySet<string>) => boolean
   /** How the last read ended, the same object until it differs; null before one. */
   readonly ended: () => ReadEnd<P> | null
+  /**
+   * Takes in `records`, this phone's own that home holds under the pairing
+   * held now and that are leaving it, within its bytes, as a read of them
+   * would. Nothing while no home is known.
+   */
+  readonly adopt: (records: ReadonlyArray<Held>) => void
 }
 
 /** A doc's copy: a log's, and what home's answer stands over. */
-export type HomeDocs<P = unknown> = Omit<HomeCopy<P>, "held" | "sweep"> & {
+export type HomeDocs<P = unknown> = Omit<
+  HomeCopy<P>,
+  "held" | "sweep" | "adopt"
+> & {
   readonly docs: () => DocCopy
 }
 
 /** A log's copy, kept under `spec.key`. */
 export function homeCopy<P, C>(spec: CopySpec<P, C>): HomeCopy<P> {
-  const { shown, change, ...copy } = copyOf(
+  const { shown, change, take, ...copy } = copyOf(
     { ...spec, endsFull: spec.apart === true },
     (page): Landing<C> =>
       (was, answer) =>
@@ -415,7 +430,19 @@ export function homeCopy<P, C>(spec: CopySpec<P, C>): HomeCopy<P> {
       const held = stillHeld(was.held, spec).filter((r) => !ids.has(r.id))
       return held.length === was.held.length ? was : { ...was, held }
     })
-  return { held: () => shown().held, sweep, ...copy }
+  const adopt = (records: ReadonlyArray<Held>): void => {
+    const leaving = new Set(records.map(({ id }) => id))
+    const own = (): ReadonlySet<string> =>
+      new Set([...spec.own()].filter((id) => !leaving.has(id)))
+    take((was) => {
+      const through = spec.adopted?.(records, was.through) ?? was.through
+      return {
+        ...withPage(was, records, was.through, { ...spec, own }),
+        through,
+      }
+    })
+  }
+  return { held: () => shown().held, sweep, adopt, ...copy }
 }
 
 /** A doc's copy, kept under `spec.key`. */
@@ -426,6 +453,7 @@ export function homeDocs<P>(spec: DocSpec<P>): HomeDocs<P> {
   const {
     shown,
     change: _change,
+    take: _take,
     ...copy
   } = copyOf<P, null>(
     {
@@ -488,6 +516,8 @@ function copyOf<P, C>(
   readonly shown: () => DocCopy
   /** Keeps `next` of the copy in its place; false, changing nothing, where the storage won't take it. */
   readonly change: (next: (was: Copy<C>) => Copy<C>) => boolean
+  /** The same under the pairing held now, and kept in memory though the storage won't take it: home holds what it takes in. */
+  readonly take: (next: (was: Copy<C>) => Copy<C>) => void
 } {
   const listeners = createListeners()
   const read = onJson((value): Salvaged<Copy<C>> | null => {
@@ -668,5 +698,16 @@ function copyOf<P, C>(
     if (now !== was) listeners.notify()
     return true
   }
-  return { shown, change, subscribe, refresh, ended }
+  const take = (make: (was: Copy<C>) => Copy<C>): void => {
+    const now = spec.pairing()
+    if (now.kind !== "paired") return
+    const was = current()
+    const next = make(
+      was.pairing === now.id ? was : { ...EMPTY_COPY, pairing: now.id }
+    )
+    store(next)
+    copy = next
+    listeners.notify()
+  }
+  return { shown, change, take, subscribe, refresh, ended }
 }

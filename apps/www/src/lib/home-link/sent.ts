@@ -521,7 +521,12 @@ export function rememberSent(
     rustWeeks: { ...sent.rustWeeks, ...more.rustWeeks },
     interviewWeeks: { ...sent.interviewWeeks, ...more.interviewWeeks },
     rustPastes: { ...sent.rustPastes, ...more.rustPastes },
-    roundLog: { ...sent.roundLog, ...more.roundLog },
+    // As stored now, not as the run began: a sitting home was found to lack
+    // since is forgotten (`forgetSittings`), and stays so.
+    roundLog: {
+      ...(storage === null ? sent : readSent(storage, sent.pairing)).roundLog,
+      ...more.roundLog,
+    },
     rustSpans: { ...sent.rustSpans, ...more.rustSpans },
     events: keptOnly({ ...sent.events, ...more.events }, stays.events),
     clock: { ...sent.clock, ...more.clock },
@@ -538,6 +543,18 @@ export function rememberSent(
   // unchanged.
   writeKept(storage, SENT_KEY, next, readSentRecord)
   return next
+}
+
+/** Forgets that the home of `pairing` holds sittings `ids`: its list lacks them. */
+export function forgetSittings(
+  storage: Store,
+  pairing: string,
+  ids: ReadonlyArray<string>
+): void {
+  const sent = readSent(storage, pairing)
+  const gone = new Set(ids)
+  const roundLog = keptOnly(sent.roundLog, (id) => !gone.has(id))
+  writeKept(storage, SENT_KEY, { ...sent, roundLog }, readSentRecord)
 }
 
 /**

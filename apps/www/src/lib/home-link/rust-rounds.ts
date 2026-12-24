@@ -3,7 +3,9 @@
  * `@some-ui/rust-rounds`'s `lib/home`, then the
  * weeks home holds (`lib/weeks`, RR13 #2688), which the phone only reads
  * (`exchangeRustRounds`), then what Rust Rounds keeps that goes home for
- * good (`./rust-kept`, RR14 #2689), through the one wiring (`./lanes`).
+ * good (`./rust-kept`, RR14 #2689), then the sittings that may leave the
+ * phone, a few a run (`./sittings-let-go`, LG2), through the one wiring
+ * (`./lanes`).
  *
  * Its record moves with each round taken on this phone, never with one taken
  * from home, and with each week sent, paste kept or card-log sitting. A
@@ -17,7 +19,8 @@
  * kept.
  */
 import { useSyncExternalStore } from "react"
-import { fingerprintOf, fnv1a } from "@some-ui/core-utils"
+import type { HomeExchanged } from "@some-ui/core-utils"
+import { fingerprintOf, fnv1a, inSteps } from "@some-ui/core-utils"
 import { keptGoing, roundsCounts, roundsTaken } from "@some-ui/rust-rounds"
 
 import { onKeptAtOnce, phoneRounds } from "@/lib/rust-rounds"
@@ -30,6 +33,12 @@ import { exchangeRustRoundsLane, keptCounts } from "./rust-kept"
 import { spansCounts, spansRevision } from "./rust-spans"
 import { heldUnder } from "./sent"
 import { onServes, servesNow } from "./serves-now"
+import {
+  leaveSittings,
+  sittingsLeaving,
+  watchSittings,
+} from "./sittings-let-go"
+import { offersMade } from "./sittings-offer"
 
 /** The counts as one value, so an unchanged record reads as the same snapshot. */
 function countsKey(): string {
@@ -39,7 +48,12 @@ function countsKey(): string {
 
 export const rustRoundsLane: LaneOf<"rust-rounds"> = {
   id: "rust-rounds",
-  exchange: (send, { pairing }) => exchangeRustRoundsLane(send, pairing),
+  exchange: (send, { pairing }) =>
+    // What home lacks first, so the backlog that may leave waits for it.
+    inSteps([
+      (): Promise<HomeExchanged> => exchangeRustRoundsLane(send, pairing),
+      (): Promise<HomeExchanged> => leaveSittings(send, pairing),
+    ]),
   revision: () =>
     fnv1a(
       [
@@ -50,6 +64,10 @@ export const rustRoundsLane: LaneOf<"rust-rounds"> = {
           servesNow() === "fits"
         ).map((item) => `${item.kind}/${item.id}@${fingerprintOf(item.wire)}`),
         spansRevision(),
+        // One home has lost goes again though nothing in it changed (LG2).
+        `offers@${String(offersMade())}`,
+        // More may leave, asked for a few in each run.
+        `leaving@${sittingsLeaving.now()}`,
       ].join("|")
     ),
   // A week sent by points waits for home to serve this build (RR24, C681).
@@ -59,12 +77,16 @@ export const rustRoundsLane: LaneOf<"rust-rounds"> = {
     // The tracker keeping a start or a close (RR26), or an ask of the
     // routine kept (C2563), asks for a run at once.
     const keptNow = onKeptAtOnce(listener)
+    const leaving = sittingsLeaving.subscribe(listener)
+    const sittings = watchSittings()
     // A span home refused goes again under another version of it (RFA1).
     const again = refusedAgain.subscribe(listener)
     return () => {
       rounds()
       serves()
       keptNow()
+      leaving()
+      sittings()
       again()
     }
   },

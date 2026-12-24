@@ -31,7 +31,7 @@ import {
 } from "@rust-rounds/lib/play/held"
 import type { NoRun } from "@rust-rounds/lib/play/held"
 import type { PlayIntent, PlayState } from "@rust-rounds/lib/play/machine"
-import { playedNow } from "@rust-rounds/lib/play/machine"
+import { leftOutOf, playedNow } from "@rust-rounds/lib/play/machine"
 import { cardNote, deskNote } from "@rust-rounds/lib/play/note"
 import type { NotesPort, RustRoundsPorts } from "@rust-rounds/lib/play/runtime"
 import { createRustRounds, NO_MICROPHONE } from "@rust-rounds/lib/play/runtime"
@@ -486,6 +486,7 @@ const TutorScreen = ({
   const [closedCopy, setClosedCopy] = useState<number | null>(null)
   if (screen.kind !== "tutor") return null
   const { answer } = screen
+  const leftOut = leftOutOf(state)
   const copyLine =
     copy.kind === "copying"
       ? WORDS.copying
@@ -514,6 +515,11 @@ const TutorScreen = ({
       >
         {WORDS.copyForTutor}
       </Button>
+      {leftOut !== "none" && (
+        <p className="text-muted-foreground text-sm">
+          {WORDS.copyLeavesOut[leftOut]}
+        </p>
+      )}
       {copyLine !== null && copy.seq !== closedCopy && (
         <Notice
           tone={copy.kind === "failed" ? "danger" : "neutral"}

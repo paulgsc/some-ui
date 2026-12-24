@@ -14,6 +14,13 @@
  *   then lasts only as long as this opening) and
  *   written with the next addition, or by `flush` at the next opening, and
  *   `append` says false until every one of them is in the log.
+ *   A sitting leaves the log only by `letGo`, once home holds it (HS8,
+ *   #4277), and never one that may still be added to: a sitting added to
+ *   after it left would go home under its id without what left, which home
+ *   refuses, and what was added would wait here for good. `settled` names those that can't be: nothing was added to them
+ *   since the page loaded, no addition refused waits for them, and no card
+ *   or paste still to be settled, or still open, is in them already: the next
+ *   opening logs it again, and only the log says it was.
  * - `HELD_KEY`, what plays: the rounds taken, rustc's recorded runs, every
  *   version of the tutor notes, and what the phone knows of the rounds home
  *   holds (`./held`). `hold` merges (`mergeHeld`), and every keeper of the
@@ -32,6 +39,7 @@ import type {
   CardRef,
   DeskPaste,
   RoundLog,
+  Session,
 } from "@rust-rounds/lib/formats"
 import {
   CardEventSchema,
@@ -43,14 +51,20 @@ import {
   TutorNotesSchema,
 } from "@rust-rounds/lib/formats"
 import type { KeyedStorage } from "@some-ui/core-utils"
-import { openKept, readJson, writeKept } from "@some-ui/core-utils"
+import {
+  canonicalJson,
+  isRecord,
+  openKept,
+  readJson,
+  writeKept,
+} from "@some-ui/core-utils"
 import { z } from "zod"
 
 import type { Held } from "./held"
 import { mergeHeld, NOTHING_HELD, NOTHING_ON_HOME } from "./held"
-import { HELD_KEY, LOG_KEY, PLACE_KEY } from "./keys"
+import { HELD_KEY, LET_GO_KEY, LOG_KEY, PLACE_KEY } from "./keys"
 import type { LogAdd, SessionHead } from "./log"
-import { appendToLog, EMPTY_LOG, holdsAdd } from "./log"
+import { appendToLog, EMPTY_LOG, holdsAdd, withHome } from "./log"
 
 export { HELD_KEY, LOG_KEY, PLACE_KEY } from "./keys"
 
@@ -254,6 +268,32 @@ export type RoundsStore = {
   readonly append: (head: SessionHead, add: LogAdd) => boolean
   /** Writes the additions the log refused before; false while any is not kept. */
   readonly flush: () => boolean
+  /** The sittings nothing more is to be added to, as above. */
+  readonly settled: () => ReadonlyArray<Session>
+  /**
+   * Takes `sessions`, each `settled` and still as given, out of the log: home
+   * holds them. False when the phone did not store it, and they all stay.
+   */
+  readonly letGo: (sessions: ReadonlyArray<Session>) => boolean
+  /**
+   * Puts back in the log each of `sessions`, this phone's own as they left
+   * it, that it lacks: home has lost them. False when the phone did not store
+   * it. One this build can't read stays out.
+   */
+  readonly takeBack: (sessions: ReadonlyArray<unknown>) => boolean
+  /**
+   * Notes that one of `sent`, this phone's own sittings the home of `pairing`
+   * holds, has left for it, if any isn't in the log, once for each home; and
+   * finds those noted before (`foundAt`).
+   */
+  readonly noteLeft: (pairing: string, sent: ReadonlySet<string>) => void
+  /**
+   * The home of `pairing` holds `held`, any phone's: one noted under another
+   * pairing, and among them, left for this same home. It notes none anew.
+   */
+  readonly foundAt: (pairing: string, held: ReadonlySet<string>) => void
+  /** One sitting that left for each home some did, by the pairing it left under. */
+  readonly leftFor: () => Readonly<Record<string, string>>
   /** What plays, as stored now. */
   readonly held: () => Held
   /** Keeps what plays (`mergeHeld`); false when the phone did not keep it. */
@@ -266,6 +306,13 @@ export type RoundsStore = {
   /** Keeps where the session is; false when the phone did not keep it. */
   readonly place: (whereabouts: Whereabouts) => boolean
 }
+
+/** The sittings added to since the page loaded, by the storage of their log. */
+const addedTo = new WeakMap<KeyedStorage, Set<string>>()
+
+/** One sitting that left, by the pairing it left under. */
+const LeftSchema = z.record(z.string(), z.string())
+const readLeft = readJson(parsed(LeftSchema))
 
 /** Who hears a write of what plays, by the storage it was written to. */
 const heldListeners = new WeakMap<KeyedStorage, Set<() => void>>()
@@ -303,6 +350,11 @@ export function keptRounds(storage: KeyedStorage | null): RoundsStore {
   /** Writes `adds` to the log in order; keeps them to write again when it is refused. */
   function write(adds: ReadonlyArray<Unlogged>): boolean {
     if (adds.length === 0) return true
+    if (storage !== null) {
+      const added = addedTo.get(storage) ?? new Set()
+      for (const { head } of adds) added.add(head.id)
+      addedTo.set(storage, added)
+    }
     const kept = openKept(storage, LOG_KEY, readLog, EMPTY_LOG)
     const log = adds.reduce(
       (each, { head, add }) =>
@@ -325,6 +377,67 @@ export function keptRounds(storage: KeyedStorage | null): RoundsStore {
     return written
   }
 
+  const leftFor = (): Readonly<Record<string, string>> =>
+    openKept(storage, LET_GO_KEY, readLeft, {}).value
+
+  const writeLeft = (left: Readonly<Record<string, string>>): void => {
+    writeKept(storage, LET_GO_KEY, left, readLeft)
+  }
+  const foundAt = (pairing: string, held: ReadonlySet<string>): void => {
+    const left = leftFor()
+    const isHere = ([under, id]: readonly [string, string]): boolean =>
+      under !== pairing && held.has(id)
+    const here = Object.entries(left).find(isHere)
+    if (here === undefined) return
+    const others = Object.entries(left).filter((entry) => !isHere(entry))
+    writeLeft({ [pairing]: here[1], ...Object.fromEntries(others) })
+  }
+
+  /** The log, its sittings nothing more is to be added to, and whether it may be written. */
+  const settledLog = (): {
+    readonly log: RoundLog
+    readonly settled: ReadonlyArray<Session>
+    readonly writable: boolean
+  } => {
+    const { value: log, writable } = openKept(
+      storage,
+      LOG_KEY,
+      readLog,
+      EMPTY_LOG
+    )
+    const added = storage === null ? undefined : addedTo.get(storage)
+    // Read again, not `waiting()`: another opening may have kept more since.
+    const { value: place, writable: isPlaceRead } = openKept(
+      storage,
+      PLACE_KEY,
+      readPlace,
+      NO_PLACE
+    )
+    // Unread, and not set aside: a later build may settle what it holds.
+    if (!isPlaceRead) return { log, settled: [], writable }
+    const owed = new Set(
+      [...waiting(), ...place.unlogged].map(({ head }) => head.id)
+    )
+    const unsettled: ReadonlyArray<LogAdd> = [
+      ...place.pending.map(({ event, guessedWrong }) => ({
+        kind: "card" as const,
+        event,
+        guessedWrong,
+      })),
+      ...[
+        ...place.deskPending.map(({ paste }) => paste),
+        ...(place.desk === null ? [] : [place.desk]),
+      ].map((paste) => ({ kind: "desk" as const, paste })),
+    ]
+    const settled = log.sessions.filter(
+      (session) =>
+        added?.has(session.id) !== true &&
+        !owed.has(session.id) &&
+        !unsettled.some((add) => holdsAdd({ ...log, sessions: [session] }, add))
+    )
+    return { log, settled, writable }
+  }
+
   return {
     open(): Opened {
       const held = openHeld()
@@ -339,6 +452,53 @@ export function keptRounds(storage: KeyedStorage | null): RoundsStore {
     },
     append: (head, add): boolean => write([...waiting(), { head, add }]),
     flush: (): boolean => write(waiting()),
+    settled: () => settledLog().settled,
+    letGo(sessions): boolean {
+      if (sessions.length === 0) return true
+      const { log, settled, writable } = settledLog()
+      if (!writable) return false
+      const given = new Map(
+        sessions.map((each) => [each.id, canonicalJson(each)])
+      )
+      const leaving = new Set(
+        settled.filter((each) => given.get(each.id) === canonicalJson(each))
+      )
+      if (leaving.size === 0) return false
+      const kept = log.sessions.filter((each) => !leaving.has(each))
+      return writeKept(storage, LOG_KEY, { ...log, sessions: kept }, readLog)
+    },
+    takeBack(sessions): boolean {
+      const { value: log, writable } = openKept(
+        storage,
+        LOG_KEY,
+        readLog,
+        EMPTY_LOG
+      )
+      if (!writable) return false
+      const here = new Set(log.sessions.map(({ id }) => id))
+      const whole = withHome(
+        log,
+        sessions.filter((each) => !isRecord(each) || !here.has(String(each.id)))
+      )
+      return whole === log || writeKept(storage, LOG_KEY, whole, readLog)
+    },
+    noteLeft(pairing, sent): void {
+      foundAt(pairing, sent)
+      if (Object.hasOwn(leftFor(), pairing)) return
+      const { value: log, writable } = openKept(
+        storage,
+        LOG_KEY,
+        readLog,
+        EMPTY_LOG
+      )
+      // A log that can't be read says nothing of what left it.
+      if (!writable) return
+      const kept = new Set(log.sessions.map(({ id }) => id))
+      const gone = [...sent].find((id) => !kept.has(id))
+      if (gone !== undefined) writeLeft({ ...leftFor(), [pairing]: gone })
+    },
+    foundAt,
+    leftFor,
     held: openHeld,
     hold(held): boolean {
       const stored = keptHeld()

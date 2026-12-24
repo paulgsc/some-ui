@@ -14,6 +14,7 @@
 import type { BLOOM_STEPS, RustcRun } from "@rust-rounds/lib/formats"
 import { assertNever } from "@some-ui/core-utils"
 
+import type { LeftOut } from "@rust-rounds/lib/tutor-copy"
 import type { Missing } from "./played"
 import type { Title } from "./store"
 
@@ -52,6 +53,8 @@ export const WORDS = {
       "This phone hasn't read from home which cards you've played, so it can't say which are new.",
     "no-room":
       "This phone has room for the cards you played last. What you played before them is on home, so it can't say which cards are new.",
+    elsewhere:
+      "Some of what you played is at a home this phone isn't paired with now, so it can't say which cards are new.",
   } satisfies Readonly<Record<Exclude<Missing, "reading">, string>>,
   /** Next found no other card in this concept. */
   onlyCard: "The only card in this concept, again.",
@@ -108,6 +111,12 @@ export const WORDS = {
   errorOutput: "It printed to its error output",
   notKept: "This phone couldn't save what you did last. It's still on screen.",
   copyForTutor: "Copy for a tutor",
+  /** Under it, when home holds sittings this phone doesn't, or may (C2925, C2926). */
+  copyLeavesOut: {
+    some: "Some of what you played is at home and not on this phone, so it isn't in the copy.",
+    unknown:
+      "This phone can't tell just now whether home has more of what you played. If it does, that isn't in the copy.",
+  } satisfies Readonly<Record<Exclude<LeftOut, "none">, string>>,
   copying: "Copying…",
   copied: "Copied. Paste it into any chat, then paste the reply below.",
   copyFailed: "Couldn't copy. Select the text below instead.",
