@@ -10,6 +10,13 @@ import { sha256Hex } from "@some-ui/core-utils"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 let pairedNow = true
+let pairedWith = "home-a"
+/** What the link says of its pairing instead, where a test says so. */
+let pairedNowOr: () => unknown = () => null
+/** What the voice record says home A holds. */
+let holding: ReadonlyArray<string> = ["r3"]
+/** Runs as a request waits in the link, before it is sent. */
+let parked: () => void = () => undefined
 let answer: HomeAnswer | Error | null = { status: 404, body: "" }
 const asked: Array<[string, string]> = []
 
@@ -24,6 +31,7 @@ vi.mock("@/lib/home-link", () => ({
       if (!pairedNow) return { kind: "refused", why: "unpaired" }
       if (answer === null) return { kind: "refused", why: "busy" }
       const reply = answer
+      parked()
       const value = await run((method, path) => {
         asked.push([method, path])
         return reply instanceof Error
@@ -33,10 +41,21 @@ vi.mock("@/lib/home-link", () => ({
       return { kind: "done", value }
     },
   }),
+  pairing: (): unknown =>
+    pairedNowOr() ??
+    (pairedNow ? { kind: "paired", id: pairedWith } : { kind: "unpaired" }),
+}))
+
+vi.mock("@/lib/voice-home", () => ({
+  phoneVoiceHome: (): unknown => ({
+    getSnapshot: () => ({ pairing: "home-a", held: holding }),
+  }),
 }))
 
 const { askAudio, audioPath, homeHasNoSound, readAudio } =
   await import("@/lib/home-link/voice-audio")
+const { homeLacksSound, onHomeSound } =
+  await import("@/lib/home-link/home-sound")
 
 const BYTES = new TextEncoder().encode("opus frames")
 const SHA256 = await sha256Hex(BYTES.buffer)
@@ -54,8 +73,12 @@ const held = (overrides: Record<string, unknown> = {}): HomeAnswer => ({
 
 beforeEach(() => {
   pairedNow = true
+  pairedWith = "home-a"
   answer = { status: 404, body: "" }
   asked.length = 0
+  holding = ["r3"]
+  pairedNowOr = (): unknown => null
+  parked = (): void => undefined
 })
 
 describe("a note's audio back from home (RR6)", () => {
@@ -104,5 +127,56 @@ describe("a note's audio back from home (RR6)", () => {
     expect(await askAudio("r1")).toBeNull()
     expect(homeHasNoSound("r1")).toBe(false)
     expect(audioPath("a b")).toBe("/voice-notes/a%20b/audio")
+  })
+
+  it("OHS1: keeps that home has no sound for a note until it gives it, for that home alone, and tells of each move", async () => {
+    let moves = 0
+    const stop = onHomeSound(() => {
+      moves += 1
+    })
+    answer = held({ id: "r3" })
+    await askAudio("r3")
+    expect([homeLacksSound("r3"), moves]).toEqual([false, 0])
+    answer = { status: 404, body: "" }
+    await askAudio("r3")
+    await askAudio("r3")
+    expect([homeLacksSound("r3"), moves]).toEqual([true, 1])
+    // Unanswered, or answered otherwise: what home said stands.
+    for (const other of [
+      new Error("no answer"),
+      null,
+      { status: 503, body: "" },
+    ]) {
+      answer = other
+      await askAudio("r3")
+      expect([homeLacksSound("r3"), moves]).toEqual([true, 1])
+    }
+    // Another home's word is not this one's (HP1).
+    pairedWith = "home-b"
+    expect(homeLacksSound("r3")).toBe(false)
+    pairedWith = "home-a"
+    answer = held({ id: "r3" })
+    await askAudio("r3")
+    expect([homeLacksSound("r3"), moves]).toEqual([false, 2])
+    stop()
+  })
+
+  it("OHS1: takes the word of the home paired with as it is sent, and only of a note that home holds", async () => {
+    // Asked while the pairing is still read: the link waits, then sends it.
+    let reading = true
+    pairedNowOr = (): unknown => (reading ? { kind: "reading" } : null)
+    parked = (): void => {
+      reading = false
+    }
+    await askAudio("r3")
+    expect(homeLacksSound("r3")).toBe(true)
+    // One whose copy still waits here: home has it once it is sent.
+    await askAudio("waits")
+    holding = ["r3", "waits"]
+    expect(homeLacksSound("waits")).toBe(false)
+    // Paired with a home not known to hold it: nothing is said of it.
+    pairedWith = "home-b"
+    await askAudio("r3")
+    expect(homeLacksSound("r3")).toBe(false)
   })
 })

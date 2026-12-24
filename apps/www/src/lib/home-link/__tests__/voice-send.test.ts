@@ -27,11 +27,13 @@ import { renderHook } from "@testing-library/react"
 import { beforeAll, describe, expect, it, vi } from "vitest"
 
 import { forgetDeleted } from "@/lib/home-link/deleted-here"
+import { heardOfSound, pairedAs } from "@/lib/home-link/home-sound"
 import type { Pairing } from "@/lib/home-link/model"
 import { readSent, rememberSent, SENT_KEY } from "@/lib/home-link/sent"
 import { retryVoiceNote, useUnsendable, voiceLane } from "@/lib/home-link/voice"
 import { storesRead } from "@/lib/home-link/voice-candidates"
 import {
+  tellWhereKept,
   voiceKept,
   voiceRefusal,
   whenPlacesKnown,
@@ -846,6 +848,8 @@ describe("the soundbites, once their page hands them in (HF5)", () => {
   let listed: () => Promise<Array<Soundbite>> = () => Promise.resolve([])
   /** Whether home held b1, read as each reading is handed to their page. */
   const told: Array<HomeHolds> = []
+  /** How their page asks whether home has no sound for one (OHS1). */
+  let lacksSound: ((id: string) => boolean) | undefined
   /** The bites whose audio their store was asked to let go. */
   const left: Array<string> = []
   const bite: Soundbite = {
@@ -878,7 +882,9 @@ describe("the soundbites, once their page hands them in (HF5)", () => {
       atHome: (next): void => {
         told.push(next()("b1"))
       },
-      audioFrom: () => undefined,
+      audioFrom: (_next, _none, lacks): void => {
+        lacksSound = lacks
+      },
     })
   })
 
@@ -897,6 +903,18 @@ describe("the soundbites, once their page hands them in (HF5)", () => {
     expect(heard).toHaveBeenCalled()
     expect(fakes.home?.getSnapshot().held).toContain("b1")
     expect(sent.some((path) => path.includes("of=soundbite"))).toBe(true)
+  })
+
+  it("OHS1: have their page told, of each, when home answers it has no sound for it", async () => {
+    setUp(5, {})
+    listed = (): Promise<Array<Soundbite>> => Promise.resolve([bite])
+    expect(await sendVoice(send, AT_PAIRING)).toEqual({ kind: "synced" })
+    tellWhereKept()
+    expect(lacksSound?.("b1")).toBe(false)
+    heardOfSound(pairedAs(), "b1", false)
+    expect(lacksSound?.("b1")).toBe(true)
+    heardOfSound(pairedAs(), "b1", true)
+    expect(lacksSound?.("b1")).toBe(false)
   })
 
   it("that can't be listed are reported, fail the run as the phone's fault, and hold back none of the others", async () => {

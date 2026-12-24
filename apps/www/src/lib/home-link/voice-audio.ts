@@ -32,6 +32,7 @@ import type { HomeAnswer } from "@some-ui/core-utils"
 import { readAs, sha256Hex } from "@some-ui/core-utils"
 import { z } from "zod"
 
+import { heardOfSound, pairedAs } from "./home-sound"
 import { homeLink } from "./index"
 import { answered, askWhileBusy } from "./while-busy"
 
@@ -90,12 +91,21 @@ export const homeHasNoSound = (id: string): boolean => soundless.has(id)
 export async function askAudio(id: string): Promise<Blob | null> {
   // An ask that ends unanswered says nothing of what home has.
   soundless.delete(id)
+  // Whose answer it is: the home paired with as each request is sent.
+  let asked: string | null = null
   const said = await askWhileBusy(() =>
     answered(
-      () => homeLink().keep((send) => send("GET", audioPath(id))),
+      () =>
+        homeLink().keep((send) => {
+          asked = pairedAs()
+          return send("GET", audioPath(id))
+        }),
       (answer) => {
+        const audio = readAudio(answer, id)
         if (answer.status === 404) soundless.add(id)
-        return { kind: "answered" as const, audio: readAudio(answer, id) }
+        if (answer.status === 404 || audio !== null)
+          heardOfSound(asked, id, audio !== null)
+        return { kind: "answered" as const, audio }
       }
     )
   )
