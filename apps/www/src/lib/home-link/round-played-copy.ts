@@ -12,7 +12,7 @@
  * lays this phone's own sittings over it (its `joinPlayed`). Before home has
  * answered under this pairing the cards say they don't know; a phone with no
  * home has its own sittings, which are all of them. One that couldn't read its
- * pairing just now has a home, so it doesn't know either. Until the pairing is
+ * pairing just now may have a home, so it doesn't know either. Until the pairing is
  * read the menu says nothing of what is new, a card opened says it isn't
  * known, and no kept answer is shown, since it may be another home's.
  * Past `COPIES.roundPlayed` the notes' names go first, which the native log
