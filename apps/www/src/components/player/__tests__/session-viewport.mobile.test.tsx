@@ -10,8 +10,8 @@ import type { JSX } from "react"
 import { withQueryClient } from "@/test-support/query-client"
 import { sessionRecord } from "@/test-support/session-record"
 import type * as ReactHooks from "@some-ui/react-hooks"
-import { cleanup, render, screen } from "@testing-library/react"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { render, screen } from "@testing-library/react"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import type * as Orchestrator from "@/lib/orchestrator"
 import { SessionViewport } from "@/components/player/session-viewport"
@@ -74,10 +74,6 @@ const mount = (): ReturnType<typeof render> =>
 
 beforeEach(() => {
   mobile = true
-})
-
-afterEach(() => {
-  cleanup()
 })
 
 describe("SessionViewport on a phone", () => {

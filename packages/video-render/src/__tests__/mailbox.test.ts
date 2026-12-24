@@ -1,4 +1,10 @@
-import { get, list, put, transcriptName } from "@video-render/mailbox"
+import {
+  get,
+  list,
+  newestNamed,
+  put,
+  transcriptName,
+} from "@video-render/mailbox"
 import type { Fetch, Listed, Mailbox } from "@video-render/mailbox"
 import { describe, expect, it } from "vitest"
 
@@ -59,6 +65,15 @@ describe("the routines' mailbox", () => {
     await expect(list(mailbox, "index")).rejects.toThrow("isn't a listing")
   })
 
+  it("lists what a folder has archived, every page of it", async () => {
+    const { mailbox, calls } = fakeMailbox({ "a.json": "1", "b.json": "2" })
+    expect(await list(mailbox, "brief", "archived")).toHaveLength(2)
+    expect(calls.map((c) => c.replace(/&limit=.*/, ""))).toEqual([
+      "GET https://mailbox.test/v1/brief/archived?after=0",
+      "GET https://mailbox.test/v1/brief/archived?after=2",
+    ])
+  })
+
   it("reads an item only when its bytes match the listing", async () => {
     const { mailbox } = fakeMailbox({ "a.json": '{"x":1}' })
     const item: Listed = {
@@ -92,4 +107,12 @@ describe("a transcript's name", () => {
     })
     expect(transcriptName("rust-week-2026-w46.json")).toBeNull()
   })
+})
+
+it("takes the greatest name of those that match, however they are listed", () => {
+  const items = ["index-b-2", "index-a-9", "index-b-3", "index-b-1"].map(
+    (name, seq): Listed => ({ seq, name, sha256: "" })
+  )
+  expect(newestNamed(items, /^index-b-/)?.name).toBe("index-b-3")
+  expect(newestNamed(items, /^index-c-/)).toBeNull()
 })

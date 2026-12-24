@@ -36,8 +36,8 @@
  *   isn't shown, which says neither waiting nor refused.
  */
 import type { AphStore, AphWhere } from "@some-ui/aph"
-import { cleanup, renderHook } from "@testing-library/react"
-import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { renderHook } from "@testing-library/react"
+import { beforeEach, expect, it, vi } from "vitest"
 
 import type * as AphModule from "@/lib/home-link/aph"
 
@@ -52,8 +52,6 @@ beforeEach(async () => {
   vi.resetModules()
   aph = await import("@/lib/home-link/aph")
 })
-afterEach(cleanup)
-
 type Told = { readonly waiting: number; readonly refused: number | undefined }
 
 /** aph's store of `length` entries, kept as `where` says, for a reader alone. */

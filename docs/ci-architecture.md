@@ -75,8 +75,9 @@ push to an open PR, and we found no setting that leaves drafts out. That stays (
 ## Setting up a job
 
 `.github/actions/node-ci-setup` is the one place a workflow installs the
-workspace (#1960): nix, the pnpm store cache, the frozen install, and the
-résumé's assets. `build: affected` (the default, for `pr.yml`'s Node jobs
+workspace (#1960): nix, the frozen install, and the résumé's assets. The pnpm
+store isn't cached: an install that downloads everything takes a few seconds, and
+the store is about 1 GB to fetch. `build: affected` (the default, for `pr.yml`'s Node jobs
 but `node-motion`) also builds the changed packages; every other caller passes `build: none` and
 builds what it needs. An inline `pnpm … install` in a workflow needs a
 `Why not node-ci-setup:` line above its step, which `pnpm check:workflows`

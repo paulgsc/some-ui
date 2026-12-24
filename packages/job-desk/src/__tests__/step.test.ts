@@ -203,9 +203,10 @@ describe("what the mail pass does about my steps", () => {
     part: Partial<Parameters<typeof stepWork>[0]>
   ): Parameters<typeof stepWork>[0] => ({
     mail: [],
-    decisions: [],
+    recorded: [],
     held: [],
     briefs: [],
+    since: "2026-07-14",
     today: "2026-12-10",
     ...part,
   })
@@ -218,7 +219,7 @@ describe("what the mail pass does about my steps", () => {
     const work = stepWork(
       input({
         mail: [outcome("mail-1"), outcome("mail-2"), outcome("mail-3")],
-        decisions: [
+        recorded: [
           decisions({
             nextSteps: [
               answer("mail-1", { answer: "no-go", reason: "company" }),
@@ -240,7 +241,7 @@ describe("what the mail pass does about my steps", () => {
     const work = stepWork(
       input({
         mail: [outcome("mail-1")],
-        decisions: [
+        recorded: [
           decisions({
             nextSteps: [
               answer("mail-1", { answer: "no-go", reason: "company" }),
@@ -264,7 +265,7 @@ describe("what the mail pass does about my steps", () => {
           outcome("mail-5"),
           settled("mail-4", { settled: "lapsed" }),
         ],
-        decisions: [
+        recorded: [
           decisions({ nextSteps: [answer("mail-3", { answer: "scheduled" })] }),
         ],
         briefs: [
@@ -313,7 +314,7 @@ describe("what the mail pass does about my steps", () => {
       stepWork(
         input({
           mail: [outcome("mail-1")],
-          decisions: [decisions({ outcomes, withdrawals })],
+          recorded: [decisions({ outcomes, withdrawals })],
           briefs: [held(deck("mail-1", "2026-12-05"))],
         })
       ).due.map((d) => d.outcomeId)
@@ -332,7 +333,7 @@ describe("what the mail pass does about my steps", () => {
     const work = stepWork(
       input({
         mail: [outcome("mail-1")],
-        decisions: [
+        recorded: [
           decisions({
             outcomes: [
               {
@@ -355,7 +356,7 @@ describe("what the mail pass does about my steps", () => {
     const work = stepWork(
       input({
         mail: [outcome("mail-1")],
-        decisions: [
+        recorded: [
           decisions({
             outcomes: [
               {
@@ -416,7 +417,7 @@ describe("what the mail pass does about my steps", () => {
           outcome("mail-6"),
           settled("mail-4", { settled: "scheduled", evidence: "booking" }),
         ],
-        decisions: [
+        recorded: [
           decisions({
             nextSteps: [
               answer("mail-1", { answer: "scheduled", on: "2026-12-17" }),
@@ -466,7 +467,7 @@ describe("what the mail pass does about my steps", () => {
           outcome("mail-6"),
           settled("mail-1", { settled: "lapsed" }),
         ],
-        decisions: [
+        recorded: [
           decisions({
             nextSteps: [
               answer("mail-2", { answer: "done" }),
@@ -519,9 +520,10 @@ describe("which steps are owed a mock session (#3844)", () => {
   ): ReturnType<typeof rehearsalsOwed> =>
     rehearsalsOwed({
       mail: [],
-      decisions: [],
+      recorded: [],
       held: [],
       briefs: [],
+      since: "2026-07-14",
       today: "2026-12-10",
       rehearsed: new Set(),
       ...part,
@@ -537,7 +539,7 @@ describe("which steps are owed a mock session (#3844)", () => {
         outcome("mail-5"),
         outcome("mail-6"),
       ],
-      decisions: [
+      recorded: [
         decisions({
           nextSteps: [
             // Scheduled on a day of mine: rehearsed for that day.
@@ -577,7 +579,7 @@ describe("which steps are owed a mock session (#3844)", () => {
         outcome("mail-5"),
         settled("mail-3", { settled: "lapsed" }),
       ],
-      decisions: [
+      recorded: [
         decisions({
           nextSteps: [answer("mail-2", { answer: "no-go", reason: "company" })],
           withdrawals: [{ id: "w-1", outcome: "mail-4" }],
@@ -598,7 +600,7 @@ describe("which steps are owed a mock session (#3844)", () => {
     const scheduled = owed({
       mail,
       briefs,
-      decisions: [
+      recorded: [
         decisions({
           nextSteps: [
             answer("mail-1", { answer: "scheduled", on: "2026-12-17" }),

@@ -7,14 +7,13 @@
  * name home refuses said so.
  */
 import {
-  cleanup,
   fireEvent,
   render,
   screen,
   waitFor,
   within,
 } from "@testing-library/react"
-import { afterEach, describe, expect, it } from "vitest"
+import { describe, expect, it } from "vitest"
 
 import { refusalOf } from "@/lib/auth/phones/home"
 import type { Phone } from "@/lib/auth/phones/model"
@@ -86,10 +85,6 @@ const OLD: Phone = {
 
 const list = (): HTMLElement =>
   screen.getByRole("list", { name: "Paired phones" })
-
-afterEach(() => {
-  cleanup()
-})
 
 describe("the lan web's paired phones", () => {
   it("lists each phone by its name, when it paired and when it was last used", async () => {

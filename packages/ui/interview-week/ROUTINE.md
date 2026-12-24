@@ -57,7 +57,8 @@ folder outside the checkout as `<run>`.
 1. **Pull:** `pnpm monday pull --to <run>`. It copies the mailbox's interview
    weeks, steps' sessions and essays (`brief/interview-week-…`,
    `brief/interview-essay-…`), and the jobs record a step's session is owed
-   from (`brief/job-brief-…`, `outcome`, `decisions`, into `<run>/jobs`), and
+   from (`brief/job-brief-…`, `outcome`, home's Jobs index, and each decisions
+   file the index doesn't name yet, into `<run>/jobs`), and
    prints one more command.
 2. **Facts:** run the command `pull` printed. It writes `<run>/facts.json`:
    the epics that moved in the last week, each with its "Why", and the pull
@@ -80,7 +81,9 @@ folder outside the checkout as `<run>`.
 7. **Summarize:** each file put and its answer; for the week, the company
    and role, the questions and cards by id; for each step's session, the
    company, the kind of step and its day, and the pages you read; and any file
-   the bundle lists as `unread`. If nothing was owed, say so in one line.
+   the bundle lists as `unread`. When `prepare` printed "no step's session
+   this run", say that and why, since a step may be owed one. If nothing was
+   owed, say so in one line.
 
 ## What you write
 

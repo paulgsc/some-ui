@@ -70,7 +70,7 @@ export type StepWorkInput = OwedInput & {
  * counts as later: the pass leaves alone what it can't order.
  */
 export function replacedIn(
-  input: Pick<OwedInput, "decisions">,
+  input: Pick<OwedInput, "recorded">,
   steps: ReadonlyArray<Owed>,
   withdrawn: ReadonlySet<string>
 ): (w: Owed) => boolean {
@@ -82,7 +82,7 @@ export function replacedIn(
         o.outcomeId !== w.outcomeId &&
         Date.parse(o.sent) > Date.parse(w.sent)
     ) ||
-      input.decisions.some((d) =>
+      input.recorded.some((d) =>
         d.outcomes.some(
           (o) =>
             o.fingerprint === w.fingerprint &&
@@ -116,9 +116,9 @@ export const capped = <T>(
 
 /** The replies taken back on the phone, by their outcome id. */
 export const withdrawnIn = (
-  input: Pick<OwedInput, "decisions">
+  input: Pick<OwedInput, "recorded">
 ): ReadonlySet<string> =>
-  new Set(input.decisions.flatMap((d) => d.withdrawals.map((w) => w.outcome)))
+  new Set(input.recorded.flatMap((d) => d.withdrawals.map((w) => w.outcome)))
 
 export function stepWork(input: StepWorkInput): {
   readonly trash: ReadonlyArray<string>
@@ -127,7 +127,7 @@ export function stepWork(input: StepWorkInput): {
   readonly booked: ReadonlyArray<Booked>
 } {
   const withdrawn = withdrawnIn(input)
-  const answers = standingAnswers(input.decisions.flatMap((d) => d.nextSteps))
+  const answers = standingAnswers(input.recorded.flatMap((d) => d.nextSteps))
   const asked = new Set(
     input.mail.flatMap((e) =>
       e.schema === "some-ui.job-outcome/1" ||

@@ -47,6 +47,8 @@
 //
 // Cache requests (CRL1): a step that caches uses `actions/cache`.
 //
+// pnpm settings (PNV1): no `npm_config_*` variable; pnpm ignores nearly all.
+//
 // Deliberately lexical, like test-layout.ts: a YAML parser would need an
 // install for a check that otherwise runs on bare Node. So each rule accepts a
 // closed shape and fails the rest, rather than listing shapes it rejects.
@@ -136,6 +138,11 @@ export type WorkflowViolation =
       readonly file: string
       readonly line: number
       readonly action: string
+    }
+  | {
+      readonly kind: "ignoredPnpmSetting"
+      readonly file: string
+      readonly line: number
     }
   | {
       readonly kind: "retentionTrigger"
@@ -601,6 +608,33 @@ export function findCacheActionViolations(
           ]
     })
   })
+}
+
+/**
+ * **PNV1: no workflow sets an `npm_config_*` variable.**
+ * pnpm 12 reads `pnpm_config_*` and ignores nearly every `npm_config_*`
+ * (`userconfig` is still read), without a word.
+ * The pnpm store's cache set its folder that way, so each job looked for a
+ * cache no job could save.
+ * - _Family:_ each workflow and composite action × where the variable is set
+ *   (`env:`, `$GITHUB_ENV`, inline in a `run:`) × its case.
+ * - _Proof:_ this check, over every tracked workflow file, and its tests.
+ * - _Tolerance:_ a script a workflow calls is not read, nor what follows a
+ *   ` #` inside quotes. A setting meant for npm itself is refused too.
+ */
+const NPM_CONFIG = /(?<![A-Za-z0-9_])npm_config_/i
+
+export function findIgnoredPnpmSettingViolations(
+  file: string,
+  text: string
+): Array<WorkflowViolation> {
+  return text
+    .split(/\r?\n/)
+    .flatMap((line, index) =>
+      NPM_CONFIG.test(line.replace(/(?:^|\s)#.*$/, ""))
+        ? [{ kind: "ignoredPnpmSetting" as const, file, line: index + 1 }]
+        : []
+    )
 }
 
 const INSTALL = /\bpnpm\b[^#]*\binstall\b/
@@ -1080,6 +1114,9 @@ export function describeWorkflowViolation(v: WorkflowViolation): string {
     }
     case "cacheAction": {
       return `${v.file}:${v.line}: uses "${v.action}", a caching action other than \`actions/cache\` or a reference this check can't read on one line. An action that keeps an entry per item can spend the repository's 1,500 cache requests a minute, and then every job's caches are refused (CRL1). Use \`actions/cache\`, one entry for the whole folder.`
+    }
+    case "ignoredPnpmSetting": {
+      return `${v.file}:${v.line}: sets an \`npm_config_*\` variable, and pnpm ignores nearly all of them (PNV1). For pnpm, name it \`pnpm_config_*\`; for npm, pass the flag.`
     }
     case "retentionTrigger": {
       return `${v.file}: its workflow_run list does not name "${v.workflow}", which uploads a family kept across runs, so a new copy would not prune the old at once. Add it.`
