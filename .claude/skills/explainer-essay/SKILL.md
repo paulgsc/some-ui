@@ -33,6 +33,10 @@ to follow. The owner's own words behind every rule are on #2980.
      --out <dir>/review.json --listener <a small model> --marker <a larger one>
    ```
 
+   When the script plays the owner's own recordings, run step 5's command first, without `--review`:
+   it hears the takes, prints the folder its hearings are in and stops. Add that folder here as
+   `--heard`.
+
    Answer every finding in `<dir>/review.json` (`answer: {did, why}`): cut it, change it, or keep
    it and say why. A line the owner asked for is kept, unless they say otherwise.
    Deliver the review with the script (`<name>.review.json` in the work folder), and give the
@@ -45,6 +49,10 @@ to follow. The owner's own words behind every rule are on #2980.
      --script <dir>/script.json --work <dir>/work --name <episode>-v<n> \
      --review <dir>/review.json
    ```
+
+   When the script plays the owner's own recordings (`mo` turns, the section's "Making one"), add
+   `--takes <folder>` with each `<take>.m4a`. Every recording of the owner's is a `mo` turn, never
+   a kept `sp` line, and a lone sniff in one is silenced in a copy first (the section says why).
 
    For a guide, get the voice right first, then add `--video` for `<name>.mp4`. Watch the
    frames of every scene at full size before you deliver it.

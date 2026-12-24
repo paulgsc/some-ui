@@ -1,7 +1,7 @@
 /**
  * No essay is voiced unreviewed (C2986): `record:explainer` and
- * `record:conversation-script` read the script's review here before they make
- * anything. `review:essay` (`./review-essay`) makes it, and
+ * `record:conversation-script` read the script's review here before they voice
+ * or lay anything. `review:essay` (`./review-essay`) makes it, and
  * `@some-ui/video-render`'s `reviewProblems` says what stops it.
  */
 import type { EssayReview, ScriptSpeech } from "@some-ui/video-render"
