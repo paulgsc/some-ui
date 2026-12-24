@@ -689,8 +689,11 @@ jobs:
       # HOME-STATE (#4050): every write route home serves is a declared kind
       # with its read back named, or named as no kind
       # (apps/www/src/lib/home-link/kinds.ts, packages/eslint/src/home-kinds.ts).
+      # No kind is newly kept whole on the phone: held to the base's table.
       - name: Check every record the phone sends home is read back
-        run: nix develop .#ci --command node scripts/check-home-kinds.ts
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: nix develop .#ci --command node scripts/check-home-kinds.ts --base "origin/$BASE_REF"
 
       # scripts/check-commit-trailers.ts over every commit the PR adds; the
       # commit-msg hook runs it only where husky is installed.

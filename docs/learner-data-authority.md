@@ -854,8 +854,8 @@ declared (checked by reading every call site and by the tests named).
   lane (`voice-held.ts`), My data (`lib/my-data`, MD8), `lib/take-library`,
   `lib/take-reconcile` (HEARD3), the Rust Rounds route (an opening's
   take on Play, #3269) and the study-context export (`lib/agent-export`, on
-  its Share, one `GET` for each recording that left this phone, none after
-  two in a row home gave none of; #4276) read `lib/home-link/voice-audio.ts`, or has `@some-ui/soundbites`' `stepLibrary`
+  its Share, one `GET` for each recording this phone has no audio of as it is read, none after
+  two in a row home didn't answer for; #4276, SHL1) read `lib/home-link/voice-audio.ts`, or has `@some-ui/soundbites`' `stepLibrary`
   read but on the screen opening, Try again, a search (a blank one reads the
   newest), Show the newest, or once for the newest after one of the phone's
   takes reaches home (`arrived`) while no search is shown, or ask for audio
@@ -1502,12 +1502,16 @@ and `components/__tests__/device-home-glyph.test.tsx`.
 - _Claim:_ `askKept` and `pullKept` (`lib/home-link/kept-watch.ts`) ask for
   a run of a lane only while the phone is paired and the document is
   visible, and only at a moment its person is using the app: from `watchKept`, which only
-  `useLaneHome` starts, for as long as `HomeLanes` is mounted (every screen
+  `useLaneHome` starts (`watchLane`), for as long as `HomeLanes` is mounted
+  (every screen
   of the Android app; aph's lane for as long as its screens hand it in), on
   the watch starting, a move of the lane's revision (its record changed on
   this phone), the app coming back to the foreground, the network coming
   back, the phone being paired, the link freeing up after another run
-  turned the lane's away, or home's busy ending after home turned it away
+  turned the lane's away, or, between two lanes each still waiting on such a
+  moment, as the other starts or home answers it (`lane-order.ts`: a lane
+  with recordings home doesn't hold goes first, RGF1), or home's busy ending
+  after home turned it away
   (AD3: the link sends nothing while home's `Retry-After` lasts, answering
   each request busy itself, so the moments that come meanwhile run the
   lane, say busy and send nothing, and its end asks once), or the link's
@@ -1595,12 +1599,13 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   (`kept-model.ts`) does not accept; a hunk to `lib/home-link/kept-runtime.ts` or
   `kept-model.ts` that answers a pull with a run other than the one
   `answersPull` names; a hunk to `lib/home-link/lanes.ts` that adds a
-  lane's runtime to `watched` anywhere but `useLaneHome`'s effect, leaves it
-  there past that effect's cleanup, or keeps `useHomePull`'s effect from
+  lane's runtime to `watched` anywhere but `watchLane`, which only
+  `useLaneHome`'s effect calls, leaves it there past that effect's cleanup,
+  or keeps `useHomePull`'s effect from
   returning the drop `register` returns; a hunk to
   `components/device-home-glyph.tsx` that calls `useHomePull` anywhere but
   `HomeLanes`; a hunk to `lib/home-link/lanes.ts` that calls `watchKept` from
-  anywhere but `useLaneHome`'s effect, passes it anything but `wire(lane)`'s
+  anywhere but `watchLane`, passes it anything but `wire(lane)`'s
   `record` and `sending`, keeps that effect from returning the cleanup
   `watchKept` returns, calls `askKept` from anywhere but `askLane`, makes
   `paired` anything but the link holding a pairing, or makes the record's
@@ -1610,7 +1615,10 @@ and `components/__tests__/device-home-glyph.test.tsx`.
   starts, or makes a run say anything but busy once home answered one of
   its requests `429` (unless it was forgotten or stopped); a hunk to
   `lib/home-link/lanes.ts` that runs a lane other than through the link's
-  `drain`; a hunk to `lib/home-link/runtime.ts` or `model.ts` that sends a
+  `drain`; a hunk to `lib/home-link/lane-order.ts` that asks a lane other than
+  as another starts or home answers it, or one not waiting (`isWaiting`) or,
+  asked to go first, holding no recording; a hunk to
+  `lib/home-link/runtime.ts` or `model.ts` that sends a
   request other than at its turn on the link's pace (`ask`, `personal`),
   takes a turn for one it answers busy itself, starts a drain run beside
   another or beside a send, an Unpair or a pairing again over one home

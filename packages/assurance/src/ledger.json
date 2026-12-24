@@ -5161,6 +5161,10 @@
       "why": "Writes Studio's sitting log and friction reports; each answers with what it kept, and the phone reads it back."
     },
     {
+      "module": "session_notes",
+      "why": "What the phone noted around a study session: a stop and its reason, how often it was opened and picked up, and the one-tap answers (some-ui#4281). Each write answers with the entry home kept, or why it kept nothing, so the phone that sends one can compare it with what it sent; each read with the latest version of each. No phone sends one yet."
+    },
+    {
       "module": "study_notes",
       "why": "Writes a soundbite's record or a LeetType answer's note; each answers with the SHA-256 of what it kept, and the phone checks it against what it sent."
     },
@@ -5415,28 +5419,28 @@
     {
       "store": "phone:clock-home-copy",
       "class": "cache",
-      "growth": "bounded: the Clock records home holds from every phone that this phone lacks (HOME-STATE HS1, some-ui#4050; lib/clock/home-records over lib/home-link/home-copy, localStorage some-ui:clock-home-copy), never this phone's own nor a stretch another phone sensed, read from the day Clock began and then from a week before the last day read (GET /clock/records); at most HOME_COPY_MAX_BYTES (1 MiB) of JSON, the records about the oldest days let go past it. It replaces some-ui:clock-signals-heard, which the module removes as it loads.",
+      "growth": "bounded: the Clock records home holds from every phone that this phone lacks (HOME-STATE HS1, some-ui#4050; lib/clock/home-records over lib/home-link/home-copy, localStorage some-ui:clock-home-copy), never this phone's own nor a stretch another phone sensed, read from the day Clock began and then from a week before the last day read (GET /clock/records); at most 1 MiB of JSON (`COPIES.clock`), the records about the oldest days let go past it. It replaces some-ui:clock-signals-heard, which the module removes as it loads.",
       "horizon": "grows by what home gives until the byte bound; what it lets go stays on home and on the phone that made it; gone whole when anything else the phone keeps has no other room",
       "family": "what-is-kept"
     },
     {
       "store": "phone:leetype-home-copy",
       "class": "cache",
-      "growth": "bounded: the LeetType sessions home holds from other phones (HOME-STATE HS4, some-ui#4050; lib/home-link/leetype-copy over lib/home-link/home-copy, localStorage some-ui:leetype-home-copy), never one this phone played, each as home gave it (GET /leetype/sessions/:session/events); at most LISTED_MAX_BYTES (512 KiB) of JSON, the sessions played longest ago let go past it, and about 60 bytes for each session read, of the newest 1,000 home lists at a read.",
+      "growth": "bounded: the LeetType sessions home holds from other phones (HOME-STATE HS4, some-ui#4050; lib/home-link/leetype-copy over lib/home-link/home-copy, localStorage some-ui:leetype-home-copy), never one this phone played, each as home gave it (GET /leetype/sessions/:session/events); at most 512 KiB of JSON (`COPIES.leetype`), the sessions played longest ago let go past it, and about 60 bytes for each session read, of the newest 1,000 home lists at a read.",
       "horizon": "grows by what home gives until the byte bound; what it lets go stays on home and on the phone that played it; gone whole when anything else the phone keeps has no other room",
       "family": "what-is-kept"
     },
     {
       "store": "phone:round-log-home-copy",
       "class": "cache",
-      "growth": "bounded: the sittings of Rust Rounds' cards home holds from other phones (HOME-STATE HS4, some-ui#4050; lib/home-link/round-log-copy over lib/home-link/home-copy, localStorage some-ui:rust-rounds.home-copy), never one this phone played, each at its last revision (GET /rust-round-log/sessions/:id); at most LISTED_MAX_BYTES (512 KiB) of JSON, the sittings started longest ago let go past it, and about 110 bytes for each sitting read.",
+      "growth": "bounded: the sittings of Rust Rounds' cards home holds from other phones (HOME-STATE HS4, some-ui#4050; lib/home-link/round-log-copy over lib/home-link/home-copy, localStorage some-ui:rust-rounds.home-copy), never one this phone played, each at its last revision (GET /rust-round-log/sessions/:id); at most 512 KiB of JSON (`COPIES.roundLog`), the sittings started longest ago let go past it, and about 110 bytes for each sitting read.",
       "horizon": "grows by what home gives until the byte bound; what it lets go stays on home and on the phone that played it; gone whole when anything else the phone keeps has no other room",
       "family": "what-is-kept"
     },
     {
       "store": "phone:study-sessions-home-copy",
       "class": "cache",
-      "growth": "bounded: the finished study sessions home holds from every phone that this phone holds none of its own for (HOME-STATE HS3, some-ui#4050; lib/study-sessions/home over lib/home-link/home-copy, localStorage some-ui:study-sessions-home-copy), and by when it was made each of this phone's own that home no longer holds; at most SESSIONS_COPY_MAX_BYTES (512 KiB) of JSON, the sessions made first let go past it.",
+      "growth": "bounded: the finished study sessions home holds from every phone that this phone holds none of its own for (HOME-STATE HS3, some-ui#4050; lib/study-sessions/home over lib/home-link/home-copy, localStorage some-ui:study-sessions-home-copy), and by when it was made each of this phone's own that home no longer holds; at most 512 KiB of JSON (`COPIES.studySessions`), the sessions made first let go past it.",
       "horizon": "each answer of home's replaces the one before; gone whole when anything else the phone keeps has no other room; what it lets go stays on home and on the phone that made it",
       "family": "what-is-kept"
     },
@@ -5736,8 +5740,8 @@
     {
       "store": "phone:session-stops",
       "class": "record",
-      "growth": "bounded: STOP_LIMIT = 20 newest stops and 20 sessions' path counts (boundedList).",
-      "horizon": "older than the 20 newest are dropped",
+      "growth": "unbounded: every session stopped early (about 280 bytes each) and every session's path counts (about 120 bytes each), in localStorage some-ui:session-stops and some-ui:session-paths; at four sessions a day, each stopped once or twice, at most about 0.8 MB a year. Home is to take both (some-ui#4281), and the phone then keeps only what it hasn't sent and a small cache.",
+      "horizon": "none until home holds them",
       "family": "what-is-kept"
     },
     {

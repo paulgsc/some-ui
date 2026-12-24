@@ -129,10 +129,15 @@ export type HomeLink = {
   ) => Promise<Run<T>>
   /**
    * As `send`, for one lane's run of the drain (`./lanes`, LA15);
-   * `refused: preempted` also when a send, a pairing or an Unpair stopped
-   * it to go first (`./model`).
+   * `refused: preempted` also when a send, a pairing, an Unpair or a lane
+   * that goes first stopped it to go first (`./model`). `first`: this lane
+   * holds recordings home doesn't (RGF1), so a run under way steps aside at
+   * its next request, and no other lane starts before this one.
    */
-  drain: <T>(run: (send: HomeCall) => Promise<T>) => Promise<Run<T>>
+  drain: <T>(
+    run: (send: HomeCall) => Promise<T>,
+    options?: { readonly first?: boolean }
+  ) => Promise<Run<T>>
   /**
    * One `GET` of `path` at the paired home's own address, outside the API
    * and without the credential: home's word on itself, which it answers
