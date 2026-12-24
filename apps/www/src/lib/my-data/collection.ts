@@ -1,4 +1,5 @@
-import { formatSize } from "@some-ui/core-utils"
+import type { PlaceName } from "@some-ui/core-utils"
+import { formatSize, PLACE_WORDS, PLACES } from "@some-ui/core-utils"
 /**
  * My data's recordings as a collection (EDGES, #3981; C2642) and what its
  * figures count (#4159; C2779): declared once for `@some-ui/shared`, of every
@@ -22,8 +23,8 @@ import type { FigureKind, Measure, Narrowing } from "@some-ui/shared"
 import { declareFigures, inView, ownKey, viewOfSearch } from "@some-ui/shared"
 
 import { offersDelete } from "./deleting"
-import type { KindItem, KindView, Of, Where } from "./model"
-import { isKind, isOnHome, mondayHereOf, mondayOf, WHERE_ORDER } from "./model"
+import type { KindItem, KindView, Of } from "./model"
+import { isKind, isOnHome, mondayHereOf, mondayOf } from "./model"
 import type { ReceiptPage } from "./receipt-kind"
 import { kindPage } from "./receipt-kind"
 import {
@@ -33,7 +34,6 @@ import {
   MY_DATA,
   recordingsCount,
   weekOf,
-  WHERE_WORDS,
 } from "./words"
 
 const WORDS = MY_DATA.collection
@@ -53,11 +53,11 @@ export type RecordingParts = {
   readonly week: string
   /** The Monday (UTC, as home counts) of the week it reached home, or `NOT_ARRIVED`. */
   readonly arrived: string
-  readonly place: Where
+  readonly place: PlaceName
   /**
    * Whether this phone's read lists a copy, wherever else it is kept (C2790):
-   * picked by What fills this phone alone, and never a way a figure comes
-   * apart, since that read leaves out copies Studio keeps after home has them.
+   * picked by What fills this phone alone. A figure comes apart by `place`,
+   * which says it with home's side.
    */
   readonly copy: "here" | "away"
 }
@@ -79,7 +79,7 @@ const arrivedLabel = (week: string): string =>
     ? MY_DATA.figure.notHome
     : MY_DATA.figure.arrived(weekOf(week))
 
-export type Side = "onHome" | "notHome"
+export type Side = "onHome" | "notHome" | "refused" | "aside"
 
 export type RecordingFigures = FigureKind<
   KindItem,
@@ -134,11 +134,20 @@ export const recordingsOf = (
       filters: {
         onHome: {
           label: MY_DATA.figure.onHome,
-          keeps: (item) => isOnHome(item.where),
+          keeps: isOnHome,
         },
         notHome: {
           label: MY_DATA.figure.notHome,
-          keeps: (item) => !isOnHome(item.where),
+          keeps: (item) => !isOnHome(item),
+        },
+        refused: {
+          label: MY_DATA.figure.refused,
+          keeps: (item) =>
+            item.place.at === "phone" && item.place.why.says === "refused",
+        },
+        aside: {
+          label: MY_DATA.figure.aside,
+          keeps: (item) => item.aside,
         },
       },
       edges: {
@@ -199,11 +208,11 @@ export const recordingsOf = (
         },
         place: {
           by: PARTS.place,
-          of: (item) => item.where,
+          of: (item) => item.place.at,
           key: ownKey,
-          label: (where) => WHERE_WORDS[where],
-          is: (value): value is Where =>
-            WHERE_ORDER.some((where) => where === value),
+          label: (place) => PLACE_WORDS[place],
+          is: (value): value is PlaceName =>
+            PLACES.some((place) => place === value),
           first: "largest",
         },
         copy: {
@@ -234,13 +243,14 @@ export const RECORDINGS: RecordingFigures = recordingsOf(null)
 
 /**
  * Whether `view` counts this phone's copies, which this phone can count
- * alone: not one that also picks when each reached home, or whether home set
- * it aside, which only home's list says.
+ * alone: not one that also picks when each reached home, or whether it was
+ * set aside there, which only home's list says.
  */
-export const ofCopies = ({ picks }: RecordingsView): boolean =>
-  picks?.copy === "here" &&
-  picks.arrived == null &&
-  (picks.place == null || !isOnHome(picks.place))
+export const ofCopies = ({ filter, picks }: RecordingsView): boolean =>
+  (picks?.copy === "here" || picks?.place === "both") &&
+  filter !== "aside" &&
+  picks.place !== "home" &&
+  picks.arrived == null
 
 /** The recordings `shows` counts of those the page has in hand. */
 export const recordsOf = (
@@ -272,11 +282,12 @@ export function viewName({ filter, picks = {} }: RecordingsView): string {
   const said = [
     // Where it is says which side it is on.
     ...(filter === null || place != null ? [] : [MY_DATA.figure[filter]]),
-    ...(place == null ? [] : [WHERE_WORDS[place]]),
+    ...(place == null ? [] : [PLACE_WORDS[place]]),
     ...(kind == null ? [] : [KIND_NAMES[kind]]),
     ...(week == null ? [] : [MY_DATA.figure.week(weekOf(week))]),
     ...(arrived == null ? [] : [arrivedLabel(arrived)]),
-    ...(copy == null ? [] : [MY_DATA.figure.copy]),
+    // Said by the place already.
+    ...(copy == null || place === "both" ? [] : [MY_DATA.figure.copy]),
   ]
   return said.length === 0 ? MY_DATA.figure.every : said.join(", ")
 }

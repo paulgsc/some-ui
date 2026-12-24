@@ -5,6 +5,7 @@
  * first (`readStores`) and the lane's count renders what those reads found
  * (`storesRead`); My data reads them now instead (`recordingsOnPhone`).
  */
+import type { Keeps } from "@some-ui/core-utils"
 import { createListeners } from "@some-ui/core-utils"
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 
@@ -314,6 +315,8 @@ export type OnPhone = {
   readonly audio: () => Promise<Blob | null>
   /** Its audio left this phone once home held it (LG1). */
   readonly away?: boolean
+  /** The rule that keeps its copy here once home has it, where it isn't LG1's (#4348). */
+  readonly keeps?: Keeps
 }
 
 /**
@@ -342,6 +345,10 @@ export async function recordingsOnPhone(): Promise<{
             audio: (): Promise<Blob | null> =>
               studio.store.audio(project, note.id),
           }))
+  // The owner's choice in Studio, which is of a project's takes alone (HF11).
+  const untilDrive = new Set(
+    studio?.letGo() === "drive" ? takes.map(({ note }) => note.id) : []
+  )
   if (studio === null) unread.push("studio")
   const kept = soundbiteKeeping()
   const bites: ReadonlyArray<Candidate> =
@@ -376,6 +383,7 @@ export async function recordingsOnPhone(): Promise<{
       at: note.at,
       audio,
       ...(away === true ? { away } : {}),
+      ...(untilDrive.has(note.id) ? { keeps: "drive" as const } : {}),
     })),
     ...unnamed,
   ]

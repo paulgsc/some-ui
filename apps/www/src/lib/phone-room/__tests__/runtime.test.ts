@@ -85,7 +85,10 @@ describe("createPhoneRoom", () => {
                 of: "lens",
                 at,
                 bytes: 10,
-                place: placed ? "home" : "unknown",
+                word: placed
+                  ? { says: "has", since: null }
+                  : { says: "unread" },
+                keeps: null,
               },
             ],
             unread: [],
@@ -106,7 +109,7 @@ describe("createPhoneRoom", () => {
     await settle()
     const { reading } = room.getSnapshot()
     expect(
-      reading.kind === "read" && reading.breakdown.kinds[0]?.parts.home.count
+      reading.kind === "read" && reading.breakdown.kinds[0]?.parts.both.count
     ).toBe(1)
   })
 })

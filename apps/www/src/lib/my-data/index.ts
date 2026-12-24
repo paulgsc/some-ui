@@ -6,8 +6,9 @@
  * keeps, the record's count with it on the overview
  * (`lib/home-link/kept-read`, LA8), and this phone's recordings as
  * the voice lane lists them and says where each is kept
- * (`lib/home-link/voice-candidates`' `recordingsOnPhone` and
- * `lib/home-link/voice-held`'s `voiceKept`), and a
+ * (`lib/home-link/voice-candidates`' `recordingsOnPhone`,
+ * `lib/home-link/voice-held`'s `homeWord` and `voice-let-go`'s
+ * `keptHereBy`), and a
  * recording's audio from home when this phone let its own go
  * (`lib/home-link/voice-audio`, MD8). Phone-only
  * (`build.paths.ts`).
@@ -31,11 +32,11 @@ import { retryVoiceNote } from "@/lib/home-link/voice"
 import { askAudio } from "@/lib/home-link/voice-audio"
 import { recordingsOnPhone } from "@/lib/home-link/voice-candidates"
 import {
-  voiceKept,
+  homeWord,
   voiceRefusal,
   whenPlacesKnown,
 } from "@/lib/home-link/voice-held"
-import { letGoDeleted } from "@/lib/home-link/voice-let-go"
+import { keptHereBy, letGoDeleted } from "@/lib/home-link/voice-let-go"
 import { askWhileBusy } from "@/lib/home-link/while-busy"
 import { soundbiteKeeping } from "@/lib/soundbite-keeping"
 import { studioKeeping } from "@/lib/studio-keeping"
@@ -65,8 +66,8 @@ import type { Page } from "./state"
 import type { WordSetsPage } from "./word-sets-runtime"
 import { createWordSetsPage } from "./word-sets-runtime"
 
-export type { KindItem, Of, Overview, Where } from "./model"
-export { isKind, kindOf, overviewOf, WHERE_ORDER } from "./model"
+export type { KindItem, Of, Overview } from "./model"
+export { isKind, kindOf, overviewOf } from "./model"
 export type { DeletableKind, DeleteSheet, Receipt } from "./deleting"
 export { offersDelete } from "./deleting"
 export type { Deleting } from "./deleting-runtime"
@@ -141,6 +142,8 @@ export function retryRefused(ids: ReadonlyArray<string>): void {
  * data's read, which What fills this phone (`lib/phone-room`) reads too.
  */
 export async function readPhone(): Promise<PhoneRead> {
+  // Before the copies are read, so one that leaves meanwhile isn't said to have stayed.
+  const keptBy = keptHereBy()
   const { notes, unread } = await recordingsOnPhone().catch(
     (error: unknown) => {
       reportFailure({
@@ -158,7 +161,8 @@ export async function readPhone(): Promise<PhoneRead> {
     }
   )
   const read = await Promise.all(
-    notes.map(async ({ id, of, at, audio }): Promise<PhoneNote | null> => {
+    notes.map(async (note): Promise<PhoneNote | null> => {
+      const { id, of, at, audio } = note
       const blob = await audio()
         // Ignored: a recording whose audio this phone can't read isn't
         // counted this time; the next open or drag down reads it again.
@@ -167,7 +171,6 @@ export async function readPhone(): Promise<PhoneRead> {
       // Where every screen's row says it is (MIC3): not known yet while
       // the pairing record is read, which the runtime reads again after
       // (#3152).
-      const { place } = voiceKept(id)
       const refused = voiceRefusal(id)
       return {
         id,
@@ -176,7 +179,8 @@ export async function readPhone(): Promise<PhoneRead> {
         // IndexedDB hands back a handle whose size is known without its
         // bytes being read.
         bytes: blob.size,
-        place,
+        word: homeWord(id),
+        keeps: keptBy(note),
         ...(refused === undefined ? {} : { refused }),
       }
     })

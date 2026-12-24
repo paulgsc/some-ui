@@ -104,7 +104,7 @@ export function createMyData(ports: MyDataPorts): MyData {
     const phone = await ports.readPhone()
     dispatch({ type: "phoneRead", seq, phone })
     if (seq !== state.phoneSeq || unplaced !== null) return
-    if (!phone.notes.some((note) => note.place === "unknown")) return
+    if (!phone.notes.some((note) => note.word.says === "unread")) return
     const wait = { known: false }
     const stop = ports.placesKnown(() => {
       if (wait.known) return

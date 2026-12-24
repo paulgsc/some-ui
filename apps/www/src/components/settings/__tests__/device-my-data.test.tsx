@@ -21,7 +21,9 @@ import type * as ReactRouterModule from "@tanstack/react-router"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
+import { PLACE_WORDS } from "@some-ui/core-utils"
 import type { DeleteSheet, MyDataState, Receipt } from "@/lib/my-data"
+import { PLACE, read, WORD } from "@/lib/my-data/__tests__/places"
 import type { RecordingsView } from "@/lib/my-data/collection"
 import { NOT_ARRIVED } from "@/lib/my-data/collection"
 import { endOf } from "@/lib/my-data/deleting"
@@ -43,7 +45,6 @@ import {
   onDay,
   receiptParts,
   RECEIPTS,
-  WHERE_WORDS,
 } from "@/lib/my-data/words"
 import { screenRefreshers } from "@/lib/pull-refresh/refreshers"
 import { takeAbout } from "@/lib/take-about"
@@ -201,13 +202,14 @@ const PHONE = [
     of: "lens" as const,
     at: "2026-11-01T09:00:00.000Z",
     bytes: 1024,
-    place: "phone" as const,
+    word: WORD.phone,
+    keeps: null,
   },
 ]
 
 describe("My data's overview", () => {
   it("shows the figures, the charts and each kind, and what is kept for good", () => {
-    render(<MyDataOverview overview={overviewOf(HOME, PHONE, NOW)} />)
+    render(<MyDataOverview overview={overviewOf(HOME, read(PHONE), NOW)} />)
     const homeTile = screen.getByText(MY_DATA.tiles.home).parentElement
     expect(homeTile?.textContent).toContain("3.0 MB")
     expect(screen.getByText(MY_DATA.growth.title)).toBeTruthy()
@@ -231,7 +233,7 @@ describe("My data's overview", () => {
   it("says how many home keeps of each kind kept for good, and since when (MD2b)", () => {
     render(
       <MyDataOverview
-        overview={overviewOf(HOME, PHONE, NOW)}
+        overview={overviewOf(HOME, read(PHONE), NOW)}
         record={{
           kind: "read",
           held: {
@@ -247,7 +249,7 @@ describe("My data's overview", () => {
   })
 
   it("leads from each kind kept for good to its page, or says why it can't, plain (C2776)", () => {
-    render(<MyDataOverview overview={overviewOf(HOME, PHONE, NOW)} />)
+    render(<MyDataOverview overview={overviewOf(HOME, read(PHONE), NOW)} />)
     const row = (kind: RecordKind): HTMLElement | null =>
       screen.getByText(KEPT_FOR_GOOD[kind]).closest("li")
     const to = RECORD_KINDS.map((kind) => [
@@ -278,7 +280,7 @@ describe("My data's overview", () => {
   })
 
   it("opens each figure, kind, place and the chart on what it counts, and a zero on nothing (C2779)", () => {
-    render(<MyDataOverview overview={overviewOf(HOME, PHONE, NOW)} />)
+    render(<MyDataOverview overview={overviewOf(HOME, read(PHONE), NOW)} />)
     const way = (label: string): unknown => {
       const link = screen.getByText(label).closest("a")
       return link === null
@@ -300,16 +302,19 @@ describe("My data's overview", () => {
     expect(way(MY_DATA.growth.title)).toEqual(
       linked({ kind: "all" }, { show: "onHome", by: "arrived" })
     )
-    expect(way(WHERE_WORDS.aside)).toEqual(
-      linked({ kind: "all" }, { place: "aside" })
+    expect(way(PLACE_WORDS.home)).toEqual(
+      linked({ kind: "all" }, { place: "home" })
     )
-    expect(way(WHERE_WORDS.refused)).toBeNull()
+    expect(way(MY_DATA.where.aside)).toEqual(
+      linked({ kind: "all" }, { show: "aside" })
+    )
+    expect(way(PLACE_WORDS.both)).toBeNull()
   })
 
   it("says when home can't count the record yet", () => {
     render(
       <MyDataOverview
-        overview={overviewOf(HOME, PHONE, NOW)}
+        overview={overviewOf(HOME, read(PHONE), NOW)}
         record={{ kind: "older" }}
       />
     )
@@ -321,21 +326,25 @@ describe("My data's overview", () => {
 
   it("never says there are none while home can't be reached", () => {
     render(
-      <MyDataOverview overview={overviewOf({ kind: "unreachable" }, [], NOW)} />
+      <MyDataOverview
+        overview={overviewOf({ kind: "unreachable" }, read(), NOW)}
+      />
     )
     expect(screen.queryByText(MY_DATA.none)).toBeNull()
     cleanup()
     render(
       <MyDataOverview
-        overview={overviewOf({ kind: "unreachable" }, PHONE, NOW)}
+        overview={overviewOf({ kind: "unreachable" }, read(PHONE), NOW)}
       />
     )
     expect(
-      screen.getByText(WHERE_WORDS.home).closest("li")?.textContent
+      screen.getByText(PLACE_WORDS.home).closest("li")?.textContent
     ).toContain(MY_DATA.unknown)
     cleanup()
     render(
-      <MyDataOverview overview={overviewOf({ kind: "unpaired" }, [], NOW)} />
+      <MyDataOverview
+        overview={overviewOf({ kind: "unpaired" }, read(), NOW)}
+      />
     )
     expect(screen.getByText(MY_DATA.none)).toBeTruthy()
   })
@@ -343,7 +352,10 @@ describe("My data's overview", () => {
   it("gives no number for this phone's while a store here is still to be read", () => {
     const tile = (unread: ReadonlyArray<"studio">): string | null => {
       render(
-        <MyDataOverview overview={overviewOf(HOME, [], NOW)} unread={unread} />
+        <MyDataOverview
+          overview={overviewOf(HOME, read(), NOW)}
+          unread={unread}
+        />
       )
       const said = screen.getByText(MY_DATA.tiles.phone).parentElement
       const text = said?.textContent ?? null
@@ -356,19 +368,21 @@ describe("My data's overview", () => {
 
   it("says why home's side is missing, and draws no growth without it", () => {
     render(
-      <MyDataOverview overview={overviewOf({ kind: "unpaired" }, PHONE, NOW)} />
+      <MyDataOverview
+        overview={overviewOf({ kind: "unpaired" }, read(PHONE), NOW)}
+      />
     )
     expect(screen.getByRole("status").textContent).toContain("isn't paired")
     expect(screen.queryByText(MY_DATA.growth.title)).toBeNull()
-    // Its tile, and the two places on home.
-    expect(screen.getAllByText(MY_DATA.unknown)).toHaveLength(3)
+    // Its tile, and the place only home can count.
+    expect(screen.getAllByText(MY_DATA.unknown)).toHaveLength(2)
   })
 })
 
 describe("a kind's list", () => {
   it("lists newest first, with Play where the audio is on this phone or home gives it back", () => {
     const onPlay = vi.fn()
-    const view = kindOf("studio", "studio", HOME, [], NOW)
+    const view = kindOf("studio", "studio", HOME, read(), NOW)
     render(
       <MyDataRecordings
         onBy={vi.fn()}
@@ -379,7 +393,7 @@ describe("a kind's list", () => {
         onStop={vi.fn()}
       />
     )
-    expect(screen.getByText(`${WHERE_WORDS.home} · 2.0 KB`)).toBeTruthy()
+    expect(screen.getByText(`${PLACE_WORDS.home} · 2.0 KB`)).toBeTruthy()
     expect(screen.getByText(MY_DATA.kind.noPlay)).toBeTruthy()
     expect(screen.queryByRole("button", { name: /^Play/ })).toBeNull()
     // Home's whole list didn't come, so nothing is added up from part of it.
@@ -387,7 +401,7 @@ describe("a kind's list", () => {
     expect(screen.queryByText(MY_DATA.figure.madeOf)).toBeNull()
 
     cleanup()
-    const lens = kindOf("lens", "lens", HOME, PHONE, NOW)
+    const lens = kindOf("lens", "lens", HOME, read(PHONE), NOW)
     render(
       <MyDataRecordings
         onBy={vi.fn()}
@@ -419,7 +433,7 @@ describe("a kind's list", () => {
         })),
       },
     }
-    const view = kindOf("studio", "studio", heard, [], NOW)
+    const view = kindOf("studio", "studio", heard, read(), NOW)
     const { rerender } = render(
       <MyDataRecordings
         onBy={vi.fn()}
@@ -471,7 +485,7 @@ describe("what a take was said for (EDGES, C2701)", () => {
     render(
       <MyDataRecordings
         onBy={vi.fn()}
-        view={kindOf("studio", "studio", HOME, [], NOW, about)}
+        view={kindOf("studio", "studio", HOME, read(), NOW, about)}
         playing={null}
         unread={[]}
         onPlay={vi.fn()}
@@ -505,7 +519,8 @@ describe("a kind's list as a collection (EDGES, C2642)", () => {
     at,
     arrivedAt: null,
     bytes: 1000,
-    where: "refused",
+    place: PLACE.refused,
+    aside: false,
     plays: "here",
     durationMs: null,
     heard: { kind: "notYet" },
@@ -525,7 +540,7 @@ describe("a kind's list as a collection (EDGES, C2642)", () => {
       refused("r2", "2026-11-01T11:00:00.000Z"),
       {
         ...refused("h1", "2026-11-01T12:00:00.000Z"),
-        where: "home",
+        place: PLACE.both,
         refused: null,
       },
     ],
@@ -569,7 +584,7 @@ describe("a kind's list as a collection (EDGES, C2642)", () => {
       of: "studio",
       items: ["d1", "d2"].map((id) => ({
         ...refused(id, "2026-11-01T10:00:00.000Z"),
-        where: "home" as const,
+        place: PLACE.both,
         plays: "none" as const,
         refused: null,
         deletable: true,
@@ -604,15 +619,15 @@ describe("a kind's list as a collection (EDGES, C2642)", () => {
       />
     )
     expect(screen.getByText(figureLine(3, VIEW.items[0].at))).toBeTruthy()
-    const part = screen.getByText(WHERE_WORDS.refused).closest("a")
-    expect(part?.getAttribute("search")).toBe('{"place":"refused"}')
+    const part = screen.getByText(PLACE_WORDS.phone).closest("a")
+    expect(part?.getAttribute("search")).toBe('{"place":"phone"}')
     expect(part?.textContent).toContain("2 recordings")
     cleanup()
     render(
       <MyDataRecordings
         onBy={onBy}
         view={VIEW}
-        shows={{ filter: null, picks: { place: "refused" } }}
+        shows={{ filter: "refused" }}
         playing={null}
         unread={[]}
         onPlay={vi.fn()}
@@ -632,7 +647,7 @@ describe("a kind's list as a collection (EDGES, C2642)", () => {
     ]
     const items = VIEW.items.map((item, i) => ({
       ...item,
-      where: "home" as const,
+      place: PLACE.both,
       arrivedAt: `2026-1${String(i % 2)}-29T10:00:00.000Z`,
     }))
     const drawn = (shows: RecordingsView): void => {
@@ -692,10 +707,10 @@ describe("a kind's list as a collection (EDGES, C2642)", () => {
     expect(way(0)).toBeNull()
   })
 
-  it("never says which aren't on this phone, which it can't tell of Studio's (C2790)", () => {
+  it("offers no split by a copy here, which the place says already (C2981)", () => {
     const items = VIEW.items.map((item, i) => ({
       ...item,
-      where: "home" as const,
+      place: PLACE.both,
       plays: i === 0 ? ("here" as const) : ("home" as const),
     }))
     render(
@@ -717,7 +732,7 @@ describe("a kind's list as a collection (EDGES, C2642)", () => {
       ...copy,
       id: `copy-${String(i)}`,
       at: `2026-10-0${String(i * 4)}T10:00:00.000Z`,
-      where: "home" as const,
+      place: PLACE.both,
       plays: "here" as const,
       arrivedAt: null,
       refused: null,
@@ -726,7 +741,8 @@ describe("a kind's list as a collection (EDGES, C2642)", () => {
     const listed = copies.map((item, i) => ({
       ...item,
       id: `listed-${String(i)}`,
-      where: i === 0 ? ("home" as const) : ("aside" as const),
+      place: i === 0 ? PLACE.both : PLACE.checking,
+      aside: i === 1,
       arrivedAt: `2026-10-0${String((i + 1) * 4)}T12:00:00.000Z`,
     }))
     const drawn = (
@@ -762,15 +778,15 @@ describe("a kind's list as a collection (EDGES, C2642)", () => {
     const { arrived, place } = MY_DATA.figure.by
     const partly = { home: "read", items: listed } as const
     drawn({}, partly)
+    // Where each is, this phone can say of them all.
     expect(screen.queryByText(arrived)).toBeNull()
-    expect(screen.queryByText(place)).toBeNull()
-    // Home having listed them all, it can say both.
+    // Home having listed them all, it can say when each reached it too.
     drawn({}, { ...partly, copies: [] })
     expect(screen.getByText(arrived)).toBeTruthy()
     expect(screen.getByText(place)).toBeTruthy()
     // What only home's list says is never a none of this phone's.
     for (const picks of [
-      { place: "aside" },
+      { place: "home" },
       { arrived: "2026-10-26" },
     ] as const) {
       drawn(picks)
@@ -788,7 +804,7 @@ describe("a kind's list as a collection (EDGES, C2642)", () => {
           ...VIEW,
           items: VIEW.items.map((item) => ({
             ...item,
-            where: "home" as const,
+            place: PLACE.both,
             refused: null,
             deletable: true,
           })),
@@ -928,7 +944,7 @@ describe("deleting from a kind's list (MD3)", () => {
     render(
       <MyDataRecordings
         onBy={vi.fn()}
-        view={kindOf("studio", "studio", HOME, [], NOW)}
+        view={kindOf("studio", "studio", HOME, read(), NOW)}
         playing={null}
         unread={[]}
         onPlay={vi.fn()}
@@ -967,7 +983,7 @@ describe("deleting from a kind's list (MD3)", () => {
     render(
       <MyDataRecordings
         onBy={vi.fn()}
-        view={kindOf("interview", "interview", home, [], NOW)}
+        view={kindOf("interview", "interview", home, read(), NOW)}
         playing={null}
         unread={[]}
         onPlay={vi.fn()}
@@ -978,7 +994,11 @@ describe("deleting from a kind's list (MD3)", () => {
     screen.getByText(itemWent(at, false, false))
     expect(screen.queryByRole("button", { name: /^Play/ })).toBeNull()
     expect(screen.queryByText(DELETING.row)).toBeNull()
-    expect(screen.queryByText(itemWhere("home", 2048))).toBeNull()
+    expect(
+      screen.queryByText(
+        itemWhere({ place: PLACE.home, aside: false, bytes: 2048 })
+      )
+    ).toBeNull()
   })
 
   it("offers Delete… on what home marks deletable, opening the sheet on it, and Select on several until it is cancelled", () => {
@@ -986,7 +1006,7 @@ describe("deleting from a kind's list (MD3)", () => {
     const kind = (home: HomeReading): JSX.Element => (
       <MyDataRecordings
         onBy={vi.fn()}
-        view={kindOf("studio", "studio", home, [], NOW)}
+        view={kindOf("studio", "studio", home, read(), NOW)}
         playing={null}
         unread={[]}
         onPlay={vi.fn()}
@@ -1021,7 +1041,7 @@ describe("deleting from a kind's list (MD3)", () => {
     render(
       <MyDataRecordings
         onBy={vi.fn()}
-        view={kindOf("studio", "studio", DELETABLE, [], NOW)}
+        view={kindOf("studio", "studio", DELETABLE, read(), NOW)}
         playing={null}
         onPlay={vi.fn()}
         onStop={vi.fn()}
@@ -1037,7 +1057,7 @@ describe("deleting from a kind's list (MD3)", () => {
     render(
       <MyDataRecordings
         onBy={vi.fn()}
-        view={kindOf("studio", "studio", DELETABLE, [], NOW)}
+        view={kindOf("studio", "studio", DELETABLE, read(), NOW)}
         playing={null}
         onPlay={vi.fn()}
         onStop={vi.fn()}
@@ -1053,7 +1073,7 @@ describe("deleting from a kind's list (MD3)", () => {
     render(
       <MyDataRecordings
         onBy={vi.fn()}
-        view={kindOf("reflection", "reflection", DELETABLE, [], NOW)}
+        view={kindOf("reflection", "reflection", DELETABLE, read(), NOW)}
         playing={null}
         onPlay={vi.fn()}
         onStop={vi.fn()}
@@ -1077,7 +1097,7 @@ describe("deleting from a kind's list (MD3)", () => {
         ],
       },
     }
-    const view = kindOf("reflection", "reflection", home, [], NOW)
+    const view = kindOf("reflection", "reflection", home, read(), NOW)
     const first = view.items.find((item) => item.id === "t1")
     if (first === undefined) throw new Error("t1's row")
     const use: TakeUse = {
@@ -1116,7 +1136,7 @@ describe("deleting from a kind's list (MD3)", () => {
     render(
       <MyDataRecordings
         onBy={vi.fn()}
-        view={kindOf("reflection", "reflection", DELETABLE, [], NOW)}
+        view={kindOf("reflection", "reflection", DELETABLE, read(), NOW)}
         playing={null}
         unread={[]}
         onPlay={vi.fn()}
@@ -1137,7 +1157,7 @@ describe("deleting from a kind's list (MD3)", () => {
     render(
       <MyDataRecordings
         onBy={vi.fn()}
-        view={kindOf("reflection", "reflection", DELETABLE, [], NOW)}
+        view={kindOf("reflection", "reflection", DELETABLE, read(), NOW)}
         playing={null}
         unread={[]}
         onPlay={vi.fn()}

@@ -19,7 +19,8 @@ const WORDS: ReadonlyArray<HomeWord> = [
   { says: "not-yet", until: "paired" },
   { says: "not-yet", until: "sent" },
   { says: "not-yet", until: "newer-home" },
-  { says: "refused", because: "It is longer than home keeps." },
+  { says: "not-yet", until: null },
+  { says: "refused", because: "it's longer than home keeps." },
   { says: "refused", because: null },
   { says: "unread" },
 ]
@@ -100,19 +101,28 @@ describe("where a record is", () => {
     ).toBe(false)
   })
 
-  it("has words of its own for each place, and a reason for all but Checking", () => {
+  it("has words of its own for each place, and a reason for all but Checking and one waiting on nothing known", () => {
     expect(new Set(Object.values(PLACE_WORDS)).size).toBe(PLACES.length)
     for (const { place } of EVERY) {
       expect(placeSaid(place)).toBe(PLACE_WORDS[place.at])
-      expect(placeWhy(place) === null).toBe(place.at === "checking")
+      const unsaid =
+        place.at === "checking" ||
+        (place.at === "phone" &&
+          place.why.says === "not-yet" &&
+          place.why.until === null)
+      expect(placeWhy(place) === null).toBe(unsaid)
     }
   })
 
   it("gives home's own reason for one it didn't take", () => {
     expect(
       placeWhy(
-        placeOf({ says: "refused", because: "Too long." }, true, () => null)
+        placeOf(
+          { says: "refused", because: "it's too long." },
+          true,
+          () => null
+        )
       )
-    ).toBe("Home didn't take it. Too long.")
+    ).toBe("Home didn't take it, because it's too long.")
   })
 })

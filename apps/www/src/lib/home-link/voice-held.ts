@@ -4,6 +4,8 @@
  * take, and so a cap refuses a new one only for those home doesn't hold.
  * Letting their audio go is `./voice-let-go`'s (LG1).
  */
+import type { HomeWord } from "@some-ui/core-utils"
+import { assertNever } from "@some-ui/core-utils"
 import type { HomeHolds, TakeKept } from "@some-ui/voice-capture"
 import { ON_PHONE } from "@some-ui/voice-capture"
 
@@ -97,6 +99,39 @@ export function voiceKept(id: string): TakeKept {
     id,
     now.kind === "paired" ? now.id : null
   )
+}
+
+/**
+ * What home has told this phone of recording `id` (#4348, C2980):
+ * `voiceKept`'s word, and what one home doesn't have waits for.
+ */
+export function homeWord(id: string): HomeWord {
+  const kept = voiceKept(id)
+  const under = pairing().kind
+  const until = under === "unpaired" ? ("paired" as const) : null
+  switch (kept.place) {
+    case "home": {
+      return { says: "has", since: kept.since }
+    }
+    case "going": {
+      return { says: "going" }
+    }
+    case "refused": {
+      return { says: "refused", because: voiceRefusal(id)?.why ?? null }
+    }
+    case "phone": {
+      return { says: "not-yet", until }
+    }
+    case "unknown": {
+      // Once the pairing is known, what's left is another home's word.
+      return under === "reading"
+        ? { says: "unread" }
+        : { says: "not-yet", until }
+    }
+    default: {
+      return assertNever(kept)
+    }
+  }
 }
 
 /**

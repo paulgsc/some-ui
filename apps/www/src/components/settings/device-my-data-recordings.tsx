@@ -65,7 +65,7 @@ import {
   widerView,
 } from "@/lib/my-data/collection"
 import type { KindView, PhoneRead } from "@/lib/my-data/model"
-import { growthOf, isOnHome } from "@/lib/my-data/model"
+import { growthOf } from "@/lib/my-data/model"
 import {
   DELETING,
   figureLine,
@@ -75,8 +75,8 @@ import {
   itemName,
   itemWent,
   itemWhere,
+  itemWhy,
   MY_DATA,
-  refusedBecause,
   recordingsCount,
   unreadLine,
   weekOf,
@@ -86,7 +86,7 @@ import type { TakeUses } from "@/lib/take-uses"
 import { phoneTakeUses, unreadOf, usesOfTake } from "@/lib/take-uses"
 import { ReceiptLink } from "@/components/said-for-link"
 import { UseMark } from "@/components/take-uses"
-import { WHERE_FILL } from "./device-my-data-charts"
+import { placeFill } from "./device-my-data-charts"
 import { DeleteSheetView, useDeleting } from "./device-my-data-delete"
 import {
   Status,
@@ -106,7 +106,8 @@ const RecordingBody = ({
   /** While it is a checkbox, which says nothing of playing it. */
   selecting: boolean
 }): JSX.Element => {
-  const heard = heardLine(item.heard, item.where)
+  const heard = heardLine(item)
+  const why = selecting && item.plays === "none" ? null : itemWhy(item)
   return (
     <>
       {heard === null ? null : (
@@ -130,25 +131,18 @@ const RecordingBody = ({
       {item.wentAt === null ? (
         <span className="text-muted-foreground flex items-center gap-1.5 text-xs">
           <span
-            className={`${WHERE_FILL[item.where]} size-2 shrink-0 rounded-full`}
+            className={`${placeFill(item.place)} size-2 shrink-0 rounded-full`}
             aria-hidden
           />
-          {itemWhere(item.where, item.bytes)}
+          {itemWhere(item)}
         </span>
       ) : (
         <span className="text-muted-foreground block text-xs">
-          {itemWent(item.wentAt, item.plays === "here", item.where === "aside")}
+          {itemWent(item.wentAt, item.plays === "here", item.aside)}
         </span>
       )}
-      {item.refused?.why == null ? null : (
-        <span className="text-muted-foreground block text-xs">
-          {refusedBecause(item.refused)}
-        </span>
-      )}
-      {item.plays === "none" && item.wentAt === null && !selecting ? (
-        <span className="text-muted-foreground block text-xs">
-          {MY_DATA.kind.noPlay}
-        </span>
+      {item.wentAt === null && why !== null ? (
+        <span className="text-muted-foreground block text-xs">{why}</span>
       ) : null}
     </>
   )
@@ -216,14 +210,13 @@ const MadeOf = ({
   view: RecordingsView
   by: PartName | undefined
   onBy: (by: PartName) => void
-  /** Home has said when each of them reached it, and which it set aside. */
+  /** Home has said when each of them reached it. */
   homeRead: boolean
 }): JSX.Element | null => {
-  // A copy home hasn't listed doesn't say when it reached home, or whether
-  // it was set aside there.
+  // A copy home hasn't listed doesn't say when it reached home.
   const groups = apartBy(figures, records, view)
     .filter((name) => name !== "copy")
-    .filter((name) => homeRead || (name !== "arrived" && name !== "place"))
+    .filter((name) => homeRead || name !== "arrived")
   const group = groups.find((name) => name === by) ?? groups.at(0)
   if (group === undefined) return null
   const room = roomOf(figures, view)
@@ -273,8 +266,9 @@ const AT_ONCE = 30
 const phoneAlone = (view: RecordingsView): boolean =>
   ofCopies(view) ||
   view.filter === "notHome" ||
+  view.filter === "refused" ||
   view.picks?.arrived === NOT_ARRIVED ||
-  (view.picks?.place != null && !isOnHome(view.picks.place))
+  view.picks?.place === "phone"
 
 /** The views whose recordings are all home's, which this phone can't count alone. */
 const homesAlone = (view: RecordingsView): boolean => {
@@ -282,7 +276,8 @@ const homesAlone = (view: RecordingsView): boolean => {
   return (
     !ofCopies(view) &&
     (filter === "onHome" ||
-      (picks?.place != null && isOnHome(picks.place)) ||
+      filter === "aside" ||
+      picks?.place === "home" ||
       (picks?.arrived != null && picks.arrived !== NOT_ARRIVED))
   )
 }
@@ -559,7 +554,7 @@ const RecordingsList = ({
     of,
     state.page.at === "recordings" ? state.page.of : null,
     state.home,
-    state.phone?.notes ?? [],
+    state.phone,
     // oxlint-disable-next-line react/purity -- the clock read at render on purpose; Oxlint's port counts `new Date()`, which eslint-plugin-react-hooks did not (C2193)
     new Date(),
     sources,

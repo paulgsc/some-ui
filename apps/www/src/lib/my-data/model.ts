@@ -8,20 +8,25 @@
  *   their room, how many were set aside and since when, what reached home
  *   each week, and a kind's newest. Nothing is counted twice: a recording
  *   home holds is home's, wherever else a copy still sits.
- * - **This phone's side** is what home doesn't hold yet: each recording
- *   still here that home hasn't said it holds, going home while its copy
- *   waits and the phone is paired, not known yet while the pairing record
- *   is read, otherwise only on this phone (as every screen's row says it,
- *   `lib/home-link/voice-held`'s `voiceKept`).
+ * - **This phone's side** is each recording still here, with what home has
+ *   said of it (`lib/home-link/voice-held`'s `homeWord`) and the rule that
+ *   keeps it here. Where a recording is comes from the two sides together
+ *   (`@some-ui/core-utils`' `placeOf`, #4348), and one of a store not opened
+ *   yet is still being checked, since it may have a copy here.
  * - **The record kept for good** is home's count of it too
  *   (`GET /subjects/me/kept`, `./record`), read beside the recordings' on
  *   the overview.
  * - **Read only.** Nothing here sends, keeps or lets go of anything.
  */
-import type { HomeAnswer } from "@some-ui/core-utils"
-import { readAs } from "@some-ui/core-utils"
+import type {
+  HomeAnswer,
+  HomeWord,
+  Keeps,
+  PlaceName,
+  RecordPlace,
+} from "@some-ui/core-utils"
+import { overstays, placeOf, readAs } from "@some-ui/core-utils"
 import type { LibraryTake } from "@some-ui/soundbites"
-import type { TakePlace } from "@some-ui/voice-capture"
 import { z } from "zod"
 
 import type { AboutSources, SaidFor } from "@/lib/take-about/model"
@@ -160,15 +165,11 @@ export type PhoneNote = {
   /** When it was recorded, ISO 8601. */
   readonly at: string
   readonly bytes: number
-  /**
-   * Where it is kept, as every screen's row says it (MIC3): `home` once
-   * home has said it holds it, and so is counted on home's side; `going`
-   * while it waits to go home on a paired phone; `refused` once home said
-   * it won't take it, until it is tried again; `unknown` while the
-   * pairing record is read (#3152), so not yet counted as either.
-   */
-  readonly place: TakePlace
-  /** Why home didn't take it, for one whose place is `refused` (#3975). */
+  /** What home has said of it; `unread` while the pairing record is read (#3152). */
+  readonly word: HomeWord
+  /** The rule that keeps its copy here once home has it; null for none. */
+  readonly keeps: Keeps | null
+  /** Why home didn't take it, for one it refused (#3975). */
   readonly refused?: Refused
 }
 
@@ -192,22 +193,29 @@ export type PhoneRead = {
   readonly unread: ReadonlyArray<"studio" | "soundbite">
 }
 
-/** Where a recording is kept, as the page says it. */
-export type Where = "home" | "aside" | "going" | "refused" | "phone" | "unknown"
+/** Where a recording on this phone is, by home's word of it. */
+export const placeHere = ({
+  word,
+  keeps,
+}: Pick<PhoneNote, "word" | "keeps">): RecordPlace =>
+  placeOf(word, true, () => keeps)
 
-/** The order the parts of "where" are drawn and listed: furthest from home first. */
-export const WHERE_ORDER: ReadonlyArray<Where> = [
-  "unknown",
-  "phone",
-  "refused",
-  "going",
-  "home",
-  "aside",
-]
+/** Whether a copy of one of home's `of` is on this phone; null while the store that would say isn't open. */
+const hereOf = (
+  phone: PhoneRead | null,
+  of: Of,
+  copy: PhoneNote | undefined
+): boolean | null =>
+  phone === null || phone.unread.some((store) => store === of)
+    ? null
+    : copy !== undefined
 
-/** Whether a recording kept there is on home. */
-export const isOnHome = (where: Where): boolean =>
-  where === "home" || where === "aside"
+/** Whether home has it: on its list, or said so to this phone. */
+export const isOnHome = ({
+  arrivedAt,
+  place,
+}: Pick<KindItem, "arrivedAt" | "place">): boolean =>
+  arrivedAt !== null || place.at === "both"
 
 /** One kind's line: how many, how much room, since when. */
 type KindLine = {
@@ -232,6 +240,8 @@ export type Overview = {
   readonly home: HomeReading["kind"]
   /** Bytes of recordings home keeps; null until home answered. */
   readonly homeBytes: number | null
+  /** How many recordings home keeps; 0 until home answered. */
+  readonly homeCount: number
   /** Bytes of recordings on this phone home doesn't hold yet. */
   readonly phoneBytes: number
   /** How many recordings, on home and on this phone, counted once. */
@@ -240,7 +250,12 @@ export type Overview = {
   readonly kinds: ReadonlyArray<KindLine>
   /** Home's room week by week, oldest first; empty until home answered. */
   readonly growth: ReadonlyArray<GrowthWeek>
-  readonly where: Readonly<Record<Where, number>>
+  /** How many are in each place; together, `recordings`. */
+  readonly places: Readonly<Record<PlaceName, number>>
+  /** How many of home's were set aside, whatever place each is in. */
+  readonly aside: number
+  /** How many copies are still here with no rule to keep them (#4348). */
+  readonly overstay: number
 }
 
 /** The most weeks the growth chart shows: a quarter. */
@@ -301,11 +316,14 @@ const earlier = (a: string, b: string): string =>
 /** What the page shows, from home's reading and this phone's recordings. */
 export function overviewOf(
   home: HomeReading,
-  phone: ReadonlyArray<PhoneNote>,
+  phone: PhoneRead | null,
   now: Date
 ): Overview {
   const kept = home.kind === "read" ? home.kept : null
-  const waiting = phone.filter((note) => note.place !== "home")
+  const mine = phone?.notes ?? []
+  const lacked = mine.filter((note) => note.word.says !== "has")
+  // Home's count has those it holds; with none, the copies here are counted.
+  const waiting = kept === null ? mine : lacked
   const lines = new Map<Of, KindLine>()
   for (const kind of kept?.kinds ?? [])
     lines.set(kind.of, {
@@ -325,10 +343,11 @@ export function overviewOf(
             notes: 1,
             bytes: note.bytes,
             since: note.at,
-            phoneOnly: true,
+            phoneOnly: note.word.says !== "has",
           }
         : {
             ...line,
+            phoneOnly: line.phoneOnly && note.word.says !== "has",
             notes: line.notes + 1,
             bytes: line.bytes + note.bytes,
             since: earlier(line.since, note.at),
@@ -337,26 +356,42 @@ export function overviewOf(
   }
   const onHome = (kept?.kinds ?? []).reduce((n, k) => n + k.notes, 0)
   const aside = (kept?.kinds ?? []).reduce((n, k) => n + k.setAside, 0)
-  const count = (place: TakePlace): number =>
-    waiting.filter((note) => note.place === place).length
+  const places: Record<PlaceName, number> = {
+    checking: 0,
+    gone: 0,
+    phone: 0,
+    sent: 0,
+    both: 0,
+    home: 0,
+  }
+  for (const note of waiting) places[placeHere(note).at] += 1
+  for (const { of, notes } of kept?.kinds ?? []) {
+    if (hereOf(phone, of, undefined) === null) {
+      places.checking += notes
+      continue
+    }
+    const copies = mine.filter(
+      (note) => note.of === of && note.word.says === "has"
+    ).length
+    // Home's own count says how many there are, whatever this phone last heard.
+    const both = Math.min(notes, copies)
+    places.both += both
+    places.home += notes - both
+  }
   return {
     home: home.kind,
     homeBytes:
       kept === null ? null : kept.kinds.reduce((n, k) => n + k.bytes, 0),
-    phoneBytes: waiting.reduce((n, note) => n + note.bytes, 0),
+    phoneBytes: lacked.reduce((n, note) => n + note.bytes, 0),
+    homeCount: onHome,
     recordings: onHome + waiting.length,
     kinds: [...lines.values()].sort(
       (a, b) => b.bytes - a.bytes || KINDS.indexOf(a.of) - KINDS.indexOf(b.of)
     ),
     growth: kept === null ? [] : growthOf(kept.weeks, now),
-    where: {
-      home: onHome - aside,
-      aside,
-      going: count("going"),
-      refused: count("refused"),
-      phone: count("phone"),
-      unknown: count("unknown"),
-    },
+    places,
+    aside,
+    overstay: mine.filter((note) => overstays(placeHere(note))).length,
   }
 }
 
@@ -390,7 +425,9 @@ export type KindItem = {
   /** When it reached home, ISO 8601; null for one home doesn't hold. */
   readonly arrivedAt: string | null
   readonly bytes: number
-  readonly where: Where
+  readonly place: RecordPlace
+  /** Home was told it was set aside. */
+  readonly aside: boolean
   readonly plays: PlaysFrom
   /** How long it is, in milliseconds, once home heard it; else null. */
   readonly durationMs: number | null
@@ -427,9 +464,9 @@ export type KindView = {
   /** Newest first: this phone's, and home's as far as they were read. */
   readonly items: ReadonlyArray<KindItem>
   /**
-   * The copies on this phone of recordings home holds that home's list
-   * hasn't said, while it isn't whole: away from home, they are here all the
-   * same. Only a view of what is on this phone counts them (`recordsOf`).
+   * The copies on this phone of recordings home holds that home's list,
+   * read only in part, hasn't said. Only a view of what is on this phone
+   * counts them (`recordsOf`). With home not read they are in `items`.
    */
   readonly copies: ReadonlyArray<KindItem>
 }
@@ -606,12 +643,12 @@ export function kindOf(
   of: Of | null,
   listed: Of | null,
   home: HomeReading,
-  phone: ReadonlyArray<PhoneNote>,
+  phone: PhoneRead | null,
   now: Date,
   about: AboutSources = NO_SOURCES,
   every: EveryNote | null = null
 ): KindView {
-  const held =
+  const list =
     home.kind === "read"
       ? homeNotesOf(
           of,
@@ -619,24 +656,33 @@ export function kindOf(
           every
         )
       : { notes: [], whole: false }
-  const homeList = held.notes
+  const homeList = list.notes
   const onList = new Set(homeList.map((note) => note.id))
   // A recording home lists is home's, whatever this phone last heard.
-  const known = phone.map((note) =>
-    onList.has(note.id) ? { ...note, place: "home" as const } : note
+  const known = (phone?.notes ?? []).map((note): PhoneNote =>
+    onList.has(note.id) && note.word.says !== "has"
+      ? { ...note, word: { says: "has", since: null } }
+      : note
   )
-  const lines = overviewOf(home, known, now).kinds.filter(
-    (kind) => of === null || kind.of === of
-  )
+  const lines = overviewOf(
+    home,
+    phone === null ? null : { ...phone, notes: known },
+    now
+  ).kinds.filter((kind) => of === null || kind.of === of)
   const mine = known.filter((note) => of === null || note.of === of)
-  const here = new Set(mine.map((note) => note.id))
+  const here = new Map(mine.map((note) => [note.id, note]))
   const fromHome = homeList.map((note): KindItem => ({
     id: note.id,
     of: note.of,
     at: note.recordedAt,
     arrivedAt: note.storedAt,
     bytes: note.size,
-    where: note.setAsideAt === null ? "home" : "aside",
+    place: placeOf(
+      { says: "has", since: note.storedAt },
+      hereOf(phone, note.of, here.get(note.id)),
+      () => here.get(note.id)?.keeps ?? null
+    ),
+    aside: note.setAsideAt !== null,
     plays: playsFrom(here.has(note.id), note.playsBack),
     durationMs: note.durationMs,
     heard: heardOf(note),
@@ -651,30 +697,33 @@ export function kindOf(
     at: note.at,
     arrivedAt: null,
     bytes: note.bytes,
-    where: note.place,
+    place: placeHere(note),
+    aside: false,
     plays: "here",
     durationMs: null,
-    heard: { kind: note.place === "home" ? "unsaid" : "notYet" },
+    heard: { kind: note.word.says === "has" ? "unsaid" : "notYet" },
     // Only home's word makes a recording deletable: one home doesn't hold
     // is a draft, deleted where it was made.
     deletable: false,
     wentAt: null,
-    refused: note.place === "refused" ? (note.refused ?? null) : null,
+    refused: note.word.says === "refused" ? (note.refused ?? null) : null,
     saidFor: saidFor(note.id, about),
   })
-  const fromPhone = mine.filter((note) => note.place !== "home").map(ownItem)
+  const held = mine
+    .filter((note) => note.word.says === "has" && !onList.has(note.id))
+    .map(ownItem)
+  const fromPhone = [
+    ...mine.filter((note) => note.word.says !== "has").map(ownItem),
+    ...(home.kind === "read" ? [] : held),
+  ]
   return {
     of,
     home: home.kind,
     notes: lines.reduce((n, line) => n + line.notes, 0),
-    whole: held.whole,
+    whole: list.whole,
     items: [...fromHome, ...fromPhone].sort(
       (a, b) => Date.parse(b.at) - Date.parse(a.at)
     ),
-    copies: held.whole
-      ? []
-      : mine
-          .filter((note) => note.place === "home" && !onList.has(note.id))
-          .map(ownItem),
+    copies: home.kind !== "read" || list.whole ? [] : held,
   }
 }

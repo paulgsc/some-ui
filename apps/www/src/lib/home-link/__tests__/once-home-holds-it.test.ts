@@ -25,6 +25,7 @@ import { deletedHere } from "@/lib/home-link/deleted-here"
 import { candidates } from "@/lib/home-link/voice-candidates"
 import { tellWhereKept } from "@/lib/home-link/voice-held"
 import {
+  keptHereBy,
   letGoDeleted,
   letGoDeletedHere,
   letGoHeld,
@@ -684,4 +685,24 @@ describe("DHG1: a recording deleted for good that its store couldn't let go of",
       )
     }
   )
+})
+
+describe("a copy still here of what home has (#4348)", () => {
+  it("leaves soon until a let-go that knew home has it ended, and has no rule after", async () => {
+    fakes.held = ["stuck"]
+    const before = keptHereBy()
+    letGoHeld()
+    await vi.waitFor(() => {
+      expect(keptHereBy()({ of: "lens", id: "stuck" })).toBeNull()
+    })
+    // One read before that let-go ended isn't said to have stayed.
+    expect(before({ of: "lens", id: "stuck" })).toBe("leaving")
+    expect(keptHereBy()({ of: "lens", id: "newer" })).toBe("leaving")
+    // Their stores aren't handed in here, so their copies weren't tried.
+    expect(keptHereBy()({ of: "studio", id: "stuck" })).toBe("leaving")
+    expect(keptHereBy()({ of: "soundbite", id: "stuck" })).toBe("leaving")
+    expect(keptHereBy()({ of: "lens", id: "stuck", keeps: "drive" })).toBe(
+      "drive"
+    )
+  })
 })

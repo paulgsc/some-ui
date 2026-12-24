@@ -26,9 +26,9 @@ export type HomeWord =
   | { readonly says: "lost" }
   /** Not yet: it goes on its own while this phone is paired. */
   | { readonly says: "going" }
-  /** Not yet, and nothing takes it there until something changes. */
-  | { readonly says: "not-yet"; readonly until: Until }
-  /** Home didn't take it, and why, in the person's terms; null when home gave no reason. */
+  /** Not yet, and nothing takes it there until something changes; null when this phone doesn't know of anything. */
+  | { readonly says: "not-yet"; readonly until: Until | null }
+  /** Home didn't take it, and why, as a clause ("it's longer than home keeps."); null when home gave no reason. */
   | { readonly says: "refused"; readonly because: string | null }
   /** This phone is still reading what home said. */
   | { readonly says: "unread" }
@@ -153,7 +153,7 @@ export const placeSaid = ({ at }: RecordPlace): string => PLACE_WORDS[at]
 export function placeWhy(place: RecordPlace): string | null {
   switch (place.at) {
     case "home": {
-      return "It opens when this phone can reach home."
+      return "This phone can reach it on home's network."
     }
     case "both": {
       return place.keeps === null
@@ -180,18 +180,18 @@ export function placeWhy(place: RecordPlace): string | null {
 
 function phoneWhy(
   why: Extract<RecordPlace, { readonly at: "phone" }>["why"]
-): string {
+): string | null {
   switch (why.says) {
     case "going": {
       return "It goes home on its own."
     }
     case "not-yet": {
-      return UNTIL_WORDS[why.until]
+      return why.until === null ? null : UNTIL_WORDS[why.until]
     }
     case "refused": {
       return why.because === null
         ? "Home didn't take it."
-        : `Home didn't take it. ${why.because}`
+        : `Home didn't take it, because ${why.because}`
     }
     case "lost": {
       return "Home has its sound no more."
