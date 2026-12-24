@@ -15,7 +15,7 @@ import {
 } from "@testing-library/react"
 import { FROZEN_MINUTE } from "@tests/walk/clock-morning"
 import sample from "@tests/walk/clock-morning.json"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { deckShown } from "@/lib/clock/deck-shown"
 import { fold } from "@/lib/clock/fold"
@@ -34,10 +34,6 @@ beforeEach(() => {
     localStorage.setItem(key, value)
   deckShown(FROZEN_MINUTE, CLOCK_POLICY, 0)
 })
-afterEach(() => {
-  cleanup()
-})
-
 /** Now as the phone draws it, re-reading what was kept, as each step does. */
 function show(): void {
   cleanup()

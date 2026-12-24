@@ -3,17 +3,19 @@
  * holds of its own record, drained by `./drain` through the one wiring
  * (`./lanes`): its finished sessions and kept shelf items, its finished
  * LeetType sessions, Studio's sittings and answers, its written
- * reflections (LA16), its asks for the next scene (LA18), the shop's
+ * reflections (LA16), its asks for the next scene (LA18), its sessions' stops
+ * and path counts (`./session-notes`, SS3), the shop's
  * hunches home didn't answer (KP4), the soundbites' records and LeetType's answer notes (`./notes`), and the grammar-lens
  * record (`./lens-record`) and read aloud's (`./korean-record`). Its record moves with the sessions the app has
  * read (React Query's `sessionsKey`), each shelf keep (`onKept`), each write
- * to Studio's projects, each change to the reflections and the asks, each
+ * to Studio's projects, each change to the reflections and the asks, each stop
+ * or count that has settled, each
  * soundbite, lens entry, write read aloud keeps and finished LeetType
  * session as last read
  * (`./practice-reads`) and each change to LeetType's answer notes, so a finished session, a newly kept item, a kept take,
  * a typed reflection, an ask, a soundbite, an answer's note, a lens answer, a read-aloud rep
  * or a LeetType session finishing asks for a run. Its waiting count is the
- * sessions, written reflections, asks, notes, lens entries, finished
+ * sessions, written reflections, asks, stops, counts, notes, lens entries, finished
  * LeetType sessions and Studio's sittings and answers home lacks, and the
  * shop's hunches waiting to be sent again (not those home refused):
  * Studio's time log is read as it is when counted, since nothing tells of a
@@ -30,6 +32,7 @@ import { leetypeNotes, leetypeNotesMoved } from "@/lib/leetype-takes"
 import { sceneAsks } from "@/lib/scene-ask"
 import { reflections } from "@/lib/session-reflection"
 import { useReflections } from "@/lib/session-reflection/use-reflections"
+import { stopsMoved } from "@/lib/session-stop"
 import { onKept } from "@/lib/shelf-client"
 import { hunchOutbox } from "@/lib/shop-home/outbox"
 import { studioKeeping } from "@/lib/studio-keeping"
@@ -50,7 +53,9 @@ import {
   reflectionsGoing,
   studioGoing,
 } from "./going"
+import { homeVersion } from "./home-version"
 import { pairing, useHomeLink } from "./index"
+import { joinKorean, koreanJoinAgain, koreanJoinDue } from "./korean-record"
 import type { Lane, LaneCounts } from "./lanes"
 import { lensToSend } from "./lens-record"
 import type { HomeLinkState } from "./model"
@@ -58,15 +63,69 @@ import { notesOf, notesToSend } from "./notes"
 import { practiceRead, watchPracticeStores } from "./practice-reads"
 import { promptsToSend } from "./prompts"
 import { writtenToSend } from "./reflections"
+import { wireReflectionsHome } from "./reflections-copy"
+import { refusedAgain, shelfAgain } from "./refused-again"
+import { routineReads } from "./routine"
 import type { Sent } from "./sent"
 import { heldCounts, logToSend, heldUnder, sessionsToSend } from "./sent"
+import { onHomeVersion } from "./serves-now"
+import {
+  isNoteHeld,
+  letGoHeldSessionNotes,
+  nameSessionNotes,
+  sessionNoteKey,
+  sessionNotesGoing,
+  sessionNotesOf,
+  sessionNotesRefused,
+  sessionNotesToSend,
+} from "./session-notes"
+import { onShelfRemoval, removalsWaiting, sendRemovals } from "./shelf-removals"
 import type { StudioReport } from "./studio-log"
 import { studioToSend } from "./studio-log"
+import { onHidden } from "./visibility"
 import { holdNotes } from "./voice-held"
 import { letGoHeld } from "./voice-let-go"
 
 function cachedSessions(): ReadonlyArray<SessionRecord> {
-  return queryClient.getQueryData<Array<SessionRecord>>(sessionsKey) ?? []
+  return sessionsRead() ?? []
+}
+
+/** This phone's sessions as the app last read them; null before it has. */
+export const sessionsRead = (): ReadonlyArray<SessionRecord> | null =>
+  queryClient.getQueryData<Array<SessionRecord>>(sessionsKey) ?? null
+
+/** The sessions last named from: the same list names nothing more. */
+let namedFrom: ReadonlyArray<SessionRecord> | null = null
+
+/**
+ * Names the sessions of what is noted around them, paired or not, as the app
+ * reads the sessions: before one can be deleted, and its start with it.
+ */
+const nameFromSessions = (): void => {
+  const sessions = sessionsRead()
+  if (sessions === null || sessions === namedFrom) return
+  namedFrom = sessions
+  nameSessionNotes(localStorageOrNull(), sessions)
+}
+
+let settled: {
+  readonly moves: number
+  readonly sessions: ReadonlyArray<SessionRecord> | null
+  readonly notes: ReturnType<typeof sessionNotesOf>
+} | null = null
+
+/**
+ * What is noted around `sessions` and has settled (`./session-notes`), read
+ * again only once a note or the list has moved: every move of the lane and
+ * every look at its counts asks.
+ */
+export function settledNotes(
+  sessions: ReadonlyArray<SessionRecord> | null
+): ReturnType<typeof sessionNotesOf> {
+  const moves = stopsMoved.getSnapshot()
+  if (settled?.moves !== moves || settled.sessions !== sessions)
+    settled = { moves, sessions, notes: sessionNotesOf(sessions) }
+  return settled.notes
 }
 
 /** The sessions list's key and every key under it, as React Query hashes them. */
@@ -74,7 +133,11 @@ const SESSIONS_HASH = JSON.stringify(sessionsKey).slice(0, -1)
 const isSessionsQuery = (hash: string): boolean =>
   hash.startsWith(SESSIONS_HASH)
 
+/** Moves with each keep, and each removal for home to hear of. */
 let shelfKeeps = 0
+onShelfRemoval(() => {
+  shelfKeeps += 1
+})
 onKept(() => {
   shelfKeeps += 1
 })
@@ -85,12 +148,16 @@ export const practiceLane: Lane = {
     const storage = localStorageOrNull()
     return drainHome(send, {
       read: readPhone,
+      sendRemovals: (call, report) =>
+        sendRemovals(call, report, storage, pairing),
       logGoing: () => logGoing(pairing, storage),
       studioGoing: () => studioGoing(pairing, storage),
       reflectionsGoing: () => reflectionsGoing(pairing, storage),
       letGoHeld: letGoHeldReflections,
       promptsGoing: () => promptsGoing(pairing, storage),
       letGoHeldPrompts,
+      sessionNotesGoing: (local) => sessionNotesGoing(pairing, storage, local),
+      letGoHeldSessionNotes,
       hunchesGoing: hunchOutbox.going,
       hunchesAnswered: hunchOutbox.answered,
       notesGoing: () => notesGoing(pairing, storage),
@@ -101,6 +168,12 @@ export const practiceLane: Lane = {
       },
       lensGoing: () => lensGoing(pairing, storage),
       koreanGoing: () => koreanGoing(pairing, storage),
+      ...(koreanJoinDue(pairing)
+        ? {
+            joinKorean: (call, report, sent) =>
+              joinKorean(call, report, storage, sent),
+          }
+        : {}),
       pairing,
       storage,
     })
@@ -109,14 +182,19 @@ export const practiceLane: Lane = {
     fnv1a(
       [
         shelfKeeps,
+        shelfAgain.getSnapshot(),
+        refusedAgain.getSnapshot(),
         practiceRead.getSnapshot().studioWrites,
         ...cachedSessions().map((s) => `${s.id}@${s.updatedAt}`),
         ...reflections.getSnapshot().kept.map((r) => `${r.id}@${r.createdAt}`),
+        ...settledNotes(sessionsRead()).map(
+          (note) => `${sessionNoteKey(note)}@${note.as}`
+        ),
         ...sceneAsks
           .kept()
           .map((p) => `${p.stamp}@${p.held === true ? "held" : "kept"}`),
         ...hunchOutbox.going().map((h) => `hunch:${h.hunch}`),
-        // A note never changes on the phone (`./notes`), so its id says it.
+        // What was noted never changes on the phone (`./notes`), so its id says it.
         ...practiceRead.getSnapshot().bites.map((b) => `bite:${b.id}`),
         ...leetypeNotes().map((n) => `note:${n.id}`),
         practiceRead.getSnapshot().lensAsIs,
@@ -126,23 +204,45 @@ export const practiceLane: Lane = {
     ),
   subscribe(listener): () => void {
     const unsubscribeShelf = onKept(listener)
+    const unsubscribeRemovals = onShelfRemoval(listener)
+    const unsubscribeAgain = shelfAgain.subscribe(listener)
+    const unsubscribeRefused = refusedAgain.subscribe(listener)
+    const unsubscribeNoted = stopsMoved.subscribe(listener)
     const unsubscribeReflections = reflections.subscribe(listener)
     const unsubscribeAsks = sceneAsks.subscribe(listener)
     const unsubscribeHunches = hunchOutbox.subscribe(listener)
+    // A hunch another version of home refused goes again (RFA1).
+    const version = homeVersion()
+    if (version !== null) hunchOutbox.homeIs(version)
+    const unsubscribeVersion = onHomeVersion((now) => {
+      hunchOutbox.homeIs(now)
+    })
     const unsubscribeNotes = leetypeNotesMoved.subscribe(listener)
     const unsubscribeRead = practiceRead.subscribe(listener)
     const stopReads = watchPracticeStores()
+    const stopHidden = onHidden(koreanJoinAgain)
+    wireReflectionsHome()
+    sceneAsks.fromHome(routineReads())
     const unsubscribeCache = queryClient.getQueryCache().subscribe((event) => {
-      if (isSessionsQuery(event.query.queryHash)) listener()
+      if (!isSessionsQuery(event.query.queryHash)) return
+      nameFromSessions()
+      listener()
     })
+    nameFromSessions()
     return () => {
       unsubscribeShelf()
+      unsubscribeRemovals()
+      unsubscribeAgain()
+      unsubscribeRefused()
+      unsubscribeNoted()
       unsubscribeReflections()
       unsubscribeAsks()
       unsubscribeHunches()
+      unsubscribeVersion()
       unsubscribeNotes()
       unsubscribeRead()
       stopReads()
+      stopHidden()
       unsubscribeCache()
     }
   },
@@ -151,9 +251,15 @@ export const practiceLane: Lane = {
     const { data: sessions } = useSessions()
     const held = heldByHome(link)
     const { kept } = useReflections()
+    // Read again when what home refused goes again (RFA1).
+    useSyncExternalStore(shelfAgain.subscribe, shelfAgain.getSnapshot)
     // Read again whenever an ask is kept or let go.
     useSyncExternalStore(sceneAsks.subscribe, sceneAsks.getSnapshot)
     const asked = sceneAsks.kept()
+    // Read again whenever a stop, a count or a refusal of one moves.
+    useSyncExternalStore(refusedAgain.subscribe, refusedAgain.getSnapshot)
+    useSyncExternalStore(stopsMoved.subscribe, stopsMoved.getSnapshot)
+    const around = settledNotes(sessions ?? null)
     // Read again whenever what `./practice-reads` last read moves.
     const { bites, lens, leetype, studioReports } = useSyncExternalStore(
       practiceRead.subscribe,
@@ -169,9 +275,19 @@ export const practiceLane: Lane = {
       hunchOutbox.subscribe,
       () => hunchOutbox.going().length
     )
+    const hunchesRefused = useSyncExternalStore(
+      hunchOutbox.subscribe,
+      () => hunchOutbox.refused().length
+    )
     const counts =
       held === null
-        ? { sessions: 0, shelf: 0, refused: 0, reflections: 0, prompts: 0 }
+        ? {
+            sessions: 0,
+            shelf: 0,
+            refused: 0,
+            reflections: 0,
+            prompts: 0,
+          }
         : heldCounts(held)
     return {
       held: {
@@ -179,18 +295,30 @@ export const practiceLane: Lane = {
         shelf: counts.shelf,
         reflections: counts.reflections,
         prompts: counts.prompts,
+        // Some leave this phone once home holds them, so how many home has
+        // isn't known here, only whether it has any.
+        ...(held !== null && Object.values(held.sessionNotes).some(isNoteHeld)
+          ? {}
+          : { sessionNotes: 0 }),
       },
-      refused: { shelf: counts.refused },
+      refused: {
+        shelf: counts.refused,
+        hunches: hunchesRefused,
+        sessionNotes:
+          held === null ? 0 : sessionNotesRefused(around, held).length,
+      },
       waiting:
         (sessions === undefined ? 0 : sessionsWaiting(sessions, link)) +
         (held === null
           ? 0
           : writtenToSend(kept, held).length +
             promptsToSend(asked, held).length +
+            sessionNotesToSend(around, held).length +
             notesToSend(notesOf(bites, leetypeNotes()), held).length +
             lensToSend(lens, held).length +
             logToSend(leetype, held).length +
             studioWaiting(studioReports, held) +
+            removalsWaiting(localStorageOrNull(), held.pairing) +
             hunches),
       hidden: 0,
       pulled: true,

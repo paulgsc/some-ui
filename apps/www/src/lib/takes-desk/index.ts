@@ -84,16 +84,16 @@ type DeskShelf = {
    */
   readonly sweep: () => void
   /**
-   * The takes in their items' view, newest first, each with its audio: null
-   * when it is gone, and `read` false when the shelf could not be read, so
-   * that take, whose audio may still be there, is not counted as gone with
-   * the export. A take a Redo recorded again (D2) or Let go set aside (D3)
-   * is kept and goes home, but is out of what routines read, so it is not
-   * exported.
+   * The takes in their items' view, newest first, each with a read of its
+   * audio, made when it is asked for: null when it is gone, and rejected when
+   * the shelf can't be read, where it may still be. A take a Redo recorded
+   * again (D2) or Let go set aside (D3) is kept and goes home, but is out of
+   * what routines read, so it is not exported.
    */
-  readonly forExport: () => Promise<
-    Array<{ take: Take; audio: Blob | null; read: boolean }>
-  >
+  readonly forExport: () => Array<{
+    take: Take
+    audio: () => Promise<Blob | null>
+  }>
   /**
    * The take kept on `line` at or after `since` (ms since the epoch), the
    * earliest such; null when this phone holds none.
@@ -136,13 +136,10 @@ type DeskShelf = {
    */
   readonly letGoDeleted: (deleted: ReadonlySet<string>) => Promise<void>
   /**
-   * Where a take whose audio is not on this phone is heard from: home's; and
-   * whether home answered that it has no sound for one.
+   * Where a take whose audio is not on this phone is heard from: home's. One
+   * home answers it has no sound for says so by `keptWhere` (OHS1).
    */
-  readonly audioFrom: (
-    back: (id: string) => Promise<Blob | null>,
-    none?: (id: string) => boolean
-  ) => void
+  readonly audioFrom: (back: (id: string) => Promise<Blob | null>) => void
   /** Home has the sound of these no more, though it held them: their rows say so. */
   readonly soundless: (ids: ReadonlyArray<string>) => void
   /**
@@ -325,7 +322,7 @@ function desk<R extends Runtime>(
     // Through the runtime, so a screen showing the takes sees them go.
     drop: (ids) => phone().letGo(ids),
   })
-  /** Those a Play was answered so of, or the list had no room to say it of: for this launch. */
+  /** Those the list had no room to say it of: for this launch. */
   const gone = new Set<string>()
   const takes: DeskList = {
     ...list,
@@ -384,20 +381,11 @@ function desk<R extends Runtime>(
   return {
     phone,
     sweep: () => void audio.sweep(),
-    forExport: (): ReturnType<DeskShelf["forExport"]> => {
-      return Promise.all(
-        takes
-          .read()
-          .filter((take) => inView(take) && sent(take))
-          .map(async (take) => {
-            try {
-              return { take, audio: await sound().get(take.id), read: true }
-            } catch {
-              return { take, audio: null, read: false }
-            }
-          })
-      )
-    },
+    forExport: (): ReturnType<DeskShelf["forExport"]> =>
+      takes
+        .read()
+        .filter((take) => inView(take) && sent(take))
+        .map((take) => ({ take, audio: () => sound().get(take.id) })),
     keptOn: (line, since): string | null => keptOn(takes.read(), line, since),
     kept: () => takes.read().filter(sent),
     held: () =>
@@ -414,21 +402,8 @@ function desk<R extends Runtime>(
     },
     letGo: audio.letGo,
     letGoDeleted: audio.letGoDeleted,
-    audioFrom: (next, none): void => {
-      back = async (id): Promise<Blob | null> => {
-        const blob = await next(id)
-        // Home held it, and answers it has no sound for it now. Not kept: a
-        // home put back can have it again, so the next launch asks anew.
-        if (
-          blob === null &&
-          none?.(id) === true &&
-          where(id).place === "home"
-        ) {
-          gone.add(id)
-          runtime?.recount()
-        }
-        return blob
-      }
+    audioFrom: (next): void => {
+      back = next
     },
     soundless,
     setAsideSent: (id, at) => setAsideWhere(id, at, sent),

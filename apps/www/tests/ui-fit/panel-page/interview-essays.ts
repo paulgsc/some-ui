@@ -6,7 +6,7 @@ import {
 } from "@some-ui/video-render"
 import type { InterviewEssay } from "@some-ui/video-render"
 
-import { edited, grown as grownBy, prose, WORDS_WITH_CODE } from "./grown"
+import { edited, grown as grownBy, once, prose, WORDS_WITH_CODE } from "./grown"
 
 /**
  * The interview essays `../interview-essay-fit.spec.ts` draws (EF2): the
@@ -258,7 +258,7 @@ function growths(
  * grown to the most it accepts, every take and script at length, and every
  * answer and read unheard.
  */
-export function atTheLimit(): ReadonlyArray<InterviewEssay> {
+export const atTheLimit = once((): ReadonlyArray<InterviewEssay> => {
   const base = sample()
   for (const [from] of growths(base))
     if (!accepted(from)) throw new Error("a growth starts from a refused essay")
@@ -271,9 +271,9 @@ export function atTheLimit(): ReadonlyArray<InterviewEssay> {
     edited(base, (e) => longTakes(e, 2400), parse),
     edited(base, unheard, parse),
   ]
-}
+})
 
-/** The essay `?essay=` names: the sample, or `limit-<n>`, from 1. */
+/** The essay `name` names: the sample, or `limit-<n>`, from 1. */
 export function interviewEssayNamed(
   name: string | null
 ): InterviewEssay | null {

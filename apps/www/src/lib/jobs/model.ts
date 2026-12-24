@@ -59,7 +59,12 @@ export type PassReason = (typeof PASS_REASONS)[number]
 export type FrictionChip = (typeof FRICTION)[number]
 export type Outcome = (typeof OUTCOMES)[number]
 export type DebriefResult = (typeof DEBRIEF_RESULTS)[number]
-export type ShareKind = "decisions" | "scouts"
+export const SHARE_KINDS = ["decisions", "scouts"] as const
+export type ShareKind = (typeof SHARE_KINDS)[number]
+
+/** How `home.refusedFiles` names a file of `kind` that said `says` (`OutgoingFile`). */
+export const refusedFile = (kind: ShareKind, says: string): string =>
+  `${kind}@${says}`
 
 /** The digests no event names that the phone keeps a copy of. */
 export const DIGESTS_KEPT = 30
@@ -269,13 +274,19 @@ export type HomeRefusal = { id: string; why: string }
 type JobsHome = {
   /** The events home answered it holds, by id. */
   held: ReadonlyArray<string>
-  /** The events home refused: kept here, and not sent again. */
+  /** The events home refused: kept here, and not sent again until home changes. */
   refused: ReadonlyArray<HomeRefusal>
   /**
-   * The decisions and scouts files home refused, by name: left to the share
-   * sheet, and never filed with home again.
+   * The decisions and scouts files home refused, by what each said
+   * (`refusedFile`), the last of each kind: not filed with home again while
+   * it would say the same, until home changes.
    */
   refusedFiles: ReadonlyArray<string>
+  /**
+   * The version of home that refused those: another one is offered them
+   * again (RFA1, `lib/home-link/sent`). Null before any was heard.
+   */
+  refusedBy: string | null
   /**
    * When home last answered which digests it holds, even with none new:
    * whether this phone has heard from home since the morning run
@@ -366,6 +377,7 @@ export const EMPTY: JobsState = {
     held: [],
     refused: [],
     refusedFiles: [],
+    refusedBy: null,
     lookedAt: null,
     runs: null,
     notice: NO_NOTICE,
@@ -460,8 +472,10 @@ export type JobsAction =
        */
       whole: boolean
     }
-  /** Home refused the file of this name (`./home`). */
-  | { type: "file-refused"; name: string }
+  /** Home said which version it runs: what another refused goes again (RFA1). */
+  | { type: "home-is"; version: string }
+  /** Home refused the file of this kind that said this (`./home`). */
+  | { type: "file-refused"; kind: ShareKind; says: string }
   /** Home holds another file under this name, another phone's (`./home`, TP1). */
   | { type: "file-taken"; name: string }
   | NoticeAction
@@ -869,6 +883,18 @@ export function step(state: JobsState, action: JobsAction): JobsState {
         },
       }
     }
+    case "home-is": {
+      if (state.home.refusedBy === action.version) return state
+      return {
+        ...state,
+        home: {
+          ...state.home,
+          refused: [],
+          refusedFiles: [],
+          refusedBy: action.version,
+        },
+      }
+    }
     case "file-taken": {
       if (state.home.takenFiles.includes(action.name)) return state
       return {
@@ -880,12 +906,21 @@ export function step(state: JobsState, action: JobsAction): JobsState {
       }
     }
     case "file-refused": {
-      if (state.home.refusedFiles.includes(action.name)) return state
+      const refused = refusedFile(action.kind, action.says)
+      if (state.home.refusedFiles.includes(refused)) return state
+      // The last of each kind: one that says something else took its place,
+      // and an earlier build's, by name, is dropped.
+      const others = SHARE_KINDS.filter((kind) => kind !== action.kind)
       return {
         ...state,
         home: {
           ...state.home,
-          refusedFiles: [...state.home.refusedFiles, action.name],
+          refusedFiles: [
+            ...state.home.refusedFiles.filter((each) =>
+              others.some((kind) => each.startsWith(refusedFile(kind, "")))
+            ),
+            refused,
+          ],
         },
       }
     }

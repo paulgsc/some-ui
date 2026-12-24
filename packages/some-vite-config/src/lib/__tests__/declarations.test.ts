@@ -314,10 +314,8 @@ describe("createDeclarationsPlugin, end to end over a real tsc emit", () => {
     )
   })
 
-  // A real in-process tsc program is CPU-bound and can pass vitest's 5 s
-  // default beside other packages' tests in CI; this test gets room for one
-  // real emit.
-
+  // A real in-process tsc program is CPU-bound and can pass 5 s beside other
+  // packages' tests in CI.
   it("publishes tsc's declarations with aliases rewritten and each types entry written", async () => {
     emit()
     write("dist/stale.cjs.js", "stale")
@@ -345,7 +343,7 @@ describe("createDeclarationsPlugin, end to end over a real tsc emit", () => {
     expect(readFileSync(join(root, "dist/@demo/pkg/extra.d.ts"), "utf-8")).toBe(
       [`export * from "../../types/src/extra.js"`, `export {}`, ``].join("\n")
     )
-  }, 30_000)
+  })
 
   it("fails, naming the fix, when vite build runs without tsc first (A1)", async () => {
     const plugin = createDeclarationsPlugin({ packageName: "@demo/pkg" }, root)

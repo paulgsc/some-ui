@@ -5,16 +5,12 @@
  * go in the screen's words: nothing went, or the zip may have gone.
  */
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { fireEvent, render, screen } from "@testing-library/react"
+import { describe, expect, it, vi } from "vitest"
 
 import { VIDEO_NOTES_WORDS as WORDS } from "@/lib/episode-feedback/video-notes"
 import { SHARE_WAIT_WORDS } from "@/lib/share-intent"
 import { SendingNotice } from "@/components/studio/video-notes-sending"
-
-afterEach(() => {
-  cleanup()
-})
 
 describe("SendingNotice", () => {
   it("says the zip is being made, with Not now that lets the download go", () => {

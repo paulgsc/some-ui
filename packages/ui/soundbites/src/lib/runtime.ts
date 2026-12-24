@@ -22,7 +22,7 @@ import { takePattern } from "@some-ui/voice-capture"
 
 import type { MarkOwing } from "./aside-marks"
 import { asideMarks } from "./aside-marks"
-import { audioFromHome } from "./home-held"
+import { atHomeNow, audioFromHome, homeHeld } from "./home-held"
 import type {
   SoundbitesEffect,
   SoundbitesEvent,
@@ -31,6 +31,7 @@ import type {
   SoundbitesState,
 } from "./machine"
 import { initialState, keptBite, step } from "./machine"
+import { noRoomFor } from "./no-room"
 import { SOUNDBITE_ITEM, SOUNDBITE_TAKES, TAKE_TICK_MS } from "./policy"
 import type { SoundbiteStore } from "./store"
 import { SoundbitesFullError } from "./store"
@@ -68,7 +69,7 @@ export type SoundbitesOptions = {
   source: SoundbiteSource
   /** Start listening on arrival: the person already asked to. */
   autoStart: boolean
-  /** Called as an auto-start begins, so the caller can forget the request. */
+  /** Called as the page takes an auto-start over, before it starts, so the caller can forget the request. */
   onAutoStart?: () => void
 }
 
@@ -163,6 +164,15 @@ export function createSoundbites(
     SOUNDBITE_TAKES
   )
 
+  // One the person plays first takes the auto-start's place, as a take under
+  // way would: the pattern's tap would stop it.
+  pattern.subscribe(() => {
+    const { take, playback } = pattern.getSnapshot()
+    const busy = take.kind !== "idle" || playback.kind !== "quiet"
+    if (state.autoStartPending && busy)
+      dispatch({ type: "autoStartSettled", as: "overtaken" })
+  })
+
   function run(effect: SoundbitesEffect): void {
     switch (effect.type) {
       case "read": {
@@ -171,6 +181,18 @@ export function createSoundbites(
           (kept) => dispatch({ type: "listed", seq, kept }),
           () => dispatch({ type: "listFailed", seq })
         )
+        return
+      }
+      case "autoStart": {
+        const { library } = state
+        const noRoom =
+          library.kind === "read" ? noRoomFor(library.kept, atHomeNow()) : null
+        // Not known yet: settled once home says (`homeSaid`, SBF1).
+        if (noRoom === "checking") return
+        dispatch({
+          type: "autoStartSettled",
+          as: noRoom === null ? "starts" : "refused",
+        })
         return
       }
       case "startTake": {
@@ -225,7 +247,11 @@ export function createSoundbites(
       const unwatchStore = ports.store.subscribe(() =>
         dispatch({ type: "storeChanged" })
       )
+      const unwatchHome = homeHeld.subscribe(() =>
+        dispatch({ type: "homeSaid" })
+      )
       return () => {
+        unwatchHome()
         unwatchPage()
         unwatchStore()
         // Left, unless attached again at once: StrictMode's remount

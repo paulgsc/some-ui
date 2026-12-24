@@ -17,7 +17,7 @@
  * (HA1). A row of a shape this build doesn't know makes the answer
  * `unreadable`, never a row half read.
  */
-import { assertNever, readAs } from "@some-ui/core-utils"
+import { BUSY, assertNever, readAs } from "@some-ui/core-utils"
 import type { HomeAnswer } from "@some-ui/core-utils"
 import type { NotHeard } from "@some-ui/voice-capture"
 import { z } from "zod"
@@ -26,7 +26,7 @@ import type { Kind } from "@/lib/clock/types"
 
 import { homeLink } from "./index"
 import { blockedOf } from "./settle"
-import { answered, BUSY } from "./while-busy"
+import { answered } from "./while-busy"
 
 /**
  * The kinds home reads a day into (`clock_repo::heard::SpanKind`): Clock's

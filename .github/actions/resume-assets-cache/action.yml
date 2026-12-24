@@ -3,9 +3,9 @@ description: "Restore/save @some-ui/resume's pinned typst binary and font files.
 # @some-ui/resume's build downloads a pinned typst release (~30 MB .tar.xz
 # from github.com) and nine pinned font files (raw.githubusercontent.com)
 # into its own node_modules/.cache, and nothing else kept them between runs:
-# pnpm-cache holds only the pnpm store, and the turbo `build` outputs do not
-# include node_modules. So every cold job that built the package re-fetched
-# all ten from hosts with no availability guarantee for this repo (#1451).
+# the turbo `build` outputs do not include node_modules. So every cold job
+# that built the package re-fetched all ten from hosts with no availability
+# guarantee for this repo (#1451).
 #
 # The key hashes the two files that pin what is downloaded - TYPST_VERSION in
 # typst.mjs, the SHA-256 font table in fonts.mjs - so changing either pin

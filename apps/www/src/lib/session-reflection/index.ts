@@ -4,6 +4,11 @@
  * records voice, whose audio its own module keeps beside this list under each
  * reflection's id (`lib/reflection-voice`).
  *
+ * On a paired phone what a screen reads is `read`: this phone's own and the
+ * written ones home holds beside them (`./at-home`, HS5), so one typed on
+ * another phone is read here too. What goes home, what may leave the phone
+ * and what is counted as kept are `kept`'s, this phone's own, alone.
+ *
  * LA16 (docs/learner-data-authority.md): nothing here reaches a server. A
  * written reflection goes home through the drain (`lib/home-link/reflections`),
  * which tells this store what home holds (`trimOffline`); a spoken one goes as
@@ -21,6 +26,8 @@ import { reportNotKept } from "@some-ui/intent-kit"
 
 import { boundedList } from "@/lib/bounded-list"
 
+import type { ReflectionsAtHome } from "./at-home"
+import { besideKept } from "./at-home"
 import type { Answers, Reflection } from "./policy"
 import {
   admit,
@@ -44,20 +51,39 @@ export {
   REFLECTION_TEXT_MAX,
   staleCount,
 } from "./policy"
+export type { ReflectionsAtHome } from "./at-home"
 export type { Answers, Reflection } from "./policy"
 
 const KEY = "some-ui:reflections"
 /** Before reflections had dates; read once, moved over, then removed. */
 const LEGACY_KEY = "some-ui:session-reflections"
 const SHARED_KEY = "some-ui:reflections-shared"
+/** The written ones let go on this phone, which home may still hold: never their text. */
+const LET_GO_KEY = "some-ui:reflections-let-go"
 /** Shared marks are only a note on a card, so old ones may fall off. */
 export const SHARED_LIMIT = 50
+/**
+ * How many written ones let go this phone remembers, by when each was said:
+ * as many as home gives at a read, its newest by the same day and time
+ * (paulgsc/server `REFLECTIONS_LISTED`, `crates/db/reflection`). One past them
+ * has this many said since, so home's answer has no place left for it where
+ * home holds those (RHW1's Tolerance), and this phone's copy lets go of it as
+ * it is let go, remembered or not. Move the two together.
+ */
+export const LET_GO_KEPT = 1000
+
+type LetGo = { id: string; createdAt: string }
 
 type SharedMark = { sessionId: string; sharedAt: string }
 
 export type ReflectionsSnapshot = {
+  /** This phone's own. */
   kept: ReadonlyArray<Reflection>
+  /** Every one there is to read here: this phone's own, then home's beside them. */
+  read: ReadonlyArray<Reflection>
   shared: ReadonlyArray<SharedMark>
+  /** The ids of the written ones let go here, which home may still hold. */
+  letGo: ReadonlySet<string>
 }
 
 /** What keeping one came to. `failed`: the device would not store it. */
@@ -79,6 +105,18 @@ const marks = boundedList(
     value !== null &&
     typeof Reflect.get(value, "sessionId") === "string" &&
     typeof Reflect.get(value, "sharedAt") === "string"
+)
+
+const letGoOnes = boundedList(
+  LET_GO_KEY,
+  LET_GO_KEPT,
+  (value): value is LetGo =>
+    typeof value === "object" &&
+    value !== null &&
+    typeof Reflect.get(value, "id") === "string" &&
+    typeof Reflect.get(value, "createdAt") === "string",
+  // As home lists them, so the first to go is the first home leaves out.
+  (a, b) => b.createdAt.localeCompare(a.createdAt) || (a.id < b.id ? -1 : 1)
 )
 
 /** Followed by 1, 2 …: the old list, as stored, when not all of it moved over. */
@@ -155,6 +193,26 @@ let leftOf: (id: string) => LeftSaid = () => undefined
 
 let snapshot: ReflectionsSnapshot | null = null
 const listeners = new Set<() => void>()
+let atHome: ReflectionsAtHome | null = null
+let stopAtHome: (() => void) | null = null
+/** Each open screen's ask of home, and its stop once home is handed in. */
+const watches = new Map<symbol, (() => void) | null>()
+
+/** Hears home's copy move, while anyone listens and one is handed in. */
+function followHome(): void {
+  stopAtHome?.()
+  stopAtHome = null
+  const home = atHome
+  if (home === null || listeners.size === 0) return
+  // The copy also tells of each change to the link, which moves nothing here.
+  let held = home.held()
+  stopAtHome = home.subscribe(() => {
+    const now = home.held()
+    if (now === held) return
+    held = now
+    changed()
+  })
+}
 
 function changed(): void {
   snapshot = null
@@ -162,7 +220,12 @@ function changed(): void {
 }
 
 function onStorage(event: StorageEvent): void {
-  if (event.key === null || event.key === KEY || event.key === SHARED_KEY)
+  if (
+    event.key === null ||
+    event.key === KEY ||
+    event.key === SHARED_KEY ||
+    event.key === LET_GO_KEY
+  )
     changed()
 }
 
@@ -180,9 +243,11 @@ export const reflections = {
   subscribe(listener: () => void): () => void {
     if (listeners.size === 0) window.addEventListener("storage", onStorage)
     listeners.add(listener)
+    if (listeners.size === 1) followHome()
     return (): void => {
       listeners.delete(listener)
       if (listeners.size === 0) {
+        followHome()
         window.removeEventListener("storage", onStorage)
         // Unwatched, another tab's write would go unseen: read afresh.
         snapshot = null
@@ -193,20 +258,25 @@ export const reflections = {
   getSnapshot(): ReflectionsSnapshot {
     if (snapshot === null) {
       migrateLegacy(Date.now())
+      const kept = list.read().map((r) => {
+        const left = leftOf(r.id)
+        if (left === "here") return stillHere(r)
+        return left === undefined
+          ? r
+          : markedOnHome(
+              r,
+              left.deletedAt === undefined
+                ? undefined
+                : new Date(left.deletedAt).toISOString()
+            )
+      })
+      const gone = new Set(letGoOnes.read().map(({ id }) => id))
+      const home = besideKept(atHome?.held() ?? [], kept, gone)
       snapshot = {
-        kept: list.read().map((r) => {
-          const left = leftOf(r.id)
-          if (left === "here") return stillHere(r)
-          return left === undefined
-            ? r
-            : markedOnHome(
-                r,
-                left.deletedAt === undefined
-                  ? undefined
-                  : new Date(left.deletedAt).toISOString()
-              )
-        }),
+        kept,
+        read: home.length === 0 ? kept : [...kept, ...home],
         shared: marks.read(),
+        letGo: gone,
       }
     }
     return snapshot
@@ -288,14 +358,75 @@ export const reflections = {
   leftMoved: changed,
 
   /**
-   * Removes these for good; false if the device would not store that. A
-   * voice note's audio is its module's to remove.
+   * Removes these from this phone; false if the device would not store
+   * that, or store that one of them is let go. A voice note's audio is
+   * its module's to remove. Home keeps a written one it holds, so its id is
+   * remembered here, and home's copy on this phone lets go of it too: no
+   * read brings it back, but one past `LET_GO_KEPT` that home still lists.
    */
   letGo(ids: ReadonlyArray<string>): boolean {
     const gone = new Set(ids)
+    const said = new Map(
+      reflections.getSnapshot().read.map((r) => [r.id, r.createdAt])
+    )
+    const spoken = new Set(
+      list.read().flatMap((r) => (r.body.kind === "text" ? [] : [r.id]))
+    )
     const removed = list.remove((r) => gone.has(r.id))
+    // After the removal, which frees the room its id takes; one of home's
+    // frees none, so a full phone can refuse it.
+    const remembered =
+      removed &&
+      [...gone]
+        .filter((id) => !spoken.has(id))
+        .every(
+          (id) =>
+            letGoOnes.put(
+              {
+                id,
+                // One that left the list while it was asked about: as new.
+                createdAt: said.get(id) ?? new Date().toISOString(),
+              },
+              (other) => other.id === id
+            ) !== "unwritable"
+        )
+    snapshot = null
+    // One of home's not remembered stays listed, for its let go to be tried again.
+    const swept = !remembered || (atHome?.sweep(gone) ?? true)
     changed()
-    return removed
+    // Unswept, one remembered is let go all the same, and leaves at a read.
+    const { letGo } = reflections.getSnapshot()
+    return (
+      remembered &&
+      (swept || [...gone].every((id) => spoken.has(id) || letGo.has(id)))
+    )
+  },
+
+  /** Whether its person let the written reflection `id` go on this phone. */
+  wasLetGo: (id: string): boolean => reflections.getSnapshot().letGo.has(id),
+
+  /** The home link hands in what home holds (HS5; the Android app alone). */
+  fromHome(port: ReflectionsAtHome): void {
+    atHome = port
+    followHome()
+    for (const [watch, stop] of watches) {
+      stop?.()
+      watches.set(watch, port.watch())
+    }
+    changed()
+  },
+
+  /**
+   * Asks home for its written reflections while a screen that reads them is
+   * open, until the returned stop; from when it is handed in, if later.
+   */
+  watchHome(): () => void {
+    const watch = Symbol("a screen reading reflections")
+    watches.set(watch, atHome?.watch() ?? null)
+    return (): void => {
+      watches.get(watch)?.()
+      watches.delete(watch)
+    }
   },
 
   /**

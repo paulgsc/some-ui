@@ -5,6 +5,7 @@
  * first (`readStores`) and the lane's count renders what those reads found
  * (`storesRead`); My data reads them now instead (`recordingsOnPhone`).
  */
+import type { Keeps } from "@some-ui/core-utils"
 import { createListeners } from "@some-ui/core-utils"
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 
@@ -31,6 +32,8 @@ import { studioKeeping } from "@/lib/studio-keeping"
 import type { VoiceOut } from "@/lib/voice-home/model"
 import type { StraightNote } from "@/lib/voice-home/runtime"
 
+import { deletedElsewhere } from "./deleted-here"
+import { pairing } from "./index"
 import { servesNow } from "./serves-now"
 import {
   asideAt,
@@ -48,6 +51,7 @@ import {
   sceneNote,
   soundbiteNote,
 } from "./voice-out"
+import { reported } from "./voice-report"
 
 /**
  * One note on this phone that could go home, where its audio is, and, for
@@ -134,8 +138,63 @@ async function readStudio(): Promise<void> {
   wasRead()
 }
 
-export function candidates(): Array<Candidate> {
-  return listed(studioTakes, soundbites)
+/** Whether the last read of each store that ended found its notes. */
+const isListed = { studio: false, soundbite: false }
+
+/** Whether the notes of `of` are listed whole: every store but these two always is. */
+export const listedNow = (of: keyof typeof isListed): boolean => isListed[of]
+
+/** `read` of `of`'s store, once handed in (`kept`), noting how it ended. */
+const noting =
+  (of: keyof typeof isListed, kept: () => unknown, read: () => Promise<void>) =>
+  async (): Promise<void> => {
+    try {
+      await read()
+      isListed[of] = kept() !== null
+    } catch (error) {
+      isListed[of] = false
+      throw error
+    }
+  }
+
+/** `served`: true lists what waits for home to serve this build too (RR24), whatever home says. */
+export function candidates(served?: boolean): Array<Candidate> {
+  const all = listed(studioTakes, soundbites, served)
+  // One another home deleted for good is not offered to this one (DHG1).
+  const now = pairing()
+  const deleted = deletedElsewhere(now.kind === "paired" ? now.id : null)
+  return deleted.size === 0
+    ? all
+    : all.filter(({ note }) => !deleted.has(note.id))
+}
+
+/**
+ * Whether `of`'s store said, in the last copy pass, every note it has: not
+ * one whose page hasn't handed it in or that couldn't be listed, nor a Rust
+ * Rounds take held back until home says it serves this build (`waitsOnHome`).
+ */
+function saysAll(of: VoiceOut["of"]): boolean {
+  if (of === "studio" || of === "soundbite") return listedNow(of)
+  return of !== "rust-round" || servesNow() === "fits"
+}
+
+/**
+ * The audio of `note` in the store it was recorded in, for one with no copy
+ * waiting (VO5, `lib/voice-home/home`): null when it has none, undefined
+ * while that can't be read.
+ */
+export async function ownAudio(
+  note: VoiceOut
+): Promise<Blob | null | undefined> {
+  const from = candidates().find((each) => each.note.id === note.id)
+  if (from?.away === true) return null
+  try {
+    const audio = (await from?.audio()) ?? null
+    return audio === null && !saysAll(note.of) ? undefined : audio
+  } catch (error) {
+    reported(error)
+    return undefined
+  }
 }
 
 /**
@@ -145,7 +204,8 @@ export function candidates(): Array<Candidate> {
  */
 function listed(
   studio: ReadonlyArray<Candidate>,
-  sounds: ReadonlyArray<Candidate>
+  sounds: ReadonlyArray<Candidate>,
+  served: boolean = servesNow() === "fits"
 ): Array<Candidate> {
   const said = reflections
     .getSnapshot()
@@ -182,7 +242,7 @@ function listed(
     audio: (): Promise<Blob | null> => sceneNotes.audio(kept.id),
   }))
   const bites = phoneGameBites()
-  const game = bites.ready().map((bite) => ({
+  const game = [...bites.ready(), ...bites.owed()].map((bite) => ({
     note: gameNote(bite),
     audio: (): Promise<Blob | null> => bites.audio(bite.id),
   }))
@@ -228,7 +288,6 @@ function listed(
   // build, since a home before the epoch refuses its ref, and a note
   // refused goes again only once home changes. So does a take of every purpose a home may
   // be too old for: `waitsOnHome`.
-  const served = servesNow() === "fits"
   const week = rustWeekDesk
     .kept()
     .filter((take) => served || !waitsOnHome(take.line))
@@ -306,6 +365,10 @@ export type OnPhone = {
   readonly audio: () => Promise<Blob | null>
   /** Its audio left this phone once home held it (LG1). */
   readonly away?: boolean
+  /** The rule that keeps its copy here once home has it, where it isn't LG1's (#4348). */
+  readonly keeps?: Keeps
+  /** It names nothing home could hold it for, so no run sends it. */
+  readonly staysHere?: true
 }
 
 /**
@@ -334,6 +397,11 @@ export async function recordingsOnPhone(): Promise<{
             audio: (): Promise<Blob | null> =>
               studio.store.audio(project, note.id),
           }))
+  // The owner's choice in Studio, which is of a project's takes alone (HF11).
+  const stays = studio?.keeps()
+  const byChoice = new Set(
+    stays === undefined ? [] : takes.map(({ note }) => note.id)
+  )
   if (studio === null) unread.push("studio")
   const kept = soundbiteKeeping()
   const bites: ReadonlyArray<Candidate> =
@@ -358,6 +426,7 @@ export async function recordingsOnPhone(): Promise<{
       at: new Date(take.takenAt).toISOString(),
       audio: (): Promise<Blob | null> => rustRoundsDesk.audio(take.id),
       away: take.onHome === true,
+      staysHere: true,
     }))
   const notes: ReadonlyArray<OnPhone> = [
     ...listed(takes, bites).map(({ note, audio, away }) => ({
@@ -368,6 +437,7 @@ export async function recordingsOnPhone(): Promise<{
       at: note.at,
       audio,
       ...(away === true ? { away } : {}),
+      ...(stays !== undefined && byChoice.has(note.id) ? { keeps: stays } : {}),
     })),
     ...unnamed,
   ]
@@ -421,8 +491,14 @@ export function readStores(): Promise<boolean> {
   soundbitesFresh = false
   return readEach(
     [
-      { source: "Studio takes", read: readStudio },
-      { source: "soundbites", read: readSoundbites },
+      {
+        source: "Studio takes",
+        read: noting("studio", studioKeeping, readStudio),
+      },
+      {
+        source: "soundbites",
+        read: noting("soundbite", soundbiteKeeping, readSoundbites),
+      },
     ],
     unreadSource
   )

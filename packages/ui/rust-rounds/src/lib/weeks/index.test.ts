@@ -219,6 +219,67 @@ describe("the weeks from home (RR13)", () => {
     )
   })
 
+  it.each([404, 500])(
+    "TRN1: reads the week behind a full page of weeks home answers %i for, and each of those once it can",
+    async (status) => {
+      const store = keptWeeks(inMemoryStorage())
+      const stuck = [52, 51, 50, 49].map((n) => ({
+        ...week46(),
+        id: `2026-w${n}`,
+      }))
+      expect(stuck).toHaveLength(WEEK_READS_PER_EXCHANGE)
+      const { send, calls } = home([...stuck, week46()])
+      let fails = true
+      const failing: HomeCall = async (method, path, ...rest) => {
+        const answer = await send(method, path, ...rest)
+        const one = stuck.some(({ id }) => path === `/rust-weeks/${id}`)
+        return fails && one ? { status, body: "" } : answer
+      }
+      await exchangeWeeks(store, failing)
+      expect(store.held().weeks).toEqual([])
+      await exchangeWeeks(store, failing)
+      expect(store.held().weeks.map(({ week }) => week.id)).toEqual([
+        QUILLMOSS_WEEK.id,
+      ])
+      fails = false
+      calls.length = 0
+      // The week it holds waits on its runs, so it takes a place too.
+      await exchangeWeeks(store, failing)
+      await exchangeWeeks(store, failing)
+      for (const { id } of stuck)
+        expect(calls).toContain(`GET /rust-weeks/${id}`)
+    }
+  )
+
+  it.each([429, 503, null])(
+    "TRN1: a week home answers %s for ends the exchange, and is the last the next one asks for",
+    async (status) => {
+      const store = keptWeeks(inMemoryStorage())
+      const stuck = { ...week46(), id: "2026-w52" }
+      const { send, calls } = home([stuck, week46()])
+      const failing: HomeCall = async (method, path, ...rest) => {
+        const answer = await send(method, path, ...rest)
+        if (path !== "/rust-weeks/2026-w52") return answer
+        // Home answered nothing.
+        if (status === null) throw new Error("no answer")
+        return { status, body: "" }
+      }
+      const run = async (): Promise<string> =>
+        exchangeWeeks(store, failing).then(
+          ({ kind }) => kind,
+          () => "threw"
+        )
+      const ends = status === null ? "threw" : "failed"
+      expect(await run()).toBe(ends)
+      expect(calls).toEqual(["GET /rust-weeks", "GET /rust-weeks/2026-w52"])
+      expect(await run()).toBe(ends)
+      expect(store.held().weeks.map(({ week }) => week.id)).toEqual([
+        QUILLMOSS_WEEK.id,
+      ])
+      expect(calls.at(-1)).toBe("GET /rust-weeks/2026-w52")
+    }
+  )
+
   it("says home forgot the phone, and keeps nothing, on a 401", async () => {
     const store = keptWeeks(inMemoryStorage())
     const send: HomeCall = () => Promise.resolve({ status: 401, body: "" })

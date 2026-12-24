@@ -8,7 +8,7 @@
  */
 import type { ReactNode } from "react"
 import { cleanup, render, screen, within } from "@testing-library/react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import type { Episode } from "@/lib/call-videos/model"
 import type { Chip, FeedLists } from "@/lib/episodes-feed"
@@ -94,8 +94,6 @@ function draw(chip: Chip, lists: FeedLists = LISTS): void {
     />
   )
 }
-
-afterEach(cleanup)
 
 describe("Studio's Episodes, by week", () => {
   it("lists each episode by its name as a link to its own page", () => {

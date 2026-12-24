@@ -19,7 +19,10 @@
  *   home refused or lost the runner on is ended for good and waits no more.
  * - **Bounded.** One list, and at most `WEEK_READS_PER_EXCHANGE` weeks read,
  *   newest first: those the phone lacks, then those home holds another copy
- *   of, then those with a ticket still waiting on its run. A week the phone can't read is not read again.
+ *   of, then those with a ticket still waiting on its run. One read and still
+ *   to read (home can't give it, or its run hasn't come) gives way to one not
+ *   read yet (TRN1, core-utils' `turns`). A week the phone can't read is not
+ *   read again.
  * - **Each answer is kept as it lands**, read fresh and written back at once.
  *
  * The exchange runs in the phone's Rust Rounds lane (apps/www
@@ -40,10 +43,13 @@ import { WEEKS_KEY } from "@rust-rounds/lib/play/keys"
 import { readWeek, revisionProblems } from "@rust-rounds/lib/week-check"
 import type { HomeCall, HomeExchanged, KeyedStorage } from "@some-ui/core-utils"
 import {
+  BUSY,
   createListeners,
+  inSteps,
   openKept,
   readAs,
   readJson,
+  turnsByOwner,
   unexpectedAnswer,
   writeKept,
 } from "@some-ui/core-utils"
@@ -145,7 +151,10 @@ const waits = (held: HeldWeek): boolean =>
     ({ id }) => held.runs[id] === undefined && !held.ended.includes(id)
   )
 
-/** The weeks to read from home, as listed (newest first), bounded. */
+/** Whose turn it is to be read: one home can't give keeps none behind it (TRN1). */
+const turnsOf = turnsByOwner(WEEK_READS_PER_EXCHANGE)
+
+/** The weeks still to read from home, as listed (newest first). */
 function weeksToRead(
   held: WeeksHeld,
   listed: ReadonlyArray<z.infer<typeof EntrySchema>>
@@ -160,7 +169,7 @@ function weeksToRead(
     else if (mine.sha256 !== sha256) revised.push(id)
     else if (waits(mine)) unrun.push(id)
   }
-  return [...lacking, ...revised, ...unrun].slice(0, WEEK_READS_PER_EXCHANGE)
+  return [...lacking, ...revised, ...unrun]
 }
 
 /** The first run home recorded of a program, as the phone reads one. */
@@ -243,9 +252,16 @@ export async function exchangeWeeks(
   if (listed === null) return { kind: "failed", why: "the weeks: unreadable" }
 
   let failed: number | null = null
-  for (const id of weeksToRead(store.held(), listed.weeks)) {
+  const turns = turnsOf(store)
+  for (const id of turns.next(weeksToRead(store.held(), listed.weeks))) {
+    // Before the answer: one that never comes ends this exchange, not the next.
+    turns.asked(id)
     const answer = await send("GET", weekPath(id))
     if (answer.status === 401) return FORGOTTEN
+    // Home asks to be left alone: the rest keep their turns.
+    if (BUSY.has(answer.status)) {
+      return unexpectedAnswer("a week", answer.status)
+    }
     if (answer.status === 404) continue
     if (answer.status !== 200) {
       failed ??= answer.status
@@ -266,14 +282,16 @@ export async function exchangeWeeks(
 }
 
 /**
- * The lane's run: the rounds' exchange, then, once it is synced, the weeks'.
- * Throws what `send` throws.
+ * The lane's run: the rounds' exchange, then the weeks', which needs nothing
+ * of it (STEP1). Throws what `send` throws.
  */
 export async function exchangeRustRounds(
   rounds: RoundsHomePort,
   weeks: WeeksStore,
   send: HomeCall
 ): Promise<HomeExchanged> {
-  const done = await exchangeRounds(rounds, send)
-  return done.kind === "synced" ? exchangeWeeks(weeks, send) : done
+  return inSteps([
+    (): Promise<HomeExchanged> => exchangeRounds(rounds, send),
+    (): Promise<HomeExchanged> => exchangeWeeks(weeks, send),
+  ])
 }

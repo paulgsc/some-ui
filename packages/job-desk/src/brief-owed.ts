@@ -1,7 +1,7 @@
 import { assertNever } from "@some-ui/core-utils"
 
+import type { Recorded } from "./applications"
 import { isBriefFileFor } from "./brief"
-import type { Decisions } from "./decisions"
 import type { MailEvent } from "./mail"
 import { standingAnswers } from "./next-step"
 import type { WaitingOutcome } from "./waiting"
@@ -17,10 +17,11 @@ import { WAITING_OUTCOMES } from "./waiting"
  * or a `waiting-mail-…`), while all of these hold:
  *
  * - the mailbox holds no brief for it (`job-brief-<its id>…`, any revision);
- * - I haven't answered it (`nextSteps` in any decisions file: scheduled,
+ * - I haven't answered it (`nextSteps`: scheduled,
  *   done, no-go, or a retired go);
  * - I haven't taken it back (`withdrawals`);
- * - its application wasn't rejected after it (by mail or on the phone).
+ * - its application wasn't rejected after it (by mail or on the phone);
+ * - it is from no earlier than `since` (#4295).
  *
  * Each next step gets its own deck, since its first card is that step: a
  * later reply of the same application gets one of its own. A reply recorded
@@ -51,8 +52,13 @@ export type Owed = {
 export type OwedInput = {
   /** The `outcome` folder's files. */
   readonly mail: ReadonlyArray<MailEvent>
-  /** The `decisions` folder's files. */
-  readonly decisions: ReadonlyArray<Decisions>
+  /** What I recorded on the phone (`applicationsOf`). */
+  readonly recorded: ReadonlyArray<Recorded>
+  /**
+   * The first day `recorded` covers: a reply from before it asks nothing of
+   * me any more, since what I said of it is no longer there to read.
+   */
+  readonly since: string
   /** The names the `brief` folder holds. */
   readonly held: ReadonlyArray<string>
 }
@@ -64,7 +70,7 @@ const stepOf = (outcome: string): WaitingOutcome | undefined =>
 /** Every reply read from mail that asks me a next step, oldest first, less those a rejection ended. */
 export function waitingOf(input: OwedInput): ReadonlyArray<Owed> {
   const withdrawn = new Set(
-    input.decisions.flatMap((d) => d.withdrawals.map((w) => w.outcome))
+    input.recorded.flatMap((d) => d.withdrawals.map((w) => w.outcome))
   )
   // When each application was last rejected, so a wait from before it is
   // over: by day, and within a day by when it was sent, when mail says.
@@ -125,7 +131,7 @@ export function waitingOf(input: OwedInput): ReadonlyArray<Owed> {
       }
     }
   }
-  for (const file of input.decisions) {
+  for (const file of input.recorded) {
     for (const o of file.outcomes) {
       if (o.event === "rejected" && !withdrawn.has(o.id))
         reject(o.fingerprint, o.on, null)
@@ -138,10 +144,12 @@ export function waitingOf(input: OwedInput): ReadonlyArray<Owed> {
       // A rejection the same day ends it only when it was sent after; with
       // no time to tell (one recorded on the phone), the reply stays owed.
       return (
-        until === undefined ||
-        until.on < w.on ||
-        (until.on === w.on &&
-          (until.sent === null || Date.parse(until.sent) < Date.parse(w.sent)))
+        w.on >= input.since &&
+        (until === undefined ||
+          until.on < w.on ||
+          (until.on === w.on &&
+            (until.sent === null ||
+              Date.parse(until.sent) < Date.parse(w.sent))))
       )
     })
     .sort((a, b) =>
@@ -163,7 +171,7 @@ export function owed(input: OwedInput): {
   readonly now: ReadonlyArray<Owed>
   readonly later: number
 } {
-  const answered = standingAnswers(input.decisions.flatMap((d) => d.nextSteps))
+  const answered = standingAnswers(input.recorded.flatMap((d) => d.nextSteps))
   const all = waitingOf(input).filter(
     (w) =>
       !answered.has(w.outcomeId) &&

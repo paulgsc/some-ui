@@ -108,6 +108,20 @@ export async function make(
   const ran = await ports.ffmpeg({ args: ["-v", "error", "-y", ...args] })
   if (!ran.ok) throw new Error(ran.stderr)
 }
+/**
+ * What `runs` gave, once every one has ended: when any failed, all that did
+ * are named, and none is still writing in a folder its test removes.
+ */
+export async function allEnded<const T extends ReadonlyArray<Promise<unknown>>>(
+  runs: T
+): Promise<{ -readonly [K in keyof T]: Awaited<T[K]> }> {
+  const failed = (await Promise.allSettled(runs)).flatMap((r) =>
+    r.status === "rejected" ? [String(r.reason)] : []
+  )
+  if (failed.length > 0) throw new Error(failed.join("\n"))
+  return Promise.all(runs)
+}
+
 export * from "./episode-file"
 
 /**

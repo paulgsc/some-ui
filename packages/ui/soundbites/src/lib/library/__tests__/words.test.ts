@@ -69,8 +69,6 @@ function everyWord(): Array<string> {
     subject,
     detail,
     said,
-    place,
-    onHomeSince,
     openEpisode,
     status,
     order,
@@ -115,8 +113,6 @@ function everyWord(): Array<string> {
       (text) => text !== null
     ),
     said(AT),
-    ...Object.values(place),
-    onHomeSince(AT),
     openEpisode(192_000),
     ...BY.flatMap((by) =>
       counts.flatMap(([listed, total, matched]) => [

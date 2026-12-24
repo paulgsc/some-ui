@@ -123,6 +123,9 @@ export function refusalOf(body: string): string {
   return reasons.length > 0 ? reasons.join("; ") : "refused"
 }
 
+/** Statuses that say home, or what is before it, is busy for now. */
+export const BUSY: ReadonlySet<number> = new Set([429, 503])
+
 /** An answer an exchange did not expect, said in words. */
 export function unexpectedAnswer(what: string, status: number): HomeExchanged {
   return { kind: "failed", why: `${what}: home answered ${status}` }

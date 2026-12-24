@@ -8,7 +8,7 @@ import { StudioPage, TileBody } from "@/components/studio/layout"
 
 const WORDS = STUDIO_INDEX_WORDS.feedback
 
-/** The notes this phone keeps, the phone's alone (`build.paths.ts`). */
+/** The owner's notes, in the phone's build alone (`build.paths.ts`). */
 const Notes =
   import.meta.env.VITE_DEVICE_BACKEND === "true" ? FeedbackNotes : null
 

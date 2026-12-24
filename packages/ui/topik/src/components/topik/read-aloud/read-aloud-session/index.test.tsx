@@ -331,7 +331,13 @@ describe("ReadAloudSession's New or Seen before (Rem. 7.5)", () => {
             setRows((now) => noteRead(now, key))
           }
         }}
-        tally={{ rows, today: "2026-10-21", kept: true, onClear }}
+        tally={{
+          rows,
+          today: "2026-10-21",
+          kept: true,
+          onAsk: () => rows,
+          onClear,
+        }}
         onExit={vi.fn()}
       />
     )
