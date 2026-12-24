@@ -38,7 +38,9 @@
  *   not noticed. A record refused before any version was heard, or by a run
  *   under way as one is, goes once more under it. A span started and never
  *   closed here stays refused: home would hold it open. One closed here
- *   waits while home has another open.
+ *   waits while home has another open. A kept shelf item waits while home
+ *   holds something else under its name, or its list can't be read: no phone
+ *   sends over what another kept (`./shelf`'s `withoutReplacing`).
  *
  * Kept for one pairing (`pairing`, the
  * link's id for it), and for its scope (`scope`, home's address and the
@@ -592,12 +594,18 @@ export function logToSend(
 
 export const shelfKeyOf = (item: Kept): string => `${item.activity}/${item.key}`
 
-/** A shelf-held entry for each of `items`: its bytes' digest, to tell an edit. */
+/**
+ * A shelf-held entry for each of `items`: its bytes' digest and when they
+ * were kept, to tell an edit, and one removed everywhere and kept again.
+ */
 async function shelfHeld(
   items: ReadonlyArray<Kept>
 ): Promise<Record<string, string>> {
   const held: Array<[string, string]> = await Promise.all(
-    items.map(async (item) => [shelfKeyOf(item), await sha256Hex(item.body)])
+    items.map(async (item) => [
+      shelfKeyOf(item),
+      `${await sha256Hex(item.body)} ${item.savedAt}`,
+    ])
   )
   return Object.fromEntries(held)
 }
@@ -613,16 +621,61 @@ export async function shelfToSend(
   kept: ReadonlyArray<Kept>,
   sent: Sent,
   refused: "skip" | "again" = "skip"
-): Promise<{ changed: Array<Kept>; digests: Record<string, string> }> {
+): Promise<{
+  changed: Array<Kept>
+  digests: Record<string, string>
+  /** What an older build remembered as held by its bytes alone, as it is remembered now. */
+  held: Record<string, string>
+}> {
   const digests = await shelfHeld(kept)
+  // An entry of an older build's names the bytes alone. It is not sent again:
+  // home may have let the item go since, by a removal on another phone.
+  const isIn = (
+    entries: Readonly<Record<string, string>>,
+    key: string
+  ): boolean =>
+    entries[key] === digests[key] || entries[key] === digests[key].split(" ")[0]
+  const keys = kept.map(shelfKeyOf)
   const changed = kept.filter((item) => {
     const key = shelfKeyOf(item)
     return (
-      sent.shelf[key] !== digests[key] &&
-      (refused === "again" || sent.refused[key] !== digests[key])
+      !isIn(sent.shelf, key) &&
+      (refused === "again" || !isIn(sent.refused, key))
     )
   })
-  return { changed, digests }
+  return {
+    changed,
+    digests,
+    held: Object.fromEntries(
+      keys
+        .filter((key) => isIn(sent.shelf, key))
+        .map((key) => [key, digests[key]])
+    ),
+  }
+}
+
+/**
+ * Forgets that home held or refused this phone's own `key`, as the owner
+ * removes it: an entry of an older build's names the bytes alone, so the
+ * same lesson kept again before the next run would read as one home has.
+ */
+export function forgetShelfItem(
+  storage: Store,
+  pairing: string,
+  key: string
+): void {
+  const sent = readSent(storage, pairing)
+  const but = (
+    entries: Readonly<Record<string, string>>
+  ): Record<string, string> =>
+    Object.fromEntries(Object.entries(entries).filter(([name]) => name !== key))
+  // Unwritten, the next run lets it go with the row (`./drain`).
+  writeKept(
+    storage,
+    SENT_KEY,
+    { ...sent, shelf: but(sent.shelf), refused: but(sent.refused) },
+    readSentRecord
+  )
 }
 
 /**

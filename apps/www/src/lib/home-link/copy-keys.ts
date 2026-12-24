@@ -42,6 +42,12 @@ export const COPIES = {
     bytes: 512 * 1024,
     holds: "newest",
   },
+  shelf: {
+    key: "some-ui:shelf-home-copy",
+    // Home's list alone: twenty items of a couple of hundred bytes, with room.
+    bytes: 16 * 1024,
+    holds: "newest",
+  },
   roundLog: {
     key: "some-ui:rust-rounds.home-copy",
     bytes: 512 * 1024, // C2852

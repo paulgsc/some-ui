@@ -787,6 +787,14 @@ export function laneView(words: LaneWords, facts: LaneFacts): LaneView {
         "Home's shelf is full, so some kept items didn't fit."
       )
     }
+    if (last.why === "name-taken") {
+      return show(
+        "kept",
+        "refused",
+        "Not all taken",
+        "Your other phone keeps something else under the same name, so what this phone kept there stays here."
+      )
+    }
     if (last.why === "refused") {
       return show(
         "kept",
