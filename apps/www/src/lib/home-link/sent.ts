@@ -38,7 +38,9 @@
  *   not noticed. A record refused before any version was heard, or by a run
  *   under way as one is, goes once more under it. A span started and never
  *   closed here stays refused: home would hold it open. One closed here
- *   waits while home has another open.
+ *   waits while home has another open. A kept shelf item waits while home
+ *   holds something else under its name, or its list can't be read: no phone
+ *   sends over what another kept (`./shelf`'s `withoutReplacing`).
  *
  * Kept for one pairing (`pairing`, the
  * link's id for it), and for its scope (`scope`, home's address and the

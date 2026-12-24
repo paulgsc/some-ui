@@ -426,7 +426,11 @@ describe.each(KINDS)("RFA1: %s home refused", (kind) => {
     expect(old.wrote).toHaveLength(2)
     await third.hear(44)
     await expect(
-      third.send[kind](() => Promise.reject(new Error("no answer")))
+      third.send[kind]((method, ...asked) =>
+        method === "GET"
+          ? old.send(method, ...asked)
+          : Promise.reject(new Error("no answer"))
+      )
     ).rejects.toThrow()
     const fourth = await opened()
     await fourth.hear(44)
