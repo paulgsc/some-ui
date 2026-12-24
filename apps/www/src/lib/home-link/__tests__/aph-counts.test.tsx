@@ -12,6 +12,8 @@
  *   or refused where home's refusal is kept; a kept lesson on the phone's own
  *   shelf, home's, only cached, or gone from home since; a pace held back till
  *   home's are joined; what waits for home to serve this build, served or not;
+ *   an interview week's take no send names yet, its page up or not (IW20),
+ *   or never, another phone's newer one standing over it;
  *   where aph's record is kept
  *   (this phone, home) × what of it is there (nothing, only waiting, only refused, both) × who reads it (the
  *   mark, the report); a recording refused, then tried again; a video, a
@@ -24,7 +26,8 @@
  *   `lane-counts.test.ts` holds each lane of several kinds to the report, a
  *   number of its own for each kind; `refused-again.test.tsx` refuses one of every
  *   `RefusedKind` but a note around a session, which `practice.test.ts` does;
- *   `korean-counts.test.ts` holds a lesson and a pace as they move.
+ *   `korean-counts.test.ts` holds a lesson and a pace as they move, and
+ *   `interview-sends-itself.test.ts` an interview week's take.
  *   Then this file, each pair of up to two waiting and two refused, over
  *   a store that counts as aph's does (`AphWhere`'s `unsent`, which
  *   packages/ui/aph `lib/__tests__/sync.test.ts` holds); `voice-send.test.ts`

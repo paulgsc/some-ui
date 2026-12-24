@@ -26,6 +26,7 @@ import {
 
 import { clockRecords } from "@/lib/clock/records"
 import { ideaKeeping } from "@/lib/idea-keeping"
+import { interviewsToGo } from "@/lib/interview-week"
 import { interviewGoing } from "@/lib/interview-week/home"
 import { phoneJobs } from "@/lib/jobs"
 import { filesCounts } from "@/lib/jobs/files"
@@ -145,7 +146,11 @@ const COUNTS: Readonly<
       ? UNREAD
       : { waiting: rustKept("rustWeeks", at) },
   interviewWeekSends: ({ storage, sent }) => ({
-    waiting: interviewCounts(interviewGoing(storage, Date.now()), sent).waiting,
+    waiting: interviewCounts(
+      interviewGoing(storage, Date.now()),
+      sent,
+      interviewsToGo()
+    ).waiting,
   }),
   practiceSessions: async ({ phone, sent }) => ({
     waiting: sessionsToSend((await phone()).local, sent).length,

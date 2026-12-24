@@ -71,6 +71,13 @@
  *   still waiting. Send
  *   again needs something changed (`unchanged`). Once `closed`, nothing
  *   records, edits, deletes or sends: the screen reads back what was sent.
+ * - **A spec that `sendsItself` has no Send to wait for** (IW20, #3305): each
+ *   take kept goes home at once, with a record of every answer as it now is
+ *   (`sendWaiting`), and the screen stays where it is. A page can hold the
+ *   take it shows for a while (`./bundle-runtime`'s `holds`), and only until
+ *   it goes can the person delete it; saying it again never does, so every
+ *   other take goes. One kept as the draft closed goes too, in no record,
+ *   since nothing said then counts.
  */
 import { assertNever, canonicalJson } from "@some-ui/core-utils"
 
@@ -222,6 +229,19 @@ export type BundleSpec<K extends BundleKind> = {
    * lost"). Absent, none is.
    */
   readonly keepsEvery?: (answers: string) => boolean
+  /**
+   * Whether each take goes home as it is kept, with a record of the answers
+   * as they are then, rather than waiting for Send (an interview week,
+   * IW20). Only where the spec `resends`. A take said again is then kept, and
+   * goes too.
+   */
+  readonly sendsItself?: boolean
+  /**
+   * Whether the first take of `item` always goes home, so it is never
+   * deleted here (an interview question's cold first try, the owner's call
+   * C560). Absent, none is.
+   */
+  readonly keepsFirst?: (item: Item<K>) => boolean
 }
 
 /** How far a person is through a bundle. */
@@ -395,6 +415,8 @@ export type BundleEvent<K extends BundleKind> =
       readonly at: string
     }
   | { readonly type: "takes"; readonly takes: ReadonlyArray<PatternTake> }
+  /** The takes may hold one still to go: where the spec `sendsItself`, it goes. */
+  | ({ readonly type: "sendWaiting" } & Stamp)
   | { readonly type: "busy"; readonly busy: boolean }
   | { readonly type: "ended"; readonly ended: TakeEnded }
   | {
@@ -406,7 +428,12 @@ export type BundleEvent<K extends BundleKind> =
   | { readonly type: "reach"; readonly reach: HomeReach }
   | { readonly type: "draftKept"; readonly kept: boolean }
   /** Send's outcome: the record as kept, or null when it couldn't be. */
-  | { readonly type: "sentKept"; readonly record: K["record"] | null }
+  | {
+      readonly type: "sentKept"
+      readonly record: K["record"] | null
+      /** It went on its own (`sendWaiting`), so the screen stays where it is. */
+      readonly itself?: true
+    }
   /** The records kept, read again: home's sync may have added one; null when they can't be read. */
   | {
       readonly type: "recordsKept"
@@ -455,6 +482,8 @@ export type BundleEffect<K extends BundleKind> =
       readonly type: "send"
       readonly record: K["record"]
       readonly takes: ReadonlyArray<string>
+      /** It goes on its own, not by a Send. */
+      readonly itself?: true
     }
   /** Lets the takes records already kept name, still waiting, go home. */
   | { readonly type: "settle"; readonly takes: ReadonlyArray<string> }
@@ -596,7 +625,8 @@ export function bundleMachine<K extends BundleKind>(
    * - _Proof:_ `__tests__/bundle.test.ts` "BD1" over the machine; each kind's
    *   own runtime in `@some-ui/rust-rounds`'
    *   `lib/week-play/__tests__/runtime.test.ts` and apps/www's
-   *   `lib/interview-week/__tests__/runtime.test.ts`, "BD1".
+   *   `lib/interview-week/__tests__/runtime.test.ts`, "BD1" (whose spec
+   *   `sendsItself`, so it drops none at all).
    */
   function droppable(
     state: Pick<State, "draft" | "takes" | "dropping" | "recorded">,
@@ -604,7 +634,11 @@ export function bundleMachine<K extends BundleKind>(
   ): ReadonlyArray<string> {
     return state.takes
       .filter((take) => {
-        if (!deletable(state, take) || state.dropping.includes(take.id)) {
+        if (
+          spec.sendsItself === true ||
+          !deletable(state, take) ||
+          state.dropping.includes(take.id)
+        ) {
           return false
         }
         const item = itemOf(state.draft.id, take.answers)
@@ -747,22 +781,51 @@ export function bundleMachine<K extends BundleKind>(
   const lastOf = (state: Partial<Pick<State, "sent">>): K["record"] | null =>
     spec.resends ? (state.sent ?? null) : null
 
-  /** Whether `take` never left the phone and no kept record names it: the only takes a delete reaches. */
+  /** Whether `take` is the first said for an item whose first the spec keeps (`keepsFirst`). */
+  const isFirstKept = (state: Read<K>, take: PatternTake): boolean => {
+    const item = itemOf(state.draft.id, take.answers)
+    return (
+      item !== null &&
+      spec.keepsFirst?.(item) === true &&
+      takesOf(state, item).every(
+        (each) =>
+          each.id === take.id ||
+          Date.parse(each.recordedAt) > Date.parse(take.recordedAt)
+      )
+    )
+  }
+
+  /** Whether `take` never left the phone, no kept record names it and the spec doesn't keep it: the only takes a delete reaches. */
   const deletable = (
-    state: Pick<State, "recorded">,
+    state: Read<K> & Pick<State, "recorded">,
     take: PatternTake
   ): boolean =>
     take.waits === true &&
     !state.recorded.includes(take.id) &&
-    spec.keepsEvery?.(take.answers) !== true
+    spec.keepsEvery?.(take.answers) !== true &&
+    !isFirstKept(state, take)
 
-  /** The takes of `item` a delete reaches (`deletable`). */
+  /** Whether `item`'s take now is its first, which the spec keeps (`keepsFirst`). */
+  const isKeptFirst = (state: Read<K>, item: I): boolean => {
+    const now = currentTake(state, item)
+    return now !== null && isFirstKept(state, now)
+  }
+
+  /**
+   * The takes of `item` a delete reaches (`deletable`): where the spec
+   * `sendsItself`, only its take now, since one said over goes home.
+   */
   const waitingOf = (
     state: Read<K> & Pick<State, "recorded">,
     item: I
   ): ReadonlyArray<string> =>
     takesOf(state, item)
-      .filter((take) => deletable(state, take))
+      .filter(
+        (take) =>
+          deletable(state, take) &&
+          (spec.sendsItself !== true ||
+            take.id === currentTake(state, item)?.id)
+      )
       .map((take) => take.id)
 
   /** The draft changed, and kept. */
@@ -929,6 +992,74 @@ export function bundleMachine<K extends BundleKind>(
         return assertNever(ended.ending)
       }
     }
+  }
+
+  /**
+   * Keeps the record of the draft's answers at `at`, and lets go home the
+   * takes it names and those of `going` it doesn't: a take now that another
+   * phone said its answer after (#4049), or one said again since.
+   */
+  function sending(
+    state: State,
+    going: ReadonlyArray<string>,
+    at: string,
+    itself = false
+  ): Step {
+    const record = bundleRecord(state, at)
+    const named = namedBy([record])
+    const owed = going.filter((id) => !named.has(id))
+    // One an earlier Send still owes stays owed beside it.
+    const owing = [...new Set([...(state.draft.owed ?? []), ...owed])]
+    const draft =
+      owed.length === 0 ? state.draft : { ...state.draft, owed: owing }
+    return {
+      state: { ...state, draft },
+      effects: [
+        ...(owed.length === 0 ? [] : [{ type: "keepDraft" as const, draft }]),
+        {
+          type: "send",
+          record,
+          takes: [...named, ...owed],
+          ...(itself ? { itself } : {}),
+        },
+      ],
+    }
+  }
+
+  /**
+   * Where the spec `sendsItself`: every take of the draft's still waiting
+   * goes, and each answer's take now is in a record.
+   */
+  function sendWaiting(state: State, at: string): Step {
+    const { screen } = state
+    if (
+      spec.sendsItself !== true ||
+      screen === "loading" ||
+      screen === "unreadable"
+    ) {
+      return same(state)
+    }
+    const waiting = draftTakes(state)
+      .filter((take) => take.waits === true)
+      .map((take) => take.id)
+    // A take going can't be deleted, so a sheet asking to closes.
+    const going = waiting.length === 0 ? state : { ...state, confirm: null }
+    const settled: Step =
+      waiting.length === 0
+        ? same(state)
+        : { state: going, effects: [{ type: "settle", takes: waiting }] }
+    if (spec.closed(state.draft, at)) return settled
+    // A take now that no record names counts for nothing, though it went: a
+    // build before `sendsItself` could let one go before its Send.
+    const named = spec.named(bundleRecord(state, at))
+    const unrecorded = [...waiting, ...named].some(
+      (id) => !state.recorded.includes(id)
+    )
+    if (!unrecorded) return settled
+    const need = missing(state)
+    return need === null || need === "unchanged"
+      ? sending(going, waiting, at, true)
+      : settled
   }
 
   function onTap(
@@ -1146,30 +1277,9 @@ export function bundleMachine<K extends BundleKind>(
         if (state.screen !== "review" || missing(state) !== null) {
           return same(state)
         }
-        return then(hushed(state), (quiet) => {
-          const record = bundleRecord(quiet, event.at)
-          const named = namedBy([record])
-          // A take now that the record doesn't name, since another phone
-          // said its answer later (#4049), goes home beside it.
-          const owed = currentIds(quiet).filter((id) => !named.has(id))
-          // One an earlier Send still owes stays owed beside it.
-          const owing = [...new Set([...(quiet.draft.owed ?? []), ...owed])]
-          const draft =
-            owed.length === 0 ? quiet.draft : { ...quiet.draft, owed: owing }
-          return {
-            state: { ...quiet, draft },
-            effects: [
-              ...(owed.length === 0
-                ? []
-                : [{ type: "keepDraft" as const, draft }]),
-              {
-                type: "send",
-                record,
-                takes: [...named, ...owed],
-              },
-            ],
-          }
-        })
+        return then(hushed(state), (quiet) =>
+          sending(quiet, currentIds(quiet), event.at)
+        )
       }
       case "readAgain": {
         return state.screen === "unreadable"
@@ -1282,6 +1392,9 @@ export function bundleMachine<K extends BundleKind>(
       case "takes": {
         return withTakes(state, event.takes, null)
       }
+      case "sendWaiting": {
+        return sendWaiting(state, event.at)
+      }
       case "busy": {
         return event.busy === state.busy
           ? same(state)
@@ -1330,15 +1443,20 @@ export function bundleMachine<K extends BundleKind>(
             effects: [{ type: "keepDraft", draft }],
           }
         }
+        const recorded = [
+          ...state.recorded,
+          ...spec.named(event.record),
+          ...(state.draft.owed ?? []),
+        ]
+        if (event.itself === true) {
+          const notice = state.notice === "notSent" ? null : state.notice
+          return same({ ...state, sent: event.record, recorded, notice })
+        }
         return same({
           ...state,
           screen: "sent",
           sent: event.record,
-          recorded: [
-            ...state.recorded,
-            ...spec.named(event.record),
-            ...(state.draft.owed ?? []),
-          ],
+          recorded,
           modes: {},
           index: 0,
           notice: null,
@@ -1468,6 +1586,7 @@ export function bundleMachine<K extends BundleKind>(
     standsBeside: (state: Read<K>, item: I): boolean =>
       typedBeside(state, item) !== null,
     missing,
+    isKeptFirst,
     bundleRecord,
     cardView,
     answersOf: (state: Pick<State, "draft">, item: I): string =>
@@ -1497,6 +1616,8 @@ export type BundleMachine<K extends BundleKind> = {
    * now (one kept unheard, ST34): deleting the answer deletes both.
    */
   readonly standsBeside: (state: Read<K>, item: K["item"]) => boolean
+  /** Whether `item`'s take now is its first, which is never deleted here (`keepsFirst`). */
+  readonly isKeptFirst: (state: Read<K>, item: K["item"]) => boolean
   /** What Send still needs. */
   readonly missing: (
     state: Pick<BundleState<K>, "draft" | "takes" | "at"> &
