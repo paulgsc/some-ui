@@ -32,8 +32,16 @@ import { describeFinding } from "@rust-rounds/lib/lint"
 import { INDEXING_01, INDEXING_01_NOTES } from "@rust-rounds/lib/worked-example"
 import { assertNever, fenced, handOffTitle } from "@some-ui/core-utils"
 
+/**
+ * Whether sittings were played that the copy's log lacks: home holds some the
+ * phone doesn't (`some`), or may (`unknown`). A phone keeps the newest of what
+ * home holds, and the copy carries what the phone has (C2925).
+ */
+type LeftOut = "none" | "some" | "unknown"
+
 export type TutorCopyInput = {
   log: RoundLog
+  leftOut: LeftOut
   /** The rounds the log's cards come from; a card from one not here is shown by its ids and what was logged. */
   rounds: ReadonlyArray<Round>
   /** The tutor notes written with the last round; null before the first. */
@@ -231,6 +239,12 @@ function problemLines(findings: ReadonlyArray<Finding>): Array<string> {
   ]
 }
 
+const LEFT_OUT: Readonly<Record<Exclude<LeftOut, "none">, string>> = {
+  some: "This log is not all of it: the owner's home computer holds sittings this phone doesn't, so a card or a note missing here may still have been played or said.",
+  unknown:
+    "This log may not be all of it: this phone can't tell what else the owner played, so a card or a note missing here may still have been played or said.",
+}
+
 /** The whole copy, ready for the share sheet or the clipboard. */
 export function copyForTutor(input: TutorCopyInput): string {
   const rounds = new Map(
@@ -264,7 +278,9 @@ export function copyForTutor(input: TutorCopyInput): string {
     "## The log",
     "",
   ]
-  if (input.log.sessions.length === 0) lines.push("Nothing played yet.", "")
+  if (input.leftOut !== "none") lines.push(LEFT_OUT[input.leftOut], "")
+  else if (input.log.sessions.length === 0)
+    lines.push("Nothing played yet.", "")
   for (const session of input.log.sessions) {
     lines.push(...sessionLines(session, rounds, input.transcripts))
   }

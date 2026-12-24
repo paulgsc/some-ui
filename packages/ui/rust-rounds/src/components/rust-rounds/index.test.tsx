@@ -9,7 +9,9 @@
 
 import { RustRounds } from "@rust-rounds/components/rust-rounds"
 import { testPorts } from "@rust-rounds/lib/play/__tests__/ports"
-import { NOTHING_ON_HOME } from "@rust-rounds/lib/play/held"
+import { NOTHING_HELD, NOTHING_ON_HOME } from "@rust-rounds/lib/play/held"
+import type { Played } from "@rust-rounds/lib/play/played"
+import { UNHEARD } from "@rust-rounds/lib/play/played"
 import { keptRounds } from "@rust-rounds/lib/play/store"
 import { runHeading, WORDS } from "@rust-rounds/lib/play/words"
 import { INDEXING_01, INDEXING_01_RUNS } from "@rust-rounds/lib/worked-example"
@@ -229,6 +231,28 @@ describe("Rust Rounds on the phone", () => {
       screen.getByText(WORDS.replyTaken("indexing", 4))
     ).toBeInTheDocument()
   })
+
+  it.each([
+    ["unheard", UNHEARD],
+    [
+      "no-room",
+      { ...UNHEARD, missing: { cards: "no-room", names: "no-room" } },
+    ],
+  ] as const)(
+    "says it can't tell what is new, and names nothing as new: %s",
+    (why, played) => {
+      const ports = testPorts()
+      const round = { ...INDEXING_01, id: "indexing-02" }
+      ports.store.hold({ ...NOTHING_HELD, rounds: [round] })
+      render(
+        <RustRounds ports={{ ...ports, playedAtHome: (): Played => played }} />
+      )
+      expect(screen.getByText(WORDS.newNotKnown[why])).toBeInTheDocument()
+      expect(screen.queryByText(/^New from the tutor/)).toBeNull()
+      press(WORDS.start)
+      expect(screen.getByText(WORDS.playedNotKnown)).toBeInTheDocument()
+    }
+  )
 
   it("says what the paste step's note would do where there is no microphone, and Back still logs the paste", () => {
     const ports = { ...testPorts(), notes: null }

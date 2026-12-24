@@ -128,16 +128,17 @@ export function describeProgramFinding(finding: ProgramFinding): string {
 
 /**
  * Every finding in `round`, in card order. `played` is what the log the tutor
- * was given names; `NOTHING_PLAYED` when there is none yet.
+ * was given names; `NOTHING_PLAYED` when there is none yet. A name it lacks is
+ * no finding while names may be `missing`.
  */
 export function lintRound(
   round: Round,
-  played: Pick<Played, "notes" | "pastes">
+  played: Pick<Played, "notes" | "pastes" | "missing">
 ): Array<Finding> {
   const findings: Array<Finding> = []
   const programs = resolvePrograms(round)
   for (const at of round.fromMyDesk ?? []) {
-    if (!played.pastes.has(at))
+    if (played.missing.names === null && !played.pastes.has(at))
       findings.push({ kind: "unknown-desk-paste", at })
   }
 
@@ -147,7 +148,7 @@ export function lintRound(
 
   for (const card of round.cards) {
     if (card.kind === "refine") {
-      if (!played.notes.has(card.note)) {
+      if (played.missing.names === null && !played.notes.has(card.note)) {
         findings.push({ kind: "unknown-note", card: card.id, note: card.note })
       }
       continue

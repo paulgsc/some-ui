@@ -1,0 +1,21 @@
+{
+  "id": "C2925",
+  "made": "2026-12-24",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/rust-rounds/src/lib/tutor-copy/index.ts",
+    "some-ui:packages/ui/rust-rounds/src/lib/play/machine.ts"
+  ],
+  "chose": "Copy for a tutor carries the sittings this phone has, its own and the newest of home's its copy has room for, and says in the copy when home holds others or may. It doesn't ask home for older sittings at the tap. It knows home holds others when home's answer of what was played names a play, a note or a paste the copy's log lacks, so an older play of a card played again since, with no note, isn't told apart.",
+  "options": [
+    "The sittings on the phone, with a line for the tutor when they aren't all (chosen)",
+    "Every sitting, asked of home at the tap: a wait, nothing to copy away from home, and a text no chat takes",
+    "A copy home writes, which is a new route and a second writer of the same text"
+  ],
+  "gray": "The owner never said how far back a tutor should read. They would notice it as a tutor bringing back something already played.",
+  "undo": "Drop `leftOut` from copyForTutor and its line, or have the copy ask home for the sittings it lacks.",
+  "refs": [
+    "#4277",
+    "#4050"
+  ]
+}

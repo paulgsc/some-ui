@@ -9,7 +9,7 @@ import {
   lintRound,
   PROGRAM_LINE_CAP,
 } from "@rust-rounds/lib/lint"
-import { playedOf } from "@rust-rounds/lib/play/played"
+import { playedOf, UNHEARD } from "@rust-rounds/lib/play/played"
 import { INDEXING_01 } from "@rust-rounds/lib/worked-example"
 import { WORKED_LOG } from "@rust-rounds/lib/worked-example/fixture"
 import { QUESTION_PROGRAM_LINES, questionFit } from "@some-ui/video-render"
@@ -99,6 +99,14 @@ describe("lintRound", () => {
     expect(
       lintRound(roundOf(READ, refine("note-9999")), playedOf(WORKED_LOG))
     ).toEqual([{ kind: "unknown-note", card: "e", note: "note-9999" }])
+  })
+
+  it("says nothing of a name it lacks while the log may hold more than is known here", () => {
+    const round = {
+      ...roundOf(READ, refine("note-9999")),
+      fromMyDesk: ["2026-10-31T09:00:00Z"],
+    }
+    expect(lintRound(round, UNHEARD)).toEqual([])
   })
 
   it("counts a note said about a pasted error as seen", () => {

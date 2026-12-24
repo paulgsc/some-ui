@@ -108,6 +108,17 @@ type HomeKeeps = {
    * null when it has none.
    */
   readonly cache: CopyId | { readonly at: ReadonlyArray<string> } | null
+  /**
+   * Home's answer over all of the kind's history, kept beside that cache for
+   * a screen that needs it all (`./copy-keys`' `holds`): the copy it is kept
+   * in, the route that gives it and the module that reads it. Absent when no
+   * screen reads one.
+   */
+  readonly answer?: {
+    readonly copy: CopyId
+    readonly route: HomeRoute
+    readonly at: string
+  }
 }
 
 export type HomeKind = {
@@ -569,10 +580,16 @@ export const HOME_KINDS = {
       own: {
         by: "all",
         waits:
-          "When each card was last played, which orders the cards, has to be kept as an answer; and a sitting let go would come back as another phone's.",
-        loses: "When a card was last played, which then reads as new.",
+          "Home's hourly second copy; and a sitting let go would come back as another phone's.",
+        loses:
+          "The sittings a tutor is given, past the newest its copy of home's has room for.",
       },
       cache: "roundLog",
+      answer: {
+        copy: "roundPlayed",
+        route: "GET /rust-round-log/played",
+        at: "apps/www/src/lib/home-link/round-played-copy.ts",
+      },
     },
   },
   reflections: {

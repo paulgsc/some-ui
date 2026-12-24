@@ -8,13 +8,20 @@ import { readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import type { Round, RoundLog, Session } from "@rust-rounds/lib/formats"
 import { LOG_SCHEMA, RoundLogSchema } from "@rust-rounds/lib/formats"
-import { newRounds, nextCard, refinesWaiting } from "@rust-rounds/lib/play/held"
+import {
+  newRounds,
+  nextCard,
+  notKnown,
+  refinesWaiting,
+} from "@rust-rounds/lib/play/held"
 import type { Played } from "@rust-rounds/lib/play/played"
 import {
   joinPlayed,
+  keptPlayed,
   NOTHING_PLAYED,
   playedOf,
   readPlayed,
+  UNHEARD,
 } from "@rust-rounds/lib/play/played"
 import { INDEXING_01 } from "@rust-rounds/lib/worked-example"
 import { describe, expect, it } from "vitest"
@@ -144,8 +151,51 @@ describe("what was played", () => {
   })
 
   it("reads as no answer what isn't one", () => {
-    for (const odd of [null, {}, { cards: [], notes: [] }, "played"])
+    for (const odd of [null, {}, { cards: [], notes: [] }, "played"]) {
       expect(readPlayed(odd)).toBeNull()
+      expect(keptPlayed(odd, 1_000)).toBeNull()
+    }
+  })
+
+  it("is not known, never new, while home hasn't said", () => {
+    const here = playedOf(logOf(HISTORIES.flatMap(({ puts }) => puts)))
+    for (const played of [UNHEARD, joinPlayed(UNHEARD, here)]) {
+      expect(newRounds(ROUNDS, played)).toEqual([])
+      expect(refinesWaiting(ROUNDS, played)).toBe(0)
+      expect(notKnown(ROUNDS, played)).toBe("unheard")
+    }
+    expect(notKnown(ROUNDS, here)).toBeNull()
+  })
+
+  it("keeps, at every size, the newest cards that fit, and says what it had no room for", () => {
+    for (const { puts, name } of HISTORIES) {
+      const answer = answerOf(logOf(puts))
+      const whole = readPlayed(answer)
+      if (whole === null) throw new Error("home's answer reads")
+      const full = JSON.stringify(keptPlayed(answer, Infinity)).length
+      // The least it can say: that it has room for nothing.
+      const least = JSON.stringify({
+        cards: [],
+        notes: [],
+        pastes: [],
+        missing: { cards: "no-room", names: "no-room" },
+      }).length
+      for (let max = least; max <= full; max += 1) {
+        const kept = keptPlayed(answer, max)
+        const played = readPlayed(kept)
+        if (played === null) throw new Error("what is kept reads")
+        expect(JSON.stringify(kept).length, name).toBeLessThanOrEqual(max)
+        for (const [key, at] of whole.lastAt)
+          if (!played.lastAt.has(key)) {
+            expect(played.missing.cards).toBe("no-room")
+            for (const other of played.lastAt.values())
+              expect(other >= at).toBe(true)
+          }
+        if (played.notes.size < whole.notes.size)
+          expect(played.missing.names).toBe("no-room")
+      }
+      expect(readPlayed(keptPlayed(answer, full))).toEqual(whole)
+    }
   })
 
   it("is what the fixture home is held to says", () => {

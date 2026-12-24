@@ -7,7 +7,8 @@ import type { Session } from "@rust-rounds/lib/formats"
 import { LOG_SCHEMA } from "@rust-rounds/lib/formats"
 import { keptGoing } from "@rust-rounds/lib/kept-home"
 import { newRounds } from "@rust-rounds/lib/play/held"
-import { playedOf } from "@rust-rounds/lib/play/played"
+import type { Played } from "@rust-rounds/lib/play/played"
+import { NOTHING_PLAYED, playedOf, UNHEARD } from "@rust-rounds/lib/play/played"
 import { createRustRounds } from "@rust-rounds/lib/play/runtime"
 import type { RustRoundsRuntime } from "@rust-rounds/lib/play/runtime"
 import { keptLog } from "@rust-rounds/lib/play/store"
@@ -149,5 +150,86 @@ describe("cards another phone played", () => {
         .filter(({ kind }) => kind === "roundLog")
         .map(({ id }) => id)
     ).toEqual(kept.map(({ id }) => id))
+  })
+})
+
+/** What home says was played: `cards` of the worked example. */
+const said = (cards: ReadonlyArray<string>): Played => ({
+  ...NOTHING_PLAYED,
+  lastAt: new Map(
+    cards.map((card, n) => [
+      `${INDEXING_01.id}/${card}`,
+      `2026-10-29T20:0${String(n)}:00Z`,
+    ])
+  ),
+})
+
+describe("what home says was played", () => {
+  const opened = (
+    first: Played
+  ): {
+    ports: TestPorts
+    runtime: RustRoundsRuntime
+    says: (played: Played) => void
+  } => {
+    const ports = testPorts()
+    let played = first
+    const runtime = createRustRounds({
+      ...ports,
+      fromHome: () => [],
+      playedAtHome: () => played,
+    })
+    runtime.attach()
+    return {
+      ports,
+      runtime,
+      says: (next): void => {
+        played = next
+      },
+    }
+  }
+  const again = (runtime: RustRoundsRuntime): string | undefined =>
+    runtime.getSnapshot().place?.visit.again
+  const copied = async ({
+    ports,
+    runtime,
+  }: ReturnType<typeof opened>): Promise<string | undefined> => {
+    runtime.dispatch({ type: "tutor" })
+    runtime.dispatch({ type: "copyLog" })
+    await Promise.resolve()
+    return ports.copied[0]
+  }
+
+  it("orders the cards though no sitting of them is on this phone", () => {
+    const { runtime } = opened(said(["a", "b"]))
+    runtime.dispatch({ type: "continue" })
+    expect([onCard(runtime), again(runtime)]).toEqual(["c", "fresh"])
+  })
+
+  it("leaves a card not known, never new, until home has said, and then says", () => {
+    const { runtime, says } = opened(UNHEARD)
+    runtime.dispatch({ type: "continue" })
+    expect([onCard(runtime), again(runtime)]).toEqual(["a", "unknown"])
+    const before = runtime.getSnapshot()
+    says(said(["b"]))
+    // Never under the person: taken in as they next act (C2851).
+    expect(runtime.getSnapshot()).toBe(before)
+    runtime.dispatch({ type: "next" })
+    expect([onCard(runtime), again(runtime)]).toEqual(["c", "fresh"])
+  })
+
+  it("keeps what this phone played over it, sent or not", () => {
+    const { runtime } = opened(UNHEARD)
+    runtime.dispatch({ type: "continue" })
+    for (const _ of INDEXING_01.cards) runtime.dispatch({ type: "next" })
+    expect([onCard(runtime), again(runtime)]).toEqual(["a", "played"])
+  })
+
+  it("tells the tutor when home holds sittings the copy lacks, or may", async () => {
+    expect(await copied(opened(said(["a"])))).toContain("not all of it")
+    expect(await copied(opened(UNHEARD))).toContain("may not be all of it")
+    const whole = await copied(opened(NOTHING_PLAYED))
+    expect(whole).toContain("Nothing played yet.")
+    expect(whole).not.toContain("all of it")
   })
 })

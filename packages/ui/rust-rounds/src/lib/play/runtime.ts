@@ -42,6 +42,7 @@ import type { PlayEffect, PlayEvent, PlayIntent, PlayState } from "./machine"
 import { initialState, step } from "./machine"
 import type { CardPlace, CardView } from "./place"
 import { cardPlace, viewCard } from "./place"
+import type { Played } from "./played"
 import type { RoundsStore } from "./store"
 
 /**
@@ -73,6 +74,13 @@ export type RustRoundsPorts = {
    * home is.
    */
   readonly fromHome?: () => ReadonlyArray<unknown>
+  /**
+   * What home says was played, over every sitting it holds (HS8, #4277):
+   * `UNHEARD` before it has, `NOTHING_PLAYED` where the phone has no home, and
+   * the same object while nothing changed. Read when `fromHome` is. Absent
+   * where no home is.
+   */
+  readonly playedAtHome?: () => Played
   /**
    * The microphone; null in a build that has none (the viewer's sample on
    * Pages, #2241). There a card says what it would do in place of
@@ -145,12 +153,13 @@ export function createRustRounds(ports: RustRoundsPorts): RustRoundsRuntime {
   }
 
   let heardHome: ReadonlyArray<unknown> = []
-  /** Takes in what home gave of other phones' sessions since it was last read. */
+  /** Takes in what home gave since it was last read: other phones' sessions, and what was played. */
   function hearHome(): void {
     const sessions = ports.fromHome?.() ?? heardHome
-    if (sessions === heardHome) return
+    const played = ports.playedAtHome?.() ?? state.atHome
+    if (sessions === heardHome && played === state.atHome) return
     heardHome = sessions
-    send({ type: "fromHome", sessions })
+    send({ type: "fromHome", sessions, played })
   }
 
   function run(effect: PlayEffect): void {

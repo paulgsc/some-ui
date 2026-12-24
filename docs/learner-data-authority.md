@@ -643,7 +643,11 @@ declared (checked by reading every call site and by the tests named).
   opens, or `GET /rust-round-log/sessions` as Rust Rounds opens, and again
   each time the app comes back to the front while it is open, then one `GET`
   of each session listed that this phone neither played nor has read as it
-  is now, at most `A_READ` a read, held while home is away (AW1), sending nothing of the phone's but the id home listed; HS4, #4050),
+  is now, at most `A_READ` a read, held while home is away (AW1), sending nothing of the phone's but the id home listed; HS4, #4050;
+  and, as Rust Rounds opens and comes back the same way, one
+  `GET /rust-round-log/played` through `lib/home-link/round-played-copy`,
+  what home's sittings say was played, sending nothing of the phone's; HS8,
+  #4277),
   the written reflections home holds from every phone
   (`lib/home-link/reflections-copy`, through `logs-read`'s `keep`: one
   `GET /routine/reflections` as the phone's study list or a session's reflect

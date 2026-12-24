@@ -23,6 +23,7 @@ import {
   deskConcepts,
   locate,
   newRounds,
+  notKnown,
   playable,
   refinesWaiting,
   runOf,
@@ -30,11 +31,11 @@ import {
 } from "@rust-rounds/lib/play/held"
 import type { NoRun } from "@rust-rounds/lib/play/held"
 import type { PlayIntent, PlayState } from "@rust-rounds/lib/play/machine"
+import { playedNow } from "@rust-rounds/lib/play/machine"
 import { cardNote, deskNote } from "@rust-rounds/lib/play/note"
-import { playedOf } from "@rust-rounds/lib/play/played"
 import type { NotesPort, RustRoundsPorts } from "@rust-rounds/lib/play/runtime"
 import { createRustRounds, NO_MICROPHONE } from "@rust-rounds/lib/play/runtime"
-import type { Visit } from "@rust-rounds/lib/play/store"
+import type { Again, Visit } from "@rust-rounds/lib/play/store"
 import { WORDS } from "@rust-rounds/lib/play/words"
 import {
   Button,
@@ -277,7 +278,7 @@ const CardScreen = ({
       </Button>
       {visit.again !== "fresh" && (
         <p className="text-muted-foreground -mt-2 text-sm">
-          {visit.again === "same" ? WORDS.onlyCard : WORDS.playedBefore}
+          {AGAIN_WORDS[visit.again]}
         </p>
       )}
 
@@ -338,6 +339,13 @@ const CardScreen = ({
   )
 }
 
+/** What a card says of having come up before. */
+const AGAIN_WORDS: Readonly<Record<Exclude<Again, "fresh">, string>> = {
+  same: WORDS.onlyCard,
+  played: WORDS.playedBefore,
+  unknown: WORDS.playedNotKnown,
+}
+
 const MenuScreen = ({
   state,
   dispatch,
@@ -347,9 +355,10 @@ const MenuScreen = ({
 }): JSX.Element => {
   const rounds = playable(state.held)
   // Only what a tutor sent: the worked example is the first round, not news.
-  const played = playedOf(state.log)
+  const played = playedNow(state)
   const fresh = newRounds(state.held.rounds, played)
   const refines = refinesWaiting(rounds, played)
+  const missing = notKnown(rounds, played)
   const yours = deskConcepts(rounds)
   const { place } = state
   return (
@@ -372,6 +381,11 @@ const MenuScreen = ({
           ))}
           {refines > 0 && <li>{WORDS.refinesWaiting(refines)}</li>}
         </ul>
+      )}
+      {missing !== null && (
+        <p className="text-muted-foreground text-sm">
+          {WORDS.newNotKnown[missing]}
+        </p>
       )}
       <section className="flex flex-col gap-2">
         <h2 className="text-muted-foreground text-sm font-semibold">

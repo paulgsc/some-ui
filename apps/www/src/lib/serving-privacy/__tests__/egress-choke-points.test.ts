@@ -390,6 +390,7 @@ const LOGS_SENDS = [
   ['"GET"', '"/leetype/sessions"'],
   ['"GET"', "sessionPath(session)"],
   ['"GET"', '"/rust-round-log/sessions"'],
+  ['"GET"', '"/rust-round-log/played"'],
   ['"GET"', "sittingPath(id)"],
   ['"GET"', '"/routine/reflections"'],
   ['"GET"', '"/study-notes/soundbite"'],
@@ -1290,7 +1291,7 @@ describe("LA8: the phone reaches home through one module", () => {
     expect(readers).toEqual(["lib/clock/home-records.ts"])
   })
 
-  it("sends nothing for the logs other phones sent but a GET of each and of a session it names, and only each log's reader asks it (HS4, HS5)", () => {
+  it("sends nothing for the logs other phones sent but a GET of each, of a session it names and of what the cards' sittings say was played, and only each log's reader asks it (HS4, HS5, HS8)", () => {
     expect(sendCalls(LOGS_READ, read(LOGS_READ))).toEqual(LOGS_SENDS)
     const readers = sourceFiles()
       .filter((f) => !isTestFile(f))
@@ -1301,6 +1302,7 @@ describe("LA8: the phone reaches home through one module", () => {
       "lib/home-link/leetype-copy.ts",
       "lib/home-link/reflections-copy.ts",
       "lib/home-link/round-log-copy.ts",
+      "lib/home-link/round-played-copy.ts",
       "lib/home-link/soundbite-notes.ts",
     ])
   })

@@ -8,7 +8,8 @@
  * beside each soundbite. One `GET` per ask, through the link's `keep`
  * (LA8), sending nothing of the phone's but the session home listed. What
  * is asked, and when, is `./leetype-copy`'s, `./round-log-copy`'s,
- * `./reflections-copy`'s and `./soundbite-notes`'s.
+ * `./reflections-copy`'s and `./soundbite-notes`'s. And what home says was
+ * played over all of the cards' sittings, for `./round-played-copy`.
  */
 import { homeLink } from "./index"
 import type { Asked } from "./while-busy"
@@ -42,6 +43,12 @@ export const askRoundSittings = (): Promise<Asked> =>
       (send) => send("GET", "/rust-round-log/sessions"),
       ON_ITS_OWN
     )
+  )
+
+/** Asks home once for what was played over every sitting; never rejects. */
+export const askRoundPlayed = (): Promise<Asked> =>
+  asked(() =>
+    homeLink().keep((send) => send("GET", "/rust-round-log/played"), ON_ITS_OWN)
   )
 
 /** Asks home once for one sitting; never rejects. */

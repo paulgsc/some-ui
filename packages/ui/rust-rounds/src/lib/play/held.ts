@@ -32,7 +32,7 @@ import {
 } from "@rust-rounds/lib/worked-example"
 import { canonicalJson } from "@some-ui/core-utils"
 
-import type { Played } from "./played"
+import type { Missing, Played } from "./played"
 import { cardKey } from "./played"
 
 /**
@@ -241,7 +241,7 @@ function orderOf(
 
 /**
  * The card after `current` (Mixed when `concept` is null): the first one not
- * played yet, looking on from `current`; with every card played, the one
+ * played yet as far as this phone knows, looking on from `current`; with every card played, the one
  * played longest ago. Null only when the concept holds no card at all.
  */
 export function nextCard(
@@ -269,11 +269,29 @@ export function nextCard(
   return oldest ?? order[0] ?? null
 }
 
-/** Rounds none of whose cards has been played: what is new from the tutor. */
+/**
+ * Why this phone can't say whether some card of `rounds` was played before;
+ * null when it can say it of each.
+ */
+export function notKnown(
+  rounds: ReadonlyArray<Round>,
+  played: Played
+): Missing | null {
+  const isKnown = orderOf(rounds, null).every((ref) =>
+    played.lastAt.has(cardKey(ref))
+  )
+  return isKnown ? null : played.missing.cards
+}
+
+/**
+ * Rounds none of whose cards has been played: what is new from the tutor.
+ * None while that isn't known (`notKnown`).
+ */
 export function newRounds(
   rounds: ReadonlyArray<Round>,
   played: Played
 ): Array<Round> {
+  if (played.missing.cards !== null) return []
   return rounds.filter((round) =>
     round.cards.every(
       (card) => !played.lastAt.has(cardKey({ round: round.id, card: card.id }))
@@ -281,11 +299,15 @@ export function newRounds(
   )
 }
 
-/** Refine cards not played yet: earlier notes waiting to be said again. */
+/**
+ * Refine cards not played yet: earlier notes waiting to be said again. None
+ * while that isn't known (`notKnown`).
+ */
 export function refinesWaiting(
   rounds: ReadonlyArray<Round>,
   played: Played
 ): number {
+  if (played.missing.cards !== null) return 0
   return rounds.flatMap((round) =>
     round.cards.filter(
       (card) =>
