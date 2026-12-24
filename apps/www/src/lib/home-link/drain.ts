@@ -14,14 +14,16 @@
  * are (`./lens-record`), and the rest of Korean's record likewise
  * (`./korean-record`, KH3), and last the shop's hunches home didn't answer
  * (`./hunches`, KP4). What is noted around a session goes after the asks
- * (`./session-notes`, #4281). Nothing of home's is taken in, and nothing on the
- * phone is let go but written reflections (`letGoHeld`, LA16), what is noted
- * around a session (`letGoHeldSessionNotes`, SS3), Studio's
- * answers home gave back (`sendStudio`, SFL1) and the asks home holds, with
- * the scene notes they named (`letGoHeldPrompts`, LA18): a
- * session leaves on home's word only by a tap, the clear in
- * Settings (`./clear`) or the study list's "Let it go" (`./study-let-go`),
- * once home has read it back.
+ * (`./session-notes`, #4281). Of home's only read aloud's paces and tally rows
+ * are taken in, joined with the phone's before they go (`joinKorean`, KPT1),
+ * where a clear of the tally on the other phone takes this one's rows from
+ * before it (C2844). Nothing else on the phone is let go but written
+ * reflections (`letGoHeld`, LA16), what is noted around a session, asked of
+ * home again as it goes (`letGoHeldSessionNotes`, SS3), Studio's answers home
+ * gave back (`sendStudio`, SFL1) and the asks home holds, with the scene notes
+ * they named (`letGoHeldPrompts`, LA18): a session leaves on home's word only
+ * by a tap, the clear in Settings (`./clear`) or the study list's "Let it go"
+ * (`./study-let-go`), once home has read it back.
  *
  * A part home turned away (a session's copy it answered otherwise, a full
  * shelf, a refusal, a read-back that did not
@@ -96,6 +98,8 @@ export type DrainPorts = {
   read: () => Promise<{
     local: ReadonlyArray<SessionRecord>
     kept: ReadonlyArray<Kept>
+    /** The kept items cached as home's, each as `sent` names one (`shelfKeyOf`). */
+    cached: ReadonlyArray<string>
   }>
   /** Sends what the owner removed from the shelf by hand (`./shelf-removals`). */
   sendRemovals: (send: HomeCall, report: SendReport) => Promise<void>
@@ -149,6 +153,8 @@ export type DrainPorts = {
   lensGoing: () => Promise<KeyedGoing<LensEntry>>
   /** The rest of Korean's record home lacks as it is, and what is on the phone (`./going`). */
   koreanGoing: () => Promise<KeyedGoing<KoreanEntry>>
+  /** Joins home's paces and tally rows with the phone's first (`./korean-record`); absent where this run needn't. */
+  joinKorean?: (send: HomeCall, report: LogReport, sent: Sent) => Promise<Sent>
   /** The pairing this run goes under (the link's id for it). */
   pairing: string
   storage: KeyedStorage | null
@@ -237,7 +243,7 @@ export async function drainHome(
   await ports.sendRemovals(send, removals)
   const removalsEnded = endedPart(removals)
   if (removalsEnded !== null) return removalsEnded
-  const { local, kept } = await ports.read()
+  const { local, kept, cached } = await ports.read()
   let sent: Sent = readSent(ports.storage, ports.pairing)
 
   const changed = sessionsToSend(local, sent)
@@ -258,8 +264,8 @@ export async function drainHome(
   if (copied.kind === "forgotten") return copied
 
   // What home holds or refused counts only while its item is still kept
-  // here: one removed and kept again is a keep of its own.
-  const keys = new Set(kept.map(shelfKeyOf))
+  // here, or cached as home's: one removed and kept again is a keep of its own.
+  const keys = new Set([...kept.map(shelfKeyOf), ...cached])
   sent = {
     ...sent,
     shelf: Object.fromEntries(
@@ -433,6 +439,13 @@ export async function drainHome(
     lens: lens.onPhone,
   })
   if (lensEnded !== null) return lensEnded
+  if (ports.joinKorean !== undefined) {
+    const joined = emptyLogReport()
+    sent = await ports.joinKorean(send, joined, sent)
+    if (joined.refused > 0) short ??= "refused"
+    const joinEnded = endedPart(joined)
+    if (joinEnded !== null) return joinEnded
+  }
   const korean = await ports.koreanGoing()
   const koreanEnded = await part(korean.going, sendKorean, "korean", {
     korean: korean.onPhone,

@@ -15,6 +15,7 @@ import type { HomeBlockedReason } from "@/lib/device-backend/native-http/no-answ
 import { dayAndTime } from "@/lib/format"
 
 import { hostOf } from "./address"
+import type { Seen } from "./first-run"
 import type { HomeLinkState, PairFailure, UnpairedNote } from "./model"
 import { BLOCKED_LINE } from "./words"
 
@@ -58,15 +59,34 @@ const pairedOn = (t: number): string =>
 const CANT_PAIR =
   "This copy of the app can't keep a pairing, so it can't pair with home. To pair, install the app's latest build."
 
+/** What an unpaired phone has of Korean's shelf that its list doesn't show (C2939). */
+const LESSONS_WAIT =
+  "Any Korean lesson missing from your shelf shows again once this phone is paired, unless you removed it."
+
 /** Why the phone is not paired, said once (Settings › Home and the sheet). */
 export const UNPAIRED_NOTES: Readonly<Record<UnpairedNote, string>> = {
   unpaired: "Signed out of home.",
   "unpaired-offline":
     "Signed out on this phone. Home didn't answer, so it may still hold this phone's key until it expires: sign out everywhere on your computer to end it now.",
-  lost: "This phone's pairing didn't survive a restore. Pair again; to end the old one, sign out everywhere on your computer.",
-  unreadable:
-    "This phone couldn't read its pairing just now. Restart the app to try again. Pairing again replaces it; to end the old one, sign out everywhere on your computer.",
+  lost: `This phone's pairing didn't survive a restore. Pair again; to end the old one, sign out everywhere on your computer. ${LESSONS_WAIT}`,
+  unreadable: `This phone couldn't read its pairing just now. Restart the app to try again. Pairing again replaces it; to end the old one, sign out everywhere on your computer. ${LESSONS_WAIT}`,
   "cant-pair": CANT_PAIR,
+}
+
+/**
+ * What an unpaired phone that remembers a pairing (`seen`) says of its
+ * lessons beside `note`; null where the note says it, or there was none. A
+ * restore leaves no note of its own (`./first-run`'s `restored`).
+ */
+export function lessonsLine(
+  note: UnpairedNote | null,
+  seen: Seen
+): string | null {
+  const wasPaired =
+    seen === "paired" || seen === "restored" || seen === "unpaired"
+  return wasPaired && note !== "lost" && note !== "unreadable"
+    ? LESSONS_WAIT
+    : null
 }
 
 export const SIGN_IN = {
@@ -91,7 +111,7 @@ export const SIGN_OUT = {
   button: "Sign out of home",
   ask: (host: string): string => `Sign out of home at ${host}?`,
   keeps: [
-    "This phone keeps everything it holds.",
+    "This phone keeps what you made on it. Korean lessons home already has leave this phone's list, and come back once it pairs with this home again.",
     "Home keeps everything already sent to it.",
     "From now on, what you do stays on this phone until it pairs again.",
   ],
@@ -129,7 +149,9 @@ export function signInView(
   when: { day: (t: number) => string; moment: (t: number) => string } = {
     day: pairedOn,
     moment: dayAndTime,
-  }
+  },
+  /** What this phone remembers of its pairing: one it had says what waits for the next. */
+  seen: Seen = ""
 ): SignInView {
   const { link } = state
   switch (link.kind) {
@@ -149,6 +171,7 @@ export function signInView(
         line: "Not signed in to home.",
         notes: [
           ...(link.note === null ? [] : [UNPAIRED_NOTES[link.note]]),
+          ...(lessonsLine(link.note, seen) === null ? [] : [LESSONS_WAIT]),
           "What you do stays on this phone.",
           SIGN_IN.what,
         ],
@@ -299,8 +322,7 @@ export const PAIR_FORM = {
 export const WELCOME = {
   title: "Pair this phone with home",
   lead: "Home is your own computer at home. Paired, this phone keeps a copy of what you do there, whenever the app is open on your home network.",
-  restored:
-    "A pairing stays with the phone it was made on, and doesn't come back from a backup, so this phone needs pairing again.",
+  restored: `A pairing stays with the phone it was made on, and doesn't come back from a backup, so this phone needs pairing again. ${LESSONS_WAIT}`,
   steps: [
     "On your computer, open Settings, then Account, then Phones, and choose Pair a phone.",
     "Type the address and the code it shows here.",

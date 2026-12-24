@@ -5635,6 +5635,13 @@
       "family": "what-is-kept"
     },
     {
+      "store": "phone:episode-notes-home-copy",
+      "class": "cache",
+      "growth": "bounded: the notes on the feeds' episodes home holds from every phone, this one's among them (HOME-STATE, some-ui#4269; lib/episode-feedback/home-notes over lib/home-link/home-copy, localStorage some-ui:episode-notes-home-copy), each as home gave it (GET /feeds/:feed/notes), about 250 bytes; at most 128 KiB of JSON (`COPIES.episodeNotes`), the notes written first let go past it.",
+      "horizon": "each answer of home's for a feed replaces the one before; gone whole when anything else the phone keeps has no other room; what it lets go stays on home and on the phone that left it",
+      "family": "what-is-kept"
+    },
+    {
       "store": "phone:idea-draft",
       "class": "cache",
       "growth": "One new idea before it is sent (ST26, #2453): its title (at most 80 characters), subject, keywords, format, the questions left for later and any answer typed because voice didn't work (at most 1,000 characters each), a few KB; overwritten on each change (`some-ui:studio:idea-draft`).",
@@ -5799,9 +5806,16 @@
     {
       "store": "phone:learner_shelf",
       "class": "record",
-      "growth": "bounded: 20 items per activity (SHELF_CAP, copied from the server), a 21st refused (409), never evicted.",
+      "growth": "bounded: 20 items per activity (SHELF_CAP, copied from the server), a 21st refused (409), never evicted; on a paired phone, only what home hasn't listed (some-ui#4277).",
       "family": "what-is-kept",
-      "horizon": "An item the learner removes goes (the shelf handler's DELETE)."
+      "horizon": "An item the learner removes goes (the shelf handler's DELETE), and one home's list has, just read, moves to phone:device_shelf_copy (lib/shelf-home/settle)."
+    },
+    {
+      "store": "phone:device_shelf_copy",
+      "class": "cache",
+      "growth": "bounded: 20 items per pairing (as home's shelf is; 5 MiB, `CACHE_MAX_BYTES`), and all of it, whatever the pairing, within the phone's storage budget (`ANDROID_BACKUP_BUDGET`, 25 MiB, which counts the whole database): one it has no room for is left on home. Korean's shelf as home holds it, bodies included, to play away from home (HOME-STATE HS8, some-ui#4277; device-backend/shelf-cache). What another pairing cached and this one's home lacks waits here, never evicted, until phone:learner_shelf's twenty have room or while another is kept under its name.",
+      "horizon": "an item goes once home's list, read since, no longer has it, or the owner removes it; what another pairing cached is this one's where its home lists it, and phone:learner_shelf's again where it doesn't",
+      "family": "what-is-kept"
     },
     {
       "store": "phone:leetype-baseline",
@@ -5879,8 +5893,8 @@
     {
       "store": "phone:read-aloud-pace-book",
       "class": "record",
-      "growth": "Per word with a pace; pruned to words the vocabulary still names.",
-      "horizon": "a word's pace goes when a re-picked set drops it",
+      "growth": "Per word with a pace, the other phone's too once home's are joined (some-ui#4050); a word a re-picked set drops keeps one entry saying it started over. Grows with the vocabulary the phones have been given, not with reps; no cap (`topik:read-aloud-paces`).",
+      "horizon": "a word's pace starts over when a re-picked set drops it, here or on the other phone",
       "family": "what-is-kept"
     },
     {
@@ -5900,8 +5914,8 @@
     {
       "store": "phone:read-aloud-tally",
       "class": "record",
-      "growth": "Per read-aloud sentence shown: one row (first and last shown, times shown and read); grows with the sentences the phone has been given, not with reps; no cap (`topik:read-aloud-tally`).",
-      "horizon": "only when the person clears the tally on purpose",
+      "growth": "Per read-aloud sentence shown: one row (first and last shown, times shown and read); the other phone's rows too once home's are joined (some-ui#4050); grows with the sentences the phones have been given, not with reps; no cap (`topik:read-aloud-tally`), and one time, when it was last cleared (`topik:read-aloud-tally-cleared`).",
+      "horizon": "only when the person clears the tally on purpose, on this phone or on the other, which takes this phone's only once home has kept them; home keeps every row it was sent",
       "family": "what-is-kept"
     },
     {

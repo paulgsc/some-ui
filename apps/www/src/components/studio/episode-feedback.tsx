@@ -8,9 +8,10 @@
  * (`build.paths.ts`).
  */
 import type { JSX, ReactNode } from "react"
-import { useEffect, useState, useSyncExternalStore } from "react"
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react"
 import type { HomeWord } from "@some-ui/core-utils"
 import {
+  assertNever,
   dayOf,
   listed,
   placeOf,
@@ -25,7 +26,6 @@ import {
   useTakePattern,
 } from "@some-ui/shared"
 import type { LibraryPhone } from "@some-ui/soundbites"
-import { useQuery } from "@tanstack/react-query"
 
 import { hasAudience } from "@/lib/build-profile"
 import { FEED_WORDS } from "@/lib/call-videos"
@@ -44,24 +44,49 @@ import {
   spokenLine,
   spokenTakeOf,
 } from "@/lib/episode-feedback"
-import { waitingFeeds } from "@/lib/episode-feedback/home"
-import type { HomeNotesOutcome } from "@/lib/episode-feedback/home-query"
+import type { EveryNote } from "@/lib/episode-feedback/home"
+import { everyNote, waitingFeeds } from "@/lib/episode-feedback/home"
+import type { NotesEnd } from "@/lib/episode-feedback/home-notes"
 import {
   episodeNotesMoved,
-  homeNotesQuery,
+  homeNotes,
   notesAnswered,
-} from "@/lib/episode-feedback/home-query"
+  notesPairing,
+  unshownOn,
+  wasHeard,
+  watchNotes,
+} from "@/lib/episode-feedback/home-notes"
 import type { Feed } from "@/lib/feeds"
+import { FEEDS } from "@/lib/feeds"
 import { libraryTakes } from "@/lib/library-takes"
-import { phoneWasBusy } from "@/lib/phone-busy"
 import { FEED_FACTS } from "@/lib/studio-index"
 import { CardRoute } from "@/components/card-route"
 
 const WORDS = FEEDBACK_WORDS
 
-/** Every note kept on this phone, oldest first. */
-const useEpisodeNotes = (): ReadonlyArray<Note> =>
-  useSyncExternalStore(episodeFeedback.subscribe, episodeFeedback.getSnapshot)
+/**
+ * Every note the owner left, on this phone or another, oldest first; asked
+ * of home as the screen opens, as the app comes back and on a drag down.
+ */
+function useEveryNote(): EveryNote & {
+  /** How many more home gave on an episode, or on any, than can be shown here. */
+  readonly unshown: (on?: { feed: Feed; episode: string }) => number
+} {
+  const own = useSyncExternalStore(
+    episodeFeedback.subscribe,
+    episodeFeedback.getSnapshot
+  )
+  const { held } = useSyncExternalStore(homeNotes.subscribe, homeNotes.docs)
+  const end = useSyncExternalStore(homeNotes.subscribe, homeNotes.ended)
+  useEffect(watchNotes, [])
+  return useMemo(
+    () => ({
+      ...everyNote(own, held),
+      unshown: (on) => unshownOn(end, held, own, on),
+    }),
+    [own, held, end]
+  )
+}
 
 const Choices = ({
   label,
@@ -156,7 +181,9 @@ export const EpisodeNote = ({
 }): JSX.Element => {
   const { draft } = useSyncExternalStore(player.subscribe, player.getSnapshot)
   const [kept, setKept] = useState(0)
-  const notes = notesOn(useEpisodeNotes(), feed, episode)
+  const every = useEveryNote()
+  const notes = notesOn(every.notes, feed, episode)
+  const end = useSyncExternalStore(homeNotes.subscribe, homeNotes.ended)
   const phone = libraryTakes()
   // A take under way: the note waits for it, so it can name it.
   const recording = useTakePattern(phone.pattern).take.kind !== "idle"
@@ -177,7 +204,11 @@ export const EpisodeNote = ({
         </Notice>
       )}
       <p className="text-muted-foreground text-sm">
-        {WORDS.onThis(notes.length)}
+        {WORDS.onThis(
+          notes.length,
+          every.unshown({ feed, episode }),
+          wasHeard(end, feed)
+        )}
       </p>
       {draft.kind === "closed" ? (
         <Button size="sm" variant="outline" onClick={player.noteHere}>
@@ -239,26 +270,77 @@ export const EpisodeNote = ({
   )
 }
 
-/** What home has said of a note. */
-type Word = (note: Note) => HomeWord
+/** What home has said of a note, and whether this phone keeps it itself. */
+type Known = (note: Note) => {
+  readonly word: HomeWord
+  readonly isOwn: boolean
+}
+
+/** The feeds the last read passed over because home keeps no notes on them yet. */
+const notYetIn = (end: NotesEnd | null): ReadonlySet<Feed> =>
+  new Set(
+    (end?.passed ?? []).flatMap(({ page, kind }) =>
+      kind === "older" ? [page] : []
+    )
+  )
 
 /**
  * What the page says of home, above the notes, when it can't list them all:
  * of a home that keeps some feeds' notes, the feeds of `notes` it doesn't yet.
  */
 function homeLine(
-  read: HomeNotesOutcome | undefined,
-  failed: unknown,
+  end: NotesEnd | null,
   notes: ReadonlyArray<Note>
 ): string | null {
-  if (failed !== null)
-    return phoneWasBusy(failed) ? WORDS.home.busy : WORDS.home.away
-  if (read === undefined) return null
-  if (read.kind !== "read") return WORDS.home[read.kind]
-  const waiting = waitingFeeds(read.notYet, notes)
-  return waiting.length === 0
-    ? null
-    : WORDS.home.notYet(waiting.map((feed) => FEED_FACTS[feed].name))
+  if (end === null) return null
+  switch (end.kind) {
+    case "unpaired":
+    case "older":
+    case "away":
+    case "busy": {
+      return WORDS.home[end.kind]
+    }
+    case "unreadable": {
+      return WORDS.home.away
+    }
+    case "read": {
+      if (end.passed.some(({ kind }) => kind === "unreadable"))
+        return WORDS.home.away
+      const notYet = notYetIn(end)
+      if (notYet.size === FEEDS.length) return WORDS.home.older
+      const waiting = waitingFeeds(notYet, notes)
+      return waiting.length === 0
+        ? null
+        : WORDS.home.notYet(waiting.map((feed) => FEED_FACTS[feed].name))
+    }
+    default: {
+      return assertNever(end.kind)
+    }
+  }
+}
+
+/** What it says of home where there is no note to show; null where `homeLine`'s stands. */
+function emptyLine(end: NotesEnd | null): string | null {
+  if (end === null) return null
+  switch (end.kind) {
+    case "unpaired":
+    case "away":
+    case "busy": {
+      return WORDS.noneHere[end.kind]
+    }
+    case "unreadable": {
+      return WORDS.noneHere.away
+    }
+    case "read": {
+      return wasHeard(end) ? null : WORDS.noneHere.away
+    }
+    case "older": {
+      return null
+    }
+    default: {
+      return assertNever(end.kind)
+    }
+  }
 }
 
 /**
@@ -266,19 +348,35 @@ function homeLine(
  * where it is, or `none` when there is none.
  */
 export const FeedbackNotes = ({ none }: { none: string }): JSX.Element => {
-  const notes = useEpisodeNotes()
+  const { notes, storedAt, unshown } = useEveryNote()
+  const more = unshown()
+  const end = useSyncExternalStore(homeNotes.subscribe, homeNotes.ended)
   // Home answering for a note on the lane's run: its place moves.
   useSyncExternalStore(
     episodeNotesMoved.subscribe,
     episodeNotesMoved.getSnapshot
   )
-  const home = useQuery(homeNotesQuery)
-  if (notes.length === 0)
-    return <p className="text-muted-foreground text-sm">{none}</p>
+  // The pairing read since: what home holds of each is known then (PO1).
+  useSyncExternalStore(notesPairing.subscribe, notesPairing.getSnapshot)
+  const line = homeLine(end, notes)
+  if (notes.length === 0) {
+    // None is said only once home was heard, or there is no home to ask.
+    const isKnown = wasHeard(end)
+    const said = isKnown ? null : (line ?? WORDS.reading)
+    // "What the phone last knew" is said of something under it alone.
+    const why = more === 0 ? (emptyLine(end) ?? said) : said
+    return (
+      <div className="text-muted-foreground flex flex-col gap-2 text-sm">
+        {isKnown && more === 0 && <p>{none}</p>}
+        {why !== null && <p>{why}</p>}
+        {more > 0 && <p>{WORDS.more(more)}</p>}
+      </div>
+    )
+  }
   const answered = notesAnswered()
-  const storedAt =
-    home.data?.kind === "read" ? home.data.storedAt : new Map<string, string>()
-  const word: Word = ({ id, feed }) => {
+  const notYet = notYetIn(end)
+  const own = new Set(episodeFeedback.getSnapshot().map(({ id }) => id))
+  const wordOf = ({ id, feed }: Note): HomeWord => {
     const at = storedAt.get(id)
     if (at !== undefined) return { says: "has", since: at }
     // Not known yet: never said as only on this phone (PO1).
@@ -286,19 +384,20 @@ export const FeedbackNotes = ({ none }: { none: string }): JSX.Element => {
     // Home read it back when it was sent; its list wasn't read just now.
     if (answered.held.has(id)) return { says: "has", since: null }
     if (answered.refused.has(id)) return { says: "refused", because: null }
-    const kind = home.data?.kind
-    if (kind === "unpaired") return { says: "not-yet", until: "paired" }
-    const waits =
-      kind === "older" ||
-      (home.data?.kind === "read" && home.data.notYet.has(feed))
-    return waits ? { says: "not-yet", until: "newer-home" } : { says: "going" }
+    if (end?.kind === "unpaired") return { says: "not-yet", until: "paired" }
+    return end?.kind === "older" || notYet.has(feed)
+      ? { says: "not-yet", until: "newer-home" }
+      : { says: "going" }
   }
-  const line = homeLine(home.data, home.error, notes)
   return (
     <>
       <p className="text-muted-foreground text-sm">{WORDS.kept}</p>
       {line !== null && <p className="text-sm">{line}</p>}
-      <FeedbackList notes={notes} word={word} />
+      {more > 0 && <p className="text-sm">{WORDS.more(more)}</p>}
+      <FeedbackList
+        notes={notes}
+        known={(note) => ({ word: wordOf(note), isOwn: own.has(note.id) })}
+      />
     </>
   )
 }
@@ -325,12 +424,22 @@ const NoteCard = ({
     </div>
   )
 
-/** Where a note is: this phone keeps every one (`HOME_KINDS`' `episodeNotes`). */
-const NotePlace = ({ word }: { word: HomeWord }): JSX.Element => {
-  const place = placeOf(word, true, () => "every")
+/**
+ * Where a note is: this phone keeps every one left on it (`HOME_KINDS`'
+ * `episodeNotes`), and another phone's shows here from home's.
+ */
+const NotePlace = ({ word, isOwn }: ReturnType<Known>): JSX.Element => {
+  const place = placeOf(word, isOwn, () => "every")
   // oxlint-disable-next-line react/purity -- the clock read at render on purpose; Oxlint's port counts `new Date()`, which eslint-plugin-react-hooks did not (C2193)
   const today = dayOf(new Date())
-  const why = placeWhy(place, (at) => WORDS.day(at, today))
+  const day = (at: string): string => WORDS.day(at, today)
+  // `placeWhy` says where a recording plays; a note is read here either way.
+  const why =
+    place.at !== "home"
+      ? placeWhy(place, day)
+      : place.since === null
+        ? null
+        : WORDS.homeSince(day(place.since))
   return (
     <span className="text-muted-foreground text-xs">
       {placeSaid(place)}
@@ -345,10 +454,10 @@ const NotePlace = ({ word }: { word: HomeWord }): JSX.Element => {
  */
 export const FeedbackList = ({
   notes,
-  word,
+  known,
 }: {
   notes: ReadonlyArray<Note>
-  word: Word
+  known: Known
 }): JSX.Element => (
   <ul className="flex flex-col gap-2">
     {[...notes].reverse().map((note) => (
@@ -373,7 +482,7 @@ export const FeedbackList = ({
               {WORDS.spoken}
             </span>
           )}
-          <NotePlace word={word(note)} />
+          <NotePlace {...known(note)} />
         </NoteCard>
       </li>
     ))}

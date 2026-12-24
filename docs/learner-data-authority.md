@@ -192,8 +192,8 @@ new data on the Jobs mailbox (Cloudflare) on its way home: a next step's kind,
 the day it gives, how long it takes, and the link to the employer's page,
 which can carry a token of the owner's (C1988). The mail pass's deck step (`packages/job-desk/MAIL.md`
 step 8, only while its own switch reads `on`) reads, in its session and model,
-the message it already read, the mailbox's `outcome`, `decisions` and `brief`
-folders and the résumé, as the jobs run already does. Its web searches carry
+the message it already read, the mailbox's `outcome`, `index` (home's Jobs index),
+`decisions` and `brief` folders and the résumé, as the jobs run already does. Its web searches carry
 only a company's name and a role's title, both public. Its deck goes through
 the Jobs mailbox to home, which keeps it, and carries the step's facts and one
 link: the employer's page where the step is done, from the message, or, for
@@ -201,7 +201,7 @@ a job board's notice that a company wrote there, the board's own messages
 page at its plain address (C2232). What the
 owner did about the step (scheduled and on what day, done, or not and why)
 stays in the Jobs record on home, and reaches the routine only in the
-decisions file.
+decisions file and, without the why, in home's Jobs index (C2933).
 
 JOBMAIL-ACT (#3789; the owner, 2026-12-10: "I don't want to be at the email
 until like I need to be") adds no third party. From the deck's /3 on (MAIL.md's
@@ -248,7 +248,7 @@ Which authority a build starts in depends on what it can reach (`Backend`):
 | Asks for the next scene (the phone's)                                                  | on the phone, never sent          | on a paired phone, each ask sent to home by the drain and kept there, which hands its prompt to the Jobs mailbox for the routine; the scene notes it names go as voice notes; the phone keeps each until home holds it, and the newest after (LA18)                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Voice notes (the phone's)                                                              | on the phone, never sent          | on a paired phone, each spoken reflection, Jobs voice note an event names, game bite, Studio take, Studio idea answer's take (a new idea's once it is sent, ST26), scene note, soundbite, grammar-lens take and LeetType take copied and sent to the paired home while the app is open, the copy kept until home holds it (LA13, LA15); one let go on the phone marked set aside on home once home holds it (MIC2); home's words for an idea answer's take read back while the idea screen shows it (LA8); one home marks deletable deleted for good only by My data's "Delete for good", the phone letting go of its copy on home's receipt, or on home refusing it as deleted for good (MD3, LA8) |
 | Soundbites' records, LeetType's answer notes and the grammar-lens record (the phone's) | on the phone, never sent          | on a paired phone, each sent to the paired home by the drain and counted as held only when home names or carries back its bytes, or, refusing a soundbite's record it already holds, gives it back saying all that was noted (SNH1); the phone keeps six soundbites, forty notes and a thousand lens entries, making room only with what home holds (LA15)                                                                                                                                                                                                                                                                                                                                          |
-| Read aloud's word sets, paces, sentence tally and practice documents (the phone's)     | on the phone, never sent          | on a paired phone, each sent to the paired home by the drain as an entry of its Korean record, counted as held only when home carries back its bytes; nothing let go but a word set, which leaves at its cap of 50 once home holds it as it is (C2415), the phone reading them from itself, and on a paired phone listing the sets home keeps that left it as "Kept on home", brought back when opened (KH3, KH4, C2505; LA15)                                                                                                                                                                                                                                                                      |
+| Read aloud's word sets, paces, sentence tally and practice documents (the phone's)     | on the phone, never sent          | on a paired phone, each sent to the paired home by the drain as an entry of its Korean record, counted as held only when home carries back its bytes; nothing let go but a word set, which leaves at its cap of 50 once home holds it as it is (C2415), home's paces and tally rows read back and joined with the phone's once each time the app is in front, a clear of the tally going to home as when it was made and clearing the other phone's too, once home has kept what that phone knew of them (KPT1, C2844), and on a paired phone listing the sets home keeps that left it as "Kept on home", brought back when opened (KH3, KH4, C2505; LA15)                                          |
 | Shelf                                                                                  | never                             | the account's, on the person's own taps                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | aph (the phone's)                                                                      | on the phone, never sent          | on a paired phone, on the paired home from the first run, synced while aph is open; the phone keeps only what home has not confirmed (LA15)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | Jobs record (the phone's)                                                              | on the phone, never sent          | on a paired phone, a copy on the paired home, synced while the app is open; its decisions and scouts files, each naming its voice notes by id, filed with home, which hands them to the Jobs mailbox on Cloudflare; the phone keeps its whole log (LA15)                                                                                                                                                                                                                                                                                                                                                                                                                                            |
@@ -618,11 +618,13 @@ declared (checked by reading every call site and by the tests named).
   and once after a press home took; on Watch one
   `GET /previews/:template/:id/video` per part, each a range of at most
   `PART_BYTES`, into the phone's cache; sending nothing of the phone's;
-  SFEED12, #2757), Studio's Feedback page (`lib/episode-feedback`, through
+  SFEED12, #2757), Studio's Feedback page and an episode's page
+  (`lib/episode-feedback/home-notes`, through
   `lib/home-link/episode-notes-read`'s `keep`: one `GET /feeds/:feed/notes`
-  per feed as the page opens and on a drag down, sending nothing of the
-  phone's, asking again a second later while the link is busy, at most ten
-  times and not once the page has left it; SFEED6, #2745), aph's screens
+  per feed as Feedback opens or an episode's video is ready to play, as the
+  app comes back to the front with one open and on a drag down, sending nothing of the phone's, asking again a
+  second later while the link is busy, at most ten times and not once the
+  app has left the front; SFEED6, #2745, #4269), aph's screens
   (`components/aph/device-aph-lane.tsx`, through `lib/home-link/aph`'s
   `readAphOnOpen` and its `keep`, a read on its own, held while away: one
   `GET /aph` (`@some-ui/aph`'s `readFromHome`) each time aph's layout mounts
@@ -799,7 +801,8 @@ declared (checked by reading every call site and by the tests named).
   or of `/shelf/topik/:key` per ask, lets anything but
   `lib/shelf-home/index.ts` call it, or has that ask but as a screen showing
   the shelf opens, as the app comes back to the front, or, for a kept body,
-  on the tap that plays it;
+  after that read, once for each the phone doesn't cache, or on the tap that
+  plays it;
   one that has `logs-read.ts` send anything but one `GET` of
   `/leetype/sessions`, `/leetype/sessions/:session/events`,
   `/rust-round-log/sessions` or `/rust-round-log/sessions/:id` per ask,
@@ -849,7 +852,7 @@ declared (checked by reading every call site and by the tests named).
   that has `renders.ts` send anything but one `GET /renders`, `previews.ts`
   anything but the three asks above, or `episode-notes-read.ts` anything but
   one `GET /feeds/:feed/notes`, or lets anything but `lib/renders`,
-  `lib/template-preview` and `lib/episode-feedback/home-read.ts` call them,
+  `lib/template-preview` and `lib/episode-feedback/home-notes.ts` call them,
   each its own; one that has `call-videos.ts` send anything
   but one `GET` of `episodesPath(feed)` per list, one ranged `GET` of
   `assetPath(feed, key, "video")` per part, one `GET` of each file beside the
@@ -1488,7 +1491,12 @@ SS3 for a session's stops and path counts, SFL1 for how a
 Studio sitting went). Korean's look at the routine's files
 (`routine.ts`) is read the same way, by the lesson's own query, and so is
 its look at the word sets home's Korean record keeps (`"korean-sets"`, KH4),
-listed as "Kept on home" when they left this phone.
+listed as "Kept on home" when they left this phone. Practice's lane reads one
+more thing back: its first run since the app came to the front asks one
+`GET /korean/pace` and one `GET /korean/tally` before it sends read aloud's
+own, and joins home's with the phone's (`joinKorean`, KPT1; what is asked,
+joined and sent is held by `korean-join.test.ts` and topik's
+`adapter/read-aloud-home/index.test.ts`).
 
 What each lane sends, and what the phone may let go of, is enforced by
 test: who reaches the link and its `keep` lane (`egress-choke-points`), the

@@ -14,13 +14,11 @@ import {
   Outlet,
   RouterProvider,
 } from "@tanstack/react-router"
-import { cleanup, render, screen } from "@testing-library/react"
-import { afterEach, describe, expect, it } from "vitest"
+import { render, screen } from "@testing-library/react"
+import { describe, expect, it } from "vitest"
 
 import type { RouteFit } from "@/lib/route-bounds"
 import { useDeclaredFit } from "@/lib/route-bounds"
-
-afterEach(cleanup)
 
 const Fit = (): JSX.Element => <p>{useDeclaredFit()}</p>
 

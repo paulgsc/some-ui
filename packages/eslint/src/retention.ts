@@ -277,7 +277,6 @@ export const ARTIFACT_FAMILIES: ReadonlyArray<ArtifactFamily> = [
 ]
 
 export const CACHE_FAMILIES: ReadonlyArray<CacheFamily> = [
-  { kind: "cache", label: "pnpm", prefix: "pnpm-", scope: "per-ref", keep: 1 },
   {
     kind: "cache",
     label: "cargo registry",

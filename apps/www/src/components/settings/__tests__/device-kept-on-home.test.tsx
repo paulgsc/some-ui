@@ -89,7 +89,8 @@ vi.mock("@/lib/home-link/credential", () => ({
   },
 }))
 vi.mock("@/lib/home-link/going", () => ({
-  readPhone: (): Promise<unknown> => Promise.resolve({ local: [], kept: [] }),
+  readPhone: (): Promise<unknown> =>
+    Promise.resolve({ local: [], kept: [], cached: [] }),
   logGoing: (): Promise<Array<never>> => Promise.resolve([]),
   studioGoing: (): Promise<unknown> =>
     Promise.resolve({ sittings: [], reports: [] }),
@@ -102,6 +103,8 @@ vi.mock("@/lib/home-link/going", () => ({
   lensGoing: (): Promise<unknown> =>
     Promise.resolve({ going: [], onPhone: () => true }),
   koreanGoing: (): Promise<unknown> =>
+    Promise.resolve({ going: [], onPhone: () => true }),
+  koreanWaiting: (): Promise<unknown> =>
     Promise.resolve({ going: [], onPhone: () => true }),
 }))
 vi.mock("@/lib/jobs", async () => {

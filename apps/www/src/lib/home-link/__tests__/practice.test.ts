@@ -102,7 +102,8 @@ vi.mock("@/lib/home-link/credential", () => ({
 }))
 // The phone's ports for a run, carrying only the notes (`./going`'s `notesGoing`).
 vi.mock("@/lib/home-link/going", () => ({
-  readPhone: (): Promise<unknown> => Promise.resolve({ local: [], kept: [] }),
+  readPhone: (): Promise<unknown> =>
+    Promise.resolve({ local: [], kept: [], cached: [] }),
   logGoing: (): Promise<Array<never>> => Promise.resolve([]),
   studioGoing: (): Promise<unknown> =>
     Promise.resolve({
@@ -158,6 +159,9 @@ vi.mock("@some-ui/leetype", () => ({
   },
 }))
 vi.mock("@some-ui/topik", () => ({
+  JOINED_KINDS: ["pace"],
+  readAloudForHome: (): Array<never> => [],
+  joinFromHome: (): unknown => ({ isKept: true, held: [], lacking: [] }),
   lensRecordForExport: (): unknown => ({ entries: fakes.lens, sessions: [] }),
   onLensRecordWritten: (listener: () => void): (() => void) => {
     fakes.lensHeard.add(listener)
@@ -172,6 +176,9 @@ vi.mock("@some-ui/topik", () => ({
     }
   },
 }))
+
+/** Whether the app is in front, as the document says. */
+let shownAs: DocumentVisibilityState = "visible"
 
 /** The pairing's id, for a credential stored before ids: its base. */
 const PAIRING = "https://home.example/api/v1"
@@ -280,7 +287,7 @@ function homeHolds(more: {
 beforeAll(async () => {
   Object.defineProperty(document, "visibilityState", {
     configurable: true,
-    get: () => "visible",
+    get: () => shownAs,
   })
   // `keepSoundbites` has no undo: the store stays handed in for the file.
   keepSoundbites({
@@ -410,6 +417,31 @@ describe("Practice's lane, for HF5's records", () => {
     counts.unmount()
   })
 
+  it("reads home's Korean paces on its first run in front, once, and again after the app was away (KPT1)", async () => {
+    const stop = practiceLane.subscribe(() => undefined)
+    const goes = (to: DocumentVisibilityState): void => {
+      shownAs = to
+      document.dispatchEvent(new Event("visibilitychange"))
+    }
+    let reads = 0
+    const send: HomeCall = (method) => {
+      if (method === "GET") reads += 1
+      return Promise.resolve({ status: 200, body: '{"entries":[]}' })
+    }
+    const run = (): Promise<unknown> =>
+      practiceLane.exchange(send, { pairing: PAIRING })
+    goes("hidden")
+    goes("visible")
+    await run()
+    await run()
+    expect(reads).toBe(1)
+    goes("hidden")
+    goes("visible")
+    await run()
+    expect(reads).toBe(2)
+    stop()
+  })
+
   it("OS1: a store full while home held none says so no longer once a run has sent what waited, with no other redraw", async () => {
     // Home holds nothing yet, and the voice lane has told the stores how to
     // read what home holds, as its watch does on starting.
@@ -441,6 +473,8 @@ describe("Practice's lane, for HF5's records", () => {
 
     const puts: Array<string> = []
     const send: HomeCall = (method, path, body) => {
+      if (path === "/korean/pace")
+        return Promise.resolve({ status: 200, body: '{"entries":[]}' })
       expect(method).toBe("PUT")
       puts.push(path)
       const sha = createHash("sha256")

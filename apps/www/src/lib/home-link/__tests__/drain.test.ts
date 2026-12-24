@@ -138,6 +138,7 @@ function setup(
       Promise.resolve({
         local: over.local ?? [session("s1", "t1"), session("s2", "t1")],
         kept: over.kept ?? KEPT,
+        cached: [],
       }),
     logGoing: over.log ?? ((): Promise<Array<never>> => Promise.resolve([])),
     studioGoing:
@@ -184,6 +185,7 @@ describe("the drain", () => {
       Promise.resolve({
         local: [session("s1", "t2"), session("s2", "t1")],
         kept: [KEPT[0], { ...KEPT[1], body: "[1]" }],
+        cached: [],
       })
     await drainHome(send, ports)
     expect(copies.at(-1)).toEqual(["s1"])
@@ -264,6 +266,7 @@ describe("the drain", () => {
       Promise.resolve({
         local: [],
         kept: [{ ...KEPT[0], body: '{"a":2}' }, KEPT[1]],
+        cached: [],
       })
     await drainHome(send, ports)
     expect(puts.at(-1)).toBe("/shelf/topik/a")
@@ -282,6 +285,7 @@ describe("the drain", () => {
       Promise.resolve({
         local: [],
         kept: [{ ...KEPT[0], body: '{"a":2}' }, KEPT[1]],
+        cached: [],
       })
     await drainHome(send, ports)
     const sent = readSent(ports.storage, PAIRING)
@@ -294,7 +298,7 @@ describe("the drain", () => {
     })
     await drainHome(sendAgain, again)
     again.read = (): ReturnType<DrainPorts["read"]> =>
-      Promise.resolve({ local: [], kept: [KEPT[1]] })
+      Promise.resolve({ local: [], kept: [KEPT[1]], cached: [] })
     await drainHome(sendAgain, again)
     expect(readSent(again.storage, PAIRING).refused).toEqual({})
   })

@@ -435,7 +435,8 @@ role, and it is the owner's call, so it is not built.
   holds each entry to exactly those keys, each id, name and posting's part to its shape (a part
   is one line of at most 300 characters, and a fingerprint is three of them) and every other word to a closed set, so the only text one takes is a posting's company, title and place, and no key in it is for a note, a reason or a debrief of mine (it reads the parsed body, so a key given twice counts by its last value; home writes each once). A home from before it sends an index without `applications`,
   which the Worker takes.
-  `packages/job-desk/ROUTINE.md` says how the routine reads it. The Worker holds it to a `day`
+  `packages/job-desk/ROUTINE.md` says how the morning run reads it, `packages/job-desk/MAIL.md`
+  how the mail pass does, and the interview week's daily run reads its `applications`. The Worker holds it to a `day`
   that is a calendar day (`YYYY-MM-DD`, and `2026-02-30` is not one), a `validThrough` that is
   a calendar day no earlier than `day` or `null`, an `asOf` that is an instant or `null`,
   `from`, `queue` and `new` objects, and `skipped`, `notes` and `picked` lists. Nothing in it

@@ -7,9 +7,13 @@
  * - **Listed** beside the phone's own, asked of home as a screen showing the
  *   shelf opens and as the app comes back to the front; away from home, as
  *   home last gave it. The copy is the list alone, never a body.
- * - **Played** from the phone where it holds the item, else read from home
- *   on the tap; with home away the row says it couldn't be read.
- * - **Kept** on the phone first, as before; the practice lane sends it.
+ * - **Played** from the phone: from its own rows, or from the cache of what
+ *   home holds, bodies included. One not cached yet is read from home on the
+ *   tap; with home away the row says it couldn't be read.
+ * - **Kept** on the phone first, as before; the practice lane sends it. Once
+ *   home's list has it, it moves from the phone's own rows to the cache
+ *   (HOME-STATE HS8, C2939; `./settle`), so the phone keeps only what home
+ *   hasn't listed.
  * - **Removed by hand, it goes everywhere** (the owner, C2842, C2843): off
  *   this phone at once, off home on the lane's next run
  *   (`home-link/shelf-removals`), and so out of the other phone's list. The
@@ -17,9 +21,11 @@
  *   goes: not another that took its name meanwhile. On a phone with no home
  *   it goes from the phone, as before.
  *
- * One home no longer holds isn't shown on a phone that sent it (C2532); the
- * phone's row stays, and is let go only when the owner keeps something else
- * under its name, or keeps another while such rows fill the phone's shelf.
+ * One home no longer holds isn't shown on a phone that sent it (C2532). One
+ * already in the cache leaves it, and so the phone: home's shelf is the store
+ * (C2939). One still a row of the phone's own, not moved yet, stays there, and
+ * is let go only when the owner keeps something else under its name, or keeps
+ * another while such rows fill the phone's shelf.
  * Two phones' different items under one name each show on their own phone,
  * and the one that reached home second goes there once the name is free,
  * which Settings says until then.
@@ -55,13 +61,28 @@
  *   removed while home was away, on a phone paired again before it was
  *   sent, stays on home and shows again. Where the list is out of date,
  *   Keep can say an item is already kept, or the shelf full, by what home
- *   last gave.
+ *   last gave. An item home answered for and then no longer has (home
+ *   restored from an older backup, or an older build's sent over it) leaves
+ *   this phone too: it can't be told from one removed on the other phone. A
+ *   phone unpaired shows only what home hadn't listed; paired again, what
+ *   the new home doesn't list is sent to it, but for what this phone sent to
+ *   that same home and account before, which was let go there and stays here
+ *   unshown. So one the other phone had kept, and removed meanwhile, comes
+ *   back. One cached under the old pairing, whose name the owner has kept
+ *   something else under since, waits unshown while that is kept; so does
+ *   one the phone's own twenty have no room for. The shelf counts both. A body
+ *   there is no room for, and one of a name this phone still has a row of
+ *   its own under that home let go of, shows but plays only with home in
+ *   reach.
  * - Proof: `__tests__/two-phones.test.ts`, through the real drain.
  */
 import { localStorageOrNull, readAs } from "@some-ui/core-utils"
 import type { ShelfItem, ShelfPort } from "@some-ui/shared"
 import { z } from "zod"
 
+import { deviceBackend } from "@/lib/device-backend/boot"
+import type { ShelfCache } from "@/lib/device-backend/shelf-cache"
+import { shelfCache } from "@/lib/device-backend/shelf-cache"
 import { pairing } from "@/lib/home-link"
 import { COPIES } from "@/lib/home-link/copy-keys"
 import type { DocCopy, Held } from "@/lib/home-link/home-copy"
@@ -83,26 +104,16 @@ import {
 import { whileOpen } from "@/lib/home-link/visibility"
 import { createShelfClient, ShelfRefusedError } from "@/lib/shelf-client"
 
-const ITEM = z.object({
-  key: z.string(),
-  contentHash: z.string(),
-  savedAt: z.string(),
-})
+import { asIs, isRemoved, ITEM, itemsIn } from "./items"
+import type { Settler } from "./settle"
+import { createSettler } from "./settle"
+
 /** Home's list, each item by its key. */
 const ANSWER = z
   .object({ items: z.array(ITEM) })
   .transform(({ items }): ReadonlyArray<Held> =>
     items.map((item) => ({ id: item.key, ...item }))
   )
-
-/** An item as `sent` remembers one home holds: its bytes and when it was kept. */
-const asIs = (item: ShelfItem): string => `${item.contentHash} ${item.savedAt}`
-
-/** Whether `removal` is of home's `item`: its bytes while it waits, and that keep of it after. */
-const isRemoved = (removal: Removal, item: ShelfItem): boolean =>
-  removal.key === item.key &&
-  (removal.hashes.includes(item.contentHash) ||
-    removal.seen.includes(item.savedAt))
 
 /** What the shelf shows: the phone's own, and home's it has none of its own for. */
 function shelfView(
@@ -113,13 +124,13 @@ function shelfView(
   readonly own: ReadonlyArray<ShelfItem>
   readonly home: ReadonlyArray<ShelfItem>
 } {
-  const itemOf = (record: Held): ShelfItem | null =>
-    ITEM.safeParse(record).data ?? null
   // What was removed shows nowhere here, whatever this phone has under its name.
-  const held = copy.held.filter((record) => {
-    const item = itemOf(record)
-    return item === null || !removed.some((r) => isRemoved(r, item))
-  })
+  const held = copy.held.filter(
+    (record) =>
+      !itemsIn([record]).some((item) =>
+        removed.some((removal) => isRemoved(removal, item))
+      )
+  )
   const view = docView(
     own,
     { ...copy, held },
@@ -132,7 +143,7 @@ function shelfView(
   )
   return {
     own: view.own,
-    home: view.home.flatMap((record) => itemOf(record) ?? []),
+    home: itemsIn(view.home),
   }
 }
 
@@ -145,8 +156,12 @@ export type ShelfPorts = {
   /** The pairing's id, once it is read; null on a phone with none. */
   readonly pairing: () => Promise<string | null>
   readonly copy: ReturnType<typeof shelfCopy>
-  /** One kept body from home; rejects when home doesn't give it. */
-  readonly body: (key: string) => Promise<unknown>
+  /** What the phone caches of home's, bodies included. */
+  readonly cache: ShelfCache
+  /** What moves between the two as home's list comes (`./settle`). */
+  readonly settler: Pick<Settler, "subscribe">
+  /** One kept body from home as it was kept, on the tap that plays it; null when home doesn't give it. */
+  readonly body: (key: string) => Promise<string | null>
   /** What Remove says it does, or null on a phone with no home. */
   readonly removal: (key: string) => string | null
 }
@@ -157,6 +172,7 @@ export const shelfCopy = (
     Parameters<typeof homeDocs<"topik">>[0],
     | "key"
     | "ask"
+    | "heard"
     | "heldAsIs"
     | "storage"
     | "inFront"
@@ -178,16 +194,25 @@ export const shelfCopy = (
     maxBytes: COPIES.shelf.bytes,
   })
 
-/** Of `own`, those `sent` says home holds as they are now. */
+/**
+ * Of `own`, and of what waits from another pairing, those `sent` says home
+ * holds as they are now, and all it `cached`. What waits is among them, so
+ * one this same home let go of meanwhile never shows as it comes back.
+ */
 export const shelfHeldAsIs = (
   own: ReadonlyArray<ShelfItem>,
-  sent: Sent | null
-): Record<string, string> =>
-  Object.fromEntries(
-    own
-      .filter((item) => sent?.shelf[`topik/${item.key}`] === asIs(item))
-      .map((item) => [item.key, asIs(item)])
+  sent: Sent | null,
+  cached: ReadonlyArray<ShelfItem>,
+  waiting: ReadonlyArray<ShelfItem>
+): Record<string, string> => {
+  const isSent = (item: ShelfItem): boolean =>
+    sent?.shelf[`topik/${item.key}`] === asIs(item)
+  return Object.fromEntries(
+    [...waiting.filter(isSent), ...cached, ...own.filter(isSent)].map(
+      (item) => [item.key, asIs(item)]
+    )
   )
+}
 
 /** "changed" is what the list reads (`ShelfPort`'s `remove`). */
 class ShelfChangedError extends Error {
@@ -195,39 +220,82 @@ class ShelfChangedError extends Error {
 }
 
 export function shelfWithHome(ports: ShelfPorts): ShelfPort {
-  const { own, copy } = ports
+  const { own, copy, settler } = ports
   const { keep: keepOwn } = own
   const look = async (): Promise<{
+    readonly under: string | null
+    /** What the phone keeps that home hasn't answered for, or let go of. */
     readonly items: ReadonlyArray<ShelfItem>
     readonly cap: number
+    /** How many cached under another pairing wait: for home to be heard, for room here, or for their name to be free. */
+    readonly waiting: number
     readonly view: ReturnType<typeof shelfView>
   }> => {
-    const { items, cap } = await own.list()
     const under = await ports.pairing()
+    // The phone's own before the cache: one moving there between the two
+    // reads is in both, never in neither.
+    const { items, cap } = await own.list()
+    const cached = under === null ? [] : await ports.cache.items(under)
     const removed = under === null ? [] : removalsUnder(ports.storage(), under)
     if (under !== null)
-      forgetSettled(
-        ports.storage(),
-        under,
-        copy.docs().held.flatMap((r) => ITEM.safeParse(r).data ?? [])
-      )
-    return { items, cap, view: shelfView(items, copy.docs(), removed) }
+      forgetSettled(ports.storage(), under, itemsIn(copy.docs().held))
+    const keys = new Set(items.map((item) => item.key))
+    const mine = [
+      ...items,
+      ...cached.filter(
+        (item) =>
+          !keys.has(item.key) &&
+          !removed.some((removal) => isRemoved(removal, item))
+      ),
+    ]
+    // One home let go of, though this phone had sent it, never shows again.
+    const { over } = copy.docs()
+    const others =
+      under === null
+        ? []
+        : (await ports.cache.waiting(under)).filter(
+            (item) => over[item.key] !== asIs(item)
+          )
+    const bytesOf = (item: ShelfItem): string =>
+      `${item.contentHash} ${item.key}`
+    const has = new Set(mine.map(bytesOf))
+    return {
+      under,
+      items,
+      cap,
+      waiting: new Set(others.map(bytesOf).filter((item) => !has.has(item)))
+        .size,
+      view: shelfView(mine, copy.docs(), removed),
+    }
   }
   return {
     list: async (): ReturnType<ShelfPort["list"]> => {
-      const { cap, view } = await look()
+      const { cap, view, waiting } = await look()
       return {
         items: [...view.own, ...view.home].sort((a, b) =>
           a.savedAt.localeCompare(b.savedAt)
         ),
         cap,
+        ...(waiting === 0 ? {} : { waiting }),
       }
     },
     read: async (key): Promise<unknown> => {
-      const { view } = await look()
-      return view.own.some((item) => item.key === key)
-        ? own.read(key)
-        : ports.body(key)
+      const { under, view, items } = await look()
+      const item = view.own.find((mine) => mine.key === key)
+      if (item !== undefined && items.includes(item))
+        try {
+          return await own.read(key)
+        } catch (error) {
+          // It may have moved to the cache since the look, home holding it.
+          if (under === null) throw error
+        }
+      const kept =
+        under !== null && item !== undefined
+          ? await ports.cache.body(under, key)
+          : null
+      const body = readAs(z.unknown(), kept ?? (await ports.body(key)) ?? "")
+      if (body === null) throw new Error("home didn't give the kept item")
+      return body
     },
     keep: async (key, body): ReturnType<ShelfPort["keep"]> => {
       const { items, cap, view } = await look()
@@ -258,7 +326,7 @@ export function shelfWithHome(ports: ShelfPorts): ShelfPort {
     remove: async (key, contentHash): Promise<void> => {
       const under = await ports.pairing()
       if (under !== null) {
-        const { view } = await look()
+        const { view, items } = await look()
         const item = [...view.own, ...view.home].find((i) => i.key === key)
         // No longer listed: there is nothing here for home to hear of.
         if (item === undefined) return
@@ -268,24 +336,31 @@ export function shelfWithHome(ports: ShelfPorts): ShelfPort {
           ports.storage(),
           under,
           item,
-          view.home.includes(item)
+          !items.includes(item)
         )
         // Not kept, home would never hear of it: nothing is removed.
         if (!kept) throw new Error("the phone couldn't keep the removal")
+        // Before its own row: what an older pairing cached of it would come
+        // back in its place, were the app closed between the two.
+        await ports.cache.forget(key, contentHash)
         // Home's was removed: a row of this phone's under its name is another
         // item, on no screen, and stays.
-        if (!view.own.includes(item)) return
-        await own.remove(key)
-        // Not before: a run between would send again what is being removed.
-        forgetShelfItem(ports.storage(), under, `topik/${key}`)
+        if (items.includes(item)) await own.remove(key)
+        // After it, so one moving there meanwhile goes too.
+        await ports.cache.drop(under, key)
+        // Last: a run before would send again what is being removed.
+        if (view.own.includes(item))
+          forgetShelfItem(ports.storage(), under, `topik/${key}`)
         return
       }
+      await ports.cache.forget(key, contentHash)
       await own.remove(key)
     },
     subscribe: (listener) => {
       const stops = [
         copy.subscribe(listener),
         onShelfRemoval(listener),
+        settler.subscribe(listener),
         whileOpen(copy.refresh),
       ]
       return (): void => {
@@ -304,6 +379,21 @@ export const removeEverywhere = (key: string): string =>
 export function phoneShelf(): ShelfPort | undefined {
   const own = createShelfClient("topik")
   if (own === undefined) return undefined
+  const cache = shelfCache(async () => (await deviceBackend()).context)
+  const bodyAtHome =
+    (by: "tap" | "itself") =>
+    async (key: string): Promise<string | null> => {
+      const got = await askHome(() => askShelfItem(key, by))
+      return got.kind === "answered" && got.answer.status === 200
+        ? got.answer.body
+        : null
+    }
+  const settler = createSettler({
+    cache,
+    own: async () => (await own.list()).items,
+    removals: (under) => removalsUnder(localStorageOrNull(), under),
+    bodyAtHome: bodyAtHome("itself"),
+  })
   return shelfWithHome({
     own,
     storage: localStorageOrNull,
@@ -317,26 +407,30 @@ export function phoneShelf(): ShelfPort | undefined {
     copy: shelfCopy({
       ...phoneCopy("shelf"),
       ask: askShelf,
+      heard: settler.heard,
       heldAsIs: async () => {
         // Read before the shelf, as the sessions' is (`lib/study-sessions`).
-        const sent = heldUnder(localStorageOrNull(), pairing())
+        const under = pairing()
+        const sent = heldUnder(localStorageOrNull(), under)
         try {
-          return shelfHeldAsIs((await own.list()).items, sent)
+          const { items } = await own.list()
+          if (under.kind !== "paired") return shelfHeldAsIs(items, sent, [], [])
+          const cached = await cache.items(under.id)
+          return shelfHeldAsIs(
+            items,
+            sent,
+            cached,
+            await cache.waiting(under.id)
+          )
         } catch {
           // Ignored: the list's own read of the same store says it failed.
           return null
         }
       },
     }),
-    body: async (key) => {
-      const got = await askHome(() => askShelfItem(key))
-      const body =
-        got.kind === "answered" && got.answer.status === 200
-          ? readAs(z.unknown(), got.answer.body)
-          : null
-      if (body === null) throw new Error("home didn't give the kept item")
-      return body
-    },
+    cache,
+    settler,
+    body: bodyAtHome("tap"),
     removal: (key) =>
       pairing().kind === "unpaired" ? null : removeEverywhere(key),
   })

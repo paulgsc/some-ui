@@ -1,8 +1,8 @@
 /** @vitest-environment jsdom */
 import { MemoryRouted } from "@/test-support/memory-routed"
 import { createRootRoute } from "@tanstack/react-router"
-import { cleanup, render, screen } from "@testing-library/react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { render, screen } from "@testing-library/react"
+import { describe, expect, it, vi } from "vitest"
 
 import type { SaidForPage } from "@/lib/take-about/model"
 import { SaidForLink } from "@/components/said-for-link"
@@ -11,8 +11,6 @@ vi.mock("@/lib/build-profile", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   hasAudience: (audience: string): boolean => audience === "apk",
 }))
-
-afterEach(cleanup)
 
 const hrefOf = async (page: SaidForPage): Promise<string | null> => {
   render(

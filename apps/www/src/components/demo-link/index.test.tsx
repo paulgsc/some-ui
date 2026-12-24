@@ -2,12 +2,10 @@
  * @vitest-environment jsdom
  */
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
-import { afterEach, describe, expect, it } from "vitest"
+import { fireEvent, render, screen } from "@testing-library/react"
+import { describe, expect, it } from "vitest"
 
 import { DemoLink } from "@/components/demo-link"
-
-afterEach(cleanup)
 
 describe("DemoLink", () => {
   it("asks YouTube for nothing until the demo is opened", () => {

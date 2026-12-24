@@ -22,7 +22,7 @@ import {
   SPEAKING,
 } from "@some-ui/voice-capture/testing"
 import { act, cleanup, render, screen, within } from "@testing-library/react"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { readSent, rememberSent } from "@/lib/home-link/sent"
 import { tellWhereKept } from "@/lib/home-link/voice-held"
@@ -279,8 +279,6 @@ async function asked(
 beforeEach(() => {
   localStorage.clear()
 })
-afterEach(cleanup)
-
 describe("SBP1: a soundbite's page, Takes and My data say one place", () => {
   it.each([
     ["going", "phone", "sent"],

@@ -49,6 +49,24 @@ const savedOn = (savedAt: string): string => {
   return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString()
 }
 
+/**
+ * What follows the count of a full shelf. It can list more than it holds at
+ * most, those a phone keeps until there is room for them: they wait, as those
+ * not listed do.
+ */
+function alsoWaiting({
+  items,
+  cap,
+  waiting = 0,
+}: {
+  items: ReadonlyArray<ShelfItem>
+  cap: number
+  waiting?: number | undefined
+}): string {
+  const more = Math.max(0, items.length - cap) + waiting
+  return more === 0 ? "" : `, ${String(more)} more waiting`
+}
+
 type KeptShelfProps<Kept> = {
   shelf: ShelfPort
   words: ShelfWords
@@ -112,7 +130,8 @@ export const KeptShelf = <Kept,>({
         </h2>
         {listing.status === "ready" && (
           <span className="text-muted-foreground text-xs tabular-nums">
-            {listing.items.length} / {listing.cap}
+            {Math.min(listing.items.length, listing.cap)} / {listing.cap}
+            {alsoWaiting(listing)}
           </span>
         )}
       </div>

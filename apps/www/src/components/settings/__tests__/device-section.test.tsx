@@ -247,6 +247,22 @@ describe("DeviceSection's Home server block", () => {
     expect(home.sent).toEqual([])
   })
 
+  it("says after a restore, on a phone with no pairing and no note of one, that its lessons come back", async () => {
+    const lessons = /Any Korean lesson missing from your shelf shows again/
+    await open()
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /pair/i })).toBeTruthy()
+    })
+    expect(screen.queryByText(lessons)).toBeNull()
+    cleanup()
+    vi.resetModules()
+    localStorage.setItem("some-ui.home.welcome-not-now.v1", "restored")
+    await open()
+    await waitFor(() => {
+      expect(screen.getByText(lessons)).toBeTruthy()
+    })
+  })
+
   it("starts pairing from the sync's address, names the server on Pair, and refuses an http address", async () => {
     await open()
     const typed = document.querySelector("#home-server")
@@ -280,7 +296,7 @@ describe("DeviceSection's Home server block", () => {
     expect(home.sent).toEqual([])
     expect(screen.getByText("Sign out of home at home.example?")).toBeTruthy()
     expect(
-      screen.getByText("This phone keeps everything it holds.")
+      screen.getByText(/^This phone keeps what you made on it\./)
     ).toBeTruthy()
     expect(
       screen.getByText("Home keeps everything already sent to it.")

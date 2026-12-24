@@ -232,20 +232,20 @@ export const HOME_KINDS = {
     shape: "log",
     writes: ["PUT /feeds/:feed/notes/:id"],
     read: {
-      by: "screen",
+      by: "copy",
       route: "GET /feeds/:feed/notes",
-      at: "apps/www/src/lib/home-link/episode-notes-read.ts",
+      at: "apps/www/src/lib/episode-feedback/home-notes.ts",
     },
     stays: null,
     keeps: {
       own: {
         by: "all",
         waits:
-          "Feedback lists this phone's notes and reads only when home stored each (#4269).",
+          "Home's answer shows every note (#4269); letting go of one home answered it holds is #4277's next step for it.",
         loses:
-          "The page's older notes, and which note a spoken take was said for.",
+          "Away from home, the notes past the copy's bytes, and which note a spoken take was said for.",
       },
-      cache: null,
+      cache: "episodeNotes",
     },
   },
   feedVideos: {
@@ -463,11 +463,11 @@ export const HOME_KINDS = {
     stays: null,
     keeps: {
       own: {
-        by: "all",
-        waits:
-          "The copy is home's list alone: a lesson kept plays away from home only from the phone's own row until the bodies are cached too (#4298).",
-        loses: "A lesson kept to study again, away from home.",
+        by: "unsent",
+        proof: ["apps/www/src/lib/shelf-home/__tests__/two-phones.test.ts"],
       },
+      // The list; the bodies are in the phone's database, twenty at most
+      // (`device-backend/shelf-cache`).
       cache: "shelf",
     },
   },
@@ -478,14 +478,16 @@ export const HOME_KINDS = {
       by: "later",
       story: "HS3",
       route: "GET /korean/:kind",
-      gap: "Korean's word sets, paces, tallies and lens entries kept on another phone (KH4, #2104).",
+      // Its word sets are the lesson's own look (KH4), and its paces and tally
+      // join the phone's in the lane's exchange (`./korean-record`, KPT1).
+      gap: "Lens entries answered on another phone, and the practice record, the unfinished set and the last answers, which each phone sends under one name (#4218).",
     },
     stays: null,
     keeps: {
       own: {
         by: "all",
         waits:
-          "Home isn't told of a cleared tally or a dropped pace, so reading it back would restore them; and two phones write one practice record.",
+          "The phone's paces and marks are its one copy of both phones', home's joined in (KPT1), so letting any go needs a bounded copy of home's that still answers for a word or a sentence; and two phones write one practice record (#4218).",
         loses:
           "A word's pace and a sentence's marks, which then read as new. Word sets (C2416) and lens entries (#2180) already leave at their caps once home holds them.",
       },

@@ -61,7 +61,10 @@ describe("a record another screen names", () => {
     show(() => (
       <FeedbackList
         notes={[NOTE]}
-        word={() => ({ says: "has", since: null })}
+        known={() => ({
+          word: { says: "has", since: null },
+          isOwn: true,
+        })}
       />
     ))
     const card = await screen.findByRole("link")
