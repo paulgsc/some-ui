@@ -24,7 +24,7 @@ import { onKeptAtOnce, phoneRounds } from "@/lib/rust-rounds"
 import { browserLocalStorage } from "@/lib/tenant/storage"
 
 import { usePairing } from "./index"
-import type { Lane, LaneCounts } from "./lanes"
+import type { LaneKindCounts, LaneOf } from "./lanes"
 import { refusedAgain } from "./refused-again"
 import { exchangeRustRoundsLane, keptCounts } from "./rust-kept"
 import { spansCounts, spansRevision } from "./rust-spans"
@@ -37,7 +37,7 @@ function countsKey(): string {
   return `${onHome}/${refused}/${waiting}`
 }
 
-export const rustRoundsLane: Lane = {
+export const rustRoundsLane: LaneOf<"rust-rounds"> = {
   id: "rust-rounds",
   exchange: (send, { pairing }) => exchangeRustRoundsLane(send, pairing),
   revision: () =>
@@ -68,27 +68,32 @@ export const rustRoundsLane: Lane = {
       again()
     }
   },
-  useCounts: (): LaneCounts => {
+  useCounts: (): LaneKindCounts<"rust-rounds"> => {
     const key = useSyncExternalStore(phoneRounds().subscribe, countsKey)
     // Read again whenever a run ends, which is when home's answers land.
     const pairing = usePairing()
     const [onHome = 0, refused = 0, waiting = 0] = key.split("/").map(Number)
+    // One home is too old for yet waits all the same (WOR1).
     const kept = keptCounts(
-      keptGoing(browserLocalStorage, Date.now(), servesNow() === "fits"),
+      keptGoing(browserLocalStorage, Date.now(), true),
       heldUnder(browserLocalStorage, pairing)
     )
     const spans = spansCounts(browserLocalStorage, pairing)
     return {
       held: {
         rounds: onHome,
-        rustWeeks: kept.rustWeeks,
-        rustPastes: kept.rustPastes,
-        roundLog: kept.roundLog,
-        prompts: kept.prompts,
+        ...kept.held,
         workSpans: spans.held,
       },
       refused: { rounds: refused, workSpans: spans.refused },
-      waiting: waiting + kept.waiting + spans.waiting,
+      waiting: {
+        rustRounds: waiting,
+        rustWeekSends: kept.waiting.rustWeeks,
+        rustPastes: kept.waiting.rustPastes,
+        roundLog: kept.waiting.roundLog,
+        prompts: kept.waiting.prompts,
+        workSpans: spans.waiting,
+      },
       hidden: 0,
       pulled: true,
     }

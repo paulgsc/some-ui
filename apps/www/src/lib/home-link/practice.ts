@@ -14,17 +14,15 @@
  * session as last read
  * (`./practice-reads`) and each change to LeetType's answer notes, so a finished session, a newly kept item, a kept take,
  * a typed reflection, an ask, a soundbite, an answer's note, a lens answer, a read-aloud rep
- * or a LeetType session finishing asks for a run. Its waiting count is the
- * sessions, written reflections, asks, stops, counts, notes, lens entries, finished
- * LeetType sessions and Studio's sittings and answers home lacks, and the
- * shop's hunches waiting to be sent again (not those home refused):
- * Studio's time log is read as it is when counted, since nothing tells of a
+ * or a LeetType session finishing asks for a run. Of each kind it
+ * sends (`LaneKindCounts`), its waiting count is what home lacks and didn't
+ * refuse as it is now: Studio's time log is read as it is when counted, since nothing tells of a
  * write to it, and its answers as last read.
  * Once a run's notes part ends, the soundbites and LeetType's answer notes
  * hear what home now holds of them (`./voice-held`'s `holdNotes`, OS1), so
  * a screen that said "full" can take one again.
  */
-import { useSyncExternalStore } from "react"
+import { useMemo, useSyncExternalStore } from "react"
 import { queryClient } from "@/providers/tanstack-query"
 import { fnv1a, localStorageOrNull } from "@some-ui/core-utils"
 
@@ -56,16 +54,23 @@ import {
 import { homeVersion } from "./home-version"
 import { pairing, useHomeLink } from "./index"
 import { joinKorean, koreanJoinAgain, koreanJoinDue } from "./korean-record"
-import type { Lane, LaneCounts } from "./lanes"
+import type { LaneKindCounts, LaneOf } from "./lanes"
 import { lensToSend } from "./lens-record"
 import type { HomeLinkState } from "./model"
 import { notesOf, notesToSend } from "./notes"
-import { practiceRead, watchPracticeStores } from "./practice-reads"
+import type { PracticeRead } from "./practice-reads"
+import { koreanAsIs, practiceRead, watchPracticeStores } from "./practice-reads"
 import { promptsToSend } from "./prompts"
 import { writtenToSend } from "./reflections"
 import { refusedAgain, shelfAgain } from "./refused-again"
 import type { Sent } from "./sent"
-import { heldCounts, logToSend, heldUnder, sessionsToSend } from "./sent"
+import {
+  heldCounts,
+  heldUnder,
+  logToSend,
+  sessionsToSend,
+  shelfAnswers,
+} from "./sent"
 import { onHomeVersion } from "./serves-now"
 import {
   isNoteHeld,
@@ -140,7 +145,7 @@ onKept(() => {
   shelfKeeps += 1
 })
 
-export const practiceLane: Lane = {
+export const practiceLane: LaneOf<"practice"> = {
   id: "practice",
   exchange: (send, { pairing }) => {
     const storage = localStorageOrNull()
@@ -242,7 +247,7 @@ export const practiceLane: Lane = {
       unsubscribeCache()
     }
   },
-  useCounts: (): LaneCounts => {
+  useCounts: (): LaneKindCounts<"practice"> => {
     const link = useHomeLink()
     const { data: sessions } = useSessions()
     const held = heldByHome(link)
@@ -257,10 +262,9 @@ export const practiceLane: Lane = {
     useSyncExternalStore(stopsMoved.subscribe, stopsMoved.getSnapshot)
     const around = settledNotes(sessions ?? null)
     // Read again whenever what `./practice-reads` last read moves.
-    const { bites, lens, leetype, studioReports } = useSyncExternalStore(
-      practiceRead.subscribe,
-      practiceRead.getSnapshot
-    )
+    const { bites, lens, leetype, studioReports, korean, shelf } =
+      useSyncExternalStore(practiceRead.subscribe, practiceRead.getSnapshot)
+    const koreanNow = useMemo(() => koreanAsIs(korean), [korean])
     useSyncExternalStore(
       leetypeNotesMoved.subscribe,
       leetypeNotesMoved.getSnapshot
@@ -298,28 +302,63 @@ export const practiceLane: Lane = {
           : { sessionNotes: 0 }),
       },
       refused: {
-        shelf: counts.refused,
+        shelf:
+          held === null || shelf === null
+            ? counts.refused
+            : shelfAnswers(shelf, held).turnedAway.length,
         hunches: hunchesRefused,
         sessionNotes:
           held === null ? 0 : sessionNotesRefused(around, held).length,
       },
       waiting:
-        (sessions === undefined ? 0 : sessionsWaiting(sessions, link)) +
-        (held === null
-          ? 0
-          : writtenToSend(kept, held).length +
-            promptsToSend(asked, held).length +
-            sessionNotesToSend(around, held).length +
-            notesToSend(notesOf(bites, leetypeNotes()), held).length +
-            lensToSend(lens, held).length +
-            logToSend(leetype, held).length +
-            studioWaiting(studioReports, held) +
-            removalsWaiting(localStorageOrNull(), held.pairing) +
-            hunches),
+        held === null
+          ? NOTHING_WAITS
+          : {
+              practiceSessions: sessionsToSend(sessions ?? [], held).length,
+              shelf:
+                shelfWaiting(shelf, held) +
+                removalsWaiting(localStorageOrNull(), held.pairing),
+              korean:
+                lensToSend(lens, held).length +
+                [...koreanNow].filter(([key, now]) => held.korean[key] !== now)
+                  .length,
+              leetype: logToSend(leetype, held).length,
+              ...studioWaiting(studioReports, held),
+              reflections: writtenToSend(kept, held).length,
+              prompts: promptsToSend(asked, held).length,
+              sessionNotes: sessionNotesToSend(around, held).length,
+              studyNotes: notesToSend(notesOf(bites, leetypeNotes()), held)
+                .length,
+              hunches,
+            },
       hidden: 0,
       pulled: true,
     }
   },
+}
+
+type Waiting = LaneKindCounts<"practice">["waiting"]
+
+/** Unpaired, nothing waits for a home. */
+const NOTHING_WAITS: Waiting = {
+  practiceSessions: 0,
+  shelf: 0,
+  korean: 0,
+  leetype: 0,
+  studioSittings: 0,
+  studioFriction: 0,
+  reflections: 0,
+  prompts: 0,
+  sessionNotes: 0,
+  studyNotes: 0,
+  hunches: 0,
+}
+
+/** How many kept items home neither holds nor refused as they are now; none till they are read. */
+function shelfWaiting(shelf: PracticeRead["shelf"], held: Sent): number {
+  if (shelf === null) return 0
+  const { held: holds, turnedAway } = shelfAnswers(shelf, held)
+  return Object.keys(shelf).length - holds.length - turnedAway.length
 }
 
 /**
@@ -329,23 +368,17 @@ export const practiceLane: Lane = {
 function studioWaiting(
   reports: ReadonlyArray<StudioReport>,
   held: Sent
-): number {
+): Pick<Waiting, "studioSittings" | "studioFriction"> {
   const studio = studioKeeping()
-  if (studio === null) return 0
+  if (studio === null) return { studioSittings: 0, studioFriction: 0 }
   const going = studioToSend(studio.timeLog(), reports, held)
-  return going.sittings.length + going.reports.length
+  return {
+    studioSittings: going.sittings.length,
+    studioFriction: going.reports.length,
+  }
 }
 
 /** What this phone knows the paired home holds; nothing when unpaired. */
 function heldByHome(link: HomeLinkState): Sent | null {
   return heldUnder(localStorageOrNull(), pairing(link))
-}
-
-/** Of `sessions`, how many finished ones the paired home does not hold as they are. */
-function sessionsWaiting(
-  sessions: ReadonlyArray<SessionRecord>,
-  link: HomeLinkState
-): number {
-  const held = heldByHome(link)
-  return held === null ? 0 : sessionsToSend(sessions, held).length
 }
