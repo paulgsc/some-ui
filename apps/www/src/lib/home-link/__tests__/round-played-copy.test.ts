@@ -59,6 +59,8 @@ type Phone = PlayedCopy & {
   /** What home answers this phone from now on; null when it doesn't. */
   readonly home: (answer: (() => HomeAnswer) | null) => void
   readonly pair: (pairing: Pairing) => void
+  /** Its pairing is there, and can't be read just now. */
+  readonly unread: () => void
   /** The app closed and opened again on the same storage. */
   readonly reopened: () => PlayedCopy
 }
@@ -69,6 +71,7 @@ function phone(first: (() => HomeAnswer) | null, maxBytes?: number): Phone {
   const storage: KeyedStorage = inMemoryStorage()
   let answer = first
   let pairing = PAIRED
+  let isUnread = false
   const heard = new Set<() => void>()
   const open = (): PlayedCopy =>
     roundPlayedCopy({
@@ -76,6 +79,7 @@ function phone(first: (() => HomeAnswer) | null, maxBytes?: number): Phone {
       storage: () => storage,
       inFront: () => true,
       pairing: () => pairing,
+      isUnread: () => isUnread,
       watchPairing: (listener) => {
         heard.add(listener)
         return (): void => void heard.delete(listener)
@@ -95,6 +99,12 @@ function phone(first: (() => HomeAnswer) | null, maxBytes?: number): Phone {
     },
     pair: (next): void => {
       pairing = next
+      isUnread = false
+      for (const listener of heard) listener()
+    },
+    unread: (): void => {
+      pairing = { kind: "unpaired" }
+      isUnread = true
       for (const listener of heard) listener()
     },
     reopened: open,
@@ -163,6 +173,19 @@ describe("what home says was played", () => {
     // Until the pairing is read, the kept answer may be another home's.
     a.pair({ kind: "reading" })
     expect(a.getSnapshot()).toBe(READING_HOME)
+  })
+
+  it("isn't known while the phone can't read the pairing it has, and is again once it can", async () => {
+    const home = oneHome()
+    home.take({ card: "a", lastAt: at(1) })
+    const a = phone(home.answer)
+    await a.refresh()
+    const said = a.getSnapshot()
+    a.pair({ kind: "reading" })
+    a.unread()
+    expect(a.getSnapshot()).toBe(UNHEARD)
+    a.pair(PAIRED)
+    expect(a.getSnapshot()).toBe(said)
   })
 
   it("tells who listens as the phone comes to know whether it has a home", () => {

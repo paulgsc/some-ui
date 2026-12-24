@@ -1,24 +1,25 @@
-import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 /**
  * What home says was played of Rust Rounds' cards (HS8, #4277; `./kinds`'
  * `roundLog`, over `./home-copy`): when each card was last played, and the
  * notes and pastes the log names, over every sitting home holds
  * (`GET /rust-round-log/played`). The cards' order, and what is new, need all
  * of the history, so they read this answer and no longer need every sitting
- * (C2923), which the phone still keeps (`./kinds`). Asked as Rust Rounds opens and each time the app comes back to
- * the front while it is open, and kept, so the cards say the same away from
- * home.
+ * (C2923), which the phone still keeps (`./kinds`). Asked as Rust Rounds opens
+ * and each time the app comes back to the front while it is open, and kept, so
+ * the cards say the same away from home.
  *
  * One record, whole at each read: home folds, and `@some-ui/rust-rounds`
  * lays this phone's own sittings over it (its `joinPlayed`). Before home has
  * answered under this pairing the cards say they don't know; a phone with no
- * home has its own sittings, which are all of them. Until the pairing is read
- * the menu says nothing of what is new, a card opened says it isn't known, and
- * no kept answer is shown, since it may be another home's.
+ * home has its own sittings, which are all of them. One that couldn't read its
+ * pairing just now has a home, so it doesn't know either. Until the pairing is
+ * read the menu says nothing of what is new, a card opened says it isn't
+ * known, and no kept answer is shown, since it may be another home's.
  * Past `COPIES.roundPlayed` the notes' names go first, which the native log
  * and a tutor's copy say, and then the cards played longest ago, which the
  * cards say too.
  */
+import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 import type { Played, PlayedAnswer } from "@some-ui/rust-rounds"
 import {
   keptPlayed,
@@ -32,6 +33,7 @@ import { z } from "zod"
 import { COPIES } from "./copy-keys"
 import type { CopySpec, Held } from "./home-copy"
 import { homeCopy } from "./home-copy"
+import { homeLink } from "./index"
 import { askRoundPlayed } from "./logs-read"
 import { phoneCopy } from "./phone-copy"
 import { whileOpen } from "./visibility"
@@ -72,12 +74,15 @@ export type PlayedCopy = {
 /** The copy over `ports`: what the app uses, and what a test hands in. */
 export function roundPlayedCopy({
   maxBytes = COPIES.roundPlayed.bytes,
+  isUnread,
   ...ports
 }: Pick<
   CopySpec<null, null>,
   "key" | "storage" | "inFront" | "pairing" | "watchPairing"
 > & {
   readonly ask: CopySpec<null, null>["ask"]
+  /** Whether it reads as unpaired only for a record it couldn't read just now. */
+  readonly isUnread: () => boolean
   readonly maxBytes?: number
 }): PlayedCopy {
   const answer = answerWithin(maxBytes)
@@ -104,7 +109,7 @@ export function roundPlayedCopy({
   return {
     getSnapshot: (): Played => {
       const { kind } = ports.pairing()
-      if (kind === "unpaired") return NOTHING_PLAYED
+      if (kind === "unpaired") return isUnread() ? UNHEARD : NOTHING_PLAYED
       if (kind === "reading") return READING_HOME
       const record = copy.held().at(0)
       if (record === undefined) return UNHEARD
@@ -120,6 +125,10 @@ export function roundPlayedCopy({
 const copy = roundPlayedCopy({
   ...phoneCopy("roundPlayed"),
   ask: askRoundPlayed,
+  isUnread: () => {
+    const { link } = homeLink().getSnapshot()
+    return link.kind === "unpaired" && link.note === "unreadable"
+  },
 })
 
 /** Handed to the cards (`RustRoundsPorts`' `playedAtHome`). */
