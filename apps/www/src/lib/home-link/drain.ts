@@ -29,8 +29,18 @@
  * shelf, ahead of the shelf's removals.
  * What did not go goes on the next ask.
  */
-import type { HomeCall, HomeExchanged, KeyedStorage } from "@some-ui/core-utils"
-import { unexpectedAnswer } from "@some-ui/core-utils"
+import type {
+  HomeCall,
+  HomeExchanged,
+  ItemEnd,
+  KeyedStorage,
+} from "@some-ui/core-utils"
+import {
+  createTurns,
+  eachInTurn,
+  unexpectedAnswer,
+  WENT,
+} from "@some-ui/core-utils"
 import type { HomeSession } from "@some-ui/leetype"
 import type { KoreanEntry } from "@some-ui/topik"
 
@@ -165,26 +175,33 @@ type LogSender<T> = (
   taken: TakenEvents
 ) => Promise<void>
 
+/** Whose turn it is among the finished sessions. */
+const sessionTurns = createTurns(Infinity)
+
 /**
- * Copies `changed` home: null once every one is there, how home ended it
- * otherwise. Throws where home did not answer, and a stop or a fault here.
+ * Copies `session` home, a copy of its own, so one home fails at keeps none
+ * of the others (ITEM1). Throws where home did not answer, and a stop or a
+ * fault here.
  */
-async function copyChanged(
+async function copyOne(
   send: HomeCall,
   ports: DrainPorts,
-  changed: ReadonlyArray<SessionRecord>,
+  session: SessionRecord,
   sent: Sent
-): Promise<HomeExchanged | null> {
+): Promise<ItemEnd> {
   const copy = ports.copy ?? copyHome
-  const error = await copy(send, changed, offeredIn(changed, sent)).then(
+  const local = [session]
+  const error = await copy(send, local, offeredIn(local, sent)).then(
     ({ outcome }): unknown =>
       outcome.kind === "partial" ? outcome.error : null,
     (thrown: unknown): unknown => thrown ?? new Error("the sessions copy")
   )
-  if (error === null) return null
+  if (error === null) return WENT
   const ended = answeredCopy(error)
   if (ended === null) throw error
-  return ended
+  // Home busy ends the copies, whatever the session (`unexpectedOf`).
+  const isBusy = error instanceof FileHostResponseError && error.status === 429
+  return ended.kind === "failed" && !isBusy ? ended : { kind: "ends", ended }
 }
 
 /**
@@ -207,14 +224,21 @@ export async function drainHome(
   let sent: Sent = readSent(ports.storage, ports.pairing)
 
   const changed = sessionsToSend(local, sent)
-  const uncopied =
-    changed.length === 0 ? null : await copyChanged(send, ports, changed, sent)
-  if (uncopied?.kind === "forgotten") return uncopied
-  if (changed.length > 0 && uncopied === null) {
-    sent = rememberSent(ports.storage, sent, {
-      sessions: sessionsHeld(changed),
-    })
-  }
+  const copied = await eachInTurn(
+    sessionTurns,
+    changed,
+    ({ id }) => id,
+    async (session): Promise<ItemEnd> => {
+      const end = await copyOne(send, ports, session, sent)
+      if (end.kind === "went") {
+        sent = rememberSent(ports.storage, sent, {
+          sessions: sessionsHeld([session]),
+        })
+      }
+      return end
+    }
+  )
+  if (copied.kind === "forgotten") return copied
 
   // What home holds or refused counts only while its item is still kept
   // here: one removed and kept again is a keep of its own.
@@ -373,5 +397,6 @@ export async function drainHome(
   if (hunches.ended !== null) return hunches.ended
   if (hunches.refused.size > 0) short ??= "refused"
 
-  return uncopied ?? (short === null ? { kind: "synced" } : failed(short))
+  if (copied.kind === "failed") return copied
+  return short === null ? { kind: "synced" } : failed(short)
 }

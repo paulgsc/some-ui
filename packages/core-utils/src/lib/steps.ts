@@ -5,8 +5,8 @@
  * need it.**
  * - _Claim:_ `inSteps` runs each step it is given whether or not one before
  *   it ended `failed`, and ends as the first that failed did. The lanes with
- *   more than one step (Jobs with the interview week, Rust Rounds, voice;
- *   apps/www's `lib/home-link`) run theirs through it, and Practice's
+ *   more than one step (Jobs with the interview week, Rust Rounds, voice, in
+ *   apps/www's `lib/home-link`; aph's, in its `sync`) run theirs through it, and Practice's
  *   (`drain`) keeps the same rule in its own code; a step that needs
  *   the one before it is joined to it by `onceSynced`, which says why there.
  * - _Family:_ which steps fail × how each step ends (synced, failed,
@@ -18,8 +18,7 @@
  *   and so does what a step throws: no answer, a stop, or a fault on this
  *   phone (a store it can't read). Once home says it
  *   is busy (`429`), the link answers for it, so the steps after ask home
- *   nothing. Inside a step, one thing home fails at may still hold back that
- *   step's next ones (#4349).
+ *   nothing. The items inside a step are `./each-in-turn`'s (ITEM1).
  */
 import { assertNever } from "./assert-never"
 import type { HomeExchanged } from "./home-exchange"

@@ -277,7 +277,8 @@ describe("Studio's videos made on home (ST33)", () => {
         )
       ).kind
     ).toBe("failed")
-    expect(videosWaiting(storage, pairedAs("p1"))).toBe(2)
+    // Only the one home failed at still waits (ITEM1).
+    expect(videosWaiting(storage, pairedAs("p1"))).toBe(1)
   })
 
   it("STEP1: reads where each video stands though home fails at one, and still ends failed", async () => {

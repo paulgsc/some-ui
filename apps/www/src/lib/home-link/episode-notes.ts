@@ -22,11 +22,16 @@
  *   that feed's notes wait (the other feeds' still go), said to the native
  *   log once a launch;
  * - `401`: home no longer knows this phone, and the run ends there;
- * - anything else ends that feed's notes, each still waiting, and the other
- *   feeds' still go (STEP1, core-utils' `steps`).
+ * - anything else leaves that note waiting, and the others go (ITEM1 and,
+ *   for the other feeds', STEP1; core-utils' `each-in-turn` and `steps`).
  */
-import type { HomeCall, HomeExchanged, KeyedStorage } from "@some-ui/core-utils"
-import { inSteps, isRecord, jsonOf } from "@some-ui/core-utils"
+import type {
+  HomeCall,
+  HomeExchanged,
+  KeyedStorage,
+  Turns,
+} from "@some-ui/core-utils"
+import { createTurns, inSteps, isRecord, jsonOf } from "@some-ui/core-utils"
 
 import type { Note } from "@/lib/episode-feedback"
 import { episodeFeedback } from "@/lib/episode-feedback"
@@ -88,8 +93,15 @@ export type EpisodeNotesPort = {
   readonly answered: (answered: Answered, note: Note) => void
 }
 
+/** Each feed, and whose turn it is among its notes. */
+const FEED_TURNS = FEEDS.map((feed) => ({
+  feed,
+  turns: createTurns(Infinity),
+}))
+
 /** How a note goes home, and where home's answer is kept (`./keyed-send`). */
-const notesSent = (port: EpisodeNotesPort): KeyedSend<Note> => ({
+const notesSent = (port: EpisodeNotesPort, turns: Turns): KeyedSend<Note> => ({
+  turns,
   what: "a note on an episode",
   path: notePath,
   body: (note) => JSON.stringify(note),
@@ -104,22 +116,22 @@ const notesSent = (port: EpisodeNotesPort): KeyedSend<Note> => ({
 
 /**
  * Sends each note `port` names, a feed at a time and oldest first within
- * it, and says how the run ended.
+ * it but those home failed at, and says how the run ended.
  */
 export async function sendEpisodeNotes(
   port: EpisodeNotesPort,
   send: HomeCall
 ): Promise<HomeExchanged> {
   const going = port.going()
-  const how = notesSent(port)
   return inSteps(
-    FEEDS.map(
-      (feed) => () =>
-        sendKeyed(
-          going.filter((note) => note.feed === feed),
-          how,
-          send
-        )
+    FEED_TURNS.map(
+      ({ feed, turns }) =>
+        () =>
+          sendKeyed(
+            going.filter((note) => note.feed === feed),
+            notesSent(port, turns),
+            send
+          )
     )
   )
 }

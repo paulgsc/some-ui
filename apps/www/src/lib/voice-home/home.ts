@@ -21,29 +21,48 @@
  *   it can't read) waits, and the exchange goes on to the next note; only
  *   a second such answer with no note held between them, home's trouble
  *   rather than the note's, ends it. The exchange then ends failed with
- *   the first such answer, so the run is asked again as before.
+ *   the first such answer, so the run is asked again as before, and that
+ *   run sends the notes home failed on last (ITEM1, core-utils'
+ *   `each-in-turn`), so two of them never hold back the rest for good.
  * - _Family:_ the order of answers across the waiting notes (held, refused,
  *   let go, failing, one after another in any interleaving) × home's answer
  *   to a failing note (a status but `401`, `429` or a body-only `422`,
- *   another hash, an unreadable body).
+ *   another hash, an unreadable body) × the runs of one page load.
  * - _Proof:_ the "VO1" tests in `__tests__/home.test.ts`: a failing note
  *   ahead of held ones, failures interleaved with held notes, two in a row,
+ *   and the note behind those on the next run,
  *   two with only a refused or let-go note between them, an unreadable
  *   answer ahead of a held note, another hash among held
  *   notes, which failure is reported, a `429` ending it at once, and a
- *   `429` or body-only `422` after a failure reporting the failure.
+ *   `429` or body-only `422` after a failure reporting the failure; and in
+ *   `home-link/__tests__/voice-send.test.ts`, the next run over a port made
+ *   anew, as each run makes it.
  * - _Tolerance:_ two failing notes with no held note between them hold back
- *   the notes behind them, so a home that is down costs one extra request,
- *   not one per note; when the failures are the notes' own, every run ends
- *   at the same pair, and the notes behind wait until either goes. What the
- *   run sends after the notes goes either way (STEP1, core-utils' `steps`),
- *   but Drive's word, which lets takes go, waits for a run whose notes all go.
+ *   the notes behind them for that run, so a home that is down costs one
+ *   extra request, not one per note; the order is a page load's, as ITEM1's
+ *   is. What the run sends after the notes goes either way (STEP1,
+ *   core-utils' `steps`), but Drive's word, which lets takes go, waits for a
+ *   run whose notes all go.
  *
  * A `429` (home busy) ends the exchange at once, as before: every request
  * after it would be answered busy.
  */
-import type { HomeCall, HomeExchanged } from "@some-ui/core-utils"
-import { readAs, refusalOf, unexpectedAnswer } from "@some-ui/core-utils"
+import type {
+  HomeCall,
+  HomeExchanged,
+  ItemEnd,
+  Turns,
+} from "@some-ui/core-utils"
+import {
+  eachInTurn,
+  FORGOTTEN_HERE,
+  PASSED,
+  readAs,
+  refusalOf,
+  unexpectedAnswer,
+  unexpectedOf,
+  WENT,
+} from "@some-ui/core-utils"
 import { z } from "zod"
 
 import { GONE_WHY } from "./model"
@@ -60,6 +79,11 @@ export type VoiceHomePort = {
   /** The copy's audio, or null if it is gone from this phone. */
   audio: (id: string) => Promise<Blob | null>
   encode: (blob: Blob) => Promise<Encoded>
+  /**
+   * Whose turn it is among the notes (VO1), the record's own for a page load:
+   * a run may send from another port made over it.
+   */
+  readonly turns: Turns
   /** What home said of a note: held, or refused for good. */
   answered: (answer: NoteAnswered) => void
 }
@@ -126,91 +150,75 @@ function pathOf(note: VoiceOut): string {
  * Sends each copy waiting over `send`, which reaches the home of `pairing`:
  * what home says it holds is that pairing's word (HP1, `./model`).
  */
-export async function exchangeVoice(
+export function exchangeVoice(
   port: VoiceHomePort,
   send: HomeCall,
   deleted: DeletedPort,
   pairing: string
 ): Promise<HomeExchanged> {
-  // The first answer home gave otherwise this run (VO1), and whether the
-  // last note sent got one too.
-  let first: HomeExchanged | null = null
-  let failedLast = false
-  for (const note of port.state().waiting) {
-    if (heldBack(deleted, note)) continue
-    const blob = await port.audio(note.id)
-    if (blob === null) {
-      port.answered({
-        kind: "refused",
-        id: note.id,
-        note,
-        why: GONE_WHY,
-        because: "gone",
-      })
-      continue
-    }
-    if (blob.size > NOTE_CEILING) {
-      port.answered({
-        kind: "refused",
-        id: note.id,
-        note,
-        why: "longer than home keeps",
-        because: "too-long",
-      })
-      continue
-    }
-    const { base64, sha256 } = await port.encode(blob)
-    const answer = await send("PUT", pathOf(note), {
-      contentType: note.contentType,
-      base64,
-    })
-    if (answer.status === 401) return { kind: "forgotten" }
-    if (answer.status === 409 && readAs(DeletedForGood, answer.body) !== null) {
-      if (!deleted.ready(note.of)) {
-        deleted.note(note.of, note.id)
-        deleted.heldBack.set(note.id, "unready")
-      } else if (await deleted.letGo(note.of, [note.id])) {
-        deleted.heldBack.delete(note.id)
-      } else {
-        deleted.heldBack.set(note.id, "failed")
+  return eachInTurn(
+    port.turns,
+    port.state().waiting,
+    ({ id }) => id,
+    async (note): Promise<ItemEnd> => {
+      if (heldBack(deleted, note)) return PASSED
+      const refuse = (
+        why: string,
+        because: Extract<NoteAnswered, { kind: "refused" }>["because"]
+      ): ItemEnd => {
+        port.answered({ kind: "refused", id: note.id, note, why, because })
+        return PASSED
       }
-      continue
-    }
-    if (answer.status === 409) {
-      port.answered({
-        kind: "refused",
-        id: note.id,
-        note,
-        why: "home holds another recording under its name",
-        because: "other-recording",
+      const blob = await port.audio(note.id)
+      if (blob === null) return refuse(GONE_WHY, "gone")
+      if (blob.size > NOTE_CEILING) {
+        return refuse("longer than home keeps", "too-long")
+      }
+      const { base64, sha256 } = await port.encode(blob)
+      const answer = await send("PUT", pathOf(note), {
+        contentType: note.contentType,
+        base64,
       })
-      continue
+      if (answer.status === 401) return FORGOTTEN_HERE
+      if (
+        answer.status === 409 &&
+        readAs(DeletedForGood, answer.body) !== null
+      ) {
+        if (!deleted.ready(note.of)) {
+          deleted.note(note.of, note.id)
+          deleted.heldBack.set(note.id, "unready")
+        } else if (await deleted.letGo(note.of, [note.id])) {
+          deleted.heldBack.delete(note.id)
+        } else {
+          deleted.heldBack.set(note.id, "failed")
+        }
+        return PASSED
+      }
+      if (answer.status === 409) {
+        return refuse(
+          "home holds another recording under its name",
+          "other-recording"
+        )
+      }
+      if (answer.status === 422) {
+        return bodyOnly(answer.body)
+          ? {
+              kind: "ends",
+              ended: unexpectedAnswer("a voice note", 422),
+              itsOwn: true,
+            }
+          : refuse(refusalOf(answer.body), "fields")
+      }
+      const held = readAs(NoteAnswer, answer.body)?.note ?? null
+      if (
+        answer.status !== 200 ||
+        held?.id !== note.id ||
+        held.sha256 !== sha256
+      ) {
+        return unexpectedOf("a voice note", answer.status)
+      }
+      port.answered({ kind: "held", id: note.id, pairing })
+      return WENT
     }
-    if (answer.status === 422) {
-      if (bodyOnly(answer.body))
-        return first ?? unexpectedAnswer("a voice note", 422)
-      port.answered({
-        kind: "refused",
-        id: note.id,
-        note,
-        why: refusalOf(answer.body),
-        because: "fields",
-      })
-      continue
-    }
-    const held = readAs(NoteAnswer, answer.body)?.note ?? null
-    if (
-      answer.status !== 200 ||
-      held?.id !== note.id ||
-      held.sha256 !== sha256
-    ) {
-      first ??= unexpectedAnswer("a voice note", answer.status)
-      if (failedLast || answer.status === 429) return first
-      failedLast = true
-      continue
-    }
-    failedLast = false
-    port.answered({ kind: "held", id: note.id, pairing })
-  }
-  return first ?? { kind: "synced" }
+  )
 }

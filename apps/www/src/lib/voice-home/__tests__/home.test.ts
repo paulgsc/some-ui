@@ -6,6 +6,7 @@
  * deleted for good let go, and a stopped choice the end of it.
  */
 import type { HomeAnswer, HomeBytes, HomeCall } from "@some-ui/core-utils"
+import { createTurns } from "@some-ui/core-utils"
 import { describe, expect, it } from "vitest"
 
 import type { DeletedPort, VoiceHomePort } from "@/lib/voice-home/home"
@@ -36,6 +37,7 @@ function port(
   )
   return {
     current: () => state,
+    turns: createTurns(Infinity),
     state: () => state,
     audio: (id) => Promise.resolve(audio(id)),
     encode: async (blob): Promise<{ base64: string; sha256: string }> => {
@@ -386,6 +388,25 @@ describe("sending voice notes home", () => {
     })
     expect(sent).toHaveLength(2)
     expect(p.current().waiting).toHaveLength(3)
+  })
+
+  it("VO1: sends the note behind two failing ones on the next run, before them", async () => {
+    const p = port([note("n1"), note("n2"), note("n3")])
+    const { send, sent } = home((id, body) =>
+      id === "n3"
+        ? {
+            status: 200,
+            body: JSON.stringify({
+              note: { id, sha256: `sha-of-${atob(body.base64)}` },
+            }),
+          }
+        : { status: 500, body: "" }
+    )
+    await exchange(p, send)
+    expect(sent).toHaveLength(2)
+    await expect(exchange(p, send)).resolves.toMatchObject({ kind: "failed" })
+    expect(sent[2]?.path).toMatch(/^\/voice-notes\/n3\?/)
+    expect(p.current().held).toEqual(["n3"])
   })
 
   it("refuses, without sending, a note whose copy is gone or longer than home keeps", async () => {

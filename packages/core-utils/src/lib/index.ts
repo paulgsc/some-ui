@@ -122,6 +122,14 @@ export {
   systemClock,
 } from "./progress"
 export * from "./ask-stamp"
+export type { ItemEnd } from "./each-in-turn"
+export {
+  eachInTurn,
+  FORGOTTEN_HERE,
+  PASSED,
+  unexpectedOf,
+  WENT,
+} from "./each-in-turn"
 export type { Step } from "./steps"
 export { inSteps, onceSynced } from "./steps"
 export type { Turns } from "./turns"
