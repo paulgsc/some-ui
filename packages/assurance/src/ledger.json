@@ -2419,7 +2419,7 @@
             },
             {
               "class": "unknown",
-              "says": "Home samples every table's bytes once a day (storage_sample, server#551), but no samples have been read yet: they start once file-host is restarted on the box.",
+              "says": "Home's daily samples of every table's bytes (storage_sample, server#551), as read on 2026-12-23, stop around the start of 2026-12-13, UTC (server#1665). What they show about growth is not read into this promise yet.",
               "ref": "server:docs/storage.md"
             }
           ],
@@ -2442,6 +2442,43 @@
               "decision": "https://github.com/paulgsc/some-ui/issues/1934#issuecomment-7955166379"
             }
           ]
+        },
+        {
+          "id": "KP12",
+          "kind": "RE9",
+          "property": "work",
+          "claim": "A table that states a size it is meant to stay under tells me when it passes that size, and nothing is deleted for it.",
+          "requirement": "A table's ceiling, where it has one, is a size in bytes stated in home's code (storage::CEILINGS); a cap on rows, or on one account's records, is not one. When the day's measuring finds a table past its ceiling, and while home's server answers Prometheus, an alert, tested by promtool, names it in Slack for about an hour, and again for the hour from 17:00 UTC each Monday while it is still past. One found past at a later measuring, within a week of another being past, is first told on a Monday, the next one home is on for at that hour, and so is one that goes back under and past again within the week. Either ends early if a measuring finds the table back under, or its ceiling is raised; the hour ending does not say so. It never stands all along, which would spend SR1's 7.2 hours a month. It never deletes anything: what to do is the owner's to say. It is heard at the next measuring, so a table can pass by about a day's growth first. While no day is measured, a table already past is still told on Mondays, and one that passes meanwhile is not told until a day is measured. A restart, or an outage of less than about a week, is not told as new; a longer one is, once home is back. One newly found past as home comes back is told then, if none was in the week before. A server that stops answering is FileHostDown's to tell. A table that states no ceiling is not covered, and nothing says so.",
+          "verdict": "unproven",
+          "conclusion": "No table has a ceiling in home's code yet, and nothing would compare one with the table's measured size. The voice notes' \"about 20 GB\" is a plan in a migration's comment, which nothing checks. The first ceiling, for a small table of what each saved game summary said, is in review with the alert (server#1689). Every other table stays without one until it is given its own. As read on 2026-12-23, home had also measured no day since about the start of 2026-12-13 (UTC): a fix is merged (server#1665), and until a day is measured with it, a table that passes its ceiling would not be told.",
+          "evidence": [
+            {
+              "class": "structural",
+              "says": "Home exports each table's size, as of the newest day it measured, by the table's name; no size a table is meant to stay under is stated or exported beside it.",
+              "ref": "server:apps/servers/file_host/src/metrics/storage.rs"
+            },
+            {
+              "class": "structural",
+              "says": "No rule reads a table's size.",
+              "ref": "server:infra/prometheus/rules/home.yml"
+            },
+            {
+              "class": "measured",
+              "says": "On home's STORAGE dashboard on the morning of 2026-12-23, the last sample was 1.52 weeks old and the last check had failed.",
+              "ref": "server#1665"
+            },
+            {
+              "class": "unknown",
+              "says": "The owner, 2026-12-23: \"Nothing should ever be allowed to be unbounded\". Which other tables get a ceiling, and at what size, is not decided.",
+              "ref": "https://github.com/paulgsc/server/issues/1668"
+            }
+          ],
+          "tracked": "server#1668",
+          "watch": {
+            "by": "dashboard",
+            "ref": "server:infra/grafana/dashboards/storage.jsonnet"
+          },
+          "amendments": []
         }
       ]
     },
