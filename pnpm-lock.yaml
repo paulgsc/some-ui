@@ -1948,6 +1948,9 @@ importers:
       '@playwright/test':
         specifier: 1.65.1
         version: 1.65.1
+      '@some-ui/eslint-kit':
+        specifier: workspace:*
+        version: link:../eslint
       '@some-ui/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig
