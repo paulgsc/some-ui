@@ -128,7 +128,7 @@ export const WORDS: Readonly<Record<LaneId, LaneWords>> = {
       },
       {
         kind: "interviewWeeks",
-        label: "Interview weeks you sent",
+        label: "Interview weeks you said something in",
       },
     ],
     waits: waits("item"),
@@ -136,7 +136,7 @@ export const WORDS: Readonly<Record<LaneId, LaneWords>> = {
     partly:
       "Some of the Jobs record is on home. New events stay on this phone until it is paired again.",
     footnote:
-      "This phone keeps its whole record. Its voice notes go to home too, and its decisions and scouts go to the morning run through home. Each interview week you send goes to home, which keeps the takes and which questions and reads you answered; what home has at the week's deadline is kept for good. Home's interview weeks come to this phone.",
+      "This phone keeps its whole record. Its voice notes go to home too, and its decisions and scouts go to the morning run through home. What you say in an interview week goes to home on its own: the takes, and which questions and reads you answered; what home has at the week's deadline is kept for good. Home's interview weeks come to this phone.",
     clash: null,
     unread: null,
   },

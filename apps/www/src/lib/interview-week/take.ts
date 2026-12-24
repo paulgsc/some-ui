@@ -1,6 +1,6 @@
 /**
  * How the interview week records a take: up to 3 minutes (owner, 2026-11-19, C735),
- * no count of its own, each waiting on this phone until the week is sent.
+ * no count of its own, each going home on its own (IW20).
  * The phone's desk (`./index`) and the tests' simulated microphone
  * (`__tests__/fixture`) both record under these, so a page measured in a test
  * shows the cap the phone does (IW18).
@@ -22,6 +22,7 @@ export const INTERVIEW_TAKE_SHAPE: DeskShape = {
   takes: ONE_TAKE.takes,
   play: ONE_TAKE.play,
   send: "on-confirm",
+  waitsFor: "leave",
 }
 
 /** The take pattern's options, as the phone's desk makes them. */

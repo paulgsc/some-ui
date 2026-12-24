@@ -1,0 +1,28 @@
+{
+  "id": "C2896",
+  "made": "2026-12-23",
+  "by": "claude",
+  "moves": "C625",
+  "paths": [
+    "packages/voice-capture/src/lib/bundle.ts",
+    "apps/www/src/lib/interview-week/spec.ts",
+    "apps/www/src/lib/interview-week/runtime.ts",
+    "apps/www/src/lib/interview-week/words.ts",
+    "apps/www/src/lib/interview-week/index.ts",
+    "apps/www/src/components/jobs/interview/week.tsx"
+  ],
+  "chose": "How C2895 lands, as I read it. A question's first take goes at once and can't be deleted, as before (C560). Any other take waits while its page is on screen, with Delete there as before; it goes home when the page is left, when it is said again, or when the app is put away, and in the ten minutes before the deadline as soon as it is kept. As with everything the phone sends, it leaves the phone only while the app is open and home in reach: one said just before the app is put away for good that week doesn't reach home in time. Once on its way it can't be deleted, since home keeps the interview's takes for good but for one it couldn't hear (C450), and the pages say so. Saying one again deletes nothing on the phone: both go, and home keeps each question's first and latest recording as the week closes (C560). A take in which the phone heard no voice goes too. My reading of C2897: takes already waiting on the phone when this build arrives go home the next time the phone reaches it, and nowhere else, those of closed weeks included, which count for nothing. A take kept just after the deadline goes home the same way and doesn't count. The words stop asking for a send, and say the newest take of each to reach home by the deadline is what counts. Rust Rounds keeps its Send: the owner's words were about the interview week.",
+  "options": [
+    "a take goes once its page is left, and can be deleted until then (chosen)",
+    "it goes the moment it is kept, with no Delete anywhere",
+    "switch the interview's takes on in My data's delete, which home keeps for good today",
+    "leave out takes in which nothing was heard, or those of closed weeks, on the phone"
+  ],
+  "gray": "The owner chose automatic sending, not what becomes of Delete, or of a take with no voice heard. They will notice when Delete goes, and older takes appearing on home.",
+  "undo": "Record a call that moves this one; drop `holds` from the interview's runtime to send each take as it is kept, and have `sendWaiting` pass over the takes to leave here.",
+  "refs": [
+    "#3305",
+    "#2931",
+    "#3229"
+  ]
+}

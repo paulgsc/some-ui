@@ -3,7 +3,7 @@
  * copy first read under its id, through core-utils' `openKept`/`writeKept`
  * (KR1); a draft per week and the weeks sent, through voice-capture's
  * `keptDrafts` and `keptRecords`; and each week's ladder (`./ladder`, IW8):
- * the rung each take was said on and each question's first take.
+ * the rung each take was said on.
  */
 import type { KeyedStorage } from "@some-ui/core-utils"
 import { openKept, readJson, writeKept } from "@some-ui/core-utils"

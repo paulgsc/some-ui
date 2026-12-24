@@ -45,7 +45,10 @@ const KIND_WORDS: Readonly<Record<RunningKind, Noun>> = {
   rustRounds: ["Rust round", "Rust rounds"],
   workSpans: ["stretch of Rust work", "stretches of Rust work"],
   rustWeekSends: ["Rust week you sent", "Rust weeks you sent"],
-  interviewWeekSends: ["interview week you sent", "interview weeks you sent"],
+  interviewWeekSends: [
+    "interview week with takes",
+    "interview weeks with takes",
+  ],
   practiceSessions: ["finished session", "finished sessions"],
   shelf: ["shelf item", "shelf items"],
   korean: ["Korean practice record", "Korean practice records"],
