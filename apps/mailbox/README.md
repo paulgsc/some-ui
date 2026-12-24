@@ -659,7 +659,8 @@ role, and it is the owner's call, so it is not built.
   `{"schema":"some-ui.job-outcome/1","id","fingerprint","outcome","on","sent","note"}`
   (`JobOutcomeSchema` in `@some-ui/job-desk`, which `src/outcome-shapes.ts` mirrors, since the
   Worker imports no workspace package): the event's id, which the name carries; the
-  application's fingerprint, as the decisions file names it; one of the record's outcomes
+  application's fingerprint, as the decisions file names it (three parts, each one line of at
+  most 300 characters); one of the record's outcomes
   (`viewed`, `reply`, `screen`, `interview`, `offer`, `rejected`, `no-reply-30d`); the day the
   reply was sent in America/Los_Angeles and the instant in UTC; and a note of at most 200
   characters the run writes itself, which may be empty. No other key is taken, so the email's
@@ -1001,7 +1002,7 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   `serial`, `commit`, `at`, `outcome` and `reason` in a record, a serial the name does not
   carry, or an outcome beyond `ready`, `rolled-back`, `stuck` and `refused`), loosens the
   `outcome` name or `outcomeRefusal` (`outcome-shapes.ts`: a key beyond `schema`, `id`,
-  `fingerprint`, `outcome`, `on`, `sent` and `note`, a name that does not carry `id`, an id, fingerprint, `on` or `sent` looser than job-desk's, an outcome beyond job-desk's `OUTCOMES`, or a note past 200 characters), loosens the
+  `fingerprint`, `outcome`, `on`, `sent` and `note`, a name that does not carry `id`, an id, `on` or `sent` looser than job-desk's, a fingerprint that is not three parts, each one line of at most 300 characters, an outcome beyond job-desk's `OUTCOMES`, or a note past 200 characters), loosens the
   `applied` name or `applicationRefusal` (a key beyond `schema`, `id`, `fingerprint`, `company`,
   `title`, `location`, `board`, `on`, `sent` and `note`, a fingerprint that is not the three
   parts' own, a board beyond job-desk's `BOARDS`, a part past 200 characters or held looser

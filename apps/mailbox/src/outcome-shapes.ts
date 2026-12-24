@@ -18,9 +18,10 @@
  * (it has no workspace dependency, #2112); it holds the same keys and the
  * same words, and `__tests__/core.test.ts` puts job-desk's own samples. Every
  * kind's scan (`shapeRefusal`) also refuses a Drive link, a `data:` URI or a
- * long encoded run anywhere in the text, and a fingerprint with a part of more
- * than one line or 300 characters, which the schema does not: the
- * run's fixed notes and a posting's fingerprint carry none.
+ * long encoded run anywhere in the text, which the schema does not: the
+ * run's fixed notes and a posting's fingerprint carry none. An outcome's
+ * fingerprint is also held tighter than the schema's: three parts, each one
+ * line of at most 300 characters (`isFingerprint`).
  *
  * - MB2: loosening this refusal is a change to what a folder takes (full
  *   text: README.md, "Gray-area invariants").
