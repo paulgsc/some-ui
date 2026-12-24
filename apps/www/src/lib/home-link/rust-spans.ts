@@ -193,6 +193,18 @@ export async function sendRustSpans(
   return done.exchanged
 }
 
+/** The spans kept here with a start or a close home hasn't answered, by id. */
+export const spansWaiting = (
+  storage: KeyedStorage | null,
+  pairing: Pairing
+): ReadonlyArray<string> => {
+  const atHome = spanAtHome(heldUnder(storage, pairing))
+  const waiting = (workSpans(storage).list() ?? []).filter(
+    (event) => atHome(eventKey(event)) === "waiting"
+  )
+  return [...new Set(waiting.map((event) => event.id))]
+}
+
 /** The spans kept here that home didn't take, by id. */
 export const spansRefused = (
   storage: KeyedStorage | null,

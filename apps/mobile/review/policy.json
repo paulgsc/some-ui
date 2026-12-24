@@ -96,6 +96,11 @@
         "deletion": "no in-app delete"
       },
       {
+        "type": "App info and performance > Diagnostics",
+        "what": "how the app is running (some-ui#4345, www lib/phone-running): its build, how many records of each kind wait or were refused, the names of the kinds it couldn't count and of what it couldn't keep, how full its storage is, which of its permissions are off and how many failures of each kind it counted; never a failure's text or the phone's model",
+        "deletion": "leaves home when the phone is signed out or the account is deleted"
+      },
+      {
         "type": "Device or other IDs",
         "what": "Firebase Messaging's installation ID and token, once Jobs notices are turned on, sent to Google and to home (Firebase's list: https://firebase.google.com/docs/android/play-data-disclosure)",
         "deletion": "turning Jobs notices off stops it"

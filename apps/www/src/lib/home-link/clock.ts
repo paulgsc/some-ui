@@ -6,13 +6,33 @@
  */
 import { useSyncExternalStore } from "react"
 
+import type { ClockRecord } from "@/lib/clock/record"
 import { clockRecords, subscribeClockRecords } from "@/lib/clock/records"
 import { browserLocalStorage } from "@/lib/tenant/storage"
 
 import { heldNow, refusedUnder, sendClockRecords } from "./clock-send"
 import { usePairing } from "./index"
 import type { Lane, LaneCounts } from "./lanes"
+import type { Pairing } from "./model"
 import { heldUnder } from "./sent"
+
+/** Of `all`, how many the home of `pairing` holds, didn't take, and lacks. */
+export function clockCounts(
+  all: ReadonlyArray<ClockRecord>,
+  pairing: Pairing
+): {
+  readonly held: number
+  readonly refused: number
+  readonly waiting: number
+} {
+  const sent = heldUnder(browserLocalStorage, pairing)
+  const isHeld = sent === null ? (): boolean => false : heldNow(sent)
+  const refusedIds =
+    pairing.kind === "paired" ? refusedUnder(pairing.id) : new Set<string>()
+  const held = all.filter(isHeld).length
+  const refused = all.filter((r) => !isHeld(r) && refusedIds.has(r.id)).length
+  return { held, refused, waiting: all.length - held - refused }
+}
 
 export const clockLane: Lane = {
   id: "clock",
@@ -25,16 +45,11 @@ export const clockLane: Lane = {
     const all = useSyncExternalStore(subscribeClockRecords, clockRecords)
     // Read again whenever a run ends, which is when home's answers land.
     const pairing = usePairing()
-    const sent = heldUnder(browserLocalStorage, pairing)
-    const isHeld = sent === null ? (): boolean => false : heldNow(sent)
-    const refusedIds =
-      pairing.kind === "paired" ? refusedUnder(pairing.id) : new Set<string>()
-    const held = all.filter(isHeld).length
-    const refused = all.filter((r) => !isHeld(r) && refusedIds.has(r.id)).length
+    const { held, refused, waiting } = clockCounts(all, pairing)
     return {
       held: { clock: held },
       refused: { clock: refused },
-      waiting: all.length - held - refused,
+      waiting,
       hidden: 0,
       pulled: true,
     }

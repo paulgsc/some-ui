@@ -401,6 +401,8 @@ export type KeyedGoing<T> = {
   readonly going: ReadonlyArray<T>
   /** True for a key whose item is on the phone, or may be (unread). */
   readonly onPhone: (key: string) => boolean
+  /** It couldn't be read, so `going` says nothing of what waits. */
+  readonly unread?: true
 }
 
 /** For each map `sent` keeps only while its item is on the phone, which stay. */
@@ -626,6 +628,8 @@ export async function shelfToSend(
   digests: Record<string, string>
   /** What an older build remembered as held by its bytes alone, as it is remembered now. */
   held: Record<string, string>
+  /** The keys of those home refused as they are now. */
+  turnedAway: ReadonlyArray<string>
 }> {
   const digests = await shelfHeld(kept)
   // An entry of an older build's names the bytes alone. It is not sent again:
@@ -650,6 +654,9 @@ export async function shelfToSend(
       keys
         .filter((key) => isIn(sent.shelf, key))
         .map((key) => [key, digests[key]])
+    ),
+    turnedAway: keys.filter(
+      (key) => !isIn(sent.shelf, key) && isIn(sent.refused, key)
     ),
   }
 }
