@@ -69,13 +69,17 @@ function phone(first: (() => HomeAnswer) | null, maxBytes?: number): Phone {
   const storage: KeyedStorage = inMemoryStorage()
   let answer = first
   let pairing = PAIRED
+  const heard = new Set<() => void>()
   const open = (): PlayedCopy =>
     roundPlayedCopy({
       key: "played",
       storage: () => storage,
       inFront: () => true,
       pairing: () => pairing,
-      watchPairing: () => (): void => undefined,
+      watchPairing: (listener) => {
+        heard.add(listener)
+        return (): void => void heard.delete(listener)
+      },
       ask: (): Promise<Asked> =>
         Promise.resolve(
           answer === null
@@ -91,6 +95,7 @@ function phone(first: (() => HomeAnswer) | null, maxBytes?: number): Phone {
     },
     pair: (next): void => {
       pairing = next
+      for (const listener of heard) listener()
     },
     reopened: open,
   }
@@ -158,6 +163,18 @@ describe("what home says was played", () => {
     // Until the pairing is read, the kept answer may be another home's.
     a.pair({ kind: "reading" })
     expect(a.getSnapshot()).toBe(READING_HOME)
+  })
+
+  it("tells who listens as the phone comes to know whether it has a home", () => {
+    const a = phone(null)
+    a.pair({ kind: "reading" })
+    const said: Array<unknown> = []
+    const stop = a.subscribe(() => said.push(a.getSnapshot()))
+    a.pair({ kind: "unpaired" })
+    expect(said).toEqual([NOTHING_PLAYED])
+    stop()
+    a.pair(PAIRED)
+    expect(said).toHaveLength(1)
   })
 
   it("keeps the cards played last past its room, says the rest aren't known, and tells the native log", async () => {

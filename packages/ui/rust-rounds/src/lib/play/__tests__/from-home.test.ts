@@ -295,6 +295,8 @@ describe("what home says was played", () => {
     const { runtime } = opened(said(["a", "b"]), inMemoryStorage(), [
       sitting(["c"]),
     ])
+    // As it opens: the person's first act would hear it again.
+    expect([...runtime.getSnapshot().atHome.lastAt.keys()]).toHaveLength(2)
     runtime.dispatch({ type: "continue" })
     expect([onCard(runtime), again(runtime)]).toEqual(["d", "fresh"])
   })
@@ -305,6 +307,46 @@ describe("what home says was played", () => {
     const { runtime } = opened(UNHEARD, storage)
     expect(runtime.getSnapshot().screen.kind).toBe("card")
     expect([onCard(runtime), again(runtime)]).toEqual(["a", "unknown"])
+  })
+
+  it("takes in no sitting that may be another home's, before the phone knows which it has", () => {
+    let kept: ReadonlyArray<unknown> = [sitting(["a"])]
+    let played = READING_HOME
+    const runtime = createRustRounds({
+      ...testPorts(),
+      fromHome: () => kept,
+      playedAtHome: {
+        getSnapshot: () => played,
+        subscribe: () => (): void => undefined,
+      },
+    })
+    expect(sessions(runtime)).toEqual([])
+    // Another home's after all: gone from the copy as the pairing is read,
+    // here between the runtime's making and its screen showing.
+    kept = []
+    played = NOTHING_PLAYED
+    runtime.attach()
+    expect(runtime.getSnapshot().atHome).toBe(NOTHING_PLAYED)
+    runtime.dispatch({ type: "continue" })
+    expect([onCard(runtime), again(runtime)]).toEqual(["a", "fresh"])
+  })
+
+  it("is listened for only while the screen shows", () => {
+    const heard = new Set<() => void>()
+    const runtime = createRustRounds({
+      ...testPorts(),
+      playedAtHome: {
+        getSnapshot: () => READING_HOME,
+        subscribe: (listener) => {
+          heard.add(listener)
+          return (): void => void heard.delete(listener)
+        },
+      },
+    })
+    const detach = runtime.attach()
+    expect(heard.size).toBe(1)
+    detach()
+    expect(heard.size).toBe(0)
   })
 
   it("is taken in as the phone comes to know whether it has a home, and then waits for the person", () => {

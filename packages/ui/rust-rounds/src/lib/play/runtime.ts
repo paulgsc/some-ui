@@ -70,8 +70,9 @@ export type RustRoundsPorts = {
    * The sessions other phones on the same home played, as home last gave
    * them (HS4, #4050): the same array while nothing changed. Read as the
    * session opens and before each thing the person does, never between, so
-   * nothing home says moves the screen under them (C2851). Absent where no
-   * home is.
+   * nothing home says moves the screen under them (C2851), but once as the
+   * phone comes to know which home it has (`playedAtHome`), before which none
+   * is taken in: they may be another home's. Absent where no home is.
    */
   readonly fromHome?: () => ReadonlyArray<unknown>
   /**
@@ -160,8 +161,9 @@ export function createRustRounds(ports: RustRoundsPorts): RustRoundsRuntime {
   let heardHome: ReadonlyArray<unknown> = []
   /** Takes in what home gave since it was last read: other phones' sessions, and what was played. */
   function hearHome(): void {
-    const sessions = ports.fromHome?.() ?? heardHome
     const played = ports.playedAtHome?.getSnapshot() ?? state.atHome
+    const isReading = played.missing.cards === "reading"
+    const sessions = (isReading ? null : ports.fromHome?.()) ?? heardHome
     if (sessions === heardHome && played === state.atHome) return
     heardHome = sessions
     send({ type: "fromHome", sessions, played })

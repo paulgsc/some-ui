@@ -12,8 +12,9 @@ import { reportFailure, toIntentError } from "@some-ui/intent-kit"
  * One record, whole at each read: home folds, and `@some-ui/rust-rounds`
  * lays this phone's own sittings over it (its `joinPlayed`). Before home has
  * answered under this pairing the cards say they don't know; a phone with no
- * home has its own sittings, which are all of them; and until the pairing is
- * read nothing is said, nor a kept answer shown that may be another home's.
+ * home has its own sittings, which are all of them. Until the pairing is read
+ * the menu says nothing of what is new, a card opened says it isn't known, and
+ * no kept answer is shown, since it may be another home's.
  * Past `COPIES.roundPlayed` the notes' names go first, which the native log
  * and a tutor's copy say, and then the cards played longest ago, which the
  * cards say too.
