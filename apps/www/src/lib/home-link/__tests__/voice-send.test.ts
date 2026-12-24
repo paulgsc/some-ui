@@ -695,6 +695,27 @@ describe("Studio's takes, once its route hands them in (ST12)", () => {
     expect(fakes.deleted).toEqual([["t1"]])
   })
 
+  it("DLO1 (#4286): a copy this phone couldn't let go, with none waiting to be sent, goes as the app next starts", async () => {
+    localStorage.clear()
+    setUp(5, {})
+    handStudioIn()
+    fakes.deleteFails = true
+    try {
+      for (const of of ["studio", "jobs"] as const)
+        expect(await letGoDeleted(of, [`${of}-1`])).toBe(false)
+    } finally {
+      fakes.deleteFails = false
+    }
+    fakes.deleted = []
+    const stop = watchVoiceNotes()
+    await vi.waitFor(() => {
+      expect(fakes.deleted).toEqual(
+        expect.arrayContaining([["studio-1"], ["jobs-1"]])
+      )
+    })
+    stop()
+  })
+
   it("LA8: a copy whose take Studio couldn't let go stays waiting, held back for the launch, and the next launch's deleted_for_good lets it go", async () => {
     setUp(5, {})
     handStudioIn()

@@ -99,6 +99,7 @@ import { phoneVoiceHome } from "@/lib/voice-home"
 import type { VoiceOf } from "@/lib/voice-home/model"
 import { VOICE_OFS } from "@/lib/voice-home/model"
 
+import { deletedOwed, forgetDeleted, oweDeleted } from "./deleted-owed"
 import { pairing } from "./index"
 import { notesAtHome } from "./notes"
 import { candidates } from "./voice-candidates"
@@ -253,9 +254,13 @@ export async function letGoDeleted(
   of: VoiceOf,
   ids: ReadonlyArray<string>
 ): Promise<boolean> {
+  oweDeleted(of, ids)
   try {
     const gone = readyToLetGo(of) && (await DELETED_LETS_GO[of](new Set(ids)))
-    if (gone) settleRefused(ids)
+    if (gone) {
+      forgetDeleted(of, ids)
+      settleRefused(ids)
+    }
     return gone
   } catch (error) {
     reportFailure({
@@ -268,6 +273,31 @@ export async function letGoDeleted(
     })
     return false
   }
+}
+
+/**
+ * Tries again each copy home deleted for good that this phone couldn't let go
+ * before (DLO1), of the kinds whose stores this launch has: as the app starts,
+ * and as each store is handed in. One that fails again waits for the next.
+ *
+ * **DLO1: a recording home deleted for good leaves this phone, though it
+ * couldn't at first.**
+ *
+ * - _Claim:_ every id `letGoDeleted` is given is noted in this device's
+ *   storage before its store is asked, and the note goes only once the store
+ *   has let it go; `letGoOwed` gives each noted one to `letGoDeleted` again.
+ * - _Family:_ every kind of `VoiceOf` × why it couldn't go (its store not
+ *   handed in, its shelf unreadable or refusing, the app closed midway) × how
+ *   many starts it fails at × whether a copy waits to go home.
+ * - _Proof:_ `__tests__/deleted-owed.test.ts`.
+ * - _Tolerance:_ until it goes it is shown as before, and My data says this
+ *   phone's copy stays for now. Where the note can't be written (a full
+ *   phone), or a kill takes it back, only the voice run asks again, for a
+ *   copy still waiting to go home.
+ */
+export function letGoOwed(): void {
+  for (const [of, ids] of deletedOwed())
+    if (readyToLetGo(of)) void letGoDeleted(of, ids)
 }
 
 /**
