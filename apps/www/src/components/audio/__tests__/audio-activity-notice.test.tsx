@@ -29,7 +29,6 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  // No vitest `globals`, so Testing Library registers no auto-cleanup.
   cleanup()
   window.localStorage.clear()
 })

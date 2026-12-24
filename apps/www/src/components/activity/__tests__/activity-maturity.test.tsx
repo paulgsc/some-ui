@@ -7,17 +7,13 @@
 
 import type { ActivityDefinition } from "@some-ui/activity-catalog"
 import { getActivity } from "@some-ui/activity-catalog"
-import { cleanup, render, screen } from "@testing-library/react"
-import { afterEach, describe, expect, it } from "vitest"
+import { render, screen } from "@testing-library/react"
+import { describe, expect, it } from "vitest"
 
 import {
   ActivityMaturityBadge,
   ActivityMaturityNote,
 } from "@/components/activity/activity-maturity"
-
-afterEach(() => {
-  cleanup()
-})
 
 // No shipped activity is "early" today, so the construction-zone sign is
 // checked against a stand-in rather than whichever activity happens to be.

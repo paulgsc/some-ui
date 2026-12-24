@@ -47,7 +47,9 @@ database), beside Drive. `ROUTINE.md` §0.4 says how the routine uses it, and
   `src/sample.brief.json`). Code decides which replies are owed one
   (`pnpm --filter @some-ui/job-desk owed <run>`, `src/brief-owed.ts`) from my
   answers (`src/next-step.ts`: scheduled, done, or no-go and why), which the
-  decisions file shares as `nextSteps`. Its `**Deck step: …**` line is the
+  decisions file shares as `nextSteps`; what I applied to and recorded comes
+  from home's Jobs index, which outlives the files (`pnpm --filter
+  @some-ui/job-desk applications <run>`, `src/applications.ts`, #4295). Its `**Deck step: …**` line is the
   switch, `off` until home keeps decks and records a scheduled step.
 - Each step has one course (`src/step.ts`, JOBMAIL-ACT), jobs' member of
   the owed task in `@some-ui/core-utils` (#3826, C2047): owed, then
