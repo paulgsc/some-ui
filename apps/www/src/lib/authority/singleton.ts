@@ -6,6 +6,7 @@ import {
   readJson,
   writeKept,
 } from "@some-ui/core-utils"
+import { reportNotKept } from "@some-ui/intent-kit"
 
 import { DATA_MODE } from "@/lib/data-mode"
 
@@ -48,14 +49,16 @@ function remembered(storage: KeyedStorage | null): Remembered {
 export function browserPorts(
   storage: KeyedStorage | null = localStorageOrNull()
 ): AuthorityPorts {
-  // Private mode or a full quota: the setting lasts this page load.
+  // Private mode or a full quota: the setting lasts this page load, and the
+  // person is told.
   const write = (next: Partial<Remembered>): void => {
-    writeKept(
+    const kept = writeKept(
       storage,
       STORAGE_KEY,
       { ...remembered(storage), ...next },
       readRemembered
     )
+    if (!kept) reportNotKept("choice")
   }
   return {
     readChoice: (): Choice | null => remembered(storage).choice,

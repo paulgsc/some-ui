@@ -43,6 +43,7 @@ import type {
   VoiceRefusal,
 } from "@/lib/voice-home/model"
 
+import { withoutDeleted } from "./deleted-here"
 import { episodeNotesMoved, episodeNotesWaiting } from "./episode-notes"
 import { ideasWaiting } from "./ideas"
 import { homeLink, pairing } from "./index"
@@ -51,6 +52,7 @@ import type { Lane, LaneCounts } from "./lanes"
 import { askLane, laneRun, useLaneHome } from "./lanes"
 import type { Pairing } from "./model"
 import { videosMoved, videosWaiting } from "./videos"
+import type { Candidate } from "./voice-candidates"
 import { candidates, storesRead } from "./voice-candidates"
 import { copyPasses, unsendable } from "./voice-copy"
 import { sendVoice } from "./voice-run"
@@ -67,15 +69,48 @@ const episodeNotesNow = (): ReturnType<typeof episodeNotesWaiting> =>
 const ideasNow = (): ReturnType<typeof ideasWaiting> =>
   ideasWaiting(localStorageOrNull(), pairing())
 
+/** The record without the copies no run sends: another home deleted them (DHG1). */
+export const sendable = (state: VoiceHomeState): VoiceHomeState => {
+  const now = pairing()
+  return withoutDeleted(state, now.kind === "paired" ? now.id : null)
+}
+
+/**
+ * The notes on this phone still to be copied for home, `gone` being those
+ * whose recording the last copy pass didn't find: one whose audio is gone
+ * can't go, so it isn't waiting (LA14); nor is one whose audio has left for
+ * home (LG1). `served` as `candidates` takes it.
+ */
+export const notCopied = (
+  gone: ReadonlySet<string>,
+  served?: boolean
+): Array<Candidate> => {
+  const { settled } = phoneVoiceHome()
+  return candidates(served).filter(
+    ({ note, away }) => away !== true && !settled(note.id) && !gone.has(note.id)
+  )
+}
+
 export const voiceLane: Lane = {
   id: "voice",
   exchange: sendVoice,
+  // Only for a recording: its ideas, marks and videos can wait their turn. One
+  // not copied yet moves `revision` once it is, or goes straight; one home
+  // said was deleted for good is no recording it lacks.
+  goesFirst: () => {
+    const home = phoneVoiceHome()
+    const state = home.getSnapshot()
+    return (
+      state.waiting.some(({ id }) => !home.deletedHeldBack.has(id)) ||
+      goingStraight(state).length > 0
+    )
+  },
   // A mark owed for a note set aside (MIC2), a Studio idea sent whole
   // (ST26), a note on an episode (SFEED6) and a video kept for home to make
   // (ST33) are something to send too, and so is a note going straight
   // from its store for want of room for a copy (VO3).
   revision: () => {
-    const state = phoneVoiceHome().getSnapshot()
+    const state = sendable(phoneVoiceHome().getSnapshot())
     const { waiting, aside } = state
     return (
       waiting.length +
@@ -148,10 +183,7 @@ export const voiceLane: Lane = {
       copyPasses.subscribe,
       copyPasses.getSnapshot
     )
-    // A note whose audio is gone can't go, so it isn't waiting (LA14).
-    const onPhone = candidates().filter(
-      ({ note }) => !home.settled(note.id) && !gone.has(note.id)
-    )
+    const onPhone = notCopied(gone)
     const sent = ideasNow()
     const notes = episodeNotesNow()
     return {
@@ -161,13 +193,14 @@ export const voiceLane: Lane = {
         episodeNotes: notes.held.size,
       },
       refused: {
-        voice: state.refused.length,
+        // One tried again waits again, so it is no longer refused (WOR1).
+        voice: state.refused.filter(({ retrying }) => retrying !== true).length,
         ideas: sent.refused,
         episodeNotes: notes.refused.size,
       },
       // A note not copied yet is no safer than one copied and not sent.
       waiting:
-        state.waiting.length +
+        sendable(state).waiting.length +
         onPhone.length +
         sent.waiting +
         notes.waiting +

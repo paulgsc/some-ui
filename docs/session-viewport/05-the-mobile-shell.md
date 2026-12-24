@@ -94,6 +94,11 @@ The general rule, stated so the next overlay does not have to rediscover it:
 > not, because nothing about `Layout(t)` tells the host which pixels of a
 > leaf are safe to cover forever.
 
+A page that scrolls as a document is not `V`: its foot scrolls clear of the
+wing's bar, which keeps its own room at the page's end. While the page is read
+the bar steps aside: down hides it, up brings it back
+(`components/mobile-shell`, #4357).
+
 ## What it costs now
 
 | band                 | cost                             |

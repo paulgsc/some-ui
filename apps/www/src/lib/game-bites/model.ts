@@ -9,9 +9,8 @@
  * its hold has run out, the store notes it on its way (`went`, `wentAt`),
  * and it is the voice lane's to copy for home (`lib/home-link/voice-copy`)
  * and on its way for good: what the device's clock does after that
- * changes nothing (GWB25, #3726). This is the record's: a bite held by the
- * store to try again, never offered home, still reads its hold off the
- * clock. Once home holds it, the record says since
+ * changes nothing (GWB25, #3726). A bite held by the
+ * store to try again is noted likewise, in memory (GWB30). Once home holds it, the record says since
  * when (`homeSince`), and `./runtime` lets its audio go.
  */
 import type { Salvaged } from "@some-ui/core-utils"

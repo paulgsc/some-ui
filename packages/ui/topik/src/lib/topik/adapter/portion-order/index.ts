@@ -11,6 +11,7 @@ import {
   readJson,
   writeKept,
 } from "@some-ui/core-utils"
+import { reportNotKept } from "@some-ui/intent-kit"
 import type { Order } from "@topik/lib/topik/core/portion"
 import { FRESHNESS, PORTIONS } from "@topik/lib/topik/core/portion"
 import { z } from "zod"
@@ -37,7 +38,7 @@ const readOrder = readJson((value): Order | null => {
 
 /**
  * A failed read is no order (one it cannot read is copied aside first), and
- * a failed write is lost: the screen opens on its default next time.
+ * a failed write is told: the screen opens on its default next time.
  */
 export function createPortionOrderStore(
   storage: KeyedStorage | null = localStorageOrNull()
@@ -47,7 +48,15 @@ export function createPortionOrderStore(
   return {
     last: (): Order | null => open().value,
     save: (order): void => {
-      writeKept(storage, PORTION_ORDER_KEY, { version: 1, ...order }, readOrder)
+      if (
+        !writeKept(
+          storage,
+          PORTION_ORDER_KEY,
+          { version: 1, ...order },
+          readOrder
+        )
+      )
+        reportNotKept("choice")
     },
   }
 }

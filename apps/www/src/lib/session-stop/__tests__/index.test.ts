@@ -13,8 +13,10 @@ import {
   vi,
 } from "vitest"
 
-import type { StopEvent, StopState } from "@/lib/session-stop"
+import type { Stop, StopEvent, StopState } from "@/lib/session-stop"
 import {
+  allPathCounts,
+  allStops,
   closedPatch,
   closingStop,
   cutShortStop,
@@ -230,5 +232,49 @@ describe("stored stops", () => {
       finalElapsedMs: 738_000,
     })
     expect(closingStop("other", now)).toBeNull()
+  })
+})
+
+describe("SS3: no stop and no session's counts are dropped for a later one", () => {
+  const MANY = 300
+  const stopOf = (n: number): Stop =>
+    stopRecord(PICK_UP_MS + 1 + n * 60_000, { sessionId: `session-${n}` })
+  const names = (): Array<string> =>
+    allStops()
+      .map((s) => s.sessionId)
+      .sort()
+  const all = Array.from({ length: MANY }, (_, n) => `session-${n}`).sort()
+
+  beforeEach(() => {
+    for (let n = 0; n < MANY; n += 1) {
+      seedStop(stopOf(n))
+      storeEffect({ kind: "count", sessionId: `session-${n}`, path: "opens" })
+    }
+  })
+
+  it("keeps every one written", () => {
+    expect(names()).toEqual(all)
+    expect(allPathCounts()).toHaveLength(MANY)
+  })
+
+  it.each<[string, () => void]>([
+    ["a reason", (): void => void updateStop(stopOf(0), { reason: "call" })],
+    ["an end", (): void => void closingStop("session-0", now)],
+    [
+      "a count",
+      (): void =>
+        storeEffect({ kind: "count", sessionId: "session-0", path: "pickUps" }),
+    ],
+  ])("keeps the others through %s for the oldest", (_, write) => {
+    const was = JSON.stringify([allStops(), allPathCounts()])
+    write()
+    expect(JSON.stringify([allStops(), allPathCounts()])).not.toBe(was)
+    expect(names()).toEqual(all)
+    expect(allPathCounts()).toHaveLength(MANY)
+  })
+
+  it("forgets a glance alone", () => {
+    storeEffect({ kind: "forget", stop: stopOf(0) })
+    expect(names()).toEqual(all.filter((id) => id !== "session-0"))
   })
 })

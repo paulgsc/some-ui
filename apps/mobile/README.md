@@ -183,10 +183,11 @@ holds the APK to it).
   the offer says. Otherwise it is copied home first and leaves only once
   home holds it as it is; if home can't keep it, it stays, and the offer
   says why.
-- **Letting go is how the phone makes room, and it is always the person's
-  act.** The app is client first: nothing requires a server, and a paired
-  phone sends to its own home on its own (HF8), but nothing leaves the
-  phone until the person says so. On a paired phone a session leaves only
+- **Letting go is how the phone makes room.** The app is client first:
+  nothing requires a server, and a paired phone sends to its own home on its
+  own (HF8). A recording's audio leaves the phone once home holds it, and
+  plays from home after (#4276, LG1 in `apps/www/src/lib/home-link/voice-let-go.ts`);
+  a session leaves only when the person says so. On a paired phone a session leaves only
   once home holds it as the phone has it (LA8): **Clear finished sessions
   home holds** reads back the finished ones (completed, not today's:
   `mayLeavePhone`), and the study list's **Let it go** and the phone-full
@@ -927,8 +928,10 @@ list says how many are kept and how long the oldest has waited, and each
 session's card says how many it has and how old; **Let go** removes them from
 the phone (a written one home holds stays on home). A voice reflection's audio
 is on a shelf of its own (`lib/reflection-voice`), whose size is 20 takes, and
-never counts toward the soundbites' six: when that shelf is full, a new spoken
-one is refused until one is let go, and a typed one still has room. The whole
+never counts toward the soundbites' six. Each one's audio leaves that shelf once
+home holds it, and the reflection plays from home after: when the shelf is full
+of ones home doesn't hold, a new spoken one is refused until home has one or one
+is let go, and a typed one still has room. The whole
 study-context export (Soundbites) still carries reflections as a copy, and
 "They arrived" there only marks their sessions as shared: it takes nothing off
 the phone (`docs/learner-data-authority.md`, LA16).
@@ -937,13 +940,13 @@ the phone (`docs/learner-data-authority.md`, LA16).
 
 Real life interrupts, and often there is no time to say so. Stopping never
 asks anything; the reason is optional, can come later, and may never come.
-Each stop is one record (the newest 20 kept on this phone) so that what keeps
+Each stop is one record, every one kept on this phone, so that what keeps
 cutting study short can be read over time.
 
 - **Got to go** sits in the strip above the activity (until the wind-down's
-  **Wrap up** takes over). One tap pauses the session and keeps the stop,
-  with six optional reasons, **Go**, and **Oops, keep going**, which forgets
-  a mis-tap.
+  **Wrap up** takes over). One tap pauses the session and keeps the stop
+  (or says this phone couldn't), with six optional reasons, **Go**, and
+  **Oops, keep going**, which forgets a mis-tap.
 - **Leaving** mid-session is a stop too, with nothing to tap: the app going
   to the background or being closed, or Back or a link in the app closing the
   session's screen. Back within a minute it was a glance, and is forgotten,
@@ -964,7 +967,7 @@ leaving, the reason and where it was given (the stop, the return, the wrap or
 Practice's Home), how it ended (picked up, called done or lapsed) and when, which says
 how long the person was away. Beside the records, each session counts what
 they cannot show: how often its screen opened unfinished, the glances, the
-taps taken back and the pick-ups (the 20 sessions counted most recently). A
+taps taken back and the pick-ups. A
 departure the app cannot see, such as a crash while on screen, leaves no stop
 and only one more open, and the session starts again from the beginning when
 reopened. A finished session played again keeps no stop on Back. The policy is
@@ -1048,7 +1051,8 @@ happen; these recordings are how the app finds out when it was.
   going to be followed is when the reason is freshest, so the answer is one
   tap from the notification instead of a dismissal.
 
-Both land on `/soundbites?say=…`, which opens the microphone on arrival.
+Both land on `/soundbites?say=…`, which opens the microphone on arrival,
+or says there is no place for another while six wait for home.
 Tap again to keep it. There is nothing to type, choose or confirm, and a
 row of sentence starters ("Too tired", "No time today", "The app got in the
 way" …) is there for the moment the mind goes blank.
@@ -1067,9 +1071,10 @@ person only ever supplies the why.
 - A take stops itself, and is kept, at **one minute**. The ring around the
   button shows the minute running out, amber for the last ten seconds.
   Under a second is a stray tap, and not kept.
-- The phone keeps **six**. A seventh never waits on a decision: it replaces
-  the oldest, unless the person marked another to replace instead (before,
-  during or never). The cap is enforced in the same IndexedDB transaction
+- The phone keeps **six**. A seventh replaces one home already has, or one
+  deleted: the one the person marked, or else a deleted one, one set aside,
+  an earlier take, then the oldest. While none may go, none is started, and
+  the page says why (SBF1). The cap is enforced in the same IndexedDB transaction
   as the write.
 - A take cut short from outside (the screen off, the app backgrounded, the
   page left) is kept up to that point, not lost.

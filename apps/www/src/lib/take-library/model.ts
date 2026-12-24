@@ -157,6 +157,7 @@ const TakeSchema = z.object({
     .nullable()
     .optional()
     .catch(undefined),
+  stationUnpicked: z.boolean().nullable().optional().catch(undefined),
   hearAgain: HearAgainSchema,
   // The videos home holds that play it (INUSE): told to `lib/take-uses`,
   // not shown by Takes itself.
@@ -272,15 +273,17 @@ export function phoneTakesOf(
     readonly home: (id: string) => Promise<Blob | null>
   }
 ): ReadonlyArray<PhoneTake> {
+  // One whose audio left for home is home's, whatever this phone knows now.
+  const onHome = ({ id, away }: OnPhone): boolean => away === true || held(id)
   const here = notes.map((note): PhoneTake => ({
     id: note.id,
     of: note.of,
     ref: note.ref,
     fields: note.fields,
     recordedAt: note.at,
-    home: held(note.id),
+    home: onHome(note),
     // A note home holds may have let its audio go here (LG1): home's plays.
-    audio: held(note.id)
+    audio: onHome(note)
       ? (): Promise<Blob | null> =>
           note
             .audio()

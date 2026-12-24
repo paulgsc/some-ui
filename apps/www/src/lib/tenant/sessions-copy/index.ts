@@ -64,7 +64,8 @@
  * - Tolerance: one that hasn't finished in the account is caught up,
  *   whichever phone changed it last. A finish that reaches the account
  *   between the last read of its session and the write that follows at once
- *   is written over: only the account could refuse that write (#4242). A
+ *   is written over: only the account could refuse that write (#4242), and
+ *   the phone that lost it offers it again (SCF2, `home-link/offer-again`). A
  *   session finished again here after its copy is kept twice; so is one not
  *   finished here whose copy was finished in the account, once each time a
  *   copy finishes there and it is copied again.
@@ -82,6 +83,7 @@ import { StaleAuthorityError } from "@/lib/authority"
 import { FileHostResponseError } from "@/lib/file-host-config/client"
 import type { Copy } from "@/lib/tenant/copy-receipt"
 import { readCopies, readReceipt, RECEIPT_KEY } from "@/lib/tenant/copy-receipt"
+import { isFinishedOtherwise, sameStamp } from "@/lib/tenant/finish"
 import type { SessionId } from "@/lib/tenant/session-id"
 import { newSessionId } from "@/lib/tenant/session-id"
 import type { SessionsStore } from "@/lib/tenant/sessions-repository"
@@ -119,17 +121,6 @@ export type TransferOutcome =
   /** Another tab is copying right now; nothing was planned or sent. */
   | { readonly kind: "busy" }
 
-/**
- * Whether `there`, a session of the account the receipt or its content says
- * is `session`'s copy, finished otherwise than `session` did (SCF1). Any
- * other difference (a rename, a finish not sent yet) is this device's to
- * catch up.
- */
-const isTaken = (session: SessionRecord, there: SessionRecord): boolean =>
-  there.completedAt != null &&
-  (!sameStamp(session.completedAt, there.completedAt) ||
-    (session.finalElapsedMs ?? null) !== (there.finalElapsedMs ?? null))
-
 /** What `create` is given, which is what a copy made from it still carries. */
 function sameContent(a: SessionRecord, b: SessionRecord): boolean {
   const content = (session: SessionRecord): string =>
@@ -146,13 +137,17 @@ function sameContent(a: SessionRecord, b: SessionRecord): boolean {
  * What the account does and does not already hold of the device's sessions
  * (`local`: this browser's, unless the phone passes its own). Asks the
  * account about each session this device has copied before, and, only for
- * one whose create went unanswered, for its list of sessions.
+ * one whose create went unanswered, for its list of sessions. One of
+ * `offered` is sent only to stand beside another finish (SCF2,
+ * `home-link/offer-again`): once the account no longer holds its last copy,
+ * the owner deleted it there, and it counts as already there.
  */
 export async function planTransfer(
   remote: SessionsStore,
   storage: KeyedStorage,
   isCurrent: () => boolean = () => true,
-  local: ReadonlyArray<SessionRecord> = keptSessions(storage)
+  local: ReadonlyArray<SessionRecord> = keptSessions(storage),
+  offered: ReadonlySet<string> = new Set()
 ): Promise<TransferPlan> {
   const receipt = readReceipt(storage)
   const create: Array<SessionRecord> = []
@@ -178,6 +173,7 @@ export async function planTransfer(
     let complete = false
     let unconfirmed = false
     let own: string | undefined
+    let isLastGone = false
     for (const copy of receipt[session.id] ?? []) {
       if (!isCurrent()) throw new StaleAuthorityError("a transfer")
       if (copy.remoteId === null) {
@@ -186,7 +182,8 @@ export async function planTransfer(
         continue
       }
       const there = await remote.get(copy.remoteId)
-      if (there === null || isTaken(session, there)) continue
+      isLastGone = there === null
+      if (there === null || isFinishedOtherwise(session, there)) continue
       if (copy.complete) {
         if (sameRecord(session, there)) complete = true
         else unfinished = copy.remoteId
@@ -197,7 +194,7 @@ export async function planTransfer(
     if (!complete && unfinished === null && own !== undefined) {
       // A create named its id and nobody heard back: home holds it, or not.
       const there = claimed.has(own) ? null : await remote.get(own)
-      if (there !== null && !isTaken(session, there)) {
+      if (there !== null && !isFinishedOtherwise(session, there)) {
         claimed.add(own)
         unfinished = own
       }
@@ -210,7 +207,7 @@ export async function planTransfer(
         (candidate) =>
           !claimed.has(candidate.id) &&
           !named.has(candidate.id) &&
-          !isTaken(session, candidate) &&
+          !isFinishedOtherwise(session, candidate) &&
           sameContent(session, candidate) &&
           // A session is dated where it was made (#630), so this is never
           // the copy of another session with the same plan, one that has
@@ -222,6 +219,8 @@ export async function planTransfer(
         unfinished = found.id
       }
     }
+    if (unfinished === null && isLastGone && offered.has(session.id))
+      complete = true
     if (complete) alreadyThere += 1
     else if (unfinished !== null) finish.push({ session, remoteId: unfinished })
     else create.push(session)
@@ -351,7 +350,7 @@ export async function runTransfer(
   /** `session` copied under an id of its own. */
   const copyNew = async (session: SessionRecord): Promise<void> => {
     let created = await create(session)
-    if (isTaken(session, created)) {
+    if (isFinishedOtherwise(session, created)) {
       // Home answers a create under an id it holds with what it holds.
       forgetAttempt(session.id)
       created = await create(session)
@@ -369,7 +368,8 @@ export async function runTransfer(
       // Read again: every step ahead of this one ran since the plan read it.
       const there = await remote.get(remoteId)
       if (!isCurrent()) throw new StaleAuthorityError("a transfer")
-      if (there !== null && isTaken(session, there)) return copyNew(session)
+      if (there !== null && isFinishedOtherwise(session, there))
+        return copyNew(session)
       // Adopted from the account's list, left unfinished by an earlier try,
       // or changed on the device since: it is this device session's copy
       // from here on, and now holds what the device does.
@@ -413,9 +413,10 @@ export type CopyResult = {
 export async function copySessionsTo(
   local: ReadonlyArray<SessionRecord>,
   remote: SessionsStore,
-  storage: KeyedStorage = browserLocalStorage
+  storage: KeyedStorage = browserLocalStorage,
+  offered?: ReadonlySet<string>
 ): Promise<CopyResult> {
-  const plan = await planTransfer(remote, storage, () => true, local)
+  const plan = await planTransfer(remote, storage, () => true, local, offered)
   const outcome = await runTransfer(
     plan,
     remote,
@@ -444,15 +445,6 @@ export type HeldReport = {
 
 export function emptyHeldReport(): HeldReport {
   return { held: [], differs: [], notThere: [] }
-}
-
-/** The same instant, however each side spells it; or both absent. */
-function sameStamp(
-  a: string | null | undefined,
-  b: string | null | undefined
-): boolean {
-  if (a == null || b == null) return a == null && b == null
-  return Date.parse(a) === Date.parse(b)
 }
 
 /**

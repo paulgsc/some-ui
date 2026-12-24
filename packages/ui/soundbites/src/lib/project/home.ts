@@ -1,17 +1,17 @@
 /**
  * Studio's takes on their way home (STUDIO ST12). Every take whose audio is
- * still on the phone and that home doesn't hold yet goes as a voice note of
+ * still on the phone is offered as a voice note of
  * kind `studio`, its `ref` the take, `<project>:<shot>:<take>` (paulgsc/server
  * `voice_repo`'s `Of::Studio`). Once home says it holds one, the take is
- * marked kept by home, and its audio leaves the phone in the same write only
- * if the owner's choice allows it (`./let-go`, LG1); otherwise it waits on
- * the phone, marked, for that choice.
+ * marked kept by home, and its audio leaves the phone in the same write
+ * (LG1), unless the owner chose to keep each until Drive has it too
+ * (`./let-go`): then it waits on the phone, marked.
  * Sending is the app's home link's (www `lib/home-link/voice-copy`, `voice-run`).
  */
 import type { LetGoChoice } from "./let-go"
-import { driveHasItIn, mayLeave, waitingTakes } from "./let-go"
+import { driveHasItIn, mayLeave, onlyHeldLeave, waitingTakes } from "./let-go"
 import type { Project, ProjectEvent } from "./model"
-import { homeHolds, step } from "./model"
+import { step } from "./model"
 import type { ProjectStore } from "./store"
 
 /** A take as home is told it. */
@@ -26,14 +26,18 @@ export type StudioNote = {
   readonly project: string
 }
 
-/** Every take still on the phone that home doesn't hold yet, oldest first. */
+/**
+ * Every take still on the phone, oldest first: the voice lane sends those the
+ * home paired with now doesn't hold. One an earlier home held is among them,
+ * since its mark doesn't say which home that was (HP1, #4300).
+ */
 export function notesForHome(
   projects: ReadonlyArray<Project>
 ): ReadonlyArray<StudioNote> {
   return projects
     .flatMap((project) =>
       project.takes
-        .filter((take) => take.onPhone && !homeHolds(take))
+        .filter((take) => take.onPhone && take.deletedAt === undefined)
         .map((take) => ({
           id: take.id,
           ref: `${project.id}:${take.shot}:${take.id}`,
@@ -70,19 +74,22 @@ export function heldByHome(
 }
 
 /**
- * Marks every take home holds as kept there and, where the owner's choice
- * allows it (`mayLeave`: only under "let takes go once home has them"), lets
- * its audio leave the phone, project by project, each in its own write; how
+ * Marks every take home holds as kept there and, unless the owner chose
+ * "until Drive has it too" (`mayLeave`), lets its audio leave the phone, project by project, each in its own write; how
  * many projects changed.
  */
 export async function letGoHeldTakes(
   store: ProjectStore,
   held: ReadonlySet<string>,
-  choice: LetGoChoice
+  choice: LetGoChoice,
+  /** Whether that home's word still stands: the phone can be paired anew meanwhile. */
+  stands: () => boolean = () => true
 ): Promise<number> {
   if (held.size === 0) return 0
   const leaves = (): boolean => mayLeave(choice)
-  return writeEach(store, (project) => heldByHome(project, held, leaves))
+  return writeEach(store, (project) =>
+    stands() ? heldByHome(project, held, leaves) : null
+  )
 }
 
 /**
@@ -185,8 +192,12 @@ function onDriveByHome(
 export async function letGoOnDrive(
   store: ProjectStore,
   onDrive: ReadonlySet<string>,
-  choice: LetGoChoice
+  choice: LetGoChoice,
+  /** Whether the home paired with as each is written holds a take (HP1). */
+  holds: (take: string) => boolean
 ): Promise<number> {
   if (onDrive.size === 0 || choice === null) return 0
-  return writeEach(store, (project) => onDriveByHome(project, onDrive))
+  return writeEach(store, (project) =>
+    onlyHeldLeave(project, onDriveByHome(project, onDrive), holds)
+  )
 }

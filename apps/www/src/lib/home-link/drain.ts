@@ -1,7 +1,8 @@
 /**
  * The one drain of what this phone holds to its paired home (LA15,
  * docs/learner-data-authority.md): what changed on this phone
- * since home last held it, in order. Finished sessions are copied as a copy
+ * since home last held it, in order. What the owner removed from the shelf by
+ * hand is removed there first (`./shelf-removals`). Finished sessions are copied as a copy
  * to home copies them (`./sessions`, reading home only to plan), kept shelf
  * items PUT as the shelf sends them (`./shelf`), each finished LeetType
  * session PUT event by event and read back (`./leetype-log`), then Studio's
@@ -13,19 +14,33 @@
  * are (`./lens-record`), and the rest of Korean's record likewise
  * (`./korean-record`, KH3), and last the shop's hunches home didn't answer
  * (`./hunches`, KP4). Nothing of home's is taken in, and nothing on the
- * phone is let go but written reflections (`letGoHeld`, LA16) and the asks
- * home holds, with the scene notes they named (`letGoHeldPrompts`, LA18): a
+ * phone is let go but written reflections (`letGoHeld`, LA16), Studio's
+ * answers home gave back (`sendStudio`, SFL1) and the asks home holds, with
+ * the scene notes they named (`letGoHeldPrompts`, LA18): a
  * session leaves on home's word only by a tap, the clear in
  * Settings (`./clear`) or the study list's "Let it go" (`./study-let-go`),
  * once home has read it back.
  *
- * A part home turned away (a full shelf, a refusal, a read-back that did not
+ * A part home turned away (a session's copy it answered otherwise, a full
+ * shelf, a refusal, a read-back that did not
  * match what was sent) does not hold back the parts after it, which share
- * nothing with it; the run says the first such end once every part has gone.
+ * nothing with it (STEP1, core-utils' `steps`); the run says the first such
+ * end once every part has gone, a session's copy, then a full
+ * shelf, ahead of the shelf's removals.
  * What did not go goes on the next ask.
  */
-import type { HomeCall, HomeExchanged, KeyedStorage } from "@some-ui/core-utils"
-import { unexpectedAnswer } from "@some-ui/core-utils"
+import type {
+  HomeCall,
+  HomeExchanged,
+  ItemEnd,
+  KeyedStorage,
+} from "@some-ui/core-utils"
+import {
+  createTurns,
+  eachInTurn,
+  unexpectedAnswer,
+  WENT,
+} from "@some-ui/core-utils"
 import type { HomeSession } from "@some-ui/leetype"
 import type { KoreanEntry } from "@some-ui/topik"
 
@@ -55,6 +70,7 @@ import { sendReflections } from "./reflections"
 import type { KeyedGoing, Sent, Staying } from "./sent"
 import {
   fingerprintOf,
+  offeredIn,
   readSent,
   rememberSent,
   sessionsHeld,
@@ -63,12 +79,13 @@ import {
   shelfToSend,
 } from "./sent"
 import { causedBy, copyHome, HomeForgotPhoneError } from "./sessions"
-import { emptyReport, endedPart, sendKept } from "./shelf"
+import type { SendReport } from "./shelf"
+import { emptyReport, endedPart, sendKept, withoutReplacing } from "./shelf"
 import type { StudioGoing } from "./studio-log"
 import { sendStudio } from "./studio-log"
 
 /** Why a drain ended short, as `failed`'s `why`. */
-type DrainWhy = "full" | "refused"
+type DrainWhy = "full" | "refused" | "name-taken"
 
 export type DrainPorts = {
   /** This phone's sessions and kept items (`./going`'s `readPhone`). */
@@ -76,6 +93,8 @@ export type DrainPorts = {
     local: ReadonlyArray<SessionRecord>
     kept: ReadonlyArray<Kept>
   }>
+  /** Sends what the owner removed from the shelf by hand (`./shelf-removals`). */
+  sendRemovals: (send: HomeCall, report: SendReport) => Promise<void>
   /** The finished LeetType sessions home lacks under `pairing` (`./going`). */
   logGoing: () => Promise<ReadonlyArray<HomeSession>>
   /** What of Studio's record home lacks under `pairing` (`./going`). */
@@ -119,7 +138,8 @@ export type DrainPorts = {
   /** The sessions copy (`./sessions`'s `copyHome`); a seam for tests. */
   copy?: (
     send: HomeCall,
-    local: ReadonlyArray<SessionRecord>
+    local: ReadonlyArray<SessionRecord>,
+    offered: ReadonlySet<string>
   ) => Promise<CopyResult>
 }
 
@@ -155,6 +175,35 @@ type LogSender<T> = (
   taken: TakenEvents
 ) => Promise<void>
 
+/** Whose turn it is among the finished sessions. */
+const sessionTurns = createTurns(Infinity)
+
+/**
+ * Copies `session` home, a copy of its own, so one home fails at keeps none
+ * of the others (ITEM1). Throws where home did not answer, and a stop or a
+ * fault here.
+ */
+async function copyOne(
+  send: HomeCall,
+  ports: DrainPorts,
+  session: SessionRecord,
+  sent: Sent
+): Promise<ItemEnd> {
+  const copy = ports.copy ?? copyHome
+  const local = [session]
+  const error = await copy(send, local, offeredIn(local, sent)).then(
+    ({ outcome }): unknown =>
+      outcome.kind === "partial" ? outcome.error : null,
+    (thrown: unknown): unknown => thrown ?? new Error("the sessions copy")
+  )
+  if (error === null) return WENT
+  const ended = answeredCopy(error)
+  if (ended === null) throw error
+  // Home busy ends the copies, whatever the session (`unexpectedOf`).
+  const isBusy = error instanceof FileHostResponseError && error.status === 429
+  return ended.kind === "failed" && !isBusy ? ended : { kind: "ends", ended }
+}
+
 /**
  * Sends what changed. Throws `HomeUnansweredError` when home does not answer
  * the shelf or a log, what the sessions copy throws when it does not answer
@@ -166,44 +215,55 @@ export async function drainHome(
   send: HomeCall,
   ports: DrainPorts
 ): Promise<HomeExchanged> {
+  // Before the shelf is read: one removed and kept again since goes after.
+  const removals = emptyReport()
+  await ports.sendRemovals(send, removals)
+  const removalsEnded = endedPart(removals)
+  if (removalsEnded !== null) return removalsEnded
   const { local, kept } = await ports.read()
   let sent: Sent = readSent(ports.storage, ports.pairing)
 
   const changed = sessionsToSend(local, sent)
-  if (changed.length > 0) {
-    let copy: CopyResult
-    try {
-      copy = await (ports.copy ?? copyHome)(send, changed)
-    } catch (error) {
-      const ended = answeredCopy(error)
-      if (ended === null) throw error
-      return ended
+  const copied = await eachInTurn(
+    sessionTurns,
+    changed,
+    ({ id }) => id,
+    async (session): Promise<ItemEnd> => {
+      const end = await copyOne(send, ports, session, sent)
+      if (end.kind === "went") {
+        sent = rememberSent(ports.storage, sent, {
+          sessions: sessionsHeld([session]),
+        })
+      }
+      return end
     }
-    const { outcome } = copy
-    if (outcome.kind === "partial") {
-      const ended = answeredCopy(outcome.error)
-      if (ended === null) throw outcome.error
-      return ended
-    }
-    sent = rememberSent(ports.storage, sent, {
-      sessions: sessionsHeld(changed),
-    })
-  }
+  )
+  if (copied.kind === "forgotten") return copied
 
-  // A refusal counts only while its item is still kept here.
+  // What home holds or refused counts only while its item is still kept
+  // here: one removed and kept again is a keep of its own.
   const keys = new Set(kept.map(shelfKeyOf))
   sent = {
     ...sent,
+    shelf: Object.fromEntries(
+      Object.entries(sent.shelf).filter(([key]) => keys.has(key))
+    ),
     refused: Object.fromEntries(
       Object.entries(sent.refused).filter(([key]) => keys.has(key))
     ),
   }
   const shelf = await shelfToSend(kept, sent)
   const report = emptyReport()
-  const held: Record<string, string> = {}
+  const held: Record<string, string> = { ...shelf.held }
   const refused: Record<string, string> = {}
   try {
-    await sendKept(shelf.changed, send, report, (item, answer) => {
+    const free = await withoutReplacing(
+      shelf.changed,
+      shelf.digests,
+      send,
+      report
+    )
+    await sendKept(free, send, report, (item, answer) => {
       const key = shelfKeyOf(item)
       ;(answer === "held" ? held : refused)[key] = shelf.digests[key] ?? ""
     })
@@ -215,9 +275,11 @@ export async function drainHome(
   let short: DrainWhy | null =
     report.full.size > 0
       ? "full"
-      : report.refused + report.other > 0
+      : report.refused + report.other + removals.other > 0
         ? "refused"
-        : null
+        : report.nameTaken > 0
+          ? "name-taken"
+          : null
 
   /**
    * Sends one log's `going`, remembering under `field` what home read back,
@@ -335,5 +397,6 @@ export async function drainHome(
   if (hunches.ended !== null) return hunches.ended
   if (hunches.refused.size > 0) short ??= "refused"
 
+  if (copied.kind === "failed") return copied
   return short === null ? { kind: "synced" } : failed(short)
 }

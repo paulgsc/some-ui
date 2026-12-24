@@ -214,6 +214,7 @@ describe("Studio's ideas on home (ST26 b)", () => {
         )
       ).kind
     ).toBe("failed")
-    expect(ideasWaiting(storage, pairedAs("p1")).waiting).toBe(2)
+    // Only the one home failed at still waits (ITEM1).
+    expect(ideasWaiting(storage, pairedAs("p1")).waiting).toBe(1)
   })
 })

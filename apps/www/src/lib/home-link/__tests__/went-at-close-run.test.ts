@@ -10,6 +10,7 @@
 import type { HomeCall } from "@some-ui/core-utils"
 import { memoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
 import type { BlobShelf } from "@some-ui/voice-capture"
+import { ONE_TAKE, takeItemView } from "@some-ui/voice-capture"
 import { memoryShelf } from "@some-ui/voice-capture/testing"
 import { beforeEach, expect, it, vi } from "vitest"
 
@@ -66,7 +67,9 @@ vi.mock("@/lib/home-link", () => ({
   pairing: (): unknown => ({ kind: "paired", id: fakes.pairing }),
 }))
 
-const TAKE = "middle"
+/** The take: another in each test, since the desk outlives them. */
+let TAKE = "middle-0"
+let takes = 0
 
 /** Unpaired and paired again, as `id`. */
 function pairAs(id: string): void {
@@ -93,7 +96,9 @@ function takesAll(): { send: HomeCall; puts: Array<string> } {
   }
 }
 
-const WENT = [{ id: TAKE, recordingLetGoAt: "2026-11-23T08:00:00.000Z" }]
+const went = (): ReadonlyArray<unknown> => [
+  { id: TAKE, recordingLetGoAt: "2026-11-23T08:00:00.000Z" },
+]
 
 /** Home, refusing the take, and listing `listed` when asked; null, no answer. */
 function homeThat(listed: ReadonlyArray<unknown> | null): {
@@ -128,6 +133,8 @@ const shelf = (): BlobShelf => {
 
 beforeEach(async () => {
   localStorage.clear()
+  takes += 1
+  TAKE = `middle-${String(takes)}`
   fakes.pairing = "pairing-1"
   // What this phone knew home held is under another pairing, or gone.
   fakes.home = createVoiceHome({
@@ -136,6 +143,7 @@ beforeEach(async () => {
     encode: () => Promise.resolve({ base64: "", sha256: "s" }),
     now: Date.now,
   })
+  await shelf().remove(await shelf().ids())
   await shelf().put(TAKE, new Blob(["the last copy"]))
   deskList(TAKES_KEY, Number.POSITIVE_INFINITY).add({
     id: TAKE,
@@ -146,33 +154,32 @@ beforeEach(async () => {
   })
 })
 
-it("IA2: keeps the last copy of a take home let go of at its week's close, and sends it no more, though the phone's record was cleared", async () => {
-  const home = homeThat(WENT)
+it("IA2: lets go of the copy of a take home let go of at its week's close, and sends it no more, though the phone's record was cleared", async () => {
+  const home = homeThat(went())
   await run(home.send)
   expect(home.puts).toHaveLength(1)
-  expect(await shelf().ids()).toEqual([TAKE])
+  expect(await interviewDesk.stored()).toEqual([])
   const [take] = interviewDesk.kept()
+  expect(take).toMatchObject({ id: TAKE, onHome: true })
   expect(take.deletedAt).toBeUndefined()
 
   await run(home.send)
   expect(home.puts).toHaveLength(1)
 })
 
-it("IA2: keeps it when the phone is paired again with the same home, each time", async () => {
+it("IA2: lets it go when the phone is paired again with the same home", async () => {
   const first = takesAll()
   await run(first.send)
   expect(first.puts).toHaveLength(1)
-  for (const id of ["pairing-2", "pairing-3"]) {
-    pairAs(id)
-    const home = homeThat(WENT)
-    await run(home.send)
-    expect(home.puts).toHaveLength(1)
-    expect(await shelf().ids()).toEqual([TAKE])
-  }
+  pairAs("pairing-2")
+  const home = homeThat(went())
+  await run(home.send)
+  expect(home.puts).toHaveLength(1)
+  expect(await interviewDesk.stored()).toEqual([])
 })
 
 it("IA2: an answer heard once the phone is paired with another home settles nothing there", async () => {
-  const old = homeThat(WENT)
+  const old = homeThat(went())
   await run((method, path, body) => {
     if (method === "GET") pairAs("pairing-2")
     return old.send(method, path, body)
@@ -187,7 +194,7 @@ it("IA2: an answer heard once the phone is paired with another home settles noth
 
 it("IA2: lets go of one the owner deleted, which home doesn't list", async () => {
   await run(homeThat([]).send)
-  expect(await shelf().ids()).toEqual([])
+  expect(await interviewDesk.stored()).toEqual([])
   expect(interviewDesk.kept()[0]?.deletedAt).toEqual(expect.any(Number))
 })
 
@@ -197,7 +204,7 @@ it("IA2: one the owner deleted goes, and is sent to no home, though heard so onc
     if (method === "GET") pairAs("pairing-2")
     return old.send(method, path, body)
   })
-  expect(await shelf().ids()).toEqual([])
+  expect(await interviewDesk.stored()).toEqual([])
   expect(interviewDesk.kept()[0]?.deletedAt).toEqual(expect.any(Number))
   const other = takesAll()
   await run(other.send)
@@ -208,9 +215,34 @@ it("IA2: keeps it when home doesn't answer which it was, and tries again at the 
   await expect(run(homeThat(null).send)).rejects.toThrow("no answer")
   expect(await shelf().ids()).toEqual([TAKE])
   expect(fakes.home?.getSnapshot().waiting.map(({ id }) => id)).toEqual([TAKE])
-  const home = homeThat(WENT)
+  const home = homeThat(went())
   await run(home.send)
   expect(home.puts).toHaveLength(1)
-  expect(await shelf().ids()).toEqual([TAKE])
+  expect(await interviewDesk.stored()).toEqual([])
   expect(fakes.home?.getSnapshot().waiting).toEqual([])
+})
+
+it("IA2: one whose audio can't be let go holds up no recording behind it", async () => {
+  // Neither storage takes a mark.
+  const noMark = vi.spyOn(shelf(), "put").mockRejectedValue(new Error("idb"))
+  const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new DOMException("full", "QuotaExceededError")
+  })
+  const home = homeThat(went())
+  await expect(run(home.send)).resolves.toMatchObject({ kind: "synced" })
+  expect(await shelf().ids()).toEqual([TAKE])
+  noMark.mockRestore()
+  full.mockRestore()
+})
+
+it("IA2: the row of one home let go of says its sound is gone, and offers no Play", async () => {
+  await run(homeThat(went()).send)
+  const row = takeItemView(
+    interviewDesk.phone().pattern.getSnapshot(),
+    interviewDesk.phone().takes.getSnapshot(),
+    "2026-w47:conflict",
+    ONE_TAKE
+  ).current[0]
+  expect(row.take.soundless).toBe(true)
+  expect(row.canPlay).toBe(false)
 })

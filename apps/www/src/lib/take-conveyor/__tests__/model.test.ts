@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 
 import type {
   ConveyorState,
+  HomeStation,
   StationMove,
   TakeStation,
 } from "@/lib/take-conveyor/model"
@@ -267,6 +268,29 @@ describe("stationOf", () => {
     expect(
       stationOf("take-1", { station: "canned", stationSeq: 3 }, landedFirst)
     ).toMatchObject({ station: "canned", seq: 3, missed: null })
+  })
+
+  it("says home put a take back until the owner moves it again (server#1706)", () => {
+    const back: HomeStation = {
+      station: "cooking",
+      stationAt: "2026-12-14T09:00:00.000Z",
+      stationSeq: 3,
+      stationUnpicked: true,
+    }
+    expect(stationOf("t1", back, INITIAL_CONVEYOR)?.unpicked).toBe(true)
+    const asked = moveOf(
+      { take: "t1", from: "cooking", seq: 3, to: "ready-for-pickup" },
+      "again",
+      "2026-12-15T09:00:00.000Z"
+    )
+    if (asked.kind !== "move") throw new Error(asked.why)
+    const again = stepConveyor(INITIAL_CONVEYOR, {
+      kind: "moved",
+      move: asked.move,
+    })
+    const standing = stationOf("t1", back, again)
+    expect(standing?.station).toBe("ready-for-pickup")
+    expect(standing?.unpicked).toBeUndefined()
   })
 
   it("says a move dropped as off the conveyor", () => {

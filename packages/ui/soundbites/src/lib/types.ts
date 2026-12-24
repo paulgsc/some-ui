@@ -53,7 +53,7 @@ export type Soundbite = {
    * Where it stands on the page (the take pattern's D2 and D3): absent is
    * a current one, as every soundbite kept before these were; `earlier`
    * once a Redo of it was kept; `set-aside` once the person let it go. Both
-   * are still kept, audio and all.
+   * are still kept.
    */
   standing?: "earlier" | "set-aside"
   /**
@@ -68,4 +68,10 @@ export type Soundbite = {
    * stays listed, saying so. Absent on one never deleted.
    */
   deletedAt?: string
+  /**
+   * True once its audio may leave this phone, home holding it and its record
+   * (LG1, #4276): the soundbite stays listed, and plays from home. Written in
+   * the write that takes the audio; absent otherwise.
+   */
+  onHome?: true
 }

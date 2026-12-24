@@ -4,17 +4,20 @@
  * Home answers it for a note the owner deleted, and also for one whose
  * recording alone home let go of as its week closed (C560; paulgsc/server
  * `voice_repo::delete::let_go_audio`): a receipt stands for both, and the
- * second keeps its note and what home heard. The phone's copy of the second
- * is then the last, and stays (C565).
+ * second keeps its note and what home heard. Either way the phone's copy goes
+ * too (the owner, C2920): of the second only its audio, not said to be deleted
+ * for good.
  *
- * **IA2 (promise): a recording home let go of at a week's close is never
- * deleted from this phone on home's answer to it.**
- * - _Claim:_ `letGoRefused` hands an interview take to `letGoDeleted` only
- *   once home's list of recordings, asked by that take's id, doesn't name it.
- *   One it names as let go stays on this phone and is settled under the
- *   pairing the run goes under (HP1), never sent again under it. On any other
- *   answer it stays, held back for the launch (LA8); on none the run ends, as
- *   on any request home doesn't answer, and the next one tries it again.
+ * **IA2 (promise): an interview take home refuses as deleted leaves this
+ * phone only on home's word of what became of it.**
+ * - _Claim:_ `letGoRefused` asks home's list of recordings by that take's id.
+ *   One it doesn't name was deleted by the owner, and is handed to
+ *   `letGoDeleted`. One it says it let the recording of go
+ *   (`recordingLetGoAt`) has its audio let go here, its row left as it is,
+ *   and is settled under the pairing the run goes under (HP1), never sent
+ *   again under it. On any other answer it stays, held back for the launch
+ *   (LA8); on none the run ends, as on any request home doesn't answer, and
+ *   the next one tries it again.
  * - _Family:_ each way the phone can send such a take again (paired again
  *   with the same home; its record of what home holds restored from an older
  *   copy, or cleared; an answer it never heard, tried again once the week
@@ -53,6 +56,9 @@ const ListSchema = z.object({
 /** How this phone lets go of a note, and settles one that stays here. */
 export type RefusedPort = {
   readonly letGo: (of: VoiceOf, ids: ReadonlyArray<string>) => Promise<boolean>
+  /** Lets go of takes home let the recording of go itself. */
+  /** False when it couldn't, so they stay. */
+  readonly letGoWent: (ids: ReadonlyArray<string>) => Promise<boolean>
   /** Home has the note, and this phone sends it there no more. */
   readonly settle: (ids: ReadonlyArray<string>) => void
 }
@@ -60,7 +66,7 @@ export type RefusedPort = {
 /** Acts on home's `deleted_for_good` for the notes `ids` (IA2); false to try again later. */
 export async function letGoRefused(
   send: HomeCall,
-  { letGo, settle }: RefusedPort,
+  { letGo, letGoWent, settle }: RefusedPort,
   of: VoiceOf,
   ids: ReadonlyArray<string>
 ): Promise<boolean> {
@@ -73,7 +79,10 @@ export async function letGoRefused(
     if (list !== null && note === undefined) {
       done = (await letGo(of, [id])) && done
     } else if (typeof note?.recordingLetGoAt === "string") {
-      settle([id])
+      // Couldn't be let go now: it stays, held back for the launch.
+      const gone = await letGoWent([id])
+      if (gone) settle([id])
+      done = gone && done
     } else {
       done = false
     }

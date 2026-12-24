@@ -1,5 +1,7 @@
 import { CONTENT_CACHES } from "@some-ui/core-utils"
 import type { KeyedStorage } from "@some-ui/core-utils"
+import type { NotKept } from "@some-ui/intent-kit"
+import { onNotKept } from "@some-ui/intent-kit"
 import { memoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
 import type { HomeHolds } from "@some-ui/voice-capture"
 import type { KoreanEntry } from "@topik/lib/topik/adapter/read-aloud-store"
@@ -155,6 +157,24 @@ describe("the read-aloud store", () => {
     expect(createReadAloudStore(refusing).saveSetsKeepingWords([], words)).toBe(
       false
     )
+  })
+
+  it("tells once that a pace, a count or a place wasn't kept, and says of the rest itself (#2122)", () => {
+    const told: Array<NotKept> = []
+    const stop = onNotKept((thing) => told.push(thing))
+    vi.spyOn(globalThis.console, "error").mockImplementation(() => undefined)
+    const storage = memoryStorage()
+    const store = createReadAloudStore(storage)
+    store.savePace("w1", { factor: 1, seen: 1 })
+    expect(told).toEqual([])
+    storage.full = true
+    expect(store.saveSets([SET])).toBe(false)
+    expect(store.saveTally({})).toBe(false)
+    expect(told).toEqual([])
+    store.savePace("w1", { factor: 1, seen: 2 })
+    store.saveProgress(1, "deck", null)
+    expect(told).toEqual(["readAloud"])
+    stop()
   })
 
   it("says of a set what the host says home holds of the very entry sent (C2415)", () => {

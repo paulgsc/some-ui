@@ -104,16 +104,20 @@ export function readStoredPreference(
   return isThemePreference(stored) ? stored : null
 }
 
+/** Keeps the choice for the next load; false when this device would not. */
 export function writeStoredPreference(
   preference: ThemePreference,
   storage: StorageLike | null = safeStorage()
-): void {
+): boolean {
   try {
-    storage?.setItem(THEME_STORAGE_KEY, preference)
+    if (storage === null) return false
+    storage.setItem(THEME_STORAGE_KEY, preference)
+    return true
   } catch {
-    // Ignored: the chosen theme still applies to this page; only keeping it
+    // Ignored here, for the caller to say: the chosen theme still applies to this page; only keeping it
     // fails (storage full or blocked), so the next load starts from the last
     // kept choice, or the system default when there is none.
+    return false
   }
 }
 

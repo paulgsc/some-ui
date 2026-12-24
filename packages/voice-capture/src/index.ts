@@ -93,6 +93,7 @@ export type {
 export {
   discards,
   initialTakePattern,
+  isSoundless,
   ON_PHONE,
   stepTakePattern,
   ONE_TAKE,
@@ -205,3 +206,5 @@ export { joinTakes, justAfter, recordedAfter } from "./lib/week-join"
 export type { HeardAnswer, NotHeard } from "./lib/heard"
 export type { NoRoom } from "./lib/no-room"
 export { noRoomWhile } from "./lib/no-room"
+export type { Missing } from "./lib/gathered"
+export { gathered, missingSaid, NONE_MISSING } from "./lib/gathered"
