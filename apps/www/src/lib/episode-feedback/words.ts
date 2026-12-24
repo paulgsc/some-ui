@@ -104,5 +104,12 @@ export const FEEDBACK_WORDS = {
     away: "Home didn't answer, so this is what the phone last knew of it.",
     busy: "This phone was busy with home just then, so this is what the phone last knew of it. Drag down to try again.",
   },
+  /** The same, where there is no note to show. */
+  noneHere: {
+    unpaired:
+      "This phone isn't paired with home, so notes you left on another phone don't show here.",
+    away: "Home didn't answer, and this phone has no copy of your notes to show.",
+    busy: "This phone was busy with home just then, and has no copy of your notes to show. Drag down to try again.",
+  },
   goes: "Where it goes",
 } as const

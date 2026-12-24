@@ -5,7 +5,7 @@
  * them, with this phone's that home doesn't list yet; and says there are
  * none only once home was heard.
  */
-import { cleanup, render, screen } from "@testing-library/react"
+import { act, cleanup, render, screen } from "@testing-library/react"
 import { afterEach, expect, it, vi } from "vitest"
 
 import {
@@ -43,7 +43,7 @@ vi.mock("@/lib/home-link/episode-notes-read", () => ({
   askEpisodeNotes: (feed: string): Promise<Asked> => link.ask(feed),
 }))
 
-const { homeNotes, wasHeard } =
+const { homeNotes, notesAnswered, wasHeard } =
   await import("@/lib/episode-feedback/home-notes")
 const { EpisodeNote, FeedbackNotes } =
   await import("@/components/studio/episode-feedback")
@@ -78,7 +78,7 @@ it("says it is looking, then why it can't, and none only once home says so", asy
   expect(screen.getByText(FEEDBACK_WORDS.reading)).toBeTruthy()
   await vi.waitFor(() => {
     answer({ kind: "unreachable" })
-    expect(screen.getByText(FEEDBACK_WORDS.home.away)).toBeTruthy()
+    expect(screen.getByText(FEEDBACK_WORDS.noneHere.away)).toBeTruthy()
   })
   expect(screen.queryByText(NONE)).toBeNull()
   page.unmount()
@@ -89,12 +89,21 @@ it("says it is looking, then why it can't, and none only once home says so", asy
   await vi.waitFor(() => {
     expect(homeNotes.ended()?.passed).toHaveLength(FEEDS.length)
   })
-  expect(screen.getByText(FEEDBACK_WORDS.home.away)).toBeTruthy()
+  expect(screen.getByText(FEEDBACK_WORDS.noneHere.away)).toBeTruthy()
   expect(screen.queryByText(NONE)).toBeNull()
   unread.unmount()
   link.ask = answers([])
   render(<FeedbackNotes none={NONE} />)
   expect(await screen.findByText(NONE)).toBeTruthy()
+})
+
+it("says after an unpair why the other phone's notes are gone, not only that there are none", () => {
+  const was = link.now
+  link.now = { kind: "unpaired" }
+  render(<FeedbackNotes none={NONE} />)
+  expect(screen.getByText(NONE)).toBeTruthy()
+  expect(screen.getByText(FEEDBACK_WORDS.noneHere.unpaired)).toBeTruthy()
+  link.now = was
 })
 
 it("lists the other phone's note beside this phone's, each saying where it is", async () => {
@@ -176,4 +185,37 @@ it("counts under a video what this phone can't show, on that episode alone", asy
   expect(
     await screen.findByText(FEEDBACK_WORDS.onThis(0, 0, true))
   ).toBeTruthy()
+})
+
+it("doesn't know what home holds of a note until the pairing is read, and says so again then (PO1)", () => {
+  link.now = { kind: "reading" }
+  expect(notesAnswered()).toBeNull()
+  link.now = { kind: "unpaired" }
+  expect(notesAnswered()).toEqual({ held: new Set(), refused: new Set() })
+  link.now = { kind: "paired", id: "p1" }
+  expect(notesAnswered()).not.toBeNull()
+  link.now = { kind: "reading" }
+  link.ask = (): Promise<Asked> => Promise.resolve({ kind: "unreachable" })
+  render(<FeedbackNotes none={NONE} />)
+  const row = (): string | undefined =>
+    screen
+      .getAllByRole("listitem")
+      .find((each) => each.textContent.includes("Pacing"))?.textContent
+  expect(row()).toContain("Checking")
+  act(() => {
+    link.now = { kind: "paired", id: "p4" }
+    for (const listener of link.listeners) listener()
+  })
+  expect(row()).toContain("Only on this phone · It goes home on its own.")
+})
+
+it("says every note waits on this phone where home keeps none on any feed yet", async () => {
+  link.now = { kind: "paired", id: "p5" }
+  link.ask = (): Promise<Asked> =>
+    Promise.resolve({ kind: "answered", answer: { status: 404, body: "" } })
+  render(<FeedbackNotes none={NONE} />)
+  expect(await screen.findByText(FEEDBACK_WORDS.home.older)).toBeTruthy()
+  expect(screen.getByRole("listitem").textContent).toContain(
+    "It goes home once home runs a newer version."
+  )
 })

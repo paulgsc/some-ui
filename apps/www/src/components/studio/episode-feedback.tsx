@@ -51,6 +51,7 @@ import {
   episodeNotesMoved,
   homeNotes,
   notesAnswered,
+  notesPairing,
   unshownOn,
   wasHeard,
   watchNotes,
@@ -318,6 +319,30 @@ function homeLine(
   }
 }
 
+/** What it says of home where there is no note to show; null where `homeLine`'s stands. */
+function emptyLine(end: NotesEnd | null): string | null {
+  if (end === null) return null
+  switch (end.kind) {
+    case "unpaired":
+    case "away":
+    case "busy": {
+      return WORDS.noneHere[end.kind]
+    }
+    case "unreadable": {
+      return WORDS.noneHere.away
+    }
+    case "read": {
+      return wasHeard(end) ? null : WORDS.noneHere.away
+    }
+    case "older": {
+      return null
+    }
+    default: {
+      return assertNever(end.kind)
+    }
+  }
+}
+
 /**
  * Studio's Feedback page's body: every note, the newest first, each with
  * where it is, or `none` when there is none.
@@ -331,15 +356,20 @@ export const FeedbackNotes = ({ none }: { none: string }): JSX.Element => {
     episodeNotesMoved.subscribe,
     episodeNotesMoved.getSnapshot
   )
+  // The pairing read since: what home holds of each is known then (PO1).
+  useSyncExternalStore(notesPairing.subscribe, notesPairing.getSnapshot)
   const line = homeLine(end, notes)
   if (notes.length === 0) {
     // None is said only once home was heard, or there is no home to ask.
-    const said = wasHeard(end) ? null : (line ?? WORDS.reading)
+    const isKnown = wasHeard(end)
+    const said = isKnown ? null : (line ?? WORDS.reading)
+    // "What the phone last knew" is said of something under it alone.
+    const why = more === 0 ? (emptyLine(end) ?? said) : said
     return (
       <div className="text-muted-foreground flex flex-col gap-2 text-sm">
-        {said !== null && <p>{said}</p>}
+        {isKnown && more === 0 && <p>{none}</p>}
+        {why !== null && <p>{why}</p>}
         {more > 0 && <p>{WORDS.more(more)}</p>}
-        {said === null && more === 0 && <p>{none}</p>}
       </div>
     )
   }

@@ -23,8 +23,11 @@
  * - Tolerance: past the copy's bytes (`home-link/copy-keys`) the notes
  *   written first show only on the phone that left them, and a note in words
  *   this build lacks isn't shown until it is updated; either way the count
- *   and the page say there are more (`unshownOn`). What was said with a note
- *   left on another phone isn't played here: the page says it was said.
+ *   and the page say there are more (`unshownOn`), of those with no room only
+ *   once home has been read since the app started. What was said with a note
+ *   left on another phone isn't played here: the page says it was said. A
+ *   note home held and then lost, put back from an older backup, is still
+ *   said to be on home by the phone that left it, and isn't sent again.
  * - Proof: `__tests__/two-phones.test.ts`.
  */
 import { localStorageOrNull } from "@some-ui/core-utils"
@@ -94,10 +97,18 @@ export const notesCopy = (
     maxBytes: COPIES.episodeNotes.bytes,
   })
 
-export const homeNotes = notesCopy({
-  ...phoneCopy("episodeNotes"),
-  ask: askEpisodeNotes,
-})
+const ports = phoneCopy("episodeNotes")
+
+export const homeNotes = notesCopy({ ...ports, ask: askEpisodeNotes })
+
+/** Which pairing the phone is under, as a page watches it: a word that moves with it. */
+export const notesPairing = {
+  subscribe: ports.watchPairing,
+  getSnapshot: (): string => {
+    const now = pairing()
+    return now.kind === "paired" ? `paired ${now.id}` : now.kind
+  },
+} as const
 
 /**
  * Whether the last read heard home on `feed` (every feed, absent): what a
@@ -156,7 +167,7 @@ export function watchNotes(): () => void {
 /**
  * The notes home read back, and refused, as this phone sent them under the
  * pairing now; null while the pairing record is read, when neither is known
- * (PO1, #3157). The page renders again once that record is read.
+ * (PO1, #3157). A page reads them again as `notesPairing` moves.
  */
 export function notesAnswered(): {
   readonly held: ReadonlySet<string>
