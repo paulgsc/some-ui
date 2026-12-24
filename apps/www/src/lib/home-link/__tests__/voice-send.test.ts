@@ -628,6 +628,7 @@ function handStudioIn(): void {
           project === "p1" && studioLists.includes(asked) ? take : null
         ),
       friction: () => Promise.resolve([]),
+      letGoFriction: () => Promise.resolve(),
       subscribe: () => (): void => undefined,
     },
     timeLog: () => [],
