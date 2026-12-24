@@ -1,0 +1,15 @@
+{
+  "id": "C2862",
+  "made": "2026-12-23",
+  "by": "owner",
+  "paths": [
+    "server:infra/litestream/litestream.yml"
+  ],
+  "chose": "Asked \"Is it OK to have your server delete old backup copies after 71 hours instead of 72?\", the owner said: \"yes, delete old backup copies after 71 hours\" (https://github.com/paulgsc/server/issues/1691#issuecomment-8008998684).",
+  "undo": "Record a call that moves this one, and set snapshot.retention in infra/litestream/litestream.yml to the owner's number.",
+  "refs": [
+    "server#1691",
+    "server#1693"
+  ],
+  "moves": "C1623"
+}
