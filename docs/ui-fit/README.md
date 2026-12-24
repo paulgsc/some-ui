@@ -394,12 +394,11 @@ tapped. It sweeps `PHONE_VIEWPORTS` and a narrow phone on its side
 
 A bar along the bottom leaves as its page scrolls down and returns as it
 scrolls up (#4357). `wing-bar-fit.spec.ts` turns the wheel over the shell
-itself (`src/routes/_dashboard.tsx`, the phone page's `wing-bar` fixtures) and
+itself (`src/routes/_dashboard.tsx`, the phone page's `wing-bar` fixture) and
 checks that the page keeps its height as the bar leaves and returns, that the
 page's last line is never under it, that another page, one returned to and the
 keyboard's focus bring it back, that a page's own button fixed above the bar
-goes down and up with it, and that a short page and a phone on its side keep
-it.
+goes down and up with it, and that a phone on its side keeps it.
 
 ### 2h. `apps/www/tests/ui-fit/my-data-fit.spec.ts` (Playwright, My data)
 

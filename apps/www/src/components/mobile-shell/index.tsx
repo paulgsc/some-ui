@@ -11,9 +11,7 @@
  * packages/some-vite-config/AUDIENCES.md).
  *
  * Along the bottom, the bar leaves as the page scrolls down and returns as it
- * scrolls up (`useShowOnScrollUp`), keeping its room at the page's end so
- * nothing moves (HS1). On its side the phone has it as a rail beside the page,
- * which covers nothing and stays (docs/calls/C2990.json).
+ * scrolls up (docs/calls/C2989.json); as a rail it stays (C2990).
  */
 import type { ComponentType, JSX } from "react"
 import type { FileRoutesByTo } from "@/routeTree.gen"
@@ -262,10 +260,13 @@ const AWAY =
  */
 export const MobileNav = ({
   pathname,
+  href = pathname,
 }: {
   pathname: string
+  /** The whole location: a page's views by search each open with the bar. */
+  href?: string
 }): JSX.Element | null => {
-  const shown = useShowOnScrollUp("page", pathname)
+  const shown = useShowOnScrollUp("page", href)
   const bar = barOf(pathname)
   if (bar === null) return null
   const dense = bar.tabs.length + (bar.more.length > 0 ? 1 : 0) >= DENSE_FROM

@@ -206,10 +206,9 @@ export const ReadingPage = ({
           ) && <TakeNotices view={said} fullPage="phoneStorage" />}
           {/*
             Fixed, not sticky: the document scrolls, not the shell's body. Above
-            the wing's tab bar while that shows (`--wing-bar-room`, from www's
-            mobile-shell), as Game Bites' bubble is.
+            the wing's tab bar, as Game Bites' bubble is.
           */}
-          <div className="bg-background fixed right-4 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+var(--wing-bar-room,0rem))] z-20 rounded-full shadow-lg transition-[bottom] motion-reduce:transition-none">
+          <div className="bg-background fixed right-4 above-wing-bar z-20 rounded-full shadow-lg">
             <TakeButton
               view={said.button}
               // Under way, the pattern's own words, which are shorter.

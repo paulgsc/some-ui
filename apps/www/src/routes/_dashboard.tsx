@@ -205,6 +205,7 @@ const DashboardLayout = (): JSX.Element => {
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   })
+  const href = useRouterState({ select: (state) => state.location.href })
   const wing = wingOf(pathname)
   const isViewportRoute = isViewportPath(pathname)
   const isMobile = useIsMobile()
@@ -319,7 +320,9 @@ const DashboardLayout = (): JSX.Element => {
             </PageBody>
             {/* A persistent bar may not paint over a bounded surface
             (docs/session-viewport/05-the-mobile-shell.md §4). */}
-            {MOBILE_APP && !isBoundedRoute && <MobileNav pathname={pathname} />}
+            {MOBILE_APP && !isBoundedRoute && (
+              <MobileNav pathname={pathname} href={href} />
+            )}
           </RoomPages>
         </NoticeLayer>
       </SidebarInset>

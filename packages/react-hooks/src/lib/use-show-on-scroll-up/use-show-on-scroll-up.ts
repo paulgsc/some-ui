@@ -24,8 +24,8 @@ const MIN_SCROLL_RANGE = 160
  *
  * With `"page"`, only the document's own scroll counts, for a bar over a page
  * that scrolls as a document. The first position read after mount or a new
- * `resetKey` is where the page opened (the router restores a page to where it
- * was left), so it is no direction.
+ * `resetKey` is no direction: it may be the router restoring a page to where
+ * it was left.
  */
 export function useShowOnScrollUp(
   scope: RefObject<HTMLElement | null> | "page",
@@ -33,11 +33,11 @@ export function useShowOnScrollUp(
   resetKey: unknown
 ): boolean {
   const [shown, setShown] = useState(true)
-  /** Where the page last was; null until it is read, after each reset. */
-  const pageTop = useRef<number | null>(null)
+  /** Whether the page's position has been read since the last reset. */
+  const pageRead = useRef(false)
   // A layout effect, so it runs before the scroll event of a restored page.
   useLayoutEffect(() => {
-    pageTop.current = null
+    pageRead.current = false
     // oxlint-disable-next-line react/set-state-in-effect -- set while rendering, React drops it when a scroll's update is still queued at another priority, and the bar stays away (wing-bar-fit.spec.ts)
     setShown(true)
   }, [resetKey])
@@ -51,8 +51,10 @@ export function useShowOnScrollUp(
       const target = page ? document.documentElement : event.target
       if (!(target instanceof HTMLElement)) return
       const top = target.scrollTop
-      if (page && pageTop.current === null) last.set(target, top)
-      pageTop.current = top
+      if (page && !pageRead.current) {
+        pageRead.current = true
+        last.set(target, top)
+      }
       const before = last.get(target) ?? 0
       // Sideways, or not moved.
       if (top === before) return

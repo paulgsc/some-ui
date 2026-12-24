@@ -45,7 +45,6 @@ function scrollTo(
     configurable: true,
     value: 300 + range,
   })
-  // The page's scroll is the document's event, and only it bubbles.
   if (scroller === document.documentElement) fireEvent.scroll(document)
   else fireEvent.scroll(scroller, { bubbles: false })
 }

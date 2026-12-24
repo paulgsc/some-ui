@@ -5,16 +5,16 @@
   "paths": [
     "some-ui:apps/www/src/components/mobile-shell/index.tsx",
     "some-ui:packages/react-hooks/src/lib/use-show-on-scroll-up/use-show-on-scroll-up.ts",
-    "some-ui:apps/www/src/main.tsx"
+    "some-ui:apps/www/src/lib/page-scroll.ts"
   ],
-  "chose": "How C2988 reads: every phone page with a bar along the bottom, a wing's or Settings', by useShowOnScrollUp on the document's own scroll. The bar fades and drops by its own margin and keeps its room at the page's end, so nothing on the page moves; another page, the top, a page too short to scroll and the keyboard's focus show it. A page's own button fixed above the bar (Game day's Every scenario, a Rust week reading's reflection) goes down and up with it. On the phone a page opens where it was left at once instead of gliding there, since a glide down would hide the bar.",
+  "chose": "How C2988 reads: every phone page with a bar along the bottom, a wing's or Settings', by useShowOnScrollUp on the document's own scroll. The bar fades and drops by its own margin and keeps its room at the page's end, so nothing on the page moves; another page, the top, a page too short to scroll and the keyboard's focus show it (a view of the same page by its search counts as another page). A page that scrolls itself down to something, as Rust week does to the card of a reading just closed, still hides it. A page's own button fixed above the bar (Game day's Every scenario, a Rust week reading's reflection) goes down and up with it, and so sits at the foot on a phone held sideways, where Game day's stood off it. On the phone a page opens where it was left at once instead of gliding there, since a glide down would hide the bar.",
   "options": [
     "Fade and drop, the bar's room kept at the page's end (chosen)",
     "Collapse the bar, as BottomTabBar does, which shortens the page and moves the line being read at its end",
     "Slide the bar whole off the screen, which makes the page taller as it goes unless the bar leaves the layout"
   ],
   "gray": "The owner said which way the bar goes and returns, not how it leaves, what the buttons above it do, or what a page returned to shows.",
-  "undo": "Drop the hook, AWAY and WING_BAR_ROOM from mobile-shell, give the two buttons their 5.25rem back, and drop scrollRestorationBehavior from main.tsx.",
+  "undo": "Drop the hook, AWAY and WING_BAR_ROOM from mobile-shell, give the two buttons their 5.25rem back, and drop scrollRestorationBehavior from page-scroll.ts.",
   "refs": [
     "#4357"
   ]

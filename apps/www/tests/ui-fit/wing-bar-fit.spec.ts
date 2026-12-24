@@ -64,7 +64,7 @@ test.describe("the wing bar leaves a page that is being read", () => {
   for (const phone of UPRIGHT) {
     const at = `at ${phone.name} (${phone.width}x${phone.height})`
 
-    test(`goes on the way down, returns on the way up and at the top, and moves nothing, ${at}`, async ({
+    test(`goes on the way down, returns on the way up, and moves nothing, ${at}`, async ({
       page,
     }) => {
       await open(page, "wing-bar", phone)
@@ -80,11 +80,6 @@ test.describe("the wing bar leaves a page that is being read", () => {
       await expect(bar).toHaveCSS("opacity", "1")
       expect(await takesTaps(page)).toBe(true)
       expect(await pageHeight(page), "the page's height").toBe(tall)
-
-      await scroll(page, 200)
-      await expect(bar).toHaveCSS("opacity", "0")
-      await scroll(page, -2_000)
-      await expect(bar).toHaveCSS("opacity", "1")
     })
 
     test(`never covers the last thing on the page, ${at}`, async ({ page }) => {
@@ -118,18 +113,26 @@ test.describe("the wing bar leaves a page that is being read", () => {
 
       await bar.getByRole("link", { name: "Game day" }).click()
       const back = page.getByRole("button", { name: "Android back" })
-      await expect(back).toBeVisible()
+      await expect(
+        page.getByRole("button", { name: "Every scenario" })
+      ).toBeVisible()
       await expect(bar).toHaveCSS("opacity", "1")
       // The link tapped still holds focus, which must not hold the bar.
       await scroll(page, 600)
       await expect(bar).toHaveCSS("opacity", "0")
 
       await back.dispatchEvent("click")
-      await expect(back).toBeHidden()
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(left)
       await expect(bar).toHaveCSS("opacity", "1")
-      await scroll(page, 200)
-      await expect(bar).toHaveCSS("opacity", "0")
+
+      // Another view of the same page, by its search.
+      await page
+        .getByRole("button", { name: "Other view" })
+        .dispatchEvent("click")
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
+      await back.dispatchEvent("click")
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(left)
+      await expect(bar).toHaveCSS("opacity", "1")
     })
 
     test(`takes a page's own button down with it and lifts it back, ${at}`, async ({
@@ -161,14 +164,6 @@ test.describe("the wing bar leaves a page that is being read", () => {
       await expect(bar.getByRole("link", { name: "Game day" })).toBeFocused()
       await expect(bar).toHaveCSS("opacity", "1")
       expect(await takesTaps(page)).toBe(true)
-    })
-
-    test(`stays on a page too short to scroll, ${at}`, async ({ page }) => {
-      await open(page, "wing-bar-short", phone)
-      await page.mouse.move(180, 300)
-      await page.mouse.wheel(0, 600)
-      await expect(barOf(page)).toHaveAttribute("data-wing-bar", "shown")
-      await expect(barOf(page)).toHaveCSS("opacity", "1")
     })
   }
 

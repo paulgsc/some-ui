@@ -9,7 +9,6 @@ import { queryClient } from "@/providers/tanstack-query"
 import { createRouter, RouterProvider } from "@tanstack/react-router"
 import ReactDOM from "react-dom/client"
 
-import { MOBILE_APP } from "@/lib/build-profile"
 import { sweepDayTakes } from "@/lib/day-takes"
 import { seedDemo } from "@/lib/demo"
 import { bootDeviceBackend } from "@/lib/device-backend/boot"
@@ -22,6 +21,7 @@ import { listenForNoticeTaps } from "@/lib/jobs/notice-native"
 import { sweepLeetypeTakes } from "@/lib/leetype-takes"
 import { sweepLensTakes } from "@/lib/lens-takes"
 import { sweepLibraryTakes } from "@/lib/library-takes"
+import { PAGE_SCROLL } from "@/lib/page-scroll"
 import { installPracticeEntry, markWingIcon } from "@/lib/practice-entry"
 import { reflectionsLeaving } from "@/lib/reflection-voice"
 import { sweepRustRoundsNotes } from "@/lib/rust-rounds"
@@ -85,11 +85,7 @@ const router = createRouter({
   // (`routes/__root.tsx`'s RouterContext).
   context: { queryClient },
   defaultPreload: "intent",
-  scrollRestoration: true,
-  // On the phone a page opens where it was left, with no glide there (the
-  // stylesheet's `scroll-smooth`): the wing bar would read one as a person
-  // scrolling down, and leave (components/mobile-shell).
-  scrollRestorationBehavior: MOBILE_APP ? "instant" : "auto",
+  ...PAGE_SCROLL,
   defaultStructuralSharing: true,
   // Zero: React Query owns caching. Loaders call `headStart`, which skips
   // a fresh query and dedupes one in flight.
