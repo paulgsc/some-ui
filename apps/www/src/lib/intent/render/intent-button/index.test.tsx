@@ -4,13 +4,9 @@
 
 import { failed, idle, succeeded, working } from "@some-ui/intent-kit"
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import { IntentButton } from "."
-
-afterEach(() => {
-  cleanup()
-})
 
 describe("IntentButton", () => {
   it("idle: renders the idle label, enabled, and calls onPress", () => {

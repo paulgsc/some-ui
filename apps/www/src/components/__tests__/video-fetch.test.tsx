@@ -6,15 +6,11 @@
  * last one failed.
  */
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { fireEvent, render, screen } from "@testing-library/react"
+import { describe, expect, it, vi } from "vitest"
 
 import { VIDEOS_WORDS as WORDS } from "@/lib/call-videos/words"
 import { VideoFetch } from "@/components/video-fetch"
-
-afterEach(() => {
-  cleanup()
-})
 
 describe("VideoFetch", () => {
   it("says how far it has got, with Not now that stops it", () => {

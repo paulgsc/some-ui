@@ -1,8 +1,8 @@
 /** @vitest-environment jsdom */
 import { MemoryRouted } from "@/test-support/memory-routed"
 import { createRootRoute } from "@tanstack/react-router"
-import { cleanup, render, screen } from "@testing-library/react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { render, screen } from "@testing-library/react"
+import { describe, expect, it, vi } from "vitest"
 
 import type { KeptPage } from "@/lib/my-data/kept-ways"
 import { KeptLink } from "@/components/settings/device-kept-link"
@@ -11,8 +11,6 @@ vi.mock("@/lib/build-profile", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   hasAudience: (audience: string): boolean => audience === "apk",
 }))
-
-afterEach(cleanup)
 
 describe("the way to a kind kept for good (C2776)", () => {
   // Those whose page is told which of its records to open on.
