@@ -91,6 +91,8 @@ const HomeSchema = z.object({
   settingsPending: z.boolean(),
   pending: z.array(EntrySchema),
   refused: z.array(z.object({ id: z.string(), why: z.string() })),
+  // A record kept before #4378 names no version: its refusals go again.
+  refusedBy: z.string().nullable().default(null),
 })
 
 /**
@@ -173,9 +175,9 @@ function parseHome(raw: string): HomeRecord | null {
   try {
     const stored = HomeSchema.safeParse(JSON.parse(raw))
     if (!stored.success) return null
-    const { settings, settingsPending, pending, refused } = stored.data
-    return violations(settings, pending).length === 0
-      ? { settings, settingsPending, pending, refused }
+    const { v: _v, ...record } = stored.data
+    return violations(record.settings, record.pending).length === 0
+      ? record
       : null
   } catch {
     return null

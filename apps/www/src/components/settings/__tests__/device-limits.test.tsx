@@ -5,8 +5,8 @@
  * counted, and what happens at it; a count that failed says so.
  */
 import { elsewhere } from "@some-ui/shared"
-import { cleanup, render, screen } from "@testing-library/react"
-import { afterEach, expect, it, vi } from "vitest"
+import { render, screen } from "@testing-library/react"
+import { expect, it, vi } from "vitest"
 
 import type * as ReactRouterModule from "@tanstack/react-router"
 
@@ -48,10 +48,10 @@ vi.mock("@/lib/limits", async (actual): Promise<typeof LimitsModule> => {
       read: () => Promise.resolve({ kept: 12, limit: 50 }),
     },
     {
-      id: "stops",
+      id: "jobDigests",
       concern: "phone",
       opens: { kind: "none", why: "practiceDays" },
-      words: words.stops,
+      words: words.jobDigests,
       unit: "count",
       sources: [],
       read: () => Promise.reject(new Error("unreadable")),
@@ -100,8 +100,6 @@ vi.mock("@/lib/limits", async (actual): Promise<typeof LimitsModule> => {
   }
 })
 
-afterEach(cleanup)
-
 it("shows each limit, where it stands, and what happens at it", async () => {
   render(<DeviceLimits concern="phone" />)
   expect(await screen.findByText("12 of 50 kept")).toBeTruthy()
@@ -132,7 +130,7 @@ it("opens what each row counts, or says why it opens nothing (#3976)", async () 
     screen.getByText(name).closest("a")?.getAttribute("to")
   expect(to(PHONE_LIMITS.wordSets.what)).toBe("/settings/data/word-sets")
   expect(to(PHONE_LIMITS.lensTakes.what)).toBe("/settings/data/$kind")
-  expect(to(PHONE_LIMITS.stops.what)).toBeUndefined()
+  expect(to(PHONE_LIMITS.jobDigests.what)).toBeUndefined()
   expect(screen.getByText(NO_PAGE.practiceDays)).toBeTruthy()
   // A row on the page it would open doesn't link to itself.
   expect(to(HOME_LIMITS.voiceWaiting.what)).toBeUndefined()

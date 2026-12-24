@@ -5,6 +5,7 @@
  * with the shared simulated microphone.
  */
 
+import { PLACE_WORDS } from "@some-ui/core-utils"
 import { memoryShelf, takeButton } from "@some-ui/voice-capture/testing"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -43,7 +44,7 @@ describe("ReflectionTakeList", () => {
     )
     await record(3_000)
     expect(screen.getByText("Kept.")).toBeTruthy()
-    expect(screen.getByText(/Kept on this phone/)).toBeTruthy()
+    expect(screen.getByText(new RegExp(PLACE_WORDS.phone))).toBeTruthy()
     expect(phone.kept()).toMatchObject([{ sessionId: "s1", atMs: 60_000 }])
 
     fireEvent.click(screen.getByRole("button", { name: /^Play the take/ }))

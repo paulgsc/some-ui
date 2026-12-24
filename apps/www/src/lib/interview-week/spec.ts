@@ -1,10 +1,10 @@
 /**
  * The interview week played on the phone (IW5, paulgsc/some-ui#2936), as a
  * bundle (`@some-ui/voice-capture`'s `bundleMachine`): the brief before the
- * cards, one card per question and one per teleprompter read, a spoken take
- * on each, then every take looked over and sent home together. The machine
- * holds the bundle's rules (nothing leaves before Send, one take per card, a
- * delete before Send asks first); this is the week's spec over it:
+ * cards, one card per question and one per teleprompter read, and a spoken
+ * take on each, which goes home on its own once its page is left
+ * (`sendsItself`, IW20). The machine holds the bundle's rules; this is the week's spec over
+ * it:
  *
  * - **Two flows, one bundle** (#2931): the questions first, in the week's
  *   order, then its cards, each card's item named `read:<card>`. A question
@@ -15,15 +15,14 @@
  *   voice note's `ref` on home, said `of=interview` (`lib/home-link/voice-out`).
  * - **The draft is the week's**, named by the week's id.
  * - **Nothing must be said**: a question or card left unsaid goes as passed
- *   over, which the essay speaks to. Send needs one take at least, and closes
- *   at the week's deadline (`due`).
- * - **The week stays open until `due`**, as Rust Rounds' does (RR22): after a
- *   Send every card can be said, said again or said for the first time, and
- *   the week sent again. Each Send is kept on this phone beside the earlier
- *   ones (`./store`'s `interviewSent` only grow); home keeps the latest as
- *   its draft, and the draft standing at `due` is final (paulgsc/server#847).
- *   So each Send holds the whole week: a card sent before and not said since
- *   goes again with the take home already holds.
+ *   over, which the essay speaks to.
+ * - **The week stays open until `due`**, as Rust Rounds' does (RR22): every
+ *   card can be said, or said again. Each take that goes adds a send on this phone
+ *   beside the earlier ones (`./store`'s `interviewSent` only grow); home
+ *   keeps the latest as its draft, and the draft standing at `due` is final
+ *   (paulgsc/server#847), so nothing kept after it counts (C56). Each send
+ *   holds the whole week: a card said before and not since goes again with
+ *   the take home already holds.
  * - **No typing.** An answer and a read are spoken.
  */
 import type { InterviewWeek } from "@some-ui/interview-week"
@@ -206,6 +205,8 @@ function interviewSpec(week: InterviewWeek): BundleSpec<InterviewKind> {
     idOf: (sent) => sent.week,
     named: takesOf,
     resends: true,
+    sendsItself: true,
+    keepsFirst: (item) => cardOf(item) === null,
     closed: (_draft, at) => isClosed(week, at),
   }
 }

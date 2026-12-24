@@ -221,19 +221,36 @@ export function panExpr(
   const last = ks[ks.length - 1]
   const first = ks[0]
   if (!first || !last) return "0"
-  let expr = String(last[1])
-  for (let i = ks.length - 2; i >= 0; i--) {
-    const a = ks[i]
-    const b = ks[i + 1]
-    if (!a || !b) continue
+  const until: Array<readonly [number, string]> = [[first[0], String(first[1])]]
+  for (const [i, b] of ks.entries()) {
+    const a = ks[i - 1]
+    if (!a) continue
     const span = Math.max(0.01, b[0] - a[0])
-    const seg =
+    until.push([
+      b[0],
       a[1] === b[1]
         ? String(a[1])
-        : `${a[1]}+(${b[1] - a[1]})*(1-cos(PI*(t-${a[0]})/${span}))/2`
-    expr = `if(lt(t,${b[0]}),${seg},${expr})`
+        : `${a[1]}+(${b[1] - a[1]})*(1-cos(PI*(t-${a[0]})/${span}))/2`,
+    ])
   }
-  return `if(lt(t,${first[0]}),${first[1]},${expr})`
+  return stepAt(until, String(last[1]))
+}
+
+/**
+ * The step `t` is in: each of `until`, in time order, holds before its time,
+ * and `after` past the last. Halved, so it nests with their logarithm (BDK1, as `highestOf`).
+ */
+function stepAt(
+  until: ReadonlyArray<readonly [number, string]>,
+  after: string
+): string {
+  const half = Math.floor(until.length / 2)
+  const split = until[Math.max(0, half - 1)]
+  if (!split) return after
+  const [at, value] = split
+  if (half < 2)
+    return `if(lt(t,${at}),${value},${stepAt(until.slice(1), after)})`
+  return `if(lt(t,${at}),${stepAt(until.slice(0, half - 1), value)},${stepAt(until.slice(half), after)})`
 }
 
 /** The crop that frames a capture in the window, before any zoom. */
@@ -772,8 +789,22 @@ export function duckExpr(
     return `min(clip((t-${(a - din).toFixed(3)})/${din},0,1),clip((${(b + dout).toFixed(3)}-t)/${dout},0,1))`
   })
   if (!windows.length) return "1"
-  const w = windows.reduce((acc, x) => `max(${acc},${x})`)
-  return `1-${(1 - under).toFixed(6)}*${w}`
+  return `1-${(1 - under).toFixed(6)}*${highestOf(windows)}`
+}
+
+/**
+ * The highest of `terms`, each `max` taking two, halved rather than chained.
+ * ffmpeg refuses an expression nested about a hundred deep, and a chain is as
+ * deep as the lines it covers.
+ *
+ * Promise BDK1 (`__tests__/plan.test.ts`): however many lines a video says or
+ * keys a pan has, the bed drops for each line and the crop eases to each key,
+ * in an expression that nests with their logarithm, never their number.
+ */
+function highestOf(terms: ReadonlyArray<string>): string {
+  if (terms.length < 2) return terms.join("")
+  const half = Math.ceil(terms.length / 2)
+  return `max(${highestOf(terms.slice(0, half))},${highestOf(terms.slice(half))})`
 }
 
 /** The voice brought to -16 LUFS (or `target`), from the measured pass, on its own. */

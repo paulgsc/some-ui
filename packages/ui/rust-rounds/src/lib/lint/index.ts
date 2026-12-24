@@ -3,8 +3,9 @@
  * It reports findings and never refuses; the intake refuses only what the
  * schemas do (`lib/intake`).
  */
-import type { Round, RoundLog } from "@rust-rounds/lib/formats"
+import type { Round } from "@rust-rounds/lib/formats"
 import { programLines, resolvePrograms } from "@rust-rounds/lib/formats"
+import type { Played } from "@rust-rounds/lib/play/played"
 import { assertNever } from "@some-ui/core-utils"
 
 /**
@@ -80,21 +81,6 @@ export function columns(line: string): number {
   return width
 }
 
-/** Every voice note the log names: said on a card, refined, or about a pasted error. */
-function notesSeen(log: RoundLog): Set<string> {
-  const seen = new Set<string>()
-  for (const session of log.sessions) {
-    for (const event of session.cards) {
-      if (event.note !== null) seen.add(event.note)
-      if (event.refines !== null) seen.add(event.refines)
-    }
-    for (const paste of session.fromMyDesk) {
-      if (paste.note !== null) seen.add(paste.note)
-    }
-  }
-  return seen
-}
-
 /** Each line's tab and width, the first numbered `first`. */
 function measureLines(
   lines: ReadonlyArray<string>,
@@ -141,18 +127,19 @@ export function describeProgramFinding(finding: ProgramFinding): string {
 }
 
 /**
- * Every finding in `round`, in card order. `log` is everything the tutor was
- * given; pass a log with no sessions when there is none yet.
+ * Every finding in `round`, in card order. `played` is what the log the tutor
+ * was given names; `NOTHING_PLAYED` when there is none yet. A name it lacks is
+ * no finding while names may be `missing`.
  */
-export function lintRound(round: Round, log: RoundLog): Array<Finding> {
+export function lintRound(
+  round: Round,
+  played: Pick<Played, "notes" | "pastes" | "missing">
+): Array<Finding> {
   const findings: Array<Finding> = []
   const programs = resolvePrograms(round)
-  const seen = notesSeen(log)
-  const pasted = new Set(
-    log.sessions.flatMap((session) => session.fromMyDesk.map(({ at }) => at))
-  )
   for (const at of round.fromMyDesk ?? []) {
-    if (!pasted.has(at)) findings.push({ kind: "unknown-desk-paste", at })
+    if (played.missing.names === null && !played.pastes.has(at))
+      findings.push({ kind: "unknown-desk-paste", at })
   }
 
   const measure = (card: string, found: Array<ProgramFinding>): void => {
@@ -161,7 +148,7 @@ export function lintRound(round: Round, log: RoundLog): Array<Finding> {
 
   for (const card of round.cards) {
     if (card.kind === "refine") {
-      if (!seen.has(card.note)) {
+      if (played.missing.names === null && !played.notes.has(card.note)) {
         findings.push({ kind: "unknown-note", card: card.id, note: card.note })
       }
       continue

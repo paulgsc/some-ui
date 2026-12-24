@@ -6,7 +6,8 @@
  * from the phone alone, and the LeetType, Studio, reflection, ask, note and
  * lens parts already narrowed to what home does not hold as it is now
  * (`./sent`). Nothing here sends; it lets go of a written reflection
- * (`letGoHeldReflections`, LA16) and of an ask home holds, with the scene
+ * (`letGoHeldReflections`, LA16), of a sitting's answer home gave back
+ * (`studioGoing`, SFL1) and of an ask home holds, with the scene
  * notes it named (`letGoHeldPrompts`, LA18).
  */
 import type { KeyedStorage } from "@some-ui/core-utils"
@@ -16,6 +17,7 @@ import type { KoreanEntry } from "@some-ui/topik"
 import { deviceBackend } from "@/lib/device-backend/boot"
 import type { Kept } from "@/lib/device-backend/handlers/shelf"
 import { everyKept } from "@/lib/device-backend/handlers/shelf"
+import { everyCached } from "@/lib/device-backend/shelf-cache"
 import type { PendingAsk } from "@/lib/scene-ask"
 import { sceneAsks } from "@/lib/scene-ask"
 import { phoneSceneVoice } from "@/lib/scene-voice"
@@ -25,7 +27,8 @@ import { studioKeeping } from "@/lib/studio-keeping"
 import { sessionsRepository } from "@/lib/tenant/queries"
 import type { SessionRecord } from "@/lib/tenant/types"
 
-import { koreanKey, koreanToSend } from "./korean-record"
+import { pairing as pairedWith } from "./index"
+import { koreanEntries, koreanKey, koreanToSend } from "./korean-record"
 import { finishedOnPhone } from "./leetype-log"
 import type { LensEntry } from "./lens-record"
 import { lensKey, lensToSend } from "./lens-record"
@@ -35,18 +38,35 @@ import { heldPrompts, promptsToSend } from "./prompts"
 import type { Written } from "./reflections"
 import { heldWritten, writtenToSend } from "./reflections"
 import type { KeyedGoing, Sent } from "./sent"
-import { logToSend, readSent } from "./sent"
+import { logToSend, readSent, shelfHeld } from "./sent"
 import type { StudioGoing } from "./studio-log"
-import { studioReportsOnPhone, studioToSend } from "./studio-log"
+import {
+  letGoReports,
+  NO_STUDIO,
+  studioReportsOnPhone,
+  studioToSend,
+} from "./studio-log"
 
 /** This phone's sessions and kept items. Reads only this phone. */
 export async function readPhone(): Promise<{
   local: Array<SessionRecord>
   kept: Array<Kept>
+  cached: ReadonlyArray<string>
 }> {
   const local = await sessionsRepository.list()
   const { context } = await deviceBackend()
-  return { local, kept: await everyKept(context.db) }
+  // The phone's own first: an item moving to the cache between the two reads
+  // is in both.
+  const kept = await everyKept(context.db)
+  return { local, kept, cached: await everyCached(context.db) }
+}
+
+/** Each kept shelf item on this phone as it is now (`shelfHeld`), by key. */
+export async function shelfOnPhone(): Promise<
+  Readonly<Record<string, string>>
+> {
+  const { context } = await deviceBackend()
+  return shelfHeld(await everyKept(context.db))
 }
 
 /**
@@ -66,19 +86,27 @@ export async function logGoing(
 
 /**
  * What a run under `pairing` carries of Studio's time log and answers:
- * what home doesn't hold as it is now. Reads only this phone.
+ * the sittings home doesn't hold as they are now, and every answer still
+ * here, each let go once home gives it back (SFL1). Sends nothing.
  */
 export async function studioGoing(
   pairing: string,
   storage: KeyedStorage | null
 ): Promise<StudioGoing> {
   const studio = studioKeeping()
-  if (studio === null) return { sittings: [], reports: [] }
-  return studioToSend(
-    studio.timeLog(),
-    await studioReportsOnPhone(studio),
-    readSent(storage, pairing)
-  )
+  if (studio === null) return NO_STUDIO
+  return {
+    ...studioToSend(
+      studio.timeLog(),
+      await studioReportsOnPhone(studio),
+      readSent(storage, pairing)
+    ),
+    letGo: (held) =>
+      letGoReports(studio, held, () => {
+        const now = pairedWith()
+        return now.kind === "paired" && now.id === pairing
+      }),
+  }
 }
 
 /**
@@ -177,7 +205,7 @@ async function keyedGoing<T>(
     }
   } catch {
     // Unread: any entry `sent` remembers may still be on the phone.
-    return { going: [], onPhone: () => true }
+    return { going: [], onPhone: () => true, unread: true }
   }
 }
 
@@ -195,17 +223,41 @@ export const lensGoing = (
   )
 
 /**
- * What a run carries of the rest of Korean's record (`./korean-record`,
- * KH3): the word sets, paces, tally rows and single documents.
+ * What this phone has of the rest of Korean's record that home doesn't hold
+ * as it is (`./korean-record`), for a count of what waits: the paces and
+ * tally rows a run holds back until home's are read among them. One home
+ * knows more of, where the phone had no room to keep them joined, counts here
+ * though it is never sent: too many said to wait, never too few.
  */
-export const koreanGoing = (
+export const koreanWaiting = (
   pairing: string,
   storage: KeyedStorage | null
 ): Promise<KeyedGoing<KoreanEntry>> =>
   keyedGoing(
     pairing,
     storage,
-    async () => (await import("@some-ui/topik")).readAloudForHome(),
+    async () => (await import("@some-ui/topik")).readAloudForHome(storage),
     koreanKey,
     koreanToSend
   )
+
+/**
+ * What a run carries of the rest of Korean's record (`./korean-record`,
+ * KH3): the word sets, single documents, and the paces and tally rows once
+ * home's are read (`koreanEntries`).
+ */
+export const koreanGoing = async (
+  pairing: string,
+  storage: KeyedStorage | null
+): Promise<KeyedGoing<KoreanEntry>> => {
+  const joined = await keyedGoing(
+    pairing,
+    storage,
+    () => koreanEntries(pairing, storage),
+    koreanKey,
+    koreanToSend
+  )
+  // What home holds is remembered of all the phone has, held back or not.
+  const all = await koreanWaiting(pairing, storage)
+  return joined.unread === true ? joined : { ...joined, onPhone: all.onPhone }
+}

@@ -28,8 +28,8 @@
  *   record kept before JR1) × whether home's copy holds anything it lacks
  *   × who made what it lacks (this record before it began again; another
  *   phone, its shares and their arrivals included).
- * - Tolerance: an exchange that fails before step 2 files nothing either,
- *   and reads the whole copy next time. A share made before the read
+ * - Tolerance: an exchange whose step 2 fails files nothing either, and
+ *   reads the whole copy next time. A share made before the read
  *   carried nothing the journey can place (JB2's "a restored log"): until
  *   the next file arrives, what came back and the record's own events since
  *   home's last share read as not yet sent. On a home two phones share,
@@ -55,7 +55,7 @@
  * 1. each event in `homeOutbox`, once (`PUT /jobs/events/:id`, the event as
  *    the body). Home answers with the event it holds; a `409` (another event
  *    under that id) or a `422` (an event it won't take, with why) is a
- *    refusal, kept on the phone and not sent again;
+ *    refusal, kept on the phone and not sent again until home changes (RFA1);
  * 2. what home holds that the log lacks, merged in by event id, from home's
  *    whole record (`GET /jobs`) every exchange (TP1, #4048): what another
  *    phone recorded, and the outcomes the mail pass read from mail (#3789),
@@ -69,9 +69,10 @@
  *    by id and carries no audio; each note goes home by the voice lane
  *    (LA13), and the run reads what home heard in it (paulgsc/server#596).
  *    A `200` records the file shared and arrived; a `422` is a refusal,
- *    kept by name and the file never filed again; a `409` is a name home
- *    holds another file under, another phone's (TP1), noted as taken, and
- *    the next exchange files under the day's next name;
+ *    kept by what the file says, which isn't filed again until it says more
+ *    or home changes (RFA1); a `409` is a name home holds another file
+ *    under, another phone's (TP1), noted as taken, and the next exchange
+ *    files under the day's next name;
  * 2¾. whether home should tell this phone of each kind of notice, the
  *    morning run in and a reply that waits on me (`PUT` or `DELETE
  *    /jobs/notice`, `./notice`'s `noticeFiling`): at most, for each kind,
@@ -102,8 +103,25 @@
  * What an exchange learned is handed over as it ends, however it ends: a
  * throw part way (a stop, no answer) keeps what home already confirmed.
  */
-import type { HomeCall, HomeExchanged } from "@some-ui/core-utils"
-import { readAs, refusalOf, unexpectedAnswer } from "@some-ui/core-utils"
+import type {
+  HomeCall,
+  HomeExchanged,
+  ItemEnd,
+  Step,
+} from "@some-ui/core-utils"
+import {
+  eachInTurn,
+  FORGOTTEN_HERE,
+  inSteps,
+  onceSynced,
+  PASSED,
+  readAs,
+  refusalOf,
+  turnsByOwner,
+  unexpectedAnswer,
+  unexpectedOf,
+  WENT,
+} from "@some-ui/core-utils"
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 import type { Digest, JobsRun } from "@some-ui/job-desk"
 import { DigestSchema, JobBriefSchema, JobsRunSchema } from "@some-ui/job-desk"
@@ -111,7 +129,7 @@ import { z } from "zod"
 
 import { newestDay } from "./digests"
 import type { Outgoing, OutgoingFile } from "./files"
-import { isFile } from "./files"
+import { isFile, isRefusedFile } from "./files"
 import type {
   HeldBrief,
   HomeRefusal,
@@ -119,7 +137,7 @@ import type {
   JobsState,
   ShareKind,
 } from "./model"
-import { DIGESTS_PER_RUN } from "./model"
+import { DIGESTS_PER_RUN, SHARE_KINDS } from "./model"
 import type { NoticeAction, NoticeFiling, NoticeKind } from "./notice"
 import { NOTICE_KINDS, noticeAfter, noticeBody, noticeFiling } from "./notice"
 import { homeOutbox } from "./sent"
@@ -158,8 +176,8 @@ export type JobsRecordPort = {
   outgoing: (kind: ShareKind) => Outgoing
   /** Home holds `file`: recorded shared and arrived. False if not kept. */
   filed: (kind: ShareKind, file: OutgoingFile) => boolean
-  /** Home refused the file of this name. */
-  fileRefused: (name: string) => void
+  /** Home refused this file. */
+  fileRefused: (file: OutgoingFile) => void
   /** Home holds another file under this name: another phone's (TP1). */
   fileTaken: (name: string) => void
   /** What home answered of this phone's notices (`./notice`'s `noticeAfter`). */
@@ -203,37 +221,80 @@ const BRIEFS_PER_ANSWER = 20
 const BRIEF_PAGES = 10
 type Learned = { held: Array<string>; refused: Array<HomeRefusal> }
 
-/** Step 1. Null when every event is dealt with and the exchange goes on. */
-async function sendEvents(
+/** Whose turn it is among a record's events, and among its files. */
+const eventTurns = turnsByOwner(Infinity)
+const fileTurns = turnsByOwner(Infinity)
+
+/**
+ * What each event going home needs before it: an answer the outcome it
+ * answers, which this version of home refuses it without, for as long as home
+ * runs it (RFA1); an outcome taken back that outcome; an arrival its share; and
+ * one recorded in the same moment as the one before it, that one, since home
+ * serves a moment's events in the order they reached it.
+ */
+export function eventKeys(
+  events: ReadonlyArray<JobEvent>
+): ReadonlyMap<string, string> {
+  const keys = new Map<string, string>()
+  let before: JobEvent | null = null
+  for (const event of events) {
+    const needs =
+      event.type === "answered" || event.type === "outcome-withdrawn"
+        ? event.outcomeId
+        : event.type === "arrived"
+          ? event.shareId
+          : null
+    const needed = needs === null ? undefined : keys.get(needs)
+    const beside = before?.at === event.at ? keys.get(before.id) : undefined
+    const under = needed ?? beside ?? event.id
+    // It needs both: what stood beside it waits under the one key too.
+    if (beside !== undefined && beside !== under)
+      for (const [id, key] of keys) if (key === beside) keys.set(id, under)
+    keys.set(event.id, under)
+    before = event
+  }
+  return keys
+}
+
+/** Step 1. One home fails at keeps waiting only what needs it, or shares a moment
+ * with what does (ITEM1). */
+const sendEvents = (
   keeping: JobsRecordPort,
   send: HomeCall,
   learned: Learned
-): Promise<HomeExchanged | null> {
-  for (const event of homeOutbox(keeping.state())) {
-    const answer = await send(
-      "PUT",
-      `/jobs/events/${encodeURIComponent(event.id)}`,
-      JSON.stringify(event)
-    )
-    if (answer.status === 401) return { kind: "forgotten" }
-    if (answer.status === 409) {
-      learned.refused.push({
-        id: event.id,
-        why: "home holds a different event under this id",
-      })
-      continue
+): Promise<HomeExchanged> => {
+  const going = homeOutbox(keeping.state())
+  const keys = eventKeys(going)
+  return eachInTurn(
+    eventTurns(keeping),
+    going,
+    ({ id }) => keys.get(id) ?? id,
+    async (event): Promise<ItemEnd> => {
+      const answer = await send(
+        "PUT",
+        `/jobs/events/${encodeURIComponent(event.id)}`,
+        JSON.stringify(event)
+      )
+      if (answer.status === 401) return FORGOTTEN_HERE
+      if (answer.status === 409) {
+        learned.refused.push({
+          id: event.id,
+          why: "home holds a different event under this id",
+        })
+        return PASSED
+      }
+      if (answer.status === 422) {
+        learned.refused.push({ id: event.id, why: refusalOf(answer.body) })
+        return PASSED
+      }
+      const held = readAs(EventAnswer, answer.body)?.event.id ?? null
+      if (answer.status !== 200 || held !== event.id) {
+        return unexpectedOf("an event", answer.status)
+      }
+      learned.held.push(held)
+      return WENT
     }
-    if (answer.status === 422) {
-      learned.refused.push({ id: event.id, why: refusalOf(answer.body) })
-      continue
-    }
-    const held = readAs(EventAnswer, answer.body)?.event.id ?? null
-    if (answer.status !== 200 || held !== event.id) {
-      return unexpectedAnswer("an event", answer.status)
-    }
-    learned.held.push(held)
-  }
-  return null
+  )
 }
 
 /**
@@ -481,63 +542,69 @@ async function readBriefs(
   }
 }
 
-const FILED: ReadonlyArray<ShareKind> = ["decisions", "scouts"]
-
-/** Step 2½. Null when the exchange goes on to its end. */
-async function fileOutgoing(
+/** Step 2½. */
+const fileOutgoing = (
   keeping: JobsRecordPort,
   send: HomeCall
-): Promise<HomeExchanged | null> {
-  for (const kind of FILED) {
-    const file = keeping.outgoing(kind)
-    if (!isFile(file)) continue
-    if (keeping.state().home.refusedFiles.includes(file.name)) continue
-    const answer = await send(
-      "PUT",
-      `/jobs/files/${encodeURIComponent(file.name)}`,
-      file.json
-    )
-    if (answer.status === 401) return { kind: "forgotten" }
-    // Home holds another file under the name: another phone filed it first
-    // (TP1). The next exchange files this one under the next name.
-    if (answer.status === 409) {
-      keeping.fileTaken(file.name)
-      continue
+): Promise<HomeExchanged> =>
+  eachInTurn(
+    fileTurns(keeping),
+    SHARE_KINDS,
+    (kind) => kind,
+    async (kind): Promise<ItemEnd> => {
+      const file = keeping.outgoing(kind)
+      if (!isFile(file)) return PASSED
+      if (isRefusedFile(keeping.state(), file)) return PASSED
+      const answer = await send(
+        "PUT",
+        `/jobs/files/${encodeURIComponent(file.name)}`,
+        file.json
+      )
+      if (answer.status === 401) return FORGOTTEN_HERE
+      // Home holds another file under the name: another phone filed it first
+      // (TP1). The next exchange files this one under the next name.
+      if (answer.status === 409) {
+        keeping.fileTaken(file.name)
+        return PASSED
+      }
+      if (answer.status === 422) {
+        keeping.fileRefused(file)
+        // The name only, never the file: it is the owner's decisions.
+        reportFailure({
+          port: "home server (files)",
+          error: {
+            ...toIntentError(null),
+            summary: `Home didn’t take ${file.name}; it stays on this phone.`,
+          },
+        })
+        return PASSED
+      }
+      if (answer.status !== 200) return unexpectedOf("a file", answer.status)
+      keeping.filed(kind, file)
+      return WENT
     }
-    if (answer.status === 422) {
-      keeping.fileRefused(file.name)
-      // The name only, never the file: it is the owner's decisions.
-      reportFailure({
-        port: "home server (files)",
-        error: {
-          ...toIntentError(null),
-          summary: `Home didn’t take ${file.name}; it stays on this phone.`,
-        },
-      })
-      continue
-    }
-    if (answer.status !== 200) return unexpectedAnswer("a file", answer.status)
-    keeping.filed(kind, file)
-  }
-  return null
-}
+  )
 
 async function exchange(
   keeping: JobsRecordPort,
   send: HomeCall,
   learned: Learned
 ): Promise<HomeExchanged> {
-  const sent = await sendEvents(keeping, send, learned)
-  if (sent !== null) return sent
-  const read = await readRecord(keeping, send)
-  if (read !== null) return read
-  const filed = await fileOutgoing(keeping, send)
-  if (filed !== null) return filed
-  const told = await fileNotice(keeping, send)
-  if (told !== null) return told
-  const digests = await readDigests(keeping, send)
-  if (digests !== null) return digests
-  return (await readBriefs(keeping, send)) ?? { kind: "synced" }
+  const step =
+    (run: () => Promise<HomeExchanged | null>): Step =>
+    async () =>
+      (await run()) ?? { kind: "synced" }
+  return inSteps([
+    (): Promise<HomeExchanged> => sendEvents(keeping, send, learned),
+    // No file goes before home's whole copy is read (JR1).
+    onceSynced(
+      step(() => readRecord(keeping, send)),
+      () => fileOutgoing(keeping, send)
+    ),
+    step(() => fileNotice(keeping, send)),
+    step(() => readDigests(keeping, send)),
+    step(() => readBriefs(keeping, send)),
+  ])
 }
 
 /** Steps 1 to 5 through `send`. Throws what `send` throws. */

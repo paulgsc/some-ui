@@ -9,29 +9,36 @@
  * revision, so `sent.korean` holds each entry's digest as home read it back,
  * under `<kind>/<key>`, and a changed entry goes again.
  *
- * Phone to home only, and nothing here lets anything go: the phone reads
- * Korean from its own stores until it reads from home (KH4, #2104). What
- * home holds, as it is, may leave the phone to make room: a word set at its
+ * The paces and the tally rows come back too (HOME-STATE HS3, #4050): once
+ * each time the app is in front, before the first send, home's are joined
+ * with the phone's own (`joinKorean`, topik's `joinFromHome`, KPT1), so a
+ * sentence read on one phone is marked seen on the other. A clear of the
+ * tally on the other phone takes this phone's rows from before it (C2844),
+ * once home has each (`keepCut`); nothing else here lets anything go. What home holds, as it is, may leave the phone to make room: a word set at its
  * cap (topik's `KoreanAtHome`, which
  * `components/player/device-routine-files` hands
  * `koreanEntriesAtHome`; C2415).
  */
-import type { HomeCall } from "@some-ui/core-utils"
-import { localStorageOrNull } from "@some-ui/core-utils"
+import type { HomeCall, KeyedStorage } from "@some-ui/core-utils"
+import { fingerprintOf, localStorageOrNull, readAs } from "@some-ui/core-utils"
+import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 import type { KoreanEntry } from "@some-ui/topik"
 import type { HomeHolds } from "@some-ui/voice-capture"
+import { z } from "zod"
 
 import { pairing } from "./index"
 import type { EachSent, LogReport } from "./leetype-log"
-import { entryCarries, sendEach } from "./leetype-log"
+import { emptyLogReport, entryCarries, sendEach } from "./leetype-log"
 import type { Sent } from "./sent"
-import { fingerprintOf, homeHolds, sentUnder } from "./sent"
+import { homeHolds, rememberSent, sentUnder } from "./sent"
+import { answerOrEnd } from "./shelf"
 
 /** An entry's key in `sent.korean`: its kind and its key on home. */
 export const koreanKey = ({ kind, key }: KoreanEntry): string =>
   `${kind}/${key}`
 
-const koreanDigest = ({ body }: KoreanEntry): string => fingerprintOf(body)
+export const koreanDigest = ({ body }: KoreanEntry): string =>
+  fingerprintOf(body)
 
 /** Whether `sent` says home holds the entry as it is now. */
 const holdsKorean = (sent: Sent, entry: KoreanEntry): boolean =>
@@ -62,6 +69,181 @@ export async function sendKorean(
   held: (key: string, digest: string) => void
 ): Promise<void> {
   await sendEach(going, KOREAN_SENT, send, report, held)
+}
+
+/** `GET /korean/:kind`: each standing entry's body, as it was sent. */
+const ENTRIES = z.object({ entries: z.array(z.object({ body: z.unknown() })) })
+
+/** What the runs since the app came to the front have read of home's. */
+type Joining = {
+  /** The pairing home was read under; null until a run reads it. */
+  pairing: string | null
+  /** Whether home has answered with every kind. */
+  isRead: boolean
+  /** Each kind home answered with: null once the phone kept it joined, or home's bodies where it had no room. */
+  readonly answers: Map<string, ReadonlyArray<unknown> | null>
+}
+
+const fresh = (pairing: string | null): Joining => ({
+  pairing,
+  isRead: false,
+  answers: new Map(),
+})
+
+let joining = fresh(null)
+
+/** The kinds home's could not be read of since the app came to the front, each said once. */
+let unreadSaid = new Set<string>()
+
+const sayUnread = (kind: string, answer: string): void => {
+  if (unreadSaid.has(kind)) return
+  unreadSaid.add(kind)
+  reportFailure({
+    port: "korean: home's record read back",
+    error: {
+      ...toIntentError(new Error(`${kind}: ${answer}`)),
+      summary:
+        "Home's record of what was read aloud couldn't be read, so what the other phone read isn't here yet.",
+    },
+  })
+}
+
+/** Whether a run under `pairing` reads home's paces and tally first. */
+export const koreanJoinDue = (pairing: string): boolean =>
+  joining.pairing !== pairing || !joining.isRead
+
+/** The app went to the background: the other phone may be read on meanwhile. */
+export const koreanJoinAgain = (): void => {
+  joining = fresh(null)
+  unreadSaid = new Set()
+}
+
+/**
+ * What read aloud keeps, as a run under `pairing` may send it. A pace or
+ * tally entry goes only once home's of its kind are read, and as joined with
+ * them: until then, or where the phone had no room to keep them joined, its
+ * own may say less than home's, and would stand over it.
+ */
+export async function koreanEntries(
+  pairing: string,
+  storage: KeyedStorage | null
+): Promise<Array<KoreanEntry>> {
+  const { JOINED_KINDS, joinFromHome, readAloudForHome } =
+    await import("@some-ui/topik")
+  const { answers } = joining.pairing === pairing ? joining : fresh(null)
+  const kinds: ReadonlyArray<string> = JOINED_KINDS
+  return [
+    ...readAloudForHome(storage).filter(
+      ({ kind }) => !kinds.includes(kind) || answers.get(kind) === null
+    ),
+    ...JOINED_KINDS.flatMap((kind) => {
+      const bodies = answers.get(kind) ?? null
+      return bodies === null ? [] : joinFromHome(kind, bodies, storage).lacking
+    }),
+  ]
+}
+
+/**
+ * Keeps on home each of this phone's tally rows that a clear among `bodies`,
+ * made on the other phone, is about to take and home doesn't list (KPT1):
+ * what a clear takes is always on home first. Whether the clear may be
+ * applied: not while home hasn't answered for one (`report` says when that
+ * ends the run), so it waits for the next run. One home refuses for good
+ * holds nothing back: it is reported, and goes with the clear.
+ */
+async function keepCut(
+  bodies: ReadonlyArray<unknown>,
+  send: HomeCall,
+  report: LogReport,
+  storage: KeyedStorage | null
+): Promise<boolean> {
+  const { cutByClear } = await import("@some-ui/topik")
+  const answered = new Set<string>()
+  const left = (): Array<KoreanEntry> =>
+    cutByClear(bodies, storage).filter(
+      (keeps) => !answered.has(koreanDigest(keeps))
+    )
+  // Asked again once all have gone: one shown again meanwhile is another row
+  // to keep. What a run cut short has kept, home's next answer lists.
+  for (let going = left(); going.length > 0; going = left())
+    for (const entry of going) {
+      const one = emptyLogReport()
+      await sendEach([entry], KOREAN_SENT, send, one, () => undefined)
+      if (one.forgotten || one.unreachable || one.other > 0) {
+        report.forgotten = one.forgotten
+        report.unreachable = one.unreachable
+        return false
+      }
+      if (one.held === 0)
+        reportFailure({
+          port: "korean: a row a clear takes",
+          error: {
+            ...toIntentError(
+              new Error(`${koreanKey(entry)}: not kept by home`)
+            ),
+            summary:
+              "Home wouldn't keep what this phone knew of a sentence, and it was cleared on the other phone.",
+          },
+        })
+      answered.add(koreanDigest(entry))
+    }
+  return true
+}
+
+/**
+ * Reads home's paces and tally rows, into `report`, and joins them with the
+ * phone's own: `sent` as it then stands, an entry home holds as it is held,
+ * and one the phone knows more of to be sent. A home that doesn't answer with
+ * a kind is asked again on the next run, and what the phone has of it to send
+ * waits, which the run says as home not taking it.
+ */
+export async function joinKorean(
+  send: HomeCall,
+  report: LogReport,
+  storage: KeyedStorage | null,
+  sent: Sent
+): Promise<Sent> {
+  const { JOINED_KINDS, joinFromHome, readAloudForHome } =
+    await import("@some-ui/topik")
+  // Its own object: one the app going away has replaced is not marked read.
+  const run = fresh(sent.pairing)
+  joining = run
+  let now = sent
+  let isWhole = true
+  for (const kind of JOINED_KINDS) {
+    const answer = await answerOrEnd(send, report, "GET", `/korean/${kind}`)
+    if (answer === null) return now
+    const read = answer.status === 200 ? readAs(ENTRIES, answer.body) : null
+    if (read === null) sayUnread(kind, `home answered ${String(answer.status)}`)
+    const bodies = read?.entries.map(({ body }) => body) ?? null
+    const isJoinable =
+      bodies !== null &&
+      (kind !== "tally" || (await keepCut(bodies, send, report, storage)))
+    if (report.forgotten || report.unreachable) return now
+    if (bodies === null || !isJoinable) {
+      const waits = readAloudForHome(storage).some(
+        (entry) => entry.kind === kind && !holdsKorean(now, entry)
+      )
+      if (waits) report.refused += 1
+      isWhole = false
+      continue
+    }
+    const { isKept, held, lacking } = joinFromHome(kind, bodies, storage)
+    run.answers.set(kind, isKept ? null : bodies)
+    const lacks = new Set(lacking.map(koreanKey))
+    now = rememberSent(
+      storage,
+      now,
+      {
+        korean: Object.fromEntries(
+          held.map((entry) => [koreanKey(entry), koreanDigest(entry)])
+        ),
+      },
+      { korean: (key) => !lacks.has(key) }
+    )
+  }
+  run.isRead = isWhole
+  return now
 }
 
 /**

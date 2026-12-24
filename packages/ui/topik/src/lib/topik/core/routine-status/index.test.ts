@@ -36,13 +36,29 @@ const run = (over: Partial<RoutineRun> = {}): RoutineRun => ({
   added: [SCENE, DRAMA],
   problems: [],
   voice: null,
+  spoken: null,
   nextBy: null,
   ...over,
 })
-const held = (runs: Array<RoutineRun>, lookedAt = RAN): HeldRuns => ({
+const held = (
+  runs: Array<RoutineRun>,
+  lookedAt = RAN,
+  // Every lesson of the runs, unless a test says fewer are listed still.
+  listed = runs.flatMap((one) =>
+    one.added.map(({ folder, name }) => `${folder}/${name}`)
+  )
+): HeldRuns => ({
   runs,
+  listed: new Set(listed),
+  opened: new Set(),
   lookedAt,
 })
+const UNHEARD: HeldRuns = {
+  runs: [],
+  listed: new Set(),
+  opened: new Set(),
+  lookedAt: null,
+}
 const shapeOf = (
   runs: HeldRuns,
   opened: ReadonlySet<string> = new Set(),
@@ -91,6 +107,19 @@ describe("what the routine's mark says", () => {
     )
     expect(rested.shape).toBe("rested")
     expect(rested.line).toContain("there were none since its last run")
+  })
+
+  it("counts as opened what home says another phone opened (HS5)", () => {
+    const from = held([run()])
+    const another = { ...from, opened: new Set(["drama/drama-b.json"]) }
+    expect(routineView(another, new Set(), NOW, TODAY).word).toBe("1 new")
+    expect(shapeOf(another, new Set(["scene/scene-a.json"]))).toBe("opened")
+  })
+
+  it("calls new only a lesson home still lists, since no other can be opened", () => {
+    const some = held([run()], RAN, ["scene/scene-a.json"])
+    expect(routineView(some, new Set(), NOW, TODAY).word).toBe("1 new")
+    expect(shapeOf(held([run()], RAN, []))).toBe("opened")
   })
 
   it("tells a run that ended early from one that left some, each with the routine's own sentence", () => {
@@ -182,8 +211,50 @@ describe("what the routine's mark says", () => {
   })
 
   it("has heard of nothing before home first tells of a run", () => {
-    expect(shapeOf({ runs: [], lookedAt: null })).toBe("unheard")
+    expect(shapeOf(UNHEARD)).toBe("unheard")
     expect(shapeOf(held([]))).toBe("unheard")
+  })
+
+  it("says why a done run may have found nothing, never that there was nothing (RB2)", () => {
+    const why =
+      "Home hadn't caught up, so any session you only spoke about waits for the next run."
+    const view = routineView(
+      held([
+        run({
+          added: [],
+          found: { reflections: 0, prompts: 0 },
+          problems: [why],
+        }),
+      ]),
+      new Set(),
+      NOW,
+      TODAY
+    )
+    expect(view.shape).toBe("rested")
+    expect(view.line).toMatch(/ and found nothing to answer\. Home hadn't/)
+    expect(view.line.endsWith(why)).toBe(true)
+    expect(view.line).not.toMatch(/there were none/)
+  })
+
+  it("never says a done run found nothing when it found something and added nothing", () => {
+    const line = (problems: Array<string>): string =>
+      routineView(held([run({ added: [], problems })]), new Set(), NOW, TODAY)
+        .line
+    expect(line([])).toMatch(/ and added nothing new\.$/)
+    expect(line(["An issue couldn't be filed."])).toMatch(
+      / and added nothing new\. An issue couldn't be filed\.$/
+    )
+  })
+
+  it("says of each run what became of the reflections only spoken (RB2)", () => {
+    const line = (answered: number, left: number): string =>
+      runLine(run({ spoken: { answered, left } }), TODAY)
+    expect(line(2, 1)).toMatch(
+      / 3 reflections were only spoken: 2 answered, 1 left for a later run\.$/
+    )
+    expect(line(1, 0)).toMatch(/ 1 reflection was only spoken: answered\.$/)
+    expect(line(0, 2)).toMatch(/only spoken: left for a later run\.$/)
+    expect(line(0, 0)).toBe(runLine(run(), TODAY))
   })
 
   it("says each run as what it found and added", () => {
@@ -225,7 +296,7 @@ describe("what the routine's mark says", () => {
       routineView(held([run({ voice: "garbled" })]), new Set(), NOW, TODAY),
       routineView(held([run()], lookedAt), new Set(), late, TODAY),
       routineView(held([run()]), new Set(), late, TODAY),
-      routineView({ runs: [], lookedAt: null }, new Set(), NOW, TODAY),
+      routineView(UNHEARD, new Set(), NOW, TODAY),
     ]
     const words = [
       ...views.flatMap((view) => [

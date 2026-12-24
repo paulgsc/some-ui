@@ -58,8 +58,11 @@ type SessionChromeProps = {
   sessionId: string
   scenes: Array<SceneConfig>
   onPlay: () => void
-  /** Stops now and keeps the stop; the player shows what follows. */
-  onGotToGo: () => void
+  /**
+   * Stops now and keeps the stop; the player shows what follows. Null for a
+   * finished session played again, which keeps none (C2823).
+   */
+  onGotToGo: (() => void) | null
   /** Keeps the session waiting while the reflection drawer is open. */
   holdSession: () => Release
 }
@@ -112,17 +115,19 @@ export const SessionChrome = ({
           real layout, so nothing below it is painted over. */}
       <div className="flex min-h-9 shrink-0 items-center justify-end gap-2 px-2 pt-[calc(env(safe-area-inset-top)+0.5rem)]">
         {/* In the last minutes the nudge's "Wrap up" is the way out. */}
-        {isRunning && !isWindingDown(timeRemaining, totalDuration) && (
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={onGotToGo}
-            className="mr-auto h-9 gap-1.5 rounded-full"
-          >
-            <LogOut className="size-4" aria-hidden="true" />
-            Got to go
-          </Button>
-        )}
+        {onGotToGo &&
+          isRunning &&
+          !isWindingDown(timeRemaining, totalDuration) && (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={onGotToGo}
+              className="mr-auto h-9 gap-1.5 rounded-full"
+            >
+              <LogOut className="size-4" aria-hidden="true" />
+              Got to go
+            </Button>
+          )}
         <WindDownNudge className="min-w-0 flex-1" />
         <ReflectButton
           sessionId={sessionId}

@@ -62,10 +62,9 @@ describe("the safe area", () => {
 
   it.each(
     THEME_IDS.flatMap((id) =>
-      (["sideline-talk", "sideline-card", "beside"] as const).map((layout) => ({
-        id,
-        layout,
-      }))
+      (["sideline-talk", "sideline-card", "beside", "cast-cards"] as const).map(
+        (layout) => ({ id, layout })
+      )
     )
   )(
     "holds two full rows of a look and its speaker's chip in a sideline's captions band ($id, $layout)",
@@ -80,7 +79,9 @@ describe("the safe area", () => {
       const band =
         g.layout === "beside"
           ? g.regions["beside-captions"]
-          : g.regions.captions
+          : g.layout === "cast-cards"
+            ? g.regions["cast-captions"]
+            : g.regions.captions
       const theme = sizedFor(THEMES[id], g)
       const row = [{ text: "MMMM" }]
       const { box, chip } = layoutCaption([row, row], theme, g, {

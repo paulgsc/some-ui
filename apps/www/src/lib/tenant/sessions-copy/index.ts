@@ -32,8 +32,14 @@
  *
  * **A create whose answer was lost.** An *unconfirmed attempt* is recorded
  * before `POST /sessions` and cleared on any answer. The phone's copy names
- * the id it creates under in that attempt (`named`), which home since
- * paulgsc/server#432 creates once however often it is sent: a retry asks
+ * the id it creates under in that attempt (`named`): the session's own
+ * (C2875), so what else of it goes home, a written reflection, names it as
+ * home does; the one an unanswered attempt already named; or a fresh one
+ * where that id is taken: another account holds it
+ * (`409`), or this one holds something else under it (`isMade`: another
+ * phone set up from the same backup changed, let go or finished its own). A
+ * session copied before, under an id home didn't share, keeps that copy (the
+ * receipt's). Home since paulgsc/server#432 creates once however often it is sent: a retry asks
  * home for that id, adopts it if there, and otherwise sends the same create
  * again. A home that predates it mints its own id, so a retry that does not
  * find the named one, and the browser's transfer, which names none, still
@@ -52,17 +58,19 @@
  * SCF1 (promise):
  * - Claim: a copy never writes over a session in the account that finished
  *   (`completedAt`, `finalElapsedMs`) otherwise than the device's session it
- *   is made from; and once the receipt names that session's own copy, no
- *   later copy makes another unless one of the two finishes otherwise after
- *   it.
+ *   is made from; nor over one only the id its create named says is its
+ *   copy, unless it is what that create made or the session as it is
+ *   (`isMade`); and once the receipt names that session's own copy, no later
+ *   copy makes another unless one of the two finishes otherwise after it.
  * - Family: how the account's session is found (a complete receipt entry, an
  *   incomplete one, the id an unanswered create named, the account's answer
  *   to a create, by content) × what differs there (when it finished, how
  *   long it ran, both, anything else) × when the other finish reaches the
  *   account (before the plan, between it and the write) × how often it is
  *   copied.
- * - Tolerance: one that hasn't finished in the account is caught up,
- *   whichever phone changed it last. A finish that reaches the account
+ * - Tolerance: one the receipt or its content finds, not finished in the
+ *   account, is caught up, whichever phone changed it last. One only its
+ *   id finds, changed here since its create, is kept twice. A finish that reaches the account
  *   between the last read of its session and the write that follows at once
  *   is written over: only the account could refuse that write (#4242), and
  *   the phone that lost it offers it again (SCF2, `home-link/offer-again`). A
@@ -85,7 +93,7 @@ import type { Copy } from "@/lib/tenant/copy-receipt"
 import { readCopies, readReceipt, RECEIPT_KEY } from "@/lib/tenant/copy-receipt"
 import { isFinishedOtherwise, sameStamp } from "@/lib/tenant/finish"
 import type { SessionId } from "@/lib/tenant/session-id"
-import { newSessionId } from "@/lib/tenant/session-id"
+import { isSessionId, newSessionId } from "@/lib/tenant/session-id"
 import type { SessionsStore } from "@/lib/tenant/sessions-repository"
 import { keptSessions } from "@/lib/tenant/sessions-repository"
 import { browserLocalStorage, NotKeptError } from "@/lib/tenant/storage"
@@ -101,6 +109,8 @@ export type TransferPlan = {
   readonly finish: ReadonlyArray<{
     readonly session: SessionRecord
     readonly remoteId: string
+    /** Found only by the id its unanswered create named (`isMade`). */
+    readonly byId: boolean
   }>
   /** On the device and already complete in this account. */
   readonly alreadyThere: number
@@ -120,6 +130,16 @@ export type TransferOutcome =
   | { readonly kind: "not-on-account" }
   /** Another tab is copying right now; nothing was planned or sent. */
   | { readonly kind: "busy" }
+
+/**
+ * Whether `there`, what home holds under the id `session`'s create named, is
+ * what that create made (a draft of the same plan, never patched since) or
+ * `session` as it is. Nothing but the id says so, so anything else, a
+ * session another phone changed or let go unfinished, is that phone's.
+ */
+const isMade = (session: SessionRecord, there: SessionRecord): boolean =>
+  sameRecord(session, there) ||
+  (there.status === "draft" && sameContent(session, there))
 
 /** What `create` is given, which is what a copy made from it still carries. */
 function sameContent(a: SessionRecord, b: SessionRecord): boolean {
@@ -151,7 +171,7 @@ export async function planTransfer(
 ): Promise<TransferPlan> {
   const receipt = readReceipt(storage)
   const create: Array<SessionRecord> = []
-  const finish: Array<{ session: SessionRecord; remoteId: string }> = []
+  const finish: Array<TransferPlan["finish"][number]> = []
   let alreadyThere = 0
 
   /** Every id any device session has been copied to, in any account. */
@@ -172,6 +192,7 @@ export async function planTransfer(
     let unfinished: string | null = null
     let complete = false
     let unconfirmed = false
+    let byId = false
     let own: string | undefined
     let isLastGone = false
     for (const copy of receipt[session.id] ?? []) {
@@ -194,9 +215,10 @@ export async function planTransfer(
     if (!complete && unfinished === null && own !== undefined) {
       // A create named its id and nobody heard back: home holds it, or not.
       const there = claimed.has(own) ? null : await remote.get(own)
-      if (there !== null && !isFinishedOtherwise(session, there)) {
+      if (there !== null && isMade(session, there)) {
         claimed.add(own)
         unfinished = own
+        byId = true
       }
     }
     if (!complete && unfinished === null && unconfirmed) {
@@ -222,7 +244,8 @@ export async function planTransfer(
     if (unfinished === null && isLastGone && offered.has(session.id))
       complete = true
     if (complete) alreadyThere += 1
-    else if (unfinished !== null) finish.push({ session, remoteId: unfinished })
+    else if (unfinished !== null)
+      finish.push({ session, remoteId: unfinished, byId })
     else create.push(session)
   }
   return { create, finish, alreadyThere }
@@ -268,14 +291,15 @@ function restoration(
 /**
  * Send what `plan` says is missing. Progress is written after each step, which
  * is the whole duplicate guard: a run that stops anywhere resumes there. With
- * `mint`, each create names its id, kept in its attempt until answered.
+ * `named`, each create names its id, kept in its attempt until answered: the
+ * session's own, else, where that is taken, a fresh one.
  */
 export async function runTransfer(
   plan: TransferPlan,
   remote: SessionsStore,
   storage: KeyedStorage,
   isCurrent: () => boolean = () => true,
-  mint?: () => SessionId
+  named: "own" | "unnamed" = "unnamed"
 ): Promise<Exclude<TransferOutcome, { kind: "not-on-account" }>> {
   const total = plan.create.length + plan.finish.length
   let copied = 0
@@ -307,21 +331,24 @@ export async function runTransfer(
    * Written before a create goes out, so a lost answer is not forgotten; the
    * id it names, the same on every retry until home answers.
    */
-  const attempting = (localId: string): SessionId | undefined => {
-    let named: SessionId | undefined
+  const attempting = (
+    localId: string,
+    id: SessionId | undefined
+  ): SessionId | undefined => {
+    let asked: SessionId | undefined
     write(localId, (known) => {
       const pending = known.find((copy) => copy.remoteId === null)
-      named = pending?.named ?? mint?.()
+      asked = pending?.named ?? id
       return [
         ...known.filter((copy) => copy !== pending),
         {
           remoteId: null,
           complete: false,
-          ...(named === undefined ? {} : { named }),
+          ...(asked === undefined ? {} : { named: asked }),
         },
       ]
     })
-    return named
+    return asked
   }
 
   /** The attempt is over: refused, or answered with another's session. */
@@ -329,12 +356,15 @@ export async function runTransfer(
     write(localId, (known) => known.filter((copy) => copy.remoteId !== null))
   }
 
-  /** One create, its attempt kept until home answers. */
-  const create = async (session: SessionRecord): Promise<SessionRecord> => {
-    const named = attempting(session.id)
+  /** One create under `id`, its attempt kept until home answers. */
+  const create = async (
+    session: SessionRecord,
+    id: SessionId | undefined
+  ): Promise<SessionRecord> => {
+    const asked = attempting(session.id, id)
     try {
       return await remote.create({
-        ...(named === undefined ? {} : { id: named }),
+        ...(asked === undefined ? {} : { id: asked }),
         name: session.name,
         activities: session.activities,
         scenes: session.scenes,
@@ -347,14 +377,34 @@ export async function runTransfer(
     }
   }
 
-  /** `session` copied under an id of its own. */
-  const copyNew = async (session: SessionRecord): Promise<void> => {
-    let created = await create(session)
-    if (isFinishedOtherwise(session, created)) {
-      // Home answers a create under an id it holds with what it holds.
+  /**
+   * `session` made under its own id, or null where that is taken: another
+   * account holds it (`409`), or this one does, and answered with what it
+   * holds, which isn't what this create made (`isMade`).
+   */
+  const underOwn = async (
+    session: SessionRecord
+  ): Promise<SessionRecord | null> => {
+    try {
+      const created = await create(
+        session,
+        isSessionId(session.id) ? session.id : newSessionId()
+      )
+      if (isMade(session, created)) return created
       forgetAttempt(session.id)
-      created = await create(session)
+      return null
+    } catch (error) {
+      if (error instanceof FileHostResponseError && error.status === 409)
+        return null
+      throw error
     }
+  }
+
+  const copyNew = async (session: SessionRecord): Promise<void> => {
+    const created =
+      named === "unnamed"
+        ? await create(session, undefined)
+        : ((await underOwn(session)) ?? (await create(session, newSessionId())))
     // Written before the patch: a failure after this finishes this copy next
     // time instead of creating a second.
     remember(session.id, { remoteId: created.id, complete: false })
@@ -364,19 +414,27 @@ export async function runTransfer(
   }
 
   const steps: Array<() => Promise<void>> = [
-    ...plan.finish.map(({ session, remoteId }) => async (): Promise<void> => {
-      // Read again: every step ahead of this one ran since the plan read it.
-      const there = await remote.get(remoteId)
-      if (!isCurrent()) throw new StaleAuthorityError("a transfer")
-      if (there !== null && isFinishedOtherwise(session, there))
-        return copyNew(session)
-      // Adopted from the account's list, left unfinished by an earlier try,
-      // or changed on the device since: it is this device session's copy
-      // from here on, and now holds what the device does.
-      remember(session.id, { remoteId, complete: false })
-      await remote.update(remoteId, caughtUp(session))
-      remember(session.id, { remoteId, complete: true })
-    }),
+    ...plan.finish.map(
+      ({ session, remoteId, byId }) =>
+        async (): Promise<void> => {
+          // Read again: every step ahead of this one ran since the plan read it.
+          const there = await remote.get(remoteId)
+          if (!isCurrent()) throw new StaleAuthorityError("a transfer")
+          if (
+            there !== null &&
+            (byId
+              ? !isMade(session, there)
+              : isFinishedOtherwise(session, there))
+          )
+            return copyNew(session)
+          // Adopted from the account's list, left unfinished by an earlier try,
+          // or changed on the device since: it is this device session's copy
+          // from here on, and now holds what the device does.
+          remember(session.id, { remoteId, complete: false })
+          await remote.update(remoteId, caughtUp(session))
+          remember(session.id, { remoteId, complete: true })
+        }
+    ),
     ...plan.create.map((session) => (): Promise<void> => copyNew(session)),
   ]
 
@@ -408,7 +466,7 @@ export type CopyResult = {
  * block's confirmed copy (`lib/home-link/sessions`, LA2 and LA8). The plan
  * and receipt are the browser's, so a second press sends nothing new. No
  * lock and no authority: the phone's link runs one thing at a time, and the
- * pairing is the account. Each create names its id.
+ * pairing is the account. Each create names its id: the session's own.
  */
 export async function copySessionsTo(
   local: ReadonlyArray<SessionRecord>,
@@ -417,13 +475,7 @@ export async function copySessionsTo(
   offered?: ReadonlySet<string>
 ): Promise<CopyResult> {
   const plan = await planTransfer(remote, storage, () => true, local, offered)
-  const outcome = await runTransfer(
-    plan,
-    remote,
-    storage,
-    () => true,
-    newSessionId
-  )
+  const outcome = await runTransfer(plan, remote, storage, () => true, "own")
   if (outcome.kind === "stale" || outcome.kind === "busy") {
     throw new Error(`a phone copy cannot be ${outcome.kind}`)
   }

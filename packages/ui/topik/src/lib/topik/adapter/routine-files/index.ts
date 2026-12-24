@@ -7,10 +7,11 @@
  * (`intakeSet`, or `intakeTree` here, so a drama the phone could not play
  * is never listed).
  *
- * Which files were opened is kept on the device (`createOpenedStore`), by
- * folder and name, so the list can say so; an opened file stays listed,
- * since home's list is the only way back to it. The record only grows: a
- * few names a day.
+ * Which files this phone opened is kept on it (`createOpenedStore`), by
+ * folder and name, and which any of the learner's phones opened comes with
+ * home's answer (C2860, `adapter/routine-runs`' `opened`), so the list can
+ * say so of either; an opened file stays listed, since home's list is the
+ * only way back to it. The record only grows: a few names a day.
  *
  * Home's answer is not kept on the device (KH6, #2106, C2509): the host
  * holds the last one in memory under its pairing, and a scene's sets join

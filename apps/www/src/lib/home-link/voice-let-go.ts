@@ -25,20 +25,23 @@
  *   each until Drive has it too" (HF11, #2401), and leaves then on their
  *   "Drive has it" or on home saying Drive has it (`./on-drive`: a Build
  *   Journal session's list of Drive's takes, which home matches by SHA-256;
- *   home never reaches Drive). No share, or share-sheet confirmation ("Did
+ *   home never reaches Drive); where that choice can't be read, it stays until
+ *   they choose (#4304). No share, or share-sheet confirmation ("Did
  *   they arrive?", "They're in Drive"), removes anything: a Drive copy is
  *   only ever a copy. A row, or a record that isn't a recording, leaves only
  *   on home's word too: at a store's cap, the oldest home holds, and a new
  *   one is refused while home holds none; the clear of finished sessions; the
  *   session budget's phone-full offer (PF1).
  * - _Family:_ every kind of `VoiceOf`, and every store of each × every home
- *   state (held; waiting; refused; unpaired; off the LAN, which the phone sees
+ *   state (held; held once and its sound lost since, seen as not held, HLS1 in
+ *   `lib/voice-home/model.ts`; waiting; refused; unpaired; off the LAN, which the phone sees
  *   alike as not held; held only by the home of another pairing, a re-paired
  *   or reset one, seen as not held either: HP1, `lib/voice-home/model.ts`; a
- *   game bite's own stamp still says it is on home, #2955) × this device's
+ *   game bite's own stamp still says it is on home, #2955, though none goes
+ *   on it or on a Studio take's mark, neither of which says which home) × this device's
  *   storage and the audio's room (some, none) × how many go at once × for
  *   Studio's projects, the choice (none made, once home has them, until Drive
- *   has it too), the owner's "Drive has it", home's word that Drive has it
+ *   has it too, one kept that can't be read, on which none goes: #4304), the owner's "Drive has it", home's word that Drive has it
  *   and the share sheet's; every share kind (reflections; the study-context
  *   export with its soundbites, grammar-lens entries and takes, and LeetType
  *   answers and takes; Studio takes); and every cap that makes room, whether
@@ -53,6 +56,7 @@
  *   `lib/jobs/__tests__/runtime.test.ts`, soundbites'
  *   `components/soundbites/index.test.tsx`. Studio's choices: its
  *   `project/__tests__/{model,home}.test.ts`, `studio/__tests__/studio.test.ts`,
+ *   `__tests__/phone-studio-keeping.test.ts`,
  *   and `__tests__/voice-send.test.ts` and `on-drive.test.ts` here (Drive's
  *   word is asked for only under "until Drive has it too", and an answer that
  *   is not home's word is none). Shares: `lib/agent-export/index.test.ts`,
@@ -67,9 +71,8 @@
  *   word is remembered, not asked for again: no one read of home says all it
  *   holds. Home put back from a backup older than a recording no longer has
  *   it, and the phone doesn't either, the backlog's first pass included
- *   (C2921). A Studio take kept until Drive has it notes that a home held it,
- *   not which: once paired with another, the owner's own tap lets it go
- *   though this one lacks it (#4300). A recording can't be played out of home's
+ *   (C2921); once home is asked for a sound and says it has none, what is
+ *   still here stays and goes again (HLS1). A recording can't be played out of home's
  *   reach, and its Play says so.
  *
  * **IA1 (retired): a week's take leaves this phone only while home keeps its
@@ -78,6 +81,7 @@
  * interview take leaves as every recording does, open week or closed, and one
  * home let go of at its week's close leaves too (IA2, `./went-at-close`).
  */
+import type { Keeps } from "@some-ui/core-utils"
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 
 import type { Stands } from "@/lib/audio-leaves"
@@ -99,6 +103,7 @@ import { phoneVoiceHome } from "@/lib/voice-home"
 import type { VoiceOf } from "@/lib/voice-home/model"
 import { VOICE_OFS } from "@/lib/voice-home/model"
 
+import { deletedHere, forgetDeleted, noteDeleted } from "./deleted-here"
 import { pairing } from "./index"
 import { notesAtHome } from "./notes"
 import { candidates } from "./voice-candidates"
@@ -174,10 +179,7 @@ const LETS_GO: Readonly<Record<VoiceOf, LetsGo>> = {
     await soundbiteKeeping()?.store.letGoOnHome(both, stands)
   },
   jobs: (homeHolds) => Promise.resolve(phoneJobs().letGo(homeHolds)),
-  scene: (homeHolds, stands) => {
-    phoneSceneVoice().letGo(homeHolds, stands)
-    return Promise.resolve()
-  },
+  scene: (homeHolds, stands) => phoneSceneVoice().letGo(homeHolds, stands),
   game: (homeHolds, stands) => phoneGameBites().letGo(homeHolds, stands),
 }
 
@@ -259,11 +261,18 @@ export function readyToLetGo(of: VoiceOf): boolean {
  */
 export async function letGoDeleted(
   of: VoiceOf,
-  ids: ReadonlyArray<string>
+  ids: ReadonlyArray<string>,
+  /** The pairing the receipt came under: the phone can be paired anew since (DHG1). */
+  under: string | null = heldPairing()
 ): Promise<boolean> {
+  noteDeleted(of, ids, under)
   try {
     const gone = readyToLetGo(of) && (await DELETED_LETS_GO[of](new Set(ids)))
-    if (gone) settleRefused(ids)
+    if (gone) {
+      settleRefused(ids)
+      // Unpaired, a copy may wait still: noted until the next pairing (DHG1).
+      if (heldPairing() !== null) forgetDeleted(ids)
+    }
     return gone
   } catch (error) {
     reportFailure({
@@ -275,6 +284,18 @@ export async function letGoDeleted(
       },
     })
     return false
+  }
+}
+
+/**
+ * Tries again to let go of each copy here of a recording home deleted for
+ * good, that its store couldn't let go of when home said so (DHG1).
+ */
+export async function letGoDeletedHere(): Promise<void> {
+  const here = deletedHere()
+  for (const of of VOICE_OFS) {
+    const ids = here.filter((each) => each.of === of).map(({ id }) => id)
+    if (ids.length > 0) await letGoDeleted(of, ids)
   }
 }
 
@@ -292,7 +313,12 @@ export function settleRefused(
   const home = phoneVoiceHome()
   if (under !== null) {
     for (const id of ids) {
-      home.keeping.answered({ kind: "held", id, pairing: under })
+      home.keeping.answered({
+        kind: "held",
+        id,
+        pairing: under,
+        deleted: true,
+      })
     }
   }
   home.drop(ids)
@@ -316,8 +342,55 @@ export function letGoHeld(): void {
   if (holds.size === 0) return
   oweMarks(candidates())
   const under = heldPairing()
-  const stands = (): boolean => heldPairing() === under
-  for (const of of VOICE_OFS) LETS_GO[of](holds, stands).catch(reported)
+  // Nor once home says it has no sound for one of them (HLS1): the move that
+  // makes of the record starts this again, without it.
+  const stands = (): boolean =>
+    heldPairing() === under &&
+    !Object.keys(phoneVoiceHome().getSnapshot().lost ?? {}).some((id) =>
+      holds.has(id)
+    )
+  for (const of of VOICE_OFS) {
+    // Not of a kind with a store still to open: its copies weren't tried.
+    const all = readyToLetGo(of)
+    // Read as this starts: one whose record home gets meanwhile isn't said to
+    // have stayed.
+    const record = of === "soundbite" ? notesAtHome(of) : null
+    void LETS_GO[of](holds, stands)
+      .catch(reported)
+      .then(() => {
+        if (all && stands())
+          ended.set(
+            of,
+            record === null
+              ? holds
+              : new Set([...holds].filter((id) => record(id) === "held"))
+          )
+      })
+  }
+}
+
+/** What home held whole as each kind's last let-go began, once it has ended. */
+const ended = new Map<VoiceOf, ReadonlySet<string>>()
+
+/**
+ * The rule that keeps a copy of a recording home has on this phone (#4348):
+ * `keeps`, where its store has one; a soundbite's record, until home has that
+ * too (SBP1); else none, since it leaves on its own (LG1). Null once a let-go that knew home had it has ended, as read here,
+ * before the copies are: one listed after that should have left.
+ */
+export function keptHereBy(): (note: {
+  readonly of: VoiceOf
+  readonly id: string
+  readonly keeps?: Keeps
+}) => Keeps | null {
+  const over = new Map(ended)
+  return ({ of, id, keeps }) => {
+    if (keeps !== undefined) return keeps
+    // A soundbite's audio waits for home to have its record too.
+    if (of === "soundbite" && notesAtHome("soundbite")(id) !== "held")
+      return "noted"
+    return over.get(of)?.has(id) === true ? null : "leaving"
+  }
 }
 
 /**

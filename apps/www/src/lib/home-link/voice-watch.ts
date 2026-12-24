@@ -22,11 +22,12 @@ import { onStudioKept, studioKeeping } from "@/lib/studio-keeping"
 import { phoneVoiceHome } from "@/lib/voice-home"
 import { wireVoiceMarks } from "@/lib/voice-marks"
 
+import { onHomeSound } from "./home-sound"
 import { homeLink, pairing } from "./index"
 import { onHomeVersion, onServes } from "./serves-now"
 import { copySoon } from "./voice-copy"
 import { tellWhereKept } from "./voice-held"
-import { letGoHeld } from "./voice-let-go"
+import { letGoDeletedHere, letGoHeld } from "./voice-let-go"
 import { linkPairing } from "./voice-run"
 
 /**
@@ -66,7 +67,7 @@ export function watchVoiceNotes(): () => void {
         ideaRedoDesk.phone().takes.subscribe(copySoon),
         // A week's takes go once it is sent (RR13): its Send is a change.
         rustWeekDesk.phone().takes.subscribe(copySoon),
-        // An interview week's takes go once it is sent (IW5).
+        // An interview week's take goes once its page is left (IW20).
         interviewDesk.phone().takes.subscribe(copySoon),
         libraryTakesDesk.phone().takes.subscribe(copySoon),
         // A point's note waits for home to serve this build (RR24, C681).
@@ -99,6 +100,7 @@ export function watchVoiceNotes(): () => void {
   tellWhereKept()
   changed()
   letGoHeld()
+  void letGoDeletedHere()
   let under: string | null = null
   const stops = [
     unwire,
@@ -110,6 +112,12 @@ export function watchVoiceNotes(): () => void {
     }),
     // What home holds moved: each row says so.
     phoneVoiceHome().subscribe(tellWhereKept),
+    // Home answered whether it has a note's sound (OHS1): one it lacks, still
+    // here, goes to it again (HLS1).
+    onHomeSound(() => {
+      tellWhereKept()
+      copySoon()
+    }),
     // The pairing read, or a new one: what home holds is known now.
     homeLink().subscribe(() => {
       tellWhereKept()
@@ -118,16 +126,20 @@ export function watchVoiceNotes(): () => void {
       if (id === under) return
       under = id
       letGoHeld()
+      void letGoDeletedHere()
     }),
     homeLink().subscribe(changed),
     onStudioKept(() => {
+      tellWhereKept()
       changed()
       letGoHeld()
+      void letGoDeletedHere()
     }),
     onSoundbitesKept(() => {
       tellWhereKept()
       changed()
       letGoHeld()
+      void letGoDeletedHere()
     }),
   ]
   return (): void => {

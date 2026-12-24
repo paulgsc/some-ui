@@ -88,6 +88,8 @@ const REFLECTION_IMPORTERS = [
   // LA16: the drain sends the written ones home and lets go of the ones past
   // the offline set home holds; the Practice lane follows the store.
   "src/lib/home-link/reflections.ts",
+  // HS5: the written ones home holds from every phone, read back beside them.
+  "src/lib/home-link/reflections-copy.ts",
   "src/lib/home-link/going.ts",
   "src/lib/home-link/practice.ts",
   // Practice's footnote says the offline set in the strip's own words.
@@ -167,12 +169,12 @@ export default defineConfig(
     {
       // The files that are the choke point: the account/ceremony transport,
       // the Android build's wrapper that answers `file_host` routes from the
-      // device's own database, and the game day's live socket. Tests stub the
+      // device's own database, and the socket to home. Tests stub the
       // network on purpose.
       files: [
         "src/lib/file-host-config/client.ts",
         "src/lib/device-backend/interceptor/index.ts",
-        // LA21: the game day's live socket, the phone's one WebSocket to home.
+        // LA21: the one module that opens a WebSocket to home.
         "src/lib/home-link/live-socket.ts",
         "src/test-support/**",
         "src/**/__tests__/**",

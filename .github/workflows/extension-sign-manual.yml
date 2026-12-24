@@ -114,15 +114,15 @@ jobs:
       - uses: ./.github/actions/node-ci-setup
         with:
           build: none
+          resume-assets: "false"
 
-      # `pnpm build` carries `--filter='!./crates/*'` (root package.json), so
-      # this excludes both extensions and the wasm crates. Only packages/*/dist
-      # is uploaded below, so the six wasm-pack builds this used to run
-      # produced nothing any later step read.
+      # What the extensions depend on, as extension.yml builds it (EXB1): only
+      # packages/*/dist is uploaded below, and only an extension reads it. All
+      # of them, since this job doesn't wait for the one asked for to be checked.
       - name: Build workspace packages
         run: |
           nix develop .#ci --command pnpm build \
-            --filter='!./extensions/**' \
+            --filter '{./extensions/*}^...' \
             --concurrency=100%
         env:
           NODE_ENV: production

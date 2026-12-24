@@ -8,6 +8,7 @@ import { SERVER_CONTRACT_EPOCH } from "@some-ui/server-routes"
 
 import { askCompat } from "./compat-read"
 import { LINK_CLOCK } from "./index"
+import { heardHomeVersion } from "./refused-again"
 import type { ServesRun } from "./serves"
 import { createServes } from "./serves"
 import type { Serves } from "./serves-model"
@@ -23,6 +24,7 @@ export function servesRun(): ServesRun {
       read: () => askCompat(SERVER_CONTRACT_EPOCH),
       now: LINK_CLOCK.now,
       heard: (version) => {
+        heardHomeVersion(version)
         for (const listener of versionListeners) listener(version)
       },
     })

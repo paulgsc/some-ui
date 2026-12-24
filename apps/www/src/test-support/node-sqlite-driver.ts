@@ -8,9 +8,10 @@
  * the bridge's value marshalling (numbers vs strings), which is why the
  * handlers normalise what they read.
  */
-import { DatabaseSync } from "node:sqlite"
-
 import type { SqlDriver, SqlRow, SqlValue } from "@/lib/device-backend/sql"
+
+/** Not imported: a test with a page (jsdom) can't bundle a built-in. */
+const { DatabaseSync } = process.getBuiltinModule("node:sqlite")
 
 /** `node:sqlite` hands back `bigint` and blobs too; the schema has neither. */
 function toRow(row: Record<string, unknown>): SqlRow {
@@ -42,16 +43,23 @@ export function openNodeSqlite(): SqlDriver {
     const rows = db.prepare(sql).all(...params)
     return Promise.resolve(rows.map(toRow))
   }
-  const transaction: SqlDriver["transaction"] = async (fn) => {
-    db.exec("BEGIN")
-    try {
-      const value = await fn()
-      db.exec("COMMIT")
-      return value
-    } catch (error) {
-      db.exec("ROLLBACK")
-      throw error
-    }
+  // One after another, as the phone's driver does (`capacitor-sqlite`).
+  let queue: Promise<unknown> = Promise.resolve()
+  const transaction: SqlDriver["transaction"] = (fn) => {
+    const next = queue.then(async () => {
+      db.exec("BEGIN")
+      try {
+        const value = await fn()
+        db.exec("COMMIT")
+        return value
+      } catch (error) {
+        db.exec("ROLLBACK")
+        throw error
+      }
+    })
+    // Ignored: the caller hears `next`'s failure.
+    queue = next.catch(() => undefined)
+    return next
   }
   return { exec, run, all, transaction }
 }

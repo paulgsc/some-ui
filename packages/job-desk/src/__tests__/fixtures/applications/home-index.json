@@ -1,0 +1,117 @@
+{
+  "schema": "some-ui.routine-index/1",
+  "routine": "jobs",
+  "day": "2026-12-23",
+  "validThrough": null,
+  "asOf": "2026-12-03T20:01:00.000Z",
+  "from": {
+    "digests": ["digest-2026-12-01.json"],
+    "decisions": [
+      "decisions-2026-12-01.json",
+      "decisions-2026-12-02.json",
+      "decisions-2026-12-03.json"
+    ],
+    "scout": [],
+    "backfill": []
+  },
+  "skipped": [],
+  "queue": {
+    "open": [],
+    "lapsed": [],
+    "free": { "software": 3, "adjacent": 2 }
+  },
+  "new": {
+    "decisions": [
+      { "name": "decisions-2026-12-01.json", "repeats": [] },
+      { "name": "decisions-2026-12-02.json", "repeats": [] },
+      { "name": "decisions-2026-12-03.json", "repeats": [] }
+    ],
+    "scout": []
+  },
+  "notes": [],
+  "picked": [
+    "acme|analyst|remote",
+    "globex|analyst|remote",
+    "hooli|analyst|remote",
+    "initech|analyst|remote",
+    "umbrella|analyst|remote"
+  ],
+  "applications": {
+    "since": "2026-07-26",
+    "unread": [],
+    "picks": [
+      {
+        "day": "2026-12-01",
+        "pickId": "acme",
+        "fingerprint": "acme|analyst|remote",
+        "decision": "taken",
+        "result": "submitted",
+        "posting": {
+          "company": "Acme",
+          "title": "Analyst",
+          "location": "Remote"
+        }
+      },
+      {
+        "day": "2026-12-01",
+        "pickId": "globex",
+        "fingerprint": "globex|analyst|remote",
+        "decision": "passed",
+        "result": null,
+        "posting": {
+          "company": "Globex",
+          "title": "Analyst",
+          "location": "Remote"
+        }
+      },
+      {
+        "day": "2026-12-02",
+        "pickId": "umbrella",
+        "fingerprint": "umbrella|analyst|remote",
+        "decision": "taken",
+        "result": null,
+        "posting": null
+      }
+    ],
+    "outcomes": [
+      {
+        "id": "o-1",
+        "fingerprint": "acme|analyst|remote",
+        "event": "screen",
+        "on": "2026-12-01"
+      },
+      {
+        "id": "o-2",
+        "fingerprint": "acme|analyst|remote",
+        "event": "rejected",
+        "on": "2026-12-02"
+      }
+    ],
+    "answers": [
+      {
+        "id": "a-2",
+        "outcomeId": "mail-1",
+        "at": "2026-12-02T19:00:00Z",
+        "answer": "no-go",
+        "on": null
+      }
+    ],
+    "takenBack": ["mail-9"],
+    "calibration": [
+      {
+        "track": "software",
+        "score": "fit",
+        "tenth": 8,
+        "sent": 1,
+        "heard": { "rejected": 1, "screen": 1 }
+      },
+      {
+        "track": "software",
+        "score": "odds",
+        "tenth": 3,
+        "sent": 1,
+        "heard": { "rejected": 1, "screen": 1 }
+      }
+    ]
+  }
+}

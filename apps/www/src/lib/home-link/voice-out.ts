@@ -17,8 +17,8 @@
  *   every field it keeps;
  * - a Studio take still on the phone (`@some-ui/soundbites`' `notesForHome`,
  *   handed in by Studio's route, `lib/studio-keeping`): `studio`, the take as
- *   `<project>:<shot>:<take>`, when it was recorded; once home holds it, it
- *   waits on the phone for the owner's choice of when it leaves (HF11);
+ *   `<project>:<shot>:<take>`, when it was recorded; one an
+ *   earlier home held is offered to the home paired with now (#4300);
  * - a soundbite (`@some-ui/soundbites`' store, handed in by its page,
  *   `lib/soundbite-keeping`; HF5 #2180): `soundbite`, how it came to be
  *   recorded, when it was; its record goes as a study note (`./notes`);
@@ -40,8 +40,8 @@
  *   (`waits`), as a new idea's take does;
  * - a take of the interview week (`lib/interview-week`'s `interviewDesk`,
  *   IW5): `interview`, its line as IW1 names it (`<week>:<question>` for an
- *   answer, `<week>:read:<card>` for a read), when taken, once its week is
- *   sent, as a week's ticket does;
+ *   answer, `<week>:read:<card>` for a read), when taken, once its
+ *   page is left (IW20);
  * - a Studio idea answer's take (`lib/idea-takes`, MIC10): `studio`, the
  *   answer as `idea:<idea>:<question>`, when taken; home gives its words back
  *   to the idea screen (`./heard`). A new idea's take (ST26) goes the same

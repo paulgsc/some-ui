@@ -205,15 +205,17 @@ async function frames(file: string): Promise<number> {
 
 describe("render", () => {
   it("draws every vocabulary member, and the same input gives the same bytes", async () => {
-    const first = await render(everyMember(), series(), ports, {
-      workDir: "work-1",
-      out: "out-1/video.mp4",
-    })
+    const [first, second] = await Promise.all([
+      render(everyMember(), series(), ports, {
+        workDir: "work-1",
+        out: "out-1/video.mp4",
+      }),
+      render(everyMember(), series(), ports, {
+        workDir: "work-2",
+        out: "out-2/video.mp4",
+      }),
+    ])
     if (!first.ok) throw new Error(first.problems.join("\n"))
-    const second = await render(everyMember(), series(), ports, {
-      workDir: "work-2",
-      out: "out-2/video.mp4",
-    })
     if (!second.ok) throw new Error(second.problems.join("\n"))
 
     // Each step's output, so a difference names the step that made it.
@@ -319,15 +321,16 @@ describe("render", () => {
         return i === JOIN_BATCH + 2 ? { ...joined, id: "part-1" } : joined
       }),
     }
-    const runs = []
-    for (const k of [1, 2]) {
-      const done = await render(mixed, series(), ports, {
-        workDir: `work-long-${k}`,
-        out: `out-long-${k}/video.mp4`,
+    const runs = await fixtures.allEnded(
+      [1, 2].map(async (k) => {
+        const done = await render(mixed, series(), ports, {
+          workDir: `work-long-${k}`,
+          out: `out-long-${k}/video.mp4`,
+        })
+        if (!done.ok) throw new Error(done.problems.join("\n"))
+        return done.value
       })
-      if (!done.ok) throw new Error(done.problems.join("\n"))
-      runs.push(done.value)
-    }
+    )
     const parts = (await readdir(join(root, "work-long-1/parts"))).filter((f) =>
       /^\d+\.mkv$/.test(f)
     )
@@ -776,6 +779,26 @@ describe("render", () => {
       },
       { workDir: "work-b7", out: "out-b7/video.mp4" }
     )
+    // A scene whose words aren't captioned (C2965) asks for none.
+    const silent: Array<string> = []
+    await render(
+      {
+        ...withLayers,
+        shots: withLayers.shots.map((s) => ({ ...s, captioned: false })),
+      },
+      series(),
+      {
+        ...ports,
+        checkBurnIns: (requests) => {
+          silent.push(...requests.map((r) => r.kind))
+          return Promise.resolve(["refused, to stop here"])
+        },
+        recordBurnIn: () => Promise.reject(new Error("nothing records")),
+      },
+      { workDir: "work-b8", out: "out-b8/video.mp4" }
+    )
+    expect(silent).toContain("headline")
+    expect(silent).not.toContain("captions")
     const mochi = { name: "Mochi", whose: "owner" }
     expect(asked2).toEqual([
       {
@@ -1008,17 +1031,15 @@ describe("joins held on (HOST18)", () => {
   }
 
   it("plays the cut version's sound, sample for sample, and one host at a time", async () => {
-    const cut = await heard(essay(["cut", "cut"], "hold"), "j-cut")
-    const held = await heard(
-      essay(["crossfade", "slow-crossfade"], "hold"),
-      "j-held"
-    )
+    const slow = ["crossfade", "slow-crossfade"] as const
+    const [cut, held, again, overlapped] = await fixtures.allEnded([
+      heard(essay(["cut", "cut"], "hold"), "j-cut"),
+      heard(essay(slow, "hold"), "j-held"),
+      heard(essay(slow, "hold"), "j-held-2"),
+      heard(essay(slow, undefined), "j-overlap"),
+    ])
     expect(held).toEqual(cut)
     // Held joins are drawn the same way every time: the same bytes.
-    const again = await heard(
-      essay(["crossfade", "slow-crossfade"], "hold"),
-      "j-held-2"
-    )
     expect(
       (await sha("out-j-held/video.mp4")) ===
         (await sha("out-j-held-2/video.mp4"))
@@ -1027,10 +1048,6 @@ describe("joins held on (HOST18)", () => {
     // Each scene's host gives way on the frame the next one's starts.
     expect(cut.hosts).toEqual(["0+60", "60+60", "120+60"])
     // The same joins overlapped would bring the takes in early.
-    const overlapped = await heard(
-      essay(["crossfade", "slow-crossfade"], undefined),
-      "j-overlap"
-    )
     expect(overlapped.mix).not.toBe(cut.mix)
     expect(overlapped.frames).toBeLessThan(cut.frames)
   }, 180_000)

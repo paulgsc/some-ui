@@ -13,9 +13,8 @@ import {
   FEWEST_CHAPTERS,
   OPENING,
 } from "@video-render/chapters"
-import { readPinned } from "@video-render/node"
+import { NOV_6_WEEK, PINNED_LIMIT_MS, readPinned } from "@video-render/pinned"
 import { heldMs } from "@video-render/stills"
-import { NOV_6_WEEK } from "@video-render/testing"
 import type { ShotTime } from "@video-render/timing"
 import { beforeAll, describe, expect, it } from "vitest"
 
@@ -242,7 +241,7 @@ describe("a week split into parts (#3032)", () => {
     const week = structuredClone(CallWeekSchema.parse(raw))
     week.template.version = 5
     nov6 = CallWeekSchema.parse(week)
-  }, 60_000)
+  }, PINNED_LIMIT_MS)
 
   it("gives every part of 30 seconds or more three chapters or more", (context) => {
     if (nov6 === null) return context.skip()

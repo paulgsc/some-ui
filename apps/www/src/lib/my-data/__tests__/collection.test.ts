@@ -6,6 +6,7 @@
  * passes; and its figures (C2779), which add up to their parts at every step
  * down, through the link to each.
  */
+import { PLACE_WORDS } from "@some-ui/core-utils"
 import {
   apartBy,
   inView,
@@ -29,8 +30,10 @@ import {
   widerView,
 } from "@/lib/my-data/collection"
 import type { KindItem } from "@/lib/my-data/model"
-import { isOnHome, KINDS, WHERE_ORDER } from "@/lib/my-data/model"
-import { KIND_NAMES, MY_DATA, WHERE_WORDS } from "@/lib/my-data/words"
+import { KINDS } from "@/lib/my-data/model"
+import { KIND_NAMES, MY_DATA } from "@/lib/my-data/words"
+
+import { PLACE } from "./places"
 
 const item = (id: string, over: Partial<KindItem> = {}): KindItem => ({
   id,
@@ -38,7 +41,8 @@ const item = (id: string, over: Partial<KindItem> = {}): KindItem => ({
   at: "2026-12-01T10:00:00.000Z",
   arrivedAt: "2026-12-08T10:00:00.000Z",
   bytes: 1000,
-  where: "home",
+  place: PLACE.both,
+  aside: false,
   plays: "here",
   durationMs: 1000,
   heard: { kind: "notYet" },
@@ -52,7 +56,7 @@ const item = (id: string, over: Partial<KindItem> = {}): KindItem => ({
 const OLD = item("old", { at: "2026-11-01T10:00:00.000Z", bytes: 5000 })
 const KEPT_OUT = item("kept-out", {
   at: "2026-12-04T10:00:00.000Z",
-  where: "refused",
+  place: PLACE.refused,
   refused: { why: "too long", retry: false },
   deletable: true,
 })
@@ -62,7 +66,7 @@ const ITEMS: ReadonlyArray<KindItem> = [
   item("new", { at: "2026-12-10T10:00:00.000Z", durationMs: null }),
   item("refused", {
     at: "2026-12-05T10:00:00.000Z",
-    where: "refused",
+    place: PLACE.refused,
     refused: { why: null, retry: true },
     durationMs: 9000,
   }),
@@ -128,13 +132,17 @@ describe("recordingsOf", () => {
 })
 
 describe("the recordings' figures (C2779)", () => {
+  const EVERY_PLACE = Object.values(PLACE)
   /** Recordings of every kind and place, over ten weeks. */
   const MANY = Array.from({ length: 90 }, (_, i) =>
     item(`m${String(i)}`, {
       of: KINDS[i % KINDS.length],
-      where: WHERE_ORDER[(i * 7) % WHERE_ORDER.length],
+      place: EVERY_PLACE[(i * 7) % EVERY_PLACE.length],
+      aside: i % 11 === 0,
       at: new Date(Date.UTC(2026, 9, 1 + ((i * 11) % 70), 9)).toISOString(),
-      arrivedAt: isOnHome(WHERE_ORDER[(i * 7) % WHERE_ORDER.length])
+      arrivedAt: ["home", "both"].includes(
+        EVERY_PLACE[(i * 7) % EVERY_PLACE.length].at
+      )
         ? new Date(Date.UTC(2026, 9, 3 + ((i * 11) % 70), 9)).toISOString()
         : null,
       bytes: 100 + i,
@@ -189,8 +197,8 @@ describe("the recordings' figures (C2779)", () => {
 
   it("keeps to those with a copy here, whose view says so and survives its link (C2790)", () => {
     const both = item("both")
-    const homes = item("homes", { plays: "home" })
-    const mine = item("mine", { where: "phone", arrivedAt: null })
+    const homes = item("homes", { place: PLACE.home, plays: "home" })
+    const mine = item("mine", { place: PLACE.phone, arrivedAt: null })
     const view: RecordingsView = {
       filter: "onHome",
       picks: { kind: "lens", copy: "here" },
@@ -231,7 +239,7 @@ describe("the recordings' figures (C2779)", () => {
     expect(viewName(viewOfPage(RECORDINGS, pageOfView(part.view)))).toBe(
       `${MY_DATA.figure.onHome}, ${MY_DATA.figure.arrived("7 Dec")}`
     )
-    const mixed = [late, item("here", { where: "phone", arrivedAt: null })]
+    const mixed = [late, item("here", { place: PLACE.phone, arrivedAt: null })]
     expect(
       partsOf(RECORDINGS, mixed, { filter: null }, "arrived", room).map(
         ({ label }) => label
@@ -275,15 +283,15 @@ describe("the recordings' figures (C2779)", () => {
       view: { filter: "onHome", picks: { kind: "studio" } },
       by: "week",
     })
-    expect(widerView(recordingsView("studio", { place: "going" }))).toEqual({
-      view: { filter: null, picks: { place: "going" } },
+    expect(widerView(recordingsView("studio", { place: "phone" }))).toEqual({
+      view: { filter: null, picks: { place: "phone" } },
       by: "kind",
     })
     expect(widerView({ filter: "onHome" })).toBeNull()
     expect(widerView({ filter: null, picks: { kind: "lens" } })).toBeNull()
     expect(viewName({ filter: null })).toBe(MY_DATA.figure.every)
-    expect(viewName({ filter: "notHome", picks: { place: "going" } })).toBe(
-      WHERE_WORDS.going
+    expect(viewName({ filter: "notHome", picks: { place: "phone" } })).toBe(
+      PLACE_WORDS.phone
     )
   })
 })

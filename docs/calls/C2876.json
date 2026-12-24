@@ -1,0 +1,21 @@
+{
+  "id": "C2876",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/home-link/soundbite-notes.ts",
+    "some-ui:packages/ui/soundbites/src/components/take-library/index.tsx"
+  ],
+  "chose": "What a phone noted beside a soundbite (when and around what it was said) is shown on that soundbite in Studio's Takes, for every phone's. The Soundbites page still lists this phone's own alone. Takes already lists every soundbite home keeps, with its audio and whether it was set aside or deleted, so a note never shows without its recording.",
+  "options": [
+    "On the soundbite in Takes (chosen)",
+    "A second list on the Soundbites page of the ones on home",
+    "A copy of the notes on each phone, for a screen away from home"
+  ],
+  "gray": "#4050 asks for both phones to show the same records, and no ruling says on which screen a soundbite from another phone belongs.",
+  "undo": "Record a call that moves this one; drop the `noted` port from lib/take-library/ports.ts, and each soundbite says only where it was recorded.",
+  "refs": [
+    "#4050",
+    "#3219"
+  ]
+}

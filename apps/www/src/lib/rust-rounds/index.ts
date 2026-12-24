@@ -345,6 +345,9 @@ const keptAtOnce = createListeners()
 export const onKeptAtOnce = (listener: () => void): (() => void) =>
   keptAtOnce.add(listener)
 
+/** Something kept here is to go home again (LG2): the lane's ask for a run. */
+export const sendAtOnce = (): void => keptAtOnce.notify()
+
 /** Keeps `ask` of the routine on this phone, and asks the lane for a run. */
 function askRoutine(ask: RustAskBody): boolean {
   const kept = roundAsks(browserLocalStorage).add(ask)

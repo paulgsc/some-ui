@@ -1,0 +1,92 @@
+{
+  "schema": "some-ui.job-decisions/1",
+  "day": "2026-12-02",
+  "digestDay": "2026-12-02",
+  "sharedAt": "2026-12-02T20:00:00Z",
+  "picks": [
+    {
+      "day": "2026-12-01",
+      "pickId": "acme",
+      "fingerprint": "acme|analyst|remote",
+      "id": "e-acme-taken",
+      "decision": "taken",
+      "reasons": [],
+      "note": "",
+      "voice": [],
+      "debrief": {
+        "id": "b-acme-submitted",
+        "minutes": null,
+        "friction": null,
+        "frictionChips": [],
+        "what": "",
+        "voice": [],
+        "result": "submitted"
+      },
+      "fit": []
+    },
+    {
+      "day": "2026-12-01",
+      "pickId": "globex",
+      "fingerprint": "globex|analyst|remote",
+      "id": "e-globex-passed",
+      "decision": "passed",
+      "reasons": [],
+      "note": "",
+      "voice": [],
+      "debrief": null,
+      "fit": []
+    },
+    {
+      "day": "2026-12-02",
+      "pickId": "umbrella",
+      "fingerprint": "umbrella|analyst|remote",
+      "id": "e-umbrella-taken",
+      "decision": "taken",
+      "reasons": [],
+      "note": "",
+      "voice": [],
+      "debrief": null,
+      "fit": []
+    }
+  ],
+  "notes": {},
+  "disagreements": [],
+  "outcomes": [
+    {
+      "id": "o-1",
+      "fingerprint": "acme|analyst|remote",
+      "event": "screen",
+      "on": "2026-12-01",
+      "note": ""
+    },
+    {
+      "id": "o-2",
+      "fingerprint": "acme|analyst|remote",
+      "event": "rejected",
+      "on": "2026-12-02",
+      "note": ""
+    },
+    {
+      "id": "o-3",
+      "fingerprint": "umbrella|analyst|remote",
+      "event": "offer",
+      "on": "2026-12-02",
+      "note": ""
+    }
+  ],
+  "withdrawals": [
+    {
+      "id": "w-1",
+      "outcome": "mail-9"
+    }
+  ],
+  "nextSteps": [
+    {
+      "id": "a-2",
+      "outcomeId": "mail-1",
+      "at": "2026-12-02T19:00:00Z",
+      "answer": "no-go",
+      "reason": "pay"
+    }
+  ]
+}

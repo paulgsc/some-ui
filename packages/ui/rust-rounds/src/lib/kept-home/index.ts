@@ -2,8 +2,9 @@
  * What Rust Rounds keeps on this phone that goes home to be kept there for
  * good (RR14, paulgsc/some-ui#2689; paulgsc/server#763), each item with
  * where it goes and the body it goes as. Pure over what is kept; apps/www's
- * Rust Rounds lane (`lib/home-link/rust-kept.ts`) sends them, and the phone
- * lets go of none of them.
+ * Rust Rounds lane (`lib/home-link/rust-kept.ts`) sends them. The phone lets
+ * go of a sitting once home holds it (`lib/home-link/sittings-let-go`, HS8),
+ * and of nothing else here.
  *
  * - **The latest send of each week** (`lib/week-play/store`'s
  *   `weeksSent`), as it is kept, to `PUT /rust-weeks/:id/sent`, known by
@@ -27,6 +28,7 @@
  *   points until home serves this build, since a home before it refuses
  *   the stamp.
  */
+import type { Session } from "@rust-rounds/lib/formats"
 import { LOG_SCHEMA } from "@rust-rounds/lib/formats"
 import { keptLog } from "@rust-rounds/lib/play/store"
 import type { WeekSent } from "@rust-rounds/lib/week-play/spec"
@@ -60,6 +62,14 @@ export type KeptItem =
   | Going<"rustPastes" | "roundLog" | "prompts", unknown>
 
 const week = (id: string): string => `/rust-weeks/${encodeURIComponent(id)}`
+
+/** A sitting as it goes home. */
+export const sittingItem = (session: Session): KeptItem => ({
+  kind: "roundLog",
+  id: session.id,
+  path: `/rust-round-log/sessions/${encodeURIComponent(session.id)}`,
+  wire: { schema: LOG_SCHEMA, ...session },
+})
 
 /**
  * Everything Rust Rounds keeps that goes home at `at` (milliseconds since
@@ -108,12 +118,7 @@ export function keptGoing(
       path: `${week(of)}/pastes/${encodeURIComponent(at)}`,
       wire: { at, text, note },
     }))
-  const sittings = keptLog(storage).sessions.map((session): KeptItem => ({
-    kind: "roundLog",
-    id: session.id,
-    path: `/rust-round-log/sessions/${encodeURIComponent(session.id)}`,
-    wire: { schema: LOG_SCHEMA, ...session },
-  }))
+  const sittings = keptLog(storage).sessions.map(sittingItem)
   const asks = pointsServed
     ? roundAsks(storage)
         .list()

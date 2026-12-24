@@ -6,16 +6,17 @@
  * It opens what it draws (EDGES, #4159; C2780): the recordings home keeps, by
  * the week each reached home. The other figures are rows of
  * `@some-ui/shared`'s `FigureCard`; where a recording is wears a step of one
- * hue's ramp (`WHERE_FILL`), light (only on this phone) to dark (set aside,
- * on home), with its own steps in dark mode. Both ramps pass the dataviz
+ * hue's ramp (`PLACE_FILL`), light (only on this phone) to dark (only on
+ * home), with its own steps in dark mode. Both ramps pass the dataviz
  * validator (`--ordinal`): blue-400, 600, 800 and 950 on the light surface,
  * blue-700, 500, 300 and 100 on the dark one. Text wears text tokens, never a
  * series colour. Phone build only (`device-*`).
  */
 import type { JSX, ReactNode } from "react"
+import type { PlaceName, RecordPlace } from "@some-ui/core-utils"
 import { CardLink } from "@some-ui/shared"
 
-import type { Overview, Where } from "@/lib/my-data"
+import type { Overview } from "@/lib/my-data"
 import type { RecordingsView } from "@/lib/my-data/collection"
 import { MB, MY_DATA, weekOf } from "@/lib/my-data/words"
 
@@ -28,15 +29,23 @@ const MARK = {
 } as const
 
 /** Each part of "where", a step of the ramp: see the module's note. */
-export const WHERE_FILL: Readonly<Record<Where, string>> = {
-  unknown: "bg-blue-200 dark:bg-blue-900",
+const PLACE_FILL: Readonly<Record<PlaceName, string>> = {
+  checking: "bg-muted-foreground/40",
+  gone: "bg-muted-foreground",
   phone: "bg-blue-400 dark:bg-blue-700",
-  // Home didn't take it: the one part that asks the person to look (#3975).
-  refused: "bg-destructive",
-  going: "bg-blue-600 dark:bg-blue-500",
-  home: "bg-blue-800 dark:bg-blue-300",
-  aside: "bg-blue-950 dark:bg-blue-100",
+  both: "bg-blue-600 dark:bg-blue-500",
+  sent: "bg-blue-800 dark:bg-blue-300",
+  home: "bg-blue-950 dark:bg-blue-100",
 }
+
+/** A place's dot: its step, or, of one home didn't take, the one that asks the person to look (#3975). */
+export const placeFill = (place: RecordPlace): string =>
+  place.at === "phone" && place.why.says === "refused"
+    ? "bg-destructive"
+    : PLACE_FILL[place.at]
+
+/** The dot of a count of a place. */
+export const placeNameFill = (place: PlaceName): string => PLACE_FILL[place]
 
 const mb = (bytes: number): string => (bytes / MB).toFixed(1)
 

@@ -21,6 +21,7 @@ import {
 } from "@rust-rounds/lib/formats"
 import type { Finding } from "@rust-rounds/lib/lint"
 import { lintRound } from "@rust-rounds/lib/lint"
+import { playedOf } from "@rust-rounds/lib/play/played"
 import { isRecord, jsonValues } from "@some-ui/core-utils"
 import type { z } from "zod"
 
@@ -179,7 +180,7 @@ function canonical(value: unknown): string {
  * id it names, and the lint checks a refine card's note against it. `held`
  * is the rounds already on the phone: the same round again is
  * `alreadyHeld`, and another round under one of their ids is refused.
- * `playedHere` is the log without what other phones played: a round only
+ * `playedHere` is the log without the sessions only home has: a round only
  * another phone took and played is still this phone's to take.
  */
 export function intakeReply(
@@ -252,7 +253,7 @@ export function intakeReply(
     ok: true,
     round: round.data,
     notes: notes?.success === true ? notes.data : null,
-    findings: [...noNotes, ...lintRound(round.data, log)],
+    findings: [...noNotes, ...lintRound(round.data, playedOf(log))],
     alreadyHeld: again,
   }
 }

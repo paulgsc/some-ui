@@ -20,6 +20,7 @@
     "check:claims": "node scripts/check-claims.mjs",
     "check:pii-path": "node scripts/check-pii-path.mjs",
     "export:data": "node scripts/export-data.mjs",
+    "test": "node --test scripts/*.test.mjs",
     "typecheck": "tsc --noEmit"
   },
   "repository": {

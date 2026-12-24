@@ -41,6 +41,7 @@ vi.mock("@/lib/voice-home", () => ({
 }))
 vi.mock("@/lib/game-bites", () => ({
   phoneGameBites: (): unknown => ({
+    owed: (): Array<never> => [],
     ready: () => app.bites,
     getSnapshot: () => app.bites,
     subscribe: () => (): void => undefined,

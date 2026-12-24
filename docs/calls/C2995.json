@@ -1,0 +1,19 @@
+{
+  "id": "C2995",
+  "made": "2026-12-24",
+  "by": "claude",
+  "paths": [
+    "some-ui:docs/ci-architecture.md"
+  ],
+  "chose": "CodeQL keeps scanning draft pull requests in both repositories, through GitHub's default setup.",
+  "options": [
+    "Keep the default setup, drafts included (chosen)",
+    "Replace it with a workflow of our own that skips drafts"
+  ],
+  "gray": "Draft scans use about 4,900 runner minutes a week in some-ui, about 16% of all it runs, and about 1,100 in server (scaled from a sample), Dec 10 to 24, 2026. Skipping them needs a CodeQL workflow we would keep up. The repositories are public, so the minutes cost nothing, and they held nothing up that the survey could see: one other job in ten waited over 187 s with three or more draft scans running, and over 180 s with fewer.",
+  "undo": "Turn the default setup off in each repository's settings (the owner's to do) and add a CodeQL workflow that skips drafts. Worth it if draft scans are seen holding up other jobs, or the repositories stop being public.",
+  "refs": [
+    "#3974",
+    "#4193"
+  ]
+}

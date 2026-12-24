@@ -1,20 +1,20 @@
 /**
- * The phone's one WebSocket to its home server: the game day's live socket
- * (GWB4, LA21 in docs/learner-data-authority.md). Native HTTP has no
- * socket, so this is the one file besides the native-HTTP module that
+ * The phone's one way to open a WebSocket to its home server (GWB4, LA21 in
+ * docs/learner-data-authority.md): Game day's, and the watch for what moved
+ * on home (`./moved`). Native HTTP has no socket, so this is the one file besides the native-HTTP module that
  * reaches home, and the one that names `WebSocket` (LA1's exemption list).
  *
  * - **`wss:` only.** The pairing's token goes in the handshake, so a URL
  *   that is not `wss:` is refused before anything is opened.
  * - **The token is offered as a subprotocol** (`bearer.<token>`, beside
- *   `game-week.v1`), since a page cannot set `Authorization` on a socket;
- *   home answers `game-week.v1` alone.
- * - **It decides nothing.** `./live` opens and closes it and reads what it
- *   says.
+ *   the one it speaks), since a page cannot set `Authorization` on a socket;
+ *   home answers the one it speaks alone.
+ * - **It decides nothing.** `./socket-runtime` opens and closes it and hands
+ *   on what it says.
  */
 
-/** The subprotocol home answers: version 1 of the messages. */
-const PROTOCOL = "game-week.v1"
+/** The subprotocols home answers: version 1 of each socket's messages. */
+export type LiveProtocol = "game-week.v1" | "moved.v1"
 
 /** A credentialed socket to a URL that is not `wss:`. Nothing was opened. */
 class InsecureLiveError extends Error {
@@ -41,10 +41,11 @@ export type LiveSocketEvents = {
 export function openLiveSocket(
   url: string,
   token: string,
+  protocol: LiveProtocol,
   on: LiveSocketEvents
 ): LiveSocket {
   if (new URL(url).protocol !== "wss:") throw new InsecureLiveError()
-  const socket = new WebSocket(url, [PROTOCOL, `bearer.${token}`])
+  const socket = new WebSocket(url, [protocol, `bearer.${token}`])
   socket.onopen = (): void => on.opened()
   socket.onmessage = (event: MessageEvent): void => {
     if (typeof event.data === "string") on.message(event.data)

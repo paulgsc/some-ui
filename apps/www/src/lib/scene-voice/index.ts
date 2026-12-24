@@ -135,7 +135,7 @@ export function phoneSceneVoice(): PhoneSceneVoice {
     newId: () => crypto.randomUUID(),
     kept: (id) => where(id),
     letGoAudio: (homeHolds, stands) =>
-      void leaving.letGo(homeHolds, stands).catch((error: unknown) => {
+      leaving.letGo(homeHolds, stands).catch((error: unknown) => {
         reportFailure({
           port: "scene voice (audio home has)",
           error: toIntentError(error),

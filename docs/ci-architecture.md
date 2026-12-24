@@ -41,6 +41,14 @@ which Repo guards runs on every PR. Under paths-filter's default
 not name, so `pnpm check:workflows` fails one; a filter leaves files out with
 a positive extglob instead (`crates/**/!(*.md)`).
 
+Turbo selects a test by its workspace and what that depends on, so it misses one
+that reads another workspace's files, or the root's, as they are (#4306). ORD1
+(`packages/eslint/src/outside-readers.ts`) lists each such test with the files it
+reads: `scripts/run-outside-readers.ts` runs it in the unit-test job when one of
+them changes, or its entry says why Trunk, or another job, is enough.
+`pnpm check:outside-readers` fails a test that reads out and isn't listed. A
+dependency the workspace can declare comes first, since turbo then sees it.
+
 Each has one aggregate check, judged by `re-actors/alls-green` (#1952):
 
 - **CI Gate** is the one check branch protection requires. Every job votes;
@@ -54,23 +62,31 @@ Each has one aggregate check, judged by `re-actors/alls-green` (#1952):
 
 Both repositories share one personal account's pool of hosted runners, 20
 concurrent jobs on GitHub Free, and `main` requires branches to be up to date,
-so every merge re-runs every other open PR (#2823). Two rules follow:
+so every merge re-runs every other open PR (#2823). Three rules follow:
 
 - **The repo-wide guards share one job** (`guards`, "Repo guards"), one named
   step per check, so a push takes one runner and one Nix setup for them rather
   than eleven. The steps carry no `if:`: the first failure stops the job, and
   `pnpm lint` runs them all locally.
+- **A slow job is made faster before it is split** (C2993). A new job costs a runner
+  and its own setup, so it is for work that would hold up the rest: `node-motion`,
+  whose renders take about seven minutes and are compared byte for byte, is apart
+  from `node-e2e`; the ui-fit specs share `node-e2e`, on a worker per core.
 - **A draft runs nothing.** Every `pr.yml` job but CI Gate skips on a draft,
   and CI Gate fails there, so the skip can never read as a pass. Extension
   CI's `draft` job fails the same way, and Pages builds no preview.
   Marking the PR ready for review (`ready_for_review`) runs everything.
 
+CodeQL is outside `pr.yml` and does scan drafts: GitHub's default setup scans every
+push to an open PR, and we found no setting that leaves drafts out. That stays (C2995).
+
 ## Setting up a job
 
 `.github/actions/node-ci-setup` is the one place a workflow installs the
-workspace (#1960): nix, the pnpm store cache, the frozen install, and the
-résumé's assets. `build: affected` (the default, for `pr.yml`'s Node jobs)
-also builds the changed packages; every other caller passes `build: none` and
+workspace (#1960): nix, the frozen install, and the résumé's assets. The pnpm
+store isn't cached: an install that downloads everything takes a few seconds, and
+the store is about 1 GB to fetch. `build: affected` (the default, for `pr.yml`'s Node jobs
+but `node-motion`) also builds the changed packages; every other caller passes `build: none` and
 builds what it needs. An inline `pnpm … install` in a workflow needs a
 `Why not node-ci-setup:` line above its step, which `pnpm check:workflows`
 enforces. Three do: the Pages build (a rollback checks out an older tree,
