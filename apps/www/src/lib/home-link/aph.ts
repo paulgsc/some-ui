@@ -4,7 +4,8 @@
  * (`./lanes`). A paired phone keeps aph on home: the first run moves the
  * record there (`keepOnHome`), and from then on the phone holds only the
  * settings and what home has not confirmed. Its record moves with each edit
- * on this phone.
+ * on this phone, and as what another version of home refused goes again
+ * (RFA1), which it does while aph is open.
  *
  * `@some-ui/aph` is the phone's alone, so only aph's screens import it
  * (packages/some-vite-config/AUDIENCES.md): they hand its store and its
@@ -21,8 +22,10 @@ import { useSyncExternalStore } from "react"
 import type { AphStore, AphWhere } from "@some-ui/aph"
 import type { HomeCall, HomeExchanged } from "@some-ui/core-utils"
 
+import { homeVersion } from "./home-version"
 import { homeLink } from "./index"
 import type { Lane, LaneCounts } from "./lanes"
+import { onHomeVersion } from "./serves-now"
 import { answered, askWhileBusy } from "./while-busy"
 
 /** aph's store, its exchange with home over it, and its read of home's record. */
@@ -98,7 +101,20 @@ function declared({ store, ...aph }: AphKeeping): Lane {
             why: "this phone couldn't move aph's record",
           }),
     revision: () => editsOf(store.where()),
-    subscribe: store.subscribe,
+    subscribe: (listener) => {
+      const stop = store.subscribe(listener)
+      // What another version of home refused goes again (RFA1).
+      const version = homeVersion()
+      if (version !== null) store.homeIs(version)
+      // A listener of its own, so another watch leaving takes only its own.
+      const heard = onHomeVersion((now) => {
+        store.homeIs(now)
+      })
+      return () => {
+        stop()
+        heard()
+      }
+    },
     useCounts: (): LaneCounts => {
       const where = useSyncExternalStore(store.subscribe, store.where)
       const kept = useSyncExternalStore(store.subscribe, store.get)

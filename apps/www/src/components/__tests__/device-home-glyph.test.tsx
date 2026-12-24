@@ -478,6 +478,7 @@ function aphStore(
     outbox: () => null,
     sent: () => undefined,
     pulled: () => false,
+    homeIs: () => undefined,
     exchanges: () => 0,
     save: () => null,
     review: () => false,

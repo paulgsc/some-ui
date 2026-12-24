@@ -7,7 +7,7 @@
 import type { AphSettings, Entry } from "@aph/lib/model"
 import type { AphStore } from "@aph/lib/store"
 import { createAphStore } from "@aph/lib/store"
-import { EntrySchema, SettingsSchema } from "@aph/lib/stored"
+import { EntrySchema, HOME_KEY, SettingsSchema } from "@aph/lib/stored"
 import { exchangeWithHome, readFromHome } from "@aph/lib/sync"
 import type { HomeCall } from "@some-ui/core-utils"
 import { memoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
@@ -132,7 +132,7 @@ describe("an exchange with home", () => {
     ])
     expect(home.settings()).toEqual(SETTINGS)
     expect([...home.held.values()]).toEqual(ENTRIES)
-    expect(store.outbox()).toEqual({ settings: null, entries: [] })
+    expect(store.outbox()).toEqual({ settings: null, entries: [], by: null })
     expect(store.where()).toMatchObject({ pulled: true, unsent: 0 })
     expect(store.get().entries).toEqual(ENTRIES)
   })
@@ -150,6 +150,79 @@ describe("an exchange with home", () => {
     home.requests.length = 0
     await exchangeWithHome(store, home.send)
     expect(home.requests).toEqual(["GET /aph"])
+  })
+
+  it("sends a refused entry again once under each other version of home, till home takes it (RFA1)", async () => {
+    const storage = memoryStorage()
+    const open = (): AphStore =>
+      createAphStore({ settings: SETTINGS, entries: ENTRIES }, storage)
+    const store = open()
+    store.homeIs("43")
+    store.keepOnHome()
+    const old = fakeHome({ refuse: new Set(["b"]) })
+    const offered = async (from: AphStore, home = old): Promise<number> => {
+      home.requests.length = 0
+      await exchangeWithHome(from, home.send)
+      return home.requests.filter((asked) => asked.endsWith("/b")).length
+    }
+    expect(await offered(store)).toBe(1)
+    const edits = (): unknown => {
+      const where = store.where()
+      return where.kind === "home" ? where.edits : null
+    }
+    const before = edits()
+    store.homeIs("43")
+    expect(edits()).toBe(before)
+    expect(await offered(store)).toBe(0)
+    // The app closed between: the version that refused it is kept with it.
+    const again = open()
+    again.homeIs("43")
+    expect(await offered(again)).toBe(0)
+    store.homeIs("44")
+    // Whoever sends hears of it.
+    expect(edits()).not.toBe(before)
+    expect(store.where()).toMatchObject({ unsent: 1, refused: [] })
+    expect(await offered(store)).toBe(1)
+    expect(await offered(store)).toBe(0)
+    store.homeIs("45")
+    expect(await offered(store, fakeHome())).toBe(1)
+    expect(store.where()).toMatchObject({ unsent: 0, refused: [] })
+  })
+
+  it("counts as refused by no version one heard while the send went on (RFA1)", async () => {
+    const store = keptOnHome()
+    store.homeIs("43")
+    const old = fakeHome({ refuse: new Set(["b"]) })
+    const edits = (): unknown => {
+      const where = store.where()
+      return where.kind === "home" ? where.edits : null
+    }
+    const before = edits()
+    await exchangeWithHome(store, (method, path, body) => {
+      if (path.endsWith("/c")) store.homeIs("44")
+      return old.send(method, path, body)
+    })
+    expect(store.where()).toMatchObject({ unsent: 1, refused: [] })
+    expect(store.outbox()?.entries.map((e) => e.id)).toEqual(["b"])
+    // Whoever sends hears that it waits.
+    expect(edits()).not.toBe(before)
+  })
+
+  it("opens a record kept before it named a version, its refusals to go again (RFA1)", async () => {
+    const storage = memoryStorage()
+    const store = createAphStore(
+      { settings: SETTINGS, entries: ENTRIES },
+      storage
+    )
+    store.keepOnHome()
+    await exchangeWithHome(store, fakeHome({ refuse: new Set(["b"]) }).send)
+    const kept: unknown = JSON.parse(storage.getItem(HOME_KEY) ?? "{}")
+    const { refusedBy: _by, ...older } = Object(kept)
+    storage.setItem(HOME_KEY, JSON.stringify(older))
+    const opened = createAphStore({ settings: SETTINGS, entries: [] }, storage)
+    expect(opened.where()).toMatchObject({ unsent: 1, refused: [{ id: "b" }] })
+    opened.homeIs("43")
+    expect(opened.outbox()?.entries.map((e) => e.id)).toEqual(["b"])
   })
 
   it("counts a refused entry among the unsent, beside one still waiting (WOR1)", async () => {
@@ -170,7 +243,11 @@ describe("an exchange with home", () => {
     await expect(exchangeWithHome(store, home.send)).rejects.toThrow(
       "no route to host"
     )
-    expect(store.outbox()).toEqual({ settings: SETTINGS, entries: ENTRIES })
+    expect(store.outbox()).toEqual({
+      settings: SETTINGS,
+      entries: ENTRIES,
+      by: null,
+    })
   })
 
   it("keeps what home confirmed before a stop, and the rest waiting", async () => {
@@ -179,7 +256,11 @@ describe("an exchange with home", () => {
     await expect(exchangeWithHome(store, home.send)).rejects.toBeInstanceOf(
       Stopped
     )
-    expect(store.outbox()).toEqual({ settings: null, entries: [ENTRIES[2]] })
+    expect(store.outbox()).toEqual({
+      settings: null,
+      entries: [ENTRIES[2]],
+      by: null,
+    })
   })
 
   it("sends no entry when home refuses the settings, and still reads home's record (STEP1)", async () => {
@@ -224,7 +305,11 @@ describe("an exchange with home", () => {
     expect(await exchangeWithHome(store, forgot)).toEqual({
       kind: "forgotten",
     })
-    expect(store.outbox()).toEqual({ settings: SETTINGS, entries: ENTRIES })
+    expect(store.outbox()).toEqual({
+      settings: SETTINGS,
+      entries: ENTRIES,
+      by: null,
+    })
   })
 
   it("sends nothing for a record kept on this phone", async () => {
@@ -346,7 +431,7 @@ describe("aph's read of home as its screens open (AR1)", () => {
     const store = keptOnHome()
     // An exchange empties the outbox; home's settings then change elsewhere.
     await exchangeWithHome(store, home.send)
-    expect(store.outbox()).toEqual({ settings: null, entries: [] })
+    expect(store.outbox()).toEqual({ settings: null, entries: [], by: null })
     const elsewhere = { ...SETTINGS, tolerance: 300 }
     await home.send("PUT", "/aph/settings", JSON.stringify(elsewhere))
     home.held.set("z", entry("z", "2026-09-16"))

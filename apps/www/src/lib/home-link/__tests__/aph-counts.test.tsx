@@ -49,6 +49,21 @@ vi.mock("@/lib/device-backend/native-http", () => ({
   },
 }))
 
+vi.mock("@/lib/home-link/compat-read", () => ({
+  askCompat: (): Promise<unknown> =>
+    Promise.resolve({
+      kind: "answered",
+      answer: {
+        status: 200,
+        body: JSON.stringify({
+          running: { epoch: 43, version: "0.0.0" },
+          supported: true,
+          deploy: "none",
+        }),
+      },
+    }),
+}))
+
 let aph: typeof AphModule
 beforeEach(async () => {
   vi.resetModules()
@@ -90,6 +105,7 @@ function storeOf(where: AphWhere, length: number): AphStore {
     remove: unused,
     submit: unused,
     deleteDraft: unused,
+    homeIs: unused,
     editSettings: unused,
   }
 }
@@ -145,4 +161,23 @@ it("tells every entry as waiting while the record is on this phone alone", () =>
 
 it("tells the report nothing till aph's screens have opened", () => {
   expect(aph.aphOnPhone()).toBeNull()
+})
+
+it("tells aph's store which version home runs, heard before its screens open or after (RFA1)", async () => {
+  const { servesRun } = await import("@/lib/home-link/serves-now")
+  const homeIs = vi.fn()
+  const lane = aph.aphLane({
+    store: { ...storeOf({ kind: "device" }, 0), homeIs },
+    exchange: () => Promise.resolve({ kind: "synced" }),
+    read: () => Promise.resolve({ kind: "synced" }),
+  })
+  const stop = lane.subscribe(() => undefined)
+  expect(homeIs).not.toHaveBeenCalled()
+  await servesRun().ask("pull")
+  expect(homeIs.mock.calls).toEqual([["43"]])
+  stop()
+  await servesRun().ask("pull")
+  expect(homeIs).toHaveBeenCalledTimes(1)
+  lane.subscribe(() => undefined)()
+  expect(homeIs).toHaveBeenCalledTimes(2)
 })
