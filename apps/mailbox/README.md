@@ -1234,7 +1234,7 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   a jobs index may carry `applications` (`C2933`), whose every entry is held to exactly its
   keys, its ids and names to their shapes and its other words to closed sets; no role, folder or other index changed; and `core.test.ts` pins that
   a note, a reason, a debrief, a link or a score on a pick is refused.
-  _Checked at the phones' note amendment (2026-12-24, paulgsc/some-ui#4345: asked "Is it OK for
+  _Checked at the phones' note amendment (2026-12-24, `C2998`, paulgsc/some-ui#4345: asked "Is it OK for
   your home to keep each phone's current version, and to post that small status note (versions
   and counts only) to the online mailbox so I can check things myself?", the owner answered "yes,
   home can keep each phone's version and share the counts"):_ `ROLES` is unchanged; `index` takes

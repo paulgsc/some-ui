@@ -4994,6 +4994,14 @@ describe("an outcome read from a reply (#3789)", () => {
     [{ ...READ, sent: "2026-12-07T24:00:00Z" }, "sent must be when the reply"],
     [{ ...READ, sent: 1765131730 }, "sent must be when the reply"],
     [{ ...READ, fingerprint: 7 }, "fingerprint must name the application"],
+    [
+      { ...READ, fingerprint: "acme|dana said\nto call|remote" },
+      "fingerprint must name the application",
+    ],
+    [
+      { ...READ, fingerprint: `acme|${"dana said ".repeat(30)}so|remote` },
+      "fingerprint must name the application",
+    ],
     [{ ...READ, note: "a".repeat(201) }, "note must be at most 200 characters"],
     [{ ...READ, note: null }, "note must be at most 200 characters"],
     [{ ...READ, schema: "some-ui.job-outcome/2" }, "schema must be"],

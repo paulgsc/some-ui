@@ -18,7 +18,8 @@
  * (it has no workspace dependency, #2112); it holds the same keys and the
  * same words, and `__tests__/core.test.ts` puts job-desk's own samples. Every
  * kind's scan (`shapeRefusal`) also refuses a Drive link, a `data:` URI or a
- * long encoded run anywhere in the text, which the schema does not: the
+ * long encoded run anywhere in the text, and a fingerprint with a part of more
+ * than one line or 300 characters, which the schema does not: the
  * run's fixed notes and a posting's fingerprint carry none.
  *
  * - MB2: loosening this refusal is a change to what a folder takes (full
@@ -27,8 +28,8 @@
 
 import {
   EVENT_ID,
-  FINGERPRINT,
   isCalendarDay,
+  isFingerprint,
   isLine,
   shapeRefusal,
 } from "./shape-checks"
@@ -89,10 +90,7 @@ export function outcomeRefusal(
   if (name !== `outcome-${body.id}.json`) {
     return "the name must carry the outcome's id"
   }
-  if (
-    typeof body.fingerprint !== "string" ||
-    !FINGERPRINT.test(body.fingerprint)
-  ) {
+  if (!isFingerprint(body.fingerprint)) {
     return "fingerprint must name the application"
   }
   if (!OUTCOMES.has(body.outcome)) {

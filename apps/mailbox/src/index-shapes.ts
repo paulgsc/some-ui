@@ -15,10 +15,10 @@ import {
   EVENT_ID,
   isCalendarDay,
   isCount,
+  isFingerprint,
   isInstant,
-  isLine,
+  isPostingPart,
   isRecord,
-  LINE_BREAK,
   SHA256_HEX,
   shapeRefusal,
   WEEK_ID,
@@ -150,15 +150,6 @@ const matches =
 const isId = matches(EVENT_ID)
 /** `IdSchema` in job-desk: a pick's id within its digest. */
 const isPickId = matches(/^[a-z0-9][a-z0-9-]{2,40}$/)
-/** Most characters of a posting's company, title or place; home sends no posting with a longer one. */
-const POSTING_PART_MAX = 300
-const isPostingPart: Holds = (value) =>
-  isLine(value, POSTING_PART_MAX) && !LINE_BREAK.test(value)
-/** `fingerprint()` in job-desk: a posting's three parts, each held as they are. */
-const isFingerprint: Holds = (value) => {
-  const parts = typeof value === "string" ? value.split("|") : []
-  return parts.length === 3 && parts.every(isPostingPart)
-}
 const isOneOf = (...words: ReadonlyArray<string | number>): Holds => {
   const known: ReadonlySet<unknown> = new Set(words)
   return (value) => known.has(value)
