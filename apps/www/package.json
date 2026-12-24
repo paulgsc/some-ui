@@ -99,7 +99,7 @@
   },
   "devDependencies": {
     "@mdx-js/mdx": "3.1.0",
-    "@playwright/test": "1.65.1",
+    "@playwright/test": "1.66.1",
     "@some-ui/contract-harness": "workspace:*",
     "@some-ui/eslint-kit": "workspace:*",
     "@some-ui/video-motion": "workspace:*",
