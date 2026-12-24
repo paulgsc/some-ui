@@ -5,11 +5,12 @@
  * LeetType's sessions and the sittings of Rust Rounds' cards. Two it gives
  * whole, to a paired phone alone (HS5; `routes::routine`,
  * `routes::study_notes`): the written reflections and what the phone noted
- * beside each soundbite. One `GET` per ask, through the link's `keep`
- * (LA8), sending nothing of the phone's but the session home listed. What
- * is asked, and when, is `./leetype-copy`'s, `./round-log-copy`'s,
- * `./reflections-copy`'s and `./soundbite-notes`'s. And what home says was
- * played over all of the cards' sittings, for `./round-played-copy`.
+ * beside each soundbite. And one answer over a whole log: what was played in
+ * all of the cards' sittings (HS8, #4277). One `GET` per ask, through the
+ * link's `keep` (LA8), sending nothing of the phone's but the session home
+ * listed. What is asked, and when, is `./leetype-copy`'s,
+ * `./round-log-copy`'s, `./round-played-copy`'s, `./reflections-copy`'s and
+ * `./soundbite-notes`'s.
  */
 import { homeLink } from "./index"
 import type { Asked } from "./while-busy"
