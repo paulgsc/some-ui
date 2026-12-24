@@ -2393,7 +2393,7 @@ Native HTTP has no socket, so the one module that opens one is
 `lib/home-link/live-socket.ts` (an LA1 exemption), called only by
 `lib/home-link/socket-runtime.ts`, which alone reads the pairing's token for it
 (`livePairing`, `lib/home-link/live-pairing.ts`). Only the Game day route wires
-the feed (`gameDayFeed`), and only `whileOpen` (`lib/home-link/moved.ts`) the
+the feed (`gameDayFeed`), and only `whileWatched` (`lib/home-link/moved.ts`) the
 watch. When a socket opens, how it is known to be alive and when it gives up is
 one pure machine, `lib/home-link/socket-machine.ts` (`socketStep`);
 `live-machine.ts` and `moved-machine.ts` add what each says and hears. Who
@@ -2425,7 +2425,7 @@ say is that no other path opens one:
   sends only a `ping`, with no data of the phone's. `socket-runtime.ts` opens,
   sends and arms timers only as an effect says; and the Game day route makes the
   feed with `gameDayFeed` only in the device build's non-development branch, as
-  `whileOpen` makes the watch only in the Android app's.
+  `whileWatched` makes the watch only in the Android app's.
 - _Falsified by:_ a hunk to `lib/home-link/socket-machine.ts` that returns a
   `read-pairing` effect from anything but `connect`, or calls `connect` from
   anything but `watch`, the shown branch of `visibility`, `relinked` (on a
@@ -2447,7 +2447,7 @@ say is that no other path opens one:
   sends the token anywhere but the offered subprotocols, or reports a close it
   asked for; a hunk to `routes/_dashboard/_apk/game-week.tsx` that calls
   `gameDayFeed` outside `PhoneGameWeek`'s ports or in the development branch; a
-  hunk to `moved.ts` that makes the watch outside `whileOpen` or without its
+  hunk to `moved.ts` that makes the watch outside `whileWatched` or without its
   `MOBILE_APP` check; a hunk that widens the LA21 allowlists in the egress test;
   or a hunk that deletes, renames or moves any file, function or constant this
   claim names without carrying the claim to its new place.
@@ -2464,7 +2464,7 @@ say is that no other path opens one:
   4400 rule in `live-machine.ts`; `hello` effects only from `hello` (called by
   `choose` and `opened`); `ping` effects only from `opened` and the `ping`
   timer; `ports.open` only in `run`; `gameDayFeed` only in `gameWeekPorts`'s
-  non-`DEV` branch; `createMoved` only in `whileOpen`. One limit, stated rather
+  non-`DEV` branch; `createMoved` only in `whileWatched`. One limit, stated rather
   than held: home refuses a revoked session's upgrade with a 401 or 403, and a
   home too old to serve the watch with a 404, which a page sees only as close
   1006, so the phone reads either as `away` and keeps trying (Game day at most

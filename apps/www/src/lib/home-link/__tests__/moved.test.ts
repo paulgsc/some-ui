@@ -171,6 +171,30 @@ describe("the watch for what moved on home", () => {
     expect(phone.open()).toHaveLength(1)
   })
 
+  it("while the link holds the phone away from home, tries only as each hold ends, and tells it when home answers (AW1)", async () => {
+    const home = movedWorld()
+    home.reachable(false)
+    const phone = home.phone("b")
+    phone.hold(true)
+    phone.moved.watch("clock", vi.fn())
+    await home.advance(60 * 60_000)
+    expect(home.sockets).toHaveLength(0)
+    for (const tries of [1, 2]) {
+      phone.hold(false)
+      await home.advance(0)
+      expect(home.sockets).toHaveLength(tries)
+      phone.hold(true)
+      await home.advance(60 * 60_000)
+      expect(home.sockets).toHaveLength(tries)
+    }
+    expect(phone.reached()).toBe(0)
+    home.reachable(true)
+    phone.hold(false)
+    await home.advance(1)
+    expect(phone.open()).toHaveLength(1)
+    expect(phone.reached()).toBe(1)
+  })
+
   it("stops, and asks for no other, when home speaks a version this build can't read", async () => {
     const home = movedWorld()
     const phone = home.phone("b")

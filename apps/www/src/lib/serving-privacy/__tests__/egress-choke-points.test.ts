@@ -80,7 +80,7 @@
  *   opens it and reads the pairing's token for it (`livePairing`, in
  *   `lib/home-link/live-pairing`), for two runtimes: Game day's feed
  *   (`gameDayFeed`), which only its route wires, and the watch for what moved
- *   on home (`createMoved`), which only `whileOpen` makes.
+ *   on home (`createMoved`), which only `whileWatched` makes.
  *
  * The last group feeds the checks known-bad sources, so a check that stopped
  * looking cannot stay green.

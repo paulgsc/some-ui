@@ -34,7 +34,7 @@ import { minuteOf } from "@/lib/clock/time"
 import { policyOf } from "@/lib/clock/tune"
 import type { Minute } from "@/lib/clock/types"
 import { dayOf } from "@/lib/clock/types"
-import { whileOpen } from "@/lib/home-link/moved"
+import { whileWatched } from "@/lib/home-link/moved"
 import { onFront } from "@/lib/home-link/visibility"
 
 export function useClockKnown(): {
@@ -70,7 +70,7 @@ export function useClockKnown(): {
     refresh()
     const stop = onFront(refresh)
     // Another phone may have told home something while this one was away, or tells it now.
-    const unwatch = whileOpen("clock", refreshHomeRecords)
+    const unwatch = whileWatched("clock", refreshHomeRecords)
     return (): void => {
       stop()
       unwatch()

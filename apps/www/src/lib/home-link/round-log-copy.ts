@@ -19,7 +19,7 @@ import type { ListedPorts } from "./listed-copy"
 import { listedCopy } from "./listed-copy"
 import { askRoundSitting, askRoundSittings } from "./logs-read"
 import { phoneCopy } from "./phone-copy"
-import { whileFront } from "./visibility"
+import { whileOpen } from "./visibility"
 
 /** `GET /rust-round-log/sessions`: every sitting, by its last revision. */
 const LIST = z
@@ -66,4 +66,4 @@ const copy = roundLogCopy({
 export const roundLogFromHome = copy.held
 
 /** Asks home now and as the app comes back to the front, until the returned stop. */
-export const watchRoundLog = (): (() => void) => whileFront(copy.refresh)
+export const watchRoundLog = (): (() => void) => whileOpen(copy.refresh)

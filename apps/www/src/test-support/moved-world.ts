@@ -23,6 +23,10 @@ type PhoneSocket = {
   readonly hide: (isHidden: boolean) => void
   /** Another request of this phone's found home there again after a silence. */
   readonly back: () => void
+  /** The home link holds the phone away from home, or no more (AW1). */
+  readonly hold: (is: boolean) => void
+  /** How often a socket told the link home answered. */
+  readonly reached: () => number
   /** The phone's record of its pairing is still being read, as the app starts. */
   readonly reading: () => void
   /** The pairing changes: null unpairs it. */
@@ -92,6 +96,8 @@ export function movedWorld(): MovedWorld {
     phone: (name, over = {}): PhoneSocket => {
       let pairing: Pairing = { kind: "paired", id: `${name}-p1` }
       let releases = 0
+      let isHeld = false
+      let reached = 0
       const link = new Set<() => void>()
       const seen = new Set<(isHidden: boolean) => void>()
       const relink = (): void => {
@@ -108,9 +114,11 @@ export function movedWorld(): MovedWorld {
           link.add(listener)
           return (): boolean => link.delete(listener)
         },
-        held: () => false,
+        held: () => isHeld,
         releases: () => releases,
-        reached: () => undefined,
+        reached: (): void => {
+          reached += 1
+        },
         pairingId: () => pairing,
         open: (url, token, on) => {
           const socket: Socket = {
@@ -162,6 +170,12 @@ export function movedWorld(): MovedWorld {
           releases += 1
           relink()
         },
+        hold: (is): void => {
+          isHeld = is
+          if (!is) releases += 1
+          relink()
+        },
+        reached: () => reached,
         reading: (): void => {
           pairing = { kind: "reading" }
         },

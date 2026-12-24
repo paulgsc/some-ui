@@ -1,8 +1,8 @@
 /**
- * An open screen catches up with the other phone (HS8, #4277): while a
- * screen that shows a home-owned kind is open and in front, this phone holds
- * one socket to its paired home, which says when another phone's write moved
- * a kind (`./moved-machine`); the screen then reads that kind as it does
+ * An open screen catches up with the other phone (HS8, #4277): while Clock's
+ * screens or the study sessions' are open and in front, this phone holds one
+ * socket to its paired home, which says when another phone's write moved
+ * their kind (`./moved-machine`); the screen then reads that kind as it does
  * when it opens. The words of a record never come this way, only which
  * routes were written, and a message missed costs nothing but the wait: the
  * screen reads as it opens and as the app comes to the front regardless
@@ -36,7 +36,7 @@ import type { SocketState } from "./socket-machine"
 import { IDLE_SOCKET } from "./socket-machine"
 import type { SocketPorts } from "./socket-runtime"
 import { createSocket, phoneSocket } from "./socket-runtime"
-import { whileFront } from "./visibility"
+import { whileOpen } from "./visibility"
 
 /** The least time between two reads one watch is told to make. */
 export const EVERY_MS = 5_000
@@ -183,15 +183,15 @@ let phone: Moved | null = null
  * another phone moved `kind` on home, until the returned stop: how a screen
  * that shows a home-owned kind keeps to home's.
  */
-export function whileOpen(
+export function whileWatched(
   kind: KindId,
   refresh: () => Promise<void>
 ): () => void {
   // Only the phone pairs with home.
-  if (!MOBILE_APP) return whileFront(refresh)
+  if (!MOBILE_APP) return whileOpen(refresh)
   phone ??= createMoved(phonePorts())
   const watching = phone.watch(kind, () => void refresh())
-  const stop = whileFront(watching.readNow)
+  const stop = whileOpen(watching.readNow)
   return () => {
     stop()
     watching.stop()
