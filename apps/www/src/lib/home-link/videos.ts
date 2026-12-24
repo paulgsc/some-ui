@@ -38,6 +38,7 @@
 import type { HomeCall, HomeExchanged, KeyedStorage } from "@some-ui/core-utils"
 import {
   createTurns,
+  fingerprintOf,
   inSteps,
   isRecord,
   jsonOf,
@@ -59,7 +60,7 @@ import { sendKeyed, untakenTold } from "./keyed-send"
 import type { Pairing } from "./model"
 import { refusedAgain } from "./refused-again"
 import type { Sent } from "./sent"
-import { fingerprintOf, readSent, rememberSent, heldUnder } from "./sent"
+import { readSent, rememberSent, heldUnder } from "./sent"
 
 /** `answer` for `video`, as `sent.videos` keeps it. */
 function entryOf(answer: VideoAnswer, video: VideoForHome): string {

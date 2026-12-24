@@ -6,7 +6,11 @@
  * revision and reads back as sent.
  */
 import type { HomeAnswer, HomeCall } from "@some-ui/core-utils"
-import { canonicalJson, inMemoryStorage } from "@some-ui/core-utils"
+import {
+  canonicalJson,
+  fingerprintOf,
+  inMemoryStorage,
+} from "@some-ui/core-utils"
 import type { KeptItem, WeekSent } from "@some-ui/rust-rounds"
 import { describe, expect, it } from "vitest"
 
@@ -15,12 +19,7 @@ import {
   keptCounts,
   sendRustKept,
 } from "@/lib/home-link/rust-kept"
-import {
-  fingerprintOf,
-  heldCounts,
-  readSent,
-  rememberSent,
-} from "@/lib/home-link/sent"
+import { heldCounts, readSent, rememberSent } from "@/lib/home-link/sent"
 
 import { weekHome } from "./week-home"
 

@@ -29,6 +29,7 @@ import { clockRecords } from "@/lib/clock/records"
 import { ideaKeeping } from "@/lib/idea-keeping"
 import { interviewGoing } from "@/lib/interview-week/home"
 import { phoneJobs } from "@/lib/jobs"
+import { filesCounts } from "@/lib/jobs/files"
 import { homeOutbox } from "@/lib/jobs/sent"
 import { leetypeNotes } from "@/lib/leetype-takes"
 import { orNull } from "@/lib/phone-running/bounded"
@@ -60,6 +61,7 @@ import {
 } from "./going"
 import { ideasWaiting } from "./ideas"
 import { interviewCounts } from "./interview"
+import { jobsFiles } from "./jobs"
 import type { Pairing } from "./model"
 import { notesOf, notesToSend } from "./notes"
 import { heldNow } from "./rust-kept"
@@ -116,9 +118,10 @@ const COUNTS: Readonly<
   clock: ({ pairing }) => clockCounts(clockRecords(), pairing),
   jobs: () => {
     const { state } = phoneJobs().getSnapshot()
+    const files = filesCounts(state, jobsFiles())
     return {
-      waiting: homeOutbox(state).length,
-      refused: state.home.refused.length,
+      waiting: homeOutbox(state).length + files.waiting,
+      refused: state.home.refused.length + files.refused,
     }
   },
   aph: () => aphOnPhone() ?? UNREAD,

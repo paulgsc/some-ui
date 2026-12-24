@@ -13,7 +13,13 @@
  * drain's log parts do. The phone lets go of nothing here.
  */
 import type { HomeCall, HomeExchanged, KeyedStorage } from "@some-ui/core-utils"
-import { canonicalJson, inSteps, isRecord, jsonOf } from "@some-ui/core-utils"
+import {
+  canonicalJson,
+  fingerprintOf,
+  inSteps,
+  isRecord,
+  jsonOf,
+} from "@some-ui/core-utils"
 import type { HomeDraft, KeptItem, WeekSent } from "@some-ui/rust-rounds"
 import {
   currentWeek,
@@ -36,13 +42,7 @@ import type { EachSent } from "./leetype-log"
 import { emptyLogReport, sendEach, sentOutcome } from "./leetype-log"
 import { sendRustSpans } from "./rust-spans"
 import type { Sent } from "./sent"
-import {
-  fingerprintOf,
-  homeHolds,
-  readSent,
-  rememberSent,
-  sentUnder,
-} from "./sent"
+import { homeHolds, readSent, rememberSent, sentUnder } from "./sent"
 import { servesNow } from "./serves-now"
 import { answerOrEnd } from "./shelf"
 import { sendWeeks } from "./week-sends"

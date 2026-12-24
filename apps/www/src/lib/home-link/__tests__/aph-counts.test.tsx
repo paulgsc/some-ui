@@ -5,21 +5,22 @@
  * once, and no lane is all clear over either.**
  *
  * - _Claim:_ a change to aph's record, a recording, a Studio video, a work
- *   span or a shop's hunch, kept on this phone and not on home, is counted
- *   once, as waiting to go home or as one home didn't take; aph's mark and the
+ *   span, a shop's hunch or a file of the Jobs record, kept on this phone and
+ *   not on home, is counted once, as waiting to go home or as one home didn't take; aph's mark and the
  *   phone's report to home give the same numbers; and a lane's mark says up to
  *   date only when it counts neither.
  * - _Family:_ where aph's record is kept (this phone, home) × what of it is
  *   there (nothing, only waiting, only refused, both) × who reads it (the
  *   mark, the report); a recording refused, then tried again; a video, a
- *   span and a hunch refused, and going again under another version of home;
+ *   span, a hunch and a Jobs file refused, and going again under another version of home;
  *   a video refused, or whose takes home deleted for good, replaced by a later
  *   version or not; every lane × waiting or not × refused or not.
  * - _Proof:_ this file, each pair of up to two waiting and two refused, over
  *   a store that counts as aph's does (`AphWhere`'s `unsent`, which
  *   packages/ui/aph `lib/__tests__/sync.test.ts` holds); `voice-send.test.ts`
  *   (VO3) for a recording; `refused-again.test.tsx` for a video and a span,
- *   `practice.test.ts` (KP4) for a hunch, `videos.test.ts` for a video whose
+ *   `practice.test.ts` (KP4) for a hunch, `lib/jobs/__tests__/home.test.ts`
+ *   and `running-counts.test.ts` for a Jobs file, `videos.test.ts` for a video whose
  *   takes home deleted; `words.test.ts` for the all clear.
  * - _Tolerance:_ the report says aph is uncounted until its screens have
  *   opened in this launch. A draft counts as waiting while the record is on
@@ -31,7 +32,8 @@
  *   says, and its row, as a hunch's always does, says only where these are
  *   kept, not how many home holds. A version of a video a later one replaced is
  *   neither unless it still goes. What Read aloud keeps waits uncounted by the
- *   mark (#4382), and a file of the Jobs record is counted by nothing (#4386).
+ *   mark (#4382). A file of the Jobs record waits uncounted till home has the
+ *   steps it is made of, which are counted; one it can't make says so itself.
  *   A change that clashes with home's record is also in the note of what
  *   isn't shown, which says neither waiting nor refused.
  */

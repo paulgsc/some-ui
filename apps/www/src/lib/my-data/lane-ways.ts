@@ -31,6 +31,7 @@ export const LANE_WAYS: Readonly<Record<LaneKind, LaneWay>> = {
   sessionNotes: noWay(WORDS.noPage),
   aph: KEPT_WAYS.self,
   jobs: KEPT_WAYS.jobs,
+  jobFiles: KEPT_WAYS.jobs,
   interviewWeeks: {
     kind: "open",
     page: "interviewWeek",

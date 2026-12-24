@@ -11,10 +11,15 @@
  * notes (`./notes`) and the grammar-lens record (`./lens-record`) go by.
  */
 import type { HomeCall, HomeExchanged } from "@some-ui/core-utils"
-import { canonicalJson, isRecord, jsonOf } from "@some-ui/core-utils"
+import {
+  canonicalJson,
+  fingerprintOf,
+  isRecord,
+  jsonOf,
+} from "@some-ui/core-utils"
 import type { HomeSession, SessionLog, SessionLogStore } from "@some-ui/leetype"
 
-import { digestOf, fingerprintOf } from "./sent"
+import { digestOf } from "./sent"
 import type { EndedReport } from "./shelf"
 import { answerOrEnd, endedPart } from "./shelf"
 
