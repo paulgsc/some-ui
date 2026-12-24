@@ -25,7 +25,7 @@
     "@some-ui/eslint-kit": "workspace:*",
     "@some-ui/tsconfig": "workspace:*",
     "@some-ui/vite-config": "workspace:*",
-    "vite": "^8.4.2"
+    "vite": "^8.4.5"
   },
   "repository": {
     "type": "git",

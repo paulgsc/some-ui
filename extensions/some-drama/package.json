@@ -27,6 +27,6 @@
     "@unocss/cli": "^66.8.1",
     "typescript": "catalog:",
     "unocss": "^66.14.0",
-    "vite": "^8.4.2"
+    "vite": "^8.4.5"
   }
 }
