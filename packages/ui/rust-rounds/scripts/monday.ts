@@ -211,7 +211,10 @@ async function prepareIn(
   console.log(
     [
       `essays to write: ${bundle.essays.map((e) => e.week).join(", ") || "none"}`,
-      ...bundle.waiting.map((w) => `waiting: ${w.week}, ${w.why}`),
+      ...bundle.waiting.map(
+        (w) =>
+          `waiting: ${w.week}, ${w.why}${w.takes.length === 0 ? "" : `; takes with no words: ${w.takes.join(", ")}`}`
+      ),
       ...bundle.gone.map(
         (week) =>
           `won't be written: ${week}, as home's index no longer lists its record`

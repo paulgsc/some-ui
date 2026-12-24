@@ -885,12 +885,41 @@ describe("a take home holds (HF11, LG1)", () => {
     expect(memory.audio.has("p1:t1")).toBe(false)
   })
 
+  it.each([
+    "not json",
+    '[{"letGo":"home","at":"x"},{"letGo":"later","at":"y"}]',
+  ])(
+    "with a choice kept that can't be read (%s), stays, says so where room runs out, and goes as the owner chooses again (#4304)",
+    async (raw) => {
+      const memory = memoryProjectStore([held()], 3)
+      const storage = inMemoryStorage()
+      storage.setItem(LET_GO_KEY, raw)
+      const runtime = await on(memory, storage)
+      expect(runtime.getSnapshot().letGo).toBe("unread")
+      runtime.dispatch({ type: "driveHasIt", project: "p1", take: "t1" })
+      await until(runtime, settledWrites)
+      expect(memory.audio.has("p1:t1")).toBe(true)
+      expect(STUDIO_WORDS.notice.noRoom("unread", 1)).toMatch(
+        /On Start, choose/
+      )
+
+      runtime.dispatch({ type: "letGoChosen", letGo: "home" })
+      await until(
+        runtime,
+        (state) => state.notice === STUDIO_WORDS.letGo.left(1)
+      )
+      expect(runtime.getSnapshot().letGo).toBe("home")
+      expect(memory.audio.has("p1:t1")).toBe(false)
+    }
+  )
+
   it("is not chosen when the phone can't keep the choice, and says so", async () => {
     const memory = memoryProjectStore([held()])
     const runtime = await on(memory, null)
     runtime.dispatch({ type: "letGoChosen", letGo: "home" })
     await until(runtime, (state) => state.notice === STUDIO_WORDS.letGo.notKept)
-    expect(runtime.getSnapshot().letGo).toBeNull()
+    // Nothing was kept, and what is kept can't be read.
+    expect(runtime.getSnapshot().letGo).toBe("unread")
     await until(runtime, settledWrites)
     expect(memory.audio.has("p1:t1")).toBe(true)
   })

@@ -14,7 +14,7 @@
  * remount under `StrictMode` does.
  */
 
-import { assertNever, createListeners } from "@some-ui/core-utils"
+import { assertNever, createListeners, isRecord } from "@some-ui/core-utils"
 
 import type { ShelfFailure, ShelfItem, ShelfPort } from ".."
 import { keepWithoutReplacing, shelfFailureOf } from ".."
@@ -31,7 +31,7 @@ export type ShelfListState = {
   /** Kept bodies that failed the activity's check: removable, never played. */
   unreadable: ReadonlySet<string>
   /** The last row call that failed, for the learner to try again. */
-  rowError: { key: string; action: "read" | "remove" } | null
+  rowError: { key: string; action: "read" | "remove" | "changed" } | null
 }
 
 export type ShelfListEvent =
@@ -43,7 +43,7 @@ export type ShelfListEvent =
   | { type: "played" }
   | { type: "unreadable"; key: string }
   | { type: "removed"; key: string }
-  | { type: "rowFailed"; key: string; action: "read" | "remove" }
+  | { type: "rowFailed"; key: string; action: "read" | "remove" | "changed" }
 
 export const INITIAL_SHELF_LIST: ShelfListState = {
   listing: { status: "loading" },
@@ -160,7 +160,8 @@ export type ShelfList = ShelfRuntime<ShelfListState> & {
    * stopped.
    */
   replay(key: string, open: (body: unknown) => boolean): void
-  remove(key: string): void
+  /** Removes the row as it was shown when the learner chose it. */
+  remove(item: Pick<ShelfItem, "key" | "contentHash">): void
 }
 
 /** The list of what the learner kept. Lists on start, then only on a tap. */
@@ -203,7 +204,11 @@ export function createShelfList(shelf: ShelfPort): ShelfList {
       store.begin()
       store.apply({ type: "started" })
       list()
-      return store.end
+      const stop = shelf.subscribe?.(list)
+      return (): void => {
+        stop?.()
+        store.end()
+      }
     },
     retry: (): void => {
       if (store.run() === null) return
@@ -223,12 +228,20 @@ export function createShelfList(shelf: ShelfPort): ShelfList {
         () => inRun(run)({ type: "rowFailed", key, action: "read" })
       )
     },
-    remove: (key): void => {
+    remove: ({ key, contentHash }): void => {
       if (!startRow(key)) return
       const apply = inRun(store.run())
-      shelf.remove(key).then(
+      shelf.remove(key, contentHash).then(
         () => apply({ type: "removed", key }),
-        () => apply({ type: "rowFailed", key, action: "remove" })
+        (error: unknown) =>
+          apply({
+            type: "rowFailed",
+            key,
+            action:
+              isRecord(error) && error.reason === "changed"
+                ? "changed"
+                : "remove",
+          })
       )
     },
   }
@@ -284,7 +297,11 @@ export function createShelfKeeper(shelf: ShelfPort): ShelfKeeper {
     subscribe: store.subscribe,
     start: (): (() => void) => {
       store.begin()
+      // What is kept already is judged by the listing at the tap: a shelf
+      // that can change elsewhere is watched from now, so it is fresh.
+      const stop = shelf.subscribe?.(() => undefined)
       return (): void => {
+        stop?.()
         store.end()
         store.apply({ type: "stopped" })
       }

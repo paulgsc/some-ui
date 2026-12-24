@@ -56,6 +56,7 @@ const studio: StudioKeeping = {
     list: () => Promise.resolve([]),
     audio: () => Promise.resolve(null),
     friction: () => Promise.resolve([]),
+    letGoFriction: () => Promise.resolve(),
     subscribe: () => (): void => undefined,
   },
   timeLog: () => [],

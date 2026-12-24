@@ -7,11 +7,14 @@
 import { assertNever, localStorageOrNull } from "@some-ui/core-utils"
 
 import { ideasMoved } from "@/lib/idea-keeping"
+import { phoneJobs } from "@/lib/jobs"
 import { movesSignal } from "@/lib/moves"
+import { hunchOutbox } from "@/lib/shop-home/outbox"
 
 import { episodeNotesMoved, episodeNotesWaiting } from "./episode-notes"
 import { ideasRefused } from "./ideas"
 import { homeLink, pairing } from "./index"
+import { jobsLane } from "./jobs"
 import { laneRun } from "./lanes"
 import { practiceLane } from "./practice"
 import { rustRoundsLane } from "./rust-rounds"
@@ -26,6 +29,8 @@ export type RefusedKind =
   | "episodeNotes"
   | "videos"
   | "spans"
+  | "jobs"
+  | "hunches"
 
 const KINDS: ReadonlyArray<RefusedKind> = [
   "shelf",
@@ -33,15 +38,21 @@ const KINDS: ReadonlyArray<RefusedKind> = [
   "episodeNotes",
   "videos",
   "spans",
+  "jobs",
+  "hunches",
 ]
 
-/** Of `kind`, the ids of what is kept here that home didn't take. */
+/** Of `kind`, what is kept here that home didn't take, each by what no other of its kind is ever called. */
 function refusedOf(kind: RefusedKind): ReadonlyArray<string> {
   const storage = localStorageOrNull()
   const under = pairing()
   switch (kind) {
     case "shelf": {
-      return Object.keys(heldUnder(storage, under)?.refused ?? {})
+      // Its name can be another lesson's once it is removed, so its bytes'
+      // digest, the entry's first word, says which it is (#4343).
+      return Object.entries(heldUnder(storage, under)?.refused ?? {}).map(
+        ([key, digest]) => `${key} ${digest.split(" ")[0]}`
+      )
     }
     case "ideas": {
       return ideasRefused(storage, under)
@@ -57,13 +68,21 @@ function refusedOf(kind: RefusedKind): ReadonlyArray<string> {
     case "spans": {
       return spansRefused(storage, under)
     }
+    case "jobs": {
+      return phoneJobs()
+        .keeping.state()
+        .home.refused.map(({ id }) => id)
+    }
+    case "hunches": {
+      return hunchOutbox.refused()
+    }
     default: {
       return assertNever(kind)
     }
   }
 }
 
-const LANES = [practiceLane, voiceLane, rustRoundsLane]
+const LANES = [practiceLane, voiceLane, rustRoundsLane, jobsLane]
 const told = movesSignal()
 /** What was told this page load, by pairing, for a phone too full to keep it. */
 const toldHere = new Set<string>()
@@ -103,7 +122,7 @@ export const untoldIn = (
 
 /** Whether Settings, Home counts what home didn't take of `kind`. */
 export const isCountedAtHome = (kind: RefusedKind): boolean =>
-  kind !== "videos" && kind !== "spans"
+  kind !== "videos" && kind !== "spans" && kind !== "hunches"
 
 /** The person put the notice away. */
 export function toldRefused(): void {

@@ -55,7 +55,7 @@
  * 1. each event in `homeOutbox`, once (`PUT /jobs/events/:id`, the event as
  *    the body). Home answers with the event it holds; a `409` (another event
  *    under that id) or a `422` (an event it won't take, with why) is a
- *    refusal, kept on the phone and not sent again;
+ *    refusal, kept on the phone and not sent again until home changes (RFA1);
  * 2. what home holds that the log lacks, merged in by event id, from home's
  *    whole record (`GET /jobs`) every exchange (TP1, #4048): what another
  *    phone recorded, and the outcomes the mail pass read from mail (#3789),
@@ -69,7 +69,7 @@
  *    by id and carries no audio; each note goes home by the voice lane
  *    (LA13), and the run reads what home heard in it (paulgsc/server#596).
  *    A `200` records the file shared and arrived; a `422` is a refusal,
- *    kept by name and the file never filed again; a `409` is a name home
+ *    kept by name and the file not filed again until home changes; a `409` is a name home
  *    holds another file under, another phone's (TP1), noted as taken, and
  *    the next exchange files under the day's next name;
  * 2¾. whether home should tell this phone of each kind of notice, the

@@ -218,6 +218,35 @@ describe("reading a day's reflections", () => {
     expect(read).not.toContain("transcript/transcript-restored-1.json")
   })
 
+  it("answers the last hearing of one, whatever order its hearings are listed in (RPL1)", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("no")))
+    const orders = (of: ReadonlyArray<number>): Array<Array<number>> =>
+      of.length === 0
+        ? [[]]
+        : of.flatMap((n) =>
+            orders(of.filter((each) => each !== n)).map((rest) => [n, ...rest])
+          )
+    for (const hearings of [[1], [2, 10], [1, 2, 10], [1, 2, 9, 10]])
+      for (const order of orders(hearings)) {
+        const { due } = await readDay(
+          mailboxOf({
+            ...FOLDERS,
+            transcript: [
+              ...[1, 2, 3].map((n) =>
+                heard(`other-${n}`, "2027-w02:RR-101", "Another's.")
+              ),
+              ...order.map((n) => heard(`a-${n}`, REF, `Hearing ${n}.`)),
+            ],
+          }),
+          DUE
+        )
+        expect(
+          due.map(({ said }) => said),
+          order.join()
+        ).toEqual([`Hearing ${Math.max(...hearings)}.`])
+      }
+  })
+
   it("still leaves it to reply to when the published file isn't there, or can't be reached", async () => {
     const host = vi
       .fn<() => Promise<Response>>()

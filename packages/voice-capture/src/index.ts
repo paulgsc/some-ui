@@ -93,6 +93,7 @@ export type {
 export {
   discards,
   initialTakePattern,
+  isSoundless,
   ON_PHONE,
   stepTakePattern,
   ONE_TAKE,

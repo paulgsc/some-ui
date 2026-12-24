@@ -1051,7 +1051,8 @@ happen; these recordings are how the app finds out when it was.
   going to be followed is when the reason is freshest, so the answer is one
   tap from the notification instead of a dismissal.
 
-Both land on `/soundbites?say=…`, which opens the microphone on arrival.
+Both land on `/soundbites?say=…`, which opens the microphone on arrival,
+or says there is no place for another while six wait for home.
 Tap again to keep it. There is nothing to type, choose or confirm, and a
 row of sentence starters ("Too tired", "No time today", "The app got in the
 way" …) is there for the moment the mind goes blank.
@@ -1070,9 +1071,10 @@ person only ever supplies the why.
 - A take stops itself, and is kept, at **one minute**. The ring around the
   button shows the minute running out, amber for the last ten seconds.
   Under a second is a stray tap, and not kept.
-- The phone keeps **six**. A seventh never waits on a decision: it replaces
-  the oldest, unless the person marked another to replace instead (before,
-  during or never). The cap is enforced in the same IndexedDB transaction
+- The phone keeps **six**. A seventh replaces one home already has, or one
+  deleted: the one the person marked, or else a deleted one, one set aside,
+  an earlier take, then the oldest. While none may go, none is started, and
+  the page says why (SBF1). The cap is enforced in the same IndexedDB transaction
   as the write.
 - A take cut short from outside (the screen off, the app backgrounded, the
   page left) is kept up to that point, not lost.

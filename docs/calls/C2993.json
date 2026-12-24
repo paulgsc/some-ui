@@ -1,0 +1,21 @@
+{
+  "id": "C2993",
+  "made": "2026-12-24",
+  "by": "claude",
+  "paths": [
+    "some-ui:.github/workflows/pr.yml",
+    "some-ui:apps/www/tests/ui-fit"
+  ],
+  "chose": "Node CI / e2e stays one job and is made faster: the ui-fit specs run on a Playwright worker per core instead of one, and the frame fixtures (CF1, EF1, EF2) generate their inputs once per spec instead of once per input drawn. Only the HyperFrames renders (motion) leave it, for a job of their own that starts with the install and no affected build.",
+  "options": [
+    "Fix the two causes in the one job, and give the motion renders a runner of their own (chosen)",
+    "Shard the ui-fit specs over two to four jobs, each with its own setup and page build",
+    "Fix the two causes and leave the motion renders in the job"
+  ],
+  "gray": "The runner pool is shared and often queued, so a new job costs others a wait. Shards would each pay about two minutes of setup again. The motion renders, left in, would add about seven minutes to a third of the job's runs; run beside other work on one machine, their byte comparison would be made on a busy runner. No check or earlier decision weighs a PR's wait against runner minutes.",
+  "undo": "Move node-motion's step back into node-e2e with an `if:` on `motion`, delete the node-motion job and its two CI Gate entries, and restore node-e2e's `if:` and the CD1 test. Drop `--workers=100%` from the ui-fit step's two runs and www's `test:ui-fit`. The fixtures can stay as they are.",
+  "refs": [
+    "#3974",
+    "#2724"
+  ]
+}
