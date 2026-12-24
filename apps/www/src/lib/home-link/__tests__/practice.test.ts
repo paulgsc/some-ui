@@ -293,6 +293,7 @@ beforeAll(async () => {
     atHome: (next): void => {
       fakes.bitesHeld.push(next)
     },
+    keptWhere: (): void => undefined,
     audioFrom: () => undefined,
   })
   homeLink()
@@ -608,6 +609,7 @@ describe("Practice's lane, for HF5's records", () => {
         letGoHeldTakes: () => Promise.resolve(0),
         letGoDeletedTakes: () => Promise.resolve(0),
         letGo: () => "home",
+        keeps: () => undefined,
         atHome: (): void => undefined,
         waitingIds: () => [],
         letGoOnDrive: () => Promise.resolve(0),

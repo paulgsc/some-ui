@@ -19,7 +19,7 @@ import { fakeClock } from "@/test-support/fake-clock"
 import type { GameBites } from "@/lib/game-bites/runtime"
 import { createGameBites, RETRY_MS } from "@/lib/game-bites/runtime"
 import { deletedHere, noteDeleted } from "@/lib/home-link/deleted-here"
-import { voiceLane } from "@/lib/home-link/voice"
+import { gameKept, voiceLane } from "@/lib/home-link/voice"
 import { copyRunning } from "@/lib/home-link/voice-copy"
 import { letGoDeleted } from "@/lib/home-link/voice-let-go"
 import { sendVoice } from "@/lib/home-link/voice-run"
@@ -275,6 +275,38 @@ it("GWB30: one saved on the shelf goes home after a relaunch, its saved copy wit
   await settle()
   expect(again.store.places()).toMatchObject([{ kind: "home-holds" }])
   expect(again.store.ready()).toEqual([])
+})
+
+it("tells the game's rows whether the sound of a bite home holds is still here, not its stamp (#4348)", async () => {
+  const phone = device({ audio: false, storage: false })
+  const page = open(phone)
+  await page.say("b1")
+  expect(gameKept.getSnapshot()("b1").here).toBe(true)
+  page.clock.pass(HOLD_MS)
+  await page.run()
+  const leaves = phone.bites.delete.bind(phone.bites)
+  phone.bites.delete = (): never => {
+    throw new Error("blocked")
+  }
+  let told = 0
+  const stop = gameKept.subscribe(() => {
+    told += 1
+  })
+  expect(await page.store.letGo(new Set(["b1"]))).toBe(false)
+  const kept = gameKept.getSnapshot()
+  expect(kept("b1")).toMatchObject({ kept: { place: "home" }, here: true })
+  expect(gameKept.getSnapshot()).toBe(kept)
+  phone.bites.delete = leaves
+  told = 0
+  expect(await page.store.letGo(new Set(["b1"]))).toBe(true)
+  expect(told).toBeGreaterThan(0)
+  expect(gameKept.getSnapshot()("b1").here).toBe(false)
+  stop()
+  // Not known until a new page load has read its shelf.
+  open(phone, fakeClock(T0 + 2 * HOLD_MS))
+  expect(gameKept.getSnapshot()("b1").here).toBeNull()
+  await settle()
+  expect(gameKept.getSnapshot()("b1").here).toBe(false)
 })
 
 it("GWB30: closing its Undo is enough: the lane is told there is something to send", async () => {

@@ -757,8 +757,8 @@ the header, and Settings → Home, say what is kept where, what waits, and how
 the last send went, with **Send now** for what waits.
 
 - **Sessions** go as their records (plan, status and times), finished ones
-  only; their stops and soundbites stay on the phone, and their written
-  reflections go as their own part (below). Each is created on home once, and
+  only; their stops stay on the phone, and their soundbites and written
+  reflections go as parts of their own. Each is created on home once, and
   the phone keeps a receipt of what home made. A session that moved on since
   its copy (renamed, say) has home's copy patched to match. Nothing on home
   is deleted, and the drain lets nothing go.
@@ -1071,18 +1071,19 @@ person only ever supplies the why.
 - A take stops itself, and is kept, at **one minute**. The ring around the
   button shows the minute running out, amber for the last ten seconds.
   Under a second is a stray tap, and not kept.
-- The phone keeps **six**. A seventh replaces one home already has, or one
-  deleted: the one the person marked, or else a deleted one, one set aside,
-  an earlier take, then the oldest. While none may go, none is started, and
+- The phone keeps **six**. A seventh replaces one home already has in full,
+  its sound and what's noted with it, or one deleted: the one the person
+  marked, or else a deleted one, one set aside, an earlier take, then the
+  oldest. While none may go, none is started, and
   the page says why (SBF1). The cap is enforced in the same IndexedDB transaction
   as the write.
 - A take cut short from outside (the screen off, the app backgrounded, the
   page left) is kept up to that point, not lost.
 
-**Where they live:** the WebView's IndexedDB (`some-ui.soundbites`), on the
-phone only, as Opus in WebM at 32 kbps (at most 4 KB a second, about a quarter
-of a megabyte for a full minute). Not the device backend's SQLite: they are
-not `file_host` data and no server route exists for them.
+**Where they live:** the WebView's IndexedDB (`some-ui.soundbites`), as
+Opus in WebM at 32 kbps (at most 4 KB a second, about a quarter of a megabyte
+for a full minute), each one's sound only until home holds it and its record
+(LG1). Not the device backend's SQLite.
 
 **Only the APK carries it.** `@some-ui/soundbites` is the first workspace of
 the `apk` build audience (`packages/some-vite-config/AUDIENCES.md`): only the
@@ -1109,8 +1110,7 @@ for it (LG1, HF1 #2176).
 goes through `@capacitor/filesystem` and `@capacitor/share`: neither adds a
 permission or an exported component (their manifests are empty, checked
 2026-10-07 at 8.1.4 and 8.0.3), and the share plugin hands files out through
-the template's `FileProvider`, already in `AndroidManifest.xml`. Not done:
-the home server receiving soundbites itself.
+the template's `FileProvider`, already in `AndroidManifest.xml`.
 
 ## Speech
 

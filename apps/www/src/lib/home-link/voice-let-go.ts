@@ -81,6 +81,7 @@
  * interview take leaves as every recording does, open week or closed, and one
  * home let go of at its week's close leaves too (IA2, `./went-at-close`).
  */
+import type { Keeps } from "@some-ui/core-utils"
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 
 import type { Stands } from "@/lib/audio-leaves"
@@ -178,10 +179,7 @@ const LETS_GO: Readonly<Record<VoiceOf, LetsGo>> = {
     await soundbiteKeeping()?.store.letGoOnHome(both, stands)
   },
   jobs: (homeHolds) => Promise.resolve(phoneJobs().letGo(homeHolds)),
-  scene: (homeHolds, stands) => {
-    phoneSceneVoice().letGo(homeHolds, stands)
-    return Promise.resolve()
-  },
+  scene: (homeHolds, stands) => phoneSceneVoice().letGo(homeHolds, stands),
   game: (homeHolds, stands) => phoneGameBites().letGo(homeHolds, stands),
 }
 
@@ -351,7 +349,48 @@ export function letGoHeld(): void {
     !Object.keys(phoneVoiceHome().getSnapshot().lost ?? {}).some((id) =>
       holds.has(id)
     )
-  for (const of of VOICE_OFS) LETS_GO[of](holds, stands).catch(reported)
+  for (const of of VOICE_OFS) {
+    // Not of a kind with a store still to open: its copies weren't tried.
+    const all = readyToLetGo(of)
+    // Read as this starts: one whose record home gets meanwhile isn't said to
+    // have stayed.
+    const record = of === "soundbite" ? notesAtHome(of) : null
+    void LETS_GO[of](holds, stands)
+      .catch(reported)
+      .then(() => {
+        if (all && stands())
+          ended.set(
+            of,
+            record === null
+              ? holds
+              : new Set([...holds].filter((id) => record(id) === "held"))
+          )
+      })
+  }
+}
+
+/** What home held whole as each kind's last let-go began, once it has ended. */
+const ended = new Map<VoiceOf, ReadonlySet<string>>()
+
+/**
+ * The rule that keeps a copy of a recording home has on this phone (#4348):
+ * `keeps`, where its store has one; a soundbite's record, until home has that
+ * too (SBP1); else none, since it leaves on its own (LG1). Null once a let-go that knew home had it has ended, as read here,
+ * before the copies are: one listed after that should have left.
+ */
+export function keptHereBy(): (note: {
+  readonly of: VoiceOf
+  readonly id: string
+  readonly keeps?: Keeps
+}) => Keeps | null {
+  const over = new Map(ended)
+  return ({ of, id, keeps }) => {
+    if (keeps !== undefined) return keeps
+    // A soundbite's audio waits for home to have its record too.
+    if (of === "soundbite" && notesAtHome("soundbite")(id) !== "held")
+      return "noted"
+    return over.get(of)?.has(id) === true ? null : "leaving"
+  }
 }
 
 /**

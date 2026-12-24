@@ -1286,6 +1286,76 @@ describe("createGameBites", () => {
     }
   )
 
+  it("tells its readers whether a bite home holds is still here once its let-go ends, done or failed (#4348)", async () => {
+    const clock = world()
+    const shelf = memoryShelf()
+    const { remove } = shelf
+    shelf.remove = (): Promise<void> => Promise.reject(new Error("blocked"))
+    const store = createGameBites({
+      storage: memoryStorage(),
+      shelf,
+      ...clock.ports,
+    })
+    await store.keep(bite("b1"), new Blob(["x"]))
+    await store.release("b1")
+    await clock.advance(1)
+    let told: boolean | null = null
+    store.subscribe(() => {
+      told = store.shelved("b1")
+    })
+    expect(await store.letGo(new Set(["b1"]))).toBe(false)
+    expect(told).toBe(true)
+    shelf.remove = remove
+    expect(await store.letGo(new Set(["b1"]))).toBe(true)
+    expect(told).toBe(false)
+  })
+
+  it("tells its readers when a let-go is the first to read the shelf, with nothing left on it (#4348)", async () => {
+    const clock = world()
+    const storage = memoryStorage()
+    const shelf = memoryShelf()
+    const before = createGameBites({ storage, shelf, ...clock.ports })
+    await before.keep(bite("b1"), new Blob(["x"]))
+    await before.release("b1")
+    await clock.advance(1)
+    expect(await before.letGo(new Set(["b1"]))).toBe(true)
+    // The launch's own read fails.
+    const { ids } = shelf
+    shelf.ids = (): Promise<never> => Promise.reject(new Error("blocked"))
+    const store = createGameBites({ storage, shelf, ...clock.ports })
+    await clock.advance(1)
+    expect(store.shelved("b1")).toBeNull()
+    shelf.ids = ids
+    let told: boolean | null = null
+    store.subscribe(() => {
+      told = store.shelved("b1")
+    })
+    await store.letGo(new Set(["b1"]))
+    expect(told).toBe(false)
+  })
+
+  it("tells its readers at launch what its shelf says, though the leftovers it brings back read it first (#4348)", async () => {
+    const clock = world()
+    const storage = memoryStorage()
+    const shelf = memoryShelf()
+    const before = createGameBites({ storage, shelf, ...clock.ports })
+    await before.keep(bite("b1"), new Blob(["x"]))
+    await before.release("b1")
+    await clock.advance(1)
+    expect(await before.letGo(new Set(["b1"]))).toBe(true)
+    // A note whose clear was cut short: recovery reads the shelf for it.
+    storage.map.set("some-ui:game-bites.keeping", JSON.stringify([bite("b1")]))
+    const store = createGameBites({ storage, shelf, ...clock.ports })
+    let told: boolean | null = null
+    store.subscribe(() => {
+      told = store.shelved("b1")
+    })
+    expect(store.shelved("b1")).toBeNull()
+    await vi.waitFor(() => {
+      expect(told).toBe(false)
+    })
+  })
+
   it("HP1: a phone paired anew while the shelf is read lets nothing go on the home before's word", async () => {
     const clock = world()
     const shelf = memoryShelf()

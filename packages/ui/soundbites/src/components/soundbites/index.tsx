@@ -45,7 +45,7 @@ import {
 import type { TakeRowView } from "@some-ui/voice-capture"
 import { takeItemView } from "@some-ui/voice-capture"
 import { describeContext, formatWhen } from "@soundbites/lib/format"
-import { atHomeNow, homeHeld, homeLacks } from "@soundbites/lib/home-held"
+import { atHomeNow, homeHeld, whereKept } from "@soundbites/lib/home-held"
 import type { SoundbiteSituation } from "@soundbites/lib/machine"
 import { noRoomFor } from "@soundbites/lib/no-room"
 import { phonePorts } from "@soundbites/lib/phone"
@@ -166,7 +166,7 @@ export const Soundbites = ({
   const bites = new Map((kept ?? []).map((bite) => [bite.id, bite]))
   const view = takeItemView(
     take,
-    patternTakes(kept ?? [], atHome, homeLacks),
+    patternTakes(kept ?? [], whereKept, held),
     SOUNDBITE_ITEM,
     pattern.options
   )
@@ -268,7 +268,7 @@ export const Soundbites = ({
       <section aria-labelledby="kept-soundbites" className="space-y-3">
         <div className="flex items-baseline justify-between gap-3">
           <h2 id="kept-soundbites" className="text-base font-semibold">
-            On this phone
+            {WORDS.heading}
           </h2>
           {/* Only a count that was read: before a read succeeds (or when
               it failed) there is no number to show, and 0 would say empty.
@@ -288,7 +288,7 @@ export const Soundbites = ({
             <span className="text-foreground font-medium">
               {formatWhen(unpicked.recordedAt, now)}
             </span>
-            {WORDS.whichGoes[replacedBy(unpicked, held, homeLacks)]}.
+            {WORDS.whichGoes[replacedBy(unpicked, held, whereKept)]}.
           </p>
         )}
 

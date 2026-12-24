@@ -88,7 +88,7 @@ test.describe("the interview week fits the phone", () => {
       await expect(card.getByText(/ \/ 3:00$/)).toBeVisible()
       await page.waitForTimeout(1_500)
       await card.locator("[data-take]").click()
-      await expect(card.getByText(/going home/)).toBeVisible()
+      await expect(card.getByText(/goes home on its own/)).toBeVisible()
 
       await page.getByRole("link", { name: "The question" }).click()
       await page.getByRole("link", { name: "Questions" }).click()

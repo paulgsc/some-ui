@@ -8,7 +8,7 @@ import { searchOfView } from "@some-ui/shared"
 import { expect, it } from "vitest"
 
 import { recordingsView } from "@/lib/my-data/collection"
-import { viewOf } from "@/lib/phone-room/model"
+import { PLACES_HERE, viewOf } from "@/lib/phone-room/model"
 
 const read = (search: Record<string, unknown>): unknown => {
   const { validateSearch } = Route.options
@@ -17,12 +17,18 @@ const read = (search: Record<string, unknown>): unknown => {
 }
 
 it("keeps every word What fills this phone's links say", () => {
-  for (const place of [null, "phone", "going", "refused", "home"] as const) {
+  for (const place of [null, ...PLACES_HERE]) {
     const view = viewOf("lens", place)
     const { kind: _kind, ...search } = searchOfView(view)
     expect(read(search)).toEqual(search)
     expect(recordingsView("lens", { ...search })).toEqual(view)
   }
+})
+
+it("opens what home didn't take, as the notice over any screen says it (C2915)", () => {
+  const view = { filter: "refused" } as const
+  expect(read(searchOfView(view))).toEqual({ show: "refused" })
+  expect(recordingsView(null, { show: "refused" }).filter).toBe("refused")
 })
 
 it("leaves out what names nothing", () => {

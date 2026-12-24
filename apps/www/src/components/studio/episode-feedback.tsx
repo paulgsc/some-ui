@@ -9,7 +9,14 @@
  */
 import type { JSX, ReactNode } from "react"
 import { useEffect, useState, useSyncExternalStore } from "react"
-import { dayOf, listed } from "@some-ui/core-utils"
+import type { HomeWord } from "@some-ui/core-utils"
+import {
+  dayOf,
+  listed,
+  placeOf,
+  placeSaid,
+  placeWhy,
+} from "@some-ui/core-utils"
 import {
   Button,
   Notice,
@@ -232,8 +239,8 @@ export const EpisodeNote = ({
   )
 }
 
-/** Where one note is, as home's list or the phone's last word from home says. */
-type Place = (note: Note) => string
+/** What home has said of a note. */
+type Word = (note: Note) => HomeWord
 
 /**
  * What the page says of home, above the notes, when it can't list them all:
@@ -271,26 +278,27 @@ export const FeedbackNotes = ({ none }: { none: string }): JSX.Element => {
   const answered = notesAnswered()
   const storedAt =
     home.data?.kind === "read" ? home.data.storedAt : new Map<string, string>()
-  // oxlint-disable-next-line react/purity -- the clock read at render on purpose; Oxlint's port counts `new Date()`, which eslint-plugin-react-hooks did not (C2193)
-  const today = dayOf(new Date())
-  const place: Place = ({ id, feed }) => {
+  const word: Word = ({ id, feed }) => {
     const at = storedAt.get(id)
-    if (at !== undefined) return WORDS.onHome(at, today)
+    if (at !== undefined) return { says: "has", since: at }
     // Not known yet: never said as only on this phone (PO1).
-    if (answered === null) return WORDS.notKnown
-    if (answered.held.has(id)) return WORDS.onHomeSent
-    if (answered.refused.has(id)) return WORDS.notTaken
+    if (answered === null) return { says: "unread" }
+    // Home read it back when it was sent; its list wasn't read just now.
+    if (answered.held.has(id)) return { says: "has", since: null }
+    if (answered.refused.has(id)) return { says: "refused", because: null }
+    const kind = home.data?.kind
+    if (kind === "unpaired") return { says: "not-yet", until: "paired" }
     const waits =
-      home.data?.kind === "older" ||
+      kind === "older" ||
       (home.data?.kind === "read" && home.data.notYet.has(feed))
-    return waits ? WORDS.waits : WORDS.onPhone
+    return waits ? { says: "not-yet", until: "newer-home" } : { says: "going" }
   }
   const line = homeLine(home.data, home.error, notes)
   return (
     <>
       <p className="text-muted-foreground text-sm">{WORDS.kept}</p>
       {line !== null && <p className="text-sm">{line}</p>}
-      <FeedbackList notes={notes} place={place} />
+      <FeedbackList notes={notes} word={word} />
     </>
   )
 }
@@ -317,16 +325,30 @@ const NoteCard = ({
     </div>
   )
 
+/** Where a note is: this phone keeps every one (`HOME_KINDS`' `episodeNotes`). */
+const NotePlace = ({ word }: { word: HomeWord }): JSX.Element => {
+  const place = placeOf(word, true, () => "every")
+  // oxlint-disable-next-line react/purity -- the clock read at render on purpose; Oxlint's port counts `new Date()`, which eslint-plugin-react-hooks did not (C2193)
+  const today = dayOf(new Date())
+  const why = placeWhy(place, (at) => WORDS.day(at, today))
+  return (
+    <span className="text-muted-foreground text-xs">
+      {placeSaid(place)}
+      {why === null ? null : ` · ${why}`}
+    </span>
+  )
+}
+
 /**
  * Every note, newest first, each opening its episode at its moment (EDGES,
  * #3981), as a take's row in My data does (C2701).
  */
 export const FeedbackList = ({
   notes,
-  place,
+  word,
 }: {
   notes: ReadonlyArray<Note>
-  place: Place
+  word: Word
 }): JSX.Element => (
   <ul className="flex flex-col gap-2">
     {[...notes].reverse().map((note) => (
@@ -351,7 +373,7 @@ export const FeedbackList = ({
               {WORDS.spoken}
             </span>
           )}
-          <span className="text-muted-foreground text-xs">{place(note)}</span>
+          <NotePlace word={word(note)} />
         </NoteCard>
       </li>
     ))}

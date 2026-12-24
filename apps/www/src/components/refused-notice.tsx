@@ -31,7 +31,7 @@ export const RefusedNotice = (): JSX.Element | null => {
     <Notice tone="warning" onDismiss={told}>
       {REFUSED.notice(n)}{" "}
       <RecordingsRoute
-        view={{ filter: null, picks: { place: "refused" } }}
+        view={{ filter: "refused" }}
         className="font-medium underline"
       >
         {REFUSED.see(n)}

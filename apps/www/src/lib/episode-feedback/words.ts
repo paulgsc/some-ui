@@ -68,17 +68,8 @@ export const FEEDBACK_WORDS = {
   onThis: (n: number): string => `${counted(n, "note")} on this episode`,
   /** Where every note is kept, on the Feedback page. */
   kept: "Every note stays on this phone, and each goes home on its own while the phone is paired.",
-  /** One note's place, by what home last said of it. */
-  onHome: (storedAt: string, today: string): string =>
-    `On home since ${dayWords(storedAt, today)}`,
-  /** Home read it back when it was sent; its list wasn't read just now. */
-  onHomeSent: "On home",
-  onPhone: "On this phone; it goes home on its own while paired",
-  /** Its feed's notes home doesn't keep yet. */
-  waits: "On this phone; it goes home once home runs a newer version",
-  notTaken: "Home didn't take this note, so it stays on this phone",
-  /** While the phone is still reading whether it's paired with home. */
-  notKnown: "On this phone; whether home has it too isn't known yet",
+  /** The day home stored a note, as its place says since when. */
+  day: dayWords,
   /** Why the page says nothing of home. */
   home: {
     unpaired: "This phone isn't paired with home, so the notes are only here.",
