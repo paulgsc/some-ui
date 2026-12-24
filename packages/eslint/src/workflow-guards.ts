@@ -45,6 +45,8 @@
 //
 // Turbo filters (EXB1): no line builds what depends on a folder's packages.
 //
+// Cache requests (CRL1): a step that caches uses `actions/cache`.
+//
 // Deliberately lexical, like test-layout.ts: a YAML parser would need an
 // install for a check that otherwise runs on bare Node. So each rule accepts a
 // closed shape and fails the rest, rather than listing shapes it rejects.
@@ -128,6 +130,12 @@ export type WorkflowViolation =
       readonly file: string
       readonly line: number
       readonly key: string
+    }
+  | {
+      readonly kind: "cacheAction"
+      readonly file: string
+      readonly line: number
+      readonly action: string
     }
   | {
       readonly kind: "retentionTrigger"
@@ -533,12 +541,66 @@ export function findCacheViolations(
   for (const { start, keyColumn, body } of stepsUsing(lines, CACHE_STEP)) {
     const found = withValue(body, keyColumn, "key")
     const key = found.shape === "value" ? found.value : ""
-    // A pattern family (the Nix store) is written by an action, never a step.
-    if (!cacheFamily(literalKeyPrefix(key), CACHE_FAMILIES)?.prefix) {
+    if (!cacheFamily(literalKeyPrefix(key), CACHE_FAMILIES)) {
       violations.push({ kind: "cacheUndeclared", file, line: start + 1, key })
     }
   }
   return violations
+}
+
+/**
+ * **CRL1: no job spends the cache requests every other job needs.**
+ * GitHub answers 1,500 cache downloads a minute for the whole repository and
+ * refuses the rest with a 429, which `actions/cache` reports as "not found".
+ * magic-nix-cache-action asked once or twice for each Nix store path, some
+ * 300 a job, so on 2026-12-24 the résumé's fonts were refused with it and
+ * fetched from a busy host that failed good pull requests (#4396).
+ * - _Family:_ each workflow and composite action × the caching action it names
+ *   × how the step is written (block, flow, quotes).
+ * - _Proof:_ this check, over every tracked workflow file, and its tests: an
+ *   action with "cache" in its name is `actions/cache`, whose step asks for
+ *   one entry however many files it holds, or one in this repository. A
+ *   `uses` whose reference is not whole on its own line fails too.
+ * - _Tolerance:_ an action that caches under another name, and Docker's
+ *   `type=gha`, which asks for each layer of the www image, are not read.
+ *   Nor is a `uses` in a flow mapping on a line that does not open one, or
+ *   written as an explicit `? uses` key.
+ */
+const USES_LINE =
+  /^\s*(?:-\s+)*(?:(?:[\w"'-]+:\s+)?(?:&\S+\s+)?[[{]|["']?uses\b)/
+const USES_KEY =
+  /(?:^|[\s{,[])(?:["']uses["']\s*:|uses\s*:(?=\s|$))\s*([^\s,}]*)/g
+// A whole reference: `owner/repo…@ref`, `./path` or `docker://…`, quoted or not.
+const REFERENCE =
+  /^(["']?)((?:\.\/|docker:\/\/)[^"']+|[\w.-]+\/[\w./-]+@[^"']+)\1$/
+
+export function findCacheActionViolations(
+  file: string,
+  text: string
+): Array<WorkflowViolation> {
+  return text.split(/\r?\n/).flatMap((line, index) => {
+    const code = line.replace(/(?:^|\s)#.*$/, "")
+    if (!USES_LINE.test(code)) return []
+    return [...code.matchAll(USES_KEY)].flatMap((match) => {
+      const value = match[1] ?? ""
+      const action = REFERENCE.exec(value)?.[2]?.split("@")[0]
+      const allowed =
+        action !== undefined &&
+        (action.startsWith("./") ||
+          !/cache/i.test(action) ||
+          /^actions\/cache(?:\/|$)/i.test(action))
+      return allowed
+        ? []
+        : [
+            {
+              kind: "cacheAction" as const,
+              file,
+              line: index + 1,
+              action: action ?? value,
+            },
+          ]
+    })
+  })
 }
 
 const INSTALL = /\bpnpm\b[^#]*\binstall\b/
@@ -1015,6 +1077,9 @@ export function describeWorkflowViolation(v: WorkflowViolation): string {
     }
     case "cacheUndeclared": {
       return `${v.file}:${v.line}: caches under key "${v.key}", whose literal prefix no family in packages/eslint/src/retention.ts declares. Add it to CACHE_FAMILIES with its scope and keep.`
+    }
+    case "cacheAction": {
+      return `${v.file}:${v.line}: uses "${v.action}", a caching action other than \`actions/cache\` or a reference this check can't read on one line. An action that keeps an entry per item can spend the repository's 1,500 cache requests a minute, and then every job's caches are refused (CRL1). Use \`actions/cache\`, one entry for the whole folder.`
     }
     case "retentionTrigger": {
       return `${v.file}: its workflow_run list does not name "${v.workflow}", which uploads a family kept across runs, so a new copy would not prune the old at once. Add it.`

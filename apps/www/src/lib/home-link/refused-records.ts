@@ -172,10 +172,6 @@ export const untoldIn = (
     return found === undefined ? [] : [[kind, Number(found.split(":")[1])]]
   })
 
-/** Whether Settings, Home counts what home didn't take of `kind`. */
-export const isCountedAtHome = (kind: RefusedKind): boolean =>
-  kind !== "videos" && kind !== "spans" && kind !== "hunches"
-
 /**
  * How many marks of being told are kept, the newest: at 60 to 150 characters
  * each, under 75,000 in all. One is written for each thing home didn't take,
