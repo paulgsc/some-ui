@@ -11,24 +11,28 @@
  *   the episode, and the backgrounds `--backgrounds` holds, `pic` and
  *   `promo` by name (`podcast/backgrounds` on Drive and its `index.json`,
  *   `@some-ui/video-render`'s `backgroundOf`);
- * - the cast stands in every scene, framed as the scene asks
- *   (`castFraming`, #3994), floating as corner bubbles over a card or a
- *   picture (C1485), and the owner's words are tinted by the words that
- *   name a feeling.
+ * - the cast is on screen for a reason (`castReasons`, C2966): each one's
+ *   first line, an exchange between the two, or a place in what is shown that
+ *   the script has them point at; otherwise the card has the screen. Tin Bird
+ *   has no captions (C2965), only a subtitle file beside the video, and the
+ *   owner's words are tinted by the words that name a feeling.
  *
- * With `--guide` (#2980), the video is an explainer's: the cast is there only
- * in the opening and in a question, the agent's sparrow line is the copy of
- * the owner's voice, so Mochi says it, and a `walk` card shows the app.
+ * With `--guide` (#2980), the script is an explainer's: its sparrow line is
+ * the copy of the owner's voice, so Mochi says it.
  *
  * The record it cuts is made from the script: the owner's green light and
  * tint approval stand in for the owner's own, given before it is run.
  *
- *   pnpm --filter www record:conversation-script --episode <episode.json> --script <script.json> --takes <dir> --lines <dir> --out <dir> --stage podcast
+ *   pnpm --filter www record:conversation-script --episode <episode.json> --script <script.json> --takes <dir> --lines <dir> --out <dir> --review <review.json> --stage podcast
  *   pnpm --filter www record:conversation-script --episode <episode.json> --script <script.json> --backgrounds <dir> --out <dir> --stage video [--cut landscape] [--guide] --dist out/stage
+ *
+ * The podcast stage takes the script's review (`review:essay`), and lays
+ * nothing without one that clears it (C2986).
  *
  * `--episode` is what the episode names of itself (`EpisodeSchema`), and
  * `--takes` the owner's takes (`<take>.m4a`, heard in
- * `<takes>/../work/<take>.heard.json`). Needs `ffmpeg` and `ffprobe`.
+ * `<takes>/../work/<take>.heard.json`). The video stage leaves `<cut>.mp4` and
+ * `<cut>.srt`, every voice's words for a viewer who turns subtitles on. Needs `ffmpeg` and `ffprobe`.
  */
 
 import { execFileSync } from "node:child_process"
@@ -36,34 +40,56 @@ import { existsSync, readFileSync } from "node:fs"
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { basename, dirname, join, resolve } from "node:path"
 import { parseArgs } from "node:util"
-import { logLineProblem, MOST_LOG_LINES } from "@some-ui/burn-ins"
+import {
+  logLineProblem,
+  MOST_LOG_LINES,
+  pointFrom,
+  pointTilts,
+  subtitles,
+} from "@some-ui/burn-ins"
 import { assertNever } from "@some-ui/core-utils"
 import type { HostCharacter } from "@some-ui/styles/brand/host"
 import {
   aligned,
+  asks,
   backgroundOf,
+  bareVoiceProblems,
+  CAPTIONED,
   captureLines,
+  castReasons,
   chapterSteps,
   conditionTake,
   conversationCutLists,
   ConversationEventSchema,
-  castFraming,
+  castDuring,
+  castFramings,
+  castRhythm,
+  CUT_FRAMES,
+  CUT_LAYOUTS,
   CUTS,
   DEFAULT_CONDITIONING,
-  framedBeats,
-  framedScene,
+  foldChapters,
   heardTurnTakes,
+  isCasts,
   journeySteps,
   laidPodcast,
+  linesInVideo,
+  movesFor,
   parseBackgrounds,
   pngSize,
+  POINTED_LAYOUT,
+  pointedWord,
   replayConversation,
+  SAID_BY,
   shownWords,
   silenceBefore,
   spanWords,
+  stageScript,
   turnFile,
   turnWords,
   turnWordsFile,
+  unsaidPoint,
+  voiceOfLine,
   WalkFileSchema,
   walkPictureProblem,
   walkSlice,
@@ -74,12 +100,14 @@ import type {
   Backgrounds,
   BurnIn,
   CastFraming,
+  CastReason,
   ConversationTurn,
   CutList,
   MadeTurn,
   PodcastVersion,
   Rests,
   Shot,
+  StagedScript,
   TimedWord,
   TurnCard,
   TurnPicture,
@@ -97,17 +125,18 @@ import { fail, here, jsonOr, runCommand } from "./command"
 import { conversationSeries, renderConversationCuts } from "./conversation-cuts"
 import {
   EpisodeSchema,
+  HeardSchema,
   id,
   readAs,
   ScriptSchema,
 } from "./conversation-script-schema"
 import type {
   Chapter,
-  ChapterSchema,
   Episode,
   ScriptCard,
   Turn,
 } from "./conversation-script-schema"
+import { reviewed } from "./review-gate"
 
 const { values } = parseArgs({
   options: {
@@ -115,14 +144,12 @@ const { values } = parseArgs({
     script: { type: "string" },
     takes: { type: "string" },
     lines: { type: "string" },
+    review: { type: "string" },
     backgrounds: { type: "string" },
     out: { type: "string" },
     stage: { type: "string", default: "podcast" },
     cut: { type: "string", default: "landscape" },
-    /**
-     * A guide (#2980): the cast is drawn only in the opening and in turns
-     * that ask, and is gone at every card and other line (C2673).
-     */
+    /** An explainer's script (#2980): its `sp` lines are the copy of the owner's voice. */
     guide: { type: "boolean", default: false },
     /** A reaction layer over the talk scenes (prototype): `ReactionSchema`. */
     reaction: { type: "string" },
@@ -135,19 +162,9 @@ async function scriptOf(file: string): Promise<{
   readonly turns: ReadonlyArray<Turn>
   readonly chapters: ReadonlyArray<Chapter>
 }> {
-  const turns: Array<Turn> = []
-  const chapters: Array<Chapter> = []
-  let open: z.infer<typeof ChapterSchema> | null = null
-  for (const row of (await readAs(ScriptSchema, file)).turns) {
-    if ("chapter" in row) {
-      open = row
-      continue
-    }
-    if (open !== null)
-      chapters.push({ at: id(row.n), title: open.chapter, sub: open.sub })
-    open = null
-    turns.push(row)
-  }
+  const { turns, chapters } = foldChapters<Turn>(
+    (await readAs(ScriptSchema, file)).turns
+  )
   const ids = turns.map((t) => id(t.n))
   const twice = ids.filter((t, i) => ids.indexOf(t) !== i)
   if (twice.length > 0) fail(twice.map((t) => `${t}: two turns have it`))
@@ -163,20 +180,15 @@ const SPEAKER = { tb: "tin", sp: "sparrow" } as const
 
 /**
  * An explainer's speakers: its `sp` lines are said by the copy of the
- * owner's voice (`record:explainer`'s cast), so they are Mochi's
- * (`copiesOwner`).
+ * owner's voice (`record:explainer`'s cast), so they are Mochi's too. The
+ * owner's own takes are Mochi's in another role, only because a record has
+ * each cast member in each role once: how they are drawn is `castDuring`'s.
  */
 const GUIDE_SPEAKERS = [
   SPEAKERS[0],
   { id: "sparrow", character: "mochi", voice: { kind: "kokoro" } },
+  { ...SPEAKERS[2], role: "diver" },
 ] as const
-
-/**
- * Whether `sp` is the copy of the owner's voice: a guide none of the owner's
- * own takes is in. With one, Mochi says it, and `sp` is the agent's sparrow.
- */
-const copiesOwner = (turns: ReadonlyArray<Turn>): boolean =>
-  values.guide && turns.every((t) => t.who !== "mo")
 
 /**
  * The record's version: each line the agent's, each span the owner's, with
@@ -202,17 +214,11 @@ function versionOf(turns: ReadonlyArray<Turn>): PodcastVersion {
   )
   return {
     n: 1,
-    speakers: copiesOwner(turns) ? [...GUIDE_SPEAKERS] : [...SPEAKERS],
+    speakers: values.guide ? [...GUIDE_SPEAKERS] : [...SPEAKERS],
     turns: out,
     answers: [],
   }
 }
-
-const HeardSchema = z.object({
-  words: z.array(
-    z.object({ text: z.string(), startMs: z.number(), endMs: z.number() })
-  ),
-})
 
 /** The podcast stage: each line from its take said beforehand, each span conditioned. */
 async function podcast(
@@ -222,6 +228,7 @@ async function podcast(
 ): Promise<void> {
   if (values.takes === undefined || values.lines === undefined)
     fail(["--stage podcast takes --takes and --lines"])
+  await reviewed(values.review, turns)
   const takes = here(values.takes)
   const lines = here(values.lines)
   await mkdir(join(root, "turns"), { recursive: true })
@@ -373,6 +380,7 @@ function notesOf(episode: Episode, version: PodcastVersion): Array<unknown> {
 }
 
 const DESIGNS = {
+  key: "key-v1",
   terminal: "terminal-v2",
   log: "terminal-v3",
   "cheat-sheet": "sheet-v1",
@@ -457,6 +465,17 @@ function cardOf(
         },
       }
     }
+    case "key": {
+      return {
+        kind: "card",
+        design: DESIGNS[c.kind],
+        params: {
+          kicker: c.kicker ?? "",
+          headline: c.words,
+          note: c.note ?? "",
+        },
+      }
+    }
     case "cheat-sheet": {
       return {
         kind: c.kind,
@@ -515,28 +534,34 @@ function cardOf(
   }
 }
 
-/** Each chapter's card on the turn that opens it, then each turn's own data card. */
+/** Each chapter's card on its turn (`stageScript`), then each turn's own data card. */
 function cardsOf(
   turns: ReadonlyArray<Turn>,
   chapters: ReadonlyArray<Chapter>,
+  chapterTurns: StagedScript["chapterTurns"],
   scriptDir: string
 ): Array<TurnCard> {
-  const cards: Array<TurnCard> = chapters.map((c, i) => ({
-    turn: c.at,
-    card: {
-      kind: "flow",
-      design: DESIGNS.flow,
-      params: {
-        kicker: `PART ${String(i + 1)} OF ${String(chapters.length)}`,
-        title: `${c.title}: ${c.sub}`,
-        steps: chapterSteps(chapters, i),
+  const cards = chapters.flatMap((c, i): Array<TurnCard> => {
+    const turn = chapterTurns.at(i) ?? null
+    if (turn === null) return []
+    return [
+      {
+        turn,
+        card: {
+          kind: "flow",
+          design: DESIGNS.flow,
+          params: {
+            kicker: `PART ${String(i + 1)} OF ${String(chapters.length)}`,
+            title: `${c.title}: ${c.sub}`,
+            steps: chapterSteps(chapters, i),
+          },
+        },
       },
-    },
-  }))
-  const has = new Set(cards.map((c) => c.turn))
+    ]
+  })
   for (const t of turns) {
     const c = t.card
-    if (c === undefined || has.has(id(t.n))) continue
+    if (c === undefined) continue
     if (isPicture(c)) continue
     cards.push({ turn: id(t.n), card: cardOf(c, scriptDir) })
   }
@@ -748,20 +773,10 @@ const MOCHI_EMOTIONS: ReadonlySet<string> = new Set([
   "hesitation",
 ])
 
-/** Who in the cast says a turn: the agent's sparrow is neither, unless `sp` is the owner's copy. */
-const sayerOf = (turn: Turn, copied: boolean): HostCharacter | null => {
-  if (turn.who === "sp") return copied ? "mochi" : null
-  return turn.who === "mo" ? "mochi" : "tin-owlet"
-}
-
-/** Whether an agent's line is a question (an owner's span shows no text to tell). */
-const asks = (turn: Turn): boolean =>
-  turn.who !== "mo" && turn.said.trim().endsWith("?")
-
 /**
- * The cast over one scene (#3683's sideline: Mochi left, Tin Bird right):
- * who speaks mouths its words, the other hears them, framed as `castFraming`
- * chose (C2420), each framing carrying its own words (`framedBeats`).
+ * Whoever of the cast is on screen in one scene (#3683's sideline: Mochi
+ * left, Tin Bird right), framed as `castFramings` chose: who speaks mouths its
+ * words, the other hears them, and one who points looks at the place.
  */
 function castOf(
   said: string,
@@ -769,14 +784,18 @@ function castOf(
   turn: Turn,
   asking: boolean,
   framing: CastFraming,
-  copied: boolean
+  genre: Episode["genre"]
 ): Array<BurnIn> {
   const voiceInMs = shot.voiceInMs
   const ws = shot.take?.words ?? []
-  const owner = sayerOf(turn, copied) === "mochi"
-  // Gone in every step (a guide's card, a walk): nothing of it is drawn.
-  if ([...framing.mochi, ...framing["tin-owlet"]].every((f) => f.opacity === 0))
-    return []
+  const voice = voiceOfLine(turn, values.guide)
+  const owner = SAID_BY[voice] === "mochi"
+  const there = castDuring(voice, asking, genre).map((during, k) => ({
+    during,
+    k,
+    framed: framing[during.character],
+  }))
+  if (there.every(({ framed }) => framed === undefined)) return []
   const levels =
     owner && ws.length > 0 && shot.take !== undefined
       ? wordLevels(samplesOf(join(said, shot.take.file)), 16000, ws)
@@ -791,33 +810,67 @@ function castOf(
   }))
   const hears = words.map(({ startMs, endMs }) => ({ startMs, endMs }))
   const heard = hears.length > 0 ? { hears } : {}
-  const mochi = owner
-    ? {
-        speaking: true,
-        emotion: asking ? "question" : "neutral",
-        words,
-        // The owner's own take is said from behind the dummy; the copy of
-        // their voice, a guide's, is timed to its words and seen saying them.
-        ...(turn.who === "mo" ? { cover: "tackling-dummy" } : {}),
-      }
-    : { speaking: false, emotion: asking ? "question" : "curious", ...heard }
-  const tin = owner
-    ? { speaking: false, emotion: "curious", ...heard }
-    : turn.who === "sp"
-      ? { speaking: false, emotion: "taciturn", ...heard }
-      : { speaking: true, emotion: asking ? "curious" : "neutral", words }
+  const cue =
+    turn.point === undefined
+      ? -1
+      : pointedWord(
+          ws.map((w) => w.text),
+          turn.point.on
+        )
   const seed = Number(shot.id.slice(1))
-  return [
-    { character: "mochi" as const, ...mochi },
-    { character: "tin-owlet" as const, ...tin },
-  ].map((beat, k) => ({
-    kind: "host",
-    design: "cast-v1",
-    params: {
-      seed: seed * 2 + k,
-      beats: framedBeats(framing[beat.character], beat),
-    },
-  }))
+  return there.flatMap(({ during, k, framed }): Array<BurnIn> => {
+    if (framed === undefined) return []
+    const { pointsAt, ...placed } = framed
+    const at =
+      pointsAt === undefined
+        ? undefined
+        : pointFrom(
+            pointsAt,
+            shot.layout === POINTED_LAYOUT ? POINTED_LAYOUT : "cards"
+          )
+    const beat = {
+      ...during,
+      ...placed,
+      // The water is the bubble's, so a diver never leaves it.
+      ...("role" in during ? { frame: "circle" } : {}),
+      ...(during.speaking
+        ? { words: words.map((w, i) => (i === cue ? { ...w, cue: true } : w)) }
+        : heard),
+    }
+    return [
+      {
+        kind: "host",
+        design: "cast-v1",
+        params: { seed: seed * 2 + k, beats: pointing(beat, at, words[cue]) },
+      },
+    ]
+  })
+}
+
+/**
+ * A character's beats over a scene: one, or, where it points, one until the
+ * word it points on and one from there that looks at the place, so the
+ * pointing is seen to happen (C2969). Tin Bird's wing follows its look
+ * (C1525); Mochi's paw is raised by a `target`, on the cue.
+ */
+function pointing<B extends { readonly character: HostCharacter }>(
+  beat: B,
+  at: { readonly x: number; readonly y: number } | undefined,
+  on: { readonly startMs: number } | undefined
+): ReadonlyArray<B & { readonly atMs: number }> {
+  if (at === undefined) return [{ atMs: 0, ...beat }]
+  const points = {
+    ...beat,
+    lookAt: at,
+    ...(beat.character === "mochi" ? { target: at } : {}),
+  }
+  const atMs = on?.startMs ?? 0
+  return atMs === 0
+    ? [{ atMs, ...points }]
+    : [
+        { atMs: 0, ...beat },
+        { atMs, ...points },
+      ]
 }
 
 /**
@@ -874,6 +927,14 @@ function reactionsOf(
   return out
 }
 
+/** Where the renderer put a scene (`shot-times.json`). */
+const ShotTimeSchema = z.object({
+  id: z.string(),
+  cut: z.string().nullable(),
+  startMs: z.number(),
+  durationMs: z.number(),
+})
+
 async function video(
   episode: Episode,
   turns: ReadonlyArray<Turn>,
@@ -883,6 +944,19 @@ async function video(
   const cut = CUTS.find((c) => c === values.cut)
   if (cut === undefined)
     fail([`--cut ${String(values.cut)}: a cut is ${CUTS.join(" or ")}`])
+  // A place to point at is the 16:9 frame's; the 9:16 lays the scene out anew.
+  const points = cut === "landscape"
+  if (!points && turns.some((t) => t.point !== undefined))
+    console.log("nobody points in the 9:16: what is shown has the screen")
+  const staged = stageScript(turns, chapters, values.guide)
+  if (staged.problems.length > 0)
+    fail(["It can't be staged:", ...staged.problems])
+  chapters.forEach((c, i) => {
+    if (staged.chapterTurns.at(i) === null)
+      console.log(`${c.title}: its card isn't shown, its lines all introduce`)
+  })
+  const { lines } = staged
+  const reasons = castReasons(lines)
   const version = versionOf(turns)
   const made = await madeTurns(root, version)
   const timed = z
@@ -968,6 +1042,13 @@ async function video(
     dirname(here(values.script ?? ".")),
     backgrounds
   )
+  const cards = cardsOf(
+    turns,
+    chapters,
+    staged.chapterTurns,
+    dirname(here(values.script ?? "."))
+  )
+  const reasonOf = new Map(lines.map((l, i) => [l.id, reasons[i]]))
   const cuts = conversationCutLists({
     state: replayed.state,
     title: episode.title,
@@ -976,49 +1057,110 @@ async function video(
       landscape: await conversationSeries("landscape"),
     },
     heard: heardTurnTakes(made),
-    cards: cardsOf(turns, chapters, dirname(here(values.script ?? "."))),
+    cards,
     pictures,
     rests: restsOf(turns),
     stamp: { sources: episode.sources, date: episode.date },
+    staging: {
+      cleared: new Set(
+        lines.flatMap((l, i) => (isCasts(reasons[i]) ? [l.id] : []))
+      ),
+      uncaptioned: new Set(
+        lines.flatMap((l) => (CAPTIONED[l.voice] ? [] : [l.id]))
+      ),
+    },
   })
   if (!cuts.ok) fail(["It can't be cut:", ...cuts.problems])
   for (const line of cuts.value.unplaced) console.log(`untinted: ${line}`)
   await writeFile(join(root, "chapters.json"), `${JSON.stringify(chapters)}\n`)
   const turnOf = new Map(turns.map((t) => [id(t.n), t]))
+  if (turns.some((t) => t.who === "mo")) {
+    const [mochi] = castDuring("owner", false, episode.genre)
+    console.log(
+      `the owner's own takes: Mochi ${mochi.cover === undefined ? "in the water" : `behind the ${mochi.cover}`}, for a ${episode.genre} episode`
+    )
+  }
   const list = cuts.value.cuts[cut]
-  // A walk leaves the cast no room, which only a guide's rule clears.
-  if (!values.guide && turns.some((t) => t.card?.kind === "walk"))
-    fail(["a walk of the app is a guide's: record it with --guide"])
-  const scenes = list.shots.map((shot) => {
-    const turn = turnOf.get(shot.id)
-    return { shot, turn, asking: turn !== undefined && asks(turn) }
-  })
-  const copied = copiesOwner(turns)
-  const framings = castFraming(
-    scenes.map(({ shot, turn, asking }) =>
-      framedScene(
-        shot,
-        turn === undefined ? null : sayerOf(turn, copied),
-        asking
-      )
-    ),
-    values.guide ? "guide" : "always"
+  const shotOf = new Map(list.shots.map((s) => [s.id, s]))
+  const problems = bareVoiceProblems(
+    lines.flatMap(({ id: line, voice, shows }, i) => {
+      const shot = shotOf.get(line)
+      if (shot === undefined) return []
+      return [
+        {
+          id: line,
+          // A point nobody makes brings nothing new to look at.
+          reason:
+            !points && reasons[i].kind === "point"
+              ? { kind: "none" }
+              : reasons[i],
+          shows,
+          durationMs: shot.durationMs,
+          captioned: CAPTIONED[voice],
+          movesMs: movesFor(shot, shows),
+        },
+      ]
+    })
   )
+  // A take with no `shown` words is known only by its hearing.
+  const unsaid = turns.flatMap((t) => {
+    const on = t.point?.on
+    const words = shotOf.get(id(t.n))?.take?.words ?? []
+    return on === undefined ||
+      pointedWord(
+        words.map((w) => w.text),
+        on
+      ) !== -1
+      ? []
+      : [unsaidPoint(id(t.n), on)]
+  })
+  if (problems.length + unsaid.length > 0)
+    fail(["It can't be staged:", ...problems, ...unsaid])
+  const framings = castFramings(
+    lines.map((line, i) => ({
+      reason: reasons[i],
+      voice: line.voice,
+      shared: CUT_LAYOUTS[cut].talk === "cards",
+      ...(line.point === undefined
+        ? {}
+        : {
+            tilts: pointTilts(
+              line.point,
+              (shotOf.get(line.id)?.burnIns.length ?? 0) > 0
+                ? POINTED_LAYOUT
+                : "cards"
+            ),
+          }),
+    })),
+    { points }
+  )
+  const framingOf = new Map(lines.map((l, i) => [l.id, framings[i]]))
+  for (const said of castRhythm(
+    lines.map(({ id: line }, i) => ({ id: line, framing: framings[i] }))
+  ))
+    console.log(said)
   const reactions =
     values.reaction === undefined
       ? new Map<string, BurnIn>()
       : reactionsOf(here(values.reaction), list, turnOf)
   const cast: CutList = {
     ...list,
-    shots: scenes.map(({ shot, turn, asking }, i) => {
-      if (turn === undefined) return shot
+    shots: list.shots.map((laid) => {
+      const turn = turnOf.get(laid.id)
+      const reason: CastReason | undefined = reasonOf.get(laid.id)
+      if (turn === undefined || reason === undefined) return laid
+      const shot: Shot =
+        points && reason.kind === "point" && laid.burnIns.length > 0
+          ? { ...laid, layout: POINTED_LAYOUT }
+          : laid
+      const framing = framingOf.get(laid.id) ?? {}
       const reaction = reactions.get(shot.id)
       return {
         ...shot,
         ...pushOf(shot, turn),
         burnIns: [
           ...shot.burnIns,
-          ...castOf(root, shot, turn, asking, framings[i], copied),
+          ...castOf(root, shot, turn, asks(turn), framing, episode.genre),
           ...(reaction === undefined || shot.layout !== "sideline-talk"
             ? []
             : [reaction]),
@@ -1035,6 +1177,16 @@ async function video(
     pictures: files,
     values,
   })
+  const times = z
+    .array(ShotTimeSchema)
+    .parse(
+      JSON.parse(await readFile(join(root, cut, "shot-times.json"), "utf8"))
+    )
+  await writeFile(
+    join(root, `${cut}.srt`),
+    subtitles(linesInVideo(cast, times), CUT_FRAMES[cut])
+  )
+  console.log(`wrote ${cut}.srt`)
 }
 
 async function main(): Promise<void> {

@@ -34,12 +34,13 @@
  *   two delete runtimes call it, once a run each
  *   (docs/learner-data-authority.md holds the rest).
  *
- * - **LA21: the game day's live socket is the phone's one other way home.**
- *   Native HTTP has no socket, so `lib/home-link/live-socket` is the one
- *   file that names `WebSocket` (an LA1 exemption), only `lib/home-link/live`
+ * - **LA21: a socket is the phone's one other way home.**
+ *   Native HTTP has none, so `lib/home-link/live-socket` is the one file that
+ *   names `WebSocket` (an LA1 exemption), only `lib/home-link/socket-runtime`
  *   opens it and reads the pairing's token for it (`livePairing`, in
- *   `lib/home-link/live-pairing`), and only
- *   the Game day route wires that feed (`gameDayFeed`).
+ *   `lib/home-link/live-pairing`), for two runtimes: Game day's feed
+ *   (`gameDayFeed`), which only its route wires, and the watch for what moved
+ *   on home (`createMoved`), which only `whileWatched` makes.
  *
  * The last group feeds the checks known-bad sources, so a check that stopped
  * looking cannot stay green.
@@ -84,15 +85,17 @@ const SRC = resolve(dirname(fileURLToPath(import.meta.url)), "../../..")
 /** LA21: the one module that opens a socket to the home server. */
 const LIVE_SOCKET = "lib/home-link/live-socket.ts"
 
-/** LA21: who may open the live socket, read the token for it, and wire it. */
+/** LA21: who may open a socket and read the token for it, for whom, and who wires Game day's. */
+const SOCKET_RUNTIME = "lib/home-link/socket-runtime.ts"
 const LIVE_RUNTIME = "lib/home-link/live.ts"
+const MOVED_RUNTIME = "lib/home-link/moved.ts"
 const LIVE_FEED_CALLERS = ["routes/_dashboard/_apk/game-week.tsx"]
 
 /** Files that are the choke point, or stub the network on purpose. */
 const NETWORK_EXEMPT = new Set([
   "lib/file-host-config/client.ts",
   "lib/device-backend/interceptor/index.ts",
-  // LA21: the game day's live socket, the phone's one WebSocket to home.
+  // LA21: the one module that opens a WebSocket to home.
   LIVE_SOCKET,
 ])
 
@@ -147,8 +150,11 @@ const SAID_IN_LINK = [
   "heard",
   "idea-reads",
   "kept-read",
+  // The written reflections of every phone, among other logs (HS5).
+  "logs-read",
   "practice",
   "reflections",
+  "reflections-copy",
   "takes-read",
   "voice",
   "voice-audio",
@@ -162,18 +168,34 @@ const SAID_IN_LINK = [
 ].map((name) => `lib/home-link/${name}`)
 /** The link's modules that import one of those and hand none of it on. */
 const SAID_KEPT_IN = [
-  // Lets a week's audio go; it returns nothing.
-  "lib/home-link/phone-week-audio",
+  // Reads LeetType's sessions among the logs, whose answers are played, not said.
+  "lib/home-link/leetype-copy",
+  // Follows the stores, and reads which of the shelf is on this phone.
+  "lib/home-link/practice-reads",
+  // Which records home refused, by kind and key.
+  "lib/home-link/refused-records",
+  // Read Rust Rounds' sittings among the logs, and what was played.
+  "lib/home-link/round-log-copy",
+  "lib/home-link/round-played-copy",
+  // How many of each kind wait or were refused; counts alone.
+  "lib/home-link/running-counts",
+  // Asks which recordings home holds, by id.
+  "lib/home-link/sittings-let-go",
+  // When and around what a soundbite was said, never its words.
+  "lib/home-link/soundbite-notes",
+  // Asks whether home still lists a note, by id.
+  "lib/home-link/still-on-home",
   // Marks notes set aside, by id and when.
   "lib/home-link/voice-marks-owed",
-  // Both take only a path from `kept-read`, and let audio go or keep it.
-  "lib/home-link/week-audio",
+  // Takes only a path from `kept-read`, and lets audio go or keeps it.
   "lib/home-link/went-at-close",
 ]
 const SAID_READERS = [
   "components/device-home-glyph.tsx",
   "components/refused-notice.tsx",
   "components/settings/device-kept-on-home.tsx",
+  // The study-context export: home's audio of a recording that left the phone.
+  "lib/agent-export/index.ts",
   "lib/clock/day-hearing-home.ts",
   "lib/clock/home-records.ts",
   "lib/hear-again/index.ts",
@@ -226,6 +248,9 @@ const VARIABLE_METHOD_SENDS = [
   // 32), never a record.
   "lib/home-link/idea-reads.ts",
 ]
+
+/** LA19 (C2842): the one other sender of a delete, for Korean's shelf. */
+const REMOVAL_SEND = "lib/home-link/shelf-removals.ts"
 
 /** LA19 (MD5): the one module that hands My data's delete runtimes their ports. */
 const DELETE_WIRING = "lib/my-data/index.ts"
@@ -779,7 +804,7 @@ describe("LA22: the pairing's key leaves the phone by one module", () => {
       "lib/home-link/standing.ts",
     ])
     expect(read("lib/home-link/runtime.ts")).toContain(
-      "url: `${pairing.base}/auth/session`"
+      'beside("GET", "/auth/session")'
     )
     const watchers = sourceFiles()
       .filter((f) => !isTestFile(f))
@@ -992,34 +1017,46 @@ describe("LA24: a reflection goes past home only in the ways listed", () => {
   })
 
   it("sends a reflection by the route home hands on from one module, the written ones' (the one-tap answers may go home, never on from it)", () => {
-    const writers = sourceFiles()
+    const read = (f: string): string => readFileSync(join(SRC, f), "utf8")
+    const naming = sourceFiles()
       .filter((f) => !isTestFile(f) && f !== "lib/home-link/kinds.ts")
-      .filter((f) =>
-        /"\/routine\/reflections/.test(readFileSync(join(SRC, f), "utf8"))
-      )
-    expect(writers).toEqual(["lib/home-link/reflections.ts"])
+      .filter((f) => /["`]\/routine\/reflections/.test(read(f)))
+    const LOGS = "lib/home-link/logs-read.ts"
+    expect(naming).toEqual([LOGS, "lib/home-link/reflections.ts"])
+    // The other one only reads them back (HS5).
+    expect(
+      sendCalls(LOGS, read(LOGS)).filter(([method]) => method !== '"GET"')
+    ).toEqual([])
   })
 })
 
-describe("LA21: the game day's live socket opens from one feed", () => {
+describe("LA21: a socket to home opens from one runtime", () => {
   const sources = sourceFiles().filter((f) => !isTestFile(f))
   const read = (f: string): string => readFileSync(join(SRC, f), "utf8")
   const names = (f: string, name: string): boolean =>
     new RegExp(`\\b${name}\\b`).test(read(f))
 
-  it("opens the socket only from the feed, and wires the feed only from Game day", () => {
+  it("opens one only in the runtime, for Game day's feed and the watch, each wired from one place", () => {
     const outside = sources.filter((f) => f !== LIVE_SOCKET)
     expect(
-      outside.filter((f) => f !== LIVE_RUNTIME && names(f, "openLiveSocket"))
+      outside.filter((f) => f !== SOCKET_RUNTIME && names(f, "openLiveSocket"))
     ).toEqual([])
     expect(
       sources.filter(
         (f) =>
-          f !== LIVE_RUNTIME &&
+          f !== SOCKET_RUNTIME &&
           f !== "lib/home-link/live-pairing.ts" &&
           names(f, "livePairing")
       )
     ).toEqual([])
+    expect(
+      sources.filter((f) => names(f, "phoneSocket") && f !== SOCKET_RUNTIME)
+    ).toEqual([LIVE_RUNTIME, MOVED_RUNTIME])
+    expect(
+      sources.filter(
+        (f) => names(f, "createMoved") && !f.startsWith("test-support/")
+      )
+    ).toEqual([MOVED_RUNTIME])
     expect(
       sources.filter(
         (f) =>
@@ -1034,8 +1071,8 @@ describe("LA21: the game day's live socket opens from one feed", () => {
     expect(
       networkGlobalUses(LIVE_SOCKET, read(LIVE_SOCKET)).length
     ).toBeGreaterThan(0)
-    expect(names(LIVE_RUNTIME, "openLiveSocket")).toBe(true)
-    expect(names(LIVE_RUNTIME, "livePairing")).toBe(true)
+    expect(names(SOCKET_RUNTIME, "openLiveSocket")).toBe(true)
+    expect(names(SOCKET_RUNTIME, "livePairing")).toBe(true)
     for (const caller of LIVE_FEED_CALLERS) {
       expect(names(caller, "gameDayFeed")).toBe(true)
     }
@@ -1162,11 +1199,32 @@ describe("LA19 (MD5): only My data deletes a record on home", () => {
   const sources = sourceFiles().filter((f) => !isTestFile(f))
   const read = (f: string): string => readFileSync(join(SRC, f), "utf8")
 
-  it("sends a DELETE to home from delete-note alone, a note's or a feed episode's step", () => {
+  it("sends a DELETE to home from delete-note alone, a note's or a feed episode's step, but for an item of Korean's shelf", () => {
     const deleting = sources.filter(
       (f) => deleteRisks(f, read(f)).deletes.length > 0
     )
-    expect(deleting).toEqual([DELETE_SEND])
+    expect([...deleting].sort()).toEqual([DELETE_SEND, REMOVAL_SEND].sort())
+    // The shelf's: one item the owner removed by hand, and who may say so.
+    expect(
+      sendCalls(REMOVAL_SEND, read(REMOVAL_SEND)).filter(
+        ([method]) => method === '"DELETE"'
+      )
+    ).toEqual([
+      ['"DELETE"', "`/shelf/topik/${encodeURIComponent(removal.key)}`"],
+    ])
+    const isRemovals = (module: string): boolean =>
+      module === "lib/home-link/shelf-removals"
+    expect(
+      sources.filter(
+        (f) =>
+          /\bnoteRemoved\b/.test(read(f)) &&
+          valueImportsOf(f, read(f), isRemovals).length > 0
+      )
+    ).toEqual(["lib/shelf-home/index.ts"])
+    // One call there makes a removal, in the shelf's `remove`.
+    expect(
+      read("lib/shelf-home/index.ts").match(/\bnoteRemoved\(/g)
+    ).toHaveLength(1)
     expect(sendCalls(DELETE_SEND, read(DELETE_SEND))).toEqual(DELETE_SENDS)
     expect(read(DELETE_SEND)).toContain(
       "return `/feeds/${feed}/videos/${encodeURIComponent(key)}/${step}`"
@@ -1183,7 +1241,7 @@ describe("LA19 (MD5): only My data deletes a record on home", () => {
     expect(read("lib/home-link/sessions.ts")).toContain(
       'if (method !== "GET" && method !== "POST" && method !== "PATCH")'
     )
-    expect(read("lib/home-link/shelf.ts")).toContain('method: "GET" | "PUT"')
+    expect(read("lib/home-link/shelf.ts")).toContain('method: "GET" | "PUT",')
     expect(deleteRisks(IDEA_READS, read(IDEA_READS)).variable).toEqual([
       ['ask.listed ? "PUT" : "DELETE"', "path"],
     ])
@@ -1281,6 +1339,12 @@ describe("LA13: what copies a voice note for home", () => {
 
   it("reaches the copies' store only from the voice lane, and copies only in voice-copy", () => {
     expect(using(/from "@\/lib\/voice-home"/)).toEqual([
+      // Reads what home holds, and copies and sends nothing (OHS1).
+      "lib/home-link/home-sound.ts",
+      // Counts what waits, for the phone's report (#4345).
+      "lib/home-link/running-counts.ts",
+      // Reads what home has no sound for, before it is asked for one (VO5).
+      "lib/home-link/still-on-home.ts",
       "lib/home-link/voice-copy.ts",
       "lib/home-link/voice-held.ts",
       "lib/home-link/voice-let-go.ts",

@@ -284,6 +284,48 @@ describe("conversationCutLists: a green-lit conversation as its two cuts (PDG2 d
     ])
   })
 
+  it("holds a script's card on until the cast has the screen, each scene picking its time up, and marks whose words aren't drawn (C2965, C2966)", () => {
+    const card = {
+      kind: "card",
+      design: "key-v1",
+      params: { headline: "The line moved" },
+    }
+    const staged = (cleared: ReadonlyArray<string>): ConversationCuts =>
+      cutsOf({
+        cards: [{ turn: "k1", card }],
+        staging: {
+          cleared: new Set(cleared),
+          uncaptioned: new Set(["k1", "k2"]),
+        },
+      })
+    for (const cut of CUTS) {
+      const { shots } = staged([]).cuts[cut]
+      const [k1, o1] = shots.map((s) => s.durationMs)
+      expect(shots.map((s) => s.burnIns)).toEqual([
+        [card],
+        [{ ...card, fromMs: k1 }],
+        [{ ...card, fromMs: (k1 ?? 0) + (o1 ?? 0) }],
+      ])
+      expect(shots.map((s) => s.captioned)).toEqual([false, undefined, false])
+      const ended = staged(["o1"]).cuts[cut].shots
+      expect(ended.map((s) => s.burnIns.length)).toEqual([1, 0, 0])
+      // Unstaged, as home records it, a card is its own turn's and every word is drawn.
+      const home = cutsOf({ cards: [{ turn: "k1", card }] }).cuts[cut].shots
+      expect(home.map((s) => s.burnIns.length)).toEqual([1, 0, 0])
+      expect(home.every((s) => s.captioned === undefined)).toBe(true)
+    }
+  })
+
+  it("ends a held picture where the cast has the screen", () => {
+    const { shots } = cutsOf({
+      pictures: [
+        { turn: "k1", picture: { kind: "still", source: "pictures/a.png" } },
+      ],
+      staging: { cleared: new Set(["k2"]), uncaptioned: new Set() },
+    }).cuts.landscape
+    expect(shots.map((s) => s.picture.kind)).toEqual(["still", "still", "card"])
+  })
+
   it("shows a data card in the cards layout in both cuts (C1740)", () => {
     const card = { kind: "bars", params: { title: "Poles" } }
     const stamp = { sources: ["paulgsc/server@4466064"], date: "2026-12-06" }

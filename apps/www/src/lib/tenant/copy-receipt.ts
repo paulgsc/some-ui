@@ -12,6 +12,7 @@ import {
   writeKept,
 } from "@some-ui/core-utils"
 
+import { nameNotes } from "@/lib/session-stop"
 import { isSessionId } from "@/lib/tenant/session-id"
 import type { SessionId } from "@/lib/tenant/session-id"
 import { browserLocalStorage } from "@/lib/tenant/storage"
@@ -67,11 +68,19 @@ export function readReceipt(storage: KeyedStorage): Receipt {
   return { ...openKept(storage, RECEIPT_KEY, readCopies, {}).value }
 }
 
+/** The ids accounts gave the copies `receipt` holds of session `localId`. */
+export const homeIdsOf = (receipt: Receipt, localId: string): Array<string> =>
+  (Object.hasOwn(receipt, localId) ? receipt[localId] : []).flatMap(
+    // Read as `isCopy` says: an id may be absent.
+    ({ remoteId }) => (typeof remoteId === "string" ? [remoteId] : [])
+  )
+
 /**
  * Drops the receipt's entries for `localIds`, sessions that have left this
  * device: let go once home holds them, or deleted (SL1, #2268, the owner's
  * "clear both"). Nothing is left to copy, so the receipt stays bounded by
- * the sessions still here.
+ * the sessions still here. What was noted around each keeps the ids first, so
+ * home can still match it (`lib/session-stop`'s `SessionMatch`).
  *
  * A forgotten copy is no longer claimed, so a create whose answer was lost
  * could look like it by content; the copy adopts only a session that also
@@ -87,6 +96,14 @@ export function forgetCopies(
   if (localIds.length === 0) return
   const receipt = readReceipt(storage)
   if (!localIds.some((id) => Object.hasOwn(receipt, id))) return
+  const homes = new Map(localIds.map((id) => [id, homeIdsOf(receipt, id)]))
+  const name = (): void => {
+    nameNotes((id) => ({ homeSessionIds: homes.get(id) ?? [] }))
+  }
+  // First, so an app closed between the two loses no id; and again once the
+  // receipt has made room, for a phone too full to take it before.
+  name()
   for (const id of localIds) Reflect.deleteProperty(receipt, id)
   writeKept(storage, RECEIPT_KEY, receipt, readCopies)
+  name()
 }

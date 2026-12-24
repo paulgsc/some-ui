@@ -354,10 +354,15 @@ describe("what each voice note is told home as", () => {
     expect(jobsNotes(after).map((n) => n.id)).toEqual(["v1", "v2"])
 
     const none = (): boolean => false
-    expect(unsendable(NO_PASS, none)).toEqual({ gone: 0 })
+    const lacks = (): boolean => false
+    expect(unsendable(NO_PASS, none, lacks)).toEqual({ gone: 0 })
     const pass = { ...NO_PASS, gone: new Set(["r1", "r2"]) }
-    expect(unsendable(pass, (id) => id === "r2")).toEqual({
+    expect(unsendable(pass, (id) => id === "r2", lacks)).toEqual({
       gone: 1,
+    })
+    // Home has it, or hasn't been asked: never said to be gone (VO5).
+    expect(unsendable(pass, none, (id) => id === "r1" || undefined)).toEqual({
+      gone: 0,
     })
   })
 

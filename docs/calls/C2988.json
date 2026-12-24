@@ -1,0 +1,13 @@
+{
+  "id": "C2988",
+  "made": "2026-12-24",
+  "by": "owner",
+  "paths": [
+    "some-ui:apps/www/src/components/mobile-shell/index.tsx"
+  ],
+  "chose": "The owner (2026-12-24, by voice, quoted on #4357), verbatim: \"Right now on my phone, we always have the nav bar. Like when I'm on feedback notes on a video page, we have at the bottom, we have a bottom menu that shows studio and game day that has a higher z index than everything else. As a human I would prefer for it to kind of go away ... so that it's only there when I want to use it, but when I'm just looking at the screen, it doesn't interfere with me seeing the page.\" And, asked whether to build it for every phone page and which way it returns: \"Yes, I meant scroll. Yeah, yes, I meant the inverse. Scroll up, comes back, scroll down, goes away. The point is, it's not perpetually there just interfering.\"",
+  "undo": "Record a call that moves this one, on the owner's word.",
+  "refs": [
+    "#4357"
+  ]
+}

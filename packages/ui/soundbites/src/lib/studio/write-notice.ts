@@ -79,7 +79,7 @@ export function landedNotice(
       return n === 0 ? state.notice : WORDS.letGo.left(n)
     }
     case "driveHasIt": {
-      return WORDS.letGo.driveLeft
+      return leftCount(written) === 0 ? state.notice : WORDS.letGo.driveLeft
     }
     case "open":
     case "close":

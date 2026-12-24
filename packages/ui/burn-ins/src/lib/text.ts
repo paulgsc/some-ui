@@ -60,7 +60,7 @@ const advances = (weight: 600 | 800): ReadonlyMap<string, number> => {
 const ADVANCES = { 600: advances(600), 800: advances(800) } as const
 
 /** Kerning only rarely widens a pair; this covers it. */
-const KERNING_MARGIN = 1.03
+export const KERNING_MARGIN = 1.03
 
 /**
  * How wide `text` draws in `style`, in pixels, with `letterSpacingEm` after

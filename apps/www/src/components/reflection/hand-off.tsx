@@ -1,6 +1,7 @@
 import type { JSX } from "react"
+import { useState } from "react"
 import { counted } from "@some-ui/core-utils"
-import { Badge, Button, useConfirmSheet } from "@some-ui/shared"
+import { Badge, Button, Notice, useConfirmSheet } from "@some-ui/shared"
 import { Link } from "@tanstack/react-router"
 import { Trash2 } from "lucide-react"
 
@@ -10,6 +11,7 @@ import type { Reflection } from "@/lib/session-reflection"
 import { useReflections } from "@/lib/session-reflection/use-reflections"
 
 import { letGo } from "./let-go"
+import { NOT_STORED } from "./written-rows"
 
 /** Spoken ones recorded again or set aside: kept, each holding a slot. */
 const outOfView = (reflections: ReadonlyArray<Reflection>): number =>
@@ -38,7 +40,11 @@ export const HandOff = ({
   const { kept } = useReflections()
   const now = useMinuteClock().getTime()
   const { ask, sheet } = useConfirmSheet()
+  const [refused, setRefused] = useState(false)
+  const go = (ids: ReadonlyArray<string>): void => setRefused(!letGo(ids))
   const groups = bySession(kept, now)
+  // A refusal leaves its group here to be said over: only the id to remember
+  // could be refused with it gone, and the removal just freed its room.
   if (groups.length === 0) return null
 
   // The phone asks in a sheet; the desktop web keeps the browser's dialog
@@ -61,14 +67,14 @@ export const HandOff = ({
           `Let go of ${what}? They won't be shared, and can't be brought back.`
         )
       )
-        letGo(ids)
+        go(ids)
       return
     }
     ask({
       title: `Let go of ${counted(ids.length, "reflection")}?`,
       description: `From "${name}"${including}. They won't be shared, and can't be brought back.`,
       confirm: "Let go",
-      onConfirm: () => letGo(ids),
+      onConfirm: () => go(ids),
     })
   }
 
@@ -117,6 +123,11 @@ export const HandOff = ({
           )
         })}
       </ul>
+      {refused && (
+        <Notice tone="danger" onDismiss={() => setRefused(false)}>
+          {NOT_STORED}
+        </Notice>
+      )}
       {sheet}
     </div>
   )

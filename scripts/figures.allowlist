@@ -33,7 +33,7 @@
 3 apps/www/src/components/cooking/index.tsx
 3 apps/www/src/components/job-run.tsx
 1 apps/www/src/components/jobs/interview/past.tsx
-4 apps/www/src/components/jobs/interview/week.tsx
+3 apps/www/src/components/jobs/interview/week.tsx
 1 apps/www/src/components/jobs/record.tsx
 1 apps/www/src/components/jobs/scout.tsx
 9 apps/www/src/components/jobs/today.tsx

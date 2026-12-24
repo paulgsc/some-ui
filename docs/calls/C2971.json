@@ -1,0 +1,21 @@
+{
+  "id": "C2971",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "some-ui:docs/conversation-essays.md",
+    "some-ui:.claude/skills/explainer-essay/SKILL.md"
+  ],
+  "chose": "Before a script is written, its session reads a short record of the newest five essays, by the date each was delivered, and says in the notes how this one differs. The fresh agent that already retells the script is then given the records and names what repeats. A record is a sentence each on how the essay opened, its main example, how it moved between parts, how it closed and what its voices and characters did. It lives on the essay's own item on the Essay Ledger, which already holds one item per essay, and the session that delivers an essay writes it. Five is policy, set in one place, rule 7 of the guide.",
+  "options": [
+    "a record on the essay's Essay Ledger item, read by the session and the cold reader (chosen)",
+    "a typed file per essay in the repo with a check; rejected: the owner keeps what belongs to one essay out of main (C2972)",
+    "a list of allowed openings to choose from; rejected: it would be the next template",
+    "a second reviewer for sameness alone; rejected: the cold reader is already reading the script"
+  ],
+  "gray": "The owner asked for a look-back and left how to us: how many, what is written down, where it lives and who reads it.",
+  "undo": "Take the look-back out of rule 7, \"The retelling\" and the skill's steps 3 and 8. The records on the ledger can stay.",
+  "refs": [
+    "#2980"
+  ]
+}

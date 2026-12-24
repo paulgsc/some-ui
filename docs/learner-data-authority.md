@@ -124,8 +124,8 @@ new data on the Jobs mailbox (Cloudflare) on its way home: a next step's kind,
 the day it gives, how long it takes, and the link to the employer's page,
 which can carry a token of the owner's (C1988). The mail pass's deck step (`packages/job-desk/MAIL.md`
 step 8, only while its own switch reads `on`) reads, in its session and model,
-the message it already read, the mailbox's `outcome`, `decisions` and `brief`
-folders and the résumé, as the jobs run already does. Its web searches carry
+the message it already read, the mailbox's `outcome`, `index` (home's Jobs index),
+`decisions` and `brief` folders and the résumé, as the jobs run already does. Its web searches carry
 only a company's name and a role's title, both public. Its deck goes through
 the Jobs mailbox to home, which keeps it, and carries the step's facts and one
 link: the employer's page where the step is done, from the message, or, for
@@ -133,7 +133,7 @@ a job board's notice that a company wrote there, the board's own messages
 page at its plain address (C2232). What the
 owner did about the step (scheduled and on what day, done, or not and why)
 stays in the Jobs record on home, and reaches the routine only in the
-decisions file.
+decisions file and, without the why, in home's Jobs index (C2933).
 
 JOBMAIL-ACT (#3789; the owner, 2026-12-10: "I don't want to be at the email
 until like I need to be") adds no third party. From the deck's /3 on (MAIL.md's
@@ -166,24 +166,30 @@ Which authority a build starts in depends on what it can reach (`Backend`):
 
 ## What goes past home
 
-|                                                      | Goes to                                                 | How                                                                                                                                                                                                                                                                           |
-| ---------------------------------------------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Written reflections, their text alone                | the Jobs mailbox (Cloudflare), then the routine's model | home hands each on once it holds it (owner, D2 on #2174); never the one-tap answers (LA24)                                                                                                                                                                                    |
-| Asks for the next scene, their stamp and markdown    | the same                                                | the same; the scene notes an ask names stay on home, and the routine reads home's words for them                                                                                                                                                                              |
-| The Jobs decisions and scouts files                  | the same                                                | the phone files each with home, which hands it on                                                                                                                                                                                                                             |
-| Rust Rounds' asks of the routine                     | the same                                                | the ask, and the pasted error a `try` ask names; a `reading` ask names the reflection said on that week, whose words go as below                                                                                                                                              |
-| Notes on the weekly feeds' episodes                  | the same                                                | the note, for the feeds home hands on; the others stay on home                                                                                                                                                                                                                |
-| A Studio take moved to ready for pickup              | the same                                                | which take and its words, never the audio                                                                                                                                                                                                                                     |
-| Which of the routine's lessons were opened           | the same                                                | their names                                                                                                                                                                                                                                                                   |
-| Home's bookkeeping for the routines                  | the same                                                | the index of what they made and what came of it: job picks, the ids and days of reflections, sessions and voice notes, and each finished Rust Rounds and interview week's record, every error pasted in a Rust Rounds week included, with the id of the voice note said on it |
-| The LeetType session log                             | the same                                                | for home's owner alone, each finished session, built from what home holds. **A spoken answer's ticks stay out of that log** for this reason: they go home on their own, as a study note, and putting them in it is the owner's call                                           |
-| What home heard in a voice note                      | the same                                                | the words, never the audio (paulgsc/server `docs/identity.md`, invariant 19)                                                                                                                                                                                                  |
-| What the owner shares                                | wherever they pick                                      | Android's share sheet (`lib/share-files`), on a tap; a copy, which lets nothing go                                                                                                                                                                                            |
-| What the owner copies                                | the clipboard, on a tap                                 | the scene's prompt; Rust Rounds' "Copy for a tutor", its log with each voice note's words; other Copy buttons                                                                                                                                                                 |
-| Each Snips capture's list                            | the Jobs mailbox                                        | sample data, nothing of the owner's                                                                                                                                                                                                                                           |
-| Jobs notices                                         | Google (Firebase Messaging)                             | home sends fixed words; the phone's token goes to Google and home                                                                                                                                                                                                             |
-| Text read aloud                                      | whoever makes the browser's voice                       | only where that voice runs online                                                                                                                                                                                                                                             |
-| The asks, GitHub's public issues (the desktop web's) | nothing goes                                            | read without credentials each time Asks opens; what the owner types there stays in the tab, blanked of anything shaped like a key, until they copy it (C1096)                                                                                                                 |
+|                                                      | Goes to                                                 | How                                                                                                                                                                                                                                                                                                                                                                                    |
+| ---------------------------------------------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Written reflections, their text alone                | the Jobs mailbox (Cloudflare), then the routine's model | home hands each on once it holds it (owner, D2 on #2174); one only spoken goes as its words do, below; never the one-tap answers (LA24)                                                                                                                                                                                                                                                |
+| Asks for the next scene, their stamp and markdown    | the same                                                | the same; the scene notes an ask names stay on home, and the routine reads home's words for them                                                                                                                                                                                                                                                                                       |
+| The Jobs decisions and scouts files                  | the same                                                | the phone files each with home, which hands it on                                                                                                                                                                                                                                                                                                                                      |
+| Rust Rounds' asks of the routine                     | the same                                                | the ask, and the pasted error a `try` ask names; a `reading` ask names the reflection said on that week, whose words go as below                                                                                                                                                                                                                                                       |
+| Notes on the weekly feeds' episodes                  | the same                                                | the note, for the feeds home hands on; the others stay on home                                                                                                                                                                                                                                                                                                                         |
+| A Studio take moved to ready for pickup              | the same                                                | which take and its words, never the audio                                                                                                                                                                                                                                                                                                                                              |
+| Which of the routine's lessons were opened           | the same                                                | their names                                                                                                                                                                                                                                                                                                                                                                            |
+| Home's bookkeeping for the routines                  | the same                                                | the index of what they made and what came of it: job picks, the last 150 days' applications and what came of each (owner, C2932), the ids and days of reflections, sessions and voice notes, and each finished Rust Rounds and interview week's record, every error pasted in a Rust Rounds week included, with the id of the voice note said on it                                    |
+| How each paired phone is running                     | the same                                                | in the same index: the build each runs, under a number and never its name, and how many recordings of each kind home holds, wait or were refused (owner, C2998)                                                                                                                                                                                                                        |
+| The LeetType session log                             | the same                                                | for home's owner alone, each finished session, built from what home holds. **A spoken answer's ticks stay out of that log** for this reason: they go home on their own, as a study note, and putting them in it is the owner's call                                                                                                                                                    |
+| What home heard in a voice note                      | the same                                                | the words, never the audio, of notes said for a reflection, Jobs, the next scene, Studio, Rust Rounds or the interview week; for one home found silent or couldn't hear, a file that says so and holds no words. Never a game bite, a soundbite, a grammar-lens take, a LeetType answer, a hunch or a day said to Clock, nor a note set aside before it went, unless it is a Jobs note |
+| What the owner shares                                | wherever they pick                                      | Android's share sheet (`lib/share-files`), on a tap; a copy, which lets nothing go                                                                                                                                                                                                                                                                                                     |
+| What the owner copies                                | the clipboard, on a tap                                 | the scene's prompt; Rust Rounds' "Copy for a tutor", its log with each voice note's words; other Copy buttons                                                                                                                                                                                                                                                                          |
+| Each Snips capture's list                            | the Jobs mailbox                                        | sample data, nothing of the owner's                                                                                                                                                                                                                                                                                                                                                    |
+| Jobs notices                                         | Google (Firebase Messaging)                             | home sends fixed words; the phone's token goes to Google and home                                                                                                                                                                                                                                                                                                                      |
+| Text read aloud                                      | whoever makes the browser's voice                       | only where that voice runs online                                                                                                                                                                                                                                                                                                                                                      |
+| The asks, GitHub's public issues (the desktop web's) | nothing goes                                            | read without credentials each time Asks opens; what the owner types there stays in the tab, blanked of anything shaped like a key, until they copy it (C1096)                                                                                                                                                                                                                          |
+
+Once home has its own copy, the mailbox deletes what the owner said or wrote
+(the words of voice notes, written reflections, asks and
+pickups) after 30 days (owner, C2934), and the rest, notes on episodes among
+it, after 90 (C2955; `apps/mailbox/README.md`).
 
 The whole of what home hands on, folder by folder, is `paulgsc/server`
 `docs/identity.md`, invariant 19. A
@@ -244,7 +250,7 @@ globals it restricts are also the way to every third party.
   `XMLHttpRequest`, `WebSocket`, `EventSource`, `navigator.sendBeacon`) are
   restricted by lint in `apps/www/src` except in the files that are the choke
   point: `lib/file-host-config/client.ts` and `lib/device-backend/interceptor/index.ts`,
-  and, for the phone's game day alone, `lib/home-link/live-socket.ts` (LA21),
+  and, for the phone's sockets to home, `lib/home-link/live-socket.ts` (LA21),
   which reaches the paired home, never the account's backend, and carries no
   session, signal, presence, shelf item or push subscription.
 - _Falsified by:_ a hunk that adds a `fetch`, `XMLHttpRequest`, `WebSocket`,
@@ -300,7 +306,8 @@ globals it restricts are also the way to every third party.
   only from `lib/home-link/sessions`, by the drain (LA15), with the same
   plan and receipt, no lock (the phone's link runs one thing at a time)
   and no authority (the pairing is the account). The phone's
-  copy also names each create's id, kept with its attempt until home answers:
+  copy also names each create's id, kept with its attempt until home answers
+  (the session's own, or a fresh one where that is taken, C2875):
   a home that creates once per id (paulgsc/server#432) is asked for that id
   first, and sent the same create again if it lacks it.
   The browser's transfer names none, and a home that predates that mints its
@@ -495,9 +502,9 @@ next scene (`next-scene`), by when it was kept, shared or not (HF2, #2177;
 (Undo, and what a bite said first was about) has run out; a Studio take
 still on the phone by its project, scene and take
 (`<project>:<shot>:<take>`), when it was recorded, its audio leaving the
-phone once home holds it (soundbites' `letGoHeldTakes`) and the owner's
-choice allows it (LG1); a soundbite, once
-its page has handed its store in (`lib/soundbite-keeping`), by how it came
+phone once home holds it (soundbites' `letGoHeldTakes`), unless the owner
+chose to keep each until Drive has it too (LG1); a soundbite, once its store
+is handed in (`_apk/-phone-stores.ts`, at the app's start), by how it came
 to be recorded and when; a grammar-lens take by its line, and a LeetType
 take by its session file and screen (`<file>:<screen>`), each by when it was
 taken (HF5, #2180); and a Studio idea answer's take (`lib/idea-takes`) as a
@@ -532,14 +539,17 @@ only from the lane's hook and the scene notes read for home only there
   only `useVoiceHome`'s effect starts, and from the lane's exchange,
   `sendVoice`); the lane's runs are asked for as LA15 says, its
   exchange is `sendVoice` (a copy pass, then `exchangeVoice` over the
-  store's `keeping`, its end read with the pass's by `runEnd`, LA14, then,
+  store's `keeping`, less what another home deleted (DHG1), asking home by id
+  for one whose audio is nowhere here (VO5), its end read with the pass's by `runEnd`, LA14, then,
   only once that exchange is `synced`, one `letGoOnHomesWord(send)`, home's
   word on which Studio takes Drive has, HF11, which does not change the
-  run's end, then one `markSetAside(home.marks, send)`, home's set-aside
-  mark for each note let go on the phone that home holds, MIC2, whose end,
-  unless `synced`, is then the run's, read with the pass's by `runEnd`, and
-  only once it is `synced`, one `sendVideos`, Studio's videos kept for home
-  to make, ST33, whose end is then the run's, read the same way), and a copy goes
+  run's end, then, whether or not the exchange failed (STEP1, core-utils'
+  `steps`), one `markSetAside` over the store's `marks`, home's set-aside
+  mark for each note let go on the phone that home holds, or that it listed
+  as it was asked for it (VO5), whose copy then waits no more, MIC2, and one
+  `sendVideos`, Studio's videos kept for home to make, ST33, and last asks home
+  for each note its own store has lost the audio of (VO5); the run ends as
+  the first of these that failed did, read with the pass's by `runEnd`), and a copy goes
   only once home holds its note. Letting a note
   go where it was recorded never removes its copy, and the drama's draft
   lets a scene note go on home's word only once home holds the ask that
@@ -551,8 +561,9 @@ only from the lane's hook and the scene notes read for home only there
   when storage refused it and then holds it nowhere), before the store
   writes the standing, writes nothing when it can't, and takes the mark
   back when that write fails. Whether home holds the note yet, and whether
-  the phone is paired, do not matter: `marksDue` sends a mark only once
-  home holds its note. So no exit that lets a held note go needs a check of
+  the phone is paired, do not matter: a mark goes only once
+  home holds its note or listed it (VO5), or its audio has left this phone
+  (`marksDue`). So no exit that lets a held note go needs a check of
   its own. The stores with Let go are spoken reflections, Jobs notes, scene
   notes, soundbites (through `soundbitesOweMarks`), and lens, LeetType
   and Rust Rounds takes (Rust Rounds' since its notes go home, RR6, `from`
@@ -632,10 +643,13 @@ only from the lane's hook and the scene notes read for home only there
   after its audio is read), starts
   `copySoon` from anything but `watchVoiceNotes`, its subscriptions and
   `sendVoice`, or makes `sendVoice` anything but a copy pass, then
-  `exchangeVoice` over `phoneVoiceHome().keeping`, then, only after a
-  `synced` exchange, one `letGoOnHomesWord(send)` and one `markSetAside`
-  over the same store's `marks`, and only after a `synced` `markSetAside`
-  one `sendVideos`, whose ends only `runEnd` may change (so
+  `exchangeVoice` over `phoneVoiceHome().keeping`, less what another home
+  deleted (DHG1), asking home for one whose audio is nowhere here (VO5),
+  then, only after a
+  `synced` exchange, one `letGoOnHomesWord(send)`, then, however the
+  exchange failed, one `markSetAside` over the same store's `marks` and one
+  `sendVideos`, and last the asking for each its store lost the audio of
+  (VO5), whose ends only `inSteps` and `runEnd` may change (so
   also one that lets `letGoOnHomesWord` throw, or its outcome reach what
   `sendVoice` returns); one that drops `oweMarks` from `copyAll`, or moves
   it in `letGoHeld` after a store's `letGo`, or has a candidate's `aside`
@@ -750,12 +764,14 @@ was silent, so the run ended as if all had gone.
 - _Claim:_ on a paired phone, the count Settings says waits
   (`voiceLane.useCounts`) is only notes this phone can still copy or send;
   one it can never send is named with why (`unsentLines`: gone from this
-  phone, as the Jobs notes let go before LG1 are; and each note home refused
+  phone, as the Jobs notes let go before LG1 are, once home, asked, answers
+  that it lacks it too, and until then neither counted nor named (VO5,
+  `lib/voice-home/home.ts`); and each note home refused
   is listed with why, VO2 in `lib/voice-home/model.ts`, GWB23, and tried
   again by itself once home runs another version, VO4 there), and a run whose copy pass left a
   note it could copy uncopied ends failed with why (`runEnd`: this phone's
-  fault, `fault`), which `laneView` words. A note with no room for a copy is
-  not uncopied: it goes straight from its store in the same run (VO3, #3975,
+  fault, `fault`), which `laneView` words. A note with no room for a copy,
+  or whose copy's record storage won't keep, is not uncopied: it goes straight from its store in the same run (VO3, #3975,
   which retired the run's "No room" end, since room only came once home held
   what the run could not send).
 - _Family:_ every source state of a note: still on the phone; a Jobs note a
@@ -766,12 +782,12 @@ was silent, so the run ended as if all had gone.
   home forgot the phone, home answered otherwise), with a run before it or
   none.
 - _Proof:_ `lib/home-link/__tests__/voice-copy.test.ts` (a Jobs note a Drive
-  share carried is a candidate like any other; a gone note is counted until
-  settled); `lib/home-link/__tests__/voice-send.test.ts`
+  share carried is a candidate like any other; a gone note is counted, once
+  home answers it lacks it, until settled); `lib/home-link/__tests__/voice-send.test.ts`
   (`sendVoice` and the lane's count over fake stores: a gone note fails no
   run and stops waiting, a note with no room for a copy goes straight and
-  fails nothing ("VO3"), a
-  read that throws or storage that won't keep the record fails it as the
+  fails nothing, and so does one whose copy storage won't note ("VO3"), a
+  read that throws fails it as the
   phone's fault and the pass goes on, and a Jobs note whose audio is gone is
   named gone; each before any run and after one; and "VO2": a refused note
   stays listed and is never named gone, tried again or not);
@@ -804,17 +820,20 @@ lane makes are its module's, held by the tests beside it
 
 This invariant is about work, not about what home may know: it keeps the page
 from asking while nobody uses it, from asking twice at once, and from pressing
-a home that is busy or away. A story that wants another moment (an open screen
-that hears of the other phone's change, #4277) changes it for that reason
-alone.
+a home that is busy or away. A story that wants another moment changes it for
+that reason alone. A screen that hears of the other phone's change (LA21) reads
+it with its own ask, not a lane's run.
 
 - _Claim:_ `askKept` and `pullKept` (`lib/home-link/kept-watch.ts`) ask for a
   run of a lane only while the phone is paired and the document is visible,
-  and only at these moments: from `watchKept`, which only `useLaneHome` starts,
-  for as long as `HomeLanes` is mounted, on the watch starting, a move of the
+  and only at these moments: from `watchKept`, which only `useLaneHome` starts
+  (`watchLane`), for as long as `HomeLanes` is mounted, on the watch starting, a move of the
   lane's revision (its record changed on this phone), the app coming back to
   the foreground, the network coming back, the phone being paired, the link
-  freeing up after another run turned the lane's away, home's busy ending
+  freeing up after another run turned the lane's away, another lane starting or
+  home answering it while this one still waits on such a moment
+  (`lane-order.ts`: a lane with recordings home doesn't hold goes first, RGF1),
+  home's busy ending
   after home turned it away (AD3), or the link's hold away from home ending
   after a run found no answer (AW1, `lib/home-link/away.ts`); from `askLane`,
   which only a Send now button and a refused note's Try again
@@ -856,12 +875,14 @@ alone.
   than the one `answersPull` names, lets `laneExchange` run unpaired or under a
   pairing other than the one read when the run starts, or makes a run say
   anything but busy once home answered one of its requests `429` (unless it was
-  forgotten or stopped); one to `lanes.ts` that calls `watchKept` from anywhere
-  but `useLaneHome`'s effect or keeps that effect from returning its cleanup,
+  forgotten or stopped); one to `lane-order.ts` that asks a lane other than
+  as another starts or home answers it, or one not waiting (`isWaiting`) or,
+  asked to go first, holding no recording; one to `lanes.ts` that calls `watchKept` from anywhere
+  but `watchLane`, `watchLane` from anywhere but `useLaneHome`'s effect, or keeps that effect from returning its cleanup,
   calls `askKept` from anywhere but `askLane`, runs a lane other than through
   the link's `drain`, makes `paired` anything but the link holding a pairing,
-  or adds a lane to `watched` anywhere but that effect or leaves it there past
-  the cleanup; one that calls `askLane` other than from a button's press;
+  or adds a lane to `watched` anywhere but `watchLane` or leaves it there past
+  that effect's cleanup; one that calls `askLane` other than from a button's press;
   one that mounts `HomeLanes` anywhere but `routes/_dashboard.tsx` in the
   device build, a watch (`useLaneHome`, `useVoiceHome`) or `useHomePull`
   anywhere but `HomeLanes`, drops a lane from it, or mounts `DeviceAphLane`
@@ -881,7 +902,7 @@ alone.
   pairing is on its way or keep an answer whose pairing is not the phone's when
   it lands; or one that deletes, renames or moves anything this claim names
   without carrying the claim to its new place.
-- _Scope:_ `apps/www/src/lib/home-link/kept-watch.ts`, `lanes.ts`,
+- _Scope:_ `apps/www/src/lib/home-link/kept-watch.ts`, `lanes.ts`, `lane-order.ts`,
   `kept-runtime.ts`, `kept-model.ts`, `pull.ts`, `runtime.ts`, `model.ts`,
   `routine.ts`, `leetype-log.ts` and each lane's `revision` beside them;
   `apps/www/src/components/device-home-glyph.tsx`,
@@ -951,7 +972,9 @@ What is enforced by test, in
   `lib/home-link/delete-note.ts` sends a `DELETE`: one of `deletePath(id)`
   per note, and one of `callStepPath(feed, key, step)` per confirm of a
   feed episode's step, a week of the call or of Playoff Delta (ST38, #2661;
-  FEED4: the episode's video, then the rest of its folder).
+  FEED4: the episode's video, then the rest of its folder). The one other
+  sender is `lib/home-link/shelf-removals.ts`: one `/shelf/topik/:key` for
+  each item removed by hand.
 - A request whose method isn't written where it is sent comes from one of
   five pinned callers, none of which can send a `DELETE` to a record: the
   Jobs notice's `/jobs/notice`, `noticingBusy`'s pass-through, the
@@ -1055,12 +1078,20 @@ reaches:
     puts a draft's delete in a module under `lib/home-link/`;
   - a hunk that reaches the link's `send` under a name other than `send`,
     which the checks above read by name;
+  - for Korean's shelf (C2842, C2843), a hunk that has `shelf-home`'s
+    `remove` called from anything but `KeptShelf`'s Remove (`list.remove`,
+    `@some-ui/shared`'s `components/ui/shelf`), or without its sheet where
+    `removal` has words; that keeps a removal of anything but the item the
+    list shows; or that has `sendRemovals` send one whose bytes home's list
+    doesn't hold;
   - a hunk that narrows or deletes the "LA19 (MD5)" checks, or widens
-    their allowlists (`DELETE_SEND`, `DELETE_SENDS`,
+    their allowlists (`DELETE_SEND`, `DELETE_SENDS`, `REMOVAL_SEND`,
     `VARIABLE_METHOD_SENDS`, `DELETE_WIRING`).
 - _Scope:_ `apps/www/src/lib/my-data/deleting.ts`, `deleting-runtime.ts`,
   `call-deleting.ts`, `call-deleting-runtime.ts`, `index.ts`,
-  `apps/www/src/lib/home-link/delete-note.ts`,
+  `apps/www/src/lib/home-link/delete-note.ts`, `shelf-removals.ts`,
+  `apps/www/src/lib/shelf-home/index.ts`,
+  `packages/ui/shared/src/components/ui/shelf/index.tsx`,
   `apps/www/src/components/settings/device-my-data-recordings.tsx`,
   `device-my-data-delete.tsx` and `device-my-data-calls.tsx`,
   `apps/www/src/routes/_dashboard/_apk/journal/takes/attention.tsx`,
@@ -1130,94 +1161,114 @@ A draft's delete hands its recording to its own store, often through a port
 its host wires, and what that chain reaches is open-ended: no hunk, its
 changed file or a named file can settle it, so a reviewer should neither
 flag nor clear a diff on it. LA19's falsifier holds the part a hunk shows
-(the draft's own file). What is mechanical is held by test: LA19's checks (only `lib/home-link/delete-note.ts` sends a `DELETE`, only
+(the draft's own file).
+
+What is kept on Korean's shelf is content to study again, not a record, and
+has a Remove of its own: the owner (2026-12-23, #4050), asked whether removing
+a saved lesson or round on one phone should delete it from home and the other
+phone, for good, answered "go with the recommendations for all blockers", and
+the recommendation was yes (C2842, C2843).
+
+What is mechanical is held by test: LA19's checks (only `lib/home-link/delete-note.ts` sends a `DELETE`, but
+for `shelf-removals.ts` and an item of Korean's shelf, only
 My data's two delete runtimes call it, and no other source names a `DELETE`
 beside a `/voice-notes/`, `/call/videos/` or `/feeds/` path), so no chain can delete a record on home. It
 was true when declared (MD5, #2479), by the reading listed under LA19's
 "Held when declared". Tracked: #2473, the MY-DATA epic.
 
-### LA21: the game day's live socket is open only while Game day watches it, in front, paired
+### LA21: a socket to home is open only while a screen watches it, in front, paired
 
-The recorder's offers come from home while home has them (GWB4, #2078; the
-owner chose a WebSocket, push and pull, on 2026-10-25). Native HTTP has no
-socket, so this one is `lib/home-link/live-socket.ts` (an LA1 exemption),
-opened only by `lib/home-link/live.ts`, which alone reads the pairing's token
-for it (`livePairing`, `lib/home-link/live-pairing.ts`); only the Game day
-route wires that feed (`gameDayFeed`). What this holds is that the token stays
-in the handshake and that a socket isn't kept open for nobody: it is no limit
-on what home may be asked. Another screen that wants a socket adds itself here
-(#4277). When the socket opens,
-what it sends and when it gives up is the pure machine
-`lib/home-link/live-machine.ts` (`step`); `live.ts` is the runtime that runs
-its effects. Who reaches each of those is enforced by
-`lib/serving-privacy/__tests__/egress-choke-points.test.ts`; the machine over
-every stale event and the 4400 rule by `lib/home-link/__tests__/live-machine.test.ts`;
-how the feed opens, pulls, drops a stale offer, tries again and stops by
-`lib/home-link/__tests__/live.test.ts`; the messages by
+Two screens' needs hold a WebSocket to the paired home. The recorder's offers
+come from home while home has them (GWB4, #2078; the owner chose a WebSocket,
+push and pull, on 2026-10-25). And the screens that show Clock (the
+foyer's line among them) or the study sessions (Practice Home among them)
+hear that another phone's write moved their kind, and read it
+again (HS8, #4277, C2924).
+What this holds is that the pairing's key stays in the handshake and that no
+socket is kept open for nobody: it is no limit on what home may be asked. Another
+screen that wants a socket adds itself here.
+Native HTTP has no socket, so the one module that opens one is
+`lib/home-link/live-socket.ts` (an LA1 exemption), called only by
+`lib/home-link/socket-runtime.ts`, which alone reads the pairing's token for it
+(`livePairing`, `lib/home-link/live-pairing.ts`). Only the Game day route wires
+the feed (`gameDayFeed`), and only `whileWatched` (`lib/home-link/moved.ts`) the
+watch. When a socket opens, how it is known to be alive and when it gives up is
+one pure machine, `lib/home-link/socket-machine.ts` (`socketStep`);
+`live-machine.ts` and `moved-machine.ts` add what each says and hears. Who
+reaches each of those is enforced by
+`lib/serving-privacy/__tests__/egress-choke-points.test.ts`; the machine by
+`lib/home-link/__tests__/live-machine.test.ts` and `moved.test.ts` there; how
+the feed opens, pulls, drops a stale offer, tries again and stops by
+`lib/home-link/__tests__/live.test.ts`; Game day's messages by
 `packages/ui/game-week/src/lib/__tests__/live-wire.test.ts`. What no test can
-say is that no other path opens it:
+say is that no other path opens one:
 
-- _Claim:_ `step` (`lib/home-link/live-machine.ts`) asks for a socket
-  (`read-pairing`) only from `connect`, which opens nothing unless the
-  recorder watches the feed, the page is visible and no socket is open or
-  being made; it opens one (`open`) only for a pairing whose base is `https:`
-  (`liveUrl` turns it into `wss:`; `openLiveSocket` refuses any other
-  scheme); it sends only a `hello` (once home accepts the socket, and on each
-  `choose` while open) and a `ping` every `PING_MS`; it drops the offer on
-  every close, on `QUIET_MS` with nothing from home or `OPEN_MS` with no
-  socket open, ignores an offer numbered no later than the last and every
-  event from an earlier opening; it asks for no socket while the home link
-  holds the phone away from home (`held`, AW1, `lib/home-link/away.ts`), and
-  tells the link (`reached`) when a socket opens; it tries again only after
-  a close that leaves it `away`: after `retryDelayMs` while the link holds
-  nothing, or once the link's hold ends (`home`) while it does, or at once
-  after a `4400` that
-  followed a hello with a `lastSeq` (with the `lastSeq` forgotten), and
-  after `update` or `unpaired` not until the pairing changes, the app comes
-  back to the front or Game day is opened again; `liveFeed` (`live.ts`) opens, sends and arms timers only as
-  `step`'s effects say; and the Game day route makes the feed with
-  `gameDayFeed` only in the device build's non-development branch.
-- _Falsified by:_ a hunk to `lib/home-link/live-machine.ts` that returns a
+- _Claim:_ `socketStep` asks for a socket (`read-pairing`) only from `connect`,
+  which opens nothing unless a screen watches, the page is visible, no socket is
+  open or being made and the home link does not hold the phone away from home
+  (`held`, AW1, `lib/home-link/away.ts`); it opens one (`open`) only for a
+  pairing whose base is `https:` (`liveUrl` turns it into `wss:`;
+  `openLiveSocket` refuses any other scheme); a socket is over on `QUIET_MS`
+  with nothing from home or `OPEN_MS` without opening, and an event from an
+  earlier opening changes nothing; it tells the link (`reached`) when one opens;
+  it tries again only after a close that leaves it `away`, after the socket's
+  own `retryMs` or at once when home is heard again (`back`) while the link
+  holds nothing, or once the link's hold ends (`home`) while it does, and after
+  `update` or `unpaired` not until the pairing changes, the app comes back to
+  the front or a first screen watches again. Game day's machine adds one try, at
+  once after a `4400` that followed a hello with a `lastSeq` (with the `lastSeq`
+  forgotten); it sends only a `hello` (once home accepts the socket, and on each
+  `choose` while open) and a `ping` every `PING_MS`, drops the offer whenever an
+  opening ends, and ignores an offer numbered no later than the last. The watch
+  sends only a `ping`, with no data of the phone's. `socket-runtime.ts` opens,
+  sends and arms timers only as an effect says; and the Game day route makes the
+  feed with `gameDayFeed` only in the device build's non-development branch, as
+  `whileWatched` makes the watch only in the Android app's.
+- _Falsified by:_ a hunk to `lib/home-link/socket-machine.ts` that returns a
   `read-pairing` effect from anything but `connect`, or calls `connect` from
   anything but `watch`, the shown branch of `visibility`, `relinked` (on a
-  changed pairing), the `retry` timer, the 4400 rule or `home` (the link's
-  hold ending); that weakens `connect`'s guard, its `held` check included;
-  that arms the `retry` timer while the link holds the phone away; that returns a `hello` or `ping` effect from anywhere but
-  `hello`, `opened` and the `ping` timer; that keeps `offer` across `end`,
-  removes the `seq` check in `heard` or the `stale` check in `step`, or
-  removes or lengthens the quiet timer or the opening one (`OPEN_MS`); that retries after a close
-  `triesAgain` refuses other than by the 4400 rule, or widens that rule beyond
-  a hello with a `lastSeq`; or that changes `linkAfterClose`, `triesAgain` or
-  `retryDelayMs` (`live-model.ts`) to retry sooner or after `update` or
-  `unpaired`; a hunk to `lib/home-link/live.ts` that opens a socket, sends on
-  it or arms a timer other than in `run` for the matching effect, or drops
-  `stop`'s `unwatch` or its unsubscribes, or feeds `home` other than from
-  the link's own hold (`gameDayFeed`'s `held`); a hunk to `live-socket.ts` that
-  removes the `wss:` check, sends the token anywhere but the offered
-  subprotocols, or reports a close it asked for; a hunk to
-  `routes/_dashboard/_apk/game-week.tsx` that calls `gameDayFeed` outside
-  `PhoneGameWeek`'s ports or in the development branch; a hunk that widens the
-  LA21 allowlists in the egress test; or a hunk that deletes, renames or moves
-  any file, function or constant this claim names without carrying the claim
-  to its new place.
-- _Scope:_ `apps/www/src/lib/home-link/live.ts`, `live-machine.ts`,
-  `live-model.ts`, `live-socket.ts`, `live-pairing.ts`,
+  changed pairing), the `retry` timer, `home` (the link's hold ending) or `back`
+  (while a try waits); that weakens `connect`'s guard, its `held` check
+  included; that arms the `retry` timer while the link holds the phone away;
+  that returns a `ping` effect from anywhere but `opened` and the `ping` timer;
+  that removes the `isStale` check, or removes or lengthens the quiet timer or
+  the opening one (`OPEN_MS`); or that retries after a close `triesAgain`
+  refuses; one to `live-machine.ts` that calls `connect` but for the 4400 rule,
+  widens that rule beyond a hello with a `lastSeq`, returns a `hello` from
+  anywhere but `hello`, keeps `offer` when an opening ended, or removes the
+  `seq` check in `heard`; one to `live.ts` or `moved.ts` that sends on the socket other than Game day's `hello` (in `run`) and the `ping` each hands `createSocket`, or that does not `stop` the socket as the last screen's watch goes; one to `moved-machine.ts` or `moved.ts` that has the watch say anything but `PING_TEXT`, or puts data of the phone's in it; one that changes
+  `linkAfterClose`, `triesAgain` or `retryDelayMs` (`live-model.ts`), or the
+  watch's `retryMs`, to retry sooner or after `update` or `unpaired`; one to
+  `socket-runtime.ts` that opens a socket, sends on it or arms a timer other
+  than in `run` for the matching effect (or `send`, for Game day's `hello`), or
+  drops `stop`'s `unwatch` or its unsubscribes, or feeds `home` other than from the link's own hold, or `back` other than from a rise in the link's `awayReleases`; a hunk to `live-socket.ts` that removes the `wss:` check,
+  sends the token anywhere but the offered subprotocols, or reports a close it
+  asked for; a hunk to `routes/_dashboard/_apk/game-week.tsx` that calls
+  `gameDayFeed` outside `PhoneGameWeek`'s ports or in the development branch; a
+  hunk to `moved.ts` that makes the watch outside `whileWatched` or without its
+  `MOBILE_APP` check; a hunk that widens the LA21 allowlists in the egress test;
+  or a hunk that deletes, renames or moves any file, function or constant this
+  claim names without carrying the claim to its new place.
+- _Scope:_ `apps/www/src/lib/home-link/socket-machine.ts`, `socket-runtime.ts`,
+  `live.ts`, `live-machine.ts`, `live-model.ts`, `live-socket.ts`,
+  `live-pairing.ts`, `moved.ts`, `moved-machine.ts`,
   `apps/www/src/routes/_dashboard/_apk/game-week.tsx`.
-- _Why not enforced:_ the tests drive the machine and the runtime with a fake
-  socket and clock and see what they do in the states they name; whether a
-  new event or effect opens the socket at a moment the person is not on Game
-  day is a reading of intent no test or lint can make. Held when declared, by
+- _Why not enforced:_ the tests drive the machines and the runtimes with a fake
+  socket and clock and see what they do in the states they name; whether a new
+  event or effect opens a socket at a moment no such screen is open is a reading
+  of intent no test or lint can make. Held when amended for HS8 (#4277), by
   reading every call: `connect` from `watch`, `visibility`, `relinked`, the
-  `retry` timer, `closed`'s 4400 rule and `home` (amended for AW1, #2928); `hello` effects only from `hello`
-  (called by `choose` and `opened`); `ping` effects only from `opened` and the
-  `ping` timer; `socket.send` and `ports.open` only in `run`; `gameDayFeed`
-  only in `gameWeekPorts`'s non-`DEV` branch. One limit, stated rather
-  than held: home refuses a revoked session's upgrade with a 401 or 403,
-  which a page sees only as close 1006, so a phone that still holds a
-  pairing home has ended reads it as `away` and keeps trying (at most every
-  30 s, or one try each of the link's holds while it holds the phone away,
-  and only while Game day shows) until the pairing changes; `4401` reaches
-  it only on a socket already open.
+  `retry` timer, `home` and `back` in `socket-machine.ts`, and from `closed`'s
+  4400 rule in `live-machine.ts`; `hello` effects only from `hello` (called by
+  `choose` and `opened`); `ping` effects only from `opened` and the `ping`
+  timer; `ports.open` only in `run`; `gameDayFeed` only in `gameWeekPorts`'s
+  non-`DEV` branch; `createMoved` only in `whileWatched`. One limit, stated rather
+  than held: home refuses a revoked session's upgrade with a 401 or 403, and a
+  home too old to serve the watch with a 404, which a page sees only as close
+  1006, so the phone reads either as `away` and keeps trying (Game day at most
+  every 30 s, the watch at most every 5 minutes, or one try each of the link's
+  holds while it holds the phone away, and only while such a screen shows)
+  until the pairing changes; `4401` reaches it only on a socket already open.
 
 ### LA22: the pairing's key goes only to the paired home, over https
 
@@ -1235,9 +1286,9 @@ say is that no other path opens it:
   page, only `lib/home-link/index.ts` and `live-pairing.ts` import the key's
   port (`lib/home-link/credential`). The sync of published lessons and the ask
   whether home works with this build (`GET /compat`) carry no key.
-  The game day's socket reads the key
-  through `livePairing` alone and offers it only in the handshake's
-  subprotocols (LA21). The phone is paired only by the pairing form
+  The phone's sockets read the key
+  through `livePairing` alone, called only by `lib/home-link/socket-runtime.ts`,
+  and offer it only in the handshake's subprotocols (LA21). The phone is paired only by the pairing form
   (`components/settings/device-pair-form.tsx`), whose button names the host,
   and a name for the phone is sent only as the owner typed it. Unpairing
   forgets the key on the phone whether or not home could be told, and says
@@ -1303,10 +1354,16 @@ says it holds, and LA13 how a voice note gets home.
   (`letGoUnchanged`); a written reflection or an ask home answered with exactly
   as sent (`heldWritten` for `trimOffline`, `heldPrompts` for
   `sceneAsks.held`), a scene note only once home also holds the ask that named
-  it or it is out of the draft; and a recording by the SHA-256 home answered
-  with (LG1). The other removals are the owner's own act: a delete home
+  it or it is out of the draft; a session's stops and counts, and a sitting of
+  Rust Rounds' cards, by what home answers in the very run they leave in (LOA1,
+  `leaveOnAnswer`; SS3, LG2); a Studio sitting's answer once home gives it back
+  (SFL1); a kept lesson once home's list has its very bytes, and then only from
+  the phone's own list into its cache (`lib/shelf-home/settle.ts`); and a
+  recording by the SHA-256 home answered
+  with (LG1), or, for an interview take, on home's word that it let the
+  recording go as its week closed (`recordingLetGoAt`, IA2). The other removals are the owner's own act: a delete home
   answered with a receipt or refuses as `deleted_for_good` (`letGoDeleted`,
-  LA19), a draft's delete or a game bite's Undo before it was sent, a reflection they
+  LA19), an item removed by hand from Korean's shelf, a draft's delete or a game bite's Undo before it was sent, a reflection they
   let go of,
   and, on a phone known to be unpaired, a session whose confirm said it can't
   be brought back (`promiseOf`).
@@ -1324,9 +1381,16 @@ says it holds, and LA13 how a voice note gets home.
   `heldPrompts`, over the store's own list and what home answered; one that
   lets `afterHeld` or `afterAsk` drop or replace an ask not marked held; one
   that has `sendWhole`, `sendEach` or `sendKeyed` count an item held on an
-  answer that does not carry it back as sent; one that has `letGoDeleted`
+  answer that does not carry it back as sent, but for a `409` whose own copy at
+  home, read back, says all that was sent (`heldAlready`: a soundbite's record,
+  SNH1, and a sitting of the cards, LG2); one that has `letGoDeleted`
   called for a note home neither gave a receipt for nor refused as
-  `deleted_for_good`, or drops a note's record of home's copy before every
+  `deleted_for_good`, or `letGoRefused` let an interview take's audio go on
+  any answer but home's word that it let the recording go; one that has
+  `leaveOnAnswer` let go by an answer heard before that run, or a caller of it
+  let go of a record changed since it was sent; one that has the shelf's
+  settling take an item from the phone's own without home's list naming those
+  very bytes; or one that drops a note's record of home's copy before every
   store has let go; one that lets `readSent` return a record kept under a
   pairing to another home or account, or where home named no account; one that
   lets `pair` keep an earlier pairing's `id`, or `load` report an `id` other
@@ -1344,7 +1408,8 @@ says it holds, and LA13 how a voice note gets home.
 - _Why not enforced:_ each part is held by its own test
   (`lib/home-link/__tests__/`: `sessions.test.ts`, `clear.test.ts`,
   `drain.test.ts`, `reflections.test.ts`, `prompts.test.ts`,
-  `voice-send.test.ts`; `lib/session-reflection/__tests__/policy.test.ts`;
+  `leave-on-answer.test.ts`, `sittings-let-go.test.ts`, `studio-log.test.ts`,
+  `went-at-close.test.ts`, `voice-send.test.ts`; `lib/session-reflection/__tests__/policy.test.ts`;
   `lib/scene-ask/index.test.ts`; `lib/scene-voice/runtime.test.ts`;
   `components/settings/__tests__/device-storage.test.tsx`), and who starts a
   session's let-go or the clear by `egress-choke-points`. That no new
@@ -1419,5 +1484,8 @@ says it holds, and LA13 how a voice note gets home.
   soundbites, grammar-lens record and takes, and LeetType answers and takes,
   and the owner picks where it goes. The share is a copy that releases nothing
   (LG1), and its "arrived" is the receiver's copy, not home's.
+- **What a socket says.** Game day, Clock and the study screens hold a socket
+  to home open while they show (LA21). On it the phone
+  says it is there and, on Game day, which game was chosen: no record.
 - **The server's side.** What `file_host` stores and logs is
   `paulgsc/server` `docs/identity.md`.

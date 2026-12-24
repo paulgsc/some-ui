@@ -11,8 +11,7 @@ import {
 import type { CallWeek } from "@video-render/call"
 import { callFit, paragraphWords } from "@video-render/call-fit"
 import type { CallPage } from "@video-render/call-fit"
-import { readPinned } from "@video-render/node"
-import { NOV_6_WEEK } from "@video-render/testing"
+import { NOV_6_WEEK, PINNED_LIMIT_MS, readPinned } from "@video-render/pinned"
 import { beforeAll, describe, expect, it } from "vitest"
 
 let nov6: CallWeek | null = null
@@ -20,7 +19,7 @@ let nov6: CallWeek | null = null
 beforeAll(async () => {
   const raw = await readPinned(NOV_6_WEEK)
   if (raw !== null) nov6 = CallWeekSchema.parse(raw)
-}, 60_000)
+}, PINNED_LIMIT_MS)
 
 /** A copy of `week` changed by `change`, read back against the schema. */
 function edited(week: CallWeek, change: (draft: CallWeek) => void): CallWeek {

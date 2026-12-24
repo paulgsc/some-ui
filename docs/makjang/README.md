@@ -966,12 +966,11 @@ says what they are.
   order said (`Scene, spoken`), so the routine reads what home heard before
   it writes. The clipboard cannot carry audio, so a copied prompt goes
   without them, and the screen says so.
-- **They leave once home holds them.** A note leaves the phone once home
-  holds it and the ask that named it (LA13, LA23), or once home holds it
-  and it is out of the draft, never on a share's word. Until then a note
-  out of the draft is kept on the phone, which keeps twenty notes in all:
-  past them a new note makes room by letting go the oldest home holds that
-  is out of the draft, and is refused while there is none.
+- **They leave once home holds them.** A note's audio leaves the phone once
+  home holds it (LG1), and the note plays from home while it is in the
+  draft. The note itself goes once home holds the ask that named it (LA13,
+  LA23), or once it is out of the draft, never on a share's word. The phone
+  keeps twenty notes in all, and refuses a new one past them.
 - **Where it runs.** Recording is the Android app's (www's `lib/scene-voice`,
   over `@some-ui/voice-capture`'s take pattern). Topik holds only the
   `SceneVoice` port and draws the pattern's parts; without it the scene is

@@ -202,7 +202,7 @@ function burnInRecorder(
     let shown: string | null = null
     let picture: Buffer | null = null
     for (let f = 0; f < r.frames && !ffmpegState.closed; f++) {
-      const key = await seek(page, (f * 1000) / fps)
+      const key = await seek(page, (r.fromMs ?? 0) + (f * 1000) / fps)
       if (key !== shown || picture === null) {
         picture = await page.screenshot({
           omitBackground: true,

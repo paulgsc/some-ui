@@ -57,7 +57,8 @@ folder outside the checkout as `<run>`.
 1. **Pull:** `pnpm monday pull --to <run>`. It copies the mailbox's interview
    weeks, steps' sessions and essays (`brief/interview-week-…`,
    `brief/interview-essay-…`), and the jobs record a step's session is owed
-   from (`brief/job-brief-…`, `outcome`, `decisions`, into `<run>/jobs`), and
+   from (`brief/job-brief-…`, `outcome`, home's Jobs index, and each decisions
+   file the index doesn't name yet, into `<run>/jobs`), and
    prints one more command.
 2. **Facts:** run the command `pull` printed. It writes `<run>/facts.json`:
    the epics that moved in the last week, each with its "Why", and the pull
@@ -80,7 +81,9 @@ folder outside the checkout as `<run>`.
 7. **Summarize:** each file put and its answer; for the week, the company
    and role, the questions and cards by id; for each step's session, the
    company, the kind of step and its day, and the pages you read; and any file
-   the bundle lists as `unread`. If nothing was owed, say so in one line.
+   the bundle lists as `unread`. When `prepare` printed "no step's session
+   this run", say that and why, since a step may be owed one. If nothing was
+   owed, say so in one line.
 
 ## What you write
 
@@ -304,9 +307,24 @@ You read text only, never audio.
      it was left unanswered. `chart` is the faults over
      the weeks, as code counts them.
    - `waiting`: weeks owed an essay that can't be written yet, and why (a
-     take not heard yet, or heard without its words). A later Monday writes
+     take the mailbox has no words for, or one heard without its words). A later Monday writes
      them. Never write an essay from a guess at a take. A take home couldn't
      make out never holds a week back.
+     Their takes are listed (`takes`). For each, look for its
+     `transcript-<take>-<n>.json` in the mailbox's archived list
+     (`GET "$JOBS_MAILBOX_URL/v1/transcript/archived"`, 50 a page, on by
+     `after=<seq>`; each request here carries
+     `Authorization: Bearer $JOBS_MAILBOX_TOKEN`). One there was heard, and its words left after 30 days:
+     ask for each `<n>` back
+     (`PUT "$JOBS_MAILBOX_URL/v1/transcript/wanted/<name>"`, no body). Home
+     usually puts them back within a minute. Ask for each
+     by name (`GET "$JOBS_MAILBOX_URL/v1/transcript/items/<name>"`: `200` once
+     it is back, `410` until then) for up to ten minutes,
+     then run steps 1 and 2 again into a new folder and go on from that one:
+     a week is in home's index about four weeks, so by the next run it may
+     be gone. If they aren't back by then, go on without that week. A
+     take not in the archived list home hasn't heard, or the owner set it
+     aside. Say in the summary which it was.
      If `essays` is empty, skip to the week's steps.
 3. **Write `<run>/essay/values.json`** from the bundle alone, as "What you
    write in an essay" says.

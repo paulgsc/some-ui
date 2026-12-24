@@ -11,7 +11,7 @@
 import type { ConversationEvent } from "@some-ui/video-render"
 import { sampleTransitionsOffer } from "@some-ui/video-render"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
-import { afterEach, describe, expect, it } from "vitest"
+import { describe, expect, it } from "vitest"
 
 import { PICK_WORDS, previewsRuntime, sampleSource } from "@/lib/preview-pick"
 import type {
@@ -20,8 +20,6 @@ import type {
   PreviewWrite,
 } from "@/lib/preview-pick"
 import { Previews } from "@/components/studio/preview-pick"
-
-afterEach(cleanup)
 
 const AT = "2026-11-26T10:00:00.000Z"
 const OFFER = sampleTransitionsOffer()

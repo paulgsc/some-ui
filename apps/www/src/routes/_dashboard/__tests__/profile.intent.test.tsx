@@ -13,8 +13,8 @@ import {
 } from "@/test-support/file-host-sabotage"
 import { withQueryClient } from "@/test-support/query-client"
 import { routeComponent } from "@/test-support/router-stubs"
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
-import { afterAll, afterEach, beforeEach, describe, it, vi } from "vitest"
+import { act, fireEvent, render, screen } from "@testing-library/react"
+import { afterAll, beforeEach, describe, it, vi } from "vitest"
 
 import { markSignedIn } from "@/lib/auth"
 import { ProfileRepository } from "@/lib/tenant/profile-repository"
@@ -35,10 +35,6 @@ beforeEach(() => {
   window.localStorage.clear()
   // The profile query stays disabled without a session (`lib/tenant/hooks.ts`).
   markSignedIn()
-})
-
-afterEach(() => {
-  cleanup()
 })
 
 afterAll(() => {

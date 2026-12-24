@@ -6,15 +6,23 @@
  * `docs/conversation-essays.md`, "Explainer essays", is the method; this is
  * its production half.
  *
- *   pnpm --filter www record:explainer --episode <episode.json> --script <script.json> --work <dir> --name <name-vN> [--video [--backgrounds <dir>] [--brand <dir>]]
+ *   pnpm --filter www record:explainer --episode <episode.json> --script <script.json> --work <dir> --name <name-vN> --review <review.json> [--takes <dir>] [--video [--backgrounds <dir>] [--brand <dir>]]
  *
  * - `--work` is where everything it makes is kept: the owner's reference
- *   clip, each line's audio and hearing, the podcast and `<name>.mp3`. It is
+ *   clip, a copy and hearing of each take, each line's audio and hearing, the
+ *   podcast and `<name>.mp3`. It is
  *   refused inside any git work tree, so the owner's voice never reaches a repo.
+ * - `--review` is the script's review (`review:essay`): nothing is voiced
+ *   without one, or while a finding of it has no answer (C2986). It is kept
+ *   beside the podcast as `<name>.review.json`.
+ * - `--takes` is the owner's own recordings (`<take>.m4a`), when the script
+ *   plays any (`mo`): each is heard here, and its spans laid in their own recorded voice. They
+ *   are heard before `--review` is asked for: run without one first, then give `review:essay`
+ *   the folder it prints, `--heard`.
  * - `--venv` is the Python environment (default
  *   `~/.cache/some-ui/essay-voice`), made from the pinned requirements in
  *   `packages/video-render/essay-voice/` when it is missing.
- * - `--video` then makes a guide's video, `<name>.mp4`, 16:9 (C2742): the
+ * - `--video` then makes a guide's video, `<name>.mp4`, 16:9 (C2742), and its subtitles, `<name>.srt`: the
  *   recorder's own video stage over the same podcast, with `--guide`, so the
  *   script's cards, pause cards and walks of the app are drawn. The stage's
  *   page is built each time. `--backgrounds` is the screened footage the
@@ -29,22 +37,31 @@
 import { execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs"
-import { mkdir, rename, rm, writeFile } from "node:fs/promises"
+import { copyFile, mkdir, rename, rm, writeFile } from "node:fs/promises"
 import { homedir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { parseArgs } from "node:util"
 
-import { CONVERSATION_POLICY } from "@some-ui/video-render"
+import {
+  CONVERSATION_POLICY,
+  foldChapters,
+  pointedWord,
+  spanWords,
+  stageScript,
+  unsaidPoint,
+} from "@some-ui/video-render"
 
 import { fail, here, runCommand } from "./command"
 import {
   EpisodeSchema,
+  HeardSchema,
   id,
   readAs,
   ScriptSchema,
 } from "./conversation-script-schema"
 import type { Turn } from "./conversation-script-schema"
+import { reviewed } from "./review-gate"
 
 /** A seat a script's line is said from: the guide (`tb`) or the owner (`sp`). */
 type Seat = Exclude<Turn["who"], "mo">
@@ -84,6 +101,8 @@ const { values } = parseArgs({
     script: { type: "string" },
     work: { type: "string" },
     name: { type: "string" },
+    review: { type: "string" },
+    takes: { type: "string" },
     venv: { type: "string" },
     video: { type: "boolean", default: false },
     backgrounds: { type: "string" },
@@ -171,7 +190,7 @@ async function main(): Promise<void> {
     name === undefined
   )
     fail([
-      "usage: record:explainer --episode <episode.json> --script <script.json> --work <dir> --name <name-vN> [--venv <dir>] [--video [--backgrounds <dir>] [--brand <dir>]]",
+      "usage: record:explainer --episode <episode.json> --script <script.json> --work <dir> --name <name-vN> --review <review.json> [--takes <dir>] [--venv <dir>] [--video [--backgrounds <dir>] [--brand <dir>]]",
     ])
   if (!/^[\w.-]+$/u.test(name)) fail([`--name ${name}: letters, digits, . - _`])
   const root = resolve(here(work))
@@ -183,21 +202,41 @@ async function main(): Promise<void> {
   const episodePath = here(episode)
   const scriptPath = here(script)
   const parsed = await readAs(EpisodeSchema, episodePath)
-  if (parsed.takes.length > 0)
-    fail(["an explainer has no takes: its episode's `takes` is []"])
+  const takesFrom = values.takes === undefined ? null : here(values.takes)
+  if (parsed.takes.length > 0 && takesFrom === null)
+    fail([
+      "the episode names takes of the owner's: say where they are, --takes",
+    ])
+  const recorded = parsed.takes.map((take) => ({
+    name: `${take}.m4a`,
+    from: join(takesFrom ?? "", `${take}.m4a`),
+  }))
+  const untaken = recorded.filter((take) => !existsSync(take.from))
+  if (untaken.length > 0) fail(untaken.map((take) => `no take at ${take.from}`))
   const { turns } = await readAs(ScriptSchema, scriptPath)
+  const spans: Array<Extract<Turn, { who: "mo" }>> = []
   const lines = turns.flatMap((row) => {
     if ("chapter" in row) return []
-    if (row.who === "mo")
-      fail([
-        `${id(row.n)}: an explainer says the owner's lines in their voice (sp), from no take`,
-      ])
+    if (row.who === "mo") {
+      if (!parsed.takes.includes(row.take))
+        fail([`${id(row.n)}: ${row.take} isn't one of the episode's takes`])
+      const again = spans.find(
+        (s) => s.take === row.take && s.fromMs < row.toMs && row.fromMs < s.toMs
+      )
+      if (again !== undefined)
+        fail([
+          `${id(row.n)}: it plays a part of ${row.take} that ${id(again.n)} plays`,
+        ])
+      spans.push(row)
+      return []
+    }
     return [{ id: id(row.n), voice: EXPLAINER_CAST[row.who], said: row.said }]
   })
   // Before a line is voiced: the video stage would refuse it at the end.
-  if (lines.length > CONVERSATION_POLICY.turnsMost)
+  const said = turns.filter((row) => !("chapter" in row)).length
+  if (said > CONVERSATION_POLICY.turnsMost)
     fail([
-      `${String(lines.length)} turns: a conversation holds at most ${String(CONVERSATION_POLICY.turnsMost)}`,
+      `${String(said)} turns: a conversation holds at most ${String(CONVERSATION_POLICY.turnsMost)}`,
     ])
   // So would a card whose file isn't there, or footage with no folder to find it in.
   if (values.video) {
@@ -216,9 +255,19 @@ async function main(): Promise<void> {
         : [`${id(row.n)}: no ${card.kind} at ${file}`]
     })
     if (missing.length > 0) fail(missing)
+    // And a script the characters can't be staged over (C2966).
+    const folded = foldChapters(turns)
+    const staged = stageScript(folded.turns, folded.chapters, true)
+    if (staged.problems.length > 0)
+      fail(["It can't be staged:", ...staged.problems])
   }
+  // A script that plays takes, run with no review yet, is heard first: that is
+  // what its review reads. Any other is refused here, before anything is made.
+  const speech = turns.flatMap((row) => ("chapter" in row ? [] : [row]))
+  const hearFirst = values.review === undefined && parsed.takes.length > 0
+  const cleared = hearFirst ? null : await reviewed(values.review, speech)
   const owners = lines.some((l) => l.voice === "owner")
-  if (owners && !process.env["DRIVE_SA_KEY_B64"])
+  if (owners && !hearFirst && !process.env["DRIVE_SA_KEY_B64"])
     fail(["a line in the owner's voice needs DRIVE_SA_KEY_B64 set"])
 
   await mkdir(root, { recursive: true })
@@ -226,6 +275,50 @@ async function main(): Promise<void> {
     here(values.venv ?? join(homedir(), ".cache", "some-ui", "essay-voice"))
   )
   const voicer = join(VOICER, "essay_voice.py")
+  // Before a line is voiced, so a take that can't be heard is known first. The recorder reads each take's hearing from the folder beside the takes.
+  const takes = join(root, "takes")
+  const hearings = join(root, "work")
+  await mkdir(takes, { recursive: true })
+  for (const { name: file, from } of recorded)
+    await copyFile(from, join(takes, file))
+  if (parsed.takes.length > 0)
+    run(python, [
+      "-I",
+      voicer,
+      "hear",
+      "--takes",
+      takes,
+      "--names",
+      parsed.takes.join(","),
+      "--out",
+      hearings,
+      "--whisper",
+      EXPLAINER_VOICING.whisper,
+    ])
+  if (parsed.takes.length > 0)
+    console.log(`the takes' hearings, for review:essay --heard: ${hearings}`)
+  for (const { n, take, fromMs, toMs, shown, point } of spans) {
+    const { words } = await readAs(
+      HeardSchema,
+      join(hearings, `${take}.heard.json`)
+    )
+    const heard = spanWords(words, { fromMs, toMs }).map((w) => w.text)
+    if (heard.length === 0)
+      fail([
+        `${id(n)}: nothing is said in ${take} from ${String(fromMs)} to ${String(toMs)} ms`,
+      ])
+    // What a span with no `shown` words says is known only now.
+    if (
+      values.video &&
+      shown === undefined &&
+      point?.on !== undefined &&
+      pointedWord(heard, point.on) === -1
+    )
+      fail([unsaidPoint(id(n), point.on)])
+  }
+  const review = cleared ?? (await reviewed(values.review, speech))
+  const reviewFile = join(root, `${name}.review.json`)
+  await writeFile(reviewFile, `${JSON.stringify(review, null, 1)}\n`)
   const reference = join(root, "reference", "owner.wav")
   if (owners) {
     const { cast, rate } = EXPLAINER_VOICING.reference
@@ -262,7 +355,6 @@ async function main(): Promise<void> {
   // each time: a line said again is laid again.
   const podcast = join(root, "podcast")
   await rm(podcast, { recursive: true, force: true })
-  await mkdir(join(root, "takes"), { recursive: true })
   run("pnpm", [
     "exec",
     "tsx",
@@ -272,13 +364,15 @@ async function main(): Promise<void> {
     "--script",
     scriptPath,
     "--takes",
-    join(root, "takes"),
+    takes,
     "--lines",
     join(root, "lines"),
     "--out",
     podcast,
     "--stage",
     "podcast",
+    "--review",
+    reviewFile,
   ])
   const mp3 = join(root, `${name}.mp3`)
   run("ffmpeg", [
@@ -320,7 +414,9 @@ async function main(): Promise<void> {
   ])
   const mp4 = join(root, `${name}.mp4`)
   await rename(join(podcast, "landscape.mp4"), mp4)
-  console.log(`wrote ${mp4}`)
+  const srt = join(root, `${name}.srt`)
+  await rename(join(podcast, "landscape.srt"), srt)
+  console.log(`wrote ${mp4} and ${srt}`)
 }
 
 await runCommand(main)

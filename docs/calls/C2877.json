@@ -1,0 +1,20 @@
+{
+  "id": "C2877",
+  "made": "2026-12-23",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/session-reflection/index.ts",
+    "some-ui:apps/www/src/components/reflection/written-rows.tsx"
+  ],
+  "chose": "A written reflection let go on a phone stays gone from that phone, whichever phone wrote it: the phone remembers its id and lets go of its copy of the text. It remembers the 1,000 let go that were said most recently, as many as home gives at a read, since nothing the phone keeps is unbounded (the owner, 2026-12-23); one said before those can show again only where some of them never reached home, and can be let go again. Home keeps it, and the other phone still shows it. One let go by a build before this one can't be told from one that left to make room, so it shows again until it is let go again.",
+  "options": [
+    "Let go is this phone's alone, remembered from this build on (chosen)",
+    "Let go on one phone lets go on both, which needs home to keep a mark",
+    "Show again whatever home holds, let go or not"
+  ],
+  "gray": "The screen has always said a let-go reflection can't be brought back here, and that home's stays on home; nothing said what a second phone, or a read back from home, should do.",
+  "undo": "Record a call that moves this one, and drop some-ui:reflections-let-go's reader: every reflection home holds then shows on every phone.",
+  "refs": [
+    "#4050"
+  ]
+}

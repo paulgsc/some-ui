@@ -34,7 +34,7 @@
  *   and the next open tells them all again.
  */
 import type { HomeAnswer } from "@some-ui/core-utils"
-import { jsonOf } from "@some-ui/core-utils"
+import { isRecord, jsonOf } from "@some-ui/core-utils"
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 
 import { ForeignCallError } from "@/lib/intent/foreign"
@@ -112,6 +112,11 @@ export type RoutineReads = {
   subscribe: (listener: () => void) => () => void
   /** Home's answer, as it came (topik parses it); never rejects. */
   list: () => Promise<unknown>
+  /**
+   * The stamp of the newest ask for a next scene home holds, from any of the
+   * owner's phones, as it last answered (HS5); null when it said none.
+   */
+  asked: () => string | null
   /**
    * Tells home which of the routine's lessons this phone opened, by
    * `<folder>/<name>`, while paired and in front; never rejects.
@@ -321,6 +326,12 @@ export function createRoutineReads(
       }
       reading.then(done, done)
       return reading
+    },
+    asked(): string | null {
+      const answer = heldFor(state, ports.pairing())
+      return isRecord(answer) && typeof answer.asked === "string"
+        ? answer.asked
+        : null
     },
     tellOpened(keys): void {
       const under = ports.pairing()

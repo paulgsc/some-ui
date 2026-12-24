@@ -34,6 +34,7 @@ export function spokenPhone(overrides: Partial<SpokenPorts> = {}): {
     store: spokenStore(storage),
     pace: bandPace(storage),
     takes: sim.store,
+    placeOf: () => null,
     pattern: sim.pattern,
     audioHere: () => Promise.resolve(null),
     audioFromHome: () =>

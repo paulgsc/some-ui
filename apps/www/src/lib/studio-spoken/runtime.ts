@@ -14,7 +14,9 @@
  *   the shared play steps (`@some-ui/voice-capture`'s `played`). Home's words
  *   for a take are asked once a page.
  */
+import type { RecordPlace } from "@some-ui/core-utils"
 import { assertNever } from "@some-ui/core-utils"
+import { reportNotKept } from "@some-ui/intent-kit"
 import type { Prompter } from "@some-ui/shared"
 import {
   heardOf,
@@ -62,6 +64,8 @@ export type SpokenPorts = {
   readonly takes: Readable<
     ReadonlyArray<{ readonly id: string; readonly answers: string }>
   >
+  /** Where the desk's take `id` is; null for one it doesn't list. */
+  readonly placeOf: (id: string) => RecordPlace | null
   readonly pattern: TakePattern
   /** A take's audio while this phone holds it. */
   readonly audioHere: (id: string) => Promise<Blob | null>
@@ -94,6 +98,9 @@ export type SpokenRuntime = {
   /** Plays take `id`, or stops it while it plays. */
   readonly toggle: (id: string) => void
   readonly heard: Readable<Heard>
+  /** Moves as the desk's takes do, where each is among it. */
+  readonly takes: SpokenPorts["takes"]
+  readonly placeOf: SpokenPorts["placeOf"]
   /** Asks home what it heard in each of `ids` it hasn't said yet. */
   readonly askHeard: (ids: ReadonlyArray<string>) => void
   /**
@@ -254,13 +261,15 @@ export function createSpokenRuntime(ports: SpokenPorts): SpokenRuntime {
     setPace(to): void {
       const next = stepPace(pace.getSnapshot(), to)
       pace.set(next)
-      ports.pace.write(next)
+      if (!ports.pace.write(next)) reportNotKept("choice")
     },
     pause: () =>
       prompter.set(stepPrompter(prompter.getSnapshot(), { type: "pause" })),
     play,
     toggle: (id) => run(played(play.getSnapshot(), id)),
     heard,
+    takes: ports.takes,
+    placeOf: ports.placeOf,
     askHeard,
     attach(): () => void {
       // Each pick is asked about as a page opens, and one home heard nothing

@@ -41,6 +41,7 @@ vi.mock("@/lib/voice-home", () => ({
 }))
 vi.mock("@/lib/game-bites", () => ({
   phoneGameBites: (): unknown => ({
+    owed: (): Array<never> => [],
     ready: () => app.bites,
     getSnapshot: () => app.bites,
     subscribe: () => (): void => undefined,
@@ -205,6 +206,24 @@ it("goes after the app is opened again, when its new try got no answer", async (
     held: ["b1"],
     refused: [],
     waiting: [],
+  })
+})
+
+it("goes though storage takes no record of it going (VO3)", async () => {
+  const storage = memoryStorage()
+  app.bites = [bite, { ...bite, id: "b2" }]
+  open(storage)
+  await front()
+  await run(homeTaking(OLD).send)
+  storage.full = true
+  app.epoch = 44
+  await front()
+  const fixed = homeTaking(FIXED)
+  await run(fixed.send)
+  expect(fixed.asked).toEqual(["b1", "b2"])
+  expect(app.home?.getSnapshot()).toMatchObject({
+    held: ["b1", "b2"],
+    refused: [],
   })
 })
 

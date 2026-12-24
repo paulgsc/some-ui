@@ -15,10 +15,9 @@ name: Extension CI
 # verify does not rebuild shared packages — it only bundles the extension itself.
 #
 # Smart filter: build-workspace uses Turbo's dep-graph filter
-# '...{./extensions/*}' (transitive deps of all extensions) minus the
-# extensions themselves. This means only the packages that extensions
-# actually import are built — packages/ui/** and other unrelated workspaces
-# are skipped automatically by the dep graph.
+# '{./extensions/*}^...' (what every extension depends on, at any depth). The
+# dots go after: '...{./extensions/*}' is what depends on an extension, www and
+# with it the résumé, whose fonts it downloaded (EXB1).
 #
 # Wasm crates are not part of that closure, are not built here, and no longer
 # trigger this workflow. An extension that needs one pins the published npm
@@ -86,7 +85,7 @@ jobs:
       # No cargo-cache: nothing in this job invokes cargo. The extension
       # dependency closure would resolve any wasm package from the npm
       # registry (a pinned version), not from crates/* as workspace source,
-      # so `...{./extensions/*}` below
+      # so `{./extensions/*}^...` below
       # selects zero crates and the cache was restored and saved for a
       # toolchain the job never ran.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -142,14 +141,13 @@ jobs:
 
       # Build only the packages that extensions depend on.
       # pnpm build at the root invokes `turbo run build --filter='!./crates/*'`
-      # (see package.json). Turbo's '...{./extensions/*}' dependency selector
-      # walks the graph upstream from every extension, building their
-      # transitive workspace deps without the extensions themselves.
+      # (see package.json). Turbo's '^...' after a package selects what it
+      # depends on, at any depth, without the package itself.
       - name: Build workspace deps
         if: steps.ws-cache.outputs.cache-hit != 'true'
         run: |
           nix develop .#ci --command pnpm build \
-            --filter '...{./extensions/*}' \
+            --filter '{./extensions/*}^...' \
             --concurrency=100%
         env:
           NODE_ENV: production

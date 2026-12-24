@@ -1,3 +1,5 @@
+import type { NotKept } from "@some-ui/intent-kit"
+import { onNotKept } from "@some-ui/intent-kit"
 import { memoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
 import type { LastDrama } from "@topik/lib/topik/core/last-drama"
 import { describe, expect, it, vi } from "vitest"
@@ -78,7 +80,8 @@ describe("createLastDramaStore", () => {
     expect(store.get()?.review).toEqual({ enjoyed: "fine" })
   })
 
-  it("is silent where storage fails", () => {
+  it("throws nothing where storage fails", () => {
+    vi.spyOn(globalThis.console, "error").mockImplementation(() => undefined)
     const failing = {
       getItem: (): string => {
         throw new Error("denied")
@@ -91,7 +94,29 @@ describe("createLastDramaStore", () => {
       },
     }
     const store = createLastDramaStore(failing, () => 2)
+    const told: Array<NotKept> = []
+    const stop = onNotKept((thing) => told.push(thing))
     expect(() => store.save(record())).not.toThrow()
     expect(store.get()).toBeNull()
+    expect(told).toContain("drama")
+    stop()
+  })
+
+  it("tells once that what was said of a play wasn't kept, however much is typed (#2122)", () => {
+    vi.spyOn(globalThis.console, "error").mockImplementation(() => undefined)
+    const storage = memoryStorage()
+    const store = createLastDramaStore(storage, () => 2)
+    const told: Array<NotKept> = []
+    const stop = onNotKept((thing) => told.push(thing))
+    // Whatever an earlier test told once.
+    told.length = 0
+    store.save(record({ review: { next: "r" } }))
+    expect(told).toEqual([])
+    storage.full = true
+    // Typed letter by letter, it is written at each.
+    for (const next of ["re", "rev", "reve"])
+      store.save(record({ review: { next } }))
+    expect(told).toEqual(["dramaReview"])
+    stop()
   })
 })

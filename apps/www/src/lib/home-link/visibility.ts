@@ -18,7 +18,7 @@ export function onFront(
 }
 
 /** Runs `refresh` now and each time the app comes back to the front, until the returned stop. */
-export function whileOpen(refresh: () => Promise<void>): () => void {
+export function whileOpen(refresh: () => Promise<void> | void): () => void {
   const again = (): void => void refresh()
   again()
   return onFront(again)

@@ -13,6 +13,9 @@ export default defineConfig({
   // without the import-gate check (gated-route tests sit outside the gate).
   plugins: [buildAudiencePlugin({ checkGates: false })],
   test: {
+    // TCU1, as the shared presets: Testing Library unmounts what a test
+    // rendered only where `afterEach` is a global.
+    globals: true,
     // VP1: a loaded CI runner fits in it.
     testTimeout: TEST_TIMEOUT_MS,
     include: ["src/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}"],

@@ -189,8 +189,8 @@ const RefusedLine = ({ refusal }: { refusal: VoiceRefusal }): JSX.Element => {
   return (
     <RecordingsRoute
       view={{
-        filter: null,
-        picks: { kind: note.of, ...(among ? { place: "refused" } : {}) },
+        filter: among ? "refused" : null,
+        picks: { kind: note.of },
       }}
       className="flex min-h-11 min-w-0 items-center underline underline-offset-2"
     >

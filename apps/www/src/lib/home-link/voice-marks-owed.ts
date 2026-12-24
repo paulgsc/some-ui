@@ -12,7 +12,7 @@
  * standing (`lib/voice-marks`, which `./voice-watch` wires), where it
  * outlives the note on this phone; each pass and each hand-off of what
  * home holds owes it for a note set aside before that (`oweMarks`); the run
- * sends those due once its exchange has synced (`./voice-run`, `./set-aside`). A Redo's
+ * sends those due after its exchange (`./voice-run`, `./set-aside`). A Redo's
  * `earlier` take owes none: home has no such mark, and an earlier take is
  * still the owner's record.
  */

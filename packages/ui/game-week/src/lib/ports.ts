@@ -5,6 +5,8 @@
  */
 import type { KeyedStorage } from "@some-ui/core-utils"
 import { isRecord, openRecord, writeRecord } from "@some-ui/core-utils"
+import { reportNotKept } from "@some-ui/intent-kit"
+import type { TakeKept } from "@some-ui/voice-capture"
 
 import type { KeptBite } from "./bite"
 import type { ModeId } from "./modes"
@@ -79,7 +81,7 @@ export type BiteStore = {
   audio: (id: string) => Promise<Blob | null>
   /** Every bite kept on this phone, of every game, home's or not yet. */
   getSnapshot: () => ReadonlyArray<StoredBite>
-  /** Whether the bite `id` is kept on this phone, not only held to try again. */
+  /** Whether the bite `id` is kept, on this phone or on home since, not only held to try again. */
   isKept: (id: string) => boolean
   /** Calls `listener` after each change to what is kept; returns the unsubscribe. */
   subscribe: (listener: () => void) => () => void
@@ -98,12 +100,12 @@ export type OutboxView = {
   /**
    * Recorded here but not kept yet, held only in the app's memory: the
    * phone refused them, so closing the app loses them. The app tries
-   * again while it is open.
+   * again while it is open, and they go home from there.
    */
   readonly notKept: number
   /**
    * Saved on this phone with their audio, not yet among its bites: storage
-   * refused them, and the app tries again. They don't go home until then.
+   * refused them, and the app tries again. They go home from there.
    */
   readonly saved: number
   /** What of this phone's record of bites the app couldn't read, kept aside on it. */
@@ -142,6 +144,22 @@ export const NO_BITES: ReadonlySet<string> = new Set()
 export const NONE_DONE_WAITING: DoneWaitingPort = {
   getSnapshot: () => NO_BITES,
   subscribe: () => (): void => undefined,
+}
+
+/** Where a bite is kept: what home's word makes of it, and whether its sound is on this phone. */
+export type BiteKept = {
+  readonly kept: TakeKept
+  /** Null while its store hasn't read whether it is. */
+  readonly here: boolean | null
+}
+
+/**
+ * Where each bite is kept, as home's word reaches this phone and as its store
+ * has its sound (#4348). The snapshot is a new function each time one moves.
+ */
+export type BitesKeptPort = {
+  getSnapshot: () => (id: string) => BiteKept
+  subscribe: (listener: () => void) => () => void
 }
 
 export type OutboxPort = {
@@ -217,8 +235,11 @@ export function storedPrefs(storage: KeyedStorage | null): PrefsPort {
     },
     save(prefs): void {
       memory = prefs
-      if (storage !== null)
-        writeRecord(storage, PREFS_KEY, JSON.stringify(prefs), parsePrefs)
+      if (
+        storage === null ||
+        !writeRecord(storage, PREFS_KEY, JSON.stringify(prefs), parsePrefs)
+      )
+        reportNotKept("choice")
     },
   }
 }

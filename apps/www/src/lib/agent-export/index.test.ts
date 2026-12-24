@@ -5,8 +5,10 @@
 import { sessionRecord } from "@/test-support/session-record"
 import { seedStop, stopRecord } from "@/test-support/session-stop"
 import type { Soundbite } from "@some-ui/soundbites"
+import type { Missing } from "@some-ui/voice-capture"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
+import type { AgentExportResult } from "@/lib/agent-export"
 import { handOff, shareAgentExport } from "@/lib/agent-export"
 import type { Reflection } from "@/lib/session-reflection"
 import { reflections } from "@/lib/session-reflection"
@@ -19,6 +21,13 @@ const share = vi.hoisted(() =>
 const removedAudio = vi.hoisted(() => vi.fn())
 const audioRead = vi.hoisted(() => ({ fails: false }))
 
+/** Home's audio by id; none for one it doesn't give. */
+const fromHome = vi.hoisted(() => new Map<string, Blob>())
+vi.mock("@/lib/home-link/voice-audio", () => ({
+  askAudio: (id: string): Promise<Blob | null> =>
+    Promise.resolve(fromHome.get(id) ?? null),
+  homeHasNoSound: (): boolean => false,
+}))
 vi.mock("@capacitor/filesystem", () => ({
   Directory: { Cache: "CACHE" },
   Encoding: { UTF8: "utf8" },
@@ -67,24 +76,26 @@ const TAKE = {
   mimeType: "audio/webm",
 }
 vi.mock("@/lib/lens-takes", () => ({
-  lensTakesForExport: (): Promise<Array<unknown>> => {
+  lensTakesForExport: (): Array<unknown> => {
     lensReads.push("takes")
-    return Promise.resolve([
+    const here = (): Promise<Blob> => Promise.resolve(new Blob(["opus"]))
+    return [
+      { take: { ...TAKE, id: "take-one-aaaa" }, audio: here },
       {
-        take: { ...TAKE, id: "take-one-aaaa" },
-        audio: new Blob(["opus"]),
-        read: true,
+        take: { ...TAKE, id: "take-two-bbbb" },
+        audio: (): Promise<null> => Promise.resolve(null),
       },
-      { take: { ...TAKE, id: "take-two-bbbb" }, audio: null, read: true },
-      // The shelf failed: listed without a file, and never let go.
-      { take: { ...TAKE, id: "take-three-cc" }, audio: null, read: false },
+      // The shelf failed: listed without a file.
+      {
+        take: { ...TAKE, id: "take-three-cc" },
+        audio: (): Promise<never> => Promise.reject(new Error("idb")),
+      },
       // A long line id: its file name is cut short, its entry keeps it whole.
       {
         take: { ...TAKE, line: "x".repeat(300), id: "take-four-dddd" },
-        audio: new Blob(["opus"]),
-        read: true,
+        audio: here,
       },
-    ])
+    ]
   },
 }))
 const NOTE = {
@@ -96,20 +107,18 @@ const NOTE = {
   notedAt: 1_760_000_000_000,
 }
 vi.mock("@/lib/leetype-takes", () => ({
-  leetypeTakesForExport: (): Promise<unknown> =>
-    Promise.resolve({
-      notes: [
-        { ...NOTE, id: "note-aloud", take: "lt-take-1111", typed: null },
-        { ...NOTE, id: "note-typed", take: null, typed: "on the bus" },
-      ],
-      takes: [
-        {
-          take: { ...TAKE, line: "t1-01#s15", id: "lt-take-1111" },
-          audio: new Blob(["opus"]),
-          read: true,
-        },
-      ],
-    }),
+  leetypeTakesForExport: (): unknown => ({
+    notes: [
+      { ...NOTE, id: "note-aloud", take: "lt-take-1111", typed: null },
+      { ...NOTE, id: "note-typed", take: null, typed: "on the bus" },
+    ],
+    takes: [
+      {
+        take: { ...TAKE, line: "t1-01#s15", id: "lt-take-1111" },
+        audio: (): Promise<Blob> => Promise.resolve(new Blob(["opus"])),
+      },
+    ],
+  }),
 }))
 /** Ids as `newSessionId` makes them: `session-`, then the random part. */
 const S1 = vi.hoisted(() => "session-3f1c9a2e-8b7d-4e6f-a5c4-91d2e7b06a1f")
@@ -176,6 +185,17 @@ function reflection(
   createdAt = "2026-10-10T09:00:00.000Z"
 ): Reflection {
   return { id, sessionId, createdAt, atMs, body }
+}
+
+/** One export, and what it said it goes without as its sheet opened. */
+async function exported(
+  reader: Parameters<typeof shareAgentExport>[0]
+): Promise<AgentExportResult & { missing: Missing | null }> {
+  let missing: Missing | null = null
+  const result = await shareAgentExport(reader, NOW, undefined, (said) => {
+    missing = said
+  })
+  return { ...result, missing }
 }
 
 const NOW = (): Date => new Date("2026-10-11T00:00:00Z")
@@ -313,11 +333,7 @@ describe("shareAgentExport", () => {
     expect(sent).toEqual(["t2", "v1", "t1"])
     expect(result.soundbites).toEqual(["b1"])
     expect(result.lens).toEqual(LENS.entries)
-    expect(result.takes).toEqual([
-      "take-one-aaaa",
-      "take-two-bbbb",
-      "take-four-dddd",
-    ])
+    expect(result.takes).toEqual(["take-one-aaaa", "take-four-dddd"])
     // The record first: a take kept in between stays with its rewritten entry.
     expect(lensReads.slice(-2)).toEqual(["record", "takes"])
 
@@ -376,17 +392,25 @@ describe("shareAgentExport", () => {
     ).toMatchObject({ leetypeSessions: [], leetypeRoundLedger: null })
   })
 
-  it("leaves out a voice reflection whose audio could not be read, so it stays", async () => {
+  it("SHL1: counts a voice reflection neither this phone nor home gave, never as gone out", async () => {
     audioRead.fails = true
 
-    const result = await shareAgentExport(soundbites, NOW)
+    const result = await exported(soundbites)
 
     expect(result.sent).not.toContain("v1")
     expect(result.sent).toEqual(expect.arrayContaining(["t1", "t2"]))
+    // With the two lens takes this phone has no audio of.
+    expect(result.missing).toEqual({ unreached: 3, none: 0, unread: 0 })
+
+    for (const id of ["v1", "take-two-bbbb", "take-three-cc"])
+      fromHome.set(id, new Blob(["home's"]))
+    const whole = await exported(soundbites)
+    expect(whole.sent).toContain("v1")
+    fromHome.clear()
   })
 
   it("names no file for a recording whose audio is gone", async () => {
-    await shareAgentExport({
+    await exported({
       ...soundbites,
       audio: (): Promise<null> => Promise.resolve(null),
     })
@@ -394,5 +418,114 @@ describe("shareAgentExport", () => {
     expect(
       JSON.parse(written.get("agent-export/context.json") ?? "null")
     ).toMatchObject({ soundbites: [{ id: "b1", file: null }] })
+  })
+
+  it("fetches a recording that left this phone from home, and counts one home doesn't give, which didn't go (LG1, #4276)", async () => {
+    const away = {
+      ...soundbites,
+      list: async (): Promise<Array<Soundbite>> =>
+        (await soundbites.list()).map((bite) => ({
+          ...bite,
+          onHome: true as const,
+        })),
+      audio: (): Promise<null> => Promise.resolve(null),
+    }
+    const without = await exported(away)
+    expect(without).toMatchObject({
+      missing: { unreached: 3, none: 0, unread: 0 },
+      soundbites: [],
+    })
+
+    fromHome.set("b1", new Blob(["home's"]))
+    const whole = await exported(away)
+    expect(whole).toMatchObject({
+      missing: { unreached: 2, none: 0, unread: 0 },
+      soundbites: ["b1"],
+    })
+    const files = share.mock.lastCall?.[0].files ?? []
+    expect(files.some((f) => f.includes("soundbite-b1"))).toBe(true)
+  })
+
+  it("SHL1: asks home for a recording whose audio left once it was listed, and counts none it goes without as gone out", async () => {
+    // Each row still reads as here: its audio left between the two reads.
+    const leaving = {
+      ...soundbites,
+      audio: (): Promise<null> => Promise.resolve(null),
+    }
+    fromHome.clear()
+    const without = await exported(leaving)
+    expect(without.soundbites).toEqual([])
+    // The bite, and the two lens takes this phone has no audio of.
+    expect(without.missing).toEqual({ unreached: 3, none: 0, unread: 0 })
+
+    for (const id of ["b1", "take-two-bbbb", "take-three-cc"])
+      fromHome.set(id, new Blob(["home's"]))
+    const whole = await exported(leaving)
+    expect(whole.soundbites).toEqual(["b1"])
+    expect(whole.takes).toHaveLength(4)
+    expect(whole.missing).toEqual({ unreached: 0, none: 0, unread: 0 })
+    fromHome.clear()
+  })
+
+  it("SHL1: shares the rest when a soundbite can't be read, and neither counts nor fetches one deleted for good", async () => {
+    const broken = await exported({
+      ...soundbites,
+      audio: (): Promise<never> => Promise.reject(new Error("idb")),
+    })
+    expect(broken.outcome).toBe("shared")
+    expect(broken.soundbites).toEqual([])
+    expect(broken.missing).toEqual({ unreached: 3, none: 0, unread: 0 })
+
+    const deleted = await exported({
+      list: () =>
+        Promise.resolve([{ ...bite, deletedAt: "2026-10-05T00:00:00.000Z" }]),
+      audio: (): Promise<null> => Promise.resolve(null),
+    })
+    expect(deleted.soundbites).toEqual([])
+    expect(deleted.missing).toEqual({ unreached: 2, none: 0, unread: 0 })
+  })
+
+  it("SHL1: says nothing of a share let go of before its sheet opened: no copy went", async () => {
+    const said: Array<Missing> = []
+    const going = new AbortController()
+    const reader = {
+      list: (): Promise<Array<Soundbite>> => {
+        // Let go while it still gathers, as with home slow to answer.
+        going.abort()
+        return soundbites.list()
+      },
+      audio: soundbites.audio,
+    }
+    const shared = shareAgentExport(
+      reader,
+      NOW,
+      { signal: going.signal, onSheet: () => undefined },
+      (missing) => {
+        said.push(missing)
+      }
+    )
+    await expect(shared).rejects.toThrow()
+    expect(said).toEqual([])
+    expect(share).not.toHaveBeenCalled()
+  })
+
+  // Last: its sheet stays open, and holds the turn of any after it.
+  it("SHL1: says what it goes without as the sheet opens, though the share is never heard back from", async () => {
+    let opened: (() => void) | null = null
+    share.mockImplementation(
+      () =>
+        new Promise(() => {
+          opened?.()
+        })
+    )
+    const said: Array<Missing> = []
+    const sheet = new Promise<void>((resolve) => {
+      opened = resolve
+    })
+    void shareAgentExport(soundbites, NOW, undefined, (missing) => {
+      said.push(missing)
+    })
+    await sheet
+    expect(said).toEqual([{ unreached: 2, none: 0, unread: 0 }])
   })
 })

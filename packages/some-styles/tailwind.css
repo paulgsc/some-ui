@@ -45,6 +45,27 @@
   }
 }
 
+/*
+ * Every other window, where the wing bar runs along the bottom. Not
+ * `not-rail:`, which negates only the first half of `rail`'s query.
+ */
+@custom-variant upright {
+  @media not ((orientation: landscape) and (max-height: 479px)) {
+    @slot;
+  }
+}
+
+/*
+ * A page's own button fixed to the foot of the screen: above the wing's bar
+ * while that shows, and down with it when it leaves. www's mobile-shell sets
+ * the variable; with no bar there is none.
+ */
+@utility above-wing-bar {
+  bottom: calc(
+    max(0.75rem, env(safe-area-inset-bottom)) + var(--wing-bar-room, 0rem)
+  );
+}
+
 @theme inline {
   --breakpoint-3xl: 1600px;
   --breakpoint-4xl: 2000px;

@@ -135,13 +135,17 @@ describe("the recorder's words", () => {
       "Part of this phone's record of bites can't be read. It stays here and doesn't go home."
     )
     expect(outboxLine({ ...none, notKept: 2, waiting: 1 })).toBe(
-      "2 bites are held only while the app is open: closing it loses them. 1 bite waits on this phone until home has it."
+      "2 bites are held only while the app is open. They go home if home is in reach; closing the app before then loses them. 1 bite waits on this phone until home has it."
+    )
+    // Not paired, a held one goes nowhere.
+    expect(outboxLine({ ...none, notKept: 1, sending: false })).toBe(
+      "1 bite is held only while the app is open: closing it loses the bite."
     )
     expect(outboxLine({ ...none, notKept: 1, saved: 1 })).toBe(
-      "1 bite is held only while the app is open: closing it loses the bite. 1 bite is saved on this phone but isn't among your bites yet. It goes home once the app can add it."
+      "1 bite is held only while the app is open. It goes home if home is in reach; closing the app before then loses it. 1 bite is saved on this phone but isn't among your bites yet. It goes home as the others do."
     )
     expect(outboxLine({ ...none, saved: 2 })).toBe(
-      "2 bites are saved on this phone but aren't among your bites yet. They go home once the app can add them."
+      "2 bites are saved on this phone but aren't among your bites yet. They go home as the others do."
     )
   })
 

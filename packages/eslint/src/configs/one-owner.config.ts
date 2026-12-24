@@ -46,8 +46,8 @@ const microphoneOwner = {
  * The opening clause of each sentence in the kit's ending table
  * (`TAKE_ENDING_WORDS`: `VOICE_NOTE_SAID`, `RECORDING_FAILURE_COPY` and
  * `unheard`). Its "Kept." is left out: a one-word lead would match every
- * screen's own "Kept 5 s." line. `tests/one-owner-microphone.lint.test.ts` reads the
- * kit's table and fails when the two part.
+ * screen's own "Kept 5 s." line. TWL1, in voice-capture's
+ * `take-ending-leads.test.ts`, fails when the two part.
  */
 /* oxlint-disable one-owner/no-local-take-words -- the rule's own list of the kit's lines, not a screen's copy */
 export const takeEndingLeads = [
@@ -59,6 +59,7 @@ export const takeEndingLeads = [
   "The microphone is off for Some UI",
   "Another app is using the microphone",
   "Another screen is recording",
+  "This phone is full, so nothing was recorded",
   "This phone's web view can't record audio",
   "The microphone didn't start",
 ]

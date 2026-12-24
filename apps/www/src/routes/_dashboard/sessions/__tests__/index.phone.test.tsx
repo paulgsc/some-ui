@@ -53,6 +53,7 @@ const UNPAIRED: HomeLinkState = {
   link: { kind: "unpaired", note: null },
   activity: { kind: "idle" },
   drain: { kind: "idle" },
+  firstWaits: false,
   pairFailure: null,
   homeBusyUntil: null,
   busyHomes: {},
@@ -76,6 +77,7 @@ const PAIRED: HomeLinkState = {
   link: LINK,
   activity: { kind: "idle" },
   drain: { kind: "idle" },
+  firstWaits: false,
   pairFailure: null,
   homeBusyUntil: null,
   busyHomes: {},
@@ -292,6 +294,69 @@ describe("sessions list on the phone", () => {
     if (typeof validate !== "function") throw new Error("no validateSearch")
     expect(validate({ show: "written" })).toEqual({ show: "written" })
     expect(validate({ show: "drafts" })).toEqual({})
+  })
+
+  it("reads what was typed on another phone with its session, and apart where the session isn't here (HS5)", () => {
+    const typed = (id: string, sessionId: string, day: string): unknown => ({
+      id,
+      sessionId,
+      createdAt: `${day}T12:00:00.000Z`,
+      atMs: null,
+      body: { kind: "text", text: `Typed as ${id}` },
+    })
+    const nothing = (): void => undefined
+    const watch = vi.fn(() => nothing)
+    reflections.fromHome({
+      held: () => [
+        typed("theirs", "session-1", "2026-12-20"),
+        typed("older", "session-elsewhere", "2026-12-18"),
+        typed("newer", "session-elsewhere", "2026-12-19"),
+      ],
+      subscribe: () => nothing,
+      watch,
+      sweep: () => true,
+    })
+    render(withQueryClient(<SessionsRoute />))
+    // Asked once for the screen, however many rows it has.
+    expect(watch).toHaveBeenCalledTimes(1)
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Read the reflections on Evening reading",
+      })
+    )
+    const here = screen.getByRole("dialog", { name: "Reflections" })
+    expect(within(here).getByText('"Typed as theirs"')).toBeTruthy()
+    fireEvent.click(within(here).getByRole("button", { name: "Close" }))
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /^Reflections on other sessions/ })
+    )
+    const apart = screen.getByRole("dialog", {
+      name: "Reflections on other sessions",
+    })
+    expect(
+      within(apart)
+        .getAllByRole("listitem")
+        .map((row) => row.textContent)
+    ).toEqual([
+      expect.stringContaining('"Typed as newer"'),
+      expect.stringContaining('"Typed as older"'),
+    ])
+    // Let go here, it stays gone here.
+    fireEvent.click(
+      within(apart).getByRole("button", {
+        name: /^Let go of the one from Dec 19 at /,
+      })
+    )
+    fireEvent.click(screen.getByRole("button", { name: "Let it go" }))
+    expect(screen.queryByText('"Typed as newer"')).toBeNull()
+    expect(screen.getByText('"Typed as older"')).toBeTruthy()
+    reflections.fromHome({
+      held: () => [],
+      subscribe: () => nothing,
+      watch: () => nothing,
+      sweep: () => true,
+    })
   })
 
   it("opens on the sessions with a written reflection when a link asks for them, with All a tap away (C2776)", () => {

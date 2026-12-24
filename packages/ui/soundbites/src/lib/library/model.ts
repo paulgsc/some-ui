@@ -118,6 +118,8 @@ export type LibraryTake = {
   readonly stationAt?: string | null | undefined
   /** Its newest move number on the conveyor: 0 for none, null on none. */
   readonly stationSeq?: number | null | undefined
+  /** Home moved it there, as no pickup took it (server#1706); absent before it. */
+  readonly stationUnpicked?: boolean | null | undefined
   /**
    * Whether home hears it again on the owner's ask (#3339); null or absent
    * when it won't, as from a home before it.

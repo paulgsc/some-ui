@@ -30,7 +30,10 @@ import type {
   PracticeRecord,
   ReadAloudFeedback,
 } from "@some-ui/topik"
+import type { Missing } from "@some-ui/voice-capture"
+import { gathered } from "@some-ui/voice-capture"
 
+import { askAudio, homeHasNoSound } from "@/lib/home-link/voice-audio"
 import { foreignValue } from "@/lib/intent/foreign"
 import type { LeetypeTake, LeetypeTakeNote } from "@/lib/leetype-takes"
 import { leetypeTakesForExport } from "@/lib/leetype-takes"
@@ -51,9 +54,11 @@ import {
   REASONS,
 } from "@/lib/session-stop"
 import type { SharedFile, ShareWait } from "@/lib/share-files"
-import { shareFiles } from "@/lib/share-files"
+import { atSheet, shareFiles } from "@/lib/share-files"
 import type { SessionRecord } from "@/lib/tenant"
 import { sessionsRepository } from "@/lib/tenant/queries"
+
+type Gathered = ReturnType<typeof gathered>
 
 type SoundbiteReader = Pick<SoundbiteStore, "list" | "audio">
 
@@ -74,10 +79,10 @@ const GRAMMAR_LENS = [
 ].join(" ")
 
 const LENS_TAKES =
-  "`lensTakes` are the learner's own recordings of a grammar-lens line read aloud, made after its reveal, newest first, those they kept as their reading (one they recorded again or set aside is not here): which `line`, when (`takenAt`, ms since the epoch), how long, and the audio as the file named in `file` (null: the audio could not be read). Nothing graded them. On a phone paired with the learner's home server, each also goes there, and that server keeps every one. The phone keeps at most 40, each at most 30 seconds, and lets one go only once that server has it. This file is a copy. Listen for how the line is read, beside its `grammarLens` entries. Null means the app could not read them."
+  "`lensTakes` are the learner's own recordings of a grammar-lens line read aloud, made after its reveal, newest first, those they kept as their reading (one they recorded again or set aside is not here): which `line`, when (`takenAt`, ms since the epoch), how long, and the audio as the file named in `file` (null: the audio could not be read, here or from the learner's home server). Nothing graded them. On a phone paired with that server, each goes there to be kept, and its audio then leaves the phone. The phone lists at most 40, each at most 30 seconds. This file is a copy. Listen for how the line is read, beside its `grammarLens` entries. Null means the app could not read them."
 
 const LEETYPE_ANSWERS =
-  "`leetypeAnswers` are the learner's spoken answers in LeetType's phone sessions (Def. 9.5 of docs/canon/complexity-witness-canon.typ), newest first: for each, the session file and its record screen (`file`, `screen`), the one-sentence `prompt`, the `rubric` shown only after answering, the points the learner ticked (`ticks`: their own reading of it, never a grade), and either the take's audio as the file named in `audio` (null: no take, or its audio could not be read) or, where they could not speak, the `typed` answer. `leetypeTakes` lists every take kept as an answer's, with or without an answer noted (the app closed before the ticks); one the learner recorded again or set aside is not here, nor is the note of what it answered. On a phone paired with the learner's home server, each also goes there, and that server keeps every one. The phone keeps at most 40 of each, each take at most 60 seconds, and lets one go only once that server has it. This file is a copy. The weekly review reads them: what the learner can now explain, what they still cannot, and which readings to place. Null means the app could not read them."
+  "`leetypeAnswers` are the learner's spoken answers in LeetType's phone sessions (Def. 9.5 of docs/canon/complexity-witness-canon.typ), newest first: for each, the session file and its record screen (`file`, `screen`), the one-sentence `prompt`, the `rubric` shown only after answering, the points the learner ticked (`ticks`: their own reading of it, never a grade), and either the take's audio as the file named in `audio` (null: no take, or its audio could not be read, here or from the learner's home server) or, where they could not speak, the `typed` answer. `leetypeTakes` lists every take kept as an answer's, with or without an answer noted (the app closed before the ticks); one the learner recorded again or set aside is not here, nor is the note of what it answered. On a phone paired with that server, each goes there to be kept, and a take's audio then leaves the phone. The phone lists at most 40 of each, each take at most 60 seconds. This file is a copy. The weekly review reads them: what the learner can now explain, what they still cannot, and which readings to place. Null means the app could not read them."
 
 const LEETYPE_SESSIONS =
   "`leetypeSessions` says how each LeetType session went, in the order they started, derived from the phone's session log (Prop. 9.4 of docs/canon/complexity-witness-canon.typ) and carrying none of its events: the log itself stays on the phone, which sends a copy of each finished session to a paired home, and is never here. For each: the session file (`file`), the `form` (full, or short: one incident and its take), when it started, and how it `ended` (\"declared\": it reached its end; \"left\": the learner left at a round boundary; null: neither yet). `rounds` are the rounds first picked in that session, each with its whole funnel so far, later sessions included: the first `picked` answer (correct, incorrect or abstained), whether that was a struggle (`struggled`: not correct, or slow), the readings `placed` for it after a struggle, what was done with them (`reading`: opened, saved, read or skipped, each with its reading), the returns played (`returned`, each answer with whether it was slow and whether it was `assisted`: the round's answer was shown since its last struggle, by a take's rubric, the round's worked confirmation, or the reveal of a correct, unhurried pick or return of it), and whether the round is `solved`: a correct, unhurried pick, or such a return unassisted, since its last struggle, replays included (as the phone's end screen counts parked rounds, except that an assisted return takes a round off the end screen and is still unsolved here, and a struggle left on its reveal when the app closed is unsolved here). `replays` are rounds played again after their first pick; a replay's own answer changes nothing, and the readings and returns after it join the round's funnel. `spoken` lists the spoken answers: passed, recorded or typed, and `strong` when the ticks reached what the screen asks. Null means the app could not read the log."
@@ -86,10 +91,10 @@ const LEETYPE_ROUND_LEDGER =
   "`leetypeRoundLedger` is what an earlier build kept about Def. 1.7 rounds (the round ledger, retired with those rounds in some-ui #1941), exactly as stored and still on the phone so that it is not lost; null when the phone holds none or could not read it."
 
 const STOPS =
-  '`stops` are the times a session was stopped before its end, each with when (`stoppedAt`), how far in (`elapsedMs` of `plannedMs`, in `scene`), `via` a tap on "Got to go" or leaving (`left`: the app went to the background, or Android\'s back button or a link in the app closed the session\'s screen), the optional `reason` (`legend` reads it) and where it was given (`reasonFrom`), and `outcome` (open, resumed, done or lapsed, as of `settledAt`). Not every departure is a stop: one the learner was back from within a minute (a glance), and a tap taken back before leaving ("Oops, keep going"), are deleted, and `paths` counts them instead. Only the newest 20 stops are kept, so an older session can show none.'
+  "`stops` are the times a session was stopped before its end, each with when (`stoppedAt`), how far in (`elapsedMs` of `plannedMs`, in `scene`), `via` a tap on \"Got to go\" or leaving (`left`: the app went to the background, or Android's back button or a link in the app closed the session's screen), the optional `reason` (`legend` reads it) and where it was given (`reasonFrom`), and `outcome` (open, resumed, done or lapsed, as of `settledAt`). Not every departure is a stop: one the learner was back from within a minute (a glance), and a tap taken back before leaving (\"Oops, keep going\"), are deleted, and `paths` counts them instead. A phone once kept only its newest 20 stops, so an old session can show none; and on a phone paired with the learner's home server each goes there to be kept, and the stops of sessions no longer on the phone then leave it past the newest 50. `sessionCreatedAt` is when its session was made and `homeSessionIds` that server's ids for it, when known."
 
 const PATHS =
-  '`paths` counts, for one session, what the stops cannot show: `opens`, how many times the session\'s screen opened while it was unfinished, the first time included (more than one means it was left and reopened); `glances`, departures the learner was back from within a minute; `takenBack`, "Got to go" taps taken back before leaving ("Oops, keep going"); and `pickUps`, stops picked up again (each also reads `resumed` while its stop is kept). They are counted from the first app version that counted them, and kept for the 20 sessions counted most recently; null means none were counted for that session, or it was dropped for 20 newer ones. A departure the app could not see (the app crashing while on screen) leaves no stop and no glance, only one more `opens` once the session is reopened, and it then starts from the beginning.'
+  '`paths` counts, for one session, what the stops cannot show: `opens`, how many times the session\'s screen opened while it was unfinished, the first time included (more than one means it was left and reopened); `glances`, departures the learner was back from within a minute; `takenBack`, "Got to go" taps taken back before leaving ("Oops, keep going"); and `pickUps`, stops picked up again (each also reads `resumed`). They are counted from the first app version that counted them; null means none were counted for that session, or, for an old one, that it was dropped when a phone kept only the 20 sessions counted most recently. Those of a session no longer on the phone can have left it once the learner\'s home server had them. A departure the app could not see (the app crashing while on screen) leaves no stop and no glance, only one more `opens` once the session is reopened, and it then starts from the beginning.'
 
 const ABOUT = [
   "Exported from the some-ui study app on the learner's phone, for an agent helping them.",
@@ -97,6 +102,7 @@ const ABOUT = [
   "1. How should the next lesson be shaped, given the sessions, how they went (each session's reflections) and why they stopped early (stops)?",
   "2. Where does the app get in the way on the phone: friction, blockers, anything that kept a session from happening or finishing? Soundbites are the learner speaking, often about exactly that.",
   "Each soundbite's and voice reflection's audio is a separate file, named in its `file`; a soundbite's `context.source` says what the learner tapped to record it.",
+  "A recording with no file isn't in this export: neither this phone nor the learner's home server gave its audio just then. With `onHome: true` it had left the phone for that server, which keeps it unless it was deleted (`deletedAt`) or that server has lost its audio.",
   STOPS,
   PATHS,
   "A deleted session's counts, still on the phone, are in `pathsWithoutSession`.",
@@ -201,14 +207,15 @@ type Written = {
 
 /**
  * `kept` as written out, per session, with the voice notes' audio beside
- * them. A voice note whose audio is gone is written with `file: null`; one
- * whose audio could not be read, or is still being saved, is left out and
- * stays on the phone, so a hand-off never lets go of what did not go out.
+ * them, home's where this phone has none. A voice note whose audio neither
+ * gives is written with `file: null` and is not in `sent`, so it never counts
+ * as gone out (SHL1); one still being saved is left out.
  */
 async function writeOut(
   kept: ReadonlyArray<Reflection>,
   sessions: ReadonlyArray<SessionRecord>,
-  exportedAt: string
+  exportedAt: string,
+  home: Gathered
 ): Promise<Written> {
   const out: Written = { bySession: new Map(), files: [], sent: [] }
   for (const reflection of inOrder(kept)) {
@@ -229,21 +236,21 @@ async function writeOut(
       out.bySession.set(sessionId, group)
     }
     let file: string | null = null
+    let whole = true
     if (reflection.body.kind === "voice") {
       if (isSaving(reflection.id)) continue
-      let audio: Blob | null
-      try {
-        audio = await reflectionAudio().get(reflection.id)
-      } catch {
-        continue
-      }
+      const gone = reflection.body.deletedAt !== undefined
+      const audio = gone
+        ? null
+        : await home.audio(reflection.id, reflectionAudio().get(reflection.id))
+      whole = audio !== null
       if (audio !== null) {
         file = voiceFile(group.base, reflection, reflection.body.mimeType)
         out.files.push({ name: file, data: audio })
       }
     }
     group.entries.push(written(reflection, file))
-    out.sent.push(reflection.id)
+    if (whole) out.sent.push(reflection.id)
   }
   return out
 }
@@ -270,25 +277,19 @@ async function readAloudFeedback(): Promise<ReadAloudFeedback | null> {
   }
 }
 
-/** The learner's takes of lens lines, with their audio; null if unreadable. */
-async function lensTakes(): Promise<Array<{
-  take: LensTake
-  audio: Blob | null
-  read: boolean
-}> | null> {
+/** The learner's takes of lens lines, and a read of each one's audio; null if unreadable. */
+function lensTakes(): ReturnType<typeof lensTakesForExport> | null {
   try {
-    return await lensTakesForExport()
+    return lensTakesForExport()
   } catch {
     return null
   }
 }
 
-/** LeetType's answer notes and takes, with the takes' audio; null if unreadable. */
-async function leetypeTakes(): Promise<Awaited<
-  ReturnType<typeof leetypeTakesForExport>
-> | null> {
+/** LeetType's answer notes and takes, and a read of each take's audio; null if unreadable. */
+function leetypeTakes(): ReturnType<typeof leetypeTakesForExport> | null {
   try {
-    return await leetypeTakesForExport()
+    return leetypeTakesForExport()
   } catch {
     return null
   }
@@ -373,19 +374,43 @@ export function handOff(ids: ReadonlyArray<string>, at = new Date()): void {
   if (sessionIds.length > 0) reflections.markShared(sessionIds, at)
 }
 
+/** `takes` with their audio, home's where this phone gives none; null where neither does. */
+async function withHome<T extends { id: string; deletedAt?: number }>(
+  takes: ReadonlyArray<{
+    take: T
+    audio: () => Promise<Blob | null>
+  }>,
+  home: Gathered
+): Promise<Array<{ take: T; audio: Blob | null }>> {
+  const out: Array<{ take: T; audio: Blob | null }> = []
+  for (const { take, audio } of takes)
+    out.push({
+      take,
+      audio:
+        take.deletedAt === undefined
+          ? await home.audio(take.id, audio())
+          : null,
+    })
+  return out
+}
+
 /** Opens the share sheet with everything, reflections nested per session. */
 export async function shareAgentExport(
   soundbites: SoundbiteReader,
   now: () => Date = () => new Date(),
-  wait?: ShareWait
+  wait?: ShareWait,
+  /** Told what it goes without as its sheet opens, however that then ends (SHL1). */
+  opening?: (missing: Missing) => void
 ): Promise<AgentExportResult> {
   const audio = new Map<string, Blob>()
+  const home = gathered(askAudio, homeHasNoSound)
   // One let go (D3) is kept, but out of what an agent reads.
   const bites = (await soundbites.list()).filter(
     (bite) => bite.standing !== "set-aside"
   )
   for (const bite of bites) {
-    const blob = await soundbites.audio(bite.id)
+    if (bite.deletedAt !== undefined) continue
+    const blob = await home.audio(bite.id, soundbites.audio(bite.id))
     if (blob) audio.set(bite.id, blob)
   }
   const sessions = await sessionsRepository.list()
@@ -394,8 +419,13 @@ export async function shareAgentExport(
   // and stays for the next export; the other way round, the entry would go
   // and the take would stay behind.
   const lens = await grammarLens()
-  const takes = await lensTakes()
-  const leetype = await leetypeTakes()
+  const spoken = lensTakes()
+  const takes = spoken === null ? null : await withHome(spoken, home)
+  const answers = leetypeTakes()
+  const leetype =
+    answers === null
+      ? null
+      : { ...answers, takes: await withHome(answers.takes, home) }
   const leetypeAudio = new Map(
     (leetype?.takes ?? []).flatMap(({ take, audio: blob }) =>
       blob ? [[take.id, leetypeTakeFile(take)] as const] : []
@@ -405,7 +435,8 @@ export async function shareAgentExport(
   const { bySession, files, sent } = await writeOut(
     reflections.getSnapshot().kept,
     sessions,
-    exportedAt
+    exportedAt,
+    home
   )
   const context = JSON.stringify(
     {
@@ -451,7 +482,7 @@ export async function shareAgentExport(
         })) ?? null,
       leetypeSessions: await leetypeSessions(),
       leetypeRoundLedger: leetypeRoundLedger(),
-      // `file: null`: its audio could not be read (removed since listed).
+      // `file: null`: neither this phone nor home gave its audio (SHL1).
       soundbites: bites.map((bite) => ({
         ...bite,
         file: audio.has(bite.id) ? soundbiteFile(bite) : null,
@@ -478,23 +509,22 @@ export async function shareAgentExport(
         ),
         ...files,
       ],
-      wait
+      atSheet(wait, () => opening?.(home.missing()))
     ),
   })
-  // Every bite listed went out: its audio beside it, or `file: null` for
-  // audio already gone.
+  // Only those that went with their audio (SHL1).
   return {
     outcome,
     sent,
-    soundbites: bites.map((bite) => bite.id),
+    soundbites: bites.flatMap(({ id }) => (audio.has(id) ? [id] : [])),
     lens: lens?.entries ?? [],
-    // Likewise every take listed, but never one whose audio could not be
-    // read, which may still be on the phone, unsent.
-    takes: (takes ?? []).flatMap(({ take, read }) => (read ? [take.id] : [])),
+    takes: (takes ?? []).flatMap(({ take, audio: blob }) =>
+      blob ? [take.id] : []
+    ),
     leetype: {
       notes: (leetype?.notes ?? []).map(({ id }) => id),
-      takes: (leetype?.takes ?? []).flatMap(({ take, read }) =>
-        read ? [take.id] : []
+      takes: (leetype?.takes ?? []).flatMap(({ take, audio: blob }) =>
+        blob ? [take.id] : []
       ),
     },
   }

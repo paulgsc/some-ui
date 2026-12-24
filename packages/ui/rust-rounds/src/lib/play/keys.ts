@@ -6,6 +6,8 @@
 export const LOG_KEY = "some-ui:rust-rounds.log"
 export const HELD_KEY = "some-ui:rust-rounds.held"
 export const PLACE_KEY = "some-ui:rust-rounds.place"
+/** The homes sittings have left this phone for (HS8, `./store`'s `noteLeft`). */
+export const LET_GO_KEY = "some-ui:rust-rounds.let-go"
 
 /** The weeks the phone holds (RR13, `lib/weeks`). */
 export const WEEKS_KEY = "some-ui:rust-rounds.weeks"

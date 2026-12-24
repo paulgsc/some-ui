@@ -39,6 +39,18 @@ export type SoundbiteContext = {
   timeZone: string
 }
 
+/**
+ * What a soundbite's note says of when and around what it was said: what
+ * `describeContext` puts in words, whichever phone noted it. A source this
+ * build doesn't know says nothing.
+ */
+export type SoundbiteNoted = {
+  readonly recordedAt: string
+  readonly context: Readonly<
+    Pick<SoundbiteContext, "lastSessionAt" | "openSessions">
+  > & { readonly source: string }
+}
+
 /** One kept recording's metadata. The audio itself is stored beside it. */
 export type Soundbite = {
   id: string
@@ -53,7 +65,7 @@ export type Soundbite = {
    * Where it stands on the page (the take pattern's D2 and D3): absent is
    * a current one, as every soundbite kept before these were; `earlier`
    * once a Redo of it was kept; `set-aside` once the person let it go. Both
-   * are still kept, audio and all.
+   * are still kept.
    */
   standing?: "earlier" | "set-aside"
   /**
@@ -68,4 +80,10 @@ export type Soundbite = {
    * stays listed, saying so. Absent on one never deleted.
    */
   deletedAt?: string
+  /**
+   * True once its audio may leave this phone, home holding it and its record
+   * (LG1, #4276): the soundbite stays listed, and plays from home. Written in
+   * the write that takes the audio; absent otherwise.
+   */
+  onHome?: true
 }

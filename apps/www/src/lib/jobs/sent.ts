@@ -59,7 +59,9 @@ export function sharesOn(
 
 /**
  * Whether a decisions share that arrived already reported `day`'s untouched
- * picks: one made after that digest was first opened, on a later day.
+ * picks: one whose file said so; or, of a share whose days the phone didn't
+ * note (another phone's, or an earlier build's), one made after that digest
+ * was first opened, on a later day.
  */
 export function untouchedReported(state: JobsState, day: string): boolean {
   const opened = state.firstOpened[day] ?? ""
@@ -67,8 +69,9 @@ export function untouchedReported(state: JobsState, day: string): boolean {
     (e) =>
       e.type === "shared" &&
       e.kind === "decisions" &&
-      e.day > day &&
-      e.at >= opened &&
+      (Object.hasOwn(state.untouched, e.id)
+        ? state.untouched[e.id].includes(day)
+        : e.day > day && e.at >= opened) &&
       hasArrived(state, e.id)
   )
 }
@@ -95,4 +98,14 @@ export function homeOutbox(state: JobsState): ReadonlyArray<JobEvent> {
 /** Whether the files of share `shareId` were said to have arrived. */
 function hasArrived(state: JobsState, shareId: string): boolean {
   return state.log.some((e) => e.type === "arrived" && e.shareId === shareId)
+}
+
+/** How many files were filed with home: each recorded shared and arrived at one instant (`./journey`). */
+export function filedShares(state: JobsState): number {
+  const arrived = new Map(
+    state.log.flatMap((e) => (e.type === "arrived" ? [[e.shareId, e.at]] : []))
+  )
+  return state.log.filter(
+    (e) => e.type === "shared" && arrived.get(e.id) === e.at
+  ).length
 }

@@ -11,6 +11,11 @@
  * drain alone), keeping the newest ask's stamp and time, and nothing more
  * of it, so the screen can say home has it. A new ask never takes the
  * stamp of one kept. Phone-only (`build.paths.ts`).
+ *
+ * What the screen says is of the newest ask from any of the owner's phones
+ * (HS5, #4050): home says the stamp of the newest it holds, never its words
+ * (`fromHome`, handed in by the home link). One waiting on this phone is
+ * always said first, since it still has to go.
  */
 import type { KeyedStorage } from "@some-ui/core-utils"
 import {
@@ -123,12 +128,31 @@ export const ASK_WORDS = {
     `Home has your ask from ${when(at)}. Home's morning routine writes the scene, and it comes back to your list.`,
 } as const
 
-/** The screen's snapshot of `kept`. */
-export function snapshotOf(kept: ReadonlyArray<AskedPrompt>): SceneAskSnapshot {
+const STAMP = /^drama-(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(\d{3})Z$/
+
+/** When an ask was made, by its stamp (topik's `sceneStamp`), as ISO 8601; null for another's. */
+function askedAt(stamp: string | null): string | null {
+  const parts = stamp === null ? null : STAMP.exec(stamp)
+  if (parts === null) return null
+  const [, year, month, day, hour, minute, second, ms] = parts
+  const at = `${year}-${month}-${day}T${hour}:${minute}:${second}.${ms}Z`
+  return Number.isNaN(Date.parse(at)) ? null : at
+}
+
+/** The screen's snapshot of `kept`, and of the newest ask home holds, by its stamp. */
+export function snapshotOf(
+  kept: ReadonlyArray<AskedPrompt>,
+  onHome: string | null = null
+): SceneAskSnapshot {
   const newest = kept.at(-1)
-  if (newest === undefined) return { said: ASK_WORDS.none, held: false }
-  if (newest.held === true) {
-    return { said: ASK_WORDS.held(newest.at), held: true }
+  if (newest === undefined || newest.held === true) {
+    const times = [newest?.at ?? null, askedAt(onHome)].flatMap((at) =>
+      at === null ? [] : [at]
+    )
+    const last = times.sort((a, b) => Date.parse(b) - Date.parse(a)).at(0)
+    return last === undefined
+      ? { said: ASK_WORDS.none, held: false }
+      : { said: ASK_WORDS.held(last), held: true }
   }
   return { said: ASK_WORDS.waiting(newest.at, kept.length - 1), held: false }
 }
@@ -143,6 +167,14 @@ export type PhoneSceneAsks = SceneAsk & {
   kept: () => Array<AskedPrompt>
   /** Home holds these asks as they were sent (LA23: the drain alone). */
   held: (stamps: ReadonlySet<string>) => void
+  /** The home link hands in the newest ask home holds, by its stamp. */
+  fromHome: (home: AskedOnHome) => void
+}
+
+/** The newest ask home holds, from any of the owner's phones, as it last said. */
+type AskedOnHome = {
+  readonly asked: () => string | null
+  readonly subscribe: (listener: () => void) => () => void
 }
 
 const KEY = "some-ui:scene-asks"
@@ -153,9 +185,12 @@ export function createSceneAsks(ports: SceneAsksPorts): PhoneSceneAsks {
   const listeners = new Set<() => void>()
   const read = (): Array<AskedPrompt> =>
     openKept(ports.storage(), KEY, items, []).value
+  let home: AskedOnHome | null = null
+  let stopHome: (() => void) | null = null
+  const now = (): SceneAskSnapshot => snapshotOf(read(), home?.asked() ?? null)
   let snapshot: SceneAskSnapshot | null = null
   const publish = (): void => {
-    snapshot = snapshotOf(read())
+    snapshot = now()
     for (const listener of listeners) listener()
   }
   const write = (next: Array<AskedPrompt>): boolean => {
@@ -174,7 +209,7 @@ export function createSceneAsks(ports: SceneAsksPorts): PhoneSceneAsks {
     return stored
   }
   return {
-    getSnapshot: () => (snapshot ??= snapshotOf(read())),
+    getSnapshot: () => (snapshot ??= now()),
     subscribe(listener): () => void {
       listeners.add(listener)
       return (): void => {
@@ -196,6 +231,14 @@ export function createSceneAsks(ports: SceneAsksPorts): PhoneSceneAsks {
     kept: read,
     held(stamps): void {
       if (stamps.size > 0) write(afterHeld(read(), stamps))
+    },
+    fromHome(next): void {
+      stopHome?.()
+      home = next
+      stopHome = home.subscribe(() => {
+        if (now().said !== snapshot?.said) publish()
+      })
+      publish()
     },
   }
 }

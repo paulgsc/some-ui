@@ -111,6 +111,9 @@ class PairingGoneError extends Error {
   override name = "PairingGoneError"
 }
 
+/** One run of the drain: whether something stopped it to go first. */
+type DrainRun = { preempted: boolean }
+
 /** The person's side of the link, or the drain's (`./model`). */
 type Side = "person" | "drain"
 
@@ -446,17 +449,17 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
     return answer
   }
 
-  // The drain's run under way, until it has ended, and whether a send or
-  // an Unpair stopped it to go first.
+  // The drain's run under way, until it has ended, and whether a send, an
+  // Unpair or a lane that goes first (RGF1) stopped it to go first.
   let draining: Promise<void> | null = null
-  let preempted = false
+  let drainRun: DrainRun = { preempted: false }
   /** Whether the person is pairing, read afresh after a wait. */
   const pairingNow = (): boolean => state.activity.kind === "pairing"
 
   /** Stops the drain's run, if one runs, and resolves once it has ended. */
   const drainGone = async (): Promise<void> => {
     if (draining === null) return
-    preempted = true
+    drainRun.preempted = true
     dispatch({ type: "drainStopped" })
     pace.leave(false)
     await draining
@@ -466,22 +469,27 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
   const work = async <T>(
     side: Side,
     pressed: RunStart,
-    run: () => Promise<T>
+    run: () => Promise<T>,
+    /** The drain's: told if something stops it to go first. */
+    mine: DrainRun = { preempted: false }
   ): Promise<Run<T>> => {
     const why = refusalOf(state, pressed)
     if (why === "reading") {
       await known()
-      return work(side, pressed, run)
+      return work(side, pressed, run, mine)
     }
     if (why !== null) return refused(why)
-    dispatch(pressed)
     let ended = (): void => undefined
     if (side === "drain") {
-      preempted = false
+      // Before anyone hears it started: a lane that goes first may stop it
+      // from there (RGF1).
+      drainRun = mine
       draining = new Promise((resolve) => {
         ended = resolve
       })
-    } else if (writing(state.activity)) {
+    }
+    dispatch(pressed)
+    if (side === "person" && writing(state.activity)) {
       await drainGone()
     }
     const unsubscribe = ports.onHidden(() => {
@@ -632,9 +640,10 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
     side: Side,
     pressed: RunStart,
     tapped: boolean,
-    run: (send: HomeCall) => Promise<T>
-  ): Promise<Run<T>> =>
-    work(side, pressed, async () => {
+    run: (send: HomeCall) => Promise<T>,
+    mine?: DrainRun
+  ): Promise<Run<T>> => {
+    const exchange = async (): Promise<T> => {
       const pairing = await readPairing()
       if (pairing === null) throw new PairingGoneError()
       const send: HomeCall = (method, path, body, range) => {
@@ -673,7 +682,49 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
         })
       }
       return run(send)
-    })
+    }
+    return work(side, pressed, exchange, mine)
+  }
+
+  /**
+   * One request with the credential on the drain's turn of the pace, holding
+   * no activity, so it goes beside whatever the person or a lane is doing.
+   */
+  const beside = async (
+    method: "GET" | "PUT",
+    path: string,
+    body?: string
+  ): Promise<Run<HomeAnswer>> => {
+    const { link } = state
+    if (link.kind !== "paired" || link.standing.kind === "forgotten")
+      return refused("unpaired")
+    // Pairing again (SIGNIN3): the new pairing is known once made.
+    if (pairingNow()) return refused("pairing")
+    const pairing = await readPairing()
+    if (pairing?.id !== link.id) return refused("gone")
+    if (awayNow()) throw heldError()
+    if (homeBusyNow()) return { kind: "done", value: HOME_BUSY }
+    if (!(await pace.turn(false))) return { kind: "stopped" }
+    // Home may have asked to be left alone while this waited its turn, or
+    // the person may have started pairing again, or unpaired.
+    if (awayNow()) throw heldError()
+    if (homeBusyNow()) return { kind: "done", value: HOME_BUSY }
+    if (pairingNow()) return refused("pairing")
+    if (pairingIn(state).kind !== "paired") return refused("unpaired")
+    const sent = ports.now()
+    const answer = await heard(
+      ports.request({
+        method,
+        url: `${pairing.base}${path}`,
+        token: pairing.token,
+        ...(body === undefined ? {} : { body }),
+      })
+    )
+    const over = overloaded(answer)
+    if (answer.status === 429 || over) heardBusy(answer, pairing.base)
+    heardKey(pairing.id, answer, sent)
+    return { kind: "done", value: over ? HOME_BUSY : answer }
+  }
 
   return {
     getSnapshot: (): HomeLinkState => state,
@@ -715,37 +766,13 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
     async check(): Promise<void> {
       const { link } = state
       if (link.kind !== "paired" || link.standing.kind === "forgotten") return
-      // Pairing again (SIGNIN3): the new pairing is known once made.
-      if (pairingNow()) return
-      const pairing = await readPairing()
-        // Ignored: a record the phone can't read just now is the read's own
-        // to say (`load`); the check asks again at its next moment.
-        .catch(() => null)
-      if (pairing?.id !== link.id) return
-      if (awayNow() || homeBusyNow()) return
-      if (!(await pace.turn(false))) return
-      // Home may have asked to be left alone while this waited its turn, or
-      // the person may have started pairing again.
-      if (awayNow() || homeBusyNow() || pairingNow()) return
-      let answer: HomeAnswer
-      const sent = ports.now()
-      try {
-        answer = await heard(
-          ports.request({
-            method: "GET",
-            url: `${pairing.base}/auth/session`,
-            token: pairing.token,
-          })
-        )
-      } catch {
-        // A silence is the away state's (`heard`); nothing else is said.
-        return
-      }
-      if (answer.status === 429 || overloaded(answer)) {
-        heardBusy(answer, pairing.base)
-      }
-      heardKey(pairing.id, answer, sent)
+      // Ignored: a record the phone can't read just now is the read's own to say
+      // (`load`), and a silence the away state's (`heard`): either way the
+      // check asks again at its next moment.
+      await beside("GET", "/auth/session").catch(() => undefined)
     },
+
+    tell: (path, body) => beside("PUT", path, body),
 
     async unpair(signal): Promise<void> {
       const before = state
@@ -861,16 +888,26 @@ export function createHomeLink(ports: HomeLinkPorts): HomeLink {
       }
     },
 
-    async drain<T>(run: (send: HomeCall) => Promise<T>): Promise<Run<T>> {
-      const outcome = await credentialed(
-        "drain",
-        { type: "drainStarted" },
-        false,
-        run
-      )
+    async drain<T>(
+      run: (send: HomeCall) => Promise<T>,
+      { first = false }: { readonly first?: boolean } = {}
+    ): Promise<Run<T>> {
+      const start = { type: "drainStarted", first } as const
+      // Another lane's run steps aside at its next request, and goes on once
+      // the link frees (`./kept-watch`), as it does for a tap (RGF1).
+      if (first && draining !== null) {
+        dispatch({ type: "firstWaits", waits: true })
+        await drainGone()
+      }
+      const mine: DrainRun = { preempted: false }
+      const going = credentialed("drain", start, false, run, mine)
+      // Started, it waits no more; turned away, nothing waits on it. Another
+      // lane turned away meanwhile leaves its wait as it is.
+      if (first) dispatch({ type: "firstWaits", waits: false })
+      const outcome = await going
       // Only a run that started was preempted: one the link turned away
-      // says why itself, whatever an earlier run left `preempted` at.
-      return preempted && outcome.kind !== "refused"
+      // says why itself.
+      return mine.preempted && outcome.kind !== "refused"
         ? refused("preempted")
         : outcome
     },
