@@ -5780,6 +5780,13 @@
       "family": "what-is-kept"
     },
     {
+      "store": "phone:round-played-home-copy",
+      "class": "cache",
+      "growth": "bounded: what home says was played of Rust Rounds' cards over every sitting it holds (HOME-STATE HS8, some-ui#4277; lib/home-link/round-played-copy over lib/home-link/home-copy, localStorage some-ui:rust-rounds.home-played): when each card was last played and the names of the notes and pastes the log has, never a sitting (GET /rust-round-log/played); at most 1 MiB of JSON (`COPIES.roundPlayed`), about 2,400 sittings with ten notes each; past it the names go first, which the native log hears, and then the cards played longest ago, which the menu says too.",
+      "horizon": "each answer of home's replaces the one before; gone whole when anything else the phone keeps has no other room, and read whole again at the next open; what it lets go stays on home",
+      "family": "what-is-kept"
+    },
+    {
       "store": "phone:study-sessions-home-copy",
       "class": "cache",
       "growth": "bounded: the finished study sessions home holds from every phone that this phone holds none of its own for (HOME-STATE HS3, some-ui#4050; lib/study-sessions/home over lib/home-link/home-copy, localStorage some-ui:study-sessions-home-copy), and by when it was made each of this phone's own that home no longer holds; at most 512 KiB of JSON (`COPIES.studySessions`), the sessions made first let go past it.",
@@ -8714,7 +8721,7 @@
         },
         {
           "id": "copy",
-          "name": "A kind's copy of home's: what this phone lacks, a page at a time from where the last read left off (a doc whole, each time), one read at a time and only in front, within its bytes. The work tracker's weeks are kept whole instead, as its lane's run reads them (work-weeks-copy). Ours.",
+          "name": "A kind's copy of home's: what this phone lacks, a page at a time from where the last read left off (a doc whole, each time), one read at a time and only in front, within its bytes. The work tracker's weeks are kept whole instead, as its lane's run reads them (work-weeks-copy), and so is what was played of Rust Rounds' cards, home's one answer over every sitting, this phone's own included (round-played-copy). Ours.",
           "owner": "ours",
           "on": "phone",
           "paths": [
@@ -8725,6 +8732,7 @@
             "some-ui:apps/www/src/lib/clock/home-records.ts",
             "some-ui:apps/www/src/lib/home-link/leetype-copy.ts",
             "some-ui:apps/www/src/lib/home-link/round-log-copy.ts",
+            "some-ui:apps/www/src/lib/home-link/round-played-copy.ts",
             "some-ui:apps/www/src/lib/home-link/work-weeks-copy.ts",
             "some-ui:apps/www/src/lib/study-sessions/home.ts",
             "some-ui:apps/www/src/lib/shelf-home/index.ts",

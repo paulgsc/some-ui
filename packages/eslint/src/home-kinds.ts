@@ -34,11 +34,19 @@ export type KindRow = {
   /** The copy it is kept in, by its id, and the modules named as its cache's. */
   readonly copy: string | null
   readonly cachedIn: ReadonlyArray<string>
+  /** Home's answer over all of its history that it keeps too, with its route and reader; null when it keeps none. */
+  readonly answer: {
+    readonly copy: string
+    readonly route: string
+    readonly at: string
+  } | null
   /** What the table has to say in words, and doesn't (`waits`, `loses`, an empty `at`). */
   readonly unsaid: ReadonlyArray<string>
   /** The tests that show a record leave the phone once home holds it; null where the kind doesn't say one does. */
   readonly proof: ReadonlyArray<string> | null
 }
+
+const NO_READ = { route: null, at: null } as const
 
 const WRITES = new Set(["PUT", "POST", "PATCH", "DELETE"])
 
@@ -73,13 +81,14 @@ export function findHomeKindDrift(input: {
           `${kind.id} is a log, which is never deleted from, but deletes by ${route}: make it a doc, whose state is home's answer (C2532).`
         )
     }
-    const { route, at } = kind.read
-    if (route !== null && methodOf(route) !== "GET")
-      problems.push(`${kind.id} reads by ${route}, which is not a GET.`)
-    if (route !== null && !served.has(route))
-      problems.push(`${kind.id} reads by ${route}, which home doesn't serve.`)
-    if (at !== null && !input.exists(at))
-      problems.push(`${kind.id} is read in ${at}, which doesn't exist.`)
+    for (const { route, at } of [kind.read, kind.answer ?? NO_READ]) {
+      if (route !== null && methodOf(route) !== "GET")
+        problems.push(`${kind.id} reads by ${route}, which is not a GET.`)
+      if (route !== null && !served.has(route))
+        problems.push(`${kind.id} reads by ${route}, which home doesn't serve.`)
+      if (at !== null && !input.exists(at))
+        problems.push(`${kind.id} is read in ${at}, which doesn't exist.`)
+    }
     if (
       kind.copy === null
         ? kind.read.copied === "always"
@@ -118,7 +127,9 @@ export function findHomeKindDrift(input: {
       )
   }
   for (const id of input.copies) {
-    const by = input.kinds.filter((kind) => kind.copy === id)
+    const by = input.kinds.filter(
+      (kind) => kind.copy === id || kind.answer?.copy === id
+    )
     if (by.length !== 1)
       problems.push(
         `COPIES' ${id} is the cache of ${by.length === 0 ? "no kind" : by.map((kind) => kind.id).join(" and ")}: one kind each.`

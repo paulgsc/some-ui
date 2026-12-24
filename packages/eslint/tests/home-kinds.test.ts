@@ -26,6 +26,7 @@ const CLOCK: KindRow = {
   keepsAll: true,
   copy: "clock",
   cachedIn: [],
+  answer: null,
   unsaid: [],
   proof: null,
 }
@@ -37,6 +38,7 @@ const REFLECTIONS: KindRow = {
   keepsAll: false,
   copy: null,
   cachedIn: ["policy.ts"],
+  answer: null,
   unsaid: [],
   proof: ["drain.test.ts"],
 }
@@ -185,6 +187,34 @@ describe("findHomeKindDrift", () => {
         copies: [],
       })
     ).toEqual([])
+  })
+
+  it("holds an answer a kind keeps to what holds its copy", () => {
+    const answer = {
+      copy: "played",
+      route: "GET /clock/played",
+      at: "played.ts",
+    }
+    const kinds = [{ ...CLOCK, answer }, REFLECTIONS]
+    const copies = ["clock", "played"]
+    const served = [...SERVED, answer.route]
+    expect(drift({ kinds, copies, served })).toEqual([])
+    expect(drift({ kinds, copies })).toEqual([
+      "clock reads by GET /clock/played, which home doesn't serve.",
+    ])
+    expect(
+      drift({ kinds, copies, served, exists: (path) => path !== answer.at })
+    ).toEqual(["clock is read in played.ts, which doesn't exist."])
+    expect(
+      drift({
+        kinds: [
+          { ...CLOCK, answer: { ...answer, copy: "clock" } },
+          REFLECTIONS,
+        ],
+        copies,
+        served,
+      })
+    ).toEqual(["COPIES' played is the cache of no kind: one kind each."])
   })
 
   it("fails a cache kept in a module that doesn't exist, and a kind that leaves unsaid what it must say", () => {

@@ -68,6 +68,7 @@ const asRow = (id: string, kind: HomeKind): KindRow => ({
   keepsAll: kind.keeps.own.by === "all",
   copy: typeof kind.keeps.cache === "string" ? kind.keeps.cache : null,
   cachedIn: cacheModules(kind) ?? [],
+  answer: kind.keeps.answer ?? null,
   proof: kind.keeps.own.by === "unsent" ? kind.keeps.own.proof : null,
   unsaid: [
     ...(kind.keeps.own.by === "all"

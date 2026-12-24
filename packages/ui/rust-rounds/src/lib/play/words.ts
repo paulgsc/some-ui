@@ -14,6 +14,7 @@
 import type { BLOOM_STEPS, RustcRun } from "@rust-rounds/lib/formats"
 import { assertNever } from "@some-ui/core-utils"
 
+import type { Missing } from "./played"
 import type { Title } from "./store"
 
 type Aim = (typeof BLOOM_STEPS)[number]
@@ -42,6 +43,16 @@ export const WORDS = {
   oneLineChanged: (line: number): string => `Line ${line} changed`,
   /** The card came up again, in a later turn. */
   playedBefore: "You've had this card before.",
+  /** Whether it did isn't known here (C2923): home hasn't said, or this phone has no room for its answer. */
+  playedNotKnown:
+    "This phone doesn't know whether you've had this card before.",
+  /** On the menu, in place of what is new, while this phone can't say. */
+  newNotKnown: {
+    unheard:
+      "This phone hasn't read from home which cards you've played, so it can't say which are new.",
+    "no-room":
+      "This phone has room for the cards you played last. What you played before them is on home, so it can't say which cards are new.",
+  } satisfies Readonly<Record<Exclude<Missing, "reading">, string>>,
   /** Next found no other card in this concept. */
   onlyCard: "The only card in this concept, again.",
   /** What the card on screen says of its voice note. */
