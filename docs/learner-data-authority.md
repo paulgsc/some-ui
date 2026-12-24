@@ -643,7 +643,11 @@ declared (checked by reading every call site and by the tests named).
   opens, or `GET /rust-round-log/sessions` as Rust Rounds opens, and again
   each time the app comes back to the front while it is open, then one `GET`
   of each session listed that this phone neither played nor has read as it
-  is now, at most `A_READ` a read, held while home is away (AW1), sending nothing of the phone's but the id home listed; HS4, #4050),
+  is now, at most `A_READ` a read, held while home is away (AW1), sending nothing of the phone's but the id home listed; HS4, #4050;
+  and, as Rust Rounds opens and comes back the same way, one
+  `GET /rust-round-log/played` through `lib/home-link/round-played-copy`,
+  what home's sittings say was played, sending nothing of the phone's; HS8,
+  #4277),
   the written reflections home holds from every phone
   (`lib/home-link/reflections-copy`, through `logs-read`'s `keep`: one
   `GET /routine/reflections` as the phone's study list or a session's reflect
@@ -816,17 +820,18 @@ declared (checked by reading every call site and by the tests named).
   one that has `logs-read.ts` send anything but one `GET` of
   `/leetype/sessions`, `/leetype/sessions/:session/events`,
   `/rust-round-log/sessions`, `/rust-round-log/sessions/:id`,
-  `/routine/reflections` or `/study-notes/soundbite` per ask,
-  naming only a session home listed, lets anything but
-  `lib/home-link/leetype-copy.ts`, `lib/home-link/round-log-copy.ts`,
+  `/rust-round-log/played`, `/routine/reflections` or
+  `/study-notes/soundbite` per ask, naming only a session home listed, lets
+  anything but `lib/home-link/leetype-copy.ts`,
+  `lib/home-link/round-log-copy.ts`, `lib/home-link/round-played-copy.ts`,
   `lib/home-link/reflections-copy.ts` and `lib/home-link/soundbite-notes.ts`
   call it, has the reflections asked for but through
   `useReflectionsFromHome` in the study list and the reflect panel, or the
-  notes but as Takes lists soundbites (HS5), or has either of the first two
+  notes but as Takes lists soundbites (HS5), or has any of the first three
   ask but as LeetType opens on the phone
   (`@some-ui/leetype`'s `components/leetype`) or Rust Rounds does
   (`_apk/rust-rounds.tsx`), or as the app comes back to the front while it is
-  open (HS4);
+  open (HS4, HS8);
   one that has `sessions-read.ts` send anything but one `GET /sessions` per
   ask, lets anything but `lib/study-sessions/home.ts` call it, or has
   `refreshHomeSessions` ask but as a study screen opens

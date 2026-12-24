@@ -9,6 +9,7 @@ import {
   lintRound,
   PROGRAM_LINE_CAP,
 } from "@rust-rounds/lib/lint"
+import { playedOf, UNHEARD } from "@rust-rounds/lib/play/played"
 import { INDEXING_01 } from "@rust-rounds/lib/worked-example"
 import { WORKED_LOG } from "@rust-rounds/lib/worked-example/fixture"
 import { QUESTION_PROGRAM_LINES, questionFit } from "@some-ui/video-render"
@@ -45,7 +46,7 @@ describe("columns", () => {
 
 describe("lintRound", () => {
   it("finds nothing in the worked example", () => {
-    expect(lintRound(INDEXING_01, WORKED_LOG)).toEqual([])
+    expect(lintRound(INDEXING_01, playedOf(WORKED_LOG))).toEqual([])
   })
 
   it("reports a line past the width cap, in a program and in a hunk", () => {
@@ -56,7 +57,7 @@ describe("lintRound", () => {
       { ...VARIANT, hunk: { line: 4, replace: wide } }
     )
     const width = wide.length
-    expect(lintRound(round, NO_LOG)).toEqual([
+    expect(lintRound(round, playedOf(NO_LOG))).toEqual([
       { kind: "line-too-wide", card: "a", line: 3, width },
       { kind: "line-too-wide", card: "b", line: 4, width },
     ])
@@ -65,39 +66,47 @@ describe("lintRound", () => {
   it("reports a line of wide characters that fits in characters but not in columns", () => {
     const line = `// ${"한".repeat(20)}`
     const round = roundOf({ ...READ, program: `${line}\nfn main() {}\n` })
-    expect(lintRound(round, NO_LOG)).toEqual([
+    expect(lintRound(round, playedOf(NO_LOG))).toEqual([
       { kind: "line-too-wide", card: "a", line: 1, width: 43 },
     ])
   })
 
   it("reports a tab", () => {
     const program = READ.program.replace("    let r", "\tlet r")
-    expect(lintRound(roundOf({ ...READ, program }), NO_LOG)).toEqual([
+    expect(lintRound(roundOf({ ...READ, program }), playedOf(NO_LOG))).toEqual([
       { kind: "tab", card: "a", line: 3 },
     ])
   })
 
   it("reports a program over the line cap", () => {
     const program = `fn main() {\n${"    let _ = 1;\n".repeat(PROGRAM_LINE_CAP - 1)}}\n`
-    expect(lintRound(roundOf({ ...READ, program }), NO_LOG)).toEqual([
+    expect(lintRound(roundOf({ ...READ, program }), playedOf(NO_LOG))).toEqual([
       { kind: "program-too-long", card: "a", lines: PROGRAM_LINE_CAP + 1 },
     ])
   })
 
   it("reports a hunk that changes nothing", () => {
     const same = { ...VARIANT, hunk: { line: 4, replace: "    let c = s[r];" } }
-    expect(lintRound(roundOf(READ, same), NO_LOG)).toEqual([
+    expect(lintRound(roundOf(READ, same), playedOf(NO_LOG))).toEqual([
       { kind: "hunk-changes-nothing", card: "b" },
     ])
   })
 
   it("reports a refine card naming a note the log never saw", () => {
-    expect(lintRound(roundOf(READ, refine("note-0001")), WORKED_LOG)).toEqual(
-      []
-    )
-    expect(lintRound(roundOf(READ, refine("note-9999")), WORKED_LOG)).toEqual([
-      { kind: "unknown-note", card: "e", note: "note-9999" },
-    ])
+    expect(
+      lintRound(roundOf(READ, refine("note-0001")), playedOf(WORKED_LOG))
+    ).toEqual([])
+    expect(
+      lintRound(roundOf(READ, refine("note-9999")), playedOf(WORKED_LOG))
+    ).toEqual([{ kind: "unknown-note", card: "e", note: "note-9999" }])
+  })
+
+  it("says nothing of a name it lacks while the log may hold more than is known here", () => {
+    const round = {
+      ...roundOf(READ, refine("note-9999")),
+      fromMyDesk: ["2026-10-31T09:00:00Z"],
+    }
+    expect(lintRound(round, UNHEARD)).toEqual([])
   })
 
   it("counts a note said about a pasted error as seen", () => {
@@ -117,12 +126,17 @@ describe("lintRound", () => {
         },
       ],
     }
-    expect(lintRound(roundOf(READ, refine("note-desk")), log)).toEqual([])
+    expect(
+      lintRound(roundOf(READ, refine("note-desk")), playedOf(log))
+    ).toEqual([])
     // A round built from that paste names it by when it was made (RR4c).
     const fromDesk = { ...roundOf(READ), fromMyDesk: ["2026-10-30T09:00:00Z"] }
-    expect(lintRound(fromDesk, log)).toEqual([])
+    expect(lintRound(fromDesk, playedOf(log))).toEqual([])
     expect(
-      lintRound({ ...fromDesk, fromMyDesk: ["2026-10-31T09:00:00Z"] }, log)
+      lintRound(
+        { ...fromDesk, fromMyDesk: ["2026-10-31T09:00:00Z"] },
+        playedOf(log)
+      )
     ).toEqual([{ kind: "unknown-desk-paste", at: "2026-10-31T09:00:00Z" }])
   })
 })
