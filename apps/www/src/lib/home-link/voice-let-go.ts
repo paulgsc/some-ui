@@ -33,7 +33,8 @@
  *   one is refused while home holds none; the clear of finished sessions; the
  *   session budget's phone-full offer (PF1).
  * - _Family:_ every kind of `VoiceOf`, and every store of each × every home
- *   state (held; waiting; refused; unpaired; off the LAN, which the phone sees
+ *   state (held; held once and its sound lost since, seen as not held, HLS1 in
+ *   `lib/voice-home/model.ts`; waiting; refused; unpaired; off the LAN, which the phone sees
  *   alike as not held; held only by the home of another pairing, a re-paired
  *   or reset one, seen as not held either: HP1, `lib/voice-home/model.ts`; a
  *   game bite's own stamp still says it is on home, #2955, though none goes
@@ -70,7 +71,8 @@
  *   word is remembered, not asked for again: no one read of home says all it
  *   holds. Home put back from a backup older than a recording no longer has
  *   it, and the phone doesn't either, the backlog's first pass included
- *   (C2921). A recording can't be played out of home's
+ *   (C2921); once home is asked for a sound and says it has none, what is
+ *   still here stays and goes again (HLS1). A recording can't be played out of home's
  *   reach, and its Play says so.
  *
  * **IA1 (retired): a week's take leaves this phone only while home keeps its
@@ -313,7 +315,12 @@ export function settleRefused(
   const home = phoneVoiceHome()
   if (under !== null) {
     for (const id of ids) {
-      home.keeping.answered({ kind: "held", id, pairing: under })
+      home.keeping.answered({
+        kind: "held",
+        id,
+        pairing: under,
+        deleted: true,
+      })
     }
   }
   home.drop(ids)
@@ -337,7 +344,13 @@ export function letGoHeld(): void {
   if (holds.size === 0) return
   oweMarks(candidates())
   const under = heldPairing()
-  const stands = (): boolean => heldPairing() === under
+  // Nor once home says it has no sound for one of them (HLS1): the move that
+  // makes of the record starts this again, without it.
+  const stands = (): boolean =>
+    heldPairing() === under &&
+    !Object.keys(phoneVoiceHome().getSnapshot().lost ?? {}).some((id) =>
+      holds.has(id)
+    )
   for (const of of VOICE_OFS) LETS_GO[of](holds, stands).catch(reported)
 }
 

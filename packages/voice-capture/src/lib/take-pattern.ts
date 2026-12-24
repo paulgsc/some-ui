@@ -170,8 +170,11 @@ export type TakePlace = "phone" | "going" | "refused" | "home" | "unknown"
  * nowhere stays `phone`: nothing here says it will go.
  */
 export type TakeKept =
-  /** On this phone alone. */
-  | { readonly place: "phone" }
+  /**
+   * On this phone alone. `soundless`: home held it, and answered since that it
+   * has no sound for it (OHS1), so one whose own sound left is gone.
+   */
+  | { readonly place: "phone"; readonly soundless?: true }
   /** On this phone, waiting to go home: its copy, or itself where there is no room for one. */
   | { readonly place: "going" }
   /** On this phone, home having said it won't take it, until it is tried again. */
@@ -266,7 +269,8 @@ export function isSoundless(
   return (
     take.away === true &&
     (take.soundless === true ||
-      (take.kept?.place === "home" && take.kept.soundless === true))
+      ((take.kept?.place === "home" || take.kept?.place === "phone") &&
+        take.kept.soundless === true))
   )
 }
 

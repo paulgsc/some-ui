@@ -32,13 +32,18 @@ export function pairedAs(): string | null {
 
 /** Whether the home paired with now answered it has no sound for `id`. */
 export function homeLacksSound(id: string): boolean {
-  return lacked.ids.has(id) && lacked.pairing === pairedAs()
+  return (
+    lacked.ids.has(id) &&
+    lacked.pairing === pairedAs() &&
+    // Sent again from this phone, it has it once more (HLS1).
+    !phoneVoiceHome().getSnapshot().held.includes(id)
+  )
 }
 
-/** Whether the voice record says the home of `asked` holds `id`. */
+/** Whether the voice record says the home of `asked` holds `id`, or held it. */
 function holds(asked: string, id: string): boolean {
-  const { pairing: under, held } = phoneVoiceHome().getSnapshot()
-  return under === asked && held.includes(id)
+  const { pairing: under, held, lost = {} } = phoneVoiceHome().getSnapshot()
+  return under === asked && (held.includes(id) || Object.hasOwn(lost, id))
 }
 
 /** Notes what the home of `asked` answered of `id`'s sound. */
@@ -49,13 +54,17 @@ export function heardOfSound(
 ): void {
   // Paired anew as it answered: another home's word (HP1).
   if (asked === null || asked !== pairedAs()) return
-  if (homeLacksSound(id) !== has) return
   // One it isn't known to hold yet (its copy still waits here) it answers so
   // of too, and has once it is sent.
   if (!has && !holds(asked, id)) return
-  const ids = new Set(lacked.pairing === asked ? lacked.ids : [])
-  if (has) ids.delete(id)
-  else ids.add(id)
-  lacked = { pairing: asked, ids }
-  lackedMoved.notify()
+  const moves = homeLacksSound(id) === has
+  if (moves) {
+    const ids = new Set(lacked.pairing === asked ? lacked.ids : [])
+    if (has) ids.delete(id)
+    else ids.add(id)
+    lacked = { pairing: asked, ids }
+  }
+  // The record outlasts this launch: nothing here goes on that home's word (HLS1).
+  phoneVoiceHome().heardSound(id, asked, has)
+  if (moves) lackedMoved.notify()
 }

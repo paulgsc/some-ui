@@ -83,8 +83,8 @@ const PLACE: Readonly<Record<HomeHolds, TakeKept>> = {
 }
 
 const placeOf = (holds: HomeHolds, lacks: boolean): TakeKept =>
-  holds === "held" && lacks
-    ? { place: "home", since: null, soundless: true }
+  lacks && holds !== "unread"
+    ? { place: "phone", soundless: true }
     : PLACE[holds]
 
 /**
