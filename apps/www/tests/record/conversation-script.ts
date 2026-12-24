@@ -23,8 +23,11 @@
  * The record it cuts is made from the script: the owner's green light and
  * tint approval stand in for the owner's own, given before it is run.
  *
- *   pnpm --filter www record:conversation-script --episode <episode.json> --script <script.json> --takes <dir> --lines <dir> --out <dir> --stage podcast
+ *   pnpm --filter www record:conversation-script --episode <episode.json> --script <script.json> --takes <dir> --lines <dir> --out <dir> --review <review.json> --stage podcast
  *   pnpm --filter www record:conversation-script --episode <episode.json> --script <script.json> --backgrounds <dir> --out <dir> --stage video [--cut landscape] [--guide] --dist out/stage
+ *
+ * The podcast stage takes the script's review (`review:essay`), and lays
+ * nothing without one that clears it (C2986).
  *
  * `--episode` is what the episode names of itself (`EpisodeSchema`), and
  * `--takes` the owner's takes (`<take>.m4a`, heard in
@@ -99,6 +102,7 @@ import { fail, here, jsonOr, runCommand } from "./command"
 import { conversationSeries, renderConversationCuts } from "./conversation-cuts"
 import {
   EpisodeSchema,
+  HeardSchema,
   id,
   readAs,
   ScriptSchema,
@@ -110,6 +114,7 @@ import type {
   ScriptCard,
   Turn,
 } from "./conversation-script-schema"
+import { reviewed } from "./review-gate"
 
 const { values } = parseArgs({
   options: {
@@ -117,6 +122,7 @@ const { values } = parseArgs({
     script: { type: "string" },
     takes: { type: "string" },
     lines: { type: "string" },
+    review: { type: "string" },
     backgrounds: { type: "string" },
     out: { type: "string" },
     stage: { type: "string", default: "podcast" },
@@ -210,12 +216,6 @@ function versionOf(turns: ReadonlyArray<Turn>): PodcastVersion {
   }
 }
 
-const HeardSchema = z.object({
-  words: z.array(
-    z.object({ text: z.string(), startMs: z.number(), endMs: z.number() })
-  ),
-})
-
 /** The podcast stage: each line from its take said beforehand, each span conditioned. */
 async function podcast(
   episode: Episode,
@@ -224,6 +224,7 @@ async function podcast(
 ): Promise<void> {
   if (values.takes === undefined || values.lines === undefined)
     fail(["--stage podcast takes --takes and --lines"])
+  await reviewed(values.review, turns)
   const takes = here(values.takes)
   const lines = here(values.lines)
   await mkdir(join(root, "turns"), { recursive: true })
